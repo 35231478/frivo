@@ -736,7 +736,7 @@ async function canceladaPeloContrato(c: { id: string; canceladaEm: Date | null }
 }
 
 /** As previsões do contrato que ainda são só previsão: nada faturado, nenhum boleto vivo, não excluída */
-const previsoesAbertasDoContrato = (contratoId: string): Prisma.ContaReceberWhereInput => ({
+export const previsoesAbertasDoContrato = (contratoId: string): Prisma.ContaReceberWhereInput => ({
   contratoId, status: "PREVISTO", medicaoId: null, lancamentoId: null, excluidaEm: null,
   OR: [{ boletoStatus: null }, { boletoStatus: { not: "EMITIDO" } }],
 });

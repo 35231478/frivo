@@ -690,7 +690,8 @@ function IncluirPeloQr({ r, x, equipamentoId, registrar, feito }: {
 function OpcaoTermino({ ativo, onClick, chave, children }: { ativo: boolean; onClick: () => void; chave: string; children: React.ReactNode }) {
   return (
     <button type="button" role="radio" aria-checked={ativo} onClick={onClick} data-opcao-termino={chave}
-      className={cn("w-full text-left rounded-card border-2 px-3 py-3 text-base font-semibold tabular-nums touch-target", ativo ? "border-primary-600 bg-primary-50 text-ink" : "border-surface-border bg-white text-ink")}>
+      className={cn("w-full min-h-[60px] rounded-card border-2 px-2 py-2 flex flex-col items-center justify-center gap-0.5 text-center leading-tight text-base font-semibold tabular-nums touch-target",
+        ativo ? "border-primary-600 bg-primary-50 text-ink" : "border-surface-border bg-white text-ink")}>
       {children}
     </button>
   );
@@ -1255,19 +1256,43 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               <button type="button" onClick={() => { setJustificado(null); setEtapa("antes"); }} className="ml-2 underline font-semibold" data-trocar-motivo>Trocar</button>
             </div>
           )}
-          {/* Item 4 (Reabrir OS) e app de campo, item 1: quantos equipamentos foram registrados e o resumo deles, no topo */}
-          <div className="rounded-card border border-surface-border bg-white px-4 py-3 space-y-1" data-resumo-equipamentos>
-            <p className="text-sm font-semibold text-ink tabular-nums" data-registrados-conclusao={registrados}>{textoRegistrados(registrados, conferencia?.previsto)}</p>
+          {/* Direção A: o cartão escuro do alto, como na OS: quantos equipamentos foram registrados e o resumo deles
+              (item 4 do Reabrir OS e app de campo, item 1) e os horários da visita numa linha só (g2-45) */}
+          <div className="rounded-card bg-primary-800 text-white px-4 py-3 space-y-1" data-resumo-equipamentos data-cartao-conclusao>
+            <p className="text-base font-bold tabular-nums" data-registrados-conclusao={registrados}>{textoRegistrados(registrados, conferencia?.previsto)}</p>
             {textoResumoDaVisita(resumoEquip) && (
-              <p className="text-sm text-ink tabular-nums" data-resumo-visita data-feitos={resumoEquip.feitos} data-com-pendencia={resumoEquip.comPendencia}
+              <p className="text-sm tabular-nums" data-resumo-visita data-feitos={resumoEquip.feitos} data-com-pendencia={resumoEquip.comPendencia}
                 data-nao-atendidos={resumoEquip.naoAtendidos}>{textoResumoDaVisita(resumoEquip)}</p>
             )}
-            {semRegistro > 0 && <p className="text-sm text-ink-muted" data-sem-registro-local={semRegistro}>{semRegistro === 1 ? "1 equipamento do local sem registro" : `${semRegistro} equipamentos do local sem registro`}</p>}
+            {semRegistro > 0 && <p className="text-sm text-white/70" data-sem-registro-local={semRegistro}>{semRegistro === 1 ? "1 equipamento do local sem registro" : `${semRegistro} equipamentos do local sem registro`}</p>}
+            {!suspeito && tempo?.inicio && (
+              <p className="pt-1 text-sm text-white/70 tabular-nums" data-resumo-conclusao data-horarios-conclusao>{textoHorariosConclusao(horariosDaConclusao(tempo.inicio, abertoEm))}</p>
+            )}
           </div>
-          {/* g2-45: os horários numa linha só ("17:15–17:56 · 41 min"); a contagem saiu (o resumo logo abaixo já começa por
-              ela) */}
-          {!suspeito && tempo?.inicio && (
-            <p className="text-sm text-ink-muted tabular-nums" data-resumo-conclusao data-horarios-conclusao>{textoHorariosConclusao(horariosDaConclusao(tempo.inicio, abertoEm))}</p>
+          {/* O horário de término (tempo suspeito: esqueceu de concluir) vem logo abaixo do cartão, antes do resumo */}
+          {suspeito && (
+            <fieldset className="space-y-2" data-termino>
+              <legend className="text-sm font-semibold text-ink inline-flex items-center gap-1">Horário de término
+                <Dica rotulo="Horário de término" texto={`A atividade está em andamento desde ${tempo!.inicio ? `${horaBR(tempo!.inicio)}${chaveDiaBR(tempo!.inicio) !== chaveDiaBR(abertoEm) ? ` de ${chaveDiaBR(tempo!.inicio).split("-").reverse().slice(0, 2).join("/")}` : ""}` : "antes"}. Confirme quando o serviço terminou de verdade: vale para o relatório e o desempenho.`} />
+              </legend>
+              {/* Direção A: as opções lado a lado, numa fileira só (a hora em cima e, menor, de onde ela vem) */}
+              <div className={cn("grid gap-2", sugerido && !sugeridoAgora ? "grid-cols-3" : "grid-cols-2")} role="radiogroup" aria-label="Horário de término" data-opcoes-termino>
+                {sugerido && (
+                  <OpcaoTermino ativo={escolha === "sugerido"} onClick={() => setEscolha("sugerido")} chave="sugerido">
+                    {horaBR(sugerido)} <span className="text-xs font-normal text-ink-muted">última gravação</span>
+                  </OpcaoTermino>
+                )}
+                {/* g2-45: sem o "· agora" (a hora já é a de agora) */}
+                {!sugeridoAgora && <OpcaoTermino ativo={escolha === "agora"} onClick={() => setEscolha("agora")} chave="agora">{horaBR(abertoEm)}</OpcaoTermino>}
+                <OpcaoTermino ativo={escolha === "outro"} onClick={() => setEscolha("outro")} chave="outro">Outro horário</OpcaoTermino>
+              </div>
+              {escolha === "outro" && (
+                <div data-termino-outro>
+                  <InputHora value={outro} onChange={setOutro} aria-label="Horário de término" invalido={!!outro && !outroOk} className="text-lg" />
+                </div>
+              )}
+              {escolha === "outro" && outro && !outroOk && <p className="text-xs text-atrasado-texto" data-termino-invalido>{MSG_TERMINO_FORA}</p>}
+            </fieldset>
           )}
           {registrar && <PassoMateriais x={x} mp={materialPadrao} registrar={registrar} onPendente={setMatPendente} />}
           {/* A17: o passo Materiais obrigatório trava com a mesma regra do servidor. g2-41: a frase colada ao passo (antes,
@@ -1308,27 +1333,6 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
                 ? <p id="quantidade-obra-erro" className="text-xs text-atrasado-texto" data-erro-quantidade-obra>Informe um número, como 12 ou 12,5.</p>
                 : <p id="quantidade-obra-dica" className="text-xs text-ink-muted">Previsto na etapa: {String(obra!.quantidadePrevista).replace(".", ",")}{obra!.unidade ? ` ${obra!.unidade}` : ""}</p>}
             </div>
-          )}
-          {suspeito && (
-            <fieldset className="space-y-2" data-termino>
-              <legend className="text-sm font-semibold text-ink inline-flex items-center gap-1">Horário de término
-                <Dica rotulo="Horário de término" texto={`A atividade está em andamento desde ${tempo!.inicio ? `${horaBR(tempo!.inicio)}${chaveDiaBR(tempo!.inicio) !== chaveDiaBR(abertoEm) ? ` de ${chaveDiaBR(tempo!.inicio).split("-").reverse().slice(0, 2).join("/")}` : ""}` : "antes"}. Confirme quando o serviço terminou de verdade: vale para o relatório e o desempenho.`} />
-              </legend>
-              {sugerido && (
-                <OpcaoTermino ativo={escolha === "sugerido"} onClick={() => setEscolha("sugerido")} chave="sugerido">
-                  {horaBR(sugerido)} <span className="font-normal text-ink-muted">· última gravação</span>
-                </OpcaoTermino>
-              )}
-              {/* g2-45: sem o "· agora" (a hora já é a de agora) */}
-              {!sugeridoAgora && <OpcaoTermino ativo={escolha === "agora"} onClick={() => setEscolha("agora")} chave="agora">{horaBR(abertoEm)}</OpcaoTermino>}
-              <OpcaoTermino ativo={escolha === "outro"} onClick={() => setEscolha("outro")} chave="outro">Outro horário</OpcaoTermino>
-              {escolha === "outro" && (
-                <div data-termino-outro>
-                  <InputHora value={outro} onChange={setOutro} aria-label="Horário de término" invalido={!!outro && !outroOk} className="text-lg" />
-                </div>
-              )}
-              {escolha === "outro" && outro && !outroOk && <p className="text-xs text-atrasado-texto" data-termino-invalido>{MSG_TERMINO_FORA}</p>}
-            </fieldset>
           )}
           <AcompanhanteNaConclusao a={x.acompanhante} valor={acompanhante} onChange={setAcompanhante} />
           <OrcamentoNaConclusao x={x} valor={orcamento} onChange={setOrcamento} />

@@ -1,0 +1,190 @@
+/**
+ * DRE POR CENTRO DE CUSTO e RESULTADO POR OBRA (Relatórios › DRE; fila do Edione, 21/12, item 1): a DRE do período
+ * com uma coluna por centro de custo (a empresa que usa um centro por obra vê o resultado de cada obra) e o resumo do
+ * resultado de cada centro (receita líquida, custos, lucro bruto, despesas, resultado e margem).
+ *
+ * - Os valores são os da DRE (lib/financeiro/dre.ts): a competência das contas e as retenções na fonte das faturas.
+ * - A conta com rateio entra dividida pelas linhas do rateio (a categoria de cada linha e os centros dela), na
+ *   proporção gravada: o valor do lançamento é distribuído como nas parcelas (lib/financeiro/rateio.ts ›
+ *   distribuirRateio; os centavos que sobram vão para a primeira linha). Sem isso a conta inteira iria para o centro
+ *   principal, e a obra que divide uma compra com outra apareceria com o custo todo.
+ * - As retenções da fatura seguem os centros da conta a receber, na mesma proporção (a categoria fica a delas).
+ * - O que não tem centro de custo fica na coluna "Sem centro de custo"; a última coluna é o total, que fecha com a DRE.
+ */
+import {
+  montarDreColunas, type CategoriaDre, type LinhaEstruturaDre, type MovimentoDre, type ResultadoDre, type SecaoDre, type ValoresDre,
+} from "@/lib/financeiro/dre";
+import { distribuirRateio, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
+import { reajustarValores } from "@/lib/financeiro/parcelas";
+import type { ColunaTabela, FormatoTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
+
+export const TITULO_DRE_CENTROS = "DRE por centro de custo";
+export const SUB_DRE_CENTROS = "O resultado de cada centro de custo (ou obra) no período, pela competência, com o rateio das contas.";
+export const URL_DRE_CENTROS = "/financeiro/relatorios/dre-centro-custo";
+export const SEM_CENTRO_ID = "sem-centro";
+export const SEM_CENTRO_ROTULO = "Sem centro de custo";
+
+/** Um valor da DRE com a conta de onde veio (para achar o rateio) */
+export interface MovimentoComConta extends MovimentoDre {
+  conta?: { lista: "receber" | "pagar"; id: string } | null;
+  /** Retenção na fonte: divide só pelos centros da conta (a categoria é a do imposto) */
+  soCentros?: boolean;
+}
+
+/**
+ * O movimento dividido pelo rateio da conta: uma parte por categoria e centro, somando o valor do movimento no
+ * centavo. Sem rateio (menos de duas linhas), fica como está.
+ */
+export function dividirPeloRateio(m: MovimentoDre, linhas: readonly LinhaRateio[] | null | undefined, soCentros = false): MovimentoDre[] {
+  if (!linhas || !temRateio(linhas) || !(Number(m.valor) > 0)) return [m];
+  const partes: { categoriaId: string | null; centroCustoId: string | null; valor: number }[] = [];
+  for (const l of distribuirRateio(linhas, Number(m.valor))) {
+    if (l.centros?.length) for (const c of l.centros) partes.push({ categoriaId: l.categoriaId, centroCustoId: c.centroCustoId, valor: c.valor });
+    else partes.push({ categoriaId: l.categoriaId, centroCustoId: null, valor: l.valor });
+  }
+  if (soCentros) {
+    // Junta por centro (a categoria fica a do movimento) e redistribui no centavo pelo valor de cada centro
+    const porCentro = new Map<string, number>();
+    for (const p of partes) porCentro.set(p.centroCustoId ?? "", (porCentro.get(p.centroCustoId ?? "") ?? 0) + Math.round(p.valor * 100));
+    const chaves = [...porCentro.keys()];
+    const valores = reajustarValores(chaves.map((k) => porCentro.get(k)! / 100), Number(m.valor));
+    return chaves.map((k, i) => ({ ...m, centroCustoId: k || null, valor: valores[i] })).filter((x) => x.valor !== 0);
+  }
+  return partes.filter((p) => p.valor !== 0).map((p) => ({ ...m, categoriaId: p.categoriaId, centroCustoId: p.centroCustoId, valor: p.valor }));
+}
+
+export interface ColunaCentro { id: string; nome: string; ativo: boolean }
+
+export interface ResumoCentro {
+  receitaBruta: number;
+  receitaLiquida: number;
+  custos: number;
+  lucroBruto: number;
+  despesasOperacionais: number;
+  resultadoOperacional: number;
+  resultadoLiquido: number;
+  /** Lucro bruto sobre a receita líquida (%); sem receita líquida, não há */
+  margemBruta: number | null;
+  /** Resultado líquido sobre a receita líquida (%) */
+  margemLiquida: number | null;
+}
+
+export interface DreCentros {
+  /** Os centros com valor no período (pelo nome), "Sem centro de custo" quando há, e o total no fim */
+  colunas: ColunaCentro[];
+  linhas: LinhaEstruturaDre[];
+  receitaBruta: ValoresDre;
+  quantidade: number;
+  /** O resultado de cada coluna (a mesma ordem; o último é o total) */
+  resumo: ResumoCentro[];
+}
+
+const margem = (v: number, base: number) => (base > 0 ? Math.round((v / base) * 1000) / 10 : null);
+
+/** O resumo de uma coluna, tirado das linhas da DRE (os resultados e as seções de custos e despesas) */
+export function resumoDaColuna(linhas: readonly LinhaEstruturaDre[], i: number): ResumoCentro {
+  const res = (r: ResultadoDre) => { const l = linhas.find((x) => x.tipo === "resultado" && x.resultado === r); return l && l.tipo === "resultado" ? l.valores[i] : 0; };
+  const sec = (s: SecaoDre) => { const l = linhas.find((x) => x.tipo === "secao" && x.secao.secao === s); return l && l.tipo === "secao" ? l.secao.valores[i] : 0; };
+  const receitaLiquida = res("RECEITA_LIQUIDA");
+  const lucroBruto = res("LUCRO_BRUTO");
+  const resultadoLiquido = res("RESULTADO_LIQUIDO");
+  return {
+    receitaBruta: sec("RECEITA_BRUTA"), receitaLiquida, custos: sec("CUSTOS"), lucroBruto,
+    despesasOperacionais: sec("DESPESAS_OPERACIONAIS"), resultadoOperacional: res("RESULTADO_OPERACIONAL"), resultadoLiquido,
+    margemBruta: margem(lucroBruto, receitaLiquida), margemLiquida: margem(resultadoLiquido, receitaLiquida),
+  };
+}
+
+/**
+ * A DRE por centro de custo dos movimentos do período (já divididos pelo rateio). `centros` são os da empresa (os
+ * inativos também: a obra encerrada ainda tem o resultado dela); entram só os que têm valor.
+ */
+export function montarDreCentros(p: { movimentos: readonly MovimentoDre[]; categorias: readonly CategoriaDre[]; centros: readonly ColunaCentro[] }): DreCentros {
+  const conhecidos = new Map(p.centros.map((c) => [c.id, c]));
+  const usados = new Set<string>();
+  let semCentro = false;
+  for (const m of p.movimentos) {
+    const c = m.centroCustoId && conhecidos.has(m.centroCustoId) ? m.centroCustoId : null;
+    if (c) usados.add(c); else semCentro = true;
+  }
+  const colunas: ColunaCentro[] = [
+    ...p.centros.filter((c) => usados.has(c.id)).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
+    ...(semCentro ? [{ id: SEM_CENTRO_ID, nome: SEM_CENTRO_ROTULO, ativo: true }] : []),
+  ];
+  const indice = new Map(colunas.map((c, i) => [c.id, i]));
+  const dre = montarDreColunas({
+    colunas: colunas.length, movimentos: p.movimentos, categorias: p.categorias,
+    coluna: (m) => indice.get(m.centroCustoId && conhecidos.has(m.centroCustoId) ? m.centroCustoId : SEM_CENTRO_ID) ?? null,
+  });
+  return {
+    colunas, ...dre,
+    resumo: Array.from({ length: colunas.length + 1 }, (_, i) => resumoDaColuna(dre.linhas, i)),
+  };
+}
+
+/* ───────── A URL ───────── */
+
+export interface ParamsDreCentros { mes?: string | null; de?: string | null; ate?: string | null; periodo?: string | null; ref?: string | null }
+
+/** A tela, ou o Exportar quando vem o formato (os mesmos parâmetros do período) */
+export function hrefDreCentros(p: ParamsDreCentros = {}, formato?: FormatoTabela): string {
+  const q = new URLSearchParams();
+  if (formato) q.set("formato", formato);
+  for (const k of ["mes", "de", "ate", "periodo", "ref"] as const) if (p[k]) q.set(k, p[k]!);
+  const s = q.toString();
+  return `${formato ? "/api/financeiro/relatorios/dre-centro-custo" : URL_DRE_CENTROS}${s ? `?${s}` : ""}`;
+}
+
+/* ───────── O Exportar ───────── */
+
+export const COLUNAS_RESUMO_CENTROS: { chave: keyof ResumoCentro; titulo: string; tipo: "valor" | "percentual" }[] = [
+  { chave: "receitaLiquida", titulo: "Receita líquida", tipo: "valor" },
+  { chave: "custos", titulo: "Custos", tipo: "valor" },
+  { chave: "lucroBruto", titulo: "Lucro bruto", tipo: "valor" },
+  { chave: "margemBruta", titulo: "Margem bruta", tipo: "percentual" },
+  { chave: "despesasOperacionais", titulo: "Despesas operacionais", tipo: "valor" },
+  { chave: "resultadoLiquido", titulo: "Resultado líquido", tipo: "valor" },
+  { chave: "margemLiquida", titulo: "Margem líquida", tipo: "percentual" },
+];
+
+/** O relatório em tabela (lib/relatorios/tabela): o resumo por centro e a DRE com as seções, os grupos e as categorias */
+export function tabelaDreCentros(d: DreCentros, o: { rotuloPeriodo: string; arquivo: string }): RelatorioTabela {
+  const nomes = [...d.colunas.map((c) => c.nome), "Total"];
+  const resumo: LinhaTabela[] = nomes.map((nome, i) => ({
+    celulas: [nome, ...COLUNAS_RESUMO_CENTROS.map((c) => d.resumo[i][c.chave])],
+    estilo: i === nomes.length - 1 ? "total" : "normal",
+  }));
+  const dre: LinhaTabela[] = [];
+  for (const l of d.linhas) {
+    if (l.tipo === "resultado") { dre.push({ celulas: [l.rotulo, ...l.valores], estilo: "total" }); continue; }
+    dre.push({ celulas: [l.secao.rotulo, ...l.secao.valores], estilo: "secao" });
+    for (const g of l.secao.grupos) {
+      dre.push({ celulas: [g.rotulo, ...g.valores], nivel: 1 });
+      for (const c of g.categorias) dre.push({ celulas: [c.rotulo, ...c.valores], nivel: 2 });
+    }
+  }
+  const valor = (titulo: string): ColunaTabela => ({ titulo, tipo: "valor" });
+  return {
+    titulo: TITULO_DRE_CENTROS,
+    filtros: [`Período: ${o.rotuloPeriodo}`, "Pela competência, com o rateio das contas"],
+    arquivo: o.arquivo,
+    secoes: [
+      {
+        titulo: "Resultado por centro de custo",
+        colunas: [{ titulo: "Centro de custo", largura: 36 }, ...COLUNAS_RESUMO_CENTROS.map((c) => ({ titulo: c.titulo, tipo: c.tipo }))],
+        linhas: d.quantidade ? resumo : [],
+        vazio: "Nenhum lançamento neste período.",
+      },
+      {
+        titulo: "DRE por centro de custo",
+        colunas: [{ titulo: "Descrição", largura: 48 }, ...nomes.map(valor)],
+        linhas: d.quantidade ? dre : [],
+        vazio: "Nenhum lançamento neste período.",
+      },
+    ],
+  };
+}
+
+/** "dre-centro-de-custo-2026-12" ou "dre-centro-de-custo-2026-01-01-a-2026-06-30" */
+export const arquivoDreCentros = (dias: { de: string | null; ate: string | null } | null, mes: string | null) =>
+  `dre-centro-de-custo-${mes ?? (dias?.de && dias?.ate ? `${dias.de}-a-${dias.ate}` : "periodo")}`;

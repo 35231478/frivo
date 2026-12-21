@@ -1,0 +1,28 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
+import { ENCARGO_MAXIMO } from "@/lib/financeiro/boleto-encargos";
+import { encargosPorMeio, salvarEncargosPorMeio } from "@/lib/financeiro/cobranca-encargos-server";
+
+/**
+ * Configurar cobranças: a multa e os juros padrão do boleto e do Pix da empresa da sessão. GET: quem recebe
+ * (Contas a receber, para a sugestão do "Informar recebimento") ou quem vê as Configurações. PUT: Configurações ›
+ * gerenciar (a mesma permissão de antes para o boleto).
+ */
+export async function GET() {
+  const guard = await exigirAlgumaPermissao([["financeiro", "contasReceber"], ["configuracoes", "visualizar"]]);
+  if (guard.erro) return guard.resposta;
+  return NextResponse.json(await encargosPorMeio(guard.session.user!.empresaId));
+}
+
+const faixa = z.number({ invalid_type_error: "Informe um número." }).min(0).max(ENCARGO_MAXIMO);
+const meio = z.object({ multaPercentual: faixa, jurosPercentualMes: faixa });
+const schema = z.object({ BOLETO: meio, PIX: meio });
+
+export async function PUT(req: NextRequest) {
+  const guard = await exigirPermissao("configuracoes", "gerenciar");
+  if (guard.erro) return guard.resposta;
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ erro: `Multa e juros vão de 0 a ${ENCARGO_MAXIMO}%.` }, { status: 400 });
+  return NextResponse.json(await salvarEncargosPorMeio(guard.session.user!.empresaId, parsed.data));
+}

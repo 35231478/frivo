@@ -969,6 +969,11 @@ model Configuracao {
   /// Na emissão, só quem tem Financeiro › "Mudar multa e juros do boleto" usa outros valores.
   boletoMultaPercentual   Decimal @default(2) @map("boleto_multa_percentual") @db.Decimal(5, 2)
   boletoJurosMesPercentual Decimal @default(1) @map("boleto_juros_mes_percentual") @db.Decimal(5, 2)
+  /// Pix (Configurações › Configurar cobranças): a multa por atraso (%) e os juros ao mês (%) que a empresa cobra de
+  /// quem paga por Pix depois do vencimento. Padrão de fábrica 2 e 1, como o boleto. Hoje o Frivo usa na sugestão do
+  /// "Informar recebimento" da parcela vencida (e na régua de cobrança, quando vier)
+  pixMultaPercentual      Decimal @default(2) @map("pix_multa_percentual") @db.Decimal(5, 2)
+  pixJurosMesPercentual   Decimal @default(1) @map("pix_juros_mes_percentual") @db.Decimal(5, 2)
   /// COM-1.2 — a renovação do contrato abre um ciclo novo de comissão (padrão: não — só o fechamento gera)
   comissaoRenovacaoGera   Boolean @default(false) @map("comissao_renovacao_gera")
 
@@ -1273,6 +1278,14 @@ model Usuario {
   /// acesso ao app dado ou redefinido na ficha do colaborador). Até a própria pessoa trocar, o sistema
   /// só abre a tela de troca (middleware + lib/acesso/troca-obrigatoria). Ela mesma trocando: volta a false.
   trocarSenha     Boolean   @default(false) @map("trocar_senha")
+  /// Verificação em duas etapas (aplicativo autenticador, TOTP; lib/acesso/dois-fatores). O segredo vai criptografado
+  /// (lib/crypto). Com `totpAtivadoEm` nulo é uma ativação começada e não confirmada: o login ainda não pede o código.
+  totpSegredo     String?   @map("totp_segredo")
+  totpAtivadoEm   DateTime? @map("totp_ativado_em")
+  /// O último passo de 30 s aceito: o mesmo código não entra duas vezes
+  totpUltimoPasso Int?      @map("totp_ultimo_passo")
+  /// Códigos de recuperação ainda não usados (SHA-256 de cada um); cada código entra uma vez
+  totpRecuperacao String[]  @default([]) @map("totp_recuperacao")
   criadoEm        DateTime  @default(now()) @map("criado_em")
   atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
 

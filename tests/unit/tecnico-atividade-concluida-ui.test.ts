@@ -159,11 +159,11 @@ describe("G12: a atividade concluída no app", () => {
   it("resumo longo (conclusão antiga, com a lista): recolhido, com 'Ver tudo' e 'Recolher'", async () => {
     const longo = Array.from({ length: 12 }, (_, i) => `Sala ${i + 1}: Split · Elgin. Normal.`).join("\n");
     await abrirOs(retrato({ ...CONCLUIDA, resumo: longo }));
-    expect($("[data-resumo-concluida]")!.className).toContain("line-clamp-6");
+    expect($("[data-resumo-concluida]")!.className).toContain("line-clamp-2");
     const ver = $("[data-ver-tudo-concluida]")!;
     expect(texto(ver)).toBe("Ver tudo");
     await clicar(ver);
-    expect($("[data-resumo-concluida]")!.className).not.toContain("line-clamp-6");
+    expect($("[data-resumo-concluida]")!.className).not.toContain("line-clamp-2");
     expect(texto($("[data-ver-tudo-concluida]"))).toBe("Recolher");
   });
 
