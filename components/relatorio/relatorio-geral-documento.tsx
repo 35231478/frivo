@@ -64,7 +64,7 @@ export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos, 
       </div>
 
       {blocos ? <BlocosEquipamentos blocos={blocos} /> : <EquipamentosTabela equipamentos={equipamentos} unidadeNome={os.unidade?.nome} />}
-      <SecaoAdicionais adicionais={adicionais} fotos interna={false} />
+      <SecaoAdicionais adicionais={adicionais} fotos />
       <SecaoFotosServico fotos={fotosServico} />
 
       {/* UMA SEÇÃO POR ATIVIDADE — DOC-43: sem quebra de página forçada (uma folha por atividade gastava papel) */}

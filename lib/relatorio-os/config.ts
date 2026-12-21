@@ -2,10 +2,10 @@
  * Configuração de impressão do relatório da OS (por empresa, em Configuracao.relatorioOsConfig).
  * Arquivo puro: servidor e tela.
  *
- * Cada seção tem duas chaves:
- *  - `ativo`: entra no relatório (desligada, não sai em versão nenhuma);
- *  - `cliente`: aparece na VERSÃO DO CLIENTE (link público / PDF enviado). Desmarcada = "só
- *    interno": aparece apenas na VERSÃO INTERNA (administrativa, só para quem tem login).
+ * Relatório único (decisão do Edione, 21/12): uma OS = um relatório, e o que o cliente vê é exatamente o que a
+ * empresa vê (tela, link, portal e PDF). Não há mais versão interna nem versão do cliente: cada seção aparece ou não.
+ * O valor salvo continua com as duas chaves antigas (`ativo` e `cliente`); a seção aparece quando as duas estão
+ * ligadas, ou seja, o relatório único é o que o cliente já via (nada novo chega a ele). A tela grava as duas juntas.
  * O cabeçalho (empresa, nº da OS, tipo, situação e datas) sai sempre: identifica o documento.
  *
  * Só as seções que já têm dado hoje. Materiais/valores, saúde do equipamento, recomendações,
@@ -13,12 +13,10 @@
  *
  * R4 (teste de campo 05/12): as seções do RELATÓRIO DA ATIVIDADE (o documento que o cliente recebe pelo link e no PDF)
  * ficam em SECOES_ATIVIDADE, na mesma configuração: as de todos os tipos de OS e as de cada modelo (lib/relatorio-os/
- * modelos: vistoria, higienização). A versão do relatório da atividade é sempre a do cliente.
+ * modelos: vistoria, higienização).
  */
 import { z } from "zod";
 import type { ModeloRelatorioId } from "@/lib/relatorio-os/modelos";
-
-export type VersaoRelatorio = "cliente" | "interna";
 
 export const SECOES_RELATORIO = [
   { id: "resultado", label: "Resultado do atendimento", dica: "Linha de resumo no topo: situação, equipamentos atendidos e o que foi feito." },
@@ -103,10 +101,10 @@ export function mesclarConfigRelatorio(salvo: unknown): ConfigRelatorioOs {
   return out;
 }
 
-/** A seção sai nesta versão? Desligada: em nenhuma. Ligada: interna sempre; cliente se marcada. */
-export function mostraSecao(config: ConfigRelatorioOs, secao: SecaoRelatorioId, versao: VersaoRelatorio): boolean {
+/** A seção aparece no relatório? As duas chaves salvas ligadas (a antiga "só interno" não aparece mais para ninguém). */
+export function mostraSecao(config: ConfigRelatorioOs, secao: SecaoRelatorioId): boolean {
   const c = config[secao];
-  return c.ativo && (versao === "interna" || c.cliente);
+  return c.ativo && c.cliente;
 }
 
 const secaoSchema = z.object({ ativo: z.boolean(), cliente: z.boolean() }).strict();
@@ -119,4 +117,3 @@ export const configRelatorioSchema = z.object({
   ...(Object.fromEntries(SECOES_ATIVIDADE.map((s) => [s.id, secaoSchema.optional()])) as Record<SecaoAtividadeId, z.ZodOptional<typeof secaoSchema>>),
 }).strict();
 
-export const LABEL_VERSAO: Record<VersaoRelatorio, string> = { cliente: "Versão do cliente", interna: "Versão interna" };

@@ -76,7 +76,7 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
 
       <main className="flex-1 py-6 px-3 sm:px-4">
         <div className="max-w-4xl mx-auto bg-white rounded-card shadow-card p-4 sm:p-6 md:p-10" lang={idioma === "pt" ? "pt-BR" : idioma}>
-          <RelatorioOsDocumento dados={dados} config={config} versao="cliente" executadoPor={executadoPor} idioma={idioma} recolher />
+          <RelatorioOsDocumento dados={dados} config={config} executadoPor={executadoPor} idioma={idioma} recolher />
         </div>
       </main>
       {/* Sem rodapé da página: o documento já termina com o rodapé da empresa */}

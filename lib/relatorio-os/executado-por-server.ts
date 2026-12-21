@@ -5,7 +5,7 @@
 import { prisma } from "@/lib/prisma";
 import { assinaturaComoDataUrl } from "@/lib/colaborador/assinatura-server";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
-import { mostraSecao, type VersaoRelatorio } from "@/lib/relatorio-os/config";
+import { mostraSecao } from "@/lib/relatorio-os/config";
 import {
   assinaturaVigente, executoresDe, funcaoDoTecnico, registroDoTecnico,
   type AtividadeExecutada, type ExecutorRelatorio, type TecnicoExecutor,
@@ -77,15 +77,15 @@ export async function executadoPorDoToken(token: string): Promise<ExecutorRelato
  * configuração "Executado por" da versão do cliente, como o relatório da atividade.
  */
 export async function executadoPorDoRelatorio(rel: { empresaId: string; ordemServicoId: string; escopo?: string | null; atividadeId?: string | null }): Promise<ExecutorRelatorio[]> {
-  return executadoPorConforme(rel.empresaId, "cliente", () => rel.escopo === "ATIVIDADE" && rel.atividadeId
+  return executadoPorConforme(rel.empresaId, () => rel.escopo === "ATIVIDADE" && rel.atividadeId
     ? executadoPorDaAtividade(rel.atividadeId, rel.empresaId)
     : executadoPorDaOs(rel.ordemServicoId, rel.empresaId));
 }
 
 /**
- * Para a página/PDF que não recebe a configuração (relatório da atividade, versão do cliente): a lista, ou vazia
- * quando a empresa desligou "Executado por" em Configurações › Impressão da OS (ou o deixou só interno).
+ * Para a página/PDF que não recebe a configuração (relatório da atividade): a lista, ou vazia quando a empresa
+ * desligou "Executado por" em Configurações › Impressão da OS.
  */
-export async function executadoPorConforme(empresaId: string, versao: VersaoRelatorio, carregar: () => Promise<ExecutorRelatorio[]>): Promise<ExecutorRelatorio[]> {
-  return mostraSecao(await getConfigRelatorio(empresaId), "executadoPor", versao) ? carregar() : [];
+export async function executadoPorConforme(empresaId: string, carregar: () => Promise<ExecutorRelatorio[]>): Promise<ExecutorRelatorio[]> {
+  return mostraSecao(await getConfigRelatorio(empresaId), "executadoPor") ? carregar() : [];
 }

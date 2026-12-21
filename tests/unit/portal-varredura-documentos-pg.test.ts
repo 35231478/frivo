@@ -145,6 +145,10 @@ describe.skipIf(!URL_PG)("Varredura do portal: Documentos e Agenda (PostgreSQL r
     // nome; a especialidade fica no detalhe da visita
     expect(todas).not.toContain("Refrigeração");
     expect(todas).not.toContain("especialista em");
+    // 21/12: no celular o técnico vai numa linha própria e inteiro (não corta em "Thiago Bar..."); do sm para cima, na mesma linha
+    const tec = todas.match(/<span class="([^"]*)" data-agenda-tecnicos="true">Rafael Souza<\/span>/)?.[1] ?? "";
+    expect(tec.split(" ")).toEqual(expect.arrayContaining(["basis-full", "whitespace-normal", "sm:basis-auto", "sm:truncate"]));
+    expect(tec.split(" ")).not.toContain("truncate");
     expect(todas).not.toMatch(/era \d{2}\/\d{2}\/\d{4}/);
     expect(todas).toMatch(/Prevista \d{2}\/\d{2}\/\d{4}/);
     expect(todas).not.toMatch(/OS-20\d · /);

@@ -137,7 +137,7 @@ describe.skipIf(!URL_PG)("Rateio das contas a receber (PostgreSQL real)", () => 
     expect(await prisma.contaReceber.count()).toBe(antes);
   });
 
-  it("parcelado: cada parcela recebe o rateio na proporção do valor dela, centavos na primeira linha", async () => {
+  it("parcelado: cada parcela recebe o rateio na proporção do valor dela, e as parcelas somadas fecham com o rateio (VF-25)", async () => {
     const r = await chamar("lista", "POST", {
       ...BASE, valor: 1000,
       rateio: [L("serv", 600, [["manut", 300], ["obras", 300]]), L("pecas", 400)],
@@ -147,11 +147,13 @@ describe.skipIf(!URL_PG)("Rateio das contas a receber (PostgreSQL real)", () => 
     const ps = await prisma.contaReceber.findMany({ where: { lancamentoId: r.json.id }, orderBy: { parcelaNumero: "asc" } });
     expect(ps.map((p: any) => Number(p.valor))).toEqual([333.34, 333.33, 333.33]);
     const l1 = await linhas(ps[0].id);
-    expect(l1.map((l: any) => [l.categoriaId, l.valor])).toEqual([["serv", 200.01], ["pecas", 133.33]]);
-    expect(l1[0].centros.map((c: any) => c.valor)).toEqual([100.01, 100]);
+    expect(l1.map((l: any) => [l.categoriaId, l.valor])).toEqual([["serv", 200], ["pecas", 133.34]]);
+    expect(l1[0].centros.map((c: any) => c.valor)).toEqual([100, 100]);
     const l2 = await linhas(ps[1].id);
     expect(l2.map((l: any) => [l.categoriaId, l.valor])).toEqual([["serv", 200], ["pecas", 133.33]]);
     expect(l2[0].centros.map((c: any) => c.valor)).toEqual([100, 100]);
+    const somas = await Promise.all(ps.map((p: any) => linhas(p.id)));
+    expect([0, 1].map((i) => Math.round(somas.reduce((t: number, ls: any[]) => t + ls[i].valor * 100, 0)))).toEqual([60000, 40000]);
     for (const p of ps) expect(p).toMatchObject({ categoriaId: "serv", categoria: "Serviços avulsos", centroCustoId: "manut" });
     // O lançamento guarda o rateio do total
     expect((await linhas(r.json.id)).map((l: any) => l.valor)).toEqual([600, 400]);
@@ -162,8 +164,8 @@ describe.skipIf(!URL_PG)("Rateio das contas a receber (PostgreSQL real)", () => 
     expect(motivo).toBeNull();
     const depois = await prisma.contaReceber.findMany({ where: { lancamentoId: r.json.id }, orderBy: { parcelaNumero: "asc" } });
     expect(depois.map((p: any) => Number(p.valor))).toEqual([166.68, 166.66, 166.66]);
-    // A parcela 1 (200,01 + 133,33) vai para 166,68 a partir das linhas DELA: 100,00 + 66,66 e os 2 centavos na primeira
-    expect((await linhas(depois[0].id)).map((l: any) => l.valor)).toEqual([100.02, 66.66]);
+    // A parcela 1 (200,00 + 133,34) vai para 166,68 a partir das linhas DELA, com os centavos na primeira
+    expect((await linhas(depois[0].id)).map((l: any) => l.valor)).toEqual([100.01, 66.67]);
     expect((await linhas(depois[1].id)).map((l: any) => l.valor)).toEqual([100, 66.66]);
     expect((await linhas(r.json.id)).map((l: any) => l.valor)).toEqual([300, 200]);
   });
@@ -177,8 +179,8 @@ describe.skipIf(!URL_PG)("Rateio das contas a receber (PostgreSQL real)", () => 
     const pequena = await chamar("lista", "POST", { ...BASE, valor: 10, rateio: [L("serv", 9.99), L("pecas", 0.01)] });
     const recusa = await chamar("parcelar", "POST", { parcelas: [{ vencimento: "2027-06-10", valor: 9.99 }, { vencimento: "2027-07-10", valor: 0.01 }] }, pequena.json.id);
     expect(recusa.status).toBe(400);
-    // 9,99 com 9,99 / 0,01: a segunda linha ficaria com 0,00 (o centavo vai para a primeira)
-    expect(recusa.json.erro).toMatch(/parcela 1 é pequena demais para o rateio: A linha 2 do rateio precisa ter valor maior que zero/);
+    // 9,99 / 0,01 em 9,99 + 0,01: a parcela de 0,01 não tem centavo para a segunda linha
+    expect(recusa.json.erro).toMatch(/parcela 2 é pequena demais para o rateio: A linha 2 do rateio precisa ter valor maior que zero/);
     expect(await conta(pequena.json.id)).toMatchObject({ status: "A_RECEBER" });
   });
 

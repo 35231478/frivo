@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, FileText, Lock } from "lucide-react";
+import { Eye, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Dica } from "@/components/ui/dica";
@@ -75,7 +75,7 @@ function RelatorioAtividadePorTipo({ tipos, modelos, fotos, cfg, hig, podeEditar
             <div className="divide-y divide-surface-border">
               {g.secoes.map((s) => (
                 <div key={s.id} data-secao-atividade={s.id}>
-                  <ToggleSwitch label={s.label} dica={s.dica} checked={cfg[s.id].ativo} disabled={!podeEditar} onChange={(v) => onSecao(s.id, v)} />
+                  <ToggleSwitch label={s.label} dica={s.dica} checked={mostraSecao(cfg, s.id)} disabled={!podeEditar} onChange={(v) => onSecao(s.id, v)} />
                 </div>
               ))}
             </div>
@@ -101,8 +101,9 @@ function RelatorioAtividadePorTipo({ tipos, modelos, fotos, cfg, hig, podeEditar
 }
 
 /**
- * Configuração de impressão da OS: liga/desliga cada seção do relatório e escolhe quem vê —
- * "Cliente vê" (sai na versão do cliente e na interna) ou "Só interno" (só na versão interna).
+ * Configuração de impressão da OS: liga/desliga cada seção do relatório. Relatório único (decisão do Edione, 21/12):
+ * o relatório é o mesmo para a empresa e para o cliente (tela, link, portal e PDF), então não há "quem vê": a seção
+ * aparece ou não. Ligar grava as duas chaves antigas juntas (`ativo` e `cliente`; lib/relatorio-os/config).
  * Salvou: toast. Sem Configurações › gerenciar: só leitura, sem os botões.
  */
 export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeEditar, tiposOs, higienizacaoInicial }: {
@@ -126,7 +127,9 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
     setCfg((c) => ({ ...c, [id]: { ...c[id], ...parte } }));
     setMsg(null);
   };
-  const conta = (v: "cliente" | "interna") => SECOES_RELATORIO.filter((s) => mostraSecao(cfg, s.id, v)).length;
+  const conta = SECOES_RELATORIO.filter((s) => mostraSecao(cfg, s.id)).length;
+  // A seção aparece quando as duas chaves estão ligadas; o interruptor grava as duas juntas
+  const liga = (id: SecaoRelatorioId, v: boolean) => mudar(id, { ativo: v, cliente: v });
 
   async function salvar() {
     setSalvando(true); setMsg(null);
@@ -142,20 +145,11 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-resumo-versoes>
-        <div className="card p-4 flex items-start gap-3">
-          <div className="p-2 rounded-lg bg-primary-50"><Eye className="w-4 h-4 text-primary-600" /></div>
-          <div>
-            <p className="text-sm font-semibold text-ink">Versão do cliente</p>
-            <p className="text-xs text-ink-muted">Link público e PDF enviados ao cliente · <strong data-conta="cliente">{conta("cliente")}</strong> seções + cabeçalho</p>
-          </div>
-        </div>
-        <div className="card p-4 flex items-start gap-3">
-          <div className="p-2 rounded-lg bg-surface-linha"><Lock className="w-4 h-4 text-ink-muted" /></div>
-          <div>
-            <p className="text-sm font-semibold text-ink">Versão interna</p>
-            <p className="text-xs text-ink-muted">Só para quem tem login (aba Relatórios da OS) · <strong data-conta="interna">{conta("interna")}</strong> seções + cabeçalho</p>
-          </div>
+      <div className="card p-4 flex items-start gap-3" data-resumo-relatorio>
+        <div className="p-2 rounded-lg bg-primary-50"><Eye className="w-4 h-4 text-primary-600" /></div>
+        <div>
+          <p className="text-sm font-semibold text-ink">Relatório da OS</p>
+          <p className="text-xs text-ink-muted">O mesmo para a empresa e para o cliente: na OS, no link, no portal e no PDF · <strong data-conta-secoes>{conta}</strong> seções + cabeçalho</p>
         </div>
       </div>
 
@@ -163,36 +157,26 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
         <div className="px-4 py-3 border-b border-surface-border bg-surface-alt/40 flex items-center gap-2 text-sm">
           <FileText className="w-4 h-4 text-ink-muted" />
           <span className="font-semibold text-ink">Cabeçalho</span>
-          <Dica texto="Empresa, número da OS, tipo, situação e datas. Impresso sempre, nas duas versões. Seção desligada não é impressa; seção sem dados na OS é omitida." rotulo="Cabeçalho" lado="direita" />
+          <Dica texto="Empresa, número da OS, tipo, situação e datas. Sai sempre. Seção desligada não aparece; seção sem dados na OS é omitida." rotulo="Cabeçalho" lado="direita" />
         </div>
         <ul className="divide-y divide-surface-border">
           {SECOES_RELATORIO.map((s) => {
-            const c = cfg[s.id];
+            const ligada = mostraSecao(cfg, s.id);
             return (
-              <li key={s.id} data-secao={s.id} className={cn("px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3", !c.ativo && "bg-surface-alt/40")}>
+              <li key={s.id} data-secao={s.id} className={cn("px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3", !ligada && "bg-surface-alt/40")}>
                 <div className="flex items-start gap-3 flex-1 min-w-0">
                   <button
-                    type="button" role="switch" aria-checked={c.ativo} aria-label={`Incluir ${s.label}`} disabled={!podeEditar}
-                    onClick={() => mudar(s.id, { ativo: !c.ativo })}
-                    className={cn("relative mt-0.5 inline-flex h-[22px] w-[40px] shrink-0 rounded-full transition-colors disabled:opacity-60", c.ativo ? "bg-success-500" : "bg-surface-border")}
+                    type="button" role="switch" aria-checked={ligada} aria-label={`Incluir ${s.label}`} disabled={!podeEditar}
+                    onClick={() => liga(s.id, !ligada)}
+                    className={cn("relative mt-0.5 inline-flex h-[22px] w-[40px] shrink-0 rounded-full transition-colors disabled:opacity-60", ligada ? "bg-success-500" : "bg-surface-border")}
                   >
-                    <span className={cn("inline-block h-[18px] w-[18px] mt-[2px] rounded-full bg-white shadow transition-transform", c.ativo ? "translate-x-[20px]" : "translate-x-[2px]")} />
+                    <span className={cn("inline-block h-[18px] w-[18px] mt-[2px] rounded-full bg-white shadow transition-transform", ligada ? "translate-x-[20px]" : "translate-x-[2px]")} />
                   </button>
                   <div className="min-w-0">
-                    <p className={cn("text-sm font-semibold flex items-center gap-1.5", c.ativo ? "text-ink" : "text-ink-muted")}>
-                      <span className={cn(!c.ativo && "line-through")}>{s.label}</span> <Dica texto={s.dica} rotulo={s.label} />
+                    <p className={cn("text-sm font-semibold flex items-center gap-1.5", ligada ? "text-ink" : "text-ink-muted")}>
+                      <span className={cn(!ligada && "line-through")}>{s.label}</span> <Dica texto={s.dica} rotulo={s.label} />
                     </p>
                   </div>
-                </div>
-                <div role="radiogroup" aria-label={`Quem vê ${s.label}`} className={cn("grid grid-cols-2 gap-1 p-1 bg-surface-alt rounded-lg sm:w-64 shrink-0", !c.ativo && "opacity-50")}>
-                  {([[true, "Cliente vê", Eye], [false, "Só interno", Lock]] as const).map(([v, rot, Icone]) => (
-                    <button
-                      key={rot} type="button" role="radio" aria-checked={c.cliente === v} disabled={!podeEditar || !c.ativo}
-                      onClick={() => mudar(s.id, { cliente: v })} data-quem={v ? "cliente" : "interno"}
-                      className={cn("inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-md text-xs font-semibold transition-colors",
-                        c.cliente === v ? (v ? "bg-white text-primary-700 shadow-sm" : "bg-white text-ink shadow-sm") : "text-ink-muted hover:text-ink")}
-                    ><Icone className="w-3.5 h-3.5" /> {rot}</button>
-                  ))}
                 </div>
               </li>
             );
@@ -205,7 +189,7 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
           tipos={tiposOs} modelos={modelos} fotos={fotos} cfg={cfg} hig={hig} podeEditar={podeEditar}
           onModelo={(id, m) => { setModelos((x) => ({ ...x, [id]: m })); setMsg(null); }}
           onFotos={(id, n) => { setFotos((x) => ({ ...x, [id]: n })); setMsg(null); }}
-          onSecao={(id, ativo) => mudar(id, { ativo })}
+          onSecao={(id, ativo) => liga(id, ativo)}
           onHig={(c, v) => { setHig((h) => ({ ...h, [c]: v })); setMsg(null); }}
         />
       )}

@@ -14,8 +14,9 @@ describe("Jornada 20/12: página do aceite", () => {
     expect(pagina).not.toContain("{dados.solicitacao}");
   });
 
-  it("o documento do cliente pede a prova sem o IP do aceite no local; a versão interna continua com ele", () => {
+  it("relatório único (21/12): o documento pede a prova sem opção de versão (o IP do aceite no local fica só no histórico)", () => {
     const doc = readFileSync("components/relatorio/relatorio-os-documento.tsx", "utf8");
-    expect(doc).toContain('provaDoAceite(d.aceite, { paraCliente: versao === "cliente" })');
+    expect(doc).toContain("provaDoAceite(d.aceite)");
+    expect(doc).not.toContain("paraCliente");
   });
 });

@@ -11,7 +11,7 @@
  * o serviço de maior intervalo, nunca os dois — e as datas já ajustadas pelo fim de semana. É o
  * plano, não a agenda: não depende de quais OS já foram geradas, mudadas à mão ou canceladas.
  */
-import { DESCRICAO_PADRAO_PMOC, LABELS_STATUS_PMOC, dataBR, situacaoPmoc, type StatusExibidoPmoc } from "@/lib/pmoc";
+import { DESCRICAO_PADRAO_PMOC, LABELS_STATUS_PMOC, dataBR, situacaoPmoc, type ContratoDoPmoc, type StatusExibidoPmoc } from "@/lib/pmoc";
 import {
   equipamentoNoItem, execucoesDesejadas, prevalece, rotuloFrequencia, type EstadoCronograma, type ItemCronograma,
 } from "@/lib/pmoc-cronograma";
@@ -73,6 +73,8 @@ export interface DadosDocumento {
     rtNome: string | null; rtCrea: string | null; artNumero: string | null; artArquivoNome: string | null;
     /** A UF do registro e o RNP do responsável técnico ligado ao plano (o cadastro dele; sem vínculo, nenhum) */
     rtRegistroUf?: string | null; rtRnp?: string | null;
+    /** D4: o contrato ligado (suspenso pausa o plano; cancelado/encerrado o encerra) */
+    contrato?: ContratoDoPmoc;
   };
   cliente: { nome: string; nomeFantasia: string | null; cpfCnpj: string | null };
   unidade: { nome: string; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };

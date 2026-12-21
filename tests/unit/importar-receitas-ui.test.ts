@@ -173,6 +173,8 @@ describe("tela: Importar receitas", () => {
     expect(txt($("[data-aviso-previa]"))).toMatch(/sem rateio, parcelamento ou repetição/);
     // Só lança: sem o contador "serão atualizados" (seria sempre 0)
     expect($$("[data-contador]").map((c) => c.getAttribute("data-contador"))).toEqual(["criar", "erro"]);
+    // O contador concorda com a planilha (receita é feminino) e com o número
+    expect(txt($("[data-contador=criar]"))).toMatch(/^1\s*será criada$/);
     expect(document.body.textContent).not.toMatch(/atualizaç/);
 
     // 3. Confirmação → resultado
