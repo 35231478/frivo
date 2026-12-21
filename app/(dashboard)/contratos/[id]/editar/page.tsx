@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { categoriaPadraoDoContrato } from "@/lib/financeiro/plano-categorias-server";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { notFound, redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
@@ -31,9 +32,10 @@ export default async function EditarContratoPage({ params }: { params: Promise<{
 
   const contrato = await prisma.contrato.findFirst({ where: { id, empresaId }, include: INCLUIR_CONTRATO });
   if (!contrato) notFound();
-  const [horarioComercial, catalogoServicos] = await Promise.all([
+  const [horarioComercial, catalogoServicos, categoriaPadrao] = await Promise.all([
     jornadaDaEmpresa(prisma, empresaId).then(rotuloDaJornada),
     catalogoServicosDoContrato(empresaId),
+    categoriaPadraoDoContrato(empresaId),
   ]);
   // COM-1.2: o vendedor do contrato, travado; "Trocar" só com Orçamentos › "Trocar vendedor" (a mesma permissão da venda)
   const podeTrocarVendedor = pode(u.permissoes, "orcamentos", "trocarVendedor", u.role);
@@ -48,5 +50,5 @@ export default async function EditarContratoPage({ params }: { params: Promise<{
   const planosManutencao = planos ? <PlanosManutencaoDoContrato {...planos} /> : null;
 
   // Decimal não atravessa para o formulário (lib/decimal): valor mensal/total, % de reajuste e o histórico vão como número
-  return <ProtegerSaida><ContratoForm initialData={semDecimal(dados)} catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} vendedor={vendedorNoCabecalho} planosManutencao={planosManutencao} /></ProtegerSaida>;
+  return <ProtegerSaida><ContratoForm initialData={semDecimal(dados)} catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} vendedor={vendedorNoCabecalho} planosManutencao={planosManutencao} categoriaPadrao={categoriaPadrao} /></ProtegerSaida>;
 }
