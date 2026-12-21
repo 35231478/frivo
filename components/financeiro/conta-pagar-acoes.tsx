@@ -1,5 +1,6 @@
 "use client";
 
+import { AvisoConciliado, lerBloqueioConciliado, MSG_LINHA_VOLTOU, type BloqueioConciliado } from "@/components/financeiro/aviso-conciliado";
 import { toast } from "@/components/ui/avisos";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -471,7 +472,9 @@ function EstornarPagamento({ conta, inicial, onPronto, onCancelar }: { conta: Co
   }, [conta.id, inicial]);
 
   const sel = lista?.find((p) => p.id === escolhido) ?? null;
-  async function estornar() {
+  // Conciliado com o extrato do banco: o servidor recusa e a tela oferece "Desfazer conciliação e estornar"
+  const [conciliado, setConciliado] = useState<BloqueioConciliado | null>(null);
+  async function estornar(desfazerConciliacao = false) {
     if (!sel) { setErro("Escolha o pagamento a estornar."); return; }
     const inv = motivoTextoInvalido(motivo, "o motivo do estorno");
     if (inv) { setErro(inv); return; }
@@ -479,10 +482,16 @@ function EstornarPagamento({ conta, inicial, onPronto, onCancelar }: { conta: Co
     try {
       const res = await fetch(`/api/contas-pagar/${conta.id}/pagamentos/estornar`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pagamentoId: sel.id, motivo: motivo.trim() }),
+        body: JSON.stringify({ pagamentoId: sel.id, motivo: motivo.trim(), ...(desfazerConciliacao && { desfazerConciliacao: true }) }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível estornar o pagamento."); return; }
-      toast(`Estorno de ${formatarMoeda(sel.valor)} em ${conta.numero}. O valor volta a faltar.`);
+      if (!res.ok) {
+        const e = await res.json().catch(() => ({}));
+        const bloqueio = lerBloqueioConciliado(e);
+        if (bloqueio) { setConciliado(bloqueio); return; }
+        setErro(e.erro ?? "Não foi possível estornar o pagamento."); return;
+      }
+      const voltou = desfazerConciliacao ? MSG_LINHA_VOLTOU : "";
+      toast(`Estorno de ${formatarMoeda(sel.valor)} em ${conta.numero}.${voltou} O valor volta a faltar.`);
       onPronto();
     } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
   }
@@ -490,6 +499,7 @@ function EstornarPagamento({ conta, inicial, onPronto, onCancelar }: { conta: Co
   return (
     <div className="space-y-4" data-estornar-pagamento-form>
       {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" role="alert">{erro}</div>}
+      {conciliado && <AvisoConciliado bloqueio={conciliado} acao="estornar" ocupado={salvando} onDesfazer={() => void estornar(true)} />}
       <p className="text-sm text-ink-muted">
         Qual pagamento estornar?{" "}
         <Dica rotulo="Estornar pagamento" texto="Para desfazer um pagamento registrado errado. O valor volta a faltar e o estorno fica no histórico." />
@@ -499,7 +509,7 @@ function EstornarPagamento({ conta, inicial, onPronto, onCancelar }: { conta: Co
           {lista.map((p) => (
             <li key={p.id}>
               <label className={`flex items-start gap-2 px-3 py-2 cursor-pointer hover:bg-surface-alt ${escolhido === p.id ? "bg-primary-50" : ""}`} data-opcao-estorno={p.id}>
-                <input type="radio" name="pagamento-estorno" checked={escolhido === p.id} onChange={() => setEscolhido(p.id)} className="mt-1 accent-primary-600" />
+                <input type="radio" name="pagamento-estorno" checked={escolhido === p.id} onChange={() => { setEscolhido(p.id); setConciliado(null); }} className="mt-1 accent-primary-600" />
                 <span className="flex-1 min-w-0">
                   <span className="flex justify-between gap-2">
                     <span className="text-sm font-medium text-ink">{formatarData(p.dataPagamento)}</span>
@@ -520,7 +530,7 @@ function EstornarPagamento({ conta, inicial, onPronto, onCancelar }: { conta: Co
       </FormField>
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Voltar</Button>
-        <Button variant="danger" loading={salvando} onClick={estornar} disabled={!sel} data-confirmar-estorno>
+        <Button variant="danger" loading={salvando} onClick={() => void estornar()} disabled={!sel || !!conciliado} data-confirmar-estorno>
           <Undo2 className="w-4 h-4" /> Estornar {sel ? formatarMoeda(sel.valor) : ""}
         </Button>
       </div>

@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
 import { ErroConta, parcelarConta, travarConta } from "@/lib/financeiro/parcelas-server";
+import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
 import { saldoDaConta, type ParcelaPlano } from "@/lib/financeiro/parcelas";
 import {
   composicaoDoRecebido, descricaoRenegociacao, motivoEncargosInvalidos, motivoNaoDesfazer, motivoNaoRenegociar, motivoPlanoRenegociacao,
@@ -53,6 +54,8 @@ export async function renegociar(tx: Tx, p: PedidoRenegociar) {
   if (contas.length !== ids.length) throw new ErroConta(404, "Conta não encontrada.");
   const sel = motivoSelecaoInvalida(contas);
   if (sel) throw new ErroConta(409, sel);
+  // Conta com baixa conciliada com o extrato do banco não se renegocia sem desfazer (lib/financeiro/conciliacao-guarda)
+  await exigirSemConciliacao(tx, { empresaId: p.empresaId, alvo: { contasReceber: ids }, acao: "renegociar" });
 
   const enc = { juros: p.juros ?? 0, multa: p.multa ?? 0, desconto: p.desconto ?? 0 };
   const saldos = contas.map((c) => saldoDaConta(c));

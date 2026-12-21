@@ -4,7 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
-import { ErroConta } from "@/lib/financeiro/parcelas-server";
+import { ErroConta, corpoErroConta } from "@/lib/financeiro/parcelas-server";
 import { reverterPerda } from "@/lib/financeiro/perda-estorno-server";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     }), { timeout: 20_000 });
     return NextResponse.json({ ok: true, ...r });
   } catch (e) {
-    if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     throw e;
   }
 }

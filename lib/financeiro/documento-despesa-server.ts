@@ -3,9 +3,11 @@
  *  - o fornecedor cadastrado com aquele CNPJ (gravado só com dígitos; cadastros antigos podem estar com máscara,
  *    como em Notas de compra);
  *  - o aviso quando a NF-e foi emitida para outro CNPJ (mesma raiz = a própria empresa ou uma filial);
- *  - a categoria sugerida pelo histórico daquele fornecedor na empresa (PR3).
+ *  - a categoria sugerida pelo histórico daquele fornecedor na empresa (PR3);
+ *  - as contas que parecem ser o mesmo documento, para o aviso de duplicidade (PR4).
  * Nada é gravado aqui: a conta só nasce no Salvar da Nova despesa.
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarCpfCnpj } from "@/lib/utils";
 import { nomeSeguro } from "@/lib/anexos";
@@ -70,6 +72,87 @@ export function anexoXmlNfe(bytes: Uint8Array, nomeOriginal: string): ArquivoVal
   return { nome, tipo, tamanho: bytes.length, conteudo: `data:${tipo};base64,${Buffer.from(bytes).toString("base64")}` };
 }
 
+/** Por que a conta já existente parece ser o mesmo documento */
+export type MotivoDuplicidade = "chave" | "boleto" | "valor";
+
+/** Uma conta a pagar da empresa (ou uma NF-e de Notas de compra) que parece ser o mesmo documento */
+export interface Duplicidade {
+  tipo: "conta" | "nota";
+  id: string;
+  numero: string;
+  descricao: string;
+  /** "AAAA-MM-DD" */
+  vencimento: string | null;
+  valor: number | null;
+  motivo: MotivoDuplicidade;
+}
+
+/** Quantas contas parecidas a tela mostra, no máximo */
+export const MAX_DUPLICIDADES = 3;
+
+const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+
+/**
+ * PR4: o aviso de duplicidade antes de salvar. Dentro da empresa, fora as canceladas, uma conta a pagar com a mesma
+ * chave da NF-e, o mesmo boleto (linha digitável ou código de barras) ou o mesmo fornecedor + valor + vencimento (o
+ * total, ou a 1ª parcela quando o documento é parcelado). As parcelas de um lançamento contam uma vez. A NF-e que já
+ * está em Notas de compra também entra (o lançamento pode ter saído de lá). Só avisa: quem decide é a pessoa.
+ */
+export async function duplicidadesDaLeitura(empresaId: string, leitura: LeituraDocumento, fornecedorId: string | null): Promise<Duplicidade[]> {
+  const pares: { valor: number; vencimento: string }[] = [];
+  if (leitura.valor != null && leitura.vencimento) pares.push({ valor: leitura.valor, vencimento: leitura.vencimento });
+  const p1 = leitura.parcelas.length > 1 ? leitura.parcelas[0] : null;
+  if (p1 && !pares.some((p) => p.valor === p1.valor && p.vencimento === p1.vencimento)) pares.push({ valor: p1.valor, vencimento: p1.vencimento });
+  const ou: Prisma.ContaPagarWhereInput[] = [];
+  if (leitura.chaveNfe) ou.push({ chaveNfe: leitura.chaveNfe });
+  if (leitura.codigoBarras) ou.push({ codigoBarrasBoleto: leitura.codigoBarras });
+  if (leitura.linhaDigitavel) ou.push({ linhaDigitavel: leitura.linhaDigitavel });
+  if (fornecedorId) {
+    for (const p of pares) {
+      const inicio = new Date(`${p.vencimento}T00:00:00.000Z`);
+      if (Number.isNaN(inicio.getTime())) continue;
+      ou.push({ fornecedorId, valorTotal: p.valor, dataVencimento: { gte: inicio, lt: new Date(inicio.getTime() + 86_400_000) } });
+    }
+  }
+  const [contas, nota] = await Promise.all([
+    ou.length ? prisma.contaPagar.findMany({
+      where: { empresaId, status: { not: "CANCELADO" }, OR: ou },
+      select: {
+        id: true, numero: true, descricao: true, lancamentoId: true, chaveNfe: true, linhaDigitavel: true,
+        codigoBarrasBoleto: true, valorTotal: true, dataVencimento: true,
+      },
+      orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
+      take: 30,
+    }) : [],
+    leitura.chaveNfe ? prisma.notaCompra.findFirst({
+      where: { empresaId, chaveAcesso: leitura.chaveNfe },
+      select: { id: true, numero: true, valorTotal: true, emitenteNome: true },
+    }) : null,
+  ]);
+  // Um por lançamento, na ordem da mais recente; das parcelas, a 1ª (a conta do lançamento), quando ela veio
+  const porLancamento = new Map<string, (typeof contas)[number]>();
+  for (const c of contas) {
+    const lancamento = c.lancamentoId ?? c.id;
+    if (!porLancamento.has(lancamento) || c.id === lancamento) porLancamento.set(lancamento, c);
+  }
+  const achadas: Duplicidade[] = [];
+  for (const c of porLancamento.values()) {
+    const motivo: MotivoDuplicidade = leitura.chaveNfe && c.chaveNfe === leitura.chaveNfe ? "chave"
+      : (leitura.codigoBarras && c.codigoBarrasBoleto === leitura.codigoBarras) || (leitura.linhaDigitavel && c.linhaDigitavel === leitura.linhaDigitavel) ? "boleto"
+      : "valor";
+    achadas.push({ tipo: "conta", id: c.id, numero: c.numero, descricao: c.descricao, vencimento: dia(c.dataVencimento), valor: Number(c.valorTotal), motivo });
+  }
+  // A chave e o boleto antes do "parecido" (mesmo fornecedor, valor e vencimento)
+  const ordem: Record<MotivoDuplicidade, number> = { chave: 0, boleto: 1, valor: 2 };
+  achadas.sort((a, b) => ordem[a.motivo] - ordem[b.motivo]);
+  const lista = achadas.slice(0, MAX_DUPLICIDADES);
+  // A nota só aparece sozinha: quando já há conta com a chave, a conta diz mais que a nota
+  if (nota && !lista.some((d) => d.motivo === "chave")) {
+    lista.unshift({ tipo: "nota", id: nota.id, numero: nota.numero, descricao: nota.emitenteNome, vencimento: null, valor: Number(nota.valorTotal), motivo: "chave" });
+  }
+  return lista;
+}
+
 export interface LeituraCompleta {
   leitura: LeituraDocumento;
   lidos: CampoDocumento[];
@@ -79,6 +162,8 @@ export interface LeituraCompleta {
   fornecedor: { id: string; nome: string; ativo: boolean } | null;
   /** A categoria pelo histórico do fornecedor cadastrado; null = sem fornecedor ou sem histórico (fica para a pessoa) */
   categoria: CategoriaSugerida | null;
+  /** PR4: contas (ou a NF-e em Notas de compra) que parecem ser o mesmo documento; [] = nenhuma */
+  duplicadas: Duplicidade[];
   avisos: string[];
 }
 
@@ -97,9 +182,12 @@ export async function completarLeitura(empresaId: string, leitura: LeituraDocume
     avisos.push(`Esta NF-e foi emitida para ${leitura.destinatarioDocumento ? `o CNPJ/CPF ${formatarCpfCnpj(leitura.destinatarioDocumento)}` : "outro destinatário"}, não para a sua empresa. Confira antes de salvar.`);
   }
   if (fornecedor && !fornecedor.ativo) avisos.push(`O fornecedor ${fornecedor.nome} está inativo no cadastro.`);
-  const categoria = fornecedor ? await categoriaDoHistorico(empresaId, fornecedor.id) : null;
+  const [categoria, duplicadas] = await Promise.all([
+    fornecedor ? categoriaDoHistorico(empresaId, fornecedor.id) : null,
+    duplicidadesDaLeitura(empresaId, leitura, fornecedor?.id ?? null),
+  ]);
   const { lidos, naoLidos } = camposDaLeitura(leitura);
   // Valor e vencimento sempre; o que a IA leu com dúvida, também
   const conferir = [...new Set([...CAMPOS_CONFERIR, ...(leitura.duvidosos ?? []).filter((c) => lidos.includes(c))])];
-  return { leitura, lidos, naoLidos, conferir, fornecedor, categoria, avisos };
+  return { leitura, lidos, naoLidos, conferir, fornecedor, categoria, duplicadas, avisos };
 }

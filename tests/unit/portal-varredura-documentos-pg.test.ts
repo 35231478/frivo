@@ -3,6 +3,7 @@
  *  - PC-19: o filtro de local (?local=) em Documentos e na Agenda; um local de outro cliente na URL é ignorado;
  *  - PC-16: o relatório mostra o serviço e o local (não "REL-1 · Relatório de Manutenção");
  *  - PC-15: "vence em 12 dias", sem "(s)";
+ *  - o contrato mostra o status (o suspenso parecia ativo); só o ativo avisa que vence;
  *  - PC-17: na Agenda, a atrasada sem "era ... — a reagendar"; as especialidades seguem a configuração da empresa (PJ4.2).
  *
  *   PG_TESTE_URL="postgresql://..." npx vitest run tests/unit/portal-varredura-documentos-pg
@@ -119,6 +120,20 @@ describe.skipIf(!URL_PG)("Varredura do portal: Documentos e Agenda (PostgreSQL r
     const alheio = await documentos("unX");
     for (const t of ["REL-1", "REL-2"]) expect(alheio).toContain(t);
     expect(alheio).not.toContain("Loja do outro");
+  });
+
+  it("Documentos: o contrato mostra o status; o suspenso não avisa que vence", async () => {
+    entrar();
+    const pilula = (html: string) => html.match(/data-status-contrato="([A-Z_]+)"[\s\S]*?<span class="[^"]*rounded-full[^"]*">([^<]+)<\/span>/)?.slice(1);
+    expect(pilula(await documentos())).toEqual(["ATIVO", "Ativo"]);
+    await prisma.contrato.update({ where: { id: "k1" }, data: { status: "SUSPENSO" } });
+    try {
+      const suspenso = await documentos();
+      expect(pilula(suspenso)).toEqual(["SUSPENSO", "Suspenso"]);
+      expect(suspenso).not.toContain("data-contrato-vencendo");
+    } finally {
+      await prisma.contrato.update({ where: { id: "k1" }, data: { status: "ATIVO" } });
+    }
   });
 
   it("Agenda: o filtro de local; só o nome do técnico; a atrasada sem 'era ... — a reagendar'", async () => {

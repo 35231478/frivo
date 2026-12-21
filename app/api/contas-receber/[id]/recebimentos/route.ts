@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
-import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
+import { ErroConta, corpoErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 import { motivoEncargosRecebimento } from "@/lib/financeiro/detalhe-lancamento";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
     return NextResponse.json({ ok: true, ...r }, { status: 201 });
   } catch (e) {
-    if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     throw e;
   }
 }

@@ -10,7 +10,7 @@
  * Concluir, à conferência das fotos e a qualquer tela que precise escolher um equipamento.
  */
 import { useMemo, useState, type ReactNode } from "react";
-import { Check, Search } from "lucide-react";
+import { Check, Minus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CARTAO } from "@/components/tecnico/grade";
 import type { EquipamentoInfo } from "@/lib/tecnico/offline/tipos";
@@ -50,23 +50,57 @@ export function ChipEstado({ estado, rotulo }: { estado: EstadoEquipamento; /** 
 
 type InfoDoCartao = Pick<EquipamentoInfo, "id" | "titulo" | "descricao" | "tag" | "local" | "marca" | "setor" | "ambiente"> & Partial<Pick<EquipamentoInfo, "tipo" | "capacidade">>;
 
+/**
+ * Força-tarefa do app (direção A): na lista da OS, o estado vira um MARCADOR à esquerda — vazio (falta), com o ponto
+ * (em andamento), cheio com o ✓ (feito), âmbar (atenção), vermelho (parado), tracejado (não atendido). O texto do
+ * estado continua para o leitor de tela.
+ */
+const MARCADOR: Record<EstadoEquipamento, string> = {
+  "a-fazer": "border-2 border-ink-subtle bg-white",
+  andamento: "border-2 border-acento bg-white",
+  feito: "bg-success-600 text-white",
+  atencao: "border-2 border-atencao bg-atencao-claro",
+  parado: "border-2 border-atrasado bg-atrasado-claro",
+  "nao-atendido": "border-2 border-dashed border-ink-subtle bg-white text-ink-subtle",
+};
+const PONTO_MARCADOR: Partial<Record<EstadoEquipamento, string>> = { andamento: "bg-acento", atencao: "bg-atencao", parado: "bg-atrasado" };
+
+export function MarcadorEstado({ estado }: { estado: EstadoEquipamento }) {
+  return (
+    <span className={cn("shrink-0 mt-0.5 w-6 h-6 rounded-full inline-flex items-center justify-center", MARCADOR[estado])} aria-hidden data-marcador-estado={estado}>
+      {estado === "feito" && <Check className="w-4 h-4" strokeWidth={3} />}
+      {estado === "nao-atendido" && <Minus className="w-3.5 h-3.5" />}
+      {PONTO_MARCADOR[estado] && <span className={cn("w-2.5 h-2.5 rounded-full", PONTO_MARCADOR[estado])} />}
+    </span>
+  );
+}
+
 /** O miolo do cartão: a sala grande, a linha curta embaixo e o chip à direita (o que envolve decide se é botão ou não) */
-export function MioloEquipamento({ equipamento, qr, estado, extra, falta }: {
+export function MioloEquipamento({ equipamento, qr, estado, extra, falta, marcador, destaque }: {
   equipamento: InfoDoCartao; qr?: string | null; estado?: EstadoEquipamento | null; /** Linhas a mais (garantia, comissão) */ extra?: ReactNode;
   /**
    * g2-01: o que falta no atendido ainda não feito (lib/tecnico/estado-do-equipamento › faltaNoAtendido). A primeira vai
    * no chip, no lugar de "Em andamento"; a outra (ou todas, quando o chip é Atenção ou Parado) numa linha embaixo
    */
   falta?: readonly string[];
+  /** Direção A (lista da OS): o marcador do estado à esquerda; "A fazer" e "Feito" ficam só no marcador */
+  marcador?: boolean;
+  /** Direção A: o rótulo em cima da sala ("Próximo"), no equipamento destacado */
+  destaque?: string | null;
 }) {
   const l = linhaDoEquipamento(equipamento);
   const partes = partesCurtas(l, qr);
   const noChip = estado === "andamento" && falta?.length ? falta[0] : null;
   const linhas = (falta ?? []).filter((t) => t !== noChip);
+  // Com o marcador, o chip sobra só quando diz algo a mais (o que falta, atenção, parado, não atendido)
+  const chipSoNoMarcador = !!marcador && !noChip && (estado === "a-fazer" || estado === "feito");
+  const feitoApagado = !!marcador && estado === "feito";
   return (
     <>
+      {marcador && estado && <span className="mr-3 self-start"><MarcadorEstado estado={estado} /></span>}
       <span className="min-w-0 flex-1 leading-snug">
-        <span className="block text-base font-bold text-ink break-words" data-nome-equip data-sala-equip title={equipamento.titulo}>{l.sala}</span>
+        {destaque && <span className="block text-xs font-semibold text-primary-700" data-destaque-na-lista>{destaque}</span>}
+        <span className={cn("block text-base font-bold break-words", feitoApagado ? "text-ink-muted" : "text-ink")} data-nome-equip data-sala-equip title={equipamento.titulo}>{l.sala}</span>
         {partes.length > 0 && (
           <span className="block text-sm text-ink-muted break-words" data-ident-equip>
             {/* o QR e a TAG nunca quebram no meio ("QR-" numa linha e "1513" na outra); g2-09: sem tabular-nums (código, não número) */}
@@ -76,7 +110,7 @@ export function MioloEquipamento({ equipamento, qr, estado, extra, falta }: {
         {linhas.map((t) => <span key={t} className="block text-sm font-semibold text-ink" data-falta-equip>{t}</span>)}
         {extra}
       </span>
-      {estado && <span className="shrink-0 self-center ml-3" data-situacao-texto><ChipEstado estado={estado} rotulo={noChip} /></span>}
+      {estado && <span className={chipSoNoMarcador ? "sr-only" : "shrink-0 self-center ml-3"} data-situacao-texto><ChipEstado estado={estado} rotulo={noChip} /></span>}
     </>
   );
 }

@@ -3,7 +3,8 @@
  * QA-26: cliente sem contato, abas Portal e Comunicação. Na ficha em consulta o "Cadastrar contatos" ficava desativado
  * (dentro do fieldset da consulta) e nada dizia que era preciso ir em Editar. Agora:
  *  - consulta: é um link para a edição já em Dados › Contatos (/clientes/[id]/editar?aba=geral#contatos), que funciona;
- *  - edição: continua botão, que volta para a aba Dados e rola até os contatos.
+ *  - edição: continua botão, que volta para a aba Dados e rola até os contatos;
+ *  - consulta, aba Portal: os botões de acesso ficam desligados e uma linha diz para editar (com o link já na aba Portal).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -51,6 +52,18 @@ const CLIENTE: any = {
 };
 const painel = (id: string) => caixa.querySelector(`#${id}, [data-painel="${id}"]`) ?? caixa;
 const atalho = (aba: string) => (painel(aba) as HTMLElement).querySelector("[data-atalho-contatos]") as HTMLElement | null;
+
+describe("Ficha em consulta, aba Portal: o caminho para dar acesso", () => {
+  it("consulta: a linha com o link para editar já na aba Portal; na edição, não aparece", async () => {
+    await montar({ consulta: true, abaInicial: "portal" });
+    const dica = painel("portal").querySelector("[data-portal-consulta]") as HTMLElement;
+    expect(dica.textContent).toBe("Para dar acesso, reenviar o convite ou revogar, edite o cliente.");
+    expect(dica.querySelector("a")!.getAttribute("href")).toBe("/clientes/cl1/editar?aba=portal");
+    await act(async () => root.unmount()); caixa.remove();
+    await montar({ abaInicial: "portal" });
+    expect(caixa.querySelector("[data-portal-consulta]")).toBeNull();
+  });
+});
 
 describe("QA-26: Cadastrar contatos sem beco na ficha em consulta", () => {
   for (const aba of ["portal", "comunicacao"]) {

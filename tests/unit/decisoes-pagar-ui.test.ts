@@ -206,6 +206,30 @@ describe("D10: o modal de estorno", () => {
   });
 });
 
+describe("Conciliação: o estorno do pagamento conciliado com o extrato do banco", () => {
+  it("409 CONCILIADO: mostra a linha do banco; 'Desfazer conciliação e estornar' reenvia com desfazerConciliacao", async () => {
+    respostas["GET /api/contas-pagar/cp1/pagamentos"] = { status: 200, corpo: PAGAMENTOS };
+    await montar(permissoesTotais(), { conta: QUITADA });
+    await clicar(await naFicha("estornar"));
+    await clicar($("[data-opcao-estorno=p2] input"));
+    await digitar($<HTMLTextAreaElement>("textarea[aria-label='Motivo do estorno']")!, "Pagamento lançado na conta errada");
+    respostas["POST /api/contas-pagar/cp1/pagamentos/estornar"] = { status: 409, corpo: {
+      erro: "Conciliado com o extrato do banco.", codigo: "CONCILIADO", podeDesfazer: true,
+      linhasBanco: [{ itemId: "it2", dia: "2026-11-20", valor: -400, descricao: "BOLETO FORNECEDOR", conta: "Inter PJ", contaId: "cb1" }],
+    } };
+    await clicar($("[data-confirmar-estorno]"));
+    expect(txt($("[data-linhas-banco]"))).toBe("20/11/2026 · Inter PJ · BOLETO FORNECEDORR$ 400,00Ver no extrato");
+    expect(avisos.lista).toEqual([]);
+    respostas["POST /api/contas-pagar/cp1/pagamentos/estornar"] = { status: 200, corpo: { ok: true } };
+    await clicar($("[data-desfazer-conciliacao]"));
+    expect(POSTS().map((c) => c.corpo)).toEqual([
+      { pagamentoId: "p2", motivo: "Pagamento lançado na conta errada" },
+      { pagamentoId: "p2", motivo: "Pagamento lançado na conta errada", desfazerConciliacao: true },
+    ]);
+    expect(semNbsp(avisos.lista.at(-1)![0])).toBe("Estorno de R$ 400,00 em CP-2026-0118. A linha do banco voltou para as pendentes da conciliação. O valor volta a faltar.");
+  });
+});
+
 describe("D10 e D11: o histórico de pagamentos", () => {
   it("o estornado aparece riscado com quem, quando e o motivo; o pagamento com juros diz quanto", async () => {
     respostas["GET /api/contas-pagar/cp1/pagamentos"] = { status: 200, corpo: PAGAMENTOS };

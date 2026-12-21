@@ -16,7 +16,7 @@ import {
 } from "@/lib/financeiro/conta-receber-gestao";
 import { contextoDasAcoes, detalhesDaConta, excluirContaReceber, registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { statusReceberPeloVencimento } from "@/lib/financeiro-server";
-import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
+import { ErroConta, corpoErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 import { distribuirRateio, motivoRateioInvalido, rotuloCategorias, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ErroRateio, camposDoPrincipal, conferirRateio, gravarRateio, lerRateio, rateioSchema } from "@/lib/financeiro/rateio-receber-server";
 import { aplicarNasProximas, cancelarProximas, type MudancasDaOcorrencia } from "@/lib/financeiro/recorrencia-receber-server";
@@ -177,7 +177,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         origem: "MANUAL", observacao: d.comentario || null, usuarioId,
       }), { timeout: 20_000 });
     } catch (e) {
-      if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
+      if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
       throw e;
     }
   }
@@ -312,6 +312,11 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const justificativa = typeof corpo?.motivo === "string" ? corpo.motivo.trim().slice(0, 500) : "";
 
   // Só exclui se ainda não foi excluída (dois cliques: o segundo não grava outro evento)
-  await excluirContaReceber(prisma, { empresaId, conta, justificativa, usuarioId: guard.session.user!.id });
+  try {
+    await excluirContaReceber(prisma, { empresaId, conta, justificativa, usuarioId: guard.session.user!.id });
+  } catch (e) {
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
+    throw e;
+  }
   return NextResponse.json({ ok: true });
 }

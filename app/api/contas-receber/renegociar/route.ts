@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
-import { ErroConta, planoSchema } from "@/lib/financeiro/parcelas-server";
+import { ErroConta, corpoErroConta, planoSchema } from "@/lib/financeiro/parcelas-server";
 import { MAX_RENEGOCIAR, renegociar, renegociaveisDoCliente } from "@/lib/financeiro/renegociacao-server";
 
 const num = z.preprocess((v) => (v === "" || v == null ? 0 : Number(v)), z.number());
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     }), { timeout: 30_000 });
     return NextResponse.json({ ok: true, ...r }, { status: 201 });
   } catch (e) {
-    if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     throw e;
   }
 }

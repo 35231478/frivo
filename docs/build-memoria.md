@@ -23,9 +23,10 @@ de tipos (4,4 GB). Somando o resto do container da Vercel, os 8 GB acabavam. A p
    Fica ligado por ser de graça.
 4. **Heap por lugar** (`scripts/build.mjs`, chamado pelo `npm run build`):
    - na Vercel, **4096 MB**;
-   - no CI e local, **8192 MB** (era 6144 MB). Em 06/12 a checagem de tipos chegou a 6,6 GB de RSS na master e um
-     build do CI morreu com "heap out of memory" no teto de 6 GB. O runner do GitHub tem 16 GB, e o processo da
-     compilação já terminou quando os tipos são checados.
+   - no CI e local, **12288 MB** (era 8192 MB desde 06/12; antes, 6144 MB). Em 06/12 a checagem de tipos chegou a
+     6,6 GB de RSS na master e um build do CI morreu com "heap out of memory" no teto de 6 GB. Em 20/12 aconteceu o
+     mesmo no teto de 8 GB (ver abaixo). O runner do GitHub tem 16 GB, e o processo da compilação já terminou quando
+     os tipos são checados.
    - O job Typecheck (`tsc --noEmit`, `npm run typecheck`) segue com 6144 MB: o tsc sozinho cabe.
    - Na Vercel o teto é sempre o do script (desde 16/12, ver abaixo): qualquer `--max-old-space-size` ou
      `--max_old_space_size` herdado do painel sai, e todos os processos (o build worker herda o `NODE_OPTIONS`)
@@ -109,7 +110,24 @@ Vercel. Pico = soma do RSS do processo e de todos os filhos, a cada 0,2 s.
   páginas, que não muda. Não entraram.
 - **O que o cache desligado custa:** na Vercel o build não reaproveita a compilação do deploy anterior. O tempo
   medido aqui é de build limpo nos dois casos.
-- **O app não muda:** só o `next build` da Vercel. O CI e a máquina local seguem com o cache e com o teto de 8192.
+- **O app não muda:** só o `next build` da Vercel. O CI e a máquina local seguem com o cache e com o teto do script (8192 na época; 12288 desde 20/12).
+
+## 20/12: OOM na checagem de tipos do CI (#1170)
+
+**Problema:** o job "Build de produção" do #1170 morreu com "JavaScript heap out of memory" em "Linting and checking
+validity of types", depois de "Compiled successfully". O processo da checagem chegou ao teto de 8 GB.
+
+**A causa:** a checagem de tipos do `next build` cresceu com o projeto e a master já estava no limite. O #1170 só a
+empurrou para cima (3 modelos novos no Prisma, cerca de 0,4 GB de tipos a mais).
+- `tsc --noEmit --extendedDiagnostics`, sem `.next`, heap de 14 GB: master `5e1c8c6b` com 8,16 GB de memória usada; o
+  #1170 com 8,53 GB.
+- No `next build` entram também os tipos gerados em `.next/types` (cerca de mil arquivos a mais).
+
+**O que mudou:** o teto do CI e local foi de 8192 para **12288 MB**. A Vercel não muda (4096, sem checar tipos).
+
+**Medição** (build limpo do #1170, 4 CPUs, amostra a cada 3 s): com 8192, "heap out of memory" na checagem de tipos,
+como no CI; com 12288, build completo, com pico de 8,8 GB num processo e 9,0 GB somando todos. Sobram cerca de
+7 GB nos 16 GB do runner.
 
 ## Plano B
 

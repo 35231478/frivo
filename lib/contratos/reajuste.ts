@@ -119,6 +119,24 @@ export function sugestaoReajuste(c: ContratoReajuste, decididos: Iterable<number
   return null;
 }
 
+/** Os contratos com reajuste ligado e, entre eles, o próximo aniversário (para a tela vazia não mandar ligar o que já está ligado) */
+export type ResumoReajustesLigados = { ligados: number; proximo: { numero: string; aniversario: Competencia } | null };
+
+export function resumoReajustesLigados(contratos: readonly (ContratoReajuste & { numero: string })[], hoje: Competencia): ResumoReajustesLigados {
+  const ligados = contratos.filter(reajusteSugerivel);
+  const proximo = ligados
+    .map((c) => ({ numero: c.numero, aniversario: proximoAniversario(c, hoje) }))
+    .sort((a, b) => indice(a.aniversario) - indice(b.aniversario) || a.numero.localeCompare(b.numero))[0] ?? null;
+  return { ligados: ligados.length, proximo };
+}
+
+/** A segunda linha da tela vazia de "Reajustes a aplicar" */
+export function textoSemReajusteParaDecidir(r: ResumoReajustesLigados): string {
+  if (!r.ligados || !r.proximo) return "Ligue “Reajuste anual” no contrato (aba Gestão), com percentual fixo.";
+  const quantos = r.ligados === 1 ? "1 contrato tem reajuste anual ligado" : `${r.ligados} contratos têm reajuste anual ligado`;
+  return `${quantos}. O próximo aniversário é o do ${r.proximo.numero}, em ${textoCompetencia(r.proximo.aniversario)}: ele aparece aqui quando chegar.`;
+}
+
 /** "5%" / "4,5%" / "4,125%" */
 export const textoPercentual = (p: number) => `${p.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}%`;
 const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
