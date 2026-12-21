@@ -7,8 +7,16 @@
  *  1. iniciar: a tela anuncia nome e tamanho; o documento nasce "ENVIANDO" (nada ainda vai para a IA);
  *  2. parte: cada parte (até 3 MB, abaixo do limite de corpo da hospedagem) vai para orcamento_ia_documento_partes;
  *  3. concluir: junta as partes, decide o tipo pelos bytes (DWG recusado), conta as páginas do PDF, confere os
- *     limites (600 por PDF, 300 somadas no orçamento), guarda no armazenamento (sem ele, as partes são o arquivo) e
- *     envia o PDF à Anthropic. A planilha não vai à área de arquivos: vira texto a cada pergunta.
+ *     limites (600 por PDF, 300 somadas no orçamento), guarda no armazenamento e envia o PDF à Anthropic. A planilha
+ *     não vai à área de arquivos: vira texto a cada pergunta.
+ *
+ * O arquivo NÃO fica no banco (um projeto de 30 MB por orçamento enche o banco rápido):
+ *  - armazenamento ligado (produção): guardado lá e as partes saem na hora; se a gravação falhar, o documento fica
+ *    com erro, as partes saem e a pessoa envia de novo (o banco nunca vira reserva com o armazenamento ligado);
+ *  - armazenamento desligado (reserva): as partes ficam só até a cópia na Anthropic existir; aí o PDF sai do banco.
+ *    Continua respondendo enquanto a cópia vale (90 dias); depois disso, a pessoa envia de novo. A planilha (até 2 MB)
+ *    não vai à Anthropic e fica;
+ *  - envio abandonado (parado em "ENVIANDO" há 24 h) ou com erro: as partes saem.
  */
 import Anthropic, { toFile } from "@anthropic-ai/sdk";
 import { PDFDocument } from "pdf-lib";
@@ -19,7 +27,7 @@ import { ErroPlanilha, lerPlanilha } from "@/lib/folha/planilha";
 import {
   DOCUMENTOS_MAX, MIME_PDF, MSG_LIMITE_DOCUMENTOS, MSG_PAGINAS, MSG_PAGINAS_ORCAMENTO, PAGINAS_MAX_DOCUMENTO,
   PAGINAS_MAX_ORCAMENTO, PARTE_MAX_BYTES, PLANILHA_MAX_BYTES, conferirAnuncio, limparNome, partesDe, planilhaComoTexto,
-  tipoDocumento, type DocumentoIA, type StatusDocumento,
+  msgArquivoNaoGuardado, tipoDocumento, type DocumentoIA, type StatusDocumento,
 } from "@/lib/ia/orcamento/documentos";
 
 /** O arquivo fica na Anthropic por 90 dias (o máximo); passado o prazo (ou sumido), é enviado de novo */
@@ -36,19 +44,58 @@ export type ClienteArquivosIA = Pick<Anthropic, "files">;
 export const MSG_DOC_NAO_ENCONTRADO = "Documento não encontrado.";
 
 const SELECT_DOC = {
-  id: true, nome: true, mime: true, tamanho: true, paginas: true, status: true, erro: true, criadoEm: true,
+  id: true, nome: true, mime: true, tamanho: true, paginas: true, status: true, erro: true, criadoEm: true, chaveArquivo: true,
+  _count: { select: { partes: true } },
 } as const;
 
-function paraTela(d: { id: string; nome: string; mime: string; tamanho: number; paginas: number | null; status: string; erro: string | null; criadoEm: Date }): DocumentoIA {
-  return { ...d, status: d.status as StatusDocumento, criadoEm: d.criadoEm.toISOString() };
+type LinhaDoc = {
+  id: string; nome: string; mime: string; tamanho: number; paginas: number | null; status: string; erro: string | null; criadoEm: Date;
+  chaveArquivo: string | null;
+};
+
+/** `temPartes`: o arquivo ainda está no banco (só sem o armazenamento ligado, até a cópia na Anthropic existir) */
+function paraTela(d: LinhaDoc, temPartes: boolean): DocumentoIA {
+  return {
+    id: d.id, nome: d.nome, mime: d.mime, tamanho: d.tamanho, paginas: d.paginas, erro: d.erro,
+    status: d.status as StatusDocumento, criadoEm: d.criadoEm.toISOString(),
+    guardado: d.status === "PRONTO" && (!!d.chaveArquivo || temPartes),
+  };
 }
+
+const temPartes = async (documentoId: string) => (await prisma.orcamentoIaDocumentoParte.count({ where: { documentoId } })) > 0;
 
 /** Os documentos do orçamento, do mais antigo para o mais novo (a ordem em que a IA os recebe) */
 export async function listarDocumentos(empresaId: string, orcamentoId: string): Promise<DocumentoIA[]> {
   const docs = await prisma.orcamentoIaDocumento.findMany({
     where: { empresaId, orcamentoId }, orderBy: { criadoEm: "asc" }, select: SELECT_DOC,
   });
-  return docs.map(paraTela);
+  return docs.map((d) => paraTela(d, d._count.partes > 0));
+}
+
+/** Envio parado em "ENVIANDO" por mais que isto: abandonado (a pessoa fechou a tela no meio) */
+export const ENVIO_ABANDONADO_MS = 24 * 3600 * 1000;
+export const MSG_ENVIO_INTERROMPIDO = "O envio foi interrompido. Exclua e envie de novo.";
+
+/**
+ * Tira do banco as partes dos envios abandonados (de qualquer empresa: é só limpeza, nada é lido nem mostrado) e marca
+ * o documento com erro, para a pessoa ver o que houve. Roda a cada envio novo; nunca segura o envio.
+ */
+export async function limparEnviosAbandonados(agora = Date.now()): Promise<number> {
+  try {
+    const parados = await prisma.orcamentoIaDocumento.findMany({
+      where: { status: "ENVIANDO", criadoEm: { lt: new Date(agora - ENVIO_ABANDONADO_MS) } }, select: { id: true }, take: 200,
+    });
+    if (!parados.length) return 0;
+    const ids = parados.map((d) => d.id);
+    await prisma.$transaction([
+      prisma.orcamentoIaDocumentoParte.deleteMany({ where: { documentoId: { in: ids } } }),
+      prisma.orcamentoIaDocumento.updateMany({ where: { id: { in: ids }, status: "ENVIANDO" }, data: { status: "ERRO", erro: MSG_ENVIO_INTERROMPIDO } }),
+    ]);
+    return ids.length;
+  } catch (e) {
+    console.error("[ia-orcamento] limpeza dos envios abandonados falhou:", e instanceof Error ? e.message : e);
+    return 0;
+  }
 }
 
 async function documentoDoOrcamento(empresaId: string, orcamentoId: string, documentoId: string) {
@@ -63,7 +110,8 @@ export async function iniciarDocumento(op: {
   const nome = limparNome(op.nome);
   const erro = conferirAnuncio(nome, op.tamanho);
   if (erro) throw new ErroDocumentoIA(erro);
-  const ativos = await prisma.orcamentoIaDocumento.count({ where: { empresaId: op.empresaId, orcamentoId: op.orcamentoId, status: { not: "ERRO" } } });
+  await limparEnviosAbandonados();
+  const ativos =await prisma.orcamentoIaDocumento.count({ where: { empresaId: op.empresaId, orcamentoId: op.orcamentoId, status: { not: "ERRO" } } });
   if (ativos >= DOCUMENTOS_MAX) throw new ErroDocumentoIA(MSG_LIMITE_DOCUMENTOS);
   const d = await prisma.orcamentoIaDocumento.create({
     data: {
@@ -73,7 +121,7 @@ export async function iniciarDocumento(op: {
     },
     select: SELECT_DOC,
   });
-  return { documento: paraTela(d), partes: partesDe(op.tamanho), parteMaxBytes: PARTE_MAX_BYTES };
+  return { documento: paraTela(d, false), partes: partesDe(op.tamanho), parteMaxBytes: PARTE_MAX_BYTES };
 }
 
 export async function receberParte(op: {
@@ -114,7 +162,7 @@ export async function concluirDocumento(op: {
   empresaId: string; orcamentoId: string; documentoId: string; cliente?: ClienteArquivosIA;
 }): Promise<DocumentoIA> {
   const d = await documentoDoOrcamento(op.empresaId, op.orcamentoId, op.documentoId);
-  if (d.status === "PRONTO") return paraTela(d);
+  if (d.status === "PRONTO") return paraTela(d, await temPartes(d.id));
   if (d.status !== "ENVIANDO") throw new ErroDocumentoIA(d.erro ?? "Documento com erro. Exclua e envie de novo.", 409);
 
   const partes = await prisma.orcamentoIaDocumentoParte.findMany({ where: { documentoId: d.id }, orderBy: { ordem: "asc" }, select: { ordem: true, bytes: true } });
@@ -144,8 +192,10 @@ export async function concluirDocumento(op: {
     }
   }
 
-  // Guarda fora do banco quando o armazenamento está ligado; sem ele (ou se falhar), as partes ficam como o arquivo
+  // Guarda fora do banco. Armazenamento ligado e a gravação falhou: erro e as partes saem (o banco não vira reserva).
+  // Desligado: as partes ficam até a cópia na Anthropic existir (abaixo)
   const g = await guardar(op.empresaId, "orcamento-anexo", bytes, tipo.mime);
+  if (!g.ok && g.motivo === "falhou") return falhar(d.id, MSG_FALHA_GUARDAR, 503);
   const pronto = await prisma.$transaction(async (tx) => {
     if (g.ok) await tx.orcamentoIaDocumentoParte.deleteMany({ where: { documentoId: d.id } });
     return tx.orcamentoIaDocumento.update({
@@ -163,8 +213,10 @@ export async function concluirDocumento(op: {
       console.error("[ia-orcamento] envio do PDF à Anthropic falhou (tenta na pergunta):", e instanceof Error ? e.message : e);
     });
   }
-  return paraTela(pronto);
+  return paraTela(pronto, !g.ok && (await temPartes(pronto.id)));
 }
+
+export const MSG_FALHA_GUARDAR = "Não foi possível guardar o arquivo. Envie de novo.";
 
 /** Os bytes do documento pronto: do armazenamento (com chave) ou das partes */
 export async function bytesDoDocumento(d: { id: string; chaveArquivo: string | null }): Promise<Uint8Array | null> {
@@ -186,17 +238,28 @@ type DocParaIa = { id: string; nome: string; mime: string; chaveArquivo: string 
 /**
  * O `file_id` do PDF na Anthropic: o guardado, enquanto estiver no prazo; senão envia (de novo) e guarda.
  * `bytes` opcional (na conclusão já estão na memória).
+ * Sem o armazenamento ligado, o PDF sai do banco assim que a cópia existe; depois disso a cópia é usada até o último
+ * dia de validade, e vencida pede um envio novo.
  */
-export async function garantirArquivoIa(d: DocParaIa, bytes?: Uint8Array, cliente?: ClienteArquivosIA): Promise<string> {
-  if (d.iaArquivoId && d.iaArquivoEm && Date.now() - d.iaArquivoEm.getTime() < REENVIAR_DEPOIS_MS) return d.iaArquivoId;
+export async function garantirArquivoIa(d: DocParaIa, bytes?: Uint8Array, cliente?: ClienteArquivosIA, agora = Date.now()): Promise<string> {
+  const idade = d.iaArquivoId && d.iaArquivoEm ? agora - d.iaArquivoEm.getTime() : null;
+  if (d.iaArquivoId && idade != null && idade < REENVIAR_DEPOIS_MS) return d.iaArquivoId;
   const conteudo = bytes ?? (await bytesDoDocumento(d));
-  if (!conteudo) throw new ErroDocumentoIA(`O arquivo de "${d.nome}" está indisponível. Exclua e envie de novo.`, 503);
+  if (!conteudo) {
+    // Sem o arquivo no Frivo (reserva): a cópia ainda vale? Usa até o fim (1 dia de folga antes de vencer)
+    if (d.iaArquivoId && idade != null && idade < VALIDADE_ARQUIVO_IA_S * 1000 - 24 * 3600 * 1000) return d.iaArquivoId;
+    throw new ErroDocumentoIA(msgArquivoNaoGuardado(d.nome), 409);
+  }
   const c = cliente ?? new Anthropic({ timeout: 120_000, maxRetries: 1 });
   const enviado = await c.files.upload({
     file: await toFile(Buffer.from(conteudo), d.nome, { type: d.mime }),
     expires_in_seconds: VALIDADE_ARQUIVO_IA_S,
   });
-  await prisma.orcamentoIaDocumento.update({ where: { id: d.id }, data: { iaArquivoId: enviado.id, iaArquivoEm: new Date() } });
+  await prisma.$transaction([
+    prisma.orcamentoIaDocumento.update({ where: { id: d.id }, data: { iaArquivoId: enviado.id, iaArquivoEm: new Date(agora) } }),
+    // Reserva (sem armazenamento): a cópia existe, o PDF sai do banco
+    ...(d.chaveArquivo ? [] : [prisma.orcamentoIaDocumentoParte.deleteMany({ where: { documentoId: d.id } })]),
+  ]);
   // o anterior (vencido) sai da Anthropic
   if (d.iaArquivoId && d.iaArquivoId !== enviado.id) await c.files.delete(d.iaArquivoId).catch(() => {});
   return enviado.id;
