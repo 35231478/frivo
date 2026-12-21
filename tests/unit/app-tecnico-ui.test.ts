@@ -1478,60 +1478,34 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     await montar(createElement(Agenda), config);
     await esperarAte(() => $$("[data-cartao]").length === 3, "3 cartões");
   };
-  it("(14) a linha da Agenda: o tipo (A18: a cor dele numa barra fina à esquerda, não ponto), o local inteiro e, menor, o cliente e os equipamentos", async () => {
+  it("(14) direção A: a linha da Agenda é a do Meu dia: a hora e o nº da OS, o tipo, o cliente (a regra do #1156) e a cidade, o estado com o ponto", async () => {
     jaChegou = false;
     await abrirAgenda();
-    const id = $("[data-cartao=aA] [data-identidade-os]")!;
-    expect([...id.children].map((e) => e.hasAttribute("data-tipo-os-linha") ? "tipo" : e.hasAttribute("data-local-os") ? "local" : e.hasAttribute("data-cliente-linha") ? "cliente" : "?")).toEqual(["tipo", "local", "cliente"]);
-    expect(id.querySelector("[data-cor-tipo]")).toBeNull();
-    const barra = $("[data-cartao=aA] [data-barra-tipo]")!;
-    expect(barra.style.backgroundColor).not.toBe("");
-    expect(barra.className).toContain("w-[4px]");
-    expect(barra.className).not.toContain("rounded-full");
-    expect(id.querySelector("[data-local-os]")!.className).not.toMatch(/truncate|line-clamp/);
-    expect(texto(id.querySelector("[data-cliente-linha]"))).toBe("Hospital Santa Luzia 2 equip.");
+    const c = $("[data-cartao=aA]")!;
+    expect(texto(c.querySelector("[data-hora]"))).toBe("14:00");
+    expect(c.querySelector("[data-os-linha]")).not.toBeNull();
+    expect(texto(c.querySelector("[data-tipo-os-texto]"))).toBe("Preventiva");
+    expect(texto(c.querySelector("[data-cliente-os]"))).toBe("Hospital Santa Luzia");
+    expect(texto(c.querySelector("[data-cidade-os]"))).toContain("São Paulo");
+    expect(c.querySelector("[data-unidade-os]")).toBeNull();
+    expect(c.querySelector("[data-estado-linha] [data-ponto-estado], [data-estado-linha] [data-status]")).not.toBeNull();
+    // sem a barra do tipo e sem os ícones na linha (Como chegar, Câmera e Detalhes ficam na OS, a um toque)
+    expect(c.querySelector("[data-cor-tipo], [data-barra-tipo], [data-rota], [data-camera-cartao], [data-detalhes-cartao], [data-detalhes-linha]")).toBeNull();
   });
 
-  it("(2) o ícone de detalhes abre a OS na própria linha (Agenda): o que fazer inteiro, local, contato e equipamentos; toca de novo e fecha", async () => {
+  it("(2) direção A: tocar na linha da Agenda abre a OS", async () => {
     jaChegou = false;
-    // o Meu dia deixa os retratos no aparelho: os detalhes da linha listam os equipamentos pelo nome
-    const { MeuDia } = await import("@/components/tecnico/meu-dia");
-    await montar(createElement(MeuDia));
-    await esperarAte(() => fetchFalso.mock.calls.filter(([u]) => String(u).startsWith("/api/tecnico/atividades/")).length === 3, "retratos");
-    await esperar(20);
-    act(() => root.unmount()); caixa.remove();
     await abrirAgenda();
-    await esperar(20);
-    const linha = $("[data-cartao=aA]")!;
-    const botao = linha.querySelector("[data-detalhes-cartao]")!;
-    expect(botao.getAttribute("aria-expanded")).toBe("false");
-    expect(botao.className).toContain("touch-target");
-    expect(linha.querySelector("[data-detalhes-linha]")).toBeNull();
-    await clicar(botao);
-    expect(botao.getAttribute("aria-expanded")).toBe("true");
-    const d = linha.querySelector("[data-detalhes-linha]")!;
-    expect(texto(d.querySelector("[data-descricao]"))).toBe("Preventiva mensal");
-    expect([...d.querySelectorAll("[data-detalhe-local] > *")].map((e) => texto(e))).toEqual(["Local", "Matriz", "Av. Paulista, 1000, São Paulo/SP"]);
-    // App de campo, item 2 (19/12): sem o contato (o telefone do cliente) nos detalhes da linha
-    expect(d.querySelector("[data-ligar-linha]")).toBeNull();
-    expect(d.querySelector("[data-detalhe-contato]")).toBeNull();
-    await esperarAte(() => d.querySelectorAll("[data-equip-linha-detalhe]").length === 2, "equipamentos do retrato");
-    // Varredura g1-12: a mesma linha da lista da OS — a sala e, embaixo, o tipo e a TAG (sem repetir a sala)
-    expect(texto(d.querySelector("[data-equip-linha-detalhe=eqA] [data-sala-detalhe]"))).toBe("Sala 1");
-    expect(texto(d.querySelector("[data-equip-linha-detalhe=eqA] [data-ident-detalhe]"))).toBe("Split · TAG AC-01");
-    // abrir os detalhes não entra na OS
-    expect(window.location.search).toBe("");
-    await clicar(botao);
-    expect(linha.querySelector("[data-detalhes-linha]")).toBeNull();
+    await clicar($("[data-cartao=aA] [data-corpo-cartao]"));
+    expect(window.location.search).toBe("?ver=os&a=aA");
   });
 
-  it("(2) sem os contatos do cliente, o detalhe não tem o telefone; sem os dados, nem o local", async () => {
+  it("(2) sem os dados do cliente, a linha da Agenda fica só com o tipo (sem nome, unidade nem cidade)", async () => {
     jaChegou = false;
     await abrirAgenda(cfg({ exibirDadosCliente: false, exibirContatosCliente: false }));
-    await clicar($("[data-cartao=aA] [data-detalhes-cartao]"));
-    const d = $("[data-cartao=aA] [data-detalhes-linha]")!;
-    expect(d.querySelector("[data-detalhe-contato], [data-detalhe-local]")).toBeNull();
-    expect(d.querySelector("[data-detalhe-equipamentos]")).not.toBeNull();
+    const c = $("[data-cartao=aA]")!;
+    expect(texto(c.querySelector("[data-tipo-os-texto]"))).toBe("Preventiva");
+    expect(c.querySelector("[data-cliente-os], [data-cidade-os], [data-unidade-os]")).toBeNull();
   });
 
   it("(14) direção A: o topo da OS é o cartão do Meu dia — o tipo, o cliente (a regra do #1156) e a cidade; o progresso na barra", async () => {
