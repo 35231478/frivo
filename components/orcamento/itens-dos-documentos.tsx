@@ -35,7 +35,7 @@ export function ItensDosDocumentos({ linhas, onTirar }: { linhas: ItemTabela[]; 
           return (
             <li key={l.id} className="text-sm" data-item-dos-documentos={d.iaItemId}>
               <span className="font-medium text-ink break-words">{titulo}</span>
-              <span className="text-ink-muted"> · qtd. {l.quantidade}</span>
+              <span className="text-ink-muted"> · qtd. {Number(l.quantidade).toLocaleString("pt-BR", { maximumFractionDigits: 3 })}</span>
               {d.foraDoCadastro && (
                 <span className="pill-atencao ml-1.5" data-fora-do-cadastro>
                   Fora do cadastro, sem preço
