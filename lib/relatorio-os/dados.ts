@@ -520,15 +520,19 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
   // Relatório único (a2): uma seção por visita. Os equipamentos da seção são os atendidos NELA (o mesmo aparelho
   // atendido em duas visitas aparece nas duas, cada uma com o que foi feito nela). OS antiga sem equipamento
   // vinculado: o principal vai na primeira visita.
-  const secoes: SecaoAtividadeRelatorio[] = ativs.map((a, i) => {
+  // Passo (b): o relatório nasce na primeira atividade concluída e cresce: com a OS ainda aberta, só as visitas já
+  // concluídas viram seção (cada uma com o número dela na OS); concluída a OS, todas (as canceladas dizem "Cancelada").
+  const osConcluida = os.status === "CONCLUIDA";
+  const secoes: SecaoAtividadeRelatorio[] = ativs.flatMap((a, i) => {
+    if (!osConcluida && a.status !== "CONCLUIDA") return [];
     const vistasDaVisita = new Set<string>();
-    return {
+    return [{
       numero: i + 1, atividadeId: a.id, atendimento: atendimentoDe(a),
       equipamentos: blocosAtendidos([a], unidade, i === 0 && blocos.length && !ativs.some((x) => x.equipamentos.length) ? os.equipamento : null, os.status === "CONCLUIDA").blocos,
       adicionais: adicionaisDe([a]),
       geral: { checklist: checklistDosFormularios(formulariosDaAtividade(a), a.titulo), fotos: fotosDosFormularios(formulariosDaAtividade(a)) },
       assinaturas: assinaturasDaAtividade(a).filter((x) => !vistasDaVisita.has(x.url) && vistasDaVisita.add(x.url)).map((x) => ({ ...x, nome: null, data: null })),
-    };
+    }];
   });
 
   return {
@@ -559,7 +563,8 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     totais: totaisDaOs(os.itensOrcamento),
     previstoVinculado: avisoPrevisto && os.quantidadePrevista != null ? { previsto: os.quantidadePrevista, vinculados, aviso: avisoPrevisto } : null,
     equipamentos: blocos,
-    naoAtendidos,
+    // com a OS aberta, o que está numa visita ainda por fazer vai ser atendido: entram só os das visitas já concluídas
+    naoAtendidos: osConcluida ? naoAtendidos : naoAtendidos.filter((e) => ativs.some((a) => a.status === "CONCLUIDA" && a.equipamentos.some((v) => v.equipamento.id === e.id))),
     adicionais: adicionaisDe(ativs),
     geral: {
       checklist: ativs.flatMap((a) => checklistDosFormularios(formulariosDaAtividade(a), a.titulo)),
