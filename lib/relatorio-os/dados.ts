@@ -4,7 +4,7 @@
  *   cabeçalho · resultado · cliente/local · equipe/veículo · um bloco por equipamento (local,
  *   equipamento + TAG, checklist e fotos DAQUELE equipamento) · formulário geral · não atendidos ·
  *   horários · observações · assinaturas.
- * O que mostrar em cada versão (cliente × interna) é decidido na tela, pela configuração.
+ * O que mostrar é decidido na tela, pela configuração (uma versão só, a mesma para a empresa e o cliente).
  *
  * Fonte de cada parte:
  *  - checklist do TIPO por equipamento: checklist_respostas (OK / Atenção / Não se aplica + observação;
@@ -747,11 +747,12 @@ const SELECT_REL = { numero: true, observacao: true, assinaturaUrl: true, assina
  * de foto dela.
  */
 /** `cliente`: a prévia do que o cliente vê (sem os formulários privados); sem ele, a versão interna inteira */
-export async function relatorioInterno(osId: string, empresaId: string, op: { fotos?: CargaFotos; cliente?: boolean; atualizarResumo?: boolean } = {}) {
+export async function relatorioInterno(osId: string, empresaId: string, op: { fotos?: CargaFotos; atualizarResumo?: boolean } = {}) {
   if (op.atualizarResumo) await resumoEmDia(osId, empresaId);
   const carregada = await carregarOsParaRelatorio(osId, empresaId, op);
   if (!carregada) return null;
-  const os = op.cliente ? semFormulariosPrivados(carregada, await chavesPrivadas(osId, empresaId)) : carregada;
+  // Relatório único (decisão do Edione, 21/12): o formulário Privado não entra no relatório para ninguém (continua na OS)
+  const os = semFormulariosPrivados(carregada, await chavesPrivadas(osId, empresaId));
   const rel = await prisma.relatorioOs.findFirst({ where: { ordemServicoId: osId, empresaId, escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, select: SELECT_REL });
   return { empresaId, dados: montarRelatorioOs(os, rel, { especialidades: await mostrarEspecialidades(empresaId) }) };
 }

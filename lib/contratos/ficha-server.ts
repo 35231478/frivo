@@ -40,8 +40,8 @@ interface Quem { permissoes: Permissoes | null | undefined; role?: string; empre
  * para criar um — só para quem vê PMOC, com o módulo ligado (null = a seção não aparece). A recorrência de OS antiga
  * (só leitura) não gera mais OS: o aviso pede o plano.
  */
-export async function planosDoContrato(u: Quem, c: { id: string; clienteId: string; dataFim?: Date | null; recorrencia: boolean; unidades: { unidadeId: string }[]; recorrenciasLocais: { ativa: boolean }[] }):
-  Promise<{ planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga: boolean; locaisSemPlano: { contratoId: string; nomes: string[] } | null; contratoFim: string | null } | null> {
+export async function planosDoContrato(u: Quem, c: { id: string; clienteId: string; status?: string; dataFim?: Date | null; recorrencia: boolean; unidades: { unidadeId: string }[]; recorrenciasLocais: { ativa: boolean }[] }):
+  Promise<{ planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga: boolean; locaisSemPlano: { contratoId: string; nomes: string[] } | null; contratoFim: string | null; contratoStatus: string | null } | null> {
   const vePmoc = pode(u.permissoes, "pmoc", "visualizar", u.role) && (await temModulo(u.empresaId, "pmoc"));
   if (!vePmoc) return null;
   const planos = await prisma.pmoc.findMany({
@@ -59,5 +59,7 @@ export async function planosDoContrato(u: Quem, c: { id: string; clienteId: stri
     recorrenciaAntiga: c.recorrencia || c.recorrenciasLocais.some((r) => r.ativa),
     // O plano que termina antes do contrato (o renovado, por exemplo) ganha o aviso na aba
     contratoFim: dataISO(c.dataFim ?? null),
+    // D4: suspenso pausa os planos; cancelado/encerrado os encerra
+    contratoStatus: c.status ?? null,
   };
 }

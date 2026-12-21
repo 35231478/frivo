@@ -1443,7 +1443,7 @@ describe("escritório: adicional na OS e no relatório", () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it("documento: medição com o valor e a unidade; áudio e cobrança só na versão interna; adicional em destaque", async () => {
+  it("documento: medição com o valor e a unidade; sem áudio nem cobrança (ficam na OS); adicional em destaque", async () => {
     const { BlocoEquip, SecaoAdicionais } = await import("@/components/relatorio/relatorio-os-documento");
     const bloco = {
       id: "eqA", local: { principal: "Sala 1", complemento: null, unidade: "Matriz" }, titulo: "Split Sala 1", descricao: "Split", fabricante: "Daikin", tag: "AC-01", numeroSerie: null,
@@ -1455,15 +1455,11 @@ describe("escritório: adicional na OS e no relatório", () => {
       resumoChecklist: { ok: 0, atencao: 1, naoSeAplica: 0, medicoes: 1 },
     };
     const ad = [{ id: "s1", descricao: "Troca do controle remoto", atividade: "Preventiva", equipamento: "Split Sala 2", fotos: [], statusCobranca: "COBRAR" as const, criadoPor: "João" }];
-    const doc = (interna: boolean) => createElement("div", null, createElement(BlocoEquip, { b: bloco, checklist: true, fotos: true, interna }), createElement(SecaoAdicionais, { adicionais: ad, fotos: true, interna }));
-    await montarSimples(doc(true));
-    expect($("[data-medicao-relatorio]")!.textContent).toBe("118,5 psi");
+    // Relatório único (21/12): o mesmo documento para todos; o áudio e a cobrança ficam na OS, no sistema
+    const doc = () => createElement("div", null, createElement(BlocoEquip, { b: bloco, checklist: true, fotos: true }), createElement(SecaoAdicionais, { adicionais: ad, fotos: true }));
+    await montarSimples(doc());
     expect($("[data-resumo-checklist]")!.textContent).toContain("1 medição");
-    expect($("[data-audio-relatorio]")!.textContent).toContain("Observação em áudio");
     expect($("[data-adicional-relatorio]")!.textContent).toContain("Adicional");
-    expect($("[data-cobranca]")!.textContent).toBe("Cobrança: Cobrar");
-    act(() => root.unmount()); caixa.remove();
-    await montarSimples(doc(false));
     expect($("[data-medicao-relatorio]")!.textContent).toBe("118,5 psi");
     expect($("[data-audio-relatorio]")).toBeNull();
     expect($("[data-cobranca]")).toBeNull();

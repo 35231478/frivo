@@ -89,7 +89,7 @@ describe("fotos do serviço (app) no relatório", () => {
   it("no documento: a seção 'Anexos (3)' (como no Field) aparece na versão do cliente, e a foto do equipamento dentro do bloco dele", () => {
     const dados = montarRelatorioOs(os(), null);
     expect(dados.fotosServico).toHaveLength(3);
-    const html = renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config: CONFIG_RELATORIO_PADRAO, versao: "cliente" }));
+    const html = renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config: CONFIG_RELATORIO_PADRAO }));
     const secao = html.slice(html.indexOf('data-secao="fotosServico"'));
     expect(secao).toContain("Anexos (3)");
     expect(secao).toContain("Quadro elétrico");
@@ -104,7 +104,7 @@ describe("fotos do serviço (app) no relatório", () => {
   it("com a seção 'Fotos' desligada na configuração do relatório, nenhuma foto do serviço sai", () => {
     const dados = montarRelatorioOs(os(), null);
     const config = { ...CONFIG_RELATORIO_PADRAO, fotos: { ativo: false, cliente: false } };
-    const html = renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config, versao: "interna" }));
+    const html = renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config }));
     expect(html).not.toContain('data-secao="fotosServico"');
     expect(html).not.toContain(IMG("quadro"));
     expect(html).not.toContain(IMG("dreno"));

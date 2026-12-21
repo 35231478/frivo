@@ -44,7 +44,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
   // SEG-12: OS cancelada, o link do aceite mostra só "cancelado" (antes: o resumo e o relatório inteiro, sem o botão)
   if (osCancelada(os.status)) return <DocumentoCancelado />;
   // DOC-23: as fotos não vão dentro do HTML; cada uma aponta para /relatorio/aceite/<token>/foto/<ref> (miniatura; a cheia no toque)
-  const r = await relatorioInterno(os.id, aceite.empresaId, { fotos: "referencia", cliente: true, atualizarResumo: true });
+  const r = await relatorioInterno(os.id, aceite.empresaId, { fotos: "referencia", atualizarResumo: true });
   if (!r) notFound();
   const dados = linkarDocumento(r.dados, { base: `/relatorio/aceite/${encodeURIComponent(token)}/foto` });
   const [config, executadoPor, marca] = await Promise.all([getConfigRelatorio(aceite.empresaId), executadoPorDaOs(os.id, aceite.empresaId), getPortalBranding(aceite.empresaId)]);
@@ -107,7 +107,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
           </section>
 
           <div className="bg-white rounded-card shadow-card p-4 sm:p-6 md:p-10" data-aceite-relatorio>
-            <RelatorioOsDocumento dados={dados} config={config} versao="cliente" executadoPor={executadoPor} />
+            <RelatorioOsDocumento dados={dados} config={config} executadoPor={executadoPor} />
           </div>
 
           {disponivel && (

@@ -79,13 +79,13 @@ describe("DOC-34: o fecho do relatório", () => {
     expect(html(p)).toContain("Eng. Paula Rezende");
   });
 
-  it("as duas páginas do link passam quem executou (pela configuração 'Executado por' da versão do cliente)", () => {
+  it("as duas páginas do link passam quem executou (pela configuração 'Executado por', a mesma para todos)", () => {
     for (const f of ["app/(publico)/relatorio/[token]/page.tsx", "app/(publico)/relatorio/[token]/imprimir/page.tsx"]) {
       const src = ler(f);
       expect(src, f).toContain("executadoPorDoRelatorio(relatorio)");
       expect(src, f).toContain("executadoPor={executadoPor}");
     }
-    expect(ler("lib/relatorio-os/executado-por-server.ts")).toMatch(/executadoPorDoRelatorio[\s\S]*executadoPorConforme\(rel\.empresaId, "cliente"/);
+    expect(ler("lib/relatorio-os/executado-por-server.ts")).toMatch(/executadoPorDoRelatorio[\s\S]*executadoPorConforme\(rel\.empresaId, \(\) =>/);
   });
 });
 

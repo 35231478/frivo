@@ -26,7 +26,7 @@ const os = (): OsParaRelatorio => ({
   }] as any,
 });
 
-const html = (d: RelatorioOsDados) => renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados: d, config: CONFIG_RELATORIO_PADRAO, versao: "cliente" }));
+const html = (d: RelatorioOsDados) => renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados: d, config: CONFIG_RELATORIO_PADRAO }));
 const secao = (h: string) => {
   const i = h.indexOf('data-secao="assinaturas"');
   return i < 0 ? "" : h.slice(i, h.indexOf("</section>", i));

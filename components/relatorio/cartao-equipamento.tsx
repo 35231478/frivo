@@ -38,7 +38,7 @@ export function CartaoEquipamento({ b, numero }: { b: BlocoEquipamento; numero: 
   const temTipo = b.checklistTipo.length > 0, temForm = b.checklist.length > 0;
   const excecoes = (temTipo || temForm) && (
     <div className="space-y-2" data-excecoes-checklist>
-      {temTipo && <ChecklistTipo grupos={b.checklistTipo} interna={false} />}
+      {temTipo && <ChecklistTipo grupos={b.checklistTipo} />}
       {temForm && <Checklist grupos={b.checklist} />}
     </div>
   );
