@@ -193,10 +193,12 @@ describe.skipIf(!URL_PG)("Leva 3: Configurações — o servidor recusa quem nã
     await prisma.emailTemplate.deleteMany({ where: { empresaId: "e1", tipo: { in: ["COBRANCA_ATRASO", "CONTRATO_ASSINATURA"] } } });
     expect((await chamar("email/templates", "POST", { restaurarPadroes: true })).status).toBe(200);
     const tipos = async () => (await prisma.emailTemplate.findMany({ where: { empresaId: "e1" }, select: { tipo: true } })).map((t: { tipo: string }) => t.tipo);
-    expect(await tipos()).not.toContain("COBRANCA_ATRASO");
+    // Cobrança C2: a régua de cobrança envia o "Cobrança em atraso"; ele volta a ser carregado
+    expect(await tipos()).toContain("COBRANCA_ATRASO");
     expect(await tipos()).not.toContain("CONTRATO_ASSINATURA");
     expect(await tipos()).toContain("BOLETO_EMITIDO");
     // gravado antes (de quando o padrão ainda trazia): carregar de novo não apaga
+    await prisma.emailTemplate.deleteMany({ where: { empresaId: "e1", tipo: "COBRANCA_ATRASO" } });
     await prisma.emailTemplate.create({ data: { id: "etAtraso", empresaId: "e1", tipo: "COBRANCA_ATRASO", nome: "Cobrança em Atraso", assunto: "Em atraso", corpo: "<p>x</p>" } });
     await chamar("email/templates", "POST", { restaurarPadroes: true });
     expect(await prisma.emailTemplate.findUnique({ where: { id: "etAtraso" }, select: { tipo: true } })).toEqual({ tipo: "COBRANCA_ATRASO" });
