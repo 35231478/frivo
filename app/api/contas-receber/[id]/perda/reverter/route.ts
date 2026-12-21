@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { z } from "zod";
+import { diaQueExiste } from "@/lib/validations";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
@@ -15,7 +16,7 @@ const schema = z.object({
   motivo: z.string().max(500).optional().nullable(),
   /** RECUPERAR: o que o cliente pagou (sem valor = o saldo inteiro) */
   valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().optional()),
-  data: z.string().regex(/^\d{4}-\d{2}-\d{2}/).optional().nullable(),
+  data: z.string().refine(diaQueExiste, "Data do recebimento inválida").optional().nullable(),
   formaPagamento: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).optional().nullable(),
   contaBancariaId: z.string().optional().nullable(),
 });

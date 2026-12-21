@@ -26,7 +26,7 @@ const SPAN = { 2: "lg:col-span-2", 3: "lg:col-span-3", 4: "lg:col-span-4", 6: "l
  */
 export default async function FinanceiroDashboardPage() {
   const session = await exigirModuloNaPagina("financeiro");
-  const user = session!.user!;
+  const user = session.user;
   const permissoes = user.permissoes as Permissoes;
   if (!pode(permissoes, "financeiro", "visualizar", user.role)) redirect("/sem-permissao");
   const podeVer = (modulo: string, acao: string = "visualizar") => pode(permissoes, modulo, acao as never, user.role);

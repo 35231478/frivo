@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 // CAL-01: todo link desta página é de período ou de visão e leva os filtros escolhidos depois do carregamento
 import { LinkPeriodo as Link } from "@/components/calendario/link-periodo";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
 import { Dica } from "@/components/ui/dica";
 import { cn, formatarData } from "@/lib/utils";
@@ -46,8 +46,8 @@ export default async function CalendarioPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const session = await auth();
-  const empresaId = session!.user!.empresaId;
+  const session = await exigirSessao();
+  const empresaId = session.user.empresaId;
 
   // O calendário inteiro no relógio de Brasília (o servidor roda em UTC): "hoje", os dias do grid,
   // a hora e o dia de cada card — o mesmo que o app do técnico mostra
@@ -79,11 +79,11 @@ export default async function CalendarioPage({
     ],
   };
 
-  const { permissoes, role } = session!.user!;
+  const { permissoes, role } = session.user;
   const veSolicitacoes = pode(permissoes, "ordens", "editar", role) || pode(permissoes, "ordens", "excluir", role);
   const podeCriarOs = pode(permissoes, "ordens", "criar", role);
   // Atendimento WhatsApp (PR 2): a mesma caixa traz as conversas abertas, para quem atende (com o módulo ligado)
-  const papelWhatsapp = papelNoAtendimento({ id: session!.user!.id!, permissoes, role });
+  const papelWhatsapp = papelNoAtendimento({ id: session.user.id!, permissoes, role });
   const caixaWhatsapp = async () => {
     if (!entraNoAtendimento(papelWhatsapp) || !(await temModulo(empresaId, "whatsapp"))) return { ve: false, total: 0 };
     return { ve: true, total: (await contadorDaCaixa(empresaId, papelWhatsapp)).total };
@@ -93,7 +93,7 @@ export default async function CalendarioPage({
   // CAL-02: tudo numa rodada só (a caixa do WhatsApp também); clientes e locais dos filtros saem das OS do período
   const [ordens, tecnicos, tiposOs, filtradosFora, solicitacoesPendentes, whatsappAbertas] = await Promise.all([
     prisma.ordemServico.findMany({
-      where: comEscopo(where, filtroOrdens(session!.user)), // COM-1: "Ver só os próprios"
+      where: comEscopo(where, filtroOrdens(session.user)), // COM-1: "Ver só os próprios"
       select: {
         id: true, numero: true, status: true, prioridade: true, origem: true, previsaoConclusao: true, prazoExecucao: true,
         cliente: { select: { id: true, nome: true, nomeFantasia: true } },
@@ -130,7 +130,7 @@ export default async function CalendarioPage({
       clienteFiltro ? prisma.cliente.findMany({ where: { empresaId, id: clienteFiltro }, select: { id: true, nome: true, nomeFantasia: true } }) : [],
       unidadeFiltro ? prisma.unidade.findMany({ where: { empresaId, id: unidadeFiltro }, select: { id: true, nome: true, clienteId: true } }) : [],
     ]),
-    veSolicitacoes ? prisma.ordemServico.count({ where: comEscopo({ empresaId, ...SOLICITACAO_PENDENTE }, filtroOrdens(session!.user)) }) : Promise.resolve(0),
+    veSolicitacoes ? prisma.ordemServico.count({ where: comEscopo({ empresaId, ...SOLICITACAO_PENDENTE }, filtroOrdens(session.user)) }) : Promise.resolve(0),
     caixaWhatsapp(),
   ]);
   const veWhatsapp = whatsappAbertas.ve;

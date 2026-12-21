@@ -524,14 +524,18 @@ export async function editarOcorrenciaComEscopo(
   const lista = contas.map((c) => ({ id: c.id, refAno: c.refAno, refMes: c.refMes, recorrenciaNumero: c.recorrenciaNumero, status: c.status, valorPago: Number(c.valorPago) }));
   const alcance = ocorrenciasDoEscopo(lista, alvo, escopo);
   let terminoNovo = false;
+  /** O que a série faz com o vencimento que cai no fim de semana: vale também para as próximas que ganham o dia novo */
+  let ajusteDiaNaoUtil = "MANTER";
 
   if (escopo === "ESTA_E_PROXIMAS" && conta.refAno && conta.refMes) {
     const regra = await buscarRegra(empresaId, conta.recorrenciaId);
+    ajusteDiaNaoUtil = regra.ajusteDiaNaoUtil ?? "MANTER";
     if (regra.situacao === "ENCERRADA") throw new ErroRecorrencia(MSG_ENCERRADA, 409);
     // Sempre com fim (P4): a regra antiga sem fim, mexida daqui para a frente, ganha o término
     const semFim = regraSemFim(regra);
     if (semFim && !ocorrenciasValidas(mudanca.ocorrencias)) throw new ErroRecorrencia(MSG_TERMINO_INVALIDO, 400);
-    const dia = mudanca.dataVencimento ? mudanca.dataVencimento.getDate() : regra.diaVencimento;
+    // O dia civil gravado (meia-noite UTC), sem depender do fuso do servidor
+    const dia = mudanca.dataVencimento ? mudanca.dataVencimento.getUTCDate() : regra.diaVencimento;
     const mudancas = regraDoEscopo(regra as unknown as RegraRecorrencia, { ano: conta.refAno, mes: conta.refMes }, {
       ...(mudanca.valorTotal !== undefined && { valor: mudanca.valorTotal }),
       diaVencimento: dia,
@@ -555,7 +559,7 @@ export async function editarOcorrenciaComEscopo(
     const venc = mudanca.dataVencimento === undefined ? undefined
       : c.id === conta.id ? mudanca.dataVencimento
       : c.refAno && c.refMes
-        ? vencimentoDaOcorrencia({ diaVencimento: mudanca.dataVencimento?.getDate() ?? 1, ajusteDiaNaoUtil: "MANTER" }, c.refAno, c.refMes)
+        ? vencimentoDaOcorrencia({ diaVencimento: mudanca.dataVencimento?.getUTCDate() ?? 1, ajusteDiaNaoUtil }, c.refAno, c.refMes)
         : undefined;
     const atual = contas.find((x) => x.id === c.id)!;
     const valor = mudanca.valorTotal ?? Number(atual.valorTotal);

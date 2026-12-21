@@ -7,7 +7,7 @@ import { regraDeCobranca } from "@/lib/orcamentos/materiais";
 import { regraDoContrato } from "@/lib/contratos/materiais-campo";
 import { contratoDaOs, materiaisConferidosDaOs } from "@/lib/contratos/materiais-campo-server";
 import { notFound } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
 import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
 import { OsDetalhe } from "@/components/os/os-detalhe";
@@ -38,13 +38,13 @@ export const metadata: Metadata = { title: "Ordem de serviço" };
 export default async function OsDetalhePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; conferir?: string }> }) {
   const { id } = await params;
   const { aba, conferir } = await searchParams;
-  const session = await auth();
+  const session = await exigirSessao();
   // COM-1: "Ver só os próprios" — o registro de outro vendedor não existe para esta pessoa
-  if (session?.user && !(await noEscopo(session.user, "ordem", id))) notFound();
-  const empresaId = session!.user!.empresaId;
+  if (!(await noEscopo(session.user, "ordem", id))) notFound();
+  const empresaId = session.user.empresaId;
   // Central da OS: o status automático acompanha os fatos — ao abrir, alinha OS antigas que
   // ficaram para trás (idempotente; com ajuste manual não mexe)
-  await sincronizarStatusOs(id, empresaId, session!.user!.id).catch(() => null);
+  await sincronizarStatusOs(id, empresaId, session.user.id).catch(() => null);
 
   const os = await prisma.ordemServico.findFirst({
     where: { id, empresaId },
@@ -149,13 +149,13 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   // Fotos & anexos do serviço (só metadados; as imagens são servidas à parte)
   const [galeria, pedidos] = await Promise.all([carregarGaleria(empresaId, os.id), pedidoDasOs(empresaId, [os.id])]);
   // Contas a receber da OS (pela medição ou pelo orçamento ligado): só para quem vê o financeiro
-  const u = session!.user!;
+  const u = session.user;
   const contasReceber = pode(u.permissoes, "financeiro", "visualizar", u.role) ? await contasVinculadas(empresaId, { ordemServicoId: os.id }) : [];
   // OS no jeito do Field (parte 1): o número da aba Despesas. Só conta para quem vê a aba (a mesma permissão da rota das despesas)
   const despesasQtd = pode(u.permissoes, "financeiro", "visualizar", u.role)
     ? await prisma.despesaCampo.count({ where: { empresaId, ordemServicoId: os.id } }).catch(() => null) : null;
   // OS igual ao Field (parte 3): o número da aba Formulários, com o escopo de quem olha (o técnico vê os das atividades dele)
-  const formulariosQtd = await contarFormulariosDaOs(empresaId, os.id, filtroEscopo(escopoDaSessao(session!))).catch(() => 0);
+  const formulariosQtd = await contarFormulariosDaOs(empresaId, os.id, filtroEscopo(escopoDaSessao(session))).catch(() => 0);
 
   // Faturar: a OS já está numa fatura/medição viva (direto, relatório ou o orçamento de origem)? Nunca oferece de novo
   const fatura = await osJaFaturada(os.id);
