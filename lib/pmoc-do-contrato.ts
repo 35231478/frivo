@@ -78,3 +78,19 @@ export function resumoDosRascunhos(r: ResultadoRascunhos): string {
   if (!n) return r.jaTinham.length ? "Todos os locais do contrato já têm plano de manutenção." : "O contrato não tem local para o plano.";
   return `${n === 1 ? "1 plano de manutenção criado" : `${n} planos de manutenção criados`} em rascunho. Confira e publique.`;
 }
+
+/**
+ * Os planos que terminam antes do contrato (o último de cada local: o plano renovado cobre o anterior). Depois da
+ * renovação do contrato, o plano antigo continua com a vigência de antes e as OS param no fim dele: a aba avisa.
+ * Datas em "AAAA-MM-DD". Contrato sem fim: nada a avisar.
+ */
+export function planosQueTerminamAntes<T extends { id: string; unidadeId: string | null; dataExpiracao: string }>(planos: readonly T[], contratoFim: string | null): T[] {
+  if (!contratoFim) return [];
+  const ultimo = new Map<string, T>();
+  for (const p of planos) {
+    const chave = p.unidadeId ?? p.id;
+    const atual = ultimo.get(chave);
+    if (!atual || p.dataExpiracao > atual.dataExpiracao) ultimo.set(chave, p);
+  }
+  return [...ultimo.values()].filter((p) => p.dataExpiracao < contratoFim);
+}

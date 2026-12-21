@@ -3,7 +3,8 @@
  *  - o atalho "Novo plano de manutenção" abre o plano novo com o cliente, o contrato e — quando o contrato cobre um local
  *    só — o local; a página /pmoc/novo passa o contrato ao editor (o vínculo já vem marcado) e a vigência dele (a mesma
  *    regra do "Criar planos para os locais": anual, sem passar do fim do contrato);
- *  - sem plano: diz que não há; sem PMOC › Criar: sem o atalho; o aviso da recorrência antiga só quando ela existia.
+ *  - sem plano: diz que não há; sem PMOC › Criar: sem o atalho; o aviso da recorrência antiga só quando ela existia;
+ *  - o plano (o último de cada local) que termina antes do contrato ganha o aviso (o contrato renovado).
  * O formulário com e sem a aba está em contrato-form-ui; o servidor que não gera mais OS, em contrato-sem-os-periodica-pg.
  */
 import { describe, expect, it, vi } from "vitest";
@@ -74,5 +75,21 @@ describe("a aba Planos de manutenção", () => {
     expect(html).toMatch(/Plano novo<\/a>[\s\S]*?01\/01\/2027 – 31\/12\/2027 · Rascunho/);
     expect(html).toMatch(/Plano 2020<\/a>[\s\S]*?· Expirado/);
     expect(html).toContain('href="/pmoc/novo?clienteId=c1&amp;contratoId=ct1"');
+  });
+
+  it("contrato renovado: o plano que termina antes ganha o aviso; o local com plano renovado, não", () => {
+    const planos = [
+      { id: "pA", nome: "PMOC Torre A", status: "PUBLICADO", unidadeId: "uA", dataInicio: "2026-12-20", dataExpiracao: "2027-11-30" },
+      { id: "pB", nome: "PMOC Torre B", status: "PUBLICADO", unidadeId: "uB", dataInicio: "2026-12-20", dataExpiracao: "2027-11-30" },
+      { id: "pB2", nome: "PMOC Torre B 2028", status: "RASCUNHO", unidadeId: "uB", dataInicio: "2027-12-01", dataExpiracao: "2028-11-30" },
+    ];
+    const html = renderToStaticMarkup(createElement(PlanosManutencaoDoContrato, { planos, novoHref: null, contratoFim: "2028-11-30" }));
+    expect(html).toContain('data-planos-terminam-antes="1"');
+    expect(html).toContain("1 plano termina antes do fim do contrato (30/11/2028).");
+    expect(html.match(/data-termina-antes/g)).toHaveLength(1);
+    expect(html).toMatch(/PMOC Torre A<\/a>[\s\S]*?termina antes do contrato/);
+    // contrato sem fim, ou com os planos até o fim: nada
+    expect(renderToStaticMarkup(createElement(PlanosManutencaoDoContrato, { planos, novoHref: null, contratoFim: null }))).not.toContain("termina");
+    expect(renderToStaticMarkup(createElement(PlanosManutencaoDoContrato, { planos, novoHref: null, contratoFim: "2027-11-30" }))).not.toContain("termina");
   });
 });
