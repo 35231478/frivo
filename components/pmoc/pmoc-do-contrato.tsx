@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { FileBadge, Plus } from "lucide-react";
-import { dataBR, LABELS_STATUS_PMOC, situacaoPmoc } from "@/lib/pmoc";
+import { dataBR, dataISO, LABELS_STATUS_PMOC, situacaoPmoc } from "@/lib/pmoc";
+import { planosQueTerminamAntes } from "@/lib/pmoc-do-contrato";
 import { Dica } from "@/components/ui/dica";
 import { CriarPlanosDosLocais } from "@/components/pmoc/criar-planos-dos-locais";
 
-export interface PlanoDoContrato { id: string; nome: string; status?: string; dataInicio: Date | string; dataExpiracao: Date | string }
+export interface PlanoDoContrato { id: string; nome: string; status?: string; unidadeId?: string | null; dataInicio: Date | string; dataExpiracao: Date | string }
 
 /** PMOC B-1: o(s) plano(s) PMOC ligado(s) ao contrato, numa linha (o vínculo é feito no plano) */
 export function PlanosDoContrato({ planos }: { planos: PlanoDoContrato[] }) {
@@ -31,17 +32,27 @@ export function PlanosDoContrato({ planos }: { planos: PlanoDoContrato[] }) {
  * de OS configurada — o aviso explica que ela não gera mais OS (as já geradas continuam na agenda).
  * `locaisSemPlano` (item 3, 12/2026; só para quem cria plano): os locais do contrato ainda sem plano ligado a ele — o
  * "Criar planos para os locais sem plano" faz um rascunho por local, de uma vez.
+ * `contratoFim` ("AAAA-MM-DD"): o plano (o último de cada local) que termina antes do contrato ganha o aviso — o caso
+ * do contrato renovado com o plano da vigência anterior, que para de gerar OS no fim dele.
  */
-export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga = false, locaisSemPlano = null }: {
+export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga = false, locaisSemPlano = null, contratoFim = null }: {
   planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga?: boolean;
   locaisSemPlano?: { contratoId: string; nomes: string[] } | null;
+  contratoFim?: string | null;
 }) {
+  const antes = new Set(planosQueTerminamAntes(planos.map((p) => ({ id: p.id, unidadeId: p.unidadeId ?? null, dataExpiracao: dataISO(p.dataExpiracao) ?? "" })), contratoFim).map((p) => p.id));
   return (
     <div className="space-y-3" data-planos-do-contrato>
       {recorrenciaAntiga && (
         <p className="flex items-center gap-1.5 text-sm rounded-lg border border-atencao/30 bg-atencao-claro text-atencao-texto px-3 py-2" data-recorrencia-antiga>
           A recorrência de OS deste contrato não gera mais OS.
           <Dica rotulo="Recorrência de OS" texto="A OS periódica vem do plano de manutenção ligado ao contrato. As OS que a recorrência já gerou continuam na agenda." />
+        </p>
+      )}
+      {antes.size > 0 && contratoFim && (
+        <p className="flex items-center gap-1.5 text-sm rounded-lg border border-atencao/30 bg-atencao-claro text-atencao-texto px-3 py-2" data-planos-terminam-antes={antes.size}>
+          {antes.size === 1 ? "1 plano termina" : `${antes.size} planos terminam`} antes do fim do contrato ({dataBR(contratoFim)}).
+          <Dica rotulo="Plano termina antes do contrato" texto="As OS do plano param no fim da vigência dele. Para a manutenção seguir até o fim do contrato, renove o plano (no plano: Mais, Renovar) ou ajuste a data de expiração." />
         </p>
       )}
       {planos.length === 0 ? (
@@ -51,10 +62,11 @@ export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga
           {planos.map((p) => {
             const s = p.status ? LABELS_STATUS_PMOC[situacaoPmoc({ status: p.status, dataInicio: p.dataInicio, dataExpiracao: p.dataExpiracao }).status] : null;
             return (
-              <li key={p.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <li key={p.id} className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 px-3 py-2 text-sm">
                 <Link href={`/pmoc/${p.id}`} className="font-medium text-primary-600 hover:underline min-w-0 truncate" data-pmoc-ligado={p.id}>{p.nome}</Link>
-                <span className="text-xs text-ink-muted shrink-0 tabular-nums">
+                <span className="text-xs text-ink-muted sm:shrink-0 tabular-nums">
                   {dataBR(p.dataInicio)} – {dataBR(p.dataExpiracao)}{s ? ` · ${s}` : ""}
+                  {antes.has(p.id) && <span className="text-atencao-texto font-medium" data-termina-antes> · termina antes do contrato</span>}
                 </span>
               </li>
             );
