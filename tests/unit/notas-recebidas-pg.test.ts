@@ -292,6 +292,9 @@ describe.skipIf(!URL_PG)("Notas recebidas: busca no PlugNotas, tela e arquivos (
     expect((await srv.carregarRecebidas("e1", { periodo: "todos", q: "Fornecedor 200" }, AGORA)).notas[0]).toMatchObject({ cancelada: true, situacaoLabel: "A informar", serie: "900", temXml: true, temPdf: true });
     expect((await srv.carregarRecebidas("e1", { periodo: "todos", q: "Fornecedor 200" }, AGORA)).total).toBe(1);
     expect((await srv.carregarRecebidas("e1", { periodo: "todos", situacao: "VINCULADA" }, AGORA)).total).toBe(0);
+    // "%" e "_" são texto, não curinga
+    expect((await srv.carregarRecebidas("e1", { periodo: "todos", q: "%" }, AGORA)).total).toBe(0);
+    expect((await srv.carregarRecebidas("e1", { periodo: "todos", q: "Fornecedor_2" }, AGORA)).total).toBe(0);
     // o período é o da emissão (o XML de teste é de 10/12/2026)
     expect((await srv.carregarRecebidas("e1", { de: "2026-11-01", ate: "2026-11-30" }, AGORA)).total).toBe(0);
     const e2 = await srv.carregarRecebidas("e2", { periodo: "todos" }, AGORA);

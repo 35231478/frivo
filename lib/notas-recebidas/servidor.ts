@@ -12,6 +12,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { lerPaginacao, paginaValida, um, type ParamsUrl } from "@/lib/listagem";
+import { literalNaBusca } from "@/lib/listas/filtros";
 import { lerPeriodo, periodoTela, type Periodo } from "@/lib/periodo";
 import { formatarData } from "@/lib/utils";
 import { mesmaRaizCnpj } from "@/lib/compras/nfe";
@@ -239,14 +240,15 @@ export function lerFiltrosRecebidas(sp: ParamsUrl, agora = new Date()): FiltrosR
 function whereRecebidas(empresaId: string, f: Pick<FiltrosRecebidas, "periodo" | "q">): Prisma.NotaRecebidaWhereInput {
   const faixa = { ...(f.periodo.gte ? { gte: f.periodo.gte } : {}), ...(f.periodo.lt ? { lt: f.periodo.lt } : {}) };
   const digitos = f.q.replace(/\D/g, "");
+  const texto = literalNaBusca(f.q); // "%" e "_" como texto (o Prisma não escapa o LIKE)
   return {
     empresaId,
     tipo: "NFSE",
     ...(Object.keys(faixa).length ? { dataEmissao: faixa } : {}),
     ...(f.q ? {
       OR: [
-        { emitenteNome: { contains: f.q, mode: "insensitive" } },
-        { numero: { contains: f.q, mode: "insensitive" } },
+        { emitenteNome: { contains: texto, mode: "insensitive" } },
+        { numero: { contains: texto, mode: "insensitive" } },
         ...(digitos.length >= 3 ? [{ emitenteCnpj: { contains: digitos } }] : []),
       ],
     } : {}),
