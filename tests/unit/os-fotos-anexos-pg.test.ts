@@ -400,8 +400,13 @@ describe.skipIf(!URL_PG)("Fotos & Anexos do serviço (PostgreSQL real)", () => {
     const tudo = JSON.stringify(dados);
     const { secoes, ...plano } = dados as any;
     for (const f of [doEquip, geral, deNaoAtendido]) expect(JSON.stringify(plano).split(f).length - 1).toBe(1);
-    expect(JSON.stringify(secoes).split(doEquip).length - 1).toBe(1);
-    expect(JSON.stringify(secoes)).not.toContain(geral);
+    // passo (b): a visita a1 ainda está em andamento, então ainda não é seção; concluída, a foto sai nela uma vez
+    expect(JSON.stringify(secoes)).not.toContain(doEquip);
+    await prisma.atividadeOs.update({ where: { id: "a1" }, data: { status: "CONCLUIDA" } });
+    const secoesDepois = (await relatorioInterno("osA", "e1"))!.dados.secoes;
+    await prisma.atividadeOs.update({ where: { id: "a1" }, data: { status: "EM_ANDAMENTO" } });
+    expect(JSON.stringify(secoesDepois).split(doEquip).length - 1).toBe(1);
+    expect(JSON.stringify(secoesDepois)).not.toContain(geral);
     // do escritório e o PDF: nunca
     expect(tudo).not.toContain(doEscritorio);
     expect(tudo).not.toContain("JVBERi0=");

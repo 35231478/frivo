@@ -119,6 +119,33 @@ describe("uma seção por atividade (visita)", () => {
     expect(h).not.toContain('data-secao="checklistGeral"');
   });
 
+  it("passo (b): com a OS aberta, só a visita concluída vira seção (com o número dela); o que está numa visita por fazer não é 'não atendido'", () => {
+    const d = montarRelatorioOs({ ...os([
+      ativ("a1", "Visita de segunda", eqA, { status: "AGENDADA", equipamentos: [{ feito: false, equipamento: eqA }] }),
+      ativ("a2", "Visita de terça", eqB),
+    ]), status: "EM_ANDAMENTO" }, null);
+    expect(d.secoes.map((s) => [s.numero, s.atendimento.titulo, s.equipamentos.map((b) => b.id)])).toEqual([[2, "Visita de terça", ["eqB"]]]);
+    expect(d.naoAtendidos).toEqual([]);
+    // o que ficou sem atender numa visita JÁ concluída aparece (é o que aconteceu)
+    const eqC = equip("eqC", "Sala 03");
+    const parcial = montarRelatorioOs({ ...os([
+      ativ("a1", "Visita de segunda", eqA, { status: "AGENDADA", equipamentos: [{ feito: false, equipamento: eqA }] }),
+      ativ("a2", "Visita de terça", eqB, { equipamentos: [{ feito: true, equipamento: eqB }, { feito: false, equipamento: eqC }] }),
+    ]), status: "EM_ANDAMENTO" }, null);
+    expect(parcial.naoAtendidos.map((e) => e.id)).toEqual(["eqC"]);
+    const h = renderToStaticMarkup(createElement(RelatorioDoc(), { dados: d, config: CONFIG_RELATORIO_PADRAO }));
+    expect(h).not.toContain('data-atividade-secao="1"');
+    expect(h).toContain('data-atividade-secao="2"');
+    expect(h).not.toContain('data-secao="naoAtendidos"');
+    // concluída a OS, a que não atendeu ninguém volta como "não atendido" (como sempre foi)
+    const fim = montarRelatorioOs(os([
+      ativ("a1", "Visita de segunda", eqA, { status: "CANCELADA", equipamentos: [{ feito: false, equipamento: eqA }] }),
+      ativ("a2", "Visita de terça", eqB),
+    ]), null);
+    expect(fim.secoes.map((s) => s.numero)).toEqual([1, 2]);
+    expect(fim.naoAtendidos.map((e) => e.id)).toEqual(["eqA"]);
+  });
+
   it("a configuração continua mandando dentro da seção: assinaturas desligadas, a da visita não sai", () => {
     const config = mesclarConfigRelatorio({ assinaturas: { ativo: false, cliente: false } });
     const h = renderToStaticMarkup(createElement(RelatorioDoc(), { dados: dados(), config }));

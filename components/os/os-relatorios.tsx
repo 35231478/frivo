@@ -138,7 +138,8 @@ export function OsRelatorios({ osId, nadaACobrar }: { osId: string; /** QA-04: c
             )}
           </div>
         </div>
-        {!geral && <p className="text-xs text-ink-subtle mt-2">O link do cliente é gerado automaticamente quando a OS é concluída. O relatório já pode ser aberto.</p>}
+        {/* Relatório único (b): o da OS nasce na primeira atividade concluída e cresce com as próximas */}
+        {!geral && <p className="text-xs text-ink-subtle mt-2" data-relatorio-nasce>O link do cliente sai na primeira atividade concluída. O relatório já pode ser aberto.</p>}
       </div>
 
       {/* Hierarquia: relatório geral (pai) + atividades (filhos) */}
@@ -147,7 +148,7 @@ export function OsRelatorios({ osId, nadaACobrar }: { osId: string; /** QA-04: c
           <div className="p-2 rounded-lg bg-primary-50"><FileBarChart className="w-4 h-4 text-primary-600" /></div>
           <div>
             <p className="text-sm font-bold text-ink">Relatório Geral da OS</p>
-            <p className="text-xs text-ink-muted">{geral ? `${geral.numero} · consolida todas as atividades abaixo` : "Disponível após a conclusão da OS"}</p>
+            <p className="text-xs text-ink-muted">{geral ? `${geral.numero} · cada atividade concluída é uma seção dele` : "Nasce quando a primeira atividade for concluída"}</p>
           </div>
         </div>
 
