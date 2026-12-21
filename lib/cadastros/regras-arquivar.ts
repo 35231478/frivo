@@ -268,6 +268,29 @@ export function avisosSaidaContrato(s: SaidaContrato): string[] {
   return a;
 }
 
+export interface VoltaContrato {
+  /** OS que a saída de Ativo cancelou e voltam para a agenda */
+  osVoltam: string[];
+  /** canceladas pela saída cuja data já passou: ficam canceladas */
+  osPassadas: number;
+}
+
+/** O que acontece ao voltar para Ativo (lib/financeiro-server › reabrirOsDoContrato), dito antes. */
+export function avisosVoltaContrato(v: VoltaContrato): string[] {
+  const a: string[] = [];
+  const n = v.osVoltam.length;
+  if (n) {
+    const voltam = n === 1 ? "Volta" : "Voltam", canceladas = n === 1 ? "cancelada" : "canceladas";
+    a.push(`${voltam} para a agenda ${n} OS ${canceladas} quando o contrato saiu de Ativo (${ate3(v.osVoltam)}).`);
+  }
+  if (v.osPassadas > 0) {
+    const um = v.osPassadas === 1, canceladas = um ? "cancelada" : "canceladas";
+    const ficam = um ? "já passou da data e fica cancelada" : "já passaram da data e ficam canceladas";
+    a.push(`${v.osPassadas} OS ${canceladas} nesse período ${ficam}.`);
+  }
+  return a;
+}
+
 /* ───────── Modelos de checklist e de formulário: o uso aparece antes de inativar ───────── */
 
 /** O que já foi feito com o modelo continua no histórico; o aviso diz quanto. */
