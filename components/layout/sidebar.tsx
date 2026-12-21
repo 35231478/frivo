@@ -19,7 +19,7 @@ import { Stamp,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
-  History, ShieldCheck,
+  History, ShieldCheck, FileInput,
   Target,
   BarChart3,
 } from "lucide-react";
@@ -195,6 +195,8 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro/competencia", icone: CalendarRange, label: "Visão de competência", modulo: "financeiro", acao: "fluxoCaixa" },
       { href: "/financeiro/contas-financeiras", icone: Landmark, label: "Contas financeiras", modulo: "financeiro" },
       { href: "/financeiro/notas-fiscais", icone: FileText, label: "Notas fiscais", modulo: "financeiro", acao: "fiscal" },
+      // Notas recebidas (21/12, paridade com o Conta Azul): as NFS-e emitidas contra a empresa, trazidas do PlugNotas
+      { href: "/financeiro/notas-recebidas", icone: FileInput, label: "Notas recebidas", modulo: "financeiro" },
       // Relatórios (docs/financeiro/relatorios.md): a página única dos relatórios, como no Conta Azul. Entra quem entra no
       // financeiro; a página mostra só os relatórios que a pessoa pode abrir (o Custo de pessoal também, desde 16/12)
       { href: "/financeiro/relatorios", icone: BarChart3, label: "Relatórios", modulo: "financeiro" },
