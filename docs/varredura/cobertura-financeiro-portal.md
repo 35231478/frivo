@@ -573,7 +573,7 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
 - **PR:** #1150.
 
 ### VF-25: as parcelas somadas não fecham com o rateio do lançamento
-- **Gravidade:** Baixa. **Situação:** corrigido no pagar; o receber fica para depois. **Origem:** totais contra os
+- **Gravidade:** Baixa. **Situação:** corrigido. **Origem:** totais contra os
   registros, parcelado com rateio (21/12).
 - **Problema:** cada parcela dividia o rateio sozinha e jogava a sobra de centavos na 1ª linha. Somadas, as parcelas
   davam outro valor por categoria e por centro. Exemplo: despesa de R$ 1.000,00 em 7x, rateio 333,33 / 333,33 / 333,34,
@@ -581,9 +581,9 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
 - **Correção:** a sobra de cada parcela vai para a linha mais atrás da proporção, e a diferença passa de uma parcela
   para a próxima. Cada parcela fecha com o valor dela, e a soma das parcelas fecha com o rateio, por categoria e por
   centro.
-- **Receber:** a mesma troca, em `lib/financeiro/parcelas-server.ts`, espera os PRs da Conciliação que mexem nesse
-  arquivo (#1179 e #1182).
-- **PR:** #1184.
+- **Receber:** a mesma troca, em `lib/financeiro/parcelas-server.ts`, depois dos PRs da Conciliação (#1179 e #1182).
+  O reajuste das parcelas (retenções, valor da medição) segue redistribuindo cada parcela pelas linhas dela.
+- **PR:** #1184 (pagar) e #1195 (receber).
 
 ### VP-01: "Boletos em aberto" lista conta sem boleto
 - **Gravidade:** Baixa. **Situação:** só registrado (área de boleto).
