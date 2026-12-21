@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { textoCompetencia, textoPercentual, textoSugestao } from "@/lib/contratos/reajuste";
+import { textoCompetencia, textoPercentual, textoSemReajusteParaDecidir, textoSugestao, type ResumoReajustesLigados } from "@/lib/contratos/reajuste";
 import type { LinhaReajuste } from "@/lib/contratos/reajuste-server";
 
 const ROTULO: Record<LinhaReajuste["situacao"], string> = { PENDENTE: "Para aplicar", ADIADO: "Adiado", EM_BREVE: "Em breve" };
@@ -48,7 +48,7 @@ function Situacao({ l }: { l: LinhaReajuste }) {
  * Nada aplica sozinho: a pessoa confirma (e o valor novo vai só às previsões abertas daqui pra frente),
  * adia por 30 dias ou dispensa o reajuste do ano.
  */
-export function ReajustesView({ linhas }: { linhas: LinhaReajuste[] }) {
+export function ReajustesView({ linhas, ligados = null }: { linhas: LinhaReajuste[]; ligados?: ResumoReajustesLigados | null }) {
   const router = useRouter();
   // Aplicar/adiar/dispensar mexem no valor do contrato: POST /api/contratos/[id]/reajuste exige
   // "Contratos › editar". Sem a permissão a decisão não aparece — e o servidor recusa de todo modo.
@@ -134,10 +134,10 @@ export function ReajustesView({ linhas }: { linhas: LinhaReajuste[] }) {
       {linhas.length === 0 ? (
         <div className="card overflow-hidden">
         <BarraDaLista esquerda={contadoresUi} />
-        <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
+        <div className="flex flex-col items-center gap-2 py-10 px-4 text-center" data-lista-vazia>
           <TrendingUp className="w-6 h-6 text-ink-subtle" />
           <p className="text-sm font-medium text-ink">Nenhum reajuste para decidir</p>
-          <p className="text-xs text-ink-muted max-w-sm">Ligue “Reajuste anual” no contrato (aba Gestão), com percentual fixo.</p>
+          <p className="text-xs text-ink-muted max-w-sm" data-reajustes-ligados={ligados?.ligados ?? 0}>{textoSemReajusteParaDecidir(ligados ?? { ligados: 0, proximo: null })}</p>
         </div>
         </div>
       ) : (
