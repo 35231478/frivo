@@ -9,6 +9,7 @@
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import type { DocParaPergunta } from "@/lib/ia/orcamento/conversa";
+import { descricaoDoCatalogo } from "@/lib/orcamentos/proposta";
 
 export const TIPOS_ITEM = ["MATERIAL", "SERVICO"] as const;
 export type TipoItem = (typeof TIPOS_ITEM)[number];
@@ -242,4 +243,44 @@ export function origemDaLinha(nome: string | null, pagina: number | null, trecho
   if (pagina) return `${nome}, p. ${pagina}`;
   const linha = trecho ? /^Linha (\d+)/i.exec(trecho)?.[1] : undefined;
   return linha ? `${nome}, linha ${linha}` : nome;
+}
+
+/** Uma linha para o editor do orçamento: entra como linha da tabela de serviços ou de produtos, marcada com a origem */
+export interface LinhaDosDocumentos {
+  iaItemId: string;
+  tabela: "SERVICO" | "PRODUTO";
+  /** O item do cadastro (já conferido); null = fora do cadastro: entra como texto livre, sem preço */
+  catalogoId: string | null;
+  descricao: string;
+  quantidade: number;
+  origem: string;
+}
+
+/** A marca da linha que veio da lista dos documentos (não é gravada): o id na lista, de onde saiu e o texto lido */
+export interface DaLista {
+  iaItemId: string;
+  origem: string;
+  /** Fora do cadastro: entra como texto livre e sem preço (o preço é da pessoa; nunca inventado) */
+  foraDoCadastro: boolean;
+  /** O texto como está no documento, quando a linha virou o item do cadastro */
+  textoDoDocumento: string | null;
+}
+
+/** O que o editor precisa do cadastro para montar a linha */
+export interface CadastroParaLinha { id: string; nome: string; descricao?: string | null; valorPadrao?: unknown }
+
+/**
+ * As linhas da lista que vão para uma tabela do editor (serviços ou produtos). Com o item do cadastro, a linha é a
+ * mesma de escolher na busca (descrição e preço padrão do cadastro); sem ele, ou se o item saiu do cadastro que o
+ * editor tem, entra a descrição do documento, sem preço.
+ */
+export function linhasDosDocumentos(linhas: LinhaDosDocumentos[], tabela: LinhaDosDocumentos["tabela"], cadastro: CadastroParaLinha[]) {
+  return linhas.filter((l) => l.tabela === tabela).map((l) => {
+    const c = l.catalogoId ? cadastro.find((x) => x.id === l.catalogoId) : undefined;
+    const padrao = c?.valorPadrao == null ? 0 : Number(c.valorPadrao) || 0;
+    const daLista: DaLista = { iaItemId: l.iaItemId, origem: l.origem, foraDoCadastro: !c, textoDoDocumento: c ? l.descricao : null };
+    return c
+      ? { catalogoId: c.id, descricao: descricaoDoCatalogo(c.nome, c.descricao), quantidade: l.quantidade, valorUnitario: padrao, valorPadraoCadastro: padrao, daLista }
+      : { catalogoId: null, descricao: l.descricao, quantidade: l.quantidade, valorUnitario: 0, daLista };
+  });
 }

@@ -15,6 +15,8 @@ import { itemDisponivelParaCliente } from "@/lib/precos/catalogo-cliente";
 import { contextoDoOrcamento, type DocParaPergunta } from "@/lib/ia/orcamento/conversa";
 import { ErroConversa, MSG_INDISPONIVEL, erroDaApi, type ClienteIAOrcamento } from "@/lib/ia/orcamento/conversa-server";
 import { MIME_PDF } from "@/lib/ia/orcamento/documentos";
+import type { LinhaDosDocumentos } from "@/lib/ia/orcamento/itens";
+export type { LinhaDosDocumentos };
 import { ErroDocumentoIA, garantirArquivoIa, textoDaPlanilha } from "@/lib/ia/orcamento/documentos-server";
 import {
   INSTRUCOES_ITENS, SCHEMA_ITENS, casarComCadastro, conferirItens, montarMensagensItens, origemDaLinha,
@@ -219,17 +221,6 @@ export async function ajustarItem(op: {
   await prisma.orcamentoIaItem.update({ where: { id: l.id }, data });
   const item = (await listarItens(op.empresaId, op.orcamentoId)).find((i) => i.id === l.id);
   return item!;
-}
-
-/** Uma linha para o editor do orçamento: entra como linha da tabela de serviços ou de produtos, marcada com a origem */
-export interface LinhaDosDocumentos {
-  iaItemId: string;
-  tabela: "SERVICO" | "PRODUTO";
-  /** O item do cadastro (já conferido); null = fora do cadastro: entra como texto livre, sem preço */
-  catalogoId: string | null;
-  descricao: string;
-  quantidade: number;
-  origem: string;
 }
 
 /** As linhas sugeridas (não descartadas) do orçamento, prontas para o editor; o cadastro é conferido de novo aqui */

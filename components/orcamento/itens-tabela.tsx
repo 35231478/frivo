@@ -1,5 +1,6 @@
 "use client";
 
+import type { DaLista } from "@/lib/ia/orcamento/itens";
 import { casaCodigo } from "@/lib/cadastros/codigos";
 import { descricaoDoCatalogo, juntarPartesDoItem, partesEditaveisDoItem } from "@/lib/orcamentos/proposta";
 import { useState, useRef, useEffect, useId, type InputHTMLAttributes } from "react";
@@ -45,6 +46,8 @@ export interface ItemTabela {
   custoUnit?: number | null;
   /** R5: a linha entrou sugerida pelo que foi visto na OS de origem; o motivo (não é gravado) */
   sugeridaDaOs?: string;
+  /** A linha veio da lista lida dos documentos do orçamento (lib/ia/orcamento/itens); salvar a marca como levada (não é gravada) */
+  daLista?: DaLista;
 }
 
 export interface CatalogoItem {

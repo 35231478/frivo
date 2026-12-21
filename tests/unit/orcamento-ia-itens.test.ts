@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import {
   INSTRUCOES_ITENS, ITENS_MAX, SCHEMA_ITENS, casarComCadastro, conferirItens, montarMensagensItens, normalizar,
-  notaDoCadastro, origemDaLinha, palavras, unidadeComparavel,
+  notaDoCadastro, origemDaLinha, palavras, unidadeComparavel, linhasDosDocumentos,
 } from "@/lib/ia/orcamento/itens";
 
 const DOCS = [
@@ -128,5 +128,32 @@ describe("casamento com o cadastro", () => {
     expect(origemDaLinha("Projeto.pdf", 12, null)).toBe("Projeto.pdf, p. 12");
     expect(origemDaLinha("Quantitativos.xlsx", null, "Linha 8: Split")).toBe("Quantitativos.xlsx, linha 8");
     expect(origemDaLinha(null, 3, null)).toBe("Documento excluído");
+  });
+});
+
+describe("as linhas que vão para o editor", () => {
+  const linhas = [
+    { iaItemId: "i1", tabela: "PRODUTO" as const, catalogoId: "p12", descricao: "4 un split 12000", quantidade: 4, origem: "Projeto.pdf, p. 3" },
+    { iaItemId: "i2", tabela: "PRODUTO" as const, catalogoId: null, descricao: "Bomba de condensado", quantidade: 2, origem: "Projeto.pdf, p. 5" },
+    { iaItemId: "i3", tabela: "PRODUTO" as const, catalogoId: "sumiu", descricao: "Suporte de parede", quantidade: 4, origem: "Projeto.pdf, p. 6" },
+    { iaItemId: "i4", tabela: "SERVICO" as const, catalogoId: "sInst", descricao: "Instalação", quantidade: 4, origem: "Quantitativos.csv, linha 3" },
+  ];
+  const produtos = [{ id: "p12", nome: "Split Hi-Wall Inverter 12000 BTUs", descricao: null, valorPadrao: 2890 }];
+  const servicos = [{ id: "sInst", nome: "Instalação de split", descricao: "Até 3 m de linha", valorPadrao: "650.00" }];
+
+  it("com o cadastro, a linha é a de escolher na busca; sem ele, ou se saiu do cadastro, texto do documento e sem preço", () => {
+    const [split, bomba, suporte] = linhasDosDocumentos(linhas, "PRODUTO", produtos);
+    expect(split).toMatchObject({ catalogoId: "p12", descricao: "Split Hi-Wall Inverter 12000 BTUs", quantidade: 4, valorUnitario: 2890, valorPadraoCadastro: 2890,
+      daLista: { iaItemId: "i1", origem: "Projeto.pdf, p. 3", foraDoCadastro: false, textoDoDocumento: "4 un split 12000" } });
+    expect(bomba).toMatchObject({ catalogoId: null, descricao: "Bomba de condensado", valorUnitario: 0, daLista: { foraDoCadastro: true, textoDoDocumento: null } });
+    expect(bomba).not.toHaveProperty("valorPadraoCadastro");
+    expect(suporte).toMatchObject({ catalogoId: null, descricao: "Suporte de parede", valorUnitario: 0, daLista: { foraDoCadastro: true } });
+  });
+
+  it("cada tabela só recebe as suas; o preço padrão em texto vira número", () => {
+    const s = linhasDosDocumentos(linhas, "SERVICO", servicos);
+    expect(s).toHaveLength(1);
+    expect(s[0]).toMatchObject({ catalogoId: "sInst", valorUnitario: 650, descricao: expect.stringContaining("Instalação de split") });
+    expect(linhasDosDocumentos([], "PRODUTO", produtos)).toEqual([]);
   });
 });
