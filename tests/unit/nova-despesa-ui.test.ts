@@ -114,6 +114,19 @@ describe("Nova despesa: boleto e parcelado", () => {
   });
 });
 
+describe("Nova despesa: rodapé fixo no celular", () => {
+  it("bottom-0 no celular: o sticky já conta o padding do <main> (pb-24, acima da barra de baixo); bottom-20 cobria o fim da aba Anexo", async () => {
+    await despesa();
+    const rodape = $("[data-rodape-lancamento]")!;
+    expect(rodape.className.split(/\s+/)).toEqual(expect.arrayContaining(["sticky", "bottom-0", "lg:bottom-4"]));
+    expect(rodape.className).not.toMatch(/(^|\s)bottom-20(\s|$)/);
+    // O rodapé é o último do formulário: no fim da rolagem, fica abaixo do cartão Observações e Anexo
+    const form = $("[data-form-lancamento]")!;
+    expect(rodape.parentElement).toBe(form);
+    expect(form.lastElementChild).toBe(rodape);
+  });
+});
+
 describe("Nova despesa: pedido de compra", () => {
   it("só aparece com o fornecedor escolhido que tem pedido, e o escolhido vai no corpo", async () => {
     await despesa();
