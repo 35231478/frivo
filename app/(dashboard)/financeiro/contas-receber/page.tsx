@@ -24,8 +24,8 @@ export default async function ContasReceberPage({
 }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("financeiro");
-  if (!pode(session!.user!.permissoes, "financeiro", "contasReceber", session!.user!.role)) redirect("/sem-permissao");
-  const empresaId = session!.user!.empresaId;
+  if (!pode(session.user.permissoes, "financeiro", "contasReceber", session.user.role)) redirect("/sem-permissao");
+  const empresaId = session.user.empresaId;
 
   const agora = new Date();
   // Período (padrão da casa) pelo VENCIMENTO: mês com ‹ ›, intervalo ou todo o período — na URL.

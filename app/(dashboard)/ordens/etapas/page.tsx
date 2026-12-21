@@ -5,7 +5,7 @@ import { ConteudoUrl, FiltroSelectUrl, ListaUrl, PaginacaoUrl } from "@/componen
 import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { Dica } from "@/components/ui/dica";
 import Link from "next/link";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
 import { marcarPrazosVencidos, whereEtapaVenceHoje } from "@/lib/prazo-server";
 import { STATUS_VENCE_HOJE } from "@/lib/prazo-helpers";
@@ -30,13 +30,13 @@ export default async function EtapasComPrazoPage({
 }) {
   const sp = await searchParams;
   const { status = "", templateId = "" } = sp;
-  const session = await auth();
-  const empresaId = session!.user!.empresaId;
+  const session = await exigirSessao();
+  const empresaId = session.user.empresaId;
 
   await marcarPrazosVencidos(empresaId);
 
   // auditoria 05/12, O1: o mesmo escopo "Ver só os próprios" da lista de OS (COM-1)
-  const where: any = { ordemServico: comEscopo({ empresaId }, filtroOrdens(session!.user)) };
+  const where: any = { ordemServico: comEscopo({ empresaId }, filtroOrdens(session.user)) };
   // DSH-02: "Vence hoje" (o número do Painel) é o prazo ativo com a etapa vencendo hoje; os demais são o status gravado
   if (status === STATUS_VENCE_HOJE) Object.assign(where, { status: "ATIVO", etapas: { some: whereEtapaVenceHoje(new Date()) } });
   else if (status) where.status = status;

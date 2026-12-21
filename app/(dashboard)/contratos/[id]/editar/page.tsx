@@ -23,7 +23,7 @@ export const metadata: Metadata = { title: "Editar contrato" };
 export default async function EditarContratoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
-  const u = session!.user!;
+  const u = session.user;
   if (!pode(u.permissoes, "contratos", "editar", u.role)) {
     redirect(pode(u.permissoes, "contratos", "visualizar", u.role) ? `/contratos/${id}` : "/sem-permissao");
   }

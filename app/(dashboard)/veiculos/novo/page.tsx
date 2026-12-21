@@ -13,9 +13,9 @@ export default async function NovoVeiculoPage() {
   // Módulo da empresa (entitlement): desligado, a rota redireciona — acima do RBAC do usuário
   const session = await exigirModuloNaPagina("veiculos");
   // Cadastrar veículo (inclusive pela foto do CRLV) exige "veiculos.gerenciar"
-  if (!pode(session?.user?.permissoes, "veiculos", "gerenciar", session?.user?.role)) redirect("/veiculos");
+  if (!pode(session.user.permissoes, "veiculos", "gerenciar", session.user.role)) redirect("/veiculos");
   // Despesas do veículo (PR 6): os dias de aviso da empresa e o Valor só com o Financeiro
-  const empresaId = session!.user!.empresaId;
+  const empresaId = session.user.empresaId;
   const [diasAviso, geraConta] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), temModulo(empresaId, "financeiro")]);
   return (
     <div className="max-w-5xl mx-auto">

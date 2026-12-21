@@ -41,7 +41,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   // ?nfse=emitir: "Corrigir e reemitir" da central de notas abre a emissão (com o que falta corrigir)
   const abrirEmissao = (await searchParams).nfse === "emitir";
   const session = await exigirModuloNaPagina("financeiro");
-  const u = session!.user!;
+  const u = session.user;
   // A ficha é do faturamento: mesma permissão da lista e da rota de ação (Financeiro › medições)
   if (!pode(u.permissoes, "financeiro", "medicoes", u.role)) redirect("/sem-permissao");
   const empresaId = u.empresaId;
@@ -127,7 +127,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const conteudo = conteudoDaFatura({ contrato: medicao.contrato, contas: medicao.contasReceber, itens: medicao.itens, relatorios: medicao.relatorios });
 
   const obra = obras.get(medicao.id) ?? null;
-  const verObra = !!obra && pode(session!.user!.permissoes, "projetos", "visualizar", session!.user!.role);
+  const verObra = !!obra && pode(session.user.permissoes, "projetos", "visualizar", session.user.role);
 
   // D9: o rascunho com conta a receber ou nota não se exclui; a ficha já diz por quê (a mesma regra da rota)
   const motivoNaoExcluir = medicao.status === "RASCUNHO" ? motivoNaoExcluirMedicao(exclusaoDaMedicao(medicao)) : null;
@@ -161,7 +161,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
             <Layers className="w-4 h-4 text-primary-600" /> Faturas desta venda
           </h2>
           <FaturasDaVenda faturamento={faturasDaVenda} atualId={medicao.id}
-            podeVer={pode(session!.user!.permissoes, "financeiro", "medicoes", session!.user!.role)} />
+            podeVer={pode(session.user.permissoes, "financeiro", "medicoes", session.user.role)} />
         </div>
       )}
 
@@ -206,7 +206,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
             // 17/12, item 3: a regra automática da empresa pelo regime do cliente (o "reter" do serviço vale por cima)
             baseRetencoes(medicao), regimeDoCliente(medicao.cliente), lerRegra(config?.regraRetencao),
           )}
-          podeEditar={pode(session!.user!.permissoes, "financeiro", "medicoes", session!.user!.role)}
+          podeEditar={pode(session.user.permissoes, "financeiro", "medicoes", session.user.role)}
           bloqueio={bloqueioRetencoes}
         />
       </div>
@@ -222,7 +222,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           </h2>
           <ContasReceberVinculadas
             contas={contas}
-            podeAbrir={pode(session!.user!.permissoes, "financeiro", "contasReceber", session!.user!.role)}
+            podeAbrir={pode(session.user.permissoes, "financeiro", "contasReceber", session.user.role)}
           />
         </div>
       )}

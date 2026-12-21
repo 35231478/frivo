@@ -31,7 +31,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const f = lerFiltrosPmoc(sp);
   const session = await exigirModuloNaPagina("pmoc"); // Loja de Módulos: desligado, redireciona e explica
-  const { empresaId, permissoes, role } = session!.user!;
+  const { empresaId, permissoes, role } = session.user;
   const podeCriar = pode(permissoes, "pmoc", "criar", role);
   const podeEditar = pode(permissoes, "pmoc", "editar", role);
 
