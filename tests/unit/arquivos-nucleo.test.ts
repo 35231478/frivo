@@ -11,7 +11,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // PMOC PR C: o arquivo do laudo da qualidade do ar também conta como referência
-vi.mock("@/lib/prisma", () => ({ prisma: { osAnexo: { count: vi.fn(async () => 0) }, osComentarioFoto: { count: vi.fn(async () => 0) }, laudoQualidadeAr: { count: vi.fn(async () => 0) }, laudoQualidadeArHistorico: { count: vi.fn(async () => 0) }, projetoDocumento: { count: vi.fn(async () => 0) }, equipamento: { count: vi.fn(async () => 0) }, anotacaoImagem: { count: vi.fn(async () => 0) }, whatsappMensagem: { count: vi.fn(async () => 0) }, fotoAtendimento: { count: vi.fn(async () => 0) }, relatorioPdf: { count: vi.fn(async () => 0) }, tecnicoAssinatura: { count: vi.fn(async () => 0) }, tecnico: { count: vi.fn(async () => 0) }, documentoEmpresa: { count: vi.fn(async () => 0) }, licitacao: { count: vi.fn(async () => 0) } } })); /* Licitações, fase 1: o documento da empresa e o PDF do edital também */ /* R1 Executado por: a assinatura do colaborador (atual e histórico) também */ // Projetos O-1: o documento da obra também referencia; Anotações 02/12: a imagem anexada à anotação interna também; Atendimento WhatsApp: a mídia da conversa também; R1: a foto do atendimento e o PDF do relatório da atividade também
+vi.mock("@/lib/prisma", () => ({ prisma: { osAnexo: { count: vi.fn(async () => 0) }, osComentarioFoto: { count: vi.fn(async () => 0) }, laudoQualidadeAr: { count: vi.fn(async () => 0) }, laudoQualidadeArHistorico: { count: vi.fn(async () => 0) }, projetoDocumento: { count: vi.fn(async () => 0) }, equipamento: { count: vi.fn(async () => 0) }, anotacaoImagem: { count: vi.fn(async () => 0) }, whatsappMensagem: { count: vi.fn(async () => 0) }, fotoAtendimento: { count: vi.fn(async () => 0) }, relatorioPdf: { count: vi.fn(async () => 0) }, tecnicoAssinatura: { count: vi.fn(async () => 0) }, tecnico: { count: vi.fn(async () => 0) }, documentoEmpresa: { count: vi.fn(async () => 0) }, licitacao: { count: vi.fn(async () => 0) }, orcamentoIaDocumento: { count: vi.fn(async () => 0) } } })); /* Frivo IA, Fase 3: o documento do "Elaborar com a IA" também */ /* Licitações, fase 1: o documento da empresa e o PDF do edital também */ /* R1 Executado por: a assinatura do colaborador (atual e histórico) também */ // Projetos O-1: o documento da obra também referencia; Anotações 02/12: a imagem anexada à anotação interna também; Atendimento WhatsApp: a mídia da conversa também; R1: a foto do atendimento e o PDF do relatório da atividade também
 
 import { chaveDaEmpresa, dataUrlDe, extensaoDoTipo, novaChave, sha256Hex } from "@/lib/arquivos/chave";
 import { armazenamento, armazenamentoLigado, definirArmazenamento } from "@/lib/arquivos/armazenamento";
@@ -128,6 +128,15 @@ describe("falha no meio: nem arquivo órfão nem linha sem arquivo", () => {
     expect(chaveDaEmpresa(g.chave, "emp_1")).toBe(true);
     expect(chaveDaEmpresa(g.chave, "emp_2")).toBe(false);
     vi.mocked(prisma.anotacaoImagem.count).mockResolvedValueOnce(1);
+    expect(await apagarNuncaReferenciado(g.chave)).toBe(false);
+    expect(m.arquivos.has(g.chave)).toBe(true);
+  });
+
+  it("Frivo IA, Fase 3: o documento do \"Elaborar com a IA\" também segura o arquivo", async () => {
+    const m = armazenamentoEmMemoria(); definirArmazenamento(m);
+    const g = await guardar("emp_1", "orcamento-anexo", bytes(), "application/pdf");
+    if (!g.ok) throw new Error("esperava ok");
+    vi.mocked(prisma.orcamentoIaDocumento.count).mockResolvedValueOnce(1);
     expect(await apagarNuncaReferenciado(g.chave)).toBe(false);
     expect(m.arquivos.has(g.chave)).toBe(true);
   });

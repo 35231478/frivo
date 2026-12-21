@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, Bot, FileSpreadsheet, FileText, Loader2, Paperclip, Send, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -38,18 +38,25 @@ function trechoFormatado(linha: string, citacoes: CitacaoIA[][], orcamentoId: st
   });
 }
 
+/** Os documentos que ainda abrem no navegador (sem o armazenamento ligado, o PDF sai do banco depois de enviado) */
+const DocumentosQueAbrem = createContext<ReadonlySet<string>>(new Set());
+
 function Citacoes({ lista, orcamentoId }: { lista: CitacaoIA[]; orcamentoId: string }) {
+  const abrem = useContext(DocumentosQueAbrem);
   // Mesma página do mesmo documento citada duas vezes no trecho: um chip só
   const unicas = lista.filter((c, i) => lista.findIndex((o) => o.documentoId === c.documentoId && rotuloCitacao(o) === rotuloCitacao(c)) === i);
+  const chip = "inline-flex items-center gap-1 mx-0.5 px-1.5 py-px rounded-md bg-primary-50 text-primary-700 text-[11px] font-medium align-baseline whitespace-nowrap";
   return (
     <>
-      {unicas.map((c, i) => (
-        <a key={i} href={`/api/orcamentos/${orcamentoId}/ia/documentos/${c.documentoId}${c.pagina ? `#page=${c.pagina}` : ""}`} target="_blank" rel="noreferrer"
-          title={`${c.nome}: “${c.trecho}”`} data-citacao
-          className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-px rounded-md bg-primary-50 text-primary-700 text-[11px] font-medium align-baseline hover:bg-primary-100 whitespace-nowrap">
-          {rotuloCitacao(c)}<span className="text-ink-muted font-normal max-w-[9rem] truncate">· {c.nome}</span>
-        </a>
-      ))}
+      {unicas.map((c, i) => {
+        const conteudo = <>{rotuloCitacao(c)}<span className="text-ink-muted font-normal max-w-[9rem] truncate">· {c.nome}</span></>;
+        return abrem.has(c.documentoId) ? (
+          <a key={i} href={`/api/orcamentos/${orcamentoId}/ia/documentos/${c.documentoId}${c.pagina ? `#page=${c.pagina}` : ""}`} target="_blank" rel="noreferrer"
+            title={`${c.nome}: “${c.trecho}”`} data-citacao className={cn(chip, "hover:bg-primary-100")}>{conteudo}</a>
+        ) : (
+          <span key={i} title={`${c.nome}: “${c.trecho}”`} data-citacao className={chip}>{conteudo}</span>
+        );
+      })}
     </>
   );
 }
@@ -127,6 +134,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso }: {
 
   const documentos = estado?.documentos ?? [];
   const prontos = documentos.filter((d) => d.status === "PRONTO");
+  const abrem = useMemo(() => new Set(documentos.filter((d) => d.guardado).map((d) => d.id)), [documentos]);
   const enviando = Object.keys(envios).length > 0;
 
   async function enviarArquivo(file: File) {
@@ -250,7 +258,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso }: {
                           <li key={d.id} className="flex items-center gap-2 text-sm" data-documento-ia={d.status}>
                             <Icone className={cn("w-4 h-4 shrink-0", d.status === "ERRO" ? "text-atrasado" : "text-ink-muted")} aria-hidden />
                             <div className="min-w-0 flex-1">
-                              {d.status === "PRONTO" ? (
+                              {d.status === "PRONTO" && d.guardado ? (
                                 <a href={`/api/orcamentos/${orcamentoId}/ia/documentos/${d.id}`} target="_blank" rel="noreferrer" className="block truncate text-ink hover:underline" title={d.nome}>{d.nome}</a>
                               ) : <span className="block truncate text-ink" title={d.nome}>{d.nome}</span>}
                               <span className={cn("block text-xs", d.status === "ERRO" ? "text-atrasado" : "text-ink-muted")}>
@@ -301,7 +309,9 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso }: {
                     </div>
                   ) : (
                     <div key={m.id} className="max-w-full">
-                      <RespostaIA m={m} orcamentoId={orcamentoId} />
+                      <DocumentosQueAbrem.Provider value={abrem}>
+                        <RespostaIA m={m} orcamentoId={orcamentoId} />
+                      </DocumentosQueAbrem.Provider>
                     </div>
                   ))}
                   {pensando && (
