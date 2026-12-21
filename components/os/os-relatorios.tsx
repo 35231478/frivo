@@ -139,7 +139,7 @@ export function OsRelatorios({ osId, nadaACobrar }: { osId: string; /** QA-04: c
           </div>
         </div>
         {/* Relatório único (b): o da OS nasce na primeira atividade concluída e cresce com as próximas */}
-        {!geral && <p className="text-xs text-ink-subtle mt-2" data-relatorio-nasce>O link do cliente é gerado automaticamente quando a primeira atividade é concluída. O relatório já pode ser aberto.</p>}
+        {!geral && <p className="text-xs text-ink-subtle mt-2" data-relatorio-nasce>O link do cliente sai na primeira atividade concluída. O relatório já pode ser aberto.</p>}
       </div>
 
       {/* Hierarquia: relatório geral (pai) + atividades (filhos) */}
