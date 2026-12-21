@@ -109,6 +109,24 @@ describe.skipIf(!URL_PG)("F1: conta a pagar recorrente, 'esta e as próximas' co
     expect([Number(regraDepois.valor), regraDepois.diaVencimento]).toEqual([3000, 15]);
   });
 
+  it("o dia novo nas próximas segue o 'fim de semana' da série (POSTERGAR)", async () => {
+    const r0 = await chamar("contas-pagar/recorrencias", "POST", {}, {
+      descricao: "Aluguel do galpão", fornecedorId: "f1", categoriaId: null, centroCustoId: null,
+      passoMeses: 1, diaVencimento: 10, ajusteDiaNaoUtil: "POSTERGAR", valor: 2500, valorEstimado: false,
+      inicioAno: 2026, inicioMes: 11, ocorrencias: 4,
+    });
+    expect(r0.status, JSON.stringify(r0.json)).toBe(201);
+    const regra = r0.json.id as string;
+    const dez = (await contas(regra)).find((c: any) => c.refMes === 12);
+    // 13/12/2026 é domingo: a data digitada fica; 13/01/2027 é quarta; 13/02/2027 é sábado → segunda, 15/02
+    const r = await chamar("contas-pagar/[id]", "PUT", { id: dez.id }, { escopo: "ESTA_E_PROXIMAS", dataVencimento: "2026-12-13" });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    const datas = (await contas(regra)).filter((c: any) => c.refMes !== 11).map((c: any) => c.dataVencimento.toISOString().slice(0, 10));
+    expect(datas).toEqual(["2026-12-13", "2027-01-13", "2027-02-15"]);
+    const regraDepois = await prisma.contaPagarRecorrencia.findUnique({ where: { id: regra } });
+    expect([regraDepois.diaVencimento, regraDepois.ajusteDiaNaoUtil]).toEqual([13, "POSTERGAR"]);
+  });
+
   it("categoria de outra empresa é recusada antes de mexer na regra: nada muda", async () => {
     const regra = await criarRegra();
     const antes = await contas(regra);
