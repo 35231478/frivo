@@ -35,7 +35,8 @@ describe("o Importar ▾ nas duas telas", () => {
 
   it.each(casos)("%s: só 'Por planilha manualmente', com a permissão do Nova receita", (arquivo, de) => {
     const src = ler(arquivo);
-    expect(src).toMatch(/\{p\.podeReceber && \(\s*<MenuAcoes rotulo="Importar"/);
+    // o perfil somente leitura (Contador) não importa (acesso e contador, PR 3)
+    expect(src).toMatch(/\{p\.podeReceber && !somenteLeitura && \(\s*<MenuAcoes rotulo="Importar"/);
     expect(src).toContain(`<ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("${de}")}>Por planilha manualmente</ItemMenu>`);
     expect(src).not.toMatch(/OFX|ajuda da IA<\/ItemMenu>/);
   });

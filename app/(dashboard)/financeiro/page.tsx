@@ -41,8 +41,8 @@ export default async function FinanceiroDashboardPage() {
   // (Contador) não cria nada: o Novo e os atalhos somem.
   const gravaAqui = !user.somenteLeitura;
   const podeCriar: Partial<Record<ItemNovo, boolean>> = {
-    receber: gravaAqui && podeVer("financeiro", "contasReceber"),
-    pagar: gravaAqui && podeVer("financeiro", "fluxoCaixa"),
+    receber: podeVer("financeiro", "contasReceber") && gravaAqui,
+    pagar: podeVer("financeiro", "fluxoCaixa") && gravaAqui,
   };
   const itensNovo = NOVO_DO_PAINEL.financeiro.filter((k) => podeCriar[k]);
   const acao = (k: ItemNovo, rotulo: string) => (podeCriar[k] ? { rotulo, href: HREF_NOVO[k] } : null);
