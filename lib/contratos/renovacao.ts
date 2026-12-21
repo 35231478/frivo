@@ -127,3 +127,40 @@ export function reajusteNaRenovacao(s: SugestaoReajuste | null): { aplicavel: bo
   if (!s) return null;
   return { aplicavel: s.situacao === "PENDENTE" || s.situacao === "ADIADO", sugestao: s };
 }
+
+/**
+ * D3 (decisão do Edione, 21/12: "conforme o Conta Azul"): renovar é prorrogar o fim do MESMO contrato, e a numeração das
+ * parcelas segue a dele. No CA cada venda mostra "Contrato X de Y", com Y = o total de repetições do contrato; renovar
+ * 24 por mais 12 faz as novas seguirem como 25 de 36. No Frivo a parcela já é derivada assim (lib/contratos/parcela):
+ * o número conta do início e o total é o da vigência, então todas passam a mostrar "de 36" (nada é gravado ou renumerado).
+ * Aqui, só a prévia que o diálogo de renovação mostra antes de confirmar.
+ */
+export const RENOVAR_MESES_MAX = 120;
+
+/** As parcelas da vigência (null = sem fim) */
+export function parcelasDaVigencia(inicio: string, fim: string | null, periodicidade: string | null | undefined): number | null {
+  const meses = mesesDaVigencia(inicio, fim);
+  return meses == null ? null : Math.ceil(meses / passoCobranca(periodicidade));
+}
+
+/** A numeração antes e depois da renovação: hoje 1 a 24; renovado, 1 a 36, e as novas de 25 a 36 */
+export function numeracaoNaRenovacao(c: { inicio: string; fimAtual: string; fimNovo: string; periodicidade?: string | null }) {
+  const antes = parcelasDaVigencia(c.inicio, c.fimAtual, c.periodicidade);
+  const depois = chaveValida(c.fimNovo) ? parcelasDaVigencia(c.inicio, c.fimNovo, c.periodicidade) : null;
+  if (antes == null || depois == null || depois <= antes) return null;
+  return { antes, depois, primeiraNova: antes + 1 };
+}
+
+/** "Hoje: parcelas 1 a 24. Renovado até 30/11/2029: 1 a 36, e as novas seguem de 25/36 a 36/36." */
+export function textoNumeracaoNaRenovacao(n: { antes: number; depois: number; primeiraNova: number }, fimNovo: string): string {
+  const novas = n.primeiraNova === n.depois ? `a nova é a ${n.depois}/${n.depois}` : `as novas seguem de ${n.primeiraNova}/${n.depois} a ${n.depois}/${n.depois}`;
+  return `Hoje: parcelas 1 a ${n.antes}. Renovado até ${dataDaChave(fimNovo)}: 1 a ${n.depois}, e ${novas}.`;
+}
+
+/** "Por mais N meses" (como o "Renovar por mais meses" do CA): o N que leva do fim atual ao fim escolhido; null = data avulsa */
+export function mesesAteOFimNovo(fimAtual: string, fimNovo: string): number | null {
+  if (!chaveValida(fimAtual) || !chaveValida(fimNovo) || fimNovo <= fimAtual) return null;
+  const [a, b] = [fimAtual, fimNovo].map((k) => k.split("-").map(Number));
+  const n = (b[0] - a[0]) * 12 + (b[1] - a[1]);
+  return n >= 1 && n <= RENOVAR_MESES_MAX && maisMeses(fimAtual, n) === fimNovo ? n : null;
+}
