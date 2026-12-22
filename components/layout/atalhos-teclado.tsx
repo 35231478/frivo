@@ -79,7 +79,25 @@ export function AtalhosTeclado() {
               <li className="flex items-center justify-between py-2"><span className="text-ink">Esta lista de atalhos</span><Tecla>?</Tecla></li>
             </ul>
           </section>
-          <p className="text-xs text-ink-muted">Os atalhos não valem enquanto você digita num campo. No Mac, o Alt é a tecla Option (⌥).{meus.length ? " No menu Novo, cada item mostra o seu." : ""}</p>
+          <section data-atalhos-janelas>
+            <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wide mb-2">Janelas e formulários</h3>
+            <ul className="divide-y divide-surface-border">
+              <li className="flex items-center justify-between py-2"><span className="text-ink">Próximo campo / campo anterior</span><span className="inline-flex items-center gap-1"><Tecla>Tab</Tecla> / <Tecla>Shift</Tecla>+<Tecla>Tab</Tecla></span></li>
+              <li className="flex items-center justify-between py-2"><span className="text-ink">Confirmar a janela</span><Tecla>Enter</Tecla></li>
+              <li className="flex items-center justify-between py-2"><span className="text-ink">Salvar de qualquer campo</span><span className="inline-flex items-center gap-1"><Tecla>Ctrl</Tecla>+<Tecla>Enter</Tecla></span></li>
+              <li className="flex items-center justify-between py-2"><span className="text-ink">Fechar ou cancelar</span><Tecla>Esc</Tecla></li>
+            </ul>
+          </section>
+          <section data-atalhos-campos>
+            <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wide mb-2">Data</h3>
+            <ul className="divide-y divide-surface-border">
+              <li className="flex items-center justify-between py-2"><span className="text-ink">Data de hoje</span><Tecla>H</Tecla></li>
+              <li className="flex items-center justify-between py-2"><span className="text-ink">Um dia a mais / a menos</span><span className="inline-flex items-center gap-1"><Tecla>↑</Tecla> / <Tecla>↓</Tecla></span></li>
+              <li className="flex items-center justify-between py-2"><span className="text-ink">Abrir o calendário</span><span className="inline-flex items-center gap-1"><Tecla>Alt</Tecla>+<Tecla>↓</Tecla></span></li>
+              <li className="flex items-center justify-between py-2"><span className="text-ink">Data pela metade (5, 0503)</span><span className="text-ink-muted">completa este mês e este ano</span></li>
+            </ul>
+          </section>
+          <p className="text-xs text-ink-muted">Os atalhos de Novo e de lista não valem com o cursor num campo. No Mac, o Alt é a tecla Option (⌥) e o Ctrl é a tecla Command (⌘).{meus.length ? " No menu Novo, cada item mostra o seu." : ""}</p>
         </div>
       </Modal>
     </>
