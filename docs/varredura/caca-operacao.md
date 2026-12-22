@@ -24,6 +24,7 @@ Só a base de QA local foi usada, com o build de produção (`next start`) e as 
 | Equipamentos | Editar, salvar e reabrir: nenhum campo de texto se perde. O botão fica travado enquanto salva |
 | Contratos | Editar, salvar e reabrir: nenhum campo se perde (data, número e dinheiro recusam letras, como devem) |
 | Mapa | Anterior, Próximo e Hoje trocam o dia mesmo com `loading.tsx`, também com cliques rápidos. A hora do "visto há" vem do servidor, então não há diferença de hidratação |
+| App do colaborador sem sinal | Com o app já aberto uma vez sob o service worker, a OS de hoje abre sem sinal a partir do aparelho, com o aviso "Sem sinal. O que for gravado fica no aparelho". Sem erro e sem botão morto. Na primeiríssima abertura (o worker ainda não controlava a página), a OS sem sinal cai em "Sem conexão": é o esperado, porque nada foi guardado ainda |
 | Frota | A ordenação pelos cabeçalhos funciona no build de produção, mesmo com `loading.tsx` (o VO-07 não aparece aqui). O checklist fica travado enquanto envia |
 
 ## Observações que não viraram correção
@@ -36,4 +37,4 @@ Só a base de QA local foi usada, com o build de produção (`next start`) e as 
 
 ## Próximas áreas
 
-App do colaborador: Concluir e Perfil sem sinal, com a fila. Ocorrências e conversas: uma rodada nova. Equipamentos: QR e a ficha do técnico. Mapa: os filtros contra o banco.
+App do colaborador: responder um equipamento e Concluir sem sinal, e depois conferir a fila ao voltar o sinal (até aqui foi só abrir a OS sem sinal). Ideia a avaliar: aquecer o `/tecnico` no cache logo que o worker ativa, para a primeira abertura também funcionar sem sinal. Ocorrências e conversas: uma rodada nova. Equipamentos: QR e a ficha do técnico. Mapa: os filtros contra o banco.
