@@ -103,7 +103,7 @@ export const ARQUIVOS: readonly DefArquivo[] = [
   { id: "os_itens", nome: "14-os-itens.csv", parte: "operacao", descricao: "Itens de cada OS (serviços e produtos, quantidade, valores, executado)." },
   { id: "os_atividades", nome: "15-os-atividades.csv", parte: "operacao", descricao: "Atividades de cada OS (técnico, agendada, concluída, situação, resumo)." },
   { id: "orcamentos", nome: "16-orcamentos.csv", parte: "operacao", descricao: "Orçamentos: cabeçalho (código, cliente, situação, validade, totais)." },
-  { id: "orcamentos_itens", nome: "17-orcamentos-itens.csv", parte: "operacao", descricao: "Itens de cada orçamento (serviços e produtos, quantidade, valores)." },
+  { id: "orcamentos_itens", nome: "17-orcamentos-itens.csv", parte: "operacao", descricao: "Itens de cada orçamento (serviços, produtos e despesas, quantidade, valores)." },
   { id: "contas_receber", nome: "18-contas-receber.csv", parte: "financeiro", descricao: "Contas a receber (cliente, vencimento, valor, recebido, situação)." },
   { id: "contas_pagar", nome: "19-contas-pagar.csv", parte: "financeiro", descricao: "Contas a pagar (fornecedor, vencimento, valor, pago, situação)." },
   { id: "medicoes", nome: "20-medicoes.csv", parte: "financeiro", descricao: "Medições e faturas (cliente, contrato, referência, situação, valores, retenções, datas)." },
