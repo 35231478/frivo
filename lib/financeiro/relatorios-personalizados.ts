@@ -24,7 +24,7 @@ export const NOME_MAX = 80;
 export const MSG_PERSONALIZADO = {
   novo: "Novo relatório personalizado",
   aba: "Personalizados",
-  vazio: "Nenhum relatório personalizado ainda. Use “Novo relatório personalizado” para guardar um relatório com os filtros que você usa sempre.",
+  vazio: "Nenhum relatório personalizado. Use “Novo relatório personalizado” para guardar um relatório com os filtros de sempre.",
   barra: "Ajuste os filtros desta tela e salve.",
   salvar: "Salvar relatório",
   salvo: "Relatório personalizado salvo.",
@@ -34,7 +34,7 @@ export const MSG_PERSONALIZADO = {
   periodoAtual: "Abrir sempre no período atual",
   periodoAtualDica: "O período sai do relatório salvo: ele abre no mês (ou no ano) de hoje. Desmarque para guardar o período escolhido na tela.",
   nomeRepetido: "Já existe um relatório personalizado com esse nome.",
-  semPermissao: "Você não pode abrir esse relatório.",
+  semPermissao: "Sem permissão para abrir esse relatório.",
   soQuemCriou: "Só quem criou o relatório ou um administrador pode alterá-lo.",
   urlInvalida: "O endereço não é da tela desse relatório.",
   excluirPergunta: "O relatório personalizado sai da aba Personalizados para todos da empresa. O relatório de base não muda. Excluir?",

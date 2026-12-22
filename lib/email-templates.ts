@@ -37,6 +37,8 @@ export const VARIAVEIS_DISPONIVEIS = [
   "autor_comentario", "mensagem_comentario", "anexos_comentario",
   // Acesso e contador, PR 5: o pacote mensal do contador
   "mensagem_pacote", "link_pacote",
+  // NFS-e "Enviar por e-mail" (Frente F, item 3b): o número da nota e a referência
+  "numero_nota", "referencia",
 ] as const;
 
 /** Cores dos modelos (os tokens do sistema; nada de hex solto no texto) */

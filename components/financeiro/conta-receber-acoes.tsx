@@ -292,7 +292,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
 
       {/* Boleto: integração não configurada */}
       <Modal aberto={modal === "boletoConfig"} onFechar={fechar} titulo="Emitir boleto" tamanho="sm">
-        <p className="text-sm text-ink-muted">Nenhum banco de boleto ligado. Ligue o Banco Inter ou o Itaú em Configurações › Integrações bancárias para emitir boletos.</p>
+        <p className="text-sm text-ink-muted">Nenhum banco de boleto ligado. Ligue o Banco Inter ou o Itaú em Configurações › Integrações bancárias.</p>
         <div className="flex justify-end gap-2 mt-4">
           <Button variant="secondary" onClick={fechar}>Fechar</Button>
           <Link href={hrefSecaoConfig("banco-inter")} className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold"><Settings className="w-4 h-4" /> Configurar</Link>

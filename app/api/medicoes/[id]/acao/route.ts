@@ -17,7 +17,6 @@ import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino"
 import { ErroConta, cobrancasDaMedicao, cobrancasQueTravamMedicao, liberarCobrancasDaMedicao, registrarRecebimento, travarMedicaoComCobrancas } from "@/lib/financeiro/parcelas-server";
 
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
-import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { chaveHojeBR } from "@/lib/fuso";
 import { saudacao } from "@/lib/mensagens/saudacao";
