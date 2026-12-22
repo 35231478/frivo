@@ -112,6 +112,17 @@ export function valoresWhatsapp(d: { cliente: string; valor: string; vencimento:
   return [d.cliente, d.valor, d.vencimento, d.descricao].slice(0, Math.max(0, qtd)).map(limparVariavel);
 }
 
+/**
+ * Com o WhatsApp da régua DESLIGADO, o modelo escolhido que não existe mais (excluído, inativo, número ou módulo
+ * desligados) vira "Não mandar" ao salvar. Sem isso a tela travava: recusava salvar até os dias do e-mail por causa de um
+ * modelo que a pessoa não vê nem consegue trocar. Ligado, nada muda: o modelo sumido é recusado (motivoNaoSalvarWhatsapp).
+ */
+export function semModelosSumidos(w: ConfigReguaWhatsapp, modelos: readonly { id: string }[]): ConfigReguaWhatsapp {
+  if (w.ativo) return w;
+  const existe = (id: string | null) => (id && modelos.some((m) => m.id === id) ? id : null);
+  return { ativo: false, modeloAntesId: existe(w.modeloAntesId), modeloAtrasoId: existe(w.modeloAtrasoId) };
+}
+
 /** O que a empresa manda salvar no WhatsApp da régua, conferido com os modelos ativos do número (null = pode salvar) */
 export function motivoNaoSalvarWhatsapp(w: ConfigReguaWhatsapp, modelos: readonly { id: string; variaveis: number }[]): string | null {
   const escolhidos = [w.modeloAntesId, w.modeloAtrasoId].filter((x): x is string => !!x);

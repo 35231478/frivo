@@ -11,12 +11,14 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { rotuloClassTrib } from "@/lib/nfse/classificacao-ibscbs";
 import { CSOSNS, CSTS_PIS_COFINS, formatarNcm, type Tributacao } from "@/lib/nfe/fiscal-produto";
+import { MOTIVO_PRODUCAO_BLOQUEADA, ROTULO_AMBIENTE_NFE, formatarNumeroNfe, type AmbienteNfe } from "@/lib/nfe/serie-nfe";
 
-type Aba = "naturezas" | "regras" | "conferir";
+type Aba = "naturezas" | "regras" | "conferir" | "series";
 const ABAS: { id: Aba; label: string }[] = [
   { id: "naturezas", label: "Naturezas de operação" },
   { id: "regras", label: "Regras fiscais" },
   { id: "conferir", label: "Conferir regra" },
+  { id: "series", label: "Série e numeração" },
 ];
 
 const nomeCsosn = (c: string) => `${c} – ${CSOSNS.find((x) => x.codigo === c)?.nome ?? ""}`;
@@ -61,9 +63,33 @@ export function NfeProdutoConfig({ podeEditar }: { podeEditar: boolean }) {
             />
           )}
           {a === "conferir" && <ConferirRegra irParaRegras={() => setAba("regras")} podeEditar={podeEditar} />}
+          {a === "series" && <SeriesNfe />}
         </div>
       )}
     </Tabs>
+  );
+}
+
+/** NF-e de produto (PR2): a série e o próximo número. Só homologação por enquanto: o aviso fica no alto da aba. */
+function SeriesNfe() {
+  return (
+    <div className="space-y-4" data-series-nfe>
+      <div className="rounded-lg border border-atencao/20 bg-atencao-claro p-3 text-sm" data-ambiente-nfe>
+        <p className="font-medium text-ink">Ambiente: {ROTULO_AMBIENTE_NFE.HOMOLOGACAO}</p>
+        <p className="text-ink-muted">{MOTIVO_PRODUCAO_BLOQUEADA}</p>
+      </div>
+      <CadastroPadrao
+        entidade="series-nfe"
+        ajuda="Cada série tem a sua sequência. A emissão usa a série padrão. O número de teste não gasta o de produção. Série inativa não numera nota nova."
+        celula={(col, r) => {
+          if (col === "proximoNumero") return <span className="tabular-nums" data-proximo-numero>{formatarNumeroNfe(Number(r.proximoNumero ?? 1))}</span>;
+          // Na coluna, o nome curto (o aviso no alto da aba diz que é teste)
+          if (col === "ambiente") return <span>{r.ambiente === "HOMOLOGACAO" ? "Homologação" : ROTULO_AMBIENTE_NFE[r.ambiente as AmbienteNfe] ?? String(r.ambiente ?? "")}</span>;
+          if (col === "padrao") return <span data-serie-padrao={r.padrao ? "sim" : "nao"}>{r.padrao ? "Padrão" : "–"}</span>;
+          return undefined;
+        }}
+      />
+    </div>
   );
 }
 

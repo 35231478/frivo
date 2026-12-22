@@ -7,7 +7,11 @@ import { prisma } from "@/lib/prisma";
 import { hojeBR, lerPeriodo } from "@/lib/periodo";
 import { movimentosRealizados } from "@/lib/financeiro/movimentos";
 import { fontesDoRealizado, type Db } from "@/lib/financeiro/movimentos-server";
-import { cartaoComDias, faturasDoCartao, MSG_FATURA, type Fatura } from "@/lib/financeiro/fatura-cartao";
+import { formatarMoeda } from "@/lib/utils";
+import { criarTransferencia, type ResultadoTransferencia } from "@/lib/financeiro/transferencias-server";
+import {
+  cartaoComDias, descricaoPagamentoFatura, erroDoValorDaFatura, faturasDoCartao, MSG_FATURA, MSG_PAGAR_FATURA, type Fatura, type PagarFaturaDados,
+} from "@/lib/financeiro/fatura-cartao";
 
 export type FaturasDaConta =
   | { ok: true; faturas: Fatura[]; hoje: string; dias: { diaFechamento: number; diaVencimento: number } }
@@ -22,7 +26,37 @@ export async function faturasDaConta(empresaId: string, contaId: string, agora =
   // Todos os movimentos do cartão (inclusive os lançados com data à frente, que caem na fatura deles)
   const periodo = lerPeriodo({ periodo: "todos" }, agora, { permitirTodos: true });
   const fontes = await fontesDoRealizado(empresaId, periodo, db, { contaBancariaId: contaId });
-  const movimentos = movimentosRealizados(fontes, null).filter((m) => m.contaBancariaId === contaId);
+  // C7: o pagamento gravado pelo "Pagar fatura" diz a fatura (o lado que entra no cartão é "te-<id>")
+  const ligadas = await db.transferenciaConta.findMany({
+    where: { empresaId, contaDestinoId: contaId, excluidaEm: null, faturaMes: { not: null } }, select: { id: true, faturaMes: true },
+  });
+  const faturaDe = new Map(ligadas.map((t) => [`te-${t.id}`, t.faturaMes]));
+  const movimentos = movimentosRealizados(fontes, null).filter((m) => m.contaBancariaId === contaId)
+    .map((m) => (faturaDe.has(m.id) ? { ...m, faturaMes: faturaDe.get(m.id) } : m));
   const dias = { diaFechamento: c.diaFechamento, diaVencimento: c.diaVencimento };
   return { ok: true, faturas: faturasDoCartao(movimentos, dias, hoje), hoje, dias };
+}
+
+/**
+ * C7 — Pagar fatura: a transferência da conta escolhida para o cartão, ligada à fatura (`faturaMes`). As regras da
+ * transferência (contas da empresa, ativas, data até hoje) valem; mais: a origem não é cartão, a fatura é do cartão e
+ * o valor não passa do que falta pagar. A conciliação na conta corrente é a da transferência, sem nada novo.
+ */
+export async function pagarFatura(
+  empresaId: string, usuarioId: string | null, cartaoId: string, d: PagarFaturaDados, agora = new Date(), db: Db = prisma,
+): Promise<ResultadoTransferencia> {
+  const fat = await faturasDaConta(empresaId, cartaoId, agora, db);
+  if (!fat.ok) return { ok: false, status: fat.motivo === "NAO_ENCONTRADA" ? 404 : 400, erro: fat.erro };
+  const fatura = fat.faturas.find((f) => f.mes === d.mes);
+  if (!fatura) return { ok: false, status: 400, erro: MSG_PAGAR_FATURA.faturaNaoEncontrada, campos: { mes: MSG_PAGAR_FATURA.faturaNaoEncontrada } };
+  const erroValor = erroDoValorDaFatura(fatura, d.valor, formatarMoeda);
+  if (erroValor) return { ok: false, status: 400, erro: erroValor, campos: { valor: erroValor } };
+  const [cartao, origem] = await Promise.all([
+    db.contaBancaria.findFirst({ where: { id: cartaoId, empresaId }, select: { nome: true } }),
+    db.contaBancaria.findFirst({ where: { id: d.contaOrigemId, empresaId }, select: { tipo: true } }),
+  ]);
+  if (origem?.tipo === "CARTAO_CREDITO") return { ok: false, status: 400, erro: MSG_PAGAR_FATURA.origemCartao, campos: { contaOrigemId: MSG_PAGAR_FATURA.origemCartao } };
+  return criarTransferencia(empresaId, usuarioId, {
+    contaOrigemId: d.contaOrigemId, contaDestinoId: cartaoId, data: d.data, valor: d.valor, descricao: descricaoPagamentoFatura(d.mes, cartao!.nome),
+  }, agora, db, { faturaMes: d.mes });
 }
