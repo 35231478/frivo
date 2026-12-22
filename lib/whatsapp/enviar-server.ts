@@ -98,8 +98,8 @@ export async function enviarNaConversa(p: PedidoEnvio): Promise<ResultadoEnvio> 
   }));
 
   // 2) chama a Meta
+  let wamid: string | null = null;
   try {
-    let wamid: string;
     if (c.tipo === "texto") wamid = await enviarTexto(cred, conversa.telefone, texto!, p.respostaAWamid);
     else if (c.tipo === "midia") {
       const midiaId = await subirMidia(cred, c.bytes, c.mime, nomeArquivo!);
@@ -117,6 +117,12 @@ export async function enviarNaConversa(p: PedidoEnvio): Promise<ResultadoEnvio> 
       WHERE "id" = ${conversa.id}`;
     return { ok: true, mensagemId: criada.id, wamid };
   } catch (e) {
+    // A Meta já aceitou: a falha foi só ao gravar. Marcar FALHOU faria quem chama mandar a mensagem outra vez
+    if (wamid) {
+      console.error("[whatsapp] registro do envio", (e as Error)?.message);
+      await prisma.whatsappMensagem.update({ where: { id: criada.id }, data: { wamid, status: "ENVIADA" } }).catch(() => undefined);
+      return { ok: true, mensagemId: criada.id, wamid };
+    }
     const erro = e instanceof ErroMeta ? e.message : "Não foi possível enviar agora. Tente de novo.";
     await prisma.whatsappMensagem.update({ where: { id: criada.id }, data: { status: "FALHOU", erro } });
     return { ok: false, codigo: "META", erro, mensagemId: criada.id };

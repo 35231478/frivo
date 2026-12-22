@@ -384,7 +384,12 @@ export async function relatorioConcluido(empresaId: string, atividadeId: string,
       return { enviados: 0, motivo };
     }
     let enviados = 0;
+    // Dois contatos com o mesmo e-mail (o financeiro que também é o síndico): um relatório só
+    const enderecos = new Set<string>();
     for (const d of porEmail) {
+      const endereco = d.email!.trim().toLowerCase();
+      if (enderecos.has(endereco)) continue;
+      enderecos.add(endereco);
       const r = await enviarUmEmail(a, { contatoId: d.contatoId, nome: d.nome, destino: d.email! }, { usuarioId, automatico: true }, site, modelo);
       if (r?.situacao === "ENVIADO") enviados++;
     }

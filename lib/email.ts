@@ -126,9 +126,10 @@ export async function enviarEmail(empresaId: string, p: {
     if ((res as any)?.error) { ok = false; erro = (res as any).error.message ?? "Erro no envio."; }
   } catch (e: any) { ok = false; erro = e?.message ?? "Erro no envio."; }
 
+  // O e-mail já saiu: falhar ao registrar não pode virar "não enviado", senão quem chama manda outro
   await prisma.emailLog.create({
     data: { empresaId, para: destinos.join(", "), assunto, templateId: tpl?.id ?? null, referenciaId: p.referenciaId ?? null, referenciaTipo: p.referenciaTipo ?? null, status: ok ? "ENVIADO" : "ERRO", erro: erro ?? null },
-  });
+  }).catch((e) => console.error("[email] registro", (e as Error)?.message));
 
   return { ok, erro };
 }
