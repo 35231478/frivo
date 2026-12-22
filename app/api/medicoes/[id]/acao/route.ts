@@ -9,6 +9,7 @@ import { ErroCobrancaMedicao, desfazerContasDaMedicao } from "@/lib/financeiro-s
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
 import { motivoNaoEnviar, motivoNaoRegistrarPagamento } from "@/lib/faturamento/fatura";
 import { z } from "zod";
+import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { MEDICAO_APROVADA } from "@/lib/faturamento/rotina-contratos";
 import { whatsappLink } from "@/lib/utils";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
@@ -149,6 +150,8 @@ export async function POST(req: NextRequest, { params }: Params) {
       // D7: cancelada não recebe; rascunho e "aguardando aprovação" também não (a conta a receber nasce na aprovação)
       const naoPaga = motivoNaoRegistrarPagamento(medicao);
       if (naoPaga) return NextResponse.json({ erro: naoPaga }, { status: 400 });
+      // D-14: a data do recebimento vai até hoje, como no Informar recebimento (a tela já não deixa; a API também não)
+      if (baixaFutura(a.dataPagamento)) return NextResponse.json({ erro: msgBaixaFutura("Data do recebimento") }, { status: 400 });
       // Cobrança em perda: o pagamento entra pelo "Reverter perda" (a recuperação), não marcando a fatura paga.
       // Renegociada: o pagamento entra pelas cobranças da renegociação (quitada ela, a fatura fica PAGA)
       const travadas = await prisma.contaReceber.findMany({

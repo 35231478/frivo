@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { pode } from "@/lib/permissoes";
+import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta } from "@/lib/financeiro/lista-pagar-server";
 import { ROTULO_ORIGEM_PAGAR, origemPagarDaConta } from "@/lib/financeiro/lista-pagar";
@@ -33,10 +32,10 @@ const COLUNAS_CSV_PAGAR = [
  * GET /api/contas-pagar/exportar?mes=|de=&ate=|periodo=todos&fornecedor=&card=&…&ordem=&dir=
  */
 export async function GET(req: NextRequest) {
-  const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  if (!pode(session.user!.permissoes, "financeiro", "visualizar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  // A mesma guarda da lista (GET /api/contas-pagar): a permissão do usuário E o módulo Financeiro ligado na empresa
+  const guard = await exigirPermissao("financeiro", "visualizar");
+  if (guard.erro) return guard.resposta;
+  const session = guard.session;
   const empresaId = session.user!.empresaId;
 
   const sp = paramsDe(new URL(req.url).searchParams) as Record<string, string | undefined>;
