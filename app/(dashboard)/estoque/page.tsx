@@ -7,10 +7,10 @@ import { hrefSecaoConfig, itemConfig, podeVerItemConfig } from "@/lib/navegacao/
 import { cn } from "@/lib/utils";
 import { CADASTROS } from "@/lib/cadastros/registro";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
-import { contarAlertas, FILTROS_SITUACAO, listarEstoque } from "@/lib/estoque/servidor";
+import { ABAS_ESTOQUE, contarAlertas, FILTROS_SITUACAO, listarEstoque } from "@/lib/estoque/servidor";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { LancarEstoque } from "@/components/estoque/lancar-estoque";
-import { ContadoresEstoque, TopoListaEstoque } from "@/components/estoque/estoque-barra";
+import { AbasEstoque, ContadoresEstoque, TopoListaEstoque } from "@/components/estoque/estoque-barra";
 import { SaldoQtd, SeloSituacao } from "@/components/estoque/situacao";
 import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { Dica } from "@/components/ui/dica";
@@ -26,6 +26,13 @@ export const metadata: Metadata = { title: "Estoque" };
 const DICA_CUSTO_MEDIO = "Custo médio ponderado de cada unidade, refeito a cada entrada com custo. Saídas e ajustes não mudam o custo médio; “—” quer dizer nenhuma entrada com custo.";
 const DICA_ORIGEM = "Código do produto no sistema anterior. Preencha no cadastro do produto ou pela planilha de produtos (coluna codigo_origem).";
 const DICA_LOCAL = "Onde o produto fica guardado (cadastro do produto ou planilha de produtos, coluna local_estoque).";
+const DICA_DISPONIVEL = "O que está na prateleira para usar ou vender. O separado para OS já saiu daqui e aparece em Reservado.";
+const DICA_RESERVADO = "Separado para OS e ainda não usado nem devolvido. Volta ao disponível na devolução ou no cancelamento da OS.";
+const DICA_CUSTO_TOTAL = "Disponível mais reservado, vezes o custo médio.";
+const DICA_PRECO = "Preço de venda do cadastro do produto.";
+/** Disponível + reservado (o que a empresa tem), sem negativo, vezes o custo médio; sem custo = null */
+const custoTotal = (p: { saldo: number; reservado: number; custoMedio?: number | null }) =>
+  p.custoMedio == null ? null : Math.round(Math.max(0, p.saldo + p.reservado) * p.custoMedio * 100) / 100;
 /** Custo por unidade: 2 casas na célula; as 4 do custo no hover */
 const custo4 = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
@@ -45,7 +52,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
   // Custo médio: só para quem pode ver custo de compra (para os outros a coluna nem existe e o dado nem é calculado)
   const veCusto = usuarioVeCustoDeCompra(u);
   const [lista, alertas, comVeiculos] = await Promise.all([listarEstoque(u.empresaId, sp, { comCusto: veCusto }), contarAlertas(u.empresaId), controlaEstoqueVeiculo(u.empresaId)]);
-  const { itens, total, pagina, porPagina, busca } = lista;
+  const { itens, total, pagina, porPagina, busca, contagemAbas } = lista;
   /**
    * ANOTAÇÕES 02/12: uma informação por coluna. Visíveis por padrão: Cód., Produto, Categoria, Un., Saldo, Custo médio,
    * Local e Situação; no menu "Colunas" (escondidas por padrão, cada uma no lugar natural): Cód. origem, Descrição, Uso
@@ -60,9 +67,14 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
     { id: "categoria", titulo: "Categoria", largura: 150, ordenar: "categoria", classe: "truncate" },
     { id: "uso", titulo: "Uso", largura: 90, oculta: true },
     { id: "unidade", titulo: "Un.", largura: 64, ordenar: "unidade", dica: "Unidade do estoque" },
-    { id: "saldo", titulo: "Saldo", alinhar: "direita", largura: 110, ordenar: "saldo", obrigatoria: true },
+    { id: "saldo", titulo: "Disponível", alinhar: "direita", largura: 110, ordenar: "saldo", obrigatoria: true, dica: DICA_DISPONIVEL },
+    { id: "reservado", titulo: "Reservado", alinhar: "direita", largura: 100, dica: DICA_RESERVADO },
     { id: "minimo", titulo: "Mínimo", alinhar: "direita", largura: 90, ordenar: "minimo", oculta: true },
-    ...(veCusto ? [{ id: "custoMedio", titulo: "Custo médio (R$)", alinhar: "direita", largura: 130, dica: DICA_CUSTO_MEDIO } as ColunaPro] : []),
+    ...(veCusto ? [
+      { id: "custoMedio", titulo: "Custo médio (R$)", alinhar: "direita", largura: 130, dica: DICA_CUSTO_MEDIO } as ColunaPro,
+      { id: "custoTotal", titulo: "Custo total (R$)", alinhar: "direita", largura: 130, dica: DICA_CUSTO_TOTAL } as ColunaPro,
+    ] : []),
+    { id: "preco", titulo: "Preço (R$)", alinhar: "direita", largura: 110, dica: DICA_PRECO },
     { id: "local", titulo: "Local", largura: 170, ordenar: "local", classe: "truncate", dica: DICA_LOCAL },
     { id: "situacao", titulo: "Situação", largura: 150 },
     // ES-10 (varredura 16/12): a linha e o nome já abrem o extrato; a coluna de ações fica só com o "Lançar"
@@ -81,6 +93,8 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
         />
         {/* Frente F, item 2: com o estoque do veículo ligado, a outra aba é o estoque de cada veículo */}
         {comVeiculos && <AbasDaTela abas={[{ href: "/estoque", label: "Almoxarifado", exata: true }, { href: "/estoque/veiculos", label: "Veículos" }]} />}
+
+        <AbasEstoque abas={ABAS_ESTOQUE} contagem={contagemAbas} />
 
         <div className="card overflow-hidden">
           <ConteudoUrl>
@@ -116,13 +130,15 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                           <SaldoQtd saldo={p.saldo} unidade={p.unidade} situacao={p.situacao} />
                           {p.situacao !== "ok" && <SeloSituacao situacao={p.situacao} />}
+                          {p.reservado > 0 && <span className="text-ink-muted tabular-nums" data-reservado-cartao>reservado {formatarQtd(p.reservado)}</span>}
                           {veCusto && p.custoMedio != null && <span className="text-ink-subtle tabular-nums" data-custo-medio-cartao>médio R$ {valorSemMoeda(p.custoMedio)}/{p.unidade}</span>}
+                          {p.preco != null && <span className="text-ink-subtle tabular-nums" data-preco-cartao>preço R$ {valorSemMoeda(p.preco)}</span>}
                         </div>
                         {(p.categoria || p.localEstoque) && (
                           <p className="mt-0.5 text-xs text-ink-subtle truncate" data-categoria-local>{[p.categoria, p.localEstoque].filter(Boolean).join(" · ")}</p>
                         )}
                       </div>
-                      {podeLancar && <LancarEstoque compacto produto={{ id: p.id, nome: p.nome, unidade: p.unidade, saldo: p.saldo }} />}
+                      {podeLancar && <LancarEstoque compacto produto={{ id: p.id, nome: p.nome, unidade: p.unidade, saldo: p.saldo, ...(veCusto && { custoMedio: p.custoMedio ?? null }) }} />}
                     </li>
                   ))}
                 </ul>
@@ -152,7 +168,10 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
                         unidade: <span className="text-ink-muted">{p.unidade}</span>,
                         saldo: <SaldoQtd saldo={p.saldo} unidade="" situacao={p.situacao} />,
                         minimo: <span className={cn(PLANILHA.numero, "text-ink-muted")}>{p.estoqueMinimo != null ? formatarQtd(p.estoqueMinimo) : "—"}</span>,
+                        reservado: <span className={cn(PLANILHA.numero, p.reservado > 0 ? "text-ink" : "text-ink-subtle")} data-reservado={p.reservado}>{p.reservado > 0 ? formatarQtd(p.reservado) : "—"}</span>,
                         custoMedio: <span className={PLANILHA.numero} data-custo-medio={p.custoMedio ?? ""}>{p.custoMedio != null ? valorSemMoeda(p.custoMedio) : "—"}</span>,
+                        custoTotal: <span className={PLANILHA.numero} data-custo-total={custoTotal(p) ?? ""}>{custoTotal(p) != null ? valorSemMoeda(custoTotal(p)!) : "—"}</span>,
+                        preco: <span className={cn(PLANILHA.numero, "text-ink-muted")} data-preco={p.preco ?? ""}>{p.preco != null ? valorSemMoeda(p.preco) : "—"}</span>,
                         local: p.localEstoque ? <span className="text-ink-muted" data-local>{p.localEstoque}</span> : vazio,
                         // A situação do saldo; o produto inativo (só com "Mostrar inativos") diz isso aqui também
                         situacao: (
@@ -164,7 +183,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
                         ...(podeLancar && {
                           acoes: (
                             <div className="flex items-center justify-end whitespace-nowrap">
-                              <LancarEstoque compacto produto={{ id: p.id, nome: p.nome, unidade: p.unidade, saldo: p.saldo }} />
+                              <LancarEstoque compacto produto={{ id: p.id, nome: p.nome, unidade: p.unidade, saldo: p.saldo, ...(veCusto && { custoMedio: p.custoMedio ?? null }) }} />
                             </div>
                           ),
                         }),

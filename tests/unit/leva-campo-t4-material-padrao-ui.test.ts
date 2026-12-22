@@ -104,7 +104,7 @@ const abrirConcluir = async () => {
   if (!$("[data-acao-principal='concluir']") && !$("[data-concluir-atividade]")) await clicar($("[data-mais-acoes]"));
   await clicar($("[data-acao-principal='concluir']") ?? $("[data-concluir-atividade]"));
 };
-const linhasNaTela = () => $$("[data-linha-material-padrao]").map((l) => `${texto(l.querySelector("span"))}=${(l.querySelector("input") as HTMLInputElement).value}`);
+const linhasNaTela = () => $$("[data-linha-material-padrao]").map((l) => `${texto(l.querySelector("[data-nome-material-padrao]"))}=${(l.querySelector("input") as HTMLInputElement).value}`);
 
 describe("Concluir atividade: material padrão", () => {
   it("sem material lançado: a lista pronta por equipamento concluído, pela capacidade (o não atendido fica fora)", async () => {

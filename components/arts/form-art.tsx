@@ -1,5 +1,6 @@
 "use client";
 
+import { prepararArquivoArt } from "@/lib/arts/arquivo-cliente";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,9 +67,11 @@ export function FormArt({ inicial, clientes, rts, clienteFixo, onSalvo, onCancel
       return;
     }
     setOcupado(true);
+    const anexo = await prepararArquivoArt(arquivo);
+    if (anexo.erro !== undefined) { setOcupado(false); setErro(anexo.erro); setErros({ arquivo: anexo.erro }); return; }
     const f = new FormData();
     for (const k of ["clienteId", "numero", "tipo", "responsavelTecnicoId", "registroRt", "inicio", "termino", "valor", "observacao"] as const) f.set(k, v[k]);
-    if (arquivo) f.set("arquivo", arquivo);
+    if (anexo.arquivo) f.set("arquivo", anexo.arquivo);
     const r = await fetch(v.id ? `/api/arts/${v.id}` : "/api/arts", { method: v.id ? "PUT" : "POST", body: f }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setOcupado(false);

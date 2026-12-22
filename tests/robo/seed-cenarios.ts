@@ -12,7 +12,7 @@
  *   DATABASE_URL=postgresql://…/frivo_qa npx vite-node --config vitest.config.ts tests/robo/seed-cenarios.ts
  */
 import bcrypt from "bcryptjs";
-import { Prisma } from "@prisma/client";
+import { Prisma, type Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { CORES_PERFIL, PRESETS } from "@/lib/permissoes";
 import { MODULOS_OPCIONAIS } from "@/lib/modulos/catalogo";
@@ -44,7 +44,7 @@ async function empresaDoCenario(c: (typeof CENARIOS_EMPRESA)[keyof typeof CENARI
       data: { empresaId, nome: tipo.charAt(0) + tipo.slice(1).toLowerCase(), tipo, permissoes: permissoes as Prisma.InputJsonValue, cor: CORES_PERFIL[tipo], padraoSistema: true },
       select: { id: true },
     }));
-  const pessoas = [
+  const pessoas: { email: string; nome: string; role: Role; perfilAcessoId: string | null }[] = [
     { email: c.usuarios.admin, nome: "Ana Administradora (robô)", role: "ADMIN", perfilAcessoId: null },
     { email: c.usuarios.financeiro, nome: "Fábio Financeiro (robô)", role: "OPERADOR", perfilAcessoId: (await perfil("FINANCEIRO", PRESETS.FINANCEIRO)).id },
     { email: c.usuarios.supervisor, nome: "Sara Supervisora (robô)", role: "OPERADOR", perfilAcessoId: (await perfil("SUPERVISOR", PRESETS.SUPERVISOR)).id },

@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { ErroAceite } from "@/lib/os/aceite-server";
 
-export const MSG_OS_FORA_DO_ESCOPO = "Esta OS não está atribuída a você. Fale com o escritório.";
+export const MSG_OS_FORA_DO_ESCOPO = "Esta OS não está atribuída a este colaborador. Fale com o escritório.";
 
 export interface AtorDoAceite { empresaId: string; usuarioId: string; restrito: boolean }
 

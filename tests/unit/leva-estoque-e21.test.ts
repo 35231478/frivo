@@ -529,7 +529,7 @@ describe("centro de custo: cadastro no padrão", () => {
     expect(r.json.avisos[0]).toBe("Usado em 2 contas a pagar (1 em aberto): seguem com este centro (como “inativo”); só sai das contas novas.");
     expect(r.json.avisos.slice(1)).toEqual([
       "É o padrão de 1 fornecedor: as próximas notas deles vêm sem centro.",
-      "Está em 1 nota de compra ainda não lançada: dá para lançar assim mesmo ou trocar antes.",
+      "Está em 1 nota de compra ainda não lançada: o lançamento pode seguir assim ou o centro pode ser trocado antes.",
     ]);
     void _;
   });

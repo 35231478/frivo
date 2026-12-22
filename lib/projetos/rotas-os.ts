@@ -5,6 +5,7 @@
 import type { Session } from "next-auth";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Acao } from "@/lib/permissoes";
+import { filtroOrdens } from "@/lib/escopo/proprios";
 import type { AtorObra } from "@/lib/projetos/os-server";
 
 export async function exigirObraEOs(acaoProjeto: Acao, acaoOs: Acao | null) {
@@ -16,4 +17,5 @@ export async function exigirObraEOs(acaoProjeto: Acao, acaoOs: Acao | null) {
 export const atorDa = (s: Session): AtorObra => ({
   empresaId: s.user!.empresaId, usuarioId: s.user!.id!, usuarioNome: s.user!.name || "Usuário",
   podeCancelarOs: pode(s.user!.permissoes, "ordens", "excluir", s.user!.role),
+  escopoOrdens: filtroOrdens(s.user),
 });

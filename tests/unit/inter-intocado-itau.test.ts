@@ -19,7 +19,8 @@ const INTER: Record<string, string> = {
   "app/api/integracoes/inter/route.ts": "d06befdc2bf9b03fa054702e13da531b9339aeeaea53b2ebc466e0d045275c42",
   "app/api/webhooks/inter/route.ts": "8c4fed9e3930a858a133656e043ed3e5c1370d357e61d6010d613c247c6134ad",
   "app/api/inter/sincronizar/route.ts": "a66fa3229f8d459819fecbfd4173000e3558798ad28b12e6a97f0d591697b2c1",
-  "components/config/bancos/gaveta-inter.tsx": "5d0ef58636ae51ef7f362a3759e74996eb2b6fb843861e6c336507cd993aa817",
+  // Linguagem (6, #1354): só o texto da dica das credenciais ficou mais curto (o guia de linguagem); nada da lógica
+  "components/config/bancos/gaveta-inter.tsx": "4df204800cfd54039918d3ae697924fde8ca5cccc6e8f8e1d546bb7e475c3273",
 };
 
 describe("Itaú sem mexer no Inter", () => {

@@ -3,6 +3,7 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { veiculoManutencaoSchema } from "@/lib/validations";
+import { manutencaoQueDefine, revisaoDepoisDeExcluir } from "@/lib/veiculos/proxima-revisao";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -33,8 +34,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     },
   });
 
-  // Atualiza a próxima revisão do veículo quando informada
-  if (parsed.data.proximaData || parsed.data.proximaKm != null) {
+  // Atualiza a próxima revisão do veículo quando informada. VO-42: só se esta é a manutenção mais recente; lançar uma
+  // antiga depois não volta a revisão para uma data que já passou
+  const todas = await prisma.veiculoManutencao.findMany({ where: { veiculoId: id }, select: { id: true, dataRealizacao: true, criadoEm: true, proximaData: true, proximaKm: true } });
+  if ((parsed.data.proximaData || parsed.data.proximaKm != null) && manutencaoQueDefine(todas)?.id === manutencao.id) {
     await prisma.veiculo.update({
       where: { id },
       data: {
@@ -44,7 +47,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
   }
 
-  return NextResponse.json(manutencao, { status: 201 });
+  // VO-42: a tela do veículo passa a mostrar a revisão que ficou gravada (não a digitada na manutenção)
+  return NextResponse.json({ ...manutencao, revisaoDoVeiculo: await revisaoDoVeiculo(id) }, { status: 201 });
 }
 
 export async function DELETE(req: NextRequest, { params }: Params) {
@@ -61,8 +65,15 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const veiculo = await prisma.veiculo.findFirst({ where: { id, empresaId } });
   if (!veiculo) return NextResponse.json({ erro: "Veículo não encontrado" }, { status: 404 });
 
+  const removida = await prisma.veiculoManutencao.findFirst({ where: { id: manutencaoId, veiculoId: id }, select: { proximaData: true, proximaKm: true } });
   await prisma.veiculoManutencao.deleteMany({ where: { id: manutencaoId, veiculoId: id } });
-  return NextResponse.json({ ok: true });
+  // VO-42: excluir (desfazer) a manutenção tira do veículo a próxima revisão que veio dela
+  if (removida) {
+    const restantes = await prisma.veiculoManutencao.findMany({ where: { veiculoId: id }, select: { id: true, dataRealizacao: true, criadoEm: true, proximaData: true, proximaKm: true } });
+    const data = revisaoDepoisDeExcluir(veiculo, removida, restantes);
+    if (Object.keys(data).length) await prisma.veiculo.update({ where: { id }, data });
+  }
+  return NextResponse.json({ ok: true, revisaoDoVeiculo: await revisaoDoVeiculo(id) });
 }
 
 /**
@@ -99,4 +110,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
     },
   });
   return NextResponse.json(manutencao);
+}
+
+/** VO-42: a próxima revisão gravada no veículo, no formato do formulário ("" = vazio) */
+async function revisaoDoVeiculo(id: string) {
+  const v = await prisma.veiculo.findUnique({ where: { id }, select: { proximaRevisaoData: true, proximaRevisaoKm: true } });
+  return {
+    proximaRevisaoData: v?.proximaRevisaoData ? v.proximaRevisaoData.toISOString().slice(0, 10) : "",
+    proximaRevisaoKm: v?.proximaRevisaoKm != null ? String(v.proximaRevisaoKm) : "",
+  };
 }

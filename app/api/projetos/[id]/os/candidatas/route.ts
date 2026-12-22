@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { osCandidatasDaObra } from "@/lib/projetos/os-server";
+import { filtroOrdens } from "@/lib/escopo/proprios";
 import { SEM_CACHE, tratar } from "@/lib/projetos/rotas";
 import { exigirObraEOs } from "@/lib/projetos/rotas-os";
 
@@ -13,5 +14,5 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const guard = await exigirObraEOs("editar", "editar");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
-  return tratar(async () => NextResponse.json({ os: await osCandidatasDaObra(guard.session.user!.empresaId, id) }, { headers: SEM_CACHE }));
+  return tratar(async () => NextResponse.json({ os: await osCandidatasDaObra(guard.session.user!.empresaId, id, filtroOrdens(guard.session.user)) }, { headers: SEM_CACHE }));
 }

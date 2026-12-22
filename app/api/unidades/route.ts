@@ -1,3 +1,4 @@
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { contatoDoCliente } from "@/lib/clientes/local-server";
@@ -10,6 +11,8 @@ export async function GET(req: NextRequest) {
   // PMOC: o editor do plano escolhe a unidade do cliente (quem cria ou edita PMOC precisa dela)
   const guard = await exigirAlgumaPermissao([["clientes", "visualizar"], ["ordens", "visualizar"], ["equipamentos", "visualizar"], ["contratos", "visualizar"], ["pmoc", "criar"], ["pmoc", "editar"], ["projetos", "criar"], ["projetos", "editar"]]);
   if (guard.erro) return guard.resposta;
+  const bloqueio = bloqueioPainelTecnico(guard.session);
+  if (bloqueio) return bloqueio;
   const { session } = guard;
 
   const empresaId = session.user!.empresaId;

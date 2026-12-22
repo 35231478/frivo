@@ -110,6 +110,19 @@ Escrita: sem permissão, a chamada para no portão e não grava. PUT/PATCH/POST 
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:permissoes
 ```
 
+## Isolamento entre empresas (suíte própria)
+
+Duas empresas fictícias com uma linha em cada tabela e um login por perfil. O administrador, os perfis e o contato do portal da B usam os ids da A.
+
+```bash
+npm run robo:isolamento:seed   # recria os canários (rodar de novo depois da parte escrita, que os suja)
+npm run robo:isolamento        # --partes leitura,listas,telas,portal,inativo,escrita
+```
+
+- Achado: dado da A na resposta da B, linha da A alterada, vínculo gravado com id da A ou acesso que sobra ao usuário inativo.
+- Sem controle: nem a própria empresa abriu o registro (o canário não serve para aquela rota). A rota não foi provada; conferir pela leitura do código.
+- Sai com código 1 quando há achado. O detalhe fica em `tests/robo/saida`.
+
 ## Fluxos de ponta a ponta (suíte própria)
 
 `tests/robo/fluxos.mjs` gera `docs/varredura/robo/fluxos.md` e `.json`. Cada fluxo anda pelas rotas que as telas usam, com a sessão de quem faz cada passo, e confere que os números batem entre as telas (API, ficha, link público, exportação):
