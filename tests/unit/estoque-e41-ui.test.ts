@@ -123,7 +123,7 @@ describe("E4.1 — tela de separação da OS", () => {
     await digitar(alvo("mFiltro"), "3");
     await clicar($('[data-acao="confirmar-separacao"]'));
     expect(posts()).toEqual([]);
-    expect(txt($("[role='alert']"))).toBe("Filtro secador: dá para separar no máximo o que falta (1 un).");
+    expect(txt($("[role='alert']"))).toBe("Filtro secador: o máximo a separar é o que falta (1 un).");
     // Em branco em um e 0 no outro: só os que têm quantidade entram
     await digitar(alvo("mFiltro"), "0");
     await digitar(alvo("mCap"), "0");

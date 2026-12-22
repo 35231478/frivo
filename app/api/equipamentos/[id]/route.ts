@@ -1,3 +1,4 @@
+import { MSG_EQUIPAMENTO_ALTERADO, versaoVencida } from "@/lib/equipamento/versao";
 import { prepararFotosEquipamento } from "@/lib/arquivos/foto-equipamento-gravar";
 import { criarComArquivo } from "@/lib/arquivos/servidor";
 import { NextRequest, NextResponse } from "next/server";
@@ -45,6 +46,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
 
   const body = await req.json();
+  // VO-41: a tela manda a versão que abriu (`versao`, o atualizadoEm de então). Se outra pessoa salvou depois (trocou o
+  // local, a garantia, as fotos), o cadastro inteiro desta tela desfaria a mudança dela sem aviso: recusa e pede recarregar
+  if (versaoVencida(body?.versao, existente.atualizadoEm)) {
+    return NextResponse.json({ erro: MSG_EQUIPAMENTO_ALTERADO, codigo: "VERSAO_VENCIDA" }, { status: 409 });
+  }
   const parsed = equipamentoSchema.safeParse(body);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);

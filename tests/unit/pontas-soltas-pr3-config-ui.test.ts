@@ -125,8 +125,8 @@ describe("N11: Esc nas camadas", () => {
     const iframe = $("[data-modal] iframe[data-previa-anexo]")!;
     expect(iframe.className).toContain("w-full");
     expect(iframe.className).not.toContain("800px");
-    // Largura de leitura de documento: o tamanho xl do Modal, a mesma largura máxima da camada antiga (896 px)
-    expect(iframe.closest("[data-modal] > div.relative")!.className).toContain("max-w-4xl");
+    // Largura de leitura de documento: o tamanho grande das janelas (1120 px, lib/ui/janela.ts)
+    expect(iframe.closest("[data-modal] > div.relative")!.className).toContain("max-w-[1120px]");
     await esc();
     expect($("[data-modal]")).toBeNull();
   });
@@ -136,7 +136,7 @@ describe("N11: Esc nas camadas", () => {
     await montar(createElement(AnexosLocal, { onChange: () => {}, anexos: [{ _tempId: "t1", nome: "foto.png", tipo: "image/png", tamanho: 10, conteudo: "data:image/png;base64,AAAA" } as any] }));
     await clicar($("button[title='Visualizar']"));
     expect($("[data-modal] img")).toBeTruthy();
-    expect($("[data-modal] img")!.closest("[data-modal] > div.relative")!.className).toContain("max-w-4xl");
+    expect($("[data-modal] img")!.closest("[data-modal] > div.relative")!.className).toContain("max-w-[1120px]");
     await esc();
     expect($("[data-modal]")).toBeNull();
   });

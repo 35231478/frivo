@@ -169,6 +169,15 @@ describe("situação, linha do tempo e o que está dentro", () => {
     const feitos = [...caixa.querySelectorAll("[data-passo][data-feito]")].map((p) => p.getAttribute("data-passo"));
     expect(feitos).toEqual(["GERADA", "ENVIADA", "APROVADA"]);
     expect(caixa.querySelectorAll("[data-passo]").length).toBe(6);
+    // No celular (390 px) os seis nomes e datas não cabem: cada passo tem largura mínima, sem quebra, e a linha rola
+    // para o lado (antes, "Aprovada" e as datas ficavam por cima do passo vizinho); de sm para cima, dividem a linha
+    const linha = $("[data-linha-do-tempo]")!;
+    expect(linha.className).toContain("overflow-x-auto");
+    for (const p of caixa.querySelectorAll("[data-passo]")) {
+      expect(p.className).toContain("min-w-[5.5rem]");
+      expect(p.className).toContain("sm:min-w-0");
+      for (const t of p.querySelectorAll("p")) expect(t.className).toContain("whitespace-nowrap");
+    }
     expect($("[data-fatura-situacao] [data-acoes]")).not.toBeNull();
     expect([...caixa.querySelectorAll("[data-item-conteudo]")].map((a) => [a.getAttribute("href"), txt(a)])).toEqual([
       ["/contratos/c1", "Contrato CT-40"], ["/ordens/o1", "OS-1215"],

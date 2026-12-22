@@ -75,8 +75,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           // "Configurações › Gerenciar", como os Módulos
           // Frivo IA (Fase 1, 19/12): o uso do mês (perguntas e custo). Só com o módulo ligado (a rota é do módulo
           // "frivoIa") e para quem configura a empresa, como os Módulos
-          { id: "frivo-ia", href: "/configuracoes/frivo-ia", modulo: "configuracoes", acao: "gerenciar", icone: Bot, label: "Frivo IA", dica: "Uso do Frivo IA no mês: perguntas, custo e quem perguntou", termos: ["IA", "assistente", "custo", "inteligência artificial"] },
-          { id: "tela-inicial", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: House, label: "Tela inicial", dica: "O que abre primeiro ao entrar: no escritório e no app de campo", termos: ["início", "abre primeiro"] },
+          { id: "frivo-ia", href: "/configuracoes/frivo-ia", modulo: "configuracoes", acao: "gerenciar", icone: Bot, label: "Frivo IA", dica: "Níveis de autonomia das ações e uso do Frivo IA no mês", termos: ["IA", "assistente", "custo", "inteligência artificial"] },
+          { id: "tela-inicial", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: House, label: "Tela inicial", dica: "O que abre primeiro ao entrar: no escritório e no app do colaborador", termos: ["início", "abre primeiro"] },
           // Implantação: o passo a passo de quem está começando (sempre aqui; no painel, em destaque até 100%).
           // Mesma permissão dos Módulos: quem configura a empresa
           { id: "implantacao", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: ListTodo, label: "Implantação", dica: "Passo a passo para começar: o que já está cadastrado e as planilhas de importação", termos: ["primeiros passos", "importar", "planilha"] },
@@ -87,7 +87,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         itens: [
           { id: "numeracao", href: "/configuracoes/numeracao", icone: Hash, label: "Numeração de documentos", dica: "Próximo número de orçamento, OS, contrato, fatura, pedido e contas", termos: ["número", "sequência", "prefixo"] },
           // Backup portátil: só o administrador (a rota confere o papel no banco antes de gerar)
-          { id: "exportar-dados", href: "/configuracoes", soAdmin: true, icone: DatabaseBackup, label: "Exportar dados", dica: "Cópia dos dados da empresa em planilhas (.zip), para guardar ou levar", termos: ["backup", "cópia", "zip"] },
+          { id: "exportar-dados", href: "/configuracoes", soAdmin: true, icone: DatabaseBackup, label: "Exportar dados", dica: "Todos os dados da empresa, com as fotos, num arquivo para guardar ou levar", termos: ["backup", "cópia", "zip", "fotos", "sair do sistema"] },
         ],
       },
     ],
@@ -119,8 +119,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         titulo: "",
         itens: [
           // D12: o App do colaborador sai de Equipes e entra aqui (a rota antiga abre a gaveta); "Configurações › Gerenciar"
-          { id: "app-colaborador", href: "/equipes/app-colaborador", modulo: "configuracoes", acao: "gerenciar", icone: Smartphone, label: "App do colaborador", dica: "O que o técnico vê e faz no app de campo, a localização e as conversas", termos: ["técnico", "marca d'água", "localização", "raio", "fotos", "primeiro acesso", "conversas", "setores", "notificações do app"] },
-          { id: "cargos", href: "/configuracoes/cargos", icone: IdCard, label: "Cargos", dica: "Cargo do funcionário (usado no Custo de Pessoal)", termos: ["função", "custo de pessoal"] },
+          { id: "app-colaborador", href: "/equipes/app-colaborador", modulo: "configuracoes", acao: "gerenciar", icone: Smartphone, label: "App do colaborador", dica: "O que o colaborador vê e faz no app, a localização e as conversas", termos: ["técnico", "marca d'água", "localização", "raio", "fotos", "primeiro acesso", "conversas", "setores", "notificações do app"] },
+          { id: "cargos", href: "/configuracoes/cargos", icone: IdCard, label: "Cargos", dica: "Cargo do colaborador, usado no Custo de pessoal", termos: ["função", "custo de pessoal"] },
           { id: "admissao", href: "/configuracoes/admissao", icone: UserPlus, label: "Admissão digital", dica: "Modelo de contrato, documentos pedidos e orientações do link", modulo: "admissao", acao: "gerenciar", termos: ["contratação", "documentos"] },
           { id: "modelos-documento", href: "/configuracoes/modelos-documento", icone: FileSignature, label: "Modelos de documento", dica: "Ficha de EPI, termo de responsabilidade, advertência e aditivo", modulo: "documentos", acao: "gerenciar", termos: ["EPI", "advertência", "aditivo"] },
         ],

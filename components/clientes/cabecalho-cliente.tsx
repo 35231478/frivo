@@ -41,7 +41,7 @@ export function CabecalhoCliente({ titulo, subtitulo, voltarHref, voltarRotulo, 
   const painel = usePainelSobreLista();
   return (
     <header data-cabecalho-cliente className="md:sticky md:-top-6 z-30 -mx-4 sm:-mx-6 -mt-4 sm:-mt-6 px-4 sm:px-6 pt-5 pb-4 bg-surface-page border-b border-surface-border">
-      <div className="max-w-[1600px] mx-auto flex items-start justify-between gap-3 flex-wrap">
+      <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-start gap-2 min-w-0 w-full sm:w-auto sm:flex-1">
           {!painel && (
             <Link href={voltarHref} aria-label={voltarRotulo} title={voltarRotulo} data-voltar-cliente

@@ -13,7 +13,7 @@ export default async function ImportarColaboradoresPage() {
   const session = await exigirModuloNaPagina("folha");
   if (!pode(session.user.permissoes, "financeiro", "folha", session.user.role)) redirect("/sem-permissao");
   return (
-    <div className="max-w-4xl mx-auto">
+    <div >
       <PageHeader title="Importar colaboradores" dica={AJUDA} backHref="/financeiro/custo-pessoal" />
       <ImportarPlanilha />
     </div>

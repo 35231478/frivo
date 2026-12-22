@@ -35,6 +35,7 @@ const CameraRapida = dynamic(() => import("@/components/tecnico/camera-rapida").
 const ConferenciaRapida = dynamic(() => import("@/components/tecnico/conferencia-rapida").then((m) => m.ConferenciaRapida), { ssr: false });
 const LeitorEtiqueta = dynamic(() => import("@/components/tecnico/leitor-etiqueta").then((m) => m.LeitorEtiqueta), { ssr: false });
 import { MateriaisUsados } from "@/components/tecnico/materiais";
+import { ContarOQueFoiFeito } from "@/components/tecnico/contar";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { MSG_SEM_UNIDADE } from "@/lib/tecnico/cadastro-equipamento";
@@ -81,10 +82,13 @@ import {
 import { PassoMateriais, linhasIniciais, opsDeMaterial, type MaterialPendente } from "@/components/tecnico/materiais-concluir";
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import { modoMateriais, previstosQueTravam, travaMateriais } from "@/lib/tecnico/materiais-concluir";
+import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
+import { agoraAcertado } from "@/lib/tecnico/relogio";
 import { AbasOs, BuscaEquipamentos, CabecalhoSecao, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
 import { abasDaOs, abaValida, contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { unidadeNaTela } from "@/lib/tecnico/unidade-externa";
+import { PerguntaPresentes } from "@/components/tecnico/presentes";
 import { BlocoAtendimentoAnterior, CampoRecado, RecusasDeVinculo, SeloFeito } from "@/components/tecnico/continuidade";
 import { conflitosDaFila, feitosPorEquipamento, opsDoRecado, pedeRecadoNoConcluir, precisamRefazer, textoSelo, type FeitoRetrato } from "@/lib/tecnico/continuidade";
 import {
@@ -216,8 +220,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const atividadeId = x.atividade.id;
   const { motor, config, usuario } = useTecnico();
   const agora = useAgora(); // o selo de prazo é calculado na hora (o retrato fica guardado no aparelho)
-  // Antes do "Cheguei", tudo é só leitura (a execução abre com ele)
-  const so = x.bloqueada || previa;
+  // Antes do "Cheguei", tudo é só leitura (a execução abre com ele). Sem permissão de registrar (só OS › Visualizar),
+  // também: nada vai para a fila que o servidor recusaria (varredura do app, 22/12)
+  const so = x.bloqueada || previa || !usuario.podeGravar;
   // T3 (11): o leitor único "Ler etiqueta ou QR" (QR da Frivo, código de barras/nº de série, foto da etiqueta)
   const [scan, setScan] = useState(false);
   const [lista, setLista] = useState(false);
@@ -298,6 +303,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
     aba: previa ? undefined : aba,
     // N4 (decisão do Edione): OS de dia futuro, sem "Cheguei" nem "A caminho" — a data no lugar do botão
     diaFuturo: chegada.futuro ? c.dia : null,
+    somenteConsulta: !usuario.podeGravar,
   });
   const adicionalAberto = adicional && adicional !== "novo" ? adicionalAtual(x.adicionais, adicional) : null;
   // B7 (auditoria 05/12): o que o servidor não aceitou desta OS e SEGURA as próximas (o chat, o QR e a despesa recusados
@@ -337,7 +343,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // Item 23: "Precisa de orçamento" (ou o aviso do tipo de OS) com a OS aberta, depois de chegar
   const orcamentoNoMenu = !so;
   // g2-28: com a despesa como único item (agendada, concluída, cancelada), sem o "⋯": ela vira um link no fim da tela
-  const soDespesa = !concluirNoMenu && !podePausar(x) && !orcamentoNoMenu;
+  const pausarNoMenu = !so && podePausar(x);
+  const soDespesa = !concluirNoMenu && !pausarNoMenu && !orcamentoNoMenu;
   const temMenu = !soDespesa;
   // Item 17: o QR da etiqueta (o aparelho tem o da unidade) — na linha do cartão, no Próximo, no Concluir e na pesquisa
   const qrDe = (id: string) => r.equipamentosUnidade.find((u) => u.id === id)?.qr?.codigo ?? null;
@@ -432,7 +439,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       {/* A18: a câmera rápida e o "Mais ações" na barra fina, ao lado do chat (o rodapé é só o botão principal) */}
       <TopoOs r={r} x={x} agora={agora} registrar={registrar} previa={previa}
         acoes={<AcoesDaBarraOs
-          menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} orcamento={orcamentoNoMenu} /> : null}
+          menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} orcamento={orcamentoNoMenu} pausar={pausarNoMenu} /> : null}
           camera={so ? undefined : naAbaFotos ? gerais.tirar : () => { void pedirMovimento(); setCameraAberta(true); }}
           cameraGerais={naAbaFotos && !so ? { desligada: gerais.lendo || !gerais.vagas, aviso: gerais.vagas ? null : gerais.aviso } : undefined} />} />
       {concluida && <AtividadeConcluida x={x} agora={agora} aEnviar={aEnviar} />}
@@ -441,6 +448,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       {!previa && <RecusasDeVinculo r={r} x={x} fila={fila} />}
       {/* Item 15 (A26): quem atendeu antes nesta OS, o recado e a conversa com a equipe (antes de chegar também) */}
       <BlocoAtendimentoAnterior r={r} x={x} />
+      {/* A9: quem está junto (uma vez, com a equipe já marcada), depois do "Cheguei" */}
+      {!previa && <PerguntaPresentes r={r} x={x} fila={fila} registrar={registrar} />}
       {/* A17: equipamento tirado da OS pelo escritório com gravações deste aparelho por subir: avisa e descarta de uma vez */}
       {!previa && <EquipamentosForaDaOs r={r} x={x} fila={fila} />}
       {/* A24: encerrada (por outra pessoa ou pelo escritório) com fotos da câmera rápida ainda sem equipamento: a
@@ -485,6 +494,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
             {progresso}
             {x.equipamentos.length >= MIN_BUSCA_EQUIPAMENTOS && <BuscaEquipamentos valor={busca} onMudar={setBusca} />}
             {listaEquipamentos}
+            {/* Frivo IA: "Contar o que foi feito" no fim da OS (a fala diz de qual equipamento; some sem o módulo ou a permissão) */}
+            {!so && <ContarOQueFoiFeito x={x} r={r} equipamentoId={null} registrar={registrar} />}
             {/* app-06: um botão só "+ Adicionar equipamento"; as opções (escanear, escolher do local, cadastrar novo) na folha.
                 "Escanear" é do módulo QR Codes; "Escolher", do Equipamentos; "Cadastrar", da permissão de cadastro em campo */}
             {!so && (temQr || temEquipamentos || podeCadastrar) && (
@@ -601,8 +612,12 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
         // A17: o passo Materiais — a lista do previsto vira o lançamento de material de sempre (um por produto e
         // equipamento; baixa no servidor conforme a empresa) ou "Não usei material", pela fila
         materialPadrao={r.materialPadrao} registrar={registrar} qrDe={qrDe}
+        // Dia inteiro simulado (22/12): o material planejado da OS ("O que levar") já vem na lista; a OS dividida em
+        // visitas fica de fora (o planejado é da OS inteira)
+        planejado={r.cartao.visita ? null : r.cartao.materiais ?? null}
         // G1: a IA lê o que está no servidor: só com sinal e com tudo desta atividade já enviado
-        pedirResumoIA={aEnviar === 0 && typeof navigator !== "undefined" && navigator.onLine ? () => pedirResumoConclusaoIA(atividadeId) : undefined}
+        // Fase 4: com o módulo Frivo IA desligado, não pede (retrato antigo sem o campo: pede, e o servidor confere)
+        pedirResumoIA={r.modulos?.frivoIa !== false && aEnviar === 0 && typeof navigator !== "undefined" && navigator.onLine ? () => pedirResumoConclusaoIA(atividadeId) : undefined}
         onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra, semEquipamentoMotivo, orcamento, acompanhante) => {
         // Item 23: a marcação do orçamento sobe ANTES da conclusão (depois dela, o servidor recusa)
         await registrar([
@@ -1039,6 +1054,8 @@ export const MSG_FALTA_RESUMO = "Escreva o resumo.";
 export const ROTULO_REVISEI_RESUMO = "Revisei o resumo";
 /** G1: enquanto a IA escreve o resumo (o texto de base já está no campo) */
 export const MSG_ESCREVENDO_RESUMO = "Melhorando o texto…";
+/** Fase 4: o texto da IA é rascunho (o técnico confere e marca "Revisei o resumo") */
+export const MSG_RASCUNHO_RESUMO = "Texto sugerido com o que foi registrado. Confira antes de concluir.";
 /** g2-41: a trava de materiais colada ao passo (o "Materiais:" do começo é o próprio passo, logo acima) */
 export const MSG_TRAVA_MATERIAIS_NO_PASSO = "Confirme os materiais ou toque em Não usei material.";
 /** g2-45: "17:15–17:56 · 41 min" (antes, "Início 17:15 · Término 17:56 (agora) · 41 min") */
@@ -1047,7 +1064,7 @@ export const textoHorariosConclusao = (h: { inicio: string | null; termino: stri
 /** g2-40: o título da trava do Concluir (antes, "Ainda não dá para concluir:" em vermelho); P-07: na folha "Antes de concluir" */
 export { TITULO_FALTA_PARA_CONCLUIR };
 
-export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, registrar, qrDe, conferencia, pedirResumoIA }: {
+export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, registrar, qrDe, conferencia, pedirResumoIA, planejado }: {
   x: ExecucaoTela; /** Início, última gravação e limite: para o término sugerido quando o tempo é suspeito */ tempo?: TempoConclusao;
   /** Projetos (O-2): OS de obra com quantidade prevista na etapa pede (opcional) a quantidade executada */
   obra?: CartaoTela["obra"];
@@ -1060,6 +1077,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null, semEquipamentoMotivo?: string, orcamento?: PrecisaOrcamento | null, acompanhante?: DadosAcompanhante | null) => void;
   /** A17: o material padrão dos serviços da OS (retrato) e a fila do aparelho (o passo Materiais grava por ela) */
   materialPadrao?: MaterialPadraoRetrato | null; registrar?: (ops: NovaOperacao[]) => Promise<void>;
+  /** O material planejado da OS ("O que levar"): já vem na lista do passo Materiais (sem mudar a trava) */
+  planejado?: readonly MaterialPrevisto[] | null;
   /** Item 17: o QR de cada equipamento (o aparelho tem o da unidade), o mesmo cartão da lista da OS */
   qrDe?: (id: string) => string | null;
   /**
@@ -1096,7 +1115,9 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   // Ligada, o botão só conclui com "Revisei o resumo" marcado ou com o texto editado por ele. Vale o texto revisado: se
   // o resumo do app mudar depois (ex.: material lançado no passo acima), marca de novo. O texto que ele já tinha editado
   // (rascunho guardado no aparelho) conta como revisado. Tudo no aparelho, sem sinal também.
-  const exigeRevisao = config.conclusaoObrigatoria;
+  // Fase 4: o texto escrito pela IA é rascunho: com ele na tela (sem edição do técnico), só conclui com "Revisei o resumo"
+  const textoDaIa = editado === null && !!ia && ia.base === textoBase && ia.texto !== textoBase;
+  const exigeRevisao = config.conclusaoObrigatoria || textoDaIa;
   const [revisado, setRevisado] = useState<string | null>(() => editado);
   const setResumo = (t: string) => {
     mexeu.current = true;
@@ -1113,7 +1134,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const quantidadeInvalida = quantidadeObra !== null && Number.isNaN(quantidadeObra);
   const c = x.conclusao;
   // Tempo suspeito (esqueceu de concluir): sugere a última gravação como término; o técnico confirma ou corrige
-  const [abertoEm] = useState(() => Date.now());
+  // O relógio acertado pelo servidor (lib/tecnico/relogio): com o do aparelho adiantado, "13:38–17:04 · 3h26"
+  const [abertoEm] = useState(() => agoraAcertado().getTime());
   const suspeito = !!tempo && tempoSuspeito(tempo.inicio, abertoEm, tempo.limite);
   const sugerido = suspeito ? sugerirTermino(tempo!.inicio, tempo!.ultima, abertoEm) : null;
   // G2 (teste de campo de 19/12): a última gravação no mesmo minuto de agora seriam duas opções iguais; fica uma só
@@ -1170,7 +1192,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const [pedindoIa, setPedindoIa] = useState(false);
   const pediuIa = useRef(false);
   const aberto = useRef(true);
-  useEffect(() => () => { aberto.current = false; }, []);
+  // (a montagem dupla do modo de desenvolvimento desmonta e monta de novo: a marca volta a valer na segunda)
+  useEffect(() => { aberto.current = true; return () => { aberto.current = false; }; }, []);
   useEffect(() => {
     if (naFolha || !pedirResumoIA || pediuIa.current || !textoBase || automatico !== textoBase || mexeu.current) return;
     if (!x.equipamentos.some((e) => e.feito)) return;
@@ -1294,7 +1317,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               {escolha === "outro" && outro && !outroOk && <p className="text-xs text-atrasado-texto" data-termino-invalido>{MSG_TERMINO_FORA}</p>}
             </fieldset>
           )}
-          {registrar && <PassoMateriais x={x} mp={materialPadrao} registrar={registrar} onPendente={setMatPendente} />}
+          {registrar && <PassoMateriais x={x} mp={materialPadrao} registrar={registrar} onPendente={setMatPendente} planejado={planejado} />}
           {/* A17: o passo Materiais obrigatório trava com a mesma regra do servidor. g2-41: a frase colada ao passo (antes,
               no rodapé, longe dele) */}
           {travaMat && <p className="-mt-2 text-sm font-semibold text-ink" role="status" data-trava-materiais>{MSG_TRAVA_MATERIAIS_NO_PASSO}</p>}
@@ -1308,6 +1331,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden /> {MSG_ESCREVENDO_RESUMO}
               </p>
             )}
+            {textoDaIa && !pedindoIa && <p className="mt-1 text-xs text-ink-muted" data-resumo-rascunho>{MSG_RASCUNHO_RESUMO}</p>}
             {/* Muitos equipamentos: o campo abre recolhido; "Ver tudo" mostra o resumo inteiro */}
             {resumoLongo(resumo) && (
               <button type="button" onClick={() => setVerTudo((v) => !v)} data-ver-tudo-resumo aria-expanded={verTudo}

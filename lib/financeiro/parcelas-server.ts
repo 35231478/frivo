@@ -9,8 +9,11 @@
  *    recebidas antigas (de antes dos recebimentos), pelo valor delas.
  */
 import type { FormaPagamento, Prisma } from "@prisma/client";
+import { rotuloBancoDoBoleto } from "@/lib/bancos/registro";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { chaveDiaCivil } from "@/lib/fuso";
+import { faixasDiaOuInstante, lerPeriodo } from "@/lib/periodo";
 import { formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { motivoNaoReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
@@ -47,6 +50,15 @@ export const SO_COBRANCAS = { status: { not: "PARCELADO" as const } };
 export const cobrancasDaMedicao = (medicaoId: string): Prisma.ContaReceberWhereInput => ({
   OR: [{ medicaoId, status: { not: "PARCELADO" } }, { lancamento: { medicaoId } }],
 });
+
+/**
+ * Tranca a medição e tudo o que ela cobra, antes de cancelar ou marcar paga. As contas primeiro e a medição depois: é a
+ * ordem da baixa (`registrarRecebimento` tranca a conta e só então mexe na medição), para as duas nunca se cruzarem.
+ */
+export async function travarMedicaoComCobrancas(tx: Prisma.TransactionClient, medicaoId: string) {
+  await tx.$queryRaw`SELECT id FROM contas_receber WHERE medicao_id = ${medicaoId} OR lancamento_id IN (SELECT id FROM contas_receber WHERE medicao_id = ${medicaoId}) ORDER BY id FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM medicoes WHERE id = ${medicaoId} FOR UPDATE`;
+}
 
 export interface NovoRecebimento {
   empresaId: string;
@@ -117,7 +129,7 @@ export async function registrarRecebimento(tx: Prisma.TransactionClient, p: Novo
     },
   });
 
-  const origemTexto = p.origem === "BOLETO" ? "Boleto pago no Banco Inter" : p.origem === "MEDICAO" ? "Pagamento registrado na fatura/medição"
+  const origemTexto = p.origem === "BOLETO" ? `Boleto pago no ${rotuloBancoDoBoleto(conta.boletoBanco)}` : p.origem === "MEDICAO" ? "Pagamento registrado na fatura/medição"
     : p.origem === "RECUPERACAO" ? "Recuperação de perda" : null;
   await tx.contaReceberEvento.create({
     data: {
@@ -221,15 +233,26 @@ async function quitarMedicaoDaObra(tx: Prisma.TransactionClient, projetoMedicaoI
 type Faixa = { gte: Date; lte?: Date; lt?: Date };
 
 /**
+ * A faixa de dias civis (meia-noite UTC) numa coluna que também guarda data com hora: o recebimento gravado às 22h de
+ * 31/10 em Brasília (01h de 01/11 em UTC) é de outubro, como no extrato e no saldo (lib/financeiro/movimentos).
+ */
+export function faixasDeDias(f: Faixa) {
+  const fim = f.lt ?? new Date(f.lte!.getTime() + 1);
+  const dias = { de: chaveDiaCivil(f.gte), ate: chaveDiaCivil(new Date(fim.getTime() - 86_400_000)) };
+  return faixasDiaOuInstante(lerPeriodo(dias)) ?? [];
+}
+
+/**
  * Recebido no período (painel, dashboard): cada recebimento pela data dele + as contas RECEBIDAS
  * antigas (sem recebimento gravado, valorRecebido 0) pelo valor e pela data de recebimento.
  */
 export async function recebidoNoPeriodo(empresaId: string, faixa: Faixa, db: Db = prisma) {
+  const OR = (coluna: string) => faixasDeDias(faixa).map((f) => ({ [coluna]: f }));
   const [rec, antigas] = await Promise.all([
-    // Estornado não entrou (baixa errada desfeita)
+    // Estornado não entrou (baixa errada desfeita); conta cancelada ou excluída fica fora, como no extrato e no saldo
     // O dinheiro que entrou: o valor que abateu a conta, mais juros e multa, menos desconto e tarifa
-    db.contaReceberRecebimento.aggregate({ where: { empresaId, data: faixa, estornadoEm: null }, _sum: { valor: true, jurosMulta: true, desconto: true, tarifa: true }, _count: true }),
-    db.contaReceber.aggregate({ where: { empresaId, status: "RECEBIDO", valorRecebido: 0, dataRecebimento: faixa }, _sum: { valor: true }, _count: true }),
+    db.contaReceberRecebimento.aggregate({ where: { empresaId, OR: OR("data"), estornadoEm: null, contaReceber: { excluidaEm: null, status: { not: "CANCELADO" } } }, _sum: { valor: true, jurosMulta: true, desconto: true, tarifa: true }, _count: true }),
+    db.contaReceber.aggregate({ where: { empresaId, status: "RECEBIDO", valorRecebido: 0, excluidaEm: null, OR: OR("dataRecebimento") }, _sum: { valor: true }, _count: true }),
   ]);
   return {
     valor: Math.round((dinheiroDoRecebimento(rec._sum) + Number(antigas._sum.valor ?? 0)) * 100) / 100,
@@ -348,7 +371,8 @@ export async function reajustarParcelas(tx: Prisma.TransactionClient, p: { empre
 
 /**
  * Cobranças de uma medição que impedem cancelá-la (o dinheiro já se mexeu): parcela recebida (total ou
- * parte), com boleto emitido, em perda ou renegociada, ou conta direta com recebimento parcial, em perda ou renegociada.
+ * parte), com boleto emitido, em perda ou renegociada. A conta direta segue a mesma regra das parcelas: o boleto emitido
+ * continua pagável no banco, e a conta recebida ficaria sem a fatura dela.
  */
 export function cobrancasQueTravamMedicao(medicaoId: string, db: Db = prisma) {
   return db.contaReceber.findMany({
@@ -356,7 +380,7 @@ export function cobrancasQueTravamMedicao(medicaoId: string, db: Db = prisma) {
       excluidaEm: null,
       OR: [
         { lancamento: { medicaoId }, OR: [{ status: "RECEBIDO" }, { status: "PERDA" }, { status: "RENEGOCIADO" }, { valorRecebido: { gt: 0 } }, { boletoStatus: "EMITIDO" }] },
-        { medicaoId, status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO"] }, OR: [{ valorRecebido: { gt: 0 } }, { status: "PERDA" }, { status: "RENEGOCIADO" }] },
+        { medicaoId, status: { notIn: ["CANCELADO", "PARCELADO"] }, OR: [{ status: "RECEBIDO" }, { status: "PERDA" }, { status: "RENEGOCIADO" }, { valorRecebido: { gt: 0 } }, { boletoStatus: "EMITIDO" }] },
       ],
     },
     select: { numero: true },

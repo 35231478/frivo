@@ -22,6 +22,7 @@ import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import Link from "next/link";
 import { TopoListaOrcamentos } from "@/components/orcamento/topo-lista-orcamentos";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { Dica } from "@/components/ui/dica";
 import { MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
 import type { Prisma } from "@prisma/client";
@@ -142,6 +143,7 @@ export default async function OrcamentosPage({
             {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
             <LimparBuscaUrl />
             {periodo.tipo !== "todos" && <VerTodoPeriodo />}
+            {!busca && podeCriar && <AcaoVazio rotulo="Novo orçamento" href="/orcamentos/novo" />}
           </div>
           </>
         ) : (
@@ -152,7 +154,7 @@ export default async function OrcamentosPage({
           {orcamentos.map((o) => (
             <li key={o.id} data-cartao={o.id} className="flex items-start gap-3 px-4 py-3">
               {massa && <span className="pt-0.5"><CheckboxLinha id={o.id} rotulo={o.codigo} /></span>}
-              <Link href={`/orcamentos/${o.id}`} className="min-w-0 flex-1">
+              <Link prefetch={false} href={`/orcamentos/${o.id}`} className="min-w-0 flex-1">
                 <p className="text-sm font-mono font-semibold text-primary-600">{o.codigo}</p>
                 <p className="text-sm text-ink font-medium truncate" title={o.nome} data-nome-orcamento>{o.nome}</p>
                 <p className="text-xs text-ink-muted truncate">{o.cliente.nomeFantasia ?? o.cliente.nome} · {formatarData(o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
@@ -192,7 +194,7 @@ export default async function OrcamentosPage({
                 titulos: { nome: o.nome, cliente },
                 celulas: {
                   sel: massa ? <CheckboxLinha id={o.id} rotulo={o.codigo} /> : null,
-                  codigo: <Link href={`/orcamentos/${o.id}`} title={o.codigo} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{o.codigo}</Link>,
+                  codigo: <Link prefetch={false} href={`/orcamentos/${o.id}`} title={o.codigo} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{o.codigo}</Link>,
                   // Uma linha só: o texto inteiro aparece no hover
                   nome: <span className={PLANILHA.nome} data-nome-orcamento>{o.nome}</span>,
                   cliente: <span className="text-ink" data-cliente-orcamento>{cliente}</span>,

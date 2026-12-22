@@ -32,7 +32,7 @@ import type { EstadoCartao } from "@/lib/tecnico/chegada";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { contarAndamento, detalhesDaOs, PRIORIDADE_DESTAQUE, resumoEquipamentos } from "@/lib/tecnico/topo-os";
 import { MSG_CONCLUIDA, faixaSomenteLeitura, type OrigemConclusao } from "@/lib/tecnico/somente-leitura";
-import { rotuloConferir, textoRecusada, type AcaoOs, type FaixaOs } from "@/lib/tecnico/acao-os";
+import { MSG_EXECUCAO_SEM_PERMISSAO, rotuloConferir, textoRecusada, type AcaoOs, type FaixaOs } from "@/lib/tecnico/acao-os";
 import type { SituacaoAndamento } from "@/lib/tecnico/andamento";
 import { textoAgendadaPara } from "@/lib/tecnico/aviso-cliente";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
@@ -432,6 +432,9 @@ function BotaoPrincipal({ acao, tocando, proximo, onAcao }: { acao: AcaoOs; toca
     case "agendada":
       // N4 (decisão do Edione): dia futuro — sem botão, só a data, discreta
       return <p className="min-h-[60px] px-2 inline-flex w-full items-center justify-center text-base text-ink-muted" data-acao-principal="agendada" data-os-agendada={acao.dia}>{textoAgendadaPara(acao.dia)}</p>;
+    case "consulta":
+      // Só OS › Visualizar: nenhum botão que a fila não conseguiria enviar; a linha diz o porquê
+      return <p className="min-h-[60px] px-2 inline-flex w-full items-center justify-center text-center text-sm text-ink-muted" data-acao-principal="consulta">{MSG_EXECUCAO_SEM_PERMISSAO}</p>;
     case "aguardando-pedido":
       return <button type="button" disabled data-acao-principal="aguardando-pedido" className={cn(BOTAO, "bg-surface-linha text-ink-muted")}><Hourglass className="w-6 h-6" aria-hidden /> Aguardando pedido</button>;
     case "retomar":
@@ -468,14 +471,15 @@ export const LISTA_MENU_OS = "rounded-card border border-surface-border bg-white
  * principal é outro). Item 14 (D3): o Concluir fica no fim — o que encerra a visita não é o primeiro toque do menu; com
  * algo faltando, ele abre a folha "Antes de concluir" (P-07, components/tecnico/faltam-ao-concluir).
  */
-export function MenuOs({ r, x, registrar, fechar, concluir, orcamento = false }: {
+export function MenuOs({ r, x, registrar, fechar, concluir, orcamento = false, pausar = true }: {
   r: RetratoAtividade; x: ExecucaoTela; registrar: Registrar; fechar: () => void;
+  /** "Pausar atividade" (false no acesso só de consulta: o servidor recusaria; varredura do app, 22/12) */ pausar?: boolean;
   /** "Concluir atividade" (null = o botão principal já é ele, ou não cabe) */ concluir: (() => void) | null;
   /** Item 23: "Precisa de orçamento" (não na prévia antes de chegar: marcar iniciaria a atividade) */ orcamento?: boolean;
 }) {
   return (
     <>
-      {podePausar(x) && <BotaoPausar r={r} x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
+      {pausar && podePausar(x) && <BotaoPausar r={r} x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
       {orcamento && <BotaoPrecisaOrcamento x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
       <BotaoLancarDespesa atividadeId={x.atividade.id} osNumero={x.os.numero} className={ITEM_MENU_OS} aoFechar={fechar} />
       {concluir && (

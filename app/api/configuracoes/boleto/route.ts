@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
+import { exigirAlgumaPermissao, exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { ENCARGO_MAXIMO } from "@/lib/financeiro/boleto-encargos";
 import { encargosDaEmpresa } from "@/lib/financeiro/boleto-server";
@@ -21,6 +21,9 @@ const schema = z.object({ multaPercentual: faixa, jurosPercentualMes: faixa });
 export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("configuracoes", "gerenciar");
   if (guard.erro) return guard.resposta;
+  // Caçada PC-4: com o módulo desligado a tela some; a API também não grava (403 com o módulo)
+  const desligado = await exigirModuloNaApi(guard.session.user!.empresaId, "financeiro");
+  if (desligado) return desligado;
   const empresaId = guard.session.user!.empresaId;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: `Multa e juros vão de 0 a ${ENCARGO_MAXIMO}%.` }, { status: 400 });

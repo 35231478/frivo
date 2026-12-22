@@ -3,6 +3,7 @@
  * a admissão passou a entregar ficha e pacote: o jeito de mandar um arquivo para o navegador é o
  * mesmo, e o nome com acento tem a mesma armadilha em todos.
  */
+import { corpoDoArquivo } from "@/lib/pdf/fluxo";
 
 /**
  * O nome do arquivo só com letras sem acento, para o navegador que não lê o nome em UTF-8. Vai no
@@ -23,7 +24,7 @@ export interface ArquivoGerado {
  * `nosniff` e `noindex` sempre: isto é documento de pessoa, não página.
  */
 export function respostaArquivo(arquivo: ArquivoGerado, tipo: string, inline = false): Response {
-  return new Response(Buffer.from(arquivo.bytes), {
+  return new Response(corpoDoArquivo(arquivo.bytes), {
     headers: {
       "Content-Type": tipo,
       "Content-Length": String(arquivo.bytes.length),

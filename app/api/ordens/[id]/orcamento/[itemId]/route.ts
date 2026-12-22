@@ -135,7 +135,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "Linha com valor manual: ajuste o valor em Materiais e peças." }, { status: 400 });
 
   // O retrato copiado volta como está: nada é relido do catálogo
-  const materiais = item.materiais.map((x) => ({
+  // (o produto avulso não tem retrato: o material dele é o físico, refeito com a quantidade)
+  const materiais = (item.tipo === "PRODUTO" ? [] : item.materiais).map((x) => ({
     produtoId: x.produtoId, descricao: x.descricao, unidade: x.unidade, comportamento: x.comportamento, quantidade: Number(x.quantidade),
     quantidadePadrao: Number(x.quantidadePadrao), valorVendaUnit: Number(x.valorVendaUnit), custoUnit: x.custoUnit == null ? null : Number(x.custoUnit), origem: x.origem, kitNome: x.kitNome,
     ...metrosDoMaterialParaTela(x),
@@ -151,6 +152,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     p.quantidade !== Number(item.quantidade) && `quantidade: ${Number(item.quantidade)} → ${p.quantidade}`,
     p.valorTotal !== Number(item.valorTotal) && `total: ${formatarMoeda(Number(item.valorTotal))} → ${formatarMoeda(p.valorTotal)}`,
   ].filter(Boolean);
+  // QA-38: o material do produto avulso acompanha a quantidade; já separado, a reserva ficaria com a quantidade antiga
+  if (item.tipo === "PRODUTO" && p.quantidade !== Number(item.quantidade) && (await itemTemMaterialSeparado(itemId)))
+    return NextResponse.json({ erro: ERRO_ITEM_SEPARADO }, { status: 400 });
   const trava = await verificarItemDaOs({
     user: session.user!, empresaId: session.user!.empresaId, osId: id,
     item: { tipo: item.tipo, servicoId: item.servicoId, produtoId: item.produtoId, descricao: p.descricao, quantidade: p.quantidade, valorUnitario: p.valorUnitario, valorBase: p.valorBase, valorManual: p.valorManual },

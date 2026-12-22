@@ -6,36 +6,28 @@
  *    nunca informa empresa nem usuário: esses campos não existem nos schemas de entrada.
  * 2. Cada ferramenta declara a permissão exigida (a mesma das telas/APIs). A IA só recebe as
  *    ferramentas que o perfil pode usar, e `executarFerramenta` confere de novo antes de consultar.
- * 3. Toda consulta filtra por `empresaId`. Nenhuma ferramenta grava nada (só find/count/aggregate).
+ * 3. Toda consulta filtra por `empresaId`. Nenhuma ferramenta grava nada (só find/count/aggregate). As da Fase 5
+ *    (lib/ia/ferramentas-acoes) só PREPARAM uma proposta; gravar é o Confirmar da tela (app/api/ia/acoes).
  * 4. O que volta do banco é dado, não instrução: textos são cortados e enviados como JSON.
  */
 import { empresaTemModulo, permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { z } from "zod";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { prisma } from "@/lib/prisma";
-import { chaveDiaBR, inicioHojeBR, inicioMesBR } from "@/lib/fuso";
+import { chaveDiaBR, hojeDiaCivil, inicioHojeBR, inicioMesBR } from "@/lib/fuso";
 import { dadosFinanceiro } from "@/lib/dashboard/dados";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import {
-  dataBR, ehTecnico, escopoOs, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
+  dataBR, ehTecnico, escopoOs, filtroNumero, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
 } from "@/lib/ia/base";
 import { FERRAMENTAS_FASE1 } from "@/lib/ia/ferramentas-fase1";
+import { FERRAMENTAS_ACOES } from "@/lib/ia/ferramentas-acoes";
+import { FERRAMENTAS_SEMANA } from "@/lib/ia/ferramentas-semana";
 
 export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base";
 
 const STATUS_OS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA", "CONCLUIDA", "CANCELADA"] as const;
 const ABERTAS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA"] as const;
-
-/** "OS-107", "OS-2026-0107", "0107" ou "107" → filtro pelo número da OS (ou do chamado), sempre na empresa. */
-function filtroNumero(numero: string, empresaId: string) {
-  const n = numero.trim().toUpperCase();
-  if (/^\d{1,9}$/.test(n)) {
-    // formato novo (OS-107) e antigo (OS-2026-0107): o sequencial é o que vem depois do último hífen
-    const sufixos = [...new Set([`-${String(Number(n))}`, `-${n.padStart(4, "0")}`])];
-    return { empresaId, OR: sufixos.flatMap((s) => [{ numero: { endsWith: s } }, { chamadoNumero: { endsWith: s } }]) };
-  }
-  return { empresaId, OR: [{ numero: n }, { chamadoNumero: n }] };
-}
 
 async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
   const os = await prisma.ordemServico.findFirst({
@@ -218,8 +210,8 @@ export const FERRAMENTAS: Ferramenta[] = [
         prisma.ordemServico.count({ where: comEscopo({ empresaId: E, status: { in: [...ABERTAS] } }, escopoOs(ctx)) }),
         prisma.ordemServico.count({ where: comEscopo({ empresaId: E, status: { in: [...ABERTAS] }, OR: whereOsAtrasada(agora).OR }, escopoOs(ctx)) }),
         prisma.ordemServico.count({ where: comEscopo({ empresaId: E, status: "CONCLUIDA", dataConclusao: { gte: ini, lt: fim } }, escopoOs(ctx)) }),
-        prisma.atividadeOs.count({ where: { empresaId: E, dataAgendada: { gte: ini, lt: fim }, status: { not: "CANCELADA" } } }),
-        prisma.atividadeOs.groupBy({ by: ["tecnicoId", "status"], where: { empresaId: E, dataAgendada: { gte: ini, lt: fim }, status: { not: "CANCELADA" } }, _count: { _all: true } }),
+        prisma.atividadeOs.count({ where: { empresaId: E, ordemServico: escopoOs(ctx), dataAgendada: { gte: ini, lt: fim }, status: { not: "CANCELADA" } } }),
+        prisma.atividadeOs.groupBy({ by: ["tecnicoId", "status"], where: { empresaId: E, ordemServico: escopoOs(ctx), dataAgendada: { gte: ini, lt: fim }, status: { not: "CANCELADA" } }, _count: { _all: true } }),
       ]);
       const ids = [...new Set(porTecnico.map((g) => g.tecnicoId).filter((x): x is string => !!x))];
       const tecs = ids.length ? await prisma.tecnico.findMany({ where: { empresaId: E, id: { in: ids } }, select: { id: true, nome: true } }) : [];
@@ -251,7 +243,7 @@ export const FERRAMENTAS: Ferramenta[] = [
       const [resumo, vencidos] = await Promise.all([
         dadosFinanceiro(ctx.empresaId, agora),
         prisma.contaReceber.findMany({
-          where: { empresaId: ctx.empresaId, status: { in: ["A_RECEBER", "ATRASADO"] }, dataVencimento: { lt: inicioHojeBR(agora) } },
+          where: { empresaId: ctx.empresaId, status: { in: ["A_RECEBER", "ATRASADO"] }, dataVencimento: { lt: hojeDiaCivil(agora) } },
           orderBy: { valor: "desc" }, take: 5,
           select: { numero: true, valor: true, valorRecebido: true, dataVencimento: true, cliente: { select: { nome: true, nomeFantasia: true } } },
         }),
@@ -281,7 +273,7 @@ export const FERRAMENTAS: Ferramenta[] = [
         select: {
           id: true, nome: true, nomeFantasia: true, cpfCnpj: true, email: true, telefone: true, ativo: true,
           unidades: { where: { ativo: true }, take: 3, select: { nome: true, cidade: true, estado: true } },
-          _count: { select: { contratos: { where: { status: "ATIVO" } }, ordensServico: { where: { status: { in: [...ABERTAS] } } } } },
+          _count: { select: { contratos: { where: { status: "ATIVO" } }, ordensServico: { where: comEscopo({ status: { in: [...ABERTAS] } }, escopoOs(ctx)) } } },
         },
       });
       return {
@@ -289,7 +281,8 @@ export const FERRAMENTAS: Ferramenta[] = [
         clientes: lista.map((c) => ({
           nome: c.nome, nomeFantasia: c.nomeFantasia, documento: c.cpfCnpj, email: c.email, telefone: c.telefone, ativo: c.ativo,
           locais: c.unidades.map((u) => [u.nome, u.cidade, u.estado].filter(Boolean).join(" - ")),
-          contratosAtivos: c._count.contratos, osAbertas: c._count.ordensServico,
+          ...(podeCtx(ctx, "contratos", "visualizar") && { contratosAtivos: c._count.contratos }),
+          ...(podeCtx(ctx, "ordens", "visualizar") && { osAbertas: c._count.ordensServico }),
         })),
       };
     },
@@ -351,9 +344,15 @@ export const FERRAMENTAS: Ferramenta[] = [
     },
   },
   ...FERRAMENTAS_FASE1,
+  // Fase 5: só preparam (nível 2); gravar é o Confirmar da tela
+  ...FERRAMENTAS_ACOES,
+  // Fase 6: Sua semana (consulta e regra; as ações vêm preparadas como as da Fase 5)
+  ...FERRAMENTAS_SEMANA,
 ];
 
 const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
+/** A ferramenta pelo nome (o Confirmar da Fase 5 confere de novo a permissão da que preparou) */
+export const ferramentaPorNome = (nome: string) => POR_NOME.get(nome);
 
 export function podeUsar(f: Pick<Ferramenta, "exige" | "mostraValores">, ctx: ContextoIA) {
   if (f.mostraValores && ehTecnico(ctx)) return false;
@@ -362,7 +361,9 @@ export function podeUsar(f: Pick<Ferramenta, "exige" | "mostraValores">, ctx: Co
 
 /** Ferramentas que este usuário pode usar (só elas são oferecidas à IA). */
 export function ferramentasDisponiveis(ctx: ContextoIA) {
-  return FERRAMENTAS.filter((f) => podeUsar(f, ctx));
+  const fs = FERRAMENTAS.filter((f) => podeUsar(f, ctx));
+  // Sua semana (Fase 6) serve vários assuntos e não pede permissão própria: sozinha, não abre o Frivo IA para o perfil
+  return fs.some((f) => f.nome !== "sua_semana") ? fs : [];
 }
 
 /** O id do módulo Frivo IA no catálogo (lib/modulos/catalogo): vendido à parte, nasce desligado. */

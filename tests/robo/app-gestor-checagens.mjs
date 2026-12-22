@@ -142,6 +142,18 @@ export function lerLayoutCelular({ topo, baixo, fase }) {
     const r = el.getBoundingClientRect();
     if (r.right > vw + 1 && !rolagemLateral(el)) achados.push({ tipo: "valor-cortado", nome: t.trim(), detalhe: "passa da borda", alvo: assinatura(el) });
   }
+  // rolagem espremida: uma faixa que rola para o lado mas ficou estreita demais para mostrar um item inteiro (o
+  // funil dos orçamentos ficou com 19 px ao lado do período: os contadores sumiam e não havia onde tocar)
+  for (const el of (dialogo || main).querySelectorAll("div, nav, ul")) {
+    if (!visivel(el)) continue;
+    const s = getComputedStyle(el);
+    if (!/auto|scroll/.test(s.overflowX) || el.scrollWidth <= el.clientWidth + 20) continue;
+    const primeiro = [...el.children].find((c) => c.getBoundingClientRect().width > 0);
+    const larguraItem = primeiro ? primeiro.getBoundingClientRect().width : 0;
+    if (el.clientWidth < Math.min(48, larguraItem)) {
+      achados.push({ tipo: "rolagem-espremida", nome: (el.innerText || "").replace(/\s+/g, " ").trim().slice(0, 60), detalhe: `${el.clientWidth}px de ${el.scrollWidth}px`, alvo: assinatura(el) });
+    }
+  }
   return achados;
 }
 

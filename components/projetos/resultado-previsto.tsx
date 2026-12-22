@@ -45,7 +45,8 @@ export function ResultadoPrevistoCartao({ resultado, className, onAbrirCusto }: 
           ))}
         </ul>
       )}
-      {!resultado.temCusto && <p className="text-xs text-ink-muted" data-sem-custo>Sem planilha de custo</p>}
+      {/* Na própria aba Planilha de custo o vazio já aparece logo abaixo: a linha só vale no Resumo (que abre a aba) */}
+      {!resultado.temCusto && onAbrirCusto && <p className="text-xs text-ink-muted" data-sem-custo>Sem planilha de custo</p>}
     </section>
   );
 }

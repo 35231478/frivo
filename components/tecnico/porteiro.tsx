@@ -129,6 +129,9 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
   const comFoto = useMemo(() => new Set((corrigir?.itens ?? []).filter((i) => i.temFoto).map((i) => i.itemTemplateId)), [corrigir]);
   const [observacao, setObservacao] = useState(corrigir?.observacaoGeral ?? "");
   const [erro, setErro] = useState("");
+  // Varredura do app (22/12): o aviso do "Enviar checklist" (item obrigatório sem resposta) fica junto do botão; no
+  // topo, o técnico, lá embaixo, tocava e nada parecia acontecer. O de um item (a foto que não deu) continua no topo.
+  const [erroEnvio, setErroEnvio] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [naoVou, setNaoVou] = useState(false);
   const [motivo, setMotivo] = useState("");
@@ -141,11 +144,11 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
   const base = () => ({ clientId: novoId(), dia: porteiro.hoje, feitoEm: new Date().toISOString(), veiculoId: veiculo.id });
 
   async function enviar() {
-    setErro("");
+    setErro(""); setErroEnvio("");
     // Na correção, a foto já enviada vale para o item obrigatório de foto
     const conferir = corrigir ? Object.fromEntries(modelo.itens.map((it) => [it.id, { valor: respostas[it.id]?.valor ?? null, foto: respostas[it.id]?.foto ?? (comFoto.has(it.id) ? "mantida" : null) }])) : respostas;
     const falta = primeiroObrigatorioFaltando(modelo.itens, conferir);
-    if (falta) { setErro(falta); return; }
+    if (falta) { setErroEnvio(falta); return; }
     setSalvando(true);
     try {
       const itens = modelo.itens.filter((it) => respostas[it.id]?.valor || respostas[it.id]?.foto || comFoto.has(it.id))
@@ -205,7 +208,7 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
       )}
 
       <ItensChecklist grupoApp itens={modelo.itens} respostas={respostas} onErro={setErro} reduzirFoto={reduzir}
-        onResposta={(itemId, r) => { setErro(""); setRespostas((p) => ({ ...p, [itemId]: r })); }} />
+        onResposta={(itemId, r) => { setErro(""); setErroEnvio(""); setRespostas((p) => ({ ...p, [itemId]: r })); }} />
 
       {resumo.fotosPedidas && <PassoFotosVeiculo pedido={resumo.fotosPedidas} placa={veiculo.placa} fotos={fotosVeiculo} onFotos={setFotosVeiculo} />}
 
@@ -215,6 +218,11 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
           <Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={2} maxLength={2000} placeholder="Algo mais sobre o veículo" data-porteiro-observacao />
         </label>
         <BotaoDitar valor={observacao} onChange={(t) => setObservacao(t.slice(0, 2000))} rotulo="observação do veículo" />
+        {erroEnvio && (
+          <div role="alert" className="flex items-center gap-2 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-porteiro>
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden /> {erroEnvio}
+          </div>
+        )}
         {/* Varredura g1-41: os botões do app (não o ui/Button do escritório) */}
         <button type="button" disabled={salvando} onClick={() => void enviar()} className={BOTAO_PRINCIPAL} data-porteiro-enviar>
           {salvando && !naoVou && <Loader2 className="w-5 h-5 animate-spin" aria-hidden />}

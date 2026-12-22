@@ -208,16 +208,23 @@ describe.skipIf(!URL_PG)("Leva 8A — Financeiro (PostgreSQL real)", () => {
 
   /* ───────── conta é razão: cancelar não apaga ───────── */
 
-  it("cancelar marca a conta e preserva o que já foi pago", async () => {
-    await pagar("cp1", { valor: 400, dataPagamento: "2026-11-15" });
+  it("cancelar marca a conta e a mantém no histórico", async () => {
     const r = await cancelarConta("cp1");
     expect(r.status).toBe(200);
+    expect((await conta()).status).toBe("CANCELADO");
+    // a conta continua existindo
+    expect(await prisma.contaPagar.count()).toBe(1);
+  });
+
+  it("com pagamento lançado, cancelar é recusado (estorne antes) e nada muda (#1319)", async () => {
+    await pagar("cp1", { valor: 400, dataPagamento: "2026-11-15" });
+    const r = await cancelarConta("cp1");
+    expect(r.status).toBe(409);
+    expect(r.json?.erro).toBe("Já tem pagamento lançado: estorne o pagamento antes de cancelar.");
     const c = await conta();
-    expect(c.status).toBe("CANCELADO");
-    // a conta continua existindo, com o pagamento no histórico
+    expect(c.status).not.toBe("CANCELADO");
     expect(Number(c.valorPago)).toBe(400);
     expect(await pagamentos()).toHaveLength(1);
-    expect(await prisma.contaPagar.count()).toBe(1);
   });
 
   it("não existe rota para apagar conta nem pagamento", async () => {

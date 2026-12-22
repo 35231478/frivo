@@ -66,3 +66,9 @@ export function formatarDocumento(s: string): string {
   if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
   return s;
 }
+
+/** O mesmo CPF como pode estar gravado: como veio, só os números e com a máscara (a coluna guarda o que foi digitado) */
+export function grafiasDoCpf(cpf: string): string[] {
+  const d = digitos(cpf);
+  return [...new Set([cpf, d, d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : cpf])];
+}

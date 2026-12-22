@@ -1,8 +1,10 @@
 import { auth } from "@/lib/auth";
 import { PageHeader } from "@/components/ui/page-header";
-import { usoIADoMes } from "@/lib/ia/uso-server";
+import { mudancasDeAutonomia, usoIADoMes } from "@/lib/ia/uso-server";
 import { formatarUsd } from "@/lib/ia/uso";
 import { formatarDataHora } from "@/lib/utils";
+import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
+import { NiveisAutonomia } from "@/components/ia/niveis-autonomia";
 
 const CARTAO = "bg-white rounded-card border border-surface-border";
 
@@ -17,16 +19,20 @@ function Numero({ rotulo, valor, detalhe }: { rotulo: string; valor: string; det
 }
 
 /**
- * Configurações › Empresa › Frivo IA: o uso do mês desta empresa (perguntas, custo, quem perguntou), lido de
+ * Configurações › Empresa › Frivo IA: os níveis de autonomia por tipo de ação (Fase 6) e o uso do mês desta empresa
+ * (perguntas, custo, quem perguntou), lido de
  * `ia_uso`. O cartão só aparece com o módulo ligado e para "Configurações › Gerenciar" (lib/navegacao/configuracoes).
  */
 export async function TelaFrivoIa() {
   const session = await auth();
-  const uso = await usoIADoMes(session!.user!.empresaId);
+  const empresaId = session!.user!.empresaId;
+  const [uso, autonomia, mudancas] = await Promise.all([
+    usoIADoMes(empresaId), autonomiaDaEmpresa(empresaId), mudancasDeAutonomia(empresaId).catch(() => []),
+  ]);
   const erros = uso.comErro === 1 ? "1 sem resposta" : `${uso.comErro} sem resposta`;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-4" data-uso-ia>
+    <div className="space-y-4" data-uso-ia>
       <PageHeader
         title="Frivo IA"
         description={`Uso em ${uso.rotulo}`}
@@ -39,6 +45,9 @@ export async function TelaFrivoIa() {
         <Numero rotulo="Custo no mês" valor={formatarUsd(uso.custoUsd)} />
         <Numero rotulo="Pessoas que perguntaram" valor={String(uso.pessoas)} />
       </div>
+
+      <NiveisAutonomia inicial={autonomia.niveis} semTabela={autonomia.semTabela}
+        mudancas={mudancas.map((m) => ({ texto: m.texto, detalhe: `${m.nome} · ${formatarDataHora(m.criadoEm)}` }))} />
 
       <section className={CARTAO} aria-label="Por pessoa">
         <h2 className="px-4 pt-4 pb-2 text-sm font-semibold text-ink">Por pessoa</h2>

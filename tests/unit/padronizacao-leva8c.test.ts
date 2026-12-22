@@ -194,8 +194,11 @@ describe("folha e NFS-e são razão: nada se apaga", () => {
   it("nenhuma tela da leva oferece apagar foto do mês, lançamento de folha ou nota emitida", () => {
     for (const arq of [...TELAS, ...COMPONENTES]) {
       const src = ler(arq);
-      expect(src, arq).not.toMatch(/\bExcluir (foto|fechamento|folha|lançamento|nota)\b/i);
-      expect(src, arq).not.toMatch(/method: "DELETE"/);
+      // A nota com falha (rejeitada ou interrompida) nunca foi emitida: o "Excluir nota com falha" (#1317) é a exceção
+      expect(src, arq).not.toMatch(/\bExcluir (foto|fechamento|folha|lançamento|nota(?! com falha))\b/i);
+      // Na central, o único DELETE é o da nota com falha (a rota recusa a emitida; ver o teste abaixo)
+      const semExcluirComFalha = arq === CENTRAL ? src.replace('fetch(`/api/fiscal/notas/${id}`, { method: "DELETE" })', "") : src;
+      expect(semExcluirComFalha, arq).not.toMatch(/method: "DELETE"/);
     }
   });
 
@@ -205,11 +208,18 @@ describe("folha e NFS-e são razão: nada se apaga", () => {
       "app/api/folha/importar/route.ts",
       "app/api/folha/colaboradores/[id]/route.ts",
       "app/api/fiscal/notas/route.ts",
-      "app/api/fiscal/notas/[id]/route.ts",
       "app/api/fiscal/emitente/route.ts",
     ]) {
       expect(ler(rota), rota).not.toMatch(/export async function DELETE/);
     }
+  });
+
+  it("o DELETE da nota é só o da nota com falha: a emitida (autorizada ou cancelada) nunca se apaga", () => {
+    const rota = ler("app/api/fiscal/notas/[id]/route.ts");
+    expect(rota.match(/export async function DELETE[\s\S]*$/)?.[0]).toMatch(/excluirNotaComFalha\(/);
+    expect(ler("lib/nfse/central.ts")).toMatch(/STATUS_NOTA_EXCLUIVEL = \["REJEITADO", "INTERROMPIDO"\] as const/);
+    // a exclusão confere o status de novo no próprio delete
+    expect(ler("lib/nfse/excluir-nota-server.ts")).toMatch(/deleteMany\(\{ where: \{ id: nota\.id, empresaId, status: \{ in: \[\.\.\.STATUS_NOTA_EXCLUIVEL\] \} \} \}\)/);
   });
 
   it("refazer o fechamento é substituir a competência, não apagar o histórico", () => {
@@ -257,7 +267,9 @@ describe("a leva não tocou no cálculo, na emissão nem nos vínculos", () => {
     // Varredura 16/12: em lib/nfse/plugnotas.ts só o texto do erro "sem token" mudou (não cita mais a variável de ambiente).
     // SEG-20 (varredura de segurança 18/12): a importação confere a troca do e-mail de quem tem login no app (a regra
     // do SEG-02); a linha recusada vira erro. O cálculo e o que a planilha grava nas outras linhas continuam iguais.
-    const mudouDeProposito = ["lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/folha/planilha.ts", "lib/nfse/emissao-server.ts", "lib/nfse/nota.ts", "lib/nfse/plugnotas.ts", "app/api/folha/importar/route.ts"];
+    // Linguagem (5, #1327): em app/api/folha/fechar-mes/route.ts só o texto do erro do mês futuro mudou (sem "dá para").
+    // Linguagem (6, #1354): em lib/folha/importacao.ts só as instruções da planilha modelo mudaram (sem "você").
+    const mudouDeProposito = ["lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/folha/planilha.ts", "lib/nfse/emissao-server.ts", "lib/nfse/nota.ts", "lib/nfse/plugnotas.ts", "app/api/folha/importar/route.ts", "app/api/folha/fechar-mes/route.ts", "lib/folha/importacao.ts"];
     expect(mudados.filter((arq) => !mudouDeProposito.includes(arq))).toEqual([]);
   });
 

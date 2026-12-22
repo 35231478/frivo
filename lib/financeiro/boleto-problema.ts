@@ -8,7 +8,20 @@
  * A falha da rotina dos contratos vira pendência no contrato, e o erro de conversa com o banco aparece no cartão do
  * banco: não entram aqui.
  */
+import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
+
 export const BOLETO_PROBLEMA = "problema";
+/**
+ * Filtro "Boleto › Pago no banco" e o alerta "Boletos pagos hoje" (caçada da cobrança K-2): o sino contava os boletos
+ * pagos hoje e o link abria TODAS as contas recebidas, de sempre. Agora os dois são a mesma lista.
+ */
+export const BOLETO_PAGO = "pago";
+export const condBoletoPago = () => ({ boletoStatus: "PAGO" as const });
+/** A lista que o alerta abre: recebidas hoje (dia de Brasília), pelo boleto pago no banco */
+export function hrefBoletosPagosHoje(agora = new Date()): string {
+  const dia = chaveDiaCivil(hojeDiaCivil(agora));
+  return `/financeiro/contas-receber?card=RECEBIDO&periodo=todos&boleto=${BOLETO_PAGO}&recDe=${dia}&recAte=${dia}`;
+}
 /** Depois disso sem linha digitável, o boleto é problema (antes, o banco ainda pode estar registrando) */
 export const HORAS_SEM_CODIGO = 1;
 

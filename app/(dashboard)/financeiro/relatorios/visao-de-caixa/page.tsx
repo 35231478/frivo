@@ -21,6 +21,6 @@ export default async function VisaoDeCaixaPage({ searchParams }: { searchParams:
   return (
     <DreView base="caixa" ano={d.ano} anos={d.anos} centro={d.centro} centros={d.centros}
       linhas={d.linhas} receitaBruta={d.receitaBruta} quantidade={d.quantidade}
-      configurar={podeConfigurarDre(u) ? { categorias: d.categorias } : null} />
+      configurar={podeConfigurarDre(u) ? { categorias: d.categorias, gruposDre: d.gruposDre } : null} />
   );
 }

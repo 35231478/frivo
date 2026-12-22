@@ -2,9 +2,10 @@
 
 import { registrarVoltar } from "@/components/ui/camadas";
 import { CAMADA } from "@/lib/ui/camadas";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CLASSE_JANELA } from "@/lib/ui/janela";
 
 /**
  * Toast e confirmação DA CASA (UX-3/Y1): um jeito só de avisar e de confirmar em todo o
@@ -37,7 +38,20 @@ export interface OpcoesConfirmar {
   /** D15: sem entrada própria no histórico (a pergunta do voltar de uma camada: quem a chamou trata o voltar) */
   semVoltar?: boolean;
 }
-interface PedidoConfirmar extends OpcoesConfirmar { resolver: (ok: boolean) => void }
+interface PedidoConfirmar extends OpcoesConfirmar { resolver: (ok: boolean) => void; /** Quem tinha o foco: volta para ele */ antes: HTMLElement | null }
+
+/** O que a ação faz quando apaga ou perde o que existe (o verbo do botão, ou da pergunta quando o botão é o padrão) */
+const PERDE_DADO = /^(excluir|apagar|remover|descartar|sair sem salvar|cancelar|estornar|limpar|substituir|desfazer|zerar|sobrescrever|reverter|perder|jogar fora)\b/i;
+
+/**
+ * A confirmação pode apagar ou perder dado? Então o foco abre em "Continuar"/"Voltar"/"Cancelar", não na ação: um Enter
+ * sem querer não perde nada (é o botão vermelho que se escolhe de propósito, com o clique ou o Tab).
+ */
+export function confirmacaoQuePerde(o: Pick<OpcoesConfirmar, "perigo" | "confirmarTexto" | "titulo" | "mensagem">): boolean {
+  if (o.perigo) return true;
+  if (o.confirmarTexto) return PERDE_DADO.test(o.confirmarTexto.trim());
+  return PERDE_DADO.test((o.titulo ?? o.mensagem ?? "").trim());
+}
 
 let proximoId = 1;
 const estado: { toasts: ItemToast[]; confirmacao: PedidoConfirmar | null; soltarVoltar: (() => void) | null } = { toasts: [], confirmacao: null, soltarVoltar: null };
@@ -64,7 +78,7 @@ export function confirmar(opcoes: OpcoesConfirmar | string): Promise<boolean> {
   return new Promise((resolver) => {
     // Um pedido por vez: um novo cancela o anterior (não deveria acontecer)
     if (estado.confirmacao) responder(false);
-    estado.confirmacao = { ...o, resolver };
+    estado.confirmacao = { ...o, resolver, antes: typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null };
     // D15: o voltar do aparelho com a confirmação na tela = "Cancelar" (e não sai da tela de trás)
     if (!o.semVoltar) estado.soltarVoltar = registrarVoltar({ fechar: () => responder(false) });
     avisar();
@@ -79,7 +93,13 @@ function responder(ok: boolean) {
   estado.confirmacao = null;
   c?.resolver(ok);
   avisar();
+  // O foco volta para onde estava (o campo, o botão que perguntou), se ainda estiver na tela
+  const antes = c?.antes;
+  if (antes && typeof document !== "undefined") setTimeout(() => { if (document.contains(antes) && !document.querySelector("[data-confirmacao]")) antes.focus?.({ preventScroll: true }); }, 0);
 }
+
+/** Há uma confirmação na tela? (o Esc e o Tab são dela, e não da janela de trás) */
+export const confirmacaoNaTela = () => !!estado.confirmacao;
 
 /** Fecha a confirmação na tela como "Cancelar" (o voltar do aparelho durante a pergunta de uma camada) */
 export function cancelarConfirmacao() { if (estado.confirmacao) responder(false); }
@@ -105,11 +125,23 @@ export function Avisos() {
   }, []);
 
   const c = estado.confirmacao;
+  const caixa = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!c) return;
-    function onKey(e: KeyboardEvent) { if (e.key === "Escape") responder(false); }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    // Na captura, antes da janela de trás: o Esc é "Cancelar" só aqui, e o Tab não sai da confirmação
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); responder(false); return; }
+      if (e.key !== "Tab") return;
+      e.stopPropagation();
+      const botoes = [...(caixa.current?.querySelectorAll<HTMLElement>("button") ?? [])];
+      if (!botoes.length) return;
+      const i = botoes.indexOf(document.activeElement as HTMLElement);
+      const proximo = e.shiftKey ? (i <= 0 ? botoes.length - 1 : i - 1) : (i < 0 || i === botoes.length - 1 ? 0 : i + 1);
+      e.preventDefault();
+      botoes[proximo].focus();
+    }
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
   }, [c]);
 
   return (
@@ -136,25 +168,25 @@ export function Avisos() {
 
       {/* Confirmação */}
       {c && (
-        <div className={`fixed inset-0 ${CAMADA.confirmacao} flex items-center justify-center p-4`} role="dialog" aria-modal="true" data-confirmacao>
-          <div className="absolute inset-0 bg-black/50" onClick={() => responder(false)} />
-          <div className="relative bg-white rounded-card shadow-card-hover w-full max-w-md p-5 space-y-4 text-left whitespace-normal">
-            <div className="flex items-start gap-3">
-              <span className={cn("w-9 h-9 rounded-full flex items-center justify-center shrink-0", c.perigo ? "bg-atrasado-claro text-atrasado" : "bg-primary-50 text-primary-600")}>
-                {c.perigo ? <AlertTriangle className="w-5 h-5" /> : <Info className="w-5 h-5" />}
+        // O padrão das janelas (lib/ui/janela.ts), na largura pequena: o título com a linha embaixo, a mensagem, e o
+        // rodapé com a linha em cima, o Cancelar à esquerda e a ação à direita
+        <div className={`fixed inset-0 ${CAMADA.confirmacao} flex items-center justify-center p-4`} role="dialog" aria-modal="true" aria-label={c.titulo ?? "Confirmar"} data-confirmacao>
+          <div className="absolute inset-0 bg-ink/40" onClick={() => responder(false)} />
+          <div ref={caixa} className={cn("relative bg-white border border-surface-border rounded-card shadow-elevated w-full text-left whitespace-normal", CLASSE_JANELA.pequena)}>
+            <div className="flex items-center gap-3 px-5 py-4 border-b border-surface-border">
+              <span className={cn("w-8 h-8 rounded-full flex items-center justify-center shrink-0", c.perigo ? "bg-atrasado-claro text-atrasado" : "bg-primary-50 text-primary-600")}>
+                {c.perigo ? <AlertTriangle className="w-4 h-4" /> : <Info className="w-4 h-4" />}
               </span>
-              <div className="min-w-0 space-y-1">
-                <h3 className="text-base font-bold text-ink">{c.titulo ?? "Confirmar"}</h3>
-                <p className="text-sm text-ink-muted whitespace-pre-wrap">{c.mensagem}</p>
-              </div>
+              <h3 className="font-display text-base font-semibold text-ink">{c.titulo ?? "Confirmar"}</h3>
             </div>
-            <div className="flex gap-2 justify-end">
-              <button type="button" data-confirmar-nao onClick={() => responder(false)}
-                className="px-4 py-2.5 text-sm font-medium rounded-lg border border-surface-border text-ink hover:bg-surface-alt">
+            <p className="px-5 py-4 text-sm text-ink-muted whitespace-pre-wrap">{c.mensagem}</p>
+            <div className="flex items-center justify-between gap-2 px-5 py-4 border-t border-surface-border" data-rodape-janela="">
+              <button type="button" autoFocus={confirmacaoQuePerde(c)} data-confirmar-nao data-cancelar-janela onClick={() => responder(false)}
+                className="min-h-[44px] px-4 py-2.5 text-sm font-medium rounded-lg border border-surface-border text-ink hover:bg-surface-alt">
                 {c.cancelarTexto ?? "Cancelar"}
               </button>
-              <button type="button" autoFocus data-confirmar-sim onClick={() => responder(true)}
-                className={cn("px-4 py-2.5 text-sm font-semibold rounded-lg text-white",
+              <button type="button" autoFocus={!confirmacaoQuePerde(c)} data-confirmar-sim onClick={() => responder(true)}
+                className={cn("min-h-[44px] px-4 py-2.5 text-sm font-semibold rounded-lg text-white",
                   c.perigo ? "bg-atrasado hover:brightness-95" : "bg-primary-500 hover:bg-primary-600")}>
                 {c.confirmarTexto ?? "Confirmar"}
               </button>

@@ -9,6 +9,7 @@ import { extratoDaEmpresa, filtrosDaTela } from "@/lib/financeiro/extrato-server
 import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
 import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
 import { ExtratoView } from "@/components/financeiro/extrato-view";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: "Extrato" };
 
@@ -25,7 +26,7 @@ export default async function ExtratoPage({ searchParams }: { searchParams: Prom
 
   const agora = new Date();
   const [e, saldos, categorias, centros] = await Promise.all([
-    extratoDaEmpresa(empresaId, sp, agora),
+    extratoDaEmpresa(empresaId, sp, agora, undefined, { semFolha: semFolhaPara(u) }),
     saldosDaEmpresa(empresaId, agora),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
@@ -43,7 +44,7 @@ export default async function ExtratoPage({ searchParams }: { searchParams: Prom
         id: l.id, origem: l.origem, tipo: l.tipo, dia: l.dia, valor: l.valor, saldo: l.saldo, realizada: l.realizada,
         situacao: l.situacao, numero: l.numero, descricao: l.descricao, nome: l.nome, parcela: l.parcela, href: l.href,
         categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, contaId: l.contaId, conciliada: l.conciliada, comprovante: l.comprovante, contaBancariaId: l.contaBancariaId,
-        lancamento: l.lancamento,
+        lancamento: l.lancamento, rateio: l.rateio,
       }))}
       totais={e.totais}
       periodo={periodoTela(e.periodo)}

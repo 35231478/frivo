@@ -16,7 +16,8 @@
  * também) e a mesma entrada na OS. "Agora não" vale para aquela atividade naquele dia (guardado no aparelho).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTecnico } from "@/components/tecnico/contexto";
+import { useTecnico, useVista } from "@/components/tecnico/contexto";
+import { emAndamentoAgora } from "@/components/tecnico/meu-dia";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import { chaveDiaBR } from "@/lib/fuso";
 import { situacaoDoCartao, guardadoDoRetrato, type Guardado } from "@/lib/tecnico/chegada";
@@ -99,19 +100,26 @@ function useDiaGuardado(ligado: boolean, releituraMs: number) {
 }
 
 export function HostChegada(op: OpcoesChegada) {
-  const { motor, config } = useTecnico();
+  const { motor, config, usuario } = useTecnico();
   const raio = raioNoAparelho(config);
-  const ligado = !!motor && raio > 0;
+  // Só OS › Visualizar: não há "Cheguei" a registrar (varredura do app, 22/12)
+  // Dia inteiro simulado (2ª rodada, 22/12): com a tela de uma OS aberta, a folha cobria o "Cheguei" da própria OS e,
+  // com várias OS no mesmo local, falava da mais perto — que podia ser outra. Ali vale o "Cheguei" da OS aberta.
+  const vista = useVista();
+  const ligado = !!motor && raio > 0 && usuario.podeGravar && vista?.ver !== "os";
   const agora = useAgora();
   const hoje = chaveDiaBR(agora);
   const dia = useDiaGuardado(ligado, op.releituraMs ?? 30_000);
-  const candidatas = useMemo(() => (ligado ? candidatasChegada(dia.cartoes, {
+  // Varredura do app (22/12): com uma OS em andamento (e não pausada), a pergunta não aparece — ela cobria a tela da OS
+  // e o chat enquanto o técnico trabalhava no mesmo local; o "Cheguei" da seguinte continua no Meu dia
+  const ocupado = useMemo(() => ligado && dia.cartoes.some((c) => emAndamentoAgora(c, dia.fila, { guardados: dia.guardados, listaEm: dia.listaEm })), [ligado, dia]);
+  const candidatas = useMemo(() => (ligado && !ocupado ? candidatasChegada(dia.cartoes, {
     hoje, recusadas: recusasDeHoje(dia.recusas, hoje),
     aindaNaoChegou: (c) => {
       const { estado } = situacaoDoCartao(c, dia.fila, { guardado: dia.guardados.get(c.atividadeId), listaEm: dia.listaEm, agora });
       return estado === "antes" || estado === "a-caminho";
     },
-  }) : []), [ligado, dia, hoje, agora]);
+  }) : []), [ligado, ocupado, dia, hoje, agora]);
 
   // O GPS só é acompanhado enquanto há OS de hoje esperando o "Cheguei" (e com a localização já permitida)
   const [pos, setPos] = useState<Coordenadas | null>(null);

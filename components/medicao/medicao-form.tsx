@@ -1,7 +1,7 @@
 "use client";
 
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { Select } from "@/components/ui/select";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
-import { PageHeader } from "@/components/ui/page-header";
+import { RodapeTelaCheia, TelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { ItensTabela, type ItemTabela, type CatalogoItem } from "@/components/orcamento/itens-tabela";
 import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
 import { LABELS_TIPO_MEDICAO, MESES_PT, formatarMoeda } from "@/lib/utils";
@@ -78,6 +78,7 @@ export function MedicaoForm({
   obrasPorCliente = {},
 }: MedicaoFormProps) {
   const router = useRouter();
+  const idForm = useId();
   const agora = new Date();
 
   const [clienteId, setClienteId] = useState(inicial?.clienteId ?? clienteIdInicial ?? "");
@@ -100,7 +101,7 @@ export function MedicaoForm({
   const [contratos, setContratos] = useState<ContratoOpt[]>([]);
   // A tabela de preço do cliente (hooks/use-tabela-preco-cliente): o preço dos itens dela e o que a busca oferece
   // (Anotações 03/12: sem tabela, só o catálogo geral; com tabela, os dela primeiro; exclusivo de outra, nunca)
-  const { tabela: tabelaPreco, inativa: tabelaInativa, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteId);
+  const { tabela: tabelaPreco, inativa: tabelaInativa, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteId, contratoId || null);
   // Preço da tabela do cliente: travado, como no orçamento; "Alterar preço de tabela" libera (lib/precos/trava-tabela)
   const podeAlterarPrecoTabela = usePermissoes().pode("orcamentos", "alterarPrecoTabela");
   const [erro, setErro] = useState("");
@@ -179,6 +180,8 @@ export function MedicaoForm({
     }
 
     const mapItem = (it: ItemTabela, t: "SERVICO" | "PRODUTO") => ({
+      // O id do item da fatura (na edição): o servidor guarda o vínculo com a OS e o material de campo (caçada FA-1)
+      id: it.id,
       tipo: t,
       servicoId: t === "SERVICO" ? it.catalogoId ?? null : null,
       produtoId: t === "PRODUTO" ? it.catalogoId ?? null : null,
@@ -232,13 +235,14 @@ export function MedicaoForm({
     }
   }
 
+  // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o X, o Voltar e o Esc voltam para onde a pessoa
+  // estava (sem origem, para a lista ou para a ficha da fatura); o rodapé fixo leva o Voltar e o Criar fatura
   return (
-    <form onSubmit={salvar} className="space-y-6">
-      <PageHeader
-        title={mode === "novo" ? "Nova fatura" : `Editar fatura ${inicial?.numero ? numeroFatura(inicial.numero) : ""}`.trim()}
-        dica={mode === "novo" ? AJUDA_NOVA : AJUDA_EDITAR}
-        backHref={mode === "novo" ? "/financeiro/faturas" : `/financeiro/faturas/${inicial?.id}`}
-      />
+    <TelaCheia
+      titulo={mode === "novo" ? "Nova fatura" : `Editar fatura ${inicial?.numero ? numeroFatura(inicial.numero) : ""}`.trim()}
+      dica={mode === "novo" ? AJUDA_NOVA : AJUDA_EDITAR}
+      lista={mode === "novo" ? "/financeiro/faturas" : `/financeiro/faturas/${inicial?.id}`}>
+    <form id={idForm} onSubmit={salvar} className="space-y-6">
 
       {erro && (
         <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3 flex items-center gap-2">
@@ -249,7 +253,7 @@ export function MedicaoForm({
 
       {tabelaPreco && <SeloTabelaCliente nome={tabelaPreco.nome} podeAlterar={podeAlterarPrecoTabela} />}
       {tabelaInativa && (
-        <p className="text-xs text-atencao-texto" data-aviso-tabela-inativa>A tabela do cliente (“{tabelaInativa.nome}”) está inativa: valem os preços padrão do catálogo.</p>
+        <p className="text-xs text-atencao-texto" data-aviso-tabela-inativa>{tabelaInativa.aviso ?? `A tabela do cliente (“${tabelaInativa.nome}”) está inativa: valem os preços padrão do catálogo.`}</p>
       )}
 
       <div className="card-padded space-y-6">
@@ -341,12 +345,23 @@ export function MedicaoForm({
         </FormSection>
       </div>
 
-      <div className="flex justify-end gap-2 pb-4">
-        <Button type="button" variant="secondary" onClick={() => router.back()}>Cancelar</Button>
-        <Button type="submit" loading={salvando} disabled={!!jaCobrada} title={jaCobrada ? "Este mês do contrato já está cobrado" : undefined}>
-          {mode === "novo" ? "Criar fatura" : "Salvar alterações"}
-        </Button>
-      </div>
+      <RodapeTelaCheia>
+        <RodapeFatura idForm={idForm} salvando={salvando} jaCobrada={!!jaCobrada} novo={mode === "novo"} />
+      </RodapeTelaCheia>
     </form>
+    </TelaCheia>
+  );
+}
+
+/** O rodapé fixo da tela cheia: Voltar à esquerda e Criar fatura à direita (fora do <form>: o envio vai pelo id dele) */
+function RodapeFatura({ idForm, salvando, jaCobrada, novo }: { idForm: string; salvando: boolean; jaCobrada: boolean; novo: boolean }) {
+  const telaCheia = useTelaCheia();
+  return (
+    <div className="flex items-center justify-between gap-3" data-rodape-fatura>
+      <Button type="button" variant="secondary" onClick={() => telaCheia?.voltar()} data-voltar>Voltar</Button>
+      <Button type="submit" form={idForm} loading={salvando} disabled={jaCobrada} title={jaCobrada ? "Este mês do contrato já está cobrado" : undefined}>
+        {novo ? "Criar fatura" : "Salvar alterações"}
+      </Button>
+    </div>
   );
 }
