@@ -1,14 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AlertTriangle, Camera, CheckCheck, ChevronDown, CircleCheck, CircleDashed, ImagePlus, MessageSquareText, X } from "lucide-react";
+import { AlertTriangle, Camera, Check, CheckCheck, ChevronDown, CircleCheck, CircleDashed, FileText, ImagePlus, MessageSquareText, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { ROTULO_STATUS, STATUS_ITEM, respondido, textoFaltas, type FaltasEquipamento, type RespostaItem, type StatusItem } from "@/lib/execucao/pendencias";
 import { InputData } from "@/components/ui/input-data";
-import { ATENCAO, avisoDoNumero, configNumero, opcoesDaEscolha, respostasSimNao, textoEsperado } from "@/lib/formularios/perguntas";
+import {
+  ATENCAO, MAX_DOCUMENTO_PERGUNTA, MAX_IMAGENS_PERGUNTA, avisoDoNumero, camposVisiveis, configNumero, gravarMultiplos, imagensDaResposta, normalizarResposta, opcoesDaEscolha,
+  respostasSimNao, textoEsperado, textoQuantasImagens, valoresMultiplos, type CondicaoPergunta,
+} from "@/lib/formularios/perguntas";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
 import { MAX_TEXTO_LONGO } from "@/lib/checklist/tipo";
 
@@ -17,7 +20,11 @@ export interface ItemTela {
   id: string; texto: string; pedirFoto: boolean; pedirObservacao: boolean; ativo: boolean; ordem: number; tipoResposta: "OK_ATENCAO_NA" | "MEDICAO" | "TEXTO_LONGO"; unidade: string | null;
   grandeza?: string | null; valorMin?: number | null; valorMax?: number | null;
 }
-export interface CampoTela { id: string; label: string; /** Texto de ajuda da pergunta (modelo único, 22/12) */ descricao?: string | null; tipo: string; obrigatorio: boolean; ordem: number; opcoes: unknown; ativo: boolean }
+export interface CampoTela {
+  id: string; label: string; /** Texto de ajuda da pergunta (modelo único, 22/12) */ descricao?: string | null; tipo: string; obrigatorio: boolean; ordem: number; opcoes: unknown; ativo: boolean;
+  /** Só aparece quando a resposta de outra pergunta atende (a origem é o id da outra) */
+  condicao?: CondicaoPergunta | null;
+}
 export interface EquipamentoTela {
   vinculoId: string;
   feito: boolean;
@@ -219,7 +226,7 @@ export function EquipamentoExecucaoCard({ e, aberto, onAlternar, acoes, somenteL
                 Formulário: {e.formulario.nome}
                 {e.formulario.obrigatorioConcluir && <span className="ml-1.5 text-[10px] font-semibold bg-atrasado-claro text-atrasado px-1.5 py-0.5 rounded-full">obrigatório para concluir</span>}
               </p>
-              {e.formulario.campos.map((c) => (
+              {camposVisiveis(e.formulario.campos, e.formulario.respostas).map((c) => (
                 <CampoFormulario key={c.id} campo={c} valor={e.formulario!.respostas[c.id]} somenteLeitura={somenteLeitura}
                   onSalvar={(v) => acoes.responderCampo(c, v)} />
               ))}
@@ -281,8 +288,16 @@ export function CampoFormulario({ campo: c, valor, somenteLeitura, onSalvar }: {
 }) {
   const fotoRef = useRef<HTMLInputElement>(null);
   const [lendo, setLendo] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
   const v = valor?.resposta ?? "";
   const aoSair = (novo: string) => { if (novo !== v) onSalvar({ resposta: novo }); };
+  /** Telefone, e-mail, hora e moeda: confere e grava já formatado (inválido não grava e avisa) */
+  const aoSairNormalizado = (novo: string) => {
+    const r = normalizarResposta(c.tipo, novo);
+    if (!r.ok) { setErro(r.erro); return; }
+    setErro(null);
+    if (r.valor !== v) onSalvar({ resposta: r.valor });
+  };
   return (
     <div className="space-y-1" data-campo-form={c.id}>
       <label className={cn("text-sm font-medium", c.ativo ? "text-ink" : "text-ink-muted")}>
@@ -303,11 +318,53 @@ export function CampoFormulario({ campo: c, valor, somenteLeitura, onSalvar }: {
           ))}
         </div>
       )}
-      {c.tipo === "MULTIPLA_ESCOLHA" && (
-        <Select defaultValue={v} disabled={somenteLeitura} onChange={(e) => onSalvar({ resposta: e.target.value })} placeholder="Selecione" aria-label={c.label}>
+      {c.tipo === "LISTA" && (
+        <Select defaultValue={v} disabled={somenteLeitura} onChange={(e) => onSalvar({ resposta: e.target.value })} placeholder="Selecione" aria-label={c.label} data-resposta-lista>
           {opcoesDaEscolha(c.opcoes).map((op) => <option key={op} value={op}>{op}</option>)}
         </Select>
       )}
+      {c.tipo === "SELECAO_UNICA" && (
+        <div className="space-y-1.5" role="radiogroup" aria-label={c.label}>
+          {opcoesDaEscolha(c.opcoes).map((op) => (
+            <button key={op} type="button" role="radio" aria-checked={v === op} disabled={somenteLeitura} onClick={() => onSalvar({ resposta: op })} data-opcao-unica={op}
+              className={cn("w-full flex items-center gap-2 rounded-lg border px-3 py-2 text-sm text-left", v === op ? "border-primary-600 bg-primary-50 text-ink" : "border-surface-border bg-white text-ink-muted")}>
+              <span className={cn("w-4 h-4 rounded-full border-2 shrink-0", v === op ? "border-primary-600 bg-primary-600 shadow-[inset_0_0_0_2px_white]" : "border-surface-border")} aria-hidden />
+              {op}
+            </button>
+          ))}
+        </div>
+      )}
+      {c.tipo === "MULTIPLA_ESCOLHA" && (() => {
+        const marcadas = valoresMultiplos(v);
+        const alternar = (op: string) => {
+          const n = marcadas.includes(op) ? marcadas.filter((x) => x !== op) : [...marcadas, op];
+          // na ordem das opções, para ler igual em todo lugar
+          onSalvar({ resposta: gravarMultiplos(opcoesDaEscolha(c.opcoes).filter((x) => n.includes(x))) });
+        };
+        return (
+          <div className="space-y-1.5" role="group" aria-label={c.label}>
+            {opcoesDaEscolha(c.opcoes).map((op) => {
+              const sim = marcadas.includes(op);
+              return (
+                <button key={op} type="button" role="checkbox" aria-checked={sim} disabled={somenteLeitura} onClick={() => alternar(op)} data-opcao-multipla={op}
+                  className={cn("w-full flex items-center gap-2 rounded-lg border px-3 py-2 text-sm text-left", sim ? "border-primary-600 bg-primary-50 text-ink" : "border-surface-border bg-white text-ink-muted")}>
+                  <span className={cn("w-4 h-4 rounded-[4px] border-2 shrink-0 inline-flex items-center justify-center", sim ? "border-primary-600 bg-primary-600 text-white" : "border-surface-border")} aria-hidden>
+                    {sim && <Check className="w-3 h-3" />}
+                  </span>
+                  {op}
+                </button>
+              );
+            })}
+          </div>
+        );
+      })()}
+      {c.tipo === "HORA" && <Input key={v} type="time" defaultValue={v} disabled={somenteLeitura} onBlur={(e) => aoSairNormalizado(e.target.value)} aria-label={c.label} className="w-32" data-resposta-hora />}
+      {c.tipo === "TELEFONE" && <Input key={v} type="tel" inputMode="tel" autoComplete="off" defaultValue={v} disabled={somenteLeitura} placeholder="(00) 00000-0000" onBlur={(e) => aoSairNormalizado(e.target.value)} aria-label={c.label} data-resposta-telefone />}
+      {c.tipo === "EMAIL" && <Input key={v} type="email" inputMode="email" autoComplete="off" defaultValue={v} disabled={somenteLeitura} placeholder="nome@empresa.com.br" onBlur={(e) => aoSairNormalizado(e.target.value)} aria-label={c.label} data-resposta-email />}
+      {c.tipo === "MOEDA" && <Input key={v} inputMode="decimal" defaultValue={v} disabled={somenteLeitura} placeholder="R$ 0,00" onBlur={(e) => aoSairNormalizado(e.target.value)} aria-label={c.label} className="w-40" data-resposta-moeda />}
+      {c.tipo === "MULTIPLAS_IMAGENS" && <RespostaImagens campo={c} arquivoUrl={valor?.arquivoUrl ?? null} somenteLeitura={somenteLeitura} onSalvar={onSalvar} />}
+      {c.tipo === "DOCUMENTO" && <RespostaDocumento campo={c} nome={v} arquivoUrl={valor?.arquivoUrl ?? null} somenteLeitura={somenteLeitura} onSalvar={onSalvar} onErro={setErro} />}
+      {erro && <p className="text-xs text-atrasado" role="alert" data-erro-campo>{erro}</p>}
       {c.tipo === "FOTO" && (
         <div className="flex items-center gap-3">
           {valor?.arquivoUrl && (
@@ -331,6 +388,84 @@ export function CampoFormulario({ campo: c, valor, somenteLeitura, onSalvar }: {
           }} />
         </div>
       )}
+    </div>
+  );
+}
+
+/** Múltiplas imagens: miniaturas, adicionar várias de uma vez (até o limite) e excluir uma */
+function RespostaImagens({ campo: c, arquivoUrl, somenteLeitura, onSalvar }: {
+  campo: CampoTela; arquivoUrl: string | null; somenteLeitura: boolean; onSalvar: (v: { resposta?: string | null; arquivoUrl?: string | null }) => void;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [lendo, setLendo] = useState(false);
+  const imagens = imagensDaResposta(arquivoUrl);
+  const gravar = (l: string[]) => onSalvar({ resposta: l.length ? textoQuantasImagens(l.length) : "", arquivoUrl: l.length ? JSON.stringify(l) : null });
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-resposta-imagens>
+      {imagens.map((src, i) => (
+        <span key={i} className="relative" data-imagem-resposta={i}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt={`${c.label}, imagem ${i + 1}`} className="w-16 h-16 rounded-lg object-cover border border-surface-border" />
+          {!somenteLeitura && (
+            <button type="button" onClick={() => gravar(imagens.filter((_, j) => j !== i))} aria-label={`Excluir a imagem ${i + 1}`} data-excluir-imagem
+              className="absolute -top-1.5 -right-1.5 bg-white border border-surface-border rounded-full p-0.5 text-ink-muted hover:text-atrasado"><X className="w-3 h-3" /></button>
+          )}
+        </span>
+      ))}
+      {!somenteLeitura && imagens.length < MAX_IMAGENS_PERGUNTA && (
+        <button type="button" disabled={lendo} onClick={() => ref.current?.click()} data-adicionar-imagem
+          className="w-16 h-16 rounded-lg border border-dashed border-surface-border text-ink-muted hover:text-primary-600 hover:border-primary-300 flex flex-col items-center justify-center text-[10px] gap-0.5">
+          <ImagePlus className="w-4 h-4" /> {lendo ? "Lendo…" : "Imagem"}
+        </button>
+      )}
+      {somenteLeitura && imagens.length === 0 && <span className="text-xs text-ink-muted">Sem imagens.</span>}
+      <input ref={ref} type="file" accept="image/*" multiple className="hidden" onChange={async (e) => {
+        const arquivos = [...(e.target.files ?? [])].slice(0, MAX_IMAGENS_PERGUNTA - imagens.length); e.target.value = "";
+        if (!arquivos.length) return;
+        setLendo(true);
+        try {
+          const { reduzirImagem, FOTO_GALERIA } = await import("@/lib/imagem-cliente");
+          const novas: string[] = [];
+          for (const f of arquivos) novas.push((await reduzirImagem(f, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade)).imagem.dataUrl);
+          gravar([...imagens, ...novas]);
+        } finally { setLendo(false); }
+      }} />
+    </div>
+  );
+}
+
+/** Documento: um PDF ou imagem; mostra o nome com o link para abrir, trocar e remover */
+function RespostaDocumento({ campo: c, nome, arquivoUrl, somenteLeitura, onSalvar, onErro }: {
+  campo: CampoTela; nome: string; arquivoUrl: string | null; somenteLeitura: boolean;
+  onSalvar: (v: { resposta?: string | null; arquivoUrl?: string | null }) => void; onErro: (e: string | null) => void;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-resposta-documento>
+      {arquivoUrl ? (
+        <a href={arquivoUrl} target="_blank" rel="noreferrer" download={nome || "documento"} className="inline-flex items-center gap-1.5 text-sm text-primary-700 hover:underline min-w-0">
+          <FileText className="w-4 h-4 shrink-0" /> <span className="truncate max-w-[220px]">{nome || "Documento"}</span>
+        </a>
+      ) : somenteLeitura ? <span className="text-xs text-ink-muted">Sem documento.</span> : null}
+      {!somenteLeitura && (
+        <>
+          <button type="button" onClick={() => ref.current?.click()} data-anexar-documento
+            className="text-xs font-medium border border-surface-border rounded-lg px-3 py-1.5 inline-flex items-center gap-1 text-ink-muted">
+            <FileText className="w-4 h-4" /> {arquivoUrl ? "Trocar documento" : "Anexar documento"}
+          </button>
+          {arquivoUrl && <button type="button" onClick={() => onSalvar({ resposta: "", arquivoUrl: null })} className="text-xs text-ink-muted hover:text-atrasado" data-remover-documento>Remover</button>}
+        </>
+      )}
+      <input ref={ref} type="file" accept="application/pdf,image/*" className="hidden" aria-label={c.label} onChange={(e) => {
+        const f = e.target.files?.[0]; e.target.value = "";
+        if (!f) return;
+        if (f.size > MAX_DOCUMENTO_PERGUNTA) { onErro("O documento passa de 3 MB."); return; }
+        if (f.type !== "application/pdf" && !f.type.startsWith("image/")) { onErro("Envie um PDF ou uma imagem."); return; }
+        const leitor = new FileReader();
+        leitor.onload = () => { onErro(null); onSalvar({ resposta: f.name.slice(0, 200), arquivoUrl: String(leitor.result) }); };
+        leitor.onerror = () => onErro("Não foi possível ler o arquivo.");
+        leitor.readAsDataURL(f);
+      }} />
     </div>
   );
 }
