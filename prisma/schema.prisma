@@ -5764,6 +5764,11 @@ model CategoriaFinanceira {
   grupoId   String?  @map("grupo_id")
   /// Número do grupo ("3.01"), para ordenar e mostrar
   codigo    String?  @db.VarChar(20)
+  /// DRE configurável (Relatórios, item 3): a linha da DRE em que a categoria (ou o grupo inteiro) entra — RECEITA_BRUTA,
+  /// DEDUCOES, CUSTOS, DESPESAS_OPERACIONAIS, RECEITAS_FINANCEIRAS, DESPESAS_FINANCEIRAS, OUTRAS_RECEITAS, OUTRAS_DESPESAS
+  /// ou FORA (lib/financeiro/dre.ts). Vazio = automático: a categoria segue o grupo, e o grupo segue o código ("4.02" =
+  /// Custos). Cada empresa escolhe na DRE › Linhas da DRE.
+  linhaDre  String?  @map("linha_dre") @db.VarChar(30)
 
   empresa            Empresa                 @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   grupoPai           CategoriaFinanceira?    @relation("GrupoDaCategoria", fields: [grupoId], references: [id], onDelete: Restrict)

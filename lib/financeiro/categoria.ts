@@ -6,6 +6,8 @@ export interface CategoriaFinanceiraOpcao {
   id: string; nome: string; cor: string; ativo: boolean;
   /** Plano de categorias (PR 2): RECEITA, DESPESA ou vazio ("A classificar"); grupo só agrupa */
   tipo?: string | null; grupo?: boolean; grupoId?: string | null; codigo?: string | null;
+  /** DRE configurável: a linha da DRE escolhida (vazio = automático, pelo código do grupo) */
+  linhaDre?: string | null;
 }
 
 export const COR_SEM_CATEGORIA = "#64748B";
