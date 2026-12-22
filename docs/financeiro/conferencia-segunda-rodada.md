@@ -69,6 +69,8 @@ comparada com o que o Frivo mostra, e o número esperado fica no teste. O "hoje"
 | 36 | Planilhas com mais de 5.000 linhas | cortadas | inteiras | Havia um limite, sem aviso |
 | 37 | Planilha de orçamentos | sem ISS; desconto em % como R$ | com ISS; desconto em R$ | Colunas novas no meio do arquivo: quem lê por posição precisa ajustar |
 
+Os prints estão em `docs/financeiro/prints/numeros2-*-antes-*` e `numeros2-*-depois-*`.
+
 ## 2. A conta à mão
 
 ### Contrato e notas
