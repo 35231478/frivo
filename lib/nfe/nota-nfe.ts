@@ -114,7 +114,7 @@ export function pendenciasEmitenteNfe(e: EmitenteNfe, agora: Date = new Date()):
   const p: Pendencia[] = [];
   const add = (texto: string) => p.push({ area: "emitente", texto, link: LINK_DADOS_FISCAIS, rotuloLink: "Abrir Dados fiscais" });
   if (e.status !== "ATIVO" || !e.cnpj) add("A empresa ainda não está ativa como emitente no PlugNotas.");
-  if (e.regime && e.regime !== "SIMPLES_NACIONAL" && e.regime !== "MEI") add("Nesta fase a NF-e de produto sai só para o Simples Nacional.");
+  if (e.regime && e.regime !== "SIMPLES_NACIONAL" && e.regime !== "MEI") add("A NF-e de produto sai só para o Simples Nacional.");
   if (!digitos(e.inscricaoEstadual ?? "")) p.push({ area: "emitente", texto: "A empresa está sem inscrição estadual: a NF-e de produto exige.", link: "/configuracoes", rotuloLink: "Abrir Dados da empresa" });
   if (!/^[A-Za-z]{2}$/.test((e.uf ?? "").trim())) add("Falta a UF do emitente nos Dados fiscais.");
   if (e.certificadoValidoAte && e.certificadoValidoAte.getTime() < agora.getTime()) add("O certificado digital venceu: envie o novo em Dados fiscais.");
