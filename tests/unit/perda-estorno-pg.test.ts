@@ -302,7 +302,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     expect(f.status).toBe(201);
     const med = f.json.id;
     expect((await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_NF", nfNumero: "77" })).status).toBe(200);
-    expect((await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-14", formaPagamento: "PIX" })).status).toBe(200);
+    expect((await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-14", contaBancariaId: "cb1", formaPagamento: "PIX" })).status).toBe(200);
     const cr = await prisma.contaReceber.findFirst({ where: { medicaoId: med, status: { not: "CANCELADO" } } });
     expect([cr.status, (await prisma.medicao.findUnique({ where: { id: med } })).status]).toEqual(["RECEBIDO", "PAGO"]);
 
@@ -317,7 +317,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
 
     // Em perda: a fatura não fica paga (pagamento recusado), não se cancela, e as retenções não mudam
     expect((await marcar(cr.id, "Cliente fechou")).status).toBe(200);
-    const pg = await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15" });
+    const pg = await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15", contaBancariaId: "cb1" });
     expect(pg.status).toBe(409);
     expect(pg.json.erro).toBe(`${cr.numero} está em perda: registre o que o cliente pagou em “Reverter perda”, no Contas a Receber.`);
     expect((await prisma.medicao.findUnique({ where: { id: med } })).status).toBe("NF_EMITIDA");

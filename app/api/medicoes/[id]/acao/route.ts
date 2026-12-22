@@ -15,6 +15,10 @@ import { whatsappLink } from "@/lib/utils";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { ErroConta, cobrancasDaMedicao, cobrancasQueTravamMedicao, liberarCobrancasDaMedicao, registrarRecebimento, travarMedicaoComCobrancas } from "@/lib/financeiro/parcelas-server";
 
+import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
+import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
+import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { chaveHojeBR } from "@/lib/fuso";
 import { saudacao } from "@/lib/mensagens/saudacao";
 type Params = { params: Promise<{ id: string }> };
 
@@ -169,7 +173,13 @@ export async function POST(req: NextRequest, { params }: Params) {
       if (!cobrancas) {
         return NextResponse.json({ erro: "Esta medição não tem conta a receber: o recebimento não teria onde entrar. Cancele a medição e lance de novo." }, { status: 409 });
       }
-      const dataPg = a.dataPagamento ? new Date(a.dataPagamento) : new Date();
+      const diaPg = a.dataPagamento?.slice(0, 10) || chaveHojeBR();
+      if (baixaFutura(diaPg)) return NextResponse.json({ erro: msgBaixaFutura("Data do recebimento") }, { status: 400 });
+      const dataPg = new Date(diaPg);
+      // FX-20: a conta de recebimento é a escolhida ou a da cobrança; sem nenhuma, o dinheiro ficava fora do extrato
+      let contaBancariaId: string | null;
+      try { contaBancariaId = (await contaBancariaParaGravar(a.contaBancariaId, empresaId)).contaBancariaId ?? null; }
+      catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
       // A fatura paga e as baixas numa transação só: uma baixa recusada não deixa a fatura paga com a conta em aberto
       try {
         const pagou = await prisma.$transaction(async (tx) => {
@@ -187,11 +197,13 @@ export async function POST(req: NextRequest, { params }: Params) {
           // Cada cobrança em aberto (conta ou parcela) recebe o que falta, pelo caminho único da baixa
           const abertas = await tx.contaReceber.findMany({
             where: { ...cobrancasDaMedicao(id), excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PERDA", "RENEGOCIADO"] } },
-            select: { id: true }, orderBy: { criadoEm: "asc" },
+            select: { id: true, contaBancariaId: true }, orderBy: { criadoEm: "asc" },
           });
           for (const c of abertas) {
+            const semConta = motivoSemConta("receber", contaBancariaId ?? c.contaBancariaId);
+            if (semConta) throw new ErroConta(400, semConta);
             await registrarRecebimento(tx, {
-              empresaId, contaId: c.id, data: dataPg, formaPagamento: a.formaPagamento || null,
+              empresaId, contaId: c.id, data: dataPg, formaPagamento: a.formaPagamento || null, contaBancariaId,
               origem: "MEDICAO", usuarioId: session.user!.id,
             });
           }

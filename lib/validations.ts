@@ -871,8 +871,11 @@ export const acaoMedicaoSchema = z.object({
   nfUrl: z.string().optional().nullable(),
   boletoUrl: z.string().optional().nullable(),
   boletoCodigoBarras: z.string().optional().nullable(),
-  dataPagamento: z.string().optional().nullable(),
+  // FX-20: a mesma data da baixa em Contas a Receber (dia que existe; o dia futuro é barrado na rota)
+  dataPagamento: z.string().refine((v) => !v || diaQueExiste(v), "Data do recebimento inválida").optional().nullable(),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
+  /** REGISTRAR_PAGAMENTO: a conta de recebimento; sem ela, vale a de cada cobrança */
+  contaBancariaId: z.string().optional().nullable(),
   valorPago: z.preprocess(
     (v) => (v === "" || v == null ? null : Number(v)),
     z.number().nonnegative().nullable()

@@ -99,6 +99,25 @@ describe.skipIf(!URL_PG)("Caça aos fluxos, rodada 2 (PostgreSQL real)", () => {
     expect(await previsoes(id)).toEqual([["PREVISTO", 1200], ["PREVISTO", 1200]]);
   });
 
+  it("FX-20: receber pela fatura exige a conta de recebimento, e o dinheiro entra nela", async () => {
+    await prisma.contaBancaria.create({ data: { id: "cb1", empresaId: "e1", nome: "Banco Exemplo" } });
+    await prisma.empresa.create({ data: { id: "eX", nome: "Outra", cnpj: "11444777000161", email: "x@x.com" } });
+    await prisma.contaBancaria.create({ data: { id: "cbX", empresaId: "eX", nome: "De outra empresa" } });
+    const { id } = await novoContrato();
+    await faturar(id);
+    const fatura = await prisma.medicao.findFirst({ where: { contratoId: id } });
+    const receber = (extra: Record<string, unknown>) => chamar("medicoes/[id]/acao", "POST", { id: fatura.id }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: HOJE, formaPagamento: "PIX", ...extra });
+    const sem = await receber({});
+    expect([sem.status, sem.json.erro]).toEqual([400, "Informe a conta de recebimento."]);
+    expect((await receber({ contaBancariaId: "cbX" })).status).toBe(400);
+    expect((await receber({ contaBancariaId: "cb1", dataPagamento: "2026-02-30" })).status).toBe(400);
+    expect((await receber({ contaBancariaId: "cb1", dataPagamento: "2099-01-01" })).status).toBe(400);
+    expect((await prisma.medicao.findUnique({ where: { id: fatura.id } })).status).not.toBe("PAGO");
+    expect((await receber({ contaBancariaId: "cb1" })).status).toBe(200);
+    const r = await prisma.contaReceberRecebimento.findMany({ where: { contaReceber: { medicaoId: fatura.id } } });
+    expect(r.map((x: any) => [x.contaBancariaId, Number(x.valor), x.data.toISOString()])).toEqual([["cb1", 1000, `${HOJE}T00:00:00.000Z`]]);
+  });
+
   it("FX-12: contrato alterado por outra pessoa não é gravado por cima; com a versão atual, grava", async () => {
     const { versaoDoContrato } = await import("@/lib/contratos/versao-server");
     const { id, corpo } = await novoContrato();

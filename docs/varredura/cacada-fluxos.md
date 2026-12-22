@@ -176,6 +176,13 @@ mesmo registro, voltar e recarregar. "Antes" é o ramo da rodada 1. Testes: `qa3
 - **Correção:** reabrir a execução retira a garantia que a obra deu, e a nova entrega a aplica de novo. A garantia do fabricante fica.
 - **Prints:** `antes|depois-obra-reaberta-garantia-{1440,390}.png`.
 
+### FX-20. Recebimento pela fatura fora do extrato
+- **Reproduzir:** Fatura › Informar recebimento, com a cobrança sem conta bancária. A fatura ficava paga e o dinheiro não aparecia em nenhuma conta nem no extrato.
+- **Correção:**
+  - A tela pede a "Conta de recebimento", já preenchida com a da cobrança ou a padrão da empresa. Sem conta, não recebe. É a regra de Contas a Receber.
+  - A data inválida ou futura é recusada também no servidor.
+- **Prints:** `antes|depois-fatura-conta-recebimento-{1440,390}.png`.
+
 ## Conferidos, sem defeito
 - Renovar o contrato duas vezes ao mesmo tempo: uma renovação só. Locação segue o mesmo fluxo dos outros tipos.
 - Aprovar o orçamento duas vezes: uma OS e uma fatura.
@@ -188,3 +195,4 @@ mesmo registro, voltar e recarregar. "Antes" é o ramo da rodada 1. Testes: `qa3
 ## Registrados, sem correção aqui
 - Cancelar a mesma OS duas vezes no mesmo instante grava a linha do histórico em dobro. A situação fica certa.
 - O item da planilha já medido pode ter a quantidade reduzida, e a tela mostra o saldo negativo. É a regra atual da medição.
+- Informar recebimento pela fatura exige só a permissão de faturas (Medições). Em Contas a Receber, a mesma baixa exige a permissão de lá. Unificar tira o acesso de quem hoje só tem a primeira, e pede decisão.

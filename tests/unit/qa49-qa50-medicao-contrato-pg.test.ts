@@ -81,6 +81,7 @@ describe.skipIf(!URL_PG)("QA-49 e QA-50: a medição com contrato sempre tem a s
     await prisma.empresa.create({ data: { id: "e1", nome: "Clima Total", cnpj: "12.345.678/0001-90", email: "e@x.com" } });
     await prisma.empresa.create({ data: { id: "e2", nome: "Outra", cnpj: "98.765.432/0001-10", email: "o@x.com" } });
     await prisma.usuario.create({ data: { id: "uA", empresaId: "e1", nome: "Ana", email: "ana@x.com", senha: "x", role: "ADMIN" } });
+    await prisma.contaBancaria.create({ data: { id: "cb1", empresaId: "e1", nome: "Banco Exemplo" } });
     await prisma.cliente.createMany({ data: Array.from({ length: 4 }, (_, i) => ({
       id: `c${i + 1}`, empresaId: "e1", nome: `Cliente ${i + 1}`, cpfCnpj: `${String(i + 10).padStart(2, "0")}.111.111/0001-11`, diaFaturamento: 1,
     })) });
@@ -114,7 +115,7 @@ describe.skipIf(!URL_PG)("QA-49 e QA-50: a medição com contrato sempre tem a s
     expect([marcoDepois.status, Number(marcoDepois.valor), marcoDepois.medicaoId]).toEqual(["A_RECEBER", 1500, null]);
 
     // "Informar recebimento": a conta da Adicional fica recebida (o dinheiro entra)
-    expect((await acao(criada.json.id, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-12-08" })).status).toBe(200);
+    expect((await acao(criada.json.id, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-12-08", contaBancariaId: "cb1" })).status).toBe(200);
     const [recebida] = await contasDaMedicao(criada.json.id);
     expect([recebida.status, Number(recebida.valorRecebido ?? recebida.valor)]).toEqual(["RECEBIDO", 380]);
   });
@@ -196,7 +197,7 @@ describe.skipIf(!URL_PG)("QA-49 e QA-50: a medição com contrato sempre tem a s
       empresaId: "e1", clienteId: "c4", numero: "MED-26", tipo: "ADICIONAL", status: "PC_RECEBIDO", dataAprovacao: new Date(),
       valorTotal: 380, valorLiquido: 380, tokenPublico: "tok-med-26",
     } });
-    const r = await acao(med.id, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-12-08" });
+    const r = await acao(med.id, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-12-08", contaBancariaId: "cb1" });
     expect(r.status).toBe(409);
     expect((await prisma.medicao.findUnique({ where: { id: med.id } })).status).toBe("PC_RECEBIDO");
   });
