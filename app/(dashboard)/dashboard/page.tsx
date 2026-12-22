@@ -68,7 +68,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const itensNovo = NOVO_DO_PAINEL.operacional.filter((k) => podeCriar[k]);
   // A triagem é de quem edita a OS (a mesma regra da caixa de solicitações da Agenda)
   const verSolicitacoes = podeVer("ordens", "editar") || podeVer("ordens", "excluir");
-  const verCalendario = temModulo("calendario") && podeVer("calendario");
+  const verCalendario = temModulo("calendario") && podeVer("calendario") && podeVer("ordens");
   const largura = larguraNaGrade(visiveis);
 
   function renderizar(id: BlocoId) {
