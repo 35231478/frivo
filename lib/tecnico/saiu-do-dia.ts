@@ -10,6 +10,8 @@
  * que o outro deu: o que ele gravou sem sinal e nunca chegou a contar, o servidor não tem como saber.
  */
 
+import type { ListaBaixada, MotorSync } from "@/lib/tecnico/offline/motor";
+
 /* ───────── D9 ───────── */
 
 export type MotivoSaida = "cancelada" | "reagendada" | "outro-tecnico" | "retirada";
@@ -67,6 +69,30 @@ export const CABECALHO_APARELHO = "x-frivo-aparelho";
 /** D9 — os ids que o aparelho tinha hoje (no cabeçalho: a URL do Meu dia fica a mesma) */
 export const CABECALHO_ANTES = "x-frivo-antes";
 export const CABECALHO_FILA = "x-frivo-fila";
+
+/** O endereço da lista do dia no app */
+export const URL_MEU_DIA = "/api/tecnico/meu-dia";
+
+/**
+ * D9: o cabeçalho "antes" a partir da lista que o aparelho guardou (undefined = nada a conferir). `hoje` no fuso de
+ * Brasília ("2026-12-22").
+ */
+export function cabecalhoDoAntes(guardada: Parameters<typeof idsParaConferir>[0], hoje: string): Record<string, string> | undefined {
+  const antes = idsParaConferir(guardada, hoje);
+  return antes.length ? { [CABECALHO_ANTES]: antes.join(",") } : undefined;
+}
+
+/**
+ * A ÚNICA forma de baixar a lista do dia (varredura do app, 22/12): o motor junta os pedidos iguais feitos ao mesmo
+ * tempo (g1-06). Quando o porteiro ou o guia pediam a lista sem o cabeçalho "antes" e o Meu dia pegava carona nesse
+ * pedido, o servidor nunca sabia o que tinha saído do dia: a OS reagendada ou cancelada sumia sem aviso.
+ */
+export function baixarMeuDia<T>(
+  motor: Pick<MotorSync, "baixarLista">,
+  hoje: () => string,
+): Promise<ListaBaixada<T>> {
+  return motor.baixarLista<T>("meuDia", URL_MEU_DIA, (guardada) => cabecalhoDoAntes(guardada as Parameters<typeof idsParaConferir>[0], hoje()));
+}
 /** Notícia de mais de 14 dias não vale mais aviso; guarda no máximo 5 aparelhos por usuário */
 export const DIAS_NOTICIA = 14;
 const MAX_APARELHOS = 5;

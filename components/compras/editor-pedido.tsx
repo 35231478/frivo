@@ -184,7 +184,7 @@ export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, a
     : compradores ?? [];
 
   return (
-    <div className="space-y-4" data-editor-pedido={pedido?.id ?? "novo"}>
+    <div className="space-y-4" data-form-secao data-editor-pedido={pedido?.id ?? "novo"}>
       {erro && (
         <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2" role="alert" data-erro-pedido>
           <AlertCircle className="w-4 h-4 shrink-0" />{erro}
@@ -245,7 +245,7 @@ export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, a
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" data-form-grade="3">
         <FormField label="Prazo necessário"><InputData value={prazo} onChange={setPrazo} aria-label="Prazo necessário" /></FormField>
         <FormField label="Comprador responsável">
           {semComprador && !pedido?.comprador ? (

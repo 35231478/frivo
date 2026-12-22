@@ -40,7 +40,7 @@ export default async function PedidoCompraDetalhe({ params }: { params: Promise<
   ]);
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="space-y-6">
       <PageHeader title={`Pedido ${pedido.numero}`} description={`Solicitado por ${pedido.solicitante.nome}`} dica={AJUDA} backHref={pode(u.permissoes, "compras", "visualizar", u.role) ? "/compras/pedidos" : "/dashboard"} />
       <div className="card-padded">
         {/* A cotação escolhida troca o fornecedor e os preços do pedido: a chave muda e o painel recarrega com eles */}

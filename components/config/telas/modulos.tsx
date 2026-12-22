@@ -15,7 +15,7 @@ export async function TelaModulos() {
   const u = session!.user!;
   const modulos = await estadoDosModulos(u.empresaId, MODULOS_COM_GATE);
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Módulos"
         description="O que esta empresa usa do Frivo"

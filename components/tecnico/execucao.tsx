@@ -217,8 +217,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const atividadeId = x.atividade.id;
   const { motor, config, usuario } = useTecnico();
   const agora = useAgora(); // o selo de prazo é calculado na hora (o retrato fica guardado no aparelho)
-  // Antes do "Cheguei", tudo é só leitura (a execução abre com ele)
-  const so = x.bloqueada || previa;
+  // Antes do "Cheguei", tudo é só leitura (a execução abre com ele). Sem permissão de registrar (só OS › Visualizar),
+  // também: nada vai para a fila que o servidor recusaria (varredura do app, 22/12)
+  const so = x.bloqueada || previa || !usuario.podeGravar;
   // T3 (11): o leitor único "Ler etiqueta ou QR" (QR da Frivo, código de barras/nº de série, foto da etiqueta)
   const [scan, setScan] = useState(false);
   const [lista, setLista] = useState(false);
@@ -299,6 +300,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
     aba: previa ? undefined : aba,
     // N4 (decisão do Edione): OS de dia futuro, sem "Cheguei" nem "A caminho" — a data no lugar do botão
     diaFuturo: chegada.futuro ? c.dia : null,
+    somenteConsulta: !usuario.podeGravar,
   });
   const adicionalAberto = adicional && adicional !== "novo" ? adicionalAtual(x.adicionais, adicional) : null;
   // B7 (auditoria 05/12): o que o servidor não aceitou desta OS e SEGURA as próximas (o chat, o QR e a despesa recusados
@@ -338,7 +340,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // Item 23: "Precisa de orçamento" (ou o aviso do tipo de OS) com a OS aberta, depois de chegar
   const orcamentoNoMenu = !so;
   // g2-28: com a despesa como único item (agendada, concluída, cancelada), sem o "⋯": ela vira um link no fim da tela
-  const soDespesa = !concluirNoMenu && !podePausar(x) && !orcamentoNoMenu;
+  const pausarNoMenu = !so && podePausar(x);
+  const soDespesa = !concluirNoMenu && !pausarNoMenu && !orcamentoNoMenu;
   const temMenu = !soDespesa;
   // Item 17: o QR da etiqueta (o aparelho tem o da unidade) — na linha do cartão, no Próximo, no Concluir e na pesquisa
   const qrDe = (id: string) => r.equipamentosUnidade.find((u) => u.id === id)?.qr?.codigo ?? null;
@@ -433,7 +436,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       {/* A18: a câmera rápida e o "Mais ações" na barra fina, ao lado do chat (o rodapé é só o botão principal) */}
       <TopoOs r={r} x={x} agora={agora} registrar={registrar} previa={previa}
         acoes={<AcoesDaBarraOs
-          menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} orcamento={orcamentoNoMenu} /> : null}
+          menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} orcamento={orcamentoNoMenu} pausar={pausarNoMenu} /> : null}
           camera={so ? undefined : naAbaFotos ? gerais.tirar : () => { void pedirMovimento(); setCameraAberta(true); }}
           cameraGerais={naAbaFotos && !so ? { desligada: gerais.lendo || !gerais.vagas, aviso: gerais.vagas ? null : gerais.aviso } : undefined} />} />
       {concluida && <AtividadeConcluida x={x} agora={agora} aEnviar={aEnviar} />}

@@ -100,7 +100,7 @@ export function Lightbox({ itens, indice, onIndice, onFechar, camada }: {
         )}
       </div>
 
-      <div className="shrink-0 px-4 py-3 sm:px-6 sm:py-4 text-white max-w-3xl w-full mx-auto">
+      <div /* largura-propria: diálogo: a legenda da foto ampliada (lib/layout/largura-conteudo.ts) */ className="shrink-0 px-4 py-3 sm:px-6 sm:py-4 text-white max-w-3xl w-full mx-auto">
         <p className="font-semibold leading-snug" data-lightbox-legenda>{item.titulo}</p>
         {item.detalhes?.filter(Boolean).map((d, i) => <p key={i} className="text-sm text-white/75 leading-snug" data-lightbox-detalhe>{d}</p>)}
       </div>

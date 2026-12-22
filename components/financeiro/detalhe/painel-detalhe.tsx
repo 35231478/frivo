@@ -11,9 +11,10 @@ import { valorSemMoeda } from "@/lib/planilha";
 import type { LinhasDoQuadro, RotulosLancamento } from "@/lib/financeiro/detalhe-lancamento";
 
 /**
- * O painel do "Detalhe do lançamento" (docs/financeiro/detalhe-do-lancamento.md, PR A): largura total por cima da
- * lista, como no Conta Azul (no celular, a tela inteira). Cabeçalho com o título, o documento ao lado e o X; o miolo
- * rola; o rodapé fica preso embaixo (Voltar | Editar ou Outras ações | a ação principal).
+ * O painel do "Detalhe do lançamento" (docs/financeiro/detalhe-do-lancamento.md, PR A): em TELA CHEIA, como no Conta
+ * Azul (22/12): a mesma casca da tela cheia dos formulários (components/ui/tela-cheia.tsx), com a barra branca de 64px
+ * (o título na borda do conteúdo, o documento ao lado e o X), o miolo na largura de lib/layout/largura-conteudo.ts e o
+ * rodapé preso embaixo nas mesmas bordas (Voltar | Editar ou Outras ações | a ação principal).
  *
  * É uma camada (components/ui/camadas): o Esc fecha só ela (um modal aberto de dentro dela fecha primeiro), o foco fica
  * preso nela e a página por baixo não rola. O histórico (voltar do navegador) é do endereço `?conta=`
@@ -81,22 +82,22 @@ export function PainelDetalhe({ aberto, onFechar, titulo, documento, rodape, chi
   if (!aberto || !montado) return null;
   return createPortal(
     <div className={cn("fixed inset-0 text-left print:hidden", CAMADA.gaveta)} data-painel-detalhe {...dados}>
-      <div className="absolute inset-0 bg-ink/40" aria-hidden onClick={() => fecharRef.current()} data-fundo-detalhe />
       <div ref={painelRef} role="dialog" aria-modal="true" aria-labelledby={idTitulo} tabIndex={-1}
-        className="absolute inset-0 md:inset-4 lg:inset-x-6 flex flex-col bg-surface-page md:rounded-card md:shadow-elevated overflow-hidden outline-none">
-        <header className="flex items-start gap-3 px-4 sm:px-6 py-3 sm:py-4 bg-white border-b border-surface-border">
-          <div className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 id={idTitulo} className="font-display text-lg sm:text-xl font-semibold text-ink" data-titulo-detalhe>{titulo}</h2>
+        className="absolute inset-0 flex flex-col bg-surface-page overflow-hidden outline-none">
+        {/* No celular, o documento (número e origem) passa para baixo do título: a barra cresce só o necessário */}
+        <header className={cn("shrink-0 min-h-16 sm:h-16 py-2 sm:py-0 flex items-center gap-3 bg-white border-b border-surface-border", BORDAS_TELA_CHEIA)}>
+          <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center gap-x-3 gap-y-0.5 overflow-hidden">
+            <h2 id={idTitulo} className="font-display text-lg sm:text-[22px] font-semibold text-ink truncate" data-titulo-detalhe>{titulo}</h2>
             {documento && <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted min-w-0" data-documento-detalhe>{documento}</div>}
           </div>
           <button type="button" onClick={() => fecharRef.current()} aria-label="Fechar" data-fechar-detalhe
-            className="p-1 -mr-1 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page relative before:absolute before:-inset-2 before:content-['']">
+            className="p-2 -mr-2 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page">
             <X className="w-5 h-5" />
           </button>
         </header>
-        <div className="flex-1 overflow-y-auto overscroll-contain px-3 sm:px-6 py-4 space-y-4" data-miolo-detalhe>{children}</div>
+        <div className={cn("flex-1 overflow-y-auto overscroll-contain py-4 space-y-4", BORDAS_MIOLO)} data-miolo-detalhe>{children}</div>
         {rodape && (
-          <footer className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3 bg-white border-t border-surface-border pb-[max(0.75rem,env(safe-area-inset-bottom))]" data-rodape-detalhe>
+          <footer className={cn("flex flex-wrap items-center justify-between gap-2 py-3 bg-white border-t border-surface-border pb-[max(0.75rem,env(safe-area-inset-bottom))]", BORDAS_TELA_CHEIA)} data-rodape-detalhe>
             {rodape}
           </footer>
         )}
@@ -105,6 +106,13 @@ export function PainelDetalhe({ aberto, onFechar, titulo, documento, rodape, chi
     document.body,
   );
 }
+
+/**
+ * As bordas da tela cheia (as mesmas de components/ui/tela-cheia.tsx): o conteúdo com 1606px no meio
+ * (lib/layout/largura-conteudo.ts) e, em tela menor, o respiro de sempre. Literais, para o Tailwind ler.
+ */
+const BORDAS_TELA_CHEIA = "px-4 sm:px-[max(1.5rem,calc((100%_-_1606px)/2))]";
+const BORDAS_MIOLO = "px-3 sm:px-[max(1.5rem,calc((100%_-_1606px)/2))]";
 
 /** Um bloco branco do miolo (como os cartões do Conta Azul), com o título e uma ação opcional ao lado */
 export function Bloco({ titulo, acao, children, dados }: { titulo?: string; acao?: ReactNode; children: ReactNode; dados?: Record<`data-${string}`, string> }) {

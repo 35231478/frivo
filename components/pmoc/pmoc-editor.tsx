@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
+import { RodapeTelaCheia, SairDaTela, useTelaCheia } from "@/components/ui/tela-cheia";
 import { PmocCancelarFuturas, type ContextoFuturas } from "@/components/pmoc/pmoc-futuras";
 import { cn } from "@/lib/utils";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
@@ -119,6 +120,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   destino?: DestinoEnvio;
 }) {
   const router = useRouter();
+  const telaCheia = useTelaCheia();
   const { pode } = usePermissoes();
   const temContratos = useModulos().tem("contratos");
   const novo = !inicial;
@@ -353,11 +355,18 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   // Anotações 01/12 (D): com a ART do cadastro, o arquivo é o dela (o anexo antigo do plano só aparece sem ART do cadastro)
   const arquivoDoCadastro = form.artId ? (pmoc?.artId === form.artId ? pmoc?.art?.arquivoNome ?? null : null) : null;
 
+  const botaoSalvar = (
+    <button type="button" onClick={() => salvar()} disabled={!!salvando}
+      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold disabled:opacity-60">
+      {salvando === "salvar" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} {novo ? "Criar PMOC" : "Salvar"}
+    </button>
+  );
+
   return (
     <ErrosDoFormulario valor={erros}>
     <div className="space-y-5" ref={erros.ref}>
-      {/* Cabeçalho */}
-      <div className="flex items-start justify-between gap-3 flex-wrap">
+      {/* Cabeçalho (no Novo PMOC em tela cheia, o título fica na barra dela) */}
+      {!(telaCheia && !pmoc) && <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-start gap-2 min-w-0">
           <Link href="/pmoc" className="mt-1 p-2 rounded-lg text-ink-muted hover:bg-surface-alt" aria-label="Voltar"><ChevronLeft className="w-5 h-5" /></Link>
           <div className="min-w-0">
@@ -424,7 +433,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
             )}
           </div>
         )}
-      </div>
+      </div>}
 
       {pmoc && !pmoc.ativo && (
         <div data-aviso-inativo className="bg-surface-alt border border-surface-border text-ink-muted rounded-xl px-4 py-3 text-sm">
@@ -615,12 +624,15 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           </FormSection>
 
           {!somenteLeitura && (
-            <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
-              <button type="button" onClick={() => salvar()} disabled={!!salvando}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold disabled:opacity-60">
-                {salvando === "salvar" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} {novo ? "Criar PMOC" : "Salvar"}
-              </button>
-            </div>
+            // No Novo PMOC em tela cheia, o rodapé fixo dela (com o Cancelar); no plano aberto, embaixo da aba, como era
+            <RodapeTelaCheia fora={
+              <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">{botaoSalvar}</div>
+            }>
+              <div className="flex justify-end gap-2" data-rodape-pmoc="tela-cheia">
+                <SairDaTela aoSairFora={() => router.back()} />
+                {botaoSalvar}
+              </div>
+            </RodapeTelaCheia>
           )}
         </fieldset>
       )}

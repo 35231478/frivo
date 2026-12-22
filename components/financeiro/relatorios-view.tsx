@@ -85,7 +85,7 @@ export function RelatoriosView({ grupos, agendador = false, personalizaveis = []
   const lista = relatoriosFavoritos(grupos, favoritos);
   const podeCriar = !somenteLeitura && personalizaveis.length > 0;
   return (
-    <div className="max-w-5xl mx-auto space-y-4" data-pagina-relatorios>
+    <div className="space-y-4" data-pagina-relatorios>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title">Relatórios</h1>
         <div className="flex flex-wrap items-center gap-2">

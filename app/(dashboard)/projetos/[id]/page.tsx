@@ -52,7 +52,7 @@ export default async function ProjetoPage({ params, searchParams }: { params: Pr
     acima: custoObra.comparacao.acima,
   } : null;
   return (
-    <div className="max-w-6xl mx-auto">
+    <div >
       <ProjetoTela key={`${projeto.id}-${projeto.ativo}`} projeto={projeto} opcoes={opcoes} abaInicial={aba} os={os} resultado={resultado}
         medicoes={medicoes} medicaoInicial={medicao ?? null} temMaterial={temMaterial} custoReal={custoReal}
         comparacao={custoObra?.comparacao ?? null} avisosCusto={avisosCusto} sugestao={sugestao} medicoesAntigas={medicoesAntigas} />

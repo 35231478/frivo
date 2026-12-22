@@ -41,7 +41,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS "orcamento_preco_custo_empresa_id_key" ON "orc
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orcamento_preco_custo_empresa_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orcamento_preco_custo_empresa_id_fkey' AND conrelid = '"orcamento_preco_custo"'::regclass) THEN
     ALTER TABLE "orcamento_preco_custo" ADD CONSTRAINT "orcamento_preco_custo_empresa_id_fkey"
       FOREIGN KEY ("empresa_id") REFERENCES "empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;
