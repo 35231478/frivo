@@ -116,6 +116,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!tecnico) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
 
   const body = await req.json().catch(() => ({}));
+  const ator = { role: guard.session.user!.role, permissoes: guard.session.user!.permissoes as Permissoes };
   const acessoAtivo = body?.acessoAtivo === true;
   const senha: string | undefined = typeof body?.senha === "string" && body.senha.length > 0 ? body.senha : undefined;
   const email = (tecnico.email ?? "").trim();
@@ -125,6 +126,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // e-mail (dono, administrador…) não é o acesso ao app deste colaborador: nunca é inativado por aqui.
   if (!acessoAtivo) {
     if (usuario && usuario.role !== PAPEL_LOGIN_DO_APP) return erroNoCampo("email", MSG_LOGIN_DO_PAINEL, 409);
+    // Decisão de 22/12: login com mais acesso que o de quem pede não se bloqueia nem se reativa por aqui
+    const trava = usuario && await conferirAcessoAoLoginExistente(empresaId, ator, usuario.id);
+    if (trava) return NextResponse.json({ erro: trava }, { status: 403 });
     if (usuario?.ativo) await prisma.usuario.update({ where: { id: usuario.id, role: PAPEL_LOGIN_DO_APP }, data: { ativo: false } });
     // Bloqueado: um convite que ainda estivesse valendo não abre mais
     if (usuario) await encerrarConvitesAbertos(usuario.id, "BLOQUEADO");
@@ -140,12 +144,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   if (usuario) {
-    // SEG-35: definir a senha de um login com acessos além dos seus é entrar com eles (a regra do SEG-02)
-    if (senha) {
-      const u = guard.session.user!;
-      const trava = await conferirAcessoAoLoginExistente(empresaId, { role: u.role, permissoes: u.permissoes as Permissoes }, usuario.id);
-      if (trava) return erroNoCampo("senha", trava, 403);
-    }
+    // SEG-35: definir a senha de um login com acessos além dos seus é entrar com eles (a regra do SEG-02). Decisão de
+    // 22/12: reativar, mesmo sem senha, segue a mesma regra
+    const trava = await conferirAcessoAoLoginExistente(empresaId, ator, usuario.id);
+    if (trava) return senha ? erroNoCampo("senha", trava, 403) : NextResponse.json({ erro: trava }, { status: 403 });
     await prisma.usuario.update({
       where: { id: usuario.id },
       // Senha redefinida pelo gestor: o técnico troca no próximo login (só reativar não muda nada)
@@ -189,6 +191,9 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   if (acao === "cancelar") {
     if (!usuario || usuario.role !== PAPEL_LOGIN_DO_APP) return NextResponse.json({ erro: "Não há convite para cancelar." }, { status: 409 });
+    // Cancelar o convite deixa o login sem acesso: a mesma regra de bloquear
+    const trava = await conferirAcessoAoLoginExistente(empresaId, { role: eu.role, permissoes: eu.permissoes as Permissoes }, usuario.id);
+    if (trava) return NextResponse.json({ erro: trava }, { status: 403 });
     const r = await cancelarConviteLogin(usuario);
     if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
     return NextResponse.json(await estado(email, await usuarioLigado(empresaId, email)));

@@ -310,6 +310,11 @@ export interface RetratoAtividade {
    * medição fora da faixa, última visita). null = módulo desligado ou nada a dizer; ausente = retrato antigo
    */
   antes?: AntesDeComecarRetrato | null;
+  /**
+   * Frivo IA: o "Contar o que foi feito" (módulo ligado e permissão de responder o checklist) e se a OS é do PMOC.
+   * null/ausente = o botão não aparece (módulo desligado, sem permissão ou retrato antigo)
+   */
+  contar?: { pmoc: boolean } | null;
   geradoEm: string;
 }
 

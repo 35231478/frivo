@@ -11,8 +11,10 @@ import { pode } from "@/lib/permissoes";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { semCustoNosItensOs } from "@/lib/os/custo";
 import { liberarDevolvidosAoReabrir } from "@/lib/estoque/separacao-server";
+import { acertarVendaDaOs } from "@/lib/estoque/venda-server";
 import { motivoNaoReabrirCancelada } from "@/lib/os/substituida";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
+import { concluidaTravada, MSG_CONCLUIDA_PEDE_REABRIR } from "@/lib/os/reabrir";
 import { cancelarOs, statusHttp } from "@/lib/acoes-massa/regras";
 import { ehSolicitacaoPendente } from "@/lib/solicitacoes";
 import { prisma } from "@/lib/prisma";
@@ -24,6 +26,7 @@ import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
 import { estagioAutomatico, statusCorresponde } from "@/lib/os/status";
 import { lerPrazoDigitado } from "@/lib/os/prazo-execucao";
 import { lerPrevistoDigitado, PREVISTO_MAXIMO } from "@/lib/os/previsto-executado";
+import { confirmarRetornosDe, reabrirRetornosDe } from "@/lib/retornos/pendencia-server";
 import { travaIniciarOs } from "@/lib/pedido-cliente/server";
 import { diaCivilUTC, ehDiaCivil, instanteBR, partesBR } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
@@ -208,6 +211,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (tipoOsId && (typeof tipoOsId !== "string" || !(await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true } }))))
     return erroNoCampo("tipoOsId", "Tipo de OS inválido.");
 
+  // Decisão de 22/12: a situação de uma OS concluída só muda com "Reabrir OS" (os campos seguem com Editar)
+  const mudaSituacao = (status !== undefined && status !== existente.status) || (body.voltarAutomatico === true && existente.statusManual);
+  if (mudaSituacao && concluidaTravada(existente.status, session.user!.permissoes, session.user!.role))
+    return NextResponse.json({ erro: MSG_CONCLUIDA_PEDE_REABRIR }, { status: 403 });
+
   // Central da OS: "Voltar ao automático" desliga o ajuste manual e recalcula pelos fatos
   if (body.voltarAutomatico === true) {
     if (existente.status === "CANCELADA")
@@ -292,6 +300,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   let atualizado = await prisma.$transaction(async (tx) => {
     const o = await tx.ordemServico.update({ where: { id }, data });
     if (reabrindo) await liberarDevolvidosAoReabrir(tx, id);
+    // QA-38: o orçamento faturado passa a vender sem a OS (cancelada) ou volta a sair por ela (reaberta)
+    if (reabrindo || (status === "CANCELADA" && existente.status !== "CANCELADA")) await acertarVendaDaOs(tx, { empresaId, usuarioId }, id);
+    // O retorno programado que esta OS confirmou volta para a fila com ela cancelada, e fecha de novo com ela reaberta
+    if (reabrindo) await confirmarRetornosDe(tx, empresaId, { osId: id }, session.user!.name ?? "usuário");
+    else if (status === "CANCELADA" && existente.status !== "CANCELADA") await reabrirRetornosDe(tx, empresaId, { osId: id });
     return o;
   });
   // O prazo de atendimento é o do contrato para a prioridade da OS, contado da abertura do chamado:
@@ -390,7 +403,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa." }, { status: 409 });
 
   // Mesma regra da ação em massa (lib/acoes-massa/regras.ts)
-  const r = await cancelarOs(id, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", motivo }, { recusa });
+  const r = await cancelarOs(id, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", motivo, role: session.user!.role, permissoes: session.user!.permissoes }, { recusa });
   if (!r.ok) return NextResponse.json({ erro: r.motivo }, { status: statusHttp(r) });
   return NextResponse.json({ ok: true, status: "CANCELADA" });
 }

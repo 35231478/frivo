@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { adaptadorItau } from "@/lib/bancos/itau";
 import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -164,6 +165,7 @@ export default async function ContasReceberPage({
     boletoLinhaDigitavel: c.boletoLinhaDigitavel,
     boletoCodigoBarras: c.boletoCodigoBarras,
     boletoPixCopiaECola: c.boletoPixCopiaECola,
+    boletoBanco: c.boletoBanco,
     observacao: c.observacao, centroCustoId: c.centroCustoId, contaBancariaId: c.contaBancariaId,
     dataCompetencia: c.dataCompetencia ? c.dataCompetencia.toISOString() : null, codigoReferencia: c.codigoReferencia, nsu: c.nsu,
     previsaoRecebimento: c.previsaoRecebimento ? c.previsaoRecebimento.toISOString() : null,
@@ -189,7 +191,7 @@ export default async function ContasReceberPage({
       categorias={categorias}
       centros={centros}
       contasBancarias={contasBancarias}
-      interAtivo={!!integracao?.ativo}
+      interAtivo={!!integracao?.ativo || await adaptadorItau.ativo(empresaId)}
       remetente={empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave } : undefined}
       contaPadraoId={contaPadraoId}
       resumo={resumo}

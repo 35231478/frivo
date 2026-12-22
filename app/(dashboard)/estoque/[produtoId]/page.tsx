@@ -11,7 +11,7 @@ import { periodoTela } from "@/lib/periodo";
 import { extratoProduto } from "@/lib/estoque/servidor";
 import { custosMedios } from "@/lib/estoque/custo";
 import { formatarNcm, rotuloOrigem } from "@/lib/compras/rotulos";
-import { formatarDelta, formatarQtd, LABEL_ORIGEM, LABEL_TIPO } from "@/lib/estoque/regras";
+import { formatarDelta, formatarQtd, LABEL_ORIGEM_EXTRATO, LABEL_TIPO } from "@/lib/estoque/regras";
 import { LancarEstoque } from "@/components/estoque/lancar-estoque";
 import { BarraExtrato } from "@/components/estoque/estoque-barra";
 import { RecalcularSaldo } from "@/components/estoque/recalcular-saldo";
@@ -123,7 +123,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
         <BarraExtrato
           periodo={periodoTela(periodo)}
           tipos={Object.entries(LABEL_TIPO).map(([value, label]) => ({ value, label }))}
-          origens={Object.entries(LABEL_ORIGEM).map(([value, label]) => ({ value, label }))}
+          origens={Object.entries(LABEL_ORIGEM_EXTRATO).map(([value, label]) => ({ value, label }))}
         />
 
         <div className="card overflow-hidden">
@@ -140,7 +140,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
                 {movimentacoes.map((m) => (
                   <li key={m.id} data-mov={m.id} className="px-4 py-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-ink">{LABEL_TIPO[m.tipo]} <span className="text-xs font-normal text-ink-muted">· {LABEL_ORIGEM[m.origem]}</span></span>
+                      <span className="text-sm font-semibold text-ink">{LABEL_TIPO[m.tipo]} <span className="text-xs font-normal text-ink-muted">· {LABEL_ORIGEM_EXTRATO[m.origem]}</span></span>
                       <span className={cn("font-semibold tabular-nums", m.quantidade < 0 ? "text-atrasado" : "text-success-700")}>{formatarDelta(m.quantidade)}</span>
                     </div>
                     <p className="text-xs text-ink-muted mt-0.5">{dataHora(m.data)} · {m.usuario ?? "—"} · saldo <strong className={cn(m.saldoApos < 0 && "text-atrasado")}>{formatarQtd(m.saldoApos)}</strong></p>
@@ -168,7 +168,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
                     celulas: {
                       data: <span className={cn(PLANILHA.data, "text-ink-muted")}>{dataHora(m.data)}</span>,
                       tipo: <span className="font-medium text-ink">{LABEL_TIPO[m.tipo]}</span>,
-                      origem: <span className="text-ink-muted">{LABEL_ORIGEM[m.origem]}</span>,
+                      origem: <span className="text-ink-muted">{LABEL_ORIGEM_EXTRATO[m.origem]}</span>,
                       quantidade: <span className={cn(PLANILHA.numero, "font-semibold", m.quantidade < 0 ? "text-atrasado" : "text-success-700")} data-quantidade>{formatarDelta(m.quantidade)}</span>,
                       saldo: <span className={cn(PLANILHA.numero, m.saldoApos < 0 ? "text-atrasado font-semibold" : "text-ink")} data-saldo-apos>{formatarQtd(m.saldoApos)}</span>,
                       custo: <span className={cn(PLANILHA.numero, "text-ink-muted")}>{m.custoUnitario != null ? moeda(m.custoUnitario) : "—"}</span>,

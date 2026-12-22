@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Percent, Plus, Search, Trash2 } from "lucide-react";
+import { Check, FileText, Percent, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,6 +19,9 @@ import { CADASTROS } from "@/lib/cadastros/registro";
 import { DesfazerReajuste, ModalReajuste, type LoteResumo } from "@/components/cadastros/editores/reajuste-tabela";
 import { ClientesDaTabela } from "@/components/cadastros/editores/clientes-da-tabela";
 import { assinaturaClientes, type ClienteDaTabela } from "@/lib/precos/clientes-tabela";
+import { ContratosDaTabela } from "@/components/cadastros/editores/contratos-da-tabela";
+import type { ContratoDaTabela } from "@/lib/precos/contratos-tabela";
+import { RegraVigenciaTabela, REGRA_VAZIA, assinaturaRegra, camposRegraVigencia, erroRegraVigencia, regraVigenciaDoItem, type RegraVigenciaEdit } from "@/components/cadastros/editores/regra-vigencia-tabela";
 
 interface CatalogoItem { id: string; nome: string; valorPadrao: number; kind: "SERVICO" | "PRODUTO"; codigo?: string | number | null }
 interface ItemEdit {
@@ -57,6 +60,9 @@ function paraEdicao(itens: unknown): ItemEdit[] {
  * Grava pela rota genérica; o valor final de cada item é recalculado no servidor. Não há mais "bloquear preço"
  * aqui: o preço que vem da tabela fica SEMPRE travado no orçamento e na OS, e quem pode mudar é decidido pela
  * permissão "Alterar preço de tabela" do perfil (lib/precos/trava-tabela).
+ *
+ * Frente F (item 1): regra automática (% sobre o catálogo para os itens sem linha), vigência, rascunho (a tabela nova
+ * pode ser guardada sem valer: "Salvar rascunho" / "Salvar e ativar") e os contratos da tabela (lib/precos/tabela-vigente).
  */
 export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCadastroProps) {
   const [catalogo, setCatalogo] = useState<CatalogoItem[]>([]);
@@ -94,9 +100,37 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
   const [carregandoClientes, setCarregandoClientes] = useState(false);
   const mudouClientes = clientesOk && assinaturaClientes(clientes) !== clientesCarregados;
 
+  // Frente F (item 1): regra automática, vigência, rascunho e os contratos da tabela (gravados junto, como os clientes;
+  // ver pede ver contratos, mudar pede editar a tabela e editar contratos)
+  const [regra, setRegra] = useState<RegraVigenciaEdit>(REGRA_VAZIA);
+  const emRascunho = !item || item.rascunho === true;
+  const podeVerContratos = pode("contratos", "visualizar");
+  const podeEditarContratos = podeVerContratos && podeEditarTabela && pode("contratos", "editar");
+  const [contratos, setContratos] = useState<ContratoDaTabela[]>([]);
+  const [contratosCarregados, setContratosCarregados] = useState("");
+  const [contratosOk, setContratosOk] = useState(false);
+  const [carregandoContratos, setCarregandoContratos] = useState(false);
+  const mudouContratos = contratosOk && assinaturaClientes(contratos) !== contratosCarregados;
+  const mudouRegra = assinaturaRegra(regra) !== assinaturaRegra(regraVigenciaDoItem(item));
+
   // PJ4.2 (decisão 16): fechar com mudança não salva (nome, descrição, os preços ou os clientes) pergunta antes
-  const mudouCabecalho = nome !== (item?.nome ?? "") || descricao !== ((item?.descricao as string | null) ?? "");
-  const fechar = useFecharComPergunta(aberto && (sujo || mudouCabecalho || mudouClientes), onFechar);
+  const mudouCabecalho = nome !== (item?.nome ?? "") || descricao !== ((item?.descricao as string | null) ?? "") || mudouRegra;
+  const mudouAlgo = sujo || mudouCabecalho || mudouClientes || mudouContratos;
+  const fechar = useFecharComPergunta(aberto && mudouAlgo, onFechar);
+
+  useEffect(() => {
+    if (!aberto) return;
+    setContratos([]); setContratosCarregados(""); setContratosOk(!item);
+    if (!item || !podeVerContratos) return;
+    let cancelado = false;
+    setCarregandoContratos(true);
+    fetch(`/api/cadastros/tabelas-preco/${item.id}/contratos`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => { if (cancelado) return; const cs: ContratoDaTabela[] = Array.isArray(d?.contratos) ? d.contratos : []; setContratos(cs); setContratosCarregados(assinaturaClientes(cs)); setContratosOk(true); })
+      .catch(() => { if (!cancelado) setErro("Não foi possível carregar os contratos da tabela."); })
+      .finally(() => { if (!cancelado) setCarregandoContratos(false); });
+    return () => { cancelado = true; };
+  }, [aberto, item, podeVerContratos]);
 
   useEffect(() => {
     if (!aberto) return;
@@ -115,7 +149,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
   useEffect(() => {
     if (!aberto) return;
     setErro("");
-    setNome(item?.nome ?? ""); setDescricao((item?.descricao as string | null) ?? "");
+    setNome(item?.nome ?? ""); setDescricao((item?.descricao as string | null) ?? ""); setRegra(regraVigenciaDoItem(item));
     setItens([]); setItensOk(!item); setSelReajuste(new Set()); setUltimoLote(null); setCarregados(assinatura([])); setRecarga(0);
   }, [aberto, item]);
 
@@ -168,14 +202,18 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
   }
   const patch = (id: string, p: Partial<ItemEdit>) => setItens((arr) => arr.map((i) => (i._id === id ? { ...i, ...p } : i)));
 
-  async function salvar() {
+  /** `rascunho`: true = guarda sem valer; false = publica; undefined = não mexe (tabela já publicada) */
+  async function salvar(rascunho?: boolean) {
     if (!nome.trim()) { setErro("Informe o nome da tabela."); return; }
+    const erroRegra = erroRegraVigencia(regra);
+    if (erroRegra) { setErro(erroRegra); return; }
     if (!itensOk) { setErro("Os itens da tabela não carregaram: feche e abra de novo antes de salvar."); return; }
     setSalvando(true); setErro("");
     // `criada`: a tabela nova já foi gravada numa tentativa em que os clientes falharam; salvar de novo edita ela
     const r = await salvarCadastro("tabelas-preco", item?.id ?? criada, {
       // precosBloqueados/bloqueado vão sempre falsos: a trava agora é a regra do sistema + a permissão do perfil
       nome: nome.trim(), descricao: descricao.trim() || null, precosBloqueados: false,
+      ...camposRegraVigencia(regra), ...(rascunho !== undefined && { rascunho }),
       itens: itens.map((i) => ({
         servicoId: i.kind === "SERVICO" ? i.catalogoId : null,
         produtoId: i.kind === "PRODUTO" ? i.catalogoId : null,
@@ -196,29 +234,49 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
       }).then(async (x) => ({ ok: x.ok, d: await x.json().catch(() => null) })).catch(() => ({ ok: false, d: null }));
       if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os clientes não: ${rc.d?.erro ?? "erro de conexão"}. Salve de novo.`); return; }
     }
+    if (podeEditarContratos && contratosOk && (mudouContratos || (!item && contratos.length))) {
+      const tabelaId = (r.item as { id: string }).id;
+      if (!item) setCriada(tabelaId);
+      const rc = await fetch(`/api/cadastros/tabelas-preco/${tabelaId}/contratos`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoIds: contratos.map((c) => c.id) }),
+      }).then(async (x) => ({ ok: x.ok, d: await x.json().catch(() => null) })).catch(() => ({ ok: false, d: null }));
+      if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os contratos não: ${rc.d?.erro ?? "erro de conexão"}. Salve de novo.`); return; }
+    }
     setSalvando(false);
     onSalvo(r.item);
   }
 
   return (
     <Drawer
-      aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={sujo || mudouCabecalho || mudouClientes}
+      aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={mudouAlgo}
       titulo={item ? `Editar ${item.nome}` : "Nova tabela de preços"}
       largura="w-full sm:w-[62vw] sm:min-w-[560px] sm:max-w-[940px]"
       rodape={<>
-        <Button type="button" variant="secondary" onClick={() => void fechar()} data-cancelar-gaveta>Cancelar</Button>
-        <Button type="button" loading={salvando} disabled={carregando} onClick={salvar}><Check className="w-4 h-4" /> {item ? "Salvar" : "Criar"}</Button>
+        {/* No celular, com os dois botões do rascunho, o Cancelar fica no X do topo (os três não cabem numa linha) */}
+        <Button type="button" variant="secondary" onClick={() => void fechar()} className={emRascunho ? "hidden sm:inline-flex" : undefined} data-cancelar-gaveta>Cancelar</Button>
+        {emRascunho ? (<>
+          <Button type="button" variant="secondary" loading={salvando} disabled={carregando} onClick={() => void salvar(true)} className="whitespace-nowrap" data-salvar-rascunho><FileText className="w-4 h-4 hidden sm:block" /> Salvar rascunho</Button>
+          <Button type="button" loading={salvando} disabled={carregando} onClick={() => void salvar(false)} className="whitespace-nowrap" data-publicar-tabela><Check className="w-4 h-4 hidden sm:block" /> Salvar e ativar</Button>
+        </>) : (
+          <Button type="button" loading={salvando} disabled={carregando} onClick={() => void salvar()}><Check className="w-4 h-4" /> Salvar</Button>
+        )}
       </>}
     >
       <div className="space-y-4">
         {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
+        {item && item.rascunho === true && item.ativo !== false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2" data-aviso-rascunho>Rascunho: a tabela ainda não vale para os clientes e contratos ligados. Ative quando estiver pronta.</p>}
         {item && item.ativo === false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2">Tabela inativa: os clientes ligados a ela usam os preços do catálogo até ela ser reativada.</p>}
 
         <FormField label="Nome" required><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Contrato, Belma" maxLength={120} /></FormField>
         <FormField label="Descrição"><Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={2} /></FormField>
 
+        <RegraVigenciaTabela valor={regra} onMudar={setRegra} />
+
         {podeVerClientes && (
           <ClientesDaTabela tabelaId={item?.id ?? criada} clientes={clientes} onMudar={setClientes} podeEditar={podeEditarClientes && clientesOk} carregando={carregandoClientes} />
+        )}
+        {podeVerContratos && (
+          <ContratosDaTabela tabelaId={item?.id ?? criada} contratos={contratos} onMudar={setContratos} podeEditar={podeEditarContratos && contratosOk} carregando={carregandoContratos} />
         )}
 
         <div>
@@ -238,7 +296,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
 
           <div className="space-y-2 mt-3">
             {carregando && <p className="text-sm text-ink-subtle text-center py-4">Carregando itens…</p>}
-            {!carregando && itens.length === 0 && <p className="text-sm text-ink-subtle text-center py-4 italic">Nenhum item. Busque um serviço ou produto acima.</p>}
+            {!carregando && itens.length === 0 && <p className="text-sm text-ink-subtle text-center py-4 italic">{camposRegraVigencia(regra).regraPercentual != null ? "Nenhum item com preço próprio: vale a regra automática para todo o catálogo." : "Nenhum item. Pesquise um serviço ou produto acima."}</p>}
             {itens.map((it) => {
               const valorFinal = calcularValorFinalTabela(it.tipoPreco, it.valorFixo === "" ? 0 : Number(it.valorFixo), it.descontoPercent === "" ? 0 : Number(it.descontoPercent), it.valorPadrao);
               return (

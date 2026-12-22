@@ -6,6 +6,7 @@ import { arquivoBaixas, tabelaBaixas } from "@/lib/financeiro/baixas";
 import { baixasDaEmpresa, ladosDasBaixas } from "@/lib/financeiro/baixas-server";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
  * Exportar da Análise de pagamentos e recebimentos (lib/financeiro/baixas.ts): o total de cada conta e as baixas, em
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const agora = new Date();
   const [b, empresa] = await Promise.all([
-    baixasDaEmpresa(u.empresaId, sp, lados, agora),
+    baixasDaEmpresa(u.empresaId, sp, lados, agora, undefined, semFolhaPara(u)),
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
   ]);
   const tabela = tabelaBaixas(b, { rotuloPeriodo: b.periodo.rotulo, arquivo: arquivoBaixas(b.lado, b.periodo.dias, b.periodo.mes), nomeConta: b.nomeConta });

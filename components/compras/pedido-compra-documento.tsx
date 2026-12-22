@@ -1,8 +1,9 @@
-import { TimbreEmpresa } from "@/components/documento/timbre-empresa";
+import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { cn, formatarCpfCnpj, formatarData, formatarTelefone } from "@/lib/utils";
 import { quantidadesAlinhadas, type EmpresaTimbre } from "@/lib/orcamentos/proposta";
 import type { Origem } from "@/lib/compras/pedido";
 import { rotuloDaOs } from "@/lib/os/aceite";
+import { rotuloDocumento } from "@/lib/documento";
 
 export interface DadosDocumentoPedido {
   numero: string;
@@ -31,7 +32,7 @@ export function PedidoCompraDocumento({ pedido, empresa }: { pedido: DadosDocume
   const { origem } = pedido;
   const origemTxt = origem.os
     ? `${rotuloDaOs(origem.os.numero)}${origem.orcamento ? ` (orçamento ${origem.orcamento.codigo})` : ""}`
-    : origem.orcamento ? `Orçamento ${origem.orcamento.codigo}` : origem.obra ? `Obra ${origem.obra.numero}` : `Avulso${pedido.motivo ? ` — ${pedido.motivo}` : ""}`;
+    : origem.orcamento ? `Orçamento ${origem.orcamento.codigo}` : origem.obra ? `Obra ${origem.obra.numero}` : pedido.motivo?.trim() || null;
   const f = pedido.fornecedor;
   const contatoResposta = [
     pedido.comprador?.email || empresa.email,
@@ -40,12 +41,7 @@ export function PedidoCompraDocumento({ pedido, empresa }: { pedido: DadosDocume
 
   return (
     <div className="bg-white text-ink print:text-[12px]" data-documento-pedido-compra>
-      <TimbreEmpresa empresa={empresa}>
-        <div className="sm:text-right shrink-0" data-numero-pedido>
-          <p className="text-xs uppercase tracking-wider text-ink-muted">Pedido de Compra Nº</p>
-          <p className="font-mono text-2xl font-bold text-primary-600 tabular-nums">{pedido.numero}</p>
-        </div>
-      </TimbreEmpresa>
+      <CabecalhoDocumento empresa={empresa} rotulo="Pedido de compra" numero={pedido.numero} titulo="Pedido de compra" emitidoEm={pedido.emitidoEm} atributosNumero={{ "data-numero-pedido": true }} />
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-5 py-5 border-b border-surface-border break-inside-avoid">
         <div className="md:col-span-2 min-w-0" data-para-fornecedor>
@@ -53,7 +49,7 @@ export function PedidoCompraDocumento({ pedido, empresa }: { pedido: DadosDocume
           {f ? (
             <>
               <p className="text-base font-bold text-ink">{f.nome}</p>
-              {f.documento && <p className="text-xs text-ink-muted">CNPJ/CPF {formatarCpfCnpj(f.documento)}</p>}
+              {f.documento && <p className="text-xs text-ink-muted">{rotuloDocumento(f.documento)} {formatarCpfCnpj(f.documento)}</p>}
               {(f.telefone || f.email) && <p className="text-xs text-ink-muted [overflow-wrap:anywhere]">{[f.telefone ? formatarTelefone(f.telefone) : null, f.email].filter(Boolean).join(" · ")}</p>}
             </>
           ) : (
@@ -61,9 +57,8 @@ export function PedidoCompraDocumento({ pedido, empresa }: { pedido: DadosDocume
           )}
         </div>
         <dl className="text-sm space-y-1" data-dados-documento>
-          <div className="flex justify-between md:justify-start gap-2"><dt className="text-ink-muted">Emissão:</dt><dd className="font-medium">{formatarData(pedido.emitidoEm)}</dd></div>
-          <div className="flex justify-between md:justify-start gap-2"><dt className="text-ink-muted">Necessário até:</dt><dd className="font-medium" data-prazo-documento>{pedido.prazoNecessario ? formatarData(pedido.prazoNecessario) : "—"}</dd></div>
-          <div className="flex justify-between md:justify-start gap-2"><dt className="text-ink-muted">Origem:</dt><dd className="font-medium text-right md:text-left" data-origem-documento>{origemTxt}</dd></div>
+          {pedido.prazoNecessario && <div className="flex justify-between md:justify-start gap-2"><dt className="text-ink-muted">Necessário até:</dt><dd className="font-medium" data-prazo-documento>{formatarData(pedido.prazoNecessario)}</dd></div>}
+          {origemTxt && <div className="flex justify-between md:justify-start gap-2"><dt className="text-ink-muted">Referente a:</dt><dd className="font-medium text-right md:text-left" data-origem-documento>{origemTxt}</dd></div>}
         </dl>
       </section>
 
@@ -76,9 +71,9 @@ export function PedidoCompraDocumento({ pedido, empresa }: { pedido: DadosDocume
                 <th scope="col" className={cn(th, "text-right w-8")}>#</th>
                 <th scope="col" className={cn(th, "text-left")}>Produto / descrição</th>
                 <th scope="col" className={cn(th, "text-right w-16")}>Qtd</th>
-                <th scope="col" className={cn(th, "text-left w-12")}>Un.</th>
-                <th scope="col" className={cn(th, "text-left w-28")} data-coluna-fornecedor>Preço unit. (R$)</th>
-                <th scope="col" className={cn(th, "hidden sm:table-cell text-left w-28")} data-coluna-fornecedor>Prazo entrega</th>
+                <th scope="col" className={cn(th, "text-left w-16")}>Unidade</th>
+                <th scope="col" className={cn(th, "text-left w-28")} data-coluna-fornecedor>Preço unitário (R$)</th>
+                <th scope="col" className={cn(th, "hidden sm:table-cell text-left w-28")} data-coluna-fornecedor>Prazo de entrega</th>
               </tr>
             </thead>
             <tbody>
@@ -117,11 +112,12 @@ export function PedidoCompraDocumento({ pedido, empresa }: { pedido: DadosDocume
       )}
 
       <p className="pt-4 text-xs text-ink-muted break-inside-avoid" data-responder-para>
-        Por favor, responda com o preço unitário, a validade da proposta e o prazo de entrega de cada item
+        Responder com o preço unitário, a validade da proposta e o prazo de entrega de cada item
         {pedido.comprador ? <> — aos cuidados de <strong className="text-ink">{pedido.comprador.nome}</strong></> : null}
         {/* Para onde responder: o contato de quem comprou; sem ele, o da empresa */}
         {contatoResposta && <>, pelo <span className="text-ink" data-contato-resposta>{contatoResposta}</span></>}.
       </p>
+      <RodapeDocumento empresa={empresa}>Pedido de compra Nº {pedido.numero}</RodapeDocumento>
     </div>
   );
 }

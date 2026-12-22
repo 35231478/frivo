@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { arred } from "@/lib/estoque/regras";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 /**
  * Conversão de unidade da nota de compra e preço de venda por margem. Puro (tela e servidor).
@@ -104,10 +105,7 @@ export const precoVendaSchema = z.discriminatedUnion("modo", [
 ]);
 export type PrecoVendaInput = z.infer<typeof precoVendaSchema>;
 
-/** Número digitado ("1.360,00", "13,6" ou "13.6") → number; vazio ou inválido = null */
+/** Número digitado ("1.360,00", "1.360", "13,6" ou "13.6") → number; vazio ou inválido = null */
 export function lerNumero(v: string): number | null {
-  const t = v.trim();
-  if (!t) return null;
-  const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
-  return Number.isFinite(n) ? n : null;
+  return numeroDigitado(v);
 }

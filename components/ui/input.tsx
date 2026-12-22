@@ -17,7 +17,7 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ className, error: errorProp, valido, caixa, onBlur, ...props }, ref) => {
+  ({ className, error: errorProp, valido, caixa, onBlur, onFocus, onWheel, ...props }, ref) => {
     // Dentro de um FormField com erro: borda vermelha + aria-invalid + aria-describedby (o explícito ganha)
     const { error, ...aria } = propsDoCampo(useCampo(), { error: errorProp, "aria-invalid": props["aria-invalid"], "aria-describedby": props["aria-describedby"] });
     const aoSair = (e: FocusEvent<HTMLInputElement>) => {
@@ -34,12 +34,22 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       }
       onBlur?.(e);
     };
+    // Campo de número ou de valor: ao entrar, o valor fica selecionado (digitar troca o valor inteiro, como no Conta
+    // Azul), e a rodinha do mouse sobre ele não muda o número sem querer
+    const deNumero = props.type === "number" || props.inputMode === "decimal" || props.inputMode === "numeric";
+    const aoEntrar = (e: FocusEvent<HTMLInputElement>) => {
+      const el = e.currentTarget;
+      if (deNumero && el.value && !props.readOnly) requestAnimationFrame(() => { if (document.activeElement === el) el.select(); });
+      onFocus?.(e);
+    };
     return (
       <input
         ref={ref}
         {...props}
         {...aria}
         onBlur={aoSair}
+        onFocus={aoEntrar}
+        onWheel={(e) => { if (props.type === "number" && document.activeElement === e.currentTarget) e.currentTarget.blur(); onWheel?.(e); }}
         className={cn(
           "w-full bg-white border rounded-lg px-3 py-2.5 text-sm text-ink transition-colors",
           "focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15",

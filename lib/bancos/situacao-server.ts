@@ -50,16 +50,18 @@ export function situacaoDoItau(reg: {
   ativo: boolean; clientId: string | null; clientSecret: string | null; certificado: string | null; chavePrivada: string | null;
   agencia: string | null; conta: string | null; carteira: string | null; ultimoErro: string | null;
 } | null, emite: boolean, agora: Date = new Date()): SituacaoBanco {
-  if (!reg) return situacaoDoBanco({ configurada: false, ativo: false, faltas: [], ultimoErro: null, certificado: null, emite });
+  // Desligado até a credencial existir: sem nada salvo, o cartão diz o que espera
+  const aguardando = (s: SituacaoBanco): SituacaoBanco => (s.motivo === "Não configurado" ? { ...s, motivo: "Desligado até a credencial do Itaú ser informada" } : s);
+  if (!reg) return aguardando(situacaoDoBanco({ configurada: false, ativo: false, faltas: [], ultimoErro: null, certificado: null, emite }));
   const configurada = !!(reg.clientId || reg.clientSecret || reg.certificado || reg.chavePrivada || reg.agencia || reg.conta);
-  return situacaoDoBanco({
+  return aguardando(situacaoDoBanco({
     configurada,
     ativo: reg.ativo,
     faltas: faltasDoItau({ clientId: reg.clientId, temSecret: !!reg.clientSecret, temCertificado: !!reg.certificado, temChave: !!reg.chavePrivada, agencia: reg.agencia, conta: reg.conta, carteira: reg.carteira }),
     ultimoErro: reg.ultimoErro,
     certificado: certificadoDe(reg.certificado, agora),
     emite,
-  });
+  }));
 }
 
 export async function cartoesDosBancos(empresaId: string, agora: Date = new Date()): Promise<CartaoBanco[]> {
