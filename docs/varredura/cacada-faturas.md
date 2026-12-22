@@ -8,7 +8,11 @@ Ficaram de fora, porque o #1318 (sessão "Fluxos ponta a ponta") já corrige:
 - "Cancelar fatura" com boleto emitido na conta direta, ou com a fatura paga;
 - "Informar recebimento" deixando a fatura paga com conta em aberto.
 
-Os outros pontos da mesma ação foram passados àquela sessão: a permissão de Contas a receber, a conta bancária e a data.
+Os outros pontos da mesma ação foram passados àquela sessão:
+- a conta bancária obrigatória e a data como dia civil: corrigidas no #1339 (FX-20);
+- a permissão de Contas a receber: **D-xx, decisão do Edione.**
+  - Hoje basta Faturas › Medições para "Informar recebimento", e isso dá baixa no Contas a receber.
+  - Recomendação, seguindo o Conta Azul (quem baixa recebimento precisa do acesso ao contas a receber): exigir também Contas a receber.
 
 ## Corrigidos
 
