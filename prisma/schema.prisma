@@ -682,6 +682,9 @@ model Empresa {
   osMarcadorVinculos      OsMarcadorVinculo[]
   orcamentoMarcadores     OrcamentoMarcadorVinculo[]
   classificacoesAtividade ClassificacaoAtividade[]
+  formulariosVinculos     FormularioVinculo[]
+  formulariosHistorico    FormularioHistorico[]
+  formulariosPreenchimentos FormularioPreenchimento[]
   @@map("empresas")
 }
 
@@ -1431,6 +1434,9 @@ model Usuario {
   conciliacoesDesfeitas   Conciliacao[]            @relation("ConciliacaoDesfeitaPor")
   conciliacaoPreferencias ConciliacaoPreferencia[] @relation("ConciliacaoPreferenciaPor")
   conciliacaoAutomacoesCriadas ConciliacaoAutomacao[] @relation("ConciliacaoAutomacaoCriadaPor")
+  formulariosHistorico      FormularioHistorico[]
+  formulariosPreenchidos    FormularioPreenchimento[] @relation("FormularioPreenchidoPor")
+  formulariosRespostas      FormularioResposta[]
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
   /// OS igual ao Field, parte 2: as atividades que este usuário arquivou
@@ -2168,6 +2174,7 @@ model Equipamento {
   alteracoesCadastro    EquipamentoAlteracao[]
   /// Retorno programado: as próximas manutenções combinadas que incluem este equipamento
   retornosProgramados   RetornoProgramadoEquipamento[]
+  formulariosPreenchimentos FormularioPreenchimento[]
 
   @@index([empresaId, ativo])
   @@index([unidadeId])
@@ -2616,6 +2623,7 @@ model TipoEquipamentoCustom {
   atividadesModelo AtividadeChecklistModelo[]
 
   pmocCronogramas PmocCronograma[]
+  formulariosVinculos FormularioVinculo[]
 
   @@map("tipos_equipamento_custom")
 }
@@ -2996,6 +3004,7 @@ model TipoOs {
 
   /// Retorno programado: o serviço combinado para a próxima manutenção
   retornosProgramados RetornoProgramado[]
+  formulariosVinculos FormularioVinculo[]
 
   @@map("tipos_os")
 }
@@ -3005,13 +3014,22 @@ model TipoOs {
 // ─────────────────────────────────────────────
 
 model FormularioTemplate {
-  id        String   @id @default(cuid())
-  empresaId String   @map("empresa_id")
-  nome      String
-  descricao String?
-  tipoOsId  String?  @map("tipo_os_id")
-  ativo     Boolean  @default(true)
-  criadoEm  DateTime @default(now()) @map("criado_em")
+  id           String                 @id @default(cuid())
+  empresaId    String                 @map("empresa_id")
+  nome         String
+  descricao    String?
+  tipoOsId     String?                @map("tipo_os_id")
+  ativo        Boolean                @default(true)
+  criadoEm     DateTime               @default(now()) @map("criado_em")
+  /// Modelo único (22/12): Público sai no relatório do cliente; Interno fica só na gestão
+  visibilidade VisibilidadeFormulario @default(PUBLICO)
+  /// "Formulário avaliado": cada resposta gera pontuação e o colaborador entra no ranking
+  avaliado     Boolean                @default(false)
+  /// Arquivado: some da lista e do preenchimento novo; as respostas antigas continuam
+  arquivadoEm  DateTime?              @map("arquivado_em")
+  atualizadoEm DateTime               @default(now()) @updatedAt @map("atualizado_em")
+  /// De onde veio quando copiado de uma estrutura antiga (ex.: "checklist_modelo:<id>"); nulo = criado no editor
+  origemLegado String?                @map("origem_legado")
 
   empresa              Empresa                         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   tipoOs               TipoOs?                         @relation(fields: [tipoOsId], references: [id])
@@ -3019,7 +3037,11 @@ model FormularioTemplate {
   respostas            AtividadeResposta[]
   formTypeMappings     FormTypeMapping[]
   respostasEquipamento RespostaFormularioEquipamento[]
+  vinculos             FormularioVinculo[]
+  historico            FormularioHistorico[]
+  preenchimentos       FormularioPreenchimento[]
 
+  @@unique([empresaId, origemLegado])
   @@map("formulario_templates")
 }
 
@@ -3028,10 +3050,39 @@ enum TipoCampo {
   TEXTO_LONGO
   NUMERO
   SIM_NAO
+  /// Múltipla seleção (marca várias)
   MULTIPLA_ESCOLHA
   DATA
+  /// Imagem (uma)
   FOTO
   ASSINATURA
+  // Modelo único (22/12): os tipos do Field que faltavam
+  SELECAO_UNICA
+  LISTA
+  HORA
+  MULTIPLAS_IMAGENS
+  TELEFONE
+  MOEDA
+  EMAIL
+  DOCUMENTO
+  // Modelo único (22/12): os tipos do checklist de equipamento
+  OK_ATENCAO_NA
+  MEDICAO
+}
+
+enum VisibilidadeFormulario {
+  PUBLICO
+  INTERNO
+}
+
+enum OperadorCondicaoFormulario {
+  IGUAL
+  DIFERENTE
+}
+
+enum AlvoVinculoFormulario {
+  TIPO_OS
+  TIPO_EQUIPAMENTO
 }
 
 model FormularioCampo {
@@ -3046,12 +3097,148 @@ model FormularioCampo {
   ativo        Boolean   @default(true)
   /// OS igual ao Field (parte 3): os pontos de cada opção da escolha ({ "Opção": n }); nulo = sem pontos
   pontos       Json?
+  /// Modelo único (22/12): texto de ajuda da pergunta
+  descricao    String?   @db.Text
+  /// Ajustes do tipo: { unidade, grandeza, min, max, pedirFoto, pedirObservacao } (medição, número, checklist)
+  config       Json?
+  /// De onde veio quando copiado (ex.: "checklist_tipo_item:<id>"); nulo = criado no editor
+  origemLegado String?   @map("origem_legado")
 
   formulario           FormularioTemplate              @relation(fields: [formularioId], references: [id], onDelete: Cascade)
   respostas            AtividadeResposta[]
   respostasEquipamento RespostaFormularioEquipamento[]
+  condicoes            FormularioCondicao[]            @relation("CondicaoDaPergunta")
+  condicoesOrigem      FormularioCondicao[]            @relation("CondicaoOrigem")
+  respostasUnicas      FormularioResposta[]
 
+  @@unique([formularioId, origemLegado])
   @@map("formulario_campos")
+}
+
+/// Modelo único (22/12): a pergunta só aparece quando outra pergunta tem (ou não tem) a resposta indicada.
+/// Várias condições na mesma pergunta valem juntas (todas precisam ser verdadeiras).
+model FormularioCondicao {
+  id            String                     @id @default(cuid())
+  campoId       String                     @map("campo_id")
+  campoOrigemId String                     @map("campo_origem_id")
+  operador      OperadorCondicaoFormulario @default(IGUAL)
+  valor         String
+  criadoEm      DateTime                   @default(now()) @map("criado_em")
+
+  campo       FormularioCampo @relation("CondicaoDaPergunta", fields: [campoId], references: [id], onDelete: Cascade)
+  campoOrigem FormularioCampo @relation("CondicaoOrigem", fields: [campoOrigemId], references: [id], onDelete: Cascade)
+
+  @@index([campoId])
+  @@map("formulario_condicoes")
+}
+
+/// Modelo único (22/12): quando o formulário aparece. Por tipo de OS (formulário da atividade) ou por tipo de
+/// equipamento com o tipo de OS (formulário de cada equipamento daquele tipo). Por ambiente vem depois, com o
+/// cadastro de ambientes.
+model FormularioVinculo {
+  id                  String                @id @default(cuid())
+  empresaId           String                @map("empresa_id")
+  formularioId        String                @map("formulario_id")
+  alvo                AlvoVinculoFormulario
+  tipoOsId            String?               @map("tipo_os_id")
+  tipoEquipamentoId   String?               @map("tipo_equipamento_id")
+  obrigatorioConcluir Boolean               @default(false) @map("obrigatorio_concluir")
+  obrigatorioImpedir  Boolean               @default(false) @map("obrigatorio_impedir")
+  criadoEm            DateTime              @default(now()) @map("criado_em")
+  atualizadoEm        DateTime              @default(now()) @updatedAt @map("atualizado_em")
+
+  empresa         Empresa                @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  formulario      FormularioTemplate     @relation(fields: [formularioId], references: [id], onDelete: Cascade)
+  tipoOs          TipoOs?                @relation(fields: [tipoOsId], references: [id], onDelete: Cascade)
+  tipoEquipamento TipoEquipamentoCustom? @relation(fields: [tipoEquipamentoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, alvo])
+  @@index([formularioId])
+  @@map("formulario_vinculos")
+}
+
+/// Modelo único (22/12): cada alteração do formulário, com antes e depois (aba Histórico).
+model FormularioHistorico {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  formularioId String   @map("formulario_id")
+  usuarioId    String?  @map("usuario_id")
+  /// O que mudou: "nome", "visibilidade", "pergunta_incluida", "vinculo_excluido"...
+  acao         String
+  descricao    String
+  antes        Json?
+  depois       Json?
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  formulario FormularioTemplate @relation(fields: [formularioId], references: [id], onDelete: Cascade)
+  usuario    Usuario?           @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([formularioId, criadoEm])
+  @@map("formulario_historico")
+}
+
+/// Modelo único (22/12): um formulário preenchido num contexto: a atividade (equipamentoId nulo), um equipamento
+/// na atividade, ou um veículo (checklist de veículo). É o "card" da aba Formulários da OS.
+model FormularioPreenchimento {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  formularioId    String    @map("formulario_id")
+  atividadeId     String?   @map("atividade_id")
+  equipamentoId   String?   @map("equipamento_id")
+  veiculoId       String?   @map("veiculo_id")
+  preenchidoPorId String?   @map("preenchido_por_id")
+  /// Pontuação somada quando o formulário é avaliado
+  pontuacao       Decimal?  @db.Decimal(10, 2)
+  concluidoEm     DateTime? @map("concluido_em")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @default(now()) @updatedAt @map("atualizado_em")
+  /// De onde veio quando copiado (ex.: "checklist_preenchido:<id>", "checklist_atividade:<atividade>:<equipamento>")
+  origemLegado    String?   @map("origem_legado")
+
+  empresa       Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  formulario    FormularioTemplate   @relation(fields: [formularioId], references: [id])
+  atividade     AtividadeOs?         @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
+  equipamento   Equipamento?         @relation(fields: [equipamentoId], references: [id], onDelete: Cascade)
+  veiculo       Veiculo?             @relation(fields: [veiculoId], references: [id], onDelete: Cascade)
+  preenchidoPor Usuario?             @relation("FormularioPreenchidoPor", fields: [preenchidoPorId], references: [id], onDelete: SetNull)
+  respostas     FormularioResposta[]
+
+  @@unique([empresaId, origemLegado])
+  @@index([empresaId, atividadeId])
+  @@index([formularioId])
+  @@index([veiculoId])
+  @@map("formulario_preenchimentos")
+}
+
+/// Modelo único (22/12): a resposta de uma pergunta num preenchimento.
+model FormularioResposta {
+  id              String    @id @default(cuid())
+  preenchimentoId String    @map("preenchimento_id")
+  campoId         String    @map("campo_id")
+  /// A resposta como texto (opção escolhida, texto, data ISO, hora, "OK"/"ATENCAO"/"NAO_SE_APLICA"...)
+  valor           String?   @db.Text
+  /// Número, moeda e medição
+  valorNumero     Decimal?  @map("valor_numero") @db.Decimal(14, 4)
+  /// Fotos, assinatura e documentos: [{ url, nome? }]
+  arquivos        Json?
+  observacao      String?   @db.Text
+  foraDaFaixa     Boolean   @default(false) @map("fora_da_faixa")
+  /// O texto da pergunta quando foi respondida (a pergunta pode mudar depois)
+  textoPergunta   String?   @map("texto_pergunta") @db.Text
+  respondidoPorId String?   @map("respondido_por_id")
+  respondidoEm    DateTime? @map("respondido_em")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @default(now()) @updatedAt @map("atualizado_em")
+  origemLegado    String?   @map("origem_legado")
+
+  preenchimento FormularioPreenchimento @relation(fields: [preenchimentoId], references: [id], onDelete: Cascade)
+  campo         FormularioCampo         @relation(fields: [campoId], references: [id])
+  respondidoPor Usuario?                @relation(fields: [respondidoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([preenchimentoId, campoId])
+  @@index([campoId])
+  @@map("formulario_respostas")
 }
 
 // ─────────────────────────────────────────────
@@ -3396,6 +3583,7 @@ model AtividadeOs {
   pendenciasOrcamento  OsPendenciaOrcamento[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados desta atividade com o que foi apagado (recuperável)
   equipamentosRemovidos OsEquipamentoRemovido[]
+  formulariosPreenchimentos FormularioPreenchimento[]
 
   @@index([ordemServicoId])
   @@index([tecnicoId])
@@ -7130,6 +7318,7 @@ model Veiculo {
   colaboradoresPadrao Tecnico[]             @relation("VeiculoPadraoColaborador")
   atividadesOs        AtividadeOs[]
   pedidosFotos        VeiculoPedidoFotos[]  @relation("VeiculoPedidoFotosVeiculo")
+  formulariosPreenchimentos FormularioPreenchimento[]
 
   @@unique([placa, empresaId])
   @@index([empresaId, status])
