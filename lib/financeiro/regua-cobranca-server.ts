@@ -1,6 +1,8 @@
 /**
  * COBRANÇA C2 — a régua de cobrança no banco: a configuração da empresa, os clientes fora da régua, a prévia do dia
  * (o que a rotina mandaria hoje) e a rotina diária que manda os lembretes por e-mail (lib/financeiro/regua-cobranca).
+ * C3: o mesmo motor, por canal: e-mail e WhatsApp (lib/financeiro/regua-whatsapp-server). Cada canal tem a sua etapa,
+ * o seu limite e o seu histórico; um não espera o outro.
  * Sempre pela empresa (multiempresa); nada de boleto muda (o e-mail só leva o link do boleto que já existe).
  */
 import { Prisma } from "@prisma/client";
@@ -11,20 +13,35 @@ import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { emailConfigAtiva, enviarLembreteRegua, getEmailsCobranca } from "@/lib/email";
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import {
-  chaveLembrete, decidirLembrete, detalheDoLembrete, faixaDeVencimentos, lerMaxEnvios, lerRegua, type CanalRegua,
+  chaveLembrete, decidirLembrete, detalheDoLembrete, faixaDeVencimentos, lerMaxEnvios, lerRegua, type CanalRegua, type ConfigReguaWhatsapp,
 } from "@/lib/financeiro/regua-cobranca";
+import { canalWhatsapp, destinatariosWhatsapp, enviarLembreteWhatsapp, modeloDaEtapaNoCanal } from "@/lib/financeiro/regua-whatsapp-server";
+import { formatarTelefone } from "@/lib/whatsapp/telefone";
 
-export interface ConfigRegua { ativa: boolean; dias: number[]; maxEnvios: number }
+export interface ConfigRegua { ativa: boolean; dias: number[]; maxEnvios: number; whatsapp: ConfigReguaWhatsapp }
 
 export async function configRegua(empresaId: string): Promise<ConfigRegua> {
   const c = await prisma.configuracao.findUnique({
-    where: { empresaId }, select: { reguaCobrancaAtiva: true, reguaCobrancaDias: true, reguaCobrancaMaxEnvios: true },
+    where: { empresaId },
+    select: {
+      reguaCobrancaAtiva: true, reguaCobrancaDias: true, reguaCobrancaMaxEnvios: true,
+      reguaWhatsappAtivo: true, reguaWhatsappModeloAntesId: true, reguaWhatsappModeloAtrasoId: true,
+    },
   });
-  return { ativa: !!c?.reguaCobrancaAtiva, dias: lerRegua(c?.reguaCobrancaDias), maxEnvios: lerMaxEnvios(c?.reguaCobrancaMaxEnvios) };
+  return {
+    ativa: !!c?.reguaCobrancaAtiva, dias: lerRegua(c?.reguaCobrancaDias), maxEnvios: lerMaxEnvios(c?.reguaCobrancaMaxEnvios),
+    whatsapp: { ativo: !!c?.reguaWhatsappAtivo, modeloAntesId: c?.reguaWhatsappModeloAntesId ?? null, modeloAtrasoId: c?.reguaWhatsappModeloAtrasoId ?? null },
+  };
 }
 
-export async function salvarConfigRegua(empresaId: string, c: ConfigRegua): Promise<ConfigRegua> {
-  const data = { reguaCobrancaAtiva: c.ativa, reguaCobrancaDias: [...c.dias].sort((a, b) => a - b), reguaCobrancaMaxEnvios: c.maxEnvios };
+/** Salva a régua. Sem `whatsapp` (quem chama só mexe no e-mail), o WhatsApp da régua fica como está. */
+export async function salvarConfigRegua(empresaId: string, c: Omit<ConfigRegua, "whatsapp"> & { whatsapp?: ConfigReguaWhatsapp }): Promise<ConfigRegua> {
+  const data = {
+    reguaCobrancaAtiva: c.ativa, reguaCobrancaDias: [...c.dias].sort((a, b) => a - b), reguaCobrancaMaxEnvios: c.maxEnvios,
+    ...(c.whatsapp ? {
+      reguaWhatsappAtivo: c.whatsapp.ativo, reguaWhatsappModeloAntesId: c.whatsapp.modeloAntesId, reguaWhatsappModeloAtrasoId: c.whatsapp.modeloAtrasoId,
+    } : {}),
+  };
   await prisma.configuracao.upsert({ where: { empresaId }, update: data, create: { empresaId, ...data } });
   return configRegua(empresaId);
 }
@@ -42,10 +59,8 @@ export async function definirClienteNaRegua(empresaId: string, clienteId: string
   return r.count > 0;
 }
 
-const CANAL: CanalRegua = "EMAIL";
-
-/** As parcelas em aberto, com saldo, do cliente na régua, cujo vencimento pode ter etapa hoje */
-async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date) {
+/** As parcelas em aberto, com saldo, do cliente na régua, cujo vencimento pode ter etapa hoje (decididas por canal) */
+async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, canal: CanalRegua) {
   const f = faixaDeVencimentos(cfg.dias);
   const contas = await prisma.contaReceber.findMany({
     where: {
@@ -56,8 +71,8 @@ async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date) {
     orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
     select: {
       id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, dataVencimento: true,
-      cliente: { select: { id: true, nome: true, nomeFantasia: true, email: true, emailsFaturamento: true, emailReceberLembretes: true } },
-      lembretesCobranca: { where: { canal: CANAL }, select: { etapa: true, status: true } },
+      cliente: { select: { id: true, nome: true, nomeFantasia: true, email: true, emailsFaturamento: true, emailReceberLembretes: true, whatsappFaturamento: true } },
+      lembretesCobranca: { where: { canal }, select: { etapa: true, status: true } },
     },
   });
   return contas
@@ -71,39 +86,60 @@ async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date) {
 
 export interface ItemPrevia {
   contaId: string; numero: string; descricao: string; cliente: string; vencimento: string; saldo: number; etapa: number;
-  para: string[]; motivo: string | null;
+  canal: CanalRegua; para: string[]; motivo: string | null;
 }
 
-/** O que a rotina mandaria hoje (a tela mostra antes de ligar e enquanto ligada) */
+const MSG_SEM_WHATSAPP = "Sem WhatsApp de cobrança nem contato com o Financeiro por WhatsApp";
+
+/** O que a rotina mandaria hoje (a tela mostra antes de ligar e enquanto ligada): o e-mail e, se ligado, o WhatsApp */
 export async function previaDoDia(empresaId: string, agora = new Date()): Promise<ItemPrevia[]> {
   const cfg = await configRegua(empresaId);
   const itens: ItemPrevia[] = [];
-  for (const { conta: c, decisao } of await candidatas(empresaId, cfg, agora)) {
+  const base = (c: Awaited<ReturnType<typeof candidatas>>[number]["conta"], etapa: number, canal: CanalRegua) => ({
+    contaId: c.id, numero: c.numero, descricao: c.descricao, cliente: c.cliente.nomeFantasia || c.cliente.nome,
+    vencimento: c.dataVencimento!.toISOString().slice(0, 10), saldo: saldoDaConta(c), etapa, canal,
+  });
+  for (const { conta: c, decisao } of await candidatas(empresaId, cfg, agora, "EMAIL")) {
     if (!("etapa" in decisao) || "motivo" in decisao) continue;
     const para = c.cliente.emailReceberLembretes ? await getEmailsCobranca(c.cliente) : [];
     itens.push({
-      contaId: c.id, numero: c.numero, descricao: c.descricao, cliente: c.cliente.nomeFantasia || c.cliente.nome,
-      vencimento: c.dataVencimento!.toISOString().slice(0, 10), saldo: saldoDaConta(c), etapa: decisao.etapa, para,
+      ...base(c, decisao.etapa, "EMAIL"), para,
       motivo: !c.cliente.emailReceberLembretes ? "O cliente não recebe lembretes por e-mail" : para.length ? null : "Sem e-mail de cobrança no cliente",
     });
   }
-  return itens;
+  if (cfg.whatsapp.ativo) {
+    const canal = await canalWhatsapp(empresaId, cfg.whatsapp);
+    for (const { conta: c, decisao } of await candidatas(empresaId, cfg, agora, "WHATSAPP")) {
+      if (!("etapa" in decisao) || "motivo" in decisao) continue;
+      const modelo = canal.ok ? modeloDaEtapaNoCanal(canal, cfg.whatsapp, decisao.etapa) : canal.motivo;
+      const para = (await destinatariosWhatsapp(c.cliente)).map(formatarTelefone);
+      itens.push({
+        ...base(c, decisao.etapa, "WHATSAPP"), para,
+        motivo: typeof modelo === "string" ? modelo : para.length ? null : MSG_SEM_WHATSAPP,
+      });
+    }
+  }
+  return itens.sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.numero.localeCompare(b.numero) || a.canal.localeCompare(b.canal));
 }
 
-export type ResumoRegua = { empresas: number; enviados: number; semDestinatario: number; falhas: number; outroEmailHoje: number };
+export type ResumoRegua = {
+  empresas: number; enviados: number; semDestinatario: number; falhas: number; outroEmailHoje: number;
+  /** C3: os lembretes por WhatsApp (as empresas com o WhatsApp da régua pronto para mandar) */
+  whatsapp: { empresas: number; enviados: number; semDestinatario: number; falhas: number };
+};
 
 const ehChaveRepetida = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 /** Reserva a etapa (uma vez só, mesmo com duas rotinas ao mesmo tempo); a que falhou antes pode tentar de novo */
-async function reservar(empresaId: string, contaReceberId: string, etapa: number): Promise<boolean> {
-  const chave = chaveLembrete(contaReceberId, CANAL, etapa);
+async function reservar(empresaId: string, contaReceberId: string, canal: CanalRegua, etapa: number): Promise<boolean> {
+  const chave = chaveLembrete(contaReceberId, canal, etapa);
   const ja = await prisma.cobrancaLembrete.findUnique({ where: { chave }, select: { status: true } });
   if (ja) {
     const r = await prisma.cobrancaLembrete.updateMany({ where: { chave, status: { in: ["ERRO", "SEM_DESTINATARIO"] } }, data: { status: "ENVIANDO", erro: null } });
     return r.count > 0;
   }
   try {
-    await prisma.cobrancaLembrete.create({ data: { empresaId, contaReceberId, canal: CANAL, etapa, chave, status: "ENVIANDO" } });
+    await prisma.cobrancaLembrete.create({ data: { empresaId, contaReceberId, canal, etapa, chave, status: "ENVIANDO" } });
     return true;
   } catch (e) {
     if (ehChaveRepetida(e)) return false; // outra rotina reservou ao mesmo tempo
@@ -111,10 +147,31 @@ async function reservar(empresaId: string, contaReceberId: string, etapa: number
   }
 }
 
+/** Deu erro no meio do envio: o lembrete reservado vira ERRO (tenta de novo amanhã, dentro da janela), não fica preso */
+async function liberar(contaReceberId: string, canal: CanalRegua, etapa: number, e: unknown) {
+  await prisma.cobrancaLembrete.updateMany({
+    where: { chave: chaveLembrete(contaReceberId, canal, etapa), status: "ENVIANDO" },
+    data: { status: "ERRO", erro: e instanceof Error ? e.message.slice(0, 500) : "Erro inesperado no envio." },
+  }).catch(() => {});
+}
+
+/** O lembrete reservado deu certo ou não: grava o resultado e, se saiu, a linha no histórico da parcela */
+async function concluir(empresaId: string, contaReceberId: string, canal: CanalRegua, etapa: number, r: { ok: true; para: string } | { ok: false; erro?: string; semDestinatario?: boolean }) {
+  const chave = chaveLembrete(contaReceberId, canal, etapa);
+  if (r.ok) {
+    await prisma.cobrancaLembrete.update({ where: { chave }, data: { status: "ENVIADO", para: r.para } });
+    await registrarEventoCR({ empresaId, contaReceberId, tipo: "COBRANCA_ENVIADA", detalhe: detalheDoLembrete(etapa, canal, r.para), usuarioId: null });
+    return "enviado" as const;
+  }
+  await prisma.cobrancaLembrete.update({ where: { chave }, data: { status: r.semDestinatario ? "SEM_DESTINATARIO" : "ERRO", erro: r.erro ?? null } });
+  return r.semDestinatario ? ("semDestinatario" as const) : ("falha" as const);
+}
+
 /**
- * A rotina diária: em cada empresa com a régua ligada, o módulo Financeiro e o e-mail transacional ativo, manda o
- * lembrete da etapa de hoje de cada parcela. Idempotente (a chave do lembrete). Se a parcela já recebeu outro e-mail
- * hoje (o boleto, os detalhes do contrato), o lembrete fica para amanhã (dentro da janela da etapa).
+ * A rotina diária: em cada empresa com a régua ligada e o módulo Financeiro, manda o lembrete da etapa de hoje de cada
+ * parcela, por canal. E-mail: com o e-mail transacional ativo; se a parcela já recebeu outro e-mail hoje (o boleto, os
+ * detalhes do contrato), o lembrete fica para amanhã (dentro da janela da etapa). WhatsApp (C3): com o WhatsApp da
+ * régua ligado, o módulo, o número conectado e o modelo da etapa escolhido. Idempotente (a chave do lembrete).
  */
 export async function processarReguaCobranca(o: { agora?: Date; empresaId?: string } = {}): Promise<ResumoRegua> {
   const agora = o.agora ?? new Date();
@@ -124,33 +181,47 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
     where: { reguaCobrancaAtiva: true, ...(o.empresaId ? { empresaId: o.empresaId } : {}) }, select: { empresaId: true },
   });
   const comFinanceiro = await empresasComModulo(ligadas.map((c) => c.empresaId), "financeiro");
-  const resumo: ResumoRegua = { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0, outroEmailHoje: 0 };
+  const resumo: ResumoRegua = { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0, outroEmailHoje: 0, whatsapp: { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0 } };
 
   for (const empresaId of comFinanceiro) {
-    if (!(await emailConfigAtiva(empresaId))) continue;
-    resumo.empresas++;
     const cfg = await configRegua(empresaId);
-    for (const { conta, decisao } of await candidatas(empresaId, cfg, agora)) {
-      if ("motivo" in decisao) continue;
-      try {
-        const outro = await prisma.emailLog.count({ where: { empresaId, referenciaId: conta.id, status: "ENVIADO", enviadoEm: { gte: inicioDoDia } } });
-        if (outro) { resumo.outroEmailHoje++; continue; }
-        if (!(await reservar(empresaId, conta.id, decisao.etapa))) continue;
-        const chave = chaveLembrete(conta.id, CANAL, decisao.etapa);
-        const r = await enviarLembreteRegua(conta.id, decisao.etapa);
-        if (r.ok) {
-          const para = [r.para, ...(r.cc ?? [])].filter(Boolean).join(", ");
-          await prisma.cobrancaLembrete.update({ where: { chave }, data: { status: "ENVIADO", para } });
-          await registrarEventoCR({ empresaId, contaReceberId: conta.id, tipo: "COBRANCA_ENVIADA", detalhe: detalheDoLembrete(decisao.etapa, CANAL, para), usuarioId: null });
-          resumo.enviados++;
-        } else {
-          const sem = "semDestinatario" in r && r.semDestinatario;
-          await prisma.cobrancaLembrete.update({ where: { chave }, data: { status: sem ? "SEM_DESTINATARIO" : "ERRO", erro: r.erro ?? null } });
-          if (sem) resumo.semDestinatario++; else resumo.falhas++;
+
+    if (await emailConfigAtiva(empresaId)) {
+      resumo.empresas++;
+      for (const { conta, decisao } of await candidatas(empresaId, cfg, agora, "EMAIL")) {
+        if ("motivo" in decisao) continue;
+        try {
+          const outro = await prisma.emailLog.count({ where: { empresaId, referenciaId: conta.id, status: "ENVIADO", enviadoEm: { gte: inicioDoDia } } });
+          if (outro) { resumo.outroEmailHoje++; continue; }
+          if (!(await reservar(empresaId, conta.id, "EMAIL", decisao.etapa))) continue;
+          const r = await enviarLembreteRegua(conta.id, decisao.etapa);
+          const fim = await concluir(empresaId, conta.id, "EMAIL", decisao.etapa, r.ok
+            ? { ok: true, para: [r.para, ...(r.cc ?? [])].filter(Boolean).join(", ") }
+            : { ok: false, erro: r.erro, semDestinatario: "semDestinatario" in r && !!r.semDestinatario });
+          if (fim === "enviado") resumo.enviados++; else if (fim === "semDestinatario") resumo.semDestinatario++; else resumo.falhas++;
+        } catch (e) {
+          console.error("[regua-cobranca]", empresaId, conta.id, e);
+          await liberar(conta.id, "EMAIL", decisao.etapa, e);
+          resumo.falhas++;
         }
+      }
+    }
+
+    const canal = await canalWhatsapp(empresaId, cfg.whatsapp);
+    if (!canal.ok) continue;
+    resumo.whatsapp.empresas++;
+    for (const { conta, decisao } of await candidatas(empresaId, cfg, agora, "WHATSAPP")) {
+      if ("motivo" in decisao) continue;
+      const modelo = modeloDaEtapaNoCanal(canal, cfg.whatsapp, decisao.etapa);
+      if (typeof modelo === "string") continue; // a etapa sem modelo não sai por WhatsApp (a prévia mostra por quê)
+      try {
+        if (!(await reservar(empresaId, conta.id, "WHATSAPP", decisao.etapa))) continue;
+        const fim = await concluir(empresaId, conta.id, "WHATSAPP", decisao.etapa, await enviarLembreteWhatsapp(empresaId, conta.id, modelo, agora));
+        if (fim === "enviado") resumo.whatsapp.enviados++; else if (fim === "semDestinatario") resumo.whatsapp.semDestinatario++; else resumo.whatsapp.falhas++;
       } catch (e) {
-        console.error("[regua-cobranca]", empresaId, conta.id, e);
-        resumo.falhas++;
+        console.error("[regua-cobranca:whatsapp]", empresaId, conta.id, e);
+        await liberar(conta.id, "WHATSAPP", decisao.etapa, e);
+        resumo.whatsapp.falhas++;
       }
     }
   }
