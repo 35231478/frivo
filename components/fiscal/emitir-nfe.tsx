@@ -68,7 +68,7 @@ export function SituacaoNfe({ status }: { status: string }) {
   return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${tom}`} data-situacao-nfe={status}>{LABEL_STATUS_NFE[status as StatusNfe] ?? status}</span>;
 }
 
-async function lerJson(res: Response) { return res.json().catch(() => ({})); }
+export async function lerJson(res: Response) { return res.json().catch(() => ({})); }
 
 /**
  * Acompanha uma nota enviada: consulta enquanto está em transmissão (a cada 4 s, até 8 vezes; depois só no botão) e
@@ -153,7 +153,7 @@ export function ResultadoNfe({ nota, consultando, reenviando, pendencias, consul
   );
 }
 
-function ListaPendencias({ pendencias }: { pendencias: Pendencia[] }) {
+export function ListaPendencias({ pendencias }: { pendencias: Pendencia[] }) {
   if (!pendencias.length) return null;
   return (
     <div className="bg-atencao-claro rounded-lg px-3 py-2 space-y-1.5" data-pendencias-nfe>

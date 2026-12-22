@@ -46,5 +46,11 @@ export const entradaNfeSchema = z.object({
 
 export const reenvioNfeSchema = z.object(corpo);
 
+/** Lote (PR3b): só as origens; cada nota sai com o que a emissão avulsa sugere */
+export const loteNfeSchema = z.object({
+  origens: z.array(z.object({ tipo: z.enum(["RECEITA", "ORCAMENTO"]), id: z.string().min(1) }), { invalid_type_error: "Selecione as receitas da nota." })
+    .min(1, "Selecione as receitas da nota."),
+});
+
 /** A primeira mensagem de erro da validação, para a tela */
 export const erroDaValidacao = (e: z.ZodError) => e.issues[0]?.message ?? "Dados inválidos.";

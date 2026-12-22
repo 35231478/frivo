@@ -225,6 +225,31 @@ describe("lista e gaveta", () => {
     { id: "r", numero: "CR-5", status: "RENEGOCIADO", valorRecebido: 100, renegociadaEmNumero: "CR-9" },
   ];
 
+  // NF-e PR3b: "Emitir NF-e" na faixa da seleção (Financeiro › Emitir NF-e); parcela e cancelada ficam de fora
+  it("Emitir NF-e em lote: só com a permissão; manda à conferência só as receitas originais não canceladas", async () => {
+    respostas["POST /api/fiscal/nfe/lote/conferir"] = { status: 200, corpo: { origens: [], pendenciasEmitente: [], serie: null, prontas: 0 } };
+    const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
+    const comParcela = [...contas, { id: "p2", numero: "CR-6", lancamentoId: "a", parcelaNumero: 2 }, { id: "c", numero: "CR-7", status: "CANCELADO" }];
+    const semNfe = (): Permissoes => { const p = permissoesTotais(); p.financeiro.emitirNfe = false; return p; };
+    await montar(createElement(ContasReceberView, props(comParcela) as any), semNfe());
+    await clicar($("[data-linha-conta=a] [data-escolher-conta]"));
+    expect($("[data-abrir-nfe-lote]")).toBeNull();
+    await montar(createElement(ContasReceberView, props(comParcela) as any));
+    expect($("[data-barra-selecao] [data-abrir-nfe-lote]")).toBeNull(); // sem seleção, sem o link
+    // só parcela e cancelada: avisa o porquê e não abre
+    await clicar($("[data-linha-conta=p2] [data-escolher-conta]"));
+    await clicar($("[data-linha-conta=c] [data-escolher-conta]"));
+    await clicar($("[data-barra-selecao] [data-abrir-nfe-lote]"));
+    expect(txt($("[data-barra-selecao] [data-motivo-escolha]"))).toBe("Parcelas e contas canceladas não levam NF-e. Use a receita original.");
+    expect($("[data-emitir-nfe-lote]")).toBeNull();
+    await clicar($("[data-linha-conta=a] [data-escolher-conta]"));
+    await clicar($("[data-linha-conta=b] [data-escolher-conta]"));
+    await clicar($("[data-barra-selecao] [data-abrir-nfe-lote]"));
+    expect($("[data-emitir-nfe-lote]")).not.toBeNull();
+    const conf = chamadas.find((c) => c.url === "/api/fiscal/nfe/lote/conferir");
+    expect(conf?.corpo.origens.map((o: any) => o.id).sort()).toEqual(["a", "b"]);
+  });
+
   // PR 6: a seleção fica em cima da tabela ("N registros selecionados"), sem barra flutuante; Renegociar é um
   // link e o porquê só aparece ao clicar (sem o aviso permanente); mudar a seleção tira o aviso
   it("a caixa de seleção fica em toda linha; a seleção em cima da tabela conta as marcadas; Renegociar avisa o porquê só ao clicar (outro cliente, boleto, renegociada); o mesmo cliente abre o modal com as escolhidas; sem a permissão: só as ações em lote", async () => {
