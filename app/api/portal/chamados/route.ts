@@ -114,7 +114,8 @@ export async function POST(req: NextRequest) {
 
   const descricao = (nomeTipo ? `[${nomeTipo}] ` : "") + d.descricao;
   // Internet ruim: o chamado já foi aberto e só a resposta se perdeu. O segundo toque devolve o mesmo chamado
-  const igual = { empresaId, clienteId, contatoOrigemId: contatoId, descricao, unidadeId, equipamentoId: d.equipamentoId || null, canalAbertura: "PORTAL" };
+  const igual = { empresaId, clienteId, contatoOrigemId: contatoId, descricao, unidadeId, equipamentoId: d.equipamentoId || null, canalAbertura: "PORTAL",
+    tipoProblemaId: tipo?.id ?? null, urgenciaCliente: d.urgencia, motivoUrgenciaCliente: motivo?.nome ?? null };
   const jaAberto = await chamadoReenviado(prisma, igual, fotos);
   if (jaAberto) return NextResponse.json({ ...jaAberto, repetido: true });
   // Só o chamado que passou nas validações conta no limite (erro de digitação não gasta a vez de ninguém)
