@@ -514,7 +514,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 
           <FormSection title="Responsável técnico e ART">
             {!somenteLeitura && (
-              <FormField label="Responsável técnico cadastrado" name="responsavelTecnicoId" valor={form.responsavelTecnicoId} dica="Copia o nome e o registro da lista de responsáveis técnicos."
+              <FormField label="Responsável técnico cadastrado" name="responsavelTecnicoId" valor={form.responsavelTecnicoId}
                 dica="Plano novo já vem com o responsável técnico principal da empresa (Configurações › Dados da empresa). Escolher aqui preenche o nome e o registro abaixo, que continuam editáveis só neste plano: trocar o principal ou editar o cadastro depois não muda o plano já gravado.">
                 <SelectCadastroRapido
                   value={form.responsavelTecnicoId} placeholder={RT_MANUAL}
@@ -585,8 +585,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           <FormSection title="Execução das OS e contrato">
             <FormGrid>
               <FormField label="Quem executa as OS do cronograma" name="executorPadrao" valor={form.executor}
-                dica="Vazio: as OS nascem sem técnico. Cada item do cronograma pode trocar."
-                dica="As OS geradas pelo cronograma já nascem com este técnico ou com a equipe (os membros com competência no tipo de OS; o líder responde). As OS futuras que estão sem ninguém também recebem; quem já foi escolhido à mão na OS não muda.">
+                dica="As OS geradas pelo cronograma já nascem com este técnico ou com a equipe (os membros com competência no tipo de OS; o líder responde). As OS futuras que estão sem ninguém também recebem; quem já foi escolhido à mão na OS não muda. Vazio, as OS nascem sem técnico; cada item do cronograma pode trocar.">
                 <CampoExecutor rotulo="Quem executa as OS do cronograma" valor={form.executor} onChange={(v) => set("executor", v)}
                   opcoes={opcoesExecutor} vazio="Ninguém (atribuir na OS)" disabled={somenteLeitura} atual={executorAtual} />
               </FormField>
