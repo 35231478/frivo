@@ -1076,6 +1076,9 @@ model Configuracao {
   /// A17: o saldo do VEÍCULO no app e o "Carregado" do "O que levar". Desligado (padrão), o app não mostra saldo nem
   /// aviso de estoque. Cada veículo passa a ter saldo a partir da primeira contagem aprovada dele (lib/estoque/veiculo)
   controlarEstoqueVeiculo Boolean @default(false) @map("controlar_estoque_veiculo")
+  /// Lacunas de Compras e Estoque: recusa a saída que deixaria o saldo negativo na separação para a OS e na saída
+  /// manual (o técnico em campo não trava). Desligado (padrão): o negativo passa com aviso, como sempre.
+  bloquearEstoqueNegativo Boolean @default(false) @map("bloquear_estoque_negativo")
 
   /// A34 (ocorrências): a abertura automática, o painel "Ocorrências" e os avisos ligados. Desligado, o menu, o painel,
   /// o contador e a seção do portal somem e nada abre sozinho (as ocorrências que já existem ficam guardadas)
@@ -1355,6 +1358,7 @@ model Usuario {
   contasPagarCriadas     ContaPagar[]                @relation("ContaPagarCriadoPor")
   pagamentosPagar        PagamentoContaPagar[]       @relation("PagamentoContaPagarUsuario")
   contaPagarEventos      ContaPagarEvento[]          @relation("ContaPagarEventoUsuario")
+  recebimentosCompra     PedidoCompraRecebimento[]   @relation("PedidoCompraRecebimentoUsuario")
   perdasReceber          ContaReceber[]              @relation("ContaReceberPerdaPor")
   pedidoCompraEventos    PedidoCompraEvento[]        @relation("PedidoCompraEventoAutor")
   pedidoCompraVinculos   PedidoCompraVinculo[]       @relation("PedidoCompraVinculoAutor")
@@ -6530,6 +6534,8 @@ model ContaPagar {
   pedidoCompraId     String?          @map("pedido_compra_id")
   /// Nota de compra (NF-e importada) que gerou esta conta — uma conta por duplicata
   notaCompraId       String?          @map("nota_compra_id")
+  /// Lacunas de Compras e Estoque: o recebimento sem NF que gerou esta conta (pedidos_compra_recebimentos.id)
+  recebimentoCompraId String?         @map("recebimento_compra_id")
   // Categoria financeira (Leva 5.1): conta a pagar não tinha categoria; passa a ter, por ID
   categoriaId        String?          @map("categoria_id")
   /// Centro de custo (E2.1), por ID
@@ -6603,6 +6609,7 @@ model ContaPagar {
   centroCusto         CentroCusto?                @relation(fields: [centroCustoId], references: [id], onDelete: SetNull)
   fornecedorCadastro  Fornecedor?                 @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
   notaCompra          NotaCompra?                 @relation(fields: [notaCompraId], references: [id], onDelete: SetNull)
+  recebimentoCompra   PedidoCompraRecebimento?    @relation(fields: [recebimentoCompraId], references: [id], onDelete: SetNull)
   recorrencia         ContaPagarRecorrencia?      @relation(fields: [recorrenciaId], references: [id], onDelete: SetNull)
   tecnico             Tecnico?                    @relation(fields: [tecnicoId], references: [id], onDelete: SetNull)
   projeto             Projeto?                    @relation("ContaPagarProjeto", fields: [projetoId], references: [id], onDelete: SetNull)
@@ -6644,6 +6651,7 @@ model ContaPagar {
   @@index([empresaId, dataCompetencia])
   @@index([lancamentoId])
   @@index([empresaId, chaveNfe])
+  @@index([recebimentoCompraId])
   @@map("contas_pagar")
 }
 
@@ -6870,6 +6878,7 @@ model PedidoCompraInterno {
   comprador    Usuario?              @relation("PedidoComprador", fields: [compradorId], references: [id])
   fornecedor   Fornecedor?           @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
   itens        PedidoCompraItem[]
+  recebimentos PedidoCompraRecebimento[]
   contasPagar  ContaPagar[]
   notasCompra  NotaCompra[]
   eventos      PedidoCompraEvento[]
@@ -6926,6 +6935,7 @@ model PedidoCompraItem {
   vinculos PedidoCompraVinculo[]
   /// Frente F (item 3): o preço de cada fornecedor cotado para este item
   cotacaoPrecos CotacaoCompraPreco[]
+  recebimentos  PedidoCompraRecebimentoItem[]
 
   @@map("pedidos_compra_item")
 }
@@ -7087,6 +7097,57 @@ model PedidoCompraRecorrenciaItem {
 
 /// Frente F (item 4): o PREÇO DE VENDA ATUALIZADO EM LOTE na lista de produtos: o lote (o antes e o depois de cada
 /// produto) para "Desfazer", como o reajuste da tabela de preço.
+/// Lacunas de Compras e Estoque: o RECEBIMENTO SEM NF de um pedido de compra (a "Compra" do Conta Azul). Dá entrada no
+/// estoque do que chegou (todo ou parte), com o frete, o seguro, os impostos e as outras despesas rateados no custo e o
+/// desconto abatido, e gera as contas a pagar em parcelas. A devolução ao fornecedor é gravada no item (quantidade
+/// devolvida) e abate as parcelas em aberto. Nada é apagado. Ver lib/compras/recebimento*.
+model PedidoCompraRecebimento {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  pedidoId       String   @map("pedido_id")
+  data           DateTime @default(now())
+  valorProdutos  Decimal  @map("valor_produtos") @db.Decimal(14, 2)
+  frete          Decimal  @default(0) @db.Decimal(14, 2)
+  seguro         Decimal  @default(0) @db.Decimal(14, 2)
+  impostos       Decimal  @default(0) @db.Decimal(14, 2)
+  outrasDespesas Decimal  @default(0) @map("outras_despesas") @db.Decimal(14, 2)
+  desconto       Decimal  @default(0) @db.Decimal(14, 2)
+  valorTotal     Decimal  @map("valor_total") @db.Decimal(14, 2)
+  parcelas       Int      @default(1)
+  observacao     String?  @db.Text
+  usuarioId      String?  @map("usuario_id")
+  criadoEm       DateTime @default(now()) @map("criado_em")
+
+  pedido      PedidoCompraInterno           @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  usuario     Usuario?                      @relation("PedidoCompraRecebimentoUsuario", fields: [usuarioId], references: [id], onDelete: SetNull)
+  itens       PedidoCompraRecebimentoItem[]
+  contasPagar ContaPagar[]
+
+  @@index([empresaId, pedidoId])
+  @@map("pedidos_compra_recebimentos")
+}
+
+model PedidoCompraRecebimentoItem {
+  id                  String  @id @default(cuid())
+  recebimentoId       String  @map("recebimento_id")
+  pedidoItemId        String  @map("pedido_item_id")
+  produtoId           String? @map("produto_id")
+  /// Na unidade do produto (a do item do pedido; compra em outra unidade vem pela NF)
+  quantidade          Decimal @db.Decimal(15, 4)
+  valorUnitario       Decimal @map("valor_unitario") @db.Decimal(15, 4)
+  /// Custo por unidade, já com o rateio de frete, seguro, impostos, despesas e desconto
+  custoUnitario       Decimal @map("custo_unitario") @db.Decimal(15, 4)
+  /// Devolvido ao fornecedor
+  quantidadeDevolvida Decimal @default(0) @map("quantidade_devolvida") @db.Decimal(15, 4)
+
+  recebimento PedidoCompraRecebimento @relation(fields: [recebimentoId], references: [id], onDelete: Cascade)
+  pedidoItem  PedidoCompraItem        @relation(fields: [pedidoItemId], references: [id], onDelete: Cascade)
+
+  @@index([pedidoItemId])
+  @@index([recebimentoId])
+  @@map("pedidos_compra_recebimento_itens")
+}
+
 model ProdutoReajustePreco {
   id            String    @id @default(cuid())
   empresaId     String    @map("empresa_id")

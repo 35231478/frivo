@@ -218,6 +218,8 @@ export const ROTULO_EVENTO_PEDIDO: Record<string, string> = {
   NF_VINCULADA: "NF vinculada",
   NF_DESVINCULADA: "NF desvinculada",
   CONCLUIDO_SEM_NF: "Concluído sem NF",
+  RECEBIDO_SEM_NF: "Recebido sem NF",
+  DEVOLVIDO_FORNECEDOR: "Devolvido ao fornecedor",
 };
 
 // ───────────────────────── Concluir sem NF (decisão D20) ─────────────────────────
@@ -253,8 +255,15 @@ export function mensagemFornecedor(p: { numero: string; empresa: string; contato
 export interface ItemPedidoTela {
   id: string; produtoId: string | null; produtoNome: string | null; descricao: string;
   quantidade: number; unidade: string; valorEstimado: number | null; valorReal: number | null;
-  /** já recebido pelas NFs vinculadas (unidade do produto) */
+  /** já recebido pelas NFs vinculadas e pelos recebimentos sem NF, menos o devolvido (unidade do produto) */
   recebido: number;
+}
+/** Lacunas de Compras e Estoque: um recebimento sem NF, os itens (com o que dá para devolver) e as parcelas */
+export interface RecebimentoDoPedidoTela {
+  id: string; criadoEm: string; usuarioNome: string | null; valorProdutos: number; frete: number; seguro: number; impostos: number;
+  outrasDespesas: number; desconto: number; valorTotal: number; observacao: string | null;
+  itens: { id: string; descricao: string; unidade: string; quantidade: number; devolvido: number; valorUnitario: number; custoUnitario: number }[];
+  contas: { id: string; numero: string; valorTotal: number; saldoRestante: number; status: string; dataVencimento: string | null }[];
 }
 /** Uma NF vinculada ao pedido e o que ela trouxe de cada item */
 export interface NotaDoPedidoTela {
@@ -274,6 +283,11 @@ export interface PedidoTela {
   itens: ItemPedidoTela[];
   eventos: EventoPedidoTela[];
   notas: NotaDoPedidoTela[];
+  recebimentos?: RecebimentoDoPedidoTela[];
+  /** Compras › gerenciar, com o pedido em aberto e fornecedor: receber sem NF */
+  podeReceber?: boolean;
+  /** Compras › gerenciar: devolver ao fornecedor o que veio no recebimento sem NF */
+  podeDevolver?: boolean;
   podeEditar: boolean;
   podeEnviar: boolean;
   /** Compras › gerenciar: desfazer o vínculo de uma NF */

@@ -3,6 +3,8 @@
  * MAIOR sequencial, histórico (eventos), última compra de cada produto e quem pode ser comprador.
  * Empresa SEMPRE a da sessão (quem chama passa).
  */
+import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
+import { PEDIDO_ABERTO_PARA_NF } from "@/lib/compras/conciliacao";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
@@ -102,7 +104,16 @@ export async function compradorValido(empresaId: string, compradorId: string | n
 
 /** O que a tela e o PDF precisam do pedido (empresa da sessão) */
 export const INCLUDE_PEDIDO = {
-  itens: { orderBy: { id: "asc" }, include: { produto: { select: { id: true, nome: true } } } },
+  itens: { orderBy: { id: "asc" }, include: { produto: { select: { id: true, nome: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
+  // Lacunas de Compras e Estoque: os recebimentos sem NF, com os itens e as contas a pagar
+  recebimentos: {
+    orderBy: { criadoEm: "asc" },
+    include: {
+      itens: { orderBy: { id: "asc" }, include: { pedidoItem: { select: { descricao: true, unidade: true } } } },
+      contasPagar: { orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }], select: { id: true, numero: true, valorTotal: true, saldoRestante: true, status: true, dataVencimento: true } },
+      usuario: { select: { nome: true } },
+    },
+  },
   comprador: { select: { id: true, nome: true, telefone: true } },
   solicitante: { select: { id: true, nome: true } },
   fornecedor: { select: { id: true, nome: true, email: true, telefone: true, ativo: true } },
@@ -166,8 +177,23 @@ export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido): PedidoTela 
     itens: p.itens.map((i) => ({
       id: i.id, produtoId: i.produtoId, produtoNome: i.produto?.nome ?? null, descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade,
       valorEstimado: i.valorEstimado == null ? null : Number(i.valorEstimado), valorReal: i.valorReal == null ? null : Number(i.valorReal),
-      recebido: Math.round((recebido.get(i.id) ?? 0) * 10_000) / 10_000,
+      recebido: recebidoDoItem({ vinculos: [{ quantidade: recebido.get(i.id) ?? 0 }], recebimentos: i.recebimentos }),
     })),
+    recebimentos: p.recebimentos.map((r) => ({
+      id: r.id, criadoEm: r.criadoEm.toISOString(), usuarioNome: r.usuario?.nome ?? null,
+      valorProdutos: Number(r.valorProdutos), frete: Number(r.frete), seguro: Number(r.seguro), impostos: Number(r.impostos),
+      outrasDespesas: Number(r.outrasDespesas), desconto: Number(r.desconto), valorTotal: Number(r.valorTotal), observacao: r.observacao,
+      itens: r.itens.map((it) => ({
+        id: it.id, descricao: it.pedidoItem.descricao, unidade: it.pedidoItem.unidade, quantidade: Number(it.quantidade), devolvido: Number(it.quantidadeDevolvida),
+        valorUnitario: Number(it.valorUnitario), custoUnitario: Number(it.custoUnitario),
+      })),
+      contas: r.contasPagar.map((c) => ({
+        id: c.id, numero: c.numero, valorTotal: Number(c.valorTotal), saldoRestante: Number(c.saldoRestante), status: c.status,
+        dataVencimento: c.dataVencimento ? c.dataVencimento.toISOString().slice(0, 10) : null,
+      })),
+    })),
+    podeReceber: podeVincularNf(u) && (PEDIDO_ABERTO_PARA_NF as readonly string[]).includes(p.status),
+    podeDevolver: podeVincularNf(u),
     eventos: p.eventos.map((e) => ({ id: e.id, tipo: e.tipo, detalhe: e.detalhe, criadoEm: e.criadoEm.toISOString(), usuarioNome: e.usuario?.nome ?? null })),
     notas: [...notas.values()],
     podeEditar: podeEditarPedido(u, p) && pedidoEditavel(p.status),

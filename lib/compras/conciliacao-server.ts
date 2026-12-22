@@ -5,6 +5,7 @@
  * (volta o status e o valor real) e avisar o solicitante (sino + e-mail).
  * Empresa SEMPRE a da sessão (quem chama passa); pedido e NF de outra empresa = não encontrado.
  */
+import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarData } from "@/lib/utils";
@@ -59,7 +60,13 @@ export async function notaParaConciliar(db: Db, empresaId: string, notaId: strin
 
 const SELECT_PEDIDO_CONC = {
   id: true, numero: true, status: true, criadoEm: true, fornecedorId: true, projetoId: true,
-  itens: { orderBy: { id: "asc" }, select: { id: true, produtoId: true, descricao: true, quantidade: true, unidade: true, valorEstimado: true, vinculos: { select: { quantidade: true } } } },
+  itens: {
+    orderBy: { id: "asc" },
+    select: {
+      id: true, produtoId: true, descricao: true, quantidade: true, unidade: true, valorEstimado: true, vinculos: { select: { quantidade: true } },
+      recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } },
+    },
+  },
 } satisfies Prisma.PedidoCompraInternoSelect;
 type PedidoSel = Prisma.PedidoCompraInternoGetPayload<{ select: typeof SELECT_PEDIDO_CONC }>;
 
@@ -68,7 +75,7 @@ const paraConc = (p: PedidoSel): PedidoConc => ({
   itens: p.itens.map((i) => ({
     id: i.id, produtoId: i.produtoId, descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade,
     valorEstimado: i.valorEstimado == null ? null : Number(i.valorEstimado),
-    recebido: arred4((i.vinculos ?? []).reduce((s, v) => s + Number(v.quantidade), 0)),
+    recebido: arred4(recebidoDoItem(i)),
   })),
 });
 
@@ -135,12 +142,16 @@ async function recalcularPedido(tx: Tx, pedidoId: string, itensTocados: Iterable
   }
   const pedido = await tx.pedidoCompraInterno.findUniqueOrThrow({
     where: { id: pedidoId },
-    select: { status: true, itens: { select: { quantidade: true, vinculos: { select: { quantidade: true } } } }, eventos: { select: { tipo: true } } },
+    select: {
+      status: true, eventos: { select: { tipo: true } },
+      itens: { select: { quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
+    },
   });
   // Cancelado fica cancelado (desvincular uma NF de um pedido cancelado não o reabre)
   if (pedido.status === "CANCELADO") return pedido.status;
   const novo = statusPorCobertura(
-    pedido.itens.map((i) => ({ quantidade: Number(i.quantidade), recebido: i.vinculos.reduce((s, v) => s + Number(v.quantidade), 0) })),
+    // Lacunas de Compras e Estoque: o recebido sem NF (menos o devolvido) também cobre o item
+    pedido.itens.map((i) => ({ quantidade: Number(i.quantidade), recebido: recebidoDoItem(i) })),
     statusSemNota(pedido.eventos.map((e) => e.tipo)),
   );
   if (novo !== pedido.status) await tx.pedidoCompraInterno.update({ where: { id: pedidoId }, data: { status: novo as StatusPedido, statusEm: new Date() } });

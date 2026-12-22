@@ -116,7 +116,7 @@ describe("cadastro do produto e tela", () => {
     expect(src).toContain('tela="estoque-saldos"');
     expect(src).toContain("const veCusto = usuarioVeCustoDeCompra(u);");
     expect(src).toContain("listarEstoque(u.empresaId, sp, { comCusto: veCusto })");
-    expect(src).toMatch(/\.\.\.\(veCusto \? \[\{ id: "custoMedio"/);
+    expect(src).toMatch(/\.\.\.\(veCusto \? \[\s*\{ id: "custoMedio"/);
     expect(src).toMatch(/\{ id: "origem", titulo: "Cód\. origem",[^}]*oculta: true/);
   });
 });
