@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS "notas_fiscais_produto" (
     "motivo" TEXT,
     "consultas" INTEGER NOT NULL DEFAULT 0,
     "ultima_consulta_em" TIMESTAMP(3),
+    "tentativa" INTEGER NOT NULL DEFAULT 0,
     "emitida_por_id" TEXT,
     "criado_em" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "atualizado_em" TIMESTAMP(3) NOT NULL,
@@ -150,4 +151,4 @@ COMMIT;
 
 -- Conferir:
 -- SELECT table_name, count(*) FROM information_schema.columns WHERE table_name LIKE 'notas_fiscais_produto%' GROUP BY 1;
---   (notas_fiscais_produto 48, notas_fiscais_produto_itens 22, notas_fiscais_produto_eventos 7)
+--   (notas_fiscais_produto 49, notas_fiscais_produto_itens 22, notas_fiscais_produto_eventos 7)

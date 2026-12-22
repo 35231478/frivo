@@ -11359,6 +11359,9 @@ model NotaFiscalProduto {
   motivo                    String?
   consultas                 Int       @default(0)
   ultimaConsultaEm          DateTime? @map("ultima_consulta_em")
+  /// Quantas vezes a nota com falha foi enviada de novo. O idIntegracao do envio é o `id` (primeira vez) ou
+  /// "id-N" (a N-ésima de novo): o PlugNotas guarda a rejeitada pelo idIntegracao e recusaria repetir o mesmo
+  tentativa                 Int       @default(0)
   emitidaPorId              String?   @map("emitida_por_id")
   criadoEm                  DateTime  @default(now()) @map("criado_em")
   atualizadoEm              DateTime  @updatedAt @map("atualizado_em")
