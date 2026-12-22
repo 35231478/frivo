@@ -5,7 +5,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { cn } from "@/lib/utils";
-import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
+import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { ORDEM_PADRAO_PROJETOS, ORDEM_PROJETOS } from "@/lib/listas/ordenacao";
 import {
   dataBR, dataISO, filtrouProjetos, hojeISO, LABEL_SITUACAO, lerFiltrosProjetos, mensagemListaVazia, prazoDaObra, ROTULO_EM_ANDAMENTO,
@@ -53,7 +53,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
   const base = whereProjetos(empresaId, f, hoje);
   const ids = [idsMedicao, alertasDoFiltro ? [...alertasDoFiltro.keys()] : null].filter((x): x is string[] => !!x);
   const where = ids.length ? { AND: [base, ...ids.map((l) => ({ id: { in: l } }))] } : base;
-  const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
+  const { pagina: paginaPedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_PROJETOS), ORDEM_PROJETOS, ORDEM_PADRAO_PROJETOS) as never;
   const lerPagina = (p: number) => prisma.projeto.findMany({
     where: where as never, orderBy, ...janela(p, porPagina),
@@ -216,7 +216,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
         )}
         </ConteudoUrl>
         <div className="px-4 py-3 border-t border-surface-border">
-          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="obras" estilo="field" />
+          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="obras" estilo="field" padrao={TAMANHO_OPERACIONAL} />
         </div>
       </div>
     </div>
