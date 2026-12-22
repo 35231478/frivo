@@ -1,7 +1,7 @@
 /**
  * Frente F, item 2: NFS-e EM LOTE. As notas de serviço de um período num zip só (o PDF e o XML de cada uma, mais um
- * resumo em planilha) e o mesmo zip por e-mail ao contador. Regra pura, sem banco (a tela e o servidor usam a mesma);
- * o servidor está em lib/nfse/lote-server.ts.
+ * resumo em planilha), em Mais ações da central de notas. Regra pura, sem banco; o servidor está em
+ * lib/nfse/lote-server.ts. (O envio ao contador é de outra frente.)
  *
  * Quais notas: as de PRODUÇÃO (homologação é teste, não vale para o contador), AUTORIZADAS ou CANCELADAS (a cancelada
  * também vai: o contador precisa dela para fechar o mês), com o arquivo no PlugNotas. O período é o da tela (a data da
@@ -18,43 +18,17 @@ export const AMBIENTE_DO_LOTE = "PRODUCAO" as const;
 
 /** Teto de notas num lote: dois arquivos por nota mais o resumo cabem no teto do zip da casa (lib/zip.ts, 500) */
 export const NOTAS_LOTE_MAX = 240;
-/** Teto do zip como anexo de e-mail (o provedor aceita até 40 MB no total; o resto é folga para o corpo e o logo) */
-export const ANEXO_LOTE_MAX = 20 * 1024 * 1024;
-/** Quantos e-mails num envio */
-export const DESTINATARIOS_MAX = 5;
 /** Quantos arquivos o servidor baixa do PlugNotas ao mesmo tempo */
 export const DOWNLOADS_SIMULTANEOS = 6;
 
 export const MSG_LOTE_VAZIO = "Nenhuma nota autorizada ou cancelada de produção neste período.";
 export const MSG_LOTE_GRANDE = `O período tem mais de ${NOTAS_LOTE_MAX} notas. Escolha um mês ou um intervalo menor.`;
-export const MSG_ANEXO_GRANDE = "O zip ficou grande demais para ir por e-mail. Baixe o zip e envie por outro meio, ou escolha um intervalo menor.";
-export const MSG_SEM_DESTINATARIO = "Informe ao menos um e-mail.";
-export const MSG_DESTINATARIOS_MAX = `No máximo ${DESTINATARIOS_MAX} e-mails por envio.`;
-
-/** O e-mail de uma lista digitada: separa por vírgula, ponto e vírgula, espaço ou quebra; minúsculas; sem repetir */
-export function limparDestinatarios(texto: string | string[]): string[] {
-  const partes = (Array.isArray(texto) ? texto : [texto]).flatMap((t) => String(t ?? "").split(/[\s,;]+/));
-  return [...new Set(partes.map((e) => e.trim().toLowerCase()).filter(Boolean))];
-}
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/** null = a lista serve; senão, o motivo (o primeiro e-mail inválido ou o limite) */
-export function conferirDestinatarios(emails: string[]): string | null {
-  if (!emails.length) return MSG_SEM_DESTINATARIO;
-  if (emails.length > DESTINATARIOS_MAX) return MSG_DESTINATARIOS_MAX;
-  const invalido = emails.find((e) => !EMAIL.test(e) || e.length > 200);
-  return invalido ? `E-mail inválido: ${invalido}` : null;
-}
 
 /** O nome do zip pelo período: "notas-fiscais-2026-11.zip", "notas-fiscais-2026-11-01_a_2026-11-15.zip" */
 export function nomeDoLote(p: { tipo: string; mes: string | null; dias: { de: string | null; ate: string | null } | null }): string {
   if (p.tipo === "mes" && p.mes) return `notas-fiscais-${p.mes}.zip`;
   if (p.dias?.de || p.dias?.ate) return `notas-fiscais-${p.dias.de ?? "inicio"}_a_${p.dias.ate ?? "hoje"}.zip`;
   return "notas-fiscais-todo-o-periodo.zip";
-}
-
-/** A chave do período no registro do envio (o "último envio" do diálogo é deste período) */
-export function chaveDoPeriodo(p: { tipo: string; mes: string | null; dias: { de: string | null; ate: string | null } | null }): string {
-  return nomeDoLote(p).replace(/^notas-fiscais-|\.zip$/g, "");
 }
 
 /** O nome do arquivo de uma nota dentro do zip: o número dela (ou o id, enquanto a prefeitura não numerou) */
@@ -98,7 +72,7 @@ export function resumoCsv(notas: NotaDoLote[], faltas: FaltaDoLote[] = []): stri
   return "\uFEFF" + [cab.join(";"), ...linhas].join("\r\n") + "\r\n";
 }
 
-/** Os números do lote para a tela e o e-mail: quantas notas, quantas autorizadas e canceladas, o valor autorizado */
+/** Os números do lote: quantas notas, quantas autorizadas e canceladas, o valor autorizado */
 export function totaisDoLote(notas: Pick<NotaDoLote, "status" | "valorServicos">[]) {
   const autorizadas = notas.filter((n) => n.status === "CONCLUIDO");
   const centavos = autorizadas.reduce((s, n) => s + Math.round(n.valorServicos * 100), 0);

@@ -113,7 +113,7 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
         <div className="p-2 bg-surface-alt rounded-lg"><FileText className="w-5 h-5 text-ink-muted" /></div>
         <h1 className="page-title">Notas fiscais de serviço</h1>
         <Dica texto="NFS-e emitidas pelo PlugNotas a partir das medições e das OS concluídas." rotulo="Notas fiscais de serviço" lado="direita" />
-        {/* Frente F, item 2: o zip do período (PDF e XML) e o envio ao contador */}
+        {/* Frente F, item 2: Mais ações com o zip das NFS-e do período (PDF e XML) */}
         <LoteNotas />
       </div>
 

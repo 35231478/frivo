@@ -33,8 +33,6 @@ export const VARIAVEIS_DISPONIVEIS = [
   "pmoc_nome", "vigencia", "obra", "medicao", "periodo", "aditivo",
   // OS igual ao Field (parte 5): o comentário da comunicação externa
   "autor_comentario", "mensagem_comentario", "anexos_comentario",
-  // NFS-e em lote ao contador (Frente F, item 2)
-  "quantidade_notas", "mensagem_envio",
 ] as const;
 
 /** Cores dos modelos (os tokens do sistema; nada de hex solto no texto) */
@@ -99,10 +97,6 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "DOCUMENTACAO_EQUIPE", nome: "Documentação da equipe", assunto: "Documentação da equipe — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue a documentação da equipe de <strong>{{empresa_nome}}</strong> que atende a sua empresa.</p><p>Os arquivos estão organizados em pastas e podem ser baixados um a um ou todos de uma vez, pelo botão abaixo.</p><p style="${APOIO}">O link vale até {{validade_link}}. Depois disso, peça um novo respondendo a este e-mail.</p>`,
     botaoLabel: "Abrir a documentação", botaoVar: "link_documento" },
-  // Frente F, item 2: as NFS-e do período ao contador. O zip (PDF e XML de cada nota e o resumo.csv) vai ANEXO: é o que o
-  // contador importa no sistema dele; o teto do anexo está em lib/nfse/lote.ts.
-  { tipo: "NOTAS_FISCAIS_CONTADOR", nome: "Notas fiscais ao contador", assunto: "Notas fiscais de serviço de {{periodo}} — {{empresa_nome}}",
-    corpo: `<p>Olá.</p><p>Seguem, no arquivo anexo, as notas fiscais de serviço de <strong>{{empresa_nome}}</strong> de {{periodo}}: {{quantidade_notas}}, com {{valor}} em notas autorizadas.</p><p style="${APOIO}">O arquivo traz o PDF e o XML de cada nota e um resumo em planilha (resumo.csv).</p>{{mensagem_envio}}` },
   { tipo: "ORCAMENTO_ENVIADO", nome: "Orçamento Enviado", assunto: "Orçamento {{numero_orcamento}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue o orçamento <strong>{{numero_orcamento}}</strong>, no valor de <strong>{{valor}}</strong>. A aprovação ou a recusa pode ser feita pelo botão abaixo.</p>`,
     botaoLabel: "Ver orçamento", botaoVar: "link_orcamento" },
@@ -196,7 +190,7 @@ export const TIPOS_SEM_ENVIO: ReadonlySet<string> = new Set(["CONTRATO_ASSINATUR
 export const TEMPLATES_PARA_CARREGAR: DefTemplate[] = TEMPLATES_PADRAO.filter((t) => !TIPOS_SEM_ENVIO.has(t.tipo));
 
 /** Os campos que já chegam em HTML (montados pelo sistema); todo o resto é texto e entra escapado no corpo */
-export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio", "pix_boleto", "mensagem_envio"]);
+export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio", "pix_boleto"]);
 
 export const escaparHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 

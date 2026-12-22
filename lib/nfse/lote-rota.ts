@@ -5,7 +5,7 @@ import { ErroLote } from "@/lib/nfse/lote-server";
 
 /**
  * A guarda das rotas do lote de NFS-e: Financeiro › Fiscal (a mesma da tela Notas fiscais) e o módulo Fiscal ligado.
- * O contador (perfil somente leitura com Fiscal) baixa o zip; enviar é gravação, e o middleware recusa a dele.
+ * O contador (perfil somente leitura com Fiscal) também baixa o zip.
  */
 export async function guardaDoLote() {
   const guard = await exigirPermissao("financeiro", "fiscal");

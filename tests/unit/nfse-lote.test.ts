@@ -1,14 +1,10 @@
 /**
- * Frente F, item 2: NFS-e em lote. As regras puras (lib/nfse/lote), o modelo de e-mail e o que a tela liga a elas.
+ * Frente F, item 2: NFS-e em lote. As regras puras (lib/nfse/lote) e o que a tela liga a elas.
  */
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import {
-  DESTINATARIOS_MAX, MSG_SEM_DESTINATARIO, arquivoDaNota, chaveDoPeriodo, conferirDestinatarios, legendaDoLote,
-  limparDestinatarios, nomeDoLote, resumoCsv, totaisDoLote, type NotaDoLote,
-} from "@/lib/nfse/lote";
-import { TEMPLATES_PADRAO, VARIAVEIS_DISPONIVEIS, VARIAVEIS_HTML } from "@/lib/email-templates";
+import { arquivoDaNota, legendaDoLote, nomeDoLote, resumoCsv, totaisDoLote, type NotaDoLote } from "@/lib/nfse/lote";
 
 const ler = (f: string) => fs.readFileSync(path.resolve(__dirname, "../..", f), "utf8");
 const nota = (d: Partial<NotaDoLote>): NotaDoLote => ({
@@ -16,24 +12,11 @@ const nota = (d: Partial<NotaDoLote>): NotaDoLote => ({
   tomadorNome: "Colégio", tomadorCpfCnpj: "11222333000181", valorServicos: 680, issRetido: false, codigoVerificacao: "AB12", ...d,
 });
 
-describe("destinatários", () => {
-  it("separa por vírgula, ponto e vírgula, espaço e quebra; minúsculas; sem repetir", () => {
-    expect(limparDestinatarios(["Carla@Contabil.com", "a@b.com; carla@contabil.com,\nc@d.com  "])).toEqual(["carla@contabil.com", "a@b.com", "c@d.com"]);
-  });
-  it("confere: vazio, inválido e o limite", () => {
-    expect(conferirDestinatarios([])).toBe(MSG_SEM_DESTINATARIO);
-    expect(conferirDestinatarios(["a@b.com", "xyz"])).toBe("E-mail inválido: xyz");
-    expect(conferirDestinatarios(Array.from({ length: DESTINATARIOS_MAX + 1 }, (_, i) => `a${i}@b.com`))).toMatch(/No máximo/);
-    expect(conferirDestinatarios(["a@b.com"])).toBeNull();
-  });
-});
-
 describe("nomes", () => {
-  it("o zip pelo período; a chave do registro sai do mesmo nome", () => {
+  it("o zip pelo período", () => {
     expect(nomeDoLote({ tipo: "mes", mes: "2026-11", dias: { de: "2026-11-01", ate: "2026-11-30" } })).toBe("notas-fiscais-2026-11.zip");
     expect(nomeDoLote({ tipo: "intervalo", mes: null, dias: { de: "2026-11-01", ate: "2026-11-15" } })).toBe("notas-fiscais-2026-11-01_a_2026-11-15.zip");
     expect(nomeDoLote({ tipo: "todos", mes: null, dias: null })).toBe("notas-fiscais-todo-o-periodo.zip");
-    expect(chaveDoPeriodo({ tipo: "mes", mes: "2026-11", dias: null })).toBe("2026-11");
   });
   it("o arquivo da nota: pasta do tipo e o número limpo; sem número, o id", () => {
     expect(arquivoDaNota({ id: "x", numero: "2026/0388" }, "pdf")).toBe("PDF/nfse-20260388.pdf");
@@ -65,18 +48,14 @@ describe("totais", () => {
   });
 });
 
-describe("modelo de e-mail e tela", () => {
-  it("o modelo 'Notas fiscais ao contador' existe, as variáveis dele estão no editor e a observação entra como HTML montado", () => {
-    const t = TEMPLATES_PADRAO.find((m) => m.tipo === "NOTAS_FISCAIS_CONTADOR")!;
-    expect(t.assunto).toBe("Notas fiscais de serviço de {{periodo}} — {{empresa_nome}}");
-    for (const v of ["periodo", "quantidade_notas", "valor", "mensagem_envio"]) expect(VARIAVEIS_DISPONIVEIS).toContain(v);
-    expect(VARIAVEIS_HTML.has("mensagem_envio")).toBe(true);
-  });
-  it("a central tem 'Notas do período'; o envio só aparece para quem grava (o contador só baixa)", () => {
+describe("tela", () => {
+  it("Mais ações da central tem 'Baixar as NFS-e do período'; o envio ao contador não está aqui", () => {
     expect(ler("components/fiscal/notas-central.tsx")).toContain("<LoteNotas />");
     const lote = ler("components/fiscal/lote-notas.tsx");
-    expect(lote).toMatch(/const podeEnviar = pode\("financeiro", "fiscal"\)/);
-    expect(lote).toMatch(/\{podeEnviar && \(/);
+    expect(lote).toContain("Baixar as NFS-e do período");
     expect(lote).toContain("/api/fiscal/notas/lote?");
+    expect(lote).not.toMatch(/enviar|contador@|\/lote\/enviar/i);
+    // A configuração fiscal não abre em somente leitura: o atalho some para o contador
+    expect(lote).toMatch(/\{!somenteLeitura && \(/);
   });
 });
