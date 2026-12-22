@@ -109,10 +109,18 @@ async function cartoes(empresaId: string, f: Filtros): Promise<Record<GrupoNfe |
   };
 }
 
+/**
+ * NF-e de produto (PR6): produtos dos orçamentos pendentes que ainda estão sem NCM (sem ele o item não sai na nota).
+ * Só os da fila de emissão: material de consumo que nunca é vendido não entra no aviso.
+ */
+export const produtosSemNcmPendentes = (empresaId: string) => prisma.produto.count({
+  where: { empresaId, ncm: null, orcamentoItens: { some: { orcamento: wherePendentes(empresaId, "") } } },
+});
+
 /** A aba NF-e inteira: cartões, lista da página (notas ou, no cartão Pendentes, os orçamentos sem nota) e os filtros */
 export async function carregarCentralNfe(empresaId: string, sp: ParamsUrl, agora = new Date()) {
   const f = lerFiltrosNfe(sp, agora);
-  const resumo = await cartoes(empresaId, f);
+  const [resumo, semNcm] = await Promise.all([cartoes(empresaId, f), produtosSemNcmPendentes(empresaId)]);
   const filtros = { q: f.q, situacao: f.situacao ?? "", periodo: { tipo: f.periodo.tipo, mes: f.periodo.mes, de: f.periodo.de, ate: f.periodo.ate, rotulo: f.periodo.rotulo } };
 
   if (f.situacao === "pendentes") {
@@ -128,7 +136,7 @@ export async function carregarCentralNfe(empresaId: string, sp: ParamsUrl, agora
       id: o.id, codigo: o.codigo, nome: o.nome, cliente: o.cliente.nome, valorProdutos: Number(o.totalProdutos),
       atualizadoEm: o.atualizadoEm.toISOString(), link: `/orcamentos/${o.id}?aba=cobranca`,
     }));
-    return { notas: [] as NfeLinha[], pendentes, total, pagina, porPagina: f.porPagina, resumo, filtros };
+    return { notas: [] as NfeLinha[], pendentes, total, pagina, porPagina: f.porPagina, resumo, filtros, semNcm };
   }
 
   const where = whereNotas(empresaId, f);
@@ -144,6 +152,6 @@ export async function carregarCentralNfe(empresaId: string, sp: ParamsUrl, agora
   const daPagina = ordem.slice(skip, skip + take);
   const porId = new Map((daPagina.length ? await buscarLinhas(daPagina) : []).map((n) => [n.id, n]));
   const notas = daPagina.map((id) => porId.get(id)).filter((n): n is LinhaBanco => !!n).map(paraTela);
-  return { notas, pendentes: [] as { id: string; codigo: string; nome: string; cliente: string; valorProdutos: number; atualizadoEm: string; link: string }[], total, pagina, porPagina: f.porPagina, resumo, filtros };
+  return { notas, pendentes: [] as { id: string; codigo: string; nome: string; cliente: string; valorProdutos: number; atualizadoEm: string; link: string }[], total, pagina, porPagina: f.porPagina, resumo, filtros, semNcm };
 }
 export type DadosCentralNfe = Awaited<ReturnType<typeof carregarCentralNfe>>;

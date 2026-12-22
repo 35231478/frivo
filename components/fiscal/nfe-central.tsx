@@ -20,6 +20,7 @@ import { Dica } from "@/components/ui/dica";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { EnviarNfeEmail, hrefArquivoNfe } from "@/components/fiscal/arquivos-nfe-ui";
 import { formatarDocumento } from "@/lib/documento";
+import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { rotuloNumeroNfe } from "@/lib/nfe/nota-nfe";
@@ -61,6 +62,16 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
         <CardResumo id="falha" rotulo="Com falha" icone={XCircle} cor="text-atrasado-texto" q={resumo.falha.q} v={resumo.falha.v} {...cartao("falha")} />
         <CardResumo id="canceladas" rotulo="Canceladas" icone={Ban} cor="text-ink-muted" q={resumo.canceladas.q} v={resumo.canceladas.v} {...cartao("canceladas")} />
       </GradeCards>
+
+      {dados.semNcm > 0 && (
+        <div className="flex items-start gap-2 rounded-lg border border-atencao/30 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-sem-ncm={dados.semNcm}>
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <p>
+            {dados.semNcm === 1 ? "1 produto dos orçamentos pendentes está sem NCM." : `${dados.semNcm} produtos dos orçamentos pendentes estão sem NCM.`}{" "}
+            <Link href={`${hrefSecaoConfig("produtos")}&ncm=sem`} className="font-semibold underline whitespace-nowrap" data-acao="produtos-sem-ncm">Preencher o NCM</Link>
+          </p>
+        </div>
+      )}
 
       <div className="card overflow-hidden">
         {vendoPendentes ? <ListaPendentes dados={dados} /> : dados.notas.length === 0 ? (

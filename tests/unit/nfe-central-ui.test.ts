@@ -64,7 +64,7 @@ const NOTAS = [
   linha({ id: "nD", status: "CONCLUIDO", numero: 14, cancelamentoStatus: "PENDENTE" }),
 ];
 const DADOS = (o: Partial<DadosCentralNfe> = {}): DadosCentralNfe => ({
-  notas: NOTAS, pendentes: [], total: NOTAS.length, pagina: 1, porPagina: 50,
+  notas: NOTAS, pendentes: [], total: NOTAS.length, pagina: 1, porPagina: 50, semNcm: 0,
   resumo: { pendentes: { q: 2, v: 1000 }, transmissao: { q: 0, v: 0 }, emitidas: { q: 2, v: 3700 }, falha: { q: 1, v: 40 }, canceladas: { q: 1, v: 900 } },
   filtros: { q: "", situacao: "", periodo: { tipo: "mes", mes: "2026-12", de: null, ate: null, rotulo: "Dezembro de 2026" } },
   ...o,
@@ -188,3 +188,15 @@ describe("arquivos na nota (aba Cobrança do orçamento)", () => {
     expect($("[data-acao=abrir-email-nfe]", blocos[1])).toBeNull();
   });
 });
+
+describe("produtos sem NCM (PR6)", () => {
+  it("aviso só quando algum produto dos orçamentos pendentes está sem NCM, com o link para a lista filtrada", async () => {
+    await tela();
+    expect($("[data-sem-ncm]")).toBeNull();
+    act(() => root.unmount());
+    await tela(DADOS({ semNcm: 2 }));
+    expect(txt($("[data-sem-ncm]"))).toBe("2 produtos dos orçamentos pendentes estão sem NCM. Preencher o NCM");
+    expect($("[data-acao=produtos-sem-ncm]")?.getAttribute("href")).toMatch(/^\/configuracoes\?aba=\w+&secao=produtos&ncm=sem$/);
+  });
+});
+

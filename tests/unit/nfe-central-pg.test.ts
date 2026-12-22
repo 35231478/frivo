@@ -191,6 +191,20 @@ describe.skipIf(!URL_PG)("NF-e de produto: arquivos, e-mail e aba NF-e (PostgreS
     expect(busca.notas.map((n) => n.id)).toEqual([emitida]);
     expect(busca.notas[0].temArquivos).toBe(true);
     expect(JSON.stringify(d)).not.toContain("pn-");
+    // PR6: produtos sem NCM só dos orçamentos pendentes (o do orçamento com NF-e emitida e o do rascunho não contam)
+    expect(d.semNcm).toBe(0);
+    await prisma.produto.createMany({ data: [
+      { id: "pSem1", empresaId: "e1", codigo: 2, nome: "Filtro sem NCM (fictício)", unidade: "un" },
+      { id: "pSem2", empresaId: "e1", codigo: 3, nome: "Suporte sem NCM (fictício)", unidade: "un" },
+    ] });
+    await prisma.orcamentoProduto.createMany({ data: [
+      { orcamentoId: "orcsem", produtoId: "pSem1", descricao: "Filtro", quantidade: 1, valorUnitario: 10, valorTotal: 10, ordem: 1 },
+      { orcamentoId: "orccanc", produtoId: "pSem1", descricao: "Filtro", quantidade: 1, valorUnitario: 10, valorTotal: 10, ordem: 1 },
+      { orcamentoId: "orccom", produtoId: "pSem2", descricao: "Suporte", quantidade: 1, valorUnitario: 10, valorTotal: 10, ordem: 1 },
+      { orcamentoId: "orcrasc", produtoId: "pSem2", descricao: "Suporte", quantidade: 1, valorUnitario: 10, valorTotal: 10, ordem: 1 },
+    ] });
+    expect((await central.carregarCentralNfe("e1", sp)).semNcm).toBe(1);
+    expect((await central.carregarCentralNfe("e2", sp)).semNcm).toBe(0);
     const outra = await central.carregarCentralNfe("e2", sp);
     expect(outra.total).toBe(1);
     expect(outra.resumo.pendentes.q).toBe(0);
