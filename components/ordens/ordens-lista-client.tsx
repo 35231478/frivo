@@ -442,6 +442,12 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               <button type="button" onClick={() => limparFiltros(true)} className="text-sm font-medium text-acento hover:underline" data-limpar-vazio>Limpar filtros</button>
             </>) : (<>
               <p className="text-xs text-ink-muted">{semAgenda ? "Toda OS tem data agendada ou prevista." : periodo.tipo === "todos" ? "Nenhuma OS cadastrada." : `Nenhuma OS no período (${periodo.rotulo}).`}</p>
+              {/* A OS aberta sem data não está em período nenhum: a lista vazia diz onde ela está */}
+              {!semAgenda && semAgendamento > 0 && (
+                <button type="button" onClick={() => setParams({ agenda: FILTRO_SEM_AGENDAMENTO })} className="text-sm font-medium text-acento hover:underline" data-ver-sem-agendamento>
+                  Ver {semAgendamento} OS sem agendamento
+                </button>
+              )}
               {pode("ordens", "criar") && <Link href="/ordens/nova" className="btn-primary mt-1" data-nova-os-vazio><Plus className="w-4 h-4" /> Nova OS</Link>}
             </>)}
           </div>

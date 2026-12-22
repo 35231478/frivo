@@ -16,6 +16,7 @@ import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
 import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
@@ -188,9 +189,10 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
               <p className="text-sm font-medium text-ink">Nenhuma atividade encontrada</p>
               {ligados ? (
                 <button type="button" onClick={() => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES, "hoje", "atrasadas"].map((k) => [k, null])))} className="text-sm font-medium text-acento hover:underline" data-limpar-vazio>Limpar filtros</button>
-              ) : (
+              ) : (<>
                 <p className="text-xs text-ink-muted">As atividades aparecem aqui quando uma OS é agendada.</p>
-              )}
+                {pode("ordens", "criar") && <AcaoVazio rotulo="Nova OS" href="/ordens/nova" />}
+              </>)}
             </div>
             </>
           ) : (
