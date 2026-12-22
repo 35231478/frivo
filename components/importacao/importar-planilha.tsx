@@ -360,6 +360,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
                   <p className="text-sm font-medium text-ink truncate">{l.rotulo || "(sem nome)"}</p>
                   {l.erros.map((e) => <p key={e} className={cn("text-xs break-words", l.status === "fora" ? "text-ink-muted" : "text-atrasado")}>• {e}</p>)}
                   {l.status !== "erro" && l.avisos?.map((a) => <p key={a} className="text-xs text-atencao-texto break-words" data-linha-aviso>• {a}</p>)}
+                  {l.status === "atualizar" && l.muda && <p className="text-xs text-ink-muted break-words" data-linha-muda>{l.muda}</p>}
                 </div>
                 <span className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap", STATUS[l.status].cls)}>{STATUS[l.status].rotulo}</span>
               </li>
@@ -369,7 +370,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
             <p className="text-sm text-ink">
               {gravaveis > 0
                 ? <>Serão {def.feminino ? "gravadas" : "gravados"} <strong>{analise.resumo.criar}</strong> {textoNovos(analise.resumo.criar, !!def.feminino)}{!def.soCadastra && <> e <strong>{analise.resumo.atualizar}</strong> {analise.resumo.atualizar === 1 ? "atualização" : "atualizações"}</>}.{analise.resumo.erros > 0 && <> {textoErros(analise.resumo.erros)}</>}{!!analise.resumo.fora && <> {textoFora(analise.resumo.fora)}</>}{nAvisos > 0 && <> {textoAvisos(nAvisos)}</>}</>
-                : "Nada a gravar: corrija a planilha e envie de novo."}
+                : analise.resumo.erros === 0 && (analise.resumo.fora ?? 0) > 0 ? "Nada a gravar: tudo já está no Frivo." : "Nada a gravar: corrija a planilha e envie de novo."}
             </p>
             <div className="flex flex-wrap gap-2 justify-end">
               {analise.resumo.erros > 0 && (

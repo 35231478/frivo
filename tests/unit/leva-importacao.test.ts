@@ -164,7 +164,7 @@ describe("clientes (dedup por CNPJ/CPF)", () => {
     const p = await previa("clientes", arq);
     expect(p.json.analise.resumo).toEqual({ total: 8, criar: 1, atualizar: 0, erros: 7, avisos: 0 });
     expect(statusDa(p, 2).erros).toContain("nome: obrigatório.");
-    expect(statusDa(p, 3).erros).toContain("cnpj_cpf: obrigatório.");
+    expect(statusDa(p, 3).erros).toContain("cnpj_cpf: obrigatório. O Frivo não tem cliente sem CNPJ/CPF: consiga o documento com o cliente e preencha a linha.");
     expect(statusDa(p, 4).erros[0]).toMatch(/cnpj_cpf: “11\.222\.333\/0001-82” não é um CNPJ/);
     expect(statusDa(p, 5).erros[0]).toMatch(/segmento “Aeroespacial” não existe\. Opções válidas: .*Saúde.*Residencial/);
     // Tabela inativa e tabela de outra empresa: não existem para esta importação; lista só as válidas
@@ -183,7 +183,7 @@ describe("clientes (dedup por CNPJ/CPF)", () => {
   it("documento repetido na própria planilha: a 2ª vira erro (com formatação diferente)", async () => {
     const p = await previa("clientes", xlsx([CAB, ["A", CPF_A, "", "", "", ""], ["B", "529.982.247-25", "", "", "", ""]]));
     expect(p.json.analise.resumo).toMatchObject({ criar: 1, erros: 1 });
-    expect(statusDa(p, 3).erros).toEqual(["Repete a linha 2 (mesmo CNPJ/CPF)."]);
+    expect(statusDa(p, 3).erros).toEqual(["Repete a linha 2 (mesmo CNPJ/CPF): no Frivo é um cliente só. Se é outra filial ou outro local dele, importe como unidade desse cliente (planilha de unidades)."]);
   });
 
   it("tipo_pessoa que não combina com o documento é erro", async () => {

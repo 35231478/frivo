@@ -6,7 +6,9 @@
  *  - a linha com contrato de outro cliente, contrato que não existe ou mês já cobrado não entra;
  *  - o estoque pela planilha do sistema anterior (o código de lá, que a de produtos guardou como código de origem);
  *  - colaborador com a função "Auxiliar" entra como técnico de campo;
- *  - a conferência da virada (os totais em R$) e o aviso do saldo inicial antigo.
+ *  - a conferência da virada (os totais em R$) e o aviso do saldo inicial antigo;
+ *  - por cima do que entrou em novembro: igual fica de fora, o que muda diz o quê, o cadastro mexido no Frivo avisa, o
+ *    CNPJ repetido, vazio ou corrigido, e o contrato que já existe (igual de fora; reajustado diz o que mudou).
  *   PG_TESTE_URL="postgresql://postgres:postgres@localhost:5432/postgres" npx vitest run tests/unit/ensaio-virada-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -206,4 +208,73 @@ describe.skipIf(!URL_PG)("ensaio da virada (PostgreSQL real)", () => {
     const contas = await importar("contas-bancarias", csv([["Nome da conta", "Saldo inicial", "Data do saldo inicial"], ["Banco Fictício Sul", "8.200,00", "01/03/2023"]]), "previa");
     expect(contas.json.analise.linhas[0].avisos[0]).toMatch(/^Saldo de 01\/03\/2023: o saldo de hoje só bate com o banco/);
   });
+  it("por cima de novembro: igual fica de fora, o que muda diz o quê, o mexido no Frivo avisa; CNPJ repetido, vazio ou corrigido; contrato igual e reajustado", async () => {
+    const CAB_CLI = ["Nome", "CPF/CNPJ", "Tipo de pessoa", "E-mail", "CEP", "Logradouro", "Número", "Bairro", "Cidade", "Estado"];
+    const CNPJ_C = "52.614.387/0001-70", CNPJ_D = "63.725.498/0001-70", CNPJ_E = "74.836.512/0001-29";
+    const linha = (nome: string, doc: string, email: string, num = "30") => [nome, doc, doc ? "Jurídica" : "", email, "89201-000", "Rua XV", num, "Centro", "Joinville", "SC"];
+    expect((await importar("clientes", csv([CAB_CLI, linha("Escola Fictícia C", CNPJ_C, "c@x.com")]))).json.criados).toBe(1);
+    // Novembro foi há semanas; depois disso, alguém corrigiu o e-mail do Hotel no Frivo
+    await prisma.importacaoLote.updateMany({ data: { criadoEm: new Date(Date.now() - 30 * 86400_000) } });
+    await prisma.$executeRawUnsafe(`UPDATE clientes SET atualizado_em = now() - interval '30 days'`);
+    await prisma.cliente.updateMany({ where: { nome: { startsWith: "Hotel" } }, data: { email: "certo@hotel.exemplo" } });
+
+    const fev = csv([CAB_CLI,
+      linha("Clínica Fictícia A", CNPJ_A, "contas@x.com", "10"), // 2: e-mail novo no sistema anterior
+      linha("Hotel Fictício B", CNPJ_B, "b@x.com", "20"),      // 3: o e-mail antigo trocaria a correção do Frivo
+      linha("Escola Fictícia C", CNPJ_C, "c@x.com"),           // 4: igual
+      linha("Clínica Fictícia A - Filial", CNPJ_A, "f@x.com"), // 5: o mesmo CNPJ da linha 2
+      linha("Padaria Sem Documento", "", "p@x.com"),           // 6: sem CNPJ/CPF
+      linha("Escola Fictícia C", CNPJ_D, "c@x.com"),           // 7: o CNPJ corrigido no sistema anterior
+      linha("Academia Fictícia E", CNPJ_E, "e@x.com"),         // 8: nova
+    ], "ca_pessoas.csv");
+    const previa = (await importar("clientes", fev, "previa")).json.analise;
+    const por = (n: number) => previa.linhas.find((l: any) => l.linha === n);
+    expect(previa.resumo).toMatchObject({ criar: 2, atualizar: 2, erros: 2, fora: 1 });
+    expect(por(2)).toMatchObject({ status: "atualizar", muda: "Muda: e-mail (a@x.com → contas@x.com)." });
+    expect(por(2).avisos).toBeUndefined();
+    expect(por(3).status).toBe("atualizar");
+    expect(por(3).avisos[0]).toMatch(/^Alterado no Frivo em \d\d\/\d\d\/\d{4}, depois da importação de \d\d\/\d\d\/\d{4}: a planilha desfaz essa correção\./);
+    expect(por(3).avisos).toHaveLength(1);
+    expect(por(3).muda).toBe("Muda: e-mail (certo@hotel.exemplo → b@x.com).");
+    expect(previa.resumo.avisos).toBe(2); // o Hotel (mexido no Frivo) e a Escola do CNPJ corrigido; "o que muda" não é aviso
+    expect(por(4)).toMatchObject({ status: "fora", erros: ["Já está igual no Frivo: nada muda."] });
+    expect(por(5).erros[0]).toBe("Repete a linha 2 (mesmo CNPJ/CPF): no Frivo é um cliente só. Se é outra filial ou outro local dele, importe como unidade desse cliente (planilha de unidades).");
+    expect(por(6).erros[0]).toBe("cnpj_cpf: obrigatório. O Frivo não tem cliente sem CNPJ/CPF: consiga o documento com o cliente e preencha a linha.");
+    expect(por(7)).toMatchObject({ status: "criar", avisos: [`Já existe o cliente “Escola Fictícia C” com outro CNPJ/CPF (${CNPJ_C}). Se é o mesmo, corrija o documento na tela do cliente antes de importar; senão, ficam dois.`] });
+    expect(por(8)).toMatchObject({ status: "criar" });
+    expect(por(8).avisos).toBeUndefined();
+
+    // Gravar: a igual não é tocada (não conta como atualizada nem muda a data do cadastro)
+    const escolaAntes = await prisma.cliente.findFirst({ where: { cpfCnpj: CNPJ_C }, select: { atualizadoEm: true } });
+    const r = await importar("clientes", fev);
+    expect(r.json).toMatchObject({ criados: 2, atualizados: 2 });
+    expect((await prisma.cliente.findFirst({ where: { cpfCnpj: CNPJ_C }, select: { atualizadoEm: true } })).atualizadoEm).toEqual(escolaAntes.atualizadoEm);
+    // Depois de gravar, a mesma planilha não muda mais nada
+    expect((await importar("clientes", fev, "previa")).json.analise.resumo).toMatchObject({ criar: 0, atualizar: 0, fora: 5, erros: 2 });
+
+    // Contratos: o CT-101 igual fica de fora; o CT-102 reajustado diz o que mudou; o CT-103 é novo
+    const CAB_CT = ["Nº contrato", "CPF/CNPJ do cliente", "Tipo de contrato", "Status", "Início da vigência", "Valor mensal", "Periodicidade", "Dia de vencimento", "Locais"];
+    const ct = csv([CAB_CT,
+      ["CT-101", CNPJ_A, "Manutenção preventiva", "Ativo", "01/01/2025", "800,00", "Mensal", "10", "Principal"],
+      ["CT-102", CNPJ_B, "Manutenção preventiva", "Ativo", "01/01/2025", "522,50", "Mensal", "10", "Principal"],
+      ["CT-103", CNPJ_E, "Manutenção preventiva", "Ativo", "01/01/2027", "300,00", "Mensal", "10", "Principal"],
+    ]);
+    const pct = (await importar("contratos", ct, "previa")).json.analise;
+    expect(pct.resumo).toMatchObject({ criar: 1, erros: 1, fora: 1 });
+    expect(pct.linhas[0]).toMatchObject({ status: "fora", erros: ["Já está no Frivo, igual (CT-101): nada a fazer."] });
+    expect(pct.linhas[1].erros[0]).toBe("numero: o CT-102 já está no Frivo e mudou: valor mensal: 500,00 no Frivo, 522,50 na planilha. A planilha não altera contrato: ajuste na tela do contrato antes de ativar.");
+    expect((await importar("contratos", ct)).json.criados).toBe(1);
+    expect(await prisma.contrato.count({ where: { empresaId: "e1", status: "SUSPENSO" } })).toBe(3);
+
+    // Produtos: o aviso do código do sistema anterior só na primeira vez; a 2ª vez igual fica de fora
+    const CAB_P = ["Código", "Descrição", "Unidade de medida", "Valor de venda (R$)"];
+    const p1 = await importar("produtos", csv([CAB_P, ["P0001", "Peça fictícia 1", "UN", "18,50"]], "ca_produtos.csv"));
+    expect(p1.json.criados).toBe(1);
+    const p2 = (await importar("produtos", csv([CAB_P, ["P0001", "Peça fictícia 1", "UN", "18,50"], ["P0002", "Peça fictícia 2", "UN", "9,90"]], "ca_produtos.csv"), "previa")).json.analise;
+    expect(p2.linhas[0]).toMatchObject({ status: "fora", erros: ["Já está igual no Frivo: nada muda."] });
+    expect(p2.linhas[1].avisos).toEqual(["codigo: “P0002” é do sistema anterior: fica como código de origem, e o Frivo dá o número."]);
+    const p3 = (await importar("produtos", csv([CAB_P, ["P0001", "Peça fictícia 1 (nova embalagem)", "UN", "20,00"]], "ca_produtos.csv"), "previa")).json.analise;
+    expect(p3.linhas[0]).toMatchObject({ status: "atualizar", muda: "Muda: nome (Peça fictícia 1 → Peça fictícia 1 (nova embalagem)), preço (18,50 → 20,00)." });
+  });
+
 });

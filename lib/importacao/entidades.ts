@@ -26,6 +26,7 @@ import {
   OPCOES_FORMA_RECEITA,
 } from "@/lib/importacao/receitas";
 import { chaveHojeBR } from "@/lib/fuso";
+import { diferencasDoContrato, msgContratoIgual, msgContratoMudou, type ContratoNoFrivo } from "@/lib/importacao/comparar";
 import { chaveDespesa, MAX_DESCRICAO_DESPESA, MAX_OBSERVACAO_DESPESA, tipoDoFornecedor } from "@/lib/importacao/despesas";
 
 /** Padroniza um texto opcional da planilha; mantém undefined quando ausente. */
@@ -215,6 +216,7 @@ const clientes: DefImportacao = {
   ],
   colunasLidas: [COLUNA_PERFIL("cliente")],
   chavesQueExistem: [chaveIdQueExiste("cliente")],
+  msgRepetida: (n) => `Repete a linha ${n} (mesmo CNPJ/CPF): no Frivo é um cliente só. Se é outra filial ou outro local dele, importe como unidade desse cliente (planilha de unidades).`,
   exportar: (c, refs) => ({
     nome: txt(c.nome), cnpj_cpf: txt(c.cpfCnpj), nome_fantasia: txt(c.nomeFantasia),
     tipo_pessoa: c.tipoPessoa === "FISICA" ? "Física" : c.tipoPessoa === "JURIDICA" ? "Jurídica" : "",
@@ -231,6 +233,9 @@ const clientes: DefImportacao = {
     if (!rotulo) erros.push("nome: obrigatório.");
     const id = lerId(v.id_sistema, erros);
     const doc = lerDocumento(v.cnpj_cpf, erros, true);
+    // Sem documento não há cliente no Frivo (nem pela tela): a linha diz o que fazer
+    const iSem = erros.indexOf("cnpj_cpf: obrigatório.");
+    if (iSem >= 0) erros[iSem] = "cnpj_cpf: obrigatório. O Frivo não tem cliente sem CNPJ/CPF: consiga o documento com o cliente e preencha a linha.";
     const tipoDoc = doc ? (doc.length === 11 ? "FISICA" : "JURIDICA") : undefined;
     // A coluna "Tipo" do sistema anterior às vezes traz o papel (Cliente, Fornecedor): é o perfil, não Física/Jurídica
     const tipoEhPerfil = !texto(v.perfil) && lerPerfil(texto(v.tipo_pessoa)) !== null;
@@ -254,7 +259,13 @@ const clientes: DefImportacao = {
     const tab = opcao(v.tabela_preco, ctx.refs.tabela_preco ?? [], "tabela_preco");
     for (const r of [uf, seg, ori, tab]) if (r.erro) erros.push(r.erro);
     if (erros.length) return { ok: false, erros, rotulo };
+    // Cliente novo com o nome de um que já está no Frivo com outro documento: o CPF/CNPJ foi corrigido no sistema anterior?
+    const homonimo = !id && !ctx.existentes.has(`doc:${doc}`) ? ctx.mapas?.clientesPorNome?.get(chaveNome(rotulo)) : undefined;
+    const avisos = homonimo
+      ? [`Já existe o cliente “${homonimo.split("|")[0]}” com outro CNPJ/CPF (${homonimo.split("|")[1]}). Se é o mesmo, corrija o documento na tela do cliente antes de importar; senão, ficam dois.`]
+      : [];
     return {
+      ...(avisos.length && { avisos }),
       ok: true, rotulo, chaves: [...(id ? [`id:${id}`] : []), `doc:${doc}`],
       dados: {
         nome: padronizarNome(rotulo), cpfCnpj: formatarDocumento(doc!), tipoPessoa: tipo.valor ?? tipoDoc,
@@ -737,7 +748,7 @@ const produtos: DefImportacao = {
     const cod = doSistemaAnterior ? { codigo: null } : normalizarCodigoProduto(codTxt);
     if (cod.erro) erros.push(`codigo: ${cod.erro}`);
     const origem = doSistemaAnterior ? codTxt : texto(v.codigo_origem);
-    const avisos = doSistemaAnterior ? [`codigo: “${codTxt}” é do sistema anterior: fica como código de origem, e o Frivo dá o número.`] : [];
+    const avisos = doSistemaAnterior && !ctx.existentes.has(`orig:${chaveNome(codTxt)}`) ? [`codigo: “${codTxt}” é do sistema anterior: fica como código de origem, e o Frivo dá o número.`] : [];
     const un = opcao(v.unidade, UNIDADES_PRODUTO, "unidade");
     if (un.erro) erros.push(un.erro);
     const valor = lerNumero(v.valor_padrao, "valor_padrao", erros);
@@ -1162,8 +1173,8 @@ const chaveNumeroContrato = (t: string) => `num:${t.trim().toUpperCase()}`;
 
 const contratos: DefImportacao = {
   entidade: "contratos", singular: "contrato", plural: "contratos", chaveDescricao: "número do contrato",
-  soCadastra: "A planilha só cadastra contratos novos: um contrato que já existe (mesmo número) vira erro na prévia. Para alterar um contrato, use a tela dele.",
-  avisoPrevia: `${AVISO_CONTRATO_SUSPENSO} A planilha só cadastra contratos novos: para alterar um contrato que já existe, use a tela.`,
+  soCadastra: "A planilha só cadastra contratos novos. O que já existe (mesmo número) fica de fora se está igual; se mudou, a prévia diz o quê, e a alteração se faz na tela do contrato.",
+  avisoPrevia: `${AVISO_CONTRATO_SUSPENSO} A planilha só cadastra contratos novos: o que já existe fica de fora se está igual e, se mudou, se ajusta na tela do contrato.`,
   colunas: [
     { chave: "numero", titulo: "numero", ajuda: "Número do contrato (vazio = o próximo da numeração da empresa)", exemplo: "CT-2026-001", apelidos: ["numero_contrato", "contrato", "n_contrato", "nº_contrato", "numero_do_contrato", "n_do_contrato"] },
     { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ/CPF do cliente (já cadastrado)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", "cpf_cnpj_cliente", ...APELIDOS_DOC_CLIENTE] },
@@ -1188,7 +1199,8 @@ const contratos: DefImportacao = {
     const rotulo = [numeroTxt ?? "(número automático)", doc ? formatarDocumento(doc) : texto(v.cnpj_cpf)].filter(Boolean).join(" — ");
     if (doc && !clienteId) erros.push(msgSoFornecedor(doc, ctx) ?? `cnpj_cpf: nenhum cliente com o documento ${formatarDocumento(doc)} nesta empresa. Importe os clientes antes.`);
     if (numeroTxt && numeroTxt.length > 40) erros.push("numero: no máximo 40 caracteres.");
-    else if (numeroTxt && ctx.existentes.has(chaveNumeroContrato(numeroTxt)))
+    const noFrivo = numeroTxt && numeroTxt.length <= 40 ? ctx.mapas?.contratosNoFrivo?.get(chaveNumeroContrato(numeroTxt)) : undefined;
+    if (numeroTxt && !noFrivo && ctx.existentes.has(chaveNumeroContrato(numeroTxt)))
       erros.push(`numero: o contrato ${numeroTxt} já existe. A planilha só cadastra contratos novos — para alterar, use a tela do contrato.`);
     const tipo = opcao(v.tipo, OPCOES_TIPO_CONTRATO, "tipo");
     if (tipo.erro) erros.push(tipo.erro);
@@ -1217,6 +1229,15 @@ const contratos: DefImportacao = {
     }
     const descricao = livre(v.descricao_servicos);
     if (descricao && descricao.length > 2000) erros.push("descricao_servicos: no máximo 2000 caracteres.");
+    if (noFrivo && !erros.length) {
+      const ds = diferencasDoContrato(JSON.parse(noFrivo) as ContratoNoFrivo, {
+        clienteId, tipo: tipo.valor, situacao: situacao.valor, periodicidade: periodicidade.valor, valorMensal: valor, dataInicio: inicio, dataFim: fim, diaVencimento: dia,
+      }, {
+        tipo: (x) => LABELS_TIPO_CONTRATO[x] ?? x, periodicidade: (x) => LABELS_PERIODICIDADE[x] ?? x,
+        situacao: (x) => OPCOES_SITUACAO_CONTRATO.find((o) => o.valor === x)?.rotulo ?? (x === "SUSPENSO" ? "Suspenso" : x),
+      });
+      return ds.length ? { ok: false, erros: [msgContratoMudou(numeroTxt!, ds)], rotulo } : { ok: false, erros: [msgContratoIgual(numeroTxt!)], rotulo, fora: true };
+    }
     if (erros.length) return { ok: false, erros, rotulo };
     return {
       ok: true, rotulo, chaves: numeroTxt ? [chaveNumeroContrato(numeroTxt)] : [],

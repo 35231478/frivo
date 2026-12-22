@@ -3,6 +3,7 @@ import { ErroPlanilha, lerPlanilha } from "@/lib/folha/planilha";
 import { defPara } from "@/lib/importacao/entidades";
 import { analisar, colunasDaLeitura, ErroColunas, ErroImportacao, lerLigacoes, MAX_BYTES_IMPORTACAO } from "@/lib/importacao/motor";
 import { carregarContexto, conferirEmailsUnicos, conferirObrigatoriosCliente, gravarImportacao } from "@/lib/importacao/servidor";
+import { compararComOFrivo } from "@/lib/importacao/comparar-server";
 import { exigirImportacao, type Ctx } from "@/lib/importacao/rotas";
 import { ehArquivoXml, MAX_ARQUIVOS_XML, tabelaDosXml, type XmlRecusado } from "@/lib/importacao/xml-nfe";
 import type { Tabela } from "@/lib/folha/planilha";
@@ -64,6 +65,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     analise = await conferirEmailsUnicos(g.entidade, analise, g.empresaId, g.ator);
     // CF-01: os campos que a empresa exige no cadastro de clientes (só nas linhas que criam)
     analise = await conferirObrigatoriosCliente(g.entidade, analise, g.empresaId);
+    // Por cima do que já está (mudança de sistema em duas vezes): igual fica de fora; diferente diz o que muda
+    analise = await compararComOFrivo(g.entidade, analise, g.empresaId);
   } catch (e) {
     if (e instanceof ErroColunas) return NextResponse.json({ erro: e.message, ligar: e.ligar }, { status: 400 });
     if (e instanceof ErroPlanilha || e instanceof ErroImportacao) return NextResponse.json({ erro: e.message }, { status: 400 });
@@ -79,7 +82,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     });
   }
   if (analise.resumo.criar + analise.resumo.atualizar === 0)
-    return NextResponse.json({ erro: "Nenhuma linha válida para gravar: corrija a planilha e envie de novo." }, { status: 400 });
+    return NextResponse.json({
+      erro: analise.resumo.erros === 0 && (analise.resumo.fora ?? 0) > 0 ? "Nada a gravar: tudo já está no Frivo." : "Nenhuma linha válida para gravar: corrija a planilha e envie de novo.",
+    }, { status: 400 });
 
   // Toda importação confirmada vira um lote (Implantação › Importações), com o nome do arquivo
   const analiseOk = analise;

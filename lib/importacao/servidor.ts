@@ -71,7 +71,7 @@ export async function carregarContexto(
   switch (entidade) {
     case "clientes": {
       const [cs, tabelas, fs] = await Promise.all([
-        prisma.cliente.findMany({ where: { empresaId }, select: { id: true, cpfCnpj: true } }),
+        prisma.cliente.findMany({ where: { empresaId }, select: { id: true, cpfCnpj: true, nome: true } }),
         prisma.tabelaPreco.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
         prisma.fornecedor.findMany({ where: { empresaId, documento: { not: null } }, select: { nome: true, documento: true } }),
       ]);
@@ -80,6 +80,9 @@ export async function carregarContexto(
       porId(cs);
       // O cadastro guarda o documento formatado: a dedup compara só os dígitos
       for (const c of cs) existentes.set(`doc:${c.cpfCnpj.replace(/\D/g, "")}`, c.id);
+      // O mesmo nome com outro documento: o CPF/CNPJ corrigido no sistema anterior duplicaria o cliente
+      mapas.clientesPorNome = new Map();
+      for (const c of cs) { const k = chaveNome(c.nome); if (!mapas.clientesPorNome.has(k)) mapas.clientesPorNome.set(k, `${c.nome}|${c.cpfCnpj}`); }
       refs.tabela_preco = tabelas.map((t) => ({ valor: t.id, rotulo: t.nome }));
       break;
     }
@@ -212,8 +215,21 @@ export async function carregarContexto(
       }
       if (entidade === "contratos") {
         // A planilha só cadastra: o número que já existe vira erro na linha
-        const cs = await prisma.contrato.findMany({ where: { empresaId }, select: { id: true, numero: true } });
-        for (const c of cs) existentes.set(`num:${c.numero.trim().toUpperCase()}`, c.id);
+        const cs = await prisma.contrato.findMany({
+          where: { empresaId },
+          select: { id: true, numero: true, clienteId: true, tipo: true, status: true, periodicidade: true, valorMensal: true, dataInicio: true, dataFim: true, diaVencimento: true },
+        });
+        // O contrato como está no Frivo: a linha igual fica de fora, a diferente diz o que mudou (lib/importacao/comparar)
+        mapas.contratosNoFrivo = new Map();
+        for (const c of cs) {
+          const k = `num:${c.numero.trim().toUpperCase()}`;
+          existentes.set(k, c.id);
+          mapas.contratosNoFrivo.set(k, JSON.stringify({
+            clienteId: c.clienteId, tipo: c.tipo, status: c.status, periodicidade: c.periodicidade,
+            valorMensal: c.valorMensal === null ? null : Number(c.valorMensal), dataInicio: c.dataInicio.toISOString().slice(0, 10),
+            dataFim: c.dataFim ? c.dataFim.toISOString().slice(0, 10) : null, diaVencimento: c.diaVencimento,
+          }));
+        }
       } else {
         const [ps, eqs] = await Promise.all([
           prisma.pmoc.findMany({ where: { empresaId }, select: { id: true, nome: true, unidadeId: true } }),

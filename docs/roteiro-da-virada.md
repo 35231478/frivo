@@ -2,79 +2,128 @@
 
 Termofrio, fevereiro de 2027. **Último dia nos sistemas antigos: domingo, 31/01. Primeiro dia no Frivo: segunda, 01/02.**
 
-Ensaiado em 22/12/2026 na base local, com uma empresa fictícia do mesmo tamanho: 190 clientes, 260 fornecedores, 39 contratos, 200 produtos, 16 colaboradores, 640 equipamentos, 938 contas a receber, 1.450 contas a pagar e 3 contas com saldo. Os 23 totais bateram com as planilhas de origem. Os tempos de sistema abaixo foram medidos; os tempos de pessoa são estimativas.
+## Já feito em novembro
+
+Na produção da Termofrio já estão:
+
+- 187 clientes e 259 fornecedores. Desses fornecedores, 103 têm o mesmo CNPJ de um cliente: no Conta Azul, são os cadastros marcados como "Cliente e fornecedor".
+- Os produtos e os serviços.
+- 39 contratos, todos **suspensos**, sem cobrar nada.
+
+No dia não se cadastra nada disso de novo. A mesma planilha de fevereiro só traz o que mudou desde novembro.
+
+**O ensaio.** Feito em 22/12/2026 na base local, com uma empresa fictícia do mesmo tamanho, partindo desse estado de novembro. Antes de começar, três clientes e um contrato foram alterados à mão no Frivo, para simular correções feitas depois de novembro. Os tempos de sistema abaixo foram medidos; os tempos de pessoa são estimativas.
 
 ## Quem faz
 
 | Papel | Quem | Responde por |
 |---|---|---|
 | **F** Financeiro | quem cuida do Conta Azul | exportar e conferir o financeiro, saldos, coluna Contrato |
-| **O** Operação | quem cuida do Field | exportar cadastros, equipamentos, contratos e estoque |
-| **S** Suporte Frivo | quem conduz a implantação | importar, corrigir planilhas de erros, numeração, PlugNotas |
+| **O** Operação | quem cuida do Field | exportar equipamentos, contratos, colaboradores e estoque |
+| **S** Suporte Frivo | quem conduz a implantação | importar, ler as prévias, corrigir as planilhas de erros, numeração, PlugNotas |
 | **D** Diretoria | quem decide | dar o OK da conferência e da ativação dos contratos |
 
 ## Antes do dia
 
 | Quando | O quê | Quem | Tempo |
 |---|---|---|---|
+| semana de 25/01 | **Prévia de mesa.** Importar no Frivo, só até a prévia, as pessoas, os produtos e os contratos exportados nesse dia. A prévia não grava nada e mostra o que vai mudar. Resolver pela tela o que ela apontar (tabela "O que a prévia aponta"). | S, F | 1 h |
 | até 29/01 | No Conta Azul, encerrar as **vendas recorrentes a partir de fevereiro**. Até janeiro quem cobra é o Conta Azul; de fevereiro em diante, o Frivo. | F | 30 min |
 | até 29/01 | Anotar o **último RPS/NFS-e** emitido pelo Conta Azul (número e série). | F | 5 min |
-| até 29/01 | Anotar o **último número de OS** do Field (se a Termofrio quiser continuar a sequência). | O | 5 min |
+| até 29/01 | Anotar o **último número de OS** do Field, se a Termofrio quiser continuar a sequência. | O | 5 min |
 | 31/01, fim do dia | Contar o estoque (planilha de produtos com a coluna Estoque). | O | conforme o estoque |
 
 ## O dia: segunda, 01/02
 
 | Hora | Passo | Quem | Tempo |
 |---|---|---|---|
-| 07:00 | **Exportar** do Conta Azul: pessoas, produtos, serviços, categorias, centros, contas a receber e a pagar (todas, inclusive as recebidas e pagas). Do Field: colaboradores, equipamentos, contratos. | F, O | 45 min |
-| 07:45 | **Saldos:** anotar o saldo do extrato de cada conta no **fim de 31/01**. Na planilha de contas, esse valor com a data **01/02/2027**. Não use o saldo inicial que vem do Conta Azul (é o de quando a conta foi aberta: o Frivo avisa na prévia). | F | 15 min |
-| 08:00 | **Coluna Contrato:** na planilha de contas a receber, preencher o número do contrato (ex.: CT-101) em cada mensalidade de contrato, pelo menos nas de **janeiro** e nas que estão em aberto. É ela que impede o Frivo de cobrar de novo. Uma por contrato e mês: um adicional do mesmo mês fica sem a coluna. | F | 30 min |
-| 08:30 | **Importar, nesta ordem** (Configurações › Implantação). Em cada uma: prévia, ler os avisos, gravar. Linha com erro: baixar a planilha de erros, corrigir e mandar de novo. | S | 15 min de pessoa; 1,5 min de sistema |
+| 07:00 | **Cópia do Frivo.** Na importação de clientes, fornecedores, produtos e serviços do Frivo, "Baixar … já cadastrados" (a lista de clientes também tem "Exportar para o Excel"). É o estado de novembro, para voltar atrás (ver "Como voltar atrás"). | S | 5 min |
+| 07:05 | **Exportar** do Conta Azul: pessoas, produtos, serviços, categorias, centros de custo, contas a receber e a pagar (todas, inclusive as recebidas e as pagas). Do Field: colaboradores, equipamentos e contratos. | F, O | 45 min |
+| 07:50 | **Saldos:** anotar o saldo do extrato de cada conta no **fim de 31/01**. Na planilha de contas, esse valor com a data **01/02/2027**. | F | 15 min |
+| 08:05 | **Coluna Contrato:** na planilha de contas a receber, preencher o número do contrato (ex.: CT-101) em cada mensalidade de contrato, pelo menos nas de **janeiro** e nas que estão em aberto. É ela que impede o Frivo de cobrar o mês de novo. | F | 30 min |
+| 08:35 | **Importar, nesta ordem** (Configurações › Implantação). Em cada uma: prévia, ler os avisos, gravar. Linha com erro: baixar a planilha de erros, corrigir e mandar de novo. | S | 20 min de pessoa; 1,5 min de sistema |
 | | 1. Contas com saldo, categorias, centros de custo | | 1 s |
-| | 2. Pessoas: a mesma planilha em Clientes e depois em Fornecedores (quem é só fornecedor não vira cliente) | | 2 s |
-| | 3. Serviços, produtos, estoque (a mesma planilha de produtos: o código antigo acha o produto) | | 1 s |
+| | 2. Pessoas, em Clientes e depois em Fornecedores. Só o que mudou desde novembro é gravado: o que está igual fica de fora. | | 1 s |
+| | 3. Serviços, produtos e estoque (a mesma planilha de produtos) | | 1 s |
 | | 4. Colaboradores, equipamentos | | 1 s |
-| | 5. Contratos: entram **suspensos**, sem cobrar nada | | 1 s |
-| | 6. Contas a receber, depois contas a pagar. Planilha grande grava em partes: mande o mesmo arquivo de novo até acabar (o que já entrou fica de fora) | | 85 s |
-| 08:45 | **Conferência** (tabela abaixo). Qualquer diferença: achar a linha antes de seguir. | F, S | 45 min |
-| 09:30 | **OK da conferência.** Daqui para trás, tudo se desfaz em minutos. | D | |
-| 09:30 | **Numeração** (Configurações › Numeração): OS a partir do último do Field + 1, se for o caso. Contratos já continuam sozinhos (o próximo é o maior importado + 1). **PlugNotas:** próximo RPS = último do Conta Azul + 1. | S, F | 15 min |
-| 09:45 | **Ativar os contratos**, um a um, pela tela do contrato: conferir valor, dia, NFS-e e boleto, e ativar. | S, D | 1 h 20 (39 × 2 min) |
-| 11:05 | Ver o resultado da rotina no painel de contratos: os meses ligados aparecem como "Já cobrado na conta CR-…". | S | 10 min |
+| | 5. Contratos: só os novos entram. O que já existe fica de fora se está igual; o que mudou aparece como erro, para ajustar na tela. | | 1 s |
+| | 6. Contas a receber, depois contas a pagar. Planilha grande grava em partes: mande o mesmo arquivo de novo até acabar. | | 88 s |
+| 08:55 | **Conferência** (tabela abaixo). Qualquer diferença: achar a linha antes de seguir. | F, S | 45 min |
+| 09:40 | **OK da conferência.** | D | |
+| 09:40 | **Numeração** (Configurações › Numeração): OS a partir do último número do Field + 1, se for o caso. Os contratos continuam a numeração sozinhos. **PlugNotas:** próximo RPS = último do Conta Azul + 1. | S, F | 15 min |
+| 09:55 | **Contratos que mudaram:** ajustar o valor na tela e encerrar o que terminou (lista na prévia de contratos). | S | 15 min |
+| 10:10 | **Ativar os contratos**, um a um, pela tela do contrato: conferir valor, dia, NFS-e e boleto, e ativar. Não ativar o que foi encerrado. | S, D | 1 h 20 (39 × 2 min) |
+| 11:30 | Ver o resultado da rotina no painel de contratos: os meses ligados aparecem como "Já cobrado na conta CR-…". | S | 10 min |
 
-Fim previsto: **11:15**.
+Fim previsto: **11:40**.
+
+## O que a prévia aponta
+
+Contagens do ensaio. No dia, a prévia mostra as da Termofrio.
+
+| Na planilha de fevereiro | O que a prévia faz | Ensaio | O que fazer |
+|---|---|---|---|
+| Cadastro igual ao do Frivo | Fica de fora: "Já está igual no Frivo". Não grava, não muda a data do cadastro. | 164 clientes, 241 fornecedores, 183 produtos, 8 serviços | nada |
+| Cadastro que mudou no Conta Azul | Atualiza e diz o quê: "Muda: e-mail (a → b)". | 18 clientes e 18 fornecedores (e-mail), 13 produtos (3 nomes, 10 preços), 2 serviços (preço) | conferir e gravar |
+| Cadastro alterado no Frivo depois de novembro | Atualiza, com o aviso "Alterado no Frivo em …: a planilha desfaz essa correção". | 3 clientes | se a correção do Frivo é a certa, deixar essas células vazias na planilha (célula vazia não muda nada) |
+| Cliente novo | Cria. | 2 | gravar |
+| Cliente com o CPF/CNPJ corrigido no Conta Azul | Criaria **outro** cliente. A prévia avisa: "Já existe o cliente … com outro CNPJ/CPF". | 1 | antes de importar, corrigir o documento na tela do cliente: aí a linha só atualiza |
+| Cliente sem CPF/CNPJ | Erro: o Frivo não tem cliente sem documento. Também não entram os equipamentos e as contas dele. | 1 cliente, 3 equipamentos, 2 contas a receber | pedir o documento ao cliente, preencher e importar de novo |
+| Duas linhas com o mesmo CNPJ (filial) | A 2ª linha é erro: "no Frivo é um cliente só". | 1 | importar a filial como unidade do cliente (planilha de unidades) |
+| Fornecedor que também é cliente | Cada um no seu cadastro, sem duplicar. | 103 continuam 103 | nada |
+| Contrato igual | Fica de fora. | 33 | nada |
+| Contrato que mudou de valor (reajuste) | Erro com o valor do Frivo e o da planilha. A planilha não altera contrato. | 5 (um deles por R$ 0,01: já reajustado no Frivo com outro arredondamento) | ajustar o valor na tela antes de ativar |
+| Contrato encerrado no Field | Erro: "Suspenso no Frivo, Encerrado na planilha". | 1 | encerrar na tela; não ativar |
+| Contrato novo | Entra suspenso, com o próximo número. | 1 | ativar com os outros |
+| Cliente que sumiu do Conta Azul | Fica no Frivo como está. | 1 | inativar na tela, se for o caso |
 
 ## Conferência: o que comparar
 
 | No sistema antigo | No Frivo | Ensaio |
 |---|---|---|
-| Nº de clientes e de fornecedores | resultado de cada importação | 190 e 260 |
-| Nº de contratos e soma das mensalidades | Contratos | 39 e R$ 49.374,00 |
-| A receber em aberto: quantidade e R$; vencido em R$ | Implantação › Financeiro | 130 · R$ 222.347,00; R$ 111.201,00 |
+| Nº de clientes e de fornecedores | Clientes, Fornecedores | 190 e 260 |
+| Nº de contratos e soma das mensalidades | Contratos | 40 e R$ 50.625,61 depois dos ajustes na tela |
+| A receber em aberto: quantidade e R$; vencido em R$ | Implantação › Financeiro | 127 · R$ 210.788,31; R$ 98.390,70 |
 | A pagar em aberto: quantidade e R$ | Implantação › Financeiro | 129 · R$ 263.930,20 |
 | Saldo de cada banco no fim de 31/01 (extrato) | Implantação › Financeiro, "Saldo das contas hoje" | R$ 61.757,87 |
-| Linhas com a coluna Contrato preenchida | Implantação › Financeiro, "Mensalidades ligadas a contrato" | 518 |
-| Soma do estoque contado | Estoque | 2.400 un. |
+| Linhas com a coluna Contrato preenchida | Implantação › Financeiro, "Mensalidades ligadas a contrato" | 519 |
 
-Os recebimentos e pagamentos de antes de 01/02 entram com a data deles e **não mexem no saldo** (o saldo vale de 01/02 em diante).
+No ensaio, 19 dos 23 totais bateram de primeira. As 4 diferenças vieram das linhas que a prévia já tinha apontado:
+
+- **Soma dos contratos:** R$ 327,36 a menos, que são os 5 reajustes que se fazem na tela.
+- **Cliente sem documento:** 3 equipamentos e 2 contas a receber a menos (R$ 4.418,00 recebidos).
+
+Os recebimentos e pagamentos de antes de 01/02 entram com a data deles e **não mexem no saldo**, que vale de 01/02 em diante.
 
 ## Como voltar atrás
 
-- **Até ativar os contratos:** Implantação › Importações › Desfazer, da última para a primeira. No ensaio, desfazer 938 contas a receber levou 19 s e 1.450 contas a pagar, 24 s. Cada lote mostra antes o que sai e o que fica. Desfeito, o mesmo arquivo corrigido pode ser importado de novo.
-- **Conta Azul e Field continuam ligados** (só consulta) até o OK da conferência. Se a virada for adiada, nada se perdeu: o dia seguinte recomeça do passo 07:00.
-- **Depois de ativar:** suspender o contrato pela tela e cancelar a medição que a rotina gerou. Atenção: a medição que pede aprovação manda e-mail ao cliente. Por isso a ativação é o último passo, depois do OK.
+- **O que foi criado no dia:** Implantação › Importações › Desfazer, da última importação para a primeira. Desfazer 938 contas a receber levou 19 s; 1.450 contas a pagar, 24 s.
+- **O que foi atualizado no dia:** o Desfazer não volta atualização. Para isso existe a cópia das 07:00: importar de novo as planilhas baixadas do Frivo. No ensaio, as 54 atualizações (21 clientes, 18 fornecedores, 13 produtos, 2 serviços) voltaram ao valor de novembro em menos de 1 s cada planilha. Um campo que estava vazio em novembro e foi preenchido no dia não esvazia sozinho: corrigir na tela.
+- **Os contratos de novembro** não mudam na importação. Até serem ativados, não cobram nada.
+- **Conta Azul e Field continuam ligados** (só consulta) até o OK da conferência. Se a virada for adiada, o dia seguinte recomeça do passo 07:00.
+- **Depois de ativar:** suspender o contrato pela tela e cancelar a medição que a rotina gerou. A medição que pede aprovação manda e-mail ao cliente; por isso a ativação é o último passo.
 
 ## O que fica no sistema antigo
 
 - **Field:** histórico de OS, fotos, assinaturas e checklists das OS antigas. Manter acesso de consulta por 6 meses.
-- **Conta Azul:** NFS-e já emitidas (baixar XML e PDF de 2026 e janeiro), conciliações e relatórios até janeiro, anexos e comprovantes. Boletos já emitidos pelo Conta Azul continuam válidos no banco; a baixa no Frivo entra pela conciliação do extrato.
+- **Conta Azul:** NFS-e já emitidas (baixar XML e PDF de 2026 e de janeiro), conciliações e relatórios até janeiro, anexos e comprovantes. Boletos já emitidos pelo Conta Azul continuam válidos no banco; a baixa no Frivo entra pela conciliação do extrato.
 - **Mensalidades:** até janeiro, do Conta Azul (entram no Frivo como contas, ligadas ao contrato). A partir de fevereiro, do Frivo.
 
-## O que o ensaio corrigiu
+## O que os ensaios corrigiram
 
-1. **Cobrança em dobro na ativação.** As mensalidades vindas do Conta Azul não se ligavam ao contrato: ativado, o contrato cobrava o mês de novo e pedia aprovação ao cliente (37 cobranças em dobro no ensaio). Agora a planilha de contas a receber tem a coluna **Contrato**: a receita fica ligada ao contrato e ao mês, e a rotina e o painel tratam o mês como cobrado. No ensaio refeito: dezembro e janeiro, 0 cobranças novas; fevereiro, 37.
-2. **Estoque pela planilha do Conta Azul.** O código antigo (P0001) não achava o produto. Agora acha pelo código de origem.
-3. **Produtos só com "Descrição".** A planilha sem coluna de nome exigia ligar a coluna à mão. Agora a descrição vira o nome.
-4. **Função "Auxiliar" do Field** era recusada. Agora entra como técnico de campo (também: ajudante, instalador; financeiro e comercial como administrativo).
-5. **Saldo inicial antigo** passava calado. Agora a prévia avisa e diz qual saldo usar.
-6. **Conferência:** a etapa Financeiro da Implantação mostra os totais em R$ para comparar (só para quem vê o financeiro).
+**1º ensaio, implantação do zero:**
+- a coluna Contrato nas contas a receber, que evitou 37 cobranças em dobro;
+- o estoque pelo código antigo;
+- produtos só com "Descrição";
+- a função "Auxiliar";
+- o aviso do saldo inicial antigo;
+- os totais da conferência.
+
+**2º ensaio, por cima de novembro:**
+
+1. **Tudo contava como atualização.** Reimportar a planilha de novembro, sem nenhuma mudança, dava "186 serão atualizados". Agora o que está igual fica de fora, e o que muda diz o quê.
+2. **Correção feita no Frivo era trocada calada.** O cadastro alterado no Frivo depois da importação passou a ter aviso, que diz como manter a correção.
+3. **CPF corrigido no Conta Azul duplicava o cliente sem aviso.** Agora a prévia avisa e diz onde corrigir.
+4. **Cliente sem documento e CNPJ repetido** davam erros secos. Agora o erro diz o que fazer.
+5. **Os 39 contratos de novembro davam 39 erros iguais.** Agora os iguais ficam de fora, e os que mudaram mostram o valor do Frivo e o da planilha.
+6. **Produtos:** o aviso "código do sistema anterior" aparecia nas 200 linhas. Agora só aparece nos produtos novos.

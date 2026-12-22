@@ -144,6 +144,8 @@ export interface DefImportacao {
    * para o mesmo cliente). Devolve, por número de linha, o erro a aplicar.
    */
   conferirPlanilha?: (linhas: LinhaAnalisada[]) => Map<number, string>;
+  /** O que dizer na linha que repete a chave de outra (vazio = a frase padrão) */
+  msgRepetida?: (linhaAnterior: number, tipo: string) => string;
   /** Avisos ENTRE linhas que não impedem a gravação (ex.: duas linhas iguais sem nº de série). */
   avisarPlanilha?: (linhas: LinhaAnalisada[]) => Map<number, string>;
   /** Aviso fixo da prévia (ex.: "cada cliente novo ganha a unidade Principal"). */
@@ -168,6 +170,8 @@ export interface LinhaAnalisada {
   erros: string[];
   /** A linha entra, mas com um aviso para a pessoa revisar */
   avisos?: string[];
+  /** O que a linha muda no cadastro que já existe ("Muda: e-mail (a → b)."): informação, não aviso */
+  muda?: string;
   existenteId?: string;
   /** Chave de dedup que casou com o cadastro (ex.: "doc:…", "nome:…") */
   chave?: string;
@@ -324,7 +328,7 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
     // Repetida na própria planilha (a 1ª ocorrência vale)
     const kRep = r.chaves.find((k) => vistas.has(k));
     if (kRep !== undefined)
-      return { linha, status: "erro", rotulo: r.rotulo, erros: [`Repete a linha ${vistas.get(kRep)} (mesmo ${tipoChave(kRep)}).`], valores };
+      return { linha, status: "erro", rotulo: r.rotulo, erros: [def.msgRepetida?.(vistas.get(kRep)!, tipoChave(kRep)) ?? `Repete a linha ${vistas.get(kRep)} (mesmo ${tipoChave(kRep)}).`], valores };
     for (const k of r.chaves) vistas.set(k, linha);
 
     const naoExiste = def.chavesQueExistem?.map((c) => {
