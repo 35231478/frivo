@@ -3,6 +3,7 @@
  * (GET /api/tecnico/atividades/:id) e fica guardado no IndexedDB; cada gravação do técnico vira uma
  * OPERAÇÃO na fila (com id próprio). A tela mostra: retrato + operações ainda não confirmadas.
  */
+import type { RetratoPresentes } from "@/lib/equipes/presentes";
 import type { DispensaEquipamento, ItemExecucao, RespostaItem, ResultadoConclusao, FaltasEquipamento, FormularioExecucao } from "@/lib/execucao/pendencias";
 import type { Operacao } from "@/lib/tecnico/sync";
 import type { CadastroCampo, TipoCadastro } from "@/lib/tecnico/cadastro-equipamento";
@@ -309,6 +310,8 @@ export interface RetratoAtividade {
    * medição fora da faixa, última visita). null = módulo desligado ou nada a dizer; ausente = retrato antigo
    */
   antes?: AntesDeComecarRetrato | null;
+  /** A9: quem está junto na atividade (a pergunta do app e a resposta). Ausente = retrato antigo (não pergunta) */
+  presentes?: RetratoPresentes | null;
   geradoEm: string;
 }
 
