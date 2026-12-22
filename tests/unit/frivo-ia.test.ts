@@ -75,7 +75,7 @@ function osBase(empresaId: string, numero: string, cliente: string, extra: Linha
     descricao: `Serviço da ${cliente}`, observacoes: null, criadoEm: new Date("2026-10-01T12:00:00Z"), previsaoConclusao: null, dataInicio: null, dataConclusao: null,
     cliente: { nome: cliente, nomeFantasia: cliente, cpfCnpj: "00" }, unidade: null, contrato: null, responsavel: null, equipamento: null,
     atividades: [], itensOrcamento: [{ descricao: "Capacitor 35uF", quantidade: 1, valorUnitario: 89.9, valorTotal: 89.9, executado: true }],
-    anexos: [], medicoes: [{ numero: 1, valorTotal: 1500, status: "APROVADA", dataMedicao: new Date("2026-10-02T12:00:00Z") }],
+    anexos: [], medicaoItens: [{ medicao: { numero: "MED-1", valorLiquido: 1500, status: "APROVADO", criadoEm: new Date("2026-10-02T12:00:00Z") } }],
     ...extra,
   };
 }

@@ -21,19 +21,20 @@ import {
 } from "@/lib/ia/base";
 import { contratoVencido } from "@/lib/contratos/vigencia";
 import { equivalenteEmMeses, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
+import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { FERRAMENTAS_FASE1 } from "@/lib/ia/ferramentas-fase1";
-
 import { LABELS_STATUS_CONTRATO, LABELS_TIPO_CONTRATO } from "@/lib/utils";
+
 export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base";
 
 const STATUS_OS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA", "CONCLUIDA", "CANCELADA"] as const;
 const ABERTAS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA"] as const;
 
-/** "OS-107", "OS-2026-0107", "0107" ou "107" → filtro pelo número da OS (ou do chamado), sempre na empresa. */
 /** O equivalente do contrato em `meses` meses, com a conta da lista de Contratos */
 const equivalente = (c: { periodicidade: string | null; valorMensal: unknown }, meses: number) =>
   equivalenteEmMeses([{ periodicidade: c.periodicidade, _sum: { valorMensal: c.valorMensal } }], meses);
 
+/** "OS-107", "OS-2026-0107", "0107" ou "107" → filtro pelo número da OS (ou do chamado), sempre na empresa. */
 function filtroNumero(numero: string, empresaId: string) {
   const n = numero.trim().toUpperCase();
   if (/^\d{1,9}$/.test(n)) {
@@ -84,7 +85,7 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
       },
       itensOrcamento: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, executado: true } },
       anexos: { select: { nome: true, tipo: true, criadoEm: true } },
-      ...(verFinanceiro(ctx) ? { medicoes: { select: { numero: true, valorTotal: true, status: true, dataMedicao: true } } } : {}),
+      ...(verFinanceiro(ctx) ? { medicaoItens: { select: { medicao: { select: { numero: true, valorLiquido: true, status: true, criadoEm: true } } } } } : {}),
     },
   });
   if (!os) return { encontrada: false, mensagem: `Nenhuma OS com o número "${numero}" nesta empresa.` };
@@ -93,6 +94,9 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
   const eqp = (e: { marca: string; modelo: string; numeroSerie: string | null; setor?: string | null; localizacao?: string | null } | null) =>
     e ? [e.marca, e.modelo, e.numeroSerie && `série ${e.numeroSerie}`, e.setor, e.localizacao].filter(Boolean).join(" · ") : null;
   const u = os.unidade;
+  // As faturas com item desta OS, pelo valor da lista de faturas (já com o desconto)
+  const itensFaturados = (os as { medicaoItens?: { medicao: { numero: string; valorLiquido: unknown; status: string; criadoEm: Date } }[] }).medicaoItens ?? [];
+  const faturas = [...new Map(itensFaturados.map((x) => [x.medicao.numero, x.medicao])).values()];
   return {
     encontrada: true,
     numero: os.numero, chamado: os.chamadoNumero, status: os.status, prioridade: os.prioridade, origem: os.origem,
@@ -124,7 +128,7 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
       ...(fin ? { valorUnitario: num(i.valorUnitario), valorTotal: num(i.valorTotal) } : {}),
     })),
     fotosEAnexos: { quantidade: os.anexos.length, arquivos: os.anexos.slice(0, 15).map((a) => ({ nome: t(a.nome, 100), tipo: a.tipo, enviadoEm: dataBR(a.criadoEm) })) },
-    ...(fin && "medicoes" in os ? { medicoes: (os as any).medicoes.map((m: any) => ({ numero: m.numero, valor: num(m.valorTotal), status: m.status, data: dataBR(m.dataMedicao) })) } : {}),
+    ...(fin ? { medicoes: faturas.map((m) => ({ numero: m.numero, valor: num(m.valorLiquido), status: m.status, data: dataBR(m.criadoEm) })) } : {}),
     observacaoPermissao: fin ? undefined : "Valores financeiros omitidos: o perfil do usuário não tem acesso ao financeiro.",
   };
 }
@@ -259,14 +263,14 @@ export const FERRAMENTAS: Ferramenta[] = [
         dadosFinanceiro(ctx.empresaId, agora),
         prisma.contaReceber.findMany({
           where: { empresaId: ctx.empresaId, status: { in: ["A_RECEBER", "ATRASADO"] }, dataVencimento: { lt: hojeDiaCivil(agora) } },
-          orderBy: { valor: "desc" }, take: 5,
-          select: { numero: true, valor: true, valorRecebido: true, dataVencimento: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+          select: { numero: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, cliente: { select: { nome: true, nomeFantasia: true } } },
         }),
       ]);
       return {
         ...resumo,
         // Pelo que falta receber (a baixa parcial já entrou)
-        maioresVencidos: vencidos.map((c) => ({ titulo: c.numero, cliente: nomeCli(c.cliente), valor: Number(c.valor) - Number(c.valorRecebido), vencimento: dataBR(c.dataVencimento) })),
+        maioresVencidos: vencidos.map((c) => ({ titulo: c.numero, cliente: nomeCli(c.cliente), valor: saldoDaConta(c), vencimento: diaBR(c.dataVencimento) }))
+          .sort((a, b) => b.valor - a.valor).slice(0, 5),
         observacao: "Valores em reais. Contas 'previstas' de contrato não entram (são projeção, não cobrança emitida).",
       };
     },
