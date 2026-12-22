@@ -123,7 +123,7 @@ export function Avisos({ noCorpo = false }: {
    * não via o aviso
    */
   noCorpo?: boolean;
-} = {}) {
+}) {
   const [, setTick] = useState(0);
   const [corpo, setCorpo] = useState<HTMLElement | null>(null);
   useEffect(() => { if (noCorpo) setCorpo(document.body); }, [noCorpo]);

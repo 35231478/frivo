@@ -39,8 +39,9 @@ repetem em cada equipamento, apesar de `checklistsPorTipo`).
 
 1. **Memória cheia: o aviso sumia atrás da câmera.** Os avisos (toast e confirmação) ficavam dentro da área de rolagem do
    app, que é uma camada abaixo da câmera em tela cheia. A foto não era guardada e o técnico não via nada. Os avisos
-   agora vão para o `<body>` (`components/ui/avisos.tsx`). Vale para todo aviso com a câmera aberta (limite de fotos,
-   foto não guardada). A foto não guardada também deixa de contar para o limite de fotos do equipamento.
+   do app do técnico agora vão para o `<body>` (`<Avisos noCorpo />`). Vale para todo aviso com a câmera aberta
+   (limite de fotos, foto não guardada). Sai um aviso só por problema, e a foto não guardada deixa de contar para o
+   limite de fotos do equipamento.
 2. **Envio longo sem saber o que já foi.** O número de gravações só descia no fim da rodada. Agora desce a cada lote
    confirmado e a Sincronização mostra "Enviadas X de Y" desde o 1º lote (`EstadoSync.envio`).
 3. **Lote maior que a rede aguenta.** O lote passa a ter o tamanho que a velocidade medida no último envio grande
