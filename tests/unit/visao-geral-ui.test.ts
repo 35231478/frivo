@@ -241,6 +241,25 @@ describe("Saldo em contas", () => {
     expect(txt($('[data-conta-painel="sem-conta"]'))).toBe("Sem conta definida -R$ 50,00");
     expect($('[data-conta-painel="sem-conta"] a')).toBeNull();
   });
+
+  it("conciliações pendentes: o selo de cada conta com extrato importado, abrindo as pendentes dela; sem extrato, sem selo", () => {
+    const d = { total: 300, emBranco: 0, hrefSemConta: SEM_CONTA, contas: [
+      { ...conta("c1", 100), pendencias: 3 }, { ...conta("c2", 100), pendencias: 1 }, { ...conta("c3", 100), pendencias: 0 }, { ...conta("c4", 100), pendencias: null },
+    ] };
+    render(createElement(SecaoSaldo, { d, verExtrato: true } as any));
+    expect(txt($('[data-conta-painel="c1"] [data-pendencias-painel]'))).toBe("3 conciliações pendentes");
+    expect(href('[data-abrir-pendencias-painel="c1"]')).toBe("/financeiro/contas-financeiras/c1?aba=pendentes");
+    expect(txt($('[data-conta-painel="c2"] [data-pendencias-painel]'))).toBe("1 conciliação pendente");
+    expect(txt($('[data-conta-painel="c3"] [data-pendencias-painel]'))).toBe("Conciliação em dia");
+    expect($('[data-conta-painel="c4"] [data-pendencias-painel]')).toBeNull();
+    // o link da conta continua sendo o primeiro (abre a conta) e não envolve o selo
+    expect(href('[data-conta-painel="c1"] a')).toBe("/financeiro/contas-financeiras/c1");
+    expect($('[data-conta-painel="c1"] > a [data-pendencias-painel]')).toBeNull();
+    // sem o fluxo de caixa: o selo aparece, mas não abre nada
+    act(() => raiz.render(createElement(SecaoSaldo, { d, verExtrato: false } as any)));
+    expect(txt($('[data-conta-painel="c1"] [data-pendencias-painel]'))).toBe("3 conciliações pendentes");
+    expect($('[data-abrir-pendencias-painel="c1"]')).toBeNull();
+  });
 });
 
 describe("eixo Y dos gráficos", () => {
