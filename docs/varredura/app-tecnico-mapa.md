@@ -32,6 +32,8 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Meu dia | "Próximo" do cartão × "Próximo equipamento" da OS | pendente | o cartão diz Sala A01 (começada, falta 3); a OS diz Sala A05 (a primeira a fazer) |
 | Meu dia | OS atrasada de dias anteriores, não iniciada | decisão | não aparece no Meu dia nem nos dias da Agenda; só em "Dias anteriores" (Atrasada 3 dias) |
 | Agenda | semana, próximos 14 dias, Dias anteriores, Começadas antes | ok | |
+| Meu dia | OS reagendada pelo escritório: faixa "OS-1288 reagendada para 23/12 · Entendi" | corrigido | a OS sumia sem aviso: o pedido da lista do dia saía sem dizer o que o celular tinha (o Meu dia pegava carona no pedido do porteiro) |
+| Meu dia | OS já começada e reagendada pelo escritório | ok | continua no dia, em "Parado" ("Em andamento desde 10:28 · Abrir") |
 | Chat | ler, enviar texto longo | ok | chegou em os_comentarios |
 | OS | A caminho (toque duplo) | ok | um registro só |
 | OS | Cheguei, longe do endereço (11,9 km) | ok | pergunta e grava no histórico |
@@ -79,6 +81,13 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Perfil | Contagem de estoque | fora | abre a tela do escritório (/estoque/contagens), fora do app, com o "Voltar" de 20 px de altura |
 | Despesas | Lançar (Pedágio, meu dinheiro, foto do cupom pela câmera) | ok | despesas_campo PENDENTE com posição |
 | Desempenho | escore, faixas, bônus | ok | |
+| Escanear etiqueta | "Tirar foto do QR" (QR de um equipamento da OS) | ok | abriu direto a Sala A06 da OS em andamento |
+| Escanear etiqueta | código digitado inexistente (QR-9999) | pendente (fluxo) | a tela "QR Code não reconhecido." só tem "← Meu dia"; falta "Ler de novo" |
+| Escanear etiqueta | código digitado em minúsculas (qr-2153) | pendente | não reconhece; o campo já pede maiúsculas no teclado do celular |
+| Tela pequena (320×568) | Meu dia, OS, sem rolagem para o lado | ok | nada passa da largura |
+| Tela pequena (320×568) | botão "+" do Meu dia | pendente (visual) | cobre o canto do "Como chegar" do cartão em destaque; o toque no meio do botão funciona |
+| Tela pequena (320×568) | título da barra da OS | pendente (visual) | com os 5 ícones com nome, o título vira "O…" |
+| Celular no tema escuro | Meu dia, OS, campos | ok | o app não tem tema escuro e continua claro e legível (campos brancos com texto escuro) |
 
 ## Defeitos do teste de campo de 19/12, conferidos na master
 
@@ -128,6 +137,5 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 
 ## Ainda não testado
 
-QR e etiqueta (ler), "O que levar" (o seed não tem material previsto), saiu do dia, primeiro
-acesso, tela pequena (320×568), tema escuro, e a conferência de cada dado
+Etiqueta por foto (OCR), "O que levar" (o seed não tem material previsto), primeiro acesso, e a conferência de cada dado
 na OS do escritório.
