@@ -77,7 +77,10 @@ export function whereAviso(aviso: AvisoVeiculo, agora = new Date(), dias = VEICU
       // Pela data OU pela quilometragem já alcançada
       return { OR: [{ proximaRevisaoData: { lt: inicioHoje } }, { quilometragemAtual: { gte: prisma.veiculo.fields.proximaRevisaoKm } }] };
     case "revisao_proxima":
-      return { proximaRevisaoData: { gte: inicioHoje, lt: limite } };
+      // A que já venceu pela quilometragem é "vencida" (o selo da linha), não "próxima"; sem um dos dois km, vale a data
+      return { proximaRevisaoData: { gte: inicioHoje, lt: limite }, OR: [
+        { quilometragemAtual: null }, { proximaRevisaoKm: null }, { quilometragemAtual: { lt: prisma.veiculo.fields.proximaRevisaoKm } },
+      ] };
     case "sem_checklist":
       // Mesma regra do alerta "Checklists pendentes": veículo em uso sem checklist que valha no período (FR 4: a
       // frequência do modelo; o diário vale hoje, o semanal a semana…). Checklist inativado não conta.
