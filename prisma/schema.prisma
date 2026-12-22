@@ -1013,6 +1013,12 @@ model Configuracao {
   reguaCobrancaAtiva               Boolean           @default(false) @map("regua_cobranca_ativa")
   reguaCobrancaDias                Int[]             @default([-3, 0, 3, 7]) @map("regua_cobranca_dias")
   reguaCobrancaMaxEnvios           Int               @default(4) @map("regua_cobranca_max_envios")
+  /// Cobrança C3: a régua também por WhatsApp (módulo Atendimento pelo WhatsApp, número conectado), com os modelos
+  /// aprovados na Meta cadastrados em Configurações › WhatsApp: um até o vencimento (D-x, D0) e um para o atraso (D+x).
+  /// Os ids são de WhatsappModelo (sem chave estrangeira: modelo excluído ou inativo = a etapa não sai por WhatsApp)
+  reguaWhatsappAtivo               Boolean           @default(false) @map("regua_whatsapp_ativo")
+  reguaWhatsappModeloAntesId       String?           @map("regua_whatsapp_modelo_antes_id")
+  reguaWhatsappModeloAtrasoId      String?           @map("regua_whatsapp_modelo_atraso_id")
   orcamentoGarantiaServico         String?           @default("90 dias") @map("orcamento_garantia_servico")
   orcamentoGarantiaPecas           String?           @default("Conforme garantia do fabricante") @map("orcamento_garantia_pecas")
   orcamentoNaoIncluso              String?           @map("orcamento_nao_incluso") @db.Text

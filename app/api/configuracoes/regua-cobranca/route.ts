@@ -2,22 +2,29 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { emailConfigAtiva } from "@/lib/email";
-import { MSG_REGUA, motivoNaoSalvarRegua } from "@/lib/financeiro/regua-cobranca";
+import { MSG_REGUA, motivoNaoSalvarRegua, motivoNaoSalvarWhatsapp } from "@/lib/financeiro/regua-cobranca";
 import { clientesForaDaRegua, configRegua, salvarConfigRegua } from "@/lib/financeiro/regua-cobranca-server";
+import { situacaoWhatsapp } from "@/lib/financeiro/regua-whatsapp-server";
 
 /**
  * Cobrança C2 — Configurações › Régua de cobrança da empresa da sessão. GET: quem cuida de Contas a receber ou vê as
  * Configurações (a régua, os clientes fora dela e se o e-mail transacional está ativo). PUT: Configurações › gerenciar.
+ * C3: o WhatsApp da régua (ligado e os modelos escolhidos) e, no GET, a situação do WhatsApp da empresa (módulo,
+ * número conectado e os modelos ativos). Os modelos são conferidos no servidor: só os ativos do número da empresa.
  */
 export async function GET() {
   const guard = await exigirAlgumaPermissao([["financeiro", "contasReceber"], ["configuracoes", "visualizar"]]);
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
-  const [cfg, fora, email] = await Promise.all([configRegua(empresaId), clientesForaDaRegua(empresaId), emailConfigAtiva(empresaId)]);
-  return NextResponse.json({ ...cfg, clientesFora: fora, emailAtivo: email });
+  const [cfg, fora, email, wa] = await Promise.all([configRegua(empresaId), clientesForaDaRegua(empresaId), emailConfigAtiva(empresaId), situacaoWhatsapp(empresaId)]);
+  return NextResponse.json({ ...cfg, clientesFora: fora, emailAtivo: email, situacaoWhatsapp: wa });
 }
 
-const schema = z.object({ ativa: z.boolean(), dias: z.array(z.number()), maxEnvios: z.number() });
+const idModelo = z.string().trim().max(40).nullable().transform((v) => v || null);
+const schema = z.object({
+  ativa: z.boolean(), dias: z.array(z.number()), maxEnvios: z.number(),
+  whatsapp: z.object({ ativo: z.boolean(), modeloAntesId: idModelo, modeloAtrasoId: idModelo }).optional(),
+});
 
 export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("configuracoes", "gerenciar");
@@ -26,5 +33,15 @@ export async function PUT(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ erro: MSG_REGUA.diasInvalidos }, { status: 400 });
   const motivo = motivoNaoSalvarRegua(parsed.data);
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 400 });
-  return NextResponse.json(await salvarConfigRegua(guard.session.user!.empresaId, parsed.data));
+  const empresaId = guard.session.user!.empresaId;
+  const w = parsed.data.whatsapp;
+  if (w) {
+    const situacao = await situacaoWhatsapp(empresaId);
+    // Ligar exige o módulo e o número; desligar (ou só guardar a escolha) sempre pode
+    const motivoWa = (w.ativo && !situacao.modulo) ? "O Atendimento pelo WhatsApp não está contratado nesta empresa."
+      : (w.ativo && !situacao.conectado) ? "Nenhum número de WhatsApp conectado: conecte em Configurações › WhatsApp."
+      : motivoNaoSalvarWhatsapp(w, situacao.modelos);
+    if (motivoWa) return NextResponse.json({ erro: motivoWa, campo: "whatsapp" }, { status: 400 });
+  }
+  return NextResponse.json(await salvarConfigRegua(empresaId, parsed.data));
 }
