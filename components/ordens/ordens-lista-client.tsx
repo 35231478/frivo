@@ -172,6 +172,12 @@ function PrazoDaOs({ os, compacto }: { os: OrdemView; compacto?: boolean }) {
     : <span className={cn(PLANILHA.data, PLANILHA.apagado, "whitespace-nowrap")} data-prazo-herdado title={TITULO_PRAZO_HERDADO}>{data}</span>;
 }
 
+
+/** A etiqueta do filtro Origem: o nome de cada origem, também quando vêm várias (o link das Solicitações traz duas) */
+export function rotuloDasOrigens(valor: string): string {
+  return valor.split(",").filter(Boolean).map((o) => LABELS_ORIGEM_OS[o] ?? o).join(", ");
+}
+
 export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, periodo, resumoPedido = null, semAgendamento = 0, materialConferir = 0, orcamentoAFazer = 0, materiaisAConferir = null, osAFaturar = null }: {
   /** PJ4.2 (item 17): quantas OS têm material de campo a conferir (o filtro rápido) */
   materialConferir?: number;
@@ -360,7 +366,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               <option value={FILTRO_SEM_TECNICO}>Sem técnico</option>
             </select>
           ) },
-          { id: "origem", label: "Origem", params: ["origem"], etiqueta: () => `Origem: ${LABELS_ORIGEM_OS[get("origem")] ?? get("origem")}`, render: () => (
+          { id: "origem", label: "Origem", params: ["origem"], etiqueta: () => `Origem: ${rotuloDasOrigens(get("origem"))}`, render: () => (
             <select value={get("origem")} onChange={(e) => setParams({ origem: e.target.value || null })} className={inputFiltro(get("origem"))} aria-label="Origem">
               <option value="">Todas</option>
               {Object.entries(LABELS_ORIGEM_OS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
