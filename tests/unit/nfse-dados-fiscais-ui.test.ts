@@ -155,9 +155,9 @@ describe("formulário", () => {
     await clicar($("[data-buscar-municipio]"));
     expect([$<HTMLInputElement>('[name="codigoMunicipio"]')!.value, $<HTMLInputElement>('[name="municipioNome"]')!.value, $<HTMLInputElement>('[name="municipioUf"]')!.value])
       .toEqual(["3550308", "São Paulo", "SP"]);
-    respostas["GET /api/fiscal/municipio"] = { status: 404, corpo: { erro: "Não achei o código IBGE" } };
+    respostas["GET /api/fiscal/municipio"] = { status: 404, corpo: { erro: "Código IBGE não encontrado" } };
     await clicar($("[data-buscar-municipio]"));
-    expect(txt($('[data-mensagem="erro"]'))).toBe("Não achei o código IBGE");
+    expect(txt($('[data-mensagem="erro"]'))).toBe("Código IBGE não encontrado");
   });
 
   it("MEI esconde o regime especial; produção bloqueada quando o servidor não liberou; IBGE e UF só aceitam o formato", async () => {

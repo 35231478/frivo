@@ -20,7 +20,7 @@ O que se corta: parágrafo que explica a tela, informação repetida, subtítulo
 | Configurações | Revisado | Subtítulos das telas já curtos; NF-e de produto, régua de cobrança, formulários e contador estão em outros PRs |
 | App do colaborador | PR aberto | "unidade" virou "local" (leitor de etiqueta, condensadoras, conferência rápida, cadastro); "Use" virou "Toque em" |
 | Portal do cliente | PR aberto | Comentários do chamado e pedido de compra mais curtos |
-| E-mails, WhatsApp e PDFs | Falta | |
+| E-mails, WhatsApp, PDFs, notificações e erros | PR aberto | Páginas de erro com o problema no título ("Página indisponível", sai "Algo deu errado"); "criado com sucesso!" virou "criado."; erros de IBGE, CNPJ e exclusão de atividade mais diretos. E-mails e WhatsApp já seguiam o guia. Saudação ainda em dois estilos ("Olá, Nome." e "Prezado(a) Nome,"): decisão do Edione |
 | Financeiro e fiscal | Depois | Há vários PRs abertos nessas telas; entra quando eles forem para a master |
 
 ## Revisão diária dos PRs novos
