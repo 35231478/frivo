@@ -77,6 +77,17 @@ export const cacheDoServiceWorker: RuntimeCaching[] = [
   },
 ];
 
+/**
+ * O que NÃO entra no precache do service worker. Os três primeiros são o padrão do next-pwa (repetidos porque
+ * `exclude` substitui o padrão).
+ *
+ * VO-35 (varredura de 22/12): os pedaços das janelas por cima do escritório (rotas `@camada`, com `(.)` e `[id]`)
+ * vão para a lista com `%5B…%5D` e o servidor responde 404. Um 404 no precache derruba a instalação inteira do
+ * service worker (fica "redundant"), e aí o app do colaborador não reabre sem sinal. Esses pedaços são só do
+ * escritório e continuam vindo da rede quando a tela abre.
+ */
+const EXCLUIR_DO_PRECACHE = [/\/_next\/static\/.*(?<!\.p)\.woff2/, /\.map$/, /^manifest.*\.js$/, /\/@camada\//];
+
 const withPWA = withPWAInit({
   dest: "public",
   disable: process.env.NODE_ENV === "development",
@@ -91,6 +102,7 @@ const withPWA = withPWAInit({
   },
   workboxOptions: {
     runtimeCaching: cacheDoServiceWorker,
+    exclude: EXCLUIR_DO_PRECACHE,
   },
 });
 

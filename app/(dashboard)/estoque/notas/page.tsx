@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { temModulo } from "@/lib/modulos/servidor";
 import { pode, podeVerNotasRecebidas } from "@/lib/permissoes";
 import { lerPaginacao, paginaValida } from "@/lib/listagem";
 import { descartesRecentes, listarNotas } from "@/lib/compras/notas";
@@ -32,6 +33,8 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
   // Estoque › Visualizar OU Financeiro › Fiscal (o contador): o portão do middleware deixa a página conferir
   if (!podeVerNotasRecebidas(u.permissoes, u.role)) redirect("/sem-permissao");
   const podeImportar = pode(u.permissoes, "estoque", "gerenciar", u.role);
+  // Notas recebidas (PR4): as NF-e que chegam sozinhas da SEFAZ (Financeiro › visualizar e o módulo NFS-e)
+  const verRecebidas = podeImportar && pode(u.permissoes, "financeiro", "visualizar", u.role) && await temModulo(u.empresaId, "fiscal");
   const busca = sp.q ?? "";
   // O período (por emissão ou entrada) também filtra: a lista vazia oferece "Limpar"
   const periodo = periodoNotas(sp);
@@ -53,7 +56,7 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
             ? <Link href="/estoque" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Estoque</Link>
             // Quem chega pelo fiscal, sem o Estoque (o contador): o Voltar leva ao Financeiro
             : <Link href="/financeiro" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar="financeiro"><ArrowLeft className="w-4 h-4" /> Financeiro</Link>}
-        <TopoListaNotas total={total} podeImportar={podeImportar} doFinanceiro={doFinanceiro} ajuda={<Dica texto={AJUDA} rotulo="Notas de compra" lado="direita" />} />
+        <TopoListaNotas total={total} podeImportar={podeImportar} doFinanceiro={doFinanceiro} verRecebidas={verRecebidas} ajuda={<Dica texto={AJUDA} rotulo="Notas de compra" lado="direita" />} />
 
         <NotasLista
           notas={notas} periodo={periodoTela(periodo)} doFinanceiro={doFinanceiro}
