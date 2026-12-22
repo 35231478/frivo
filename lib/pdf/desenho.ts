@@ -204,6 +204,8 @@ export class Desenho {
     tamanho?: number;
     /** O link de cada célula (mesma forma de `linhas`; vazio = sem link): o texto sai na cor do acento e a célula abre o endereço */
     links?: (string | null | undefined)[][];
+    /** Sem os títulos e com o fundo de destaque: a linha de total, embaixo de outra tabela com as mesmas colunas */
+    linhaDeTotal?: boolean;
   } = {}) {
     const tamanho = op.tamanho ?? 8.5, recuo = 5, entrelinha = tamanho * 1.35;
     const x0 = MARGEM;
@@ -224,18 +226,28 @@ export class Desenho {
       });
       this.y += alturaCabecalho;
     };
-    this.garantir(alturaCabecalho + entrelinha * 2);
-    cabecalho();
+    if (!op.linhaDeTotal) {
+      this.garantir(alturaCabecalho + entrelinha * 2);
+      cabecalho();
+    }
     const anterior = this.aoQuebrar;
-    this.aoQuebrar = cabecalho;
+    this.aoQuebrar = op.linhaDeTotal ? null : cabecalho;
     linhas.forEach((linha, l) => {
-      const celulas = linha.map((v, i) => this.linhas(v, colunas[i].largura - 2 * recuo, tamanho, colunas[i].negrito ? this.negrito : this.normal));
+      // Número não quebra no meio ("R$" numa linha e o valor na outra): a coluna à direita diminui a letra até caber
+      const tamanhos = linha.map((v, i) => {
+        const largura = colunas[i].largura - 2 * recuo, texto = this.limpo(v);
+        if (!colunas[i].direita || !/^[-+]?\s*(R\$)?[-+\s\d.,%]+$/.test(texto)) return tamanho;
+        const w = (colunas[i].negrito ? this.negrito : this.normal).widthOfTextAtSize(texto, tamanho);
+        return w > largura ? Math.max(5.5, (tamanho * largura) / w - 0.01) : tamanho;
+      });
+      const celulas = linha.map((v, i) => this.linhas(v, colunas[i].largura - 2 * recuo, tamanhos[i], colunas[i].negrito ? this.negrito : this.normal));
       const altura = Math.max(...celulas.map((c) => c.length)) * entrelinha + 7;
       this.garantir(altura);
+      if (op.linhaDeTotal) this.caixa(x0, this.y, this.util, altura, C.acentoClaro);
       let x = x0;
       celulas.forEach((linhasDaCelula, i) => {
         const url = op.links?.[l]?.[i];
-        const fonte = colunas[i].negrito ? this.negrito : this.normal;
+        const fonte = colunas[i].negrito ? this.negrito : this.normal, tamanho = tamanhos[i];
         let largo = 0;
         linhasDaCelula.forEach((t, n) => {
           const w = fonte.widthOfTextAtSize(t, tamanho);

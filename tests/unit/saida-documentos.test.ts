@@ -12,6 +12,9 @@ import { versaoCliente } from "@/lib/orcamentos/calculo";
 import { destinatarioOrcamento, enderecoEmLinha } from "@/lib/orcamentos/proposta";
 import { valoresDoRecibo } from "@/lib/financeiro/recibo";
 import { ambienteEquipamento } from "@/lib/equipamento-descricao";
+import { PDFDocument, StandardFonts } from "pdf-lib";
+import { Desenho } from "@/lib/pdf/desenho";
+import { documentoDoCliente, empresaDaObra, linhasDaEmpresa } from "@/lib/projetos/cabecalho-documento";
 import { rotuloArt } from "@/lib/pmoc-documento-pdf";
 import { MedicaoDocumento } from "@/components/medicao/medicao-documento";
 import { PedidoCompraDocumento } from "@/components/compras/pedido-compra-documento";
@@ -96,5 +99,37 @@ describe("equipamento e PMOC", () => {
   });
   it("a sigla ART não se repete", () => {
     expect([rotuloArt("1020250000417"), rotuloArt("ART-1020")]).toEqual(["ART nº 1020250000417", "ART-1020"]);
+  });
+});
+
+describe("documentos da obra", () => {
+  const desenho = async () => {
+    const doc = await PDFDocument.create();
+    const d = new Desenho(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold), { empresa: "Polar", titulo: "T", geradoEm: "22/12/2026" });
+    d.novaPagina(true);
+    return d;
+  };
+  const cadastro = { nome: "Polar Ltda", nomeFantasia: "Polar", cnpj: "90341722000101", telefone: "62900001001", celular: null, email: null, endereco: "Av. das Acácias", numero: "1200", complemento: null, bairro: "Setor Bueno", cidade: "Goiânia", estado: "GO", cep: null, logo: null };
+  it("CNPJ, telefone e documento do cliente com pontuação; endereço com número e bairro", () => {
+    const e = empresaDaObra(cadastro as unknown as Parameters<typeof empresaDaObra>[0]);
+    const tudo = JSON.stringify(e);
+    for (const t of ["90.341.722/0001-01", "(62) 90000-1001", "1200", "Setor Bueno"]) expect(tudo).toContain(t);
+    expect(documentoDoCliente("11222333000181")).toContain("11.222.333/0001-81");
+  });
+  it("o endereço longo quebra em linhas que cabem no cabeçalho", async () => {
+    const d = await desenho();
+    const e = empresaDaObra({ ...cadastro, endereco: "Avenida Doutor José Hermano da Conceição Magalhães e Albuquerque", complemento: "Edifício Comercial Águas Claras, bloco B, sala 1204" } as unknown as Parameters<typeof empresaDaObra>[0]);
+    const linhas = linhasDaEmpresa(d, e, 220, 8);
+    expect(linhas.length).toBeGreaterThan(2);
+    for (const l of linhas) expect(d.normal.widthOfTextAtSize(l, 8)).toBeLessThanOrEqual(220);
+  });
+  it("o valor em reais não quebra em duas linhas na coluna estreita", async () => {
+    const d = await desenho();
+    const escritos: string[] = [];
+    const original = d.escrever.bind(d);
+    d.escrever = ((t: string, ...r: unknown[]) => { escritos.push(t); return (original as (...a: unknown[]) => unknown)(t, ...r); }) as typeof d.escrever;
+    d.tabela([{ titulo: "Item", largura: 100 }, { titulo: "Saldo", largura: 62, direita: true }], [["Total", "R$ 73.637.529,30"]], { tamanho: 8, linhaDeTotal: true });
+    expect(escritos).toContain("R$ 73.637.529,30");
+    expect(escritos).not.toContain("Saldo");
   });
 });

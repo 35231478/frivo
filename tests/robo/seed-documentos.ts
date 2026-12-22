@@ -41,6 +41,7 @@ async function main() {
   await prisma.pedidoCompraInterno.deleteMany({ where: { empresaId, numero: { startsWith: "DOC-" } } });
   await prisma.orcamento.deleteMany({ where: orcs });
   await prisma.ordemServico.deleteMany({ where: { empresaId, numero: { startsWith: "DOC-" } } });
+  await prisma.projeto.deleteMany({ where: { empresaId, numero: { startsWith: "DOC-" } } });
 
   const cliente = async (nome: string, dados: Partial<Prisma.ClienteUncheckedCreateInput>) =>
     (await prisma.cliente.findFirst({ where: { empresaId, nome } })) ?? prisma.cliente.create({ data: { empresaId, nome, cpfCnpj: "", ...dados } });
@@ -110,7 +111,26 @@ async function main() {
     observacao: PARAGRAFO, relatorioConclusao: PARAGRAFO.repeat(4), relatorioProximoPasso: LONGO, equipamentos: { create: atv.equipamentos.map((e) => ({ equipamentoId: e.equipamentoId, feito: true })) } } });
   await prisma.osAnexo.createMany({ data: fotos.slice(0, 40).map((f, i) => ({ ordemServicoId: os.id, atividadeId: nova.id, nome: `foto-${i + 1}.jpg`, tipo: "image/jpeg", tamanho: f.length, conteudo: f, legenda: i % 5 ? null : LONGO })) });
   await prisma.fotoAtendimento.createMany({ data: fotos.slice(40).map((f, i) => ({ empresaId, atividadeId: nova.id, equipamentoId: atv.equipamentos[i % atv.equipamentos.length].equipamentoId, url: f, momento: i % 2 ? "DEPOIS" as const : "ANTES" as const, legenda: i % 7 ? null : "Serpentina da evaporadora após a higienização" })) });
-  console.log("Documentos do robô: orçamento, proposta, fatura, recibo, pedido de compra e OS (mínimo e cheio).");
+  // Obras: a vazia (só o obrigatório) e a cheia (50 itens em 3 capítulos), com medição, aditivo e termo
+  const tk = (n: string) => `doc-obra-${n}`.padEnd(32, "x");
+  const magra = await prisma.projeto.create({ data: { empresaId, numero: "DOC-1", titulo: "Instalação", clienteId: vazio.id, situacao: "EM_EXECUCAO", relatorioToken: tk("rel-minimo"),
+    termoEntrega: { create: { empresaId, token: tk("termo-minimo") } } } });
+  await prisma.projetoMedicao.create({ data: { empresaId, projetoId: magra.id, numero: 1, periodoInicio: new Date("2026-12-01"), periodoFim: new Date("2026-12-15"), situacao: "ENVIADA", base: "ETAPAS", tokenPublico: tk("med-minimo"), valorBruto: 100, valorLiquido: 100,
+    itens: { create: [{ empresaId, ordem: 1, descricao: "Instalação", quantidadeContratada: 1, valorUnitario: 100, quantidadePeriodo: 1, valorPeriodo: 100 }] } } });
+  await prisma.projetoAditivo.create({ data: { empresaId, projetoId: magra.id, numero: 1, data: new Date("2026-12-10"), motivo: "Prazo", tipos: "PRAZO", situacao: "ENVIADO", prazoNovo: new Date("2027-01-31"), tokenPublico: tk("adi-minimo") } });
+  const obra = await prisma.projeto.create({ data: { empresaId, numero: "DOC-2", titulo: "Climatização do centro cirúrgico, da recepção principal e do bloco administrativo do hospital", clienteId: cheio.id, responsavelId: u.id, situacao: "EM_EXECUCAO",
+    dataInicio: new Date("2026-11-03"), dataFim: new Date("2027-02-26"), dataInicioReal: new Date("2026-11-04"), valorFechado: 250000, retencaoPercentual: 5, garantiaMeses: 12, relatorioFinanceiro: true, relatorioToken: tk("rel-cheio"),
+    etapas: { create: Array.from({ length: 12 }, (_, i) => ({ empresaId, ordem: i + 1, nome: i % 4 ? `Etapa ${i + 1} da instalação` : LONGO, peso: 8.33, avancoManual: Math.min(100, i * 13), dataInicio: new Date("2026-11-03"), dataFim: new Date("2027-01-15") })) },
+    termoEntrega: { create: { empresaId, token: tk("termo-cheio") } } } });
+  const capitulos = ["Equipamentos", "Rede frigorígena e drenos", "Elétrica e automação do sistema de climatização"];
+  const quebrado = (i: number) => 12.5 + (i % 9);
+  await prisma.projetoMedicao.create({ data: { empresaId, projetoId: obra.id, numero: 1, periodoInicio: new Date("2026-11-04"), periodoFim: new Date("2026-11-30"), situacao: "ENVIADA", base: "ITENS", tokenPublico: tk("med-cheio"), observacao: PARAGRAFO.repeat(6),
+    valorBruto: 98765.43, descontoEntrada: 9876.54, retencaoPercentual: 5, retencaoValor: 4938.27, valorLiquido: 83950.62,
+    itens: { create: prod.concat(serv).map((l, i) => ({ empresaId, ordem: i + 1, capitulo: capitulos[Math.floor(i / 17)], codigo: `${Math.floor(i / 17) + 1}.${(i % 17) + 1}`, descricao: l.descricao, unidade: i % 3 ? "un" : "m²", quantidadeContratada: 1234.5 + i, valorUnitario: l.valorUnitario,
+      quantidadeAnterior: 0, quantidadePeriodo: quebrado(i), valorPeriodo: dec(totalDoUnitario(quebrado(i), l.valorUnitario)) })) } } });
+  await prisma.projetoAditivo.create({ data: { empresaId, projetoId: obra.id, numero: 1, data: new Date("2026-12-10"), motivo: PARAGRAFO.repeat(3), tipos: "ESCOPO,VALOR,PRAZO", situacao: "ENVIADO", prazoAnterior: new Date("2027-02-26"), prazoNovo: new Date("2027-03-31"), valor: 8450.9, observacao: PARAGRAFO, tokenPublico: tk("adi-cheio"),
+    itens: { create: prod.slice(0, 12).map((l, i) => ({ empresaId, ordem: i + 1, tipo: i % 2 ? "NOVO" : "ALTERACAO", capitulo: capitulos[i % 3], codigo: `9.${i}`, descricao: l.descricao, unidade: "un", quantidadeAnterior: i % 2 ? 0 : 10, quantidade: i % 2 ? l.quantidade : -2.5, valorUnitario: l.valorUnitario, valor: dec(totalDoUnitario(i % 2 ? l.quantidade : -2.5, l.valorUnitario)) })) } } });
+  console.log("Documentos do robô: orçamento, proposta, fatura, recibo, pedido de compra, OS e obra (mínimo e cheio).");
 }
 
 main().catch((e) => { console.error(e.message ?? e); process.exitCode = 1; }).finally(() => prisma.$disconnect());
