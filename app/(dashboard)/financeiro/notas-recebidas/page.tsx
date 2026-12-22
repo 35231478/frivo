@@ -1,0 +1,49 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { pode } from "@/lib/permissoes";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { carregarRecebidas } from "@/lib/notas-recebidas/servidor";
+import { LimparBuscaUrl, ListaUrl, PaginacaoUrl } from "@/components/listagem/lista-url";
+import { ListaVazia } from "@/components/listagem/listagem-ui";
+import { Dica } from "@/components/ui/dica";
+import { PainelBusca, RecebidasLista, TopoRecebidas } from "@/components/fiscal/notas-recebidas";
+
+export const metadata: Metadata = { title: "Notas recebidas" };
+
+const AJUDA = "As NFS-e emitidas contra o CNPJ da empresa, trazidas todo dia do Ambiente Nacional pelo PlugNotas.";
+
+/**
+ * Financeiro › Notas recebidas (paridade com o Conta Azul): as notas de serviço que os fornecedores emitiram contra a
+ * empresa, buscadas no PlugNotas (rotina diária e "Atualizar lista"), por período de emissão, com o XML e o PDF.
+ * Módulo NFS-e (o certificado e o emitente moram lá); ver = Financeiro › visualizar; ligar a busca = Financeiro › Fiscal.
+ */
+export default async function NotasRecebidasPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
+  const u = (await exigirModuloNaPagina("fiscal"))!.user!;
+  if (!pode(u.permissoes, "financeiro", "visualizar", u.role)) redirect("/sem-permissao");
+  // O perfil somente leitura (Contador) vê a lista e baixa os arquivos, mas não liga nem dispara a busca
+  const grava = !u.somenteLeitura;
+  const podeAtivar = grava && pode(u.permissoes, "financeiro", "fiscal", u.role);
+  const dados = await carregarRecebidas(u.empresaId, sp);
+  const filtrando = !!(dados.filtros.q || dados.filtros.situacao);
+
+  return (
+    <ListaUrl chave="notas-recebidas" paramBusca="q" qAtual={dados.filtros.q}>
+      <div className="space-y-3" data-notas-recebidas>
+        <TopoRecebidas total={dados.total} podeAtualizar={grava && dados.busca.ativa} ajuda={<Dica texto={AJUDA} rotulo="Notas recebidas" lado="direita" />} />
+        <PainelBusca busca={dados.busca} podeAtivar={podeAtivar} />
+        <RecebidasLista
+          notas={dados.notas} periodo={dados.filtros.periodo}
+          vazio={filtrando
+            ? <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
+                <p className="text-sm font-medium text-ink">Nenhuma nota encontrada</p>
+                {dados.filtros.q && <p className="text-xs text-ink-muted">Nada combina com “{dados.filtros.q}”.</p>}
+                <LimparBuscaUrl />
+              </div>
+            : <ListaVazia mensagem={dados.busca.ativa ? "Nenhuma nota recebida neste período." : "Nenhuma nota recebida ainda."} />}
+          paginacao={<PaginacaoUrl total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} rotulo="notas" />}
+        />
+      </div>
+    </ListaUrl>
+  );
+}

@@ -5,7 +5,7 @@
  * O OFX vem em dois jeitos: o antigo (SGML, versão 1, com cabeçalho "OFXHEADER:100" e tags sem fechamento) e o novo
  * (XML, versão 2). Os dois têm as mesmas tags; a leitura pega cada <STMTTRN> (uma linha do extrato) e, dela, a data
  * (DTPOSTED), o valor com sinal (TRNAMT), o identificador do banco (FITID), o documento (CHECKNUM ou REFNUM) e a
- * descrição (MEMO e NAME). O arquivo em si não é guardado: só as linhas.
+ * descrição (MEMO e NAME). O arquivo em si não é guardado: só as linhas e o saldo que o banco informa (LEDGERBAL).
  */
 
 export interface LinhaOfx {
@@ -27,6 +27,14 @@ export interface ExtratoOfx {
   /** O banco e a conta do arquivo (BANKID e ACCTID), quando vêm */
   banco: string | null;
   conta: string | null;
+  /** O saldo da conta que o banco informa no arquivo (LEDGERBAL), no fim do dia `dia`; null quando o arquivo não traz */
+  saldo: SaldoOfx | null;
+}
+
+export interface SaldoOfx {
+  valor: number;
+  /** "AAAA-MM-DD" */
+  dia: string;
 }
 
 export type LeituraOfx = { ok: true; extrato: ExtratoOfx } | { ok: false; erro: string };
@@ -103,6 +111,22 @@ function blocos(texto: string): string[] {
   return partes.map((p) => p.split(/<\/STMTTRN>|<\/BANKTRANLIST>/i)[0]);
 }
 
+/**
+ * O saldo do arquivo: BALAMT do <LEDGERBAL> (o saldo contábil, não o disponível), no dia de DTASOF. O arquivo só tem
+ * as linhas até o fim do período (DTEND): quando o banco data o saldo depois disso (o dia em que o arquivo foi
+ * gerado), vale o fim do período, que é até onde o arquivo conhece o dinheiro. Sem DTASOF, o fim do período ou o dia
+ * da última linha.
+ */
+export function saldoDoOfx(texto: string, fim: string | null, ultimaLinha: string | null): SaldoOfx | null {
+  const bloco = /<LEDGERBAL>([\s\S]*?)(<\/LEDGERBAL>|<AVAILBAL>|<\/STMTRS>|$)/i.exec(texto)?.[1];
+  if (!bloco) return null;
+  const valor = valorDoOfx(folha(bloco, "BALAMT"));
+  if (valor === null) return null;
+  const asof = dataDoOfx(folha(bloco, "DTASOF"));
+  const dia = asof && fim && asof > fim ? fim : asof ?? fim ?? ultimaLinha;
+  return dia ? { valor, dia } : null;
+}
+
 /** Lê o extrato. Não grava nada: só devolve as linhas, ou o motivo de não dar */
 export function lerOfx(texto: string): LeituraOfx {
   if (!/<OFX>/i.test(texto) && !/OFXHEADER/i.test(texto)) return { ok: false, erro: MSG_OFX.naoEOfx };
@@ -123,12 +147,15 @@ export function lerOfx(texto: string): LeituraOfx {
     linhas.push({ data, valor, descricao, documento, idBanco: id });
   }
   if (!linhas.length && !/<STMTTRN>/i.test(texto) && !/<BANKTRANLIST>/i.test(texto)) return { ok: false, erro: MSG_OFX.naoEOfx };
+  linhas.sort((a, b) => a.data.localeCompare(b.data));
+  const fim = dataDoOfx(folha(texto, "DTEND"));
   return {
     ok: true,
     extrato: {
-      linhas: linhas.sort((a, b) => a.data.localeCompare(b.data)),
-      inicio: dataDoOfx(folha(texto, "DTSTART")), fim: dataDoOfx(folha(texto, "DTEND")),
+      linhas,
+      inicio: dataDoOfx(folha(texto, "DTSTART")), fim,
       banco: folha(texto, "BANKID"), conta: folha(texto, "ACCTID"),
+      saldo: saldoDoOfx(texto, fim, linhas.at(-1)?.data ?? null),
     },
   };
 }
