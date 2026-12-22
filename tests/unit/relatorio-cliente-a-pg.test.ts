@@ -26,6 +26,9 @@ const RAIZ = path.resolve(__dirname, "../..");
 vi.setConfig({ testTimeout: 120_000 });
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
+// Relatório único (c): o link da atividade leva ao relatório da OS (tests/unit/relatorio-links-antigos-pg). Aqui se
+// confere o documento da atividade, que continua sendo o do PDF até o passo (e) e a página quando não há para onde ir
+vi.mock("@/lib/relatorio-os/destino-unico-server", async (orig) => ({ ...(await orig<object>()), destinoDoLinkDaAtividade: async () => null }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NEXT_NOT_FOUND"); },

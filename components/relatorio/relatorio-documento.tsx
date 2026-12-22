@@ -91,7 +91,7 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
     <div className="bg-white text-ink">
       {/* CABEÇALHO — DOC-09: o único dos documentos. Sem a etiqueta de situação ("Rascunho"): é interna; o aprovado
           tem a faixa própria na página */}
-      <CabecalhoDocumento empresa={empresa} rotulo="Relatório" numero={relatorio.numero} titulo={TITULO_RELATORIO[relatorio.tipo] ?? "Relatório"} emitidoEm={relatorio.criadoEm}>
+      <CabecalhoDocumento empresa={empresa} rotulo="Ordem de serviço" numero={os.numero} titulo={TITULO_RELATORIO[relatorio.tipo] ?? "Relatório"} emitidoEm={relatorio.criadoEm}>
         <p className="text-xs text-ink-muted">Ref.: {nomeMes(relatorio.mesReferencia)}/{relatorio.anoReferencia}</p>
       </CabecalhoDocumento>
 

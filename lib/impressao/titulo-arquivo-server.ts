@@ -25,7 +25,8 @@ export async function metadataImpressaoRelatorio(token: string): Promise<Metadat
   });
   // SEG-12: OS cancelada, nem o título leva o nome do cliente
   if (r && osCancelada(r.ordemServico.status)) return tituloDeArquivo([], TITULO_CANCELADO);
-  return tituloDeArquivo(r ? [`Relatório ${r.numero}`, r.ordemServico.numero, r.ordemServico.cliente?.nome] : [], "Relatório");
+  // Relatório único (d): o número é o da OS ("Relatório OS-1287 - Cliente"); o REL-n fica só no banco
+  return tituloDeArquivo(r ? [`Relatório ${r.ordemServico.numero}`, r.ordemServico.cliente?.nome] : [], "Relatório");
 }
 
 /** "Medição MED-0001 - Cliente" ou "Fatura 0001 - Cliente" */

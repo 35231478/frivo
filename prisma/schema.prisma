@@ -554,6 +554,9 @@ model Empresa {
   motivosUrgencia         MotivoUrgencia[]
   /// Motivos de pausa da atividade no app do técnico (Configurações › Motivos de pausa)
   motivosPausa            MotivoPausa[]
+  /// NF-e de produto: naturezas de operação e regras fiscais (Configurações › NF-e de produto)
+  naturezasOperacao       NaturezaOperacao[]
+  regrasFiscaisProduto    RegraFiscalProduto[]
   atividadePausas         AtividadePausa[]
   termoTemplates          TermoReferenciaTemplate[]
   qrcodes                 Qrcode[]
@@ -590,6 +593,7 @@ model Empresa {
   conciliacoes            Conciliacao[]
   conciliacaoPreferencia  ConciliacaoPreferencia?
   contaReceberEventos     ContaReceberEvento[]
+  cobrancaLembretes       CobrancaLembrete[]
   contaPagarEventos       ContaPagarEvento[]
   recebimentosReceber     ContaReceberRecebimento[]
   fornecedores            Fornecedor[]
@@ -1001,6 +1005,11 @@ model Configuracao {
   /// Pedido do cliente (PC-2): lembretes por e-mail ao contato de compras, nos dias da régua (desde a conclusão)
   pedidoLembretesAtivo             Boolean           @default(true) @map("pedido_lembretes_ativo")
   pedidoLembretesDias              Int[]             @default([3, 7, 15]) @map("pedido_lembretes_dias")
+  /// Cobrança C2: régua de cobrança automática (lembretes antes e depois do vencimento da parcela). Desligada até a
+  /// empresa ligar; dias relativos ao vencimento (negativo = antes); limite de lembretes por parcela e por canal
+  reguaCobrancaAtiva               Boolean           @default(false) @map("regua_cobranca_ativa")
+  reguaCobrancaDias                Int[]             @default([-3, 0, 3, 7]) @map("regua_cobranca_dias")
+  reguaCobrancaMaxEnvios           Int               @default(4) @map("regua_cobranca_max_envios")
   orcamentoGarantiaServico         String?           @default("90 dias") @map("orcamento_garantia_servico")
   orcamentoGarantiaPecas           String?           @default("Conforme garantia do fabricante") @map("orcamento_garantia_pecas")
   orcamentoNaoIncluso              String?           @map("orcamento_nao_incluso") @db.Text
@@ -1756,6 +1765,8 @@ model Cliente {
   comprasTelefone      String?            @map("compras_telefone")
   /// Lembretes do pedido do cliente por e-mail ao contato de compras (PC-2); desligável por cliente
   pedidoLembretesAtivo Boolean            @default(true) @map("pedido_lembretes_ativo")
+  /// Cobrança C2: o cliente entra na régua de cobrança automática da empresa (desligável por cliente)
+  reguaCobrancaAtiva   Boolean            @default(true) @map("regua_cobranca_ativa")
   agrupaAdicionais     Boolean            @default(false) @map("agrupa_adicionais")
   /// Faturar o mês: uma fatura por contrato (as OS e orçamentos avulsos numa fatura à parte). Desligado = uma fatura só
   faturaPorContrato    Boolean            @default(false) @map("fatura_por_contrato")
@@ -2779,6 +2790,8 @@ model Produto {
   osMateriais        OsMaterial[]
   materiaisCampo     AtividadeMaterial[]
   contagemItens      ContagemEstoqueItem[]
+  /// NF-e de produto: regras fiscais só deste produto
+  regrasFiscais      RegraFiscalProduto[]
 
   @@unique([empresaId, codigo])
   @@index([categoriaProdutoId])
@@ -5362,6 +5375,7 @@ model ContaReceber {
   centroCusto         CentroCusto?              @relation(fields: [centroCustoId], references: [id], onDelete: SetNull)
   contaBancaria       ContaBancaria?            @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
   eventos             ContaReceberEvento[]
+  lembretesCobranca   CobrancaLembrete[]
   medicao             Medicao?                  @relation(fields: [medicaoId], references: [id])
   orcamento           Orcamento?                @relation(fields: [orcamentoId], references: [id])
   contrato            Contrato?                 @relation(fields: [contratoId], references: [id], onDelete: SetNull)
@@ -5466,6 +5480,33 @@ model ContaReceberEvento {
   @@index([contaReceberId, criadoEm])
   @@index([empresaId])
   @@map("conta_receber_eventos")
+}
+
+/// Cobrança C2: cada lembrete da régua de cobrança, por parcela, canal e etapa (D-3, D0, D+3...). A chave única
+/// ("cr:<parcela>:<canal>:<etapa>") faz cada etapa sair uma vez só, mesmo com a rotina rodando de novo. Só ENVIADO conta
+/// para o limite; ERRO e SEM_DESTINATARIO tentam de novo no dia seguinte (dentro da janela da etapa).
+model CobrancaLembrete {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  contaReceberId String   @map("conta_receber_id")
+  /// EMAIL (C2) | WHATSAPP (C3)
+  canal          String
+  /// Dias em relação ao vencimento (negativo = antes)
+  etapa          Int
+  chave          String   @unique
+  /// ENVIANDO | ENVIADO | ERRO | SEM_DESTINATARIO
+  status         String
+  para           String?
+  erro           String?  @db.Text
+  criadoEm       DateTime @default(now()) @map("criado_em")
+  atualizadoEm   DateTime @updatedAt @map("atualizado_em")
+
+  empresa      Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contaReceber ContaReceber @relation(fields: [contaReceberId], references: [id], onDelete: Cascade)
+
+  @@index([contaReceberId, canal])
+  @@index([empresaId, criadoEm])
+  @@map("cobranca_lembretes")
 }
 
 /// Conta bancária da empresa (onde o dinheiro entra/sai). Cadastro padronizado (lib/cadastros).
@@ -11158,4 +11199,70 @@ model ClassificacaoAtividade {
 
   @@unique([empresaId, nome])
   @@map("classificacoes_atividade")
+}
+
+/// NF-e de produto (PR1): a NATUREZA DE OPERAÇÃO da nota (venda, remessa, devolução), com o CFOP para dentro e para
+/// fora do estado. Cada empresa recebe as padrão na primeira leitura (lib/nfe/fiscal-produto › NATUREZAS_PADRAO).
+/// Inativa, sai das novas escolhas; não se apaga.
+model NaturezaOperacao {
+  id                        String   @id @default(cuid())
+  empresaId                 String   @map("empresa_id")
+  nome                      String
+  /// VENDA | REMESSA | DEVOLUCAO (a devolução sai com finalidade 4)
+  tipo                      String
+  /// CONTRIBUINTE | NAO_CONTRIBUINTE | ORGAO_PUBLICO; nulo = qualquer destinatário
+  destinatario              String?
+  cfopDentroEstado          String   @map("cfop_dentro_estado")
+  cfopForaEstado            String   @map("cfop_fora_estado")
+  /// A nota sai marcada como para consumidor final (indFinal = 1)
+  consumidorFinal           Boolean  @default(false) @map("consumidor_final")
+  /// Texto que entra nas informações complementares da nota
+  informacoesComplementares String?  @map("informacoes_complementares")
+  ordem                     Int      @default(0)
+  ativo                     Boolean  @default(true)
+  criadoEm                  DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  regras  RegraFiscalProduto[]
+
+  @@unique([empresaId, nome])
+  @@map("naturezas_operacao")
+}
+
+/// NF-e de produto (PR1): a REGRA FISCAL de saída. Vale para um produto, para um NCM (o começo dele: 84, 8415,
+/// 84151011) ou para todos; numa natureza ou em todas. Quando mais de uma serve, vale a de maior prioridade e, no
+/// empate, a mais específica (lib/nfe/fiscal-produto › regraQueVale). Tributação do Simples Nacional (CSOSN).
+model RegraFiscalProduto {
+  id                String    @id @default(cuid())
+  empresaId         String    @map("empresa_id")
+  nome              String
+  /// Nula = todas as naturezas
+  naturezaId        String?   @map("natureza_id")
+  /// Nulo = qualquer produto (ou o NCM abaixo)
+  produtoId         String?   @map("produto_id")
+  /// 2 a 8 dígitos, o começo do NCM; nulo = qualquer NCM
+  ncm               String?
+  prioridade        Int       @default(0)
+  /// Nulo = o CFOP da natureza; com 5 ou 6 na frente acompanha o destino (dentro ou fora do estado)
+  cfop              String?
+  csosn             String    @default("102")
+  /// Alíquota do crédito do ICMS (CSOSN 101), em %
+  aliquotaCreditoSn Decimal?  @map("aliquota_credito_sn") @db.Decimal(5, 2)
+  cstPis            String    @default("49") @map("cst_pis")
+  cstCofins         String    @default("49") @map("cst_cofins")
+  /// Reforma tributária: classificação do IBS/CBS; nula = o padrão da empresa (como no serviço da NFS-e)
+  ibscbsClassTrib   String?   @map("ibscbs_class_trib")
+  /// Texto que entra nas informações complementares quando a regra vale
+  observacao        String?
+  ativo             Boolean   @default(true)
+  criadoEm          DateTime  @default(now()) @map("criado_em")
+
+  empresa  Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  natureza NaturezaOperacao? @relation(fields: [naturezaId], references: [id], onDelete: Cascade)
+  produto  Produto?          @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@index([naturezaId])
+  @@index([produtoId])
+  @@map("regras_fiscais_produto")
 }

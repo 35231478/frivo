@@ -13,7 +13,11 @@ import { idiomaDoEndereco, linkNoIdioma, textosRelatorio } from "@/lib/relatorio
 import { getPortalBranding } from "@/lib/portal-server";
 import { abertaPeloPortal, ROTULO_IMPRIMIR_PORTAL } from "@/lib/portal/paginas-publicas";
 import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
-import { Printer } from "lucide-react";
+import { LogIn, Printer } from "lucide-react";
+import { confirmacaoNoRelatorio } from "@/lib/relatorio-os/confirmar-recebimento-server";
+import { ConfirmarRecebimento } from "@/components/relatorio/confirmar-recebimento";
+import { ManterAncora } from "@/components/relatorio/manter-ancora";
+import { entradaDoPortalNoLink } from "@/lib/relatorio-os/destino-unico-server";
 import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { metadataDoRelatorioPorToken } from "@/lib/publico/previa-server";
@@ -43,8 +47,12 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
   // SEG-12: OS cancelada, a versão do cliente mostra só "cancelado"
   if (osCancelada(r.dados.status)) return <DocumentoCancelado />;
   const dados = linkarDocumento(r.dados, { base: `/relatorio/os/${encodeURIComponent(token)}/foto` });
-  const [config, executadoPor, marca] = await Promise.all([
+  const [config, executadoPor, marca, confirmacao, portal] = await Promise.all([
     getConfigRelatorio(r.empresaId), executadoPorDoToken(token), getPortalBranding(r.empresaId),
+    // Relatório único (c): o link da atividade leva para cá, então o que ele tinha embaixo do relatório vem junto:
+    // R14 "Confirmar recebimento" (o mesmo aceite da OS) e R4 a entrada para o portal (aberto pelo portal, já está nele)
+    confirmacaoNoRelatorio(r.osId, r.empresaId),
+    peloPortal ? null : entradaDoPortalNoLink(r.osId, r.empresaId),
   ]);
   const empresaNome = dados.empresa.nomeFantasia ?? dados.empresa.nome;
 
@@ -67,7 +75,7 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
               <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
               <div className="flex items-center gap-2 flex-wrap">
                 <SeletorIdioma base={base} atual={idioma} />
-                <RelatorioEnvio token={token} numero={dados.numeroRelatorio ?? dados.numeroOs} empresaNome={empresaNome} emailDestino={dados.envio.email} whatsappDestino={dados.envio.whatsapp} publicPath={base} consulta={linkNoIdioma("", idioma)} rotulos={{ imprimir: textosRelatorio(idioma).imprimirPdf, email: textosRelatorio(idioma).enviarEmail }} />
+                <RelatorioEnvio token={token} numero={dados.numeroOs} empresaNome={empresaNome} emailDestino={dados.envio.email} whatsappDestino={dados.envio.whatsapp} publicPath={base} consulta={linkNoIdioma("", idioma)} rotulos={{ imprimir: textosRelatorio(idioma).imprimirPdf, email: textosRelatorio(idioma).enviarEmail }} />
               </div>
             </>
           )}
@@ -77,7 +85,18 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
       <main className="flex-1 py-6 px-3 sm:px-4">
         <div className="max-w-4xl mx-auto bg-white rounded-card shadow-card p-4 sm:p-6 md:p-10" lang={idioma === "pt" ? "pt-BR" : idioma}>
           <RelatorioOsDocumento dados={dados} config={config} executadoPor={executadoPor} idioma={idioma} recolher />
+          {/* O link antigo da atividade chega com #atividade-<id>: a seção fica no topo enquanto as fotos acomodam a página */}
+          <ManterAncora />
         </div>
+        {confirmacao && <ConfirmarRecebimento {...confirmacao} />}
+        {portal && (
+          <div className="max-w-4xl mx-auto mt-4 flex justify-center print:hidden">
+            <a href={portal} target="_blank" rel="noopener noreferrer" data-entrar-portal
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-surface-border bg-white px-5 py-2.5 text-sm font-semibold text-ink hover:bg-surface-alt">
+              <LogIn className="w-4 h-4" aria-hidden /> Portal do cliente
+            </a>
+          </div>
+        )}
       </main>
       {/* Sem rodapé da página: o documento já termina com o rodapé da empresa */}
     </div>
