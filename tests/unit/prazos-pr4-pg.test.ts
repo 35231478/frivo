@@ -211,6 +211,28 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 4: prazo de atendimento do contrat
       const sem = await chamar("orcamentos/[id]/gerar-contrato", "POST", { id: "prop2" });
       expect(await regras(sem.json.contratoId)).toEqual([]);
     });
+
+    it("venda recorrente (como no CA): dia da geração, vencer sempre no dia e término indeterminado vão para o contrato", async () => {
+      const proposta = (id: string, dados: Record<string, unknown>) => prisma.orcamento.create({ data: {
+        id, empresaId: "e1", codigo: id.toUpperCase(), nome: "Contrato de manutenção", clienteId: "c1", criadoPorId: "uGestor", tipo: "PROPOSTA_CONTRATO", status: "APROVADO", tokenPublico: randomUUID(), ...dados,
+      } });
+      const diaCliente = (await prisma.cliente.findUnique({ where: { id: "c1" } })).diaFaturamento;
+      await proposta("prop-rec", { diaFaturamento: 31, diaVencimentoContrato: 10, vigenciaMeses: null, dataFimContrato: null });
+      const r = await chamar("orcamentos/[id]/gerar-contrato", "POST", { id: "prop-rec" });
+      const c = await prisma.contrato.findUnique({ where: { id: r.json.contratoId } });
+      expect([c.diaFaturamento, c.tipoVencimento, c.diaFixoMes, c.diaVencimento, c.dataFim]).toEqual([31, "DIA_FIXO_MES", 10, 10, null]);
+      expect(c.valorTotal).toBeNull(); // indeterminado: sem total da vigência
+      // o último dia do mês fica só no contrato: o dia de faturamento do cliente (1 a 28) não muda
+      expect((await prisma.cliente.findUnique({ where: { id: "c1" } })).diaFaturamento).toBe(diaCliente);
+      // sem "vencer sempre no dia": vence no dia da geração, como antes
+      await proposta("prop-rec2", { diaFaturamento: 12, valorMensal: 1450, totalGeral: 850, frequenciaContrato: "MENSAL",
+        dataInicioContrato: new Date("2027-01-20T12:00:00Z"), vigenciaMeses: 12, dataFimContrato: new Date("2028-01-19T12:00:00Z") });
+      const r2 = await chamar("orcamentos/[id]/gerar-contrato", "POST", { id: "prop-rec2" });
+      const c2 = await prisma.contrato.findUnique({ where: { id: r2.json.contratoId } });
+      expect([c2.diaFaturamento, c2.tipoVencimento, c2.diaFixoMes, c2.diaVencimento]).toEqual([12, null, null, 12]);
+      // total da vigência = mensalidade × 12 cobranças (não o total dos itens da proposta)
+      expect(Number(c2.valorTotal)).toBe(17400);
+    });
   });
 
   /* ───────── o chamado vira OS ───────── */

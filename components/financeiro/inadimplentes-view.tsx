@@ -22,6 +22,7 @@ import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { toast } from "@/components/ui/avisos";
 import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { MarcarPerda, SEM_PERMISSAO_PERDAS } from "@/components/financeiro/conta-receber-acoes";
+import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 
 export interface InadimplentesViewProps {
   analise: AnaliseInadimplentes;
@@ -129,7 +130,9 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
         <div className="flex items-center gap-3 min-w-0">
           <Link href={URL_RELATORIOS} className="p-2 bg-surface-alt rounded-lg text-ink-muted hover:text-ink" aria-label="Voltar aos relatórios" data-voltar-relatorios><ArrowLeft className="w-5 h-5" /></Link>
           <div className="min-w-0">
-            <h1 className="page-title">Análise de inadimplentes</h1>
+            <TituloComEstrela id="inadimplentes" nome={"Análise de inadimplentes"}>
+              <h1 className="page-title">Análise de inadimplentes</h1>
+            </TituloComEstrela>
             <p className="text-sm text-ink-muted" data-posicao>Contas a receber vencidas em aberto em {dia(hoje)}, por cliente</p>
           </div>
         </div>

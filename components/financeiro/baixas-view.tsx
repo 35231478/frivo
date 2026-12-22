@@ -14,6 +14,7 @@ import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 
 export interface BaixasViewProps {
   periodo: PeriodoTela;
@@ -74,7 +75,9 @@ export function BaixasView(p: BaixasViewProps) {
         <div className="flex items-center gap-3">
           <div className="p-2 bg-surface-alt rounded-lg"><HandCoins className="w-5 h-5 text-ink-muted" /></div>
           <div>
-            <h1 className="page-title">{TITULO_BAIXAS}</h1>
+            <TituloComEstrela id="baixas" nome={TITULO_BAIXAS}>
+              <h1 className="page-title">{TITULO_BAIXAS}</h1>
+            </TituloComEstrela>
             <p className="text-sm text-ink-muted">{SUB_BAIXAS}</p>
           </div>
         </div>

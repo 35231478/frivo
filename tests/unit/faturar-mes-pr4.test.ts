@@ -96,6 +96,26 @@ describe("rotina, SQL e Configurações", () => {
     vi.unstubAllGlobals();
   });
 
+  it("C-2: quem ligou não pode mais — a tela avisa, e depois de Salvar as faturas saem em nome de quem salvou", async () => {
+    vi.doMock("@/components/ui/avisos", () => ({ toast: vi.fn() }));
+    const { FaturarMesConfigClient } = await import("@/components/config/faturar-mes-config-client");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const raiz = createRoot(el);
+    await act(async () => raiz.render(createElement(FaturarMesConfigClient, {
+      inicial: { corte: 10, auto: true, dia: 5 }, ligadoPor: null, responsavelSemAcesso: "Ana", ultima: null, podeEditar: true,
+    })));
+    expect(el.querySelector("[data-responsavel-sem-acesso]")?.textContent).toBe(
+      "Ana não pode mais responder pela geração (inativo ou sem Financeiro › Medições) e as faturas não saem. Salve para elas saírem em seu nome.");
+    expect(el.querySelector("[data-ligado-por]")).toBeNull();
+    await act(async () => (el.querySelector("[data-salvar-faturar-mes]") as HTMLElement).click());
+    expect(el.querySelector("[data-responsavel-sem-acesso]")).toBeNull();
+    expect(el.querySelector("[data-ligado-por]")?.textContent).toBe("As faturas saem em seu nome.");
+    await act(async () => raiz.unmount());
+    vi.unstubAllGlobals();
+  });
+
   it("o cartão nas Configurações (Financeiro › Medições) e a gaveta registrada", () => {
     expect(ler("lib/navegacao/configuracoes.ts")).toMatch(/id: "faturar-mes", href: "\/configuracoes", modulo: "financeiro", acao: "medicoes"/);
     expect(ler("components/config/telas/index.tsx")).toContain('"faturar-mes": () => <TelaFaturarMes />');

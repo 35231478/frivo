@@ -25,7 +25,7 @@ import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { Dica } from "@/components/ui/dica";
 import { MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
 import type { Prisma } from "@prisma/client";
-import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
+import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } from "@/lib/listas/ordenacao";
 import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { pedidoDosOrcamentos, resumoOrcamentosAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
@@ -50,7 +50,7 @@ export default async function OrcamentosPage({
   const massa = temAcaoMassa(session.user.permissoes, session.user.role, "orcamentos");
   // "Novo orçamento" só para quem pode criar — a mesma regra do POST /api/orcamentos
   const podeCriar = pode(session.user.permissoes, "orcamentos", "criar", session.user.role);
-  const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
+  const { pagina: paginaPedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_ORCAMENTOS), ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS) as Prisma.OrcamentoOrderByWithRelationInput[];
 
   const agora = new Date();
@@ -223,7 +223,7 @@ export default async function OrcamentosPage({
             itens={orcamentos.map((o) => ({ id: o.id, status: o.status, validadeEm: o.validadeEm ? new Date(o.validadeEm).toISOString() : null, totalGeral: Number(o.totalGeral) }))} />
         )}
         <div className="px-4 py-3 border-t border-surface-border">
-          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="orçamentos" estilo="field" />
+          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="orçamentos" estilo="field" padrao={TAMANHO_OPERACIONAL} />
         </div>
       </div>
 

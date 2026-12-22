@@ -27,6 +27,11 @@ vi.mock("@/components/ui/avisos", async (original) => {
   return { ...real, toast: vi.fn(real.toast) };
 });
 
+/** Abre os cartões recolhidos (a pergunta gravada aparece recolhida, como no Field) */
+async function abrirTodas(g: Element) {
+  for (const b of $$("[data-campo-formulario]:not([data-aberta]) [data-abrir-pergunta]", g)) await clicar(b);
+}
+
 describe("API: o que o editor novo grava", () => {
   it("visibilidade e avaliado entram; valor fora da lista é recusado", () => {
     expect(formularioCriarSchema.parse({ nome: "X", visibilidade: "INTERNO", avaliado: true })).toMatchObject({ visibilidade: "INTERNO", avaliado: true });
@@ -39,9 +44,11 @@ describe("API: o que o editor novo grava", () => {
     expect(campoFormularioSchema.parse({ ...base, descricao: "Teste com água" }).descricao).toBe("Teste com água");
     expect("descricao" in campoFormularioSchema.parse(base)).toBe(false);
   });
-  it("os tipos novos do banco ainda não entram pela API (o app ainda não sabe mostrar)", () => {
-    expect(campoFormularioSchema.safeParse({ label: "Fone", tipo: "TELEFONE", obrigatorio: false, ordem: 1 }).success).toBe(false);
-    expect(campoFormularioSchema.safeParse({ label: "Fone", tipo: "TEXTO_CURTO", obrigatorio: false, ordem: 1 }).success).toBe(true);
+  it("os 15 tipos do Field e o Sim / Não entram pela API; os do checklist de equipamento não", () => {
+    for (const tipo of ["TELEFONE", "EMAIL", "MOEDA", "HORA", "LISTA", "SELECAO_UNICA", "MULTIPLA_ESCOLHA", "MULTIPLAS_IMAGENS", "DOCUMENTO", "TEXTO_CURTO"]) {
+      expect(campoFormularioSchema.safeParse({ label: "P", tipo, obrigatorio: false, ordem: 1 }).success, tipo).toBe(true);
+    }
+    for (const tipo of ["OK_ATENCAO_NA", "MEDICAO"]) expect(campoFormularioSchema.safeParse({ label: "P", tipo, obrigatorio: false, ordem: 1 }).success, tipo).toBe(false);
   });
 });
 
@@ -173,6 +180,7 @@ describe("Formulários no padrão do Field: o editor", () => {
     expect(txt($("[data-definicoes-gerais] legend", g))).toBe("Definições gerais");
     await escolher($("[data-visibilidade-formulario]", g), "INTERNO");
     await digitar($("[data-descricao-formulario]", g), "Rotina mensal");
+    await abrirTodas(g);
     // sem avaliado: sem pontos nas opções; ligado, os pontos aparecem
     expect($("[data-pontos-opcao]", g)).toBeNull();
     await clicar($("[data-avaliado-formulario] [role='switch']", g));
@@ -205,6 +213,7 @@ describe("Formulários no padrão do Field: o editor", () => {
     await abrirTela();
     await clicar($("[data-formulario='f1'] [data-abrir-formulario]"));
     const g = gaveta()!;
+    await abrirTodas(g);
     const obrig = $$("[data-obrigatoria]", g) as unknown as HTMLInputElement[];
     expect(obrig.map((i) => i.getAttribute("role"))).toEqual(["switch", "switch"]);
     expect(obrig.map((i) => i.checked)).toEqual([true, false]);

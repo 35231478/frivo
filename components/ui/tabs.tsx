@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { IndicadorErroAba } from "@/components/ui/formulario-erros";
+import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 
 /** A aparência de uma aba (a mesma nas abas de estado e nas abas de link) */
 const classeAba = (ativa: boolean) => cn(
@@ -19,8 +20,9 @@ const classeAba = (ativa: boolean) => cn(
  * cada aba é um link (o "voltar" do navegador e o link compartilhado funcionam).
  */
 export function AbasLink({ tabs, active, rotulo }: { tabs: { id: string; label: string; href: string }[]; active: string; rotulo?: string }) {
+  const faixa = useFaixaDeAbas<HTMLDivElement>(active);
   return (
-    <div className="border-b border-surface-border overflow-x-auto">
+    <div ref={faixa} className="border-b border-surface-border overflow-x-auto" data-faixa-abas>
       <nav className="flex gap-1 -mb-px px-1" aria-label={rotulo}>
         {tabs.map((tab) => (
           <Link key={tab.id} href={tab.href} data-aba={tab.id} aria-current={active === tab.id ? "page" : undefined} className={classeAba(active === tab.id)}>
@@ -53,10 +55,11 @@ export function Tabs({ tabs, defaultTab, active: ativaControlada, onChange, chil
   const [interna, setInterna] = useState(defaultTab ?? tabs[0]?.id ?? "");
   const active = ativaControlada ?? interna;
   const setActive = (id: string) => { if (ativaControlada === undefined) setInterna(id); onChange?.(id); };
+  const faixa = useFaixaDeAbas<HTMLDivElement>(active);
 
   return (
     <div>
-      <div className="border-b border-surface-border overflow-x-auto">
+      <div ref={faixa} className="border-b border-surface-border overflow-x-auto" data-faixa-abas>
         <nav className="flex gap-1 -mb-px px-1">
           {tabs.map((tab) => (
             <button
