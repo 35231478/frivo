@@ -150,7 +150,7 @@ describe("Inadimplentes: as ações", () => {
     const wa = $<HTMLButtonElement>("[data-lembrete-whatsapp]")!;
     await act(async () => { wa.click(); wa.click(); });
     expect(abrir).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(semPreferencias(fetchMock.mock.calls as unknown as unknown[][])).toHaveLength(1);
     expect($<HTMLButtonElement>("[data-lembrete-whatsapp]")!.disabled).toBe(true);
     // o registro falhou: avisa e deixa tentar de novo
     await act(async () => { responder(new Response(JSON.stringify({ erro: "Falhou." }), { status: 500 })); });
