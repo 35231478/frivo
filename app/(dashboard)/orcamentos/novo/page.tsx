@@ -1,4 +1,3 @@
-import { noEscopo } from "@/lib/escopo/proprios-server";
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { redirect } from "next/navigation";

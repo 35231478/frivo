@@ -41,7 +41,8 @@ Nenhuma leitura, lista, tela ou exportação conferida entregou dado de uma empr
 | Sino, push e pendências | Avisos de área ou registro que a pessoa não abre | Corrigido |
 | Frivo IA | Respondia sobre módulo desligado e sem o escopo dos próprios | Corrigido |
 | Portal do cliente | Contratos no Início sem Documentos | Corrigido |
-| Atividades | Quem só visualiza não tinha como abrir a atividade | Corrigido |
+| Atividades | O botão Editar aparecia para quem só visualiza; agora é Abrir | Corrigido |
+| OS | Moldura vazia no lugar do botão de editar o cliente e o local, para quem não edita o cadastro | Corrigido |
 
 ## 4. Para o Edione decidir (nada foi mudado)
 

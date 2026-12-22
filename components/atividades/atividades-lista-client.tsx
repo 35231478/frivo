@@ -230,7 +230,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
                 { id: "situacao", titulo: "Situação", largura: 150, oculta: true },
                 { id: "colaborador", titulo: "Colaborador", largura: 180, oculta: true, classe: "truncate" },
                 { id: "endereco", titulo: "Endereço", largura: 260, oculta: true, classe: "truncate" },
-                { id: "editar", titulo: "Editar", fixa: true, largura: 76, alinhar: "direita", classe: "py-0.5" },
+                { id: "editar", titulo: pode("ordens", "editar") ? "Editar" : "Abrir", fixa: true, largura: 76, alinhar: "direita", classe: "py-0.5" },
               ]}
               linhas={atividades.map((a) => ({
                 id: a.id,
