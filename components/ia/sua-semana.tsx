@@ -10,10 +10,6 @@ import { hrefInterno } from "@/lib/ia/lista";
 import { CARTOES, type CartaoSemana } from "@/lib/ia/semana";
 import { CartaoPropostaIA, type DesfechoProposta } from "@/components/ia/cartao-proposta-ia";
 
-const DICA =
-  "Os números saem das mesmas consultas das telas que cada lista abre. A ação de cada cartão vem pronta e só grava com o "
-  + "Confirmar. O que aparece aqui segue a permissão do seu perfil e os níveis de autonomia da empresa (Configurações › Frivo IA).";
-
 export const MSG_SEMANA_OFFLINE = "Sem conexão. Sua semana volta quando a conexão voltar.";
 export const MSG_SEMANA_ERRO = "Sua semana não carregou agora.";
 
@@ -54,7 +50,7 @@ export function SuaSemana({ className, compacto }: { className?: string; compact
     <section className={cn("space-y-2", className)} aria-label="Sua semana" data-sua-semana>
       <div className="flex items-center gap-1.5">
         <h2 className="text-sm font-semibold text-ink">Sua semana</h2>
-        <Dica texto={DICA} rotulo="Sobre Sua semana" />
+        <Dica rotulo="Sobre Sua semana" texto="Os números saem das mesmas consultas das telas que cada lista abre. A ação de cada cartão vem pronta e só grava com o Confirmar. O que aparece aqui segue a permissão do seu perfil e os níveis de autonomia da empresa (Configurações › Frivo IA)." />
       </div>
       {estado.fase === "carregando" ? (
         <div className={cn("grid gap-3", compacto ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3")} data-semana-carregando>

@@ -8,11 +8,6 @@ import {
   type MapaAutonomia, type NivelAutonomia, type TipoAutonomia,
 } from "@/lib/ia/autonomia";
 
-const DICA =
-  "Cada tipo de ação tem um nível: Desligado não aparece; Só mostrar traz o número e a lista; Preparar e confirmar deixa "
-  + "a ação pronta e só grava com o Confirmar; Fazer e avisar deixa a rotina diária fazer e registrar. Dinheiro, nota, "
-  + "boleto e mensagem ao cliente ficam no máximo em Preparar e confirmar. Toda mudança fica no registro do Frivo IA.";
-
 /**
  * Configurações › Frivo IA: os níveis de autonomia por tipo de ação (Fase 6). Cada linha mostra só os níveis que o
  * tipo aceita (o teto vem de lib/ia/autonomia e é conferido de novo no servidor e no banco).
@@ -47,7 +42,7 @@ export function NiveisAutonomia({ inicial, semTabela, mudancas = [] }: {
     <section className="bg-white rounded-card border border-surface-border" aria-label="Níveis de autonomia" data-niveis-autonomia>
       <div className="px-4 pt-4 pb-2 flex items-center gap-1.5">
         <h2 className="text-sm font-semibold text-ink">Níveis de autonomia</h2>
-        <Dica texto={DICA} rotulo="Sobre os níveis" />
+        <Dica rotulo="Sobre os níveis" texto="Cada tipo de ação tem um nível: Desligado não aparece; Só mostrar traz o número e a lista; Preparar e confirmar deixa a ação pronta e só grava com o Confirmar; Fazer e avisar deixa a rotina diária fazer e registrar. Dinheiro, nota, boleto e mensagem ao cliente ficam no máximo em Preparar e confirmar. Toda mudança fica no registro do Frivo IA." />
       </div>
       {semTabela && (
         <p className="mx-4 mb-2 rounded-card bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-autonomia-sem-sql>
