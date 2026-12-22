@@ -109,7 +109,7 @@ export const CLIENTE = {
     const { logradouro, cpfCnpj, ...resto } = v;
     return alterar<{ id: string; nome: string; nomeFantasia?: string | null }>(`/api/clientes/${id}`, {
       ...resto, ...(logradouro ? { endereco: logradouro } : {}), ...(cpfCnpj ? { cpfCnpj: formatarCpfCnpj(cpfCnpj) } : {}),
-    }, "Erro ao salvar o cliente.");
+    }, "Não foi possível salvar o cliente. Tente de novo.");
   },
   /**
    * Editar no contexto (de dentro da OS e do orçamento): telefone, celular e e-mail do CADASTRO do cliente,
@@ -128,7 +128,7 @@ export const CLIENTE = {
       valores: async (id) => valoresDe(await ler(`/api/clientes/${id}`, "Não foi possível carregar o cliente."), CLIENTE.camposEdicao),
       async salvar(id, v, alterados) {
         // Primeiro grava; só depois avisa a tela (o aviso é opcional — a gravação, nunca)
-        const c = await alterar<{ id: string }>(`/api/clientes/${id}`, soOQueMudou(v, alterados), "Erro ao salvar o cliente.");
+        const c = await alterar<{ id: string }>(`/api/clientes/${id}`, soOQueMudou(v, alterados), "Não foi possível salvar o cliente. Tente de novo.");
         opcoes.aoSalvar?.(c);
       },
       extra: (id) => createElement(ContatosNoContexto, { clienteId: id, aoMudar: opcoes.aoMudarContatos }),
