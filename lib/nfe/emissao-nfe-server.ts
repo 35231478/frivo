@@ -11,6 +11,7 @@
  *  - reenviarNfeProduto: a nota com falha vai de novo, com o mesmo número, depois de corrigido o que faltava.
  */
 import { prisma } from "@/lib/prisma";
+import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { digitos } from "@/lib/documento";
 import { formatarMoeda } from "@/lib/utils";
 import type { Pendencia } from "@/lib/nfse/nota";
@@ -192,7 +193,8 @@ async function itensDaNota(empresaId: string, linhas: { produtoId: string | null
     }
     const t = tributacaoDoItem(regras, { id: p.id, nome: p.nome, ncm: p.ncm }, natureza, dentroDoEstado);
     if (!t.ok) {
-      const link = t.corrigir === "produto" ? `/estoque/produtos?editar=${p.id}` : `${LINK_NFE_PRODUTO}?aba=regras`;
+      // O produto abre na lista de Configurações › Produtos, já buscado pelo nome
+      const link = t.corrigir === "produto" ? `${hrefSecaoConfig("produtos")}&q=${encodeURIComponent(p.nome)}` : `${LINK_NFE_PRODUTO}?aba=regras`;
       proposta.push({ ...base, ncm: p.ncm, cfop: null, csosn: null, regra: null,
         pendencia: { area: "item", texto: t.motivo, link, rotuloLink: t.corrigir === "produto" ? "Abrir o produto" : "Abrir as regras fiscais", chave: t.corrigir } });
       continue;

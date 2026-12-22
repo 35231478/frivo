@@ -106,12 +106,12 @@ describe("emitir a partir do orçamento", () => {
   it("com pendência: não emite e cada uma traz o atalho para corrigir", async () => {
     rotas["POST /api/fiscal/nfe/proposta"] = { status: 200, corpo: { ...PROPOSTA, pendencias: [
       { area: "tomador", texto: "Endereço do cliente: CEP.", link: "/clientes/c1/editar", rotuloLink: "Editar o cliente" },
-      { area: "item", texto: "O produto Suporte está sem NCM.", link: "/estoque/produtos?editar=p9", rotuloLink: "Abrir o produto" },
+      { area: "item", texto: "O produto Suporte está sem NCM.", link: "/configuracoes?aba=cadastros&secao=produtos&q=Suporte", rotuloLink: "Abrir o produto" },
     ] } };
     await montar();
     expect(($("[data-acao=emitir-nfe]") as HTMLButtonElement).disabled).toBe(true);
     const links = [...document.body.querySelectorAll("[data-pendencias-nfe] a")].map((a) => [a.textContent, a.getAttribute("href")]);
-    expect(links).toEqual([["Editar o cliente", "/clientes/c1/editar"], ["Abrir o produto", "/estoque/produtos?editar=p9"]]);
+    expect(links).toEqual([["Editar o cliente", "/clientes/c1/editar"], ["Abrir o produto", "/configuracoes?aba=cadastros&secao=produtos&q=Suporte"]]);
   });
 
   it("frete vai na proposta; a transportadora fica recolhida até abrir", async () => {
