@@ -410,7 +410,7 @@ describe.skipIf(!URL_PG)("os números do resultado e do caixa em toda saída (Po
         const d = await dreDaEmpresa(e, base, { ano: "2026" }, HOJE[e]);
         const caixa = w.document.createElement("div"); w.document.body.appendChild(caixa);
         const root = createRoot(caixa);
-        await act(async () => { root.render(createElement(DreView, { base, ...d } as any)); });
+        await act(async () => { root.render(createElement(DreView, { ...d } as any)); });
         const botao = [...caixa.querySelectorAll("button")].find((b: any) => /Exportar/.test(b.textContent)) as any;
         await act(async () => { botao.click(); });
         const linhas = (await baixados.at(-1)!.text()).replace(/^\uFEFF/, "").split("\r\n").map((l) => l.split(";"));

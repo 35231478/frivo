@@ -95,7 +95,7 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
     e ? [e.marca, e.modelo, e.numeroSerie && `série ${e.numeroSerie}`, e.setor, e.localizacao].filter(Boolean).join(" · ") : null;
   const u = os.unidade;
   // As faturas com item desta OS, pelo valor da lista de faturas (já com o desconto)
-  const itensFaturados = (os as { medicaoItens?: { medicao: { numero: string; valorLiquido: unknown; status: string; criadoEm: Date } }[] }).medicaoItens ?? [];
+  const itensFaturados = (os as unknown as { medicaoItens?: { medicao: { numero: string; valorLiquido: unknown; status: string; criadoEm: Date } }[] }).medicaoItens ?? [];
   const faturas = [...new Map(itensFaturados.map((x) => [x.medicao.numero, x.medicao])).values()];
   return {
     encontrada: true,
