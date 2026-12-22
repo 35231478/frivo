@@ -271,10 +271,12 @@ describe.skipIf(!URL_PG)("conferência da operação (PostgreSQL real)", () => {
       const admin = await baixar();
       expect(admin).toContain('"-2,5"');
       expect(admin).toContain("custo_unitario");
+      // O técnico (o único perfil com "ver estoque" que não vê custo) nem chega à planilha: usa o app, não o painel
+      // (regra da master, mais protetora que esconder só a coluna). A planilha com o custo não sai para ele.
       sessao.atual.user = { ...sessao.atual.user, role: "TECNICO", permissoes: { estoque: { visualizar: true } } };
-      const tecnico = await baixar();
-      expect(tecnico).toContain('"-2,5"');
-      expect(tecnico).not.toContain("custo_unitario");
+      const res = await GET(new Request("http://localhost/x"), { params: Promise.resolve({ entidade: "estoque" }) } as any);
+      expect(res.status).toBe(403);
+      expect(JSON.stringify(await res.json())).not.toContain("custo_unitario");
     } finally { logar("e1"); }
   });
 
