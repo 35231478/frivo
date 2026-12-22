@@ -31,6 +31,7 @@ const rotasPublicas = [
   "/api/cron/faturar-contratos", // cron do faturamento automático dos contratos (valida CRON_SECRET internamente)
   "/api/cron/lembretes-pedido", // cron dos lembretes do pedido do cliente (valida CRON_SECRET internamente)
   "/api/cron/regua-cobranca", // Cobrança C2: cron da régua de cobrança por e-mail (valida CRON_SECRET internamente)
+  "/api/cron/resumo-financeiro", // lacunas 22/12: resumo financeiro do dia por e-mail (valida CRON_SECRET internamente)
   "/api/cron/push",  // agendador externo das notificações push (valida CRON_SECRET internamente)
   "/api/cron/arts",  // cron da renovação da ART (valida CRON_SECRET internamente)
   "/api/cron/orcamentos-a-fazer", // R5: cron do aviso de orçamento a fazer vencido (valida CRON_SECRET internamente)

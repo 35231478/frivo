@@ -1,0 +1,20 @@
+import { NextRequest, NextResponse } from "next/server";
+import { segredoDoCronConfere } from "@/lib/cron/segredo";
+import { enviarResumosFinanceiros } from "@/lib/notificacoes-email/avisos-financeiros-server";
+
+/**
+ * Resumo financeiro do dia por e-mail (vercel.json, 1×/dia de manhã em Brasília), só para quem ligou o aviso em
+ * Meu perfil › Preferências. SÓ autoriza por `Authorization: Bearer <CRON_SECRET>`. Liberada no middleware (rota de cron).
+ */
+export const maxDuration = 300;
+
+function autorizado(req: NextRequest): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  return segredoDoCronConfere(req.headers.get("authorization"), secret); // SEG-31: tempo constante
+}
+
+export async function GET(req: NextRequest) {
+  if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  return NextResponse.json({ ok: true, ...(await enviarResumosFinanceiros()) });
+}

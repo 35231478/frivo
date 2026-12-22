@@ -582,6 +582,8 @@ model Empresa {
   contasPagar             ContaPagar[]
   recorrenciasPagar       ContaPagarRecorrencia[]
   categoriasFinanceiras   CategoriaFinanceira[]
+  /// Grupos próprios da DRE (DRE gerencial, lacunas do Conta Azul)
+  gruposDre               DreGrupo[]
   categoriasPadrao        CategoriaPadrao[]
   rateiosReceber          ContaReceberRateio[]
   recorrenciasReceber     ContaReceberRecorrencia[]
@@ -6102,9 +6104,13 @@ model CategoriaFinanceira {
   /// ou FORA (lib/financeiro/dre.ts). Vazio = automático: a categoria segue o grupo, e o grupo segue o código ("4.02" =
   /// Custos). Cada empresa escolhe na DRE › Linhas da DRE.
   linhaDre  String?  @map("linha_dre") @db.VarChar(30)
+  /// Grupo próprio da DRE (DRE gerencial, lacunas do Conta Azul): a categoria aparece nesse grupo, na linha dele,
+  /// no lugar do grupo do plano. Vazio = o grupo do plano. Apagar o grupo da DRE só limpa este campo.
+  dreGrupoId String? @map("dre_grupo_id")
 
   empresa            Empresa                 @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   grupoPai           CategoriaFinanceira?    @relation("GrupoDaCategoria", fields: [grupoId], references: [id], onDelete: Restrict)
+  grupoDre           DreGrupo?               @relation(fields: [dreGrupoId], references: [id], onDelete: SetNull)
   categoriasDoGrupo  CategoriaFinanceira[]   @relation("GrupoDaCategoria")
   padroes            CategoriaPadrao[]
   contasReceber      ContaReceber[]
@@ -12170,6 +12176,25 @@ model NfeSerie {
 
   @@unique([empresaId, ambiente, serie])
   @@map("nfe_series")
+}
+
+/// Grupo próprio da DRE (DRE gerencial; lacunas do Conta Azul, 22/12): um subgrupo dentro de uma linha da DRE
+/// ("04.1 Despesas com pessoal"), com nome e ordem da empresa e as categorias que ela escolhe, sem mexer no plano de
+/// categorias. lib/financeiro/grupos-dre.ts
+model DreGrupo {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  /// A linha da DRE (lib/financeiro/dre.ts › SecaoDre)
+  secao     String   @db.VarChar(30)
+  nome      String   @db.VarChar(80)
+  ordem     Int      @default(0)
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  categorias CategoriaFinanceira[]
+
+  @@index([empresaId])
+  @@map("dre_grupos")
 }
 
 /// Acesso e contador, PR 5: o pacote mensal do contador (Configurações › Contador › Pacote mensal). Cada linha é um
