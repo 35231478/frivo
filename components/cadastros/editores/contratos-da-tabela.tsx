@@ -72,7 +72,7 @@ export function ContratosDaTabela({ tabelaId, contratos, onMudar, podeEditar, ca
               className="absolute z-20 left-0 right-0 mt-1 max-h-64 overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card divide-y divide-surface-border"
               data-opcoes-contrato-tabela>
               {buscando && !opcoes.length && <li className="px-3 py-3 text-sm text-ink-subtle">Buscando…</li>}
-              {!buscando && erroBusca && <li role="alert" className="px-3 py-3 text-sm text-atrasado-texto">Não foi possível buscar os contratos.</li>}
+              {!buscando && erroBusca && <li role="alert" className="px-3 py-3 text-sm text-atrasado-texto">Não foi possível carregar os contratos.</li>}
               {!buscando && !erroBusca && !opcoes.length && <li className="px-3 py-3 text-sm text-ink-subtle italic">Nenhum contrato ativo para adicionar.</li>}
               {opcoes.map((c) => (
                 <li key={c.id} role="option" aria-selected={false}>

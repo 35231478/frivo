@@ -1,5 +1,6 @@
 "use client";
 
+import { InputData } from "@/components/ui/input-data";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { FormField, FormGrid } from "@/components/ui/form-field";
@@ -98,8 +99,8 @@ export function RegraVigenciaTabela({ valor, onMudar }: { valor: RegraVigenciaEd
       <div>
         <h5 className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">Vigência</h5>
         <FormGrid cols={2}>
-          <FormField label="Vale a partir de"><Input type="date" value={valor.inicio} onChange={(e) => set({ inicio: e.target.value })} data-vigencia-inicio /></FormField>
-          <FormField label="Vale até" error={erroDatas ?? undefined}><Input type="date" value={valor.fim} min={valor.inicio || undefined} onChange={(e) => set({ fim: e.target.value })} data-vigencia-fim /></FormField>
+          <FormField label="Vale a partir de"><span data-vigencia-inicio><InputData value={valor.inicio} onChange={(iso) => set({ inicio: iso })} /></span></FormField>
+          <FormField label="Vale até" error={erroDatas ?? undefined}><span data-vigencia-fim><InputData value={valor.fim} onChange={(iso) => set({ fim: iso })} /></span></FormField>
         </FormGrid>
         <p className="text-xs text-ink-muted mt-1.5">Em branco, vale sem data. Fora da vigência valem os preços do catálogo.</p>
       </div>

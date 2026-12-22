@@ -113,7 +113,7 @@ describe("Regra automática, vigência e rascunho", () => {
     await digitar($("[data-regra-percentual]"), "20");
     await escolher("[data-regra-aplica]", "SERVICOS");
     expect(texto($("[data-regra-exemplo]"))).toMatch(/Um serviço de R\$\s?100,00 no catálogo sai por R\$\s?80,00/);
-    await digitar($("[data-vigencia-inicio]"), "2027-01-01");
+    await digitar($("[data-vigencia-inicio] input[data-input-data]"), "01/01/2027");
     await clicar(botao("Salvar rascunho"));
     const [post] = enviados("POST", "/api/cadastros/tabelas-preco");
     expect(post.corpo).toMatchObject({ nome: "Clínicas", regraPercentual: -20, regraAplicaEm: "SERVICOS", vigenciaInicio: "2027-01-01", vigenciaFim: null, rascunho: true });
@@ -138,7 +138,7 @@ describe("Regra automática, vigência e rascunho", () => {
     await editor(TB1);
     expect($<HTMLSelectElement>("[data-regra-sentido]")!.value).toBe("DESCONTO");
     expect($<HTMLInputElement>("[data-regra-percentual]")!.value).toBe("20");
-    expect($<HTMLInputElement>("[data-vigencia-fim]")!.value).toBe("2027-12-31");
+    expect($<HTMLInputElement>("[data-vigencia-fim] input[data-input-data]")!.value).toBe("31/12/2027");
     expect(botao("Salvar e ativar")).toBeNull();
     await clicar(botao("Salvar"));
     const [patch] = enviados("PATCH", "/tabelas-preco/tb1");
@@ -153,11 +153,18 @@ describe("Regra automática, vigência e rascunho", () => {
     expect(enviados("PATCH", "/tabelas-preco/tb1")[0].corpo).toMatchObject({ rascunho: false });
   });
 
+  it("datas no campo do sistema (dd/mm/aaaa), não o do navegador", async () => {
+    await editor(null);
+    expect($('[data-vigencia-inicio] input[type="date"]:not([aria-hidden])')).toBeNull();
+    expect($<HTMLInputElement>("[data-vigencia-inicio] input[data-input-data]")!.placeholder).toBe("dd/mm/aaaa");
+    expect($<HTMLInputElement>("[data-vigencia-fim] input[data-input-data]")!.placeholder).toBe("dd/mm/aaaa");
+  });
+
   it("fim da vigência antes do início: erro e nada é enviado", async () => {
     await editor(null);
     await digitar($("input[placeholder='Ex.: Contrato, Belma']"), "Datas");
-    await digitar($("[data-vigencia-inicio]"), "2027-05-02");
-    await digitar($("[data-vigencia-fim]"), "2027-05-01");
+    await digitar($("[data-vigencia-inicio] input[data-input-data]"), "02/05/2027");
+    await digitar($("[data-vigencia-fim] input[data-input-data]"), "01/05/2027");
     await clicar(botao("Salvar e ativar"));
     expect(texto($("[role='alert']"))).toContain("fim da vigência");
     expect(enviados("POST", "/api/cadastros/tabelas-preco")).toHaveLength(0);

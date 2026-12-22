@@ -296,7 +296,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
 
           <div className="space-y-2 mt-3">
             {carregando && <p className="text-sm text-ink-subtle text-center py-4">Carregando itens…</p>}
-            {!carregando && itens.length === 0 && <p className="text-sm text-ink-subtle text-center py-4 italic">{camposRegraVigencia(regra).regraPercentual != null ? "Nenhum item com preço próprio: vale a regra automática para todo o catálogo." : "Nenhum item. Busque um serviço ou produto acima."}</p>}
+            {!carregando && itens.length === 0 && <p className="text-sm text-ink-subtle text-center py-4 italic">{camposRegraVigencia(regra).regraPercentual != null ? "Nenhum item com preço próprio: vale a regra automática para todo o catálogo." : "Nenhum item. Pesquise um serviço ou produto acima."}</p>}
             {itens.map((it) => {
               const valorFinal = calcularValorFinalTabela(it.tipoPreco, it.valorFixo === "" ? 0 : Number(it.valorFixo), it.descontoPercent === "" ? 0 : Number(it.descontoPercent), it.valorPadrao);
               return (
