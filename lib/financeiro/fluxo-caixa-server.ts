@@ -142,7 +142,8 @@ export interface AnaliseDaEmpresa extends AnaliseCategorias {
  * Análise por categorias (Parte 4.3) do período da URL (o mesmo do extrato: `mes=`, `de=`/`ate=` ou os atalhos), das
  * contas escolhidas, no Realizado (o extrato) ou no Previsto (as contas pelo vencimento).
  */
-export async function analiseCategoriasDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<AnaliseDaEmpresa> {
+/** Os lançamentos da análise por categorias (realizado do extrato ou previsto das contas), do período e das contas da URL */
+export async function lancamentosDaAnalise(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma) {
   const contasParam = um(sp.contas);
   const lado = lerLado(um(sp.lado));
   // Sem período na URL, o mês de hoje
@@ -157,5 +158,10 @@ export async function analiseCategoriasDaEmpresa(empresaId: string, sp: ParamsUr
     ? daContas(previstos, e.escolhidas)
     : e.linhas.filter((l) => l.realizada && l.movimentaSaldo && !foraDosTotais(l))
       .map((l) => ({ dia: l.dia, tipo: l.tipo, valor: l.valor, categoriaId: l.categoriaId, categoria: l.categoria, conta: contaDaLinha(l) })), db);
-  return { ...montarAnalise(lancamentos, categorias), periodo: e.periodo, dias, lado, contas: e.contas, escolhidas: e.escolhidas, contasParam };
+  return { lancamentos, categorias, periodo: e.periodo, dias, lado, contas: e.contas, escolhidas: e.escolhidas, contasParam };
+}
+
+export async function analiseCategoriasDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<AnaliseDaEmpresa> {
+  const { lancamentos, categorias, ...resto } = await lancamentosDaAnalise(empresaId, sp, agora, db);
+  return { ...montarAnalise(lancamentos, categorias), ...resto };
 }

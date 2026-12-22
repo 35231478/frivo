@@ -17,7 +17,7 @@ export interface ItemTela {
   id: string; texto: string; pedirFoto: boolean; pedirObservacao: boolean; ativo: boolean; ordem: number; tipoResposta: "OK_ATENCAO_NA" | "MEDICAO" | "TEXTO_LONGO"; unidade: string | null;
   grandeza?: string | null; valorMin?: number | null; valorMax?: number | null;
 }
-export interface CampoTela { id: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes: unknown; ativo: boolean }
+export interface CampoTela { id: string; label: string; /** Texto de ajuda da pergunta (modelo único, 22/12) */ descricao?: string | null; tipo: string; obrigatorio: boolean; ordem: number; opcoes: unknown; ativo: boolean }
 export interface EquipamentoTela {
   vinculoId: string;
   feito: boolean;
@@ -288,6 +288,7 @@ export function CampoFormulario({ campo: c, valor, somenteLeitura, onSalvar }: {
       <label className={cn("text-sm font-medium", c.ativo ? "text-ink" : "text-ink-muted")}>
         {c.label}{c.obrigatorio && <span className="text-atrasado ml-0.5">*</span>}{!c.ativo && <span className="ml-1 text-[10px]">(removido)</span>}
       </label>
+      {c.descricao?.trim() && <p className="text-xs text-ink-muted" data-descricao-campo>{c.descricao}</p>}
       {c.tipo === "TEXTO_CURTO" && <Input defaultValue={v} disabled={somenteLeitura} onBlur={(e) => aoSair(e.target.value)} aria-label={c.label} />}
       {c.tipo === "TEXTO_LONGO" && <Textarea rows={2} defaultValue={v} disabled={somenteLeitura} onBlur={(e) => aoSair(e.target.value)} aria-label={c.label} />}
       {c.tipo === "NUMERO" && <CampoNumero campo={c} valor={v} somenteLeitura={somenteLeitura} onSair={aoSair} />}

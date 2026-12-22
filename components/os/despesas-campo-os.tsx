@@ -93,7 +93,6 @@ export function DespesasCampoOs({ osId, osNumero, atividades = [], podeEditar = 
       <div className="flex flex-col items-center text-center gap-2 py-8">
         <span className="w-12 h-12 rounded-full bg-surface-page border border-surface-border flex items-center justify-center text-lg font-semibold text-ink-muted">0</span>
         <p className="text-sm font-medium text-ink">Nenhuma despesa adicionada.</p>
-        <p className="text-xs text-ink-muted">As despesas de campo desta OS aparecem aqui: as lançadas pelo técnico, no app, e as lançadas pelo escritório.</p>
         <div className="mt-2">{botao}</div>
       </div>
       {janela}

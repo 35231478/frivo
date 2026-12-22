@@ -117,7 +117,7 @@ export function CrlvPorFoto({ onAplicar, onConferindo, compacto }: {
     return (
       <div data-crlv-aplicado className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-card border border-ok/20 bg-ok-claro/60 px-4 py-3">
         <CheckCircle2 className="w-5 h-5 text-ok-texto shrink-0" />
-        <p className="text-sm text-ok-texto flex-1">Dados do documento conferidos e aplicados. Revise os campos abaixo, adicione as fotos e salve.</p>
+        <p className="text-sm text-ok-texto flex-1">Dados do documento aplicados. Revise, adicione as fotos e salve.</p>
         {inputs}
         <button type="button" onClick={() => { recomecar(); camera.current?.click(); }} className="inline-flex items-center gap-1.5 text-sm font-medium text-ok-texto hover:text-ok-texto">
           <RotateCcw className="w-4 h-4" /> Ler outro documento

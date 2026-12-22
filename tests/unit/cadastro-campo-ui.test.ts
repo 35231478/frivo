@@ -275,8 +275,8 @@ describe("formulário enxuto", () => {
     expect(texto(modal())).not.toMatch(/Novo tipo|Cadastrar tipo|Cliente|Unidade \/ endereço/);
     // A18: a explicação no (i), não no meio do formulário
     const dica = modal()!.querySelector("[data-dica]")!;
-    expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toBe("Fica nesta unidade, já vinculado a esta OS.");
-    expect(texto(modal())).not.toContain("Fica nesta unidade");
+    expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toBe("Fica neste local, já vinculado a esta OS.");
+    expect(texto(modal())).not.toContain("Fica neste local");
     // g3-21: esse (i) fica ao lado do Tipo (o primeiro rótulo), não sozinho numa linha no topo
     expect(dica.closest("[data-campo-tipo]")).toBeTruthy();
     for (const sel of ["[data-salvar-equipamento]", "[data-ler-qr-cadastro]"]) expect($(sel)!.className).toContain("touch-target");

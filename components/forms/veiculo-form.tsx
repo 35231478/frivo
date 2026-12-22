@@ -5,6 +5,7 @@ import { SelectCadastroRapido, usePodeCriar } from "@/components/ui/select-cadas
 import { COLABORADOR, EQUIPE } from "@/components/cadastro-rapido/definicoes";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import Link from "next/link";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -83,6 +84,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   somenteLeitura?: boolean;
 }) {
   const router = useRouter();
+  const painel = usePainelSobreLista();
   const { pode } = usePermissoes();
   const podeChecklist = pode("veiculos", "checklist");
   const isEditing = !!initialData;
@@ -220,7 +222,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       const criadas = Number(salvo?.despesas?.criadas ?? 0);
       const contas = criadas === 1 ? " Conta a pagar gerada." : criadas > 1 ? ` ${criadas} contas a pagar geradas.` : "";
       toast((isEditing ? "Veículo salvo." : "Veículo cadastrado.") + contas);
-      router.push("/veiculos");
+      // No painel sobre a lista (como no Field), volta à lista como estava; fora dele, à lista
+      if (painel) painel.fechar(); else router.push("/veiculos");
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -438,7 +441,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
             <span className="text-xs text-ink-muted hidden sm:inline">{feitos === obrigatorios.length ? "Campos obrigatórios preenchidos." : `${obrigatorios.length - feitos === 1 ? "Falta" : "Faltam"} ${plural(obrigatorios.length - feitos, "campo obrigatório", "campos obrigatórios")}.`}</span>
             <div className="flex items-center gap-2 ml-auto">
-              <Button type="button" variant="secondary" onClick={() => router.back()}>Cancelar</Button>
+              <Button type="button" variant="secondary" onClick={() => (painel ? painel.fechar() : router.back())}>Cancelar</Button>
               <Button type="button" onClick={salvar} loading={salvando}>Cadastrar veículo</Button>
             </div>
           </div>
@@ -604,7 +607,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
         <p data-somente-leitura className="flex items-center justify-end gap-1.5 text-xs text-ink-muted pt-1"><Lock className="w-3.5 h-3.5" /> Somente leitura: requer a permissão Veículos › gerenciar.</p>
       ) : (
         <div className="flex items-center justify-end gap-3 pt-1">
-          <Button type="button" variant="secondary" onClick={() => router.back()}>Cancelar</Button>
+          <Button type="button" variant="secondary" onClick={() => (painel ? painel.fechar() : router.back())}>Cancelar</Button>
           <Button type="button" loading={salvando} onClick={salvar} data-salvar-veiculo>{isEditing ? "Salvar alterações" : "Cadastrar veículo"}</Button>
         </div>
       )}

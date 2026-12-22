@@ -255,7 +255,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
           )}
         </div>
         <div className="px-4 sm:px-5 py-3 border-t border-surface-border">
-          <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo={total === 1 ? "atividade" : "atividades"} onNavegar={setParams} />
+          <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo={total === 1 ? "atividade" : "atividades"} onNavegar={setParams} estilo="field" />
         </div>
       </div>
     </div>
