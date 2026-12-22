@@ -80,3 +80,35 @@ Prints (dados de demonstração do QA local): `docs/acesso-contador/prints/`.
 - **SQL:** nenhum.
 
 Prints (dados de demonstração do QA local): `docs/acesso-contador/prints/contador-convite-*`.
+
+## PR 5: pacote mensal do contador (Enviar agora)
+
+- **Onde:** Configurações > Usuários e acesso > Contador, cartão "Pacote mensal", abaixo dos acessos. Aparece para quem
+  gerencia Configurações e tem todos os acessos do perfil Contador (quem não vê o financeiro e o fiscal não monta o
+  pacote deles). As rotas repetem as duas travas; o próprio contador recebe 403.
+- **Mês:** o mês atual e os 12 anteriores; abre no mês que acabou de fechar. Mês futuro é recusado.
+- **O ZIP** (`pacote-contador-AAAA-MM.zip`):
+  - `notas-emitidas/nfse/`: XML e PDF de cada NFS-e autorizada no mês (a cancelada com `-cancelada` no nome), baixados
+    do PlugNotas na hora;
+  - `notas-recebidas/nfe/`: as NF-e importadas em Compras (XML e DANFE simplificada) e as da busca automática (XML),
+    sem repetir a mesma chave;
+  - `notas-recebidas/nfse/`: XML guardado e PDF do PlugNotas;
+  - `relatorios/`: DRE do mês (competência) e a relação de contas a receber e a pagar do mês (competência), em PDF e
+    planilha;
+  - `LEIA-ME.txt`: o mês, as pastas com as contagens e o que ficou de fora.
+  - O mês é o de Brasília (uma nota das 23h30 do último dia, no horário de Brasília, fica no mês). NF-e emitida ainda não existe no Frivo; o LEIA-ME
+    diz.
+- **Ficou de fora:** um arquivo que o PlugNotas não devolve não impede o pacote: entra na lista do LEIA-ME e no
+  histórico ("Um arquivo ficou de fora").
+- **Enviar agora:** com confirmação. Um e-mail para cada contador com login ativo (convite pendente incluído), com o
+  modelo novo "Pacote mensal do contador" (editável em Configurações > E-mail). Até 10 MB o ZIP vai anexo; acima disso
+  vai um botão com link de 7 dias (só o hash do token fica no banco; o link monta o ZIP de novo na hora, então reflete
+  as notas daquele momento; 20 tentativas por hora por IP). Sem contador ou sem o e-mail da empresa configurado, o botão
+  fica desligado e a tela diz por quê.
+- **Baixar ZIP:** o mesmo ZIP, direto no navegador, sem enviar.
+- **Histórico:** os 12 últimos envios: mês, situação (Enviado, Enviado em parte, Não enviado), quando e por quem,
+  quantas notas, tamanho e se foi anexo ou link (e até quando), para quem, e o motivo de quem não recebeu.
+- **SQL (aditivo):** `prisma/sql/2027-06-29_pacote_contador.sql` cria a tabela `pacotes_contador_envios` (as colunas
+  `automatico` e `chave_automatica` já ficam para o envio automático do PR 6).
+
+Prints (dados de demonstração do QA local): `docs/acesso-contador/prints/pacote-contador-*`.
