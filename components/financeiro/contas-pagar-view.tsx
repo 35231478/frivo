@@ -314,9 +314,10 @@ function ContasPagarCorpo({
     <div className="space-y-3" data-lista-pagar>
       {/* Impressão (P8): folha deitada, as colunas da tela cabem; janela aberta (gaveta, modal) não vai ao papel */}
       <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="page-title min-w-0 sm:truncate">Contas a pagar</h1>
-        <div className="flex items-center gap-2 shrink-0 print:hidden" data-topo-botoes>
+      {/* Celular deitado (844 px): o título fica inteiro e os botões descem para a linha de baixo; no computador, igual */}
+      <div className="flex items-center justify-between gap-3 max-lg:flex-wrap" data-topo-lista>
+        <h1 className="page-title min-w-0 lg:truncate">Contas a pagar</h1>
+        <div className="flex items-center gap-2 shrink-0 print:hidden max-lg:flex-wrap max-lg:shrink" data-topo-botoes>
           {/* Criar conta mexe em dinheiro: só quem tem Financeiro › fluxo de caixa (a tela /nova barra igual) */}
           {podeLote && (
             <Link href="/financeiro/contas-pagar/nova" data-nova-conta className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow">
@@ -324,7 +325,7 @@ function ContasPagarCorpo({
             </Link>
           )}
           {/* Os botões do topo na ordem do Conta Azul: Relatórios ▾, Importar ▾, Exportar, Imprimir */}
-          <div className="hidden md:flex items-center gap-2" data-botoes-topo>
+          <div className="hidden md:flex items-center gap-2 max-lg:flex-wrap" data-botoes-topo>
             <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
