@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { paramsDe } from "@/lib/listagem";
 import { formatarData } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
+import { dinheiro } from "@/lib/exportacao/arquivos";
 import { categoriaDaConta } from "@/lib/financeiro/categoria";
 import { ROTULO_ORIGEM_COMPETENCIA } from "@/lib/financeiro/competencia";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
@@ -24,9 +25,9 @@ export async function GET(req: NextRequest) {
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
   ]);
   const centro = new Map(centros.map((x) => [x.id, x.nome]));
-  const reais = (v: number) => String(v).replace(".", ",");
+  const reais = dinheiro;
 
-  const linhas = [["Competência", "Origem do lançamento", "Descrição", "Cliente/Fornecedor", "Categoria", "Centro de custo", "Cond. pagto", "Valor", "Código de referência", "Documento de origem"]];
+  const linhas = [["Competência", "Origem do lançamento", "Descrição", "Cliente/Fornecedor", "Categoria", "Centro de custo", "Condição de pagamento", "Valor", "Código de referência", "Documento de origem"]];
   for (const l of c.visiveis) {
     linhas.push([
       formatarData(l.dia), ROTULO_ORIGEM_COMPETENCIA[l.origem], l.descricao, l.nome, categoriaDaConta(l, categorias)?.nome ?? "",

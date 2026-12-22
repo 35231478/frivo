@@ -3,6 +3,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { paramsDe } from "@/lib/listagem";
 import { formatarData } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
+import { dinheiro } from "@/lib/exportacao/arquivos";
 import { analiseCategoriasDaEmpresa, fluxoDiarioDaEmpresa, fluxoMensalDaEmpresa, visaoDoFluxo } from "@/lib/financeiro/fluxo-caixa-server";
 import { ROTULO_LADO } from "@/lib/financeiro/analise-categorias";
 import { um } from "@/lib/listagem";
@@ -18,7 +19,7 @@ import { nomesDasContas } from "@/lib/financeiro/fluxo-diario";
  *  - análise por categorias (Exportar): o período, as contas e o lado da tela, receitas e despesas por categoria.
  *    GET /api/financeiro/fluxo-caixa/exportar?visao=categorias&mes=AAAA-MM&contas=…&lado=…
  */
-const reais = (v: number) => String(v).replace(".", ",");
+const reais = dinheiro;
 // O nome da conta e da categoria são digitados: texto que começa com = + - @ sai com apóstrofo (lib/exportacao/formula)
 const paraCsv = (linhas: string[][]) => "\uFEFF" + linhas.map((l) => l.map((x) => `"${String(protegerFormula(x)).replace(/"/g, '""')}"`).join(";")).join("\n");
 const resposta = (csv: string, nome: string) => new NextResponse(csv, {
