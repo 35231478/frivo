@@ -558,6 +558,8 @@ model Empresa {
   /// NF-e de produto: naturezas de operação e regras fiscais (Configurações › NF-e de produto)
   naturezasOperacao       NaturezaOperacao[]
   regrasFiscaisProduto    RegraFiscalProduto[]
+  /// NF-e de produto (PR2): as séries e o próximo número de cada uma, por ambiente
+  nfeSeries               NfeSerie[]
   atividadePausas         AtividadePausa[]
   termoTemplates          TermoReferenciaTemplate[]
   qrcodes                 Qrcode[]
@@ -11562,4 +11564,29 @@ model RegraFiscalProduto {
   @@index([naturezaId])
   @@index([produtoId])
   @@map("regras_fiscais_produto")
+}
+
+/// NF-e de produto (PR2): a SÉRIE da nota e o próximo número dela. A numeração é por empresa, por ambiente e por
+/// série: o número de teste (HOMOLOGACAO) nunca gasta o de produção. Nesta fase só HOMOLOGACAO existe (o servidor
+/// recusa outro ambiente). O número sai de reservarNumeroNfe (lib/nfe/numeracao-nfe-server), numa conta atômica.
+model NfeSerie {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  /// HOMOLOGACAO | PRODUCAO (só HOMOLOGACAO por enquanto)
+  ambiente      String   @default("HOMOLOGACAO")
+  /// "Série 1": gravado pelo servidor junto com a série (a lista, o menu e a busca dos cadastros leem "nome")
+  nome          String
+  /// 0 a 889 (890 a 999 são da SEFAZ: nota avulsa e contingência)
+  serie         Int
+  proximoNumero Int      @default(1) @map("proximo_numero")
+  /// A série que a emissão usa quando ninguém escolhe outra (uma por empresa e ambiente)
+  padrao        Boolean  @default(false)
+  ativo         Boolean  @default(true)
+  criadoEm      DateTime @default(now()) @map("criado_em")
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, ambiente, serie])
+  @@map("nfe_series")
 }

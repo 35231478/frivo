@@ -14,7 +14,7 @@ export async function TelaNfeProduto({ voltar = "/configuracoes" }: { voltar?: s
   if (!pode(u.permissoes, "financeiro", "fiscal", u.role)) redirect("/sem-permissao");
   return (
     <div>
-      <PageHeader title="NF-e de produto" description="Naturezas de operação e regras fiscais da nota de venda" backHref={voltar}
+      <PageHeader title="NF-e de produto" description="Naturezas, regras fiscais e série da nota de venda" backHref={voltar}
         dica="Os dados fiscais de cada produto (NCM, CEST, origem, unidade tributável e EAN) ficam no cadastro do produto." />
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
         <NfeProdutoConfig podeEditar />
