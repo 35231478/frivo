@@ -123,9 +123,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "OS_LINK", nome: "Link da OS", assunto: "Ordem de serviço {{numero_os}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue o link para acompanhar a ordem de serviço <strong>{{numero_os}}</strong>.</p>`,
     botaoLabel: "Ver a OS", botaoVar: "link_documento" },
-  { tipo: "OS_CONCLUIDA", nome: "OS Concluída", assunto: "Ordem de serviço {{numero_os}} concluída — {{empresa_nome}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>A ordem de serviço <strong>{{numero_os}}</strong> foi concluída. O relatório do serviço está no botão abaixo; a confirmação do recebimento fica no fim da página.</p>`,
-    botaoLabel: "Ver o relatório", botaoVar: "link_documento" },
+  // O envio automático do relatório, quando a OS termina (lib/relatorio-envio/modelo): o corpo leva a mensagem da empresa
+  { tipo: "OS_CONCLUIDA", nome: "OS concluída (envio automático do relatório)", assunto: "Ordem de serviço {{numero_os}} concluída — {{empresa_nome}}",
+    corpo: "{{mensagem_relatorio}}", botaoLabel: "Ver o relatório", botaoVar: "link_documento" },
   // Leva 05/12 (R2): o relatório da atividade ao cliente. O corpo é a MENSAGEM da empresa (Configurações › Envio do
   // relatório), a mesma do WhatsApp, com os campos já preenchidos; aqui ficam o assunto e o botão
   { tipo: "RELATORIO_SERVICO", nome: "Relatório de serviço ao cliente", assunto: "Relatório de serviço — {{empresa_nome}}",

@@ -73,6 +73,21 @@ export interface RetratoPresentes {
    * para quem não estava ou com a atividade ainda aberta
    */
   pessoas: { id: string; nome: string; responsavel: boolean; presente: boolean; horas: number | null }[];
+  /** Só no app: o técnico do aparelho, quando é da atividade (fica sempre marcado) */
+  eu?: string | null;
+}
+
+/**
+ * O app mostra a pergunta AGORA? Uma vez só: nem depois de informado, nem com a resposta ainda na fila do aparelho (a
+ * recusada não conta: o escritório mudou a equipe, por exemplo, e a pergunta volta). Atividade encerrada não pergunta.
+ */
+export function perguntaNoApp(
+  p: RetratoPresentes, atividade: { id: string; status: string },
+  fila: readonly { tipo: string; atividadeId: string; estado: string }[],
+): boolean {
+  if (!p.perguntar || p.informado || p.pessoas.length < 2) return false;
+  if (atividade.status === "CONCLUIDA" || atividade.status === "CANCELADA") return false;
+  return !fila.some((o) => o.tipo === "presentes" && o.atividadeId === atividade.id && o.estado !== "erro");
 }
 
 export const MSG_PRESENTES_DESLIGADO = "A empresa não pergunta quem está junto na atividade (Configurações › Equipe de campo › App do colaborador).";

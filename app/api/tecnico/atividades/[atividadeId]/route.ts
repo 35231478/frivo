@@ -150,6 +150,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   // conversa da OS (ligada na empresa e se ainda aceita mensagem; a chave abre em /api/tecnico/conversas?c=). g2-59:
   // `souEu` diz se a anterior (ou o recado) foi de quem está com o aparelho. P-08: sem anterior na OS, a de outra OS
   // da mesma unidade (90 dias, mesmos equipamentos), se a empresa não desligou
+  const presentes = await presentesDaAtividade(empresaId, atividadeId);
   const continuidade = await continuidadeParaRetrato(empresaId, cartao.osId, atividadeId, { usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId }, { outrasOs: config.anteriorOutrasOs });
   // Frivo IA: o "Antes de começar" (até 3 linhas dos registros do local; módulo desligado ou nada a dizer = null). A
   // linha da última visita aponta para o "Atendimento anterior" quando ele existe (não repete). Falhou: a OS abre sem ele
@@ -229,7 +230,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     // histórico só com Equipamentos › Visualizar; o valor das peças só sem "Esconder valores". Falhou: a OS abre sem ela
     fichas: await fichasParaRetrato(empresaId, atividadeId, execucao.equipamentos.map((q) => q.equipamento.id), config, { permissoes, role }).catch(() => null),
     // A9: "Quem está com você hoje?" (se pergunta, se já informou e as pessoas da atividade), sem sinal também
-    presentes: await presentesDaAtividade(empresaId, atividadeId),
+    presentes: presentes && { ...presentes, eu: presentes.pessoas.find((t) => t.id === escopo.tecnicoId)?.id ?? null },
     geradoEm: new Date().toISOString(),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
