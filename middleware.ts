@@ -101,8 +101,8 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
 
   if (!req.auth && !ehRotaPublica) {
     // App do técnico: a API responde 401 (o app avisa "Entre de novo" e guarda a fila); a página explica o porquê
-    const sem = semSessao(pathname);
-    if (sem.tipo === "api") return NextResponse.json({ erro: MSG_SESSAO_EXPIRADA_API }, { status: 401 });
+    const sem = semSessao(pathname, { metodo: req.method, aceita: req.headers.get("accept") });
+    if (sem.tipo === "api") return NextResponse.json({ erro: sem.mensagem ?? MSG_SESSAO_EXPIRADA_API }, { status: 401 });
     const loginUrl = new URL("/login", req.url);
     loginUrl.searchParams.set("callbackUrl", pathname);
     if (sem.motivo) loginUrl.searchParams.set("motivo", sem.motivo);

@@ -28,5 +28,5 @@ export default async function NovoPmocPage({ searchParams }: { searchParams?: Pr
   const contrato = clienteId && contratoId ? await prisma.contrato.findFirst({ where: { id: contratoId, empresaId: session.user.empresaId }, select: { dataInicio: true, dataFim: true } }) : null;
   const vigencia = contrato ? vigenciaDoRascunho({ dataInicio: dataISO(contrato.dataInicio)!, dataFim: dataISO(contrato.dataFim) }, hojeISO()) : null;
   const daObra = clienteId ? { clienteId, unidadeId: unidadeId ?? "", equipamentoIds: idsDaUrl(sp.equipamentoIds), numero: origemObraDaUrl(sp.origemObra), contratoId: contratoId ?? "", vigencia } : null;
-  return <div className="max-w-5xl mx-auto"><ProtegerSaida><PmocEditor config={config} daObra={daObra} /></ProtegerSaida></div>;
+  return <div ><ProtegerSaida><PmocEditor config={config} daObra={daObra} /></ProtegerSaida></div>;
 }

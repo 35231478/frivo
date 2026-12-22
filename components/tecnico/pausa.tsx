@@ -18,6 +18,7 @@ import { CampoRecado } from "@/components/tecnico/continuidade";
 import { opsDoRecado } from "@/lib/tecnico/continuidade";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { useLiberarParaIniciar } from "@/components/tecnico/simultaneas";
+import { useTecnico } from "@/components/tecnico/contexto";
 import { MOTIVOS_PADRAO, OBSERVACAO_MAX, duracaoCurta, problemaDaPausa, type MotivoPausaTela } from "@/lib/pausas/regras";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
@@ -65,11 +66,18 @@ export function useRetomar(x: ExecucaoTela, registrar: Registrar) {
  * A faixa da atividade pausada: motivo, há quanto tempo, Retomar (e, impedimento, encerrar como não concluída).
  * Na OS o "Retomar" é o botão principal do rodapé (`semRetomar`); no equipamento ele fica na faixa.
  */
+/** Quem está no app pode gravar a execução? Fora do ProvedorTecnico (peças soltas nos testes), pode. */
+function usePodeGravar(): boolean {
+  try { return useTecnico().usuario?.podeGravar !== false; } catch { return true; }
+}
+
 export function FaixaPausa({ x, registrar, semRetomar }: { x: ExecucaoTela; registrar: Registrar; semRetomar?: boolean }) {
   const agora = useMinuto();
   const { retomar, gravando: retomando } = useRetomar(x, registrar);
   const [encerrando, setEncerrando] = useState(false);
   const [perguntando, setPerguntando] = useState(false);
+  // Acesso só de consulta: a pausa aparece, sem Retomar nem Encerrar (o servidor recusaria; varredura do app, 22/12)
+  const podeGravar = usePodeGravar();
   const gravando = retomando || encerrando;
   if (x.naoConcluida) {
     return (
@@ -101,13 +109,13 @@ export function FaixaPausa({ x, registrar, semRetomar }: { x: ExecucaoTela; regi
         {" · "}<span className="font-semibold" data-motivo-pausada>{p.motivo}</span>
       </p>
       {p.observacao && <p className="text-sm text-ink break-words" data-observacao-pausa>{p.observacao}</p>}
-      {!semRetomar && (
+      {!semRetomar && podeGravar && (
         <button type="button" onClick={retomar} disabled={gravando} data-retomar
           className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold inline-flex items-center justify-center gap-2 touch-target disabled:opacity-50">
           <PlayCircle className="w-5 h-5" aria-hidden /> Retomar
         </button>
       )}
-      {p.impedimento && (
+      {p.impedimento && podeGravar && (
         <button type="button" onClick={() => setPerguntando(true)} disabled={gravando} data-encerrar-nao-concluida
           className="w-full rounded-card border border-atrasado/30 bg-white text-atrasado-texto py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target disabled:opacity-50">
           <XCircle className="w-4 h-4" aria-hidden /> {ROTULO_ENCERRAR_SEM_CONCLUIR}

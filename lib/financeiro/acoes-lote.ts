@@ -24,6 +24,7 @@ import { motivoNaoEstornar, motivoTextoInvalido, temBaixaAntiga } from "@/lib/fi
 import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
+import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 
 /** Todas as ações, na ordem dos menus (a do Conta Azul). "agendar" e "desagendar" só existem no pagar */
 export const ACOES_LOTE = ["cobranca", "boletos", "baixar", "emAberto", "agendar", "desagendar", "vencimento", "valor", "conta", "cancelar"] as const;
@@ -349,6 +350,8 @@ export function motivoPedidoInvalido(acao: AcaoLote, dados: {
   if (acao === "baixar") {
     if (!dados.data || !dia.test(dados.data)) return "Informe a data.";
     if (Number.isNaN(new Date(`${dados.data}T00:00:00Z`).getTime())) return "Data inválida.";
+    // D-14: a baixa não tem data futura (a mesma regra do Informar recebimento ou pagamento)
+    if (baixaFutura(dados.data)) return msgBaixaFutura(tipo === "pagar" ? "Data do pagamento" : "Data do recebimento");
   }
   if (acao === "vencimento") {
     const v = dados.vencimento;

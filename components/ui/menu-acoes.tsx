@@ -2,10 +2,10 @@
 
 import { registrarVoltar } from "@/components/ui/camadas";
 import { CAMADA } from "@/lib/ui/camadas";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Loader2, MoreVertical } from "lucide-react";
+import { ChevronDown, Loader2, MoreVertical } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
@@ -13,6 +13,18 @@ import { posicaoFlutuante, type PosicaoFlutuante } from "@/lib/ui/flutuante";
 import { alvoPortal } from "@/lib/ui/portal";
 
 const ALTURA_MENU = 300;
+
+/**
+ * Dentro de uma linha de tabela das listas que seguem o Conta Azul, o menu da linha abre por um botão "Ações ▾" no
+ * lugar do ⋮ (docs/financeiro/auditoria-padrao-ca.md, G4). Quem decide é a lista: embrulha a célula de ações em
+ * `<AcoesComBotao>`. Um menu com `gatilho` próprio não muda. Os cartões do celular seguem com o ⋮.
+ */
+const ContextoAcoesComBotao = createContext(false);
+export function AcoesComBotao({ children }: { children: React.ReactNode }) {
+  return <ContextoAcoesComBotao.Provider value>{children}</ContextoAcoesComBotao.Provider>;
+}
+const GATILHO_ACOES_LINHA = cn("inline-flex items-center gap-1 h-7 px-2.5 rounded-md border border-surface-border bg-white text-xs font-semibold",
+  "text-primary-700 hover:border-primary-300 hover:bg-primary-50 whitespace-nowrap");
 
 /**
  * Menu de ações ⋮ de uma linha: fixo na tela, em portal (nem a tabela com rolagem nem a coluna fixa o
@@ -36,6 +48,9 @@ export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "M
   rotulo?: string;
 }) {
   const [aberto, setAberto] = useState(false);
+  const comBotao = useContext(ContextoAcoesComBotao) && !gatilho;
+  const textoGatilho = comBotao ? <>Ações<ChevronDown className="w-3.5 h-3.5" aria-hidden /></> : gatilho;
+  const classeDoGatilho = comBotao ? GATILHO_ACOES_LINHA : classeGatilho;
   // lib/ui/flutuante dá a posição; perto da borda esquerda (celular) o menu troca o `right` por `left`
   const [pos, setPos] = useState<(Omit<PosicaoFlutuante, "right"> & { right?: number; left?: number }) | null>(null);
   const botao = useRef<HTMLButtonElement>(null);
@@ -78,8 +93,9 @@ export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "M
   return (
     <>
       <button ref={botao} type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto} aria-label={rotulo} title={rotulo}
-        className={gatilho ? classeGatilho : cn("p-1.5 rounded text-ink-muted hover:text-primary-600", ALVO_TOQUE)} data-acao="menu" {...dadosGatilho}>
-        {ocupado ? <Loader2 className="w-4 h-4 animate-spin" /> : gatilho ?? <MoreVertical className="w-4 h-4" />}
+        className={textoGatilho ? classeDoGatilho : cn("p-1.5 rounded text-ink-muted hover:text-primary-600", ALVO_TOQUE)} data-acao="menu" {...dadosGatilho}>
+        {ocupado && !comBotao ? <Loader2 className="w-4 h-4 animate-spin" /> : textoGatilho ?? <MoreVertical className="w-4 h-4" />}
+        {ocupado && comBotao && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />}
       </button>
       {aberto && pos && createPortal(
         <>

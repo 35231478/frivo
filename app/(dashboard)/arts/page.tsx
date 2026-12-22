@@ -22,7 +22,7 @@ export default async function ArtsPage() {
     responsaveisParaArt(u.empresaId),
   ]);
   return (
-    <div className="max-w-4xl" data-pagina-arts>
+    <div  data-pagina-arts>
       <Suspense>
         <ArtsTela clientes={clientes} rts={rts}
           podeCriar={pode(u.permissoes, "clientes", "criar", u.role)} podeEditar={pode(u.permissoes, "clientes", "editar", u.role)} podeExcluir={pode(u.permissoes, "clientes", "excluir", u.role)} />

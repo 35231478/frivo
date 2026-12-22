@@ -27,7 +27,7 @@ export default async function ChecklistVeiculoPage({ searchParams }: { searchPar
   ]);
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div >
       <PageHeader title="Checklist de veículo" dica={AJUDA} backHref={podeVer ? "/veiculos" : "/"} />
       <ChecklistTela veiculos={veiculos} templates={templates} colaboradores={colaboradores} veiculoInicial={veiculoId} abaInicial={aba} />
     </div>

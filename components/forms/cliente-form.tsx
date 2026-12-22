@@ -466,7 +466,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     <ErrosDoFormulario valor={erros}>
     <form ref={erros.ref} onSubmit={salvar} className="min-h-full -m-6 bg-surface-page p-4 sm:p-6" noValidate>
       {isEditing && <NomeNaTrilha id={initialData!.id} nome={initialData!.nomeFantasia || initialData!.nome} />}
-      <div className="max-w-[1600px] mx-auto space-y-5">
+      <div className="space-y-5">
         <CabecalhoCliente
           titulo={nomeExibido}
           subtitulo={isEditing ? subtituloDoCliente(initialData!) : []}
