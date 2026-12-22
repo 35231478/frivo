@@ -189,6 +189,20 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
     expect((await eventos(c.id)).filter((e: any[]) => e[0] === "RECEBIDA")).toHaveLength(1);
   });
 
+  it("caçada FI-1: pela edição o status só vira Recebido ou Cancelado; perda, reabrir, renegociar e parcelar = 400", async () => {
+    const aberta = await conta();
+    const recebida = await conta({ status: "RECEBIDO", valorRecebido: 1234.56, dataRecebimento: new Date("2026-11-18T15:00:00Z") });
+    for (const [c, status] of [[aberta, "PERDA"], [aberta, "PARCELADO"], [aberta, "RENEGOCIADO"], [aberta, "PREVISTO"], [recebida, "A_RECEBER"], [recebida, "ATRASADO"]] as const) {
+      const r = await item("PUT", c.id, { status });
+      expect([status, r.status]).toEqual([status, 400]);
+      expect(r.json.erro).toBe("Para marcar como perda, reabrir, renegociar ou parcelar, use a ação da conta.");
+    }
+    expect((await prisma.contaReceber.findUnique({ where: { id: aberta.id } })).status).toBe("A_RECEBER");
+    expect((await prisma.contaReceber.findUnique({ where: { id: recebida.id } })).status).toBe("RECEBIDO");
+    // o mesmo status (a tela manda o que já está) continua valendo, com a edição junto
+    expect((await item("PUT", aberta.id, { status: "A_RECEBER", descricao: "Manutenção preventiva" })).status).toBe(200);
+  });
+
   it("cancelar: exige motivo; grava data/motivo e o evento; boleto emitido ou recebida = 409", async () => {
     const c = await conta();
     expect((await item("PUT", c.id, { status: "CANCELADO" })).json.erro).toBe("Informe o motivo do cancelamento.");

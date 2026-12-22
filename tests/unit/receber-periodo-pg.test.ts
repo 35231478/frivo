@@ -152,4 +152,18 @@ describe.skipIf(!URL_PG)("Contas a Receber — período e cards (PostgreSQL real
     expect(await linhas("?periodo=todos&cancelados=1")).toBe(10);
     expect(await linhas("?card=VENCIDO")).toBe(1);
   });
+
+  it("caçada FI-2: com o módulo Financeiro desligado, exportar é recusado como a tela", async () => {
+    const { GET } = await import("@/app/api/contas-receber/exportar/route");
+    const { esquecerModulos } = await import("@/lib/modulos/servidor");
+    await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "financeiro", ativo: false } });
+    esquecerModulos("e1");
+    try {
+      const r = await GET(new NextRequest("http://localhost/api/contas-receber/exportar?periodo=todos"));
+      expect(r.status).toBe(403);
+    } finally {
+      await prisma.empresaModulo.deleteMany({ where: { empresaId: "e1", modulo: "financeiro" } });
+      esquecerModulos("e1");
+    }
+  });
 });
