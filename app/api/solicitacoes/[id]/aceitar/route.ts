@@ -3,7 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { fixarLimitesDaOs } from "@/lib/atendimento/prazo-server";
 import { z } from "zod";
+import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { prisma } from "@/lib/prisma";
 import { SOLICITACAO_PENDENTE, ehOrigemSolicitacao } from "@/lib/solicitacoes";
 import { ErroTecnicos, MSG_SEM_EXECUTOR, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
@@ -38,12 +40,14 @@ const schema = z.object({
 export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "editar");
   if (guard.erro) return guard.resposta;
+  const barrado = bloqueioPainelTecnico(guard.session); // a caixa é do escritório: o app do técnico não a usa
+  if (barrado) return barrado;
   const { session } = guard;
   const { id } = await params;
   const empresaId = session.user!.empresaId;
 
   const os = await prisma.ordemServico.findFirst({
-    where: { id, empresaId },
+    where: comEscopo({ id, empresaId }, filtroOrdens(session.user)), // "Ver só os próprios": a mesma lista da gaveta
     select: { id: true, status: true, origem: true, clienteId: true, equipamentoId: true, chamadoNumero: true, numero: true, urgenciaCliente: true, motivoUrgenciaCliente: true },
   });
   if (!os || !ehOrigemSolicitacao(os.origem)) return NextResponse.json({ erro: "Solicitação não encontrada" }, { status: 404 });

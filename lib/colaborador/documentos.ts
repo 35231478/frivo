@@ -71,6 +71,13 @@ export const categoriaValida = (id: string | null | undefined): boolean => !!id 
 export const categoriaVenceNormalmente = (id: string | null | undefined): boolean =>
   !!id && POR_ID.get(id)?.venceNormalmente === true;
 
+/**
+ * A gaveta "Advertência e suspensão": ver, anexar, corrigir e excluir pedem também "Documentos do colaborador ›
+ * disciplinar", como o documento gerado do mesmo assunto.
+ */
+export const CATEGORIA_DISCIPLINAR = "disciplinar";
+export const ehDisciplinar = (doc: { categoria?: string | null }) => (doc.categoria ?? "").trim() === CATEGORIA_DISCIPLINAR;
+
 /** As categorias agrupadas, na ordem da tela — o `<optgroup>` sai daqui. */
 export function categoriasPorGrupo(): { grupo: GrupoCategoria; rotulo: string; itens: CategoriaDoc[] }[] {
   const ordem: GrupoCategoria[] = ["CONTRATO", "PESSOAL", "SMT", "OUTROS"];

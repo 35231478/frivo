@@ -15,7 +15,8 @@ export function Stepper({ passos, atual, rotulo, className, ...dados }: {
   className?: string;
 } & Record<`data-${string}`, string | undefined>) {
   return (
-    <ol {...dados} aria-label={rotulo} className={cn("grid gap-1.5", className)} style={{ gridTemplateColumns: `repeat(${passos.length}, minmax(0, 1fr))` }}>
+    // Cada etapa tem a largura do próprio nome (o que sobra se divide): em seis colunas iguais, "Documentos" saía cortado no celular
+    <ol {...dados} aria-label={rotulo} className={cn("grid gap-1.5", className)} style={{ gridTemplateColumns: `repeat(${passos.length}, minmax(0, auto))` }}>
       {passos.map((p, i) => {
         const feito = i < atual;
         const agora = i === atual;

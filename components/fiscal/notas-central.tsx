@@ -1,5 +1,6 @@
 "use client";
 
+import { MotivoFalha } from "@/components/fiscal/motivo-falha";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -39,15 +40,17 @@ import {
 import type { DadosCentral, DetalheNota, NotaLinha } from "@/lib/nfse/central-server";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { LoteNotas } from "@/components/fiscal/lote-notas";
+import { SituacaoEmissao } from "@/components/fiscal/situacao-emissao";
+import type { SituacaoEmissaoTela } from "@/lib/nfse/situacao-emissao-server";
 
 /**
  * Tela central "Notas fiscais de serviço" (Financeiro › Fiscal): período (mês com ‹ › ou
  * intervalo), busca, situação e ambiente na URL (filtro no servidor); cards do período; a lista
  * (tabela no desktop, cartões no celular) e, por nota, só as ações que funcionam no status dela.
  */
-export function NotasCentralView({ dados }: { dados: DadosCentral }) {
+export function NotasCentralView({ dados, emissao = null }: { dados: DadosCentral; emissao?: SituacaoEmissaoTela | null }) {
   // Seleção da página (realce da linha + painel "Total dos N selecionados")
-  return <SelecaoLinhasProvider idsPagina={dados.notas.map((n) => n.id)}><NotasCentralCorpo dados={dados} /></SelecaoLinhasProvider>;
+  return <SelecaoLinhasProvider idsPagina={dados.notas.map((n) => n.id)}><NotasCentralCorpo dados={dados} emissao={emissao} /></SelecaoLinhasProvider>;
 }
 
 /**
@@ -82,7 +85,7 @@ export function totalDoPeriodo(r: DadosCentral["resumo"]) {
   return { v: centavos / 100, legenda: `${plural(r.aberto.q, "fatura", "faturas")} · ${plural(notas, "nota", "notas")}` };
 }
 
-function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
+function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: SituacaoEmissaoTela | null }) {
   const router = useRouter();
   const { filtros, resumo } = dados;
   // O perfil somente leitura (Contador) não abre as medições: o card Em aberto fica sem o link
@@ -134,6 +137,9 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
         {/* Frente F, item 2: Mais ações com o zip das NFS-e do período (PDF e XML) */}
         <LoteNotas />
       </div>
+
+      {/* Lacunas do Conta Azul (linha 127): a situação da emissão onde as notas saem, com o que falta e o atalho */}
+      {emissao && <SituacaoEmissao s={emissao} />}
 
       {/* Barra enxuta: período (pela data da nota) + busca + "Mais filtros" (painel recolhido) — padrão da casa */}
       <BarraFiltros
@@ -367,10 +373,8 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
               <Ambiente a={n.ambiente} />
             </div>
             {(n.status === "REJEITADO" || n.status === "INTERROMPIDO") && n.motivo && (
-              <div role="alert" className="rounded-lg bg-atrasado-claro text-atrasado-texto px-3 py-2 flex gap-2" data-gaveta-motivo>
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <div><p className="font-semibold">Motivo da rejeição</p><p>{n.motivo}</p></div>
-              </div>
+              <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} dados={{ "data-gaveta-motivo": "" }}
+                titulo={n.status === "INTERROMPIDO" ? "O envio da NFS-e foi interrompido" : "Motivo da rejeição"} />
             )}
 
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] items-start">

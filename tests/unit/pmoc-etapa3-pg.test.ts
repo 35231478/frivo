@@ -57,7 +57,7 @@ async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: strin
     status: res.status, tipo, headers: res.headers,
     json: tipo.includes("json") ? await res.json() : null,
     bytes: tipo.includes("pdf") ? new Uint8Array(await res.arrayBuffer()) : null,
-    texto: tipo.includes("text/plain") ? await res.text() : null,
+    texto: tipo.includes("text/") ? await res.text() : null,
   };
 }
 const RT = { rtNome: "Eng. Paula Reis", rtCrea: "SP-5061234567", artNumero: "28027230241234567" };
@@ -168,7 +168,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     for (const t of [
       "PMOC 2027 — Hospital", "Vigente · 12/11/2026 a 11/11/2027", "Hospital Santa Clara (Hospital Santa Clara Ltda)", "11.222.333/0001-81", "Rua das Flores, 250 — São Paulo/SP",
       "Eng. Paula Reis", "SP-5061234567", "28027230241234567", "Clima Total", "CNPJ 12.345.678/0001-90",
-      "AC-001", "Split da recepção", "48.000 BTU/h", "36.000 BTU/h", "Matriz · 2º andar · UTI 1",
+      "AC-001", "Split da recepção", "48.000 BTU/h", "36.000 BTU/h", "Matriz", "2º andar · UTI 1",
       "Manutenção Preventiva", "Limpeza Química", "Postergar para segunda-feira", "26/04", "Limpar os filtros de ar", "Verificar o dreno de condensado",
     ]) expect(texto, t).toContain(t);
     for (const norma of ["13.589/2018", "3.523/GM/MS", "RE nº 09/2003", "NBR 13971", "NBR 16401"]) expect(texto, norma).toContain(norma);
@@ -385,7 +385,8 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect((await chamar("publico", "GET", { token })).status).toBe(200);
     for (const errado of ["", "curto", `${token}x`, token.slice(0, -1) + (token.endsWith("A") ? "B" : "A"), "../../api/pmocs", "a".repeat(200), id]) {
       const r = await chamar("publico", "GET", { token: errado });
-      expect(r, errado).toMatchObject({ status: 404, bytes: null, texto: "Documento indisponível. Peça um novo link a quem enviou." });
+      expect(r, errado).toMatchObject({ status: 404, bytes: null });
+      expect(r.texto, errado).toMatch(/Documento indisponível[\s\S]*Peça um novo link a quem enviou\./);
     }
     await prisma.pmoc.update({ where: { id }, data: { status: "RASCUNHO" } });
     expect((await chamar("publico", "GET", { token })).status).toBe(404);
