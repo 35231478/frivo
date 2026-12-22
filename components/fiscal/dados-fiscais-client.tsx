@@ -73,7 +73,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
     try {
       const r = await fetch("/api/fiscal/municipio");
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível buscar o município." }); return; }
+      if (!r.ok || !d.codigo) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível buscar o município." }); return; }
       setF((s) => ({ ...s, codigoMunicipio: d.codigo, municipioNome: d.nome, municipioUf: d.uf }));
       setMsg(null);
     } catch { setMsg({ tipo: "erro", texto: "Sem conexão. Tente de novo." }); } finally { setOcupado(null); }

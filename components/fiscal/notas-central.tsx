@@ -118,7 +118,8 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
         <h1 className="page-title">Notas fiscais de serviço</h1>
         <Dica texto="NFS-e emitidas pelo PlugNotas a partir das medições e das OS concluídas." rotulo="Notas fiscais de serviço" lado="direita" />
         {/* Frente F, item 2: Mais ações com o zip das NFS-e do período (PDF e XML) */}
-        <LoteNotas />
+        {/* o zip é do período inteiro: só o período sem nota (sem outro filtro) deixa o item desligado */}
+        <LoteNotas vazio={dados.notas.length === 0 && !filtros.situacao && !filtros.ambiente && !filtros.q} />
       </div>
 
       {/* Barra enxuta: período (pela data da nota) + busca + "Mais filtros" (painel recolhido) — padrão da casa */}

@@ -78,7 +78,7 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
         <Link href="/financeiro/contas-financeiras" className="hover:underline shrink-0">Contas financeiras</Link>
         <span className="text-ink-subtle font-normal shrink-0">/</span>
         <LogoBanco codigoBanco={conta.codigoBanco} banco={conta.bancoNome} semBanco={conta.tipo === "CAIXINHA" ? "Caixinha, sem banco" : "Sem banco"} tamanho="md" />
-        <span className="text-ink-subtle font-normal truncate">{conta.nome}</span>
+        <span className="text-ink-subtle font-normal truncate" title={conta.nome}>{conta.nome}</span>
       </h1>
 
       <div className="card p-4 space-y-4">

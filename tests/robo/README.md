@@ -241,3 +241,7 @@ Para o relatório já gravado refletir uma exceção nova sem rodar a varredura 
 
 - `Cannot read properties of undefined (reading 'waiting')` (Chromium) e `undefined is not an object (evaluating '….waiting')` (WebKit): o registro do PWA lê o service worker que o robô bloqueia. Ele é ignorado.
 - Erros de console e de rede logo depois de uma escrita bloqueada são do próprio robô e são ignorados.
+
+Refazer só algumas telas (para conferir uma correção, sem os cadastros): `node tests/robo/varredura.mjs --modo completo --rotas /financeiro/fiscal,/mapa --relatorio /tmp/robo`.
+
+O robô espera o React montar cada tela antes de marcar os botões: marcar antes muda o HTML e o React acusa uma diferença de hidratação (#418) que seria do robô. A lista do que a ampliação de 22/12 achou e corrigiu está em `docs/varredura/robo/todo-clique.md`.

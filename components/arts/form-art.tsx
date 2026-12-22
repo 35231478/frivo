@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
-import { ROTULO_TIPO_ART, TIPOS_ART, type TipoArt } from "@/lib/arts/art";
+import { ROTULO_TIPO_ART, TIPOS_ART, artSchema, type TipoArt } from "@/lib/arts/art";
 import { nomeComFormacao, registroRt, rtPadrao } from "@/lib/rt/registro";
 
 export interface OpcaoSimples { id: string; nome: string }
@@ -55,7 +55,17 @@ export function FormArt({ inicial, clientes, rts, clienteFixo, onSalvo, onCancel
   }
 
   async function salvar() {
-    setOcupado(true); setErro(""); setErros({});
+    setErro(""); setErros({});
+    // as mesmas regras do servidor, aqui antes do envio: o campo faltando aparece na hora, sem a recusa (400)
+    const conferido = artSchema.safeParse({ clienteId: v.clienteId, numero: v.numero, tipo: v.tipo, responsavelTecnicoId: v.responsavelTecnicoId, registroRt: v.registroRt, inicio: v.inicio, termino: v.termino, valor: v.valor, observacao: v.observacao });
+    if (!conferido.success) {
+      const campos: Record<string, string> = {};
+      for (const i of conferido.error.issues) { const k = String(i.path[0] ?? ""); if (k && !campos[k]) campos[k] = i.message; }
+      setErros(campos);
+      setErro(conferido.error.issues[0]?.message ?? "Confira os campos.");
+      return;
+    }
+    setOcupado(true);
     const f = new FormData();
     for (const k of ["clienteId", "numero", "tipo", "responsavelTecnicoId", "registroRt", "inicio", "termino", "valor", "observacao"] as const) f.set(k, v[k]);
     if (arquivo) f.set("arquivo", arquivo);

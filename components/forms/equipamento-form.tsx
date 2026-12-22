@@ -635,7 +635,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
 
       {/* Abas */}
       <div className="bg-white border border-surface-border rounded-card overflow-hidden">
-        <div className="flex border-b border-surface-border overflow-x-auto">
+        <div className="flex border-b border-surface-border overflow-x-auto" role="tablist" aria-label="Seções do equipamento">
           {abas.filter((a) => !a.oculta).map((a) => {
             const Icone = a.icone;
             const ativa = aba === a.id;
@@ -643,6 +643,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
               <button
                 key={a.id}
                 type="button"
+                role="tab"
+                aria-selected={ativa}
                 onClick={() => setAba(a.id)}
                 className={cn(
                   "flex items-center gap-2 px-4 py-3 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors",

@@ -6,7 +6,7 @@
 //   node tests/robo/varredura.mjs --modo rapido       (o subconjunto do PR: telas principais de cada perfil)
 //
 // Opções: --perfis admin,tecnico  --porta 3399  --dev (next dev em vez do build)  --saida <pasta>  --relatorio <pasta>
-//         --limite-rotas N (para testar o próprio robô)  --sem-servidor (usa ROBO_BASE_URL já no ar; ver README)
+//         --limite-rotas N (para testar o próprio robô)  --rotas /a,/b (só estas, pelo padrão: refazer achados)  --sem-servidor (usa ROBO_BASE_URL já no ar; ver README)
 //         --paralelo N (trilhas ao mesmo tempo; padrão 4 no completo, 2 no rápido)
 //         --prazo M (minutos: passado o prazo, só checa as telas, sem cliques nem links; o relatório sai sempre)
 import fs from "node:fs";
@@ -19,7 +19,7 @@ import { subirServidor } from "./servidor.mjs";
 import { descobrirRotas, resolverDinamicas, caminhoComTokenInexistente, regexDoPadrao } from "./rotas.mjs";
 import { lerTela, monitorar, LINK_PROIBIDO } from "./checagens.mjs";
 import { novoContexto, entrar } from "./navegador.mjs";
-import { explorarTela } from "./explorar.mjs";
+import { explorarTela, esperarHidratacao } from "./explorar.mjs";
 import { exercitarCadastro } from "./formularios.mjs";
 import { PERFIS, SENHA_DEMO } from "./perfis.mjs";
 import { montarRelatorio } from "./relatorio.mjs";
@@ -39,6 +39,7 @@ function opcoes(argv) {
     else if (a === "--sem-servidor") o.semServidor = true;
     else if (a === "--perfis") o.perfis = v().split(",");
     else if (a === "--limite-rotas") o.limiteRotas = Number(v());
+    else if (a === "--rotas") o.rotas = v().split(",");
     else if (a === "--prazo") o.prazo = Number(v());
     else if (a === "--paralelo") o.paralelo = Number(v());
     else if (a === "--saida") o.saida = path.resolve(v());
@@ -135,6 +136,7 @@ async function main() {
       if (perfil.tokensInexistentes && o.modo === "completo") {
         fila.push(...doPerfil.filter((r) => r.dinamica && /\[(token|codigo)\]/.test(r.padrao)).map((r) => caminhoComTokenInexistente(r.padrao)));
       }
+      if (o.rotas) fila = o.rotas.filter((c) => doPerfil.some((r) => r.padrao === padraoDe(c)));
       fila = fila.slice(0, o.limiteRotas);
       const estado = { perfil, resumo, storageState, doPerfil, fila, linksChecados: new Map(), linksPorPadrao: new Map(), moldura: { "1440": new Set(), "390": new Set() }, feitas: { "1440": new Set(), "390": new Set() } };
       porPerfil.set(perfil.id, estado);
@@ -146,7 +148,7 @@ async function main() {
         fila.forEach((c) => fatias[modulos.indexOf(c.split("/")[1]) % fatias.length].push(c));
         fatias.forEach((f, i) => trilhas.push({ estado, tela, fila: f, nome: `${perfil.id} ${tela}${fatias.length > 1 ? ` (${i + 1}/${fatias.length})` : ""}` }));
       }
-      if (perfil.cadastros && cfg.cadastros) trilhas.push({ estado, tela: "1440", cadastros: true, fila: [], nome: `${perfil.id} cadastros` });
+      if (perfil.cadastros && cfg.cadastros && !o.rotas) trilhas.push({ estado, tela: "1440", cadastros: true, fila: [], nome: `${perfil.id} cadastros` });
     }
     // as telas largas primeiro: são elas que acham os registros que as trilhas de 390 também abrem
     trilhas.sort((a, b) => (a.tela === "1440" ? 0 : 1) - (b.tela === "1440" ? 0 : 1));
@@ -203,6 +205,7 @@ async function main() {
           }
           telasAbertas++;
           resumo.telas[tela] = (resumo.telas[tela] ?? 0) + 1;
+          if (!resp?.erro) await esperarHidratacao(page);
           await page.waitForTimeout(700);
           const registrar = async (lista, comPrint = true) => {
             if (!lista.length) return;

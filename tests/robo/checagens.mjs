@@ -114,7 +114,8 @@ export function lerTela() {
   let cortado = null;
   // Com um painel ou modal aberto por cima (as subtelas de Configurações e Equipes abrem assim), o título que
   // vale é o do painel: o da tela de baixo fica coberto pelo fundo escuro de propósito
-  const camadas = [...document.querySelectorAll("[role=dialog], [aria-modal=true], div.fixed.inset-0")].filter((c) => visivel(c) && c.querySelector("h1, h2"));
+  // (a gaveta com o título em outro elemento também é camada: a tela de baixo fica coberta de propósito)
+  const camadas = [...document.querySelectorAll("[role=dialog], [aria-modal=true], div.fixed.inset-0")].filter((c) => visivel(c) && (c.querySelector("h1, h2") || c.matches("[role=dialog], [aria-modal=true]") || c.querySelector("[role=dialog], [aria-modal=true]")));
   const raiz = camadas.at(-1) ?? document;
   const titulo = [...raiz.querySelectorAll(raiz === document ? "main h1, h1, main h2" : "h1, h2")].find(visivel);
   if (titulo) {

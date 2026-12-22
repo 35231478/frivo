@@ -105,8 +105,8 @@ describe("robô: todo clique (perfis, larguras e o que fica de fora)", () => {
     const rapido = new Set(escritorio.flatMap((p) => p!.telasDeCliqueRapido ?? p!.telasDeClique));
     expect([...rapido].sort()).toEqual(["1440", "390"]);
     // o financeiro e o supervisor clicam em tudo o que alcançam (o resto cai em /sem-permissao)
-    expect(PERFIS.find((p) => p.id === "financeiro")!.explorar("/clientes")).toBe(true);
-    expect(PERFIS.find((p) => p.id === "supervisor")!.explorar("/ordens")).toBe(true);
+    expect((PERFIS.find((p) => p.id === "financeiro")!.explorar as (r: string) => boolean)("/clientes")).toBe(true);
+    expect((PERFIS.find((p) => p.id === "supervisor")!.explorar as (r: string) => boolean)("/ordens")).toBe(true);
   });
 
   it("envio para fora, boleto e nota não são clicados; o resto é", () => {

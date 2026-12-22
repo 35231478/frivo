@@ -42,14 +42,19 @@ export function marcarClicaveis({ seletor, escopo, inicio }) {
   const saida = [];
   const contagem = {};
   let n = inicio;
+  // só o que o React já montou (hidratou): marcar antes muda o HTML que o servidor mandou e o React acusa a diferença
+  // (#418), um achado que seria do robô e não do sistema. O resto entra na próxima marcação.
+  const hidratado = (el) => Object.keys(el).some((k) => k.startsWith("__reactFiber$"));
   for (const el of document.querySelectorAll(seletor)) {
     if (el.matches(":disabled, [aria-disabled=true]") || !visivel(el)) continue;
+    if (!hidratado(el)) continue;
     // ícone de ajuda: o efeito é o balão de dica no passar do mouse, não o clique
     const dica = el.getAttribute("aria-describedby");
     if (el.matches("[data-dica]") || (dica && document.getElementById(dica)?.getAttribute("role") === "tooltip")) continue;
     if (el.closest("[data-robo-ignorar]")) continue;
     // o que já está ativo (a aba aberta, o item do menu da tela atual) e as alças de arrastar não têm o que fazer no clique
-    if (el.matches("[aria-current]:not([aria-current=false]), [aria-selected=true], [role=tab][data-state=active]")) continue;
+    // (a opção já escolhida de um grupo: a aba, a vista "Lista", o filtro "Todas", a opção marcada)
+    if (el.matches("[aria-current]:not([aria-current=false]), [aria-selected=true], [aria-pressed=true], [role=radio][aria-checked=true], [role=tab][data-state=active]")) continue;
     if (getComputedStyle(el).cursor === "grab") continue;
     // tabela: só a primeira linha de dados (as outras repetem os mesmos botões, cada um com o nome do registro)
     const linha = el.closest("tbody tr, [role=row]");
@@ -72,6 +77,17 @@ export function marcarClicaveis({ seletor, escopo, inicio }) {
   return { lista: saida, proximo: n };
 }
 
+/**
+ * Espera o React montar a tela (hidratação): o primeiro elemento do conteúdo ganha a ligação do React. Teto de 10 s;
+ * a tela que nunca monta segue assim mesmo (os botões dela ficam de fora da marcação).
+ */
+export async function esperarHidratacao(page, tetoMs = 10_000) {
+  await page.waitForFunction(() => {
+    const el = document.querySelector("main") ?? document.body?.firstElementChild;
+    return document.readyState === "complete" && !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$"));
+  }, null, { timeout: tetoMs, polling: 100 }).catch(() => {});
+}
+
 /** Roda no navegador: a "foto" do estado, para comparar antes e depois do clique. */
 function estadoDaTela(alvo) {
   const camadas = document.querySelectorAll("[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [role=tooltip], dialog[open], [data-radix-popper-content-wrapper], [data-sonner-toast], [role=status]:not(:empty)").length;
@@ -87,6 +103,15 @@ function estadoDaTela(alvo) {
     foco: ativo && ativo !== document.body && ativo !== el && !(el && el.contains(ativo)) ? (ativo.tagName + (ativo.getAttribute("name") ?? "")) : "",
     rolagem: Math.round(window.scrollY) + Math.round(document.querySelector("main")?.scrollTop ?? 0),
     validacaoNativa: !!(el && el.form && (el.type === "submit" || el.getAttribute("type") === "submit") && !el.form.checkValidity()),
+    // o próprio botão mudou (marcou, desligou, trocou o texto ou sumiu) ou um campo mudou de valor (o valor de um
+    // campo controlado não aparece no DOM): efeitos que a contagem de mudanças perde numa tela com ruído de fundo
+    alvo: el ? [el.className, el.disabled, ...["aria-pressed", "aria-checked", "aria-expanded", "aria-selected", "data-state"].map((a) => el.getAttribute(a)), el.innerText].join("|") : "(sumiu)",
+    campos: [...document.querySelectorAll("input, textarea, select")].reduce((acc, c) => {
+      const v = c.type === "checkbox" || c.type === "radio" ? (c.checked ? "1" : "0") : String(c.value ?? "");
+      let h = acc;
+      for (let i = 0; i < v.length; i++) h = (h * 31 + v.charCodeAt(i)) | 0;
+      return (h * 31 + 7) | 0;
+    }, 17),
   };
 }
 
@@ -135,7 +160,8 @@ async function desfazer(page, urlDaRota) {
   const fim = await page.evaluate(estadoDaTela, null).catch(() => null);
   if (!fim || fim.dialogoAberto || new URL(fim.url).pathname + new URL(fim.url).search !== new URL(urlDaRota).pathname + new URL(urlDaRota).search) {
     await page.goto(urlDaRota, { waitUntil: "load", timeout: 45_000 }).catch(() => {});
-    await page.waitForTimeout(400);
+    await esperarHidratacao(page);
+    await page.waitForTimeout(200);
     return "recarregou";
   }
   return "ok";
@@ -197,6 +223,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
   page.on("filechooser", aoArquivo);
   const resultado = { cliques: 0, semAcao: [], naoFecha: [], navegou: new Set(), naoClicaveis: 0, foraPorRegra: 0 };
   try {
+    await esperarHidratacao(page);
     await page.evaluate(SCRIPT_ACOES);
     const ruido = await medirRuido(page);
     let proximo = 1;
@@ -260,6 +287,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
         urlMudou || mudouDom || antes.validacaoNativa ||
         monitor.estado.requisicoes > req0 || monitor.estado.abortadas > ab0 ||
         (depois && (depois.camadas !== antes.camadas || depois.acoes > antes.acoes || depois.foco !== antes.foco || depois.rolagem !== antes.rolagem)) ||
+        (depois && (depois.alvo !== antes.alvo || depois.campos !== antes.campos)) ||
         sinais.janela > s0.janela || sinais.dialogoNativo > s0.dialogoNativo || sinais.download > s0.download || sinais.arquivo > s0.arquivo;
       if (!efeito) {
         const item = { nome: c.nome || "(sem nome)", papel: c.papel, alvo };
@@ -289,7 +317,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
           // fechar o menu é o mínimo que um item faz: conta como efeito só se aconteceu mais alguma coisa
           // (o menu que continua aberto e mudou — uma caixa marcada — também é efeito)
           const ef2 = !d2 || d2.url !== a2.url || monitor.estado.requisicoes > r2 || monitor.estado.abortadas > b2 ||
-            d2.dialogoAberto || d2.acoes > a2.acoes || d2.rolagem !== a2.rolagem ||
+            d2.dialogoAberto || d2.acoes > a2.acoes || d2.rolagem !== a2.rolagem || d2.campos !== a2.campos ||
             sinais.janela > t2.janela || sinais.dialogoNativo > t2.dialogoNativo || sinais.download > t2.download || sinais.arquivo > t2.arquivo ||
             (d2.menuAberto && d2.mut - a2.mut > (ruido > 0 ? ruido * 3 + 5 : 0)) ||
             (d2.mut - a2.mut > (ruido > 0 ? ruido * 3 + 5 : 0) + 40);
