@@ -1191,6 +1191,11 @@ model IntegracaoBancaria {
   webhookRegistradoEm DateTime? @map("webhook_registrado_em")
   /// Carteira 109: o próximo nosso número da empresa (crescente, nunca repete; sobe sob trava na emissão)
   nossoNumeroProximo  BigInt    @default(1) @map("nosso_numero_proximo")
+  /// Itaú: Pix no boleto (API Pix Bolecode, ativada pelo gerente) e a chave Pix da empresa que vai no QR
+  pixNoBoleto         Boolean   @default(false) @map("pix_no_boleto")
+  pixChave            String?   @map("pix_chave") @db.VarChar(77)
+  /// Itaú: quando o certificado foi pedido pelo Frivo com o token temporário (sem ele: enviado à mão)
+  certificadoPedidoEm DateTime? @map("certificado_pedido_em")
   ultimoAvisoEm       DateTime? @map("ultimo_aviso_em")
   ultimoAvisoTexto    String?   @map("ultimo_aviso_texto")
   ultimoErro          String?   @map("ultimo_erro") @db.Text

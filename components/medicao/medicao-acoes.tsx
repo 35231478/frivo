@@ -118,7 +118,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
 
   /** Emite no banco o boleto de cada cobrança em aberto da fatura (e o e-mail ao cliente, como na conta a receber) */
   async function emitirBoleto() {
-    if (!(await confirmar({ mensagem: "Emitir no Banco Inter o boleto das cobranças em aberto desta fatura? O cliente recebe por e-mail.", confirmarTexto: "Emitir boleto", cancelarTexto: "Voltar" }))) return;
+    if (!(await confirmar({ mensagem: "Emitir no banco ligado (Inter ou Itaú) o boleto das cobranças em aberto desta fatura? O cliente recebe por e-mail.", confirmarTexto: "Emitir boleto", cancelarTexto: "Voltar" }))) return;
     setCarregando("EMITIR_BOLETO");
     setFeedback(null);
     try {

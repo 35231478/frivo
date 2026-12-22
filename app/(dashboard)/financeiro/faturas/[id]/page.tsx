@@ -1,5 +1,6 @@
 import { MateriaisCampoMedicao } from "@/components/medicao/materiais-campo-medicao";
 import { aConferirDoContrato, materiaisDaMedicao } from "@/lib/contratos/materiais-campo-server";
+import { adaptadorItau } from "@/lib/bancos/itau";
 import type { Metadata } from "next";
 import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
 import { notFound, redirect } from "next/navigation";
@@ -111,7 +112,9 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     ? { total: faturamento.total, faturado: faturamento.faturado, saldo: faturamento.saldo, faturas: faturamento.faturas }
     : null;
 
-  const emiteBoleto = !!integracaoInter?.ativo && pode(u.permissoes, "financeiro", "contasReceber", u.role);
+  // Boleto: o Inter (como sempre) ou o Itaú ligado
+  const bancoBoletoLigado = !!integracaoInter?.ativo || await adaptadorItau.ativo(empresaId);
+  const emiteBoleto = bancoBoletoLigado && pode(u.permissoes, "financeiro", "contasReceber", u.role);
   const proximo = proximoPasso({
     status: medicao.status, emiteNota, emiteBoleto,
     notaEmAndamento: medicao.notasFiscais.some((n) => aguardandoResposta(n.status)),
@@ -170,7 +173,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           status={medicao.status}
           avulsa={medicao.avulsa}
           motivoNaoExcluir={motivoNaoExcluir}
-          bancoAtivo={!!integracaoInter?.ativo}
+          bancoAtivo={bancoBoletoLigado}
           formaSugerida={formaSugerida}
           proximo={proximo?.chave ?? null}
           emiteNota={emiteNota}
