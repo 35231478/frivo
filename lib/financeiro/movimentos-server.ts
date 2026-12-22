@@ -37,24 +37,30 @@ export const FORNECEDOR_DA_CONTA = {
 export const CLASSIFICACAO_RECEBER = { categoriaId: true, categoria: true, centroCustoId: true, ...SELECT_SERIE_RECEBER } as const;
 
 /** As fontes do dinheiro que se mexeu no período, só da empresa (o filtro fino do dia é o das regras puras) */
-export async function fontesDoRealizado(empresaId: string, periodo: PeriodoDias, db: Db = prisma): Promise<FontesRealizado> {
+export async function fontesDoRealizado(
+  empresaId: string, periodo: PeriodoDias, db: Db = prisma,
+  /** Só os movimentos desta conta (C6, a fatura do cartão): a recebida antiga não tem conta e fica fora */
+  opcoes: { contaBancariaId?: string } = {},
+): Promise<FontesRealizado> {
   const naFaixa = faixaDaColuna(periodo);
+  const conta = opcoes.contaBancariaId;
+  const daConta = conta ? { contaBancariaId: conta } : {};
   const [recebimentos, antigas, pagamentos, transferencias] = await Promise.all([
     db.contaReceberRecebimento.findMany({
       // Estornado não entrou; conta cancelada ou excluída fica fora
-      where: { empresaId, estornadoEm: null, contaReceber: { empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, ...naFaixa("data") },
+      where: { empresaId, estornadoEm: null, contaReceber: { empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, ...naFaixa("data"), ...daConta },
       select: {
         id: true, valor: true, jurosMulta: true, desconto: true, tarifa: true, data: true, estornadoEm: true, contaBancariaId: true,
         contaReceber: { select: { id: true, numero: true, descricao: true, valor: true, status: true, excluidaEm: true, ...CLASSIFICACAO_RECEBER, cliente: { select: { nome: true, nomeFantasia: true } } } },
       },
     }),
     // A recebida antiga (antes dos recebimentos): a mesma regra do "Recebido no mês" do painel (recebidoNoPeriodo)
-    db.contaReceber.findMany({
+    conta ? Promise.resolve([]) : db.contaReceber.findMany({
       where: { empresaId, status: "RECEBIDO", valorRecebido: 0, excluidaEm: null, dataRecebimento: { not: null }, ...naFaixa("dataRecebimento") },
       select: { id: true, numero: true, descricao: true, valor: true, status: true, valorRecebido: true, dataRecebimento: true, excluidaEm: true, ...CLASSIFICACAO_RECEBER, cliente: { select: { nome: true, nomeFantasia: true } } },
     }),
     db.pagamentoContaPagar.findMany({
-      where: { ...PAGAMENTO_VALENDO, contaPagar: { empresaId, status: { not: "CANCELADO" } }, ...naFaixa("dataPagamento") },
+      where: { ...PAGAMENTO_VALENDO, contaPagar: { empresaId, status: { not: "CANCELADO" } }, ...naFaixa("dataPagamento"), ...daConta },
       select: {
         id: true, valor: true, dataPagamento: true, estornadoEm: true, contaBancariaId: true,
         contaPagar: { select: { id: true, numero: true, descricao: true, valorTotal: true, status: true, categoriaId: true, centroCustoId: true, ...FORNECEDOR_DA_CONTA } },
@@ -62,7 +68,7 @@ export async function fontesDoRealizado(empresaId: string, periodo: PeriodoDias,
     }),
     // Transferência excluída sai de todas as somas
     db.transferenciaConta.findMany({
-      where: { empresaId, excluidaEm: null, ...naFaixa("data") },
+      where: { empresaId, excluidaEm: null, ...naFaixa("data"), ...(conta ? { AND: [{ OR: [{ contaOrigemId: conta }, { contaDestinoId: conta }] }] } : {}) },
       select: {
         id: true, valor: true, data: true, descricao: true, excluidaEm: true, contaOrigemId: true, contaDestinoId: true,
         contaOrigem: { select: { nome: true } }, contaDestino: { select: { nome: true } },
