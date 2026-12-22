@@ -91,19 +91,27 @@ No painel "Montar equipes" (Equipes) o robô ainda marca itens da lista interna 
 | Com o aparelho deitado (844 px) o título cortava ("Contas a…") ou sumia, e "Imprimir" passava da tela | Contas a pagar e Contas a receber | `components/financeiro/contas-pagar-view.tsx` e `contas-receber-view.tsx`: abaixo do lg o título fica inteiro e os botões descem para a linha de baixo; no computador, igual | `tests/unit/app-gestor-celular-2.test.ts` |
 | "Faturar o mês" não aparecia no celular (só do md para cima e fora do Mais opções) | Contas a receber | o item entra no Mais opções do celular, com a mesma permissão do botão | idem; `tests/unit/lista-receber-ui.test.ts` |
 | A coluna Descrição (260 px, sem quebrar linha) tomava a tela e os meses ficavam fora | DRE e Visão de caixa | `components/financeiro/dre-view.tsx`: abaixo do sm a coluna fica estreita e quebra linha, como no DRE por centro de custo | `tests/unit/app-gestor-celular-2.test.ts` |
-| Com a internet lenta o botão só desligava e girava o ícone; não dizia que estava salvando | botões de salvar (Salvar, Cadastrar, Criar, Registrar) | `components/ui/button.tsx`: abaixo do lg, "Salvando…" no lugar do rótulo enquanto espera, e `aria-busy`; outras ações e o computador, iguais | `tests/unit/botao-salvando.test.ts` |
+| Com a internet lenta o botão só desligava e girava o ícone; não dizia que estava salvando | botão principal de salvar (Salvar, Cadastrar, Criar, Registrar) | `components/ui/button.tsx`: abaixo do lg, "Salvando…" no lugar do rótulo enquanto espera, e `aria-busy`; o secundário ao lado, as outras ações e o computador, iguais | `tests/unit/botao-salvando.test.ts` |
 | A área de toque do ⓘ (44 px) era cortada pela faixa que rola: 9 de 16 pontos de toque caíam no botão | faixa de totais (Contas a pagar e a receber, Extrato, Competência) | `app/globals.css`: no celular a área desce para dentro do card; o ícone fica no mesmo lugar | `tests/unit/app-gestor-celular-2.test.ts` |
+| A tabela de cada cliente passava da largura e o card cortava a coluna Valor; o rodapé deixava o "Gerar faturas" fora da tela | Faturar o mês | `components/financeiro/faturar-mes-view.tsx`: abaixo do md o tipo vai para baixo do título, os valores sem largura fixa, e o rodapé quebra linha com o Gerar faturas na largura toda | `tests/unit/app-gestor-celular-2.test.ts` |
 
 ## Pendente
 
 | Problema | Onde | Motivo de ficar para depois |
 |---|---|---|
 | Leitor de QR (folha que sobe) sem a área segura | Nova OS › equipamento, execução da atividade | o componente é usado sobretudo pelo app do técnico (outra sessão) |
-| Tabela larga no celular (rola para o lado dentro do quadro) | relatórios DRE, DRE por centro de custo, visão de caixa, baixas, relação de contas; itens do contrato | tabela por mês é larga por natureza; virar cartão é mudança de tela, não de componente |
+| Relação de contas: a primeira coluna não fica presa ao rolar para o lado | Relatórios › Relação de contas a receber/pagar | o arquivo está no PR #1306 (outra sessão) |
+| Itens da fatura: Unitário e Total só aparecem rolando para o lado | detalhe da fatura | o arquivo (`medicao-documento.tsx`) está no PR #1325 |
+| "Voltar à OS" e "Imprimir / PDF" sob o relógio | relatório da OS (`/ordens/[id]/relatorio`) | a barra está no PR #1312 e a página no PR #1325 |
+| Erro de hidratação (React #418) intermitente no Android, cada vez numa tela (Painel, ART, Custo de pessoal, conta financeira) | várias | não se repete ao abrir a tela de novo, nem no fuso de São Paulo, UTC ou Tóquio; falta pegar a mensagem completa no servidor de desenvolvimento |
 
-Conferido no aparelho depois da correção e retirado da lista: as telas de configurações abrem na gaveta comum e o Salvar fica acima da barra de início; o painel "Montar equipes" rola inteiro com o topo e o rodapé à vista; a ajuda do Horário comercial abre abaixo do relógio; o erro de hidratação não se repetiu (Chrome no fuso de São Paulo e em UTC); o salvar lento mostra o botão desligado com o ícone girando (o robô procurava o texto).
+Conferido no aparelho depois da correção e retirado da lista: as telas de configurações abrem na gaveta comum e o Salvar fica acima da barra de início; o painel "Montar equipes" rola inteiro com o topo e o rodapé à vista; a ajuda do Horário comercial abre abaixo do relógio; Equipes, Desempenho, Portal do cliente e Retornos mostram o fim inteiro, com o Salvar acima da barra de início (o robô marcava itens de listas internas).
 
-Falsos positivos do robô, conferidos: os ícones de ajuda (ⓘ, componente `Dica`) desenham 18 px, mas já têm área de toque invisível de 44 px em volta; o "fora da tela" nos Filtros de Orçamentos é um item da lista interna do filtro, escondido pela rolagem dela.
+Tabelas largas conferidas no aparelho: DRE por centro de custo, Baixas, Posição de contas, Situação dos contratos e dos orçamentos, Análise por centro e Categorias por mês rolam para o lado com a primeira coluna presa (dá para ler de quem é cada linha); ficam assim.
+
+Falsos positivos do robô, conferidos: os ícones de ajuda (ⓘ, componente `Dica`) desenham 18 px, mas têm área de toque invisível de 44 px em volta (medida ponto a ponto em 8 telas: só a da faixa de totais era cortada, corrigida acima); o "fora da tela" nos Filtros de Orçamentos é um item da lista interna do filtro, escondido pela rolagem dela.
+
+Correções no robô nesta rodada: no Android a área segura do topo é 0 (o app instalado começa abaixo da barra de status; antes ele acusava o topo inteiro); relógio e barra de início contam só a parte visível do elemento (itens de listas internas que a rolagem esconde não contam); campo dentro de seção recolhida não conta (o "dd/mm/aaaa" de Novo equipamento).
 
 Ruído do robô (não é defeito): no WebKit, "Fetch API cannot load … due to access control checks" e "Failed to fetch RSC payload" são pré-carregamentos cancelados pela própria navegação do robô.
 
