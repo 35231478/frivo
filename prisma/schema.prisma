@@ -1302,6 +1302,10 @@ model Usuario {
   totpUltimoPasso Int?      @map("totp_ultimo_passo")
   /// Códigos de recuperação ainda não usados (SHA-256 de cada um); cada código entra uma vez
   totpRecuperacao String[]  @default([]) @map("totp_recuperacao")
+  /// O administrador zerou o 2FA (perdeu o celular): quando e quem (o id do usuário que zerou). O registro fica depois
+  /// que a pessoa liga de novo; a próxima vez que zerarem, sobrescreve
+  doisFatoresZeradoEm    DateTime? @map("dois_fatores_zerado_em")
+  doisFatoresZeradoPorId String?   @map("dois_fatores_zerado_por_id")
   criadoEm        DateTime  @default(now()) @map("criado_em")
   atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
 
@@ -7011,6 +7015,8 @@ model PerfilAcesso {
   ativo         Boolean          @default(true)
   padraoSistema Boolean          @default(false) @map("padrao_sistema")
   permissoes    Json
+  /// Quem tem este perfil só usa o sistema com a verificação em duas etapas ligada (lib/acesso/dois-fatores-obrigatorio)
+  exigirDoisFatores Boolean      @default(false) @map("exigir_dois_fatores")
   criadoEm      DateTime         @default(now()) @map("criado_em")
   atualizadoEm  DateTime         @updatedAt @map("atualizado_em")
 

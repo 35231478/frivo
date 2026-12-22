@@ -16,6 +16,7 @@ import { tecnicoDoUsuario } from "@/lib/tecnico/escopo";
 import { loginDoAppSemColaborador } from "@/lib/acesso/colaborador-da-sessao";
 import { aoSair, encerrarSessaoDoUsuario } from "@/lib/acesso/sair";
 import { conferirSegundoFator, exigeSegundoFator } from "@/lib/acesso/dois-fatores";
+import { precisaAtivarDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
 
 /**
  * Verificação em duas etapas (lib/acesso/dois-fatores): a senha está certa e falta o código do aplicativo. O formulário
@@ -73,7 +74,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           where: { email, ativo: true },
           include: {
             empresa: { select: { id: true, nomeFantasia: true, plano: true, ativo: true } },
-            perfilAcesso: { select: { nome: true, permissoes: true, ativo: true, tipo: true } },
+            perfilAcesso: { select: { nome: true, permissoes: true, ativo: true, tipo: true, exigirDoisFatores: true } },
           },
         });
 
@@ -126,6 +127,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           sessaoAtiva,
           // Senha definida por outra pessoa (1º admin, acesso ao app): só a tela de troca abre até trocar
           trocarSenha: usuario.trocarSenha === true,
+          // O perfil exige a verificação em duas etapas e ela não está ligada: só a tela de ativação abre até ligar
+          ativarDoisFatores: precisaAtivarDoisFatores(usuario),
           // Perfil somente leitura (o Contador): o middleware recusa as gravações (lib/acesso/somente-leitura)
           somenteLeitura: acessoAtual(usuario).somenteLeitura,
         };

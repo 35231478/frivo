@@ -197,7 +197,7 @@ function ContasReceberCorpo({
   // tabela — "Renegociar" (quem tem Financeiro › Perdas) e "Ações em lote" (quem pode cobrar)
   const podeRenegociar = pode("financeiro", "perdas");
   const podeLote = podeCobrar;
-  const { selecionados, limpar } = useSelecaoLinhas();
+  const { selecionados, limpar , ativa: comSelecao } = useSelecaoLinhas();
   const [renegociando, setRenegociando] = useState(false);
   const selecionadas = useMemo(() => contas.filter((c) => selecionados.has(c.id)), [contas, selecionados]);
   const listaEscolhidas = podeRenegociar ? selecionadas : [];
@@ -468,10 +468,11 @@ function ContasReceberCorpo({
             <TabelaPro
               tela={TELA_TABELA_RECEBER}
               preferenciaAntiga={{ tela: TELA_TABELA_RECEBER_ANTIGA, migrar: migrarPreferenciaReceber }}
-              barra={barraSelecao()}
+              barra={comSelecao ? barraSelecao() : null}
               ordenacao={{ ativa: ordemAtiva, dir: dirAtiva, onOrdenar: ordenar }}
               colunas={[
-                { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro,
+                // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
+                ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro] : []),
                 { id: "vencimento", titulo: "Vencimento", largura: 132, ordenar: "vencimento" },
                 { id: "recebimento", titulo: "Recebimento", largura: 140, ordenar: "recebimento" },
                 { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160 },
@@ -546,7 +547,7 @@ function ContasReceberCorpo({
             const origem = origemComLink(c);
             return (
               <li key={c.id} className={cn("flex items-start gap-3 px-4 py-3", sv.linhaVermelha && "bg-atrasado-claro", selecionados.has(c.id) && "bg-primary-50")} data-cartao-conta={c.id} data-selecionada={selecionados.has(c.id) ? "" : undefined}>
-                <div className="pt-1 w-4 shrink-0">{caixa(c)}</div>
+                {comSelecao && <div className="pt-1 w-4 shrink-0">{caixa(c)}</div>}
                 <button type="button" onClick={() => abrirDetalhe(c.id)} className="flex-1 min-w-0 text-left" aria-label={`Ver detalhes de ${c.numero}`}>
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-medium text-ink truncate">{c.clienteNome}</p>

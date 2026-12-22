@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { CABECALHO_CAMINHO, destinoSemSessao } from "@/lib/acesso/sem-sessao-pagina";
+import { ROTA_ATIVAR_DOIS_FATORES, ativacaoPendente } from "@/lib/acesso/dois-fatores-obrigatorio";
 
 /**
  * A sessão do escritório numa PÁGINA (Server Component) ou server action do painel: sem sessão (ou sem usuário),
@@ -17,6 +18,9 @@ import { CABECALHO_CAMINHO, destinoSemSessao } from "@/lib/acesso/sem-sessao-pag
 export async function exigirSessao(): Promise<Session> {
   const session = await auth();
   if (!session?.user) redirect(destinoSemSessao(await caminhoPedido()));
+  // O perfil passou a exigir a verificação em duas etapas e ela não está ligada: a tela de ativação, já nesta página
+  // (o cookie, que o middleware lê, é regravado lá)
+  if (ativacaoPendente(session.user)) redirect(ROTA_ATIVAR_DOIS_FATORES);
   return session;
 }
 
