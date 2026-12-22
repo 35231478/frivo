@@ -73,6 +73,8 @@ describe.skipIf(!URL_PG)("quanto custa cada empresa (PostgreSQL real)", () => {
       ia("eA", "quem ta me devendo?", DEZ(3), 1_000_000),
       ia("eA", "[os] resumo IA — OS-1", DEZ(4), 1_000_000),
       ia("eA", "[contas a pagar] ler documento — foto", DEZ(5), 500_000),
+      // A leitura do edital (Licitações): item próprio, fora da Frivo IA
+      { ...ia("eA", "Leitura do edital PE 12/2026", DEZ(8), 200_000), origem: "licitacao-edital" },
       ia("eA", "pergunta de novembro", new Date("2026-11-30T12:00:00Z"), 9_000_000),
       // 1/12 às 01:00 UTC ainda é 30/11 em Brasília
       ia("eA", "virada do mês", new Date("2026-12-01T01:00:00Z"), 9_000_000),
@@ -115,6 +117,8 @@ describe.skipIf(!URL_PG)("quanto custa cada empresa (PostgreSQL real)", () => {
     // Leitura = "Ler documento" (ia_uso) + foto do cadastro (uso_servicos_frivo)
     expect(m.leitura.get("eA")).toEqual({ usos: 2, tokens: { entrada: 1_000_000, saida: 100_000, cacheLeitura: 0, cacheEscrita: 0 } });
     expect(m.ia.get("eB")?.usos).toBe(1);
+    expect(m.edital.get("eA")).toEqual({ usos: 1, tokens: { entrada: 200_000, saida: 20_000, cacheLeitura: 0, cacheEscrita: 0 } });
+    expect(m.edital.get("eB")).toBeUndefined();
     expect(m.emailFrivo.get("eA")).toBe(1);
     expect(m.emailFrivo.get("eB")).toBe(2);
     expect(m.emailEmpresa.get("eA")).toBe(1);
@@ -133,9 +137,11 @@ describe.skipIf(!URL_PG)("quanto custa cada empresa (PostgreSQL real)", () => {
     // IA da A: 2M entrada × 4 + 0,2M saída × 20 = 8 + 4 = 12 dólares; leitura: 4 + 2 = 6
     expect(a.itens.find((i) => i.item === "ia")).toMatchObject({ quantidade: 2, dolares: 12, falta: "cotacao" });
     expect(a.itens.find((i) => i.item === "leitura")).toMatchObject({ quantidade: 2, dolares: 6, falta: "cotacao" });
+    // Edital: 0,2M entrada × 4 + 0,02M saída × 20 = 0,8 + 0,4 = 1,2 dólar
+    expect(a.itens.find((i) => i.item === "edital")).toMatchObject({ quantidade: 1, dolares: 1.2, falta: "cotacao" });
     expect(a.itens.find((i) => i.item === "armazenamento")).toMatchObject({ quantidade: 1, falta: "preco" });
     expect(a.itens.find((i) => i.item === "whatsapp")).toMatchObject({ fora: "empresa" });
-    expect(a.custo).toMatchObject({ totalReais: 0, parcial: true, totalDolares: 18 });
+    expect(a.custo).toMatchObject({ totalReais: 0, parcial: true, totalDolares: 19.2 });
     expect(a).toMatchObject({ receita: 697, mensalidade: 697 });
     expect(b).toMatchObject({ receita: 0, mensalidade: 697 });
     expect(c).toMatchObject({ receita: 0, mensalidade: null });
@@ -148,9 +154,9 @@ describe.skipIf(!URL_PG)("quanto custa cada empresa (PostgreSQL real)", () => {
     expect((await srv.salvarPreco("nota-enviada", { valor: "0,50", moeda: "BRL", fonte: "Contrato fictício, dez/2026" }, "Dono")).ok).toBe(true);
     p = await srv.painelCustos("2026-12", DEZ(20));
     const a2 = p.linhas.find((l) => l.empresaId === "eA")!;
-    // 18 dólares × 5,50 = 99 + 2 notas × 0,50 = 100 (armazenamento, e-mail do Frivo, nota recebida e banco a definir)
-    expect(a2.custo).toMatchObject({ totalReais: 100, parcial: true });
-    expect(a2.margem).toMatchObject({ margem: 597, aviso: true });
+    // 19,2 dólares (IA 12 + leitura 6 + edital 1,2) × 5,50 = 105,60 + 2 notas × 0,50 = 106,60 (armazenamento, e-mail do Frivo, nota recebida e banco a definir)
+    expect(a2.custo).toMatchObject({ totalReais: 106.6, parcial: true });
+    expect(a2.margem).toMatchObject({ margem: 590.4, aviso: true });
     // No teste (B): 2M × 4 + 0,2M × 20 = 12 dólares = 66 reais, acima de 2% de 697 = 13,94
     expect(p.linhas.find((l) => l.empresaId === "eB")!.margem).toMatchObject({ receita: 0, custo: 66, margem: -66, aviso: true });
     // Isenta não tem base: não avisa

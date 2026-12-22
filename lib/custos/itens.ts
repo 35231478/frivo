@@ -6,10 +6,11 @@
  * de preços da Anthropic, a mesma que o Frivo já usa para gravar o custo de cada pergunta (lib/ia/assistente.ts).
  *
  * De onde vem cada número (levantamento da Fase 8, no PR):
- *  - Frivo IA: ia_uso (chat, orçamento, resumo da OS, app do técnico), sem a leitura de documento;
+ *  - Frivo IA: ia_uso (chat, orçamento, resumo da OS, app do técnico), sem a leitura de documento nem a de edital;
  *  - Leitura de documento e foto: ia_uso do "Ler documento" da despesa + uso_servicos_frivo da etiqueta, placa e CRLV;
  *  - Transcrição de voz: feita no aparelho (reconhecimento de voz do navegador), sem serviço pago;
- *  - Leitura de edital: o PDF do edital só fica guardado, sem leitura paga;
+ *  - Leitura de edital: ia_uso com origem "licitacao-edital" (Licitações, PR 1351). O PDF inteiro vai ao modelo num
+ *    pedido só: é o uso mais caro por vez (centenas de milhares de tokens), por isso fica em item próprio;
  *  - Armazenamento: soma do tamanho dos arquivos guardados (fotos, anexos, PDFs, documentos), até o fim do mês;
  *  - E-mails: os do Frivo (aviso do teste, chave do Frivo) e os da empresa (chave do Resend da própria empresa);
  *  - WhatsApp: mensagens enviadas pela conta da Meta da própria empresa (a Meta cobra a empresa);
@@ -67,7 +68,7 @@ export const ITENS: DefItem[] = [
   { chave: "ia", nome: "Frivo IA", unidade: "usos" },
   { chave: "leitura", nome: "Leitura de documento e foto", unidade: "leituras" },
   { chave: "transcricao", nome: "Transcrição de voz", unidade: "", fora: "gratis", motivo: "Feita no próprio aparelho, sem serviço pago." },
-  { chave: "edital", nome: "Leitura de edital", unidade: "", fora: "gratis", motivo: "O edital só fica guardado: não há leitura paga. O PDF entra no armazenamento." },
+  { chave: "edital", nome: "Leitura de edital", unidade: "leituras" },
   { chave: "armazenamento", nome: "Armazenamento de fotos e arquivos", unidade: "GB" },
   { chave: "email-frivo", nome: "E-mails do Frivo", unidade: "e-mails" },
   { chave: "email-empresa", nome: "E-mails da empresa", unidade: "e-mails", fora: "empresa", motivo: "Saem pela conta do Resend da própria empresa." },
@@ -104,3 +105,6 @@ export const partesDosTokens = (t: Tokens) => [
 
 /** O começo da pergunta gravada em ia_uso pelo "Ler documento" da despesa (app/api/contas-pagar/ler-documento) */
 export const PREFIXO_LER_DOCUMENTO = "[contas a pagar] ler documento";
+
+/** A origem que a leitura do edital (Licitações, PR 1351) grava em ia_uso */
+export const ORIGEM_EDITAL = "licitacao-edital";

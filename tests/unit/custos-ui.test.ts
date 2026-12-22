@@ -113,6 +113,39 @@ describe("aba Custos do painel do dono", () => {
     expect(item("armazenamento")).toMatch(/1,25 GB.*R\$\s*12,50/);
   });
 
+  it("no celular, abrir a empresa de baixo traz o cabeçalho dela de volta para a tela", async () => {
+    const rolou: string[] = [];
+    const topoDe = (li: Element) => (li.getAttribute("data-linha-custo") === "eB" ? -285 : 400);
+    const antes = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () { return { top: this.hasAttribute("data-linha-custo") ? topoDe(this) : 0 } as DOMRect; };
+    Element.prototype.scrollIntoView = function (this: Element) { rolou.push(this.getAttribute("data-linha-custo") ?? "?"); };
+    try {
+      const div = await montar(painel());
+      const abrir = (id: string) => act(() => (div.querySelector(`[data-linha-custo="${id}"] button`) as HTMLButtonElement).click());
+      // A primeira está na tela: nada rola
+      abrir("eA");
+      expect(rolou).toEqual([]);
+      // A de baixo: a de cima fecha, a lista sobe e o cabeçalho sairia da tela; ele volta
+      abrir("eB");
+      expect(div.querySelector('[data-linha-custo="eA"] [data-itens-custo]')).toBeNull();
+      expect(rolou).toEqual(["eB"]);
+      expect(div.querySelector('[data-linha-custo="eB"]')!.className).toContain("scroll-mt-20");
+      // Fechar não rola
+      abrir("eB");
+      expect(rolou).toEqual(["eB"]);
+    } finally {
+      Element.prototype.getBoundingClientRect = antes;
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it("valor em reais não se parte: o prefixo do cartão fica em linha própria", async () => {
+    const div = await montar(painel());
+    expect(div.querySelector("[data-margem-total] .block")?.textContent).toBe("no máximo");
+    expect(div.querySelector("[data-custo-total] .block")?.textContent).toBe("pelo menos");
+    expect(div.querySelector('[data-linha-custo="eA"] [data-margem-linha] .whitespace-nowrap')?.textContent).toMatch(/^R\$\s*684,50$/);
+  });
+
   it("preço: A definir sem fonte; editar manda valor, moeda e fonte e mostra o erro do campo", async () => {
     const div = await montar(painel());
     expect(div.querySelector('[data-preco="nota-enviada"]')?.textContent).toMatch(/A definir.*Sem fonte/);

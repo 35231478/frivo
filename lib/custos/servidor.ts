@@ -10,7 +10,7 @@ import {
   calcularCusto, calcularMargem, limitesDoMes, mesDeBrasilia, mesValido, ultimosMeses,
   type LinhaCusto, type Margem, type Medida, type Moeda, type ResultadoCusto,
 } from "@/lib/custos/calculo";
-import { ITENS, PRECOS, PRECO_POR_CHAVE, PREFIXO_LER_DOCUMENTO, partesDosTokens, precosEmVigor, type ChaveItem, type Tokens } from "@/lib/custos/itens";
+import { ITENS, ORIGEM_EDITAL, PRECOS, PRECO_POR_CHAVE, PREFIXO_LER_DOCUMENTO, partesDosTokens, precosEmVigor, type ChaveItem, type Tokens } from "@/lib/custos/itens";
 
 export class ErroCustos extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -76,6 +76,8 @@ const somaIa = (a: UsoIa | undefined, b: UsoIa): UsoIa => a
 export interface MedicaoBruta {
   ia: Map<string, UsoIa>;
   leitura: Map<string, UsoIa>;
+  /** A leitura do edital (Licitações): o PDF inteiro vai ao modelo */
+  edital: Map<string, UsoIa>;
   bytes: Map<string, number>;
   emailFrivo: Map<string, number>;
   emailEmpresa: Map<string, number>;
@@ -97,13 +99,20 @@ async function contarPorEmpresa(sql: string, de: Date, ate: Date): Promise<Map<s
 type LinhaTokens = { empresa_id: string; usos: string; e: string | null; s: string | null; cl: string | null; ce: string | null };
 const tokensDaLinha = (l: LinhaTokens): UsoIa => ({ usos: Number(l.usos), tokens: { entrada: n(l.e), saida: n(l.s), cacheLeitura: n(l.cl), cacheEscrita: n(l.ce) } });
 
-/** Usos da IA e tokens por empresa no mês; `leitura` = só o "Ler documento" da despesa, ou tudo menos ele */
-async function iaPorEmpresa(de: Date, ate: Date, leitura: boolean): Promise<Map<string, UsoIa>> {
-  const sql = `SELECT empresa_id, COUNT(*)::text AS usos, SUM(tokens_entrada)::text AS e, SUM(tokens_saida)::text AS s,
-    SUM(tokens_cache_leitura)::text AS cl, SUM(tokens_cache_escrita)::text AS ce
-    FROM "ia_uso" WHERE criado_em >= $1 AND criado_em < $2 AND ${leitura ? "" : "NOT "}starts_with(COALESCE(pergunta, ''), $3) GROUP BY empresa_id`;
-  const linhas = await prisma.$queryRawUnsafe<LinhaTokens[]>(sql, de, ate, PREFIXO_LER_DOCUMENTO);
-  return new Map(linhas.map((l) => [l.empresa_id, tokensDaLinha(l)]));
+/**
+ * Usos da IA e tokens por empresa no mês, em três itens que não se somam duas vezes: a leitura do edital (origem
+ * "licitacao-edital"), o "Ler documento" da despesa (pelo começo da pergunta) e o resto (a Frivo IA)
+ */
+async function iaPorEmpresa(de: Date, ate: Date): Promise<Record<"ia" | "leitura" | "edital", Map<string, UsoIa>>> {
+  const sql = `SELECT empresa_id,
+      CASE WHEN COALESCE(origem, '') = $3 THEN 'edital' WHEN starts_with(COALESCE(pergunta, ''), $4) THEN 'leitura' ELSE 'ia' END AS item,
+      COUNT(*)::text AS usos, SUM(tokens_entrada)::text AS e, SUM(tokens_saida)::text AS s,
+      SUM(tokens_cache_leitura)::text AS cl, SUM(tokens_cache_escrita)::text AS ce
+    FROM "ia_uso" WHERE criado_em >= $1 AND criado_em < $2 GROUP BY 1, 2`;
+  const linhas = await prisma.$queryRawUnsafe<(LinhaTokens & { item: "ia" | "leitura" | "edital" })[]>(sql, de, ate, ORIGEM_EDITAL, PREFIXO_LER_DOCUMENTO);
+  const r = { ia: new Map<string, UsoIa>(), leitura: new Map<string, UsoIa>(), edital: new Map<string, UsoIa>() };
+  for (const l of linhas) r[l.item].set(l.empresa_id, tokensDaLinha(l));
+  return r;
 }
 
 /** Tudo o que dá para medir no mês, por empresa */
@@ -111,9 +120,8 @@ export async function medirMes(mes: string): Promise<MedicaoBruta> {
   const { de, ate } = limitesDoMes(mes);
   const contar = (tabela: string, data: string, filtro: string) =>
     contarPorEmpresa(`SELECT empresa_id, COUNT(*)::text AS total FROM "${tabela}" WHERE ${data} >= $1 AND ${data} < $2 AND ${filtro} GROUP BY empresa_id`, de, ate);
-  const [ia, leitura, bytes, emailEmpresa, whatsapp, notas, notasRecebidas, ativas] = await Promise.all([
-    iaPorEmpresa(de, ate, false),
-    iaPorEmpresa(de, ate, true),
+  const [{ ia, leitura, edital }, bytes, emailEmpresa, whatsapp, notas, notasRecebidas, ativas] = await Promise.all([
+    iaPorEmpresa(de, ate),
     bytesPorEmpresa(ate),
     contar("email_logs", "enviado_em", `status = 'ENVIADO'`),
     contar("whatsapp_mensagens", "criado_em", `direcao = 'SAIDA'`),
@@ -138,18 +146,18 @@ export async function medirMes(mes: string): Promise<MedicaoBruta> {
     if (!faltaTabela(e)) throw e;
     faltaSql = true;
   }
-  return { ia, leitura, bytes, emailFrivo, emailEmpresa, whatsapp, notas, notasRecebidas, ativas, faltaSql };
+  return { ia, leitura, edital, bytes, emailFrivo, emailEmpresa, whatsapp, notas, notasRecebidas, ativas, faltaSql };
 }
 
 /** As medidas de uma empresa, na ordem de ITENS */
 export function medidasDaEmpresa(m: MedicaoBruta, empresaId: string, ativa: boolean): Medida[] {
-  const ia = m.ia.get(empresaId), leitura = m.leitura.get(empresaId);
+  const ia = m.ia.get(empresaId), leitura = m.leitura.get(empresaId), edital = m.edital.get(empresaId);
   const gb = (m.bytes.get(empresaId) ?? 0) / GB;
   const porItem: Record<ChaveItem, Medida> = {
     ia: { item: "ia", quantidade: ia?.usos ?? 0, partes: ia ? partesDosTokens(ia.tokens) : [] },
     leitura: { item: "leitura", quantidade: leitura?.usos ?? 0, partes: leitura ? partesDosTokens(leitura.tokens) : [] },
     transcricao: { item: "transcricao", quantidade: null, fora: "gratis", partes: [] },
-    edital: { item: "edital", quantidade: null, fora: "gratis", partes: [] },
+    edital: { item: "edital", quantidade: edital?.usos ?? 0, partes: edital ? partesDosTokens(edital.tokens) : [] },
     armazenamento: { item: "armazenamento", quantidade: Math.round(gb * 1000) / 1000, partes: [{ preco: "armazenamento-gb", quantidade: gb }] },
     "email-frivo": { item: "email-frivo", quantidade: m.faltaSql ? null : m.emailFrivo.get(empresaId) ?? 0, partes: [{ preco: "email-frivo", quantidade: m.emailFrivo.get(empresaId) ?? 0 }] },
     "email-empresa": { item: "email-empresa", quantidade: m.emailEmpresa.get(empresaId) ?? 0, fora: "empresa", partes: [] },

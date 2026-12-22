@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, Pencil } from "lucide-react";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -51,7 +51,7 @@ function CustoTotal({ l }: { l: LinhaCustos }) {
   return (
     <span className="tabular-nums">
       {l.custo.parcial && <span className="text-xs text-ink-muted">pelo menos </span>}
-      {brl(l.custo.totalReais)}
+      <span className="whitespace-nowrap">{brl(l.custo.totalReais)}</span>
       {semCotacao && <span className="block text-xs text-ink-muted">+ {usd(l.itens.reduce((s, i) => s + (i.falta === "cotacao" ? i.dolares ?? 0 : 0), 0))} sem cotação</span>}
     </span>
   );
@@ -144,6 +144,16 @@ export function CustosDono({ inicial }: { inicial?: PainelCustos }) {
   const [mes, setMes] = useState(inicial?.mes ?? "");
   const [erro, setErro] = useState<string | null>(null);
   const [aberta, setAberta] = useState<string | null>(null);
+  const linhaAberta = useRef<HTMLLIElement | null>(null);
+  // Abrir uma empresa fecha a de cima e a lista sobe: no celular, o cabeçalho da aberta saía da tela.
+  // Ele volta para logo abaixo da barra do topo (scroll-margin da linha), só quando estaria fora de vista.
+  useEffect(() => {
+    const el = linhaAberta.current;
+    if (!aberta || !el) return;
+    const margem = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+    const topo = el.getBoundingClientRect().top;
+    if (topo < margem || topo > window.innerHeight - 120) el.scrollIntoView?.({ block: "start" });
+  }, [aberta]);
   const [editando, setEditando] = useState<PrecoTela | null>(null);
   const [configAberta, setConfigAberta] = useState(false);
 
@@ -190,11 +200,11 @@ export function CustosDono({ inicial }: { inicial?: PainelCustos }) {
 
       <dl className="grid gap-3 grid-cols-2 lg:grid-cols-4" data-resumo-custos>
         <Kpi rotulo="Custo no mês">
-          <span data-custo-total>{totais.parcial ? <span className="text-xs text-ink-muted">pelo menos </span> : null}{brl(totais.custo)}</span>
+          <span data-custo-total>{totais.parcial ? <span className="block text-xs font-normal text-ink-muted">pelo menos</span> : null}{brl(totais.custo)}</span>
         </Kpi>
         <Kpi rotulo="Receita por mês">{brl(totais.receita)}</Kpi>
         <Kpi rotulo="Margem">
-          <span data-margem-total data-parcial={totais.parcial ? "sim" : "nao"}>{totais.parcial && <span className="text-xs text-ink-muted">no máximo </span>}<span className={totais.margem < 0 ? "text-atrasado-texto" : undefined}>{brl(totais.margem)}</span></span>
+          <span data-margem-total data-parcial={totais.parcial ? "sim" : "nao"}>{totais.parcial && <span className="block text-xs font-normal text-ink-muted">no máximo</span>}<span className={totais.margem < 0 ? "text-atrasado-texto" : undefined}>{brl(totais.margem)}</span></span>
         </Kpi>
         <Kpi rotulo="Acima do aviso"><span data-total-avisos>{totais.avisos}</span></Kpi>
       </dl>
@@ -209,7 +219,7 @@ export function CustosDono({ inicial }: { inicial?: PainelCustos }) {
           {painel.linhas.map((l) => {
             const aberto = aberta === l.empresaId;
             return (
-              <li key={l.empresaId} data-linha-custo={l.empresaId} data-aviso={l.margem.aviso ? "sim" : "nao"}>
+              <li key={l.empresaId} ref={aberto ? linhaAberta : undefined} className="scroll-mt-20 md:scroll-mt-4" data-linha-custo={l.empresaId} data-aviso={l.margem.aviso ? "sim" : "nao"}>
                 <button type="button" onClick={() => setAberta(aberto ? null : l.empresaId)} aria-expanded={aberto}
                   className="w-full text-left grid grid-cols-2 md:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_2.75rem] gap-x-4 gap-y-1.5 px-4 py-3 text-sm items-start hover:bg-surface-alt">
                   <div className="col-span-2 md:col-span-1 min-w-0 flex items-start justify-between gap-2">
@@ -221,7 +231,7 @@ export function CustosDono({ inicial }: { inicial?: PainelCustos }) {
                   </div>
                   <div><span className="md:hidden text-xs text-ink-muted">Custo: </span><CustoTotal l={l} /></div>
                   <div className="tabular-nums"><span className="md:hidden text-xs text-ink-muted">Receita: </span>{brl(l.receita)}</div>
-                  <div className="tabular-nums" data-margem-linha data-parcial={l.margem.parcial ? "sim" : "nao"}><span className="md:hidden text-xs text-ink-muted">Margem: </span>{l.margem.parcial && <span className="text-xs text-ink-muted">no máximo </span>}<span className={l.margem.margem < 0 ? "text-atrasado-texto" : undefined}>{brl(l.margem.margem)}</span></div>
+                  <div className="tabular-nums" data-margem-linha data-parcial={l.margem.parcial ? "sim" : "nao"}><span className="md:hidden text-xs text-ink-muted">Margem: </span>{l.margem.parcial && <span className="text-xs text-ink-muted">no máximo </span>}<span className={`whitespace-nowrap${l.margem.margem < 0 ? " text-atrasado-texto" : ""}`}>{brl(l.margem.margem)}</span></div>
                   <div className="tabular-nums" data-parte-linha><span className="md:hidden text-xs text-ink-muted">Da mensalidade: </span>{l.margem.partePct === null ? "—" : <>{l.margem.parcial && <span className="text-xs text-ink-muted">pelo menos </span>}{pct(l.margem.partePct)}</>}</div>
                   <div className="hidden md:flex justify-end"><ChevronDown className={`w-4 h-4 text-ink-subtle transition-transform ${aberto ? "rotate-180" : ""}`} /></div>
                 </button>

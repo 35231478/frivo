@@ -3,7 +3,7 @@ import { calcularCusto, calcularMargem, limitesDoMes, mesDeBrasilia, mesValido, 
 import { ITENS, PRECOS, partesDosTokens, precosEmVigor } from "@/lib/custos/itens";
 import { PRECOS_MODELO_IA } from "@/lib/ia/precos";
 import { lerConfigDigitada, lerPreco, numeroDoTexto } from "@/lib/custos/servidor";
-import { CUSTO_USO_IA, LIMITE_IA_TESTE_RECOMENDADO, PERFIS, custoDoLimite, custoDoTeste, simular } from "@/lib/custos/simulacao";
+import { CUSTO_EDITAL, CUSTO_USO_IA, LIMITE_IA_TESTE_RECOMENDADO, PERFIS, custoDoLimite, custoDoTeste, simular } from "@/lib/custos/simulacao";
 
 const usd = (valor: number | null, porUnidades = 1): Preco => ({ valor, moeda: "USD", porUnidades });
 const brl = (valor: number | null, porUnidades = 1): Preco => ({ valor, moeda: "BRL", porUnidades });
@@ -150,6 +150,23 @@ describe("custos: simulação de empresa pequena, média e grande", () => {
     // Mesmo no pior caso e com dólar a R$ 6, a IA da grande fica abaixo de 50% da mensalidade
     expect(grande.iaParte.max).toBeLessThan(0.5);
     expect(media.iaReais).toEqual({ min: 48.38, max: 145.8 });
+  });
+
+  it("a leitura de edital é item próprio: a grande com 4 editais por mês", () => {
+    // Pelo preço do modelo (US$ 4 entrada, 20 saída por milhão): 80 páginas × 2.250 = 180 mil tokens + 6 mil de
+    // resposta = US$ 0,84; o pior caso, 300 páginas × 3.000 = 900 mil + 20 mil = US$ 4,00
+    expect(CUSTO_EDITAL).toEqual({ medio: 0.84, maximo: 4 });
+    expect(pequena).toMatchObject({ editais: 0, editalUsd: { medio: 0, maximo: 0 } });
+    expect(media).toMatchObject({ editais: 1, editalReais: { min: 4.2, max: 24 }, modeloReais: { min: 52.58, max: 169.8 } });
+    expect(grande).toMatchObject({ editais: 4, editalUsd: { medio: 3.36, maximo: 16 }, editalReais: { min: 16.8, max: 96 } });
+    // O edital não entra nos usos da Frivo IA nem no limite do teste
+    expect(grande.usosIa).toBe(1650);
+    // Frivo IA + editais da grande: R$ 123,23 a R$ 416,76 por mês, de 17,7% a 59,8% da mensalidade
+    expect(grande.modeloReais).toEqual({ min: 123.23, max: 416.76 });
+    expect(grande.modeloParte.min).toBeCloseTo(0.1768, 4);
+    expect(grande.modeloParte.max).toBeCloseTo(0.5979, 4);
+    // Um edital no pior caso custa o mesmo que 123 perguntas no pior caso
+    expect(Math.round(CUSTO_EDITAL.maximo / CUSTO_USO_IA.maximo)).toBe(123);
   });
 
   it("o limite recomendado no teste custa pouco e cabe o chat de um mês da média", () => {
