@@ -8,30 +8,53 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
-  AlignLeft, Calendar, CheckSquare, CircleDot, Copy, FileStack, GripVertical, Hash, Image as ImageIcon, PenLine, Plus, Smartphone,
-  ToggleLeft, Trash2, Type, X,
+  AlignLeft, AtSign, Calendar, CheckSquare, ChevronDown, CircleDot, Clock, Copy, DollarSign, FileStack, FileText, GripVertical, Hash,
+  Image as ImageIcon, Images, Info, List, ListChecks, PenLine, Phone, Plus, Smartphone, ToggleLeft, Trash2, Type, X,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Modal } from "@/components/ui/modal";
 import { CampoFormulario } from "@/components/os/execucao-equipamento";
 import { cn } from "@/lib/utils";
 import { MODELOS_FORMULARIO } from "@/lib/formularios/modelos";
 import {
-  TIPOS_PERGUNTA, configNumero, duplicarPergunta, mover, novaPergunta, opcoesDaEscolha, opcoesDoNumero,
-  tipoDaPergunta, trocarTipo, type CampoPergunta, type TipoPergunta,
+  ROTULO_OPERADOR, TIPOS_PERGUNTA, condicaoDoCampo, configNumero, duplicarPergunta, ehEscolha, mover, novaPergunta, opcoesDaEscolha,
+  opcoesDoNumero, perguntaVisivel, podeSerOrigem, problemaDaCondicao, problemaDaPergunta, respostasPossiveis, tipoDaPergunta, trocarTipo,
+  type CampoPergunta, type OperadorCondicao, type TipoPergunta,
 } from "@/lib/formularios/perguntas";
 
-/** A pergunta na tela: o campo + uma chave local estável (a pergunta nova ainda não tem id) */
+/**
+ * A pergunta na tela: o campo + uma chave local estável. A pergunta gravada usa o próprio id como chave (é para onde a
+ * condição gravada aponta); a nova ganha uma provisória. A mesma chave vai no envio, e a condição aponta para ela.
+ */
 export type PerguntaTela = CampoPergunta & { _k: string };
 
 let seq = 0;
 export const chaveNova = () => `p${++seq}`;
-export const comChave = (c: CampoPergunta): PerguntaTela => ({ ...c, _k: chaveNova() });
+type CampoLido = CampoPergunta & { condicoes?: { campoOrigemId: string; operador: string; valor: string }[] | null };
+export const comChave = ({ condicoes, ...c }: CampoLido): PerguntaTela =>
+  ({ ...c, condicao: c.condicao ?? condicaoDoCampo({ condicoes }), _k: c.id ?? chaveNova() });
+
+/** Cópia das perguntas (duplicar o formulário): chaves novas, sem id, e as condições apontando para as cópias */
+export function copiarPerguntas(campos: readonly CampoLido[]): PerguntaTela[] {
+  const lidas = campos.map(comChave);
+  const novaDe = new Map(lidas.map((c) => [c._k, chaveNova()]));
+  return lidas.map((c) => {
+    const d = duplicarPergunta(c);
+    const origem = d.condicao ? novaDe.get(d.condicao.origem) : undefined;
+    return { ...d, condicao: d.condicao && origem ? { ...d.condicao, origem } : null, _k: novaDe.get(c._k)! };
+  });
+}
 
 const ICONE: Record<TipoPergunta, typeof Type> = {
   SIM_NAO_ATENCAO: CheckSquare, SIM_NAO: ToggleLeft, TEXTO_CURTO: Type, TEXTO_LONGO: AlignLeft, NUMERO: Hash,
-  MULTIPLA_ESCOLHA: CircleDot, DATA: Calendar, FOTO: ImageIcon, ASSINATURA: PenLine,
+  MULTIPLA_ESCOLHA: ListChecks, SELECAO_UNICA: CircleDot, LISTA: List, DATA: Calendar, HORA: Clock, FOTO: ImageIcon,
+  MULTIPLAS_IMAGENS: Images, ASSINATURA: PenLine, TELEFONE: Phone, MOEDA: DollarSign, EMAIL: AtSign, DOCUMENTO: FileText,
 };
+
+/** Limite do título e da descrição da pergunta (os mesmos do Field) */
+export const MAX_TITULO_PERGUNTA = 255;
+export const MAX_DESCRICAO = 5000;
 
 const ZONA_LISTA = "zona-perguntas";
 const PREFIXO_TIPO = "tipo:";
@@ -50,6 +73,9 @@ export function ConstrutorPerguntas({ perguntas, onChange, somenteLeitura, nomeF
   const [focar, setFocar] = useState<string | null>(null);
   const [arrastandoTipo, setArrastandoTipo] = useState<TipoPergunta | null>(null);
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
+  // Cartões abertos (como no Field, a pergunta gravada aparece recolhida; a nova, aberta)
+  const [abertas, setAbertas] = useState<Set<string>>(() => new Set(perguntas.filter((c) => !c.id || !c.label.trim()).map((c) => c._k)));
+  const abrir = (k: string, sim: boolean) => setAbertas((a) => { const n = new Set(a); if (sim) n.add(k); else n.delete(k); return n; });
   const refs = useRef(new Map<string, HTMLInputElement>());
   const sensores = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -68,15 +94,21 @@ export function ConstrutorPerguntas({ perguntas, onChange, somenteLeitura, nomeF
     const nova = comChave(novaPergunta(tipo, em + 1));
     const n = [...perguntas.slice(0, em), nova, ...perguntas.slice(em)];
     onChange(n.map((c, j) => (c.ordem === j + 1 ? c : { ...c, ordem: j + 1 })));
+    abrir(nova._k, true);
     setFocar(nova._k);
   }
   function duplicar(i: number) {
     const copia = { ...duplicarPergunta(perguntas[i]), _k: chaveNova() };
     const n = [...perguntas.slice(0, i + 1), copia, ...perguntas.slice(i + 1)];
     onChange(n.map((c, j) => ({ ...c, ordem: j + 1 })));
+    abrir(copia._k, true);
     setFocar(copia._k);
   }
-  const excluir = (i: number) => onChange(perguntas.filter((_, j) => j !== i).map((c, j) => ({ ...c, ordem: j + 1 })));
+  /** Excluir também tira a condição das perguntas que dependiam desta */
+  const excluir = (i: number) => {
+    const k = perguntas[i]._k;
+    onChange(perguntas.filter((_, j) => j !== i).map((c, j) => ({ ...c, ordem: j + 1, ...(c.condicao?.origem === k && { condicao: null }) })));
+  };
   /** Usar modelo: as perguntas do modelo entram no fim (o dono revisa e salva) */
   function usarModelo(id: string) {
     const m = MODELOS_FORMULARIO.find((x) => x.id === id);
@@ -109,7 +141,7 @@ export function ConstrutorPerguntas({ perguntas, onChange, somenteLeitura, nomeF
 
   return (
     <DndContext sensors={sensores} collisionDetection={closestCenter} onDragStart={aoComecar} onDragEnd={aoSoltar} onDragCancel={() => setArrastandoTipo(null)}>
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-6 lg:items-start space-y-4 lg:space-y-0" data-construtor>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6 lg:items-start space-y-4 lg:space-y-0" data-construtor>
         <fieldset disabled={somenteLeitura} className="space-y-3 min-w-0" data-lista-perguntas>
           <legend className="text-sm font-semibold text-ink mb-2" data-titulo-perguntas>
             Perguntas <span className="text-ink-muted font-normal tabular-nums">({perguntas.length})</span>
@@ -118,7 +150,8 @@ export function ConstrutorPerguntas({ perguntas, onChange, somenteLeitura, nomeF
             <SortableContext items={perguntas.map((c) => c._k)} strategy={verticalListSortingStrategy}>
               <ol className="space-y-3">
                 {perguntas.map((c, i) => (
-                  <CartaoPergunta key={c._k} c={c} n={i + 1} somenteLeitura={somenteLeitura} avaliado={avaliado}
+                  <CartaoPergunta key={c._k} c={c} n={i + 1} anteriores={perguntas.slice(0, i)} problema={problemaDaPergunta(c) ?? problemaDaCondicao(c, i, perguntas)}
+                    somenteLeitura={somenteLeitura} avaliado={avaliado} aberta={abertas.has(c._k)} onAbrir={(sim) => abrir(c._k, sim)}
                     refInput={(el) => { if (el) refs.current.set(c._k, el); else refs.current.delete(c._k); }}
                     onChange={(f) => atualizar(c._k, f)} onDuplicar={() => duplicar(i)} onExcluir={() => excluir(i)} />
                 ))}
@@ -142,14 +175,19 @@ export function ConstrutorPerguntas({ perguntas, onChange, somenteLeitura, nomeF
           </div>
           {!somenteLeitura && (
             <div className={cn("p-3 space-y-3", painel !== "tipos" && "hidden")} data-paleta-perguntas>
-              <p className="text-xs text-ink-muted">Clique ou arraste para a lista.</p>
-              <ul className="grid grid-cols-2 lg:grid-cols-1 gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-ink">Tipos de perguntas</span>
+                <button type="button" onClick={() => setEscolhendoModelo(true)} data-usar-modelo
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-white px-2.5 py-1.5 text-xs font-medium text-acento hover:border-acento">
+                  <FileStack className="w-3.5 h-3.5" aria-hidden /> Usar modelo
+                </button>
+              </div>
+              <p className="flex items-start gap-2 rounded-lg bg-acento/10 px-3 py-2 text-xs text-ink" data-dica-paleta>
+                <Info className="w-4 h-4 text-acento shrink-0" aria-hidden /> Clique ou arraste um tipo de pergunta para incluí-la no formulário.
+              </p>
+              <ul className="grid grid-cols-2 gap-1.5">
                 {TIPOS_PERGUNTA.map((t) => <TipoArrastavel key={t.id} id={t.id} rotulo={t.rotulo} onAdicionar={() => adicionar(t.id)} />)}
               </ul>
-              <button type="button" onClick={() => setEscolhendoModelo(true)} data-usar-modelo
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-surface-border bg-white px-3 py-2 text-sm text-ink hover:border-acento hover:text-acento">
-                <FileStack className="w-4 h-4" aria-hidden /> Usar modelo
-              </button>
             </div>
           )}
           <div className={cn("p-3", painel !== "previa" && "hidden")}>
@@ -195,8 +233,9 @@ function ZonaPerguntas({ vazia, somenteLeitura, children }: { vazia: boolean; so
 function ChipTipo({ id, rotulo, flutuando }: { id: TipoPergunta; rotulo: string; flutuando?: boolean }) {
   const Icone = ICONE[id];
   return (
-    <span className={cn("flex items-center gap-2 rounded-lg border border-surface-border bg-white px-2.5 py-2 text-sm text-ink", flutuando && "shadow-lg border-acento")}>
-      <Icone className="w-4 h-4 text-ink-muted shrink-0" aria-hidden /> <span className="truncate">{rotulo}</span>
+    <span className={cn("flex items-center gap-2 rounded-lg border border-surface-border bg-white px-2.5 py-2 text-[13px] leading-tight text-ink min-h-[42px]", flutuando && "shadow-lg border-acento")}>
+      <Icone className="w-4 h-4 text-acento shrink-0" aria-hidden /> <span className="flex-1 min-w-0">{rotulo}</span>
+      <GripVertical className="w-3.5 h-3.5 text-ink-subtle shrink-0" aria-hidden />
     </span>
   );
 }
@@ -215,47 +254,130 @@ function TipoArrastavel({ id, rotulo, onAdicionar }: { id: TipoPergunta; rotulo:
   );
 }
 
-function CartaoPergunta({ c, n, somenteLeitura, avaliado, refInput, onChange, onDuplicar, onExcluir }: {
-  c: PerguntaTela; n: number; somenteLeitura: boolean; avaliado: boolean; refInput: (el: HTMLInputElement | null) => void;
+function CartaoPergunta({ c, n, anteriores, problema, somenteLeitura, avaliado, aberta, onAbrir, refInput, onChange, onDuplicar, onExcluir }: {
+  c: PerguntaTela; n: number; anteriores: PerguntaTela[]; problema: string | null; somenteLeitura: boolean; avaliado: boolean;
+  aberta: boolean; onAbrir: (sim: boolean) => void; refInput: (el: HTMLInputElement | null) => void;
   onChange: (f: (c: PerguntaTela) => PerguntaTela) => void; onDuplicar: () => void; onExcluir: () => void;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: c._k, disabled: somenteLeitura });
   const tipo = tipoDaPergunta(c);
+  const Icone = ICONE[tipo];
+  const origens = anteriores.filter((x) => podeSerOrigem(x) && x.label.trim());
+  const titulo = c.label.trim();
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-campo-formulario data-pergunta={n} data-tipo-pergunta={tipo}
-      className={cn("bg-white border border-surface-border rounded-lg p-3 space-y-2.5", isDragging && "relative z-10 shadow-lg")}>
-      <div className="flex items-center gap-1.5 sm:gap-2">
+      data-aberta={aberta || undefined}
+      className={cn("bg-white border rounded-lg", problema ? "border-atrasado/50" : "border-surface-border", isDragging && "relative z-10 shadow-lg")}>
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 px-3 py-2.5">
         {!somenteLeitura && (
           <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Arrastar a pergunta ${n}`} title="Arrastar para reordenar" data-arrastar-pergunta
             className="p-1 -ml-1 text-ink-subtle hover:text-ink cursor-grab active:cursor-grabbing touch-none"><GripVertical className="w-4 h-4" aria-hidden /></button>
         )}
-        <span className="text-xs font-semibold text-ink-muted shrink-0">Pergunta {n}</span>
-        <select value={tipo} onChange={(e) => onChange((x) => ({ ...trocarTipo(x, e.target.value as TipoPergunta), _k: x._k }))} aria-label={`Tipo da pergunta ${n}`} data-tipo-select
-          className="ml-auto min-w-0 border border-surface-border rounded px-2 py-1 text-xs bg-white w-36 sm:w-44 h-8 disabled:bg-surface-alt">
-          {TIPOS_PERGUNTA.map((t) => <option key={t.id} value={t.id}>{t.rotulo}</option>)}
-        </select>
+        <button type="button" onClick={() => onAbrir(!aberta)} aria-expanded={aberta} data-titulo-cartao
+          className="flex-1 min-w-0 flex items-center gap-2 text-left">
+          <Icone className="w-4 h-4 text-acento shrink-0" aria-hidden />
+          <span className={cn("text-sm font-medium truncate", titulo ? "text-ink" : "text-ink-muted")}>{n}. {titulo || "Pergunta sem título"}</span>
+          {c.obrigatorio && <span className="text-atrasado text-sm" aria-label="obrigatória">*</span>}
+          {c.condicao && <span className="shrink-0 rounded bg-surface-alt px-1.5 py-0.5 text-[10px] text-ink-muted" data-selo-condicao>Condicional</span>}
+        </button>
+        {aberta && (
+          // no celular, o tipo e as ações descem para a linha de baixo: o título fica inteiro
+          <div className="order-last basis-full flex items-center gap-1 pt-2 sm:order-none sm:basis-auto sm:pt-0">
+            <select value={tipo} onChange={(e) => onChange((x) => ({ ...trocarTipo(x, e.target.value as TipoPergunta), _k: x._k }))} aria-label={`Tipo da pergunta ${n}`} data-tipo-select
+              className="min-w-0 flex-1 sm:flex-none border border-surface-border rounded px-2 py-1 text-xs bg-white sm:w-40 h-8 disabled:bg-surface-alt">
+              {TIPOS_PERGUNTA.map((t) => <option key={t.id} value={t.id}>{t.rotulo}</option>)}
+            </select>
+            {!somenteLeitura && (
+              <span className="inline-flex items-center shrink-0">
+                <button type="button" onClick={onDuplicar} aria-label={`Duplicar a pergunta ${n}`} title="Duplicar" data-duplicar-pergunta className="p-1.5 text-ink-muted hover:text-ink"><Copy className="w-4 h-4" aria-hidden /></button>
+                <button type="button" onClick={onExcluir} aria-label={`Excluir a pergunta ${n}`} title="Excluir" data-excluir-pergunta className="p-1.5 text-atrasado/80 hover:text-atrasado"><Trash2 className="w-4 h-4" aria-hidden /></button>
+              </span>
+            )}
+          </div>
+        )}
+        <button type="button" onClick={() => onAbrir(!aberta)} aria-label={aberta ? `Recolher a pergunta ${n}` : `Abrir a pergunta ${n}`} data-abrir-pergunta
+          className="p-1.5 rounded-lg border border-surface-border text-ink-muted hover:text-ink shrink-0">
+          <ChevronDown className={cn("w-4 h-4 transition-transform", aberta && "rotate-180")} aria-hidden />
+        </button>
+      </div>
+      {!aberta && problema && <p className="px-3 pb-2 -mt-1 text-xs text-atrasado" data-problema-pergunta>{problema}</p>}
+      {aberta && (
+        <div className="px-3 pb-3 space-y-3 border-t border-surface-border pt-3" data-corpo-pergunta>
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-ink-muted">Título <span className="text-atrasado">*</span></span>
+            <Input ref={refInput} value={c.label} maxLength={MAX_TITULO_PERGUNTA} onChange={(e) => onChange((x) => ({ ...x, label: e.target.value }))} placeholder="Título da pergunta"
+              aria-label={`Pergunta ${n}`} className="text-sm" data-texto-pergunta />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-ink-muted">Descrição</span>
+            <Textarea value={c.descricao ?? ""} rows={2} maxLength={MAX_DESCRICAO} onChange={(e) => onChange((x) => ({ ...x, descricao: e.target.value }))} placeholder="Opcional"
+              aria-label={`Pergunta ${n}, descrição`} className="text-sm" data-descricao-pergunta />
+            <span className="block text-right text-[11px] text-ink-subtle tabular-nums" data-contador-descricao-pergunta>{(c.descricao ?? "").length} / {MAX_DESCRICAO}</span>
+          </label>
+          {ehEscolha(c.tipo) && <OpcoesEscolha c={c} n={n} somenteLeitura={somenteLeitura} avaliado={avaliado} onChange={onChange} />}
+          {c.tipo === "NUMERO" && <ConfigNumero c={c} n={n} onChange={onChange} />}
+          {c.condicao && <EditorCondicao c={c} n={n} origens={origens} somenteLeitura={somenteLeitura} onChange={onChange} />}
+          {problema && <p className="text-xs text-atrasado" data-problema-pergunta>{problema}</p>}
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-surface-border">
+            {!c.condicao && !somenteLeitura && origens.length > 0 ? (
+              <button type="button" data-adicionar-condicao
+                onClick={() => onChange((x) => ({ ...x, condicao: { origem: origens[origens.length - 1]._k, operador: "IGUAL", valor: respostasPossiveis(origens[origens.length - 1])[0] ?? "" } }))}
+                className="inline-flex items-center gap-1 rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-medium text-acento hover:border-acento">
+                <Plus className="w-3.5 h-3.5" aria-hidden /> Adicionar condição
+              </button>
+            ) : <span />}
+            <label className="inline-flex items-center gap-2 text-xs text-ink-muted cursor-pointer select-none">
+              Obrigatória
+              <input type="checkbox" role="switch" checked={c.obrigatorio} onChange={(e) => onChange((x) => ({ ...x, obrigatorio: e.target.checked }))} data-obrigatoria
+                className="peer sr-only" />
+              <span aria-hidden className="relative w-8 h-[18px] rounded-full bg-surface-border transition-colors peer-checked:bg-acento peer-focus-visible:ring-2 peer-focus-visible:ring-acento/40 after:absolute after:top-[2px] after:left-[2px] after:w-[14px] after:h-[14px] after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-[14px]" />
+            </label>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** A condição da pergunta: só aparece quando a pergunta escolhida (anterior, de seleção) é ou não é a resposta escolhida */
+function EditorCondicao({ c, n, origens, somenteLeitura, onChange }: {
+  c: PerguntaTela; n: number; origens: PerguntaTela[]; somenteLeitura: boolean; onChange: (f: (c: PerguntaTela) => PerguntaTela) => void;
+}) {
+  const cond = c.condicao!;
+  const origem = origens.find((x) => x._k === cond.origem);
+  const respostas = origem ? respostasPossiveis(origem) : [];
+  const classe = "w-full min-w-0 border border-surface-border rounded px-2 py-1 text-xs bg-white h-8 disabled:bg-surface-alt";
+  const mudar = (p: Partial<typeof cond>) => onChange((x) => ({ ...x, condicao: { ...x.condicao!, ...p } }));
+  return (
+    <fieldset className="space-y-1.5" data-condicao-pergunta>
+      <legend className="text-xs font-medium text-ink-muted">Condição</legend>
+      <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,2fr)_auto] gap-2 items-end">
+        <label className="space-y-0.5"><span className="text-[11px] text-ink-subtle">Pergunta</span>
+          <select value={origem ? cond.origem : ""} className={classe} aria-label={`Pergunta ${n}, pergunta da condição`} data-condicao-origem
+            onChange={(e) => { const o = origens.find((x) => x._k === e.target.value); mudar({ origem: e.target.value, valor: o ? respostasPossiveis(o)[0] ?? "" : "" }); }}>
+            {!origem && <option value="">Selecione</option>}
+            {origens.map((o) => <option key={o._k} value={o._k}>{o.label.trim()}</option>)}
+          </select>
+        </label>
+        <label className="space-y-0.5"><span className="text-[11px] text-ink-subtle">Condição</span>
+          <select value={cond.operador} className={classe} aria-label={`Pergunta ${n}, condição`} data-condicao-operador
+            onChange={(e) => mudar({ operador: e.target.value as OperadorCondicao })}>
+            {(Object.keys(ROTULO_OPERADOR) as OperadorCondicao[]).map((op) => <option key={op} value={op}>{ROTULO_OPERADOR[op]}</option>)}
+          </select>
+        </label>
+        <label className="space-y-0.5"><span className="text-[11px] text-ink-subtle">Resposta</span>
+          <select value={respostas.includes(cond.valor) ? cond.valor : ""} className={classe} aria-label={`Pergunta ${n}, resposta da condição`} data-condicao-valor
+            onChange={(e) => mudar({ valor: e.target.value })}>
+            {!respostas.includes(cond.valor) && <option value="">Selecione</option>}
+            {respostas.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </label>
         {!somenteLeitura && (
-          <span className="inline-flex items-center shrink-0">
-            <button type="button" onClick={onDuplicar} aria-label={`Duplicar a pergunta ${n}`} title="Duplicar" data-duplicar-pergunta className="p-1.5 text-ink-muted hover:text-ink"><Copy className="w-4 h-4" aria-hidden /></button>
-            <button type="button" onClick={onExcluir} aria-label={`Excluir a pergunta ${n}`} title="Excluir" data-excluir-pergunta className="p-1.5 text-ink-muted hover:text-atrasado"><Trash2 className="w-4 h-4" aria-hidden /></button>
-          </span>
+          <button type="button" onClick={() => onChange((x) => ({ ...x, condicao: null }))} aria-label={`Excluir a condição da pergunta ${n}`} title="Excluir condição" data-excluir-condicao
+            className="h-8 w-8 inline-flex items-center justify-center rounded border border-surface-border text-atrasado/80 hover:text-atrasado"><Trash2 className="w-4 h-4" aria-hidden /></button>
         )}
       </div>
-      <Input ref={refInput} value={c.label} onChange={(e) => onChange((x) => ({ ...x, label: e.target.value }))} placeholder="Título da pergunta"
-        aria-label={`Pergunta ${n}`} className="text-sm" data-texto-pergunta />
-      <Input value={c.descricao ?? ""} onChange={(e) => onChange((x) => ({ ...x, descricao: e.target.value }))} placeholder="Descrição (opcional)"
-        aria-label={`Pergunta ${n}, descrição`} className="text-sm h-8" data-descricao-pergunta />
-      {c.tipo === "MULTIPLA_ESCOLHA" && <OpcoesEscolha c={c} n={n} somenteLeitura={somenteLeitura} avaliado={avaliado} onChange={onChange} />}
-      {c.tipo === "NUMERO" && <ConfigNumero c={c} n={n} onChange={onChange} />}
-      <div className="flex items-center justify-end pt-1 border-t border-surface-border">
-        <label className="inline-flex items-center gap-2 text-xs text-ink-muted cursor-pointer select-none pt-1.5">
-          Obrigatória
-          <input type="checkbox" role="switch" checked={c.obrigatorio} onChange={(e) => onChange((x) => ({ ...x, obrigatorio: e.target.checked }))} data-obrigatoria
-            className="peer sr-only" />
-          <span aria-hidden className="relative w-8 h-[18px] rounded-full bg-surface-border transition-colors peer-checked:bg-acento peer-focus-visible:ring-2 peer-focus-visible:ring-acento/40 after:absolute after:top-[2px] after:left-[2px] after:w-[14px] after:h-[14px] after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-[14px]" />
-        </label>
-      </div>
-    </li>
+    </fieldset>
   );
 }
 
@@ -294,12 +416,12 @@ function OpcoesEscolha({ c, n, somenteLeitura, avaliado, onChange }: {
   }
   return (
     <div className="space-y-1.5" data-opcoes-escolha>
-      <p className="text-xs font-medium text-ink-muted">Opções</p>
+      <p className="text-xs font-medium text-ink-muted">Opções <span className="tabular-nums">({ops.length})</span></p>
       <DndContext sensors={sensores} collisionDetection={closestCenter} onDragEnd={aoSoltar}>
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
           <ul className="space-y-1.5">
             {ops.map((o, i) => (
-              <LinhaOpcao key={ids[i]} id={ids[i]} somenteLeitura={somenteLeitura} n={n} i={i}>
+              <LinhaOpcao key={ids[i]} id={ids[i]} somenteLeitura={somenteLeitura} n={n} i={i} marcador={c.tipo === "MULTIPLA_ESCOLHA" ? "caixa" : c.tipo === "LISTA" ? null : "radio"}>
                 <Input ref={i === ops.length - 1 ? ultima : undefined} value={o} placeholder={`Opção ${i + 1}`} aria-label={`Pergunta ${n}, opção ${i + 1}`} data-opcao-escolha
                   onChange={(e) => gravar(ops.map((x, j) => (j === i ? e.target.value : x)))}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); adicionar(); } }}
@@ -321,13 +443,16 @@ function OpcoesEscolha({ c, n, somenteLeitura, avaliado, onChange }: {
         </SortableContext>
       </DndContext>
       {!somenteLeitura && (
-        <button type="button" onClick={adicionar} className="text-xs text-acento hover:underline inline-flex items-center gap-1" data-adicionar-opcao><Plus className="w-3 h-3" aria-hidden /> Adicionar opção</button>
+        <button type="button" onClick={adicionar} data-adicionar-opcao
+          className="w-full max-w-sm rounded-lg bg-acento/10 px-3 py-1.5 text-xs font-medium text-acento hover:bg-acento/15 inline-flex items-center justify-center gap-1"><Plus className="w-3 h-3" aria-hidden /> Adicionar opção</button>
       )}
     </div>
   );
 }
 
-function LinhaOpcao({ id, somenteLeitura, n, i, children }: { id: string; somenteLeitura: boolean; n: number; i: number; children: React.ReactNode }) {
+function LinhaOpcao({ id, somenteLeitura, n, i, marcador, children }: {
+  id: string; somenteLeitura: boolean; n: number; i: number; marcador: "radio" | "caixa" | null; children: React.ReactNode;
+}) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: somenteLeitura });
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-linha-opcao
@@ -335,7 +460,8 @@ function LinhaOpcao({ id, somenteLeitura, n, i, children }: { id: string; soment
       {!somenteLeitura ? (
         <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Arrastar a opção ${i + 1} da pergunta ${n}`} data-arrastar-opcao
           className="p-0.5 text-ink-subtle hover:text-ink cursor-grab active:cursor-grabbing touch-none"><GripVertical className="w-3.5 h-3.5" aria-hidden /></button>
-      ) : <span className="w-3 h-3 rounded-full border border-surface-border shrink-0" aria-hidden />}
+      ) : null}
+      {marcador && <span className={cn("w-3.5 h-3.5 border border-surface-border shrink-0", marcador === "radio" ? "rounded-full" : "rounded-[3px]")} aria-hidden data-marcador-opcao={marcador} />}
       {children}
     </li>
   );
@@ -363,6 +489,8 @@ function ConfigNumero({ c, n, onChange }: { c: PerguntaTela; n: number; onChange
 /** A prévia: o celular do técnico com o componente real do app (responde de mentira, nada grava) */
 function PreviaCelular({ perguntas, nome }: { perguntas: PerguntaTela[]; nome: string }) {
   const [respostas, setRespostas] = useState<Record<string, { resposta: string | null; arquivoUrl: string | null }>>({});
+  // a prévia segue as condições: a pergunta condicional aparece quando a resposta de mentira atende a condição
+  const porChave = new Map(perguntas.map((c) => [c._k, c]));
   return (
     <div className="mx-auto w-full max-w-[260px]" data-previa-celular>
       <p className="text-xs text-ink-muted mb-1.5">Como o técnico vê</p>
@@ -370,7 +498,7 @@ function PreviaCelular({ perguntas, nome }: { perguntas: PerguntaTela[]; nome: s
         <div className="h-5 bg-ink/80 flex justify-center items-start"><span className="mt-1 w-14 h-1.5 rounded-full bg-white/30" aria-hidden /></div>
         <div className="max-h-[520px] overflow-y-auto p-3 space-y-3">
           <p className="text-xs font-semibold text-ink">Formulário: {nome.trim() || "Sem nome"}</p>
-          {perguntas.length === 0 ? <p className="text-xs text-ink-muted">As perguntas aparecem aqui.</p> : perguntas.map((c) => (
+          {perguntas.length === 0 ? <p className="text-xs text-ink-muted">As perguntas aparecem aqui.</p> : perguntas.filter((c) => perguntaVisivel(c, porChave, (k) => respostas[k]?.resposta)).map((c) => (
             <div key={`${c._k}-${tipoDaPergunta(c)}-${JSON.stringify(c.opcoes ?? null)}`} className="bg-white rounded-lg border border-surface-border p-2.5">
               <CampoFormulario campo={{ id: c._k, label: c.label.trim() || "Pergunta sem texto", descricao: c.descricao ?? null, tipo: c.tipo, obrigatorio: c.obrigatorio, ordem: c.ordem, opcoes: c.opcoes ?? null, ativo: true }}
                 valor={respostas[c._k]} somenteLeitura={false}

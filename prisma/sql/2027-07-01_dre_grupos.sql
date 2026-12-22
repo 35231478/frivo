@@ -21,11 +21,11 @@ ALTER TABLE "categorias_financeiras" ADD COLUMN IF NOT EXISTS "dre_grupo_id" TEX
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'dre_grupos_empresa_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'dre_grupos_empresa_id_fkey' AND conrelid = '"dre_grupos"'::regclass) THEN
     ALTER TABLE "dre_grupos" ADD CONSTRAINT "dre_grupos_empresa_id_fkey"
       FOREIGN KEY ("empresa_id") REFERENCES "empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'categorias_financeiras_dre_grupo_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'categorias_financeiras_dre_grupo_id_fkey' AND conrelid = '"categorias_financeiras"'::regclass) THEN
     ALTER TABLE "categorias_financeiras" ADD CONSTRAINT "categorias_financeiras_dre_grupo_id_fkey"
       FOREIGN KEY ("dre_grupo_id") REFERENCES "dre_grupos"("id") ON DELETE SET NULL ON UPDATE CASCADE;
   END IF;

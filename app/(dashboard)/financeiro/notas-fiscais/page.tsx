@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { carregarCentral } from "@/lib/nfse/central-server";
+import { emSomenteLeitura } from "@/lib/acesso/somente-leitura";
 import { NotasCentralView } from "@/components/fiscal/notas-central";
 import { situacaoEmissaoDaEmpresa } from "@/lib/nfse/situacao-emissao-server";
 
@@ -17,6 +18,9 @@ export default async function NotasFiscaisPage({ searchParams }: { searchParams:
   const session = await exigirModuloNaPagina("fiscal");
   const u = session.user;
   if (!pode(u.permissoes, "financeiro", "fiscal", u.role)) redirect("/sem-permissao");
-  const [dados, emissao] = await Promise.all([carregarCentral(u.empresaId, sp), situacaoEmissaoDaEmpresa(u.empresaId)]);
+  const [dados, emissao] = await Promise.all([
+    carregarCentral(u.empresaId, sp, new Date(), { marcarVistos: !emSomenteLeitura(u) }),
+    situacaoEmissaoDaEmpresa(u.empresaId),
+  ]);
   return <NotasCentralView dados={dados} emissao={emissao} />;
 }

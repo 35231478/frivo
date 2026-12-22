@@ -671,7 +671,9 @@ model Empresa {
 
   /// Leva 05/12 (R2): os links curtos e os envios do relatório ao cliente
   relatorioLinks  RelatorioLink[]
+  agendamentosRelatorio AgendamentoRelatorio[]
   relatorioEnvios RelatorioEnvio[]
+  pacotesContador PacoteContadorEnvio[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados de OS com o que foi apagado (recuperável)
   osEquipamentosRemovidos OsEquipamentoRemovido[]
   /// A13 (segunda rodada, item 6): os registros do primeiro acesso guiado do app (dados conferidos, ciência da LGPD, Pix)
@@ -4896,6 +4898,9 @@ model Orcamento {
   dataFimContrato      DateTime?          @map("data_fim_contrato")
   condicaoPagamento    String?            @map("condicao_pagamento")
   diaFaturamento       Int?               @map("dia_faturamento")
+  /// Venda recorrente (22/12, como no CA): "vencer sempre no dia" (1 a 30; 31 = último dia do mês). Vazio = vence no
+  /// dia da geração (diaFaturamento), como antes. Vira dia fixo do mês no contrato. SQL: prisma/sql/2027-06-29_orcamento_parcelas.sql
+  diaVencimentoContrato Int?              @map("dia_vencimento_contrato")
   perfilFaturamento    PerfilFaturamento? @map("perfil_faturamento")
   exigePcAntesNf       Boolean            @default(false) @map("exige_pc_antes_nf")
   responsavelTecnicoId String?            @map("responsavel_tecnico_id")
@@ -4928,6 +4933,10 @@ model Orcamento {
   prazoExecucao           String?           @map("prazo_execucao")
   /// Forma de pagamento (à vista / parcelado / PIX / boleto…); sai no documento
   formaPagamento          String?           @map("forma_pagamento")
+  /// Venda avulsa (22/12, como no Conta Azul): em quantas parcelas mensais a cobrança sai na aprovação (2 a 48). Vazio =
+  /// à vista (uma conta só, como sempre). A venda recorrente (proposta de contrato) não usa: cobra pelo contrato.
+  /// SQL: prisma/sql/2027-06-29_orcamento_parcelas.sql
+  parcelas                Int?
   /// Garantias (texto curto: "90 dias", "Conforme fabricante"); saem nas Condições do documento
   garantiaServico         String?           @map("garantia_servico")
   garantiaPecas           String?           @map("garantia_pecas")
@@ -7279,6 +7288,68 @@ model RelatorioLink {
 /// Leva 05/12 (R2): o registro de cada envio do relatório de uma atividade ao cliente: a quem, por qual canal
 /// (EMAIL | WHATSAPP), quando, a situação (ENVIANDO | ENVIADO | FALHOU) e quem enviou (vazio = automático).
 /// `chaveAutomatica`: o envio automático é um só por atividade, contato e canal (a chave única decide).
+/// Agendador de relatórios (Relatórios › Agendador): os relatórios do financeiro que vão sozinhos por e-mail numa
+/// frequência (todo dia, toda semana no dia escolhido, todo mês no dia escolhido). Gerados no envio, com a permissão de
+/// quem salvou o agendamento (o responsável): quem perdeu o acesso a um relatório não o envia mais.
+model AgendamentoRelatorio {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  nome            String
+  /// Os ids do catálogo (lib/relatorios/agendador › RELATORIOS_AGENDAVEIS)
+  relatorios      String[]
+  /// PDF | XLSX
+  formato         String    @default("PDF")
+  /// DIARIA | SEMANAL | MENSAL
+  frequencia      String
+  /// SEMANAL: 0 (domingo) a 6 (sábado)
+  diaSemana       Int?      @map("dia_semana")
+  /// MENSAL: 1 a 28
+  diaMes          Int?      @map("dia_mes")
+  destinatarios   String[]
+  ativo           Boolean   @default(true)
+  /// Quem salvou por último: os relatórios saem com a permissão dele
+  responsavelId   String    @map("responsavel_id")
+  responsavelNome String    @map("responsavel_nome")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
+
+  empresa Empresa                  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  envios  EnvioRelatorioAgendado[]
+
+  @@index([empresaId])
+  @@map("agendamentos_relatorio")
+}
+
+/// Cada envio de um agendamento (o automático do dia ou o "Enviar agora"): o período, para quem, o que foi e se deu certo
+model EnvioRelatorioAgendado {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  agendamentoId   String    @map("agendamento_id")
+  /// "21/12/2026", "15/12/2026 a 21/12/2026", "Novembro de 2026"
+  periodo         String
+  /// ENVIANDO | ENVIADO | PARCIAL | FALHOU
+  situacao        String    @default("ENVIANDO")
+  destinatarios   String[]
+  /// Os nomes dos arquivos que foram
+  arquivos        String[]  @default([])
+  tamanhoBytes    Int       @default(0) @map("tamanho_bytes")
+  /// O relatório que ficou de fora e por quê (ex.: o responsável não vê mais)
+  pendencias      String[]  @default([])
+  erro            String?
+  automatico      Boolean   @default(false)
+  /// O automático do dia: "<agendamento>:<AAAA-MM-DD>" não deixa sair duas vezes
+  chaveAutomatica String?   @unique @map("chave_automatica")
+  enviadoPorId    String?   @map("enviado_por_id")
+  enviadoPorNome  String?   @map("enviado_por_nome")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  concluidoEm     DateTime? @map("concluido_em")
+
+  agendamento AgendamentoRelatorio @relation(fields: [agendamentoId], references: [id], onDelete: Cascade)
+
+  @@index([agendamentoId, criadoEm])
+  @@map("agendamento_relatorio_envios")
+}
+
 model RelatorioEnvio {
   id               String   @id @default(cuid())
   empresaId        String   @map("empresa_id")
@@ -11852,4 +11923,41 @@ model DreGrupo {
 
   @@index([empresaId])
   @@map("dre_grupos")
+}
+
+/// Acesso e contador, PR 5: o pacote mensal do contador (Configurações › Contador › Pacote mensal). Cada linha é um
+/// envio: o mês, para quem foi, quantas notas, se foi anexo ou link com validade (ZIP grande) e se deu certo.
+model PacoteContadorEnvio {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  /// O mês do pacote, "AAAA-MM"
+  competencia     String    @db.VarChar(7)
+  /// ENVIANDO | ENVIADO | PARCIAL (saiu para parte dos contadores) | FALHOU
+  situacao        String    @default("ENVIANDO")
+  /// Os e-mails dos contadores na hora do envio
+  destinatarios   String[]
+  notasEmitidas   Int       @default(0) @map("notas_emitidas")
+  notasRecebidas  Int       @default(0) @map("notas_recebidas")
+  arquivos        Int       @default(0)
+  tamanhoBytes    Int       @default(0) @map("tamanho_bytes")
+  /// ZIP acima do limite do anexo: foi como link com validade
+  comoLink        Boolean   @default(false) @map("como_link")
+  /// Só o hash do token do link (o token vai no e-mail e não fica no banco)
+  tokenHash       String?   @unique @map("token_hash")
+  expiraEm        DateTime? @map("expira_em")
+  /// O que não entrou no ZIP (ex.: o PDF de uma nota que o PlugNotas não devolveu)
+  pendencias      String[]  @default([])
+  erro            String?
+  /// O envio automático do dia escolhido (PR 6): a chave impede repetir o mesmo mês
+  automatico      Boolean   @default(false)
+  chaveAutomatica String?   @unique @map("chave_automatica")
+  enviadoPorId    String?   @map("enviado_por_id")
+  enviadoPorNome  String?   @map("enviado_por_nome")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  concluidoEm     DateTime? @map("concluido_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, criadoEm])
+  @@map("pacotes_contador_envios")
 }

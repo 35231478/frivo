@@ -79,3 +79,32 @@ visivelmente diferente; **baixa** quando é detalhe.
 3. Atividades, Equipes, Ocorrências e Obras: conferidos, sem diferença de padrão além do rodapé (A1) e do A11, que é proposital.
 4. Esperam o Edione: A3 (abrir com 25 por página), A9 (Campos personalizados no equipamento, pede tabela nova) e A10
    (painéis abaixo da lista de orçamentos).
+
+## Lote 2 (22/12, à tarde)
+
+Decisão do Edione: as listas do operacional abrem com **25 por página**, como no Field; o financeiro segue com 50
+(Conta Azul). Feito neste lote (A3).
+
+Aviso de método: depois de uma pausa da sessão, os prints do Field deixaram de estar visíveis para quem fez este lote;
+a comparação foi feita pela descrição deles anotada no início ("O padrão do Field", acima). Telas sem print do Field
+(Produtos e serviços, Tipos, relatórios) foram comparadas só com esse padrão geral.
+
+| # | Tela | Diferença (Field × Frivo) | Gravidade | Proposital? | Situação |
+|---|---|---|---|---|---|
+| A3 | Todas as listas do operacional | O Field abre com 25 por página; o Frivo abria com 50 | Baixa | Não | **Corrigido** neste lote: OS, Atividades, Equipamentos, Veículos, Colaboradores, Orçamentos e Obras abrem com 25 (25, 50 e 100 na escolha) |
+| B1 | OS aberta, abas | Ordem e nomes das abas, Resumo da OS, Dados da OS e "Editar atividade" no lugar das abas | - | - | Conferido: igual (partes 1 a 8 e as sessões de Movimentações, Orçamentos e Despesas) |
+| B2 | OS › Despesas, "Adicionar despesa" | Field: Atividade, Tipo, Colaborador, Valor, Observação. Frivo: os mesmos, mais Dia, Quem pagou e Comprovante | - | Frivo a mais (liga ao financeiro) | Conferido: igual no essencial |
+| B3 | Gaveta Filtros | "Pesquisar filtros…", grupos que recolhem, estrela de favorito, Limpar filtros | - | - | Conferido: igual |
+| B4 | Menu Colunas | Pesquisar coluna, "Todas as colunas", arrastar para ordenar, Restaurar padrão | - | - | Conferido: igual |
+| B5 | Cliente aberto | O Field tem a aba Atendimento; no Frivo ela virou parte do Histórico | Média | **Sim**: decisão do Edione de 17/12 (IN-20) | Mantido |
+| B6 | Cliente aberto | O Field tem as abas Modelos e Campos customizados; o Frivo não tem | Média | Não | Da sessão Portal; Campos customizados pede tabela nova (mesma pergunta do A9) |
+| B7 | Produtos, Serviços, Tipos de OS, Tipos de equipamento (Configurações › Operação) | O topo tem duas linhas: abas Ativos/Inativos/Todos, a busca, os filtros Categoria e "Disponível para" à vista, e Baixar e Importar planilha soltos. O rodapé ainda é o antigo. No padrão, é uma linha só (título, busca, Filtros, Mais ações, Novo), com os filtros na gaveta e as planilhas no Mais ações | Média | Não | **A fazer**: o desenho vem do `CadastroPadrao`, comum a 20 cadastros, inclusive os do financeiro (fornecedores, centros de custo). Fazer como opção do componente, ligada só nos do operacional |
+| B8 | Tipos de despesa | Não há tela própria: o tipo da despesa é uma lista fixa | Baixa | A conferir | Perguntar ao Edione se quer o cadastro, como no Field |
+| B9 | Relatório Cumprimento de prazos | Topo numa linha, com Filtros, Mais ações e Colunas | - | - | Conferido: no padrão |
+
+### Ainda não conferido (próxima sessão)
+
+- Atividades em detalhe: colunas e filtros contra o print do Field.
+- Orçamento aberto, aba por aba (Geral, Itens, Anexos, Histórico).
+- Desempenho e Frivo IA (relatórios do operacional).
+- Filtros e colunas de cada lista, um por um, contra o print da lista de OS.
