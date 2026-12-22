@@ -167,7 +167,8 @@ describe.skipIf(!URL_PG)("A1: antes e depois automático pelo app (PostgreSQL re
     const [z] = await sync([mover("aA", { id: "fOutra" }, "DEPOIS")]);
     expect([z.ok, z.status]).toEqual([false, 404]);
     comoTecnico("e1", "uT", "t1", { ...permissoesVazias(), ordens: { visualizar: true } });
-    expect((await syncBruto([mover("aA", { id: "fA2" }, "DEPOIS")])).status).toBe(403);
+    // Só consulta: o envio passa (o que é da pessoa grava), a gravação na OS é recusada item a item
+    expect((await syncBruto([mover("aA", { id: "fA2" }, "DEPOIS")])).json.resultados[0]).toMatchObject({ ok: false, status: 403 });
     expect([await momento("fA2"), await momento("fOutra")]).toEqual(["ANTES", "ANTES"]);
     expect(await iniciada("aA", "eq2")).toBeNull();
   });

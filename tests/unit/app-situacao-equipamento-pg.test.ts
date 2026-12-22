@@ -170,7 +170,8 @@ describe.skipIf(!URL_PG)("Situação do equipamento pelo app (PostgreSQL real)",
     expect([z.ok, z.status]).toEqual([false, 404]);
     // sem "OS › Editar" nem "OS › Concluir": a fila inteira é recusada
     comoTecnico("e1", "uT", "t1", { ...permissoesVazias(), ordens: { visualizar: true } });
-    expect((await syncBruto([sit("aA", "eq1", { situacao: "PARADO", antes: NADA })])).status).toBe(403);
+    // Só consulta: o envio passa (o que é da pessoa grava), a gravação na OS é recusada item a item
+    expect((await syncBruto([sit("aA", "eq1", { situacao: "PARADO", antes: NADA })])).json.resultados[0]).toMatchObject({ ok: false, status: 403 });
     expect((await prisma.atividadeEquipamento.findMany({ where: { situacao: { not: null } } })).length).toBe(0);
   });
 

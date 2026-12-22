@@ -34,6 +34,10 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Agenda | semana, próximos 14 dias, Dias anteriores, Começadas antes | ok | |
 | Meu dia | OS reagendada pelo escritório: faixa "OS-1288 reagendada para 23/12 · Entendi" | corrigido | a OS sumia sem aviso: o pedido da lista do dia saía sem dizer o que o celular tinha (o Meu dia pegava carona no pedido do porteiro) |
 | Meu dia | OS já começada e reagendada pelo escritório | ok | continua no dia, em "Parado" ("Em andamento desde 10:28 · Abrir") |
+| Primeiro acesso | guia no Perfil (técnico só de consulta, empresa com o guia ligado): Meus dados, LGPD, assinatura | corrigido | "Está tudo certo" mostrava "Conferido", mas o servidor recusava o envio inteiro (403): a ciência da LGPD e a assinatura nunca chegavam ao escritório. Agora o que é da própria pessoa grava; gravação em OS continua recusada, item a item |
+| Primeiro acesso | o guia não abre sozinho com OS em andamento | ok | de propósito: não interrompe o serviço; fica no Perfil ("Faltam 4") |
+| Primeiro acesso | botão "?" de ajuda (desenho de 18 px) | ok | a área de toque já é de 44 px (borda invisível em volta) |
+| Perfil (só consulta) | Comissões, Despesas e Dados de pagamento aparecem para quem só consulta OS | pendente | a despesa sem OS desse técnico é recusada pelo servidor (precisa de editar ou concluir OS); decidir se ele lança despesa |
 | Chat | ler, enviar texto longo | ok | chegou em os_comentarios |
 | OS | A caminho (toque duplo) | ok | um registro só |
 | OS | Cheguei, longe do endereço (11,9 km) | ok | pergunta e grava no histórico |
@@ -146,4 +150,4 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 
 ## Ainda não testado
 
-Etiqueta por foto (OCR), "O que levar" (o seed não tem material previsto), primeiro acesso, a conferência no relatório do cliente depois de concluir.
+Etiqueta por foto (OCR), "O que levar" (o seed não tem material previsto), a conferência no relatório do cliente depois de concluir.
