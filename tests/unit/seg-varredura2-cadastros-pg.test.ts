@@ -66,23 +66,12 @@ describe.skipIf(!URL_PG)("Varredura de acesso 22/12: financeiro e cadastros (Pos
     expect(JSON.stringify((await chamarRota("contas-pagar/[id]", "GET", undefined, { id: "cp1" })).json)).toContain("chave-pix");
   });
 
-  it("contas a receber: a edição não vira perda nem reabre a conta encerrada", async () => {
-    await p.contaReceber.create({ data: { id: "cr1", empresaId: "e1", clienteId: "c-e1", numero: "CR-1", descricao: "Fatura", valor: 100, dataVencimento: new Date("2026-12-30"), status: "A_RECEBER" } });
-    const outras = ((await import("@prisma/client")).Prisma.dmmf.datamodel.enums.find((e) => e.name === "StatusContaReceber")!.values.map((v) => v.name)).filter((s) => !["RECEBIDO", "CANCELADO", "A_RECEBER", "ATRASADO"].includes(s));
-    como({ financeiro: { visualizar: true, contasReceber: true } });
-    for (const status of outras) expect((await chamarRota("contas-receber/[id]", "PUT", { status }, { id: "cr1" })).status).toBeGreaterThanOrEqual(400);
-    expect((await p.contaReceber.findUnique({ where: { id: "cr1" } })).status).toBe("A_RECEBER");
-    await p.contaReceber.update({ where: { id: "cr1" }, data: { status: "CANCELADO" } });
-    expect((await chamarRota("contas-receber/[id]", "PUT", { status: "A_RECEBER" }, { id: "cr1" })).status).toBe(409);
-  });
-
-  it("exportações do financeiro recusam com o módulo desligado", async () => {
+  it("a relação de contas recusa com o módulo desligado", async () => {
     como({ financeiro: { visualizar: true, contasReceber: true } });
     await desligar(p, "e1", "financeiro");
-    for (const rota of ["contas-pagar/exportar", "contas-receber/exportar", "financeiro/relatorios/relacao-contas"])
-      expect([rota, (await chamarRota(rota, "GET")).status]).toEqual([rota, 403]);
+    expect((await chamarRota("financeiro/relatorios/relacao-contas", "GET")).status).toBe(403);
     await ligar(p, "e1", "financeiro");
-    expect((await chamarRota("contas-pagar/exportar", "GET")).status).toBe(200);
+    expect((await chamarRota("financeiro/relatorios/relacao-contas", "GET")).status).toBe(200);
   });
 
   it("documento disciplinar: sem a permissão, não lista, não baixa, não exclui e não anexa", async () => {

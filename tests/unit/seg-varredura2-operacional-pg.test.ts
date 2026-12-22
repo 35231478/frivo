@@ -132,17 +132,6 @@ describe.skipIf(!URL_PG)("Varredura de acesso 22/12: operação (PostgreSQL real
     ] as const) expect([rota, metodo, (await chamarRota(rota, metodo, metodo === "GET" ? undefined : {}, params)).status]).toEqual([rota, metodo, 403]);
   });
 
-  it("status financeiro do cliente: sem Financeiro (ou com o módulo desligado), sem valores", async () => {
-    await p.contaReceber.create({ data: { id: "cr1", empresaId: "e1", clienteId: "c1", numero: "CR-1", descricao: "Fatura", valor: 777, dataVencimento: new Date("2026-01-10"), status: "ATRASADO" } });
-    comoSoOs();
-    expect(JSON.stringify((await chamarRota("clientes/[id]/status-financeiro", "GET", undefined, { id: "c1" })).json)).not.toContain("777");
-    logarComo(sessao);
-    expect(JSON.stringify((await chamarRota("clientes/[id]/status-financeiro", "GET", undefined, { id: "c1" })).json)).toContain("777");
-    await desligar(p, "e1", "financeiro");
-    expect(JSON.stringify((await chamarRota("clientes/[id]/status-financeiro", "GET", undefined, { id: "c1" })).json)).not.toContain("777");
-    await ligar(p, "e1", "financeiro");
-  });
-
   it("sino e push: o aviso da OS de outro vendedor não chega a quem só vê os próprios", async () => {
     const { contarAtividadesEsquecidas } = await import("@/lib/execucao/andamento-server");
     const { filtroOrdens } = await import("@/lib/escopo/proprios");

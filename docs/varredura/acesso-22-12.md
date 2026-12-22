@@ -18,20 +18,26 @@ O que não existe no código: perfil ou portal de parceiro. Gestor é o perfil p
 | Contas a pagar | Tornar recorrente aceitava cadastro (categoria, centro, fornecedor, colaborador) de outra empresa | Corrigido |
 | OS | O estado do link de compartilhar respondia como se a OS de outra empresa existisse, sem dado dela | Corrigido |
 
-Nenhuma leitura, lista, tela ou exportação conferida entregou dado de uma empresa à outra.
+Nenhuma leitura, lista, tela ou exportação conferida entregou dado de uma empresa à outra. Resultado do robô no código corrigido, 0 achados:
+
+- 239 rotas com id (181 com controle aberto) e 200 rotas de lista nos 8 perfis.
+- 189 telas do painel e do app; 31 rotas e telas do portal.
+- 477 métodos de gravação pelo endereço e 7.107 tentativas pelo corpo (1.177 aceitas pela rota).
+- Usuário inativo: os 8 perfis e o contato do portal perdem o acesso com a sessão aberta.
+
+O que o robô não provou: 77 rotas em que o registro fictício não abriu nem para a própria empresa (arquivos, a maioria). Nelas a conferência foi só pela leitura do código. O mesmo vale para os links públicos.
 
 ## 3. Permissões
 
 | Área | Achado | Situação |
 |---|---|---|
 | Contas a pagar | Dados de pagamento do favorecido iam para quem só consulta | Corrigido |
-| Contas a receber | A edição aceitava situações que têm ação própria (perda, estorno) e reabria conta encerrada | Corrigido |
-| Financeiro | Exportações seguiam com o módulo desligado | Corrigido |
+| Financeiro | O relatório Relação de contas seguia com o módulo desligado | Corrigido |
 | Pedidos de compra | Origem fora do escopo de quem vê só os próprios; rota do escritório aberta ao app | Corrigido |
 | OS e solicitações | Valores, orçamentos vinculados, fotos, áudios e contadores sem o escopo ou sem a permissão da área | Corrigido |
 | Orçamentos | Ligar a uma OS fora do escopo de quem vê só os próprios | Corrigido |
 | PMOC | Ocorrências sem o escopo de quem vê só os próprios | Corrigido |
-| Clientes e WhatsApp | Situação financeira e OS mostradas sem a permissão | Corrigido |
+| Ficha do cliente e WhatsApp | Situação financeira e OS mostradas sem a permissão | Corrigido |
 | Contratos | Próximo vencimento e relatório sem Contas a receber | Corrigido |
 | Obras | OS da obra sem o escopo de quem vê só as próprias | Corrigido |
 | Colaboradores | Documento disciplinar sem a permissão própria | Corrigido |
@@ -43,6 +49,11 @@ Nenhuma leitura, lista, tela ou exportação conferida entregou dado de uma empr
 | Portal do cliente | Contratos no Início sem Documentos | Corrigido |
 | Atividades | O botão Editar aparecia para quem só visualiza; agora é Abrir | Corrigido |
 | OS | Moldura vazia no lugar do botão de editar o cliente e o local, para quem não edita o cadastro | Corrigido |
+
+Achados também aqui e corrigidos em outros PRs, por isso fora deste:
+
+- #1334: situação da conta a receber pela edição, exportar contas a receber e valores no status financeiro do cliente. Nessa última rota falta ainda ocultar o valor das perdas de 12 meses.
+- #1337: exportar contas a pagar com o módulo desligado.
 
 ## 4. Para o Edione decidir (nada foi mudado)
 
@@ -71,3 +82,5 @@ O que uma permissão alcança hoje:
 18. O aviso do certificado do banco vai a quem emite boleto, mas a tela dele pede Configurações.
 
 O código de emissão de boleto não foi tocado.
+
+Prints: `docs/varredura/prints/acesso-22-12`.

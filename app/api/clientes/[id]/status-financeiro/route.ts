@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
-import { perdasParaTela, valoresDoCabecalho, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
-import { temModulo } from "@/lib/modulos/servidor";
 import { prisma } from "@/lib/prisma";
 import { calcularStatusFinanceiroDetalhado } from "@/lib/status-financeiro";
 import { perdasRecentesDoCliente } from "@/lib/financeiro/perda-estorno-server";
@@ -26,8 +24,5 @@ export async function GET(_: NextRequest, { params }: Params) {
 
   const [dados, perdas12m] = await Promise.all([calcularStatusFinanceiroDetalhado(id, empresaId), perdasRecentesDoCliente(id, empresaId)]);
   // Perdas nos últimos 12 meses: alerta informativo (não bloqueia) no cadastro e antes de atender
-  // Os valores, só para quem vê o financeiro, com o módulo ligado (a mesma regra da ficha do cliente)
-  const u = session.user!;
-  const veFinanceiro = veFinanceiroDoCliente((m, a) => pode(u.permissoes, m, a, u.role)) && (await temModulo(empresaId, "financeiro"));
-  return NextResponse.json({ status: dados.status, ...valoresDoCabecalho(dados, veFinanceiro), perdas12m: perdasParaTela(perdas12m, veFinanceiro) });
+  return NextResponse.json({ ...dados, perdas12m });
 }
