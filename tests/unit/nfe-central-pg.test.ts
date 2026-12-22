@@ -5,8 +5,11 @@
  *    cancelada; sem Fiscal nem Emitir NF-e = 403; de outra empresa = 404;
  *  - e-mail: sugere os e-mails de cobrança do cliente; envia aos digitados pelo PlugNotas e registra no histórico;
  *    e-mail inválido e nota não emitida são recusados sem enviar; só com Emitir NF-e;
- *  - aba NF-e: cartões (pendentes = orçamentos aprovados com produtos sem NF-e viva), filtro pelo cartão, busca,
- *    o motivo da falha com o atalho, os orçamentos pendentes; a outra empresa não aparece; a página abre a aba.
+ *  - aba NF-e: cartões (PR7: Canceladas, Pendentes = em transmissão e com falha, Emitidas, Total do período),
+ *    filtro pelo cartão, busca, o motivo da falha com o atalho, "Em aberto" (orçamentos aprovados com produtos sem
+ *    NF-e viva); a outra empresa não aparece; a página abre a aba;
+ *  - PR7: a configuração em 3 passos lida do banco; a planilha (Excel e CSV) com os filtros, só da empresa e só com
+ *    Fiscal ou Emitir NF-e.
  *
  *   PG_TESTE_URL="postgresql://frivo:frivo@localhost:5432/postgres" npx vitest run tests/unit/nfe-central-pg
  */
@@ -53,6 +56,7 @@ describe.skipIf(!URL_PG)("NF-e de produto: arquivos, e-mail e aba NF-e (PostgreS
   let arquivo: typeof import("@/app/api/fiscal/nfe/[id]/arquivo/route");
   let email: typeof import("@/app/api/fiscal/nfe/[id]/email/route");
   let central: typeof import("@/lib/nfe/central-nfe-server");
+  let exportar: typeof import("@/app/api/fiscal/nfe/exportar/route");
   const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
   const baixar = async (id: string, tipo: string) => {
     const r = await arquivo.GET(new NextRequest(`http://localhost/api/fiscal/nfe/${id}/arquivo?tipo=${tipo}`), ctx(id));
@@ -87,6 +91,7 @@ describe.skipIf(!URL_PG)("NF-e de produto: arquivos, e-mail e aba NF-e (PostgreS
     arquivo = await import("@/app/api/fiscal/nfe/[id]/arquivo/route");
     email = await import("@/app/api/fiscal/nfe/[id]/email/route");
     central = await import("@/lib/nfe/central-nfe-server");
+    exportar = await import("@/app/api/fiscal/nfe/exportar/route");
     await prisma.empresa.createMany({ data: [
       { id: "e1", nome: "Clima Total (fictícia)", cnpj: "12345678000190", email: "e@x.com" },
       { id: "e2", nome: "Outra (fictícia)", cnpj: "98765432000110", email: "o@x.com" },
@@ -168,7 +173,7 @@ describe.skipIf(!URL_PG)("NF-e de produto: arquivos, e-mail e aba NF-e (PostgreS
     expect(plug.chamadas).toHaveLength(0);
   });
 
-  it("aba NF-e: cartões, filtro, busca, motivo com atalho e pendentes; a outra empresa não aparece", async () => {
+  it("aba NF-e: cartões, filtro, busca, motivo com atalho e Em aberto; a outra empresa não aparece", async () => {
     await prisma.notaFiscalProduto.deleteMany({});
     const emitida = await nota({ orcamentoId: "orccom" });
     await nota({ status: "REJEITADO", autorizadaEm: null, motivo: "Rejeição 778: Informado NCM inexistente", orcamentoId: "orccanc" });
@@ -178,18 +183,23 @@ describe.skipIf(!URL_PG)("NF-e de produto: arquivos, e-mail e aba NF-e (PostgreS
     const sp = { periodo: "todos" };
     const d = await central.carregarCentralNfe("e1", sp);
     expect(d.resumo).toMatchObject({ emitidas: { q: 1 }, falha: { q: 1 }, canceladas: { q: 1 }, transmissao: { q: 1 } });
-    // pendentes: orcsem (sem nota) e orccanc (só falha e cancelada); orccom tem a emitida; rascunho não conta
-    expect(d.resumo.pendentes).toEqual({ q: 2, v: 1000 });
+    // PR7: Pendentes = em transmissão + com falha; Total = todas as notas do período, canceladas inclusive
+    expect(d.resumo.pendentes).toEqual({ q: 2, v: d.resumo.transmissao.v + d.resumo.falha.v });
+    expect(d.resumo.total).toEqual({ q: 4, v: d.resumo.pendentes.v + d.resumo.emitidas.v + d.resumo.canceladas.v });
+    // Em aberto: orcsem (sem nota) e orccanc (só falha e cancelada); orccom tem a emitida; rascunho não conta
+    expect(d.resumo.aberto).toEqual({ q: 2, v: 1000 });
+    expect((await central.carregarCentralNfe("e1", { ...sp, situacao: "pendentes" })).notas.map((n) => n.status).sort()).toEqual(["PROCESSANDO", "REJEITADO"]);
     expect(d.total).toBe(4);
     const falha = await central.carregarCentralNfe("e1", { ...sp, situacao: "falha" });
     expect(falha.notas).toHaveLength(1);
     expect(falha.notas[0]).toMatchObject({ motivo: expect.stringMatching(/NCM/), atalho: { link: "/configuracoes/nfe-produto" }, origem: { rotulo: "ORCCANC", link: "/orcamentos/orccanc?aba=cobranca" } });
-    const pend = await central.carregarCentralNfe("e1", { ...sp, situacao: "pendentes" });
+    const pend = await central.carregarCentralNfe("e1", { ...sp, situacao: "aberto" });
     expect(pend.pendentes.map((o) => o.codigo).sort()).toEqual(["ORCCANC", "ORCSEM"]);
     expect(pend.notas).toEqual([]);
     const busca = await central.carregarCentralNfe("e1", { ...sp, q: "ORCCOM" });
     expect(busca.notas.map((n) => n.id)).toEqual([emitida]);
     expect(busca.notas[0].temArquivos).toBe(true);
+    expect(busca.notas[0]).toMatchObject({ tipo: "Saída", naturezaNome: "Venda", correcoes: [] });
     expect(JSON.stringify(d)).not.toContain("pn-");
     // PR6: produtos sem NCM só dos orçamentos pendentes (o do orçamento com NF-e emitida e o do rascunho não contam)
     expect(d.semNcm).toBe(0);
@@ -207,7 +217,60 @@ describe.skipIf(!URL_PG)("NF-e de produto: arquivos, e-mail e aba NF-e (PostgreS
     expect((await central.carregarCentralNfe("e2", sp)).semNcm).toBe(0);
     const outra = await central.carregarCentralNfe("e2", sp);
     expect(outra.total).toBe(1);
-    expect(outra.resumo.pendentes.q).toBe(0);
+    expect(outra.resumo.aberto.q).toBe(0);
+  });
+
+  it("configuração em 3 passos: o que falta e, configurada, o resumo de cada passo", async () => {
+    const agora = new Date("2026-12-22T12:00:00Z");
+    let passos = await central.configuracaoNfe("e1", agora);
+    expect(passos.map((p) => [p.id, p.ok, p.texto])).toEqual([
+      ["empresa", false, "A empresa ainda não está ativa como emitente."],
+      ["ie-numeracao", false, "Falta a inscrição estadual."],
+      ["certificado", false, "Envie o certificado A1."],
+    ]);
+    await prisma.empresa.update({ where: { id: "e1" }, data: { inscricaoEstadual: "110.042.490.114" } });
+    await prisma.empresaFiscal.create({ data: {
+      empresaId: "e1", status: "ATIVO", emitenteCnpj: "12345678000190", regimeTributario: "SIMPLES_NACIONAL", municipioUf: "SP",
+      certificadoValidoAte: new Date("2027-03-12T12:00:00Z"),
+    } });
+    passos = await central.configuracaoNfe("e1", agora);
+    expect(passos[1]).toMatchObject({ ok: false, texto: "Falta a série da NF-e.", link: "/configuracoes/nfe-produto" });
+    await prisma.nfeSerie.create({ data: { empresaId: "e1", nome: "Série 1", serie: 1, proximoNumero: 15, padrao: true } });
+    await prisma.nfeSerie.create({ data: { empresaId: "e2", nome: "Série 9", serie: 9, proximoNumero: 99, padrao: true } });
+    passos = await central.configuracaoNfe("e1", agora);
+    expect(passos.map((p) => [p.ok, p.texto])).toEqual([
+      [true, "CNPJ 12.345.678/0001-90 · Simples Nacional · SP"],
+      [true, "IE 110042490114 · Série 001, próxima nota 15"],
+      [true, "A1 válido até 12/03/2027"],
+    ]);
+    expect((await central.configuracaoNfe("e1", new Date("2027-04-01T12:00:00Z")))[2]).toMatchObject({ ok: false, texto: "O certificado venceu em 12/03/2027." });
+    expect((await central.carregarCentralNfe("e1", { periodo: "todos" }, agora)).passos.every((p) => p.ok)).toBe(true);
+    expect((await central.configuracaoNfe("e2", agora))[0].ok).toBe(false);
+  });
+
+  it("planilha: Excel e CSV com os filtros da tela, só a empresa da sessão; sem Fiscal nem Emitir NF-e = 403", async () => {
+    const baixarPlanilha = (qs: string) => exportar.GET(new NextRequest(`http://localhost/api/fiscal/nfe/exportar?${qs}`));
+    const csv = await baixarPlanilha("periodo=todos&formato=csv");
+    expect(csv.status).toBe(200);
+    expect(csv.headers.get("content-type")).toMatch(/text\/csv/);
+    expect(csv.headers.get("content-disposition")).toMatch(/notas-fiscais-produto-.*\.csv/);
+    const texto = (await csv.text()).replace(/^\uFEFF/, "");
+    const linhas = texto.trim().split("\r\n");
+    expect(linhas[0]).toBe("Série;NF;Emissão;Cliente/Fornecedor;CPF/CNPJ;Tipo;Natureza;Situação;Valor (R$);Chave de acesso;Venda");
+    expect(linhas).toHaveLength(5);
+    expect(texto).not.toContain("Cliente da outra");
+    expect(texto).toMatch(/;Saída;Venda;Com falha;/);
+    const soFalha = (await (await baixarPlanilha("periodo=todos&formato=csv&situacao=falha")).text()).trim().split("\r\n");
+    expect(soFalha).toHaveLength(2);
+    expect(soFalha[1]).toMatch(/ORCCANC$/);
+    const xlsx = await baixarPlanilha("periodo=todos");
+    expect(xlsx.headers.get("content-type")).toMatch(/spreadsheetml/);
+    const bytes = new Uint8Array(await xlsx.arrayBuffer());
+    expect([bytes[0], bytes[1]]).toEqual([0x50, 0x4b]);
+    logar("u9", "e1", "fiscal");
+    expect((await baixarPlanilha("periodo=todos&formato=csv")).status).toBe(200);
+    logar("u8", "e1", "nada");
+    expect((await baixarPlanilha("periodo=todos&formato=csv")).status).toBe(403);
   });
 
   it("página: ?tipo=nfe abre a aba NF-e; sem Fiscal vai para sem-permissão", async () => {

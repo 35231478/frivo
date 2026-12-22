@@ -48,6 +48,8 @@ export function dataDoResumo(v: unknown): Date | null {
 
 /** "Série 001, nº 000.000.123" */
 export const rotuloNumeroNfe = (serie: number, numero: number) => `Série ${formatarSerieNfe(serie)}, nº ${formatarNumeroNfe(numero)}`;
+/** PR7: a coluna "Série - NF" da central (001 - 250) */
+export const rotuloSerieNf = (serie: number, numero: number) => `${formatarSerieNfe(serie)} - ${Math.trunc(numero)}`;
 
 /* ───────── Destinatário ───────── */
 

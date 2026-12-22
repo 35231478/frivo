@@ -6,6 +6,9 @@
  *  - menu ⋮: abrir a venda, os arquivos que existem (os outros apagados com o motivo), e-mail só com Emitir NF-e;
  *  - cartão Pendentes: os orçamentos sem NF-e com "Emitir NF-e";
  *  - e-mail: vem com os e-mails de cobrança, mostra os envios, recusa inválido sem enviar, envia e fecha.
+ * PR7 (conferida com a referência): cartões Canceladas, Pendentes, Emitidas e Total; colunas Série - NF, Emissão,
+ * Cliente/Fornecedor, Tipo, Situação e Valor; por nota DANFE, XML, carta de correção e cancelar (os diálogos do PR4);
+ * Nova ▾ (venda, remessa, compra, outras naturezas); Ações ▾ (contador, exportar); a configuração em 3 passos.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -55,27 +58,41 @@ const linha = (o: Partial<NfeLinha> & { id: string; status: NfeLinha["status"] }
   serie: 1, numero: 1, chave: null, autorizadaEm: "2026-12-10T12:00:00.000Z", criadoEm: "2026-12-10T12:00:00.000Z",
   destNome: "Escola Técnica Exemplo (fictícia)", destCpfCnpj: "11222333000181", valorTotal: 1850, ambiente: "HOMOLOGACAO", motivo: null,
   origem: { rotulo: "ORC-2410", link: "/orcamentos/o1?aba=cobranca" }, atalho: null, cancelamentoStatus: null, cancelamentoMotivo: null,
-  canceladaEm: null, cancelamentoJustificativa: null, ultimaCorrecao: null, temArquivos: o.status === "CONCLUIDO" || o.status === "CANCELADO", ...o,
+  canceladaEm: null, cancelamentoJustificativa: null, ultimaCorrecao: null, temArquivos: o.status === "CONCLUIDO" || o.status === "CANCELADO",
+  tipo: "Saída", naturezaNome: "Venda de mercadoria", protocolo: null, tentativa: 0, correcoes: [], ...o,
 });
+const HA_2H = new Date(Date.now() - 2 * 3600_000).toISOString();
+const CCE = { id: "c1", sequencia: 1, correcao: "Corrige o endereço de entrega.", status: "CONCLUIDO", motivo: null, criadoEm: HA_2H };
+const PASSOS_OK = [
+  { id: "empresa", titulo: "Dados da empresa", ok: true, texto: "CNPJ 11.222.333/0001-81 · Simples Nacional · SP", link: "/configuracoes/dados-fiscais", rotuloLink: "Abrir Dados fiscais" },
+  { id: "ie-numeracao", titulo: "Inscrição estadual e numeração", ok: true, texto: "IE 110042490114 · Série 001, próxima nota 15", link: "/configuracoes/nfe-produto", rotuloLink: "Abrir NF-e de produto" },
+  { id: "certificado", titulo: "Certificado digital", ok: true, texto: "A1 válido até 12/03/2027", link: "/configuracoes/dados-fiscais", rotuloLink: "Abrir Dados fiscais" },
+] as DadosCentralNfe["passos"];
 const NOTAS = [
-  linha({ id: "nA", status: "CONCLUIDO", numero: 12, ultimaCorrecao: { sequencia: 1, status: "CONCLUIDO" } }),
+  linha({ id: "nA", status: "CONCLUIDO", numero: 12, autorizadaEm: HA_2H, ultimaCorrecao: { sequencia: 1, status: "CONCLUIDO" }, correcoes: [CCE] }),
   linha({ id: "nB", status: "REJEITADO", numero: 13, valorTotal: 40, motivo: "Rejeição 778: Informado NCM inexistente", atalho: { link: "/configuracoes/nfe-produto", rotulo: "Abrir as regras fiscais" } }),
   linha({ id: "nC", status: "CANCELADO", numero: 11, valorTotal: 900 }),
   linha({ id: "nD", status: "CONCLUIDO", numero: 14, cancelamentoStatus: "PENDENTE" }),
 ];
 const DADOS = (o: Partial<DadosCentralNfe> = {}): DadosCentralNfe => ({
-  notas: NOTAS, pendentes: [], total: NOTAS.length, pagina: 1, porPagina: 50, semNcm: 0,
-  resumo: { pendentes: { q: 2, v: 1000 }, transmissao: { q: 0, v: 0 }, emitidas: { q: 2, v: 3700 }, falha: { q: 1, v: 40 }, canceladas: { q: 1, v: 900 } },
+  notas: NOTAS, pendentes: [], total: NOTAS.length, pagina: 1, porPagina: 50, semNcm: 0, passos: PASSOS_OK,
+  resumo: {
+    aberto: { q: 2, v: 1000 }, pendentes: { q: 1, v: 40 }, transmissao: { q: 0, v: 0 }, emitidas: { q: 2, v: 3700 }, falha: { q: 1, v: 40 },
+    canceladas: { q: 1, v: 900 }, total: { q: 4, v: 4640 },
+  },
   filtros: { q: "", situacao: "", periodo: { tipo: "mes", mes: "2026-12", de: null, ate: null, rotulo: "Dezembro de 2026" } },
   ...o,
 });
-async function tela(d: DadosCentralNfe = DADOS(), quem: "emitir" | "fiscal" = "emitir") {
+async function tela(d: DadosCentralNfe = DADOS(), quem: "emitir" | "fiscal" | "admin" = "emitir") {
   const { NfeCentralView } = await import("@/components/fiscal/nfe-central");
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
-  const permissoes = montarPermissoes({ financeiro: quem === "emitir" ? ["visualizar", "fiscal", "emitirNfe"] : ["visualizar", "fiscal"] });
+  const permissoes = montarPermissoes({
+    financeiro: quem === "fiscal" ? ["visualizar", "fiscal"] : ["visualizar", "fiscal", "emitirNfe"],
+    ...(quem === "admin" ? { configuracoes: ["visualizar", "gerenciar"] } : {}),
+  });
   await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, usuarioId: "u1", empresaId: "e1" } as any, createElement(NfeCentralView, { dados: d }))); });
   await esperar();
 }
@@ -87,14 +104,25 @@ async function abrirMenu(id: string) {
 const itens = (menu: Element) => $$("[data-item]", menu).map((i) => [i.getAttribute("data-item"), i.hasAttribute("data-desabilitado")]);
 
 describe("aba NF-e", () => {
-  it("cartões com valor e quantidade; o clique filtra pela situação", async () => {
+  it("cartões na ordem da referência: Canceladas, Pendentes, Emitidas e Total do período; o clique filtra", async () => {
     await tela();
     expect(txt($("h1"))).toBe("Notas fiscais de produto");
-    expect($$("[data-card]").map((c) => c.getAttribute("data-card"))).toEqual(["pendentes", "transmissao", "emitidas", "falha", "canceladas"]);
-    expect(txt($('[data-card="pendentes"] [data-card-qtd]'))).toBe("2 orçamentos sem NF-e");
+    expect($$("[data-card]").map((c) => c.getAttribute("data-card"))).toEqual(["canceladas", "pendentes", "emitidas", "total"]);
+    expect(txt($('[data-card="pendentes"] [data-card-qtd]'))).toBe("1 nota · 1 com falha");
     expect(txt($('[data-card="emitidas"] [data-card-valor]'))).toBe("R$ 3.700,00");
-    await clicar($('[data-card="falha"] button') ?? $('[data-card="falha"]'));
-    expect(String(nav.replace.mock.calls.at(-1)?.[0])).toContain("situacao=falha");
+    expect(txt($('[data-card="total"] [data-card-valor]'))).toBe("R$ 4.640,00");
+    expect(txt($('[data-card="total"] [data-card-qtd]'))).toBe("4 notas");
+    await clicar($('[data-card="pendentes"]'));
+    expect(String(nav.replace.mock.calls.at(-1)?.[0])).toContain("situacao=pendentes");
+  });
+
+  it("colunas da referência: Série - NF, Emissão, Cliente/Fornecedor, Tipo, Situação, Valor; busca por cliente ou NF", async () => {
+    await tela();
+    const cab = $$("[data-tabela-nfe] thead th").map(txt).filter(Boolean);
+    expect(cab.slice(0, 6)).toEqual(["Série - NF", "Emissão", "Cliente/Fornecedor", "Tipo", "Situação", "Valor (R$)"]);
+    expect(txt($("[data-serie-nf]", linhaTabela("nA")))).toBe("001 - 12");
+    expect(txt($("[data-tipo-nfe]", linhaTabela("nA")))).toBe("Saída");
+    expect(($('input[placeholder="Pesquisar por cliente ou NF"]') as HTMLInputElement | null)).toBeTruthy();
   });
 
   it("lista: motivo da falha legível com o atalho; carta e cancelamento pendentes", async () => {
@@ -105,31 +133,111 @@ describe("aba NF-e", () => {
     expect(txt($("[data-atalho]", b))).toBe("Abrir as regras fiscais");
     expect(txt(linhaTabela("nA"))).toMatch(/Carta de correção 1/);
     expect(txt(linhaTabela("nD"))).toMatch(/Cancelamento aguardando a SEFAZ/);
-    expect(txt(linhaTabela("nA"))).toMatch(/001, nº 000\.000\.012/);
+    expect(txt(linhaTabela("nA"))).toMatch(/001 - 12/);
   });
 
-  it("menu: arquivos que existem; os outros apagados; e-mail só da emitida e só com Emitir NF-e", async () => {
+  it("menu da nota: DANFE, XML, carta de correção, cancelar; o que não vale fica apagado com o porquê", async () => {
     await tela();
     let m = await abrirMenu("nA");
-    expect(itens(m)).toEqual([["origem", false], ["arquivo-pdf", false], ["arquivo-xml", false], ["arquivo-cce-pdf", false], ["arquivo-cce-xml", false], ["email", false]]);
+    expect(itens(m)).toEqual([
+      ["arquivo-pdf", false], ["arquivo-xml", false], ["arquivo-cce-pdf", false], ["arquivo-cce-xml", false],
+      ["cce", false], ["cancelar", false], ["email", false], ["origem", false],
+    ]);
+    expect(txt($('[data-item="arquivo-pdf"]', m))).toBe("DANFE");
     expect($('[data-item="arquivo-pdf"]', m)?.getAttribute("href")).toBe("/api/fiscal/nfe/nA/arquivo?tipo=pdf");
-    await clicar($('[data-acao="menu"]', linhaTabela("nA")) ?? $("button[aria-haspopup=menu]", linhaTabela("nA")));
+    await clicar($('[data-acao="menu"]', linhaTabela("nA")));
     m = await abrirMenu("nB");
-    expect(itens(m)).toEqual([["origem", false], ["arquivo-pdf", true], ["arquivo-xml", true], ["email", true]]);
-    await clicar($('[data-acao="menu"]', linhaTabela("nB")) ?? $("button[aria-haspopup=menu]", linhaTabela("nB")));
+    expect(itens(m)).toEqual([["arquivo-pdf", true], ["arquivo-xml", true], ["cce", true], ["cancelar", true], ["email", true], ["origem", false]]);
+    expect($('[data-item="cancelar"]', m)?.getAttribute("title")).toBe("Só a nota emitida pode ser cancelada.");
+    await clicar($('[data-acao="menu"]', linhaTabela("nB")));
     m = await abrirMenu("nC");
-    expect(itens(m).map((i) => i[0])).toContain("arquivo-cancelamento-xml");
+    const c = itens(m).map((i) => i[0]);
+    expect(c).toContain("arquivo-cancelamento-xml");
+    expect(c).not.toContain("cancelar");
     act(() => root.unmount());
     await tela(DADOS(), "fiscal");
     m = await abrirMenu("nA");
-    expect(itens(m).map((i) => i[0])).not.toContain("email");
+    expect(itens(m).map((i) => i[0])).toEqual(["arquivo-pdf", "arquivo-xml", "arquivo-cce-pdf", "arquivo-cce-xml", "origem"]);
   });
 
-  it("cartão Pendentes: os orçamentos sem NF-e com Emitir NF-e", async () => {
-    await tela(DADOS({ notas: [], total: 2, filtros: { ...DADOS().filtros, situacao: "pendentes" },
+  it("cancelar pela lista: o diálogo do PR4, a justificativa vai ao servidor e a lista recarrega", async () => {
+    rotas["POST /api/fiscal/nfe/nA/cancelar"] = { status: 200, corpo: { nota: { id: "nA", status: "CANCELADO", serie: 1, numero: 12, chave: null, protocolo: null, motivo: null, autorizadaEm: HA_2H, valorTotal: 1850, destNome: "x", tentativa: 0, cancelamentoStatus: "CONCLUIDO", correcoes: [] } } };
+    await tela();
+    nav.refresh.mockClear();
+    await clicar($('[data-item="cancelar"]', await abrirMenu("nA")));
+    expect($("[data-cancelar-nfe]")).toBeTruthy();
+    expect(txt($("[data-prazo-cancelamento]"))).toMatch(/Prazo para cancelar/);
+    const campo = $("[data-campo=justificativa]") as HTMLTextAreaElement;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(campo, "Nota emitida com o cliente errado"); campo.dispatchEvent(new Event("input", { bubbles: true })); });
+    await clicar($("[data-acao=cancelar-nfe]"));
+    expect(pedidos.find((p) => p.url === "/api/fiscal/nfe/nA/cancelar")?.corpo).toEqual({ justificativa: "Nota emitida com o cliente errado" });
+    expect(avisos.toasts).toEqual(["NF-e cancelada."]);
+    expect(nav.refresh).toHaveBeenCalled();
+    expect($("[data-cancelar-nfe]")).toBeNull();
+  });
+
+  it("carta de correção pela lista: começa com o texto da última registrada", async () => {
+    await tela();
+    await clicar($('[data-item="cce"]', await abrirMenu("nA")));
+    expect(($("textarea") as HTMLTextAreaElement).value).toBe("Corrige o endereço de entrega.");
+  });
+
+  it("Nova ▾: venda pelo orçamento abre Em aberto; remessa e compra apagadas com o porquê; sem Emitir NF-e, sem o botão", async () => {
+    await tela();
+    await clicar($("[data-nova-nfe]"));
+    const m = $("[data-menu-acoes]")!;
+    expect(itens(m)).toEqual([["nova-venda", false], ["nova-venda-receita", false], ["nova-remessa", true], ["nova-compra", true], ["nova-naturezas", false]]);
+    expect(txt($('[data-item="nova-venda"]', m))).toBe("Venda: orçamento aprovado (2)");
+    expect($('[data-item="nova-venda-receita"]', m)?.getAttribute("href")).toBe("/financeiro/contas-receber");
+    expect($('[data-item="nova-naturezas"]', m)?.getAttribute("href")).toBe("/configuracoes/nfe-produto");
+    await clicar($('[data-item="nova-venda"]', m));
+    expect(String(nav.replace.mock.calls.at(-1)?.[0])).toContain("situacao=aberto");
+    act(() => root.unmount());
+    await tela(DADOS(), "fiscal");
+    expect($("[data-nova-nfe]")).toBeNull();
+  });
+
+  it("Ações ▾: planilha com os filtros da tela; contador só para quem gerencia as configurações", async () => {
+    nav.sp = "tipo=nfe&mes=2026-12&q=escola&pagina=2";
+    await tela();
+    await clicar($("[data-acoes-nfe]"));
+    let m = $("[data-menu-acoes]")!;
+    expect($('[data-item="exportar-xlsx"]', m)?.getAttribute("href")).toBe("/api/fiscal/nfe/exportar?mes=2026-12&q=escola&formato=xlsx");
+    expect($('[data-item="exportar-csv"]', m)?.getAttribute("href")).toBe("/api/fiscal/nfe/exportar?mes=2026-12&q=escola&formato=csv");
+    expect(itens(m).find((i) => i[0] === "contador")).toEqual(["contador", true]);
+    act(() => root.unmount());
+    await tela(DADOS(), "admin");
+    await clicar($("[data-acoes-nfe]"));
+    m = $("[data-menu-acoes]")!;
+    expect(txt($('[data-item="contador"]', m))).toBe("Enviar NF-e ao contador");
+    expect($('[data-item="contador"]', m)?.getAttribute("href")).toMatch(/secao=contador/);
+    nav.sp = "tipo=nfe";
+  });
+
+  it("configuração em 3 passos: recolhida quando configurada; aberta com o que falta e o atalho; aviso da SEFAZ", async () => {
+    await tela();
+    expect($("[data-config-nfe]")?.getAttribute("data-config-nfe")).toBe("pronta");
+    expect(($("[data-config-nfe]") as HTMLDetailsElement).open).toBe(false);
+    expect(txt($("[data-config-nfe] summary"))).toMatch(/Configurações para a emissão da nota fiscal ?Configurada/);
+    act(() => root.unmount());
+    const falta = PASSOS_OK.map((p) => (p.id === "certificado" ? { ...p, ok: false, texto: "O certificado venceu em 01/12/2026." } : p));
+    await tela(DADOS({ passos: falta }));
+    expect(($("[data-config-nfe]") as HTMLDetailsElement).open).toBe(true);
+    expect($$("[data-passo-nfe]").map((p) => [p.getAttribute("data-passo-nfe"), p.getAttribute("data-ok")])).toEqual([["empresa", "sim"], ["ie-numeracao", "sim"], ["certificado", "nao"]]);
+    expect(txt($("[data-passo-nfe=certificado]"))).toBe("3. Certificado digitalO certificado venceu em 01/12/2026.Abrir Dados fiscais");
+    expect($("[data-passo-nfe=certificado] a")?.getAttribute("href")).toBe("/configuracoes/dados-fiscais");
+    expect(txt($("[data-config-nfe] summary"))).toMatch(/Falta configurar \(1\)/);
+    expect(txt($("[data-aviso-sefaz]"))).toMatch(/credenciada na SEFAZ do estado/);
+  });
+
+  it("Em aberto (Nova › Venda): os orçamentos sem NF-e com Emitir NF-e e a volta para as notas", async () => {
+    await tela(DADOS({ notas: [], total: 2, filtros: { ...DADOS().filtros, situacao: "aberto" },
       pendentes: [{ id: "o9", codigo: "ORC-2417", nome: "Venda de compressores", cliente: "Clínica Vitta (fictícia)", valorProdutos: 500, atualizadoEm: "2026-12-10T12:00:00.000Z", link: "/orcamentos/o9?aba=cobranca" }] }));
     expect(txt($("[data-pendente=o9]"))).toMatch(/ORC-2417 · Clínica Vitta/);
     expect($("[data-pendente=o9] [data-emitir-pendente]")?.getAttribute("href")).toBe("/orcamentos/o9?aba=cobranca");
+    expect(txt($("[data-em-aberto-nfe]"))).toMatch(/^Orçamentos aprovados sem NF-e ?Ver as notas/);
+    await clicar($("[data-acao=voltar-notas]"));
+    expect(String(nav.replace.mock.calls.at(-1)?.[0])).not.toContain("situacao=");
   });
 });
 
@@ -190,12 +298,12 @@ describe("arquivos na nota (aba Cobrança do orçamento)", () => {
 });
 
 describe("produtos sem NCM (PR6)", () => {
-  it("aviso só quando algum produto dos orçamentos pendentes está sem NCM, com o link para a lista filtrada", async () => {
+  it("aviso só quando algum produto dos orçamentos sem NF-e está sem NCM, com o link para a lista filtrada", async () => {
     await tela();
     expect($("[data-sem-ncm]")).toBeNull();
     act(() => root.unmount());
     await tela(DADOS({ semNcm: 2 }));
-    expect(txt($("[data-sem-ncm]"))).toBe("2 produtos dos orçamentos pendentes estão sem NCM. Preencher o NCM");
+    expect(txt($("[data-sem-ncm]"))).toBe("2 produtos dos orçamentos sem NF-e estão sem NCM. Preencher o NCM");
     expect($("[data-acao=produtos-sem-ncm]")?.getAttribute("href")).toMatch(/^\/configuracoes\?aba=\w+&secao=produtos&ncm=sem$/);
   });
 });
