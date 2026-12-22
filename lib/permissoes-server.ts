@@ -1,3 +1,4 @@
+import "@/lib/forms/zod-ptbr";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { ocultaDadosPessoais, pode, type Acao, type Permissoes } from "@/lib/permissoes";

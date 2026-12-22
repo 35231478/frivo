@@ -152,3 +152,16 @@ export const juntarFolhaDasBaixas = <T extends BaixaDaFolha>(baixas: readonly T[
     };
   },
 );
+
+interface MovimentoDeCentro { tipo: string; dia: string; valor: number; categoriaId?: string | null; centroCustoId?: string | null; origem?: { lista: string; contaId: string; numero: string; descricao: string; nome: string; href: string; valorConta: number } }
+/** Lançamentos por categoria e centro (já divididos pelo rateio): uma linha por categoria e centro, no último dia dela */
+export const juntarFolhaDosCentros = <T extends MovimentoDeCentro>(movimentos: readonly T[], folha: ReadonlySet<string>): T[] => juntarFolha(
+  movimentos, (m) => m.origem?.lista === "pagar" && folha.has(m.origem.contaId), (m) => `${m.tipo}|${m.categoriaId ?? ""}|${m.centroCustoId ?? ""}`,
+  (g) => {
+    const valor = g.reduce((s, m) => s + cent(m.valor), 0) / 100;
+    return {
+      ...g[0], valor, dia: g.map((m) => m.dia).sort().at(-1)!,
+      origem: { ...g[0].origem!, contaId: "", numero: "", descricao: ROTULO_FOLHA, nome: "", href: "", valorConta: valor },
+    };
+  },
+);

@@ -1,3 +1,4 @@
+import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { SelecaoMassaProvider } from "@/components/acoes-massa/selecao";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import type { Metadata } from "next";
@@ -54,7 +55,7 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
   ]);
   const diasSemNotif = new Map(semNotif.map((x) => [x.tecnicoId, x.dias]));
   const idsSemNotif = semNotif.map((x) => x.tecnicoId);
-  const where = montarWhereColaboradores(empresaId, f, {}, idsSemNotif);
+  const where = montarWhereColaboradores(empresaId, f, {}, idsSemNotif, f.q ? await BUSCA_SEM_ACENTO.colaboradores(empresaId, f.q) : []);
 
   // ── 2ª rodada: a página atual (paginação no servidor; o avatar em base64 NÃO vem aqui) ──
   const [linhas, total, semNotificacoes] = await Promise.all([

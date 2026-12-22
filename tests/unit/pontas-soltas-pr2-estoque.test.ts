@@ -16,6 +16,7 @@ const banco = vi.hoisted(() => ({
   tecnico: { findMany: vi.fn() },
   equipe: { findMany: vi.fn() },
   cliente: { findMany: vi.fn() },
+  $queryRaw: vi.fn(async () => []),
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: banco }));
 

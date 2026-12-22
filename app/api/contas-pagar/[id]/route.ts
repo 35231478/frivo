@@ -15,7 +15,7 @@ import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, cont
 import { ehReembolsoDeCampo, motivoContraparteTravada } from "@/lib/financeiro/lancamento";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
 import { editarOcorrenciaComEscopo, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
-import { CANCELAVEL, motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { CANCELAVEL, MSG_CANCELAR_DESPESA_CAMPO, MSG_VALOR_DESPESA_CAMPO, motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar, temDespesaDeCampo } from "@/lib/cadastros/regras-arquivar";
 import { lerMotivoCancelamento } from "@/lib/financeiro/motivo-cancelamento";
 import { distribuirRateio, motivoRateioInvalido, principalDoRateio, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ErroRateio, rateioSchema } from "@/lib/financeiro/rateio-receber-server";
@@ -79,6 +79,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const travada = motivoNaoEditarContaPagar(existente);
   if (travada && !(conciliada && existente.status !== "CANCELADO" && soCamposLivres(d))) return NextResponse.json({ erro: travada }, { status: 409 });
 
+  if (d.valorTotal !== undefined && Number(d.valorTotal) !== Number(existente.valorTotal) && temDespesaDeCampo(existente))
+    return erroNoCampo("valorTotal", MSG_VALOR_DESPESA_CAMPO, 409);
+
   // A contraparte do Editar comum (P9): com `tecnicoId` no corpo, o favorecido é o que veio — o fornecedor, o
   // colaborador ou nenhum. Sem ele, vale a regra de antes (só o fornecedor escolhido muda). A conta da nota, do
   // reembolso e da comissão não troca.
@@ -141,7 +144,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (valorFinal !== Number(existente.valorTotal)) {
       const novas = distribuirRateio(rateioAtual, valorFinal);
       const motivo = motivoRateioInvalido(valorFinal, novas);
-      if (motivo) return erroNoCampo("valorTotal", `O valor novo não dá para dividir no rateio: ${motivo}`);
+      if (motivo) return erroNoCampo("valorTotal", `O valor novo não pode ser dividido no rateio: ${motivo}`);
       const p = principalDoRateio(novas);
       linhasNovas = novas;
       categoria = { categoriaId: p.categoriaId };
@@ -224,11 +227,15 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   if (folha) return folha;
   const empresaId = guard.session.user.empresaId;
 
-  const existente = await prisma.contaPagar.findFirst({ where: { id, empresaId } });
+  const existente = await prisma.contaPagar.findFirst({
+    where: { id, empresaId },
+    include: { despesaCampo: { select: { id: true } }, _count: { select: { despesasReembolso: true } } },
+  });
   if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
 
-  // Cancelar (não excluir) para preservar histórico; paga, no todo ou em parte, não cancela (sumiria com a saída do caixa)
-  const motivo = motivoNaoCancelarContaPagar(existente);
+  // Cancelar (não excluir) para preservar histórico; paga, no todo ou em parte, não cancela (sumiria com a saída do caixa);
+  // a despesa de campo (reembolso) também não
+  const motivo = motivoNaoCancelarContaPagar(existente) ?? (temDespesaDeCampo(existente) ? MSG_CANCELAR_DESPESA_CAMPO : null);
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
   // D12 (05/12): o motivo é pedido e fica na conta, com a mesma regra do cancelamento em lote
   const lido = lerMotivoCancelamento(await req.json().catch(() => null));

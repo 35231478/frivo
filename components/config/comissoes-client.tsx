@@ -1,5 +1,6 @@
 "use client";
 
+import { numeroDigitado } from "@/lib/forms/erros";
 import { useState } from "react";
 import { ChevronDown, Pencil, Plus, Power, PowerOff, Settings2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -60,7 +61,8 @@ const VAZIO: Form = {
 const ehBaseDeContrato = (b: Base) => (BASES_CONTRATO as readonly string[]).includes(b);
 /** `id`: editando um teto que já existe (C8); sem ele, é um teto novo */
 type FormTeto = { id?: string; ativo?: boolean; quemTipo: "PESSOA" | "CARGO"; usuarioId: string; cargoId: string; valor: string };
-const numero = (v: string) => Number(String(v).replace(",", "."));
+/** "1.500" é mil e quinhentos (a leitura única de lib/forms/erros); vazio ou inválido = NaN e o servidor recusa */
+const numero = (v: string) => numeroDigitado(String(v)) ?? NaN;
 
 /**
  * COM-1 — Configurações › Comissões. A tela é a LISTA DAS REGRAS em linguagem natural (lib/comissoes/frase) e um

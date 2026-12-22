@@ -181,6 +181,21 @@ describe.skipIf(!URL_PG)("sigilo da folha no financeiro (PostgreSQL real)", () =
     semSegredo(await (await api()).json());
   });
 
+  it("lançamentos por categoria e centro de custo (tela e Exportar): folha somada, sem nome, e os mesmos totais", async () => {
+    const { lancamentosCentrosDaEmpresa } = await import("@/lib/financeiro/centros-analise-server");
+    const todas = { exportar: true };
+    const [com, sem] = await Promise.all([lancamentosCentrosDaEmpresa("e1", MES, todas, AGORA), lancamentosCentrosDaEmpresa("e1", MES, { ...todas, semFolha: true }, AGORA)]);
+    expect(com.linhas.some((l) => l.nome === "Bruno Teste")).toBe(true);
+    semSegredo(sem);
+    expect([sem.total.despesas, sem.total.receitas, sem.total.saldo]).toEqual([com.total.despesas, com.total.receitas, com.total.saldo]);
+    expect(sem.linhas.filter((l) => l.descricao === "Folha de pagamento").map((l) => [l.categoria, l.valor, l.nome, l.href]).sort()).toEqual([
+      ["Salários", 13666.67, "", null], ["Sem categoria", 2444.43, "", null],
+    ]);
+    como(SEM_FOLHA);
+    const { GET } = await import("@/app/api/financeiro/relatorios/analise-centros/route");
+    expect(semSegredo(await (await GET(url("/api/financeiro/relatorios/analise-centros?visao=lancamentos&formato=csv&mes=2026-12"))).text())).toContain("Folha de pagamento");
+  });
+
   it("as planilhas do extrato, da competência e dos relatórios saem sem a folha de cada pessoa", async () => {
     como(SEM_FOLHA);
     const rotas = [["financeiro/extrato/exportar", "mes=2026-12"], ["financeiro/competencia/exportar", "mes=2026-12"]] as const;

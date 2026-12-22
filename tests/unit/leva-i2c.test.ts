@@ -142,10 +142,10 @@ describe("(10) e-mail da recusa", () => {
     expect(destinosRecusa(null, " compras@p.test ")).toEqual(["compras@p.test"]);
     expect(destinosRecusa(null, null)).toEqual([]);
   });
-  it("as variáveis: o motivo e os itens escapados", () => {
+  it("as variáveis: os itens escapados; o motivo, puro (a montagem do e-mail escapa)", () => {
     const v = variaveisRecusa({ contatoNome: null, clienteNome: "Indústria P", numero: "PC-90", motivo: "Valor <errado> & sem assinatura", itens: ["OS-0203", "Orçamento ORC-1"], link: "https://x.test/portal" });
     expect(v).toEqual({
-      contato_nome: "comprador(a)", cliente_nome: "Indústria P", numero_pedido: "PC-90", motivo_recusa: "Valor &lt;errado&gt; &amp; sem assinatura",
+      contato_nome: "comprador(a)", cliente_nome: "Indústria P", numero_pedido: "PC-90", motivo_recusa: "Valor <errado> & sem assinatura",
       lista_pendencias: "<ul><li>OS-0203</li><li>Orçamento ORC-1</li></ul>", link_portal: "https://x.test/portal",
     });
   });

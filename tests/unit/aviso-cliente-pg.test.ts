@@ -141,7 +141,7 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     expect(email.cc).toEqual(["copia@hospital.com"]);
     expect(email.from).toBe("Clima Total <avisos@ct.com.br>");
     expect(email.subject).toBe("Técnico a caminho — Clima Total");
-    expect(email.html).toContain("nosso técnico está a caminho do seu atendimento.");
+    expect(email.html).toContain("o técnico está a caminho do atendimento.");
     expect(email.html).toContain("Ordem de serviço OS-0042.");
     expect(email.html).not.toMatch(/\p{Extended_Pictographic}/u);
 
@@ -164,7 +164,7 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     const [r] = await sync([toque("CHEGOU", a)]);
     expect(r.dados).toMatchObject({ evento: "CHEGOU", status: "ENVIADO", aviso: "Cliente avisado: técnico no local." });
     expect(resend.enviados.map((e) => e.subject)).toEqual(["Técnico a caminho — Clima Total", "Técnico no local — Clima Total"]);
-    expect(resend.enviados[1].html).toContain("nosso técnico chegou ao local.");
+    expect(resend.enviados[1].html).toContain("o técnico chegou ao local.");
     expect((await registros(a)).map((x: any) => x.evento)).toEqual(["A_CAMINHO", "CHEGOU"]);
     // Chegou = começou (G): a atividade Agendada passa a Em andamento no servidor
     expect((await prisma.atividadeOs.findUnique({ where: { id: a } })).status).toBe("EM_ANDAMENTO");

@@ -14,6 +14,8 @@ import { lerPaginacao, um, type ParamsUrl, TAMANHO_OPERACIONAL } from "@/lib/lis
  * ficha não podem discordar sobre o que já está em atenção.
  */
 export const DIAS_AVISO_COLABORADOR = DIAS_AVISO_VALIDADE;
+export const LABELS_STATUS_COLABORADOR: Record<string, string> = { ATIVO: "Ativo", INATIVO: "Inativo", FERIAS: "Férias", AFASTADO: "Afastado" };
+
 export const LABELS_FUNCAO: Record<string, string> = {
   TECNICO_CAMPO: "Técnico de campo",
   RESPONSAVEL_TECNICO: "Responsável técnico",
@@ -97,7 +99,7 @@ export function whereAvisoColaborador(aviso: AvisoColaborador, agora = new Date(
   }
 }
 
-function whereBusca(q: string, semCpf = false): Prisma.TecnicoWhereInput | null {
+function whereBusca(q: string, semAcento: Prisma.TecnicoWhereInput[] = [], semCpf = false): Prisma.TecnicoWhereInput | null {
   if (!q) return null;
   const contem = { contains: q, mode: "insensitive" as const };
   const digitos = q.replace(/\D/g, "");
@@ -105,6 +107,7 @@ function whereBusca(q: string, semCpf = false): Prisma.TecnicoWhereInput | null 
     OR: [
       { nome: contem }, { email: contem }, { cargo: { nome: contem } }, { crea: contem },
       { especialidades: { has: q } },
+      ...semAcento,
       ...(digitos.length >= 3 ? [...(semCpf ? [] : [{ cpf: { contains: digitos } }, { cpf: contem }]), { telefone: { contains: digitos } }, { telefone: contem }] : []),
     ],
   };
@@ -119,6 +122,7 @@ export const WHERE_STATUS_COLABORADOR: Record<Exclude<FiltrosColaboradores["stat
 
 export function montarWhereColaboradores(
   empresaId: string, f: FiltrosColaboradores, ignorar: Partial<Record<"status" | "aviso", boolean>> = {}, semNotificacao: readonly string[] = [],
+  semAcento: Prisma.TecnicoWhereInput[] = [],
 ): Prisma.TecnicoWhereInput {
   const and: Prisma.TecnicoWhereInput[] = [{ empresaId }];
   if (!ignorar.status && f.status !== "todos") and.push(WHERE_STATUS_COLABORADOR[f.status]);
@@ -127,7 +131,7 @@ export function montarWhereColaboradores(
   if (f.equipe) and.push({ OR: [{ equipesMembro: { some: { id: f.equipe } } }, { equipesLideradas: { some: { id: f.equipe } } }] });
   const av = ignorar.aviso || (f.semDadosPessoais && f.aviso.startsWith("doc_")) ? null : whereAvisoColaborador(f.aviso, new Date(), semNotificacao);
   if (av) and.push(av);
-  const b = whereBusca(f.q, f.semDadosPessoais);
+  const b = whereBusca(f.q, semAcento, f.semDadosPessoais);
   if (b) and.push(b);
   return { AND: and };
 }

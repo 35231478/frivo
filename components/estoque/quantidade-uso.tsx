@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { numeroDigitado } from "@/lib/forms/erros";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { paraEstoque, paraUso, usoDoProduto, type ProdutoComUso } from "@/lib/estoque/unidade-uso";
 
 /** "1.234,5" / "2,5" / "3" → número; vazio ou inválido = NaN */
-const lerNumero = (t: string) => { const s = t.trim(); if (!s) return NaN; return Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s); };
+const lerNumero = (t: string) => numeroDigitado(t) ?? NaN;
 const mostrar = (n: number) => (Number.isFinite(n) ? String(n).replace(".", ",") : "");
 
 /**
@@ -35,7 +36,7 @@ export function QuantidadeUso({ produto, valor, onValor, ...props }: {
         <Input type="text" inputMode="decimal" value={texto} {...props}
           onFocus={() => { focado.current = true; }}
           onBlur={() => { focado.current = false; }}
-          onChange={(e) => { const t = e.target.value; setTexto(t); const q = lerNumero(t); onValor(Number.isFinite(q) ? String(paraEstoque(q, uso.fator)) : t); }}
+          onChange={(e) => { const t = e.target.value; setTexto(t); const q = lerNumero(t); onValor(Number.isFinite(q) ? mostrar(paraEstoque(q, uso.fator)) : t); }}
           className="pr-10" />
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-ink-muted pointer-events-none">{uso.unidadeUso}</span>
       </div>
