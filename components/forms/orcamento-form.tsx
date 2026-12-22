@@ -23,7 +23,7 @@ import { CampoArt } from "@/components/arts/campo-art";
 import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components/orcamento/proposta-campos";
 import { cn } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
-import { Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock } from "lucide-react";
+import { Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock, Copy } from "lucide-react";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { calcularOrcamento, DIAS_VALIDADE_PADRAO, totalDoItem, validadePadrao } from "@/lib/orcamentos/calculo";
 import { pecasDosMateriais, regraDeCobranca, valorDaLinha } from "@/lib/orcamentos/materiais";
@@ -182,6 +182,9 @@ interface OrcamentoFormProps {
   ocorrencias?: { ids: string[]; resumo: string };
   /** Retorno programado: o cliente confirmou a manutenção em Pendências; ao criar, o retorno fica Confirmado */
   retornoProgramado?: { id: string; rotulo: string };
+  /** Frente F, item 1: o orçamento novo é a cópia deste (lib/orcamentos/copia.ts). `inicial` traz o conteúdo; a
+   * validade é a do padrão, os preços da tabela do cliente valem como item novo, e a trilha do novo diz de onde veio */
+  copiaDe?: { id: string; codigo: string };
 }
 
 export interface PadroesOrcamentoForm {
@@ -269,6 +272,7 @@ export function OrcamentoForm({
   itensDaOs,
   ocorrencias,
   retornoProgramado,
+  copiaDe,
 }: OrcamentoFormProps) {
   const router = useRouter();
 
@@ -312,7 +316,8 @@ export function OrcamentoForm({
   useEffect(() => {
     if (clienteDaArt.current === clienteId) return;
     clienteDaArt.current = clienteId;
-    setProposta((p) => (p.artId ? { ...p, artId: "", artNumero: "" } : p));
+    // Os equipamentos cobertos também eram do outro cliente (o clone que troca de cliente começa sem eles)
+    setProposta((p) => (p.artId || p.equipamentosCobertos?.length ? { ...p, artId: "", artNumero: "", equipamentosCobertos: [] } : p));
   }, [clienteId]);
   const [descricao, setDescricao] = useState(inicial ? inicial.descricao ?? "" : descricaoInicial ?? "");
   const [prazoExecucao, setPrazoExecucao] = useState(inicial?.prazoExecucao ?? "");
@@ -333,7 +338,7 @@ export function OrcamentoForm({
   // Validade: no novo, a data de hoje (a do orçamento) + os dias do padrão (Configurações; 10) — editável
   const diasValidade = padroes?.validadeDias ?? DIAS_VALIDADE_PADRAO;
   const [validadeEm, setValidadeEm] = useState(
-    inicial ? toInputDate(inicial.validadeEm ?? null) : validadePadrao(chaveHojeBR(), diasValidade),
+    inicial && !copiaDe ? toInputDate(inicial.validadeEm ?? null) : validadePadrao(chaveHojeBR(), diasValidade),
   );
   const [descontoServicos, setDescontoServicos] = useState<DescontoGrupoState>({ valor: Number(inicial?.descontoServicos ?? 0), tipo: inicial?.tipoDescontoServicos ?? "VALOR" });
   const [descontoProdutos, setDescontoProdutos] = useState<DescontoGrupoState>({ valor: Number(inicial?.descontoProdutos ?? 0), tipo: inicial?.tipoDescontoProdutos ?? "VALOR" });
@@ -353,11 +358,12 @@ export function OrcamentoForm({
   }));
   const [servicos, setServicos] = useState<ItemTabela[]>(
     // valorGravado: o preço já salvo (a tabela do cliente não o troca ao abrir; ver lib/precos/trava-tabela)
-    [...(inicial?.servicos.map((s) => ({ ...s, id: s.id || novoId(), valorGravado: Number(s.valorUnitario) })) ?? linhasDaOs("SERVICO", servicosIniciais)),
+    // Clone: as linhas são novas (sem valorGravado), então o item que está na tabela do cliente escolhido segue a tabela
+    [...(inicial?.servicos.map((s) => ({ ...s, id: s.id || novoId(), valorGravado: copiaDe ? undefined : Number(s.valorUnitario) })) ?? linhasDaOs("SERVICO", servicosIniciais)),
       ...linhasDosDocumentos(itensDosDocumentos ?? [], "SERVICO", catalogoServicos).map((l) => ({ ...l, id: novoId() }))],
   );
   const [produtos, setProdutos] = useState<ItemTabela[]>(
-    [...(inicial?.produtos.map((p) => ({ ...p, id: p.id || novoId(), valorGravado: Number(p.valorUnitario) })) ?? linhasDaOs("PRODUTO", produtosIniciais)),
+    [...(inicial?.produtos.map((p) => ({ ...p, id: p.id || novoId(), valorGravado: copiaDe ? undefined : Number(p.valorUnitario) })) ?? linhasDaOs("PRODUTO", produtosIniciais)),
       ...linhasDosDocumentos(itensDosDocumentos ?? [], "PRODUTO", catalogoProdutos).map((l) => ({ ...l, id: novoId() }))],
   );
   const [ordensIds, setOrdensIds] = useState<string[]>(
@@ -646,6 +652,8 @@ export function OrcamentoForm({
       ...(mode === "novo" && ocorrencias?.ids.length ? { ocorrenciaIds: ocorrencias.ids } : {}),
       // Retorno programado: o servidor marca o retorno como Confirmado (só do mesmo cliente)
       ...(mode === "novo" && retornoProgramado ? { retornoId: retornoProgramado.id } : {}),
+      // Clone: a trilha do orçamento novo e a do original registram a cópia
+      ...(mode === "novo" && copiaDe ? { copiaDeId: copiaDe.id } : {}),
     };
 
     if (tipo === "PROPOSTA_CONTRATO") {
@@ -734,6 +742,13 @@ export function OrcamentoForm({
 
       {/* A faixa do topo é só o resumo: o erro mora no campo (ERRO NO CAMPO) */}
       <ResumoDeErros />
+
+      {mode === "novo" && copiaDe && (
+        <p className="flex items-start gap-1.5 text-sm text-ink-muted" data-copia-de={copiaDe.codigo}>
+          <Copy className="w-4 h-4 mt-0.5 text-acento shrink-0" aria-hidden />
+          <span>Cópia do {copiaDe.codigo}. Para outro cliente ou local, troque abaixo antes de criar. O {copiaDe.codigo} não muda.</span>
+        </p>
+      )}
 
       {mode === "novo" && conversaWhatsapp && (
         <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-da-conversa={conversaWhatsapp.id}>

@@ -111,6 +111,13 @@ export async function POST(req: NextRequest) {
       );
     }
   }
+  // Frente F, item 1: o orçamento clonado é da empresa e do escopo de quem clona ("Ver só os próprios"); o cliente pode ser outro
+  const copiaDe = data.copiaDeId
+    ? await prisma.orcamento.findFirst({ where: comEscopo({ id: data.copiaDeId, empresaId }, filtroOrcamentos(session.user)), select: { id: true, codigo: true } })
+    : null;
+  if (data.copiaDeId && !copiaDe) {
+    return NextResponse.json({ erro: "O orçamento de origem da cópia não foi encontrado" }, { status: 400 });
+  }
   // R5: a OS de onde o orçamento nasce (a vistoria) também é da empresa e do cliente
   const osOrigem = data.osOrigemId
     ? await prisma.ordemServico.findFirst({ where: { id: data.osOrigemId, empresaId, clienteId: data.clienteId }, select: { unidadeId: true } })
@@ -189,6 +196,11 @@ export async function POST(req: NextRequest) {
       await gravarItensOrcamento(tx, criado.id, valores);
       if (trava.alteracoes.length && trava.veredito.ok && trava.veredito.motivo) {
         await registrarEvento({ empresaId, orcamentoId: criado.id, tipo: "PRECO_TABELA", usuarioId, detalhe: textoDaTrilha(trava.alteracoes, trava.veredito.motivo) }, tx);
+      }
+      // Clone: a trilha dos dois diz de onde veio e para onde foi (o original não muda em nada além da linha na trilha)
+      if (copiaDe) {
+        await registrarEvento({ empresaId, orcamentoId: criado.id, tipo: "COPIA", usuarioId, detalhe: `Cópia do ${copiaDe.codigo}` }, tx);
+        await registrarEvento({ empresaId, orcamentoId: copiaDe.id, tipo: "COPIADO", usuarioId, detalhe: `Copiado para o ${criado.codigo}` }, tx);
       }
       return criado;
   });
