@@ -1,6 +1,7 @@
 import { pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefDre } from "@/lib/financeiro/dre";
+import { TITULO_VENDAS_CLIENTES, TITULO_VENDAS_VENDEDORES, URL_VENDAS_CLIENTES, URL_VENDAS_VENDEDORES } from "@/lib/financeiro/vendas-relatorios";
 import { TITULO_DRE_CENTROS, URL_DRE_CENTROS } from "@/lib/financeiro/dre-centros";
 import { TITULO_MARGEM, URL_MARGEM } from "@/lib/financeiro/margem";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
@@ -135,6 +136,11 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
     },
     {
       id: "vendas", nome: "Vendas", relatorios: [
+        // Frente E, itens 7 e 10: a venda é a receita da DRE (pela competência), com as retenções do cliente
+        { id: "vendas-clientes", nome: TITULO_VENDAS_CLIENTES, href: URL_VENDAS_CLIENTES, modo: "pagina", exige: RECEBER,
+          descricao: "Os maiores clientes do período, com a parte de cada um, e os clientes há mais tempo sem comprar." },
+        { id: "vendas-vendedores", nome: TITULO_VENDAS_VENDEDORES, href: URL_VENDAS_VENDEDORES, modo: "pagina", exige: RECEBER,
+          descricao: "O que cada vendedor vendeu no período: o valor, as vendas, os clientes e o ticket médio." },
         { id: "faturamento-contratos", nome: "Faturamento de contratos", href: "/financeiro/faturamento-contratos", modo: "pagina",
           exige: { modulo: "financeiro", permissao: ["financeiro", "medicoes"] },
           descricao: "Cada contrato com faturamento no mês: a medição, a nota fiscal, o boleto e o que falhou." },

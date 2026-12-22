@@ -33,7 +33,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/estoque/devolucao", "/estoque/devolucao/[id]", "/estoque/notas", "/estoque/notas/[id]", "/estoque/separacao",
   "/estoque/separacao/[id]",
   "/financeiro", "/financeiro/categorias", "/financeiro/centros-custo", "/financeiro/contas-bancarias", "/financeiro/contas-financeiras", "/financeiro/contas-financeiras/[id]", "/financeiro/contas-financeiras/[id]/editar", "/financeiro/contas-pagar", "/financeiro/contas-pagar/[id]",
-  "/financeiro/contas-pagar/[id]/editar", "/financeiro/contas-pagar/duplicadas", "/financeiro/contas-pagar/importar", "/financeiro/contas-pagar/nova", "/financeiro/contas-receber", "/financeiro/relatorios/baixas",
+  "/financeiro/contas-pagar/[id]/editar", "/financeiro/contas-pagar/duplicadas", "/financeiro/contas-pagar/importar", "/financeiro/contas-pagar/nova", "/financeiro/contas-receber", "/financeiro/relatorios/baixas", "/financeiro/relatorios/vendas-clientes", "/financeiro/relatorios/vendas-vendedores",
   "/financeiro/contas-receber/importar", "/financeiro/contas-receber/nova", "/financeiro/custo-pessoal", "/financeiro/custo-pessoal/colaborador",
   "/financeiro/custo-pessoal/colaborador/[id]", "/financeiro/custo-pessoal/encargos", "/financeiro/custo-pessoal/importar",
   "/financeiro/competencia", "/financeiro/competencia/imprimir", "/financeiro/despesas-campo", "/financeiro/extrato", "/financeiro/extrato/imprimir", "/financeiro/faturamento-contratos", "/financeiro/faturar", "/financeiro/faturas", "/financeiro/faturas/[id]", "/financeiro/faturas/[id]/editar", "/financeiro/faturas/nova", "/financeiro/relatorios/margem",

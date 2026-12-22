@@ -76,13 +76,13 @@ describe("O catálogo", () => {
 
 describe("Quem vê o quê", () => {
   it("o administrador vê todos", () => {
-    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(17);
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(19);
   });
 
   it("cada relatório segue a permissão da tela de destino; grupo vazio some", () => {
     const so = (p: Permissoes) => ids(relatoriosVisiveis(2026, { permissoes: p, role: "USUARIO" }, ligado));
     // A Relação de contas abre com o receber OU o pagar (a tela mostra só o lado que a pessoa pode ver)
-    expect(so({ financeiro: { contasReceber: true } })).toEqual(["inadimplentes", "baixas", "relacao-contas", "retencoes"]);
+    expect(so({ financeiro: { contasReceber: true } })).toEqual(["inadimplentes", "baixas", "relacao-contas", "retencoes", "vendas-clientes", "vendas-vendedores"]);
     expect(so({ financeiro: { visualizar: true } })).toEqual(["baixas", "relacao-contas"]);
     expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "dre-centro-custo", "fluxo-diario", "fluxo-mensal", "visao-de-caixa", "analise-categorias", "margem", "relacao-lancamentos"]);
     expect(so({ financeiro: { medicoes: true } })).toEqual(["faturamento-contratos"]);
@@ -94,7 +94,7 @@ describe("Quem vê o quê", () => {
     expect(so({ relatorios: { visualizar: true }, ordens: { visualizar: true } })).toEqual(["cumprimento-prazos"]);
     expect(so({ relatorios: { visualizar: true } })).toEqual([]);
     expect(so({ ordens: { visualizar: true } })).toEqual([]);
-    expect(relatoriosVisiveis(2026, { permissoes: { financeiro: { contasReceber: true } }, role: "USUARIO" }, ligado).map((g) => g.id)).toEqual(["analise-financeira"]);
+    expect(relatoriosVisiveis(2026, { permissoes: { financeiro: { contasReceber: true } }, role: "USUARIO" }, ligado).map((g) => g.id)).toEqual(["analise-financeira", "vendas"]);
   });
 
   it("módulo desligado na empresa tira o relatório dele", () => {
