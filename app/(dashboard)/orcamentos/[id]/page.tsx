@@ -47,6 +47,7 @@ import { ElaborarComIA } from "@/components/orcamento/elaborar-com-ia";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { MSG_CANCELADO } from "@/lib/ia/orcamento/rota";
 import { MSG_SO_RASCUNHO } from "@/lib/ia/orcamento/itens";
+import { NfeDaOrigem } from "@/components/fiscal/emitir-nfe";
 
 export const metadata: Metadata = { title: "Orçamento" };
 
@@ -124,6 +125,8 @@ export default async function OrcamentoDetalhePage({
   // Faturar: quem fatura medições; já faturado (direto ou pela OS gerada) → mostra a fatura
   // Faturar gera medição e conta: só com o módulo Financeiro ligado (desligado, o histórico de faturas continua)
   const podeFaturar = pode(u.permissoes, "financeiro", "medicoes", u.role) && (await temModulo(empresaId, "financeiro"));
+  const podeNfe = (orcamento.status === "APROVADO" || orcamento.status === "CONVERTIDA") && orcamento.produtos.length > 0
+    && pode(u.permissoes, "financeiro", "emitirNfe", u.role) && (await temModulo(empresaId, "financeiro"));
   const podeTrocarVendedor = pode(u.permissoes, "orcamentos", "trocarVendedor", u.role);
   // OR-07: Gerar contrato no orçamento comum aprovado, sem contrato, com Contratos › Criar e o módulo ligado
   const podeGerarContrato = orcamento.tipo === "COMUM" && orcamento.status === "APROVADO" && !orcamento.contratoGerado
@@ -362,6 +365,12 @@ export default async function OrcamentoDetalhePage({
               valor={faturaDoOrcamento(orcamento).valorLiquido} itens={totalComDespesas}
               podeFaturar={podeFaturar} podeVer={pode(u.permissoes, "financeiro", "visualizar", u.role)}
             />
+          </div>
+        )}
+        {/* NF-e de produto (PR3): o orçamento aprovado com produtos, para quem pode Emitir NF-e */}
+        {podeNfe && (
+          <div className="card-padded" data-secao-nfe-produto>
+            <NfeDaOrigem origem={{ tipo: "ORCAMENTO", id: orcamento.id }} />
           </div>
         )}
         {contasReceber.length > 0 && (

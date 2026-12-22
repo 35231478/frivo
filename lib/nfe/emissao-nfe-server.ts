@@ -88,7 +88,7 @@ async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
 async function notasDaOrigemResumo(empresaId: string, origem: OrigemNfe) {
   const where = origem.tipo === "ORCAMENTO" ? { orcamentoId: origem.id, origem: "ORCAMENTO" } : { contaReceberId: origem.id };
   return prisma.notaFiscalProduto.findMany({
-    where: { empresaId, ...where }, select: { id: true, status: true, serie: true, numero: true, motivo: true }, orderBy: { criadoEm: "desc" },
+    where: { empresaId, ...where }, select: SELECT_NOTA, orderBy: { criadoEm: "desc" },
   });
 }
 async function notaViva(empresaId: string, origem: OrigemNfe) {
