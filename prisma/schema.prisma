@@ -5585,6 +5585,9 @@ model TransferenciaConta {
   atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
   excluidaEm     DateTime? @map("excluida_em")
   excluidaPorId  String?   @map("excluida_por_id")
+  /// Cobrança C7: o pagamento da fatura do cartão ("AAAA-MM", o mês do vencimento da fatura paga). Só na transferência
+  /// que entra num cartão de crédito pelo "Pagar fatura"; vazio = a fatura sai da data (a que fechou por último)
+  faturaMes      String?   @map("fatura_mes") @db.VarChar(7)
 
   empresa      Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   /// RESTRICT: conta com transferência não se exclui (inativa)
