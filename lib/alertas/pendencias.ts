@@ -34,7 +34,7 @@ export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FA
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "contrato" | "veiculo" | "equipamento" | "licitacao" | "retorno" | "duplicada" | "semNfse";
+export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "contrato" | "veiculo" | "equipamento" | "licitacao" | "retorno" | "duplicada" | "semNfse" | "rotina";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
@@ -81,6 +81,8 @@ export interface DadosPendencias {
    * pedido recebido e sem NFS-e (o valor somado e a mais antiga) — no sino, fora do número, e no painel */
   despesasDuplicadas?: number;
   receitasSemNfse?: number; receitasSemNfseTotal?: number; receitaSemNfseMedicaoId?: string | null;
+  /** Rotinas: as rotinas automáticas com falha na empresa e a frase da mais recente (o problema e o que fazer) */
+  rotinasComFalha?: number; rotinaComFalha?: { texto: string; href: string } | null;
   foraDoNumero?: {
     contasPagarHoje: number; contasReceberHoje: number; pedidosAguardando?: number; pedidosAguardandoTotal?: number;
     /** Colaboradores com aviso obrigatório e sem notificações no celular (um só: a ficha dele) */
@@ -461,6 +463,13 @@ export const PENDENCIAS = {
     // conferência, onde fica o "Não são duplicadas"
     area: "financeiro", rotulo: ROTULO_PENDENCIA_DUPLICADAS, tom: "atencao", icone: "duplicada", escopo: "despesasDuplicadas",
     valor: (d) => d.despesasDuplicadas ?? 0, href: () => URL_DESPESAS_DUPLICADAS,
+  },
+  rotinasComFalha: {
+    // Rotinas: falhou e não voltou a dar certo (lib/rotinas/servidor › avisosDeRotinas); o detalhe diz o que fazer
+    area: "operacao", rotulo: "Rotinas automáticas com falha", tom: "atrasado", icone: "rotina", escopo: "rotinas",
+    valor: (d) => d.rotinasComFalha ?? 0,
+    detalhe: (d) => d.rotinaComFalha?.texto ?? null,
+    href: (d) => d.rotinaComFalha?.href ?? "/pendencias",
   },
   receitasSemNfse: {
     // Cobrança C5: fatura de serviço com o pedido do cliente recebido e ainda sem nota (o card "Em aberto" da central)

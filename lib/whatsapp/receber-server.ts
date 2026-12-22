@@ -79,8 +79,11 @@ async function conversaDe(conta: WhatsappConta, telefone: string, nomePerfil: st
 async function gravarMensagem(conta: WhatsappConta, m: MensagemRecebida): Promise<{ id: string; conversaId: string; midia: boolean } | null> {
   const conversa = await conversaDe(conta, m.de, m.nomePerfil);
   let criada: { id: string };
+  // Rotinas: a mensagem e a conversa gravam juntas (antes, se a 2ª parte falhasse, o reenvio da Meta caía na
+  // chave repetida e a conversa nunca era atualizada)
   try {
-    criada = await prisma.whatsappMensagem.create({
+    criada = await prisma.$transaction(async (tx) => {
+    const nova = await tx.whatsappMensagem.create({
       data: {
         empresaId: conta.empresaId, contaId: conta.id, conversaId: conversa.id, wamid: m.wamid, direcao: "ENTRADA", tipo: m.tipo,
         texto: m.texto, respostaAWamid: m.respostaAWamid, status: "RECEBIDA", enviadaEm: m.enviadaEm,
@@ -88,13 +91,9 @@ async function gravarMensagem(conta: WhatsappConta, m: MensagemRecebida): Promis
       },
       select: { id: true },
     });
-  } catch (e) {
-    if (ehUnico(e)) return null; // a Meta reenviou: já está gravada
-    throw e;
-  }
   // A conversa: última entrada (a janela de 24 h) e última mensagem só AVANÇAM (aviso atrasado não volta o relógio);
   // a conversa encerrada volta para a caixa (reabre) — com a hora da reabertura
-  await prisma.$executeRaw`
+  await tx.$executeRaw`
     UPDATE "whatsapp_conversas" SET
       "ultima_entrada_em"  = GREATEST(COALESCE("ultima_entrada_em", ${m.enviadaEm}), ${m.enviadaEm}),
       "ultima_previa"      = CASE WHEN "ultima_mensagem_em" IS NULL OR "ultima_mensagem_em" <= ${m.enviadaEm} THEN ${previa(m.tipo, m.texto, m.midia?.nome)} ELSE "ultima_previa" END,
@@ -106,6 +105,12 @@ async function gravarMensagem(conta: WhatsappConta, m: MensagemRecebida): Promis
       "situacao"           = 'ABERTA',
       "atualizado_em"      = NOW()
     WHERE "id" = ${conversa.id}`;
+    return nova;
+    });
+  } catch (e) {
+    if (ehUnico(e)) return null; // a Meta reenviou: já está gravada
+    throw e;
+  }
   // A conversa nasceu já com o cliente: fica registrado na conversa (logo depois da 1ª mensagem), sem autor
   if (conversa.identificado) {
     await prisma.whatsappMensagem.create({
@@ -139,7 +144,8 @@ export async function gravarAviso(aviso: AvisoLido, caminho: Caminho, agora: Dat
   const r: ResultadoAviso = { gravadas: 0, repetidas: 0, ignoradas: 0, status: 0, midiasPendentes: [], recebidas: [] };
   const ids = [...new Set([...aviso.mensagens, ...aviso.status].map((x) => x.phoneNumberId))];
   if (!ids.length) return r;
-  const contas = await prisma.whatsappConta.findMany({ where: { phoneNumberId: { in: ids } } });
+  // Rotinas: empresa inativa não recebe (o aviso é ignorado com 200, e a Meta não reenvia)
+  const contas = await prisma.whatsappConta.findMany({ where: { phoneNumberId: { in: ids }, empresa: { ativo: true } } });
   const porNumero = new Map<string, WhatsappConta>();
   for (const c of contas) {
     if (contaAceitaCaminho(c, caminho) && (await temModulo(c.empresaId, "whatsapp"))) porNumero.set(c.phoneNumberId, c);

@@ -9,6 +9,7 @@
  * → autorizada: PDF/XML pelo nosso servidor, nº na medição, medição "NF emitida" e conta a receber
  * liberada. Rejeitada: o motivo fica na nota e os itens voltam a poder ser emitidos.
  */
+import type { Prisma } from "@prisma/client";
 import { rotuloNoConjunto } from "@/lib/financeiro/parcelas";
 import { serieDoContrato } from "@/lib/financeiro/serie";
 import { liberarCobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
@@ -359,14 +360,17 @@ export async function aplicarSituacao(nota: NotaBanco, r: ResultadoConsulta, usu
     autorizadaEm: novo === "CONCLUIDO" ? (nota.autorizadaEm ?? r.autorizadaEm ?? new Date()) : nota.autorizadaEm,
     motivo: rejeitada ? mensagemLimpa(r.mensagem || "A prefeitura não aceitou a nota (o PlugNotas não informou o motivo).") : novo === "CONCLUIDO" ? null : nota.motivo,
   };
-  // Só grava se ninguém mudou a nota no meio (consulta e webhook ao mesmo tempo)
-  const { count } = await prisma.notaFiscal.updateMany({ where: { id: nota.id, status: nota.status }, data });
+  // Só grava se ninguém mudou a nota no meio (consulta e webhook ao mesmo tempo). Rotinas: virou CONCLUIDO com medição,
+  // os efeitos ficam marcados como pendentes NA MESMA gravação; se falharem no meio, a reconciliação retoma
+  const comEfeitos = novo === "CONCLUIDO" && nota.status !== "CONCLUIDO" && !!nota.medicaoId;
+  const gravar: Prisma.NotaFiscalUpdateManyMutationInput = { ...data, efeitosPendentes: comEfeitos ? true : undefined };
+  const { count } = await prisma.notaFiscal.updateMany({ where: { id: nota.id, status: nota.status }, data: gravar });
   if (!count || novo === nota.status) return { ...nota, ...data };
   await registrar(nota.id, "STATUS", {
     usuarioId, status: novo,
     mensagem: novo === "CONCLUIDO" ? `Autorizada${data.numero ? `: NFS-e nº ${data.numero}` : ""}.` : rejeitada ? data.motivo : LABEL_STATUS_NOTA[novo],
   });
-  if (novo === "CONCLUIDO") await efeitosAutorizacao(nota.id, usuarioId);
+  if (novo === "CONCLUIDO") await aplicarEfeitosAutorizacao(nota.id, usuarioId);
   if (rejeitada) {
     const os = await osDaNota(nota.id);
     await historicoOs([nota.ordemServicoId, ...os], usuarioId, "NFS-e rejeitada", data.motivo ?? "");
@@ -392,6 +396,16 @@ async function osDaNota(notaId: string) {
  * medição estão em notas autorizadas e a medição esperava a NF (PC recebido), ela vira "NF emitida"
  * e a conta a receber passa a "A receber" — o mesmo que o "Registrar NF" manual faz.
  */
+/**
+ * Rotinas: os efeitos da autorização e a baixa da marca de pendente. Falhou no meio: a marca fica e a
+ * reconciliação (retomarEfeitosPendentes) aplica de novo; os efeitos não duplicam (a NF na medição é conferida
+ * pelo número, a liberação só pega a cobrança PREVISTO).
+ */
+export async function aplicarEfeitosAutorizacao(notaId: string, usuarioId: string | null) {
+  await efeitosAutorizacao(notaId, usuarioId);
+  await prisma.notaFiscal.updateMany({ where: { id: notaId, efeitosPendentes: true }, data: { efeitosPendentes: false } });
+}
+
 async function efeitosAutorizacao(notaId: string, usuarioId: string | null) {
   const nota = await prisma.notaFiscal.findUnique({ where: { id: notaId } });
   if (!nota?.medicaoId) return;

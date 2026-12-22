@@ -28,6 +28,7 @@ import {
 } from "@/lib/orcamentos/pendencia";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { desligaramEmail } from "@/lib/notificacoes-email/servidor";
+import { soAtivas } from "@/lib/rotinas/servidor";
 
 const DIA_MS = 86_400_000;
 /** O aviso da pendência nova sai até estes dias depois de nascer (a rotina diária não manda aviso velho) */
@@ -320,7 +321,8 @@ export async function processarAvisosPendencias(agora = new Date()) {
     select: { id: true, empresaId: true, avisoEm: true, avisoVencidaEm: true, prazoEm: true, criadoEm: true },
     orderBy: { prazoEm: "asc" }, take: 500,
   });
-  const comModulo = new Set(await empresasComModulo([...new Set(abertas.map((a) => a.empresaId))], "orcamentos"));
+  // Rotinas: empresa inativa fica de fora
+  const comModulo = new Set(await empresasComModulo(await soAtivas(abertas.map((a) => a.empresaId)), "orcamentos"));
   const r = { novas: 0, vencidas: 0 };
   for (const a of abertas) {
     if (!comModulo.has(a.empresaId)) continue;

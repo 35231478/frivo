@@ -6,6 +6,7 @@
  * Segurança: o automático gera com a permissão do RESPONSÁVEL como ela está agora (login ativo, perfil atual). O
  * relatório que ele não vê mais fica de fora e o histórico diz por quê; responsável inativo ou removido: nada sai.
  */
+import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
@@ -307,18 +308,21 @@ export async function enviarAgendadosDoDia(agora = new Date()) {
     select: { id: true, empresaId: true, frequencia: true, diaSemana: true, diaMes: true },
     orderBy: { criadoEm: "asc" },
   });
-  const hoje = ativos.filter((a) => saiNoDia(a, dia));
+  // Rotinas: empresa inativa fica de fora
+  const ativas = new Set(await soAtivas(ativos.map((a) => a.empresaId)));
+  const hoje = ativos.filter((a) => ativas.has(a.empresaId) && saiNoDia(a, dia));
   const resumo = { dia, agendamentos: hoje.length, enviados: 0, parciais: 0, falhas: 0, jaSaiu: 0 };
   for (const a of hoje) {
     try {
       const r = await enviarAgendamento({ empresaId: a.empresaId, agendamentoId: a.id, agora });
       if (!r) resumo.jaSaiu++;
-      else if (r.situacao === "ENVIADO") resumo.enviados++;
-      else if (r.situacao === "PARCIAL") resumo.parciais++;
-      else resumo.falhas++;
+      else if (r.situacao === "ENVIADO") { resumo.enviados++; await acertoNaRotina(a.empresaId); }
+      else if (r.situacao === "PARCIAL") { resumo.parciais++; await acertoNaRotina(a.empresaId); }
+      else { resumo.falhas++; await falhaNaRotina(a.empresaId, new Error("O relatório agendado não saiu.")); }
     } catch (e) {
       console.error("[agendador] agendamento", a.id, e);
       resumo.falhas++;
+      await falhaNaRotina(a.empresaId, e);
     }
   }
   return resumo;

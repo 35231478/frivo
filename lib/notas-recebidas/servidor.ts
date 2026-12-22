@@ -30,6 +30,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { situacaoNaTela, valorAPagar } from "@/lib/notas-recebidas/conta";
 import { contasParecidas, processarNova, type ContaParecida } from "@/lib/notas-recebidas/lancar-server";
 import { buscarNfeDestinadas, completarPendentesNfe, type Contagem } from "@/lib/notas-recebidas/nfe-server";
+import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 
 export class ErroRecebidas extends Error {
   constructor(msg: string, public status = 400) { super(msg); }
@@ -256,13 +257,16 @@ async function gravarNova(empresaId: string, cnpj: string, ambiente: Ambiente, p
 export async function buscarRecebidasDeTodas(agora: Date = new Date()) {
   const empresas = await prisma.empresaFiscal.findMany({ where: { recebidasAtiva: true }, select: { empresaId: true } });
   let novas = 0, comErro = 0;
-  for (const { empresaId } of empresas) {
+  // Rotinas: empresa inativa fica de fora; a falha fica registrada (aviso ao administrador, além do erro em Notas recebidas)
+  for (const empresaId of await soAtivas(empresas.map((e) => e.empresaId))) {
     try {
       const r = await buscarRecebidas(empresaId, { agora });
       novas += r.novas;
-      if (!r.ok) comErro++;
-    } catch {
+      if (!r.ok) { comErro++; await falhaNaRotina(empresaId, new Error(r.erro ?? "A busca de notas recebidas falhou.")); }
+      else await acertoNaRotina(empresaId);
+    } catch (e) {
       comErro++;
+      await falhaNaRotina(empresaId, e);
     }
   }
   return { empresas: empresas.length, novas, comErro };
