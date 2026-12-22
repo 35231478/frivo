@@ -17,7 +17,7 @@ export function ExcluirCliente({ id, nome, className, rotulo = false }: { id: st
   async function excluir() {
     const ok = await confirmar({
       titulo: `Excluir ${nome}?`,
-      mensagem: "Sem histórico: sai de vez, com os contatos e os locais. Não dá para desfazer.",
+      mensagem: "Sem histórico: sai de vez, com os contatos e os locais. Esta ação não pode ser desfeita.",
       confirmarTexto: "Excluir", perigo: true,
     });
     if (!ok) return;
