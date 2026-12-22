@@ -6,6 +6,7 @@
  *   Solicitado → Em cotação (ao enviar o PC por e-mail ou WhatsApp) → Parcial / Concluído (a NF casou parte /
  *   todos os itens) | Cancelado. "Comprado" e "Entregue" são legados (o SQL migra).
  */
+import { saudacao } from "@/lib/mensagens/saudacao";
 import { pode, type Permissoes } from "@/lib/permissoes";
 
 import { saudacao } from "@/lib/mensagens/saudacao";
@@ -218,6 +219,12 @@ export const ROTULO_EVENTO_PEDIDO: Record<string, string> = {
   NF_VINCULADA: "NF vinculada",
   NF_DESVINCULADA: "NF desvinculada",
   CONCLUIDO_SEM_NF: "Concluído sem NF",
+  // Frente F, item 3: cotação e pedido recorrente
+  COTACAO_PEDIDA: "Cotação pedida",
+  COTACAO_RESPONDIDA: "Cotação respondida",
+  COTACAO_ATUALIZADA: "Cotação atualizada",
+  COTACAO_ESCOLHIDA: "Cotação escolhida",
+  COTACAO_DESCARTADA: "Cotação descartada",
 };
 
 // ───────────────────────── Concluir sem NF (decisão D20) ─────────────────────────
