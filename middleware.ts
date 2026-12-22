@@ -41,11 +41,13 @@ const rotasPublicas = [
   "/api/cron/notas-recebidas", // busca diária das notas recebidas no PlugNotas (valida CRON_SECRET internamente)
   "/api/cron/assinaturas", // conferência diária das faturas da assinatura do Frivo no Asaas (valida CRON_SECRET internamente)
   "/api/cron/relatorios-agendados", // agendador de relatórios por e-mail (valida CRON_SECRET internamente)
+  "/api/cron/compras-recorrentes", // Frente F, item 3: gera os pedidos de compra recorrentes do dia (valida CRON_SECRET internamente)
   "/portal",          // inclui /portal/login
   "/api/portal-auth",
   "/api/portal/",
   "/orcamento/",
   "/pedido-compra/",  // PC para o fornecedor (link com token, sem preço)
+  "/cotacao/",        // Frente F, item 3: a cotação para o fornecedor responder (link com token, só os preços dele)
   "/medicao/",
   "/obra/",          // boletim de medição da obra que o cliente abre e aprova (não libera "/projetos")
   "/relatorio/",

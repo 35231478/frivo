@@ -6,6 +6,7 @@ import { respostaRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { medicaoSchema } from "@/lib/validations";
 import { calcularTotaisMedicao } from "@/lib/medicao-helpers";
 import { periodoInstanteBR } from "@/lib/fuso";
+import { ENUMS_DA_URL, doEnum } from "@/lib/listas/filtros";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { registrarPrecoDeTabelaNaFatura, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { itensDaMedicaoParaTrava } from "@/lib/precos/trava-tabela";
@@ -18,9 +19,10 @@ export async function GET(req: NextRequest) {
   const empresaId = session.user!.empresaId;
 
   const { searchParams } = new URL(req.url);
-  const status = searchParams.get("status");
+  // Caçada FA-9: status e tipo só da lista (antes um valor qualquer chegava ao Prisma e dava 500)
+  const status = doEnum(searchParams.get("status") ?? undefined, ENUMS_DA_URL.statusMedicao);
   const clienteId = searchParams.get("clienteId");
-  const tipo = searchParams.get("tipo");
+  const tipo = doEnum(searchParams.get("tipo") ?? undefined, ENUMS_DA_URL.tipoMedicao);
   const dataInicio = searchParams.get("dataInicio");
   const dataFim = searchParams.get("dataFim");
   const busca = searchParams.get("busca") ?? "";
@@ -37,6 +39,7 @@ export async function GET(req: NextRequest) {
       { numero: { contains: busca, mode: "insensitive" } },
       { descricao: { contains: busca, mode: "insensitive" } },
       { cliente: { nome: { contains: busca, mode: "insensitive" } } },
+      { cliente: { nomeFantasia: { contains: busca, mode: "insensitive" } } },
     ];
   }
 
@@ -84,15 +87,16 @@ export async function POST(req: NextRequest) {
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 
   // Preço de tabela travado: a mesma regra do orçamento e da OS (lib/precos/trava-tabela)
-  const trava = await verificarPrecoDeTabela({ user: session.user!, empresaId, clienteId: data.clienteId, itens: itensDaMedicaoParaTrava(data.itens), motivo: data.motivoPrecoTabela });
+  const trava = await verificarPrecoDeTabela({ user: session.user!, empresaId, clienteId: data.clienteId, contratoId: data.contratoId || null, itens: itensDaMedicaoParaTrava(data.itens), motivo: data.motivoPrecoTabela });
   if (!trava.veredito.ok) return NextResponse.json({ erro: trava.veredito.erro, precoTabela: true }, { status: trava.veredito.status });
   const motivoPrecoTabela = trava.veredito.motivo;
 
   // QA-50: Mensal fixo (ou Fatura única) de um mês do contrato que já está cobrado não nasce (antes a tela só avisava,
   // e a medição era criada e aprovada cobrando o mês em dobro)
   if (data.contratoId) {
-    const ct = await prisma.contrato.findFirst({ where: { id: data.contratoId, empresaId }, select: { id: true } });
-    if (!ct) return NextResponse.json({ erro: "Contrato inválido" }, { status: 400 });
+    // Caçada FA-5: o contrato é do cliente da fatura (antes, o de outro cliente da empresa ocupava o mês dele)
+    const ct = await prisma.contrato.findFirst({ where: { id: data.contratoId, empresaId, clienteId: data.clienteId }, select: { id: true } });
+    if (!ct) return NextResponse.json({ erro: "Contrato inválido: escolha um contrato deste cliente." }, { status: 400 });
   }
   const jaCobrada = await competenciaJaCobrada(prisma, data);
   if (jaCobrada) return NextResponse.json({ erro: jaCobrada.erro, competenciaJaCobrada: true }, { status: 409 });
@@ -122,6 +126,13 @@ export async function POST(req: NextRequest) {
     });
     const ja = [...travadas.os, ...travadas.orcamentos][0];
     if (ja) return { conflito: `Um item desta medição já está faturado na medição ${ja.medicao.numero}. Cancele-a antes de faturar de novo.` };
+    // Caçada FA-4: o contrato trancado e a competência conferida de novo, como no caminho automático (duas abas, ou a
+    // rotina no mesmo instante, criavam duas faturas do mesmo mês)
+    if (data.contratoId) {
+      await tx.$queryRaw`SELECT id FROM contratos WHERE id = ${data.contratoId} FOR UPDATE`;
+      const cobrada = await competenciaJaCobrada(tx, data);
+      if (cobrada) return { conflito: cobrada.erro };
+    }
     // Número pelo contador da empresa, sob trava, na mesma transação do INSERT
     const numero = await proximoNumero(tx, empresaId, "medicao");
     const medicao = await tx.medicao.create({

@@ -25,12 +25,12 @@ const UM_SEGMENTO_LIMITADO = new Set(["dashboard", "perfil", "configuracoes", "i
  */
 export const SUBROTAS_LISTA = new Set([
   "admin/assinaturas", "admin/empresas",
-  "compras/pedidos",
+  "compras/pedidos", "compras/recorrentes",
   "contratos/reajustes", "contratos/relatorio",
   "desempenho/fechamento", "desempenho/premiacoes", "desempenho/revisao",
   "equipamentos/conferir",
   "equipes/app-colaborador", "equipes/app-colaborador/metricas", "equipes/montador",
-  "estoque/contagens", "estoque/devolucao", "estoque/notas", "estoque/separacao",
+  "estoque/contagens", "estoque/devolucao", "estoque/notas", "estoque/separacao", "estoque/veiculos",
   // Frente E, item 12: os relatórios do estoque (tabelas largas, como as listas)
   "estoque/relatorios/giro-abc", "estoque/relatorios/movimentacoes",
   "ordens/conferir-materiais", "ordens/cumprimento", "ordens/etapas",

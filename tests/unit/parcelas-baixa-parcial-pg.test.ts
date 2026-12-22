@@ -317,7 +317,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     ]);
 
     // Pagamento registrado na medição: cada parcela recebe o que falta; medição PAGA
-    expect((await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15", formaPagamento: "TRANSFERENCIA" })).status).toBe(200);
+    expect((await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15", contaBancariaId: "cb1", formaPagamento: "TRANSFERENCIA" })).status).toBe(200);
     ps = await parcelasDe(lanc.id);
     expect(ps.map((p: any) => [p.status, Number(p.valorRecebido)])).toEqual([["RECEBIDO", 950], ["RECEBIDO", 950], ["RECEBIDO", 950]]);
     expect((await prisma.contaReceberRecebimento.findMany({ where: { contaReceberId: ps[0].id }, orderBy: { criadoEm: "asc" } })).map((r: any) => [Number(r.valor), r.origem]))
@@ -363,7 +363,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     const linhas = r.texto!.replace(/^﻿/, "").split("\n");
     // As colunas de antes no mesmo lugar; as do PR 8 vêm depois (tests/unit/relatorios-receber-pg)
     expect(linhas[0].startsWith('"Número";"Cliente";"CNPJ";"Descrição";"Categoria";"Vencimento";"Valor";"Situação";"Parcela";"Recebido";"Em aberto";')).toBe(true);
-    expect(linhas[1].split(";").slice(7, 11)).toEqual(['"A vencer"', '""', '"50"', '"150"']);
+    expect(linhas[1].split(";").slice(7, 11)).toEqual(['"A vencer"', '""', '"50,00"', '"150,00"']);
   });
 
   it("MESMO NÚMERO: os dados de antes dão os mesmos números; parcelar e receber em parte não criam nem somem dinheiro", async () => {
