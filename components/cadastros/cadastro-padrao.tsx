@@ -120,7 +120,10 @@ function usePodeCadastro(def: DefCadastro) {
 const vazioParaForm = (def: DefCadastro, c: CampoCadastro) => (c.tipo === "cor" ? corDado.cinza : c.tipo === "select" ? c.opcoes?.[0]?.value ?? ""
   : c.tipo === "booleano" ? String(padraoAoCriar(def, c.key) === true) : "");
 // Campo estruturado (lista editada por uma seção própria): começa vazio no formulário e só é enviado se a seção mexer
-const valorParaForm = (c: CampoCadastro, v: unknown) => (v == null || c.tipo === "estruturado" ? (c.tipo === "cor" ? corDado.cinza : "") : c.formatar ? c.formatar(String(v)) : String(v));
+// Número com vírgula, como se digita: com ponto, o fator gravado 1.234 voltaria do formulário como mil duzentos e trinta e quatro
+const NUMERICOS: readonly CampoCadastro["tipo"][] = ["moeda", "numero", "inteiro"];
+const valorParaForm = (c: CampoCadastro, v: unknown) => (v == null || c.tipo === "estruturado" ? (c.tipo === "cor" ? corDado.cinza : "")
+  : c.formatar ? c.formatar(String(v)) : NUMERICOS.includes(c.tipo) ? String(v).replace(".", ",") : String(v));
 
 /** Seleção em massa: só cadastros registrados nas ações em massa e com alguma ação permitida. */
 function useMassa(def: DefCadastro) {
@@ -241,10 +244,13 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   // Excluir de vez (cadastros `excluivel`): primeiro o impacto; em uso, diz onde e que o caminho é inativar
   async function excluir(item: Item) {
     const o = def.feminino ? "a" : "o";
-    const imp = await fetch(`/api/cadastros/${entidade}/${item.id}/impacto`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { usos?: { rotulo: string; total: number }[] } | null;
+    const imp = await fetch(`/api/cadastros/${entidade}/${item.id}/impacto`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { bloqueio?: string | null; usos?: { rotulo: string }[]; vinculos?: { rotulo: string }[] } | null;
     if (!imp) { toast("Não deu para conferir o uso agora. Tente de novo.", "erro"); return; }
-    if (imp.usos?.length) {
-      const usos = imp.usos.map((u) => u.rotulo).join(", ");
+    // O que não se pode inativar (perfil padrão, modelo padrão) também não se exclui: a mesma frase do servidor
+    if (imp.bloqueio) { toast(imp.bloqueio.replace("ser inativado", "ser excluído").replace("antes de inativar", "antes de excluir"), "erro"); return; }
+    const ligados = imp.vinculos ?? imp.usos;
+    if (ligados?.length) {
+      const usos = ligados.map((u) => u.rotulo).join(", ");
       toast(`Não dá para excluir: em uso (${usos}). Inative para tirar das novas escolhas.`, "erro");
       return;
     }
@@ -390,7 +396,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                 })),
                 ...(aba === "todos" ? [{ id: "situacao", titulo: "Situação", largura: 96 }] : []),
                 // Presa à direita: numa gaveta estreita (Configurações › Produtos) a tabela rola e as ações sumiam depois da última coluna
-                { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 96, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" },
+                { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: def.excluivel ? 128 : 96, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" },
               ]}
               linhas={itens.map((item) => ({
                 id: item.id,
