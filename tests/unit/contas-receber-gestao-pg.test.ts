@@ -203,6 +203,22 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
     expect((await item("PUT", aberta.id, { status: "A_RECEBER", descricao: "Manutenção preventiva" })).status).toBe(200);
   });
 
+  it("caçada FI-4 e FI-5: baixa com o valor trocado no mesmo PUT e data de recebimento que não existe", async () => {
+    // FI-4: a baixa registrava o saldo de antes e o valor novo ficava gravado: "Recebido" com saldo
+    const c = await conta();
+    const valorAntes = Number(c.valor);
+    const r = await item("PUT", c.id, { status: "RECEBIDO", dataRecebimento: "2026-11-18", valor: valorAntes + 500 });
+    expect([r.status, r.json.erro]).toEqual([409, "Salve primeiro o novo valor da conta e depois informe o recebimento."]);
+    expect(await prisma.contaReceber.findUnique({ where: { id: c.id } })).toMatchObject({ status: "A_RECEBER" });
+    // o mesmo valor junto da baixa continua valendo
+    expect((await item("PUT", c.id, { status: "RECEBIDO", dataRecebimento: "2026-11-18", valor: valorAntes })).status).toBe(200);
+    // FI-5: 30/02 não vira 02/03
+    const d = await conta();
+    const r2 = await item("PUT", d.id, { status: "RECEBIDO", dataRecebimento: "2026-02-30" });
+    expect(r2.status).toBe(400);
+    expect((await prisma.contaReceber.findUnique({ where: { id: d.id } })).status).toBe("A_RECEBER");
+  });
+
   it("cancelar: exige motivo; grava data/motivo e o evento; boleto emitido ou recebida = 409", async () => {
     const c = await conta();
     expect((await item("PUT", c.id, { status: "CANCELADO" })).json.erro).toBe("Informe o motivo do cancelamento.");
