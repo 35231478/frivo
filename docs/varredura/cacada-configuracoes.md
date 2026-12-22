@@ -167,7 +167,7 @@ A rota aceitava qualquer texto, por exemplo:
 
 ## Registrado, fora deste PR
 
-- **C-3, alto, vai para o PR de Acesso (#1258).** Perfis: duplicar um perfil Contador cria um perfil comum com as permissões do Contador. Trocar o tipo de um perfil para Contador, ou de Contador para outro, não confere as vagas de Contador. O código fica em `lib/cadastros/especificos.ts`, que também está nos PRs abertos #1273, #1242 e #1239.
+- **C-3, alto: corrigido no PR de Acesso (#1258).** A troca do tipo para Contador já conferia as vagas (A-3). A cópia do perfil Contador agora continua Contador (A-6).
 - **Leve, Extrato.** "Editar" numa despesa já paga abre a gaveta vazia. Fica para o PR do Extrato, na próxima volta do financeiro.
 
 ## Testes
