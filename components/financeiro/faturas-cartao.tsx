@@ -84,6 +84,13 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
           <Kpi icone={CreditCard} rotulo="A pagar" className="col-span-2 lg:col-span-1"><span data-fatura-a-pagar>{formatarMoeda(f.aPagar)}</span></Kpi>
         </dl>
 
+        {(f.creditoAnterior > 0 || f.credito > 0) && (
+          <ul className="text-sm text-ink space-y-1" data-fatura-creditos>
+            {f.creditoAnterior > 0 && <li data-fatura-credito-anterior>Crédito da fatura anterior abatido: <b className="tabular-nums">{formatarMoeda(f.creditoAnterior)}</b></li>}
+            {f.credito > 0 && <li data-fatura-credito>Crédito para a próxima fatura: <b className="tabular-nums">{formatarMoeda(f.credito)}</b></li>}
+          </ul>
+        )}
+
         <p className="text-xs text-ink-muted" data-fatura-ciclo>
           Lançamentos de {dia(f.inicio)} a {dia(f.fim)}. {MSG_FATURA.ciclo}
         </p>

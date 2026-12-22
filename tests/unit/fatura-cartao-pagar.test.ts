@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  descricaoPagamentoFatura, erroDoValorDaFatura, faturasDoCartao, MSG_PAGAR_FATURA, pagarFaturaSchema, podePagarFatura, type MovimentoCartao,
+  descricaoPagamentoFatura, creditoDoPagamento, erroDoValorDaFatura, faturasDoCartao, MSG_PAGAR_FATURA, pagarFaturaSchema, podePagarFatura, type MovimentoCartao,
 } from "@/lib/financeiro/fatura-cartao";
 import { formatarMoeda } from "@/lib/utils";
 
@@ -54,11 +54,15 @@ describe("o corpo do Pagar fatura", () => {
 });
 
 describe("o valor que cabe na fatura e o botão", () => {
-  it("nada a pagar = já paga; acima do que falta = recusa com o que falta; até o que falta = ok", () => {
-    expect(erroDoValorDaFatura({ aPagar: 0 }, 10, formatarMoeda)).toBe(MSG_PAGAR_FATURA.jaPaga);
-    expect(erroDoValorDaFatura({ aPagar: 200.3 }, 200.31, formatarMoeda)).toBe(MSG_PAGAR_FATURA.passaDoValor(formatarMoeda(200.3)));
-    expect(erroDoValorDaFatura({ aPagar: 200.3 }, 200.3, formatarMoeda)).toBeNull();
-    expect(erroDoValorDaFatura({ aPagar: 0.1 + 0.2 }, 0.3, formatarMoeda)).toBeNull();
+  it("nada a pagar = já paga; com o que pagar, qualquer valor (acima do que falta vira crédito no cartão)", () => {
+    expect(erroDoValorDaFatura({ aPagar: 0 })).toBe(MSG_PAGAR_FATURA.jaPaga);
+    expect(erroDoValorDaFatura({ aPagar: 200.3 })).toBeNull();
+    expect(creditoDoPagamento({ aPagar: 200.3 }, 200.31)).toBe(0.01);
+    expect(creditoDoPagamento({ aPagar: 200.3 }, 250)).toBe(49.7);
+    expect(creditoDoPagamento({ aPagar: 200.3 }, 200.3)).toBe(0);
+    expect(creditoDoPagamento({ aPagar: 0.1 + 0.2 }, 0.3)).toBe(0);
+    expect(creditoDoPagamento({ aPagar: 200.3 }, null)).toBe(0);
+    expect(MSG_PAGAR_FATURA.credito(formatarMoeda(49.7))).toMatch(/^R\$\s49,70 a mais ficam de crédito no cartão e abatem a próxima fatura\.$/);
   });
   it("o botão aparece só com valor a pagar", () => {
     expect(podePagarFatura({ aPagar: 0.01 })).toBe(true);
@@ -67,5 +71,44 @@ describe("o valor que cabe na fatura e o botão", () => {
   it("a descrição: o mês da fatura e o cartão", () => {
     expect(descricaoPagamentoFatura("2027-02", "Visa Empresa")).toBe("Pagamento da fatura fev/2027 — Visa Empresa");
     expect(descricaoPagamentoFatura("2027-02", "x".repeat(300))).toHaveLength(200);
+  });
+});
+
+describe("respostas do Edione: o que se paga a mais vira crédito no cartão", () => {
+  const pag = (id: string, dia: string, valor: number, faturaMes: string) => mov(id, dia, valor, { origem: "TRANSFERENCIA", tipo: "ENTRADA", faturaMes });
+  const HOJE = "2027-03-20";
+  const por = (fs: ReturnType<typeof faturasDoCartao>) => Object.fromEntries(fs.map((f) => [f.mes, f]));
+
+  it("o excedente passa para a próxima fatura e abate o que falta; o que sobra segue adiante", () => {
+    // jan: 100 de compras, pago 150 (50 de crédito); fev: 30 de compras (o crédito cobre; sobram 20); mar: 80 (falta 60)
+    const f = por(faturasDoCartao([
+      mov("a", "2026-12-20", 100), pag("pa", "2027-01-10", 150, "2027-01"),
+      mov("b", "2027-01-20", 30),
+      mov("c", "2027-02-20", 80),
+    ], D, HOJE));
+    expect(f["2027-01"]).toMatchObject({ total: 100, pago: 150, creditoAnterior: 0, aPagar: 0, credito: 50, situacao: "PAGA" });
+    expect(f["2027-02"]).toMatchObject({ total: 30, pago: 0, creditoAnterior: 50, aPagar: 0, credito: 20, situacao: "PAGA" });
+    expect(f["2027-03"]).toMatchObject({ total: 80, pago: 0, creditoAnterior: 20, aPagar: 60, credito: 0 });
+  });
+
+  it("crédito que cobre só parte: Paga em parte, com o que falta já abatido", () => {
+    const f = por(faturasDoCartao([mov("a", "2026-12-20", 100), pag("pa", "2027-01-10", 120, "2027-01"), mov("b", "2027-01-20", 50)], D, HOJE));
+    expect(f["2027-02"]).toMatchObject({ creditoAnterior: 20, aPagar: 30, credito: 0, situacao: "PAGA_PARCIAL" });
+  });
+
+  it("estornos acima das compras também ficam de crédito (o cartão deve à empresa); sem excedente, nada muda", () => {
+    const f = por(faturasDoCartao([mov("e", "2026-12-20", 40, { tipo: "ENTRADA" }), mov("b", "2027-01-20", 100)], D, HOJE));
+    expect(f["2027-01"]).toMatchObject({ total: -40, aPagar: 0, credito: 40 });
+    expect(f["2027-02"]).toMatchObject({ creditoAnterior: 40, aPagar: 60 });
+    const g = por(faturasDoCartao([mov("a", "2026-12-20", 100), pag("pa", "2027-01-10", 100, "2027-01"), mov("b", "2027-01-20", 50)], D, HOJE));
+    expect(g["2027-01"]).toMatchObject({ credito: 0 });
+    expect(g["2027-02"]).toMatchObject({ creditoAnterior: 0, aPagar: 50 });
+  });
+
+  it("o limite corta as antigas depois de levar o crédito delas", () => {
+    // Em 20/03 a aberta já é abr; com limite 2 ficam abr e mar, e mar recebe o crédito de jan (que passou por fev)
+    const fs = faturasDoCartao([mov("a", "2026-12-20", 100), pag("pa", "2027-01-10", 150, "2027-01"), mov("c", "2027-02-20", 80)], D, HOJE, 2);
+    expect(fs.map((f) => f.mes)).toEqual(["2027-04", "2027-03"]);
+    expect(fs[1]).toMatchObject({ creditoAnterior: 50, aPagar: 30 });
   });
 });
