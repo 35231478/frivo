@@ -28,7 +28,8 @@ async function carregarConfig(empresaId: string) {
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId } });
   if (!cfg) return null;
   const apiKey = descriptografar(cfg.apiKey);
-  return { ...cfg, apiKeyDecrypted: apiKey, completo: !!(cfg.ativo && apiKey && cfg.remetente) };
+  // Caçada CF4-1: o "Responder para" gravado vazio ("") conta como não configurado (cai no do pedido ou no da empresa)
+  return { ...cfg, replyTo: cfg.replyTo?.trim() || null, apiKeyDecrypted: apiKey, completo: !!(cfg.ativo && apiKey && cfg.remetente) };
 }
 
 export async function emailConfigAtiva(empresaId: string): Promise<boolean> {

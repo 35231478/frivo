@@ -107,9 +107,10 @@ const configuracaoSchema = z.object({
   mostrarMapa: z.boolean().optional(),
   mostrarDistancia: z.boolean().optional(),
   mostrarTecnicoProximo: z.boolean().optional(),
-  portalCorPrimaria: z.string().nullable().optional(),
+  // Caçada CF4-3: a cor do portal é #RRGGBB (antes "azul" gravava e o portal ficava sem a cor); as boas-vindas têm teto
+  portalCorPrimaria: z.string().trim().regex(/^#[0-9a-f]{6}$/i, "Cor do portal: use o formato #RRGGBB.").nullable().optional(),
   portalLogo: z.string().nullable().optional(),
-  portalBoasVindas: z.string().nullable().optional(),
+  portalBoasVindas: z.string().max(1000, "Mensagem de boas-vindas: até 1000 caracteres.").nullable().optional(),
   // Portal: confirmar os serviços pendentes antes de abrir chamado novo (a saída de emergência existe sempre)
   portalAceiteObrigatorio: z.boolean().optional(),
   aceitePedirAvaliacao: z.boolean().optional(),
@@ -294,7 +295,7 @@ export async function PUT(req: NextRequest) {
   const parsed = configuracaoSchema.safeParse(entrada);
   if (!parsed.success) {
     const campos = parsed.error.flatten().fieldErrors;
-    const msg = campos.issAliquota?.[0] ?? campos.orcamentoValidadeDias?.[0] ?? campos.pedidoClienteDiasAlerta?.[0] ?? campos.orcamentoPendenciaDias?.[0] ?? campos.pedidoLembretesDias?.[0] ?? campos.orcamentoNaoIncluso?.[0] ?? campos.preventivaToleranciaDias?.[0] ?? campos.materiaisToleranciaPct?.[0];
+    const msg = campos.issAliquota?.[0] ?? campos.orcamentoValidadeDias?.[0] ?? campos.pedidoClienteDiasAlerta?.[0] ?? campos.orcamentoPendenciaDias?.[0] ?? campos.pedidoLembretesDias?.[0] ?? campos.orcamentoNaoIncluso?.[0] ?? campos.preventivaToleranciaDias?.[0] ?? campos.materiaisToleranciaPct?.[0] ?? campos.portalCorPrimaria?.[0] ?? campos.portalBoasVindas?.[0];
     return erroDeValidacao(parsed.error, msg ?? "Dados inválidos");
   }
   const dados: typeof parsed.data & { conferenciaDesde?: Date } = parsed.data;
