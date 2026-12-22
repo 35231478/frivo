@@ -147,7 +147,6 @@ describe.skipIf(!URL_PG)("mudança de sistema (PostgreSQL real)", () => {
     const ctx = await servidor.carregarContexto("receitas", "e1", false, () => true);
     const r1 = await servidor.gravarImportacao("receitas", analisar(linhas, IMPORTACOES.receitas, ctx), "e1", { usuarioId: "u1", arquivo: "contas_a_receber.csv", orcamentoMs: 0 });
     expect(r1).toMatchObject({ criados: servidor.TAMANHO_LOTE, pendentes: 60 - servidor.TAMANHO_LOTE });
-    expect(r1.observacoes[0]).toMatch(/^Faltou tempo para 10 linhas: envie o mesmo arquivo de novo/);
     const lote1 = await prisma.importacaoLote.findUnique({ where: { id: r1.loteId }, include: { _count: { select: { itens: true } } } });
     expect(lote1).toMatchObject({ criados: 50, _count: { itens: 50 } });
 

@@ -992,8 +992,6 @@ export async function gravarImportacao(
     await registrarNoLote();
   }
   res.erros.sort((a, b) => a.linha - b.linha);
-  if (res.pendentes)
-    res.observacoes.unshift(`Faltou tempo para ${res.pendentes === 1 ? "1 linha" : `${res.pendentes} linhas`}: envie o mesmo arquivo de novo para gravar ${res.pendentes === 1 ? "a que falta" : "as que faltam"}. O que já entrou é reconhecido e não duplica.`);
   res.avisos.sort((a, b) => a.linha - b.linha);
   if (ef.contratosSuspensos)
     res.observacoes.push(`${ef.contratosSuspensos === 1 ? "1 contrato ativo entrou SUSPENSO" : `${ef.contratosSuspensos} contratos ativos entraram SUSPENSOS`}: faturamento automático, NFS-e, boleto, recorrência de OS, renovação automática e reajuste estão desligados. Revise cada um e ative pela tela do contrato — só então a cobrança começa.`);

@@ -36,6 +36,21 @@ const textoAvisos = (n: number) => (n === 1 ? "1 linha entra com aviso para revi
 type LinhaPrevia = Omit<LinhaAnalisada, "dados" | "existenteId" | "chave">;
 type LinhaErro = Pick<LinhaAnalisada, "linha" | "rotulo" | "erros" | "valores">;
 type LinhaAviso = Pick<LinhaAnalisada, "linha" | "rotulo" | "valores"> & { avisos: string[] };
+/** A planilha grande em várias idas: o total gravado, os erros e o que falta da última, o "de fora" da primeira */
+const somarIdas = (a: Resultado, b: Resultado): Resultado => ({
+  ...b, criados: a.criados + b.criados, atualizados: a.atualizados + b.atualizados, fora: a.fora, avisos: [...(a.avisos ?? []), ...(b.avisos ?? [])],
+  observacoes: somarObservacoes([...(a.observacoes ?? []), ...(b.observacoes ?? [])]),
+});
+/** "802 receitas entraram recebidas…" + "743 receitas entraram recebidas…" = uma frase com 1545; as outras, sem repetir */
+function somarObservacoes(obs: string[]) {
+  const total = new Map<string, number>();
+  for (const o of obs) {
+    const m = /^(\d+) (.*)$/.exec(o);
+    const k = m ? `#${m[2]}` : o;
+    total.set(k, (total.get(k) ?? 0) + (m ? Number(m[1]) : 0));
+  }
+  return [...total].map(([k, n]) => (k.startsWith("#") ? `${n} ${k.slice(1)}` : k));
+}
 interface Resultado { criados: number; atualizados: number; comErro: number; erros: LinhaErro[]; fora?: Pick<LinhaAnalisada, "linha" | "rotulo" | "erros">[]; observacoes?: string[]; avisos?: LinhaAviso[]; pendentes?: number }
 
 const STATUS: Record<StatusLinha, { rotulo: string; cls: string }> = {
@@ -159,7 +174,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
   const [ligar, setLigar] = useState<LigacaoColunas | null>(null);
 
   // lig: null = sem ligação (arquivo novo); ausente = a ligação atual
-  async function enviar(confirmar: boolean, arqs: File[] = arquivos, lig: Ligacoes | null | undefined = ligacoes) {
+  async function enviar(confirmar: boolean, arqs: File[] = arquivos, lig: Ligacoes | null | undefined = ligacoes, anterior?: Resultado) {
     if (!arqs.length) return;
     setErro("");
     setEtapa(confirmar ? "gravando" : "analisando");
@@ -176,7 +191,8 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
         setXmlRecusados(d.xmlRecusados ?? []);
         setErro(d.erro ?? "Não foi possível ler a planilha."); setEtapa(confirmar ? "previa" : "escolher"); return;
       }
-      if (confirmar) { setResultado(d); setEtapa("feito"); onConcluido?.(); }
+      // "Gravar o que falta": soma com a ida anterior; o que ela gravou volta como "Já lançada" e não é "de fora"
+      if (confirmar) { setResultado(anterior ? somarIdas(anterior, d) : d); setEtapa("feito"); onConcluido?.(); }
       else { setXmlRecusados(d.xmlRecusados ?? []); setAnalise(d.analise); setLigar(null); setPodeAtualizar(d.podeAtualizar !== false); setFiltro("todos"); setEtapa("previa"); }
     } catch {
       setErro("Erro de conexão. Tente novamente.");
@@ -380,8 +396,8 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
           {!!resultado.pendentes && (
             // Planilha grande: o que não coube nesta ida grava enviando o mesmo arquivo de novo (o que entrou não duplica)
             <div className="rounded-lg border border-atencao bg-atencao-claro px-3 py-2 space-y-2" data-pendentes={resultado.pendentes}>
-              <p className="text-sm text-atencao-texto">Faltam <strong>{resultado.pendentes}</strong> {resultado.pendentes === 1 ? "linha" : "linhas"}: a planilha é grande para uma vez só.</p>
-              <Button type="button" onClick={() => void enviar(true)} data-acao="gravar-resto">Gravar o que falta</Button>
+              <p className="text-sm text-atencao-texto">Faltam <strong>{resultado.pendentes}</strong> {resultado.pendentes === 1 ? "linha" : "linhas"}: a planilha é grande para uma vez só. O que já entrou não se repete.</p>
+              <Button type="button" onClick={() => void enviar(true, arquivos, ligacoes, resultado)} data-acao="gravar-resto">Gravar o que falta</Button>
             </div>
           )}
           {!!resultado.observacoes?.length && (
