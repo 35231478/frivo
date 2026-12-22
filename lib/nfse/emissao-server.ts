@@ -157,7 +157,7 @@ async function tomadorDe(c: Carga, codigoCidade: string | null): Promise<Tomador
   return {
     id: cl.id, nome: cl.nome, cpfCnpj: cl.cpfCnpj, email: await emailCobranca(cl),
     endereco: cl.endereco, numero: cl.numero, complemento: cl.complemento, bairro: cl.bairro,
-    cidade: cl.cidade, estado: cl.estado, cep: cl.cep, codigoCidade,
+    cidade: cl.cidade, estado: cl.estado, cep: cl.cep, codigoCidade, tipoPessoa: cl.tipoPessoa,
   };
 }
 
@@ -213,7 +213,7 @@ export async function previaEmissao(empresaId: string, medicaoId: string) {
     ambienteLabel: LABEL_AMBIENTE[p.ambiente],
     // Para o bloco "Informações do Cliente" da emissão (o que vai como tomador na nota)
     tomador: {
-      id: p.tomador.id, nome: p.tomador.nome, cpfCnpj: p.tomador.cpfCnpj, email: p.tomador.email ?? null, cep: p.tomador.cep ?? null, endereco: p.tomador.endereco ?? null,
+      id: p.tomador.id, nome: p.tomador.nome, cpfCnpj: p.tomador.cpfCnpj, tipoPessoa: p.tomador.tipoPessoa ?? null, email: p.tomador.email ?? null, cep: p.tomador.cep ?? null, endereco: p.tomador.endereco ?? null,
       numero: p.tomador.numero ?? null, complemento: p.tomador.complemento ?? null, bairro: p.tomador.bairro ?? null,
       cidade: p.tomador.cidade ?? null, estado: p.tomador.estado ?? null,
     },

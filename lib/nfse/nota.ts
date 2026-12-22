@@ -129,6 +129,8 @@ export function pendenciasMedicao(m: MedicaoEmissao, rotuloStatus: string): Pend
 
 export interface TomadorEmissao {
   id: string; nome: string; cpfCnpj: string | null; email?: string | null;
+  /** O tipo do cadastro: o que a tela mostra enquanto o cliente está sem documento */
+  tipoPessoa?: string | null;
   endereco?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null;
   cidade?: string | null; estado?: string | null; cep?: string | null;
   /** Código IBGE da cidade (resolvido pelo servidor a partir do CEP/cidade); null = não achado */

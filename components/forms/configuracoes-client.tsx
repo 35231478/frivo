@@ -401,7 +401,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         </>}
 
         {parte === "os" && <>
-        <ToggleGroup title="Ordens de serviço">
+        <ToggleGroup>
           {/* A19: o mesmo estado do app nas telas do escritório */}
           <div data-cfg-andamento-ao-vivo>
             <ToggleSwitch label="Mostrar o andamento ao vivo" dica={DICA_ANDAMENTO_AO_VIVO} checked={cfg.osAndamentoAoVivo} onChange={() => toggleCfg("osAndamentoAoVivo")} />
@@ -418,7 +418,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
 
         {/* A17: a conferência do material do campo e o estoque do veículo */}
         {parte === "materiais" && <>
-        <ToggleGroup title="Materiais do campo e estoque do veículo">
+        <ToggleGroup>
           <div data-cfg-conferir-materiais>
             <ToggleSwitch label="Conferir materiais das OS concluídas" dica="Ligado: a OS concluída passa pela conferência de quem tem a permissão Conferir materiais antes de ser faturada (a etapa Conferida na trilha da OS, com os destaques no painel Conferir de cada OS, e o filtro rápido OS a conferir na lista de OS). Desligado: a OS concluída vai direto para faturar."
               checked={cfg.conferirMateriais} onChange={() => toggleCfg("conferirMateriais")} />

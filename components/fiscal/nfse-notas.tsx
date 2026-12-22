@@ -50,7 +50,7 @@ interface Grupo {
 interface Previa {
   medicao: { id: string; numero: string; status: string; rotulo?: string }; ambiente: string; ambienteLabel: string;
   tomador: {
-    id: string; nome: string; cpfCnpj: string | null; email?: string | null; cep?: string | null; endereco?: string | null; numero?: string | null;
+    id: string; nome: string; cpfCnpj: string | null; tipoPessoa?: string | null; email?: string | null; cep?: string | null; endereco?: string | null; numero?: string | null;
     complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null;
   };
   pendencias: Pendencia[]; grupos: Grupo[];
@@ -369,8 +369,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
               {t && (
                 <BlocoNota titulo="Informações do cliente" data-bloco-nota="cliente">
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-tomador>
-                    <OpcoesNota rotulo="Tipo de pessoa" opcoes={OPCOES_PESSOA} valor={tipoDePessoa(t.cpfCnpj ?? "")} data-tipo-pessoa />
-                    <CampoNota rotulo={tipoDePessoa(t.cpfCnpj ?? "") === "FISICA" ? "CPF" : "CNPJ"} obrigatorio>{formatarDocumento(t.cpfCnpj ?? "") || "—"}</CampoNota>
+                    <OpcoesNota rotulo="Tipo de pessoa" opcoes={OPCOES_PESSOA} valor={(t.cpfCnpj ? tipoDePessoa(t.cpfCnpj) : t.tipoPessoa === "FISICA" ? "FISICA" : "JURIDICA")} data-tipo-pessoa />
+                    <CampoNota rotulo={(t.cpfCnpj ? tipoDePessoa(t.cpfCnpj) : t.tipoPessoa === "FISICA" ? "FISICA" : "JURIDICA") === "FISICA" ? "CPF" : "CNPJ"} obrigatorio>{formatarDocumento(t.cpfCnpj ?? "") || "—"}</CampoNota>
                     <CampoNota rotulo="Cliente" className="sm:col-span-2" obrigatorio data-tomador-nome>{t.nome}</CampoNota>
                     <CampoNota rotulo="CEP" obrigatorio>{t.cep}</CampoNota>
                     <CampoNota rotulo="Endereço" className="sm:col-span-2" obrigatorio>{t.endereco}</CampoNota>

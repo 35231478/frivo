@@ -554,5 +554,5 @@ html:has(.app-tecnico-rolagem) body {
 
 /* Configurações: a opção achada na busca fica marcada por um instante ao abrir a tela */
 @layer components {
-  [data-opcao-achada] { @apply rounded-lg bg-acento-claro ring-2 ring-acento/40 transition-colors; }
+  [data-opcao-achada] { @apply -mx-3 rounded-lg px-3 bg-acento-claro ring-2 ring-acento/40 transition-colors; }
 }

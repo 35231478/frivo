@@ -170,7 +170,7 @@ describe("E4.2 — a amarra em Configurações", () => {
     expect(sw!.getAttribute("aria-checked") ?? String((sw as HTMLInputElement).checked)).toBe("false");
     await clicar(sw);
     expect(sw!.getAttribute("aria-checked") ?? String((sw as HTMLInputElement).checked)).toBe("true");
-    const salvar = [...document.querySelectorAll("button")].find((b) => /Salvar/.test(txt(b)) && b.closest("form, section, div")?.textContent?.includes("Ordens de serviço"));
+    const salvar = [...document.querySelectorAll("button")].find((b) => /Salvar/.test(txt(b)) && b.closest("form, section, div")?.textContent?.includes("Regras da OS"));
     if (salvar) {
       await clicar(salvar);
       const put = chamadas.find((c) => c.url === "/api/configuracoes" && c.metodo === "PUT");

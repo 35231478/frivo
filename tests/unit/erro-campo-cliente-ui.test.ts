@@ -101,6 +101,7 @@ describe("salvar com erro", () => {
     await montar({ abaInicial: "enderecos" });
     const dados = $('[data-aba-painel="geral"]')!;
     expect(dados.className).toContain("hidden");
+    await digitar(campo("cpfCnpj"), "11.222.333/0001"); // 22/12: vazio passa; incompleto, não
     await clicar($("[data-salvar-cliente]"));
     const faixa = $("[data-resumo-erros]")!;
     expect(txt(faixa)).toContain("2 campos para corrigir");
@@ -129,6 +130,7 @@ describe("salvar com erro", () => {
 
   it("corrigiu a razão social: o erro dela some na hora (fica só o do CNPJ)", async () => {
     await montar();
+    await digitar(campo("cpfCnpj"), "11.222.333/0001");
     await clicar($("[data-salvar-cliente]"));
     await digitar(campo("nome"), "Polar Demo Refrigeração");
     expect(campo("nome").getAttribute("aria-invalid")).toBeNull();

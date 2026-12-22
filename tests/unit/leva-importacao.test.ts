@@ -172,7 +172,7 @@ describe("clientes (dedup por CNPJ/CPF)", () => {
     expect(c.json).toMatchObject({ criados: 2, atualizados: 0, comErro: 6 });
     expect(c.json.erros.map((e: any) => e.linha)).toEqual([2, 4, 5, 6, 7, 8]);
     expect(porNome("cliente", "Bom")).toBeTruthy();
-    expect(porNome("cliente", "Sem documento").cpfCnpj ?? null).toBeNull();
+    expect(porNome("cliente", "Sem documento")!.cpfCnpj ?? null).toBeNull();
     expect(daEmpresa("cliente", "e1")).toHaveLength(3);
     // Nada de "lixo": nenhuma tabela/segmento criado
     expect(db.t.tabelaPreco).toHaveLength(3);
