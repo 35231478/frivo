@@ -342,8 +342,23 @@ describe("app do técnico: os tipos novos", () => {
     expect(email).toEqual([]);
     act(() => root.unmount()); caixa.remove();
     const hora = await campo({ tipo: "HORA" });
-    await sair($("[data-resposta-hora]"), "14:30");
+    // campo de hora da casa (sem o nativo): digita, sai, grava; "9" completa para 09:00
+    const digitarHora = async (v: string) => {
+      const el = $("[data-resposta-hora] input") as HTMLInputElement;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => { el.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+      await esperar();
+    };
+    expect($("[data-resposta-hora] input[type='time']")).toBeNull();
+    await digitarHora("14:30");
     expect(hora).toEqual([{ resposta: "14:30" }]);
+    act(() => root.unmount()); caixa.remove();
+    const horaCurta = await campo({ tipo: "HORA" });
+    await digitarHora("9");
+    expect(horaCurta).toEqual([{ resposta: "09:00" }]);
   });
 
   it("múltiplas imagens e documento: sem resposta, o botão de anexar", async () => {
