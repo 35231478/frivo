@@ -200,7 +200,7 @@ export async function salvarEmitente(p: {
       });
     }
     const existe = !!(await consultarEmpresa(ambiente, cnpj));
-    const acao = await salvarEmpresa(ambiente, corpoEmpresaPlugNotas(empresaAtual, dados, certificadoId!, credencialPrefeitura, { buscaRecebidas: !!fiscal?.recebidasAtiva }), existe);
+    const acao = await salvarEmpresa(ambiente, corpoEmpresaPlugNotas(empresaAtual, dados, certificadoId!, credencialPrefeitura, { buscaRecebidas: !!fiscal?.recebidasAtiva, nfeRecebidas: !!fiscal?.recebidasAtiva && !!fiscal?.recebidasNfeEm }), existe);
     await prisma.empresaFiscal.update({
       where: { empresaId: p.empresaId },
       data: { emitenteCnpj: cnpj, emitenteAmbiente: ambiente, emitenteSincronizadoEm: new Date(), status: "ATIVO", ultimoErro: null },
@@ -221,7 +221,7 @@ export async function salvarEmitente(p: {
  * emitente (com a credencial da prefeitura guardada), como o salvar faz, mais as opções da busca: um PATCH só com elas
  * poderia apagar o que já está lá. Erro do PlugNotas = ErroPlugNotas (quem chama grava e mostra).
  */
-export async function ligarBuscaRecebidasNoEmitente(empresaId: string) {
+export async function ligarBuscaRecebidasNoEmitente(empresaId: string, o: { nfe?: boolean } = {}) {
   const { empresa, fiscal } = await carregarTudo(empresaId);
   if (!fiscal?.emitenteCnpj || !fiscal.emitenteAmbiente || !fiscal.certificadoId) {
     throw new ErroFiscal("Cadastre a empresa como emitente em Dados fiscais antes de ligar a busca.", 409);
@@ -229,7 +229,7 @@ export async function ligarBuscaRecebidasNoEmitente(empresaId: string) {
   const dados = dadosDe(fiscal);
   const pendencias = pendenciasEmitente(empresa, dados, true);
   if (pendencias.length) throw new ErroFiscal(`Complete os dados fiscais antes de ligar a busca: ${pendencias.join(", ")}.`, 409);
-  const corpo = corpoEmpresaPlugNotas(empresa, dados, fiscal.certificadoId, lerPrefeitura(fiscal.prefeituraCripto), { buscaRecebidas: true });
+  const corpo = corpoEmpresaPlugNotas(empresa, dados, fiscal.certificadoId, lerPrefeitura(fiscal.prefeituraCripto), { buscaRecebidas: true, nfeRecebidas: o.nfe ?? true });
   await salvarEmpresa(fiscal.emitenteAmbiente as Ambiente, corpo, true);
 }
 
