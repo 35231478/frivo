@@ -53,6 +53,11 @@ fictícios da Polar Climatização); nada rodou no banco de produção. Prints e
 - **Teste:** `pontas-soltas-pr3-config-ui` › "C-3: a cópia do perfil Contador continua Contador…".
 - **Prints:** `antes|depois-perfil-contador-copia-{1440,390}.png`. Na coluna Tipo, o antes mostra "Personalizado" e o depois mostra "Contador".
 
+### A-7. Troca de senha do portal: senha errada em paralelo passava do limite de tentativas
+- **Reproduzir:** com a sessão de um contato, mande 12 pedidos ao mesmo tempo para `PATCH /api/portal/senha` com a senha errada. Todos chegam ao bcrypt, porque a tentativa só era gravada depois dele. O limite de 5 em 15 minutos valia só em série. É o mesmo caso do A-4, na rota do portal (achado na caçada do portal).
+- **Correção:** igual ao login e à verificação em duas etapas. A tentativa é gravada antes, e a conferência conta com ela (`contandoEsta`). Com a senha certa, ou quando o pedido é recusado pelo limite, a marca do pedido sai.
+- **Teste:** `portal-senha-provisoria-pg`, no caso "caçada A-7: senha recebida errada em paralelo não fura o limite…". Não tem print: a falha só aparece com pedidos em paralelo.
+
 ## Registrados (não corrigidos aqui)
 
 - **D-xx (regra nova) — desativar a verificação em duas etapas só com a senha.** Quem pegou a sessão e a senha desliga
