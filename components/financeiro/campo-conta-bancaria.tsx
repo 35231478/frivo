@@ -23,7 +23,7 @@ export function CampoContaBancaria({ lado, valor, onChange, vazio, rotulo, erro 
   return (
     <FormField label={rotulo ?? ROTULO_CONTA[lado]} required={obrigatoria} error={erro}>
       <SeletorCadastro
-        entidade="contas-bancarias" valor={valor} onChange={(v) => onChange(v)} nome="contaBancariaId" semCriar
+        entidade="contas-bancarias" valor={valor} onChange={(v) => onChange(v)} nome="contaBancariaId"
         {...(obrigatoria ? { placeholder: "Escolha a conta…" } : { vazio: vazio ?? "Não informada" })}
       />
     </FormField>

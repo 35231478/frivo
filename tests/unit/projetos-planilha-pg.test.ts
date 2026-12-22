@@ -264,9 +264,9 @@ describe.skipIf(!URL_PG)("Projetos O-2, PR A — a planilha do contrato (Postgre
         ["Capítulo", "Código", "Descrição", "Unidade", "Quantidade", "Preço unitário", "Total"],
         ["Equipamentos", "1", "Equipamentos", "", "", "", ""],
         ["Equipamentos", "1.1", "Split", "un", "40", "2890", "115600"],
-        ["Equipamentos", "", "'=HYPERLINK(\"x\")", "", "1", "0,5", "0,5"],
-        ["", "", "Subtotal Equipamentos", "", "", "", "115600,5"],
-        ["", "", "Total", "", "", "", "115600,5"],
+        ["Equipamentos", "", "'=HYPERLINK(\"x\")", "", "1", "0.5", "0.5"],
+        ["", "", "Subtotal Equipamentos", "", "", "", "115600.5"],
+        ["", "", "Total", "", "", "", "115600.5"],
       ].map((l) => l.map((c) => c)));
       // E o exportado volta pela importação (o mesmo jeito de ler)
       const volta = await chamar("importar", "POST", { id: obra, form: arquivo("volta.xlsx", r.bytes!) });

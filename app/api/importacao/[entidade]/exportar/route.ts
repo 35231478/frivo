@@ -16,7 +16,7 @@ export async function GET(_: Request, ctx: Ctx) {
   // As colunas restritas (custo) só saem para quem tem a permissão — nem são consultadas para os outros
   const def = defPara(g.entidade, g.permitido, g.papel);
   const [registros, { refs }] = await Promise.all([
-    carregarExportacao(g.entidade, g.empresaId, { verCusto: def.colunas.some((c) => c.chave === "custo_unitario") }),
+    carregarExportacao(g.entidade, g.empresaId, { verCusto: def.colunas.some((c) => c.chave === "custo_unitario"), semCpf: g.semCpf }),
     carregarContexto(g.entidade, g.empresaId, false),
   ]);
   const linhas = linhasExportacao(def, registros, refs);

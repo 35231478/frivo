@@ -1,3 +1,4 @@
+import { idsNoEscopo } from "@/lib/escopo/proprios-server";
 import { NextRequest, NextResponse } from "next/server";
 import { issDoOrcamentoNoBanco } from "@/lib/orcamentos/iss-orcamento-server";
 import { vincularOrcamentoCriado } from "@/lib/whatsapp/os-server";
@@ -12,7 +13,7 @@ import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib
 import { conferirCatalogoDoCliente } from "@/lib/precos/catalogo-cliente-server";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { pode } from "@/lib/permissoes";
-import { confirmarRetorno } from "@/lib/retornos/pendencia-server";
+import { confirmarRetorno, ErroRetornoFechado, travarRetornoAberto } from "@/lib/retornos/pendencia-server";
 import { orcamentoSchema } from "@/lib/validations";
 import { camposCondicoes, montarValoresOrcamento, montarCamposProposta } from "@/lib/orcamento-helpers";
 import { nomeDoOrcamento } from "@/lib/orcamentos/nome-server";
@@ -99,6 +100,12 @@ export async function POST(req: NextRequest) {
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 
+  // COM-1: com "Ver só os próprios", a OS de outra pessoa não entra no orçamento
+  const osPedidas = [...new Set([...data.ordensServicoIds, ...(data.osOrigemId ? [data.osOrigemId] : [])])];
+  if ((await idsNoEscopo(session.user!, "ordens", osPedidas)).length !== osPedidas.length) {
+    return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  }
+
   // Valida que as OS vinculadas pertencem ao mesmo tenant e cliente (evita vínculo cross-tenant)
   if (data.ordensServicoIds.length) {
     const validas = await prisma.ordemServico.count({
@@ -162,8 +169,16 @@ export async function POST(req: NextRequest) {
   const tiposOcorrencia = data.ocorrenciaIds?.length ? tiposQuePodeTratar(session.user!.permissoes as Permissoes, session.user!.role) : [];
   const vendedorIndicado = tiposOcorrencia.length ? await semDerrubarOcorrencias("vendedor por indicação", () => vendedorPorIndicacao(empresaId, data.ocorrenciaIds!)) : null;
 
+  // Retorno programado: nasceu do "Cliente confirmou" → o retorno fica Confirmado e ligado a ele (sem Retorno › gerenciar
+  // ou com o módulo desligado, o retorno fica como estava)
+  const retornoId = data.retornoId && pode(session.user!.permissoes as Permissoes, "retornos", "gerenciar", session.user!.role)
+    && !(await exigirModuloNaApi(empresaId, "retornos")) ? data.retornoId : null;
+
   // Número pelo contador da empresa, sob trava, na mesma transação do INSERT (nunca duplica)
-  const orcamento = await comNumero(empresaId, "orcamento", async (codigo, tx) => {
+  let orcamento;
+  try {
+  orcamento = await comNumero(empresaId, "orcamento", async (codigo, tx) => {
+      if (retornoId) await travarRetornoAberto(tx, empresaId, retornoId, data.clienteId);
       const criado = await tx.orcamento.create({
         data: {
           empresaId,
@@ -202,15 +217,16 @@ export async function POST(req: NextRequest) {
         await registrarEvento({ empresaId, orcamentoId: criado.id, tipo: "COPIA", usuarioId, detalhe: `Cópia do ${copiaDe.codigo}` }, tx);
         await registrarEvento({ empresaId, orcamentoId: copiaDe.id, tipo: "COPIADO", usuarioId, detalhe: `Copiado para o ${criado.codigo}` }, tx);
       }
+      if (retornoId) await confirmarRetorno(empresaId, retornoId, { orcamentoId: criado.id, clienteId: criado.clienteId }, session.user!.name ?? "Usuário", tx);
       return criado;
   });
+  } catch (e) {
+    if (e instanceof ErroRetornoFechado) return NextResponse.json({ erro: e.message }, { status: 409 });
+    throw e;
+  }
 
   // Atendimento WhatsApp (PR 4): criado a partir da conversa → fica ligado a ela (nunca derruba o orçamento)
   if (data.conversaWhatsappId) await vincularOrcamentoCriado(session.user!, empresaId, data.conversaWhatsappId, { id: orcamento.id, codigo: orcamento.codigo, clienteId: orcamento.clienteId });
-  // Retorno programado: nasceu do "Cliente confirmou" → o retorno fica Confirmado e ligado a ele (nunca derruba o orçamento;
-  // sem Retorno › gerenciar ou com o módulo desligado, o retorno fica como estava)
-  if (data.retornoId && pode(session.user!.permissoes as Permissoes, "retornos", "gerenciar", session.user!.role) && !(await exigirModuloNaApi(empresaId, "retornos")))
-    await confirmarRetorno(empresaId, data.retornoId, { orcamentoId: orcamento.id, clienteId: orcamento.clienteId }, session.user!.name ?? "Usuário");
   // R5: o orçamento nasceu da OS (origem ou vinculada): a pendência "Orçamento a fazer" dela fecha (nunca derruba o orçamento)
   await semDerrubarPendencia(() => fecharPendenciasPeloOrcamento(empresaId, orcamento, [data.osOrigemId, ...data.ordensServicoIds], usuarioId!));
   // A34: as ocorrências escolhidas ficam ligadas ao orçamento (nunca derruba o orçamento)

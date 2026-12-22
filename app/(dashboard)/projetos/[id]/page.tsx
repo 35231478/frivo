@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { carregarProjeto, opcoesDoProjeto } from "@/lib/projetos/servidor";
+import { filtroOrdens } from "@/lib/escopo/proprios";
 import { osDaObra } from "@/lib/projetos/os-server";
 import { podeVerCustoDaObra, podeVerOrigemMaoDeObra, resultadoDaObra } from "@/lib/projetos/custo-server";
 import { contarNotasSemObra, orcadoRealizadoDasObras, osConcluidasSemMaterial } from "@/lib/projetos/orcado-realizado-server";
@@ -28,7 +29,7 @@ export default async function ProjetoPage({ params, searchParams }: { params: Pr
   const [resultado, os, financeiro, temMaterial, custos, osSemMaterial, qtdNotasSemObra, sugestao, medicoesAntigas] = await Promise.all([
     verCusto ? resultadoDaObra(empresaId, projeto.id) : null,
     // PR B: as OS da obra (a aba, as próximas e as atrasadas do Resumo)
-    osDaObra(empresaId, projeto.id),
+    osDaObra(empresaId, projeto.id, filtroOrdens(session.user)),
     // O-4 (PR C): medido, a medir, faturado, recebido e retido (o Resumo), só da obra que mede
     planoMede(projeto.planoRecebimento) ? financeiroDasObras(empresaId, [projeto.id]) : null,
     // O-3 (PR A): a aba Materiais só aparece quando a planilha de custo prevê material do catálogo (caminho curto)

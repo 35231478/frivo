@@ -24,6 +24,8 @@ import {
   acaoDoEvento, entreAspas, ordenarHistorico, TIPOS_EVENTO_DESPESA, TIPOS_EVENTO_RECEITA,
   type LinhaHistorico,
 } from "@/lib/financeiro/historico";
+import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
+import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 
 export const LIMITE_POR_FONTE = 1000;
 
@@ -32,7 +34,7 @@ const num = (v: unknown) => Math.round(Number(v ?? 0) * 100) / 100;
 const iso = (d: Date) => d.toISOString();
 
 /** As linhas do período, da mais recente para a mais antiga */
-export async function historicoDaEmpresa(empresaId: string, faixa: { gte?: Date | null; lt?: Date | null }): Promise<LinhaHistorico[]> {
+export async function historicoDaEmpresa(empresaId: string, faixa: { gte?: Date | null; lt?: Date | null }, semFolha = false): Promise<LinhaHistorico[]> {
   const em = { ...(faixa.gte && { gte: faixa.gte }), ...(faixa.lt && { lt: faixa.lt }) };
   const quando = Object.keys(em).length ? em : undefined;
   const take = LIMITE_POR_FONTE;
@@ -95,6 +97,15 @@ export async function historicoDaEmpresa(empresaId: string, faixa: { gte?: Date 
       select: { id: true, descricao: true, valor: true, excluidaEm: true, excluidaPor: nome, contaOrigem: nome, contaDestino: nome },
     }),
   ]);
+
+  // Sem a permissão Folha: o lançamento de folha fica sem o nome, o detalhe, o valor e o link
+  const folha = await folhaOculta(empresaId, semFolha);
+  const daFolha = new Set<string>();
+  for (const x of [...eventosDespesa, ...pagamentos, ...estornosPag, ...conciliacoes, ...desfeitas]) {
+    const conta = "contaPagar" in x ? x.contaPagar : x.pagamento?.contaPagar;
+    if (conta && folha.has(conta.id)) { conta.descricao = ROTULO_FOLHA; daFolha.add(hrefContaPagar(conta.id)); }
+  }
+  for (const d of despesas) if (folha.has(d.id)) { d.descricao = ROTULO_FOLHA; daFolha.add(hrefContaPagar(d.id)); }
 
   const linhas: LinhaHistorico[] = [];
   const receber = (id: string) => ({ href: hrefContaReceber(id), lado: "receber" as const });
@@ -164,7 +175,7 @@ export async function historicoDaEmpresa(empresaId: string, faixa: { gte?: Date 
     acao: `Excluiu a transferência ${entreAspas(t.descricao)}`, detalhe: `De ${t.contaOrigem.nome} para ${t.contaDestino.nome}`,
     valor: num(t.valor), sentido: null, href: null, lado: null,
   });
-  return ordenarHistorico(linhas);
+  return ordenarHistorico(linhas.map((l) => (l.href && daFolha.has(l.href) ? { ...l, detalhe: null, valor: null, href: null } : l)));
 }
 
 /** O que a conciliação ligou à linha do banco (um dos três) e a conta da linha */

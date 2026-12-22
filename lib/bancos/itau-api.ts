@@ -11,6 +11,7 @@ import { descriptografar } from "@/lib/crypto";
 import { textoErroDeRede } from "@/lib/financeiro/inter-cobranca";
 import { faltasDoItau } from "@/lib/bancos/registro";
 import { HOSTS_ITAU, NOSSO_NUMERO_MAXIMO, idBeneficiarioItau, textoErroItau } from "@/lib/bancos/itau-regras";
+import { itauSimulado, respostaItauSimulada } from "@/lib/bancos/itau-simulado";
 
 export interface ConfigItau {
   integracaoId: string;
@@ -23,6 +24,8 @@ export interface ConfigItau {
   idBeneficiario: string;
   carteira: string;
   contaBancariaId: string | null;
+  /** Pix no boleto (Bolecode) ligado: a chave que vai no QR; null = boleto sem Pix */
+  pixChave: string | null;
 }
 
 /** A configuração do Itaú da empresa, aberta; incompleta = config null */
@@ -48,6 +51,7 @@ export async function carregarConfigItau(empresaId: string): Promise<{ ativo: bo
       integracaoId: reg.id, ambiente: reg.ambiente === "PRODUCAO" ? "PRODUCAO" : "SANDBOX",
       clientId: reg.clientId!, clientSecret, certificado, chavePrivada,
       idBeneficiario, carteira: reg.carteira!, contaBancariaId: reg.contaBancariaId,
+      pixChave: reg.pixNoBoleto && reg.pixChave?.trim() ? reg.pixChave.trim() : null,
     },
   };
 }
@@ -57,21 +61,26 @@ export interface RespostaItau { status: number; json: any }
 /** Quanto esperar o banco responder (por chamada) */
 export const LIMITE_RESPOSTA_ITAU_MS = 20_000;
 
-/** Requisição HTTPS com mTLS para um dos endereços do Itaú */
+/**
+ * Requisição HTTPS com mTLS para um dos endereços do Itaú. Sem certificado (o pedido do certificado, com o token
+ * temporário): TLS comum. Com ITAU_SIMULADO=1 fora da produção, quem responde é o banco simulado (nada sai daqui).
+ */
 export function requisicaoItau(
-  cfg: Pick<ConfigItau, "certificado" | "chavePrivada" | "clientId">,
+  cfg: Partial<Pick<ConfigItau, "certificado" | "chavePrivada">> & Pick<ConfigItau, "clientId">,
   host: string, caminho: string,
-  o: { method?: string; token?: string; body?: unknown; form?: Record<string, string> } = {},
+  o: { method?: string; token?: string; body?: unknown; form?: Record<string, string>; texto?: string } = {},
 ): Promise<RespostaItau> {
-  const payload = o.form ? new URLSearchParams(o.form).toString() : o.body !== undefined ? JSON.stringify(o.body) : undefined;
+  if (itauSimulado()) return respostaItauSimulada(host, caminho, o);
+  const payload = o.texto !== undefined ? o.texto : o.form ? new URLSearchParams(o.form).toString() : o.body !== undefined ? JSON.stringify(o.body) : undefined;
   const headers: Record<string, string | number> = { Accept: "application/json", "x-itau-correlationID": randomUUID(), "x-itau-flowID": randomUUID() };
   if (o.token) { headers["Authorization"] = `Bearer ${o.token}`; headers["x-itau-apikey"] = cfg.clientId; }
-  if (o.form) headers["Content-Type"] = "application/x-www-form-urlencoded";
+  if (o.texto !== undefined) headers["Content-Type"] = "text/plain";
+  else if (o.form) headers["Content-Type"] = "application/x-www-form-urlencoded";
   else if (payload) headers["Content-Type"] = "application/json";
   if (payload) headers["Content-Length"] = Buffer.byteLength(payload);
   return new Promise((resolve, reject) => {
     const req = https.request(
-      { hostname: host, path: caminho, method: o.method ?? "GET", cert: cfg.certificado, key: cfg.chavePrivada, headers },
+      { hostname: host, path: caminho, method: o.method ?? "GET", ...(cfg.certificado ? { cert: cfg.certificado, key: cfg.chavePrivada } : {}), headers },
       (res) => {
         let data = "";
         res.on("data", (c) => (data += c));
@@ -174,4 +183,24 @@ export async function registrarAvisoItau(cfg: ConfigItau, o: { urlAviso: string;
   });
   // A resposta repete o segredo: nunca vai para o log
   if (r.status !== 200 && r.status !== 201 && r.status !== 204) throw new Error(`O Itaú não registrou o aviso de pagamento (${r.status}).`);
+}
+
+/**
+ * O pedido do certificado da aplicação (1ª vez, guia do Itaú): o .csr vai em texto com o token temporário (vale 7
+ * dias) e a resposta traz o Client Secret na primeira linha e o certificado (1 ano) depois. Nada disso vai para o log.
+ */
+export async function solicitarCertificadoItau(tokenTemporario: string, clientId: string, csrPem: string): Promise<{ clientSecret: string; certificado: string }> {
+  const r = await requisicaoItau({ clientId }, HOSTS_ITAU.token, "/seguranca/v1/certificado/solicitacao", { method: "POST", token: tokenTemporario, texto: csrPem });
+  if (r.status === 401 || r.status === 403) throw new Error("O Itaú recusou o token temporário: ele vale 7 dias e só uma vez. Peça um novo ao gerente.");
+  if (r.status !== 200 && r.status !== 201) throw new Error(`O Itaú não emitiu o certificado (${r.status}): ${textoErroItau(r.json)}`);
+  return lerRespostaDoCertificado(typeof r.json === "string" ? r.json : String(r.json ?? ""));
+}
+
+/** "Secret: xxx" (ou só o segredo) na primeira linha e o PEM do certificado depois */
+export function lerRespostaDoCertificado(texto: string): { clientSecret: string; certificado: string } {
+  const pem = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/.exec(texto)?.[0];
+  const primeira = texto.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith("-----")) ?? "";
+  const clientSecret = primeira.replace(/^(client[_ ]?)?secret\s*[:=]\s*/i, "").trim();
+  if (!pem || !clientSecret) throw new Error("A resposta do Itaú não trouxe o certificado e o Client Secret: tente de novo com um token novo.");
+  return { clientSecret, certificado: `${pem}\n` };
 }

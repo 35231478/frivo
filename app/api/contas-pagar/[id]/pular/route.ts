@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { ErroRecorrencia, pularOcorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { lerMotivoCancelamento } from "@/lib/financeiro/motivo-cancelamento";
+import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
  * PULAR uma ocorrência da despesa recorrente: a conta daquele mês é CANCELADA (status, nunca
@@ -14,6 +15,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
+  const folha = await recusaFolha(guard.session.user!, id);
+  if (folha) return folha;
   const corpo = await req.json().catch(() => null) as { motivo?: unknown } | null;
   let motivo: string | undefined;
   if (corpo && corpo.motivo !== undefined && corpo.motivo !== null) {

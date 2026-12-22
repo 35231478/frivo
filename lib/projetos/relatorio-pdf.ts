@@ -6,6 +6,7 @@
  */
 import { PDFDocument, StandardFonts, type PDFImage } from "pdf-lib";
 import { C, Desenho, MARGEM } from "@/lib/pdf/desenho";
+import { escreverEmpresa } from "@/lib/projetos/cabecalho-documento";
 import { embutirLogo } from "@/lib/pmoc-documento-pdf";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
 import type { RelatorioObra } from "@/lib/projetos/relatorio-server";
@@ -29,10 +30,7 @@ function topo(d: Desenho, r: RelatorioObra, logo: PDFImage | null) {
     x = MARGEM + w + 24;
   }
   const larguraEmpresa = d.largura * 0.55 - x;
-  d.escrever(d.caber(r.empresa.nome, larguraEmpresa, 11, d.negrito), x, 26, { tamanho: 11, fonte: d.negrito, cor: C.branco });
-  [r.empresa.cnpj ? `CNPJ ${r.empresa.cnpj}` : null, [r.empresa.telefone, r.empresa.email].filter(Boolean).join(" · ") || null, r.empresa.endereco || null]
-    .filter((l): l is string => !!l).slice(0, 3)
-    .forEach((l, i) => d.escrever(d.caber(l, larguraEmpresa, 7.5), x, 42 + i * 10, { tamanho: 7.5, cor: C.branco }));
+  escreverEmpresa(d, r.empresa, { x, y: 26, largura: larguraEmpresa, tamanho: 11, apoio: 7.5, cor: C.branco, faixa: 104 });
   const titulo = "Relatório da obra";
   d.escrever(titulo, d.largura - MARGEM - d.negrito.widthOfTextAtSize(titulo, 16), 26, { tamanho: 16, fonte: d.negrito, cor: C.branco });
   const periodo = r.periodoTexto;
@@ -43,7 +41,8 @@ function topo(d: Desenho, r: RelatorioObra, logo: PDFImage | null) {
     { rotulo: "Cliente", valor: [r.obra.cliente, r.obra.cpfCnpj].filter(Boolean).join(" · ") },
     ...(r.obra.local ? [{ rotulo: "Local", valor: r.obra.local }] : []),
     ...(r.obra.responsavel ? [{ rotulo: "Responsável", valor: r.obra.responsavel }] : []),
-    { rotulo: "Período previsto", valor: r.obra.dataInicio || r.obra.dataFim ? `${dataBR(r.obra.dataInicio)} a ${dataBR(r.obra.dataFim)}` : "—" },
+    ...(r.obra.dataInicio && r.obra.dataFim ? [{ rotulo: "Período previsto", valor: `${dataBR(r.obra.dataInicio)} a ${dataBR(r.obra.dataFim)}` }]
+      : r.obra.dataInicio ? [{ rotulo: "Início previsto", valor: dataBR(r.obra.dataInicio) }] : r.obra.dataFim ? [{ rotulo: "Fim previsto", valor: dataBR(r.obra.dataFim) }] : []),
     { rotulo: "Situação", valor: r.obra.situacao + (r.obra.dataEntrega ? ` em ${dataBR(r.obra.dataEntrega)}` : "") },
   ]);
 }
@@ -53,7 +52,7 @@ function resumo(d: Desenho, r: RelatorioObra) {
   d.campos([
     { rotulo: "Avanço", valor: pct(r.resumo.avanco) + (r.resumo.avancoEsperado !== null && r.resumo.estadoPrazo !== "ENTREGUE_NO_PRAZO" && r.resumo.estadoPrazo !== "ENTREGUE_COM_ATRASO" ? ` (esperado pelo prazo: ${pct(r.resumo.avancoEsperado)})` : "") },
     { rotulo: "Prazo", valor: r.resumo.prazo },
-    { rotulo: "Ordens de serviço", valor: `${r.resumo.os.concluidas} de ${r.resumo.os.total} concluídas` },
+    { rotulo: "Ordens de serviço", valor: r.resumo.os.total ? `${r.resumo.os.concluidas} de ${r.resumo.os.total} concluídas` : "Nenhuma" },
     { rotulo: "Emitido em", valor: dataBR(r.emitidoEm) },
   ]);
 }
@@ -77,7 +76,7 @@ function financeiro(d: Desenho, r: RelatorioObra, n: number) {
       { links: f.medicoes.map((m) => [m.href]) },
     );
   } else d.paragrafo("Nenhuma medição no período.", { cor: C.apoio, depois: 8 });
-  d.campos([{ rotulo: "Total medido", valor: reais(f.medido) }, { rotulo: "Total recebido", valor: reais(f.recebido) }]);
+  d.campos([{ rotulo: f.medicoes.length && Math.abs(f.medicoes.reduce((s, m) => s + m.valor, 0) - f.medido) >= 0.01 ? "Total medido, antes da entrada e da retenção" : "Total medido", valor: reais(f.medido) }, { rotulo: "Total recebido", valor: reais(f.recebido) }]);
 }
 
 function ordens(d: Desenho, r: RelatorioObra, n: number) {

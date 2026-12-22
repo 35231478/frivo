@@ -22,7 +22,7 @@ export const MENSAGEM_ESQUECI_PORTAL =
 
 function segredo(): string {
   const s = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
-  if (!s) throw new Error("AUTH_SECRET não configurado: não dá para gerar o link de nova senha.");
+  if (!s) throw new Error("AUTH_SECRET não configurado: não é possível gerar o link de nova senha.");
   return s;
 }
 const b64 = (b: Buffer | string) => Buffer.from(b).toString("base64url");

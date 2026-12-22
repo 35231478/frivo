@@ -225,9 +225,10 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, tiposO
             aria-label="Solicitações de clientes"
             aria-live="polite"
             className={cn(
-              "fixed z-50 bg-white flex flex-col shadow-2xl",
+              // App instalado no iPhone: o fim acima da barra de início e, em tela cheia, o topo abaixo do relógio
+              "fixed z-50 bg-white flex flex-col shadow-2xl pb-[var(--area-segura-baixo)]",
               // celular: painel que sobe (quase tela cheia)
-              aceitando ? "inset-0 h-[100dvh] rounded-none" : "inset-x-0 bottom-0 h-[92dvh] rounded-t-card anim-gaveta-sobe",
+              aceitando ? "inset-0 h-[100dvh] rounded-none pt-[var(--area-segura-topo)]" : "inset-x-0 bottom-0 h-[92dvh] rounded-t-card anim-gaveta-sobe",
               // tablet/desktop: barra lateral à direita
               "md:inset-x-auto md:right-0 md:top-0 md:bottom-0 md:h-auto md:w-[24rem] md:rounded-none md:border-l md:border-surface-border md:anim-gaveta-entra",
               // Aceitando: a gaveta se alarga (animação suave; sem animação para quem pede menos movimento)
@@ -246,7 +247,7 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, tiposO
                   </p>
                 </div>
               </div>
-              <button type="button" onClick={() => setAberta(false)} title="Fechar solicitações" className="p-1.5 rounded-lg text-ink-muted hover:bg-surface-alt">
+              <button type="button" onClick={() => setAberta(false)} title="Fechar solicitações" className="p-1.5 rounded-lg text-ink-muted hover:bg-surface-alt max-md:min-w-11 max-md:min-h-11 max-md:inline-flex max-md:items-center max-md:justify-center">
                 <X className="w-4 h-4" />
               </button>
             </header>

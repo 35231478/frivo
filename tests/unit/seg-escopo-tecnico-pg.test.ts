@@ -93,7 +93,7 @@ describe.skipIf(!URL_PG)("SEG-03: escopo do técnico nas rotas de OS do escritó
       comoTec("ana");
       const baixar = await chamar("ordens/[id]/anexos/[anexoId]", "GET", { id: "osBeto", anexoId: "anx-osBeto" }, undefined, "?inline=1");
       expect(baixar.status).toBe(403);
-      expect(baixar.json.erro).toBe("Esta OS não está atribuída a você. Fale com o escritório.");
+      expect(baixar.json.erro).toBe("Esta OS não está atribuída a este colaborador. Fale com o escritório.");
       expect((await chamar("ordens/[id]/anexos/[anexoId]", "DELETE", { id: "osBeto", anexoId: "anx-osBeto" })).status).toBe(403);
       expect(await prisma.osAnexo.count({ where: { id: "anx-osBeto" } })).toBe(1);
     });

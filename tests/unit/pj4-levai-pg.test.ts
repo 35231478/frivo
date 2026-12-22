@@ -149,7 +149,7 @@ describe.skipIf(!URL_PG)("pj4 — pontas da Leva I / I.2 (PostgreSQL real)", () 
     expect(cr.status).toBe(200);
     expect(cr.texto).toContain(`"'=HYPERLINK(""http://x.test"";""Clique"")"`);
     expect(cr.texto).toContain(`"'@SUM(1+1)"`);
-    expect(cr.texto).toContain(`"100"`);
+    expect(cr.texto).toContain(`"100,00"`);
     const os = await chamar("ordens/export", "GET", {}, undefined, "?periodo=todos");
     expect(os.status).toBe(200);
     expect(os.texto).toContain(`"'=HYPERLINK(""http://x.test"";""Clique"")"`);

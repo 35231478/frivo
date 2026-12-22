@@ -4,6 +4,7 @@
  *  - a ÚLTIMA GRAVAÇÃO da atividade (base do término sugerido quando o técnico esqueceu de concluir);
  *  - a contagem do sino do gestor (em andamento há mais do limite, ou desde outro dia).
  */
+import { comEscopo, daOs } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jornadaDaEmpresa } from "@/lib/atendimento/prazo-server";
@@ -59,8 +60,8 @@ export async function whereAtividadesEsquecidas(empresaId: string, agora: Date =
   };
 }
 
-export async function contarAtividadesEsquecidas(empresaId: string, agora: Date = new Date()): Promise<{ atividadesEsquecidas: number; atividadeEsquecidaOsId: string | null }> {
-  const where = await whereAtividadesEsquecidas(empresaId, agora);
+export async function contarAtividadesEsquecidas(empresaId: string, agora: Date = new Date(), escopo: Prisma.OrdemServicoWhereInput = {}): Promise<{ atividadesEsquecidas: number; atividadeEsquecidaOsId: string | null }> {
+  const where = comEscopo(await whereAtividadesEsquecidas(empresaId, agora), daOs(escopo)); // COM-1: "Ver só os próprios"
   const [n, primeira] = await Promise.all([
     prisma.atividadeOs.count({ where }),
     prisma.atividadeOs.findFirst({ where, orderBy: [{ iniciadaEm: { sort: "asc", nulls: "first" } }, { dataAgendada: "asc" }], select: { ordemServicoId: true } }),

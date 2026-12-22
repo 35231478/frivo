@@ -79,7 +79,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
       where: { empresaId, clienteId, status: { in: [...STATUS_CONTA_PORTAL] } },
       select: { id: true, dataVencimento: true, status: true, valor: true, valorRecebido: true }, orderBy: { dataVencimento: "asc" },
     }) : Promise.resolve([]),
-    modulos.contratos ? prisma.contrato.findMany({ where: { empresaId, clienteId, status: "ATIVO", dataFim: { gte: hoje, lte: em30dias }, ...escopoDoContrato(user) }, select: { numero: true, dataFim: true } }) : Promise.resolve([]),
+    permissoes.verDocumentos && modulos.contratos ? prisma.contrato.findMany({ where: { empresaId, clienteId, status: "ATIVO", dataFim: { gte: hoje, lte: em30dias }, ...escopoDoContrato(user) }, select: { numero: true, dataFim: true } }) : Promise.resolve([]),
     // O orçamento enviado ao cliente: quem vê valores, ou o contato a quem ele foi endereçado (lib/portal/orcamento-local-server)
     filtroOrcamentos ? prisma.orcamento.findMany({
       where: filtroOrcamentos,

@@ -315,8 +315,12 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
             {comissao?.ativo && (
               <LinhaApp Icone={Percent} rotulo="Comissões" valor={formatarMoeda(aReceber(comissao))} legendaValor="a receber" onClick={() => abrir("comissoes")} data-linha-perfil="comissoes" />
             )}
-            <LinhaApp Icone={Receipt} rotulo="Despesas" valor={pendenteDespesas > 0 ? formatarMoeda(pendenteDespesas) : undefined} legendaValor={LEGENDA_DESPESAS_PENDENTES}
-              onClick={() => irPara({ ver: "despesas" })} data-linha-perfil="despesas" data-minhas-despesas />
+            {/* Segunda rodada (decisão do Edione, 22/12): quem só consulta OS não lança despesa (a fila recusa): a linha some.
+                Com o lançamento desligado pela empresa, fica (N2: as que já lançou, só para leitura) */}
+            {usuario.podeGravar !== false && (
+              <LinhaApp Icone={Receipt} rotulo="Despesas" valor={pendenteDespesas > 0 ? formatarMoeda(pendenteDespesas) : undefined} legendaValor={LEGENDA_DESPESAS_PENDENTES}
+                onClick={() => irPara({ ver: "despesas" })} data-linha-perfil="despesas" data-minhas-despesas />
+            )}
 
             {/* REEMBOLSO: para onde vai o reembolso das despesas (só leitura). O dado sensível só vai à tela ao abrir a dele */}
             {/* g4-38: a mesma condição do primeiro acesso (o Pix vale para o reembolso OU para a comissão) */}

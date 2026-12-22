@@ -1,3 +1,5 @@
+import { erroEquipeRepetida } from "@/lib/equipes/nome-repetido";
+import { erroNoCampo } from "@/lib/forms/erros-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { z } from "zod";
@@ -50,6 +52,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!parsed.success) return erroDeValidacao(parsed.error);
 
   const { membroIds, veiculoId, veiculoIds, confirmarDesvinculo, liderId, status, foto: fotoEnviada, ...rest } = parsed.data;
+  // Só quando o nome muda: a equipe antiga com nome igual ao de outra continua podendo ser editada
+  const repetida = rest.nome !== undefined && rest.nome !== existente.nome ? await erroEquipeRepetida(empresaId, rest.nome, id) : null;
+  if (repetida) return erroNoCampo("nome", repetida, 409);
   const foto = fotoParaGravar(fotoEnviada);
   if (!foto.ok) return NextResponse.json({ erro: foto.erro }, { status: 400 });
   // Status "Inativa" no formulário = inativar pela MESMA função do botão (impacto/bloqueio, motivo,

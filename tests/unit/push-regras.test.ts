@@ -78,7 +78,7 @@ describe("os textos", () => {
   const a = { atividadeId: "at1", osId: "os1", osNumero: "OS-2026-0101", cliente: "Mercado do Zé", titulo: "Preventiva", quando: new Date("2026-12-10T17:30:00Z") };
   it("nova OS: cliente, dia e hora de Brasília; tocar abre a atividade no app", () => {
     const m = msgOsNova(a);
-    expect([m.titulo, sp(m.corpo), m.url, m.tag, m.acao]).toEqual(["Nova OS para você: OS-2026-0101", "Mercado do Zé · qui. 10/12 às 14:30 · Preventiva", "/tecnico?ver=os&a=at1", "atividade-at1", "Abrir OS"]);
+    expect([m.titulo, sp(m.corpo), m.url, m.tag, m.acao]).toEqual(["Nova OS: OS-2026-0101", "Mercado do Zé · qui. 10/12 às 14:30 · Preventiva", "/tecnico?ver=os&a=at1", "atividade-at1", "Abrir OS"]);
     expect(sp(msgOsNova({ ...a, quando: new Date("2026-12-10T00:00:00Z"), soDia: true, titulo: null }).corpo)).toBe("Mercado do Zé · qui. 10/12");
     expect(msgOsNova({ ...a, quando: null, cliente: null, titulo: null }).corpo).toBe("sem data marcada");
   });
@@ -164,8 +164,8 @@ describe("as chaves do ambiente", () => {
 
 describe("service worker (parte pura)", () => {
   it("lê a mensagem do push; torta vira o aviso genérico", () => {
-    const n = lerPush(JSON.stringify({ titulo: "Nova OS para você: OS-1", corpo: "Mercado", url: "/tecnico?ver=os&a=1", tag: "atividade-1", acao: "Abrir OS" }));
-    expect(n).toMatchObject({ titulo: "Nova OS para você: OS-1", opcoes: { body: "Mercado", tag: "atividade-1", data: { url: "/tecnico?ver=os&a=1" }, actions: [{ action: "abrir", title: "Abrir OS" }] } });
+    const n = lerPush(JSON.stringify({ titulo: "Nova OS: OS-1", corpo: "Mercado", url: "/tecnico?ver=os&a=1", tag: "atividade-1", acao: "Abrir OS" }));
+    expect(n).toMatchObject({ titulo: "Nova OS: OS-1", opcoes: { body: "Mercado", tag: "atividade-1", data: { url: "/tecnico?ver=os&a=1" }, actions: [{ action: "abrir", title: "Abrir OS" }] } });
     for (const torto of [null, "", "{", "[]", JSON.stringify({ corpo: "sem título" })]) expect(lerPush(torto).titulo).toBe("Frivo");
     expect(lerPush(JSON.stringify({ titulo: "x" })).opcoes.actions).toBeUndefined();
   });

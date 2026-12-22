@@ -2,7 +2,6 @@
 
 import { toast } from "@/components/ui/avisos";
 import { useState, useEffect, useMemo } from "react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,7 +14,6 @@ import { Drawer } from "@/components/ui/drawer";
 import { TelaCadastroApoio } from "@/components/config/tela-cadastro-apoio";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
-import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { CampoBusca, ListaVazia, SkeletonLista } from "@/components/listagem/listagem-ui";
 import { AbasSituacao, type AbaAtivosInativos } from "@/components/listagem/abas-situacao";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -25,12 +23,15 @@ import { ConstrutorPerguntas, MAX_DESCRICAO, comChave, copiarPerguntas, type Per
 import { MODELOS_FORMULARIO, type ModeloFormulario } from "@/lib/formularios/modelos";
 import { duplicarPergunta, ehEscolha, erroSemPerguntas, opcoesDaEscolha, problemaDaCondicao, problemaDaPergunta } from "@/lib/formularios/perguntas";
 import { pontosParaGravar } from "@/lib/os/ficha/formularios-field";
+import { FormularioHistorico, FormularioVinculos } from "@/components/config/formularios/vinculos-historico";
+import { MAX_BYTES_MODELO, MSG_MODELO_GRANDE, lerArquivoDeModelo, modeloParaArquivo, nomeDoArquivo } from "@/lib/formularios/exportacao";
+import { PERIODOS_DATA, dentroDoPeriodo, type PeriodoData } from "@/lib/formularios/filtros";
 import {
   Plus, Pencil, Check, Copy, FilePlus2,
-  ListChecks, Link2, History, Loader2, ExternalLink, Boxes, Wrench, AlertTriangle,
+  ListChecks, Link2, History, Upload, FileDown, FileSpreadsheet,
 } from "lucide-react";
 
-const AJUDA = "Perguntas que o técnico responde no celular, por equipamento. Qual formulário vale para cada tipo de equipamento e de OS fica em Tipos de equipamento. Arquivar tira o formulário das próximas OS; as respostas já dadas continuam no histórico.";
+const AJUDA = "Perguntas que o técnico responde no celular, por equipamento. Os tipos de equipamento e de OS que pedem cada formulário ficam na aba Vínculos. Arquivar tira o formulário das próximas OS; as respostas já dadas continuam no histórico.";
 
 // Modelo único (22/12): a lista no padrão do Field (Nome, Visibilidade, Perguntas, Criado em, Última atualização)
 const COLUNAS: ColunaPro[] = [
@@ -65,6 +66,15 @@ type DadosGerais = { nome: string; descricao: string; visibilidade: Visibilidade
 const GERAIS_VAZIO: DadosGerais = { nome: "", descricao: "", visibilidade: "PUBLICO", avaliado: false };
 const geraisDe = (f: Formulario): DadosGerais => ({ nome: f.nome, descricao: f.descricao ?? "", visibilidade: f.visibilidade ?? "PUBLICO", avaliado: !!f.avaliado });
 
+/** Baixa um arquivo gerado na tela */
+function baixar(blob: Blob, nome: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, "pt-BR");
 
 /** Lê uma lista da API; falha (rede, status ou resposta que não é lista) vira erro com a mensagem a mostrar (C4) */
@@ -77,12 +87,6 @@ async function lerLista<T>(url: string, reserva: string): Promise<T[]> {
   return d as T[];
 }
 
-/** Erro de leitura das abas da gaveta + "Tentar de novo" (muda `tentativa`, que refaz a leitura) */
-function useErroCarga() {
-  const [erro, setErro] = useState("");
-  const [tentativa, setTentativa] = useState(0);
-  return { erro, tentativa, tentar: { falhou: setErro, denovo: () => { setErro(""); setTentativa((n) => n + 1); } } };
-}
 /** A escolha grava só as opções preenchidas; o resto do `opcoes` vai como veio (campo não mexido não muda) */
 const opcoesParaGravar = (c: Campo) => (ehEscolha(c.tipo) && Array.isArray(c.opcoes)
   ? (c.opcoes as unknown[]).map((o) => String(o).trim()).filter(Boolean)
@@ -111,10 +115,13 @@ export function TelaFormularios() {
   /** Novo formulário: primeiro escolhe por onde começar (em branco ou um modelo pronto) */
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const [exportandoExcel, setExportandoExcel] = useState(false);
   const [erro, setErro] = useState("");
   const [busca, setBusca] = useState("");
   const [aba, setAba] = useState<AbaAtivosInativos>("ativos");
   const [filtroVisibilidade, setFiltroVisibilidade] = useState<"" | Visibilidade>("");
+  const [filtroCriacao, setFiltroCriacao] = useState<PeriodoData>("");
+  const [filtroAtualizacao, setFiltroAtualizacao] = useState<PeriodoData>("");
   const [inativos, setInativos] = useState<Formulario[] | null>(null);
 
   // auditoria 05/12, C4: falha na leitura é ERRO (mensagem + Tentar de novo), não "Nenhum formulário cadastrado"
@@ -168,6 +175,38 @@ export function TelaFormularios() {
     setErro("");
   }
 
+  /** Exportar modelo: o formulário gravado num arquivo .json (definições gerais e perguntas) */
+  function exportarModelo(f: Formulario) {
+    const blob = new Blob([JSON.stringify(modeloParaArquivo(f), null, 2)], { type: "application/json" });
+    baixar(blob, nomeDoArquivo(f.nome, "json"));
+  }
+
+  async function exportarExcel(f: Formulario) {
+    setExportandoExcel(true);
+    const r = await fetch(`/api/formularios/${f.id}/excel`).catch(() => null);
+    setExportandoExcel(false);
+    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível exportar.") : "Erro de conexão. Tente de novo.", "erro"); return; }
+    baixar(await r.blob(), nomeDoArquivo(f.nome, "xlsx"));
+  }
+
+  async function importar(e: React.ChangeEvent<HTMLInputElement>) {
+    const arq = e.target.files?.[0];
+    e.target.value = ""; // o mesmo arquivo pode ser escolhido de novo
+    if (!arq) return;
+    if (arq.size > MAX_BYTES_MODELO) { toast(MSG_MODELO_GRANDE, "erro"); return; }
+    const lido = lerArquivoDeModelo(await arq.text());
+    if (!lido.ok) { toast(lido.erro, "erro"); return; }
+    const m = lido.formulario;
+    setForm({ nome: m.nome, descricao: m.descricao ?? "", visibilidade: m.visibilidade, avaliado: m.avaliado });
+    setCampos(copiarPerguntas(m.campos));
+    setCarga((n) => n + 1);
+    setEditando("novo");
+    setEscolhendoModelo(false);
+    setAbaForm("campos");
+    setErro("");
+    toast("Modelo importado. Revise e salve.");
+  }
+
   async function salvar() {
     if (!form.nome.trim()) { setErro("Informe o nome do formulário."); return; }
     const semPerguntas = erroSemPerguntas(campos);
@@ -206,8 +245,9 @@ export function TelaFormularios() {
   const q = busca.trim().toLowerCase();
   const daAba = aba === "inativos" ? inativos : formularios;
   const filtrados = useMemo(() => (daAba ?? []).filter((f) => (!q || f.nome.toLowerCase().includes(q))
-    && (!filtroVisibilidade || (f.visibilidade ?? "PUBLICO") === filtroVisibilidade)), [daAba, q, filtroVisibilidade]);
-  const comFiltro = !!q || !!filtroVisibilidade;
+    && (!filtroVisibilidade || (f.visibilidade ?? "PUBLICO") === filtroVisibilidade)
+    && dentroDoPeriodo(f.criadoEm, filtroCriacao) && dentroDoPeriodo(f.atualizadoEm, filtroAtualizacao)), [daAba, q, filtroVisibilidade, filtroCriacao, filtroAtualizacao]);
+  const comFiltro = !!q || !!filtroVisibilidade || !!filtroCriacao || !!filtroAtualizacao;
 
 
   const acoes = (f: Formulario) => (
@@ -272,11 +312,30 @@ export function TelaFormularios() {
               <option value="INTERNO">Interno</option>
             </Select>
           </div>
+          <div className="w-44">
+            <Select value={filtroCriacao} onChange={(e) => setFiltroCriacao(e.target.value as PeriodoData)} aria-label="Filtrar por data de criação" data-filtro-criacao>
+              <option value="">Data de criação</option>
+              {PERIODOS_DATA.map((p) => <option key={p.id} value={p.id}>{p.rotulo}</option>)}
+            </Select>
+          </div>
+          <div className="w-48">
+            <Select value={filtroAtualizacao} onChange={(e) => setFiltroAtualizacao(e.target.value as PeriodoData)} aria-label="Filtrar por data de atualização" data-filtro-atualizacao>
+              <option value="">Data de atualização</option>
+              {PERIODOS_DATA.map((p) => <option key={p.id} value={p.id}>{p.rotulo}</option>)}
+            </Select>
+          </div>
           <Dica texto={AJUDA} rotulo="Formulários" />
           {podeGerenciar && (
-            <Button type="button" onClick={abrirNovo} className="ml-auto shrink-0" data-novo-formulario>
-              <Plus className="w-4 h-4" aria-hidden /> Novo formulário
-            </Button>
+            <div className="ml-auto flex items-center gap-2 shrink-0">
+              {/* Importar (Field): o arquivo de "Exportar modelo" abre um formulário novo já preenchido; nada grava sem Salvar */}
+              <label className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-surface-border bg-white text-sm font-medium text-ink hover:bg-surface-alt cursor-pointer focus-within:ring-2 focus-within:ring-acento/40" data-importar-formulario>
+                <Upload className="w-4 h-4" aria-hidden /> Importar
+                <input type="file" accept=".json,application/json" className="sr-only" onChange={importar} data-arquivo-modelo />
+              </label>
+              <Button type="button" onClick={abrirNovo} className="shrink-0" data-novo-formulario>
+                <Plus className="w-4 h-4" aria-hidden /> Novo formulário
+              </Button>
+            </div>
           )}
         </div>
 
@@ -337,14 +396,22 @@ export function TelaFormularios() {
           </span>
         ) : tituloGaveta}
         largura="w-full sm:w-[88vw] lg:w-[80vw] lg:max-w-[1120px]"
-        acoes={aberto && podeGerenciar && !escolhendoModelo ? (
+        acoes={aberto && !escolhendoModelo ? (
           <>
-            {aba !== "inativos" && (
-              <Button type="button" variant="secondary" size="sm" onClick={() => duplicarFormulario(aberto)} data-duplicar-gaveta>
-                <Copy className="w-4 h-4" aria-hidden /> Duplicar
+            <Button type="button" variant="secondary" size="sm" onClick={() => exportarModelo(aberto)} title="Exportar modelo" aria-label="Exportar modelo" data-exportar-modelo>
+              <FileDown className="w-4 h-4" aria-hidden /> <span className="hidden md:inline">Exportar modelo</span>
+            </Button>
+            <Button type="button" variant="secondary" size="sm" loading={exportandoExcel} onClick={() => exportarExcel(aberto)} title="Exportar planilha" aria-label="Exportar planilha" data-exportar-excel>
+              <FileSpreadsheet className="w-4 h-4" aria-hidden /> <span className="hidden md:inline">Exportar planilha</span>
+            </Button>
+            {podeGerenciar && aba !== "inativos" && (
+              <Button type="button" variant="secondary" size="sm" onClick={() => duplicarFormulario(aberto)} title="Duplicar" aria-label="Duplicar" data-duplicar-gaveta>
+                <Copy className="w-4 h-4" aria-hidden /> <span className="hidden md:inline">Duplicar</span>
               </Button>
             )}
-            {botaoArquivar(aberto, "botao")}
+            {/* no celular, só o ícone: o título do formulário continua visível */}
+            {podeGerenciar && <span className="md:hidden">{botaoArquivar(aberto, "icone")}</span>}
+            {podeGerenciar && <span className="hidden md:inline-flex">{botaoArquivar(aberto, "botao")}</span>}
           </>
         ) : undefined}
         abas={editando && editando !== "novo" ? [
@@ -366,7 +433,7 @@ export function TelaFormularios() {
         )}
       >
         {abaForm === "vinculos" && editando && editando !== "novo" ? (
-          <FormularioVinculos formId={editando} />
+          <FormularioVinculos formId={editando} podeGerenciar={podeGerenciar} />
         ) : abaForm === "historico" && editando && editando !== "novo" ? (
           <FormularioHistorico formId={editando} />
         ) : escolhendoModelo ? (
@@ -426,119 +493,6 @@ function EscolhaDeModelo({ onEscolher }: { onEscolher: (m: ModeloFormulario | nu
         ))}
       </div>
     </div>
-  );
-}
-
-// ─────────────────────────────────────────────
-// Aba Vínculos — onde este formulário é usado (somente leitura)
-// ─────────────────────────────────────────────
-interface Vinculo {
-  id: string;
-  tipoEquipamento: { id: string; nome: string };
-  tipoOs: { id: string; nome: string; cor: string };
-  obrigatorioConcluir: boolean;
-  obrigatorioImpedimento: boolean;
-}
-
-function FormularioVinculos({ formId }: { formId: string }) {
-  const [vinculos, setVinculos] = useState<Vinculo[] | null>(null);
-  const { erro, tentar, tentativa } = useErroCarga();
-
-  useEffect(() => {
-    let cancelado = false;
-    setVinculos(null); tentar.falhou("");
-    lerLista<Vinculo>(`/api/formularios/${formId}/vinculos`, "Não foi possível carregar os vínculos.")
-      .then((d) => { if (!cancelado) setVinculos(d); })
-      .catch((e: Error) => { if (!cancelado) tentar.falhou(e.message); });
-    return () => { cancelado = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formId, tentativa]);
-
-  if (erro) return <ErroAoCarregar mensagem={erro} onTentar={tentar.denovo} />;
-  if (vinculos === null) return <div className="flex items-center gap-2 text-sm text-ink-muted py-3"><Loader2 className="w-4 h-4 animate-spin" /> Carregando vínculos…</div>;
-  if (vinculos.length === 0) {
-    return (
-      <div className="text-center py-8 border border-dashed border-surface-border rounded-card">
-        <Boxes className="w-6 h-6 text-ink-subtle mx-auto mb-2" />
-        <p className="text-sm text-ink-muted">Este formulário ainda não está vinculado a nenhum equipamento.</p>
-        <Link prefetch={false} href={hrefSecaoConfig("tipos-equipamento")} data-link-vinculos-formulario
-          className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:text-primary-700">
-          <Link2 className="w-4 h-4" aria-hidden /> Vincular em Tipos de equipamento
-        </Link>
-      </div>
-    );
-  }
-  return (
-    <div className="space-y-2" data-vinculos-formulario>
-      <p className="text-xs font-semibold text-ink-muted uppercase flex items-center gap-1">Onde é usado
-        <Dica texto="Combinações de tipo de equipamento e tipo de OS que pedem este formulário. O vínculo é feito em Tipos de equipamento." rotulo="Onde é usado" />
-      </p>
-      {vinculos.map((v) => (
-        <div key={v.id} className="flex items-center justify-between gap-3 border border-surface-border rounded-lg p-2.5 flex-wrap">
-          <div className="flex items-center gap-2 min-w-0 flex-wrap text-sm">
-            <span className="inline-flex items-center gap-1.5 text-ink"><Boxes className="w-3.5 h-3.5 text-ink-subtle" /> {v.tipoEquipamento.nome}</span>
-            <span className="text-ink-subtle">·</span>
-            <span className="inline-flex items-center gap-1"><Wrench className="w-3.5 h-3.5 text-ink-subtle" /></span>
-            <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted bg-surface-page border border-surface-border px-1.5 py-0.5 rounded-full"><span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: v.tipoOs.cor }} aria-hidden />{v.tipoOs.nome}</span>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {v.obrigatorioConcluir && <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-success-50 text-success-700 px-2 py-0.5 rounded-full"><Check className="w-3 h-3" /> Concluir</span>}
-            {v.obrigatorioImpedimento && <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-atencao-claro text-atencao-texto px-2 py-0.5 rounded-full"><AlertTriangle className="w-3 h-3" /> Impedimento</span>}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────
-// Aba Histórico — respostas registradas deste formulário
-// ─────────────────────────────────────────────
-interface RespostaSessao {
-  ordemId: string; ordemNumero: string; equipamentoNome: string;
-  tecnicoNome: string | null; respondidoEm: string;
-}
-
-function FormularioHistorico({ formId }: { formId: string }) {
-  const [sessoes, setSessoes] = useState<RespostaSessao[] | null>(null);
-  const { erro, tentar, tentativa } = useErroCarga();
-
-  useEffect(() => {
-    let cancelado = false;
-    setSessoes(null); tentar.falhou("");
-    lerLista<RespostaSessao>(`/api/formularios/${formId}/historico`, "Não foi possível carregar o histórico.")
-      .then((d) => { if (!cancelado) setSessoes(d); })
-      .catch((e: Error) => { if (!cancelado) tentar.falhou(e.message); });
-    return () => { cancelado = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formId, tentativa]);
-
-  if (erro) return <ErroAoCarregar mensagem={erro} onTentar={tentar.denovo} />;
-  if (sessoes === null) return <div className="flex items-center gap-2 text-sm text-ink-muted py-3"><Loader2 className="w-4 h-4 animate-spin" /> Carregando histórico…</div>;
-  if (sessoes.length === 0) {
-    return (
-      <div className="text-center py-8 border border-dashed border-surface-border rounded-card">
-        <History className="w-6 h-6 text-ink-subtle mx-auto mb-2" />
-        <p className="text-sm text-ink-muted">Nenhuma resposta registrada ainda.</p>
-      </div>
-    );
-  }
-  // Lista (não tabela): cabe na gaveta e no celular sem rolar para o lado
-  return (
-    <ul className="border border-surface-border rounded-lg divide-y divide-surface-border" data-historico-formulario>
-      {sessoes.map((s, i) => (
-        <li key={i} className="px-3 py-2 flex items-start justify-between gap-3 text-sm">
-          <div className="min-w-0">
-            <Link prefetch={false} href={`/ordens/${s.ordemId}`} className="inline-flex items-center gap-1 text-primary-600 hover:text-primary-700 font-medium">
-              {s.ordemNumero} <ExternalLink className="w-3 h-3" aria-hidden />
-            </Link>
-            <p className="text-ink truncate">{s.equipamentoNome}</p>
-            <p className="text-xs text-ink-muted">{s.tecnicoNome ?? "Sem técnico"}</p>
-          </div>
-          <span className="text-xs text-ink-muted shrink-0 tabular-nums">{formatarData(s.respondidoEm)}</span>
-        </li>
-      ))}
-    </ul>
   );
 }
 

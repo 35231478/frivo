@@ -11,7 +11,9 @@ import { Prisma, type Cliente, type Contrato } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { calcularVencimento } from "@/lib/medicao-helpers";
 import { itensFaturaveisDaOs, orcamentoJaFaturado, osJaFaturada, travarParaFaturar } from "@/lib/faturamento-os";
-import { descricaoDaLinha, itensDaCobranca, subtotalDoItem, totaisDoContrato } from "@/lib/contratos/itens";
+import { detalheSoEstaParcela } from "@/lib/contratos/valor-contrato";
+import { valoresPrevistos, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
+import { descricaoDaLinha, itensDaCobranca, itensDaParcela, subtotalDoItem, totaisDoContrato } from "@/lib/contratos/itens";
 import { camposDaCobranca, descricaoDaCobranca, passoCobranca, rotuloReferencia, valorMensalDe, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
 import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import { proximoNumero } from "@/lib/numeracao-server";
@@ -19,7 +21,7 @@ import { materiaisConferidosDoContrato, travarMateriais } from "@/lib/contratos/
 import { linhaDoMaterial, materialTemCaminhoProprio } from "@/lib/contratos/materiais-campo";
 import { agrupaAdicionaisNaFatura } from "@/lib/faturamento/agrupa-adicionais";
 import { rotuloDaOs } from "@/lib/os/aceite";
-import { hojeDiaCivil, partesBR } from "@/lib/fuso";
+import { hojeDiaCivil, inicioDiaBR, partesBR } from "@/lib/fuso";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { faturaDaOs, faturaDoOrcamento, SELECT_ORC, vencimentoAvulso } from "@/lib/faturamento/fatura";
 
@@ -176,12 +178,15 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
     where: { contratoId: { in: o.contratos.map((c) => c.id) } }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
   }) : [];
   let descontoContratos = 0;
+  // FX-11: a fatura cobra a parcela prevista. O valor combinado só para ela vale aqui, com os itens na proporção
+  const previstos = await valoresPrevistos(prisma, o.contratos.map((c) => c.id), ano, mes);
   for (const ct of o.contratos) {
     if (valorMensalDe(ct) <= 0) continue;
-    const linhas = itensDaCobranca({ ...ct, itens: itensGravados.filter((i) => i.contratoId === ct.id) });
-    const totais = totaisDoContrato(linhas, { tipo: ct.descontoTipo, valor: ct.desconto != null ? Number(ct.desconto) : null });
-    descontoContratos += totais.desconto;
-    if (totais.desconto) descontoPorGrupo.set(`contrato:${ct.id}`, totais.desconto);
+    const doContrato = itensDaCobranca({ ...ct, itens: itensGravados.filter((i) => i.contratoId === ct.id) });
+    const descontoCt = { tipo: ct.descontoTipo, valor: ct.desconto != null ? Number(ct.desconto) : null };
+    const { itens: linhas, desconto } = itensDaParcela(doContrato, descontoCt, previstos.get(ct.id) ?? totaisDoContrato(doContrato, descontoCt).liquido);
+    descontoContratos += desconto;
+    if (desconto) descontoPorGrupo.set(`contrato:${ct.id}`, desconto);
     for (const it of linhas) {
       const subtotal = subtotalDoItem(it);
       if (subtotal <= 0) continue;
@@ -198,8 +203,9 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
 
   // D3/D4: contrato CONSOLIDADO traz os serviços avulsos das OS do contrato concluídas no período
   // que ainda não entraram em nenhuma medição viva — a mesma trava única da OS (osJaFaturada).
-  const inicioMes = new Date(ano, mes - 1, 1);
-  const fimMes = new Date(ano, mes, 0, 23, 59, 59, 999);
+  // Caçada FA-7: o mês de Brasília, não o do relógio do servidor (UTC)
+  const inicioMes = inicioDiaBR(ano, mes - 1, 1);
+  const fimMes = new Date(inicioDiaBR(ano, mes, 1).getTime() - 1);
   for (const ct of o.contratos) {
     if (ct.faturamentoAdicionais !== "CONSOLIDADO") continue;
     const ossDoMes = await prisma.ordemServico.findMany({
@@ -380,6 +386,13 @@ export async function gerarMedicaoDeContratos(o: EntradaFatura): Promise<Resulta
       const previsao = await tx.contaReceber.findFirst({ where: { contratoId: ct.id, refAno: ano, refMes: mes, status: "PREVISTO", medicaoId: null } });
       if (previsao) {
         await tx.contaReceber.update({ where: { id: previsao.id }, data: { medicaoId: medicao.id } });
+        // O valor mudado à mão na previsão fica na linha do tempo: cancelar a fatura devolve a previsão com ele
+        const previsto = Number(previsao.valor);
+        if (previsto !== valorCt && previsto !== (await valorProprioDaConta(tx, previsao.id))) {
+          await tx.contaReceberEvento.create({
+            data: { empresaId, contaReceberId: previsao.id, tipo: "EDITADA", detalhe: detalheSoEstaParcela(ct.numero, valorCt, previsto) },
+          });
+        }
       } else if (!(await tx.contaReceber.findFirst({ where: { contratoId: ct.id, refAno: ano, refMes: mes }, select: { id: true } }))) {
         await tx.contaReceber.create({
           data: {

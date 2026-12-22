@@ -17,6 +17,7 @@ import {
 } from "@/lib/financeiro/regua-cobranca";
 import { canalWhatsapp, destinatariosWhatsapp, enviarLembreteWhatsapp, modeloDaEtapaNoCanal } from "@/lib/financeiro/regua-whatsapp-server";
 import { formatarTelefone } from "@/lib/whatsapp/telefone";
+import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 
 export interface ConfigRegua { ativa: boolean; dias: number[]; maxEnvios: number; whatsapp: ConfigReguaWhatsapp }
 
@@ -135,6 +136,11 @@ export type ResumoRegua = {
 
 /** O vencimento da parcela na chave do lembrete (K-6) */
 const venc = (c: { dataVencimento: Date | null }) => chaveDiaCivil(c.dataVencimento!);
+/**
+ * Depois deste tempo, o lembrete que ficou em ENVIANDO é tido como interrompido e pode sair de novo. Vale a janela
+ * maior das duas frentes (K-10: 1 h; Rotinas: 30 min): menos risco de o mesmo lembrete sair duas vezes
+ */
+export const ENVIANDO_PRESO_MS = 60 * 60 * 1000;
 
 const ehChaveRepetida = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
@@ -143,10 +149,10 @@ async function reservar(empresaId: string, contaReceberId: string, canal: CanalR
   const chave = chaveLembrete(contaReceberId, canal, etapa, venc);
   const ja = await prisma.cobrancaLembrete.findUnique({ where: { chave }, select: { status: true } });
   if (ja) {
-    // Caçada da cobrança K-10: o ENVIANDO de mais de 1 h é de uma rotina que caiu no meio (prazo da função estourado,
+    // Caçada da cobrança K-10 e Rotinas: o ENVIANDO antigo é de uma rotina que caiu no meio (prazo da função estourado,
     // deploy): sem isto, aquela etapa nunca mais saía
     const r = await prisma.cobrancaLembrete.updateMany({
-      where: { chave, OR: [{ status: { in: ["ERRO", "SEM_DESTINATARIO"] } }, { status: "ENVIANDO", atualizadoEm: { lt: new Date(Date.now() - 3_600_000) } }] },
+      where: { chave, OR: [{ status: { in: ["ERRO", "SEM_DESTINATARIO"] } }, { status: "ENVIANDO", atualizadoEm: { lt: new Date(Date.now() - ENVIANDO_PRESO_MS) } }] },
       data: { status: "ENVIANDO", erro: null },
     });
     return r.count > 0;
@@ -194,9 +200,28 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
     where: { reguaCobrancaAtiva: true, ...(o.empresaId ? { empresaId: o.empresaId } : {}) }, select: { empresaId: true },
   });
   const comFinanceiro = await empresasComModulo(ligadas.map((c) => c.empresaId), "financeiro");
+  const ultimoErro = new Map<string, string>();
   const resumo: ResumoRegua = { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0, outroEmailHoje: 0, whatsapp: { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0 } };
 
-  for (const empresaId of comFinanceiro) {
+  // Rotinas: empresa inativa fica de fora; a falha de uma empresa (config, consulta, WhatsApp) não para as outras
+  for (const empresaId of await soAtivas(comFinanceiro)) {
+    const antes = { falhas: resumo.falhas + resumo.whatsapp.falhas, enviados: resumo.enviados + resumo.whatsapp.enviados };
+    try {
+      await reguaDaEmpresa(empresaId);
+    } catch (e) {
+      console.error("[regua-cobranca] empresa", empresaId, e);
+      await falhaNaRotina(empresaId, e);
+      continue;
+    }
+    // Todas as tentativas de hoje falharam: aviso ao administrador; alguma saiu, ou nada a mandar: sem aviso
+    const falhas = resumo.falhas + resumo.whatsapp.falhas - antes.falhas;
+    const enviados = resumo.enviados + resumo.whatsapp.enviados - antes.enviados;
+    if (falhas > 0 && enviados === 0) await falhaNaRotina(empresaId, new Error(ultimoErro.get(empresaId) ?? `${falhas} lembretes não saíram.`));
+    else await acertoNaRotina(empresaId);
+  }
+  return resumo;
+
+  async function reguaDaEmpresa(empresaId: string) {
     const cfg = await configRegua(empresaId);
 
     if (await emailConfigAtiva(empresaId)) {
@@ -211,9 +236,10 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
           const fim = await concluir(empresaId, conta.id, "EMAIL", decisao.etapa, venc(conta), r.ok
             ? { ok: true, para: [r.para, ...(r.cc ?? [])].filter(Boolean).join(", ") }
             : { ok: false, erro: r.erro, semDestinatario: "semDestinatario" in r && !!r.semDestinatario });
-          if (fim === "enviado") resumo.enviados++; else if (fim === "semDestinatario") resumo.semDestinatario++; else resumo.falhas++;
+          if (fim === "enviado") resumo.enviados++; else if (fim === "semDestinatario") resumo.semDestinatario++; else { resumo.falhas++; if (!r.ok && r.erro) ultimoErro.set(empresaId, r.erro); }
         } catch (e) {
           console.error("[regua-cobranca]", empresaId, conta.id, e);
+          ultimoErro.set(empresaId, e instanceof Error ? e.message : String(e));
           await liberar(conta.id, "EMAIL", decisao.etapa, venc(conta), e);
           resumo.falhas++;
         }
@@ -221,7 +247,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
     }
 
     const canal = await canalWhatsapp(empresaId, cfg.whatsapp);
-    if (!canal.ok) continue;
+    if (!canal.ok) return;
     resumo.whatsapp.empresas++;
     for (const { conta, decisao } of await candidatas(empresaId, cfg, agora, "WHATSAPP")) {
       if ("motivo" in decisao) continue;
@@ -233,10 +259,10 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
         if (fim === "enviado") resumo.whatsapp.enviados++; else if (fim === "semDestinatario") resumo.whatsapp.semDestinatario++; else resumo.whatsapp.falhas++;
       } catch (e) {
         console.error("[regua-cobranca:whatsapp]", empresaId, conta.id, e);
+        ultimoErro.set(empresaId, e instanceof Error ? e.message : String(e));
         await liberar(conta.id, "WHATSAPP", decisao.etapa, venc(conta), e);
         resumo.whatsapp.falhas++;
       }
     }
   }
-  return resumo;
 }

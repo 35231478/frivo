@@ -549,7 +549,7 @@ describe.skipIf(!URL_PG)("Admissão digital (PostgreSQL real)", () => {
     await chamar("rascunho", "PUT", { token: a.token, corpo: { form: { ...FORM, nomeMae: "" } } });
     expect(await erro(chamar("concluir", "POST", { token: a.token }))).toBe("400 Ainda falta: Nome da mãe");
     await chamar("rascunho", "PUT", { token: a.token, corpo: { form: FORM } });
-    expect(await erro(chamar("concluir", "POST", { token: a.token }))).toContain("400 Ainda falta: rg, cpf, comprovante_residencia, ctps");
+    expect(await erro(chamar("concluir", "POST", { token: a.token }))).toContain("400 Ainda falta: RG (frente e verso), CPF, Comprovante de residência, Carteira de trabalho");
     for (const docId of ["rg", "cpf", "comprovante_residencia", "ctps"]) {
       await chamar("docs", "POST", { token: a.token, corpo: { docId, nome: `${docId}.png`, arquivoUrl: FOTO } });
     }

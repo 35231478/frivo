@@ -13,6 +13,8 @@ import path from "node:path";
 const URL = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-06-28_formularios_modelo_unico.sql");
+// Aplicado depois do de 28/06: unidade e faixa da medição em formulario_respostas (passo 6)
+const FAIXA = path.join(RAIZ, "prisma/sql/2027-07-02_formularios_resposta_faixa.sql");
 const SCHEMA = `teste_sql_form_unico_${process.pid}`;
 const PRISMA = `teste_sql_form_unico_prisma_${process.pid}`;
 
@@ -45,6 +47,12 @@ describe("SQL de produção: formulários, modelo único (texto)", () => {
     for (const c of comandos) expect(c, c.slice(0, 80)).toMatch(/IF NOT EXISTS/);
     expect((texto.match(/duplicate_object/g) ?? []).length).toBe((texto.match(/ADD CONSTRAINT/g) ?? []).length + 3);
   });
+  it("o de 02/07 só acrescenta colunas, todas com IF NOT EXISTS", () => {
+    const faixa = fs.readFileSync(FAIXA, "utf8").replace(/^--.*$/gm, "");
+    const comandos = faixa.split(";").map((c) => c.trim()).filter(Boolean);
+    expect(comandos).toHaveLength(3);
+    for (const c of comandos) expect(c).toMatch(/^ALTER TABLE "formulario_respostas" ADD COLUMN IF NOT EXISTS "/);
+  });
 });
 
 describe.skipIf(!URL)("SQL de produção: formulários, modelo único (PostgreSQL real)", () => {
@@ -62,6 +70,7 @@ describe.skipIf(!URL)("SQL de produção: formulários, modelo único (PostgreSQ
       INSERT INTO "formulario_templates" VALUES ('f1', 'e1', 'Checklist Manutenção Preventiva');
       INSERT INTO "formulario_campos" VALUES ('c1', 'f1', 'Filtros limpos?', 'SIM_NAO');`);
     for (let i = 0; i < 3; i++) psql(["-f", ARQUIVO]); // 3×: idempotente
+    for (let i = 0; i < 3; i++) psql(["-f", FAIXA]); // o de 02/07 por cima, também 3×
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 240_000);

@@ -35,6 +35,8 @@ const email = vi.hoisted(() => ({ boleto: [] as string[], lembrete: [] as string
 const inter = vi.hoisted(() => ({ n: 0, ativo: true, falha: null as string | null, atraso: 0 }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("@/lib/email", () => ({
+  // a prévia da NFS-e sugere os e-mails do cliente (#1338, lib/nfse/emails-server)
+  getEmailsCobranca: vi.fn(async () => []),
   enviarMedicao: vi.fn(async () => ({ ok: true })), enviarConfirmacaoPagamento: vi.fn(async () => {}),
   enviarBoleto: vi.fn(async (id: string) => { email.boleto.push(id); return email.respostaBoleto; }),
   // Contratos PR2b: o lembrete (detalhes da cobrança sem boleto) registra o envio, como o de verdade

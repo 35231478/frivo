@@ -3,6 +3,7 @@
  * encerrar a visita como "Não concluída — precisa voltar". Tudo idempotente: o aparelho manda o mesmo pedido de novo
  * (sem sinal, depois de fechar o app) e nada se repete. As regras puras estão em lib/pausas/regras.
  */
+import { daOs } from "@/lib/escopo/proprios";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { momentoDaConclusao, type RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
@@ -161,9 +162,9 @@ export async function naoConcluidaParaRetrato(atividadeId: string): Promise<{ mo
  * Sino / Pendências (D1): impedimentos em aberto (pausa de impedimento sem retomar, atividade em andamento) e visitas
  * encerradas como "Não concluída" esperando nova data. A OS mais antiga vai no link quando é uma só.
  */
-export async function contarPausasDoSino(empresaId: string) {
-  const whereImp = { empresaId, fim: null, impedimento: true, atividade: { status: "EM_ANDAMENTO" as const } };
-  const whereNc = { empresaId, status: "AGENDADA" as const, dataAgendada: null, pausas: { some: { naoConcluida: true } } };
+export async function contarPausasDoSino(empresaId: string, escopo: Prisma.OrdemServicoWhereInput = {}) {
+  const whereImp = { empresaId, fim: null, impedimento: true, atividade: { status: "EM_ANDAMENTO" as const, ...daOs(escopo) } };
+  const whereNc = { empresaId, ...daOs(escopo), status: "AGENDADA" as const, dataAgendada: null, pausas: { some: { naoConcluida: true } } };
   const [impedimentosAbertos, imp, visitasNaoConcluidas, nc] = await Promise.all([
     prisma.atividadePausa.count({ where: whereImp }),
     prisma.atividadePausa.findFirst({ where: whereImp, orderBy: { inicio: "asc" }, select: { atividade: { select: { ordemServicoId: true } } } }),

@@ -21,6 +21,6 @@ export default async function DrePage({ searchParams }: { searchParams: Promise<
   return (
     <DreView base="competencia" ano={d.ano} anos={d.anos} centro={d.centro} centros={d.centros}
       linhas={d.linhas} receitaBruta={d.receitaBruta} quantidade={d.quantidade}
-      configurar={podeConfigurarDre(u) ? { categorias: d.categorias } : null} />
+      configurar={podeConfigurarDre(u) ? { categorias: d.categorias, gruposDre: d.gruposDre } : null} />
   );
 }

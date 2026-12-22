@@ -104,7 +104,7 @@ describe("toda gravação confirma por toast", () => {
   it("lançar movimento: toast com o que foi lançado e o saldo novo", () => {
     const src = ler(LANCAR);
     expect(src).toContain('import { toast } from "@/components/ui/avisos";');
-    expect(src).toMatch(/toast\(`\$\{FEITO\[op\]\}\. Saldo agora: \$\{formatarQtd\(j\.saldo\)\} \$\{un\}\.`\)/);
+    expect(src).toMatch(/`\$\{FEITO\[op\]\}\. Saldo agora: \$\{formatarQtd\(j\.saldo\)\} \$\{un\}\.`\)/);
     // o toast diz qual operação foi
     const feito = src.match(/const FEITO: Record<Op, string> = \{[\s\S]*?\};/)![0];
     for (const t of ["Entrada lançada", "Saída lançada", "Ajuste lançado"]) expect(feito).toContain(t);

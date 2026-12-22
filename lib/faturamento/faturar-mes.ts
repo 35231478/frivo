@@ -41,13 +41,38 @@ export interface ConfigFaturarMes { auto: boolean; dia: number; ultima: string |
 /**
  * PR4: hoje a rotina gera sozinha? Ligado, no dia escolhido (horário de Brasília), fatura o mês que acabou; uma vez
  * por competência (a última fica gravada). Devolve a competência a gerar, ou null.
+ * FX-22: a rotina que não rodou no dia escolhido gera no próximo dia do mesmo mês em que rodar, se a última gerada foi a
+ * competência imediatamente anterior. Sem esse registro (nunca gerou, ou ficou desligado), só no dia exato.
  */
 export function competenciaDoAutomatico(cfg: ConfigFaturarMes, agora: Date = new Date()): Competencia | null {
   if (!cfg.auto) return null;
   const { ano, mes, dia } = partesBR(agora);
-  if (dia !== limitarDia(cfg.dia, DIA_GERAR_PADRAO)) return null;
+  const escolhido = limitarDia(cfg.dia, DIA_GERAR_PADRAO);
+  if (dia < escolhido) return null;
   const comp = mes === 0 ? { ano: ano - 1, mes: 12 } : { ano, mes };
-  return cfg.ultima === chaveCompetencia(comp) ? null : comp;
+  if (cfg.ultima === chaveCompetencia(comp)) return null;
+  return dia === escolhido || cfg.ultima === chaveCompetencia(competenciaVizinha(comp, -1)) ? comp : null;
+}
+
+/**
+ * FX-22: o que fica gravado como última competência ao ligar ou trocar o dia. Dia que já passou: este mês não gera
+ * sozinho (como sempre foi). Dia de hoje em diante: a anterior, para a rotina que falhar no dia ainda gerar depois.
+ */
+export function ultimaAoLigar(dia: number, ultima: string | null, agora: Date = new Date()): string {
+  const { ano, mes, dia: hoje } = partesBR(agora);
+  const comp = mes === 0 ? { ano: ano - 1, mes: 12 } : { ano, mes };
+  const chave = chaveCompetencia(comp);
+  return ultima === chave || hoje > dia ? chave : chaveCompetencia(competenciaVizinha(comp, -1));
+}
+
+/** FX-22: a rodada que marcou a competência e parou no meio (sem resumo) é retomada depois desta folga */
+export const FOLGA_RETOMADA_MS = 60 * 60 * 1000;
+export function rodadaInterrompida(c: { ultima: string | null; em: Date | null; resumo: ResumoAutomatico | null }, agora: Date = new Date()): Competencia | null {
+  if (!c.ultima || !c.em || c.resumo?.competencia === c.ultima || agora.getTime() - c.em.getTime() < FOLGA_RETOMADA_MS) return null;
+  // Só a competência deste mês, e marcada pela própria rotina neste mês (ligar também grava a última, sem a hora)
+  const daVez = ({ ano, mes }: { ano: number; mes: number }) => (mes === 0 ? { ano: ano - 1, mes: 12 } : { ano, mes });
+  const comp = daVez(partesBR(agora));
+  return chaveCompetencia(comp) === c.ultima && chaveCompetencia(daVez(partesBR(c.em))) === c.ultima ? comp : null;
 }
 
 /** PR4: o que a geração automática gravou (o aviso no sino e a tela de configuração) */

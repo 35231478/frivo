@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { pode } from "@/lib/permissoes";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { prisma } from "@/lib/prisma";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -20,6 +21,8 @@ import { contadorDaCaixa } from "@/lib/whatsapp/atendimento-server";
 export async function GET() {
   const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "excluir"], ["atendimento", "atender"], ["atendimento", "verTodas"]]);
   if (guard.erro) return guard.resposta;
+  const barrado = bloqueioPainelTecnico(guard.session); // a caixa é do escritório: o app do técnico não a usa
+  if (barrado) return barrado;
   const u = guard.session.user!;
   const empresaId = u.empresaId;
 

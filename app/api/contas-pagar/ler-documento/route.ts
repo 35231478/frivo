@@ -19,9 +19,9 @@ export const maxDuration = 60;
  * de lá falam de IA e da chave da Anthropic; aqui a pessoa só precisa saber o que fazer (regra: sem cara de IA na tela).
  */
 const MSG_TELA: Record<number, string> = {
-  400: "Não consegui abrir este arquivo.",
+  400: "Não foi possível abrir este arquivo.",
   413: "Arquivo grande demais para ler.",
-  422: "Não consegui ler este documento. Tente outra foto ou preencha à mão.",
+  422: "Não foi possível ler este documento. Tente outra foto ou preencha à mão.",
   429: "Muitas leituras ao mesmo tempo. Tente de novo em instantes.",
   503: "A leitura de foto e PDF está indisponível agora.",
   504: "A leitura demorou demais.",

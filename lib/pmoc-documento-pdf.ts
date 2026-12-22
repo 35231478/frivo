@@ -10,7 +10,7 @@
 import { PDFDocument, StandardFonts, type PDFFont, type PDFImage, type RGB } from "pdf-lib";
 import { acento, status } from "@/lib/ui/tokens";
 import { identificarTipo } from "@/lib/anexos";
-import { rotuloMes, type ModeloDocumento } from "@/lib/pmoc-documento";
+import { agruparPendencias, rotuloMes, type ModeloDocumento } from "@/lib/pmoc-documento";
 import type { SituacaoExecucao } from "@/lib/pmoc-cumprimento";
 import { nomeComPmoc } from "@/lib/pmoc-cronograma";
 // A folha, o cabeçalho corrido, a seção, o parágrafo, a tabela e o rodapé moram em lib/pdf: esta
@@ -20,8 +20,10 @@ import { registroCompletoRt } from "@/lib/rt/registro";
 
 /** Tamanho máximo do PDF entregue: a resposta de uma função da Vercel vai até 4,5 MB */
 export const TAMANHO_MAX_DOCUMENTO = 4_000_000;
-/** Logo maior que isto não entra (o documento não pode pesar por causa dela) */
-export const TAMANHO_MAX_LOGO = 600_000;
+/** Lado maior da logo no PDF, em pixels: o dobro do que o timbre ocupa a 300 dpi */
+const LADO_MAX_LOGO = 900;
+/** Até este peso a logo entra como veio; acima, é reduzida */
+const TAMANHO_LOGO_DIRETO = 200_000;
 /** Meses por tabela do cronograma (uma folha em paisagem) */
 export const MESES_POR_TABELA = 12;
 
@@ -46,14 +48,23 @@ const TONS: { fundo: RGB; letra: RGB }[] = [
 ];
 
 
-/** A logo da empresa, se for PNG ou JPG e pequena; qualquer outra coisa fica de fora (sem erro) */
+/**
+ * A logo da empresa. O cadastro aceita até 2 MB e WEBP: a grande é reduzida e a WEBP vira PNG, em vez de sumir do
+ * documento sem ninguém saber. Ilegível: o documento sai com o nome da empresa.
+ */
 export async function embutirLogo(doc: PDFDocument, logo: string | null): Promise<PDFImage | null> {
   const m = logo ? /^data:[^;,]*(?:;[^;,]*)*;base64,([\s\S]+)$/.exec(logo) : null;
   if (!m) return null;
   try {
     const bytes = new Uint8Array(Buffer.from(m[1], "base64"));
-    if (bytes.length > TAMANHO_MAX_LOGO) return null;
     const tipo = identificarTipo(bytes);
+    if (tipo !== "image/png" && tipo !== "image/jpeg" && tipo !== "image/webp") return null;
+    if (tipo === "image/webp" || bytes.length > TAMANHO_LOGO_DIRETO) {
+      const sharp = (await import("sharp")).default;
+      const menor = sharp(bytes, { failOn: "none" }).rotate().resize({ width: LADO_MAX_LOGO, height: LADO_MAX_LOGO, fit: "inside", withoutEnlargement: true });
+      // JPG continua JPG (foto em PNG pesa muito mais); PNG e WEBP ficam em PNG, por causa da transparência
+      return tipo === "image/jpeg" ? await doc.embedJpg(await menor.jpeg({ quality: 88 }).toBuffer()) : await doc.embedPng(await menor.png().toBuffer());
+    }
     if (tipo === "image/png") return await doc.embedPng(bytes);
     if (tipo === "image/jpeg") return await doc.embedJpg(bytes);
   } catch { /* logo ilegível: o documento sai com o nome da empresa */ }
@@ -76,8 +87,9 @@ function capa(d: Desenho, m: ModeloDocumento, logo: PDFImage | null) {
   }
   const largura = d.largura - x - MARGEM - direita;
   d.escrever(d.caber(m.empresa.nome, largura, 13, d.negrito), x, topo, { tamanho: 13, fonte: d.negrito });
-  const linhas = m.empresa.linhas.slice(0, 3);
-  linhas.forEach((l, i) => d.escrever(d.caber(l, largura, 8), x, topo + 19 + i * 11, { tamanho: 8, cor: C.apoio }));
+  // O endereço completo pode passar de uma linha: quebra em vez de terminar em reticências
+  const linhas = m.empresa.linhas.slice(0, 3).flatMap((l) => d.linhas(l, largura, 8));
+  linhas.forEach((l, i) => d.escrever(l, x, topo + 19 + i * 11, { tamanho: 8, cor: C.apoio }));
   alturaTimbre = Math.max(alturaTimbre, 19 + linhas.length * 11);
   const aDireita = (texto: string, y: number, tamanho: number, op: { fonte?: PDFFont; cor?: RGB } = {}) =>
     d.escrever(texto, d.largura - MARGEM - (op.fonte ?? d.normal).widthOfTextAtSize(d.limpo(texto), tamanho), y, { tamanho, ...op });
@@ -270,14 +282,15 @@ function cumprimento(d: Desenho, m: ModeloDocumento, numero: number) {
     d.y += 24; // DOC-80: sem a frase que explica o link da manutenção realizada (o link continua)
   }
 
-  d.garantir(40);
+  d.garantir(110); // o título, o cabeçalho da tabela e o começo da primeira linha
   d.escrever("Pendências", MARGEM, d.y, { tamanho: 10, fonte: d.negrito });
   d.y += 16;
   if (!c.pendencias.length) { d.paragrafo("Nenhuma pendência: todas as manutenções que já venceram foram realizadas.", { cor: C.apoio }); return; }
+  const pendencias = agruparPendencias(c.pendencias);
   d.tabela(
-    [{ titulo: "Data prevista", largura: 70 }, { titulo: "Equipamento", largura: 200, negrito: true }, { titulo: "Serviço", largura: 150 }, { titulo: "OS", largura: 70 }, { titulo: "Situação", largura: d.util - 490 }],
-    c.pendencias.map((p) => [p.data, p.equipamento, p.servico, p.os, p.situacao]),
-    { links: c.pendencias.map((p) => [null, null, null, p.osHref]) },
+    [{ titulo: "Data prevista", largura: 70 }, { titulo: "Equipamento", largura: 270, negrito: true }, { titulo: "Serviço", largura: 140 }, { titulo: "OS", largura: 64 }, { titulo: "Situação", largura: d.util - 544 }],
+    pendencias.map((p) => [p.data, p.equipamento, p.servico, p.os, p.situacao]),
+    { links: pendencias.map((p) => [null, null, null, p.osHref]) },
   );
 }
 
@@ -332,14 +345,14 @@ function ocorrencias(d: Desenho, m: ModeloDocumento, numero: number) {
   // A coluna "OS" só quando alguma ocorrência veio de uma OS (a registrada à mão não tem); o número abre o relatório dela
   if (m.ocorrencias.some((o) => o.os)) {
     d.tabela(
-      [{ titulo: "Data", largura: 58 }, { titulo: "Equipamento", largura: 112, negrito: true }, { titulo: "Descrição", largura: d.util - 362 }, { titulo: "OS", largura: 50 }, { titulo: "Gravidade", largura: 58 }, { titulo: "Situação", largura: 84 }],
+      [{ titulo: "Data", largura: 58 }, { titulo: "Equipamento", largura: 112, negrito: true }, { titulo: "Descrição", largura: d.util - 354 }, { titulo: "OS", largura: 50 }, { titulo: "Gravidade", largura: 58 }, { titulo: "Situação", largura: 76 }],
       m.ocorrencias.map((o) => [o.data, o.equipamento, texto(o), o.os ?? "—", o.gravidade, o.situacao]),
       { links: m.ocorrencias.map((o) => [null, null, null, o.osHref]) },
     );
     return;
   }
   d.tabela(
-    [{ titulo: "Data", largura: 58 }, { titulo: "Equipamento", largura: 118, negrito: true }, { titulo: "Descrição", largura: d.util - 318 }, { titulo: "Gravidade", largura: 58 }, { titulo: "Situação", largura: 84 }],
+    [{ titulo: "Data", largura: 58 }, { titulo: "Equipamento", largura: 118, negrito: true }, { titulo: "Descrição", largura: d.util - 310 }, { titulo: "Gravidade", largura: 58 }, { titulo: "Situação", largura: 76 }],
     m.ocorrencias.map((o) => [o.data, o.equipamento, texto(o), o.gravidade, o.situacao]),
   );
 }
@@ -387,6 +400,9 @@ function ambientes(d: Desenho, m: ModeloDocumento, numero: number) {
   if (a.estimada) d.paragrafo("* Área estimada.", { tamanho: 8, cor: C.apoio });
 }
 
+/** "ART nº 1020…"; quando o número já foi digitado com a sigla ("ART-2026-010"), ela não se repete */
+export const rotuloArt = (numero: string) => (/^art\b/i.test(numero.trim()) ? numero.trim() : `ART nº ${numero.trim()}`);
+
 /**
  * As linhas da assinatura do RT no documento do PMOC (pura, testável). A UF e o RNP vão numa linha só deles: a coluna
  * da assinatura é estreita e, junto do registro, o RNP era cortado.
@@ -398,30 +414,35 @@ export function linhasAssinaturaRt(m: Pick<ModeloDocumento, "rt" | "art">): stri
     m.rt.nome || "Responsável Técnico",
     ["Responsável Técnico", registro].filter(Boolean).join(" · "),
     ...(ufERnp ? [ufERnp] : []),
-    ...(m.art.numero ? [`ART nº ${m.art.numero}`] : []),
+    ...(m.art.numero ? [rotuloArt(m.art.numero)] : []),
   ];
 }
 
 function assinaturas(d: Desenho, m: ModeloDocumento) {
-  d.garantir(120);
-  d.y += 34;
   const largura = (d.util - 40) / 2;
-  // Cada informação na sua linha: o nº da ART não é mais cortado ("ART ART-...") e o CREA não se repete
-  const bloco = (x: number, linha1: string, demais: string[]) => {
-    d.reta(x, d.y, x + largura, d.y, C.texto);
-    d.escrever(d.caber(linha1, largura, 9.5, d.negrito), x, d.y + 6, { tamanho: 9.5, fonte: d.negrito });
-    demais.forEach((l, i) => d.escrever(d.caber(l, largura, 8.5), x, d.y + 20 + i * 12, { tamanho: 8.5, cor: C.apoio }));
-  };
   const rt = linhasAssinaturaRt(m);
-  bloco(MARGEM, rt[0], rt.slice(1));
-  bloco(MARGEM + largura + 40, "Responsável pelo estabelecimento", [m.identificacao[0]?.campos[0]?.valor ?? ""]);
-  d.y += 56;
+  const cliente = m.identificacao[0]?.campos[0]?.valor ?? "";
+  // O nome comprido desce de linha: numa assinatura ele não pode sair cortado
+  const nomeRt = d.linhas(rt[0], largura, 9.5, d.negrito), nomeCliente = cliente ? d.linhas(cliente, largura, 8.5) : [];
+  const demaisRt = rt.slice(1).flatMap((l) => d.linhas(l, largura, 8.5));
+  const altura = 20 + Math.max((nomeRt.length - 1) * 12 + demaisRt.length * 12, nomeCliente.length * 12);
+  d.garantir(Math.max(120, 34 + altura));
+  d.y += 34;
+  // Cada informação na sua linha: o nº da ART não é mais cortado ("ART ART-...") e o CREA não se repete
+  const bloco = (x: number, nome: string[], demais: string[]) => {
+    d.reta(x, d.y, x + largura, d.y, C.texto);
+    nome.forEach((l, i) => d.escrever(l, x, d.y + 6 + i * 12, { tamanho: 9.5, fonte: d.negrito }));
+    demais.forEach((l, i) => d.escrever(l, x, d.y + 8 + nome.length * 12 + i * 12, { tamanho: 8.5, cor: C.apoio }));
+  };
+  bloco(MARGEM, nomeRt, demaisRt);
+  bloco(MARGEM + largura + 40, ["Responsável pelo estabelecimento"], nomeCliente);
+  d.y += Math.max(56, altura);
 }
 
 /** A ART numa página do documento, quando o arquivo é imagem */
 function paginaDaArt(d: Desenho, m: ModeloDocumento, imagem: PDFImage) {
   d.novaPagina();
-  d.escrever(m.art.numero ? `Anexo — ART nº ${m.art.numero}` : "Anexo — ART", MARGEM, d.y, { tamanho: 14, fonte: d.negrito });
+  d.escrever(m.art.numero ? `Anexo — ${rotuloArt(m.art.numero)}` : "Anexo — ART", MARGEM, d.y, { tamanho: 14, fonte: d.negrito });
   d.y += 28;
   const alturaLivre = d.fim - d.y;
   const escala = Math.min(d.util / imagem.width, alturaLivre / imagem.height, 1.5);
@@ -432,7 +453,7 @@ function paginaDaArt(d: Desenho, m: ModeloDocumento, imagem: PDFImage) {
 
 function avisoArtFora(d: Desenho, m: ModeloDocumento, motivo: "GRANDE" | "ILEGIVEL") {
   d.novaPagina();
-  d.escrever(m.art.numero ? `Anexo — ART nº ${m.art.numero}` : "Anexo — ART", MARGEM, d.y, { tamanho: 14, fonte: d.negrito });
+  d.escrever(m.art.numero ? `Anexo — ${rotuloArt(m.art.numero)}` : "Anexo — ART", MARGEM, d.y, { tamanho: 14, fonte: d.negrito });
   d.y += 30;
   d.paragrafo(motivo === "GRANDE"
     ? "O arquivo da Anotação de Responsabilidade Técnica é grande demais para ser incluído neste documento. Ele acompanha o plano em arquivo separado."

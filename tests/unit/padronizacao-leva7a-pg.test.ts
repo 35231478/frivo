@@ -163,7 +163,8 @@ describe.skipIf(!URL_PG)("Leva 7A — Estoque (PostgreSQL real)", () => {
 
   it("ES-5: o contado na prateleira entra pelo Ajuste (movimento novo); o Inventário solto é recusado", async () => {
     await lancar("p1", { operacao: "ENTRADA", quantidade: 5 });
-    expect(await lancar("p1", { operacao: "INVENTARIO", contagem: 8 })).toMatchObject({ status: 400, json: { erro: "Escolha entrada, saída ou ajuste." } });
+    // #1372: o ajuste de custo médio entrou como quarta operação
+    expect(await lancar("p1", { operacao: "INVENTARIO", contagem: 8 })).toMatchObject({ status: 400, json: { erro: "Escolha entrada, saída, ajuste ou custo médio." } });
     await lancar("p1", { operacao: "AJUSTE", novoSaldo: 8, observacao: "contagem física" });
     const todos = await movimentos();
     expect(todos).toHaveLength(2);

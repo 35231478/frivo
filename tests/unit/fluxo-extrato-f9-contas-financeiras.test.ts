@@ -120,7 +120,9 @@ describe("Schema do cadastro (lib/cadastros/registro)", async () => {
 describe("As telas", () => {
   it("o servidor confere os três passos com o tipo, limpa o que não vale e confere a conta que paga o cartão na empresa", () => {
     const e = ler("lib/cadastros/especificos.ts");
-    expect(e).toMatch(/if \(!ehTipoConta\(dados\.tipo\)\) return \{ dados \};/);
+    // caçada FI2-2: sem o tipo, a conta que paga o cartão não passa mais sem conferência
+    expect(e).toMatch(/if \(!ehTipoConta\(dados\.tipo\)\) \{/);
+    expect(e).toMatch(/const erro = await conferirContaPagamento\(String\(dados\.contaPagamentoId\), empresaId, existente\);/);
     expect(e).toMatch(/const d = limparParaTipo\(dados\.tipo, dados\);/);
     expect(e).toMatch(/errosDaConta\(d as DadosConta, hojeBR\(\)\)/);
     expect(e).toMatch(/prisma\.contaBancaria\.findFirst\(\{ where: \{ id, empresaId \}, select: \{ tipo: true, ativo: true \} \}\)/);
@@ -155,7 +157,7 @@ describe("As telas", () => {
   it("o detalhe: Fluxo de caixa, a conta da empresa (senão 404) e a aba Movimentações com o extrato travado na conta", () => {
     const pg = ler("app/(dashboard)/financeiro/contas-financeiras/[id]/page.tsx");
     expect(pg).toMatch(/if \(!p\("financeiro", "fluxoCaixa"\)\) redirect\("\/sem-permissao"\)/);
-    expect(pg).toMatch(/extratoDaEmpresa\(empresaId, sp, agora, undefined, \{ contaTravada: id \}\)/);
+    expect(pg).toMatch(/extratoDaEmpresa\(empresaId, sp, agora, undefined, \{ contaTravada: id, semFolha: semFolhaPara\(u\) \}\)/);
     expect(pg).toMatch(/if \(!conta\) notFound\(\);/);
     expect(pg).toMatch(/<ExtratoView\s+contaTravada=\{\{ id \}\}/);
     expect(pg).toMatch(/Movimentações/);
