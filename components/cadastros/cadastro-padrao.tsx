@@ -127,7 +127,10 @@ function usePodeCadastro(def: DefCadastro) {
 const vazioParaForm = (def: DefCadastro, c: CampoCadastro) => (c.tipo === "cor" ? corDado.cinza : c.tipo === "select" ? c.opcoes?.[0]?.value ?? ""
   : c.tipo === "booleano" ? String(padraoAoCriar(def, c.key) === true) : "");
 // Campo estruturado (lista editada por uma seção própria): começa vazio no formulário e só é enviado se a seção mexer
-const valorParaForm = (c: CampoCadastro, v: unknown) => (v == null || c.tipo === "estruturado" ? (c.tipo === "cor" ? corDado.cinza : "") : c.formatar ? c.formatar(String(v)) : String(v));
+// Número com vírgula, como se digita: com ponto, o fator gravado 1.234 voltaria do formulário como mil duzentos e trinta e quatro
+const NUMERICOS: readonly CampoCadastro["tipo"][] = ["moeda", "numero", "inteiro"];
+const valorParaForm = (c: CampoCadastro, v: unknown) => (v == null || c.tipo === "estruturado" ? (c.tipo === "cor" ? corDado.cinza : "")
+  : c.formatar ? c.formatar(String(v)) : NUMERICOS.includes(c.tipo) ? String(v).replace(".", ",") : String(v));
 
 /** Seleção em massa: só cadastros registrados nas ações em massa e com alguma ação permitida. */
 function useMassa(def: DefCadastro) {
@@ -223,7 +226,8 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
     : aba === "inativos" ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} inativ${def.feminino ? "a" : "o"}.` : `Nenhum${def.feminino ? "a" : ""} ${def.singular} cadastrad${def.feminino ? "a" : "o"}.`;
   // Mais de três ícones na linha (ex.: produtos: Etiqueta, Editar, Clonar, Inativar): a coluna cresce, senão o último sumia
   const nIcones = 2 + (def.excluivel ? 1 : 0) + (def.clonavel ? 1 : 0) + (acoesLinha ? 1 : 0);
-  const larguraAcoes = nIcones > 3 ? 16 + nIcones * 32 : 96;
+  // Com o Excluir, a coluna tem pelo menos 128 (caçada de cadastros)
+  const larguraAcoes = Math.max(nIcones > 3 ? 16 + nIcones * 32 : 96, def.excluivel ? 128 : 96);
   // QA-62: no celular as ações viram um ⋮ só (AcoesLinha), com 44 px por ação
   const acoes = (item: Item) => (
     <AcoesLinha rotulo={item.nome}>
@@ -250,7 +254,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
       )}
       {def.excluivel && podeCad("inativar") && (
         <button type="button" onClick={() => void excluir(item)} data-excluir-cadastro={item.id}
-          className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded" title={`Excluir ${item.nome} (só quando não está em uso)`} aria-label={`Excluir ${item.nome}`}>
+          className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded" title={`Excluir ${item.nome}`} aria-label={`Excluir ${item.nome}`}>
           <Trash2 className="w-4 h-4" />
         </button>
       )}
@@ -259,10 +263,13 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   // Excluir de vez (cadastros `excluivel`): primeiro o impacto; em uso, diz onde e que o caminho é inativar
   async function excluir(item: Item) {
     const o = def.feminino ? "a" : "o";
-    const imp = await fetch(`/api/cadastros/${entidade}/${item.id}/impacto`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { usos?: { rotulo: string; total: number }[] } | null;
+    const imp = await fetch(`/api/cadastros/${entidade}/${item.id}/impacto`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { bloqueio?: string | null; usos?: { rotulo: string }[]; vinculos?: { rotulo: string }[] } | null;
     if (!imp) { toast("Não deu para conferir o uso agora. Tente de novo.", "erro"); return; }
-    if (imp.usos?.length) {
-      const usos = imp.usos.map((u) => u.rotulo).join(", ");
+    // O que não se pode inativar (perfil padrão, modelo padrão) também não se exclui: a mesma frase do servidor
+    if (imp.bloqueio) { toast(imp.bloqueio.replace("ser inativado", "ser excluído").replace("antes de inativar", "antes de excluir"), "erro"); return; }
+    const ligados = imp.vinculos ?? imp.usos;
+    if (ligados?.length) {
+      const usos = ligados.map((u) => u.rotulo).join(", ");
       toast(`Não dá para excluir: em uso (${usos}). Inative para tirar das novas escolhas.`, "erro");
       return;
     }
