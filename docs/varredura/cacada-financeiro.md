@@ -4,8 +4,11 @@ Varredura de Contas a receber, Extrato, Conciliação, Fluxo de caixa, Painel fi
 financeiras, Renegociação e Perda. Contas a pagar ficou de fora, porque a outra sessão está nela (D-09, D-13, D-14,
 D-15).
 
-Os seis defeitos corrigidos são da API (FI-4, FI-5 e FI-7 entraram na 2ª volta, de contas a receber): não aparecem em nenhuma tela, então não há print antes e depois. A prova é o
+Os seis defeitos da 1ª e da 2ª volta são da API (FI-4, FI-5 e FI-7 entraram na 2ª volta, de contas a receber): não aparecem em nenhuma tela, então não há print antes e depois. A prova é o
 teste em PostgreSQL real (`frivo_teste`), que falha no master e passa neste ramo.
+
+A 3ª volta (régua de cobrança e alerta de perdas, FI-8 a FI-10) tem tela: os prints antes e depois, em 1440 e 390, estão em
+`docs/varredura/prints/cacada-financeiro/` (base de QA, dados fictícios).
 
 ## Corrigidos
 
@@ -65,6 +68,25 @@ teste em PostgreSQL real (`frivo_teste`), que falha no master e passa neste ramo
 - **Teste:** `renegociacao-regras` › "plano: à vista…". Falha sem a correção.
 - **Prints:** sem tela (o campo de data da tela não deixa escolher 30/02).
 
+### FI-8. O alerta de perdas mostrava o valor em R$ a quem não vê o financeiro
+- **Reproduzir:** usuário com perfil só de Clientes e OS abre Nova OS e escolhe um cliente com conta lançada como perda nos últimos 12 meses. O alerta mostrava "1 conta · R$ 1.340,00". A mesma rota (`/api/clientes/[id]/status-financeiro`) já escondia os outros valores (FI-3).
+- **Correção:** sem o financeiro (permissão ou módulo), `perdas12m` volta só com a quantidade e a data. O componente mostra o valor só quando ele vem.
+- **Teste:** `receber-periodo-pg` › "caçada FI-3 e FI-8…". Falha sem a correção (o valor vinha).
+- **Prints:** `antes-` e `depois-nova-os-alerta-perdas-{1440,390}.png`.
+- **Fora daqui:** a ficha do cliente monta as perdas por outro caminho (`lib/clientes/ficha-server.ts`); o #1353 já esconde o valor lá.
+
+### FI-9. A prévia da régua listava clientes e valores com o Financeiro desligado
+- **Reproduzir:** empresa com o módulo Financeiro desligado (Loja de Módulos). Configurações › Régua de cobrança continua abrindo (o item é do módulo Configurações) e "Lembretes de hoje" lista cliente, parcela, saldo e e-mails. A rotina não manda nada nessa empresa (só pega quem tem o módulo).
+- **Correção:** `GET /api/configuracoes/regua-cobranca/previa` devolve a lista vazia sem o módulo Financeiro.
+- **Teste:** `regua-cobranca-pg` › "caçada FI-9…". Falha sem a correção.
+- **Prints:** sem print (a prova é a resposta da rota; a tela mostra "Nenhum lembrete para hoje").
+
+### FI-10. "Lembretes de hoje" ficava vazio depois que a rotina rodava
+- **Reproduzir:** régua ligada, parcelas com etapa hoje. Depois das 9h30 (a rotina mandou os lembretes), Configurações › Régua de cobrança › "Lembretes de hoje" mostrava "Nenhum lembrete para hoje". O texto da tela promete "o que a rotina de hoje manda (ou mandou, se já rodou às 9h30)".
+- **Correção:** `previaDoDia` mantém a parcela cuja etapa do dia já saiu, com o aviso "Já enviado" no lugar do destinatário.
+- **Teste:** `regua-cobranca-pg` › "caçada FI-10…". Falha sem a correção.
+- **Prints:** `antes-` e `depois-regua-lembretes-de-hoje-{1440,390}.png` (dois lembretes enviados pela "rotina", fictícios).
+
 ## Registrado, sem correção
 
 - **D-xx: conta a receber recebida pela baixa antiga (sem `valorRecebido`) pode ser excluída.**
@@ -93,6 +115,18 @@ teste em PostgreSQL real (`frivo_teste`), que falha no master e passa neste ramo
 - **Leve, Conciliação:** "Novo lançamento" e a baixa de uma receita em aberto pedem Fluxo de caixa + Conciliar, não Contas a receber. Parece de propósito (quem concilia lança o que o banco mostra). Fica registrado.
 - **Já documentado:** o rodapé "Total do filtro" e o card "Total do período" diferem quando há renegociação. A dica do card explica o porquê.
 
+- **Régua de cobrança, empresa desativada continua cobrando:** a rotina pega as empresas só pela régua ligada e pelo módulo, sem olhar `empresa.ativo`. O #1361 (Rotinas, outra sessão) já filtra com `soAtivas`: não mexi.
+- **D-xx: WhatsApp da régua depende do e-mail ligado.**
+  - A tela trata os dois como independentes (o botão do WhatsApp não depende do do e-mail) e o PUT salva e-mail desligado com WhatsApp ligado.
+  - A rotina só pega empresas com o e-mail ligado (`reguaCobrancaAtiva`), e o WhatsApp roda dentro desse laço: com o e-mail desligado, nenhum WhatsApp sai. A prévia lista os do WhatsApp mesmo assim.
+  - Recomendação, seguindo o Conta Azul (cada canal da régua liga sozinho): a rotina pega quem tem um dos dois ligado e o e-mail só sai com o dele ligado. A outra saída é a tela desligar o WhatsApp quando o e-mail desliga.
+  - A rotina está no #1361 (Rotinas): fica para depois dele.
+- **Suspeitas da régua (não comprovadas):**
+  - Cliente inativo continua recebendo lembretes (a dívida continua; pode ser de propósito).
+  - O envio não relê a conta: um pagamento que entra pelo webhook durante a rodada pode receber o lembrete do dia.
+  - Vencimento no fim de semana não é ajustado na contagem das etapas.
+  - "Notificar" (envio manual) registra cobrança em conta já recebida ou cancelada (só registra, não envia).
+
 ## Sem defeito (conferido)
 
 - **Transferências:** permissão de Fluxo de caixa, `empresaId` em todas as consultas e trava quando a transferência está conciliada.
@@ -104,3 +138,5 @@ teste em PostgreSQL real (`frivo_teste`), que falha no master e passa neste ramo
 - **Arredondamento:** os centavos batem entre movimentos, extrato, fluxo e saldo.
 - **Fuso:** as conversões de data para "AAAA-MM-DD" são de datas sem hora.
 - **Duplo clique:** os botões de gravar travam antes do `await` ou o servidor trava a conta.
+- **Régua de cobrança:** só entram A_RECEBER e ATRASADO (sem excluída, perda ou boleto pago); o valor cobrado é o saldo; as preferências do cliente valem; o fuso é o de Brasília; a chave única por conta, canal, etapa e vencimento impede o lembrete em dobro; salvar exige Configurações › gerenciar e fica na empresa; em 390 a lista vira cartões.
+- **Sino:** as contagens usam o mesmo filtro da lista de Contas a receber, com as permissões certas.
