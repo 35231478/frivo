@@ -83,23 +83,6 @@ describe.skipIf(!URL_PG)("/api/preferencias/[chave] (PostgreSQL real)", () => {
     await prisma.preferenciaUsuario.deleteMany({ where: { chave: "filtros:ordens" } });
   });
 
-  it("relatórios personalizados: grava e lê; endereço de fora do Frivo ou campo estranho = 400; cada usuário vê só os seus", async () => {
-    const C = "relatorios:personalizados";
-    const item = { id: "p-abc-123", nome: "Fornecedores de março", href: "/financeiro/relatorios/posicao-contas?mes=2026-03&tipo=fornecedores", criadoEm: "2026-12-22T12:00:00.000Z" };
-    logar("u2");
-    expect((await chamar("GET", C)).json).toEqual({ chave: C, valor: null });
-    expect(await chamar("PUT", C, { itens: [item] })).toEqual({ status: 200, json: { chave: C, valor: { itens: [item] } } });
-    expect((await chamar("GET", C)).json.valor).toEqual({ itens: [item] });
-    expect((await chamar("PUT", C, { itens: [{ ...item, href: "https://outro.site/x" }] })).status).toBe(400);
-    expect((await chamar("PUT", C, { itens: [{ ...item, href: "//outro.site/x" }] })).status).toBe(400);
-    expect((await chamar("PUT", C, { itens: [{ ...item, extra: 1 }] })).status).toBe(400);
-    expect((await chamar("PUT", C, { favoritos: [] })).status).toBe(400);
-    expect((await chamar("GET", C)).json.valor).toEqual({ itens: [item] });
-    logar("u1");
-    expect((await chamar("GET", C)).json.valor).toBeNull();
-    await prisma.preferenciaUsuario.deleteMany({ where: { chave: C } });
-  });
-
   it("PUT de novo atualiza a MESMA linha (uma por usuário e chave); outra chave é outra linha", async () => {
     logar("u1");
     await chamar("PUT", "tabela:orcamentos", { larguras: { nome: 400 } });

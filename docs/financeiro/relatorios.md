@@ -27,14 +27,16 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
   módulo dele ligado na empresa. Grupo sem relatório some. Quem não vê nenhum vai para "sem permissão".
 - **A estrela:** guarda o favorito para a pessoa (no navegador e no servidor, pela rota das preferências, chave
   `filtros:relatorios`). Nenhuma tabela nova, nenhum SQL.
-- **Personalizados:** "Salvar filtros", ao lado do título do relatório aberto, guarda o relatório com os filtros de
-  agora (o endereço da tela, sem a página da lista) com um nome. A aba Personalizados lista os da pessoa, com o
-  relatório de origem e o período; abrir leva ao relatório com os filtros; Editar troca o nome; Excluir tira da lista
-  (o relatório de origem continua no catálogo). Salvar com um nome que já existe troca os filtros dele. Fica nas
-  preferências da pessoa (chave `relatorios:personalizados`, só endereços do Frivo, no máximo 50), sem tabela nova e
-  sem SQL. A permissão é a do relatório: a aba só mostra os de relatório que a pessoa vê, e a tela confere de novo.
-  O CA abre um construtor ("Novo relatório personalizado") para montar colunas; aqui o personalizado é o relatório
-  pronto com os filtros, sem escolher colunas.
+- **Personalizados:** um só jeito de criar, o do CA: "Salvar filtros", ao lado do título do relatório aberto,
+  guarda a tela com os filtros de agora (o endereço, sem a página da lista nem o formato do Exportar) com um nome e
+  a escolha "Abrir sempre no período atual" (marcada, o período sai do endereço). A aba Personalizados lista os da
+  empresa, com o relatório de base, o período e quem criou; abrir leva ao relatório com os filtros; Editar troca o
+  nome; Excluir tira da lista (o relatório de base continua no catálogo). Editar e Excluir: quem criou ou um
+  administrador. Salvar com um nome que já existe pergunta e troca os filtros dele (só para quem pode mudá-lo).
+  Fica na tabela `relatorios_personalizados` (SQL `prisma/sql/2027-06-30_relatorios_personalizados.sql`, do #1326).
+  A permissão é a do relatório de base: o servidor acha o relatório pelo endereço no catálogo de quem salva, a aba só
+  mostra os de relatório que a pessoa abre, e a tela confere de novo. O CA abre um construtor para montar colunas;
+  aqui o personalizado é o relatório pronto com os filtros, sem escolher colunas.
 - **Menu lateral:** "Relatórios" depois de Histórico, para quem entra no financeiro.
 - **Relatórios ▾ › Relatórios financeiros:** no Extrato, na Competência, no Contas a receber e no Contas a pagar
   (também no menu "Mais opções" do celular, nas duas listas).
@@ -142,8 +144,9 @@ Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro
 | Cumprimento de prazos | Abre o cumprimento do mês de hoje; a seta volta para a página Relatórios, e os filtros e o "Limpar filtros" guardam isso (aberto pelas OS, a seta volta para as OS, como antes) | ✅ |
 | Estrela ☆ | Marca o favorito; aparece na aba Favoritos e continua marcado depois de recarregar a página | ✅ |
 | Estrela ★ (em Padrão ou em Favoritos) | Tira dos favoritos | ✅ |
-| Salvar filtros (no relatório) | Pede o nome (vem o do relatório) e guarda; o aviso diz "Salvo em Relatórios › Personalizados" | ✅ |
-| Aba Personalizados | Lista os salvos, com o relatório e o período; sem nenhum, explica como criar | ✅ |
+| Salvar filtros (no relatório) | Pede o nome (vem o do relatório) e o período, e guarda; o aviso diz "Salvo em Relatórios › Personalizados" | ✅ |
+| Salvar filtros com um nome que já existe | Pergunta e troca os filtros dele; quem não criou recebe "Já existe um relatório personalizado com esse nome." | ✅ |
+| Aba Personalizados | Lista os da empresa, com o relatório, o período e quem criou; sem nenhum, explica como criar | ✅ |
 | Nome do personalizado | Abre o relatório com os filtros salvos | ✅ |
 | Editar (lápis) | Troca o nome | ✅ |
 | Excluir (lixeira) | Pergunta e tira da lista | ✅ |
@@ -226,7 +229,7 @@ Nada disto aparece na página. Para cada um, o que seria preciso:
 
 | No Conta Azul | Por que não está | O que seria preciso |
 |---|---|---|
-| Novo relatório personalizado, aba Personalizados e o "Sentiu falta de algum relatório?" de cada grupo | O Frivo não monta relatório pelo usuário | Um construtor de relatórios (colunas, filtros, agrupamento) |
+| O construtor do "Novo relatório personalizado" e o "Sentiu falta de algum relatório?" de cada grupo | O personalizado do Frivo é o relatório pronto com os filtros salvos (Salvar filtros), sem escolher colunas | Um construtor de relatórios (colunas, filtros, agrupamento) |
 | ~~Agendador de relatórios~~ | Feito: ver "Agendador de relatórios" abaixo | (já entrou) |
 | Aba Antigos | Não há relatórios antigos no Frivo | Nada (não se aplica) |
 | DRE Gerencial (a DRE com outro desenho de linhas) | A DRE do Frivo é uma só, com a estrutura do plano padrão | Decidir se faz falta |

@@ -671,6 +671,7 @@ model Empresa {
   relatorioLinks  RelatorioLink[]
   agendamentosRelatorio AgendamentoRelatorio[]
   relatorioEnvios RelatorioEnvio[]
+  relatoriosPersonalizados RelatorioPersonalizado[]
   pacotesContador PacoteContadorEnvio[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados de OS com o que foi apagado (recuperável)
   osEquipamentosRemovidos OsEquipamentoRemovido[]
@@ -1441,6 +1442,7 @@ model Usuario {
   relatorioLinksCriados    RelatorioLink[]  @relation("RelatorioLinkCriadoPor")
   relatorioLinksCancelados RelatorioLink[]  @relation("RelatorioLinkCanceladoPor")
   relatorioEnviosFeitos    RelatorioEnvio[] @relation("RelatorioEnvioEnviadoPor")
+  relatoriosPersonalizados RelatorioPersonalizado[] @relation("RelatorioPersonalizadoCriadoPor")
   /// A24/A30: dados de equipamento alterados em campo por este usuário e os que ele conferiu no escritório
   alteracoesCampoFeitas    EquipamentoAlteracaoCampo[] @relation("AlteracaoCampoPor")
   alteracoesCampoDecididas EquipamentoAlteracaoCampo[] @relation("AlteracaoCampoDecididaPor")
@@ -11898,6 +11900,29 @@ model NfeSerie {
 
   @@unique([empresaId, ambiente, serie])
   @@map("nfe_series")
+}
+
+/// Lacunas do Conta Azul (22/12): o relatório personalizado salvo (Relatórios › aba Personalizados). É um relatório do
+/// catálogo (`relatorio_id`, lib/financeiro/relatorios) aberto num endereço com os filtros escolhidos (`url`, só o
+/// caminho da própria tela e a consulta). `periodo_atual`: o período foi tirado do endereço, e o relatório abre sempre no
+/// período padrão da tela (o mês ou o ano de hoje). Da empresa: quem pode abrir o relatório de base vê o personalizado.
+/// SQL: prisma/sql/2027-06-30_relatorios_personalizados.sql
+model RelatorioPersonalizado {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  criadoPorId  String?  @map("criado_por_id")
+  nome         String   @db.VarChar(80)
+  relatorioId  String   @map("relatorio_id") @db.VarChar(60)
+  url          String   @db.Text
+  periodoAtual Boolean  @default(true) @map("periodo_atual")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  criadoPor Usuario? @relation("RelatorioPersonalizadoCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId])
+  @@map("relatorios_personalizados")
 }
 
 /// Acesso e contador, PR 5: o pacote mensal do contador (Configurações › Contador › Pacote mensal). Cada linha é um
