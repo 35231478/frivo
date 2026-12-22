@@ -477,7 +477,7 @@ function PainelHistorico({ contrato: c, podeEditar, anoReajusteDesfazivel }: Con
           <p className="text-xs text-ink-muted" data-nota-aditivos>O termo aditivo assinado fica nos anexos, em “RT, ART e documentos”.</p>
         </div>
       </FormSection>
-      <FormSection title="Histórico de status" icon={<BellRing className="w-3.5 h-3.5" />}>
+      <FormSection title="Histórico de situação" icon={<BellRing className="w-3.5 h-3.5" />}>
         <HistoricoStatusContrato historico={c.historicoStatus} />
       </FormSection>
     </>

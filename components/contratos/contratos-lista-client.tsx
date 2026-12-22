@@ -214,7 +214,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             { id: "inicio", titulo: "Início", ordenar: "dataInicio", largura: 104, oculta: true },
             { id: "fim", titulo: "Término", ordenar: "dataFim", largura: 150 },
             { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, do início ao término.", largura: 120 },
-            { id: "status", titulo: "Status", ordenar: "status", largura: 140 },
+            { id: "status", titulo: "Situação", ordenar: "status", largura: 140 },
             { id: "proximaOs", titulo: "Próxima OS", largura: 160, classe: "truncate", oculta: true },
             ...(podeEditar ? [{ id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 56, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" }] : []),
           ]}
@@ -358,8 +358,8 @@ function filtrosContratos({ get, navegar, diasAviso, opcoesClientes }: {
   const reais = (v: string) => formatarMoeda(Number(v));
   return [
     {
-      id: "status", label: "Status", params: ["status"], etiqueta: () => `Status: ${rotuloDe(status, get("status"))}`,
-      render: () => <SelectFiltro valor={get("status")} onChange={(v) => navegar({ status: v || null })} vazio="Todos os status" rotulo="Status" className={largo} opcoes={status} />,
+      id: "status", label: "Situação", params: ["status"], etiqueta: () => `Situação: ${rotuloDe(status, get("status"))}`,
+      render: () => <SelectFiltro valor={get("status")} onChange={(v) => navegar({ status: v || null })} vazio="Todas as situações" rotulo="Situação" className={largo} opcoes={status} />,
     },
     {
       id: "frequencia", label: "Frequência", params: ["frequencia"], etiqueta: () => `Frequência: ${rotuloDe(frequencias, get("frequencia"))}`,
