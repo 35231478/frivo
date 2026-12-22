@@ -54,7 +54,7 @@ describe("emitente", () => {
   it("sem IE, fora do Simples, certificado vencido, sem token: cada um com o motivo", () => {
     const p = pendenciasEmitenteNfe({ ...OK, inscricaoEstadual: null, regime: "LUCRO_PRESUMIDO", certificadoValidoAte: new Date("2020-01-01"), tokenDisponivel: false }, new Date("2026-12-22"));
     expect(p.map((x) => x.texto)).toEqual([
-      "Nesta fase a NF-e de produto sai só para o Simples Nacional.",
+      "A NF-e de produto sai só para o Simples Nacional.",
       "A empresa está sem inscrição estadual: a NF-e de produto exige.",
       "O certificado digital venceu: envie o novo em Dados fiscais.",
       "A integração com o PlugNotas não está configurada neste servidor. Avise o suporte.",
