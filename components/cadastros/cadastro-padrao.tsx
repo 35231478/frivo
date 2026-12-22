@@ -235,7 +235,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
       )}
       {def.excluivel && podeCad("inativar") && (
         <button type="button" onClick={() => void excluir(item)} data-excluir-cadastro={item.id}
-          className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded" title={`Excluir ${item.nome} (só quando não está em uso)`} aria-label={`Excluir ${item.nome}`}>
+          className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded" title={`Excluir ${item.nome}`} aria-label={`Excluir ${item.nome}`}>
           <Trash2 className="w-4 h-4" />
         </button>
       )}

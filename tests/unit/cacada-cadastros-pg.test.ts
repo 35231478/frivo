@@ -96,12 +96,38 @@ describe.skipIf(!URL_PG)("Caçada dos cadastros (PostgreSQL real)", () => {
     expect((await chamar("veiculos", "POST", {}, { placa: "ABC-1234", modelo: "Furgão" })).s).toBe(201);
     expect((await chamar("veiculos", "POST", {}, { placa: "abc 1234", modelo: "Furgão" })).s).toBe(409);
   });
+
+  it("colaborador: o CPF repetido é recusado com ou sem máscara; a planilha sai com os rótulos", async () => {
+    const t = { nome: "Colaborador Modelo", cpf: "111.444.777-35", telefone: "(62) 90000-2222", tipo: "TECNICO_CAMPO" };
+    const novo = await chamar("tecnicos", "POST", {}, t);
+    expect(novo.s).toBe(201);
+    const r = await chamar("tecnicos", "POST", {}, { ...t, cpf: "11144477735" });
+    expect([r.s, r.j.campos?.cpf]).toEqual([409, "CPF já cadastrado"]);
+    const v = await prisma.veiculo.create({ data: { empresaId: "e1", placa: "EXP-0001", modelo: "Furgão", tipo: "CAMINHAO", status: "MANUTENCAO" } });
+    const { POST } = await import("@/app/api/acoes-massa/route");
+    const exportar = async (entidade: string, id: string) => (await POST(new NextRequest("https://app.exemplo.com/x", { method: "POST", body: JSON.stringify({ entidade, acao: "exportar", ids: [id] }) }))).text();
+    expect(await exportar("veiculos", v.id)).toContain(";Caminhão;Em manutenção;");
+    expect(await exportar("colaboradores", novo.j.id)).toMatch(/;Ativo\s*$/);
+  });
+
+  it("texto longo demais é recusado em local, equipe, veículo e equipamento; “45.000” km são 45 mil", async () => {
+    const L = "x".repeat(3000);
+    const cliente = await prisma.cliente.findFirst({ where: { empresaId: "e1" } });
+    const erros = await Promise.all([
+      chamar("unidades", "POST", {}, { clienteId: cliente.id, nome: L }), chamar("equipes", "POST", {}, { nome: L }),
+      chamar("veiculos", "POST", {}, { placa: "XYZ-0001", modelo: L }), chamar("veiculos", "POST", {}, { placa: L, modelo: "x" }),
+      chamar("equipamentos", "POST", {}, { unidadeId: "u", tipo: "SPLIT", marca: L, modelo: "x" }),
+    ]);
+    expect(erros.map((r) => r.s)).toEqual([400, 400, 400, 400, 400]);
+    const v = await chamar("veiculos", "POST", {}, { placa: "XYZ-0002", modelo: "Furgão", quilometragemAtual: "45.000" });
+    expect((await prisma.veiculo.findUnique({ where: { id: v.j.id } })).quilometragemAtual).toBe(45000);
+  });
 });
 
 describe("Leitura de número nos formulários", () => {
   it("cadastro rápido, preço e comissão leem ponto de milhar e decimal", async () => {
     const { numeroDigitado } = await import("@/lib/forms/erros");
-    expect([numeroDigitado("1.500"), numeroDigitado("12.50"), numeroDigitado("1.234,56"), numeroDigitado("abc")]).toEqual([1500, 12.5, 1234.56, null]);
+    expect([numeroDigitado("1.500"), numeroDigitado("12.50"), numeroDigitado("1.234,56"), numeroDigitado("0.369"), numeroDigitado("abc")]).toEqual([1500, 12.5, 1234.56, 0.369, null]);
   });
 });
 
