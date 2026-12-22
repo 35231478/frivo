@@ -202,7 +202,7 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
     // Rosa entra na at1 (o Carlos já estava)
     await prisma.$transaction((tx: any) => gravarTecnicos(tx, "at1", { responsavel: "tCarlos", outros: ["tRosa"], equipeId: null }));
     await depoisDaResposta();
-    expect(recebidos()).toEqual([["rosa", "Nova OS para você: OS-0001"]]);
+    expect(recebidos()).toEqual([["rosa", "Nova OS: OS-0001"]]);
     const msg = h.enviados[0].msg;
     expect([msg.corpo.replace(/ /g, " "), msg.url]).toEqual(["Mercado do Zé · qui. 10/12 às 14:30 · Preventiva", "/tecnico?ver=os&a=at1"]);
     // gravar de novo a mesma composição: ninguém é novo

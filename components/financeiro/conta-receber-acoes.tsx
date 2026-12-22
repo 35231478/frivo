@@ -1,5 +1,6 @@
 "use client";
 
+import { saudacao } from "@/lib/mensagens/saudacao";
 import { AvisoConciliado, lerBloqueioConciliado, MSG_LINHA_VOLTOU, type BloqueioConciliado } from "@/components/financeiro/aviso-conciliado";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { useEffect, useRef, useState } from "react";
@@ -1199,7 +1200,7 @@ export function mensagemDoBoleto(conta: Pick<ContaAcoes, "clienteNome" | "valor"
   // Conta já quitada por fora com o boleto ainda emitido: sem saldo, vale o valor da conta (nunca "R$ 0,00")
   const saldo = saldoDaConta(conta);
   // Corpo da mensagem que vai ao cliente (não é texto da tela), no mesmo formato da cobrança acima
-  const corpo = `Prezado(a) ${conta.clienteNome}, segue o boleto no valor de ${formatarMoeda(saldo > 0 ? saldo : Number(conta.valor))} com vencimento em ${formatarData(conta.boletoVencimento)}.\nLinha digitável: ${linha}`;
+  const corpo = `${saudacao()} Segue o boleto no valor de ${formatarMoeda(saldo > 0 ? saldo : Number(conta.valor))} com vencimento em ${formatarData(conta.boletoVencimento)}.\nLinha digitável: ${linha}`;
   const comPix = pix ? `${corpo}\nOu pague por Pix (copia e cola): ${pix}` : corpo;
   // A página do boleto (Pix com QR, linha digitável e o PDF), que abre no celular
   return link ? `${comPix}\nBoleto e Pix: ${link}` : comPix;

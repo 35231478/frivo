@@ -8,7 +8,7 @@
   "titleCase": 0,
   "textoLongo": 0,
   "termo": 28,
-  "tom": 38,
+  "tom": 36,
   "fraseLonga": 24,
   "orientacao": 14
  },
@@ -80,7 +80,6 @@
    "lib/orcamentos/aprovacao-equipe-server.ts": 1,
    "lib/os/aceite-rotas.ts": 1,
    "lib/os/ficha/os-grande.ts": 1,
-   "lib/push/tipos.ts": 3,
    "lib/relatorio-os/situacao.ts": 1,
    "lib/tecnico/escopo.ts": 2,
    "lib/tecnico/primeiro-acesso.ts": 1,
