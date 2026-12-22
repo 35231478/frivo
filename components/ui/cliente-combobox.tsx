@@ -2,7 +2,9 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
-import { Search, ChevronDown, X } from "lucide-react";
+import { Plus, Search, ChevronDown, X } from "lucide-react";
+import { CadastroRapidoModal, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
+import { CLIENTE } from "@/components/cadastro-rapido/definicoes";
 
 export type ClienteOpcao = {
   id: string;
@@ -36,6 +38,8 @@ interface Props {
   error?: boolean;
   /** Um cliente que não entra na lista (ex.: o próprio cliente, ao escolher o contratante do orçamento) */
   excluirId?: string;
+  /** Sem o "Novo cliente" no fim da lista (onde só faz sentido escolher quem já existe) */
+  semCriar?: boolean;
 }
 
 /** Busca sem acento e sem caixa: "clinica" acha "Clínica", "hotel ipe" acha "Hotel Ipê" (anotação do Edione, 16/12) */
@@ -71,7 +75,7 @@ export function filtrarClientes(clientes: readonly ClienteOpcao[], busca: string
   return { lista: ordenados.slice(0, CLIENTES_NA_BUSCA), restantes: Math.max(0, ordenados.length - CLIENTES_NA_BUSCA) };
 }
 
-export function ClienteCombobox({ value, onChange, initialLabel, error, excluirId }: Props) {
+export function ClienteCombobox({ value, onChange, initialLabel, error, excluirId, semCriar }: Props) {
   const [clientes, setClientes] = useState<ClienteOpcao[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState("");
@@ -80,6 +84,10 @@ export function ClienteCombobox({ value, onChange, initialLabel, error, excluirI
   const [aberto, setAberto] = useState(false);
   const [selecionadoLabel, setSelecionadoLabel] = useState(initialLabel ?? "");
   const ref = useRef<HTMLDivElement>(null);
+  // Princípio 1 (cadastro inline): o cliente que ainda não existe nasce aqui, sem perder o que já foi digitado
+  const podeCriar = usePodeCriar(CLIENTE.permissao) && !semCriar;
+  const [cadastrando, setCadastrando] = useState<Record<string, string> | null>(null);
+  const criado = useRef<ClienteOpcao | null>(null);
   // QA-20: papéis de combobox/listbox/option e rótulo na busca, para teclado e leitor de tela
   const idLista = `clientes-${useId()}`;
 
@@ -143,6 +151,13 @@ export function ClienteCombobox({ value, onChange, initialLabel, error, excluirI
     setAberto(false);
     onChange(c.id, c);
   }
+  /** O que foi pesquisado já vai no cadastro: o nome, ou o CPF/CNPJ quando são só números */
+  function abrirCadastro() {
+    const numero = termo.replace(/[.\-/\s]/g, "");
+    const documento = /^\d+$/.test(numero);
+    setCadastrando({ ...CLIENTE.valoresIniciais, ...(termo ? (documento ? { cpfCnpj: numero, tipoPessoa: numero.length === 11 ? "FISICA" : "JURIDICA" } : { nome: termo }) : {}) });
+    setAberto(false);
+  }
   function limpar() {
     setSelecionadoLabel("");
     setBusca("");
@@ -189,7 +204,8 @@ export function ClienteCombobox({ value, onChange, initialLabel, error, excluirI
       )}
 
       {aberto && (
-        <div className="absolute z-30 mt-1 w-full bg-white border border-surface-border rounded-lg shadow-lg max-h-72 overflow-y-auto" role="listbox" id={idLista} aria-label="Clientes">
+        <div className="absolute z-30 mt-1 w-full bg-white border border-surface-border rounded-lg shadow-lg overflow-hidden">
+        <div className="max-h-72 overflow-y-auto" role="listbox" id={idLista} aria-label="Clientes">
           {filtrados.length === 0 ? (
             <p className="px-3 py-3 text-sm text-ink-subtle" data-clientes-vazio>
               {carregando ? "Carregando clientes…" : termo ? "Nenhum cliente encontrado." : "Nenhum cliente cadastrado."}
@@ -223,6 +239,27 @@ export function ClienteCombobox({ value, onChange, initialLabel, error, excluirI
             </p>
           )}
         </div>
+          {podeCriar && !carregando && (
+            <button type="button" onClick={abrirCadastro} data-novo-cliente
+              className="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-primary-600 hover:bg-primary-50 border-t border-surface-border bg-surface-page">
+              <Plus className="w-4 h-4 shrink-0" aria-hidden />
+              <span className="truncate">{termo && filtrados.length === 0 ? `Criar “${termo}”` : "Novo cliente"}</span>
+            </button>
+          )}
+        </div>
+      )}
+      {podeCriar && (
+        <CadastroRapidoModal
+          aberto={!!cadastrando} onFechar={() => setCadastrando(null)} titulo="Novo cliente"
+          campos={CLIENTE.campos} valoresIniciais={cadastrando ?? undefined} linkCadastroCompleto={CLIENTE.link}
+          criar={async (v) => {
+            const c = await CLIENTE.criar(v) as ClienteOpcao;
+            criado.current = c;
+            setClientes((l) => [...l, c]);
+            return CLIENTE.opcao(c);
+          }}
+          onCriado={() => { setCadastrando(null); if (criado.current) selecionar(criado.current); }}
+        />
       )}
     </div>
   );

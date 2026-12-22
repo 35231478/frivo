@@ -622,13 +622,16 @@ describe("vincular equipamento pela gaveta", () => {
     expect(escolhidosNaPagina()).toEqual(["eqNovo"]);
   });
 
-  it("cliente sem equipamento e sem endereço: orienta a cadastrar o endereço antes (sem cadastro rápido sem onde pôr)", async () => {
+  it("cliente sem equipamento e sem local: cadastra o local dali mesmo e segue para o equipamento", async () => {
     respostas["/api/equipamentos"] = { status: 200, corpo: [] };
     respostas["/api/unidades"] = { status: 200, corpo: [] };
     await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
     await clicar($("[data-vincular-equipamento]"));
-    expect(txt($d("[data-gaveta-vazia] [data-sem-endereco]"))).toContain("Cliente sem local. Cadastre o local no campo Local");
+    expect(txt($d("[data-gaveta-vazia] [data-sem-endereco]"))).toContain("primeiro o local, depois o equipamento");
     expect($d("[data-cadastrar-equipamento]")).toBeNull();
+    await clicar($d("[data-cadastrar-local]"));
+    expect(document.body.textContent).toContain("Novo local");
+    expect([...document.querySelectorAll("button")].some((b) => txt(b).includes("Salvar e cadastrar equipamento"))).toBe(true);
   });
 
   it("sem permissão de cadastrar equipamento: o estado vazio só explica, sem atalho de cadastro", async () => {
