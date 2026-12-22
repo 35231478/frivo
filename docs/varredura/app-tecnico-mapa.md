@@ -64,6 +64,12 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Sessão vencida | gravação no aparelho, entrar de novo | ok | "Entre de novo. Sessão expirada. Nada foi perdido."; a foto subiu depois de entrar |
 | Acesso só de consulta (Marcos) | abrir a OS | corrigido | ficava "Não enviado (1)" para sempre; oferecia Cheguei e execução |
 | Acesso só de consulta (Marcos) | rodapé da OS | corrigido | diz "Somente consulta…" e a permissão que falta |
+| Acesso só de consulta (Marcos) | Mais ações › Pausar; Retomar e Encerrar sem concluir na OS pausada por outro | corrigido | o servidor recusava (403) e ficava "1 Recusado" para sempre |
+| Acesso só de consulta (Marcos) | botão "+" | pendente | o nome para leitor de tela diz "Escanear etiqueta ou lançar despesa", mas a folha não tem despesa (só Escanear e Comissões) |
+| OS de cadastro (0 equipamentos) | Adicionar equipamento › Escanear, Escolher do local (45), Cadastrar novo | ok | |
+| Cadastrar equipamento | tipo, marca, capacidade, sala (sugestões), setor, foto | ok | gravou em equipamentos com a foto e já vinculado à OS |
+| Cadastrar equipamento | Unidade externa (marca, série, local Telhado) | ok | externa_marca, externa_numero_serie e externa_local gravados |
+| Cadastrar equipamento | depois de cadastrar: Abrir o equipamento, Cadastrar outro igual | ok | |
 | Perfil | Comissões, Despesas, Dados de pagamento, Meus dados, Assinatura, Avisos, App de rota, Localização, Sincronização | ok | |
 | Perfil | Contagem de estoque | fora | abre a tela do escritório (/estoque/contagens), fora do app, com o "Voltar" de 20 px de altura |
 | Despesas | Lançar (Pedágio, meu dinheiro, foto do cupom pela câmera) | ok | despesas_campo PENDENTE com posição |
@@ -79,9 +85,9 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Resumo técnico demais | ok: texto ao cliente, sem tipo, BTU nem marca |
 | Prévia do link com a marca Frivo | ok: título e site com o nome da empresa, sem ícone da Frivo |
 | Horário repetido | ok: "Concluída às 09:10" uma vez |
-| Cadastrar equipamento escondido | a conferir |
-| Sugestões de sala por cima do botão | a conferir |
-| Barra inferior cortada | a conferir no iPhone com a barra |
+| Cadastrar equipamento escondido | ok: "Adicionar equipamento" na OS sem equipamento e na lista, com "Cadastrar equipamento novo" |
+| Sugestões de sala por cima do botão | ok: as sugestões ficam embaixo do campo, como botões, sem cobrir o "Cadastrar e vincular" |
+| Barra inferior cortada | ok no iPhone 390×844: a barra fica acima da barra de gestos; o fim da tela sem a barra foi corrigido (checklist do veículo) |
 | Resumo do relatório desatualizado | a conferir (reabrir e concluir de novo) |
 | Lista cortada depois de concluir | a conferir |
 
@@ -117,6 +123,6 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 
 ## Ainda não testado
 
-QR e etiqueta (ler), cadastrar equipamento e unidade externa, extras, materiais e carregado, saiu do dia, primeiro
+QR e etiqueta (ler), extras, materiais e carregado, saiu do dia, primeiro
 acesso, dois técnicos gravando no mesmo equipamento, tela pequena (320×568), tema escuro, e a conferência de cada dado
 na OS do escritório.
