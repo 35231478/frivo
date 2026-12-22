@@ -393,6 +393,27 @@ describe("varredura do app (22/12): quando a pergunta não aparece", () => {
     expect(pergunta()).toBeNull();
   });
 
+  /*
+   * Dia inteiro simulado (2ª rodada, 22/12): com a tela de uma OS aberta (o técnico já escolheu qual), a folha
+   * "Chegou em Principal?" cobria o "Cheguei" da própria OS — e, com várias OS no mesmo local, falava da mais perto,
+   * que podia ser outra: o toque registrava a chegada na OS errada. Na tela da OS vale o "Cheguei" dela.
+   */
+  it("com a tela de uma OS aberta, a pergunta não aparece (vale o \"Cheguei\" da própria OS); de volta ao Meu dia, volta", async () => {
+    await abrir();
+    await andar(PERTO);
+    expect(pergunta()).not.toBeNull();
+    const { irPara } = await import("@/components/tecnico/contexto");
+    await act(async () => { irPara({ ver: "os", a: "aA" }); });
+    await esperarAte(() => !!$("[data-vista='os']"), "a OS aberta");
+    expect(pergunta()).toBeNull();
+    // e o GPS deixa de ser acompanhado para a pergunta (bateria)
+    expect(ouvinte).toBeNull();
+    await act(async () => { irPara({ ver: "dia" }); });
+    await esperarAte(() => !!$("[data-vista='dia']"), "de volta ao Meu dia");
+    await andar(PERTO);
+    expect(pergunta()).not.toBeNull();
+  });
+
   it("só OS › Visualizar (o acesso não grava): nem GPS, nem pergunta, nem o \"Cheguei\" no cartão", async () => {
     await abrir(LIGADO, { ...USUARIO, podeGravar: false });
     expect(observacoes).toBe(0);

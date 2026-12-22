@@ -1,0 +1,119 @@
+/**
+ * Frivo IA, Fase 6: os NÍVEIS DE AUTONOMIA por tipo de ação, configuráveis por empresa (Configurações › Frivo IA).
+ * Arquivo puro: a tela, o servidor, o Confirmar, a rotina e os testes leem daqui.
+ *
+ *  0  Desligado            a ação não aparece (nem o cartão de Sua semana que só existe para ela)
+ *  1  Só mostrar           o número e a lista aparecem; nada é preparado
+ *  2  Preparar e confirmar a ação vem pronta e só grava com o Confirmar da pessoa (o padrão de fábrica)
+ *  3  Fazer e avisar       a rotina diária faz sozinha e deixa o registro (só onde há rotina e a regra deixa)
+ *
+ * A regra do Edione: dinheiro, nota, boleto e mensagem ao cliente ficam no máximo no nível 2, sempre. O nível 3 só
+ * existe para o tipo que tem rotina automática que grava pelo mesmo caminho da tela (hoje: gerar as OS do PMOC).
+ * O teto vale na leitura (o que estiver gravado acima dele conta como o teto), na gravação e no Confirmar.
+ */
+
+export type NivelAutonomia = 0 | 1 | 2 | 3;
+export const NIVEIS: readonly NivelAutonomia[] = [0, 1, 2, 3];
+export const NIVEL_PADRAO: NivelAutonomia = 2;
+
+export const ROTULO_NIVEL: Record<NivelAutonomia, string> = {
+  0: "Desligado",
+  1: "Só mostrar",
+  2: "Preparar e confirmar",
+  3: "Fazer e avisar",
+};
+export const DESCRICAO_NIVEL: Record<NivelAutonomia, string> = {
+  0: "Não aparece",
+  1: "Mostra o número e a lista",
+  2: "Deixa pronto; grava com o Confirmar",
+  3: "A rotina diária faz e registra",
+};
+
+/** O que a ação mexe: decide o teto (dinheiro, nota, boleto e mensagem ao cliente: no máximo 2) */
+export type Natureza = "operacao" | "dinheiro" | "nota" | "boleto" | "mensagem";
+const NATUREZA_ATE_2: readonly Natureza[] = ["dinheiro", "nota", "boleto", "mensagem"];
+
+export const TIPOS_AUTONOMIA = [
+  "gerar_os_pmoc", "abrir_os", "agendar_visita", "renovar_contrato", "criar_cobranca", "faturar_mes", "lembrete_cobranca",
+] as const;
+export type TipoAutonomia = (typeof TIPOS_AUTONOMIA)[number];
+
+export interface DefAutonomia {
+  rotulo: string;
+  /** Onde a ação aparece (uma linha) */
+  onde: string;
+  natureza: Natureza[];
+  /** Há rotina que faz sozinha (nível 3) */
+  temRotina: boolean;
+}
+
+export const AUTONOMIA: Record<TipoAutonomia, DefAutonomia> = {
+  gerar_os_pmoc: { rotulo: "Gerar as OS do PMOC", onde: "Sua semana: OS do PMOC a gerar", natureza: ["operacao"], temRotina: true },
+  abrir_os: { rotulo: "Abrir OS", onde: "Chat e Sua semana: equipamento com problema repetido", natureza: ["operacao"], temRotina: false },
+  agendar_visita: { rotulo: "Agendar visita", onde: "Chat e Sua semana: técnico com agenda vazia", natureza: ["operacao"], temRotina: false },
+  renovar_contrato: { rotulo: "Renovar contrato", onde: "Sua semana: contratos vencendo", natureza: ["operacao", "dinheiro"], temRotina: false },
+  criar_cobranca: { rotulo: "Lançar cobrança", onde: "Chat", natureza: ["dinheiro"], temRotina: false },
+  faturar_mes: { rotulo: "Gerar as faturas do mês", onde: "Sua semana: faturamento do mês", natureza: ["dinheiro", "nota", "boleto"], temRotina: false },
+  lembrete_cobranca: { rotulo: "Lembrete de cobrança ao cliente", onde: "Sua semana: quem está devendo", natureza: ["mensagem"], temRotina: false },
+};
+
+export const ehTipoAutonomia = (v: unknown): v is TipoAutonomia => typeof v === "string" && (TIPOS_AUTONOMIA as readonly string[]).includes(v);
+
+/** O maior nível que o tipo aceita: 2 para dinheiro, nota, boleto e mensagem; 3 só com rotina automática */
+export function tetoDoTipo(tipo: TipoAutonomia): NivelAutonomia {
+  const d = AUTONOMIA[tipo];
+  if (d.natureza.some((n) => NATUREZA_ATE_2.includes(n))) return 2;
+  return d.temRotina ? 3 : 2;
+}
+
+/** Por que o tipo para no 2 (a linha da tela) */
+export function motivoDoTeto(tipo: TipoAutonomia): string | null {
+  if (tetoDoTipo(tipo) === 3) return null;
+  const n = AUTONOMIA[tipo].natureza;
+  if (n.includes("mensagem")) return "Mensagem ao cliente: no máximo preparar e confirmar.";
+  if (n.some((x) => x === "dinheiro" || x === "nota" || x === "boleto")) return "Mexe com dinheiro: no máximo preparar e confirmar.";
+  return "Sem rotina automática: no máximo preparar e confirmar.";
+}
+
+const ehNivel = (v: unknown): v is NivelAutonomia => v === 0 || v === 1 || v === 2 || v === 3;
+
+/** O nível que vale: o gravado (ou o padrão) limitado ao teto do tipo */
+export function nivelEfetivo(tipo: TipoAutonomia, gravado: unknown): NivelAutonomia {
+  const n = ehNivel(gravado) ? gravado : NIVEL_PADRAO;
+  return Math.min(n, tetoDoTipo(tipo)) as NivelAutonomia;
+}
+
+export type MapaAutonomia = Record<TipoAutonomia, NivelAutonomia>;
+
+/** Os níveis da empresa a partir das linhas gravadas (tipo desconhecido é ignorado; o que falta é o padrão) */
+export function mapaDeLinhas(linhas: { tipo: string; nivel: number }[]): MapaAutonomia {
+  const gravado = new Map(linhas.filter((l) => ehTipoAutonomia(l.tipo)).map((l) => [l.tipo, l.nivel]));
+  return Object.fromEntries(TIPOS_AUTONOMIA.map((t) => [t, nivelEfetivo(t, gravado.get(t))])) as MapaAutonomia;
+}
+
+export const MAPA_PADRAO: MapaAutonomia = mapaDeLinhas([]);
+
+/** Confere a mudança pedida: tipo conhecido, nível de 0 a 3 e dentro do teto */
+export function validarMudanca(tipo: unknown, nivel: unknown): { ok: true; tipo: TipoAutonomia; nivel: NivelAutonomia } | { ok: false; erro: string } {
+  if (!ehTipoAutonomia(tipo)) return { ok: false, erro: "Tipo de ação desconhecido." };
+  if (!ehNivel(nivel)) return { ok: false, erro: "Nível inválido." };
+  if (nivel > tetoDoTipo(tipo)) return { ok: false, erro: motivoDoTeto(tipo) ?? "Nível acima do permitido." };
+  return { ok: true, tipo, nivel };
+}
+
+/** A frase do registro da mudança ("Autonomia: Gerar as OS do PMOC de Preparar e confirmar para Fazer e avisar") */
+export const textoMudanca = (tipo: TipoAutonomia, antes: NivelAutonomia, depois: NivelAutonomia) =>
+  `Autonomia: ${AUTONOMIA[tipo].rotulo} de ${ROTULO_NIVEL[antes]} para ${ROTULO_NIVEL[depois]}`;
+
+/** A ação do chat e de Sua semana → o tipo de autonomia que a governa */
+export const AUTONOMIA_DA_ACAO: Record<string, TipoAutonomia> = {
+  criar_os: "abrir_os",
+  agendar_visita: "agendar_visita",
+  criar_cobranca: "criar_cobranca",
+  gerar_os_pmoc: "gerar_os_pmoc",
+  renovar_contrato: "renovar_contrato",
+  faturar_mes: "faturar_mes",
+  lembrete_cobranca: "lembrete_cobranca",
+};
+
+export const MSG_NIVEL_SEM_PREPARO = "A empresa deixou esta ação só para mostrar. Faça pela tela de origem.";

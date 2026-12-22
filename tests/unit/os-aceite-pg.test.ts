@@ -406,7 +406,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     const alheia = await os({}, [{ tecnicoId: "t2" }]);
     await prisma.ordemServico.update({ where: { id: alheia.id }, data: { status: "CONCLUIDA" } });
     comoTecnico();
-    expect(await erro(chamar(R_ENVIAR, "POST", { id: alheia.id }))).toBe("403 Esta OS não está atribuída a você. Fale com o escritório.");
+    expect(await erro(chamar(R_ENVIAR, "POST", { id: alheia.id }))).toBe("403 Esta OS não está atribuída a este colaborador. Fale com o escritório.");
     expect((await chamar(R_ACEITE, "POST", { id: alheia.id }, { nome: "Fulano de Tal", assinatura: ASSINATURA })).status).toBe(403);
     expect((await chamar(R_ACEITE, "GET", { id: alheia.id })).status).toBe(403);
     expect((await chamar(R_ACEITE, "GET", { id: "nao-existe" })).status).toBe(404);

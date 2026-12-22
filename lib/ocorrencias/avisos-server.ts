@@ -23,6 +23,8 @@ import {
 import { configOcorrencias, pessoasDaEmpresa, quemTrata, regrasDaEmpresa } from "@/lib/ocorrencias/quem-trata-server";
 import { ABERTA, atualizarEtapas, registrarEvento, semDerrubarOcorrencias } from "@/lib/ocorrencias/servidor";
 import { desligaramEmail } from "@/lib/notificacoes-email/servidor";
+import { acertoNaRotina, devolverMarca, falhaNaRotina, reservarMarca, soAtivas } from "@/lib/rotinas/servidor";
+import { chaveDiaBR } from "@/lib/fuso";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const curto = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -128,6 +130,9 @@ async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeo
     select: { ...SELECT_AVISO, etapa: true, etapaEm: true, criadoEm: true },
   });
   if (!linhas.length) return 0;
+  // Rotinas: o resumo é diário. A marca do dia é reservada antes de mandar: a segunda rodada do mesmo dia não manda de novo
+  const marca = `resumo-${chaveDiaBR(agora)}`;
+  if (!(await reservarMarca("ocorrencias", empresaId, marca))) return 0;
   const porPessoa = new Map<string, typeof linhas>();
   for (const l of linhas) for (const u of l.responsaveis) porPessoa.set(u, [...(porPessoa.get(u) ?? []), l]);
   const [usuarios, empresa] = await Promise.all([
@@ -138,6 +143,7 @@ async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeo
   // Quem desligou o resumo por e-mail (Meu perfil › Preferências) fica de fora; o sino e o push seguem iguais
   const desligados = await desligaramEmail(usuarios.map((u) => u.id), "OCORRENCIAS");
   let enviados = 0;
+  let falhou = false;
   for (const u of usuarios) {
     const delas = porPessoa.get(u.id) ?? [];
     if (!delas.length || !u.email.trim() || desligados.has(u.id)) continue;
@@ -154,8 +160,13 @@ async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeo
     if (!reserva) continue; // o resumo de hoje já saiu (ou outra rodada está mandando)
     const res: ResultadoEmail = await enviarEmailInterno(empresaId, para, assunto, html).catch(() => ({ ok: false, erro: "Erro no envio." }));
     if (res.ok) enviados++;
-    else await prisma.emailLog.update({ where: { id: reserva }, data: { status: "ERRO", erro: res.erro ?? "Erro no envio." } });
+    else {
+      await prisma.emailLog.update({ where: { id: reserva }, data: { status: "ERRO", erro: res.erro ?? "Erro no envio." } });
+      falhou = true;
+    }
   }
+  // Nenhum saiu por erro de envio: devolve a marca (a próxima rodada tenta de novo)
+  if (!enviados && falhou) await devolverMarca("ocorrencias", empresaId, marca);
   return enviados;
 }
 
@@ -165,10 +176,13 @@ export async function processarOcorrencias(agora = new Date()): Promise<ResumoRo
   const ligadas = await prisma.configuracao.findMany({ where: { empresaId: { in: empresas.map((e) => e.empresaId) }, ocorrenciasLigadas: false }, select: { empresaId: true } });
   const fora = new Set(ligadas.map((l) => l.empresaId));
   const total: ResumoRotina = { empresas: 0, etapas: 0, escalonadas: 0, lembretes: 0, resumos: 0 };
-  for (const { empresaId } of empresas) {
+  // Rotinas: empresa inativa fica de fora; a falha de uma empresa fica registrada (aviso ao administrador)
+  for (const empresaId of await soAtivas(empresas.map((e) => e.empresaId))) {
     if (fora.has(empresaId)) continue;
-    const r = await semDerrubarOcorrencias(`rotina ${empresaId}`, () => processarEmpresa(empresaId, agora));
-    if (!r) continue;
+    let falha: unknown = null;
+    const r = await semDerrubarOcorrencias(`rotina ${empresaId}`, () => processarEmpresa(empresaId, agora).catch((e) => { falha = e; throw e; }));
+    if (!r) { await falhaNaRotina(empresaId, falha ?? new Error("Falha nas ocorrências da empresa.")); continue; }
+    await acertoNaRotina(empresaId);
     total.empresas++;
     total.etapas += r.etapas; total.escalonadas += r.escalonadas; total.lembretes += r.lembretes; total.resumos += r.resumos;
   }

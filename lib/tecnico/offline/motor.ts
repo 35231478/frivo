@@ -11,6 +11,7 @@
  *    fica no aparelho e tenta de novo, com espera crescente) e, depois de uma falha, sobe UMA gravação
  *    por vez — em rede ruim cada confirmação já fica garantida antes da próxima.
  */
+import { registrarHoraDoServidor } from "@/lib/tecnico/relogio";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { SEM_OS } from "@/lib/tecnico/despesas";
@@ -257,7 +258,10 @@ export class MotorSync {
     let relogio: ReturnType<typeof setTimeout> | null = null;
     const prazo = new Promise<never>((_, falha) => { relogio = setTimeout(() => { controle?.abort(); falha(new PrazoEsgotado()); }, prazoMs); });
     try {
-      return await Promise.race([this.fetch(url, { ...init, ...(controle && { signal: controle.signal }) }), prazo]);
+      const resp = await Promise.race([this.fetch(url, { ...init, ...(controle && { signal: controle.signal }) }), prazo]);
+      // O relógio do aparelho acertado pela hora do servidor (marca d'água da foto, horários do Concluir)
+      registrarHoraDoServidor(resp?.headers?.get?.("date"));
+      return resp;
     } finally {
       if (relogio) clearTimeout(relogio);
     }
