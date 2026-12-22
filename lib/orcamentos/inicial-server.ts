@@ -25,6 +25,7 @@ export async function orcamentoParaOFormulario(empresaId: string, id: string, { 
   const cortarCusto = <S extends { materiais?: { custoUnit?: unknown }[] | null }>(servicos: S[]): S[] => (verCusto ? servicos : semCustoNosServicos(servicos));
   const inicial = {
     id: orcamento.id,
+    versao: orcamento.atualizadoEm.toISOString(),
     // "Orçamento E2": a regra de cobrança dos materiais com que o orçamento nasceu
     cobrancaMateriais: orcamento.cobrancaMateriais,
     nome: orcamento.nome,
