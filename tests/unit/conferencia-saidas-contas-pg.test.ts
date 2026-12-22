@@ -339,13 +339,13 @@ describe.skipIf(!URL_PG)("saídas: contas a receber, contas a pagar e faturas (P
     for (const [k, e] of Object.entries(RECEBER)) {
       const l = linhas.find((x) => x["Número"] === numeros[cr[k as Chave]])!;
       expect([num(l["Valor"]), num(l["Recebido"]), num(l["Em aberto"])], k).toEqual(e.slice(0, 3));
-      if (e[3]) expect(l["Status"], k).toBe(`Vencido ${e[3]} ${e[3] === 1 ? "dia" : "dias"}`);
+      if (e[3]) expect(l["Situação"], k).toBe(`Vencido ${e[3]} ${e[3] === 1 ? "dia" : "dias"}`);
       const v = (n: number) => n.toFixed(2).replace(".", ",");
       expect(pacote.split("\r\n").find((x) => x.startsWith(`${numeros[cr[k as Chave]]};`)), k).toContain(`;${v(e[0])};${v(e[1])};`);
     }
     expect(linhas).toHaveLength(15);
     expect(linhas.find((x) => x["Número"] === numeros[cr.parcela1])!["Data do recebimento"]).toBe("30/11/2026");
-    expect(linhas.find((x) => x["Número"] === numeros[cr.parcela2])!["Status"]).toBe("Vence hoje");
+    expect(linhas.find((x) => x["Número"] === numeros[cr.parcela2])!["Situação"]).toBe("Vence hoje");
     // 50,01 recebidos nas três categorias = 16,69 + 16,66 + 16,66 (a sobra na 1ª): a Instalação tem 33,33, 16,66 e 16,67
     const parte = (await csv("contas-receber/exportar", "periodo=todos&categoria=inst"))[0];
     expect([num(parte["Valor"]), num(parte["Recebido"]), num(parte["Em aberto"])]).toEqual([33.33, 16.66, 16.67]);
@@ -492,25 +492,41 @@ describe.skipIf(!URL_PG)("saídas: contas a receber, contas a pagar e faturas (P
     expect([d.retencoes.bruto, d.retencoes.total, d.retencoes.liquido]).toEqual([FATURA.nota, FATURA.retido, d.valor]);
   });
 
-  it("fatura: portal (financeiro e início), página pública e e-mail mostram o valor da nota", async () => {
-    expect(aguardando.portal).toContain("R$ 950,02");
-    expect(aguardando.inicio).toContain("R$ 950,02");
+  it("fatura: portal (financeiro e início), página pública, PDF e e-mail mostram valor da fatura, impostos retidos e valor a pagar, igual ao boleto", async () => {
+    const tres = ["Valor da fatura R$ 950,02", "Impostos retidos - R$ 49,40", "Valor a pagar R$ 900,62"];
+    for (const v of tres) expect(aguardando.portal, v).toContain(v);
+    for (const v of ["Valor da fatura R$ 950,02", "Impostos retidos R$ 49,40", "Valor a pagar R$ 900,62"]) expect(aguardando.inicio, v).toContain(v);
+    // Aprovada, a cobrança no portal abre os mesmos três valores
+    const aprovada = await telaPortal("cb");
+    for (const v of tres) expect(aprovada, v).toContain(v);
+    // O boleto cobra o saldo da conta (lib/financeiro/boleto-server), que é o valor a pagar
+    const { saldoDaConta } = await import("@/lib/financeiro/parcelas");
+    expect(saldoDaConta(await prisma.contaReceber.findUnique({ where: { id: cr.fatura } }))).toBe(FATURA.aPagar);
     const { default: Publica } = await import("@/app/(publico)/medicao/[token]/page");
     const el = await Publica({ params: Promise.resolve({ token: tokenFatura }), searchParams: Promise.resolve({}) } as any);
     const doc = achar(el, (p) => p.medicao && p.empresa && p.cliente);
     const t = texto(renderToStaticMarkup(doc));
-    for (const v of ["R$ 1.000,02", "R$ 50,00", "R$ 950,02"]) expect(t, v).toContain(v);
+    for (const v of ["R$ 1.000,02", "R$ 50,00", ...tres]) expect(t, v).toContain(v);
     const { default: Imprimir } = await import("@/app/(publico)/medicao/[token]/imprimir/page");
     const impresso = await Imprimir({ params: Promise.resolve({ token: tokenFatura }), searchParams: Promise.resolve({}) } as any);
     const docImpresso = texto(renderToStaticMarkup(achar(impresso, (p) => p.medicao && p.empresa && p.cliente)));
-    for (const v of ["R$ 1.000,02", "R$ 50,00", "R$ 950,02"]) expect(docImpresso, v).toContain(v);
+    for (const v of ["R$ 1.000,02", "R$ 50,00", ...tres]) expect(docImpresso, v).toContain(v);
     const { default: Lista } = await import("@/app/(dashboard)/financeiro/faturas/page");
     const tabela = achar(await Lista({ searchParams: Promise.resolve({ periodo: "todos" }) } as any), (p) => p.cartoes && p.linhas);
     expect(texto(renderToStaticMarkup(tabela.props.linhas[0].celulas.valor))).toContain("950,02");
     const { enviarMedicao } = await import("@/lib/email");
     await enviarMedicao(medicaoId);
     const mail = correio.enviados[correio.enviados.length - 1];
-    expect(texto(mail.html)).toContain("R$ 950,02");
+    for (const v of tres) expect(texto(mail.html), v).toContain(v);
+    // Modelo de e-mail editado pela empresa: os três valores saem do mesmo jeito
+    await prisma.emailTemplate.create({ data: { empresaId: E, tipo: "MEDICAO_DISPONIVEL", nome: "Fatura", assunto: "Fatura", corpo: "<p>Fatura do mês.</p>" } });
+    await enviarMedicao(medicaoId);
+    for (const v of tres) expect(texto(correio.enviados[correio.enviados.length - 1].html), v).toContain(v);
+    // Sem retenção, o quadro não aparece
+    await prisma.medicao.update({ where: { id: medicaoId }, data: { valorRetencoes: 0 } });
+    await enviarMedicao(medicaoId);
+    expect(correio.enviados[correio.enviados.length - 1].html).not.toContain("Valor a pagar");
+    await prisma.medicao.update({ where: { id: medicaoId }, data: { valorRetencoes: FATURA.retido } });
   });
 
   it("Frivo IA: a fatura do cliente e a da OS com o valor da lista de faturas", async () => {

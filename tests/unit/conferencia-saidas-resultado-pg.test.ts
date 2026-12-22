@@ -391,6 +391,25 @@ describe.skipIf(!URL_PG)("os números do resultado e do caixa em toda saída (Po
     });
   });
 
+  it("extrato de conta inativa: a aba Movimentações, a planilha e a impressão têm as mesmas linhas", async () => {
+    entrar("e2");
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    const conta = await prisma.contaBancaria.findFirst({ where: { empresaId: "e2", recebimentos: { some: {} } } });
+    await prisma.contaBancaria.update({ where: { id: conta.id }, data: { ativo: false } });
+    try {
+      const tela = await extratoDaEmpresa("e2", { periodo: "todos" }, HOJE.e2, undefined, { contaTravada: conta.id });
+      expect(tela.visiveis.length).toBeGreaterThan(0);
+      const planilha = await csv("financeiro/extrato/exportar", `periodo=todos&travada=${conta.id}`);
+      expect(planilha.length - 1).toBe(tela.visiveis.length);
+      const papel = await imprimir("extrato", { periodo: "todos", travada: conta.id });
+      expect(papel).toContain(conta.nome);
+      expect(papel).not.toContain("Nenhuma");
+      // Conta de outra empresa não abre
+      const alheia = await prisma.contaBancaria.findFirst({ where: { empresaId: "e1" } });
+      expect((await csv("financeiro/extrato/exportar", `periodo=todos&travada=${alheia.id}`)).length).toBe(1);
+    } finally { await prisma.contaBancaria.update({ where: { id: conta.id }, data: { ativo: true } }); }
+  });
+
   it("planilha da DRE e da Visão de caixa baixada na tela: os valores da tela", async () => {
     const { Window } = await import("happy-dom");
     const w: any = new Window({ url: "http://localhost/" });

@@ -263,6 +263,17 @@ export interface DadosEmpresaEmail {
 /** O logo vai como anexo em linha (cid): imagem embutida em `data:` o Gmail e o Outlook bloqueiam */
 export const CID_LOGO = "logo-empresa";
 
+/** As linhas de valor do e-mail, a última em destaque (a fatura com impostos retidos). Sem linhas, nada */
+export function quadroDeValores(valores?: readonly { rotulo: string; valor: string }[]): string {
+  if (!valores?.length) return "";
+  const linhas = valores.map((v, i) => {
+    const fim = i === valores.length - 1;
+    const estilo = fim ? `padding:8px 0 0;border-top:1px solid ${neutro.borda};font-size:17px;font-weight:700;color:${neutro.texto};` : `padding:2px 0;color:${neutro.secundario};`;
+    return `<tr><td style="${estilo}">${escaparHtml(v.rotulo)}</td><td align="right" style="${estilo}white-space:nowrap;">${escaparHtml(v.valor)}</td></tr>`;
+  }).join("");
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;">${linhas}</table>`;
+}
+
 /**
  * Monta o HTML final do e-mail com header, corpo, botão e footer.
  *  - `cor`: a cor da empresa (a do portal) no cabeçalho e no botão; sem ela, o acento do sistema;

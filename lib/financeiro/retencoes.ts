@@ -52,6 +52,16 @@ export function retencoesNaProporcao(d: Detalhamento, p: Proporcao): Detalhament
   return { bruto, linhas, total: total / 100, liquido: (centavos(bruto) - total) / 100 };
 }
 
+/**
+ * A fatura para o cliente: o valor dela, os impostos retidos e o que ele paga, igual à conta e ao boleto. Pelo retido
+ * GRAVADO, que é o que gerou a conta. Sem retenção, null: o valor da fatura já é o que se paga.
+ */
+export interface APagarDaFatura { fatura: number; retido: number; aPagar: number }
+export function aPagarDaFatura(m: { valorLiquido: unknown; valorRetencoes?: unknown }): APagarDaFatura | null {
+  const fatura = centavos(Number(m.valorLiquido ?? 0)), retido = centavos(Number(m.valorRetencoes ?? 0));
+  return retido > 0 ? { fatura: fatura / 100, retido: retido / 100, aPagar: (fatura - retido) / 100 } : null;
+}
+
 /** O que está gravado na medição (Decimal/number/null) → alíquotas por chave */
 export function retencoesDaMedicao(m: Partial<Record<CampoRetencao, unknown>>): Retencoes {
   const r: Retencoes = {};

@@ -6,6 +6,7 @@ import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { rotuloDocumento } from "@/lib/documento";
+import { aPagarDaFatura } from "@/lib/financeiro/retencoes";
 
 interface ItemDoc {
   descricao: string;
@@ -34,6 +35,8 @@ export interface MedicaoDocumentoProps {
     descontoValor: unknown;
     descontoPercent: unknown;
     valorLiquido: unknown;
+    /** Impostos retidos na fonte: com eles, o destaque é o Valor a pagar, igual ao boleto */
+    valorRetencoes?: unknown;
     assinadoPor?: string | null;
     assinadoCpf?: string | null;
     assinaturaUrl?: string | null;
@@ -100,6 +103,8 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
   const comoFatura = !!medicao.avulsa || fatura;
   // O que o total tem a menos que a soma dos itens (o desconto em % já arredondado no centavo)
   const desconto = Math.max(0, Math.round((n(medicao.valorTotal) - n(medicao.valorLiquido)) * 100) / 100);
+
+  const pagar = aPagarDaFatura(medicao);
 
   return (
     <div className="bg-white">
@@ -202,9 +207,21 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
               </div>
             </>
           )}
-          <div className={desconto > 0 ? "flex justify-between pt-2 border-t-2 border-success-500/40" : "flex justify-between"}>
-            <span className="text-sm font-bold uppercase tracking-wider text-ink-muted">{desconto > 0 ? "Valor líquido" : "Total"}</span>
-            <span className="text-2xl font-bold tabular-nums text-success-700">{formatarMoeda(n(medicao.valorLiquido))}</span>
+          {pagar && (
+            <>
+              <div className="flex justify-between text-sm" data-valor-fatura>
+                <span className="text-ink-muted">Valor da fatura</span>
+                <span className="tabular-nums text-ink">{formatarMoeda(pagar.fatura)}</span>
+              </div>
+              <div className="flex justify-between text-sm" data-impostos-retidos>
+                <span className="text-ink-muted">Impostos retidos</span>
+                <span className="tabular-nums text-atrasado">- {formatarMoeda(pagar.retido)}</span>
+              </div>
+            </>
+          )}
+          <div className={desconto > 0 || pagar ? "flex justify-between pt-2 border-t-2 border-success-500/40" : "flex justify-between"}>
+            <span className="text-sm font-bold uppercase tracking-wider text-ink-muted">{pagar ? "Valor a pagar" : desconto > 0 ? "Valor líquido" : "Total"}</span>
+            <span className="text-2xl font-bold tabular-nums text-success-700" data-valor-destaque>{formatarMoeda(pagar ? pagar.aPagar : n(medicao.valorLiquido))}</span>
           </div>
         </div>
       </div>

@@ -170,7 +170,8 @@ function ExtratoTela(p: ExtratoViewProps) {
     if (typeof window === "undefined") return "";
     if (!travada) return window.location.search;
     const sp = new URLSearchParams(window.location.search);
-    sp.set("contas", travada);
+    sp.delete("contas");
+    sp.set("travada", travada);
     return `?${sp.toString()}`;
   };
   const exportar = () => { window.location.href = `/api/financeiro/extrato/exportar${query()}`; };

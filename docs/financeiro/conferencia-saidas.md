@@ -80,6 +80,7 @@ Almoxarifado: 81,75 − 10,25 = **71,50**. Contados 70: falta 1,5, ou 18,75. A r
 |---|---|---|---|---|
 | 20 | Contagem do almoxarifado | falta de 11,75 | falta de 1,5 | Seção 1 |
 | 21 | Contagem no celular: "Aprovar tudo" e "Concluir contagem" | cobertos pela barra de navegação | recebem o toque | Não havia como aprovar nem concluir pelo celular |
+| 22 | Conta inativa, aba Movimentações: planilha e impressão | vazias | as linhas da tela | Só as contas ativas eram aceitas no arquivo |
 
 ## 3. Valores iguais em todos os canais conferidos
 
@@ -101,10 +102,10 @@ Almoxarifado: 81,75 − 10,25 = **71,50**. Contados 70: falta 1,5, ou 18,75. A r
 
 ## 4. Para decidir
 
-Nada desta lista foi mudado.
+Só o item 2 foi mudado.
 
 1. **Valor total do contrato depois do reajuste.** A ficha continua com 24 × o valor antigo, 29.629,44; o certo é 30.444,24. Recomendação: somar o já cobrado com o que falta pelo valor novo.
-2. **Fatura com retenção para o cliente.** O e-mail e o portal, antes da aprovação, mostram 950,02, e a cobrança é de 900,62. Recomendação: acrescentar "Valor a pagar". O documento já é tratado no #1325.
+2. **Fatura com retenção para o cliente.** Decidido em 22/12 e feito: e-mail, portal e PDF mostram Valor da fatura (950,02), Impostos retidos (49,40) e Valor a pagar (900,62), em destaque e igual ao boleto.
 3. **Comissão de renegociação com juros ou desconto.** Visto no código, sem teste: os juros adiantam a comissão, e com desconto uma parte nunca é liberada. Recomendação: usar a proporção paga da conta nova.
 4. **Quantidade com três casas no orçamento, no contrato e na OS.** O sistema guarda duas: 2,345 m vira 2,35 m, e o total agora segue o que aparece. Guardar três casas pede mudança no banco.
 5. **Dinheiro recebido em conta inativa ou antes do saldo inicial.** O recebido do mês conta; o fluxo de caixa, não. Recomendação: a Frivo IA avisar a diferença.

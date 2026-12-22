@@ -21,7 +21,8 @@ export default async function ImprimirExtratoPage({ searchParams }: { searchPara
   const empresaId = u.empresaId;
 
   const [e, empresa, categorias] = await Promise.all([
-    extratoDaEmpresa(empresaId, sp),
+    // `travada`: a aba Movimentações da conta, que mostra também a conta inativa
+    extratoDaEmpresa(empresaId, sp, undefined, undefined, { contaTravada: sp.travada }),
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true } }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
   ]);
