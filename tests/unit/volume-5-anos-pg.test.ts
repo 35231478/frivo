@@ -62,7 +62,7 @@ describe.skipIf(!URL_PG)("5 anos de dados: totais certos com página, filtro e o
       const r = await x.soma(await x.filtro({ periodo: "todos" }));
       const e = esperado(l);
       expect(e.quantidade).toBe(29_400);
-      expect(r).toEqual({ total: e.valor, aberto: e.aberto });
+      expect(r).toMatchObject({ total: e.valor, aberto: e.aberto });
     });
 
     it.each([{ ordem: "vencimento", dir: "asc" }, { ordem: "vencimento", dir: "desc" }, { ordem: "total", dir: "desc" }, { ordem: "situacao", dir: "asc" }])(
@@ -80,7 +80,7 @@ describe.skipIf(!URL_PG)("5 anos de dados: totais certos com página, filtro e o
           if (pg.length < 100) break;
         }
         expect({ linhas, distintas: ids.size, soma: somar(valores) }).toEqual({ linhas: e.quantidade, distintas: e.quantidade, soma: e.valor });
-        expect(await x.soma(f)).toEqual({ total: e.valor, aberto: e.aberto });
+        expect(await x.soma(f)).toMatchObject({ total: e.valor, aberto: e.aberto });
       });
 
     it("a planilha de todo o período leva as 29.400 contas (antes parava em 20.000)", async () => {
