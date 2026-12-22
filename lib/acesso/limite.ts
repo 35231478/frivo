@@ -15,7 +15,7 @@ const MIN = 60_000;
 export type TipoTentativa = "LOGIN" | "ESQUECI_SENHA" | "TROCA_SENHA" | "PORTAL_LOGIN" | "PORTAL_TROCA_SENHA" | "CHAMADO_PUBLICO"
   | "ADMISSAO_PUBLICA" | "ADMISSAO_CODIGO" | "DOCUMENTACAO_PUBLICA" | "PORTAL_PEDIDO_COMPRA" | "ART_PUBLICA"
   | "DEFINIR_SENHA" | "CONVITE_ENVIO" | "CHAMADO_QR_ETIQUETA" | "LEAD_CALCULADORA" | "PORTAL_COMENTARIO" | "DOIS_FATORES"
-  | "PACOTE_CONTADOR_PUBLICO";
+  | "PACOTE_CONTADOR_PUBLICO" | "CADASTRO_PUBLICO" | "CADASTRO_PUBLICO_CNPJ" | "CADASTRO_PUBLICO_CONFIRMAR";
 type Alvo = "email" | "ip" | "usuario";
 
 export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Record<Alvo, number>> }> = {
@@ -57,6 +57,11 @@ export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Rec
   // Verificação em duas etapas em Meu perfil: a senha atual errada (ativar, desativar, códigos novos) ou o código do
   // aplicativo errado ao confirmar a ativação. Quem pegou uma sessão aberta não fica chutando: 5 em 15 min.
   DOIS_FATORES: { janelaMs: 15 * MIN, max: { usuario: 5 } },
+  // Cadastro público da empresa (/teste-gratis): pedidos do link por IP, por e-mail e por CNPJ (o CNPJ vai no alvo
+  // "usuario", com o prefixo cnpj:); a consulta do CNPJ na Receita por IP; e a confirmação (link errado ou vencido) por IP.
+  CADASTRO_PUBLICO: { janelaMs: 60 * MIN, max: { ip: 5, email: 3, usuario: 3 } },
+  CADASTRO_PUBLICO_CNPJ: { janelaMs: 60 * MIN, max: { ip: 20 } },
+  CADASTRO_PUBLICO_CONFIRMAR: { janelaMs: 60 * MIN, max: { ip: 20 } },
 };
 const RETENCAO_MS = 24 * 60 * MIN;
 

@@ -3,12 +3,15 @@ import Link from "next/link";
 import { ArrowLeft, Mail, MessageCircle } from "lucide-react";
 import { CTA, PRINTS, contatoDeVendas } from "@/components/marketing/conteudo";
 import { Notebook } from "@/components/marketing/print";
+import { CadastroEmpresa } from "@/components/cadastro-publico/cadastro-empresa";
+import { cadastroPublicoLigado, carimboDoFormulario, planosDoCadastro } from "@/lib/cadastro-publico/servidor";
 
-// Destino PROVISÓRIO do CTA da home de vendas ("Teste grátis por 7 dias"). O Frivo ainda não tem o
-// cadastro automático da empresa; até ele existir, esta página encaminha o pedido de acesso para o
-// contato de vendas (contatoDeVendas, em components/marketing/conteudo.ts): WhatsApp quando houver
-// número configurado, e-mail sempre. Quando o cadastro entrar, troca-se LINK_TESTE_GRATIS (ou esta
-// página vira o formulário).
+// Destino do CTA da home de vendas. Com o cadastro público ligado (CADASTRO_PUBLICO=ligado e a cobrança ligada,
+// lib/cadastro-publico/servidor), é o formulário: plano, empresa pelo CNPJ e responsável, com confirmação por e-mail.
+// Desligado (padrão, até o Edione liberar) ou sem plano com teste grátis, continua a página provisória: o pedido de
+// acesso vai para o contato de vendas (contatoDeVendas, em components/marketing/conteudo.ts).
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Teste grátis por 7 dias",
   description: "Teste o Frivo por 7 dias, sem cartão de crédito.",
@@ -26,7 +29,28 @@ const passos = (comWhatsapp: boolean) => [
 
 const MENSAGEM = "Quero testar o Frivo por 7 dias. Empresa: ";
 
-export default function TesteGratisPage() {
+export default async function TesteGratisPage({ searchParams }: { searchParams: Promise<{ cupom?: string | string[] }> }) {
+  if (cadastroPublicoLigado()) {
+    const planos = await planosDoCadastro();
+    if (planos.length) {
+      const { cupom } = await searchParams;
+      const cupomInicial = (Array.isArray(cupom) ? cupom[0] : cupom)?.replace(/\s+/g, "").toUpperCase().slice(0, 30) || undefined;
+      return (
+        <div className="mx-auto max-w-3xl px-5 py-10 sm:py-14" data-teste-gratis-cadastro>
+          <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-ink sm:text-4xl">Teste grátis do Frivo</h1>
+          <p className="mt-2 text-base text-ink-muted sm:text-lg">Sem cartão de crédito. A empresa entra com o plano escolhido e os dados já cadastrados.</p>
+          <div className="mt-8"><CadastroEmpresa planos={planos} carimbo={carimboDoFormulario()} cupomInicial={cupomInicial} /></div>
+          <p className="mt-8 text-sm text-ink-muted">
+            A empresa já usa o Frivo? <Link href="/login" className="font-semibold text-acento hover:underline">Entrar</Link>
+          </p>
+        </div>
+      );
+    }
+  }
+  return <TesteGratisProvisorio />;
+}
+
+function TesteGratisProvisorio() {
   const contato = contatoDeVendas();
   const linkWhatsapp = contato.linkWhatsapp ? `${contato.linkWhatsapp}?text=${encodeURIComponent(MENSAGEM)}` : null;
   const linkEmail = `${contato.linkEmail}?subject=${encodeURIComponent("Teste grátis do Frivo")}&body=${encodeURIComponent(MENSAGEM)}`;
