@@ -18,22 +18,25 @@ import { textoQuantidade, usoDoProduto } from "@/lib/estoque/unidade-uso";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { comprimentoDoKit, quantidadeDoItemNoKit } from "@/lib/orcamentos/metros-linha";
 import { QuantidadeUso } from "@/components/estoque/quantidade-uso";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 type ProdutoLista = ItemCadastro & ProdutoDaComposicao;
 type KitLista = ItemCadastro & KitDaComposicao;
 interface LinhaEdit { _id: string; tipo: "produto" | "kit"; id: string; quantidade: string; comportamento: "" | "VENDA_A_PARTE" | "INCLUSO_NO_SERVICO" }
+/** "1.500", "2,5" → número (lib/forms/erros); o que não é número segue como veio e a conferência recusa */
+const lerQtd = (t: string) => numeroDigitado(t) ?? t;
 const uid = () => Math.random().toString(36).slice(2);
 
 /** Linhas gravadas (GET /api/cadastros/servicos/[id] › materiais) → edição */
 const paraEdicao = (materiais: unknown): LinhaEdit[] =>
   (Array.isArray(materiais) ? materiais : []).map((m: { produtoId?: string | null; kitId?: string | null; quantidade: unknown; comportamento?: string | null }) => ({
-    _id: uid(), tipo: m.kitId ? "kit" : "produto", id: m.kitId ?? m.produtoId ?? "", quantidade: String(qtd(m.quantidade)),
+    _id: uid(), tipo: m.kitId ? "kit" : "produto", id: m.kitId ?? m.produtoId ?? "", quantidade: String(qtd(m.quantidade)).replace(".", ","),
     comportamento: m.comportamento === "VENDA_A_PARTE" || m.comportamento === "INCLUSO_NO_SERVICO" ? m.comportamento : "",
   }));
 /** Edição → o que vai no corpo (campo `materiais`, como JSON) */
 const paraCorpo = (linhas: LinhaEdit[]) => linhas.map((l) => ({
   produtoId: l.tipo === "produto" ? l.id || null : null, kitId: l.tipo === "kit" ? l.id || null : null,
-  quantidade: l.quantidade, comportamento: l.tipo === "produto" && l.comportamento ? l.comportamento : null,
+  quantidade: lerQtd(l.quantidade), comportamento: l.tipo === "produto" && l.comportamento ? l.comportamento : null,
 }));
 
 /**
@@ -71,8 +74,8 @@ export function SecaoMateriaisServico({ campos, mudar, item }: GrupoFormProps) {
   // Materiais efetivos (kit aberto nos itens dele) → custo de referência
   const efetivos = useMemo(() => {
     const comp: LinhaComposicao[] = linhas.map((l) => (l.tipo === "produto"
-      ? { produtoId: l.id, quantidade: l.quantidade, comportamento: l.comportamento || null, produto: produtoDe(l.id) }
-      : { kitId: l.id, quantidade: l.quantidade, kit: kitDe(l.id) }));
+      ? { produtoId: l.id, quantidade: lerQtd(l.quantidade), comportamento: l.comportamento || null, produto: produtoDe(l.id) }
+      : { kitId: l.id, quantidade: lerQtd(l.quantidade), kit: kitDe(l.id) }));
     return expandirComposicao(comp);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linhas, produtos.itens, kits.itens]);
@@ -147,7 +150,7 @@ function LinhaProduto({ linha, produtos, produto, custos, disabled, onChange, on
         <div className="flex flex-wrap items-center gap-2 mt-2 text-xs">
           <ComportamentoDoProduto produto={produto} override={linha.comportamento || null} />
           {produto.ativo === false && <span className="text-[10px] font-semibold bg-atencao-claro text-atencao-texto px-1.5 py-0.5 rounded">produto inativo</span>}
-          <CustoDoMaterial produtoId={produto.id} quantidade={qtd(linha.quantidade)} custos={custos} />
+          <CustoDoMaterial produtoId={produto.id} quantidade={qtd(lerQtd(linha.quantidade))} custos={custos} />
         </div>
       )}
     </Cartao>
@@ -158,7 +161,7 @@ function LinhaKit({ linha, kits, kit, custos, disabled, onChange, onRemover }: {
   linha: LinhaEdit; kits: KitLista[]; kit: KitLista | null; custos: ReadonlyMap<string, number> | null; disabled: boolean;
   onChange: (p: Partial<LinhaEdit>) => void; onRemover: () => void;
 }) {
-  const vezes = qtd(linha.quantidade);
+  const vezes = qtd(lerQtd(linha.quantidade));
   return (
     <Cartao icone={<Boxes className="w-4 h-4" />} onRemover={onRemover} rotulo={kit?.nome ?? "kit"} disabled={disabled} tipo="kit">
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px] gap-2 items-end">
