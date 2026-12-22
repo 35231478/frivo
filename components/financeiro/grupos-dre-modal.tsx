@@ -90,7 +90,7 @@ export function GruposDreModal(p: GruposDreModalProps) {
           <div className="flex flex-wrap items-center gap-2">
             <p className="flex-1 min-w-0 flex items-center gap-1.5 text-sm text-ink-muted">
               Grupos seus dentro das linhas da DRE, com as categorias que quiser.
-              <Dica rotulo="Como funciona" texto="O grupo aparece na DRE, na Visão de caixa e na DRE por centro de custo, antes dos grupos do plano, com o número da linha (04.1, 04.2…). A categoria no grupo deixa de aparecer no grupo do plano. O plano de categorias e os lançamentos não mudam, e o resultado líquido é o mesmo." />
+              <Dica rotulo="Como funciona" texto="Vale na DRE, na Visão de caixa e na DRE por centro de custo. O grupo vem antes dos grupos do plano, com o número da linha (04.1, 04.2…). A categoria no grupo sai do grupo do plano. O plano, os lançamentos e o resultado líquido não mudam." />
             </p>
             <Button onClick={novo} data-novo-grupo-dre><Plus className="w-4 h-4" /> Novo grupo</Button>
           </div>
@@ -156,7 +156,7 @@ export function GruposDreModal(p: GruposDreModalProps) {
               <p className="flex-1 text-sm font-medium text-ink">Categorias <span className="text-ink-muted font-normal">({edicao.categorias.size})</span></p>
               <label className="relative">
                 <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
-                <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar categoria" aria-label="Buscar categoria"
+                <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar categoria" aria-label="Pesquisar categoria"
                   className="h-9 w-56 rounded-lg border border-surface-border bg-white pl-8 pr-2 text-sm" data-grupo-dre-busca />
               </label>
             </div>
