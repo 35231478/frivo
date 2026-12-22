@@ -16,10 +16,10 @@ import type { Session } from "next-auth";
 import { Stamp,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
-  Truck, UsersRound, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
+  Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
-  History, ShieldCheck, FileInput,
+  History, ShieldCheck, FileInput, FolderArchive,
   Target,
   BarChart3,
 } from "lucide-react";
@@ -38,6 +38,8 @@ interface Item {
   somenteAcao?: boolean;
   /** Aparece para quem tem QUALQUER uma destas permissões (ex.: Conversas = ver OS ou "Conversas") */
   qualquer?: [string, Acao][];
+  /** Pede TAMBÉM esta permissão, de outro módulo (a Agenda mostra as OS: OS › Visualizar) */
+  juntoCom?: [string, Acao];
   /** Some para quem TEM esta permissão (o item já aparece em outro grupo do menu para essa pessoa) */
   exceto?: [string, Acao];
   /** Tela de configuração: some em SOMENTE LEITURA (o contador; lib/acesso/somente-leitura) */
@@ -104,9 +106,9 @@ const OPERACIONAL: Secao[] = [
           { href: "/ordens", icone: ClipboardList, label: "Ordens de serviço" },
           // Atividades (Field op01): uma linha por atividade; o Editar abre a OS por cima da lista. OS › Visualizar
           { href: "/atividades", icone: ListTodo, label: "Atividades", modulo: "ordens", acao: "visualizar" },
-          { href: "/calendario", icone: CalendarDays, label: "Agenda" },
+          { href: "/calendario", icone: CalendarDays, label: "Agenda", juntoCom: ["ordens", "visualizar"] },
           // Linha do tempo (padrão Field): uma linha por técnico, as horas do dia no eixo. A permissão e o módulo da Agenda
-          { href: "/linha-do-tempo", icone: GanttChartSquare, label: "Linha do tempo", modulo: "calendario", acao: "visualizar" },
+          { href: "/linha-do-tempo", icone: GanttChartSquare, label: "Linha do tempo", modulo: "calendario", acao: "visualizar", juntoCom: ["ordens", "visualizar"] },
           // Última posição dos técnicos: só a gestão (Equipes › Gerenciar)
           { href: "/mapa", icone: MapPinned, label: "Mapa", modulo: "equipes", acao: "gerenciar" },
           // Projetos / obras (O-1): a obra com etapas e OS geradas; módulo desligável e permissão própria
@@ -209,6 +211,9 @@ const FINANCEIRO: Secao[] = [
       // Relatórios (docs/financeiro/relatorios.md): a página única dos relatórios, como no Conta Azul. Entra quem entra no
       // financeiro; a página mostra só os relatórios que a pessoa pode abrir (o Custo de pessoal também, desde 16/12)
       { href: "/financeiro/relatorios", icone: BarChart3, label: "Relatórios", modulo: "financeiro" },
+      // Fechamento do mês: o arquivo do mês para o contador (notas, contas pagas e recebidas, extratos, comprovantes e
+      // DRE). A página exige ver o que o contador vê; o item segue o Fiscal, que o contador tem
+      { href: "/financeiro/fechamento", icone: FolderArchive, label: "Fechamento do mês", modulo: "financeiro", acao: "fiscal" },
       // Histórico (docs/financeiro/paridade-demais-telas.md, Parte 5)
       { href: "/financeiro/historico", icone: History, label: "Histórico", modulo: "financeiro", acao: "fluxoCaixa" },
       {
@@ -356,10 +361,11 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
   // quem tem todas as permissões, porque a empresa não tem o módulo (lib/modulos/catalogo).
   const { rotaDesligada, contador } = useModulos();
   const somenteLeitura = (usuario as any).somenteLeitura === true;
-  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer" | "exceto" | "foraDaLeitura">) => {
+  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer" | "juntoCom" | "exceto" | "foraDaLeitura">) => {
     const href = i.href.split("#")[0];
     if (rotaDesligada(href)) return false;
     if (i.foraDaLeitura && somenteLeitura) return false;
+    if (i.juntoCom && !pode(permissoes, i.juntoCom[0], i.juntoCom[1], role)) return false;
     if (i.exceto && pode(permissoes, i.exceto[0], i.exceto[1], role)) return false;
     if (i.qualquer) return i.qualquer.some(([mod, a]) => pode(permissoes, mod, a, role));
     const m = i.modulo ?? moduloDaRota(href);
@@ -674,6 +680,23 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
           >
             <Building2 className="w-[18px] h-[18px] shrink-0" />
             {!colapsada && <span className="truncate">Empresas (Frivo)</span>}
+          </LinkMenu>
+        )}
+        {/* Rotinas: a última rodada de cada rotina automática e o que falhou (só o dono do Frivo; a página recusa os demais) */}
+        {veAreaDeEmpresas(usuario) && (
+          <LinkMenu
+            href="/admin/rotinas"
+            title={colapsada ? "Rotinas (Frivo)" : undefined}
+            aria-current={pathname.startsWith("/admin/rotinas") ? "page" : undefined}
+            data-acao="rodape-rotinas"
+            className={cn(
+              "flex items-center rounded-lg text-sm transition-colors w-full",
+              colapsada ? "justify-center py-2" : "gap-3 pl-4 pr-3 py-2.5",
+              pathname.startsWith("/admin/rotinas") ? cn(ativoBg, "text-acento font-semibold") : "text-ink-muted hover:bg-surface-page hover:text-ink",
+            )}
+          >
+            <RefreshCw className="w-[18px] h-[18px] shrink-0" />
+            {!colapsada && <span className="truncate">Rotinas (Frivo)</span>}
           </LinkMenu>
         )}
         <LinkMenu

@@ -169,7 +169,7 @@ describe("prioridade 1: botão sensível só com permissão", () => {
   });
 
   it("a tela do pedido só abre para quem pode vê-lo", () => {
-    expect(ler(PEDIDO)).toContain('if (!podeVerPedido(u, pedido)) redirect("/sem-permissao");');
+    expect(ler(PEDIDO)).toContain('if (!podeVerPedido(u, acesso)) redirect("/sem-permissao");');
   });
 });
 
@@ -186,9 +186,9 @@ describe("prioridade 1: o servidor recusa de novo", () => {
     }
     for (const [arq, marca] of [
       [ROTA_PEDIDOS, 'pode(p, "compras", "gerenciar", u.role)'],
-      [ROTA_PEDIDO, "podeEditarPedido(u, pedido)"],
+      [ROTA_PEDIDO, "podeEditarPedido(u, await pedidoNoEscopo(u, pedido))"],
       [ROTA_ENVIAR, "podeEnviarPedido(u, pedido)"],
-      [ROTA_CANCELAR, "podeEditarPedido(u, pedido)"],
+      [ROTA_CANCELAR, "podeEditarPedido(u, await pedidoNoEscopo(u, pedido))"],
     ] as const) {
       const src = ler(arq);
       expect(src, arq).toContain(marca);

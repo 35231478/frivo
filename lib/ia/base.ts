@@ -7,7 +7,7 @@ import { z } from "zod";
 import { filtroOrdens } from "@/lib/escopo/proprios";
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { chaveDiaBR, chaveDiaCivil, horaBR } from "@/lib/fuso";
-import type { ModulosDesligados } from "@/lib/modulos/catalogo";
+import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulos/catalogo";
 
 export interface ContextoIA {
   empresaId: string;
@@ -39,7 +39,9 @@ export const ehTecnico = (ctx: Pick<ContextoIA, "role">) => ctx.role === "TECNIC
 
 export { hrefInterno, lista, listasDosResultados, type ItemListaIA, type ListaIA, type Unidade } from "@/lib/ia/lista";
 
-export const podeCtx = (ctx: ContextoIA, modulo: string, acao: Acao = "visualizar") => pode(ctx.permissoes, modulo, acao, ctx.role);
+/** A permissão da pessoa E o módulo ligado na empresa: com o módulo desligado, a resposta também não traz o dado dele */
+export const podeCtx = (ctx: ContextoIA, modulo: string, acao: Acao = "visualizar") =>
+  pode(ctx.permissoes, modulo, acao, ctx.role) && !permissaoDeModuloDesligado(ctx.desligados, modulo, acao);
 export const verFinanceiro = (ctx: ContextoIA) => podeCtx(ctx, "financeiro", "visualizar");
 
 /** COM-1: "Ver só os próprios" em OS — o assistente só conta e mostra as OS do escopo de quem pergunta */

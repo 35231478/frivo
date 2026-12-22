@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Check, ClipboardCheck, Loader2 } from "lucide-react";
-import type { FeitoIA, PropostaIA } from "@/lib/ia/proposta";
+import { abrirValido, type FeitoIA, type PropostaIA } from "@/lib/ia/proposta";
 
 /**
  * Frivo IA, Fase 5: o CARTÃO da proposta (nível 2). O chat preparou; aqui a pessoa confere e decide. Só o Confirmar
@@ -66,7 +66,8 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
       });
       const j = await res.json().catch(() => ({}));
       if (res.ok && j?.feito && typeof j.feito.texto === "string") {
-        aoMudar({ situacao: "feita", feito: { texto: j.feito.texto, ...(typeof j.feito.href === "string" && j.feito.href.startsWith("/") && { href: j.feito.href }) } });
+        const abrir = j.feito.abrir && typeof j.feito.abrir.rotulo === "string" && abrirValido(j.feito.abrir.url) ? { rotulo: j.feito.abrir.rotulo as string, url: j.feito.abrir.url as string } : null;
+        aoMudar({ situacao: "feita", feito: { texto: j.feito.texto, ...(typeof j.feito.href === "string" && j.feito.href.startsWith("/") && { href: j.feito.href }), ...(abrir && { abrir }) } });
         return;
       }
       const msg = typeof j?.erro === "string" ? j.erro : "Não foi possível gravar.";
@@ -99,6 +100,9 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
         <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-ok-texto" data-proposta-feita>
           <Check className="w-4 h-4 shrink-0" aria-hidden /><span data-feito-texto>{d.feito.texto}</span>
           {d.feito.href && <Link href={d.feito.href} onClick={aoAbrir} className="text-acento hover:underline" data-abrir-feito>Abrir</Link>}
+          {d.feito.abrir && abrirValido(d.feito.abrir.url) && (
+            <a href={d.feito.abrir.url} target="_blank" rel="noopener noreferrer" className="text-acento hover:underline" data-abrir-mensagem>{d.feito.abrir.rotulo}</a>
+          )}
         </p>
       ) : d?.situacao === "cancelada" ? (
         <p className="mt-3 text-ink-muted" data-proposta-cancelada>Cancelado. Nada foi gravado.</p>

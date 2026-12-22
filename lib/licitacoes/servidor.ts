@@ -107,6 +107,12 @@ export async function listarLicitacoes(empresaId: string, op: { encerradas?: boo
   return { licitacoes: await comProxima(empresaId, linhas) };
 }
 
+/** Um cartão (a ficha), com a próxima data; null fora da empresa */
+export async function buscarLicitacao(empresaId: string, id: string): Promise<LicitacaoLinha | null> {
+  const l = await prisma.licitacao.findFirst({ where: { id, empresaId }, select: SELECT_LINHA });
+  return l ? (await comProxima(empresaId, [l]))[0] : null;
+}
+
 /** As pessoas que podem ser responsáveis: ativas, da empresa */
 export async function pessoasDaEmpresa(empresaId: string): Promise<{ id: string; nome: string }[]> {
   return prisma.usuario.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } });
@@ -191,6 +197,10 @@ export async function reabrirLicitacao(empresaId: string, id: string, etapa: str
   const l = await daEmpresa(empresaId, id);
   if (!ehEncerrada(l.etapa)) throw new ErroLicitacao("Licitação não está encerrada.", 409);
   if (!ehAberta(etapa)) throw new ErroLicitacao("Etapa inválida.", 400, { etapa: "Escolha a etapa." });
+  // A ata já tem pedidos: reabrir deixaria o consumo sem licitação ganha
+  if (await prisma.licitacaoPedido.count({ where: { empresaId, licitacaoId: id } })) {
+    throw new ErroLicitacao("A ata já tem pedidos. Exclua os pedidos para reabrir.", 409);
+  }
   await prisma.licitacao.updateMany({
     where: { id, empresaId },
     data: { etapa, posicao: null, valorVencedor: null, vencedor: null, motivo: null, resultadoObs: null, encerradaEm: null },

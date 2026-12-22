@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { processarOcorrencias } from "@/lib/ocorrencias/avisos-server";
+import { responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * A34 — rotina diária das OCORRÊNCIAS (vercel.json, 1×/dia de manhã em Brasília): regrava as etapas, escalona, manda os
@@ -17,6 +18,5 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  const resumo = await processarOcorrencias();
-  return NextResponse.json({ ok: true, ...resumo });
+  return responderRotina("ocorrencias", () => processarOcorrencias());
 }

@@ -118,6 +118,10 @@ export interface CategoriaDre {
   linhaDre?: string | null;
   /** O rótulo do grupo na DRE, no lugar de "código nome" (o grupo das retenções, que não é do plano da empresa) */
   rotulo?: string;
+  /** DRE gerencial: o grupo próprio da DRE em que a categoria aparece (vazio = o grupo do plano) */
+  dreGrupoId?: string | null;
+  /** Só nos grupos próprios da DRE (lib/financeiro/grupos-dre › categoriasDosGruposDre): a posição na linha */
+  ordemDre?: number;
 }
 
 /** Os valores de cada coluna e o total no fim (12 meses e o ano, na DRE do ano), em reais (com o sinal: despesa negativa) */
@@ -137,6 +141,17 @@ export interface Dre {
   receitaBruta: ValoresDre;
   /** Quantos valores entraram (para a tela dizer "nenhum lançamento") */
   quantidade: number;
+}
+
+/** O id do grupo próprio da DRE entre as categorias (não colide com o id de uma categoria) */
+export const idGrupoDre = (id: string) => `dre-grupo:${id}`;
+
+/** Na linha: os grupos próprios da DRE primeiro, na ordem da empresa; depois os do plano, pelo código */
+function compararGruposDre(a: CategoriaDre, b: CategoriaDre): number {
+  const da = a.ordemDre !== undefined, db = b.ordemDre !== undefined;
+  if (da && db) return a.ordemDre! - b.ordemDre! || a.nome.localeCompare(b.nome, "pt-BR");
+  if (da !== db) return da ? -1 : 1;
+  return compararCodigo(a.codigo, b.codigo) || a.nome.localeCompare(b.nome, "pt-BR");
 }
 
 const reais = (centavos: number[]) => centavos.map((c) => Math.round(c) / 100);
@@ -174,8 +189,10 @@ export function montarDreColunas(p: {
     const col = p.coluna(m);
     if (col === null || !(col >= 0 && col < p.colunas)) continue;
     const cat = m.categoriaId ? porId.get(m.categoriaId) ?? null : null;
-    const grupo = cat?.grupoId ? porId.get(cat.grupoId) ?? null : null;
-    const secao = secaoDaCategoria(cat, grupo, m.tipo);
+    // DRE gerencial: a categoria num grupo próprio da DRE aparece nele, na linha dele
+    const grupoDre = cat?.dreGrupoId ? porId.get(idGrupoDre(cat.dreGrupoId)) ?? null : null;
+    const grupo = grupoDre && ehSecaoDre(grupoDre.linhaDre) ? grupoDre : cat?.grupoId ? porId.get(cat.grupoId) ?? null : null;
+    const secao = grupo === grupoDre && grupoDre ? (grupoDre.linhaDre as SecaoDre) : secaoDaCategoria(cat, grupo, m.tipo);
     const centavos = Math.round(Number(m.valor) * 100) * (m.tipo === "ENTRADA" ? 1 : -1);
     if (!arvore.has(secao)) arvore.set(secao, new Map());
     const grupos = arvore.get(secao)!;
@@ -193,7 +210,7 @@ export function montarDreColunas(p: {
   const somaCentavos = (listas: number[][]) => listas.reduce((t, l) => t.map((x, i) => x + l[i]), zeros());
   const secaoMontada = (secao: SecaoDre): { montada: SecaoDreMontada; centavos: number[] } => {
     const grupos = [...(arvore.get(secao)?.values() ?? [])]
-      .sort((a, b) => (!a.grupo ? 1 : !b.grupo ? -1 : compararCodigo(a.grupo.codigo, b.grupo.codigo) || a.grupo.nome.localeCompare(b.grupo.nome, "pt-BR")))
+      .sort((a, b) => (!a.grupo ? 1 : !b.grupo ? -1 : compararGruposDre(a.grupo, b.grupo)))
       .map((g, k) => {
         const cats = [...g.cats.values()]
           .sort((a, b) => (!a.cat ? 1 : !b.cat ? -1 : a.cat.nome.localeCompare(b.cat.nome, "pt-BR")));

@@ -90,7 +90,7 @@ async function saldoDeHoje(empresaId: string, escolhidas: ReadonlySet<string>, a
 }
 
 export const categoriasDaEmpresa = (empresaId: string, db: Db = prisma): Promise<CategoriaFinanceiraOpcao[]> =>
-  db.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true, tipo: true, grupo: true, grupoId: true, codigo: true, linhaDre: true }, orderBy: { nome: "asc" } });
+  db.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true, tipo: true, grupo: true, grupoId: true, codigo: true, linhaDre: true, dreGrupoId: true }, orderBy: { nome: "asc" } });
 
 /** Uma conta no previsto, com a conta bancária dela (o filtro de conta) */
 export type PrevistoComConta = LancamentoMensal & { contaBancariaId: string | null; conta: ContaDoValor };

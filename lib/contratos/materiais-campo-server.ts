@@ -10,6 +10,7 @@
  * viva entra; dentro da transação, os itens são trancados e conferidos de novo. Só o material conferido a partir de
  * quando o contrato passou a ter a opção (`materiais_campo_desde`) segue a opção: o de antes fica como sempre foi.
  */
+import { comEscopo } from "@/lib/escopo/proprios";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { proximoNumero } from "@/lib/numeracao-server";
@@ -163,8 +164,8 @@ export async function faturarMateriaisDaOs(p: { empresaId: string; usuarioId: st
 }
 
 /** O sino e o Painel de Pendências: quantos materiais de campo esperam a conferência na empresa (e a OS, se for uma) */
-export async function contarMateriaisAConferir(empresaId: string): Promise<{ materiaisConferir: number; materialConferirOsId: string | null }> {
-  const where = { conferirCampo: true, materialCampoId: { not: null }, ordemServico: { empresaId, status: { not: "CANCELADA" as const } } };
+export async function contarMateriaisAConferir(empresaId: string, escopo: Prisma.OrdemServicoWhereInput = {}): Promise<{ materiaisConferir: number; materialConferirOsId: string | null }> {
+  const where = { conferirCampo: true, materialCampoId: { not: null }, ordemServico: comEscopo({ empresaId, status: { not: "CANCELADA" as const } }, escopo) };
   const [quantidade, oss] = await Promise.all([
     prisma.osItemOrcamento.count({ where }),
     prisma.osItemOrcamento.findMany({ where, distinct: ["ordemServicoId"], select: { ordemServicoId: true }, take: 2 }),

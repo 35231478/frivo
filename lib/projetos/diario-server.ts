@@ -10,6 +10,7 @@ import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar
 import {
   dataBR, diaBR, diarioParaCliente, diferencasDaNota, montarDiario, MSG_DIA_FUTURO, notaVazia,
   type AtividadeDiario, type Clima, type DiaCliente, type DiaDiario, type NotaDia, type NotaDiarioInput,
+  MSG_NOTA_MUDOU, notaMudouNoMeio,
 } from "@/lib/projetos/diario";
 
 const MARGEM_MS = 36 * 3_600_000;
@@ -98,7 +99,10 @@ export async function anotarDia(empresaId: string, projetoId: string, d: NotaDia
   if (!obra.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO);
   if (d.dia > diaBR(agora)) throw new ErroProjeto("dia", MSG_DIA_FUTURO);
   return prisma.$transaction(async (tx) => {
+    // VO-46: trava a obra e o dia (duas pessoas salvando juntas) e recusa a tela que abriu outra versão
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`projeto-diario:${projetoId}:${d.dia}`}))`;
     const atual = await tx.projetoDiarioNota.findUnique({ where: { projetoId_dia: { projetoId, dia: diaDate(d.dia) } } });
+    if (notaMudouNoMeio(d.base, atual?.atualizadoEm)) throw new ErroProjeto(null, MSG_NOTA_MUDOU, 409);
     const antes = atual ? { dia: d.dia, clima: atual.clima as Clima | null, visitaCliente: atual.visitaCliente, observacao: atual.observacao } : null;
     const mudou = diferencasDaNota(antes, d);
     if (!mudou.length) return { mudou: false };

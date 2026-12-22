@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { reconciliarNotas } from "@/lib/nfse/webhook-server";
+import { responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * Reconciliação das NFS-e paradas (todas as empresas), chamada pelo cron (vercel.json). Reserva:
@@ -18,5 +19,5 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  return NextResponse.json({ ok: true, ...(await reconciliarNotas({}, new Date(), LIMITE)) });
+  return responderRotina("fiscal-reconciliar", () => reconciliarNotas({}, new Date(), LIMITE));
 }

@@ -5,9 +5,10 @@ import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { pedidoCompraEdicaoSchema } from "@/lib/validations";
 import { MSG_PEDIDO_MUDOU, mudancasPedido, pedidoEditavel, problemaDoRecebido, podeEditarPedido, podeVerPedido, type PedidoComparavel } from "@/lib/compras/pedido";
-import { carregarPedido, compradorValido, pedidoParaTela, registrarEventoPedido } from "@/lib/compras/pedido-server";
+import { carregarPedido, compradorValido, pedidoNoEscopo, pedidoParaTela, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { recalcularPedido } from "@/lib/compras/conciliacao-server";
 import { chaveDiaCivil, diaCivilDeChave } from "@/lib/fuso";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -17,12 +18,15 @@ const semPermissao = () => NextResponse.json({ erro: "Sem permissão para esta a
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const barrado = bloqueioPainelTecnico(session);
+  if (barrado) return barrado;
   const { id } = await params;
   const u = session.user!;
   const pedido = await carregarPedido(id, u.empresaId);
   if (!pedido) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-  if (!podeVerPedido(u, pedido)) return semPermissao();
-  return NextResponse.json(pedidoParaTela(pedido, u));
+  const acesso = await pedidoNoEscopo(u, pedido);
+  if (!podeVerPedido(u, acesso)) return semPermissao();
+  return NextResponse.json(pedidoParaTela(pedido, u, acesso));
 }
 
 /**
@@ -33,13 +37,15 @@ export async function GET(_: NextRequest, { params }: Params) {
 export async function PUT(req: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const barrado = bloqueioPainelTecnico(session);
+  if (barrado) return barrado;
   const { id } = await params;
   const u = session.user!;
   const empresaId = u.empresaId;
 
   const pedido = await carregarPedido(id, empresaId);
   if (!pedido) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-  if (!podeEditarPedido(u, pedido)) return semPermissao();
+  if (!podeEditarPedido(u, await pedidoNoEscopo(u, pedido))) return semPermissao();
   const semModulo = await exigirModuloNaApi(empresaId, "compras");
   if (semModulo) return semModulo;
   if (!pedidoEditavel(pedido.status)) {
