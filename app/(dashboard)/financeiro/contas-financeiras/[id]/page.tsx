@@ -16,6 +16,8 @@ import { saldoDoBancoDaConta } from "@/lib/financeiro/conciliacao-saldo-server";
 import { AbaPendentes } from "@/components/financeiro/conciliacao/aba-pendentes";
 import { JanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
 import { ROTULO_TIPO, ehTipoConta } from "@/lib/financeiro/contas-financeiras";
+import { faturasDaConta } from "@/lib/financeiro/fatura-cartao-server";
+import { FaturasCartao } from "@/components/financeiro/faturas-cartao";
 
 export const metadata: Metadata = { title: "Conta financeira" };
 
@@ -66,12 +68,18 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
     ? await Promise.all([conciliacaoDaConta(empresaId, id, dias), saldoDoBancoDaConta(empresaId, id, dias, agora)])
     : [null, null];
   const preferencias = tela?.preferencias ?? { exata: true, aproximada: true };
-  const aba = sp.aba === "movimentacoes" || sp.aba === "pendentes" ? sp.aba : resumoConc ? "pendentes" : "movimentacoes";
+  // C6: o cartão de crédito tem a aba Faturas (e abre nela)
+  const cartao = conta.tipo === "CARTAO_CREDITO";
+  const abasValidas = cartao ? ["faturas", "pendentes", "movimentacoes"] : ["pendentes", "movimentacoes"];
+  const aba = sp.aba && abasValidas.includes(sp.aba) ? sp.aba : cartao ? "faturas" : resumoConc ? "pendentes" : "movimentacoes";
+  const fat = cartao && aba === "faturas" ? await faturasDaConta(empresaId, id, agora) : null;
   const hrefAba = (a: string) => {
     const q = new URLSearchParams(Object.entries(sp).filter(([k, v]) => v != null && !["aba", "pagina", "importar"].includes(k)) as [string, string][]);
     q.set("aba", a);
+    if (a !== "faturas") q.delete("fatura");
     return `/financeiro/contas-financeiras/${encodeURIComponent(id)}?${q}`;
   };
+  const hrefFatura = (mes: string) => `/financeiro/contas-financeiras/${encodeURIComponent(id)}?aba=faturas&fatura=${mes}`;
   const quando = resumoConc?.ultimaImportacao
     ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
       .format(resumoConc.ultimaImportacao).replace(", ", " às ").replace(/(\d{2}):(\d{2})$/, "$1h$2")
@@ -88,10 +96,19 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
         conciliacao={resumoConc && quando ? { ultimaImportacao: quando, ultimoLancamento: diaBr(resumoConc.ultimoLancamento), valorPendente: tela?.resumo.valorPendente ?? 0, saldoBanco: saldoBanco?.ultimo ?? null } : null}
       />
       <AbasLink rotulo="Detalhe da conta" active={aba} tabs={[
+        ...(cartao ? [{ id: "faturas", label: "Faturas", href: hrefAba("faturas") }] : []),
         { id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes") },
         { id: "movimentacoes", label: "Movimentações", href: hrefAba("movimentacoes") },
       ]} />
-      {aba === "pendentes" ? (
+      {aba === "faturas" ? (
+        <FaturasCartao
+          faturas={fat?.ok ? fat.faturas : null}
+          aviso={fat && !fat.ok ? fat.erro : null}
+          mes={typeof sp.fatura === "string" && /^\d{4}-\d{2}$/.test(sp.fatura) ? sp.fatura : null}
+          hrefFatura={hrefFatura}
+          hrefEditar={`/financeiro/contas-financeiras/${encodeURIComponent(id)}/editar`}
+        />
+      ) : aba === "pendentes" ? (
         <AbaPendentes
           conta={{ id, nome: conta.nome, ativo: conta.ativo }}
           pares={tela?.pares ?? []}

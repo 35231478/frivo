@@ -818,6 +818,66 @@ const motivosPausa: RegrasCadastro = {
   antesDeListar: async (empresaId) => { const { motivosDaEmpresa } = await import("@/lib/pausas/servidor"); await motivosDaEmpresa(empresaId); },
 };
 
+/* ───────── NF-e de produto (PR1): naturezas de operação e regras fiscais ───────── */
+const msgNatureza = (n: { nome: string; ativo: boolean }) =>
+  `Já existe a natureza “${n.nome}”${n.ativo ? "" : " (inativa: reative em vez de cadastrar de novo)"}.`;
+async function naturezaComNome(empresaId: string, nome: unknown, exceto?: string) {
+  if (typeof nome !== "string") return null;
+  return prisma.naturezaOperacao.findFirst({
+    where: { empresaId, nome: { equals: nome.trim(), mode: "insensitive" }, ...(exceto ? { NOT: { id: exceto } } : {}) },
+    select: { nome: true, ativo: true },
+  });
+}
+const naturezasOperacao: RegrasCadastro = {
+  antesDeListar: async (empresaId) => { const { garantirNaturezas } = await import("@/lib/nfe/fiscal-produto-server"); await garantirNaturezas(empresaId); },
+  async criar(dados, ator) {
+    const dup = await naturezaComNome(ator.empresaId, dados.nome);
+    if (dup) return falha(409, msgNatureza(dup), "nome");
+    const item = await prisma.naturezaOperacao.create({ data: { ...(dados as any), empresaId: ator.empresaId, ativo: true } });
+    return { ok: true, item };
+  },
+  async editar(existente, dados, ator) {
+    if ("nome" in dados) { const dup = await naturezaComNome(ator.empresaId, dados.nome, existente.id as string); if (dup) return falha(409, msgNatureza(dup), "nome"); }
+    return { ok: true, item: await prisma.naturezaOperacao.update({ where: { id: existente.id as string }, data: dados as any }) };
+  },
+};
+
+/**
+ * Regra fiscal: natureza e produto da empresa (escolha nova, ativa); produto OU NCM (os dois juntos não: o produto já
+ * tem NCM); CSOSN 101 pede a alíquota do crédito, e fora do 101 a alíquota não fica gravada.
+ */
+async function conferirRegraFiscal(d: Record<string, unknown>, empresaId: string, existente?: Record<string, unknown>): Promise<{ erro: string; campo: string } | null> {
+  const depois = { ...(existente ?? {}), ...d };
+  if (depois.produtoId && depois.ncm) return { erro: "Escolha um produto ou um NCM, não os dois: o produto já tem NCM.", campo: d.ncm ? "ncm" : "produtoId" };
+  if (depois.csosn === "101" && (depois.aliquotaCreditoSn == null || Number(depois.aliquotaCreditoSn) <= 0))
+    return { erro: "No CSOSN 101, informe a alíquota do crédito de ICMS.", campo: "aliquotaCreditoSn" };
+  try {
+    if ("naturezaId" in d) await validarRefEmpresa("naturezaOperacao", d.naturezaId as string | null, empresaId, "Natureza de operação", { novoAtivo: true, manter: [existente?.naturezaId as string | null] });
+  } catch (e) { if (e instanceof ErroRefEmpresa) return { erro: e.message, campo: "naturezaId" }; throw e; }
+  try {
+    if ("produtoId" in d) await validarRefEmpresa("produto", d.produtoId as string | null, empresaId, "Produto", { novoAtivo: true, manter: [existente?.produtoId as string | null] });
+  } catch (e) { if (e instanceof ErroRefEmpresa) return { erro: e.message, campo: "produtoId" }; throw e; }
+  return null;
+}
+const INCLUIR_REGRA = CADASTROS["regras-fiscais"].incluir as any;
+const regrasFiscais: RegrasCadastro = {
+  async criar(dados, ator) {
+    const erro = await conferirRegraFiscal(dados, ator.empresaId);
+    if (erro) return falha(400, erro.erro, erro.campo);
+    const data = { ...dados, aliquotaCreditoSn: dados.csosn === "101" ? dados.aliquotaCreditoSn : null };
+    const item = await prisma.regraFiscalProduto.create({ data: { ...(data as any), empresaId: ator.empresaId, ativo: true }, include: INCLUIR_REGRA });
+    return { ok: true, item };
+  },
+  async editar(existente, dados, ator) {
+    const erro = await conferirRegraFiscal(dados, ator.empresaId, existente);
+    if (erro) return falha(400, erro.erro, erro.campo);
+    const csosn = (dados.csosn ?? existente.csosn) as string;
+    const data = csosn === "101" ? dados : { ...dados, aliquotaCreditoSn: null };
+    const item = await prisma.regraFiscalProduto.update({ where: { id: existente.id as string }, data: data as any, include: INCLUIR_REGRA });
+    return { ok: true, item };
+  },
+};
+
 /* ───────── Portal rodada 2 (B+C): tipos de problema e motivos de urgência ───────── */
 /** O tipo de OS sugerido é da empresa; escolha NOVA precisa estar ativa (manter o atual, mesmo inativo, é aceito) */
 const tiposProblema: RegrasCadastro = {
@@ -892,6 +952,8 @@ export const REGRAS: Partial<Record<EntidadeCadastro, RegrasCadastro>> = {
   "os-marcadores": nomeUnico("osMarcador", "um marcador"),
   "classificacoes-atividade": nomeUnico("classificacaoAtividade", "uma classificação"),
   "motivos-pausa": motivosPausa,
+  "naturezas-operacao": naturezasOperacao,
+  "regras-fiscais": regrasFiscais,
   "tipos-problema": tiposProblema,
   "tipos-os": tiposOs,
   "motivos-urgencia": motivosUrgencia,
