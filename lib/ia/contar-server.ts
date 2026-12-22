@@ -53,7 +53,7 @@ export async function contarComIA(fala: string, c: ContextoContar, opts: { clien
   // nada sobrou para o modelo (todo item já tratado pela regra): não chama
   if (!/"itens":\[\{/.test(entrada)) return { resultado: regra, uso: null, erro: null };
   try {
-    const r = await pedirTextoIA({ instrucoes: INSTRUCOES_CONTAR, texto: entrada, cliente: opts.cliente, maxTokens: 2000, recusa: "A IA não conseguiu ler o relato." });
+    const r = await pedirTextoIA({ instrucoes: INSTRUCOES_CONTAR, texto: entrada, cliente: opts.cliente, maxTokens: 2000, recusa: "Não foi possível ler o relato." });
     return { resultado: validarDoModelo(lerSaidaModelo(r.resposta), fala, c, regra), uso: r, erro: null };
   } catch (e) {
     // o modelo falhou: fica a regra (o técnico confere do mesmo jeito)
