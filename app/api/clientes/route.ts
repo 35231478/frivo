@@ -11,6 +11,8 @@ import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { validarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
 import { clienteSchema } from "@/lib/validations";
+import { avisoDoPerfil, podePerfilFornecedor } from "@/lib/clientes/perfis";
+import { aplicarPerfilFornecedor } from "@/lib/clientes/perfis-server";
 import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zod";
 import { comCodigoIbge } from "@/lib/municipios/municipios-server";
 import { z } from "zod";
@@ -105,7 +107,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
 
   const empresaId = session.user!.empresaId;
-  const body = await req.json();
+  const bruto = await req.json();
+  // Frente F, item 5: o perfil Fornecedor não é coluna do cliente (é o fornecedor ligado): sai do corpo antes do schema
+  const { perfilFornecedor, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
+  if (perfilFornecedor === true && !podePerfilFornecedor((m, a) => pode(session.user!.permissoes, m, a, session.user!.role)))
+    return NextResponse.json({ erro: "Sem permissão para o perfil Fornecedor (Financeiro › Fluxo de caixa ou Configurações)." }, { status: 403 });
   const parsed = clienteComUnidadesSchema.safeParse(body);
 
   if (!parsed.success) {
@@ -188,5 +194,7 @@ export async function POST(req: NextRequest) {
 
   // Histórico do cadastro (como no Field): "Cliente criado por ..."
   await registrarAlteracaoClienteFora(cliente.id, "CRIADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, null, cliente);
-  return NextResponse.json(cliente, { status: 201 });
+  // Frente F, item 5: perfil Fornecedor marcado = liga ao fornecedor de mesmo CPF/CNPJ (sem criar repetido) ou cria
+  const perfil = perfilFornecedor === true ? await aplicarPerfilFornecedor(empresaId, cliente, true) : null;
+  return NextResponse.json({ ...cliente, ...(perfil ? { perfilFornecedor: perfil, avisoPerfil: avisoDoPerfil(perfil) } : {}) }, { status: 201 });
 }

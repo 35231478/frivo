@@ -9,6 +9,8 @@ import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { clienteContextoSchema, clienteSchema, dadosParciais } from "@/lib/validations";
+import { avisoDoPerfil, podePerfilFornecedor } from "@/lib/clientes/perfis";
+import { aplicarPerfilFornecedor } from "@/lib/clientes/perfis-server";
 import { contatoSeguro } from "@/lib/contato-cliente";
 import { definirAtivoCliente } from "@/lib/acoes-massa/regras";
 import { clienteComMesmoDocumento, erroDocumentoCliente, mesmoDocumento } from "@/lib/clientes/documento-server";
@@ -43,6 +45,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       anexos: { select: { id: true, nome: true, tipo: true, tamanho: true, criadoEm: true }, orderBy: { criadoEm: "desc" } },
       contatosCliente: { where: { ativo: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }] },
       _count: { select: { contratos: true } },
+      fornecedor: { select: { id: true, nome: true } },
     },
   });
   if (!cliente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
@@ -62,11 +65,16 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   const bruto = await req.json();
   // PJ4.2 (decisão 12): "Atualizar também o local Principal?" — só com o "sim" (a tela pergunta)
-  const { atualizarLocalPrincipal, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
+  // Frente F, item 5: o perfil Fornecedor (o fornecedor ligado) vem à parte; sem o campo, fica como está
+  const { atualizarLocalPrincipal, perfilFornecedor, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
   const parsed = clienteSchema.safeParse(body);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
+  const ligadoAntes = !!(await prisma.fornecedor.findFirst({ where: { empresaId, clienteId: id }, select: { id: true } }));
+  const mudaPerfil = typeof perfilFornecedor === "boolean" && perfilFornecedor !== ligadoAntes;
+  if (mudaPerfil && !podePerfilFornecedor((m, a) => pode(session.user!.permissoes, m, a, session.user!.role)))
+    return NextResponse.json({ erro: "Sem permissão para o perfil Fornecedor (Financeiro › Fluxo de caixa ou Configurações)." }, { status: 403 });
 
   // Inativar pela edição completa exige "excluir", como no DELETE e no PATCH.
   if (existente.ativo && parsed.data.ativo === false
@@ -121,7 +129,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Histórico do cadastro (como no Field): quem mudou o quê, de e para (só se algum campo do histórico mudou)
   const quem = { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name };
   await registrarAlteracaoClienteFora(id, existente.ativo && !atualizado.ativo ? "ARQUIVADO" : !existente.ativo && atualizado.ativo ? "DESARQUIVADO" : "ATUALIZADO", quem, existente, atualizado);
-  return NextResponse.json(atualizado);
+  const perfil = mudaPerfil ? await aplicarPerfilFornecedor(empresaId, atualizado, perfilFornecedor as boolean) : null;
+  return NextResponse.json({ ...atualizado, ...(perfil ? { perfilFornecedor: perfil, avisoPerfil: avisoDoPerfil(perfil) } : {}) });
 }
 
 // PATCH { telefone?, celular?, email? }: edição no contexto (parcial). PATCH { ativo }: como sempre —

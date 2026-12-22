@@ -5,6 +5,7 @@ import { Pencil, Eye } from "lucide-react";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { VisualizacaoRapidaCliente } from "@/components/clientes/visualizacao-rapida";
+import { ExcluirCliente } from "@/components/clientes/excluir-cliente";
 import { cn } from "@/lib/utils";
 import { ALVO_TOQUE, ENTRE_ALVOS } from "@/lib/listas/alvo-toque";
 import { TEXTO_INATIVAR_CLIENTE, TEXTO_REATIVAR_CLIENTE } from "@/lib/clientes/cabecalho";
@@ -23,8 +24,11 @@ import { TEXTO_INATIVAR_CLIENTE, TEXTO_REATIVAR_CLIENTE } from "@/lib/clientes/c
  * - excluir → "Inativar" (reversível; DELETE /api/clientes/[id] só marca como inativo; volta pelo filtro Inativos);
  * - editar  → "Reativar" no cliente inativo (PATCH { ativo: true }), a mesma regra da ficha.
  * Recusado pelo servidor, a lista fica como está e o motivo aparece no modal.
+ *
+ * Frente F, item 5: "Excluir" (a lixeira, depois do Inativar) só no cadastro SEM nenhum histórico (`excluivel`, que a
+ * lista calcula em lib/clientes/exclusao-server) e só para quem tem Clientes › Excluir; com histórico, só Inativar.
  */
-export function ClienteAcoes({ id, nome, ativo = true }: { id: string; nome?: string; ativo?: boolean }) {
+export function ClienteAcoes({ id, nome, ativo = true, excluivel = false }: { id: string; nome?: string; ativo?: boolean; excluivel?: boolean }) {
   const { pode } = usePermissoes();
   const podeEditar = pode("clientes", "editar");
   // O lápis vai direto para a edição; sem permissão de editar, o olho abre a ficha em consulta
@@ -41,6 +45,7 @@ export function ClienteAcoes({ id, nome, ativo = true }: { id: string; nome?: st
       </Link>
       <InativarRegistro url={`/api/clientes/${id}`} modulo="clientes" acaoReativar="editar" ativo={ativo} nome={nome ?? ""} entidade="cliente" comMotivo={false}
         textoInativar={TEXTO_INATIVAR_CLIENTE} textoReativar={TEXTO_REATIVAR_CLIENTE} />
+      {excluivel && pode("clientes", "excluir") && <ExcluirCliente id={id} nome={alvo} className={btn} />}
     </span>
   );
 }

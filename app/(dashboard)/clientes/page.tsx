@@ -19,6 +19,8 @@ import { ehOrdemDeVisita, ordenarPorVisita, SEM_VISITAS } from "@/lib/clientes/v
 import { ordenarPorNomeExibido } from "@/lib/clientes/nome-exibido";
 
 import { ClienteAcoes } from "@/components/clientes/cliente-acoes";
+import { clientesExcluiveis } from "@/lib/clientes/exclusao-server";
+import { selosDePerfil } from "@/lib/clientes/perfis";
 import { CopiarDocumento } from "@/components/clientes/copiar-documento";
 import { telefoneDaLista, type TelefoneDaLista } from "@/lib/clientes/lista";
 import { hrefOsDoCliente } from "@/lib/navegacao/links-os";
@@ -38,7 +40,7 @@ export default async function ClientesPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const { busca = "", status = "", segmento = "", inativos = "", inadimplentes = "", etiqueta = "" } = sp;
+  const { busca = "", status = "", segmento = "", inativos = "", inadimplentes = "", etiqueta = "", perfil = "" } = sp;
   const session = await exigirSessao();
   const empresaId = session.user.empresaId;
   const podeCriar = pode(session.user.permissoes, "clientes", "criar", session.user.role);
@@ -50,7 +52,8 @@ export default async function ClientesPage({
 
   // "Só inadimplentes" (e o status financeiro dos links antigos) filtra no banco: a lista não lê todos os clientes
   // para calcular um por um. "Mostrar inativos" mostra só os inativos.
-  const { where } = whereClientes(empresaId, { busca, status, segmento, inativos, inadimplentes, etiqueta });
+  const { where } = whereClientes(empresaId, { busca, status, segmento, inativos, inadimplentes, etiqueta, perfil });
+  const podeExcluir = pode(session.user.permissoes, "clientes", "excluir", session.user.role);
 
   const incluir = {
     // COM-1.1: com "Ver só os próprios", a contagem de OS é só a das OS da pessoa (nada que revele o volume dos outros)
@@ -58,6 +61,8 @@ export default async function ClientesPage({
     _count: { select: { unidades: { where: { ativo: true } }, ordensServico: { where: filtroOrdens(session.user) }, contratos: { where: { status: "ATIVO" } } } },
     // O contato principal (ou o primeiro ativo): o telefone da coluna "Telefone"
     contatosCliente: { where: { ativo: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }], take: 1, select: { nome: true, telefone: true, whatsapp: true } },
+    // Frente F, item 5: o perfil Fornecedor (o fornecedor ligado) para o selo da linha
+    fornecedor: { select: { id: true } },
   } satisfies Prisma.ClienteInclude;
 
   const [total, etiquetas] = await Promise.all([prisma.cliente.count({ where }), etiquetasEmUso(empresaId)]);
@@ -94,6 +99,8 @@ export default async function ClientesPage({
   // Satisfação = média das notas do aceite das OS de cada cliente (lib/clientes/satisfacao), só da página
   // PJ4.2 (decisão 14): com "Ver só os próprios" em OS, só as OS da pessoa
   const satisfacao = await satisfacaoDosClientes(empresaId, clientes.map((c) => c.id), session.user);
+  // Frente F, item 5: "Excluir" só no cadastro sem nenhum histórico (só calcula para quem pode excluir)
+  const excluiveis = podeExcluir ? await clientesExcluiveis(empresaId, clientes.map((c) => c.id)) : new Set<string>();
 
 
   return (
@@ -109,7 +116,7 @@ export default async function ClientesPage({
             {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
             <LimparBuscaUrl />
             {/* CLI-10: sem cliente nenhum (nem busca, nem filtro), o próximo passo fica ali mesmo */}
-            {podeCriar && !busca && !segmento && !status && !inativos && !inadimplentes && !etiqueta && (
+            {podeCriar && !busca && !segmento && !status && !inativos && !inadimplentes && !etiqueta && !perfil && (
               <Link href="/clientes/novo" data-vazio-novo-cliente className="mt-2 inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
                 <Plus className="w-4 h-4" aria-hidden /> Novo cliente
               </Link>
@@ -134,9 +141,10 @@ export default async function ClientesPage({
                       {c._count.unidades} {c._count.unidades === 1 ? "local" : "locais"} · <Link href={hrefOsDoCliente(c.id)} className="hover:text-primary-600 hover:underline" data-os-cliente>{c._count.ordensServico} OS</Link>
                     </span>
                     {!c.ativo && <span className="font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>}
+                    <SelosPerfil cliente={c} />
                   </div>
                 </div>
-                <ClienteAcoes id={c.id} nome={c.nomeFantasia ?? c.nome} ativo={c.ativo} />
+                <ClienteAcoes id={c.id} nome={c.nomeFantasia ?? c.nome} ativo={c.ativo} excluivel={excluiveis.has(c.id)} />
               </li>
             );
           })}
@@ -158,7 +166,7 @@ export default async function ClientesPage({
             { id: "etiquetas", titulo: "Etiquetas", largura: 180, classe: "truncate", oculta: true },
             { id: "unidades", titulo: "Locais", largura: 96, alinhar: "centro", ordenar: "unidades", oculta: true },
             { id: "os", titulo: "OS", largura: 60, alinhar: "centro", ordenar: "os", oculta: true },
-            { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 112, alinhar: "direita", classe: "py-0.5" },
+            { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 152, alinhar: "direita", classe: "py-0.5" },
           ]}
           linhas={clientes.map((c) => {
             const nome = c.nomeFantasia ?? c.nome;
@@ -174,6 +182,7 @@ export default async function ClientesPage({
                     <Link href={`/clientes/${c.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{nome}</Link>
                     {!c.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
                     {inadimplente(c.id) && <SeloInadimplente />}
+                    <SelosPerfil cliente={c} />
                     {c._count.contratos > 0 && (
                       <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-ok-claro text-ok-texto px-2 py-0.5 rounded-full whitespace-nowrap" title="Tem contrato ativo">
                         <FileCheck className="w-2.5 h-2.5" aria-hidden /> Contrato
@@ -192,7 +201,7 @@ export default async function ClientesPage({
                 unidades: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{c._count.unidades}</span>,
                 // O número abre as OS do cliente (a lista de OS já filtrada)
                 os: <Link href={hrefOsDoCliente(c.id)} className={cn(PLANILHA.apagado, "tabular-nums hover:text-primary-600 hover:underline")} title={`Ver as OS de ${nome}`} data-os-cliente>{c._count.ordensServico}</Link>,
-                acoes: <ClienteAcoes id={c.id} nome={nome} ativo={c.ativo} />,
+                acoes: <ClienteAcoes id={c.id} nome={nome} ativo={c.ativo} excluivel={excluiveis.has(c.id)} />,
               },
             };
           })}
@@ -214,6 +223,17 @@ export default async function ClientesPage({
 /** O dia da visita (dd/mm/aaaa); sem visita, "-" como no Field */
 function DiaDaVisita({ dia }: { dia: Date | null }) {
   return dia ? <span className={cn(PLANILHA.apagado, "tabular-nums")}>{formatarData(dia)}</span> : <span className="text-ink-subtle">-</span>;
+}
+
+/** Frente F, item 5: os perfis além de Cliente (Fornecedor, Transportadora), ao lado do nome */
+function SelosPerfil({ cliente }: { cliente: Parameters<typeof selosDePerfil>[0] }) {
+  return (
+    <>
+      {selosDePerfil(cliente).map((p) => (
+        <span key={p} className="text-[10px] font-bold bg-primary-50 text-primary-700 px-2 py-0.5 rounded-full whitespace-nowrap" data-selo-perfil={p}>{p}</span>
+      ))}
+    </>
+  );
 }
 
 /** O status financeiro na lista é só o aviso: aparece quando há parcela vencida em aberto */

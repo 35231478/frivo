@@ -21,6 +21,8 @@ export async function carregarFichaCliente(id: string, empresaId: string, quem?:
       anexos: { select: { id: true, nome: true, tipo: true, tamanho: true, criadoEm: true }, orderBy: { criadoEm: "desc" } },
       contatosCliente: { where: { ativo: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }] },
       _count: { select: { contratos: { where: { status: "ATIVO" } } } },
+      // Frente F, item 5: o perfil Fornecedor (o fornecedor ligado)
+      fornecedor: { select: { id: true, nome: true } },
     },
   });
   if (!cliente) return null;
