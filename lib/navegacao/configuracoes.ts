@@ -1,4 +1,4 @@
-import { AlertTriangle, Bookmark, Bot, PauseCircle, Receipt, Shapes, Smartphone } from "lucide-react";
+import { AlertTriangle, Bookmark, Bot, PackageCheck, PauseCircle, Receipt, Shapes, Smartphone } from "lucide-react";
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import { ANCORA_IBSCBS } from "@/lib/nfse/ibscbs";
 import {
@@ -196,6 +196,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "cobrancas", href: "/configuracoes", modulo: "configuracoes", icone: BadgePercent, label: "Configurar cobranças", dica: "Multa e juros padrão do boleto e do Pix", termos: ["multa", "juros", "atraso", "boleto", "Pix", "encargos", "cobrança"] },
           { id: "banco-inter", href: "/configuracoes/integracoes/inter", icone: Landmark, label: "Integrações bancárias", dica: "Os bancos que emitem boleto com Pix e dão baixa sozinhos.", termos: ["boleto", "Pix", "banco", "Inter", "certificado"] },
           { id: "dados-fiscais", href: "/configuracoes/dados-fiscais", modulo: "financeiro", acao: "fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", dica: "Emitente de NFS-e: regime, município e certificado A1", termos: ["NFS-e", "nota fiscal", "certificado", "regime", "ISS por município", "inscrição municipal"] },
+          // NF-e de produto (PR1): naturezas de operação e regras fiscais de saída (Financeiro › Fiscal)
+          { id: "nfe-produto", href: "/configuracoes/nfe-produto", modulo: "financeiro", acao: "fiscal", icone: PackageCheck, label: "NF-e de produto", dica: "Naturezas de operação e regras fiscais da nota de venda de produto", termos: ["NF-e", "nota de produto", "NCM", "CFOP", "CSOSN", "natureza de operação", "regra fiscal", "devolução", "remessa"] },
           // Cobrança C2: a régua de cobrança automática (lembretes por e-mail antes e depois do vencimento)
           { id: "regua-cobranca", href: "/configuracoes", modulo: "configuracoes", icone: BellRing, label: "Régua de cobrança", dica: "Lembretes automáticos antes e depois do vencimento", termos: ["lembrete", "cobrança", "atraso", "vencimento", "inadimplente", "e-mail", "Avisa"] },
           { id: "despesas-reembolso", href: "/configuracoes", modulo: "financeiro", acao: "fluxoCaixa", icone: Receipt, label: "Despesas de campo e reembolso", dica: "Limites por categoria, OS e foto obrigatórias e quando o colaborador é reembolsado", termos: ["reembolso", "despesa", "limite"] },

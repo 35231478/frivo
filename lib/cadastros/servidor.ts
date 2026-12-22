@@ -209,6 +209,11 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
       const os = await prisma.osMarcadorVinculo.count({ where: { empresaId, marcadorId: id } });
       return [{ rotulo: pl(os, "OS", "OS"), total: os }];
     }
+    // NF-e de produto (PR1): as regras fiscais que valem só nesta natureza
+    case "naturezas-operacao": {
+      const n = await prisma.regraFiscalProduto.count({ where: { empresaId, naturezaId: id, ativo: true } });
+      return [{ rotulo: pl(n, "regra fiscal ativa", "regras fiscais ativas"), total: n }];
+    }
     case "classificacoes-atividade": {
       const ativ = await prisma.atividadeOs.count({ where: { empresaId, classificacaoId: id } });
       return [{ rotulo: pl(ativ, "atividade de OS", "atividades de OS"), total: ativ }];
