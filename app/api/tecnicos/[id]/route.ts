@@ -9,6 +9,7 @@ import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib
 import { tecnicoSchema } from "@/lib/validations";
 import { Prisma } from "@prisma/client";
 import { jornadaDoCorpo } from "@/lib/colaborador/jornada";
+import { encerrarConvitesAbertos } from "@/lib/acesso/convite-acesso";
 import { PAPEL_LOGIN_DO_APP, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
 import { conferirPerfilNaFicha, conferirTrocaEmailDoLogin, gravarPerfilNoLogin } from "@/lib/colaborador/perfil-do-login";
 import { MSG_EMAIL_COM_LOGIN, MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo, gravarFuncao } from "@/lib/colaborador/funcao";
@@ -160,8 +161,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
       // mexe nos papéis da pessoa.
     },
   });
+  // O convite que foi ao e-mail antigo deixa de valer (o reenvio vai ao novo).
   // Renomeia o login junto (evita um login órfão no e-mail velho); a unicidade já foi conferida acima
-  if (login) await prisma.usuario.update({ where: { id: login.id, role: PAPEL_LOGIN_DO_APP }, data: { email: emailNovo } });
+  if (login) await prisma.usuario.update({ where: { id: login.id, role: PAPEL_LOGIN_DO_APP }, data: { email: emailNovo } }).then(() => encerrarConvitesAbertos(login.id, "CANCELADO"));
   await gravarPerfilNoLogin(empresaId, perfil.login);
   // Avisos (gravou mesmo assim): e-mail repetido entre colaboradores, login de painel que não mudou
   const todosAvisos = [...troca.avisos, ...perfil.avisos];
@@ -288,7 +290,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       },
       select: { id: true, nome: true, telefone: true, crea: true, formacao: true, email: true, rnp: true, registroUf: true, tipo: true, ativo: true },
     });
-    if (loginEmail) await prisma.usuario.update({ where: { id: loginEmail.id, role: PAPEL_LOGIN_DO_APP }, data: { email: email! } });
+    if (loginEmail) await prisma.usuario.update({ where: { id: loginEmail.id, role: PAPEL_LOGIN_DO_APP }, data: { email: email! } }).then(() => encerrarConvitesAbertos(loginEmail.id, "CANCELADO"));
     return NextResponse.json(trocaEmail?.avisos.length ? { ...t, avisos: trocaEmail.avisos } : t);
   }
 
