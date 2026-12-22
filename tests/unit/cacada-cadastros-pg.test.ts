@@ -110,6 +110,11 @@ describe.skipIf(!URL_PG)("Caçada dos cadastros (PostgreSQL real)", () => {
     expect(await exportar("colaboradores", novo.j.id)).toMatch(/;Ativo\s*$/);
   });
 
+  it("importação: 0.369 é decimal; 1.500 e 1.500,00 são mil e quinhentos", async () => {
+    const { numero } = await import("@/lib/importacao/motor");
+    expect(["0.369", "1.500", "1.500,00", "12,5", "1234.56"].map(numero)).toEqual([0.369, 1500, 1500, 12.5, 1234.56]);
+  });
+
   it("texto longo demais é recusado em local, equipe, veículo e equipamento; “45.000” km são 45 mil", async () => {
     const L = "x".repeat(3000);
     const cliente = await prisma.cliente.findFirst({ where: { empresaId: "e1" } });
