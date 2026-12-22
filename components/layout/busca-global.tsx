@@ -91,7 +91,7 @@ export function BuscaGlobal() {
       {/* Celular: só a lupa; o campo abre por cima do topo */}
       <button
         type="button" onClick={() => { setNoCelular(true); setAberto(true); }}
-        className="md:hidden p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt transition-colors"
+        className="md:hidden p-2 touch-target inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt transition-colors"
         aria-label="Pesquisar" title="Pesquisar" data-busca-global-lupa
       >
         <Search className="w-5 h-5" />
