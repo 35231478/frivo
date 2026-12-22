@@ -82,7 +82,7 @@ const gravacoes = () => chamadas.filter((c) => c.metodo !== "GET" && !c.url.star
 const gaveta = () => $$('[role="dialog"]').filter((d) => !d.hasAttribute("data-confirmacao")).at(-1) ?? null;
 const confirmacao = () => $("[data-confirmacao]");
 /** O modal padrão de inativar (InativarRegistro), pelo título */
-const modalInativar = () => $$('[role="dialog"]').find((d) => /^(Inativar|Reativar)/.test(txt($("h3", d)))) ?? null;
+const modalInativar = () => $$('[role="dialog"]').find((d) => /^(Inativar|Reativar|Arquivar|Desarquivar)/.test(txt($("h3", d)))) ?? null;
 /** O texto do ⓘ ao lado de um rótulo */
 const dica = (rotulo: string, dentro: ParentNode = document) => {
   const b = $(`[data-dica][aria-label="Ajuda: ${rotulo}"]`, dentro);
@@ -166,7 +166,7 @@ describe("Formulários", () => {
     await digitar($("[data-campo-formulario] [data-texto-pergunta]", g), "Cliente presente");
     respostas["POST /api/formularios"] = { status: 201, corpo: { id: "f3", nome: "Aceite do cliente", descricao: "", tipoOsId: null, tipoOs: null, campos: [{ id: "c9", label: "Cliente presente", tipo: "TEXTO_CURTO", obrigatorio: false, ordem: 1 }] } };
     await clicar($("[data-salvar-formulario]", g));
-    expect(gravacoes()).toEqual([{ url: "/api/formularios", metodo: "POST", corpo: { nome: "Aceite do cliente", descricao: "", campos: [{ label: "Cliente presente", tipo: "TEXTO_CURTO", obrigatorio: false, ordem: 1 }] } }]);
+    expect(gravacoes()).toEqual([{ url: "/api/formularios", metodo: "POST", corpo: { nome: "Aceite do cliente", descricao: "", visibilidade: "PUBLICO", avaliado: false, campos: [{ label: "Cliente presente", tipo: "TEXTO_CURTO", obrigatorio: false, ordem: 1 }] } }]);
     expect(await toasts()).toEqual([["Formulário criado.", "sucesso"]]);
     // a gaveta fecha (fica só o tempo da animação de saída)
     expect(gaveta()?.className ?? "translate-x-full").toContain("translate-x-full");
@@ -183,31 +183,31 @@ describe("Formulários", () => {
     expect(linhas()).toEqual(["f1", "f2"]);
   });
 
-  it("Inativar: o botão padrão mostra o impacto (onde é usado) antes; confirmado, manda o DELETE, avisa e a linha sai", async () => {
+  it("Arquivar (o Inativar com o nome do Field): mostra o impacto (onde é usado) antes; confirmado, manda o DELETE, avisa e a linha sai", async () => {
     await abrir(GERENCIA);
     respostas["GET /api/formularios/f1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: ["Em uso em 2 combinações de equipamento e tipo de OS: sai das próximas OS; as respostas já dadas ficam."] } };
     await clicar($("[data-formulario='f1'] [data-inativar-formulario]"));
-    expect(txt($("h3", modalInativar()!))).toBe("Inativar formulário Checklist de instalação?");
+    expect(txt($("h3", modalInativar()!))).toBe("Arquivar formulário Checklist de instalação?");
     expect(txt($("[data-avisos]", modalInativar()!))).toContain("Em uso em 2 combinações de equipamento e tipo de OS");
     // voltar: nada vai para o servidor
     await clicar(botao("Voltar", modalInativar()!));
     expect(gravacoes()).toEqual([]);
     expect(linhas()).toEqual(["f1", "f2"]);
     await clicar($("[data-formulario='f1'] [data-inativar-formulario]"));
-    await clicar(botao("Sim, inativar", modalInativar()!));
+    await clicar(botao("Sim, arquivar", modalInativar()!));
     expect(gravacoes()).toEqual([{ url: "/api/formularios/f1", metodo: "DELETE", corpo: { motivo: "" } }]);
-    // Leva 4B: o aviso passou a dizer onde o inativado foi parar (a aba Inativos, de onde se reativa)
-    expect(await toasts()).toEqual([["Formulário inativado. Está na aba Inativos.", "sucesso"]]);
+    // Leva 4B: o aviso diz onde o arquivado foi parar (a aba Arquivados, de onde se desarquiva)
+    expect(await toasts()).toEqual([["Formulário arquivado. Está na aba Arquivados.", "sucesso"]]);
     expect(linhas()).toEqual(["f2"]);
   });
 
-  it("Inativar recusado pelo servidor: a linha CONTINUA na lista e o motivo aparece no modal", async () => {
+  it("Arquivar recusado pelo servidor: a linha CONTINUA na lista e o motivo aparece no modal", async () => {
     await abrir(GERENCIA);
     respostas["GET /api/formularios/f2/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: [] } };
     respostas["DELETE /api/formularios/f2"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
     await clicar($("[data-formulario='f2'] [data-inativar-formulario]"));
     expect($("[data-avisos]", modalInativar()!)).toBeNull();
-    await clicar(botao("Sim, inativar", modalInativar()!));
+    await clicar(botao("Sim, arquivar", modalInativar()!));
     expect(txt(modalInativar())).toContain("Sem permissão para esta ação");
     expect(await toasts()).toEqual([]);
     expect(linhas()).toEqual(["f1", "f2"]);
@@ -218,7 +218,7 @@ describe("Formulários", () => {
     expect($("[data-tabela-pro='config-formularios']")).not.toBeNull();
     expect($$("[data-cartoes] [data-cartao]").map((c) => c.getAttribute("data-cartao"))).toEqual(["f1", "f2"]);
     expect(txt($("[data-total-formularios]"))).toBe("2 formulários");
-    expect(dica("Formulários")).toContain("Inativar tira o formulário das próximas OS");
+    expect(dica("Formulários")).toContain("Arquivar tira o formulário das próximas OS");
     // nada de parágrafo de instrução solto na tela
     expect($$("[data-formularios] > p").filter((p) => !p.hasAttribute("data-somente-leitura"))).toEqual([]);
     await digitar($("[data-formularios] input[type='search'], [data-formularios] input[placeholder='Pesquisar formulário']"), "vistoria");

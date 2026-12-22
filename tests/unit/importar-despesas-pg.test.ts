@@ -186,7 +186,7 @@ describe.skipIf(!URL_PG)("Contas a pagar — importar despesas por planilha (Pos
     expect(r.json.criados).toBe(4);
     const lote = await prisma.importacaoLote.findFirst({ where: { entidade: "despesas" } });
     const por = (d: string) => prisma.contaPagar.findFirst({ where: { descricao: d }, include: { pagamentos: true } });
-    expect((await informarPagamento((await por("Paga depois")).id, { valor: 100, dataPagamento: "2027-01-15" })).status).toBe(201);
+    expect((await informarPagamento((await por("Paga depois")).id, { valor: 100, dataPagamento: "2026-12-15" })).status).toBe(201);
     await prisma.contaPagar.updateMany({ where: { descricao: "Agendada" }, data: { agendadoEm: new Date() } });
 
     const p = (await previaDesfazer(lote.id)).json;

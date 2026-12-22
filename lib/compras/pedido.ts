@@ -8,6 +8,7 @@
  */
 import { pode, type Permissoes } from "@/lib/permissoes";
 
+import { saudacao } from "@/lib/mensagens/saudacao";
 export type StatusPedido = "SOLICITADO" | "COTANDO" | "PARCIAL" | "CONCLUIDO" | "CANCELADO" | "COMPRADO" | "ENTREGUE";
 
 /** O ciclo, na ordem (filtro da lista e trilha da tela) */
@@ -244,8 +245,7 @@ export const podeVincularNf = (user: Pick<UsuarioPedido, "role" | "permissoes">)
 
 /** Mensagem do WhatsApp para o fornecedor (com o link do PC) */
 export function mensagemFornecedor(p: { numero: string; empresa: string; contato?: string | null; prazo?: string | null; link: string }): string {
-  const saudacao = p.contato ? `Prezado(a) ${p.contato.split(" ")[0]},` : "Prezados,";
-  return `${saudacao}\n\nSegue o Pedido de Compra Nº ${p.numero} de ${p.empresa} para cotação${p.prazo ? ` (necessário até ${p.prazo})` : ""}:\n${p.link}\n\nPor favor, informe preço, validade e prazo de entrega.`;
+  return `${saudacao(p.contato)}\n\nSegue o Pedido de Compra Nº ${p.numero} de ${p.empresa} para cotação${p.prazo ? ` (necessário até ${p.prazo})` : ""}:\n${p.link}\n\nInforme preço, validade e prazo de entrega.`;
 }
 
 // ───────────────────────── O pedido na tela (JSON da API e props da página) ─────────────────────────

@@ -14,7 +14,6 @@ import { PARAMS_GAVETA, inicioDaGaveta } from "@/lib/equipes/endereco";
 import { cn, formatarCpfCnpj, formatarData, formatarTelefone } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
-import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { textoDemitido } from "@/lib/colaborador/demissao";
 import { CadastroRapidoModal, type CampoRapido } from "@/components/ui/select-cadastro-rapido";
 import { TECNICO } from "@/components/cadastro-rapido/definicoes";
@@ -69,11 +68,6 @@ function StatusColaboradorSelo({ status, demitidoEm, className }: { status: stri
     </span>
   );
 }
-
-/** Reativar um demitido é readmitir (a data e o motivo da demissão saem) */
-const readmitir = (c: ColaboradorLinha) => c.status === "DEMITIDO"
-  ? { rotuloReativar: "Readmitir", textoReativar: "Reativar um demitido é readmitir: a data e o motivo da demissão saem, e ele volta às listas e aos seletores.", avisoConcluido: "Colaborador readmitido." }
-  : {};
 
 /** "Técnico de campo · Eletricista" — função e cargo (o que houver). */
 const funcaoCargo = (c: ColaboradorLinha) => [c.cargo, c.funcaoLabel].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" · ");
@@ -204,7 +198,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
         )}
       </div>
 
-      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} />
+      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} estilo="field" />
 
       <GavetaEquipes aberto={equipesAberta} onFechar={fecharEquipes} podeGerenciar={podeGerenciar} inicio={inicioEquipes} />
       {podeGerenciar && (
@@ -346,7 +340,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "email", titulo: "E-mail", largura: 190, classe: "truncate", oculta: true },
   { id: "admissao", titulo: "Admissão", largura: 96, oculta: true },
   { id: "demissao", titulo: "Demissão", largura: 96, oculta: true },
-  { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 76, alinhar: "direita", classe: "py-0.5" },
+  { id: "acoes", titulo: "Editar", fixa: true, largura: 60, alinhar: "direita", classe: "py-0.5" },
 ];
 
 /**
@@ -392,11 +386,12 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, barra, barraDireita
             demissao: c.demitidoEm ? <span className={PLANILHA.data}>{formatarData(c.demitidoEm)}</span> : <span className="text-ink-subtle">—</span>,
             acoes: (
               <span className="inline-flex items-center justify-end gap-0.5" data-acoes-colaborador={c.id}>
+                {/* Como no Field, a linha só tem o Editar; Inativar, Demitir e Readmitir ficam no topo da ficha.
+                    Quem só visualiza não abre a ficha (o servidor recusaria): a linha fica sem botão */}
                 {podeGerenciar && (
                   <Link href={`/colaboradores/${c.id}/editar`} title="Editar" aria-label={`Editar ${c.nome}`} data-editar-colaborador
                     className="p-1.5 rounded text-ink-muted hover:text-primary-600 hover:bg-primary-50"><Pencil className="w-4 h-4" aria-hidden /></Link>
                 )}
-                <InativarRegistro url={`/api/tecnicos/${c.id}`} modulo="equipes" acaoReativar="gerenciar" ativo={c.ativo} nome={c.nome} entidade="colaborador" {...readmitir(c)} />
               </span>
             ),
           },
@@ -460,10 +455,6 @@ function Cards({ massa, itens, podeGerenciar }: { massa: boolean; itens: Colabor
             <span className="ml-auto inline-flex items-center gap-1 text-ink-subtle"><Users className="w-3.5 h-3.5" />{c.atividades} ativ.</span>
           </p>
         </Caixa>
-        {/* Fora do link (o modal não navega ao fechar): o mesmo Inativar/Reativar da lista */}
-        <span className="absolute bottom-2 right-2" data-acoes-cartao={c.id}>
-          <InativarRegistro url={`/api/tecnicos/${c.id}`} modulo="equipes" acaoReativar="gerenciar" ativo={c.ativo} nome={c.nome} entidade="colaborador" {...readmitir(c)} />
-        </span>
         </div>
       ))}
     </div>

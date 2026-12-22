@@ -27,6 +27,7 @@ import {
   whereAtividadePedeOrcamento, type IndicadorVistorias, type OrigemPendencia,
 } from "@/lib/orcamentos/pendencia";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { desligaramEmail } from "@/lib/notificacoes-email/servidor";
 
 const DIA_MS = 86_400_000;
 /** O aviso da pendência nova sai até estes dias depois de nascer (a rotina diária não manda aviso velho) */
@@ -305,7 +306,12 @@ export async function avisarPendencia(pendenciaId: string, etapa: "NOVA" | "VENC
   });
   if (!p) return { enviados: 0 };
   const os = p.ordemServico;
-  const destinos = await quemFazOrcamento(p.empresaId);
+  const todos = await quemFazOrcamento(p.empresaId);
+  // Quem desligou "Orçamento a fazer" (Meu perfil › Preferências › E-mails) não recebe. Se TODOS desligaram, a etapa
+  // fica marcada como avisada: a rotina não insiste todo dia num aviso que ninguém quer por e-mail.
+  const desligados = await desligaramEmail(todos.map((d) => d.id), "ORCAMENTO_A_FAZER");
+  const destinos = todos.filter((d) => !desligados.has(d.id));
+  if (todos.length && !destinos.length) return { enviados: 0 };
   const numero = os.chamadoNumero ?? os.numero;
   const cliente = os.cliente.nomeFantasia ?? os.cliente.nome;
   const local = os.unidade?.nome ? ` · ${os.unidade.nome}` : "";

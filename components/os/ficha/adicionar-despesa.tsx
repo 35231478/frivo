@@ -222,7 +222,7 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
           )}
         </div>
         {erro && <p className="text-sm text-atrasado-texto" role="alert" data-erro-despesa>{erro}</p>}
-        <p className="text-xs text-ink-muted">Entra "a aprovar". A aprovação é em Financeiro › Despesas de campo, como a despesa lançada pelo app.</p>
+        <p className="text-xs text-ink-muted">Entra como a aprovar, em Financeiro › Despesas de campo.</p>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
           <Button type="button" onClick={lancar} loading={salvando} disabled={!!falta.length}

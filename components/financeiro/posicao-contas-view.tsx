@@ -1,0 +1,134 @@
+"use client";
+
+import { useState } from "react";
+import { Users } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { valorSemMoeda } from "@/lib/planilha";
+import {
+  AJUDA_POSICAO, LADOS_POSICAO, ROTULO_LADO_POSICAO, SUB_POSICAO, TITULO_POSICAO, URL_POSICAO, dataCurta, hrefPosicao, rotuloBaixado, rotuloPessoa,
+  type LadoPosicao, type LinhaPosicao, type ValoresPosicao,
+} from "@/lib/financeiro/posicao-contas";
+import type { PeriodoTela } from "@/lib/periodo";
+import { BarraPeriodo } from "@/components/listagem/periodo-cards";
+import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
+import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { Dica } from "@/components/ui/dica";
+
+export interface PosicaoContasViewProps {
+  periodo: PeriodoTela;
+  lado: LadoPosicao;
+  lados: LadoPosicao[];
+  busca: string | null;
+  linhas: LinhaPosicao[];
+  total: ValoresPosicao;
+}
+
+const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
+
+/**
+ * Posição de contas por cliente/fornecedor (lib/financeiro/posicao-contas.ts): o período pelo vencimento (padrão: todo
+ * o período), Clientes ou Fornecedores e a busca pelo nome; o resumo e uma linha por cliente ou fornecedor.
+ */
+export function PosicaoContasView(p: PosicaoContasViewProps) {
+  const navegar = useNavegarRelatorio(URL_POSICAO);
+  const [busca, setBusca] = useState(p.busca ?? "");
+  const receber = p.lado === "receber";
+  const params = { lado: p.lado === p.lados[0] ? null : p.lado, busca: p.busca, ...paramsDoPeriodo(p.periodo) };
+  const pessoa = rotuloPessoa(p.lado);
+  const cards = [
+    { k: "emAberto", rotulo: "Em aberto", v: valor(p.total.emAberto), sub: `${p.total.emAbertoQtd} ${p.total.emAbertoQtd === 1 ? "conta" : "contas"}`, forte: true },
+    { k: "vencido", rotulo: "Vencido", v: valor(p.total.vencido) },
+    { k: "aVencer", rotulo: "A vencer", v: valor(p.total.aVencer) },
+    { k: "baixado", rotulo: rotuloBaixado(p.lado), v: valor(p.total.baixado) },
+  ];
+
+  return (
+    <div className="space-y-3" data-relatorio-posicao={p.lado}>
+      <CabecalhoRelatorio icone={<Users className="w-5 h-5 text-ink-muted" />} titulo={TITULO_POSICAO} sub={SUB_POSICAO} />
+
+      <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-posicao>
+        <BarraPeriodo periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Vencimento" dica="Pela data de vencimento das contas." />
+        {p.lados.length > 1 && (
+          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border h-9" role="group" aria-label="Clientes ou fornecedores" data-lado-posicao>
+            {LADOS_POSICAO.filter((l) => p.lados.includes(l)).map((l) => (
+              <button key={l} type="button" onClick={() => navegar({ lado: l === p.lados[0] ? null : l, busca: null })} aria-pressed={p.lado === l} data-lado={l}
+                className={cn("px-3 py-1 text-sm font-medium rounded-md transition-colors", p.lado === l ? "bg-white text-ink shadow-sm" : "text-ink-muted hover:text-ink")}>
+                {ROTULO_LADO_POSICAO[l]}
+              </button>
+            ))}
+          </div>
+        )}
+        <form className="flex flex-col gap-1 text-xs text-ink-muted" onSubmit={(e) => { e.preventDefault(); navegar({ busca: busca.trim() || null }); }}>
+          <label htmlFor="busca-posicao">{pessoa}</label>
+          <input id="busca-posicao" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar pelo nome" data-busca-posicao
+            className="h-9 w-56 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink" />
+        </form>
+        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefPosicao(params, f)} /></div>
+      </div>
+
+      <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-posicao>
+        {cards.map((c) => <CartaoResumo key={c.k} rotulo={c.rotulo} valor={c.v} sub={c.sub} forte={c.forte} data-total-posicao={c.k} />)}
+      </div>
+
+      {p.linhas.length === 0 ? (
+        <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>
+          {p.busca ? `Nenhum ${pessoa.toLowerCase()} com "${p.busca}" no período.` : `Nenhuma conta a ${receber ? "receber" : "pagar"} no período.`}
+        </div>
+      ) : (
+        <div className="card overflow-hidden" data-tabela-posicao>
+          <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+              Por {pessoa.toLowerCase()}
+              <Dica rotulo="Como cada valor é calculado" texto={AJUDA_POSICAO} />
+            </h2>
+            <span className="text-xs text-ink-muted">{p.linhas.length} {receber ? (p.linhas.length === 1 ? "cliente" : "clientes") : (p.linhas.length === 1 ? "fornecedor" : "fornecedores")}</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="bg-surface-alt/60 text-xs text-ink-muted">
+                <tr>
+                  <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-36 sm:min-w-[240px]">{pessoa}</th>
+                  <th className="text-right font-semibold px-3 py-2 border-l border-surface-border">Contas</th>
+                  <th className="text-right font-semibold px-3 py-2 border-l border-surface-border">Vencido</th>
+                  <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">A vencer</th>
+                  <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Em aberto</th>
+                  <th className="text-right font-semibold px-3 py-2 border-l border-surface-border">{rotuloBaixado(p.lado)}</th>
+                  {receber && <th className="text-right font-semibold px-3 py-2 border-l border-surface-border">Perda</th>}
+                  <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Maior atraso</th>
+                  <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Próximo vencimento</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-surface-border">
+                {p.linhas.map((l) => (
+                  <tr key={l.chave || "sem"} className="hover:bg-surface-alt/40" data-pessoa-posicao={l.chave || "sem"}>
+                    <th scope="row" className={cn("sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium max-sm:text-xs", l.chave ? "text-ink" : "text-ink-muted italic")}>{l.nome}</th>
+                    <td className={cn(celula, "text-ink-muted")}>{l.contas}</td>
+                    <td className={cn(celula, l.vencido ? "text-atrasado font-medium" : "text-ink-muted")}>{valor(l.vencido)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(l.aVencer)}</td>
+                    <td className={cn(celula, "bg-surface-alt/40 font-medium text-ink")}>{valor(l.emAberto)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(l.baixado)}</td>
+                    {receber && <td className={cn(celula, "text-ink-muted")}>{valor(l.perda)}</td>}
+                    <td className={cn(celula, "text-ink-muted")}>{l.maiorAtraso == null ? "–" : `${l.maiorAtraso} ${l.maiorAtraso === 1 ? "dia" : "dias"}`}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{dataCurta(l.proximo) ?? "–"}</td>
+                  </tr>
+                ))}
+                <tr className="bg-surface-alt/40 font-semibold" data-pessoa-posicao="total">
+                  <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 text-ink max-sm:text-xs">Total</th>
+                  <td className={celula}>{p.total.contas}</td>
+                  <td className={celula}>{valor(p.total.vencido)}</td>
+                  <td className={celula}>{valor(p.total.aVencer)}</td>
+                  <td className={celula}>{valor(p.total.emAberto)}</td>
+                  <td className={celula}>{valor(p.total.baixado)}</td>
+                  {receber && <td className={celula}>{valor(p.total.perda)}</td>}
+                  <td className={celula} />
+                  <td className={celula} />
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

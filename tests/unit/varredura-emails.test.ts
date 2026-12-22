@@ -112,7 +112,7 @@ describe("EML-09: a cobrança pelo WhatsApp", () => {
 
   it("o que é, o valor, o vencimento, a linha do boleto e quem cobra", () => {
     expect(mensagemCobranca({ ...base, linhaDigitavel: "34191.79001 01043.510047", pix: "pix@clima.exemplo" })).toBe([
-      "Prezados,", "",
+      "Olá.", "",
       "A cobrança de Manutenção de dezembro, no valor de R$ 1.200,00, vence em 10/12/2026.", "",
       "Linha digitável do boleto: 34191.79001 01043.510047", "",
       "Se o pagamento já foi feito, desconsidere esta mensagem.", "",

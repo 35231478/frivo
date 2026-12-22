@@ -269,7 +269,8 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
               { id: "tipo", titulo: "Tipo de conta", largura: 130 },
               { id: "situacao", titulo: "Situação", largura: 160 },
               { id: "conciliacoes", titulo: "Conciliações", largura: 130 },
-              { id: "extrato", titulo: "Extrato bancário", largura: 120, oculta: true },
+              // À vista, como no Conta Azul (docs/financeiro/auditoria-padrao-ca.md): o Importar do extrato em cada conta
+              { id: "extrato", titulo: "Extrato bancário", largura: 130 },
               { id: "saldo", titulo: "Saldo atual", alinhar: "direita", largura: 150, dica: "O saldo de hoje: o saldo inicial mais o que entrou, menos o que saiu." },
               { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, grudada: true, largura: 112, alinhar: "direita", classe: "py-0.5" },
             ]}

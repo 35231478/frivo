@@ -14,6 +14,7 @@ import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import type { AtividadePainel } from "@/lib/dashboard/operacao-dia";
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
+import { resumoConciliacaoDasContas } from "@/lib/financeiro/conciliacao-server";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { montarFluxoDiario, type DiaFluxo } from "@/lib/financeiro/fluxo-diario";
 import { bancoDaConta, bancoDoCodigo } from "@/lib/financeiro/bancos";
@@ -120,15 +121,21 @@ export async function dadosOperacao(empresaId: string, quem: QuemVe | undefined,
 
 /* ───────── Saldo em contas ───────── */
 
-/** O saldo de hoje de cada conta ativa (a regra única de lib/financeiro/movimentos) e o total, como em Contas financeiras */
+/**
+ * O saldo de hoje de cada conta ativa (a regra única de lib/financeiro/movimentos) e o total, como em Contas financeiras.
+ * Com as conciliações pendentes de cada conta (a mesma contagem da coluna Conciliações de Contas financeiras): null
+ * enquanto a conta nunca importou extrato (não há o que conciliar).
+ */
 export async function dadosSaldo(empresaId: string, agora = new Date()) {
-  const [contas, saldos] = await Promise.all([
+  const [contas, saldos, conciliacao] = await Promise.all([
     prisma.contaBancaria.findMany({
       where: { empresaId, ativo: true }, take: 50,
       orderBy: [{ padrao: "desc" }, { nome: "asc" }],
       select: { id: true, nome: true, codigoBanco: true, banco: true, tipo: true },
     }),
     saldosDaEmpresa(empresaId, agora),
+    // nunca derruba o painel: sem o resumo, as contas aparecem sem o selo
+    resumoConciliacaoDasContas(empresaId).catch((err) => { console.error("[painel] conciliações pendentes", err); return new Map<string, { pendencias: number }>(); }),
   ]);
   return {
     total: saldos.total,
@@ -138,6 +145,7 @@ export async function dadosSaldo(empresaId: string, agora = new Date()) {
       id: c.id, nome: c.nome, codigoBanco: c.codigoBanco, banco: c.banco,
       bancoNome: bancoDoCodigo(c.codigoBanco)?.nome ?? bancoDaConta(c),
       saldo: saldos.porConta.get(c.id) ?? 0,
+      pendencias: conciliacao.get(c.id)?.pendencias ?? null,
     })),
   };
 }
