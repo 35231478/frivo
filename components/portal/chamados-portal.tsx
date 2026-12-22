@@ -165,9 +165,9 @@ export function ChamadosPortal({ chamados, podeAbrir, locais = [], inicial = {},
           }
         />
       )}
-      {limite && chamados.length >= limite && (
+      {limite && (
         <p className="px-4 py-2.5 border-t border-surface-border text-xs text-ink-muted" data-chamados-limite>
-          Mostrando os {limite} chamados mais recentes.
+          Todos os chamados em aberto e os {limite} encerrados mais recentes.
         </p>
       )}
     </div>

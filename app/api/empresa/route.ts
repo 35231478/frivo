@@ -22,7 +22,8 @@ const empresaUpdateSchema = z.object({
   telefone: z.string().optional(),
   celular: z.string().optional(),
   site: z.string().optional(),
-  logo: z.string().optional().nullable(),
+  // Caçada PC-2: a logo NÃO entra aqui (antes aceitava qualquer texto: 4 MB em base64 ou uma URL de fora, que ia no
+  // portal e nos e-mails aos clientes). Ela passa só por /api/empresa/logo, que confere o tipo pelos bytes e o tamanho
   endereco: z.string().optional(),
   numero: z.string().optional(),
   complemento: z.string().optional(),
