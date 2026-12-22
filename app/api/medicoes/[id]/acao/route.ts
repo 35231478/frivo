@@ -7,7 +7,7 @@ import { acaoMedicaoSchema } from "@/lib/validations";
 import { buildMedicaoPublicUrl } from "@/lib/medicao-helpers";
 import { ErroCobrancaMedicao, desfazerContasDaMedicao } from "@/lib/financeiro-server";
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
-import { motivoNaoEnviar, motivoNaoRegistrarPagamento } from "@/lib/faturamento/fatura";
+import { motivoNaoEnviar, motivoNaoRegistrarPagamento, numeroFatura, referenciaNota } from "@/lib/faturamento/fatura";
 import { z } from "zod";
 import { MEDICAO_APROVADA } from "@/lib/faturamento/rotina-contratos";
 import { whatsappLink } from "@/lib/utils";
@@ -63,9 +63,9 @@ export async function POST(req: NextRequest, { params }: Params) {
       }
       if (!(await marcarEnviada(id))) return NextResponse.json({ erro: "Medição não pode ser enviada neste status" }, { status: 409 });
       const publicUrl = buildMedicaoPublicUrl(medicao.tokenPublico, origin);
-      const assunto = `Medição ${medicao.numero} — ${medicao.empresa.nomeFantasia ?? medicao.empresa.nome}`;
+      const assunto = `${referenciaNota(medicao)} — ${medicao.empresa.nomeFantasia ?? medicao.empresa.nome}`;
       const corpo =
-        `${saudacao()}\n\nSegue a medição ${medicao.numero} para avaliação e aprovação:\n\n${publicUrl}\n\n` +
+        `${saudacao()}\n\nSegue ${medicao.avulsa ? `a fatura nº ${numeroFatura(medicao.numero)}` : `a medição ${medicao.numero} para avaliação e aprovação`}:\n\n${publicUrl}\n\n` +
         `Atenciosamente,\n${medicao.empresa.nomeFantasia ?? medicao.empresa.nome}`;
       return NextResponse.json({
         ok: true,
