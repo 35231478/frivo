@@ -76,7 +76,7 @@ describe("O catálogo", () => {
 
 describe("Quem vê o quê", () => {
   it("o administrador vê todos", () => {
-    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(17);
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(18);
   });
 
   it("cada relatório segue a permissão da tela de destino; grupo vazio some", () => {
@@ -86,6 +86,8 @@ describe("Quem vê o quê", () => {
     expect(so({ financeiro: { visualizar: true } })).toEqual(["baixas", "relacao-contas"]);
     expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "dre-centro-custo", "fluxo-diario", "fluxo-mensal", "visao-de-caixa", "analise-categorias", "margem", "relacao-lancamentos"]);
     expect(so({ financeiro: { medicoes: true } })).toEqual(["faturamento-contratos"]);
+    // Frente E, item 8: os Impostos por nota seguem a central de notas (Financeiro › Fiscal, módulo Fiscal)
+    expect(so({ financeiro: { fiscal: true } })).toEqual(["impostos-notas"]);
     // 16/12: o Custo de pessoal saiu do menu e abre daqui, com a mesma porta (Financeiro › Folha)
     expect(so({ financeiro: { folha: true } })).toEqual(["custo-pessoal"]);
     expect(so({ estoque: { visualizar: true } })).toEqual(["posicao-estoque"]);
@@ -99,6 +101,7 @@ describe("Quem vê o quê", () => {
 
   it("módulo desligado na empresa tira o relatório dele", () => {
     const semEstoque = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "estoque");
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "fiscal"))).not.toContain("impostos-notas");
     expect(semEstoque.map((g) => g.id)).not.toContain("estoque");
     const semRelatorios = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "relatorios");
     expect(ids(semRelatorios)).not.toContain("cumprimento-prazos");

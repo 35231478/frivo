@@ -1,6 +1,7 @@
 import { pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefDre } from "@/lib/financeiro/dre";
+import { TITULO_IMPOSTOS_NOTAS, URL_IMPOSTOS_NOTAS } from "@/lib/financeiro/impostos-notas";
 import { TITULO_DRE_CENTROS, URL_DRE_CENTROS } from "@/lib/financeiro/dre-centros";
 import { TITULO_MARGEM, URL_MARGEM } from "@/lib/financeiro/margem";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
@@ -126,6 +127,9 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
         // 17/12, item 6: o que os clientes retiveram nas faturas (o contador confere as guias por aqui)
         { id: "retencoes", nome: "Retenções na fonte", href: URL_RETENCOES, modo: "pagina", exige: RECEBER,
           descricao: "O ISS, IR, PIS, COFINS, CSLL e INSS retidos pelos clientes nas faturas, por mês, imposto e cliente, com Excel." },
+        // Frente E, item 8: cada NFS-e autorizada com o ISS e as retenções federais que levou (as regras da emissão)
+        { id: "impostos-notas", nome: TITULO_IMPOSTOS_NOTAS, href: URL_IMPOSTOS_NOTAS, modo: "pagina", exige: { modulo: "fiscal", permissao: ["financeiro", "fiscal"] },
+          descricao: "Cada NFS-e autorizada no período com o ISS (a recolher ou retido) e o PIS, COFINS, IRRF, CSLL e INSS retidos." },
         // 21/12, item 2: o lucro bruto de cada OS, obra e contrato (receita menos material, mão de obra e despesa de campo)
         { id: "margem", nome: TITULO_MARGEM, href: URL_MARGEM, modo: "pagina", exige: FLUXO,
           descricao: "A receita menos o material, a mão de obra e a despesa de campo de cada OS, obra ou contrato: o lucro bruto e a margem, no total e mês a mês." },
