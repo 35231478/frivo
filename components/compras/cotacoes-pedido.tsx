@@ -91,7 +91,7 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
     if (!ok) return;
     const erro = await acao(c, "escolher");
     if (erro) { toast(erro, "erro"); return; }
-    toast(`${c.fornecedor.nome} escolhido. Agora é só enviar o pedido.`);
+    toast(`${c.fornecedor.nome} escolhido. Falta enviar o pedido.`);
     await recarregar();
   }
   async function descartar(c: CotacaoTela) {
