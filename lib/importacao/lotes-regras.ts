@@ -122,6 +122,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   projetos: "obras",projetoEtapas: "etapas de obra", projetoItens: "itens de planilha de obra", projetoComposicaoItens: "modelos de composição de obra",
   desempenhoFechamentoLinhas: "fechamentos de desempenho", admissoes: "admissão digital", documentosEmitidos: "documentos emitidos",
   documentacaoItens: "envios de documentação", dependentes: "dependentes", formTypeMappings: "formulários do tipo",
+  // Formulários, modelo único (22/12): o formulário preenchido no equipamento ou no veículo, e o vínculo do tipo
+  formulariosPreenchimentos: "formulários preenchidos", formulariosVinculos: "vínculos de formulário",
   checklistItens: "itens de checklist do tipo", checklistModelos: "modelos de checklist do tipo", atividadesModelo: "checklists das OS que já começaram", materiaisCampo: "materiais usados em campo", despesasCampo: "despesas de campo",
   relatorios: "relatórios", reajustes: "reajustes", historicoStatus: "histórico de situação", recorrenciasLocais: "recorrências por local",
   prazosAtendimento: "prazos de atendimento", execucoesFaturamento: "faturamentos do contrato", cronograma: "cronograma do PMOC",
