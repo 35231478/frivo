@@ -4,7 +4,7 @@ import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { corDado } from "@/lib/ui/tokens";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Check, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { AlertCircle, Check, Download, FileUp, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,9 +30,9 @@ import { CampoBusca, ListaVazia, Paginacao, SkeletonLista, sugerirPorUrl } from 
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
-import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
+import { GavetaImportacao, ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { BaixarPlanilha } from "@/components/importacao/baixar-planilha";
-import { ehEntidadeImportacao } from "@/lib/importacao/entidades";
+import { ehEntidadeImportacao, PERMISSOES_EXPORTACAO, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import { CADASTROS, padraoAoCriar, type AcaoCadastro, type CampoCadastro, type ColunaCadastro, type DefCadastro, type EntidadeCadastro, type FiltroCadastro } from "@/lib/cadastros/registro";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
@@ -218,6 +218,33 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
     ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} encontrad${def.feminino ? "a" : "o"}`
     : aba === "inativos" ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} inativ${def.feminino ? "a" : "o"}.` : `Nenhum${def.feminino ? "a" : ""} ${def.singular} cadastrad${def.feminino ? "a" : "o"}.`;
   // QA-62: no celular as ações viram um ⋮ só (AcoesLinha), com 44 px por ação
+  // Inativar / Reativar e Excluir: na linha (cadastros de apoio) ou, no cabeçalho de lista (titulo), no rodapé do
+  // registro aberto, como no Field (a linha fica só com o Editar)
+  const situacaoForaDaLinha = !!titulo && !(def.editorProprio && Editor);
+  const situacao = (item: Item, botao = false) => (
+    <>
+      {podeCad(item.ativo ? "inativar" : "reativar") && (
+        <InativarRegistro
+          url={`/api/cadastros/${entidade}/${item.id}`} modulo={def.permissoes.inativar?.[0]?.[0] ?? def.modulo}
+          acaoInativar={def.permissoes.inativar?.[0]?.[1] ?? "gerenciar"} acaoReativar={def.permissoes.reativar?.[0]?.[1] ?? "gerenciar"}
+          ativo={item.ativo} nome={item.nome} entidade={def.singular} feminino={def.feminino} comMotivo={false}
+          // O aviso ("Tipo de OS inativado.") é do próprio botão — o mesmo em todo cadastro
+          aoConcluir={() => { if (botao) { setVendo(null); setEditando(null); } void carregar(); }}
+          variante={botao ? "botao" : "icone"}
+        />
+      )}
+      {def.excluivel && podeCad("inativar") && (botao ? (
+        <Button type="button" variant="secondary" onClick={() => void excluir(item)} data-excluir-cadastro={item.id} title="Só quando não está em uso">
+          <Trash2 className="w-4 h-4" /> Excluir
+        </Button>
+      ) : (
+        <button type="button" onClick={() => void excluir(item)} data-excluir-cadastro={item.id}
+          className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded" title={`Excluir ${item.nome} (só quando não está em uso)`} aria-label={`Excluir ${item.nome}`}>
+          <Trash2 className="w-4 h-4" />
+        </button>
+      ))}
+    </>
+  );
   const acoes = (item: Item) => (
     <AcoesLinha rotulo={item.nome}>
       {acoesLinha?.(item, () => void carregar())}
@@ -226,21 +253,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
           <Pencil className="w-4 h-4" />
         </button>
       )}
-      {podeCad(item.ativo ? "inativar" : "reativar") && (
-        <InativarRegistro
-          url={`/api/cadastros/${entidade}/${item.id}`} modulo={def.permissoes.inativar?.[0]?.[0] ?? def.modulo}
-          acaoInativar={def.permissoes.inativar?.[0]?.[1] ?? "gerenciar"} acaoReativar={def.permissoes.reativar?.[0]?.[1] ?? "gerenciar"}
-          ativo={item.ativo} nome={item.nome} entidade={def.singular} feminino={def.feminino} comMotivo={false}
-          // O aviso ("Tipo de OS inativado.") é do próprio botão — o mesmo em todo cadastro
-          aoConcluir={() => void carregar()}
-        />
-      )}
-      {def.excluivel && podeCad("inativar") && (
-        <button type="button" onClick={() => void excluir(item)} data-excluir-cadastro={item.id}
-          className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded" title={`Excluir ${item.nome} (só quando não está em uso)`} aria-label={`Excluir ${item.nome}`}>
-          <Trash2 className="w-4 h-4" />
-        </button>
-      )}
+      {!situacaoForaDaLinha && situacao(item)}
     </AcoesLinha>
   );
   // Excluir de vez (cadastros `excluivel`): primeiro o impacto; em uso, diz onde e que o caminho é inativar
@@ -284,10 +297,10 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
             )}
             navegar={mudarUrl} sp={sp}
             atualizar={atualizar ? () => void carregar() : undefined}
+            // Baixar e Importar planilha ficam no Mais ações (o topo cabe numa linha, como nas listas do operacional)
+            planilhas={podeCad("criar") && ehEntidadeImportacao(entidade) ? { entidade, onConcluido: () => void carregar() } : undefined}
             novo={podeCad("criar") && (
               <>
-                {ehEntidadeImportacao(entidade) && <BaixarPlanilha entidade={entidade} />}
-                {ehEntidadeImportacao(entidade) && <ImportarPlanilha entidade={entidade} onConcluido={() => void carregar()} />}
                 <BotaoNovo rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => setEditando("novo")} dados={{ "data-acao": "novo-cadastro" }} />
               </>
             )}
@@ -395,7 +408,10 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                 })),
                 ...(aba === "todos" ? [{ id: "situacao", titulo: "Situação", largura: 96 }] : []),
                 // Presa à direita: numa gaveta estreita (Configurações › Produtos) a tabela rola e as ações sumiam depois da última coluna
-                { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 96, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" },
+                // No cabeçalho de lista, só o Editar (como no Field): a coluna estreita, com o título "Editar"
+                situacaoForaDaLinha
+                  ? { id: "acoes", titulo: "Editar", fixa: true, grudada: true, largura: acoesLinha ? 84 : 52, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" }
+                  : { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 96, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" },
               ]}
               linhas={itens.map((item) => ({
                 id: item.id,
@@ -414,7 +430,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                 },
               }))}
             />
-            <Paginacao total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} rotulo={def.plural} onNavegar={mudarUrl} />
+            <Paginacao total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} rotulo={def.plural} onNavegar={mudarUrl} estilo={titulo ? "field" : undefined} />
           </div>
         )}
       </div>
@@ -428,6 +444,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
       ) : (
         <FormularioCadastro
           def={def} titulo={Titulo} editando={editando} onFechar={() => setEditando(null)} grupos={grupos} secaoRegistro={secaoRegistro}
+          situacao={situacaoForaDaLinha ? (item) => situacao(item, true) : undefined}
           onSalvo={() => { avisarSalvo(); setEditando(null); void carregar(); }}
         />
       )}
@@ -435,6 +452,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
         <VisualizacaoCadastro
           def={def} titulo={Titulo} item={vendo} celula={celula} onFechar={() => setVendo(null)} secaoRegistro={secaoRegistro}
           onEditar={podeCad("editar") ? (item) => { setVendo(null); setEditando(item); } : null}
+          situacao={situacaoForaDaLinha ? (item) => situacao(item, true) : undefined}
         />
       )}
       {def.massa && <BarraAcoesMassa aoConcluir={() => void carregar()} />}
@@ -475,11 +493,15 @@ function Celula({ col, item, primeira }: { col: ColunaCadastro; item: Item; prim
  * O alto do cadastro em página inteira, no cabeçalho padrão das listas: os filtros por vínculo vão para o painel
  * Filtros (com etiqueta), o Atualizar para o Mais ações e as abas Ativos / Inativos / Todos logo abaixo.
  */
-function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, busca, navegar, sp, atualizar, novo, abas }: {
+function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, busca, navegar, sp, atualizar, novo, abas, planilhas }: {
   titulo: string; def: DefCadastro; entidade: EntidadeCadastro; ajuda?: ReactNode; total?: number; carregando: boolean;
   busca: ReactNode; navegar: (m: Record<string, string | null>) => void; sp: URLSearchParams | { get: (k: string) => string | null };
   atualizar?: () => void; novo: ReactNode; abas: ReactNode;
+  /** Baixar e Importar planilha, no Mais ações */
+  planilhas?: { entidade: EntidadeImportacao; onConcluido: () => void };
 }) {
+  const { pode } = usePermissoes();
+  const [importando, setImportando] = useState(false);
   const filtros: FiltroDef[] = (def.filtros ?? []).map((fl) => ({
     id: fl.param, label: fl.rotulo, params: [fl.param],
     etiqueta: () => {
@@ -489,13 +511,24 @@ function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, b
     },
     render: () => <FiltroVinculo filtro={fl} valor={sp.get(fl.param) ?? ""} onChange={(v) => navegar({ [fl.param]: v || null })} noPainel />,
   }));
-  const acoes: AcaoLista[] = atualizar
-    ? [{ id: "atualizar", rotulo: "Atualizar", icone: RefreshCw, onClick: atualizar, dados: { "data-atualizar-cadastro": "" } }]
-    : [];
+  const reqBaixar = planilhas && PERMISSOES_EXPORTACAO[planilhas.entidade];
+  const podeBaixar = !!planilhas && (!reqBaixar || reqBaixar.some(([m, a]) => pode(m, a)));
+  const acoes: AcaoLista[] = [
+    ...(atualizar ? [{ id: "atualizar", rotulo: "Atualizar", icone: RefreshCw, onClick: atualizar, dados: { "data-atualizar-cadastro": "" } } as AcaoLista] : []),
+    ...(planilhas && podeBaixar ? [{
+      id: "baixar-planilha", rotulo: "Baixar planilha", icone: Download, href: `/api/importacao/${planilhas.entidade}/exportar`, download: true,
+      separar: !!atualizar, dados: { "data-acao": "baixar-planilha" },
+    } as AcaoLista] : []),
+    ...(planilhas ? [{
+      id: "importar-planilha", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true),
+      separar: !!atualizar && !podeBaixar, dados: { "data-acao": "importar-planilha", "data-importar": planilhas.entidade },
+    } as AcaoLista] : []),
+  ];
   return (
     <div className="space-y-2">
       <CabecalhoLista
         titulo={titulo} total={total} carregando={carregando} atualizarSozinha={false}
+        larguraBusca="sm:w-56"
         ajuda={ajuda && <Dica texto={ajuda} rotulo={`Sobre ${def.plural}`} lado="direita" />}
         busca={busca}
         filtros={filtros.length > 0 && <BotaoFiltros tela={`cadastro-${entidade}`} filtros={filtros} navegar={navegar} />}
@@ -504,6 +537,7 @@ function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, b
       />
       {filtros.length > 0 && <FiltrosAplicados filtros={filtros} navegar={navegar} />}
       {abas}
+      {planilhas && <GavetaImportacao entidade={planilhas.entidade} aberto={importando} onFechar={() => setImportando(false)} onConcluido={planilhas.onConcluido} />}
     </div>
   );
 }
@@ -559,9 +593,11 @@ export function textoDoCampoCadastro(c: CampoCadastro, item: Item): ReactNode {
  * Anotações 02/12 — a VISUALIZAÇÃO de um registro (`visualizarAoAbrir` no registro): os campos como texto, nas mesmas
  * seções do formulário; "Editar" só para quem pode editar (abre a gaveta de edição de sempre). Nada grava daqui.
  */
-function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar, secaoRegistro }: {
+function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar, secaoRegistro, situacao }: {
   def: DefCadastro; titulo: string; item: Item | null; celula?: CadastroPadraoProps["celula"];
   onFechar: () => void; onEditar: ((item: Item) => void) | null; secaoRegistro?: CadastroPadraoProps["secaoRegistro"];
+  /** Inativar / Reativar e Excluir no rodapé (cabeçalho de lista: a linha só tem o Editar) */
+  situacao?: (item: Item) => ReactNode;
 }) {
   // O registro continua na gaveta durante a animação de saída (sem "piscar" vazia ao fechar)
   const [mostrado, setMostrado] = useState<Item | null>(item);
@@ -571,6 +607,7 @@ function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar, s
     <Drawer
       aberto={!!item} onFechar={onFechar} titulo={mostrado?.nome ?? titulo}
       rodape={<>
+        {situacao && item && <span className="mr-auto flex items-center gap-2" data-situacao-no-rodape>{situacao(item)}</span>}
         <Button type="button" variant="secondary" onClick={onFechar} data-fechar-visualizacao>Fechar</Button>
         {onEditar && item && (
           <Button type="button" onClick={() => onEditar(item)} data-editar-da-visualizacao><Pencil className="w-4 h-4" /> Editar</Button>
@@ -606,10 +643,12 @@ function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar, s
 
 /* ───────── Painel de criar/editar ───────── */
 function FormularioCadastro({
-  def, titulo, editando, onFechar, onSalvo, grupos = {}, secaoRegistro,
+  def, titulo, editando, onFechar, onSalvo, grupos = {}, secaoRegistro, situacao,
 }: {
   def: DefCadastro; titulo: string; editando: Item | "novo" | null; onFechar: () => void; onSalvo: (i: Item) => void;
   grupos?: CadastroPadraoProps["grupos"]; secaoRegistro?: CadastroPadraoProps["secaoRegistro"];
+  /** Inativar / Reativar e Excluir no rodapé (cabeçalho de lista: a linha só tem o Editar) */
+  situacao?: (item: Item) => ReactNode;
 }) {
   const [form, setForm] = useState<Record<string, string>>({});
   // Cada abertura remonta as seções próprias (estado local delas começa do registro aberto)
@@ -662,6 +701,7 @@ function FormularioCadastro({
       aberto={!!editando} onFechar={onFechar} alteracoesNaoSalvas={def.perguntarAoFechar ? mudou : undefined}
       titulo={item ? `Editar ${item.nome}` : `Nov${def.feminino ? "a" : "o"} ${def.singular}`}
       rodape={<>
+        {situacao && item && <span className="mr-auto flex items-center gap-2" data-situacao-no-rodape>{situacao(item)}</span>}
         <Button type="button" variant="secondary" onClick={() => void fechar()} data-cancelar-gaveta>Cancelar</Button>
         <Button type="button" loading={salvando} onClick={salvar}><Check className="w-4 h-4" /> Salvar</Button>
       </>}
