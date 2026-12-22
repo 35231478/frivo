@@ -19,7 +19,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/configuracoes/frivo-ia", "/configuracoes/horario-comercial", "/configuracoes/impressao-os", "/configuracoes/integracoes/inter",
   "/configuracoes/kits-material", "/configuracoes/marcadores", "/configuracoes/classificacoes", "/configuracoes/modelos-documento", "/configuracoes/motivos-pausa", "/configuracoes/nfe-produto",
   "/configuracoes/numeracao", "/configuracoes/operacionais", "/configuracoes/orcamento", "/configuracoes/perfis",
-  "/configuracoes/portal", "/configuracoes/prazos", "/configuracoes/produtos", "/configuracoes/qr-code",
+  "/configuracoes/portal", "/configuracoes/prazos", "/configuracoes/produtos", "/configuracoes/produtos/etiquetas", "/configuracoes/qr-code",
   "/configuracoes/retornos", "/configuracoes/servicos", "/configuracoes/tabelas-preco", "/configuracoes/termos", "/configuracoes/tipos-equipamento",
   "/configuracoes/tipos-os", "/configuracoes/usuarios", "/configuracoes/whatsapp",
   "/contratos", "/contratos/[id]", "/contratos/[id]/editar", "/contratos/novo", "/contratos/reajustes", "/contratos/relatorio",

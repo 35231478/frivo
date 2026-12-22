@@ -233,6 +233,14 @@ export interface DefCadastro {
    * classificações da OS).
    */
   excluivel?: boolean;
+  /**
+   * Frente F (item 4): "Clonar" na linha. Abre o formulário de NOVO registro com os campos do escolhido (o nome ganha
+   * "(cópia)"); grava pela mesma criação de sempre. `naoClonar`: campos que identificam um registro só e ficam vazios.
+   */
+  clonavel?: boolean;
+  naoClonar?: string[];
+  /** Frente F (item 4): "Salvar e criar outro" no formulário de novo registro (grava e deixa o formulário limpo) */
+  criarOutro?: boolean;
 }
 
 /* ───────── Peças de validação ───────── */
@@ -535,6 +543,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   produtos: {
     entidade: "produtos", modelo: "produto", massa: true, singular: "produto", plural: "produtos", perguntarAoFechar: true,
     visualizarAoAbrir: true,
+    // Frente F (item 4): o código de barras e o código do sistema anterior são de um produto só
+    clonavel: true, naoClonar: ["gtin", "codigoOrigem"], criarOutro: true,
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/produtos",
     // Código: número gerado pelo sistema ao criar (não é campo do formulário); a busca acha por ele
     busca: ["nome", "descricao", "codigoOrigem"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
