@@ -14,6 +14,7 @@ import { whatsappLink } from "@/lib/utils";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { cobrancasDaMedicao, cobrancasQueTravamMedicao, liberarCobrancasDaMedicao, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 
+import { saudacao } from "@/lib/mensagens/saudacao";
 type Params = { params: Promise<{ id: string }> };
 
 const CANAL_ENVIO = z.enum(["email", "whatsapp", "copiar"]);
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       const publicUrl = buildMedicaoPublicUrl(medicao.tokenPublico, origin);
       const assunto = `Medição ${medicao.numero} — ${medicao.empresa.nomeFantasia ?? medicao.empresa.nome}`;
       const corpo =
-        `Prezados,\n\nSegue a medição ${medicao.numero} para avaliação e aprovação:\n\n${publicUrl}\n\n` +
+        `${saudacao()}\n\nSegue a medição ${medicao.numero} para avaliação e aprovação:\n\n${publicUrl}\n\n` +
         `Atenciosamente,\n${medicao.empresa.nomeFantasia ?? medicao.empresa.nome}`;
       return NextResponse.json({
         ok: true,

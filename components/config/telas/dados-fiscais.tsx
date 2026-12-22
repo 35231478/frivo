@@ -7,6 +7,8 @@ import { carregarEmitente } from "@/lib/nfse/emitente-server";
 import { IssMunicipios } from "@/components/fiscal/iss-municipios";
 import { RegraRetencaoEmpresa } from "@/components/fiscal/regra-retencao";
 import { ClassificacaoIbsCbsPadrao } from "@/components/fiscal/ibscbs-padrao";
+import { BlocosNotas } from "@/components/fiscal/status-tipos-nota";
+import { blocosFiscais } from "@/lib/nfse/status-notas-server";
 
 /**
  * Dados fiscais da empresa como emitente de NFS-e (PlugNotas). Abre na gaveta de Configurações e
@@ -16,12 +18,16 @@ export async function TelaDadosFiscais({ voltar = "/configuracoes" }: { voltar?:
   const session = await auth();
   const u = session!.user!;
   if (!pode(u.permissoes, "financeiro", "fiscal", u.role)) redirect("/sem-permissao");
+  const emitente = await carregarEmitente(u.empresaId);
+  const notas = await blocosFiscais(u.empresaId, emitente);
   return (
     <div className="max-w-3xl mx-auto">
       <PageHeader title="Dados fiscais (NFS-e)" description="Emitente de NFS-e no PlugNotas"
         dica="Regime tributário, município, ambiente, autenticação na prefeitura e certificado digital A1 usados na emissão das notas fiscais de serviço." backHref={voltar} />
+      {/* 22/12: cada tipo de nota, configurado ou não, e o que falta */}
+      <div className="mb-4"><BlocosNotas alertas={notas.alertas} blocos={notas.blocos} /></div>
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
-        <DadosFiscaisClient inicial={await carregarEmitente(u.empresaId)} />
+        <DadosFiscaisClient inicial={emitente} />
       </div>
       {/* Anotações 01/12 (B): a regra fiscal de cada cidade onde a empresa presta serviço */}
       <div className="mt-4 bg-white rounded-card border border-surface-border p-4 sm:p-6">

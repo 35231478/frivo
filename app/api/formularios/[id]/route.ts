@@ -45,6 +45,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (plano?.invalidos.length) return NextResponse.json({ erro: "Campo inválido (não pertence a este formulário)." }, { status: 400 });
   const dadosCampo = (c: NonNullable<typeof campos>[number]) => ({
     label: c.label, tipo: c.tipo, obrigatorio: c.obrigatorio ?? false, ordem: c.ordem ?? 0,
+    // a descrição só muda quando vem no corpo; mudar só a descrição não versiona a pergunta
+    ...(c.descricao !== undefined ? { descricao: c.descricao } : {}),
     opcoes: c.opcoes ?? Prisma.DbNull,
     // os pontos só mudam quando vêm no corpo (o construtor antigo não manda: ficam como estão)
     ...(c.pontos !== undefined ? { pontos: c.pontos ?? Prisma.DbNull } : {}),
@@ -60,6 +62,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
       where: { id },
       data: {
         ...Object.fromEntries(Object.entries(resto).filter(([, v]) => v !== undefined)),
+        // Arquivar (ativo: false) guarda quando; desarquivar limpa
+        ...(resto.ativo !== undefined && { arquivadoEm: resto.ativo ? null : (existente.arquivadoEm ?? new Date()) }),
         ...(tipoOsId !== undefined && { tipoOsId: tipoOsId || null }),
       },
       include: {
@@ -82,6 +86,6 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const existente = await prisma.formularioTemplate.findFirst({ where: { id, empresaId } });
   if (!existente) return NextResponse.json({ erro: "Formulário não encontrado" }, { status: 404 });
 
-  await prisma.formularioTemplate.update({ where: { id }, data: { ativo: false } });
+  await prisma.formularioTemplate.update({ where: { id }, data: { ativo: false, arquivadoEm: existente.arquivadoEm ?? new Date() } });
   return NextResponse.json({ ok: true });
 }
