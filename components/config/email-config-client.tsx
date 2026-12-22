@@ -9,9 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { Mail, CheckCircle2, XCircle, Send, FileText } from "lucide-react";
+import { Mail, CheckCircle2, XCircle, Send, FileText, Trash2 } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { plural } from "@/lib/texto/plural";
@@ -48,6 +48,7 @@ export function EmailConfigClient() {
   const [msg, setMsg] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [temApiKey, setTemApiKey] = useState(false);
+  const [removendo, setRemovendo] = useState(false);
   const [c, setC] = useState<Record<string, any>>({
     ativo: false, remetente: "", nomeRemetente: "", replyTo: "",
     diasLembreteVencimento: 3, diasLembreteOrcamento: 3, diasLembreteOrcamentoVencendo: 3, diasAposAprovacaoSemOs: 5, maxLembretesOrcamento: 3, pararSeVisualizado: true,
@@ -80,6 +81,22 @@ export function EmailConfigClient() {
       toast("Configuração de e-mail salva.");
       if (apiKey) { setTemApiKey(true); setApiKey(""); }
     } catch { setMsg("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+  }
+
+  /** Remove a chave guardada na hora (o campo vazio quer dizer "manter a atual"); o que está preenchido na tela fica */
+  async function removerChave() {
+    if (!(await confirmar({
+      titulo: "Remover a chave do Resend?",
+      mensagem: "Nenhum e-mail automático sai até uma nova chave ser salva. O remetente e os avisos ficam como estão.",
+      perigo: true, confirmarTexto: "Remover chave",
+    }))) return;
+    setRemovendo(true); setMsg("");
+    try {
+      const res = await fetch("/api/email/config", { method: "DELETE" });
+      if (!res.ok) { setMsg(await erroDaResposta(res, "Não foi possível remover a chave.")); return; }
+      setTemApiKey(false); setApiKey(""); setResultado(null);
+      toast("Chave do Resend removida.");
+    } catch { setMsg("Sem conexão. Tente de novo."); } finally { setRemovendo(false); }
   }
 
   async function testar() {
@@ -129,6 +146,7 @@ export function EmailConfigClient() {
         {podeEditar && (
           <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
             <Button type="button" variant="secondary" loading={testando} onClick={testar} data-testar-email><Send className="w-4 h-4" aria-hidden /> Testar configuração</Button>
+            {temApiKey && <Button type="button" variant="secondary" loading={removendo} onClick={() => void removerChave()} data-remover-chave-email><Trash2 className="w-4 h-4" aria-hidden /> Remover chave</Button>}
             {/* O teste usa a configuração gravada (lib/email.ts enviarEmailTeste), não os campos acima */}
             <p className="text-xs text-ink-muted" data-aviso-testar-email>O teste usa a configuração salva. Salve antes de testar.</p>
           </div>

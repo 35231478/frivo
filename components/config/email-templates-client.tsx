@@ -12,6 +12,7 @@ import { amostraDoModelo, variaveisDoModelo, variaveisSemValor } from "@/lib/ema
 import { QUANDO_SAI, TEMPLATE_AUTOMATICO } from "@/lib/relatorio-envio/modelo";
 import { Pencil, ArrowLeft, Check, Eye, Plus } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 
@@ -120,7 +121,11 @@ export function EmailTemplatesClient() {
               )}
             </div>
             </fieldset>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
+              {/* Preenche com o texto de fábrica e não grava: o Salvar ao lado confirma, como nas outras telas */}
+              {podeEditar && def && (
+                <VoltarAoPadrao disabled={salvando || (assunto === def.assunto && corpo === def.corpo)} aplicar={() => { setAssunto(def.assunto); setCorpo(def.corpo); }} />
+              )}
               <Button variant="secondary" onClick={() => setEditando(null)}>{podeEditar ? "Cancelar" : "Fechar"}</Button>
               {podeEditar && <Button loading={salvando} onClick={salvar} data-salvar-modelo-email><Check className="w-4 h-4" aria-hidden /> Salvar</Button>}
             </div>
