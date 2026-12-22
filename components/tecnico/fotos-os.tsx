@@ -12,6 +12,7 @@ import { Camera, Loader2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { Miniatura, processarFoto, type MarcaFoto } from "@/components/tecnico/captura";
+import { dataOriginalDaFoto } from "@/lib/tecnico/foto-app";
 import { CameraSequencia, cameraAoVivoDisponivel } from "@/components/tecnico/camera-sequencia";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { useTecnico } from "@/components/tecnico/contexto";
@@ -42,7 +43,6 @@ export function rotuloDaOpcao(e: { titulo: string; fabricante?: string | null; m
 /** Lê uma foto escolhida: a da câmera fica com a hora de agora; a da galeria, com a data original (EXIF ou do arquivo) */
 async function lerFoto(f: File, config: ConfigApp, marca: MarcaFoto, daGaleria: boolean): Promise<FotoDoLote> {
   if (!daGaleria) return { id: novoClientId(), dataUrl: await processarFoto(f, config, marca) };
-  const { dataOriginalDaFoto } = await import("@/lib/tecnico/foto-app");
   const quando = await dataOriginalDaFoto(f);
   return { id: novoClientId(), dataUrl: await processarFoto(f, config, marca, quando), galeria: { tiradaEm: quando ? quando.toISOString() : null } };
 }

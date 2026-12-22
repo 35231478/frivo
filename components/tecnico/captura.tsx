@@ -8,6 +8,12 @@ import { useTecnico } from "@/components/tecnico/contexto";
 import type { ConfigApp } from "@/lib/tecnico/config-app";
 import { dataHoraMarca } from "@/lib/fuso";
 import { fotoTiradaAgora, MSG_SO_CAMERA, podeGaleria, type OndeFoto } from "@/lib/tecnico/camera";
+// Varredura do app (22/12): o caminho da foto é importado junto do app, nunca na hora do clique. Sem sinal (e sem o
+// service worker com os arquivos guardados), o import tardio esperava o código até o prazo do navegador: o botão da
+// câmera ficava parado e a foto se perdia, sem aviso
+import { dataOriginalDaFoto, reduzirFotoApp } from "@/lib/tecnico/foto-app";
+import { aplicarMarcaDagua } from "@/lib/imagem-cliente";
+import { formatarCoord, posicaoAtual } from "@/lib/tecnico/geo";
 
 /* ───────── Foto: câmera do celular, comprimida no aparelho (~200–400 KB) ───────── */
 
@@ -20,7 +26,6 @@ async function montarLinhasMarca(config: ConfigApp, marca: MarcaFoto | undefined
   if (config.marcaDaguaOs && marca?.osNumero) linhas.push(`OS ${marca.osNumero}`);
   if (config.marcaDaguaEndereco && marca?.endereco) linhas.push(marca.endereco);
   if (config.marcaDaguaCoordenadas) {
-    const { posicaoAtual, formatarCoord } = await import("@/lib/tecnico/geo");
     const pos = await posicaoAtual();
     if (pos) linhas.push(formatarCoord(pos));
   }
@@ -34,10 +39,8 @@ async function montarLinhasMarca(config: ConfigApp, marca: MarcaFoto | undefined
  * permissões. `quando`: a data da marca (a foto da galeria leva a data em que foi tirada).
  */
 export async function processarFoto(arquivo: Blob, config: ConfigApp, marca: MarcaFoto | undefined, quando?: Date | null): Promise<string> {
-  const { reduzirFotoApp } = await import("@/lib/tecnico/foto-app");
   const { dataUrl, qualidade } = await reduzirFotoApp(arquivo);
   if (!config.marcaDagua) return dataUrl;
-  const { aplicarMarcaDagua } = await import("@/lib/imagem-cliente");
   return aplicarMarcaDagua(dataUrl, await montarLinhasMarca(config, marca, quando ?? undefined), qualidade);
 }
 
@@ -87,7 +90,6 @@ export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, d
           // P-06: da galeria (arquivo antigo, onde a galeria vale), a marca d'água leva a data em que a foto foi tirada
           if (fotoTiradaAgora(f)) await onFoto(await processarFoto(f, config, marca));
           else {
-            const { dataOriginalDaFoto } = await import("@/lib/tecnico/foto-app");
             const quando = await dataOriginalDaFoto(f);
             await onFoto(await processarFoto(f, config, marca, quando), { galeria: { tiradaEm: quando ? quando.toISOString() : null } });
           }
