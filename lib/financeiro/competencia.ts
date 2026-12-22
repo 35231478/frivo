@@ -158,6 +158,9 @@ export const lerOrdem = (v: string | undefined): OrdemCompetencia => (ORDENS_COM
 
 const valorComSinal = (l: Pick<LinhaCompetencia, "tipo" | "valor">) => (l.tipo === "SAIDA" ? -l.valor : l.valor);
 
+/** O mesmo que localeCompare(…, "pt-BR", { numeric: true }), com o comparador criado uma vez (milhares de linhas no ano) */
+const compararNumero = new Intl.Collator("pt-BR", { numeric: true }).compare;
+
 export function ordenarCompetencia(linhas: LinhaCompetencia[], ordem: OrdemCompetencia, dir: "asc" | "desc"): LinhaCompetencia[] {
   const chave = (a: LinhaCompetencia, b: LinhaCompetencia) => {
     if (ordem === "origem") return ROTULO_ORIGEM_COMPETENCIA[a.origem].localeCompare(ROTULO_ORIGEM_COMPETENCIA[b.origem], "pt-BR");
@@ -166,7 +169,7 @@ export function ordenarCompetencia(linhas: LinhaCompetencia[], ordem: OrdemCompe
   };
   // Empate: a data, depois a receita antes da despesa e o número (a ordem não muda de uma carga para outra)
   const desempate = (a: LinhaCompetencia, b: LinhaCompetencia) =>
-    a.dia.localeCompare(b.dia) || (a.tipo === b.tipo ? 0 : a.tipo === "ENTRADA" ? -1 : 1) || a.numero.localeCompare(b.numero, "pt-BR", { numeric: true });
+    a.dia.localeCompare(b.dia) || (a.tipo === b.tipo ? 0 : a.tipo === "ENTRADA" ? -1 : 1) || compararNumero(a.numero, b.numero);
   const s = dir === "desc" ? -1 : 1;
   return [...linhas].sort((a, b) => s * chave(a, b) || desempate(a, b));
 }

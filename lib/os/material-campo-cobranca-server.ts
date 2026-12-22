@@ -77,6 +77,17 @@ export async function travaFaturarCampoDaOs(osId: string): Promise<string | null
   return travaFaturarCampo(await prisma.osItemOrcamento.count({ where: { ordemServicoId: osId, conferirCampo: true } }));
 }
 
+/** O mesmo de `travaFaturarCampoDaOs` para muitas OS: uma contagem agrupada no lugar de uma por OS */
+export async function travasFaturarCampoDasOs(osIds: string[]): Promise<Map<string, string | null>> {
+  const unicos = [...new Set(osIds)];
+  const saida = new Map<string, string | null>(unicos.map((id) => [id, travaFaturarCampo(0)]));
+  for (let i = 0; i < unicos.length; i += 5000) {
+    const g = await prisma.osItemOrcamento.groupBy({ by: ["ordemServicoId"], where: { ordemServicoId: { in: unicos.slice(i, i + 5000) }, conferirCampo: true }, _count: { _all: true } });
+    for (const x of g) saida.set(x.ordemServicoId, travaFaturarCampo(x._count._all));
+  }
+  return saida;
+}
+
 type Resultado = { ok: true; item: unknown | null } | { ok: false; status: number; erro: string; precoTabela?: true };
 
 /**

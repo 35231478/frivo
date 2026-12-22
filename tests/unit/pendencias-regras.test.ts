@@ -134,8 +134,10 @@ describe("as regras novas como where", () => {
   it("OS sem técnico: em aberto, com atividade em aberto sem técnico ou sem atividade (a cancelada não conta)", () => {
     expect(ATIVIDADE_EM_ABERTO).toEqual(["AGENDADA", "EM_ANDAMENTO"]);
     // 20/11/2026, 12:00 em Brasília: o mês corrente vai até 01/12/2026 00:00 de Brasília (03:00 UTC)
+    // Empresa grande (12/2026): a lista dos status em aberto no lugar de "fora dos finais" (o banco usa o índice); as
+    // duas formas são a mesma enquanto em aberto + finais cobrirem o enum (tests/unit/os-em-aberto-status)
     expect(whereOsSemTecnico(new Date("2026-11-20T15:00:00.000Z"))).toEqual({
-      status: { notIn: ["CONCLUIDA", "CANCELADA"] },
+      status: { in: ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA"] },
       OR: [
         { atividades: { some: { status: { in: ["AGENDADA", "EM_ANDAMENTO"] }, tecnicoId: null } } },
         { atividades: { none: { status: { not: "CANCELADA" } } } },

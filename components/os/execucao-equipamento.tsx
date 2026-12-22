@@ -255,7 +255,7 @@ function Fotos({ fotos, somenteLeitura, onRemover, onAdicionar, dataAttr }: {
           {f.momento && <span className="absolute bottom-1 left-1 z-10 rounded bg-black/60 px-1 text-[10px] font-semibold text-white">{f.momento === "ANTES" ? "Antes" : "Depois"}</span>}
           <a href={`/api/fotos-atendimento/${f.id}`} target="_blank" rel="noreferrer">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/api/fotos-atendimento/${f.id}`} alt="Foto do atendimento" className="w-16 h-16 rounded-lg object-cover border border-surface-border" loading="lazy" />
+            <img src={`/api/fotos-atendimento/${f.id}?tam=mini`} alt="Foto do atendimento" className="w-16 h-16 rounded-lg object-cover border border-surface-border" loading="lazy" />
           </a>
           {!somenteLeitura && (
             <button type="button" onClick={() => onRemover(f.id)} aria-label="Excluir foto" className="absolute -top-1.5 -right-1.5 bg-white border border-surface-border rounded-full p-0.5 text-ink-muted hover:text-atrasado">

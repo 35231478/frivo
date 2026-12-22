@@ -147,10 +147,20 @@ type EntradaFatura = {
 };
 
 /**
+ * Leituras das OS da seleção já feitas em lote por quem monta muitas faturas de uma vez (o "A faturar", só leitura):
+ * a OS (concluída, da empresa), se já está faturada e os itens a cobrar. OS fora do mapa: lida uma a uma, como sempre.
+ */
+export interface PreCargaFatura {
+  os: Map<string, { id: string; numero: string; clienteId: string; contrato: { materiaisCampo: Contrato["materiaisCampo"] } | null }>;
+  jaFaturadas: ReadonlySet<string>;
+  itens: Map<string, Awaited<ReturnType<typeof itensFaturaveisDaOs>>>;
+}
+
+/**
  * As linhas da fatura, sem gravar nada: o "A faturar" mostra com elas o valor de cada origem (o mesmo cálculo
  * do "Gerar faturas"). `descontoPorGrupo`: o desconto do contrato e do orçamento, por origem.
  */
-export async function montarFatura(o: EntradaFatura) {
+export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
   const { empresaId, cliente, ano, mes, selecao } = o;
   const faturaUnica = !o.porContrato && cliente.tipoFaturamento === "FATURA_UNICA";
   const itens: Item[] = [];
@@ -162,9 +172,9 @@ export async function montarFatura(o: EntradaFatura) {
   // Contratos (itens, 15/12): cada item do contrato é uma linha (com o serviço dele: NFS-e sem pendência e retenções
   // do serviço); o desconto do contrato vai para o desconto da medição (a NFS-e rateia pelos itens). Contrato sem item
   // (de antes do SQL) sai com o item único de sempre ("Contrato N — mensalidade", o valor e o serviço da nota).
-  const itensGravados = await prisma.contratoItem.findMany({
+  const itensGravados = o.contratos.length ? await prisma.contratoItem.findMany({
     where: { contratoId: { in: o.contratos.map((c) => c.id) } }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
-  });
+  }) : [];
   let descontoContratos = 0;
   for (const ct of o.contratos) {
     if (valorMensalDe(ct) <= 0) continue;
@@ -250,12 +260,19 @@ export async function montarFatura(o: EntradaFatura) {
     const jaNaFatura = new Set(itens.map((i) => i.ordemServicoId).filter(Boolean));
     for (const osId of selecao.osIds) {
       if (jaNaFatura.has(osId)) continue;
-      const os = await prisma.ordemServico.findFirst({
-        where: { id: osId, empresaId, clienteId: cliente.id, status: "CONCLUIDA" },
-        select: { id: true, numero: true, contrato: { select: { materiaisCampo: true } } },
-      });
-      if (!os || (await osJaFaturada(os.id))) continue;
-      const { itens: execucao, adicionais } = await itensFaturaveisDaOs(os.id, { semMaterialCampo: !!os.contrato && materialTemCaminhoProprio(os.contrato.materiaisCampo) });
+      const lida = pre?.os.has(osId) && pre.itens.has(osId);
+      const os = lida
+        ? (pre!.os.get(osId)!.clienteId === cliente.id ? pre!.os.get(osId)! : null)
+        : await prisma.ordemServico.findFirst({
+          where: { id: osId, empresaId, clienteId: cliente.id, status: "CONCLUIDA" },
+          select: { id: true, numero: true, contrato: { select: { materiaisCampo: true } } },
+        });
+      if (!os || (lida ? pre!.jaFaturadas.has(os.id) : await osJaFaturada(os.id))) continue;
+      const semMaterialCampo = !!os.contrato && materialTemCaminhoProprio(os.contrato.materiaisCampo);
+      // Pré-carregados: os itens vêm todos; sem o material de campo é o mesmo filtro da consulta (a ordem não muda)
+      const { itens: execucao, adicionais } = lida
+        ? { ...pre!.itens.get(osId)!, itens: pre!.itens.get(osId)!.itens.filter((i) => !semMaterialCampo || i.materialCampoId === null) }
+        : await itensFaturaveisDaOs(os.id, { semMaterialCampo });
       const f = faturaDaOs(os.id, execucao.map((i) => ({ ...i, servicoId: i.orcamentoServico?.servicoId ?? i.servicoId ?? null })), adicionais);
       for (const l of f.linhas) {
         itens.push({
