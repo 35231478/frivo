@@ -10,6 +10,7 @@ import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { pode } from "@/lib/permissoes";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { semCustoNosItensOs } from "@/lib/os/custo";
+import { motivoNaoReabrirCancelada } from "@/lib/os/substituida";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { cancelarOs, statusHttp } from "@/lib/acoes-massa/regras";
 import { ehSolicitacaoPendente } from "@/lib/solicitacoes";
@@ -221,6 +222,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // outro caso é um AJUSTE MANUAL: o automático para de sobrescrever até "Voltar ao automático".
   // Escolher à mão justamente o que os fatos dizem não é exceção: a OS segue (ou volta) no automático.
   const reabrindo = existente.status === "CANCELADA" && status !== undefined && status !== "CANCELADA";
+  if (reabrindo) {
+    const substituida = await motivoNaoReabrirCancelada(id);
+    if (substituida) return NextResponse.json({ erro: substituida }, { status: 409 });
+  }
   let ajusteManual = status !== undefined && status !== existente.status && status !== "CANCELADA" && !reabrindo;
   let confirmaAutomatico = false;
   if (ajusteManual) {
