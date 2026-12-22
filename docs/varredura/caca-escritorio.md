@@ -54,3 +54,14 @@ Base de teste: banco local de QA (empresa "Polar"), build de produção na porta
 - **Obras:** as abas Etapas, Medições, Planilha de custo, OS e Histórico abrem em 1440 e 390, sem rolagem lateral e sem
   erro. Em 390, "Importar planilha", "Novo capítulo" e "Salvar planilha" saem da barra de propósito (`hidden md:flex`):
   a planilha é editada no computador.
+- **Frota:** lista, checklist (preencher e preenchidos) sem erro e sem rolagem lateral em 1440 e 390. O envio do checklist
+  trava o botão enquanto salva. Os atalhos "Seguro" e "Revisão" do painel de vencimentos apontavam para `/veiculos/{id}`,
+  que não existe (404): já corrigido pelas sessões de documentos (#1325) e números (#1348), sem mexer aqui.
+- **Pendências técnicas, Pendências de hoje, Prazos, Retornos, Desempenho, Colaboradores e Linha do tempo:** abrem sem
+  erro em 1440 e 390; "1 atividade em 22/12" na Linha do tempo bate com o banco (OS-1245, 14:30).
+
+## Observações (sem mudança)
+
+- **OS com duas visitas no mesmo dia:** a Agenda mostra um cartão por OS e por dia, pela primeira visita (regra escrita em
+  `calendario/page.tsx`). Com o VO-38, se a primeira já começou, o cartão trava e manda abrir a OS; antes, o arrastar
+  movia a visita concluída e deixava a outra no lugar.
