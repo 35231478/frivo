@@ -79,7 +79,7 @@ export async function pedirCotacoes(empresaId: string, usuarioId: string, pedido
   if (!ids.length) throw new ErroCotacao(400, "Escolha pelo menos um fornecedor.");
   return prisma.$transaction(async (tx) => {
     const pedido = await pedidoDaEmpresa(empresaId, pedidoId, tx);
-    if (pedidoEncerrado(pedido.status)) throw new ErroCotacao(409, "Pedido encerrado: não dá mais para cotar.");
+    if (pedidoEncerrado(pedido.status)) throw new ErroCotacao(409, "Pedido encerrado: não aceita mais cotação.");
     const itens = await itensDoPedido(pedidoId, tx);
     if (!itens.length) throw new ErroCotacao(400, "O pedido não tem itens para cotar.");
     const fornecedores = await tx.fornecedor.findMany({ where: { id: { in: ids }, empresaId, ativo: true }, select: { id: true, nome: true } });
@@ -173,8 +173,8 @@ export async function escolherCotacao(empresaId: string, usuarioId: string, pedi
       select: { id: true, situacao: true, frete: true, fornecedorId: true, fornecedor: { select: { nome: true, ativo: true } }, pedido: { select: { status: true } }, precos: { select: { pedidoItemId: true, valorUnitario: true, disponivel: true } } },
     });
     if (!c) throw new ErroCotacao(404, "Cotação não encontrada.");
-    if (pedidoEncerrado(c.pedido.status)) throw new ErroCotacao(409, "Pedido encerrado: não dá mais para escolher.");
-    if (c.situacao !== "RESPONDIDA") throw new ErroCotacao(409, c.situacao === "ESCOLHIDA" ? "Esta cotação já é a escolhida." : "Só dá para escolher uma cotação respondida.");
+    if (pedidoEncerrado(c.pedido.status)) throw new ErroCotacao(409, "Pedido encerrado: a cotação não pode mais ser escolhida.");
+    if (c.situacao !== "RESPONDIDA") throw new ErroCotacao(409, c.situacao === "ESCOLHIDA" ? "Esta cotação já é a escolhida." : "Só uma cotação respondida pode ser escolhida.");
     if (!c.fornecedor.ativo) throw new ErroCotacao(409, "Este fornecedor está inativo.");
     const agora = new Date();
     await tx.cotacaoCompra.updateMany({ where: { pedidoId, id: { not: c.id }, situacao: { in: ["AGUARDANDO", "RESPONDIDA", "ESCOLHIDA"] } }, data: { situacao: "DESCARTADA" } });

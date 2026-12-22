@@ -63,7 +63,7 @@ export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
 
   async function salvar() {
     setErro("");
-    if (nome.trim().length < 2) return setErro("Dê um nome (ex.: Reposição mensal de gás).");
+    if (nome.trim().length < 2) return setErro("Dê um nome (ex.: Reposição mensal de fluido refrigerante).");
     const validos = itens.filter((i) => i.descricao.trim());
     if (!validos.length) return setErro("Adicione ao menos um item com descrição.");
     const qtdRuim = validos.findIndex((i) => !((lerNumeroCampo(i.quantidade) ?? 0) > 0));
@@ -93,7 +93,7 @@ export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
           <AlertCircle className="w-4 h-4 shrink-0" />{erro}
         </div>
       )}
-      <FormField label="Nome"><Input value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Reposição mensal de gás" data-campo-recorrencia="nome" /></FormField>
+      <FormField label="Nome"><Input value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Reposição mensal de fluido refrigerante" data-campo-recorrencia="nome" /></FormField>
 
       <div className="space-y-2">
         {itens.map((it) => (

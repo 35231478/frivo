@@ -1,5 +1,6 @@
 "use client";
 
+import { InputData } from "@/components/ui/input-data";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -97,7 +98,7 @@ export function RespostaCotacaoForm({ itens, inicial, publico = false, rotuloEnv
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <FormField label="Frete (R$)"><Input inputMode="decimal" value={frete} onChange={(e) => setFrete(e.target.value)} data-frete-cotacao /></FormField>
         <FormField label="Entrega (dias)"><Input inputMode="numeric" value={prazo} onChange={(e) => setPrazo(e.target.value)} data-prazo-cotacao /></FormField>
-        <FormField label="Válida até"><Input type="date" value={validade} onChange={(e) => setValidade(e.target.value)} data-validade-cotacao /></FormField>
+        <FormField label="Válida até"><span data-validade-cotacao><InputData value={validade} onChange={setValidade} /></span></FormField>
         <FormField label="Pagamento"><Input value={condicao} maxLength={200} placeholder="Ex.: 28 dias" onChange={(e) => setCondicao(e.target.value)} data-condicao-cotacao /></FormField>
       </div>
       <FormField label="Observação"><Textarea rows={2} value={obs} maxLength={1000} onChange={(e) => setObs(e.target.value)} data-observacao-cotacao /></FormField>

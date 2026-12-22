@@ -6,6 +6,7 @@
  *   Solicitado → Em cotação (ao enviar o PC por e-mail ou WhatsApp) → Parcial / Concluído (a NF casou parte /
  *   todos os itens) | Cancelado. "Comprado" e "Entregue" são legados (o SQL migra).
  */
+import { saudacao } from "@/lib/mensagens/saudacao";
 import { pode, type Permissoes } from "@/lib/permissoes";
 
 export type StatusPedido = "SOLICITADO" | "COTANDO" | "PARCIAL" | "CONCLUIDO" | "CANCELADO" | "COMPRADO" | "ENTREGUE";
@@ -250,8 +251,8 @@ export const podeVincularNf = (user: Pick<UsuarioPedido, "role" | "permissoes">)
 
 /** Mensagem do WhatsApp para o fornecedor (com o link do PC) */
 export function mensagemFornecedor(p: { numero: string; empresa: string; contato?: string | null; prazo?: string | null; link: string }): string {
-  const saudacao = p.contato ? `Prezado(a) ${p.contato.split(" ")[0]},` : "Prezados,";
-  return `${saudacao}\n\nSegue o Pedido de Compra Nº ${p.numero} de ${p.empresa} para cotação${p.prazo ? ` (necessário até ${p.prazo})` : ""}:\n${p.link}\n\nPor favor, informe preço, validade e prazo de entrega.`;
+  const inicio = saudacao(p.contato);
+  return `${inicio}\n\nSegue o Pedido de Compra Nº ${p.numero} de ${p.empresa} para cotação${p.prazo ? ` (necessário até ${p.prazo})` : ""}:\n${p.link}\n\nInforme preço, validade e prazo de entrega.`;
 }
 
 // ───────────────────────── O pedido na tela (JSON da API e props da página) ─────────────────────────

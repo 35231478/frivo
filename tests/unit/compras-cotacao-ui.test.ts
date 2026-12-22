@@ -4,7 +4,7 @@
  *  - a seção do pedido: pedir a fornecedores (só os que ainda não têm cotação), a comparação com o menor preço de cada
  *    item e o menor total em destaque, escolher (confirma e chama a API), digitar a resposta;
  *  - quem só vê: a comparação sem botões;
- *  - a resposta do fornecedor no link: o total enquanto digita, "Não tenho", o envio e o "Recebemos".
+ *  - a resposta do fornecedor no link: o total enquanto digita, "Não tenho", o envio e o "Proposta recebida".
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -157,7 +157,7 @@ describe("Resposta do fornecedor pelo link", () => {
     await act(async () => { root.render(createElement(RespostaCotacaoPublica, { token: "tok-C", empresa: "Clima Teste", itens: ITENS, cotacao: cot("C", "Terceiro", situacao, [null, null]) as any, fechada, contato: "1133334444" })); });
   }
 
-  it("sem nenhum preço avisa; valor inválido avisa; com preço envia e mostra o Recebemos; dá para mudar", async () => {
+  it("sem nenhum preço avisa; valor inválido avisa; com preço envia e mostra Proposta recebida; dá para mudar", async () => {
     await montar();
     await act(async () => { $<HTMLFormElement>("[data-form-resposta-cotacao]")!.requestSubmit(); });
     expect($("[data-erro-resposta]")!.textContent).toMatch(/pelo menos um/);
@@ -168,10 +168,13 @@ describe("Resposta do fornecedor pelo link", () => {
     await digitar('[data-preco-item="it1"]', "1.250,00");
     await digitar('[data-preco-item="it2"]', "9");
     await digitar("[data-respondente-cotacao]", "Carlos");
+    // Válida até: o campo de data do sistema (dd/mm/aaaa), não o do navegador
+    expect($<HTMLInputElement>("[data-validade-cotacao] input[data-input-data]")!.placeholder).toBe("dd/mm/aaaa");
+    await digitar("[data-validade-cotacao] input[data-input-data]", "15/01/2027");
     expect($("[data-total-resposta]")!.textContent).toContain("2.527,00");
     await act(async () => { $<HTMLFormElement>("[data-form-resposta-cotacao]")!.requestSubmit(); });
     expect(chamadas[0].url).toBe("/api/publico/cotacoes/tok-C");
-    expect(chamadas[0].corpo).toMatchObject({ respondente: "Carlos", precos: [{ pedidoItemId: "it1", valorUnitario: 1250, disponivel: true }, { pedidoItemId: "it2", valorUnitario: 9, disponivel: true }] });
+    expect(chamadas[0].corpo).toMatchObject({ respondente: "Carlos", validadeEm: "2027-01-15", precos: [{ pedidoItemId: "it1", valorUnitario: 1250, disponivel: true }, { pedidoItemId: "it2", valorUnitario: 9, disponivel: true }] });
     expect($("[data-cotacao-enviada]")).toBeTruthy();
     await clicar($("[data-mudar-resposta]"));
     expect($<HTMLInputElement>('[data-preco-item="it1"]')!.value).toBe("1250");
@@ -180,6 +183,6 @@ describe("Resposta do fornecedor pelo link", () => {
   it("a escolhida fica só para ver, com o agradecimento", async () => {
     await montar(true, "ESCOLHIDA");
     expect($("[data-form-resposta-cotacao]")).toBeNull();
-    expect($("[data-cotacao-fechada]")!.textContent).toContain("escolheu a sua proposta");
+    expect($("[data-cotacao-fechada]")!.textContent).toContain("escolheu esta proposta");
   });
 });

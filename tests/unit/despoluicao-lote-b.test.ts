@@ -37,7 +37,9 @@ describe("entrada, portal e público", () => {
     expect(src, f).not.toMatch(/Olá|Bem-vind/);
   });
   it("mensagens ao cliente/fornecedor começam formais", () => {
-    expect(ler("lib/compras/pedido.ts")).toMatch(/Prezado\(a\) \$\{[^}]+\},` : "Prezados,"/);
+    // Saudação única nas mensagens que saem do sistema (decisão de 22/12): o pedido de compra ao fornecedor usa saudacao()
+    expect(ler("lib/compras/pedido.ts")).toMatch(/saudacao\(p\.contato\)/);
+    expect(ler("lib/compras/pedido.ts")).not.toMatch(/Prezad|Por favor/);
     expect(ler("app/api/orcamentos/[id]/enviar/route.ts")).toMatch(/Prezado\(a\)/);
     for (const f of ["lib/orcamento-helpers.ts", "components/relatorio/relatorio-envio.tsx", "app/api/medicoes/[id]/acao/route.ts"]) {
       expect(ler(f), f).not.toMatch(/Olá/);

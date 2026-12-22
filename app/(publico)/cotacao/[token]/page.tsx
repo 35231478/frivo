@@ -30,7 +30,7 @@ export default async function CotacaoPublicaPage({ params }: { params: Promise<{
           <div className="min-w-0">
             <p className="text-xs text-ink-muted">Pedido de cotação · {d.pedido.numero}</p>
             <h1 className="text-lg font-bold text-ink truncate">{empresa}</h1>
-            <p className="text-sm text-ink-muted">Para {d.cotacao.fornecedor.nome}{d.pedido.prazoNecessario ? ` · precisamos até ${new Date(d.pedido.prazoNecessario).toLocaleDateString("pt-BR", { timeZone: "UTC" })}` : ""}</p>
+            <p className="text-sm text-ink-muted">Para {d.cotacao.fornecedor.nome}{d.pedido.prazoNecessario ? ` · necessário até ${new Date(d.pedido.prazoNecessario).toLocaleDateString("pt-BR", { timeZone: "UTC" })}` : ""}</p>
           </div>
         </header>
         {d.pedido.observacao && <p className="card-padded text-sm text-ink whitespace-pre-wrap" data-observacao-pedido-cotacao>{d.pedido.observacao}</p>}

@@ -52,7 +52,7 @@ const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.");
 const num = (min: number, max: number, msg: string) => z.preprocess((v) => (typeof v === "string" ? Number(v.replace(",", ".")) : v), z.number({ invalid_type_error: msg }).finite(msg).min(min, msg).max(max, msg));
 
 export const recorrenciaSchema = z.object({
-  nome: z.string().trim().min(2, "Dê um nome (ex.: Reposição mensal de gás).").max(120),
+  nome: z.string().trim().min(2, "Dê um nome (ex.: Reposição mensal de fluido refrigerante).").max(120),
   fornecedorId: z.string().max(64).nullable().optional(),
   compradorId: z.string().max(64).nullable().optional(),
   motivo: z.string().trim().max(200).nullable().optional(),

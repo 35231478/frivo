@@ -33,7 +33,7 @@ export function RespostaCotacaoPublica({ token, empresa, itens, cotacao, fechada
     return (
       <section className="card-padded space-y-2 text-sm" data-cotacao-fechada>
         <p className="font-medium text-ink">Esta cotação foi encerrada.</p>
-        <p className="text-ink-muted">{atual.situacao === "ESCOLHIDA" ? `${empresa} escolheu a sua proposta. Obrigado.` : `${empresa} já concluiu esta compra. Obrigado pela atenção.`}</p>
+        <p className="text-ink-muted">{atual.situacao === "ESCOLHIDA" ? `${empresa} escolheu esta proposta.` : `${empresa} já concluiu esta compra.`}</p>
         {atual.respondidaEm && <p className="text-ink-muted">Sua proposta: {formatarMoeda(atual.total)}.</p>}
         {contato && <p className="text-ink-muted">Dúvidas: {contato}</p>}
       </section>
@@ -43,7 +43,7 @@ export function RespostaCotacaoPublica({ token, empresa, itens, cotacao, fechada
   if (enviada) {
     return (
       <section className="card-padded space-y-3 text-sm" data-cotacao-enviada>
-        <p className="flex items-center gap-2 font-semibold text-ok-texto"><CheckCircle2 className="w-5 h-5" aria-hidden /> Recebemos a sua proposta.</p>
+        <p className="flex items-center gap-2 font-semibold text-ok-texto"><CheckCircle2 className="w-5 h-5" aria-hidden /> Proposta recebida.</p>
         <p className="text-ink-muted">{empresa} vai comparar as propostas e avisar. Dá para mudar a resposta enquanto a compra não for decidida.</p>
         <Button variant="secondary" size="sm" onClick={() => setEnviada(false)} data-mudar-resposta>Mudar a resposta</Button>
       </section>
@@ -53,7 +53,7 @@ export function RespostaCotacaoPublica({ token, empresa, itens, cotacao, fechada
   return (
     <section className="card-padded space-y-3" data-responder-cotacao>
       <div>
-        <h2 className="text-base font-semibold text-ink">{atual.respondidaEm ? "Sua proposta (dá para mudar)" : "Sua proposta"}</h2>
+        <h2 className="text-base font-semibold text-ink">Proposta</h2>
         <p className="text-sm text-ink-muted">Informe o preço por unidade de cada item. Marque “Não tenho” no que não puder fornecer.</p>
       </div>
       <RespostaCotacaoForm itens={itens} inicial={atual} publico rotuloEnviar="Enviar proposta" onEnviar={enviar} />

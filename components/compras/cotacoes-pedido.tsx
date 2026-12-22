@@ -77,7 +77,7 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
 
   const linkDe = (c: CotacaoTela) => `${window.location.origin}/cotacao/${c.token}`;
   async function copiar(c: CotacaoTela) {
-    try { await navigator.clipboard.writeText(linkDe(c)); toast("Link copiado."); } catch { toast("Não deu para copiar: copie o link pelo WhatsApp.", "erro"); }
+    try { await navigator.clipboard.writeText(linkDe(c)); toast("Link copiado."); } catch { toast("Não foi possível copiar. Envie o link pelo WhatsApp.", "erro"); }
     if (podeAgir) void acao(c, "enviada");
   }
   function whatsapp(c: CotacaoTela) {

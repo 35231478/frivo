@@ -54,7 +54,7 @@ describe("Cotação: total e comparação", () => {
 
   it("a mensagem do WhatsApp leva a empresa, o número, o prazo e o link", () => {
     expect(mensagemCotacao({ numero: "PCI-2027-0004", empresa: "Clima Total", link: "https://x/cotacao/t", prazo: "10/01/2027" }))
-      .toBe("Olá! A Clima Total pede uma cotação para o pedido PCI-2027-0004. Precisamos até 10/01/2027. Responda pelo link: https://x/cotacao/t");
+      .toBe("Olá. Clima Total pede cotação do pedido PCI-2027-0004. Prazo: 10/01/2027. Responda pelo link: https://x/cotacao/t");
   });
 });
 

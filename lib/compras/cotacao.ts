@@ -6,6 +6,7 @@
  * preços (o menor de cada item e o menor total) e o comprador escolhe uma: o pedido fica com aquele fornecedor e os
  * preços dele, e as outras cotações ficam descartadas.
  */
+import { saudacao } from "@/lib/mensagens/saudacao";
 import { z } from "zod";
 import { pode, type Permissoes } from "@/lib/permissoes";
 
@@ -99,10 +100,10 @@ export const cotacaoAberta = (situacao: string, pedidoEncerrado: boolean) =>
   !pedidoEncerrado && (situacao === "AGUARDANDO" || situacao === "RESPONDIDA");
 
 /** A mensagem para o fornecedor (WhatsApp ou e-mail), com o link da resposta */
-export function mensagemCotacao(p: { numero: string; empresa: string; link: string; prazo?: string | null }): string {
+export function mensagemCotacao(p: { numero: string; empresa: string; link: string; prazo?: string | null; contato?: string | null }): string {
   return [
-    `Olá! A ${p.empresa} pede uma cotação para o pedido ${p.numero}.`,
-    p.prazo ? `Precisamos até ${p.prazo}.` : null,
+    `${saudacao(p.contato)} ${p.empresa} pede cotação do pedido ${p.numero}.`,
+    p.prazo ? `Prazo: ${p.prazo}.` : null,
     `Responda pelo link: ${p.link}`,
   ].filter(Boolean).join(" ");
 }
