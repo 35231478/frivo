@@ -44,6 +44,24 @@ O formulário configurável vira o modelo único; o resto é copiado para ele.
 6. Tabelas antigas paradas, só para consulta.
 7. Depois: cadastro de ambientes e vínculo por ambiente.
 
+## Situação (22/12)
+
+| Passo do plano | Onde | Situação |
+|---|---|---|
+| 1. Tabelas novas | #1233 (pacote #1241) | SQL aplicado em produção |
+| 2. Lista e editor | #1252 (pacote B) | aberto |
+| 2. Tipos de pergunta, condição, editor no padrão do Field | #1279 (pacote C) | aberto |
+| 2 e 3. Vínculos editáveis, histórico de alterações, filtros por data, exportar e importar modelo, Excel | PR único dos passos 4, 5 e 6 da cadeia | aberto |
+| 4. Cópia dos dados | `prisma/sql/2027-07-01_formularios_copia_legado.sql`, no mesmo PR | aguarda o OK do Edione; ninguém roda |
+| Leitura do relatório | `lib/formularios/relatorio.ts` (`formulariosLidosDaOs`) | entregue; a troca no relatório é da sessão do relatório |
+| 5. App, execução no escritório, PMOC e veículo lendo o modelo novo | um PR por superfície | a fazer, depois da cópia aplicada |
+| 6. Tabelas antigas só para consulta | depois do passo 5 | a fazer |
+| 7. Ambientes | depois | a fazer |
+
+Os vínculos editados na tela gravam em `form_type_mappings` (o que o app lê hoje). `formulario_vinculos` só recebe a
+cópia; passa a ser a fonte quando o app trocar (passo 5). Os formulários copiados do checklist e do veículo ficam fora
+da lista de Formulários até a troca de cada tela (`origem_legado` preenchido).
+
 ## Como o app e o relatório leem
 
 - **App do técnico**: uma função resolve os formulários da atividade pelos vínculos e congela a versão quando a atividade começa. O pacote offline leva perguntas e condições; o app desenha cada pergunta pelo tipo e avalia as condições no aparelho. Concluir e impedir exigem as obrigatórias de cada caso.
