@@ -5,7 +5,7 @@
  *    empresa) e confere com o que a empresa da sessão guardou; nunca devolve login, senha nem token; guarda 6 h;
  *  - sem o emissor ligado: 503 com o motivo; código inválido: 400; sem Financeiro › Fiscal: 403; 404 do emissor = cidade
  *    não atendida;
- *  - statusDasNotas: NFS-e e NF-e da empresa da sessão (as contagens não misturam outra empresa).
+ *  - blocosFiscais: NFS-e e NF-e da empresa da sessão (as contagens não misturam outra empresa).
  *   PG_TESTE_URL="postgresql://ci:ci@localhost:5432/ci" npx vitest run tests/unit/fiscal-cidade-pg --fileParallelism=false
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -152,19 +152,20 @@ describe.skipIf(!URL_PG)("passo a passo da cidade e status por tipo de nota (ban
     expect(r.texto).not.toContain(SENHA_PREF);
   });
 
-  it("status por tipo de nota da empresa da sessão: NFS-e incompleta; NF-e sem regras nem IE, 1 produto sem NCM (o inativo e o da outra empresa não contam)", async () => {
+  it("blocos da empresa da sessão: NFS-e desconfigurada, sem certificado; regras de NF-e sem IE e 1 produto sem NCM (o inativo e o da outra empresa não contam)", async () => {
     const { carregarEmitente } = await import("@/lib/nfse/emitente-server");
-    const { statusDasNotas } = await import("@/lib/nfse/status-notas-server");
-    const [nfse, nfe] = await statusDasNotas("e1", await carregarEmitente("e1"));
-    expect(nfse).toMatchObject({ tipo: "NFSE", estado: "INCOMPLETA" });
-    expect(nfe).toMatchObject({ tipo: "NFE", estado: "NAO_CONFIGURADA" });
-    expect(nfe.faltas).toEqual([
-      "Inscrição estadual em Dados da empresa", "Natureza de operação (ex.: Venda)", "Regra fiscal (CFOP, CSOSN/CST, PIS e COFINS)",
-      "NCM em 1 produto", "Certificado digital A1 (o mesmo da NFS-e)",
-    ]);
-    const [nfse2, nfe2] = await statusDasNotas("e2", await carregarEmitente("e2"));
-    expect(nfse2.estado).toBe("PRONTA");
-    expect(nfe2.estado).toBe("INCOMPLETA"); // tem natureza e IE; falta regra e NCM
-    expect(nfe2.faltas).toEqual(["Regra fiscal (CFOP, CSOSN/CST, PIS e COFINS)", "NCM em 1 produto"]);
+    const { blocosFiscais } = await import("@/lib/nfse/status-notas-server");
+    const r = await blocosFiscais("e1", await carregarEmitente("e1"));
+    const l = Object.fromEntries(r.blocos.flatMap((b) => b.linhas).map((x) => [x.id, x]));
+    expect(l["emissao-nfse"].estado).toBe("DESCONFIGURADO");
+    expect(l.certificado).toMatchObject({ estado: "DESCONFIGURADO", acao: "Enviar certificado" });
+    expect(l["regras-nfe"].detalhe).toBe("Falta: inscrição estadual (em Dados da empresa); natureza de operação; regra fiscal; NCM em 1 produto.");
+    const r2 = await blocosFiscais("e2", await carregarEmitente("e2"));
+    const l2 = Object.fromEntries(r2.blocos.flatMap((b) => b.linhas).map((x) => [x.id, x]));
+    expect(l2["emissao-nfse"].estado).toBe("CONFIGURADO");
+    expect(l2.certificado).toMatchObject({ estado: "CONFIGURADO", detalhe: "Válido até 01/01/2030." });
+    expect(l2["regras-nfe"].detalhe).toBe("Falta: regra fiscal; NCM em 1 produto.");
+    expect(r2.alertas).toEqual([]);
   });
+
 });

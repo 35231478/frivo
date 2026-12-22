@@ -4,10 +4,10 @@
  *  - sistema da prefeitura: login, senha ou token conforme a cidade, conferidos com o que está guardado;
  *  - integração por arquivo, emissão interrompida e cancelamento fora do emissor viram avisos (não travam);
  *  - cidade não atendida (404 no emissor) = falta, com o caminho;
- *  - NFS-e pelo status do emitente; NF-e pelas regras, inscrição estadual, NCM e certificado (emissão ainda não existe).
+ *  - blocos NFS-e e NF-e (como no Conta Azul): uma linha por função, Configurado/Desconfigurado/Recusado e o botão; alertas.
  */
 import { describe, expect, it } from "vitest";
-import { passoAPassoDaCidade, statusNfe, statusNfse, type SituacaoDaEmpresa } from "@/lib/nfse/cidade";
+import { blocosDasNotas, passoAPassoDaCidade, type EntradaBlocos, type SituacaoDaEmpresa } from "@/lib/nfse/cidade";
 
 const TUDO: SituacaoDaEmpresa = { inscricaoMunicipal: true, certificado: true, prefeituraLogin: true, prefeituraSenha: true, ambiente: "HOMOLOGACAO" };
 const NADA: SituacaoDaEmpresa = { inscricaoMunicipal: false, certificado: false, prefeituraLogin: false, prefeituraSenha: false, ambiente: "HOMOLOGACAO" };
@@ -75,22 +75,81 @@ describe("passo a passo da cidade", () => {
   });
 });
 
-describe("status por tipo de nota", () => {
-  it("NFS-e segue o status do emitente", () => {
-    expect(statusNfse({ status: "ATIVO", pendencias: [], ambiente: "PRODUCAO", href: "#e" })).toMatchObject({ estado: "PRONTA", texto: "Emite notas de serviço em Produção.", faltas: [] });
-    expect(statusNfse({ status: "PENDENTE", pendencias: ["Inscrição municipal", "Regime tributário"], ambiente: "HOMOLOGACAO", href: "#e" })).toMatchObject({ estado: "INCOMPLETA", texto: "Falta: 2 itens.", faltas: ["Inscrição municipal", "Regime tributário"] });
-    expect(statusNfse({ status: "NAO_CONFIGURADO", pendencias: ["a"], ambiente: "HOMOLOGACAO", href: "#e" }).estado).toBe("NAO_CONFIGURADA");
-    expect(statusNfse({ status: "ERRO", pendencias: [], ambiente: "HOMOLOGACAO", ultimoErro: "CNPJ recusado", href: "#e" })).toMatchObject({ estado: "ERRO", texto: "CNPJ recusado" });
+const BASE: EntradaBlocos = {
+  emitente: { status: "ATIVO", pendencias: [] },
+  certificado: { validoAte: "2027-10-01T00:00:00.000Z", dias: 283, vencido: false, vencendo: false },
+  aviso: { ativo: true, registradoEm: "2026-11-02T10:00:00.000Z", erro: null, desatualizado: false },
+  nfe: { inscricaoEstadual: true, naturezas: 2, regras: 1, produtosSemNcm: 0 },
+  hrefNfe: "/configuracoes?secao=nfe-produto",
+};
+const linhas = (e: EntradaBlocos) => Object.fromEntries(blocosDasNotas(e).blocos.flatMap((b) => b.linhas).map((l) => [l.id, [l.estado, l.acao]]));
+
+describe("blocos de notas (NFS-e e NF-e)", () => {
+  it("tudo em ordem: configurado, sem alertas; a emissão de NF-e é Em breve", () => {
+    const r = blocosDasNotas(BASE);
+    expect(r.alertas).toEqual([]);
+    expect(r.blocos.map((b) => [b.tipo, b.linhas.map((l) => l.titulo)])).toEqual([
+      ["NFSE", ["Emissão de NFS-e", "Certificado digital A1", "Aviso automático do emissor"]],
+      ["NFE", ["Emissão de NF-e", "Regras de impostos da NF-e"]],
+    ]);
+    expect(linhas(BASE)).toEqual({
+      "emissao-nfse": ["CONFIGURADO", "Editar"], certificado: ["CONFIGURADO", null], aviso: ["CONFIGURADO", null],
+      "emissao-nfe": ["EM_BREVE", null], "regras-nfe": ["CONFIGURADO", "Editar"],
+    });
+    expect(r.blocos[0].linhas[1].detalhe).toBe("Válido até 01/10/2027.");
   });
 
-  it("NF-e: sem regras = não configurada; com regras e faltas = incompleta; tudo pronto = em breve (a emissão ainda não existe)", () => {
-    const base = { inscricaoEstadual: true, naturezas: 3, regras: 2, produtosSemNcm: 0, certificado: true, href: "/x" };
-    expect(statusNfe({ ...base, naturezas: 0, regras: 0 }).estado).toBe("NAO_CONFIGURADA");
-    const inc = statusNfe({ ...base, inscricaoEstadual: false, produtosSemNcm: 1 });
-    expect(inc.estado).toBe("INCOMPLETA");
-    expect(inc.faltas).toEqual(["Inscrição estadual em Dados da empresa", "NCM em 1 produto"]);
-    const pronta = statusNfe(base);
-    expect(pronta.estado).toBe("EM_BREVE");
-    expect(pronta.texto).toContain("ainda não está disponível");
+  it("nada configurado: desconfigurado, com o que falta e o botão de configurar", () => {
+    const e: EntradaBlocos = { ...BASE, emitente: { status: "NAO_CONFIGURADO", pendencias: ["Inscrição municipal", "Certificado"] }, certificado: null,
+      aviso: { ativo: false, registradoEm: null, erro: null, desatualizado: false }, nfe: { inscricaoEstadual: false, naturezas: 0, regras: 0, produtosSemNcm: 3 } };
+    expect(linhas(e)).toMatchObject({ "emissao-nfse": ["DESCONFIGURADO", "Configurar"], certificado: ["DESCONFIGURADO", "Enviar certificado"], aviso: ["DESCONFIGURADO", "Configurar"], "regras-nfe": ["DESCONFIGURADO", "Configurar"] });
+    const r = blocosDasNotas(e);
+    expect(r.blocos[0].linhas[0].detalhe).toBe("Falta: Inscrição municipal; Certificado.");
+    expect(r.blocos[1].linhas[1].detalhe).toBe("Falta: inscrição estadual (em Dados da empresa); natureza de operação; regra fiscal; NCM em 3 produtos.");
+  });
+
+  it("emissor recusou: Recusado + Corrigir, com o erro, e o alerta no topo", () => {
+    const r = blocosDasNotas({ ...BASE, emitente: { status: "ERRO", pendencias: [], ultimoErro: "CNPJ recusado" } });
+    expect(r.blocos[0].linhas[0]).toMatchObject({ estado: "RECUSADO", acao: "Corrigir", detalhe: "CNPJ recusado" });
+    expect(r.alertas.map((a) => [a.id, a.tom, a.texto])).toEqual([["emissor-recusou", "erro", "CNPJ recusado"]]);
+  });
+
+  it("certificado vencido: Vencido + Atualizar certificado e o alerta vermelho; vencendo: aviso amarelo", () => {
+    const venc = blocosDasNotas({ ...BASE, certificado: { validoAte: "2026-12-19T00:00:00.000Z", dias: -3, vencido: true, vencendo: false } });
+    expect(venc.blocos[0].linhas[1]).toMatchObject({ estado: "VENCIDO", acao: "Atualizar certificado", detalhe: "Venceu em 19/12/2026.", href: "#certificado-a1" });
+    expect(venc.alertas[0]).toMatchObject({ id: "certificado-vencido", tom: "erro", titulo: "Seu certificado A1 está vencido" });
+    const vencendo = blocosDasNotas({ ...BASE, certificado: { validoAte: "2027-01-10T00:00:00.000Z", dias: 19, vencido: false, vencendo: true } });
+    expect(vencendo.blocos[0].linhas[1]).toMatchObject({ estado: "VENCENDO", detalhe: "Vence em 10/01/2027 (19 dias)." });
+    expect(vencendo.alertas[0].tom).toBe("atencao");
+  });
+
+  it("aviso automático: recusado pelo emissor ou ambiente trocado pede para corrigir", () => {
+    expect(linhas({ ...BASE, aviso: { ...BASE.aviso, erro: "URL recusada" } }).aviso).toEqual(["RECUSADO", "Corrigir"]);
+    expect(linhas({ ...BASE, aviso: { ...BASE.aviso, desatualizado: true } }).aviso).toEqual(["DESCONFIGURADO", "Reconfigurar"]);
+  });
+  it("busca automática de NFS-e: desligada, ligada, parada pelo certificado ou por outro erro; NF-e em breve", () => {
+    const B = { ...BASE, hrefBusca: "/financeiro/notas-recebidas" };
+    const off = blocosDasNotas({ ...B, busca: { ativa: false, ultimaEm: null, erro: null } });
+    expect(off.blocos.map((b) => b.linhas.map((l) => l.id))).toEqual([
+      ["emissao-nfse", "busca-nfse", "certificado", "aviso"], ["emissao-nfe", "regras-nfe", "busca-nfe"],
+    ]);
+    expect(off.blocos[0].linhas[1]).toMatchObject({ estado: "DESCONFIGURADO", acao: "Configurar", href: "/financeiro/notas-recebidas" });
+    expect(off.blocos[1].linhas[2]).toMatchObject({ estado: "EM_BREVE", acao: null });
+    expect(off.alertas).toEqual([]);
+
+    const ok = blocosDasNotas({ ...B, busca: { ativa: true, ultimaEm: "2026-12-21T09:00:00.000Z", erro: null } });
+    expect(ok.blocos[0].linhas[1]).toMatchObject({ estado: "CONFIGURADO", acao: "Ver notas", detalhe: "Última busca em 21/12/2026." });
+
+    const recusado = blocosDasNotas({ ...B, busca: { ativa: true, ultimaEm: null, erro: "Certificado digital inválido" } });
+    expect(recusado.blocos[0].linhas[1]).toMatchObject({ estado: "RECUSADO", acao: "Corrigir", href: "#certificado-a1", detalhe: "Certificado digital inválido" });
+    expect(recusado.alertas.map((a) => [a.id, a.tom])).toEqual([["busca-parou", "erro"]]);
+
+    const vencido = blocosDasNotas({ ...B, certificado: { validoAte: "2026-12-19T00:00:00.000Z", dias: -3, vencido: true, vencendo: false }, busca: { ativa: true, ultimaEm: null, erro: null } });
+    expect(vencido.blocos[0].linhas[1]).toMatchObject({ estado: "RECUSADO", detalhe: "Certificado A1 vencido em 19/12/2026." });
+    expect(vencido.alertas.map((a) => a.id)).toEqual(["certificado-vencido", "busca-parou"]);
+
+    const outro = blocosDasNotas({ ...B, busca: { ativa: true, ultimaEm: null, erro: "Tempo esgotado no PlugNotas" } });
+    expect(outro.blocos[0].linhas[1]).toMatchObject({ estado: "RECUSADO", href: "/financeiro/notas-recebidas" });
+    expect(outro.alertas).toEqual([]);
   });
 });

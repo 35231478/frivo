@@ -192,7 +192,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
         )}
       </div>
 
-      <AvisoPlugNotas webhook={e.webhook} onAtualizar={(webhook) => setE((s) => ({ ...s, webhook }))} />
+      <div id="aviso-emissor" className="scroll-mt-4"><AvisoPlugNotas webhook={e.webhook} onAtualizar={(webhook) => setE((s) => ({ ...s, webhook }))} /></div>
 
       <FormSection title="Tributação" icon={<ShieldCheck className="w-4 h-4" />}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -330,6 +330,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
           Enviada por conexão segura e guardada criptografada. Não aparece de novo.</p>
       </FormSection>
 
+      <div id="certificado-a1" className="scroll-mt-4" />
       <FormSection title="Certificado digital A1" icon={<FileKey2 className="w-4 h-4" />}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FormField label={c ? "Enviar novo certificado (opcional)" : "Arquivo do certificado (.pfx ou .p12)"} required={!c} dica={AJUDA_CERTIFICADO}>
