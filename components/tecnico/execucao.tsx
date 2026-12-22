@@ -85,6 +85,7 @@ import { AbasOs, BuscaEquipamentos, CabecalhoSecao, PainelOs, UseiOPrevisto, use
 import { abasDaOs, abaValida, contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { unidadeNaTela } from "@/lib/tecnico/unidade-externa";
+import { PerguntaPresentes } from "@/components/tecnico/presentes";
 import { BlocoAtendimentoAnterior, CampoRecado, RecusasDeVinculo, SeloFeito } from "@/components/tecnico/continuidade";
 import { conflitosDaFila, feitosPorEquipamento, opsDoRecado, pedeRecadoNoConcluir, precisamRefazer, textoSelo, type FeitoRetrato } from "@/lib/tecnico/continuidade";
 import {
@@ -444,6 +445,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       {!previa && <RecusasDeVinculo r={r} x={x} fila={fila} />}
       {/* Item 15 (A26): quem atendeu antes nesta OS, o recado e a conversa com a equipe (antes de chegar também) */}
       <BlocoAtendimentoAnterior r={r} x={x} />
+      {/* A9: quem está junto (uma vez, com a equipe já marcada), depois do "Cheguei" */}
+      {!previa && <PerguntaPresentes r={r} x={x} fila={fila} registrar={registrar} />}
       {/* A17: equipamento tirado da OS pelo escritório com gravações deste aparelho por subir: avisa e descarta de uma vez */}
       {!previa && <EquipamentosForaDaOs r={r} x={x} fila={fila} />}
       {/* A24: encerrada (por outra pessoa ou pelo escritório) com fotos da câmera rápida ainda sem equipamento: a
