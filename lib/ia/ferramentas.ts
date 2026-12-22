@@ -17,16 +17,23 @@ import { chaveDiaBR, hojeDiaCivil, inicioHojeBR, inicioMesBR } from "@/lib/fuso"
 import { dadosFinanceiro } from "@/lib/dashboard/dados";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import {
-  dataBR, ehTecnico, escopoOs, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
+  dataBR, diaBR, ehTecnico, escopoOs, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
 } from "@/lib/ia/base";
+import { contratoVencido } from "@/lib/contratos/vigencia";
+import { equivalenteEmMeses, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { FERRAMENTAS_FASE1 } from "@/lib/ia/ferramentas-fase1";
 
+import { LABELS_STATUS_CONTRATO, LABELS_TIPO_CONTRATO } from "@/lib/utils";
 export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base";
 
 const STATUS_OS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA", "CONCLUIDA", "CANCELADA"] as const;
 const ABERTAS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA"] as const;
 
 /** "OS-107", "OS-2026-0107", "0107" ou "107" → filtro pelo número da OS (ou do chamado), sempre na empresa. */
+/** O equivalente do contrato em `meses` meses, com a conta da lista de Contratos */
+const equivalente = (c: { periodicidade: string | null; valorMensal: unknown }, meses: number) =>
+  equivalenteEmMeses([{ periodicidade: c.periodicidade, _sum: { valorMensal: c.valorMensal } }], meses);
+
 function filtroNumero(numero: string, empresaId: string) {
   const n = numero.trim().toUpperCase();
   if (/^\d{1,9}$/.test(n)) {
@@ -317,14 +324,14 @@ export const FERRAMENTAS: Ferramenta[] = [
         equipamentos: lista.map((e) => ({
           equipamento: [e.marca, e.modelo, e.nome].filter(Boolean).join(" "), serie: e.numeroSerie, patrimonio: e.patrimonio, tipo: e.tipo,
           capacidade: e.capacidade, fluido: e.fluido, cliente: nomeCli(e.unidade?.cliente), unidade: e.unidade?.nome ?? null,
-          setor: e.setor, ambiente: e.localizacao, garantiaAte: dataBR(e.garantiaAte), ativo: e.ativo, atendimentos: e._count.atividades,
+          setor: e.setor, ambiente: e.localizacao, garantiaAte: diaBR(e.garantiaAte), ativo: e.ativo, atendimentos: e._count.atividades,
         })),
       };
     },
   },
   {
     nome: "status_contrato",
-    descricao: "Situação de contratos por número ou nome do cliente (até 5): status, tipo, vigência, valor mensal e locais cobertos.",
+    descricao: "Situação de contratos por número ou nome do cliente (até 5): status, tipo, vigência, valor de cada cobrança, equivalente por mês e por ano e locais cobertos.",
     entrada: z.object({ numero: textoCurto(40).optional(), cliente: textoCurto(80).optional() }).strict(),
     schema: { type: "object", properties: { numero: { type: "string" }, cliente: { type: "string" } }, additionalProperties: false },
     exige: [["contratos", "visualizar"]],
@@ -335,17 +342,20 @@ export const FERRAMENTAS: Ferramenta[] = [
       const lista = await prisma.contrato.findMany({
         where, take: 5, orderBy: { dataInicio: "desc" },
         select: {
-          numero: true, status: true, tipo: true, dataInicio: true, dataFim: true, valorMensal: true, qtdVisitas: true, artNumero: true, artVencimento: true,
+          numero: true, status: true, tipo: true, dataInicio: true, dataFim: true, periodicidade: true, valorMensal: true, qtdVisitas: true, artNumero: true, artVencimento: true,
           cliente: { select: { nome: true, nomeFantasia: true } },
           unidades: { take: 5, select: { unidade: { select: { nome: true } } } },
         },
       });
       return {
         encontrados: lista.length,
+        // O status, as datas (dia civil) e os valores da lista de Contratos: o valor gravado é o de cada cobrança
         contratos: lista.map((x) => ({
-          numero: x.numero, cliente: nomeCli(x.cliente), status: x.status, tipo: x.tipo,
-          inicio: dataBR(x.dataInicio), fim: dataBR(x.dataFim), valorMensal: num(x.valorMensal), visitas: x.qtdVisitas,
-          art: x.artNumero, artVencimento: dataBR(x.artVencimento), locais: x.unidades.map((u) => u.unidade.nome),
+          numero: x.numero, cliente: nomeCli(x.cliente), tipo: LABELS_TIPO_CONTRATO[x.tipo] ?? x.tipo,
+          status: contratoVencido(x, ctx.agora) ? "Vencido" : LABELS_STATUS_CONTRATO[x.status] ?? x.status,
+          inicio: diaBR(x.dataInicio), fim: diaBR(x.dataFim), cobranca: textoFrequencia(passoCobranca(x.periodicidade)), valorDaCobranca: num(x.valorMensal),
+          ...(x.valorMensal != null ? { valorPorMes: equivalente(x, 1), valorPorAno: equivalente(x, 12) } : {}), visitas: x.qtdVisitas,
+          art: x.artNumero, artVencimento: diaBR(x.artVencimento), locais: x.unidades.map((u) => u.unidade.nome),
         })),
       };
     },

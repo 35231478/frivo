@@ -30,6 +30,8 @@ import {
 } from "@/lib/ia/base";
 import { LABELS_STATUS_CONTRATO, LABELS_STATUS_OS, LABELS_TIPO_CONTRATO } from "@/lib/utils";
 import { whereContratos } from "@/lib/listas/filtros";
+import { contratoVencido } from "@/lib/contratos/vigencia";
+import { passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { SEM_AVALIACAO } from "@/lib/clientes/satisfacao";
 import { satisfacaoDosClientes } from "@/lib/clientes/satisfacao-server";
 
@@ -314,7 +316,7 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
     }) : [],
     verContratos ? prisma.contrato.findMany({
       where: contratosDaLista, orderBy: { dataInicio: "desc" }, take: 5,
-      select: { id: true, numero: true, status: true, tipo: true, dataInicio: true, dataFim: true, valorMensal: true },
+      select: { id: true, numero: true, status: true, tipo: true, dataInicio: true, dataFim: true, periodicidade: true, valorMensal: true },
     }) : [],
     // o mesmo filtro da lista de Contratos com ?clienteId= (lib/listas/filtros › whereContratos)
     verContratos ? prisma.contrato.count({ where: contratosDaLista }) : 0,
@@ -346,7 +348,8 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
     })), 10, undefined, ["equipamento", "equipamentos"]) : null,
     verContratos ? lista("Contratos", `/contratos?clienteId=${cli.id}`, contratosTotal, contratos.map((c) => ({
       rotulo: c.numero,
-      detalhe: [LABELS_STATUS_CONTRATO[c.status] ?? c.status, LABELS_TIPO_CONTRATO[c.tipo] ?? c.tipo, `${diaBR(c.dataInicio) ?? "?"} a ${diaBR(c.dataFim) ?? "sem fim"}`].join(" · "),
+      detalhe: [contratoVencido(c, ctx.agora) ? "Vencido" : LABELS_STATUS_CONTRATO[c.status] ?? c.status, LABELS_TIPO_CONTRATO[c.tipo] ?? c.tipo, `${diaBR(c.dataInicio) ?? "?"} a ${diaBR(c.dataFim) ?? "sem fim"}`,
+        ...(passoCobranca(c.periodicidade) > 1 ? [`cobrança ${textoFrequencia(passoCobranca(c.periodicidade))}`] : [])].join(" · "),
       ...(valores && c.valorMensal != null ? { valor: Number(c.valorMensal) } : {}), href: `/contratos/${c.id}`,
     })), 5, undefined, ["contrato", "contratos"]) : null,
   ].filter(Boolean);
