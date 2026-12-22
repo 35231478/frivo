@@ -12,7 +12,16 @@ export const HOSTS_ITAU = {
   emissao: "api.itau.com.br",
   consulta: "secure.api.cloud.itau.com.br",
   aviso: "boletos.cloud.itau.com.br",
+  /** API Pix Bolecode (o boleto com QR Pix): serviço à parte, ativado pelo gerente */
+  pix: "secure.api.itau",
 } as const;
+
+/**
+ * A emissão do boleto com Pix (Bolecode): mesmo corpo da emissão + dados_qrcode.chave; a resposta traz
+ * dados_qrcode.emv (o copia e cola). O caminho segue o padrão do Itaú para o Bolecode; conferir com a documentação
+ * que o gerente manda ao ativar (docs/boletos/itau/passo-a-passo.md).
+ */
+export const CAMINHO_BOLECODE = "/pix_recebimentos_conciliacoes/v2/boletos_pix";
 
 export type EtapaItau = "validacao" | "efetivacao";
 
@@ -66,7 +75,7 @@ function logradouro(endereco?: string, numero?: string) {
  * O corpo da emissão (POST /cash_management/v2/boletos) no formato da coleção oficial. Etapa "validacao": o banco
  * confere e não registra (modo teste); "efetivacao": registra.
  */
-export function corpoEmissaoItau(d: DadosEmissao, o: { idBeneficiario: string; carteira: string; nossoNumero: string; etapa: EtapaItau; hoje: string }) {
+export function corpoEmissaoItau(d: DadosEmissao, o: { idBeneficiario: string; carteira: string; nossoNumero: string; etapa: EtapaItau; hoje: string; chavePix?: string | null }) {
   const p = d.pagador;
   const fisica = p.tipoPessoa === "FISICA";
   const doc = so(p.cpfCnpj);
@@ -118,6 +127,8 @@ export function corpoEmissaoItau(d: DadosEmissao, o: { idBeneficiario: string; c
         recebimento_divergente: { codigo_tipo_autorizacao: "03" },
         desconto_expresso: false,
       },
+      // Bolecode: o QR Pix vai junto (o pagador escolhe boleto ou Pix)
+      ...(o.chavePix ? { dados_qrcode: { chave: o.chavePix } } : {}),
     },
   };
 }
@@ -213,7 +224,7 @@ export function textoErroItau(json: any): string {
 
 // ---- Linha digitável e código de barras (FEBRABAN) ----
 
-function modulo10(num: string): number {
+export function modulo10(num: string): number {
   let soma = 0, peso = 2;
   for (let i = num.length - 1; i >= 0; i--) {
     let p = Number(num[i]) * peso;

@@ -119,7 +119,8 @@ describe.skipIf(!URL_PG)("Tabela de preços do cliente — o que o seletor do or
 
   it("cliente com tabela INATIVA: catálogo padrão, avisando qual tabela estava ligada; reativar volta a valer a dela", async () => {
     const r = await tabelaDe("c-velha");
-    expect(r.json).toEqual({ id: null, nome: null, tipo: null, precosBloqueados: false, itens: null, vinculadaInativa: { id: "t-velha", nome: "Tabela 2023" } });
+    expect(r.json).toMatchObject({ id: null, nome: null, tipo: null, precosBloqueados: false, itens: null, vinculadaInativa: { id: "t-velha", nome: "Tabela 2023", motivo: "INATIVA" } });
+    expect(r.json.vinculadaInativa.aviso).toBe("A tabela “Tabela 2023” está inativa: valem os preços padrão do catálogo.");
     await prisma.tabelaPreco.update({ where: { id: "t-velha" }, data: { ativo: true } });
     try {
       const de = await tabelaDe("c-velha");

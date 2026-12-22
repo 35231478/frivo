@@ -52,9 +52,9 @@ export function DocumentacaoPublicaLista({ token, dados }: { token: string; dado
                 <div className="min-w-0 flex-1">
                   <a
                     href={`${base}/arquivo/${encodeURIComponent(i.id)}?ver=1`} target="_blank" rel="noopener noreferrer"
-                    className="block text-sm font-medium text-ink hover:text-primary-600 truncate" data-ver-item
+                    className="block text-sm font-medium text-ink hover:text-primary-600 break-words sm:truncate" data-ver-item
                   >
-                    {i.rotulo} · {i.nome}
+                    {i.nome.trim() === i.rotulo ? i.nome : `${i.rotulo} · ${i.nome}`}
                   </a>
                   <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-2">
                     {tamanhoEmPalavras(i.tamanho) && <span>{tamanhoEmPalavras(i.tamanho)}</span>}

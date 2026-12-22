@@ -23,7 +23,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   if (p._count.equipamentos) avisos.push(`${p._count.equipamentos === 1 ? "O equipamento vinculado continua" : `Os ${p._count.equipamentos} equipamentos vinculados continuam`} no cadastro e no PMOC (nada é apagado).`);
   const futuras = await osFuturasDoPlano(id, guard.session.user!.empresaId);
   if (futuras) avisos.push(futuras === 1
-    ? "1 OS futura do cronograma segue na agenda; ao inativar, dá para cancelá-la."
-    : `${futuras} OS futuras do cronograma seguem na agenda; ao inativar, dá para cancelá-las de uma vez.`);
+    ? "1 OS futura do cronograma segue na agenda; ao inativar, ela pode ser cancelada."
+    : `${futuras} OS futuras do cronograma seguem na agenda; ao inativar, elas podem ser canceladas de uma vez.`);
   return NextResponse.json({ bloqueio: null, avisos });
 }

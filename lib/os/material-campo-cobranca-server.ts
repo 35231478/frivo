@@ -56,8 +56,9 @@ export async function sincronizarItemCampo(tx: Tx, uso: UsoCampo, cobranca: Cobr
   if (!cobranca || uso.removido || !(uso.quantidade > 0)) return;
   // Consome a separação de um material que já é cobrado na OS (a peça/material derivado do serviço): não cobra 2×
   if (uso.osMaterialId) {
-    const m = await tx.osMaterial.findUnique({ where: { id: uso.osMaterialId }, select: { linhaProduto: { select: { id: true } } } });
-    if (m?.linhaProduto) return;
+    const m = await tx.osMaterial.findUnique({ where: { id: uso.osMaterialId }, select: { linhaProduto: { select: { id: true } }, item: { select: { tipo: true } } } });
+    // QA-38: o material do produto avulso também já é cobrado, no próprio item
+    if (m?.linhaProduto || m?.item.tipo === "PRODUTO") return;
   }
   const quantidade = quantidadeDoItem(uso.quantidade);
   const ultimo = await tx.osItemOrcamento.findFirst({ where: { ordemServicoId: uso.ordemServicoId }, orderBy: { ordem: "desc" }, select: { ordem: true } });

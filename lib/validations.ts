@@ -819,6 +819,8 @@ export const aprovacaoPublicaSchema = z.object({
 // ─────────────────────────────────────────────
 
 export const medicaoItemSchema = z.object({
+  /** O id do item que já estava na fatura (na edição): o servidor guarda os vínculos dele (OS, orçamento, material) */
+  id: z.string().max(64).optional(),
   tipo: z.nativeEnum(TipoItemMedicao).default(TipoItemMedicao.SERVICO),
   servicoId: z.string().optional().nullable(),
   produtoId: z.string().optional().nullable(),
@@ -887,8 +889,11 @@ export const acaoMedicaoSchema = z.object({
   nfUrl: z.string().optional().nullable(),
   boletoUrl: z.string().optional().nullable(),
   boletoCodigoBarras: z.string().optional().nullable(),
-  dataPagamento: z.string().optional().nullable(),
+  // FX-20: a mesma data da baixa em Contas a Receber (dia que existe; o dia futuro é barrado na rota)
+  dataPagamento: z.string().refine((v) => !v || diaQueExiste(v), "Data do recebimento inválida").optional().nullable(),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
+  /** REGISTRAR_PAGAMENTO: a conta de recebimento; sem ela, vale a de cada cobrança */
+  contaBancariaId: z.string().optional().nullable(),
   valorPago: z.preprocess(
     (v) => (v === "" || v == null ? null : Number(v)),
     z.number().nonnegative().nullable()
@@ -1124,6 +1129,8 @@ export const pedidoCompraSchema = z.object({
 
 /** Edição inline (a origem não muda) */
 export const pedidoCompraEdicaoSchema = z.object({
+  /** A versão que a tela abriu (outra pessoa pode ter mudado o pedido depois) */
+  versao: z.string().optional().nullable(),
   motivo: z.string().trim().max(200).optional().nullable(),
   ...pedidoCompraCampos,
 });
