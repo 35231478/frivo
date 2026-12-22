@@ -38,7 +38,7 @@ describe("pré-validação", () => {
 
   it("emitente: ativo, mesmo ambiente, produção fechada nesta fase, certificado, token", () => {
     expect(pendenciasEmitente(ok, AGORA)).toEqual([]);
-    expect(pendenciasEmitente({ ...ok, status: "PENDENTE" }, AGORA)).toEqual([{ area: "emitente", texto: "A empresa ainda não está ativa como emitente no PlugNotas.", link: "/configuracoes/dados-fiscais", rotuloLink: "Abrir Dados fiscais" }]);
+    expect(pendenciasEmitente({ ...ok, status: "PENDENTE" }, AGORA)).toEqual([{ area: "emitente", texto: "A empresa ainda não está ativa como emitente no PlugNotas.", link: "/configuracoes?aba=comercial&secao=dados-fiscais", rotuloLink: "Abrir Dados fiscais" }]);
     expect(textos(pendenciasEmitente({ ...ok, cnpj: null }, AGORA))).toEqual(["A empresa ainda não está ativa como emitente no PlugNotas."]);
     expect(textos(pendenciasEmitente({ ...ok, emitenteAmbiente: "PRODUCAO" }, AGORA))).toEqual(["O emitente foi cadastrado em Produção, mas a empresa está em Homologação (testes): salve os Dados fiscais de novo."]);
     expect(textos(pendenciasEmitente({ ...ok, emitenteAmbiente: null }, AGORA))).toEqual(["O emitente foi cadastrado em outro ambiente, mas a empresa está em Homologação (testes): salve os Dados fiscais de novo."]);
@@ -95,7 +95,7 @@ describe("pré-validação", () => {
     expect(pendenciasItens([it1], o)).toEqual([]);
     expect(pendenciasItens([{ ...it1, servico: null }], o)).toEqual([{ area: "item", itemId: "i1", texto: "Item “Higienização”: escolha o serviço do catálogo (de onde vêm os dados fiscais)." }]);
     const semLc = { ...it1, servico: { ...hig, codigoLc116: null, aliquotaISS: null } };
-    expect(pendenciasItens([semLc], o)).toEqual([{ area: "servico", texto: "Serviço “Higienização”: falta Código do serviço (LC 116) e Alíquota de ISS.", link: "/configuracoes/servicos", rotuloLink: "Abrir Serviços" }]);
+    expect(pendenciasItens([semLc], o)).toEqual([{ area: "servico", texto: "Serviço “Higienização”: falta Código do serviço (LC 116) e Alíquota de ISS.", link: "/configuracoes?aba=operacao&secao=servicos", rotuloLink: "Abrir Serviços" }]);
     expect(textos(pendenciasItens([semLc], { ...o, aliquotaPadrao: 3 }))).toEqual(["Serviço “Higienização”: falta Código do serviço (LC 116)."]);
     // o mesmo serviço em 2 itens: avisa uma vez; produto, item já em nota e item zerado não contam
     expect(pendenciasItens([semLc, { ...semLc, id: "i2" }], o)).toHaveLength(1);

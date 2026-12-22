@@ -235,9 +235,12 @@ describe("Leva 5: as telas da Operação no padrão (guardas de fonte)", () => {
     // o arrasto do dnd-kit não acontece num DOM de teste: aqui a guarda é na fonte
     const f = fonte("components/calendario/calendario-grid.tsx");
     expect(f).toMatch(/toast\(`\$\{rotuloDaOs\(card\.numero\)\} movida para \$\{dataCurta\(destino\)\}\.`\);/);
-    expect(f).toMatch(/toast\(err\.message \?\? "Não foi possível reagendar a OS\.", "erro"\);/);
     // a recusa volta o cartão para o dia de origem antes de avisar
-    expect(f).toMatch(/\/\/ Reverte\s+setEventos\(\(prev\) => \{/);
+    // (#1349: a volta saiu para voltarNaTela, chamada antes do aviso)
+    expect(f).toMatch(/\/\*\* Reverte o movimento otimista \*\/\s+function voltarNaTela\([^)]*\) \{\s+setEventos\(\(prev\) => \{/);
+    expect(f).toMatch(/catch \(err: any\) \{\s+voltarNaTela\(card, fromDay, destino\);\s+toast\(err\.message \?\? "Não foi possível reagendar a OS\.", "erro"\);/);
+    expect(f).toMatch(/function voltarNaTela\(card: CardOs, fromDay: string, destino: string\) \{\s+setEventos\(\(prev\) => \{/);
+    expect(f).toMatch(/\[destino\]: alvo, \[fromDay\]: origem/);
   });
 
   it("\"Gerar OS recorrentes do mês\" saiu do calendário; e a rotina diária também não gera mais OS de contrato (vem do plano)", () => {
@@ -249,7 +252,10 @@ describe("Leva 5: as telas da Operação no padrão (guardas de fonte)", () => {
     // Anotação do dono (30/11): a rotina NÃO gera mais OS de contrato — a OS periódica vem do plano de manutenção
     expect(cron).not.toMatch(/rolarHorizonteDeOsRecorrentes|osRecorrentes/);
     // Contratos PR2b: + o e-mail com os detalhes da cobrança no dia escolhido (nenhuma OS)
-    expect(cron).toMatch(/NextResponse\.json\(\{ ok: true, horizonte, recorrentes, \.\.\.faturamento, detalhes, \.\.\.faturarMes \}\)/);
+    // FX-27: os cinco passos rodam cada um por si; se algum falhar, a rodada responde 500 com o nome dele
+    expect([...cron.matchAll(/await passo\("(\w+)"/g)].map((m) => m[1])).toEqual(["horizonte", "recorrentes", "faturamento", "detalhes", "faturarMes"]);
+    // Rotinas (#1361): a resposta sai por responderRotina (com ok: true; o 500 com o passo vem do "Passos com erro")
+    expect(cron).toMatch(/return \{ horizonte, recorrentes, \.\.\.\(faturamento as object\), detalhes, \.\.\.\(faturarMes as object\) \}/);
   });
 
   it("OP M12: o calendário não tem diálogo próprio de Nova OS; o dia leva à Nova OS completa", () => {

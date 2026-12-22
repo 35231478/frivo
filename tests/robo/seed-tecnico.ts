@@ -13,6 +13,10 @@
  *  - OS de todos os tipos, sem equipamento, com 1, com 20 e com 45; agendada, atrasada, em andamento, pausada e
  *    concluída.
  *
+ * ROBO_CENARIO=dia (segunda rodada da varredura): no lugar das OS de hoje da Carla, o DIA INTEIRO de trabalho — 6 OS
+ * ainda por começar, das 7h às 17h (higienização de 45 com o Paulo, corretiva urgente, preventiva de 20 com material
+ * previsto, PMOC de 20, instalação com material previsto e o cadastro do bloco novo), para o "dia simulado" do robô.
+ *
  * Tudo fictício (nomes "(robô)", telefones 90000, e-mails .exemplo) e a senha de demonstração (SENHA_DEMO). Pode rodar
  * de novo: apaga o que ele mesmo criou antes e cria tudo com as datas de hoje. Recusa qualquer banco que não seja local.
  *
@@ -273,13 +277,15 @@ async function main() {
   interface NovaOs {
     tipo: string; titulo: string; equipamentos: number; estado: Estado; dias: number; hora: number;
     tecnico: typeof carla; ajudantes?: (typeof carla)[]; prioridade?: "NORMAL" | "ALTA" | "URGENTE"; feitos?: number; descricao?: string;
+    /** Peças da OS (linhas PRODUTO): o "O que levar" do dia */
+    pecas?: { produtoId: string; nome: string; quantidade: number }[]; minuto?: number;
   }
   const resumo: string[] = [];
   let inicioEq = 0;
   async function novaOs(o: NovaOs) {
     const eqs = o.equipamentos === 45 ? equipamentos : equipamentos.slice(inicioEq, inicioEq + o.equipamentos);
     if (o.equipamentos !== 45) inicioEq = (inicioEq + o.equipamentos) % 25; // as menores não pegam sempre os mesmos
-    const inicio = quando(o.dias, o.hora);
+    const inicio = quando(o.dias, o.hora, o.minuto ?? 0);
     const concluida = o.estado === "CONCLUIDA";
     const andamento = o.estado === "EM_ANDAMENTO" || o.estado === "PAUSADA";
     const fim = new Date(inicio.getTime() + 150 * 60_000);
@@ -297,6 +303,11 @@ async function main() {
       const qtd = Math.max(eqs.length, 1);
       await prisma.osItemOrcamento.create({
         data: { ordemServicoId: os.id, descricao: servico.nome, quantidade: dec(qtd), valorUnitario: dec(180), valorTotal: dec(180 * qtd), tipo: "SERVICO", servicoId: servico.id, ordem: 0 },
+      });
+    }
+    for (const [i, pc] of (o.pecas ?? []).entries()) {
+      await prisma.osItemOrcamento.create({
+        data: { ordemServicoId: os.id, descricao: pc.nome, quantidade: dec(pc.quantidade), valorUnitario: dec(50), valorTotal: dec(50 * pc.quantidade), tipo: "PRODUTO", produtoId: pc.produtoId, ordem: i + 1 },
       });
     }
     const [membroUm] = o.ajudantes ?? [];
@@ -344,11 +355,24 @@ async function main() {
   }
 
   // Carla (com o Paulo nas de equipe): todos os tipos, tamanhos e estados
-  const hig45 = await novaOs({ tipo: "Higienização", titulo: "Higienização química", descricao: "Serviço de higienização química de todos os aparelhos de ar-condicionado da escola", equipamentos: 45, estado: "EM_ANDAMENTO", dias: 0, hora: 8, tecnico: carla, ajudantes: [paulo], feitos: 4 });
-  await novaOs({ tipo: "Manutenção preventiva", titulo: "Preventiva mensal", equipamentos: 20, estado: "AGENDADA", dias: 0, hora: 13, tecnico: carla, ajudantes: [paulo] });
-  await novaOs({ tipo: "Manutenção corretiva", titulo: "Equipamento não gela", descricao: "Split da secretaria não gela desde ontem", equipamentos: 1, estado: "AGENDADA", dias: 0, hora: 15, tecnico: carla, prioridade: "URGENTE" });
-  await novaOs({ tipo: "Vistoria", titulo: "Vistoria do sistema", equipamentos: 0, estado: "AGENDADA", dias: 0, hora: 16, tecnico: carla });
-  await novaOs({ tipo: "Cadastro de equipamentos", titulo: "Cadastro dos aparelhos do bloco novo", equipamentos: 0, estado: "AGENDADA", dias: 0, hora: 17, tecnico: carla, ajudantes: [paulo] });
+  const diaInteiro = process.env.ROBO_CENARIO === "dia";
+  const pecas = await prisma.produto.findMany({ where: { id: { in: produtos.map((p) => p.id) } }, select: { id: true, nome: true } });
+  const peca = (i: number, quantidade: number) => (pecas[i] ? [{ produtoId: pecas[i].id, nome: pecas[i].nome, quantidade }] : []);
+  const hig45 = diaInteiro
+    ? await novaOs({ tipo: "Higienização", titulo: "Higienização química", descricao: "Serviço de higienização química de todos os aparelhos de ar-condicionado da escola", equipamentos: 45, estado: "AGENDADA", dias: 0, hora: 7, tecnico: carla, ajudantes: [paulo] })
+    : await novaOs({ tipo: "Higienização", titulo: "Higienização química", descricao: "Serviço de higienização química de todos os aparelhos de ar-condicionado da escola", equipamentos: 45, estado: "EM_ANDAMENTO", dias: 0, hora: 8, tecnico: carla, ajudantes: [paulo], feitos: 4 });
+  if (diaInteiro) {
+    await novaOs({ tipo: "Manutenção corretiva", titulo: "Equipamento não gela", descricao: "Split da secretaria não gela desde ontem", equipamentos: 1, estado: "AGENDADA", dias: 0, hora: 9, minuto: 30, tecnico: carla, prioridade: "URGENTE", pecas: peca(0, 1) });
+    await novaOs({ tipo: "Manutenção preventiva", titulo: "Preventiva mensal", equipamentos: 20, estado: "AGENDADA", dias: 0, hora: 11, tecnico: carla, ajudantes: [paulo], pecas: [...peca(1, 2), ...peca(2, 4)] });
+    await novaOs({ tipo: "PMOC", titulo: "PMOC mensal", equipamentos: 20, estado: "AGENDADA", dias: 0, hora: 13, tecnico: carla, ajudantes: [paulo] });
+    await novaOs({ tipo: "Instalação", titulo: "Instalação de split 12.000 BTU/h", equipamentos: 1, estado: "AGENDADA", dias: 0, hora: 15, tecnico: carla, pecas: [...peca(0, 1), ...peca(3, 2)] });
+    await novaOs({ tipo: "Cadastro de equipamentos", titulo: "Cadastro dos aparelhos do bloco novo", equipamentos: 0, estado: "AGENDADA", dias: 0, hora: 17, tecnico: carla, ajudantes: [paulo] });
+  } else {
+    await novaOs({ tipo: "Manutenção preventiva", titulo: "Preventiva mensal", equipamentos: 20, estado: "AGENDADA", dias: 0, hora: 13, tecnico: carla, ajudantes: [paulo] });
+    await novaOs({ tipo: "Manutenção corretiva", titulo: "Equipamento não gela", descricao: "Split da secretaria não gela desde ontem", equipamentos: 1, estado: "AGENDADA", dias: 0, hora: 15, tecnico: carla, prioridade: "URGENTE" });
+    await novaOs({ tipo: "Vistoria", titulo: "Vistoria do sistema", equipamentos: 0, estado: "AGENDADA", dias: 0, hora: 16, tecnico: carla });
+    await novaOs({ tipo: "Cadastro de equipamentos", titulo: "Cadastro dos aparelhos do bloco novo", equipamentos: 0, estado: "AGENDADA", dias: 0, hora: 17, tecnico: carla, ajudantes: [paulo] });
+  }
   await novaOs({ tipo: "PMOC", titulo: "PMOC mensal", equipamentos: 20, estado: "ATRASADA", dias: -3, hora: 8, tecnico: carla, ajudantes: [paulo] });
   await novaOs({ tipo: "Higienização", titulo: "Higienização química", equipamentos: 20, estado: "PAUSADA", dias: -2, hora: 8, tecnico: carla, ajudantes: [paulo], feitos: 6 });
   await novaOs({ tipo: "Manutenção preventiva", titulo: "Preventiva mensal", equipamentos: 1, estado: "CONCLUIDA", dias: -1, hora: 9, tecnico: carla });

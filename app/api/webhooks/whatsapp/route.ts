@@ -5,6 +5,7 @@ import { lerAviso } from "@/lib/whatsapp/aviso";
 import { segredoDoAppDa } from "@/lib/whatsapp/conta-server";
 import { baixarMidiaDaMensagem, gravarAviso, type Caminho } from "@/lib/whatsapp/receber-server";
 import { responderForaDoExpediente } from "@/lib/whatsapp/resposta-automatica-server";
+import { registrarAviso } from "@/lib/rotinas/servidor";
 
 /**
  * ATENDIMENTO WHATSAPP — o webhook da WhatsApp Cloud API (rota pública: /api/webhooks está liberado no middleware).
@@ -64,9 +65,12 @@ export async function POST(req: NextRequest) {
   let resultado;
   try {
     resultado = await gravarAviso(lerAviso(corpo), caminho);
-  } catch {
+  } catch (e) {
+    // Rotinas: a falha fica registrada (o administrador vê o aviso); 500 faz a Meta mandar de novo
+    await registrarAviso("aviso-whatsapp", conta?.empresaId ?? null, { ok: false, erro: e });
     return NextResponse.json({ erro: "Falha ao gravar" }, { status: 500 });
   }
+  if (conta) await registrarAviso("aviso-whatsapp", conta.empresaId, { ok: true });
   // A mídia baixa depois da resposta: a Meta recebe o 200 na hora
   if (resultado.midiasPendentes.length) {
     after(async () => { for (const id of resultado.midiasPendentes) await baixarMidiaDaMensagem(id); });

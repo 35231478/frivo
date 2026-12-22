@@ -359,7 +359,7 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     case "desvincularEquipamento":
       return aplicarDesvincular(x, op.dados);
 
-    // A9: os presentes não mudam a execução na tela (a tela "Quem está com você hoje?" é da sessão App)
+    // A9: os presentes não mudam a execução na tela (components/tecnico/presentes lê a fila)
     // Item 15: o recado para a próxima equipe também não (a tela o lê da fila: lib/tecnico/continuidade)
     case "presentes":
     case "recado":

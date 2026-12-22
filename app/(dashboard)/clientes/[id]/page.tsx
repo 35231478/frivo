@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { ClienteForm } from "@/components/forms/cliente-form";
 import { carregarFichaCliente } from "@/lib/clientes/ficha-server";
-import { valoresDoCabecalho, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
+import { perdasParaTela, valoresDoCabecalho, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 import { pode } from "@/lib/permissoes";
 import { conversasDoCliente } from "@/lib/whatsapp/os-server";
 import { PainelSobreLista } from "@/components/listagem/painel-sobre-lista";
@@ -27,7 +27,8 @@ export default async function ClienteFichaPage({ params, searchParams }: { param
   const u = session.user;
   // Financeiro desligado (Loja de Módulos): o sinal de atraso continua (é o retrato das contas que existem), sem
   // valores nem o atalho para as contas a receber (a tela do financeiro não abre)
-  const valores = valoresDoCabecalho(ficha, veFinanceiroDoCliente((m, a) => pode(u.permissoes, m, a, u.role)) && (await temModulo(u.empresaId, "financeiro")));
+  const veFinanceiro = veFinanceiroDoCliente((m, a) => pode(u.permissoes, m, a, u.role)) && (await temModulo(u.empresaId, "financeiro"));
+  const valores = valoresDoCabecalho(ficha, veFinanceiro);
   // Atendimento WhatsApp (PR 4): as conversas do cliente na aba Atendimento (só as que a pessoa vê)
   // Excluir (Mais ações): só no cadastro sem nenhum histórico, e só calcula para quem pode excluir
   const [conversasWhatsapp, excluiveis] = await Promise.all([
@@ -36,5 +37,5 @@ export default async function ClienteFichaPage({ params, searchParams }: { param
   ]);
   // Como no Field: a ficha abre num painel por cima da lista (aberta pela lista, a lista fica montada por baixo; por um
   // link, a lista vem por baixo pela camada @camada/[id]); o X volta à lista
-  return <PainelSobreLista titulo={ficha.dados.nomeFantasia || ficha.dados.nome} rotaLista={ROTA_LISTA_CLIENTES}><ClienteForm consulta abaInicial={aba} initialData={ficha.dados} {...valores} perdas12m={ficha.perdas12m} excluivel={excluiveis.has(id)} satisfacaoAceite={ficha.satisfacao} conversasWhatsapp={conversasWhatsapp} /></PainelSobreLista>;
+  return <PainelSobreLista titulo={ficha.dados.nomeFantasia || ficha.dados.nome} rotaLista={ROTA_LISTA_CLIENTES}><ClienteForm consulta abaInicial={aba} initialData={ficha.dados} {...valores} perdas12m={perdasParaTela(ficha.perdas12m, veFinanceiro)} excluivel={excluiveis.has(id)} satisfacaoAceite={ficha.satisfacao} conversasWhatsapp={conversasWhatsapp} /></PainelSobreLista>;
 }

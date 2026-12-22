@@ -160,6 +160,8 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
       "notas-recebidas/nfe/nfe-1-4800.pdf", "notas-recebidas/nfe/nfe-1-4800.xml", "notas-recebidas/nfe/nfe-5100.xml",
       "notas-recebidas/nfse/nfse-77.pdf", "notas-recebidas/nfse/nfse-77.xml",
       "relatorios/contas-a-receber-e-a-pagar-2026-11.pdf", "relatorios/contas-a-receber-e-a-pagar-2026-11.xlsx",
+      // Fechamento do mês (22/12): as contas pagas e recebidas pela baixa (sem conta financeira aqui, sem extrato)
+      "relatorios/contas-pagas-e-recebidas-2026-11.pdf", "relatorios/contas-pagas-e-recebidas-2026-11.xlsx",
       "relatorios/dre-2026-11.pdf", "relatorios/dre-2026-11.xlsx",
     ].sort());
     expect(z["notas-recebidas/nfe/nfe-1-4800.xml"].toString()).toBe(XML_4800);

@@ -86,6 +86,14 @@ describe.skipIf(!URL_PG)("NFS-e: CNAE principal da empresa + apoio da seção fi
     expect(await cnae("e2")).toBe("6201501");
   });
 
+  it("caçada PC-2: a logo não muda por aqui (só pela rota própria, que confere tipo e tamanho)", async () => {
+    await prisma.empresa.update({ where: { id: "e1" }, data: { logo: "data:image/png;base64,AAAA" } });
+    for (const logo of ["https://rastreio.exemplo/x.png", null, "data:image/png;base64," + "A".repeat(1000)]) {
+      expect((await putEmpresa({ nome: "Clima Total Ltda", logo })).status).toBe(200);
+      expect((await prisma.empresa.findUnique({ where: { id: "e1" } })).logo).toBe("data:image/png;base64,AAAA");
+    }
+  });
+
   it("inválido = 400 com a mensagem do CNAE, nada gravado", async () => {
     await prisma.empresa.update({ where: { id: "e1" }, data: { cnaePrincipal: "4322302" } });
     expect(await putEmpresa({ cnaePrincipal: "43223" })).toMatchObject({ status: 400, json: { erro: "CNAE inválido: use os 7 dígitos da subclasse (ex.: 4321-5/00)." } });
