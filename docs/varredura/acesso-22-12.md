@@ -20,12 +20,12 @@ O que não existe no código: perfil ou portal de parceiro. Gestor é o perfil p
 
 Nenhuma leitura, lista, tela ou exportação conferida entregou dado de uma empresa à outra. Resultado do robô no código corrigido, 0 achados:
 
-- 239 rotas com id (181 com controle aberto) e 200 rotas de lista nos 8 perfis.
-- 189 telas do painel e do app; 31 rotas e telas do portal.
-- 477 métodos de gravação pelo endereço e 7.107 tentativas pelo corpo (1.177 aceitas pela rota).
+- 241 rotas com id (181 com controle aberto) e 213 rotas de lista nos 8 perfis.
+- 197 telas do painel e do app; 31 rotas e telas do portal.
+- 482 métodos de gravação pelo endereço e 7.111 tentativas pelo corpo (1.178 aceitas pela rota).
 - Usuário inativo: os 8 perfis e o contato do portal perdem o acesso com a sessão aberta.
 
-O que o robô não provou: 77 rotas em que o registro fictício não abriu nem para a própria empresa (arquivos, a maioria). Nelas a conferência foi só pela leitura do código. O mesmo vale para os links públicos.
+O que o robô não provou: 79 rotas em que o registro fictício não abriu nem para a própria empresa (arquivos, a maioria). Nelas a conferência foi só pela leitura do código. O mesmo vale para os links públicos.
 
 ## 3. Permissões
 
