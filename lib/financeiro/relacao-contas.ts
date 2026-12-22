@@ -10,6 +10,8 @@
  * relacao-contas-server.ts; a tela, em components/financeiro/relacao-contas-view.tsx.
  */
 
+import { parteFiltrada, temFiltroDeClassificacao } from "@/lib/financeiro/rateio-parte";
+import { temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ORIGENS_EXTRATO, ROTULO_ORIGEM_EXTRATO } from "@/lib/financeiro/extrato";
 
 export const URL_RELACAO_CONTAS = "/financeiro/relatorios/relacao-contas";
@@ -181,6 +183,8 @@ export interface ParcelaRelacao {
   categorias?: string[];
   /** Os centros de custo da conta (o principal e os do rateio, por id); vazio = sem centro de custo */
   centros?: string[];
+  /** O rateio da conta: com o chip de categoria ou centro, a parcela entra só com a parte marcada */
+  rateio?: LinhaRateio[];
 }
 
 /** Os valores da parcela num chip: a origem, as categorias ou os centros ("sem" quando não tem) */
@@ -192,12 +196,19 @@ export function valoresNoChip(p: ParcelaRelacao, chip: ChaveChip): string[] {
 
 /**
  * Os chips aplicados: a parcela fica quando, em cada chip com seleção, um valor dela está marcado (a conta com rateio
- * entra inteira se uma das categorias ou um dos centros dela estiver marcado, como o filtro das listas).
+ * entra com a parte das categorias e dos centros marcados, como o filtro das listas: lib/financeiro/rateio-parte).
  */
 export function filtrarParcelas(parcelas: ParcelaRelacao[], f: FiltrosChips): ParcelaRelacao[] {
   const ativos = CHIPS.filter((c) => f[c]?.length).map((c) => [c, new Set(f[c])] as const);
   if (!ativos.length) return parcelas;
-  return parcelas.filter((p) => ativos.every(([c, marcados]) => valoresNoChip(p, c).some((v) => marcados.has(v))));
+  const filtro = { categoria: f.categorias, centro: f.centros };
+  return parcelas.filter((p) => ativos.every(([c, marcados]) => valoresNoChip(p, c).some((v) => marcados.has(v)))).flatMap((p) => {
+    if (!p.rateio || !temRateio(p.rateio) || !temFiltroDeClassificacao(filtro)) return [p];
+    // Em centavos, como o relatório
+    const parte = (v: number) => Math.round(parteFiltrada(v / 100, p.rateio, filtro) * 100);
+    const nova = { ...p, aberto: parte(p.aberto), baixado: parte(p.baixado), perda: parte(p.perda) };
+    return nova.aberto || nova.baixado || nova.perda || !(p.aberto || p.baixado || p.perda) ? [nova] : [];
+  });
 }
 
 /**

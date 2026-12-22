@@ -11,7 +11,9 @@ import { ehTransferencia, movimentosRealizados } from "@/lib/financeiro/moviment
 import { CLASSIFICACAO_RECEBER, FORNECEDOR_DA_CONTA, fontesDoRealizado, type Db, type PeriodoDias } from "@/lib/financeiro/movimentos-server";
 import { movimentosConciliados } from "@/lib/financeiro/conciliacao-server";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
-import { classificacoesDoRateio } from "@/lib/financeiro/rateio-categorias-server";
+import { rateiosPorConta } from "@/lib/financeiro/rateio-categorias-server";
+import { classificacaoDoRateio } from "@/lib/financeiro/rateio-filtro";
+import { parteFiltrada, temFiltroDeClassificacao } from "@/lib/financeiro/rateio-parte";
 import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
 import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
@@ -125,8 +127,16 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   if (PARAMS_LANCAMENTO_EXTRATO.some((k) => !!filtros[k]?.trim())) await marcarDadosDoLancamento(empresaId, extrato.linhas, db);
   // As categorias e os centros do rateio: o filtro, a etiqueta da linha e os arquivos
   const contasDasLinhas = extrato.linhas.map((l) => contaDaLinha(l));
-  const rateios = await classificacoesDoRateio(empresaId, contasDasLinhas.filter((c) => !!c), db);
-  extrato.linhas.forEach((l, i) => { const c = contasDasLinhas[i], r = c && rateios.get(`${c.lista}:${c.id}`); if (r) l.rateio = r; });
+  const rateios = await rateiosPorConta(empresaId, contasDasLinhas.filter((c) => !!c), db);
+  // Com filtro de categoria ou centro, a conta com rateio mostra e soma só a parte filtrada (22/12)
+  const comParte = temFiltroDeClassificacao(filtros);
+  extrato.linhas.forEach((l, i) => {
+    const c = contasDasLinhas[i], r = c && rateios.get(`${c.lista}:${c.id}`);
+    if (!r) return;
+    l.rateio = classificacaoDoRateio(r);
+    const parte = comParte ? parteFiltrada(l.valor, r, filtros) : l.valor;
+    if (parte !== l.valor) l.parte = parte;
+  });
   const ordem = um(sp.ordem) === "desc" ? "desc" : "asc";
   const visiveis = extrato.linhas.filter((l) => linhaPassa(l, filtros));
   if (ordem === "desc") visiveis.reverse();

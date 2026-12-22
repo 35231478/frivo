@@ -27,6 +27,7 @@ import {
   diasDoMes, filtrarNiveis, filtrarParcelas, ladosDaUrl, montarRelacao, opcoesDosChips, opcoesDosNiveis,
   type Lado, type OpcaoChip, type OpcoesChips, type ParamsRelacao, type ParcelaRelacao, type Relacao,
 } from "@/lib/financeiro/relacao-contas";
+import { linhasDoRateio, SELECT_RATEIO_PARTE, type RateioDoBanco } from "@/lib/financeiro/rateio-parte";
 import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import {
   contasDeVeiculo, origemDaContaPagar, origemDaContaReceber, SELECT_ORIGEM_PAGAR, SELECT_ORIGEM_RECEBER,
@@ -38,7 +39,7 @@ const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nome
 
 /** A categoria e o centro de custo da conta, e os do rateio (os chips Categoria e Centro de custo) */
 const CLASSIFICACAO = {
-  categoriaId: true, centroCustoId: true, rateios: { select: { categoriaId: true, centros: { select: { centroCustoId: true } } } },
+  categoriaId: true, centroCustoId: true, rateios: SELECT_RATEIO_PARTE,
 } as const;
 const SELECT_RECEBER = {
   id: true, descricao: true, status: true, valor: true, valorRecebido: true, valorPerda: true,
@@ -57,7 +58,7 @@ const SELECT_PAGAR = {
 
 type Classificacao = {
   categoriaId: string | null; centroCustoId: string | null;
-  rateios: { categoriaId: string; centros: { centroCustoId: string }[] }[];
+  rateios: RateioDoBanco[];
 };
 type ContaReceberRel = {
   id: string; descricao: string; status: string; valor: unknown; valorRecebido: unknown; valorPerda: unknown;
@@ -78,11 +79,12 @@ interface Contexto {
 }
 
 /** As categorias e os centros da conta: o principal e os do rateio, sem repetir */
-function classificacao(c: Classificacao & { categoria?: string | null }, cx: Contexto): Pick<ParcelaRelacao, "categorias" | "centros"> {
+function classificacao(c: Classificacao & { categoria?: string | null }, cx: Contexto): Pick<ParcelaRelacao, "categorias" | "centros" | "rateio"> {
   const principal = categoriaDaConta(c, cx.categorias)?.id;
   return {
     categorias: [...new Set([...(principal ? [principal] : []), ...c.rateios.map((r) => r.categoriaId)])],
     centros: [...new Set([...(c.centroCustoId ? [c.centroCustoId] : []), ...c.rateios.flatMap((r) => r.centros.map((x) => x.centroCustoId))])],
+    ...(c.rateios.length && { rateio: linhasDoRateio(c.rateios) }),
   };
 }
 
