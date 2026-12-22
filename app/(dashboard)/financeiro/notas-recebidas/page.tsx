@@ -11,7 +11,7 @@ import { PainelBusca, RecebidasLista, TopoRecebidas } from "@/components/fiscal/
 
 export const metadata: Metadata = { title: "Notas recebidas" };
 
-const AJUDA = "As NFS-e emitidas contra o CNPJ da empresa, trazidas todo dia. Cada nota vira uma conta a pagar.";
+const AJUDA = "As NFS-e e as NF-e emitidas contra o CNPJ da empresa, trazidas todo dia. A NF-e pede a manifestação.";
 
 /**
  * Financeiro › Notas recebidas (paridade com o Conta Azul): as notas de serviço que os fornecedores emitiram contra a
@@ -36,14 +36,15 @@ export default async function NotasRecebidasPage({ searchParams }: { searchParam
         <TopoRecebidas total={dados.total} podeAtualizar={grava && dados.busca.ativa} ajuda={<Dica texto={AJUDA} rotulo="Notas recebidas" lado="direita" />} />
         <PainelBusca busca={dados.busca} podeAtivar={podeAtivar} />
         <RecebidasLista
-          notas={dados.notas} periodo={dados.filtros.periodo} podeLancar={podeLancar}
+          notas={dados.notas} periodo={dados.filtros.periodo} podeLancar={podeLancar} podeManifestar={podeAtivar}
+          tipo={dados.filtros.tipo} porTipo={dados.porTipo}
           vazio={filtrando
             ? <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
                 <p className="text-sm font-medium text-ink">Nenhuma nota encontrada</p>
                 {dados.filtros.q && <p className="text-xs text-ink-muted">Nada combina com “{dados.filtros.q}”.</p>}
                 <LimparBuscaUrl />
               </div>
-            : <ListaVazia mensagem={dados.busca.ativa ? "Nenhuma nota recebida neste período." : "Nenhuma nota recebida ainda."} />}
+            : <ListaVazia mensagem={dados.busca.ativa ? `Nenhuma ${dados.filtros.tipo === "NFE" ? "NF-e" : "NFS-e"} recebida neste período.` : "Nenhuma nota recebida ainda."} />}
           paginacao={<PaginacaoUrl total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} rotulo="notas" />}
         />
       </div>

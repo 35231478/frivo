@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download, ExternalLink, FilePlus2, Link2, Loader2, Search, Unlink } from "lucide-react";
+import { CheckCircle2, Download, ExternalLink, FilePlus2, HelpCircle, Link2, Loader2, Search, Unlink, XCircle } from "lucide-react";
+import { erroJustificativa, JUSTIFICATIVA_MAX, JUSTIFICATIVA_MIN } from "@/lib/notas-recebidas/nfe";
 import { Modal } from "@/components/ui/modal";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -12,7 +13,7 @@ import type { ContaParecida } from "@/lib/notas-recebidas/lancar-server";
 import type { NotaRecebidaLinha } from "@/lib/notas-recebidas/servidor";
 
 const hrefConta = (id: string) => `/financeiro/contas-pagar/${id}`;
-const nomeNota = (n: NotaRecebidaLinha) => `NFS-e ${serieNumero(n.serie, n.numero)}`;
+const nomeNota = (n: NotaRecebidaLinha) => `${n.tipo === "NFE" ? "NF-e" : "NFS-e"} ${serieNumero(n.serie, n.numero)}`;
 
 async function enviar(url: string, init: RequestInit): Promise<{ ok: boolean; dados: Record<string, unknown> }> {
   try {
@@ -27,11 +28,37 @@ async function enviar(url: string, init: RequestInit): Promise<{ ok: boolean; da
  * O menu ⋮ da nota recebida. "A informar": Gerar conta a pagar e Vincular a uma conta (quem lança no financeiro).
  * Com conta: Abrir conta a pagar; a vinculada também Desfazer vínculo. Sempre: Baixar XML e Baixar PDF.
  */
-export function AcoesRecebida({ n, podeLancar }: { n: NotaRecebidaLinha; podeLancar: boolean }) {
+export function AcoesRecebida({ n, podeLancar, podeManifestar = false }: { n: NotaRecebidaLinha; podeLancar: boolean; podeManifestar?: boolean }) {
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false);
   const [vinculando, setVinculando] = useState(false);
+  const [naoRealizada, setNaoRealizada] = useState(false);
   const semConta = !n.conta;
+  // PR3: a NF-e tem a manifestação; Gerar e Vincular da NF-e chegam no PR4
+  const nfse = n.tipo !== "NFE";
+
+  async function manifestar(operacao: "CONFIRMACAO" | "DESCONHECIMENTO") {
+    const ok = await confirmar(operacao === "CONFIRMACAO"
+      ? {
+        titulo: "Confirmar operação",
+        mensagem: `Confirma o recebimento da ${nomeNota(n)}? Depois disso o fornecedor não pode mais cancelar a nota.`,
+        confirmarTexto: "Confirmar operação",
+      }
+      : {
+        titulo: "Desconhecer operação",
+        mensagem: `A empresa informa à SEFAZ que não reconhece a ${nomeNota(n)} de ${n.emitenteNome}.`,
+        confirmarTexto: "Desconhecer operação",
+      });
+    if (!ok) return;
+    setOcupado(true);
+    const { ok: certo, dados } = await enviar(`/api/fiscal/recebidas/${n.id}/manifestar`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operacao }),
+    });
+    setOcupado(false);
+    if (!certo) { toast(String(dados.erro ?? "Não foi possível enviar a manifestação."), "erro"); router.refresh(); return; }
+    toast("Manifestação enviada à SEFAZ.");
+    router.refresh();
+  }
 
   async function gerar() {
     if (n.parecidas.length) {
@@ -71,7 +98,17 @@ export function AcoesRecebida({ n, podeLancar }: { n: NotaRecebidaLinha; podeLan
       <MenuAcoes ocupado={ocupado}>
         {(fechar) => (
           <>
-            {podeLancar && semConta && (
+            {podeManifestar && n.manifestacao && (
+              <>
+                <ItemMenu icone={CheckCircle2} id="confirmar-operacao" desabilitado={!!n.manifestacao.bloqueio} motivo={n.manifestacao.bloqueio ?? undefined}
+                  onClick={() => { fechar(); void manifestar("CONFIRMACAO"); }} dados={{ "data-manifestar": "CONFIRMACAO" }}>Confirmar operação</ItemMenu>
+                <ItemMenu icone={HelpCircle} id="desconhecer-operacao" desabilitado={!!n.manifestacao.bloqueio} motivo={n.manifestacao.bloqueio ?? undefined}
+                  onClick={() => { fechar(); void manifestar("DESCONHECIMENTO"); }} dados={{ "data-manifestar": "DESCONHECIMENTO" }}>Desconhecer operação</ItemMenu>
+                <ItemMenu icone={XCircle} id="nao-realizada" desabilitado={!!n.manifestacao.bloqueio} motivo={n.manifestacao.bloqueio ?? undefined}
+                  onClick={() => { fechar(); setNaoRealizada(true); }} dados={{ "data-manifestar": "NAO_REALIZADA" }}>Operação não realizada</ItemMenu>
+              </>
+            )}
+            {podeLancar && semConta && nfse && (
               <>
                 <ItemMenu icone={FilePlus2} id="gerar" desabilitado={n.cancelada} motivo="A nota foi cancelada pelo fornecedor."
                   onClick={() => { fechar(); void gerar(); }} dados={{ "data-gerar-conta": true }}>Gerar conta a pagar</ItemMenu>
@@ -82,13 +119,57 @@ export function AcoesRecebida({ n, podeLancar }: { n: NotaRecebidaLinha; podeLan
             {podeLancar && n.situacao === "VINCULADA" && n.conta && (
               <ItemMenu icone={Unlink} id="desfazer" onClick={() => { fechar(); void desfazer(); }} dados={{ "data-desfazer-vinculo": true }}>Desfazer vínculo</ItemMenu>
             )}
-            <ItemMenu icone={Download} href={`/api/fiscal/recebidas/${n.id}/arquivo?tipo=xml`} download desabilitado={!n.temXml} motivo="O XML desta nota não está guardado." id="xml">Baixar XML</ItemMenu>
+            <ItemMenu icone={Download} href={`/api/fiscal/recebidas/${n.id}/arquivo?tipo=xml`} download desabilitado={!n.temXml} motivo={nfse ? "O XML desta nota não está guardado." : "O XML completo ainda não chegou da SEFAZ."} id="xml">Baixar XML</ItemMenu>
             <ItemMenu icone={Download} href={`/api/fiscal/recebidas/${n.id}/arquivo?tipo=pdf`} novaAba desabilitado={!n.temPdf} motivo="O PDF desta nota não está disponível." id="pdf">Baixar PDF</ItemMenu>
           </>
         )}
       </MenuAcoes>
       {vinculando && <VincularConta nota={n} onFechar={() => setVinculando(false)} />}
+      {naoRealizada && <OperacaoNaoRealizada nota={n} onFechar={() => setNaoRealizada(false)} />}
     </>
+  );
+}
+
+/** "Operação não realizada": a SEFAZ pede a justificativa (15 a 255 caracteres) */
+export function OperacaoNaoRealizada({ nota, onFechar }: { nota: NotaRecebidaLinha; onFechar: () => void }) {
+  const router = useRouter();
+  const [texto, setTexto] = useState("");
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const tamanho = texto.trim().length;
+
+  async function enviarManifestacao() {
+    const problema = erroJustificativa(texto);
+    if (problema) { setErro(problema); return; }
+    setSalvando(true);
+    setErro("");
+    const { ok, dados } = await enviar(`/api/fiscal/recebidas/${nota.id}/manifestar`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operacao: "NAO_REALIZADA", justificativa: texto.trim() }),
+    });
+    setSalvando(false);
+    if (!ok) { setErro(String(dados.erro ?? "Não foi possível enviar a manifestação.")); return; }
+    toast("Manifestação enviada à SEFAZ.");
+    onFechar();
+    router.refresh();
+  }
+
+  return (
+    <Modal aberto onFechar={onFechar} titulo="Operação não realizada" tamanho="md">
+      <div className="space-y-3" data-nao-realizada>
+        <p className="text-sm text-ink-muted">{nomeNota(nota)} · {nota.emitenteNome} · {formatarMoeda(nota.valor)}</p>
+        <label className="block text-sm font-medium text-ink" htmlFor={`just-${nota.id}`}>Justificativa</label>
+        <textarea id={`just-${nota.id}`} className="input-base min-h-[96px] w-full" maxLength={JUSTIFICATIVA_MAX} value={texto}
+          onChange={(e) => { setTexto(e.target.value); setErro(""); }} placeholder="Ex.: mercadoria devolvida na entrega por avaria" data-justificativa />
+        <p className="text-xs text-ink-muted">{tamanho} de {JUSTIFICATIVA_MAX} caracteres, mínimo {JUSTIFICATIVA_MIN}.</p>
+        {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className="btn-secondary" onClick={onFechar} disabled={salvando}>Cancelar</button>
+          <button type="button" className="btn-primary" onClick={() => void enviarManifestacao()} disabled={salvando} data-enviar-manifestacao>
+            {salvando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}Enviar à SEFAZ
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

@@ -15,7 +15,9 @@ import { toast } from "@/components/ui/avisos";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import type { PeriodoTela } from "@/lib/periodo";
-import { LABEL_SITUACAO_RECEBIDA, serieNumero, SITUACOES_RECEBIDA, TOM_SITUACAO_RECEBIDA } from "@/lib/notas-recebidas/regras";
+import { LABEL_SITUACAO_RECEBIDA, serieNumero, SITUACOES_RECEBIDA, TOM_SITUACAO_RECEBIDA, type TipoNotaRecebida } from "@/lib/notas-recebidas/regras";
+import { LABEL_MANIFESTACAO } from "@/lib/notas-recebidas/nfe";
+import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import type { DadosRecebidas, NotaRecebidaLinha } from "@/lib/notas-recebidas/servidor";
 import { AcoesRecebida } from "@/components/fiscal/recebidas-acoes";
 
@@ -125,7 +127,7 @@ export function PainelBusca({ busca, podeAtivar }: { busca: DadosRecebidas["busc
             <p className="text-sm font-semibold text-ink">Busca automática desligada</p>
             <p className="text-sm text-ink-muted">
               {busca.temEmitente
-                ? "Ligada, as NFS-e emitidas contra a empresa chegam todo dia, sem importar XML."
+                ? "Ligada, as NFS-e e as NF-e emitidas contra a empresa chegam todo dia, sem importar XML."
                 : "Cadastre a empresa como emitente em Dados fiscais para ligar a busca."}
             </p>
           </div>
@@ -182,7 +184,24 @@ function Situacao({ n }: { n: NotaRecebidaLinha }) {
       ) : n.parecidas[0] ? (
         <span className="text-[11px] text-atencao-texto whitespace-nowrap" data-parecida-com={n.parecidas[0].numero}>Parece com {n.parecidas[0].numero}</span>
       ) : null}
+      {n.manifestacao && <Manifestacao n={n} />}
     </span>
+  );
+}
+
+/** NF-e: a manifestação (a ciência é do PlugNotas; a conclusiva, da empresa) e o XML completo que ainda não chegou */
+function Manifestacao({ n }: { n: NotaRecebidaLinha }) {
+  const m = n.manifestacao!;
+  const nome = m.atual ? LABEL_MANIFESTACAO[m.atual] : "Sem manifestação";
+  const sufixo = m.situacao === "PROCESSANDO" && m.atual !== "CIENCIA" ? " · enviada" : m.situacao === "REJEITADA" ? " · recusada pela SEFAZ" : "";
+  return (
+    <>
+      <span className={cn("text-[11px] whitespace-nowrap", m.situacao === "REJEITADA" ? "text-atrasado-texto" : "text-ink-muted")}
+        title={m.resposta ?? undefined} data-manifestacao={m.atual ?? "NENHUMA"} data-manifestacao-situacao={m.situacao ?? ""}>
+        {nome}{sufixo}
+      </span>
+      {!n.temXml && !n.cancelada && <span className="text-[11px] text-ink-subtle whitespace-nowrap" data-so-resumo>XML completo a caminho</span>}
+    </>
   );
 }
 
@@ -198,13 +217,26 @@ function Valor({ n, celula }: { n: NotaRecebidaLinha; celula?: boolean }) {
   );
 }
 
-export function RecebidasLista({ notas, periodo, vazio, paginacao, podeLancar }: {
+const ABAS_TIPO = [{ id: "NFSE", label: "NFS-e" }, { id: "NFE", label: "NF-e" }] as const;
+
+export function RecebidasLista({ notas, periodo, vazio, paginacao, podeLancar, podeManifestar = false, tipo = "NFSE", porTipo }: {
   notas: NotaRecebidaLinha[]; periodo: PeriodoTela; vazio: ReactNode; paginacao: ReactNode;
   /** Gerar, Vincular e Desfazer vínculo: Financeiro › fluxo de caixa, fora do perfil somente leitura */
   podeLancar: boolean;
+  /** A manifestação da NF-e: Financeiro › Fiscal, fora do perfil somente leitura */
+  podeManifestar?: boolean;
+  /** A aba (NFS-e ou NF-e) e o número de cada uma */
+  tipo?: TipoNotaRecebida;
+  porTipo?: Record<TipoNotaRecebida, number>;
 }) {
   const { navegar } = useListaUrl();
-  const periodoUi = <BarraPeriodo rotulo="Emissão" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de emissão da nota." />;
+  const periodoUi = (
+    <div className="flex flex-wrap items-end gap-3">
+      <AbasSituacao abas={ABAS_TIPO} valor={tipo} contagem={porTipo} rotulo="Tipo de nota" className="sm:self-end"
+        onChange={(t) => navegar({ tipo: t === "NFE" ? "nfe" : null, situacao: null })} />
+      <BarraPeriodo rotulo="Emissão" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de emissão da nota." />
+    </div>
+  );
   return (
     <div className="card overflow-hidden">
       <ConteudoUrl>
@@ -225,7 +257,7 @@ export function RecebidasLista({ notas, periodo, vazio, paginacao, podeLancar }:
                         <Situacao n={n} />
                       </div>
                     </div>
-                    <AcoesRecebida n={n} podeLancar={podeLancar} />
+                    <AcoesRecebida n={n} podeLancar={podeLancar} podeManifestar={podeManifestar} />
                   </li>
                 ))}
               </ul>
@@ -248,7 +280,7 @@ export function RecebidasLista({ notas, periodo, vazio, paginacao, podeLancar }:
                 servico: <span className="text-ink-muted">{n.descricao ?? "—"}</span>,
                 valor: <Valor n={n} celula />,
                 situacao: <Situacao n={n} />,
-                acoes: <span data-celula-acoes><AcoesRecebida n={n} podeLancar={podeLancar} /></span>,
+                acoes: <span data-celula-acoes><AcoesRecebida n={n} podeLancar={podeLancar} podeManifestar={podeManifestar} /></span>,
               },
             }))}
           />

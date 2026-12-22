@@ -88,7 +88,7 @@ const chamadas: string[] = [];
 const linha = (o: Partial<NotaRecebidaLinha> = {}): NotaRecebidaLinha => ({
   id: "n1", dataEmissao: "2026-12-10T15:00:00.000Z", emitenteNome: "Fornecedor B Ltda", emitenteCnpj: "33222222000102",
   serie: "900", numero: "105", valor: 700, valorLiquido: null, situacao: "A_INFORMAR", situacaoLabel: "A informar",
-  cancelada: false, descricao: "Preventiva", temXml: true, temPdf: true, conta: null, parecidas: [], ...o,
+  cancelada: false, descricao: "Preventiva", tipo: "NFSE", temXml: true, temPdf: true, manifestacao: null, conta: null, parecidas: [], ...o,
 });
 
 beforeAll(async () => { await import("@/components/fiscal/recebidas-acoes"); }, 60_000);
