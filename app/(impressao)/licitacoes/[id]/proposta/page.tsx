@@ -19,6 +19,10 @@ export const metadata: Metadata = { title: "Proposta" };
 const pct = (n: number) => `${n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 
+/** Colunas que só cabem na folha e na tela larga: no celular, os dados delas vão para baixo da descrição. */
+const SO_LARGO = "hidden sm:table-cell print:table-cell";
+const rotuloItem = (i: { lote: string | null; numero: string | null }, n: number) => [i.lote && `Lote ${i.lote}`, i.numero].filter(Boolean).join(" · ") || String(n + 1);
+
 /**
  * Licitações de ponta a ponta — a PROPOSTA de preços da licitação, para imprimir ou salvar em PDF: as linhas da
  * planilha com o preço (custo com o BDI), o valor global por extenso, a composição do BDI, validade, prazo e condições.
@@ -70,28 +74,38 @@ export default async function PropostaLicitacaoPage({ params }: { params: Promis
               <table className="w-full border-collapse text-xs" data-proposta-itens>
                 <thead>
                   <tr className="border-b border-ink text-left">
-                    {temLote && <th className="py-1.5 pr-2 font-semibold">Item</th>}
+                    {temLote && <th className={`py-1.5 pr-2 font-semibold ${SO_LARGO}`}>Item</th>}
                     <th className="py-1.5 pr-2 font-semibold">Descrição</th>
-                    <th className="py-1.5 pr-2 font-semibold">Un.</th>
-                    <th className="py-1.5 pr-2 text-right font-semibold">Qtd.</th>
-                    <th className="py-1.5 pr-2 text-right font-semibold">Preço unitário</th>
+                    <th className={`py-1.5 pr-2 font-semibold ${SO_LARGO}`}>Un.</th>
+                    <th className={`py-1.5 pr-2 text-right font-semibold ${SO_LARGO}`}>Qtd.</th>
+                    <th className={`py-1.5 pr-2 text-right font-semibold ${SO_LARGO}`}>Preço unitário</th>
                     <th className="py-1.5 text-right font-semibold">Total</th>
                   </tr>
                 </thead>
                 <tbody>
                   {f.itens.map((i, n) => (
                     <tr key={i.id} className="border-b border-surface-border align-top break-inside-avoid">
-                      {temLote && <td className="py-1.5 pr-2 whitespace-nowrap">{[i.lote && `Lote ${i.lote}`, i.numero].filter(Boolean).join(" · ") || n + 1}</td>}
-                      <td className="py-1.5 pr-2">{i.descricao}</td>
-                      <td className="py-1.5 pr-2">{i.unidade ?? ""}</td>
-                      <td className="py-1.5 pr-2 text-right">{qtd(i.quantidade)}</td>
-                      <td className="py-1.5 pr-2 text-right whitespace-nowrap">{formatarMoeda(i.preco ?? 0)}</td>
+                      {temLote && <td className={`py-1.5 pr-2 whitespace-nowrap ${SO_LARGO}`}>{rotuloItem(i, n)}</td>}
+                      <td className="py-1.5 pr-2">
+                        {i.descricao}
+                        <span className="block text-ink-muted sm:hidden print:hidden" data-proposta-item-celular>
+                          {[temLote && rotuloItem(i, n), `${qtd(i.quantidade)} ${i.unidade ?? ""}`.trim() + ` × ${formatarMoeda(i.preco ?? 0)}`].filter(Boolean).join(" · ")}
+                        </span>
+                      </td>
+                      <td className={`py-1.5 pr-2 ${SO_LARGO}`}>{i.unidade ?? ""}</td>
+                      <td className={`py-1.5 pr-2 text-right ${SO_LARGO}`}>{qtd(i.quantidade)}</td>
+                      <td className={`py-1.5 pr-2 text-right whitespace-nowrap ${SO_LARGO}`}>{formatarMoeda(i.preco ?? 0)}</td>
                       <td className="py-1.5 text-right whitespace-nowrap">{formatarMoeda(i.total ?? 0)}</td>
                     </tr>
                   ))}
                 </tbody>
-                <tfoot>
-                  <tr>
+                {/* table-row-group: tfoot comum se repete no pé de cada folha impressa, como se fosse o total da página */}
+                <tfoot className="table-row-group">
+                  <tr className="sm:hidden print:hidden">
+                    <td className="pt-2 pr-2 text-right font-semibold">Valor global</td>
+                    <td className="pt-2 text-right font-bold whitespace-nowrap">{formatarMoeda(f.totais.proposta)}</td>
+                  </tr>
+                  <tr className="hidden sm:table-row print:table-row">
                     <td colSpan={temLote ? 5 : 4} className="pt-2 pr-2 text-right font-semibold">Valor global</td>
                     <td className="pt-2 text-right font-bold whitespace-nowrap" data-proposta-total>{formatarMoeda(f.totais.proposta)}</td>
                   </tr>
@@ -122,7 +136,8 @@ export default async function PropostaLicitacaoPage({ params }: { params: Promis
               <p className="text-ink-muted">CNPJ {formatarCpfCnpj(empresa.cnpj)}</p>
             </div>
           </div>
-          <RodapeDocumento empresa={empresa}>Proposta {l.numero}</RodapeDocumento>
+          {/* Sem texto extra: o número já está no cabeçalho, e a linha solta criava uma folha final vazia */}
+          <RodapeDocumento empresa={empresa} />
         </div>
         <BotaoImprimir />
       </div>
