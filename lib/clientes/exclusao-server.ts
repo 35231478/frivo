@@ -69,11 +69,18 @@ export async function historicoDosClientes(empresaId: string, ids: readonly stri
 /** Os clientes da lista que podem ser excluídos (da empresa e sem histórico) */
 export async function clientesExcluiveis(empresaId: string, ids: readonly string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
-  const [historico, daEmpresa] = await Promise.all([
-    historicoDosClientes(empresaId, ids),
-    prisma.cliente.findMany({ where: { empresaId, id: { in: [...ids] } }, select: { id: true } }),
-  ]);
-  return new Set(daEmpresa.map((c) => c.id).filter((id) => !historico.has(id)));
+  // Lê todas as tabelas que apontam para o cliente (pelo schema). Se uma tabela nova ainda não estiver no banco (o SQL
+  // dela não aplicado), ninguém aparece como excluível e a lista abre como antes: a lixeira some, a lista não cai.
+  try {
+    const [historico, daEmpresa] = await Promise.all([
+      historicoDosClientes(empresaId, ids),
+      prisma.cliente.findMany({ where: { empresaId, id: { in: [...ids] } }, select: { id: true } }),
+    ]);
+    return new Set(daEmpresa.map((c) => c.id).filter((id) => !historico.has(id)));
+  } catch (e) {
+    console.error("[clientes] conferência de histórico para o Excluir falhou", e);
+    return new Set();
+  }
 }
 
 export type ResultadoExclusao = { ok: true; nome: string } | { ok: false; status: 404 | 409; erro: string; historico?: string[] };
