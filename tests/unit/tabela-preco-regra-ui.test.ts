@@ -3,7 +3,7 @@
  * Frente F (item 1): regra automática, vigência, rascunho e "Contratos desta tabela" no editor da tabela de preços,
  * num DOM de verdade, API simulada:
  *  - regra: desconto/acréscimo em %, onde vale e o exemplo; o POST manda o percentual com sinal (−20) e as datas;
- *  - tabela nova: "Salvar rascunho" (rascunho: true) ou "Publicar" (rascunho: false); a publicada só "Salvar" (não mexe);
+ *  - tabela nova: "Salvar rascunho" (rascunho: true) ou "Salvar e ativar" (rascunho: false); a publicada só "Salvar" (não mexe);
  *  - fim da vigência antes do início não manda nada;
  *  - contratos: ligados, busca, adicionar/tirar; Salvar grava a tabela e depois a lista (PUT .../contratos);
  *  - quem não edita contratos vê a lista sem busca; quem não vê contratos não vê a seção.
@@ -106,7 +106,7 @@ describe("Regra automática, vigência e rascunho", () => {
   it("tabela nova com regra de 20% de desconto em serviços: o exemplo e o POST com −20, as datas e rascunho", async () => {
     await editor(null);
     expect(botao("Salvar rascunho")).toBeTruthy();
-    expect(botao("Publicar")).toBeTruthy();
+    expect(botao("Salvar e ativar")).toBeTruthy();
     expect(botao("Criar")).toBeNull();
     await digitar($("input[placeholder='Ex.: Contrato, Belma']"), "Clínicas");
     await escolher("[data-regra-sentido]", "DESCONTO");
@@ -119,18 +119,18 @@ describe("Regra automática, vigência e rascunho", () => {
     expect(post.corpo).toMatchObject({ nome: "Clínicas", regraPercentual: -20, regraAplicaEm: "SERVICOS", vigenciaInicio: "2027-01-01", vigenciaFim: null, rascunho: true });
   });
 
-  it("Publicar manda rascunho: false; acréscimo vai positivo; sem regra vai null", async () => {
+  it("Salvar e ativar manda rascunho: false; acréscimo vai positivo; sem regra vai null", async () => {
     await editor(null);
     await digitar($("input[placeholder='Ex.: Contrato, Belma']"), "Acima");
     await escolher("[data-regra-sentido]", "ACRESCIMO");
     await digitar($("[data-regra-percentual]"), "7,5");
-    await clicar(botao("Publicar"));
+    await clicar(botao("Salvar e ativar"));
     expect(enviados("POST", "/api/cadastros/tabelas-preco")[0].corpo).toMatchObject({ regraPercentual: 7.5, regraAplicaEm: "TODOS", rascunho: false });
 
     act(() => root.unmount()); caixa.remove(); chamadas.length = 0;
     await editor(null);
     await digitar($("input[placeholder='Ex.: Contrato, Belma']"), "Sem regra");
-    await clicar(botao("Publicar"));
+    await clicar(botao("Salvar e ativar"));
     expect(enviados("POST", "/api/cadastros/tabelas-preco")[0].corpo).toMatchObject({ regraPercentual: null, regraAplicaEm: null, vigenciaInicio: null, vigenciaFim: null });
   });
 
@@ -139,17 +139,17 @@ describe("Regra automática, vigência e rascunho", () => {
     expect($<HTMLSelectElement>("[data-regra-sentido]")!.value).toBe("DESCONTO");
     expect($<HTMLInputElement>("[data-regra-percentual]")!.value).toBe("20");
     expect($<HTMLInputElement>("[data-vigencia-fim]")!.value).toBe("2027-12-31");
-    expect(botao("Publicar")).toBeNull();
+    expect(botao("Salvar e ativar")).toBeNull();
     await clicar(botao("Salvar"));
     const [patch] = enviados("PATCH", "/tabelas-preco/tb1");
     expect(patch.corpo).toMatchObject({ regraPercentual: -20, vigenciaFim: "2027-12-31" });
     expect(patch.corpo).not.toHaveProperty("rascunho");
   });
 
-  it("tabela em rascunho: aviso no topo e Publicar", async () => {
+  it("tabela em rascunho: aviso no topo e Salvar e ativar", async () => {
     await editor({ ...TB1, rascunho: true });
     expect(texto($("[data-aviso-rascunho]"))).toContain("Rascunho");
-    await clicar(botao("Publicar"));
+    await clicar(botao("Salvar e ativar"));
     expect(enviados("PATCH", "/tabelas-preco/tb1")[0].corpo).toMatchObject({ rascunho: false });
   });
 
@@ -158,7 +158,7 @@ describe("Regra automática, vigência e rascunho", () => {
     await digitar($("input[placeholder='Ex.: Contrato, Belma']"), "Datas");
     await digitar($("[data-vigencia-inicio]"), "2027-05-02");
     await digitar($("[data-vigencia-fim]"), "2027-05-01");
-    await clicar(botao("Publicar"));
+    await clicar(botao("Salvar e ativar"));
     expect(texto($("[role='alert']"))).toContain("fim da vigência");
     expect(enviados("POST", "/api/cadastros/tabelas-preco")).toHaveLength(0);
   });

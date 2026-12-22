@@ -142,3 +142,45 @@ export function erroVigencia(inicio: string | null | undefined, fim: string | nu
   if (i && f && f < i) return "O fim da vigência precisa ser no mesmo dia ou depois do início.";
   return null;
 }
+
+/**
+ * A situação curta da lista (coluna Situação e filtro): uma palavra, sem data (a data de término tem coluna própria).
+ * Mesma regra de `motivoNaoVale`.
+ */
+export type SituacaoTabela = "VIGENTE" | "AGENDADA" | "RASCUNHO" | "VENCIDA" | "INATIVA";
+export const LABEL_SITUACAO_TABELA: Record<SituacaoTabela, string> = {
+  VIGENTE: "Vigente", AGENDADA: "Agendada", RASCUNHO: "Rascunho", VENCIDA: "Vencida", INATIVA: "Inativa",
+};
+export function situacaoCurtaDaTabela(t: TabelaParaVigencia, dia: string): SituacaoTabela {
+  const m = motivoNaoVale(t, dia);
+  return m === "INATIVA" ? "INATIVA" : m === "RASCUNHO" ? "RASCUNHO" : m === "ANTES_DA_VIGENCIA" ? "AGENDADA" : m === "VIGENCIA_ENCERRADA" ? "VENCIDA" : "VIGENTE";
+}
+
+/** O filtro Situação da lista (a aba Ativos/Inativos continua cuidando do ativo) */
+export const OPCOES_FILTRO_SITUACAO_TABELA = [
+  { valor: "vigentes", rotulo: "Vigentes" }, { valor: "agendadas", rotulo: "Agendadas" },
+  { valor: "rascunhos", rotulo: "Rascunhos" }, { valor: "vencidas", rotulo: "Vencidas" },
+] as const;
+
+/** O where (Prisma) de cada opção do filtro Situação, no dia de hoje em Brasília */
+export function whereSituacaoTabela(valor: string, dia: string = hojeBrasilia()): Record<string, unknown> {
+  const hoje = new Date(`${dia}T00:00:00.000Z`);
+  switch (valor) {
+    case "rascunhos": return { rascunho: true };
+    case "agendadas": return { rascunho: false, vigenciaInicio: { gt: hoje } };
+    case "vencidas": return { rascunho: false, vigenciaFim: { lt: hoje } };
+    case "vigentes": return {
+      rascunho: false,
+      AND: [{ OR: [{ vigenciaInicio: null }, { vigenciaInicio: { lte: hoje } }] }, { OR: [{ vigenciaFim: null }, { vigenciaFim: { gte: hoje } }] }],
+    };
+    default: return {};
+  }
+}
+
+/** O método de ajuste na lista: "Manual" (só os preços por item) ou a regra ("−20% em serviços e produtos") */
+export function metodoDeAjuste(r: RegraTabela | null): string {
+  if (!r) return "Manual";
+  const n = Math.abs(r.percentual).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  const onde = { TODOS: "serviços e produtos", SERVICOS: "serviços", PRODUTOS: "produtos" }[r.aplicaEm];
+  return `${r.percentual < 0 ? "−" : "+"}${n}% em ${onde}`;
+}

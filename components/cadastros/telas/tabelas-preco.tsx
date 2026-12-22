@@ -5,12 +5,21 @@ import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
 import { EditorTabelaPreco } from "@/components/cadastros/editores/editor-tabela-preco";
 import { plural } from "@/lib/texto/plural";
 import { cn } from "@/lib/utils";
-import { hojeBrasilia, regraDaTabela, situacaoDaTabela, textoDaRegra } from "@/lib/precos/tabela-vigente";
+import {
+  diaIso, hojeBrasilia, LABEL_SITUACAO_TABELA, metodoDeAjuste, regraDaTabela, situacaoCurtaDaTabela, type SituacaoTabela,
+} from "@/lib/precos/tabela-vigente";
+
+const TOM: Record<SituacaoTabela, string> = {
+  VIGENTE: "bg-success-50 text-success-700", AGENDADA: "bg-primary-50 text-primary-700", RASCUNHO: "bg-atencao-claro text-atencao-texto",
+  VENCIDA: "bg-surface-alt text-ink-muted", INATIVA: "bg-surface-alt text-ink-muted",
+};
+const dataBR = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
 /**
  * Tabelas de preço no padrão: inativar/reativar, impacto (clientes que voltam aos preços do catálogo).
  * D4 (05/12): sem a coluna Tipo (não tinha efeito em regra nenhuma).
- * Frente F (item 1): a situação (rascunho, vigência) e a regra automática ao lado do nome; o uso conta os contratos.
+ * Frente F (item 1): colunas Término, Ajuste (Manual ou a regra) e Situação (vigente, agendada, rascunho, vencida),
+ * filtro por situação; o uso conta os contratos.
  */
 export function TabelasPrecoTela() {
   return (
@@ -19,21 +28,32 @@ export function TabelasPrecoTela() {
       Editor={EditorTabelaPreco}
       ajuda="Preços por serviço e produto, ou uma regra sobre o catálogo, para clientes e contratos. Sem tabela valendo (sem tabela, inativa, em rascunho ou fora da vigência), valem os preços do catálogo."
       celula={(col, t) => {
+        const vig = { ativo: t.ativo !== false, rascunho: t.rascunho === true, vigenciaInicio: t.vigenciaInicio as string | null, vigenciaFim: t.vigenciaFim as string | null };
         if (col === "nome") {
-          const situacao = t.ativo === false ? null : situacaoDaTabela({ ativo: true, rascunho: t.rascunho === true, vigenciaInicio: t.vigenciaInicio as string | null, vigenciaFim: t.vigenciaFim as string | null }, hojeBrasilia());
-          const regra = regraDaTabela({ regraPercentual: t.regraPercentual, regraAplicaEm: t.regraAplicaEm as string | null });
           return (
             <span className="inline-flex flex-col">
-              <span className="inline-flex items-center gap-2 flex-wrap font-medium">
-                <Tags className="w-4 h-4 text-primary-600 shrink-0" /> {t.nome}
-                {situacao && situacao.rotulo !== "Vigente" && (
-                  <span className={cn("text-[11px] font-semibold px-1.5 py-0.5 rounded", situacao.tom === "ok" ? "bg-success-50 text-success-700" : situacao.tom === "atencao" ? "bg-atencao-claro text-atencao-texto" : "bg-surface-alt text-ink-muted")} data-situacao-tabela>
-                    {situacao.rotulo}
-                  </span>
-                )}
-              </span>
-              {regra && <span className="text-xs text-ink-muted font-normal mt-0.5" data-regra-tabela>{textoDaRegra(regra)}</span>}
+              <span className="inline-flex items-center gap-2 font-medium"><Tags className="w-4 h-4 text-primary-600 shrink-0" /> {t.nome}</span>
               {t.descricao && <span className="text-xs text-ink-subtle font-normal mt-0.5">{t.descricao}</span>}
+            </span>
+          );
+        }
+        if (col === "vigenciaFim") {
+          const fim = diaIso(vig.vigenciaFim);
+          return fim ? <span className="tabular-nums">{dataBR(fim)}</span> : <span className="text-ink-muted">Indefinida</span>;
+        }
+        if (col === "regraPercentual") {
+          const regra = regraDaTabela({ regraPercentual: t.regraPercentual, regraAplicaEm: t.regraAplicaEm as string | null });
+          if (!regra) return <span className="text-ink-muted" data-regra-tabela>Manual</span>;
+          const [pct, onde] = metodoDeAjuste(regra).split(" em ");
+          return <span className="inline-flex flex-col" data-regra-tabela title={metodoDeAjuste(regra)}><span className="tabular-nums">{pct}</span><span className="text-xs text-ink-subtle truncate">{onde}</span></span>;
+        }
+        if (col === "situacaoTabela") {
+          const s = situacaoCurtaDaTabela(vig, hojeBrasilia());
+          const ini = diaIso(vig.vigenciaInicio);
+          return (
+            <span title={s === "AGENDADA" && ini ? `A partir de ${dataBR(ini)}` : undefined}
+              className={cn("text-[11px] font-semibold px-1.5 py-0.5 rounded whitespace-nowrap", TOM[s])} data-situacao-tabela={s}>
+              {LABEL_SITUACAO_TABELA[s]}
             </span>
           );
         }

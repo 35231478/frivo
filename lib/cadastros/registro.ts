@@ -18,6 +18,7 @@ import {
 } from "@/lib/nfe/fiscal-produto";
 import { MENSAGEM_NUMERO, MENSAGEM_SERIE, NUMERO_NFE_MAXIMO, SERIE_MAXIMA, SERIE_MINIMA } from "@/lib/nfe/serie-nfe";
 import { ORIGEM_MERCADORIA } from "@/lib/compras/rotulos";
+import { OPCOES_FILTRO_SITUACAO_TABELA, whereSituacaoTabela } from "@/lib/precos/tabela-vigente";
 import { padronizarNome, type TipoTexto } from "@/lib/texto/normalizar";
 import { CATEGORIAS } from "@/lib/colaborador/documentos";
 import { TIPOS, TIPOS_DOCUMENTO } from "@/lib/documentos/modelos";
@@ -147,6 +148,8 @@ export interface ColunaCadastro {
    * (relação/contagem). Sem isto a coluna não é ordenável — o servidor só aceita a lista branca.
    */
   ordenar?: string | ((dir: "asc" | "desc") => unknown);
+  /** Largura própria na tabela do computador (px), no lugar da padrão (coluna curta: data, situação, contagem) */
+  largura?: number;
 }
 
 /** Requisito de cada ação: "logado" não existe aqui — use null em listar. */
@@ -162,6 +165,11 @@ export interface FiltroCadastro {
   opcoes?: readonly { valor: string; rotulo: string }[];
   /** Rótulo da opção "sem vínculo" (?param=sem → campo nulo) */
   semValor?: string;
+  /**
+   * Filtro calculado (só com `opcoes`): o where de cada opção, em vez de `campo = valor`. Ex.: a situação da tabela de
+   * preços (vigente, agendada, vencida) depende das datas de hoje, não de uma coluna.
+   */
+  where?: (valor: string) => Record<string, unknown>;
 }
 
 export interface DefCadastro {
@@ -786,7 +794,13 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "nome", label: "Nome", obrigatorio: true },
       { key: "descricao", label: "Descrição", tipo: "textarea" },
     ],
-    colunas: [{ key: "nome", label: "Tabela", ordenar: "nome" }, { key: "itens", label: "Itens", ordenar: (dir) => ({ itens: { _count: dir } }) }, { key: "uso", label: "Clientes", ordenar: (dir) => ({ clientes: { _count: dir } }) }],
+    // Frente F (item 1, referência de mercado): término, método de ajuste e situação em colunas próprias
+    colunas: [
+      { key: "nome", label: "Tabela", ordenar: "nome" }, { key: "vigenciaFim", label: "Término", ordenar: "vigenciaFim", largura: 96 },
+      { key: "regraPercentual", label: "Ajuste", ordenar: "regraPercentual", largura: 120 }, { key: "situacaoTabela", label: "Situação", largura: 96 },
+      { key: "itens", label: "Itens", ordenar: (dir) => ({ itens: { _count: dir } }), largura: 64 }, { key: "uso", label: "Clientes", ordenar: (dir) => ({ clientes: { _count: dir } }) },
+    ],
+    filtros: [{ param: "situacao", campo: "rascunho", rotulo: "Situação", opcoes: OPCOES_FILTRO_SITUACAO_TABELA, where: (v) => whereSituacaoTabela(v) }],
     ...schemas({
       nome: z.string().trim().min(2, "Informe o nome da tabela.").max(120), descricao: textoOpcional(1000),
       // D4: não exigido; a tabela nova grava o padrão da coluna (Personalizada) e a edição sem ele não mexe no gravado
@@ -1342,14 +1356,19 @@ export function mapaOrdemCadastro(def: DefCadastro): MapaOrdem {
 export function whereCadastro(def: DefCadastro, empresaId: string, f: { ativo: FiltroAtivo; q?: string | null; filtros?: Record<string, string | null | undefined> }) {
   const q = f.q?.trim();
   // Filtros por vínculo (?categoria=id | sem): só os declarados no registro, nunca um campo qualquer da URL
-  const vinculos = Object.fromEntries((def.filtros ?? []).flatMap((fl) => {
+  const valido = (fl: FiltroCadastro) => {
     const v = f.filtros?.[fl.param]?.trim();
     // Opções fixas: valor fora da lista não filtra (nunca vai cru para o banco)
-    if (v && fl.opcoes && !fl.opcoes.some((o) => o.valor === v)) return [];
+    return v && !(fl.opcoes && !fl.opcoes.some((o) => o.valor === v)) ? v : null;
+  };
+  const vinculos = Object.fromEntries((def.filtros ?? []).filter((fl) => !fl.where).flatMap((fl) => {
+    const v = valido(fl);
     return !v ? [] : [[fl.campo, v === "sem" ? null : v]];
   }));
+  // Filtros calculados: cada um entra num AND (não se misturam com a busca nem com os vínculos)
+  const calculados = (def.filtros ?? []).flatMap((fl) => { const v = fl.where && fl.opcoes ? valido(fl) : null; return v ? [fl.where!(v)] : []; });
   return {
-    empresaId, ...vinculos,
+    empresaId, ...vinculos, ...(calculados.length ? { AND: calculados } : {}),
     ...(f.ativo === "sim" ? { ativo: true } : f.ativo === "nao" ? { ativo: false } : {}),
     ...(q ? { OR: [
       ...def.busca.map((k) => ({ [k]: { contains: q, mode: "insensitive" as const } })),

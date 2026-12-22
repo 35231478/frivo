@@ -385,10 +385,11 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                   // A 1ª coluna (ou código + nome) identifica o registro: fica sempre; valores em R$ à direita
                   obrigatoria: i < nTitulo, alinhar: col.formato === "moeda" ? "direita" as const : undefined,
                   // CNPJ / CPF formatado (18 caracteres) cabe inteiro: em 140 saía "11.222.333/000…"
-                  largura: col.formato === "codigo" ? 80 : col.formato === "moeda" ? 120 : col.key === "documento" ? 168 : i >= nTitulo && !col.larga ? 140 : undefined,
+                  largura: col.largura ?? (col.formato === "codigo" ? 80 : col.formato === "moeda" ? 120 : col.key === "documento" ? 168 : i >= nTitulo && !col.larga ? 140 : undefined),
                   classe: "truncate",
                 })),
-                ...(aba === "todos" ? [{ id: "situacao", titulo: "Situação", largura: 96 }] : []),
+                // Cadastro com a própria coluna Situação (ex.: tabela de preços, que já diz "Inativa") não ganha a segunda
+                ...(aba === "todos" && !def.colunas.some((c) => c.label === "Situação") ? [{ id: "situacao", titulo: "Situação", largura: 96 }] : []),
                 // Presa à direita: numa gaveta estreita (Configurações › Produtos) a tabela rola e as ações sumiam depois da última coluna
                 { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 96, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" },
               ]}

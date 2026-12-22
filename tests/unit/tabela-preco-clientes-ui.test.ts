@@ -134,13 +134,13 @@ describe("Clientes desta tabela, no editor da tabela de preços", () => {
     await digitar($("input[placeholder='Ex.: Contrato, Belma']"), "Belma");
     await buscar();
     await clicar("[data-opcao-cliente-tabela='c-sem']");
-    await clicar(botao("Publicar"));
+    await clicar(botao("Salvar e ativar"));
     expect(enviados("POST", "/api/cadastros/tabelas-preco")).toHaveLength(1);
     expect(enviados("PUT", "/tabelas-preco/tbNova/clientes")[0].corpo).toEqual({ clienteIds: ["c-sem"] });
     expect(texto($("[role='alert']"))).toContain("Tabela salva, mas os clientes não: falhou");
     respostas["PUT /api/cadastros/tabelas-preco/"] = { status: 200, corpo: { ok: true, adicionados: 1, removidos: 0 } };
     respostas["PATCH /api/cadastros/tabelas-preco/"] = { status: 200, corpo: { id: "tbNova", nome: "Belma" } };
-    await clicar(botao("Publicar"));
+    await clicar(botao("Salvar e ativar"));
     expect(enviados("POST", "/api/cadastros/tabelas-preco")).toHaveLength(1); // não cria outra
     expect(enviados("PATCH", "/tabelas-preco/tbNova")).toHaveLength(1);
     expect(enviados("PUT", "/tabelas-preco/tbNova/clientes")).toHaveLength(2);

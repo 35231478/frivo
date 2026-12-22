@@ -5,8 +5,9 @@
 import { describe, expect, it } from "vitest";
 import {
   avisoTabelaNaoVale, diaIso, erroVigencia, hojeBrasilia, motivoNaoVale, precoNaTabela, precoPelaRegra, regraDaTabela,
-  regraValePara, situacaoDaTabela, tabelaVale, textoDaRegra,
+  regraValePara, situacaoDaTabela, tabelaVale, textoDaRegra, situacaoCurtaDaTabela, whereSituacaoTabela, metodoDeAjuste,
 } from "@/lib/precos/tabela-vigente";
+import { CADASTROS, whereCadastro } from "@/lib/cadastros/registro";
 import { camposRegraVigencia, erroRegraVigencia, regraVigenciaDoItem } from "@/components/cadastros/editores/regra-vigencia-tabela";
 
 describe("vigência e rascunho", () => {
@@ -113,5 +114,33 @@ describe("editor: regra e vigência ida e volta", () => {
     expect(erroRegraVigencia({ ...ok, percentual: "" })).toMatch(/percentual/);
     expect(erroRegraVigencia({ ...ok, percentual: "120" })).toMatch(/até 100%/);
     expect(erroRegraVigencia({ ...ok, inicio: "2027-05-02", fim: "2027-05-01" })).toMatch(/fim da vigência/);
+  });
+});
+
+describe("lista: situação curta, método de ajuste e filtro Situação", () => {
+  const base = { ativo: true, rascunho: false, vigenciaInicio: "2027-01-01", vigenciaFim: "2027-12-31" };
+  it("uma palavra por situação (a data vai na coluna Término)", () => {
+    expect(situacaoCurtaDaTabela(base, "2027-05-01")).toBe("VIGENTE");
+    expect(situacaoCurtaDaTabela(base, "2026-12-31")).toBe("AGENDADA");
+    expect(situacaoCurtaDaTabela(base, "2028-01-01")).toBe("VENCIDA");
+    expect(situacaoCurtaDaTabela({ ...base, rascunho: true }, "2027-05-01")).toBe("RASCUNHO");
+    expect(situacaoCurtaDaTabela({ ...base, ativo: false, rascunho: true }, "2027-05-01")).toBe("INATIVA");
+  });
+  it("método de ajuste: Manual sem regra; com regra, o sinal, o percentual e onde vale", () => {
+    expect(metodoDeAjuste(null)).toBe("Manual");
+    expect(metodoDeAjuste({ percentual: -20, aplicaEm: "TODOS" })).toBe("−20% em serviços e produtos");
+    expect(metodoDeAjuste({ percentual: 7.5, aplicaEm: "PRODUTOS" })).toBe("+7,5% em produtos");
+  });
+  it("where de cada opção, no dia dado; opção desconhecida não filtra", () => {
+    const hoje = new Date("2027-05-01T00:00:00.000Z");
+    expect(whereSituacaoTabela("rascunhos", "2027-05-01")).toEqual({ rascunho: true });
+    expect(whereSituacaoTabela("agendadas", "2027-05-01")).toEqual({ rascunho: false, vigenciaInicio: { gt: hoje } });
+    expect(whereSituacaoTabela("vencidas", "2027-05-01")).toEqual({ rascunho: false, vigenciaFim: { lt: hoje } });
+    expect(whereSituacaoTabela("x", "2027-05-01")).toEqual({});
+  });
+  it("whereCadastro: o filtro calculado entra num AND; valor fora das opções é ignorado", () => {
+    const def = CADASTROS["tabelas-preco"];
+    expect(whereCadastro(def, "e1", { ativo: "sim", filtros: { situacao: "rascunhos" } })).toEqual({ empresaId: "e1", ativo: true, AND: [{ rascunho: true }] });
+    expect(whereCadastro(def, "e1", { ativo: "sim", filtros: { situacao: "rascunho; drop" } })).toEqual({ empresaId: "e1", ativo: true });
   });
 });

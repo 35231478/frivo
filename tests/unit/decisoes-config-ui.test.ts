@@ -135,7 +135,7 @@ describe("D4: editor da tabela de preço sem o Tipo", () => {
     expect(rotulos()).not.toContain("Tipo");
     expect(texto()).not.toMatch(/Personalizada/);
     await digitar($("input[placeholder='Ex.: Contrato, Belma']"), "Belma");
-    await clicar(botao("Publicar"));
+    await clicar(botao("Salvar e ativar"));
     const [post] = enviados("POST", "/api/cadastros/tabelas-preco");
     expect(post.corpo.nome).toBe("Belma");
     expect(post.corpo).not.toHaveProperty("tipo");
