@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { AlertCircle, AlertTriangle, Check, Copy, FileText, Loader2, Paperclip, Send } from "lucide-react";
+import { AlertCircle, AlertTriangle, Check, Copy, FileText, Loader2, Mic, Paperclip, Send, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ListaIA } from "@/lib/ia/lista";
 import { ListaRespostaIA } from "@/components/ia/lista-resposta-ia";
@@ -13,6 +13,8 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { corpoDaLeitura, resumoDaLeitura, type ResumoDocumento } from "@/components/financeiro/lancamento/ler-documento";
 import { guardarDocumento, hrefNovaDespesaComDocumento, temDocumento } from "@/components/financeiro/lancamento/documento-pendente";
 import type { LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
+import { useDitado } from "@/components/voz/use-ditado";
+import { falar, pararDeFalar, textoParaFalar } from "@/lib/ia/voz";
 
 /**
  * A CONVERSA do Frivo IA: as mensagens, as listas com link e o campo de pergunta. A mesma no painel do topo
@@ -173,8 +175,15 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
   }, [guardarEm, mensagens]);
   useEffect(() => { if (mensagens.length || enviando) fimRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [mensagens, enviando]);
   useEffect(() => { if (focar) setTimeout(() => inputRef.current?.focus(), 50); }, [focar]);
+  // Fase 9: a pergunta por voz (o ditado do aparelho, pt-BR). Ao parar de falar, a pergunta vai sozinha
+  const [falando, setFalando] = useState(false);
+  useEffect(() => () => pararDeFalar(), []);
+  const voz = useDitado({
+    texto, aoMudar: setTexto, desabilitado: enviando || estado?.disponivel === false,
+    aoFim: (t) => { if (t.trim()) void perguntar(t, true); },
+  });
 
-  async function perguntar(p: string) {
+  async function perguntar(p: string, porVoz = false) {
     const pergunta = p.trim();
     if (!pergunta || enviando) return;
     // O documento anexado não vai para o histórico: o texto dele é do documento, não da conversa
@@ -193,6 +202,8 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
       setMensagens((m) => [...m, res.ok
         ? { papel: "assistente", texto: d.resposta ?? "", listas: Array.isArray(d.listas) ? d.listas : [], propostas: propostasDaResposta(d.propostas) }
         : { papel: "assistente", texto: d.erro ?? "O Frivo IA está indisponível no momento.", erro: true }]);
+      // Fase 9: a pergunta feita por voz tem a resposta lida em voz alta (o começo; a lista fica na tela)
+      if (porVoz && res.ok && d.resposta && falar(textoParaFalar(d.resposta), () => setFalando(false))) setFalando(true);
     } catch {
       setMensagens((m) => [...m, { papel: "assistente", texto: "Erro de conexão. Tente de novo.", erro: true }]);
     } finally {
@@ -329,11 +340,29 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
             placeholder={estado?.disponivel === false ? "Indisponível no momento" : "Pergunte algo… (Enter envia)"}
             disabled={enviando || estado?.disponivel === false} aria-label="Pergunta para o Frivo IA"
             className="flex-1 resize-none max-h-32 rounded-card border border-surface-border px-3 py-2.5 text-sm focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 disabled:bg-surface-alt" />
+          {falando ? (
+            <button type="button" onClick={() => { pararDeFalar(); setFalando(false); }} aria-label="Parar a leitura" data-parar-leitura
+              className="p-2.5 rounded-card border border-surface-border text-ink hover:bg-surface-alt">
+              <VolumeX className="w-4 h-4" aria-hidden />
+            </button>
+          ) : voz.suportado && (
+            <button type="button" onClick={voz.alternar} disabled={!voz.pode && !voz.ouvindo} aria-pressed={voz.ouvindo}
+              aria-label={voz.ouvindo ? "Parar de ouvir" : "Perguntar por voz"} title={voz.ouvindo ? "Parar de ouvir" : "Perguntar por voz"} data-perguntar-voz
+              className={cn("p-2.5 rounded-card border disabled:opacity-40",
+                voz.ouvindo ? "bg-atrasado border-atrasado text-white animate-pulse" : "border-surface-border text-ink-muted hover:text-ink hover:bg-surface-alt")}>
+              <Mic className="w-4 h-4" aria-hidden />
+            </button>
+          )}
           <button type="submit" disabled={enviando || !texto.trim() || estado?.disponivel === false} aria-label="Enviar"
             className="p-2.5 rounded-card bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-40">
             <Send className="w-4 h-4" />
           </button>
         </div>
+        {(voz.ouvindo || voz.aviso) && (
+          <p className={cn("text-xs mt-1.5", pagina && "max-w-3xl mx-auto px-4", voz.aviso ? "text-atencao-texto" : "text-ink-muted")} data-voz-estado aria-live="polite">
+            {voz.aviso ?? "Ouvindo. Ao parar de falar, a pergunta é enviada."}
+          </p>
+        )}
       </form>
     </>
   );
