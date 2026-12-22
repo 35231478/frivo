@@ -57,3 +57,26 @@ produção.
   tem todos os acessos da pessoa. Se o perfil exige, a sessão da pessoa acaba e ela liga de novo no celular novo.
 
 Prints (dados de demonstração do QA local): `docs/acesso-contador/prints/`.
+
+## PR 4: convite do contador
+
+- **Onde:** Configurações > Usuários e acesso > Contador (cartão novo, com a mesma permissão de Usuários: gerenciar
+  Configurações). Mostra "X de 2 contadores com acesso", a lista (ativo ou convite pendente/expirado, com o último acesso
+  ou quem convidou e até quando vale) e o botão "Convidar contador".
+- **Convidar:** nome e e-mail. Cria o login com o perfil do tipo Contador e manda o convite de acesso de sempre (link de
+  uso único, 72 h, só o hash fica no banco, nenhuma senha no e-mail). Se o e-mail da empresa não sai, a tela mostra o
+  link para copiar ou mandar pelo WhatsApp. Se a empresa ainda não tem perfil Contador, o primeiro convite cria um
+  ("Contador", somente leitura, as permissões prontas do PR 3).
+- **Limite:** no máximo 2 contadores com login ativo por empresa (convite pendente conta; revogado não). Dois convites
+  ao mesmo tempo na última vaga: só um passa (trava por empresa na transação). O limite vale também em Configurações >
+  Usuários, ao dar o perfil Contador a alguém ou reativar um contador.
+- **Recusas:** e-mail que já é login de outra empresa (o e-mail de login é único no Frivo), login desta empresa com
+  outro perfil, contador que já tem acesso (use Reenviar), e quem convida sem ter os acessos do perfil Contador (a mesma
+  trava de Usuários).
+- **Reenviar:** só para quem ainda não criou a senha; o convite anterior para de valer.
+- **Revogar:** com confirmação. O login fica inativo e os convites abertos param de valer; a sessão aberta cai na
+  requisição seguinte. Nada é apagado: a pessoa sai da lista e continua em Usuários como inativa. Convidar o mesmo
+  e-mail de novo devolve o acesso (com convite, se ainda não tinha senha).
+- **SQL:** nenhum.
+
+Prints (dados de demonstração do QA local): `docs/acesso-contador/prints/contador-convite-*`.

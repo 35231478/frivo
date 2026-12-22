@@ -132,7 +132,7 @@ describe("Configurações › Contador", () => {
     vi.stubGlobal("fetch", vi.fn(async () => json({ contador: JOAO, link: "https://frivo.exemplo/definir-senha?token=abc", expiraEm: JOAO.convite!.expiraEm, emailEnviado: false, erroEmail: "E-mail da empresa não configurado." })));
     await tela([JOAO]);
     await clicar($("[data-reenviar-contador]"));
-    expect($("[data-aviso-convite-contador]")?.textContent).toContain("O e-mail não saiu (E-mail da empresa não configurado.)");
+    expect($("[data-aviso-convite-contador]")?.textContent).toContain("O e-mail não saiu (E-mail da empresa não configurado). Copie");
     expect($("[data-copiar-link-contador]")).toBeTruthy();
     const wa = $<HTMLAnchorElement>("[data-whatsapp-contador]")!.href;
     expect(decodeURIComponent(wa)).toContain("token=abc");

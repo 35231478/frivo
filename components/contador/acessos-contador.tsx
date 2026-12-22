@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, MailCheck, Send, UserPlus, UserX, Users } from "lucide-react";
+import { AlertTriangle, Copy, MailCheck, Send, UserPlus, UserX, Users } from "lucide-react";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
@@ -204,13 +204,15 @@ function AvisoDoConvite({ convite, empresaNome, onFechar }: { convite: Convite; 
   return (
     <div className="rounded-card border border-surface-border bg-surface-alt p-4 space-y-2" role="status" data-aviso-convite-contador>
       <p className="text-sm text-ink flex items-start gap-2">
-        <MailCheck className="w-4 h-4 mt-0.5 shrink-0 text-ok-texto" aria-hidden />
+        {link && !emailEnviado
+          ? <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-atencao-texto" aria-hidden />
+          : <MailCheck className="w-4 h-4 mt-0.5 shrink-0 text-ok-texto" aria-hidden />}
         <span>
           {!link && reativado
             ? <>Acesso de <strong>{contador.nome}</strong> reativado. Ele entra com a senha que já tinha (ou pelo “Esqueci minha senha”).</>
             : emailEnviado
               ? <>Convite enviado para <strong>{contador.email}</strong>. O link vale até {formatarDataHora(expiraEm)}.</>
-              : <>O e-mail não saiu{erroEmail ? ` (${erroEmail})` : ""}. Copie o link e mande para {contador.nome}; ele vale até {formatarDataHora(expiraEm)}.</>}
+              : <>O e-mail não saiu{erroEmail ? ` (${erroEmail.replace(/\.+$/, "")})` : ""}. Copie o link e mande para {contador.nome}; ele vale até {formatarDataHora(expiraEm)}.</>}
         </span>
       </p>
       <div className="flex items-center gap-4 flex-wrap text-sm">
