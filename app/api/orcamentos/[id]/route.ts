@@ -20,10 +20,13 @@ import { fixarCustosDosMateriais, podeVerCusto } from "@/lib/orcamentos/estoque-
 import { semCustoNosServicos } from "@/lib/orcamentos/estoque-margem";
 import { pode } from "@/lib/permissoes";
 import { cancelarPrevistasDoOrcamento, impactoOrcamento } from "@/lib/inativacao-server";
+import { reabrirRetornosDe } from "@/lib/retornos/pendencia-server";
 import { reabrirPendenciasDoOrcamento, semDerrubarPendencia } from "@/lib/orcamentos/pendencia-server";
 import { cancelarOrcamento, reativarOrcamento, statusHttp } from "@/lib/acoes-massa/regras";
 import { apagarItensOrcamento, gravarItensOrcamento, validarMateriaisDoOrcamento } from "@/lib/orcamentos/materiais-server";
 import { idsNoEscopo, escopoBarra } from "@/lib/escopo/proprios-server";
+
+const MSG_ORCAMENTO_MUDOU = "O orçamento foi alterado por outra pessoa enquanto estava aberto. Recarregue para ver a versão atual.";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await exigirPermissao("orcamentos", "visualizar");
@@ -107,6 +110,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
      });
      // Opção A (P2): cancelar leva junto a previsão antiga (conta PREVISTO da aprovação), com motivo e evento
      if (novo === "CANCELADO") await cancelarPrevistasDoOrcamento(tx, { id, codigo: existente.codigo, empresaId }, session.user!.id);
+     if (novo === "CANCELADO") await reabrirRetornosDe(tx, empresaId, { orcamentoId: id });
      return o;
     });
     if (novo === "CANCELADO") await semDerrubarPendencia(() => reabrirPendenciasDoOrcamento(empresaId, { id, codigo: existente.codigo }, session.user!.id));
@@ -211,7 +215,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   // Nome em branco = automático (tipo da OS, equipamento, cliente/unidade ou itens)
   const nome = await nomeDoOrcamento(empresaId, data);
 
+  // FX-12: a situação e a versão que a tela abriu, conferidas com o orçamento trancado (o envio, a aprovação pelo link
+  // ou outra edição podem ter chegado no meio). Sem a versão (integração, tela antiga), só a situação
+  const versao = typeof body.versao === "string" ? body.versao : null;
   const atualizado = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM orcamentos WHERE id = ${id} FOR UPDATE`;
+    const agora = await tx.orcamento.findUniqueOrThrow({ where: { id }, select: { status: true, atualizadoEm: true } });
+    if (agora.status !== "RASCUNHO" || (versao && versao !== agora.atualizadoEm.toISOString())) return null;
     await apagarItensOrcamento(tx, id);
     await tx.orcamentoOs.deleteMany({ where: { orcamentoId: id } });
 
@@ -240,6 +250,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     }
     return o;
   });
+  if (!atualizado) return NextResponse.json({ erro: MSG_ORCAMENTO_MUDOU }, { status: 409 });
 
   return NextResponse.json(atualizado);
 }

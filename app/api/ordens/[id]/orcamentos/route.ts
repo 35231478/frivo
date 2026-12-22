@@ -3,6 +3,7 @@ import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
+import { acertarVendaDoOrcamento } from "@/lib/estoque/venda-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -68,10 +69,14 @@ export async function POST(req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "OS e orçamento são de clientes diferentes" }, { status: 400 });
   }
 
-  await prisma.orcamentoOs.upsert({
-    where: { orcamentoId_ordemServicoId: { orcamentoId, ordemServicoId: id } },
-    update: {},
-    create: { orcamentoId, ordemServicoId: id },
+  // QA-38: o que a OS ligada leva deixa de contar como venda sem OS (e volta a contar ao desligar)
+  await prisma.$transaction(async (tx) => {
+    await tx.orcamentoOs.upsert({
+      where: { orcamentoId_ordemServicoId: { orcamentoId, ordemServicoId: id } },
+      update: {},
+      create: { orcamentoId, ordemServicoId: id },
+    });
+    await acertarVendaDoOrcamento(tx, { empresaId, usuarioId: session.user!.id }, orcamentoId);
   });
 
   return NextResponse.json({ ok: true });
@@ -101,8 +106,9 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const orc = await prisma.orcamento.findFirst({ where: comEscopo({ id: orcamentoId, empresaId }, filtroOrcamentos(session.user)), select: { id: true } });
   if (!orc) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
 
-  await prisma.orcamentoOs.deleteMany({
-    where: { orcamentoId, ordemServicoId: id },
+  await prisma.$transaction(async (tx) => {
+    await tx.orcamentoOs.deleteMany({ where: { orcamentoId, ordemServicoId: id } });
+    await acertarVendaDoOrcamento(tx, { empresaId, usuarioId: session.user!.id }, orcamentoId);
   });
 
   return NextResponse.json({ ok: true });

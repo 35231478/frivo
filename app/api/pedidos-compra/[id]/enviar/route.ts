@@ -9,6 +9,7 @@ import { LABEL_STATUS_PEDIDO, mensagemFornecedor, pedidoEncerrado, podeEnviarPed
 import { carregarPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
+import { saudacao } from "@/lib/mensagens/saudacao";
 
 /**
  * Baixar o PDF ou enviar o PC ao fornecedor do cadastro (e-mail pelo Resend da empresa, ou WhatsApp).
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     } else {
       // Sem o Resend configurado: abre o e-mail do usuário, já com o link do PC
       const assunto = `Pedido de Compra ${pedido.numero} — ${await nomeDaEmpresa(empresaId)}`.trim();
-      const texto = `Olá, ${f.nome}!\n\nSegue o Pedido de Compra ${pedido.numero} para cotação${pedido.prazoNecessario ? ` (necessário até ${formatarData(pedido.prazoNecessario)})` : ""}:\n${publicUrl}\n\nPor favor, informe preço, validade e prazo de entrega de cada item.`;
+      const texto = `${saudacao(f.nome)}\n\nSegue o Pedido de Compra ${pedido.numero} para cotação${pedido.prazoNecessario ? ` (necessário até ${formatarData(pedido.prazoNecessario)})` : ""}:\n${publicUrl}\n\nInforme preço, validade e prazo de entrega de cada item.`;
       mailtoUrl = `mailto:${encodeURIComponent(f.email.trim())}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto)}`;
       detalhe = `pelo e-mail do usuário, para ${f.email}`;
     }

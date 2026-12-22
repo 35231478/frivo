@@ -4,6 +4,7 @@ import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { aplicarVariaveis, whatsappLink } from "@/lib/utils";
+import { linkDaOsNoServidor, urlDoLink } from "@/lib/os/compartilhar-server";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 
 type Params = { params: Promise<{ id: string }> };
@@ -57,16 +58,19 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (proxima.canal === "WHATSAPP") {
       const origin = req.nextUrl.origin;
       const cliente = prazo.ordemServico.cliente;
+      // O cliente não entra em /ordens: para ele vai o relatório ou o chamado do portal; sem nenhum dos dois, sem link
+      const doCliente = proxima.responsavel === "CLIENTE" ? await linkDaOsNoServidor(empresaId, prazo.ordemServico.id) : null;
+      const link = !doCliente ? `${origin}/ordens/${prazo.ordemServico.id}` : doCliente.tipo === "nenhum" ? "" : urlDoLink(origin, doCliente);
       const vars: Record<string, string> = {
         os_numero: prazo.ordemServico.numero,
         cliente_nome: cliente.nomeFantasia ?? cliente.nome,
         produto_nome: "",
         prazo_etapa: proxima.nome,
-        link: `${origin}/ordens/${prazo.ordemServico.id}`,
+        link,
       };
       const texto = proxima.mensagem
         ? aplicarVariaveis(proxima.mensagem, vars)
-        : `Nova etapa "${proxima.nome}" iniciada na ${rotuloDaOs(prazo.ordemServico.numero)}. ${vars.link}`;
+        : `Nova etapa "${proxima.nome}" iniciada na ${rotuloDaOs(prazo.ordemServico.numero)}.${link ? ` ${link}` : ""}`;
 
       const telefone =
         proxima.responsavel === "CLIENTE" ? cliente.celular :

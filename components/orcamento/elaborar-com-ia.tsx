@@ -4,6 +4,7 @@ import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, u
 import { createPortal } from "react-dom";
 import { AlertCircle, Bot, FileSpreadsheet, FileText, Loader2, Paperclip, Send, Trash2, X } from "lucide-react";
 import { ListaDosDocumentos } from "@/components/orcamento/lista-dos-documentos";
+import { AjustesDoOrcamento } from "@/components/orcamento/ajustes-do-orcamento";
 import { cn } from "@/lib/utils";
 import { CAMADA } from "@/lib/ui/camadas";
 import { confirmar } from "@/components/ui/avisos";
@@ -104,7 +105,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso, podeLeva
   /** Por que não recebe (ex.: já enviado) */
   avisoLevar?: string;
 }) {
-  const [aba, setAba] = useState<"perguntas" | "lista">("perguntas");
+  const [aba, setAba] = useState<"perguntas" | "lista" | "ajustes">("perguntas");
   const [aberto, setAberto] = useState(false);
   const [montado, setMontado] = useState(false);
   const [estado, setEstado] = useState<EstadoPainel | null>(null);
@@ -226,7 +227,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso, podeLeva
                 <span className="p-1.5 rounded-lg bg-acento-claro"><Bot className="w-4 h-4 text-acento" aria-hidden /></span>
                 <div className="min-w-0">
                   <h2 className="text-sm font-semibold text-ink">Elaborar com a IA · {codigo}</h2>
-                  <p className="text-xs text-ink-muted truncate">Lê os documentos da obra · não altera o orçamento</p>
+                  <p className="text-xs text-ink-muted truncate">Lê os documentos da obra · o orçamento só muda ao aplicar</p>
                 </div>
               </div>
               <button type="button" onClick={() => setAberto(false)} className="p-1.5 rounded-md text-ink-muted hover:bg-surface-alt" aria-label="Fechar">
@@ -292,7 +293,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso, podeLeva
                 </section>
 
                 <div className="flex gap-1 px-4 pt-2 border-b border-surface-border" role="tablist" aria-label="O que fazer com os documentos">
-                  {([["perguntas", "Perguntas"], ["lista", "Materiais e serviços"]] as const).map(([k, rotulo]) => (
+                  {([["perguntas", "Perguntas"], ["lista", "Materiais e serviços"], ["ajustes", "Ajustes"]] as const).map(([k, rotulo]) => (
                     <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)} data-aba-ia={k}
                       className={cn("px-3 py-2 -mb-px text-sm font-semibold border-b-2", aba === k ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink")}>
                       {rotulo}
@@ -300,7 +301,11 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso, podeLeva
                   ))}
                 </div>
 
-                {aba === "lista" ? (
+                {aba === "ajustes" ? (
+                  <div className="flex-1 overflow-y-auto px-4 py-4" role="tabpanel" data-aba-ajustes-ia>
+                    <AjustesDoOrcamento orcamentoId={orcamentoId} podeEditar={podeEditar} />
+                  </div>
+                ) : aba === "lista" ? (
                   <div className="flex-1 overflow-y-auto px-4 py-4" role="tabpanel" data-aba-lista-ia>
                     <ListaDosDocumentos orcamentoId={orcamentoId} podeEditar={podeEditar} podeLevar={podeLevar} avisoLevar={avisoLevar}
                       disponivel={estado.disponivel} temDocumento={prontos.length > 0} />

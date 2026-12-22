@@ -1,19 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, Check, ListChecks, Loader2, Plus, RotateCcw, X } from "lucide-react";
+import { AlertCircle, Car, Check, ListChecks, Loader2, Plus, RotateCcw, X } from "lucide-react";
 import { CadastroRapidoModal, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
 import { PRODUTO, SERVICO } from "@/components/cadastro-rapido/definicoes";
 import { confirmar } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import type { ItemDaTela } from "@/lib/ia/orcamento/itens";
+import { ROTULO_FALTA, ROTULO_FONTE, type ConfigPreco } from "@/lib/ia/orcamento/preco";
+import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 
 /**
  * FRIVO IA, FASE 3 (Entrega B): a lista de materiais e serviços lida dos documentos do orçamento, no painel
  * "Elaborar com a IA". Cada linha com a quantidade, a origem (documento e página, ou linha da planilha) e o item do
  * cadastro escolhido; a pessoa troca entre os parecidos, deixa fora do cadastro, cadastra o que falta ou descarta.
  * "Levar ao orçamento" abre o editor com as linhas; nada muda no orçamento até a pessoa salvar lá.
+ *
+ * Entrega C: para quem pode ver custo de compra, cada linha mostra o custo (e de onde saiu) e o preço pelo custo; sem
+ * custo, o preço fica em branco e marcado. O serviço recebe as horas (do documento ou preenchidas aqui) e a lista
+ * ganha a linha do deslocamento (km e visitas).
  */
+
+/** O resumo do preço pelo custo (vem só para quem pode ver custo de compra) */
+interface ResumoPreco { config: ConfigPreco; custoHora: number | null; pessoas: number }
 
 const FORA = "";
 
@@ -37,6 +46,7 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
   avisoLevar?: string;
 }) {
   const [itens, setItens] = useState<ItemDaTela[] | null>(null);
+  const [resumo, setResumo] = useState<ResumoPreco | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [montando, setMontando] = useState(false);
   const [cortada, setCortada] = useState(false);
@@ -48,6 +58,7 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
     try {
       const d = await lerJson(await fetch(`/api/orcamentos/${orcamentoId}/ia/itens`));
       setItens(d.itens ?? []);
+      setResumo(d.preco ?? null);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível abrir a lista.");
     }
@@ -61,6 +72,7 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
     try {
       const d = await lerJson(await fetch(`/api/orcamentos/${orcamentoId}/ia/itens`, { method: "POST" }));
       setItens(d.itens ?? []);
+      setResumo(d.preco ?? null);
       setCortada(!!d.cortada);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível montar a lista.");
@@ -83,14 +95,29 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
     }
   }
 
+  async function adicionarDeslocamento() {
+    setMexendo("deslocamento"); setErro(null);
+    try {
+      const d = await lerJson(await fetch(`/api/orcamentos/${orcamentoId}/ia/itens/deslocamento`, { method: "POST" }));
+      setItens((prev) => [...(prev ?? []).filter((i) => i.id !== d.item.id), d.item]);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Não foi possível criar a linha.");
+    } finally {
+      setMexendo(null);
+    }
+  }
+
   const lista = itens ?? [];
   const ativas = lista.filter((i) => i.situacao === "SUGERIDO");
   const descartadas = lista.filter((i) => i.situacao === "DESCARTADO");
   const levadas = lista.filter((i) => i.situacao === "LEVADO");
-  const semCadastro = ativas.filter((i) => !i.cadastro).length;
+  const semCadastro = ativas.filter((i) => !i.cadastro && i.tipo !== "DESLOCAMENTO").length;
+  const semPreco = resumo ? ativas.filter((i) => i.preco && i.preco.preco == null).length : 0;
+  const temDeslocamento = ativas.some((i) => i.tipo === "DESLOCAMENTO");
   const grupos = [
     { tipo: "MATERIAL", titulo: "Materiais", linhas: ativas.filter((i) => i.tipo === "MATERIAL") },
     { tipo: "SERVICO", titulo: "Serviços", linhas: ativas.filter((i) => i.tipo === "SERVICO") },
+    { tipo: "DESLOCAMENTO", titulo: "Deslocamento", linhas: ativas.filter((i) => i.tipo === "DESLOCAMENTO") },
   ].filter((g) => g.linhas.length);
   const def = cadastrando?.tipo === "SERVICO" ? SERVICO : PRODUTO;
 
@@ -126,6 +153,13 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
           A lista parou antes do fim dos documentos. Confira o que falta.
         </p>
       )}
+      {resumo && lista.length > 0 && (
+        <p className="text-xs text-ink-muted" data-resumo-preco>
+          Preço pelo custo: margem {pct(resumo.config.margemPct)}, impostos {pct(resumo.config.impostosPct)}
+          {resumo.custoHora != null ? `, hora da equipe ${brl(resumo.custoHora)}` : ""}.{" "}
+          <a href={hrefSecaoConfig("orcamento")} className="font-semibold text-primary-700 hover:underline" data-ajustar-preco>Ajustar</a>
+        </p>
+      )}
       {itens === null && !erro && <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Abrindo</p>}
 
       {grupos.map((g) => (
@@ -138,8 +172,8 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-ink break-words">{i.descricao}</p>
                     <p className="text-xs text-ink-muted break-words">
-                      {i.quantidade != null ? `${fmtQtd(i.quantidade)}${i.unidade ? ` ${i.unidade}` : ""}` : "Sem quantidade no documento"}
-                      {" · "}{i.origem}
+                      {i.tipo === "DESLOCAMENTO" ? "Km × custo por km e visitas × custo por visita"
+                        : <>{i.quantidade != null ? `${fmtQtd(i.quantidade)}${i.unidade ? ` ${i.unidade}` : ""}` : "Sem quantidade no documento"}{" · "}{i.origem}</>}
                     </p>
                   </div>
                   {podeEditar && (
@@ -149,6 +183,14 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
                     </button>
                   )}
                 </div>
+                {i.tipo === "DESLOCAMENTO" ? (
+                  <div className="flex flex-wrap items-center gap-3" data-campos-deslocamento>
+                    <CampoNumero rotulo="Km" valor={i.km} desabilitado={!podeEditar || mexendo === i.id} dados="km"
+                      onSalvar={(v) => ajustar(i, { km: v })} />
+                    <CampoNumero rotulo="Visitas" valor={i.quantidade} desabilitado={!podeEditar || mexendo === i.id} dados="visitas" inteiro
+                      onSalvar={(v) => v != null && ajustar(i, { quantidade: v })} />
+                  </div>
+                ) : (
                 <div className="flex flex-wrap items-center gap-2">
                   {podeEditar && (i.candidatos.length > 0 || i.cadastro) ? (
                     <select value={i.cadastro?.id ?? FORA} disabled={mexendo === i.id} aria-label={`Item do cadastro para ${i.descricao}`}
@@ -171,6 +213,12 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
                     </button>
                   )}
                 </div>
+                )}
+                {resumo && i.tipo === "SERVICO" && (
+                  <CampoNumero rotulo="Horas" valor={i.horas} desabilitado={!podeEditar || mexendo === i.id} dados="horas"
+                    onSalvar={(v) => ajustar(i, { horas: v })} />
+                )}
+                {i.preco && <PrecoDaLinhaTela preco={i.preco} unidade={i.tipo === "DESLOCAMENTO" ? "visita" : i.unidade} />}
               </li>
             ))}
           </ul>
@@ -201,6 +249,13 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
         </details>
       )}
 
+      {resumo && podeEditar && lista.length > 0 && !temDeslocamento && (
+        <button type="button" onClick={adicionarDeslocamento} disabled={mexendo === "deslocamento"} data-adicionar-deslocamento
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 hover:underline disabled:opacity-60">
+          <Car className="w-4 h-4" aria-hidden /> Adicionar deslocamento
+        </button>
+      )}
+
       {ativas.length > 0 && (
         <div className="border-t border-surface-border pt-3 space-y-1.5">
           {podeLevar && podeEditar ? (
@@ -210,7 +265,9 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
             </a>
           ) : avisoLevar ? <p className="text-sm text-ink-muted" data-aviso-levar>{avisoLevar}</p> : null}
           <p className="text-xs text-ink-muted">
-            {semCadastro > 0 ? `${semCadastro === 1 ? "1 linha fora do cadastro entra" : `${semCadastro} linhas fora do cadastro entram`} sem preço. ` : ""}
+            {resumo
+              ? semPreco > 0 ? `${semPreco === 1 ? "1 linha sem custo entra" : `${semPreco} linhas sem custo entram`} sem o preço pelo custo. ` : ""
+              : semCadastro > 0 ? `${semCadastro === 1 ? "1 linha fora do cadastro entra" : `${semCadastro} linhas fora do cadastro entram`} sem preço. ` : ""}
             Nada muda no orçamento até salvar.
           </p>
         </div>
@@ -240,4 +297,57 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
 
 function fmtQtd(q: number) {
   return q.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+}
+
+/** "1.234,5" → "1234.5"; "1.5" (teclado com ponto) → "1.5" */
+const numeroDigitado = (s: string) => {
+  const t = s.trim();
+  return t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t;
+};
+const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const pct = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+
+/** O custo (e de onde saiu) e o preço pelo custo; sem custo, o preço em branco e o que falta */
+function PrecoDaLinhaTela({ preco, unidade }: { preco: NonNullable<ItemDaTela["preco"]>; unidade: string | null }) {
+  const por = unidade ? `/${unidade}` : "";
+  if (preco.custoUnit == null || preco.preco == null) {
+    return (
+      <p className="flex flex-wrap items-center gap-1.5 text-xs" data-preco-linha="sem-custo">
+        <span className="pill-atencao">Sem custo, preço em branco</span>
+        {preco.falta && preco.falta !== "FORA_DO_CADASTRO" && <span className="text-ink-muted">{ROTULO_FALTA[preco.falta]}</span>}
+      </p>
+    );
+  }
+  return (
+    <p className="text-xs text-ink-muted" data-preco-linha="com-custo">
+      Custo {brl(preco.custoUnit)}{por}{preco.fonte ? ` · ${ROTULO_FONTE[preco.fonte]}` : ""}
+      {" · "}<span className="font-semibold text-ink">Preço {brl(preco.preco)}{por}</span>
+    </p>
+  );
+}
+
+/** Um número curto da linha (horas, km, visitas): salva ao sair do campo ou no Enter; vazio limpa */
+function CampoNumero({ rotulo, valor, desabilitado, dados, inteiro, onSalvar }: {
+  rotulo: string; valor: number | null; desabilitado: boolean; dados: string; inteiro?: boolean; onSalvar: (v: number | null) => void;
+}) {
+  const inicial = valor == null ? "" : valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  const [texto, setTexto] = useState(inicial);
+  useEffect(() => { setTexto(inicial); }, [inicial]);
+  function salvar() {
+    const t = numeroDigitado(texto);
+    const n = t ? Number(t) : null;
+    if (n != null && (!Number.isFinite(n) || n <= 0)) { setTexto(inicial); return; }
+    const v = n == null ? null : inteiro ? Math.max(1, Math.round(n)) : Math.round(n * 100) / 100;
+    if (v === valor) return;
+    onSalvar(v);
+  }
+  return (
+    <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
+      {rotulo}
+      <input inputMode="decimal" value={texto} disabled={desabilitado} placeholder="—" data-campo-linha={dados}
+        onChange={(e) => setTexto(e.target.value)} onBlur={salvar}
+        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+        className="w-20 h-8 rounded-md border border-surface-border px-2 text-sm text-ink bg-white disabled:opacity-60" />
+    </label>
+  );
 }

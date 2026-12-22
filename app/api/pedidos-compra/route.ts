@@ -190,8 +190,8 @@ export async function POST(req: NextRequest) {
       : pedido.projeto ? `Obra: ${pedido.projeto.numero} — ${pedido.projeto.titulo}` : `Avulso: ${pedido.motivo}`;
   const mensagem =
     `*Pedido de Compra ${pedido.numero}*\n${origemTxt}\n` +
-    pedido.itens.map((i) => `- ${i.descricao} — ${Number(i.quantidade)} ${i.unidade}`).join("\n") + "\n" +
-    `Prazo: ${pedido.prazoNecessario ? formatarData(pedido.prazoNecessario) : "—"}\n` +
+    pedido.itens.map((i) => `- ${i.descricao} — ${Number(i.quantidade).toLocaleString("pt-BR")} ${i.unidade}`).join("\n") + "\n" +
+    (pedido.prazoNecessario ? `Prazo: ${formatarData(pedido.prazoNecessario)}\n` : "") +
     (pedido.observacao ? `Observação: ${pedido.observacao}\n` : "") +
     `Ver detalhes: ${link}`;
   const whatsappUrl = pedido.comprador?.telefone ? whatsappLink(pedido.comprador.telefone, mensagem) : null;

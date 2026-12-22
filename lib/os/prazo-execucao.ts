@@ -188,7 +188,7 @@ export const ROTULO_RESPONSABILIDADE_ATRASO: Record<ResponsabilidadeAtraso, stri
 /** O que cada uma quer dizer, na gaveta — sem jargão de SLA para quem só quer registrar o que houve */
 export const AJUDA_RESPONSABILIDADE_ATRASO: Record<ResponsabilidadeAtraso, string> = {
   CLIENTE: "Falta de acesso, ausência do responsável, recusa ou pendência do cliente.",
-  INTERNA: "Foi a nossa equipe (agenda, deslocamento, material, retrabalho).",
+  INTERNA: "Equipe da própria empresa: agenda, deslocamento, material, retrabalho.",
   TERCEIROS: "Fora do alcance dos dois: clima, fornecedor, concessionária, acidente.",
 };
 /**

@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { salvarRegrasDoContrato } from "@/lib/atendimento/prazo-server";
 import { prisma } from "@/lib/prisma";
+import { MSG_CONTRATO_MUDOU, versaoDoContrato } from "@/lib/contratos/versao-server";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { faltaPermissaoAutomacao } from "@/lib/contratos/automacao";
@@ -135,7 +136,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   try { await artDoCliente(prisma, empresaId, resto.clienteId, artId); }
   catch (e) { if (e instanceof ErroArt) return erroNoCampo("artId", e.message, e.status); throw e; }
 
+  // FX-12: a versão que a tela abriu (tela antiga ou integração, sem a versão: grava como sempre)
+  const versao = typeof body?.versao === "string" ? body.versao : null;
   const atualizado = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM contratos WHERE id = ${id} FOR UPDATE`;
+    if (versao && versao !== (await versaoDoContrato(tx, id))) return null;
     await tx.contratoUnidade.deleteMany({ where: { contratoId: id } });
     // Prazo de atendimento: troca as promessas do contrato. As OS já abertas ficam com os limites que
     // receberam — o que foi prometido a um chamado não muda quando o contrato muda.
@@ -179,6 +184,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (artId !== undefined) await definirArtDoContrato(tx, empresaId, id, c.clienteId, artId);
     return c;
   });
+  if (!atualizado) return NextResponse.json({ erro: MSG_CONTRATO_MUDOU }, { status: 409 });
 
   // CO2: só contrato ATIVO movimenta financeiro/recorrência; ao sair de ATIVO,
   // a receita fantasma é limpa (previsões PREVISTO e OS agendadas intocadas).
@@ -192,7 +198,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     await encerrarFinanceiroDoContrato(id, `Contrato ${atualizado.numero} não está ativo (${atualizado.status})`, session.user!.id).catch(() => null);
   }
 
-  return NextResponse.json(atualizado);
+  return NextResponse.json({ ...atualizado, versao: await versaoDoContrato(prisma, id) });
 }
 
 // Não há DELETE: o contrato nunca é apagado. Encerrar ou cancelar é a troca de status

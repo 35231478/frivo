@@ -11,6 +11,14 @@ import { faltasDoItau, juntar } from "@/lib/bancos/registro";
 import { carregarConfigItau, registrarAvisoItau, testarConexaoItau } from "@/lib/bancos/itau-api";
 import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
 import { randomBytes } from "node:crypto";
+import { itauSimulado, TEXTO_ITAU_SIMULADO } from "@/lib/bancos/itau-simulado";
+import { deduzirTipo, normalizarChavePix } from "@/lib/reembolso/pagamento";
+
+/** A chave Pix como o Pix espera (CPF/CNPJ só números, e-mail, celular +55, aleatória); null = inválida */
+function chavePixNormalizada(chave: string): string | null {
+  const tipo = deduzirTipo(chave) ?? (normalizarChavePix("TELEFONE", chave) ? "TELEFONE" : null);
+  return tipo ? normalizarChavePix(tipo, chave) : null;
+}
 
 type Params = { params: Promise<{ banco: string }> };
 
@@ -30,6 +38,9 @@ const schema = z.object({
   ativo: z.boolean().optional(),
   /** Carteira 109: o próximo nosso número (só sobe; nunca volta para não repetir) */
   nossoNumeroProximo: z.number().int().min(1).max(99_999_999).optional(),
+  /** Itaú: Pix no boleto (Bolecode) e a chave Pix que vai no QR */
+  pixNoBoleto: z.boolean().optional(),
+  pixChave: z.string().trim().max(77).optional().nullable(),
 }).strict();
 
 const NAO_EMITE = "A emissão por este banco ainda não está liberada no Frivo: a configuração fica salva.";
@@ -71,6 +82,11 @@ export async function GET(_: NextRequest, { params }: Params) {
     contaBancariaId: reg?.contaBancariaId ?? null,
     nossoNumeroProximo: Number(reg?.nossoNumeroProximo ?? 1),
     avisoRegistradoEm: reg?.webhookRegistradoEm?.toISOString() ?? null,
+    pixNoBoleto: reg?.pixNoBoleto ?? false,
+    pixChave: reg?.pixChave ?? "",
+    certificadoPedidoEm: reg?.certificadoPedidoEm?.toISOString() ?? null,
+    // Banco simulado (ITAU_SIMULADO=1 fora da produção): a gaveta avisa que nada vai ao Itaú
+    simulado: b.id === "ITAU" && itauSimulado() ? TEXTO_ITAU_SIMULADO : null,
     situacaoBanco: situacaoDoItau(reg ?? null, b.emite),
     contas: contas.filter((c) => c.codigoBanco === b.compe).map((c) => ({ id: c.id, nome: c.nome, banco: bancoDaConta(c), codigoBanco: c.codigoBanco })),
   });
@@ -110,6 +126,16 @@ export async function PUT(req: NextRequest, { params }: Params) {
     });
     if (faltas.length) return NextResponse.json({ erro: `Para ligar, falta ${juntar(faltas)}.` }, { status: 400 });
   }
+  // Pix no boleto: a chave tem de ser uma chave Pix válida; ligar o Pix só com a chave
+  let pixChave: string | null | undefined = undefined;
+  if (d.pixChave !== undefined) {
+    const k = d.pixChave?.trim() ?? "";
+    pixChave = k ? chavePixNormalizada(k) : null;
+    if (k && !pixChave) return NextResponse.json({ erro: "Chave Pix inválida: use o CNPJ, o e-mail, o celular ou a chave aleatória cadastrada no Itaú." }, { status: 400 });
+  }
+  if ((d.pixNoBoleto ?? atual?.pixNoBoleto) && !(pixChave === undefined ? atual?.pixChave : pixChave)) {
+    return NextResponse.json({ erro: "Para o Pix no boleto, informe a chave Pix da empresa no Itaú." }, { status: 400 });
+  }
   // Certificado ilegível, vencido ou com a chave de outro par: recusa no envio
   if (d.certificado || d.chavePrivada) {
     let certSalvo: string | null = null;
@@ -135,6 +161,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
     ...(d.certificado ? { certificado: criptografar(d.certificado) } : {}),
     ...(d.chavePrivada ? { chavePrivada: criptografar(d.chavePrivada) } : {}),
     ...(d.nossoNumeroProximo !== undefined ? { nossoNumeroProximo: BigInt(d.nossoNumeroProximo) } : {}),
+    ...(d.pixNoBoleto !== undefined ? { pixNoBoleto: d.pixNoBoleto } : {}),
+    ...(pixChave !== undefined ? { pixChave } : {}),
   };
   const salvo = await prisma.integracaoBancaria.upsert({
     where: { empresaId_banco: { empresaId, banco: b.id } },
@@ -161,7 +189,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
  */
 async function registrarAvisoDoItau(empresaId: string, integracaoId: string, base: string): Promise<{ ok: boolean; erro?: string }> {
   let erro: string | null = null;
-  if (!base.startsWith("https://")) erro = "o endereço do Frivo não é https";
+  // O banco simulado aceita o endereço local (http): é ele que chama o aviso, dentro do próprio servidor
+  if (!base.startsWith("https://") && !itauSimulado()) erro = "o endereço do Frivo não é https";
   else {
     const { config } = await carregarConfigItau(empresaId);
     if (!config) erro = "integração incompleta";
