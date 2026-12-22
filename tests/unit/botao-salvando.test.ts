@@ -7,7 +7,7 @@ import { createElement as h, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Button } from "@/components/ui/button";
 
-const html = (props: { loading?: boolean }, ...filhos: ReactNode[]) => renderToStaticMarkup(h(Button, props, ...filhos));
+const html = (props: { loading?: boolean; variant?: "primary" | "outline" | "secondary" | "success" }, ...filhos: ReactNode[]) => renderToStaticMarkup(h(Button, props, ...filhos));
 
 describe("Button carregando", () => {
   it("botão de salvar: 'Salvando…' abaixo do lg, rótulo original no computador, aria-busy", () => {
@@ -29,6 +29,15 @@ describe("Button carregando", () => {
       expect(t).not.toContain("Salvando");
       expect(t).toContain(r);
     }
+  });
+
+  it("botão secundário (outline, secondary) carregando: só o ícone girando, para não repetir o Salvando… ao lado do principal", () => {
+    for (const variant of ["outline", "secondary"] as const) {
+      const t = html({ loading: true, variant }, "Salvar e continuar");
+      expect(t).not.toContain("Salvando");
+      expect(t).toContain('aria-busy="true"');
+    }
+    expect(html({ loading: true, variant: "success" }, "Salvar")).toContain("Salvando…");
   });
 
   it("parado: igual a antes", () => {

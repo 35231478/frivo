@@ -43,7 +43,8 @@ export function Button({
   children,
   ...props
 }: ButtonProps) {
-  const salvando = !!loading && VERBO_SALVAR.test(Children.toArray(children).map(texto).join("").trim());
+  // Só no botão principal (o "Salvar"): o secundário ao lado ("Salvar e continuar") segue só com o ícone girando
+  const salvando = !!loading && (variant === "primary" || variant === "success") && VERBO_SALVAR.test(Children.toArray(children).map(texto).join("").trim());
   return (
     <button
       {...props}
