@@ -12,7 +12,9 @@ import { excecaoDe, EXCECOES } from "../robo/excecoes.mjs";
 import { ocorrenciasDoJson, resultadoDoJson } from "../robo/reaplicar-excecoes.mjs";
 import { montarRelatorio, normalizarDetalhe } from "../robo/relatorio.mjs";
 import { cpfValido, cnpjValido, CADASTROS_FORA } from "../robo/formularios.mjs";
-import { NUNCA_CLICAR } from "../robo/explorar.mjs";
+import { NUNCA_CLICAR, FORA_DA_VARREDURA } from "../robo/explorar.mjs";
+import { PERFIS } from "../robo/perfis.mjs";
+import { TIPOS } from "../robo/checagens.mjs";
 import { permissoesCitadas, rotaDoArquivo, montarUrl, handlersDaApi, API_FORA, ID_FALSO } from "../robo/permissoes-api.mjs";
 import { emailPermissao } from "../robo/permissoes-catalogo.mjs";
 import { montarRelatorioPermissoes } from "../robo/permissoes-relatorio.mjs";
@@ -93,6 +95,33 @@ describe("robô: travas de segurança", () => {
     expect(NUNCA_CLICAR.test("Saída de material")).toBe(false);
     expect(CADASTROS_FORA.some((c: { rota: RegExp }) => c.rota.test("/financeiro/contas-receber/nova"))).toBe(true);
     expect(CADASTROS_FORA.some((c: { rota: RegExp }) => c.rota.test("/clientes/novo"))).toBe(false);
+  });
+});
+
+describe("robô: todo clique (perfis, larguras e o que fica de fora)", () => {
+  it("os quatro perfis do escritório clicam no computador e no celular de madrugada; no PR, cada largura tem um", () => {
+    const escritorio = ["admin", "financeiro", "supervisor", "tecnico"].map((id) => PERFIS.find((p) => p.id === id));
+    for (const p of escritorio) expect(p?.telasDeClique, p?.id).toEqual(expect.arrayContaining(["390", "1440"]));
+    const rapido = new Set(escritorio.flatMap((p) => p!.telasDeCliqueRapido ?? p!.telasDeClique));
+    expect([...rapido].sort()).toEqual(["1440", "390"]);
+    // o financeiro e o supervisor clicam em tudo o que alcançam (o resto cai em /sem-permissao)
+    expect(PERFIS.find((p) => p.id === "financeiro")!.explorar("/clientes")).toBe(true);
+    expect(PERFIS.find((p) => p.id === "supervisor")!.explorar("/ordens")).toBe(true);
+  });
+
+  it("envio para fora, boleto e nota não são clicados; o resto é", () => {
+    for (const t of ["Enviar", "Enviar por e-mail", "Enviar pelo WhatsApp", "Reenviar link", "Emitir NFS-e", "Emitir nota", "Boleto", "Gerar boleto", "Boletos em lote", "Segunda via", "Cancelar nota", "Cancelar boleto", "Imprimir DANFE"]) {
+      expect(FORA_DA_VARREDURA.test(t), t).toBe(true);
+    }
+    for (const t of ["Salvar", "Cancelar", "Filtrar", "Nova receita", "Notas fiscais", "NFS-e", "Ordenar por valor", "Exportar", "Fechar"]) {
+      expect(FORA_DA_VARREDURA.test(t), t).toBe(false);
+    }
+  });
+
+  it("os achados novos têm título e gravidade", () => {
+    expect(TIPOS["janela-nao-fecha"]).toMatchObject({ gravidade: "media" });
+    expect(TIPOS["texto-cortado"].titulo).toMatch(/cortado/);
+    expect(TIPOS["rolagem-horizontal"].titulo).toBe("Rolagem para o lado");
   });
 });
 

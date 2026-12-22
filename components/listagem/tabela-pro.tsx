@@ -582,7 +582,9 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                     <th
                       key={c.id} scope="col" data-coluna={c.id}
                       className={cn(PLANILHA.th, al, "relative whitespace-nowrap overflow-hidden", c.semTitulo && "py-0.5", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH), naoImprime(c))}
-                      style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined} title={c.dica}
+                      style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined}
+                      // o título inteiro no passar do mouse: a coluna estreita corta o título com reticências
+                      title={c.dica ?? (c.cabecalho !== undefined || c.semTitulo ? undefined : c.titulo)}
                       aria-sort={ativa ? (ordenacao!.dir === "asc" ? "ascending" : "descending") : undefined}
                     >
                       {c.cabecalho !== undefined ? (

@@ -203,7 +203,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             { id: "cliente", titulo: "Cliente", ordenar: "cliente", minimo: 200, classe: "truncate" },
             // 1366: as colunas do dia a dia à vista; Frequência, Valor/ano, Início e Próxima OS ligam no menu Colunas
             { id: "frequencia", titulo: "Frequência", largura: 128, oculta: true },
-            { id: "valor", titulo: "Valor da cobrança", ordenar: "valorMensal", largura: 140, alinhar: "direita" },
+            { id: "valor", titulo: "Valor da cobrança", ordenar: "valorMensal", largura: 156, alinhar: "direita" },
             { id: "ano", titulo: "Valor/ano", largura: 124, alinhar: "direita", oculta: true },
             { id: "proximoVencimento", titulo: "Próximo vencimento", dica: "A cobrança em aberto mais antiga do contrato (a previsão ou a conta já liberada).", largura: 136 },
             { id: "inicio", titulo: "Início", ordenar: "dataInicio", largura: 104, oculta: true },

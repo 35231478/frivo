@@ -159,7 +159,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
                         <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs">
                           {COLUNAS.map((c) => (
                             <div key={c.id} className="flex items-center justify-between gap-2">
-                              <dt className="text-ink-muted truncate">{c.titulo.replace(" (R$)", "")}</dt>
+                              <dt className="text-ink-muted truncate" title={c.titulo.replace(" (R$)", "")}>{c.titulo.replace(" (R$)", "")}</dt>
                               <dd className={cn("tabular-nums", b.d.futuro ? "text-ink-subtle" : c.saida && b.d[c.id] ? "text-atrasado" : "text-ink")}>{numero(b.d[c.id], c.saida) || "0,00"}</dd>
                             </div>
                           ))}

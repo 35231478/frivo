@@ -125,7 +125,7 @@ export default async function ClientesPage({
               <li key={c.id} data-cartao={c.id} className={cn("flex items-start gap-3 px-4 py-3", !c.ativo && "opacity-60")}>
                 {massa && <span className="pt-0.5"><CheckboxLinha id={c.id} rotulo={c.nomeFantasia ?? c.nome} /></span>}
                 <div className="min-w-0 flex-1">
-                  <Link href={`/clientes/${c.id}`} className="font-semibold text-ink hover:text-primary-600 block truncate">{c.nomeFantasia ?? c.nome}</Link>
+                  <Link href={`/clientes/${c.id}`} className="font-semibold text-ink hover:text-primary-600 block truncate" title={c.nomeFantasia ?? c.nome}>{c.nomeFantasia ?? c.nome}</Link>
                   <p className="text-xs text-ink-muted truncate">{formatarCpfCnpj(c.cpfCnpj)}{c.segmento ? ` · ${LABELS_SEGMENTO[c.segmento] ?? c.segmento}` : ""}</p>
                   {fone && <p className="mt-0.5 text-xs"><LinkTelefone fone={fone} /></p>}
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">

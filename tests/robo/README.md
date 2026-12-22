@@ -8,8 +8,9 @@ Todos vêm do seed de QA e entram com a senha de demonstração (nenhuma senha r
 
 | Perfil | Quem | Onde entra | O que percorre |
 |---|---|---|---|
-| `admin` | marina@polarclima.exemplo (seed de demonstração) | `/login` | todas as rotas do escritório; clica em tudo em 1440; cadastros |
-| `financeiro` | financeiro.robo@polarclima.exemplo (perfil Financeiro) | `/login` | as rotas do escritório (as sem permissão contam como previstas); clica no `/financeiro` |
+| `admin` | marina@polarclima.exemplo (seed de demonstração) | `/login` | todas as rotas do escritório; clica em tudo em 1440 e 390; cadastros |
+| `financeiro` | financeiro.robo@polarclima.exemplo (perfil Financeiro) | `/login` | as rotas do escritório (as sem permissão contam como previstas); clica em tudo o que alcança, em 1440 e 390 |
+| `supervisor` | gestor.robo@polarclima.exemplo (perfil Supervisor) | `/login` | as rotas do escritório; clica em tudo o que alcança, em 1440 e 390 |
 | `tecnico` | rafael@polarclima.exemplo | `/login` | o app do técnico (`/tecnico`), clicando em 390 e 1440 |
 | `portal-admin` | contato administrador do portal | `/portal/login` | o portal inteiro |
 | `portal-local` | contato de um local só | `/portal/login` | o portal inteiro |
@@ -23,9 +24,15 @@ O seed do robô (`tests/robo/seed-robo.ts`) acrescenta à empresa de demonstraç
 
 ## O que cada tela checa
 
-Erro de servidor (5xx ou a tela de erro do sistema), tela em branco, 404, erro não tratado (exceção), erro no console, requisição com 4xx ou 5xx (401 e 403 não contam), rolagem horizontal em 390, título cortado ou coberto no topo, imagem quebrada e link interno quebrado (cada link `href="/..."` é pedido uma vez por perfil).
+Erro de servidor (5xx ou a tela de erro do sistema), tela em branco, 404, erro não tratado (exceção), erro no console, requisição com 4xx ou 5xx (401 e 403 não contam), rolagem para o lado (em 390 e em 1440; a tabela com rolagem própria não conta), título cortado ou coberto no topo, texto cortado sem como ler o resto (botão, aba, item de menu, cabeçalho de coluna, rótulo ou título com reticências e sem `title`, `aria-label` ou dica), imagem quebrada e link interno quebrado (cada link `href="/..."` é pedido uma vez por perfil).
+
+Os quatro perfis do escritório (administrador, financeiro, supervisor e técnico) clicam no computador (1440) e no celular (390) na varredura de madrugada. No PR, cada largura fica com um perfil: administrador e supervisor em 1440, financeiro e técnico em 390.
 
 Cliques (`explorar.mjs`): botões, abas, menus, filtros, ordenação, paginação, ícones e os itens de cada menu "...". Se o clique não muda a tela, não navega, não faz requisição e não abre nada (diálogo, menu, janela, download, seletor de arquivo, cópia, impressão, foco ou rolagem), entra como "botão que não faz nada", com print e o botão contornado em vermelho.
+
+Janela que não fecha: quando o clique abre uma janela (diálogo), o robô aperta Esc; se ela continua aberta, clica no botão de fechar (X, Fechar, Cancelar, Voltar). Se nem o Esc nem o botão fecham, ou se não há botão de fechar, entra como "janela que não fecha".
+
+Fora por regra (`FORA_DA_VARREDURA`): o robô não clica em envio para fora (Enviar, Reenviar, Enviar por e-mail ou WhatsApp), boleto (qualquer botão com "boleto", segunda via) nem nota (emitir, cancelar, gerar ou imprimir NFS-e, NF-e, DANFE). O relatório conta quantos ficaram de fora.
 
 Cadastros (`formularios.mjs`, só no modo completo e como administrador): em cada `.../novo` ou `.../nova` o robô abre a tela, tenta salvar vazio (tem de barrar), preenche, salva, confere na lista, edita e exclui o próprio registro (nome "Robô varredura <código>"). Quando o preenchimento genérico não completa um formulário, a tabela de cadastros mostra onde parou. Isso não conta como achado.
 

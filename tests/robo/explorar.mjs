@@ -16,6 +16,12 @@ const CLICAVEIS = [
 /** Nomes que o robô nunca clica: sair da conta derruba a sessão da varredura inteira. */
 export const NUNCA_CLICAR = /^(sair|sair da conta|logout|encerrar sess[aã]o|desconectar)$|\bsair do sistema\b/i;
 
+/**
+ * Fora da varredura por regra (o Edione): envio para fora, boleto e nota. A escrita já é cortada na exploração; estes
+ * nem são clicados, para nenhum caminho de envio, emissão ou cancelamento começar. Ficam contados no relatório.
+ */
+export const FORA_DA_VARREDURA = /^(enviar|reenviar|emitir|transmitir|disparar)\b|\benviar (por|pelo|para|no|ao|o |a |agora)|\b(e-?mail|whatsapp)\b.*\benviar|\bemitir (a |o )?(nota|nfs-?e|nf-?e|boleto|cobran)|\bboletos?\b|\bsegunda via\b|\bcancelar (a |o )?(nota|nfs-?e|nf-?e|boleto)|\b(gerar|baixar|imprimir) (a |o )?(nota|nfs-?e|nf-?e|danfe)\b/i;
+
 /** Botões de fechar/cancelar dentro de um diálogo: o caminho de volta (nunca o de confirmar). */
 const FECHAR = /^(cancelar|fechar|voltar|não|nao|agora não|depois|×|x)$/i;
 
@@ -135,11 +141,49 @@ async function desfazer(page, urlDaRota) {
   return "ok";
 }
 
+/** Roda no navegador: quantas janelas (diálogos) estão abertas e visíveis agora. */
+function janelasAbertas() {
+  return [...document.querySelectorAll("[role=dialog], [role=alertdialog], dialog[open]")].filter((d) => {
+    const r = d.getBoundingClientRect();
+    const st = getComputedStyle(d);
+    return r.width > 2 && r.height > 2 && st.visibility !== "hidden" && st.display !== "none";
+  }).length;
+}
+
+/**
+ * A janela que o clique abriu fecha? 1) Esc; 2) se o Esc não fechou, o botão de fechar (X, Fechar, Cancelar, Voltar).
+ * Devolve o problema (texto) ou null. Só o "sem Esc e sem botão que feche" é achado: a janela que pede confirmação
+ * antes de perder o que foi digitado fecha pelo botão, e isso basta.
+ */
+export async function conferirFechamento(page) {
+  const n0 = await page.evaluate(janelasAbertas).catch(() => 0);
+  if (!n0) return null;
+  await page.keyboard.press("Escape").catch(() => {});
+  await page.waitForTimeout(350);
+  const n1 = await page.evaluate(janelasAbertas).catch(() => 0);
+  if (n1 < n0) return null;
+  const dialogo = page.locator("[role=dialog], [role=alertdialog], dialog[open]").last();
+  const botoes = dialogo.locator("button");
+  const total = await botoes.count().catch(() => 0);
+  let achouFechar = false;
+  for (let i = 0; i < total; i++) {
+    const b = botoes.nth(i);
+    const t = ((await b.innerText({ timeout: 500 }).catch(() => "")) || (await b.getAttribute("aria-label", { timeout: 500 }).catch(() => "")) || "").trim();
+    if (!(FECHAR.test(t) || /^(fechar|close)/i.test(t))) continue;
+    achouFechar = true;
+    await b.click({ timeout: 1500 }).catch(() => {});
+    await page.waitForTimeout(350);
+    if ((await page.evaluate(janelasAbertas).catch(() => 0)) < n0) return null;
+    return `o Esc não fecha e o botão "${t}" também não`;
+  }
+  return achouFechar ? null : "o Esc não fecha e não há botão de fechar (X, Fechar ou Cancelar)";
+}
+
 /**
  * Explora a tela aberta em `page` (já na rota `urlDaRota`). Devolve { cliques, semAcao: [{nome, papel, seletor}],
  * navegou: [urls], naoClicaveis }. `jaVistos` (Set de chaves) evita repetir a moldura entre as telas.
  */
-export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = "conteudo", jaVistos = new Set(), aoSemAcao, tetoMs = 90_000 }) {
+export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = "conteudo", jaVistos = new Set(), aoSemAcao, aoNaoFecha, tetoMs = 90_000 }) {
   const inicio = Date.now();
   const dentroDoTeto = () => Date.now() - inicio < tetoMs; // uma tela pesada não segura a trilha inteira
   const sinais = { janela: 0, dialogoNativo: 0, download: 0, arquivo: 0 };
@@ -151,7 +195,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
   page.on("dialog", aoDialogo);
   page.on("download", aoDownload);
   page.on("filechooser", aoArquivo);
-  const resultado = { cliques: 0, semAcao: [], navegou: new Set(), naoClicaveis: 0 };
+  const resultado = { cliques: 0, semAcao: [], naoFecha: [], navegou: new Set(), naoClicaveis: 0, foraPorRegra: 0 };
   try {
     await page.evaluate(SCRIPT_ACOES);
     const ruido = await medirRuido(page);
@@ -169,6 +213,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
       const novos = [];
       for (const c of await marcar()) {
         if (naFila.has(c.chave) || jaVistos.has(c.chave) || NUNCA_CLICAR.test(c.nome)) continue;
+        if (FORA_DA_VARREDURA.test(c.nome)) { naFila.add(c.chave); resultado.foraPorRegra++; continue; }
         naFila.add(c.chave);
         novos.push(c);
       }
@@ -224,7 +269,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
       if (urlMudou && depois) resultado.navegou.add(depois.url);
       // abriu um menu ("..."): clica em cada item dele, reabrindo o menu a cada vez
       if (depois?.menuAberto && !antes.menuAberto && !c.emMenu) {
-        const itens = (await marcar()).filter((x) => x.emMenu && !jaVistos.has(x.chave) && !NUNCA_CLICAR.test(x.nome)).slice(0, 12);
+        const itens = (await marcar()).filter((x) => x.emMenu && !jaVistos.has(x.chave) && !NUNCA_CLICAR.test(x.nome) && !FORA_DA_VARREDURA.test(x.nome)).slice(0, 12);
         for (const it of itens) {
           if (resultado.cliques >= limite || !dentroDoTeto()) break;
           jaVistos.add(it.chave);
@@ -255,6 +300,15 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
           }
           if (d2 && d2.url !== a2.url) resultado.navegou.add(d2.url);
           await desfazer(page, urlDaRota);
+        }
+      }
+      // abriu uma janela (diálogo): ela tem de fechar com Esc ou com o botão de fechar, sem recarregar a tela
+      if (depois?.dialogoAberto && !antes.dialogoAberto && !urlMudou) {
+        const problema = await conferirFechamento(page);
+        if (problema) {
+          const item = { nome: c.nome || "(sem nome)", papel: c.papel, alvo, problema };
+          resultado.naoFecha.push(item);
+          await aoNaoFecha?.(item);
         }
       }
       const tVolta = Date.now();

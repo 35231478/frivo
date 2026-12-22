@@ -7,7 +7,7 @@
 //
 // Opções: --perfis admin,tecnico  --porta 3399  --dev (next dev em vez do build)  --saida <pasta>  --relatorio <pasta>
 //         --limite-rotas N (para testar o próprio robô)  --sem-servidor (usa ROBO_BASE_URL já no ar; ver README)
-//         --paralelo N (trilhas ao mesmo tempo; padrão 3 no completo, 2 no rápido)
+//         --paralelo N (trilhas ao mesmo tempo; padrão 4 no completo, 2 no rápido)
 //         --prazo M (minutos: passado o prazo, só checa as telas, sem cliques nem links; o relatório sai sempre)
 import fs from "node:fs";
 import path from "node:path";
@@ -46,7 +46,7 @@ function opcoes(argv) {
     else throw new Error(`Opção desconhecida: ${a}`);
   }
   if (!["completo", "rapido"].includes(o.modo)) throw new Error("--modo completo | rapido");
-  o.paralelo ??= o.modo === "completo" ? 3 : 2;
+  o.paralelo ??= o.modo === "completo" ? 4 : 2; // completo: 4 perfis do escritório clicando em 1440 e 390
   return o;
 }
 
@@ -106,7 +106,7 @@ async function main() {
   const visitadas = new Set();
   const hrefsVistos = new Set();
   const foraNavegador = new Set();
-  let telasAbertas = 0, cliques = 0, nPrints = 0, escritasBloqueadas = 0;
+  let telasAbertas = 0, cliques = 0, nPrints = 0, escritasBloqueadas = 0, foraPorRegra = 0;
   const resumoPerfis = [];
 
   const browser = await pw.chromium.launch();
@@ -225,8 +225,10 @@ async function main() {
           else if (leitura.erroNaTela) daTela.push({ tipo: "erro-servidor", detalhe: `${leitura.erroNaTela}${tokenFalso ? " (token inexistente)" : ""}` });
           if (!tokenFalso && (status === 404 || leitura.naoEncontrada) && final.pathname === caminho.split("?")[0]) daTela.push({ tipo: "nao-encontrada", detalhe: `HTTP ${status}: ${leitura.titulo ?? ""}` });
           if (leitura.branca && status < 400) daTela.push({ tipo: "tela-em-branco", detalhe: `${leitura.textoLen} caracteres de texto e nenhuma imagem` });
-          if (leitura.rolagem && tela === "390") daTela.push({ tipo: "rolagem-horizontal", detalhe: leitura.rolagem });
+          // rolagem para o lado: no celular e no computador (a tabela larga tem a rolagem própria e não conta)
+          if (leitura.rolagem) daTela.push({ tipo: "rolagem-horizontal", detalhe: `${tela} px: ${leitura.rolagem}` });
           if (leitura.cortado) daTela.push({ tipo: "texto-cortado-topo", detalhe: leitura.cortado });
+          for (const c of leitura.cortes ?? []) daTela.push({ tipo: "texto-cortado", detalhe: c });
           for (const src of leitura.imagens ?? []) daTela.push({ tipo: "imagem-quebrada", detalhe: src.replace(base, "") });
           // link público com token inexistente: o 404 da própria tela é o previsto (e o navegador repete no console)
           const eco404 = (a) => tokenFalso && ((a.tipo === "requisicao-com-erro" && a.detalhe.startsWith(`GET ${caminho.split("?")[0]}`) && a.detalhe.endsWith("→ 404"))
@@ -267,8 +269,13 @@ async function main() {
               }
               achados.push({ perfil: perfil.id, tela, padrao, caminho, modulo, print: arq, tipo: "botao-sem-acao", detalhe: `${item.nome} [${item.papel}]` });
             };
-            const r1 = await explorarTela(page, { urlDaRota, monitor, limite: o.modo === "rapido" ? cfg.cliquesPorTela * (perfil.limiteCliques ? 2 : 1) : perfil.limiteCliques ?? cfg.cliquesPorTela, aoSemAcao });
-            const r2 = await explorarTela(page, { urlDaRota, monitor, limite: cfg.cliquesMoldura, escopo: "moldura", jaVistos: molduraVista, aoSemAcao });
+            const aoNaoFecha = async (item) => {
+              const arq = await fazPrint(`${caminho}-${item.nome}-janela`);
+              achados.push({ perfil: perfil.id, tela, padrao, caminho, modulo, print: arq, tipo: "janela-nao-fecha", detalhe: `${item.nome}: ${item.problema}` });
+            };
+            const r1 = await explorarTela(page, { urlDaRota, monitor, limite: o.modo === "rapido" ? cfg.cliquesPorTela * (perfil.limiteCliques ? 2 : 1) : perfil.limiteCliques ?? cfg.cliquesPorTela, aoSemAcao, aoNaoFecha });
+            const r2 = await explorarTela(page, { urlDaRota, monitor, limite: cfg.cliquesMoldura, escopo: "moldura", jaVistos: molduraVista, aoSemAcao, aoNaoFecha });
+            foraPorRegra += r1.foraPorRegra + r2.foraPorRegra;
             for (const u of [...r1.navegou, ...r2.navegou]) { try { const p = new URL(u); if (p.origin === base) hrefsVistos.add(p.pathname + p.search); } catch { /* fora */ } }
             cliques += r1.cliques + r2.cliques;
             resumo.cliques += r1.cliques + r2.cliques;
@@ -318,7 +325,7 @@ async function main() {
     commit: commitAtual(),
     duracaoMin: Math.round((Date.now() - t0) / 60000),
     rotas: { total: rotas.length, estaticas: rotas.filter((r) => !r.dinamica).length, dinamicas: rotas.filter((r) => r.dinamica).length, visitadas: visitadas.size, naoCobertas },
-    telasAbertas, cliques, escritasBloqueadas, prazoEsgotado: avisouPrazo,
+    telasAbertas, cliques, escritasBloqueadas, foraPorRegra, prazoEsgotado: avisouPrazo,
     perfis: resumoPerfis,
     achados, cadastros,
     rede: { servidor: [...contagem].map(([host, vezes]) => ({ host, vezes })).sort((a, b) => b.vezes - a.vezes), navegador: [...foraNavegador].sort() },
