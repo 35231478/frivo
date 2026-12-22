@@ -32,6 +32,7 @@ No dia não se cadastra nada disso de novo. A mesma planilha de fevereiro só tr
 | até 29/01 | Anotar o **último RPS/NFS-e** emitido pelo Conta Azul (número e série). | F | 5 min |
 | até 29/01 | Anotar o **último número de OS** do Field, se a Termofrio quiser continuar a sequência. | O | 5 min |
 | 31/01, fim do dia | Contar o estoque (planilha de produtos com a coluna Estoque). | O | conforme o estoque |
+| até 29/01 | **Categoria padrão "Despesa de campo"** (Financeiro › Plano de categorias › Configurar categorias padrão): escolher uma categoria que esteja num grupo da DRE. Sem ela, o reembolso dos técnicos cai em "Outras despesas · Sem grupo". | F | 5 min |
 
 ## O dia: segunda, 01/02
 
@@ -51,7 +52,7 @@ No dia não se cadastra nada disso de novo. A mesma planilha de fevereiro só tr
 | 08:55 | **Conferência** (tabela abaixo). Qualquer diferença: achar a linha antes de seguir. | F, S | 45 min |
 | 09:40 | **OK da conferência.** | D | |
 | 09:40 | **Numeração** (Configurações › Numeração): OS a partir do último número do Field + 1, se for o caso. Os contratos continuam a numeração sozinhos. **PlugNotas:** próximo RPS = último do Conta Azul + 1. | S, F | 15 min |
-| 09:55 | **Aviso automático do emissor** (Configurações › Dados fiscais): ligar. Sem ele a NFS-e fica em "Processando" e o boleto do contrato não sai. | S | 5 min |
+| 09:55 | **Aviso automático do emissor** (Configurações › Dados fiscais): ligar. Sem ele a NFS-e fica em "Processando" e o boleto do contrato não sai. Conferir também que o emissor está em **Produção**: a nota de homologação não vale. | S | 5 min |
 | 10:00 | **Contratos que mudaram:** ajustar o valor na tela e encerrar o que terminou (lista na prévia de contratos). | S | 15 min |
 | 10:15 | **Ativar os contratos**, um a um, pela tela do contrato: conferir valor, NFS-e e boleto; preencher **Dia da geração das cobranças** (ex.: 1) e **Vencimento: dia fixo** = o dia de vencimento do Field; ativar. Não ativar o que foi encerrado. | S, D | 1 h 20 (39 × 2 min) |
 | 11:35 | Ver o resultado da rotina no painel de contratos: os meses ligados aparecem como "Já cobrado na conta CR-…". | S | 10 min |
@@ -123,7 +124,8 @@ Ensaiado na base local, com o relógio adiantado, na mesma empresa fictícia. NF
 | Fluxo de caixa de fevereiro | entradas R$ 188.269,99; saídas R$ 222.378,79 | extrato dos 2 bancos + caixa | sim |
 | Saldo em 28/02 | R$ 27.649,07 (Sul R$ 45.155,92; Cooperativa −R$ 18.061,25; Caixa R$ 554,40) | extrato do banco e o pacote do contador | sim |
 | Extrato conciliado | 253 linhas, nenhuma pendente | aviso do fechamento | sim |
-| Pacote do contador | 13 arquivos, enviado em 05/03 | e-mail recebido | sim |
+| DRE de fevereiro | resultado −R$ 16.516,74, com os R$ 1.417,60 dos reembolsos dos técnicos | os lançamentos do mês | sim, com o #1419 |
+| Pacote do contador | 13 arquivos, enviado em 05/03 e reenviado com a DRE corrigida | e-mail recebido | sim |
 
 **O que a DRE de fevereiro não mostra sozinha**
 
@@ -131,13 +133,36 @@ Ensaiado na base local, com o relógio adiantado, na mesma empresa fictícia. NF
 - **Juros recebidos** de boletos pagos com atraso (R$ 93,61 em 3 boletos): estão no caixa, não na DRE (decisão D-03).
 - **NFS-e em homologação** não vão no pacote do contador; em produção vão.
 
-## Como voltar atrás
+## Se der errado: como voltar atrás em cada passo
 
-- **O que foi criado no dia:** Implantação › Importações › Desfazer, da última importação para a primeira. Desfazer 938 contas a receber levou 19 s; 1.450 contas a pagar, 24 s.
-- **O que foi atualizado no dia:** o Desfazer não volta atualização. Para isso existe a cópia das 07:00: importar de novo as planilhas baixadas do Frivo. No ensaio, as 54 atualizações (21 clientes, 18 fornecedores, 13 produtos, 2 serviços) voltaram ao valor de novembro em menos de 1 s cada planilha. Um campo que estava vazio em novembro e foi preenchido no dia não esvazia sozinho: corrigir na tela.
-- **Os contratos de novembro** não mudam na importação. Até serem ativados, não cobram nada.
-- **Conta Azul e Field continuam ligados** (só consulta) até o OK da conferência. Se a virada for adiada, o dia seguinte recomeça do passo 07:00.
-- **Depois de ativar:** suspender o contrato pela tela e cancelar a medição que a rotina gerou. A medição que pede aprovação manda e-mail ao cliente; por isso a ativação é o último passo.
+A rotina de contratos roda às **08:23**. Os contratos ativados no dia 01/02 só são cobrados na manhã de **02/02**. Até lá, tudo volta pela tela sem que nada chegue ao cliente.
+
+| Passo | O que pode dar errado | Como voltar atrás |
+|---|---|---|
+| 07:00 Cópia | Esquecer a cópia | Sem ela, a atualização não volta. Não importar nada antes de baixar as 4 planilhas. |
+| 07:05 Exportar | Planilha sem as contas recebidas e pagas, ou de outro período | Desfazer a importação daquela planilha e importar a certa. |
+| 07:50 Saldos | Saldo de outro dia, ou data diferente de 01/02 | Corrigir o saldo e a data na conta (Contas financeiras › Editar). Nada mais muda. |
+| 08:05 Coluna Contrato | Mensalidade de janeiro sem o contrato: o Frivo cobraria janeiro de novo | A conferência ("Mensalidades ligadas a contrato") pega antes da ativação. Corrigir a planilha, desfazer as contas a receber e importar de novo. |
+| 08:35 Importar | Linha com erro | Baixar a planilha de erros, corrigir e mandar de novo. |
+| 08:35 Importar | Cadastro errado gravado | O que foi criado: Implantação › Importações › Desfazer, da última importação para a primeira (938 contas a receber em 19 s; 1.450 a pagar em 24 s). O que foi atualizado: importar a cópia das 07:00 (54 atualizações voltaram em menos de 1 s por planilha). Campo que estava vazio em novembro e foi preenchido no dia: esvaziar na tela. |
+| 08:35 Importar | Cliente duplicado (CPF corrigido no Conta Azul) | A prévia avisa. Se gravou: excluir o cliente novo, que ainda está sem uso, e corrigir o documento no antigo. |
+| 08:55 Conferência | Um total diferente | Não seguir. Achar a linha antes da ativação. Conta Azul e Field continuam ligados, só para consulta. Se a virada for adiada, o dia seguinte recomeça das 07:00. |
+| 09:40 Numeração | RPS repetido: a prefeitura rejeita a nota | Corrigir o próximo RPS. A nota rejeitada sai com "Excluir nota com falha" (Fiscal › Notas) e é emitida de novo. |
+| 09:55 Emissor | Nota parada em "Processando"; nota em homologação | Ligar o aviso e consultar a nota de novo (Fiscal › Notas). Emissor em homologação: trocar para Produção antes da ativação. |
+| 10:15 Ativar | Dia da geração ou vencimento errado; contrato que não devia | Até 08:23 de 02/02: suspender o contrato (as previsões somem) ou corrigir. Depois disso: suspender; cancelar o boleto na conta a receber; a NFS-e autorizada **só se cancela no painel da PlugNotas ou da prefeitura** (o Frivo ainda não cancela nota); avisar o cliente, que já recebeu o e-mail. |
+| 02/02, 08:23 | Primeira cobrança real | Conferir as primeiras notas, boletos e e-mails no painel de contratos antes das 09:00. Se algo saiu errado, voltar pela linha acima. |
+
+## O que ainda pode dar errado no dia 1º
+
+O que os ensaios não cobriram, ou cobriram só em parte:
+
+- **Boleto do Inter.** O ensaio usou um banco simulado. A primeira emissão de boleto real dos contratos é em 02/02, às 08:23.
+- **NFS-e em Produção.** Certificado, município e alíquotas só foram ensaiados em homologação, e nota autorizada não se cancela pelo Frivo.
+- **E-mail ao cliente.** Sai sozinho, com o boleto, na mesma rotina. Um e-mail errado no cadastro deixa o cliente sem o boleto.
+- **Planilhas reais.** O ensaio usou planilhas fictícias no formato do Conta Azul e do Field. Uma coluna diferente na exportação da Termofrio aparece na prévia de mesa da semana de 25/01, e é para isso que ela existe.
+- **Conciliação dos primeiros dias.** Até o #1426 ser publicado, o histórico importado (de antes de 01/02) aparece como par na conciliação. Conciliar pelo par sugerido e com período curto.
+- **Boleto antigo do Conta Azul pago em outro banco.** A conta a receber registrada num banco não aparece na conciliação do outro (4 casos no ensaio). Trocar o banco na conta a receber e conciliar.
+- **Primeiro acesso dos técnicos.** O app pede a troca de senha antes de qualquer lançamento.
 
 ## O que fica no sistema antigo
 
@@ -166,6 +191,8 @@ Ensaiado na base local, com o relógio adiantado, na mesma empresa fictícia. NF
 
 **3º ensaio, o primeiro mês:**
 
-1. **Reembolso de despesa de campo na DRE do mês errado.** O reembolso não tinha competência, e os gastos de fevereiro (R$ 1.417,60) caíam na DRE de março, mês do pagamento. Com o PR do primeiro mês, a competência passa a ser o dia da despesa, como já era na despesa paga pela empresa.
+1. **Reembolso de despesa de campo na DRE do mês errado (#1419).** O reembolso não tinha competência, e os gastos de fevereiro (R$ 1.417,60) caíam na DRE de março, mês do pagamento. Com o PR do primeiro mês, a competência passa a ser o dia da despesa, como já era na despesa paga pela empresa.
 2. **Contrato importado cobrava no dia do vencimento.** Isso não é erro do código: a ativação agora pede o dia da geração e o vencimento em dia fixo.
 3. **NFS-e parada em "Processando"** enquanto o aviso automático do emissor estava desligado. O passo das 09:55 resolve.
+4. **Conciliação ligando o boleto de fevereiro a um recebimento de dezembro de 2025 com o mesmo valor (#1426).** O que já está no saldo inicial deixa de ser oferecido como par.
+5. **Reembolso em "Outras despesas · Sem grupo".** É configuração: a categoria padrão "Despesa de campo", antes do dia.
