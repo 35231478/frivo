@@ -116,9 +116,9 @@ describe.skipIf(!URL_PG)("Contrato PR2 — serviço padrão: NFS-e sem pendênci
   });
 
   it("guarda o serviço padrão: só da empresa, escolha nova ativa, manter o inativo vale, ausente não mexe, vazio tira", async () => {
-    expect((await criar({ servicoId: "sOutra" })).r).toMatchObject({ status: 400, json: { erro: "Serviço do item inválido(a)." } });
+    expect((await criar({ servicoId: "sOutra" })).r).toMatchObject({ status: 400, json: { erro: "Serviço do item: opção inválida. Escolha de novo." } });
     expect((await criar({ servicoId: "nao-existe" })).r.status).toBe(400);
-    expect((await criar({ servicoId: "sInativo" })).r).toMatchObject({ status: 400, json: { erro: "Serviço do item inativo(a): escolha um(a) ativo(a)." } });
+    expect((await criar({ servicoId: "sInativo" })).r).toMatchObject({ status: 400, json: { erro: "Serviço do item: opção inativa. Escolha uma ativa." } });
 
     const { r, ct } = await criar({ servicoId: "sRet" });
     expect(r.status).toBe(201);

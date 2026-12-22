@@ -28,7 +28,7 @@ export function AprovacaoRelatorio({ token }: { token: string }) {
 
   async function confirmar() {
     setErro("");
-    if (nome.trim().length < 3) return setErro("Informe seu nome completo.");
+    if (nome.trim().length < 3) return setErro("Informe o nome completo.");
     if (cpf.replace(/\D/g, "").length !== 11) return setErro("CPF inválido.");
     if (!sigRef.current || sigRef.current.isEmpty()) return setErro("Assine no quadro para confirmar.");
     const dataUrl = sigRef.current.getCanvas().toDataURL("image/png");
@@ -57,7 +57,7 @@ export function AprovacaoRelatorio({ token }: { token: string }) {
     return (
       <div className="bg-white border border-surface-border rounded-card p-6 text-center shadow-card">
         <h3 className="font-display text-ink text-xl font-bold mb-2">Aprovar este relatório</h3>
-        <p className="text-ink-muted text-sm mb-4">A aprovação leva o seu nome, CPF e assinatura.</p>
+        <p className="text-ink-muted text-sm mb-4">A aprovação leva nome, CPF e assinatura de quem aprova.</p>
         <button type="button" onClick={() => setAberto(true)}
           className="inline-flex items-center gap-2 bg-acento text-white hover:bg-acento-hover font-bold px-6 py-3 rounded-lg transition-colors">
           <PenLine className="w-5 h-5" /> Aprovar relatório
@@ -76,7 +76,7 @@ export function AprovacaoRelatorio({ token }: { token: string }) {
       <div className="space-y-3">
         <div>
           <label className="text-sm font-semibold text-ink">Nome completo</label>
-          <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Como aparece no seu documento" disabled={enviando}
+          <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Como no documento de identidade" disabled={enviando}
             className="mt-1 w-full bg-white border border-surface-border rounded-lg px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all" />
         </div>
         <div>
