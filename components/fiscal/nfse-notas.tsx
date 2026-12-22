@@ -1,5 +1,6 @@
 "use client";
 
+import { MotivoFalha } from "@/components/fiscal/motivo-falha";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, ChevronDown, Download, ExternalLink, FileText, Info, Loader2, RefreshCw, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,7 @@ interface Evento { tipo: string; status: string | null; mensagem: string | null;
 interface Nota {
   id: string; status: string; statusLabel: string; ambiente: string; codigoLc116: string | null; codigoTributacao: string | null;
   aliquotaIss: number | null; issRetido: boolean; valorServicos: number; valorDesconto: number; discriminacao: string;
-  protocolo: string | null; numero: string | null; codigoVerificacao: string | null; autorizadaEm: string | null; motivo: string | null;
+  protocolo: string | null; numero: string | null; codigoVerificacao: string | null; autorizadaEm: string | null; motivo: string | null; clienteId?: string | null;
   criadoEm: string; medicao: { id: string; numero: string; rotulo?: string } | null; contaReceber: { id: string; numero: string } | null;
   emitidaPor: { nome: string } | null; itens: { descricao: string; valorTotal: number }[]; eventos: Evento[];
 }
@@ -47,7 +48,7 @@ interface Grupo {
   itens: { id: string; descricao: string; quantidade: number; valorTotal: number; desconto: number }[];
 }
 interface Previa {
-  medicao: { id: string; numero: string; status: string; rotulo?: string }; ambiente: string; ambienteLabel: string;
+  medicao: { id: string; numero: string; status: string; rotulo?: string; clienteId?: string | null }; ambiente: string; ambienteLabel: string;
   tomador: {
     nome: string; cpfCnpj: string; email?: string | null; cep?: string | null; endereco?: string | null; numero?: string | null;
     complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null;
@@ -204,14 +205,16 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
                 </span>
               </div>
             )}
-            {n.motivo && (n.status === "REJEITADO" || n.status === "INTERROMPIDO" || n.status === "ENVIANDO") && (
-              <div role={n.status === "ENVIANDO" ? undefined : "alert"} className={cn("text-sm rounded-lg px-3 py-2 flex gap-2", n.status === "ENVIANDO" ? "bg-atencao-claro text-atencao-texto" : "bg-atrasado-claro text-atrasado-texto")} data-motivo>
+            {n.motivo && n.status === "ENVIANDO" && (
+              <div className="text-sm rounded-lg px-3 py-2 flex gap-2 bg-atencao-claro text-atencao-texto" data-motivo>
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <div>
-                  <p>{n.motivo}</p>
-                  {n.status !== "ENVIANDO" && dados.podeEmitir && !dados.medicaoCancelada && <p className="text-xs mt-1">Corrija o que a prefeitura apontou e use “Emitir NFS-e” de novo: estes serviços voltaram a ficar livres.</p>}
-                </div>
+                <p>{n.motivo}</p>
               </div>
+            )}
+            {n.motivo && (n.status === "REJEITADO" || n.status === "INTERROMPIDO") && (
+              <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} dados={{ "data-motivo": "" }}
+                titulo={n.status === "INTERROMPIDO" ? "O envio da NFS-e foi interrompido" : "A prefeitura recusou a nota"}
+                dica={dados.podeEmitir && !dados.medicaoCancelada ? "Corrija e use “Emitir NFS-e” de novo: estes serviços voltaram a ficar livres." : null} />
             )}
 
             <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted">
@@ -314,6 +317,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
         erro ? <p className="text-sm text-atrasado-texto">{erro}</p> : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Conferindo os dados…</p>
       ) : (
         <div className="space-y-4" data-emitir-nfse>
+          {/* Frente F, item 3a: o erro do envio no topo da janela, com o atalho para onde se corrige */}
+          {erro && <MotivoFalha motivo={erro} clienteId={previa.medicao.clienteId} dados={{ "data-erro-emissao": "" }} />}
           <p className={cn("text-sm rounded-lg px-3 py-2 flex gap-2", previa.ambiente === "HOMOLOGACAO" ? "bg-acento-claro text-acento" : "bg-atencao-claro text-atencao-texto")} data-ambiente={previa.ambiente}>
             <Info className="w-4 h-4 shrink-0 mt-0.5" />
             {previa.ambiente === "HOMOLOGACAO"
@@ -471,8 +476,6 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
               </aside>
             )}
           </div>
-          {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
-
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
             <Button onClick={emitir} loading={enviando} disabled={bloqueado} data-acao="confirmar-emissao">

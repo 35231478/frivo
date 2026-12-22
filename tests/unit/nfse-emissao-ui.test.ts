@@ -118,7 +118,11 @@ describe("as notas da medição", () => {
     await montar();
     const n = nota("n2");
     expect(n.getAttribute("data-status")).toBe("REJEITADO");
-    expect(texto(n.querySelector("[data-motivo]"))).toBe("Código de tributação inválido para o municípioCorrija o que a prefeitura apontou e use “Emitir NFS-e” de novo: estes serviços voltaram a ficar livres.");
+    // Frente F, item 3a: o motivo vem com título, a dica de reemitir e o atalho para onde se corrige
+    const motivo = n.querySelector("[data-motivo]")!;
+    expect(texto(motivo.querySelector("p"))).toBe("A prefeitura recusou a nota");
+    expect(texto(motivo)).toContain("Código de tributação inválido para o município");
+    expect(texto(motivo)).toContain("Corrija e use “Emitir NFS-e” de novo: estes serviços voltaram a ficar livres.");
     expect(n.querySelector("[data-motivo]")!.getAttribute("role")).toBe("alert");
     expect(n.querySelector("[data-baixar]")).toBeNull();
     expect(texto(n)).toContain("Código 140601 (LC 116 14.06)");
@@ -170,7 +174,8 @@ describe("as notas da medição", () => {
     lista = { ...lista, podeEmitir: false };
     await montar();
     expect(document.querySelector('[data-acao="emitir-nfse"]')).toBeNull();
-    expect(texto(nota("n2").querySelector("[data-motivo]"))).toBe("Código de tributação inválido para o município");
+    expect(texto(nota("n2").querySelector("[data-motivo]"))).toContain("Código de tributação inválido para o município");
+    expect(texto(nota("n2").querySelector("[data-motivo]"))).not.toContain("Emitir NFS-e");
   });
 
   it("medição cancelada: sem o botão e sem o convite a reemitir (a emissão recusaria)", async () => {
@@ -300,7 +305,9 @@ describe("o modal Emitir NFS-e", () => {
     postEmitir = { status: 409, corpo: { erro: "Falta corrigir alguns dados antes de emitir.", pendencias: [{ area: "medicao", texto: "A medição MED-2026-0012 está cancelada.", link: "/financeiro/faturas/m1", rotuloLink: "Abrir a medição" }] } };
     await abrirModal();
     await clicar(confirmar());
-    expect(texto(modal()!.querySelector('[role="alert"]'))).toBe("Falta corrigir alguns dados antes de emitir.");
+    // Frente F, item 3a: o erro do envio fica no topo da janela, com o título
+    expect(texto(modal()!.querySelector("[data-erro-emissao]"))).toContain("Falta corrigir alguns dados antes de emitir.");
+    expect(texto(modal()!.querySelector("[data-erro-emissao] p"))).toBe("Não foi possível emitir a NFS-e");
     expect(texto(modal()!.querySelector("[data-pendencias]"))).toContain("A medição MED-2026-0012 está cancelada.");
     expect(confirmar().disabled).toBe(true);
   });
