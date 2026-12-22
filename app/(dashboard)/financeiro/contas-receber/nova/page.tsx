@@ -20,11 +20,11 @@ const AJUDA = "Receita avulsa: o que não nasce de fatura de OS, orçamento ou c
  * com `?receita=produto`: a categoria de venda de produtos já vem escolhida (o Frivo não emite nota de produto).
  * Criar cobrança é mexer em dinheiro: Financeiro › contas a receber (a mesma permissão da rota).
  */
-export default async function NovaCobrancaPage({ searchParams }: { searchParams: Promise<{ receita?: string; clonar?: string; ler?: string }> }) {
+export default async function NovaCobrancaPage({ searchParams }: { searchParams: Promise<{ receita?: string; clonar?: string; ler?: string; importacao?: string }> }) {
   const u = (await exigirModuloNaPagina("financeiro"))!.user!;
   if (!pode(u.permissoes, "financeiro", "contasReceber", u.role)) redirect("/sem-permissao");
 
-  const { receita, clonar, ler } = await searchParams;
+  const { receita, clonar, ler, importacao } = await searchParams;
   // Clonar lançamento (Extrato › Ações): abre preenchida com a receita da empresa; de outra empresa, abre em branco
   const copia = clonar ? await camposParaClonar(u.empresaId, "receber", clonar) : null;
   const categoriaInicial = receita === PARAM_RECEITA_PRODUTO
@@ -40,7 +40,7 @@ export default async function NovaCobrancaPage({ searchParams }: { searchParams:
     <div>
       {/* O Ler documento (Preencher com a ajuda da IA) fica no cabeçalho, ao lado do título: o NovaReceita monta os dois */}
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaReceita cabecalho={{ titulo: "Nova receita", dica: AJUDA, voltar: "/financeiro/contas-receber" }}
-        contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} copia={copia ?? undefined} abrirLeitura={ler === "1"}
+        contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} copia={copia ?? undefined} abrirLeitura={ler === "1"} importacaoId={importacao ?? null}
         retencao={{ aliquotaIss: cfg?.issAliquota == null ? null : Number(cfg.issAliquota), regra: regra.ativa ? regra : null }} /></ProtegerSaida>
     </div>
   );

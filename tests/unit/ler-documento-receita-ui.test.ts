@@ -136,6 +136,34 @@ describe("Nova receita: Ler documento", () => {
       descricao: "Manutenção preventiva de 12 splits - dezembro" });
   });
 
+  it("vindo da fila do Importar com ajuda da IA: abre preenchida e o Salvar marca Lançado e volta para a fila (só o push)", async () => {
+    const fila = await import("@/components/financeiro/lancamento/fila-importacao");
+    fila.limparFila();
+    const leitura = completa(lerXmlReceita(XML), { id: "c-vitta", nome: "Clínica Vitta", ativo: true });
+    const id = fila.adicionarNaFila("receita", "nfse-28732.xml", null);
+    fila.atualizarNaFila(id, { estado: "lido", leitura } as never);
+    await montar({ importacaoId: id });
+    expect(txt($("[data-aviso-leitura]"))).toBe("Preenchido pela NFS-e 28732. Confira os campos marcados.");
+    expect(valorDe("codigoReferencia")).toBe("28732");
+    await digitar($('[data-campo-nome="dataVencimento"] input'), "10/01/2027");
+    await clicar($('[data-campo-nome="categoriaId"] [data-busca-select]'));
+    await clicar($('[data-opcao="cat1"]'));
+    nav.refresh.mockClear();
+    await clicar($("[data-salvar]"));
+    expect(posts("/api/contas-receber")).toHaveLength(1);
+    expect(fila.itemDaFila(id)?.estado).toBe("lancado");
+    expect(nav.push).toHaveBeenCalledWith("/financeiro/contas-receber/importar?modo=ia");
+    expect(nav.refresh).not.toHaveBeenCalled();
+  });
+
+  it("cliente achado fora da primeira página da lista: o campo mostra o nome dele na hora (prova de 22/12)", async () => {
+    leituraResposta = { status: 200, corpo: completa(lerXmlReceita(XML), { id: "c-hotel", nome: "Hotel Ipê Real", ativo: true }) };
+    await montar({ abrirLeitura: true });
+    await enviarXml();
+    expect(txt(campo("clienteId"))).toContain("Hotel Ipê Real");
+    expect(txt(campo("clienteId"))).toContain("Lido do documento");
+  });
+
   it("conta já lançada: aviso com a conta no topo e o Salvar pergunta antes de gravar", async () => {
     leituraResposta = { status: 200, corpo: completa(lerXmlReceita(XML), { id: "c-vitta", nome: "Clínica Vitta", ativo: true }, {
       avisos: ["A NFS-e 28732 é de homologação (teste), sem valor fiscal."],

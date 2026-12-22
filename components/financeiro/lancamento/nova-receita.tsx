@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, Copy as CopyIcon } from "lucide-react";
 import { FormLancamento, type CampoDestacavel, type CamposDaConta, type DestaqueCampo, type PreenchimentoDocumento } from "@/components/financeiro/lancamento/form-lancamento";
 import { BotaoLerDocumento } from "@/components/financeiro/lancamento/ler-documento";
@@ -12,6 +12,8 @@ import { descricaoDaLeituraReceita, nomeDoDocumentoReceita, type CampoReceita } 
 import type { ContaJaLancada, LeituraReceitaCompleta } from "@/lib/financeiro/documento-receita-server";
 import type { RegraRetencao } from "@/lib/financeiro/regra-retencao";
 import { TAMANHO_MAX_ANEXO_RECEBER, motivoAnexoRecusado } from "@/lib/financeiro/anexos-receber";
+import { itemDaFila, marcarLancado } from "@/components/financeiro/lancamento/fila-importacao";
+import { URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 
 /** O módulo Frivo IA (lib/modulos/catalogo.ts; o mesmo de MODULO_IA, que mora num arquivo do servidor) */
 const MODULO_IA = "frivoIa";
@@ -48,6 +50,7 @@ export function preenchimentoDaLeituraReceita(lc: LeituraReceitaCompleta, arquiv
     parcelas: l.parcelas.length >= 2 ? l.parcelas.map((p) => ({ vencimento: p.vencimento, valor: p.valor })) : undefined,
     destaques,
     ...(arquivo && { arquivo }),
+    ...(lc.cliente && { rotuloContraparte: lc.cliente.nome }),
   };
 }
 
@@ -98,7 +101,7 @@ export function AvisoLeituraReceita({ leitura, extras = [] }: { leitura: Leitura
  * nota emitida pela empresa é lido sem IA; a foto ou o PDF (nota, contrato, pedido) pela IA. A leitura troca a tela pelo
  * que foi lido (key); quem grava é o Salvar de sempre. Sem o módulo Frivo IA, ou no Clonar, o botão não aparece.
  */
-export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, cabecalho, abrirLeitura = false }: {
+export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, cabecalho, abrirLeitura = false, importacaoId = null }: {
   contaPadraoId: string | null;
   categoriaInicial: string;
   copia?: CamposDaConta;
@@ -106,6 +109,8 @@ export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, 
   cabecalho: { titulo: string; dica?: string; voltar: string };
   /** Veio do "Preencher com a ajuda da IA" (?ler=1): o painel do Ler documento já abre */
   abrirLeitura?: boolean;
+  /** Veio do Importar com ajuda da IA (?importacao=): abre com o documento da fila e o Salvar volta para ela */
+  importacaoId?: string | null;
 }) {
   const modulos = useModulos();
   const comLeitura = !copia && modulos.tem(MODULO_IA);
@@ -113,6 +118,11 @@ export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, 
   const [arquivoLido, setArquivoLido] = useState<File | null>(null);
   const [versao, setVersao] = useState(0);
   const aoLer = (l: LeituraReceitaCompleta, arquivo: File | null) => { setLeitura(l); setArquivoLido(arquivo); setVersao((v) => v + 1); };
+  // O documento da fila do Importar com ajuda da IA (na memória da aba); recarregou a página, a Nova abre em branco
+  const daFila = comLeitura ? itemDaFila(importacaoId) : null;
+  useEffect(() => {
+    if (daFila?.estado === "lido" && daFila.leitura) aoLer(daFila.leitura as LeituraReceitaCompleta, daFila.arquivo);
+  }, [importacaoId]); // eslint-disable-line react-hooks/exhaustive-deps
   const anexoGrande = !!arquivoLido && arquivoLido.size > TAMANHO_MAX_ANEXO_RECEBER;
   // O anexo da receita aceita PDF e imagem: a foto e o PDF lidos vão para a aba Anexo; o XML da nota, não
   const anexavel = arquivoLido && !anexoGrande && !motivoAnexoRecusado({ name: arquivoLido.name, type: arquivoLido.type, size: arquivoLido.size }) ? arquivoLido : null;
@@ -126,7 +136,8 @@ export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, 
           rotuloXml="Enviar XML da nota (NF-e ou NFS-e)" comBoleto={false} abrirAoCarregar={abrirLeitura} /> : undefined} />
       <FormLancamento key={versao} tipo="receita" contaPadraoId={contaPadraoId} categoriaInicial={categoriaInicial} copia={copia} retencao={retencao}
         documento={leitura ? preenchimentoDaLeituraReceita(leitura, anexavel) : undefined}
-        aoSalvar={() => { setLeitura(null); setArquivoLido(null); }}
+        aoSalvar={() => { setLeitura(null); setArquivoLido(null); if (daFila) marcarLancado(daFila.id); }}
+        voltarPara={daFila ? URL_IMPORTAR_IA.receita : undefined}
         encaixes={{ antesDasInformacoes: leitura ? <AvisoLeituraReceita leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} /> : null }}
         confirmarAntesDeSalvar={titulo ? () => confirmar({
           titulo: "Possível duplicidade", mensagem: `${titulo} Salvar mesmo assim?`,

@@ -20,7 +20,9 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { InputData } from "@/components/ui/input-data";
-import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, Layers, PieChart, Plus, Printer, Repeat, ShoppingCart, Upload, X } from "lucide-react";
+import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, Layers, PieChart, Plus, Printer, Repeat, ScanLine, ShoppingCart, Upload, X } from "lucide-react";
+import { useModulos } from "@/components/providers/modulos-provider";
+import { ROTULO_IMPORTAR_IA, URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 import { URL_IMPORTAR_DESPESAS } from "@/lib/importacao/despesas";
 import { textoDoFiltroPagar } from "@/lib/financeiro/relacao-pagar";
 import { hrefGraficoDespesas, ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
@@ -157,6 +159,8 @@ function ContasPagarCorpo({
   // "Ações em lote" e criar: a mesma permissão das ações de uma conta (Financeiro › fluxo de caixa)
   const { pode, podeVer } = usePermissoes();
   const podeLote = pode("financeiro", "fluxoCaixa");
+  // Importar ▾ › Com ajuda da IA: a fila de documentos lidos (o mesmo Ler documento da Nova despesa), com o módulo Frivo IA
+  const comIa = useModulos().tem("frivoIa");
   // O gráfico só lê: o perfil somente leitura (Contador) também o abre
   const veGrafico = podeVer("financeiro", "fluxoCaixa");
   const card = filtros.card as CardKey | "";
@@ -345,6 +349,7 @@ function ContasPagarCorpo({
                 gatilho={<><Upload className="w-4 h-4" /> Importar <ChevronDown className="w-3.5 h-3.5" /></>}>
                 {() => (
                   <>
+                    {podeLote && comIa && <ItemMenu id="importar-ia" icone={ScanLine} href={URL_IMPORTAR_IA.despesa}>{ROTULO_IMPORTAR_IA}</ItemMenu>}
                     {podeLote && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_DESPESAS}>Por planilha manualmente</ItemMenu>}
                     {podeImportarNf && <ItemMenu id="lancar-nf" icone={FileText} href={URL_IMPORTAR_NF}>Nota de compra (XML)</ItemMenu>}
                   </>
@@ -362,6 +367,7 @@ function ContasPagarCorpo({
                   {veGrafico && <ItemMenu id="grafico-despesas" icone={PieChart} href={hrefGraficoDespesas(params)}>Gráfico de despesas por categoria</ItemMenu>}
                   <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
+                  {podeLote && comIa && <ItemMenu id="importar-ia" icone={ScanLine} href={URL_IMPORTAR_IA.despesa}>Importar com ajuda da IA</ItemMenu>}
                   {podeLote && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_DESPESAS}>Importar por planilha</ItemMenu>}
                   {podeImportarNf && <ItemMenu id="lancar-nf" icone={Upload} href={URL_IMPORTAR_NF}>Importar nota de compra (XML)</ItemMenu>}
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
