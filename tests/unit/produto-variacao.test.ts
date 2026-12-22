@@ -4,9 +4,11 @@
  *  - nome da variação: o do principal e os valores;
  *  - chave da combinação ignora acento, maiúsculas e espaço sobrando (casa a variação existente);
  *  - conferência: nome vazio, repetido, sem valor, valor repetido, mais de 3 atributos, mais de 100 combinações;
- *  - leitura segura do JSON gravado; GTIN da variação com o nome no erro.
+ *  - leitura segura do JSON gravado; GTIN da variação com o nome no erro;
+ *  - o cadastro genérico de produto aceita o campo da seção (o formulário manda vazio ao criar) e nunca o grava.
  */
 import { describe, expect, it } from "vitest";
+import { CADASTROS } from "@/lib/cadastros/registro";
 import {
   atributosGravados, chaveDaCombinacao, combinacoes, conferirAtributos, gtinDaVariacao, nomeDaVariacao, valoresGravados, variacoesSchema,
 } from "@/lib/produtos/variacao";
@@ -58,5 +60,15 @@ describe("variação de produto", () => {
     const p = variacoesSchema.parse({ atributos: [], variacoes: [{ chave: "k", valorPadrao: "3.290,50" }, { chave: "j", valorPadrao: "" }] });
     expect(p.variacoes.map((v) => v.valorPadrao)).toEqual([3290.5, null]);
     expect(variacoesSchema.safeParse({ atributos: [], variacoes: [{ chave: "k", valorPadrao: "-1" }] }).success).toBe(false);
+  });
+
+  it("o cadastro genérico aceita e descarta o campo das variações (criar produto novo não quebra)", () => {
+    const { schemaCriar, schemaEditar } = CADASTROS.produtos;
+    const criado = schemaCriar.safeParse({ nome: "Fluido R410A", variacaoAtributos: "" });
+    expect(criado.success, JSON.stringify(criado.error?.issues)).toBe(true);
+    expect(criado.data).not.toHaveProperty("variacaoAtributos", expect.anything());
+    const editado = schemaEditar.safeParse({ variacaoAtributos: [{ nome: "Cor", valores: ["Branco"] }] });
+    expect(editado.success).toBe(true);
+    expect((editado.data as any).variacaoAtributos).toBeUndefined();
   });
 });
