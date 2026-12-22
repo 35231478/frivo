@@ -148,6 +148,8 @@ export function motivoPedidoExtratoInvalido(acao: AcaoLoteExtrato, d: { data?: s
 
 /* ───────── Ações da linha (Ações ▾), na ordem do Conta Azul ───────── */
 export type AcaoLinha = "editar" | "desfazer" | "comprovante" | "detalhes" | "clonar" | "excluir";
+/** As ações que só leem: o que o perfil somente leitura (Contador) ainda vê no Ações ▾ da linha */
+export const ACOES_DE_LEITURA: readonly AcaoLinha[] = ["comprovante", "detalhes"];
 
 /**
  * As ações da linha de receita ou despesa, na ordem do Conta Azul (docs/financeiro/paridade-demais-telas.md, Parte 1):

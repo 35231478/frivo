@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirNotaRecebida } from "@/lib/permissoes-server";
 import { visualizacaoDaNota } from "@/lib/compras/notas";
 import { gerarDanfePdf } from "@/lib/compras/danfe-pdf";
 import { nomeArquivoNota } from "@/lib/compras/danfe-texto";
@@ -12,7 +12,7 @@ type Params = { params: Promise<{ id: string }> };
  * Nota sem XML legível: 404 (a gaveta nem mostra o botão). Estoque › visualizar; empresa da sessão.
  */
 export async function GET(_req: NextRequest, { params }: Params) {
-  const guard = await exigirPermissao("estoque", "visualizar");
+  const guard = await exigirNotaRecebida(); // a nota recebida também é do fiscal (o contador); o módulo é o Estoque
   if (guard.erro) return guard.resposta;
   const v = await visualizacaoDaNota(guard.session.user!.empresaId, (await params).id);
   if (!v) return NextResponse.json({ erro: "Nota não encontrada" }, { status: 404 });

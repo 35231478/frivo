@@ -704,7 +704,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     filtros: [{ param: "tipo", campo: "tipo", rotulo: "Tipo", opcoes: Object.entries(TIPOS_PERFIL_LABEL).map(([valor, rotulo]) => ({ valor, rotulo })) }],
     ...schemas({
       nome: nome.max(80), descricao: textoOpcional(500),
-      tipo: z.enum(["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "TECNICO", "AUXILIAR", "ADMINISTRATIVO", "PERSONALIZADO"]),
+      tipo: z.enum(["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "TECNICO", "AUXILIAR", "ADMINISTRATIVO", "CONTADOR", "PERSONALIZADO"]),
       cor,
       permissoes: z.record(z.string(), z.record(z.string(), z.boolean())),
     }, { descricao: null, tipo: "PERSONALIZADO", cor: corDado.roxo, permissoes: {} }),
