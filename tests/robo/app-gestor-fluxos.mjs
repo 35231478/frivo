@@ -194,7 +194,8 @@ const FLUXOS = {
       await abrir(page, base, "/clientes/novo");
       await preencherCliente(page, marca);
       await page.route("**/*", async (route) => { if (route.request().method() !== "GET") await esperar(4000); return route.fallback(); });
-      const b = botaoSalvar(page);
+      // o mesmo elemento antes e depois do toque: com "Salvando…" no rótulo o botão deixa de casar com /salvar/
+      const b = await botaoSalvar(page).elementHandle();
       await b.tap().catch(() => {});
       await page.waitForTimeout(500);
       const desligado = await b.isDisabled().catch(() => false);
@@ -723,12 +724,13 @@ const FLUXOS = {
       await abrir(page, base, "/clientes");
       const href = await page.locator("main a[href^='/clientes/c']").first().getAttribute("href").catch(() => null);
       if (!href) return { ok: false, detalhe: "nenhum cliente" };
-      await abrir(page, base, href);
-      // a aba Anexos da ficha (o primeiro campo de arquivo da ficha é o do logo: não serve)
+      // na consulta os anexos são só leitura (desde o #447): o envio é no Editar
+      await abrir(page, base, `${href}/editar`);
+      // a aba Anexos do cadastro (o primeiro campo de arquivo é o do logo: não serve)
       const aba = page.getByRole("tab", { name: /^anexos/i }).or(page.getByRole("button", { name: /^anexos/i })).first();
       if (await aba.count()) { await aba.tap(); await page.waitForTimeout(1200); }
       const input = page.locator("input[type=file][accept*='.pdf']").first();
-      if (!(await input.count())) return { ok: false, detalhe: `${href}: nenhum campo de anexo na ficha do cliente` };
+      if (!(await input.count())) return { ok: false, detalhe: `${href}/editar: nenhum campo de anexo no cadastro do cliente` };
       const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
       const nome = `robo-gestor-${Date.now().toString(36)}.png`;
       await input.setInputFiles({ name: nome, mimeType: "image/png", buffer: png });
