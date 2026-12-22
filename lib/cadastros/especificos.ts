@@ -920,6 +920,50 @@ const regrasFiscais: RegrasCadastro = {
   },
 };
 
+/**
+ * NF-e de produto (PR2): série da NF-e. O ambiente não vem da tela: o servidor grava o liberado (só homologação por
+ * enquanto). Uma série por número no ambiente; uma padrão por empresa e ambiente (marcar outra tira a anterior); a
+ * padrão não deixa de ser padrão sozinha nem fica inativa (a emissão precisa de uma).
+ */
+const msgSerieDup = (n: unknown) => `Já existe a série ${n}. Edite a que existe ou use outro número.`;
+/** O nome que a lista, o menu e a busca mostram (a série não tem nome próprio) */
+const nomeDaSerie = (n: number) => `Série ${n}`;
+const PADRAO_SAI_SOZINHA = "Para trocar a série padrão, marque outra como padrão: esta deixa de ser na hora.";
+const seriesNfe: RegrasCadastro = {
+  antesDeListar: async (empresaId) => { const { garantirSerieNfe } = await import("@/lib/nfe/numeracao-nfe-server"); await garantirSerieNfe(empresaId); },
+  async criar(dados, ator) {
+    const { AMBIENTE_NFE_LIBERADO } = await import("@/lib/nfe/serie-nfe");
+    const ambiente = AMBIENTE_NFE_LIBERADO;
+    if (await prisma.nfeSerie.findFirst({ where: { empresaId: ator.empresaId, ambiente, serie: dados.serie as number }, select: { id: true } }))
+      return falha(409, msgSerieDup(dados.serie), "serie");
+    const item = await prisma.$transaction(async (tx) => {
+      // A primeira série do ambiente é a padrão, marcada ou não
+      const temOutra = await tx.nfeSerie.count({ where: { empresaId: ator.empresaId, ambiente } });
+      const padrao = !temOutra || dados.padrao === true;
+      if (padrao) await tx.nfeSerie.updateMany({ where: { empresaId: ator.empresaId, ambiente, padrao: true }, data: { padrao: false } });
+      return tx.nfeSerie.create({ data: { ...(dados as any), nome: nomeDaSerie(dados.serie as number), padrao, ambiente, empresaId: ator.empresaId, ativo: true } });
+    });
+    return { ok: true, item };
+  },
+  async editar(existente, dados, ator) {
+    const ambiente = existente.ambiente as string;
+    if ("serie" in dados && dados.serie !== existente.serie
+      && await prisma.nfeSerie.findFirst({ where: { empresaId: ator.empresaId, ambiente, serie: dados.serie as number, NOT: { id: existente.id } }, select: { id: true } }))
+      return falha(409, msgSerieDup(dados.serie), "serie");
+    if (existente.padrao && dados.padrao === false) return falha(422, PADRAO_SAI_SOZINHA, "padrao");
+    if (dados.padrao === true && existente.ativo === false) return falha(422, "Ative a série antes de marcá-la como padrão.", "padrao");
+    const item = await prisma.$transaction(async (tx) => {
+      if (dados.padrao === true && !existente.padrao)
+        await tx.nfeSerie.updateMany({ where: { empresaId: ator.empresaId, ambiente, padrao: true }, data: { padrao: false } });
+      return tx.nfeSerie.update({ where: { id: existente.id }, data: { ...(dados as any), ...("serie" in dados && { nome: nomeDaSerie(dados.serie as number) }) } });
+    });
+    return { ok: true, item };
+  },
+  async bloqueioAtivo(s, ativo) {
+    return !ativo && s.padrao ? "Esta é a série padrão. Marque outra como padrão antes de inativar." : null;
+  },
+};
+
 /* ───────── Portal rodada 2 (B+C): tipos de problema e motivos de urgência ───────── */
 /** O tipo de OS sugerido é da empresa; escolha NOVA precisa estar ativa (manter o atual, mesmo inativo, é aceito) */
 const tiposProblema: RegrasCadastro = {
@@ -996,6 +1040,7 @@ export const REGRAS: Partial<Record<EntidadeCadastro, RegrasCadastro>> = {
   "motivos-pausa": motivosPausa,
   "naturezas-operacao": naturezasOperacao,
   "regras-fiscais": regrasFiscais,
+  "series-nfe": seriesNfe,
   "tipos-problema": tiposProblema,
   "tipos-os": tiposOs,
   "motivos-urgencia": motivosUrgencia,

@@ -13,7 +13,7 @@ import { erroDaResposta, usePodeGerenciarConfig } from "@/components/config/perm
 import { formatarMoeda } from "@/lib/utils";
 import {
   DIA_MAX, DIA_MIN, MAX_ENVIOS_LIMITE, MAX_ETAPAS, MSG_REGUA, MSG_REGUA_WHATSAPP, VARIAVEIS_WHATSAPP, motivoNaoSalvarRegua, motivoNaoSalvarWhatsapp,
-  rotuloEtapa, textoEtapa, valoresWhatsapp, WHATSAPP_DESLIGADO, type ConfigReguaWhatsapp,
+  rotuloEtapa, semModelosSumidos, textoEtapa, valoresWhatsapp, WHATSAPP_DESLIGADO, type ConfigReguaWhatsapp,
 } from "@/lib/financeiro/regua-cobranca";
 import { preencher } from "@/lib/whatsapp/modelos";
 
@@ -93,8 +93,9 @@ export function ReguaCobrancaConfig() {
 
   async function salvar() {
     if (leitura !== "ok") return;
-    const corpo = { ativa, dias, maxEnvios: Number(maxEnvios), whatsapp: wa };
-    const motivo = motivoNaoSalvarRegua(corpo) ?? motivoNaoSalvarWhatsapp(wa, situacao.modelos);
+    const waSalvar = semModelosSumidos(wa, situacao.modelos);
+    const corpo = { ativa, dias, maxEnvios: Number(maxEnvios), whatsapp: waSalvar };
+    const motivo = motivoNaoSalvarRegua(corpo) ?? motivoNaoSalvarWhatsapp(waSalvar, situacao.modelos);
     if (motivo) { setErro(motivo); return; }
     setErro(""); setSalvando(true);
     try {

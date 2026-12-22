@@ -160,6 +160,41 @@ export function linhasEmAberto(e: { receber: ReceberEmAberto[]; pagar: PagarEmAb
   return lista;
 }
 
+/** Uma fatura fechada do cartão, ainda com o que pagar (lib/financeiro/fatura-cartao) */
+export interface FaturaPrevista {
+  cartaoId: string; cartaoNome: string;
+  /** A conta de pagamento do cadastro do cartão; null = "(Em branco)" */
+  contaPagamentoId: string | null; contaPagamentoNome: string | null;
+  /** "AAAA-MM", o rótulo ("fev/2027"), o vencimento ("AAAA-MM-DD") e o que falta pagar */
+  mes: string; rotulo: string; vencimento: string; aPagar: number;
+}
+
+/**
+ * Respostas do Edione (padrão Conta Azul): a fatura fechada entra no fluxo previsto, no vencimento, sem contar em dobro
+ * os lançamentos dela. As compras já saíram do cartão (são movimentos realizados da conta do cartão); o que falta é o
+ * dinheiro sair da conta de pagamento para o cartão. Por isso a fatura entra como a transferência prevista (o mesmo
+ * que o "Pagar fatura" vai gravar): sai da conta de pagamento e entra no cartão, pelo que falta pagar. Com todas as
+ * contas, o par se anula (as compras não contam de novo); só na conta de pagamento, a fatura aparece no vencimento.
+ * Sem ações de linha (o prefixo "fs-"/"fe-" não é de transferência gravada): o toque abre a fatura.
+ */
+export function linhasDeFaturas(faturas: readonly FaturaPrevista[], hoje: string): LinhaExtrato[] {
+  const lista: LinhaExtrato[] = [];
+  for (const f of faturas) {
+    if (cent(f.aPagar) <= 0) continue;
+    const base = {
+      origem: "TRANSFERENCIA" as const, dia: f.vencimento, valor: reais(cent(f.aPagar)), parcial: false, realizada: false,
+      situacao: situacaoEmAberto(f.vencimento, hoje), status: "FATURA", parcela: null, contaId: f.cartaoId, numero: "",
+      descricao: `Fatura ${f.rotulo} — ${f.cartaoNome}`.slice(0, 200), categoriaId: null, categoria: null, centroCustoId: null, saldo: 0,
+      href: `/financeiro/contas-financeiras/${encodeURIComponent(f.cartaoId)}?aba=faturas&fatura=${f.mes}`,
+    };
+    lista.push(
+      { ...base, id: `fs-${f.cartaoId}-${f.mes}`, tipo: "SAIDA", contaBancariaId: f.contaPagamentoId, nome: f.cartaoNome },
+      { ...base, id: `fe-${f.cartaoId}-${f.mes}`, tipo: "ENTRADA", contaBancariaId: f.cartaoId, nome: f.contaPagamentoNome ?? "(Em branco)" },
+    );
+  }
+  return lista;
+}
+
 /** "2/3" da conta na série: parcelado, repetição ou contrato (sem fim, só "7"); fora de série, null */
 export const parcelaDe = (c: ContaDaSerie) => numeroNoConjunto(serieDaConta(c));
 

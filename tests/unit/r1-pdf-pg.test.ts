@@ -26,6 +26,8 @@ import { textoDoPdf } from "./pmoc-pdf-util";
 
 // FOTOS FORA DO BANCO (b): quantas vezes a rota carrega a atividade COM as fotos (sem o 3º argumento) e por referência
 const carga = vi.hoisted(() => ({ fn: null as any }));
+// Relatório único (e): o PDF da atividade leva ao da OS; aqui segue conferindo o PDF de uma atividade (o gerador de cada seção)
+vi.mock("@/lib/relatorio-os/destino-unico-server", async (orig) => ({ ...(await orig<object>()), destinoDoLinkDaAtividade: async () => null }));
 vi.mock("@/lib/relatorio-server", async (orig) => {
   const m = await orig<typeof import("@/lib/relatorio-server")>();
   carga.fn = vi.fn(m.carregarAtividade);

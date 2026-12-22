@@ -3,6 +3,9 @@
 # da AWS ("Data limit exceeded", 18/12, job 155426181796). Aqui: a MESMA imagem oficial (postgres:16), tentada em três
 # espelhos (AWS, Google, Docker Hub), três rodadas com espera crescente. Já sobe com max_locks_per_transaction alto
 # (os testes apagam schemas inteiros em paralelo; com o padrão, "out of shared memory").
+# Sem fsync, synchronous_commit e full_page_writes: o banco é descartável (morre com o job), então não há o que
+# proteger de uma queda de energia, e cada CREATE/INSERT dos testes deixa de esperar o disco (o schema de um teste:
+# 1,5 s → 1,1 s; o push do Prisma: 3,6 s → 2,7 s, medido em 22/12). O comportamento das consultas é o mesmo.
 name: Postgres 16 (com espelhos)
 description: Sobe postgres:16 em localhost:5432 (usuário, senha e banco "ci"), tentando vários espelhos da imagem oficial.
 inputs:
@@ -28,8 +31,9 @@ runs:
         if [ -z "$IMG" ]; then echo "::error::nenhum espelho entregou o postgres:16"; exit 1; fi
         echo "Imagem: $IMG"
         docker run -d --name postgres -e POSTGRES_USER=ci -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=ci -p 5432:5432 \
-          "$IMG" -c max_locks_per_transaction=${{ inputs.max-locks }}
+          "$IMG" -c max_locks_per_transaction=${{ inputs.max-locks }} \
+          -c fsync=off -c synchronous_commit=off -c full_page_writes=off
         # pela rede (-h localhost): o servidor provisório da inicialização só escuta no socket
         for i in $(seq 1 60); do docker exec postgres pg_isready -U ci -d ci -h localhost >/dev/null 2>&1 && break; sleep 1; done
         docker exec postgres pg_isready -U ci -d ci -h localhost
-        docker exec postgres psql -U ci -d ci -h localhost -Atc "show max_locks_per_transaction"
+        docker exec postgres psql -U ci -d ci -h localhost -Atc "show max_locks_per_transaction" -c "show fsync"

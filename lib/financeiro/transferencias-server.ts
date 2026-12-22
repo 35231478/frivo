@@ -36,13 +36,16 @@ async function conferir(empresaId: string, d: TransferenciaDados, agora: Date, a
   return Object.keys(campos).length ? campos : null;
 }
 
-export async function criarTransferencia(empresaId: string, usuarioId: string | null, d: TransferenciaDados, agora = new Date(), db: Db = prisma): Promise<ResultadoTransferencia> {
+/** `opcoes.faturaMes`: C7, a fatura do cartão que esta transferência paga (só o "Pagar fatura" manda) */
+export async function criarTransferencia(
+  empresaId: string, usuarioId: string | null, d: TransferenciaDados, agora = new Date(), db: Db = prisma, opcoes: { faturaMes?: string } = {},
+): Promise<ResultadoTransferencia> {
   const campos = await conferir(empresaId, d, agora, null, db);
   if (campos) return { ok: false, status: 400, erro: Object.values(campos)[0], campos };
   const t = await db.transferenciaConta.create({
     data: {
       empresaId, contaOrigemId: d.contaOrigemId, contaDestinoId: d.contaDestinoId, data: diaGravado(d.data),
-      valor: d.valor, descricao: d.descricao, criadoPorId: usuarioId,
+      valor: d.valor, descricao: d.descricao, criadoPorId: usuarioId, ...(opcoes.faturaMes && { faturaMes: opcoes.faturaMes }),
     },
     select: { id: true },
   });
