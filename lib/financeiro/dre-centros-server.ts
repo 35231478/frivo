@@ -12,8 +12,9 @@ import type { Db } from "@/lib/financeiro/movimentos-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
 import { categoriasDeRetencao, movimentosDeRetencao } from "@/lib/financeiro/relatorio-retencoes";
 import type { LinhaRateio } from "@/lib/financeiro/rateio";
-import type { MovimentoDre } from "@/lib/financeiro/dre";
+import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { dividirPeloRateio, montarDreCentros, type DreCentros } from "@/lib/financeiro/dre-centros";
+import type { MovimentoComOrigem } from "@/lib/financeiro/centros-lancamentos";
 
 export interface DreCentrosDaEmpresa extends DreCentros {
   periodo: PeriodoTela;
@@ -57,7 +58,11 @@ async function rateiosDasContas(empresaId: string, receber: string[], pagar: str
 }
 
 /** Os movimentos da DRE do período, já divididos pelo rateio das contas */
-export async function movimentosPorCentro(empresaId: string, periodo: Periodo, agora: Date, db: Db = prisma): Promise<{ movimentos: MovimentoDre[]; comRateio: number }> {
+/**
+ * Cada movimento leva a origem (a conta, a descrição, o cliente ou fornecedor e o valor antes do rateio), que a lista
+ * dos Lançamentos por categoria e centro de custo mostra; a DRE e a Análise só somam os valores.
+ */
+export async function movimentosPorCentro(empresaId: string, periodo: Periodo, agora: Date, db: Db = prisma): Promise<{ movimentos: MovimentoComOrigem[]; comRateio: number }> {
   const dias = { de: periodo.dias?.de ?? "2000-01-01", ate: periodo.dias?.ate ?? "2100-12-31" };
   const [c, retencoes] = await Promise.all([competenciaDaEmpresa(empresaId, dias, agora, db), retencoesDoPeriodo(empresaId, dias, agora, db)]);
   const receber = new Set<string>(), pagar = new Set<string>();
@@ -65,16 +70,23 @@ export async function movimentosPorCentro(empresaId: string, periodo: Periodo, a
   for (const r of retencoes) receber.add(r.contaId);
   const rateios = await rateiosDasContas(empresaId, [...receber], [...pagar], db);
 
-  const movimentos: MovimentoDre[] = [];
+  const movimentos: MovimentoComOrigem[] = [];
   const divididas = new Set<string>();
   for (const l of c.todas) {
     const linhas = (l.lista === "receber" ? rateios.receber : rateios.pagar).get(l.contaId);
     if (linhas && linhas.length >= 2) divididas.add(`${l.lista}:${l.contaId}`);
-    movimentos.push(...dividirPeloRateio({ tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId }, linhas));
+    const origem = { lista: l.lista, contaId: l.contaId, numero: l.numero, descricao: l.descricao, nome: l.nome, href: l.href, valorConta: l.valor };
+    movimentos.push(...dividirPeloRateio({ tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId, origem } as MovimentoComOrigem, linhas));
   }
   for (const r of retencoes) {
     const linhas = rateios.receber.get(r.contaId);
-    for (const m of movimentosDeRetencao([r])) movimentos.push(...dividirPeloRateio(m, linhas, true));
+    for (const m of movimentosDeRetencao([r])) {
+      const origem = {
+        lista: "receber" as const, contaId: r.contaId, numero: r.numero, nome: r.cliente, href: hrefContaReceber(r.contaId), valorConta: m.valor,
+        descricao: m.tipo === "ENTRADA" ? `Retenções somadas à receita da nota ${r.numero}` : `Retido na nota ${r.numero}`,
+      };
+      movimentos.push(...dividirPeloRateio({ ...m, origem } as MovimentoComOrigem, linhas, true));
+    }
   }
   return { movimentos, comRateio: divididas.size };
 }
