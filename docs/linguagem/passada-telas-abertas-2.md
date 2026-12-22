@@ -23,6 +23,7 @@ Regra do Edione (22/12/2026) para escolher a palavra: financeiro, contratos, ven
 | Nova ordem de serviço (aba do navegador) | Frivo | Nova ordem de serviço |
 | Relatório de manutenções (aba do navegador) | Relatório de contratos | Relatório de manutenções |
 | Módulo desligado | Leads do site está desligado | Módulo Leads do site desligado |
+| E-mails de pedido de compra (3 modelos de fábrica) | Prezado(a) Nome, | Olá, Nome. |
 
 Prints em `docs/linguagem/prints/`: `pmoc-identificacao`, `pmoc-ocorrencias`, `os-movimentacoes`, `contrato-historico`, `contas-duplicadas` e `modulo-desligado`, cada um com `-antes-` e `-depois-` em 1440 e 390.
 
