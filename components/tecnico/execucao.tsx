@@ -82,6 +82,8 @@ import {
 import { PassoMateriais, linhasIniciais, opsDeMaterial, type MaterialPendente } from "@/components/tecnico/materiais-concluir";
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import { modoMateriais, previstosQueTravam, travaMateriais } from "@/lib/tecnico/materiais-concluir";
+import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
+import { agoraAcertado } from "@/lib/tecnico/relogio";
 import { AbasOs, BuscaEquipamentos, CabecalhoSecao, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
 import { abasDaOs, abaValida, contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
@@ -610,6 +612,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
         // A17: o passo Materiais — a lista do previsto vira o lançamento de material de sempre (um por produto e
         // equipamento; baixa no servidor conforme a empresa) ou "Não usei material", pela fila
         materialPadrao={r.materialPadrao} registrar={registrar} qrDe={qrDe}
+        // Dia inteiro simulado (22/12): o material planejado da OS ("O que levar") já vem na lista; a OS dividida em
+        // visitas fica de fora (o planejado é da OS inteira)
+        planejado={r.cartao.visita ? null : r.cartao.materiais ?? null}
         // G1: a IA lê o que está no servidor: só com sinal e com tudo desta atividade já enviado
         // Fase 4: com o módulo Frivo IA desligado, não pede (retrato antigo sem o campo: pede, e o servidor confere)
         pedirResumoIA={r.modulos?.frivoIa !== false && aEnviar === 0 && typeof navigator !== "undefined" && navigator.onLine ? () => pedirResumoConclusaoIA(atividadeId) : undefined}
@@ -1059,7 +1064,7 @@ export const textoHorariosConclusao = (h: { inicio: string | null; termino: stri
 /** g2-40: o título da trava do Concluir (antes, "Ainda não dá para concluir:" em vermelho); P-07: na folha "Antes de concluir" */
 export { TITULO_FALTA_PARA_CONCLUIR };
 
-export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, registrar, qrDe, conferencia, pedirResumoIA }: {
+export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, registrar, qrDe, conferencia, pedirResumoIA, planejado }: {
   x: ExecucaoTela; /** Início, última gravação e limite: para o término sugerido quando o tempo é suspeito */ tempo?: TempoConclusao;
   /** Projetos (O-2): OS de obra com quantidade prevista na etapa pede (opcional) a quantidade executada */
   obra?: CartaoTela["obra"];
@@ -1072,6 +1077,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null, semEquipamentoMotivo?: string, orcamento?: PrecisaOrcamento | null, acompanhante?: DadosAcompanhante | null) => void;
   /** A17: o material padrão dos serviços da OS (retrato) e a fila do aparelho (o passo Materiais grava por ela) */
   materialPadrao?: MaterialPadraoRetrato | null; registrar?: (ops: NovaOperacao[]) => Promise<void>;
+  /** O material planejado da OS ("O que levar"): já vem na lista do passo Materiais (sem mudar a trava) */
+  planejado?: readonly MaterialPrevisto[] | null;
   /** Item 17: o QR de cada equipamento (o aparelho tem o da unidade), o mesmo cartão da lista da OS */
   qrDe?: (id: string) => string | null;
   /**
@@ -1127,7 +1134,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const quantidadeInvalida = quantidadeObra !== null && Number.isNaN(quantidadeObra);
   const c = x.conclusao;
   // Tempo suspeito (esqueceu de concluir): sugere a última gravação como término; o técnico confirma ou corrige
-  const [abertoEm] = useState(() => Date.now());
+  // O relógio acertado pelo servidor (lib/tecnico/relogio): com o do aparelho adiantado, "13:38–17:04 · 3h26"
+  const [abertoEm] = useState(() => agoraAcertado().getTime());
   const suspeito = !!tempo && tempoSuspeito(tempo.inicio, abertoEm, tempo.limite);
   const sugerido = suspeito ? sugerirTermino(tempo!.inicio, tempo!.ultima, abertoEm) : null;
   // G2 (teste de campo de 19/12): a última gravação no mesmo minuto de agora seriam duas opções iguais; fica uma só
@@ -1309,7 +1317,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               {escolha === "outro" && outro && !outroOk && <p className="text-xs text-atrasado-texto" data-termino-invalido>{MSG_TERMINO_FORA}</p>}
             </fieldset>
           )}
-          {registrar && <PassoMateriais x={x} mp={materialPadrao} registrar={registrar} onPendente={setMatPendente} />}
+          {registrar && <PassoMateriais x={x} mp={materialPadrao} registrar={registrar} onPendente={setMatPendente} planejado={planejado} />}
           {/* A17: o passo Materiais obrigatório trava com a mesma regra do servidor. g2-41: a frase colada ao passo (antes,
               no rodapé, longe dele) */}
           {travaMat && <p className="-mt-2 text-sm font-semibold text-ink" role="status" data-trava-materiais>{MSG_TRAVA_MATERIAIS_NO_PASSO}</p>}

@@ -31,6 +31,7 @@ import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { toast } from "@/components/ui/avisos";
 import { rotaInternaSegura } from "@/lib/permissoes";
 import { condensadorasParaLigar, ehUnidadeExterna } from "@/lib/equipamento-externa";
+import { versaoDe } from "@/lib/equipamento/versao";
 
 
 type EquipamentoLigavel = { id: string; nome?: string | null; marca?: string | null; modelo?: string | null; localizacao?: string | null; tipoChave?: string | null; tipo?: { nome?: string | null } | null };
@@ -303,10 +304,10 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
       .catch(() => {});
   }, [form.unidadeId]);
 
-  // Cadastro novo (página única): ao dar erro, leva a pessoa até a mensagem
+  // Ao dar erro, leva a pessoa até a mensagem (VO-41: na edição também; quem salvava do fim da aba não via o aviso)
   useEffect(() => {
-    if (erroGlobal && !isEditing) document.querySelector("[data-erro]")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [erroGlobal, isEditing]);
+    if (erroGlobal) document.querySelector("[data-erro]")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [erroGlobal]);
 
   // A conclusão mais recente entre as OS do equipamento (a página calcula; a lista de OS fica na ficha, aba Atendimento)
   const ultimaManutencao: Date | string | null = initialData?.ultimaManutencao ?? null;
@@ -366,6 +367,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
         ligadaAId: form.ligadaAId,
         // Fotos antigas salvas no tamanho original são recomprimidas antes de enviar
         fotos: await aliviarFotos(fotos),
+        // VO-41: a versão que esta tela abriu (a rota recusa se outra pessoa salvou depois)
+        ...(isEditing && { versao: versaoDe(initialData?.atualizadoEm) }),
       };
       const url = isEditing ? `/api/equipamentos/${initialData.id}` : "/api/equipamentos";
       const res = await fetch(url, {
@@ -644,7 +647,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
         </div>
       </div>
 
-      {erroGlobal && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3">{erroGlobal}</div>}
+      {erroGlobal && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3 scroll-mt-40" role="alert" data-erro>{erroGlobal}</div>}
 
       {/* Abas */}
       <div className="bg-white border border-surface-border rounded-card overflow-hidden">

@@ -26,7 +26,7 @@ import { rotuloDaOs } from "@/lib/os/aceite";
 import { retencaoPlugNotas, retencoesPorItem, somarRetencoes, type RetencaoNota } from "@/lib/nfse/retencoes-nota";
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
 import { classificacaoDoServico, pendenciasClassificacao, type ClassificacaoIbsCbs } from "@/lib/nfse/classificacao-ibscbs";
-import { hrefIbsCbsPadrao } from "@/lib/navegacao/configuracoes";
+import { hrefIbsCbsPadrao, hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 
 /* ───────── Status ───────── */
 export const STATUS_NOTA = ["ENVIANDO", "PROCESSANDO", "CONCLUIDO", "REJEITADO", "CANCELADO", "INTERROMPIDO"] as const;
@@ -74,8 +74,10 @@ export function statusDaSituacao(situacao: unknown): StatusNota | null {
 export type AreaPendencia = "emitente" | "medicao" | "tomador" | "servico" | "item" | "nota";
 export interface Pendencia { area: AreaPendencia; texto: string; link?: string; rotuloLink?: string; itemId?: string; chave?: string }
 
-const LINK_FISCAL = "/configuracoes/dados-fiscais";
-const LINK_SERVICOS = "/configuracoes/servicos";
+// Direto na gaveta de Configurações: "/configuracoes/servicos" e "/configuracoes/dados-fiscais" só redirecionam, e no
+// meio do caminho a tela ficava em branco.
+const LINK_FISCAL = hrefSecaoConfig("dados-fiscais");
+const LINK_SERVICOS = hrefSecaoConfig("servicos");
 
 export interface EmitenteEmissao {
   /** status do emitente no Frivo (PR1): ATIVO = cadastrado no PlugNotas */

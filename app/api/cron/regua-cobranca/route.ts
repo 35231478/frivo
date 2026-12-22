@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { processarReguaCobranca } from "@/lib/financeiro/regua-cobranca-server";
+import { responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * Cobrança C2 — rotina diária da RÉGUA DE COBRANÇA (vercel.json, 1×/dia de manhã em Brasília, depois da conferência dos
@@ -18,6 +19,5 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  const resumo = await processarReguaCobranca();
-  return NextResponse.json({ ok: true, ...resumo });
+  return responderRotina("regua-cobranca", () => processarReguaCobranca());
 }

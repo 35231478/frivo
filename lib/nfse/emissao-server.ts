@@ -9,12 +9,15 @@
  * → autorizada: PDF/XML pelo nosso servidor, nº na medição, medição "NF emitida" e conta a receber
  * liberada. Rejeitada: o motivo fica na nota e os itens voltam a poder ser emitidos.
  */
+import type { Prisma } from "@prisma/client";
 import { rotuloNoConjunto } from "@/lib/financeiro/parcelas";
 import { serieDoContrato } from "@/lib/financeiro/serie";
 import { liberarCobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
 import { prisma } from "@/lib/prisma";
 import { referenciaNota, rotuloMedicao } from "@/lib/faturamento/fatura";
 import { emailCobranca } from "@/lib/cliente/cobranca-destino";
+import { normalizarEmails } from "@/lib/nfse/emails";
+import { emailsSugeridos } from "@/lib/nfse/emails-server";
 import { digitos } from "@/lib/documento";
 import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
 import { buscarMunicipio, normalizarNome } from "@/lib/nfse/municipio";
@@ -208,7 +211,7 @@ export async function previaEmissao(empresaId: string, medicaoId: string) {
   const p = await preparar(empresaId, medicaoId);
   const produtos = p.itens.filter((i) => i.tipo === "PRODUTO");
   return {
-    medicao: { id: p.c.medicao.id, numero: p.c.medicao.numero, status: p.c.medicao.status, rotulo: rotuloMedicao(p.c.medicao) },
+    medicao: { id: p.c.medicao.id, numero: p.c.medicao.numero, status: p.c.medicao.status, rotulo: rotuloMedicao(p.c.medicao), clienteId: p.c.medicao.clienteId },
     ambiente: p.ambiente,
     ambienteLabel: LABEL_AMBIENTE[p.ambiente],
     // Para o bloco "Informações do Cliente" da emissão (o que vai como tomador na nota)
@@ -216,6 +219,8 @@ export async function previaEmissao(empresaId: string, medicaoId: string) {
       id: p.tomador.id, nome: p.tomador.nome, cpfCnpj: p.tomador.cpfCnpj, tipoPessoa: p.tomador.tipoPessoa ?? null, email: p.tomador.email ?? null, cep: p.tomador.cep ?? null, endereco: p.tomador.endereco ?? null,
       numero: p.tomador.numero ?? null, complemento: p.tomador.complemento ?? null, bairro: p.tomador.bairro ?? null,
       cidade: p.tomador.cidade ?? null, estado: p.tomador.estado ?? null,
+      // Frente F, item 3b: os e-mails que vão receber a nota (não vão ao PlugNotas; o tomador leva só o `email`)
+      emails: await emailsSugeridos(p.c.medicao.cliente),
     },
     pendencias: p.pendencias,
     grupos: p.grupos.map(grupoParaTela),
@@ -247,6 +252,8 @@ export interface OpcoesEmitir {
   ordemServicoId?: string | null;
   /** Discriminação ajustada na tela, por nota (chave do grupo) */
   discriminacoes?: Record<string, string>;
+  /** Frente F, item 3b: os e-mails que vão receber a nota (guardados na nota; NÃO vão ao PlugNotas) */
+  emails?: string[];
 }
 
 export async function registrar(notaId: string, tipo: "ENVIO" | "CONSULTA" | "STATUS" | "ERRO", o: { usuarioId?: string | null; status?: string | null; mensagem?: string | null }) {
@@ -301,6 +308,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
           ...(levaIbsCbs({ padraoNacional, ibscbs: g.ibscbs }) ? { ibscbsClassTrib: g.ibscbs!.classTrib, ibscbsIndOp: g.ibscbs!.indOp } : {}),
           valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, discriminacao: g.discriminacao,
           tomadorCpfCnpj: digitos(p.tomador.cpfCnpj ?? ""), tomadorNome: p.tomador.nome.trim(), emitidaPorId: ator.id,
+          emailsEnvio: normalizarEmails(o.emails),
           itens: {
             create: g.itens.map(({ item, desconto }) => ({
               medicaoItemId: item.id, servicoId: item.servico?.id ?? null, descricao: item.descricao,
@@ -359,17 +367,24 @@ export async function aplicarSituacao(nota: NotaBanco, r: ResultadoConsulta, usu
     autorizadaEm: novo === "CONCLUIDO" ? (nota.autorizadaEm ?? r.autorizadaEm ?? new Date()) : nota.autorizadaEm,
     motivo: rejeitada ? mensagemLimpa(r.mensagem || "A prefeitura não aceitou a nota (o PlugNotas não informou o motivo).") : novo === "CONCLUIDO" ? null : nota.motivo,
   };
-  // Só grava se ninguém mudou a nota no meio (consulta e webhook ao mesmo tempo)
-  const { count } = await prisma.notaFiscal.updateMany({ where: { id: nota.id, status: nota.status }, data });
+  // Só grava se ninguém mudou a nota no meio (consulta e webhook ao mesmo tempo). Rotinas: virou CONCLUIDO com medição,
+  // os efeitos ficam marcados como pendentes NA MESMA gravação; se falharem no meio, a reconciliação retoma
+  const comEfeitos = novo === "CONCLUIDO" && nota.status !== "CONCLUIDO" && !!nota.medicaoId;
+  const gravar: Prisma.NotaFiscalUpdateManyMutationInput = { ...data, efeitosPendentes: comEfeitos ? true : undefined };
+  const { count } = await prisma.notaFiscal.updateMany({ where: { id: nota.id, status: nota.status }, data: gravar });
   if (!count || novo === nota.status) return { ...nota, ...data };
   await registrar(nota.id, "STATUS", {
     usuarioId, status: novo,
     mensagem: novo === "CONCLUIDO" ? `Autorizada${data.numero ? `: NFS-e nº ${data.numero}` : ""}.` : rejeitada ? data.motivo : LABEL_STATUS_NOTA[novo],
   });
-  if (novo === "CONCLUIDO") await efeitosAutorizacao(nota.id, usuarioId);
+  if (novo === "CONCLUIDO") await aplicarEfeitosAutorizacao(nota.id, usuarioId);
   if (rejeitada) {
     const os = await osDaNota(nota.id);
     await historicoOs([nota.ordemServicoId, ...os], usuarioId, "NFS-e rejeitada", data.motivo ?? "");
+    // Lacunas 22/12: o e-mail a quem enviou, se ligou o aviso (Meu perfil). Falha no e-mail não derruba a consulta
+    await import("@/lib/notificacoes-email/avisos-financeiros-server")
+      .then((m) => m.avisarNotaRejeitada(nota.id))
+      .catch((e) => console.error("[nfse-rejeitada] e-mail", nota.id, (e as Error)?.message));
   }
   // PR3-B: a rotina do contrato segue na hora (autorizada → boleto; não aceita → pendência no sino).
   // Import dinâmico: a rotina usa a emissão (evita o ciclo). Falha aqui não derruba o aviso/consulta.
@@ -392,6 +407,16 @@ async function osDaNota(notaId: string) {
  * medição estão em notas autorizadas e a medição esperava a NF (PC recebido), ela vira "NF emitida"
  * e a conta a receber passa a "A receber" — o mesmo que o "Registrar NF" manual faz.
  */
+/**
+ * Rotinas: os efeitos da autorização e a baixa da marca de pendente. Falhou no meio: a marca fica e a
+ * reconciliação (retomarEfeitosPendentes) aplica de novo; os efeitos não duplicam (a NF na medição é conferida
+ * pelo número, a liberação só pega a cobrança PREVISTO).
+ */
+export async function aplicarEfeitosAutorizacao(notaId: string, usuarioId: string | null) {
+  await efeitosAutorizacao(notaId, usuarioId);
+  await prisma.notaFiscal.updateMany({ where: { id: notaId, efeitosPendentes: true }, data: { efeitosPendentes: false } });
+}
+
 async function efeitosAutorizacao(notaId: string, usuarioId: string | null) {
   const nota = await prisma.notaFiscal.findUnique({ where: { id: notaId } });
   if (!nota?.medicaoId) return;
@@ -465,7 +490,7 @@ export async function consultarNota(
 const SELECT_NOTA = {
   id: true, status: true, origem: true, ambiente: true, codigoLc116: true, codigoTributacao: true, aliquotaIss: true, issRetido: true,
   valorServicos: true, valorDesconto: true, discriminacao: true, tomadorNome: true, tomadorCpfCnpj: true, protocolo: true,
-  numero: true, codigoVerificacao: true, autorizadaEm: true, motivo: true, criadoEm: true, medicaoId: true, ordemServicoId: true,
+  numero: true, codigoVerificacao: true, autorizadaEm: true, motivo: true, criadoEm: true, medicaoId: true, ordemServicoId: true, clienteId: true,
   contaReceber: { select: { id: true, numero: true } },
   medicao: { select: { id: true, numero: true, avulsa: true } },
   emitidaPor: { select: { nome: true } },

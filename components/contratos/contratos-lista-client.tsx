@@ -63,10 +63,12 @@ const STATUS_ATIVOS = "ATIVOS";
 // Os dias de aviso da empresa aparecem no atalho "Vencendo" do resumo (resumo.diasAviso); aqui o texto é fixo
 const AJUDA = "O valor é o de cada cobrança. Ativos são os contratos com status Ativo ou Em renovação. Vencido é o ativo com a vigência já passada: continua ativo e não encerra sozinho. Os cartões do alto filtram a lista.";
 
-export function ContratosListaClient({ contratos, total, pagina, porPagina, somaMensalFiltrada, resumo, opcoesClientes, hoje: hojeProp }: {
+export function ContratosListaClient({ contratos, total, pagina, porPagina, somaMensalFiltrada, resumo, opcoesClientes, hoje: hojeProp, veCobrancas = true }: {
   contratos: ContratoView[]; total: number; pagina: number; porPagina: number; somaMensalFiltrada: number; resumo: Resumo; opcoesClientes: OpcaoBusca[];
   /** Hoje (dia civil, "AAAA-MM-DD"), do servidor: o "Restam X meses" e o progresso saem dele */
   hoje?: string;
+  /** Quem não vê o financeiro não recebe a cobrança do contrato: sem a coluna "Próximo vencimento" */
+  veCobrancas?: boolean;
 }) {
   const hoje = hojeProp ?? chaveDiaCivil(new Date());
   const massa = useAcoesMassaDisponiveis("contratos");
@@ -207,7 +209,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             { id: "frequencia", titulo: "Frequência", largura: 128, oculta: true },
             { id: "valor", titulo: "Valor da cobrança", ordenar: "valorMensal", largura: 140, alinhar: "direita" },
             { id: "ano", titulo: "Valor/ano", largura: 124, alinhar: "direita", oculta: true },
-            { id: "proximoVencimento", titulo: "Próximo vencimento", dica: "A cobrança em aberto mais antiga do contrato (a previsão ou a conta já liberada).", largura: 136 },
+            ...(veCobrancas ? [{ id: "proximoVencimento", titulo: "Próximo vencimento", dica: "A cobrança em aberto mais antiga do contrato (a previsão ou a conta já liberada).", largura: 136 }] : []),
             { id: "inicio", titulo: "Início", ordenar: "dataInicio", largura: 104, oculta: true },
             { id: "fim", titulo: "Término", ordenar: "dataFim", largura: 150 },
             { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, do início ao término.", largura: 120 },

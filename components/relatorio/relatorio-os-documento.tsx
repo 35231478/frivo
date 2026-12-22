@@ -103,6 +103,11 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
             {nomes.outro && <p className="text-xs text-ink-muted break-words" data-outro-nome-cliente>{nomes.outro}</p>}
             {docCliente && <p className="text-xs text-ink-muted" data-documento-cliente>{docCliente.rotulo} {docCliente.valor}</p>}
             {enderecoStr(d.cliente) && <p className="text-xs text-ink-muted">{enderecoStr(d.cliente)}</p>}
+            {/* Como no Field: o telefone e o e-mail do cliente (o que tiver) */}
+            {(d.cliente.telefone || d.cliente.celular) && (
+              <p className="text-xs text-ink-muted" data-telefone-cliente>{t.telefone} {d.cliente.telefone || d.cliente.celular}</p>
+            )}
+            {d.cliente.email && <p className="text-xs text-ink-muted break-all" data-email-cliente>{t.email} {d.cliente.email}</p>}
           </div>
           {/* Sem local e sem endereço no cadastro, não há o que localizar */}
           {(d.local || enderecoStr(d.cliente)) && <div>

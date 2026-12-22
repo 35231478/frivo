@@ -67,13 +67,14 @@ export function PedidoCompraDocumento({ pedido, empresa }: { pedido: DadosDocume
         <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2 break-after-avoid">Itens para cotação</p>
         <div className="overflow-x-auto print:overflow-visible">
           <table className="w-full border-collapse text-[13px] print:text-[11px] leading-snug" data-tabela-planilha data-itens-documento>
+            {/* Celular: a unidade vai junto da quantidade; as colunas em branco são para preencher no papel */}
             <thead className="[display:table-header-group]">
               <tr className="bg-surface-alt border-y border-ink/15 print:[print-color-adjust:exact]">
                 <th scope="col" className={cn(th, "text-right w-8")}>#</th>
                 <th scope="col" className={cn(th, "text-left")}>Produto / descrição</th>
                 <th scope="col" className={cn(th, "text-right w-16")}>Qtd</th>
-                <th scope="col" className={cn(th, "text-left w-16")}>Unidade</th>
-                <th scope="col" className={cn(th, "text-left w-28")} data-coluna-fornecedor>Preço unitário (R$)</th>
+                <th scope="col" className={cn(th, "hidden sm:table-cell text-left w-16")}>Unidade</th>
+                <th scope="col" className={cn(th, "hidden sm:table-cell text-left w-28")} data-coluna-fornecedor>Preço unitário (R$)</th>
                 <th scope="col" className={cn(th, "hidden sm:table-cell text-left w-28")} data-coluna-fornecedor>Prazo de entrega</th>
               </tr>
             </thead>
@@ -81,12 +82,12 @@ export function PedidoCompraDocumento({ pedido, empresa }: { pedido: DadosDocume
               {pedido.itens.map((it, i) => (
                 <tr key={i} className="border-b border-surface-linha even:bg-surface-alt/60 break-inside-avoid print:[print-color-adjust:exact]" data-linha-item>
                   <td className={cn(td, "text-right text-ink-subtle tabular-nums")}>{i + 1}</td>
-                  <td className={cn(td, "text-ink")}>
+                  <td className={cn(td, "text-ink [overflow-wrap:anywhere]")}>
                     {it.descricao}
                   </td>
-                  <td className={cn(td, "text-right tabular-nums whitespace-nowrap")} data-qtd>{qtds[i]}</td>
-                  <td className={cn(td, "text-ink-muted")}>{it.unidade}</td>
-                  <td className={td}><span className={cn("block h-4", branco)} /></td>
+                  <td className={cn(td, "text-right tabular-nums whitespace-nowrap")} data-qtd>{qtds[i]}{it.unidade && <span className="sm:hidden"> {it.unidade}</span>}</td>
+                  <td className={cn(td, "hidden sm:table-cell text-ink-muted")}>{it.unidade}</td>
+                  <td className={cn(td, "hidden sm:table-cell")}><span className={cn("block h-4", branco)} /></td>
                   <td className={cn(td, "hidden sm:table-cell")}><span className={cn("block h-4", branco)} /></td>
                 </tr>
               ))}

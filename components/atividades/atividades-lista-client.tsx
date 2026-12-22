@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarCheck, FileSpreadsheet, Pencil, Route } from "lucide-react";
+import { CalendarCheck, Eye, FileSpreadsheet, Pencil, Route } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
@@ -154,15 +154,23 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
 
   const acoes: AcaoLista[] = [
     { id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportUrl, download: true, dados: { "data-exportar-atividades": "" } },
-    { id: "otimizador", rotulo: "Otimizador de rotas", icone: Route, onClick: () => setOtimizador(true), dados: { "data-otimizador": "" } },
   ];
+  // Como no Field, o Otimizador fica no alto da lista: um clique (no Mais ações eram dois)
+  const botaoOtimizador = (
+    <button type="button" onClick={() => setOtimizador(true)} data-otimizador title="Otimizador de rotas" aria-label="Otimizador de rotas"
+      className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt">
+      <Route className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Otimizador</span>
+    </button>
+  );
 
+  // Sem `ordens.editar` o lápis vira "Abrir" (o mesmo destino), como na lista de OS
+  const podeEditar = pode("ordens", "editar");
   const hrefOs = (a: LinhaAtividade) => `/ordens/${a.osId}`;
   const editar = (a: LinhaAtividade, classe?: string) => (
-    <Link href={hrefOs(a)} prefetch={false} aria-label={`Editar a OS ${a.identificador}`} title="Editar (abre a OS por cima da lista)" data-editar-atividade={a.id}
+    <Link href={hrefOs(a)} prefetch={false} aria-label={`${podeEditar ? "Editar" : "Abrir"} a OS ${a.identificador}`} title={podeEditar ? "Editar (abre a OS por cima da lista)" : "Abrir a OS"} data-editar-atividade={a.id}
       onClick={(e) => e.stopPropagation()}
       className={cn("inline-flex items-center justify-center w-8 h-8 rounded-md border border-primary-200 text-primary-700 hover:bg-primary-50", classe)}>
-      <Pencil className="w-3.5 h-3.5" aria-hidden />
+      {podeEditar ? <Pencil className="w-3.5 h-3.5" aria-hidden /> : <Eye className="w-3.5 h-3.5" aria-hidden />}
     </Link>
   );
 
@@ -171,7 +179,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
       <CabecalhoLista
         titulo="Atividades" ajuda={<Dica texto={AJUDA} rotulo="Atividades" lado="direita" />} total={total} carregando={pendente}
         busca={<BuscaNumero navegar={(m) => setParams(m)} />}
-        filtros={<BotaoFiltros tela="atividades" filtros={filtros} navegar={(m) => setParams(m)} paramsExtras={["hoje", "atrasadas"]} />}
+        filtros={<>{botaoOtimizador}<BotaoFiltros tela="atividades" filtros={filtros} navegar={(m) => setParams(m)} paramsExtras={["hoje", "atrasadas"]} /></>}
         maisAcoes={<MaisAcoes acoes={acoes} />}
         novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os-atividades": "" }} /> : null}
       />
@@ -231,7 +239,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
                 { id: "situacao", titulo: "Situação", largura: 150, oculta: true },
                 { id: "colaborador", titulo: "Colaborador", largura: 180, oculta: true, classe: "truncate" },
                 { id: "endereco", titulo: "Endereço", largura: 260, oculta: true, classe: "truncate" },
-                { id: "editar", titulo: "Editar", fixa: true, largura: 76, alinhar: "direita", classe: "py-0.5" },
+                { id: "editar", titulo: pode("ordens", "editar") ? "Editar" : "Abrir", fixa: true, largura: 76, alinhar: "direita", classe: "py-0.5" },
               ]}
               linhas={atividades.map((a) => ({
                 id: a.id,

@@ -158,7 +158,7 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
           <NaoInclusoCampo id="padrao-nao-incluso" valor={naoIncluso} onChange={mudou(setNaoIncluso)} />
         </FormSection>
 
-        <FormSection title="Materiais" dica="Vale para os orçamentos e as OS novos; os que já existem ficam como nasceram. A peça vai sempre à parte. Em cada orçamento dá para trocar um item entre Material e Peça.">
+        <FormSection title="Materiais" dica="Vale para os orçamentos e as OS novos; os que já existem ficam como nasceram. A peça vai sempre à parte. Em cada orçamento, um item pode passar de Material para Peça e vice-versa.">
           <div className="space-y-4" data-padroes-materiais>
             <FormField label="Como os materiais entram na cobrança">
               <EscolhaCobrancaMateriais valor={cobranca} onChange={mudou(setCobranca)} disabled={!podeEditar} />
@@ -202,7 +202,7 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
           </div>
         </FormSection>
 
-        <FormSection title="Orçamento a fazer" dica="Quando uma OS que pede orçamento é concluída (o tipo de OS marcado em Configurações › Tipos de OS, ou o técnico pediu no app), nasce o aviso para quem faz orçamento. Ele aparece no sino, nas Pendências e por e-mail. Ao vencer o prazo, um novo aviso sai por e-mail.">
+        <FormSection title="Orçamento a fazer" dica="OS concluída que pede orçamento (pelo tipo de OS ou pelo técnico no app) gera o aviso para quem faz orçamento. Ele aparece no sino, nas Pendências e por e-mail. Ao vencer o prazo, um novo aviso sai por e-mail.">
           <FormGrid cols={3}>
             <FormField label="Prazo (dias úteis)" dica="Contados no horário comercial da empresa (Configurações › Horário comercial). Feriados não são descontados.">
               <Input type="number" inputMode="numeric" min={1} max={DIAS_PENDENCIA_MAX} value={diasAFazer} onChange={(e) => mudou(setDiasAFazer)(e.target.value)} data-dias-orcamento-a-fazer />
