@@ -39,7 +39,8 @@ const execucao = () => ({
   equipamentos: EQS.map(([id, setor]) => ({ vinculoId: `v-${id}`, feito: true, observacao: null, situacao: "FUNCIONANDO", equipamento: equip(id, setor), itens: ITENS, respostas: resp, fotos: [], formulario: null, faltas: vazio, completo: true })),
   conclusao: { ok: true, semEquipamento: false, pendencias: [], atendidos: 2, naoAtendidos: 0, mensagem: null, dispensa: null },
 });
-const retrato = (): RetratoAtividade => ({
+const retrato = (over: Partial<RetratoAtividade> = {}): RetratoAtividade => ({
+  ...over,
   cartao: {
     atividadeId: "aA", osId: "osA", osNumero: "OS-4479", titulo: "Higienização", tipoOs: null, status: "EM_ANDAMENTO", prioridade: "NORMAL", dataAgendada: null, dia: HOJE, hora: "09:00",
     duracaoMin: 60, iniciadaEm: "2026-11-12T13:00:00.000Z", cliente: "Escola", telefone: null, unidade: "Matriz", endereco: "Rua Exemplo, 1", rota: null, descricao: "Higienização",
@@ -94,10 +95,10 @@ const concluidas = async () => (await banco.fila()).filter((o) => o.tipo === "co
 const USUARIO = { id: "uT", nome: "Técnico", email: "t@x.com", empresaNome: "Empresa", podeGravar: true };
 
 /** O app de verdade: a OS, o botão Concluir e o Concluir aberto */
-async function abrirConcluir(config = CONFIG_APP_PADRAO) {
+async function abrirConcluir(config = CONFIG_APP_PADRAO, over: Partial<RetratoAtividade> = {}) {
   // A OS já foi vista neste aparelho: a fila desta atividade fica vazia (o motor dos testes não envia nada)
   localStorage.setItem("frivo:visualizada:aA", "1");
-  await banco.guardarRetrato(retrato(), Date.now());
+  await banco.guardarRetrato(retrato(over), Date.now());
   const { ProvedorTecnico, useVista } = await import("@/components/tecnico/contexto");
   const { VistaOs } = await import("@/components/tecnico/execucao");
   function Vistas() { const v = useVista(); return v?.ver === "os" ? createElement(VistaOs, { key: v.a, atividadeId: v.a, equipamentoId: v.e, fim: v.fim }) : null; }
@@ -139,6 +140,11 @@ describe("G1: o resumo da conclusão pela IA no app", () => {
     await esperarAte(() => area().value === DA_IA, "texto da IA");
     expect(origem()).toBe("ia");
     expect($("[data-resumo-ia-pedindo]")).toBeNull();
+    // Fase 4: o texto da IA é rascunho: o aviso aparece e o Concluir só vai com "Revisei o resumo"
+    expect(texto($("[data-resumo-rascunho]"))).toBe("Texto sugerido com o que foi registrado. Confira antes de concluir.");
+    expect($("[data-revisar-resumo]")?.getAttribute("data-revisar-resumo")).toBe("falta");
+    expect(($("[data-confirmar-conclusao]") as HTMLButtonElement).disabled).toBe(true);
+    await clicar($("[data-marcar-revisado]"));
     await clicar($("[data-confirmar-conclusao]"));
     expect(await concluidas()).toEqual([{ resumo: DA_IA }]);
   });
@@ -151,6 +157,18 @@ describe("G1: o resumo da conclusão pela IA no app", () => {
     expect(origem()).toBe("base");
     expect(pedidosIa).toHaveLength(1);
     expect(texto($("[role=dialog]"))).not.toMatch(/IA|indisponível|ligada/);
+    await clicar($("[data-confirmar-conclusao]"));
+    expect(await concluidas()).toEqual([{ resumo: BASE }]);
+  });
+
+  it("Fase 4: módulo Frivo IA desligado (retrato): nem pede; fica o texto de base, sem aviso de rascunho nem revisão", async () => {
+    await abrirConcluir(CONFIG_APP_PADRAO, { modulos: { equipamentos: true, qrcodes: true, frivoIa: false } });
+    await esperar();
+    expect(pedidosIa).toEqual([]);
+    expect(area().value).toBe(BASE);
+    expect($("[data-resumo-ia-pedindo]")).toBeNull();
+    expect($("[data-resumo-rascunho]")).toBeNull();
+    expect($("[data-revisar-resumo]")).toBeNull();
     await clicar($("[data-confirmar-conclusao]"));
     expect(await concluidas()).toEqual([{ resumo: BASE }]);
   });

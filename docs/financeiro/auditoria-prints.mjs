@@ -47,10 +47,32 @@ const TELAS = {
   relatorios: { rota: "/financeiro/relatorios" },
   "nova-receita": { rota: "/financeiro/contas-receber/nova" },
   "nova-despesa": { rota: "/financeiro/contas-pagar/nova" },
-  "receber-detalhe": { rota: "/financeiro/contas-receber", antes: async (page) => {
-    await page.locator("[data-lista-receber] tbody tr, table tbody tr").filter({ visible: true }).first().click();
-    await page.waitForTimeout(2500);
-  } },
+  "receber-detalhe": { rota: "/financeiro/contas-receber?conta=cmxi7930u03p07dwpl0iyzd9q", antes: async (page) => { await page.waitForSelector("[data-painel-detalhe]", { timeout: 120_000 }); await page.waitForTimeout(2500); } },
+  // Largura do conteúdo (22/12): as telas principais do operacional, além do financeiro
+  painel: { rota: "/dashboard" },
+  "os-nova": { rota: "/ordens/nova" },
+  "cliente-novo": { rota: "/clientes/novo" },
+  "equipamento-novo": { rota: "/equipamentos/novo" },
+  "colaborador-novo": { rota: "/colaboradores/novo" },
+  "contrato-novo": { rota: "/contratos/novo" },
+  "pmoc-novo": { rota: "/pmoc/novo" },
+  "veiculo-novo": { rota: "/veiculos/novo" },
+  "pedido-novo": { rota: "/compras/pedidos/novo" },
+  "orcamento-novo": { rota: "/orcamentos/novo" },
+  "orcamento-editar": { rota: "/orcamentos/cmxi792q803fg7dwppp34jk6r/editar" },
+  configuracoes: { rota: "/configuracoes" },
+  "config-numeracao": { rota: "/configuracoes/numeracao" },
+  perfil: { rota: "/perfil" },
+  anotacoes: { rota: "/anotacoes" },
+  retornos: { rota: "/retornos" },
+  cumprimento: { rota: "/ordens/cumprimento" },
+  "custo-encargos": { rota: "/financeiro/custo-pessoal/encargos" },
+  "importar-receber": { rota: "/financeiro/contas-receber/importar" },
+  // Tela cheia (22/12): criar, editar e detalhe do financeiro como no Conta Azul
+  "despesa-editar": { rota: "/financeiro/contas-pagar/cmxi7930c03oo7dwpm2nvcmhc/editar" },
+  "fatura-nova": { rota: "/financeiro/faturas/nova" },
+  "despesa-detalhe": { rota: "/financeiro/contas-pagar?conta=cmxi7930c03oo7dwpm2nvcmhc", antes: async (page) => { await page.waitForSelector("[data-painel-detalhe]", { timeout: 120_000 }); await page.waitForTimeout(2500); } },
+  "conta-editar": { rota: "/financeiro/contas-financeiras/cmxi792ry03h07dwpzrv0fgds/editar" },
   "receber-acoes": { rota: "/financeiro/contas-receber", antes: clicar('tbody [data-acao="menu"]') },
   "pagar-acoes": { rota: "/financeiro/contas-pagar", antes: clicar('tbody [data-acao="menu"]') },
   "extrato-acoes": { rota: "/financeiro/extrato", antes: clicar('tbody [data-acao="menu"]') },
@@ -73,7 +95,7 @@ try {
     const t = TELAS[nome];
     if (!t) { console.error(`tela desconhecida: ${nome}`); continue; }
     for (const w of larguras) {
-      const ctx = await browser.newContext({ storageState: sessao, viewport: { width: w, height: w > 500 ? 900 : 844 }, deviceScaleFactor: escala });
+      const ctx = await browser.newContext({ storageState: sessao, viewport: { width: w, height: w > 1900 ? 1150 : w > 500 ? 900 : 844 }, deviceScaleFactor: Number(process.env.ESCALA) || escala });
       const page = await ctx.newPage();
       try {
         await page.goto(`${URL_BASE}${t.rota}`, { waitUntil: "load", timeout: 240_000 });
@@ -85,7 +107,35 @@ try {
         await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" }).catch(() => {});
         const arquivo = join(PASTA, `${prefixo}-${nome}-${w}.png`);
         await page.screenshot({ path: arquivo, fullPage: false });
-        console.log(arquivo);
+        // A largura que o conteúdo ocupa (a raiz da tela, dentro do <main>), para a tabela do PR
+        const larg = await page.evaluate(() => {
+          // A caixa mais larga do conteúdo (cartão, seção ou formulário) dentro do <main>, sem o cabeçalho
+          const main = document.querySelector("main") ?? document.body;
+          let max = 0;
+          for (const el of main.querySelectorAll("form, section, [class*='card'], [data-tabela], table, h1")) {
+            const r = el.getBoundingClientRect();
+            if (r.width && r.height && el.closest("header, nav, aside, [role='dialog']") === null) max = Math.max(max, r.width);
+          }
+          return Math.round(max);
+        }).catch(() => 0);
+        // Do topo da janela ao primeiro campo do formulário (fora do cabeçalho, do menu e da busca)
+        const campo = await page.evaluate(() => {
+          const els = [...document.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea, [role=combobox]")];
+          const tops = els.filter((el) => !el.closest("header:not([data-tela-cheia-barra]), nav, aside") && el.getClientRects().length)
+            .map((el) => el.getBoundingClientRect().top).filter((t) => t > 0);
+          return tops.length ? Math.round(Math.min(...tops)) : 0;
+        }).catch(() => 0);
+        // Do topo ao 1º cartão do conteúdo (as telas sem campo, como a conta financeira)
+        const bloco = await page.evaluate(() => {
+          // O detalhe do lançamento (painel por cima da lista): o 1º bloco do miolo dele
+          const miolo = document.querySelector("[data-miolo-detalhe] > *");
+          if (miolo) return Math.round(miolo.getBoundingClientRect().top);
+          const els = [...document.querySelectorAll('section, .card-padded, [class*="rounded-card"]')];
+          const tops = els.filter((el) => !el.closest("header, nav, aside, [role=menu]") && el.getClientRects().length)
+            .map((el) => el.getBoundingClientRect().top).filter((t) => t > 0);
+          return tops.length ? Math.round(Math.min(...tops)) : 0;
+        }).catch(() => 0);
+        console.log(`${arquivo} conteudo=${larg} campo=${campo} bloco=${bloco}`);
       } catch (e) {
         console.error(`${nome} ${w}: ${e.message.split("\n")[0]}`);
       } finally {

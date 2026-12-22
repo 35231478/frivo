@@ -582,6 +582,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     filtros: [
       { param: "categoria", campo: "categoriaProdutoId", rotulo: "Categoria", opcoesDe: "categorias-produto", semValor: "Sem categoria" },
       { param: "disponivel", campo: "tabelaExclusivaId", rotulo: "Disponível para", opcoesDe: "tabelas-preco", semValor: "Todos os clientes" },
+      // NF-e de produto (PR6): achar os produtos que ainda não saem na NF-e (sem NCM)
+      { param: "ncm", campo: "ncm", rotulo: "NCM", opcoes: [], semValor: "Sem NCM" },
     ],
     ...schemas({
       nome, descricao: textoOpcional(), unidade,
@@ -1336,8 +1338,8 @@ export function whereCadastro(def: DefCadastro, empresaId: string, f: { ativo: F
   // Filtros por vínculo (?categoria=id | sem): só os declarados no registro, nunca um campo qualquer da URL
   const vinculos = Object.fromEntries((def.filtros ?? []).flatMap((fl) => {
     const v = f.filtros?.[fl.param]?.trim();
-    // Opções fixas: valor fora da lista não filtra (nunca vai cru para o banco)
-    if (v && fl.opcoes && !fl.opcoes.some((o) => o.valor === v)) return [];
+    // Opções fixas: valor fora da lista não filtra (nunca vai cru para o banco); "sem" vale quando o filtro tem semValor
+    if (v && fl.opcoes && !(v === "sem" && fl.semValor) && !fl.opcoes.some((o) => o.valor === v)) return [];
     return !v ? [] : [[fl.campo, v === "sem" ? null : v]];
   }));
   return {

@@ -59,8 +59,10 @@ describe("tela da lista de clientes", () => {
     expect(pagina).toContain("<SeloInadimplente />");
     // Nada de ler todos os clientes para filtrar em memória: só id e nomes, e só para ordenar (pelo nome exibido, VO-04,
     // ou pelas colunas de visita); as linhas inteiras vêm só para a página
-    expect(pagina.match(/await prisma\.cliente\.findMany\(\{ where, select:/g)?.length ?? 0).toBe(1);
-    expect(pagina).toMatch(/if \(total && \(porNome \|\| ehOrdemDeVisita\(ordem\.campo\)\)\) \{\n    const todos = await prisma\.cliente\.findMany\(\{ where, select: \{ id: true, nome: true, nomeFantasia: true \} \}\);/);
+    // (desde a abertura em duas ondas, docs/performance-abertura-telas.md: junto com a contagem, não depois dela)
+    expect(pagina.match(/prisma\.cliente\.findMany\(\{ where, select:/g)?.length ?? 0).toBe(1);
+    expect(pagina).toContain("const ordenaAqui = porNome || ehOrdemDeVisita(ordem.campo);");
+    expect(pagina).toContain("ordenaAqui ? prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true } }) : null,");
   });
   it("Locais (só os ativos), Telefone, CPF/CNPJ com copiar e OS com link", () => {
     expect(pagina).toContain('{ id: "unidades", titulo: "Locais"');

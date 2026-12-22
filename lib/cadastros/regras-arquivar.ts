@@ -42,16 +42,20 @@ export const exclusaoDaMedicao = (m: {
 
 /* ───────── Conta a pagar: cancelar e editar ───────── */
 
-export interface ContaPagarSituacao { status: string }
+export interface ContaPagarSituacao { status: string; valorPago?: unknown }
+/** A mesma regra como condição do banco, para gravar o cancelamento só se nada mudou desde a leitura */
+export const CANCELAVEL = { status: { notIn: ["PAGO_TOTAL", "PAGO_PARCIAL", "CANCELADO"] as ("PAGO_TOTAL" | "PAGO_PARCIAL" | "CANCELADO")[] }, valorPago: 0 };
+export const MSG_CANCELAR_COM_PAGAMENTO = "Já tem pagamento lançado: estorne o pagamento antes de cancelar.";
 
 /**
  * Cancelar UMA conta (pela tela dela). Paga não cancela: o dinheiro já saiu, e cancelar sumiria com a
- * saída do caixa. Com pagamento parcial pode, olhando o histórico (o lote é mais rígido: ver
- * `motivoNaoCancelarPagar` em lib/financeiro/acoes-lote).
+ * saída do caixa. Paga em parte também não, pelo mesmo motivo (e como no contas a receber): os R$ 300 que
+ * saíram do banco voltariam ao saldo e ao extrato. Estorna o pagamento, ou quita o resto com desconto.
  */
 export function motivoNaoCancelarContaPagar(c: ContaPagarSituacao): string | null {
   if (c.status === "CANCELADO") return "Esta conta já está cancelada.";
   if (c.status === "PAGO_TOTAL") return "Conta paga não pode ser cancelada.";
+  if (c.status === "PAGO_PARCIAL" || Number(c.valorPago ?? 0) > 0) return MSG_CANCELAR_COM_PAGAMENTO;
   return null;
 }
 

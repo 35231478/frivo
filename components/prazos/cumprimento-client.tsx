@@ -164,7 +164,7 @@ export function CumprimentoClient({ periodo, resumo, linhas, semPrazo, opcoes, p
               id: l.id,
               atributos: { "data-linha-cumprimento": l.numero },
               celulas: {
-                numero: <Link href={`/ordens/${l.id}`} className={cn(PLANILHA.codigo, "text-acento hover:underline")}>{l.numero}</Link>,
+                numero: <Link prefetch={false} href={`/ordens/${l.id}`} className={cn(PLANILHA.codigo, "text-acento hover:underline")}>{l.numero}</Link>,
                 cliente: <span className={PLANILHA.nome}>{l.clienteNome}</span>,
                 contrato: l.contratoNumero ? <span className={PLANILHA.apagado}>{l.contratoNumero}</span> : <span className={PLANILHA.apagado}>—</span>,
                 abertura: <span className={PLANILHA.data}>{formatarData(l.abertura)}</span>,
@@ -185,7 +185,7 @@ export function CumprimentoClient({ periodo, resumo, linhas, semPrazo, opcoes, p
                 {linhas.map((l) => (
                   <div key={l.id} className="card p-3" data-cartao-cumprimento={l.numero}>
                     <div className="flex items-center justify-between gap-2">
-                      <Link href={`/ordens/${l.id}`} className={cn(PLANILHA.codigo, "text-acento hover:underline")}>{l.numero}</Link>
+                      <Link prefetch={false} href={`/ordens/${l.id}`} className={cn(PLANILHA.codigo, "text-acento hover:underline")}>{l.numero}</Link>
                       <span className={cn(PLANILHA.data, "text-xs")}>{formatarData(l.abertura)}</span>
                     </div>
                     <p className="text-sm text-ink mt-0.5 truncate">{l.clienteNome}</p>

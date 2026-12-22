@@ -82,7 +82,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
 
   return (
     <PainelSobreLista titulo={`Veículo ${veiculo.placa}`} rotaLista="/veiculos">
-    <div className="max-w-4xl mx-auto">
+    <div>
       <NomeNaTrilha id={veiculo.id} nome={veiculo.placa} />
       <CabecalhoVeiculo id={veiculo.id} placa={veiculo.placa} descricao={[veiculo.marca, veiculo.modelo].filter(Boolean).join(" ")} ativo={veiculo.status !== "INATIVO"} />
       {veiculo.status === "INATIVO" && (

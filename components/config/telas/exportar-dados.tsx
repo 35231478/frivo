@@ -20,7 +20,7 @@ export async function TelaExportarDados() {
     })
     : [];
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Exportar dados"
         description="Cópia dos dados da empresa em planilhas"

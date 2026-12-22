@@ -346,7 +346,8 @@ describe("Prazo de execução — a regra de \"atrasada\" mora num lugar só", (
 
   it("nenhum arquivo compara a data prevista com hoje para dizer que a OS atrasou (só o Portal, que fala de VISITA a reagendar)", () => {
     // No Portal do cliente, "a visita era dia X — a reagendar" é agenda (a data prevista), não prazo
-    const AGENDA_DO_PORTAL = ["app/(portal)/portal/(protegido)/agenda/page.tsx", "app/(portal)/portal/(protegido)/dashboard/page.tsx"];
+    // (a regra da Agenda mora em lib/portal/agenda-filtros desde a caçada do portal P-7)
+    const AGENDA_DO_PORTAL = ["app/(portal)/portal/(protegido)/agenda/page.tsx", "app/(portal)/portal/(protegido)/dashboard/page.tsx", "lib/portal/agenda-filtros.ts"];
     const suspeitos = ["app", "lib", "components"].flatMap(arquivos)
       .filter((f) => f !== "lib/os/prazo-execucao.ts" && !AGENDA_DO_PORTAL.includes(f))
       .filter((f) => /previsaoConclusao:\s*\{\s*lt\b/.test(fonte(f)) || /prazoVencido\(\s*os\.previsaoConclusao/.test(fonte(f)));

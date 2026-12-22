@@ -95,7 +95,7 @@ async function posicaoParaOLocal(rastrear: boolean, semPosicao: boolean | undefi
  */
 export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null; rota?: string | null; localSemPosicao?: boolean }, depoisDeChegar?: { e?: string | null; inc?: string | null }) {
   const agora = useAgora();
-  const { config } = useTecnico();
+  const { config, usuario } = useTecnico();
   const { tocar, tocando } = useToqueAviso(c.atividadeId);
   // OS simultâneas (leva campo, item 18): "A caminho" já conta — a regra da empresa confere antes do toque
   const liberar = useLiberarParaIniciar();
@@ -123,7 +123,8 @@ export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null;
     toqueLeve();
     await tocar("A_CAMINHO");
   }
-  return { chegar, aCaminho, tocando, futuro };
+  // Só OS › Visualizar: sem "Cheguei" nem "A caminho" (a fila não conseguiria enviar; varredura do app, 22/12)
+  return { chegar, aCaminho, tocando, futuro, podeRegistrar: usuario.podeGravar };
 }
 
 /*
