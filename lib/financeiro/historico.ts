@@ -71,6 +71,7 @@ export const ACAO_EVENTO_RECEITA: Record<string, string> = {
 export const ACAO_EVENTO_DESPESA: Record<string, string> = {
   EDITADA: "Editou a despesa",
   CANCELADA: "Excluiu a despesa",
+  DUPLICIDADE_CONFERIDA: "Conferiu que não é duplicada a despesa",
 };
 
 export const TIPOS_EVENTO_RECEITA = Object.keys(ACAO_EVENTO_RECEITA);

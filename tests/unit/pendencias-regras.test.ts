@@ -124,6 +124,8 @@ describe("catálogo do painel", () => {
       cadastrosAConferir: "cadastrosAConferir",
       // Retorno programado: a manutenção a confirmar com o cliente (quem cuida dos retornos)
       retornosAConfirmar: "retornos",
+      // Cobrança C5: as duplicadas para quem vê Contas a pagar; a receita sem NFS-e para quem emite nota (Fiscal)
+      despesasDuplicadas: "despesasDuplicadas", receitasSemNfse: "receitasSemNfse",
     });
   });
 });

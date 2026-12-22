@@ -25,6 +25,8 @@ import { ROTULO_PENDENCIA_AVISO_CHEGADA } from "@/lib/os/aviso-chegada";
 import { DIAS_AVISO_CERTIFICADO } from "@/lib/nfse/regras";
 import { hrefDocumentosVencendo } from "@/lib/alertas/destinos-sino";
 import { ROTULO_PENDENCIA_RETORNO, urlConfirmarRetorno } from "@/lib/retornos/regras";
+import { ROTULO_PENDENCIA_DUPLICADAS, URL_DESPESAS_DUPLICADAS } from "@/lib/financeiro/despesas-duplicadas";
+import { hrefReceitasSemNfse, ROTULO_PENDENCIA_SEM_NFSE } from "@/lib/financeiro/receitas-sem-nfse";
 
 /** R5: a lista das OS com orçamento a fazer (o filtro da lista de OS) */
 export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FAZER}&periodo=todos`;
@@ -32,7 +34,7 @@ export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FA
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "contrato" | "veiculo" | "equipamento" | "licitacao" | "retorno";
+export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "contrato" | "veiculo" | "equipamento" | "licitacao" | "retorno" | "duplicada" | "semNfse";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
@@ -75,6 +77,10 @@ export interface DadosPendencias {
   osAFaturar?: number; osAFaturarTotal?: number; osAFaturarOsId?: string | null;
   /** Faturar o mês (PR4): a geração automática dos últimos dias (lib/faturamento/faturar-mes-auto-server) */
   faturasAuto?: { faturas: number; total: number; erro?: string } | null;
+  /** Cobrança C5: grupos de despesas possivelmente duplicadas (a tela de conferência) e as faturas de serviço com o
+   * pedido recebido e sem NFS-e (o valor somado e a mais antiga) — no sino, fora do número, e no painel */
+  despesasDuplicadas?: number;
+  receitasSemNfse?: number; receitasSemNfseTotal?: number; receitaSemNfseMedicaoId?: string | null;
   foraDoNumero?: {
     contasPagarHoje: number; contasReceberHoje: number; pedidosAguardando?: number; pedidosAguardandoTotal?: number;
     /** Colaboradores com aviso obrigatório e sem notificações no celular (um só: a ficha dele) */
@@ -445,6 +451,18 @@ export const PENDENCIAS = {
     area: "financeiro", rotulo: "Obra com custo acima do orçado", tom: "atrasado", icone: "obra", escopo: "custoObra",
     valor: (d) => d.foraDoNumero?.obrasCustoAcima ?? 0,
     href: (d) => (d.foraDoNumero?.obraCustoAcimaId ? `/projetos/${d.foraDoNumero.obraCustoAcimaId}?aba=custo` : "/projetos"),
+  },
+  despesasDuplicadas: {
+    // Cobrança C5: contas do mesmo fornecedor, com o mesmo valor e o mesmo vencimento (uma em aberto): o toque abre a
+    // conferência, onde fica o "Não são duplicadas"
+    area: "financeiro", rotulo: ROTULO_PENDENCIA_DUPLICADAS, tom: "atencao", icone: "duplicada", escopo: "despesasDuplicadas",
+    valor: (d) => d.despesasDuplicadas ?? 0, href: () => URL_DESPESAS_DUPLICADAS,
+  },
+  receitasSemNfse: {
+    // Cobrança C5: fatura de serviço com o pedido do cliente recebido e ainda sem nota (o card "Em aberto" da central)
+    area: "financeiro", rotulo: ROTULO_PENDENCIA_SEM_NFSE, tom: "atencao", icone: "semNfse", escopo: "receitasSemNfse",
+    valor: (d) => d.receitasSemNfse ?? 0, href: (d) => hrefReceitasSemNfse(d.receitasSemNfse ?? 0, d.receitaSemNfseMedicaoId),
+    detalhe: (d) => (d.receitasSemNfseTotal ? reais(d.receitasSemNfseTotal) : null),
   },
   contasPagarHoje: {
     area: "financeiro", rotulo: "Contas a pagar vencendo hoje", tom: "acento", icone: "pagar", escopo: "contasPagarHoje",

@@ -147,7 +147,9 @@ describe("Perfil novo (PR B): faixa, grupos e linhas que abrem a sua tela", () =
     const vista = $("[data-vista='perfil']")!;
     expect(vista.lastElementChild!.hasAttribute("data-sair")).toBe(true);
     expect(texto(vista.lastElementChild)).toBe("Sair");
-    expect(vista.querySelector("[aria-expanded]")).toBeNull(); // nada de abrir/fechar dentro da lista
+    // Direção A: um abrir/fechar só, o "Mais opções" (as linhas não abrem nada dentro da lista: abrem a tela delas)
+    expect(vista.querySelectorAll("[aria-expanded]")).toHaveLength(1);
+    expect(vista.querySelector("[aria-expanded]")!.hasAttribute("data-abrir-mais-opcoes")).toBe(true);
     expect($("[data-preferencia-rota]")).toBeNull();
     expect($("[data-painel-sync]")).toBeNull(); // o painel da sincronização vive na tela dele
     expect(texto()).not.toContain("Trocar senha"); // a troca de senha vive só em Meus dados › Segurança
@@ -348,5 +350,63 @@ describe("de onde vem a foto (página do app)", () => {
     banco.usuario = { avatar: null }; banco.tecnico = null; banco.participa = 1;
     expect((await propsDoApp()).usuario.desempenho).toBe(false);
     expect(banco.consultasParticipa).toEqual([]);
+  });
+});
+
+/* ═════════════════════════ direção A (21/12): só o essencial à vista ═════════════════════════ */
+describe("Perfil na direção A: o cartão escuro com nome, equipe e veículo; o resto recolhido em 'Mais opções'; o Sair à vista", () => {
+  const RESPOSTA_PADRAO = { tecnico: null, dia: "2026-12-05", atividades: [], anteriores: [] };
+  const comVinculos = (vinculos: unknown) => vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(
+    JSON.stringify(String(url).startsWith("/api/tecnico/perfil") ? vinculos : RESPOSTA_PADRAO), { status: 200, headers: { "content-type": "application/json" } })));
+  beforeEach(() => { window.sessionStorage.clear(); });
+
+  it("o cartão escuro traz a equipe e o veículo (placa e modelo); o resto fica recolhido e o Sair, à vista", async () => {
+    comVinculos({ equipes: ["Equipe Norte"], veiculo: { placa: "RVE4B21", modelo: "Fiat Strada" } });
+    await abrirApp(usuario(), "?ver=perfil");
+    await esperarAte(() => !!$("[data-vinculos-perfil]"), "equipe e veículo");
+    const faixa = $("[data-faixa-perfil]")!;
+    expect(faixa.className).toContain("bg-primary-800");
+    expect(texto(faixa.querySelector("[data-equipe-perfil]"))).toBe("EquipeEquipe Norte");
+    expect(texto(faixa.querySelector("[data-veiculo-perfil]"))).toBe("VeículoRVE4B21Fiat Strada");
+    expect(texto(faixa.querySelector("[data-placa]"))).toBe("RVE4B21");
+    // recolhido: as mesmas linhas, escondidas até o toque
+    const abrir = $("[data-abrir-mais-opcoes]")!;
+    expect(texto(abrir)).toBe("Mais opções");
+    expect(abrir.getAttribute("aria-expanded")).toBe("false");
+    expect(abrir.className).toContain("touch-target");
+    expect($("[data-lista-mais-opcoes]")!.hidden).toBe(true);
+    const vista = $("[data-vista='perfil']")!;
+    expect(vista.lastElementChild!.hasAttribute("data-sair")).toBe(true);
+    expect(texto(vista)).not.toMatch(/Toque|Aqui você/);
+    await clicar(abrir);
+    expect(abrir.getAttribute("aria-expanded")).toBe("true");
+    expect($("[data-lista-mais-opcoes]")!.hidden).toBe(false);
+    expect($$("[data-lista-mais-opcoes] [data-grupo-perfil]").map((g) => g.getAttribute("data-grupo-perfil"))).toEqual(["dinheiro", "conta"]);
+  });
+
+  it("aberto, fica aberto ao voltar de uma linha (na mesma sessão do app)", async () => {
+    comVinculos({ equipes: [], veiculo: null });
+    await abrirApp(usuario(), "?ver=perfil");
+    await clicar($("[data-abrir-mais-opcoes]"));
+    await clicar($("[data-linha-perfil='rota']"));
+    expect(window.location.search).toBe("?ver=perfil&sec=rota");
+    await clicar($("[data-voltar]") ?? $("[data-topo-subtela] button"));
+    await esperarAte(() => !!$("[data-abrir-mais-opcoes]"), "de volta à lista");
+    expect($("[data-abrir-mais-opcoes]")!.getAttribute("aria-expanded")).toBe("true");
+    expect($("[data-lista-mais-opcoes]")!.hidden).toBe(false);
+  });
+
+  it("sem equipe e sem veículo: 'Sem equipe' e 'Sem veículo'; empresa sem o módulo Veículos: a linha do veículo não aparece", async () => {
+    comVinculos({ equipes: [], veiculo: null });
+    await abrirApp(usuario(), "?ver=perfil");
+    await esperarAte(() => !!$("[data-vinculos-perfil]"), "equipe e veículo");
+    expect(texto($("[data-equipe-perfil]"))).toBe("EquipeSem equipe");
+    expect(texto($("[data-veiculo-perfil]"))).toBe("VeículoSem veículo");
+    await esperar(20);
+    act(() => root.unmount()); document.body.innerHTML = "";
+    comVinculos({ equipes: ["Equipe Norte", "Equipe Sul"] });
+    await abrirApp(usuario(), "?ver=perfil");
+    await esperarAte(() => texto($("[data-equipe-perfil]")) === "EquipeEquipe Norte, Equipe Sul", "duas equipes");
+    expect($("[data-veiculo-perfil]")).toBeNull();
   });
 });
