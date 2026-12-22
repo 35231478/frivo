@@ -3,8 +3,8 @@
  *
  * Como no Field, a janela "Compartilhar OS" tem dois links, cada um com E-mail, WhatsApp e Copiar:
  *  - Link da OS: o que o cliente abre para ver a OS. No Frivo é o relatório da OS na versão do cliente (o link público
- *    que nasce quando a OS é concluída); antes disso, com o Portal ligado, o chamado no Portal (o cliente entra com a
- *    senha dele). Sem nenhum dos dois, a janela diz quando o link sai;
+ *    que nasce quando a OS é concluída); antes disso, com o Portal ligado e um contato do cliente com acesso, o chamado no Portal
+ *    (ele entra com a senha dele). Sem nenhum dos dois, a janela diz quando o link sai;
  *  - Link de Assinatura: a confirmação do serviço pelo cliente (o aceite), com a mesma regra de sempre.
  * Do Frivo, no fim: "Colher a assinatura na hora".
  */
@@ -30,9 +30,9 @@ export function linkDaOs(p: { tokenRelatorio: string | null; portal: boolean; os
 
 /** O texto do WhatsApp (e o resumo do e-mail) do Link da OS */
 export function mensagemLinkDaOs(d: { contato?: string | null; numeroOs: string; empresa: string; url: string; tipo: "relatorio" | "portal" }): string {
-  const ola = d.contato?.trim() ? `Olá, ${d.contato.trim().split(/\s+/)[0]}!` : "Olá!";
+  const ola = d.contato?.trim() ? `${d.contato.trim().split(/\s+/)[0]}, segue` : "Segue";
   const o = d.tipo === "relatorio" ? "o relatório" : "o andamento";
-  return `${ola} Segue o link para ver ${o} da ${rotuloDaOs(d.numeroOs)}:\n${d.url}\n\n${d.empresa}`;
+  return `${ola} o link para ver ${o} da ${rotuloDaOs(d.numeroOs)}:\n${d.url}\n\n${d.empresa}`;
 }
 
 /** O recado depois de compartilhar (o toast) */
