@@ -1,7 +1,7 @@
 "use client";
 
 import { useNomesDaTrilha } from "@/components/layout/nome-na-trilha";
-import { signOut } from "next-auth/react";
+import { sair } from "@/lib/sair";
 import { IconeConversas } from "@/components/chat/icone-conversas";
 import { FrivoIA } from "@/components/ia/frivo-ia";
 import { Bell, ShieldX, ChevronRight, LogOut, AlertTriangle, Clock, ShoppingCart, Headset, ClipboardCheck, FileWarning, Wrench, Menu, Barcode, MessageSquareReply, PackageCheck, FileCheck2, FileX2, Hourglass, CalendarX2, TrendingUp, PackageOpen, PackageMinus, Globe, BadgeCheck, MessageSquareWarning, StarOff, UserPlus, FileSignature } from "lucide-react";
@@ -461,7 +461,7 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
           </div>
           <AvatarTecnico nome={usuario.name} fotoUrl={avatarUrl} size={36} title="" />
           <button
-            onClick={() => signOut({ callbackUrl: "/login" })}
+            onClick={() => void sair()}
             className="text-ink-muted hover:text-atrasado hover:bg-atrasado-claro transition-colors p-2 rounded-lg max-lg:min-w-11 max-lg:min-h-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center"
             title="Sair" aria-label="Sair"
           >

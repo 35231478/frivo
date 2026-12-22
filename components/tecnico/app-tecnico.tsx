@@ -6,7 +6,7 @@ import { ProvedorBarraInterna } from "@/components/tecnico/barra-interna";
 
 /** "Toque para ver o motivo": o indicador de sincronização abre direto a Sincronização do Perfil */
 const abrirSincronizacao = () => irPara({ ver: "perfil", sec: "sincronizacao" });
-import { signOut } from "next-auth/react";
+import { sair } from "@/lib/sair";
 import { SincronizarPush } from "@/components/push/sincronizar-push";
 import { AcessoNaSincronizacao } from "@/components/tecnico/acesso-na-sincronizacao";
 import { CalendarDays, Loader2, MessageCircle, Sun, Trophy, UserRound } from "lucide-react";
@@ -82,7 +82,7 @@ export function AppTecnico({ usuario, config, perfilInicial, porteiro = null, pr
   return (
     <ProvedorTecnico usuario={usuario} config={config}>
       {/* Hotfix push: refaz a inscrição feita com outra chave e devolve ao servidor a que ele apagou (sem pedir nada) */}
-      <SincronizarPush />
+      <SincronizarPush usuarioId={usuario.id} />
       {/* g4-01: permissão nova vale na próxima sincronização, sem sair e entrar */}
       <AcessoNaSincronizacao />
       <ProvedorPrimeiroAcesso servidor={primeiroAcesso}>
@@ -108,7 +108,7 @@ function SemArmazenamento() {
       <button type="button" onClick={() => window.location.reload()} className="mt-1 w-full max-w-sm rounded-card bg-acento text-white py-3 text-base font-semibold touch-target">
         Tentar de novo
       </button>
-      <button type="button" onClick={() => void signOut({ callbackUrl: "/login" })} className="w-full max-w-sm rounded-card border border-surface-border bg-white text-ink py-3 text-base font-semibold touch-target">
+      <button type="button" onClick={() => void sair()} className="w-full max-w-sm rounded-card border border-surface-border bg-white text-ink py-3 text-base font-semibold touch-target">
         Sair
       </button>
     </div>
