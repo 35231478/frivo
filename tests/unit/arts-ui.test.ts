@@ -225,7 +225,7 @@ describe("o link do RT (sem login)", () => {
     resposta = (url) => (url.startsWith("/api/publico/arts/") ? { status: 201, corpo: { numero: "SP-900" } } : null);
     await form();
     await clicar($("[data-enviar-renovacao]"));
-    expect(txt($("[data-renovacao-recebida]"))).toBe("ART SP-900 recebida. Obrigado! O escritório já foi avisado.");
+    expect(txt($("[data-renovacao-recebida]"))).toBe("ART SP-900 recebida. O escritório já foi avisado.");
   });
 });
 

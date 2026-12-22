@@ -4,9 +4,8 @@ import { formatarQtd } from "@/lib/estoque/regras";
 import { avisoProdutosFora, type ProdutoForaDaSeparacao } from "@/lib/estoque/separacao";
 
 /**
- * QA-38: o produto do catálogo vendido como item da OS (fora de um serviço) não entra na separação. Em vez de a tela
- * dizer só "nada a separar", ela lista esses produtos, diz por que ficam de fora e leva à aba Produtos da OS, onde
- * o produto vira material de um serviço. `linkOs` = null para quem não abre a OS (só Estoque › separar); dentro da
+ * QA-38: o produto avulso lançado na OS antes de entrar na separação. Em vez de a tela dizer só "nada a separar", ela
+ * lista esses produtos e leva à aba Produtos da OS, onde o item é excluído e adicionado de novo. `linkOs` = null para quem não abre a OS (só Estoque › separar); dentro da
  * própria OS, `onIrComercial` troca de aba sem recarregar.
  */
 export function ProdutosForaSeparacao({ produtos, linkOs = null, onIrComercial }: { produtos: ProdutoForaDaSeparacao[]; linkOs?: string | null; onIrComercial?: () => void }) {

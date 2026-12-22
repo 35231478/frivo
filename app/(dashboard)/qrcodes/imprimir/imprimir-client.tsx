@@ -8,6 +8,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Printer, ChevronLeft } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { neutro } from "@/lib/ui/tokens";
+import { folhaDeEtiquetas, fonteDaEtiqueta, MARGEM_ETIQUETAS_CM, VAO_ETIQUETAS_CM } from "@/lib/qrcode-folha";
 
 type Etiqueta = {
   id: string;
@@ -36,7 +37,10 @@ export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotulo
   }
 
   const cm = TAMANHOS[tamanho];
-  const colunas = POR_PAGINA[porPagina];
+  // As linhas de dados ligadas e uma de folga, para o nome que quebra
+  const linhasDeTexto = Object.values(dados).filter(Boolean).length + 1;
+  const folha = folhaDeEtiquetas({ cm, layout, colunas: POR_PAGINA[porPagina], porPagina: Number(porPagina), linhasDeTexto });
+  const folhas = Array.from({ length: Math.ceil(etiquetas.length / folha.porFolha) }, (_, i) => etiquetas.slice(i * folha.porFolha, (i + 1) * folha.porFolha));
 
   return (
     <div className="space-y-5" data-imprimir-qrcodes>
@@ -81,6 +85,7 @@ export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotulo
                 <option value="9">9 por página (3×3)</option>
                 <option value="24">24 por página (4×6)</option>
               </Select>
+              {!folha.cabeOPedido && <span className="block text-xs text-ink-muted mt-1" data-cabem>Neste tamanho {folha.porFolha === 1 ? "cabe 1" : `cabem ${folha.porFolha}`} por página</span>}
             </label>
           </div>
 
@@ -109,18 +114,20 @@ export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotulo
       {/* Área de impressão. Na tela, a folha mantém o tamanho real e rola de lado dentro da moldura (no
           celular as colunas espremiam e uma etiqueta caía em cima da outra); no papel, sai como sempre. */}
       <div className="previa-etiquetas overflow-x-auto print:overflow-visible" data-previa-etiquetas>
+      {folhas.map((daFolha, i) => (
       <div
-        className="etiquetas-grid"
-        style={{ display: "grid", gridTemplateColumns: `repeat(${colunas}, 1fr)`, gap: "0.4cm" }}
+        key={i}
+        className="etiquetas-grid" data-folha-etiquetas={i + 1}
+        style={{ display: "grid", gridTemplateColumns: `repeat(${folha.colunas}, 1fr)`, gap: `${VAO_ETIQUETAS_CM}cm` }}
       >
-        {etiquetas.map((et) => (
+        {daFolha.map((et) => (
           <div
             key={et.id}
             className="etiqueta" data-etiqueta={et.id}
             style={{
               border: `1px solid ${neutro.borda}`,
               borderRadius: 6,
-              padding: "0.3cm",
+              padding: `${MARGEM_ETIQUETAS_CM}cm`,
               display: "flex",
               flexDirection: layout === "centro" ? "column" : "row",
               alignItems: "center",
@@ -129,8 +136,8 @@ export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotulo
               textAlign: layout === "centro" ? "center" : "left",
             }}
           >
-            <img src={et.imagem} alt={`QR Code ${et.codigo}`} style={{ width: `${cm}cm`, height: `${cm}cm`, flexShrink: 0 }} />
-            <div style={{ fontSize: cm <= 3 ? 7 : cm <= 5 ? 9 : 11, lineHeight: 1.3, minWidth: 0 }}>
+            <img src={et.imagem} alt={`QR Code ${et.codigo}`} style={{ width: `${cm}cm`, height: `${cm}cm`, maxWidth: "none", flexShrink: 0 }} />
+            <div style={{ fontSize: fonteDaEtiqueta(cm), lineHeight: 1.3, minWidth: 0 }}>
               {dados.logo && empresa.logo && (
                 <img src={empresa.logo} alt="logo" style={{ maxHeight: "0.6cm", margin: layout === "centro" ? "0 auto 2px" : "0 0 2px", objectFit: "contain" }} />
               )}
@@ -145,11 +152,13 @@ export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotulo
           </div>
         ))}
       </div>
+      ))}
       </div>
 
       <style>{`
         @media screen {
           .etiquetas-grid { min-width: max-content; }
+          .etiquetas-grid + .etiquetas-grid { margin-top: 0.8cm; }
         }
         @media print {
           @page { margin: 1cm; }
@@ -166,6 +175,7 @@ export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotulo
             overflow: visible !important; background: ${neutro.superficie} !important;
           }
           #conteudo-scroll { padding: 0 !important; }
+          .etiquetas-grid + .etiquetas-grid { break-before: page; }
           .etiqueta { border-color: ${neutro.borda} !important; }
         }
       `}</style>

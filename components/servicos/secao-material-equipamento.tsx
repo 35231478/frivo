@@ -1,5 +1,6 @@
 "use client";
 
+import { numeroDigitado } from "@/lib/forms/erros";
 import { useEffect, useState } from "react";
 import { Check, Package, Pencil, Plus, Trash2 } from "lucide-react";
 import type { GrupoFormProps } from "@/components/cadastros/cadastro-padrao";
@@ -19,7 +20,7 @@ type ProdutoLista = ItemCadastro & { unidade?: string; ativo?: boolean };
 interface LinhaEdit { _id: string; produtoId: string; por: PorMaterial; quantidade: string; capacidadeMin: string; capacidadeMax: string }
 const uid = () => Math.random().toString(36).slice(2);
 const lerCap = (v: string) => { const s = v.trim().replace(/\./g, ""); return s ? Number(s) : null; };
-const lerQtd = (v: string) => { const s = v.trim().replace(",", "."); return s ? Number(s) : NaN; };
+const lerQtd = (v: string) => numeroDigitado(v) ?? NaN;
 const mostrarCap = (n: unknown) => (n == null ? "" : String(n));
 
 /** Linhas gravadas (GET /api/cadastros/servicos/[id] › materiaisEquipamento) → edição */

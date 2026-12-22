@@ -27,8 +27,8 @@ const MIN = 60_000;
 
 describe("a mensagem ao cliente", () => {
   it("é a combinada: empresa na frente, curta, sem emoji e sem tom de assistente", () => {
-    expect(mensagemAviso("A_CAMINHO", "Clima Total")).toBe("Clima Total: nosso técnico está a caminho do seu atendimento.");
-    expect(mensagemAviso("CHEGOU", "Clima Total")).toBe("Clima Total: nosso técnico chegou ao local.");
+    expect(mensagemAviso("A_CAMINHO", "Clima Total")).toBe("Clima Total: o técnico está a caminho do atendimento.");
+    expect(mensagemAviso("CHEGOU", "Clima Total")).toBe("Clima Total: o técnico chegou ao local.");
     for (const e of EVENTOS_AVISO) {
       const m = mensagemAviso(e, "Clima Total");
       expect(m).not.toMatch(EMOJI);
@@ -38,8 +38,8 @@ describe("a mensagem ao cliente", () => {
   });
 
   it("sem nome de empresa ainda é uma frase inteira (não começa com dois-pontos)", () => {
-    expect(mensagemAviso("A_CAMINHO", "  ")).toBe("Nosso técnico está a caminho do seu atendimento.");
-    expect(mensagemAviso("CHEGOU", null)).toBe("Nosso técnico chegou ao local.");
+    expect(mensagemAviso("A_CAMINHO", "  ")).toBe("O técnico está a caminho do atendimento.");
+    expect(mensagemAviso("CHEGOU", null)).toBe("O técnico chegou ao local.");
   });
 
   it("os dois modelos de e-mail existem, dizem a mesma frase e não têm emoji nem saudação", () => {
@@ -61,8 +61,8 @@ describe("WhatsApp: um toque que abre a conversa com a mensagem pronta", () => {
   it("monta o link wa.me com DDI 55 e a mensagem do evento", () => {
     const link = linkWhatsappAviso("(11) 98888-7777", "A_CAMINHO", "Clima Total")!;
     expect(link.startsWith("https://wa.me/5511988887777?text=")).toBe(true);
-    expect(decodeURIComponent(link.split("?text=")[1])).toBe("Clima Total: nosso técnico está a caminho do seu atendimento.");
-    expect(decodeURIComponent(linkWhatsappAviso("5511988887777", "CHEGOU", "Clima Total")!.split("?text=")[1])).toBe("Clima Total: nosso técnico chegou ao local.");
+    expect(decodeURIComponent(link.split("?text=")[1])).toBe("Clima Total: o técnico está a caminho do atendimento.");
+    expect(decodeURIComponent(linkWhatsappAviso("5511988887777", "CHEGOU", "Clima Total")!.split("?text=")[1])).toBe("Clima Total: o técnico chegou ao local.");
     expect(linkWhatsappAviso("+55 11 98888-7777", "CHEGOU", "X")).toContain("wa.me/5511988887777?");
   });
 

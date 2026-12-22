@@ -17,7 +17,7 @@ import { descriptografar } from "@/lib/crypto";
 import type { AdaptadorBanco, BoletoEmitido } from "@/lib/bancos/tipos";
 import { carregarConfigItau, erroItau, proximoNossoNumeroItau, requisicaoItau, tokenItau } from "@/lib/bancos/itau-api";
 import {
-  HOSTS_ITAU, TEXTO_VALIDACAO_ITAU, codigosDaRespostaItau, conferenciaItau, corpoEmissaoItau, dataPagamentoItau, idBoletoItau,
+  CAMINHO_BOLECODE, HOSTS_ITAU, TEXTO_VALIDACAO_ITAU, codigosDaRespostaItau, conferenciaItau, corpoEmissaoItau, dataPagamentoItau, idBoletoItau,
   nossoNumeroItau, partesDoIdBoletoItau, situacaoDaRespostaItau, valorRecebidoItau,
 } from "@/lib/bancos/itau-regras";
 import { gerarPdfBoletoItau } from "@/lib/bancos/itau-pdf";
@@ -77,8 +77,11 @@ export const adaptadorItau: AdaptadorBanco = {
     // Produção: o número sobe sob trava antes de ir ao banco (nunca repete, mesmo se a emissão falhar). Teste: só lê
     const nossoNumero = nossoNumeroItau(await proximoNossoNumeroItau(empresaId, !teste));
     const token = await tokenItau(config);
-    const body = corpoEmissaoItau(d, { idBeneficiario: config.idBeneficiario, carteira: config.carteira, nossoNumero, etapa: teste ? "validacao" : "efetivacao", hoje: chaveHojeBR() });
-    const r = await requisicaoItau(config, HOSTS_ITAU.emissao, "/cash_management/v2/boletos", { method: "POST", token, body });
+    const body = corpoEmissaoItau(d, { idBeneficiario: config.idBeneficiario, carteira: config.carteira, nossoNumero, etapa: teste ? "validacao" : "efetivacao", hoje: chaveHojeBR(), chavePix: config.pixChave });
+    // Pix no boleto ligado: a emissão vai pela API Pix Bolecode (mesmo boleto, com o QR); desligado, a de sempre
+    const r = config.pixChave
+      ? await requisicaoItau(config, HOSTS_ITAU.pix, CAMINHO_BOLECODE, { method: "POST", token, body })
+      : await requisicaoItau(config, HOSTS_ITAU.emissao, "/cash_management/v2/boletos", { method: "POST", token, body });
     if (r.status !== 200 && r.status !== 201) {
       // Sem dados do pagador no log: só a situação e os campos recusados
       console.error("[itau] emitir boleto", r.status, JSON.stringify(r.json?.campos ?? r.json?.mensagem ?? null)?.slice(0, 1000));

@@ -91,8 +91,8 @@ export function PortalLinha({ principal, apoio, direita, href, externo, ...dados
   const corpo = (
     <div className={cn("flex items-center justify-between gap-3 px-5 py-3", href && "hover:bg-surface-page transition-colors")}>
       <div className="min-w-0">
-        <div className="text-sm font-medium text-ink truncate">{principal}</div>
-        {apoio && <div className="text-xs text-ink-muted mt-0.5 truncate">{apoio}</div>}
+        <div className="text-sm font-medium text-ink break-words sm:truncate">{principal}</div>
+        {apoio && <div className="text-xs text-ink-muted mt-0.5 break-words sm:truncate">{apoio}</div>}
       </div>
       {direita && <div className="shrink-0 flex items-center gap-2 text-sm">{direita}</div>}
     </div>
