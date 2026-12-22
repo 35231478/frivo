@@ -82,7 +82,7 @@ function paraTela(n: LinhaBanco) {
     atalho: falhou ? atalhoDoMotivo(n.motivo, origem, n.clienteId) : null,
     cancelamentoStatus: n.cancelamentoStatus, cancelamentoMotivo: n.cancelamentoMotivo, canceladaEm: n.canceladaEm?.toISOString() ?? null,
     cancelamentoJustificativa: n.cancelamentoJustificativa,
-    ultimaCorrecao: n.correcoes[0] ?? null,
+    ultimaCorrecao: n.correcoes.length ? n.correcoes[0] : null,
     temArquivos: !!n.plugnotasId && (n.status === "CONCLUIDO" || n.status === "CANCELADO"),
   };
 }
