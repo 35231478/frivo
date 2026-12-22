@@ -181,7 +181,7 @@ export function FormField({ label, error, name, formato, valor, required, hint, 
   return (
     <div
       ref={caixaRef} className={cn("flex flex-col gap-1.5", className)}
-      data-campo-nome={name} data-campo-com-erro={erro ? "" : undefined}
+      data-form-campo data-campo-nome={name} data-campo-com-erro={erro ? "" : undefined}
       onBlur={formato ? aoSair : undefined} onInput={aoDigitar} onChange={aoDigitar}
     >
       {/* Com dica, o ⓘ fica ao lado do rótulo e FORA do <label> (não entra no nome do campo nem o foca) */}
@@ -198,9 +198,16 @@ export function FormField({ label, error, name, formato, valor, required, hint, 
 /** Para um controle feito à mão fora dos componentes de components/ui: as mesmas props de erro do contexto */
 export { juntarIds };
 
+/**
+ * Seção e grade de formulário (22/12, largura do conteúdo igual à do Conta Azul): alargar não é esticar campo. Quando a
+ * seção passa de 60rem (o formulário numa página de 1606px), a grade de 2 vira de 4 e a de 3 vira de 6 colunas, e o
+ * campo que ocupa a linha sozinho fica com metade dela: cada campo com a largura do seu conteúdo, alinhado à esquerda,
+ * como no CA. Em gaveta, modal e celular a seção é estreita e nada muda (o CSS está em app/globals.css,
+ * `[data-form-secao]`).
+ */
 export function FormSection({ title, icon, dica, children }: { title: string; icon?: ReactNode; dica?: ReactNode; children: ReactNode }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-form-secao>
       <h3 className="flex items-center gap-2 text-xs font-semibold text-ink-muted uppercase tracking-wider pb-2 border-b border-surface-border">
         {icon && <span className="text-acento">{icon}</span>}
         {title}
@@ -213,7 +220,7 @@ export function FormSection({ title, icon, dica, children }: { title: string; ic
 
 export function FormGrid({ cols = 2, children }: { cols?: 2 | 3; children: ReactNode }) {
   return (
-    <div className={cn("grid gap-4", cols === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2")}>
+    <div className={cn("grid gap-4", cols === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2")} data-form-grade={cols}>
       {children}
     </div>
   );

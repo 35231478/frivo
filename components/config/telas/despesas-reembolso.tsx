@@ -18,7 +18,7 @@ export async function TelaDespesasReembolso() {
     prisma.centroCusto.findMany({ where: { empresaId: u.empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
   ]);
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Despesas de campo e reembolso"
         description="Limites, o que é obrigatório e quando o colaborador recebe"

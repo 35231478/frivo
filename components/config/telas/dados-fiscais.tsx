@@ -17,7 +17,7 @@ export async function TelaDadosFiscais({ voltar = "/configuracoes" }: { voltar?:
   const u = session!.user!;
   if (!pode(u.permissoes, "financeiro", "fiscal", u.role)) redirect("/sem-permissao");
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader title="Dados fiscais (NFS-e)" description="Emitente de NFS-e no PlugNotas"
         dica="Regime tributário, município, ambiente, autenticação na prefeitura e certificado digital A1 usados na emissão das notas fiscais de serviço." backHref={voltar} />
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">

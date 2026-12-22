@@ -17,7 +17,7 @@ export default async function NovoPedidoAvulsoPage() {
   const u = session.user;
   if (!pode(u.permissoes, "compras", "gerenciar", u.role)) redirect("/sem-permissao");
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="space-y-6">
       <PageHeader title="Novo pedido avulso" description="Sem OS nem orçamento — por exemplo, reposição de estoque." dica={AJUDA} backHref="/compras/pedidos" />
       <div className="card-padded">
         <ProtegerSaida><NovoPedidoAvulso /></ProtegerSaida>

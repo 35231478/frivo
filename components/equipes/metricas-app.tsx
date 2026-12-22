@@ -37,7 +37,7 @@ function base(m: Metricas, k: Chave): string {
 export function MetricasApp({ painel }: { painel: PainelMetricasApp }) {
   const { total, tecnicos, dias } = painel;
   return (
-    <div className="max-w-6xl" data-metricas-app>
+    <div  data-metricas-app>
       <PageHeader title="Métricas do app" dica={DICA_PAINEL} backHref={hrefSecaoConfig("app-colaborador")} />
 
       <nav aria-label="Período" className="flex flex-wrap items-center gap-2 mb-5" data-periodo>

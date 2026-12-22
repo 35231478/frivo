@@ -155,9 +155,9 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
   return (
     <div className="min-h-full -m-6 bg-surface-page p-4 sm:p-6" data-visualizacao-contrato={c.id}>
       <NomeNaTrilha id={c.id} nome={c.numero} />
-      <div className="max-w-7xl mx-auto space-y-5">
+      <div className="space-y-5">
         <header data-cabecalho-contrato className="md:sticky md:-top-6 z-30 -mx-4 sm:-mx-6 -mt-4 sm:-mt-6 px-4 sm:px-6 pt-5 pb-4 bg-surface-page border-b border-surface-border">
-          <div className="max-w-7xl mx-auto flex items-start justify-between gap-3 flex-wrap">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
             <div className="flex items-start gap-2 min-w-0 w-full sm:w-auto sm:flex-1">
               <Link href="/contratos" aria-label="Voltar para a lista de contratos" title="Voltar para a lista de contratos" data-voltar-contratos
                 className="mt-0.5 p-2.5 -m-1 rounded-lg text-ink-muted hover:text-ink hover:bg-white shrink-0">

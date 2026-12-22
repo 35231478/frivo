@@ -83,7 +83,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6" data-visao-geral data-painel="operacional">
+    <div className="space-y-6" data-visao-geral data-painel="operacional">
       {/* As faixas finas do topo: o convite dos avisos (some depois de ativar) e a implantação até 100% */}
       <div className="space-y-2 empty:hidden">
         <ConviteNotificacoes />

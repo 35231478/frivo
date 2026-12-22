@@ -23,7 +23,7 @@ export async function TelaFaturarMes() {
     ? await prisma.usuario.findFirst({ where: { id: c.faturarMesAutoPorId, empresaId: u.empresaId }, select: { nome: true } })
     : null;
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Faturar o mês"
         description="Dia de corte e a geração automática das faturas"

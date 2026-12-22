@@ -15,7 +15,7 @@ export async function TelaContador() {
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true } }),
   ]);
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader title="Contador" description="Acesso do contador ao financeiro e ao fiscal, somente leitura" backHref="/configuracoes" />
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
         <AcessosContador inicial={contadores} limiteInicial={limite} empresaNome={empresa?.nomeFantasia || empresa?.nome || ""} />

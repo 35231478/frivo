@@ -239,7 +239,7 @@ export default function NovaOrdemPage() {
 
   return (
     <ErrosDoFormulario valor={erros}>
-    <div ref={(el) => { (raizRef as React.MutableRefObject<HTMLDivElement | null>).current = el; erros.ref(el); }} className="max-w-3xl mx-auto">
+    <div ref={(el) => { (raizRef as React.MutableRefObject<HTMLDivElement | null>).current = el; erros.ref(el); }} >
       <PageHeader
         title="Nova ordem de serviço"
         backHref="/ordens"

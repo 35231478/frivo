@@ -191,3 +191,36 @@ por isso só têm o print de 1440.
 O primeiro print "depois" mostrava "Erro de conexão ao carregar a lista". Não era defeito: a lista só mostra essa
 mensagem quando o pedido nem chega à API, e o servidor local estava compilando a rota (13 s na primeira vez). Com o
 servidor pronto, a lista carrega os 3 centros, e o print foi refeito.
+
+## Largura do conteúdo (22/12, pedido do Edione)
+
+Medido nos prints dele, numa janela de cerca de 2508 px: o Conta Azul usa 1606 px no Painel e na Nova receita; o Frivo
+usava 1152 px nas mesmas telas. A causa: `lib/layout/largura-conteudo.ts` estava certo, mas dezenas de telas tinham
+`max-w-*` próprio por cima.
+
+- **Uma largura só, decidida só em `lib/layout/largura-conteudo.ts`:** 1606 px no financeiro e também no operacional
+  (formulário, detalhe, Painel e Configurações passam de 1440 para 1606). As listas do operacional continuam na largura
+  toda, como no Field.
+- **Saiu o `max-w-3xl` a `7xl` e o `max-w-[1600px]` da raiz** de 29 telas de `app/(dashboard)` e de 43 views que elas
+  usam (Painel, projetos, retornos, veículos, checklist, compras, notas de estoque, contagens, PMOC, equipamentos,
+  colaboradores, equipes, nova OS, cumprimento, ARTs, perfil, anotações, contratos, clientes, faturas, custo de pessoal,
+  importar, relatórios, editar conta financeira e as 28 telas de Configurações).
+- **Exceções, com o motivo na própria linha (`largura-propria: ...`):** impressão (extrato, fluxo, competência e
+  relatório da OS: a largura da folha), diálogos (modal e foto ampliada), a conversa da Frivo IA, as páginas públicas e o
+  texto corrido (instalar o app e os comentários da OS). O histórico da OS também é texto corrido; como o arquivo está em
+  outro PR, o motivo ficou anotado no teste.
+- **Alargar não é esticar campo:** `FormSection`, `FormGrid` e o bloco do cadastro numerado viram contêiner. Acima de
+  60rem, a grade de 2 vira de 4 colunas, a de 3 vira de 6, e o campo sozinho na linha fica com metade dela. Cada campo
+  fica com a largura do seu conteúdo, alinhado à esquerda, como no CA. Em gaveta, modal e celular nada muda. O editor do
+  pedido de compra passou a usar a mesma regra.
+- **Teste:** `tests/unit/largura-raiz-telas.test.ts` reprova `max-w` de volta na raiz de qualquer tela de
+  `app/(dashboard)` ou view, e exceção sem motivo.
+- **390 px igual:** comparado imagem por imagem nas 17 telas; só mudam o ícone de carregamento e o contador de avisos.
+
+Ficou de fora, para um próximo passo:
+
+- **Meu perfil:** os campos ficaram largos (Nome e Telefone com cerca de 780 px cada). A tela está no #1256, de outra
+  sessão; aqui só saiu a classe da raiz.
+- **Grades feitas à mão** (`grid sm:grid-cols-2` sem `FormGrid`): ficaram como estavam. Nas telas fotografadas não
+  apareceu campo gigante; as que estão em PR de outra sessão (Dados fiscais, Contador, Despesas de reembolso, Faturar
+  no mês, editar veículo, fatura) só perderam a classe.

@@ -81,7 +81,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
   };
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div >
       <NomeNaTrilha id={veiculo.id} nome={veiculo.placa} />
       <PageHeader
         title={`Veículo ${veiculo.placa}`} description={[veiculo.marca, veiculo.modelo].filter(Boolean).join(" ")} backHref="/veiculos"

@@ -79,7 +79,7 @@ export function ContaFinanceiraEditar({ conta, contas, podeVerDetalhe, hoje }: C
   ];
 
   return (
-    <div className="max-w-5xl mx-auto space-y-4" data-pagina-conta={conta.id}>
+    <div className="space-y-4" data-pagina-conta={conta.id}>
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
           <LogoBanco codigoBanco={conta.codigoBanco} banco={conta.bancoNome} semBanco={tipo === "CAIXINHA" ? "Caixinha, sem banco" : "Sem banco"} tamanho="lg" />

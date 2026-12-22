@@ -12,7 +12,8 @@ export function Bloco({ numero, titulo, descricao, opcional, children }: { numer
         </div>
         <p className="text-xs text-ink-muted mt-1.5 leading-relaxed">{descricao}</p>
       </header>
-      <div className="space-y-4 min-w-0">{children}</div>
+      {/* Mesma grade larga do FormSection (components/ui/form-field.tsx): campo não estica numa página de 1606px */}
+      <div className="space-y-4 min-w-0" data-form-secao>{children}</div>
     </section>
   );
 }

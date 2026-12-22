@@ -1,6 +1,6 @@
 /**
  * Largura máxima do conteúdo (16/12): Financeiro 1606px como o CA; no Operacional, como o Field, listas na largura
- * toda e formulários, detalhes, Painel e configurações com 1440px. Uma regra só, pelo caminho da rota.
+ * toda e formulários, detalhes, Painel e configurações com os mesmos 1606px do financeiro. Uma regra só, pelo caminho da rota.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -12,8 +12,8 @@ import {
 const de = (endereco: string) => larguraDoConteudo(segmentosDoEndereco(endereco));
 
 describe("largura do conteúdo por módulo", () => {
-  it("os limites medidos: 1606px no Financeiro (ds-container do CA) e 1440px no Operacional", () => {
-    expect(LARGURA_MAXIMA).toEqual({ financeiro: 1606, limitada: 1440 });
+  it("os limites medidos: 1606px no Financeiro (ds-container do CA) e os mesmos 1606px no Operacional (uma largura só, 22/12)", () => {
+    expect(LARGURA_MAXIMA).toEqual({ financeiro: 1606, limitada: 1606 });
   });
 
   it("todo o Financeiro fica com o limite do CA: listas, formulários, relatórios e o painel", () => {
@@ -26,7 +26,7 @@ describe("largura do conteúdo por módulo", () => {
       "/ordens/etapas", "/estoque/contagens", "/compras/pedidos", "/atividades", "/conversas"]) expect(de(e), e).toBe("total");
   });
 
-  it("Operacional: formulários, detalhes, o Painel e as configurações ficam com 1440px", () => {
+  it("Operacional: formulários, detalhes, o Painel e as configurações ficam com 1606px", () => {
     for (const e of ["/dashboard", "/orcamentos/novo", "/orcamentos/cmabc123/editar", "/ordens/nova", "/contratos/cmabc123",
       "/compras/pedidos/cmabc123", "/estoque/cmabc123", "/configuracoes", "/configuracoes/usuarios",
       "/configuracoes/financeiro/categorias", "/desempenho/configuracao", "/perfil", "/veiculos/novo"]) expect(de(e), e).toBe("limitada");
@@ -67,8 +67,8 @@ describe("largura do conteúdo por módulo", () => {
     expect(layout.indexOf("<Header")).toBeLessThan(layout.indexOf("<LarguraConteudo>"));
     const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
     expect(css).toContain('[data-largura-conteudo="financeiro"] { max-width: 1606px; }');
-    expect(css).toContain('[data-largura-conteudo="limitada"] { max-width: 1440px; }');
-    // A ficha da OS (painel fixo da tela toda) é detalhe: 1440px no desktop
-    expect(css).toContain("@media (min-width: 1024px) { [data-painel-os-conteudo] { max-width: 1440px; margin-inline: auto; } }");
+    expect(css).toContain('[data-largura-conteudo="limitada"] { max-width: 1606px; }');
+    // A ficha da OS (painel fixo da tela toda) é detalhe: 1606px no desktop
+    expect(css).toContain("@media (min-width: 1024px) { [data-painel-os-conteudo] { max-width: 1606px; margin-inline: auto; } }");
   });
 });
