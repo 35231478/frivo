@@ -16,6 +16,7 @@ import { momentoDaConclusao, type RelogioDaConclusao } from "@/lib/os/conclusao-
 import { historicoTermino, inicioDaAtividade, MSG_TERMINO_FORA, terminoValido } from "@/lib/tecnico/andamento";
 import { prisma } from "@/lib/prisma";
 import { espelharResposta, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
+import { espelharChecklistDaAtividade } from "@/lib/formularios/checklist-novo";
 import { WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
 import { marcarComparecimento } from "@/lib/atendimento/prazo-server";
@@ -154,6 +155,8 @@ export async function responderItem(ctx: ContextoExecucao, itemId: string, d: Re
   // resposta corrigida desfaz a que o escritório ainda não viu (o mesmo para o ΔT que se refez)
   for (const id of [itemId, ...calculadas.map((c) => c.itemId)])
     await semDerrubar("resposta", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId: id, usuarioId: ctx.usuarioId, canal: ctx.canal }));
+  // Formulários, modelo único: com a cópia feita, o checklist da atividade se refaz no modelo novo
+  await espelharChecklistDaAtividade(prisma, ctx.empresaId, atividadeId);
   return ok({ ...r, valor: r.valor === null ? null : r.valor.toNumber(), feito: vinculo.feito, ...(calculadas.length && { calculadas }) });
 }
 
@@ -180,6 +183,7 @@ export async function gravarAudio(ctx: ContextoExecucao, itemId: string, dataUrl
     select: { id: true, itemId: true },
   });
   if (audioUrl) await marcarAtendido(vinculo);
+  await espelharChecklistDaAtividade(prisma, ctx.empresaId, atividadeId);
   return ok({ itemId: r.itemId, audioId: audioUrl ? r.id : null, feito: vinculo.feito });
 }
 
@@ -213,6 +217,7 @@ export async function tudoOk(ctx: ContextoExecucao) {
     update: { status: "OK", textoItem: i.texto, respondidoPorId: ctx.usuarioId, respondidoEm: agora },
   })));
   if (marcar.length) await marcarAtendido(vinculo);
+  if (marcar.length) await espelharChecklistDaAtividade(prisma, ctx.empresaId, atividadeId);
   return ok({ marcados: marcar.map((i) => i.id), feito: vinculo.feito });
 }
 
@@ -357,6 +362,8 @@ export async function adicionarFoto(ctx: ContextoExecucao, d: FotoEntrada) {
     if (!d.problema) await marcarAtendido(vinculo);
     // PMOC: a foto do item vai junto para a ocorrência automática (enquanto o escritório não mexeu nela)
     if (itemId) await semDerrubar("foto", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId, usuarioId: ctx.usuarioId, canal: ctx.canal }));
+    // a foto do item vai para "arquivos" da resposta no modelo novo
+    if (itemId) await espelharChecklistDaAtividade(prisma, ctx.empresaId, atividadeId);
     return ok({ ...foto, feito: vinculo.feito }, 201);
   } catch (e) {
     if (ehDuplicado(e) && d.clientId) return adicionarFoto(ctx, d); // enviada em paralelo: devolve a que ficou
@@ -378,6 +385,7 @@ export async function removerFoto(ctx: ContextoExecucao, ref: { fotoId?: string;
   // PMOC: a ocorrência automática do item acompanha (a foto que sobrou, ou nenhuma)
   for (const f of deItem)
     await semDerrubar("foto", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId: ctx.atividade.id, equipamentoId: f.equipamentoId, itemId: f.itemId!, usuarioId: ctx.usuarioId, canal: ctx.canal }));
+  if (deItem.length) await espelharChecklistDaAtividade(prisma, ctx.empresaId, ctx.atividade.id);
   // Pelo id do aparelho, "não achei" = já foi tirada (repetir não é erro)
   if (!count && ref.fotoId) return erro(404, "Foto não encontrada");
   return ok({ removidas: count });

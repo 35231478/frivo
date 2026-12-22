@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { espelharChecklistDaEmpresa, espelharChecklistDoTipo } from "@/lib/formularios/checklist-novo";
 import { erroDosMetrosDoKit } from "@/lib/orcamentos/metros-linha";
 import { erroUnidadeUso, type ProdutoComUso } from "@/lib/estoque/unidade-uso";
 import { permissoesDoUsuario, permissoesExcedentes, soModulosConhecidos, type Permissoes } from "@/lib/permissoes";
@@ -291,6 +292,8 @@ const tiposEquipamento: RegrasCadastro = {
     if (d.nome !== undefined && d.nome.toLowerCase() !== String(existente.nome).toLowerCase() && await nomeTipoEmUso(ator.empresaId, d.nome, existente.id))
       return falha(409, "Já existe um tipo de equipamento com esse nome.", "nome");
     const item = await prisma.tipoEquipamentoCustom.update({ where: { id: existente.id }, data: d });
+    // Formulários, modelo único: o nome do tipo vai no nome do checklist copiado
+    if (d.nome !== undefined) await espelharChecklistDoTipo(prisma, ator.empresaId, existente.id);
     return { ok: true, item };
   },
   async bloqueioAtivo(t, ativo, ator) {
@@ -962,14 +965,17 @@ const tiposOs: RegrasCadastro = {
       ...(dados as any), empresaId: ator.empresaId, ativo: true,
       materiaisAoConcluir: (dados.materiaisAoConcluir as string | null | undefined) ?? materiaisAoConcluirPadrao(abaMateriais),
     } });
+    // Formulários, modelo único: o tipo de OS novo que usa o checklist geral ganha os vínculos dele
+    if (item.checklistGeral) await espelharChecklistDaEmpresa(prisma, ator.empresaId);
     return { ok: true, item };
   },
-  editar: async (existente, dados, _ator) => {
+  editar: async (existente, dados, ator) => {
     const data = { ...dados };
     if ("materiaisAoConcluir" in data && data.materiaisAoConcluir == null) {
       data.materiaisAoConcluir = materiaisAoConcluirPadrao((data.abaMateriais ?? existente.abaMateriais) !== false);
     }
     const item = await prisma.tipoOs.update({ where: { id: existente.id as string }, data: data as any });
+    if ("checklistGeral" in data) await espelharChecklistDaEmpresa(prisma, ator.empresaId);
     return { ok: true, item };
   },
 };

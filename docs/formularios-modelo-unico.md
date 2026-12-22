@@ -53,7 +53,7 @@ O formulário configurável vira o modelo único; o resto é copiado para ele.
 | 2 e 3. Vínculos editáveis, histórico, filtros por data, exportar e importar, Excel | #1314 | aberto |
 | 4. Cópia dos dados | `prisma/sql/2027-07-01_formularios_copia/` (1-antes, 2-copia, 3-depois, 4-desfazer), no #1314 | aguarda o OK do Edione; ninguém roda |
 | 5. Troca do formulário configurável (app, execução no escritório, PMOC, desempenho, leitura do relatório) | #1314, `lib/formularios/modelo-novo.ts` | feito; vale para a empresa assim que a cópia rodar |
-| 5. Troca do checklist de equipamento e do checklist de veículo | PR seguinte | a fazer |
+| 5. Troca do checklist de equipamento e do checklist de veículo | #1314, `lib/formularios/checklist-novo.ts`, `veiculo-novo.ts`, `copia-sql.ts` | feito; vale para a empresa assim que a cópia rodar |
 | 6. Tabelas antigas só para consulta | depois do passo 5 inteiro | a fazer |
 | 7. Ambientes | depois | a fazer |
 
@@ -73,10 +73,31 @@ O formulário configurável vira o modelo único; o resto é copiado para ele.
     - criar, alterar ou apagar vínculo.
 - **Nada do modelo antigo é apagado.** O `4-desfazer.sql` apaga só o que veio da cópia e do espelho, e o código volta
   sozinho às tabelas de hoje.
-- **Checklist de equipamento e de veículo**: são copiados, mas continuam lidos e gravados pelo caminho de hoje.
-  Ficam fora da lista de Formulários e da leitura do relatório até a troca deles. Na troca, as respostas gravadas
-  depois da cópia entram rodando o `2-copia.sql` de novo (ele só insere o que falta). Antes disso, a troca tem de
-  espelhar as respostas alteradas, como já é feito no formulário configurável.
+- **Checklist de equipamento** (mesmo esquema), depois da cópia:
+    - lidos do modelo novo: itens e respostas no app (pacote offline e tela de execução) e na execução do escritório
+      (`itensDoChecklist`, `itemDoChecklist`, `respostasDoChecklist`, `respostasComAudio`);
+    - a escolha do modelo de cada tipo (o do tipo de OS, senão o geral, congelado quando a atividade começa) não muda;
+      só se lê o formulário que corresponde ao modelo escolhido;
+    - os ids devolvidos são os de hoje (do item e da resposta), tirados de `origem_legado`: o app e a fila offline não
+      mudam;
+    - espelhados: responder, áudio, "Tudo OK", foto de item (nova e apagada), medições calculadas, mover/apagar/recuperar
+      equipamento, itens e modelos do tipo, "Usar o checklist geral" do tipo de OS, tipo de OS novo e nome do tipo de
+      equipamento;
+    - continuam nas tabelas de hoje: a validação antes de gravar, o relatório, o PMOC, o desempenho e as ocorrências.
+- **Checklist de veículo**, depois da cópia:
+    - itens do modelo e respostas de cada checklist vêm do modelo novo (lista, detalhe, novo checklist, porteiro e
+      correção do dia no app);
+    - o cabeçalho (situação, colaborador, observação, quem editou, inativado, correções) continua na linha de hoje;
+    - o checklist inativado sai do modelo novo (como na cópia) e é lido da tabela de hoje;
+    - espelhados: criar, editar, inativar e reativar checklist; checklist do porteiro e correção; criar, editar e
+      inativar modelo.
+- **Um SQL só para a cópia e o espelho**: `lib/formularios/copia-sql.ts` gera o `2-copia.sql`
+  (`npx tsx scripts/formularios/gerar-copia-sql.ts`) e dá o mesmo SQL restrito a um tipo de equipamento, uma atividade,
+  um modelo ou um checklist de veículo, que o código roda depois de cada gravação. Um teste confere que o arquivo é o
+  gerado; outro, em banco real, confere que o que os espelhos deixam é igual a desfazer e copiar de novo.
+- **Cópia sem perda**: a pergunta guarda o tipo e o formato originais; a resposta guarda status ou número, observação,
+  unidade e faixa do momento (colunas novas, `prisma/sql/2027-07-02_formularios_resposta_faixa.sql`), fotos e áudio. No
+  veículo, o alerta vira "fora da faixa" e a categoria, o tipo e as opções originais vão em `config`.
 
 ## Como o app e o relatório leem
 

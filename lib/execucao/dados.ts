@@ -8,7 +8,8 @@
 import type { Prisma } from "@prisma/client";
 import { SELECT_CONDICOES } from "@/lib/formularios/condicoes-server";
 import { condicaoDoCampo, type CondicaoPergunta } from "@/lib/formularios/perguntas";
-import { filtroItensDosModelos, modelosDaAtividade } from "@/lib/checklist/modelos-server";
+import { modelosDaAtividade } from "@/lib/checklist/modelos-server";
+import { itensDoChecklist, respostasComAudio, respostasDoChecklist } from "@/lib/formularios/checklist-novo";
 import { prisma } from "@/lib/prisma";
 import { comFormularios, respostasEquipamentoDaAtividade, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
 import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
@@ -222,20 +223,11 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
   const perfil = perfilDoTipoOs(atividade.tipoOs);
 
   const [itensDosModelos, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico, fotosGeraisOutras] = await Promise.all([
-    tipoIds.length ? prisma.checklistTipoItem.findMany({
-      where: filtroItensDosModelos(empresaId, modelos),
-      orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
-      select: { id: true, tipoEquipamentoId: true, texto: true, pedirFoto: true, pedirObservacao: true, ativo: true, ordem: true, tipoResposta: true, formatoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true },
-    }) : Promise.resolve([]),
-    prisma.checklistResposta.findMany({
-      where: { atividadeId },
-      select: {
-        id: true, equipamentoId: true, itemId: true, status: true, observacao: true, textoItem: true, valor: true, unidade: true,
-        item: { select: { id: true, tipoEquipamentoId: true, pedirFoto: true, pedirObservacao: true, ativo: true, ordem: true, tipoResposta: true, formatoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true } },
-      },
-    }),
+    // Formulários, modelo único: itens e respostas do modelo novo quando a cópia foi feita; senão, das tabelas de hoje
+    tipoIds.length ? itensDoChecklist(empresaId, modelos) : Promise.resolve([]),
+    respostasDoChecklist(empresaId, { atividadeId }),
     // Só QUAIS têm áudio (o áudio em si é servido à parte)
-    prisma.checklistResposta.findMany({ where: { atividadeId, audioUrl: { not: null } }, select: { id: true } }),
+    respostasComAudio(empresaId, [atividadeId]),
     prisma.fotoAtendimento.findMany({ where: { atividadeId }, orderBy: { criadoEm: "asc" }, select: { id: true, equipamentoId: true, itemId: true, momento: true, clientId: true, criadoEm: true, legenda: true, criadoPorId: true, problema: true } }),
     formulariosDosTipos(empresaId, atividadeId, atividade.tipoOsId, tipoIds),
     respostasEquipamentoDaAtividade(empresaId, atividadeId),
@@ -254,7 +246,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     }),
     contarFotosGerais(osId, atividadeId),
   ]);
-  const audios = new Set(comAudio.map((r) => r.id));
+  const audios = new Set(comAudio);
   const audiosSituacao = new Set((await prisma.atividadeEquipamento.findMany({ where: { atividadeId, situacaoAudioUrl: { not: null } }, select: { id: true } })).map((v) => v.id));
   // T2 (8): com as abas Antes/Depois, o checklist não pede "Foto antes"/"Foto depois" (as abas já pedem). Sem resposta,
   // esses itens também não vão para o relatório (ele lê as respostas). O que já foi respondido fica, como histórico.

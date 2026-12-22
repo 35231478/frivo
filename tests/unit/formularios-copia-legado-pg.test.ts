@@ -4,8 +4,9 @@
  *  - 1-antes: quantos e quais registros; bate com o que o 2-copia grava;
  *  - 2-copia: checklist de equipamento, formulário configurável e veículo; rodar duas vezes não duplica;
  *  - 3-depois: nada falta, tabelas antigas iguais, nada entre empresas;
- *  - troca: sem a cópia, o código lê as tabelas de hoje; com ela, o modelo novo, com o mesmo resultado; cada
- *    gravação é espelhada;
+ *  - troca: sem a cópia, o código lê as tabelas de hoje; com ela, o modelo novo, com o mesmo resultado (formulário
+ *    configurável, checklist de equipamento e de veículo); cada gravação é espelhada, e o espelho é igual a uma
+ *    cópia nova (desfazer e copiar de novo dá as mesmas linhas);
  *  - 4-desfazer: limpa só o copiado e o código volta às tabelas de hoje.
  *   PG_TESTE_URL="postgresql://postgres@localhost:5432/postgres" npx vitest run tests/unit/formularios-copia-legado-pg --maxWorkers=1
  */
@@ -110,6 +111,35 @@ describe.skipIf(!URL_PG)("Formulários: SQL de cópia do legado (PostgreSQL real
   });
 
   let antigasAntes: string[] = [];
+  const json = (v: unknown) => JSON.parse(JSON.stringify(v));
+  const MAPA = () => new Map<string, string | null>([["te1", null]]);
+  const lerChecklists = async () => {
+    const c = await import("@/lib/formularios/checklist-novo");
+    const v = await import("@/lib/formularios/veiculo-novo");
+    return json({
+      itens: await c.itensDoChecklist("e1", MAPA()),
+      medicoes: await c.itensDoChecklist("e1", MAPA(), { tipoResposta: "MEDICAO" }),
+      doModelo: await c.itensDoChecklist("e1", new Map([["te1", "m1"]])),
+      item: await c.itemDoChecklist("e1", "g2"),
+      respostas: await c.respostasDoChecklist("e1", { atividadeId: "a1", comAudio: true }),
+      umEquipamento: await c.respostasDoChecklist("e1", { atividadeId: ["a1"], equipamentoId: "eq1", itemIds: ["g2"] }),
+      audio: await c.respostasComAudio("e1", ["a1"]),
+      outraEmpresa: [await c.respostasDoChecklist("e2", { atividadeId: "a1" }), await c.itemDoChecklist("e2", "g1")],
+      veiculoModelo: await v.itensDoModeloVeiculo("e1", "ct1"),
+      veiculoTodos: await v.itensDoModeloVeiculo("e1", "ct1", { inativos: true }),
+      veiculoRespostas: [...(await v.itensDosChecklistsVeiculo("e1", ["cp1"])).entries()],
+      veiculoOutra: [...(await v.itensDosChecklistsVeiculo("e2", ["cp1"])).entries()],
+    });
+  };
+  let leituraAntes: any = null;
+  /** As linhas dos checklists copiados no modelo novo (sem as datas que o banco põe sozinho) */
+  const linhasCopiadas = async () => json({
+    templates: await prisma.$queryRawUnsafe(`SELECT "id", "empresa_id", "nome", "descricao", "ativo", "visibilidade", "arquivado_em", "origem_legado" FROM "formulario_templates" WHERE "origem_legado" LIKE 'checklist%' ORDER BY "id"`),
+    campos: await prisma.$queryRawUnsafe(`SELECT c."id", c."formulario_id", c."label", c."tipo", c."obrigatorio", c."ordem", c."ativo", c."opcoes", c."config", c."origem_legado" FROM "formulario_campos" c WHERE c."origem_legado" LIKE 'checklist%' ORDER BY c."id"`),
+    vinculos: await prisma.$queryRawUnsafe(`SELECT v."id", v."empresa_id", v."formulario_id", v."alvo", v."tipo_os_id", v."tipo_equipamento_id", v."obrigatorio_concluir", v."obrigatorio_impedir" FROM "formulario_vinculos" v JOIN "formulario_templates" f ON f."id" = v."formulario_id" WHERE f."origem_legado" LIKE 'checklist%' ORDER BY v."id"`),
+    preenchimentos: await prisma.$queryRawUnsafe(`SELECT "id", "empresa_id", "formulario_id", "atividade_id", "equipamento_id", "veiculo_id", "preenchido_por_id", "concluido_em", "origem_legado" FROM "formulario_preenchimentos" WHERE "origem_legado" LIKE 'checklist%' ORDER BY "id"`),
+    respostas: await prisma.$queryRawUnsafe(`SELECT "id", "preenchimento_id", "campo_id", "valor", "valor_numero"::text, "arquivos", "observacao", "fora_da_faixa", "unidade", "faixa_min"::text, "faixa_max"::text, "texto_pergunta", "respondido_por_id", "respondido_em", "origem_legado" FROM "formulario_respostas" WHERE "origem_legado" LIKE 'checklist%' ORDER BY "id"`),
+  });
   const TOTAL = { formularios: 4, perguntas: 8, vinculos: 5, preenchimentos: 4, respostas: 8 };
 
   it("sem a cópia, o código lê as tabelas de hoje", async () => {
@@ -123,6 +153,14 @@ describe.skipIf(!URL_PG)("Formulários: SQL de cópia do legado (PostgreSQL real
     const lidos = await formulariosLidosDaOs("os1", "e1");
     expect(lidos.map((f) => [f.nome, f.equipamentoId, f.campos.map((c) => [c.rotulo, c.valor, c.ref])])).toEqual([
       ["Laudo", null, [["Corrente", "12 A", "ra:ar1"]]], ["Laudo", "eq1", [["Corrente", "10 A", "re:rfe1"]]],
+    ]);
+    leituraAntes = await lerChecklists();
+    expect(leituraAntes.itens.map((i: any) => i.id)).toEqual(["g1", "g2", "g3"]);
+    expect(leituraAntes.respostas.map((r: any) => [r.id, r.status, r.valor, r.observacao])).toEqual([
+      ["r1", "ATENCAO", null, "Sujo"], ["r2", null, "150", null], ["r3", null, null, "Sem ruído"],
+    ]);
+    expect(leituraAntes.veiculoRespostas[0][1].map((i: any) => [i.id, i.valor, i.alerta, i.foto])).toEqual([
+      ["cip1", "Baixo", true, null], ["cip2", "OK", false, null], ["cip3", null, false, "/painel.jpg"],
     ]);
   });
 
@@ -174,9 +212,10 @@ describe.skipIf(!URL_PG)("Formulários: SQL de cópia do legado (PostgreSQL real
     const p = await prisma.formularioPreenchimento.findFirst({ where: { atividadeId: "a1", equipamentoId: "eq1" }, include: { respostas: { include: { campo: true } } } });
     const por = Object.fromEntries(p.respostas.map((r: any) => [r.campo.label, r]));
     expect(por["Filtro limpo"]).toMatchObject({ valor: "ATENCAO", observacao: "Sujo", textoPergunta: "Filtro limpo?", respondidoPorId: "u1", arquivos: [{ fotoAtendimentoId: "foto1" }] });
-    expect(por["Pressão de sucção"]).toMatchObject({ valor: "150", foraDaFaixa: true, textoPergunta: "Pressão de sucção [faixa 100 a 140 psi]" });
-    expect(Number(por["Pressão de sucção"].valorNumero)).toBe(150);
-    expect(por["Relato"]).toMatchObject({ valor: "Sem ruído", observacao: null });
+    expect(por["Pressão de sucção"]).toMatchObject({ valor: "150", foraDaFaixa: true, textoPergunta: "Pressão de sucção", unidade: "psi" });
+    expect([por["Pressão de sucção"].valorNumero, por["Pressão de sucção"].faixaMin, por["Pressão de sucção"].faixaMax].map(Number)).toEqual([150, 100, 140]);
+    expect(por["Relato"]).toMatchObject({ valor: null, observacao: "Sem ruído" });
+    expect(geral.campos[2].config).toMatchObject({ formatoResposta: "TEXTO_LONGO", tipoResposta: "OK_ATENCAO_NA", tipoEquipamentoId: "te1" });
     expect(p.preenchidoPorId).toBe("u1");
   });
 
@@ -192,7 +231,8 @@ describe.skipIf(!URL_PG)("Formulários: SQL de cópia do legado (PostgreSQL real
     const pv = await prisma.formularioPreenchimento.findFirst({ where: { veiculoId: "v1" }, include: { respostas: { include: { campo: true } } } });
     expect(pv.concluidoEm).not.toBeNull();
     const r = Object.fromEntries(pv.respostas.map((x: any) => [x.campo.label, x]));
-    expect(r["Óleo"]).toMatchObject({ valor: "Baixo", observacao: "Alerta" });
+    expect(r["Óleo"]).toMatchObject({ valor: "Baixo", foraDaFaixa: true, observacao: null });
+    expect(veic.campos[0].config).toEqual({ categoria: "Motor", tipoItem: "NIVEL", opcoesOriginais: ["Bom", "Baixo"] });
     expect(r["Foto do painel"].arquivos).toEqual([{ url: "/painel.jpg" }]);
   });
 
@@ -255,6 +295,73 @@ describe.skipIf(!URL_PG)("Formulários: SQL de cópia do legado (PostgreSQL real
     await m.espelharRespostasDaAtividade(prisma, "e1", "a1");
     expect(await m.respostasEquipamentoDaAtividade("e1", "a1")).toEqual([{ equipamentoId: "eq1", formularioId: "f1", campoId: "fc1", resposta: "11 A", arquivoUrl: null }]);
     expect(await prisma.formularioResposta.count({ where: { origemLegado: "formulario_atividade_resposta:ar1" } })).toBe(1);
+  });
+
+  it("com a cópia, os checklists de equipamento e de veículo são lidos do modelo novo, iguais aos de hoje", async () => {
+    const m = await import("@/lib/formularios/modelo-novo");
+    expect(await m.modeloNovoAtivo("e1")).toBe(true);
+    const depois = await lerChecklists();
+    expect(depois).toEqual(leituraAntes);
+    // de onde veio: o modelo novo (mudar a linha de hoje sem espelhar não muda a leitura)
+    await prisma.checklistResposta.update({ where: { id: "r3" }, data: { observacao: "mudou só na tabela de hoje" } });
+    const lida = (await (await import("@/lib/formularios/checklist-novo")).respostasDoChecklist("e1", { atividadeId: "a1" })).find((r) => r.id === "r3");
+    expect(lida?.observacao).toBe("Sem ruído");
+    await prisma.checklistResposta.update({ where: { id: "r3" }, data: { observacao: "Sem ruído" } });
+  });
+
+  it("com a cópia, cada gravação de checklist é espelhada; o espelho é igual a uma cópia nova", async () => {
+    const c = await import("@/lib/formularios/checklist-novo");
+    const v = await import("@/lib/formularios/veiculo-novo");
+    // resposta alterada, áudio gravado e foto nova (como o app faz: grava na tabela de hoje e espelha)
+    await prisma.checklistResposta.update({ where: { id: "r1" }, data: { status: "OK", observacao: null, audioUrl: "/a.webm" } });
+    await prisma.fotoAtendimento.create({ data: { id: "foto2", empresaId: "e1", atividadeId: "a1", equipamentoId: "eq1", itemId: "g1", url: "/y.jpg" } });
+    await c.espelharChecklistDaAtividade(prisma, "e1", "a1");
+    const r1 = (await c.respostasDoChecklist("e1", { atividadeId: "a1", comAudio: true })).find((r) => r.id === "r1")!;
+    expect([r1.status, r1.observacao, r1.audioUrl]).toEqual(["OK", null, "/a.webm"]);
+    expect(await c.respostasComAudio("e1", ["a1"])).toEqual(["r1"]);
+    // item novo, item editado e item retirado do checklist (a resposta antiga continua com o texto de quando respondeu)
+    await prisma.checklistTipoItem.create({ data: { id: "g4", empresaId: "e1", tipoEquipamentoId: "te1", texto: "Dreno", ordem: 4 } });
+    await prisma.checklistTipoItem.update({ where: { id: "g1" }, data: { texto: "Filtro limpo e seco" } });
+    await prisma.checklistTipoItem.update({ where: { id: "g3" }, data: { ativo: false } });
+    await c.espelharChecklistDoTipo(prisma, "e1", "te1");
+    expect((await c.itensDoChecklist("e1", MAPA())).map((i) => [i.id, i.texto])).toEqual([["g1", "Filtro limpo e seco"], ["g2", "Pressão de sucção"], ["g4", "Dreno"]]);
+    expect((await c.respostasDoChecklist("e1", { atividadeId: "a1" })).find((r) => r.id === "r1")!.textoItem).toBe("Filtro limpo?");
+    // o tipo de OS deixa de usar o checklist geral: o vínculo sai
+    await prisma.tipoOs.update({ where: { id: "toPrev" }, data: { checklistGeral: false } });
+    await c.espelharChecklistDaEmpresa(prisma, "e1");
+    expect(await prisma.formularioVinculo.count({ where: { formulario: { origemLegado: "checklist_geral:te1" } } })).toBe(0);
+    await prisma.tipoOs.update({ where: { id: "toPrev" }, data: { checklistGeral: true } });
+    await c.espelharChecklistDaEmpresa(prisma, "e1");
+    // veículo: resposta corrigida; item novo no modelo; checklist inativado sai do modelo novo e é lido da tabela de hoje
+    await prisma.checklistItemPreenchido.update({ where: { id: "cip1" }, data: { valor: "Bom", alerta: false } });
+    await c.espelharVeiculoPreenchido(prisma, "e1", "cp1");
+    expect((await v.itensDosChecklistsVeiculo("e1", ["cp1"])).get("cp1")!.map((i) => [i.valor, i.alerta])[0]).toEqual(["Bom", false]);
+    await prisma.checklistItemTemplate.create({ data: { id: "ci4", templateId: "ct1", categoria: "Geral", descricao: "Extintor", tipo: "OK_NOK", ordem: 4 } });
+    await c.espelharVeiculoModelo(prisma, "e1", "ct1");
+    expect((await v.itensDoModeloVeiculo("e1", "ct1")).map((i) => i.id)).toEqual(["ci1", "ci2", "ci3", "ci4"]);
+    await prisma.checklistPreenchido.update({ where: { id: "cp1" }, data: { inativadoEm: new Date() } });
+    await c.espelharVeiculoPreenchido(prisma, "e1", "cp1");
+    expect(await prisma.formularioPreenchimento.count({ where: { veiculoId: "v1" } })).toBe(0);
+    expect((await v.itensDosChecklistsVeiculo("e1", ["cp1"])).get("cp1")!.map((i) => i.id)).toEqual(["cip1", "cip2", "cip3"]);
+    await prisma.checklistPreenchido.update({ where: { id: "cp1" }, data: { inativadoEm: null } });
+    await c.espelharVeiculoPreenchido(prisma, "e1", "cp1");
+    // a outra empresa não é tocada por nenhum espelho da e1
+    expect(await prisma.formularioTemplate.findMany({ where: { empresaId: "e2" }, select: { origemLegado: true } })).toEqual([{ origemLegado: "checklist_geral:te2" }]);
+    // invariante: o que os espelhos deixaram é exatamente o que uma cópia nova grava
+    const espelhado = await linhasCopiadas();
+    const vinculosForm = await prisma.formularioVinculo.findMany({ where: { formulario: { origemLegado: null } } });
+    desfazer();
+    aplicar();
+    expect(await linhasCopiadas()).toEqual(espelhado);
+    expect((await prisma.formularioVinculo.findMany({ where: { formulario: { origemLegado: null } } })).map((x: any) => x.id).sort()).toEqual(vinculosForm.map((x: any) => x.id).sort());
+    // e a leitura dos dois caminhos continua igual (sem a cópia de novo, pelas tabelas de hoje)
+    const comCopia = await lerChecklists();
+    desfazer();
+    expect(await lerChecklists()).toEqual(comCopia);
+    aplicar();
+    const [, faltando, , entreEmpresas] = consultas("3-depois.sql");
+    expect(faltando).toEqual([]);
+    expect(entreEmpresas).toEqual(["0|0|0|0"]);
   });
 
   it("relatório: Privado e Interno ficam fora", async () => {
