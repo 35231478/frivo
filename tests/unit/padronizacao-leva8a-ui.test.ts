@@ -102,7 +102,8 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
   it("conta já paga: nem com permissão aparece pagar ou editar", async () => {
     await montar(permissoesTotais(), { conta: { ...CONTA, status: "PAGO_TOTAL", valorPago: 1000, saldoRestante: 0 } });
     // paga: o estorno é de quem pode mexer (D10), e repetir o lançamento continua valendo
-    expect(await maisAcoes()).toEqual(["detalhes", "historico", "estornar", "tornar-recorrente"]);
+    // e o recibo do pagamento (prova 22/12)
+    expect(await maisAcoes()).toEqual(["detalhes", "historico", "recibo", "estornar", "tornar-recorrente"]);
   });
 });
 

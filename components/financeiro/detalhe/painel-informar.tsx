@@ -153,7 +153,7 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
         </>
       )}>
       <Bloco titulo={R.secao} dados={{ "data-bloco": "informar" }}>
-        <p className="text-sm text-ink-muted -mt-1">Você pode fazer o {R.movimento} total ou parcial do saldo da parcela. O valor restante ficará em aberto.</p>
+        <p className="text-sm text-ink-muted -mt-1">O {R.movimento} pode ser total ou parcial do saldo da parcela. O valor restante fica em aberto.</p>
         {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-informar>{erro}</p>}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-3">
           <FormField label="Valor da parcela">
