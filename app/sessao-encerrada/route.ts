@@ -24,7 +24,8 @@ export async function GET(req: NextRequest) {
   if (voltarPara) destino.searchParams.set("callbackUrl", voltarPara);
   const lido = await lerTokenDoPedido(req);
   const motivo = await motivoDoToken(lido?.token ?? null);
-  if (motivo === "outro-aparelho") destino.searchParams.set("motivo", "outro-aparelho");
+  // A mensagem do login: o outro aparelho do app de campo, ou o perfil que passou a exigir a verificação em duas etapas
+  if (motivo === "outro-aparelho" || motivo === "dois-fatores") destino.searchParams.set("motivo", motivo);
   // O perfil passou a ser somente leitura (o Contador) depois do login: entrar de novo traz o acesso novo
   if (motivo === "somente-leitura") destino.searchParams.set("motivo", "acesso-mudou");
   const res = NextResponse.redirect(destino);

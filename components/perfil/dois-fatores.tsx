@@ -17,8 +17,11 @@ import { Dica } from "@/components/ui/dica";
  *
  * Ativar: a senha → o QR code (ou a chave para digitar) → o 1º código do aplicativo → os códigos de recuperação, que
  * aparecem uma vez só. Desativar e gerar códigos novos pedem a senha.
+ *
+ * Com o 2FA exigido pelo perfil de acesso (lib/acesso/dois-fatores-obrigatorio) não há "Desativar". Na tela de ativação
+ * obrigatória (/ativar-dois-fatores), `aoConcluir` leva a pessoa ao sistema depois de guardar os códigos.
  */
-interface Estado { ativo: boolean; ativadoEm: string | null; codigosRestantes: number }
+interface Estado { ativo: boolean; ativadoEm: string | null; codigosRestantes: number; exigido?: boolean }
 
 type Etapa =
   | { tipo: "senha"; acao: "iniciar" | "desativar" | "codigos" }
@@ -39,7 +42,7 @@ async function postar(corpo: Record<string, string>) {
   return { ok: r.ok, dados: await r.json().catch(() => ({})) };
 }
 
-export function DoisFatores() {
+export function DoisFatores({ aoConcluir }: { aoConcluir?: () => void } = {}) {
   const [estado, setEstado] = useState<Estado | null>(null);
   const [falhaAoCarregar, setFalhaAoCarregar] = useState(false);
   const [etapa, setEtapa] = useState<Etapa | null>(null);
@@ -131,6 +134,7 @@ export function DoisFatores() {
             {estado.ativo ? (
               <>
                 <p className="text-ink font-medium">Ligada desde {formatarData(estado.ativadoEm!)}.</p>
+                {estado.exigido && <p className="text-xs text-ink-muted mt-0.5" data-2fa-exigida>Exigida pelo seu perfil de acesso.</p>}
                 <p className="text-xs text-ink-muted mt-0.5" data-codigos-restantes>
                   {estado.codigosRestantes === 0
                     ? "Nenhum código de recuperação sobrando: gere códigos novos."
@@ -149,7 +153,7 @@ export function DoisFatores() {
           {estado.ativo ? (
             <>
               <Button type="button" variant="outline" onClick={() => abrir("codigos")} data-novos-codigos>Gerar novos códigos</Button>
-              <Button type="button" variant="outline" onClick={() => abrir("desativar")} data-desativar-2fa>Desativar</Button>
+              {!estado.exigido && <Button type="button" variant="outline" onClick={() => abrir("desativar")} data-desativar-2fa>Desativar</Button>}
             </>
           ) : (
             <Button type="button" variant="primary" onClick={() => abrir("iniciar")} data-ativar-2fa>Ativar</Button>
@@ -157,7 +161,7 @@ export function DoisFatores() {
         </div>
       </div>
 
-      <Modal aberto={!!etapa} onFechar={etapa?.tipo === "codigos" ? () => setEtapa(null) : fechar} titulo={tituloModal} tamanho="md">
+      <Modal aberto={!!etapa} onFechar={etapa?.tipo === "codigos" ? () => { setEtapa(null); aoConcluir?.(); } : fechar} titulo={tituloModal} tamanho="md">
         <ErrosDoFormulario valor={erros}>
           {etapa?.tipo === "senha" && (
             <form ref={erros.ref} noValidate onSubmit={(e) => { e.preventDefault(); void enviarSenha(etapa.acao); }} className="space-y-4" data-etapa-2fa="senha">
@@ -219,7 +223,7 @@ export function DoisFatores() {
               <div className="flex flex-wrap justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => void copiar(etapa.codigos)}><Copy className="w-4 h-4" aria-hidden /> Copiar</Button>
                 <Button type="button" variant="outline" onClick={() => baixar(etapa.codigos)}><Download className="w-4 h-4" aria-hidden /> Baixar</Button>
-                <Button type="button" variant="primary" onClick={() => setEtapa(null)} data-guardei>Pronto, guardei</Button>
+                <Button type="button" variant="primary" onClick={() => { setEtapa(null); aoConcluir?.(); }} data-guardei>Pronto, guardei</Button>
               </div>
             </div>
           )}
