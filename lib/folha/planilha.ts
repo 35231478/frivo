@@ -151,11 +151,12 @@ export function lerXlsx(buf: Buffer): Tabela {
   const compartilhadas = [...(texto("xl/sharedStrings.xml") ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textoDe(m[1]));
 
   const tabela: Tabela = [];
-  for (const r of sheet.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
+  // A linha vazia que o Excel guarda por causa da formatação vem sem fechamento (<row r="5"/>)
+  for (const r of sheet.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     const numLinha = Number(/\br="(\d+)"/.exec(r[1])?.[1] ?? tabela.length + 1) - 1;
     const linha: Celula[] = [];
     let col = 0;
-    for (const c of r[2].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+    for (const c of (r[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const attrs = c[1], corpo = c[2] ?? "";
       const ref = /\br="([A-Z]+\d+)"/.exec(attrs)?.[1];
       if (ref) col = colunaIndice(ref);
@@ -186,8 +187,9 @@ export function lerPlanilha(buf: Buffer, nome = "", maxBytes = MAX_BYTES_PLANILH
   if (/\.(xlsx|xls|ods|pdf)$/i.test(nome)) throw new ErroPlanilha("Arquivo inválido: não parece um .xlsx. Baixe o modelo e preencha nele.");
   const texto = buf.toString("utf8");
   if (texto.includes("\u0000")) throw new ErroPlanilha("Arquivo inválido. Envie CSV ou Excel (.xlsx).");
-  // Excel brasileiro às vezes salva CSV em Latin-1: caracteres inválidos em UTF-8 → tenta latin1
-  return lerCsv(texto.includes("�") ? buf.toString("latin1") : texto);
+  // O "CSV (separado por ponto e vírgula)" do Excel brasileiro sai em Windows-1252: inválido em UTF-8 → lê assim (o
+  // latin1 do Node perderia o travessão, as aspas curvas e o €)
+  return lerCsv(texto.includes("�") ? new TextDecoder("windows-1252").decode(buf) : texto);
 }
 
 // ───────────────────────── Modelo ─────────────────────────
