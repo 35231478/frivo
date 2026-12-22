@@ -27,7 +27,7 @@ import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo"
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { InputData } from "@/components/ui/input-data";
 import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Layers, Printer, Receipt, RefreshCw, X } from "lucide-react";
 import { URL_IMPORTAR_RECEITAS } from "@/lib/importacao/receitas";
@@ -492,7 +492,7 @@ function ContasReceberCorpo({
                 { id: "centro", titulo: "Centro de custo", largura: 160, oculta: true, classe: "truncate" },
                 { id: "competencia", titulo: "Competência", largura: 108, oculta: true, ordenar: "competencia" },
                 { id: "previsao", titulo: "Previsão", largura: 104, oculta: true, ordenar: "previsao", dica: "Previsão de recebimento: a data em que o cliente disse que paga." },
-                { id: "acoes", titulo: "Ações", fixa: true, largura: 40, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
+                { id: "acoes", titulo: "Ações", fixa: true, largura: 96, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
               ]}
               linhas={comStatus.map(({ c, sv }) => {
                 const origem = origemComLink(c);
@@ -537,7 +537,7 @@ function ContasReceberCorpo({
                     centro: <span className="text-ink" data-centro>{centroDaConta(c, centroPorId)}</span>,
                     competencia: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-competencia>{c.dataCompetencia ? formatarData(c.dataCompetencia) : "—"}</span>,
                     previsao: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-previsao>{c.previsaoRecebimento ? formatarData(c.previsaoRecebimento) : "—"}</span>,
-                    acoes: acoes(c),
+                    acoes: <AcoesComBotao>{acoes(c)}</AcoesComBotao>,
                   },
                 };
               })}

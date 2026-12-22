@@ -88,7 +88,9 @@ describe("F5: marcar e o lote do extrato", () => {
     await montar();
     expect($('[data-selecao-linha="si-inter"]')).toBeNull();
     expect($('[data-selecao-linha="ar-c1"]')).toBeTruthy();
-    expect($("[data-barra-selecao]")).toBeNull();
+    // Auditoria CA (22/12): a barra fica no topo da tabela, sempre à vista, com as Ações em lote apagadas
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registros selecionados");
+    expect(($("[data-barra-selecao] [data-acoes-lote]") as HTMLButtonElement).disabled).toBe(true);
     await clicar($('[data-selecao-pagina]'));
     expect(txt($("[data-barra-contagem]"))).toBe("2 registros selecionados");
     await clicar($("[data-acoes-lote]"));

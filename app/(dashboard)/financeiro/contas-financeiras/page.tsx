@@ -24,7 +24,7 @@ export default async function ContasFinanceirasPage() {
   const agora = new Date();
   const d = await contasFinanceirasDaEmpresa(u.empresaId, agora);
   return (
-    <div className="max-w-6xl mx-auto space-y-4">
+    <div className="space-y-4">
       <ContasFinanceirasView
         contas={d.contas} emBranco={d.emBranco} total={d.total} hoje={hojeBR(agora)}
         podeEditar={!u.somenteLeitura && (p("financeiro", "fluxoCaixa") || p("configuracoes", "gerenciar"))}
