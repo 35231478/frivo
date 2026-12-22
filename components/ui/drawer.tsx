@@ -138,7 +138,9 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
         aria-modal="true"
         aria-labelledby={idTitulo}
         className={cn(
-          "absolute right-0 top-0 h-full bg-white border-l border-surface-border shadow-elevated flex flex-col transition-transform duration-300 ease-out outline-none",
+          // App instalado no iPhone (barra do relógio translúcida): o título e o X não ficam sob o relógio, nem o rodapé
+          // ("Ver a lista", "Salvar") sob a barra de início. No computador as duas áreas valem 0.
+          "absolute right-0 top-0 h-full bg-white border-l border-surface-border shadow-elevated flex flex-col transition-transform duration-300 ease-out outline-none pt-[var(--area-segura-topo)] pb-[var(--area-segura-baixo)]",
           largura ?? "w-full sm:w-[52vw] sm:min-w-[460px] sm:max-w-[780px]",
           entrando ? "translate-x-0" : "translate-x-full",
         )}
