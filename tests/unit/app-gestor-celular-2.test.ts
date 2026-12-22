@@ -43,3 +43,32 @@ describe("chips de quem executa (nova OS, gerar OS, editar atividade) no celular
     expect(c).toMatch(/<ul className="flex flex-wrap gap-1\.5 max-lg:gap-y-3" data-tecnicos-escolhidos>/);
   });
 });
+
+describe("ficha da OS e do orçamento no iPhone instalado", () => {
+  it("OS: o painel soma a área segura no topo (o cabeçalho preso desconta só a margem) e no fim", () => {
+    const c = ler("components/os/ficha/painel-os.tsx");
+    expect(c).toMatch(/className="[^"]*p-4 sm:p-6 pt-\[calc\(1rem\+var\(--area-segura-topo\)\)\] sm:pt-\[calc\(1\.5rem\+var\(--area-segura-topo\)\)\] pb-\[calc\(1rem\+var\(--area-segura-baixo\)\)\] sm:pb-\[calc\(1\.5rem\+var\(--area-segura-baixo\)\)\][^"]*print:!p-0[^"]*"\s+data-painel-os-conteudo/);
+  });
+  it("orçamento: o topo branco desce abaixo do relógio e o conteúdo termina acima da barra de início", () => {
+    const c = ler("components/orcamento/painel-orcamento.tsx");
+    expect(c).toMatch(/<header className="shrink-0 flex items-center gap-3 px-4 sm:px-6 py-3 pt-\[calc\(0\.75rem\+var\(--area-segura-topo\)\)\] bg-white border-b border-surface-border" data-topo-orcamento>/);
+    expect(c).toMatch(/className="flex-1 overflow-y-auto overscroll-contain p-6 pb-\[calc\(1\.5rem\+var\(--area-segura-baixo\)\)\]" data-conteudo-orcamento/);
+  });
+});
+
+describe("camadas de tela cheia e folhas que sobem, no iPhone instalado", () => {
+  it("foto ampliada: Baixar e Fechar abaixo do relógio; a legenda acima da barra de início", () => {
+    const c = ler("components/ui/lightbox.tsx");
+    expect(c).toMatch(/"fixed inset-0 flex flex-col bg-ink\/95 pt-\[var\(--area-segura-topo\)\] pb-\[var\(--area-segura-baixo\)\]"/);
+  });
+  it("ações em massa: a folha que sobe no celular termina acima da barra de início (no sm+, janela no meio)", () => {
+    const c = ler("components/acoes-massa/barra.tsx");
+    expect(c).toMatch(/"relative bg-white w-full rounded-t-card sm:rounded-card border border-surface-border shadow-elevated max-h-\[92vh\] overflow-y-auto pb-\[var\(--area-segura-baixo\)\] sm:pb-0"/);
+  });
+  it("solicitações da agenda: fim acima da barra de início; tela cheia (aceitando) abaixo do relógio; X com 44 px", () => {
+    const c = ler("components/calendario/solicitacoes-gaveta.tsx");
+    expect(c).toMatch(/"fixed z-50 bg-white flex flex-col shadow-2xl pb-\[var\(--area-segura-baixo\)\]"/);
+    expect(c).toMatch(/aceitando \? "inset-0 h-\[100dvh\] rounded-none pt-\[var\(--area-segura-topo\)\]"/);
+    expect(c).toMatch(/title="Fechar solicitações" className="p-1\.5 rounded-lg text-ink-muted hover:bg-surface-alt max-md:min-w-11 max-md:min-h-11 max-md:inline-flex max-md:items-center max-md:justify-center"/);
+  });
+});
