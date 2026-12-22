@@ -74,7 +74,9 @@ describe("Passo 2: os dados de cada tipo", () => {
     expect(limparParaTipo("CORRENTE", corrente)).toMatchObject({ codigoBanco: "077", agencia: "1", conta: "2", modalidade: "PJ", padrao: true, cartaoFinal: null, diaFechamento: null });
     const caixinha = limparParaTipo("CAIXINHA", corrente);
     expect(caixinha).toMatchObject({ codigoBanco: null, banco: null, agencia: null, conta: null, modalidade: null, cartaoFinal: null });
-    expect("padrao" in caixinha).toBe(false);
+    // Caçada FI4-3: fora da conta corrente o padrão grava "não" (a corrente padrão trocada para cartão deixa de ser padrão)
+    expect(caixinha.padrao).toBe(false);
+    expect(limparParaTipo("CARTAO_CREDITO", corrente).padrao).toBe(false);
     expect(limparParaTipo("INVESTIMENTO", corrente)).toMatchObject({ codigoBanco: "077", agencia: null, conta: null });
     expect(CAMPOS_DO_TIPO.CARTAO_CREDITO).toContain("codigoBanco");
   });

@@ -451,10 +451,16 @@ export function linhaPassa(l: LinhaExtrato, f: FiltrosExtrato): boolean {
   return true;
 }
 
-/** As escolhidas da URL (`contas=id1,id2,branco`); sem o parâmetro, as contas ativas e o "(Em branco)" */
+/**
+ * As escolhidas da URL (`contas=id1,id2,branco`); sem o parâmetro, as contas ativas e o "(Em branco)". Caçada FI4-4: UMA
+ * conta pedida sozinha vale mesmo inativa: é o Exportar e o Imprimir da aba Movimentações do detalhe da conta, que mostra
+ * o histórico dela (a tela usa `contaTravada`; antes o arquivo saía vazio, com totais 0,00, e a tela com as linhas)
+ */
 export function contasEscolhidas(param: string | undefined, contas: Pick<ContaDoExtrato, "id" | "ativo">[]): Set<string> {
   const ativas = contas.filter((c) => c.ativo).map((c) => c.id);
   if (!param?.trim()) return new Set([...ativas, CONTA_EM_BRANCO]);
+  const so = param.trim();
+  if (contas.some((c) => c.id === so && !c.ativo)) return new Set([so]);
   const validas = new Set([...ativas, CONTA_EM_BRANCO]);
   return new Set(param.split(",").map((s) => s.trim()).filter((s) => validas.has(s)));
 }
