@@ -24,10 +24,11 @@ import { MODELOS_FORMULARIO, type ModeloFormulario } from "@/lib/formularios/mod
 import { duplicarPergunta, ehEscolha, erroSemPerguntas, opcoesDaEscolha, problemaDaCondicao, problemaDaPergunta } from "@/lib/formularios/perguntas";
 import { pontosParaGravar } from "@/lib/os/ficha/formularios-field";
 import { FormularioHistorico, FormularioVinculos } from "@/components/config/formularios/vinculos-historico";
+import { MAX_BYTES_MODELO, MSG_MODELO_GRANDE, lerArquivoDeModelo, modeloParaArquivo, nomeDoArquivo } from "@/lib/formularios/exportacao";
 import { PERIODOS_DATA, dentroDoPeriodo, type PeriodoData } from "@/lib/formularios/filtros";
 import {
   Plus, Pencil, Check, Copy, FilePlus2,
-  ListChecks, Link2, History,
+  ListChecks, Link2, History, Upload, FileDown, FileSpreadsheet,
 } from "lucide-react";
 
 const AJUDA = "Perguntas que o técnico responde no celular, por equipamento. Os tipos de equipamento e de OS que pedem cada formulário ficam na aba Vínculos. Arquivar tira o formulário das próximas OS; as respostas já dadas continuam no histórico.";
@@ -64,6 +65,15 @@ interface Formulario {
 type DadosGerais = { nome: string; descricao: string; visibilidade: Visibilidade; avaliado: boolean };
 const GERAIS_VAZIO: DadosGerais = { nome: "", descricao: "", visibilidade: "PUBLICO", avaliado: false };
 const geraisDe = (f: Formulario): DadosGerais => ({ nome: f.nome, descricao: f.descricao ?? "", visibilidade: f.visibilidade ?? "PUBLICO", avaliado: !!f.avaliado });
+
+/** Baixa um arquivo gerado na tela */
+function baixar(blob: Blob, nome: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, "pt-BR");
 
@@ -105,6 +115,7 @@ export function TelaFormularios() {
   /** Novo formulário: primeiro escolhe por onde começar (em branco ou um modelo pronto) */
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const [exportandoExcel, setExportandoExcel] = useState(false);
   const [erro, setErro] = useState("");
   const [busca, setBusca] = useState("");
   const [aba, setAba] = useState<AbaAtivosInativos>("ativos");
@@ -162,6 +173,38 @@ export function TelaFormularios() {
     setEscolhendoModelo(false);
     setAbaForm("campos");
     setErro("");
+  }
+
+  /** Exportar modelo: o formulário gravado num arquivo .json (definições gerais e perguntas) */
+  function exportarModelo(f: Formulario) {
+    const blob = new Blob([JSON.stringify(modeloParaArquivo(f), null, 2)], { type: "application/json" });
+    baixar(blob, nomeDoArquivo(f.nome, "json"));
+  }
+
+  async function exportarExcel(f: Formulario) {
+    setExportandoExcel(true);
+    const r = await fetch(`/api/formularios/${f.id}/excel`).catch(() => null);
+    setExportandoExcel(false);
+    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível exportar.") : "Erro de conexão. Tente de novo.", "erro"); return; }
+    baixar(await r.blob(), nomeDoArquivo(f.nome, "xlsx"));
+  }
+
+  async function importar(e: React.ChangeEvent<HTMLInputElement>) {
+    const arq = e.target.files?.[0];
+    e.target.value = ""; // o mesmo arquivo pode ser escolhido de novo
+    if (!arq) return;
+    if (arq.size > MAX_BYTES_MODELO) { toast(MSG_MODELO_GRANDE, "erro"); return; }
+    const lido = lerArquivoDeModelo(await arq.text());
+    if (!lido.ok) { toast(lido.erro, "erro"); return; }
+    const m = lido.formulario;
+    setForm({ nome: m.nome, descricao: m.descricao ?? "", visibilidade: m.visibilidade, avaliado: m.avaliado });
+    setCampos(copiarPerguntas(m.campos));
+    setCarga((n) => n + 1);
+    setEditando("novo");
+    setEscolhendoModelo(false);
+    setAbaForm("campos");
+    setErro("");
+    toast("Modelo importado. Revise e salve.");
   }
 
   async function salvar() {
@@ -283,9 +326,16 @@ export function TelaFormularios() {
           </div>
           <Dica texto={AJUDA} rotulo="Formulários" />
           {podeGerenciar && (
-            <Button type="button" onClick={abrirNovo} className="ml-auto shrink-0" data-novo-formulario>
-              <Plus className="w-4 h-4" aria-hidden /> Novo formulário
-            </Button>
+            <div className="ml-auto flex items-center gap-2 shrink-0">
+              {/* Importar (Field): o arquivo de "Exportar modelo" abre um formulário novo já preenchido; nada grava sem Salvar */}
+              <label className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-surface-border bg-white text-sm font-medium text-ink hover:bg-surface-alt cursor-pointer focus-within:ring-2 focus-within:ring-acento/40" data-importar-formulario>
+                <Upload className="w-4 h-4" aria-hidden /> Importar
+                <input type="file" accept=".json,application/json" className="sr-only" onChange={importar} data-arquivo-modelo />
+              </label>
+              <Button type="button" onClick={abrirNovo} className="shrink-0" data-novo-formulario>
+                <Plus className="w-4 h-4" aria-hidden /> Novo formulário
+              </Button>
+            </div>
           )}
         </div>
 
@@ -346,14 +396,22 @@ export function TelaFormularios() {
           </span>
         ) : tituloGaveta}
         largura="w-full sm:w-[88vw] lg:w-[80vw] lg:max-w-[1120px]"
-        acoes={aberto && podeGerenciar && !escolhendoModelo ? (
+        acoes={aberto && !escolhendoModelo ? (
           <>
-            {aba !== "inativos" && (
-              <Button type="button" variant="secondary" size="sm" onClick={() => duplicarFormulario(aberto)} data-duplicar-gaveta>
-                <Copy className="w-4 h-4" aria-hidden /> Duplicar
+            <Button type="button" variant="secondary" size="sm" onClick={() => exportarModelo(aberto)} title="Exportar modelo" aria-label="Exportar modelo" data-exportar-modelo>
+              <FileDown className="w-4 h-4" aria-hidden /> <span className="hidden md:inline">Exportar modelo</span>
+            </Button>
+            <Button type="button" variant="secondary" size="sm" loading={exportandoExcel} onClick={() => exportarExcel(aberto)} title="Exportar para Excel" aria-label="Exportar para Excel" data-exportar-excel>
+              <FileSpreadsheet className="w-4 h-4" aria-hidden /> <span className="hidden md:inline">Exportar para Excel</span>
+            </Button>
+            {podeGerenciar && aba !== "inativos" && (
+              <Button type="button" variant="secondary" size="sm" onClick={() => duplicarFormulario(aberto)} title="Duplicar" aria-label="Duplicar" data-duplicar-gaveta>
+                <Copy className="w-4 h-4" aria-hidden /> <span className="hidden md:inline">Duplicar</span>
               </Button>
             )}
-            {botaoArquivar(aberto, "botao")}
+            {/* no celular, só o ícone: o título do formulário continua visível */}
+            {podeGerenciar && <span className="md:hidden">{botaoArquivar(aberto, "icone")}</span>}
+            {podeGerenciar && <span className="hidden md:inline-flex">{botaoArquivar(aberto, "botao")}</span>}
           </>
         ) : undefined}
         abas={editando && editando !== "novo" ? [
