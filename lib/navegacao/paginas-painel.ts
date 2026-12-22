@@ -37,7 +37,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/financeiro/contas-receber/importar", "/financeiro/contas-receber/nova", "/financeiro/custo-pessoal", "/financeiro/custo-pessoal/colaborador",
   "/financeiro/custo-pessoal/colaborador/[id]", "/financeiro/custo-pessoal/encargos", "/financeiro/custo-pessoal/importar",
   "/financeiro/competencia", "/financeiro/competencia/imprimir", "/financeiro/despesas-campo", "/financeiro/extrato", "/financeiro/extrato/imprimir", "/financeiro/faturamento-contratos", "/financeiro/faturar", "/financeiro/faturas", "/financeiro/faturas/[id]", "/financeiro/faturas/[id]/editar", "/financeiro/faturas/nova", "/financeiro/relatorios/margem",
-  "/financeiro/fiscal", "/financeiro/fluxo-caixa", "/financeiro/fluxo-caixa/categorias", "/financeiro/fluxo-caixa/imprimir", "/financeiro/fornecedores", "/financeiro/historico", "/financeiro/relatorios/dre", "/financeiro/relatorios/visao-de-caixa","/financeiro/medicoes",
+  "/financeiro/fiscal", "/financeiro/fluxo-caixa", "/financeiro/fluxo-caixa/categorias", "/financeiro/fluxo-caixa/imprimir", "/financeiro/fornecedores", "/financeiro/historico", "/financeiro/importacoes", "/financeiro/relatorios/dre", "/financeiro/relatorios/visao-de-caixa","/financeiro/medicoes",
   "/financeiro/notas-fiscais", "/financeiro/notas-recebidas", "/financeiro/relatorios", "/financeiro/relatorios/dre-centro-custo", "/financeiro/relatorios/inadimplentes", "/financeiro/relatorios/relacao-contas", "/financeiro/relatorios/retencoes",
   "/frivo-ia", "/instalar", "/leads-site", "/licitacoes", "/linha-do-tempo", "/mapa",
   "/ocorrencias",
