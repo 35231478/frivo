@@ -1,8 +1,9 @@
 /**
  * IMPORTAÇÕES — o SQL de produção da fila rodado de verdade num PostgreSQL, numa transação só, TRÊS vezes, num schema
- * descartável com as tabelas de que ele depende como estão HOJE (só o id): a tabela nova com os CHECK da origem e da
+ * descartável com as tabelas de que ele depende como estão HOJE (só o id): a fila com os CHECK da origem e da
  * situação, o mesmo arquivo uma vez só por empresa, e as chaves estrangeiras (empresa apaga junto; conta e usuário
- * apagados deixam a linha, sem o vínculo). As tabelas que já existiam não mudam.
+ * apagados deixam a linha, sem o vínculo), e a caixa de e-mail de entrada de cada empresa. As tabelas que já existiam
+ * não mudam.
  *   PG_TESTE_URL="postgresql://frivo:frivo@localhost:5432/postgres" npx vitest run tests/unit/sql-importacoes-fila
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -67,11 +68,33 @@ describe.skipIf(!URL)("SQL de produção: a fila de Importações (PostgreSQL re
     expect(sql("SELECT count(*) FROM documentos_importados WHERE id = 'd3'")).toBe("0");
   });
 
+  it("a caixa de e-mail de entrada: uma por empresa, endereço único, remetentes em lista e apaga junto com a empresa", () => {
+    expect(colunas("importacoes_caixas_email").split(",")).toEqual([
+      "empresa_id:text:NO", "endereco:text:NO", "ativa:boolean:NO", "remetentes:ARRAY:NO", "ultima_recusa_em:timestamp without time zone:YES",
+      "ultima_recusa:text:YES", "criado_em:timestamp without time zone:NO", "atualizado_em:timestamp without time zone:NO",
+    ]);
+    sql("INSERT INTO empresas VALUES ('e3'), ('e4')");
+    sql("INSERT INTO importacoes_caixas_email (empresa_id, endereco) VALUES ('e1', 'notas-aaaaaaaaaa')");
+    expect(sql("SELECT ativa || '/' || cardinality(remetentes) FROM importacoes_caixas_email WHERE empresa_id = 'e1'")).toBe("true/0");
+    sql("UPDATE importacoes_caixas_email SET remetentes = ARRAY['ana@contabil.test', '@nuvemconta.test'] WHERE empresa_id = 'e1'");
+    expect(falha("INSERT INTO importacoes_caixas_email (empresa_id, endereco) VALUES ('e3', 'notas-aaaaaaaaaa')")).toMatch(/importacoes_caixas_email_endereco_key/);
+    expect(falha("INSERT INTO importacoes_caixas_email (empresa_id, endereco) VALUES ('e1', 'notas-bbbbbbbbbb')")).toMatch(/importacoes_caixas_email_pkey/);
+    expect(falha("INSERT INTO importacoes_caixas_email (empresa_id, endereco) VALUES ('e9', 'notas-cccccccccc')")).toMatch(/importacoes_caixas_email_empresa_id_fkey/);
+    sql("INSERT INTO importacoes_caixas_email (empresa_id, endereco) VALUES ('e4', 'notas-dddddddddd')");
+    sql("DELETE FROM empresas WHERE id = 'e4'");
+    expect(sql("SELECT string_agg(empresa_id, ',') FROM importacoes_caixas_email")).toBe("e1");
+  });
+
   it("2ª e 3ª rodadas: nada muda (nem os dados gravados depois da 1ª)", () => {
-    const antesDe = [colunas("documentos_importados"), sql("SELECT string_agg(id || '=' || situacao, ',' ORDER BY id) FROM documentos_importados")];
+    const fotos = () => [
+      colunas("documentos_importados"), sql("SELECT string_agg(id || '=' || situacao, ',' ORDER BY id) FROM documentos_importados"),
+      colunas("importacoes_caixas_email"), sql("SELECT string_agg(empresa_id || '=' || endereco || '=' || array_to_string(remetentes, ';'), ',') FROM importacoes_caixas_email"),
+    ];
+    const antesDe = fotos();
     rodar();
     rodar();
-    expect([colunas("documentos_importados"), sql("SELECT string_agg(id || '=' || situacao, ',' ORDER BY id) FROM documentos_importados")]).toEqual(antesDe);
+    expect(fotos()).toEqual(antesDe);
+    expect(sql(`SELECT count(*) FROM pg_indexes WHERE schemaname = '${SCHEMA}' AND tablename = 'importacoes_caixas_email'`)).toBe("2");
     expect(sql(`SELECT count(*) FROM pg_indexes WHERE schemaname = '${SCHEMA}' AND tablename = 'documentos_importados'`)).toBe("4");
   });
 });

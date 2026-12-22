@@ -6,12 +6,13 @@
 -- Lançado (virou conta a pagar) ou Descartado. O mesmo arquivo (mesmo sha256) não entra duas vezes na
 -- mesma empresa.
 --
--- Aditivo e idempotente: só uma tabela nova, com CHECK na origem e na situação. Nenhum UPDATE, nenhum
+-- Aditivo e idempotente: duas tabelas novas (a fila, com CHECK na origem e na situação, e a caixa de e-mail de
+-- entrada de cada empresa). Nenhum UPDATE, nenhum
 -- DELETE e nenhuma coluna nova nas tabelas que já existem. Rodar de novo não muda nada.
 --
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/sql/2027-06-30_importacoes_fila.sql
 --
--- Para desfazer: DROP TABLE "documentos_importados";
+-- Para desfazer: DROP TABLE "importacoes_caixas_email"; DROP TABLE "documentos_importados";
 -- ─────────────────────────────────────────────────────────────────────────────────────────────
 BEGIN;
 
@@ -54,5 +55,23 @@ CREATE TABLE IF NOT EXISTS "documentos_importados" (
 CREATE UNIQUE INDEX IF NOT EXISTS "documentos_importados_empresa_id_sha256_key" ON "documentos_importados" ("empresa_id", "sha256");
 CREATE INDEX IF NOT EXISTS "documentos_importados_empresa_id_situacao_criado_em_idx" ON "documentos_importados" ("empresa_id", "situacao", "criado_em");
 CREATE INDEX IF NOT EXISTS "documentos_importados_conta_pagar_id_idx" ON "documentos_importados" ("conta_pagar_id");
+
+-- A caixa de e-mail de entrada de cada empresa: o endereço (só a parte antes do @; o domínio vem da configuração do
+-- servidor), ligada ou não, os remetentes autorizados (e-mail inteiro ou @dominio) e o último e-mail recusado, para a
+-- tela dizer quem tentou mandar e por que não entrou.
+CREATE TABLE IF NOT EXISTS "importacoes_caixas_email" (
+  "empresa_id"         TEXT         NOT NULL,
+  "endereco"           TEXT         NOT NULL,
+  "ativa"              BOOLEAN      NOT NULL DEFAULT true,
+  "remetentes"         TEXT[]       NOT NULL DEFAULT ARRAY[]::TEXT[],
+  "ultima_recusa_em"   TIMESTAMP(3),
+  "ultima_recusa"      TEXT,
+  "criado_em"          TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "atualizado_em"      TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "importacoes_caixas_email_pkey" PRIMARY KEY ("empresa_id"),
+  CONSTRAINT "importacoes_caixas_email_empresa_id_fkey" FOREIGN KEY ("empresa_id") REFERENCES "empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "importacoes_caixas_email_endereco_key" ON "importacoes_caixas_email" ("endereco");
 
 COMMIT;

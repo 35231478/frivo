@@ -22,6 +22,8 @@ import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { ABAS_FILA, LABEL_ORIGEM_FILA, MAX_ARQUIVOS_POR_ENVIO, agruparPorData, motivoNaoLancar, textoDuplicada, type AbaFila, type OrigemFila } from "@/lib/importacoes/fila";
 import type { DetalheFila, ItemFila, TelaFila } from "@/lib/importacoes/servidor";
+import type { TelaCaixaEmail } from "@/lib/importacoes/email-server";
+import { BotaoCaixaEmail } from "@/components/financeiro/importacoes/caixa-email";
 
 /** O rótulo dos botões do documento: escondido no celular e na coluna estreita (tela larga, documento ao lado do lançamento) */
 const SO_TEXTO_LARGO = "hidden sm:inline xl:hidden 2xl:inline";
@@ -127,7 +129,11 @@ function Soltar({ aba, grande }: { aba: AbaFila; grande?: boolean }) {
 
 /* ───────── A tela ───────── */
 
-export function FilaImportacoes({ tela, podeLancar, abertoNoCelular, ajuda }: { tela: TelaFila; podeLancar: boolean; abertoNoCelular: boolean; ajuda?: ReactNode }) {
+export function FilaImportacoes({ tela, podeLancar, abertoNoCelular, ajuda, caixaEmail }: {
+  tela: TelaFila; podeLancar: boolean; abertoNoCelular: boolean; ajuda?: ReactNode;
+  /** A caixa de e-mail de entrada (só quando o servidor tem o recebimento configurado) */
+  caixaEmail?: TelaCaixaEmail | null;
+}) {
   const router = useRouter();
   const { aba, contagem, itens, selecionado } = tela;
   const [marcados, setMarcados] = useState<string[]>([]);
@@ -163,7 +169,7 @@ export function FilaImportacoes({ tela, podeLancar, abertoNoCelular, ajuda }: { 
 
   return (
     <div className="space-y-4" data-fila-importacoes>
-      <CabecalhoLista titulo="Importações" ajuda={ajuda} total={contagem.pendentes} novo={podeLancar ? <BotaoEnviar aba={aba} /> : null} />
+      <CabecalhoLista titulo="Importações" ajuda={ajuda} total={contagem.pendentes} novo={podeLancar ? <>{caixaEmail?.ligado && <BotaoCaixaEmail inicial={caixaEmail} />}<BotaoEnviar aba={aba} /></> : null} />
       <AbasSituacao rotulo="Situação dos documentos" abas={ABAS_FILA.map((a) => ({ id: a.id, label: a.rotulo }))} valor={aba} onChange={trocarAba} contagem={contagem} />
 
       {!itens.length ? (

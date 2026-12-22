@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { carregarFila } from "@/lib/importacoes/servidor";
+import { telaDaCaixa } from "@/lib/importacoes/email-server";
 import { abaValida } from "@/lib/importacoes/fila";
 import { FilaImportacoes } from "@/components/financeiro/importacoes/fila-importacoes";
 import { Dica } from "@/components/ui/dica";
@@ -23,6 +24,6 @@ export default async function ImportacoesPage({ searchParams }: { searchParams: 
   if (!pode(u.permissoes, "financeiro", "visualizar", u.role)) redirect("/sem-permissao");
   const podeLancar = !u.somenteLeitura && pode(u.permissoes, "financeiro", "fluxoCaixa", u.role);
   const aba = abaValida(sp.aba);
-  const tela = await carregarFila(u.empresaId, { aba, doc: sp.doc ?? null });
-  return <FilaImportacoes tela={tela} podeLancar={podeLancar} abertoNoCelular={!!sp.doc && !!tela.selecionado} ajuda={<Dica texto={AJUDA} rotulo="Importações" lado="direita" />} />;
+  const [tela, caixaEmail] = await Promise.all([carregarFila(u.empresaId, { aba, doc: sp.doc ?? null }), podeLancar ? telaDaCaixa(u.empresaId) : null]);
+  return <FilaImportacoes tela={tela} podeLancar={podeLancar} abertoNoCelular={!!sp.doc && !!tela.selecionado} caixaEmail={caixaEmail} ajuda={<Dica texto={AJUDA} rotulo="Importações" lado="direita" />} />;
 }

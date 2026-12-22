@@ -535,6 +535,7 @@ model Empresa {
   notasCompraDescartes    NotaCompraDescarte[]
   notasRecebidas          NotaRecebida[]
   documentosImportados    DocumentoImportado[]
+  caixaEmailImportacao    CaixaEmailImportacao?
   pushEnvios              PushEnvio[]
   deParasProduto          DeParaProdutoFornecedor[]
   orcamentos              Orcamento[]
@@ -7931,6 +7932,26 @@ model DocumentoImportado {
   @@index([empresaId, situacao, criadoEm])
   @@index([contaPagarId])
   @@map("documentos_importados")
+}
+
+/// IMPORTAÇÕES › e-mail de entrada: a caixa de cada empresa. O endereço é `<endereco>@<RESEND_RECEBIMENTO_DOMINIO>`; só
+/// entra o anexo de um remetente autorizado (e-mail inteiro ou @dominio). SQL: prisma/sql/2027-06-30_importacoes_fila.sql
+model CaixaEmailImportacao {
+  empresaId      String    @id @map("empresa_id")
+  /// A parte antes do @ (sorteada, difícil de adivinhar)
+  endereco       String    @unique
+  ativa          Boolean   @default(true)
+  /// E-mails inteiros (ana@contabil.com.br) ou domínios (@contabil.com.br), em minúsculas
+  remetentes     String[]  @default([])
+  ultimaRecusaEm DateTime? @map("ultima_recusa_em")
+  /// Quem tentou e por quê (ex.: "fulano@x.com: remetente não autorizado")
+  ultimaRecusa   String?   @map("ultima_recusa")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@map("importacoes_caixas_email")
 }
 
 /// Nota RECEBIDA (emitida contra o CNPJ da empresa), trazida pela busca automática do PlugNotas: as NFS-e do

@@ -113,12 +113,13 @@ const MSG_LEITURA: Record<number, string> = {
   504: "A leitura demorou demais.",
 };
 export const MSG_SEM_LEITURA = "Leitura de foto e PDF desligada nesta empresa. Preencha à mão.";
+export const MSG_LER_NA_FILA = "Chegou por e-mail e ainda não foi lido. Use Ler de novo ou preencha à mão.";
 
 /**
  * Lê o documento e grava a leitura (ou o motivo de não ter lido). `comIa` = a empresa tem o módulo Frivo IA: só aí
  * PDF e foto são lidos. Nunca lança erro de leitura: ele fica na linha, e a pessoa preenche à mão.
  */
-export async function lerDocumento(empresaId: string, usuarioId: string, id: string, o: { comIa: boolean }): Promise<{ lido: boolean; erro: string | null }> {
+export async function lerDocumento(empresaId: string, usuarioId: string | null, id: string, o: { comIa: boolean }): Promise<{ lido: boolean; erro: string | null }> {
   const d = await prisma.documentoImportado.findFirst({ where: { id, empresaId }, select: { id: true, conteudo: true, chaveArquivo: true, tipo: true, situacao: true } });
   if (!d) throw new ErroFila("Documento não encontrado.", 404);
   if (d.situacao !== "PENDENTE") return { lido: false, erro: null };
@@ -135,6 +136,8 @@ export async function lerDocumento(empresaId: string, usuarioId: string, id: str
   if (r.ok) return gravar(r.leitura, null);
   if (!r.precisaIa) return gravar(null, r.erro);
   if (!o.comIa) return gravar(null, MSG_SEM_LEITURA);
+  // Chegou sem uma pessoa (e-mail): a foto e o PDF só são lidos quando alguém pede na fila (o uso da leitura é de quem pede)
+  if (!usuarioId) return gravar(null, MSG_LER_NA_FILA);
   if (r.tipo === "imagem" && bytes.length > TAMANHO_MAX_FOTO) return gravar(null, "Foto maior que 5 MB. Preencha à mão.");
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) return gravar(null, "Limite de leituras por hora atingido. Tente mais tarde ou preencha à mão.");
   const ctx = { empresaId, usuarioId, permissoes: {} as Permissoes };
