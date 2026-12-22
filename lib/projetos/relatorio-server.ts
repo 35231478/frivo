@@ -4,6 +4,7 @@
  * medições e o envio por WhatsApp, e-mail ou link, registrado na trilha da obra. NUNCA custos nem margem. As regras
  * puras estão em lib/projetos/relatorio.ts.
  */
+import { documentoDoCliente, empresaDaObra, SELECT_EMPRESA_OBRA } from "@/lib/projetos/cabecalho-documento";
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
@@ -47,7 +48,7 @@ export async function carregarRelatorio(ref: ReferenciaRelatorio, origem: string
     select: {
       id: true, empresaId: true, relatorioFinanceiro: true, relatorioToken: true,
       cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
-      empresa: { select: { nome: true, nomeFantasia: true, cnpj: true, telefone: true, celular: true, email: true, endereco: true, cidade: true, estado: true, logo: true } },
+      empresa: { select: SELECT_EMPRESA_OBRA },
     },
   });
   if (!base) return null;
@@ -115,9 +116,9 @@ export async function carregarRelatorio(ref: ReferenciaRelatorio, origem: string
   const canceladas = vinculos.filter((v) => v.ordemServico!.status === "CANCELADA").length;
   return {
     projetoId: base.id, empresaId: base.empresaId, token: base.relatorioToken, financeiroLigado: base.relatorioFinanceiro,
-    empresa: { nome: e.nomeFantasia || e.nome, cnpj: e.cnpj, telefone: e.telefone ?? e.celular, email: e.email, endereco: [e.endereco, [e.cidade, e.estado].filter(Boolean).join("/")].filter(Boolean).join(" — "), logo: e.logo },
+    empresa: empresaDaObra(e),
     obra: {
-      numero: p.numero, titulo: p.titulo, cliente: base.cliente.nomeFantasia || base.cliente.nome, cpfCnpj: base.cliente.cpfCnpj,
+      numero: p.numero, titulo: p.titulo, cliente: base.cliente.nomeFantasia || base.cliente.nome, cpfCnpj: documentoDoCliente(base.cliente.cpfCnpj),
       local: [p.unidadeNome, p.unidadeEndereco].filter(Boolean).join(" · ") || null, responsavel: p.responsavelNome,
       situacao: labelSituacao(p.situacao), dataInicio: p.dataInicio, dataFim: p.dataFim, dataInicioReal: p.dataInicioReal, dataEntrega: p.dataEntrega,
     },

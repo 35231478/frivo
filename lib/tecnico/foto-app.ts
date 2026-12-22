@@ -7,6 +7,9 @@
  * E a DATA ORIGINAL da foto escolhida da galeria: a do EXIF (DateTimeOriginal), senão a do arquivo (lastModified).
  */
 
+// Importado junto (não na hora da foto): sem sinal, o import tardio não chegava e a foto se perdia (varredura, 22/12)
+import { reduzirImagem } from "@/lib/imagem-cliente";
+
 export const FOTO_APP = { ladoMax: 1600, alvoBytes: 200_000 } as const;
 /** [lado maior, qualidade JPEG], do melhor para o menor */
 export const DEGRAUS_FOTO_APP: readonly (readonly [lado: number, qualidade: number])[] = [[1600, 0.8], [1600, 0.7], [1600, 0.6], [1280, 0.6], [1024, 0.6]];
@@ -16,7 +19,7 @@ const bytesDe = (dataUrl: string) => Math.floor(((dataUrl.length - dataUrl.index
 
 /** A foto reduzida (data URL JPEG) e a qualidade do degrau que coube (a marca d'água regrava com ela). */
 export async function reduzirFotoApp(arquivo: Blob, reduzir?: Redutor): Promise<{ dataUrl: string; qualidade: number }> {
-  const r: Redutor = reduzir ?? (await import("@/lib/imagem-cliente")).reduzirImagem;
+  const r: Redutor = reduzir ?? reduzirImagem;
   let atual = { dataUrl: "", qualidade: DEGRAUS_FOTO_APP[0][1] };
   for (const [lado, q] of DEGRAUS_FOTO_APP) {
     atual = { dataUrl: (await r(arquivo, lado, q)).imagem.dataUrl, qualidade: q };

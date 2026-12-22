@@ -28,7 +28,8 @@ import { linhasDosAmbientes, textoArea, textoBtuh, totaisDosAmbientes, type Ambi
 
 export interface EmpresaDoDocumento {
   nome: string; cnpj?: string | null; telefone?: string | null; email?: string | null; site?: string | null;
-  endereco?: string | null; cidade?: string | null; estado?: string | null;
+  /** O endereço já escrito numa linha (rua, número, bairro, cidade/UF e CEP), como no timbre dos outros documentos */
+  endereco?: string | null;
   /** Logo em data URL (só PNG ou JPG entram no PDF) */
   logo?: string | null;
 }
@@ -449,7 +450,6 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
   const cliente = txt(d.cliente.nomeFantasia) && txt(d.cliente.nomeFantasia) !== txt(d.cliente.nome) ? `${txt(d.cliente.nomeFantasia)} (${txt(d.cliente.nome)})` : txt(d.cliente.nome);
   const vigencia = `${dataBR(d.pmoc.dataInicio)} a ${dataBR(d.pmoc.dataExpiracao)}`;
   const statusRotulo = status === "INATIVO" ? "Inativo" : LABELS_STATUS_PMOC[status];
-  const empresaCidade = [txt(d.empresa.cidade), txt(d.empresa.estado)].filter(Boolean).join("/");
 
   return {
     nome: d.pmoc.nome, status, statusRotulo, vigencia,
@@ -457,7 +457,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
       nome: d.empresa.nome,
       linhas: [
         txt(d.empresa.cnpj) ? `CNPJ ${formatarCpfCnpj(txt(d.empresa.cnpj))}` : "",
-        [txt(d.empresa.endereco), empresaCidade].filter(Boolean).join(" — "),
+        txt(d.empresa.endereco),
         [txt(d.empresa.telefone), txt(d.empresa.email), txt(d.empresa.site)].filter(Boolean).join(" · "),
       ].filter(Boolean),
       logo: d.empresa.logo ?? null,

@@ -180,7 +180,7 @@ describe.skipIf(!URL_PG)("bloqueio do acesso ao portal pela empresa (PostgreSQL 
 
   it("com o limite cheio, desbloquear é recusado com mensagem clara; com vaga, passa", async () => {
     const r = await desbloquear("ctEdu", "c3");
-    expect(r).toMatchObject({ status: 409, json: { erro: "Não dá para desbloquear: o limite de 2 acessos está cheio. Aumente o limite ou revogue outro acesso.", limite: 2 } });
+    expect(r).toMatchObject({ status: 409, json: { erro: "Não foi possível desbloquear: o limite de 2 acessos está cheio. Aumente o limite ou revogue outro acesso.", limite: 2 } });
     expect((await ler("ctEdu")).acessoBloqueadoEm).toBeInstanceOf(Date);
     expect(await usados("c3")).toBe(2);
     // Aumentar o limite abre a vaga e o desbloqueio passa

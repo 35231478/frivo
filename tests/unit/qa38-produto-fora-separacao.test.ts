@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
- * QA-38: produto do catálogo lançado como item da OS (fora de um serviço) não entra na separação. A tela de separação
- * e a aba Materiais da OS listam esses produtos, dizem por que ficam de fora e levam à aba Comercial.
+ * QA-38: o produto avulso da OS entra na separação pelo próprio material. O item antigo, ainda sem material, fica de
+ * fora: a tela de separação e a aba Materiais da OS listam esses produtos, dizem como incluir e levam à aba Produtos.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -31,18 +31,19 @@ const ITENS = [
   { id: "iCampo", tipo: "PRODUTO", produtoId: "p3", materialCampoId: "c1", descricao: "Material de campo cobrado", quantidade: 1, produto: { controlaEstoque: true } },
   { id: "iSemEstoque", tipo: "PRODUTO", produtoId: "p4", descricao: "Produto sem controle de estoque", quantidade: 2, produto: { controlaEstoque: false } },
   { id: "iLivre", tipo: "PRODUTO", produtoId: null, descricao: "Linha livre", quantidade: 1 },
+  { id: "iComMaterial", tipo: "PRODUTO", produtoId: "p6", descricao: "Já na separação", quantidade: 1, produto: { controlaEstoque: true }, materiais: [{ id: "m9" }] },
   { id: "iZero", tipo: "PRODUTO", produtoId: "p5", descricao: "Quantidade zero", quantidade: 0, produto: { controlaEstoque: true } },
 ];
 
 describe("QA-38 produto do catálogo fora da separação", () => {
-  it("só o produto do catálogo direto na OS, que controla estoque, fica de fora", () => {
+  it("só o produto avulso que controla estoque e ainda não tem material fica de fora", () => {
     expect(produtosForaDaSeparacao(ITENS)).toEqual([{ id: "iVal", descricao: "VALVULA DE SERVICO 1/4 FLANGE", quantidade: 4, unidade: "un" }]);
     expect(produtosForaDaSeparacao([])).toEqual([]);
   });
 
   it("o aviso diz por que e onde lançar, no singular e no plural", () => {
-    expect(avisoProdutosFora(1)).toMatch(/^Este produto do catálogo está nos itens da OS fora de um serviço: não entra na separação nem sai do estoque\./);
-    expect(avisoProdutosFora(2)).toMatch(/^Estes 2 produtos do catálogo estão .* não entram na separação nem saem do estoque\. Para separar, lance como material de um serviço na aba Serviços da OS\.$/); // VO-16
+    expect(avisoProdutosFora(1)).toBe("Este produto está fora da separação e não sai do estoque. Para incluir, excluir o item e adicionar de novo na aba Produtos da OS.");
+    expect(avisoProdutosFora(2)).toMatch(/^Estes 2 produtos estão fora da separação e não saem do estoque\. /); // VO-16
   });
 
   it("a tela de separação lista o produto e explica, além de 'nada a separar'", async () => {

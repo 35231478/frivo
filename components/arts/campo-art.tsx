@@ -51,7 +51,7 @@ export function CampoArt({ clienteId, artId, numeroLegado, onChange, podeCadastr
   return (
     <div className="space-y-1" data-campo-art>
       <Select id={id} value={artId ?? (legado ? LEGADO : "")} disabled={!clienteId} aria-invalid={invalido || undefined}
-        placeholder={clienteId ? "Sem ART" : "Escolha o cliente primeiro"} data-select-art
+        placeholder={clienteId ? "Sem ART" : "Selecione um cliente primeiro"} data-select-art
         onChange={(e) => {
           const v = e.target.value;
           if (v === LEGADO) return;

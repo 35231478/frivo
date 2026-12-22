@@ -12,7 +12,7 @@ import { AceitePublico } from "@/components/os/aceite-publico";
 export function ConfirmarRecebimento({ token, rotulo, pedirAvaliacao }: { token: string; rotulo: string; pedirAvaliacao: boolean }) {
   const [aberto, setAberto] = useState(false);
   return (
-    <div className="max-w-4xl mx-auto mt-4 px-4 md:px-0 print-hide" data-confirmar-recebimento={aberto ? "FORMULARIO" : "BOTAO"}>
+    <div /* largura-propria: impressão: acompanha a largura da folha do relatório (lib/layout/largura-conteudo.ts) */ className="max-w-4xl mx-auto mt-4 px-4 md:px-0 print-hide" data-confirmar-recebimento={aberto ? "FORMULARIO" : "BOTAO"}>
       {aberto ? (
         <AceitePublico token={token} rotulo={rotulo} pedirAvaliacao={pedirAvaliacao} />
       ) : (

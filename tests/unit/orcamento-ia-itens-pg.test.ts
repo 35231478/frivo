@@ -161,14 +161,17 @@ describe.skipIf(!URL_PG)("lista de materiais e serviços do orçamento (PostgreS
     (await import("@/lib/modulos/servidor")).esquecerModulos();
     const g = await rotaItens.GET(json("/api/orcamentos/o1/ia/itens", "GET"), p1("o1"));
     expect(g.status).toBe(200);
-    expect(await g.json()).toEqual({ itens: [] });
+    // Entrega C: o administrador vê custo de compra, então vem também o resumo do preço pelo custo
+    expect((await g.json()).itens).toEqual([]);
 
     logar("uBeto", "e2");
     expect((await rotaItens.GET(json("/api/orcamentos/o1/ia/itens", "GET"), p1("o1"))).status).toBe(404);
     expect((await rotaItens.POST(json("/api/orcamentos/o1/ia/itens", "POST"), p1("o1"))).status).toBe(404);
 
     logar("uVer", "e1", "ver");
-    expect((await rotaItens.GET(json("/api/orcamentos/o1/ia/itens", "GET"), p1("o1"))).status).toBe(200);
+    const gv = await rotaItens.GET(json("/api/orcamentos/o1/ia/itens", "GET"), p1("o1"));
+    expect(gv.status).toBe(200);
+    expect(await gv.json()).toEqual({ itens: [] }); // sem permissão de custo: nada do preço pelo custo
     expect((await rotaItens.POST(json("/api/orcamentos/o1/ia/itens", "POST"), p1("o1"))).status).toBe(403);
     expect((await rotaLevar.POST(json("/api/orcamentos/o1/ia/itens/levar", "POST", { ids: ["x"] }), p1("o1"))).status).toBe(403);
 

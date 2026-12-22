@@ -1,3 +1,4 @@
+import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { SelecaoMassaProvider } from "@/components/acoes-massa/selecao";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import type { Metadata } from "next";
@@ -28,7 +29,7 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
   const f = lerFiltrosVeiculos(await searchParams);
   // Os dias de aviso da empresa (Configurações; padrão de fábrica 30): os chips, o filtro e o destaque da linha
   const dias = await diasAvisoVeiculoDaEmpresa(empresaId);
-  const where = montarWhereVeiculos(empresaId, f, {}, dias);
+  const where = montarWhereVeiculos(empresaId, f, {}, dias, f.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, f.q) : []);
   const { inicioHoje, limite } = datasAviso(new Date(), dias);
   const avisoComDias = (a: Parameters<typeof whereAviso>[0]) => whereAviso(a, new Date(), dias);
 

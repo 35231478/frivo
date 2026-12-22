@@ -136,7 +136,7 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5" data-tela-anotacoes>
+    <div className="space-y-5" data-tela-anotacoes>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="page-title flex items-center gap-2">

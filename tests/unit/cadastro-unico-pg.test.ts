@@ -190,7 +190,7 @@ describe.skipIf(!URL_PG)("Cadastro único com etiquetas e Excluir (PostgreSQL re
       { id: "gSoForn", empresaId: "e3", nome: "Ar Frio Peças", documento: "33333333000191", clienteId: "kSoForn" },
     ] });
     const nomes = async (sp: Record<string, string>, ve?: { clientes: boolean; fornecedores: boolean }) =>
-      (await prisma.cliente.findMany({ where: whereClientes("e3", sp, ve).where, select: { id: true } })).map((c: any) => c.id).sort();
+      (await prisma.cliente.findMany({ where: whereClientes("e3", sp, [], ve).where, select: { id: true } })).map((c: any) => c.id).sort();
     // todo cadastro atual continua Cliente (coluna com padrão true): nada some de Clientes
     expect(await nomes({})).toEqual(["kAmbos", "kNovo"]);
     expect(await nomes({ perfil: "fornecedores" })).toEqual(["kAmbos", "kSoForn"]);

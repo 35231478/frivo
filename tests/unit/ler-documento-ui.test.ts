@@ -259,7 +259,7 @@ describe("Ler documento: foto ou PDF, lidos pela IA (PR2)", () => {
   });
 
   it("a IA não conseguiu ler: a mensagem da rota aparece no painel e nada muda", async () => {
-    leituraResposta = { status: 422, corpo: { erro: "Não consegui ler este documento (foto borrada). Tente outra foto ou preencha à mão.", fallback: true } };
+    leituraResposta = { status: 422, corpo: { erro: "Não foi possível ler este documento (foto borrada). Tente outra foto ou preencha à mão.", fallback: true } };
     await montar();
     await enviarArquivo("foto", "borrada.jpg", "[data-arquivo-foto]", "image/jpeg");
     expect(txt($("[data-painel-ler-documento] [data-erro-leitura]"))).toContain("foto borrada");

@@ -65,6 +65,8 @@ describe("tela da lista de clientes", () => {
     expect(pagina.match(/prisma\.cliente\.findMany\(\{ where, select:/g)?.length ?? 0).toBe(1);
     expect(pagina).toContain("prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true }");
     expect(pagina).toMatch(/if \(total && \(porNome \|\| ehOrdemDeVisita\(ordem\.campo\) \|\| comAvulsos\)\) \{/);
+    // Abertura em duas ondas (docs/performance-abertura-telas.md): o que depende só da página sai numa leitura só
+    expect(pagina).toMatch(/const \[visitas, statusFinanceiroMap, satisfacao, excluiveis\] = await Promise\.all\(\[/);
   });
   it("Locais (só os ativos), Telefone, CPF/CNPJ com copiar e OS com link", () => {
     expect(pagina).toContain('{ id: "unidades", titulo: "Locais"');

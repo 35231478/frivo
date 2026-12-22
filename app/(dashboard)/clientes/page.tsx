@@ -1,3 +1,4 @@
+import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
@@ -63,10 +64,12 @@ export default async function ClientesPage({
 
   // "Só inadimplentes" (e o status financeiro dos links antigos) filtra no banco: a lista não lê todos os clientes
   // para calcular um por um. "Mostrar inativos" mostra só os inativos.
+  // "clinica" também acha "Clínica" (lib/busca-sem-acento)
+  const semAcento = busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, busca) : [];
   const filtroSp = { busca, status, segmento, inativos, inadimplentes, etiqueta, perfil };
-  const { where } = whereClientes(empresaId, filtroSp, ve);
+  const { where } = whereClientes(empresaId, filtroSp, semAcento, ve);
   // A mesma busca e situação, sem a aba: a contagem de cada aba
-  const { where: whereSemAba } = whereClientes(empresaId, { ...filtroSp, perfil: "todos" }, { clientes: true, fornecedores: true });
+  const { where: whereSemAba } = whereClientes(empresaId, { ...filtroSp, perfil: "todos" }, semAcento, { clientes: true, fornecedores: true });
   // Quem existe só como fornecedor (sem cliente ligado) entra nas abas Todos e Fornecedores. Os filtros que só
   // existem no cliente (segmento, etiqueta, situação financeira) deixam esses de fora.
   const soFiltrosComuns = !segmento && !status && !inadimplentes && !etiqueta;
@@ -92,6 +95,8 @@ export default async function ClientesPage({
     fornecedor: { select: { id: true, perfilFornecedor: true } },
   } satisfies Prisma.ClienteInclude;
 
+  // Abertura em duas ondas (docs/performance-abertura-telas.md): 1ª as contagens e as etiquetas; depois os nomes
+  // (para ordenar) e, por fim, numa onda só, o que depende só das linhas da página.
   const contarClientes = (recorte: Record<string, unknown>) => prisma.cliente.count({ where: { AND: [whereSemAba, recorte] } });
   const [nClientes, nFornecedoresLigados, nTodosClientes, nAvulsos, etiquetas] = await Promise.all([
     ve.clientes ? contarClientes(whereClientesDaAba("clientes", ve)) : 0,
@@ -114,7 +119,7 @@ export default async function ClientesPage({
   let clientes: Awaited<ReturnType<typeof prisma.cliente.findMany<{ where: typeof where; include: typeof incluir }>>> = [];
   let avulsos: { id: string; nome: string; documento: string | null; telefone: string | null; email: string | null; ativo: boolean; perfilFornecedor: boolean }[] = [];
   let ordemPagina: { tipo: "cliente" | "fornecedor"; id: string }[] = [];
-  let visitas;
+  let visitasDeTodos: Awaited<ReturnType<typeof visitasDosClientes>> | undefined;
   const porNome = !ordem.campo || ordem.campo === "nome";
   const selAvulso = { id: true, nome: true, documento: true, telefone: true, email: true, ativo: true, perfilFornecedor: true } as const;
   if (total && (porNome || ehOrdemDeVisita(ordem.campo) || comAvulsos)) {
@@ -125,8 +130,8 @@ export default async function ClientesPage({
     const dir = ordem.campo === "nome" ? ordem.dir : "asc";
     let ids = porNome || ehOrdemDeVisita(ordem.campo) ? ordenarPorNomeExibido(todos, dir).map((c) => c.id) : todos.map((c) => c.id);
     if (ehOrdemDeVisita(ordem.campo)) {
-      visitas = await visitasDosClientes(empresaId, ids, session.user);
-      ids = ordenarPorVisita(ids, visitas, ordem.campo, ordem.dir);
+      visitasDeTodos = await visitasDosClientes(empresaId, ids, session.user);
+      ids = ordenarPorVisita(ids, visitasDeTodos, ordem.campo, ordem.dir);
     }
     let fila: { tipo: "cliente" | "fornecedor"; id: string }[] = ids.map((id) => ({ tipo: "cliente" as const, id }));
     if (todosAvulsos.length) {
@@ -149,11 +154,9 @@ export default async function ClientesPage({
     clientes = idsC.map((id) => porId.get(id)).filter((c): c is NonNullable<typeof c> => !!c);
     const porIdF = new Map(linhasF.map((f) => [f.id, f]));
     avulsos = idsF.map((id) => porIdF.get(id)).filter((f): f is NonNullable<typeof f> => !!f);
-    visitas ??= await visitasDosClientes(empresaId, idsC, session.user);
   } else {
     clientes = total ? await prisma.cliente.findMany({ where, include: incluir, orderBy, ...janela(pagina, porPagina) }) : [];
     ordemPagina = clientes.map((c) => ({ tipo: "cliente" as const, id: c.id }));
-    visitas = await visitasDosClientes(empresaId, clientes.map((c) => c.id), session.user);
   }
   const clientePorId = new Map(clientes.map((c) => [c.id, c]));
   const avulsoPorId = new Map(avulsos.map((f) => [f.id, f]));
@@ -164,17 +167,21 @@ export default async function ClientesPage({
   });
   // A seleção em massa: o id do cliente; quem é só fornecedor vai como "f:<id>" (só a troca de etiqueta o usa)
   const chaveSel = (l: Linha) => (l.tipo === "cliente" ? l.c.id : `f:${l.f.id}`);
+  const idsDaPagina = clientes.map((c) => c.id);
+  const [visitas, statusFinanceiroMap, satisfacao, excluiveis] = await Promise.all([
+    visitasDeTodos ?? visitasDosClientes(empresaId, idsDaPagina, session.user),
+    // O status financeiro vira só o aviso de inadimplente ao lado do nome (calculado só para a página)
+    calcularStatusFinanceiroEmLote(empresaId, idsDaPagina),
+    // Satisfação = média das notas do aceite das OS de cada cliente (lib/clientes/satisfacao), só da página
+    // PJ4.2 (decisão 14): com "Ver só os próprios" em OS, só as OS da pessoa
+    satisfacaoDosClientes(empresaId, idsDaPagina, session.user),
+    // Frente F, item 5: "Excluir" só no cadastro sem nenhum histórico (só calcula para quem pode excluir)
+    podeExcluir ? clientesExcluiveis(empresaId, idsDaPagina) : new Set<string>(),
+  ]);
   const podeEtiqueta = { cliente: p("clientes", "editar"), clienteCriar: podeCriar, fornecedor: podeFornecedor };
   const visitasDe = (id: string) => visitas.get(id) ?? SEM_VISITAS;
-  // O status financeiro vira só o aviso de inadimplente ao lado do nome (calculado só para a página)
-  const statusFinanceiroMap = await calcularStatusFinanceiroEmLote(empresaId, clientes.map((c) => c.id));
   const inadimplente = (id: string) => statusFinanceiroMap[id] === "INADIMPLENTE";
   const telefones = new Map(clientes.map((c) => [c.id, telefoneDaLista(c.contatosCliente[0], c)]));
-  // Satisfação = média das notas do aceite das OS de cada cliente (lib/clientes/satisfacao), só da página
-  // PJ4.2 (decisão 14): com "Ver só os próprios" em OS, só as OS da pessoa
-  const satisfacao = await satisfacaoDosClientes(empresaId, clientes.map((c) => c.id), session.user);
-  // Frente F, item 5: "Excluir" só no cadastro sem nenhum histórico (só calcula para quem pode excluir)
-  const excluiveis = podeExcluir ? await clientesExcluiveis(empresaId, clientes.map((c) => c.id)) : new Set<string>();
 
 
   return (
@@ -191,7 +198,7 @@ export default async function ClientesPage({
             <LimparBuscaUrl />
             {/* CLI-10: sem cliente nenhum (nem busca, nem filtro), o próximo passo fica ali mesmo */}
             {(podeCriar || podeFornecedor) && !busca && !segmento && !status && !inativos && !inadimplentes && !etiqueta && (
-              <Link href={aba === "fornecedores" ? "/clientes/novo?perfil=fornecedor" : "/clientes/novo"} data-vazio-novo-cliente className="mt-2 inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
+              <Link prefetch={false} href={aba === "fornecedores" ? "/clientes/novo?perfil=fornecedor" : "/clientes/novo"} data-vazio-novo-cliente className="mt-2 inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
                 <Plus className="w-4 h-4" aria-hidden /> Novo cadastro
               </Link>
             )}
@@ -208,13 +215,13 @@ export default async function ClientesPage({
               <li key={c.id} data-cartao={c.id} className={cn("flex items-start gap-3 px-4 py-3", !c.ativo && "opacity-60")}>
                 {massa && <span className="pt-0.5"><CheckboxLinha id={c.id} rotulo={c.nomeFantasia ?? c.nome} /></span>}
                 <div className="min-w-0 flex-1">
-                  <Link href={`/clientes/${c.id}`} className="font-semibold text-ink hover:text-primary-600 block truncate">{c.nomeFantasia ?? c.nome}</Link>
+                  <Link prefetch={false} href={`/clientes/${c.id}`} className="font-semibold text-ink hover:text-primary-600 block truncate">{c.nomeFantasia ?? c.nome}</Link>
                   <p className="text-xs text-ink-muted truncate">{formatarCpfCnpj(c.cpfCnpj)}{c.segmento ? ` · ${LABELS_SEGMENTO[c.segmento] ?? c.segmento}` : ""}</p>
                   {fone && <p className="mt-0.5 text-xs"><LinkTelefone fone={fone} /></p>}
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
                     {inadimplente(c.id) && <SeloInadimplente />}
                     <span className="text-ink-subtle">
-                      {c._count.unidades} {c._count.unidades === 1 ? "local" : "locais"} · <Link href={hrefOsDoCliente(c.id)} className="hover:text-primary-600 hover:underline" data-os-cliente>{c._count.ordensServico} OS</Link>
+                      {c._count.unidades} {c._count.unidades === 1 ? "local" : "locais"} · <Link prefetch={false} href={hrefOsDoCliente(c.id)} className="hover:text-primary-600 hover:underline" data-os-cliente>{c._count.ordensServico} OS</Link>
                     </span>
                     {!c.ativo && <span className="font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>}
                     <EtiquetasPerfil alvo={{ tipo: "cliente", id: c.id }} nome={c.nomeFantasia ?? c.nome} perfis={l.perfis} pode={podeEtiqueta} />
@@ -261,7 +268,7 @@ export default async function ClientesPage({
                 sel: massa ? <CheckboxLinha id={c.id} rotulo={nome} /> : null,
                 nome: (
                   <span className="flex items-center gap-2 min-w-0">
-                    <Link href={`/clientes/${c.id}`} className={cn(PLANILHA.nome, "truncate min-w-[6rem] hover:text-primary-600")}>{nome}</Link>
+                    <Link prefetch={false} href={`/clientes/${c.id}`} className={cn(PLANILHA.nome, "truncate min-w-[6rem] hover:text-primary-600")}>{nome}</Link>
                     {!c.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
                     {inadimplente(c.id) && <SeloInadimplente />}
                     {/* Tela única: o contrato só como ícone (a coluna Perfil tomou o espaço do selo) */}
@@ -283,7 +290,7 @@ export default async function ClientesPage({
                 satisfacao: <SatisfacaoCelula resumo={satisfacao.get(c.id)} />,
                 unidades: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{c._count.unidades}</span>,
                 // O número abre as OS do cliente (a lista de OS já filtrada)
-                os: <Link href={hrefOsDoCliente(c.id)} className={cn(PLANILHA.apagado, "tabular-nums hover:text-primary-600 hover:underline")} title={`Ver as OS de ${nome}`} data-os-cliente>{c._count.ordensServico}</Link>,
+                os: <Link prefetch={false} href={hrefOsDoCliente(c.id)} className={cn(PLANILHA.apagado, "tabular-nums hover:text-primary-600 hover:underline")} title={`Ver as OS de ${nome}`} data-os-cliente>{c._count.ordensServico}</Link>,
                 acoes: <ClienteAcoes id={c.id} nome={nome} ativo={c.ativo} excluivel={excluiveis.has(c.id)} />,
               },
             };
@@ -322,7 +329,7 @@ function linhaFornecedor(f: Avulso, perfis: Perfis, massa: boolean, pode: PodeEt
       sel: massa ? <CheckboxLinha id={`f:${f.id}`} rotulo={f.nome} /> : null,
       nome: (
         <span className="flex items-center gap-2 min-w-0">
-          <Link href={href} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{f.nome}</Link>
+          <Link prefetch={false} href={href} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{f.nome}</Link>
           {!f.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
         </span>
       ),
@@ -331,7 +338,7 @@ function linhaFornecedor(f: Avulso, perfis: Perfis, massa: boolean, pode: PodeEt
       telefone: f.telefone ? <span className={cn(PLANILHA.apagado, "tabular-nums whitespace-nowrap")}>{formatarTelefone(f.telefone)}</span> : null,
       primeiraVisita: VAZIO, ultimaVisita: VAZIO, visitas: VAZIO, segmento: VAZIO, etiquetas: VAZIO, satisfacao: VAZIO, unidades: VAZIO, os: VAZIO,
       acoes: (
-        <Link href={href} className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-page" aria-label={`Editar ${f.nome}`} title="Editar" data-editar-fornecedor={f.id}>
+        <Link prefetch={false} href={href} className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-page" aria-label={`Editar ${f.nome}`} title="Editar" data-editar-fornecedor={f.id}>
           <Pencil className="w-4 h-4" aria-hidden />
         </Link>
       ),
@@ -345,7 +352,7 @@ function CartaoFornecedor({ f, perfis, massa, pode }: { f: Avulso; perfis: Perfi
     <li data-cartao={`f:${f.id}`} data-fornecedor-avulso={f.id} className={cn("flex items-start gap-3 px-4 py-3", !f.ativo && "opacity-60")}>
       {massa && <span className="pt-0.5"><CheckboxLinha id={`f:${f.id}`} rotulo={f.nome} /></span>}
       <div className="min-w-0 flex-1">
-        <Link href={href} className="font-semibold text-ink hover:text-primary-600 block truncate">{f.nome}</Link>
+        <Link prefetch={false} href={href} className="font-semibold text-ink hover:text-primary-600 block truncate">{f.nome}</Link>
         {f.documento && <p className="text-xs text-ink-muted truncate">{formatarCpfCnpj(f.documento)}</p>}
         {f.telefone && <p className="mt-0.5 text-xs text-ink-muted tabular-nums">{formatarTelefone(f.telefone)}</p>}
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -353,7 +360,7 @@ function CartaoFornecedor({ f, perfis, massa, pode }: { f: Avulso; perfis: Perfi
           <EtiquetasPerfil alvo={{ tipo: "fornecedor", id: f.id }} nome={f.nome} perfis={perfis} pode={pode} />
         </div>
       </div>
-      <Link href={href} className="inline-flex items-center justify-center w-11 h-11 rounded-lg text-ink-muted hover:text-primary-600" aria-label={`Editar ${f.nome}`}>
+      <Link prefetch={false} href={href} className="inline-flex items-center justify-center w-11 h-11 rounded-lg text-ink-muted hover:text-primary-600" aria-label={`Editar ${f.nome}`}>
         <Pencil className="w-4 h-4" aria-hidden />
       </Link>
     </li>

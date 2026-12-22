@@ -1,3 +1,4 @@
+import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { NextRequest, NextResponse } from "next/server";
 import { perfilDaAprovacao } from "@/lib/faturamento/faturar-mes";
 import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
@@ -91,6 +92,7 @@ export async function GET(req: NextRequest) {
           // o seletor mostra o fantasia: buscar por ele também precisa achar
           { nomeFantasia: { contains: busca, mode: "insensitive" } },
           { cpfCnpj: { contains: busca } },
+          ...(await BUSCA_SEM_ACENTO.clientes(empresaId, busca)),
         ],
       }),
     },

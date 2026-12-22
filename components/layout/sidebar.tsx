@@ -3,7 +3,7 @@
 import { CHAVE_MENU_ANTIGA, chaveMenuLateral, COOKIE_MENU_LATERAL, ESPERA_ABRIR_MENU, ESPERA_FECHAR_MENU, estadoMenuDoPainel, fixacaoDoClique, lerFixacaoMenu, valorCookieMenu, type FixacaoMenu } from "@/lib/layout/menu-lateral";
 import { useState, useEffect, useRef } from "react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
-import Link from "next/link";
+import { LinkMenu } from "@/components/layout/link-menu";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { cn } from "@/lib/utils";
@@ -518,22 +518,22 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
                 <span className="text-ink-muted"> · {perfilRotulo}</span>
               </p>
             </div>
-            <Link
+            <LinkMenu
               href="/perfil"
               onClick={() => setMenuAberto(false)}
               className="flex items-center gap-2.5 px-3 py-2 text-sm text-ink hover:bg-surface-page"
             >
               <UserCog className="w-4 h-4" /> Gerenciar perfil
-            </Link>
+            </LinkMenu>
             {configDisponivel && (
-              <Link
+              <LinkMenu
                 href={CONFIG_HREF}
                 onClick={() => setMenuAberto(false)}
                 className="flex items-center gap-2.5 px-3 py-2 text-sm text-ink hover:bg-surface-page"
                 data-acao="menu-configuracoes"
               >
                 <Settings className="w-4 h-4" /> Configurações
-              </Link>
+              </LinkMenu>
             )}
             <button
               onClick={() => signOut({ callbackUrl: "/login" })}
@@ -577,7 +577,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
               {sec.entries.map((e) =>
                 ehGrupo(e) ? (
                   colapsada ? (
-                    <Link
+                    <LinkMenu
                       key={e.label}
                       href={e.itens[0].href}
                       title={e.label}
@@ -587,7 +587,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
                       )}
                     >
                       <e.icone className="w-[18px] h-[18px]" />
-                    </Link>
+                    </LinkMenu>
                   ) : (
                     <div key={e.label}>
                       <button
@@ -611,7 +611,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
                         <div className="mt-1 ml-5 pl-2 pr-1 py-1 border-l border-surface-border space-y-0.5">
                           {e.itens.map((i) => (
                             <div key={i.href + i.label}>
-                              <Link
+                              <LinkMenu
                                 href={i.href}
                                 className={cn(
                                   "flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors",
@@ -624,7 +624,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
                                 <i.icone className="w-4 h-4 shrink-0" />
                                 <span className="truncate">{i.label}</span>
                                 <ContadorMenu valor={contador(i.href)} />
-                              </Link>
+                              </LinkMenu>
                             </div>
                           ))}
                         </div>
@@ -643,7 +643,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
       {/* Rodapé: configurações (item único) + instalar app + logo */}
       <div className="px-3 pt-2 pb-3 border-t border-surface-linha space-y-2">
         {configDisponivel && (
-          <Link
+          <LinkMenu
             href={CONFIG_HREF}
             title={colapsada ? "Configurações" : undefined}
             aria-current={configAtiva ? "page" : undefined}
@@ -658,11 +658,11 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
           >
             <Settings className="w-[18px] h-[18px] shrink-0" />
             {!colapsada && <span className="truncate">Configurações</span>}
-          </Link>
+          </LinkMenu>
         )}
         {/* Área de Empresas: só o dono do Frivo (SUPER_ADMIN). A página e a API também recusam os demais */}
         {veAreaDeEmpresas(usuario) && (
-          <Link
+          <LinkMenu
             href="/admin/empresas"
             title={colapsada ? "Empresas (Frivo)" : undefined}
             aria-current={pathname.startsWith("/admin/empresas") ? "page" : undefined}
@@ -675,9 +675,9 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
           >
             <Building2 className="w-[18px] h-[18px] shrink-0" />
             {!colapsada && <span className="truncate">Empresas (Frivo)</span>}
-          </Link>
+          </LinkMenu>
         )}
-        <Link
+        <LinkMenu
           href="/instalar"
           title={colapsada ? "Instalar app" : undefined}
           className={cn(
@@ -687,7 +687,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
         >
           <Smartphone className="w-3.5 h-3.5 shrink-0" />
           {!colapsada && "Instalar app no celular"}
-        </Link>
+        </LinkMenu>
         <div className={cn("flex pt-1", colapsada ? "justify-center" : "px-3")}>
           {colapsada ? <FrivoMark size={28} /> : <FrivoLogo size="sm" variant="dark" />}
         </div>
@@ -748,7 +748,7 @@ interface SidebarLinkProps {
 
 function SidebarLink({ href, icone: Icone, label, ativo, ativoBg, colapsada }: SidebarLinkProps) {
   return (
-    <Link
+    <LinkMenu
       href={href}
       title={colapsada ? label : undefined}
       className={cn(
@@ -762,6 +762,6 @@ function SidebarLink({ href, icone: Icone, label, ativo, ativoBg, colapsada }: S
     >
       <Icone className="w-[18px] h-[18px] shrink-0" />
       {!colapsada && <span className="truncate">{label}</span>}
-    </Link>
+    </LinkMenu>
   );
 }

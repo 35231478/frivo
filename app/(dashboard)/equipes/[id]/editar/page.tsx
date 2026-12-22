@@ -35,7 +35,7 @@ export default async function EditarEquipePage({ params, searchParams }: { param
   const fotoUrl = (await fotosDasEquipes([equipe.id])).get(equipe.id) ?? null;
 
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Editar equipe" description={equipe.nome} backHref={voltar}
         actions={<>

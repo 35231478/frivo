@@ -21,7 +21,7 @@ export default async function PortalObras() {
       <PortalTitulo titulo="Obras" />
       {!obras.length ? (
         <div className="bg-white rounded-card border border-surface-border shadow-card" data-obras-vazio>
-          <PortalVazio icone={HardHat} titulo="Nenhuma obra" texto="As obras em andamento e as entregues aparecem aqui." />
+          <PortalVazio icone={HardHat} titulo="Nenhuma obra" />
         </div>
       ) : (
         <PortalSecao titulo="Obras" apoio={obras.length} corpo="lista">

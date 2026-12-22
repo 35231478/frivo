@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
+import { TelaCheia } from "@/components/ui/tela-cheia";
 import { redirect } from "next/navigation";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { pode } from "@/lib/permissoes";
@@ -22,5 +23,7 @@ export default async function NovoClientePage({ searchParams }: { searchParams: 
   if (!criaCliente && !criaFornecedor) redirect("/sem-permissao");
   const { perfil } = await searchParams;
   const perfilInicial = !criaCliente || (perfil === "fornecedor" && criaFornecedor) ? "fornecedor" : "cliente";
-  return <ProtegerSaida><ClienteForm perfilInicial={perfilInicial} /></ProtegerSaida>;
+  // Em tela cheia, como no Conta Azul: o título na barra; o X, o Cancelar e o Esc voltam para onde a pessoa estava
+  const lista = perfilInicial === "fornecedor" ? "/clientes?perfil=fornecedores" : "/clientes";
+  return <TelaCheia titulo="Novo cadastro" lista={lista}><ProtegerSaida><ClienteForm perfilInicial={perfilInicial} /></ProtegerSaida></TelaCheia>;
 }

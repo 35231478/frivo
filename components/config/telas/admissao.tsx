@@ -7,7 +7,7 @@ import { AdmissaoConfigClient } from "@/components/config/admissao-config-client
  */
 export function TelaAdmissao() {
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="space-y-6">
       <PageHeader
         title="Admissão digital" description="Contrato, documentos e orientações do link do colaborador"
         backHref="/configuracoes"

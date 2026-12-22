@@ -4,6 +4,7 @@
  *  - `campos` diz em qual campo do formulário o erro mora, com o NOME do campo na tela (ex.: { cpfCnpj: "…" }).
  * O formulário (components/ui/formulario-erros) lê os dois com `lerErroDaApi` e marca o campo certo.
  */
+import "@/lib/forms/zod-ptbr";
 import { NextResponse } from "next/server";
 import type { ZodError } from "zod";
 import { camposDoZod, type ErrosDeCampo } from "@/lib/forms/erros";

@@ -1,0 +1,155 @@
+// @vitest-environment happy-dom
+/**
+ * Frivo IA, Fase 5, num DOM de verdade: o CARTÃO da proposta no chat (nível 2).
+ *  - a proposta vem do servidor (nunca do texto do modelo) e aparece com as linhas, os avisos, Confirmar e Cancelar;
+ *  - nada é gravado antes do Confirmar; o Confirmar manda só o selo para /api/ia/acoes e mostra o que foi feito;
+ *  - Cancelar não chama o servidor; erro do servidor volta no cartão, que continua com os botões;
+ *  - sem conexão, o Confirmar espera a conexão voltar (o cartão avisa e não trava a conversa);
+ *  - proposta vencida ou já confirmada fecha o cartão com o motivo; o desfecho volta no histórico e na conversa guardada;
+ *  - sem cara de IA nos textos.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { permissoesTotais } from "@/lib/permissoes";
+import { ConversaFrivoIA } from "@/components/ia/conversa-frivo-ia";
+import { PermissoesProvider } from "@/components/providers/permissoes-provider";
+import { ModulosProvider } from "@/components/providers/modulos-provider";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+const PROPOSTA = {
+  tipo: "criar_os", titulo: "Nova OS", token: "selo.assinado",
+  linhas: ["Cliente: Padaria Pão Quente", "Local: Loja Centro", "Serviço: Ar da loja pingando", "Quem executa: Rafael Souza", "Quando: 23/12 às 10:00", "Prioridade: Normal"],
+  avisos: ["Rafael Souza já tem 1 visita em 23/12: 08:00."],
+};
+
+let caixa: HTMLDivElement; let root: Root;
+let acao: { status: number; corpo: unknown } | "falha";
+const chamadas: { url: string; corpo: any }[] = [];
+beforeEach(() => {
+  window.sessionStorage.clear();
+  chamadas.length = 0;
+  acao = { status: 200, corpo: { feito: { texto: "OS-1260 aberta.", href: "/ordens/os1" } } };
+  caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+    chamadas.push({ url, corpo: init.body ? JSON.parse(String(init.body)) : null });
+    if (url === "/api/ia/acoes") {
+      if (acao === "falha") throw new TypeError("Failed to fetch");
+      return new Response(JSON.stringify(acao.corpo), { status: acao.status, headers: { "Content-Type": "application/json" } });
+    }
+    return new Response(JSON.stringify({ resposta: "Preparei a OS abaixo. Confira e confirme.", ferramentas: ["preparar_os"], listas: [], propostas: [PROPOSTA] }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }));
+});
+afterEach(() => {
+  act(() => root.unmount()); caixa.remove(); vi.unstubAllGlobals(); document.body.innerHTML = "";
+  Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+});
+
+const esperar = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); });
+async function montar() {
+  await act(async () => {
+    root.render(createElement(ModulosProvider, { desligados: [], children:
+      createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children:
+        createElement(ConversaFrivoIA, { pagina: true, guardarEm: "frivo-ia:u1", estado: { disponivel: true, ferramentas: ["preparar_os"] }, sugestoes: [] }) }) }));
+  });
+  await esperar();
+}
+const $ = <T extends Element = HTMLElement>(sel: string) => caixa.querySelector(sel) as T | null;
+const txt = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+async function perguntar(p = "Abre uma OS para a Padaria, ar pingando, com o Rafael amanhã às 10h") {
+  const campo = $<HTMLTextAreaElement>("textarea")!;
+  await act(async () => {
+    const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    set.call(campo, p);
+    campo.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { $<HTMLFormElement>("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  await esperar();
+}
+const clicar = async (sel: string) => { await act(async () => { $<HTMLButtonElement>(sel)!.click(); }); await esperar(); };
+
+describe("Chat da Frivo IA: proposta com confirmação na tela", () => {
+  it("o cartão com as linhas e o aviso; Confirmar manda só o selo e mostra o que foi feito", async () => {
+    await montar();
+    await perguntar();
+    const cartao = $("[data-proposta-ia='criar_os']")!;
+    expect(txt(cartao)).toContain("Nova OS");
+    expect(txt(cartao)).toContain("Quem executa: Rafael Souza");
+    expect(txt($("[data-aviso-proposta]"))).toBe("Rafael Souza já tem 1 visita em 23/12: 08:00.");
+    expect(txt(cartao)).toContain("Nada é gravado antes do Confirmar.");
+    expect(chamadas.filter((c) => c.url === "/api/ia/acoes")).toHaveLength(0);
+
+    await clicar("[data-confirmar-proposta]");
+    const feita = chamadas.filter((c) => c.url === "/api/ia/acoes");
+    expect(feita).toEqual([{ url: "/api/ia/acoes", corpo: { token: "selo.assinado" } }]);
+    expect(txt($("[data-proposta-feita] [data-feito-texto]"))).toBe("OS-1260 aberta.");
+    expect($<HTMLAnchorElement>("[data-abrir-feito]")!.getAttribute("href")).toBe("/ordens/os1");
+    expect($("[data-confirmar-proposta]")).toBeNull();
+
+    // O desfecho vai no histórico da próxima pergunta (sem o selo) e fica na conversa guardada
+    await perguntar("E agora?");
+    const historico = chamadas.filter((c) => c.url === "/api/ia/chat").at(-1)!.corpo.historico;
+    expect(historico[1].texto).toContain("[Nova OS: confirmado na tela. OS-1260 aberta.]");
+    expect(JSON.stringify(historico)).not.toContain("selo.assinado");
+    const guardada = JSON.parse(window.sessionStorage.getItem("frivo-ia:u1")!);
+    expect(guardada[1].propostas[0].desfecho).toEqual({ situacao: "feita", feito: { texto: "OS-1260 aberta.", href: "/ordens/os1" } });
+  });
+
+  it("Cancelar não chama o servidor", async () => {
+    await montar();
+    await perguntar();
+    await clicar("[data-cancelar-proposta]");
+    expect(txt($("[data-proposta-cancelada]"))).toBe("Cancelado. Nada foi gravado.");
+    expect(chamadas.filter((c) => c.url === "/api/ia/acoes")).toHaveLength(0);
+  });
+
+  it("erro do servidor volta no cartão, que continua com o Confirmar", async () => {
+    acao = { status: 400, corpo: { erro: "Um ou mais técnicos são inválidos ou estão inativos." } };
+    await montar();
+    await perguntar();
+    await clicar("[data-confirmar-proposta]");
+    expect(txt($("[data-erro-proposta]"))).toBe("Um ou mais técnicos são inválidos ou estão inativos.");
+    expect($<HTMLButtonElement>("[data-confirmar-proposta]")!.disabled).toBe(false);
+  });
+
+  it("sem conexão: o cartão avisa e o Confirmar espera a conexão voltar; a queda no meio do envio não trava", async () => {
+    await montar();
+    await perguntar();
+    Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+    await act(async () => { window.dispatchEvent(new Event("offline")); });
+    expect(txt($("[data-proposta-offline]"))).toBe("Sem conexão. Confirme quando a conexão voltar.");
+    expect($<HTMLButtonElement>("[data-confirmar-proposta]")!.disabled).toBe(true);
+    Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect($("[data-proposta-offline]")).toBeNull();
+    acao = "falha";
+    await clicar("[data-confirmar-proposta]");
+    expect(txt($("[data-erro-proposta]"))).toBe("Sem conexão. Confirme quando a conexão voltar.");
+    expect($<HTMLButtonElement>("[data-confirmar-proposta]")!.disabled).toBe(false);
+    expect($<HTMLTextAreaElement>("textarea")!.disabled).toBe(false);
+  });
+
+  it("vencida ou já confirmada: o cartão fecha com o motivo", async () => {
+    acao = { status: 410, corpo: { erro: "Esta proposta venceu. Peça de novo no chat para conferir os dados atuais.", vencida: true } };
+    await montar();
+    await perguntar();
+    await clicar("[data-confirmar-proposta]");
+    expect(txt($("[data-proposta-encerrada]"))).toBe("Esta proposta venceu. Peça de novo no chat para conferir os dados atuais.");
+    expect($("[data-confirmar-proposta]")).toBeNull();
+  });
+
+  it("proposta torta na resposta não vira cartão (sem selo, sem linhas)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ resposta: "Feito.", listas: [], propostas: [{ tipo: "criar_os", titulo: "Nova OS", linhas: ["x"] }, { tipo: "apagar_tudo", titulo: "x", linhas: ["x"], avisos: [], token: "a.b" }] }), { status: 200 })));
+    await montar();
+    await perguntar();
+    expect($("[data-proposta-ia]")).toBeNull();
+  });
+
+  it("sem cara de IA nos textos do cartão", async () => {
+    await montar();
+    await perguntar();
+    const t = txt($("[data-proposta-ia]"));
+    expect(t).not.toMatch(/você|Olá|Vamos|Clique aqui|!/);
+  });
+});

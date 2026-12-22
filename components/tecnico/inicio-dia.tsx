@@ -232,7 +232,7 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
   const { config } = useTecnico();
   const agora = useAgora();
   const { estado, entra, aCaminho, chegou } = situacaoDoCartao(c, fila, { guardado, listaEm, agora });
-  const { chegar, aCaminho: aCaminhoAgora, tocando, futuro } = useAcoesDeChegada(c);
+  const { chegar, aCaminho: aCaminhoAgora, tocando, futuro, podeRegistrar } = useAcoesDeChegada(c);
   const verDados = config.exibirDadosCliente;
   const id = identidadeDaOs(c, { verDados });
   const onde = localDoInicio(c, verDados);
@@ -244,7 +244,7 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
   const proximo = entra ? proximoEquipamento(guardado?.listaEquipamentos) : null;
   const esquecida = emAndamento ? andamentoDoCartao(c, fila, andamento, agora) : null;
   const chip = emAndamento ? "Em andamento" : estado === "a-caminho" ? "A caminho" : estado === "chegou" ? "No local" : "Próxima";
-  const podeChegar = !entra && !futuro && !outraEmAndamento;
+  const podeChegar = !entra && !futuro && !outraEmAndamento && podeRegistrar;
   const registro = estado === "chegou" && chegou ? { evento: "CHEGOU" as const, aviso: chegou } : estado === "a-caminho" && aCaminho ? { evento: "A_CAMINHO" as const, aviso: aCaminho } : null;
   const abrir = () => irPara({ ver: "os", a: c.atividadeId });
   const extras = extrasDoCartao(c, comentariosNovos, { materiais: config.oQueLevar });

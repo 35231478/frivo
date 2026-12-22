@@ -13,7 +13,7 @@ interface PaginaInstitucionalProps {
 
 export function PaginaInstitucional({ titulo, atualizacao, resumo, children }: PaginaInstitucionalProps) {
   return (
-    <div className="mx-auto max-w-3xl px-5 py-10 sm:py-14">
+    <div /* largura-propria: página pública (lib/layout/largura-conteudo.ts) */ className="mx-auto max-w-3xl px-5 py-10 sm:py-14">
       <header className="mb-8 border-b border-surface-border pb-6">
         <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">{titulo}</h1>
         {resumo && <p className="mt-2 text-sm text-ink-muted sm:text-base">{resumo}</p>}
