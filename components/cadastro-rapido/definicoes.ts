@@ -6,6 +6,7 @@
  * criação já existente e a permissão exigida para exibir o "+ criar". Assim
  * OS, orçamento, contrato e equipamento usam exatamente o mesmo cadastro rápido.
  */
+import { numeroDigitado } from "@/lib/forms/erros";
 import { createElement } from "react";
 import { formatarCpfCnpj, LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { cnpjCompleto, digitosDoDocumento, sugestaoDoCnpj } from "@/lib/cadastros/autofill-cnpj";
@@ -384,9 +385,8 @@ function camposCatalogo(exemplo: string): CampoRapido[] {
   ];
 }
 function valorNumero(v?: string): number | null {
-  if (!v) return null;
-  const n = Number(v.replace(/\./g, "").replace(",", "."));
-  return Number.isFinite(n) ? n : null;
+  // "12.50" gravava 1.250: a leitura única de lib/forms/erros
+  return v ? numeroDigitado(v) : null;
 }
 
 export const PRODUTO = {

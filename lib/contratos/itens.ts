@@ -111,20 +111,20 @@ export function reajustarItens(itens: readonly ItemContrato[], d: DescontoContra
 }
 
 /**
- * As linhas da mensalidade na fatura, somando o valor da parcela prevista. Previsão com outro valor (valor só daquela
- * parcela, ou mês anterior ao reajuste): os itens vão na proporção, e a sobra de centavo fica no total da maior linha.
+ * FX-11: as linhas da fatura quando a parcela prevista tem um valor próprio (combinado só para ela): os itens do contrato na
+ * proporção, com o líquido exatamente no valor da parcela. A sobra de centavos vai para o desconto, se houver, ou para a
+ * última linha, que passa a quantidade 1.
  */
-export function mensalidadePrevista(itens: readonly ItemContrato[], d: DescontoContrato, previsto?: number | null): { linhas: (ItemContrato & { subtotal: number })[]; desconto: number } {
-  const muda = previsto != null && previsto > 0 && round2(previsto) !== totaisDoContrato(itens, d).liquido;
-  const r = muda ? reajustarItens(itens, d, previsto) : { itens: [...itens], desconto: d };
-  const t = totaisDoContrato(r.itens, r.desconto);
-  const linhas = r.itens.map((it) => ({ ...it, subtotal: subtotalDoItem(it) }));
-  const sobra = muda && t.liquido > 0 ? round2(previsto - t.liquido) : 0;
-  if (sobra) {
-    const maior = linhas.reduce((m, l) => (l.subtotal > m.subtotal ? l : m));
-    maior.subtotal = round2(maior.subtotal + sobra);
-  }
-  return { linhas, desconto: t.desconto };
+export function itensDaParcela(itens: readonly ItemContrato[], d: DescontoContrato, valor: number): { itens: ItemContrato[]; desconto: number } {
+  const atual = totaisDoContrato(itens, d);
+  if (atual.liquido <= 0 || round2(atual.liquido) === round2(valor)) return { itens: [...itens], desconto: atual.desconto };
+  const r = reajustarItens(itens, d, valor);
+  const soma = round2(r.itens.reduce((s, it) => s + subtotalDoItem(it), 0));
+  if (atual.desconto > 0 && soma >= valor) return { itens: r.itens, desconto: round2(soma - valor) };
+  const sobra = round2(valor - soma);
+  if (!sobra) return { itens: r.itens, desconto: 0 };
+  const u = r.itens.length - 1;
+  return { itens: r.itens.map((it, i) => (i === u ? { ...it, quantidade: 1, valorUnitario: round2(subtotalDoItem(it) + sobra) } : it)), desconto: 0 };
 }
 
 export type ContratoDaFatura = {

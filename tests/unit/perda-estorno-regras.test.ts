@@ -71,7 +71,7 @@ describe("estorno de recebimento", () => {
   });
   it("rótulos da origem do recebimento", () => {
     expect(ORIGEM_RECEBIMENTO).toEqual({
-      MANUAL: "Informado à mão", BOLETO: "Boleto Banco Inter", MEDICAO: "Pagamento da fatura/medição",
+      MANUAL: "Informado à mão", BOLETO: "Boleto pago no banco", MEDICAO: "Pagamento da fatura/medição",
       RECUPERACAO: "Recuperação de perda", LEGADO: "Baixa antiga (antes do histórico)",
     });
   });

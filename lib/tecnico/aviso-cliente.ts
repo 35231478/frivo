@@ -43,11 +43,11 @@ export const ACAO_HISTORICO: Record<EventoAviso, string> = { A_CAMINHO: "Técnic
 export const TEMPLATE_AVISO: Record<EventoAviso, string> = { A_CAMINHO: "TECNICO_A_CAMINHO", CHEGOU: "TECNICO_CHEGOU" };
 
 const FRASE: Record<EventoAviso, string> = {
-  A_CAMINHO: "nosso técnico está a caminho do seu atendimento.",
-  CHEGOU: "nosso técnico chegou ao local.",
+  A_CAMINHO: "o técnico está a caminho do atendimento.",
+  CHEGOU: "o técnico chegou ao local.",
 };
 
-/** A mensagem pronta (WhatsApp): "{Empresa}: nosso técnico está a caminho do seu atendimento." */
+/** A mensagem pronta (WhatsApp): "{Empresa}: o técnico está a caminho do atendimento." */
 export function mensagemAviso(evento: EventoAviso, empresa: string | null | undefined): string {
   const nome = (empresa ?? "").trim();
   const frase = FRASE[evento];

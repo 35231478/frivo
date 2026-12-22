@@ -64,6 +64,8 @@ export interface ContaView {
   whatsapp: string | null; email: string | null; notificacaoEnviadaEm: string | null;
   boletoStatus: string | null; boletoEmitidoEm: string | null; boletoVencimento: string | null;
   boletoLinhaDigitavel: string | null; boletoCodigoBarras: string | null; boletoPixCopiaECola?: string | null;
+  /** O banco que emitiu o boleto (vazio = Inter) */
+  boletoBanco?: string | null;
   /** Gestão (CR robusto) */
   observacao?: string | null; centroCustoId?: string | null; contaBancariaId?: string | null;
   /** Competência, código de referência e NSU; a previsão de recebimento (PR 6) */

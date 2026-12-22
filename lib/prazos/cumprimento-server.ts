@@ -29,6 +29,8 @@ export interface FiltroCumprimento {
   lt?: Date;
   clienteId?: string | null;
   contratoId?: string | null;
+  /** Só os chamados: fora as OS do cronograma do PMOC (o relatório mensal do contrato conta as preventivas à parte) */
+  semPmoc?: boolean;
 }
 
 export function whereCumprimento(empresaId: string, f: FiltroCumprimento) {
@@ -37,6 +39,7 @@ export function whereCumprimento(empresaId: string, f: FiltroCumprimento) {
     empresaId,
     ...(f.clienteId && { clienteId: f.clienteId }),
     ...(f.contratoId && { contratoId: f.contratoId }),
+    ...(f.semPmoc && { pmocExecucoes: { none: {} } }),
     // A abertura do chamado quando existe; sem chamado, a criação da OS
     ...(abertura && { OR: [{ chamadoAbertoEm: abertura }, { chamadoAbertoEm: null, criadoEm: abertura }] }),
   };

@@ -124,7 +124,7 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue o link para acompanhar a ordem de serviço <strong>{{numero_os}}</strong>.</p>`,
     botaoLabel: "Ver a OS", botaoVar: "link_documento" },
   { tipo: "OS_CONCLUIDA", nome: "OS Concluída", assunto: "Ordem de serviço {{numero_os}} concluída — {{empresa_nome}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>A ordem de serviço <strong>{{numero_os}}</strong> foi concluída. O relatório do serviço está no botão abaixo; se você ainda não confirmou o recebimento, a confirmação fica no fim da página.</p>`,
+    corpo: `${SAUDACAO("cliente_nome")}<p>A ordem de serviço <strong>{{numero_os}}</strong> foi concluída. O relatório do serviço está no botão abaixo; a confirmação do recebimento fica no fim da página.</p>`,
     botaoLabel: "Ver o relatório", botaoVar: "link_documento" },
   // Leva 05/12 (R2): o relatório da atividade ao cliente. O corpo é a MENSAGEM da empresa (Configurações › Envio do
   // relatório), a mesma do WhatsApp, com os campos já preenchidos; aqui ficam o assunto e o botão
@@ -142,9 +142,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   // App do técnico: aviso curto ao cliente quando o técnico sai ("A caminho") e quando chega ("Cheguei"). A mesma frase
   // do WhatsApp (lib/tecnico/aviso-cliente), com o nome da empresa na frente
   { tipo: "TECNICO_A_CAMINHO", nome: "Técnico a caminho", assunto: "Técnico a caminho — {{empresa_nome}}",
-    corpo: `<p><strong>{{empresa_nome}}</strong>: nosso técnico está a caminho do seu atendimento.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
+    corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico está a caminho do atendimento.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
   { tipo: "TECNICO_CHEGOU", nome: "Técnico no local", assunto: "Técnico no local — {{empresa_nome}}",
-    corpo: `<p><strong>{{empresa_nome}}</strong>: nosso técnico chegou ao local.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
+    corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico chegou ao local.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
   { tipo: "CONTRATO_ASSINATURA", nome: "Contrato para Assinatura", assunto: "Proposta de contrato {{numero_contrato}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A proposta de contrato <strong>{{numero_contrato}}</strong> está pronta para a sua assinatura digital.</p>`,
     botaoLabel: "Assinar contrato", botaoVar: "link_documento" },
@@ -154,11 +154,11 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     botaoLabel: "Definir minha senha", botaoVar: "link_definir_senha" },
   // "Esqueci minha senha" na tela de login: link assinado, curto e de uso único
   { tipo: "RECUPERACAO_SENHA", nome: "Recuperação de senha", assunto: "Criar nova senha — {{empresa_nome}}",
-    corpo: `${SAUDACAO("usuario_nome")}<p>Recebemos um pedido para criar uma nova senha de acesso ao sistema de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Se não foi você quem pediu, ignore este e-mail: a sua senha atual continua valendo.</p>`,
+    corpo: `${SAUDACAO("usuario_nome")}<p>Houve um pedido de nova senha de acesso ao sistema de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Quem não fez o pedido pode ignorar este e-mail: a senha atual continua valendo.</p>`,
     botaoLabel: "Criar nova senha", botaoVar: "link_definir_senha" },
   // Varredura EML-06: "Esqueci a senha" do PORTAL DO CLIENTE (o contato do cliente não usa "o sistema")
   { tipo: "PORTAL_RECUPERACAO_SENHA", nome: "Nova senha do portal do cliente", assunto: "Nova senha do portal do cliente — {{empresa_nome}}",
-    corpo: `${SAUDACAO("usuario_nome")}<p>Recebemos um pedido para criar uma nova senha do portal do cliente de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Se não foi você quem pediu, ignore este e-mail: a sua senha atual continua valendo.</p>`,
+    corpo: `${SAUDACAO("usuario_nome")}<p>Houve um pedido de nova senha do portal do cliente de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Quem não fez o pedido pode ignorar este e-mail: a senha atual continua valendo.</p>`,
     botaoLabel: "Criar nova senha", botaoVar: "link_definir_senha" },
   // CLI-07: o convite do PORTAL DO CLIENTE, mandado pela equipe ao liberar o acesso de um contato (lib/portal/recuperacao)
   { tipo: "PORTAL_CONVITE", nome: "Convite do portal do cliente", assunto: "Acesso ao portal do cliente — {{empresa_nome}}",

@@ -4,6 +4,8 @@ import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { calcularStatusFinanceiroDetalhado } from "@/lib/status-financeiro";
 import { perdasRecentesDoCliente } from "@/lib/financeiro/perda-estorno-server";
+import { valoresDoCabecalho, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
+import { temModulo } from "@/lib/modulos/servidor";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -23,6 +25,11 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
 
   const [dados, perdas12m] = await Promise.all([calcularStatusFinanceiroDetalhado(id, empresaId), perdasRecentesDoCliente(id, empresaId)]);
+  // Caçada do financeiro FI-3: os valores (em atraso, a receber em 30 dias) só para quem vê o financeiro do cliente,
+  // como na ficha; antes, quem só via Clientes lia os valores por esta rota
+  const u = session.user!;
+  const veFinanceiro = veFinanceiroDoCliente((m, a) => pode(u.permissoes, m, a, u.role)) && (await temModulo(empresaId, "financeiro"));
+  const { emAtraso: _emAtraso, ...valores } = valoresDoCabecalho(dados, veFinanceiro);
   // Perdas nos últimos 12 meses: alerta informativo (não bloqueia) no cadastro e antes de atender
-  return NextResponse.json({ ...dados, perdas12m });
+  return NextResponse.json({ status: dados.status, ...valores, perdas12m });
 }

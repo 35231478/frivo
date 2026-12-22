@@ -161,7 +161,9 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
     const valores = (id: string) => (linhas.find((l) => (l.secao?.id ?? l.id) === id).secao ?? linhas.find((l) => l.id === id)).valores.slice(9);
     expect(valores("RECEITA_BRUTA")).toEqual([4050, 12500, 1223.45, 17773.45]);
     expect(valores("RECEITA_LIQUIDA")).toEqual([4050, 11850, 1223.45, 17123.45]);
-    expect(valores("RESULTADO_LIQUIDO")).toEqual([2829.84, 9004.5, -2495.95, 9338.39]);
+    // D-13 (#1324): a perda de 250 (dada em dezembro) entra como despesa, em linha própria; a receita não muda. Os encargos
+    // da baixa entram na data dela
+    expect(valores("RESULTADO_LIQUIDO")).toEqual([2829.84, 9004.5, -2745.95, 9088.39]);
   });
 
   /* ───────── rateio ───────── */
@@ -183,11 +185,11 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
     const { categoriasMensalDaEmpresa } = await import("@/lib/financeiro/categorias-mensal-server");
     const { posicaoDaEmpresa } = await import("@/lib/financeiro/posicao-contas-server");
     const { situacaoContratosDaEmpresa } = await import("@/lib/financeiro/situacao-contratos-server");
-    // Receitas 17.773,45 + 88,34 + 40,00; despesas 650,00 + 7.845,90 + 15,00 + 52,50; o saldo é o resultado da DRE
+    // Receitas 17.773,45 + 88,34 + 40,00; despesas 650,00 + 7.845,90 + 15,00 + 52,50 e a perda de 250,00 (D-13); o saldo é o resultado da DRE
     const ano = await analiseCentrosDaEmpresa("e1", {}, agora);
-    expect(ano.total).toMatchObject({ receitas: 17901.79, despesas: 8563.4, saldo: 9338.39 });
-    expect(ano.meses.slice(9).map((m) => m.saldo)).toEqual([2829.84, 9004.5, -2495.95]);
-    expect((await analiseCentrosDaEmpresa("e1", { mes: "2026-12" }, agora)).linhas.map((l) => [l.nome, l.saldo])).toEqual([["Campo", -487.21], ["Sede", -2008.74]]);
+    expect(ano.total).toMatchObject({ receitas: 17901.79, despesas: 8813.4, saldo: 9088.39 });
+    expect(ano.meses.slice(9).map((m) => m.saldo)).toEqual([2829.84, 9004.5, -2745.95]);
+    expect((await analiseCentrosDaEmpresa("e1", { mes: "2026-12" }, agora)).linhas.map((l) => [l.nome, l.saldo])).toEqual([["Campo", -737.21], ["Sede", -2008.74]]);
     const cat = await categoriasMensalDaEmpresa("e1", { lado: "previsto", tipo: "despesas" }, agora);
     expect(cat.meses.slice(9).map((m) => m.total)).toEqual([1200, 2845.5, 3375.4]);
     expect(cat.linhas.map((l) => [l.nome, l.valores[11]]).filter(([, v]) => v)).toEqual(expect.arrayContaining([["Material", 1785.4], ["Escritório", 390], ["Aluguel", 1200]]));
@@ -326,7 +328,8 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
     const tot = async (rota: string, q: string) => (await ultima(`financeiro/relatorios/${rota}`, `formato=csv&${q}`)).slice(1).filter((x) => /^-?[\d.]+,\d+$/.test(x)).map(num);
     expect(await tot("baixas", "lado=receber&mes=2026-10")).toEqual([3000, 32.34, 50, 2.5, 2979.84]);
     expect(await tot("baixas", "lado=pagar&mes=2026-11")).toEqual([2870.5, 15, 40, 2845.5]);
-    expect(await tot("dre-centro-custo", "mes=2026-12")).toEqual([-487.21, -2008.74, -2495.95]);
+    // D-13 (#1324): a perda de 250 entra na DRE por centro, no centro da conta
+    expect(await tot("dre-centro-custo", "mes=2026-12")).toEqual([-737.21, -2008.74, -2745.95]);
     logar("e2");
     expect(await tot("margem", "visao=os&periodo=ano")).toEqual([999.99, -380, -50, -85.4, -515.4, 484.59, 48.5]);
     expect(await tot("margem", "visao=obra&periodo=ano")).toEqual([999.99, -320, -50, -85.4, 0, -455.4, 544.59, 54.5]);

@@ -269,7 +269,8 @@ describe("a leva não tocou no cálculo, na emissão nem nos vínculos", () => {
     // do SEG-02); a linha recusada vira erro. O cálculo e o que a planilha grava nas outras linhas continuam iguais.
     // Conferência dos números, segunda rodada (22/12): em lib/folha/calculo.ts só o arredondamento do meio centavo mudou
     // (1,5 h × 13,35 = 20,03, e não 20,02). A conta é a mesma; o número esperado está em conferencia-pessoal-pg.
-    const mudouDeProposito = ["lib/folha/calculo.ts", "lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/folha/planilha.ts", "lib/nfse/emissao-server.ts", "lib/nfse/nota.ts", "lib/nfse/plugnotas.ts", "app/api/folha/importar/route.ts"];
+    // Linguagem (5, #1327): em app/api/folha/fechar-mes/route.ts só o texto do erro do mês futuro mudou (sem "dá para").
+    const mudouDeProposito = ["lib/folha/calculo.ts", "lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/folha/planilha.ts", "lib/nfse/emissao-server.ts", "lib/nfse/nota.ts", "lib/nfse/plugnotas.ts", "app/api/folha/importar/route.ts", "app/api/folha/fechar-mes/route.ts"];
     expect(mudados.filter((arq) => !mudouDeProposito.includes(arq))).toEqual([]);
   });
 

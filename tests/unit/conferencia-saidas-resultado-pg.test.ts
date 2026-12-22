@@ -39,8 +39,8 @@ const ESPERADO = {
     saldo: 10105.72, contas: { "Banco Fictício": 8211.62, "Caixa da loja": 2014.6, "Cartão Fictício": -120.5 },
     // Competência: receitas e despesas do mês, com os encargos na data da baixa
     competencia: [[4082.34, -1252.5], [11890, -2885.5], [1279.45, -3775.4]],
-    receitaBruta: [4050, 12500, 1223.45], receitaLiquida: [4050, 11850, 1223.45], resultado: [2829.84, 9004.5, -2495.95],
-    resultadoAno: 9338.39, brutaAno: 17773.45,
+    receitaBruta: [4050, 12500, 1223.45], receitaLiquida: [4050, 11850, 1223.45], resultado: [2829.84, 9004.5, -2745.95],
+    resultadoAno: 9088.39, brutaAno: 17773.45,
     // As vendas: a receita líquida do imposto retido, sem encargo
     vendas: [4050, 11850, 1223.45],
     // Caixa: entrou e saiu das contas, e o saldo no fim do mês (dezembro com o que ainda vence)

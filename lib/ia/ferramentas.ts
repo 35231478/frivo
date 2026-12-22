@@ -6,7 +6,8 @@
  *    nunca informa empresa nem usuário: esses campos não existem nos schemas de entrada.
  * 2. Cada ferramenta declara a permissão exigida (a mesma das telas/APIs). A IA só recebe as
  *    ferramentas que o perfil pode usar, e `executarFerramenta` confere de novo antes de consultar.
- * 3. Toda consulta filtra por `empresaId`. Nenhuma ferramenta grava nada (só find/count/aggregate).
+ * 3. Toda consulta filtra por `empresaId`. Nenhuma ferramenta grava nada (só find/count/aggregate). As da Fase 5
+ *    (lib/ia/ferramentas-acoes) só PREPARAM uma proposta; gravar é o Confirmar da tela (app/api/ia/acoes).
  * 4. O que volta do banco é dado, não instrução: textos são cortados e enviados como JSON.
  */
 import { empresaTemModulo, permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
@@ -17,13 +18,14 @@ import { chaveDiaBR, hojeDiaCivil, inicioHojeBR, inicioMesBR } from "@/lib/fuso"
 import { dadosFinanceiro } from "@/lib/dashboard/dados";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import {
-  dataBR, diaBR, ehTecnico, escopoOs, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
+  dataBR, diaBR, ehTecnico, escopoOs, filtroNumero, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
 } from "@/lib/ia/base";
 import { contratoVencido } from "@/lib/contratos/vigencia";
 import { equivalenteEmMeses, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { FERRAMENTAS_FASE1 } from "@/lib/ia/ferramentas-fase1";
 import { LABELS_STATUS_CONTRATO, LABELS_TIPO_CONTRATO } from "@/lib/utils";
+import { FERRAMENTAS_ACOES } from "@/lib/ia/ferramentas-acoes";
 
 export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base";
 
@@ -33,17 +35,6 @@ const ABERTAS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO",
 /** O equivalente do contrato em `meses` meses, com a conta da lista de Contratos */
 const equivalente = (c: { periodicidade: string | null; valorMensal: unknown }, meses: number) =>
   equivalenteEmMeses([{ periodicidade: c.periodicidade, _sum: { valorMensal: c.valorMensal } }], meses);
-
-/** "OS-107", "OS-2026-0107", "0107" ou "107" → filtro pelo número da OS (ou do chamado), sempre na empresa. */
-function filtroNumero(numero: string, empresaId: string) {
-  const n = numero.trim().toUpperCase();
-  if (/^\d{1,9}$/.test(n)) {
-    // formato novo (OS-107) e antigo (OS-2026-0107): o sequencial é o que vem depois do último hífen
-    const sufixos = [...new Set([`-${String(Number(n))}`, `-${n.padStart(4, "0")}`])];
-    return { empresaId, OR: sufixos.flatMap((s) => [{ numero: { endsWith: s } }, { chamadoNumero: { endsWith: s } }]) };
-  }
-  return { empresaId, OR: [{ numero: n }, { chamadoNumero: n }] };
-}
 
 async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
   const os = await prisma.ordemServico.findFirst({
@@ -365,9 +356,13 @@ export const FERRAMENTAS: Ferramenta[] = [
     },
   },
   ...FERRAMENTAS_FASE1,
+  // Fase 5: só preparam (nível 2); gravar é o Confirmar da tela
+  ...FERRAMENTAS_ACOES,
 ];
 
 const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
+/** A ferramenta pelo nome (o Confirmar da Fase 5 confere de novo a permissão da que preparou) */
+export const ferramentaPorNome = (nome: string) => POR_NOME.get(nome);
 
 export function podeUsar(f: Pick<Ferramenta, "exige" | "mostraValores">, ctx: ContextoIA) {
   if (f.mostraValores && ehTecnico(ctx)) return false;

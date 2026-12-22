@@ -575,7 +575,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
 
   it("inativar o plano avisa quantas OS futuras do cronograma continuam na agenda", async () => {
     const { id } = await publicado(["q1"], { intervaloMeses: 6 });
-    expect((await chamar("impacto", "GET", { id })).json.avisos).toContain("2 OS futuras do cronograma seguem na agenda; ao inativar, dá para cancelá-las de uma vez.");
+    expect((await chamar("impacto", "GET", { id })).json.avisos).toContain("2 OS futuras do cronograma seguem na agenda; ao inativar, elas podem ser canceladas de uma vez.");
   });
 
   /* ───────── permissões ───────── */
