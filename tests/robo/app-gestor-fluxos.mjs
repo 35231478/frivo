@@ -231,8 +231,14 @@ const FLUXOS = {
       await page.waitForTimeout(3500);
       const rota = new URL(page.url()).pathname;
       const aviso = (await page.locator("[data-sonner-toast], [role=alert], [role=status]").allInnerTexts()).join(" ").trim();
-      const fingiuSalvar = /salv[oa]|cadastrad[oa]|criad[oa]/i.test(aviso);
-      return { ok: !fingiuSalvar && (/\/login/.test(rota) || !!aviso), detalhe: `depois do Salvar: ${rota}; aviso: ${aviso.slice(0, 140) || "nenhum"}` };
+      // "nada foi salvo" é o aviso certo; "salvo", "cadastrado" ou "criado" sem o "nada" é fingir que salvou
+      const fingiuSalvar = !/nada foi salvo/i.test(aviso) && /salv[oa]|cadastrad[oa]|criad[oa]/i.test(aviso);
+      // o certo: fica no formulário com o que foi digitado e avisa (ou, no mínimo, vai ao login avisando)
+      const ficouComDados = rota === "/clientes/novo" && (await page.locator("main input").evaluateAll((es, m) => es.some((e) => e.value.includes(m)), marca));
+      return {
+        ok: !fingiuSalvar && !!aviso && (ficouComDados || /\/login/.test(rota)),
+        detalhe: `depois do Salvar: ${rota}${ficouComDados ? " com o que foi digitado" : ""}; aviso: ${aviso.slice(0, 140) || "nenhum"}`,
+      };
     } finally { await ctx.close(); }
   },
 
