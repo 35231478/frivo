@@ -6,6 +6,7 @@ import { Prisma } from "@prisma/client";
 import { formularioEditarSchema } from "@/lib/formulario-schema";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { mesmoConteudo, planejarFilhos } from "@/lib/sincronizar-filhos";
+import { SELECT_CONDICOES, comChave, gravarCondicoes } from "@/lib/formularios/condicoes-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -22,7 +23,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Só os campos do formulário (empresaId e afins do corpo são descartados) e edição parcial
   const parsed = formularioEditarSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return erroDeValidacao(parsed.error);
-  const { campos, tipoOsId, ...resto } = parsed.data;
+  const { campos: camposCorpo, tipoOsId, ...resto } = parsed.data;
+  const campos = camposCorpo ? comChave(camposCorpo) : undefined;
   try { await validarRefEmpresa("tipoOs", tipoOsId, empresaId, "Tipo de OS"); }
   catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 
@@ -53,10 +55,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   });
 
   const atualizado = await prisma.$transaction(async (tx) => {
-    if (plano) {
+    if (plano && campos) {
+      const idDaChave = new Map<string, string>();
       if (plano.inativar.length) await tx.formularioCampo.updateMany({ where: { id: { in: plano.inativar }, formularioId: id }, data: { ativo: false } });
-      for (const c of plano.atualizar) await tx.formularioCampo.update({ where: { id: c.id }, data: { ...dadosCampo(c), ativo: true } });
-      for (const c of plano.criar) await tx.formularioCampo.create({ data: { ...dadosCampo(c), formularioId: id, ativo: true } });
+      for (const c of plano.atualizar) { await tx.formularioCampo.update({ where: { id: c.id }, data: { ...dadosCampo(c), ativo: true } }); idDaChave.set(c.chave, c.id); }
+      for (const c of plano.criar) { const n = await tx.formularioCampo.create({ data: { ...dadosCampo(c), formularioId: id, ativo: true }, select: { id: true } }); idDaChave.set(c.chave, n.id); }
+      await gravarCondicoes(tx, id, campos, idDaChave);
     }
     return tx.formularioTemplate.update({
       where: { id },
@@ -67,7 +71,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         ...(tipoOsId !== undefined && { tipoOsId: tipoOsId || null }),
       },
       include: {
-        campos: { where: { ativo: true }, orderBy: { ordem: "asc" } },
+        campos: { where: { ativo: true }, orderBy: { ordem: "asc" }, include: { condicoes: SELECT_CONDICOES } },
         tipoOs: { select: { id: true, nome: true, cor: true } },
       },
     });
