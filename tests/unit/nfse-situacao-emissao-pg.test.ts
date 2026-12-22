@@ -104,7 +104,9 @@ describe.skipIf(!URL_PG)("situação da emissão (PostgreSQL real)", () => {
   it("a página da central passa a situação da empresa da sessão para a tela", async () => {
     sessao.atual = { user: { id: "u1", name: "Ana", email: "a@x.com", empresaId: "e1", role: "OPERADOR", permissoes: montarPermissoes({ financeiro: ["visualizar", "medicoes", "fiscal"] }) } };
     const m = await import("@/app/(dashboard)/financeiro/notas-fiscais/page");
-    const el: any = await m.default({ searchParams: Promise.resolve({}) });
+    const pagina: any = await m.default({ searchParams: Promise.resolve({}) });
+    // A central fica abaixo das abas NFS-e / NF-e
+    const el: any = [pagina, ...[pagina.props.children].flat()].find((c: any) => c?.props?.emissao);
     expect(el.props.emissao.nivel).toBe("travada");
     const { hrefSecaoConfig } = await import("@/lib/navegacao/configuracoes");
     expect(el.props.emissao.hrefConfig).toBe(hrefSecaoConfig("dados-fiscais"));
