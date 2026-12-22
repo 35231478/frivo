@@ -4,6 +4,7 @@ import { registrarAlteracaoEquipamento } from "@/lib/equipamento/historico-cadas
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 import { retirarEquipamentoDasFuturas, textoRetirada } from "@/lib/pmoc-futuras-server";
 import { prisma } from "@/lib/prisma";
+import { acertarVendaDaOs } from "@/lib/estoque/venda-server";
 import { fecharPendenciasPeloOrcamento, reabrirPendenciasDoOrcamento, semDerrubarPendencia } from "@/lib/orcamentos/pendencia-server";
 import { contratoGeraFinanceiro, encerrarFinanceiroDoContrato, gerarPrevisaoContratoContasReceber, reabrirOsDoContrato } from "@/lib/financeiro-server";
 import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
@@ -65,7 +66,10 @@ export async function cancelarOs(id: string, ctx: ContextoItem, opts: { recusa?:
   if (os.status === "CANCELADA") return ok("Já estava cancelada");
   const bloqueio = await motivoBloqueioInativacao(id);
   if (bloqueio) return falha("bloqueado", bloqueio);
-  await prisma.ordemServico.update({ where: { id }, data: { status: "CANCELADA" } });
+  await prisma.$transaction(async (tx) => {
+    await tx.ordemServico.update({ where: { id }, data: { status: "CANCELADA" } });
+    await acertarVendaDaOs(tx, { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId }, id);
+  });
   // Os técnicos das atividades em aberto recebem o push "OS cancelada" (depois da resposta)
   agendarPush(() => notificarOsCancelada(ctx.empresaId, id, ctx.motivo));
   await prisma.osHistorico.create({

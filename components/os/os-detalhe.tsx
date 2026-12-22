@@ -115,7 +115,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   // E4.1/E4.2: a separação e o consumo de material (estado por material do snapshot) — a seção conta o que falta
   const materiaisOs = useMemo(() => materiaisDaOs(os.itensOrcamento ?? []), [os.itensOrcamento]);
   const separacao = useMemo(() => resumoSeparacao(materiaisOs, os.status === "CANCELADA"), [materiaisOs, os.status]);
-  // QA-38: produto do catálogo como item (fora de serviço) não entra na separação; a seção Materiais diz isso
+  // QA-38: o produto avulso antigo, ainda sem material, fica fora da separação; a seção Materiais diz isso
   const produtosFora = useMemo(() => produtosForaDaSeparacao(os.itensOrcamento ?? []), [os.itensOrcamento]);
   // Loja de Módulos: a OS é do núcleo e continua inteira; o que é do Estoque (separar, reservar,
   // devolver) some quando a empresa não usa o módulo. O material consumido FICA: é custo da OS.

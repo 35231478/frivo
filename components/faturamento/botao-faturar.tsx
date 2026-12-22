@@ -27,7 +27,9 @@ export const hrefEmitirFatura = (id: string) => `/financeiro/faturas/${id}?nfse=
 const CLASSE_SELECT = "bg-white border border-surface-border rounded-lg px-2.5 py-2 text-sm text-ink focus:outline-none focus:border-primary-500";
 
 /** Mensagem única dos toasts depois de faturar (cheio ou parcial; também o "Aprovar e faturar" do painel Conferir) */
-export function avisarFaturado(d: { rotulo: string; jaExistia?: boolean; parcelas?: number; avisoParcelas?: string }) {
+export function avisarFaturado(d: { rotulo: string; jaExistia?: boolean; parcelas?: number; avisoParcelas?: string; avisoEstoque?: string }) {
+  // QA-38: a venda sem OS baixou o estoque e o saldo ficou negativo
+  if (d.avisoEstoque) toast(d.avisoEstoque, "info");
   if (d.avisoParcelas) { toast(d.avisoParcelas, "info"); return; }
   toast(d.jaExistia ? `Já faturado: ${d.rotulo}.` : d.parcelas ? `${d.rotulo} criada em ${d.parcelas} parcelas.` : `${d.rotulo} criada.`, d.jaExistia ? "info" : "sucesso");
 }

@@ -11,6 +11,7 @@ import { pode } from "@/lib/permissoes";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { semCustoNosItensOs } from "@/lib/os/custo";
 import { liberarDevolvidosAoReabrir } from "@/lib/estoque/separacao-server";
+import { acertarVendaDaOs } from "@/lib/estoque/venda-server";
 import { motivoNaoReabrirCancelada } from "@/lib/os/substituida";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { cancelarOs, statusHttp } from "@/lib/acoes-massa/regras";
@@ -292,6 +293,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   let atualizado = await prisma.$transaction(async (tx) => {
     const o = await tx.ordemServico.update({ where: { id }, data });
     if (reabrindo) await liberarDevolvidosAoReabrir(tx, id);
+    // QA-38: o orçamento faturado passa a vender sem a OS (cancelada) ou volta a sair por ela (reaberta)
+    if (reabrindo || (status === "CANCELADA" && existente.status !== "CANCELADA")) await acertarVendaDaOs(tx, { empresaId, usuarioId }, id);
     return o;
   });
   // O prazo de atendimento é o do contrato para a prioridade da OS, contado da abertura do chamado:

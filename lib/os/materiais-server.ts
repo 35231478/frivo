@@ -11,6 +11,7 @@ import { custoDoMaterialOs } from "@/lib/os/custo";
 import { custosMedios } from "@/lib/estoque/custo";
 import { comportamentoDoProduto } from "@/lib/estoque/categoria";
 import { regraDoContrato } from "@/lib/contratos/materiais-campo";
+import { temModulo } from "@/lib/modulos/servidor";
 
 /**
  * Estoque E3.3b — lado do servidor dos itens da OS com materiais/peças. A regra é a pura (lib/os/materiais +
@@ -110,12 +111,37 @@ async function gravarFilhos(tx: Tx, osId: string, itemId: string, p: ItemOsPrepa
   }
 }
 
+/**
+ * QA-38: o produto avulso da OS (item PRODUTO do catálogo, que controla estoque e não vem de um serviço nem do campo)
+ * tem o próprio material, com a mesma quantidade: é ele que entra na separação e baixa o estoque no consumo. O item é a
+ * cobrança, o material é o físico; nada muda no valor. Sem o módulo Estoque, nada nasce.
+ */
+export async function materialDoProdutoAvulso(tx: Tx, itemId: string) {
+  const i = await tx.osItemOrcamento.findUnique({
+    where: { id: itemId },
+    select: {
+      tipo: true, produtoId: true, materialId: true, materialCampoId: true, descricao: true, quantidade: true, valorUnitario: true, ordemServicoId: true,
+      ordemServico: { select: { empresaId: true } }, produto: { select: { nome: true, unidade: true, controlaEstoque: true } }, materiais: { select: { id: true }, take: 1 },
+    },
+  });
+  if (!i || i.tipo !== "PRODUTO" || !i.produtoId || i.materialId || i.materialCampoId || !i.produto?.controlaEstoque) return;
+  if (i.materiais.length) { await tx.osMaterial.update({ where: { id: i.materiais[0].id }, data: { quantidade: i.quantidade, valorVendaUnit: i.valorUnitario } }); return; }
+  const { empresaId } = i.ordemServico;
+  if (!(Number(i.quantidade) > 0) || !(await temModulo(empresaId, "estoque"))) return;
+  const custo = (await custosMedios(empresaId, [i.produtoId], tx)).get(i.produtoId) ?? null;
+  await tx.osMaterial.create({ data: {
+    ordemServicoId: i.ordemServicoId, osItemId: itemId, produtoId: i.produtoId, descricao: i.produto.nome, unidade: i.produto.unidade || "un",
+    comportamento: "VENDA_A_PARTE", quantidade: i.quantidade, quantidadePadrao: i.quantidade, valorVendaUnit: i.valorUnitario, custoUnit: custo, origem: "AVULSO",
+  } });
+}
+
 /** Cria o item da OS (serviço com materiais → snapshot + peças derivadas) no fim da lista. */
 export async function criarItemOs(tx: Tx, osId: string, p: ItemOsPreparado, extra: Record<string, unknown> = {}) {
   const ultimo = await tx.osItemOrcamento.findFirst({ where: { ordemServicoId: osId }, orderBy: { ordem: "desc" }, select: { ordem: true } });
   const ordem = (ultimo?.ordem ?? -1) + 1 + (p.pecas.length ? 0 : 0);
   const item = await tx.osItemOrcamento.create({ data: { ...linha(p), ordemServicoId: osId, ordem, ...extra } });
   await gravarFilhos(tx, osId, item.id, p, ordem, extra);
+  await materialDoProdutoAvulso(tx, item.id);
   return item;
 }
 
@@ -126,6 +152,7 @@ export async function regravarItemOs(tx: Tx, osId: string, itemId: string, p: It
   await tx.osMaterial.deleteMany({ where: { osItemId: itemId } });
   const item = await tx.osItemOrcamento.update({ where: { id: itemId }, data: linha(p) });
   await gravarFilhos(tx, osId, itemId, p, atual?.ordem ?? 0);
+  await materialDoProdutoAvulso(tx, itemId);
   return item;
 }
 
@@ -134,7 +161,10 @@ export async function regravarItemOs(tx: Tx, osId: string, itemId: string, p: It
  * materiais e as peças derivadas ficam como estão — não dependem da quantidade nem do preço da linha.
  */
 export async function atualizarValoresDoItemOs(tx: Tx, itemId: string, p: ItemOsPreparado) {
-  return tx.osItemOrcamento.update({ where: { id: itemId }, data: linha(p) });
+  const item = await tx.osItemOrcamento.update({ where: { id: itemId }, data: linha(p) });
+  // O produto avulso: o material dele acompanha a quantidade
+  await materialDoProdutoAvulso(tx, itemId);
+  return item;
 }
 
 /** Include do item da OS com o snapshot e a peça de origem (o que a tela e a fatura leem). */

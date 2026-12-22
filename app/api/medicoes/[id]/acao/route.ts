@@ -6,6 +6,7 @@ import { registrarPedido } from "@/lib/pedido-cliente/server";
 import { acaoMedicaoSchema } from "@/lib/validations";
 import { buildMedicaoPublicUrl } from "@/lib/medicao-helpers";
 import { ErroCobrancaMedicao, desfazerContasDaMedicao } from "@/lib/financeiro-server";
+import { acertarVendaDaFatura } from "@/lib/estoque/venda-server";
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
 import { motivoNaoEnviar, motivoNaoRegistrarPagamento, rotuloMedicao } from "@/lib/faturamento/fatura";
 import { z } from "zod";
@@ -227,6 +228,8 @@ export async function POST(req: NextRequest, { params }: Params) {
         }
         await tx.medicao.update({ where: { id }, data: { status: "CANCELADA" } });
         await desfazerContasDaMedicao({ id, numero: medicao.numero, empresaId }, session.user!.id, tx);
+        // QA-38: o que a venda sem OS tinha baixado volta ao estoque
+        await acertarVendaDaFatura(tx, { empresaId, usuarioId: session.user!.id }, id);
         return null;
       }, { timeout: 20_000 });
       if (recusa) return NextResponse.json(recusa, { status: 409 });

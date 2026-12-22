@@ -210,7 +210,8 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
 
   /** A edição da linha como USO, no painel da leva 1: só o que mudou vai para o servidor */
   const edicaoDaLinha = (i: ItemOs, motivo: string | null): EdicaoDoSelecionado => {
-    const comMateriais = !!i.materiais?.length;
+    // QA-38: o material do produto avulso é só o físico (separação); o preço é o da linha
+    const comMateriais = (i.tipo ?? "SERVICO") === "SERVICO" && !!i.materiais?.length;
     // Sem o campo de preço: total digitado à mão (muda em "Materiais e peças") ou item da tabela sem "Alterar preço de tabela"
     const semPreco = (i.valorManual && comMateriais) || (naTabela(i) && !podeAlterarPrecoTabela);
     return {
@@ -308,7 +309,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
                   {derivada && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-acento-claro text-acento" data-peca-de={nomeDoServico.get(i.material?.osItemId ?? "") ?? ""}>Peça · {nomeDoServico.get(i.material?.osItemId ?? "") ?? "serviço"}</span>}
                   {doOrcamento && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted">Do orçamento</span>}
                   {i.materialCampoId && <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded", i.conferirCampo ? "bg-atencao-claro text-atencao-texto" : "bg-surface-alt text-ink-muted")} data-item-campo={i.conferirCampo ? "conferir" : "conferido"}>{ETIQUETA_CAMPO}{i.conferirCampo ? " · a conferir" : ""}</span>}
-                  {!!i.materiais?.length && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted" data-com-materiais>{textoQtdMateriais(i.materiais.length)} · ajuste {formatarMoeda(num(i.ajusteMateriais))}</span>}
+                  {(i.tipo ?? "SERVICO") === "SERVICO" && !!i.materiais?.length && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted" data-com-materiais>{textoQtdMateriais(i.materiais.length)} · ajuste {formatarMoeda(num(i.ajusteMateriais))}</span>}
                   {i.valorManual && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-atencao-claro text-atencao-texto">Valor manual</span>}
                 </div>
                 <div className="mt-1 sm:mt-0 flex flex-wrap items-center gap-x-4 gap-y-1 sm:justify-end shrink-0">
