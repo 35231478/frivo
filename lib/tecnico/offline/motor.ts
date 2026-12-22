@@ -17,6 +17,7 @@ import { SEM_OS } from "@/lib/tecnico/despesas";
 import { CABECALHO_APARELHO, CABECALHO_FILA } from "@/lib/tecnico/saiu-do-dia";
 import { NAO_TRAVAM, STATUS_JA_CONCLUIDA, esperaRecusada } from "@/lib/tecnico/offline/trava";
 import type { ConflitoNaFila } from "@/lib/tecnico/continuidade";
+import { CHAVE_CONTATO, situacaoContato, type Contato, type SituacaoContato } from "@/lib/tecnico/offline/contato";
 import { CHAVE_ENVIADOS, comEnviados } from "@/lib/veiculos/pedido-fotos";
 
 export type Situacao = "offline" | "sincronizando" | "pendente" | "sincronizado" | "erro" | "sessao" | "recusado";
@@ -34,12 +35,16 @@ export interface EstadoSync {
   ultimoSync: number | null;
   /** Muda a cada alteração da fila/retratos (a tela relê o banco) */
   versao: number;
+  /** Os dias sem falar com o servidor (null = o app não confere: ver abrirContato) */
+  contato?: SituacaoContato | null;
 }
 
 export const LIMITE_LOTE_BYTES = 3_000_000;
 export const MAX_LOTE = 40;
 const INTERVALO_MS = 30_000;
 const ESPERA_MAX_MS = 5 * 60_000;
+/** A marca do último contato é regravada no aparelho no máximo a cada 10 min */
+const MARCA_CONTATO_MS = 10 * 60_000;
 /** Prazo de um envio da fila (um lote) e de uma leitura (retrato, Meu dia): passou disso, é falha de rede */
 export const PRAZO_ENVIO_MS = 90_000;
 export const PRAZO_LEITURA_MS = 30_000;
@@ -212,6 +217,11 @@ export class MotorSync {
   aoSincronizar: (() => void) | null = null;
   /** O acesso foi encerrado pela empresa e as cópias já saíram do aparelho: a tela fecha */
   aoEncerrar: (() => void) | null = null;
+  /** A tela diz se dá para fechar agora (há texto digitado e não gravado? espera a gravação) */
+  podeTravar: (() => boolean) | null = null;
+  private contato: Contato | null = null;
+  /** 7 dias sem contato: nada sobe nem desce até a nova entrada (gravar continua valendo, e nada se apaga) */
+  private travado = false;
   private prazoEnvioMs: number;
   private prazoLeituraMs: number;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -302,6 +312,42 @@ export class MotorSync {
       await this.recontar(true);
       this.aoEncerrar?.();
     }).catch(() => { /* sem resposta: a próxima recusa pergunta de novo */ });
+  }
+
+  /* ── 7 dias sem contato pede nova entrada (lib/tecnico/offline/contato) ── */
+  /**
+   * Ao abrir o app, antes de `ligar`: `entrada` é o login da página. Um login mais novo que o guardado é a nova entrada:
+   * o prazo recomeça e a fila sobe sozinha. A página guardada no aparelho traz o login de antes e não destrava.
+   */
+  async abrirContato(entrada: number | null): Promise<void> {
+    const agora = this.agora();
+    // A fila é contada junto: o "Sair" tocado logo na abertura já sabe o que está no aparelho
+    const [c] = await Promise.all([this.banco.ler<Contato>(CHAVE_CONTATO), this.recontar()]);
+    const nova = !c || (entrada !== null && entrada > (c.entrada ?? 0));
+    this.contato = nova ? { em: agora, entrada: entrada ?? c?.entrada ?? null, visto: agora } : c;
+    if (nova) void this.guardarContato(this.contato!);
+    await this.conferirContato();
+  }
+  async conferirContato(): Promise<void> {
+    if (!this.contato) return;
+    const agora = this.agora();
+    const s = situacaoContato(this.contato, agora);
+    if (s.fase === "entrada" && !this.travado && (this.podeTravar?.() ?? true)) this.travado = true;
+    const antes = this.estado.contato;
+    if (antes?.dias !== s.dias || antes?.travado !== this.travado) this.publicar({ contato: { ...s, travado: this.travado } });
+    if (agora - this.contato.visto > MARCA_CONTATO_MS) await this.guardarContato({ ...this.contato, visto: agora });
+  }
+  /** O servidor respondeu a esta sessão */
+  private houveContato() {
+    if (!this.contato || this.travado) return;
+    const agora = this.agora();
+    const avisava = this.estado.contato?.fase !== "ok";
+    if (!avisava && Math.abs(agora - this.contato.em) < MARCA_CONTATO_MS) return;
+    void this.guardarContato({ ...this.contato, em: agora, visto: agora }).then(() => this.conferirContato());
+  }
+  private async guardarContato(c: Contato) {
+    this.contato = c;
+    await this.banco.gravar(CHAVE_CONTATO, c).catch(() => { /* banco fechado: vale a memória */ });
   }
 
   /** Espera a rodada em andamento (se houver) terminar. */
@@ -482,7 +528,7 @@ export class MotorSync {
     return this.baixarRetrato(atividadeId);
   }
   private async baixarRetratoAgora(atividadeId: string): Promise<RetratoAtividade | null> {
-    if (!this.online()) { this.publicar(); return null; }
+    if (!this.online() || this.travado) { this.publicar(); return null; }
     const pedidoEm = this.agora();
     try {
       const r = await this.pedir(`/api/tecnico/atividades/${encodeURIComponent(atividadeId)}`, { cache: "no-store" }, this.prazoLeituraMs);
@@ -491,6 +537,7 @@ export class MotorSync {
       const retrato: RetratoAtividade = await r.json();
       await this.banco.guardarRetrato(retrato, pedidoEm);
       this.semRede = false;
+      this.houveContato();
       await this.recontar(true);
       preCarregarFotosDaFicha(retrato);
       return retrato;
@@ -532,7 +579,7 @@ export class MotorSync {
     const guardada = await this.banco.ler<{ dados: T; baixadoEm: number }>(chave).catch(() => null);
     // C2/C3: o servidor respondeu com erro — vai junto com a cópia guardada (a tela diz o motivo, não "Sem sinal")
     let erro: string | undefined;
-    if (!this.online()) this.publicar(); // o indicador já mostra "Offline"
+    if (!this.online() || this.travado) this.publicar(); // o indicador já mostra "Offline"
     else {
       try {
         const extra = typeof cabecalhos === "function" ? cabecalhos(guardada?.dados ?? null) : cabecalhos;
@@ -543,6 +590,7 @@ export class MotorSync {
           const baixadoEm = this.agora();
           await this.banco.gravar(chave, { dados, baixadoEm }).catch(() => { /* banco fechado: a lista vale só agora */ });
           this.semRede = false; this.publicar();
+          this.houveContato();
           return { dados, baixadoEm, doAparelho: false };
         } else erro = await motivoDaRespostaLista(r);
       } catch { this.semRede = true; this.publicar(); }
@@ -575,7 +623,7 @@ export class MotorSync {
     // Já rodando: pede mais uma volta ao final (o que entrou na fila no meio também sobe)
     if (this.rodando) { this.deNovo = true; this.forcado ||= forcar; return this.rodando; }
     // Sem sinal não há o que tentar: o indicador fica em "Offline" (antes piscava "Sincronizando…" a cada toque)
-    if (!this.online()) return this.recontar();
+    if (!this.online() || this.travado) return this.recontar();
     if (!forcar && this.agora() < this.proximaTentativa) return Promise.resolve();
     this.rodando = (async () => {
       try {
@@ -657,6 +705,7 @@ export class MotorSync {
         // Resposta que não é a do sync (proxy, portal de Wi-Fi): tenta de novo mais tarde, sem estourar
         let resultados: ResultadoServidor[];
         try { ({ resultados } = (await res.json()) as { resultados: ResultadoServidor[] }); } catch { falhouRede = true; break; }
+        this.houveContato();
         const porId = new Map(resultados.map((r) => [r.id, r]));
         const mudadas: OperacaoFila[] = [];
         const recusouNoLote = new Set<string>();
@@ -734,13 +783,14 @@ export class MotorSync {
   /* ── gatilhos ── */
   ligar() {
     if (this.desligar || typeof window === "undefined") return;
-    const aoVoltar = () => { this.semRede = false; this.proximaTentativa = 0; void this.sincronizar(); };
+    const conferirESubir = () => { void this.conferirContato().then(() => this.sincronizar()); };
+    const aoVoltar = () => { this.semRede = false; this.proximaTentativa = 0; conferirESubir(); };
     const aoCair = () => this.publicar();
-    const aoMostrar = () => { if (document.visibilityState === "visible") void this.sincronizar(); };
+    const aoMostrar = () => { if (document.visibilityState === "visible") conferirESubir(); };
     window.addEventListener("online", aoVoltar);
     window.addEventListener("offline", aoCair);
     document.addEventListener("visibilitychange", aoMostrar);
-    this.timer = setInterval(() => { if (this.estado.pendentes) void this.sincronizar(); }, INTERVALO_MS);
+    this.timer = setInterval(() => { void this.conferirContato().then(() => { if (this.estado.pendentes) return this.sincronizar(); }); }, INTERVALO_MS);
     this.desligar = () => {
       window.removeEventListener("online", aoVoltar);
       window.removeEventListener("offline", aoCair);

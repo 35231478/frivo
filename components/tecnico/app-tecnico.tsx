@@ -12,6 +12,7 @@ import { AcessoNaSincronizacao } from "@/components/tecnico/acesso-na-sincroniza
 import { CalendarDays, Loader2, MessageCircle, Sun, Trophy, UserRound } from "lucide-react";
 import { Avisos, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
+import { textoAvisoContato } from "@/lib/tecnico/offline/contato";
 import { toqueLeve } from "@/lib/haptico";
 import { FrivoMark } from "@/components/layout/frivo-logo";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
@@ -245,6 +246,10 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
         <FaixaLocalizacao />
       </header>
       {semBanco && motor && <p className="bg-atrasado text-white text-sm px-4 py-2" data-faixa-sem-armazenamento>{MSG_FAIXA_SEM_ARMAZENAMENTO}</p>}
+      {/* Do 5º dia sem contato com o servidor em diante (com 7, o app pede nova entrada) */}
+      {estado.contato && estado.contato.fase !== "ok" && (
+        <p role="status" className="bg-atrasado text-white text-sm px-4 py-2" data-faixa-contato={estado.contato.dias}>{textoAvisoContato(estado.contato)}</p>
+      )}
       {/* O fim da página fica acima da barra inferior, qualquer que seja a altura dela (safe area do aparelho) */}
       <main className="max-w-2xl mx-auto px-4 pt-4" style={{ paddingBottom: espacoNoFimDaTela(semBarra) }}>
         {/* N3 (decisão do Edione): com a trava na frente, Perfil › Sincronização abre por cima dela (o indicador do topo

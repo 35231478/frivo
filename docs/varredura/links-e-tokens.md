@@ -36,7 +36,7 @@ documento abre sempre.
 | Sistema: login bloqueado, colaborador desligado, senha trocada, "Sair" | Cai no pedido seguinte. Já estava certo |
 | Portal: contato bloqueado ou senha trocada | Cai no pedido seguinte. Já estava certo |
 | App do técnico, com sinal | Não lê nem envia. As cópias ficavam no aparelho. **Corrigido** (L6) |
-| App do técnico, sem sinal | Continua abrindo o que já estava no aparelho até o primeiro sinal (decisão 1) |
+| App do técnico, sem sinal | Continuava abrindo sem prazo. **Corrigido** (L7): 7 dias sem contato pedem nova entrada |
 
 ## Corrigidos
 
@@ -53,6 +53,10 @@ documento abre sempre.
 - **L6. App de quem foi bloqueado ou desligado.** No primeiro contato com o servidor, clientes, endereços, conversas e
   atividades saem do aparelho e o app volta à tela de entrar. O que não foi enviado fica guardado e sobe se o acesso
   voltar. Sessão só vencida não apaga nada. A tela de entrar também apaga essas cópias.
+- **L7. App sem contato com o servidor** (decisão do Edione, 22/12/2026). Do 5º dia em diante, uma faixa avisa quantos dias
+  faltam. Com 7, o app fecha e pede nova entrada. Nada gravado e não enviado se apaga: fila, fotos e checklist do veículo
+  ficam no aparelho, a tela mostra quantas gravações estão guardadas e o envio começa sozinho depois da entrada. Com algo
+  digitado e ainda não gravado, a tela só fecha depois de gravar. Atrasar o relógio do aparelho não estica o prazo.
 
 ## O que muda no dia a dia
 
@@ -60,19 +64,18 @@ documento abre sempre.
   renova, com o mesmo endereço.
 - Medição e aditivo aprovados e termo assinado não têm reenvio: 180 dias depois da aprovação, o cliente abre pelo portal ou
   recebe o PDF.
+- Quem passa 7 dias sem abrir o app com sinal (férias, por exemplo) entra de novo com e-mail e senha.
 - Trocar o e-mail de quem ainda não criou a senha pede um convite novo.
 
 ## Decisões para o Edione
 
-1. **App sem sinal de quem foi bloqueado.** Sem contato com o servidor não há como avisar o aparelho. Recomendação: pedir
-   entrada de novo depois de 7 dias sem contato, mantendo a fila. Afeta quem trabalha muitos dias sem sinal.
-2. **Empresa desativada.** O login cai, mas os links já enviados aos clientes continuam abrindo. Recomendação: manter, para
+1. **Empresa desativada.** O login cai, mas os links já enviados aos clientes continuam abrindo. Recomendação: manter, para
    o cliente final não perder boleto e documentos.
-3. **Medição da obra recusada.** Volta a rascunho e o link mostra o rascunho com "Medição em revisão". Recomendação:
+2. **Medição da obra recusada.** Volta a rascunho e o link mostra o rascunho com "Medição em revisão". Recomendação:
    mostrar só o aviso, sem os valores em edição.
-4. **PMOC e painel de TV não vencem.** Recomendação: manter; os dois têm como desligar.
+3. **PMOC e painel de TV não vencem.** Recomendação: manter; os dois têm como desligar.
 
 ## Prints
 
 `docs/varredura/prints/links/`, base fictícia, em 390 e 1440. O "antes" é o mesmo documento com o link dentro do prazo, que é o que
-a página vencida mostrava.
+a página vencida mostrava. Os do app (`app-aviso`, `app-entrada`) mostram o 5º e o 7º dia sem contato.
