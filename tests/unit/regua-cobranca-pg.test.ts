@@ -129,7 +129,7 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
 
   it("a rotina: manda os lembretes de hoje, com o modelo certo, e registra tudo", async () => {
     const r = await srv.processarReguaCobranca();
-    expect(r).toEqual({ empresas: 1, enviados: 7, semDestinatario: 2, falhas: 0, outroEmailHoje: 1 });
+    expect(r).toEqual({ empresas: 1, enviados: 7, semDestinatario: 2, falhas: 0, outroEmailHoje: 1, whatsapp: { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0 } });
     const assuntos = Object.fromEntries(resend.enviados.map((m) => [m.subject.includes("atraso") ? "atraso" : "lembrete", true]));
     expect(assuntos).toEqual({ atraso: true, lembrete: true });
     expect(resend.enviados.every((m) => [m.to].flat().includes("financeiro@alfa.com"))).toBe(true);
@@ -209,7 +209,7 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     expect((await chamar("configuracoes/regua-cobranca", "PUT", { ativa: true, dias: [-31], maxEnvios: 2 })).status).toBe(400);
     expect((await chamar("configuracoes/regua-cobranca", "PUT", { ativa: true, dias: [1], maxEnvios: 0 })).status).toBe(400);
     const salvo = await chamar("configuracoes/regua-cobranca", "PUT", { ativa: true, dias: [5, -1, 0], maxEnvios: 3 });
-    expect(salvo).toEqual({ status: 200, json: { ativa: true, dias: [-1, 0, 5], maxEnvios: 3 } });
+    expect(salvo).toEqual({ status: 200, json: { ativa: true, dias: [-1, 0, 5], maxEnvios: 3, whatsapp: { ativo: false, modeloAntesId: null, modeloAtrasoId: null } } });
     // A outra empresa não muda
     expect(await prisma.configuracao.findUnique({ where: { empresaId: "e2" }, select: { reguaCobrancaDias: true } })).toEqual({ reguaCobrancaDias: [-3, 0, 3, 7] });
   });
