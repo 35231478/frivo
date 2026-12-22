@@ -29,6 +29,28 @@ type Db = Prisma.TransactionClient | typeof prisma;
 export type ContratoComCliente = Contrato & { cliente: Cliente };
 
 /**
+ * Os contratos que a competência cobra: os ativos e o que saiu de Ativo (suspenso, encerrado...) e ainda tem a previsão
+ * daquela competência em aberto: como no Conta Azul, a parcela atual fica quando o contrato para
+ * (lib/financeiro-server › previsoesQueSaemDoContrato). Cancelado nunca entra.
+ */
+export async function contratosQueCobram(db: Db, empresaId: string, ano: number, mes: number) {
+  return db.contrato.findMany({
+    where: {
+      empresaId,
+      OR: [
+        { status: "ATIVO" },
+        {
+          status: { notIn: ["ATIVO", "CANCELADO"] },
+          contasReceber: { some: { refAno: ano, refMes: mes, status: "PREVISTO", medicaoId: null, lancamentoId: null, excluidaEm: null } },
+        },
+      ],
+    },
+    include: { cliente: true },
+    orderBy: { numero: "asc" },
+  });
+}
+
+/**
  * Medição viva (não cancelada) que já cobra o contrato nesta competência — direta ou pela previsão ligada.
  * `exceto`: a própria medição (a edição e a aprovação não acusam a si mesmas).
  */

@@ -12,7 +12,7 @@ import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
 import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { classificacaoDoRateio } from "@/lib/financeiro/rateio-filtro";
-import { faixaDaColuna, FORNECEDOR_DA_CONTA, type Db } from "@/lib/financeiro/movimentos-server";
+import { faixaDaColuna, FORNECEDOR_DA_CONTA, ondeCompetenciaDaReceita, type Db } from "@/lib/financeiro/movimentos-server";
 import { cardCompetencia, lerOrdem, montarCompetencia, type Competencia, type FiltrosCompetencia, type OrdemCompetencia } from "@/lib/financeiro/competencia";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 
@@ -41,11 +41,7 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
       where: {
         // O OR da renegociação e o da data, cada um no seu AND
         empresaId, excluidaEm: null, status: { not: "CANCELADO" }, lancamentoId: null,
-        AND: [NAO_E_RENEGOCIACAO, { OR: [
-          faixa("dataCompetencia"),
-          { AND: [{ dataCompetencia: null }, faixa("dataVencimento")] },
-          { AND: [{ dataCompetencia: null }, { dataVencimento: null }, faixa("criadoEm")] },
-        ] }],
+        AND: [NAO_E_RENEGOCIACAO, ondeCompetenciaDaReceita(periodo)],
       },
       select: {
         id: true, numero: true, descricao: true, valor: true, status: true, dataCompetencia: true, dataVencimento: true, criadoEm: true,
