@@ -14,6 +14,8 @@ export interface ClienteInfo {
   endereco?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null;
   /** FISICA | JURIDICA: o rótulo do documento quando os dígitos não dizem (R4) */
   tipoPessoa?: string | null;
+  /** O contato do cliente, como no relatório do Field (Telefone e E-mail em Dados do cliente) */
+  telefone?: string | null; celular?: string | null; email?: string | null;
 }
 export interface ContratoInfo {
   numero: string; artNumero?: string | null; responsavelTecnico?: { nome: string; crea?: string | null } | null;
