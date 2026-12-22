@@ -362,7 +362,7 @@ function Tabela({
             sel: massa ? <CheckboxLinha id={e.id} rotulo={descricaoEquipamento(e)} /> : null,
             equipamento: (
               <span className="flex items-center gap-2 min-w-0">
-                <Link href={`/equipamentos/${e.id}`} className="flex items-center gap-2 min-w-0 hover:text-primary-600">
+                <Link prefetch={false} href={`/equipamentos/${e.id}`} className="flex items-center gap-2 min-w-0 hover:text-primary-600">
                   <Miniatura e={e} pequena />
                   <span data-descricao className={cn(PLANILHA.nome, "truncate")}>{descricaoEquipamento(e)}</span>
                 </Link>
@@ -411,7 +411,7 @@ function AcoesLinha({ e, podeEditar }: { e: EquipLinha; podeEditar: boolean }) {
       {podeEditar ? (
         <>
           {temQr && (
-          <Link
+          <Link prefetch={false}
             href={urlQrDoEquipamento(e.id)} data-qr-equipamento
             title={e.qrcodeId ? "QR Code vinculado" : "Gerar ou vincular QR Code"} aria-label={`QR Code de ${alvo}`}
             className={cn(btn, e.qrcodeId && "text-ok-texto")}
@@ -419,10 +419,10 @@ function AcoesLinha({ e, podeEditar }: { e: EquipLinha; podeEditar: boolean }) {
             <QrCode className="w-4 h-4" aria-hidden />
           </Link>
           )}
-          <Link href={`/equipamentos/${e.id}/editar?de=${de}`} title="Editar" aria-label={`Editar ${alvo}`} className={btn} data-editar-equipamento><Pencil className="w-4 h-4" aria-hidden /></Link>
+          <Link prefetch={false} href={`/equipamentos/${e.id}/editar?de=${de}`} title="Editar" aria-label={`Editar ${alvo}`} className={btn} data-editar-equipamento><Pencil className="w-4 h-4" aria-hidden /></Link>
         </>
       ) : (
-        <Link href={`/equipamentos/${e.id}`} title="Ver ficha" aria-label={`Ver a ficha de ${alvo}`} className={btn}><Eye className="w-4 h-4" aria-hidden /></Link>
+        <Link prefetch={false} href={`/equipamentos/${e.id}`} title="Ver ficha" aria-label={`Ver a ficha de ${alvo}`} className={btn}><Eye className="w-4 h-4" aria-hidden /></Link>
       )}
     </span>
   );
@@ -431,7 +431,7 @@ function AcoesLinha({ e, podeEditar }: { e: EquipLinha; podeEditar: boolean }) {
 /* ───────── Celular ───────── */
 function LinhaMobile({ e, avisoDias }: { e: EquipLinha; avisoDias?: number }) {
   return (
-    <Link href={`/equipamentos/${e.id}`} className={cn("flex items-start gap-3 p-3 active:bg-surface-alt", !e.ativo && "opacity-60")}>
+    <Link prefetch={false} href={`/equipamentos/${e.id}`} className={cn("flex items-start gap-3 p-3 active:bg-surface-alt", !e.ativo && "opacity-60")}>
       <Miniatura e={e} />
       <div className="min-w-0 flex-1">
         <p data-ambiente className="text-[11px] font-semibold uppercase tracking-wide text-primary-700 truncate flex items-center gap-1">
@@ -463,7 +463,7 @@ function Cards({ itens, massa, avisoDias }: { itens: EquipLinha[]; massa: boolea
       {itens.map((e) => (
         <div key={e.id} className="relative">
         {massa && <CheckboxLinha id={e.id} rotulo={descricaoEquipamento(e)} className="absolute top-2 left-2 z-10 bg-white rounded p-1.5 m-0 shadow-sm" />}
-        <Link href={`/equipamentos/${e.id}`} className={cn("block h-full group bg-white border border-surface-border rounded-card overflow-hidden hover:shadow-md hover:border-primary-300 transition-all", !e.ativo && "opacity-60")}>
+        <Link prefetch={false} href={`/equipamentos/${e.id}`} className={cn("block h-full group bg-white border border-surface-border rounded-card overflow-hidden hover:shadow-md hover:border-primary-300 transition-all", !e.ativo && "opacity-60")}>
           <div className="aspect-[16/9] bg-surface-alt overflow-hidden">
             {e.foto
               // eslint-disable-next-line @next/next/no-img-element

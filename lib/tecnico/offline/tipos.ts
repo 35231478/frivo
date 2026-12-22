@@ -281,7 +281,8 @@ export interface RetratoAtividade {
   /** O relatório da visita (link com token, e a empresa e a OS para a mensagem); ausente em retratos antigos */
   relatorio?: RelatorioRetrato | null;
   /** Módulos da empresa que o app usa (campo-ponte); ausente em retratos antigos = tudo ligado */
-  modulos?: { equipamentos: boolean; qrcodes: boolean };
+  /** frivoIa (Fase 4): false = o Concluir não pede o rascunho à IA; ausente (retrato antigo) = pede e o servidor confere */
+  modulos?: { equipamentos: boolean; qrcodes: boolean; frivoIa?: boolean };
   /** COM-2B: quanto ESTE técnico ganha por equipamento (feito e completo) e o que o servidor já confirmou; null/ausente = não se aplica */
   comissao?: ComissaoRetrato | null;
   /** T5: quem está com o aparelho é o responsável (líder) da atividade — desvincula o que a equipe vinculou; ausente = não */

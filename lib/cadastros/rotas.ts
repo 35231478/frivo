@@ -12,6 +12,7 @@ import { paramsDe, pediuPaginacao } from "@/lib/listagem";
 import { MSG_MODULO_DESLIGADO, moduloDaPermissao, permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
+import { EXCLUIR_SEM_USO, excluirSemUso, previaExcluir } from "@/lib/cadastros/excluir-sem-uso";
 
 /**
  * Handlers HTTP dos cadastros padronizados. Os mesmos atendem:
@@ -28,6 +29,7 @@ import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
  *   PUT    item      = PATCH (compatibilidade)
  *   DELETE item      { motivo? }                            (inativar — nunca apaga)
  *   GET    item/impacto                                     (quantos registros usam)
+ *   GET    item/excluir · POST item/excluir                 (D-09: prévia e excluir de vez, só sem uso)
  * empresaId vem SEMPRE da sessão; permissão conferida por ação.
  */
 
@@ -198,15 +200,28 @@ export function rotasItem(fixa?: EntidadeCadastro) {
   };
 }
 
-/** Excluir de vez (só cadastros `excluivel`, e só sem uso): exige a mesma permissão de inativar. */
+/**
+ * Excluir de vez (cadastros `excluivel` e os da D-09: fornecedor, centro de custo e modelo de encargos), só sem uso:
+ * exige a mesma permissão de inativar. GET = a prévia da D-09 (pode excluir? se não, onde está em uso).
+ */
 export function rotaExcluir(fixa?: EntidadeCadastro) {
   return {
+    async GET(_req: NextRequest, ctx: Ctx) {
+      const { def, id } = await resolver(ctx, fixa);
+      if (!def || !id || !EXCLUIR_SEM_USO.has(def.entidade)) return naoExiste();
+      const g = await exigirCadastro(def, "inativar");
+      if ("resposta" in g) return g.resposta;
+      const p = await previaExcluir(def.entidade, id, g.sessao.user.empresaId);
+      return p ? json(p) : json({ erro: "Não encontrado" }, 404);
+    },
     async POST(_req: NextRequest, ctx: Ctx) {
       const { def, id } = await resolver(ctx, fixa);
       if (!def || !id) return naoExiste();
       const g = await exigirCadastro(def, "inativar");
       if ("resposta" in g) return g.resposta;
-      const r = await excluirCadastro(def.entidade, id, g.sessao.user.empresaId, atorDe(g.sessao));
+      const r = EXCLUIR_SEM_USO.has(def.entidade)
+        ? await excluirSemUso(def.entidade, id, g.sessao.user.empresaId)
+        : await excluirCadastro(def.entidade, id, g.sessao.user.empresaId, atorDe(g.sessao));
       return r.ok ? json({ ok: true }) : json({ erro: r.erro }, r.status);
     },
   };

@@ -6,6 +6,13 @@ import { CLIENTE } from "@/components/cadastro-rapido/definicoes";
 import { toast } from "@/components/ui/avisos";
 
 /**
+ * O cliente da pendência que se resolve em "Completar cadastro" (documento e endereço); null = segue o link da pendência
+ * (a inscrição estadual fica no cadastro completo).
+ */
+export const clienteDaPendencia = (p: { area?: string; texto: string; link?: string | null }): string | null =>
+  p.area === "tomador" && !/inscrição estadual/i.test(p.texto) ? (/^\/clientes\/([^/]+)\/editar$/.exec(p.link ?? "")?.[1] ?? null) : null;
+
+/**
  * "Completar cadastro": o CPF/CNPJ e o endereço que a nota fiscal e o boleto exigem, preenchidos sem sair da emissão
  * (decisão do Edione, 22/12: o cliente pode nascer sem documento). Grava no cadastro do cliente; sem a permissão
  * Clientes › Editar, a frase diz a quem pedir.

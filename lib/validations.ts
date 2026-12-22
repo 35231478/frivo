@@ -894,6 +894,8 @@ export const acaoMedicaoSchema = z.object({
     (v) => (v === "" || v == null ? null : Number(v)),
     z.number().nonnegative().nullable()
   ).optional(),
+  /** CANCELAR com NFS-e autorizada: quem cancela confirma que a nota já foi cancelada na prefeitura */
+  notaCancelada: z.boolean().optional(),
 });
 
 /**

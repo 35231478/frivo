@@ -177,7 +177,7 @@ describe("PMOC › Ocorrências: a lista", () => {
     expect(campos("corrosao")).toEqual(["23/10/2026", "CH-001 · Chiller central", "Corrosão na base", "Baixa", "Aberta"]);
     expect(texto(linha("filtro")!.querySelector("[data-resolucao-ocorrencia]"))).toBe("Resolução: Trocado por um filtro novo");
     expect(linha("vazamento")!.querySelector("[data-resolucao-ocorrencia]")).toBeNull();
-    expect(texto($("[data-resumo-ocorrencias]"))).toBe("4 ocorrências: 2 abertas, 1 em andamento e 1 resolvida. Entram no documento do plano.");
+    expect(texto($("[data-resumo-ocorrencias]"))).toBe("4 ocorrências: 2 abertas, 1 em andamento e 1 resolvida.");
     expect(mudancas).toEqual([3]);
   });
 
@@ -200,7 +200,7 @@ describe("PMOC › Ocorrências: a lista", () => {
   it("plano sem ocorrência: a aba diz isso; erro ao carregar aparece na tela", async () => {
     await abrir([]);
     expect(texto($("[data-sem-ocorrencias]"))).toBe("Nenhuma ocorrência registrada neste plano.");
-    expect(texto($("[data-resumo-ocorrencias]"))).toBe("Nenhuma ocorrência registrada. Entram no documento do plano.");
+    expect($("[data-resumo-ocorrencias]"), "sem ocorrência, o vazio da lista já diz isso: sem a frase repetida no topo").toBeNull();
     expect($("[data-limpar-filtros]")).toBeNull();
     expect(($("[data-nova-ocorrencia]") as HTMLButtonElement).disabled).toBe(false);
     responder(`GET ${URL_L}`, { erro: "Sem permissão para esta ação" }, 403);

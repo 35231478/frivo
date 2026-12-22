@@ -6,6 +6,7 @@ import { pode } from "@/lib/permissoes";
 import { adaptadorDoBoleto } from "@/lib/bancos";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { alterarVencimentoDoBoleto, emitirBoletoDaConta, ErroBoleto } from "@/lib/financeiro/boleto-server";
+import { voltarFaturaSemBoleto } from "@/lib/financeiro/fatura-boleto-server";
 import { conferirBoletoDaConta } from "@/lib/financeiro/boleto-conferir-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -80,6 +81,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: e?.message ?? "Erro ao cancelar boleto." }, { status: 502 });
   }
   await prisma.contaReceber.update({ where: { id }, data: { boletoStatus: "CANCELADO" } });
+  await voltarFaturaSemBoleto(id);
   await registrarEventoCR({ empresaId, contaReceberId: id, tipo: "BOLETO_CANCELADO", detalhe: adaptadorDoBoleto(conta.boletoBanco).nome, usuarioId: guard.session.user.id });
   return NextResponse.json({ ok: true, boletoStatus: "CANCELADO" });
 }

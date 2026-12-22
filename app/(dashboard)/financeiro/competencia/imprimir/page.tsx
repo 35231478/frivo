@@ -5,7 +5,7 @@ import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
-import { categoriaDaConta } from "@/lib/financeiro/categoria";
+import { categoriasDaLinha } from "@/lib/financeiro/rateio-filtro";
 import { ROTULO_ORIGEM_COMPETENCIA } from "@/lib/financeiro/competencia";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { AutoPrint } from "@/components/orcamento/auto-print";
@@ -61,7 +61,7 @@ export default async function ImprimirCompetenciaPage({ searchParams }: { search
               <td className={td}>{ROTULO_ORIGEM_COMPETENCIA[l.origem]}</td>
               <td className={td}>
                 <p>{l.descricao}</p>
-                <p className="text-[10px] text-ink-muted">{[categoriaDaConta(l, categorias)?.nome, l.nome, l.origemFrivo?.rotulo].filter(Boolean).join(" · ")}</p>
+                <p className="text-[10px] text-ink-muted">{[categoriasDaLinha(l, categorias), l.nome, l.origemFrivo?.rotulo].filter(Boolean).join(" · ")}</p>
               </td>
               <td className={td}>{l.condicao}{l.repeticao ? " (repetição)" : ""}</td>
               <td className={cn(td, "text-right tabular-nums", l.tipo === "SAIDA" && "text-atrasado")}>{(l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(l.valor)}</td>

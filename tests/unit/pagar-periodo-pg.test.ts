@@ -120,7 +120,7 @@ describe.skipIf(!URL_PG)("Contas a Pagar — período e cards (PostgreSQL real)"
       VENCIDO: { q: 2, v: 800 },     // 400 + o que falta da paga em parte (1000 − 600)
       VENCE_HOJE: { q: 1, v: 500 },
       A_VENCER: { q: 2, v: 1100 },   // 600 + o que falta da paga em parte (800 − 300)
-      PAGO: { q: 1, v: 300 },
+      PAGO: { q: 3, v: 1200 },       // 300 + o que já foi pago das duas em parte (600 + 300): os cards somam o Total
       TOTAL: { q: 6, v: 3600 },
     });
     // Outro mês: os cards são daquele mês (a de outubro vencida virou VENCIDO na abertura da tela)
@@ -134,7 +134,7 @@ describe.skipIf(!URL_PG)("Contas a Pagar — período e cards (PostgreSQL real)"
     expect(valores(await tela({ card: "VENCIDO" }))).toEqual([400, 1000]);
     expect(valores(await tela({ card: "VENCE_HOJE" }))).toEqual([500]);
     expect(valores(await tela({ card: "A_VENCER" }))).toEqual([600, 800]);
-    expect(valores(await tela({ card: "PAGO" }))).toEqual([300]);
+    expect(valores(await tela({ card: "PAGO" }))).toEqual([300, 800, 1000]);
     expect(valores(await tela({ card: "TOTAL" }))).toEqual([300, 400, 500, 600, 800, 1000]);
     // painel "Status: Vencido" (o que já existia): a tela marca as vencidas ao abrir (PENDENTE → VENCIDO)
     expect(valores(await tela({ status: "VENCIDO" }))).toEqual([400]);

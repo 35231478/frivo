@@ -34,7 +34,7 @@ interface ItemPrevia {
 
 const br = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 const nomeCliente = (c: ClienteFora) => c.nomeFantasia || c.nome;
-const PREVIA_EXPLICA = "O que a rotina de amanhã cedo mandaria se rodasse agora (cada parcela, a etapa do dia e para quem vai).";
+const PREVIA_EXPLICA = "O que a rotina de hoje manda (ou mandou, se já rodou às 9h30): cada parcela, a etapa do dia e para quem vai.";
 const FORA_EXPLICA = "O cliente fora da régua não recebe os lembretes automáticos. O envio manual da cobrança continua.";
 const SITUACAO_VAZIA: SituacaoWhatsapp = { modulo: false, conectado: false, modelos: [] };
 const rotuloCanal = (c: ItemPrevia["canal"]) => (c === "WHATSAPP" ? "WhatsApp" : "E-mail");

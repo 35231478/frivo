@@ -64,6 +64,7 @@ import type { EncargosPorMeio } from "@/lib/financeiro/cobranca-encargos";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
 import { AbasObservacoesAnexo, AnexosDaConta } from "@/components/financeiro/lancamento/bloco-anexos";
+import { EmitirNfe } from "@/components/fiscal/emitir-nfe";
 import {
   motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioInicial, rateioNoTotal, temRateio, type BaseRateio, type LinhaRateio,
   type LinhaRateioView,
@@ -372,7 +373,10 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
   const { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada, onPainel });
   const { ehParcela, quitada, boletoEmitido, naoReceber, naoCancelar, naoExcluir, naoRecibo, naoParcelar, naoPerda, temEstorno, naoEstornar, naoRenegociar, podeDesfazer, podePerdas } = regras;
   // O perfil somente leitura (Contador): só o que consulta (o PDF do boleto já emitido, os detalhes e o recibo)
-  const { somenteLeitura } = usePermissoes();
+  const { somenteLeitura, pode } = usePermissoes();
+  // NF-e de produto (PR3): só a receita original (a parcela sai pelo lançamento) e não cancelada
+  const [nfeAberta, setNfeAberta] = useState(false);
+  const podeNfe = pode("financeiro", "emitirNfe") && !ehParcela && conta.status !== "CANCELADO";
 
   return (
     <>
@@ -421,11 +425,13 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
               )}
               {boletoEmitido && <ItemMenu icone={RefreshCw} onClick={() => { f(); conferirNoBanco(); }} id="boleto-conferir">Conferir boleto no banco</ItemMenu>}
               <ItemMenu icone={Receipt} href={hrefRecibo(conta.id)} novaAba desabilitado={!!naoRecibo} motivo={naoRecibo} id="recibo">Emitir recibo (PDF)</ItemMenu>
+              {podeNfe && <ItemMenu icone={FileText} onClick={() => { f(); setNfeAberta(true); }} id="emitir-nfe">Emitir NF-e de produto</ItemMenu>}
             </>
           )}
         </MenuAcoes>
       </div>
       {modais}
+      {podeNfe && <EmitirNfe origem={{ tipo: "RECEITA", id: conta.id }} aberto={nfeAberta} onFechar={() => setNfeAberta(false)} />}
     </>
   );
 }

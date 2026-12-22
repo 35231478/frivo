@@ -608,7 +608,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
         // equipamento; baixa no servidor conforme a empresa) ou "Não usei material", pela fila
         materialPadrao={r.materialPadrao} registrar={registrar} qrDe={qrDe}
         // G1: a IA lê o que está no servidor: só com sinal e com tudo desta atividade já enviado
-        pedirResumoIA={aEnviar === 0 && typeof navigator !== "undefined" && navigator.onLine ? () => pedirResumoConclusaoIA(atividadeId) : undefined}
+        // Fase 4: com o módulo Frivo IA desligado, não pede (retrato antigo sem o campo: pede, e o servidor confere)
+        pedirResumoIA={r.modulos?.frivoIa !== false && aEnviar === 0 && typeof navigator !== "undefined" && navigator.onLine ? () => pedirResumoConclusaoIA(atividadeId) : undefined}
         onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra, semEquipamentoMotivo, orcamento, acompanhante) => {
         // Item 23: a marcação do orçamento sobe ANTES da conclusão (depois dela, o servidor recusa)
         await registrar([
@@ -1045,6 +1046,8 @@ export const MSG_FALTA_RESUMO = "Escreva o resumo.";
 export const ROTULO_REVISEI_RESUMO = "Revisei o resumo";
 /** G1: enquanto a IA escreve o resumo (o texto de base já está no campo) */
 export const MSG_ESCREVENDO_RESUMO = "Melhorando o texto…";
+/** Fase 4: o texto da IA é rascunho (o técnico confere e marca "Revisei o resumo") */
+export const MSG_RASCUNHO_RESUMO = "Texto sugerido com o que foi registrado. Confira antes de concluir.";
 /** g2-41: a trava de materiais colada ao passo (o "Materiais:" do começo é o próprio passo, logo acima) */
 export const MSG_TRAVA_MATERIAIS_NO_PASSO = "Confirme os materiais ou toque em Não usei material.";
 /** g2-45: "17:15–17:56 · 41 min" (antes, "Início 17:15 · Término 17:56 (agora) · 41 min") */
@@ -1102,7 +1105,9 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   // Ligada, o botão só conclui com "Revisei o resumo" marcado ou com o texto editado por ele. Vale o texto revisado: se
   // o resumo do app mudar depois (ex.: material lançado no passo acima), marca de novo. O texto que ele já tinha editado
   // (rascunho guardado no aparelho) conta como revisado. Tudo no aparelho, sem sinal também.
-  const exigeRevisao = config.conclusaoObrigatoria;
+  // Fase 4: o texto escrito pela IA é rascunho: com ele na tela (sem edição do técnico), só conclui com "Revisei o resumo"
+  const textoDaIa = editado === null && !!ia && ia.base === textoBase && ia.texto !== textoBase;
+  const exigeRevisao = config.conclusaoObrigatoria || textoDaIa;
   const [revisado, setRevisado] = useState<string | null>(() => editado);
   const setResumo = (t: string) => {
     mexeu.current = true;
@@ -1176,7 +1181,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const [pedindoIa, setPedindoIa] = useState(false);
   const pediuIa = useRef(false);
   const aberto = useRef(true);
-  useEffect(() => () => { aberto.current = false; }, []);
+  // (a montagem dupla do modo de desenvolvimento desmonta e monta de novo: a marca volta a valer na segunda)
+  useEffect(() => { aberto.current = true; return () => { aberto.current = false; }; }, []);
   useEffect(() => {
     if (naFolha || !pedirResumoIA || pediuIa.current || !textoBase || automatico !== textoBase || mexeu.current) return;
     if (!x.equipamentos.some((e) => e.feito)) return;
@@ -1314,6 +1320,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden /> {MSG_ESCREVENDO_RESUMO}
               </p>
             )}
+            {textoDaIa && !pedindoIa && <p className="mt-1 text-xs text-ink-muted" data-resumo-rascunho>{MSG_RASCUNHO_RESUMO}</p>}
             {/* Muitos equipamentos: o campo abre recolhido; "Ver tudo" mostra o resumo inteiro */}
             {resumoLongo(resumo) && (
               <button type="button" onClick={() => setVerTudo((v) => !v)} data-ver-tudo-resumo aria-expanded={verTudo}
