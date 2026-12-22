@@ -11,7 +11,7 @@ import { Prisma, type Cliente, type Contrato } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { calcularVencimento } from "@/lib/medicao-helpers";
 import { itensFaturaveisDaOs, orcamentoJaFaturado, osJaFaturada, travarParaFaturar } from "@/lib/faturamento-os";
-import { descricaoDaLinha, itensDaCobranca, subtotalDoItem, totaisDoContrato } from "@/lib/contratos/itens";
+import { descricaoDaLinha, itensDaCobranca, mensalidadePrevista } from "@/lib/contratos/itens";
 import { camposDaCobranca, descricaoDaCobranca, passoCobranca, rotuloReferencia, valorMensalDe, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
 import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import { proximoNumero } from "@/lib/numeracao-server";
@@ -19,7 +19,7 @@ import { materiaisConferidosDoContrato, travarMateriais } from "@/lib/contratos/
 import { linhaDoMaterial, materialTemCaminhoProprio } from "@/lib/contratos/materiais-campo";
 import { agrupaAdicionaisNaFatura } from "@/lib/faturamento/agrupa-adicionais";
 import { rotuloDaOs } from "@/lib/os/aceite";
-import { hojeDiaCivil, partesBR } from "@/lib/fuso";
+import { hojeDiaCivil, inicioDiaBR, partesBR } from "@/lib/fuso";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { faturaDaOs, faturaDoOrcamento, SELECT_ORC, vencimentoAvulso } from "@/lib/faturamento/fatura";
 
@@ -67,6 +67,18 @@ export async function competenciaJaCobrada(
     tipo: medicao ? "medicao" : "conta", id: (medicao ?? conta)!.id, numero: (medicao ?? conta)!.numero,
     erro: `A competência ${competencia} do contrato ${ct?.numero ?? ""} ${onde}. Para cobrar um serviço a mais neste mês, use o tipo Adicional.`.replace("  ", " "),
   };
+}
+
+/**
+ * O valor da parcela prevista de cada contrato na competência. É ele que a fatura cobra: a parcela com "valor só dela" e
+ * o mês anterior ao reajuste ainda em aberto não têm o valor atual do contrato. Sem previsão, o contrato não está no mapa.
+ */
+export async function valoresPrevistos(contratoIds: string[], ano: number, mes: number, db: Db = prisma): Promise<Map<string, number>> {
+  const contas = contratoIds.length ? await db.contaReceber.findMany({
+    where: { contratoId: { in: contratoIds }, refAno: ano, refMes: mes, status: "PREVISTO", medicaoId: null, excluidaEm: null },
+    select: { contratoId: true, valor: true },
+  }) : [];
+  return new Map(contas.filter((c) => Number(c.valor) > 0).map((c) => [c.contratoId!, Number(c.valor)]));
 }
 
 /** QA-34: a cobrança nunca vence antes do dia em que é gerada ou aprovada */
@@ -165,15 +177,18 @@ export async function montarFatura(o: EntradaFatura) {
   const itensGravados = await prisma.contratoItem.findMany({
     where: { contratoId: { in: o.contratos.map((c) => c.id) } }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
   });
+  const previstos = await valoresPrevistos(o.contratos.map((c) => c.id), ano, mes);
   let descontoContratos = 0;
   for (const ct of o.contratos) {
     if (valorMensalDe(ct) <= 0) continue;
-    const linhas = itensDaCobranca({ ...ct, itens: itensGravados.filter((i) => i.contratoId === ct.id) });
-    const totais = totaisDoContrato(linhas, { tipo: ct.descontoTipo, valor: ct.desconto != null ? Number(ct.desconto) : null });
-    descontoContratos += totais.desconto;
-    if (totais.desconto) descontoPorGrupo.set(`contrato:${ct.id}`, totais.desconto);
+    const { linhas, desconto } = mensalidadePrevista(
+      itensDaCobranca({ ...ct, itens: itensGravados.filter((i) => i.contratoId === ct.id) }),
+      { tipo: ct.descontoTipo, valor: ct.desconto != null ? Number(ct.desconto) : null }, previstos.get(ct.id),
+    );
+    descontoContratos += desconto;
+    if (desconto) descontoPorGrupo.set(`contrato:${ct.id}`, desconto);
     for (const it of linhas) {
-      const subtotal = subtotalDoItem(it);
+      const subtotal = it.subtotal;
       if (subtotal <= 0) continue;
       contratoDaLinha.set(ordem, ct.id);
       itens.push({
@@ -188,8 +203,8 @@ export async function montarFatura(o: EntradaFatura) {
 
   // D3/D4: contrato CONSOLIDADO traz os serviços avulsos das OS do contrato concluídas no período
   // que ainda não entraram em nenhuma medição viva — a mesma trava única da OS (osJaFaturada).
-  const inicioMes = new Date(ano, mes - 1, 1);
-  const fimMes = new Date(ano, mes, 0, 23, 59, 59, 999);
+  const inicioMes = inicioDiaBR(ano, mes - 1, 1);
+  const fimMes = new Date(inicioDiaBR(ano, mes, 1).getTime() - 1);
   for (const ct of o.contratos) {
     if (ct.faturamentoAdicionais !== "CONSOLIDADO") continue;
     const ossDoMes = await prisma.ordemServico.findMany({

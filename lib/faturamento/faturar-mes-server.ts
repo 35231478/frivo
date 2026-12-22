@@ -18,7 +18,7 @@ import type { Cliente, Contrato } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { enviarMedicao } from "@/lib/email";
 import { contratoCobraNaCompetencia, passoCobranca, rotuloReferencia, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
-import { cobrancaDoContrato, contaLancadaDoContrato, gerarMedicaoDeContratos, montarFatura, type ResultadoMedicaoContrato } from "@/lib/faturamento/medicao-contrato-server";
+import { cobrancaDoContrato, contaLancadaDoContrato, gerarMedicaoDeContratos, montarFatura, valoresPrevistos, type ResultadoMedicaoContrato } from "@/lib/faturamento/medicao-contrato-server";
 import { faturaDaOs, faturaDoOrcamento, numeroFatura, SELECT_ORC } from "@/lib/faturamento/fatura";
 import { itensFaturaveisDaOs, orcamentoJaFaturado, osJaFaturada } from "@/lib/faturamento-os";
 import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
@@ -33,6 +33,7 @@ import { textoPendenciaNfse } from "@/lib/faturamento/rotina-contratos";
 import { temModulo } from "@/lib/modulos/servidor";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { formatarData } from "@/lib/utils";
+import { inicioDiaBR } from "@/lib/fuso";
 import {
   chavesValidas, type AFaturar, type ClienteAFaturar, type Competencia, type FaturaGerada, type ItemFora, type LinhaAFaturar,
   type ResumoFaturamento, type SelecaoCliente,
@@ -50,9 +51,9 @@ interface Levantado { cliente: Cliente; contratos: Contrato[]; linhas: LinhaAFat
 
 async function levantar(empresaId: string, comp: Competencia): Promise<Map<string, Levantado>> {
   const { ano, mes } = comp;
-  const inicioMes = new Date(ano, mes - 1, 1);
-  const fimMes = new Date(ano, mes, 0, 23, 59, 59, 999);
-  const desde = new Date(ano, mes - 1 - MESES_PARA_TRAS, 1);
+  const inicioMes = inicioDiaBR(ano, mes - 1, 1);
+  const fimMes = new Date(inicioDiaBR(ano, mes, 1).getTime() - 1);
+  const desde = inicioDiaBR(ano, mes - 1 - MESES_PARA_TRAS, 1);
 
   const porCliente = new Map<string, Levantado>();
   const clientesIds = new Set<string>();
@@ -71,6 +72,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
       select: { clienteId: true },
     })).map((m) => m.clienteId),
   );
+  const previstos = await valoresPrevistos(devidos.map((c) => c.id), ano, mes);
   for (const ct of devidos) {
     if (ct.faturamentoAutomatico && ct.faturamentoAdicionais === "CONSOLIDADO") consolidadoAuto.add(ct.id);
     if (clientesComConsolidada.has(ct.clienteId)) continue;
@@ -79,7 +81,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
     const linha: LinhaAFaturar = {
       chave: `contrato:${ct.id}`, tipo: "contrato", id: ct.id, titulo: `Contrato ${ct.numero}`,
       detalhe: `Mensalidade ${rotuloReferencia(ano, mes, passoCobranca(ct.periodicidade))}`,
-      valor: valorMensalDe(ct), retencoes: 0, bloqueio: null, href: `/contratos/${ct.id}`,
+      valor: previstos.get(ct.id) ?? valorMensalDe(ct), retencoes: 0, bloqueio: null, href: `/contratos/${ct.id}`,
     };
     clientesIds.add(ct.clienteId);
     const atual = doCliente(ct.clienteId);

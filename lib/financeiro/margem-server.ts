@@ -15,6 +15,7 @@ import type { Db } from "@/lib/financeiro/movimentos-server";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
 import { movimentosDasOs } from "@/lib/estoque/custo-os-server";
+import { custoDasHoras } from "@/lib/projetos/custo-real";
 import { contaAceitaObra, horasComCusto, SELECT_ATIVIDADE_CUSTO } from "@/lib/projetos/custo-real-server";
 import {
   mesesDoPeriodo, montarMargem, rotuloNumero, visaoDaUrl, type EntidadeMargem, type LancamentoMargem, type Margem, type VisaoMargem,
@@ -47,12 +48,24 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   ]);
   const receitas = competencia.todas.filter((l) => l.lista === "receber" && !l.encargo); // juros, multa, desconto e tarifa da baixa não são receita do serviço
   const retido = new Map<string, number>();
-  for (const r of retencoes) retido.set(r.contaId, r2((retido.get(r.contaId) ?? 0) + r.total));
   const contas = receitas.length ? await db.contaReceber.findMany({
     where: { empresaId, id: { in: receitas.map((l) => l.contaId) } },
     select: { id: true, medicaoId: true, orcamentoId: true, contratoId: true, projetoId: true, medicao: { select: { contratoId: true } } },
   }) : [];
   const origem = new Map(contas.map((c) => [c.id, c]));
+  // A fatura com vários contratos tem uma conta por contrato: cada uma leva a parte dela da retenção, pelo valor
+  const valorDaConta = new Map<string, number>();
+  for (const l of receitas) valorDaConta.set(l.contaId, (valorDaConta.get(l.contaId) ?? 0) + l.valor);
+  for (const r of retencoes) {
+    const daFatura = r.medicaoId ? contas.filter((c) => c.medicaoId === r.medicaoId).map((c) => c.id) : [];
+    const soma = daFatura.reduce((s, id) => s + valorDaConta.get(id)!, 0);
+    let falta = r.total;
+    (daFatura.length > 1 && soma > 0 ? daFatura : [r.contaId]).forEach((id, k, xs) => {
+      const parte = k === xs.length - 1 ? falta : r2((r.total * valorDaConta.get(id)!) / soma);
+      falta = r2(falta - parte);
+      retido.set(id, r2((retido.get(id) ?? 0) + parte));
+    });
+  }
   const medicaoIds = [...new Set(contas.flatMap((c) => (c.medicaoId ? [c.medicaoId] : [])))];
   const itens = medicaoIds.length ? await db.medicaoItem.findMany({
     where: { medicaoId: { in: medicaoIds }, medicao: { empresaId } },
@@ -159,7 +172,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   }
   for (const { atividade, horas } of await horasComCusto(db, empresaId, atividadesNoPeriodo)) {
     const k = daOs(atividade.ordemServicoId);
-    const valor = horas.reduce((s, h) => s + r2(h.horas * (h.custoHora ?? 0)), 0);
+    const valor = horas.reduce((s, h) => s + custoDasHoras(h.horas, h.custoHora), 0);
     if (k) empurrar({ tipo: "maoDeObra", valor, dia: chaveDiaBR(atividade.concluidaEm!), ...k });
   }
   for (const d of despesas) {
