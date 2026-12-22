@@ -6,6 +6,7 @@
  *  - FX-04: orçamento aprovado cuja OS foi cancelada gera outra OS, e a antiga não reabre;
  *  - FX-05: a OS cujo orçamento de origem já foi faturado não é inativada;
  *  - FX-09: cancelar o orçamento da vistoria devolve a OS à fila "Orçamento a fazer"; reativar fecha de novo;
+ *  - FX-10: a OS cancelada que devolveu o material e reabriu volta a separar;
  *  - FX-06: o orçamento cancelado e reativado volta ao começo do ciclo.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/cacada-fluxos-pg
  */
@@ -299,5 +300,31 @@ describe.skipIf(!URL_PG)("Caçada de fluxos (PostgreSQL real)", () => {
     expect(await pend()).toEqual(["ABERTA", null, true]);
     expect((await chamar("orcamentos/[id]", "PATCH", { id: outro.id }, { ativo: true })).status).toBe(200);
     expect((await pend()).slice(0, 2)).toEqual(["ORCADA", outro.id]);
+  });
+
+  it("FX-10: material devolvido da OS cancelada volta a ser separado quando ela reabre; o saldo fecha", async () => {
+    const p = await prisma.produto.create({ data: { empresaId: "e1", nome: "Capacitor 35 µF", unidade: "un", saldo: 10 } });
+    const os = await prisma.ordemServico.create({ data: { empresaId: "e1", numero: `OS-M${seq()}`, clienteId: "c1", criadoPorId: "uA", status: "ABERTA", origem: "MANUAL", descricao: "Troca de capacitor" } });
+    const item = await prisma.osItemOrcamento.create({ data: { ordemServicoId: os.id, descricao: "Troca", quantidade: 1, valorUnitario: 300, valorTotal: 300 } });
+    const base = { ordemServicoId: os.id, osItemId: item.id, produtoId: p.id, descricao: "Capacitor 35 µF", unidade: "un", comportamento: "INCLUSO_NO_SERVICO", quantidade: 2, quantidadePadrao: 2, valorVendaUnit: 60 };
+    const m = await prisma.osMaterial.create({ data: base });
+    const sobra = await prisma.osMaterial.create({ data: base });
+    const saldo = async () => Number((await prisma.produto.findUnique({ where: { id: p.id } })).saldo);
+    const separar = (id: string) => chamar("ordens/[id]/separacao", "POST", { id: os.id }, { materiais: [{ id, quantidade: 2 }] });
+    const devolver = (id: string) => chamar("ordens/[id]/devolucao", "POST", { id: os.id }, { materiais: [id] });
+
+    expect((await separar(m.id)).status).toBe(200);
+    expect((await separar(sobra.id)).status).toBe(200);
+    expect((await chamar("ordens/[id]/consumo", "POST", { id: os.id }, { materiais: [{ id: sobra.id, quantidade: 1 }] })).status).toBe(200);
+    expect((await devolver(sobra.id)).status).toBe(200);
+    expect((await chamar("ordens/[id]", "DELETE", { id: os.id }, {})).status).toBe(200);
+    expect((await devolver(m.id)).status).toBe(200);
+    expect(await saldo()).toBe(9);
+    expect((await chamar("ordens/[id]", "PUT", { id: os.id }, { status: "ABERTA" })).status).toBe(200);
+    expect(await saldo()).toBe(9);
+    expect((await separar(m.id)).status).toBe(200);
+    expect(await saldo()).toBe(7);
+    // a sobra do que já foi usado não volta à fila
+    expect(await prisma.osMaterial.findUnique({ where: { id: sobra.id } })).toMatchObject({ estadoSeparacao: "DEVOLVIDO" });
   });
 });

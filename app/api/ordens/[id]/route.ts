@@ -10,6 +10,7 @@ import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { pode } from "@/lib/permissoes";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { semCustoNosItensOs } from "@/lib/os/custo";
+import { liberarDevolvidosAoReabrir } from "@/lib/estoque/separacao-server";
 import { motivoNaoReabrirCancelada } from "@/lib/os/substituida";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { cancelarOs, statusHttp } from "@/lib/acoes-massa/regras";
@@ -288,7 +289,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (status === "EM_ANDAMENTO" && !existente.dataInicio) data.dataInicio = new Date();
   if (status === "CONCLUIDA" && !existente.dataConclusao) data.dataConclusao = new Date();
 
-  let atualizado = await prisma.ordemServico.update({ where: { id }, data });
+  let atualizado = await prisma.$transaction(async (tx) => {
+    const o = await tx.ordemServico.update({ where: { id }, data });
+    if (reabrindo) await liberarDevolvidosAoReabrir(tx, id);
+    return o;
+  });
   // O prazo de atendimento é o do contrato para a prioridade da OS, contado da abertura do chamado:
   // mudou a prioridade ou o contrato NA OS, os limites acompanham (mudar o contrato em si não mexe em
   // OS nenhuma). A hora da abertura não se edita: é a que o sistema gravou quando o chamado nasceu.

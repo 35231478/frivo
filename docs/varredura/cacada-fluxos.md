@@ -72,7 +72,16 @@ base local, com dados fictícios. "Antes" é a master e "depois" é este ramo, o
   - A pendência passa para outro orçamento válido da mesma OS. Sem outro, volta à fila com prazo novo.
   - Reativar o orçamento fecha a pendência de novo.
   - "Dispensar", com motivo, continua sendo a saída para quem não vai orçar.
-- Sem print: o teste confere a situação da pendência.
+- **Prints:** `antes|depois-vistoria-orcamento-cancelado-{1440,390}.png`.
+
+### FX-10. Material preso em "Devolvido" depois de reabrir a OS
+- **Reproduzir:**
+  1. Separar o material da OS, cancelar a OS e devolver o material ao estoque.
+  2. Reabrir a OS.
+  3. A separação dizia "Tudo separado" com o material no estoque, e recusava separar ou informar o consumo. A OS ficava fora da fila "A separar".
+- **Correção:** ao reabrir a OS, à mão ou pelo contrato que volta a Ativo, o material devolvido sem consumo volta a "A separar". O saldo não muda, porque a reserva e a devolução já se anularam. A sobra devolvida depois do consumo fica como está.
+- **OS já reaberta antes desta correção:** "Desfazer" na tela de devolução resolve.
+- **Prints:** `antes|depois-material-os-reaberta-{1440,390}.png`.
 
 ### Robô de fluxos
 A assinatura usada em `tests/robo/fluxos.mjs` era um PNG inválido, e o app a recusava com razão. O fluxo 2 parava na aprovação. A constante foi corrigida.
@@ -82,6 +91,8 @@ A assinatura usada em `tests/robo/fluxos.mjs` era um PNG inválido, e o app a re
 - Contrato suspenso e reativado: as previsões saem e voltam uma vez só.
 - Conta da fatura cancelada à mão, e depois a fatura: a competência volta ao Faturar o mês.
 - Compra: a NF importada e lançada dá entrada no estoque e gera uma conta a pagar por duplicata.
+- Separar, consumir, devolver a sobra e desfazer cada passo: o saldo do estoque volta ao valor inicial.
+- OS cancelada com material já consumido: a baixa fica, porque o material foi usado. O acerto é pelo ajuste de estoque.
 
 ## Registrados, sem correção aqui
 - **Produto avulso do orçamento** não entra na separação da OS, então não baixa o estoque. É o QA-38, já conhecido, que hoje mostra um aviso. Mudar isso passa a exigir o consumo antes de concluir a OS, e pede decisão.
