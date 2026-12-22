@@ -18,7 +18,7 @@ import { MSG_ROTINA_MATERIAIS } from "@/lib/contratos/materiais-campo";
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
 import { ErroCobrancaMedicao } from "@/lib/financeiro-server";
 import {
-  aposFalha, competenciaDevida, emailDesligado, etapaAposAprovacao, etapaAposBoleto, etapaAposNf, LEASE_MS, medicaoComNf,
+  aposFalha, competenciaAtrasada, competenciaDevida, emailDesligado, etapaAposAprovacao, etapaAposBoleto, etapaAposNf, LEASE_MS, medicaoComNf,
   medicaoJaAprovada, mensagemDeErro, nfseQuandoPago, textoPendenciaNfse,
 } from "@/lib/faturamento/rotina-contratos";
 import { emitirNotas, ErroEmissao, previaEmissao } from "@/lib/nfse/emissao-server";
@@ -348,7 +348,7 @@ export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: s
   const todos = await prisma.contrato.findMany({
     where: { ...filtroEmpresa, status: "ATIVO", faturamentoAutomatico: true },
     select: {
-      id: true, empresaId: true, dataInicio: true, dataFim: true, periodicidade: true, diaFaturamento: true, diaFixoMes: true, diaVencimento: true,
+      id: true, empresaId: true, dataInicio: true, dataFim: true, periodicidade: true, diaFaturamento: true, diaFixoMes: true, diaVencimento: true, atualizadoEm: true,
       cliente: { select: { diaFaturamento: true } },
     },
   });
@@ -363,6 +363,18 @@ export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: s
   const devidas = contratos
     .map((c) => ({ c, comp: competenciaDevida(c, hoje, c.cliente.diaFaturamento) }))
     .filter((x): x is { c: typeof x.c; comp: { ano: number; mes: number } } => !!x.comp);
+  // FX-23: o que venceu nos últimos dias do mês passado e a rotina não viu. A parcela tem de continuar prevista (sem fatura)
+  const atrasadas = contratos
+    .map((c) => ({ c, comp: competenciaAtrasada(c, hoje, c.cliente.diaFaturamento) }))
+    .filter((x): x is { c: typeof x.c; comp: { ano: number; mes: number } } => !!x.comp);
+  if (atrasadas.length) {
+    const { ano, mes } = atrasadas[0].comp;
+    const previstas = new Set((await prisma.contaReceber.findMany({
+      where: { contratoId: { in: atrasadas.map((x) => x.c.id) }, refAno: ano, refMes: mes, status: "PREVISTO", medicaoId: null, excluidaEm: null },
+      select: { contratoId: true },
+    })).map((p) => p.contratoId));
+    devidas.push(...atrasadas.filter((x) => previstas.has(x.c.id)));
+  }
   const criadas = devidas.length
     ? await prisma.faturamentoContratoExecucao.createMany({
         data: devidas.map(({ c, comp }) => ({ empresaId: c.empresaId, contratoId: c.id, refAno: comp.ano, refMes: comp.mes })),

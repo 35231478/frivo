@@ -6,10 +6,12 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import { IndicadorErroAba } from "@/components/ui/formulario-erros";
-import { abrirCamada, fecharCamada, noTopo, prenderFoco } from "@/components/ui/camadas";
+import { abrirCamada, fecharCamada, noTopo, prenderFoco, quandoHistoricoLivre } from "@/components/ui/camadas";
 import { vigiarAlteracoes } from "@/components/ui/voltar-camada";
 import { confirmar } from "@/components/ui/avisos";
 import { TEXTO_SAIR_SEM_SALVAR } from "@/lib/ui/sair-sem-salvar";
+import { CLASSE_GAVETA, tamanhoDaLargura, type TamanhoJanela } from "@/lib/ui/janela";
+import { focarPrimeiroCampo, teclaDeConfirmar, usePadraoRodape } from "@/components/ui/padrao-janela";
 
 type Icone = React.ComponentType<{ className?: string }>;
 
@@ -34,7 +36,9 @@ interface DrawerProps {
   onFechar: () => void;
   titulo: React.ReactNode;
   children: React.ReactNode;
-  /** Classes Tailwind de largura do painel (sobrescreve o padrão ~50% no desktop). */
+  /** Uma das três larguras fixas do padrão (lib/ui/janela.ts): pequena (480 px), média (760, o padrão) ou grande (1120) */
+  tamanho?: TamanhoJanela;
+  /** Antigo: classes de largura soltas. Valem pelo tamanho do padrão mais perto (tamanhoDaLargura) */
   largura?: string;
   /** Ações fixas no rodapé (ex.: Cancelar / Salvar). */
   rodape?: React.ReactNode;
@@ -44,8 +48,8 @@ interface DrawerProps {
   onAbaChange?: (id: string) => void;
   /**
    * PJ4.2 (decisão 16): a gaveta guarda RASCUNHO e diz se há mudança não salva. Com ela, o Esc, o clique fora, o X e o
-   * voltar do aparelho perguntam antes de fechar (uma pergunta só); sem mudança, fecham direto. Ausente = como sempre
-   * (o voltar pergunta pelo que foi digitado; o Esc e o clique fora fecham).
+   * voltar do aparelho perguntam antes de fechar (uma pergunta só); sem mudança, fecham direto. Ausente: a gaveta
+   * conta sozinha o que foi digitado dentro dela, e pergunta do mesmo jeito.
    */
   alteracoesNaoSalvas?: boolean;
   /** Ações do registro no cabeçalho, ao lado do fechar (ex.: Duplicar, Arquivar). */
@@ -53,13 +57,13 @@ interface DrawerProps {
 }
 
 /**
- * Painel lateral deslizante (drawer) reutilizável — desliza a partir da direita,
- * com overlay que escurece o fundo, fechamento por clique fora / ESC, header no
- * tema do sistema, abas opcionais e rodapé de ações. Padrão de cadastro do Frivo.
- * Acessível: foco vai para o painel ao abrir, fica preso nele (Tab) e volta para quem abriu;
- * com camadas uma dentro da outra, Esc fecha só a de cima.
+ * A gaveta do sistema, no padrão do Conta Azul (lib/ui/janela.ts): desliza da direita numa das três larguras fixas,
+ * com o título e o X, uma linha, o conteúdo que rola só no meio, e o rodapé preso embaixo (a prop `rodape`, ou a
+ * fileira de botões no fim do conteúdo), com o Cancelar à esquerda e a ação à direita. Fundo escurecido e travado.
+ * Esc, clique fora e X perguntam antes de fechar quando há algo digitado. Acessível: foco vai para o painel ao abrir,
+ * fica preso nele (Tab) e volta para quem abriu; com camadas uma dentro da outra, Esc fecha só a de cima.
  */
-export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, abas, abaAtiva, onAbaChange, alteracoesNaoSalvas, acoes }: DrawerProps) {
+export function Drawer({ aberto, onFechar, titulo, children, tamanho, largura, rodape, abas, abaAtiva, onAbaChange, alteracoesNaoSalvas, acoes }: DrawerProps) {
   const [montado, setMontado] = useState(false);
   const [entrando, setEntrando] = useState(false);
   const idTitulo = useId();
@@ -71,9 +75,18 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
   fecharRef.current = onFechar;
   const alteracoesRef = useRef(alteracoesNaoSalvas);
   alteracoesRef.current = alteracoesNaoSalvas;
-  // Esc, clique fora e X: com rascunho não salvo, pergunta antes (decisão 16)
+  const vigiaRef = useRef<ReturnType<typeof vigiarAlteracoes> | null>(null);
+  const corpoRef = useRef<HTMLDivElement>(null);
+  const rodapeRef = useRef<HTMLDivElement>(null);
+  // Esc, clique fora e X: com rascunho não salvo (decisão 16) ou com algo digitado, pergunta antes
   const fecharPerguntando = useCallback(async () => {
-    if (alteracoesRef.current && !(await confirmar({ ...TEXTO_SAIR_SEM_SALVAR, perigo: true }))) return;
+    const alterado = alteracoesRef.current ?? vigiaRef.current?.alterado() ?? false;
+    if (alterado) {
+      if (!(await confirmar({ ...TEXTO_SAIR_SEM_SALVAR, perigo: true }))) return;
+      // A pergunta tem a entrada dela no histórico (o voltar do aparelho): fecha depois que ela sai
+      quandoHistoricoLivre(() => fecharRef.current());
+      return;
+    }
     fecharRef.current();
   }, []);
 
@@ -96,6 +109,7 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
     if (!aberto) return;
     // D15: o voltar do aparelho fecha só esta camada (com alteração não salva dentro dela, pergunta antes)
     const vigia = vigiarAlteracoes(() => painelRef.current);
+    vigiaRef.current = vigia;
     // Quem diz se há rascunho (decisão 16) decide também a pergunta do voltar — uma só, nunca duas
     const podeSair = () => (alteracoesRef.current === undefined ? vigia.podeSair()
       : !alteracoesRef.current || confirmar({ ...TEXTO_SAIR_SEM_SALVAR, perigo: true, semVoltar: true }));
@@ -105,12 +119,14 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
       if (!noTopo(camada)) return;
       // Esc já tratado por algo de dentro (ex.: cancelar um arrastar pelo teclado no montador de equipes): não fecha
       if (e.key === "Escape") { if (e.defaultPrevented) return; e.stopPropagation(); void fecharPerguntando(); return; }
+      if (teclaDeConfirmar(e, painelRef.current)) return;
       prenderFoco(e, painelRef.current);
     };
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
       vigia.parar();
+      if (vigiaRef.current === vigia) vigiaRef.current = null;
       fecharCamada(camada);
       if (antes && document.contains(antes)) antes.focus?.();
     };
@@ -121,14 +137,19 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
   useEffect(() => {
     const p = painelRef.current;
     if (aberto && montado && p && !p.contains(document.activeElement)) p.focus();
+    // No computador, o foco segue para o 1º campo (digitar direto, como no Conta Azul)
+    if (aberto && montado) focarPrimeiroCampo(p, corpoRef.current);
   }, [aberto, montado]);
+
+  // O rodapé no padrão: o da prop `rodape` ou, sem ela, a fileira de botões no fim do conteúdo
+  usePadraoRodape(aberto && montado, rodape ? rodapeRef : corpoRef, { oProprio: !!rodape });
 
   if (!montado || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className={cn("fixed inset-0", CAMADA.gaveta)}>
+    <div className={cn("fixed inset-0", CAMADA.gaveta)} data-gaveta data-tamanho-janela={tamanho ?? tamanhoDaLargura(largura)}>
       <div
-        onClick={() => void fecharPerguntando()}
+        onClick={() => void fecharPerguntando()} data-fundo-janela
         className={cn("absolute inset-0 bg-ink/40 transition-opacity duration-300", entrando ? "opacity-100" : "opacity-0")}
       />
       <div
@@ -141,7 +162,7 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
           // App instalado no iPhone (barra do relógio translúcida): o título e o X não ficam sob o relógio, nem o rodapé
           // ("Ver a lista", "Salvar") sob a barra de início. No computador as duas áreas valem 0.
           "absolute right-0 top-0 h-full bg-white border-l border-surface-border shadow-elevated flex flex-col transition-transform duration-300 ease-out outline-none pt-[var(--area-segura-topo)] pb-[var(--area-segura-baixo)]",
-          largura ?? "w-full sm:w-[52vw] sm:min-w-[460px] sm:max-w-[780px]",
+          CLASSE_GAVETA[tamanho ?? tamanhoDaLargura(largura)], // largura-propria: diálogo: o tamanho da gaveta (lib/ui/janela.ts)
           entrando ? "translate-x-0" : "translate-x-full",
         )}
       >
@@ -182,13 +203,13 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
 
         {/* Conteúdo (rolável). No desktop, o fim reserva o espaço do botão "Anotar" (--folga-anotacoes, só existe com
             a ferramenta do dono montada): a última linha rola até acima dele. Com rodapé, desconta a altura do rodapé. */}
-        <div className={cn("flex-1 overflow-y-auto p-5", rodape ? "lg:pb-[max(1.25rem,calc(var(--folga-anotacoes,0px)-4.5rem))]" : "lg:pb-[max(1.25rem,var(--folga-anotacoes,0px))]")}>
+        <div ref={corpoRef} data-corpo-janela className={cn("flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 scroll-pb-24", rodape ? "lg:pb-[max(1.25rem,calc(var(--folga-anotacoes,0px)-4.5rem))]" : "lg:pb-[max(1.25rem,var(--folga-anotacoes,0px))]")}>
           <PainelGavetaCtx.Provider value={painel}>{children}</PainelGavetaCtx.Provider>
         </div>
 
         {/* Rodapé de ações (data-rodape-acoes: o botão "Anotar" sobe acima dele, sem cobrir Salvar/Inativar) */}
         {rodape && (
-          <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-surface-border bg-white shrink-0" data-rodape-acoes>
+          <div ref={rodapeRef} className="flex items-center justify-end gap-2 px-5 py-4 border-t border-surface-border bg-white shrink-0" data-rodape-acoes>
             {rodape}
           </div>
         )}

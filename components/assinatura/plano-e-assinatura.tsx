@@ -24,6 +24,11 @@ const ICONE_FORMA: Record<FormaPagamento, typeof CreditCard> = { CARTAO: CreditC
 /** A frase da situação, abaixo do título. */
 function fraseDaSituacao(t: TelaAssinatura): string {
   const { estado, assinatura } = t;
+  if (assinatura?.situacao === "CANCELADA") {
+    return estado.fase === "LEITURA"
+      ? "Assinatura cancelada: o sistema está somente leitura até assinar de novo. Nenhum dado foi apagado."
+      : `Assinatura cancelada. Uso normal até ${dataBR(assinatura.acessoAte ?? null)}; depois, somente leitura.`;
+  }
   switch (estado.fase) {
     case "SEM_ASSINATURA": return "Escolha um plano para começar o teste grátis ou assinar.";
     case "ISENTA": return "Esta empresa usa o Frivo sem cobrança.";
@@ -204,7 +209,7 @@ export function PlanoEAssinatura({ inicial, cupomInicial }: Props) {
       <section className="bg-white border border-surface-border rounded-card shadow-card p-4 sm:p-5" data-situacao>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-display text-lg font-semibold text-ink">Situação</h2>
-          <StatusPill tom={TOM_FASE[estado.fase]} data-fase={estado.fase}>{tela.rotulo}</StatusPill>
+          <StatusPill tom={assinatura?.situacao === "CANCELADA" ? "atencao" : TOM_FASE[estado.fase]} data-fase={estado.fase}>{tela.rotulo}</StatusPill>
           {modo === "simulado" && <StatusPill tom="acento" tamanho="sm" data-simulacao>Simulação</StatusPill>}
         </div>
         <p className="mt-2 text-sm text-ink-muted" data-frase-situacao>{fraseDaSituacao(tela)}</p>
@@ -367,7 +372,7 @@ export function PlanoEAssinatura({ inicial, cupomInicial }: Props) {
                 <span className="w-28 font-medium text-ink tabular-nums">{reais(c.valorCentavos)}</span>
                 <span className="flex-1 min-w-[6rem] text-ink-muted">{c.forma ? ROTULO_FORMA[c.forma] : ""}</span>
                 <StatusPill tom={TOM_COBRANCA[c.situacao]} tamanho="sm">{ROTULO_COBRANCA[c.situacao]}</StatusPill>
-                {c.link && (
+                {c.link && c.situacao !== "CANCELADA" && (
                   <a href={c.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-acento hover:underline" data-link-fatura>
                     {emAberto(c.situacao) ? "Pagar" : "Ver fatura"} <ExternalLink className="w-3.5 h-3.5" aria-hidden />
                   </a>

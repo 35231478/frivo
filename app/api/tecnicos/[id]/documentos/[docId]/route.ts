@@ -1,9 +1,13 @@
+import { pode } from "@/lib/permissoes";
+import type { Session } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { respostaAnexo } from "@/lib/anexos-server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirDadosPessoais } from "@/lib/permissoes-server";
 import { ErroDocumento, alterarDocumento, arquivoDoDocumento, excluirDocumento } from "@/lib/colaborador/documentos-server";
 
 type Params = { params: Promise<{ id: string; docId: string }> };
+
+const podeDisciplinar = ({ user: u }: Session) => pode(u.permissoes, "documentos", "disciplinar", u.role);
 
 function responder(e: unknown): NextResponse {
   if (e instanceof ErroDocumento) return NextResponse.json({ erro: e.message }, { status: e.status });
@@ -17,25 +21,25 @@ function responder(e: unknown): NextResponse {
  * `?ver=1` abre na aba (PDF e imagem); sem isso, baixa.
  */
 export async function GET(req: NextRequest, { params }: Params) {
-  const guard = await exigirPermissao("equipes", "gerenciar");
+  const guard = await exigirDadosPessoais();
   if (guard.erro) return guard.resposta;
   const { id, docId } = await params;
   try {
-    const a = await arquivoDoDocumento(docId, id, guard.session.user!.empresaId);
+    const a = await arquivoDoDocumento(docId, id, guard.session.user!.empresaId, podeDisciplinar(guard.session));
     return respostaAnexo(a, req.nextUrl.searchParams.get("ver") === "1");
   } catch (e) { return responder(e); }
 }
 
 /** Corrige a gaveta, o nome ou a validade. O arquivo não se troca por aqui. */
 export async function PATCH(req: NextRequest, { params }: Params) {
-  const guard = await exigirPermissao("equipes", "gerenciar");
+  const guard = await exigirDadosPessoais();
   if (guard.erro) return guard.resposta;
   const { id, docId } = await params;
   const body = await req.json().catch(() => ({}));
   try {
     const doc = await alterarDocumento(docId, id, guard.session.user!.empresaId, {
       categoria: body?.categoria, nome: body?.nome, dataVencimento: body?.dataVencimento,
-    });
+    }, podeDisciplinar(guard.session));
     return NextResponse.json({ documento: doc });
   } catch (e) { return responder(e); }
 }
@@ -46,11 +50,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
  * quem só edita cadastro.
  */
 export async function DELETE(_req: NextRequest, { params }: Params) {
-  const guard = await exigirPermissao("equipes", "excluir");
+  const guard = await exigirDadosPessoais("excluir");
   if (guard.erro) return guard.resposta;
   const { id, docId } = await params;
   try {
-    await excluirDocumento(docId, id, guard.session.user!.empresaId, { usuarioId: guard.session.user!.id });
+    await excluirDocumento(docId, id, guard.session.user!.empresaId, { usuarioId: guard.session.user!.id, podeDisciplinar: podeDisciplinar(guard.session) });
     return NextResponse.json({ ok: true });
   } catch (e) { return responder(e); }
 }

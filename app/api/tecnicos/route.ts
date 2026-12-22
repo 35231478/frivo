@@ -10,8 +10,8 @@ import { Prisma } from "@prisma/client";
 import { jornadaDoCorpo } from "@/lib/colaborador/jornada";
 import { MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo } from "@/lib/colaborador/funcao";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
-import type { Acao, Permissoes } from "@/lib/permissoes";
-import { conferirPerfilNaFicha, gravarPerfilNoLogin } from "@/lib/colaborador/perfil-do-login";
+import { veDadosPessoais, type Acao, type Permissoes } from "@/lib/permissoes";
+import { conferirPerfilNaFicha, gravarPerfilNoLogin, recusaEmailDoPainelNaFicha } from "@/lib/colaborador/perfil-do-login";
 import { comFotoPorEndereco } from "@/lib/colaborador/foto-server";
 import { ordenarRts } from "@/lib/rt/registro";
 import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
@@ -110,6 +110,9 @@ export async function POST(req: NextRequest) {
     empresaId, tecnicoId: null, email, perfilAtual: null, perfilNovo: perfilAcessoId || null,
   });
   if (!perfil.ok) return erroNoCampo("perfilAcessoId", perfil.erro, perfil.status);
+  // Varredura 22/12: a mesma trava da edição (o e-mail de um login do painel liga a ficha a ele)
+  const doPainel = await recusaEmailDoPainelNaFicha(empresaId, { role: session.user!.role, permissoes: session.user!.permissoes as Permissoes }, { emailNovo: email });
+  if (doPainel) return erroNoCampo("email", doPainel, 403);
 
   // Avatar: tipo decidido pelos BYTES; grava o data URL normalizado
   if (rest.avatar) {
@@ -137,7 +140,9 @@ export async function POST(req: NextRequest) {
   await gravarPerfilNoLogin(empresaId, perfil.login);
 
   // Salário só pela seção de folha (financeiro.folha): não volta na resposta do cadastro geral
-  const { salario: _, ...resposta } = tecnico;
+  const { salario: _, ...resto } = tecnico;
+  const { cpf: _cpf, rg: _rg, ...semDocumentos } = resto;
+  const resposta = veDadosPessoais(session.user!.permissoes as Permissoes, session.user!.role) ? resto : semDocumentos;
   // E-mail repetido entre colaboradores: grava, mas avisa (o vínculo com o login do app fica ambíguo)
   const outros = await outrosColaboradoresComEmail(prisma, empresaId, email, tecnico.id);
   const avisos = [...(outros.length ? [avisoOutrosColaboradores(outros.map((o) => o.nome))] : []), ...perfil.avisos];

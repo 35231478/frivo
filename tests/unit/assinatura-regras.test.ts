@@ -195,6 +195,33 @@ describe("a trava das gravações (middleware)", () => {
   });
 });
 
+describe("a assinatura cancelada", () => {
+  it("usa normalmente até o fim do mês pago; no dia seguinte, somente leitura (com a faixa própria), sem contar atraso de fatura", async () => {
+    const { estadoDoAcesso, textoDaFaixa, MENSAGEM_ASSINATURA_CANCELADA } = await import("@/lib/assinatura/regras");
+    const c = { situacao: "CANCELADA", testeAte: null, pagou: true, acessoAte: "2027-03-31" };
+    expect(estadoDoAcesso(c, [], new Date("2027-03-31T15:00:00Z")).fase).toBe("EM_DIA");
+    // Até a fatura vencida que sobrou não trava antes do fim do mês pago (a cancelada não deve nada)
+    expect(estadoDoAcesso(c, ["2027-03-01"], new Date("2027-03-31T15:00:00Z")).fase).toBe("EM_DIA");
+    const depois = estadoDoAcesso(c, [], new Date("2027-04-01T15:00:00Z"));
+    expect(depois).toMatchObject({ fase: "LEITURA", cancelada: true });
+    expect(textoDaFaixa(depois, null)).toBe(MENSAGEM_ASSINATURA_CANCELADA);
+    // 23h em Brasília do último dia ainda é o último dia
+    expect(estadoDoAcesso(c, [], new Date("2027-04-01T02:30:00Z")).fase).toBe("EM_DIA");
+  });
+
+  it("o aviso da assinatura removida no Asaas é lido; só removida, inativa ou expirada encerra", async () => {
+    const { lerAviso, assinaturaEncerradaNoAsaas, EVENTOS_DE_FIM_DA_ASSINATURA } = await import("@/lib/assinatura/regras");
+    const a = lerAviso({ id: "evt_1", event: "SUBSCRIPTION_DELETED", subscription: { id: "sub_1", deleted: true, status: "ACTIVE" } });
+    expect(a).toMatchObject({ evento: "SUBSCRIPTION_DELETED", cobranca: null, assinatura: { id: "sub_1", deleted: true } });
+    expect(EVENTOS_DE_FIM_DA_ASSINATURA.has("SUBSCRIPTION_DELETED")).toBe(true);
+    expect(EVENTOS_DE_FIM_DA_ASSINATURA.has("SUBSCRIPTION_UPDATED")).toBe(false);
+    expect(assinaturaEncerradaNoAsaas({ deleted: false, status: "ACTIVE" })).toBe(false);
+    expect(assinaturaEncerradaNoAsaas({ deleted: true, status: "ACTIVE" })).toBe(true);
+    expect(assinaturaEncerradaNoAsaas({ deleted: false, status: "INACTIVE" })).toBe(true);
+    expect(assinaturaEncerradaNoAsaas(null)).toBe(true);
+  });
+});
+
 describe("a marca de somente leitura nas permissões da sessão", () => {
   it("nem o administrador grava; ver continua; sem a marca, nada muda", async () => {
     const { pode, comMarcaSomenteLeitura, temMarcaSomenteLeitura } = await import("@/lib/permissoes");
@@ -207,6 +234,18 @@ describe("a marca de somente leitura nas permissões da sessão", () => {
     }
     expect(pode({}, "clientes", "criar", "ADMIN")).toBe(true);
     expect(pode(comMarcaSomenteLeitura(null), "ordens", "visualizar", "ADMIN")).toBe(true);
+  });
+
+  it("CPF, RG e documentos: a marca não esconde do administrador nem libera para o perfil que oculta", async () => {
+    const { comMarcaSomenteLeitura, veDadosPessoais, ocultaDadosPessoais, semMarcaSomenteLeitura } = await import("@/lib/permissoes");
+    const supervisor = { equipes: { visualizar: true, gerenciar: true, ocultarDadosPessoais: true } };
+    const rh = { equipes: { visualizar: true, gerenciar: true } };
+    expect(ocultaDadosPessoais(comMarcaSomenteLeitura(supervisor), "OPERADOR")).toBe(true);
+    expect(veDadosPessoais(comMarcaSomenteLeitura(supervisor), "OPERADOR")).toBe(false);
+    expect(veDadosPessoais(comMarcaSomenteLeitura(rh), "OPERADOR")).toBe(true);
+    expect(veDadosPessoais(comMarcaSomenteLeitura({}), "ADMIN")).toBe(true);
+    expect(semMarcaSomenteLeitura(comMarcaSomenteLeitura(rh))).toEqual(rh);
+    expect(semMarcaSomenteLeitura(rh)).toBe(rh);
   });
 
   it("a sessão só ganha a marca com a assinatura bloqueada", async () => {

@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { espelharVinculo } from "@/lib/formularios/modelo-novo";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { mudancaDoVinculo } from "@/lib/formularios/historico";
+import { SELECT_VINCULO_HISTORICO, registrarHistorico, vinculoParaHistorico } from "@/lib/formularios/historico-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -75,7 +78,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!to || !ft) return NextResponse.json({ erro: "Registro não pertence à empresa" }, { status: 400 });
 
   try {
-    const mapping = await prisma.formTypeMapping.create({
+    const mapping = await prisma.$transaction(async (tx) => {
+      const m = await tx.formTypeMapping.create({
       data: {
         empresaId,
         tipoEquipamentoId: id,
@@ -85,6 +89,11 @@ export async function POST(req: NextRequest, { params }: Params) {
         obrigatorioImpedimento: d.obrigatorioImpedimento,
       },
       include: incluir,
+      });
+      const h = await tx.formTypeMapping.findUniqueOrThrow({ where: { id: m.id }, select: SELECT_VINCULO_HISTORICO });
+      await registrarHistorico(tx, { empresaId, formularioId: h.formularioTemplateId, usuarioId: session.user!.id }, [mudancaDoVinculo(null, vinculoParaHistorico(h))]);
+      await espelharVinculo(tx, m);
+      return m;
     });
     return NextResponse.json(serializar(mapping), { status: 201 });
   } catch (e) {

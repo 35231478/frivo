@@ -9,7 +9,7 @@ import { cobrancaLigada } from "@/lib/assinatura/ligada";
 /** Só a fatura em aberto mais antiga importa: se ela não está atrasada, nenhuma está. */
 export const ASSINATURA_DA_SESSAO = {
   select: {
-    situacao: true, testeAte: true, primeiroPagamentoEm: true,
+    situacao: true, testeAte: true, primeiroPagamentoEm: true, acessoAte: true,
     cobrancas: { where: { situacao: { in: ["PENDENTE", "VENCIDA"] } }, orderBy: { vencimento: "asc" }, take: 1, select: { vencimento: true } },
   },
 } satisfies Prisma.Empresa$assinaturaFrivoArgs;
@@ -18,12 +18,14 @@ export interface AssinaturaDaSessao {
   situacao: string;
   testeAte: Date | null;
   primeiroPagamentoEm: Date | null;
+  /** Cancelada: o último dia de uso normal. */
+  acessoAte?: Date | null;
   cobrancas: { vencimento: Date }[];
 }
 
 export function estadoDaSessao(a: AssinaturaDaSessao | null | undefined, agora: Date = new Date()) {
   if (!a) return estadoDoAcesso(null, [], agora);
-  return estadoDoAcesso({ situacao: a.situacao, testeAte: a.testeAte, pagou: !!a.primeiroPagamentoEm }, a.cobrancas.map((c) => c.vencimento), agora);
+  return estadoDoAcesso({ situacao: a.situacao, testeAte: a.testeAte, pagou: !!a.primeiroPagamentoEm, acessoAte: a.acessoAte ?? null }, a.cobrancas.map((c) => c.vencimento), agora);
 }
 
 /** Sem a cobrança ligada (sem a chave do Asaas em produção) ninguém fica em somente leitura: não há onde pagar. */

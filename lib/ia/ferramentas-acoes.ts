@@ -20,6 +20,8 @@ import { formatarMoeda } from "@/lib/utils";
 import { assinarProposta, type TipoAcao } from "@/lib/ia/acoes-token";
 import type { PropostaIA } from "@/lib/ia/proposta";
 import { escopoOs, filtroNumero, nomeCli, t, textoCurto, type ContextoIA, type Ferramenta } from "@/lib/ia/base";
+import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
+import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
 
 const PRIORIDADES = ["BAIXA", "NORMAL", "ALTA", "URGENTE"] as const;
 const ROTULO_PRIORIDADE: Record<string, string> = { BAIXA: "Baixa", NORMAL: "Normal", ALTA: "Alta", URGENTE: "Urgente" };
@@ -245,6 +247,14 @@ async function prepararCobranca(i: z.infer<typeof entradaCobranca>, ctx: Context
   ], avisos);
 }
 
+
+/** Fase 6: o nível de autonomia da empresa. Abaixo de 2 o chat não prepara (0: a empresa desligou a ação) */
+export async function nivelBloqueia(ctx: ContextoIA, tipo: TipoAcao): Promise<Pendencia | null> {
+  const { niveis } = await autonomiaDaEmpresa(ctx.empresaId);
+  const n = niveis[AUTONOMIA_DA_ACAO[tipo]];
+  if (n >= 2) return null;
+  return { erro: n === 0 ? "A empresa desligou esta ação no Frivo IA." : MSG_NIVEL_SEM_PREPARO };
+}
 const proposta = "Só PREPARA: nada é gravado. A tela mostra a proposta e a pessoa confirma ou cancela lá.";
 
 export const FERRAMENTAS_ACOES: Ferramenta[] = [
@@ -266,7 +276,7 @@ export const FERRAMENTAS_ACOES: Ferramenta[] = [
       required: ["cliente", "descricao", "tecnico"],
     },
     exige: [["ordens", "criar"]],
-    executar: (i, ctx) => prepararOs(i, ctx),
+    executar: async (i, ctx) => (await nivelBloqueia(ctx, "criar_os")) ?? prepararOs(i, ctx),
   },
   {
     nome: "preparar_agendamento",
@@ -283,7 +293,7 @@ export const FERRAMENTAS_ACOES: Ferramenta[] = [
       required: ["os", "data", "hora"],
     },
     exige: [["ordens", "editar"]],
-    executar: (i, ctx) => prepararAgenda(i, ctx),
+    executar: async (i, ctx) => (await nivelBloqueia(ctx, "agendar_visita")) ?? prepararAgenda(i, ctx),
   },
   {
     nome: "preparar_cobranca",
@@ -302,11 +312,7 @@ export const FERRAMENTAS_ACOES: Ferramenta[] = [
     },
     exige: [["financeiro", "contasReceber"]],
     mostraValores: true,
-    executar: (i, ctx) => prepararCobranca(i, ctx),
+    executar: async (i, ctx) => (await nivelBloqueia(ctx, "criar_cobranca")) ?? prepararCobranca(i, ctx),
   },
 ];
 
-/** A ferramenta que prepara cada tipo: o Confirmar confere de novo a permissão dela */
-export const FERRAMENTA_DA_ACAO: Record<TipoAcao, string> = {
-  criar_os: "preparar_os", agendar_visita: "preparar_agendamento", criar_cobranca: "preparar_cobranca",
-};

@@ -11,6 +11,7 @@
  * o serviço de maior intervalo, nunca os dois — e as datas já ajustadas pelo fim de semana. É o
  * plano, não a agenda: não depende de quais OS já foram geradas, mudadas à mão ou canceladas.
  */
+import { formatarCep } from "@/lib/cep";
 import { DESCRICAO_PADRAO_PMOC, LABELS_STATUS_PMOC, dataBR, situacaoPmoc, type ContratoDoPmoc, type StatusExibidoPmoc } from "@/lib/pmoc";
 import {
   equipamentoNoItem, execucoesDesejadas, prevalece, rotuloFrequencia, type EstadoCronograma, type ItemCronograma,
@@ -204,17 +205,46 @@ export function localDoc(e: Pick<EquipamentoDoDocumento, "unidadeNome" | "setor"
   return [txt(e.unidadeNome), setorESala(e)].filter(Boolean).join(" · ") || "—";
 }
 
+/**
+ * Quando todos os equipamentos do plano ficam no local que já está na capa, a coluna leva só o setor e o ambiente: o
+ * nome comprido da unidade, repetido em cada linha, dobrava as folhas da relação e cortava a sala no cronograma.
+ */
+export function localNaTabela(ativos: Pick<EquipamentoDoDocumento, "unidadeNome">[], unidadeDoPlano: string | null | undefined) {
+  const unico = !!txt(unidadeDoPlano) && ativos.every((e) => txt(e.unidadeNome) === txt(unidadeDoPlano));
+  return (e: Pick<EquipamentoDoDocumento, "unidadeNome" | "setor" | "localizacao">) => (unico && setorESala(e)) || localDoc(e);
+}
+
+/**
+ * As pendências que só diferem no equipamento (mesma data, serviço, OS e situação) numa linha só, com as TAGs: num
+ * plano de 200 equipamentos a lista repetia a mesma frase por dezenas de folhas. Nenhum equipamento fica de fora.
+ */
+export function agruparPendencias<T extends { data: string; equipamento: string; servico: string; os: string; situacao: string }>(lista: T[]): T[] {
+  const grupos = new Map<string, T[]>();
+  for (const p of lista) {
+    const chave = JSON.stringify([p.data, p.servico, p.os, p.situacao]);
+    grupos.set(chave, [...(grupos.get(chave) ?? []), p]);
+  }
+  return [...grupos.values()].map((g) => {
+    if (g.length === 1) return g[0];
+    // O mesmo equipamento com mais de uma visita pendente na linha: a TAG uma vez, com quantas são
+    const vezes = new Map<string, number>();
+    for (const p of g) { const tag = p.equipamento.split(" · ")[0]; vezes.set(tag, (vezes.get(tag) ?? 0) + 1); }
+    const nomes = [...vezes].map(([tag, n]) => (n > 1 ? `${tag} (${n})` : tag)).join(", ");
+    return { ...g[0], equipamento: `${g.length} ${vezes.size === g.length ? "equipamentos" : "manutenções"}: ${nomes}` };
+  });
+}
+
 export const tipoDoc = (e: Pick<EquipamentoDoDocumento, "tipo" | "tipoNome">) => txt(e.tipoNome) || LABELS_TIPO_EQUIPAMENTO[e.tipo] || e.tipo;
 export const descricaoEquipamento = (e: Pick<EquipamentoDoDocumento, "nome" | "marca" | "modelo">) => txt(e.nome) || [e.marca, e.modelo].map(txt).filter(Boolean).join(" ") || "Equipamento";
 /** T3 (17): a descrição na lista "Equipamentos cobertos" — o equipamento e, quando há, a unidade externa dele */
 export const descricaoComExterna = (e: Pick<EquipamentoDoDocumento, "nome" | "marca" | "modelo" | "unidadeExterna">) =>
   [descricaoEquipamento(e), txt(e.unidadeExterna) && `unidade externa: ${txt(e.unidadeExterna)}`].filter(Boolean).join(" · ");
 
-/** Endereço da unidade numa linha: "Rua X, 100 — Sala 2 — Centro — São Paulo/SP — 01000-000" */
+/** Endereço da unidade numa linha: "Rua X, 100 — Sala 2 — Centro — São Paulo/SP — CEP 01000-000" */
 export function enderecoDoc(u: DadosDocumento["unidade"]): string {
   const rua = [txt(u.logradouro), txt(u.numero)].filter(Boolean).join(", ");
   const cidade = [txt(u.cidade), txt(u.estado)].filter(Boolean).join("/");
-  return [rua, txt(u.complemento), txt(u.bairro), cidade, txt(u.cep)].filter(Boolean).join(" — ");
+  return [rua, txt(u.complemento), txt(u.bairro), cidade, txt(u.cep) && `CEP ${formatarCep(txt(u.cep))}`].filter(Boolean).join(" — ");
 }
 
 /**
@@ -405,8 +435,9 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
   const comExecucao = mesesDaVigencia.map((_, i) => [...porEquipamento.values()].some((linha) => linha[i]));
   const primeiro = comExecucao.indexOf(true), ultimo = comExecucao.lastIndexOf(true);
   const meses = primeiro < 0 ? [] : mesesDaVigencia.slice(primeiro, ultimo + 1);
+  const local = localNaTabela(ativos, d.unidade.nome);
   const cronograma: LinhaCronogramaDoc[] = emOrdem.map((e) => ({
-    equipamentoId: e.id, tag: txt(e.patrimonio) || "—", descricao: descricaoEquipamento(e), local: localDoc(e),
+    equipamentoId: e.id, tag: txt(e.patrimonio) || "—", descricao: descricaoEquipamento(e), local: local(e),
     celulas: meses.map((_, i) => { const c = porEquipamento.get(e.id)?.[primeiro + i]; return c ? { codigo: c.codigo, data: c.data, iso: c.iso } : null; }),
   }));
 
@@ -485,7 +516,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
     rt: { nome: txt(d.pmoc.rtNome), crea: txt(d.pmoc.rtCrea), registroUf: txt(d.pmoc.rtRegistroUf), rnp: txt(d.pmoc.rtRnp) },
     art: { numero: txt(d.pmoc.artNumero), arquivo: d.pmoc.artArquivoNome },
     texto: paragrafos(textoTecnico(d.pmoc.descricao, d.textoPadrao)),
-    equipamentos: emOrdem.map((e) => ({ tag: txt(e.patrimonio) || "—", descricao: descricaoComExterna(e), tipo: tipoDoc(e), capacidade: capacidadeDoc(e.capacidade), local: localDoc(e) })),
+    equipamentos: emOrdem.map((e) => ({ tag: txt(e.patrimonio) || "—", descricao: descricaoComExterna(e), tipo: tipoDoc(e), capacidade: capacidadeDoc(e.capacidade), local: local(e) })),
     inativos: d.equipamentos.length - ativos.length,
     servicos, itens, meses, cronograma, totalExecucoes, observacoes, planejamento,
     ocorrencias, resumoOcorrencias: resumoDasOcorrencias(contarOcorrencias(registradas)),

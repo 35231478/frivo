@@ -16,7 +16,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { filtroListaReceber } from "@/lib/financeiro/lista-receber-server";
-import { filtroListaPagar } from "@/lib/financeiro/lista-pagar-server";
+import { filtroListaPagar, resumoDaFolha } from "@/lib/financeiro/lista-pagar-server";
 import { LISTA_PAGAR, LISTA_RECEBER, hrefLista, type ParamsLista } from "@/lib/financeiro/painel-links";
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { fluxoDiarioDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
@@ -30,6 +30,8 @@ import {
 } from "@/lib/ia/base";
 import { LABELS_STATUS_CONTRATO, LABELS_STATUS_OS, LABELS_TIPO_CONTRATO } from "@/lib/utils";
 import { whereContratos } from "@/lib/listas/filtros";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 
 const CONTAS: Unidade = ["conta", "contas"];
 
@@ -155,8 +157,9 @@ export const FERRAMENTAS_FASE1: Ferramenta[] = [
     executar: async (i: z.infer<typeof entradaPagar>, ctx) => {
       const agora = ctx.agora ?? new Date();
       const sp = paramsFinanceiros(i.situacao, i);
-      const f = await filtroListaPagar(ctx.empresaId, sp, agora);
-      const [total, contas] = await Promise.all([
+      const f = await filtroListaPagar(ctx.empresaId, sp, agora, semFolhaPara(ctx));
+      const [folha, total, contas] = await Promise.all([
+        resumoDaFolha(f),
         prisma.contaPagar.aggregate({ where: f.where, _sum: { saldoRestante: true }, _count: { _all: true } }),
         prisma.contaPagar.findMany({
           where: f.where, orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }], take: MAX_ITENS,
@@ -169,9 +172,15 @@ export const FERRAMENTAS_FASE1: Ferramenta[] = [
         valor: Number(c.saldoRestante),
         href: `${LISTA_PAGAR}/${c.id}`,
       }));
+      // Sem a permissão Folha: a folha numa linha só, dentro do limite de itens e no total
+      if (folha) {
+        itens.splice(MAX_ITENS - 1);
+        itens.push({ rotulo: ROTULO_FOLHA, detalhe: `${folha.quantidade} ${folha.quantidade === 1 ? "lançamento" : "lançamentos"}`, valor: folha.aberto, href: hrefLista(LISTA_PAGAR, sp) });
+      }
+      const falta = (Math.round(Number(total._sum.saldoRestante ?? 0) * 100) + Math.round((folha?.aberto ?? 0) * 100)) / 100;
       return {
         periodo: f.periodo.rotulo,
-        ...lista(TITULO_PAGAR[i.situacao], hrefLista(LISTA_PAGAR, sp), total._count._all, itens, MAX_ITENS, Number(total._sum.saldoRestante ?? 0), CONTAS),
+        ...lista(TITULO_PAGAR[i.situacao], hrefLista(LISTA_PAGAR, sp), total._count._all + (folha?.quantidade ?? 0), itens, MAX_ITENS, falta, CONTAS),
         observacao: "Valores em reais, pelo saldo que falta pagar. É o mesmo número da lista que o link abre.",
       };
     },

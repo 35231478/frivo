@@ -1,5 +1,6 @@
 import "@/lib/forms/zod-ptbr";
 import { z } from "zod";
+import { diaIsoExiste } from "@/lib/datas/dia-existe";
 import { corDado } from "@/lib/ui/tokens";
 import { COMPORTAMENTOS, LABEL_USO, OPCOES_USO, USO_PADRAO, USOS } from "@/lib/estoque/categoria";
 import { erroDasLinhas, erroDosItensDoKit } from "@/lib/estoque/composicao";
@@ -327,7 +328,7 @@ const valorComSinal = z.preprocess((v) => {
 }, z.number({ invalid_type_error: "Informe um valor." }).min(-1e10, "Valor inválido.").max(1e10, "Valor inválido.").nullable());
 /** Data AAAA-MM-DD; vazio = null */
 const dataOpcional = z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? v.trim().slice(0, 10) : v),
-  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").refine((d) => !Number.isNaN(new Date(`${d}T12:00:00Z`).getTime()), "Data inválida.").nullable());
+  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").refine(diaIsoExiste, "Data inválida.").nullable()); // caçada FI2-3: 30/02 não vira 02/03
 /** Frente F: o percentual da regra automática da tabela de preço (−20 = 20% de desconto); vazio = sem regra. Aceita "−20,5" */
 const percentualRegra = z.preprocess((v) => {
   if (vazio(v)) return null;
@@ -596,7 +597,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       {
         // D3 (05/12): a categoria não sugere mais o Uso; o produto novo começa em Material (padrão do schema)
         key: "uso", label: "Uso", tipo: "select", opcoes: OPCOES_USO,
-        ajuda: "Material é consumo do serviço: entra no valor do serviço ou é cobrado à parte, conforme Configurações › Orçamento. Peça é vendida à parte, em linha própria. No orçamento dá para trocar só naquele orçamento.",
+        ajuda: "Material é consumo do serviço: entra no valor do serviço ou é cobrado à parte, conforme Configurações › Orçamento. Peça é vendida à parte, em linha própria. No orçamento, a troca vale só para aquele orçamento.",
       },
       ...CAMPOS_NFE_PRODUTO,
       // Frente F (item 6): atributos e combinações; cada variação é um produto (lib/produtos/variacao-server)
@@ -1173,7 +1174,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       },
       {
         key: "tipoOsId", label: "Tipo de OS sugerido", tipo: "cadastro", cadastro: "tipos-os", relacao: "tipoOs",
-        ajuda: "Entra no aceite do chamado (dá para trocar na hora de agendar).",
+        ajuda: "Entra no aceite do chamado (pode ser trocado na hora de agendar).",
       },
       { key: "ordem", label: "Ordem na lista", tipo: "inteiro", placeholder: "1" },
     ],

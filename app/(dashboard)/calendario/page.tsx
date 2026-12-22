@@ -15,6 +15,7 @@ import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { temModulo } from "@/lib/modulos/servidor";
 import { entraNoAtendimento, papelNoAtendimento } from "@/lib/whatsapp/atendimento";
 import { contadorDaCaixa } from "@/lib/whatsapp/atendimento-server";
+import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { osAtrasada } from "@/lib/os/prazo-execucao";
 import { chaveDiaBR, chaveDiaCivil, hojeDiaCivil, partesBR } from "@/lib/fuso";
@@ -48,6 +49,8 @@ export default async function CalendarioPage({
   const sp = await searchParams;
   const session = await exigirSessao();
   const empresaId = session.user.empresaId;
+  // A Agenda mostra as OS: pede também OS › Visualizar (o portão do endereço já conferiu a Agenda)
+  if (!pode(session.user.permissoes, "ordens", "visualizar", session.user.role)) redirect("/sem-permissao");
 
   // O calendário inteiro no relógio de Brasília (o servidor roda em UTC): "hoje", os dias do grid,
   // a hora e o dia de cada card — o mesmo que o app do técnico mostra
@@ -197,6 +200,8 @@ export default async function CalendarioPage({
         membros: (ativ?.tecnicosEquipe ?? []).map((t) => ({ nome: t.tecnico.nome, avatar: foto(t.tecnico.id) })),
         equipeNome: ativ?.equipe?.nome ?? null,
         equipeCor: ativ?.equipe?.cor ?? null,
+        // VO-38: a visita que já começou trava o arrastar (lib/calendario/travas)
+        atividadeStatus: ativ?.status ?? null,
         veiculo: ativ?.veiculo ? `${ativ.veiculo.placa} — ${ativ.veiculo.modelo}` : null,
         visita: ativ && visitas.get(ativ.id) ? `Visita ${visitas.get(ativ.id)!.numero} de ${visitas.get(ativ.id)!.total}` : null,
         status: os.status,

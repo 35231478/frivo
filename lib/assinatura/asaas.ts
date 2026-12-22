@@ -73,6 +73,16 @@ export interface GatewayAsaas {
   cobrancasDaAssinatura(id: string): Promise<CobrancaAsaas[]>;
   /** A cobrança como está no Asaas agora (null = não existe mais). Confirma o aviso antes de aplicar. */
   cobranca(id: string): Promise<CobrancaAsaas | null>;
+  /**
+   * Contra cobrança em dobro: o cliente e a assinatura ATIVA que o Asaas já tem para a empresa (externalReference). Uma
+   * resposta perdida (o Asaas criou, a resposta não chegou) faz o próximo clique achar e usar o que já existe.
+   */
+  clienteDaEmpresa(empresaId: string): Promise<{ id: string } | null>;
+  assinaturaAtivaDaEmpresa(empresaId: string): Promise<{ id: string } | null>;
+  /** A assinatura como está no Asaas agora (null = não existe mais). Confirma o aviso de cancelamento. */
+  assinatura(id: string): Promise<{ id: string; deleted: boolean; status: string } | null>;
+  /** Remove a assinatura no Asaas: para de gerar cobranças e remove as que estão em aberto (as pagas ficam). */
+  cancelarAssinatura(id: string): Promise<void>;
 }
 
 /* ───────────────────────── Real (API do Asaas) ───────────────────────── */
@@ -81,7 +91,7 @@ function gatewayReal(env: NodeJS.ProcessEnv): GatewayAsaas {
   const base = urlDaApi(env);
   const chave = env.ASAAS_API_KEY!.trim();
 
-  async function pedir<T>(metodo: "GET" | "POST", caminho: string, corpo?: unknown): Promise<T> {
+  async function pedir<T>(metodo: "GET" | "POST" | "DELETE", caminho: string, corpo?: unknown): Promise<T> {
     let r: Response;
     try {
       r = await fetch(`${base}${caminho}`, {
@@ -124,7 +134,9 @@ function gatewayReal(env: NodeJS.ProcessEnv): GatewayAsaas {
         customer: d.clienteId, billingType: d.billingType, value: d.valorCentavos / 100, nextDueDate: d.primeiroVencimento,
         cycle: "MONTHLY", description: d.descricao, externalReference: d.empresaId,
       });
-      return { id: r.id, cobrancas: await lista(r.id) };
+      // A assinatura já existe no Asaas: a listagem que falhar não pode virar erro (o clique seguinte criaria outra). As
+      // cobranças que faltarem chegam pelo aviso de criação e pela conferência diária
+      return { id: r.id, cobrancas: await lista(r.id).catch(() => []) };
     },
     async atualizarAssinatura(id, d) {
       await pedir("POST", `/subscriptions/${encodeURIComponent(id)}`, {
@@ -141,6 +153,32 @@ function gatewayReal(env: NodeJS.ProcessEnv): GatewayAsaas {
       }
     },
     cobrancasDaAssinatura: lista,
+    async clienteDaEmpresa(empresaId) {
+      const r = await pedir<{ data?: { id: string; deleted?: boolean }[] }>("GET", `/customers?externalReference=${encodeURIComponent(empresaId)}`);
+      const c = (r?.data ?? []).find((x) => !x.deleted);
+      return c ? { id: c.id } : null;
+    },
+    async assinaturaAtivaDaEmpresa(empresaId) {
+      const r = await pedir<{ data?: { id: string; deleted?: boolean; status?: string }[] }>("GET", `/subscriptions?externalReference=${encodeURIComponent(empresaId)}&status=ACTIVE`);
+      const s = (r?.data ?? []).find((x) => !x.deleted && (!x.status || x.status === "ACTIVE"));
+      return s ? { id: s.id } : null;
+    },
+    async assinatura(id) {
+      try {
+        const r = await pedir<{ id: string; deleted?: boolean; status?: string }>("GET", `/subscriptions/${encodeURIComponent(id)}`);
+        return { id: r.id, deleted: r.deleted === true, status: r.status ?? "" };
+      } catch (e) {
+        if (e instanceof ErroAsaas && e.status === 404) return null;
+        throw e;
+      }
+    },
+    async cancelarAssinatura(id) {
+      try {
+        await pedir("DELETE", `/subscriptions/${encodeURIComponent(id)}`);
+      } catch (e) {
+        if (!(e instanceof ErroAsaas && e.status === 404)) throw e; // já removida: o que se queria
+      }
+    },
     async cobranca(id) {
       try {
         return await pedir<CobrancaAsaas>("GET", `/payments/${encodeURIComponent(id)}`);
@@ -181,6 +219,10 @@ function gatewaySimulado(): GatewayAsaas {
     async cobrancasDaAssinatura() { return []; },
     // Na simulação não há o que confirmar fora daqui: vale o que o aviso simulado traz
     async cobranca() { return null; },
+    async clienteDaEmpresa() { return null; },
+    async assinaturaAtivaDaEmpresa() { return null; },
+    async assinatura() { return null; },
+    async cancelarAssinatura() { /* nada sai para a rede */ },
   };
 }
 
