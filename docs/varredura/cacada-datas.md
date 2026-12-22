@@ -49,8 +49,25 @@ Rio Branco, UTC−5). Tudo rodou em base local, com dados fictícios.
 ### DT-09. Ano do rodapé e ano máximo do veículo
 - **Correção:** viram o ano à meia-noite de Brasília, e não às 21h de 31/12.
 
+### Robô das rotinas que aprovava sem conferir
+- **Situação:** a coluna da planilha de contas a receber passou de "Status" para "Situação", e a conferência de dias vencidos deixou de olhar qualquer linha. A tela `/agenda`, que não existe, respondia 404 e contava como certa.
+- **Correção:** o robô lê a coluna "Situação", acusa a falta dela, acusa a conta vencida que ainda aparece em aberto e só aceita tela que abre.
+- **Produto:** estava certo. A conta que vence em 24/12 mostra 7 dias às 23h50 e 8 dias às 00h10.
+
 ### Teste da `master` que falhava por sorteio
 - `frivo-ia-semana-pg` procurava "e2" (a outra empresa) no texto inteiro, e a assinatura sorteada do botão às vezes continha "e2". O teste agora abre o token e confere os dados dele, sem a parte sorteada.
+
+## Ensaio da virada (servidor de produção local, relógio simulado)
+
+Resultado em `docs/varredura/robo/rotinas.md`: 168 verificações, nenhum achado. À base de demonstração foram somados um
+contrato sem data de fim, um com faturamento automático no dia 1º, um pedido recorrente do dia 31 e uma conta que vence em 31/12.
+
+| Instante (Brasília) | Contas vencidas | Fatura de janeiro do contrato | Pedido recorrente do dia 31 |
+|---|---|---|---|
+| 31/12 às 23h50 | 2 | não sai | sai 1 |
+| 1º/01 às 00h10 | 3 | sai 1 | não repete |
+| 1º/01 às 08h30 | 3 | não repete | não repete |
+| 02/01 às 08h30 | 3 | não repete | não repete |
 
 ## Conferidos, sem defeito
 - Conta que vence em 31/12 só fica atrasada depois da meia-noite de Brasília.
