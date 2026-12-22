@@ -258,7 +258,7 @@ describe.skipIf(!URL_PG)("conferência da operação (PostgreSQL real)", () => {
     expect(ls.find((l) => l["Descrição"] === "'-5 graus")).toMatchObject({ Data: "31/12/2026", Valor: "20,20" });
   });
 
-  it("estoque (.xlsx): saldo negativo continua número com vírgula e a coluna de custo só sai com a permissão", async () => {
+  it("estoque (.xlsx): saldo negativo continua número com vírgula e o técnico não baixa a planilha com custo", async () => {
     const { lerXlsx } = await import("@/lib/folha/planilha");
     const { GET } = await import("@/app/api/importacao/[entidade]/exportar/route");
     const baixar = async () => {
@@ -272,9 +272,8 @@ describe.skipIf(!URL_PG)("conferência da operação (PostgreSQL real)", () => {
       expect(admin).toContain('"-2,5"');
       expect(admin).toContain("custo_unitario");
       sessao.atual.user = { ...sessao.atual.user, role: "TECNICO", permissoes: { estoque: { visualizar: true } } };
-      const tecnico = await baixar();
-      expect(tecnico).toContain('"-2,5"');
-      expect(tecnico).not.toContain("custo_unitario");
+      const tecnico = await GET(new Request("http://localhost/x"), { params: Promise.resolve({ entidade: "estoque" }) } as any);
+      expect(tecnico.status).toBe(403);
     } finally { logar("e1"); }
   });
 
