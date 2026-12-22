@@ -85,7 +85,7 @@ async function resumoDoPeriodo(empresaId: string, f: ReturnType<typeof lerFiltro
  * Tudo o que a tela precisa. Quem tem Fiscal está vendo o resultado das notas da página: elas saem
  * do sino (a mesma regra do card de notas da medição).
  */
-export async function carregarCentral(empresaId: string, sp: ParamsUrl, agora = new Date()) {
+export async function carregarCentral(empresaId: string, sp: ParamsUrl, agora = new Date(), o: { marcarVistos?: boolean } = {}) {
   const f = lerFiltros(sp, agora);
   const where = whereNotas(empresaId, f);
   const [ordem, resumo] = await Promise.all([idsOrdenados(where), resumoDoPeriodo(empresaId, f)]);
@@ -95,7 +95,8 @@ export async function carregarCentral(empresaId: string, sp: ParamsUrl, agora = 
   const daPagina = ordem.slice(skip, skip + take);
   const porId = new Map((daPagina.length ? await buscarLinhas(daPagina) : []).map((n) => [n.id, n]));
   const linhas = daPagina.map((id) => porId.get(id)!).filter(Boolean);
-  await marcarAvisosVistos(empresaId, linhas.map((n) => n.id), agora);
+  // Somente leitura (o Contador) só olha: não tira do sino o aviso de quem cuida do fiscal (caçada fiscal F-2)
+  if (o.marcarVistos !== false) await marcarAvisosVistos(empresaId, linhas.map((n) => n.id), agora);
   return {
     notas: linhas.map(paraTela), total, pagina, porPagina: f.porPagina, resumo,
     filtros: {
@@ -107,7 +108,7 @@ export async function carregarCentral(empresaId: string, sp: ParamsUrl, agora = 
 export type DadosCentral = Awaited<ReturnType<typeof carregarCentral>>;
 
 /** O detalhe da nota (gaveta): dados fiscais, itens, discriminação e o histórico completo */
-export async function detalheNota(empresaId: string, id: string, agora = new Date()) {
+export async function detalheNota(empresaId: string, id: string, agora = new Date(), o: { marcarVistos?: boolean } = {}) {
   const n = await prisma.notaFiscal.findFirst({
     where: { id, empresaId },
     include: {
@@ -122,7 +123,7 @@ export async function detalheNota(empresaId: string, id: string, agora = new Dat
     },
   });
   if (!n) return null;
-  await marcarAvisosVistos(empresaId, [n.id], agora);
+  if (o.marcarVistos !== false) await marcarAvisosVistos(empresaId, [n.id], agora);
   return {
     ...paraTela({ ...n, medicao: n.medicao, ordemServico: n.ordemServico }),
     codigoVerificacao: n.codigoVerificacao, protocolo: n.protocolo,

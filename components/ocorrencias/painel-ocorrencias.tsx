@@ -24,6 +24,7 @@ import { BotaoNovo, CabecalhoLista } from "@/components/listagem/cabecalho-lista
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
+import { TabelaPro, type ColunaPro, type LinhaPro } from "@/components/listagem/tabela-pro";
 import {
   ABAS_OCORRENCIAS, ETAPAS, ROTULO_ETAPA, abaDoTipo, ROTULO_EVENTO, ROTULO_TIPO, agruparPorLocal, etapaAberta, podeAgendarCorretiva, podeGerarOrcamento,
   rotuloOrigem, tituloDaOcorrencia, type EtapaOcorrencia, type EventoOcorrencia, type TipoOcorrencia,
@@ -103,6 +104,16 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
   const escolhidas = lista.filter((l) => marcadas.has(l.id));
   const alternar = (id: string) => setMarcadas((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const todas = lista.length > 0 && lista.every((l) => marcadas.has(l.id));
+  // As colunas da lista (componente único: esconder, arrastar, largura e "Restaurar padrão", salvo por usuário)
+  const COLUNAS_OCORRENCIAS: ColunaPro[] = [
+    { id: "escolher", titulo: "Escolher", fixa: true, largura: 40,
+      cabecalho: <input type="checkbox" aria-label="Escolher todas" checked={todas} onChange={() => setMarcadas(todas ? new Set() : new Set(lista.map((l) => l.id)))} /> },
+    { id: "pendencia", titulo: "Pendência", obrigatoria: true, minimo: 220 },
+    { id: "cliente", titulo: "Cliente", largura: 200 },
+    { id: "etapa", titulo: "Etapa", largura: 150 },
+    { id: "aberta", titulo: "Em aberto", alinhar: "direita", largura: 110 },
+    { id: "com", titulo: "Com", largura: 160 },
+  ];
   const paraOrcar = escolhidas.filter((l) => podeGerarOrcamento(l.etapa, l.orcamento));
   const paraCorretiva = escolhidas.filter((l) => podeAgendarCorretiva(l.etapa));
   const linhaAberta = lista.find((l) => l.id === aberta) ?? null;
@@ -182,61 +193,53 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
               </p>
             ) : (
               <>
-                {/* desktop */}
-                <div className="hidden md:block card overflow-x-auto">
-                  <table className="w-full text-sm" data-tabela-ocorrencias>
-                    <thead>
-                      <tr className="text-left text-xs text-ink-muted border-b border-surface-border">
-                        <th className="px-3 py-2 w-8"><input type="checkbox" aria-label="Escolher todas" checked={todas} onChange={() => setMarcadas(todas ? new Set() : new Set(lista.map((l) => l.id)))} /></th>
-                        <th className="px-3 py-2">Pendência</th>
-                        <th className="px-3 py-2">Cliente</th>
-                        <th className="px-3 py-2">Etapa</th>
-                        <th className="px-3 py-2 text-right">Em aberto</th>
-                        <th className="px-3 py-2">Com</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {lista.map((l) => (
-                        <tr key={l.id} data-ocorrencia={l.id} className={cn("border-b border-surface-border last:border-0 hover:bg-surface-alt/60 cursor-pointer", marcadas.has(l.id) && "bg-acento-claro/30")}
-                          onClick={() => setAberta(l.id)}>
-                          <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Escolher ${tituloDa(l)}`} checked={marcadas.has(l.id)} onChange={() => alternar(l.id)} /></td>
-                          <td className="px-3 py-2 min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <StatusPill tom={TOM_TIPO[l.tipo]} tamanho="sm">{ROTULO_TIPO[l.tipo]}</StatusPill>
-                              {l.reincidente && <StatusPill tom="atrasado-solido" tamanho="sm" data-reincidente>Reincidente</StatusPill>}
-                            </div>
-                            <p className="font-medium text-ink mt-1">{tituloDa(l)}{l.equipamento?.local ? <span className="text-ink-muted font-normal"> · {l.equipamento.local}</span> : null}</p>
-                            {l.equipamento && <p className="text-xs text-ink-muted line-clamp-1">{l.descricao}</p>}
-                          </td>
-                          <td className="px-3 py-2"><p className="text-ink">{l.cliente ?? "Sem cliente"}</p>{l.unidade && <p className="text-xs text-ink-muted">{l.unidade}</p>}</td>
-                          <td className="px-3 py-2">
-                            <StatusPill tom={TOM_ETAPA[l.etapa]} tamanho="sm" data-etapa={l.etapa}>{ROTULO_ETAPA[l.etapa]}</StatusPill>
-                            <p className="text-xs text-ink-muted mt-0.5">{l.diasNaEtapa === 0 ? "desde hoje" : `há ${dias(l.diasNaEtapa)}`}</p>
-                          </td>
-                          <td className="px-3 py-2 text-right tabular-nums" data-dias-aberta={l.diasAberta}>{dias(l.diasAberta)}</td>
-                          <td className="px-3 py-2 text-xs text-ink-muted">{l.responsaveis.join(", ") || "Ninguém"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {/* celular */}
-                <ul className="md:hidden space-y-2" data-cartoes-ocorrencias>
-                  {lista.map((l) => (
-                    <li key={l.id} className={cn("card p-3 flex gap-3", marcadas.has(l.id) && "ring-2 ring-acento")} data-ocorrencia={l.id}>
-                      <input type="checkbox" className="mt-1" aria-label={`Escolher ${tituloDa(l)}`} checked={marcadas.has(l.id)} onChange={() => alternar(l.id)} />
-                      <button type="button" className="text-left min-w-0 flex-1" onClick={() => setAberta(l.id)}>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <StatusPill tom={TOM_TIPO[l.tipo]} tamanho="sm">{ROTULO_TIPO[l.tipo]}</StatusPill>
-                          {l.reincidente && <StatusPill tom="atrasado-solido" tamanho="sm">Reincidente</StatusPill>}
+                <TabelaPro
+                  tela="ocorrencias" colunas={COLUNAS_OCORRENCIAS} atributos={{ "data-tabela-ocorrencias": true }}
+                  linhas={lista.map((l): LinhaPro => ({
+                    id: l.id, aoAbrir: () => setAberta(l.id), atributos: { "data-ocorrencia": l.id },
+                    classe: marcadas.has(l.id) ? "bg-acento-claro/30" : undefined,
+                    celulas: {
+                      escolher: <input type="checkbox" aria-label={`Escolher ${tituloDa(l)}`} checked={marcadas.has(l.id)} onChange={() => alternar(l.id)} />,
+                      pendencia: (
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <StatusPill tom={TOM_TIPO[l.tipo]} tamanho="sm">{ROTULO_TIPO[l.tipo]}</StatusPill>
+                            {l.reincidente && <StatusPill tom="atrasado-solido" tamanho="sm" data-reincidente>Reincidente</StatusPill>}
+                          </div>
+                          <p className="font-medium text-ink mt-1">{tituloDa(l)}{l.equipamento?.local ? <span className="text-ink-muted font-normal"> · {l.equipamento.local}</span> : null}</p>
+                          {l.equipamento && <p className="text-xs text-ink-muted line-clamp-1">{l.descricao}</p>}
                         </div>
-                        <p className="font-medium text-ink mt-1 break-words">{tituloDa(l)}</p>
-                        <p className="text-xs text-ink-muted break-words">{[l.cliente, l.unidade].filter(Boolean).join(" · ")}</p>
-                        <p className="text-xs text-ink-muted mt-1">{ROTULO_ETAPA[l.etapa]} · {dias(l.diasAberta)} em aberto</p>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                      ),
+                      cliente: <><p className="text-ink">{l.cliente ?? "Sem cliente"}</p>{l.unidade && <p className="text-xs text-ink-muted">{l.unidade}</p>}</>,
+                      etapa: (
+                        <>
+                          <StatusPill tom={TOM_ETAPA[l.etapa]} tamanho="sm" data-etapa={l.etapa}>{ROTULO_ETAPA[l.etapa]}</StatusPill>
+                          <p className="text-xs text-ink-muted mt-0.5">{l.diasNaEtapa === 0 ? "desde hoje" : `há ${dias(l.diasNaEtapa)}`}</p>
+                        </>
+                      ),
+                      aberta: <span data-dias-aberta={l.diasAberta}>{dias(l.diasAberta)}</span>,
+                      com: <span className="text-xs text-ink-muted">{l.responsaveis.join(", ") || "Ninguém"}</span>,
+                    },
+                  }))}
+                  cartoes={
+                  <ul className="md:hidden space-y-2" data-cartoes-ocorrencias>
+                    {lista.map((l) => (
+                      <li key={l.id} className={cn("card p-3 flex gap-3", marcadas.has(l.id) && "ring-2 ring-acento")} data-ocorrencia={l.id}>
+                        <input type="checkbox" className="mt-1" aria-label={`Escolher ${tituloDa(l)}`} checked={marcadas.has(l.id)} onChange={() => alternar(l.id)} />
+                        <button type="button" className="text-left min-w-0 flex-1" onClick={() => setAberta(l.id)}>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <StatusPill tom={TOM_TIPO[l.tipo]} tamanho="sm">{ROTULO_TIPO[l.tipo]}</StatusPill>
+                            {l.reincidente && <StatusPill tom="atrasado-solido" tamanho="sm">Reincidente</StatusPill>}
+                          </div>
+                          <p className="font-medium text-ink mt-1 break-words">{tituloDa(l)}</p>
+                          <p className="text-xs text-ink-muted break-words">{[l.cliente, l.unidade].filter(Boolean).join(" · ")}</p>
+                          <p className="text-xs text-ink-muted mt-1">{ROTULO_ETAPA[l.etapa]} · {dias(l.diasAberta)} em aberto</p>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  }
+                />
               </>
             )}
           </div>
