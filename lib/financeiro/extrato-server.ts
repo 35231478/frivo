@@ -123,11 +123,10 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   // Forma, origem, previsão, recorrência, agendamento e cadastro da conta: com um desses filtros, de todas as linhas.
   // Sem eles, a página marca só as linhas que mostra (as colunas); o Fluxo, que também usa o extrato, não precisa
   if (PARAMS_LANCAMENTO_EXTRATO.some((k) => !!filtros[k]?.trim())) await marcarDadosDoLancamento(empresaId, extrato.linhas, db);
-  if (filtros.categoria || filtros.centro) {
-    const contasDasLinhas = extrato.linhas.map((l) => contaDaLinha(l));
-    const rateios = await classificacoesDoRateio(empresaId, contasDasLinhas.filter((c) => !!c), db);
-    extrato.linhas.forEach((l, i) => { const c = contasDasLinhas[i]; if (c) l.rateio = rateios.get(`${c.lista}:${c.id}`); });
-  }
+  // As categorias e os centros do rateio: o filtro, a etiqueta da linha e os arquivos
+  const contasDasLinhas = extrato.linhas.map((l) => contaDaLinha(l));
+  const rateios = await classificacoesDoRateio(empresaId, contasDasLinhas.filter((c) => !!c), db);
+  extrato.linhas.forEach((l, i) => { const c = contasDasLinhas[i], r = c && rateios.get(`${c.lista}:${c.id}`); if (r) l.rateio = r; });
   const ordem = um(sp.ordem) === "desc" ? "desc" : "asc";
   const visiveis = extrato.linhas.filter((l) => linhaPassa(l, filtros));
   if (ordem === "desc") visiveis.reverse();

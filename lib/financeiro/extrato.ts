@@ -72,7 +72,7 @@ export const foraDosTotais = (l: Pick<LinhaExtrato, "origem">) => l.origem === "
 export type OrigemLinha = OrigemMovimento | "RECEBER" | "PAGAR" | "SALDO_INICIAL";
 
 export interface LinhaExtrato extends Omit<Movimento, "origem"> {
-  /** Todas as categorias e centros do rateio da conta (preenchido só com um filtro de categoria ou centro) */
+  /** Todas as categorias e centros do rateio da conta */
   rateio?: ClassificacaoRateio;
   origem: OrigemLinha;
   /** Já aconteceu (o dinheiro se mexeu); em aberto = projetado */
