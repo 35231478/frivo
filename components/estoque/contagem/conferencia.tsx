@@ -8,6 +8,7 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { formatarDelta, formatarQtd } from "@/lib/estoque/regras";
 import { ROTULO_SITUACAO_CONTAGEM, type SituacaoContagem } from "@/lib/estoque/contagem";
 import { Button } from "@/components/ui/button";
+import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { CancelarContagem, TrocarQuemConta } from "@/components/estoque/contagem/acoes-contagem";
 
@@ -15,8 +16,11 @@ interface Diferenca {
   id: string; nome: string; codigo: number | null; unidade: string; quantidade: number | null; saldoSistema: number | null;
   diferenca: number | null; valor: number | null; situacao: "PENDENTE" | "RECONTAR" | "APROVADO"; incluido: boolean; recontagens: number;
   aprovadoEm: string | null; aprovadoPor: string | null;
+  /** Almoxarifado com o estoque do veículo ligado: empresa − veículos = o que se espera achar */
+  conta?: { empresa: number; veiculos: number; porVeiculo: { placa: string; quantidade: number }[] } | null;
 }
 interface Dados {
+  descontaVeiculos?: boolean; veiculosSemContagem?: string[];
   id: string; numero: string; local: string; categoria: string | null; responsavelId: string; responsavel: string; situacao: SituacaoContagem; observacao: string | null;
   criadoEm: string; concluidaEm: string | null; aprovadaEm: string | null; canceladaEm: string | null; cancelamentoMotivo: string | null;
   abertaPor: string | null; aprovadaPor: string | null; canceladaPor: string | null;
@@ -83,6 +87,18 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
         <p className="text-sm text-ink" data-liquido>Diferença líquida pelo custo médio: <strong className={cn(r.valorLiquido < 0 ? "text-atrasado" : "text-ok-texto")}>{formatarMoeda(r.valorLiquido)}</strong>{r.semCusto ? <span className="text-ink-muted"> · {r.semCusto} sem custo</span> : null}</p>
       )}
 
+      {dados.descontaVeiculos && (
+        <p className="flex items-center gap-1 text-sm text-ink-muted" data-desconta-veiculos>
+          Esperado no almoxarifado: saldo da empresa menos o que está nos veículos.
+          <Dica rotulo="Esperado no almoxarifado" texto="O saldo de cada veículo parte da última contagem aprovada dele, mais o carregado e menos o usado em campo. Vale o saldo da hora em que o produto foi contado." />
+        </p>
+      )}
+      {!!dados.veiculosSemContagem?.length && (
+        <p className="rounded-card bg-atencao-claro text-atencao-texto px-3 py-2 text-sm" data-veiculos-sem-contagem>
+          Sem contagem aprovada: {dados.veiculosSemContagem.join(", ")}. O desconto usa só o que foi carregado e usado. Contar o veículo antes de aprovar.
+        </p>
+      )}
+
       {dados.diferencas.length === 0 ? (
         <div className="card py-10 text-center text-sm text-ink-muted" data-sem-diferencas>{r.contados ? "Nenhuma diferença." : "Nada contado ainda."}</div>
       ) : (
@@ -97,10 +113,11 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-ink">{d.nome}{d.incluido && <span className="text-xs text-ink-muted"> · incluído</span>}</p>
                   <p className="text-xs text-ink-muted">
-                    Sistema {formatarQtd(d.saldoSistema ?? 0)} · contado {formatarQtd(d.quantidade ?? 0)} {d.unidade}
+                    {d.conta ? <span data-conta>Empresa {formatarQtd(d.conta.empresa)} − veículos {formatarQtd(d.conta.veiculos)} = almoxarifado {formatarQtd(d.saldoSistema ?? 0)}</span> : <>Sistema {formatarQtd(d.saldoSistema ?? 0)}</>} · contado {formatarQtd(d.quantidade ?? 0)} {d.unidade}
                     {d.situacao === "APROVADO" && d.aprovadoEm ? ` · aprovado por ${d.aprovadoPor ?? "—"} em ${formatarData(d.aprovadoEm, "dd/MM HH:mm")}` : ""}
                     {d.recontagens ? ` · recontado ${d.recontagens}×` : ""}
                   </p>
+                  {!!d.conta?.porVeiculo.length && <p className="text-xs text-ink-muted" data-por-veiculo>Nos veículos: {d.conta.porVeiculo.map((v) => `${v.placa} ${formatarQtd(v.quantidade)}`).join(" · ")}</p>}
                 </div>
                 <div className="text-right shrink-0">
                   <p className={cn("text-sm font-semibold tabular-nums", (d.diferenca ?? 0) < 0 ? "text-atrasado" : "text-ok-texto")} data-dif={d.diferenca}>{formatarDelta(d.diferenca ?? 0)} {d.unidade}</p>

@@ -17,6 +17,7 @@ import { arred } from "@/lib/estoque/regras";
 import { movimentar } from "@/lib/estoque/servidor";
 import { custosMedios } from "@/lib/estoque/custo";
 import { controlaEstoqueVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
+import { contasDoAlmoxarifado } from "@/lib/estoque/contagem-almoxarifado";
 import {
   diferencaDoItem, horaDaContagem, numeroContagem, resumoConferencia, rotuloLocal, valorDaDiferenca,
   type AbrirContagem, type DecidirContagem, type LancamentoContagem, type SituacaoContagem, type SituacaoItem,
@@ -56,7 +57,8 @@ async function saldoSistemaDoVeiculo(db: Tx | typeof prisma, empresaId: string, 
 /**
  * O saldo do sistema de cada item (id → saldo), com o que OUTRAS contagens do mesmo local corrigiram depois que ele foi
  * contado: o produto contado em duas contagens não é ajustado duas vezes. No veículo com estoque ligado, o saldo dele
- * naquele momento, relido (a base pode ser de outra contagem); no resto, o da hora da contagem mais esses ajustes.
+ * naquele momento, relido (a base pode ser de outra contagem); no almoxarifado com ele ligado, a conta empresa − veículos,
+ * também relida (lib/estoque/contagem-almoxarifado); no resto, o da hora da contagem mais esses ajustes.
  */
 async function saldosCorrigidos(
   db: Tx | typeof prisma, c: { id: string; empresaId: string; localTipo: string; veiculoId: string | null; situacao: string },
@@ -65,6 +67,11 @@ async function saldosCorrigidos(
   const saldos = new Map(itens.map((i) => [i.id, i.saldoSistema == null ? null : arred(Number(i.saldoSistema))] as [string, number | null]));
   const pendentes = c.situacao === "CONFERENCIA" ? itens.filter((i) => i.situacao === "PENDENTE" && i.quantidade != null && i.contadoEm) : [];
   if (!pendentes.length) return saldos;
+  if (c.localTipo === "ALMOXARIFADO" && await controlaEstoqueVeiculo(c.empresaId, db)) {
+    const contas = await contasDoAlmoxarifado(db, c.empresaId, c.id, pendentes.map((i) => ({ id: i.id, produtoId: i.produtoId, contadoEm: i.contadoEm! })));
+    for (const [id, conta] of contas) saldos.set(id, conta.esperado);
+    return saldos;
+  }
   const outros = await db.contagemEstoqueItem.findMany({
     where: { empresaId: c.empresaId, produtoId: { in: pendentes.map((i) => i.produtoId) }, situacao: "APROVADO", contagemId: { not: c.id }, contagem: { localTipo: c.localTipo, veiculoId: c.veiculoId } },
     select: { produtoId: true, aprovadoEm: true, movimentacaoId: true },
@@ -214,7 +221,14 @@ export async function registrarContagem(ator: AtorContagem, id: string, itens: L
     const custos = await custosMedios(ator.empresaId, itens.map((i) => i.produtoId), tx);
     // A17: contagem de VEÍCULO com "Controlar estoque do veículo" ligado compara com o saldo DO VEÍCULO (desligado: o
     // de sempre, o saldo do razão)
-    const doVeiculo = c.localTipo === "VEICULO" && !!c.veiculoId && await controlaEstoqueVeiculo(ator.empresaId, tx);
+    const controla = await controlaEstoqueVeiculo(ator.empresaId, tx);
+    const doVeiculo = c.localTipo === "VEICULO" && !!c.veiculoId && controla;
+    // Decisão de 22/12: no almoxarifado, com a mesma configuração ligada, o que está nos veículos sai da conta
+    const saldoDoLocal = async (itemId: string, l: LancamentoContagem, quando: Date) => {
+      if (doVeiculo) return saldoSistemaDoVeiculo(tx, ator.empresaId, c.veiculoId!, l.produtoId, l.quantidade, quando);
+      if (controla && c.localTipo === "ALMOXARIFADO") return (await contasDoAlmoxarifado(tx, ator.empresaId, id, [{ id: itemId, produtoId: l.produtoId, contadoEm: quando }])).get(itemId)!.esperado;
+      return saldoEm(tx, ator.empresaId, l.produtoId, quando);
+    };
     const gravados: { produtoId: string; quantidade: number; ignorado?: boolean }[] = [];
     for (const l of itens) {
       const quando = horaDaContagem(l.contadoEm, c.criadoEm, agora);
@@ -235,7 +249,7 @@ export async function registrarContagem(ator: AtorContagem, id: string, itens: L
         where: { id: item.id },
         data: {
           quantidade: l.quantidade, contadoEm: quando, contadoPorId: ator.usuarioId, situacao: "PENDENTE",
-          saldoSistema: doVeiculo ? await saldoSistemaDoVeiculo(tx, ator.empresaId, c.veiculoId!, l.produtoId, l.quantidade, quando) : await saldoEm(tx, ator.empresaId, l.produtoId, quando),
+          saldoSistema: await saldoDoLocal(item.id, l, quando),
           custoUnitario: custos.get(l.produtoId) ?? null,
         },
       });
@@ -263,6 +277,28 @@ export async function concluirContagem(ator: AtorContagem, id: string, agora = n
 }
 
 /* ───────── Conferência (gestor) ───────── */
+/**
+ * A conta que a conferência do almoxarifado mostra (empresa − veículos = esperado), com a placa de cada veículo. No item
+ * já aprovado, só quando ela ainda fecha com o saldo gravado: contagem de antes da regra, ou de quando o estoque do
+ * veículo estava desligado, continua mostrando o saldo com que foi aprovada.
+ */
+async function contasDaTela(
+  c: { id: string; empresaId: string; localTipo: string }, itens: { id: string; produtoId: string; quantidade: unknown; contadoEm: Date | null; situacao: string; aprovadoEm: Date | null }[],
+  saldos: Map<string, number | null>,
+) {
+  const porItem = new Map<string, { empresa: number; veiculos: number; porVeiculo: { placa: string; quantidade: number }[] }>();
+  if (c.localTipo !== "ALMOXARIFADO" || !(await controlaEstoqueVeiculo(c.empresaId))) return { desconta: false, porItem, semContagem: [] as string[] };
+  const contas = await contasDoAlmoxarifado(prisma, c.empresaId, c.id, itens.filter((i) => i.quantidade != null && i.contadoEm)
+    .map((i) => ({ id: i.id, produtoId: i.produtoId, contadoEm: i.contadoEm!, ate: i.situacao === "APROVADO" ? i.aprovadoEm : null })));
+  const validas = [...contas].filter(([id, k]) => k.esperado === saldos.get(id));
+  const ids = [...new Set(validas.flatMap(([, k]) => k.porVeiculo.map((v) => v.veiculoId)))];
+  const placas = new Map((await prisma.veiculo.findMany({ where: { empresaId: c.empresaId, id: { in: ids } }, select: { id: true, placa: true } })).map((v) => [v.id, v.placa]));
+  const placa = (id: string) => placas.get(id) ?? "Veículo excluído";
+  for (const [id, k] of validas) porItem.set(id, { empresa: k.empresa, veiculos: k.veiculos, porVeiculo: k.porVeiculo.map((v) => ({ placa: placa(v.veiculoId), quantidade: v.quantidade })) });
+  const semContagem = [...new Set(validas.flatMap(([, k]) => k.porVeiculo.filter((v) => v.semContagem).map((v) => placa(v.veiculoId))))].sort();
+  return { desconta: porItem.size > 0, porItem, semContagem };
+}
+
 export async function conferenciaDaContagem(ator: AtorContagem, id: string) {
   if (!podeAprovarContagem(ator)) throw new ErroContagem("Contagem não encontrada.", 404);
   const c = await contagemDaEmpresa(prisma, ator.empresaId, id);
@@ -275,11 +311,13 @@ export async function conferenciaDaContagem(ator: AtorContagem, id: string) {
     },
   });
   const saldos = await saldosCorrigidos(prisma, c, itens);
+  const contas = await contasDaTela(c, itens, saldos);
   const linhas = itens.map((i) => {
     const base = { quantidade: i.quantidade == null ? null : arred(Number(i.quantidade)), saldoSistema: saldos.get(i.id) ?? null, custoUnitario: i.custoUnitario == null ? null : Number(i.custoUnitario) };
     return {
       id: i.id, produtoId: i.produto.id, nome: i.produto.nome, codigo: i.produto.codigo, unidade: i.produto.unidade, ...base,
       diferenca: diferencaDoItem(base), valor: valorDaDiferenca(base), situacao: i.situacao as SituacaoItem, incluido: i.incluido,
+      conta: contas.porItem.get(i.id) ?? null,
       recontagens: i.recontagens, contadoEm: i.contadoEm, aprovadoEm: i.aprovadoEm, aprovadoPorId: i.aprovadoPorId, movimentacaoId: i.movimentacaoId,
     };
   });
@@ -291,6 +329,8 @@ export async function conferenciaDaContagem(ator: AtorContagem, id: string) {
     aprovadaPor: c.aprovadoPorId ? nomes.get(c.aprovadoPorId) ?? null : null,
     canceladaPor: c.canceladoPorId ? nomes.get(c.canceladoPorId) ?? null : null,
     resumo: resumoConferencia(linhas),
+    /** A contagem do almoxarifado desconta os veículos; `semContagem` = placas sem contagem aprovada de algum produto */
+    descontaVeiculos: contas.desconta, veiculosSemContagem: contas.semContagem,
     /** Só as diferenças (contado ≠ sistema); o resto vira número no resumo */
     diferencas: linhas.filter((l) => l.diferenca != null && l.diferenca !== 0).map((l) => ({ ...l, aprovadoPor: l.aprovadoPorId ? nomes.get(l.aprovadoPorId) ?? null : null })),
     naoContados: linhas.filter((l) => l.quantidade == null).map((l) => ({ id: l.id, nome: l.nome, codigo: l.codigo, recontar: l.situacao === "RECONTAR" })),
