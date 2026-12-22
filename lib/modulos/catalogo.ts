@@ -216,7 +216,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
     aoDesligar: "A nota que já está na prefeitura continua chegando; a cobrança do contrato espera a NF registrada à mão.",
     // Desligado: não EMITE nota nova (tela, OS, medição, rotina do contrato — esta espera a NF registrada à mão).
     // A nota que já está na prefeitura continua chegando (aviso do PlugNotas e reconciliação: fato externo).
-    rotas: ["/financeiro/notas-fiscais", "/financeiro/fiscal", "/api/fiscal"],
+    rotas: ["/financeiro/notas-fiscais", "/financeiro/notas-recebidas", "/financeiro/fiscal", "/api/fiscal"],
     permissoes: [["financeiro", "fiscal"]], dependeDe: ["financeiro"],
   },
   {

@@ -1,0 +1,19 @@
+import { NextResponse } from "next/server";
+import { exigirPermissao } from "@/lib/permissoes-server";
+import { buscarRecebidas } from "@/lib/notas-recebidas/servidor";
+
+/** Algumas páginas do PlugNotas e o XML de cada nota nova */
+export const maxDuration = 120;
+
+/**
+ * POST /api/fiscal/recebidas/atualizar — o botão "Atualizar lista": busca agora as NFS-e recebidas no PlugNotas
+ * (não repete antes de 1 minuto da última). Financeiro › visualizar; empresa da sessão. O erro do PlugNotas (já sem
+ * segredos) volta na resposta e fica gravado para a tela mostrar.
+ */
+export async function POST() {
+  const guard = await exigirPermissao("financeiro", "visualizar");
+  if (guard.erro) return guard.resposta;
+  const r = await buscarRecebidas(guard.session.user!.empresaId, { manual: true });
+  const status = r.ok ? 200 : r.motivo === "inativa" || r.motivo === "sem_emitente" || r.motivo === "certificado" ? 409 : r.motivo === "ambiente" ? 503 : 502;
+  return NextResponse.json(r.ok ? r : { ...r, erro: r.erro ?? "Não foi possível buscar as notas agora." }, { status });
+}
