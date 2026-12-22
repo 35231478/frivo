@@ -34,6 +34,8 @@ const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-04-12_tecnico_assinatura.sql");
 vi.setConfig({ testTimeout: 60_000 });
 
 const h = vi.hoisted(() => ({ sessao: null as any }));
+// Relatório único (e): o PDF da atividade leva ao da OS; aqui segue conferindo o PDF de uma atividade (o gerador de cada seção)
+vi.mock("@/lib/relatorio-os/destino-unico-server", async (orig) => ({ ...(await orig<object>()), destinoDoLinkDaAtividade: async () => null }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => h.sessao) }));
 
 async function assinaturaPng(y = 80): Promise<string> {

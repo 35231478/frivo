@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { dreDaEmpresa } from "@/lib/financeiro/dre-server";
+import { podeConfigurarDre } from "@/lib/financeiro/linhas-dre-server";
 import { DreView } from "@/components/financeiro/dre-view";
 
 export const metadata: Metadata = { title: "DRE" };
@@ -19,6 +20,7 @@ export default async function DrePage({ searchParams }: { searchParams: Promise<
   const d = await dreDaEmpresa(u.empresaId, "competencia", sp);
   return (
     <DreView base="competencia" ano={d.ano} anos={d.anos} centro={d.centro} centros={d.centros}
-      linhas={d.linhas} receitaBruta={d.receitaBruta} quantidade={d.quantidade} />
+      linhas={d.linhas} receitaBruta={d.receitaBruta} quantidade={d.quantidade}
+      configurar={podeConfigurarDre(u) ? { categorias: d.categorias } : null} />
   );
 }
