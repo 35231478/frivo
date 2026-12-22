@@ -596,7 +596,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       {
         // D3 (05/12): a categoria não sugere mais o Uso; o produto novo começa em Material (padrão do schema)
         key: "uso", label: "Uso", tipo: "select", opcoes: OPCOES_USO,
-        ajuda: "Material é consumo do serviço: entra no valor do serviço ou é cobrado à parte, conforme Configurações › Orçamento. Peça é vendida à parte, em linha própria. No orçamento dá para trocar só naquele orçamento.",
+        ajuda: "Material é consumo do serviço: entra no valor do serviço ou é cobrado à parte, conforme Configurações › Orçamento. Peça é vendida à parte, em linha própria. No orçamento, a troca vale só para aquele orçamento.",
       },
       ...CAMPOS_NFE_PRODUTO,
       // Frente F (item 6): atributos e combinações; cada variação é um produto (lib/produtos/variacao-server)
@@ -1173,7 +1173,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       },
       {
         key: "tipoOsId", label: "Tipo de OS sugerido", tipo: "cadastro", cadastro: "tipos-os", relacao: "tipoOs",
-        ajuda: "Entra no aceite do chamado (dá para trocar na hora de agendar).",
+        ajuda: "Entra no aceite do chamado (pode ser trocado na hora de agendar).",
       },
       { key: "ordem", label: "Ordem na lista", tipo: "inteiro", placeholder: "1" },
     ],

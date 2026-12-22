@@ -163,7 +163,7 @@ const modelos: RegrasCadastro = {
       && await prisma.modeloEncargos.findFirst({ where: { empresaId, nome: d.nome, id: { not: existente.id } }, select: { id: true } }))
       return falha(409, "Já existe um modelo com esse nome.", "nome");
     if (d.regime !== undefined && d.regime !== existente.regime && await prisma.colaboradorFolha.count({ where: { empresaId, modeloEncargosId: existente.id } }))
-      return falha(409, "Há colaboradores usando este modelo: não dá para mudar o tipo de contrato dele.");
+      return falha(409, "Modelo em uso por colaboradores: o tipo de contrato não pode mudar.");
     if (d.padrao && !existente.ativo) return falha(400, "Reative o modelo antes de torná-lo o padrão.");
     const regime = (d.regime ?? existente.regime) as Regime;
     const item = await prisma.$transaction(async (tx) => {
@@ -856,7 +856,7 @@ const centrosCusto: RegrasCadastro = {
     if (automacoes) avisos.push(`Está em ${pl(automacoes, "regra da conciliação", "regras da conciliação")}.`);
     if (fornecedores) avisos.push(`É o padrão de ${pl(fornecedores, "fornecedor", "fornecedores")}: as próximas notas deles vêm sem centro.`);
     const nt = pl(notas, "nota de compra ainda não lançada", "notas de compra ainda não lançadas");
-    if (notas) avisos.push(`Está em ${nt}: dá para lançar assim mesmo ou trocar antes.`);
+    if (notas) avisos.push(`Está em ${nt}: o lançamento pode seguir assim ou o centro pode ser trocado antes.`);
     return {
       usos: [
         { rotulo: pl(contas, "conta a pagar", "contas a pagar"), total: contas },

@@ -76,7 +76,7 @@ export function FormEncerrar({ l, onFeito, onCancelar }: { l: LicitacaoAcao; onF
               <Campo rotulo="Nossa posição" erro={erros.posicao}>
                 <Input value={v.posicao} onChange={(e) => setV({ ...v, posicao: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="Opcional" data-campo-posicao />
               </Campo>
-              <Campo rotulo="Nossa proposta" erro={erros.valorProposta}>
+              <Campo rotulo="Valor da proposta" erro={erros.valorProposta}>
                 <Input value={v.valorProposta} onChange={(e) => setV({ ...v, valorProposta: e.target.value.replace(/[^\d.,]/g, "") })} inputMode="decimal" placeholder="0,00" />
               </Campo>
             </>

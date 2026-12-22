@@ -42,7 +42,7 @@ export function LeituraLicitacao({ l, podeEditar, onEditar, onFechar, semRodape 
         <Linha titulo="Sessão" dado="sessao">{l.sessaoEm ? formatarDataHora(l.sessaoEm) : null}</Linha>
         <Linha titulo="Responsável" dado="responsavel">{l.responsavelNome}</Linha>
         <Linha titulo="Valor estimado" dado="valor-estimado">{l.valorEstimado != null ? formatarMoeda(l.valorEstimado) : null}</Linha>
-        <Linha titulo="Nossa proposta" dado="valor-proposta">{l.valorProposta != null ? formatarMoeda(l.valorProposta) : null}</Linha>
+        <Linha titulo="Valor da proposta" dado="valor-proposta">{l.valorProposta != null ? formatarMoeda(l.valorProposta) : null}</Linha>
         <Linha titulo="Portal" dado="portal">{l.portal}</Linha>
         <Linha titulo="Observação" dado="observacao" largo>{l.observacao}</Linha>
         {encerrada && (

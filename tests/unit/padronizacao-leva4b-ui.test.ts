@@ -251,7 +251,7 @@ describe("checklists preenchidos (Detalhe, Editar, Inativar)", () => {
     await clicar(naLinha("p1", "[data-inativar-checklist]"));
     expect(txt(confirmacao())).toContain("Inativar este checklist?");
     expect(txt(confirmacao())).toContain("FRV1A01");
-    expect(txt(confirmacao())).toContain("reativar na aba Inativos");
+    expect(txt(confirmacao())).toContain("reativação na aba Inativos");
     await clicar($("[data-confirmar-nao]"));
     expect(gravacoes()).toEqual([]);
     expect(await toasts()).toEqual([]);

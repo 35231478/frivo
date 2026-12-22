@@ -126,7 +126,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
   });
 
   async function excluir(l: LicitacaoLinha) {
-    const ok = await confirmar({ titulo: "Excluir licitação", mensagem: `Excluir "${l.numero}" e o edital anexado? Não dá para desfazer.`, confirmarTexto: "Excluir", perigo: true });
+    const ok = await confirmar({ titulo: "Excluir licitação", mensagem: `Excluir "${l.numero}" e o edital anexado? Esta ação não pode ser desfeita.`, confirmarTexto: "Excluir", perigo: true });
     if (!ok) return;
     const r = await fetch(`/api/licitacoes/${l.id}`, { method: "DELETE" }).catch(() => null);
     if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível excluir.", "erro"); return; }
