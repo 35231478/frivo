@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Centros de custo" };
 export default async function CentrosCustoFinanceiroPage() {
   await exigirModuloNaPagina("financeiro");
   return (
-    <div className="max-w-5xl mx-auto space-y-4">
+    <div className="space-y-4">
       <PageHeader title="Centros de custo" dica="Onde a despesa é alocada (obra, frota, administrativo): aparece em toda conta a pagar e no rateio." backHref="/financeiro" />
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
         <CentrosCustoTela />
