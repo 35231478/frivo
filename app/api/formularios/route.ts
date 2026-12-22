@@ -4,6 +4,8 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { formularioCriarSchema as formularioSchema } from "@/lib/formulario-schema";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { SELECT_CONDICOES, comChave, gravarCondicoes } from "@/lib/formularios/condicoes-server";
+import { linhasDasPerguntas } from "@/lib/formularios/historico";
+import { registrarHistorico } from "@/lib/formularios/historico-server";
 
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("configuracoes", "visualizar");
@@ -50,6 +52,9 @@ export async function POST(req: NextRequest) {
       idDaChave.set(chave, criado.id);
     }
     await gravarCondicoes(tx, f.id, enviados, idDaChave);
+    await registrarHistorico(tx, { empresaId, formularioId: f.id, usuarioId: session.user!.id }, [
+      { acao: "criado", descricao: "criou o formulário", depois: linhasDasPerguntas([...enviados].sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0)).map((c) => ({ label: c.label, tipo: c.tipo, obrigatorio: c.obrigatorio ?? false }))) },
+    ]);
     return tx.formularioTemplate.findUniqueOrThrow({
       where: { id: f.id },
       include: { campos: { orderBy: { ordem: "asc" }, include: { condicoes: SELECT_CONDICOES } } },

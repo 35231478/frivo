@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { mudancaDoVinculo } from "@/lib/formularios/historico";
+import { SELECT_VINCULO_HISTORICO, registrarHistorico, vinculoParaHistorico } from "@/lib/formularios/historico-server";
 
 type Params = { params: Promise<{ id: string; mappingId: string }> };
 
@@ -37,7 +39,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id, mappingId } = await params;
   const empresaId = session.user!.empresaId;
 
-  const existente = await prisma.formTypeMapping.findFirst({ where: { id: mappingId, tipoEquipamentoId: id, empresaId }, select: { id: true } });
+  const existente = await prisma.formTypeMapping.findFirst({ where: { id: mappingId, tipoEquipamentoId: id, empresaId }, select: { id: true, ...SELECT_VINCULO_HISTORICO } });
   if (!existente) return NextResponse.json({ erro: "Vínculo não encontrado" }, { status: 404 });
 
   const parsed = schema.safeParse(await req.json());
@@ -50,7 +52,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   try {
-    const mapping = await prisma.formTypeMapping.update({
+    const mapping = await prisma.$transaction(async (tx) => {
+      const m = await tx.formTypeMapping.update({
       where: { id: mappingId },
       data: {
         ...(d.tipoOsId !== undefined ? { tipoOsId: d.tipoOsId } : {}),
@@ -58,6 +61,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
         ...(d.obrigatorioImpedimento !== undefined ? { obrigatorioImpedimento: d.obrigatorioImpedimento } : {}),
       },
       include: incluir,
+      });
+      const h = await tx.formTypeMapping.findUniqueOrThrow({ where: { id: m.id }, select: SELECT_VINCULO_HISTORICO });
+      await registrarHistorico(tx, { empresaId, formularioId: h.formularioTemplateId, usuarioId: session.user!.id }, [mudancaDoVinculo(vinculoParaHistorico(existente), vinculoParaHistorico(h))]);
+      return m;
     });
     return NextResponse.json(serializar(mapping));
   } catch (e) {
@@ -79,9 +86,12 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const { id, mappingId } = await params;
   const empresaId = session.user!.empresaId;
 
-  const existente = await prisma.formTypeMapping.findFirst({ where: { id: mappingId, tipoEquipamentoId: id, empresaId }, select: { id: true } });
+  const existente = await prisma.formTypeMapping.findFirst({ where: { id: mappingId, tipoEquipamentoId: id, empresaId }, select: { id: true, ...SELECT_VINCULO_HISTORICO } });
   if (!existente) return NextResponse.json({ erro: "Vínculo não encontrado" }, { status: 404 });
 
-  await prisma.formTypeMapping.delete({ where: { id: mappingId } });
+  await prisma.$transaction(async (tx) => {
+    await tx.formTypeMapping.delete({ where: { id: mappingId } });
+    await registrarHistorico(tx, { empresaId, formularioId: existente.formularioTemplateId, usuarioId: session.user!.id }, [mudancaDoVinculo(vinculoParaHistorico(existente), null)]);
+  });
   return NextResponse.json({ ok: true });
 }
