@@ -9,6 +9,7 @@ import { ErroCobrancaMedicao, desfazerContasDaMedicao } from "@/lib/financeiro-s
 import { acertarVendaDaFatura } from "@/lib/estoque/venda-server";
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
 import { motivoNaoEnviar, motivoNaoRegistrarPagamento, numeroFatura, referenciaNota, rotuloMedicao } from "@/lib/faturamento/fatura";
+import { desfazerPasso } from "@/lib/faturamento/desfazer-passo-server";
 import { z } from "zod";
 import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { MEDICAO_APROVADA } from "@/lib/faturamento/rotina-contratos";
@@ -252,6 +253,13 @@ export async function POST(req: NextRequest, { params }: Params) {
       }, { timeout: 20_000 });
       if (recusa) return NextResponse.json(recusa, { status: 409 });
       return NextResponse.json({ ok: true, status: "CANCELADA" });
+    }
+
+    case "VOLTAR_RASCUNHO":
+    case "DESFAZER_NF":
+    case "DESFAZER_BOLETO": {
+      const r = await desfazerPasso(empresaId, id, a.acao);
+      return "erro" in r ? NextResponse.json(r, { status: 409 }) : NextResponse.json({ ok: true, ...r });
     }
 
     default:
