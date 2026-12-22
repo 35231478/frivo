@@ -176,8 +176,10 @@ function ContasReceberCorpo({
   contas, clientes, categorias, centros = [], contasBancarias = [], contasEscolhidas = null, interAtivo, remetente, contaPadraoId, resumo, total, totalFiltrado, abertoFiltrado,
   pagina, porPagina, filtros, periodo,
 }: PropsReceber) {
-  const { pode } = usePermissoes();
+  const { pode, somenteLeitura } = usePermissoes();
   const podeCobrar = pode("financeiro", "contasReceber");
+  // Sincronizar boletos grava (a situação de cada um): fora do perfil somente leitura (Contador)
+  const sincroniza = interAtivo && !somenteLeitura;
   const podeFaturarMes = pode("financeiro", "medicoes");
   // ?conta= é o painel aberto, não filtro: não entra no filtro lembrado nem conta para a tela "abrir limpa"
   const { busca, setBusca, navegar, pendente } = useListagemUrl({
@@ -404,7 +406,7 @@ function ContasReceberCorpo({
             )}
             <button type="button" onClick={exportar} className={BOTAO_TOPO} data-exportar><Download className="w-4 h-4" /> Exportar</button>
             <button type="button" onClick={imprimir} className={BOTAO_TOPO} data-imprimir><Printer className="w-4 h-4" /> Imprimir</button>
-            {interAtivo && <SincronizarBoletos />}
+            {sincroniza && <SincronizarBoletos />}
           </div>
           {/* Celular: os outros botões do topo num menu (a primeira conta cabe na primeira tela) */}
           <div className="md:hidden" data-menu-topo-celular>
@@ -417,7 +419,7 @@ function ContasReceberCorpo({
                   {podeCobrar && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_RECEITAS}>Importar por planilha</ItemMenu>}
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
                   <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }}>Imprimir</ItemMenu>
-                  {interAtivo && (
+                  {sincroniza && (
                     <ItemMenu id="sincronizar-boletos" icone={RefreshCw}
                       onClick={async () => { f(); const r = await sincronizarBoletos(); toast(r.msg, r.ok ? "sucesso" : "erro"); if (r.ok) router.refresh(); }}>
                       Sincronizar boletos

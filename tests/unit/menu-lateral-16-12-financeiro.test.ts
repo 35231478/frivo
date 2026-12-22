@@ -23,7 +23,8 @@ describe("menu lateral de 16/12: Financeiro", () => {
     expect(grupos("financeiro")).toEqual([
       [null, ["Painel"]], [null, ["Contas a receber"]], [null, ["Contas a pagar"]],
       [null, ["Extrato de movimentações"]], [null, ["Fluxo de caixa"]], [null, ["Visão de competência"]], [null, ["Contas financeiras"]],
-      [null, ["Notas fiscais"]], [null, ["Relatórios"]], [null, ["Histórico"]],
+      // Notas recebidas (acesso e contador, PR 3): só para quem tem o fiscal e não tem o Estoque (o contador)
+      [null, ["Notas fiscais"]], [null, ["Notas recebidas"]], [null, ["Relatórios"]], [null, ["Histórico"]],
       ["Faturamento", ["Faturamento de contratos"]],
       ["Cadastros", ["Categorias", "Centros de custo", "Fornecedores", "Dados fiscais (NFS-e)"]],
     ]);

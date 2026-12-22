@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { ChaveCopiavel } from "@/components/compras/chave-copiavel";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Barcode, CheckCircle2, FileText, Package, Tag, Wallet } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
-import { pode } from "@/lib/permissoes";
+import { pode, podeVerNotasRecebidas } from "@/lib/permissoes";
+import { MENSAGEM_SOMENTE_LEITURA } from "@/lib/acesso/somente-leitura";
 import { prisma } from "@/lib/prisma";
 import { LABELS_FORMA_PAGAMENTO, cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { formatarQtd } from "@/lib/estoque/regras";
@@ -43,13 +44,16 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
   const [{ id }, session, sp] = await Promise.all([params, exigirModuloNaPagina("estoque"), searchParams ?? Promise.resolve({} as { de?: string })]);
   const doFinanceiro = sp.de === "contas-pagar";
   const u = session.user;
+  // Estoque › Visualizar OU Financeiro › Fiscal (o contador): o portão do middleware deixa a página conferir
+  if (!podeVerNotasRecebidas(u.permissoes, u.role)) redirect("/sem-permissao");
   const nota = await carregarNota(u.empresaId, id);
   if (!nota) notFound();
   const gerencia = pode(u.permissoes, "estoque", "gerenciar", u.role);
   // Lançar gera conta a pagar: pede Financeiro › fluxo de caixa — só com o módulo Financeiro ligado
   // (desligado, a nota entra no estoque sem conta, e quem gerencia o estoque lança)
   const financeiroLigado = await temModulo(u.empresaId, "financeiro");
-  const financeiro = !financeiroLigado || pode(u.permissoes, "financeiro", "fluxoCaixa", u.role);
+  // O perfil somente leitura (Contador) vê a nota, o XML e o DANFE, mas não lança
+  const financeiro = !u.somenteLeitura && (!financeiroLigado || pode(u.permissoes, "financeiro", "fluxoCaixa", u.role));
   // A conta a pagar da nota lançada vira link só para quem abre o Contas a pagar (módulo ligado e Financeiro ›
   // Visualizar, a mesma barreira da lista); os outros veem o número em texto (varredura 16/12, ES-06)
   const veContasPagar = financeiroLigado && pode(u.permissoes, "financeiro", "visualizar", u.role);
@@ -101,7 +105,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
           sugestoes={paraTela(conc?.sugestoes ?? [])}
           automaticoId={conc?.automatico?.pedidoId ?? null}
           podeLancar={financeiro}
-          motivoSemLancar={financeiro ? null : "Lançar requer a permissão Financeiro › fluxo de caixa."}
+          motivoSemLancar={financeiro ? null : u.somenteLeitura ? MENSAGEM_SOMENTE_LEITURA : "Lançar requer a permissão Financeiro › fluxo de caixa."}
           financeiro={financeiroDaNota(nota)}
           podePrecificar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)}
         />

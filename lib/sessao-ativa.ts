@@ -44,7 +44,7 @@ export const lerUsuario = cache(async (usuarioId: string, empresaIdDoToken: stri
     const [empresa, perfilAcesso] = await Promise.all([
       u.empresaId === empresaIdDoToken && empresaDoToken ? empresaDoToken : lerEmpresa(u.empresaId),
       // O ACESSO de agora (lib/acesso/acesso-atual): papel e perfil
-      u.perfilAcessoId ? prisma.perfilAcesso.findUnique({ where: { id: u.perfilAcessoId }, select: { nome: true, ativo: true, permissoes: true } }) : null,
+      u.perfilAcessoId ? prisma.perfilAcesso.findUnique({ where: { id: u.perfilAcessoId }, select: { nome: true, ativo: true, tipo: true, permissoes: true } }) : null,
     ]);
     if (!empresa) return "removido" as const;
     const { empresaId: _e, perfilAcessoId: _p, ...cadastro } = u;
@@ -84,7 +84,7 @@ export async function conferirTokenAtivo(token: JWT | null, acabouDeEntrar: bool
 type Cadastro = Exclude<Awaited<ReturnType<typeof lerUsuario>>, null>;
 
 /** Por que esta sessão acabou (null = segue valendo). `outro-aparelho` vira a mensagem do login. */
-export type MotivoDoEncerramento = "inativo" | "outro-aparelho" | "senha" | "saiu";
+export type MotivoDoEncerramento = "inativo" | "outro-aparelho" | "senha" | "saiu" | "somente-leitura";
 
 /**
  * A regra de encerrar, num lugar só: o callback `jwt` (conferirTokenAtivo) e /sessao-encerrada (que
@@ -106,6 +106,10 @@ export function motivoDoEncerramento(u: Cadastro, token: JWT): MotivoDoEncerrame
   const appDeCampo = !!tecnicoId && emModoTecnico({ role: acesso.role, permissoes: acesso.permissoes, tecnicoId });
   if (appDeCampo && u.empresa.configuracao?.appUmDispositivo && u.sessaoAtiva && token.sa !== u.sessaoAtiva) return "outro-aparelho";
   if (typeof token.fs === "string" && token.fs !== impressaoDaSenha(u.senha ?? "")) return "senha";
+  // Acesso e contador, PR 3: o perfil passou a ser SOMENTE LEITURA (o Contador) depois deste login. O middleware só lê
+  // o cookie, e o cookie velho não traz a marca: se valesse, deixaria gravar. A sessão acaba e a pessoa entra de novo,
+  // já com a marca (lib/acesso/somente-leitura). O contrário (deixou de ser contador) não encerra: o cookie é regravado.
+  if (acesso.somenteLeitura && token.somenteLeitura !== true) return "somente-leitura";
   return null;
 }
 
