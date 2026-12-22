@@ -16,9 +16,11 @@ interface Props {
   whatsappDestino?: string | null;
   /** PC2-11: aberta pelo portal, só o Imprimir / PDF (o envio por e-mail e WhatsApp é ação do escritório) */
   soImprimir?: boolean;
+  /** Só o escritório envia: para quem abriu o link, fica o Imprimir / PDF */
+  comEnvio?: boolean;
 }
 
-export function MedicaoEnvio({ token, numero, avulsa, empresaNome, emailDestino, whatsappDestino, soImprimir = false }: Props) {
+export function MedicaoEnvio({ token, numero, avulsa, empresaNome, emailDestino, whatsappDestino, soImprimir = false, comEnvio = true }: Props) {
   const origin = useOrigem();
   const publicUrl = `${origin}/medicao/${token}`;
   // Pelo portal, a impressão também diz Fatura (PC2-12)
@@ -38,7 +40,7 @@ export function MedicaoEnvio({ token, numero, avulsa, empresaNome, emailDestino,
       <a href={printUrl} target="_blank" rel="noopener" className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors">
         <Printer className="w-4 h-4" /> Imprimir / PDF
       </a>
-      {!soImprimir && <>
+      {!soImprimir && comEnvio && <>
       <a href={mailto} className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors">
         <Mail className="w-4 h-4" /> Enviar por E-mail
       </a>

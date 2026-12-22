@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { AlertCircle, Stamp } from "lucide-react";
-import { FrivoLogo } from "@/components/layout/frivo-logo";
+import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { ErroArt } from "@/lib/arts/art-server";
 import { abrirLinkRenovacao } from "@/lib/arts/renovacao-server";
 import { linhasRenovacao } from "@/lib/arts/art";
@@ -22,7 +22,7 @@ export default async function RenovacaoArtPage({ params }: { params: Promise<{ t
 
   return (
     <main className="mx-auto max-w-xl space-y-5 px-4 py-8" data-renovacao-art>
-      <FrivoLogo />
+      {dados && <TopoDaEmpresa empresaNome={dados.empresaNome} logo={null} />}
       {recusa || !dados ? (
         <div className="card flex items-start gap-3 p-5 text-sm" data-link-recusado>
           <AlertCircle className="h-5 w-5 shrink-0 text-atencao" />

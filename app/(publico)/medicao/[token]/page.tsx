@@ -6,7 +6,6 @@ import { MedicaoEnvio } from "@/components/medicao/medicao-envio";
 import { AprovacaoMedicao } from "@/components/medicao/aprovacao-medicao";
 import { RelatoriosDaMedicaoSecoes } from "@/components/medicao/relatorios-da-medicao";
 import { relatoriosDaMedicao } from "@/lib/medicao-relatorios-server";
-import { FrivoLogo } from "@/components/layout/frivo-logo";
 import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { getPortalBranding } from "@/lib/portal-server";
 import { LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, formatarData, cn } from "@/lib/utils";
@@ -16,7 +15,7 @@ import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino"
 import { abertaPeloPortal, tituloDaFaturaNoPortal } from "@/lib/portal/fatura-portal";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { medicaoCancelada, TITULO_CANCELADO } from "@/lib/publico/cancelado";
-import { medicaoVencidaNoLink } from "@/lib/publico/validade-server";
+import { escritorioLogado, medicaoVencidaNoLink } from "@/lib/publico/validade-server";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 
@@ -62,20 +61,20 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
 
   // Documento integrado: o relatório consolidado e, na medição mensal de contrato (D1), o resumo do período e os
   // relatórios do mês. DOC-44: tudo em paralelo, com as fotos por referência (lib/medicao-relatorios-server)
-  const [relatorios, emailDestino, whatsappDestino, marca] = await Promise.all([
+  const [relatorios, contatos, comEnvio, marca] = await Promise.all([
     relatoriosDaMedicao(medicao),
-    emailCobranca(medicao.cliente),
-    whatsappCobranca(medicao.cliente),
-    peloPortal ? getPortalBranding(medicao.empresaId) : null,
+    Promise.all([emailCobranca(medicao.cliente), whatsappCobranca(medicao.cliente)]),
+    escritorioLogado(medicao.empresaId),
+    getPortalBranding(medicao.empresaId),
   ]);
 
   return (
     <div className="min-h-screen flex flex-col">
       <header className="bg-white border-b border-surface-border py-4 px-6">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 flex-wrap">
-          {/* PC2-19: aberta pelo portal, o topo é o da empresa, como no orçamento e no relatório */}
-          {marca ? <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} /> : <FrivoLogo size="sm" showSubtitle={false} variant="dark" />}
-          <MedicaoEnvio token={token} numero={medicao.numero} avulsa={medicao.avulsa} soImprimir={peloPortal} empresaNome={medicao.empresa.nomeFantasia ?? medicao.empresa.nome} emailDestino={emailDestino} whatsappDestino={whatsappDestino} />
+          {/* O link vai para o cliente: o topo é o da empresa, nunca o do Frivo (PC2-19 fazia só pelo portal) */}
+          <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
+          <MedicaoEnvio token={token} numero={medicao.numero} avulsa={medicao.avulsa} soImprimir={peloPortal} comEnvio={comEnvio} empresaNome={medicao.empresa.nomeFantasia ?? medicao.empresa.nome} emailDestino={comEnvio ? contatos[0] : null} whatsappDestino={comEnvio ? contatos[1] : null} />
         </div>
       </header>
 

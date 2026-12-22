@@ -13,7 +13,7 @@ import { getPortalBranding } from "@/lib/portal-server";
 import { formatarData } from "@/lib/utils";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
-import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
+import { escritorioLogado, relatorioVencidoNoLink } from "@/lib/publico/validade-server";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { portalSemValores } from "@/lib/portal/valores-server";
 import { metadataDoRelatorioPorToken } from "@/lib/publico/previa-server";
@@ -46,8 +46,9 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
   const reprovado = relatorio.status === "REPROVADO";
   const podeAprovar = !aprovado && !reprovado;
 
-  const [emailDestino, whatsappDestino, executadoPor, marca] = await Promise.all([
+  const [emailDestino, whatsappDestino, executadoPor, marca, comEnvio] = await Promise.all([
     emailCobranca(os.cliente), whatsappCobranca(os.cliente), executadoPorDoRelatorio(relatorio), getPortalBranding(relatorio.empresaId),
+    escritorioLogado(relatorio.empresaId),
   ]);
 
   return (
@@ -56,7 +57,7 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 flex-wrap">
           {/* Jornada 20/12: o link vai para o cliente: o topo é o da empresa da OS, nunca o do Frivo */}
           <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
-          <RelatorioEnvio token={token} numero={os.numero} empresaNome={empresa.nomeFantasia ?? empresa.nome} emailDestino={emailDestino} whatsappDestino={whatsappDestino} />
+          <RelatorioEnvio token={token} numero={os.numero} empresaNome={empresa.nomeFantasia ?? empresa.nome} comEnvio={comEnvio} emailDestino={comEnvio ? emailDestino : null} whatsappDestino={comEnvio ? whatsappDestino : null} />
         </div>
       </header>
 

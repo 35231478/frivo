@@ -127,11 +127,17 @@ describe.skipIf(!URL_PG)("PC2-11 e PC2-12: a fatura no portal (PostgreSQL real)"
     expect(escritorio).toContain("Medição aprovada.");
   });
 
-  it("pelo link do escritório nada muda: \"Medição MED-9001\" no título e o envio por e-mail e WhatsApp", async () => {
+  it("no escritório: \"Medição MED-9001\" no título e o envio por e-mail e WhatsApp", async () => {
     const mod = await import("@/app/(publico)/medicao/[token]/page");
     expect((await mod.generateMetadata({ params: params(TK), searchParams: busca() })).title).toEqual({ absolute: "Medição MED-9001" });
     expect((await mod.generateMetadata({ params: params(TK) })).title).toEqual({ absolute: "Medição MED-9001" });
+    // quem só tem o link não envia nem vê o contato do cliente no botão
+    const antes = sessao.atual; sessao.atual = null;
+    const visitante = renderToStaticMarkup(await mod.default({ params: params(TK), searchParams: busca() }));
+    expect(visitante).not.toMatch(/Enviar por E-mail|mailto:|wa\.me/);
+    sessao.atual = { user: { empresaId: "e1" } } as never;
     const html = renderToStaticMarkup(await mod.default({ params: params(TK), searchParams: busca() }));
+    sessao.atual = antes;
     expect(html).toContain("MED-9001");
     expect(html).toContain("Enviar por E-mail");
     expect(html).toContain('href="/medicao/tok-fatura-portal-000000000001/imprimir"');

@@ -8,7 +8,6 @@ import { anexosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, metadataDocumentoOrcame
 import { metadataDoOrcamento } from "@/lib/publico/previa-server";
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { RespostaPublica } from "@/components/orcamento/resposta-publica";
-import { FrivoLogo } from "@/components/layout/frivo-logo";
 import { LABELS_STATUS_ORCAMENTO, CLASSE_STATUS_ORCAMENTO, formatarData, cn } from "@/lib/utils";
 import { AlertTriangle, CheckCircle2, MessageSquareText, Printer, XCircle } from "lucide-react";
 import { headers } from "next/headers";
@@ -78,7 +77,7 @@ export default async function OrcamentoPublicoPage({
   const aprovado = etapa === "APROVADO" || etapa === "CONVERTIDO";
   const recusado = etapa === "RECUSADO";
   const podeAprovar = etapa === "ENVIADO" || etapa === "VISUALIZADO";
-  const marca = peloPortal ? await getPortalBranding(orcamento.empresaId) : null;
+  const marca = await getPortalBranding(orcamento.empresaId);
   // PC2-13: o cliente pediu ajuste e o orçamento voltou para a revisão da empresa
   const ajuste = orcamento.status === "RASCUNHO"
     ? ajusteEmAberto(orcamento.status, await prisma.orcamentoEvento.findMany({
@@ -92,7 +91,8 @@ export default async function OrcamentoPublicoPage({
       {/* Topo */}
       <header className="bg-white border-b border-surface-border py-4 px-6">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
-          {marca ? <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} /> : <FrivoLogo size="sm" showSubtitle={false} variant="dark" />}
+          {/* O link vai para o cliente: o topo é o da empresa, nunca o do Frivo */}
+          <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
           <Link
             href={`/orcamento/${token}/imprimir`}
             target="_blank"
