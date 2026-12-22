@@ -144,3 +144,15 @@ describe("Implantação", () => {
     expect(txt($("[data-etapa='colaboradores'] [data-item-etapa='Com acesso ao app']"))).toContain("0");
   });
 });
+
+describe("cadastro rápido no celular", () => {
+  it("a pilha de camadas ouve o voltar antes do formulário: fechar o cadastro não pergunta pelas edições de trás", async () => {
+    vi.resetModules();
+    const ouvintes: string[] = [];
+    const original = window.addEventListener.bind(window);
+    vi.spyOn(window, "addEventListener").mockImplementation(((t: string, fn: any, o: any) => { if (t === "popstate") ouvintes.push(fn.name); original(t, fn, o); }) as any);
+    await import("@/components/ui/camadas"); // só de carregar, antes de qualquer tela montar
+    expect(ouvintes).toEqual(["aoVoltar"]);
+    vi.restoreAllMocks();
+  });
+});
