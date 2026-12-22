@@ -294,7 +294,7 @@ export class Desenho {
    * O rodapé de todas as folhas: empresa à esquerda, "Emitido em" no meio, paginação à direita.
    *
    * As três âncoras são fixas, mas o nome da empresa não: "Clima Total Refrigeração e
-   * Climatização · Documento eletrônico — Frivo" passava por cima do "Emitido em" do meio. Então a
+   * Climatização · Documento eletrônico" passava por cima do "Emitido em" do meio. Então a
    * esquerda é CORTADA para caber no espaço que sobra até o meio — o que importa ali é saber de
    * quem é o papel, e isso o começo do nome já diz.
    */
@@ -314,7 +314,7 @@ export class Desenho {
       const pag = `Página ${i + 1} de ${total}`;
       this.escrever(pag, this.largura - MARGEM - this.normal.widthOfTextAtSize(pag, TAM), y, { tamanho: TAM, cor: C.apoio });
 
-      const esquerda = this.cortar(`${this.m.empresa} · Documento eletrônico — Frivo`, xMeio - MARGEM - VAO, TAM);
+      const esquerda = this.cortar(`${this.m.empresa} · Documento eletrônico`, xMeio - MARGEM - VAO, TAM);
       if (esquerda) this.escrever(esquerda, MARGEM, y, { tamanho: TAM, cor: C.apoio });
     });
   }

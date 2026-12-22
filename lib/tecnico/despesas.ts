@@ -183,7 +183,7 @@ export const podeCorrigirDespesa = (d: Pick<DespesaTela, "situacao" | "erroEnvio
 /* ───────── P-23 (varredura g4-23): corrigir e reenviar a despesa RECUSADA ───────── */
 
 export const MSG_REENVIO_SO_RECUSADA = "Só a despesa recusada pode ser reenviada.";
-export const MSG_REENVIO_APROVADA = "O escritório já aprovou esta despesa: não dá para reenviar.";
+export const MSG_REENVIO_APROVADA = "Despesa já aprovada pelo escritório: o reenvio não é possível.";
 export const MSG_REENVIO_SEM_MUDANCA = "Corrija a despesa antes de reenviar.";
 /**
  * P-23 — o técnico pode corrigir e reenviar? Só a dele que o escritório RECUSOU (e que não ficou com um envio ou uma

@@ -278,7 +278,7 @@ describe("documento do PMOC: o PDF", () => {
       "1. Apresentação e base normativa", "2. Equipamentos cobertos", "3. Cronograma de manutenção", "4. Planejado × executado", "5. Planejamento das atividades",
       "AC-001", "48.000 BTU/h", "36.000 BTU/h", "Matriz · Térreo · Recepção", "Limpeza Química", "Manter na data original",
       "NOV/26", "OUT/27", "25/04", "Limpar os filtros de ar", "Laudo de limpeza química", "Responsável pelo estabelecimento", "CREA 5012345-D/SP",
-      "Clima Total · Documento eletrônico — Frivo", "Emitido em 12/11/2026", "Página 1 de",
+      "Clima Total · Documento eletrônico", "Emitido em 12/11/2026", "Página 1 de",
     ]) expect(texto, trecho).toContain(trecho);
     expect(texto).toMatch(/13\.589\/2018[\s\S]*3\.523\/GM\/MS[\s\S]*RE nº 09\/2003[\s\S]*NBR 13971[\s\S]*NBR 16401/);
     // No cronograma desenhado: 20 células da leve e 4 da química (2 equipamentos) — e nenhuma a mais

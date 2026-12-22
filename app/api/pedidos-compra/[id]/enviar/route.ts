@@ -29,7 +29,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!corpo.success) return NextResponse.json({ erro: "Canal de envio inválido." }, { status: 400 });
   const { canal } = corpo.data;
   if (canal !== "BAIXAR" && pedidoEncerrado(pedido.status)) {
-    return NextResponse.json({ erro: `Pedido ${LABEL_STATUS_PEDIDO[pedido.status as StatusPedido].toLowerCase()}: não dá mais para enviar ao fornecedor.` }, { status: 409 });
+    return NextResponse.json({ erro: `Pedido ${LABEL_STATUS_PEDIDO[pedido.status as StatusPedido].toLowerCase()}: o envio ao fornecedor não é mais possível.` }, { status: 409 });
   }
 
   const origem = req.nextUrl.origin;

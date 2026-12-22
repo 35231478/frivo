@@ -47,7 +47,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   switch (a.acao) {
     case "ENVIAR": {
       if (medicao.status !== "RASCUNHO" && medicao.status !== "AGUARDANDO_APROVACAO") {
-        return NextResponse.json({ erro: "Medição não pode ser enviada neste status" }, { status: 400 });
+        return NextResponse.json({ erro: "Esta medição não pode ser enviada na situação atual." }, { status: 400 });
       }
       const doc = medicao.avulsa ? "fatura" : "medição";
       // Tudo conferido antes de marcar enviada: um envio recusado deixa o rascunho como estava
@@ -61,11 +61,11 @@ export async function POST(req: NextRequest, { params }: Params) {
       if (canal === "whatsapp" && !whatsappDestino) {
         return NextResponse.json({ erro: "Cliente sem WhatsApp de faturamento cadastrado. Nada foi enviado." }, { status: 400 });
       }
-      if (!(await marcarEnviada(id))) return NextResponse.json({ erro: "Medição não pode ser enviada neste status" }, { status: 409 });
+      if (!(await marcarEnviada(id))) return NextResponse.json({ erro: "Esta medição não pode ser enviada na situação atual." }, { status: 409 });
       const publicUrl = buildMedicaoPublicUrl(medicao.tokenPublico, origin);
       const assunto = `Medição ${medicao.numero} — ${medicao.empresa.nomeFantasia ?? medicao.empresa.nome}`;
       const corpo =
-        `${saudacao()}\n\nSegue a medição ${medicao.numero} para avaliação e aprovação:\n\n${publicUrl}\n\n` +
+        `${saudacao()}\n\nSegue a medição ${medicao.numero} para conferência e aprovação:\n\n${publicUrl}\n\n` +
         `Atenciosamente,\n${medicao.empresa.nomeFantasia ?? medicao.empresa.nome}`;
       return NextResponse.json({
         ok: true,
@@ -178,7 +178,7 @@ export async function POST(req: NextRequest, { params }: Params) {
           formaPagamento: a.formaPagamento || null,
         },
       });
-      if (paga.count !== 1) return NextResponse.json({ erro: "A medição mudou de status. Atualize a página." }, { status: 409 });
+      if (paga.count !== 1) return NextResponse.json({ erro: "A medição mudou de situação. Atualize a página." }, { status: 409 });
       // Cada cobrança em aberto (conta ou parcela) recebe o que falta, pelo caminho único da baixa
       const abertas = await prisma.contaReceber.findMany({
         where: { ...cobrancasDaMedicao(id), excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PERDA", "RENEGOCIADO"] } },

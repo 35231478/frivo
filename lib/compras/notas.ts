@@ -404,7 +404,7 @@ async function aplicarEscolhas(tx: Prisma.TransactionClient, empresaId: string, 
   }
   const existentes = [...new Set(escolhas.flatMap((e) => ("produtoId" in e ? [e.produtoId] : [])))];
   if (existentes.length && (await tx.produto.count({ where: { id: { in: existentes }, empresaId } })) !== existentes.length)
-    throw new ErroNota("Produto inválido(a).");
+    throw new ErroNota("Produto: opção inválida. Escolha de novo.");
 
   for (const e of escolhas) {
     const item = doItem.get(e.itemId)!;

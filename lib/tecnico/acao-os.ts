@@ -106,7 +106,7 @@ export const rotuloConferir = (n: number) => (n === 1 ? "Conferir 1 foto" : `Con
 export function textoRecusada(n: number, motivo: string | null | undefined, conclusao: boolean): string {
   const oQue = conclusao ? "A conclusão não foi aceita" : n === 1 ? "1 gravação desta OS não foi aceita" : `${n} gravações desta OS não foram aceitas`;
   const porque = motivo?.trim().replace(/\.$/, "");
-  return `${oQue}${porque ? `: ${porque}` : ""}. As próximas gravações desta OS esperam você resolver.`;
+  return `${oQue}${porque ? `: ${porque}` : ""}. As próximas gravações desta OS aguardam a solução.`;
 }
 
 /** "1 gravação desta OS no aparelho" — a faixa de envio pendente. */

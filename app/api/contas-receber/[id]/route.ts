@@ -106,7 +106,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const m = motivoNaoTrocarCliente(regra);
     if (m) return NextResponse.json({ erro: m }, { status: 409 });
     novoCliente = await prisma.cliente.findFirst({ where: { id: d.clienteId, empresaId }, select: { id: true, cpfCnpj: true } });
-    if (!novoCliente) return NextResponse.json({ erro: "Cliente inválido(a)." }, { status: 400 });
+    if (!novoCliente) return NextResponse.json({ erro: "Cliente: opção inválida. Escolha de novo." }, { status: 400 });
   }
 
   // Vínculos por ID, da empresa; escolha NOVA precisa estar ativa (manter a atual é aceito)

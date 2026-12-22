@@ -114,7 +114,7 @@ describe.skipIf(!URL_PG)("Contratos — itens de serviço (PostgreSQL real)", ()
 
   it("serviço de outra empresa, inativo novo, quantidade zero e desconto acima da soma: 400 no campo, nada gravado", async () => {
     const antes = await prisma.contrato.count();
-    expect((await criar({ itens: [{ ...itensBase[0], servicoId: "sOutra" }] })).r).toMatchObject({ status: 400, json: { erro: "Serviço do item inválido(a)." } });
+    expect((await criar({ itens: [{ ...itensBase[0], servicoId: "sOutra" }] })).r).toMatchObject({ status: 400, json: { erro: "Serviço do item: opção inválida. Escolha de novo." } });
     expect((await criar({ itens: [{ ...itensBase[0], servicoId: "sInativo" }] })).r.status).toBe(400);
     expect((await criar({ itens: [{ ...itensBase[0], quantidade: 0 }] })).r.status).toBe(400);
     const d = await criar({ desconto: 5000 });

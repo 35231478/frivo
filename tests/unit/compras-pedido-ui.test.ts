@@ -269,12 +269,12 @@ describe("painel do pedido", () => {
   it("WhatsApp recusado: a aba aberta fecha e o erro aparece", async () => {
     const aba = { closed: false, opener: {}, location: { href: "" }, close: vi.fn() };
     vi.stubGlobal("open", vi.fn(() => aba));
-    respostas["POST /api/pedidos-compra/pc1/enviar"] = { status: 409, corpo: { erro: "Pedido cancelado: não dá mais para enviar ao fornecedor." } };
+    respostas["POST /api/pedidos-compra/pc1/enviar"] = { status: 409, corpo: { erro: "Pedido cancelado: o envio ao fornecedor não é mais possível." } };
     const { PedidoPainel } = await import("@/components/compras/pedido-painel");
     await renderizar(createElement(PedidoPainel, { inicial: PEDIDO }));
     await clicar($("[data-enviar-whatsapp-pc]"));
     expect(aba.close).toHaveBeenCalled();
-    expect(avisos.toasts).toEqual([["Pedido cancelado: não dá mais para enviar ao fornecedor.", "erro"]]);
+    expect(avisos.toasts).toEqual([["Pedido cancelado: o envio ao fornecedor não é mais possível.", "erro"]]);
   });
 
   it("Baixar PDF abre o PC público para imprimir e registra; e-mail enviado avisa", async () => {

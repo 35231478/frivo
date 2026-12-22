@@ -83,7 +83,7 @@ async function lancarNaTransacao(tx: Prisma.TransactionClient, m: Movimentar): P
     where: { id: m.produtoId, empresaId: m.empresaId },
     data: { saldo: { increment: 0 } },
     select: { saldo: true, unidade: true },
-  }).catch((e: { code?: string }) => { throw e?.code === "P2025" ? new ErroRefEmpresa("Produto inválido(a).") : e; });
+  }).catch((e: { code?: string }) => { throw e?.code === "P2025" ? new ErroRefEmpresa("Produto: opção inválida. Escolha de novo.") : e; });
   const saldoAtual = Number(atual.saldo);
   const { tipo, origem, delta } = calcularMovimento(m.operacao, saldoAtual, m.valor);
   if (m.operacao === "AJUSTE" && delta === 0) throw new ErroEstoque("O saldo já é esse — não há o que ajustar.");

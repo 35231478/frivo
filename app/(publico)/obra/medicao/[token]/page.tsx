@@ -181,7 +181,7 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
       </main>
       <footer className="bg-white border-t border-surface-border py-5 text-center text-xs text-ink-subtle">
         <p>{b.empresa.nome}{b.empresa.email && ` · ${b.empresa.email}`}</p>
-        <p className="mt-1">Documento eletrônico — Frivo</p>
+        <p className="mt-1">Documento eletrônico</p>
       </footer>
     </div>
   );
