@@ -6,6 +6,7 @@ import { partesBR } from "@/lib/fuso";
 import { percentualDe, proximoAniversario, sugestaoReajuste, textoCompetencia, valorReajustado } from "@/lib/contratos/reajuste";
 import type { HistoricoStatusItem } from "@/components/contratos/status-contrato";
 import { DesfazerReajuste } from "@/components/contratos/desfazer-reajuste";
+import { tituloDoHistoricoSemTroca } from "@/lib/contratos/valor-contrato";
 
 export type ReajusteItem = {
   id: string; data: string | Date; indice: string; percentual: unknown; valorAnterior: unknown; valorNovo: unknown;
@@ -26,8 +27,8 @@ function textoDecisao(r: ReajusteItem): string {
  * Os históricos do contrato, iguais na visualização e na aba Gestão da edição (um jeito só):
  *  - reajustes: cada aniversário decidido (aplicado ou dispensado), com o de-para do valor e quem decidiu; o último
  *    aplicado tem o Desfazer (CO-06) enquanto nenhuma cobrança saiu com o valor novo (`desfazer`, calculado no servidor);
- *  - status: cada mudança (de → para), com o motivo e quem mudou; a troca de vendedor (COM-1.2) fica aqui com o
- *    status igual antes e depois, e aparece como "Vendedor trocado".
+ *  - status: cada mudança (de → para), com o motivo e quem mudou; a troca de vendedor (COM-1.2), a renovação e a mudança
+ *    de valor (D2) ficam aqui com o status igual antes e depois, com o título pelo motivo.
  */
 export function HistoricoReajustes({ reajustes, desfazer = null }: {
   reajustes: ReajusteItem[];
@@ -84,8 +85,9 @@ export function HistoricoStatusContrato({ historico }: { historico: HistoricoSta
         <div key={h.id} className="border border-surface-border rounded-lg p-3">
           <div className="flex items-center gap-2 flex-wrap text-sm">
             {h.statusAnterior === h.statusNovo ? (
-              // COM-1.2: a troca de vendedor fica neste histórico com o status igual antes e depois
-              <span className="text-xs font-semibold text-ink" data-historico-vendedor>Vendedor trocado</span>
+              // Status igual antes e depois: a troca de vendedor (COM-1.2), a renovação de um contrato Ativo e a mudança de
+              // valor (D2). O título vem do motivo (antes, tudo aparecia como "Vendedor trocado")
+              <span className="text-xs font-semibold text-ink" data-historico-sem-troca={tituloDoHistoricoSemTroca(h.motivo)}>{tituloDoHistoricoSemTroca(h.motivo)}</span>
             ) : (<>
               <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full", COR_STATUS_CONTRATO[h.statusAnterior] ?? "bg-surface-linha text-ink-muted")}>
                 {LABELS_STATUS_CONTRATO[h.statusAnterior] ?? h.statusAnterior}

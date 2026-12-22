@@ -25,7 +25,6 @@ import { higienizacaoSalva } from "@/lib/relatorio-os/modelos";
 import { montarConteudoAtividade } from "@/lib/relatorio-os/conteudo-atividade";
 import { comFotoCadastro } from "@/lib/relatorio-os/foto-cadastro";
 import { linkarDocumento, linkarRespostas } from "@/lib/relatorio-os/foto-link";
-import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
 import { temModulo } from "@/lib/modulos/servidor";
 import { partesBR } from "@/lib/fuso";
 import { comNumero } from "@/lib/numeracao-server";
@@ -44,126 +43,55 @@ const includeAtendimento = (carga: CargaFotos) => ({
   ...selectsFotos(carga),
 } as const);
 
-/** Resumo automático de uma atividade: descrição/observação ou 1ª resposta do questionário. */
-function resumoAtividade(a: { observacao?: string | null; relatorioTexto?: string | null; resumo?: string | null; respostas: { resposta: string | null; campo: { label: string } }[] }): string {
-  const base = textoDoTecnico(a) ?? (a.resumo ?? "").trim();
-  if (base) return base.slice(0, 150);
-  const primeira = a.respostas.find((r) => (r.resposta ?? "").trim());
-  if (primeira) return `${primeira.campo.label}: ${primeira.resposta}`.slice(0, 150);
-  return "";
-}
-
 /**
- * Gera, de forma idempotente, os relatórios de uma OS:
- * - um relatório ATIVIDADE por atividade concluída (sem relatório ainda), quando a OS tem mais de uma atividade;
- * - um relatório GERAL consolidando a OS (se ainda não existir).
- * Chamado automaticamente quando a OS é concluída.
+ * O relatório da OS (relatório único, decisão do Edione de 21/12: uma OS = um relatório), de forma idempotente.
  *
- * G4 (teste de campo de 18/12, OS-4479): a OS de UMA atividade saía com dois relatórios no mesmo instante (o da
- * atividade e o geral, com o mesmo conteúdo). Agora o geral é o único: é o que o portal, o PMOC, o link de
- * compartilhar e a impressão usam; o relatório da atividade, sem registro próprio, mostra o número dele
- * (numeroDoRelatorioDaAtividade). E tudo roda sob uma trava por OS, na mesma transação: duas conclusões ao mesmo tempo
- * (o app e a sincronização, por exemplo) esperam uma pela outra e a segunda já encontra os relatórios da primeira.
+ * Passo (b): ele NASCE na primeira atividade concluída, sem esperar a OS concluir, e CRESCE com ela (o documento é
+ * montado na hora, com uma seção por atividade concluída; lib/relatorio-os/dados). Chamado a cada mudança de status
+ * da OS (sincronizarStatusOs) e na conclusão (aoConcluirOs, que cobre também a conclusão manual sem atividade).
+ *
+ * Não nasce mais relatório por atividade (escopo ATIVIDADE): o da atividade é o da OS. Os que já existem ficam como
+ * estão (nada se apaga); os links antigos passam a abrir o da OS no passo (c).
+ *
+ * G4 (teste de campo de 18/12, OS-4479): tudo roda sob uma trava por OS, na mesma transação: duas chamadas ao mesmo
+ * tempo (o app e a sincronização, por exemplo) esperam uma pela outra e a segunda já encontra o relatório da primeira.
  */
 export async function gerarRelatoriosDaOs(osId: string, empresaId: string) {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`relatorios_os:${osId}`}))`;
     const os = await tx.ordemServico.findFirst({
       where: { id: osId, empresaId },
-      include: {
-        atividades: {
-          orderBy: { criadoEm: "asc" },
-          include: { respostas: { include: { campo: { select: { label: true } } } } },
-        },
-        relatorios: { select: { id: true, escopo: true, atividadeId: true } },
+      select: {
+        id: true, status: true, contratoId: true, dataConclusao: true,
+        atividades: { select: { status: true, concluidaEm: true } },
+        relatorios: { where: { escopo: "GERAL" }, select: { id: true }, take: 1 },
         // A OS veio do cronograma de um PMOC? (só então o relatório geral se chama "PMOC")
         pmocExecucoes: { take: 1, select: { id: true } },
       },
     });
-    if (!os) return { criados: 0 };
+    if (!os || os.relatorios.length) return { criados: 0 };
+    const concluidas = os.atividades.filter((a) => a.status === "CONCLUIDA");
+    if (os.status !== "CONCLUIDA" && !concluidas.length) return { criados: 0 }; // ainda nada feito: não nasce
 
-    const ref = partesBR(os.dataConclusao ?? new Date()); // mês/ano de Brasília
-    const mesReferencia = ref.mes + 1;
-    const anoReferencia = ref.ano;
-
-    let criados = 0;
-
-    // Relatórios individuais por atividade concluída (só com mais de uma atividade: com uma, o geral é o relatório)
-    const atividadesConcluidas = os.atividades.filter((a) => a.status === "CONCLUIDA");
-    for (const a of relatoriosDeAtividadeAGerar(os.atividades, os.relatorios)) {
-      // Número pelo contador da empresa (rótulo = ano de referência), sob trava, na transação do INSERT
-      await comNumero(empresaId, "relatorio_os", (numero, t) => t.relatorioOs.create({
-        data: {
-          empresaId,
-          ordemServicoId: os.id,
-          atividadeId: a.id,
-          contratoId: os.contratoId,
-          numero,
-          tipo: "MANUTENCAO",
-          escopo: "ATIVIDADE",
-          resumoAutomatico: resumoAtividade(a),
-          mesReferencia,
-          anoReferencia,
-          status: "RASCUNHO",
-          tokenPublico: crypto.randomUUID(),
-        },
-      }), { db: tx });
-      criados++;
-    }
-
-    // Relatório geral consolidado
-    const temGeral = os.relatorios.some((r) => r.escopo === "GERAL");
-    if (!temGeral) {
-      const resumoGeral = `${os.atividades.length} atividade(s) · ${atividadesConcluidas.length} concluída(s)`;
-      await comNumero(empresaId, "relatorio_os", (numero, t) => t.relatorioOs.create({
-        data: {
-          empresaId,
-          ordemServicoId: os.id,
-          contratoId: os.contratoId,
-          numero,
-          tipo: tipoRelatorioGeral(os.pmocExecucoes.length > 0),
-          escopo: "GERAL",
-          resumoAutomatico: resumoGeral,
-          mesReferencia,
-          anoReferencia,
-          status: "RASCUNHO",
-          tokenPublico: crypto.randomUUID(),
-        },
-      }), { db: tx });
-      criados++;
-    }
-
-    return { criados };
-  });
-}
-
-/**
- * G4: as atividades concluídas que ganham relatório próprio. Com uma atividade só na OS, nenhuma: o relatório geral
- * é o mesmo conteúdo e seria um segundo relatório (duplicado) do mesmo serviço.
- */
-export function relatoriosDeAtividadeAGerar<A extends { id: string; status: string }>(
-  atividades: A[], relatorios: { escopo: string; atividadeId: string | null }[],
-): A[] {
-  if (atividades.length <= 1) return [];
-  return atividades.filter((a) => a.status === "CONCLUIDA"
-    && !relatorios.some((r) => r.escopo === "ATIVIDADE" && r.atividadeId === a.id));
-}
-
-/**
- * O número do relatório da atividade: o registro dela (escopo ATIVIDADE) ou, na OS de uma atividade só, o do relatório
- * geral (G4: ela não ganha registro próprio). null = nenhum ainda (o documento usa o número da OS).
- */
-export async function numeroDoRelatorioDaAtividade(empresaId: string, osId: string, atividadeId: string) {
-  return prisma.relatorioOs.findFirst({
-    where: {
-      empresaId,
-      OR: [
-        { atividadeId, escopo: "ATIVIDADE" },
-        { ordemServicoId: osId, escopo: "GERAL", ordemServico: { atividades: { none: { id: { not: atividadeId } } } } },
-      ],
-    },
-    orderBy: [{ escopo: "asc" }, { criadoEm: "desc" }], // ATIVIDADE vem antes de GERAL (ordem do enum)
-    select: { numero: true },
+    // Mês/ano de referência (Brasília): a conclusão da OS; nascido antes dela, a da primeira atividade concluída
+    const primeira = concluidas.map((a) => a.concluidaEm).filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime())[0];
+    const ref = partesBR(os.dataConclusao ?? primeira ?? new Date());
+    await comNumero(empresaId, "relatorio_os", (numero, t) => t.relatorioOs.create({
+      data: {
+        empresaId,
+        ordemServicoId: os.id,
+        contratoId: os.contratoId,
+        numero,
+        tipo: tipoRelatorioGeral(os.pmocExecucoes.length > 0),
+        escopo: "GERAL",
+        resumoAutomatico: `${os.atividades.length} atividade(s) · ${concluidas.length} concluída(s)`,
+        mesReferencia: ref.mes + 1,
+        anoReferencia: ref.ano,
+        status: "RASCUNHO",
+        tokenPublico: crypto.randomUUID(),
+      },
+    }), { db: tx });
+    return { criados: 1 };
   });
 }
 
@@ -288,8 +216,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
   const empresaId = atividade.empresaId;
   // R4: a foto do cadastro na miniatura do cabeçalho de cada equipamento (sem ela, o ícone do tipo)
   const equipamentos = await comFotoCadastro(empresaId, atendidos, carga);
-  const [rel, materiais, aceite, config, cfgHigienizacao, totalDaLocalizacao, portal] = await Promise.all([
-    numeroDoRelatorioDaAtividade(atividade.empresaId, os.id, atividadeId),
+  const [materiais, aceite, config, cfgHigienizacao, totalDaLocalizacao, portal] = await Promise.all([
     // Materiais usados em campo nesta atividade (sem valores: o relatório vai para o cliente)
     prisma.atividadeMaterial.findMany({
       where: { atividadeId, removidoEm: null }, orderBy: { criadoEm: "asc" },
@@ -320,7 +247,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
   });
 
   return {
-    empresa: os.empresa, os, atividade, equipamentos: blocos, adicionais, fotosServico, numero: rel?.numero ?? os.numero, // DOC-70: sem relatório registrado, o número da OS (nunca a palavra "RELATÓRIO")
+    empresa: os.empresa, os, atividade, equipamentos: blocos, adicionais, fotosServico, numero: os.numero, // relatório único (d): o número é sempre o da OS (o REL-n fica só no banco)
     conteudo,
     /** O código impresso no PDF e no rodapé do link: confere que o papel é o mesmo documento do link */
     verificacao: { codigo: codigoVerificacao(atividade.tokenRelatorio) },

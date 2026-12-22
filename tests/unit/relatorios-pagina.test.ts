@@ -76,7 +76,7 @@ describe("O catálogo", () => {
 
 describe("Quem vê o quê", () => {
   it("o administrador vê todos", () => {
-    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(15);
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(16);
   });
 
   it("cada relatório segue a permissão da tela de destino; grupo vazio some", () => {
@@ -84,7 +84,7 @@ describe("Quem vê o quê", () => {
     // A Relação de contas abre com o receber OU o pagar (a tela mostra só o lado que a pessoa pode ver)
     expect(so({ financeiro: { contasReceber: true } })).toEqual(["inadimplentes", "relacao-contas", "retencoes"]);
     expect(so({ financeiro: { visualizar: true } })).toEqual(["relacao-contas"]);
-    expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "dre-centro-custo", "fluxo-diario", "fluxo-mensal", "visao-de-caixa", "analise-categorias", "relacao-lancamentos"]);
+    expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "dre-centro-custo", "fluxo-diario", "fluxo-mensal", "visao-de-caixa", "analise-categorias", "margem", "relacao-lancamentos"]);
     expect(so({ financeiro: { medicoes: true } })).toEqual(["faturamento-contratos"]);
     // 16/12: o Custo de pessoal saiu do menu e abre daqui, com a mesma porta (Financeiro › Folha)
     expect(so({ financeiro: { folha: true } })).toEqual(["custo-pessoal"]);

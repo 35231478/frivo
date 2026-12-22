@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirConciliar } from "@/lib/financeiro/conciliacao-permissao-server";
 import { automacoesDaEmpresa, salvarAutomacao, schemaAutomacao } from "@/lib/financeiro/conciliacao-server";
 
 /** GET e POST — Configurar conciliação › Automações da empresa (docs/fluxo-extrato/proposta.md, Parte 7) */
@@ -10,7 +11,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const g = await exigirPermissao("financeiro", "fluxoCaixa");
+  const g = await exigirConciliar();
   if (g.erro) return g.resposta;
   const parsed = schemaAutomacao.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });

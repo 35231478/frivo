@@ -108,17 +108,19 @@ describe.skipIf(!URL_PG)("Varredura do portal: Documentos e Agenda (PostgreSQL r
     expect(todos).toContain("data-filtro-local-portal");
     expect(todos).toContain("Manutenção preventiva");
     expect(todos).not.toMatch(/REL-1 · /);
-    for (const t of ["REL-1", "REL-2", "Unidade Norte", "Unidade Sul"]) expect(todos).toContain(t);
+    // Relatório único (d): o número mostrado é o da OS; o REL-n fica só no banco
+    for (const t of ["OS-201", "OS-202", "Unidade Norte", "Unidade Sul"]) expect(todos).toContain(t);
+    expect(todos).not.toContain("REL-1");
     expect(todos).toMatch(/Contrato CT-41 vence em 1[12] dias\./);
     expect(todos).not.toContain("dia(s)");
 
     const norte = await documentos("unN");
-    expect(norte).toContain("REL-1");
-    expect(norte).not.toContain("REL-2");
+    expect(norte).toContain("OS-201");
+    expect(norte).not.toContain("OS-202");
 
     // Local de outro cliente na URL: ignorado (a lista inteira, nada do outro)
     const alheio = await documentos("unX");
-    for (const t of ["REL-1", "REL-2"]) expect(alheio).toContain(t);
+    for (const t of ["OS-201", "OS-202"]) expect(alheio).toContain(t);
     expect(alheio).not.toContain("Loja do outro");
   });
 

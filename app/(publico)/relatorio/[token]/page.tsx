@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { destinoDoRelatorioAntigo } from "@/lib/relatorio-os/destino-unico-server";
 import { carregarRelatorioComFotosPeloLink } from "@/lib/relatorio-server";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { osCancelada } from "@/lib/publico/cancelado";
@@ -29,6 +30,9 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
   const { token } = await params;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await relatorioVencidoNoLink(token)) return <LinkVencido />;
+  // Relatório único (c): o endereço antigo abre o relatório da OS (o da atividade, na seção dela); a medição completa fica
+  const destino = await destinoDoRelatorioAntigo(token);
+  if (destino) redirect(destino);
   // As fotos não vão dentro do HTML: cada uma aponta para /relatorio/<token>/foto/<ref> (miniatura; a cheia no toque)
   const dados = await carregarRelatorioComFotosPeloLink(token);
   if (!dados) notFound();
@@ -52,7 +56,7 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 flex-wrap">
           {/* Jornada 20/12: o link vai para o cliente: o topo é o da empresa da OS, nunca o do Frivo */}
           <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
-          <RelatorioEnvio token={token} numero={relatorio.numero} empresaNome={empresa.nomeFantasia ?? empresa.nome} emailDestino={emailDestino} whatsappDestino={whatsappDestino} />
+          <RelatorioEnvio token={token} numero={os.numero} empresaNome={empresa.nomeFantasia ?? empresa.nome} emailDestino={emailDestino} whatsappDestino={whatsappDestino} />
         </div>
       </header>
 

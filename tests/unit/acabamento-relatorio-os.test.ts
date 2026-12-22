@@ -94,8 +94,8 @@ describe("fotos do serviço (app) no relatório", () => {
     expect(secao).toContain("Anexos (3)");
     expect(secao).toContain("Quadro elétrico");
     expect(secao).toContain("Sem acesso — Split do auditório");
-    const bloco = html.slice(html.indexOf('data-secao="equipamentos"'), html.indexOf('data-secao="fotosServico"'));
-    expect(html.indexOf('data-secao="equipamentos"')).toBeLessThan(html.indexOf('data-secao="fotosServico"')); // os Anexos vêm depois dos Formulários
+    const bloco = html.slice(html.indexOf('data-secao="atividades"'), html.indexOf('data-secao="fotosServico"'));
+    expect(html.indexOf('data-secao="atividades"')).toBeLessThan(html.indexOf('data-secao="fotosServico"')); // os Anexos vêm depois dos Formulários
     expect(bloco).toContain("Dreno desobstruído");
     expect(bloco).toContain(IMG("dreno"));
     expect(html).not.toContain(IMG("cancelada"));

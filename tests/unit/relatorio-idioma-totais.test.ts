@@ -115,7 +115,7 @@ describe("linha de totais", () => {
   it("sai depois dos formulários e antes dos anexos, com serviços + produtos = total", () => {
     const h = html();
     expect(h).toContain('data-secao="totais"');
-    expect(h.indexOf('data-secao="equipamentos"')).toBeLessThan(h.indexOf('data-secao="totais"'));
+    expect(h.indexOf('data-secao="atividades"')).toBeLessThan(h.indexOf('data-secao="totais"'));
     expect(h).toMatch(/data-total="servicos">R\$\s?350,10</);
     expect(h).toMatch(/data-total="produtos">R\$\s?500,63</);
     expect(h).toMatch(/data-total="total">R\$\s?850,73</);
