@@ -110,7 +110,7 @@ export async function GET(_: NextRequest, { params }: Params) {
 
     if (resultado === null) {
       return NextResponse.json(
-        { erro: "Não foi possível consultar o CNPJ. Serviços indisponíveis no momento. Tente novamente em instantes." },
+        { erro: "Não foi possível consultar o CNPJ agora. Tente de novo em instantes." },
         { status: 503 }
       );
     }

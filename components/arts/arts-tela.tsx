@@ -114,7 +114,7 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
       <FiltrosAplicados filtros={filtros} navegar={navegar} />
 
       {erroLista !== null && <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />}
-      {lista && !filtradas.length && <p className="text-sm text-ink-muted" data-sem-arts>Nenhuma ART por aqui. Cadastre a ART do cliente para usá-la no contrato, no PMOC e no orçamento.</p>}
+      {lista && !filtradas.length && <p className="text-sm text-ink-muted" data-sem-arts>Nenhuma ART cadastrada.</p>}
       {filtradas.length > 0 && (
         <ul className="divide-y divide-surface-border rounded-lg border border-surface-border bg-surface-card" data-lista-arts>
           {filtradas.map((a) => (

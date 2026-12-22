@@ -1,0 +1,31 @@
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { pode } from "@/lib/permissoes";
+import { temModulo } from "@/lib/modulos/servidor";
+import { arquivoCentros, tabelaCentros } from "@/lib/financeiro/centros-analise";
+import { analiseCentrosDaEmpresa } from "@/lib/financeiro/centros-analise-server";
+import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
+import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
+
+/**
+ * Exportar da Análise por centros de custo (lib/financeiro/centros-analise.ts): o resumo por centro e o saldo mensal,
+ * em PDF, planilha ou CSV, com o período e o centro da tela. A permissão é a da tela; só a empresa de quem chama.
+ * GET /api/financeiro/relatorios/analise-centros?formato=pdf|xlsx|csv&centro=<id>&periodo=ano (ou mes, de/ate)
+ */
+export async function GET(req: NextRequest) {
+  const session = await auth();
+  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const u = session.user!;
+  if (!pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  if (!(await temModulo(u.empresaId, "financeiro"))) return NextResponse.json({ erro: "Módulo desativado" }, { status: 403 });
+
+  const sp = Object.fromEntries(new URL(req.url).searchParams);
+  const agora = new Date();
+  const [a, empresa] = await Promise.all([
+    analiseCentrosDaEmpresa(u.empresaId, sp, agora),
+    prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
+  ]);
+  const tabela = tabelaCentros(a, { rotuloPeriodo: a.periodo.rotulo, arquivo: arquivoCentros(a.periodo.dias, a.periodo.mes) });
+  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora });
+}

@@ -30,13 +30,17 @@ function iconeDoTipo(tipo: string) {
 }
 
 interface AnexosManagerProps {
-  clienteId: string;
+  /** Os anexos do cliente (/api/clientes/[id]/anexos) */
+  clienteId?: string;
+  /** Ou outra rota com o mesmo formato (GET lista, POST `arquivo`, GET/DELETE /[anexoId]): ex. a do fornecedor */
+  base?: string;
   anexosIniciais: Anexo[];
   /** Ficha em consulta: lista e visualiza; enviar e excluir ficam na edição */
   somenteLeitura?: boolean;
 }
 
-export function AnexosManager({ clienteId, anexosIniciais, somenteLeitura }: AnexosManagerProps) {
+export function AnexosManager({ clienteId, base: baseProp, anexosIniciais, somenteLeitura }: AnexosManagerProps) {
+  const base = baseProp ?? `/api/clientes/${clienteId}/anexos`;
   const [anexos, setAnexos] = useState<Anexo[]>(anexosIniciais);
   const [uploading, setUploading] = useState(false);
   const [erro, setErro] = useState("");
@@ -53,7 +57,7 @@ export function AnexosManager({ clienteId, anexosIniciais, somenteLeitura }: Ane
     formData.append("arquivo", file);
 
     try {
-      const res = await fetch(`/api/clientes/${clienteId}/anexos`, {
+      const res = await fetch(base, {
         method: "POST",
         body: formData,
       });
@@ -75,7 +79,7 @@ export function AnexosManager({ clienteId, anexosIniciais, somenteLeitura }: Ane
   async function remover(id: string) {
     if (!(await confirmar({ mensagem: "Excluir este anexo?", perigo: true, confirmarTexto: "Excluir" }))) return;
     try {
-      const res = await fetch(`/api/clientes/${clienteId}/anexos/${id}`, { method: "DELETE" });
+      const res = await fetch(`${base}/${id}`, { method: "DELETE" });
       if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao remover."); return; }
       setAnexos((prev) => prev.filter((a) => a.id !== id));
     } catch {
@@ -85,7 +89,7 @@ export function AnexosManager({ clienteId, anexosIniciais, somenteLeitura }: Ane
 
   // A rota serve o binário com o tipo real (nosniff): imagem/PDF abrem no modal; o resto baixa direto.
   function visualizar(id: string, tipo: string) {
-    const url = `/api/clientes/${clienteId}/anexos/${id}`;
+    const url = `${base}/${id}`;
     if (tipo.startsWith("image/") || tipo.includes("pdf")) {
       setPreview({ url: `${url}?inline=1`, ehImagem: tipo.startsWith("image/") });
     } else {
@@ -100,13 +104,16 @@ export function AnexosManager({ clienteId, anexosIniciais, somenteLeitura }: Ane
         <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>
       )}
 
-      <input
-        ref={inputRef}
-        type="file"
-        accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp"
-        onChange={handleUpload}
-        className="hidden"
-      />
+      {/* Só leitura (ex.: a visualização do fornecedor): nenhum campo de formulário */}
+      {!somenteLeitura && (
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp"
+          onChange={handleUpload}
+          className="hidden"
+        />
+      )}
 
       {anexos.length > 0 && (
         <div className="space-y-2">

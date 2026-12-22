@@ -8,21 +8,24 @@
 import { prisma } from "@/lib/prisma";
 import { anoBR } from "@/lib/fuso";
 import { um, type ParamsUrl } from "@/lib/listagem";
-import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { foraDosTotais } from "@/lib/financeiro/extrato";
 import { categoriasDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
+import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { anosDoSeletor } from "@/lib/financeiro/fluxo-mensal";
 import { montarDre, type BaseDre, type Dre, type MovimentoDre } from "@/lib/financeiro/dre";
 import type { Db } from "@/lib/financeiro/movimentos-server";
-import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
-import { categoriasDeRetencao, movimentosDeRetencao } from "@/lib/financeiro/relatorio-retencoes";
+import { categoriasDeRetencao } from "@/lib/financeiro/relatorio-retencoes";
+import { dividirPelosRateios, movimentosCompetencia } from "@/lib/financeiro/dre-centros-server";
+import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
 
 export interface DreDaEmpresa extends Dre {
   base: BaseDre;
   anos: number[];
   centro: string | null;
   centros: { id: string; nome: string }[];
+  /** O plano da empresa (DRE configurável: a tela Linhas da DRE) */
+  categorias: CategoriaFinanceiraOpcao[];
 }
 
 export function lerAnoDre(v: string | undefined, anoAtual: number): number {
@@ -30,18 +33,17 @@ export function lerAnoDre(v: string | undefined, anoAtual: number): number {
   return /^\d{4}$/.test(v ?? "") && n >= 2000 && n <= 2100 ? n : anoAtual;
 }
 
+/**
+ * Os valores do ano, cada um dividido pelo rateio da conta de onde veio (a mesma fonte da DRE por centro de custo):
+ * a conta com rateio entra em cada categoria e centro na proporção gravada, e o filtro de centro pega a parte dele.
+ */
 export async function movimentosDoAno(empresaId: string, base: BaseDre, ano: number, agora: Date, db: Db = prisma): Promise<MovimentoDre[]> {
   const faixa = { de: `${ano}-01-01`, ate: `${ano}-12-31` };
-  if (base === "competencia") {
-    const [c, retencoes] = await Promise.all([competenciaDaEmpresa(empresaId, faixa, agora, db), retencoesDoPeriodo(empresaId, faixa, agora, db)]);
-    return [
-      ...c.todas.map((l) => ({ tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId })),
-      ...movimentosDeRetencao(retencoes),
-    ];
-  }
+  if (base === "competencia") return (await movimentosCompetencia(empresaId, faixa, agora, db)).movimentos;
   const e = await extratoDaEmpresa(empresaId, faixa, agora, db);
-  return e.linhas.filter((l) => l.realizada && l.movimentaSaldo && !foraDosTotais(l))
-    .map((l) => ({ tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId }));
+  const itens = e.linhas.filter((l) => l.realizada && l.movimentaSaldo && !foraDosTotais(l))
+    .map((l) => ({ m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId }, conta: contaDaLinha(l) }));
+  return (await dividirPelosRateios(empresaId, itens, db)).movimentos;
 }
 
 export async function dreDaEmpresa(empresaId: string, base: BaseDre, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<DreDaEmpresa> {
@@ -57,7 +59,7 @@ export async function dreDaEmpresa(empresaId: string, base: BaseDre, sp: ParamsU
   // As retenções na fonte entram em Deduções num grupo próprio (só a DRE de competência tem esses movimentos)
   const dre = montarDre({ ano, movimentos, categorias: [...categorias, ...categoriasDeRetencao()], centro });
   return {
-    ...dre, base, anos: anosDoSeletor(anoAtual, ano), centro,
+    ...dre, base, anos: anosDoSeletor(anoAtual, ano), centro, categorias,
     centros: centrosDb.filter((c) => c.ativo || c.id === centro).map((c) => ({ id: c.id, nome: c.nome })),
   };
 }

@@ -17,7 +17,7 @@ export function MateriaisCampoMedicao({ materiais, aConferir = 0 }: { materiais:
       <h2 className="card-title mb-1 flex items-center gap-2">
         <Package className="w-4 h-4 text-primary-600" aria-hidden /> Materiais de campo
       </h2>
-      <p className="text-xs text-ink-muted mb-3">O material usado pelos técnicos, já conferido pelo escritório, em linhas próprias da fatura.</p>
+      <p className="text-xs text-ink-muted mb-3">Material usado em campo e já conferido, em linhas próprias da fatura.</p>
       {aConferir > 0 && (
         <p className="mb-3 rounded-lg border border-atencao/30 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-materiais-a-conferir={aConferir}>
           {aConferir === 1 ? "1 material de campo ainda espera" : `${aConferir} materiais de campo ainda esperam`} a conferência e não {aConferir === 1 ? "entrou" : "entraram"} nesta medição.{" "}

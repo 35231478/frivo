@@ -77,6 +77,11 @@ export interface CadastroPadraoProps {
    * o ⓘ, total, busca; Filtros, Mais ações e Novo à direita). Sem título (a gaveta de Configurações), a barra de sempre.
    */
   titulo?: string;
+  /**
+   * Uma seção a mais, no fim da visualização e da edição de um registro JÁ GRAVADO (ex.: os anexos do fornecedor, que
+   * gravam sozinhos, cada um na hora). `modo` diz onde ela está: na visualização, só consulta.
+   */
+  secaoRegistro?: (item: Item, modo: "visualizar" | "editar") => ReactNode;
 }
 
 /** O que uma seção de desenho próprio recebe: os campos do grupo e o estado do formulário genérico. */
@@ -139,7 +144,7 @@ function ComSelecao({ ativo, entidade, ids, total, children }: { ativo: boolean;
 interface PaginaLista { itens: Item[]; total: number; pagina: number; porPagina: number; contagens: Record<Aba, number> }
 const FILTRO_ABA: Record<Aba, string> = { ativos: "sim", inativos: "nao", todos: "todos" };
 
-function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo }: CadastroPadraoProps) {
+function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, secaoRegistro }: CadastroPadraoProps) {
   const def = CADASTROS[entidade];
   const podeCad = usePodeCadastro(def);
   const massa = useMassa(def);
@@ -341,10 +346,11 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
             {/* Celular: cada registro vira um cartão */}
             <ul className="sm:hidden space-y-2" data-cartoes>
               {itens.map((item) => (
-                <li key={item.id} data-cartao={item.id} className={cn("border border-surface-border rounded-lg bg-white p-3", !item.ativo && "text-ink-muted")}>
+                <li key={item.id} data-cartao={item.id} className={cn("relative border border-surface-border rounded-lg bg-white p-3", !item.ativo && "text-ink-muted")}>
                   <div className="flex items-start gap-2">
                     {massa && <span className="pt-0.5"><CheckboxLinha id={item.id} rotulo={item.nome} /></span>}
-                    <div className="min-w-0 flex-1">
+                    {/* pr-10: o menu do cartão fica no canto, só ao lado do título; os dados usam a largura toda */}
+                    <div className="min-w-0 flex-1 [&>:first-child]:pr-10">
                       {/* Coluna de código (produto/serviço): vai junto do nome no título do cartão; com visualização, o
                           título abre a gaveta de leitura (o lápis, ao lado, edita) */}
                       {visualiza ? (
@@ -358,16 +364,17 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                         </div>
                       )}
                       {!item.ativo && <span className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">Inativo</span>}
-                      <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-3 gap-y-0.5 text-xs">
+                      <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-2 gap-y-0.5 text-xs">
                         {def.colunas.slice(nTitulo).map((col, i) => (
                           <div key={col.key} className="contents">
                             <dt className="text-ink-subtle">{col.label}</dt>
-                            <dd className="text-ink min-w-0 truncate">{valor(col, item, i + nTitulo)}</dd>
+                            {/* CNPJ / CPF inteiro, como na tabela (em 390 o cartão cortava "11.222.333/0001…"); só quebra se não couber */}
+                            <dd className={cn("text-ink min-w-0", col.key === "documento" ? "[overflow-wrap:anywhere]" : "truncate")} data-cartao-valor={col.key}>{valor(col, item, i + nTitulo)}</dd>
                           </div>
                         ))}
                       </dl>
                     </div>
-                    <div className="shrink-0">{acoes(item)}</div>
+                    <div className="absolute top-2 right-2">{acoes(item)}</div>
                   </div>
                 </li>
               ))}
@@ -420,13 +427,13 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
         />
       ) : (
         <FormularioCadastro
-          def={def} titulo={Titulo} editando={editando} onFechar={() => setEditando(null)} grupos={grupos}
+          def={def} titulo={Titulo} editando={editando} onFechar={() => setEditando(null)} grupos={grupos} secaoRegistro={secaoRegistro}
           onSalvo={() => { avisarSalvo(); setEditando(null); void carregar(); }}
         />
       )}
       {visualiza && (
         <VisualizacaoCadastro
-          def={def} titulo={Titulo} item={vendo} celula={celula} onFechar={() => setVendo(null)}
+          def={def} titulo={Titulo} item={vendo} celula={celula} onFechar={() => setVendo(null)} secaoRegistro={secaoRegistro}
           onEditar={podeCad("editar") ? (item) => { setVendo(null); setEditando(item); } : null}
         />
       )}
@@ -552,9 +559,9 @@ export function textoDoCampoCadastro(c: CampoCadastro, item: Item): ReactNode {
  * Anotações 02/12 — a VISUALIZAÇÃO de um registro (`visualizarAoAbrir` no registro): os campos como texto, nas mesmas
  * seções do formulário; "Editar" só para quem pode editar (abre a gaveta de edição de sempre). Nada grava daqui.
  */
-function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar }: {
+function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar, secaoRegistro }: {
   def: DefCadastro; titulo: string; item: Item | null; celula?: CadastroPadraoProps["celula"];
-  onFechar: () => void; onEditar: ((item: Item) => void) | null;
+  onFechar: () => void; onEditar: ((item: Item) => void) | null; secaoRegistro?: CadastroPadraoProps["secaoRegistro"];
 }) {
   // O registro continua na gaveta durante a animação de saída (sem "piscar" vazia ao fechar)
   const [mostrado, setMostrado] = useState<Item | null>(item);
@@ -590,6 +597,7 @@ function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar }:
               );
             })}
           </dl>
+          {secaoRegistro && <div className="mt-4" key={mostrado.id}>{secaoRegistro(mostrado, "visualizar")}</div>}
         </div>
       )}
     </Drawer>
@@ -598,10 +606,10 @@ function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar }:
 
 /* ───────── Painel de criar/editar ───────── */
 function FormularioCadastro({
-  def, titulo, editando, onFechar, onSalvo, grupos = {},
+  def, titulo, editando, onFechar, onSalvo, grupos = {}, secaoRegistro,
 }: {
   def: DefCadastro; titulo: string; editando: Item | "novo" | null; onFechar: () => void; onSalvo: (i: Item) => void;
-  grupos?: CadastroPadraoProps["grupos"];
+  grupos?: CadastroPadraoProps["grupos"]; secaoRegistro?: CadastroPadraoProps["secaoRegistro"];
 }) {
   const [form, setForm] = useState<Record<string, string>>({});
   // Cada abertura remonta as seções próprias (estado local delas começa do registro aberto)
@@ -689,6 +697,7 @@ function FormularioCadastro({
             </div>
           );
         })}
+        {item && secaoRegistro && <div key={`${item.id}-${abertura}`}>{secaoRegistro(item, "editar")}</div>}
       </div>
       </div>
       </ErrosDoFormulario>

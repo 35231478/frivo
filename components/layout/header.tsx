@@ -105,6 +105,9 @@ const ROTULOS_ROTA: Record<string, string> = {
   "contas-receber": "Contas a receber",
   "fluxo-caixa": "Fluxo de caixa",
   extrato: "Extrato",
+  "notas-fiscais": "Notas fiscais",
+  "notas-recebidas": "Notas recebidas",
+  competencia: "Visão de competência",
   fornecedores: "Fornecedores",
   "centros-custo": "Centros de custo",
   categorias: "Categorias financeiras",
@@ -142,8 +145,13 @@ const ROTULOS_ROTA: Record<string, string> = {
   "visao-de-caixa": "Visão de caixa",
   inadimplentes: "Análise de inadimplentes",
   "relacao-contas": "Relação de contas a receber/pagar",
+  "posicao-contas": "Posição de contas por cliente/fornecedor",
+  "situacao-contratos": "Situação dos contratos",
+  "situacao-orcamentos": "Situação dos orçamentos",
   retencoes: "Retenções",
   margem: "Margem por OS, obra e contrato",
+  "analise-centros": "Análise por centros de custo",
+  "categorias-mensal": "Receitas e despesas por categoria",
   imprimir: "Imprimir",
   executar: "Executar",
   foto: "Foto",
@@ -154,6 +162,20 @@ const ROTULOS_ROTA: Record<string, string> = {
   portal: "Portal",
   "sem-permissao": "Sem permissão",
   pendencias: "Pendências",
+  // Auditoria CA (22/12): as pastas que ainda viravam texto cru da URL (o teste auditoria-ca-trilha passa por todas)
+  "nfe-produto": "NF-e de produto",
+  "dados-fiscais": "Dados fiscais",
+  numeracao: "Numeração",
+  orcamento: "Orçamento",
+  admissao: "Admissão",
+  anotacoes: "Anotações",
+  "categorias-produto": "Categorias de produto",
+  classificacoes: "Classificações",
+  "horario-comercial": "Horário comercial",
+  "kits-material": "Kits de material",
+  "modelos-documento": "Modelos de documento",
+  "motivos-pausa": "Motivos de pausa",
+  whatsapp: "WhatsApp",
 };
 
 /** Segmento da URL que é o id de um registro (cuid ou hex), não uma palavra da rota */
@@ -285,6 +307,8 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
       {doPainel("osAFaturar")}
       {/* Faturar o mês PR4: o que a geração automática fez (ou a falha dela), fora do número vermelho */}
       {doPainel("faturasAuto")}
+      {doPainel("despesasDuplicadas")}
+      {doPainel("receitasSemNfse")}
       {podeVer("financeiro", "medicoes") && (alertas?.faturamentoContratos ?? 0) > 0 && <AlertaItem href="/financeiro/faturamento-contratos?atencao=1" icone={CalendarX2} cor="text-atrasado" label="Faturamento de contrato parado" valor={alertas?.faturamentoContratos ?? 0} {...toque("faturamentoContratos")} />}
       {podeVer("contratos", "editar") && (alertas?.reajustesContrato ?? 0) > 0 && <AlertaItem href="/contratos/reajustes" icone={TrendingUp} cor="text-atencao" label="Reajustes a aplicar" valor={alertas?.reajustesContrato ?? 0} {...toque("reajustesContrato")} />}
       {podeVer("pmoc") && (alertas?.pmocsExpirados ?? 0) > 0 && <AlertaItem href="/pmoc?status=EXPIRADO" icone={ShieldX} cor="text-atrasado" label="PMOC expirados" valor={alertas?.pmocsExpirados ?? 0} {...toque("pmocsExpirados")} />}

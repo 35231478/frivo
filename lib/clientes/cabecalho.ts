@@ -75,3 +75,22 @@ export function itensDoNovo(clienteId: string, ativo: boolean, pode: (modulo: st
   ];
   return itens.filter((i) => i.ok).map(({ ok: _ok, ...i }) => i);
 }
+
+/**
+ * Frente F, item 6: os atalhos da LINHA do cliente na lista: "Orçar" e "Vender", já com o cliente escolhido.
+ *  - Orçar → orçamento novo (Orçamentos › Criar, módulo Orçamentos);
+ *  - Vender → a Nova venda do Conta Azul: o formulário do orçamento com Venda avulsa marcada (?venda=avulsa), que já
+ *    sai aprovada ao salvar. Pede Orçamentos › Criar e Aprovar (sem Aprovar a venda avulsa abriria como Orçamento,
+ *    igual ao Orçar, então o atalho some).
+ * Só para cliente ativo (o inativo não recebe orçamento nem fatura nova); sem permissão ou sem módulo, o atalho some.
+ */
+export interface AtalhoDaLinha { id: "orcar" | "vender"; rotulo: string; titulo: string; href: string }
+export function atalhosDaLinha(clienteId: string, ativo: boolean, pode: (modulo: string, acao: Acao) => boolean, tem: (modulo: string) => boolean): AtalhoDaLinha[] {
+  if (!ativo) return [];
+  const q = `clienteId=${encodeURIComponent(clienteId)}`;
+  const itens: (AtalhoDaLinha & { ok: boolean })[] = [
+    { id: "orcar", rotulo: "Orçar", titulo: "Novo orçamento para este cliente", href: `/orcamentos/novo?${q}`, ok: tem("orcamentos") && pode("orcamentos", "criar") },
+    { id: "vender", rotulo: "Vender", titulo: "Nova venda avulsa para este cliente", href: `/orcamentos/novo?${q}&venda=avulsa`, ok: tem("orcamentos") && pode("orcamentos", "criar") && pode("orcamentos", "aprovar") },
+  ];
+  return itens.filter((i) => i.ok).map(({ ok: _ok, ...i }) => i);
+}

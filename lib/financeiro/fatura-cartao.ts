@@ -12,11 +12,16 @@
  *  - Os lançamentos são os movimentos do cartão (lib/financeiro/movimentos): o que saiu do cartão (despesa paga no
  *    cartão, transferência que saiu dele) soma; o que entrou nele e não é pagamento de fatura (estorno, crédito)
  *    desconta.
- *  - O pagamento da fatura é a transferência que ENTRA no cartão. Ela vai para a fatura que fechou por último até o
- *    dia dela (a que estava para pagar).
+ *  - O pagamento da fatura é a transferência que ENTRA no cartão. C7: a transferência gravada pelo "Pagar fatura" traz
+ *    a fatura escolhida (`faturaMes`), e vale essa. A transferência comum, sem a fatura, paga as faturas FECHADAS até o
+ *    dia dela que ainda devem, da mais antiga para a mais nova (pagar com atraso quita a atrasada, não a que acabou de
+ *    fechar); o que sobra, ou tudo, quando nenhuma fechada deve, vai para a fatura aberta no dia (pagar adiantado).
  *  - A situação: Aberta (antes do fechamento), Fechada (a pagar, até o vencimento), Vencida, Paga em parte, Paga.
  */
 
+import { z } from "zod";
+
+const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 const reais = (c: number) => c / 100;
 const dois = (n: number) => String(n).padStart(2, "0");
@@ -72,7 +77,7 @@ export function faturaDoDia(dia: string, d: { diaFechamento: number; diaVencimen
   return d.diaVencimento > d.diaFechamento ? mesFechamento : somarMeses(mesFechamento, 1);
 }
 
-/** A fatura que um pagamento do dia paga: a que fechou por último até ele (a que estava para pagar) */
+/** A última fatura que fechou até o dia (a que estava para pagar quando tudo antes dela já foi pago) */
 export const faturaPagaNoDia = (dia: string, d: { diaFechamento: number; diaVencimento: number }) => somarMeses(faturaDoDia(dia, d), -1);
 
 /** Um movimento do cartão (o Movimento de lib/financeiro/movimentos, só o que a fatura usa) */
@@ -88,12 +93,17 @@ export interface MovimentoCartao {
   href: string;
   categoriaId: string | null;
   parcela: string | null;
+  /** C7: a fatura que a transferência paga ("AAAA-MM"), quando gravada pelo "Pagar fatura" */
+  faturaMes?: string | null;
 }
 
 /** Um lançamento da fatura: o valor com sinal (+ soma na fatura; − desconta) */
 export interface LancamentoFatura extends MovimentoCartao { sinal: 1 | -1 }
-/** Um pagamento da fatura (a transferência que entrou no cartão) */
-export interface PagamentoFatura { id: string; dia: string; valor: number; descricao: string; nome: string }
+/**
+ * Um pagamento da fatura (a transferência que entrou no cartão). `valor` é o que vai para esta fatura; quando a
+ * transferência sem fatura escolhida se divide entre faturas, `valorTransferencia` é o valor inteiro dela
+ */
+export interface PagamentoFatura { id: string; dia: string; valor: number; descricao: string; nome: string; valorTransferencia?: number }
 
 /** É pagamento de fatura: transferência que entrou no cartão */
 export const ehPagamentoDeFatura = (m: Pick<MovimentoCartao, "origem" | "tipo">) => m.origem === "TRANSFERENCIA" && m.tipo === "ENTRADA";
@@ -121,9 +131,59 @@ export interface Fatura extends CicloFatura {
   /** O que se deve: débitos − créditos */
   total: number;
   pago: number;
-  /** total − pago (nunca abaixo de zero) */
+  /**
+   * Respostas do Edione (padrão Conta Azul): o que se pagou a mais vira crédito no cartão. O crédito que veio da fatura
+   * anterior (pagamento acima do que faltava, ou estornos acima das compras) abate esta fatura
+   */
+  creditoAnterior: number;
+  /** total − crédito anterior − pago (nunca abaixo de zero) */
   aPagar: number;
+  /** O que sobra a favor da empresa e passa para a próxima fatura (crédito anterior + pago − total, nunca abaixo de zero) */
+  credito: number;
   situacao: SituacaoFatura;
+}
+
+/**
+ * A transferência que entrou no cartão sem a fatura escolhida, em ordem de data: paga as faturas já fechadas no dia dela
+ * que ainda devem (total − pago − o crédito que veio da anterior), da mais antiga para a mais nova; o que sobra, ou tudo, vai para a fatura aberta no dia.
+ */
+function distribuirPagamentosSemFatura(
+  semFatura: readonly MovimentoCartao[], d: { diaFechamento: number; diaVencimento: number },
+  lanc: ReadonlyMap<string, readonly LancamentoFatura[]>, pags: ReadonlyMap<string, readonly PagamentoFatura[]>,
+  pagar: (mes: string, p: PagamentoFatura) => void,
+) {
+  if (!semFatura.length) return;
+  const devido = new Map<string, number>();
+  for (const [mes, ls] of lanc) devido.set(mes, ls.reduce((s, l) => s + l.sinal * cent(l.valor), 0));
+  for (const [mes, ps] of pags) devido.set(mes, (devido.get(mes) ?? 0) - ps.reduce((s, p) => s + cent(p.valor), 0));
+  const ordem = [...semFatura].sort((a, b) => a.dia.localeCompare(b.dia) || a.id.localeCompare(b.id));
+  for (const m of ordem) {
+    const inteiro = cent(m.valor);
+    const base = { id: m.id, dia: m.dia, descricao: m.descricao, nome: m.nome };
+    const partes: [string, number][] = [];
+    let resto = inteiro;
+    const fechadas = [...devido.keys()].filter((mes) => cicloDaFatura(mes, d).fechamento <= m.dia).sort();
+    // O crédito da fatura paga a mais passa para a seguinte (como em faturasDoCartao): o que falta já o desconta
+    let credito = 0;
+    for (const mes of fechadas) {
+      if (resto <= 0) break;
+      const falta = devido.get(mes)! - credito;
+      credito = Math.max(0, -falta);
+      if (falta <= 0) continue;
+      const parte = Math.min(falta, resto);
+      partes.push([mes, parte]);
+      devido.set(mes, falta - parte);
+      resto -= parte;
+    }
+    if (resto > 0) {
+      const aberta = faturaDoDia(m.dia, d);
+      partes.push([aberta, resto]);
+      devido.set(aberta, (devido.get(aberta) ?? 0) - resto);
+    }
+    for (const [mes, parte] of partes) {
+      pagar(mes, { ...base, valor: reais(parte), ...(partes.length > 1 ? { valorTransferencia: reais(inteiro) } : {}) });
+    }
+  }
 }
 
 /**
@@ -134,30 +194,43 @@ export function faturasDoCartao(movimentos: readonly MovimentoCartao[], d: { dia
   const lanc = new Map<string, LancamentoFatura[]>();
   const pags = new Map<string, PagamentoFatura[]>();
   const meses = new Set<string>([faturaDoDia(hoje, d)]);
+  const pagar = (mes: string, p: PagamentoFatura) => { meses.add(mes); pags.set(mes, [...(pags.get(mes) ?? []), p]); };
+  const semFatura: MovimentoCartao[] = [];
   for (const m of movimentos) {
     if (ehPagamentoDeFatura(m)) {
-      const mes = faturaPagaNoDia(m.dia, d);
-      meses.add(mes);
-      pags.set(mes, [...(pags.get(mes) ?? []), { id: m.id, dia: m.dia, valor: m.valor, descricao: m.descricao, nome: m.nome }]);
+      // A fatura escolhida no "Pagar fatura" vale; a transferência comum é distribuída depois, já com os totais
+      if (m.faturaMes && MES.test(m.faturaMes)) pagar(m.faturaMes, { id: m.id, dia: m.dia, valor: m.valor, descricao: m.descricao, nome: m.nome });
+      else semFatura.push(m);
     } else {
       const mes = faturaDoDia(m.dia, d);
       meses.add(mes);
       lanc.set(mes, [...(lanc.get(mes) ?? []), { ...m, sinal: m.tipo === "SAIDA" ? 1 : -1 }]);
     }
   }
+  distribuirPagamentosSemFatura(semFatura, d, lanc, pags, pagar);
   const ordenados = [...meses].sort();
   // Do primeiro mês ao último, sem buracos (a fatura sem lançamento também aparece)
   const todos: string[] = [];
   for (let m = ordenados[0]; m <= ordenados[ordenados.length - 1]; m = somarMeses(m, 1)) todos.push(m);
-  return todos.reverse().slice(0, limite).map((mes) => {
+  // Da mais antiga para a mais nova, levando o crédito (o que sobrou a favor) de uma fatura para a seguinte
+  let creditoCent = 0;
+  const montadas = todos.map((mes): Fatura => {
     const ciclo = cicloDaFatura(mes, d);
     const lancamentos = (lanc.get(mes) ?? []).sort((a, b) => a.dia.localeCompare(b.dia) || a.numero.localeCompare(b.numero));
     const pagamentos = (pags.get(mes) ?? []).sort((a, b) => a.dia.localeCompare(b.dia));
     const total = lancamentos.reduce((s, l) => s + l.sinal * cent(l.valor), 0);
     const pago = pagamentos.reduce((s, p) => s + cent(p.valor), 0);
+    const anterior = creditoCent;
+    const sobra = anterior + pago - total;
+    creditoCent = Math.max(0, sobra);
     const base = { total: reais(total), pago: reais(pago), fechamento: ciclo.fechamento, vencimento: ciclo.vencimento };
-    return { ...ciclo, lancamentos, pagamentos, ...base, aPagar: reais(Math.max(0, total - pago)), situacao: situacaoDaFatura(base, hoje) };
+    return {
+      ...ciclo, lancamentos, pagamentos, ...base, creditoAnterior: reais(anterior), aPagar: reais(Math.max(0, -sobra)), credito: reais(creditoCent),
+      // A situação olha o que já cobre a fatura: o pago e o crédito que veio da anterior
+      situacao: situacaoDaFatura({ ...base, pago: reais(pago + anterior) }, hoje),
+    };
   });
+  return montadas.reverse().slice(0, limite);
 }
 
 /** "fev/2027" */
@@ -169,5 +242,50 @@ export const MSG_FATURA = {
   naoECartao: "Esta conta não é um cartão de crédito.",
   vazia: "Nenhum lançamento nesta fatura.",
   ciclo: "Entram os lançamentos do fechamento anterior até a véspera do fechamento. O dia do fechamento já é da próxima fatura.",
-  pagamento: "O pagamento é a transferência da conta corrente para o cartão. Ela vai para a fatura que fechou por último até o dia dela.",
+  pagamento: "O pagamento é a transferência da conta corrente para o cartão. O \"Pagar fatura\" grava a fatura escolhida; a transferência lançada por fora paga as faturas fechadas que ainda devem, da mais antiga para a mais nova.",
 } as const;
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * C7 — Pagar fatura: uma transferência da conta de pagamento (a do cadastro do cartão, ou outra escolhida) para o
+ * cartão, ligada à fatura. A conciliação dela na conta corrente é a de sempre (a transferência já é candidata).
+ * ---------------------------------------------------------------------------------------------------------------- */
+
+export const MSG_PAGAR_FATURA = {
+  mes: "Escolha a fatura.",
+  faturaNaoEncontrada: "Fatura não encontrada neste cartão.",
+  origem: "Escolha a conta de onde sai o pagamento.",
+  origemCartao: "Pague a fatura de uma conta corrente, poupança ou caixa, não de outro cartão.",
+  data: "Informe a data do pagamento.",
+  valor: "Informe um valor maior que zero.",
+  jaPaga: "Esta fatura já está paga.",
+  /** Pagamento acima do que falta: o excedente fica de crédito no cartão (abate a próxima fatura) */
+  credito: (valor: string) => `${valor} a mais ficam de crédito no cartão e abatem a próxima fatura.`,
+  pago: (mes: string) => `Pagamento da fatura de ${mes} registrado.`,
+} as const;
+
+/** O corpo do "Pagar fatura" */
+export const pagarFaturaSchema = z.object({
+  mes: z.string({ required_error: MSG_PAGAR_FATURA.mes, invalid_type_error: MSG_PAGAR_FATURA.mes }).trim().regex(MES, MSG_PAGAR_FATURA.mes),
+  contaOrigemId: z.string({ required_error: MSG_PAGAR_FATURA.origem, invalid_type_error: MSG_PAGAR_FATURA.origem }).trim().min(1, MSG_PAGAR_FATURA.origem),
+  data: z.string({ required_error: MSG_PAGAR_FATURA.data, invalid_type_error: MSG_PAGAR_FATURA.data }).trim().regex(/^\d{4}-\d{2}-\d{2}$/, MSG_PAGAR_FATURA.data),
+  valor: z.coerce.number({ invalid_type_error: MSG_PAGAR_FATURA.valor }).finite(MSG_PAGAR_FATURA.valor).max(9_999_999_999.99, MSG_PAGAR_FATURA.valor)
+    .transform((v) => Math.round(v * 100) / 100).refine((v) => v >= 0.01, MSG_PAGAR_FATURA.valor),
+});
+export type PagarFaturaDados = z.infer<typeof pagarFaturaSchema>;
+
+/** A descrição da transferência: "Pagamento da fatura fev/2027 — Visa Empresarial" */
+export const descricaoPagamentoFatura = (mes: string, cartao: string) => `Pagamento da fatura ${rotuloMesFatura(mes)} — ${cartao}`.slice(0, 200);
+
+/**
+ * O valor pode ser pago? Nada a pagar = já paga. Acima do que falta pode (respostas do Edione, padrão Conta Azul): o
+ * excedente vira crédito no cartão (creditoDoPagamento)
+ */
+export function erroDoValorDaFatura(f: Pick<Fatura, "aPagar">): string | null {
+  return cent(f.aPagar) <= 0 ? MSG_PAGAR_FATURA.jaPaga : null;
+}
+
+/** O que passa do que falta e fica de crédito no cartão (0 = nada) */
+export const creditoDoPagamento = (f: Pick<Fatura, "aPagar">, valor: number | null | undefined) => reais(Math.max(0, cent(valor) - cent(f.aPagar)));
+
+/** O "Pagar fatura" aparece: há o que pagar (a fatura aberta também pode ser paga antes do fechamento) */
+export const podePagarFatura = (f: Pick<Fatura, "aPagar">) => cent(f.aPagar) > 0;

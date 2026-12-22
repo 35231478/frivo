@@ -110,9 +110,9 @@ describe("documento: a lista dentro do serviço", () => {
   });
 });
 
-describe("Implantação: \"Como você cobra materiais?\" na etapa de configuração", () => {
+describe("Implantação: \"Cobrança de materiais\" na etapa de configuração", () => {
   const C: Contagens = { dadosEmpresa: true, logo: true, tiposOs: 1, usuarios: 1, clientes: 0, unidades: 0, contatos: 0, equipamentos: 0, produtosEstoque: 0, produtosComSaldo: 0, colaboradores: 0, veiculos: 0, contratos: 0, pmocs: 0 };
-  const item = (c: Partial<Contagens>) => montarEtapas({ ...C, ...c }, () => true)[0].itens.find((i) => i.rotulo === "Como você cobra materiais?");
+  const item = (c: Partial<Contagens>) => montarEtapas({ ...C, ...c }, () => true)[0].itens.find((i) => i.rotulo === "Cobrança de materiais");
   it("mostra a escolha atual e leva a Configurações › Orçamento; sem configuração gravada, o padrão (Incluso)", () => {
     expect(item({ cobrancaMateriais: "A_PARTE" })).toMatchObject({ texto: "Cobrado à parte", secao: "orcamento", valor: true });
     expect(item({ cobrancaMateriais: "INCLUSO" })!.texto).toBe("Incluso no serviço");

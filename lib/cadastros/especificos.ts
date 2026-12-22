@@ -12,8 +12,12 @@ import { senhaInicialAleatoria } from "@/lib/usuarios/convite";
 import { criarConvite, estadoDoConvite } from "@/lib/acesso/convite-acesso";
 import { situacaoDoAcesso } from "@/lib/acesso/convite-estado";
 import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-unico";
-import { MSG_LIMITE_CONTADORES } from "@/lib/contador/acessos";
-import { haVagaDeContador } from "@/lib/contador/acessos-server";
+import { LIMITE_CONTADORES, MSG_LIMITE_CONTADORES } from "@/lib/contador/acessos";
+import { contadoresComVaga, haVagaDeContador, travarVagasDeContador } from "@/lib/contador/acessos-server";
+
+/** Trocar o tipo do perfil para Contador quando os usuários dele passariam do limite */
+export const msgPerfilPassaDoLimite = (usam: number) =>
+  `${usam === 1 ? "1 usuário ativo usa" : `${usam} usuários ativos usam`} este perfil. Como Contador, a empresa passaria do limite de ${LIMITE_CONTADORES} contadores com acesso. Troque o perfil desses usuários antes.`;
 import { CADASTROS, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { normalizarCodigoServico } from "@/lib/cadastros/codigos";
 import { colisaoDeCodigo, criarProdutoComCodigo, criarServicoComCodigo, servicoComCodigo } from "@/lib/cadastros/codigos-server";
@@ -93,8 +97,19 @@ const perfis: RegrasCadastro = {
       if (excede(ator, existente.permissoes)) return falha(403, "Este perfil tem acessos além dos do usuário atual; só um administrador pode alterá-lo.");
       if (dados.permissoes !== undefined && excede(ator, dados.permissoes)) return falha(403, "Não é possível conceder acessos além dos do próprio usuário.");
     }
-    const item = await prisma.perfilAcesso.update({ where: { id: existente.id }, data: semModuloFantasma(dados) as any });
-    return { ok: true, item };
+    // Acesso e contador: virar Contador transforma em contador quem já usa o perfil. O limite (2 com acesso) vale
+    // também por aqui, com a mesma trava do convite (dois pedidos ao mesmo tempo não passam juntos do limite)
+    const viraContador = dados.tipo === "CONTADOR" && existente.tipo !== "CONTADOR";
+    const r = await prisma.$transaction(async (tx) => {
+      if (viraContador) {
+        await travarVagasDeContador(tx, ator.empresaId);
+        const usam = await tx.usuario.count({ where: { empresaId: ator.empresaId, perfilAcessoId: String(existente.id), ativo: true } });
+        if (usam && (await contadoresComVaga(ator.empresaId, tx)) + usam > LIMITE_CONTADORES) return { usam };
+      }
+      return { item: await tx.perfilAcesso.update({ where: { id: existente.id }, data: semModuloFantasma(dados) as any }) };
+    });
+    if (!r.item) return falha(409, msgPerfilPassaDoLimite(r.usam ?? 0), "tipo");
+    return { ok: true, item: r.item };
   },
   async bloqueioAtivo(p, ativo, ator) {
     if (!ativo && p.padraoSistema) return "É um perfil padrão do sistema: não pode ser inativado.";
@@ -892,6 +907,50 @@ const regrasFiscais: RegrasCadastro = {
   },
 };
 
+/**
+ * NF-e de produto (PR2): série da NF-e. O ambiente não vem da tela: o servidor grava o liberado (só homologação por
+ * enquanto). Uma série por número no ambiente; uma padrão por empresa e ambiente (marcar outra tira a anterior); a
+ * padrão não deixa de ser padrão sozinha nem fica inativa (a emissão precisa de uma).
+ */
+const msgSerieDup = (n: unknown) => `Já existe a série ${n}. Edite a que existe ou use outro número.`;
+/** O nome que a lista, o menu e a busca mostram (a série não tem nome próprio) */
+const nomeDaSerie = (n: number) => `Série ${n}`;
+const PADRAO_SAI_SOZINHA = "Para trocar a série padrão, marque outra como padrão: esta deixa de ser na hora.";
+const seriesNfe: RegrasCadastro = {
+  antesDeListar: async (empresaId) => { const { garantirSerieNfe } = await import("@/lib/nfe/numeracao-nfe-server"); await garantirSerieNfe(empresaId); },
+  async criar(dados, ator) {
+    const { AMBIENTE_NFE_LIBERADO } = await import("@/lib/nfe/serie-nfe");
+    const ambiente = AMBIENTE_NFE_LIBERADO;
+    if (await prisma.nfeSerie.findFirst({ where: { empresaId: ator.empresaId, ambiente, serie: dados.serie as number }, select: { id: true } }))
+      return falha(409, msgSerieDup(dados.serie), "serie");
+    const item = await prisma.$transaction(async (tx) => {
+      // A primeira série do ambiente é a padrão, marcada ou não
+      const temOutra = await tx.nfeSerie.count({ where: { empresaId: ator.empresaId, ambiente } });
+      const padrao = !temOutra || dados.padrao === true;
+      if (padrao) await tx.nfeSerie.updateMany({ where: { empresaId: ator.empresaId, ambiente, padrao: true }, data: { padrao: false } });
+      return tx.nfeSerie.create({ data: { ...(dados as any), nome: nomeDaSerie(dados.serie as number), padrao, ambiente, empresaId: ator.empresaId, ativo: true } });
+    });
+    return { ok: true, item };
+  },
+  async editar(existente, dados, ator) {
+    const ambiente = existente.ambiente as string;
+    if ("serie" in dados && dados.serie !== existente.serie
+      && await prisma.nfeSerie.findFirst({ where: { empresaId: ator.empresaId, ambiente, serie: dados.serie as number, NOT: { id: existente.id } }, select: { id: true } }))
+      return falha(409, msgSerieDup(dados.serie), "serie");
+    if (existente.padrao && dados.padrao === false) return falha(422, PADRAO_SAI_SOZINHA, "padrao");
+    if (dados.padrao === true && existente.ativo === false) return falha(422, "Ative a série antes de marcá-la como padrão.", "padrao");
+    const item = await prisma.$transaction(async (tx) => {
+      if (dados.padrao === true && !existente.padrao)
+        await tx.nfeSerie.updateMany({ where: { empresaId: ator.empresaId, ambiente, padrao: true }, data: { padrao: false } });
+      return tx.nfeSerie.update({ where: { id: existente.id }, data: { ...(dados as any), ...("serie" in dados && { nome: nomeDaSerie(dados.serie as number) }) } });
+    });
+    return { ok: true, item };
+  },
+  async bloqueioAtivo(s, ativo) {
+    return !ativo && s.padrao ? "Esta é a série padrão. Marque outra como padrão antes de inativar." : null;
+  },
+};
+
 /* ───────── Portal rodada 2 (B+C): tipos de problema e motivos de urgência ───────── */
 /** O tipo de OS sugerido é da empresa; escolha NOVA precisa estar ativa (manter o atual, mesmo inativo, é aceito) */
 const tiposProblema: RegrasCadastro = {
@@ -968,6 +1027,7 @@ export const REGRAS: Partial<Record<EntidadeCadastro, RegrasCadastro>> = {
   "motivos-pausa": motivosPausa,
   "naturezas-operacao": naturezasOperacao,
   "regras-fiscais": regrasFiscais,
+  "series-nfe": seriesNfe,
   "tipos-problema": tiposProblema,
   "tipos-os": tiposOs,
   "motivos-urgencia": motivosUrgencia,
