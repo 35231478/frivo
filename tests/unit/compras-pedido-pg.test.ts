@@ -387,7 +387,7 @@ describe.skipIf(!URL_PG)("Pedido de Compra completo (PostgreSQL real)", () => {
     expect(renderToStaticMarkup(await Lista({ searchParams: Promise.resolve({}) }))).not.toContain("data-novo-avulso");
     logar(montarPermissoes({ compras: ["visualizar"] }), "uComp");
     const { default: Novo } = await import("@/app/(dashboard)/compras/pedidos/novo/page");
-    await expect(Novo()).rejects.toThrow("NEXT_REDIRECT /sem-permissao");
+    await expect(Novo({ searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_REDIRECT /sem-permissao");
   });
 
   it("detalhe: mesma regra da API; o PC público mostra timbre, itens e campos em branco — nenhum preço", async () => {

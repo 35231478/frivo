@@ -125,10 +125,11 @@ describe("próximo passo: um botão só; o resto no Mais ações", () => {
     expect(await itensDoMenu()).toEqual(["Emitir nota", "Registrar NF emitida", "Informar recebimento", "Ver página do cliente", "Cancelar fatura"]);
   });
 
-  it("fatura paga: a página do cliente fica à vista, sem menu de uma ação só", async () => {
+  it("fatura paga: a página do cliente e o Cancelar desligado, com o motivo, no Mais ações", async () => {
     await montar(await acoes({ status: "PAGO", proximo: null }));
-    expect(caixa.querySelector("[data-mais-acoes]")).toBeNull();
-    expect(txt(caixa.querySelector("[data-pagina-cliente]"))).toBe("Ver página do cliente");
+    await act(async () => { caixa.querySelector<HTMLElement>("[data-mais-acoes]")!.click(); });
+    expect(txt(document.querySelector("[data-pagina-cliente]"))).toBe("Ver página do cliente");
+    expect(document.querySelector("[data-cancelar-medicao]")!.getAttribute("title")).toMatch(/Estorne o recebimento/);
   });
 });
 

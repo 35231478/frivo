@@ -115,7 +115,7 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro (PostgreSQL real)", () => {
     const cp = (id: string, status: string, valorPago = 0) => ({ id, empresaId: "e1", numero: id.toUpperCase(), fornecedor: "Refrigeração Sul", descricao: "Gás", valorTotal: 1000, valorPago, saldoRestante: 1000 - valorPago, status });
     await prisma.contaPagar.createMany({ data: [cp("cpPaga", "PAGO_TOTAL", 1000), cp("cpAberta", "PENDENTE"), cp("cpParcial", "PAGO_PARCIAL", 300), cp("cpCanc", "CANCELADO")] });
     como();
-    expect(await rota("api/contas-pagar/[id]", "DELETE", undefined, { id: "cpPaga" })).toEqual({ status: 409, json: { erro: "Conta paga não pode ser cancelada." } });
+    expect(await rota("api/contas-pagar/[id]", "DELETE", undefined, { id: "cpPaga" })).toEqual({ status: 409, json: { erro: "Conta paga: estorne o pagamento antes de cancelar." } });
     expect(await rota("api/contas-pagar/[id]", "DELETE", undefined, { id: "cpCanc" })).toEqual({ status: 409, json: { erro: "Esta conta já está cancelada." } });
     expect((await prisma.contaPagar.findUnique({ where: { id: "cpPaga" } })).status).toBe("PAGO_TOTAL");
 
