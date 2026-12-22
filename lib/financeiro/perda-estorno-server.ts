@@ -44,7 +44,7 @@ export async function marcarPerda(tx: Tx, p: { empresaId: string; contaId: strin
     where: { id: c.id, status: c.status, valorRecebido: c.valorRecebido, OR: [{ boletoStatus: null }, { boletoStatus: { not: "EMITIDO" } }] },
     data: { status: "PERDA", perdaEm: new Date(), motivoPerda: motivo, valorPerda, perdaPorId: p.usuarioId ?? null },
   });
-  if (r.count !== 1) throw new ErroConta(409, "A conta mudou enquanto você marcava. Atualize a tela.");
+  if (r.count !== 1) throw new ErroConta(409, "A conta mudou enquanto a tela estava aberta. Atualize a tela.");
   await tx.contaReceberEvento.create({
     data: {
       empresaId: p.empresaId, contaReceberId: c.id, tipo: "PERDA", usuarioId: p.usuarioId ?? null,
@@ -81,7 +81,7 @@ export async function reverterPerda(tx: Tx, p: ReversaoPerda) {
     // A_RECEBER: a regra única de vencidos (marcarContasReceberVencidas) faz voltar a ATRASADO se já venceu
     data: { status: "A_RECEBER", perdaEm: null, motivoPerda: null, valorPerda: null, perdaPorId: null },
   });
-  if (r.count !== 1) throw new ErroConta(409, "A conta mudou enquanto você revertia. Atualize a tela.");
+  if (r.count !== 1) throw new ErroConta(409, "A conta mudou enquanto a tela estava aberta. Atualize a tela.");
   await tx.contaReceberEvento.create({
     data: {
       empresaId: p.empresaId, contaReceberId: c.id, tipo: "PERDA_REVERTIDA", usuarioId: p.usuarioId ?? null,
@@ -110,7 +110,7 @@ async function recuperarParte(tx: Tx, c: Awaited<ReturnType<typeof contaDaEmpres
     where: { id: c.id, status: "PERDA", valorPerda: c.valorPerda },
     data: { valorPerda: resto, valorRecebido: reais(Number(c.valorRecebido) + pago) },
   });
-  if (r.count !== 1) throw new ErroConta(409, "A conta mudou enquanto você registrava. Atualize a tela.");
+  if (r.count !== 1) throw new ErroConta(409, "A conta mudou enquanto a tela estava aberta. Atualize a tela.");
   const rec = p.recebimento!;
   const recebimento = await tx.contaReceberRecebimento.create({
     data: {
