@@ -31,6 +31,8 @@ import { MateriaisLinha } from "@/components/orcamento/materiais-linha";
 import { InfoProduto, ResumoCustoMargem, useSituacaoProdutos } from "@/components/orcamento/estoque-margem";
 import { custosDoOrcamento, resumoMargem } from "@/lib/orcamentos/estoque-margem";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { pedirEnvio, resultadoEmail } from "@/components/orcamento/envio-proposta";
+import { guardarAvisoDoEnvio } from "@/components/orcamento/aviso-depois-de-salvar";
 import { aplicarTabelaAoItem, itensComPrecoDeTabelaAlterado, marcarItensDaTabela, MOTIVO_MIN } from "@/lib/precos/trava-tabela";
 import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/preco-tabela-tela";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -113,6 +115,8 @@ interface OrcamentoInicial {
   validadeEm?: Date | string | null;
   prazoExecucao?: string | null;
   formaPagamento?: string | null;
+  /** Venda avulsa: em quantas parcelas a cobrança sai na aprovação (vazio = à vista) */
+  parcelas?: number | null;
   garantiaServico?: string | null;
   garantiaPecas?: string | null;
   naoIncluso?: string | null;
@@ -182,6 +186,8 @@ interface OrcamentoFormProps {
   ocorrencias?: { ids: string[]; resumo: string };
   /** Retorno programado: o cliente confirmou a manutenção em Pendências; ao criar, o retorno fica Confirmado */
   retornoProgramado?: { id: string; rotulo: string };
+  /** A empresa manda e-mail pelo Frivo (Configurações › E-mail)? Sem isso, "Enviar por e-mail ao salvar" fica desligado */
+  emailAtivo?: boolean;
 }
 
 export interface PadroesOrcamentoForm {
@@ -269,6 +275,7 @@ export function OrcamentoForm({
   itensDaOs,
   ocorrencias,
   retornoProgramado,
+  emailAtivo = false,
 }: OrcamentoFormProps) {
   const router = useRouter();
 
@@ -295,9 +302,14 @@ export function OrcamentoForm({
     },
   };
 
-  // A tela cria SÓ orçamento: não há escolha de tipo. O que já é proposta de contrato continua
-  // abrindo e salvando como proposta (nada é convertido em silêncio); a proposta será redefinida.
-  const tipo: TipoOrcamento = embutido ? "COMUM" : inicial?.tipo ?? "COMUM";
+  // Tipo de venda (22/12, como no Conta Azul): venda avulsa (o orçamento comum: cobra uma vez, à vista ou parcelado) ou
+  // venda recorrente (a proposta de contrato: aprovada, vira contrato e cobra todo mês). Só o rascunho é editável, então
+  // dá para trocar enquanto não sai; dentro da OS (gaveta) é sempre avulsa.
+  const [tipo, setTipo] = useState<TipoOrcamento>(embutido ? "COMUM" : inicial?.tipo ?? "COMUM");
+  // Venda avulsa: à vista (1) ou em N parcelas mensais na aprovação
+  const [parcelas, setParcelas] = useState<number>(inicial?.parcelas && inicial.parcelas > 1 ? inicial.parcelas : 1);
+  // Enviar ao cliente por e-mail logo depois de salvar (pede Orçamentos › editar, como o Compartilhar)
+  const [enviarAoSalvar, setEnviarAoSalvar] = useState(false);
   // RT/ART valem nos dois tipos; o orçamento novo nasce com o RT padrão da empresa
   const [proposta, setProposta] = useState<PropostaState>(
     inicial ? propostaInicialToState(inicial.proposta) : { ...PROPOSTA_VAZIA, responsavelTecnicoId: padroes?.responsavelTecnicoId ?? "" },
@@ -450,6 +462,9 @@ export function OrcamentoForm({
   // Leva B: disponível em estoque (módulo Estoque ligado) e custo/margem (só com "Orçamentos › Ver custo e margem").
   // O servidor decide o que vem (lib/orcamentos/estoque-margem-server): sem a permissão, o custo nem chega aqui.
   const { pode } = usePermissoes();
+  // Enviar ao salvar: a API do envio pede "Orçamentos › editar" e o e-mail da empresa ligado (sem ele, o envio abriria o
+  // e-mail do usuário, o que não combina com salvar e sair da tela: aí fica o Compartilhar). Dentro da OS não aparece
+  const podeEnviarAoSalvar = !embutido && emailAtivo && pode("orcamentos", "editar");
   const produtoIds = useMemo(() => [
     ...produtos.map((p) => p.catalogoId), ...pecasDerivadas.map((p) => p.catalogoId),
     ...servicos.flatMap((s) => (s.materiais ?? []).map((m) => m.produtoId)),
@@ -614,6 +629,7 @@ export function OrcamentoForm({
       nome: nome.trim() || null,
       prazoExecucao: prazoExecucao.trim() || null,
       formaPagamento: formaPagamento.trim() || null,
+      parcelas: tipo === "COMUM" && parcelas > 1 ? parcelas : null,
       garantiaServico: garantiaServico.trim() || null,
       garantiaPecas: garantiaPecas.trim() || null,
       naoIncluso: naoIncluso.trim() || null,
@@ -701,6 +717,17 @@ export function OrcamentoForm({
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: levadas }),
         }).catch(() => null);
       }
+      // "Enviar por e-mail ao salvar": o mesmo envio do Compartilhar (o servidor confere a permissão, marca Enviado e
+      // registra na linha do tempo). Falhar no envio não desfaz o salvar: o aviso diz o que houve na tela do orçamento
+      if (podeEnviarAoSalvar && enviarAoSalvar && saved?.id) {
+        try {
+          const { ok, dados } = await pedirEnvio(saved.id, "EMAIL");
+          const r = ok ? resultadoEmail(dados) : { tipo: "erro" as const, msg: dados.erro ?? "Não foi possível enviar o e-mail." };
+          guardarAvisoDoEnvio(saved.id, { tipo: r.tipo === "ok" ? "sucesso" : "erro", msg: ok ? r.msg : `Orçamento salvo, mas não enviado: ${r.msg}` });
+        } catch {
+          guardarAvisoDoEnvio(saved.id, { tipo: "erro", msg: "Orçamento salvo, mas não enviado: erro de conexão. Use Compartilhar." });
+        }
+      }
       if (embutido) { embutido.onSalvo(saved); return; }
       // replace: o formulário sai do histórico, e o X/Esc do orçamento salvo não volta para ele (CO-01)
       if (mode === "novo") abrirFichaCriada(`/orcamentos/${saved.id}`, { substituir: true });
@@ -771,6 +798,7 @@ export function OrcamentoForm({
 
       <div className="card-padded space-y-6">
         <FormSection title="Identificação">
+          {!embutido && <TipoDeVenda valor={tipo} onChange={setTipo} />}
           <FormGrid cols={2}>
             <FormField label="Nome do orçamento" dica="Gerado automaticamente a partir do tipo da OS, do equipamento, do cliente ou dos itens. Pode ser editado; apague o texto para voltar ao nome automático.">
               <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder={nomeAuto} data-nome-orcamento />
@@ -963,6 +991,12 @@ export function OrcamentoForm({
               <FormField label="Forma de pagamento">
                 <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={setFormaPagamento} />
               </FormField>
+              <FormField label="Condição de pagamento" name="parcelas" dica="Na aprovação, a cobrança sai à vista (uma conta) ou já dividida em parcelas mensais, cada uma com o seu número (ex.: 2/6) em Contas a receber.">
+                <Select value={String(parcelas)} onChange={(e) => setParcelas(Number(e.target.value))} data-parcelas-orcamento>
+                  <option value="1">À vista</option>
+                  {OPCOES_PARCELAS.map((n) => <option key={n} value={n}>{n} parcelas mensais</option>)}
+                </Select>
+              </FormField>
               <FormField label="Garantia dos serviços">
                 <Input value={garantiaServico} onChange={(e) => setGarantiaServico(e.target.value)} list="sugestoes-garantia-servico" maxLength={200} placeholder="Ex.: 90 dias" data-garantia-servico />
               </FormField>
@@ -1039,7 +1073,15 @@ export function OrcamentoForm({
         </div>
       </div>
 
-      <div className="flex justify-end gap-2 pb-4">
+      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 pb-4">
+        {!embutido && (
+          <label className={cn("mr-auto flex items-center gap-2 text-sm", podeEnviarAoSalvar ? "text-ink cursor-pointer" : "text-ink-muted cursor-not-allowed")}
+            title={podeEnviarAoSalvar ? undefined : motivoSemEnviarAoSalvar(emailAtivo, pode("orcamentos", "editar"))} data-enviar-ao-salvar-rotulo>
+            <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={podeEnviarAoSalvar && enviarAoSalvar}
+              disabled={!podeEnviarAoSalvar} onChange={(e) => setEnviarAoSalvar(e.target.checked)} data-enviar-ao-salvar />
+            Enviar ao cliente por e-mail ao salvar
+          </label>
+        )}
         <Button type="button" variant="secondary" onClick={() => (embutido ? embutido.onCancelar() : router.back())}>Cancelar</Button>
         <Button type="submit" loading={salvando}>
           {mode === "novo" ? "Criar orçamento" : "Salvar alterações"}
@@ -1047,5 +1089,45 @@ export function OrcamentoForm({
       </div>
     </form>
     </ErrosDoFormulario>
+  );
+}
+
+/** Venda avulsa: de 2 a 48 parcelas mensais (o mesmo limite do Faturar parcelado) */
+const OPCOES_PARCELAS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24, 36, 48];
+
+/** Por que "Enviar por e-mail ao salvar" está desligado (a dica no rótulo) */
+export function motivoSemEnviarAoSalvar(emailAtivo: boolean, podeEditar: boolean): string {
+  if (!podeEditar) return "Enviar pede a permissão Orçamentos › Editar.";
+  if (!emailAtivo) return "Ligue o e-mail da empresa em Configurações › E-mail para enviar pelo Frivo. Sem ele, use Compartilhar no orçamento salvo.";
+  return "";
+}
+
+/**
+ * Tipo de venda (22/12, como no Conta Azul): o mesmo formulário faz a venda avulsa (cobra uma vez, à vista ou parcelada)
+ * e a venda recorrente (aprovada, vira contrato e cobra todo mês pelo Faturar o mês ou pelo dia de geração do contrato).
+ */
+function TipoDeVenda({ valor, onChange }: { valor: TipoOrcamento; onChange: (t: TipoOrcamento) => void }) {
+  const opcoes: { tipo: TipoOrcamento; titulo: string; texto: string }[] = [
+    { tipo: "COMUM", titulo: "Venda avulsa", texto: "Cobra uma vez: à vista ou parcelada." },
+    { tipo: "PROPOSTA_CONTRATO", titulo: "Venda recorrente", texto: "Aprovada, vira contrato e cobra todo mês." },
+  ];
+  return (
+    <div role="radiogroup" aria-label="Tipo de venda" className="grid gap-2 sm:grid-cols-2" data-tipo-venda={valor}>
+      {opcoes.map((o) => {
+        const ativo = valor === o.tipo;
+        return (
+          <label key={o.tipo}
+            className={cn("flex items-start gap-3 rounded-lg border px-3 py-2.5 cursor-pointer transition-colors",
+              ativo ? "border-primary-300 bg-primary-50/60" : "border-surface-border bg-white hover:bg-surface-alt")}>
+            <input type="radio" name="tipo-venda" className="mt-0.5 h-4 w-4 accent-primary-600" checked={ativo}
+              onChange={() => onChange(o.tipo)} data-tipo-venda-opcao={o.tipo} />
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-ink">{o.titulo}</span>
+              <span className="block text-xs text-ink-muted">{o.texto}</span>
+            </span>
+          </label>
+        );
+      })}
+    </div>
   );
 }

@@ -4708,6 +4708,10 @@ model Orcamento {
   prazoExecucao           String?           @map("prazo_execucao")
   /// Forma de pagamento (à vista / parcelado / PIX / boleto…); sai no documento
   formaPagamento          String?           @map("forma_pagamento")
+  /// Venda avulsa (22/12, como no Conta Azul): em quantas parcelas mensais a cobrança sai na aprovação (2 a 48). Vazio =
+  /// à vista (uma conta só, como sempre). A venda recorrente (proposta de contrato) não usa: cobra pelo contrato.
+  /// SQL: prisma/sql/2027-06-29_orcamento_parcelas.sql
+  parcelas                Int?
   /// Garantias (texto curto: "90 dias", "Conforme fabricante"); saem nas Condições do documento
   garantiaServico         String?           @map("garantia_servico")
   garantiaPecas           String?           @map("garantia_pecas")

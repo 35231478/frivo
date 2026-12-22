@@ -1,0 +1,244 @@
+// @vitest-environment happy-dom
+/**
+ * VENDA AVULSA E RECORRENTE NO MESMO FORMULÁRIO (22/12, como no Conta Azul) — components/forms/orcamento-form, num DOM de
+ * verdade, com o fetch falso (nada sai da máquina):
+ *  - "Tipo de venda": avulsa (orçamento comum) ou recorrente (proposta de contrato, com os dados do contrato); vai no POST;
+ *  - venda avulsa: "Condição de pagamento" à vista ou em N parcelas; vai no POST (à vista = vazio); na recorrente não vai;
+ *  - "Enviar ao cliente por e-mail ao salvar": depois do POST, o MESMO envio do Compartilhar (POST .../enviar EMAIL);
+ *    desligado sem o e-mail da empresa ou sem "Orçamentos › Editar"; o salvar não depende do envio;
+ *  - dentro da OS (gaveta) não há escolha de tipo nem envio.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { permissoesTotais } from "@/lib/permissoes";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  usePathname: () => "/orcamentos/novo", useSearchParams: () => new URLSearchParams(),
+}));
+
+let root: Root;
+let caixa: HTMLDivElement;
+let respostas: Record<string, { status: number; corpo: unknown }>;
+const chamadas: { url: string; metodo: string; corpo: any }[] = [];
+const foiPara: string[] = [];
+
+const BASE = {
+  clientes: [{ id: "c1", nome: "Hospital Santa Clara Ltda", nomeFantasia: "Hospital Santa Clara", email: "compras@hospital.exemplo" }],
+  catalogoServicos: [{ id: "s1", nome: "Limpeza de split", descricao: null, unidade: "UN", valorPadrao: 500 }],
+  catalogoProdutos: [], tecnicos: [], termoTemplates: [],
+};
+
+beforeAll(async () => {
+  await Promise.all([import("@/components/forms/orcamento-form"), import("@/components/providers/permissoes-provider")]);
+}, 120_000);
+
+beforeEach(() => {
+  chamadas.length = 0; foiPara.length = 0;
+  sessionStorage.clear();
+  respostas = {
+    "GET /api/clientes/c1/tabela-preco": { status: 200, corpo: null },
+    "POST /api/orcamentos": { status: 201, corpo: { id: "o1" } },
+    "POST /api/orcamentos/o1/enviar": { status: 200, corpo: { emailEnviado: true, para: "compras@hospital.exemplo" } },
+  };
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+    const corpo = init.body ? JSON.parse(String(init.body)) : null;
+    const metodo = String(init.method ?? "GET");
+    chamadas.push({ url, metodo, corpo });
+    const chave = Object.keys(respostas).filter((k) => { const [m, u] = k.split(" "); return m === metodo && url.startsWith(u); }).sort((a, b) => b.length - a.length)[0];
+    const r = chave ? respostas[chave] : { status: 200, corpo: metodo === "GET" ? [] : {} };
+    return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
+  }));
+  vi.spyOn(window.location, "assign").mockImplementation((u: string | URL) => { foiPara.push(String(u)); });
+  vi.spyOn(window.location, "replace").mockImplementation((u: string | URL) => { foiPara.push(String(u)); });
+});
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
+
+async function montar(props: Record<string, unknown> = {}, permissoes = permissoesTotais()) {
+  const [{ OrcamentoForm }, { PermissoesProvider }] = await Promise.all([import("@/components/forms/orcamento-form"), import("@/components/providers/permissoes-provider")]);
+  caixa = document.createElement("div");
+  document.body.appendChild(caixa);
+  root = createRoot(caixa);
+  await act(async () => {
+    root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(OrcamentoForm as any, { mode: "novo", clienteIdInicial: "c1", ...BASE, ...props }) }));
+  });
+  await esperar();
+}
+const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 40)); });
+const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector(sel) as T | null;
+const $$ = <T extends Element = HTMLElement>(sel: string) => [...document.querySelectorAll(sel)] as T[];
+const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+async function digitar(el: Element | null | undefined, v: string) {
+  expect(el).toBeTruthy();
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v);
+    el!.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await esperar();
+}
+async function escolher(el: HTMLSelectElement | null, v: string) {
+  expect(el).toBeTruthy();
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(el, v);
+    el!.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await esperar();
+}
+async function adicionarServico() {
+  await digitar($("input[placeholder='Pesquisar serviço por nome ou código...']"), "Limpe");
+  await clicar($$("button").find((b) => b.textContent?.includes("Limpeza de split")));
+}
+const salvar = async () => { await act(async () => { $("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }); await esperar(); await esperar(); };
+const postOrcamento = () => chamadas.find((c) => c.metodo === "POST" && c.url === "/api/orcamentos")?.corpo;
+const envios = () => chamadas.filter((c) => c.metodo === "POST" && c.url.endsWith("/enviar"));
+
+describe("Tipo de venda", () => {
+  it("abre em Venda avulsa; Venda recorrente mostra os dados do contrato e vai como proposta; voltar esconde", async () => {
+    await montar();
+    expect($("[data-tipo-venda]")!.getAttribute("data-tipo-venda")).toBe("COMUM");
+    expect($$("[data-tipo-venda-opcao]").map((r) => r.closest("label")!.querySelector(".font-semibold")!.textContent)).toEqual(["Venda avulsa", "Venda recorrente"]);
+    expect($("[data-condicoes-comerciais]")).not.toBeNull();
+    expect(document.body.textContent).not.toContain("Dados do contrato proposto");
+
+    await clicar($("[data-tipo-venda-opcao=PROPOSTA_CONTRATO]"));
+    expect($("[data-tipo-venda]")!.getAttribute("data-tipo-venda")).toBe("PROPOSTA_CONTRATO");
+    expect(document.body.textContent).toContain("Dados do contrato proposto");
+    expect($("[data-condicoes-comerciais]")).toBeNull(); // a recorrente cobra pelo contrato: sem condição de pagamento avulsa
+    expect($("[data-parcelas-orcamento]")).toBeNull();
+
+    await clicar($("[data-tipo-venda-opcao=COMUM]"));
+    expect(document.body.textContent).not.toContain("Dados do contrato proposto");
+    expect($("[data-parcelas-orcamento]")).not.toBeNull();
+  });
+
+  it("venda recorrente salva como PROPOSTA_CONTRATO, com o valor mensal, e sem parcelas", async () => {
+    await montar();
+    await clicar($("[data-tipo-venda-opcao=PROPOSTA_CONTRATO]"));
+    await adicionarServico();
+    const mensal = $$<HTMLInputElement>("[data-campo-nome=valorMensal] input")[0];
+    await digitar(mensal, "1200");
+    await salvar();
+    const corpo = postOrcamento();
+    expect(corpo?.tipo).toBe("PROPOSTA_CONTRATO");
+    expect(corpo?.parcelas).toBeNull();
+    expect(Number(corpo?.valorMensal)).toBeGreaterThan(0);
+  });
+
+  it("dentro da OS (gaveta) não há escolha de tipo nem envio: sempre venda avulsa", async () => {
+    await montar({ embutido: { osId: "os1", onSalvo: vi.fn(), onCancelar: vi.fn() }, emailAtivo: true });
+    expect($("[data-tipo-venda]")).toBeNull();
+    expect($("[data-enviar-ao-salvar]")).toBeNull();
+    expect($("[data-parcelas-orcamento]")).not.toBeNull();
+  });
+});
+
+describe("Condição de pagamento da venda avulsa", () => {
+  it("à vista por padrão (vai vazio); 6 parcelas vai 6; opções de 2 a 48", async () => {
+    await montar();
+    const sel = $<HTMLSelectElement>("[data-parcelas-orcamento]")!;
+    expect(sel.value).toBe("1");
+    const valores = [...sel.options].map((o) => Number(o.value));
+    expect(valores[0]).toBe(1);
+    expect(Math.min(...valores.slice(1))).toBe(2);
+    expect(Math.max(...valores)).toBe(48);
+    await adicionarServico();
+    await salvar();
+    expect(postOrcamento()?.parcelas).toBeNull();
+    expect(postOrcamento()?.tipo).toBe("COMUM");
+  });
+
+  it("escolhida em 6x, o POST leva parcelas: 6", async () => {
+    await montar();
+    await escolher($<HTMLSelectElement>("[data-parcelas-orcamento]"), "6");
+    await adicionarServico();
+    await salvar();
+    expect(postOrcamento()?.parcelas).toBe(6);
+  });
+
+  it("na edição, a condição gravada volta escolhida", async () => {
+    await montar({ mode: "editar", inicial: {
+      id: "o9", nome: "Venda", clienteId: "c1", tipo: "COMUM", parcelas: 4, descontoServicos: 0, tipoDescontoServicos: "VALOR",
+      descontoProdutos: 0, tipoDescontoProdutos: "VALOR", issAliquota: 0, servicos: [], produtos: [], ordensServicoIds: [],
+    } });
+    expect($<HTMLSelectElement>("[data-parcelas-orcamento]")!.value).toBe("4");
+  });
+});
+
+describe("Enviar ao cliente por e-mail ao salvar", () => {
+  it("desligado por padrão: salvar não envia nada", async () => {
+    await montar({ emailAtivo: true });
+    const caixaEnvio = $<HTMLInputElement>("[data-enviar-ao-salvar]")!;
+    expect(caixaEnvio.disabled).toBe(false);
+    expect(caixaEnvio.checked).toBe(false);
+    await adicionarServico();
+    await salvar();
+    expect(postOrcamento()).toBeTruthy();
+    expect(envios()).toHaveLength(0);
+    expect(foiPara).toEqual(["/orcamentos/o1"]);
+  });
+
+  it("marcado: salva, depois envia pelo canal EMAIL do orçamento criado, e guarda o aviso para a tela do orçamento", async () => {
+    await montar({ emailAtivo: true });
+    await clicar($("[data-enviar-ao-salvar]"));
+    await adicionarServico();
+    await salvar();
+    const ordem = chamadas.filter((c) => c.metodo === "POST").map((c) => c.url);
+    expect(ordem.indexOf("/api/orcamentos")).toBeLessThan(ordem.indexOf("/api/orcamentos/o1/enviar"));
+    expect(envios().map((c) => c.corpo)).toEqual([{ canal: "EMAIL" }]);
+    expect(JSON.parse(sessionStorage.getItem("frivo:orcamento-enviado:o1")!)).toEqual({ tipo: "sucesso", msg: "E-mail enviado para compras@hospital.exemplo." });
+    expect(foiPara).toEqual(["/orcamentos/o1"]);
+  });
+
+  it("o envio falhou: o orçamento fica salvo e abre do mesmo jeito; o aviso diz que não foi enviado", async () => {
+    respostas["POST /api/orcamentos/o1/enviar"] = { status: 400, corpo: { erro: "Cliente sem e-mail cadastrado." } };
+    await montar({ emailAtivo: true });
+    await clicar($("[data-enviar-ao-salvar]"));
+    await adicionarServico();
+    await salvar();
+    expect(foiPara).toEqual(["/orcamentos/o1"]);
+    const aviso = JSON.parse(sessionStorage.getItem("frivo:orcamento-enviado:o1")!);
+    expect(aviso.tipo).toBe("erro");
+    expect(aviso.msg).toContain("Orçamento salvo, mas não enviado");
+  });
+
+  it("salvar com erro não envia", async () => {
+    respostas["POST /api/orcamentos"] = { status: 400, corpo: { erro: "Algo errado." } };
+    await montar({ emailAtivo: true });
+    await clicar($("[data-enviar-ao-salvar]"));
+    await adicionarServico();
+    await salvar();
+    expect(envios()).toHaveLength(0);
+    expect(foiPara).toEqual([]);
+  });
+
+  it("sem o e-mail da empresa: desligado, com o motivo; sem Orçamentos › Editar: desligado, com o motivo", async () => {
+    await montar({ emailAtivo: false });
+    let caixaEnvio = $<HTMLInputElement>("[data-enviar-ao-salvar]")!;
+    expect(caixaEnvio.disabled).toBe(true);
+    expect($("[data-enviar-ao-salvar-rotulo]")!.getAttribute("title")).toContain("Configurações › E-mail");
+    act(() => root.unmount()); caixa.remove();
+
+    const semEditar = permissoesTotais();
+    (semEditar as any).orcamentos = { ...(semEditar as any).orcamentos, editar: false };
+    await montar({ emailAtivo: true }, semEditar);
+    caixaEnvio = $<HTMLInputElement>("[data-enviar-ao-salvar]")!;
+    expect(caixaEnvio.disabled).toBe(true);
+    expect($("[data-enviar-ao-salvar-rotulo]")!.getAttribute("title")).toContain("Orçamentos › Editar");
+  });
+});
+
+describe("AvisoDepoisDeSalvar", () => {
+  it("mostra o aviso guardado uma vez e apaga", async () => {
+    const { AvisoDepoisDeSalvar, guardarAvisoDoEnvio } = await import("@/components/orcamento/aviso-depois-de-salvar");
+    const avisos = await import("@/components/ui/avisos");
+    const toast = vi.spyOn(avisos, "toast");
+    guardarAvisoDoEnvio("o7", { tipo: "sucesso", msg: "E-mail enviado para x@y.exemplo." });
+    caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+    await act(async () => { root.render(createElement(AvisoDepoisDeSalvar, { orcamentoId: "o7" })); });
+    expect(sessionStorage.getItem("frivo:orcamento-enviado:o7")).toBeNull();
+    expect(toast).toHaveBeenCalledWith("E-mail enviado para x@y.exemplo.", "sucesso");
+  });
+});

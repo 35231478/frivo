@@ -713,6 +713,8 @@ export const orcamentoSchema = z.object({
   tipo: z.nativeEnum(TipoOrcamento).default(TipoOrcamento.COMUM),
   prazoExecucao: z.string().trim().max(200, "Prazo de execução muito longo").optional().nullable(),
   formaPagamento: z.string().trim().max(200, "Forma de pagamento muito longa").optional().nullable(),
+  /** Venda avulsa: em quantas parcelas mensais a cobrança sai na aprovação (2 a 48); vazio ou 1 = à vista. Não veio = mantém */
+  parcelas: z.preprocess((v) => (v === "" || v === 1 || v === "1" ? null : v), z.coerce.number().int("Parcelas: número inteiro").min(2, "De 2 a 48 parcelas").max(48, "De 2 a 48 parcelas").nullable()).optional(),
   // Proposta corporativa: ausente (undefined) = padrão de Configurações no novo / mantém na edição
   garantiaServico: z.string().trim().max(200, "Garantia dos serviços muito longa").optional().nullable(),
   garantiaPecas: z.string().trim().max(200, "Garantia das peças muito longa").optional().nullable(),

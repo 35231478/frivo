@@ -105,14 +105,15 @@ async function enviar() {
   return envio!.corpo;
 }
 
-describe("a tela não escolhe tipo de documento", () => {
-  it("o bloco e o estado da escolha saíram da fonte", () => {
+describe("a tela não escolhe tipo de documento (o Tipo de venda é outra coisa: venda-avulsa-recorrente-ui)", () => {
+  it("o bloco antigo saiu da fonte; a escolha agora é o Tipo de venda (22/12: avulsa × recorrente)", () => {
     expect(src).not.toContain("Tipo de documento");
     expect(src).not.toContain("tiposPermitidos");
-    expect(src).not.toContain("setTipo");
     expect(src).not.toContain("LABELS_TIPO_ORCAMENTO");
-    // o tipo passa a vir do registro: novo é COMUM, proposta gravada continua proposta
-    expect(src).toMatch(/const tipo: TipoOrcamento = embutido \? "COMUM" : inicial\?\.tipo \?\? "COMUM";/);
+    // 22/12 (pedido do dono): venda avulsa e venda recorrente no MESMO formulário; o tipo nasce do registro
+    // (novo = COMUM, proposta gravada continua proposta) e dentro da OS é sempre COMUM
+    expect(src).toMatch(/useState<TipoOrcamento>\(embutido \? "COMUM" : inicial\?\.tipo \?\? "COMUM"\)/);
+    expect(src).toContain('aria-label="Tipo de venda"');
   });
 
   it("no Comercial: nenhum cartão de escolha na tela", async () => {
