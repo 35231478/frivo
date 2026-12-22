@@ -20,10 +20,12 @@ import { TelaBancoInter } from "./banco-inter";
 import { TelaCobrancas } from "./cobrancas";
 import { TelaFaturarMes } from "./faturar-mes";
 import { TelaDadosFiscais } from "./dados-fiscais";
+import { TelaNfeProduto } from "./nfe-produto";
 import { TelaReguaCobranca } from "./regua-cobranca";
 import { TelaEmpresa } from "./empresa";
 import { TelaUsuarios } from "./usuarios";
 import { TelaPerfis } from "./perfis";
+import { TelaContador } from "./contador";
 import { TelaCargos } from "./cargos";
 import { TelaMotivosPausa } from "./motivos-pausa";
 import { TelaClassificacoes, TelaMarcadores } from "./marcadores";
@@ -72,6 +74,7 @@ const TELAS: Record<string, () => ReactNode> = {
   cobrancas: () => <TelaCobrancas />,
   "faturar-mes": () => <TelaFaturarMes />,
   "dados-fiscais": () => <TelaDadosFiscais />,
+  "nfe-produto": () => <TelaNfeProduto />,
   "regua-cobranca": () => <TelaReguaCobranca />,
   empresa: () => <TelaEmpresa parte="empresa" />,
   preferencias: () => <TelaEmpresa parte="preferencias" />,
@@ -80,6 +83,7 @@ const TELAS: Record<string, () => ReactNode> = {
   "frivo-ia": () => <TelaFrivoIa />,
   usuarios: () => <TelaUsuarios />,
   perfis: () => <TelaPerfis />,
+  contador: () => <TelaContador />,
   cargos: () => <TelaCargos />,
   "app-colaborador": () => <TelaAppColaborador />,
   "motivos-pausa": () => <TelaMotivosPausa />,

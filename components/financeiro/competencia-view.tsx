@@ -21,6 +21,7 @@ import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { Modal } from "@/components/ui/modal";
 import { ResumoLancamento } from "@/components/financeiro/resumo-lancamento";
 import { MenuNovoLancamento } from "@/components/financeiro/menu-novo-lancamento";
@@ -67,10 +68,12 @@ export function CompetenciaView(p: CompetenciaViewProps) {
 function CompetenciaTela(p: CompetenciaViewProps) {
   const { linhas, totais, periodo, filtros, categorias, centros, total, pagina, porPagina } = p;
   const router = useRouter();
+  // O perfil somente leitura (Contador) consulta: sem Importar, Editar e Excluir (a seleção fica: ela soma)
+  const { somenteLeitura } = usePermissoes();
   const { busca, setBusca, navegar, pendente } = useListagemUrl({ chave: "competencia", qAtual: filtros.q });
   const [transferencia, setTransferencia] = useState<string | null>(null);
   const novaTransferencia = useCallback(() => setTransferencia("nova"), []);
-  const { selecionados, limpar } = useSelecaoLinhas();
+  const { selecionados, limpar , ativa: comSelecao } = useSelecaoLinhas();
   const marcadas = useMemo(() => linhas.filter((l) => selecionados.has(l.id)), [linhas, selecionados]);
   const [exclusao, setExclusao] = useState<ItemExclusao[] | null>(null);
   const faixa = periodo.dias?.de && periodo.dias?.ate ? `${formatarData(periodo.dias.de)} a ${formatarData(periodo.dias.ate)}` : periodo.rotulo;
@@ -107,7 +110,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
 
   const Acoes = ({ l }: { l: LinhaCompetenciaTela }) => {
     const item = itemExclusao(l);
-    if (!item) return null;
+    if (!item || somenteLeitura) return null;
     return (
       <MenuAcoes rotulo="Ações do lançamento" largura="min-w-56">
         {(fechar) => (
@@ -159,7 +162,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
             )}
           </MenuAcoes>
           {/* Importar ▾ entre Relatórios e Exportar, como na Visão de competência do Conta Azul: o mesmo do Extrato */}
-          {p.podeReceber && (
+          {p.podeReceber && !somenteLeitura && (
             <MenuAcoes rotulo="Importar" largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
               gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-4 h-4" /></>}>
               {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("competencia")}>Por planilha manualmente</ItemMenu>}
@@ -213,7 +216,8 @@ function CompetenciaTela(p: CompetenciaViewProps) {
             atributos={{ "data-tabela-competencia": true }}
             ordenacao={{ ativa: p.ordem, dir: p.dir, onOrdenar: ordenar }}
             colunas={[
-              { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" },
+              // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
+              ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
               { id: "competencia", titulo: "Competência", largura: 104, obrigatoria: true, ordenar: "competencia" },
               { id: "origem", titulo: "Origem do lançamento", largura: 160, ordenar: "origem" },
               { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true },
@@ -303,11 +307,13 @@ function CompetenciaTela(p: CompetenciaViewProps) {
             </span>
             <div className="flex flex-wrap items-center gap-2 ml-auto">
               <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink px-2 py-1.5" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>
-              <button type="button" onClick={() => setExclusao(marcadas.map(itemExclusao).filter((i): i is ItemExclusao => !!i))}
-                disabled={!marcadas.some((l) => itemExclusao(l))}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-atrasado border border-atrasado/30 hover:bg-atrasado-claro disabled:opacity-50" data-excluir-selecionados>
-                <Trash2 className="w-4 h-4" /> Excluir lançamento(s)
-              </button>
+              {!somenteLeitura && (
+                <button type="button" onClick={() => setExclusao(marcadas.map(itemExclusao).filter((i): i is ItemExclusao => !!i))}
+                  disabled={!marcadas.some((l) => itemExclusao(l))}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-atrasado border border-atrasado/30 hover:bg-atrasado-claro disabled:opacity-50" data-excluir-selecionados>
+                  <Trash2 className="w-4 h-4" /> Excluir lançamento(s)
+                </button>
+              )}
             </div>
           </div>
         </div>

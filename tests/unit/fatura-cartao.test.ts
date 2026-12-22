@@ -1,0 +1,134 @@
+/**
+ * Cobrança C6 — a fatura do cartão: as regras puras (lib/financeiro/fatura-cartao).
+ *  - o ciclo de cada fatura (fechamento antes ou depois do vencimento no mês, mês curto, virada de ano);
+ *  - em que fatura cai cada dia (o dia do fechamento já é da próxima) e qual fatura um pagamento paga;
+ *  - a montagem: débitos somam, créditos descontam, pagamentos abatem; a situação em cada momento;
+ *  - as faturas sem lançamento entre duas com lançamento também aparecem; o limite corta as mais antigas.
+ */
+import { describe, expect, it } from "vitest";
+import {
+  cartaoComDias, cicloDaFatura, diaNoMes, faturaDoDia, faturaPagaNoDia, faturasDoCartao, rotuloMesFatura, situacaoDaFatura, somarMeses,
+  type MovimentoCartao,
+} from "@/lib/financeiro/fatura-cartao";
+
+const D5_V12 = { diaFechamento: 5, diaVencimento: 12 };
+const D25_V5 = { diaFechamento: 25, diaVencimento: 5 };
+
+const mov = (id: string, dia: string, valor: number, o: Partial<MovimentoCartao> = {}): MovimentoCartao => ({
+  id, origem: "PAGAMENTO", tipo: "SAIDA", dia, valor, descricao: `Compra ${id}`, nome: "Posto Sol", numero: id.toUpperCase(), href: `/x/${id}`,
+  categoriaId: null, parcela: null, ...o,
+});
+
+describe("as datas da fatura", () => {
+  it("meses e dias: soma de meses com virada de ano; o dia 31 vira o último dia do mês", () => {
+    expect(somarMeses("2027-01", -1)).toBe("2026-12");
+    expect(somarMeses("2026-12", 2)).toBe("2027-02");
+    expect(diaNoMes("2027-02", 31)).toBe("2027-02-28");
+    expect(diaNoMes("2028-02", 30)).toBe("2028-02-29");
+    expect(diaNoMes("2027-04", 31)).toBe("2027-04-30");
+    expect(rotuloMesFatura("2027-02")).toBe("fev/2027");
+  });
+
+  it("os dias do cartão: os dois de 1 a 31", () => {
+    expect(cartaoComDias(D5_V12)).toBe(true);
+    expect(cartaoComDias({ diaFechamento: null, diaVencimento: 10 })).toBe(false);
+    expect(cartaoComDias({ diaFechamento: 0, diaVencimento: 10 })).toBe(false);
+    expect(cartaoComDias({ diaFechamento: 5, diaVencimento: 32 })).toBe(false);
+  });
+
+  it("fecha no dia 5 e vence no 12: a fatura de fevereiro fecha em 05/02 e pega de 05/01 a 04/02", () => {
+    expect(cicloDaFatura("2027-02", D5_V12)).toEqual({ mes: "2027-02", inicio: "2027-01-05", fim: "2027-02-04", fechamento: "2027-02-05", vencimento: "2027-02-12" });
+    expect(faturaDoDia("2027-01-05", D5_V12)).toBe("2027-02");
+    expect(faturaDoDia("2027-02-04", D5_V12)).toBe("2027-02");
+    // O dia do fechamento já é da próxima
+    expect(faturaDoDia("2027-02-05", D5_V12)).toBe("2027-03");
+    expect(faturaDoDia("2026-12-31", D5_V12)).toBe("2027-01");
+  });
+
+  it("fecha no dia 25 e vence no 5: a fatura de fevereiro fecha em 25/01 (vence no mês seguinte ao fechamento)", () => {
+    expect(cicloDaFatura("2027-02", D25_V5)).toEqual({ mes: "2027-02", inicio: "2026-12-25", fim: "2027-01-24", fechamento: "2027-01-25", vencimento: "2027-02-05" });
+    expect(faturaDoDia("2027-01-24", D25_V5)).toBe("2027-02");
+    expect(faturaDoDia("2027-01-25", D25_V5)).toBe("2027-03");
+    expect(faturaDoDia("2026-12-25", D25_V5)).toBe("2027-02");
+  });
+
+  it("fecha no dia 31: em fevereiro fecha no último dia, e o ciclo não perde nem repete dia", () => {
+    const d = { diaFechamento: 31, diaVencimento: 10 };
+    expect(cicloDaFatura("2027-03", d)).toMatchObject({ inicio: "2027-01-31", fim: "2027-02-27", fechamento: "2027-02-28" });
+    expect(cicloDaFatura("2027-04", d)).toMatchObject({ inicio: "2027-02-28", fim: "2027-03-30", fechamento: "2027-03-31" });
+    expect(faturaDoDia("2027-02-27", d)).toBe("2027-03");
+    expect(faturaDoDia("2027-02-28", d)).toBe("2027-04");
+    // Cada dia de um ano cai na fatura cujo ciclo o contém
+    for (let t = Date.parse("2027-01-01T00:00:00Z"); t < Date.parse("2028-01-01T00:00:00Z"); t += 86_400_000) {
+      const dia = new Date(t).toISOString().slice(0, 10);
+      for (const dd of [D5_V12, D25_V5, d]) {
+        const c = cicloDaFatura(faturaDoDia(dia, dd), dd);
+        expect(dia >= c.inicio && dia <= c.fim, `${dia} ${JSON.stringify(dd)}`).toBe(true);
+      }
+    }
+  });
+
+  it("o pagamento paga a fatura que fechou por último até o dia dele", () => {
+    expect(faturaPagaNoDia("2027-02-10", D5_V12)).toBe("2027-02"); // fechou 05/02, vence 12/02
+    expect(faturaPagaNoDia("2027-02-05", D5_V12)).toBe("2027-02");
+    expect(faturaPagaNoDia("2027-02-04", D5_V12)).toBe("2027-01"); // antes de fechar: paga a anterior
+    expect(faturaPagaNoDia("2027-02-03", D25_V5)).toBe("2027-02"); // fechou 25/01, vence 05/02
+  });
+});
+
+describe("a situação da fatura", () => {
+  const f = { total: 100, pago: 0, fechamento: "2027-02-05", vencimento: "2027-02-12" };
+  it("aberta antes do fechamento; fechada até o vencimento; vencida depois; paga em parte; paga; sem lançamentos", () => {
+    expect(situacaoDaFatura(f, "2027-02-04")).toBe("ABERTA");
+    expect(situacaoDaFatura(f, "2027-02-05")).toBe("FECHADA");
+    expect(situacaoDaFatura(f, "2027-02-12")).toBe("FECHADA");
+    expect(situacaoDaFatura(f, "2027-02-13")).toBe("VENCIDA");
+    expect(situacaoDaFatura({ ...f, pago: 40 }, "2027-02-20")).toBe("PAGA_PARCIAL");
+    expect(situacaoDaFatura({ ...f, pago: 100 }, "2027-02-20")).toBe("PAGA");
+    expect(situacaoDaFatura({ ...f, total: 0 }, "2027-02-20")).toBe("SEM_LANCAMENTOS");
+  });
+});
+
+describe("as faturas do cartão", () => {
+  const movimentos: MovimentoCartao[] = [
+    mov("a", "2026-12-20", 100.1),
+    mov("b", "2027-01-04", 200.2),
+    mov("c", "2027-01-05", 50),
+    // Estorno da compra no cartão (entrou no cartão): desconta
+    mov("e", "2027-01-10", 20, { origem: "RECEBIMENTO", tipo: "ENTRADA" }),
+    // Transferência que saiu do cartão (saque): soma
+    mov("s", "2027-01-11", 30, { origem: "TRANSFERENCIA", tipo: "SAIDA", numero: "", href: "" }),
+    // O pagamento da fatura de janeiro (transferência que entrou no cartão)
+    mov("p", "2027-01-10", 300.3, { origem: "TRANSFERENCIA", tipo: "ENTRADA", descricao: "Pagamento da fatura", nome: "Inter PJ", numero: "", href: "" }),
+  ];
+
+  it("débitos somam, créditos descontam, pagamentos abatem; da mais nova para a mais antiga, até a aberta de hoje", () => {
+    const fs = faturasDoCartao(movimentos, D5_V12, "2027-01-20");
+    expect(fs.map((f) => f.mes)).toEqual(["2027-02", "2027-01"]);
+    const [fev, jan] = fs;
+    expect(jan).toMatchObject({ total: 300.3, pago: 300.3, aPagar: 0, situacao: "PAGA", fechamento: "2027-01-05", vencimento: "2027-01-12" });
+    expect(jan.lancamentos.map((l) => l.id)).toEqual(["a", "b"]);
+    expect(jan.pagamentos.map((p) => p.id)).toEqual(["p"]);
+    expect(fev).toMatchObject({ total: 60, pago: 0, aPagar: 60, situacao: "ABERTA" });
+    expect(fev.lancamentos.map((l) => [l.id, l.sinal])).toEqual([["c", 1], ["e", -1], ["s", 1]]);
+  });
+
+  it("pago a menos: paga em parte; o que falta é o total menos o pago; pago a mais não fica negativo", () => {
+    const parcial = faturasDoCartao([mov("a", "2027-01-02", 100), mov("p", "2027-01-08", 40, { origem: "TRANSFERENCIA", tipo: "ENTRADA" })], D5_V12, "2027-01-20");
+    expect(parcial.find((f) => f.mes === "2027-01")).toMatchObject({ total: 100, pago: 40, aPagar: 60, situacao: "PAGA_PARCIAL" });
+    const amais = faturasDoCartao([mov("a", "2027-01-02", 100), mov("p", "2027-01-08", 150, { origem: "TRANSFERENCIA", tipo: "ENTRADA" })], D5_V12, "2027-01-20");
+    expect(amais.find((f) => f.mes === "2027-01")).toMatchObject({ aPagar: 0, situacao: "PAGA" });
+  });
+
+  it("sem pagamento depois do vencimento: vencida; as faturas do meio sem lançamento aparecem; o limite corta as antigas", () => {
+    const fs = faturasDoCartao([mov("a", "2026-10-01", 10), mov("b", "2027-01-02", 20)], D5_V12, "2027-01-20");
+    expect(fs.map((f) => [f.mes, f.situacao])).toEqual([
+      ["2027-02", "ABERTA"], ["2027-01", "VENCIDA"], ["2026-12", "SEM_LANCAMENTOS"], ["2026-11", "SEM_LANCAMENTOS"], ["2026-10", "VENCIDA"],
+    ]);
+    expect(faturasDoCartao([mov("a", "2026-10-01", 10)], D5_V12, "2027-01-20", 2).map((f) => f.mes)).toEqual(["2027-02", "2027-01"]);
+  });
+
+  it("sem movimento: só a fatura aberta de hoje, sem lançamentos", () => {
+    expect(faturasDoCartao([], D5_V12, "2027-01-20")).toMatchObject([{ mes: "2027-02", total: 0, situacao: "ABERTA", lancamentos: [] }]);
+  });
+});

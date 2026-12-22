@@ -20,6 +20,10 @@ declare module "next-auth" {
       acessoMudou?: boolean;
       /** Senha definida por outra pessoa: só a tela de troca abre até trocar (lib/acesso/troca-obrigatoria) */
       trocarSenha?: boolean;
+      /** O perfil exige o 2FA e a pessoa não ligou: só a tela de ativação abre (lib/acesso/dois-fatores-obrigatorio) */
+      ativarDoisFatores?: boolean;
+      /** Perfil somente leitura (o Contador): nada grava (lib/acesso/somente-leitura) */
+      somenteLeitura?: boolean;
     };
   }
 
@@ -42,6 +46,10 @@ declare module "next-auth" {
     sessaoAtiva?: string | null;
     /** Senha definida por outra pessoa e ainda não trocada (usuarios.trocar_senha) */
     trocarSenha?: boolean;
+    /** O perfil exige o 2FA e a pessoa ainda não ligou */
+    ativarDoisFatores?: boolean;
+    /** Perfil somente leitura (o Contador) */
+    somenteLeitura?: boolean;
   }
 }
 
@@ -64,6 +72,10 @@ declare module "next-auth/jwt" {
     sa?: string | null;
     /** Troca de senha pendente (lib/acesso/troca-obrigatoria) */
     trocarSenha?: boolean;
+    /** 2FA exigido pelo perfil e ainda não ligado (lib/acesso/dois-fatores-obrigatorio) */
+    ativarDoisFatores?: boolean;
+    /** Perfil somente leitura (o Contador): o middleware recusa as gravações (lib/acesso/somente-leitura) */
+    somenteLeitura?: boolean;
     /** Só no PORTAL do cliente: o papel e os locais do contato (lib/portal/escopo-local) */
     papel?: "ADMINISTRADOR" | "LOCAL" | null;
     locais?: string[];

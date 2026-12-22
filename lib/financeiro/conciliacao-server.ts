@@ -86,7 +86,7 @@ export async function importarExtrato(p: { empresaId: string; contaId: string; u
   if (p.bytes.byteLength > MAX_BYTES_OFX) return falha(400, MSG_OFX.grande);
   const leitura = lerOfx(textoDoOfx(p.bytes));
   if (!leitura.ok) return falha(400, leitura.erro);
-  const { linhas, inicio, fim } = leitura.extrato;
+  const { linhas, inicio, fim, saldo } = leitura.extrato;
   if (!linhas.length) return falha(400, MSG_OFX.vazio);
   const de = inicio ?? linhas[0].data, ate = fim ?? linhas[linhas.length - 1].data;
   const r = await db.$transaction(async (tx) => {
@@ -94,6 +94,8 @@ export async function importarExtrato(p: { empresaId: string; contaId: string; u
       data: {
         empresaId: p.empresaId, contaBancariaId: conta.id, arquivoNome: p.arquivoNome.slice(0, 200) || "extrato.ofx", formato: "OFX",
         periodoInicio: diaGravado(de), periodoFim: diaGravado(ate), criadoPorId: p.usuarioId,
+        // PR4: o saldo que o banco informa no arquivo (a âncora do saldo do banco por dia)
+        saldoBanco: saldo?.valor ?? null, saldoBancoEm: saldo ? diaGravado(saldo.dia) : null,
       },
       select: { id: true },
     });
@@ -150,6 +152,9 @@ const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nome
  * valor numa das quantias pedidas (em centavos, sem sinal; vazio = qualquer). A conta em aberto entra também quando
  * não tem conta gravada (quem concilia escolhe a conta, a do banco).
  */
+/** A conta a receber com boleto que ainda vale no banco (só lê o status; o boleto não muda aqui) */
+const boletoValendo = (c: { id: string; boletoStatus: string | null }) => (c.boletoStatus === "EMITIDO" ? c.id : null);
+
 export async function candidatosDaConta(empresaId: string, contaId: string, de: string, ate: string, quantias: number[] = [], db: Db = prisma): Promise<CandidatoFrivo[]> {
   const faixa = { gte: diaGravado(somarDias(de, -1)), lt: diaGravado(somarDias(ate, 2)) };
   const serve = (valor: number) => !quantias.length || quantias.includes(cent(valor));
@@ -162,7 +167,7 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
       },
       select: {
         id: true, valor: true, jurosMulta: true, desconto: true, tarifa: true, data: true,
-        contaReceber: { select: { id: true, numero: true, descricao: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
+        contaReceber: { select: { id: true, numero: true, descricao: true, boletoStatus: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
       },
     }),
     db.pagamentoContaPagar.findMany({
@@ -185,7 +190,7 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
         empresaId, excluidaEm: null, status: { in: [...STATUS_RECEBER_ABERTA] }, dataVencimento: faixa,
         OR: [{ contaBancariaId: contaId }, { contaBancariaId: null }],
       },
-      select: { id: true, numero: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, contaBancariaId: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+      select: { id: true, numero: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, contaBancariaId: true, boletoStatus: true, cliente: { select: { nome: true, nomeFantasia: true } } },
     }),
     db.contaPagar.findMany({
       where: {
@@ -200,7 +205,7 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
     const valor = reais(cent(dinheiroDoRecebimento(r)));
     if (!noDia(r.data) || !serve(valor)) continue;
     const c = r.contaReceber;
-    lista.push({ chave: `r:${r.id}`, origem: "RECEBIMENTO", tipo: "ENTRADA", dia: chaveDiaCivil(r.data), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: contaId });
+    lista.push({ chave: `r:${r.id}`, origem: "RECEBIMENTO", tipo: "ENTRADA", dia: chaveDiaCivil(r.data), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: contaId, boletoEmitidoContaId: boletoValendo(c) });
   }
   for (const p of pagamentos) {
     const valor = reais(cent(p.valor));
@@ -220,7 +225,7 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
   for (const c of receber) {
     const valor = reais(Math.max(0, cent(c.valor) - cent(c.valorRecebido)));
     if (!c.dataVencimento || !noDia(c.dataVencimento) || !valor || !serve(valor)) continue;
-    lista.push({ chave: `cr:${c.id}`, origem: "RECEBER_ABERTA", tipo: "ENTRADA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: c.contaBancariaId });
+    lista.push({ chave: `cr:${c.id}`, origem: "RECEBER_ABERTA", tipo: "ENTRADA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: c.contaBancariaId, boletoEmitidoContaId: boletoValendo(c) });
   }
   for (const c of pagar) {
     const valor = reais(cent(c.saldoRestante));

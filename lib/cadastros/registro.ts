@@ -12,6 +12,12 @@ import type { OpcaoCodigo } from "@/lib/nfse/busca-codigo";
 import { erroAliquota, formatarCnae, normalizarCnae, normalizarLc116, TRIBUTACOES_ISS } from "@/lib/nfse/servico";
 import { ehClassTribNfse, ehIndOpNfse, rotuloClassTrib, rotuloIndOp } from "@/lib/nfse/classificacao-ibscbs";
 import { CCLASSTRIB_NFSE, INDICADORES_OPERACAO } from "@/lib/nfse/tabelas-ibscbs";
+import {
+  CSOSNS, CODIGOS_CSOSN, CODIGOS_CST_PIS_COFINS, CSTS_PIS_COFINS, DESTINATARIOS, OPCOES_ORIGEM, ROTULO_DESTINATARIO, ROTULO_TIPO_NATUREZA, TIPOS_NATUREZA,
+  cfopSaidaValido, formatarCest, formatarNcm, normalizarCest, normalizarGtin, normalizarNcm, normalizarNcmRegra, normalizarUnidadeTributavel,
+} from "@/lib/nfe/fiscal-produto";
+import { MENSAGEM_NUMERO, MENSAGEM_SERIE, NUMERO_NFE_MAXIMO, SERIE_MAXIMA, SERIE_MINIMA } from "@/lib/nfe/serie-nfe";
+import { ORIGEM_MERCADORIA } from "@/lib/compras/rotulos";
 import { padronizarNome, type TipoTexto } from "@/lib/texto/normalizar";
 import { CATEGORIAS } from "@/lib/colaborador/documentos";
 import { TIPOS, TIPOS_DOCUMENTO } from "@/lib/documentos/modelos";
@@ -68,11 +74,16 @@ export const ENTIDADES_CADASTRO = [
   "modelos-documento",
   // OS igual ao Field (parte 12): os marcadores da OS e as classificações da atividade, que nasciam só na OS
   "os-marcadores", "classificacoes-atividade",
+  // NF-e de produto (PR1): naturezas de operação e regras fiscais de saída
+  "naturezas-operacao", "regras-fiscais",
+  // NF-e de produto (PR2): a série e o próximo número da NF-e
+  "series-nfe",
 ] as const;
 export type EntidadeCadastro = (typeof ENTIDADES_CADASTRO)[number];
 export type ModeloCadastro = "produto" | "servico" | "cargo" | "categoriaFinanceira" | "perfilAcesso" | "modeloEncargos" | "usuario"
   | "tipoEquipamentoCustom" | "tabelaPreco" | "termoReferenciaTemplate" | "prazoTemplate" | "fornecedor" | "centroCusto" | "contaBancaria" | "categoriaProduto" | "kitMaterial"
-  | "tipoOs" | "tipoProblema" | "documentoModelo" | "motivoPausa" | "motivoUrgencia" | "osMarcador" | "classificacaoAtividade";
+  | "tipoOs" | "tipoProblema" | "documentoModelo" | "motivoPausa" | "motivoUrgencia" | "osMarcador" | "classificacaoAtividade"
+  | "naturezaOperacao" | "regraFiscalProduto" | "nfeSerie";
 export type AcaoCadastro = "listar" | "criar" | "editar" | "inativar" | "reativar";
 
 /** Basta UMA das permissões. `null` = qualquer usuário logado (catálogo lido nos seletores de outras telas). */
@@ -366,6 +377,30 @@ export const CAMPOS_RETENCAO_SERVICO: CampoCadastro[] = RETENCOES_FEDERAIS_SERVI
   { key: r.aliquota, label: `Alíquota ${r.rotulo} (%)`, tipo: "numero" as const, placeholder: `Ex: ${r.exemplo}`, grupo: GRUPO_NFSE, permissao: FISCAL },
 ]);
 
+/* ───────── Dados fiscais do produto (NF-e) ───────── */
+export const GRUPO_NFE = "Dados fiscais (NF-e)";
+const ncmProduto = normalizado(normalizarNcm);
+const cestProduto = normalizado(normalizarCest);
+const gtinProduto = normalizado(normalizarGtin);
+const unidadeTributavel = normalizado(normalizarUnidadeTributavel);
+const origemMercadoria = opcaoDe(Object.keys(ORIGEM_MERCADORIA), "Origem da mercadoria inválida: de 0 a 8.");
+/**
+ * NF-e de produto (PR1): os dados fiscais do produto, que já vinham da nota de compra, ficam editáveis. Alterar exige
+ * Financeiro › Fiscal (tela e servidor), como os dados da NFS-e no serviço.
+ */
+export const CAMPOS_NFE_PRODUTO: CampoCadastro[] = [
+  { key: "ncm", label: "NCM", placeholder: "Ex.: 8415.10.11", grupo: GRUPO_NFE, permissao: FISCAL, formatar: formatarNcm,
+    ajuda: "8 dígitos. Escolhe a regra fiscal da NF-e de saída." },
+  { key: "cest", label: "CEST", placeholder: "Ex.: 21.064.00", grupo: GRUPO_NFE, permissao: FISCAL, formatar: formatarCest,
+    ajuda: "Só para mercadoria com substituição tributária." },
+  { key: "origemMercadoria", label: "Origem da mercadoria", tipo: "select", grupo: GRUPO_NFE, permissao: FISCAL,
+    opcoes: [{ value: "", label: "Não informada" }, ...OPCOES_ORIGEM] },
+  { key: "unidadeTributavel", label: "Unidade tributável", placeholder: "Ex.: UN", grupo: GRUPO_NFE, permissao: FISCAL,
+    ajuda: "Em branco, a nota usa a unidade do produto." },
+  { key: "gtin", label: "EAN (código de barras)", placeholder: "Opcional", grupo: GRUPO_NFE, permissao: FISCAL,
+    ajuda: "Em branco, a nota sai como SEM GTIN." },
+];
+
 /** Seção "Materiais padrão" do serviço (E3.2): desenho próprio (components/servicos/secao-materiais-servico.tsx) */
 export const GRUPO_MATERIAIS = "Materiais padrão";
 /**
@@ -384,6 +419,16 @@ const SO_MODELOS: Requisito = [["documentos", "gerenciar"]];
 const PERMISSOES_CONFIG: Record<AcaoCadastro, Requisito> = {
   listar: null, criar: SO_GESTOR, editar: SO_GESTOR, inativar: SO_GESTOR, reativar: SO_GESTOR,
 };
+/** NF-e de produto: naturezas e regras fiscais. Ler: qualquer usuário logado (a emissão escolhe); gravar: Financeiro › Fiscal */
+const SO_FISCAL: Requisito = [["financeiro", "fiscal"]];
+const PERMISSOES_FISCAL: Record<AcaoCadastro, Requisito> = {
+  listar: null, criar: SO_FISCAL, editar: SO_FISCAL, inativar: SO_FISCAL, reativar: SO_FISCAL,
+};
+/** CFOP de saída da natureza: 4 dígitos, começando por 5, 6 ou 7 (aceita 5.102) */
+const cfopSaida = z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, "") : v),
+  z.string({ required_error: "Informe o CFOP." }).refine(cfopSaidaValido, "CFOP de saída: 4 dígitos, começando por 5, 6 ou 7."));
+const cstPisCofins = (rotulo: string) => z.preprocess((v) => (vazio(v) ? undefined : v),
+  z.string().refine((c) => CODIGOS_CST_PIS_COFINS.includes(c), `CST do ${rotulo} inválido.`));
 
 const UNIDADES_PRODUTO = [
   { value: "un", label: "Unidade (un)" }, { value: "kg", label: "Quilograma (kg)" },
@@ -522,6 +567,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         key: "uso", label: "Uso", tipo: "select", opcoes: OPCOES_USO,
         ajuda: "Material é consumo do serviço: entra no valor do serviço ou é cobrado à parte, conforme Configurações › Orçamento. Peça é vendida à parte, em linha própria. No orçamento dá para trocar só naquele orçamento.",
       },
+      ...CAMPOS_NFE_PRODUTO,
     ],
     colunas: [
       { key: "codigo", label: "Cód.", formato: "codigo", ordenar: "codigo" },
@@ -549,7 +595,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       tabelaExclusivaId: textoOpcional(40),
       // D3 (05/12): vazio ao criar = Material (a categoria só agrupa); vazio ao editar = não muda
       uso: z.preprocess((v) => (vazio(v) ? undefined : v), z.enum(USOS, { errorMap: () => ({ message: "Uso inválido: Material ou Peça." }) }).optional()),
-    }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, controlaEstoque: true, categoriaProdutoId: null, localEstoque: null, codigoOrigem: null, fabricante: null, registro: null, tabelaExclusivaId: null, uso: USO_PADRAO }),
+      // NF-e de produto (PR1): normalizados (só dígitos; EAN com o dígito verificador)
+      ncm: ncmProduto, cest: cestProduto, origemMercadoria, unidadeTributavel, gtin: gtinProduto,
+    }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, controlaEstoque: true, categoriaProdutoId: null, localEstoque: null, codigoOrigem: null, fabricante: null, registro: null, tabelaExclusivaId: null, uso: USO_PADRAO, ncm: null, cest: null, origemMercadoria: null, unidadeTributavel: null, gtin: null }),
   },
   servicos: {
     entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços", perguntarAoFechar: true,
@@ -656,10 +704,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     filtros: [{ param: "tipo", campo: "tipo", rotulo: "Tipo", opcoes: Object.entries(TIPOS_PERFIL_LABEL).map(([valor, rotulo]) => ({ valor, rotulo })) }],
     ...schemas({
       nome: nome.max(80), descricao: textoOpcional(500),
-      tipo: z.enum(["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "TECNICO", "AUXILIAR", "ADMINISTRATIVO", "PERSONALIZADO"]),
+      tipo: z.enum(["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "TECNICO", "AUXILIAR", "ADMINISTRATIVO", "CONTADOR", "PERSONALIZADO"]),
       cor,
       permissoes: z.record(z.string(), z.record(z.string(), z.boolean())),
-    }, { descricao: null, tipo: "PERSONALIZADO", cor: corDado.roxo, permissoes: {} }),
+      exigirDoisFatores: z.boolean(),
+    }, { descricao: null, tipo: "PERSONALIZADO", cor: corDado.roxo, permissoes: {}, exigirDoisFatores: false }),
   },
   "modelos-encargos": {
     entidade: "modelos-encargos", modelo: "modeloEncargos", singular: "modelo de encargos", plural: "modelos de encargos", massa: true,
@@ -1118,6 +1167,123 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     campos: [{ key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Preventiva mensal, Chamado do cliente" }],
     colunas: [{ key: "nome", label: "Classificação", ordenar: "nome" }],
     ...schemas({ nome: nome.max(60) }, {}),
+  },
+
+  // NF-e de produto (PR1): a natureza da nota, com o CFOP para dentro e para fora do estado. As padrão nascem na 1ª
+  // leitura (lib/nfe/fiscal-produto-server › garantirNaturezas). Ler: qualquer usuário logado (a emissão escolhe);
+  // gravar: Financeiro › Fiscal. Não se exclui: a nota emitida guarda a natureza.
+  "naturezas-operacao": {
+    entidade: "naturezas-operacao", modelo: "naturezaOperacao", singular: "natureza de operação", plural: "naturezas de operação", feminino: true,
+    modulo: "financeiro", permissoes: PERMISSOES_FISCAL, chave: "id", rota: "/configuracoes/nfe-produto",
+    busca: ["nome", "cfopDentroEstado", "cfopForaEstado"], ordem: [{ ordem: "asc" }, { nome: "asc" }],
+    campos: [
+      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Venda a contribuinte" },
+      { key: "tipo", label: "Tipo", tipo: "select", obrigatorio: true, opcoes: TIPOS_NATUREZA.map((t) => ({ value: t, label: ROTULO_TIPO_NATUREZA[t] })),
+        ajuda: "Devolução sai com a finalidade de devolução e pede a nota de origem." },
+      { key: "destinatario", label: "Destinatário", tipo: "select", opcoes: [{ value: "", label: "Qualquer destinatário" }, ...DESTINATARIOS.map((d) => ({ value: d, label: ROTULO_DESTINATARIO[d] }))] },
+      { key: "cfopDentroEstado", label: "CFOP dentro do estado", obrigatorio: true, placeholder: "Ex.: 5102" },
+      { key: "cfopForaEstado", label: "CFOP para outro estado", obrigatorio: true, placeholder: "Ex.: 6102" },
+      { key: "consumidorFinal", label: "Consumidor final", tipo: "booleano",
+        rotulosBooleano: { sim: "Sim: a nota sai para consumidor final", nao: "Não: o cliente revende ou industrializa" } },
+      { key: "informacoesComplementares", label: "Informações complementares", tipo: "textarea", placeholder: "Opcional",
+        ajuda: "Texto que entra na nota sempre que esta natureza for usada." },
+      { key: "ordem", label: "Ordem na lista", tipo: "inteiro", placeholder: "1" },
+    ],
+    colunas: [
+      { key: "nome", label: "Natureza", ordenar: "nome" },
+      { key: "tipo", label: "Tipo", rotulos: ROTULO_TIPO_NATUREZA, ordenar: "tipo" },
+      { key: "cfopDentroEstado", label: "CFOP no estado", ordenar: "cfopDentroEstado" },
+      { key: "cfopForaEstado", label: "CFOP fora", ordenar: "cfopForaEstado" },
+    ],
+    ...schemas({
+      nome: nome.max(80),
+      tipo: z.enum(TIPOS_NATUREZA, { errorMap: () => ({ message: "Tipo inválido: Venda, Remessa ou Devolução." }) }),
+      destinatario: opcaoDe(DESTINATARIOS, "Destinatário inválido."),
+      cfopDentroEstado: cfopSaida, cfopForaEstado: cfopSaida,
+      consumidorFinal: booleano, informacoesComplementares: textoOpcional(2000),
+      ordem: z.preprocess((v) => (vazio(v) ? 0 : Number(v)), z.number().int().min(0).max(999)),
+    }, { destinatario: null, consumidorFinal: false, informacoesComplementares: null, ordem: 0 }),
+  },
+
+  // NF-e de produto (PR1): a tributação de saída para um produto, um NCM (o começo dele) ou todos, numa natureza ou
+  // em todas. Vale a de maior prioridade; no empate, a mais específica (lib/nfe/fiscal-produto › regraQueVale).
+  // Sem histórico próprio (a nota guarda o que saiu): dá para excluir.
+  "regras-fiscais": {
+    entidade: "regras-fiscais", modelo: "regraFiscalProduto", singular: "regra fiscal", plural: "regras fiscais", feminino: true,
+    modulo: "financeiro", permissoes: PERMISSOES_FISCAL, chave: "id", rota: "/configuracoes/nfe-produto",
+    busca: ["nome", "ncm", "cfop", "csosn"], ordem: [{ prioridade: "desc" }, { nome: "asc" }], excluivel: true,
+    incluir: { natureza: { select: { id: true, nome: true, ativo: true } }, produto: { select: { id: true, nome: true, ativo: true, ncm: true } } },
+    campos: [
+      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Ar-condicionado e peças" },
+      { key: "naturezaId", label: "Natureza de operação", tipo: "cadastro", cadastro: "naturezas-operacao", relacao: "natureza", vazio: "Todas as naturezas" },
+      { key: "produtoId", label: "Produto", tipo: "cadastro", cadastro: "produtos", relacao: "produto", vazio: "Qualquer produto",
+        ajuda: "Escolha um produto ou um NCM. Sem os dois, a regra vale para todos." },
+      { key: "ncm", label: "NCM (começo)", placeholder: "Ex.: 8415 ou 8415.10.11", formatar: formatarNcm,
+        ajuda: "De 2 a 8 dígitos: 84 vale para o capítulo todo, 8415 para a posição." },
+      { key: "prioridade", label: "Prioridade", tipo: "inteiro", placeholder: "0",
+        ajuda: "Quando mais de uma regra serve, vale a de maior número. No empate, a mais específica." },
+      { key: "csosn", label: "CSOSN (Simples Nacional)", tipo: "select", obrigatorio: true, opcoes: CSOSNS.map((c) => ({ value: c.codigo, label: `${c.codigo} – ${c.nome}` })) },
+      { key: "aliquotaCreditoSn", label: "Alíquota do crédito de ICMS (%)", tipo: "numero", placeholder: "Ex.: 1,25",
+        ajuda: "Só no CSOSN 101: a alíquota do Simples que o cliente pode aproveitar." },
+      { key: "cfop", label: "CFOP", placeholder: "Em branco: o da natureza",
+        ajuda: "Ex.: 5405. Com 5 ou 6 na frente, vira 5 no estado e 6 fora." },
+      { key: "cstPis", label: "CST do PIS", tipo: "select", opcoes: CSTS_PIS_COFINS.map((c) => ({ value: c.codigo, label: `${c.codigo} – ${c.nome}` })) },
+      { key: "cstCofins", label: "CST da COFINS", tipo: "select", opcoes: CSTS_PIS_COFINS.map((c) => ({ value: c.codigo, label: `${c.codigo} – ${c.nome}` })) },
+      // Reforma tributária: o mesmo padrão do serviço da NFS-e (vazio = o padrão da empresa, em Dados fiscais)
+      { key: "ibscbsClassTrib", label: "Classificação tributária do IBS/CBS", tipo: "select",
+        opcoes: [{ value: "", label: "Padrão da empresa" }, ...CCLASSTRIB_NFSE.map((c) => ({ value: c.codigo, label: rotuloClassTrib(c.codigo) }))] },
+      { key: "observacao", label: "Observação na nota", tipo: "textarea", placeholder: "Opcional",
+        ajuda: "Texto que entra nas informações complementares quando esta regra vale." },
+    ],
+    colunas: [
+      { key: "nome", label: "Regra", ordenar: "nome" },
+      { key: "produto", label: "Vale para" },
+      { key: "natureza", label: "Natureza" },
+      { key: "csosn", label: "CSOSN", ordenar: "csosn" },
+      // O CFOP fica no formulário e na visualização (a lista cabe na gaveta)
+      { key: "prioridade", label: "Prioridade", ordenar: "prioridade" },
+    ],
+    ...schemas({
+      nome: nome.max(80),
+      naturezaId: textoOpcional(40), produtoId: textoOpcional(40),
+      ncm: normalizado(normalizarNcmRegra),
+      prioridade: z.preprocess((v) => (vazio(v) ? 0 : Number(v)), z.number({ invalid_type_error: "Prioridade: um número inteiro." }).int("Prioridade: um número inteiro.").min(-999).max(999)),
+      csosn: z.preprocess((v) => (vazio(v) ? undefined : v), z.string().refine((c) => CODIGOS_CSOSN.includes(c), "CSOSN inválido.")),
+      aliquotaCreditoSn: aliquota("crédito de ICMS"),
+      cfop: z.preprocess((v) => (vazio(v) ? null : String(v).replace(/\D/g, "")), z.string().refine(cfopSaidaValido, "CFOP de saída: 4 dígitos, começando por 5, 6 ou 7.").nullable()),
+      cstPis: cstPisCofins("PIS"), cstCofins: cstPisCofins("COFINS"),
+      ibscbsClassTrib: classTribIbsCbs, observacao: textoOpcional(2000),
+    }, { naturezaId: null, produtoId: null, ncm: null, prioridade: 0, csosn: "102", aliquotaCreditoSn: null, cfop: null, cstPis: "49", cstCofins: "49", ibscbsClassTrib: null, observacao: null }),
+  },
+
+  // NF-e de produto (PR2): a série da NF-e e o próximo número dela. Só a homologação (teste) por enquanto: o
+  // ambiente não é campo, o servidor grava HOMOLOGACAO (lib/cadastros/especificos › seriesNfe). Não se exclui: o
+  // número já usado não pode voltar; a série que não serve mais fica inativa.
+  "series-nfe": {
+    entidade: "series-nfe", modelo: "nfeSerie", singular: "série", plural: "séries", feminino: true,
+    modulo: "financeiro", permissoes: PERMISSOES_FISCAL, chave: "id", rota: "/configuracoes/nfe-produto",
+    busca: ["nome"], buscaNumero: ["serie", "proximoNumero"], ordem: [{ padrao: "desc" }, { serie: "asc" }],
+    campos: [
+      { key: "serie", label: "Série", tipo: "inteiro", obrigatorio: true, placeholder: "Ex.: 1",
+        ajuda: "De 0 a 889. Use a mesma série que o contador indicar." },
+      { key: "proximoNumero", label: "Próximo número", tipo: "inteiro", obrigatorio: true, placeholder: "1",
+        ajuda: "O número que a próxima NF-e desta série vai receber." },
+      { key: "padrao", label: "Série padrão", tipo: "booleano",
+        rotulosBooleano: { sim: "Sim: a emissão usa esta série", nao: "Não" } },
+    ],
+    colunas: [
+      { key: "nome", label: "Série", ordenar: "serie" },
+      { key: "proximoNumero", label: "Próximo número", ordenar: "proximoNumero" },
+      { key: "ambiente", label: "Ambiente" },
+      { key: "padrao", label: "Padrão" },
+    ],
+    ...schemas({
+      serie: z.preprocess((v) => (vazio(v) ? undefined : Number(v)),
+        z.number({ required_error: "Informe a série.", invalid_type_error: MENSAGEM_SERIE }).int(MENSAGEM_SERIE).min(SERIE_MINIMA, MENSAGEM_SERIE).max(SERIE_MAXIMA, MENSAGEM_SERIE)),
+      proximoNumero: z.preprocess((v) => (vazio(v) ? undefined : Number(v)),
+        z.number({ required_error: "Informe o próximo número.", invalid_type_error: MENSAGEM_NUMERO }).int(MENSAGEM_NUMERO).min(1, MENSAGEM_NUMERO).max(NUMERO_NFE_MAXIMO, MENSAGEM_NUMERO)),
+      padrao: booleano,
+    }, { padrao: false }),
   },
 
   "motivos-urgencia": {

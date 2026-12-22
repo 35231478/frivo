@@ -12,6 +12,8 @@ import { senhaInicialAleatoria } from "@/lib/usuarios/convite";
 import { criarConvite, estadoDoConvite } from "@/lib/acesso/convite-acesso";
 import { situacaoDoAcesso } from "@/lib/acesso/convite-estado";
 import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-unico";
+import { MSG_LIMITE_CONTADORES } from "@/lib/contador/acessos";
+import { haVagaDeContador } from "@/lib/contador/acessos-server";
 import { CADASTROS, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { normalizarCodigoServico } from "@/lib/cadastros/codigos";
 import { colisaoDeCodigo, criarProdutoComCodigo, criarServicoComCodigo, servicoComCodigo } from "@/lib/cadastros/codigos-server";
@@ -182,14 +184,23 @@ async function acessosDe(usuarioId: string) {
   return u ? permissoesDoUsuario(u) : {};
 }
 
+/** O login tem um perfil do tipo Contador (Acesso e contador, PR 4)? */
+async function ehContador(usuarioId: string) {
+  return !!(await prisma.usuario.findFirst({ where: { id: usuarioId, perfilAcesso: { tipo: "CONTADOR" } }, select: { id: true } }));
+}
+
 /** Perfil escolhido: da empresa; novo precisa estar ativo; e o ator precisa ter os acessos dele. */
-async function conferirPerfil(perfilAcessoId: string | null | undefined, ator: Ator, atual?: string | null): Promise<Gravacao | null> {
+async function conferirPerfil(perfilAcessoId: string | null | undefined, ator: Ator, atual?: string | null, usuarioId?: string, ocupaVaga = true): Promise<Gravacao | null> {
   if (!perfilAcessoId) return null;
   try { await validarRefEmpresa("perfilAcesso", perfilAcessoId, ator.empresaId, "Perfil de acesso", { novoAtivo: true, manter: [atual] }); }
   catch (e) { if (e instanceof ErroRefEmpresa) return falha(400, e.message); throw e; }
   if (perfilAcessoId === atual) return null;
-  const perfil = await prisma.perfilAcesso.findUnique({ where: { id: perfilAcessoId }, select: { permissoes: true } });
+  const perfil = await prisma.perfilAcesso.findUnique({ where: { id: perfilAcessoId }, select: { permissoes: true, tipo: true } });
   if (excede(ator, perfil?.permissoes)) return falha(403, "Não é possível atribuir um perfil com acessos além dos do próprio usuário.");
+  // Acesso e contador, PR 4: no máximo 2 contadores com acesso por empresa (lib/contador/acessos), também por aqui.
+  // O login inativo não ocupa vaga: ganha o perfil e só a reativação (bloqueioAtivo) confere
+  if (perfil?.tipo === "CONTADOR" && ocupaVaga && !(await haVagaDeContador(ator.empresaId, prisma, usuarioId ?? undefined)))
+    return falha(409, MSG_LIMITE_CONTADORES, "perfilAcessoId");
   return null;
 }
 
@@ -229,7 +240,7 @@ const usuarios: RegrasCadastro = {
       return falha(403, "Este usuário tem acessos além dos do usuário atual; só um administrador pode alterá-lo.");
     if (d.perfilAcessoId !== undefined && (d.perfilAcessoId ?? null) !== (existente.perfilAcessoId ?? null)) {
       if (proprio) return falha(403, "Não é possível alterar o próprio perfil de acesso. Peça a outro administrador.");
-      const erroPerfil = await conferirPerfil(d.perfilAcessoId, ator, existente.perfilAcessoId as string | null);
+      const erroPerfil = await conferirPerfil(d.perfilAcessoId, ator, existente.perfilAcessoId as string | null, existente.id as string, existente.ativo === true);
       if (erroPerfil) return erroPerfil;
     }
     const item = await prisma.usuario.update({ where: { id: existente.id }, data: d });
@@ -243,6 +254,9 @@ const usuarios: RegrasCadastro = {
     }
     if (!admin(ator) && excede(ator, await acessosDe(u.id)))
       return `Este usuário tem acessos além dos do usuário atual; só um administrador pode ${ativo ? "reativá-lo" : "inativá-lo"}.`;
+    // Acesso e contador, PR 4: reativar um contador só com vaga (no máximo 2 com acesso)
+    if (ativo && !u.ativo && await ehContador(String(u.id)) && !(await haVagaDeContador(ator.empresaId, prisma, String(u.id))))
+      return MSG_LIMITE_CONTADORES;
     return null;
   },
   async impacto(u, empresaId) {
@@ -818,6 +832,110 @@ const motivosPausa: RegrasCadastro = {
   antesDeListar: async (empresaId) => { const { motivosDaEmpresa } = await import("@/lib/pausas/servidor"); await motivosDaEmpresa(empresaId); },
 };
 
+/* ───────── NF-e de produto (PR1): naturezas de operação e regras fiscais ───────── */
+const msgNatureza = (n: { nome: string; ativo: boolean }) =>
+  `Já existe a natureza “${n.nome}”${n.ativo ? "" : " (inativa: reative em vez de cadastrar de novo)"}.`;
+async function naturezaComNome(empresaId: string, nome: unknown, exceto?: string) {
+  if (typeof nome !== "string") return null;
+  return prisma.naturezaOperacao.findFirst({
+    where: { empresaId, nome: { equals: nome.trim(), mode: "insensitive" }, ...(exceto ? { NOT: { id: exceto } } : {}) },
+    select: { nome: true, ativo: true },
+  });
+}
+const naturezasOperacao: RegrasCadastro = {
+  antesDeListar: async (empresaId) => { const { garantirNaturezas } = await import("@/lib/nfe/fiscal-produto-server"); await garantirNaturezas(empresaId); },
+  async criar(dados, ator) {
+    const dup = await naturezaComNome(ator.empresaId, dados.nome);
+    if (dup) return falha(409, msgNatureza(dup), "nome");
+    const item = await prisma.naturezaOperacao.create({ data: { ...(dados as any), empresaId: ator.empresaId, ativo: true } });
+    return { ok: true, item };
+  },
+  async editar(existente, dados, ator) {
+    if ("nome" in dados) { const dup = await naturezaComNome(ator.empresaId, dados.nome, existente.id as string); if (dup) return falha(409, msgNatureza(dup), "nome"); }
+    return { ok: true, item: await prisma.naturezaOperacao.update({ where: { id: existente.id as string }, data: dados as any }) };
+  },
+};
+
+/**
+ * Regra fiscal: natureza e produto da empresa (escolha nova, ativa); produto OU NCM (os dois juntos não: o produto já
+ * tem NCM); CSOSN 101 pede a alíquota do crédito, e fora do 101 a alíquota não fica gravada.
+ */
+async function conferirRegraFiscal(d: Record<string, unknown>, empresaId: string, existente?: Record<string, unknown>): Promise<{ erro: string; campo: string } | null> {
+  const depois = { ...(existente ?? {}), ...d };
+  if (depois.produtoId && depois.ncm) return { erro: "Escolha um produto ou um NCM, não os dois: o produto já tem NCM.", campo: d.ncm ? "ncm" : "produtoId" };
+  if (depois.csosn === "101" && (depois.aliquotaCreditoSn == null || Number(depois.aliquotaCreditoSn) <= 0))
+    return { erro: "No CSOSN 101, informe a alíquota do crédito de ICMS.", campo: "aliquotaCreditoSn" };
+  try {
+    if ("naturezaId" in d) await validarRefEmpresa("naturezaOperacao", d.naturezaId as string | null, empresaId, "Natureza de operação", { novoAtivo: true, manter: [existente?.naturezaId as string | null] });
+  } catch (e) { if (e instanceof ErroRefEmpresa) return { erro: e.message, campo: "naturezaId" }; throw e; }
+  try {
+    if ("produtoId" in d) await validarRefEmpresa("produto", d.produtoId as string | null, empresaId, "Produto", { novoAtivo: true, manter: [existente?.produtoId as string | null] });
+  } catch (e) { if (e instanceof ErroRefEmpresa) return { erro: e.message, campo: "produtoId" }; throw e; }
+  return null;
+}
+const INCLUIR_REGRA = CADASTROS["regras-fiscais"].incluir as any;
+const regrasFiscais: RegrasCadastro = {
+  async criar(dados, ator) {
+    const erro = await conferirRegraFiscal(dados, ator.empresaId);
+    if (erro) return falha(400, erro.erro, erro.campo);
+    const data = { ...dados, aliquotaCreditoSn: dados.csosn === "101" ? dados.aliquotaCreditoSn : null };
+    const item = await prisma.regraFiscalProduto.create({ data: { ...(data as any), empresaId: ator.empresaId, ativo: true }, include: INCLUIR_REGRA });
+    return { ok: true, item };
+  },
+  async editar(existente, dados, ator) {
+    const erro = await conferirRegraFiscal(dados, ator.empresaId, existente);
+    if (erro) return falha(400, erro.erro, erro.campo);
+    const csosn = (dados.csosn ?? existente.csosn) as string;
+    const data = csosn === "101" ? dados : { ...dados, aliquotaCreditoSn: null };
+    const item = await prisma.regraFiscalProduto.update({ where: { id: existente.id as string }, data: data as any, include: INCLUIR_REGRA });
+    return { ok: true, item };
+  },
+};
+
+/**
+ * NF-e de produto (PR2): série da NF-e. O ambiente não vem da tela: o servidor grava o liberado (só homologação por
+ * enquanto). Uma série por número no ambiente; uma padrão por empresa e ambiente (marcar outra tira a anterior); a
+ * padrão não deixa de ser padrão sozinha nem fica inativa (a emissão precisa de uma).
+ */
+const msgSerieDup = (n: unknown) => `Já existe a série ${n}. Edite a que existe ou use outro número.`;
+/** O nome que a lista, o menu e a busca mostram (a série não tem nome próprio) */
+const nomeDaSerie = (n: number) => `Série ${n}`;
+const PADRAO_SAI_SOZINHA = "Para trocar a série padrão, marque outra como padrão: esta deixa de ser na hora.";
+const seriesNfe: RegrasCadastro = {
+  antesDeListar: async (empresaId) => { const { garantirSerieNfe } = await import("@/lib/nfe/numeracao-nfe-server"); await garantirSerieNfe(empresaId); },
+  async criar(dados, ator) {
+    const { AMBIENTE_NFE_LIBERADO } = await import("@/lib/nfe/serie-nfe");
+    const ambiente = AMBIENTE_NFE_LIBERADO;
+    if (await prisma.nfeSerie.findFirst({ where: { empresaId: ator.empresaId, ambiente, serie: dados.serie as number }, select: { id: true } }))
+      return falha(409, msgSerieDup(dados.serie), "serie");
+    const item = await prisma.$transaction(async (tx) => {
+      // A primeira série do ambiente é a padrão, marcada ou não
+      const temOutra = await tx.nfeSerie.count({ where: { empresaId: ator.empresaId, ambiente } });
+      const padrao = !temOutra || dados.padrao === true;
+      if (padrao) await tx.nfeSerie.updateMany({ where: { empresaId: ator.empresaId, ambiente, padrao: true }, data: { padrao: false } });
+      return tx.nfeSerie.create({ data: { ...(dados as any), nome: nomeDaSerie(dados.serie as number), padrao, ambiente, empresaId: ator.empresaId, ativo: true } });
+    });
+    return { ok: true, item };
+  },
+  async editar(existente, dados, ator) {
+    const ambiente = existente.ambiente as string;
+    if ("serie" in dados && dados.serie !== existente.serie
+      && await prisma.nfeSerie.findFirst({ where: { empresaId: ator.empresaId, ambiente, serie: dados.serie as number, NOT: { id: existente.id } }, select: { id: true } }))
+      return falha(409, msgSerieDup(dados.serie), "serie");
+    if (existente.padrao && dados.padrao === false) return falha(422, PADRAO_SAI_SOZINHA, "padrao");
+    if (dados.padrao === true && existente.ativo === false) return falha(422, "Ative a série antes de marcá-la como padrão.", "padrao");
+    const item = await prisma.$transaction(async (tx) => {
+      if (dados.padrao === true && !existente.padrao)
+        await tx.nfeSerie.updateMany({ where: { empresaId: ator.empresaId, ambiente, padrao: true }, data: { padrao: false } });
+      return tx.nfeSerie.update({ where: { id: existente.id }, data: { ...(dados as any), ...("serie" in dados && { nome: nomeDaSerie(dados.serie as number) }) } });
+    });
+    return { ok: true, item };
+  },
+  async bloqueioAtivo(s, ativo) {
+    return !ativo && s.padrao ? "Esta é a série padrão. Marque outra como padrão antes de inativar." : null;
+  },
+};
+
 /* ───────── Portal rodada 2 (B+C): tipos de problema e motivos de urgência ───────── */
 /** O tipo de OS sugerido é da empresa; escolha NOVA precisa estar ativa (manter o atual, mesmo inativo, é aceito) */
 const tiposProblema: RegrasCadastro = {
@@ -892,6 +1010,9 @@ export const REGRAS: Partial<Record<EntidadeCadastro, RegrasCadastro>> = {
   "os-marcadores": nomeUnico("osMarcador", "um marcador"),
   "classificacoes-atividade": nomeUnico("classificacaoAtividade", "uma classificação"),
   "motivos-pausa": motivosPausa,
+  "naturezas-operacao": naturezasOperacao,
+  "regras-fiscais": regrasFiscais,
+  "series-nfe": seriesNfe,
   "tipos-problema": tiposProblema,
   "tipos-os": tiposOs,
   "motivos-urgencia": motivosUrgencia,

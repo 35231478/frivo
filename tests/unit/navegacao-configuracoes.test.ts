@@ -54,7 +54,8 @@ async function destinoDoRedirect(href: string) {
 describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota antiga", () => {
   it("16/12: na ordem de uso; Usuários e acesso separado da Equipe de campo (colaboradores)", () => {
     expect(SECOES_CONFIGURACOES.map((s) => s.label)).toEqual(["Empresa", "Usuários e acesso", "Equipe de campo", "Operação", "Comercial e financeiro", "Clientes e comunicação"]);
-    const sub = (id: string) => SECOES_CONFIGURACOES.find((s) => s.id === id)!.subgrupos.map((g) => [g.titulo, !!g.avancado, g.itens.map((i) => i.label)]);
+    // O cartão "NF-e de produto" tem o teste próprio logo abaixo
+    const sub = (id: string) => SECOES_CONFIGURACOES.find((s) => s.id === id)!.subgrupos.map((g) => [g.titulo, !!g.avancado, g.itens.filter((i) => i.id !== "nfe-produto").map((i) => i.label)]);
     expect(sub("empresa")).toEqual([
       ["", false, ["Dados da empresa", "Documentos da empresa", "Horário comercial", "Módulos", "Frivo IA", "Tela inicial", "Implantação"]],
       // O que quase ninguém muda fica atrás de "Mostrar avançado"
@@ -62,7 +63,8 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
       ["Avançado", true, ["Numeração de documentos", "Exportar dados"]],
     ]);
     // Usuário é quem administra o sistema; a equipe de campo (colaborador) tem a configuração dela
-    expect(sub("pessoas")).toEqual([["", false, ["Usuários", "Perfis de acesso"]]]);
+    // Acesso e contador, PR 4: o convite do contador fica junto de Usuários e Perfis
+    expect(sub("pessoas")).toEqual([["", false, ["Usuários", "Perfis de acesso", "Contador"]]]);
     expect(sub("equipe")).toEqual([["", false, ["App do colaborador", "Cargos", "Admissão digital", "Modelos de documento"]]]);
     expect(sub("operacao")).toEqual([
       ["Ordens de serviço", false, ["Tipos de OS", "Formulários", "Preferências", "Impressão da OS", "Envio do relatório", "Marcadores", "Classificações da atividade", "Motivos de pausa", "Etapas com prazo", "Pendências técnicas", "Retorno programado"]],
@@ -74,6 +76,14 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
       ["Financeiro", false, ["Categorias financeiras", "Centros de custo", "Faturar o mês", "Configurar cobranças", "Integrações bancárias", "Dados fiscais (NFS-e)", "Régua de cobrança", "Despesas de campo e reembolso"]], // C2: Régua de cobrança
     ]);
     expect(sub("clientes")).toEqual([["", false, ["Portal do cliente", "E-mail transacional", "WhatsApp", "QR Code"]]]);
+  });
+
+  it("NF-e de produto: no Financeiro, logo depois de Dados fiscais (NFS-e), com a permissão Fiscal", () => {
+    const fin = SECOES_CONFIGURACOES.find((s) => s.id === "comercial")!.subgrupos.find((g) => g.titulo === "Financeiro")!.itens;
+    const i = fin.findIndex((it) => it.id === "nfe-produto");
+    expect(i).toBeGreaterThan(0);
+    expect(fin[i - 1].id).toBe("dados-fiscais");
+    expect(fin[i]).toMatchObject({ label: "NF-e de produto", modulo: "financeiro", acao: "fiscal" });
   });
 
   it("busca: acha o cartão pelo rótulo, pela linha de ajuda e pelas opções de dentro, sem acento e sem caixa", () => {

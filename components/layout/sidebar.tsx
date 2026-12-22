@@ -19,7 +19,7 @@ import { Stamp,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
-  History, ShieldCheck,
+  History, ShieldCheck, FileInput,
   Target,
   BarChart3,
 } from "lucide-react";
@@ -38,6 +38,10 @@ interface Item {
   somenteAcao?: boolean;
   /** Aparece para quem tem QUALQUER uma destas permissões (ex.: Conversas = ver OS ou "Conversas") */
   qualquer?: [string, Acao][];
+  /** Some para quem TEM esta permissão (o item já aparece em outro grupo do menu para essa pessoa) */
+  exceto?: [string, Acao];
+  /** Tela de configuração: some em SOMENTE LEITURA (o contador; lib/acesso/somente-leitura) */
+  foraDaLeitura?: boolean;
   /**
    * As outras abas da mesma tela (junções de 16/12): o item aparece para quem vê o item OU alguma aba, abre a primeira
    * que a pessoa vê e acende em todas elas.
@@ -121,7 +125,8 @@ const OPERACIONAL: Secao[] = [
       {
         tipo: "grupo", label: "Estoque", icone: Package, itens: [
           { href: "/estoque", icone: Package, label: "Saldos e extrato" },
-          { href: "/estoque/notas", icone: FileText, label: "Notas de compra" },
+          // "Estoque › Visualizar" escrito aqui: a rota não tem módulo no portão (o contador entra por "Financeiro › Fiscal")
+          { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "estoque" },
           // Junção 16/12: A separar e A devolver são as duas filas de OS de quem separa material, abas da mesma tela
           { href: "/estoque/separacao", icone: PackageOpen, label: "Separar e devolver", modulo: "estoque", acao: "separar", somenteAcao: true, abas: [
             { href: "/estoque/devolucao", modulo: "estoque", acao: "separar", somenteAcao: true },
@@ -195,6 +200,12 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro/competencia", icone: CalendarRange, label: "Visão de competência", modulo: "financeiro", acao: "fluxoCaixa" },
       { href: "/financeiro/contas-financeiras", icone: Landmark, label: "Contas financeiras", modulo: "financeiro" },
       { href: "/financeiro/notas-fiscais", icone: FileText, label: "Notas fiscais", modulo: "financeiro", acao: "fiscal" },
+      // Notas recebidas (21/12, paridade com o Conta Azul): as NFS-e emitidas contra a empresa, trazidas do PlugNotas
+      { href: "/financeiro/notas-recebidas", icone: FileInput, label: "Notas recebidas", modulo: "financeiro" },
+      // Acesso e contador, PR 3: as notas de compra (NF-e) para quem tem o fiscal sem ver o estoque (o contador);
+      // quem vê o estoque já as tem em Estoque › Notas de compra. Mesmo nome da tela que abre (o "Notas recebidas"
+      // acima é a busca automática das NFS-e)
+      { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "financeiro", acao: "fiscal", exceto: ["estoque", "visualizar"] },
       // Relatórios (docs/financeiro/relatorios.md): a página única dos relatórios, como no Conta Azul. Entra quem entra no
       // financeiro; a página mostra só os relatórios que a pessoa pode abrir (o Custo de pessoal também, desde 16/12)
       { href: "/financeiro/relatorios", icone: BarChart3, label: "Relatórios", modulo: "financeiro" },
@@ -211,7 +222,7 @@ const FINANCEIRO: Secao[] = [
           { href: "/financeiro/categorias", icone: Tags, label: "Categorias", modulo: "financeiro" },
           { href: "/financeiro/centros-custo", icone: Target, label: "Centros de custo", modulo: "financeiro" },
           { href: "/financeiro/fornecedores", icone: Truck, label: "Fornecedores", modulo: "financeiro" },
-          { href: "/financeiro/fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", modulo: "financeiro", acao: "fiscal" },
+          { href: "/financeiro/fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", modulo: "financeiro", acao: "fiscal", foraDaLeitura: true },
         ],
       },
     ],
@@ -344,9 +355,12 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
   // Os MÓDULOS que a empresa desligou: um gate acima do RBAC — o item some do menu mesmo para
   // quem tem todas as permissões, porque a empresa não tem o módulo (lib/modulos/catalogo).
   const { rotaDesligada, contador } = useModulos();
-  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer">) => {
+  const somenteLeitura = (usuario as any).somenteLeitura === true;
+  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer" | "exceto" | "foraDaLeitura">) => {
     const href = i.href.split("#")[0];
     if (rotaDesligada(href)) return false;
+    if (i.foraDaLeitura && somenteLeitura) return false;
+    if (i.exceto && pode(permissoes, i.exceto[0], i.exceto[1], role)) return false;
     if (i.qualquer) return i.qualquer.some(([mod, a]) => pode(permissoes, mod, a, role));
     const m = i.modulo ?? moduloDaRota(href);
     if (!m) return true;
@@ -382,7 +396,8 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
   const operacionalDisponivel = temItens(filtrar(OPERACIONAL));
   const financeiroDisponivel = temItens(filtrar(FINANCEIRO));
   // Configurações: aparece para quem pode ver ao menos um item (mesma regra dos cartões)
-  const configDisponivel = secoesVisiveisConfig(permissoes, role).length > 0;
+  // Somente leitura (o contador): Configurações não abre (lib/acesso/somente-leitura), o menu não oferece
+  const configDisponivel = !somenteLeitura && secoesVisiveisConfig(permissoes, role).length > 0;
   const configAtiva = ehRotaConfiguracoes(pathname);
   const perfilRotulo = role === "ADMIN" ? "ADMIN" : usuario.perfilNome || "Sem perfil de acesso";
 

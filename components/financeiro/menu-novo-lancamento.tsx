@@ -4,17 +4,21 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftRight, ChevronDown, Plus, TrendingDown, TrendingUp } from "lucide-react";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 
 export const HREF_NOVA_RECEITA = "/financeiro/contas-receber/nova";
 export const HREF_NOVA_DESPESA = "/financeiro/contas-pagar/nova";
 
 /**
  * O Nova ▾ do extrato e do fluxo de caixa, como no Conta Azul: Receita, Despesa e Transferência, com os atalhos
- * Alt+R, Alt+D e Alt+T. A transferência abre a gaveta da tela (`onTransferencia`).
+ * Alt+R, Alt+D e Alt+T. A transferência abre a gaveta da tela (`onTransferencia`). O perfil somente leitura
+ * (Contador) não lança: sem o menu e sem os atalhos.
  */
 export function MenuNovoLancamento({ podeReceber, onTransferencia }: { podeReceber: boolean; onTransferencia: () => void }) {
   const router = useRouter();
+  const { somenteLeitura } = usePermissoes();
   useEffect(() => {
+    if (somenteLeitura) return;
     const onKey = (e: KeyboardEvent) => {
       if (!e.altKey || e.ctrlKey || e.metaKey) return;
       const k = e.key.toLowerCase();
@@ -24,8 +28,9 @@ export function MenuNovoLancamento({ podeReceber, onTransferencia }: { podeReceb
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [router, podeReceber, onTransferencia]);
+  }, [router, podeReceber, onTransferencia, somenteLeitura]);
 
+  if (somenteLeitura) return null;
   return (
     <MenuAcoes rotulo="Nova" largura="min-w-56" dadosGatilho={{ "data-nova": "menu" }}
       classeGatilho="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm"

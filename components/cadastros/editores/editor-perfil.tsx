@@ -6,11 +6,12 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Dica } from "@/components/ui/dica";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { Drawer } from "@/components/ui/drawer";
 import { confirmar } from "@/components/ui/avisos";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
-import { ACOES_LABEL, PRESETS, ehRestritiva, TIPOS_PERFIL_LABEL, permissoesVazias, podeEntrarNoModulo, type Permissoes, type Acao, type IconeModulo, type ModuloDef } from "@/lib/permissoes";
+import { ACOES_LABEL, PRESETS, ehRestritiva, TIPOS_PERFIL_LABEL, perfilSomenteLeitura, permissoesVazias, podeEntrarNoModulo, type Permissoes, type Acao, type IconeModulo, type ModuloDef } from "@/lib/permissoes";
 import { COLUNAS_MATRIZ, especiais, estadoColuna, estadoLinha, filtrarMatriz, guardadasEmModuloDesligado, marcarAcao, marcarColuna, marcarLinha, resumoDoPerfil, secoesVisiveis, type Estado } from "@/lib/perfis/matriz";
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -21,7 +22,7 @@ const ICONES: Record<IconeModulo, LucideIcon> = {
   ClipboardList, Trophy, Users, Thermometer, CalendarDays, QrCode, Package, ShoppingCart, Calculator, FileText, Wallet, UsersRound, Truck, Settings, BarChart3, LayoutDashboard, FileBadge, UserPlus, FileSignature, MessageCircle, Building2, AlertTriangle, Gavel,
 };
 
-const TIPOS = ["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "ADMINISTRATIVO", "TECNICO", "AUXILIAR", "PERSONALIZADO"];
+const TIPOS = ["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "ADMINISTRATIVO", "CONTADOR", "TECNICO", "AUXILIAR", "PERSONALIZADO"];
 
 // Cor que um registro novo recebe (dado salvo no cadastro; o usuário troca no seletor)
 const COR_PADRAO = corDado.roxo;
@@ -67,6 +68,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
   const [cor, setCor] = useState<string>(COR_PADRAO);
   const [descricao, setDescricao] = useState("");
   const [permissoes, setPermissoes] = useState<Permissoes>(permissoesVazias());
+  const [exigirDoisFatores, setExigirDoisFatores] = useState(false);
   const [busca, setBusca] = useState("");
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const [erro, setErro] = useState("");
@@ -77,6 +79,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
     setErro(""); setBusca(""); setAbertos(new Set());
     setNome(item?.nome ?? ""); setTipo(item?.tipo ?? "PERSONALIZADO"); setCor(item?.cor ?? COR_PADRAO); setDescricao(item?.descricao ?? "");
     setPermissoes({ ...permissoesVazias(), ...(item?.permissoes ?? {}) });
+    setExigirDoisFatores(item?.exigirDoisFatores === true);
   }, [aberto, item]);
 
   async function aplicarPreset(novo: string) {
@@ -94,7 +97,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
   async function salvar() {
     if (!nome.trim()) { setErro("Nome do perfil é obrigatório."); return; }
     setSalvando(true); setErro("");
-    const r = await salvarCadastro("perfis-acesso", item?.id ?? null, { nome, tipo, cor, descricao, permissoes });
+    const r = await salvarCadastro("perfis-acesso", item?.id ?? null, { nome, tipo, cor, descricao, permissoes, exigirDoisFatores });
     setSalvando(false);
     if (!r.ok) { setErro(r.erro); return; }
     onSalvo(r.item);
@@ -152,6 +155,16 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
           <FormField label="Descrição"><Input value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Resumo do perfil" /></FormField>
         </FormGrid>
 
+        {/* Acesso e contador, PR 2: o perfil pode exigir o código do celular no login (lib/acesso/dois-fatores-obrigatorio) */}
+        <label className="flex items-start gap-2.5 text-sm text-ink cursor-pointer" data-exigir-2fa>
+          <input type="checkbox" className={cn(CAIXA, "mt-0.5")} checked={exigirDoisFatores} onChange={(e) => setExigirDoisFatores(e.target.checked)} />
+          <span>
+            Exigir verificação em duas etapas{" "}
+            <Dica rotulo="Sobre exigir a verificação em duas etapas"
+              texto="Quem tem este perfil e ainda não ligou o código do celular é levado para ligar antes de usar o sistema. Quem perder o celular: o administrador zera em Configurações › Usuários › Acesso." />
+          </span>
+        </label>
+
         {/* Resumo do que o perfil pode */}
         <div className="flex items-start gap-2 bg-surface-alt border border-surface-border rounded-lg px-3 py-2.5" data-resumo-visibilidade data-resumo-permissoes={resumo.permissoes}>
           <Eye className="w-4 h-4 text-ink-subtle mt-0.5 shrink-0" aria-hidden />
@@ -168,6 +181,14 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
             )}
           </div>
         </div>
+
+        {/* Acesso e contador, PR 3: o tipo somente leitura (o Contador) */}
+        {perfilSomenteLeitura(tipo) && (
+          <p className="flex items-center gap-1.5 text-sm text-ink-muted bg-surface-alt border border-surface-border rounded-lg px-3 py-2.5" data-aviso-perfil-somente-leitura>
+            Somente leitura: consulta o financeiro e o fiscal, sem alterar nada.
+            <Dica rotulo="Sobre o perfil somente leitura" texto="Marcar mais permissões na matriz não libera nada além do modelo Contador. O servidor recusa qualquer alteração de quem tem este perfil, menos os dados da própria conta." />
+          </p>
+        )}
 
         {/* Matriz */}
         <div className="space-y-2" data-matriz-permissoes>

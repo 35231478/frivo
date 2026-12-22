@@ -9,6 +9,8 @@ import { ROTA_INICIO } from "@/lib/inicio/rota";
 import { MSG_SESSAO_EXPIRADA_API, semSessao } from "@/lib/acesso/sem-sessao";
 import { CABECALHO_CAMINHO } from "@/lib/acesso/sem-sessao-pagina";
 import { MENSAGEM_TROCA_PENDENTE, decisaoDaTroca, trocaPendente } from "@/lib/acesso/troca-obrigatoria";
+import { MENSAGEM_DOIS_FATORES_PENDENTE, ativacaoPendente, decisaoDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
+import { MENSAGEM_SOMENTE_LEITURA, decisaoSomenteLeitura } from "@/lib/acesso/somente-leitura";
 
 // Instância leve do Auth.js (sem provider/bcrypt/Prisma) — apenas lê e verifica o
 // JWT da sessão. Isso mantém o bundle do middleware bem abaixo do limite do Edge.
@@ -35,6 +37,7 @@ const rotasPublicas = [
   "/api/cron/conferir-boletos", // conferência diária dos boletos no banco (valida CRON_SECRET internamente)
   "/api/cron/municipios", // a tabela da lista nacional de municípios igual à do código (valida CRON_SECRET internamente)
   "/api/cron/ocorrencias", // A34: cron das ocorrências (etapas, escalonamento, lembretes e resumo; valida CRON_SECRET internamente)
+  "/api/cron/notas-recebidas", // busca diária das notas recebidas no PlugNotas (valida CRON_SECRET internamente)
   "/portal",          // inclui /portal/login
   "/api/portal-auth",
   "/api/portal/",
@@ -121,6 +124,27 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
     // Troca pendente num caminho liberado (a tela ou a rota da troca): nada mais decide aqui. O modo
     // técnico mandaria a tela de troca para o app, e o app de volta para a troca (ciclo).
     if (trocaPendente(req.auth.user)) return seguir(req);
+    // Verificação em duas etapas exigida pelo perfil e ainda não ligada: só a tela de ativação abre (e sair).
+    // Página → a ativação; API → 403, sem fazer nada (lib/acesso/dois-fatores-obrigatorio). No caminho liberado, nada
+    // mais decide (o modo técnico levaria a ativação para o app, e o app de volta para cá)
+    const doisFatores = decisaoDoisFatores(pathname, req.auth.user);
+    if (doisFatores?.tipo === "api") return NextResponse.json({ erro: MENSAGEM_DOIS_FATORES_PENDENTE }, { status: 403 });
+    if (doisFatores) return redirecionar(new URL(doisFatores.destino, req.url));
+    if (ativacaoPendente(req.auth.user)) return seguir(req);
+  }
+
+  // Acesso e contador, PR 3: SOMENTE LEITURA (o perfil Contador). Todo pedido que grava é recusado aqui, para todas as
+  // rotas, menos o que é da própria conta; as telas de configuração não abrem (lib/acesso/somente-leitura). O cookie
+  // que não traz a marca de quem AGORA é contador não vale no servidor (lib/sessao-ativa › motivoDoEncerramento).
+  if (req.auth && !ehRotaPublica) {
+    const leitura = decisaoSomenteLeitura(pathname, req.method, req.auth.user);
+    if (leitura?.tipo === "grava") {
+      return leitura.api
+        ? NextResponse.json({ erro: MENSAGEM_SOMENTE_LEITURA }, { status: 403 })
+        : new NextResponse(MENSAGEM_SOMENTE_LEITURA, { status: 403 });
+    }
+    // Sem o `de`: o contador tem "Financeiro › Fiscal", e /sem-permissao o devolveria à tela de Dados fiscais (ciclo)
+    if (leitura?.tipo === "configuracao") return redirecionar(new URL("/sem-permissao", req.url));
   }
 
   // Modo técnico: o técnico puro fica no app de campo (Meu dia · Agenda · Perfil); o resto do

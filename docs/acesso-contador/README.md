@@ -38,4 +38,45 @@ produção.
   do cliente fica como está, e não existe portal do parceiro no código.
 - **Ninguém é obrigado neste PR.** A obrigatoriedade por perfil vem no PR 2.
 
+## PR 2: exigir a verificação em duas etapas por perfil
+
+- **Onde:** Configurações > Perfis de acesso > editar o perfil > caixa "Exigir verificação em duas etapas". Começa
+  desligada em todos os perfis (o SQL não liga nada).
+- **Quem ainda não ligou:** entra só com a senha e vai para `/ativar-dois-fatores`, que tem o mesmo passo a passo de Meu
+  perfil (senha, QR code, 1º código, códigos de recuperação) e o botão Sair. Enquanto não liga, as páginas levam para lá
+  e as APIs respondem 403 com a mensagem; o middleware decide pelo cookie, como na troca de senha obrigatória.
+- **Quem já estava logado:** o administrador liga a exigência e a sessão de quem tem o perfil e não ligou o 2FA acaba no
+  pedido seguinte. O login mostra "O seu perfil de acesso passou a exigir a verificação em duas etapas. Entre de novo
+  para ligar." Encerrar é o caminho seguro porque o middleware só lê o cookie: com o cookie antigo, as APIs passariam.
+- **Ligou:** a rota regrava o cookie desta sessão sem a marca e a pessoa segue para o Início.
+- **Desligar:** com o perfil exigindo, Meu perfil não mostra "Desativar" e a rota recusa (403).
+- **Administrador:** usuário sem perfil (papel Administrador) não tem a exigência, porque ela é do perfil.
+- **Perdeu o celular:** Configurações > Usuários > Acesso mostra se está ligada (desde quando) e o botão "Zerar (perdeu o
+  celular)", com confirmação. Apaga o segredo e os códigos de recuperação e grava quem zerou e quando (aparece na mesma
+  tela). Mesmas travas do convite: permissão de gerenciar Configurações, mesma empresa, não a própria conta, e só quem
+  tem todos os acessos da pessoa. Se o perfil exige, a sessão da pessoa acaba e ela liga de novo no celular novo.
+
 Prints (dados de demonstração do QA local): `docs/acesso-contador/prints/`.
+
+## PR 4: convite do contador
+
+- **Onde:** Configurações > Usuários e acesso > Contador (cartão novo, com a mesma permissão de Usuários: gerenciar
+  Configurações). Mostra "X de 2 contadores com acesso", a lista (ativo ou convite pendente/expirado, com o último acesso
+  ou quem convidou e até quando vale) e o botão "Convidar contador".
+- **Convidar:** nome e e-mail. Cria o login com o perfil do tipo Contador e manda o convite de acesso de sempre (link de
+  uso único, 72 h, só o hash fica no banco, nenhuma senha no e-mail). Se o e-mail da empresa não sai, a tela mostra o
+  link para copiar ou mandar pelo WhatsApp. Se a empresa ainda não tem perfil Contador, o primeiro convite cria um
+  ("Contador", somente leitura, as permissões prontas do PR 3).
+- **Limite:** no máximo 2 contadores com login ativo por empresa (convite pendente conta; revogado não). Dois convites
+  ao mesmo tempo na última vaga: só um passa (trava por empresa na transação). O limite vale também em Configurações >
+  Usuários, ao dar o perfil Contador a alguém ou reativar um contador.
+- **Recusas:** e-mail que já é login de outra empresa (o e-mail de login é único no Frivo), login desta empresa com
+  outro perfil, contador que já tem acesso (use Reenviar), e quem convida sem ter os acessos do perfil Contador (a mesma
+  trava de Usuários).
+- **Reenviar:** só para quem ainda não criou a senha; o convite anterior para de valer.
+- **Revogar:** com confirmação. O login fica inativo e os convites abertos param de valer; a sessão aberta cai na
+  requisição seguinte. Nada é apagado: a pessoa sai da lista e continua em Usuários como inativa. Convidar o mesmo
+  e-mail de novo devolve o acesso (com convite, se ainda não tinha senha).
+- **SQL:** nenhum.
+
+Prints (dados de demonstração do QA local): `docs/acesso-contador/prints/contador-convite-*`.

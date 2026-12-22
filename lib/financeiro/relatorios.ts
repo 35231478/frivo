@@ -4,6 +4,7 @@ import { hrefDre } from "@/lib/financeiro/dre";
 import { TITULO_DRE_CENTROS, URL_DRE_CENTROS } from "@/lib/financeiro/dre-centros";
 import { TITULO_MARGEM, URL_MARGEM } from "@/lib/financeiro/margem";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
+import { TITULO_BAIXAS, URL_BAIXAS } from "@/lib/financeiro/baixas";
 import { URL_RELACAO_CONTAS } from "@/lib/financeiro/relacao-contas";
 import { URL_RETENCOES } from "@/lib/financeiro/relatorio-retencoes";
 
@@ -112,6 +113,10 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
       id: "analise-financeira", nome: "Análise financeira", relatorios: [
         { id: "inadimplentes", nome: "Análise de inadimplentes", href: URL_INADIMPLENTES, modo: "pagina", exige: RECEBER,
           descricao: "As contas a receber vencidas em aberto por cliente, com os dias de atraso e as faixas de atraso." },
+        // 21/12, Relatórios item 4: as baixas pela data, com a conta, os juros, a multa, o desconto e a tarifa
+        { id: "baixas", nome: TITULO_BAIXAS, href: URL_BAIXAS, modo: "pagina",
+          exige: { modulo: "financeiro", permissao: ["financeiro", "contasReceber"], ou: ["financeiro", "visualizar"] },
+          descricao: "Os recebimentos e os pagamentos do período pela data da baixa e pela conta, com juros, multa, desconto e tarifa." },
         { id: "analise-categorias", nome: "Análise por categorias", href: "/financeiro/fluxo-caixa/categorias", modo: "pagina", exige: FLUXO,
           descricao: "Quanto entrou e saiu em cada categoria no período, realizado ou previsto." },
         // Um relatório só das duas listas, como o do CA (prints r01 a r06): abre para quem vê o receber ou o pagar

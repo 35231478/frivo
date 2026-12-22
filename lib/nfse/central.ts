@@ -130,6 +130,14 @@ export function acoesDaNota(n: NotaAcoes & { origem?: string }): Acoes {
   };
 }
 
+/**
+ * O perfil somente leitura (Contador): o PDF e o XML continuam; somem o que grava (Reconsultar, Corrigir e reemitir,
+ * Cancelar) e a origem (a OS e a medição, que esse perfil não abre)
+ */
+export function acoesDeLeitura(a: Acoes): Acoes {
+  return { ...a, origem: null, reconsultar: false, cancelar: null, reemitir: null };
+}
+
 /** Por que o PDF/XML não está disponível (dica do botão desabilitado) */
 export function motivoSemArquivo(status: string, tipo: "pdf" | "xml") {
   if (status !== "CONCLUIDO") return "Disponível após a autorização da nota.";
