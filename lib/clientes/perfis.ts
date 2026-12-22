@@ -31,6 +31,9 @@ export const perfisDoFornecedor = (f: { perfilFornecedor?: boolean | null }): Pe
 /** As etiquetas marcadas, na ordem da tela */
 export const etiquetasDe = (p: Perfis) => PERFIS.filter((x) => p[x.id]).map((x) => x.rotulo);
 
+/** CPF/CNPJ não é obrigatório no cadastro: o boleto pede na hora de emitir */
+export const MSG_BOLETO_SEM_DOCUMENTO = "Informe o CPF/CNPJ do cliente para emitir o boleto.";
+
 export const MSG_UM_PERFIL = "Marque pelo menos um: Cliente ou Fornecedor.";
 
 /** Tirar uma etiqueta com conta em aberto: a tela pergunta antes (as contas continuam) */

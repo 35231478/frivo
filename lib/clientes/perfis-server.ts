@@ -19,7 +19,7 @@ import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 
 type Tx = Prisma.TransactionClient;
 type Db = Pick<typeof prisma, "fornecedor">;
-interface ClienteDoPerfil { id: string; nome: string; nomeFantasia?: string | null; cpfCnpj: string; tipoPessoa?: string | null; telefone?: string | null; celular?: string | null; email?: string | null }
+interface ClienteDoPerfil { id: string; nome: string; nomeFantasia?: string | null; cpfCnpj: string | null; tipoPessoa?: string | null; telefone?: string | null; celular?: string | null; email?: string | null }
 
 /** Fornecedor da empresa com os mesmos dígitos de documento (gravado com ou sem pontuação) */
 export async function fornecedorComMesmoDocumento(db: Db, empresaId: string, doc: string) {
@@ -193,11 +193,45 @@ export async function trocarPerfil(
   return { status: "feito", nome, desfazer: { op: "perfil-cliente", clienteId, valor: false } };
 }
 
+/* ───────── Fase 2 (22/12): a despesa lançada para quem é só Cliente ───────── */
+
+/** Os cadastros ativos da empresa que são só Cliente (sem a etiqueta Fornecedor): o grupo "Outros cadastros" */
+export async function cadastrosSoCliente(empresaId: string) {
+  const cs = await prisma.cliente.findMany({
+    where: { empresaId, ativo: true, OR: [{ fornecedor: null }, { fornecedor: { perfilFornecedor: false } }] },
+    select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true },
+    orderBy: { nome: "asc" },
+    take: 2000,
+  });
+  return cs.map((c) => ({ id: c.id, nome: c.nomeFantasia || c.nome, documento: c.cpfCnpj }));
+}
+
+export type FornecedorAoLancar =
+  | { ok: true; fornecedorId: string; nome: string; documento: string | null; marcou: boolean }
+  | { ok: false; motivo: string };
+
+/**
+ * A conta a pagar lançada para um cadastro que é só Cliente: marca a etiqueta Fornecedor (liga ou cria o fornecedor,
+ * com a linha no Histórico do cadastro) e devolve o fornecedor que a conta grava. Na transação de quem chama; só na
+ * empresa de quem lança. Cadastro inativo não recebe conta nova.
+ */
+export async function marcarFornecedorAoLancar(tx: Tx, quem: QuemAlterou, clienteId: string, podeFornecedor: boolean): Promise<FornecedorAoLancar> {
+  const c = await tx.cliente.findFirst({ where: { id: clienteId, empresaId: quem.empresaId }, select: { ativo: true, nome: true, nomeFantasia: true } });
+  if (!c) return { ok: false, motivo: "Cadastro não encontrado." };
+  if (!c.ativo) return { ok: false, motivo: `${c.nomeFantasia || c.nome} está inativo: reative o cadastro antes de lançar.` };
+  const r = await trocarPerfil(tx, quem, { tipo: "cliente", id: clienteId }, "fornecedor", true, { clienteEditar: false, clienteCriar: false, fornecedor: podeFornecedor });
+  if (r.status === "recusado") return { ok: false, motivo: r.motivo };
+  const f = await tx.fornecedor.findFirst({ where: { empresaId: quem.empresaId, clienteId, perfilFornecedor: true }, select: { id: true, nome: true, documento: true, ativo: true } });
+  if (!f) return { ok: false, motivo: "Cadastro não encontrado." };
+  if (!f.ativo) await tx.fornecedor.update({ where: { id: f.id }, data: { ativo: true } });
+  return { ok: true, fornecedorId: f.id, nome: f.nome, documento: f.documento, marcou: r.status === "feito" };
+}
+
 /** O cliente criado a partir de quem era só fornecedor: nome, documento e contato dele */
 export function dadosDoClienteDoFornecedor(empresaId: string, f: { nome: string; documento: string | null; telefone: string | null; email: string | null }) {
   const d = digitos(f.documento ?? "");
   const tipoPessoa = d.length === 11 ? "FISICA" as const : d.length === 14 ? "JURIDICA" as const : "ESTRANGEIRA" as const;
-  return { empresaId, nome: f.nome, cpfCnpj: d.length === 11 || d.length === 14 ? d : (f.documento ?? ""), tipoPessoa, telefone: f.telefone, email: f.email, perfilCliente: true };
+  return { empresaId, nome: f.nome, cpfCnpj: d.length === 11 || d.length === 14 ? d : (f.documento?.trim() || null), tipoPessoa, telefone: f.telefone, email: f.email, perfilCliente: true };
 }
 
 /** Aplica o Desfazer (só a empresa de quem chama) */

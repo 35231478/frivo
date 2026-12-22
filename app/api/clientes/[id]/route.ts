@@ -104,7 +104,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
 
   // Documento trocado (os dígitos mudaram): válido de verdade e sem outro cliente com os mesmos dígitos
-  if (!mesmoDocumento(parsed.data.cpfCnpj, existente.cpfCnpj)) {
+  // CPF/CNPJ não é obrigatório: apagar é aceito; novo ou trocado é conferido
+  if (parsed.data.cpfCnpj && !mesmoDocumento(parsed.data.cpfCnpj, existente.cpfCnpj)) {
     const erroDoc = erroDocumentoCliente(parsed.data.tipoPessoa, parsed.data.cpfCnpj);
     if (erroDoc) return erroNoCampo("cpfCnpj", erroDoc);
     // Tela única: o repetido pode ser cliente ou só fornecedor (o fornecedor ligado a este não conta)

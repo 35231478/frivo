@@ -126,14 +126,15 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     // o documento é conferido fora do zod (aceita o estrangeiro): o aviso dele vem junto com os outros
     const b = body as { tipoPessoa?: string; cpfCnpj?: unknown };
-    return erroDeValidacao(parsed.error, undefined, undefined, { cpfCnpj: typeof b.cpfCnpj === "string" ? erroDocumentoCliente(b.tipoPessoa, b.cpfCnpj) : null });
+    return erroDeValidacao(parsed.error, undefined, undefined, { cpfCnpj: typeof b.cpfCnpj === "string" && b.cpfCnpj.trim() ? erroDocumentoCliente(b.tipoPessoa, b.cpfCnpj) : null });
   }
 
   // Documento válido de verdade; repetido = os mesmos dígitos, com ou sem pontuação (lib/clientes/documento-server)
-  const erroDoc = erroDocumentoCliente(parsed.data.tipoPessoa, parsed.data.cpfCnpj);
+  // CPF/CNPJ não é obrigatório: só confere (e procura repetido) quando informado
+  const erroDoc = parsed.data.cpfCnpj ? erroDocumentoCliente(parsed.data.tipoPessoa, parsed.data.cpfCnpj) : null;
   if (erroDoc) return erroNoCampo("cpfCnpj", erroDoc);
   // Tela única: mesmo CPF/CNPJ abre o cadastro que já existe (cliente ou só fornecedor), nunca cria outro
-  const existente = await cadastroComMesmoDocumento(empresaId, parsed.data.cpfCnpj, idFornecedor ? { tipo: "fornecedor", id: idFornecedor } : undefined);
+  const existente = parsed.data.cpfCnpj && await cadastroComMesmoDocumento(empresaId, parsed.data.cpfCnpj, idFornecedor ? { tipo: "fornecedor", id: idFornecedor } : undefined);
   if (existente) return NextResponse.json({ erro: msgCadastroExistente(existente), campos: { cpfCnpj: msgCadastroExistente(existente) }, existente }, { status: 409 });
 
   // CF-01: os campos que a empresa exige (Configurações › Preferências) e o "exigir endereço" — a regra é esta, a tela só antecipa

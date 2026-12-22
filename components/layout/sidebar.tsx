@@ -93,7 +93,7 @@ const OPERACIONAL: Secao[] = [
       { href: "/atendimento", icone: MessagesSquare, label: "Atendimento", abas: [
         { href: "/conversas", qualquer: [["ordens", "visualizar"], ["conversas", "visualizar"]] },
       ] },
-      { href: "/clientes", icone: Users, label: "Clientes" },
+      { href: "/clientes", icone: Users, label: "Clientes e fornecedores" },
     ],
   },
   {

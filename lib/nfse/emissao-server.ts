@@ -157,7 +157,7 @@ function nfManual(c: Carga): string | null {
 async function tomadorDe(c: Carga, codigoCidade: string | null): Promise<TomadorEmissao> {
   const cl = c.medicao.cliente;
   return {
-    id: cl.id, nome: cl.nome, cpfCnpj: cl.cpfCnpj, email: await emailCobranca(cl),
+    id: cl.id, nome: cl.nome, cpfCnpj: cl.cpfCnpj ?? "", email: await emailCobranca(cl),
     endereco: cl.endereco, numero: cl.numero, complemento: cl.complemento, bairro: cl.bairro,
     cidade: cl.cidade, estado: cl.estado, cep: cl.cep, codigoCidade,
   };

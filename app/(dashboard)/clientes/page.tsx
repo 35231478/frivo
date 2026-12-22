@@ -20,8 +20,6 @@ import { ehOrdemDeVisita, ordenarPorVisita, SEM_VISITAS } from "@/lib/clientes/v
 import { ordenarPorNomeExibido } from "@/lib/clientes/nome-exibido";
 
 import { ClienteAcoes } from "@/components/clientes/cliente-acoes";
-import { ExcluirCliente } from "@/components/clientes/excluir-cliente";
-import { clientesExcluiveis } from "@/lib/clientes/exclusao-server";
 import { abaPerfil, abasVisiveis, NAVEGACAO_CLIENTES, abaTemFornecedoresAvulsos, hrefFornecedorAvulso, perfisDoCliente, perfisDoFornecedor, podePerfilFornecedor, podeVerClientes, podeVerFornecedores, whereClientesDaAba, type AbaPerfil, type Perfis } from "@/lib/clientes/perfis";
 import { EtiquetasPerfil, PerfisEmLote } from "@/components/clientes/etiquetas-perfil";
 import { redirect } from "next/navigation";
@@ -83,7 +81,6 @@ export default async function ClientesPage({
     ] }),
   };
   const contarAvulsos = ve.fornecedores && soFiltrosComuns;
-  const podeExcluir = pode(session.user.permissoes, "clientes", "excluir", session.user.role);
 
   const incluir = {
     // COM-1.1: com "Ver só os próprios", a contagem de OS é só a das OS da pessoa (nada que revele o volume dos outros)
@@ -168,15 +165,13 @@ export default async function ClientesPage({
   // A seleção em massa: o id do cliente; quem é só fornecedor vai como "f:<id>" (só a troca de etiqueta o usa)
   const chaveSel = (l: Linha) => (l.tipo === "cliente" ? l.c.id : `f:${l.f.id}`);
   const idsDaPagina = clientes.map((c) => c.id);
-  const [visitas, statusFinanceiroMap, satisfacao, excluiveis] = await Promise.all([
+  const [visitas, statusFinanceiroMap, satisfacao] = await Promise.all([
     visitasDeTodos ?? visitasDosClientes(empresaId, idsDaPagina, session.user),
     // O status financeiro vira só o aviso de inadimplente ao lado do nome (calculado só para a página)
     calcularStatusFinanceiroEmLote(empresaId, idsDaPagina),
     // Satisfação = média das notas do aceite das OS de cada cliente (lib/clientes/satisfacao), só da página
     // PJ4.2 (decisão 14): com "Ver só os próprios" em OS, só as OS da pessoa
     satisfacaoDosClientes(empresaId, idsDaPagina, session.user),
-    // Frente F, item 5: "Excluir" só no cadastro sem nenhum histórico (só calcula para quem pode excluir)
-    podeExcluir ? clientesExcluiveis(empresaId, idsDaPagina) : new Set<string>(),
   ]);
   const podeEtiqueta = { cliente: p("clientes", "editar"), clienteCriar: podeCriar, fornecedor: podeFornecedor };
   const visitasDe = (id: string) => visitas.get(id) ?? SEM_VISITAS;
@@ -225,11 +220,9 @@ export default async function ClientesPage({
                     </span>
                     {!c.ativo && <span className="font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>}
                     <EtiquetasPerfil alvo={{ tipo: "cliente", id: c.id }} nome={c.nomeFantasia ?? c.nome} perfis={l.perfis} pode={podeEtiqueta} />
-                    {/* Frente F, item 5: no cartão a lixeira fica no rodapé (a linha de ícones do topo não aperta o nome) */}
-                    {excluiveis.has(c.id) && <ExcluirCliente id={c.id} nome={c.nomeFantasia ?? c.nome} rotulo className="inline-flex items-center gap-1 min-h-[44px] px-1.5 rounded text-[11px] font-semibold text-ink-muted" />}
                   </div>
                 </div>
-                <ClienteAcoes id={c.id} nome={c.nomeFantasia ?? c.nome} ativo={c.ativo} />
+                <ClienteAcoes id={c.id} nome={c.nomeFantasia ?? c.nome} />
               </li>
             );
           })}
@@ -253,7 +246,7 @@ export default async function ClientesPage({
             { id: "etiquetas", titulo: "Etiquetas", largura: 180, classe: "truncate", oculta: true },
             { id: "unidades", titulo: "Locais", largura: 96, alinhar: "centro", ordenar: "unidades", oculta: true },
             { id: "os", titulo: "OS", largura: 60, alinhar: "centro", ordenar: "os", oculta: true },
-            { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 192, alinhar: "direita", classe: "py-0.5" },
+            { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 56, alinhar: "direita", classe: "py-0.5" },
           ]}
           linhas={linhasLista.map((l) => {
             if (l.tipo === "fornecedor") return linhaFornecedor(l.f, l.perfis, massa, podeEtiqueta);
@@ -291,7 +284,7 @@ export default async function ClientesPage({
                 unidades: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{c._count.unidades}</span>,
                 // O número abre as OS do cliente (a lista de OS já filtrada)
                 os: <Link prefetch={false} href={hrefOsDoCliente(c.id)} className={cn(PLANILHA.apagado, "tabular-nums hover:text-primary-600 hover:underline")} title={`Ver as OS de ${nome}`} data-os-cliente>{c._count.ordensServico}</Link>,
-                acoes: <ClienteAcoes id={c.id} nome={nome} ativo={c.ativo} excluivel={excluiveis.has(c.id)} />,
+                acoes: <ClienteAcoes id={c.id} nome={nome} />,
               },
             };
           })}

@@ -143,7 +143,9 @@ describe("IN-20: Inativo e a aba Histórico", () => {
   it("cliente inativo: o selo diz Inativo e o botão Reativar", async () => {
     await montar({ initialData: { ...CLIENTE, ativo: false }, consulta: true });
     expect(txt($('[data-sinal="inativo"]'))).toBe("Inativo");
-    expect(txt($('[data-inativar-registro="reativar"]'))).toBe("Reativar");
+    // Tela única (22/12): Reativar fica em Mais ações do cadastro aberto
+    await clicar($("[data-mais-acoes-cliente]"));
+    expect(txt(document.querySelector("[data-inativar-cliente]"))).toBe("Reativar");
     expect(txt(caixa)).not.toMatch(/rquiv/);
   });
 

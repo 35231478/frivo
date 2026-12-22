@@ -17,7 +17,7 @@ import { cnpjValido } from "@/lib/documento";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { enderecoDaConsulta, temEndereco, CAMPOS_ENDERECO, PERGUNTA_LOCAL_PRINCIPAL, perguntarAtualizarLocal } from "@/lib/clientes/endereco-principal";
-import { itensDoNovo, sinaisDoCliente, TEXTO_INATIVAR_CLIENTE, TEXTO_REATIVAR_CLIENTE, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
+import { itensDoNovo, sinaisDoCliente, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 import { CabecalhoCliente, subtituloDoCliente } from "@/components/clientes/cabecalho-cliente";
 import { ConversasWhatsappCliente, type ConversaDoCliente } from "@/components/clientes/conversas-whatsapp";
 import { PhoneInput } from "@/components/ui/phone-input";
@@ -50,7 +50,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { ProximaManutencao } from "@/components/clientes/proxima-manutencao";
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import type { Acao } from "@/lib/permissoes";
-import { InativarRegistro } from "@/components/ui/inativar-registro";
+import { MaisAcoesCliente } from "@/components/clientes/mais-acoes-cliente";
 import { cn, formatarCpfCnpj, formatarTelefone, LABELS_SEGMENTO } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 import { DICA_MODO_PEDIDO, MODOS_PEDIDO, ROTULO_MODO_PEDIDO, camposDoModo, modoDoCliente, type ModoPedido } from "@/lib/pedido-cliente/regra";
@@ -109,6 +109,8 @@ interface ClienteFormProps {
   emAtraso?: boolean;
   /** Perdas (inadimplência) nos últimos 12 meses: alerta informativo, não bloqueia */
   perdas12m?: PerdasCliente | null;
+  /** Sem nenhum histórico (o servidor calcula): "Excluir" aparece em Mais ações do cadastro aberto */
+  excluivel?: boolean;
   /** FICHA em modo consulta (/clientes/[id]): o cadastro como texto, "Editar" como ação */
   consulta?: boolean;
   /** Aba aberta ao chegar (?aba=), para "Editar" manter a aba em que a pessoa estava */
@@ -148,7 +150,7 @@ function Painel({ ativo, id, children }: { ativo: boolean; id: string; children:
   return <div className={cn("space-y-8", !ativo && "hidden")} data-aba-painel={id}>{children}</div>;
 }
 
-export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, perdas12m, consulta: consultaPedida, abaInicial, satisfacaoAceite, conversasWhatsapp = [], fornecedorAvulso, perfilInicial }: ClienteFormProps) {
+export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, perdas12m, excluivel, consulta: consultaPedida, abaInicial, satisfacaoAceite, conversasWhatsapp = [], fornecedorAvulso, perfilInicial }: ClienteFormProps) {
   const router = useRouter();
   const painel = usePainelSobreLista();
   const telaCheia = useTelaCheia();
@@ -262,7 +264,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     defaultValues: initialData
       ? {
           tipoPessoa: initialData.tipoPessoa, nome: initialData.nome,
-          nomeFantasia: initialData.nomeFantasia ?? "", cpfCnpj: initialData.cpfCnpj,
+          nomeFantasia: initialData.nomeFantasia ?? "", cpfCnpj: initialData.cpfCnpj ?? "",
           inscricaoEstadual: initialData.inscricaoEstadual ?? "",
           optanteSimples: initialData.optanteSimples ?? false,
           orgaoPublico: initialData.orgaoPublico ?? false,
@@ -568,17 +570,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     </>
   );
 
-  // Inativar/Reativar: o mesmo botão e a mesma confirmação da lista. Inativar exige "excluir"; reativar,
-  // "editar" (o próprio botão confere). Fica na consulta: na edição, o cabeçalho é só cancelar/salvar.
+  // Tela única (22/12): Orçar, Vender, Imprimir, Inativar ou Reativar e Excluir ficam em "Mais ações" do cadastro aberto
+  // (na linha da lista, só Editar). Inativar exige "excluir"; reativar, "editar"; Excluir, só sem histórico.
   const inativar = consulta ? (
-    <InativarRegistro
-      url={`/api/clientes/${initialData!.id}`} modulo="clientes" acaoReativar="editar" variante="botao"
-      ativo={ativoVal} nome={initialData?.nomeFantasia || initialData?.nome || ""} entidade="cliente" comMotivo={false}
-      // IN-20: Inativar/Reativar, como os locais e os contatos (sai da lista e volta pelo filtro Inativos; nada é apagado)
-      textoInativar={TEXTO_INATIVAR_CLIENTE} textoReativar={TEXTO_REATIVAR_CLIENTE}
-      className="min-h-[44px]"
-      aoConcluir={(novo) => { setValue("ativo", novo); router.refresh(); }}
-    />
+    <MaisAcoesCliente id={initialData!.id} nome={initialData?.nomeFantasia || initialData?.nome || ""} ativo={ativoVal}
+      excluivel={!!excluivel} aoMudarAtivo={(novo) => setValue("ativo", novo)} />
   ) : null;
 
   const enderecoAtual = { endereco: watch("endereco"), cidade: watch("cidade"), cep: watch("cep") };
@@ -598,7 +594,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
             voltarHref={voltar.href} voltarRotulo={voltar.rotulo}
             sinais={consulta ? sinais : sinais.filter((x) => x.id === "inativo")}
             itensNovo={itensNovo} editarHref={editarHref} inativar={inativar} acoes={acoesEdicao}
-            atualizadoEm={consulta ? initialData!.atualizadoEm : null} exportar={consulta}
+            atualizadoEm={consulta ? initialData!.atualizadoEm : null} exportar={false}
           />
         )}
 
@@ -717,7 +713,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                 <option value="ESTRANGEIRA">Estrangeira</option>
               </Select>
             </FormField>
-            <FormField label={tipoPessoa === "ESTRANGEIRA" ? "Documento" : tipoPessoa === "FISICA" ? "CPF" : "CNPJ"} required name="cpfCnpj" formato={tipoPessoa === "ESTRANGEIRA" ? undefined : formatoDoDocumento(tipoPessoa)}>
+            <FormField label={tipoPessoa === "ESTRANGEIRA" ? "Documento" : tipoPessoa === "FISICA" ? "CPF" : "CNPJ"} name="cpfCnpj" formato={tipoPessoa === "ESTRANGEIRA" ? undefined : formatoDoDocumento(tipoPessoa)}>
               <div className="flex gap-2">
                 <Input {...regDocumento} onBlur={(e) => { void regDocumento.onBlur(e); void conferirExistente(e.target.value); }}
                   placeholder={tipoPessoa === "ESTRANGEIRA" ? "Passaporte ou identificação fiscal" : tipoPessoa === "FISICA" ? "000.000.000-00" : "00.000.000/0001-00"} valido={!erros.erroDe("cpfCnpj") && !!cnpjInfo} className="flex-1" />

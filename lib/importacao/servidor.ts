@@ -45,7 +45,7 @@ export async function carregarContexto(
   /** Clientes da empresa: documento (só dígitos) → id */
   const clientesPorDoc = async () => {
     const cs = await prisma.cliente.findMany({ where: { empresaId }, select: { id: true, cpfCnpj: true } });
-    mapas.clientes = new Map(cs.map((c) => [c.cpfCnpj.replace(/\D/g, ""), c.id]));
+    mapas.clientes = new Map(cs.filter((c) => c.cpfCnpj).map((c) => [c.cpfCnpj!.replace(/\D/g, ""), c.id]));
   };
   // id_sistema da planilha exportada: só os ids DESTA empresa casam
   const porId = (rs: { id: string }[]) => { for (const r of rs) existentes.set(`id:${r.id}`, r.id); };
@@ -69,7 +69,7 @@ export async function carregarContexto(
       ]);
       porId(cs);
       // O cadastro guarda o documento formatado: a dedup compara só os dígitos
-      for (const c of cs) existentes.set(`doc:${c.cpfCnpj.replace(/\D/g, "")}`, c.id);
+      for (const c of cs) if (c.cpfCnpj) existentes.set(`doc:${c.cpfCnpj.replace(/\D/g, "")}`, c.id);
       refs.tabela_preco = tabelas.map((t) => ({ valor: t.id, rotulo: t.nome }));
       break;
     }

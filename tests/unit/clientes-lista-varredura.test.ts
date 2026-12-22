@@ -66,7 +66,9 @@ describe("tela da lista de clientes", () => {
     expect(pagina).toContain("prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true }");
     expect(pagina).toMatch(/if \(total && \(porNome \|\| ehOrdemDeVisita\(ordem\.campo\) \|\| comAvulsos\)\) \{/);
     // Abertura em duas ondas (docs/performance-abertura-telas.md): o que depende só da página sai numa leitura só
-    expect(pagina).toMatch(/const \[visitas, statusFinanceiroMap, satisfacao, excluiveis\] = await Promise\.all\(\[/);
+    // Tela única (22/12): o "Excluir" saiu da linha (vai em Mais ações do cadastro aberto): a lista não calcula mais
+    expect(pagina).toMatch(/const \[visitas, statusFinanceiroMap, satisfacao\] = await Promise\.all\(\[/);
+    expect(pagina).not.toContain("clientesExcluiveis");
   });
   it("Locais (só os ativos), Telefone, CPF/CNPJ com copiar e OS com link", () => {
     expect(pagina).toContain('{ id: "unidades", titulo: "Locais"');
@@ -78,8 +80,9 @@ describe("tela da lista de clientes", () => {
   it("lista vazia com \"Novo cliente\" (CLI-10)", () => {
     expect(pagina).toContain("data-vazio-novo-cliente");
   });
-  it("a linha tem a visualização rápida", () => {
-    expect(fonte("components/clientes/cliente-acoes.tsx")).toContain("<VisualizacaoRapidaCliente");
+  // Tela única (22/12, decisão do Edione): na linha fica só Editar; a visualização rápida saiu da linha (o componente fica)
+  it("a linha tem só Editar; a visualização rápida continua pronta para outro lugar", () => {
+    expect(fonte("components/clientes/cliente-acoes.tsx")).not.toContain("<VisualizacaoRapidaCliente");
     const rapida = fonte("components/clientes/visualizacao-rapida.tsx");
     expect(rapida).toContain("/api/clientes/${id}/resumo");
     expect(rapida).toContain("Abrir ficha");

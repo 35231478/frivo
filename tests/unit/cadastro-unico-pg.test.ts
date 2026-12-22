@@ -142,7 +142,8 @@ describe.skipIf(!URL_PG)("Cadastro único com etiquetas e Excluir (PostgreSQL re
     const est = await chamar("clientes", "POST", {}, { tipoPessoa: "ESTRANGEIRA", nome: "Importadora Sur", cpfCnpj: "PY-80012345", pais: "Paraguai" });
     expect(est.status).toBe(201);
     expect(est.json).toMatchObject({ tipoPessoa: "ESTRANGEIRA", cpfCnpj: "PY-80012345", pais: "Paraguai", perfilCliente: true });
-    expect((await chamar("clientes", "POST", {}, { tipoPessoa: "ESTRANGEIRA", nome: "Sem doc", cpfCnpj: "  " })).status).toBe(400);
+    // CPF/CNPJ não é obrigatório (tela única, 22/12): sem documento também grava
+    expect((await chamar("clientes", "POST", {}, { tipoPessoa: "ESTRANGEIRA", nome: "Sem doc", cpfCnpj: "  " })).status).toBe(201);
     expect((await chamar("clientes", "POST", {}, novo("11.111.111/1111-11"))).status).toBe(400);
   });
 
@@ -207,6 +208,82 @@ describe.skipIf(!URL_PG)("Cadastro único com etiquetas e Excluir (PostgreSQL re
     // a tela do só fornecedor: outra empresa = 404 no salvar
     logar("e2");
     expect((await chamar("cadastros-perfis/fornecedor/[id]", "PUT", { id: "fLote" }, { nome: "X", tipoPessoa: "JURIDICA", cpfCnpj: "" })).status).toBe(404);
+    logar();
+  });
+
+  it("CPF/CNPJ não é obrigatório: dois clientes sem documento na mesma empresa; o boleto pede na hora de emitir", async () => {
+    logar();
+    const a = await chamar("clientes", "POST", {}, { tipoPessoa: "FISICA", nome: "Maria Sem Documento", cpfCnpj: "" });
+    expect(a.status).toBe(201);
+    const b = await chamar("clientes", "POST", {}, { tipoPessoa: "JURIDICA", nome: "Padaria Sem Documento" });
+    expect(b.status).toBe(201);
+    const sem = await prisma.cliente.findMany({ where: { empresaId: "e1", cpfCnpj: null }, select: { id: true } });
+    expect(sem.map((c: any) => c.id)).toEqual(expect.arrayContaining([a.json.id, b.json.id]));
+    // documento informado continua conferido
+    expect((await chamar("clientes", "POST", {}, novo("11.111.111/1111-11"))).status).toBe(400);
+    // editar sem documento grava; apagar o documento de quem tinha também
+    expect((await chamar("clientes/[id]", "PUT", { id: a.json.id }, { tipoPessoa: "FISICA", nome: "Maria Sem Documento", cpfCnpj: "" })).status).toBe(200);
+    // o boleto recusa antes de chamar o banco
+    await prisma.contaReceber.create({ data: { id: "crSemDoc", empresaId: "e1", clienteId: a.json.id, numero: "CR-SD1", descricao: "Visita", valor: 100, status: "A_RECEBER", dataVencimento: new Date("2026-12-30T00:00:00Z") } });
+    const boleto = await chamar("contas-receber/[id]/boleto", "POST", { id: "crSemDoc" }, {});
+    expect(boleto.status).toBe(422);
+    expect(boleto.json.erro).toBe("Informe o CPF/CNPJ do cliente para emitir o boleto.");
+    // a nota mostra a pendência
+    const { pendenciasTomador } = await import("@/lib/nfse/nota");
+    expect(pendenciasTomador({ id: a.json.id, nome: "Maria", cpfCnpj: "", codigoCidade: null }).map((p) => p.texto)).toContain("CPF/CNPJ do cliente: informe para emitir a nota.");
+  });
+
+  // Fase 2 (22/12): a despesa para quem é só Cliente (o grupo "Outros cadastros" do seletor de Fornecedor)
+  it("conta a pagar para quem é só Cliente: marca Fornecedor ao salvar (histórico); sem CNPJ; inativo; outra empresa; permissão", async () => {
+    logar();
+    await prisma.cliente.createMany({ data: [
+      { id: "soCli", empresaId: "e1", nome: "Padaria Só Cliente", tipoPessoa: "JURIDICA", cpfCnpj: "04252011000110" },
+      { id: "soCliSemDoc", empresaId: "e1", nome: "Seu Joaquim", tipoPessoa: "FISICA", cpfCnpj: null },
+      { id: "soCliInativo", empresaId: "e1", nome: "Antigo Inativo", tipoPessoa: "FISICA", cpfCnpj: null, ativo: false },
+      { id: "soCliOutra", empresaId: "e2", nome: "Cliente da Outra", tipoPessoa: "FISICA", cpfCnpj: null },
+    ] });
+    // A lista do seletor: só a empresa de quem pede, só ativos, só quem não tem a etiqueta Fornecedor
+    const lista = await chamar("contas-pagar/outros-cadastros", "GET");
+    expect(lista.status).toBe(200);
+    const ids = lista.json.map((c: { id: string }) => c.id);
+    expect(ids).toEqual(expect.arrayContaining(["soCli", "soCliSemDoc"]));
+    expect(ids).not.toContain("soCliInativo");
+    expect(ids).not.toContain("soCliOutra");
+    const despesa = (corpo: Record<string, unknown>) => chamar("contas-pagar", "POST", {}, { descricao: "Troca de forno", valorTotal: 350, dataVencimento: "2099-12-10", dataCompetencia: "2099-12-01", contaBancariaId: null, ...corpo });
+    // Cliente vira fornecedor: a conta grava o fornecedor ligado ao cadastro, com a etiqueta; o histórico registra
+    const r = await despesa({ cadastroClienteId: "soCli" });
+    expect(r.status).toBe(201);
+    const f = await prisma.fornecedor.findFirst({ where: { empresaId: "e1", clienteId: "soCli" } });
+    expect(f).toMatchObject({ perfilFornecedor: true, documento: "04252011000110", nome: "Padaria Só Cliente" });
+    expect(r.json.fornecedorId).toBe(f.id);
+    const hist = await prisma.clienteAlteracao.findMany({ where: { clienteId: "soCli" } });
+    expect(hist.length).toBeGreaterThan(0);
+    // Saiu dos "Outros cadastros" (já é Fornecedor); a segunda despesa usa o fornecedor de sempre, sem criar outro
+    const depois = (await chamar("contas-pagar/outros-cadastros", "GET")).json.map((c: { id: string }) => c.id);
+    expect(depois).not.toContain("soCli");
+    expect((await despesa({ cadastroClienteId: "soCli" })).status).toBe(201);
+    expect(await prisma.fornecedor.count({ where: { empresaId: "e1", clienteId: "soCli" } })).toBe(1);
+    // Sem CPF/CNPJ: cria o fornecedor ligado, sem documento
+    const s2 = await despesa({ cadastroClienteId: "soCliSemDoc" });
+    expect(s2.status).toBe(201);
+    expect(await prisma.fornecedor.findFirst({ where: { clienteId: "soCliSemDoc" } })).toMatchObject({ documento: null, perfilFornecedor: true });
+    // Inativo: recusa, nada criado
+    const ina = await despesa({ cadastroClienteId: "soCliInativo" });
+    expect(ina.status).toBe(400);
+    expect(JSON.stringify(ina.json)).toContain("inativo");
+    expect(await prisma.fornecedor.count({ where: { clienteId: "soCliInativo" } })).toBe(0);
+    // Outra empresa: não encontra, nada criado, nenhuma conta
+    const antes = await prisma.contaPagar.count();
+    const outra = await despesa({ cadastroClienteId: "soCliOutra" });
+    expect(outra.status).toBe(400);
+    expect(await prisma.fornecedor.count({ where: { clienteId: "soCliOutra" } })).toBe(0);
+    expect(await prisma.contaPagar.count()).toBe(antes);
+    // Um cadastro só: fornecedor e cliente juntos não
+    expect((await despesa({ cadastroClienteId: "soCliSemDoc", fornecedorId: "fExist" })).status).toBe(400);
+    // Sem Financeiro › Fluxo de caixa: nem a lista nem a despesa
+    logar("e1", montarPermissoes({ financeiro: ["visualizar"], clientes: ["visualizar"] }), "OPERADOR");
+    expect((await chamar("contas-pagar/outros-cadastros", "GET")).status).toBe(403);
+    expect((await despesa({ cadastroClienteId: "soCliSemDoc" })).status).toBe(403);
     logar();
   });
 

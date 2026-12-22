@@ -96,3 +96,30 @@ describe("a aba da lista não é lembrada (o menu Clientes abre sempre em Client
     expect(readFileSync("app/(dashboard)/clientes/page.tsx", "utf8")).toContain("navegacao={NAVEGACAO_CLIENTES}");
   });
 });
+
+// Tela única, ajustes de 22/12 (decisões do Edione)
+describe("tela única: Mais ações do cadastro aberto, nome no menu e aviso da despesa para quem é só Cliente", () => {
+  const ler = (f: string) => readFileSync(f, "utf8");
+  it("Excluir sai da linha e fica em Mais ações, só sem histórico e com Clientes › Excluir", () => {
+    const mais = ler("components/clientes/mais-acoes-cliente.tsx");
+    expect(mais).toContain('const podeExcluir = excluivel && pode("clientes", "excluir");');
+    expect(mais).toContain("<InativarRegistro");
+    expect(mais).toContain("window.print()");
+    const ficha = ler("app/(dashboard)/clientes/[id]/page.tsx");
+    expect(ficha).toContain('pode(u.permissoes, "clientes", "excluir", u.role) ? clientesExcluiveis(u.empresaId, [id])');
+    expect(ler("components/forms/cliente-form.tsx")).toContain("<MaisAcoesCliente");
+  });
+  it("o menu e o caminho do topo dizem Clientes e fornecedores", () => {
+    expect(ler("components/layout/sidebar.tsx")).toContain('{ href: "/clientes", icone: Users, label: "Clientes e fornecedores" }');
+    expect(ler("components/layout/header.tsx")).toContain('clientes: "Clientes e fornecedores",');
+  });
+  it("Nova despesa: quem é só Cliente aparece em Outros cadastros e o salvar pergunta antes de marcar Fornecedor", async () => {
+    const { contraparteDaDespesa, opcoesOutrosCadastros, valorDoCadastroCliente } = await import("@/lib/financeiro/lancamento");
+    expect(contraparteDaDespesa(valorDoCadastroCliente("c9"))).toEqual({ fornecedorId: null, tecnicoId: null, cadastroClienteId: "c9" });
+    expect(contraparteDaDespesa("f1")).toEqual({ fornecedorId: "f1", tecnicoId: null });
+    expect(opcoesOutrosCadastros([{ id: "c9", nome: "Padaria" }])[0]).toMatchObject({ value: "cadastro:c9", label: "Padaria (Cliente)", secao: "Outros cadastros (só Cliente)" });
+    const form = ler("components/financeiro/lancamento/form-lancamento.tsx");
+    expect(form).toContain("titulo: `${nome} é só Cliente`");
+    expect(form).toContain('confirmarTexto: "Salvar e marcar Fornecedor"');
+  });
+});
