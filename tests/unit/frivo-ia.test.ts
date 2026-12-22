@@ -165,7 +165,8 @@ describe("isolamento por empresa", () => {
     const c = ctx(permissoesTotais(), "e1", "ADMIN");
     // fluxo_mes roda o extrato inteiro (lib/financeiro/extrato), que este banco falso não imita: o isolamento dela é
     // provado no PostgreSQL real (tests/unit/frivo-ia-ferramentas-pg)
-    for (const f of FERRAMENTAS.filter((x) => x.nome !== "fluxo_mes")) {
+    // As preparar_* da Fase 5 (só preparam a proposta) têm o isolamento provado no PostgreSQL real: tests/unit/frivo-ia-acoes-pg
+    for (const f of FERRAMENTAS.filter((x) => x.nome !== "fluxo_mes" && !x.nome.startsWith("preparar_"))) {
       banco.chamadas.length = 0;
       const r = await executarFerramenta(f.nome, EXEMPLO[f.nome], c);
       expect(r.ok, `${f.nome}: ${JSON.stringify(r)}`).toBe(true);

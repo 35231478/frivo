@@ -93,7 +93,7 @@ describe("a página do Frivo IA", () => {
   it("a página: título e linha do que faz, sem emoji, sem brilho; perguntas calculadas no servidor pelas ferramentas", () => {
     const pagina = ler("app/(dashboard)/frivo-ia/page.tsx");
     expect(pagina).toContain("perguntasProntas(ctx)");
-    expect(pagina).toContain("Consulta os dados do sistema · não altera nada");
+    expect(pagina).toContain("Consulta os dados do sistema · só grava com confirmação");
     expect(pagina).not.toMatch(/Sparkles|bg-gradient|\p{Extended_Pictographic}/u);
     expect(pagina).not.toMatch(/ANTHROPIC_API_KEY\}|chave/i);
     expect(ler("components/ia/conversa-frivo-ia.tsx")).not.toMatch(/Sparkles|\p{Extended_Pictographic}/u);
