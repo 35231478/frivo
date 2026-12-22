@@ -29,6 +29,7 @@ import {
 import type { MedicaoTela, MedicoesTela } from "@/lib/projetos/medicao-server";
 import type { FinanceiroMedicoes } from "@/lib/projetos/medicao-financeiro-server";
 import type { ProjetoTela } from "@/lib/projetos/servidor";
+import { chaveHojeBR } from "@/lib/fuso";
 
 type Linha = MedicaoTela["linhas"][number];
 type Modo = "QTD" | "PCT";
@@ -666,8 +667,7 @@ export function MotivoMedicao({ url, titulo, botao, rotulo, sucesso, perigo, onF
 /* ───────── liberar a retenção ───────── */
 
 function LiberarRetencao({ base, valor, diasVencimento, onFechar, onLiberada }: { base: string; valor: number; diasVencimento: number | null; onFechar: () => void; onLiberada: () => void }) {
-  const hoje = new Date().toISOString().slice(0, 10);
-  const [vencimento, setVencimento] = useState(new Date(Date.parse(`${hoje}T00:00:00Z`) + (diasVencimento ?? DIAS_VENCIMENTO_PADRAO) * 86_400_000).toISOString().slice(0, 10));
+  const [vencimento, setVencimento] = useState(chaveHojeBR(diasVencimento ?? DIAS_VENCIMENTO_PADRAO));
   const [salvando, setSalvando] = useState(false);
   const erros = useErrosDoFormulario();
   async function liberar() {

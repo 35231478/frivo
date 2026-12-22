@@ -25,6 +25,7 @@ import { contextoContar } from "@/lib/tecnico/contar";
 import { operacoesDaConferencia, textoGravados, type Conferencia } from "@/lib/tecnico/contar-gravar";
 import { TEXTO_ESTADO_RELATO, aoMudarGuardados, apagarRelato, estadoDoRelato, guardarRelato, relatosDaAtividade, type RelatoGuardado } from "@/lib/tecnico/contar-guardados";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import { horaBR } from "@/lib/fuso";
 
 /** O prazo do pedido ao servidor: passou, fica a regra do aparelho */
 export const PRAZO_CONTAR_MS = 25_000;
@@ -117,7 +118,7 @@ export function ContarOQueFoiFeito({ x, r, equipamentoId, registrar }: Props) {
       {guardados.map((g) => (
         <button key={g.id} type="button" onClick={() => { setDeRelato(g); setAberto(true); }} data-relato-guardado={estadoDoRelato(g)}
           className="w-full rounded-card border border-surface-border bg-white px-3 py-2 text-left text-sm active:bg-surface-alt touch-target">
-          <span className="block font-semibold text-ink">Relato das {new Date(g.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
+          <span className="block font-semibold text-ink">Relato das {horaBR(g.em)}</span>
           <span className={cn("block", estadoDoRelato(g) === "pronto" ? "text-ok-texto" : "text-ink-muted")}>{TEXTO_ESTADO_RELATO[estadoDoRelato(g)]}</span>
         </button>
       ))}

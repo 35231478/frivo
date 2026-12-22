@@ -6,6 +6,7 @@ import { ErroRecorrencia, tornarContaRecorrente } from "@/lib/financeiro/conta-p
 import { recorrenciaUpdateSchema } from "@/lib/validations";
 import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { recusaFolha, recusaVirarFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { hojeDiaCivil } from "@/lib/fuso";
 
 /**
  * TORNAR RECORRENTE uma conta a pagar que já existe: a conta NÃO é recriada — continua com o
@@ -30,14 +31,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // A conta dá a descrição, o favorecido e o valor que faltarem; a regra precisa estar completa
   const conta = await prisma.contaPagar.findFirst({ where: { id, empresaId } });
   if (!conta) return NextResponse.json({ erro: "Conta não encontrada." }, { status: 404 });
-  const base = conta.dataVencimento ?? new Date();
+  const base = conta.dataVencimento ?? hojeDiaCivil();
   const completa = {
     ...d,
     descricao: d.descricao ?? conta.descricao,
     valor: d.valor ?? Number(conta.valorTotal),
-    inicioAno: d.inicioAno ?? base.getFullYear(),
-    inicioMes: d.inicioMes ?? base.getMonth() + 1,
-    diaVencimento: d.diaVencimento ?? base.getDate(),
+    inicioAno: d.inicioAno ?? base.getUTCFullYear(),
+    inicioMes: d.inicioMes ?? base.getUTCMonth() + 1,
+    diaVencimento: d.diaVencimento ?? base.getUTCDate(),
     passoMeses: d.passoMeses ?? 1,
   };
   // A regra nova é sempre com fim (P4): termina após N ocorrências
