@@ -102,7 +102,7 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
   }
 
   async function excluir(v: Vinculo) {
-    const ok = await confirmar({ titulo: "Desvincular tipo de equipamento", mensagem: `O formulário deixa de aparecer para ${v.tipoEquipamento.nome} nas OS de ${v.tipoOs.nome}. As respostas já dadas continuam.`, confirmarTexto: "Desvincular", perigo: true });
+    const ok = await confirmar({ titulo: "Desvincular tipo de equipamento", mensagem: `Sai das OS de ${v.tipoOs.nome} para ${v.tipoEquipamento.nome}. As respostas dadas ficam.`, confirmarTexto: "Desvincular", perigo: true });
     if (!ok) return;
     setGravando(v.id);
     const r = await fetch(url(v, v.id), { method: "DELETE" }).catch(() => null);
