@@ -38,6 +38,7 @@ describe("scripts do banco do robô não dependem do login", () => {
   it("a conferência acha o caminho quando ele existe", () => {
     // Um guarda de rota com o login no topo (o escopo/proprios-server.ts busca a sessão só dentro da função, desde o Pacote F)
     expect(caminhoAteOLogin("lib/cadastros/rotas.ts")?.at(-1)).toBe("next-auth");
+    expect(caminhoAteOLogin("lib/permissoes-server.ts")?.at(-1)).toBe("next-auth");
     expect(caminhoAteOLogin("lib/escopo/proprios-server.ts")).toBeNull();
   });
 });
