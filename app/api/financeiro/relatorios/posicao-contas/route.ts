@@ -6,6 +6,7 @@ import { arquivoPosicao, tabelaPosicao } from "@/lib/financeiro/posicao-contas";
 import { ladosDaPosicao, posicaoDaEmpresa } from "@/lib/financeiro/posicao-contas-server";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
  * Exportar da Posição de contas por cliente/fornecedor (lib/financeiro/posicao-contas.ts) em PDF, planilha ou CSV, com
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const agora = new Date();
   const [p, empresa] = await Promise.all([
-    posicaoDaEmpresa(u.empresaId, sp, lados, agora),
+    posicaoDaEmpresa(u.empresaId, sp, lados, agora, semFolhaPara(u)),
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
   ]);
   const tabela = tabelaPosicao(p, { rotuloPeriodo: p.periodo.rotulo, busca: p.busca, arquivo: arquivoPosicao(p.lado, p.periodo.dias, p.periodo.mes) });

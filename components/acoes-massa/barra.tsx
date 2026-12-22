@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Ban, CheckCircle2, Download, FileText, Loader2, Printer, QrCode, Receipt, RotateCcw, Tags, X, XCircle } from "lucide-react";
@@ -9,6 +9,8 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { usePainelGaveta } from "@/components/ui/drawer";
 import { abrirCamada, fecharCamada, noTopo } from "@/components/ui/camadas";
+import { usePadraoRodape } from "@/components/ui/padrao-janela";
+import { CLASSE_JANELA } from "@/lib/ui/janela";
 import { useSelecaoMassa } from "@/components/acoes-massa/selecao";
 import {
   ENTIDADE, LIMITE_CONFIRMACAO_REFORCADA, MAX_SELECAO, TAMANHO_PARTE, podeAcao, podeExportar, type AcaoItem,
@@ -189,6 +191,9 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
 
   // É uma camada: com ela aberta, o Esc e o Tab não vão para a gaveta de baixo (se houver)
   const [camada] = useState(() => abrirCamada());
+  // O rodapé no padrão das janelas (Cancelar à esquerda, a ação à direita, preso embaixo)
+  const corpoRef = useRef<HTMLDivElement>(null);
+  usePadraoRodape(true, corpoRef);
   useEffect(() => () => fecharCamada(camada), [camada]);
   useEffect(() => {
     const fechar = (e: KeyboardEvent) => { if (e.key === "Escape" && etapa === "confirmar" && noTopo(camada)) onFechar(false); };
@@ -242,9 +247,9 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
   return (
     <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-label={`${def.rotulo} em massa`} data-modal-massa={etapa}>
       <div className="absolute inset-0 bg-ink/40" onClick={() => etapa === "confirmar" && onFechar(false)} />
-      <div className={cn("relative bg-white w-full rounded-t-card sm:rounded-card border border-surface-border shadow-elevated max-h-[92vh] overflow-y-auto pb-[var(--area-segura-baixo)] sm:pb-0",
-        def.formulario ? "sm:max-w-2xl" : "sm:max-w-lg")}>
-        <div className="px-5 py-4 border-b border-surface-border flex items-center justify-between gap-3 sticky top-0 bg-white">
+      <div className={cn("relative bg-white w-full rounded-t-card sm:rounded-card border border-surface-border shadow-elevated max-h-[92vh] flex flex-col overflow-hidden pb-[var(--area-segura-baixo)] sm:pb-0",
+        def.formulario ? CLASSE_JANELA.media : CLASSE_JANELA.pequena)}>
+        <div className="px-5 py-4 border-b border-surface-border flex items-center justify-between gap-3 shrink-0 bg-white">
           <h3 className="font-display text-base font-semibold text-ink">
             {etapa === "resultado" ? "Resultado" : `${def.titulo ?? def.rotulo} ${fmt(total)} ${total === 1 ? ent.singular : ent.plural}`}
           </h3>
@@ -253,7 +258,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
           )}
         </div>
 
-        <div className="p-5 space-y-4">
+        <div ref={corpoRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-4" data-corpo-janela>
           {etapa === "confirmar" && (
             <>
               <p className="text-sm text-ink">{def.impacto}</p>

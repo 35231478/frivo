@@ -11,6 +11,7 @@
  *
  * Regras puras (tela, rota e testes usam as mesmas). O servidor está em lib/os/reabrir-server.ts.
  */
+import { pode, type Permissoes } from "@/lib/permissoes";
 
 export const MOTIVO_REABRIR_MIN = 10;
 export const MOTIVO_REABRIR_MAX = 500;
@@ -22,6 +23,17 @@ export const MSG_NADA_CONCLUIDO = "Não há atividade concluída para reabrir ne
 export const MSG_ATIVIDADE_NAO_CONCLUIDA = "Só a atividade concluída pode ser reabrida.";
 /** A troca de situação pela edição não tira mais a atividade de Concluída: o caminho é o Reabrir (pede o motivo) */
 export const MSG_USE_REABRIR = "Para tirar a atividade de Concluída, use “Reabrir” no menu “...” da atividade (pede o motivo).";
+
+/**
+ * Decisão de 22/12: mudar a SITUAÇÃO de uma OS concluída (ajustar à mão, cancelar, voltar ao automático, criar atividade
+ * que a tira de Concluída) pede "Reabrir OS" em qualquer caminho: tela, lote, app e API. Corrigir os campos (descrição,
+ * material, valores) segue com "Editar".
+ */
+export const MSG_CONCLUIDA_PEDE_REABRIR = "OS concluída: para mudar a situação é preciso a permissão Reabrir OS.";
+
+/** A OS concluída está travada para quem age? (sem as permissões de quem age, a resposta é sim) */
+export const concluidaTravada = (statusOs: string, permissoes: Permissoes | null | undefined, role?: string): boolean =>
+  statusOs === "CONCLUIDA" && !pode(permissoes, "ordens", "reabrir", role);
 
 /** O motivo digitado, já sem espaços sobrando; ou o erro */
 export function lerMotivoReabrir(v: unknown): { ok: true; motivo: string } | { ok: false; erro: string } {

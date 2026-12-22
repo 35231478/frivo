@@ -5,6 +5,7 @@ import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, fo
 import { validarRegra } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { atualizarRecorrencia, encerrarRecorrencia, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { recorrenciaUpdateSchema } from "@/lib/validations";
+import { recusaRepeticaoDeFolha, recusaVirarFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
  * Uma despesa recorrente: ver, editar a regra e ENCERRAR.
@@ -17,6 +18,8 @@ export async function GET(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "visualizar");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
+  const folha = await recusaRepeticaoDeFolha(guard.session.user!, id);
+  if (folha) return folha;
 
   const regra = await prisma.contaPagarRecorrencia.findFirst({
     where: { id, empresaId: guard.session.user.empresaId },
@@ -39,6 +42,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
+  const folha = await recusaRepeticaoDeFolha(guard.session.user!, id);
+  if (folha) return folha;
   const empresaId = guard.session.user.empresaId;
 
   const atual = await prisma.contaPagarRecorrencia.findFirst({ where: { id, empresaId } });
@@ -47,6 +52,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const parsed = recorrenciaUpdateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
   const d = parsed.data;
+  const viraFolha = await recusaVirarFolha(guard.session.user!, d);
+  if (viraFolha) return viraFolha;
 
   // a regra completa (a atual, com o que veio) precisa continuar válida. Mexeu no término: sempre com fim (P4), também
   // na regra antiga sem fim que está sendo editada
@@ -95,6 +102,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
+  const folha = await recusaRepeticaoDeFolha(guard.session.user!, id);
+  if (folha) return folha;
   const motivo = req.nextUrl.searchParams.get("motivo");
 
   try {

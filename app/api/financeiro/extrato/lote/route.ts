@@ -5,8 +5,9 @@ import { pode } from "@/lib/permissoes";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { ErroConta, corpoErroConta } from "@/lib/financeiro/parcelas-server";
-import { ACOES_LOTE_EXTRATO, MAX_LOTE, motivoPedidoExtratoInvalido } from "@/lib/financeiro/extrato-acoes";
+import { ACOES_LOTE_EXTRATO, MAX_LOTE, motivoPedidoExtratoInvalido, separarPorLista } from "@/lib/financeiro/extrato-acoes";
 import { executarLoteExtrato } from "@/lib/financeiro/extrato-lote-server";
+import { recusaFolha, recusaFolhaDoPagamento } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
  * Ações em lote do extrato (POST /api/financeiro/extrato/lote, PR F5). A permissão é a do extrato (Fluxo de caixa);
@@ -32,6 +33,9 @@ export async function POST(req: NextRequest) {
   const d = parsed.data;
   const invalido = motivoPedidoExtratoInvalido(d.acao, d);
   if (invalido) return NextResponse.json({ erro: invalido }, { status: 400 });
+  const alvos = separarPorLista(d.linhas);
+  const folha = (await recusaFolha(u, alvos.pagar)) ?? (await recusaFolhaDoPagamento(u, alvos.pagamentos));
+  if (folha) return folha;
 
   // A conta escolhida precisa ser da empresa e estar ativa
   let contaBancariaId: string | null = null;
