@@ -11,7 +11,7 @@ import { CABECALHO_CAMINHO } from "@/lib/acesso/sem-sessao-pagina";
 import { MENSAGEM_TROCA_PENDENTE, decisaoDaTroca, trocaPendente } from "@/lib/acesso/troca-obrigatoria";
 import { MENSAGEM_DOIS_FATORES_PENDENTE, ativacaoPendente, decisaoDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
 import { MENSAGEM_SOMENTE_LEITURA, decisaoSomenteLeitura } from "@/lib/acesso/somente-leitura";
-import { MENSAGEM_ASSINATURA_BLOQUEADA, decisaoAssinatura } from "@/lib/assinatura/bloqueio";
+import { MENSAGEM_ASSINATURA_BLOQUEADA, decisaoAssinatura, precisaDaAcaoDoCorpo } from "@/lib/assinatura/bloqueio";
 
 // Instância leve do Auth.js (sem provider/bcrypt/Prisma) — apenas lê e verifica o
 // JWT da sessão. Isso mantém o bundle do middleware bem abaixo do limite do Edge.
@@ -95,7 +95,7 @@ function seguir(req: NextRequest): NextResponse {
   return NextResponse.next({ request: { headers: cabecalhos } });
 }
 
-const portao = auth(function middleware(req: NextRequest & { auth: any }) {
+const portao = auth(async function middleware(req: NextRequest & { auth: any }) {
   const { pathname } = req.nextUrl;
 
   const ehRotaPublica = rotasPublicasExatas.includes(pathname) || rotasPublicas.some((rota) => pathname.startsWith(rota));
@@ -149,7 +149,11 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
     if (leitura?.tipo === "configuracao") return redirecionar(new URL("/sem-permissao", req.url));
     // Assinatura do Frivo em atraso depois da carência: somente leitura para a empresa toda, menos a própria conta e a
     // assinatura (para pagar). As telas abrem; nada é apagado (lib/assinatura/bloqueio)
-    const assinatura = decisaoAssinatura(pathname, req.method, req.auth.user);
+    // (exportar em massa sai por POST: a ação vem no corpo, lido só neste caso)
+    const acaoDoCorpo = precisaDaAcaoDoCorpo(pathname, req.method, req.auth.user)
+      ? await req.clone().json().then((b: { acao?: unknown } | null) => b?.acao, () => undefined)
+      : undefined;
+    const assinatura = decisaoAssinatura(pathname, req.method, req.auth.user, acaoDoCorpo);
     if (assinatura) {
       return assinatura.api
         ? NextResponse.json({ erro: MENSAGEM_ASSINATURA_BLOQUEADA }, { status: 403 })

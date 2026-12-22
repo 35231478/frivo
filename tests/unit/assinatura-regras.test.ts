@@ -5,10 +5,10 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  CARENCIA_DIAS, MAX_PLANOS, acessoBloqueado, centavosDoTexto, estadoDoAcesso, formaDoBillingType, lerAviso, lerPlano, planoContratavel,
+  CARENCIA_DIAS, DIAS_AVISO_FIM_DO_TESTE, MAX_PLANOS, acessoBloqueado, centavosDoTexto, estadoDoAcesso, formaDoBillingType, lerAviso, lerPlano, planoContratavel,
   proximaSituacao, rotuloDaFase, situacaoDoAviso, situacaoDoStatus, textoDaFaixa,
 } from "@/lib/assinatura/regras";
-import { LIBERADOS_ASSINATURA_BLOQUEADA, decisaoAssinatura } from "@/lib/assinatura/bloqueio";
+import { LIBERADOS_ASSINATURA_BLOQUEADA, decisaoAssinatura, precisaDaAcaoDoCorpo } from "@/lib/assinatura/bloqueio";
 
 // 15/01/2027 às 10h em Brasília
 const AGORA = new Date("2027-01-15T13:00:00Z");
@@ -27,11 +27,18 @@ describe("estadoDoAcesso", () => {
     expect(estadoDoAcesso({ situacao: "TESTE", testeAte: dia("2027-01-28"), pagou: false }, [], AGORA).diasDeTeste).toBe(14);
   });
 
-  it("teste que acabou sem pagamento: carência e depois somente leitura", () => {
+  it("teste que acabou sem assinatura: somente leitura no dia seguinte ao último dia, sem carência", () => {
     const t = (fim: string) => estadoDoAcesso({ situacao: "TESTE", testeAte: dia(fim), pagou: false }, [], AGORA);
-    expect(t("2027-01-14")).toMatchObject({ fase: "CARENCIA", diasAtraso: 1, diasAteLeitura: CARENCIA_DIAS, pendenteDesde: "2027-01-14" });
-    expect(t("2027-01-08")).toMatchObject({ fase: "CARENCIA", diasAtraso: 7, diasAteLeitura: 1 });
-    expect(t("2027-01-07")).toMatchObject({ fase: "LEITURA", diasAtraso: 8 });
+    expect(t("2027-01-15")).toMatchObject({ fase: "TESTE", diasDeTeste: 1 });
+    expect(t("2027-01-14")).toMatchObject({ fase: "LEITURA", diasAtraso: 1, pendenteDesde: "2027-01-14", testeAcabou: true });
+    expect(t("2026-12-01")).toMatchObject({ fase: "LEITURA", testeAcabou: true });
+  });
+
+  it("assinou depois que o teste acabou: a 1ª fatura tem a carência contada do fim do teste", () => {
+    const a = (fim: string) => estadoDoAcesso({ situacao: "ATIVA", testeAte: dia(fim), pagou: false }, [dia("2027-01-15")], AGORA);
+    expect(a("2027-01-14")).toMatchObject({ fase: "CARENCIA", diasAtraso: 1, diasAteLeitura: CARENCIA_DIAS });
+    expect(a("2027-01-07")).toMatchObject({ fase: "LEITURA", diasAtraso: 8 });
+    expect(a("2027-01-07").testeAcabou).toBeUndefined();
   });
 
   it("assinar sem pagar não zera o atraso do teste; o 1º pagamento encerra o teste de vez", () => {
@@ -43,6 +50,8 @@ describe("estadoDoAcesso", () => {
 
   it("assinou no teste: segue em teste até o fim, e a 1ª fatura vence no último dia do teste", () => {
     expect(estadoDoAcesso({ situacao: "ATIVA", testeAte: dia("2027-01-20"), pagou: false }, [dia("2027-01-20")], AGORA).fase).toBe("TESTE");
+    // Pagou a 1ª fatura antes do fim do teste: já é pagante
+    expect(estadoDoAcesso({ situacao: "ATIVA", testeAte: dia("2027-01-20"), pagou: true }, [], AGORA).fase).toBe("EM_DIA");
   });
 
   it("em dia, carência e somente leitura pela fatura em aberto mais antiga (vence dia 5: aviso de 6 a 12, leitura no 13)", () => {
@@ -78,8 +87,18 @@ describe("o plano", () => {
   });
 
   it("lerPlano: nome, valor a definir, dias de teste", () => {
-    expect(lerPlano({ nome: "Essencial", valor: "", diasTeste: 14 })).toEqual({ ok: true, dados: { nome: "Essencial", valorCentavos: null, diasTeste: 14, ativo: true } });
+    expect(lerPlano({ nome: "Essencial", valor: "", diasTeste: 14 })).toEqual({ ok: true, dados: {
+      nome: "Essencial", valorCentavos: null, diasTeste: 14, ativo: true, descricao: null,
+      limiteTecnicos: null, limiteUsuariosEscritorio: null, limiteIaTeste: null, frivoIa: false, licitacoes: false,
+    } });
     expect(lerPlano({ nome: "E", valor: "-3", diasTeste: 120 })).toEqual({ ok: false, erros: { nome: expect.any(String), valor: expect.any(String), diasTeste: expect.any(String) } });
+    // Os limites (vazio = sem limite) e os recursos
+    expect(lerPlano({ nome: "Completo", valor: "697", diasTeste: 30, descricao: "  Tudo   do Essencial ", limiteTecnicos: "15", limiteUsuariosEscritorio: "", limiteIaTeste: 50, frivoIa: true, licitacoes: true }))
+      .toEqual({ ok: true, dados: expect.objectContaining({ valorCentavos: 69700, descricao: "Tudo do Essencial", limiteTecnicos: 15, limiteUsuariosEscritorio: null, limiteIaTeste: 50, frivoIa: true, licitacoes: true }) });
+    expect(lerPlano({ nome: "Completo", limiteTecnicos: "0", limiteUsuariosEscritorio: "2,5", limiteIaTeste: "x" })).toEqual({ ok: false, erros: {
+      limiteTecnicos: expect.any(String), limiteUsuariosEscritorio: expect.any(String), limiteIaTeste: expect.any(String),
+    } });
+    expect(lerPlano({ nome: "Completo", frivoIa: "true" }).ok && (lerPlano({ nome: "Completo", frivoIa: "true" }) as any).dados.frivoIa).toBe(false);
     expect(lerPlano({ nome: "Completo", valor: "0", diasTeste: 0 }).ok).toBe(false);
   });
 
@@ -130,11 +149,15 @@ describe("os avisos do Asaas", () => {
 
 describe("a faixa do topo", () => {
   it("fim do teste perto, carência e somente leitura; em dia, sem faixa", () => {
-    expect(textoDaFaixa(estadoDoAcesso({ situacao: "TESTE", testeAte: dia("2027-01-17"), pagou: false }, [], AGORA), "2027-01-17")).toBe("O teste grátis vai até 17/01/2027.");
-    expect(textoDaFaixa(estadoDoAcesso({ situacao: "TESTE", testeAte: dia("2027-02-17"), pagou: false }, [], AGORA), "2027-02-17")).toBeNull();
+    const noTeste = (fim: string) => textoDaFaixa(estadoDoAcesso({ situacao: "TESTE", testeAte: dia(fim), pagou: false }, [], AGORA), fim);
+    expect(noTeste("2027-01-21")).toBe("O teste grátis termina em 21/01/2027 (faltam 7 dias).");
+    expect(noTeste("2027-01-15")).toBe("O teste grátis termina em 15/01/2027 (último dia).");
+    expect(noTeste("2027-01-22")).toBeNull();
+    expect(noTeste("2027-01-14")).toMatch(/^O teste grátis acabou: o sistema está somente leitura até assinar/);
     expect(textoDaFaixa(estadoDoAcesso(ativa, [dia("2027-01-14")], AGORA), null)).toMatch(/somente leitura em 7 dias/);
     expect(textoDaFaixa(estadoDoAcesso(ativa, [dia("2027-01-08")], AGORA), null)).toMatch(/em 1 dia\.$/);
     expect(textoDaFaixa(estadoDoAcesso(ativa, [dia("2027-01-01")], AGORA), null)).toMatch(/^Assinatura em atraso/);
+    expect(DIAS_AVISO_FIM_DO_TESTE).toEqual([7, 3, 1]);
     expect(textoDaFaixa(estadoDoAcesso(ativa, [], AGORA), null)).toBeNull();
   });
 });
@@ -151,11 +174,43 @@ describe("a trava das gravações (middleware)", () => {
     expect(decisaoAssinatura("/api/assinatura/simulacao", "POST", bloqueado)).toBeNull();
     expect(decisaoAssinatura("/api/perfil/senha", "PUT", bloqueado)).toBeNull();
     expect(decisaoAssinatura("/api/assinaturas-falsas", "POST", bloqueado)).toEqual({ tipo: "grava", api: true });
+    // Somente leitura é ler e exportar: as exportações que saem por POST passam; a cobrança em lote (boletos), não
+    expect(decisaoAssinatura("/api/configuracoes/exportar-dados/baixar", "POST", bloqueado)).toBeNull();
+    expect(decisaoAssinatura("/api/acoes-massa", "POST", bloqueado, "exportar")).toBeNull();
+    expect(decisaoAssinatura("/api/acoes-massa", "POST", bloqueado, "ids-do-filtro")).toBeNull();
+    expect(decisaoAssinatura("/api/acoes-massa", "POST", bloqueado, "inativar")).toEqual({ tipo: "grava", api: true });
+    expect(decisaoAssinatura("/api/acoes-massa", "POST", bloqueado)).toEqual({ tipo: "grava", api: true });
+    expect(decisaoAssinatura("/api/contas-receber/lote/cobranca", "POST", bloqueado)).toEqual({ tipo: "grava", api: true });
+    expect(precisaDaAcaoDoCorpo("/api/acoes-massa", "POST", bloqueado)).toBe(true);
+    expect(precisaDaAcaoDoCorpo("/api/acoes-massa", "POST", {})).toBe(false);
+    expect(precisaDaAcaoDoCorpo("/api/clientes", "POST", bloqueado)).toBe(false);
     expect(LIBERADOS_ASSINATURA_BLOQUEADA).toContain("/api/assinatura");
   });
   it("sem a marca, nada muda", () => {
     expect(decisaoAssinatura("/api/clientes", "POST", {})).toBeNull();
     expect(decisaoAssinatura("/api/clientes", "POST", null)).toBeNull();
     expect(decisaoAssinatura("/api/clientes", "POST", { assinaturaBloqueada: "true" })).toBeNull();
+  });
+});
+
+describe("a marca de somente leitura nas permissões da sessão", () => {
+  it("nem o administrador grava; ver continua; sem a marca, nada muda", async () => {
+    const { pode, comMarcaSomenteLeitura, temMarcaSomenteLeitura } = await import("@/lib/permissoes");
+    const marcadas = comMarcaSomenteLeitura({ clientes: { visualizar: true, criar: true } });
+    expect(temMarcaSomenteLeitura(marcadas)).toBe(true);
+    for (const role of ["ADMIN", "SUPER_ADMIN", "OPERADOR"]) {
+      expect(pode(marcadas, "clientes", "criar", role)).toBe(false);
+      expect(pode(marcadas, "clientes", "editar", role)).toBe(false);
+      expect(pode(marcadas, "clientes", "visualizar", role)).toBe(true);
+    }
+    expect(pode({}, "clientes", "criar", "ADMIN")).toBe(true);
+    expect(pode(comMarcaSomenteLeitura(null), "ordens", "visualizar", "ADMIN")).toBe(true);
+  });
+
+  it("a sessão só ganha a marca com a assinatura bloqueada", async () => {
+    const { authConfig } = await import("@/auth.config");
+    const sessao = (token: object) => (authConfig.callbacks!.session as any)({ session: { user: {} }, token: { id: "u", role: "ADMIN", permissoes: {}, ...token } });
+    expect((await sessao({ assinaturaBloqueada: true })).user.permissoes).toEqual({ _somenteLeitura: { visualizar: true } });
+    expect((await sessao({})).user.permissoes).toEqual({});
   });
 });

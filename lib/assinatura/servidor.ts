@@ -5,6 +5,7 @@
  * Frivo (SUPER_ADMIN) lê só o mínimo de cada empresa (nome, CNPJ, situação, plano, faturas), nada de dentro dela.
  * Nada aqui apaga dado: o atraso só deixa a empresa em somente leitura (./bloqueio), e voltar a pagar destrava.
  */
+import { iaNoTeste, vagasDaEmpresa } from "@/lib/assinatura/plano-da-empresa";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -25,8 +26,10 @@ export const MSG_DESLIGADA = "A assinatura pelo Frivo ainda não está disponív
 
 /* ───────────────────────── Planos ───────────────────────── */
 
-const paraPlano = (p: { id: string; ordem: number; nome: string; valorCentavos: number | null; diasTeste: number; ativo: boolean }): PlanoTela =>
-  ({ id: p.id, ordem: p.ordem, nome: p.nome, valorCentavos: p.valorCentavos, diasTeste: p.diasTeste, ativo: p.ativo });
+const paraPlano = (p: PlanoTela & Record<string, unknown>): PlanoTela => ({
+  id: p.id, ordem: p.ordem, nome: p.nome, valorCentavos: p.valorCentavos, diasTeste: p.diasTeste, ativo: p.ativo, descricao: p.descricao,
+  limiteTecnicos: p.limiteTecnicos, limiteUsuariosEscritorio: p.limiteUsuariosEscritorio, frivoIa: p.frivoIa, licitacoes: p.licitacoes, limiteIaTeste: p.limiteIaTeste,
+});
 
 export async function listarPlanos(): Promise<PlanoTela[]> {
   const ps = await prisma.planoFrivo.findMany({ orderBy: { ordem: "asc" } });
@@ -69,6 +72,9 @@ export interface TelaAssinatura {
   } | null;
   planos: PlanoTela[];
   cobrancas: CobrancaTela[];
+  /** As vagas do plano em uso (técnicos e usuários de escritório) e o uso da IA no teste (null = sem limite agora). */
+  vagas: { tecnicos: { usados: number; limite: number | null }; usuarios: { usados: number; limite: number | null } };
+  iaNoTeste: { usados: number; limite: number } | null;
 }
 
 const paraCobranca = (c: { id: string; valorCentavos: number; vencimento: Date; situacao: string; forma: string | null; linkPagamento: string | null; pagaEm: Date | null }): CobrancaTela => ({
@@ -93,12 +99,14 @@ export async function estadoDaEmpresa(empresaId: string, agora: Date = new Date(
 }
 
 export async function telaDaAssinatura(empresaId: string, agora: Date = new Date()): Promise<TelaAssinatura> {
-  const [a, planos] = await Promise.all([
+  const [a, planos, vagas, ia] = await Promise.all([
     prisma.assinaturaFrivo.findUnique({
       where: { empresaId },
       include: { plano: { select: { nome: true } }, cobrancas: { orderBy: { vencimento: "desc" }, take: 24 } },
     }),
     listarPlanos(),
+    vagasDaEmpresa(empresaId),
+    iaNoTeste(empresaId),
   ]);
   const abertas = a ? await prisma.cobrancaFrivo.findMany({ where: { assinaturaId: a.id, situacao: { in: ["PENDENTE", "VENCIDA"] } }, select: { situacao: true, vencimento: true } }) : [];
   const estado = estadoDe(a, abertas, agora);
@@ -113,6 +121,8 @@ export async function telaDaAssinatura(empresaId: string, agora: Date = new Date
     } : null,
     planos: planos.filter((p) => p.ativo),
     cobrancas: (a?.cobrancas ?? []).map(paraCobranca),
+    vagas,
+    iaNoTeste: ia,
   };
 }
 
@@ -184,7 +194,10 @@ export async function assinar(empresaId: string, corpo: { planoId?: unknown; for
       // Grava já: se a assinatura falhar depois, o próximo clique não cria outro cliente no Asaas
       await prisma.assinaturaFrivo.update({ where: { id: a.id }, data: { asaasClienteId: clienteId } });
     }
-    const valorCentavos = plano.valorCentavos!;
+    // Mudança de preço não alcança quem já assinou: trocar só a forma de pagamento mantém o valor contratado; o preço
+    // de agora vale para quem assina ou troca de plano
+    const mesmoPlano = !!a.asaasAssinaturaId && a.planoId === plano.id && a.valorCentavos != null;
+    const valorCentavos = mesmoPlano ? a.valorCentavos! : plano.valorCentavos!;
     const billingType = BILLING_TYPE[forma];
     const descricao = `Frivo - plano ${plano.nome}`;
     let cobrancas: CobrancaAsaas[];
@@ -377,7 +390,8 @@ export async function painelDoDono(agora: Date = new Date()) {
     };
   });
   // Receita recorrente por mês: as assinaturas pagantes (fora do teste e das isentas), em dia ou em atraso
-  const pagantes = linhas.filter((l) => l.fase === "EM_DIA" || l.fase === "CARENCIA" || l.fase === "LEITURA");
+  // (só quem assinou: o teste que acabou sem assinar fica em atraso, mas não é receita)
+  const pagantes = linhas.filter((l) => l.formaPagamento && (l.fase === "EM_DIA" || l.fase === "CARENCIA" || l.fase === "LEITURA"));
   const resumo = {
     mrrCentavos: pagantes.reduce((s, l) => s + (l.valorCentavos ?? 0), 0),
     pagantes: pagantes.length,

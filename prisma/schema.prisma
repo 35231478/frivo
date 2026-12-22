@@ -10084,6 +10084,16 @@ model PlanoFrivo {
   valorCentavos Int?     @map("valor_centavos")
   diasTeste     Int      @default(0) @map("dias_teste")
   ativo         Boolean  @default(true)
+  /// O que o plano inclui, em uma frase (aparece no cartão do plano)
+  descricao     String?
+  /// Técnicos ativos (equipe de campo) e usuários de escritório ativos; null = sem limite (ou a preencher)
+  limiteTecnicos           Int?    @map("limite_tecnicos")
+  limiteUsuariosEscritorio Int?    @map("limite_usuarios_escritorio")
+  /// Recursos que só existem em alguns planos
+  frivoIa       Boolean  @default(false) @map("frivo_ia")
+  licitacoes    Boolean  @default(false)
+  /// Usos da Frivo IA durante o teste grátis; null = sem limite
+  limiteIaTeste Int?     @map("limite_ia_teste")
   criadoEm      DateTime @default(now()) @map("criado_em")
   atualizadoEm  DateTime @updatedAt @map("atualizado_em")
 
@@ -10106,6 +10116,8 @@ model AssinaturaFrivo {
   asaasAssinaturaId String?   @unique @map("asaas_assinatura_id")
   assinandoEm       DateTime? @map("assinando_em")
   primeiroPagamentoEm DateTime? @map("primeiro_pagamento_em")
+  /// Avisos do fim do teste já mandados por e-mail (os dias que faltavam: 7, 3, 1), para não repetir
+  avisosTeste         Int[]     @default([]) @map("avisos_teste")
   criadoEm          DateTime  @default(now()) @map("criado_em")
   atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
 

@@ -2,6 +2,8 @@
 -- SÓ ADITIVO: quatro tabelas novas (planos_frivo, assinaturas_frivo, cobrancas_frivo, avisos_asaas), com índices e chaves.
 -- Não toca em nenhuma tabela nem dado existente: empresa sem linha em assinaturas_frivo segue como hoje (uso livre).
 -- Idempotente: pode rodar de novo sem erro (IF NOT EXISTS; a chave estrangeira só entra se ainda não existe).
+-- Os valores iniciais dos 2 planos (aprovados pelo Edione) entram no fim, só se a posição do plano ainda estiver vazia:
+-- depois, tudo se muda no painel do dono do Frivo (Admin › Assinaturas), sem SQL. Rodar de novo não sobrescreve nada.
 -- Aplicar ANTES do deploy do PR da assinatura.
 BEGIN;
 
@@ -12,6 +14,12 @@ CREATE TABLE IF NOT EXISTS "planos_frivo" (
     "valor_centavos" INTEGER,
     "dias_teste" INTEGER NOT NULL DEFAULT 0,
     "ativo" BOOLEAN NOT NULL DEFAULT true,
+    "descricao" TEXT,
+    "limite_tecnicos" INTEGER,
+    "limite_usuarios_escritorio" INTEGER,
+    "frivo_ia" BOOLEAN NOT NULL DEFAULT false,
+    "licitacoes" BOOLEAN NOT NULL DEFAULT false,
+    "limite_ia_teste" INTEGER,
     "criado_em" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "atualizado_em" TIMESTAMP(3) NOT NULL,
 
@@ -30,6 +38,7 @@ CREATE TABLE IF NOT EXISTS "assinaturas_frivo" (
     "asaas_assinatura_id" TEXT,
     "assinando_em" TIMESTAMP(3),
     "primeiro_pagamento_em" TIMESTAMP(3),
+    "avisos_teste" INTEGER[] DEFAULT ARRAY[]::INTEGER[],
     "criado_em" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "atualizado_em" TIMESTAMP(3) NOT NULL,
 
@@ -90,5 +99,13 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN
   ALTER TABLE "cobrancas_frivo" ADD CONSTRAINT "cobrancas_frivo_assinatura_id_fkey" FOREIGN KEY ("assinatura_id") REFERENCES "assinaturas_frivo"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- Valores iniciais dos planos (base aprovada pelo Edione). O limite de usuários de escritório do Completo e o limite de
+-- uso da IA no teste ficam vazios (sem limite) até serem preenchidos no painel.
+INSERT INTO "planos_frivo" ("id", "ordem", "nome", "valor_centavos", "dias_teste", "ativo", "descricao", "limite_tecnicos", "limite_usuarios_escritorio", "frivo_ia", "licitacoes", "limite_ia_teste", "atualizado_em")
+VALUES
+    ('plano_frivo_essencial', 1, 'Essencial', 39700, 0, true, 'Operacional e financeiro completos, PMOC, portal do cliente e app do técnico.', 5, 3, false, false, NULL, CURRENT_TIMESTAMP),
+    ('plano_frivo_completo', 2, 'Completo', 69700, 30, true, 'Tudo do Essencial, mais a Frivo IA e o módulo de Licitações.', 15, NULL, true, true, NULL, CURRENT_TIMESTAMP)
+ON CONFLICT ("ordem") DO NOTHING;
 
 COMMIT;

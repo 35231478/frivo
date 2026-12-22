@@ -1,0 +1,131 @@
+/**
+ * O QUE O PLANO DA EMPRESA PERMITE — um lugar só para os recursos (Frivo IA, Licitações), as vagas (técnicos e
+ * usuários de escritório) e o uso da IA durante o teste grátis.
+ *
+ * Sem assinatura ou isenta: nada muda (como antes desta leva). Com assinatura, vale o plano dela (no teste, o plano do
+ * teste). Os números e os recursos vêm do cadastro do plano no painel do dono do Frivo: nada fica fixo aqui.
+ *
+ * O limite nunca tira ninguém: quem já está cadastrado continua (a empresa que passou do limite, por troca de plano ou
+ * por cadastro anterior, segue usando), as OS em andamento seguem. Só o cadastro NOVO acima do limite é recusado,
+ * com o aviso e o caminho para mudar de plano.
+ */
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+
+type Db = Prisma.TransactionClient | typeof prisma;
+
+export interface PlanoDaEmpresa {
+  situacao: string;
+  criadoEm: Date;
+  testeAte: Date | null;
+  primeiroPagamentoEm: Date | null;
+  plano: {
+    nome: string;
+    limiteTecnicos: number | null;
+    limiteUsuariosEscritorio: number | null;
+    frivoIa: boolean;
+    licitacoes: boolean;
+    limiteIaTeste: number | null;
+  };
+}
+
+/** O plano que vale para a empresa; null = sem restrição (sem assinatura, isenta ou sem plano). */
+export async function planoDaEmpresa(empresaId: string, db: Db = prisma): Promise<PlanoDaEmpresa | null> {
+  const a = await db.assinaturaFrivo.findUnique({
+    where: { empresaId },
+    select: {
+      situacao: true, criadoEm: true, testeAte: true, primeiroPagamentoEm: true,
+      plano: { select: { nome: true, limiteTecnicos: true, limiteUsuariosEscritorio: true, frivoIa: true, licitacoes: true, limiteIaTeste: true } },
+    },
+  });
+  if (!a || a.situacao === "ISENTA" || !a.plano) return null;
+  return a as PlanoDaEmpresa;
+}
+
+/* ───────────────────────── Recursos ───────────────────────── */
+
+/** Os módulos do catálogo que dependem do plano (o id do módulo → o campo do plano). */
+export const MODULOS_DO_PLANO = { frivoIa: "frivoIa", licitacoes: "licitacoes" } as const;
+
+/** Os módulos que o plano NÃO inclui (ficam desligados para a empresa, mesmo que alguém os ligue). */
+export function modulosForaDoPlano(p: PlanoDaEmpresa | null): string[] {
+  if (!p) return [];
+  return Object.entries(MODULOS_DO_PLANO).filter(([, campo]) => !p.plano[campo]).map(([modulo]) => modulo);
+}
+
+/** Os módulos que o plano inclui (ligados por padrão para a empresa, até ela desligar). */
+export function modulosDoPlano(p: PlanoDaEmpresa | null): string[] {
+  if (!p) return [];
+  return Object.entries(MODULOS_DO_PLANO).filter(([, campo]) => p.plano[campo]).map(([modulo]) => modulo);
+}
+
+export const msgModuloForaDoPlano = (nomeModulo: string, plano: string) =>
+  `${nomeModulo} não faz parte do plano ${plano}. Para usar, mude de plano em Configurações › Plano e assinatura.`;
+
+/* ───────────────────────── Vagas ───────────────────────── */
+
+export type TipoVaga = "tecnicos" | "usuarios";
+
+/** Técnicos que ocupam vaga: colaboradores de campo ativos. */
+const ondeTecnico = (empresaId: string): Prisma.TecnicoWhereInput => ({ empresaId, ativo: true, tipoEquipe: "CAMPO" });
+
+/**
+ * Usuários de escritório que ocupam vaga: login ativo que não é o do app do colaborador (TECNICO), nem do dono do
+ * Frivo, nem de contador (o contador tem as vagas próprias, fora do plano).
+ */
+const ondeUsuario = (empresaId: string): Prisma.UsuarioWhereInput => ({
+  empresaId, ativo: true, role: { notIn: ["TECNICO", "SUPER_ADMIN"] },
+  OR: [{ perfilAcessoId: null }, { perfilAcesso: { tipo: { not: "CONTADOR" } } }],
+});
+
+export async function ocupadas(empresaId: string, tipo: TipoVaga, db: Db = prisma, exceto?: string): Promise<number> {
+  if (tipo === "tecnicos") return db.tecnico.count({ where: { ...ondeTecnico(empresaId), ...(exceto && { id: { not: exceto } }) } });
+  return db.usuario.count({ where: { ...ondeUsuario(empresaId), ...(exceto && { id: { not: exceto } }) } });
+}
+
+const ROTULO_VAGA: Record<TipoVaga, [string, string]> = { tecnicos: ["técnico", "técnicos"], usuarios: ["usuário de escritório", "usuários de escritório"] };
+
+export const msgSemVaga = (tipo: TipoVaga, limite: number, plano: string) =>
+  `O plano ${plano} vai até ${limite} ${ROTULO_VAGA[tipo][limite === 1 ? 0 : 1]}. Quem já está cadastrado continua; para cadastrar mais, mude de plano em Configurações › Plano e assinatura.`;
+
+/**
+ * Cabem `novos` cadastros (ou reativações) a mais? null = cabe; senão, a mensagem do limite. `exceto` = o registro que
+ * está sendo reativado ou trocado (não conta duas vezes).
+ */
+export async function conferirVaga(empresaId: string, tipo: TipoVaga, novos = 1, db: Db = prisma, exceto?: string): Promise<string | null> {
+  const p = await planoDaEmpresa(empresaId, db);
+  const limite = p ? (tipo === "tecnicos" ? p.plano.limiteTecnicos : p.plano.limiteUsuariosEscritorio) : null;
+  if (limite === null || novos <= 0) return null;
+  const agora = await ocupadas(empresaId, tipo, db, exceto);
+  return agora + novos > limite ? msgSemVaga(tipo, limite, p!.plano.nome) : null;
+}
+
+/** As vagas do plano para a tela de assinatura: usadas e o limite (null = sem limite). */
+export async function vagasDaEmpresa(empresaId: string) {
+  const p = await planoDaEmpresa(empresaId);
+  const [tecnicos, usuarios] = await Promise.all([ocupadas(empresaId, "tecnicos"), ocupadas(empresaId, "usuarios")]);
+  return {
+    tecnicos: { usados: tecnicos, limite: p?.plano.limiteTecnicos ?? null },
+    usuarios: { usados: usuarios, limite: p?.plano.limiteUsuariosEscritorio ?? null },
+  };
+}
+
+/* ───────────────────────── A IA no teste ───────────────────────── */
+
+/** No teste (ainda sem pagar) com limite de uso da IA: quantos usos já foram e o limite. null = sem limite agora. */
+export async function iaNoTeste(empresaId: string): Promise<{ usados: number; limite: number } | null> {
+  const p = await planoDaEmpresa(empresaId);
+  if (!p || p.primeiroPagamentoEm || p.plano.limiteIaTeste === null || !p.testeAte) return null;
+  // Vale do começo da assinatura (o teste) até o último dia do teste; pagou, acabou o limite
+  // (só o uso que deu certo: uma falha da IA não gasta o limite)
+  const usados = await prisma.iaUso.count({ where: { empresaId, sucesso: true, criadoEm: { gte: p.criadoEm } } });
+  return { usados, limite: p.plano.limiteIaTeste };
+}
+
+export const MSG_IA_LIMITE_TESTE = "O limite de uso da Frivo IA no teste grátis acabou. Assine para continuar usando.";
+
+/** null = pode usar a IA agora; senão, a mensagem do limite do teste. */
+export async function conferirIaNoTeste(empresaId: string): Promise<string | null> {
+  const t = await iaNoTeste(empresaId);
+  return t && t.usados >= t.limite ? MSG_IA_LIMITE_TESTE : null;
+}

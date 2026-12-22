@@ -29,7 +29,9 @@ export const CARENCIA_DIAS = 7;
 export const MAX_DIAS_TESTE = 90;
 
 /** Até quantos dias antes do fim do teste a faixa do topo lembra de escolher o plano. */
-export const AVISO_FIM_DO_TESTE_DIAS = 5;
+export const AVISO_FIM_DO_TESTE_DIAS = 7;
+/** Os dias (faltando, hoje conta) em que sai o aviso do fim do teste por e-mail (o aviso no sistema aparece todos os dias). */
+export const DIAS_AVISO_FIM_DO_TESTE = [7, 3, 1] as const;
 
 export const FORMAS_PAGAMENTO = ["CARTAO", "PIX", "BOLETO"] as const;
 export type FormaPagamento = (typeof FORMAS_PAGAMENTO)[number];
@@ -81,6 +83,8 @@ export interface EstadoDoAcesso {
   diasDeTeste: number | null;
   /** Dias de carência que restam antes do somente leitura (hoje conta), só na fase CARENCIA. */
   diasAteLeitura: number | null;
+  /** Somente leitura porque o teste acabou sem assinatura (e não por fatura em atraso). */
+  testeAcabou?: boolean;
 }
 
 const chave = (d: Date | string) => (typeof d === "string" ? d.slice(0, 10) : d.toISOString().slice(0, 10));
@@ -100,13 +104,19 @@ export function estadoDoAcesso(a: AssinaturaParaAcesso | null, vencimentosEmAber
     if (d !== null && d < 0) datas.push(chave(v));
   }
   const diasTeste = a.testeAte ? diasAteDiaCivil(a.testeAte, agora) : null;
+  // O teste acabou e a empresa não assinou: somente leitura (e exportação) no dia seguinte ao último dia, sem carência.
+  // Os avisos de 7, 3 e 1 dia antes são o prazo. Nada é apagado; assinar devolve o uso (a 1ª fatura tem a carência)
+  if (a.situacao === "TESTE" && a.testeAte && diasTeste !== null && diasTeste < 0) {
+    return { ...base, fase: "LEITURA", pendenteDesde: chave(a.testeAte), diasAtraso: -diasTeste, testeAcabou: true };
+  }
   // O teste que acabou sem nenhum pagamento: o atraso conta do dia seguinte ao último dia do teste. Assinar sem pagar não
   // zera o atraso (a 1ª fatura vence no último dia do teste, ou no dia em que assinou, se o teste já tinha acabado)
   if (!a.pagou && a.testeAte && diasTeste !== null && diasTeste < 0) datas.push(chave(a.testeAte));
   datas.sort();
   const pendenteDesde = datas[0] ?? null;
   if (!pendenteDesde) {
-    if (diasTeste !== null && diasTeste >= 0) return { ...base, fase: "TESTE", diasDeTeste: diasTeste + 1 };
+    // Pagou a 1ª fatura antes do fim do teste: já é pagante (o teste acabou para ela)
+    if (!a.pagou && diasTeste !== null && diasTeste >= 0) return { ...base, fase: "TESTE", diasDeTeste: diasTeste + 1 };
     return { fase: "EM_DIA", ...base };
   }
   const diasAtraso = -(diasAteDiaCivil(pendenteDesde, agora) ?? 0);
@@ -129,12 +139,31 @@ export interface PlanoTela {
   valorCentavos: number | null;
   diasTeste: number;
   ativo: boolean;
+  /** O que o plano inclui, em uma frase. */
+  descricao: string | null;
+  /** Técnicos ativos e usuários de escritório ativos; null = sem limite (ou a preencher). */
+  limiteTecnicos: number | null;
+  limiteUsuariosEscritorio: number | null;
+  frivoIa: boolean;
+  licitacoes: boolean;
+  /** Usos da Frivo IA durante o teste grátis; null = sem limite. */
+  limiteIaTeste: number | null;
 }
+
+/** Os campos do plano que a tela do dono grava (lerPlano). */
+export type DadosPlano = Omit<PlanoTela, "id" | "ordem">;
 
 /** O plano pode ser contratado (ou testado)? Ativo e com o valor definido. */
 export const planoContratavel = (p: Pick<PlanoTela, "ativo" | "valorCentavos">) => p.ativo && p.valorCentavos !== null && p.valorCentavos > 0;
 
-export type ErrosPlano = Partial<Record<"nome" | "valor" | "diasTeste", string>>;
+export type ErrosPlano = Partial<Record<"nome" | "valor" | "diasTeste" | "descricao" | "limiteTecnicos" | "limiteUsuariosEscritorio" | "limiteIaTeste", string>>;
+
+/** Um limite: vazio = sem limite (null); senão um inteiro de 1 a 100.000. NaN = inválido. */
+export function limiteDoTexto(t: unknown): number | null {
+  if (t === null || t === undefined || String(t).trim() === "") return null;
+  const n = Number(String(t).trim());
+  return Number.isInteger(n) && n >= 1 && n <= 100_000 ? n : NaN;
+}
 
 /** "149,90", "149.90", "1.149,90", "R$ 149" → centavos. Vazio → null (a definir). Inválido → NaN. */
 export function centavosDoTexto(t: unknown): number | null {
@@ -148,7 +177,7 @@ export function centavosDoTexto(t: unknown): number | null {
 }
 
 /** Lê o cadastro do plano vindo da tela do dono do Frivo. */
-export function lerPlano(corpo: unknown): { ok: true; dados: { nome: string; valorCentavos: number | null; diasTeste: number; ativo: boolean } } | { ok: false; erros: ErrosPlano } {
+export function lerPlano(corpo: unknown): { ok: true; dados: DadosPlano } | { ok: false; erros: ErrosPlano } {
   const c = (corpo && typeof corpo === "object" ? corpo : {}) as Record<string, unknown>;
   const erros: ErrosPlano = {};
   const nome = String(c.nome ?? "").trim();
@@ -159,8 +188,15 @@ export function lerPlano(corpo: unknown): { ok: true; dados: { nome: string; val
   else if (valorCentavos !== null && valorCentavos > 100_000_00) erros.valor = "Valor acima do permitido.";
   const diasTeste = Number(c.diasTeste ?? 0);
   if (!Number.isInteger(diasTeste) || diasTeste < 0 || diasTeste > MAX_DIAS_TESTE) erros.diasTeste = `De 0 a ${MAX_DIAS_TESTE} dias.`;
+  const descricao = String(c.descricao ?? "").trim().replace(/\s+/g, " ");
+  if (descricao.length > 300) erros.descricao = "Use até 300 caracteres.";
+  const limites = { limiteTecnicos: limiteDoTexto(c.limiteTecnicos), limiteUsuariosEscritorio: limiteDoTexto(c.limiteUsuariosEscritorio), limiteIaTeste: limiteDoTexto(c.limiteIaTeste) };
+  for (const [k, v] of Object.entries(limites)) if (Number.isNaN(v)) erros[k as keyof ErrosPlano] = "Um número inteiro, ou vazio para sem limite.";
   if (Object.keys(erros).length) return { ok: false, erros };
-  return { ok: true, dados: { nome, valorCentavos, diasTeste, ativo: c.ativo !== false } };
+  return {
+    ok: true,
+    dados: { nome, valorCentavos, diasTeste, ativo: c.ativo !== false, descricao: descricao || null, ...limites, frivoIa: c.frivoIa === true, licitacoes: c.licitacoes === true },
+  };
 }
 
 /* ───────────────────────── Os avisos do Asaas ───────────────────────── */
@@ -256,18 +292,20 @@ export const reais = (centavos: number | null | undefined) =>
 
 const dataBR = (d: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
 
-export const MENSAGEM_ASSINATURA_BLOQUEADA = "Assinatura em atraso: o sistema está somente leitura até o pagamento.";
+export const MENSAGEM_ASSINATURA_BLOQUEADA = "Assinatura pendente: o sistema está somente leitura. Nada foi apagado.";
+export const MENSAGEM_TESTE_ACABOU = "O teste grátis acabou: o sistema está somente leitura até assinar. Nada foi apagado.";
 
 /** O texto curto da faixa do topo (null = sem faixa). Curto de propósito: a faixa é uma linha. */
 export function textoDaFaixa(e: EstadoDoAcesso, testeAte: string | null): string | null {
   if (e.fase === "TESTE" && e.diasDeTeste !== null && e.diasDeTeste <= AVISO_FIM_DO_TESTE_DIAS) {
-    return `O teste grátis vai até ${dataBR(testeAte)}.`;
+    const d = e.diasDeTeste;
+    return `O teste grátis termina em ${dataBR(testeAte)} (${d === 1 ? "último dia" : `faltam ${d} dias`}).`;
   }
   if (e.fase === "CARENCIA") {
     const dias = e.diasAteLeitura ?? 0;
     return `Fatura do Frivo em atraso. Sem o pagamento, o sistema fica somente leitura em ${dias} ${dias === 1 ? "dia" : "dias"}.`;
   }
-  if (e.fase === "LEITURA") return MENSAGEM_ASSINATURA_BLOQUEADA;
+  if (e.fase === "LEITURA") return e.testeAcabou ? MENSAGEM_TESTE_ACABOU : "Assinatura em atraso: o sistema está somente leitura até o pagamento.";
   return null;
 }
 

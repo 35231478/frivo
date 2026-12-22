@@ -1,5 +1,6 @@
 import type { NextAuthConfig } from "next-auth";
 import { SESSAO_LONGA_SEG, sessaoCurtaVencida } from "@/lib/acesso/sessao";
+import { comMarcaSomenteLeitura, type Permissoes } from "@/lib/permissoes";
 
 /**
  * Configuração base do Auth.js, segura para o Edge (middleware).
@@ -50,7 +51,9 @@ export const authConfig = {
       (session.user as any).empresaId = token.empresaId;
       (session.user as any).empresaNome = token.empresaNome;
       (session.user as any).role = token.role;
-      (session.user as any).permissoes = token.permissoes ?? {};
+      // Assinatura em atraso depois da carência: as permissões levam a marca de somente leitura e `pode()` nega toda
+      // ação que não seja ver, administrador incluído, em todas as telas (o middleware recusa as gravações também)
+      (session.user as any).permissoes = token.assinaturaBloqueada === true ? comMarcaSomenteLeitura(token.permissoes as Permissoes) : token.permissoes ?? {};
       (session.user as any).perfilNome = token.perfilNome ?? null;
       (session.user as any).tecnicoId = token.tecnicoId ?? null;
       // O cookie desta requisição trazia um acesso diferente do cadastro (lib/acesso/acesso-atual):

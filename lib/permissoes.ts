@@ -262,12 +262,22 @@ export const rotuloPermissao = ([modulo, acao]: [string, Acao]) =>
  * Verifica permissão. Usuário com role ADMIN tem acesso total (administrador
  * master), independente do perfil.
  */
+/**
+ * Marca de somente leitura nas permissões DA SESSÃO (nunca gravada num perfil): a assinatura do Frivo em atraso depois
+ * da carência deixa a empresa toda só vendo, administrador incluído. Vai como um "módulo" a mais, para o tipo não mudar.
+ */
+export const MARCA_SOMENTE_LEITURA = "_somenteLeitura";
+export const comMarcaSomenteLeitura = (p: Permissoes | null | undefined): Permissoes => ({ ...(p ?? {}), [MARCA_SOMENTE_LEITURA]: { visualizar: true } });
+export const temMarcaSomenteLeitura = (p: Permissoes | null | undefined) => p?.[MARCA_SOMENTE_LEITURA]?.visualizar === true;
+
 export function pode(
   permissoes: Permissoes | null | undefined,
   modulo: string,
   acao: Acao = "visualizar",
   role?: string,
 ): boolean {
+  // Somente leitura vale antes do papel: nem o administrador grava (o middleware recusa as gravações do mesmo jeito)
+  if (acao !== "visualizar" && temMarcaSomenteLeitura(permissoes)) return false;
   if (role === "ADMIN" || role === "SUPER_ADMIN") return true;
   if (modulo === "dashboard") return true;
   if (!permissoes) return false;

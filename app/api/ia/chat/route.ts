@@ -7,6 +7,7 @@ import {
   ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso, responderPergunta,
 } from "@/lib/ia/assistente";
 import { ferramentasDisponiveis, iaLigada, MODULO_IA, type ContextoIA } from "@/lib/ia/ferramentas";
+import { conferirIaNoTeste } from "@/lib/assinatura/plano-da-empresa";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 
 /**
@@ -58,6 +59,9 @@ export async function POST(req: NextRequest) {
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json({ erro: "O Frivo IA está indisponível: a chave da Anthropic não está configurada." }, { status: 503 });
   }
+  // Teste grátis da assinatura do Frivo: o limite de uso da IA do plano (configurável no painel do dono)
+  const limiteDoTeste = await conferirIaNoTeste(ctx.empresaId);
+  if (limiteDoTeste) return NextResponse.json({ erro: limiteDoTeste }, { status: 429 });
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) {
     return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} perguntas por hora atingido. Tente mais tarde.` }, { status: 429 });
   }

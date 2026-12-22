@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CreditCard, ExternalLink, FileText, QrCode, ShieldCheck } from "lucide-react";
+import { Check, CreditCard, ExternalLink, FileText, QrCode, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
@@ -33,6 +33,53 @@ function fraseDaSituacao(t: TelaAssinatura): string {
 
 interface Props {
   inicial: TelaAssinatura;
+}
+
+const ate = (n: number | null, um: string, varios: string) => (n === null ? `${varios[0].toUpperCase()}${varios.slice(1)} sem limite` : `Até ${n} ${n === 1 ? um : varios}`);
+
+/** O que o plano inclui: a frase do cadastro, os limites e os recursos que só alguns planos têm. */
+function OQueInclui({ plano: p }: { plano: PlanoTela }) {
+  const itens = [
+    ate(p.limiteTecnicos, "técnico", "técnicos"),
+    ate(p.limiteUsuariosEscritorio, "usuário de escritório", "usuários de escritório"),
+    ...(p.frivoIa ? ["Frivo IA"] : []),
+    ...(p.licitacoes ? ["Licitações"] : []),
+  ];
+  return (
+    <div className="space-y-2 text-sm" data-inclui>
+      {p.descricao && <p className="text-ink-muted">{p.descricao}</p>}
+      <ul className="space-y-1">
+        {itens.map((t) => (
+          <li key={t} className="flex items-center gap-1.5 text-ink"><Check className="w-3.5 h-3.5 text-ok-texto shrink-0" aria-hidden />{t}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** As vagas em uso e o uso da IA no teste; no limite, o aviso de mudar de plano. */
+function UsoDoPlano({ vagas, ia }: { vagas: TelaAssinatura["vagas"]; ia: TelaAssinatura["iaNoTeste"] }) {
+  const linhas = [
+    { id: "tecnicos", rotulo: "Técnicos", ...vagas.tecnicos },
+    { id: "usuarios", rotulo: "Usuários de escritório", ...vagas.usuarios },
+    ...(ia ? [{ id: "ia", rotulo: "Frivo IA no teste", usados: ia.usados, limite: ia.limite as number | null }] : []),
+  ];
+  const noLimite = linhas.some((l) => l.limite !== null && l.usados >= l.limite);
+  return (
+    <div className="mt-3 space-y-1" data-uso-plano>
+      <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        {linhas.map((l) => (
+          <div key={l.id} className="flex gap-1.5" data-vaga={l.id}>
+            <dt className="text-ink-muted">{l.rotulo}:</dt>
+            <dd className={cn("tabular-nums", l.limite !== null && l.usados >= l.limite ? "font-semibold text-atencao-texto" : "text-ink")}>
+              {l.limite === null ? `${l.usados} (sem limite)` : `${l.usados} de ${l.limite}`}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {noLimite && <p className="text-sm text-atencao-texto" data-no-limite>No limite do plano. Quem já está cadastrado continua; para cadastrar mais, mude de plano abaixo.</p>}
+    </div>
+  );
 }
 
 /**
@@ -88,7 +135,7 @@ export function PlanoEAssinatura({ inicial }: Props) {
         <p className="mt-2 text-sm text-ink-muted" data-frase-situacao>{fraseDaSituacao(tela)}</p>
         {assinatura?.planoNome && !isenta && (
           <p className="mt-1 text-sm text-ink" data-plano-atual>
-            Plano {assinatura.planoNome} · {reais(assinatura.valorCentavos)} por mês
+            {assinatura.planoNome} · {reais(assinatura.valorCentavos)} por mês
             {assinatura.formaPagamento && <> · {ROTULO_FORMA[assinatura.formaPagamento]}</>}
           </p>
         )}
@@ -104,6 +151,7 @@ export function PlanoEAssinatura({ inicial }: Props) {
         {desligada && (
           <p className="mt-3 text-sm text-ink-muted" data-desligada>A assinatura pelo Frivo ainda não está disponível.</p>
         )}
+        {assinatura && !isenta && <UsoDoPlano vagas={tela.vagas} ia={tela.iaNoTeste} />}
       </section>
 
       {!isenta && (
@@ -132,6 +180,7 @@ export function PlanoEAssinatura({ inicial }: Props) {
                   <p className="font-display text-2xl font-semibold tabular-nums text-ink" data-valor-plano>
                     {reais(p.valorCentavos)}{p.valorCentavos !== null && <span className="text-sm font-normal text-ink-muted"> por mês</span>}
                   </p>
+                  <OQueInclui plano={p} />
                   {!aberto && (
                     <div className="mt-auto flex flex-wrap gap-2">
                       {podeTestar && (
