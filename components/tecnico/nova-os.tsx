@@ -45,7 +45,7 @@ export function NovaOs({ onFechar }: { onFechar: () => void }) {
     const parar = new AbortController();
     const espera = setTimeout(() => {
       fetch(`${ROTA}?q=${encodeURIComponent(q)}`, { signal: parar.signal })
-        .then(async (r) => { const d = await r.json().catch(() => null); if (!r.ok) throw new Error(d?.erro ?? "Não foi possível buscar os clientes."); return d; })
+        .then(async (r) => { const d = await r.json().catch(() => null); if (!r.ok) throw new Error(d?.erro ?? "Não foi possível pesquisar os clientes."); return d; })
         .then((d) => { setErro(""); setAchados({ q, lista: d.clientes ?? [] }); })
         .catch((e) => { if (e?.name !== "AbortError") setErro(e instanceof TypeError ? MSG_NOVA_OS_SEM_SINAL : e.message); });
     }, 300);
@@ -99,10 +99,10 @@ export function NovaOs({ onFechar }: { onFechar: () => void }) {
                 <button type="button" onClick={() => { setCliente(null); setLocalId(""); }} className="px-3 text-sm font-semibold text-primary-700 touch-target">Trocar</button>
               </div>
             ) : (
-              <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar pelo nome" autoComplete="off" className="h-12 rounded-card text-base" data-busca-cliente-app />
+              <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar pelo nome" autoComplete="off" className="h-12 rounded-card text-base" data-busca-cliente-app />
             )}
           </FormField>
-          {!cliente && buscando && <p className="text-sm text-ink-muted" role="status">Buscando…</p>}
+          {!cliente && buscando && <p className="text-sm text-ink-muted" role="status">Pesquisando…</p>}
           {!cliente && achados?.q === q && q.length >= 2 && (
             achados.lista.length === 0
               ? <p className="text-sm text-ink-muted" role="status">Nenhum cliente encontrado.</p>

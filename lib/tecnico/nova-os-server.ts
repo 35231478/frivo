@@ -77,7 +77,7 @@ export async function criarOsPeloApp(d: NovaOsApp, quem: { empresaId: string; us
       select: { id: true, numero: true },
     });
     const atividadeId = await criarPrimeiraAtividade(tx, empresaId, criada.id, prep.execucao);
-    await tx.osHistorico.create({ data: { ordemServicoId: criada.id, usuarioId, acao: "OS criada", detalhes: `Ordem de serviço ${numero} criada pelo app do técnico.` } });
+    await tx.osHistorico.create({ data: { ordemServicoId: criada.id, usuarioId, acao: "OS criada", detalhes: `${numero} criada pelo app do colaborador.` } });
     return { ...criada, atividadeId };
   }).catch((e) => {
     // A transação volta atrás: o número reservado não fica com buraco
