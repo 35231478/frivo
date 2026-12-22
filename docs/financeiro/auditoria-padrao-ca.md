@@ -93,7 +93,7 @@ igualar. *Do Frivo*: algo que só o Frivo tem e fica.
 
 | Ponto | CA | Frivo | Gravidade | Proposital | Situação |
 |---|---|---|---|---|---|
-| Topo | Nova conta financeira, Configurar conciliação | Nova conta financeira | Baixa | A conciliação do Frivo fica dentro da conta | Fica |
+| Topo | Nova conta financeira, Configurar conciliação | Só Nova conta financeira; o Configurar conciliação ficava dentro de cada conta | Baixa | Não | **Corrigido** (parte 2): Configurar conciliação no topo, a mesma janela (Preferências e Automações) |
 | Cartões | Nenhum | Todas as contas, Em bancos, Em caixinha, Cartões de crédito | — | Do Frivo | Fica |
 | Colunas | Banco, Nome da conta, Tipo, Conciliações, Extrato bancário (Importar ou Automatizar) | Banco, Nome, Tipo, Situação, Conciliações, Saldo atual; o Extrato bancário existia, escondido no "Colunas" | Média | Saldo é do Frivo. O Extrato bancário escondido: não | **Corrigido**: a coluna Extrato bancário (o Importar de cada conta) fica à vista |
 | Ações da linha | Botões Editar e Excluir | Lápis, lixeira e ⋮ | Baixa | Sim: a regra "ícones na linha" do Frivo (`docs/padronizacao-leva4a.md`) | Fica |
@@ -113,9 +113,9 @@ igualar. *Do Frivo*: algo que só o Frivo tem e fica.
 
 | Ponto | CA | Frivo | Gravidade | Proposital | Situação |
 |---|---|---|---|---|---|
-| Situação | Faixa Ativos, Inativos e Todos, com os números | Abas Ativos, Inativos e Todos | Baixa | Não | Pendente: é o cadastro padrão, comum a várias telas de Configurações |
-| Colunas | Código, Nome, Situação | Centro de custo, Contas a pagar | Média | Contas a pagar é do Frivo | Pendente: Situação. Código pede coluna nova no banco |
-| Ações da linha | "Ações ▾": Editar, Excluir, Inativar | Lápis e Inativar | Média | Ícones: sim ("ícones na linha"). Falta o Excluir: não | Pendente: o Excluir, no cadastro padrão |
+| Situação | Faixa Ativos, Inativos e Todos, com os números | Abas Ativos, Inativos e Todos, com os números | Baixa | Sim: as abas são a peça do cadastro padrão, com a mesma função | Fica |
+| Colunas | Código, Nome, Situação | Centro de custo, Contas a pagar | Média | Contas a pagar é do Frivo | **Corrigido** (parte 2): a coluna Situação fica à vista. Código pede coluna nova no banco: fica para quando houver SQL aditivo |
+| Ações da linha | "Ações ▾": Editar, Excluir, Inativar | Lápis e Inativar | Média | Ícones: sim ("ícones na linha"). Falta o Excluir: não | **Corrigido** (parte 2): a lixeira exclui o centro que nada usa. Em uso (contas, rateios, repetições, contratos, fornecedores, notas de compra ou regras da conciliação), recusa e diz onde |
 | Largura | Até o limite do CA | 1024 px | Média | Não | **Corrigido** (G6) |
 
 ### Nova receita e Nova despesa (`/financeiro/contas-receber/nova`, `/financeiro/contas-pagar/nova`)
@@ -128,6 +128,56 @@ igualar. *Do Frivo*: algo que só o Frivo tem e fica.
 | Retenções na fonte | — | Seção própria | — | Do Frivo | Fica |
 | Rodapé | Voltar à esquerda, Salvar ▾ à direita | Igual | — | — | Igual |
 | Largura | Até o limite do CA | 1152 px | Média | Não | **Corrigido** (G6) |
+
+### Conta financeira e conciliação (`/financeiro/contas-financeiras/[id]`)
+
+| Ponto | CA | Frivo | Gravidade | Proposital | Situação |
+|---|---|---|---|---|---|
+| Topo | Seletor da conta, Ações da conta ▾, Análise por categorias; última atualização, último lançamento importado, Saldo atual e Valor pendente de conciliação | Os mesmos, menos a Análise por categorias; e o Mês | Média | O Mês é do Frivo | **Corrigido** (parte 2): Análise por categorias abre a análise do Fluxo de caixa já nesta conta e neste mês |
+| Abas | Conciliações pendentes, Movimentações | Iguais | — | — | Igual |
+| Pendentes | Todos, Recebimentos, Pagamentos; Selecionar lançamentos ▾, Conciliar, Editar, Desvincular, Arquivar; Lançamentos do banco ao lado de Novo lançamento e Nova transferência | A conta da demonstração não tem extrato importado: sem print desta aba | — | — | Não conferida nesta auditoria |
+
+### Painel do financeiro (`/financeiro`)
+
+| Ponto | CA | Frivo | Gravidade | Proposital | Situação |
+|---|---|---|---|---|---|
+| Topo | Ocultar valores; "A receber e a pagar ▾" e "Relação de contas a receber/pagar" | Personalizar, Ocultar valores, Novo; sem a Relação | Média | Personalizar faz o papel do ▾ (escolhe as seções) | **Corrigido** (parte 2): "Relação de contas a receber/pagar" acima de A receber e A pagar |
+| A receber e A pagar | Vencidos, Vencem hoje (restante do mês), Nova venda, Nova despesa | Iguais, com Nova receita | — | — | Igual |
+| Blocos | Contas financeiras, Fluxo de caixa diário, Gráfico de vendas | Saldo em contas, Fluxo de caixa diário, Faturamento | Baixa | Nomes: texto, da sessão Padronizar topos | Fica anotado |
+
+### Nova despesa e Transferência
+
+| Tela | CA | Frivo | Situação |
+|---|---|---|---|
+| Nova despesa | Fornecedor, Data de competência, Descrição, Valor; Rateio, Categoria, Centro de custo, Código de referência; Repetir; Condição de pagamento; Observações e Anexo; Voltar, Salvar ▾ | Iguais, na mesma ordem, e Obra (do Frivo, fica) | Igual |
+| Transferência | Sem print do CA | Gaveta Nova transferência: origem, destino, descrição, data, valor | Sem referência: não conferida ponto a ponto |
+
+### Configurações do financeiro
+
+Sem print do CA. Categorias e Centros de custo, os dois cadastros com print, estão acima.
+
+### Relatórios (`/financeiro/relatorios`)
+
+| Ponto | CA | Frivo | Gravidade | Proposital | Situação |
+|---|---|---|---|---|---|
+| Largura | Até o limite do CA | 1024 px | Média | Não | **Corrigido** (parte 2, G6) |
+| Abas | Favoritos, Padrão, Personalizados, Antigos; Novo relatório personalizado, Agendador | Favoritos e Padrão | Média | O Frivo não tem relatório personalizado nem agendado | Fica anotado: é função nova, não ajuste |
+
+### Estoque e Produtos
+
+As telas de operação do Frivo seguem o padrão Field (topo com busca, Filtros, Mais ações; a auditoria de padrão Field
+cuida delas). O CA tem a faixa Disponível, Reservado, Esgotado e Todos, e o "Ações ▾" com Adicionar entrada, Adicionar
+saída, Ajuste de custo médio e Ver histórico; o Frivo tem os contadores de alerta e o botão Lançar. Fica como está, com
+as diferenças já enviadas à sessão Linha do tempo.
+
+### Fluxo de caixa: filtros
+
+A ordem dos filtros do diário passou a ser a do CA: o mês, Diário|Mensal e a conta (parte 2).
+
+### Detalhe do lançamento (conferido de novo)
+
+O detalhe da receita e o da despesa batem com o print do CA. No servidor local, a primeira abertura fica uns segundos
+em "Carregando..." enquanto a rota compila; não é defeito.
 
 ### Detalhe do lançamento
 
@@ -146,6 +196,9 @@ Editar, Informar recebimento) já estão nele. Nada novo aqui.
 | Produtos | Linha do tempo | CA: Novo produto, Novo kit, Importar ▾, Exportar ▾, Imprimir; faixa Ativo, Inativo, Todos; Ações em lote ▾; colunas Produto, SKU, Formato, Valor, Estoque disponível, Situação. O print do Frivo não abriu no servidor local (tempo esgotado); conferir na sessão dona |
 | Situação de estoque | Linha do tempo | CA: Novo inventário, Nova movimentação ▾, Cadastro de produto, Exportar ▾; faixa Disponível, Reservado, Esgotado, Todos; colunas com SKU, Reservado, Disponível, Custo total, Preço de venda; "Ações ▾" com Adicionar entrada, Adicionar saída, Ajuste de custo médio, Ver histórico. O Frivo tem o botão "Lançar" na linha e não tem a faixa |
 | Relatórios | Contratos | CA: Novo relatório personalizado, Agendador de relatórios; abas Favoritos, Padrão, Personalizados, Antigos; largura até o limite (o Frivo usa 1024 px) |
+
+Na parte 2, Notas fiscais de serviço (#1273), Clientes (#1244 e #1257) e Fornecedores (#1257) seguem com PRs abertos
+nas mesmas telas: as diferenças continuam com as sessões donas, para não conflitar.
 
 ## O que foi corrigido
 
@@ -179,10 +232,30 @@ Editar, Informar recebimento) já estão nele. Nada novo aqui.
 A largura só muda no computador: as telas de Contas financeiras, Categorias, Centros e Nova receita ficam iguais em 390,
 por isso só têm o print de 1440.
 
+### PR da parte 2 (centros, contas, conta, painel, fluxo, relatórios)
+
+- **Centros de custo:** coluna Situação e Excluir (só o centro que nada usa).
+- **Contas financeiras:** Configurar conciliação no topo.
+- **Conta financeira:** Análise por categorias ao lado de Ações da conta.
+- **Painel do financeiro:** Relação de contas a receber/pagar.
+- **Fluxo de caixa diário:** os filtros na ordem do CA.
+- **Relatórios:** largura do financeiro.
+- **Caminho do topo:** Competência, Notas fiscais e outras 14 pastas sem o texto cru da URL (no PR da parte 1).
+
+| Tela | Antes | Depois |
+|---|---|---|
+| Centros de custo | ![](prints/auditoria/antes2-centros-1440.png) | ![](prints/auditoria/depois2-centros-1440.png) |
+| Contas financeiras | ![](prints/auditoria/antes2-contas-1440.png) | ![](prints/auditoria/depois2-contas-1440.png) |
+| Conta financeira | ![](prints/auditoria/antes2-conta-1440.png) | ![](prints/auditoria/depois2-conta-1440.png) |
+| Painel do financeiro | ![](prints/auditoria/antes2-inicio-1440.png) | ![](prints/auditoria/depois2-inicio-1440.png) |
+| Fluxo de caixa | ![](prints/auditoria/antes2-fluxo-1440.png) | ![](prints/auditoria/depois2-fluxo-1440.png) |
+| Relatórios | ![](prints/auditoria/antes2-relatorios-1440.png) | ![](prints/auditoria/depois2-relatorios-1440.png) |
+
+Os de 390 estão na mesma pasta (`antes2-*-390.png`, `depois2-*-390.png`).
+
 ## Pendentes do financeiro
 
-1. Centros de custo: coluna Situação e Excluir no cadastro padrão (`components/cadastros/cadastro-padrao.tsx`, comum às
-   telas de Configurações e mexido agora pelos #1243 e #1257). A coluna Código pede SQL aditivo.
+1. Centros de custo: a coluna Código pede SQL aditivo (a Situação e o Excluir já estão na parte 2).
 2. Orçamentos e vendas: a faixa, a barra do lote, a coluna Número e o "Ações ▾". A lista está sendo mexida no PR da
    auditoria de padrão Field (#1261); fica para depois dele, para não conflitar.
 

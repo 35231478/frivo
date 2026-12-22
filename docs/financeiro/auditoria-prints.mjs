@@ -26,6 +26,12 @@ const larguras = largurasTxt.split(",").map(Number);
 const escala = pastaArg ? 1 : 2;
 
 const clicar = (sel) => async (page) => { await page.locator(sel).filter({ visible: true }).first().click(); await page.waitForTimeout(800); };
+/** Espera o "Carregando..." de uma janela sumir (o servidor local compila a rota na primeira vez) */
+const semCarregando = async (page) => {
+  await page.waitForTimeout(500);
+  await page.waitForFunction(() => !document.body.innerText.includes("Carregando..."), null, { timeout: 120_000 }).catch(() => {});
+  await page.waitForTimeout(800);
+};
 
 /** Cada tela: a rota e o que fazer antes do print (opcional) */
 const TELAS = {
@@ -45,11 +51,16 @@ const TELAS = {
   produtos: { rota: "/configuracoes/produtos" },
   estoque: { rota: "/estoque" },
   relatorios: { rota: "/financeiro/relatorios" },
+  conta: { rota: "/financeiro/contas-financeiras/demo-cb-inter" },
+  "configurar-conciliacao": { rota: "/financeiro/contas-financeiras", antes: clicar("[data-configurar-conciliacao]") },
+  transferencia: { rota: "/financeiro/extrato", antes: async (page) => { await clicar('[data-nova="menu"]')(page); await clicar('[data-item="nova-transferencia"]')(page); } },
+  "despesa-detalhe": { rota: "/financeiro/contas-pagar", antes: async (page) => { await clicar("tbody tr td:nth-child(4)")(page); await semCarregando(page); } },
   "nova-receita": { rota: "/financeiro/contas-receber/nova" },
   "nova-despesa": { rota: "/financeiro/contas-pagar/nova" },
   "receber-detalhe": { rota: "/financeiro/contas-receber", antes: async (page) => {
     await page.locator("[data-lista-receber] tbody tr, table tbody tr").filter({ visible: true }).first().click();
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(1500);
+    await semCarregando(page);
   } },
   "receber-acoes": { rota: "/financeiro/contas-receber", antes: clicar('tbody [data-acao="menu"]') },
   "pagar-acoes": { rota: "/financeiro/contas-pagar", antes: clicar('tbody [data-acao="menu"]') },

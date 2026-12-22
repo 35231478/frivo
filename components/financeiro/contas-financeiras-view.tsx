@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, FileUp, Pencil, Plus, ReceiptText, RotateCcw, Star, Trash2 } from "lucide-react";
+import { Archive, FileUp, Pencil, Plus, ReceiptText, RotateCcw, Settings2, Star, Trash2 } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { tipoNaLista } from "@/lib/financeiro/contas-financeiras";
@@ -24,6 +24,8 @@ import type { ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import type { SituacaoBoletoConta } from "@/lib/financeiro/contas-bancarias-server";
 import { EditorContaFinanceira } from "@/components/cadastros/editores/editor-conta-financeira";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { ConfigurarConciliacao } from "@/components/financeiro/conciliacao/janelas";
+import type { PreferenciasConciliacao } from "@/lib/financeiro/conciliacao";
 
 /** Uma conta da lista (lib/financeiro/contas-financeiras-server › ContaFinanceiraTela) */
 export type ContaDaLista = ItemCadastroTela & {
@@ -45,6 +47,8 @@ export interface ContasFinanceirasViewProps {
   /** Abrir o detalhe da conta (o extrato: permissão Fluxo de caixa) */
   podeVerDetalhe: boolean;
   hoje: string;
+  /** Configurar conciliação no topo (preferências da empresa); sem elas, o botão não aparece */
+  preferencias?: PreferenciasConciliacao | null;
 }
 
 type Ordem = { col: "banco" | "nome"; dir: "asc" | "desc" } | null;
@@ -79,7 +83,7 @@ const simples = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowe
  * Conciliações, Extrato bancário, Saldo atual em R$) e as ações da linha em ícones (Editar abre a gaveta do cadastro;
  * Excluir, ou Reativar na inativa). A linha abre a conta. No rodapé, os lançamentos sem conta e o saldo de todas.
  */
-export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, podeVerDetalhe, hoje }: ContasFinanceirasViewProps) {
+export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, podeVerDetalhe, hoje, preferencias = null }: ContasFinanceirasViewProps) {
   // Importar o extrato do banco grava (a conciliação): fora do perfil somente leitura (Contador)
   const podeImportar = podeVerDetalhe && !usePermissoes().somenteLeitura;
   const router = useRouter();
@@ -87,6 +91,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
   const [aba, setAba] = useState<Aba>("ativas");
   const [ordem, setOrdem] = useState<Ordem>(null);
   const [editando, setEditando] = useState<ContaDaLista | "nova" | null>(null);
+  const [configurando, setConfigurando] = useState(false);
 
   const ativas = contas.filter((c) => c.ativo);
   const grupos = useMemo(() => saldosPorGrupo(contas), [contas]);
@@ -227,12 +232,23 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
       <PageHeader
         title="Contas financeiras" backHref="/financeiro"
         dica="Onde o dinheiro da empresa fica: contas em banco, caixinhas e cartões. O saldo de cada uma sai dos lançamentos."
-        actions={podeEditar && (
-          <Button type="button" onClick={() => setEditando("nova")} data-nova-conta>
-            <Plus className="w-4 h-4" /> Nova conta financeira
-          </Button>
+        actions={(podeEditar || (preferencias && podeVerDetalhe)) && (
+          <>
+            {/* Como no Conta Azul: Nova conta financeira e Configurar conciliação (a mesma janela de dentro da conta) */}
+            {podeEditar && (
+              <Button type="button" onClick={() => setEditando("nova")} data-nova-conta>
+                <Plus className="w-4 h-4" /> Nova conta financeira
+              </Button>
+            )}
+            {preferencias && podeVerDetalhe && (
+              <Button type="button" variant="secondary" onClick={() => setConfigurando(true)} data-configurar-conciliacao>
+                <Settings2 className="w-4 h-4" /> Configurar conciliação
+              </Button>
+            )}
+          </>
         )}
       />
+      {preferencias && <ConfigurarConciliacao aberto={configurando} onFechar={() => setConfigurando(false)} preferencias={preferencias} />}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-cartoes-saldo>
         <CartaoSaldo rotulo="Saldo de todas as contas" valor={total} detalhe={contasTexto(ativas.length)} destaque

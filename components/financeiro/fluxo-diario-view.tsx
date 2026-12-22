@@ -105,8 +105,9 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
       </div>
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-fluxo>
-        <AlternarVisaoFluxo visao="diario" hrefDiario={hrefFluxoDiario(p.mes, p.contasParam || null)} hrefMensal={hrefFluxoMensal(Number(p.mes.slice(0, 4)), p.contasParam || null)} />
+        {/* A ordem do Conta Azul: o mês, Diário|Mensal e a conta (docs/financeiro/auditoria-padrao-ca.md) */}
         <BarraPeriodo rotulo="Mês" periodo={p.periodo} navegar={navegar} somenteMes />
+        <AlternarVisaoFluxo visao="diario" hrefDiario={hrefFluxoDiario(p.mes, p.contasParam || null)} hrefMensal={hrefFluxoMensal(Number(p.mes.slice(0, 4)), p.contasParam || null)} />
         <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />
       </div>
 

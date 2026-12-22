@@ -863,7 +863,13 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Obra Shopping Norte, Frota, Administrativo" },
     ],
-    colunas: [{ key: "nome", label: "Centro de custo", ordenar: "nome" }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
+    // Auditoria padrão CA: Situação à vista (o CA mostra Código, Nome e Situação); "Contas a pagar" é do Frivo
+    colunas: [
+      { key: "nome", label: "Centro de custo", ordenar: "nome" }, { key: "situacao", label: "Situação", ordenar: "ativo" },
+      { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) },
+    ],
+    // Excluir, como no CA: só o centro que nada usa (contarUsos em servidor.ts); em uso, o caminho é inativar
+    excluivel: true,
     // Nome único na empresa (sem diferença de maiúsculas): regra em especificos.ts
     ...schemas({ nome: nome.max(120) }),
   },

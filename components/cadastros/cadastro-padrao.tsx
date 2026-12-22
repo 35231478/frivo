@@ -388,7 +388,8 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                   largura: col.formato === "codigo" ? 80 : col.formato === "moeda" ? 120 : col.key === "documento" ? 168 : i >= nTitulo && !col.larga ? 140 : undefined,
                   classe: "truncate",
                 })),
-                ...(aba === "todos" ? [{ id: "situacao", titulo: "Situação", largura: 96 }] : []),
+                // Na aba Todos a Situação aparece; o cadastro que já tem a coluna (Centros de custo, Perfis) não ganha outra
+                ...(aba === "todos" && !def.colunas.some((c) => c.key === "situacao") ? [{ id: "situacao", titulo: "Situação", largura: 96 }] : []),
                 // Presa à direita: numa gaveta estreita (Configurações › Produtos) a tabela rola e as ações sumiam depois da última coluna
                 { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 96, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" },
               ]}

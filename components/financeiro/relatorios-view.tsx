@@ -74,7 +74,7 @@ export function RelatoriosView({ grupos }: { grupos: GrupoRelatorios[] }) {
   const [aba, setAba] = useState("padrao");
   const lista = relatoriosFavoritos(grupos, favoritos);
   return (
-    <div className="max-w-5xl mx-auto space-y-4" data-pagina-relatorios>
+    <div className="space-y-4" data-pagina-relatorios>
       <h1 className="page-title">Relatórios</h1>
       <div className="bg-white rounded-card border border-surface-border px-2 sm:px-4 pb-4">
         <Tabs tabs={[{ id: "favoritos", label: "Favoritos", badge: lista.length }, { id: "padrao", label: "Padrão" }]} active={aba} onChange={setAba}>
