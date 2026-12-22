@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Plus, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, MessageCircle, Plus, RefreshCw, X } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,17 +12,32 @@ import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { formatarMoeda } from "@/lib/utils";
 import {
-  DIA_MAX, DIA_MIN, MAX_ENVIOS_LIMITE, MAX_ETAPAS, MSG_REGUA, motivoNaoSalvarRegua, rotuloEtapa, textoEtapa,
+  DIA_MAX, DIA_MIN, MAX_ENVIOS_LIMITE, MAX_ETAPAS, MSG_REGUA, MSG_REGUA_WHATSAPP, VARIAVEIS_WHATSAPP, motivoNaoSalvarRegua, motivoNaoSalvarWhatsapp,
+  rotuloEtapa, textoEtapa, valoresWhatsapp, WHATSAPP_DESLIGADO, type ConfigReguaWhatsapp,
 } from "@/lib/financeiro/regua-cobranca";
+import { preencher } from "@/lib/whatsapp/modelos";
 
 interface ClienteFora { id: string; nome: string; nomeFantasia: string | null }
-interface Leitura { ativa: boolean; dias: number[]; maxEnvios: number; clientesFora: ClienteFora[]; emailAtivo: boolean }
-interface ItemPrevia { contaId: string; numero: string; descricao: string; cliente: string; vencimento: string; saldo: number; etapa: number; para: string[]; motivo: string | null }
+interface ModeloRegua { id: string; nome: string; idioma: string; corpo: string; variaveis: number }
+interface SituacaoWhatsapp { modulo: boolean; conectado: boolean; modelos: ModeloRegua[] }
+interface Leitura {
+  ativa: boolean; dias: number[]; maxEnvios: number; clientesFora: ClienteFora[]; emailAtivo: boolean;
+  whatsapp?: ConfigReguaWhatsapp; situacaoWhatsapp?: SituacaoWhatsapp;
+}
+interface ItemPrevia {
+  contaId: string; numero: string; descricao: string; cliente: string; vencimento: string; saldo: number; etapa: number;
+  canal?: "EMAIL" | "WHATSAPP"; para: string[]; motivo: string | null;
+}
 
 const br = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 const nomeCliente = (c: ClienteFora) => c.nomeFantasia || c.nome;
 const PREVIA_EXPLICA = "O que a rotina de amanhã cedo mandaria se rodasse agora (cada parcela, a etapa do dia e para quem vai).";
 const FORA_EXPLICA = "O cliente fora da régua não recebe os lembretes automáticos. O envio manual da cobrança continua.";
+const SITUACAO_VAZIA: SituacaoWhatsapp = { modulo: false, conectado: false, modelos: [] };
+const rotuloCanal = (c: ItemPrevia["canal"]) => (c === "WHATSAPP" ? "WhatsApp" : "E-mail");
+/** O exemplo que a tela mostra do modelo escolhido, com as variáveis preenchidas na ordem da régua */
+const EXEMPLO = { cliente: "Clima Total", valor: "R$ 1.250,00", vencimento: "10/02/2027", descricao: "Manutenção mensal (1/12)" };
+const exemploDoModelo = (m: ModeloRegua) => preencher(m.corpo, valoresWhatsapp(EXEMPLO, m.variaveis));
 
 /**
  * Configurações › Régua de cobrança (Cobrança C2): ligar a régua, os dias em relação ao vencimento, o limite de lembretes
@@ -44,6 +59,8 @@ export function ReguaCobrancaConfig() {
   const [clienteId, setClienteId] = useState("");
   const [mexendo, setMexendo] = useState("");
   const [previa, setPrevia] = useState<ItemPrevia[] | null>(null);
+  const [wa, setWa] = useState<ConfigReguaWhatsapp>(WHATSAPP_DESLIGADO);
+  const [situacao, setSituacao] = useState<SituacaoWhatsapp>(SITUACAO_VAZIA);
   const [lendoPrevia, setLendoPrevia] = useState(false);
 
   const carregarPrevia = useCallback(async () => {
@@ -59,6 +76,7 @@ export function ReguaCobrancaConfig() {
     fetch("/api/configuracoes/regua-cobranca", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d: Leitura | null) => {
       if (!d || !Array.isArray(d.dias)) { setLeitura("falhou"); return; }
       setAtiva(d.ativa); setDias(d.dias); setMaxEnvios(String(d.maxEnvios)); setEmailAtivo(d.emailAtivo); setFora(d.clientesFora ?? []);
+      setWa(d.whatsapp ?? WHATSAPP_DESLIGADO); setSituacao(d.situacaoWhatsapp ?? SITUACAO_VAZIA);
       setLeitura("ok");
     }).catch(() => setLeitura("falhou"));
     void carregarPrevia();
@@ -75,15 +93,15 @@ export function ReguaCobrancaConfig() {
 
   async function salvar() {
     if (leitura !== "ok") return;
-    const corpo = { ativa, dias, maxEnvios: Number(maxEnvios) };
-    const motivo = motivoNaoSalvarRegua(corpo);
+    const corpo = { ativa, dias, maxEnvios: Number(maxEnvios), whatsapp: wa };
+    const motivo = motivoNaoSalvarRegua(corpo) ?? motivoNaoSalvarWhatsapp(wa, situacao.modelos);
     if (motivo) { setErro(motivo); return; }
     setErro(""); setSalvando(true);
     try {
       const r = await fetch("/api/configuracoes/regua-cobranca", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       if (!r.ok) { setErro(await erroDaResposta(r, "Não foi possível salvar.")); return; }
       const d = await r.json();
-      setDias(d.dias); setMaxEnvios(String(d.maxEnvios)); setAtiva(d.ativa);
+      setDias(d.dias); setMaxEnvios(String(d.maxEnvios)); setAtiva(d.ativa); if (d.whatsapp) setWa(d.whatsapp);
       toast(MSG_REGUA.salvo);
       void carregarPrevia();
     } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
@@ -100,6 +118,11 @@ export function ReguaCobrancaConfig() {
       void carregarPrevia();
     } catch { toast("Erro de conexão.", "erro"); } finally { setMexendo(""); }
   }
+
+  const modeloAntes = situacao.modelos.find((m) => m.id === wa.modeloAntesId) ?? null;
+  const modeloAtraso = situacao.modelos.find((m) => m.id === wa.modeloAtrasoId) ?? null;
+  const waPronto = situacao.modulo && situacao.conectado && situacao.modelos.length > 0;
+  const avisoWa = !situacao.modulo ? MSG_REGUA_WHATSAPP.semModulo : !situacao.conectado ? MSG_REGUA_WHATSAPP.semNumero : !situacao.modelos.length ? MSG_REGUA_WHATSAPP.semModelos : "";
 
   const maxNum = Number(maxEnvios);
   const limiteCurto = Number.isInteger(maxNum) && maxNum > 0 && maxNum < dias.length;
@@ -156,6 +179,40 @@ export function ReguaCobrancaConfig() {
             {limiteCurto && <p className="text-xs text-atencao-texto" data-regua-limite-curto>{MSG_REGUA.limiteMenorQueEtapas}</p>}
           </div>
         </section>
+
+        <section className="bg-white rounded-card border border-surface-border p-4 sm:p-5 space-y-4" data-regua-whatsapp>
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><MessageCircle className="w-4 h-4 text-ink-muted" />{MSG_REGUA_WHATSAPP.titulo}</h3>
+          {leitura === "ok" && avisoWa && (
+            <p className="flex items-start gap-2 rounded-lg bg-surface-alt border border-surface-border px-3 py-2.5 text-sm text-ink-muted" data-regua-whatsapp-aviso>
+              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+              <span>{avisoWa}{situacao.modulo && <> <Link href="/configuracoes/whatsapp" className="font-medium underline text-ink">Abrir Configurações › WhatsApp</Link></>}</span>
+            </p>
+          )}
+          <div data-regua-whatsapp-ativo>
+            <ToggleSwitch checked={wa.ativo} onChange={(v) => setWa((w) => ({ ...w, ativo: v }))} disabled={!podeEditar || leitura !== "ok" || (!waPronto && !wa.ativo)}
+              label={MSG_REGUA_WHATSAPP.ligar} description={MSG_REGUA_WHATSAPP.ligarDescricao} dica={MSG_REGUA_WHATSAPP.dica} />
+          </div>
+          {waPronto && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {([["modeloAntesId", MSG_REGUA_WHATSAPP.modeloAntes, modeloAntes], ["modeloAtrasoId", MSG_REGUA_WHATSAPP.modeloAtraso, modeloAtraso]] as const).map(([campo, rotulo, escolhido]) => (
+                <div key={campo} className="min-w-0 space-y-1.5">
+                  <label className="text-sm font-medium text-ink" htmlFor={`regua-${campo}`}>{rotulo}</label>
+                  <Select id={`regua-${campo}`} value={wa[campo] ?? ""} onChange={(e) => setWa((w) => ({ ...w, [campo]: e.target.value || null }))} data-regua-modelo={campo}>
+                    <option value="">{MSG_REGUA_WHATSAPP.nenhum}</option>
+                    {situacao.modelos.map((m) => <option key={m.id} value={m.id}>{m.nome} ({m.idioma})</option>)}
+                  </Select>
+                  {escolhido && <p className="rounded-lg bg-surface-alt px-3 py-2 text-xs text-ink whitespace-pre-line break-words" data-regua-modelo-exemplo={campo}>{exemploDoModelo(escolhido)}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+          {waPronto && (
+            <div className="text-xs text-ink-muted space-y-1" data-regua-whatsapp-variaveis>
+              <p>As variáveis do modelo, na ordem: {VARIAVEIS_WHATSAPP.map((v, i) => `{{${i + 1}}} ${v}`).join(", ")}.</p>
+              <p>{MSG_REGUA_WHATSAPP.destinatarios}</p>
+            </div>
+          )}
+        </section>
       </fieldset>
 
       {leitura === "falhou" && <p role="alert" className="text-sm text-atrasado-texto" data-regua-falha-leitura>{MSG_REGUA.falhaLeitura}</p>}
@@ -204,15 +261,16 @@ export function ReguaCobrancaConfig() {
             <table className="hidden sm:table w-full text-sm">
               <thead><tr className="text-left text-xs text-ink-muted border-b border-surface-border">
                 <th className="py-2 pr-3 font-medium">Cliente</th><th className="py-2 pr-3 font-medium">Parcela</th><th className="py-2 pr-3 font-medium">Vencimento</th>
-                <th className="py-2 pr-3 font-medium">Etapa</th><th className="py-2 pr-3 font-medium text-right">Saldo</th><th className="py-2 font-medium">Para</th>
+                <th className="py-2 pr-3 font-medium">Etapa</th><th className="py-2 pr-3 font-medium">Canal</th><th className="py-2 pr-3 font-medium text-right">Saldo</th><th className="py-2 font-medium">Para</th>
               </tr></thead>
               <tbody className="divide-y divide-surface-linha">
                 {previa.map((i) => (
-                  <tr key={i.contaId} data-previa-item={i.contaId}>
+                  <tr key={`${i.contaId}-${i.canal ?? "EMAIL"}`} data-previa-item={i.contaId} data-previa-canal={i.canal ?? "EMAIL"}>
                     <td className="py-2 pr-3">{i.cliente}</td>
                     <td className="py-2 pr-3"><Link href={`/financeiro/contas-receber?conta=${i.contaId}`} className="text-primary-600 hover:underline">{i.numero}</Link> <span className="text-ink-muted">{i.descricao}</span></td>
                     <td className="py-2 pr-3 tabular-nums">{br(i.vencimento)}</td>
                     <td className="py-2 pr-3 font-medium tabular-nums">{rotuloEtapa(i.etapa)}</td>
+                    <td className="py-2 pr-3">{rotuloCanal(i.canal)}</td>
                     <td className="py-2 pr-3 text-right tabular-nums">{formatarMoeda(i.saldo)}</td>
                     <td className="py-2 break-all">{i.motivo ? <span className="text-atencao-texto" data-previa-motivo>{i.motivo}</span> : i.para.join(", ")}</td>
                   </tr>
@@ -221,8 +279,8 @@ export function ReguaCobrancaConfig() {
             </table>
             <ul className="sm:hidden space-y-2">
               {previa.map((i) => (
-                <li key={i.contaId} className="rounded-lg border border-surface-border p-3 space-y-1 text-sm" data-previa-cartao={i.contaId}>
-                  <div className="flex items-baseline justify-between gap-2"><b className="min-w-0 truncate">{i.cliente}</b><span className="font-medium tabular-nums">{rotuloEtapa(i.etapa)}</span></div>
+                <li key={`${i.contaId}-${i.canal ?? "EMAIL"}`} className="rounded-lg border border-surface-border p-3 space-y-1 text-sm" data-previa-cartao={i.contaId} data-previa-canal={i.canal ?? "EMAIL"}>
+                  <div className="flex items-baseline justify-between gap-2"><b className="min-w-0 truncate">{i.cliente}</b><span className="shrink-0 font-medium tabular-nums">{rotuloEtapa(i.etapa)} · {rotuloCanal(i.canal)}</span></div>
                   <p className="text-ink-muted"><Link href={`/financeiro/contas-receber?conta=${i.contaId}`} className="text-primary-600">{i.numero}</Link> · vence {br(i.vencimento)} · {formatarMoeda(i.saldo)}</p>
                   <p className="break-all">{i.motivo ? <span className="text-atencao-texto">{i.motivo}</span> : i.para.join(", ")}</p>
                 </li>

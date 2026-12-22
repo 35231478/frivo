@@ -10,7 +10,14 @@
  *    há meses não recebe o lembrete do D+7 quando a régua é ligada (passou da janela);
  *  - o cliente pode ficar fora da régua (desligar por cliente);
  *  - os destinatários são os da cobrança do cliente (os mesmos do boleto), respeitando a preferência do cliente
- *    "receber lembretes" no e-mail; o WhatsApp vem no C3, pelo canal de cada contato.
+ *    "receber lembretes" no e-mail.
+ *
+ * COBRANÇA C3 — a mesma régua também por WhatsApp (ligado à parte, com o módulo Atendimento pelo WhatsApp e o número
+ * conectado). Fora da janela de 24 h a Meta só aceita MODELO aprovado: a empresa escolhe, entre os modelos que cadastrou
+ * em Configurações › WhatsApp, um para até o vencimento (D-x, D0) e um para o atraso (D+x). A régua preenche as
+ * variáveis do modelo nesta ordem: {{1}} o cliente, {{2}} o valor em aberto, {{3}} o vencimento, {{4}} a descrição.
+ * Só recebe quem escolheu o WhatsApp: o WhatsApp de cobrança do cliente ou, sem ele, os contatos com o Financeiro por
+ * WhatsApp (ou e-mail e WhatsApp) na aba Comunicação. O celular do cadastro sozinho não recebe lembrete automático.
  */
 
 export const CANAIS_REGUA = ["EMAIL", "WHATSAPP"] as const;
@@ -52,7 +59,7 @@ export function lerMaxEnvios(v: unknown): number {
 export const MSG_REGUA = {
   titulo: "Régua de cobrança",
   descricao: "Lembretes automáticos antes e depois do vencimento de cada parcela",
-  dica: "Ligada, todo dia de manhã o Frivo manda por e-mail os lembretes das parcelas em aberto nos dias escolhidos. Cada lembrete sai uma vez só e fica no histórico da parcela; quando a parcela é paga, os lembretes param.",
+  dica: "Ligada, todo dia de manhã o Frivo manda por e-mail (e, se ligado, por WhatsApp) os lembretes das parcelas em aberto nos dias escolhidos. Cada lembrete sai uma vez só por canal e fica no histórico da parcela; quando a parcela é paga, os lembretes param.",
   diasInvalidos: `Escolha de 1 a ${MAX_ETAPAS} dias, entre ${-DIA_MIN} dias antes e ${DIA_MAX} dias depois do vencimento, sem repetir.`,
   maxInvalido: `O limite de lembretes por parcela vai de 1 a ${MAX_ENVIOS_LIMITE}.`,
   limiteMenorQueEtapas: "O limite é menor que o número de dias da régua: as últimas etapas não vão sair.",
@@ -64,6 +71,58 @@ export const MSG_REGUA = {
   vazioPrevia: "Nenhum lembrete para hoje.",
   falhaLeitura: "Não foi possível carregar a régua de cobrança. Recarregue a página.",
 } as const;
+
+/* ───────── C3: WhatsApp ───────── */
+
+/** O que a régua põe em cada variável do modelo, na ordem ({{1}}, {{2}}…) */
+export const VARIAVEIS_WHATSAPP = ["o nome do cliente", "o valor em aberto", "o vencimento", "a descrição da parcela"] as const;
+export const MAX_VARIAVEIS_WHATSAPP = VARIAVEIS_WHATSAPP.length;
+/** A Meta recusa variável vazia, com quebra de linha ou longa demais */
+const VARIAVEL_MAX = 200;
+
+export interface ConfigReguaWhatsapp { ativo: boolean; modeloAntesId: string | null; modeloAtrasoId: string | null }
+export const WHATSAPP_DESLIGADO: ConfigReguaWhatsapp = { ativo: false, modeloAntesId: null, modeloAtrasoId: null };
+
+export const MSG_REGUA_WHATSAPP = {
+  titulo: "Também por WhatsApp",
+  ligar: "Mandar os lembretes também por WhatsApp",
+  ligarDescricao: "Com o modelo aprovado na Meta, só para quem escolheu o WhatsApp",
+  dica: "Fora da conversa aberta nas últimas 24 h, o WhatsApp só aceita modelo aprovado na Meta. Cadastre os modelos em Configurações › WhatsApp e escolha aqui qual sai até o vencimento e qual sai no atraso.",
+  destinatarios: "Recebe o WhatsApp de cobrança do cliente ou, sem ele, os contatos com o Financeiro por WhatsApp na aba Comunicação. O celular do cadastro sozinho não recebe.",
+  semModulo: "O Atendimento pelo WhatsApp não está contratado nesta empresa: a régua manda só por e-mail.",
+  semNumero: "Nenhum número de WhatsApp conectado: conecte em Configurações › WhatsApp.",
+  semModelos: "Nenhum modelo ativo cadastrado em Configurações › WhatsApp.",
+  escolhaModelo: "Escolha ao menos um modelo para ligar o WhatsApp na régua.",
+  modeloInvalido: "O modelo escolhido não existe mais ou está inativo neste número. Escolha outro.",
+  muitasVariaveis: `A régua preenche até ${MAX_VARIAVEIS_WHATSAPP} variáveis ({{1}} a {{${MAX_VARIAVEIS_WHATSAPP}}}). Escolha um modelo com menos variáveis.`,
+  semModeloAntes: "Sem modelo para até o vencimento: as etapas D-x e D0 não saem por WhatsApp.",
+  semModeloAtraso: "Sem modelo para o atraso: as etapas D+x não saem por WhatsApp.",
+  modeloAntes: "Modelo até o vencimento (D-x e D0)",
+  modeloAtraso: "Modelo do atraso (D+x)",
+  nenhum: "Não mandar",
+} as const;
+
+/** O modelo da etapa: até o vencimento (D-x, D0) ou do atraso (D+x) */
+export const modeloWhatsappDaEtapa = (etapa: number, w: ConfigReguaWhatsapp) => (etapa <= 0 ? w.modeloAntesId : w.modeloAtrasoId);
+
+const limparVariavel = (v: string) => v.replace(/\s+/g, " ").trim().slice(0, VARIAVEL_MAX) || "-";
+
+/** Os valores das variáveis, na ordem da régua, cortados ao tanto de variáveis do modelo */
+export function valoresWhatsapp(d: { cliente: string; valor: string; vencimento: string; descricao: string }, qtd: number): string[] {
+  return [d.cliente, d.valor, d.vencimento, d.descricao].slice(0, Math.max(0, qtd)).map(limparVariavel);
+}
+
+/** O que a empresa manda salvar no WhatsApp da régua, conferido com os modelos ativos do número (null = pode salvar) */
+export function motivoNaoSalvarWhatsapp(w: ConfigReguaWhatsapp, modelos: readonly { id: string; variaveis: number }[]): string | null {
+  const escolhidos = [w.modeloAntesId, w.modeloAtrasoId].filter((x): x is string => !!x);
+  if (w.ativo && !escolhidos.length) return MSG_REGUA_WHATSAPP.escolhaModelo;
+  for (const id of escolhidos) {
+    const m = modelos.find((x) => x.id === id);
+    if (!m) return MSG_REGUA_WHATSAPP.modeloInvalido;
+    if (m.variaveis > MAX_VARIAVEIS_WHATSAPP) return MSG_REGUA_WHATSAPP.muitasVariaveis;
+  }
+  return null;
+}
 
 /** O que a empresa manda salvar: os dias e o limite certos, ou o motivo para não salvar */
 export function motivoNaoSalvarRegua(c: { dias: unknown; maxEnvios: unknown }): string | null {
