@@ -54,7 +54,7 @@ export function AcessosContador({ inicial, limiteInicial, empresaNome }: { inici
   async function revogar(c: ContadorTela) {
     const ok = await confirmar({
       titulo: "Revogar o acesso do contador?",
-      mensagem: `${c.nome} perde o acesso na hora: a sessão aberta cai na próxima tela. Nada é apagado; para dar acesso de novo, convide pelo e-mail dele.`,
+      mensagem: `${c.nome} perde o acesso na hora. Nada é apagado; para devolver o acesso, convide o mesmo e-mail.`,
       confirmarTexto: "Revogar acesso", perigo: true,
     });
     if (!ok) return;
@@ -69,8 +69,7 @@ export function AcessosContador({ inicial, limiteInicial, empresaNome }: { inici
   return (
     <div className="space-y-5" data-contadores>
       <p className="text-sm text-ink-muted">
-        O contador consulta o financeiro e o fiscal (contas, extrato, relatórios e notas), sem alterar nada. Ele cria a
-        própria senha pelo link do convite.
+        Somente leitura no financeiro e no fiscal. O contador cria a própria senha pelo link do convite.
       </p>
 
       <div className="flex items-center justify-between gap-3 flex-wrap">
