@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { CANAIS, HORAS, MODELO_WHATSAPP, ROTULO_CANAL, type Canal } from "@/lib/ia/resumo-manha";
+import { formatarTelefone } from "@/lib/whatsapp/telefone";
 
 interface Config { ativo: boolean; canal: Canal; hora: number; telefone: string | null; ultimo: { dia: string; situacao: string; erro: string | null } | null }
 interface Dados {
@@ -44,7 +45,7 @@ export function ResumoManha({ telefonePerfil }: { telefonePerfil?: string | null
     fetch("/api/perfil/resumo-manha").then((r) => (r.ok ? r.json() : Promise.reject())).then((d: Dados) => {
       if (!vivo) return;
       setDados(d);
-      if (d.config) setForm({ ativo: d.config.ativo, canal: d.config.canal, hora: d.config.hora, telefone: d.config.telefone ?? telefonePerfil ?? "" });
+      if (d.config) setForm({ ativo: d.config.ativo, canal: d.config.canal, hora: d.config.hora, telefone: d.config.telefone ? formatarTelefone(d.config.telefone) : telefonePerfil ?? "" });
     }).catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
   }, [telefonePerfil]);
