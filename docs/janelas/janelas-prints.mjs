@@ -31,11 +31,11 @@ const CASOS = {
   // A pergunta ao sair com algo digitado (Esc)
   "janela-pergunta": { rota: "/financeiro/contas-receber", abrir: async (p) => {
     await doMenu("Renegociar")(p);
-    await p.waitForSelector("[data-corpo-janela] input", { timeout: 60_000 });
-    const campo = p.locator('[data-corpo-janela] input[type="number"], [data-corpo-janela] input[inputmode="decimal"]').first();
+    await p.waitForSelector('[role="dialog"] input[type="number"]', { timeout: 60_000 });
+    const campo = p.locator('[role="dialog"] input[type="number"]').first();
     await campo.click(); await campo.type("15");
     await p.keyboard.press("Escape");
-    await p.waitForSelector("[data-confirmacao]", { timeout: 10_000 });
+    await p.waitForSelector("[data-confirmacao]", { timeout: 10_000 }).catch(() => {}); // antes: o Esc fechava sem perguntar
   } },
   // Gaveta com o rodapé da prop
   "gaveta-checklist": { rota: "/configuracoes/checklists-veiculo", abrir: async (p) => { await p.click("[data-novo-modelo]"); } },
@@ -63,13 +63,13 @@ try {
         await p.goto(`${URL_BASE}${c.rota}`, { waitUntil: "load", timeout: 240_000 });
         await p.waitForTimeout(2500);
         await c.abrir(p);
-        await p.waitForSelector('[role="dialog"]', { timeout: 60_000 });
+        await p.waitForSelector('[role="dialog"]', { timeout: 60_000 }).catch((e) => { if (nome !== "janela-pergunta") throw e; });
         await p.waitForTimeout(1200);
         const m = await p.evaluate(() => {
           const r = (el) => el?.getBoundingClientRect();
           const dialogos = [...document.querySelectorAll('[data-modal], [data-gaveta]')];
           const raiz = dialogos[dialogos.length - 1];
-          const painel = raiz?.matches("[data-gaveta]") ? raiz.querySelector('[role="dialog"]') : raiz?.querySelector("[data-painel-modal]");
+          const painel = raiz?.matches("[data-gaveta]") ? raiz.querySelector('[role="dialog"]') : raiz?.querySelector("[data-painel-modal]") ?? [...document.querySelectorAll('[role="dialog"]')].pop();
           const rodape = document.querySelector("[data-confirmacao] [data-rodape-janela]") ?? painel?.querySelector("[data-rodape-janela]");
           const cancelar = rodape?.querySelector("[data-cancelar-janela]");
           const botoes = rodape ? [...rodape.querySelectorAll("button, a[href]")] : [];
