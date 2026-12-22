@@ -34,18 +34,17 @@ Os testes rodam em PostgreSQL real (`frivo_teste`), um teste por vez. Cada teste
   - A conta cancelada continua como estava.
 - **Teste:** `notas-recebidas-lancar-pg` › "caçada FC-2 e FC-3".
 
-### FC-3. O filtro "Situação" das notas recebidas não batia com a etiqueta da linha
-- **Reproduzir:** a nota do FC-2. O mesmo vale para a NF-e cuja nota de compra em rascunho foi apagada.
-  - Em Situação = "A informar", a nota sumia.
-  - Em "Importada", ela aparecia com a etiqueta "A informar".
-- **Antes:** o filtro e os números do topo liam só a coluna `situacao`. A linha usava `situacaoNaTela`, que olha se a conta ou a compra ainda existem.
-- **Correção:** "A informar" passa a ser a situação gravada **ou** a nota sem ligação viva (sem compra e sem conta, ou com a conta cancelada). "Importada" e "Vinculada" exigem a ligação. A linha, o filtro e os números do topo usam a mesma regra.
+### FC-3. O filtro "Situação" e os números do topo não seguiam a etiqueta da linha
+- **Reproduzir:**
+  - **Conta "excluída" (cancelada):** a nota do FC-2 aparecia como "Importada automaticamente". Precisava de ação, mas não vinha no filtro "A informar".
+  - **Conta ou compra apagada de verdade:** por exemplo, a nota de compra em rascunho. A etiqueta da linha virava "A informar" (`situacaoNaTela`), mas o filtro e os números do topo liam só a coluna `situacao`. A nota sumia de "A informar" e aparecia em "Importada" com a etiqueta "A informar".
+- **Correção:** "A informar" passa a ser a situação gravada **ou** a nota sem ligação viva: sem compra e sem conta, ou com a conta cancelada. "Importada" e "Vinculada" exigem a ligação. A linha, o filtro e os números do topo usam a mesma regra.
 - **Teste:** o mesmo da FC-2. No master, o filtro "A informar" não trazia a nota.
 - **Prints (QA: NFS-e 4521 com a conta CP-QA-FC2 cancelada):**
   - `prints/cacada-fiscal2/{antes,depois}-filtro-a-informar-{1440,390}.png`
   - `prints/cacada-fiscal2/{antes,depois}-menu-da-nota-{1440,390}.png`
-  - Antes: o filtro vazio e o menu sem Gerar e sem Vincular.
-  - Depois: a nota no filtro, com Gerar e Vincular.
+  - **Antes:** o filtro "A informar" vazio, e a nota em "Importada automaticamente · CP-QA-FC2 (cancelada)" com o menu só com Abrir e Baixar.
+  - **Depois:** a nota em "A informar", com Gerar conta a pagar e Vincular a uma conta.
 
 ## Já em outro PR, ou passado a outra sessão
 - **Exportar da Relação de contas com o módulo Financeiro desligado:** o #1353 (sessão "Permissões e separação entre empresas") troca a guarda por `exigirAlgumaPermissao`, que barra o módulo.
