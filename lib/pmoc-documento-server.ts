@@ -3,6 +3,7 @@
  * da empresa; e o histórico do plano. As regras estão em lib/pmoc-documento (o que o documento diz)
  * e lib/pmoc-documento-pdf (como ele é desenhado).
  */
+import { corpoDoArquivo } from "@/lib/pdf/fluxo";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -253,7 +254,7 @@ export function respostaPdf(pdf: Pick<DocumentoPdf, "bytes" | "nomeArquivo"> & {
   if (etag && pedido!.headers.get("if-none-match")?.split(",").map((x) => x.trim()).includes(etag)) {
     return new Response(null, { status: 304, headers: comuns });
   }
-  return new Response(Buffer.from(pdf.bytes), {
+  return new Response(corpoDoArquivo(pdf.bytes), {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Length": String(pdf.bytes.length),

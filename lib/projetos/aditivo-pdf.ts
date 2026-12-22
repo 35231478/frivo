@@ -7,7 +7,7 @@
 import { PDFDocument, StandardFonts, type PDFImage } from "pdf-lib";
 import { C, Desenho, MARGEM } from "@/lib/pdf/desenho";
 import { embutirFoto } from "@/lib/pdf/imagem";
-import { linhasDaEmpresa } from "@/lib/projetos/cabecalho-documento";
+import { escreverEmpresa } from "@/lib/projetos/cabecalho-documento";
 import { embutirLogo } from "@/lib/pmoc-documento-pdf";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
 import { textoTipos } from "@/lib/projetos/aditivo";
@@ -31,9 +31,7 @@ function topo(d: Desenho, a: DocumentoAditivo, logo: PDFImage | null) {
     x = MARGEM + w + 24;
   }
   const larguraEmpresa = d.largura * 0.55 - x;
-  d.escrever(d.caber(a.empresa.nome, larguraEmpresa, 11, d.negrito), x, 26, { tamanho: 11, fonte: d.negrito, cor: C.branco });
-  linhasDaEmpresa(d, a.empresa, larguraEmpresa, 7.5)
-    .forEach((l, i) => d.escrever(l, x, 42 + i * 10, { tamanho: 7.5, cor: C.branco }));
+  escreverEmpresa(d, a.empresa, { x, y: 26, largura: larguraEmpresa, tamanho: 11, apoio: 7.5, cor: C.branco, faixa: 104 });
   const titulo = `${a.aditivo.titulo} ao contrato`;
   d.escrever(titulo, d.largura - MARGEM - d.negrito.widthOfTextAtSize(titulo, 16), 26, { tamanho: 16, fonte: d.negrito, cor: C.branco });
   // Quem lê é o cliente: "Enviado ao cliente" é a situação vista do escritório
