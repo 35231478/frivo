@@ -32,6 +32,7 @@ export const authConfig = {
         token.tecnicoId = (user as any).tecnicoId ?? null; // técnico ligado ao usuário (modo técnico: lib/tecnico/modo)
         token.sa = (user as any).sessaoAtiva ?? null; // nonce do dispositivo ("apenas um dispositivo ativo")
         token.trocarSenha = (user as any).trocarSenha === true; // senha definida por outra pessoa: só a troca abre
+        token.ativarDoisFatores = (user as any).ativarDoisFatores === true; // o perfil exige o 2FA: só a ativação abre
       }
       if (sessaoCurtaVencida(token)) return null; // sem "Manter conectado": 1 dia desde o login
       // Atualização disparada por update() no client (perfil: nome/e-mail).
@@ -55,6 +56,8 @@ export const authConfig = {
       (session.user as any).acessoMudou = token.acessoMudou === true;
       // Troca de senha no 1º acesso pendente: o middleware só deixa abrir a tela de troca
       (session.user as any).trocarSenha = token.trocarSenha === true;
+      // O perfil exige a verificação em duas etapas e a pessoa ainda não ligou: o middleware só deixa abrir a ativação
+      (session.user as any).ativarDoisFatores = token.ativarDoisFatores === true;
       return session;
     },
   },

@@ -659,7 +659,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       tipo: z.enum(["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "TECNICO", "AUXILIAR", "ADMINISTRATIVO", "PERSONALIZADO"]),
       cor,
       permissoes: z.record(z.string(), z.record(z.string(), z.boolean())),
-    }, { descricao: null, tipo: "PERSONALIZADO", cor: corDado.roxo, permissoes: {} }),
+      exigirDoisFatores: z.boolean(),
+    }, { descricao: null, tipo: "PERSONALIZADO", cor: corDado.roxo, permissoes: {}, exigirDoisFatores: false }),
   },
   "modelos-encargos": {
     entidade: "modelos-encargos", modelo: "modeloEncargos", singular: "modelo de encargos", plural: "modelos de encargos", massa: true,

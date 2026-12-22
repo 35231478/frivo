@@ -36,6 +36,8 @@ export function mensagemErroLogin(code: string | undefined): string {
 
 /** O login depois de o técnico entrar em outro aparelho (lib/sessao-ativa › motivoDoEncerramento) */
 export const MSG_OUTRO_APARELHO = "Sua sessão foi encerrada porque esta conta entrou em outro aparelho.";
+/** O perfil passou a exigir a verificação em duas etapas (lib/acesso/dois-fatores-obrigatorio): entrando, a pessoa liga */
+export const MSG_DOIS_FATORES_EXIGIDO = "O seu perfil de acesso passou a exigir a verificação em duas etapas. Entre de novo para ligar.";
 
 export function LoginForm() {
   const router = useRouter();
@@ -45,6 +47,7 @@ export function LoginForm() {
   const sessaoEncerrada = searchParams.get("sessao") === "encerrada";
   // App de campo com "apenas um dispositivo ativo": entrou em outro aparelho e este caiu (só dentro do aviso acima)
   const outroAparelho = searchParams.get("motivo") === "outro-aparelho";
+  const doisFatoresExigido = searchParams.get("motivo") === "dois-fatores";
   // App do técnico que perdeu a sessão (lib/acesso/sem-sessao): o que estava no aparelho continua guardado
   const expirou = searchParams.get("motivo") === "expirou";
   // Vindo de /definir-senha (convite): senha criada, é só entrar
@@ -199,7 +202,7 @@ export function LoginForm() {
       {sessaoEncerrada && !erro && (
         <div className="bg-atencao-claro border border-atencao/20 text-atencao-texto text-sm rounded-lg px-3 py-2.5 flex items-center gap-2" role="status">
           <AlertCircle className="w-4 h-4 shrink-0" />
-          {outroAparelho ? MSG_OUTRO_APARELHO : "Sua sessão foi encerrada. Entre novamente para continuar."}
+          {outroAparelho ? MSG_OUTRO_APARELHO : doisFatoresExigido ? MSG_DOIS_FATORES_EXIGIDO : "Sua sessão foi encerrada. Entre novamente para continuar."}
         </div>
       )}
 
