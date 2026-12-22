@@ -14,6 +14,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { podeVisualizarInline } from "@/lib/anexos";
+import { ehVideo } from "@/lib/portal/video";
 import {
   agruparGaleria, LEGENDA_MAX, limparLegenda, MSG_LEGENDA, MSG_REFERENCIA, nomeArquivoFoto, podeRestaurarLegenda, REFERENCIA_GERAL,
   textoDaGaleria, type DocumentoGaleria, type FotoGaleria, type Galeria, type SecaoGaleria,
@@ -206,7 +207,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
                   <p className="text-xs text-ink-muted truncate">{[d.legenda, tamanhoLegivel(d.tamanho), quemQuando(d)].filter(Boolean).join(" · ")}</p>
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0">
-                  {podeVisualizarInline(d.tipo) && (
+                  {(podeVisualizarInline(d.tipo) || ehVideo(d.tipo)) && (
                     <a href={d.src} target="_blank" rel="noreferrer" aria-label={`Ver ${d.nome}`} title="Ver"
                       className="p-2 rounded-md text-ink-muted hover:text-acento hover:bg-surface-page"><Eye className="w-4 h-4" aria-hidden="true" /></a>
                   )}

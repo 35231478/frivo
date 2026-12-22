@@ -34,7 +34,7 @@ const EXTENSOES: Record<string, string> = {
   "application/xml": "xml",
   // Atendimento WhatsApp: áudio e vídeo da conversa, e o PowerPoint
   "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/aac": "aac", "audio/amr": "amr", "audio/mp4": "m4a",
-  "video/mp4": "mp4", "video/3gpp": "3gp",
+  "video/mp4": "mp4", "video/3gpp": "3gp", "video/quicktime": "mov", "video/webm": "webm",
   "application/vnd.ms-powerpoint": "ppt", "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
 };
 
