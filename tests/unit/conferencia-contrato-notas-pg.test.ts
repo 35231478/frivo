@@ -55,11 +55,11 @@ describe("Contas de contrato e de nota, à mão", () => {
   });
 
   it("contra a conta em inteiros: nenhum centavo de diferença no reajuste nem no imposto", () => {
-    const meio = (n: bigint, d: bigint) => Number((n * 2n + d) / (2n * d)) / 100;
+    const meio = (n: bigint, d: bigint) => Number((n * BigInt(2) + d) / (BigInt(2) * d)) / 100;
     let erros = 0;
     for (const p of [201, 450, 477, 500, 550, 65, 150, 300, 1100]) for (let c = 1; c <= 60_000; c += 7) {
-      if (valorReajustado(c / 100, p / 100) !== meio(BigInt(c) * BigInt(10_000 + p), 10_000n)) erros++;
-      if (calcularRetencoes(c / 100, { iss: p / 100 }).total !== meio(BigInt(c) * BigInt(p), 10_000n)) erros++;
+      if (valorReajustado(c / 100, p / 100) !== meio(BigInt(c) * BigInt(10_000 + p), BigInt(10_000))) erros++;
+      if (calcularRetencoes(c / 100, { iss: p / 100 }).total !== meio(BigInt(c) * BigInt(p), BigInt(10_000))) erros++;
     }
     expect(erros).toBe(0);
   });
