@@ -27,7 +27,7 @@ export async function TelaOrcamento() {
   // Entrega C da IA: o preço pelo custo só para quem pode ver custo de compra
   const precoCusto = usuarioVeCustoDeCompra(u) ? await lerConfigPreco(u.empresaId) : null;
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Orçamentos e propostas"
         description="Padrões do orçamento novo"

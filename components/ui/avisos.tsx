@@ -150,11 +150,11 @@ export function Avisos() {
             </div>
             <div className="flex gap-2 justify-end">
               <button type="button" data-confirmar-nao onClick={() => responder(false)}
-                className="px-4 py-2.5 text-sm font-medium rounded-lg border border-surface-border text-ink hover:bg-surface-alt">
+                className="min-h-[44px] px-4 py-2.5 text-sm font-medium rounded-lg border border-surface-border text-ink hover:bg-surface-alt">
                 {c.cancelarTexto ?? "Cancelar"}
               </button>
               <button type="button" autoFocus data-confirmar-sim onClick={() => responder(true)}
-                className={cn("px-4 py-2.5 text-sm font-semibold rounded-lg text-white",
+                className={cn("min-h-[44px] px-4 py-2.5 text-sm font-semibold rounded-lg text-white",
                   c.perigo ? "bg-atrasado hover:brightness-95" : "bg-primary-500 hover:bg-primary-600")}>
                 {c.confirmarTexto ?? "Confirmar"}
               </button>

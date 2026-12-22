@@ -10,7 +10,7 @@ export async function TelaQrCode() {
   const [config, contatoEmpresa] = await Promise.all([getQrConfig(empresaId), getContatoDaEmpresaQr(empresaId)]);
 
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="QR Code"
         description="Página pública aberta pelo QR Code dos equipamentos"

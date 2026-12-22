@@ -13,7 +13,7 @@ export function FolhaImpressao({ titulo, empresa, dados, children, ...atributos 
   titulo: string; empresa: Empresa | null; dados: readonly (readonly [string, string])[]; children: ReactNode;
 } & Record<`data-${string}`, boolean | string>) {
   return (
-    <div className="bg-white p-6 print:p-0 text-[12px] text-ink max-w-5xl mx-auto" {...atributos}>
+    <div /* largura-propria: impressão: a largura da folha (lib/layout/largura-conteudo.ts) */ className="bg-white p-6 print:p-0 text-[12px] text-ink max-w-5xl mx-auto" {...atributos}>
       <style>{`@page { size: A4; margin: 1.3cm; } @media print { html, body { background: white !important; } }`}</style>
       <header className="flex items-start justify-between gap-4 mb-4">
         <div>

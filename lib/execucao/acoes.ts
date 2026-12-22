@@ -76,6 +76,11 @@ export const respostaSchema = z.object({
   observacao: z.string().max(2000, "Observação com no máximo 2.000 caracteres.").nullable().optional(),
   valor: z.number({ invalid_type_error: "Informe um número." }).finite("Informe um número.").nullable().optional(),
   unidade: z.string().trim().max(20, "Unidade com no máximo 20 caracteres.").nullable().optional(),
+  /**
+   * Varredura do app (22/12): o desmarcar (status null) diz o que desmarca. Com dois técnicos no mesmo equipamento,
+   * o toque de quem via a resposta antiga não apaga a que o outro marcou depois.
+   */
+  de: z.enum(["OK", "ATENCAO", "NAO_SE_APLICA"]).optional(),
 }).strict().refine((d) => d.status !== undefined || d.observacao !== undefined || d.valor !== undefined || d.unidade !== undefined, "Nada para gravar.");
 export type RespostaEntrada = z.infer<typeof respostaSchema>;
 
@@ -117,8 +122,17 @@ export async function responderItem(ctx: ContextoExecucao, itemId: string, d: Re
   const observacao = d.observacao === undefined ? undefined : (d.observacao ?? "").trim() || null;
   const atual = await prisma.checklistResposta.findUnique({
     where: { atividadeId_equipamentoId_itemId: { atividadeId, equipamentoId, itemId } },
-    select: { unidade: true, valor: true },
+    select: { unidade: true, valor: true, status: true },
   });
+  // Desmarcar o que já não está lá (outro técnico mudou a resposta depois): não apaga a resposta dele
+  if (status === null && d.de && atual && atual.status !== d.de) status = undefined;
+  if (status === undefined && observacao === undefined && valor === undefined && unidade === undefined && d.de) {
+    const r = await prisma.checklistResposta.findUnique({
+      where: { atividadeId_equipamentoId_itemId: { atividadeId, equipamentoId, itemId } },
+      select: { itemId: true, status: true, observacao: true, valor: true, unidade: true, foraDaFaixa: true },
+    });
+    return ok({ ...r!, valor: r!.valor === null ? null : r!.valor.toNumber(), feito: vinculo.feito });
+  }
   // Mediu sem dizer a unidade: fica a que já estava, senão a padrão do item
   if (medicao && valor !== undefined && valor !== null && unidade === undefined) unidade = atual?.unidade ?? item.unidade ?? null;
   // A faixa do momento, na unidade da resposta (o relatório continua fiel se a faixa mudar depois)

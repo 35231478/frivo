@@ -125,7 +125,7 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
   // por um link direto, o mesmo painel, com a lista por baixo (@camada/[id]/editar)
   return (
     <PainelSobreLista titulo={colaborador.nome} rotaLista="/colaboradores">
-    <div className="max-w-4xl mx-auto">
+    <div >
       <CabecalhoColaborador id={colaborador.id} nome={colaborador.nome} ativo={colaborador.ativo}
         dataDemissao={initialData.dataDemissao} motivoDemissao={colaborador.motivoDemissao ?? null} />
       {semNotificacao && (

@@ -18,7 +18,7 @@ export async function TelaImplantacao() {
     return [];
   })]);
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Implantação"
         description="O passo a passo para começar a usar o Frivo"
