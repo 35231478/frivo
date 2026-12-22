@@ -247,6 +247,21 @@ describe.skipIf(!URL_PG)("agendador de relatórios (PostgreSQL real)", () => {
     expect(correio.enviados).toHaveLength(0);
   }, 60_000);
 
+  it("caçada FI2-1: empresa desativada não manda o agendado (nem pela rotina, nem pelo responsável)", async () => {
+    como("uAdm", "e1", PRESETS.ADMINISTRADOR, "ADMIN");
+    const diario = await criar(base({ nome: "Diário da empresa parada", relatorios: ["dre"], frequencia: "DIARIA" }));
+    await prisma.empresa.update({ where: { id: "e1" }, data: { ativo: false } });
+    correio.enviados = [];
+    const agora = new Date("2026-12-05T09:51:00Z");
+    const r = await servidor.enviarAgendadosDoDia(agora);
+    expect(r).toMatchObject({ enviados: 0 });
+    const direto = await servidor.enviarAgendamento({ empresaId: "e1", agendamentoId: diario.d.agendamento.id, agora });
+    expect(direto).toMatchObject({ situacao: "FALHOU", arquivos: [] });
+    expect(correio.enviados).toHaveLength(0);
+    await prisma.empresa.update({ where: { id: "e1" }, data: { ativo: true } });
+    await prisma.agendamentoRelatorio.delete({ where: { id: diario.d.agendamento.id } });
+  }, 60_000);
+
   it("excluir leva o histórico junto", async () => {
     expect(await excluir(fechamento)).toBe(200);
     expect(await prisma.envioRelatorioAgendado.count({ where: { agendamentoId: fechamento } })).toBe(0);

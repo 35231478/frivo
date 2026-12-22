@@ -10,6 +10,7 @@
  * Permissão (a mesma de quem já vê o dado sensível do colaborador, sem inventar módulo novo):
  *   • ver, baixar, anexar e alterar a validade → "Equipes / Colaboradores › gerenciar" (é a
  *     permissão que a ficha completa — CPF, RG, documentos — já exigia para abrir);
+ *   • o disciplinar (advertência, suspensão) → também "Documentos do colaborador › disciplinar", como o gerado;
  *   • excluir → "Equipes / Colaboradores › excluir", a mesma de inativar e apagar o colaborador.
  */
 
@@ -17,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { validarDataUrl } from "@/lib/anexos-server";
 import { diaCivilDeChave } from "@/lib/fuso";
 import {
-  CATEGORIA_PADRAO, NOME_MAX, categoriaValida, nomePadrao,
+  CATEGORIA_DISCIPLINAR, CATEGORIA_PADRAO, NOME_MAX, categoriaValida, ehDisciplinar, nomePadrao,
 } from "@/lib/colaborador/documentos";
 
 export class ErroDocumento extends Error {
@@ -31,6 +32,10 @@ export class ErroDocumento extends Error {
 export const DOCUMENTOS_POR_COLABORADOR_MAX = 120;
 
 const MSG_NAO_ENCONTRADO = "Documento não encontrado";
+const MSG_SEM_DISCIPLINAR = "Sem permissão para esta ação";
+/** Sem "Documentos do colaborador › disciplinar", o documento disciplinar não existe para a pessoa (404) */
+const semDisciplinar = (podeDisciplinar: boolean) =>
+  podeDisciplinar ? {} : { OR: [{ categoria: null }, { categoria: { not: CATEGORIA_DISCIPLINAR } }] };
 
 export interface DocumentoLinha {
   id: string;
@@ -90,10 +95,10 @@ async function exigirColaborador(colaboradorId: string, empresaId: string): Prom
 }
 
 /** Os documentos vivos de um colaborador, do mais novo para o mais antigo. */
-export async function documentosDoColaborador(colaboradorId: string, empresaId: string): Promise<DocumentoLinha[]> {
+export async function documentosDoColaborador(colaboradorId: string, empresaId: string, podeDisciplinar: boolean): Promise<DocumentoLinha[]> {
   await exigirColaborador(colaboradorId, empresaId);
   const linhas = await prisma.colaboradorDocumento.findMany({
-    where: { colaboradorId, excluidoEm: null },
+    where: { colaboradorId, excluidoEm: null, ...semDisciplinar(podeDisciplinar) },
     select: SELECT_LINHA,
     orderBy: [{ criadoEm: "desc" }],
   });
@@ -124,7 +129,7 @@ export interface DadosAnexar {
  */
 export async function anexarDocumento(
   colaboradorId: string, empresaId: string, dados: DadosAnexar,
-  autor: { usuarioId: string }, agora: Date = new Date(),
+  autor: { usuarioId: string; podeDisciplinar: boolean }, agora: Date = new Date(),
 ): Promise<DocumentoLinha> {
   await exigirColaborador(colaboradorId, empresaId);
 
@@ -133,6 +138,7 @@ export async function anexarDocumento(
   const pedida = typeof dados.categoria === "string" ? dados.categoria.trim() : "";
   if (pedida && !categoriaValida(pedida)) throw new ErroDocumento("Categoria inválida", 400);
   const categoria = pedida || CATEGORIA_PADRAO;
+  if (ehDisciplinar({ categoria }) && !autor.podeDisciplinar) throw new ErroDocumento(MSG_SEM_DISCIPLINAR, 403);
   const vencimento = lerVencimento(dados.dataVencimento);
 
   const quantos = await prisma.colaboradorDocumento.count({ where: { colaboradorId, excluidoEm: null } });
@@ -177,10 +183,10 @@ export interface DadosAlterar {
  * isso, anexa-se o novo e exclui-se o antigo.
  */
 export async function alterarDocumento(
-  documentoId: string, colaboradorId: string, empresaId: string, dados: DadosAlterar,
+  documentoId: string, colaboradorId: string, empresaId: string, dados: DadosAlterar, podeDisciplinar: boolean,
 ): Promise<DocumentoLinha> {
   const atual = await prisma.colaboradorDocumento.findFirst({
-    where: { id: documentoId, colaboradorId, excluidoEm: null, colaborador: { empresaId } },
+    where: { id: documentoId, colaboradorId, excluidoEm: null, colaborador: { empresaId }, ...semDisciplinar(podeDisciplinar) },
     select: { id: true, categoria: true, tipo: true, origem: true },
   });
   if (!atual) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 404);
@@ -189,6 +195,7 @@ export async function alterarDocumento(
 
   if (dados.categoria !== undefined && dados.categoria !== null) {
     if (!categoriaValida(dados.categoria)) throw new ErroDocumento("Categoria inválida", 400);
+    if (ehDisciplinar({ categoria: dados.categoria }) && !podeDisciplinar) throw new ErroDocumento(MSG_SEM_DISCIPLINAR, 403);
     // Só a `categoria` muda. O `tipo` de um documento da ADMISSÃO é o protocolo do link (qual
     // documento pedido aquele arquivo atende) — mexer nele faria a admissão perder a conta do que
     // já chegou.
@@ -220,10 +227,11 @@ export async function alterarDocumento(
  */
 export async function excluirDocumento(
   documentoId: string, colaboradorId: string, empresaId: string,
-  autor: { usuarioId: string }, agora: Date = new Date(),
+  autor: { usuarioId: string; podeDisciplinar: boolean }, agora: Date = new Date(),
 ): Promise<void> {
+  const { podeDisciplinar } = autor;
   const { count } = await prisma.colaboradorDocumento.updateMany({
-    where: { id: documentoId, colaboradorId, excluidoEm: null, colaborador: { empresaId } },
+    where: { id: documentoId, colaboradorId, excluidoEm: null, colaborador: { empresaId }, ...semDisciplinar(podeDisciplinar) },
     data: { excluidoEm: agora, excluidoPorId: autor.usuarioId },
   });
   if (!count) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 404);
@@ -231,10 +239,10 @@ export async function excluirDocumento(
 
 /** O arquivo em si, para a resposta de download. 404 quando não há arquivo guardado. */
 export async function arquivoDoDocumento(
-  documentoId: string, colaboradorId: string, empresaId: string,
+  documentoId: string, colaboradorId: string, empresaId: string, podeDisciplinar: boolean,
 ): Promise<{ nome: string; conteudo: string }> {
   const d = await prisma.colaboradorDocumento.findFirst({
-    where: { id: documentoId, colaboradorId, excluidoEm: null, colaborador: { empresaId } },
+    where: { id: documentoId, colaboradorId, excluidoEm: null, colaborador: { empresaId }, ...semDisciplinar(podeDisciplinar) },
     select: { nome: true, arquivoUrl: true },
   });
   if (!d) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 404);

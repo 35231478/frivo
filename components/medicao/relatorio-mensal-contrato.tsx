@@ -40,7 +40,7 @@ export function RelatorioMensalContratoResumo({ dados }: { dados: RelatorioMensa
                   <tbody>
                     {os.linhas.map((l, i) => (
                       <tr key={i} className="border-t border-surface-border/60">
-                        <td className="py-1 pr-2 text-ink">{l.descricao}</td>
+                        <td className="py-1 pr-2 text-ink [overflow-wrap:anywhere]">{l.descricao}</td>
                         <td className="py-1 pr-2 text-right text-ink-muted whitespace-nowrap">{l.quantidade}×</td>
                         <td className="py-1 text-right whitespace-nowrap">
                           {l.valorTotal != null

@@ -1,10 +1,9 @@
 import { NextRequest } from "next/server";
 import { gerarDocumento, respostaPdf } from "@/lib/pmoc-documento-server";
+import { paginaIndisponivel } from "@/lib/publico/indisponivel";
 import { linkDoPlanoAberto } from "@/lib/pmoc-link-publico";
 
-const indisponivel = () => new Response("Documento indisponível. Peça um novo link a quem enviou.", {
-  status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" },
-});
+const indisponivel = () => paginaIndisponivel("Documento indisponível", "Peça um novo link a quem enviou.");
 
 /**
  * Link público do documento do PMOC (o que vai ao cliente por WhatsApp ou e-mail). Quem tem o link

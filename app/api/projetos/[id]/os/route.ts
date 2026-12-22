@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { filtroOrdens } from "@/lib/escopo/proprios";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { vincularSchema } from "@/lib/projetos/geracao";
@@ -13,7 +14,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("projetos", "visualizar");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
-  return NextResponse.json({ os: await osDaObra(guard.session.user!.empresaId, id) }, { headers: SEM_CACHE });
+  return NextResponse.json({ os: await osDaObra(guard.session.user!.empresaId, id, filtroOrdens(guard.session.user)) }, { headers: SEM_CACHE });
 }
 
 /** POST { numero, etapaId } — liga uma OS avulsa do mesmo cliente à obra. Projetos › Editar e OS › Editar. */

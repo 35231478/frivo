@@ -11,14 +11,14 @@ export const dynamic = "force-dynamic";
 
 /**
  * Operações › Linha do tempo (padrão Field Control): uma linha por técnico, as horas do dia no eixo, cada atividade
- * como barra na cor da situação, com o deslocamento em cinza. Mesma permissão e mesmo módulo da Agenda (é a OS no
- * tempo); arrastar exige "ordens › editar" e o "+" exige "ordens › criar". Multiempresa e "Ver só os próprios"
+ * como barra na cor da situação, com o deslocamento em cinza. Mesmas permissões e mesmo módulo da Agenda (Agenda e
+ * OS › Visualizar: é a OS no tempo); arrastar exige "ordens › editar" e o "+" exige "ordens › criar". Multiempresa e "Ver só os próprios"
  * ficam na consulta (lib/operacao/atividades-do-dia-server).
  */
 export default async function LinhaDoTempoPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const session = await exigirModuloNaPagina("calendario");
   const u = session.user!;
-  if (!pode(u.permissoes, "calendario", "visualizar", u.role)) redirect("/sem-permissao");
+  if (!pode(u.permissoes, "calendario", "visualizar", u.role) || !pode(u.permissoes, "ordens", "visualizar", u.role)) redirect("/sem-permissao");
   const sp = await searchParams;
   const agora = new Date();
   const dia = lerDia(sp.dia) ?? chaveDiaBR(agora);

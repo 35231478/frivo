@@ -10,7 +10,7 @@
 import { PDFDocument, StandardFonts, type PDFFont, type PDFImage, type RGB } from "pdf-lib";
 import { acento, status } from "@/lib/ui/tokens";
 import { identificarTipo } from "@/lib/anexos";
-import { rotuloMes, type ModeloDocumento } from "@/lib/pmoc-documento";
+import { agruparPendencias, rotuloMes, type ModeloDocumento } from "@/lib/pmoc-documento";
 import type { SituacaoExecucao } from "@/lib/pmoc-cumprimento";
 import { nomeComPmoc } from "@/lib/pmoc-cronograma";
 // A folha, o cabeçalho corrido, a seção, o parágrafo, a tabela e o rodapé moram em lib/pdf: esta
@@ -282,14 +282,15 @@ function cumprimento(d: Desenho, m: ModeloDocumento, numero: number) {
     d.y += 24; // DOC-80: sem a frase que explica o link da manutenção realizada (o link continua)
   }
 
-  d.garantir(40);
+  d.garantir(110); // o título, o cabeçalho da tabela e o começo da primeira linha
   d.escrever("Pendências", MARGEM, d.y, { tamanho: 10, fonte: d.negrito });
   d.y += 16;
   if (!c.pendencias.length) { d.paragrafo("Nenhuma pendência: todas as manutenções que já venceram foram realizadas.", { cor: C.apoio }); return; }
+  const pendencias = agruparPendencias(c.pendencias);
   d.tabela(
-    [{ titulo: "Data prevista", largura: 70 }, { titulo: "Equipamento", largura: 200, negrito: true }, { titulo: "Serviço", largura: 150 }, { titulo: "OS", largura: 70 }, { titulo: "Situação", largura: d.util - 490 }],
-    c.pendencias.map((p) => [p.data, p.equipamento, p.servico, p.os, p.situacao]),
-    { links: c.pendencias.map((p) => [null, null, null, p.osHref]) },
+    [{ titulo: "Data prevista", largura: 70 }, { titulo: "Equipamento", largura: 270, negrito: true }, { titulo: "Serviço", largura: 140 }, { titulo: "OS", largura: 64 }, { titulo: "Situação", largura: d.util - 544 }],
+    pendencias.map((p) => [p.data, p.equipamento, p.servico, p.os, p.situacao]),
+    { links: pendencias.map((p) => [null, null, null, p.osHref]) },
   );
 }
 
@@ -344,14 +345,14 @@ function ocorrencias(d: Desenho, m: ModeloDocumento, numero: number) {
   // A coluna "OS" só quando alguma ocorrência veio de uma OS (a registrada à mão não tem); o número abre o relatório dela
   if (m.ocorrencias.some((o) => o.os)) {
     d.tabela(
-      [{ titulo: "Data", largura: 58 }, { titulo: "Equipamento", largura: 112, negrito: true }, { titulo: "Descrição", largura: d.util - 362 }, { titulo: "OS", largura: 50 }, { titulo: "Gravidade", largura: 58 }, { titulo: "Situação", largura: 84 }],
+      [{ titulo: "Data", largura: 58 }, { titulo: "Equipamento", largura: 112, negrito: true }, { titulo: "Descrição", largura: d.util - 354 }, { titulo: "OS", largura: 50 }, { titulo: "Gravidade", largura: 58 }, { titulo: "Situação", largura: 76 }],
       m.ocorrencias.map((o) => [o.data, o.equipamento, texto(o), o.os ?? "—", o.gravidade, o.situacao]),
       { links: m.ocorrencias.map((o) => [null, null, null, o.osHref]) },
     );
     return;
   }
   d.tabela(
-    [{ titulo: "Data", largura: 58 }, { titulo: "Equipamento", largura: 118, negrito: true }, { titulo: "Descrição", largura: d.util - 318 }, { titulo: "Gravidade", largura: 58 }, { titulo: "Situação", largura: 84 }],
+    [{ titulo: "Data", largura: 58 }, { titulo: "Equipamento", largura: 118, negrito: true }, { titulo: "Descrição", largura: d.util - 310 }, { titulo: "Gravidade", largura: 58 }, { titulo: "Situação", largura: 76 }],
     m.ocorrencias.map((o) => [o.data, o.equipamento, texto(o), o.gravidade, o.situacao]),
   );
 }
@@ -418,19 +419,24 @@ export function linhasAssinaturaRt(m: Pick<ModeloDocumento, "rt" | "art">): stri
 }
 
 function assinaturas(d: Desenho, m: ModeloDocumento) {
-  d.garantir(120);
-  d.y += 34;
   const largura = (d.util - 40) / 2;
-  // Cada informação na sua linha: o nº da ART não é mais cortado ("ART ART-...") e o CREA não se repete
-  const bloco = (x: number, linha1: string, demais: string[]) => {
-    d.reta(x, d.y, x + largura, d.y, C.texto);
-    d.escrever(d.caber(linha1, largura, 9.5, d.negrito), x, d.y + 6, { tamanho: 9.5, fonte: d.negrito });
-    demais.forEach((l, i) => d.escrever(d.caber(l, largura, 8.5), x, d.y + 20 + i * 12, { tamanho: 8.5, cor: C.apoio }));
-  };
   const rt = linhasAssinaturaRt(m);
-  bloco(MARGEM, rt[0], rt.slice(1));
-  bloco(MARGEM + largura + 40, "Responsável pelo estabelecimento", [m.identificacao[0]?.campos[0]?.valor ?? ""]);
-  d.y += 56;
+  const cliente = m.identificacao[0]?.campos[0]?.valor ?? "";
+  // O nome comprido desce de linha: numa assinatura ele não pode sair cortado
+  const nomeRt = d.linhas(rt[0], largura, 9.5, d.negrito), nomeCliente = cliente ? d.linhas(cliente, largura, 8.5) : [];
+  const demaisRt = rt.slice(1).flatMap((l) => d.linhas(l, largura, 8.5));
+  const altura = 20 + Math.max((nomeRt.length - 1) * 12 + demaisRt.length * 12, nomeCliente.length * 12);
+  d.garantir(Math.max(120, 34 + altura));
+  d.y += 34;
+  // Cada informação na sua linha: o nº da ART não é mais cortado ("ART ART-...") e o CREA não se repete
+  const bloco = (x: number, nome: string[], demais: string[]) => {
+    d.reta(x, d.y, x + largura, d.y, C.texto);
+    nome.forEach((l, i) => d.escrever(l, x, d.y + 6 + i * 12, { tamanho: 9.5, fonte: d.negrito }));
+    demais.forEach((l, i) => d.escrever(l, x, d.y + 8 + nome.length * 12 + i * 12, { tamanho: 8.5, cor: C.apoio }));
+  };
+  bloco(MARGEM, nomeRt, demaisRt);
+  bloco(MARGEM + largura + 40, ["Responsável pelo estabelecimento"], nomeCliente);
+  d.y += Math.max(56, altura);
 }
 
 /** A ART numa página do documento, quando o arquivo é imagem */

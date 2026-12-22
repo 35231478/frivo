@@ -22,6 +22,8 @@ import { categoriasDeEncargo } from "@/lib/financeiro/encargos-baixa";
 import { categoriasDePerda } from "@/lib/financeiro/perdas-dre";
 import { dividirPelosRateios, movimentosCompetencia } from "@/lib/financeiro/dre-centros-server";
 import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
+import { gruposDreDaEmpresa } from "@/lib/financeiro/grupos-dre-server";
+import { categoriasDosGruposDre, type GrupoDreProprio } from "@/lib/financeiro/grupos-dre";
 
 export interface DreDaEmpresa extends Dre {
   base: BaseDre;
@@ -30,6 +32,8 @@ export interface DreDaEmpresa extends Dre {
   centros: { id: string; nome: string }[];
   /** O plano da empresa (DRE configurável: a tela Linhas da DRE) */
   categorias: CategoriaFinanceiraOpcao[];
+  /** DRE gerencial: os grupos próprios da DRE (a tela Grupos da DRE) */
+  gruposDre: GrupoDreProprio[];
 }
 
 export function lerAnoDre(v: string | undefined, anoAtual: number): number {
@@ -53,17 +57,18 @@ export async function movimentosDoAno(empresaId: string, base: BaseDre, ano: num
 export async function dreDaEmpresa(empresaId: string, base: BaseDre, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<DreDaEmpresa> {
   const anoAtual = anoBR(agora);
   const ano = lerAnoDre(um(sp.ano), anoAtual);
-  const [movimentos, categorias, centrosDb] = await Promise.all([
+  const [movimentos, categorias, centrosDb, gruposDre] = await Promise.all([
     movimentosDoAno(empresaId, base, ano, agora, db),
     categoriasDaEmpresa(empresaId, db),
     db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    gruposDreDaEmpresa(empresaId, db),
   ]);
   const pedido = um(sp.centro) || null;
   const centro = pedido && centrosDb.some((c) => c.id === pedido) ? pedido : null;
   // As retenções na fonte entram em Deduções num grupo próprio (só a DRE de competência tem esses movimentos)
-  const dre = montarDre({ ano, movimentos, categorias: [...categorias, ...categoriasDeRetencao(), ...categoriasDePerda(), ...categoriasDeEncargo()], centro });
+  const dre = montarDre({ ano, movimentos, categorias: [...categorias, ...categoriasDosGruposDre(gruposDre), ...categoriasDeRetencao(), ...categoriasDePerda(), ...categoriasDeEncargo()], centro });
   return {
-    ...dre, base, anos: anosDoSeletor(anoAtual, ano), centro, categorias,
+    ...dre, base, anos: anosDoSeletor(anoAtual, ano), centro, categorias, gruposDre,
     centros: centrosDb.filter((c) => c.ativo || c.id === centro).map((c) => ({ id: c.id, nome: c.nome })),
   };
 }

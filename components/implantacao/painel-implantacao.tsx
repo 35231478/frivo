@@ -24,6 +24,14 @@ const botaoLink = (destaque: boolean) => cn("inline-flex items-center justify-ce
   destaque ? "bg-acento text-white hover:bg-acento-hover" : "bg-white text-ink border border-surface-border hover:bg-surface-page");
 const minuscula = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
+/** O rótulo da contagem no singular ("1 usuário com acesso") */
+const UM: Record<string, string> = {
+  "Usuários com acesso": "usuário com acesso", Clientes: "cliente", Unidades: "unidade", Contatos: "contato", Equipamentos: "equipamento",
+  "Equipamentos com foto": "equipamento com foto", "Produtos que controlam estoque": "produto que controla estoque", "Colaboradores ativos": "colaborador ativo",
+  "Veículos": "veículo", Contratos: "contrato", "Planos PMOC": "plano PMOC", "Serviços": "serviço", "Contas financeiras": "conta financeira",
+  "Ordens de serviço": "ordem de serviço", "Tipos de OS": "tipo de OS",
+};
+
 /** A situação da etapa numa linha: o que falta (se falta) ou as contagens. */
 function situacao(e: Etapa): string {
   if (e.dispensada) return "Não se aplica / fazer depois";
@@ -32,13 +40,14 @@ function situacao(e: Etapa): string {
   const faltam = contagens.filter((it) => !temValor(it));
   if (!e.feita && faltam.length > 0 && faltam.length < contagens.length) return `Falta: ${faltam.map((it) => minuscula(it.rotulo)).join(", ")}`;
   if (!e.feita) return e.descricao;
-  return contagens.filter(temValor).map((it) => (typeof it.valor === "number" ? `${it.valor.toLocaleString("pt-BR")} ${minuscula(it.rotulo)}` : it.rotulo)).join(" · ");
+  return contagens.filter(temValor).map((it) => (typeof it.valor === "number" ? `${it.valor.toLocaleString("pt-BR")} ${(it.valor === 1 && UM[it.rotulo]) || minuscula(it.rotulo)}` : it.rotulo)).join(" · ");
 }
 
 type Acao =
   | { tipo: "importar"; entidade: EntidadeImportacao; rotulo: string }
   | { tipo: "fotos" }
   | { tipo: "secao"; secao: string; rotulo: string }
+  | { tipo: "novo"; href: string; rotulo: string }
   | { tipo: "lista"; href: string };
 
 /**
@@ -115,6 +124,7 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
             : fotos ? { tipo: "fotos" }
             : botoes[0] ? { tipo: "importar", entidade: botoes[0], rotulo: rotuloImportar(botoes[0]) }
             : faltaSecao?.secao ? { tipo: "secao", secao: faltaSecao.secao, rotulo: `Abrir ${minuscula(itemConfig(faltaSecao.secao)?.label ?? faltaSecao.rotulo)}` }
+            : e.novo ? { tipo: "novo", ...e.novo }
             : e.href ? { tipo: "lista", href: e.href } : null;
           const outrosBotoes = acao?.tipo === "importar" ? botoes.slice(1) : botoes;
           const lotesDaEtapa = (lotes ?? []).filter((l) => (e.importacoes as string[]).includes(l.entidade) || (e.planilhaFotos && l.entidade === ENTIDADE_FOTOS));
@@ -138,10 +148,15 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                   <span className="block text-xs text-ink-muted truncate" data-situacao-etapa>{situacao(e)}</span>
                 </button>
                 {acao && (
-                  <span className="order-4 basis-full pl-10 sm:order-3 sm:basis-auto sm:pl-0 shrink-0" data-acao-principal={acao.tipo}>
+                  <span className="order-4 basis-full pl-10 sm:order-3 sm:basis-auto sm:pl-0 shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1" data-acao-principal={acao.tipo}>
+                    {/* Quem não tem planilha cadastra o primeiro pela tela */}
+                    {acao.tipo === "importar" && e.novo && (
+                      <Link href={e.novo.href} className="order-last sm:order-first text-sm font-medium text-primary-700 hover:underline" data-novo-pela-tela={e.id}>{e.novo.rotulo}</Link>
+                    )}
                     {acao.tipo === "fotos" ? <ImportarFotosEquipamentos rotulo="Importar fotos" />
                       : acao.tipo === "importar" ? <ImportarPlanilha entidade={acao.entidade} rotulo={acao.rotulo} variante={proxima ? "primary" : "secondary"} />
                       : acao.tipo === "secao" ? <Link href={hrefSecaoConfig(acao.secao)} scroll={false} className={botaoLink(proxima)}>{acao.rotulo}</Link>
+                      : acao.tipo === "novo" ? <Link href={acao.href} data-novo-pela-tela={e.id} className={botaoLink(proxima)}>{acao.rotulo}</Link>
                       : <Link href={acao.href} data-abrir-lista={e.id} className={botaoLink(proxima)}>Abrir a lista</Link>}
                   </span>
                 )}

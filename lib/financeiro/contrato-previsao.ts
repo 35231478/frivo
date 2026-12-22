@@ -8,6 +8,7 @@
  */
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { hojeDiaCivil } from "@/lib/fuso";
+import { ehDiaUtil } from "@/lib/dias-uteis";
 
 export function addMonths(d: Date, n: number): Date { const x = new Date(d); x.setDate(1); x.setMonth(x.getMonth() + n); return x; }
 export function addDays(d: Date, n: number): Date { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
@@ -21,6 +22,19 @@ export function ajustarFimDeSemana(d: Date, modo: string | null | undefined): Da
   if (modo === "ADIANTAR") { if (wd === 6) return addDays(d, -1); if (wd === 0) return addDays(d, -2); }
   else if (modo === "POSTERGAR") { if (wd === 6) return addDays(d, 2); if (wd === 0) return addDays(d, 1); }
   return d;
+}
+
+/**
+ * FX-25: o vencimento do contrato que cai em dia não útil (sábado, domingo ou feriado nacional, como diz o campo da tela).
+ * A despesa e a receita recorrentes seguem só o fim de semana, que é o que a tela delas oferece.
+ */
+export function ajustarDiaNaoUtil(d: Date, modo: string | null | undefined): Date {
+  const passo = modo === "ADIANTAR" ? -1 : modo === "POSTERGAR" ? 1 : 0;
+  if (!passo) return d;
+  const util = (x: Date) => ehDiaUtil(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`);
+  let dia = d;
+  while (!util(dia)) dia = addDays(dia, passo);
+  return dia;
 }
 
 /** D1: de quantos em quantos meses o contrato cobra. Semanal/quinzenal (da recorrência de OS) valem como mensal. */
@@ -152,13 +166,13 @@ export const valorMensalDe = (c: Pick<CobrancaContrato, "valorMensal">) => (c.va
 export const diaFaturamentoDe = (c: Pick<CobrancaContrato, "diaFaturamento" | "diaFixoMes" | "diaVencimento">, diaCliente?: number | null) =>
   c.diaFaturamento ?? c.diaFixoMes ?? c.diaVencimento ?? diaCliente ?? 1;
 
-/** Vencimento da previsão de uma competência (mes 1–12): dia de faturamento + regra de vencimento + fim de semana */
+/** Vencimento da previsão de uma competência (mes 1–12): dia de faturamento + regra de vencimento + dia não útil */
 export function vencimentoDaCompetencia(
   c: Omit<CobrancaContrato, "numero" | "dataInicio" | "dataFim" | "valorMensal" | "periodicidade"> & { dataInicio?: Date | null },
   ano: number, mes: number, diaCliente?: number | null,
 ): Date {
   const mes0 = mes - 1;
-  // PR2: a 1ª cobrança (a competência do início) vence na data escolhida no contrato, sem ajuste de fim de semana
+  // PR2: a 1ª cobrança (a competência do início) vence na data escolhida no contrato, sem ajuste de dia não útil
   if (c.primeiroVencimento && c.dataInicio) {
     const ini = new Date(c.dataInicio);
     if (ini.getFullYear() === ano && ini.getMonth() === mes0) return new Date(c.primeiroVencimento);
@@ -167,7 +181,7 @@ export function vencimentoDaCompetencia(
   const venc = c.tipoVencimento === "DIA_FIXO_MES" && c.diaFixoMes
     ? diaDoMes(ano, mes0, c.diaFixoMes)
     : addDays(diaDoMes(ano, mes0, diaFat), c.diasAposVencimento ?? 0);
-  return ajustarFimDeSemana(venc, c.ajusteFinsDeSemana);
+  return ajustarDiaNaoUtil(venc, c.ajusteFinsDeSemana);
 }
 
 /** O que mudou na cobrança do contrato entre duas versões */

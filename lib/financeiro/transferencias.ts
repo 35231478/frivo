@@ -10,6 +10,7 @@
  *  - o valor é maior que zero, com centavos.
  */
 import { z } from "zod";
+import { diaIsoExiste } from "@/lib/datas/dia-existe";
 
 export const MSG_ORIGEM = "Escolha a conta de origem.";
 export const MSG_DESTINO = "Escolha a conta de destino.";
@@ -28,7 +29,7 @@ export const transferenciaSchema = z.object({
   contaOrigemId: z.string({ required_error: MSG_ORIGEM, invalid_type_error: MSG_ORIGEM }).trim().min(1, MSG_ORIGEM),
   contaDestinoId: z.string({ required_error: MSG_DESTINO, invalid_type_error: MSG_DESTINO }).trim().min(1, MSG_DESTINO),
   descricao: z.string({ required_error: MSG_DESCRICAO, invalid_type_error: MSG_DESCRICAO }).trim().min(1, MSG_DESCRICAO).max(200, "Até 200 caracteres."),
-  data: z.string({ required_error: MSG_DATA, invalid_type_error: MSG_DATA }).trim().regex(DIA, MSG_DATA),
+  data: z.string({ required_error: MSG_DATA, invalid_type_error: MSG_DATA }).trim().regex(DIA, MSG_DATA).refine(diaIsoExiste, MSG_DATA), // caçada FI2-3: 31/11 não vira 01/12
   valor: z.coerce.number({ invalid_type_error: MSG_VALOR }).finite(MSG_VALOR).positive(MSG_VALOR).max(9_999_999_999.99, MSG_VALOR)
     .transform((v) => Math.round(v * 100) / 100),
 }).superRefine((d, ctx) => {

@@ -103,7 +103,7 @@ export function FormLicitacao({ inicial, pessoas, onSalvo, onCancelar }: {
         <Campo rotulo="Valor estimado" erro={erros.valorEstimado}>
           <Input value={v.valorEstimado} onChange={(e) => mudar("valorEstimado", e.target.value.replace(/[^\d.,]/g, ""))} inputMode="decimal" placeholder="0,00" data-campo-valor-estimado />
         </Campo>
-        <Campo rotulo="Nossa proposta" erro={erros.valorProposta}>
+        <Campo rotulo="Valor da proposta" erro={erros.valorProposta}>
           <Input value={v.valorProposta} onChange={(e) => mudar("valorProposta", e.target.value.replace(/[^\d.,]/g, ""))} inputMode="decimal" placeholder="0,00" data-campo-valor-proposta />
         </Campo>
         {!v.id && (

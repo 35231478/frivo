@@ -1,3 +1,4 @@
+import { formatarCep } from "@/lib/cep";
 import {
   formatarCpfCnpj, formatarData, formatarMoeda,
   nomeMes, TITULO_RELATORIO,
@@ -69,7 +70,7 @@ function enderecoStr(e: any): string {
   if (e.endereco) p.push(`${e.endereco}${e.numero ? `, ${e.numero}` : ""}`);
   if (e.bairro) p.push(e.bairro);
   if (e.cidade && e.estado) p.push(`${e.cidade}/${e.estado}`);
-  if (e.cep) p.push(`CEP ${e.cep}`);
+  if (e.cep) p.push(`CEP ${formatarCep(e.cep)}`);
   return p.join(" — ");
 }
 

@@ -278,4 +278,26 @@ describe.skipIf(!URL_PG)("Notas recebidas PR2: Gerar e Vincular (PostgreSQL real
     const r = await lancar.gerarConta("e1", ids["104"], "u-e1");
     expect(r.numero).toMatch(/^CP-/);
   });
+
+  it("caçada FC-2 e FC-3: a conta CANCELADA (o Excluir do app só cancela) solta a nota, que aparece no filtro A informar e gera de novo", async () => {
+    const n = await prisma.notaRecebida.findUnique({ where: { id: ids["104"] } });
+    expect(n.contaPagarId).toBeTruthy();
+    await prisma.contaPagar.update({ where: { id: n.contaPagarId }, data: { status: "CANCELADO" } });
+    // a linha diz "A informar", o filtro A informar a traz e o Importada não; os números do topo contam igual
+    const aInformar = await srv.carregarRecebidas("e1", { periodo: "todos", situacao: "A_INFORMAR" }, AGORA);
+    expect(aInformar.notas.find((x) => x.numero === "104")).toMatchObject({ situacao: "A_INFORMAR", conta: { cancelada: true } });
+    const importada = await srv.carregarRecebidas("e1", { periodo: "todos", situacao: "IMPORTADA" }, AGORA);
+    expect(importada.notas.find((x) => x.numero === "104")).toBeUndefined();
+    expect(aInformar.resumo.A_INFORMAR.q).toBe(aInformar.total);
+    // gerar de novo: uma conta nova, a cancelada fica como estava
+    const r = await lancar.gerarConta("e1", ids["104"], "u-e1");
+    expect(r.contaId).not.toBe(n.contaPagarId);
+    expect((await prisma.contaPagar.findUnique({ where: { id: n.contaPagarId } })).status).toBe("CANCELADO");
+    expect((await prisma.notaRecebida.findUnique({ where: { id: ids["104"] } })).contaPagarId).toBe(r.contaId);
+    // o mesmo vale para o Vincular: cancela a nova e liga a nota a outra conta aberta
+    await prisma.contaPagar.update({ where: { id: r.contaId }, data: { status: "CANCELADO" } });
+    const aberta = await prisma.contaPagar.findFirst({ where: { empresaId: "e1", status: { not: "CANCELADO" }, notasRecebidas: { none: {} } }, select: { id: true } });
+    expect(aberta).toBeTruthy();
+    expect((await lancar.vincularConta("e1", ids["104"], aberta!.id)).contaId).toBe(aberta.id);
+  });
 });
