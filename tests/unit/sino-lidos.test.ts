@@ -121,6 +121,8 @@ describe("os avisos do número", () => {
       avisosChegada: null,
       // Boletos A5: o certificado do banco fica no painel, fora do número
       certificadoBancoVencido: null, certificadoBancoVencendo: null,
+      // O certificado digital A1 (o da nota fiscal) fica no painel, fora do número
+      certificadoDigitalVencido: null, certificadoDigitalVencendo: null,
       // Anotação do Edione: o cadastro de equipamento a conferir fica no painel, fora do número
       cadastrosAConferir: null,
       // Retorno programado: a manutenção a confirmar fica no painel, fora do número

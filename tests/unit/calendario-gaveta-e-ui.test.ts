@@ -179,7 +179,7 @@ describe("Prazo — a sugestão pela média do tipo e o calendário no mês da v
     await clicar(cartao("2026-11-17"));
     expect(txt($("[data-sugestao-prazo]"))).toBe("Usar 19/11 (média de 2 dias em 12 OS deste tipo)");
     await clicar($("[data-sugestao-prazo]"));
-    expect($<HTMLInputElement>('input[aria-label="Prazo para finalizar"]')!.value).toBe("19/11/2026");
+    expect($<HTMLInputElement>('input[aria-label="Prazo para concluir"]')!.value).toBe("19/11/2026");
     expect($("[data-sugestao-prazo]"), "já é o sugerido").toBeNull();
     expect(escritas()).toEqual([]);
     await clicar($("[data-salvar-os]"));

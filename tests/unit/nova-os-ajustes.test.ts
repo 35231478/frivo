@@ -2,7 +2,7 @@
 /**
  * Nova OS — ajustes da tela, num DOM de verdade (happy-dom), API simulada:
  *  - datas: "Agendar para" (data+hora, vai para a 1ª atividade/calendário) no lugar da antiga
- *    "Previsão de conclusão"; "Prazo para finalizar" (data) é o PRAZO DE EXECUÇÃO da OS (prazoExecucao),
+ *    "Previsão de conclusão"; "Prazo para concluir" (data) é o PRAZO DE EXECUÇÃO da OS (prazoExecucao),
  *    campo próprio — a tela não manda mais a data prevista (previsaoConclusao), que é agenda;
  *  - equipe: lista com os integrantes discretos embaixo de cada equipe (líder primeiro), por teclado;
  *    equipe e colaboradores com o mesmo botão (ícone dentro, sem deslocar o alinhamento);
@@ -126,7 +126,7 @@ const contador = () => txt($d("[data-contador-gaveta]"));
 const escolhidosNaPagina = () => $$("[data-equipamento-escolhido]").map((o) => o.getAttribute("data-equipamento-escolhido"));
 
 describe("datas da Nova OS", () => {
-  it("“Agendar para” (data e hora) fica nas informações gerais; “Prazo para finalizar” (data) em quem executa; sem “Previsão de conclusão”", async () => {
+  it("“Agendar para” (data e hora) fica nas informações gerais; “Prazo para concluir” (data) em quem executa; sem “Previsão de conclusão”", async () => {
     await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
     expect(caixa.textContent).not.toContain("Previsão de conclusão");
 
@@ -141,7 +141,7 @@ describe("datas da Nova OS", () => {
     expect(document.getElementById(dicaAgendar.getAttribute("aria-describedby")!)!.textContent).toBe("Opcional. Data e hora da primeira atividade, exibidas na agenda. A hora já vem com a padrão da empresa.");
     expect(txt(agendar)).not.toContain("calendário");
 
-    const prazo = campo("Prazo para finalizar")!;
+    const prazo = campo("Prazo para concluir")!;
     expect(secao("Quem executa")!.contains(prazo)).toBe(true);
     expect(prazo.querySelectorAll("input[data-input-data]")).toHaveLength(1);
     expect(prazo.querySelector("[data-input-hora]")).toBeNull(); // só a data
@@ -151,8 +151,8 @@ describe("datas da Nova OS", () => {
   });
 
   describe("prazo sugerido pelo tipo de OS", () => {
-    const prazo = () => $<HTMLInputElement>("input[aria-label='Prazo para finalizar']")!;
-    const dicaSugestao = () => txt([...campo("Prazo para finalizar")!.querySelectorAll("p")].find((p) => txt(p).startsWith("Sugerido")) ?? null);
+    const prazo = () => $<HTMLInputElement>("input[aria-label='Prazo para concluir']")!;
+    const dicaSugestao = () => txt([...campo("Prazo para concluir")!.querySelectorAll("p")].find((p) => txt(p).startsWith("Sugerido")) ?? null);
     /** Escolhe o tipo no seletor (o 1º botão do campo é o ⓘ da ajuda: o seletor é o seguinte) */
     const escolherTipo = async (nome: string) => {
       const c = campo("Tipo de OS")!;
@@ -228,8 +228,8 @@ describe("datas da Nova OS", () => {
     await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
     await digitar($("input[aria-label='Agendar para — data']"), "18112026");
     await digitar($("input[aria-label='Agendar para — hora']"), "1430");
-    await digitar($("input[aria-label='Prazo para finalizar']"), "20112026");
-    expect($<HTMLInputElement>("input[aria-label='Prazo para finalizar']")!.value).toBe("20/11/2026");
+    await digitar($("input[aria-label='Prazo para concluir']"), "20112026");
+    expect($<HTMLInputElement>("input[aria-label='Prazo para concluir']")!.value).toBe("20/11/2026");
     await clicar($("[data-seletor-equipe] button"));
     await clicar($('[data-opcao-equipe="eq2"]'));
     await abrirOs();
@@ -627,7 +627,7 @@ describe("vincular equipamento pela gaveta", () => {
     respostas["/api/unidades"] = { status: 200, corpo: [] };
     await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
     await clicar($("[data-vincular-equipamento]"));
-    expect(txt($d("[data-gaveta-vazia] [data-sem-endereco]"))).toContain("cadastre o local no campo Local");
+    expect(txt($d("[data-gaveta-vazia] [data-sem-endereco]"))).toContain("Cliente sem local. Cadastre o local no campo Local");
     expect($d("[data-cadastrar-equipamento]")).toBeNull();
   });
 

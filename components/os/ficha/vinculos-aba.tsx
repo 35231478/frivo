@@ -90,7 +90,6 @@ export function VinculosAba({ osId, os, ligadasIniciais = null, podeEditar, onCo
         <div className="flex flex-col items-center text-center gap-2 py-8" data-vinculos-vazio>
           <span className="w-12 h-12 rounded-full bg-surface-page border border-surface-border flex items-center justify-center text-lg font-semibold text-ink-muted">0</span>
           <p className="text-sm font-medium text-ink">Nenhum vínculo.</p>
-          <p className="text-xs text-ink-muted">O contrato, o PMOC, a obra, os orçamentos e as OS ligadas aparecem aqui.</p>
         </div>
       ) : (
         <ul className="divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden" data-lista-vinculos>

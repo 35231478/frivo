@@ -124,6 +124,8 @@ describe("catálogo do painel", () => {
       avisosChegada: "avisosChegada",
       // Boletos A5: o certificado do banco (quem configura o banco ou emite boleto)
       certificadoBancoVencido: "certificadoBanco", certificadoBancoVencendo: "certificadoBanco",
+      // O certificado digital A1 (quem cuida de Dados fiscais: Financeiro › Fiscal, fora do somente leitura)
+      certificadoDigitalVencido: "certificadoDigital", certificadoDigitalVencendo: "certificadoDigital",
       // Anotação do Edione: equipamento com dado alterado em campo, a conferir (quem confere o cadastro)
       cadastrosAConferir: "cadastrosAConferir",
       // Retorno programado: a manutenção a confirmar com o cliente (quem cuida dos retornos)

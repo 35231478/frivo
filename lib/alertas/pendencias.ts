@@ -118,6 +118,8 @@ export interface DadosPendencias {
     avisosChegada?: number; avisoChegadaOsId?: string | null;
     /** Boletos A5: dias até o certificado da integração bancária vencer (negativo = venceu; null = sem certificado) */
     certificadoBancoDias?: number | null;
+    /** Certificado digital A1 (o da nota fiscal, em Dados fiscais): dias até vencer (negativo = venceu; null = sem certificado) */
+    certificadoDigitalDias?: number | null;
     /** Proposta 5.4: contrato ativo com o fim da vigência nos dias de aviso da empresa (um só: ele) */
     contratosVencendo?: number; contratoVencendoId?: string | null;
     /** Anotação do Edione: equipamentos com dado alterado em campo, a conferir (um só: ele) */
@@ -179,6 +181,8 @@ const umOuLista = (valor: number, id: string | null, registro: (id: string) => s
 
 /** Boletos A5: a integração bancária (Configurações) e os dias do certificado ao lado do item */
 const URL_INTEGRACAO_BANCO = "/configuracoes/integracoes/inter";
+/** O certificado digital A1 (o da nota fiscal) fica em Dados fiscais (Financeiro › Fiscal) */
+const URL_DADOS_FISCAIS = "/financeiro/fiscal";
 const textoDiasCertificado = (n: number | null | undefined) =>
   n == null ? null : n < 0 ? `há ${-n} ${n === -1 ? "dia" : "dias"}` : n === 0 ? "hoje" : `em ${n} ${n === 1 ? "dia" : "dias"}`;
 
@@ -492,6 +496,17 @@ export const PENDENCIAS = {
     area: "financeiro", rotulo: "Certificado do banco vencendo", tom: "atencao", icone: "receber", escopo: "certificadoBanco",
     valor: (d) => { const n = d.foraDoNumero?.certificadoBancoDias; return n != null && n >= 0 && n <= DIAS_AVISO_CERTIFICADO ? 1 : 0; },
     href: () => URL_INTEGRACAO_BANCO, detalhe: (d) => textoDiasCertificado(d.foraDoNumero?.certificadoBancoDias),
+  },
+  certificadoDigitalVencido: {
+    // O certificado digital A1 (o da nota fiscal) venceu: a NFS-e não sai e a busca das notas recebidas para; o toque abre Dados fiscais
+    area: "financeiro", rotulo: "Certificado digital vencido", tom: "atrasado", icone: "documento", escopo: "certificadoDigital",
+    valor: (d) => ((d.foraDoNumero?.certificadoDigitalDias ?? 0) < 0 ? 1 : 0), href: () => URL_DADOS_FISCAIS,
+    detalhe: (d) => textoDiasCertificado(d.foraDoNumero?.certificadoDigitalDias),
+  },
+  certificadoDigitalVencendo: {
+    area: "financeiro", rotulo: "Certificado digital vencendo", tom: "atencao", icone: "documento", escopo: "certificadoDigital",
+    valor: (d) => { const n = d.foraDoNumero?.certificadoDigitalDias; return n != null && n >= 0 && n <= DIAS_AVISO_CERTIFICADO ? 1 : 0; },
+    href: () => URL_DADOS_FISCAIS, detalhe: (d) => textoDiasCertificado(d.foraDoNumero?.certificadoDigitalDias),
   },
   contasReceberHoje: {
     area: "financeiro", rotulo: "Contas a receber vencendo hoje", tom: "acento", icone: "receber", escopo: "contasReceberHoje",

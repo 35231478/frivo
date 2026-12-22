@@ -5,7 +5,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getPortalSession } from "@/lib/auth-portal";
 import { problemaSenha } from "@/lib/acesso/senha";
-import { conferirBloqueio, limparTentativas, registrarTentativa } from "@/lib/acesso/limite";
+import { apagarTentativas, conferirBloqueio, limparTentativas, registrarTentativa } from "@/lib/acesso/limite";
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
 import { regravarSessaoPortal } from "@/lib/portal/sessao-cookie-portal";
 import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
@@ -38,18 +38,21 @@ export async function PATCH(req: NextRequest) {
   const { senhaAtual, novaSenha, confirmar } = parsed.data;
   if (novaSenha !== confirmar) return erroNoCampo("confirmar", "A confirmação não confere com a nova senha.");
 
+  // Conta a tentativa ANTES do bcrypt e só então olha o limite (como o login do portal e a verificação em duas etapas):
+  // N pedidos em paralelo não passam todos pela conferência antes de qualquer um contar. Senha certa, ou o pedido nem
+  // chegou a conferir: a marca desta requisição sai (caçada A-7)
   const alvos = { usuarioId: contatoId };
-  const bloqueio = await conferirBloqueio("PORTAL_TROCA_SENHA", alvos);
+  const registros = await registrarTentativa("PORTAL_TROCA_SENHA", alvos);
+  const bloqueio = await conferirBloqueio("PORTAL_TROCA_SENHA", alvos, new Date(), { contandoEsta: true });
   if (bloqueio.bloqueado) {
+    await apagarTentativas(registros);
     return NextResponse.json({ erro: textos.bloqueio(bloqueio.minutos) }, { status: 429 });
   }
 
   const contato = await prisma.contatoCliente.findUnique({ where: { id: contatoId }, select: { senha: true, email: true } });
-  if (!contato?.senha) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  if (!(await bcrypt.compare(senhaAtual, contato.senha))) {
-    await registrarTentativa("PORTAL_TROCA_SENHA", alvos);
-    return erroNoCampo("senhaAtual", textos.incorreta);
-  }
+  if (!contato?.senha) { await apagarTentativas(registros); return NextResponse.json({ erro: "Não autorizado" }, { status: 401 }); }
+  if (!(await bcrypt.compare(senhaAtual, contato.senha))) return erroNoCampo("senhaAtual", textos.incorreta);
+  await apagarTentativas(registros);
   if (senhaAtual === novaSenha) return erroNoCampo("novaSenha", textos.diferente);
   await limparTentativas("PORTAL_TROCA_SENHA", alvos);
 
