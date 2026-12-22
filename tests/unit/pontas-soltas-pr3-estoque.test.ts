@@ -45,6 +45,8 @@ vi.mock("@/lib/prisma", () => {
       cliente: tabela("cliente", () => null),
       contrato: tabela("contrato", () => null),
       movimentacaoEstoque: tabela("movimentacaoEstoque", () => [{ id: "m1", quantidade: 2, custoUnitario: 10, saldoApos: 5, produto: { id: "p1", nome: "Filtro secador", unidade: "un" } }]),
+      // Estoque › Veículos (Frente F, item 2): a tela do estoque lê se o estoque do veículo está ligado (aqui, não)
+      configuracao: { findUnique: async () => null },
       // a edição da equipe lê se ela tem foto (lib/equipes/foto.ts): aqui, nenhuma
       $queryRaw: async () => [],
     },
