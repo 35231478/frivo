@@ -49,7 +49,7 @@ describe("app: mandar o relatório ao cliente", () => {
     const url = new URL(w.href);
     expect(url.origin + url.pathname).toBe("https://wa.me/5511987654321");
     const msg = url.searchParams.get("text")!;
-    expect(msg).toBe(`Olá! Segue o relatório OS-1301 (Polar Clima): ${window.location.origin}/relatorio/atividade/a1?t=TOKEN`);
+    expect(msg).toBe(`Segue o relatório OS-1301 (Polar Clima): ${window.location.origin}/relatorio/atividade/a1?t=TOKEN`);
     expect(w.target).toBe("_blank");
     expect((q("[data-pdf-relatorio]") as HTMLAnchorElement).getAttribute("href")).toBe("/relatorio/atividade/a1/pdf?t=TOKEN");
     // g4-45: "Baixar PDF" baixa na mesma janela (no app instalado, uma aba nova sai do app)

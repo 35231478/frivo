@@ -1195,14 +1195,16 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
  * receber (saldoDaConta, o mesmo valorNominal da emissão em lib/financeiro/boleto-server), não o
  * valor cheio. Com boleto emitido a baixa parcial é recusada, então o saldo não muda depois da emissão.
  */
-export function mensagemDoBoleto(conta: Pick<ContaAcoes, "clienteNome" | "valor" | "valorRecebido" | "status" | "boletoVencimento">, linha: string, pix?: string | null, link?: string | null) {
+export function mensagemDoBoleto(conta: Pick<ContaAcoes, "clienteNome" | "valor" | "valorRecebido" | "status" | "boletoVencimento" | "remetente">, linha: string, pix?: string | null, link?: string | null) {
   // Conta já quitada por fora com o boleto ainda emitido: sem saldo, vale o valor da conta (nunca "R$ 0,00")
   const saldo = saldoDaConta(conta);
   // Corpo da mensagem que vai ao cliente (não é texto da tela), no mesmo formato da cobrança acima
   const corpo = `Prezado(a) ${conta.clienteNome}, segue o boleto no valor de ${formatarMoeda(saldo > 0 ? saldo : Number(conta.valor))} com vencimento em ${formatarData(conta.boletoVencimento)}.\nLinha digitável: ${linha}`;
   const comPix = pix ? `${corpo}\nOu pague por Pix (copia e cola): ${pix}` : corpo;
   // A página do boleto (Pix com QR, linha digitável e o PDF), que abre no celular
-  return link ? `${comPix}\nBoleto e Pix: ${link}` : comPix;
+  const comLink = link ? `${comPix}\nBoleto e Pix: ${link}` : comPix;
+  // Quem cobra: sem o nome, o cliente recebia um boleto sem saber de quem
+  return conta.remetente?.empresa ? `${comLink}\n\n${conta.remetente.empresa}` : comLink;
 }
 
 function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; boleto: CodigosBoleto; onAlterado: () => void }) {

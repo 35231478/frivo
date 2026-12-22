@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { BotaoImprimir } from "@/components/compras/botao-imprimir";
 import { formatarCpfCnpj, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
+import { rotuloDocumento } from "@/lib/documento";
+import { valoresDoRecibo } from "@/lib/financeiro/recibo";
 import { descricaoSemPagador, hrefContaReceber, origemComLink, valorPorExtenso } from "@/lib/financeiro/conta-receber-gestao";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { auth } from "@/lib/auth";
@@ -35,7 +37,7 @@ export default async function ReciboPage({ params }: { params: Promise<{ id: str
       include: {
         cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
         medicao: { select: { numero: true, avulsa: true } }, orcamento: { select: { codigo: true } }, contrato: { select: { numero: true } }, projeto: { select: { numero: true } }, projetoMedicao: { select: { numero: true } },
-        contaBancaria: { select: { nome: true } },
+        recebimentos: { where: { estornadoEm: null }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }], select: { valor: true, jurosMulta: true, desconto: true, data: true, formaPagamento: true } },
       },
     }),
     prisma.empresa.findUnique({ where: { id: u.empresaId } }),
@@ -57,7 +59,9 @@ export default async function ReciboPage({ params }: { params: Promise<{ id: str
     );
   }
 
-  const valor = Number(conta.valor);
+  // O recibo é do dinheiro que o cliente pagou: com os juros e a multa, sem o desconto (a tarifa do banco é da empresa)
+  const pago = valoresDoRecibo(conta);
+  const valor = pago.total;
   const origem = origemComLink({ ...conta, medicaoNumero: conta.medicao?.numero, medicaoAvulsa: conta.medicao?.avulsa, orcamentoCodigo: conta.orcamento?.codigo, contratoNumero: conta.contrato?.numero, projetoNumero: conta.projeto?.numero, projetoMedicaoNumero: conta.projetoMedicao?.numero ?? null });
   const pagador = conta.cliente.nomeFantasia ?? conta.cliente.nome;
   const doc = conta.clienteCnpj ?? conta.cliente.cpfCnpj;
@@ -78,20 +82,39 @@ export default async function ReciboPage({ params }: { params: Promise<{ id: str
           <div className="py-8 space-y-6 text-ink">
             <p className="text-right text-2xl font-bold" data-recibo-valor>{formatarMoeda(valor)}</p>
             <p className="text-base leading-relaxed" data-recibo-texto>
-              Recebemos de <strong>{pagador}</strong>{doc ? `, CPF/CNPJ ${formatarCpfCnpj(doc)},` : ","} a importância de{" "}
+              Recebemos de <strong>{pagador}</strong>{doc ? <>, <span className="whitespace-nowrap">{rotuloDocumento(doc)} {formatarCpfCnpj(doc)}</span>,</> : ","} a importância de{" "}
               {/* DOC-62: "referente a: {descrição}", sem repetir o pagador no fim da descrição */}
               <strong>{formatarMoeda(valor)}</strong> ({valorPorExtenso(valor)}), referente a: {descricaoSemPagador(conta.descricao, [pagador, conta.cliente.nome])}
               {origem ? ` (${origem.rotulo})` : ""}.
             </p>
-            {/* DOC-60: sem a conta bancária (o nome é interno: "Conta principal") */}
+            {pago.linhas.length > 0 && (
+              <dl className="ml-auto w-full sm:w-80 text-sm space-y-1" data-recibo-composicao>
+                {pago.linhas.map((l) => (
+                  <div key={l.rotulo} className="flex justify-between gap-3"><dt className="text-ink-muted">{l.rotulo}</dt><dd className="tabular-nums">{l.valor < 0 ? "− " : ""}{formatarMoeda(Math.abs(l.valor))}</dd></div>
+                ))}
+                <div className="flex justify-between gap-3 border-t border-surface-border pt-1 font-semibold"><dt>Total recebido</dt><dd className="tabular-nums">{formatarMoeda(valor)}</dd></div>
+              </dl>
+            )}
+            {pago.pagamentos.length > 1 ? (
+              <table className="w-full text-sm" data-recibo-pagamentos>
+                <thead><tr className="border-b border-surface-border text-left text-ink-muted"><th className="py-1.5 font-medium">Data do recebimento</th><th className="py-1.5 font-medium">Forma de pagamento</th><th className="py-1.5 font-medium text-right">Valor</th></tr></thead>
+                <tbody>
+                  {pago.pagamentos.map((p, i) => (
+                    <tr key={i} className="border-b border-surface-border break-inside-avoid"><td className="py-1.5">{formatarData(p.data)}</td><td className="py-1.5">{p.forma ? LABELS_FORMA_PAGAMENTO[p.forma] ?? p.forma : "Não informada"}</td><td className="py-1.5 text-right tabular-nums">{formatarMoeda(p.valor)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+            /* DOC-60: sem a conta bancária (o nome é interno: "Conta principal") */
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
               <div><dt className="text-ink-muted">Data do recebimento</dt><dd className="font-medium">{formatarData(recebidoEm)}</dd></div>
-              <div><dt className="text-ink-muted">Forma de pagamento</dt><dd className="font-medium">{conta.formaPagamento ? LABELS_FORMA_PAGAMENTO[conta.formaPagamento] : "—"}</dd></div>
+              <div><dt className="text-ink-muted">Forma de pagamento</dt><dd className="font-medium">{conta.formaPagamento ? LABELS_FORMA_PAGAMENTO[conta.formaPagamento] : "Não informada"}</dd></div>
             </dl>
+            )}
             <p className="text-sm">Para clareza, firmamos o presente recibo.</p>
             <p className="text-sm">{cidade}{formatarData(recebidoEm, "dd 'de' MMMM 'de' yyyy")}.</p>
             {/* DOC-61: quem assina o recibo é a razão social */}
-            <div className="pt-12 flex flex-col items-center text-sm" data-recibo-assinatura>
+            <div className="pt-12 flex flex-col items-center text-sm break-inside-avoid" data-recibo-assinatura>
               <div className="w-72 max-w-full border-t border-ink" />
               <p className="font-semibold mt-1">{empresa.nome}</p>
               <p className="text-ink-muted">CNPJ {formatarCpfCnpj(empresa.cnpj)}</p>

@@ -13,6 +13,7 @@ import { rotuloCategorias } from "@/lib/financeiro/rateio";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { formatarData, formatarDataHora, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
+import { conjuntoCsv, dinheiro, documentoCsv } from "@/lib/exportacao/arquivos";
 
 /** Teto do CSV: o mesmo de Contas a receber. */
 const MAX_LINHAS = 20000;
@@ -75,7 +76,7 @@ export async function GET(req: NextRequest) {
   const deVeiculo = new Set(docsVeiculo.map((d) => d.contaPagarId));
 
   const linhas: string[][] = [[...COLUNAS_CSV_PAGAR]];
-  const reais = (v: unknown) => String(Number(v ?? 0)).replace(".", ",");
+  const reais = (v: unknown) => dinheiro(v ?? 0);
   const data = (d: Date | null) => (d ? formatarData(d) : "");
   const pct = (v: unknown) => `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
   for (const c of contas) {
@@ -93,7 +94,7 @@ export async function GET(req: NextRequest) {
     linhas.push([
       c.numero,
       fo.nome,
-      fo.documento ?? "",
+      documentoCsv(fo.documento),
       c.descricao,
       temRateio ? rotuloCategorias(c.rateios.length) : categoriaDaConta({ categoriaId: c.categoriaId, categoria: null }, categorias)?.nome ?? "",
       centros,
@@ -101,7 +102,7 @@ export async function GET(req: NextRequest) {
       reais(c.valorTotal),
       situacaoPagar(c.status, c.dataVencimento, c.agendadoEm).label,
       reais(c.valorPago),
-      c.status === "CANCELADO" ? "0" : reais(c.saldoRestante),
+      c.status === "CANCELADO" ? dinheiro(0) : reais(c.saldoRestante),
       // P8: as colunas que a lista ganhou (P1 a P7)
       data(c.previsaoPagamento),
       data(c.dataPagamento),
@@ -110,7 +111,7 @@ export async function GET(req: NextRequest) {
       data(c.dataCompetencia),
       c.codigoReferencia ?? "",
       // A parcela ("2/3") ou a ocorrência da repetição ("5/12")
-      numeroNoConjunto({ parcelaNumero: c.parcelaNumero, parcelaTotal: c.parcelaTotal, recorrenciaNumero: rep?.numero ?? null, recorrenciaTotal: rep?.total ?? null }) ?? "",
+      conjuntoCsv(numeroNoConjunto({ parcelaNumero: c.parcelaNumero, parcelaTotal: c.parcelaTotal, recorrenciaNumero: rep?.numero ?? null, recorrenciaTotal: rep?.total ?? null })),
       // Rateio: cada categoria com o valor e o percentual ("Peças: 600,00 (60%); Frete: 400,00 (40%)")
       temRateio ? c.rateios.map((r) => `${r.categoria.nome}: ${reais(r.valor)} (${pct(r.percentual)})`).join("; ") : "",
       ROTULO_ORIGEM_PAGAR[origem],

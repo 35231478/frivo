@@ -14,6 +14,8 @@ import { lerPaginacao, um, type ParamsUrl, TAMANHO_OPERACIONAL } from "@/lib/lis
  * ficha não podem discordar sobre o que já está em atenção.
  */
 export const DIAS_AVISO_COLABORADOR = DIAS_AVISO_VALIDADE;
+export const LABELS_STATUS_COLABORADOR: Record<string, string> = { ATIVO: "Ativo", INATIVO: "Inativo", FERIAS: "Férias", AFASTADO: "Afastado" };
+
 export const LABELS_FUNCAO: Record<string, string> = {
   TECNICO_CAMPO: "Técnico de campo",
   RESPONSAVEL_TECNICO: "Responsável técnico",

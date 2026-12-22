@@ -205,6 +205,16 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
       expect((await retrato("m1")).status).toBe("AGUARDANDO_APROVACAO");
     });
 
+    it("a mensagem pronta diz fatura para a avulsa e medição para a do contrato", async () => {
+      await criar("av1", { avulsa: true });
+      await criar("md1");
+      const texto = async (id: string) => decodeURIComponent((await acao(id, { acao: "ENVIAR", canal: "email" })).json.mailtoUrl);
+      const avulsa = await texto("av1");
+      expect(avulsa).toContain("Segue a fatura nº av1:");
+      expect(avulsa).not.toMatch(/medição|aprovação/i);
+      expect(await texto("md1")).toContain("Segue a medição MED-md1 para avaliação e aprovação:");
+    });
+
     it("sem e-mail: 400 com a mesma regra", async () => {
       await criar("m2", { clienteId: "c1" });
       await prisma.cliente.update({ where: { id: "c1" }, data: { email: null } });
