@@ -20,6 +20,7 @@ const TAMBEM_ENVIADAS: Readonly<Record<string, readonly VariavelEmail[]>> = {
   ORCAMENTO_VENCENDO: ["valor", "dias_para_vencer"],
   ORCAMENTO_VENCIDO: ["valor"],
   ORCAMENTO_APROVADO_SEM_OS: ["valor", "link_orcamento", "data_aprovacao"],
+  OS_CONCLUIDA: ["cliente_nome", "contato_nome"],
   RELATORIO_SERVICO: ["cliente_nome", "contato_nome", "numero_os"],
   TECNICO_A_CAMINHO: ["cliente_nome"],
   TECNICO_CHEGOU: ["cliente_nome"],

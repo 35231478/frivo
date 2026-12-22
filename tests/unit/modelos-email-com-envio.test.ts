@@ -6,11 +6,10 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { TEMPLATES_PADRAO, TEMPLATES_PARA_CARREGAR, substituirVariaveis } from "@/lib/email-templates";
+import { CORPO_ANTIGO_OS_CONCLUIDA, modeloAtual, modeloDoAutomatico } from "@/lib/relatorio-envio/modelo";
 import { amostraDoModelo, variaveisDoModelo, variaveisSemValor } from "@/lib/email-variaveis";
 
 const RAIZ = path.resolve(__dirname, "../..");
-/** Proposta em docs/varredura/efeito-configuracoes.md: tirar da tela (quem avisa a conclusão é o RELATORIO_SERVICO) */
-const SEM_ENVIO_A_DECIDIR = ["OS_CONCLUIDA"];
 
 function arquivos(pasta: string): string[] {
   return readdirSync(pasta).flatMap((n) => {
@@ -23,7 +22,7 @@ describe("modelos de e-mail", () => {
   it("todo modelo que a tela cria é enviado por alguma rotina", () => {
     const codigo = ["app", "lib"].flatMap((d) => arquivos(path.join(RAIZ, d))).map((p) => readFileSync(p, "utf8")).join("\n");
     const semEnvio = TEMPLATES_PARA_CARREGAR.map((t) => t.tipo).filter((t) => !new RegExp(`["'\`]${t}["'\`]`).test(codigo));
-    expect(semEnvio).toEqual(SEM_ENVIO_A_DECIDIR);
+    expect(semEnvio).toEqual([]);
   });
 
   it("o editor oferece só as variáveis que o modelo recebe no envio", () => {
@@ -44,5 +43,20 @@ describe("modelos de e-mail", () => {
       const vazias = variaveisDoModelo(t.tipo).filter((v) => v !== "anexos_comentario" && !amostraDoModelo(t.tipo)[v]);
       expect([t.tipo, vazias]).toEqual([t.tipo, []]);
     }
+  });
+
+  it("OS concluída: qual modelo sai no envio automático, sem ligar nem trocar nada sozinho", () => {
+    const salvo = (tipo: string, extra = {}) => { const f = TEMPLATES_PADRAO.find((t) => t.tipo === tipo)!; return { tipo, assunto: f.assunto, corpo: f.corpo, ativo: true, ...extra }; };
+    const C = "OS_CONCLUIDA", R = "RELATORIO_SERVICO";
+    expect(modeloDoAutomatico([])).toBe(R);
+    expect(modeloDoAutomatico([salvo(R), salvo(C)])).toBe(C);
+    expect(modeloDoAutomatico([salvo(C, { corpo: "<p>Pronto.</p>" })])).toBe(C);
+    expect(modeloDoAutomatico([salvo(R), salvo(C, { ativo: false })])).toBe(R);
+    expect(modeloDoAutomatico([salvo(R, { ativo: false }), salvo(C)])).toBe(R);
+    expect(modeloDoAutomatico([salvo(R, { assunto: "Meu relatório" }), salvo(C, { corpo: CORPO_ANTIGO_OS_CONCLUIDA })])).toBe(R);
+    expect(modeloDoAutomatico([salvo(R, { assunto: "Meu relatório" }), salvo(C, { assunto: "Terminamos" })])).toBe(C);
+    // a cópia antiga nunca editada leva a mensagem da empresa; a editada fica como está
+    expect(modeloAtual(salvo(C, { corpo: CORPO_ANTIGO_OS_CONCLUIDA })).corpo).toBe("{{mensagem_relatorio}}");
+    expect(modeloAtual(salvo(C, { corpo: "<p>Meu texto</p>" })).corpo).toBe("<p>Meu texto</p>");
   });
 });

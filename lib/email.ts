@@ -1,3 +1,4 @@
+import { modeloAtual } from "@/lib/relatorio-envio/modelo";
 import { Resend } from "resend";
 import { descricaoParaCobranca, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { serieDaConta } from "@/lib/financeiro/serie";
@@ -85,7 +86,8 @@ export async function enviarEmail(empresaId: string, p: {
   if (!empresa) return { ok: false, erro: "Empresa não encontrada." };
 
   const def = TEMPLATES_PADRAO.find((t) => t.tipo === p.tipo);
-  const tpl = await prisma.emailTemplate.findUnique({ where: { empresaId_tipo: { empresaId, tipo: p.tipo } } });
+  const salvo = await prisma.emailTemplate.findUnique({ where: { empresaId_tipo: { empresaId, tipo: p.tipo } } });
+  const tpl = salvo && modeloAtual(salvo);
   if (tpl && !tpl.ativo) return { ok: false, erro: "Template inativo." };
 
   const assuntoBase = tpl?.assunto ?? def?.assunto ?? "{{empresa_nome}}";

@@ -9,6 +9,7 @@ import { FormField } from "@/components/ui/form-field";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { TEMPLATES_PADRAO, TEMPLATES_PARA_CARREGAR, substituirVariaveis, montarEmailHtml } from "@/lib/email-templates";
 import { amostraDoModelo, variaveisDoModelo, variaveisSemValor } from "@/lib/email-variaveis";
+import { QUANDO_SAI, TEMPLATE_AUTOMATICO } from "@/lib/relatorio-envio/modelo";
 import { Pencil, ArrowLeft, Check, Eye, Plus } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
@@ -99,10 +100,10 @@ export function EmailTemplatesClient() {
         <button type="button" onClick={() => setEditando(null)} className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" aria-hidden /> Voltar</button>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="space-y-4">
-            <h3 className="font-bold text-ink">{editando.nome}</h3>
+            <h3 className="font-bold text-ink flex items-center gap-1.5">{editando.nome}{QUANDO_SAI[editando.tipo] && <Dica texto={QUANDO_SAI[editando.tipo]} rotulo={editando.nome} />}</h3>
             {!podeEditar && <SomenteLeitura />}
             <fieldset disabled={!podeEditar} className="space-y-4 min-w-0">
-            <ToggleSwitch checked={ativo} onChange={setAtivo} label="Modelo ativo" dica="Inativo, este e-mail não é enviado." />
+            <ToggleSwitch checked={ativo} onChange={setAtivo} label="Modelo ativo" dica={editando.tipo === TEMPLATE_AUTOMATICO ? "Inativo, o envio automático usa o Relatório de serviço ao cliente." : "Inativo, este e-mail não é enviado."} />
             <FormField label="Assunto"><Input value={assunto} onChange={(e) => setAssunto(e.target.value)} /></FormField>
             <FormField label="Corpo (HTML)"><Textarea value={corpo} onChange={(e) => setCorpo(e.target.value)} rows={10} className="font-mono text-xs" /></FormField>
             <div>

@@ -64,10 +64,12 @@ e o "enter" colado de outro programa, que virava `_x000D_` no texto.
 | Comissões | | regra, divisão, teto e presentes: `comissoes-pg`, `com2-executor-pg`, `com2b-pg` |
 | Modelos de WhatsApp | | envio, alarmes e resposta automática (a conta da Meta não existe na base) |
 
-## Propostas (nada foi tirado)
+## Decidido na revisão
 
-- **Modelo de e-mail OS concluída:** nenhum envio usa esse modelo. O aviso da conclusão sai pelo Relatório de serviço.
-  Proposta: tirar da lista.
+- **Modelo de e-mail OS concluída:** não era usado por nenhum envio. Passa a ser o texto do envio automático do relatório,
+  que já existia (Configurações › Envio do relatório › Automático ao concluir a OS). Nenhum envio novo: no modo Conferir
+  nada sai, e quem não carregou o modelo, deixou inativo ou só editou o Relatório de serviço segue com o e-mail de antes.
+  Teste: `modelos-email-com-envio`, `relatorio-automatico-pg`.
 
 ## Registro
 
