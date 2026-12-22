@@ -2,6 +2,7 @@
  * Caçada de fluxos: as passagens entre módulos e o caminho de volta. Rotas reais, PostgreSQL real.
  *  - FX-01/02/03: cancelar a fatura com boleto vivo, NFS-e viva ou já paga; tudo desfeito numa transação;
  *  - FX-07: boleto cancelado no banco devolve a fatura a "NF emitida"; o estorno respeita o boleto ainda vivo;
+ *  - FX-08: cancelar a fatura de contrato que já saiu de Ativo não devolve previsão; reativado, ela volta;
  *  - FX-04: orçamento aprovado cuja OS foi cancelada gera outra OS, e a antiga não reabre;
  *  - FX-05: a OS cujo orçamento de origem já foi faturado não é inativada;
  *  - FX-06: o orçamento cancelado e reativado volta ao começo do ciclo.
@@ -184,6 +185,38 @@ describe.skipIf(!URL_PG)("Caçada de fluxos (PostgreSQL real)", () => {
     const { estornarRecebimento } = await import("@/lib/financeiro/perda-estorno-server");
     await prisma.$transaction((tx: any) => estornarRecebimento(tx, { empresaId: "e1", contaId: x.c.id, recebimentoId: rec.id, motivo: "lançado errado", usuarioId: "uA" }));
     expect(await situacao(x)).toEqual(["BOLETO_GERADO", "A_RECEBER"]);
+  });
+
+  /* ───────── contrato ───────── */
+
+  it("FX-08: fatura cancelada com o contrato fora de Ativo: a previsão fica cancelada e volta com a reativação", async () => {
+    const { mudarStatusContrato } = await import("@/lib/acoes-massa/regras");
+    const { gerarPrevisaoContratoContasReceber } = await import("@/lib/financeiro-server");
+    const ctx = { empresaId: "e1", usuarioId: "uA", usuarioNome: "Ana" } as any;
+    const hoje = new Date();
+    const novo = async (numero: string) => {
+      const ct = await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c1", numero, tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", dataInicio: new Date(Date.UTC(hoje.getFullYear(), hoje.getMonth(), 1)), valorMensal: 1200, diaVencimento: 28 } });
+      await gerarPrevisaoContratoContasReceber(ct.id, "uA");
+      const c = await prisma.contaReceber.findFirst({ where: { contratoId: ct.id }, orderBy: [{ refAno: "asc" }, { refMes: "asc" }] });
+      const m = await prisma.medicao.create({ data: { empresaId: "e1", clienteId: "c1", contratoId: ct.id, numero: `MED-2026-${seq()}`, tipo: "MENSAL_FIXO", status: "NF_EMITIDA", mes: c.refMes, ano: c.refAno, valorTotal: 1200, valorLiquido: 1200, tokenPublico: `tc-${n}` } });
+      await prisma.contaReceber.update({ where: { id: c.id }, data: { medicaoId: m.id, status: "A_RECEBER" } });
+      return { ct, c, m };
+    };
+    const previstas = (contratoId: string) => prisma.contaReceber.count({ where: { contratoId, status: "PREVISTO" } });
+
+    const x = await novo("CT-901");
+    expect((await mudarStatusContrato(x.ct.id, "ENCERRADO", ctx)).ok).toBe(true);
+    expect(await previstas(x.ct.id)).toBe(0);
+    expect((await cancelar(x.m.id)).status).toBe(200);
+    expect(await previstas(x.ct.id)).toBe(0);
+    expect((await prisma.contaReceber.findUnique({ where: { id: x.c.id } })).motivoCancelamento).toContain(x.m.numero);
+    expect((await mudarStatusContrato(x.ct.id, "ATIVO", ctx)).ok).toBe(true);
+    expect((await prisma.contaReceber.findUnique({ where: { id: x.c.id } })).status).toBe("PREVISTO");
+
+    // contrato ativo: como sempre, volta a ser a previsão da competência
+    const y = await novo("CT-902");
+    expect((await cancelar(y.m.id)).status).toBe(200);
+    expect(await prisma.contaReceber.findUnique({ where: { id: y.c.id } })).toMatchObject({ status: "PREVISTO", medicaoId: null });
   });
 
   /* ───────── orçamento e OS ───────── */
