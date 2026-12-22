@@ -12,6 +12,7 @@ import {
   conferirCodigo, enderecoOtpauth, gerarCodigosRecuperacao, gerarSegredo, hashCodigoRecuperacao, normalizarCodigoRecuperacao,
   segredoEmGrupos, somenteNumeros, DIGITOS,
 } from "@/lib/acesso/totp";
+import { doisFatoresLigado, perfilExigeDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
 
 /** O nome que o aplicativo autenticador mostra */
 export const EMISSOR_2FA = "Frivo";
@@ -20,12 +21,20 @@ export interface EstadoDoisFatores {
   ativo: boolean;
   ativadoEm: string | null;
   codigosRestantes: number;
+  /** O perfil de acesso da pessoa exige o 2FA (lib/acesso/dois-fatores-obrigatorio): não dá para desligar */
+  exigido: boolean;
 }
 
 export async function estadoDoisFatores(usuarioId: string): Promise<EstadoDoisFatores> {
-  const u = await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { totpAtivadoEm: true, totpSegredo: true, totpRecuperacao: true } });
-  const ativo = !!(u?.totpAtivadoEm && u.totpSegredo);
-  return { ativo, ativadoEm: ativo ? u!.totpAtivadoEm!.toISOString() : null, codigosRestantes: ativo ? u!.totpRecuperacao.length : 0 };
+  const u = await prisma.usuario.findUnique({
+    where: { id: usuarioId },
+    select: { totpAtivadoEm: true, totpSegredo: true, totpRecuperacao: true, perfilAcesso: { select: { ativo: true, exigirDoisFatores: true } } },
+  });
+  const ativo = !!u && doisFatoresLigado(u);
+  return {
+    ativo, ativadoEm: ativo ? u!.totpAtivadoEm!.toISOString() : null, codigosRestantes: ativo ? u!.totpRecuperacao.length : 0,
+    exigido: perfilExigeDoisFatores(u?.perfilAcesso),
+  };
 }
 
 export interface AtivacaoIniciada { qrCode: string; segredo: string; endereco: string }
@@ -64,8 +73,15 @@ export async function confirmarAtivacao(usuarioId: string, codigo: string, agora
 }
 
 /** Desliga o 2FA (a rota já conferiu a senha): apaga o segredo e os códigos */
-export async function desativarDoisFatores(usuarioId: string): Promise<void> {
-  await prisma.usuario.update({ where: { id: usuarioId }, data: { totpSegredo: null, totpAtivadoEm: null, totpUltimoPasso: null, totpRecuperacao: [] } });
+export async function desativarDoisFatores(usuarioId: string, zeradoPorId?: string): Promise<void> {
+  await prisma.usuario.update({
+    where: { id: usuarioId },
+    data: {
+      totpSegredo: null, totpAtivadoEm: null, totpUltimoPasso: null, totpRecuperacao: [],
+      // O administrador zerou (perdeu o celular): o registro de quem e quando, no mesmo UPDATE
+      ...(zeradoPorId ? { doisFatoresZeradoEm: new Date(), doisFatoresZeradoPorId: zeradoPorId } : {}),
+    },
+  });
 }
 
 /** Códigos de recuperação novos (os antigos deixam de valer). Sem 2FA ativo: null. */
@@ -87,7 +103,7 @@ export interface UsuarioComDoisFatores {
   totpRecuperacao: string[];
 }
 
-export const exigeSegundoFator = (u: Pick<UsuarioComDoisFatores, "totpSegredo" | "totpAtivadoEm">) => !!(u.totpSegredo && u.totpAtivadoEm);
+export const exigeSegundoFator = (u: Pick<UsuarioComDoisFatores, "totpSegredo" | "totpAtivadoEm">) => doisFatoresLigado(u);
 
 /**
  * O 2º fator no login: o código de 6 números do aplicativo ou um código de recuperação (que deixa de valer na hora).

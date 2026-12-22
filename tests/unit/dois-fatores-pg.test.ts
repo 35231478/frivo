@@ -146,7 +146,7 @@ describe.skipIf(!URL_PG)("2FA no login e em Meu perfil (PostgreSQL real, Auth.js
 
   it("ativar pede a senha; o QR code sai, mas o login segue só com a senha até confirmar o 1º código", async () => {
     em(T0);
-    expect(await estado()).toEqual({ ativo: false, ativadoEm: null, codigosRestantes: 0 });
+    expect(await estado()).toEqual({ ativo: false, ativadoEm: null, codigosRestantes: 0, exigido: false });
 
     const errada = await postar({ acao: "iniciar", senha: "outra" });
     expect(errada.status).toBe(400);
@@ -235,7 +235,7 @@ describe.skipIf(!URL_PG)("2FA no login e em Meu perfil (PostgreSQL real, Auth.js
     em(T0 + 160_000);
     expect((await postar({ acao: "desativar", senha: "errada" })).status).toBe(400);
     expect((await postar({ acao: "desativar", senha: SENHA })).status).toBe(200);
-    expect(await estado()).toEqual({ ativo: false, ativadoEm: null, codigosRestantes: 0 });
+    expect(await estado()).toEqual({ ativo: false, ativadoEm: null, codigosRestantes: 0, exigido: false });
     const u = await prisma.usuario.findUnique({ where: { id: "uA" } });
     expect(u).toMatchObject({ totpSegredo: null, totpAtivadoEm: null, totpRecuperacao: [] });
     expect(await entrar()).toMatchObject({ ok: true });
