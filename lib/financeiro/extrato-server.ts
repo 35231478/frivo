@@ -16,7 +16,7 @@ import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
 import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
 import {
-  contasEscolhidas, linhaPassa, linhasDeFaturas, linhasEmAberto, montarExtrato, totaisDoFiltro, PAGAR_EM_ABERTO, PARAMS_FAIXA_EXTRATO, PARAMS_LANCAMENTO_EXTRATO, RECEBER_EM_ABERTO,
+  CONTA_EM_BRANCO, contasEscolhidas, linhaPassa, linhasDeFaturas, linhasEmAberto, montarExtrato, totaisDoFiltro, PAGAR_EM_ABERTO, PARAMS_FAIXA_EXTRATO, PARAMS_LANCAMENTO_EXTRATO, RECEBER_EM_ABERTO,
   type ContaDoExtrato, type Extrato, type FaturaPrevista, type FiltrosExtrato,
 } from "@/lib/financeiro/extrato";
 import { faturasDaConta } from "@/lib/financeiro/fatura-cartao-server";
@@ -60,7 +60,7 @@ function faixaDoSaldo(desde: string | undefined, ate: string | null, agora: Date
  * o parâmetro "contas" da URL não vale. `semFolha`: quem não tem a permissão Folha vê uma linha "Folha de pagamento" por dia,
  * juntada antes do saldo; quem só soma (fluxo, DRE, painel) não passa a opção
  */
-export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, opts: { contaTravada?: string; semFolha?: boolean } = {}): Promise<ExtratoDaEmpresa> {
+export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, opts: { contaTravada?: string; semFolha?: boolean; todasAsContas?: boolean } = {}): Promise<ExtratoDaEmpresa> {
   const periodo = lerPeriodo(sp, agora);
   const hoje = hojeBR(agora);
   const dias = periodo.dias ?? { de: null, ate: null };
@@ -106,7 +106,10 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
     ...linhasDeFaturas(await faturasPrevistas(empresaId, agora, db), hoje),
   ];
 
+  // `todasAsContas`: um resultado do período (a Visão de caixa) conta o que passou por todas as contas, também as que
+  // foram inativadas depois; o seletor do Extrato continua só com as ativas (caçada de relatórios RL2-1)
   const escolhidas = opts.contaTravada ? new Set(contas.some((c) => c.id === opts.contaTravada) ? [opts.contaTravada] : [])
+    : opts.todasAsContas ? new Set([...contas.map((c) => c.id), CONTA_EM_BRANCO])
     : contasEscolhidas(um(sp.contas), contas);
   const extrato = montarExtrato({ contas, realizados, abertos, dias, escolhidas });
   // Número da parcela (18/12): o "2/3" da despesa (parcela, duplicata ou repetição), aberta ou paga, como na lista

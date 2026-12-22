@@ -177,6 +177,11 @@ export interface ParcelaRelacao {
   perda: number;
   /** A tela da conta (o nome no último nível abre a conta quando a linha é uma parcela só) */
   href: string;
+  /**
+   * A previsão de contrato ainda não faturada (status PREVISTO): não é cobrança, então não fica vencida nem entra no
+   * maior atraso; o em aberto dela é a vencer (como nos Inadimplentes e no card Vencidos, regra C6/F5)
+   */
+  previsto?: boolean;
   /** A origem do lançamento (as chaves do filtro do Extrato: as do receber e as do pagar); sem ela, lançamento manual */
   origem?: string;
   /** As categorias da conta (a principal e as do rateio, por id); vazio = sem categoria */
@@ -254,7 +259,8 @@ export function valoresDaParcela(p: ParcelaRelacao, hoje: string): ValoresRelaca
   const v = zerados();
   const aberto = Math.max(0, p.aberto);
   v.emAberto = s * aberto;
-  if (!p.vencimento || p.vencimento > hoje) v.aVencer = s * aberto;
+  // Caçada de relatórios RL2-2: a previsão de contrato vencida não é "Vencido" (ainda não é cobrança)
+  if (p.previsto || !p.vencimento || p.vencimento > hoje) v.aVencer = s * aberto;
   else if (p.vencimento === hoje) v.vencendoHoje = s * aberto;
   else v.vencido = s * aberto;
   v.baixado = s * p.baixado;

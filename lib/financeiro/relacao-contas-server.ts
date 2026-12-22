@@ -96,6 +96,7 @@ function daReceber(c: ContaReceberRel, cx: Contexto): Omit<ParcelaRelacao, "data
     id: c.id, lado: "receber", descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), nome: nomeCliente(c.cliente), pessoa: c.clienteId,
     vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
     aberto: cent(saldoDaConta(c)), baixado, perda: c.status === "PERDA" ? cent(c.valorPerda) : 0, href: hrefContaReceber(c.id),
+    ...(c.status === "PREVISTO" && { previsto: true }),
     origem: origemDaContaReceber(c), ...classificacao(c, cx),
   };
 }
