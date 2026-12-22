@@ -54,7 +54,7 @@ export function ExcluirSemUso({ entidade, item, recarregar }: { entidade: Entida
 
   return (
     <button type="button" onClick={() => void excluir()} data-excluir-sem-uso={item.id}
-      className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded" title={`Excluir ${item.nome} (sem uso; em uso, inative)`} aria-label={`Excluir ${item.nome}`}>
+      className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded" title={`Excluir ${item.nome}`} aria-label={`Excluir ${item.nome}`}>
       <Trash2 className="w-4 h-4" />
     </button>
   );
