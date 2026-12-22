@@ -496,6 +496,16 @@ type Atalho = "qr" | "despesa";
  * "Escanear etiqueta" e "Lançar despesa" (e as comissões, na empresa que paga). Cada um some com a opção desligada;
  * sem nenhum, o "+" não aparece.
  */
+/**
+ * O nome do "+" para o leitor de tela: só o que a gaveta tem (segunda rodada, 22/12: quem só consulta OS ouvia
+ * "lançar despesa" e a gaveta não tinha o lançamento).
+ */
+export function rotuloBotaoMais(o: { qr: boolean; despesa: boolean; comissoes: boolean }): string {
+  const partes = [o.qr && "escanear etiqueta", o.despesa && "lançar despesa", o.comissoes && "ver comissões"].filter(Boolean) as string[];
+  const frase = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} ou ${partes[partes.length - 1]}` : partes[0] ?? "atalhos";
+  return frase.charAt(0).toUpperCase() + frase.slice(1);
+}
+
 export function BotaoMais({ atividadeIds }: { atividadeIds: string[] }) {
   const { config, usuario } = useTecnico();
   const comissao = useTotaisComissao();
@@ -507,7 +517,7 @@ export function BotaoMais({ atividadeIds }: { atividadeIds: string[] }) {
   if (!qr && !despesa && !comissao?.ativo) return null;
   return (
     <>
-      <button type="button" onClick={() => { toqueLeve(); setAberta(true); }} aria-label="Escanear etiqueta ou lançar despesa" aria-haspopup="dialog" aria-expanded={aberta} data-botao-mais
+      <button type="button" onClick={() => { toqueLeve(); setAberta(true); }} aria-label={rotuloBotaoMais({ qr, despesa, comissoes: !!comissao?.ativo })} aria-haspopup="dialog" aria-expanded={aberta} data-botao-mais
         className="toque-inicio fixed z-20 w-14 h-14 rounded-full bg-primary-800 text-white shadow-elevated inline-flex items-center justify-center active:bg-primary-900"
         style={{ right: "max(1rem, calc((100vw - 42rem) / 2 + 1rem))", bottom: "calc(var(--tec-barra, 6rem) + 0.75rem)" }}>
         <Plus className="w-7 h-7" aria-hidden />
