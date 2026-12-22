@@ -370,12 +370,23 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
 }) {
   const { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada, onPainel });
   const { ehParcela, quitada, boletoEmitido, naoReceber, naoCancelar, naoExcluir, naoRecibo, naoParcelar, naoPerda, temEstorno, naoEstornar, naoRenegociar, podeDesfazer, podePerdas } = regras;
+  // O perfil somente leitura (Contador): só o que consulta (o PDF do boleto já emitido, os detalhes e o recibo)
+  const { somenteLeitura } = usePermissoes();
 
   return (
     <>
       <div className="flex items-center justify-end gap-1">
         <MenuAcoes ocupado={baixando} largura="min-w-72">
-          {(f) => (
+          {(f) => somenteLeitura ? (
+            <>
+              {boletoEmitido && <ItemMenu icone={Download} onClick={() => { f(); baixarPdfBoleto(); }} id="boleto-pdf">Download do boleto</ItemMenu>}
+              <ItemMenu icone={Eye} onClick={() => { f(); onDetalhes(); }} id="detalhes">{ehParcela ? "Ver detalhes da parcela" : "Ver detalhes"}</ItemMenu>
+              {ehParcela && onAbrirConta && (
+                <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(conta.lancamentoId!); }} id="detalhes-lancamento">Ver detalhes do lançamento</ItemMenu>
+              )}
+              <ItemMenu icone={Receipt} href={hrefRecibo(conta.id)} novaAba desabilitado={!!naoRecibo} motivo={naoRecibo} id="recibo">Emitir recibo (PDF)</ItemMenu>
+            </>
+          ) : (
             <>
               {/* Os do Conta Azul, na ordem dele */}
               {(!quitada || boletoEmitido) && (

@@ -297,14 +297,17 @@ export function podeEntrarNoModulo(
  */
 export function permissoesDoUsuario(usuario: {
   role?: string | null;
-  perfilAcesso?: { ativo?: boolean | null; permissoes: unknown } | null;
+  perfilAcesso?: { ativo?: boolean | null; tipo?: string | null; permissoes: unknown } | null;
 }): Permissoes {
   if (usuario.role === "ADMIN" || usuario.role === "SUPER_ADMIN") return permissoesTotais();
   const perfil = usuario.perfilAcesso;
   if (!perfil || perfil.ativo === false || !perfil.permissoes || typeof perfil.permissoes !== "object") {
     return permissoesVazias();
   }
-  return soModulosConhecidos(perfil.permissoes as Permissoes);
+  const conhecidas = soModulosConhecidos(perfil.permissoes as Permissoes);
+  // Perfil somente leitura (o Contador): nunca passa do perfil pronto do tipo, mesmo com mais marcas ligadas na matriz
+  if (perfilSomenteLeitura(perfil.tipo) && PRESETS[perfil.tipo!]) return limitarAoPerfilPronto(conhecidas, PRESETS[perfil.tipo!]);
+  return conhecidas;
 }
 
 /**
@@ -402,6 +405,10 @@ export function moduloDaRota(pathname: string): string | null {
   // Exceção (ESTOQUE-CONTAGEM): as contagens são de quem tem "Estoque › Contar" ou "Aprovar contagem", mesmo sem
   // "Estoque › Visualizar" (quem só conta) — a página confere a ação sozinha
   if (seg === "estoque" && segs[1] === "contagens") return null;
+  // Exceção (Acesso e contador, PR 3): as NOTAS RECEBIDAS (as NF-e de compra) são de quem tem "Estoque › Visualizar" OU
+  // "Financeiro › Fiscal" (o contador vê as notas recebidas sem ver o estoque) — a página confere sozinha
+  // (`podeVerNotasRecebidas`)
+  if (seg === "estoque" && segs[1] === "notas") return null;
   // Exceção: Equipes › App do colaborador é de quem tem "Configurações › Gerenciar" — o endereço
   // mora em /equipes, mas não pede "Equipes › Visualizar". A página confere a ação sozinha.
   if (seg === "equipes" && segs[1] === "app-colaborador") return null;
@@ -413,6 +420,15 @@ export function moduloDaRota(pathname: string): string | null {
   // sozinha (e manda para /sem-permissao quem não tem nenhuma das duas).
   if (seg === "conversas") return null;
   return ROTA_MODULO[seg] ?? null;
+}
+
+/**
+ * Acesso e contador, PR 3: as notas RECEBIDAS (as NF-e de compra: lista, detalhe, XML, DANFE). Fazem parte do fiscal
+ * tanto quanto do estoque: quem tem "Financeiro › Fiscal" (o contador) as vê, mesmo sem ver o estoque. Importar,
+ * lançar e descartar continuam pedindo "Estoque › Gerenciar".
+ */
+export function podeVerNotasRecebidas(permissoes: Permissoes | null | undefined, role?: string): boolean {
+  return pode(permissoes, "estoque", "visualizar", role) || pode(permissoes, "financeiro", "fiscal", role);
 }
 
 /**
@@ -526,8 +542,41 @@ export const PRESETS: Record<string, Permissoes> = {
     financeiro: ["visualizar", "medicoes", "contasReceber"],
     estoque: ["visualizar"],
   }),
+  /**
+   * Acesso e contador, PR 3: o CONTADOR da empresa. Consulta o financeiro e o fiscal: contas a pagar e a receber, extrato,
+   * fluxo de caixa, DRE e os relatórios financeiros, as notas emitidas e as recebidas, com o XML. Sem OS, sem clientes,
+   * sem orçamentos, sem configurações, sem custo de pessoal.
+   *
+   * As ações "Contas a receber", "Fluxo de caixa" e "Fiscal" abrem a leitura E a gravação nas telas do financeiro; o
+   * que torna o contador SOMENTE LEITURA é outra camada: o servidor recusa toda gravação de quem tem um perfil deste tipo
+   * (lib/acesso/somente-leitura). E o perfil nunca passa disto, mesmo que alguém ligue mais marcas na matriz
+   * (`permissoesDoUsuario` › `limitarAoPerfilPronto`).
+   */
+  CONTADOR: montarPermissoes({
+    dashboard: ["visualizar"],
+    financeiro: ["visualizar", "contasReceber", "fluxoCaixa", "fiscal"],
+  }),
   PERSONALIZADO: permissoesVazias(),
 };
+
+/**
+ * Tipos de perfil SOMENTE LEITURA: quem tem um perfil assim consulta, mas o servidor recusa qualquer gravação
+ * (lib/acesso/somente-leitura), e as permissões nunca passam das do perfil pronto do tipo.
+ */
+export const TIPOS_SOMENTE_LEITURA: readonly string[] = ["CONTADOR"];
+export const perfilSomenteLeitura = (tipo: string | null | undefined) => !!tipo && TIPOS_SOMENTE_LEITURA.includes(tipo);
+
+/** Só as ações ligadas em `p` que também estão ligadas em `limite` (o perfil pronto do tipo). */
+export function limitarAoPerfilPronto(p: Permissoes, limite: Permissoes): Permissoes {
+  const n = permissoesVazias();
+  for (const [modulo, acoes] of Object.entries(limite)) {
+    for (const [acao, ligado] of Object.entries(acoes ?? {})) {
+      if (ligado === true && p?.[modulo]?.[acao as Acao] === true) (n[modulo] ??= {})[acao as Acao] = true;
+    }
+  }
+  n.dashboard = { visualizar: true };
+  return n;
+}
 
 /** Cor de DADO de cada tipo de perfil (gravada no cadastro): paleta única em lib/ui/tokens.ts. */
 export const CORES_PERFIL: Record<string, string> = {
@@ -537,6 +586,7 @@ export const CORES_PERFIL: Record<string, string> = {
   TECNICO: corDado.azul,
   AUXILIAR: corDado.cinza,
   ADMINISTRATIVO: corDado.ciano,
+  CONTADOR: corDado.verde,
   PERSONALIZADO: corDado.roxo,
 };
 
@@ -547,5 +597,6 @@ export const TIPOS_PERFIL_LABEL: Record<string, string> = {
   TECNICO: "Técnico",
   AUXILIAR: "Auxiliar",
   ADMINISTRATIVO: "Administrativo",
+  CONTADOR: "Contador",
   PERSONALIZADO: "Personalizado",
 };

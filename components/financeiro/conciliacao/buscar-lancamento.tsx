@@ -9,11 +9,15 @@ import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/avisos";
 import {
-  contaDaBusca, DIAS_BUSCA, MSG_REVISAR, revisaoDaBusca, situacaoDoCandidato, somarDias, textoDoAjuste,
+  contaDaBusca, DIAS_BUSCA, MSG_BOLETO_AO_CONCILIAR, MSG_REVISAR, temBoletoEmitido, revisaoDaBusca, situacaoDoCandidato, somarDias, textoDoAjuste,
   type AjusteConciliacao, type CandidatoFrivo, type LinhaBanco,
 } from "@/lib/financeiro/conciliacao";
 
 const br = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
+/** A conta tem boleto valendo no banco (o aviso completo, com Conferir e Cancelar, fica no par da conciliação) */
+const SeloBoleto = () => (
+  <span className="ml-2 inline-flex items-center rounded bg-atencao-claro px-1.5 py-0.5 text-[11px] font-medium text-atencao-texto align-middle" title={MSG_BOLETO_AO_CONCILIAR.explicacao} data-selo-boleto>Boleto emitido</span>
+);
 const tomDaSituacao = (t: ReturnType<typeof situacaoDoCandidato>["tom"]) => (t === "ok" ? "ok" : t === "atrasado" ? "atrasado" : t === "aberto" ? "atencao" : "previsto");
 
 /**
@@ -80,7 +84,9 @@ export function BuscarLancamento({ linha, conta, hoje, onFechar, onConciliado }:
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível conciliar.", "erro"); return; }
-      toast("Lançamento conciliado.");
+      // Alguma conta escolhida ainda tem boleto valendo no banco: o lembrete vai junto
+      const boleto = escolhidos.some(temBoletoEmitido);
+      toast(boleto ? `Lançamento conciliado. ${MSG_BOLETO_AO_CONCILIAR.depois}` : "Lançamento conciliado.", boleto ? "info" : "sucesso");
       onConciliado();
     } catch { toast("Erro de conexão.", "erro"); } finally { setEnviando(false); }
   }
@@ -132,7 +138,7 @@ export function BuscarLancamento({ linha, conta, hoje, onFechar, onConciliado }:
                       <span className="tabular-nums text-ink-muted">{br(c.dia)}</span>
                       <StatusPill tom={tomDaSituacao(s.tom)} tamanho="sm">{s.texto}</StatusPill>
                     </span>
-                    <span className="block text-ink">{c.descricao}</span>
+                    <span className="block text-ink">{c.descricao}{temBoletoEmitido(c) && <SeloBoleto />}</span>
                     <span className="flex items-baseline justify-between gap-2">
                       <span className="truncate text-xs text-ink-muted">{[c.nome, c.contaBancariaId ? conta.nome : "(Em branco)"].filter(Boolean).join(" · ")}</span>
                       <span className="font-semibold tabular-nums">{formatarMoeda(c.valor).replace("R$", "").trim()}</span>
@@ -166,7 +172,7 @@ export function BuscarLancamento({ linha, conta, hoje, onFechar, onConciliado }:
                   <tr key={c.chave} className={cn("border-t border-surface-border cursor-pointer", marcado ? "bg-primary-50/60" : "hover:bg-surface-alt/50")} onClick={() => alternar(c.chave)} data-candidato={c.chave}>
                     <td className="px-3 py-2"><input type="checkbox" checked={marcado} onChange={() => alternar(c.chave)} onClick={(e) => e.stopPropagation()} aria-label={`Escolher ${c.descricao}`} /></td>
                     <td className="px-3 py-2 tabular-nums">{br(c.dia)}</td>
-                    <td className="px-3 py-2"><span className="block text-ink">{c.descricao}</span><span className="block text-xs text-ink-muted">{[c.nome, c.numero].filter(Boolean).join(" · ")}</span></td>
+                    <td className="px-3 py-2"><span className="block text-ink">{c.descricao}{temBoletoEmitido(c) && <SeloBoleto />}</span><span className="block text-xs text-ink-muted">{[c.nome, c.numero].filter(Boolean).join(" · ")}</span></td>
                     <td className="px-3 py-2 text-ink-muted">{c.contaBancariaId ? conta.nome : "(Em branco)"}</td>
                     <td className="px-3 py-2"><StatusPill tom={tomDaSituacao(s.tom)} tamanho="sm">{s.texto}</StatusPill></td>
                     <td className="px-3 py-2 text-right tabular-nums">{formatarMoeda(c.valor).replace("R$", "").trim()}</td>

@@ -45,9 +45,12 @@ export interface ContaFinanceiraTopoProps {
 const brDia = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 
 export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, conciliacao = null }: ContaFinanceiraTopoProps) {
-  const janelas = useJanelasConciliacao();
+  // As janelas da conciliação (importar, configurar, arquivados) gravam: fora do perfil somente leitura (Contador)
+  const janelasDaConta = useJanelasConciliacao();
+  const { pode, somenteLeitura } = usePermissoes();
+  const janelas = somenteLeitura ? null : janelasDaConta;
   // Conciliação PR5: importar o extrato pede Financeiro › Conciliar extrato
-  const podeConc = usePermissoes().pode("financeiro", "conciliar");
+  const podeConc = pode("financeiro", "conciliar");
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
