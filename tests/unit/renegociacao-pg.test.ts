@@ -391,7 +391,8 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
       ["CR-2026-0001", "RENEGOCIADO", false, r.json.numero], ["CR-2026-0002", "RENEGOCIADO", false, r.json.numero],
       [`${r.json.numero}/1`, "A_RECEBER", true, null], [`${r.json.numero}/2`, "A_RECEBER", true, null],
     ].sort());
-    expect(lista.props.totalFiltrado).toBe(1160);
+    // O total do filtro é o do card Total: o que já tinha entrado das renegociadas (400) + as parcelas novas (1160)
+    expect(lista.props.totalFiltrado).toBe(1560);
     const soReneg: any = await PaginaCR({ searchParams: Promise.resolve({ periodo: "todos", status: "RENEGOCIADO" }) });
     expect(soReneg.props.contas.map((c: any) => c.numero).sort()).toEqual(["CR-2026-0001", "CR-2026-0002"]);
 
