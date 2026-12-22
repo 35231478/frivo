@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { acessoAtual } from "@/lib/acesso/acesso-atual";
 import { mapaDeModulos } from "@/lib/modulos/servidor";
-import { podeAbrirRelatorio } from "@/lib/financeiro/relatorios";
+import { modulosDoCatalogo, podeAbrirRelatorio } from "@/lib/financeiro/relatorios";
 import { hojeBR } from "@/lib/periodo";
 import type { Permissoes } from "@/lib/permissoes";
 import { gerarXlsx } from "@/lib/folha/planilha";
@@ -42,10 +42,12 @@ export class ErroAgendador extends Error {
 export interface AtorAgendador { id: string; nome: string; empresaId: string; permissoes: Permissoes | null | undefined; role?: string }
 type Quem = { permissoes: Permissoes | null | undefined; role?: string };
 
-/** Os módulos que os relatórios do catálogo pedem */
-const MODULOS = ["financeiro", "estoque", "contratos", "relatorios", "folha"];
+/**
+ * Os módulos que os relatórios do catálogo pedem, tirados do próprio catálogo: uma lista à mão esquecia fiscal e
+ * orcamentos, e o módulo fora da consulta passava por ligado.
+ */
 export async function moduloLigadoDe(empresaId: string): Promise<(m: string) => boolean> {
-  const mapa = await mapaDeModulos(empresaId, MODULOS);
+  const mapa = await mapaDeModulos(empresaId, modulosDoCatalogo());
   return (m) => mapa[m] !== false;
 }
 

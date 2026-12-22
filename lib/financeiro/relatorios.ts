@@ -251,6 +251,14 @@ export function relatoriosVisiveis(
 }
 
 /**
+ * Os módulos que o catálogo exige: quem monta o `moduloLigado` consulta todos. Um módulo fora da consulta vira
+ * `undefined`, e `!== false` o trataria como ligado (o relatório apareceria com o módulo desligado).
+ */
+export function modulosDoCatalogo(): string[] {
+  return [...new Set(catalogoRelatorios(2000).flatMap((g) => g.relatorios.map((r) => r.exige.modulo)))];
+}
+
+/**
  * A pessoa abre o relatório `id` do catálogo (a mesma regra da página: o agendador de relatórios usa para saber o que
  * cada um pode agendar e o que o responsável ainda pode enviar). Id fora do catálogo: não.
  */
