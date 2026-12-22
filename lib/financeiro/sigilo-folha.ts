@@ -120,10 +120,11 @@ export const juntarFolhaDoCaixa = <T extends LinhaDeCaixa>(linhas: readonly T[],
   (g, k) => ({ ...semNome(g, `${PREFIXO_FOLHA}${k}`), parcela: null, parcial: false }),
 );
 
-type LinhaDeCompetencia = LinhaComValor & { lista: string; condicao: string; repeticao: boolean };
-/** A competência: uma linha por categoria no período, no último dia dela */
+type LinhaDeCompetencia = LinhaComValor & { lista: string; condicao: string; repeticao: boolean; rateio?: { categorias: string[]; centros: string[] } };
+/** A competência: uma linha por categoria (e rateio, para o filtro bater) no período, no último dia dela */
 export const juntarFolhaDaCompetencia = <T extends LinhaDeCompetencia>(linhas: readonly T[], folha: ReadonlySet<string>): T[] => juntarFolha(
-  linhas, (l) => l.lista === "pagar" && folha.has(l.contaId), (l) => l.categoriaId ?? "",
+  linhas, (l) => l.lista === "pagar" && folha.has(l.contaId),
+  (l) => [l.categoriaId ?? "", ...(l.rateio ? [...l.rateio.categorias, ...l.rateio.centros] : [])].join("-"),
   (g, k) => ({ ...semNome(g, `${PREFIXO_FOLHA}${k || "sem"}`), dia: g.map((l) => l.dia).sort().at(-1)!, condicao: "", repeticao: false }),
 );
 
