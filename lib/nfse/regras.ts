@@ -153,7 +153,13 @@ export function prefeituraPlugNotas(c: CredencialPrefeitura | null | undefined):
  */
 export const CONFIG_BUSCA_RECEBIDAS = { consultaNfseNacional: true, consultaDfe: { prestador: false, tomador: true, intermediario: false } } as const;
 
-export function corpoEmpresaPlugNotas(e: EmpresaEmitente, f: DadosFiscais, certificadoId: string, credencialPrefeitura?: CredencialPrefeitura | null, o: { buscaRecebidas?: boolean } = {}) {
+/**
+ * PR3: as NF-e RECEBIDAS (Distribuição DF-e da SEFAZ). Só o bloco `nfe` com a DF-e ligada: o Frivo não emite NF-e pelo
+ * PlugNotas (sem numeração, sem impressão). O PlugNotas manifesta a ciência da operação sozinho e guarda o XML completo.
+ */
+export const nfeBuscaRecebidas = (producao: boolean) => ({ ativo: true, tipoContrato: 0, config: { producao, dfe: { ativo: true } } });
+
+export function corpoEmpresaPlugNotas(e: EmpresaEmitente, f: DadosFiscais, certificadoId: string, credencialPrefeitura?: CredencialPrefeitura | null, o: { buscaRecebidas?: boolean; nfeRecebidas?: boolean } = {}) {
   const prefeitura = prefeituraPlugNotas(credencialPrefeitura);
   const regime = f.regimeTributario!;
   const simples = regime === "SIMPLES_NACIONAL" || regime === "MEI";
@@ -191,6 +197,8 @@ export function corpoEmpresaPlugNotas(e: EmpresaEmitente, f: DadosFiscais, certi
         ...(o.buscaRecebidas ? CONFIG_BUSCA_RECEBIDAS : {}),
       },
     },
+    // Só depois de ligada com sucesso (se o PlugNotas recusar a NF-e, salvar os dados fiscais e a busca das NFS-e seguem)
+    ...(o.nfeRecebidas ? { nfe: nfeBuscaRecebidas(f.ambiente === "PRODUCAO") } : {}),
   };
 }
 
