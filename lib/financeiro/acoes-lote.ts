@@ -22,7 +22,7 @@ import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { CONTA_OBRIGATORIA, SEM_CONTA_NO_LOTE } from "@/lib/financeiro/conta-obrigatoria";
 import { motivoNaoEstornar, motivoTextoInvalido, temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
-import { motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { MSG_CANCELAR_DESPESA_CAMPO, MSG_VALOR_DESPESA_CAMPO, motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar, temDespesaDeCampo } from "@/lib/cadastros/regras-arquivar";
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
 import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 
@@ -216,6 +216,9 @@ export interface ContaPagarLote {
   rateio?: readonly LinhaRateio[] | null;
   /** Os pagamentos que ainda valem (não estornados): o "Definir como em aberto" estorna cada um (no servidor) */
   pagamentos?: readonly { estornadoEm?: Date | string | null }[] | null;
+  /** A despesa de campo que gerou a conta (só no servidor; a tela não tem) */
+  despesaCampo?: { id: string } | null;
+  _count?: { despesasReembolso?: number };
 }
 
 export const JA_EM_ABERTO_PAGAR = "Já está em aberto: não tem pagamento.";
@@ -236,8 +239,9 @@ export function motivoNaoMudarVencimentoPagar(c: ContaPagarLote, params?: Params
   if (params?.modo === "dias" && campo !== "previsao" && !c.dataVencimento) return "Sem vencimento: escolha uma data única.";
   return null;
 }
-/** A mesma regra da linha: paga, no todo ou em parte, não cancela (estorna antes) */
-export const motivoNaoCancelarPagar = (c: ContaPagarLote): string | null => motivoNaoCancelarContaPagar(c);
+/** A mesma regra da linha: paga, no todo ou em parte, não cancela (estorna antes); a despesa de campo também não */
+export const motivoNaoCancelarPagar = (c: ContaPagarLote): string | null =>
+  motivoNaoCancelarContaPagar(c) ?? (temDespesaDeCampo(c) ? MSG_CANCELAR_DESPESA_CAMPO : null);
 /** Definir como em aberto: o "Estornar pagamento" da linha, para cada pagamento que vale */
 export function motivoNaoDefinirEmAbertoPagar(c: ContaPagarLote): string | null {
   if (c.status === "CANCELADO") return "Conta cancelada.";
@@ -263,6 +267,7 @@ export function motivoNaoMudarValorPagar(c: ContaPagarLote, valor?: number | nul
   const trava = motivoNaoEditarContaPagar(c);
   if (trava) return trava;
   if (Number(c.valorPago) > 0) return COM_PAGAMENTO;
+  if (temDespesaDeCampo(c)) return MSG_VALOR_DESPESA_CAMPO;
   if (!(valor && valor > 0)) return null;
   if (c.valorTotal !== undefined && cent(Number(c.valorTotal)) === cent(valor)) return "Já tem este valor.";
   if (c.rateio && temRateio(c.rateio) && motivoRateioInvalido(valor, distribuirRateio(c.rateio, valor))) return MSG_RATEIO_LOTE;

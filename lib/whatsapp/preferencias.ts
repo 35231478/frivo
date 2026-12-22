@@ -92,9 +92,9 @@ export function horaDeAbertura(jornada: Jornada): number {
   return e!.inicio;
 }
 
-/** O texto sugerido: "Recebemos sua mensagem. Nosso atendimento retorna a partir das 8h." (com a hora da empresa) */
+/** O texto sugerido: "Mensagem recebida. O atendimento retorna a partir das 8h." (com a hora da empresa) */
 export const textoSugerido = (jornada: Jornada) =>
-  `Recebemos sua mensagem. Nosso atendimento retorna a partir das ${horaFalada(horaDeAbertura(jornada))}.`;
+  `Mensagem recebida. O atendimento retorna a partir das ${horaFalada(horaDeAbertura(jornada))}.`;
 
 /** O texto que sai: o da empresa ou o sugerido */
 export const textoDaResposta = (p: PreferenciasAtendimento, jornada: Jornada) => p.respostaAutomatica.texto ?? textoSugerido(jornada);

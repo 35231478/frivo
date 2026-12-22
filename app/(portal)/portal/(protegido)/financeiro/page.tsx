@@ -13,6 +13,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { diaCivilPassou } from "@/lib/fuso";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { temModulo } from "@/lib/modulos/servidor";
+import { valoresDoRecibo } from "@/lib/financeiro/recibo";
 import { semNomeDoCliente } from "@/lib/portal/descricao";
 import { FaturaParaAprovar } from "@/components/portal/fatura-para-aprovar";
 import { resumoDaFatura } from "@/lib/portal/fatura-portal";
@@ -55,7 +56,8 @@ export default async function PortalFinanceiro() {
     }) : Promise.resolve([]),
     prisma.contaReceber.findMany({
       where: { empresaId: user.empresaId, clienteId: user.clienteId, status: "RECEBIDO" },
-      select: { id: true, numero: true, descricao: true, valor: true, dataRecebimento: true, ...SELECT_SERIE_RECEBER },
+      select: { id: true, numero: true, descricao: true, valor: true, dataRecebimento: true,
+        recebimentos: { where: { estornadoEm: null }, select: { valor: true, jurosMulta: true, desconto: true, data: true, formaPagamento: true } }, ...SELECT_SERIE_RECEBER },
       orderBy: { dataRecebimento: "desc" }, take: 20,
     }),
     // Sem boleto, o caminho para pagar: a chave PIX ou o contato da empresa
@@ -109,7 +111,7 @@ export default async function PortalFinanceiro() {
                 return (
                   <div key={b.id} className="px-5 py-3.5 flex items-start justify-between gap-3" data-boleto-portal={b.id}>
                     <div className="min-w-0 space-y-1">
-                      <p className="text-sm font-medium text-ink truncate" data-resumo-boleto-portal>{resumo(b)}</p>
+                      <p className="text-sm font-medium text-ink break-words sm:truncate" data-resumo-boleto-portal>{resumo(b)}</p>
                       <p className="text-xs text-ink-muted flex items-center gap-2 flex-wrap">
                         <span>Vencimento <span className="tabular-nums">{formatarData(b.dataVencimento)}</span></span>
                         {vencido && <StatusPill tom="atrasado" tamanho="sm">Vencido</StatusPill>}
@@ -138,7 +140,7 @@ export default async function PortalFinanceiro() {
           <div>
             {pagos.map((p) => (
               <PortalLinha key={p.id} principal={resumo(p)} apoio={`Pago em ${formatarData(p.dataRecebimento)}`}
-                direita={<>{verValores && <span className="font-semibold text-ink tabular-nums">{formatarMoeda(Number(p.valor))}</span>}<StatusPill tom="ok" tamanho="sm">Pago</StatusPill></>} />
+                direita={<>{verValores && <span className="font-semibold text-ink tabular-nums">{formatarMoeda(valoresDoRecibo(p).total)}</span>}<StatusPill tom="ok" tamanho="sm">Pago</StatusPill></>} />
             ))}
           </div>
         )}

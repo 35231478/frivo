@@ -56,7 +56,8 @@ export function fabricanteModelo(e: { marca?: string | null; modelo?: string | n
 export function ambienteEquipamento(e: { localizacao?: string | null; ambiente?: string | null; setor?: string | null }, reserva?: string | null): { principal: string | null; complemento: string | null; informado: boolean } {
   const amb = (e.localizacao ?? e.ambiente ?? "").trim() || null;
   const setor = (e.setor ?? "").trim() || null;
-  if (amb) return { principal: amb, complemento: setor, informado: true };
+  // Sala e setor com o mesmo nome ("Portaria" nos dois): o nome sai uma vez só
+  if (amb) return { principal: amb, complemento: setor && chaveTexto(setor) !== chaveTexto(amb) ? setor : null, informado: true };
   if (setor) return { principal: setor, complemento: null, informado: true };
   // Sem ambiente cadastrado: mostra a unidade, deixando claro que a sala não foi informada
   return { principal: reserva?.trim() || null, complemento: reserva?.trim() ? "ambiente não informado" : null, informado: false };

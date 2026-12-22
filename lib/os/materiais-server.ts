@@ -1,6 +1,5 @@
+import { precosDosItens } from "@/lib/precos/tabela-vigente-server";
 import type { Prisma } from "@prisma/client";
-import { precosDaTabelaDoCliente } from "@/lib/precos/trava-tabela-server";
-import { chaveCatalogo } from "@/lib/precos/trava-tabela";
 import { prisma } from "@/lib/prisma";
 import { ErroRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { erroDosMateriais, materialAvulso, regraDeCobranca, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
@@ -11,6 +10,7 @@ import { custoDoMaterialOs } from "@/lib/os/custo";
 import { custosMedios } from "@/lib/estoque/custo";
 import { comportamentoDoProduto } from "@/lib/estoque/categoria";
 import { regraDoContrato } from "@/lib/contratos/materiais-campo";
+import { temModulo } from "@/lib/modulos/servidor";
 
 /**
  * Estoque E3.3b — lado do servidor dos itens da OS com materiais/peças. A regra é a pura (lib/os/materiais +
@@ -20,16 +20,18 @@ import { regraDoContrato } from "@/lib/contratos/materiais-campo";
 
 type Tx = Prisma.TransactionClient;
 
-/** Preço de um serviço do catálogo para o cliente: o da tabela de preços ATIVA dele (se o serviço estiver nela) ou o padrão. */
-export async function precoDoServicoParaCliente(empresaId: string, clienteId: string | null | undefined, servicoId: string) {
+/**
+ * Preço de um serviço do catálogo para o cliente: o da tabela de preços que vale para ele (a linha do serviço ou a regra
+ * automática; a do contrato da OS quando houver, lib/precos/tabela-vigente-server) ou o padrão.
+ */
+export async function precoDoServicoParaCliente(empresaId: string, clienteId: string | null | undefined, servicoId: string, contratoId?: string | null) {
   const s = await prisma.servico.findFirst({ where: { id: servicoId, empresaId }, select: { id: true, nome: true, descricao: true, unidade: true, valorPadrao: true, _count: { select: { materiais: true } } } });
   if (!s) return null;
   let valor = s.valorPadrao == null ? 0 : Number(s.valorPadrao);
   let origemPreco: "padrao" | "contrato" = "padrao";
   if (clienteId) {
-    const c = await prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { tabelaPreco: { select: { ativo: true, itens: { where: { servicoId }, select: { valorFinal: true } } } } } });
-    const it = c?.tabelaPreco?.ativo ? c.tabelaPreco.itens[0] : null;
-    if (it) { valor = Number(it.valorFinal); origemPreco = "contrato"; }
+    const it = (await precosDosItens(empresaId, { clienteId, contratoId }, [{ tipo: "SERVICO", id: servicoId }])).get(servicoId);
+    if (it) { valor = it.valorFinal; origemPreco = "contrato"; }
   }
   return { servico: s, valorUnitario: valor, origemPreco, temMateriais: s._count.materiais > 0 };
 }
@@ -38,9 +40,9 @@ export async function precoDoServicoParaCliente(empresaId: string, clienteId: st
  * O que a tela precisa para adicionar um item do catálogo na OS: descrição, unidade, preço (tabela do cliente ou
  * padrão) e, no serviço com composição, os materiais já materializados (kit explodido, venda e custo).
  */
-export async function catalogoParaItemOs(empresaId: string, clienteId: string | null, p: { servicoId?: string | null; produtoId?: string | null }) {
+export async function catalogoParaItemOs(empresaId: string, clienteId: string | null, p: { servicoId?: string | null; produtoId?: string | null }, contratoId?: string | null) {
   if (p.servicoId) {
-    const r = await precoDoServicoParaCliente(empresaId, clienteId, p.servicoId);
+    const r = await precoDoServicoParaCliente(empresaId, clienteId, p.servicoId, contratoId);
     if (!r) return null;
     const materiais = r.temMateriais ? await materiaisPadraoDoServico(empresaId, p.servicoId, clienteId) : [];
     // Parte 3: os metros de linha do kit (padrão = o comprimento do kit)
@@ -51,9 +53,9 @@ export async function catalogoParaItemOs(empresaId: string, clienteId: string | 
     const r = await produtoComoMaterial(empresaId, p.produtoId, clienteId);
     if (!r) return null;
     const m = materialAvulso({ produtoId: r.produto.id, nome: r.produto.nome, unidade: r.produto.unidade, comportamento: comportamentoDoProduto(r.produto), valorVendaUnit: r.valorVendaUnit, custoUnit: r.custoUnit });
-    const [precos, tabela] = await Promise.all([precosDeVendaParaCliente(empresaId, clienteId, [r.produto.id]), precosDaTabelaDoCliente(empresaId, clienteId)]);
+    const [precos, tabela] = await Promise.all([precosDeVendaParaCliente(empresaId, clienteId, [r.produto.id], contratoId), precosDosItens(empresaId, { clienteId, contratoId }, [{ tipo: "PRODUTO", id: r.produto.id }])]);
     // Preço da tabela do cliente = "contrato" (travado na tela, como no serviço — lib/precos/trava-tabela)
-    const origemPreco = tabela.has(chaveCatalogo("produto", r.produto.id)) ? "contrato" as const : "padrao" as const;
+    const origemPreco = tabela.has(r.produto.id) ? "contrato" as const : "padrao" as const;
     return { tipo: "PRODUTO" as const, produtoId: r.produto.id, descricao: r.produto.nome, unidade: r.produto.unidade, valorUnitario: precos.get(r.produto.id) ?? 0, origemPreco, material: m };
   }
   return null;
@@ -110,12 +112,37 @@ async function gravarFilhos(tx: Tx, osId: string, itemId: string, p: ItemOsPrepa
   }
 }
 
+/**
+ * QA-38: o produto avulso da OS (item PRODUTO do catálogo, que controla estoque e não vem de um serviço nem do campo)
+ * tem o próprio material, com a mesma quantidade: é ele que entra na separação e baixa o estoque no consumo. O item é a
+ * cobrança, o material é o físico; nada muda no valor. Sem o módulo Estoque, nada nasce.
+ */
+export async function materialDoProdutoAvulso(tx: Tx, itemId: string) {
+  const i = await tx.osItemOrcamento.findUnique({
+    where: { id: itemId },
+    select: {
+      tipo: true, produtoId: true, materialId: true, materialCampoId: true, descricao: true, quantidade: true, valorUnitario: true, ordemServicoId: true,
+      ordemServico: { select: { empresaId: true } }, produto: { select: { nome: true, unidade: true, controlaEstoque: true } }, materiais: { select: { id: true }, take: 1 },
+    },
+  });
+  if (!i || i.tipo !== "PRODUTO" || !i.produtoId || i.materialId || i.materialCampoId || !i.produto?.controlaEstoque) return;
+  if (i.materiais.length) { await tx.osMaterial.update({ where: { id: i.materiais[0].id }, data: { quantidade: i.quantidade, valorVendaUnit: i.valorUnitario } }); return; }
+  const { empresaId } = i.ordemServico;
+  if (!(Number(i.quantidade) > 0) || !(await temModulo(empresaId, "estoque"))) return;
+  const custo = (await custosMedios(empresaId, [i.produtoId], tx)).get(i.produtoId) ?? null;
+  await tx.osMaterial.create({ data: {
+    ordemServicoId: i.ordemServicoId, osItemId: itemId, produtoId: i.produtoId, descricao: i.produto.nome, unidade: i.produto.unidade || "un",
+    comportamento: "VENDA_A_PARTE", quantidade: i.quantidade, quantidadePadrao: i.quantidade, valorVendaUnit: i.valorUnitario, custoUnit: custo, origem: "AVULSO",
+  } });
+}
+
 /** Cria o item da OS (serviço com materiais → snapshot + peças derivadas) no fim da lista. */
 export async function criarItemOs(tx: Tx, osId: string, p: ItemOsPreparado, extra: Record<string, unknown> = {}) {
   const ultimo = await tx.osItemOrcamento.findFirst({ where: { ordemServicoId: osId }, orderBy: { ordem: "desc" }, select: { ordem: true } });
   const ordem = (ultimo?.ordem ?? -1) + 1 + (p.pecas.length ? 0 : 0);
   const item = await tx.osItemOrcamento.create({ data: { ...linha(p), ordemServicoId: osId, ordem, ...extra } });
   await gravarFilhos(tx, osId, item.id, p, ordem, extra);
+  await materialDoProdutoAvulso(tx, item.id);
   return item;
 }
 
@@ -126,6 +153,7 @@ export async function regravarItemOs(tx: Tx, osId: string, itemId: string, p: It
   await tx.osMaterial.deleteMany({ where: { osItemId: itemId } });
   const item = await tx.osItemOrcamento.update({ where: { id: itemId }, data: linha(p) });
   await gravarFilhos(tx, osId, itemId, p, atual?.ordem ?? 0);
+  await materialDoProdutoAvulso(tx, itemId);
   return item;
 }
 
@@ -134,7 +162,10 @@ export async function regravarItemOs(tx: Tx, osId: string, itemId: string, p: It
  * materiais e as peças derivadas ficam como estão — não dependem da quantidade nem do preço da linha.
  */
 export async function atualizarValoresDoItemOs(tx: Tx, itemId: string, p: ItemOsPreparado) {
-  return tx.osItemOrcamento.update({ where: { id: itemId }, data: linha(p) });
+  const item = await tx.osItemOrcamento.update({ where: { id: itemId }, data: linha(p) });
+  // O produto avulso: o material dele acompanha a quantidade
+  await materialDoProdutoAvulso(tx, itemId);
+  return item;
 }
 
 /** Include do item da OS com o snapshot e a peça de origem (o que a tela e a fatura leem). */

@@ -21,6 +21,8 @@ export const geradoEmTabela = (agora: Date) => formatarData(agora, "dd/MM/yyyy '
 
 const TAM = 7.5;
 const ALT_LINHA = 13;
+/** Da segunda linha de uma célula em diante */
+const ENTRELINHA = 9;
 const ALT_CAB = 16;
 const RECUO = 5;
 const RECUO_NIVEL = 10;
@@ -98,7 +100,8 @@ export async function desenharTabela(m: ModeloTabelaPdf): Promise<{ pdf: Uint8Ar
   const secao = (s: SecaoTabela) => {
     const larguras = largurasPdf(s.colunas);
     const ehTexto = (c: number) => !s.colunas[c].tipo || s.colunas[c].tipo === "texto";
-    const blocos = blocosPorLargura(larguras, d.util, s.larguraPrimeiraPdf ?? LARG_TEXTO_MIN);
+    // Sem linha, um aviso só: a mesma frase não se repete em cada bloco de colunas
+    const blocos = s.linhas.length ? blocosPorLargura(larguras, d.util, s.larguraPrimeiraPdf ?? LARG_TEXTO_MIN) : [[]];
     blocos.forEach((bloco, b) => {
       const largTexto = d.util - bloco.reduce((t, c) => t + larguras[c - 1], 0);
       // O x de cada coluna do bloco, depois da 1ª
@@ -124,23 +127,34 @@ export async function desenharTabela(m: ModeloTabelaPdf): Promise<{ pdf: Uint8Ar
       }
       cabecalho();
       for (const l of s.linhas) {
-        if (d.y + ALT_LINHA > d.fim) { d.novaPagina(true); cabecalho(); }
         const forte = l.estilo === "secao" || l.estilo === "total";
-        if (l.estilo === "total") d.caixa(MARGEM, d.y, d.util, ALT_LINHA, C.fundo);
-        else if (l.estilo === "secao") d.caixa(MARGEM, d.y, d.util, ALT_LINHA, C.acentoClaro);
         const fonte = forte ? negrito : normal;
         const x = MARGEM + RECUO + (l.nivel ?? 0) * RECUO_NIVEL;
-        texto(textoDaCelula(l.celulas[0]), x, d.y + 3.5, { fonte, largura: largTexto - (x - MARGEM) - RECUO });
+        // O texto quebra em até 3 linhas (antes, "Contrato de manutenção - Cl..."): a linha cresce com ele
+        const quebrar = (t: string, largura: number) => {
+          const todas = d.linhas(paraWinAnsi(t), largura, TAM, fonte);
+          return todas.length > 3 ? [...todas.slice(0, 2), todas.slice(2).join(" ")] : todas;
+        };
+        const primeira = quebrar(textoDaCelula(l.celulas[0]), largTexto - (x - MARGEM) - RECUO);
+        const demais = bloco.map((c) => {
+          const t = textoDaCelula(l.celulas[c], s.colunas[c].tipo);
+          return ehTexto(c) ? quebrar(t, larguras[c - 1] - 2 * RECUO) : [t];
+        });
+        const alt = ALT_LINHA + (Math.max(primeira.length, ...demais.map((t) => t.length)) - 1) * ENTRELINHA;
+        if (d.y + alt > d.fim) { d.novaPagina(true); cabecalho(); }
+        if (l.estilo === "total") d.caixa(MARGEM, d.y, d.util, alt, C.fundo);
+        else if (l.estilo === "secao") d.caixa(MARGEM, d.y, d.util, alt, C.acentoClaro);
+        primeira.forEach((t, k) => texto(t, x, d.y + 3.5 + k * ENTRELINHA, { fonte, largura: largTexto - (x - MARGEM) - RECUO }));
         bloco.forEach((c, i) => {
           const v = l.celulas[c];
           const tipo = s.colunas[c].tipo;
-          texto(textoDaCelula(v, tipo), xs[i] + RECUO, d.y + 3.5, {
+          demais[i].forEach((t, k) => texto(t, xs[i] + RECUO, d.y + 3.5 + k * ENTRELINHA, {
             fonte, largura: larguras[c - 1] - 2 * RECUO, direita: !ehTexto(c),
             cor: typeof v === "number" && v < 0 && (tipo === "valor" || tipo === "percentual") ? C.atrasado : undefined,
-          });
+          }));
         });
-        d.reta(MARGEM, d.y + ALT_LINHA, MARGEM + d.util, d.y + ALT_LINHA, C.linha);
-        d.y += ALT_LINHA;
+        d.reta(MARGEM, d.y + alt, MARGEM + d.util, d.y + alt, C.linha);
+        d.y += alt;
       }
       d.y += 14;
     });

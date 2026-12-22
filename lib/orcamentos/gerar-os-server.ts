@@ -10,6 +10,8 @@ import { criarPrimeiraAtividade, proximoNumeroOs, type ExecucaoPreparada } from 
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { descricaoDaOs, itensParaOs, motivoNaoGerarOs } from "@/lib/orcamentos/gerar-os";
 import { ACAO_OS_SUBSTITUIDA } from "@/lib/os/substituida";
+import { acertarVendaDoOrcamento } from "@/lib/estoque/venda-server";
+import { materialDoProdutoAvulso } from "@/lib/os/materiais-server";
 import { osJaFaturada } from "@/lib/faturamento-os";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { previstoDoOrcamento } from "@/lib/os/previsto-executado";
@@ -114,12 +116,16 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
             const criadoM = await tx.osMaterial.create({ data: { ...dm, comportamento: dm.comportamento as "VENDA_A_PARTE" | "INCLUSO_NO_SERVICO", origem: dm.origem as "SOLTO" | "KIT" | "AVULSO", ordemServicoId: criada.id, osItemId: item.id } });
             if (origemId) materialIdNaOs.set(origemId, criadoM.id);
           }
+          // QA-38: o produto avulso entra na separação da OS
+          if (dados.tipo === "PRODUTO") await materialDoProdutoAvulso(tx, item.id);
         }
         await tx.orcamentoOs.create({ data: { orcamentoId: orc.id, ordemServicoId: criada.id } });
         await tx.osHistorico.create({
           data: { ordemServicoId: criada.id, usuarioId, acao: "OS criada", detalhes: `Ordem de serviço ${numero} gerada a partir do orçamento ${orc.codigo}.` },
         });
         await registrarEvento({ empresaId, orcamentoId: orc.id, tipo: "OS_GERADA", detalhe: numero, usuarioId }, tx);
+        // Já faturado sem OS: o que a venda tinha baixado volta, e daqui em diante sai pelo consumo da OS
+        await acertarVendaDoOrcamento(tx, { empresaId, usuarioId }, orc.id);
         return criada;
       });
       return { tipo: "criada", os };

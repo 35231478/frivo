@@ -10,6 +10,7 @@
  * - o boleto sai pelo núcleo da conta (conta trancada; conta com boleto ou que não pode receber fica de fora).
  */
 import { prisma } from "@/lib/prisma";
+import { TEXTO_ITAU_DESLIGADO } from "@/lib/bancos/itau";
 import { partesBR } from "@/lib/fuso";
 import { enviarBoleto, enviarMedicao } from "@/lib/email";
 import { cobrancaDoContrato, contaLancadaDoContrato, gerarMedicaoDeContratos } from "@/lib/faturamento/medicao-contrato-server";
@@ -248,6 +249,7 @@ async function etapaBoleto(ex: Execucao): Promise<boolean> {
       if (!r.email.ok && !emailDesligado(r.email.erro)) naoSaiu.push(`${c.numero}: ${r.email.erro ?? "motivo desconhecido"}`);
     } catch (e) {
       if (!(e instanceof ErroBoleto)) throw e;
+      if (e.message === TEXTO_ITAU_DESLIGADO) { await pendencia(ex, "O Itaú não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações bancárias e use \"Tentar de novo\"."); return false; }
       if (e.message.startsWith("Integração com o Banco Inter")) { await pendencia(ex, "O Banco Inter não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações e use \"Tentar de novo\"."); return false; }
       if (e.message.startsWith("Já existe um boleto")) continue; // a tela emitiu no meio: não emite outro
       throw e;

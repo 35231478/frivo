@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
 import { arquivoCentros, tabelaCentros } from "@/lib/financeiro/centros-analise";
-import { analiseCentrosDaEmpresa } from "@/lib/financeiro/centros-analise-server";
+import { analiseCentrosDaEmpresa, lancamentosCentrosDaEmpresa } from "@/lib/financeiro/centros-analise-server";
+import { arquivoLancamentosCentros, tabelaLancamentosCentros } from "@/lib/financeiro/centros-lancamentos";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
 
@@ -12,6 +13,7 @@ import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
  * Exportar da Análise por centros de custo (lib/financeiro/centros-analise.ts): o resumo por centro e o saldo mensal,
  * em PDF, planilha ou CSV, com o período e o centro da tela. A permissão é a da tela; só a empresa de quem chama.
  * GET /api/financeiro/relatorios/analise-centros?formato=pdf|xlsx|csv&centro=<id>&periodo=ano (ou mes, de/ate)
+ * Com visao=lancamentos (e categoria, tipo): a lista dos Lançamentos por categoria e centro de custo.
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -22,6 +24,14 @@ export async function GET(req: NextRequest) {
 
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const agora = new Date();
+  if (sp.visao === "lancamentos") {
+    const [l, emp] = await Promise.all([
+      lancamentosCentrosDaEmpresa(u.empresaId, sp, { exportar: true }, agora),
+      prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
+    ]);
+    const t = tabelaLancamentosCentros(l, { rotuloPeriodo: l.periodo.rotulo, arquivo: arquivoLancamentosCentros(l.periodo.dias, l.periodo.mes) });
+    return respostaTabela(formatoTabelaDaUrl(sp.formato), t, { empresa: emp?.nome ?? "", logo: emp?.logo ?? null, agora });
+  }
   const [a, empresa] = await Promise.all([
     analiseCentrosDaEmpresa(u.empresaId, sp, agora),
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
