@@ -30,3 +30,16 @@ describe("ficha sobre a lista (OS, orçamento) no iPhone instalado", () => {
     expect(c).toMatch(/className="[^"]*p-4 sm:p-6 pt-\[calc\(1rem\+var\(--area-segura-topo\)\)\] sm:pt-\[calc\(1\.5rem\+var\(--area-segura-topo\)\)\] pb-\[calc\(1rem\+var\(--area-segura-baixo\)\)\] sm:pb-\[calc\(1\.5rem\+var\(--area-segura-baixo\)\)\][^"]*print:!p-0/);
   });
 });
+
+describe("chips de quem executa (nova OS, gerar OS, editar atividade) no celular", () => {
+  const c = ler("components/os/seletor-tecnicos.tsx");
+  it("o X de remover tem 44 px de toque abaixo do lg (no computador, o mesmo ícone de antes)", () => {
+    expect(c).toMatch(/aria-label=\{`Remover \$\{t\?\.nome\}`\} className="p-0\.5 rounded text-ink-subtle hover:text-atrasado max-lg:min-w-11 max-lg:min-h-11 max-lg:-my-2 max-lg:-mr-1 max-lg:inline-flex max-lg:items-center max-lg:justify-center"/);
+  });
+  it("o Tornar responsável tem 44 px de altura de toque abaixo do lg", () => {
+    expect(c).toMatch(/data-tornar-responsavel\s+className="text-\[11px\] font-medium px-1\.5 py-0\.5 rounded text-ink-muted hover:text-ink hover:bg-surface-alt max-lg:min-h-11 max-lg:-my-2 max-lg:inline-flex max-lg:items-center"/);
+  });
+  it("as linhas de chips ganham folga vertical abaixo do lg, para os toques não se cobrirem", () => {
+    expect(c).toMatch(/<ul className="flex flex-wrap gap-1\.5 max-lg:gap-y-3" data-tecnicos-escolhidos>/);
+  });
+});

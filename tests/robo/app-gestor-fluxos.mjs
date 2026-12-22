@@ -666,7 +666,26 @@ const FLUXOS = {
         const r = l.getBoundingClientRect();
         return { esquerda: Math.round(r.left), direita: Math.round(r.right), base: Math.round(r.bottom), largura: innerWidth, altura: innerHeight };
       });
-      const outra = page.locator("[role=option]:visible").filter({ hasText: /^Equipe/ }).filter({ hasNotText: /✓/ }).first();
+      // A9: a atividade aceita várias equipes; trocar = tocar de novo na escolhida (sai) e tocar na nova (entra)
+      const abrirLista = async () => {
+        if (await page.locator("[role=listbox]:visible").count()) return;
+        await page.locator('[aria-label="Quem executa: pesquisar equipe ou colaborador"]:visible').first().tap();
+        await page.waitForTimeout(600);
+      };
+      const equipesOpcoes = page.locator("[role=listbox]:visible [role=option]").filter({ hasText: /^Equipe/ });
+      const escolhidas = await equipesOpcoes.and(page.locator("[aria-selected=true]")).allInnerTexts();
+      for (let k = 0; k < escolhidas.length; k++) {
+        await abrirLista();
+        await equipesOpcoes.and(page.locator("[aria-selected=true]")).first().tap();
+        await page.waitForTimeout(500);
+      }
+      await abrirLista();
+      const tinha = escolhidas.map((x) => x.split("\n")[0].trim());
+      let outra = equipesOpcoes.and(page.locator("[aria-selected=false]")).first();
+      for (const t of await equipesOpcoes.allInnerTexts()) {
+        const n = t.split("\n")[0].trim();
+        if (!tinha.includes(n)) { outra = equipesOpcoes.filter({ hasText: n }).first(); break; }
+      }
       const nome = (await outra.innerText().catch(() => "")).split("\n")[0];
       if (!nome) return { ok: false, detalhe: `${href}: a lista de equipes não abriu` };
       await outra.tap();
@@ -675,7 +694,13 @@ const FLUXOS = {
       await page.waitForTimeout(2500);
       const aviso = (await page.locator("[role=status]:visible, [role=alert]:visible").allInnerTexts()).join(" ");
       const dentro = !lista || (lista.esquerda >= 0 && lista.direita <= lista.largura && lista.base <= lista.altura);
-      return { ok: /atividade salva/i.test(aviso) && dentro, detalhe: `${href}: ${nome}; lista ${lista ? `${lista.esquerda}-${lista.direita} px, base ${lista.base}/${lista.altura}` : "?"}; aviso "${aviso.trim() || "nenhum"}"` };
+      // relê do servidor: só a equipe nova na atividade
+      await abrir(page, base, href);
+      await page.locator('[aria-label="Editar atividade"]:visible').first().tap();
+      await page.waitForTimeout(1500);
+      const ficou = (await page.locator("[data-seletor-execucao] [aria-label^='Quem executa']").first().innerText().catch(() => "")).match(/Equipe [^·\n]+/g)?.map((x) => x.trim()) ?? [];
+      const trocou = ficou.length === 1 && ficou[0] === nome.trim();
+      return { ok: /atividade salva/i.test(aviso) && dentro && trocou, detalhe: `${href}: ${escolhidas.map((x) => x.split("\n")[0]).join(" + ") || "sem equipe"} → ${nome}; salvo: ${ficou.join(" + ") || "nenhuma"}; lista ${lista ? `${lista.esquerda}-${lista.direita} px, base ${lista.base}/${lista.altura}` : "?"}; aviso "${aviso.trim() || "nenhum"}"` };
     } finally { await ctx.close(); }
   },
 
