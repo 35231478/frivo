@@ -8,7 +8,7 @@ import { corDado } from "@/lib/ui/tokens";
 export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
-  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto" | "conciliar"
+  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto" | "conciliar" | "emitirNfe"
   | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos" | "reabrir"
   | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
 
@@ -50,6 +50,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   anteciparReembolso: "Antecipar reembolso",
   encargosBoleto: "Mudar multa e juros do boleto",
   conciliar: "Conciliar extrato",
+  emitirNfe: "Emitir NF-e",
   contar: "Contar estoque",
   aprovarContagem: "Aprovar contagem",
   atender: "Atender (sem dono e as suas)",
@@ -174,7 +175,10 @@ export const SECOES: SecaoDef[] = [
       // "conciliar" (Conciliação PR5) = importar o extrato, conciliar, arquivar, desfazer e configurar a conciliação.
       // Ver o extrato e as pendências continua no "fluxoCaixa"; conciliar pede os dois (prisma/sql/2027-06-26_permissao_conciliar.sql
       // deu a ação a todo perfil que já tinha o fluxo de caixa)
-      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal", "perdas", "anteciparReembolso", "encargosBoleto"] },
+      // "emitirNfe" = NF-e de produto (PR2): emitir, cancelar e corrigir a nota de venda de produto. Separada de "fiscal"
+      // (que configura o emitente, as regras e a série). Perfil gravado antes não a tem (nenhum UPDATE em perfis): o
+      // dono liga em Configurações › Perfis de acesso; o administrador tem sempre; o Financeiro novo nasce com ela.
+      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal", "perdas", "anteciparReembolso", "encargosBoleto", "emitirNfe"] },
     ],
   },
   {
@@ -505,7 +509,7 @@ export const PRESETS: Record<string, Permissoes> = {
     ordens: ["visualizar"],
     orcamentos: ["visualizar", "criar", "editar", "aprovar"],
     contratos: ["visualizar", "criar", "editar", "excluir"],
-    financeiro: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal"],
+    financeiro: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal", "emitirNfe"],
     compras: ["visualizar", "gerenciar"],
     estoque: ["visualizar"],
     documentosEmpresa: ["visualizar", "criar", "editar", "excluir"],

@@ -558,6 +558,8 @@ model Empresa {
   /// NF-e de produto: naturezas de operação e regras fiscais (Configurações › NF-e de produto)
   naturezasOperacao       NaturezaOperacao[]
   regrasFiscaisProduto    RegraFiscalProduto[]
+  /// NF-e de produto (PR2): as séries e o próximo número de cada uma, por ambiente
+  nfeSeries               NfeSerie[]
   atividadePausas         AtividadePausa[]
   termoTemplates          TermoReferenciaTemplate[]
   qrcodes                 Qrcode[]
@@ -642,6 +644,10 @@ model Empresa {
   exportacoesDados       ExportacaoDados[]
   eventosEmpresa         EmpresaEvento[]
   reajustesTabela        TabelaPrecoReajuste[]
+  /// Compras e estoque (Frente F): cotação, pedido recorrente e o reajuste de preço em lote dos produtos
+  cotacoesCompra         CotacaoCompra[]
+  recorrenciasCompra     PedidoCompraRecorrencia[]
+  reajustesPrecoProduto  ProdutoReajustePreco[]
   conversaSetores        ConversaSetor[]
   conversaTransferencias ConversaTransferencia[]
 
@@ -686,6 +692,9 @@ model Empresa {
   osMarcadorVinculos      OsMarcadorVinculo[]
   orcamentoMarcadores     OrcamentoMarcadorVinculo[]
   classificacoesAtividade ClassificacaoAtividade[]
+  formulariosVinculos     FormularioVinculo[]
+  formulariosHistorico    FormularioHistorico[]
+  formulariosPreenchimentos FormularioPreenchimento[]
   @@map("empresas")
 }
 
@@ -1445,6 +1454,9 @@ model Usuario {
   conciliacoesDesfeitas   Conciliacao[]            @relation("ConciliacaoDesfeitaPor")
   conciliacaoPreferencias ConciliacaoPreferencia[] @relation("ConciliacaoPreferenciaPor")
   conciliacaoAutomacoesCriadas ConciliacaoAutomacao[] @relation("ConciliacaoAutomacaoCriadaPor")
+  formulariosHistorico      FormularioHistorico[]
+  formulariosPreenchidos    FormularioPreenchimento[] @relation("FormularioPreenchidoPor")
+  formulariosRespostas      FormularioResposta[]
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
   /// OS igual ao Field, parte 2: as atividades que este usuário arquivou
@@ -2182,6 +2194,7 @@ model Equipamento {
   alteracoesCadastro    EquipamentoAlteracao[]
   /// Retorno programado: as próximas manutenções combinadas que incluem este equipamento
   retornosProgramados   RetornoProgramadoEquipamento[]
+  formulariosPreenchimentos FormularioPreenchimento[]
 
   @@index([empresaId, ativo])
   @@index([unidadeId])
@@ -2445,6 +2458,11 @@ model Contrato {
   /// Anotações 01/12 (D): a ART deste contrato é o item de ART que aponta para ele (um jeito só)
   artItens ArtItem[]
 
+  /// Frente F (item 1): a tabela de preço deste contrato. Vale no orçamento e na OS do contrato no lugar da tabela do
+  /// cliente; vazia = a tabela do cliente (ou o catálogo). Regra em lib/precos/tabela-vigente.
+  tabelaPrecoId String?      @map("tabela_preco_id")
+  tabelaPreco   TabelaPreco? @relation("ContratoTabelaPreco", fields: [tabelaPrecoId], references: [id], onDelete: SetNull)
+
   @@unique([numero, empresaId])
   @@index([empresaId, status])
   @@index([empresaId, dataInicio])
@@ -2456,6 +2474,7 @@ model Contrato {
   @@index([categoriaId])
   @@index([centroCustoId])
   @@index([contaBancariaId])
+  @@index([tabelaPrecoId])
   @@map("contratos")
 }
 
@@ -2630,6 +2649,7 @@ model TipoEquipamentoCustom {
   atividadesModelo AtividadeChecklistModelo[]
 
   pmocCronogramas PmocCronograma[]
+  formulariosVinculos FormularioVinculo[]
 
   @@map("tipos_equipamento_custom")
 }
@@ -2775,6 +2795,13 @@ model Produto {
   /// "Produto usado" dos materiais lançados na OS que têm registro (lib/relatorio-os/produto-usado).
   fabricante         String?
   registro           String?
+  /// Frente F (item 6): VARIAÇÃO. A variação aponta para o produto principal; cada variação é um produto de verdade
+  /// (código, preço e saldo próprios). Vazio = produto simples (como sempre).
+  produtoPaiId       String?    @map("produto_pai_id")
+  /// No produto principal: os atributos e os valores possíveis, ex. [{"nome":"Capacidade","valores":["9.000","12.000"]}]
+  variacaoAtributos  Json?      @map("variacao_atributos")
+  /// Na variação: o valor de cada atributo, ex. {"Capacidade":"9.000"}
+  variacaoValores    Json?      @map("variacao_valores")
   ativo              Boolean    @default(true)
   criadoEm           DateTime   @default(now()) @map("criado_em")
 
@@ -2799,8 +2826,14 @@ model Produto {
   contagemItens      ContagemEstoqueItem[]
   /// NF-e de produto: regras fiscais só deste produto
   regrasFiscais      RegraFiscalProduto[]
+  /// Frente F (item 6): o produto principal e as variações dele
+  produtoPai         Produto?                  @relation("ProdutoVariacoes", fields: [produtoPaiId], references: [id], onDelete: SetNull)
+  variacoes          Produto[]                 @relation("ProdutoVariacoes")
+  /// Frente F (item 3): itens dos pedidos de compra recorrentes
+  recorrenciaCompraItens PedidoCompraRecorrenciaItem[]
 
   @@unique([empresaId, codigo])
+  @@index([produtoPaiId])
   @@index([categoriaProdutoId])
   @@index([tabelaExclusivaId])
   @@map("produtos")
@@ -2853,6 +2886,9 @@ model ContagemEstoque {
   /// "ABERTA" (contando) | "CONFERENCIA" (concluída, aguarda o gestor) | "APROVADA" | "CANCELADA"
   situacao           String    @default("ABERTA")
   observacao         String?
+  /// Frente F (item 5): "PLANILHA" = as quantidades vieram de uma planilha importada (vai direto para a conferência);
+  /// vazio = contagem pelo celular (como sempre)
+  origem             String?
   criadoPorId        String?   @map("criado_por_id")
   iniciadaEm         DateTime? @map("iniciada_em")
   concluidaEm        DateTime? @map("concluida_em")
@@ -3012,6 +3048,7 @@ model TipoOs {
 
   /// Retorno programado: o serviço combinado para a próxima manutenção
   retornosProgramados RetornoProgramado[]
+  formulariosVinculos FormularioVinculo[]
 
   @@map("tipos_os")
 }
@@ -3021,13 +3058,22 @@ model TipoOs {
 // ─────────────────────────────────────────────
 
 model FormularioTemplate {
-  id        String   @id @default(cuid())
-  empresaId String   @map("empresa_id")
-  nome      String
-  descricao String?
-  tipoOsId  String?  @map("tipo_os_id")
-  ativo     Boolean  @default(true)
-  criadoEm  DateTime @default(now()) @map("criado_em")
+  id           String                 @id @default(cuid())
+  empresaId    String                 @map("empresa_id")
+  nome         String
+  descricao    String?
+  tipoOsId     String?                @map("tipo_os_id")
+  ativo        Boolean                @default(true)
+  criadoEm     DateTime               @default(now()) @map("criado_em")
+  /// Modelo único (22/12): Público sai no relatório do cliente; Interno fica só na gestão
+  visibilidade VisibilidadeFormulario @default(PUBLICO)
+  /// "Formulário avaliado": cada resposta gera pontuação e o colaborador entra no ranking
+  avaliado     Boolean                @default(false)
+  /// Arquivado: some da lista e do preenchimento novo; as respostas antigas continuam
+  arquivadoEm  DateTime?              @map("arquivado_em")
+  atualizadoEm DateTime               @default(now()) @updatedAt @map("atualizado_em")
+  /// De onde veio quando copiado de uma estrutura antiga (ex.: "checklist_modelo:<id>"); nulo = criado no editor
+  origemLegado String?                @map("origem_legado")
 
   empresa              Empresa                         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   tipoOs               TipoOs?                         @relation(fields: [tipoOsId], references: [id])
@@ -3035,7 +3081,11 @@ model FormularioTemplate {
   respostas            AtividadeResposta[]
   formTypeMappings     FormTypeMapping[]
   respostasEquipamento RespostaFormularioEquipamento[]
+  vinculos             FormularioVinculo[]
+  historico            FormularioHistorico[]
+  preenchimentos       FormularioPreenchimento[]
 
+  @@unique([empresaId, origemLegado])
   @@map("formulario_templates")
 }
 
@@ -3044,10 +3094,39 @@ enum TipoCampo {
   TEXTO_LONGO
   NUMERO
   SIM_NAO
+  /// Múltipla seleção (marca várias)
   MULTIPLA_ESCOLHA
   DATA
+  /// Imagem (uma)
   FOTO
   ASSINATURA
+  // Modelo único (22/12): os tipos do Field que faltavam
+  SELECAO_UNICA
+  LISTA
+  HORA
+  MULTIPLAS_IMAGENS
+  TELEFONE
+  MOEDA
+  EMAIL
+  DOCUMENTO
+  // Modelo único (22/12): os tipos do checklist de equipamento
+  OK_ATENCAO_NA
+  MEDICAO
+}
+
+enum VisibilidadeFormulario {
+  PUBLICO
+  INTERNO
+}
+
+enum OperadorCondicaoFormulario {
+  IGUAL
+  DIFERENTE
+}
+
+enum AlvoVinculoFormulario {
+  TIPO_OS
+  TIPO_EQUIPAMENTO
 }
 
 model FormularioCampo {
@@ -3062,12 +3141,148 @@ model FormularioCampo {
   ativo        Boolean   @default(true)
   /// OS igual ao Field (parte 3): os pontos de cada opção da escolha ({ "Opção": n }); nulo = sem pontos
   pontos       Json?
+  /// Modelo único (22/12): texto de ajuda da pergunta
+  descricao    String?   @db.Text
+  /// Ajustes do tipo: { unidade, grandeza, min, max, pedirFoto, pedirObservacao } (medição, número, checklist)
+  config       Json?
+  /// De onde veio quando copiado (ex.: "checklist_tipo_item:<id>"); nulo = criado no editor
+  origemLegado String?   @map("origem_legado")
 
   formulario           FormularioTemplate              @relation(fields: [formularioId], references: [id], onDelete: Cascade)
   respostas            AtividadeResposta[]
   respostasEquipamento RespostaFormularioEquipamento[]
+  condicoes            FormularioCondicao[]            @relation("CondicaoDaPergunta")
+  condicoesOrigem      FormularioCondicao[]            @relation("CondicaoOrigem")
+  respostasUnicas      FormularioResposta[]
 
+  @@unique([formularioId, origemLegado])
   @@map("formulario_campos")
+}
+
+/// Modelo único (22/12): a pergunta só aparece quando outra pergunta tem (ou não tem) a resposta indicada.
+/// Várias condições na mesma pergunta valem juntas (todas precisam ser verdadeiras).
+model FormularioCondicao {
+  id            String                     @id @default(cuid())
+  campoId       String                     @map("campo_id")
+  campoOrigemId String                     @map("campo_origem_id")
+  operador      OperadorCondicaoFormulario @default(IGUAL)
+  valor         String
+  criadoEm      DateTime                   @default(now()) @map("criado_em")
+
+  campo       FormularioCampo @relation("CondicaoDaPergunta", fields: [campoId], references: [id], onDelete: Cascade)
+  campoOrigem FormularioCampo @relation("CondicaoOrigem", fields: [campoOrigemId], references: [id], onDelete: Cascade)
+
+  @@index([campoId])
+  @@map("formulario_condicoes")
+}
+
+/// Modelo único (22/12): quando o formulário aparece. Por tipo de OS (formulário da atividade) ou por tipo de
+/// equipamento com o tipo de OS (formulário de cada equipamento daquele tipo). Por ambiente vem depois, com o
+/// cadastro de ambientes.
+model FormularioVinculo {
+  id                  String                @id @default(cuid())
+  empresaId           String                @map("empresa_id")
+  formularioId        String                @map("formulario_id")
+  alvo                AlvoVinculoFormulario
+  tipoOsId            String?               @map("tipo_os_id")
+  tipoEquipamentoId   String?               @map("tipo_equipamento_id")
+  obrigatorioConcluir Boolean               @default(false) @map("obrigatorio_concluir")
+  obrigatorioImpedir  Boolean               @default(false) @map("obrigatorio_impedir")
+  criadoEm            DateTime              @default(now()) @map("criado_em")
+  atualizadoEm        DateTime              @default(now()) @updatedAt @map("atualizado_em")
+
+  empresa         Empresa                @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  formulario      FormularioTemplate     @relation(fields: [formularioId], references: [id], onDelete: Cascade)
+  tipoOs          TipoOs?                @relation(fields: [tipoOsId], references: [id], onDelete: Cascade)
+  tipoEquipamento TipoEquipamentoCustom? @relation(fields: [tipoEquipamentoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, alvo])
+  @@index([formularioId])
+  @@map("formulario_vinculos")
+}
+
+/// Modelo único (22/12): cada alteração do formulário, com antes e depois (aba Histórico).
+model FormularioHistorico {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  formularioId String   @map("formulario_id")
+  usuarioId    String?  @map("usuario_id")
+  /// O que mudou: "nome", "visibilidade", "pergunta_incluida", "vinculo_excluido"...
+  acao         String
+  descricao    String
+  antes        Json?
+  depois       Json?
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  formulario FormularioTemplate @relation(fields: [formularioId], references: [id], onDelete: Cascade)
+  usuario    Usuario?           @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([formularioId, criadoEm])
+  @@map("formulario_historico")
+}
+
+/// Modelo único (22/12): um formulário preenchido num contexto: a atividade (equipamentoId nulo), um equipamento
+/// na atividade, ou um veículo (checklist de veículo). É o "card" da aba Formulários da OS.
+model FormularioPreenchimento {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  formularioId    String    @map("formulario_id")
+  atividadeId     String?   @map("atividade_id")
+  equipamentoId   String?   @map("equipamento_id")
+  veiculoId       String?   @map("veiculo_id")
+  preenchidoPorId String?   @map("preenchido_por_id")
+  /// Pontuação somada quando o formulário é avaliado
+  pontuacao       Decimal?  @db.Decimal(10, 2)
+  concluidoEm     DateTime? @map("concluido_em")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @default(now()) @updatedAt @map("atualizado_em")
+  /// De onde veio quando copiado (ex.: "checklist_preenchido:<id>", "checklist_atividade:<atividade>:<equipamento>")
+  origemLegado    String?   @map("origem_legado")
+
+  empresa       Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  formulario    FormularioTemplate   @relation(fields: [formularioId], references: [id])
+  atividade     AtividadeOs?         @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
+  equipamento   Equipamento?         @relation(fields: [equipamentoId], references: [id], onDelete: Cascade)
+  veiculo       Veiculo?             @relation(fields: [veiculoId], references: [id], onDelete: Cascade)
+  preenchidoPor Usuario?             @relation("FormularioPreenchidoPor", fields: [preenchidoPorId], references: [id], onDelete: SetNull)
+  respostas     FormularioResposta[]
+
+  @@unique([empresaId, origemLegado])
+  @@index([empresaId, atividadeId])
+  @@index([formularioId])
+  @@index([veiculoId])
+  @@map("formulario_preenchimentos")
+}
+
+/// Modelo único (22/12): a resposta de uma pergunta num preenchimento.
+model FormularioResposta {
+  id              String    @id @default(cuid())
+  preenchimentoId String    @map("preenchimento_id")
+  campoId         String    @map("campo_id")
+  /// A resposta como texto (opção escolhida, texto, data ISO, hora, "OK"/"ATENCAO"/"NAO_SE_APLICA"...)
+  valor           String?   @db.Text
+  /// Número, moeda e medição
+  valorNumero     Decimal?  @map("valor_numero") @db.Decimal(14, 4)
+  /// Fotos, assinatura e documentos: [{ url, nome? }]
+  arquivos        Json?
+  observacao      String?   @db.Text
+  foraDaFaixa     Boolean   @default(false) @map("fora_da_faixa")
+  /// O texto da pergunta quando foi respondida (a pergunta pode mudar depois)
+  textoPergunta   String?   @map("texto_pergunta") @db.Text
+  respondidoPorId String?   @map("respondido_por_id")
+  respondidoEm    DateTime? @map("respondido_em")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @default(now()) @updatedAt @map("atualizado_em")
+  origemLegado    String?   @map("origem_legado")
+
+  preenchimento FormularioPreenchimento @relation(fields: [preenchimentoId], references: [id], onDelete: Cascade)
+  campo         FormularioCampo         @relation(fields: [campoId], references: [id])
+  respondidoPor Usuario?                @relation(fields: [respondidoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([preenchimentoId, campoId])
+  @@index([campoId])
+  @@map("formulario_respostas")
 }
 
 // ─────────────────────────────────────────────
@@ -3412,6 +3627,7 @@ model AtividadeOs {
   pendenciasOrcamento  OsPendenciaOrcamento[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados desta atividade com o que foi apagado (recuperável)
   equipamentosRemovidos OsEquipamentoRemovido[]
+  formulariosPreenchimentos FormularioPreenchimento[]
 
   @@index([ordemServicoId])
   @@index([tecnicoId])
@@ -5596,6 +5812,9 @@ model TransferenciaConta {
   atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
   excluidaEm     DateTime? @map("excluida_em")
   excluidaPorId  String?   @map("excluida_por_id")
+  /// Cobrança C7: o pagamento da fatura do cartão ("AAAA-MM", o mês do vencimento da fatura paga). Só na transferência
+  /// que entra num cartão de crédito pelo "Pagar fatura"; vazio = a fatura sai da data (a que fechou por último)
+  faturaMes      String?   @map("fatura_mes") @db.VarChar(7)
 
   empresa      Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   /// RESTRICT: conta com transferência não se exclui (inativa)
@@ -5764,6 +5983,11 @@ model CategoriaFinanceira {
   grupoId   String?  @map("grupo_id")
   /// Número do grupo ("3.01"), para ordenar e mostrar
   codigo    String?  @db.VarChar(20)
+  /// DRE configurável (Relatórios, item 3): a linha da DRE em que a categoria (ou o grupo inteiro) entra — RECEITA_BRUTA,
+  /// DEDUCOES, CUSTOS, DESPESAS_OPERACIONAIS, RECEITAS_FINANCEIRAS, DESPESAS_FINANCEIRAS, OUTRAS_RECEITAS, OUTRAS_DESPESAS
+  /// ou FORA (lib/financeiro/dre.ts). Vazio = automático: a categoria segue o grupo, e o grupo segue o código ("4.02" =
+  /// Custos). Cada empresa escolhe na DRE › Linhas da DRE.
+  linhaDre  String?  @map("linha_dre") @db.VarChar(30)
 
   empresa            Empresa                 @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   grupoPai           CategoriaFinanceira?    @relation("GrupoDaCategoria", fields: [grupoId], references: [id], onDelete: Restrict)
@@ -6133,6 +6357,10 @@ model EstoqueTransferencia {
   /// A OS e a atividade do "O que levar" de onde veio (sem FK: a OS apagada não apaga o registro)
   ordemServicoId String?  @map("ordem_servico_id")
   atividadeId    String?  @map("atividade_id")
+  /// Frente F (item 2): "MANUAL" = transferência lançada no Estoque › Veículos (positiva = almoxarifado → veículo,
+  /// negativa = veículo → almoxarifado); vazio = o "Carregado" do "O que levar" (como sempre)
+  origem         String?
+  observacao     String?
   criadoPorId    String?  @map("criado_por_id")
   criadoEm       DateTime @default(now()) @map("criado_em")
 
@@ -6225,6 +6453,9 @@ model Fornecedor {
   notasRecebidas    NotaRecebida[]
   deParas           DeParaProdutoFornecedor[]
   pedidosCompra     PedidoCompraInterno[]
+  /// Frente F (item 3)
+  cotacoesCompra     CotacaoCompra[]
+  recorrenciasCompra PedidoCompraRecorrencia[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
 
   @@unique([empresaId, documento])
@@ -6603,8 +6834,13 @@ model PedidoCompraInterno {
   notasCompra  NotaCompra[]
   eventos      PedidoCompraEvento[]
   vinculos     PedidoCompraVinculo[]
+  /// Frente F (item 3): as cotações deste pedido (uma por fornecedor) e o pedido recorrente que o gerou
+  cotacoes     CotacaoCompra[]
+  recorrenciaId String?                  @map("recorrencia_id")
+  recorrencia   PedidoCompraRecorrencia? @relation(fields: [recorrenciaId], references: [id], onDelete: SetNull)
 
   @@unique([numero, empresaId])
+  @@index([recorrenciaId])
   @@index([empresaId, status])
   @@index([ordemServicoId])
   @@index([fornecedorId])
@@ -6648,6 +6884,8 @@ model PedidoCompraItem {
   pedido   PedidoCompraInterno   @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
   produto  Produto?              @relation(fields: [produtoId], references: [id])
   vinculos PedidoCompraVinculo[]
+  /// Frente F (item 3): o preço de cada fornecedor cotado para este item
+  cotacaoPrecos CotacaoCompraPreco[]
 
   @@map("pedidos_compra_item")
 }
@@ -6687,6 +6925,146 @@ model PedidoCompraVinculo {
   @@index([pedidoId])
   @@index([empresaId])
   @@map("pedido_compra_vinculos")
+}
+
+// ─────────────────────────────────────────────
+// COMPRAS E ESTOQUE (Frente F) — cotação, pedido recorrente, reajuste de preço dos produtos
+// ─────────────────────────────────────────────
+
+/// Frente F (item 3): COTAÇÃO DE COMPRA. Uma por fornecedor consultado em um pedido de compra: o fornecedor responde pelo
+/// link (sem login, token) ou o comprador digita a resposta. Escolher a melhor cotação leva o fornecedor e os preços para
+/// o pedido; as outras ficam como histórico. Nada é apagado: descartar marca a situação.
+model CotacaoCompra {
+  id                String    @id @default(cuid())
+  empresaId         String    @map("empresa_id")
+  pedidoId          String    @map("pedido_id")
+  fornecedorId      String    @map("fornecedor_id")
+  /// Link da resposta do fornecedor (sem login)
+  tokenPublico      String    @unique @default(uuid()) @map("token_publico")
+  /// "AGUARDANDO" | "RESPONDIDA" | "ESCOLHIDA" | "DESCARTADA"
+  situacao          String    @default("AGUARDANDO")
+  prazoEntregaDias  Int?      @map("prazo_entrega_dias")
+  validadeEm        DateTime? @map("validade_em") @db.Date
+  frete             Decimal?  @db.Decimal(12, 2)
+  condicaoPagamento String?   @map("condicao_pagamento")
+  observacao        String?   @db.Text
+  enviadaEm         DateTime? @map("enviada_em")
+  respondidaEm      DateTime? @map("respondida_em")
+  /// Quem digitou a resposta (vazio = o próprio fornecedor, pelo link)
+  respondidaPorId   String?   @map("respondida_por_id")
+  escolhidaEm       DateTime? @map("escolhida_em")
+  escolhidaPorId    String?   @map("escolhida_por_id")
+  criadoPorId       String?   @map("criado_por_id")
+  criadoEm          DateTime  @default(now()) @map("criado_em")
+  atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
+
+  empresa    Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  pedido     PedidoCompraInterno  @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor           @relation(fields: [fornecedorId], references: [id], onDelete: Cascade)
+  precos     CotacaoCompraPreco[]
+
+  @@unique([pedidoId, fornecedorId])
+  @@index([empresaId, situacao])
+  @@index([fornecedorId])
+  @@map("cotacoes_compra")
+}
+
+/// O preço de um item do pedido numa cotação. `valor_unitario` vazio = ainda não respondido; `disponivel` falso = o
+/// fornecedor não tem o item.
+model CotacaoCompraPreco {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  cotacaoId     String   @map("cotacao_id")
+  pedidoItemId  String   @map("pedido_item_id")
+  valorUnitario Decimal? @map("valor_unitario") @db.Decimal(14, 4)
+  disponivel    Boolean  @default(true)
+  observacao    String?
+  criadoEm      DateTime @default(now()) @map("criado_em")
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+
+  cotacao    CotacaoCompra    @relation(fields: [cotacaoId], references: [id], onDelete: Cascade)
+  pedidoItem PedidoCompraItem @relation(fields: [pedidoItemId], references: [id], onDelete: Cascade)
+
+  @@unique([cotacaoId, pedidoItemId])
+  @@index([pedidoItemId])
+  @@map("cotacao_compra_precos")
+}
+
+/// Frente F (item 3): PEDIDO DE COMPRA RECORRENTE. A regra gera um pedido de compra "Solicitado" com os itens dela a
+/// cada período (o cron do dia), a partir de `proxima_em`. Pausar = `ativo` falso; nada é apagado. O pedido gerado
+/// aponta para a regra (pedidos_compra_interno.recorrencia_id).
+model PedidoCompraRecorrencia {
+  id             String    @id @default(cuid())
+  empresaId      String    @map("empresa_id")
+  nome           String
+  fornecedorId   String?   @map("fornecedor_id")
+  /// O solicitante dos pedidos gerados (sem FK, como os ids de usuário das contagens)
+  solicitanteId  String    @map("solicitante_id")
+  compradorId    String?   @map("comprador_id")
+  motivo         String?
+  observacao     String?   @db.Text
+  /// "SEMANAL" | "QUINZENAL" | "MENSAL"; `intervalo` = a cada quantos períodos (1 = todo período)
+  frequencia     String    @default("MENSAL")
+  intervalo      Int       @default(1)
+  /// A próxima data em que gera (o cron gera no dia e avança)
+  proximaEm      DateTime  @map("proxima_em") @db.Date
+  /// Até quando gera (inclusiva); vazio = sem fim
+  fimEm          DateTime? @map("fim_em") @db.Date
+  ativo          Boolean   @default(true)
+  ultimaGeradaEm DateTime? @map("ultima_gerada_em")
+  criadoPorId    String?   @map("criado_por_id")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+
+  empresa    Empresa                       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor?                   @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
+  itens      PedidoCompraRecorrenciaItem[]
+  pedidos    PedidoCompraInterno[]
+
+  @@index([empresaId, ativo, proximaEm])
+  @@index([fornecedorId])
+  @@map("pedidos_compra_recorrencia")
+}
+
+model PedidoCompraRecorrenciaItem {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  recorrenciaId String   @map("recorrencia_id")
+  produtoId     String?  @map("produto_id")
+  descricao     String
+  quantidade    Decimal  @default(1) @db.Decimal(10, 2)
+  unidade       String   @default("un")
+  valorEstimado Decimal? @map("valor_estimado") @db.Decimal(12, 2)
+  ordem         Int      @default(0)
+
+  recorrencia PedidoCompraRecorrencia @relation(fields: [recorrenciaId], references: [id], onDelete: Cascade)
+  produto     Produto?                @relation(fields: [produtoId], references: [id], onDelete: SetNull)
+
+  @@index([recorrenciaId])
+  @@index([produtoId])
+  @@map("pedidos_compra_recorrencia_itens")
+}
+
+/// Frente F (item 4): o PREÇO DE VENDA ATUALIZADO EM LOTE na lista de produtos: o lote (o antes e o depois de cada
+/// produto) para "Desfazer", como o reajuste da tabela de preço.
+model ProdutoReajustePreco {
+  id            String    @id @default(cuid())
+  empresaId     String    @map("empresa_id")
+  usuarioId     String?   @map("usuario_id")
+  /// "PERCENTUAL" | "VALOR" (soma ao preço) | "DEFINIR" (o mesmo preço para todos)
+  tipo          String
+  valor         Decimal   @db.Decimal(12, 4)
+  motivo        String?
+  /// [{ produtoId, antes, depois }]
+  itens         Json
+  criadoEm      DateTime  @default(now()) @map("criado_em")
+  desfeitoEm    DateTime? @map("desfeito_em")
+  desfeitoPorId String?   @map("desfeito_por_id")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, criadoEm])
+  @@map("produto_reajustes_preco")
 }
 
 // ─────────────────────────────────────────────
@@ -6744,6 +7122,16 @@ model TabelaPreco {
   descricao        String?
   tipo             TipoTabelaPreco @default(PERSONALIZADA)
   precosBloqueados Boolean         @default(false) @map("precos_bloqueados")
+  /// Frente F (item 1): REGRA AUTOMÁTICA. Percentual sobre o preço do catálogo para todo item SEM linha própria nesta
+  /// tabela (−20 = 20% de desconto; 10 = 10% acima). Nula = sem regra (só as linhas valem, como sempre).
+  regraPercentual  Decimal?        @map("regra_percentual") @db.Decimal(6, 2)
+  /// Onde a regra vale: "TODOS" (ou vazio) | "SERVICOS" | "PRODUTOS"
+  regraAplicaEm    String?         @map("regra_aplica_em")
+  /// Vigência (datas inclusivas, opcionais). Fora dela a tabela não vale: o cliente fica com o catálogo.
+  vigenciaInicio   DateTime?       @map("vigencia_inicio") @db.Date
+  vigenciaFim      DateTime?       @map("vigencia_fim") @db.Date
+  /// Rascunho: em montagem, não vale para ninguém até publicar
+  rascunho         Boolean         @default(false)
   ativo            Boolean         @default(true)
   criadoEm         DateTime        @default(now()) @map("criado_em")
   atualizadoEm     DateTime        @updatedAt @map("atualizado_em")
@@ -6755,6 +7143,8 @@ model TabelaPreco {
   /// ANOTAÇÕES 03/12: os serviços e produtos "Disponível para: só esta tabela"
   servicosExclusivos Servico[] @relation("ServicoTabelaExclusiva")
   produtosExclusivos Produto[] @relation("ProdutoTabelaExclusiva")
+  /// Frente F (item 1): os contratos que usam esta tabela
+  contratos          Contrato[] @relation("ContratoTabelaPreco")
 
   @@map("tabelas_preco")
 }
@@ -6814,6 +7204,8 @@ model RelatorioOs {
   atividade    AtividadeOs? @relation(fields: [atividadeId], references: [id])
   contrato     Contrato?    @relation(fields: [contratoId], references: [id])
   medicao      Medicao?     @relation(fields: [medicaoId], references: [id])
+  /// Relatório único (e): o PDF do relatório da OS guardado (um por relatório; relatorio_os_pdfs)
+  pdfGuardado  RelatorioOsPdf?
 
   @@unique([numero, empresaId])
   @@map("relatorios_os")
@@ -7157,6 +7549,7 @@ model Veiculo {
   colaboradoresPadrao Tecnico[]             @relation("VeiculoPadraoColaborador")
   atividadesOs        AtividadeOs[]
   pedidosFotos        VeiculoPedidoFotos[]  @relation("VeiculoPedidoFotosVeiculo")
+  formulariosPreenchimentos FormularioPreenchimento[]
 
   @@unique([placa, empresaId])
   @@index([empresaId, status])
@@ -10934,6 +11327,27 @@ model RelatorioPdf {
   @@map("relatorio_pdfs")
 }
 
+/// Relatório único (e): o PDF do relatório da OS (todas as atividades concluídas, uma seção cada) guardado no
+/// armazenamento. Uma linha por relatório da OS; a mesma ideia de relatorio_pdfs (versão = sha256 do conteúdo).
+model RelatorioOsPdf {
+  id           String   @id @default(cuid())
+  /// A empresa da OS (a chave do arquivo começa por ela; toda leitura confere)
+  empresaId    String   @map("empresa_id")
+  relatorioId  String   @unique @map("relatorio_id")
+  chaveArquivo String   @map("chave_arquivo")
+  /// sha256 do conteúdo que entrou no PDF (todas as atividades, fotos, aceite) e da versão do gerador
+  versao       String
+  tamanho      Int
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  relatorio RelatorioOs @relation(fields: [relatorioId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@index([chaveArquivo])
+  @@map("relatorio_os_pdfs")
+}
+
 /// R5 (teste de campo 05/12): a pendência "ORÇAMENTO A FAZER" de uma OS. UMA por OS (`ordemServicoId` único).
 /// Nasce quando a OS conclui com um tipo de atividade que pede orçamento (TipoOs.pedirOrcamento) ou quando o técnico
 /// marca "Precisa de orçamento" (AtividadeOs.precisaOrcamento). Não trava a OS nem o faturamento.
@@ -11345,4 +11759,29 @@ model RegraFiscalProduto {
   @@index([naturezaId])
   @@index([produtoId])
   @@map("regras_fiscais_produto")
+}
+
+/// NF-e de produto (PR2): a SÉRIE da nota e o próximo número dela. A numeração é por empresa, por ambiente e por
+/// série: o número de teste (HOMOLOGACAO) nunca gasta o de produção. Nesta fase só HOMOLOGACAO existe (o servidor
+/// recusa outro ambiente). O número sai de reservarNumeroNfe (lib/nfe/numeracao-nfe-server), numa conta atômica.
+model NfeSerie {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  /// HOMOLOGACAO | PRODUCAO (só HOMOLOGACAO por enquanto)
+  ambiente      String   @default("HOMOLOGACAO")
+  /// "Série 1": gravado pelo servidor junto com a série (a lista, o menu e a busca dos cadastros leem "nome")
+  nome          String
+  /// 0 a 889 (890 a 999 são da SEFAZ: nota avulsa e contingência)
+  serie         Int
+  proximoNumero Int      @default(1) @map("proximo_numero")
+  /// A série que a emissão usa quando ninguém escolhe outra (uma por empresa e ambiente)
+  padrao        Boolean  @default(false)
+  ativo         Boolean  @default(true)
+  criadoEm      DateTime @default(now()) @map("criado_em")
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, ambiente, serie])
+  @@map("nfe_series")
 }

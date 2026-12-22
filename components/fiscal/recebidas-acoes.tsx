@@ -1,0 +1,183 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Download, ExternalLink, FilePlus2, Link2, Loader2, Search, Unlink } from "lucide-react";
+import { Modal } from "@/components/ui/modal";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { confirmar, toast } from "@/components/ui/avisos";
+import { cn, formatarData, formatarMoeda } from "@/lib/utils";
+import { serieNumero } from "@/lib/notas-recebidas/regras";
+import type { ContaParecida } from "@/lib/notas-recebidas/lancar-server";
+import type { NotaRecebidaLinha } from "@/lib/notas-recebidas/servidor";
+
+const hrefConta = (id: string) => `/financeiro/contas-pagar/${id}`;
+const nomeNota = (n: NotaRecebidaLinha) => `NFS-e ${serieNumero(n.serie, n.numero)}`;
+
+async function enviar(url: string, init: RequestInit): Promise<{ ok: boolean; dados: Record<string, unknown> }> {
+  try {
+    const r = await fetch(url, init);
+    return { ok: r.ok, dados: await r.json().catch(() => ({})) };
+  } catch {
+    return { ok: false, dados: { erro: "Sem conexão. Tente novamente." } };
+  }
+}
+
+/**
+ * O menu ⋮ da nota recebida. "A informar": Gerar conta a pagar e Vincular a uma conta (quem lança no financeiro).
+ * Com conta: Abrir conta a pagar; a vinculada também Desfazer vínculo. Sempre: Baixar XML e Baixar PDF.
+ */
+export function AcoesRecebida({ n, podeLancar }: { n: NotaRecebidaLinha; podeLancar: boolean }) {
+  const router = useRouter();
+  const [ocupado, setOcupado] = useState(false);
+  const [vinculando, setVinculando] = useState(false);
+  const semConta = !n.conta;
+
+  async function gerar() {
+    if (n.parecidas.length) {
+      const c = n.parecidas[0];
+      const ok = await confirmar({
+        titulo: "Gerar conta a pagar",
+        mensagem: `A conta ${c.numero} tem o mesmo fornecedor e o mesmo valor. Gerar outra conta para esta nota mesmo assim?`,
+        confirmarTexto: "Gerar outra conta",
+      });
+      if (!ok) return;
+    }
+    setOcupado(true);
+    const { ok, dados } = await enviar(`/api/fiscal/recebidas/${n.id}/gerar`, { method: "POST" });
+    setOcupado(false);
+    if (!ok) { toast(String(dados.erro ?? "Não foi possível gerar a conta."), "erro"); router.refresh(); return; }
+    toast(`Conta ${dados.numero} gerada${dados.fornecedorCriado ? " e fornecedor cadastrado" : ""}.`);
+    router.refresh();
+  }
+
+  async function desfazer() {
+    const ok = await confirmar({
+      titulo: "Desfazer vínculo",
+      mensagem: `A ${nomeNota(n)} volta para "A informar". A conta ${n.conta?.numero ?? ""} continua como está.`,
+      confirmarTexto: "Desfazer vínculo",
+    });
+    if (!ok) return;
+    setOcupado(true);
+    const { ok: certo, dados } = await enviar(`/api/fiscal/recebidas/${n.id}/vincular`, { method: "DELETE" });
+    setOcupado(false);
+    if (!certo) { toast(String(dados.erro ?? "Não foi possível desfazer o vínculo."), "erro"); return; }
+    toast("Vínculo desfeito.");
+    router.refresh();
+  }
+
+  return (
+    <>
+      <MenuAcoes ocupado={ocupado}>
+        {(fechar) => (
+          <>
+            {podeLancar && semConta && (
+              <>
+                <ItemMenu icone={FilePlus2} id="gerar" desabilitado={n.cancelada} motivo="A nota foi cancelada pelo fornecedor."
+                  onClick={() => { fechar(); void gerar(); }} dados={{ "data-gerar-conta": true }}>Gerar conta a pagar</ItemMenu>
+                <ItemMenu icone={Link2} id="vincular" onClick={() => { fechar(); setVinculando(true); }} dados={{ "data-vincular-conta": true }}>Vincular a uma conta</ItemMenu>
+              </>
+            )}
+            {n.conta && <ItemMenu icone={ExternalLink} id="abrir-conta" href={hrefConta(n.conta.id)} dados={{ "data-abrir-conta": true }}>Abrir conta a pagar</ItemMenu>}
+            {podeLancar && n.situacao === "VINCULADA" && n.conta && (
+              <ItemMenu icone={Unlink} id="desfazer" onClick={() => { fechar(); void desfazer(); }} dados={{ "data-desfazer-vinculo": true }}>Desfazer vínculo</ItemMenu>
+            )}
+            <ItemMenu icone={Download} href={`/api/fiscal/recebidas/${n.id}/arquivo?tipo=xml`} download desabilitado={!n.temXml} motivo="O XML desta nota não está guardado." id="xml">Baixar XML</ItemMenu>
+            <ItemMenu icone={Download} href={`/api/fiscal/recebidas/${n.id}/arquivo?tipo=pdf`} novaAba desabilitado={!n.temPdf} motivo="O PDF desta nota não está disponível." id="pdf">Baixar PDF</ItemMenu>
+          </>
+        )}
+      </MenuAcoes>
+      {vinculando && <VincularConta nota={n} onFechar={() => setVinculando(false)} />}
+    </>
+  );
+}
+
+type ContaOpcao = ContaParecida & { parecida: boolean };
+
+/** O Vincular: as contas parecidas e as do fornecedor primeiro; a busca acha qualquer outra (número, descrição ou fornecedor) */
+export function VincularConta({ nota, onFechar }: { nota: NotaRecebidaLinha; onFechar: () => void }) {
+  const router = useRouter();
+  const [q, setQ] = useState("");
+  const [contas, setContas] = useState<ContaOpcao[] | null>(null);
+  const [erro, setErro] = useState("");
+  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    let vivo = true;
+    const t = setTimeout(async () => {
+      const { ok, dados } = await enviar(`/api/fiscal/recebidas/${nota.id}/contas?q=${encodeURIComponent(q.trim())}`, { method: "GET" });
+      if (!vivo) return;
+      if (!ok) { setErro(String(dados.erro ?? "Não foi possível carregar as contas.")); setContas([]); return; }
+      setErro("");
+      const lista = (dados.contas as ContaOpcao[]) ?? [];
+      setContas(lista);
+      setEscolhida((atual) => (atual && lista.some((c) => c.id === atual) ? atual : lista.find((c) => c.parecida)?.id ?? null));
+    }, q ? 300 : 0);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [nota.id, q]);
+
+  async function vincular() {
+    if (!escolhida) return;
+    setSalvando(true);
+    const { ok, dados } = await enviar(`/api/fiscal/recebidas/${nota.id}/vincular`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contaPagarId: escolhida }),
+    });
+    setSalvando(false);
+    if (!ok) { setErro(String(dados.erro ?? "Não foi possível vincular.")); return; }
+    toast(`Nota vinculada à conta ${dados.numero}.`);
+    onFechar();
+    router.refresh();
+  }
+
+  return (
+    <Modal aberto onFechar={onFechar} titulo="Vincular a uma conta a pagar" tamanho="lg">
+      <div className="space-y-3" data-vincular>
+        <p className="text-sm text-ink-muted">
+          {nomeNota(nota)} · {nota.emitenteNome} · {formatarMoeda(nota.valorLiquido ?? nota.valor)}
+        </p>
+        <label className="relative block">
+          <span className="sr-only">Pesquisar conta a pagar</span>
+          <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Número, descrição ou fornecedor"
+            className="input-base w-full pl-9" data-busca-conta autoFocus />
+        </label>
+        {contas === null ? (
+          <p className="flex items-center gap-2 text-sm text-ink-muted py-6 justify-center"><Loader2 className="w-4 h-4 animate-spin" aria-hidden />Carregando contas</p>
+        ) : contas.length === 0 ? (
+          <p className="text-sm text-ink-muted py-6 text-center" data-sem-contas>
+            {q ? "Nenhuma conta encontrada." : "Nenhuma conta deste fornecedor. Pesquise pelo número ou pela descrição."}
+          </p>
+        ) : (
+          <ul className="divide-y divide-surface-border border border-surface-border rounded-lg max-h-80 overflow-y-auto" role="radiogroup" aria-label="Contas a pagar">
+            {contas.map((c) => (
+              <li key={c.id}>
+                <label className={cn("flex items-start gap-3 px-3 py-2.5 cursor-pointer hover:bg-surface-alt", escolhida === c.id && "bg-primary-50")} data-conta-opcao={c.id}>
+                  <input type="radio" name="conta-vincular" className="mt-1" checked={escolhida === c.id} onChange={() => setEscolhida(c.id)} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2">
+                      <span className="font-medium text-ink">{c.numero}</span>
+                      <span className="text-sm text-ink truncate">{c.descricao}</span>
+                      {c.parecida && <span className="text-[11px] font-medium text-acento" data-parecida>Mesmo fornecedor e valor</span>}
+                    </span>
+                    <span className="block text-xs text-ink-muted truncate">
+                      {c.fornecedor} · {c.vencimento ? `vence ${formatarData(`${c.vencimento}T12:00:00Z`)}` : "sem vencimento"}{c.status === "PAGO_TOTAL" ? " · paga" : ""}
+                    </span>
+                  </span>
+                  <span className="text-sm font-semibold tabular-nums text-ink shrink-0">{formatarMoeda(c.valor)}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+        {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className="btn-secondary" onClick={onFechar}>Cancelar</button>
+          <button type="button" className="btn-primary" disabled={!escolhida || salvando} onClick={vincular} data-confirmar-vinculo>
+            {salvando && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />}Vincular
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

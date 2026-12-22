@@ -420,8 +420,24 @@ function whereDespesas(empresaId: string, f: FiltrosDespesas): Prisma.DespesaCam
   return {
     empresaId, ...(f.osId && { ordemServicoId: f.osId }),
     ...(f.tecnicoId && { tecnicoId: f.tecnicoId }), ...(f.categoria && { categoria: f.categoria }), ...(periodo && { data: periodo }),
-    ...(osBusca && { ordemServico: { OR: [{ numero: { contains: osBusca, mode: "insensitive" as const } }, { chamadoNumero: { contains: osBusca, mode: "insensitive" as const } }] } }),
+    ...(osBusca && { OR: buscaDespesas(osBusca) }),
   };
+}
+
+/**
+ * A busca da lista: o número da OS (ou do chamado), o colaborador, a descrição ou a categoria (pelo nome que a tela
+ * mostra: "Pedágio" acha PEDAGIO). Antes só o número da OS: "Rafael" ou "Pedágio" voltavam vazios.
+ */
+function buscaDespesas(termo: string): Prisma.DespesaCampoWhereInput[] {
+  const contem = { contains: termo, mode: "insensitive" as const };
+  const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const categorias = Object.entries(NOME_CATEGORIA).filter(([, nome]) => semAcento(nome).includes(semAcento(termo))).map(([id]) => id);
+  return [
+    { ordemServico: { OR: [{ numero: contem }, { chamadoNumero: contem }] } },
+    { tecnico: { nome: contem } },
+    { descricao: contem },
+    ...(categorias.length ? [{ categoria: { in: categorias } }] : []),
+  ];
 }
 const comStatus = (w: Prisma.DespesaCampoWhereInput, s?: StatusDespesa | "TODAS"): Prisma.DespesaCampoWhereInput =>
   s && s !== "TODAS" ? { ...w, status: s } : w;

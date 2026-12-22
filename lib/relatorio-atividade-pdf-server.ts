@@ -19,10 +19,14 @@ import { prisma } from "@/lib/prisma";
 import { armazenamento } from "@/lib/arquivos/armazenamento";
 import { chaveDaEmpresa } from "@/lib/arquivos/chave";
 import { apagarNuncaReferenciado, enderecoAssinado, guardar, LIMITE_REPASSAR_BYTES, type Guardado } from "@/lib/arquivos/servidor";
-import { gerarRelatorioAtividadePdf, MAX_BYTES_FOTOS, MAX_FOTOS_PDF, nomeArquivoRelatorio, type DadosRelatorioAtividadePdf } from "@/lib/relatorio-atividade-pdf";
+import { gerarRelatorioAtividadePdf, MAX_BYTES_FOTOS, MAX_FOTOS_PDF, nomeArquivoRelatorio, type DadosRelatorioAtividadePdf, type OpcoesPdfAtividade } from "@/lib/relatorio-atividade-pdf";
 import type { FotoRelatorio } from "@/lib/relatorio-os/dados";
 import { linkRelatorioAtividade } from "@/lib/relatorio-atividade-link";
 import type { carregarAtividade } from "@/lib/relatorio-server";
+import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
+import { quemAtendeu } from "@/lib/relatorio-os/quem-atendeu";
+import { fotoDaEquipeParaPdf, fotosDePerfilParaPdf } from "@/lib/relatorio-os/quem-atendeu-server";
+import { rotuloEquipe } from "@/lib/atividade-equipe";
 
 /**
  * Muda quando o desenho do PDF muda: os PDFs guardados com a versão anterior são gerados de novo.
@@ -59,6 +63,28 @@ export function entradaDoPdf(d: DadosAtividade, geradoEm: Date = new Date(), /**
     conteudo: d.conteudo,
     verificacao: { codigo: d.verificacao.codigo, url: urlBase ? `${urlBase.replace(/\/$/, "")}${linkRelatorioAtividade(a)}` : null },
   };
+}
+
+/**
+ * A entrada do PDF de uma atividade já carregada (pelo token dela): o "Executado por" (versão do cliente; vazio quando a
+ * empresa desligou) e o "Quem atendeu" (com a foto de perfil e a da equipe), que entram também na versão. `montar`
+ * refaz a entrada com a carga completa (com as fotos), lida só quando o PDF precisa ser gerado. Relatório único (e): a
+ * rota da atividade e o PDF da OS usam a mesma montagem.
+ */
+export async function montagemDaAtividade(dados: DadosAtividade, agora: Date, urlBase: string | null) {
+  const { empresaId: emp, id: ativId, tecnicoId, equipe } = dados.atividade;
+  const executores = await executadoPorDaAtividade(ativId, emp);
+  const executadoPor = await executadoPorConforme(emp, async () => executores);
+  const comFoto = dados.conteudo.fotoQuemAtendeu;
+  const quem = {
+    pessoas: quemAtendeu(executores, tecnicoId),
+    fotos: comFoto ? await fotosDePerfilParaPdf(emp, executores.filter((e) => e.foto).map((e) => e.tecnicoId)) : {},
+    equipe: equipe?.nome ? rotuloEquipe(equipe.nome) : null,
+    // 17/12: a foto da equipe ao lado do nome dela (entra na versão: trocar a foto gera um PDF novo)
+    fotoEquipe: comFoto && equipe ? await fotoDaEquipeParaPdf(emp, equipe.id) : null,
+  };
+  const montar = (d: DadosAtividade): DadosRelatorioAtividadePdf => ({ ...entradaDoPdf(d, agora, urlBase), executadoPor, quemAtendeu: quem });
+  return { semFotos: montar(dados), montar, capas: await assinaturaDasCapas(emp, dados.equipamentos) };
 }
 
 /**
@@ -140,52 +166,68 @@ async function entregarGuardado(empresaId: string, l: LinhaPdf, nomeArquivo: str
   return bytes ? { tipo: "bytes", bytes, nomeArquivo } : null;
 }
 
-/** Aponta a linha da atividade para o arquivo novo. false = outro pedido trocou antes (ou o banco falhou) */
-async function registrar(empresaId: string, atividadeId: string, atual: LinhaPdf | null, g: Guardado, versao: string): Promise<boolean> {
+/**
+ * Relatório único (e): de quem é o PDF guardado. "atividade": o de antes (relatorio_pdfs, uma linha por atividade);
+ * "os": o do relatório da OS (relatorio_os_pdfs, uma linha por relatório), o PDF único
+ */
+export type AlvoPdf = { tipo: "atividade"; id: string } | { tipo: "os"; id: string };
+
+/** O que gera o PDF desta versão (só chamado quando o guardado não serve): os bytes, com o teto de fotos pedido */
+export type GeracaoPdf = { versao: string; gerar: (op: OpcoesPdfAtividade) => Promise<Uint8Array> };
+
+/** Aponta a linha do alvo para o arquivo novo. false = outro pedido trocou antes (ou o banco falhou) */
+async function registrar(empresaId: string, alvo: AlvoPdf, atual: LinhaPdf | null, g: Guardado, versao: string): Promise<boolean> {
   try {
     if (atual) {
-      const r = await prisma.relatorioPdf.updateMany({
-        where: { id: atual.id, empresaId, chaveArquivo: atual.chaveArquivo },
-        data: { chaveArquivo: g.chave, versao, tamanho: g.tamanho },
-      });
+      const where = { id: atual.id, empresaId, chaveArquivo: atual.chaveArquivo };
+      const data = { chaveArquivo: g.chave, versao, tamanho: g.tamanho };
+      const r = alvo.tipo === "os" ? await prisma.relatorioOsPdf.updateMany({ where, data }) : await prisma.relatorioPdf.updateMany({ where, data });
       return r.count === 1;
     }
-    await prisma.relatorioPdf.create({ data: { empresaId, atividadeId, chaveArquivo: g.chave, versao, tamanho: g.tamanho } });
+    if (alvo.tipo === "os") await prisma.relatorioOsPdf.create({ data: { empresaId, relatorioId: alvo.id, chaveArquivo: g.chave, versao, tamanho: g.tamanho } });
+    else await prisma.relatorioPdf.create({ data: { empresaId, atividadeId: alvo.id, chaveArquivo: g.chave, versao, tamanho: g.tamanho } });
     return true;
   } catch {
     return false;
   }
 }
 
-const linhaDa = (empresaId: string, atividadeId: string): Promise<LinhaPdf | null> =>
-  prisma.relatorioPdf.findFirst({ where: { atividadeId, empresaId }, select: { id: true, chaveArquivo: true, versao: true, tamanho: true } }).catch(() => null);
+const SELECT_LINHA = { id: true, chaveArquivo: true, versao: true, tamanho: true } as const;
 
 /**
- * O PDF do relatório da atividade, pronto para entregar. `empresaId`: a da atividade que o token abriu (a rota já
- * conferiu o token). Nunca lança por causa do armazenamento: qualquer falha cai na entrega direta.
+ * A linha guardada do alvo. null = ainda não tem. undefined = a tabela não responde (relatorio_os_pdfs antes do SQL
+ * rodar): o PDF da OS sai gerado na hora, sem guardar nada
  */
-export async function pdfDaAtividade(empresaId: string, atividadeId: string, p: PedidoPdf, nomeArquivo: string): Promise<EntregaPdf> {
+async function linhaDa(empresaId: string, alvo: AlvoPdf): Promise<LinhaPdf | null | undefined> {
+  if (alvo.tipo === "os") return prisma.relatorioOsPdf.findFirst({ where: { relatorioId: alvo.id, empresaId }, select: SELECT_LINHA }).catch(() => undefined);
+  return prisma.relatorioPdf.findFirst({ where: { atividadeId: alvo.id, empresaId }, select: SELECT_LINHA }).catch(() => null);
+}
+
+/**
+ * O PDF do alvo, pronto para entregar. `empresaId`: a da atividade ou da OS que o token abriu (a rota já conferiu o
+ * token). Nunca lança por causa do armazenamento: qualquer falha cai na entrega direta.
+ */
+export async function pdfGuardado(empresaId: string, alvo: AlvoPdf, p: GeracaoPdf, nomeArquivo: string): Promise<EntregaPdf> {
   const reduzidas = new Map<FotoRelatorio, Uint8Array | null>();
-  const direto = async (): Promise<EntregaPdf> =>
-    ({ tipo: "bytes", bytes: (await gerarRelatorioAtividadePdf(await p.entrada(), { maxBytesFotos: MAX_BYTES_FOTOS, reduzidas })).bytes, nomeArquivo });
+  const direto = async (): Promise<EntregaPdf> => ({ tipo: "bytes", bytes: await p.gerar({ maxBytesFotos: MAX_BYTES_FOTOS, reduzidas }), nomeArquivo });
   if (!(await armazenamento())) return direto();
 
   const { versao } = p;
-  const atual = await linhaDa(empresaId, atividadeId);
+  const atual = await linhaDa(empresaId, alvo);
+  if (atual === undefined) return direto();
   if (atual?.versao === versao) {
     const pronto = await entregarGuardado(empresaId, atual, nomeArquivo);
     if (pronto) return pronto;
   }
 
   // Só aqui as fotos são lidas (o PDF desta versão ainda não existe)
-  const x = await p.entrada();
-  const gerado = await gerarRelatorioAtividadePdf(x, { maxFotos: MAX_FOTOS_PDF, reduzidas });
+  const bytes = await p.gerar({ maxFotos: MAX_FOTOS_PDF, reduzidas });
   // O que acabou de ser gerado já está na memória: vai dela (bytes ou fluxo), sem ler de volta do armazenamento
-  const daMemoria = entregaDeBytes(gerado.bytes, nomeArquivo);
-  const g = await guardar(empresaId, "relatorio-pdf", gerado.bytes, "application/pdf");
+  const daMemoria = entregaDeBytes(bytes, nomeArquivo);
+  const g = await guardar(empresaId, "relatorio-pdf", bytes, "application/pdf");
   if (!g.ok) return daMemoria;
 
-  if (!(await registrar(empresaId, atividadeId, atual, g, versao))) {
+  if (!(await registrar(empresaId, alvo, atual, g, versao))) {
     // Outro pedido trocou antes: o que gravamos nunca foi referenciado (apaga); o conteúdo é o mesmo, vai o da memória
     await apagarNuncaReferenciado(g.chave);
     return daMemoria;
@@ -194,23 +236,45 @@ export async function pdfDaAtividade(empresaId: string, atividadeId: string, p: 
   return daMemoria;
 }
 
+/** O PDF do alvo já está guardado na versão atual? Armazenamento desligado ou tabela sem resposta: false */
+export async function pdfDoAlvoJaGuardado(empresaId: string, alvo: AlvoPdf, versao: string): Promise<boolean> {
+  if (!(await armazenamento())) return false;
+  const atual = await linhaDa(empresaId, alvo);
+  return atual?.versao === versao;
+}
+
+/** PREPARA o PDF do alvo (gera e guarda quando falta), sem entregar. Armazenamento desligado: nada a preparar */
+export async function prepararPdfDoAlvo(empresaId: string, alvo: AlvoPdf, p: GeracaoPdf, nomeArquivo: string): Promise<void> {
+  if (await pdfDoAlvoJaGuardado(empresaId, alvo, p.versao)) return;
+  if (!(await armazenamento())) return;
+  if ((await linhaDa(empresaId, alvo)) === undefined) return; // sem a tabela, cada pedido gera o seu
+  const e = await pdfGuardado(empresaId, alvo, p, nomeArquivo);
+  if (e.tipo === "fluxo") await e.fluxo.cancel().catch(() => {});
+}
+
+/** O pedido da atividade (a entrada completa só lida quando gera) no formato do gerador */
+const daAtividade = (p: PedidoPdf): GeracaoPdf => ({ versao: p.versao, gerar: async (op) => (await gerarRelatorioAtividadePdf(await p.entrada(), op)).bytes });
+
+/**
+ * O PDF do relatório da atividade, pronto para entregar. `empresaId`: a da atividade que o token abriu (a rota já
+ * conferiu o token). Nunca lança por causa do armazenamento: qualquer falha cai na entrega direta.
+ */
+export function pdfDaAtividade(empresaId: string, atividadeId: string, p: PedidoPdf, nomeArquivo: string): Promise<EntregaPdf> {
+  return pdfGuardado(empresaId, { tipo: "atividade", id: atividadeId }, daAtividade(p), nomeArquivo);
+}
+
 /**
  * O PDF já está guardado na versão atual? (o botão avisa que a primeira geração leva alguns segundos). Armazenamento
  * desligado: false (cada pedido gera o seu).
  */
-export async function pdfJaGuardado(empresaId: string, atividadeId: string, versao: string): Promise<boolean> {
-  if (!(await armazenamento())) return false;
-  const atual = await linhaDa(empresaId, atividadeId);
-  return atual?.versao === versao;
+export function pdfJaGuardado(empresaId: string, atividadeId: string, versao: string): Promise<boolean> {
+  return pdfDoAlvoJaGuardado(empresaId, { tipo: "atividade", id: atividadeId }, versao);
 }
 
 /**
  * PREPARA o PDF (gera e guarda quando falta), sem entregar: o botão "Baixar PDF"/"Imprimir" espera esta etapa com
  * "Preparando o PDF..." e só então abre o arquivo, que já sai pronto. Armazenamento desligado: nada a preparar.
  */
-export async function prepararPdf(empresaId: string, atividadeId: string, p: PedidoPdf, nomeArquivo: string): Promise<void> {
-  if (await pdfJaGuardado(empresaId, atividadeId, p.versao)) return;
-  if (!(await armazenamento())) return;
-  const e = await pdfDaAtividade(empresaId, atividadeId, p, nomeArquivo);
-  if (e.tipo === "fluxo") await e.fluxo.cancel().catch(() => {});
+export function prepararPdf(empresaId: string, atividadeId: string, p: PedidoPdf, nomeArquivo: string): Promise<void> {
+  return prepararPdfDoAlvo(empresaId, { tipo: "atividade", id: atividadeId }, daAtividade(p), nomeArquivo);
 }

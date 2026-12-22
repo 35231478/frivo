@@ -3,12 +3,13 @@ import { CalendarCheck, CalendarClock, ChevronLeft, ChevronRight, CreditCard, In
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Kpi } from "@/components/ui/kpi";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
-import { MSG_FATURA, ROTULO_SITUACAO_FATURA, rotuloMesFatura, type Fatura, type SituacaoFatura } from "@/lib/financeiro/fatura-cartao";
+import { MSG_FATURA, podePagarFatura, ROTULO_SITUACAO_FATURA, rotuloMesFatura, type Fatura, type SituacaoFatura } from "@/lib/financeiro/fatura-cartao";
+import { PagarFatura, type PagarFaturaProps } from "@/components/financeiro/pagar-fatura";
 
 /**
  * Cobrança C6 — a aba Faturas do cartão de crédito (no detalhe da conta financeira): a fatura escolhida (o ciclo, o
  * total, o pago e o que falta, os lançamentos e os pagamentos) e o histórico das faturas. Só lê: a fatura é a soma
- * dos movimentos do cartão (lib/financeiro/fatura-cartao).
+ * dos movimentos do cartão (lib/financeiro/fatura-cartao). C7: o "Pagar fatura" na fatura com valor a pagar.
  */
 
 export const TOM_SITUACAO_FATURA: Record<SituacaoFatura, TomStatus> = {
@@ -30,6 +31,8 @@ export interface FaturasCartaoProps {
   /** O link para completar o cadastro do cartão */
   /** null: somente leitura (Contador), sem o atalho para editar o cartão */
   hrefEditar: string | null;
+  /** C7: o que o "Pagar fatura" precisa (sem isto, o botão não aparece: cartão inativo ou somente leitura) */
+  pagar?: Omit<PagarFaturaProps, "mes" | "aPagar"> | null;
 }
 
 /** A fatura que abre: a pedida; senão, a mais antiga ainda a pagar (fechada, vencida, paga em parte); senão, a aberta */
@@ -40,7 +43,7 @@ export function faturaInicial(faturas: readonly Fatura[], mes: string | null): F
   return aPagar[aPagar.length - 1] ?? faturas.find((f) => f.situacao === "ABERTA") ?? faturas[0] ?? null;
 }
 
-export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar }: FaturasCartaoProps) {
+export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pagar }: FaturasCartaoProps) {
   if (!faturas) {
     return (
       <div className="rounded-card border border-atencao/30 bg-atencao-claro px-4 py-3 text-sm text-atencao-texto flex items-start gap-2" data-faturas-aviso>
@@ -67,7 +70,10 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar }: F
             {maisNova ? <Link href={hrefFatura(maisNova.mes)} className={seta} aria-label={`Fatura de ${rotuloMesFatura(maisNova.mes)}`} data-fatura-proxima><ChevronRight className="w-4 h-4" /></Link>
               : <span className={cn(seta, "opacity-40")} aria-hidden><ChevronRight className="w-4 h-4" /></span>}
           </div>
-          <StatusPill tom={TOM_SITUACAO_FATURA[f.situacao]} data-fatura-situacao={f.situacao}>{ROTULO_SITUACAO_FATURA[f.situacao]}</StatusPill>
+          <div className="flex items-center gap-3">
+            <StatusPill tom={TOM_SITUACAO_FATURA[f.situacao]} data-fatura-situacao={f.situacao}>{ROTULO_SITUACAO_FATURA[f.situacao]}</StatusPill>
+            {pagar && podePagarFatura(f) && <PagarFatura key={`${f.mes}-${f.aPagar}`} {...pagar} mes={f.mes} aPagar={f.aPagar} />}
+          </div>
         </div>
 
         <dl className="grid grid-cols-2 lg:grid-cols-5 gap-3">
@@ -77,6 +83,13 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar }: F
           <Kpi icone={Wallet} rotulo="Pago"><span data-fatura-pago>{formatarMoeda(f.pago)}</span></Kpi>
           <Kpi icone={CreditCard} rotulo="A pagar" className="col-span-2 lg:col-span-1"><span data-fatura-a-pagar>{formatarMoeda(f.aPagar)}</span></Kpi>
         </dl>
+
+        {(f.creditoAnterior > 0 || f.credito > 0) && (
+          <ul className="text-sm text-ink space-y-1" data-fatura-creditos>
+            {f.creditoAnterior > 0 && <li data-fatura-credito-anterior>Crédito da fatura anterior abatido: <b className="tabular-nums">{formatarMoeda(f.creditoAnterior)}</b></li>}
+            {f.credito > 0 && <li data-fatura-credito>Crédito para a próxima fatura: <b className="tabular-nums">{formatarMoeda(f.credito)}</b></li>}
+          </ul>
+        )}
 
         <p className="text-xs text-ink-muted" data-fatura-ciclo>
           Lançamentos de {dia(f.inicio)} a {dia(f.fim)}. {MSG_FATURA.ciclo}
