@@ -260,7 +260,7 @@ export function numero(v: Celula): number | undefined {
   if (vazia(v)) return undefined;
   if (typeof v === "number") return Number.isFinite(v) ? v : NaN;
   let s = String(v).trim().replace(/^R\$\s*/i, "").replace(/\s/g, "");
-  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+  if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
   else if (/^-?\d+,\d+$/.test(s)) s = s.replace(",", ".");
   else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, "");
   return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;

@@ -1,0 +1,109 @@
+import { NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { exigirModuloNaApi } from "@/lib/permissoes-server";
+import { anoBR } from "@/lib/fuso";
+import { mapaDeModulos } from "@/lib/modulos/servidor";
+import { relatoriosVisiveis, type GrupoRelatorios } from "@/lib/financeiro/relatorios";
+import type { Permissoes } from "@/lib/permissoes";
+import {
+  MSG_PERSONALIZADO, acharRelatorio, podeAlterarPersonalizado, relatoriosPersonalizaveis, urlDoRelatorio,
+  type LinhaPersonalizado,
+} from "@/lib/financeiro/relatorios-personalizados";
+
+/** Quem pede: a sessão (empresa, papel e permissões) */
+export interface QuemPersonaliza { id: string; empresaId: string; role?: string | null; permissoes: Permissoes | null | undefined }
+
+type Resultado<T = object> = ({ ok: true } & T) | { ok: false; status: number; erro: string };
+
+/** Os módulos que o catálogo de relatórios consulta (os mesmos da página Relatórios, app/(dashboard)/financeiro/relatorios) */
+export const MODULOS_RELATORIOS = ["financeiro", "estoque", "contratos", "relatorios"] as const;
+
+/** Os relatórios que esta pessoa pode abrir e personalizar (as mesmas regras da página Relatórios) */
+export async function gruposPersonalizaveis(u: QuemPersonaliza): Promise<GrupoRelatorios[]> {
+  const modulos = await mapaDeModulos(u.empresaId, [...MODULOS_RELATORIOS]);
+  return relatoriosPersonalizaveis(relatoriosVisiveis(anoBR(), { permissoes: u.permissoes, role: u.role ?? undefined }, (m) => modulos[m] !== false));
+}
+
+/** A aba Personalizados: os da empresa cujo relatório de base a pessoa pode abrir; o mais recente primeiro */
+export async function listarPersonalizados(u: QuemPersonaliza, grupos?: GrupoRelatorios[]): Promise<LinhaPersonalizado[]> {
+  const g = grupos ?? (await gruposPersonalizaveis(u));
+  const linhas = await prisma.relatorioPersonalizado.findMany({
+    where: { empresaId: u.empresaId },
+    orderBy: [{ atualizadoEm: "desc" }, { id: "asc" }],
+    select: { id: true, nome: true, url: true, periodoAtual: true, relatorioId: true, criadoPorId: true, atualizadoEm: true, criadoPor: { select: { nome: true } } },
+  });
+  return linhas.flatMap((l) => {
+    const r = acharRelatorio(g, l.relatorioId);
+    // Relatório que a pessoa não abre (permissão, módulo desligado) ou que saiu do catálogo: não aparece
+    if (!r || !urlDoRelatorio(l.url, r)) return [];
+    return [{
+      id: l.id, nome: l.nome, url: l.url, periodoAtual: l.periodoAtual, relatorioId: l.relatorioId, relatorioNome: r.nome, grupo: r.grupo,
+      criadoPor: l.criadoPor?.nome ?? null, atualizadoEm: l.atualizadoEm.toISOString(), podeAlterar: podeAlterarPersonalizado(l, u),
+    }];
+  });
+}
+
+async function nomeEmUso(empresaId: string, nome: string, exceto?: string) {
+  const n = await prisma.relatorioPersonalizado.count({
+    where: { empresaId, nome: { equals: nome.trim(), mode: "insensitive" }, ...(exceto ? { id: { not: exceto } } : {}) },
+  });
+  return n > 0;
+}
+
+export async function criarPersonalizado(
+  u: QuemPersonaliza, d: { nome: string; relatorioId: string; url: string; periodoAtual: boolean },
+): Promise<Resultado<{ id: string }>> {
+  const r = acharRelatorio(await gruposPersonalizaveis(u), d.relatorioId);
+  if (!r) return { ok: false, status: 403, erro: MSG_PERSONALIZADO.semPermissao };
+  if (!urlDoRelatorio(d.url, r)) return { ok: false, status: 400, erro: MSG_PERSONALIZADO.urlInvalida };
+  if (await nomeEmUso(u.empresaId, d.nome)) return { ok: false, status: 409, erro: MSG_PERSONALIZADO.nomeRepetido };
+  const novo = await prisma.relatorioPersonalizado.create({
+    data: { empresaId: u.empresaId, criadoPorId: u.id, nome: d.nome.trim(), relatorioId: r.id, url: d.url, periodoAtual: d.periodoAtual },
+    select: { id: true },
+  });
+  return { ok: true, id: novo.id };
+}
+
+/** Renomear e/ou trocar os filtros (o endereço salvo). O relatório de base não muda. */
+export async function alterarPersonalizado(
+  u: QuemPersonaliza, id: string, d: { nome?: string; url?: string; periodoAtual?: boolean },
+): Promise<Resultado> {
+  const atual = await prisma.relatorioPersonalizado.findFirst({ where: { id, empresaId: u.empresaId }, select: { id: true, relatorioId: true, criadoPorId: true } });
+  if (!atual) return { ok: false, status: 404, erro: "Relatório personalizado não encontrado." };
+  if (!podeAlterarPersonalizado(atual, u)) return { ok: false, status: 403, erro: MSG_PERSONALIZADO.soQuemCriou };
+  const r = acharRelatorio(await gruposPersonalizaveis(u), atual.relatorioId);
+  if (!r) return { ok: false, status: 403, erro: MSG_PERSONALIZADO.semPermissao };
+  if (d.url !== undefined && !urlDoRelatorio(d.url, r)) return { ok: false, status: 400, erro: MSG_PERSONALIZADO.urlInvalida };
+  if (d.nome !== undefined && (await nomeEmUso(u.empresaId, d.nome, id))) return { ok: false, status: 409, erro: MSG_PERSONALIZADO.nomeRepetido };
+  await prisma.relatorioPersonalizado.updateMany({
+    where: { id, empresaId: u.empresaId },
+    data: {
+      ...(d.nome !== undefined ? { nome: d.nome.trim() } : {}),
+      ...(d.url !== undefined ? { url: d.url } : {}),
+      ...(d.url !== undefined && d.periodoAtual !== undefined ? { periodoAtual: d.periodoAtual } : {}),
+    },
+  });
+  return { ok: true };
+}
+
+export async function excluirPersonalizado(u: QuemPersonaliza, id: string): Promise<Resultado> {
+  const atual = await prisma.relatorioPersonalizado.findFirst({ where: { id, empresaId: u.empresaId }, select: { id: true, criadoPorId: true } });
+  if (!atual) return { ok: false, status: 404, erro: "Relatório personalizado não encontrado." };
+  if (!podeAlterarPersonalizado(atual, u)) return { ok: false, status: 403, erro: MSG_PERSONALIZADO.soQuemCriou };
+  await prisma.relatorioPersonalizado.deleteMany({ where: { id, empresaId: u.empresaId } });
+  return { ok: true };
+}
+
+/**
+ * A sessão de quem usa as rotas dos personalizados. A permissão de cada pedido é a do relatório de base (conferida
+ * acima, pelo catálogo); aqui só a sessão e o módulo Financeiro, o da página Relatórios.
+ */
+export async function quemPersonaliza(): Promise<{ u: QuemPersonaliza; resposta?: undefined } | { u?: undefined; resposta: NextResponse }> {
+  const session = await auth();
+  const user = session?.user;
+  if (!user?.id || !user.empresaId) return { resposta: NextResponse.json({ erro: "Não autenticado" }, { status: 401 }) };
+  const barra = await exigirModuloNaApi(user.empresaId, "financeiro");
+  if (barra) return { resposta: barra };
+  return { u: { id: user.id, empresaId: user.empresaId, role: user.role, permissoes: user.permissoes } };
+}

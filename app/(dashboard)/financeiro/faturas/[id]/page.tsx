@@ -1,5 +1,6 @@
 import { MateriaisCampoMedicao } from "@/components/medicao/materiais-campo-medicao";
 import { aConferirDoContrato, materiaisDaMedicao } from "@/lib/contratos/materiais-campo-server";
+import { adaptadorItau } from "@/lib/bancos/itau";
 import type { Metadata } from "next";
 import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
 import { notFound, redirect } from "next/navigation";
@@ -9,6 +10,7 @@ import { MedicaoAcoes } from "@/components/medicao/medicao-acoes";
 import { NotasFiscais } from "@/components/fiscal/nfse-notas";
 import { PageHeader } from "@/components/ui/page-header";
 import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { pode } from "@/lib/permissoes";
 import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
 import { ResumoRetencoes } from "@/components/medicao/medicao-retencoes";
@@ -59,7 +61,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           orcamento: { select: { id: true, codigo: true } },
         } },
         contasReceber: { where: { excluidaEm: null }, orderBy: { criadoEm: "asc" }, select: {
-          status: true, boletoStatus: true, boletoEmitidoEm: true, dataRecebimento: true,
+          status: true, boletoStatus: true, boletoEmitidoEm: true, dataRecebimento: true, contaBancariaId: true,
           contrato: { select: { id: true, numero: true } },
         } },
         // PR2: a linha do tempo (a nota autorizada) e as OS cobradas pelo relatório de medição completa
@@ -90,7 +92,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
 
   // O resto depende só da medição: tudo em paralelo (antes, cerca de 8 consultas em fila)
   const fimDoMes = medicao.mes && medicao.ano ? new Date(medicao.ano, medicao.mes, 0, 23, 59, 59, 999) : null;
-  const [regrasIss, faturamento, obras, materiaisCampo, aConferirCampo, contas, formaSugerida] = await Promise.all([
+  const [regrasIss, faturamento, obras, materiaisCampo, aConferirCampo, contas, formaSugerida, contaPadraoId] = await Promise.all([
     // ISS por município: o serviço de cada item pela regra do município de incidência (cidade fora da tabela = o cadastro)
     municipiosDasLinhas(empresaId, medicao.itens, { clienteId: medicao.clienteId, contratoId: medicao.contratoId }),
     // P5 — "Faturas desta venda": quando a origem foi faturada em partes, as faturas irmãs (valor, parte,
@@ -106,12 +108,18 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     medicao.contasReceber.length > 0 ? contasVinculadas(empresaId, { medicaoId: medicao.id }) : null,
     // QA-65: o "Informar recebimento" já vem com a forma da conta, senão a do orçamento aprovado
     medicao.status === "PAGO" || medicao.status === "CANCELADA" ? null : formaRecebimentoDaMedicao(medicao.id, empresaId),
+    contaPadraoDaEmpresa(empresaId),
   ]);
+  // FX-20: a conta de recebimento das cobranças, quando é uma só; senão, a padrão da empresa
+  const contasDasCobrancas = new Set(vivas.map((c) => c.contaBancariaId));
+  const contaSugerida = (contasDasCobrancas.size === 1 ? vivas[0].contaBancariaId : null) ?? contaPadraoId;
   const faturasDaVenda = faturamento && faturamento.faturas.length > 1
     ? { total: faturamento.total, faturado: faturamento.faturado, saldo: faturamento.saldo, faturas: faturamento.faturas }
     : null;
 
-  const emiteBoleto = !!integracaoInter?.ativo && pode(u.permissoes, "financeiro", "contasReceber", u.role);
+  // Boleto: o Inter (como sempre) ou o Itaú ligado
+  const bancoBoletoLigado = !!integracaoInter?.ativo || await adaptadorItau.ativo(empresaId);
+  const emiteBoleto = bancoBoletoLigado && pode(u.permissoes, "financeiro", "contasReceber", u.role);
   const proximo = proximoPasso({
     status: medicao.status, emiteNota, emiteBoleto,
     notaEmAndamento: medicao.notasFiscais.some((n) => aguardandoResposta(n.status)),
@@ -170,8 +178,9 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           status={medicao.status}
           avulsa={medicao.avulsa}
           motivoNaoExcluir={motivoNaoExcluir}
-          bancoAtivo={!!integracaoInter?.ativo}
+          bancoAtivo={bancoBoletoLigado}
           formaSugerida={formaSugerida}
+          contaSugerida={contaSugerida}
           proximo={proximo?.chave ?? null}
           emiteNota={emiteNota}
         />

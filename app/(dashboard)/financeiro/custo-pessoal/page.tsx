@@ -96,7 +96,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
             {linhas.length ? "Preencha os salários na ficha de cada um ou importe uma planilha para ver o custo do mês." : "Cadastre os colaboradores ou importe uma planilha para ver o custo do mês."}
           </p>
           <div className="flex flex-wrap justify-center gap-2 pt-1">
-            <Link href={pendentes[0] ? `/financeiro/custo-pessoal/colaborador/${pendentes[0].id}` : "/colaboradores/novo"}
+            <Link prefetch={false} href={pendentes[0] ? `/financeiro/custo-pessoal/colaborador/${pendentes[0].id}` : "/colaboradores/novo"}
               className="btn-primary inline-flex items-center gap-1.5 text-sm" data-acao="preencher-salarios">
               <BadgeDollarSign className="w-4 h-4" aria-hidden /> {linhas.length ? "Preencher salários" : "Cadastrar colaborador"}
             </Link>
@@ -121,7 +121,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
           <p>
             <strong>{plural(pendentes.length, "colaborador", "colaboradores")} sem salário ou dados de folha</strong> (entram com custo zero):{" "}
             {pendentes.slice(0, 6).map((p, i) => (
-              <span key={p.id}>{i > 0 && ", "}<Link href={`/financeiro/custo-pessoal/colaborador/${p.id}`} className="text-primary-600 hover:underline">{p.nome}</Link></span>
+              <span key={p.id}>{i > 0 && ", "}<Link prefetch={false} href={`/financeiro/custo-pessoal/colaborador/${p.id}`} className="text-primary-600 hover:underline">{p.nome}</Link></span>
             ))}
             {pendentes.length > 6 && ` e mais ${pendentes.length - 6}`}.
           </p>
@@ -203,7 +203,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
                       <li key={l.id} className="px-4 py-3" data-colaborador={l.id}>
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <Link href={`/financeiro/custo-pessoal/colaborador/${l.id}`} className="text-sm font-semibold text-ink hover:text-primary-600 block truncate">
+                            <Link prefetch={false} href={`/financeiro/custo-pessoal/colaborador/${l.id}`} className="text-sm font-semibold text-ink hover:text-primary-600 block truncate">
                               <span className="text-ink-subtle font-normal tabular-nums mr-1.5" data-numero-linha>{i + 1}.</span>{l.nome}
                             </Link>
                             <p className="text-xs text-ink-muted truncate">{l.funcao} · {REGIME_LABEL[l.regime]}{l.equipe ? ` · ${l.equipe}` : ""}</p>
@@ -251,7 +251,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
                 n: <span className={cn(PLANILHA.numero, "text-ink-subtle")} data-numero-linha>{i + 1}</span>,
                 nome: (
                   <>
-                    <Link href={`/financeiro/custo-pessoal/colaborador/${l.id}`} className="font-medium text-ink hover:text-primary-600">{l.nome}</Link>
+                    <Link prefetch={false} href={`/financeiro/custo-pessoal/colaborador/${l.id}`} className="font-medium text-ink hover:text-primary-600">{l.nome}</Link>
                     <p className="text-xs text-ink-muted truncate">{l.funcao}{l.equipe ? ` · ${l.equipe}` : ""}{l.admitidoNoMes ? " · admitido neste mês" : ""}</p>
                   </>
                 ),

@@ -202,11 +202,20 @@ function desenharNaCelula(d: Desenho, img: PDFImage, x: number, yTopo: number, w
 const LEGENDA = 10, RESPIRO = 8;
 
 /** A altura de uma linha de fotos: a da foto mais alta mais a legenda (as fotos saem alinhadas pelo topo) */
-export function alturaLinha(largura: number, linha: { img: { width: number; height: number }; legenda: string | null }[]): number {
-  return Math.max(...linha.map((f) => tamanhoNaGrade(largura, f.img).h + (f.legenda ? 4 + LEGENDA : 0))) + RESPIRO;
+export function alturaLinha(largura: number, linha: { img: { width: number; height: number }; legenda: string | null; linhas?: number }[]): number {
+  return Math.max(...linha.map((f) => tamanhoNaGrade(largura, f.img).h + (f.legenda ? 4 + LEGENDA * (f.linhas ?? 1) : 0))) + RESPIRO;
+}
+/** A legenda inteira, quebrada na largura da foto (até 4 linhas; acima disso, a última termina em reticências) */
+const MAX_LINHAS_LEGENDA = 4;
+function linhasDaLegenda(d: Desenho, f: FotoPdf, largura: number): string[] {
+  const legenda = legendaNaFaixa(f);
+  if (!legenda) return [];
+  const todas = d.linhas(legenda.replace(/\s+/g, " "), largura, 7.5);
+  if (todas.length <= MAX_LINHAS_LEGENDA) return todas;
+  return [...todas.slice(0, MAX_LINHAS_LEGENDA - 1), d.caber(todas.slice(MAX_LINHAS_LEGENDA - 1).join(" "), largura, 7.5)];
 }
 const alturaDaLinha = (d: Desenho, linha: FotoPdf[], n = POR_LINHA) =>
-  alturaLinha(larguraFoto(d, n), linha.map((f) => ({ img: f.img, legenda: legendaNaFaixa(f) })));
+  alturaLinha(larguraFoto(d, n), linha.map((f) => ({ img: f.img, legenda: legendaNaFaixa(f), linhas: linhasDaLegenda(d, f, larguraFoto(d, n)).length })));
 const alturaPrimeiraLinha = (d: Desenho, fotos: FotoPdf[], n = POR_LINHA) => (fotos.length ? alturaDaLinha(d, fotos.slice(0, n), n) : 0);
 
 /**
@@ -222,8 +231,7 @@ function gradeFotos(d: Desenho, fotos: FotoPdf[], n = POR_LINHA) {
       const esq = MARGEM + k * (l + VAO);
       const { w, h } = tamanhoNaGrade(l, f.img);
       desenharNaCelula(d, f.img, esq, d.y, w, h);
-      const legenda = legendaNaFaixa(f);
-      if (legenda) d.escrever(d.caber(legenda, l, 7.5), esq, d.y + h + 4, { tamanho: 7.5, cor: C.apoio });
+      linhasDaLegenda(d, f, l).forEach((t, i) => d.escrever(t, esq, d.y + h + 4 + i * LEGENDA, { tamanho: 7.5, cor: C.apoio }));
     });
     d.y += total;
   }

@@ -7,9 +7,9 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { fluxoDiarioDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
 import { nomesDasContas } from "@/lib/financeiro/fluxo-diario";
-import { AutoPrint } from "@/components/orcamento/auto-print";
+import { FolhaImpressao } from "@/components/financeiro/folha-impressao";
 
-export const metadata: Metadata = { title: "Fluxo de caixa diário" };
+export const metadata: Metadata = { title: { absolute: "Fluxo de caixa diário" } };
 
 /** Exportar ▾ › PDF do fluxo diário: a tabela da tela (mês e contas da URL), pronta para o papel ou PDF */
 export default async function ImprimirFluxoPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -21,24 +21,14 @@ export default async function ImprimirFluxoPage({ searchParams }: { searchParams
 
   const [f, empresa] = await Promise.all([
     fluxoDiarioDaEmpresa(empresaId, sp),
-    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, cnpj: true } }),
   ]);
   const th = "px-2 py-1.5 text-right text-[10px] font-semibold uppercase tracking-wide text-ink-muted border-b border-surface-border";
   const td = "px-2 py-1 text-right tabular-nums border-b border-surface-border";
   const num = (v: number, saida = false) => (v ? (saida ? "-" : "") + valorSemMoeda(v) : "");
 
   return (
-    <div /* largura-propria: impressão: a largura da folha (lib/layout/largura-conteudo.ts) */ className="bg-white p-6 text-[12px] text-ink max-w-5xl mx-auto" data-imprimir-fluxo>
-      <header className="flex items-start justify-between gap-4 mb-4">
-        <div>
-          <h1 className="text-lg font-bold">Fluxo de caixa diário</h1>
-          <p className="text-ink-muted">{empresa?.nomeFantasia ?? empresa?.nome}</p>
-        </div>
-        <div className="text-right text-ink-muted">
-          <p>Mês: <strong className="text-ink">{f.periodo.rotulo}</strong></p>
-          <p>Conta: <strong className="text-ink">{nomesDasContas(f.contas, f.escolhidas)}</strong></p>
-        </div>
-      </header>
+    <FolhaImpressao titulo="Fluxo de caixa diário" empresa={empresa} dados={[["Mês", f.periodo.rotulo], ["Conta", nomesDasContas(f.contas, f.escolhidas)]]} data-imprimir-fluxo>
       <table className="w-full border-collapse">
         <thead>
           <tr>
@@ -71,7 +61,6 @@ export default async function ImprimirFluxoPage({ searchParams }: { searchParams
           </tr>
         </tbody>
       </table>
-      <AutoPrint />
-    </div>
+    </FolhaImpressao>
   );
 }

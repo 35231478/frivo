@@ -110,7 +110,7 @@ describe.skipIf(!URL_PG)("portal: Minha conta (PostgreSQL real, ponta a ponta)",
     expect(html).toContain('value="Rui Fictício"');
     expect(html).toContain('value="(62) 98888-7777"');
     expect(html).toContain('value="rui@colegio.test"');
-    expect(html).toContain("O e-mail é o seu login. Para trocar, fale com a empresa.");
+    expect(html).toContain("O e-mail é o acesso ao portal. Para trocar, fale com a empresa.");
     expect(html).toContain("Usuário de local · Unidade Sul");
     expect(html).toContain("data-perfil-senha");
     expect(html).toContain("Senha atual");

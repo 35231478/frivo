@@ -17,7 +17,7 @@ describe("ES-10: Saldos sem o botão Extrato", () => {
   const src = fonte("app/(dashboard)/estoque/page.tsx");
   it("a linha e o nome continuam abrindo o extrato", () => {
     expect(src).toContain('href: `/estoque/${p.id}`');
-    expect(src).toMatch(/nome: <Link href=\{`\/estoque\/\$\{p\.id\}`\}/);
+    expect(src).toMatch(/nome: <Link (prefetch=\{false\} )?href=\{`\/estoque\/\$\{p\.id\}`\}/);
   });
   it("não há mais o link 'Extrato' na linha; a coluna de ações só existe para quem lança", () => {
     expect(src).not.toMatch(/>\s*Extrato\s*</);

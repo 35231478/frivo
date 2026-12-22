@@ -163,3 +163,26 @@ describe("cancelar pergunta antes", () => {
     expect(nav.refresh).not.toHaveBeenCalled();
   });
 });
+
+describe("cancelar a fatura com NFS-e autorizada (FX-02)", () => {
+  const recusa = { status: 409, corpo: { erro: "NFS-e autorizada nesta fatura: 9001. Cancele a nota na prefeitura antes de cancelar a fatura.", codigo: "NOTA_AUTORIZADA" } };
+  const enviados = () => chamadas.filter((c) => c.corpo?.acao === "CANCELAR").map((c) => c.corpo.notaCancelada ?? false);
+
+  it("pergunta pela nota e só então cancela", async () => {
+    await montar(permissoesTotais(), { status: "NF_EMITIDA", avulsa: true });
+    resposta = recusa;
+    avisos.confirmar.mockImplementation(async (o: any) => { if (o.titulo === "Nota fiscal ainda autorizada") { expect(o.mensagem).toContain("9001"); resposta = { status: 200, corpo: { ok: true } }; } return true; });
+    await clicar($("[data-cancelar-medicao]"));
+    expect(enviados()).toEqual([false, true]);
+    expect(avisos.lista).toEqual([["Fatura cancelada.", "sucesso"]]);
+  });
+
+  it("sem a confirmação, nada é cancelado", async () => {
+    await montar(permissoesTotais(), { status: "NF_EMITIDA", avulsa: true });
+    resposta = recusa;
+    avisos.confirmar.mockImplementation(async (o: any) => o.titulo !== "Nota fiscal ainda autorizada");
+    await clicar($("[data-cancelar-medicao]"));
+    expect(enviados()).toEqual([false]);
+    expect(avisos.lista).toEqual([]);
+  });
+});

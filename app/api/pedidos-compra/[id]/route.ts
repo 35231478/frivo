@@ -4,8 +4,9 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { pedidoCompraEdicaoSchema } from "@/lib/validations";
-import { mudancasPedido, pedidoEditavel, podeEditarPedido, podeVerPedido, type PedidoComparavel } from "@/lib/compras/pedido";
+import { MSG_PEDIDO_MUDOU, mudancasPedido, pedidoEditavel, problemaDoRecebido, podeEditarPedido, podeVerPedido, type PedidoComparavel } from "@/lib/compras/pedido";
 import { carregarPedido, compradorValido, pedidoParaTela, registrarEventoPedido } from "@/lib/compras/pedido-server";
+import { recalcularPedido } from "@/lib/compras/conciliacao-server";
 import { chaveDiaCivil, diaCivilDeChave } from "@/lib/fuso";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
 
@@ -86,7 +87,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
   };
   const mudancas = mudancasPedido(antes, depois);
 
-  await prisma.$transaction(async (tx) => {
+  const recusa = await prisma.$transaction(async (tx) => {
+    // FX-13: com o pedido trancado (a NF pode entrar no meio), confere a versão da tela e o que já foi recebido
+    await tx.$queryRaw`SELECT id FROM pedidos_compra_interno WHERE id = ${id} FOR UPDATE`;
+    const agora = await tx.pedidoCompraInterno.findUniqueOrThrow({
+      where: { id },
+      select: { status: true, atualizadoEm: true, itens: { select: { id: true, descricao: true, unidade: true, produtoId: true, vinculos: { select: { quantidade: true } } } } },
+    });
+    if (!pedidoEditavel(agora.status) || (d.versao && d.versao !== agora.atualizadoEm.toISOString())) return MSG_PEDIDO_MUDOU;
+    const recebidos = agora.itens.filter((i) => i.vinculos.length);
+    const problema = problemaDoRecebido(recebidos.map((i) => ({ ...i, recebido: i.vinculos.reduce((s, v) => s + Number(v.quantidade), 0) })), itens);
+    if (problema) return problema;
     const manter = itens.filter((i) => i.id).map((i) => i.id!);
     await tx.pedidoCompraItem.deleteMany({ where: { pedidoId: id, id: { notIn: manter } } });
     for (const it of itens) {
@@ -104,7 +115,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (mudancas.length) {
       await registrarEventoPedido({ empresaId, pedidoId: id, tipo: "EDITADO", detalhe: mudancas.join("\n"), usuarioId: u.id }, tx);
     }
+    // A quantidade pedida mudou com parte recebida: a situação acompanha (o resto que não vem mais conclui o pedido)
+    if (recebidos.length) await recalcularPedido(tx, id, [], new Map());
+    return null;
   });
+  if (recusa) return NextResponse.json({ erro: recusa }, { status: 409 });
 
   const atualizado = await carregarPedido(id, empresaId);
   return NextResponse.json({ ...pedidoParaTela(atualizado!, u), mudancas });
