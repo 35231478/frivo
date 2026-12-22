@@ -36,6 +36,21 @@ describe("painel de detalhes da conta (Contas a pagar e a receber) no iPhone ins
 describe("cabeçalho fixo com desfoque (Novo contrato) no Safari do iOS 17 e anteriores", () => {
   it("o backdrop-blur leva também o -webkit-backdrop-filter, com o mesmo desfoque de 8 px do Tailwind", () => {
     expect(ler("app/globals.css")).toMatch(/\n\.backdrop-blur \{ -webkit-backdrop-filter: blur\(8px\); \}/);
-    expect(ler("components/forms/contrato-form.tsx")).toMatch(/sticky top-0 z-30 [^"]*bg-surface-page\/90 backdrop-blur/);
+    expect(ler("components/forms/contrato-form.tsx")).toMatch(/sticky -top-4 sm:top-0 z-30 [^"]*bg-surface-page\/90 backdrop-blur/);
+  });
+  it("no celular o cabeçalho gruda rente à barra do topo: sobe os 16 px do p-4 do main, sem faixa por onde o formulário aparece", () => {
+    const c = ler("components/forms/contrato-form.tsx");
+    expect(c).toMatch(/<div className="sticky -top-4 sm:top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 /);
+    // o main do app tem p-4 no celular e sm:p-6 a partir do sm: o computador fica como estava
+    expect(ler("app/(dashboard)/layout.tsx")).toMatch(/<main[^>]*className="[^"]*overflow-y-auto scroller-mobile p-4 sm:p-6 /);
+  });
+});
+
+describe("menu Nova (Extrato, Fluxo de caixa, Competência) no celular", () => {
+  const c = ler("components/financeiro/menu-novo-lancamento.tsx");
+  it("as dicas de atalho Alt+R, Alt+D e Alt+T aparecem só no computador, que tem teclado", () => {
+    const dicas = c.match(/<kbd className="[^"]*">Alt\+[RDT]<\/kbd>/g) ?? [];
+    expect(dicas).toHaveLength(3);
+    for (const d of dicas) expect(d).toMatch(/className="max-lg:hidden text-\[11px\] text-ink-subtle"/);
   });
 });

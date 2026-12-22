@@ -630,8 +630,8 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
     <ErrosDoFormulario valor={erros}>
     <form ref={erros.ref} onSubmit={salvar} className="min-h-full -m-6 bg-surface-page p-4 sm:p-6" noValidate>
       <div className="space-y-5">
-        {/* Cabeçalho fixo */}
-        <div className="sticky top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-surface-page/90 backdrop-blur border-b border-surface-border">
+        {/* Cabeçalho fixo. No celular sobe os 16 px do p-4 do main (-top-4) e gruda rente à barra do topo, sem faixa por onde o formulário aparecia */}
+        <div className="sticky -top-4 sm:top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-surface-page/90 backdrop-blur border-b border-surface-border">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3 flex-wrap min-w-0">
               <h1 className="text-xl font-bold text-ink truncate">{titulo}</h1>
