@@ -19,5 +19,5 @@ export default async function ImpostosNotasPage({ searchParams }: { searchParams
   const u = session.user;
   if (!pode(u.permissoes, "financeiro", "fiscal", u.role)) redirect("/sem-permissao");
   const r = await impostosNotasDaEmpresa(u.empresaId, sp);
-  return <ImpostosNotasView periodo={r.periodo} filtro={r.filtro} linhas={r.linhas} total={r.total} />;
+  return <ImpostosNotasView periodo={r.periodo} filtro={r.filtro} situacao={r.situacao} clientes={r.clientes} cliente={r.cliente} linhas={r.linhas} total={r.total} />;
 }
