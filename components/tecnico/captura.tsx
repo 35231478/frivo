@@ -16,14 +16,18 @@ import { fotoTiradaAgora, MSG_SO_CAMERA, podeGaleria, type OndeFoto } from "@/li
 import { dataOriginalDaFoto, reduzirFotoApp } from "@/lib/tecnico/foto-app";
 import { aplicarMarcaDagua } from "@/lib/imagem-cliente";
 import { formatarCoord, posicaoAtual } from "@/lib/tecnico/geo";
+import { agoraAcertado } from "@/lib/tecnico/relogio";
 
 /* ───────── Foto: câmera do celular, comprimida no aparelho (~200–400 KB) ───────── */
 
 /** Dados da OS para a marca d'água (o que incluir é decidido pela Configuracao da empresa). */
 export interface MarcaFoto { osNumero?: string | null; endereco?: string | null }
 
-/** Monta as linhas da marca d'água: data/hora sempre; OS/endereço/coordenadas conforme a config. */
-async function montarLinhasMarca(config: ConfigApp, marca: MarcaFoto | undefined, quando = new Date()): Promise<string[]> {
+/**
+ * Monta as linhas da marca d'água: data/hora sempre; OS/endereço/coordenadas conforme a config. A hora é a do relógio
+ * acertado pelo servidor (lib/tecnico/relogio): o celular com o relógio errado carimbava a hora errada no relatório.
+ */
+export async function montarLinhasMarca(config: ConfigApp, marca: MarcaFoto | undefined, quando: Date = agoraAcertado()): Promise<string[]> {
   const linhas: string[] = [dataHoraMarca(quando)];
   // O número já pode trazer o "OS" (OS-1285): a foto dizia "OS OS-1285" (varredura do app, 22/12)
   if (config.marcaDaguaOs && marca?.osNumero) linhas.push(rotuloDaOs(marca.osNumero));

@@ -294,7 +294,7 @@ export function timbreEmpresa(
   const doc = fmt.doc ?? ((d: string) => d);
   const tel = fmt.tel ?? ((d: string) => d);
   const titulo = t(e.nomeFantasia) || e.nome;
-  const docs = [`CNPJ ${doc(e.cnpj)}`];
+  const docs = t(e.cnpj) ? [`CNPJ ${doc(e.cnpj)}`] : [];
   if (t(e.inscricaoEstadual)) docs.push(`IE ${t(e.inscricaoEstadual)}`);
   if (t(e.inscricaoMunicipal)) docs.push(`IM ${t(e.inscricaoMunicipal)}`);
   const fones = [e.telefone, e.celular].map(t).filter(Boolean).map(tel);

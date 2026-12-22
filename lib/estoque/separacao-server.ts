@@ -1,7 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { textoQuantidade, usoDoProduto } from "@/lib/estoque/unidade-uso";
-import { movimentar } from "@/lib/estoque/servidor";
+import { ErroEstoque, movimentar } from "@/lib/estoque/servidor";
+import { bloqueiaSaidaSemEstoque } from "@/lib/estoque/bloqueio";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { arred, situacaoEstoque, type Situacao } from "@/lib/estoque/regras";
 import { aDevolver, faltaSeparar, pendenteDevolucao, planoSeparacao, precisaSeparar, produtosForaDaSeparacao, resumoSeparacao, situacaoDoMaterial, type EstadoSeparacao, type MaterialSeparavel, type ProdutoForaDaSeparacao, type SituacaoMaterial } from "@/lib/estoque/separacao";
@@ -204,6 +205,8 @@ export async function separarNaTransacao(tx: Prisma.TransactionClient, empresaId
     const feitos: string[] = [];
     let movimentos = 0;
     const agora = new Date();
+    // Lacunas de Compras e Estoque: a empresa que bloqueia saída sem estoque não separa além do saldo
+    const bloquearNegativo = await bloqueiaSaidaSemEstoque(empresaId, tx);
     // Ordem fixa (produto, id): duas separações com os mesmos produtos trancam na mesma ordem — sem deadlock
     for (const m of [...materiais].sort((a, b) => (a.produtoId ?? "").localeCompare(b.produtoId ?? "") || a.id.localeCompare(b.id))) {
       const plano = planoSeparacao(paraSeparavel(m), alvoDe.get(m.id)!);
@@ -213,7 +216,8 @@ export async function separarNaTransacao(tx: Prisma.TransactionClient, empresaId
         const r = await movimentar({
           empresaId, produtoId: m.produtoId!, operacao: plano.delta < 0 ? "RESERVA" : "ESTORNO_RESERVA", valor: Math.abs(plano.delta), usuarioId, refId: osId,
           observacao: `${plano.delta < 0 ? "Separação" : "Separação desfeita"} — ${rotuloDaOs(os.chamadoNumero ?? os.numero)} · ${m.descricao}`,
-        }, tx);
+          bloquearNegativo,
+        }, tx).catch((e) => { throw e instanceof ErroEstoque ? new ErroSeparacao(`${m.descricao}: ${e.message}`) : e; });
         movimentos++;
         if (r.aviso) avisos.push(`${m.descricao}: ${r.aviso}`);
       }

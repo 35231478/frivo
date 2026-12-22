@@ -21,6 +21,8 @@ import { SecaoOperacao } from "@/components/dashboard/operacao-dia";
 import { DestaqueImplantacao } from "@/components/dashboard/destaque-implantacao";
 import { carregarImplantacao } from "@/lib/implantacao/servidor";
 import { destaqueNoPainel } from "@/lib/implantacao/etapas";
+import { SuaSemana } from "@/components/ia/sua-semana";
+import { MODULO_IA } from "@/lib/ia/ferramentas";
 
 export const metadata: Metadata = { title: "Painel" };
 
@@ -68,7 +70,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const itensNovo = NOVO_DO_PAINEL.operacional.filter((k) => podeCriar[k]);
   // A triagem é de quem edita a OS (a mesma regra da caixa de solicitações da Agenda)
   const verSolicitacoes = podeVer("ordens", "editar") || podeVer("ordens", "excluir");
-  const verCalendario = temModulo("calendario") && podeVer("calendario");
+  const verCalendario = temModulo("calendario") && podeVer("calendario") && podeVer("ordens");
   const largura = larguraNaGrade(visiveis);
 
   function renderizar(id: BlocoId) {
@@ -104,6 +106,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <NovoRegistro itens={itensNovo} />
         </div>
       </div>
+
+      {/* Frivo IA, Fase 6: Sua semana, só com o módulo ligado (cada cartão segue o perfil; sem nenhum, some) */}
+      {temModulo(MODULO_IA) && <SuaSemana />}
 
       {visiveis.length === 0 ? (
         <p className="bg-white rounded-card border border-surface-border p-10 text-center text-sm text-ink-muted">

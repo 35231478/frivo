@@ -127,6 +127,22 @@ describe.skipIf(!URL_PG)("Plano de categorias (PostgreSQL real)", () => {
     await prisma.categoriaFinanceira.deleteMany({ where: { empresaId: "e1", nome: "Locação de andaime" } });
   });
 
+  it("caçada FI2-4: renomear ou mover para um nome que já existe no grupo = 409 e nada muda; o próprio nome e o grupo vizinho passam", async () => {
+    const g301 = await prisma.categoriaFinanceira.findFirst({ where: { empresaId: "e1", codigo: "3.01" } });
+    const g302 = await prisma.categoriaFinanceira.findFirst({ where: { empresaId: "e1", codigo: "3.02" } });
+    const a = (await chamar("plano", "POST", { nome: "Aluguel de escada", tipo: "RECEITA", grupoId: g301.id })).json;
+    const b = (await chamar("plano", "POST", { nome: "Aluguel de escada 2", tipo: "RECEITA", grupoId: g301.id })).json;
+    const c = (await chamar("plano", "POST", { nome: "Aluguel de escada", tipo: "RECEITA", grupoId: g302.id })).json;
+    const ren = await chamar("plano/[id]", "PATCH", { nome: " aluguel DE escada " }, { id: b.id });
+    expect([ren.status, ren.json.erro]).toEqual([409, 'Já existe uma categoria "aluguel DE escada" aqui.']);
+    expect((await chamar("plano/[id]", "PATCH", { grupoId: g301.id }, { id: c.id })).status).toBe(409);
+    expect((await prisma.categoriaFinanceira.findUnique({ where: { id: c.id } })).grupoId).toBe(g302.id);
+    // o mesmo nome dela mesma (mudando a cor) e um nome livre passam
+    expect((await chamar("plano/[id]", "PATCH", { nome: "Aluguel de escada", cor: "#123456" }, { id: a.id })).status).toBe(200);
+    expect((await chamar("plano/[id]", "PATCH", { nome: "Aluguel de andaime" }, { id: b.id })).status).toBe(200);
+    await prisma.categoriaFinanceira.deleteMany({ where: { id: { in: [a.id, b.id, c.id] } } });
+  });
+
   it("editar: um grupo não muda de lado; categoria troca de grupo só para um do mesmo lado", async () => {
     const g301 = await prisma.categoriaFinanceira.findFirst({ where: { empresaId: "e1", codigo: "3.01" } });
     const g302 = await prisma.categoriaFinanceira.findFirst({ where: { empresaId: "e1", codigo: "3.02" } });

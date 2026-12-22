@@ -6,6 +6,7 @@
  * Segurança: o automático gera com a permissão do RESPONSÁVEL como ela está agora (login ativo, perfil atual). O
  * relatório que ele não vê mais fica de fora e o histórico diz por quê; responsável inativo ou removido: nada sai.
  */
+import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { baseUrl, emailConfigAtiva, enviarEmail } from "@/lib/email";
@@ -29,7 +30,7 @@ import { ladosPermitidos, relacaoContasDaEmpresa } from "@/lib/financeiro/relaca
 import { desenharRelacaoContas, linhasPlanilha, nomeDoArquivo, titulosPlanilha } from "@/lib/financeiro/relacao-contas-exportar";
 import {
   HISTORICO_POR_AGENDAMENTO, LIMITE_ANEXOS_BYTES, MAX_AGENDAMENTOS, MSG_LIMITE, MSG_SEM_EMAIL, MSG_SEM_PERMISSAO, RELATORIOS_AGENDAVEIS,
-  chaveAutomatica, lerAgendamento, listaDoEmail, nomeDoRelatorio, periodoDoEnvio, proximoEnvio, saiNoDia, situacaoDosEnvios, tabelaDre,
+  chaveAutomatica, lerAgendamento, listaDoEmail, nomeDoRelatorio, periodoDoEnvio, proximoEnvio, diasDeEnvio, situacaoDosEnvios, tabelaDre,
   tamanhoLegivel, type AgendamentoTela, type EnvioAgendadoTela, type FormatoAgendamento, type PeriodoEnvio, type SituacaoEnvioAgendado,
 } from "@/lib/relatorios/agendador";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
@@ -199,6 +200,8 @@ export interface PedidoEnvio {
   /** "Enviar agora": quem pediu (gera com a permissão dele). Sem ator: o automático, com a do responsável */
   ator?: AtorAgendador;
   agora?: Date;
+  /** FX-26: o dia do envio ("AAAA-MM-DD"), quando a rotina não rodou nele: o período e a chave são os daquele dia */
+  dia?: string;
 }
 
 /**
@@ -208,7 +211,7 @@ export interface PedidoEnvio {
  */
 export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTela | null> {
   const agora = p.agora ?? new Date();
-  const hoje = hojeBR(agora);
+  const hoje = p.dia ?? hojeBR(agora);
   const a = await agendamentoDaEmpresa(p.empresaId, p.agendamentoId);
   const ligado = await moduloLigadoDe(p.empresaId);
   if (p.ator) conferirQuemMexe(a.relatorios, p.ator, ligado);
@@ -245,7 +248,7 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
     let nomeQuem = p.ator?.nome ?? a.responsavelNome;
     if (!quem) {
       const u = await prisma.usuario.findFirst({
-        where: { id: a.responsavelId, empresaId: p.empresaId, ativo: true },
+        where: { id: a.responsavelId, empresaId: p.empresaId, ativo: true, empresa: { ativo: true } },
         select: { nome: true, role: true, perfilAcesso: { select: { nome: true, ativo: true, tipo: true, permissoes: true } } },
       });
       if (!u) return await concluir("FALHOU", { erro: `${a.responsavelNome} não tem mais acesso ao sistema. Abra o agendamento e salve de novo para ficar como responsável.` });
@@ -316,32 +319,38 @@ export async function enviarAgendadosDoDia(agora = new Date(), opcoes: OpcoesDaP
   const prazo = relogio() + (opcoes.prazoMs ?? PRAZO_DA_PARTE_MS);
   const dia = hojeBR(agora);
   const ativos = await prisma.agendamentoRelatorio.findMany({
-    where: { ativo: true },
-    select: { id: true, empresaId: true, frequencia: true, diaSemana: true, diaMes: true },
+    // Caçada FI2-1: empresa desativada (login bloqueado) não manda mais relatório a ninguém
+    where: { ativo: true, empresa: { ativo: true } },
+    select: { id: true, empresaId: true, frequencia: true, diaSemana: true, diaMes: true, atualizadoEm: true },
     orderBy: { criadoEm: "asc" },
   });
-  const hoje = ativos.filter((a) => saiNoDia(a, dia));
-  const resumo = { dia, agendamentos: hoje.length, enviados: 0, parciais: 0, falhas: 0, jaSaiu: 0, retomados: 0, faltam: 0 };
-  const chaves = hoje.map((a) => chaveAutomatica(a.id, dia));
+  // Rotinas: empresa inativa fica de fora
+  const ativas = new Set(await soAtivas(ativos.map((a) => a.empresaId)));
+  const candidatos = ativos.filter((a) => ativas.has(a.empresaId))
+    .flatMap((a) => diasDeEnvio(a, dia, hojeBR(a.atualizadoEm)).map((d) => ({ ...a, dia: d })));
+  const chaves = candidatos.map((a) => chaveAutomatica(a.id, a.dia));
   // O preso em ENVIANDO: a chave é solta (o histórico guarda a tentativa interrompida) e o agendamento sai de novo
   const presos = await prisma.envioRelatorioAgendado.updateMany({
     where: { chaveAutomatica: { in: chaves }, situacao: "ENVIANDO", criadoEm: { lt: new Date(Date.now() - ENVIANDO_PRESO_MS) } },
     data: { situacao: "FALHOU", erro: MSG_ENVIO_INTERROMPIDO, chaveAutomatica: null, concluidoEm: new Date() },
   });
-  resumo.retomados = presos.count;
   const feitos = new Set((await prisma.envioRelatorioAgendado.findMany({ where: { chaveAutomatica: { in: chaves } }, select: { chaveAutomatica: true } })).map((e) => e.chaveAutomatica));
+  // O dia anterior que já saiu não conta como envio de hoje; o de hoje que já saiu conta como "já saiu"
+  const hoje = candidatos.filter((a) => a.dia === dia || !feitos.has(chaveAutomatica(a.id, a.dia)));
+  const resumo = { dia, agendamentos: hoje.length, enviados: 0, parciais: 0, falhas: 0, jaSaiu: 0, retomados: presos.count, faltam: 0 };
   for (const a of hoje) {
-    if (feitos.has(chaveAutomatica(a.id, dia))) { resumo.jaSaiu++; continue; }
+    if (feitos.has(chaveAutomatica(a.id, a.dia))) { resumo.jaSaiu++; continue; }
     if (relogio() >= prazo) { resumo.faltam++; continue; }
     try {
-      const r = await enviarAgendamento({ empresaId: a.empresaId, agendamentoId: a.id, agora });
+      const r = await enviarAgendamento({ empresaId: a.empresaId, agendamentoId: a.id, agora, dia: a.dia });
       if (!r) resumo.jaSaiu++;
-      else if (r.situacao === "ENVIADO") resumo.enviados++;
-      else if (r.situacao === "PARCIAL") resumo.parciais++;
-      else resumo.falhas++;
+      else if (r.situacao === "ENVIADO") { resumo.enviados++; await acertoNaRotina(a.empresaId); }
+      else if (r.situacao === "PARCIAL") { resumo.parciais++; await acertoNaRotina(a.empresaId); }
+      else { resumo.falhas++; await falhaNaRotina(a.empresaId, new Error("O relatório agendado não saiu.")); }
     } catch (e) {
       console.error("[agendador] agendamento", a.id, e);
       resumo.falhas++;
+      await falhaNaRotina(a.empresaId, e);
     }
   }
   return resumo;

@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { enviarLembreteOrcamento } from "@/lib/email";
 import { diasDesde, lembreteDoEnviado, podeLembrar, type OrcamentoDoLembrete } from "@/lib/orcamentos/lembretes";
+import { responderRotina, type Contexto } from "@/lib/rotinas/servidor";
 
 /**
  * Processa os lembretes de orçamento (deve ser chamado 1x/dia por um cron).
@@ -17,7 +18,7 @@ function autorizado(req: NextRequest): boolean {
   return segredoDoCronConfere(req.headers.get("authorization"), secret); // SEG-31: tempo constante
 }
 
-async function processar(): Promise<{ enviados: number; detalhes: Record<string, number> }> {
+async function processar(ctx: Contexto): Promise<{ enviados: number; detalhes: Record<string, number> }> {
   const agora = new Date();
   const det = { nao_respondido: 0, vencendo: 0, vencido: 0, aprovado_sem_os: 0 };
 
@@ -27,8 +28,11 @@ async function processar(): Promise<{ enviados: number; detalhes: Record<string,
   const comOrcamentos = new Set(await empresasComModulo(ativas.map((c) => c.empresaId), "orcamentos"));
   const configs = ativas.filter((c) => comOrcamentos.has(c.empresaId));
 
-  for (const cfg of configs) {
-    const empresaId = cfg.empresaId;
+  // Rotinas: empresa inativa fica de fora; a falha de uma empresa não para as outras (fica registrada e o
+  // administrador vê o aviso); falha passageira tenta de novo (o orçamento já lembrado hoje não repete: lembreteEnviadoEm)
+  const porId = new Map(configs.map((c) => [c.empresaId, c]));
+  await ctx.porEmpresa(porId.keys(), async (empresaId) => {
+    const cfg = porId.get(empresaId)!;
     /** Reserva antes de mandar: duas rodadas ao mesmo tempo não mandam o mesmo lembrete. Se o envio falha, devolve */
     const mandar = async (o: OrcamentoDoLembrete & { id: string }, tipo: keyof typeof det) => {
       const reserva = await prisma.orcamento.updateMany({
@@ -65,18 +69,20 @@ async function processar(): Promise<{ enviados: number; detalhes: Record<string,
         await mandar(o, "aprovado_sem_os");
       }
     }
-  }
+  });
 
   const enviados = Object.values(det).reduce((a, b) => a + b, 0);
   return { enviados, detalhes: det };
 }
 
+export const maxDuration = 300;
+
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  return NextResponse.json(await processar());
+  return responderRotina("email-lembretes", processar);
 }
 
 export async function POST(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  return NextResponse.json(await processar());
+  return responderRotina("email-lembretes", processar);
 }

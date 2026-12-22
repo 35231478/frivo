@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro, type Opcao } from "@/components/listagem/listagem-ui";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
@@ -123,9 +124,10 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
             <BarraDaLista esquerda={contadoresUi} />
             <div className="text-center py-16">
             <Truck className="w-10 h-10 text-ink-subtle mx-auto mb-3" />
-            <p className="text-ink font-medium">{f.q ? `Nenhum veículo encontrado para “${f.q}”` : "Nenhum veículo encontrado"}</p>
+            <p className="text-ink font-medium">{f.q ? `Nenhum veículo encontrado para “${f.q}”` : filtrosAtivos > 0 ? "Nenhum veículo encontrado" : "Nenhum veículo cadastrado"}</p>
             <p className="text-sm text-ink-muted mt-1">{filtrosAtivos > 0 ? "Ajuste a busca ou os filtros." : "Cadastre o primeiro veículo da frota."}</p>
             {filtrosAtivos > 0 && <button onClick={limpar} className="mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Limpar filtros</button>}
+            {filtrosAtivos === 0 && podeGerenciar && <div className="mt-3"><AcaoVazio rotulo="Novo veículo" href="/veiculos/novo" /></div>}
             </div>
           </div>
         ) : (

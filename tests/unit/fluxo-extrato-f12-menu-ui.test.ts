@@ -67,6 +67,7 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
       "Notas fiscais",
       "Notas recebidas",
       "Relatórios",
+      "Fechamento do mês", // saída dos dados (22/12): o mês inteiro para o contador
       "Histórico",
       "Faturamento",
       "Cadastros",

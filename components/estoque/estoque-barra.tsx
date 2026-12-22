@@ -11,6 +11,7 @@ import { CampoBusca, type Opcao } from "@/components/listagem/listagem-ui";
 import { CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import { GavetaImportacao } from "@/components/importacao/importar-planilha";
+import { AbasSituacao } from "@/components/listagem/abas-situacao";
 
 /**
  * O ALTO DA TELA ESTOQUE (o cabeçalho padrão das listas): título com o ⓘ, total e busca por produto numa linha; à
@@ -104,5 +105,21 @@ export function BarraExtrato({ periodo, tipos, origens }: { periodo: PeriodoTela
         { id: "origem", label: "Origem", params: ["origem"], render: () => <FiltroSelectUrl param="origem" vazio="Todas as origens" opcoes={origens} rotulo="Origem" className="w-full" /> },
       ]}
     />
+  );
+}
+
+/**
+ * Lacunas de Compras e Estoque: as abas da lista (Disponível, Reservado, Esgotado, Todos), com a contagem de cada uma,
+ * como no Conta Azul. A aba vai na URL (`aba`; Todos = sem o parâmetro) e volta para a página 1.
+ */
+export function AbasEstoque<T extends string>({ abas, contagem }: { abas: readonly { id: T; label: string }[]; contagem: Record<T, number> }) {
+  const { navegar } = useListaUrl();
+  const sp = useSearchParams();
+  const atual = (sp.get("aba") ?? "todos") as T;
+  return (
+    <div className="overflow-x-auto" data-abas-estoque>
+      <AbasSituacao abas={abas} valor={abas.some((a) => a.id === atual) ? atual : ("todos" as T)} contagem={contagem} rotulo="Situação do estoque"
+        onChange={(aba) => navegar({ aba: aba === "todos" ? null : aba, pagina: null })} className="w-full sm:w-auto" />
+    </div>
   );
 }

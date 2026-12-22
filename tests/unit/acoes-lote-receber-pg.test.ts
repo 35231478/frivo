@@ -312,11 +312,13 @@ describe.skipIf(!URL_PG)("Ações em lote do receber, PR 7 (PostgreSQL real)", (
       expect(resumo.ignoradas).toEqual([{ id: falha.id, numero: falha.numero, motivo: "O banco não devolveu o boleto: Falha ao baixar PDF (500)" }]);
     });
 
-    it("permissão do Download do boleto da linha (Financeiro › Visualizar)", async () => {
+    it("permissão: Financeiro › Visualizar e Contas a receber", async () => {
       const b = await cr({ boletoStatus: "EMITIDO", boletoId: "cod-p" });
-      const p = permissoesTotais(); p.financeiro.visualizar = false;
-      logar(p);
-      try { expect((await cobranca([b.id])).status).toBe(403); } finally { logar(); }
+      for (const acao of ["visualizar", "contasReceber"] as const) {
+        const p = permissoesTotais(); p.financeiro[acao] = false;
+        logar(p);
+        try { expect((await cobranca([b.id])).status, acao).toBe(403); } finally { logar(); }
+      }
     });
   });
 

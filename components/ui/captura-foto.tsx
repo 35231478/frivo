@@ -1,10 +1,11 @@
 "use client";
 
+import { arquivoLeve } from "@/lib/arquivo-leve";
 import { useRef, type ChangeEvent } from "react";
 import { Camera, RotateCcw, X } from "lucide-react";
 
-/** O teto de uma foto de assinatura: acima disso a câmera do celular já está exagerando. */
-export const TAMANHO_MAX_FOTO = 6 * 1024 * 1024;
+/** O mesmo teto do servidor (lib/anexos-server); a foto do celular é reduzida antes de conferir */
+export const TAMANHO_MAX_FOTO = 3 * 1024 * 1024;
 
 /**
  * A FOTO TIRADA NA HORA — a câmera do aparelho abre direto, e o que fica é uma data URL.
@@ -33,10 +34,11 @@ export function CapturaFoto({
 }) {
   const camera = useRef<HTMLInputElement>(null);
 
-  function pegar(e: ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
+  async function pegar(e: ChangeEvent<HTMLInputElement>) {
+    const original = e.target.files?.[0];
     e.target.value = "";
-    if (!f) return;
+    if (!original) return;
+    const f = await arquivoLeve(original, 1600);
     if (f.size > tamanhoMax) {
       onErro?.(`A foto passou de ${Math.round(tamanhoMax / 1024 / 1024)} MB. Tire outra.`);
       return;

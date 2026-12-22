@@ -31,7 +31,7 @@ vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 const como = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1", extra: Record<string, unknown> = {}) => {
   sessao.atual = { user: { id: empresaId === "e1" ? "uA" : "uB", name: "Ana", email: "ana@x.com", empresaId, empresaNome: "Empresa", role: "OPERADOR", permissoes, tecnicoId: null, ...extra } };
 };
-const comPmoc = (acoes: Acao[], extra: Record<string, unknown> = {}) => como(montarPermissoes({ pmoc: acoes }), "e1", extra);
+const comPmoc = (acoes: Acao[], extra: Record<string, unknown> = {}) => como(montarPermissoes({ pmoc: acoes, ordens: ["visualizar"] }), "e1", extra);
 const semModulo = () => como(montarPermissoes({ ordens: ["visualizar", "criar", "editar", "excluir"], equipamentos: ["visualizar", "editar"] }));
 const tecnicoDoApp = () => como(PRESETS.TECNICO, "e1", { role: "TECNICO", tecnicoId: "t1" });
 
@@ -247,6 +247,9 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências (PostgreSQL real)", () => {
     expect(soVe.json.ordens).toEqual([]);
     comPmoc(["visualizar", "editar"]);
     expect((await chamar("lista", "GET", { id })).json.ordens).toHaveLength(2);
+    // Acesso 22/12, ponto 12: sem OS › Visualizar, o formulário não oferece as OS do cliente
+    como(montarPermissoes({ pmoc: ["visualizar", "editar"] }));
+    expect((await chamar("lista", "GET", { id })).json.ordens).toEqual([]);
   });
 
   /* ───────── editar ───────── */

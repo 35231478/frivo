@@ -1,9 +1,14 @@
+import { rotuloDaOs } from "@/lib/os/rotulo";
+import { MSG_JA_COMECOU, conflitosNoHorario, textoDoConflito } from "@/lib/linha-do-tempo/regras";
+import { visitasDosTecnicosNoDia } from "@/lib/calendario/sugestao-server";
+import { limitesDoDia } from "@/lib/operacao/atividades-do-dia-server";
 import { contratoDaOs } from "@/lib/os/contrato-da-os-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { Prioridade, StatusOS } from "@prisma/client";
 import { erroDoLocalDaOs, erroDoResponsavelDaOs } from "@/lib/os/vinculos-os";
 import { fixarLimitesDaOs } from "@/lib/atendimento/prazo-server";
+import { orcamentosVisiveis, veCobrancaDaOs } from "@/lib/os/valores-visiveis";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { travaDasLinhasDaOs } from "@/lib/os/trava-edicao-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
@@ -28,7 +33,7 @@ import { lerPrazoDigitado } from "@/lib/os/prazo-execucao";
 import { lerPrevistoDigitado, PREVISTO_MAXIMO } from "@/lib/os/previsto-executado";
 import { confirmarRetornosDe, reabrirRetornosDe } from "@/lib/retornos/pendencia-server";
 import { travaIniciarOs } from "@/lib/pedido-cliente/server";
-import { diaCivilUTC, ehDiaCivil, instanteBR, partesBR } from "@/lib/fuso";
+import { chaveDiaBR, diaCivilUTC, ehDiaCivil, instanteBR, partesBR } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { aposReagendarVisita } from "@/lib/os/reagendar-server";
 import { diaNoHistorico, mudancasEntre } from "@/lib/os/ficha/historico-field";
@@ -82,7 +87,7 @@ export async function GET(_: NextRequest, { params }: Params) {
           orcamento: {
             select: {
               id: true, codigo: true, nome: true, status: true, totalGeral: true,
-              criadoEm: true, validadeEm: true, tokenPublico: true,
+              criadoEm: true, validadeEm: true, tokenPublico: true, vendedorId: true,
             },
           },
         },
@@ -95,7 +100,9 @@ export async function GET(_: NextRequest, { params }: Params) {
   // deixar a pessoa digitar e só recusar no salvar. A central já calcula o mesmo no servidor.
   // Custo na OS: sem permissão de ver custo, os materiais dos itens vêm sem `custoUnit`
   const itensOrcamento = usuarioVeCustoDeCompra(session.user) ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
-  return NextResponse.json({ ...os, itensOrcamento, trava: await travaDasLinhasDaOs(id) });
+  // Ver a OS não abre a cobrança nem os orçamentos: sem a permissão, os valores e o link público não saem daqui
+  const medicaoItens = veCobrancaDaOs(session.user) ? os.medicaoItens : [];
+  return NextResponse.json({ ...os, itensOrcamento, medicaoItens, orcamentos: orcamentosVisiveis(os.orcamentos, session.user), trava: await travaDasLinhasDaOs(id) });
 }
 
 // Reagendamento rápido: o arrastar do calendário manda só o dia; a gaveta "Editar OS" manda dia E hora
@@ -148,13 +155,25 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return instanteBR(y, mo, d, p.hora, p.minuto);
   };
 
-  const detalhes = `Movida para ${ds}/${ms}/${ys}${horaTexto ? ` às ${horaTexto}` : ""}`;
+  const detalhes = `Movida para ${ds}/${ms}/${ys}${horaTexto ? ` às ${horaTexto}` : ""}${body?.confirmarConflito === true ? ", com conflito de horário confirmado" : ""}`;
   if (atividadeId) {
-    const ativ = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ordemServicoId: id } });
+    const ativ = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ordemServicoId: id }, include: { tecnicosEquipe: { select: { tecnicoId: true } } } });
     if (!ativ) return NextResponse.json({ erro: "Atividade não encontrada." }, { status: 404 });
+    // VO-38: a mesma regra da Linha do tempo (app/api/linha-do-tempo/mover): visita que já começou (em andamento ou
+    // concluída) não se reagenda por aqui; ajusta-se na OS. Antes, o arrastar da Agenda mudava a data da visita
+    // concluída e mandava "OS reagendada" ao técnico.
+    if (ativ.status !== "AGENDADA") return erroNoCampo("visitaData", MSG_JA_COMECOU);
+    const quando = desloca(ativ.dataAgendada);
+    const semHorario = !horaNova && ativ.semHorario;
+    // VO-39: conflito de horário de quem executa, como na Linha do tempo (lib/linha-do-tempo/regras › conflitosNoHorario).
+    // Recusa com 409 e a lista; a tela pergunta e reenvia com `confirmarConflito`. Visita "sem horário" não conflita.
+    const conflitos = semHorario ? [] : await conflitosDaVisita(empresaId, ativ, quando);
+    if (conflitos.length && body?.confirmarConflito !== true) {
+      return NextResponse.json({ erro: `Conflito de horário: ${conflitos.join(", ")}.`, conflitos }, { status: 409 });
+    }
     await prisma.atividadeOs.update({
       where: { id: atividadeId },
-      data: { dataAgendada: desloca(ativ.dataAgendada), ...(horaNova ? { semHorario: false } : {}) },
+      data: { dataAgendada: quando, ...(horaNova ? { semHorario: false } : {}) },
     });
     // A data prevista acompanha as visitas, o push "OS reagendada", o histórico e o status: o mesmo da Linha do tempo
     await aposReagendarVisita({ empresaId, usuarioId, osId: id, atividadeId, dataAnterior: ativ.dataAgendada, previsaoAtual: os.previsaoConclusao, detalhes });
@@ -406,4 +425,23 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const r = await cancelarOs(id, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", motivo, role: session.user!.role, permissoes: session.user!.permissoes }, { recusa });
   if (!r.ok) return NextResponse.json({ erro: r.motivo }, { status: statusHttp(r) });
   return NextResponse.json({ ok: true, status: "CANCELADA" });
+}
+
+/**
+ * VO-39: as outras visitas marcadas, no mesmo dia, de quem executa esta (o responsável e a equipe) que se sobrepõem ao
+ * novo horário. A mesma conta da Linha do tempo (app/api/linha-do-tempo/mover). Texto pronto: "OS-1234 às 09:00".
+ */
+async function conflitosDaVisita(
+  empresaId: string,
+  ativ: { id: string; tecnicoId: string | null; duracaoMin: number | null; tecnicosEquipe: { tecnicoId: string }[] },
+  quando: Date,
+): Promise<string[]> {
+  const executores = [...new Set([ativ.tecnicoId, ...ativ.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x))];
+  if (!executores.length) return [];
+  const outras = await visitasDosTecnicosNoDia(prisma, empresaId, executores, limitesDoDia(chaveDiaBR(quando)), ativ.id);
+  const p = partesBR(quando);
+  return conflitosNoHorario(
+    outras.filter((o) => o.dataAgendada).map((o) => { const q = partesBR(o.dataAgendada!); return { id: o.id, inicioMin: q.hora * 60 + q.minuto, duracaoMin: o.duracaoMin, rotulo: rotuloDaOs(o.ordemServico.numero) }; }),
+    p.hora * 60 + p.minuto, ativ.duracaoMin,
+  ).map(textoDoConflito);
 }

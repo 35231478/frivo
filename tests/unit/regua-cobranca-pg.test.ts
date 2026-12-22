@@ -1,6 +1,6 @@
 /**
  * Cobrança C2, PostgreSQL real, rotina e rotas reais (só o Resend é de mentira): a régua de cobrança por e-mail.
- *  - D-3 e D0 saem com o "Lembrete de vencimento"; D+3 e D+7 com o "Cobrança em atraso"; a etapa perdida sai dentro da
+ *  - D-3 e D0 saem com o "Lembrete de vencimento" (o D0 que só sai no dia seguinte, com o de atraso); D+3 e D+7 com o "Cobrança em atraso"; a etapa perdida sai dentro da
  *    janela; a parcela vencida há muito tempo não recebe nada;
  *  - para quando paga (recebida, perda, excluída) e respeita o saldo; cliente fora da régua e preferência "receber
  *    lembretes" desligada; sem e-mail de cobrança: registrado, sem histórico;
@@ -137,7 +137,7 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     expect(resend.enviados.every((m) => [m.to].flat().includes("financeiro@alfa.com"))).toBe(true);
     expect([resend.enviados[0].cc].flat()).toContain("sindico@alfa.com");
     const porAssunto = (frag: string) => resend.enviados.filter((m) => m.subject.includes(frag)).length;
-    expect(porAssunto("atraso")).toBe(3); // crC, crD, crE
+    expect(porAssunto("atraso")).toBe(4); // crC, crD, crE e crG (FX-28: venceu ontem; o D0 atrasado não diz mais "vence hoje")
     expect(await lembretes("crA")).toEqual(["-3 ENVIADO"]);
     expect(await lembretes("crD")).toEqual(["7 ENVIADO"]);
     expect(await lembretes("crK3")).toEqual(["0 SEM_DESTINATARIO"]);
