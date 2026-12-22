@@ -232,3 +232,35 @@ describe("A20: a faxina tira o que já subiu de OS fora do dia e da Agenda", () 
     expect(faxina).toHaveBeenCalledWith(["doDia", "daAgenda"]);
   });
 });
+
+/* ═════════════ PR 1315 — o que é da própria pessoa sai primeiro ═════════════ */
+
+describe("PR 1315: só consulta com fila de OS maior que um envio", () => {
+  it("a ciência da LGPD e a assinatura sobem mesmo gravadas depois; as gravações de OS continuam no aparelho", async () => {
+    const banco = await BancoTecnico.abrir("uConsulta", new IDBFactory());
+    // O servidor de quem só consulta: a da pessoa grava, a de OS é recusada; envio só de OS volta 403 por inteiro
+    const servidor = vi.fn(async (url: string, init?: RequestInit) => {
+      if (!String(url).includes("/sync")) return json({});
+      const ops = JSON.parse(String(init!.body)).operacoes as { id: string; tipo: string }[];
+      const pessoa = (o: { tipo: string }) => o.tipo === "primeiroAcesso" || o.tipo === "minhaAssinatura";
+      if (!ops.some(pessoa)) return json({ erro: "Sem permissão para esta ação" }, 403);
+      return json({ resultados: ops.map((o) => (pessoa(o) ? { id: o.id, ok: true, status: 201 } : { id: o.id, ok: false, status: 403, erro: "Sem permissão para esta ação" })) });
+    });
+    let ligado = false;
+    const motor = new MotorSync(banco, { fetch: servidor as unknown as typeof fetch, online: () => ligado });
+    const deOs = Array.from({ length: 45 }, (_, i) => ({ tipo: "visualizada", atividadeId: `a${i}`, dados: {} }));
+    await motor.registrar([
+      ...deOs,
+      { tipo: "primeiroAcesso", atividadeId: SEM_OS, dados: { clientId: "pa", item: "LGPD", resultado: "CIENTE" } },
+      { tipo: "minhaAssinatura", atividadeId: SEM_OS, dados: { assinatura: "data:image/png;base64,AAAA" } },
+    ] as any);
+    await motor.aguardar();
+    ligado = true;
+    await motor.sincronizar();
+    await motor.aguardar();
+    const fila = await banco.fila();
+    const faltam = fila.filter((o) => o.estado !== "enviada");
+    expect(faltam.filter((o) => o.tipo !== "visualizada")).toEqual([]);
+    expect(faltam).toHaveLength(45);
+  });
+});
