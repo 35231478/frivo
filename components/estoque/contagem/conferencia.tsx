@@ -59,7 +59,7 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
 
   const sel = [...marcados];
   return (
-    <div className="space-y-4 max-w-4xl pb-24" data-conferencia data-situacao={dados.situacao}>
+    <div className="space-y-4 max-w-4xl pb-40 md:pb-24" data-conferencia data-situacao={dados.situacao}>
       <Link href="/estoque/contagens" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Contagens</Link>
       <div>
         <h1 className="page-title">{dados.numero} · {ROTULO_SITUACAO_CONTAGEM[dados.situacao]}</h1>
@@ -144,7 +144,7 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
       )}
 
       {(emConferencia || dados.situacao === "ABERTA") && (
-        <div className="fixed bottom-0 inset-x-0 md:static bg-white md:bg-transparent border-t md:border-0 border-surface-border p-3 md:p-0 flex flex-wrap gap-2 justify-end" data-acoes>
+        <div className="fixed bottom-[calc(4rem+var(--area-segura-baixo))] inset-x-0 z-20 md:static bg-white md:bg-transparent border-t md:border-0 border-surface-border p-3 md:p-0 flex flex-wrap gap-2 justify-end" data-acoes>
           {dados.situacao === "ABERTA" && <TrocarQuemConta id={dados.id} numero={dados.numero} responsavelId={dados.responsavelId} pessoas={pessoas} />}
           {dados.situacao !== "APROVADA" && <CancelarContagem id={dados.id} numero={dados.numero} />}
           {emConferencia && sel.length > 0 && <Button type="button" variant="secondary" disabled={enviando} onClick={() => decidir({ recontar: sel }, `Pedir recontagem de ${sel.length} ${sel.length === 1 ? "item" : "itens"}?`)} data-recontar><RotateCcw className="w-4 h-4" /> Recontar ({sel.length})</Button>}
