@@ -79,7 +79,7 @@ base local, com dados fictícios. "Antes" é a master e "depois" é este ramo, o
   1. Separar o material da OS, cancelar a OS e devolver o material ao estoque.
   2. Reabrir a OS.
   3. A separação dizia "Tudo separado" com o material no estoque, e recusava separar ou informar o consumo. A OS ficava fora da fila "A separar".
-- **Correção:** ao reabrir a OS, à mão ou pelo contrato que volta a Ativo, o material devolvido sem consumo volta a "A separar". O saldo não muda, porque a reserva e a devolução já se anularam. A sobra devolvida depois do consumo fica como está.
+- **Correção:** ao reabrir a OS, o material devolvido sem consumo volta a "A separar". O saldo não muda, porque a reserva e a devolução já se anularam. A sobra devolvida depois do consumo fica como está.
 - **OS já reaberta antes desta correção:** "Desfazer" na tela de devolução resolve.
 - **Prints:** `antes|depois-material-os-reaberta-{1440,390}.png`.
 

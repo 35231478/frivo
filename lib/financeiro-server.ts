@@ -1,5 +1,4 @@
 import { empresasComModulo, temModulo } from "@/lib/modulos/servidor";
-import { liberarDevolvidosAoReabrir } from "@/lib/estoque/separacao-server";
 import { Prisma, type StatusContaReceber } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { faturamentoDaOrigem, orcamentoJaFaturado, travarParaFaturar } from "@/lib/faturamento-os";
@@ -967,12 +966,8 @@ export async function reabrirOsDoContrato(contratoId: string, motivo: string, us
   const voltam = await osCanceladasPeloContrato(contratoId, agora);
   let reabertas = 0;
   for (const os of voltam) {
-    const voltou = await prisma.$transaction(async (tx) => {
-      const r = await tx.ordemServico.updateMany({ where: { id: os.id, status: "CANCELADA" }, data: { status: "AGENDADA" } });
-      if (r.count) await liberarDevolvidosAoReabrir(tx, os.id);
-      return r.count > 0;
-    });
-    if (!voltou) continue;
+    const r = await prisma.ordemServico.updateMany({ where: { id: os.id, status: "CANCELADA" }, data: { status: "AGENDADA" } });
+    if (!r.count) continue;
     reabertas++;
     await prisma.osHistorico.create({
       data: {
