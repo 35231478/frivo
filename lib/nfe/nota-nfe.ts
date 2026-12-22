@@ -136,6 +136,8 @@ export interface ItemNfe {
   valorUnitario: number;
   cfop: string;
   csosn: string;
+  /** CSOSN 101: alíquota do crédito do ICMS (%) */
+  aliquotaCreditoSn: number | null;
   cstPis: string;
   cstCofins: string;
   regraId: string | null;
@@ -289,6 +291,27 @@ export interface DadosNfe {
 /** A classificação do IBS/CBS vai no item? Só no regime regular e com classificação de 6 dígitos */
 export const levaIbsCbsNfe = (regimeRegular: boolean, classTrib: string | null | undefined) => regimeRegular && /^\d{6}$/.test(classTrib ?? "");
 
+/** O grupo do ICMS do Simples Nacional: 101 leva o crédito (alíquota × valor da operação); 900 vai com alíquota 0 */
+export function icmsSimples(i: Pick<ItemNfe, "origem" | "csosn" | "aliquotaCreditoSn">, valorOperacao: number) {
+  const base = { origem: i.origem, cst: i.csosn };
+  if (i.csosn === "101") {
+    const percentual = i.aliquotaCreditoSn ?? 0;
+    return { ...base, creditoSimplesNacional: { percentual, valor: arred2((valorOperacao * percentual) / 100) } };
+  }
+  if (i.csosn === "900") return { ...base, aliquota: 0 };
+  return base;
+}
+
+/** Informações complementares: o texto da tela (ou o da natureza) e as observações das regras usadas, sem repetir */
+export function juntarInformacoes(principal: string | null | undefined, observacoes: readonly (string | null | undefined)[]) {
+  const partes: string[] = [];
+  for (const t of [principal, ...observacoes]) {
+    const v = t?.trim();
+    if (v && !partes.includes(v)) partes.push(v);
+  }
+  return partes.length ? partes.join(" ").slice(0, 2000) : null;
+}
+
 /** A nota no formato do POST /nfe do PlugNotas (o envio é um array com ela) */
 export function corpoNfePlugNotas(n: DadosNfe) {
   const d = n.destinatario;
@@ -346,7 +369,7 @@ export function corpoNfePlugNotas(n: DadosNfe) {
         ...(v.valorFrete > 0 ? { valorFrete: v.valorFrete } : {}),
         ...(v.valorDesconto > 0 ? { valorDesconto: v.valorDesconto } : {}),
         tributos: {
-          icms: { origem: i.origem, cst: i.csosn },
+          icms: icmsSimples(i, v.valorTotal + v.valorFrete - v.valorDesconto),
           pis: { cst: i.cstPis },
           cofins: { cst: i.cstCofins },
           ...(levaIbsCbsNfe(n.ibscbsRegimeRegular, i.ibscbsClassTrib)

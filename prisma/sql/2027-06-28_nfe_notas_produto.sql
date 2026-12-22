@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS "notas_fiscais_produto_itens" (
     "origem" VARCHAR(1) NOT NULL,
     "cfop" VARCHAR(4) NOT NULL,
     "csosn" VARCHAR(3) NOT NULL,
+    "aliquota_credito_sn" DECIMAL(5,2),
     "cst_pis" VARCHAR(2) NOT NULL,
     "cst_cofins" VARCHAR(2) NOT NULL,
     "regra_id" TEXT,
@@ -151,4 +152,4 @@ COMMIT;
 
 -- Conferir:
 -- SELECT table_name, count(*) FROM information_schema.columns WHERE table_name LIKE 'notas_fiscais_produto%' GROUP BY 1;
---   (notas_fiscais_produto 49, notas_fiscais_produto_itens 22, notas_fiscais_produto_eventos 7)
+--   (notas_fiscais_produto 49, notas_fiscais_produto_itens 23, notas_fiscais_produto_eventos 7)

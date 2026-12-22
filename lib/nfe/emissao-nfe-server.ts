@@ -22,7 +22,7 @@ import { AMBIENTE_NFE_LIBERADO, serieDaEmissao } from "@/lib/nfe/serie-nfe";
 import { garantirSerieNfe, reservarNumeroNfe } from "@/lib/nfe/numeracao-nfe-server";
 import { consultarNfe, emitirNfe, ligarNfeNoEmitente, sandboxDisponivel } from "@/lib/nfe/plugnotas-nfe";
 import {
-  aguardandoNfe, corpoNfePlugNotas, dataDoResumo, errosTransporte, indicadorIe, LINK_NFE_PRODUTO, nfeViva, pendenciasDestinatario,
+  aguardandoNfe, corpoNfePlugNotas, juntarInformacoes, dataDoResumo, errosTransporte, indicadorIe, LINK_NFE_PRODUTO, nfeViva, pendenciasDestinatario,
   pendenciasEmitenteNfe, statusDoResumo, valoresDaNota, type DestinatarioNfe, type ItemNfe, type StatusNfe, type TransporteNfe,
 } from "@/lib/nfe/nota-nfe";
 
@@ -170,6 +170,7 @@ async function itensDaNota(empresaId: string, linhas: { produtoId: string | null
   const porId = new Map(produtos.map((p) => [p.id, p]));
   const itens: ItemNfe[] = [];
   const proposta: ItemProposta[] = [];
+  const observacoes: string[] = [];
   for (const l of linhas) {
     const valorTotal = Math.round(l.quantidade * l.valorUnitario * 100) / 100;
     const base = { produtoId: l.produtoId, descricao: l.descricao, quantidade: l.quantidade, valorUnitario: l.valorUnitario, valorTotal };
@@ -191,12 +192,13 @@ async function itensDaNota(empresaId: string, linhas: { produtoId: string | null
       produtoId: p.id, codigo: p.codigo != null ? String(p.codigo) : p.id.slice(-8), descricao: l.descricao || p.nome, ncm: p.ncm!, cest: p.cest,
       gtin: p.gtin, origem: p.origemMercadoria ?? "0", unidade, unidadeTributavel: p.unidadeTributavel ?? unidade,
       quantidade: l.quantidade, valorUnitario: l.valorUnitario, cfop: t.tributacao.cfop, csosn: t.tributacao.csosn,
-      cstPis: t.tributacao.cstPis, cstCofins: t.tributacao.cstCofins, regraId: t.tributacao.regra.id,
+      aliquotaCreditoSn: t.tributacao.aliquotaCreditoSn, cstPis: t.tributacao.cstPis, cstCofins: t.tributacao.cstCofins, regraId: t.tributacao.regra.id,
       ibscbsClassTrib: t.tributacao.ibscbsClassTrib ?? classTribPadrao,
     });
+    if (t.tributacao.observacao) observacoes.push(t.tributacao.observacao);
     proposta.push({ ...base, ncm: formatarNcm(p.ncm), cfop: t.tributacao.cfop, csosn: t.tributacao.csosn, regra: t.tributacao.regra.nome, pendencia: null });
   }
-  return { itens, proposta };
+  return { itens, proposta, observacoes };
 }
 
 /* ───────── Proposta (a tela antes de emitir) ───────── */
@@ -228,9 +230,10 @@ async function montar(empresaId: string, e: EntradaNfe) {
   const linhas = carga.linhasDaOrigem
     ? carga.linhas.map((l) => ({ produtoId: l.produtoId, descricao: l.descricao, quantidade: Number(l.quantidade), valorUnitario: Number(l.valorUnitario) }))
     : await linhasInformadas(empresaId, e.linhas ?? []);
-  const { itens, proposta } = natureza
+  const { itens, proposta, observacoes } = natureza
     ? await itensDaNota(empresaId, linhas, natureza, dentroDoEstado, emitente.ibscbsClassTribPadrao)
-    : { itens: [] as ItemNfe[], proposta: [] as ItemProposta[] };
+    : { itens: [] as ItemNfe[], proposta: [] as ItemProposta[], observacoes: [] as string[] };
+  const informacoes = juntarInformacoes(e.informacoesComplementares?.trim() || natureza?.informacoesComplementares, observacoes);
   const valores = valoresDaNota(proposta.map((p) => ({ quantidade: p.quantidade, valorUnitario: p.valorUnitario })), e.valorFrete ?? 0, e.valorDesconto ?? 0);
   const transporte: TransporteNfe = e.transporte ?? { modalidadeFrete: 9 };
 
@@ -248,7 +251,7 @@ async function montar(empresaId: string, e: EntradaNfe) {
   if (carga.valorReceita != null && linhas.length && Math.abs(valores.valorTotal - carga.valorReceita) >= 0.01) {
     avisos.push(`O total da nota (${formatarMoeda(valores.valorTotal)}) é diferente do valor da receita (${formatarMoeda(carga.valorReceita)}).`);
   }
-  return { carga, emitente, destinatario, natureza, naturezasTodas, series, escolhaSerie, itens, proposta, valores, transporte, pendencias, avisos };
+  return { carga, emitente, destinatario, natureza, naturezasTodas, series, escolhaSerie, itens, proposta, valores, transporte, pendencias, avisos, informacoes };
 }
 
 /** Os produtos informados na tela (só os da empresa; quantidade e preço positivos) */
@@ -280,6 +283,7 @@ export async function propostaNfe(empresaId: string, e: EntradaNfe) {
     valores: { valorProdutos: m.valores.valorProdutos, valorFrete: m.valores.valorFrete, valorDesconto: m.valores.valorDesconto, valorTotal: m.valores.valorTotal },
     pendencias: m.pendencias,
     avisos: m.avisos,
+    informacoesComplementares: m.informacoes,
     ambiente: AMBIENTE_NFE_LIBERADO,
   };
 }
@@ -324,11 +328,11 @@ export async function emitirNfeProduto(empresaId: string, usuarioId: string | nu
         transpCidade: t.transpCidade?.trim() || null, transpUf: t.transpUf?.trim().toUpperCase() || null,
         volumesQuantidade: t.volumesQuantidade ?? null, volumesEspecie: t.volumesEspecie?.trim() || null,
         pesoLiquido: t.pesoLiquido ?? null, pesoBruto: t.pesoBruto ?? null,
-        informacoesComplementares: e.informacoesComplementares?.trim() || natureza.informacoesComplementares?.trim() || null,
+        informacoesComplementares: m.informacoes,
         ibscbsClassTrib: levaIbsCbs, emitidaPorId: usuarioId,
         itens: { create: m.itens.map((i, k) => ({
           produtoId: i.produtoId, ordem: k, codigo: i.codigo, descricao: i.descricao, ncm: i.ncm, cest: i.cest, gtin: i.gtin, origem: i.origem,
-          cfop: i.cfop, csosn: i.csosn, cstPis: i.cstPis, cstCofins: i.cstCofins, regraId: i.regraId, unidade: i.unidade,
+          cfop: i.cfop, csosn: i.csosn, aliquotaCreditoSn: i.aliquotaCreditoSn, cstPis: i.cstPis, cstCofins: i.cstCofins, regraId: i.regraId, unidade: i.unidade,
           unidadeTributavel: i.unidadeTributavel, quantidade: i.quantidade, valorUnitario: i.valorUnitario,
           valorTotal: m.valores.itens[k].valorTotal, valorFrete: m.valores.itens[k].valorFrete, valorDesconto: m.valores.itens[k].valorDesconto,
         })) },
@@ -356,7 +360,8 @@ async function enviar(empresaId: string, notaId: string, usuarioId: string | nul
   const itens: ItemNfe[] = n.itens.map((i) => ({
     produtoId: i.produtoId, codigo: i.codigo, descricao: i.descricao, ncm: i.ncm, cest: i.cest, gtin: i.gtin, origem: i.origem,
     unidade: i.unidade, unidadeTributavel: i.unidadeTributavel, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario),
-    cfop: i.cfop, csosn: i.csosn, cstPis: i.cstPis, cstCofins: i.cstCofins, regraId: i.regraId, ibscbsClassTrib: n.ibscbsClassTrib,
+    cfop: i.cfop, csosn: i.csosn, aliquotaCreditoSn: i.aliquotaCreditoSn != null ? Number(i.aliquotaCreditoSn) : null,
+    cstPis: i.cstPis, cstCofins: i.cstCofins, regraId: i.regraId, ibscbsClassTrib: n.ibscbsClassTrib,
   }));
   const corpo = corpoNfePlugNotas({
     id: idIntegracaoNfe(n),
@@ -468,10 +473,10 @@ export async function reenviarNfeProduto(empresaId: string, notaId: string, usua
         transpCidade: t.transpCidade?.trim() || null, transpUf: t.transpUf?.trim().toUpperCase() || null,
         volumesQuantidade: t.volumesQuantidade ?? null, volumesEspecie: t.volumesEspecie?.trim() || null,
         pesoLiquido: t.pesoLiquido ?? null, pesoBruto: t.pesoBruto ?? null,
-        informacoesComplementares: e.informacoesComplementares?.trim() || natureza.informacoesComplementares?.trim() || null,
+        informacoesComplementares: m.informacoes,
         itens: { create: m.itens.map((i, k) => ({
           produtoId: i.produtoId, ordem: k, codigo: i.codigo, descricao: i.descricao, ncm: i.ncm, cest: i.cest, gtin: i.gtin, origem: i.origem,
-          cfop: i.cfop, csosn: i.csosn, cstPis: i.cstPis, cstCofins: i.cstCofins, regraId: i.regraId, unidade: i.unidade,
+          cfop: i.cfop, csosn: i.csosn, aliquotaCreditoSn: i.aliquotaCreditoSn, cstPis: i.cstPis, cstCofins: i.cstCofins, regraId: i.regraId, unidade: i.unidade,
           unidadeTributavel: i.unidadeTributavel, quantidade: i.quantidade, valorUnitario: i.valorUnitario,
           valorTotal: m.valores.itens[k].valorTotal, valorFrete: m.valores.itens[k].valorFrete, valorDesconto: m.valores.itens[k].valorDesconto,
         })) },

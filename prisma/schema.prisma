@@ -11395,6 +11395,8 @@ model NotaFiscalProdutoItem {
   origem            String  @db.VarChar(1)
   cfop              String  @db.VarChar(4)
   csosn             String  @db.VarChar(3)
+  /// CSOSN 101: alíquota do crédito do ICMS (%)
+  aliquotaCreditoSn Decimal? @map("aliquota_credito_sn") @db.Decimal(5, 2)
   cstPis            String  @map("cst_pis") @db.VarChar(2)
   cstCofins         String  @map("cst_cofins") @db.VarChar(2)
   regraId           String? @map("regra_id")

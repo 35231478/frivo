@@ -37,15 +37,20 @@ export function baseSandboxValida(url: string): { ok: true } | { ok: false; moti
   return { ok: true };
 }
 
-/** O servidor tem o token do sandbox? (a tela avisa antes de tentar) */
-export const sandboxDisponivel = () => !!process.env[ENV_TOKEN]?.trim();
+const baseConfigurada = () => (process.env[ENV_URL]?.trim() || BASE_SANDBOX).replace(/\/$/, "");
+
+/** O servidor tem o token do sandbox e uma base que serve? (a tela avisa antes de tentar) */
+export const sandboxDisponivel = () => !!process.env[ENV_TOKEN]?.trim() && baseSandboxValida(baseConfigurada()).ok;
+
+/** Configuração errada: nada saiu do servidor (status < 500, então não é `incerto`) */
+const NADA_ENVIADO = 424;
 
 function conexao() {
   const token = process.env[ENV_TOKEN]?.trim();
-  if (!token) throw new ErroPlugNotas("A emissão de NF-e ainda não está ligada neste servidor. Fale com o suporte do Frivo.", 503);
-  const base = (process.env[ENV_URL]?.trim() || BASE_SANDBOX).replace(/\/$/, "");
+  if (!token) throw new ErroPlugNotas("A emissão de NF-e ainda não está ligada neste servidor. Fale com o suporte do Frivo.", NADA_ENVIADO);
+  const base = baseConfigurada();
   const v = baseSandboxValida(base);
-  if (!v.ok) throw new ErroPlugNotas(v.motivo, 503);
+  if (!v.ok) throw new ErroPlugNotas(v.motivo, NADA_ENVIADO);
   return { base, token };
 }
 
