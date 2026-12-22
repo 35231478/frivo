@@ -8,14 +8,14 @@ export const metadata: Metadata = { title: "Instalar o app" };
 export default function InstalarPage() {
   return (
     <div /* largura-propria: texto corrido: as instruções de instalação são leitura (lib/layout/largura-conteudo.ts) */ className="max-w-2xl mx-auto space-y-6">
-      <PageHeader title="Instalar o Frivo no celular" description="Use o Frivo como um app, direto na tela inicial" backHref={ROTA_INICIO} />
+      <PageHeader title="Instalar o Frivo no celular" backHref={ROTA_INICIO} />
 
       <div className="card-padded flex items-center gap-4">
         <div className="p-3 bg-primary-50 rounded-xl shrink-0">
           <Smartphone className="w-6 h-6 text-primary-600" />
         </div>
         <p className="text-sm text-ink-muted">
-          Instalado, o Frivo abre em tela cheia, carrega mais rápido e funciona offline nas telas já visitadas.
+          Instalado, o Frivo abre em tela cheia, carrega mais rápido e funciona sem internet nas telas já visitadas.
         </p>
       </div>
 

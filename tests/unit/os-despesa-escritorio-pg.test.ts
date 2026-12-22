@@ -146,4 +146,48 @@ describe.skipIf(!URL_PG)("Adicionar despesa pelo escritório (PostgreSQL real)",
     expect(await excluirDespesa(ator, clientId)).toMatchObject({ ok: false, status: 403, erro: MSG_DESPESA_DO_ESCRITORIO });
     expect(await prisma.despesaCampo.findUnique({ where: { id } })).not.toBeNull();
   });
+  it("VF-19: a busca da lista acha pela OS, pelo colaborador, pela descrição e pela categoria (sem acento também)", async () => {
+    const { listarDespesas } = await import("@/lib/execucao/despesas");
+    const achar = async (os: string) => (await listarDespesas("e1", { status: "TODAS", os })).length;
+    const todas = await prisma.despesaCampo.count({ where: { empresaId: "e1" } });
+    const doJoao = await prisma.despesaCampo.count({ where: { empresaId: "e1", tecnicoId: "t1" } });
+    expect(todas).toBeGreaterThan(0);
+    expect(await achar("OS-1")).toBe(await prisma.despesaCampo.count({ where: { empresaId: "e1", ordemServicoId: "osA" } }));
+    expect(await achar("joão")).toBe(doJoao);
+    expect(await achar("Maria")).toBe(await prisma.despesaCampo.count({ where: { empresaId: "e1", tecnicoId: "t2" } }));
+    expect(await achar("da ida")).toBe(await prisma.despesaCampo.count({ where: { empresaId: "e1", descricao: { contains: "da ida" } } }));
+    expect(await achar("pedagio")).toBe(await prisma.despesaCampo.count({ where: { empresaId: "e1", categoria: "PEDAGIO" } }));
+    expect(await achar("nada parecido")).toBe(0);
+  });
+
+  it("VF-18: a conta de reembolso do colaborador não aparece como fornecedor \"(sem cadastro)\"", async () => {
+    const { fornecedorDaConta } = await import("@/lib/financeiro/fornecedor");
+    const reembolso = await prisma.contaPagar.findFirst({ where: { empresaId: "e1", tecnicoId: "t1" } });
+    expect(reembolso).not.toBeNull();
+    expect(fornecedorDaConta(reembolso)).toMatchObject({ id: null, semCadastro: false });
+    expect(fornecedorDaConta(reembolso).nome).toBe(reembolso.fornecedor);
+  });
+  it("VF-20: o Exportar leva o recorte inteiro da tela (sem paginar) e o total bate com a lista", async () => {
+    comoEscritorio(montarPermissoes({ financeiro: ["visualizar"] }));
+    const get = async (rota: string, q: string) => {
+      const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
+      return (await mod.GET(new NextRequest(`http://localhost/api/x?${q}`))) as Response;
+    };
+    const q = "status=TODAS&os=jo%C3%A3o&pagina=2";
+    const lista = await (await get("despesas-campo", q)).json();
+    const res = await get("despesas-campo/exportar", q);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Disposition")).toContain("despesas-de-campo.csv");
+    const linhas = (await res.text()).replace(/^\uFEFF/, "").split("\n").slice(1).map((l) => l.split(";").map((c) => c.replace(/^"|"$/g, "")));
+    expect(lista.despesas).toHaveLength(0); // a lista pagina (a página 2 está vazia); o arquivo não
+    expect(lista.total).toBeGreaterThan(0);
+    expect(linhas).toHaveLength(lista.total);
+    expect(linhas.every((l) => l[1] === "João Silva")).toBe(true);
+    const soma = linhas.reduce((t, l) => t + Number(l[6].replace(",", ".")), 0);
+    const banco = await prisma.despesaCampo.aggregate({ where: { empresaId: "e1", tecnicoId: "t1" }, _sum: { valor: true } });
+    expect(soma).toBeCloseTo(Number(banco._sum.valor), 2);
+    // Sem o Financeiro: nada sai
+    comoEscritorio(montarPermissoes({}));
+    expect((await get("despesas-campo/exportar", q)).status).toBe(403);
+  });
 });

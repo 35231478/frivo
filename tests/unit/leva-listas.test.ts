@@ -363,7 +363,7 @@ describe("listas renderizadas no servidor", () => {
 
   it("Orçamentos: 130 orçamentos = 3 páginas de 50 (antes cortava em 100)", async () => {
     const h = await html(() => import("@/app/(dashboard)/orcamentos/page"), "pagina=3&periodo=todos");
-    expect(h).toContain("101–130");
+    expect(h).toContain("101 - 130 de 130");
     expect(linhasDe(h, "data-cartao")).toHaveLength(30);
     const v = await html(() => import("@/app/(dashboard)/orcamentos/page"), "ordem=valor&dir=desc&por=25&periodo=todos");
     expect(linhasDe(v, "data-cartao")[0]).toBe("or130");
@@ -371,21 +371,21 @@ describe("listas renderizadas no servidor", () => {
 
   it("OS: paginada (página 3 mostra 101–130); empresa da sessão", async () => {
     const h = await html(() => import("@/app/(dashboard)/ordens/page"), "pagina=3");
-    expect(h).toContain("101–130");
+    expect(h).toContain("101 - 130 de 130");
     // As OS da página 3 (as mais antigas), não as 100 primeiras
     expect(h).toContain("OS-0130");
     expect(h).toContain("OS-0101");
     expect(h).not.toContain("OS-0100");
     expect(h).not.toContain("OS-0001");
-    expect(h).toContain("data-pagina=\"3\"");
+    expect(h).toContain("data-pagina-ir=\"ultima\"");
     logar(permissoesTotais(), "e2");
     const b = await html(() => import("@/app/(dashboard)/ordens/page"), "");
-    expect(b).toContain("1–3");
+    expect(b).toContain("1 - 3 de 3");
   });
 
   it("OS: o período do seletor filtra no servidor (últimos 12 meses = todas; um intervalo antigo = nenhuma); a barra mostra o rótulo", async () => {
     const h = await html(() => import("@/app/(dashboard)/ordens/page"), "periodo=12m");
-    expect(h).toContain("1–50");
+    expect(h).toContain("1 - 50 de 130");
     expect(h).toMatch(/data-total-lista[^>]*>130</); // o total no cabeçalho
     expect(h).toContain("Últimos 12 meses");
     const v = await html(() => import("@/app/(dashboard)/ordens/page"), "de=2000-01-01&ate=2000-01-31");

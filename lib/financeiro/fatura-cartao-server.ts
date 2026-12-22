@@ -7,7 +7,6 @@ import { prisma } from "@/lib/prisma";
 import { hojeBR, lerPeriodo } from "@/lib/periodo";
 import { movimentosRealizados } from "@/lib/financeiro/movimentos";
 import { fontesDoRealizado, type Db } from "@/lib/financeiro/movimentos-server";
-import { formatarMoeda } from "@/lib/utils";
 import { criarTransferencia, type ResultadoTransferencia } from "@/lib/financeiro/transferencias-server";
 import {
   cartaoComDias, descricaoPagamentoFatura, erroDoValorDaFatura, faturasDoCartao, MSG_FATURA, MSG_PAGAR_FATURA, type Fatura, type PagarFaturaDados,
@@ -39,8 +38,8 @@ export async function faturasDaConta(empresaId: string, contaId: string, agora =
 
 /**
  * C7 — Pagar fatura: a transferência da conta escolhida para o cartão, ligada à fatura (`faturaMes`). As regras da
- * transferência (contas da empresa, ativas, data até hoje) valem; mais: a origem não é cartão, a fatura é do cartão e
- * o valor não passa do que falta pagar. A conciliação na conta corrente é a da transferência, sem nada novo.
+ * transferência (contas da empresa, ativas, data até hoje) valem; mais: a origem não é cartão e a fatura é do cartão.
+ * Acima do que falta pode: o excedente fica de crédito no cartão e abate a próxima fatura (faturasDoCartao). A conciliação na conta corrente é a da transferência, sem nada novo.
  */
 export async function pagarFatura(
   empresaId: string, usuarioId: string | null, cartaoId: string, d: PagarFaturaDados, agora = new Date(), db: Db = prisma,
@@ -49,7 +48,7 @@ export async function pagarFatura(
   if (!fat.ok) return { ok: false, status: fat.motivo === "NAO_ENCONTRADA" ? 404 : 400, erro: fat.erro };
   const fatura = fat.faturas.find((f) => f.mes === d.mes);
   if (!fatura) return { ok: false, status: 400, erro: MSG_PAGAR_FATURA.faturaNaoEncontrada, campos: { mes: MSG_PAGAR_FATURA.faturaNaoEncontrada } };
-  const erroValor = erroDoValorDaFatura(fatura, d.valor, formatarMoeda);
+  const erroValor = erroDoValorDaFatura(fatura);
   if (erroValor) return { ok: false, status: 400, erro: erroValor, campos: { valor: erroValor } };
   const [cartao, origem] = await Promise.all([
     db.contaBancaria.findFirst({ where: { id: cartaoId, empresaId }, select: { nome: true } }),

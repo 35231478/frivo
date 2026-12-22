@@ -71,7 +71,7 @@ export function MetricasApp({ painel }: { painel: PainelMetricasApp }) {
       </dl>
 
       <section className="bg-white rounded-card border border-surface-border" data-por-tecnico>
-        <h2 className="text-base font-semibold text-ink px-4 sm:px-6 pt-4 pb-3">Por técnico</h2>
+        <h2 className="text-base font-semibold text-ink px-4 sm:px-6 pt-4 pb-3">Por colaborador</h2>
         {tecnicos.length === 0 ? (
           <p className="text-sm text-ink-muted px-4 sm:px-6 pb-5" data-sem-atividades>Nenhuma atividade concluída nos últimos {dias} dias.</p>
         ) : (
@@ -80,7 +80,7 @@ export function MetricasApp({ painel }: { painel: PainelMetricasApp }) {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-y border-surface-border bg-surface-alt text-left text-[11px] uppercase tracking-wide text-ink-muted">
-                    <th className="px-4 py-2 font-medium">Técnico</th>
+                    <th className="px-4 py-2 font-medium">Colaborador</th>
                     <th className="px-3 py-2 font-medium text-right">OS</th>
                     {ORDEM.map((k) => (
                       <th key={k} className="px-3 py-2 font-medium text-right whitespace-nowrap">

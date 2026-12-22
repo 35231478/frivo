@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   const { session } = guard;
   const empresaId = session.user!.empresaId;
   const { searchParams } = new URL(req.url);
-  // Por padrão só os ativos (é o que os seletores usam); ?inativos=1 devolve os inativados (aba "Inativos")
+  // Por padrão só os ativos (é o que os seletores usam); ?inativos=1 devolve os arquivados (aba "Arquivados")
   const inativos = searchParams.get("inativos") === "1";
 
   const formularios = await prisma.formularioTemplate.findMany({

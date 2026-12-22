@@ -15,7 +15,6 @@ export async function TelaHorarioComercial() {
     <div>
       <PageHeader
         title="Horário comercial"
-        description="Dias e horas de expediente da empresa"
         dica="Usado no prazo de atendimento dos contratos marcados como “contar só em horário comercial”: fora do expediente o relógio do prazo para. Feriados não entram aqui."
         backHref="/configuracoes/operacionais"
       />
