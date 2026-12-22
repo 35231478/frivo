@@ -11,6 +11,7 @@
 import { z } from "zod";
 import { lerNumero, reais, textoNumero } from "@/lib/projetos/planilha";
 
+import { saudacao } from "@/lib/mensagens/saudacao";
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const r4 = (n: number) => Math.round((n + Number.EPSILON) * 10000) / 10000;
 const EPS = 0.00005;
@@ -173,7 +174,7 @@ const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 /** A mensagem do WhatsApp (e do e-mail pelo programa de quem envia) */
 export function mensagemAditivo(d: { obra: string; numero: number; valor: number; prazoNovo: string | null; url: string; empresa: string }): string {
   const partes = [d.valor !== 0 ? `no valor de ${reais(d.valor)}` : null, d.prazoNovo ? `com novo prazo final em ${dataBR(d.prazoNovo)}` : null].filter(Boolean).join(" e ");
-  return `Prezados,\n\nSegue o ${tituloAditivo(d.numero).toLowerCase()} da obra ${d.obra}${partes ? `, ${partes}` : ""}, para conferência e aprovação:\n${d.url}\n\nAtenciosamente,\n${d.empresa}`;
+  return `${saudacao()}\n\nSegue o ${tituloAditivo(d.numero).toLowerCase()} da obra ${d.obra}${partes ? `, ${partes}` : ""}, para conferência e aprovação:\n${d.url}\n\nAtenciosamente,\n${d.empresa}`;
 }
 
 /** O resumo do aditivo para a trilha ("R$ 1.200,00; prazo até 30/06/2027; 3 itens") */

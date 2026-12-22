@@ -13,7 +13,7 @@ import { avaliarFaixa, avisoFaixa, textoFaixa, type Faixa } from "@/lib/checklis
 export type TipoCampo = "TEXTO_CURTO" | "TEXTO_LONGO" | "NUMERO" | "SIM_NAO" | "MULTIPLA_ESCOLHA" | "DATA" | "FOTO" | "ASSINATURA";
 
 /** O campo como o construtor e o app o veem (o mesmo do GET /api/formularios). */
-export interface CampoPergunta { id?: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes?: unknown; /** Os pontos de cada opção da escolha ({ "Opção": n }) */ pontos?: unknown }
+export interface CampoPergunta { id?: string; label: string; /** Texto de ajuda da pergunta (modelo único, 22/12) */ descricao?: string | null; tipo: string; obrigatorio: boolean; ordem: number; opcoes?: unknown; /** Os pontos de cada opção da escolha ({ "Opção": n }) */ pontos?: unknown }
 
 /** A resposta "Atenção" (gravada assim, por extenso, como "Sim" e "Não") */
 export const ATENCAO = "Atenção";
@@ -72,16 +72,19 @@ export type TipoPergunta = "SIM_NAO_ATENCAO" | "SIM_NAO" | "TEXTO_CURTO" | "TEXT
 
 interface DefTipo { id: TipoPergunta; rotulo: string; tipo: TipoCampo; essencial?: boolean; opcoes?: () => unknown }
 
-/** Os essenciais (os botões de "adicionar com um clique") primeiro; os demais só na troca de tipo da pergunta. */
+/**
+ * O painel "Tipos de perguntas" (os nomes do Field). Os essenciais vêm primeiro. A seleção de hoje (MULTIPLA_ESCOLHA)
+ * aceita UMA opção no app, por isso o nome "Seleção única"; a múltipla seleção de verdade entra com os tipos novos.
+ */
 export const TIPOS_PERGUNTA: readonly DefTipo[] = [
   { id: "SIM_NAO_ATENCAO", rotulo: "Sim / Não / Atenção", tipo: "SIM_NAO", essencial: true, opcoes: () => ({ atencao: true }) },
-  { id: "TEXTO_CURTO", rotulo: "Texto", tipo: "TEXTO_CURTO", essencial: true },
-  { id: "NUMERO", rotulo: "Número", tipo: "NUMERO", essencial: true },
-  { id: "MULTIPLA_ESCOLHA", rotulo: "Escolha", tipo: "MULTIPLA_ESCOLHA", essencial: true, opcoes: () => ["Opção 1", "Opção 2"] },
-  { id: "FOTO", rotulo: "Foto", tipo: "FOTO", essencial: true },
+  { id: "TEXTO_CURTO", rotulo: "Resposta curta", tipo: "TEXTO_CURTO", essencial: true },
+  { id: "NUMERO", rotulo: "Numérica", tipo: "NUMERO", essencial: true },
+  { id: "MULTIPLA_ESCOLHA", rotulo: "Seleção única", tipo: "MULTIPLA_ESCOLHA", essencial: true, opcoes: () => ["Opção 1", "Opção 2"] },
+  { id: "FOTO", rotulo: "Imagem", tipo: "FOTO", essencial: true },
   { id: "ASSINATURA", rotulo: "Assinatura", tipo: "ASSINATURA", essencial: true },
   { id: "SIM_NAO", rotulo: "Sim / Não", tipo: "SIM_NAO" },
-  { id: "TEXTO_LONGO", rotulo: "Texto longo", tipo: "TEXTO_LONGO" },
+  { id: "TEXTO_LONGO", rotulo: "Resposta longa", tipo: "TEXTO_LONGO" },
   { id: "DATA", rotulo: "Data", tipo: "DATA" },
 ];
 
@@ -135,7 +138,7 @@ export function mover<T extends { ordem: number }>(l: T[], de: number, para: num
 
 /** Problemas que travam o Salvar (o texto mostrado ao dono) */
 export function problemaDaPergunta(c: CampoPergunta): string | null {
-  if (c.tipo === "MULTIPLA_ESCOLHA" && opcoesDaEscolha(c.opcoes).filter((o) => o.trim()).length < 2) return "A escolha precisa de pelo menos duas opções.";
+  if (c.tipo === "MULTIPLA_ESCOLHA" && opcoesDaEscolha(c.opcoes).filter((o) => o.trim()).length < 2) return "A seleção precisa de pelo menos duas opções.";
   if (c.tipo === "NUMERO") {
     const n = configNumero(c.opcoes);
     if (n.min !== null && n.max !== null && n.min > n.max) return "Na faixa esperada, o mínimo é maior que o máximo.";

@@ -13,7 +13,7 @@ export default function Erro({ error, reset }: { error: Error & { digest?: strin
   useRegistrarErro(error);
   return (
     <TelaErro
-      cheia icone={TriangleAlert} titulo="Algo deu errado" texto="Não foi possível abrir esta página."
+      cheia icone={TriangleAlert} titulo="Página indisponível" texto="Não foi possível abrir esta página."
       dica={<DicaCodigoErro digest={error.digest} />} data-pagina-erro="erro"
     >
       <LinkErro href="/" simples secundario data-acao-erro="inicio">Ir para o início</LinkErro>
