@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import { Loader2 } from "lucide-react";
-import type { ButtonHTMLAttributes } from "react";
+import { Children, isValidElement, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "success" | "outline" | "secondary" | "ghost" | "danger";
@@ -25,6 +25,15 @@ const sizes = {
   lg: "px-5 py-3 text-base",
 };
 
+// Internet lenta no celular: o botão de salvar diz "Salvando…" enquanto espera (no computador o rótulo fica)
+const VERBO_SALVAR = /^(Salvar|Cadastrar|Criar|Registrar)\b/;
+function texto(n: ReactNode): string {
+  if (typeof n === "string" || typeof n === "number") return String(n);
+  if (Array.isArray(n)) return n.map(texto).join("");
+  if (isValidElement<{ children?: ReactNode }>(n)) return texto(n.props.children);
+  return "";
+}
+
 export function Button({
   variant = "primary",
   size = "md",
@@ -34,9 +43,11 @@ export function Button({
   children,
   ...props
 }: ButtonProps) {
+  const salvando = !!loading && VERBO_SALVAR.test(Children.toArray(children).map(texto).join("").trim());
   return (
     <button
       {...props}
+      aria-busy={loading || undefined}
       disabled={disabled || loading}
       className={cn(
         "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-acento focus-visible:ring-offset-2",
@@ -46,7 +57,12 @@ export function Button({
       )}
     >
       {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-      {children}
+      {salvando ? (
+        <>
+          <span className="lg:hidden" data-salvando="">Salvando…</span>
+          <span className="max-lg:hidden contents">{children}</span>
+        </>
+      ) : children}
     </button>
   );
 }

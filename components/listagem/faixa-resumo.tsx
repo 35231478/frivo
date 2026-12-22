@@ -48,11 +48,12 @@ export function FaixaResumo({ itens, ativo, onEscolher, unidade }: {
                 className={cn("block w-full h-full text-left px-3 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-primary-500",
                   marcado ? "bg-acento-claro ring-2 ring-inset ring-primary-200" : "hover:bg-surface-alt")}
               >
-                <span className={cn("block text-[11px] text-ink-muted truncate", c.dica && "pr-5")}>{c.rotulo}</span>
+                <span className={cn("block text-[11px] text-ink-muted truncate", c.dica && "pr-5 max-lg:pr-8")}>{c.rotulo}</span>
                 <span className={cn("block font-display text-base font-bold tabular-nums leading-tight mt-0.5", c.cor)} data-card-valor>{valorSemMoeda(c.v)}</span>
                 <span className="block text-[10px] text-ink-muted" data-card-qtd>{c.q} {c.q === 1 ? unidade[0] : unidade[1]}</span>
               </button>
-              {c.dica && <span className="absolute top-1.5 right-2 print:hidden"><Dica texto={c.dica} rotulo={c.rotulo} /></span>}
+              {/* Celular: no meio da altura e longe da borda, para a faixa (que rola) não cortar a área de toque de 44 px */}
+              {c.dica && <span className="absolute top-1.5 right-2 max-lg:top-1/2 max-lg:-translate-y-1/2 max-lg:right-3.5 print:hidden"><Dica texto={c.dica} rotulo={c.rotulo} /></span>}
             </div>
           );
         })}

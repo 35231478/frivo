@@ -117,3 +117,11 @@ describe("DRE e Visão de caixa no celular", () => {
     expect(c).toContain("pl-8 sm:pl-[4.25rem] pr-3");
   });
 });
+
+describe("ícone de ajuda da faixa de totais no celular", () => {
+  it("abaixo do lg fica no meio da altura e longe da borda: a área de 44 px não é cortada pela faixa que rola", () => {
+    const c = ler("components/listagem/faixa-resumo.tsx");
+    // antes: top-1.5 right-2 em toda largura; a faixa (overflow-x-auto) cortava 7 px em cima e, no último card, a direita
+    expect(c).toContain('<span className="absolute top-1.5 right-2 max-lg:top-1/2 max-lg:-translate-y-1/2 max-lg:right-3.5 print:hidden">');
+  });
+});
