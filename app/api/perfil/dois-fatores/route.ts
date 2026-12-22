@@ -8,6 +8,8 @@ import { conferirBloqueio, limparTentativas, registrarTentativa } from "@/lib/ac
 import {
   confirmarAtivacao, desativarDoisFatores, estadoDoisFatores, iniciarAtivacao, novosCodigosRecuperacao,
 } from "@/lib/acesso/dois-fatores";
+import { MENSAGEM_DESATIVAR_EXIGIDO } from "@/lib/acesso/dois-fatores-obrigatorio";
+import { regravarSessaoAtual } from "@/lib/acesso/sessao-cookie";
 
 /**
  * Meu perfil › Segurança › Verificação em duas etapas (só da PRÓPRIA pessoa: o id vem da sessão).
@@ -15,7 +17,7 @@ import {
  *   GET                              o estado (ligada desde quando, quantos códigos de recuperação sobram)
  *   POST { acao: "iniciar", senha }  confere a senha e devolve o QR code (a ativação só vale depois de confirmar)
  *   POST { acao: "confirmar", codigo }  o 1º código do aplicativo liga o 2FA e devolve os códigos de recuperação
- *   POST { acao: "desativar", senha }   desliga (pede a senha)
+ *   POST { acao: "desativar", senha }   desliga (pede a senha; recusa quando o perfil de acesso exige o 2FA)
  *   POST { acao: "codigos", senha }     códigos de recuperação novos (os antigos deixam de valer)
  *
  * Senha errada e código errado contam no limite DOIS_FATORES (5 em 15 min por pessoa): quem pegou uma sessão aberta
@@ -57,7 +59,10 @@ export async function POST(req: NextRequest) {
     }
     if (!r.ok) return NextResponse.json({ erro: "Comece a ativação de novo: o QR code mudou ou a verificação já está ligada." }, { status: 409 });
     await limparTentativas("DOIS_FATORES", alvos);
-    return NextResponse.json({ ok: true, codigos: r.codigos, estado: await estadoDoisFatores(usuarioId) });
+    const res = NextResponse.json({ ok: true, codigos: r.codigos, estado: await estadoDoisFatores(usuarioId) });
+    // Ligou: se o perfil exigia, a marca sai do cookie desta sessão já (o portão do middleware libera o sistema)
+    if (session.user.ativarDoisFatores) await regravarSessaoAtual(req, res, (t) => ({ ...t, ativarDoisFatores: false }));
+    return res;
   }
 
   // As outras ações pedem a senha
@@ -76,6 +81,8 @@ export async function POST(req: NextRequest) {
   }
 
   if (corpo.acao === "desativar") {
+    // O perfil exige: não desliga (a tela nem mostra o botão). O administrador zera em Configurações › Usuários
+    if ((await estadoDoisFatores(usuarioId)).exigido) return NextResponse.json({ erro: MENSAGEM_DESATIVAR_EXIGIDO }, { status: 403 });
     await desativarDoisFatores(usuarioId);
     return NextResponse.json({ ok: true, estado: await estadoDoisFatores(usuarioId) });
   }
