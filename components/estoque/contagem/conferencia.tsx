@@ -17,7 +17,7 @@ interface Diferenca {
   aprovadoEm: string | null; aprovadoPor: string | null;
 }
 interface Dados {
-  id: string; numero: string; local: string; categoria: string | null; responsavelId: string; responsavel: string; situacao: SituacaoContagem; observacao: string | null;
+  id: string; numero: string; planilha?: boolean; local: string; categoria: string | null; responsavelId: string; responsavel: string; situacao: SituacaoContagem; observacao: string | null;
   criadoEm: string; concluidaEm: string | null; aprovadaEm: string | null; canceladaEm: string | null; cancelamentoMotivo: string | null;
   abertaPor: string | null; aprovadaPor: string | null; canceladaPor: string | null;
   resumo: { contados: number; naoContados: number; iguais: number; sobras: number; faltas: number; semCusto: number; valorSobra: number; valorFalta: number; valorLiquido: number };
@@ -60,7 +60,7 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
       <div>
         <h1 className="page-title">{dados.numero} · {ROTULO_SITUACAO_CONTAGEM[dados.situacao]}</h1>
         <p className="text-sm text-ink-muted">
-          {dados.local}{dados.categoria ? ` · ${dados.categoria}` : ""} · contou {dados.responsavel}
+          {dados.local}{dados.categoria ? ` · ${dados.categoria}` : ""} · {dados.planilha ? `por planilha, importada por ${dados.responsavel}` : `contou ${dados.responsavel}`}
           {dados.abertaPor ? ` · aberta por ${dados.abertaPor} em ${formatarData(dados.criadoEm)}` : ""}
           {dados.aprovadaEm ? ` · aprovada por ${dados.aprovadaPor ?? "—"} em ${formatarData(dados.aprovadaEm, "dd/MM/yyyy HH:mm")}` : ""}
         </p>
@@ -118,7 +118,7 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
           <ul className="mt-2 space-y-1">
             {dados.naoContados.map((n) => (
               <li key={n.id} className="flex items-center gap-2 text-sm">
-                {emConferencia && <input type="checkbox" checked={marcados.has(n.id)} onChange={() => marcar(n.id)} aria-label={`Recontar ${n.nome}`} className="w-4 h-4" />}
+                {emConferencia && !dados.planilha && <input type="checkbox" checked={marcados.has(n.id)} onChange={() => marcar(n.id)} aria-label={`Recontar ${n.nome}`} className="w-4 h-4" />}
                 <span className="flex-1 truncate">{n.nome}</span>{n.recontar && <span className="text-xs text-atencao-texto">recontar</span>}
               </li>
             ))}
@@ -130,7 +130,7 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
         <div className="fixed bottom-0 inset-x-0 md:static bg-white md:bg-transparent border-t md:border-0 border-surface-border p-3 md:p-0 flex flex-wrap gap-2 justify-end" data-acoes>
           {dados.situacao === "ABERTA" && <TrocarQuemConta id={dados.id} numero={dados.numero} responsavelId={dados.responsavelId} pessoas={pessoas} />}
           {dados.situacao !== "APROVADA" && <CancelarContagem id={dados.id} numero={dados.numero} />}
-          {emConferencia && sel.length > 0 && <Button type="button" variant="secondary" disabled={enviando} onClick={() => decidir({ recontar: sel }, `Pedir recontagem de ${sel.length} ${sel.length === 1 ? "item" : "itens"}?`)} data-recontar><RotateCcw className="w-4 h-4" /> Recontar ({sel.length})</Button>}
+          {emConferencia && sel.length > 0 && !dados.planilha && <Button type="button" variant="secondary" disabled={enviando} onClick={() => decidir({ recontar: sel }, `Pedir recontagem de ${sel.length} ${sel.length === 1 ? "item" : "itens"}?`)} data-recontar><RotateCcw className="w-4 h-4" /> Recontar ({sel.length})</Button>}
           {emConferencia && sel.length > 0 && sel.every((s) => pendentes.some((p) => p.id === s)) && <Button type="button" disabled={enviando} onClick={() => decidir({ aprovar: sel }, `Aprovar ${sel.length} ${sel.length === 1 ? "diferença" : "diferenças"}? Vira ajuste no estoque.`)} data-aprovar-marcados><Check className="w-4 h-4" /> Aprovar ({sel.length})</Button>}
           {emConferencia && sel.length === 0 && <Button type="button" disabled={enviando} onClick={() => decidir({ aprovar: "todos" }, pendentes.length ? `Aprovar ${pendentes.length} ${pendentes.length === 1 ? "diferença" : "diferenças"}? Viram ajuste no estoque.` : "Aprovar a contagem? Não há diferença a lançar.")} data-aprovar-tudo><Check className="w-4 h-4" /> Aprovar tudo</Button>}
         </div>
