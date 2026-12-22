@@ -370,6 +370,10 @@ export async function aplicarSituacao(nota: NotaBanco, r: ResultadoConsulta, usu
   if (rejeitada) {
     const os = await osDaNota(nota.id);
     await historicoOs([nota.ordemServicoId, ...os], usuarioId, "NFS-e rejeitada", data.motivo ?? "");
+    // Lacunas 22/12: o e-mail a quem enviou, se ligou o aviso (Meu perfil). Falha no e-mail não derruba a consulta
+    await import("@/lib/notificacoes-email/avisos-financeiros-server")
+      .then((m) => m.avisarNotaRejeitada(nota.id))
+      .catch((e) => console.error("[nfse-rejeitada] e-mail", nota.id, (e as Error)?.message));
   }
   // PR3-B: a rotina do contrato segue na hora (autorizada → boleto; não aceita → pendência no sino).
   // Import dinâmico: a rotina usa a emissão (evita o ciclo). Falha aqui não derruba o aviso/consulta.
