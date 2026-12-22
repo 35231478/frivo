@@ -126,7 +126,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
     );
   };
   const Resumo = ({ l }: { l: LinhaCompetenciaTela }) => (
-    <ResumoLancamento descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome} etiqueta={etiquetaDoRateio(l)}
+    <ResumoLancamento descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome} etiqueta={etiquetaDoRateio(l) ?? (l.categoriaId?.startsWith("encargo:") ? l.categoria ?? undefined : undefined)}
       extra={l.origemFrivo && <Link href={l.origemFrivo.href} className="shrink-0 text-primary-600 hover:underline pointer-events-auto" data-origem-frivo>{l.origemFrivo.rotulo}</Link>} />
   );
   const Condicao = ({ l }: { l: LinhaCompetenciaTela }) => (
