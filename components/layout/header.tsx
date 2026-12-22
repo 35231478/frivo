@@ -140,6 +140,8 @@ const ROTULOS_ROTA: Record<string, string> = {
   relatorio: "Relatório",
   relatorios: "Relatórios",
   baixas: "Análise de pagamentos e recebimentos",
+  "vendas-clientes": "Vendas por cliente",
+  "vendas-vendedores": "Vendas por vendedor",
   dre: "DRE",
   "dre-centro-custo": "DRE por centro de custo",
   "visao-de-caixa": "Visão de caixa",

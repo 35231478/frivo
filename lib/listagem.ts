@@ -10,6 +10,8 @@
  */
 export const TAMANHOS_PAGINA = [25, 50, 100] as const;
 export const TAMANHO_PADRAO = 50;
+/** As listas do operacional abrem com 25, como no Field (o financeiro segue com 50, como no Conta Azul). */
+export const TAMANHO_OPERACIONAL = 25;
 export const MAX_SUGESTOES = 5;
 /** Menos letras que isso não busca sugestão (nem consulta o banco) */
 export const MIN_LETRAS_BUSCA = 2;
@@ -25,17 +27,17 @@ export const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0]
 export const paramsDe = (sp: URLSearchParams): ParamsUrl => Object.fromEntries(sp.entries());
 
 /** Tamanho válido (25/50/100); qualquer outra coisa = padrão. */
-export function lerTamanho(v: unknown): number {
+export function lerTamanho(v: unknown, padrao: number = TAMANHO_PADRAO): number {
   const n = Number(v);
-  return (TAMANHOS_PAGINA as readonly number[]).includes(n) ? n : TAMANHO_PADRAO;
+  return (TAMANHOS_PAGINA as readonly number[]).includes(n) ? n : padrao;
 }
 
 /** Página (≥1) e itens por página (25/50/100; padrão 50). Aceita também ?page=&pageSize= (API). */
-export function lerPaginacao(sp: ParamsUrl): { pagina: number; porPagina: number } {
+export function lerPaginacao(sp: ParamsUrl, padrao: number = TAMANHO_PADRAO): { pagina: number; porPagina: number } {
   const p = Math.floor(Number(um(sp.pagina) || um(sp.page)));
   return {
     pagina: Number.isFinite(p) && p >= 1 ? Math.min(p, 100000) : 1,
-    porPagina: lerTamanho(um(sp.por) || um(sp.pageSize)),
+    porPagina: lerTamanho(um(sp.por) || um(sp.pageSize), padrao),
   };
 }
 

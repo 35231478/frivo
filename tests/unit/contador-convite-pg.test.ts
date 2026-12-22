@@ -5,13 +5,15 @@
  * convite de sempre (link de uso único). No máximo 2 contadores com acesso por empresa, inclusive com dois convites ao
  * mesmo tempo. Reenviar encerra o convite anterior. Revogar deixa o login inativo e a sessão aberta cai na requisição
  * seguinte. O e-mail de um contador revogado volta a ter acesso. Multiempresa: uma empresa não vê nem mexe no contador da
- * outra. O limite também vale em Configurações › Usuários. Pula sem PG_TESTE_URL.
+ * outra. O limite também vale em Configurações › Usuários. O perfil que nasce no convite exige a verificação em duas
+ * etapas (decisão do Edione, 22/12); o perfil Contador que a empresa já tinha fica como está. Pula sem PG_TESTE_URL.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS, montarPermissoes } from "@/lib/permissoes";
+import { precisaAtivarDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_contador_convite_${process.pid}`;
@@ -96,10 +98,12 @@ describe.skipIf(!URL_PG)("convite do contador (PostgreSQL real)", () => {
     expect(d.limite).toEqual({ limite: 2, usados: 1, cheio: false });
     const perfis = await prisma.perfilAcesso.findMany({ where: { empresaId: "e1", tipo: "CONTADOR" } });
     expect(perfis).toHaveLength(1);
-    expect(perfis[0]).toMatchObject({ nome: "Contador", ativo: true });
+    // o perfil que nasce no convite exige a verificação em duas etapas: o contador liga no primeiro acesso
+    expect(perfis[0]).toMatchObject({ nome: "Contador", ativo: true, exigirDoisFatores: true });
     expect(perfis[0].permissoes).toEqual(JSON.parse(JSON.stringify(PRESETS.CONTADOR)));
     const u = await prisma.usuario.findUnique({ where: { id: renataId } });
     expect(u).toMatchObject({ empresaId: "e1", role: "OPERADOR", ativo: true, perfilAcessoId: perfis[0].id });
+    expect(precisaAtivarDoisFatores({ ...u, perfilAcesso: perfis[0] })).toBe(true);
     expect(emails.enviados).toHaveLength(1);
     expect(emails.enviados[0]).toMatchObject({ tipo: "CONVITE_USUARIO", para: "renata@contabil.exemplo" });
     // só o nome, o link e a validade: nenhuma senha vai no e-mail
@@ -200,8 +204,11 @@ describe.skipIf(!URL_PG)("convite do contador (PostgreSQL real)", () => {
 
   it("revogar: o login fica inativo, o convite para de valer, a vaga volta e a sessão aberta cai na requisição seguinte", async () => {
     const { conferirTokenAtivo } = await import("@/lib/sessao-ativa");
-    const token = { id: joaoId, sub: joaoId, empresaId: "e1", role: "OPERADOR", permissoes: PRESETS.CONTADOR, somenteLeitura: true };
+    // O token como o login emite: o perfil exige a verificação em duas etapas e o João ainda não ligou
+    const token = { id: joaoId, sub: joaoId, empresaId: "e1", role: "OPERADOR", permissoes: PRESETS.CONTADOR, somenteLeitura: true, ativarDoisFatores: true };
     expect(await conferirTokenAtivo(token as any, false)).not.toBeNull();
+    // Um token sem a marca (de antes da exigência) não passa: a pessoa entra de novo e cai na tela de ligar o código
+    expect(await conferirTokenAtivo({ ...token, ativarDoisFatores: undefined } as any, false)).toBeNull();
 
     const r = await acao(renataId, { acao: "revogar" });
     expect(r).toMatchObject({ status: 200, d: { revogado: renataId, limite: { usados: 1, cheio: false } } });
@@ -279,5 +286,16 @@ describe.skipIf(!URL_PG)("convite do contador (PostgreSQL real)", () => {
     const [a, b] = await Promise.all([convidar("Caio", "caio@contabil.exemplo"), convidar("Caio", "caio@contabil.exemplo")]);
     expect([a.status, b.status].sort()).toEqual([201, 409]);
     expect(await prisma.usuario.count({ where: { email: "caio@contabil.exemplo" } })).toBe(1);
+  });
+
+  it("o perfil Contador que a empresa já tinha (sem a exigência) é usado como está: o convite não liga nada nele", async () => {
+    como("uAdm2", "e2", PRESETS.ADMINISTRADOR, { role: "ADMIN" });
+    const r = await convidar("Paulo Reis", "paulo@contabil-outra.exemplo");
+    expect(r.status).toBe(201);
+    const u = await prisma.usuario.findUnique({ where: { id: r.d.contador.id }, include: { perfilAcesso: true } });
+    expect(u.perfilAcessoId).toBe("pOutraCont");
+    expect(u.perfilAcesso.exigirDoisFatores).toBe(false);
+    expect(await prisma.perfilAcesso.count({ where: { empresaId: "e2", tipo: "CONTADOR" } })).toBe(1);
+    expect(precisaAtivarDoisFatores(u)).toBe(false);
   });
 });
