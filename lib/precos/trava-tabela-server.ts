@@ -1,28 +1,25 @@
 /**
- * Preço de tabela travado — a parte do servidor: a tabela que vale para o cliente (a mesma regra de
- * /api/clientes/[id]/tabela-preco: só a tabela vinculada e ATIVA; sem ela, nada é de tabela) e a permissão.
+ * Preço de tabela travado — a parte do servidor: a tabela que vale para o documento (a mesma regra de
+ * /api/clientes/[id]/tabela-preco, lib/precos/tabela-vigente-server; sem ela, nada é de tabela) e a permissão.
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
+import { precosDoDocumento } from "@/lib/precos/tabela-vigente-server";
 import { alteracoesDePrecoDeTabela, chaveCatalogo, conferirPrecoDeTabela, PERMISSAO_PRECO_TABELA, textoDaTrilha, type AlteracaoPrecoTabela, type ItemComPreco, type Veredito } from "@/lib/precos/trava-tabela";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-/** chave do catálogo ("servico:id" / "produto:id") → valor da tabela do cliente. Vazio = sem tabela ativa. */
-export async function precosDaTabelaDoCliente(empresaId: string, clienteId: string | null | undefined, db: Db = prisma): Promise<Map<string, number>> {
+/**
+ * chave do catálogo ("servico:id" / "produto:id") → valor da tabela que vale (lib/precos/tabela-vigente-server: a do
+ * contrato, quando o documento é de um contrato com tabela, senão a do cliente; ativa, publicada e na vigência; com a
+ * regra automática). Vazio = nenhuma tabela valendo.
+ */
+export async function precosDaTabelaDoCliente(empresaId: string, clienteId: string | null | undefined, db: Db = prisma, contratoId?: string | null): Promise<Map<string, number>> {
   const mapa = new Map<string, number>();
   if (!clienteId) return mapa;
-  const cliente = await db.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { tabelaPrecoId: true } });
-  if (!cliente?.tabelaPrecoId) return mapa;
-  const tabela = await db.tabelaPreco.findFirst({
-    where: { id: cliente.tabelaPrecoId, empresaId, ativo: true },
-    select: { itens: { select: { servicoId: true, produtoId: true, valorFinal: true } } },
-  });
-  for (const it of tabela?.itens ?? []) {
-    if (it.servicoId) mapa.set(chaveCatalogo("servico", it.servicoId), Number(it.valorFinal));
-    else if (it.produtoId) mapa.set(chaveCatalogo("produto", it.produtoId), Number(it.valorFinal));
-  }
+  const { precos } = await precosDoDocumento(empresaId, { clienteId, contratoId }, db);
+  for (const [id, p] of precos) mapa.set(chaveCatalogo(p.tipo === "SERVICO" ? "servico" : "produto", id), p.valorFinal);
   return mapa;
 }
 
@@ -39,12 +36,14 @@ export async function verificarPrecoDeTabela(o: {
   user: { permissoes?: unknown; role?: string };
   empresaId: string;
   clienteId: string | null | undefined;
+  /** O documento é de um contrato (OS, medição): a tabela do contrato vale no lugar da do cliente */
+  contratoId?: string | null;
   itens: readonly ItemComPreco[];
   anteriores?: ReadonlyMap<string, readonly number[]>;
   motivo?: string | null;
   db?: Db;
 }): Promise<{ veredito: Veredito; alteracoes: AlteracaoPrecoTabela[] }> {
-  const tabela = await precosDaTabelaDoCliente(o.empresaId, o.clienteId, o.db);
+  const tabela = await precosDaTabelaDoCliente(o.empresaId, o.clienteId, o.db, o.contratoId);
   const alteracoes = alteracoesDePrecoDeTabela(o.itens, tabela, o.anteriores);
   return { alteracoes, veredito: conferirPrecoDeTabela(alteracoes, { podeAlterar: podeAlterarPrecoTabela(o.user), motivo: o.motivo }) };
 }
@@ -101,11 +100,11 @@ export async function verificarItemDaOs(o: {
   motivo?: string | null;
   db?: Db;
 }) {
-  const os = await (o.db ?? prisma).ordemServico.findFirst({ where: { id: o.osId, empresaId: o.empresaId }, select: { clienteId: true } });
+  const os = await (o.db ?? prisma).ordemServico.findFirst({ where: { id: o.osId, empresaId: o.empresaId }, select: { clienteId: true, contratoId: true } });
   const tipo = o.item.tipo === "SERVICO" ? "servico" as const : "produto" as const;
   const catalogoId = tipo === "servico" ? o.item.servicoId : o.item.produtoId;
   return verificarPrecoDeTabela({
-    user: o.user, empresaId: o.empresaId, clienteId: os?.clienteId, db: o.db, motivo: o.motivo,
+    user: o.user, empresaId: o.empresaId, clienteId: os?.clienteId, contratoId: os?.contratoId, db: o.db, motivo: o.motivo,
     itens: [{ tipo, catalogoId, descricao: o.item.descricao, valorUnitario: precoComparavelDoServico(o.item) }],
     anteriores: catalogoId && o.anterior != null ? new Map([[chaveCatalogo(tipo, catalogoId), [o.anterior]]]) : undefined,
   });

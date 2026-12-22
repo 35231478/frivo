@@ -18,6 +18,7 @@ import {
 } from "@/lib/nfe/fiscal-produto";
 import { MENSAGEM_NUMERO, MENSAGEM_SERIE, NUMERO_NFE_MAXIMO, SERIE_MAXIMA, SERIE_MINIMA } from "@/lib/nfe/serie-nfe";
 import { ORIGEM_MERCADORIA } from "@/lib/compras/rotulos";
+import { OPCOES_FILTRO_SITUACAO_TABELA, whereSituacaoTabela } from "@/lib/precos/tabela-vigente";
 import { padronizarNome, type TipoTexto } from "@/lib/texto/normalizar";
 import { CATEGORIAS } from "@/lib/colaborador/documentos";
 import { TIPOS, TIPOS_DOCUMENTO } from "@/lib/documentos/modelos";
@@ -147,6 +148,8 @@ export interface ColunaCadastro {
    * (relação/contagem). Sem isto a coluna não é ordenável — o servidor só aceita a lista branca.
    */
   ordenar?: string | ((dir: "asc" | "desc") => unknown);
+  /** Largura própria na tabela do computador (px), no lugar da padrão (coluna curta: data, situação, contagem) */
+  largura?: number;
 }
 
 /** Requisito de cada ação: "logado" não existe aqui — use null em listar. */
@@ -162,6 +165,11 @@ export interface FiltroCadastro {
   opcoes?: readonly { valor: string; rotulo: string }[];
   /** Rótulo da opção "sem vínculo" (?param=sem → campo nulo) */
   semValor?: string;
+  /**
+   * Filtro calculado (só com `opcoes`): o where de cada opção, em vez de `campo = valor`. Ex.: a situação da tabela de
+   * preços (vigente, agendada, vencida) depende das datas de hoje, não de uma coluna.
+   */
+  where?: (valor: string) => Record<string, unknown>;
 }
 
 export interface DefCadastro {
@@ -225,6 +233,14 @@ export interface DefCadastro {
    * classificações da OS).
    */
   excluivel?: boolean;
+  /**
+   * Frente F (item 4): "Clonar" na linha. Abre o formulário de NOVO registro com os campos do escolhido (o nome ganha
+   * "(cópia)"); grava pela mesma criação de sempre. `naoClonar`: campos que identificam um registro só e ficam vazios.
+   */
+  clonavel?: boolean;
+  naoClonar?: string[];
+  /** Frente F (item 4): "Salvar e criar outro" no formulário de novo registro (grava e deixa o formulário limpo) */
+  criarOutro?: boolean;
 }
 
 /* ───────── Peças de validação ───────── */
@@ -313,6 +329,12 @@ const valorComSinal = z.preprocess((v) => {
 /** Data AAAA-MM-DD; vazio = null */
 const dataOpcional = z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? v.trim().slice(0, 10) : v),
   z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").refine((d) => !Number.isNaN(new Date(`${d}T12:00:00Z`).getTime()), "Data inválida.").nullable());
+/** Frente F: o percentual da regra automática da tabela de preço (−20 = 20% de desconto); vazio = sem regra. Aceita "−20,5" */
+const percentualRegra = z.preprocess((v) => {
+  if (vazio(v)) return null;
+  if (typeof v === "string") { const n = Number(v.trim().replace("−", "-").replace(",", ".")); return Number.isFinite(n) ? n : v; }
+  return v;
+}, z.number({ invalid_type_error: "Informe o percentual da regra." }).min(-100, "O desconto vai até 100%.").max(1000, "O acréscimo vai até 1000%.").nullable());
 /** Uma opção de uma lista fechada (texto); vazio = null */
 const opcaoDe = (lista: readonly string[], msg: string) =>
   z.preprocess((v) => (vazio(v) ? null : v), z.string().refine((x) => lista.includes(x), msg).nullable());
@@ -320,6 +342,11 @@ const opcaoDe = (lista: readonly string[], msg: string) =>
 const diaDoMes = (msg: string) => z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? Number(v.trim()) : v),
   z.number({ invalid_type_error: msg }).int(msg).min(1, msg).max(31, msg).nullable());
 /** Idem, mas vazio/ausente = true (ex.: "controla estoque": quem não diz nada controla) */
+/**
+ * Frente F (item 6): campo do formulário que a rota genérica NÃO grava. A seção Variações tem rota própria
+ * (/api/produtos/[id]/variacoes); o formulário manda o campo vazio ao criar e ele é descartado aqui.
+ */
+const gravadoPorRotaPropria = z.unknown().transform(() => undefined);
 const booleanoPadraoVerdadeiro = z.preprocess((v) => (v === "false" ? false : v === "true" || vazio(v) ? true : v), z.boolean());
 const nfseTributacao = z.preprocess((v) => (vazio(v) ? null : v),
   z.enum(TRIBUTACOES_ISS.map((t) => t.id) as [string, ...string[]], { errorMap: () => ({ message: "Tributação do ISS inválida." }) }).nullable());
@@ -403,6 +430,8 @@ export const CAMPOS_NFE_PRODUTO: CampoCadastro[] = [
 
 /** Seção "Materiais padrão" do serviço (E3.2): desenho próprio (components/servicos/secao-materiais-servico.tsx) */
 export const GRUPO_MATERIAIS = "Materiais padrão";
+/** Frente F (item 6): a seção das variações do produto (components/produtos/variacoes-produto.tsx; grava pela própria rota) */
+export const GRUPO_VARIACOES = "Variações";
 /**
  * Leva campo (item 16) e A17: o material do campo do serviço, por OS ou por equipamento
  * (components/servicos/secao-material-equipamento.tsx)
@@ -521,6 +550,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   produtos: {
     entidade: "produtos", modelo: "produto", massa: true, singular: "produto", plural: "produtos", perguntarAoFechar: true,
     visualizarAoAbrir: true,
+    // Frente F (item 4): o código de barras e o código do sistema anterior são de um produto só
+    // Frente F (item 6): a cópia nasce Simples; as variações são do produto de origem
+    clonavel: true, naoClonar: ["gtin", "codigoOrigem", "variacaoAtributos"], criarOutro: true,
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/produtos",
     // Código: número gerado pelo sistema ao criar (não é campo do formulário); a busca acha por ele
     busca: ["nome", "descricao", "codigoOrigem"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
@@ -568,16 +600,21 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         ajuda: "Material é consumo do serviço: entra no valor do serviço ou é cobrado à parte, conforme Configurações › Orçamento. Peça é vendida à parte, em linha própria. No orçamento dá para trocar só naquele orçamento.",
       },
       ...CAMPOS_NFE_PRODUTO,
+      // Frente F (item 6): atributos e combinações; cada variação é um produto (lib/produtos/variacao-server)
+      { key: "variacaoAtributos", label: "Variações", tipo: "estruturado", grupo: GRUPO_VARIACOES },
     ],
     colunas: [
       { key: "codigo", label: "Cód.", formato: "codigo", ordenar: "codigo" },
-      { key: "nome", label: "Nome", ordenar: "nome" }, { key: "uso", label: "Uso", rotulos: LABEL_USO, ordenar: "uso" },
+      { key: "nome", label: "Nome", ordenar: "nome" },
+      // Frente F (item 6): Simples, Com variação ou Variação (como o Formato do Conta Azul)
+      { key: "formato", label: "Formato" },
+      { key: "uso", label: "Uso", rotulos: LABEL_USO, ordenar: "uso" },
       { key: "categoriaProduto", label: "Categoria", ordenar: (dir) => ({ categoriaProduto: { nome: dir } }) },
       { key: "unidade", label: "Unidade", ordenar: "unidade" },
       { key: "valorPadrao", label: "Valor padrão", formato: "moeda", ordenar: "valorPadrao" }, { key: "estoqueMinimo", label: "Est. mín.", ordenar: "estoqueMinimo" },
     ],
     // A categoria vem junto (nome + comportamento) para a lista, a planilha e o orçamento (E3.3)
-    incluir: { categoriaProduto: { select: { id: true, nome: true, comportamento: true, ativo: true } }, tabelaExclusiva: { select: { id: true, nome: true, ativo: true } } },
+    incluir: { categoriaProduto: { select: { id: true, nome: true, comportamento: true, ativo: true } }, tabelaExclusiva: { select: { id: true, nome: true, ativo: true } }, produtoPai: { select: { id: true, nome: true } }, _count: { select: { variacoes: { where: { ativo: true } } } } },
     filtros: [
       { param: "categoria", campo: "categoriaProdutoId", rotulo: "Categoria", opcoesDe: "categorias-produto", semValor: "Sem categoria" },
       { param: "disponivel", campo: "tabelaExclusivaId", rotulo: "Disponível para", opcoesDe: "tabelas-preco", semValor: "Todos os clientes" },
@@ -588,7 +625,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       nome, descricao: textoOpcional(), unidade,
       // Os dois juntos ou nenhum, fator > 0, unidade diferente da de estoque: conferido em especificos.ts (erroUnidadeUso)
       unidadeUso: textoOpcional(20), fatorUso: numero(),
-      valorPadrao: numero(), estoqueMinimo: numero({ inteiro: true }), controlaEstoque: booleanoPadraoVerdadeiro,
+      valorPadrao: numero(), estoqueMinimo: numero({ inteiro: true }), controlaEstoque: booleanoPadraoVerdadeiro, variacaoAtributos: gravadoPorRotaPropria,
       localEstoque: textoOpcional(120), codigoOrigem: textoOpcional(60),
       fabricante: textoOpcional(120), registro: textoOpcional(60),
       // Vínculo por id (da empresa e ativa — regra em especificos.ts); vazio = sem categoria
@@ -770,7 +807,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     entidade: "tabelas-preco", modelo: "tabelaPreco", massa: true, singular: "tabela de preços", plural: "tabelas de preços", feminino: true, perguntarAoFechar: true,
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", editorProprio: true,
     busca: ["nome", "descricao"],
-    incluir: { _count: { select: { itens: true, clientes: true } } },
+    incluir: { _count: { select: { itens: true, clientes: true, contratos: true } } },
     // Os itens só no registro único (o editor busca ao abrir): a lista e os seletores ficam leves
     incluirItem: {
       itens: { include: { servico: { select: { id: true, nome: true, valorPadrao: true, ativo: true } }, produto: { select: { id: true, nome: true, valorPadrao: true, ativo: true } } } },
@@ -782,13 +819,22 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "nome", label: "Nome", obrigatorio: true },
       { key: "descricao", label: "Descrição", tipo: "textarea" },
     ],
-    colunas: [{ key: "nome", label: "Tabela", ordenar: "nome" }, { key: "itens", label: "Itens", ordenar: (dir) => ({ itens: { _count: dir } }) }, { key: "uso", label: "Clientes", ordenar: (dir) => ({ clientes: { _count: dir } }) }],
+    // Frente F (item 1, referência de mercado): término, método de ajuste e situação em colunas próprias
+    colunas: [
+      { key: "nome", label: "Tabela", ordenar: "nome" }, { key: "vigenciaFim", label: "Término", ordenar: "vigenciaFim", largura: 96 },
+      { key: "regraPercentual", label: "Ajuste", ordenar: "regraPercentual", largura: 120 }, { key: "situacaoTabela", label: "Situação", largura: 96 },
+      { key: "itens", label: "Itens", ordenar: (dir) => ({ itens: { _count: dir } }), largura: 64 }, { key: "uso", label: "Clientes", ordenar: (dir) => ({ clientes: { _count: dir } }) },
+    ],
+    filtros: [{ param: "situacao", campo: "rascunho", rotulo: "Situação", opcoes: OPCOES_FILTRO_SITUACAO_TABELA, where: (v) => whereSituacaoTabela(v) }],
     ...schemas({
       nome: z.string().trim().min(2, "Informe o nome da tabela.").max(120), descricao: textoOpcional(1000),
       // D4: não exigido; a tabela nova grava o padrão da coluna (Personalizada) e a edição sem ele não mexe no gravado
       tipo: z.enum(["PADRAO", "CONTRATO", "PERSONALIZADA"]), precosBloqueados: z.boolean(),
       itens: z.array(itemTabelaSchema).max(2000),
-    }, { descricao: null, tipo: "PERSONALIZADA", precosBloqueados: false, itens: [] }),
+      // Frente F (item 1): regra automática (% sobre o catálogo, −100 a 1000), vigência e rascunho (lib/precos/tabela-vigente)
+      regraPercentual: percentualRegra, regraAplicaEm: opcaoDe(["TODOS", "SERVICOS", "PRODUTOS"], "Escolha onde a regra vale."),
+      vigenciaInicio: dataOpcional, vigenciaFim: dataOpcional, rascunho: booleano,
+    }, { descricao: null, tipo: "PERSONALIZADA", precosBloqueados: false, itens: [], regraPercentual: null, regraAplicaEm: null, vigenciaInicio: null, vigenciaFim: null, rascunho: false }),
   },
   "termos-referencia": {
     entidade: "termos-referencia", modelo: "termoReferenciaTemplate", massa: true, singular: "termo de referência", plural: "termos de referência",
@@ -1335,14 +1381,19 @@ export function mapaOrdemCadastro(def: DefCadastro): MapaOrdem {
 export function whereCadastro(def: DefCadastro, empresaId: string, f: { ativo: FiltroAtivo; q?: string | null; filtros?: Record<string, string | null | undefined> }) {
   const q = f.q?.trim();
   // Filtros por vínculo (?categoria=id | sem): só os declarados no registro, nunca um campo qualquer da URL
-  const vinculos = Object.fromEntries((def.filtros ?? []).flatMap((fl) => {
+  const valido = (fl: FiltroCadastro) => {
     const v = f.filtros?.[fl.param]?.trim();
     // Opções fixas: valor fora da lista não filtra (nunca vai cru para o banco); "sem" vale quando o filtro tem semValor
-    if (v && fl.opcoes && !(v === "sem" && fl.semValor) && !fl.opcoes.some((o) => o.valor === v)) return [];
+    return v && !(fl.opcoes && !(v === "sem" && fl.semValor) && !fl.opcoes.some((o) => o.valor === v)) ? v : null;
+  };
+  const vinculos = Object.fromEntries((def.filtros ?? []).filter((fl) => !fl.where).flatMap((fl) => {
+    const v = valido(fl);
     return !v ? [] : [[fl.campo, v === "sem" ? null : v]];
   }));
+  // Filtros calculados: cada um entra num AND (não se misturam com a busca nem com os vínculos)
+  const calculados = (def.filtros ?? []).flatMap((fl) => { const v = fl.where && fl.opcoes ? valido(fl) : null; return v ? [fl.where!(v)] : []; });
   return {
-    empresaId, ...vinculos,
+    empresaId, ...vinculos, ...(calculados.length ? { AND: calculados } : {}),
     ...(f.ativo === "sim" ? { ativo: true } : f.ativo === "nao" ? { ativo: false } : {}),
     ...(q ? { OR: [
       ...def.busca.map((k) => ({ [k]: { contains: q, mode: "insensitive" as const } })),

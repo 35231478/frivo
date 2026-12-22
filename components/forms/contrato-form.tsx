@@ -189,8 +189,9 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
   const [responsaveis, setResponsaveis] = useState<ResponsavelItem[]>([]);
   const [clienteIdSelecionado, setClienteIdSelecionado] = useState(base?.clienteId ?? clienteIdParam);
   // Anotações 03/12: os itens oferecem só o que o cliente pode ver (sem tabela, o catálogo geral; com tabela, os dela
-  // primeiro; exclusivo de outra tabela, nunca — o já gravado fica). lib/precos/catalogo-cliente
-  const { tabela: tabelaDoCliente, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteIdSelecionado || null);
+  // primeiro; exclusivo de outra tabela, nunca — o já gravado fica). lib/precos/catalogo-cliente. Frente F: na edição, a
+  // tabela do próprio contrato (se tiver) vale no lugar da do cliente
+  const { tabela: tabelaDoCliente, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteIdSelecionado || null, initialData?.id ?? null);
   // Anotações 01/12 (D): a ART vem do cadastro único (o número digitado antes fica como "sem cadastro" até escolher)
   const [artSel, setArtSel] = useState<{ id: string | null; numero: string | null }>({ id: initialData?.artItens?.[0]?.artId ?? null, numero: initialData?.artNumero ?? null });
   // Trocou o cliente: a ART escolhida era do outro cliente

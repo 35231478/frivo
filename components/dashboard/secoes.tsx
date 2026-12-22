@@ -96,7 +96,7 @@ export function SecaoAtencao({ d, verSolicitacoes }: { d: DadosBloco["atencao"];
 
 export function SecaoSaldo({ d, verExtrato }: { d: DadosBloco["saldo"]; verExtrato: boolean }) {
   return (
-    <Painel id="saldo" titulo="Saldo em contas">
+    <Painel id="saldo" titulo="Contas financeiras">
       <Link href="/financeiro/contas-financeiras" className="block text-center hover:opacity-80" data-numero-painel="saldo-total">
         <Rs valor={d.total} className="block font-display text-[22px] font-medium text-ink" />
         <span className="block text-xs text-ink-muted mt-1">Valor total</span>
@@ -160,7 +160,7 @@ export function SecaoFluxo({ d }: { d: DadosBloco["fluxo"] }) {
 }
 
 export function SecaoFaturamento({ d }: { d: DadosBloco["faturamento"] }) {
-  return <Painel id="faturamento" titulo={`Faturamento ${d.ano}`}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} /></Painel>;
+  return <Painel id="faturamento" titulo={`Gráfico de vendas ${d.ano}`}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} /></Painel>;
 }
 
 export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; className?: string }) {

@@ -218,6 +218,12 @@ export const ROTULO_EVENTO_PEDIDO: Record<string, string> = {
   NF_VINCULADA: "NF vinculada",
   NF_DESVINCULADA: "NF desvinculada",
   CONCLUIDO_SEM_NF: "Concluído sem NF",
+  // Frente F, item 3: cotação e pedido recorrente
+  COTACAO_PEDIDA: "Cotação pedida",
+  COTACAO_RESPONDIDA: "Cotação respondida",
+  COTACAO_ATUALIZADA: "Cotação atualizada",
+  COTACAO_ESCOLHIDA: "Cotação escolhida",
+  COTACAO_DESCARTADA: "Cotação descartada",
 };
 
 // ───────────────────────── Concluir sem NF (decisão D20) ─────────────────────────

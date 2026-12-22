@@ -209,7 +209,8 @@ describe("A lista de contas financeiras", () => {
     expect($("[data-voltar]")?.getAttribute("href")).toBe("/financeiro");
     expect($("[data-nova-conta]")).not.toBeNull();
     const titulos = $$("th", tabela()).map(txt);
-    expect(titulos).toEqual(["Banco", "Nome da conta", "Tipo de conta", "Situação", "Conciliações", "Saldo atual", "Ações"]);
+    // Auditoria CA (22/12): o Extrato bancário (o Importar de cada conta) à vista, como no Conta Azul
+    expect(titulos).toEqual(["Banco", "Nome da conta", "Tipo de conta", "Situação", "Conciliações", "Extrato bancário", "Saldo atual", "Ações"]);
     expect(titulos.join(" ")).not.toMatch(/R\$/);
     for (const id of ["itau", "principal", "caixa"]) expect(txt(celula(id, "saldo"))).toMatch(/^-?R\$\s/);
     expect(txt(celula("principal", "saldo"))).toBe("-R$ 80,00");

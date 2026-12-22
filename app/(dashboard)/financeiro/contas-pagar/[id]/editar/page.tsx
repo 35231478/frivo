@@ -31,7 +31,7 @@ export default async function EditarContaPagarPage({ params }: { params: Promise
   }
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div>
       <PageHeader title={`Editar ${r.conta.numero}`} description={r.subtitulo ?? undefined} dica={AJUDA} backHref="/financeiro/contas-pagar" />
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><EditarDespesa conta={r.conta} /></ProtegerSaida>
     </div>

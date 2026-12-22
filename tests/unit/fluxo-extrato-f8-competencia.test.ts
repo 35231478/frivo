@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  contaDaLinhaCompetencia, diaDaDespesa, diaDaReceita, linhaDaDespesa, linhaDaReceita, lerOrdem, montarCompetencia,
+  cardCompetencia, contaDaLinhaCompetencia, diaDaDespesa, diaDaReceita, linhaDaDespesa, linhaDaReceita, lerOrdem, montarCompetencia,
   origemDaDespesa, origemDaReceita, somaCompetencia, type DespesaCompetencia, type ReceitaCompetencia,
 } from "@/lib/financeiro/competencia";
 
@@ -88,6 +88,13 @@ describe("F8: a lista e os totais", () => {
     expect(montarCompetencia({ ...base, filtros: {}, ordem: "origem" }).visiveis.map((l) => l.origem)).toEqual(["COMPRA", "LANCAMENTO", "LANCAMENTO", "VENDA"]);
     expect(lerOrdem("valor")).toBe("valor");
     expect(lerOrdem("qualquer")).toBe("competencia");
+  });
+  it("auditoria CA: a parte da faixa (Receitas ou Despesas) filtra a lista e a faixa segue com tudo", () => {
+    const receitas = montarCompetencia({ ...base, filtros: { card: "RECEITAS" } });
+    expect(receitas.visiveis.map((l) => l.id)).toEqual(["cr-a", "cr-c"]);
+    expect(receitas.totais.total).toEqual({ v: 500, q: 4 });
+    expect(montarCompetencia({ ...base, filtros: { card: "DESPESAS" } }).visiveis.map((l) => l.id)).toEqual(["cp-x", "cp-y"]);
+    expect([cardCompetencia("RECEITAS"), cardCompetencia("TOTAL"), cardCompetencia(undefined)]).toEqual(["RECEITAS", undefined, undefined]);
   });
   it("a soma dos selecionados vai com sinal", () => {
     expect(somaCompetencia([{ tipo: "ENTRADA", valor: 100.1 }, { tipo: "SAIDA", valor: 0.2 }])).toBe(99.9);

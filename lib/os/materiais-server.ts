@@ -1,6 +1,5 @@
+import { precosDosItens } from "@/lib/precos/tabela-vigente-server";
 import type { Prisma } from "@prisma/client";
-import { precosDaTabelaDoCliente } from "@/lib/precos/trava-tabela-server";
-import { chaveCatalogo } from "@/lib/precos/trava-tabela";
 import { prisma } from "@/lib/prisma";
 import { ErroRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { erroDosMateriais, materialAvulso, regraDeCobranca, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
@@ -20,16 +19,18 @@ import { regraDoContrato } from "@/lib/contratos/materiais-campo";
 
 type Tx = Prisma.TransactionClient;
 
-/** Preço de um serviço do catálogo para o cliente: o da tabela de preços ATIVA dele (se o serviço estiver nela) ou o padrão. */
-export async function precoDoServicoParaCliente(empresaId: string, clienteId: string | null | undefined, servicoId: string) {
+/**
+ * Preço de um serviço do catálogo para o cliente: o da tabela de preços que vale para ele (a linha do serviço ou a regra
+ * automática; a do contrato da OS quando houver, lib/precos/tabela-vigente-server) ou o padrão.
+ */
+export async function precoDoServicoParaCliente(empresaId: string, clienteId: string | null | undefined, servicoId: string, contratoId?: string | null) {
   const s = await prisma.servico.findFirst({ where: { id: servicoId, empresaId }, select: { id: true, nome: true, descricao: true, unidade: true, valorPadrao: true, _count: { select: { materiais: true } } } });
   if (!s) return null;
   let valor = s.valorPadrao == null ? 0 : Number(s.valorPadrao);
   let origemPreco: "padrao" | "contrato" = "padrao";
   if (clienteId) {
-    const c = await prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { tabelaPreco: { select: { ativo: true, itens: { where: { servicoId }, select: { valorFinal: true } } } } } });
-    const it = c?.tabelaPreco?.ativo ? c.tabelaPreco.itens[0] : null;
-    if (it) { valor = Number(it.valorFinal); origemPreco = "contrato"; }
+    const it = (await precosDosItens(empresaId, { clienteId, contratoId }, [{ tipo: "SERVICO", id: servicoId }])).get(servicoId);
+    if (it) { valor = it.valorFinal; origemPreco = "contrato"; }
   }
   return { servico: s, valorUnitario: valor, origemPreco, temMateriais: s._count.materiais > 0 };
 }
@@ -38,9 +39,9 @@ export async function precoDoServicoParaCliente(empresaId: string, clienteId: st
  * O que a tela precisa para adicionar um item do catálogo na OS: descrição, unidade, preço (tabela do cliente ou
  * padrão) e, no serviço com composição, os materiais já materializados (kit explodido, venda e custo).
  */
-export async function catalogoParaItemOs(empresaId: string, clienteId: string | null, p: { servicoId?: string | null; produtoId?: string | null }) {
+export async function catalogoParaItemOs(empresaId: string, clienteId: string | null, p: { servicoId?: string | null; produtoId?: string | null }, contratoId?: string | null) {
   if (p.servicoId) {
-    const r = await precoDoServicoParaCliente(empresaId, clienteId, p.servicoId);
+    const r = await precoDoServicoParaCliente(empresaId, clienteId, p.servicoId, contratoId);
     if (!r) return null;
     const materiais = r.temMateriais ? await materiaisPadraoDoServico(empresaId, p.servicoId, clienteId) : [];
     // Parte 3: os metros de linha do kit (padrão = o comprimento do kit)
@@ -51,9 +52,9 @@ export async function catalogoParaItemOs(empresaId: string, clienteId: string | 
     const r = await produtoComoMaterial(empresaId, p.produtoId, clienteId);
     if (!r) return null;
     const m = materialAvulso({ produtoId: r.produto.id, nome: r.produto.nome, unidade: r.produto.unidade, comportamento: comportamentoDoProduto(r.produto), valorVendaUnit: r.valorVendaUnit, custoUnit: r.custoUnit });
-    const [precos, tabela] = await Promise.all([precosDeVendaParaCliente(empresaId, clienteId, [r.produto.id]), precosDaTabelaDoCliente(empresaId, clienteId)]);
+    const [precos, tabela] = await Promise.all([precosDeVendaParaCliente(empresaId, clienteId, [r.produto.id], contratoId), precosDosItens(empresaId, { clienteId, contratoId }, [{ tipo: "PRODUTO", id: r.produto.id }])]);
     // Preço da tabela do cliente = "contrato" (travado na tela, como no serviço — lib/precos/trava-tabela)
-    const origemPreco = tabela.has(chaveCatalogo("produto", r.produto.id)) ? "contrato" as const : "padrao" as const;
+    const origemPreco = tabela.has(r.produto.id) ? "contrato" as const : "padrao" as const;
     return { tipo: "PRODUTO" as const, produtoId: r.produto.id, descricao: r.produto.nome, unidade: r.produto.unidade, valorUnitario: precos.get(r.produto.id) ?? 0, origemPreco, material: m };
   }
   return null;
