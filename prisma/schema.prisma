@@ -642,6 +642,10 @@ model Empresa {
   exportacoesDados       ExportacaoDados[]
   eventosEmpresa         EmpresaEvento[]
   reajustesTabela        TabelaPrecoReajuste[]
+  /// Compras e estoque (Frente F): cotação, pedido recorrente e o reajuste de preço em lote dos produtos
+  cotacoesCompra         CotacaoCompra[]
+  recorrenciasCompra     PedidoCompraRecorrencia[]
+  reajustesPrecoProduto  ProdutoReajustePreco[]
   conversaSetores        ConversaSetor[]
   conversaTransferencias ConversaTransferencia[]
 
@@ -2445,6 +2449,11 @@ model Contrato {
   /// Anotações 01/12 (D): a ART deste contrato é o item de ART que aponta para ele (um jeito só)
   artItens ArtItem[]
 
+  /// Frente F (item 1): a tabela de preço deste contrato. Vale no orçamento e na OS do contrato no lugar da tabela do
+  /// cliente; vazia = a tabela do cliente (ou o catálogo). Regra em lib/precos/tabela-vigente.
+  tabelaPrecoId String?      @map("tabela_preco_id")
+  tabelaPreco   TabelaPreco? @relation("ContratoTabelaPreco", fields: [tabelaPrecoId], references: [id], onDelete: SetNull)
+
   @@unique([numero, empresaId])
   @@index([empresaId, status])
   @@index([empresaId, dataInicio])
@@ -2456,6 +2465,7 @@ model Contrato {
   @@index([categoriaId])
   @@index([centroCustoId])
   @@index([contaBancariaId])
+  @@index([tabelaPrecoId])
   @@map("contratos")
 }
 
@@ -2775,6 +2785,13 @@ model Produto {
   /// "Produto usado" dos materiais lançados na OS que têm registro (lib/relatorio-os/produto-usado).
   fabricante         String?
   registro           String?
+  /// Frente F (item 6): VARIAÇÃO. A variação aponta para o produto principal; cada variação é um produto de verdade
+  /// (código, preço e saldo próprios). Vazio = produto simples (como sempre).
+  produtoPaiId       String?    @map("produto_pai_id")
+  /// No produto principal: os atributos e os valores possíveis, ex. [{"nome":"Capacidade","valores":["9.000","12.000"]}]
+  variacaoAtributos  Json?      @map("variacao_atributos")
+  /// Na variação: o valor de cada atributo, ex. {"Capacidade":"9.000"}
+  variacaoValores    Json?      @map("variacao_valores")
   ativo              Boolean    @default(true)
   criadoEm           DateTime   @default(now()) @map("criado_em")
 
@@ -2799,8 +2816,14 @@ model Produto {
   contagemItens      ContagemEstoqueItem[]
   /// NF-e de produto: regras fiscais só deste produto
   regrasFiscais      RegraFiscalProduto[]
+  /// Frente F (item 6): o produto principal e as variações dele
+  produtoPai         Produto?                  @relation("ProdutoVariacoes", fields: [produtoPaiId], references: [id], onDelete: SetNull)
+  variacoes          Produto[]                 @relation("ProdutoVariacoes")
+  /// Frente F (item 3): itens dos pedidos de compra recorrentes
+  recorrenciaCompraItens PedidoCompraRecorrenciaItem[]
 
   @@unique([empresaId, codigo])
+  @@index([produtoPaiId])
   @@index([categoriaProdutoId])
   @@index([tabelaExclusivaId])
   @@map("produtos")
@@ -2853,6 +2876,9 @@ model ContagemEstoque {
   /// "ABERTA" (contando) | "CONFERENCIA" (concluída, aguarda o gestor) | "APROVADA" | "CANCELADA"
   situacao           String    @default("ABERTA")
   observacao         String?
+  /// Frente F (item 5): "PLANILHA" = as quantidades vieram de uma planilha importada (vai direto para a conferência);
+  /// vazio = contagem pelo celular (como sempre)
+  origem             String?
   criadoPorId        String?   @map("criado_por_id")
   iniciadaEm         DateTime? @map("iniciada_em")
   concluidaEm        DateTime? @map("concluida_em")
@@ -6133,6 +6159,10 @@ model EstoqueTransferencia {
   /// A OS e a atividade do "O que levar" de onde veio (sem FK: a OS apagada não apaga o registro)
   ordemServicoId String?  @map("ordem_servico_id")
   atividadeId    String?  @map("atividade_id")
+  /// Frente F (item 2): "MANUAL" = transferência lançada no Estoque › Veículos (positiva = almoxarifado → veículo,
+  /// negativa = veículo → almoxarifado); vazio = o "Carregado" do "O que levar" (como sempre)
+  origem         String?
+  observacao     String?
   criadoPorId    String?  @map("criado_por_id")
   criadoEm       DateTime @default(now()) @map("criado_em")
 
@@ -6225,6 +6255,9 @@ model Fornecedor {
   notasRecebidas    NotaRecebida[]
   deParas           DeParaProdutoFornecedor[]
   pedidosCompra     PedidoCompraInterno[]
+  /// Frente F (item 3)
+  cotacoesCompra     CotacaoCompra[]
+  recorrenciasCompra PedidoCompraRecorrencia[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
 
   @@unique([empresaId, documento])
@@ -6603,8 +6636,13 @@ model PedidoCompraInterno {
   notasCompra  NotaCompra[]
   eventos      PedidoCompraEvento[]
   vinculos     PedidoCompraVinculo[]
+  /// Frente F (item 3): as cotações deste pedido (uma por fornecedor) e o pedido recorrente que o gerou
+  cotacoes     CotacaoCompra[]
+  recorrenciaId String?                  @map("recorrencia_id")
+  recorrencia   PedidoCompraRecorrencia? @relation(fields: [recorrenciaId], references: [id], onDelete: SetNull)
 
   @@unique([numero, empresaId])
+  @@index([recorrenciaId])
   @@index([empresaId, status])
   @@index([ordemServicoId])
   @@index([fornecedorId])
@@ -6648,6 +6686,8 @@ model PedidoCompraItem {
   pedido   PedidoCompraInterno   @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
   produto  Produto?              @relation(fields: [produtoId], references: [id])
   vinculos PedidoCompraVinculo[]
+  /// Frente F (item 3): o preço de cada fornecedor cotado para este item
+  cotacaoPrecos CotacaoCompraPreco[]
 
   @@map("pedidos_compra_item")
 }
@@ -6687,6 +6727,146 @@ model PedidoCompraVinculo {
   @@index([pedidoId])
   @@index([empresaId])
   @@map("pedido_compra_vinculos")
+}
+
+// ─────────────────────────────────────────────
+// COMPRAS E ESTOQUE (Frente F) — cotação, pedido recorrente, reajuste de preço dos produtos
+// ─────────────────────────────────────────────
+
+/// Frente F (item 3): COTAÇÃO DE COMPRA. Uma por fornecedor consultado em um pedido de compra: o fornecedor responde pelo
+/// link (sem login, token) ou o comprador digita a resposta. Escolher a melhor cotação leva o fornecedor e os preços para
+/// o pedido; as outras ficam como histórico. Nada é apagado: descartar marca a situação.
+model CotacaoCompra {
+  id                String    @id @default(cuid())
+  empresaId         String    @map("empresa_id")
+  pedidoId          String    @map("pedido_id")
+  fornecedorId      String    @map("fornecedor_id")
+  /// Link da resposta do fornecedor (sem login)
+  tokenPublico      String    @unique @default(uuid()) @map("token_publico")
+  /// "AGUARDANDO" | "RESPONDIDA" | "ESCOLHIDA" | "DESCARTADA"
+  situacao          String    @default("AGUARDANDO")
+  prazoEntregaDias  Int?      @map("prazo_entrega_dias")
+  validadeEm        DateTime? @map("validade_em") @db.Date
+  frete             Decimal?  @db.Decimal(12, 2)
+  condicaoPagamento String?   @map("condicao_pagamento")
+  observacao        String?   @db.Text
+  enviadaEm         DateTime? @map("enviada_em")
+  respondidaEm      DateTime? @map("respondida_em")
+  /// Quem digitou a resposta (vazio = o próprio fornecedor, pelo link)
+  respondidaPorId   String?   @map("respondida_por_id")
+  escolhidaEm       DateTime? @map("escolhida_em")
+  escolhidaPorId    String?   @map("escolhida_por_id")
+  criadoPorId       String?   @map("criado_por_id")
+  criadoEm          DateTime  @default(now()) @map("criado_em")
+  atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
+
+  empresa    Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  pedido     PedidoCompraInterno  @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor           @relation(fields: [fornecedorId], references: [id], onDelete: Cascade)
+  precos     CotacaoCompraPreco[]
+
+  @@unique([pedidoId, fornecedorId])
+  @@index([empresaId, situacao])
+  @@index([fornecedorId])
+  @@map("cotacoes_compra")
+}
+
+/// O preço de um item do pedido numa cotação. `valor_unitario` vazio = ainda não respondido; `disponivel` falso = o
+/// fornecedor não tem o item.
+model CotacaoCompraPreco {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  cotacaoId     String   @map("cotacao_id")
+  pedidoItemId  String   @map("pedido_item_id")
+  valorUnitario Decimal? @map("valor_unitario") @db.Decimal(14, 4)
+  disponivel    Boolean  @default(true)
+  observacao    String?
+  criadoEm      DateTime @default(now()) @map("criado_em")
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+
+  cotacao    CotacaoCompra    @relation(fields: [cotacaoId], references: [id], onDelete: Cascade)
+  pedidoItem PedidoCompraItem @relation(fields: [pedidoItemId], references: [id], onDelete: Cascade)
+
+  @@unique([cotacaoId, pedidoItemId])
+  @@index([pedidoItemId])
+  @@map("cotacao_compra_precos")
+}
+
+/// Frente F (item 3): PEDIDO DE COMPRA RECORRENTE. A regra gera um pedido de compra "Solicitado" com os itens dela a
+/// cada período (o cron do dia), a partir de `proxima_em`. Pausar = `ativo` falso; nada é apagado. O pedido gerado
+/// aponta para a regra (pedidos_compra_interno.recorrencia_id).
+model PedidoCompraRecorrencia {
+  id             String    @id @default(cuid())
+  empresaId      String    @map("empresa_id")
+  nome           String
+  fornecedorId   String?   @map("fornecedor_id")
+  /// O solicitante dos pedidos gerados (sem FK, como os ids de usuário das contagens)
+  solicitanteId  String    @map("solicitante_id")
+  compradorId    String?   @map("comprador_id")
+  motivo         String?
+  observacao     String?   @db.Text
+  /// "SEMANAL" | "QUINZENAL" | "MENSAL"; `intervalo` = a cada quantos períodos (1 = todo período)
+  frequencia     String    @default("MENSAL")
+  intervalo      Int       @default(1)
+  /// A próxima data em que gera (o cron gera no dia e avança)
+  proximaEm      DateTime  @map("proxima_em") @db.Date
+  /// Até quando gera (inclusiva); vazio = sem fim
+  fimEm          DateTime? @map("fim_em") @db.Date
+  ativo          Boolean   @default(true)
+  ultimaGeradaEm DateTime? @map("ultima_gerada_em")
+  criadoPorId    String?   @map("criado_por_id")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+
+  empresa    Empresa                       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor?                   @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
+  itens      PedidoCompraRecorrenciaItem[]
+  pedidos    PedidoCompraInterno[]
+
+  @@index([empresaId, ativo, proximaEm])
+  @@index([fornecedorId])
+  @@map("pedidos_compra_recorrencia")
+}
+
+model PedidoCompraRecorrenciaItem {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  recorrenciaId String   @map("recorrencia_id")
+  produtoId     String?  @map("produto_id")
+  descricao     String
+  quantidade    Decimal  @default(1) @db.Decimal(10, 2)
+  unidade       String   @default("un")
+  valorEstimado Decimal? @map("valor_estimado") @db.Decimal(12, 2)
+  ordem         Int      @default(0)
+
+  recorrencia PedidoCompraRecorrencia @relation(fields: [recorrenciaId], references: [id], onDelete: Cascade)
+  produto     Produto?                @relation(fields: [produtoId], references: [id], onDelete: SetNull)
+
+  @@index([recorrenciaId])
+  @@index([produtoId])
+  @@map("pedidos_compra_recorrencia_itens")
+}
+
+/// Frente F (item 4): o PREÇO DE VENDA ATUALIZADO EM LOTE na lista de produtos: o lote (o antes e o depois de cada
+/// produto) para "Desfazer", como o reajuste da tabela de preço.
+model ProdutoReajustePreco {
+  id            String    @id @default(cuid())
+  empresaId     String    @map("empresa_id")
+  usuarioId     String?   @map("usuario_id")
+  /// "PERCENTUAL" | "VALOR" (soma ao preço) | "DEFINIR" (o mesmo preço para todos)
+  tipo          String
+  valor         Decimal   @db.Decimal(12, 4)
+  motivo        String?
+  /// [{ produtoId, antes, depois }]
+  itens         Json
+  criadoEm      DateTime  @default(now()) @map("criado_em")
+  desfeitoEm    DateTime? @map("desfeito_em")
+  desfeitoPorId String?   @map("desfeito_por_id")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, criadoEm])
+  @@map("produto_reajustes_preco")
 }
 
 // ─────────────────────────────────────────────
@@ -6744,6 +6924,16 @@ model TabelaPreco {
   descricao        String?
   tipo             TipoTabelaPreco @default(PERSONALIZADA)
   precosBloqueados Boolean         @default(false) @map("precos_bloqueados")
+  /// Frente F (item 1): REGRA AUTOMÁTICA. Percentual sobre o preço do catálogo para todo item SEM linha própria nesta
+  /// tabela (−20 = 20% de desconto; 10 = 10% acima). Nula = sem regra (só as linhas valem, como sempre).
+  regraPercentual  Decimal?        @map("regra_percentual") @db.Decimal(6, 2)
+  /// Onde a regra vale: "TODOS" (ou vazio) | "SERVICOS" | "PRODUTOS"
+  regraAplicaEm    String?         @map("regra_aplica_em")
+  /// Vigência (datas inclusivas, opcionais). Fora dela a tabela não vale: o cliente fica com o catálogo.
+  vigenciaInicio   DateTime?       @map("vigencia_inicio") @db.Date
+  vigenciaFim      DateTime?       @map("vigencia_fim") @db.Date
+  /// Rascunho: em montagem, não vale para ninguém até publicar
+  rascunho         Boolean         @default(false)
   ativo            Boolean         @default(true)
   criadoEm         DateTime        @default(now()) @map("criado_em")
   atualizadoEm     DateTime        @updatedAt @map("atualizado_em")
@@ -6755,6 +6945,8 @@ model TabelaPreco {
   /// ANOTAÇÕES 03/12: os serviços e produtos "Disponível para: só esta tabela"
   servicosExclusivos Servico[] @relation("ServicoTabelaExclusiva")
   produtosExclusivos Produto[] @relation("ProdutoTabelaExclusiva")
+  /// Frente F (item 1): os contratos que usam esta tabela
+  contratos          Contrato[] @relation("ContratoTabelaPreco")
 
   @@map("tabelas_preco")
 }
