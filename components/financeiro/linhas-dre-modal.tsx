@@ -12,6 +12,7 @@ import {
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
+import { Dica } from "@/components/ui/dica";
 
 export interface LinhasDreModalProps {
   aberto: boolean;
@@ -74,9 +75,9 @@ export function LinhasDreModal(p: LinhasDreModalProps) {
   return (
     <Modal aberto={p.aberto} onFechar={fechar} titulo={TITULO_LINHAS_DRE} tamanho="xl">
       <div className="space-y-4" data-linhas-dre>
-        <p className="text-sm text-ink-muted">
-          Escolha em que linha da DRE entra cada grupo do plano de categorias, ou uma categoria sozinha. Sem escolha, o grupo
-          segue o código dele (4.02 = Custos) e a categoria segue o grupo. Vale para a DRE e para a Visão de caixa, em todos os anos.
+        <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-ajuda-linhas>
+          A linha da DRE de cada grupo do plano e, se quiser, de uma categoria sozinha.
+          <Dica rotulo="Como funciona" texto="Sem escolha, o grupo segue o código dele (4.02 = Custos) e a categoria segue o grupo. A escolha vale para a DRE, a Visão de caixa e a DRE por centro de custo, em todos os anos. Só muda a linha em que o valor aparece: o resultado líquido é o mesmo." />
         </p>
         {lados.map((l) => (
           <section key={l.tipo} data-lado-linhas={l.tipo}>
