@@ -146,6 +146,66 @@ Conferido com um script do Playwright contra o servidor local (a demonstração)
 dois PDFs baixaram (começam com `%PDF`), a aba nova abriu a impressão e a estrela continuou marcada depois de
 recarregar. Os quatro Relatórios ▾ levaram à página.
 
+## Agendador de relatórios
+
+Como o do Conta Azul (prints da sessão, só de referência): o botão "Agendador de relatórios" no topo da página abre
+`/financeiro/agendador`. Vazio, a tela convida ("Programe o envio automático de relatórios") com "Novo
+agendamento". Cada agendamento tem os relatórios, a frequência e quem recebe.
+
+- **Relatórios que dá para agendar:** DRE, DRE por centro de custo, Visão de caixa, Análise de pagamentos e
+  recebimentos, Relação de contas a receber/pagar e Margem por OS, obra e contrato (lib/relatorios/agendador,
+  `RELATORIOS_AGENDAVEIS`). São os que já têm Exportar em PDF e planilha; cada um sai com o mesmo montador do
+  Exportar da tela dele.
+- **Frequência:** todo dia (leva o dia anterior), toda semana no dia escolhido (a semana anterior, de segunda a
+  domingo) ou todo mês no dia escolhido, de 1 a 28 (o mês anterior). A DRE e a Visão de caixa vão de janeiro até o
+  mês do fim do período, com o acumulado. A Relação de contas vai o mês do fim do período, pelo vencimento.
+- **Formato:** PDF ou planilha (Excel). **Destinatários:** até 10 e-mails; cada um recebe o próprio e-mail, sem ver os
+  outros. Anexos até 10 MB por e-mail; acima disso o envio não sai e o histórico diz quanto deu.
+- **Quando sai:** a rotina diária `/api/cron/relatorios-agendados` às 6h51 de Brasília (vercel.json `51 9 * * *`, com
+  o CRON_SECRET). A chave `<agendamento>:<dia>` não deixa o mesmo agendamento sair duas vezes no dia. "Enviar agora"
+  manda na hora, com o período que a frequência leva, e não conta como o automático do dia.
+- **Permissão:** só agenda o relatório que abre (a mesma regra da página, `podeAbrirRelatorio`). Só mexe no agendamento
+  (editar, pausar, enviar, excluir) quem vê todos os relatórios dele. O automático gera com a permissão do responsável
+  (quem salvou por último) como ela está no dia: o relatório que ele não vê mais fica de fora e o histórico diz qual;
+  responsável inativo ou removido não manda nada ("salve de novo para ficar como responsável"). O perfil somente
+  leitura (Contador) vê a lista e não grava.
+- **Histórico:** os 10 últimos envios de cada agendamento, com o período, a situação (enviado, em parte, não enviado),
+  quem pediu ou "automático", os arquivos, o tamanho, o que ficou de fora e o erro.
+- **E-mail:** o modelo "Relatórios agendados" (`RELATORIO_AGENDADO`), editável em Configurações › E-mail como os outros.
+  Sem o e-mail da empresa configurado, a tela avisa, "Enviar agora" recusa e o automático fica no histórico como não
+  enviado.
+- **Banco:** `prisma/sql/2027-06-30_agendador_relatorios.sql`, só aditivo (duas tabelas novas).
+
+### Igual e diferente do Conta Azul
+
+| | Conta Azul | Frivo |
+|---|---|---|
+| Onde fica | Botão "Agendador de relatórios" no topo dos Relatórios | Igual |
+| Tela vazia | Ilustração, "Programe o envio automático de relatórios" e "Novo agendamento" | Igual, com o ícone da casa no lugar da ilustração |
+| O que se escolhe | Relatório, frequência e destinatários | Igual, mais um nome e o formato (PDF ou planilha) |
+| Vários relatórios num agendamento | Um relatório por agendamento | Vários num mesmo e-mail (um anexo por relatório) |
+| Período | Definido no relatório | O que acabou de fechar: o dia, a semana ou o mês anterior |
+| Enviar agora | Não vimos nos prints | Tem, com pergunta antes |
+| Pausar sem excluir | Não vimos nos prints | Tem |
+| Histórico de envios | Não vimos nos prints | Tem, com o motivo do que ficou de fora |
+| Permissão | Não aparece | A da tela de cada relatório, conferida de novo em cada envio |
+
+### Prints do agendador (1440 e 390, demonstração do QA local)
+
+| Tela | Antes | Depois |
+|---|---|---|
+| Relatórios, o botão no topo | `antes-relatorios-agendador-1440.png`, `-390.png` (sem o botão) | `depois-relatorios-agendador-1440.png`, `-390.png` |
+| Agendador vazio | (não existia) | `depois-agendador-vazio-1440.png`, `-390.png` |
+| Novo agendamento (o editor) | (não existia) | `depois-agendador-editor-1440.png`, `-390.png` |
+| A lista com o histórico aberto | (não existia) | `depois-agendador-lista-1440.png`, `-390.png` |
+| O contador (somente leitura): sem botões | (não existia) | `depois-agendador-contador-1440.png` |
+
+Conferido no app de verdade (servidor local, base de QA): o botão leva à tela vazia; o editor salva (o banco guarda
+mensal, dia 5, os três relatórios e os dois e-mails); "Enviar agora" gera os três PDFs do mês anterior e, como o
+provedor de e-mail não é alcançável do ambiente local, o histórico registra "não enviado" com o motivo de cada
+destinatário; Pausar, Ativar e Excluir gravam; o contador abre a tela sem nenhum botão e o POST dele volta 403. O
+histórico do print da lista é de demonstração.
+
 ## O que o Conta Azul tem e o Frivo não (para o Edione decidir)
 
 Nada disto aparece na página. Para cada um, o que seria preciso:
@@ -153,7 +213,7 @@ Nada disto aparece na página. Para cada um, o que seria preciso:
 | No Conta Azul | Por que não está | O que seria preciso |
 |---|---|---|
 | Novo relatório personalizado, aba Personalizados e o "Sentiu falta de algum relatório?" de cada grupo | O Frivo não monta relatório pelo usuário | Um construtor de relatórios (colunas, filtros, agrupamento) |
-| Agendador de relatórios | Não há envio programado de relatório | Uma rotina que gera o PDF e manda por e-mail |
+| ~~Agendador de relatórios~~ | Feito: ver "Agendador de relatórios" abaixo | (já entrou) |
 | Aba Antigos | Não há relatórios antigos no Frivo | Nada (não se aplica) |
 | DRE Gerencial (a DRE com outro desenho de linhas) | A DRE do Frivo é uma só, com a estrutura do plano padrão | Decidir se faz falta |
 | Fluxo de caixa: os gráficos e os "(beta)" | O Frivo tem o diário e o mensal, cada um com o seu gráfico | Nada a mais |

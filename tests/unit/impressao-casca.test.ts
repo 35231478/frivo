@@ -32,7 +32,7 @@ describe("QA-58: a casca do painel na impressão", () => {
   it.each([
     ["components/layout/mobile-bottom-nav.tsx", 'aria-label="Navegação principal" className="'],
     ["components/layout/mobile-shell.tsx", '<div className="lg:hidden'],
-    ["components/layout/header.tsx", '<header className="'],
+    ["components/layout/header.tsx", '<header data-cabecalho className="'],
     ["components/layout/sidebar.tsx", '"flex flex-col bg-white text-ink border-r'],
     ["components/pwa/install-banner.tsx", '<div className="lg:hidden'],
     ["components/ui/pull-to-refresh.tsx", 'className="lg:hidden'],

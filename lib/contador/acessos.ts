@@ -26,6 +26,11 @@ export const REGRA_DO_LIMITE = "Contam os ativos e os convites pendentes. Revoga
 export const PERFIL_CONTADOR_PADRAO = {
   nome: "Contador",
   descricao: "Consulta o financeiro e o fiscal (somente leitura)",
+  /**
+   * Decisão do Edione (22/12): o perfil Contador nasce exigindo a verificação em duas etapas. Vale para o perfil criado
+   * daqui em diante (no convite ou em Perfis de acesso); o que já existe fica como está.
+   */
+  exigirDoisFatores: true,
 } as const;
 
 /** Ocupa vaga no limite: o login ativo (o revogado fica inativo) */

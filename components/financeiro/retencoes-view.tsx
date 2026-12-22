@@ -14,6 +14,7 @@ import {
 import { CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
+import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 
 const AJUDA = "O que os clientes retiveram nas faturas e nas receitas avulsas da Nova receita (ISS retido, IRRF, PIS, COFINS, CSLL e INSS), pela competência da conta a receber, a mesma data da DRE. Use para conferir as guias com o contador. Na DRE, essas retenções aparecem em Deduções da receita.";
 const TEXTO_SEM_ICMS = "Sem ICMS e IPI: são impostos de produto (NF-e); aqui só entram as retenções das notas de serviço.";
@@ -46,7 +47,9 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
         <div className="flex items-center gap-3">
           <div className="p-2 bg-surface-alt rounded-lg"><Percent className="w-5 h-5 text-ink-muted" /></div>
           <div>
-            <h1 className="page-title flex items-center gap-2">Retenções na fonte <Dica texto={AJUDA} /></h1>
+            <TituloComEstrela id="retencoes" nome={"Retenções na fonte"}>
+              <h1 className="page-title flex items-center gap-2">Retenções na fonte <Dica texto={AJUDA} /></h1>
+            </TituloComEstrela>
             <p className="text-sm text-ink-muted">Uma linha por nota, com cada imposto retido, pela competência da conta a receber.</p>
           </div>
         </div>

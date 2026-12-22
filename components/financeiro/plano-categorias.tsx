@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ban, ChevronDown, ChevronRight, FolderPlus, Pencil, Plus, RotateCcw, Settings2, Sparkles, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,6 +54,10 @@ function textoUso(u?: UsoCategoria) {
     u.notasCompra && pl(u.notasCompra, "nota de compra", "notas de compra"),
     u.fornecedores && pl(u.fornecedores, "fornecedor", "fornecedores"),
     u.despesasCampo && "despesas de campo",
+    u.contratos && pl(u.contratos, "contrato", "contratos"),
+    u.recorrenciasReceber && pl(u.recorrenciasReceber, "recorrência a receber", "recorrências a receber"),
+    u.padroes && "categoria padrão",
+    u.automacoes && pl(u.automacoes, "regra da conciliação", "regras da conciliação"),
   ].filter(Boolean);
   return partes.length ? partes.join(" · ") : "Sem uso";
 }
@@ -239,6 +243,13 @@ function Arvore({ tipo, itens, busca, situacao, fechados, alternar, podeCriar, p
 }) {
   const arvore = useMemo(() => arvoreDoTipo(itens, tipo, { busca, situacao }), [itens, tipo, busca, situacao]);
   const vazio = !arvore.grupos.length && !arvore.semGrupo.length;
+  // Quantas categorias cada grupo tem DE FATO (ativas e inativas, com ou sem busca): é o que o DELETE confere. Antes o
+  // botão olhava só as da aba/busca e um grupo com inativas mostrava "Excluir" que dava 409 (caçada C-7)
+  const totalNoGrupo = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const c of itens) if (c.grupoId) m.set(c.grupoId, (m.get(c.grupoId) ?? 0) + 1);
+    return m;
+  }, [itens]);
 
   const linhaCategoria = (c: Item, recuo: boolean) => (
     <li key={c.id} data-categoria={c.id} data-inativa={c.ativo === false || undefined}
@@ -299,7 +310,7 @@ function Arvore({ tipo, itens, busca, situacao, fechados, alternar, podeCriar, p
                 {podeEditar && (
                   <>
                     <BotaoIcone rotulo={`Editar ${grupo.nome}`} onClick={() => editar(grupo)} dados={{ "data-editar": grupo.id }}><Pencil className="w-4 h-4" /></BotaoIcone>
-                    {!categorias.length && (
+                    {!totalNoGrupo.get(grupo.id) && (
                       <BotaoIcone rotulo={`Excluir ${grupo.nome}`} onClick={() => excluir(grupo)} perigo dados={{ "data-excluir": grupo.id }}><Trash2 className="w-4 h-4" /></BotaoIcone>
                     )}
                   </>
@@ -431,11 +442,15 @@ function FormCategoria({ form: inicial, itens, onFechar, aoSalvar }: { form: For
     .sort((a, b) => (a.codigo ?? "").localeCompare(b.codigo ?? "", "pt-BR", { numeric: true }));
   const titulo = `${f.id ? "Editar" : "Novo"} ${f.grupo ? "grupo" : "categoria"} ${deTipo(f.tipo)}`.replace("Novo categoria", "Nova categoria");
 
+  // O Enter do formulário não passa pelo `loading` do botão: sem esta trava, Enter repetido gravava várias (caçada C-4)
+  const gravando = useRef(false);
   const salvar = async () => {
+    if (gravando.current) return;
     const e: Record<string, string> = {};
     if (!f.nome.trim()) e.nome = "Informe o nome.";
     setErros(e);
     if (Object.keys(e).length) return;
+    gravando.current = true;
     setSalvando(true);
     try {
       const corpo = f.id
@@ -452,7 +467,7 @@ function FormCategoria({ form: inicial, itens, onFechar, aoSalvar }: { form: For
       }
       toast(f.id ? "Alterações salvas." : f.grupo ? "Grupo criado." : "Categoria criada.");
       await aoSalvar();
-    } finally { setSalvando(false); }
+    } finally { gravando.current = false; setSalvando(false); }
   };
 
   return (
