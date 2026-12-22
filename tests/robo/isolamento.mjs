@@ -246,7 +246,7 @@ async function main() {
         let abertas = 0;
         for (const rota of [...apis, ...telas]) {
           const url = rota.split("/").map((seg, i, t) => (seg.startsWith("[") ? idCanario("A", seg === "[anexoId]" ? "OsAnexo" : seg === "[documentoId]" ? "ProjetoDocumento" : DO_PORTAL[t[i - 1]] ?? "OrdemServico") : seg)).join("/");
-          const dono = await chamar(donoA.req, "GET", url), outro = await chamar(contatoB.req, "GET", url);
+          const dono = await chamar(donoA.req, "GET", base + url), outro = await chamar(contatoB.req, "GET", base + url);
           if (dono.status < 300 && daA(textoDe(dono))) abertas++; else if (rota.includes("[")) semControle.push(`portal ${rota} → ${dono.status}`);
           if (daA(textoDe(outro)) || (/^image|pdf|zip/.test(outro.headers["content-type"] ?? "") && outro.status < 300 && rota.includes("["))) falha("portal", `${url} → ${outro.status} para o contato da outra empresa`);
           if (outro.status >= 500) notas.push(`portal ${url} → ${outro.status}`);
@@ -254,7 +254,7 @@ async function main() {
         const id = idCanario("B", "ContatoCliente");
         await prisma.contatoCliente.update({ where: { id }, data: { ativo: false } });
         try {
-          const r = await chamar(contatoB.req, "GET", "/portal/dashboard"), a = await chamar(contatoB.req, "GET", "/api/portal/chamados/x/comentarios");
+          const r = await chamar(contatoB.req, "GET", `${base}/portal/dashboard`), a = await chamar(contatoB.req, "GET", `${base}/api/portal/equipamentos/x/foto`);
           if (r.status < 300 && r.corpo.includes(marcaCanario("B"))) falha("portal", "o contato inativo continua vendo o portal");
           if (a.status !== 401) falha("portal", `o contato inativo ainda passa na API do portal (${a.status})`);
         } finally { await prisma.contatoCliente.update({ where: { id }, data: { ativo: true } }); }
