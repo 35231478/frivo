@@ -22,7 +22,7 @@ import { BotaoDoCliente, ModalMaterial, saldoDoUso, useCatalogo } from "@/compon
 import { LeitorCodigo } from "@/components/estoque/contagem/leitor-codigo";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { arred } from "@/lib/estoque/regras";
-import { buscarNoCatalogo, produtoDoCodigo, QTD_MAX, textoQuantidade, type MaterialTela, type ProdutoCatalogo } from "@/lib/tecnico/materiais";
+import { buscarNoCatalogo, estoqueDoVeiculo, produtoDoCodigo, QTD_MAX, textoQuantidade, type MaterialTela, type ProdutoCatalogo } from "@/lib/tecnico/materiais";
 import {
   ROTULO_MODO_MATERIAIS, estadoDoPasso, maisMenos, modoMateriais, mostraPassoMateriais, passoDaUnidade, previstoAoConcluir, previstosQueTravam, textoSemMaterial,
   type LinhaPrevista,
@@ -287,6 +287,9 @@ function LinhaDoPasso({ l, x, catalogo, onMudar }: { l: LinhaPasso; x: ExecucaoT
 function BuscaCatalogo({ catalogo, onEscolher, onFechar }: { catalogo: ProdutoCatalogo[] | null; onEscolher: (p: ProdutoCatalogo) => void; onFechar: () => void }) {
   const [termo, setTermo] = useState("");
   const achados = useMemo(() => buscarNoCatalogo(catalogo ?? [], termo), [catalogo, termo]);
+  // Sem nada digitado, a lista é o que está no veículo (um toque para acrescentar)
+  const noVeiculo = useMemo(() => (termo.trim() ? [] : estoqueDoVeiculo(catalogo ?? [])), [catalogo, termo]);
+  const lista = termo.trim() ? achados : noVeiculo;
   return (
     <Modal aberto titulo="Acrescentar material" onFechar={onFechar}>
       <div className="space-y-3" data-busca-catalogo>
@@ -298,13 +301,15 @@ function BuscaCatalogo({ catalogo, onEscolher, onFechar }: { catalogo: ProdutoCa
         {catalogo === null && <p className="text-sm text-ink-muted">Carregando o catálogo</p>}
         {catalogo !== null && !catalogo.length && <p className="text-sm text-ink-muted" data-catalogo-vazio>Catálogo indisponível no aparelho</p>}
         {termo.trim() && catalogo !== null && !achados.length && <p className="text-sm text-ink-muted">Nada encontrado</p>}
+        {noVeiculo.length > 0 && <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted" data-titulo-no-veiculo>No veículo</p>}
         <ul className="divide-y divide-surface-border max-h-[45vh] overflow-y-auto" data-resultados-material>
-          {achados.map((p) => (
+          {lista.map((p) => (
             <li key={p.id}>
               <button type="button" onClick={() => onEscolher(p)} data-produto={p.id} className="w-full text-left py-3 flex items-center gap-3 active:bg-surface-alt touch-target">
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold text-ink">{p.nome}</span>
-                  <span className="flex gap-x-3 text-sm text-ink-muted">{p.codigo != null && <span>Cód. {p.codigo}</span>}<span>{p.unidade}</span></span>
+                  <span className="flex gap-x-3 text-sm text-ink-muted">{p.codigo != null && <span>Cód. {p.codigo}</span>}<span>{p.unidade}</span>
+                    {!termo.trim() && typeof p.saldo === "number" && <span className="tabular-nums" data-saldo-veiculo>{textoQuantidade(p.saldo, p.unidade)} no veículo</span>}</span>
                 </span>
                 <Plus className="w-5 h-5 text-primary-700 shrink-0" aria-hidden />
               </button>

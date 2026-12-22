@@ -106,7 +106,9 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   // A1: a foto do equipamento muda de grupo (ANTES ↔ DEPOIS), arrastando ou pelo menu; quem pode é quem pode excluir
   z.object({ ...base, tipo: z.literal("fotoMomento"), dados: fotoMomentoSchema }).strict(),
   // A1: "Iniciar limpeza" — dali em diante a câmera do equipamento manda as fotos para DEPOIS (o horário é o do toque)
-  z.object({ ...base, tipo: z.literal("iniciarLimpeza"), equipamentoId: id }).strict(),
+  z.object({ ...base, tipo: z.literal("iniciarLimpeza"), equipamentoId: id,
+    // Menos toques (22/12): o início automático no "Pronto" da câmera de antes tem "Desfazer" (volta a sem início)
+    dados: z.object({ desfazer: z.literal(true) }).strict().optional() }).strict(),
   z.object({ ...base, tipo: z.literal("equipamento"), equipamentoId: id, dados: equipamentoSchema }).strict(),
   // A situação (Normal / Atenção / Parado) e o que o equipamento precisa, com o valor que o técnico via
   // (`antes`): o que o escritório corrigiu depois prevalece (lib/tecnico/situacao-equipamento)
@@ -338,7 +340,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "foto": return adicionarFoto(ctx, op.dados);
     case "fotoRemover": return removerFoto(ctx, { fotoId: op.dados.id, clientId: op.dados.clientId });
     case "fotoMomento": return moverFotoDeGrupo(ctx, op.dados);
-    case "iniciarLimpeza": return iniciarLimpeza(ctx, { em: op.em, agoraAparelho: lote.agoraAparelho });
+    case "iniciarLimpeza": return iniciarLimpeza(ctx, { em: op.em, agoraAparelho: lote.agoraAparelho, desfazer: !!op.dados?.desfazer });
     case "equipamento": return marcarEquipamento(ctx, op.dados);
     case "situacaoEquipamento": return gravarSituacaoEquipamento(ctx, op.dados);
     case "audioSituacao": return gravarAudioSituacao(ctx, op.dataUrl);

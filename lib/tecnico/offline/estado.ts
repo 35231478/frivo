@@ -244,6 +244,7 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
 
     // A1: "Iniciar limpeza" — o primeiro toque vale (o do servidor, se já veio no retrato)
     case "iniciarLimpeza":
+      if (op.dados?.desfazer) return mudarEquip(op.equipamentoId, (e) => ({ ...e, limpezaIniciadaEm: null }));
       return mudarEquip(op.equipamentoId, (e) => (e.limpezaIniciadaEm ? e : { ...e, limpezaIniciadaEm: op.em ?? op.criadoEm }));
 
     case "fotoRemover":
