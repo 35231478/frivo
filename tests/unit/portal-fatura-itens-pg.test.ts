@@ -97,6 +97,19 @@ describe.skipIf(!URL_PG)("PC2-11 e PC2-12: a fatura no portal (PostgreSQL real)"
     expect(html).not.toContain("9200");
   });
 
+  it("Pagamentos: o valor é o que o cliente pagou (com juros, sem o desconto e sem o recebimento estornado)", async () => {
+    comoContato();
+    await prisma.contaReceber.create({ data: { id: "crJ", empresaId: "e1", clienteId: "c1", numero: "CR-J", descricao: "Serviço avulso", valor: 2250, status: "RECEBIDO", dataVencimento: new Date("2026-12-01T12:00:00Z"), dataRecebimento: new Date("2026-12-16T12:00:00Z"),
+      recebimentos: { create: [
+        { empresaId: "e1", valor: 2250, jurosMulta: 61.25, data: new Date("2026-12-16T00:00:00Z") },
+        { empresaId: "e1", valor: 2250, jurosMulta: 5, data: new Date("2026-12-15T00:00:00Z"), estornadoEm: new Date("2026-12-15T12:00:00Z") },
+      ] } } });
+    const Pagina = (await import("@/app/(portal)/portal/(protegido)/financeiro/page")).default;
+    const html = renderToStaticMarkup(await Pagina()).replace(/\u00a0/g, " ");
+    expect(html).toContain("R$ 2.311,25");
+    expect(html).not.toContain("R$ 2.250,00");
+  });
+
   it("sem ver valores: os itens aparecem sem os valores", async () => {
     comoContato({ ...TODAS, verValores: false });
     const Pagina = (await import("@/app/(portal)/portal/(protegido)/financeiro/page")).default;

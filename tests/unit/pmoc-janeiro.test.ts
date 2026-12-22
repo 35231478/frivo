@@ -110,7 +110,7 @@ describe("os documentos da OS mostram o RT e a ART do plano", () => {
     expect(cab).not.toContain("PMOC:");
   });
   it("a assinatura do RT: nome, registro e ART; sem RT, o rótulo de sempre", () => {
-    expect(semTags(renderToStaticMarkup(createElement(AssinaturaRt, { rt: rtDoRelatorio({ pmoc: PLANO }) })))).toBe(" Eng. Paula Rezende CREA-GO 000000 ART ART-0000-FICT ");
+    expect(semTags(renderToStaticMarkup(createElement(AssinaturaRt, { rt: rtDoRelatorio({ pmoc: PLANO }) })))).toBe(" Eng. Paula Rezende CREA-GO 000000 ART 0000-FICT ");
     expect(semTags(renderToStaticMarkup(createElement(AssinaturaRt, { rt: null })))).toBe(" Responsável técnico ");
   });
   it("todo documento da OS usa a regra única: nenhum lê o RT direto do contrato", () => {

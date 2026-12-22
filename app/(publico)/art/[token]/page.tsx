@@ -1,3 +1,4 @@
+import { numeroArt } from "@/lib/arts/rotulo";
 import type { Metadata } from "next";
 import { AlertCircle, Stamp } from "lucide-react";
 import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
@@ -33,7 +34,7 @@ export default async function RenovacaoArtPage({ params }: { params: Promise<{ t
           <div className="flex items-center gap-3">
             <div className="rounded-lg bg-surface-alt p-2"><Stamp className="h-5 w-5 text-ink-muted" /></div>
             <div>
-              <h1 className="text-lg font-semibold text-ink">Renovação da ART {dados.artNumero}</h1>
+              <h1 className="text-lg font-semibold text-ink">Renovação da ART {numeroArt(dados.artNumero)}</h1>
               <p className="text-sm text-ink-muted">{dados.empresaNome}{dados.artTermino ? ` · término ${dados.artTermino}` : ""}</p>
             </div>
           </div>

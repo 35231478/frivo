@@ -10,6 +10,7 @@
  *    e-mail ao RT diz "aguardando renovação do contrato".
  *  - WhatsApp: o mesmo texto pronto, com o link, pelo botão da tela (wa.me) — também fica no histórico.
  */
+import { numeroArt } from "@/lib/arts/rotulo";
 import { createHash, randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -221,7 +222,7 @@ export async function processarRenovacoesDaEmpresa(empresaId: string, agora = ne
         const res = await enviarEmail(empresaId, {
           tipo: "ART_RENOVACAO", para, cc: escritorio && escritorio !== para ? [escritorio] : undefined, referenciaId: alvo.artId, referenciaTipo: "ART",
           variaveis: {
-            rt_nome: c.rt?.nome ?? "", art_numero: c.art.numero, art_termino: dados.artTermino ?? "—", art_situacao: textoDias(dados.dias),
+            rt_nome: c.rt?.nome ?? "", art_numero: numeroArt(c.art.numero), art_termino: dados.artTermino ?? "—", art_situacao: textoDias(dados.dias),
             cliente_nome: dados.contratante.nome, dados_art: htmlRenovacao(dados), link_renovacao: l.link, validade_link: l.validade,
           },
           anexos: bytes?.length ? [{ nome: c.contratoAnexo!.nome, conteudo: bytes }] : undefined,
@@ -246,7 +247,7 @@ async function avisarEscritorio(empresaId: string, alvo: Pick<AlvoArt, "artId" |
     const res = await enviarEmail(empresaId, {
       tipo: "ART_ESCRITORIO", para, referenciaId: alvo.artId, referenciaTipo: "ART",
       variaveis: {
-        mensagem_escritorio: mensagem, art_numero: dados.artNumero, art_termino: dados.artTermino ?? "—",
+        mensagem_escritorio: mensagem, art_numero: numeroArt(dados.artNumero), art_termino: dados.artTermino ?? "—",
         cliente_nome: dados.contratante.nome, dados_art: htmlRenovacao({ ...dados, link: "", validadeLink: "" }),
       },
     });

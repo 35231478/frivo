@@ -76,8 +76,26 @@
 - Restam textos com "você" em e-mails da obra e da admissão; são da frente de linguagem.
 - As fotos gerais da OS não entram no relatório do cliente. Parece regra; falta confirmar.
 
-## 4. Não testado
+## 4. Segunda rodada: WhatsApp, portal no celular e logo
 
-- WhatsApp: só o texto e o endereço do link; nenhuma mensagem foi enviada, nem simulada pela API.
+As mensagens foram lidas uma a uma, com e sem dados; o link foi montado, nada foi enviado. O portal foi aberto em 390 px de largura. A logo foi testada branca transparente, colorida transparente, pesada (1,3 MB) e ausente.
+
+| Código | Onde | O que acontecia |
+|---|---|---|
+| SAI-28 | PDFs do PMOC, relatório mensal, obra e relatórios financeiros | Logo acima de 600 KB ou em WEBP sumia sem aviso, embora o cadastro aceite até 2 MB e WEBP |
+| SAI-29 | Logo branca com fundo transparente | Invisível no papel e no portal. Agora ganha fundo escuro no envio, com aviso. A já cadastrada só muda se for enviada de novo |
+| SAI-30 | Convite do contador e contato sem telefone | O WhatsApp abria em `wa.me/55`, número que não existe; o 0 antes do DDD também quebrava o link |
+| SAI-31 | Fatura avulsa pelo WhatsApp e e-mail | A mensagem dizia "medição para avaliação e aprovação" |
+| SAI-32 | Aviso de etapa do prazo ao cliente | Levava o link interno da OS, que pede login do escritório |
+| SAI-33 | Mensagens do boleto e do pedido ao comprador | O boleto não dizia quem cobra; o pedido trazia "Prazo: —" e quantidade com ponto |
+| SAI-34 | Portal, pagamentos | O valor pago era o da conta, sem os juros, a multa e o desconto |
+| SAI-35 | Portal no celular | Descrição do pagamento e registro do responsável cortados; "—" sozinho no pedido de compra |
+| SAI-36 | Portal, relatório, link e e-mail da ART | "ART ART-1020039" quando o número foi digitado com o prefixo |
+
+Testes: `tests/unit/saida-mensagens-e-logo.test.ts`.
+
+## 5. Não testado
+
+- WhatsApp pela API da Meta: só o texto e o endereço do link foram conferidos.
 - Links válidos de ART, boleto, admissão e documentação: sem dado na base local, foram abertos só como inválidos.
 - As rotinas de contratos, orçamentos a fazer e push não tinham nada a enviar na base local.
