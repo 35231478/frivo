@@ -225,7 +225,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
         const res = await fetch("/api/fiscal/nfe/proposta", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(entrada()) });
         const d = await lerJson(res);
         if (n !== pedido.current) return;
-        if (!res.ok) { setErro(d.erro ?? "Não foi possível montar a nota."); return; }
+        if (!res.ok || !d?.origem) { setErro(d.erro ?? "Não foi possível montar a nota."); return; }
         setErro("");
         setProposta(d);
         setNaturezaId((v) => v ?? d.naturezaId);
@@ -285,7 +285,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
               <p className="text-ink-muted">
                 {proposta.destinatario.cpfCnpj} · {proposta.destinatario.uf || "sem UF"} · {proposta.destinatario.orgaoPublico ? "Órgão público" : LABEL_IE[proposta.destinatario.indicadorIe]}
               </p>
-              {proposta.destinatario.email && <p className="text-ink-muted">DANFE para {proposta.destinatario.email}</p>}
+              {proposta.destinatario.email && <p className="text-ink-muted">E-mail de faturamento: {proposta.destinatario.email}</p>}
             </section>
 
             <div className="grid gap-3 sm:grid-cols-2">

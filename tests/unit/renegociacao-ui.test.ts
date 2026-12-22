@@ -122,7 +122,7 @@ describe("⋮ Renegociar / Desfazer", () => {
     await menu({ boletoStatus: "EMITIDO" });
     expect(motivo("renegociar")).toBe("Cancele o boleto antes: o cliente ainda consegue pagá-lo.");
     await menu({ status: "RENEGOCIADO", valorRecebido: 400, renegociadaEmNumero: "CR-2026-0050" });
-    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "excluir", "estornar", "recibo"]); // PR 6: a ordem do Conta Azul, depois os extras
+    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "excluir", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
     expect(motivo("estornar")).toBe("Conta renegociada: desfaça a renegociação antes de estornar.");
     expect(motivo("cancelar")).toBe("Conta renegociada: desfaça a renegociação antes.");
   });
@@ -321,5 +321,21 @@ describe("lista e gaveta", () => {
     ]);
     expect(txt($("[data-recebido-renegociacao]"))).toMatch(/^Recebido na renegociação: R\$\s?580,00 · R\$\s?35,00 de juros\/multa \(receita financeira\)$/);
     expect($("[data-abrir-original=b]")).not.toBeNull();
+  });
+});
+
+describe("⋮ Emitir NF-e de produto (NF-e PR3)", () => {
+  const semNfe = (): Permissoes => { const p = permissoesTotais(); p.financeiro.emitirNfe = false; return p; };
+  it("só com Financeiro › Emitir NF-e, na receita original e não cancelada; abre a tela de emitir", async () => {
+    await menu({}, semNfe());
+    expect(itemMenu("emitir-nfe")).toBeNull();
+    await menu({ lancamentoId: "cr0", lancamentoNumero: "CR-2026-0040", parcelaNumero: 2, parcelaTotal: 3 });
+    expect(itemMenu("emitir-nfe")).toBeNull();
+    await menu({ status: "CANCELADO" });
+    expect(itemMenu("emitir-nfe")).toBeNull();
+    await menu();
+    await clicar(itemMenu("emitir-nfe"));
+    expect($("[data-emitir-nfe=RECEITA]")).not.toBeNull();
+    expect(chamadas.some((c) => c.url === "/api/fiscal/nfe/proposta" && c.metodo === "POST" && c.corpo?.origem?.id === "cr1")).toBe(true);
   });
 });
