@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPortalSession } from "@/lib/auth-portal";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { MSG_TROCA_PENDENTE_PORTAL } from "@/lib/portal/senha-provisoria";
 import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
@@ -9,6 +10,7 @@ import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servid
 import { ANEXOS_MAX_COMENTARIO, TAMANHO_MAX_ANEXO_COMENTARIO, TEXTO_MAX_COMENTARIO, erroDoComentario } from "@/lib/os/ficha/comentarios-externos";
 import { comentariosExternosDaOs } from "@/lib/os/comentarios-externos-server";
 import { agendarPush, notificarRespostaPortal } from "@/lib/push/eventos";
+import { arquivosJaGravados, inicioDaJanela, travarReenvio } from "@/lib/portal/reenvio-server";
 import { conferirBloqueio, registrarTentativa } from "@/lib/acesso/limite";
 
 type Params = { params: Promise<{ id: string }> };
@@ -51,6 +53,18 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!v.ok) return NextResponse.json({ erro: `${f.name}: ${v.erro}` }, { status: 400 });
     validados.push(v.arquivo);
   }
+  // Internet ruim: a última mensagem da conversa já é esta (a resposta se perdeu): devolve a mesma, sem repetir
+  const jaEnviado = async (db: Prisma.TransactionClient | typeof prisma) => {
+    const c = await db.osComentarioExterno.findFirst({
+      where: { empresaId, ordemServicoId: os.id }, orderBy: { criadoEm: "desc" },
+      select: { id: true, texto: true, contatoClienteId: true, criadoEm: true, anexos: { select: { nome: true, tamanho: true } } },
+    });
+    return c && c.contatoClienteId === contatoId && c.texto === texto && c.criadoEm >= inicioDaJanela() && c.anexos.length === validados.length && arquivosJaGravados(validados, c.anexos) ? c.id : null;
+  };
+  const comentarioDe = async (comentarioId: string) => (await comentariosExternosDaOs(empresaId, os.id, { contatoId })).find((c) => c.id === comentarioId);
+  const repetido = await jaEnviado(prisma);
+  if (repetido) return NextResponse.json({ comentario: await comentarioDe(repetido), repetido: true });
+
   const guardados = await Promise.all(validados.map(async (a) => {
     const bytes = decodificarDataUrl(a.conteudo) ?? new Uint8Array();
     return { a, g: await guardar(empresaId, "os-anexo", bytes, a.tipo) };
@@ -61,7 +75,11 @@ export async function POST(req: NextRequest, { params }: Params) {
   // texto diz quem escreveu). Sem usuário ativo, a resposta entra do mesmo jeito, sem a linha do Histórico.
   const gestor = await prisma.usuario.findFirst({ where: { empresaId, ativo: true, role: { in: ["ADMIN", "GERENTE"] } }, select: { id: true }, orderBy: { criadoEm: "asc" } })
     ?? await prisma.usuario.findFirst({ where: { empresaId, ativo: true }, select: { id: true } });
+  const REPETIDO = "resposta-repetida:";
   const criado = await criarComArquivo(guardados.map((x) => (x.g.ok ? x.g : null)), () => prisma.$transaction(async (tx) => {
+    await travarReenvio(tx, `${contatoId}:${os.id}`);
+    const outro = await jaEnviado(tx);
+    if (outro) throw new Error(`${REPETIDO}${outro}`);
     const c = await tx.osComentarioExterno.create({
       data: {
         empresaId, ordemServicoId: os.id, usuarioId: null, autorNome: autor, texto, destinatarios: [], doCliente: true, contatoClienteId: contatoId,
@@ -76,10 +94,13 @@ export async function POST(req: NextRequest, { params }: Params) {
       },
     });
     return c;
-  }));
+  })).catch((e: unknown) => {
+    if (e instanceof Error && e.message.startsWith(REPETIDO)) return { id: e.message.slice(REPETIDO.length), repetido: true as const };
+    throw e;
+  });
+  if ("repetido" in criado) return NextResponse.json({ comentario: await comentarioDe(criado.id), repetido: true });
 
   await registrarTentativa("PORTAL_COMENTARIO", { usuarioId: contatoId });
   agendarPush(() => notificarRespostaPortal(empresaId, os.id, criado.id, texto));
-  const [comentario] = (await comentariosExternosDaOs(empresaId, os.id, { contatoId })).filter((c) => c.id === criado.id);
-  return NextResponse.json({ comentario }, { status: 201 });
+  return NextResponse.json({ comentario: await comentarioDe(criado.id) }, { status: 201 });
 }

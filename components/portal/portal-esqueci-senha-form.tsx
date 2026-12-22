@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Loader2, MailCheck, Send } from "lucide-react";
 import { FormField } from "@/components/ui/form-field";
+import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { Input } from "@/components/ui/input";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { validarFormato } from "@/lib/forms/erros";
@@ -25,7 +26,7 @@ export function PortalEsqueciSenhaForm() {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { erros.erroDaApi(d, "Não foi possível enviar agora. Tente de novo."); return; }
       setMensagem(d.mensagem);
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setEnviando(false); }
+    } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { setEnviando(false); }
   }
 
   const voltar = (

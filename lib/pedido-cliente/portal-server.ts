@@ -5,6 +5,7 @@
  *  - os pedidos em conferência (o sino e a etiqueta do escritório).
  * Isolamento: tudo filtra pela empresa E pelo cliente da sessão do portal; um id de outro cliente é recusado.
  */
+import { inicioDaJanela } from "@/lib/portal/reenvio-server";
 import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import { agendarPush, notificarPedidoRecebido } from "@/lib/push/eventos";
@@ -226,6 +227,13 @@ export async function enviarPedidoPeloPortal(
   if (!osIds.length && !orcamentoIds.length) return falha(400, MSG_ITENS_PORTAL);
   // Caçada do portal P-9: com Orçamentos desligado, a tela não oferece orçamento; a API também não aceita
   if (orcamentoIds.length && !(await temModulo(contato.empresaId, "orcamentos"))) return falha(400, MSG_ITEM_INVALIDO);
+  // Internet ruim: o pedido já entrou e só a resposta se perdeu. O segundo toque confirma o mesmo pedido
+  const jaEnviado = await prisma.pedidoCliente.findFirst({
+    where: { empresaId: contato.empresaId, clienteId: contato.clienteId, enviadoPorContatoId: contato.id, origem: "PORTAL", situacao: "CONFERIR", numero: lido.numero,
+      osPropostas: { equals: osIds }, orcamentosPropostos: { equals: orcamentoIds }, criadoEm: { gte: inicioDaJanela() } },
+    select: { id: true },
+  });
+  if (jaEnviado) return { ok: true, pedidoId: jaEnviado.id };
   const pendentes = await pendentesDoCliente(contato.empresaId, contato.clienteId);
   const livre = (tipo: TipoItemPedido, id: string) => pendentes.some((i) => i.tipo === tipo && i.id === id && !i.emConferencia);
   if (!osIds.every((id) => livre("os", id)) || !orcamentoIds.every((id) => livre("orcamento", id))) return falha(400, MSG_ITEM_INVALIDO);
