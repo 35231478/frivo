@@ -39,7 +39,8 @@ export function FaturaSituacao({ status, rotuloSituacao, total, aReceber, vencim
           <dd className="mt-1 text-sm tabular-nums" data-total-fatura>{formatarMoeda(total)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-ink-muted">A receber</dt>
+          {/* O líquido cobrado (total − retenções): na fatura paga ele já entrou, não está "a receber" */}
+          <dt className="text-xs text-ink-muted">{status === "PAGO" ? "Recebido" : "A receber"}</dt>
           <dd className="mt-1 text-sm font-semibold tabular-nums" data-a-receber-fatura>{formatarMoeda(aReceber)}</dd>
         </div>
         <div>
@@ -55,12 +56,15 @@ export function FaturaSituacao({ status, rotuloSituacao, total, aReceber, vencim
   );
 }
 
-/** Os passos em linha: feito (marcado, com a data) e o que falta (apagado) */
+/**
+ * Os passos em linha: feito (marcado, com a data) e o que falta (apagado). No celular cada passo tem a largura do
+ * nome e da data (os seis não cabem em 390 px) e a linha rola para o lado; da largura sm para cima, dividem a linha.
+ */
 export function LinhaDoTempo({ passos }: { passos: PassoDoTempo[] }) {
   return (
-    <ol className="flex items-start" data-linha-do-tempo>
+    <ol className="flex items-start overflow-x-auto overscroll-x-contain pb-1" aria-label="Andamento" tabIndex={0} data-linha-do-tempo>
       {passos.map((p, i) => (
-        <li key={p.chave} className="flex-1 min-w-0" data-passo={p.chave} data-feito={p.feito ? "" : undefined}>
+        <li key={p.chave} className="flex-1 shrink-0 min-w-[5.5rem] sm:shrink sm:min-w-0" data-passo={p.chave} data-feito={p.feito ? "" : undefined}>
           <div className="flex items-center">
             <span className={cn(
               "w-6 h-6 rounded-full flex items-center justify-center shrink-0 border",
@@ -71,8 +75,8 @@ export function LinhaDoTempo({ passos }: { passos: PassoDoTempo[] }) {
             </span>
             {i < passos.length - 1 && <span className={cn("h-px flex-1 mx-2", p.feito ? "bg-ok/40" : "bg-surface-border")} aria-hidden />}
           </div>
-          <p className={cn("mt-1.5 text-sm", p.feito ? "text-ink font-medium" : "text-ink-muted")}>{p.rotulo}</p>
-          <p className="text-xs text-ink-muted tabular-nums">{p.data ? formatarData(p.data) : p.feito ? "Sem data" : "—"}</p>
+          <p className={cn("mt-1.5 pr-2 text-sm whitespace-nowrap", p.feito ? "text-ink font-medium" : "text-ink-muted")}>{p.rotulo}</p>
+          <p className="pr-2 text-xs text-ink-muted tabular-nums whitespace-nowrap">{p.data ? formatarData(p.data) : p.feito ? "Sem data" : "—"}</p>
         </li>
       ))}
     </ol>

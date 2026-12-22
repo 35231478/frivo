@@ -141,7 +141,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
   async function inativar(c: Linha) {
     if (!(await confirmar({
       titulo: "Inativar este checklist?",
-      mensagem: `Sai da lista e das contagens ${nome(c)}. As respostas ficam guardadas; dá para reativar na aba Inativos.`,
+      mensagem: `Sai da lista e das contagens ${nome(c)}. As respostas ficam guardadas; reativação na aba Inativos.`,
       perigo: true, confirmarTexto: "Sim, inativar", cancelarTexto: "Voltar",
     }))) return;
     setOcupado(c.id);

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
+import { exigirModuloNaApi } from "@/lib/permissoes-server";
 import { mesclarQrConfig } from "@/lib/qr-config";
 import { z } from "zod";
 
@@ -42,6 +43,9 @@ export async function PUT(req: NextRequest) {
   }
 
   const empresaId = session.user!.empresaId;
+  // Caçada PC-4: com QR Codes desligado a tela some; a API também não grava (403 com o módulo)
+  const desligado = await exigirModuloNaApi(empresaId, "qrcodes");
+  if (desligado) return desligado;
   const parsed = qrConfigSchema.safeParse(await req.json());
   if (!parsed.success) {
     return NextResponse.json({ erro: "Dados inválidos", detalhes: parsed.error.flatten() }, { status: 400 });

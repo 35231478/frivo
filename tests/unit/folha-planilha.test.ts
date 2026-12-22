@@ -14,6 +14,11 @@ import { lerValor } from "@/lib/folha/validacao";
 const ctxVazio = (extra: Partial<ContextoImportacao> = {}): ContextoImportacao => ({ existentes: [], cargos: [], equipes: [], atualizarExistentes: false, ...extra });
 
 describe("leitura de planilha", () => {
+  it("o 'enter' colado de outro programa, que o Excel guarda como _x000D_, volta como quebra de linha (e não como texto)", () => {
+    const t = lerXlsx(gerarXlsx([{ nome: "Plan1", linhas: [["obs"], ["Portaria_x000D_\nChave com o zelador"], ["COD_x0000_1"]] }]));
+    expect(t.map((l) => l[0])).toEqual(["obs", "Portaria\nChave com o zelador", "COD1"]);
+  });
+
   it("CSV com ;, aspas, BOM e CRLF", () => {
     const t = lerCsv('﻿nome;cpf;obs\r\n"Silva; Maria";529.982.247-25;"disse ""oi"""\r\n;;\r\n');
     expect(t[0]).toEqual(["nome", "cpf", "obs"]);

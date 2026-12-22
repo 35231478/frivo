@@ -39,7 +39,7 @@ describe("H01 — valores do financeiro no cabeçalho", () => {
   });
 
   it("a página da ficha (e a da edição) não manda os valores para quem não vê o financeiro", async () => {
-    ficha.atual = { dados: { id: "c1" }, valorEmAtraso: 2950, totalProximos30Dias: 1200, perdas12m: null, satisfacao: null };
+    ficha.atual = { dados: { id: "c1" }, valorEmAtraso: 2950, totalProximos30Dias: 1200, perdas12m: { quantidade: 0, valor: 0 }, satisfacao: null };
     const args = { params: Promise.resolve({ id: "c1" }), searchParams: Promise.resolve({}) };
     const ficha$ = (await import("@/app/(dashboard)/clientes/[id]/page")).default;
     const editar$ = (await import("@/app/(dashboard)/clientes/[id]/editar/page")).default;

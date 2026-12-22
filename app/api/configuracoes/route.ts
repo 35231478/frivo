@@ -173,6 +173,8 @@ const configuracaoSchema = z.object({
       .min(1, "A tolerância vai de 1 a 1000%").max(1000, "A tolerância vai de 1 a 1000%").optional()
   ),
   controlarEstoqueVeiculo: z.boolean().optional(),
+  // Lacunas de Compras e Estoque: recusar a saída que deixaria o saldo negativo (separação e saída manual)
+  bloquearEstoqueNegativo: z.boolean().optional(),
   // Ficha da OS, parte 5 (etapa A conferir, lib/os/conferencia): quais OS passam pela conferência e se Faturar espera
   conferenciaQuais: z.enum(["TODAS", "DESTAQUE"], { errorMap: () => ({ message: "Escolha quais OS passam pela conferência." }) }).optional(),
   faturarEsperaConferencia: z.boolean().optional(),
@@ -210,7 +212,11 @@ export async function GET() {
     });
   }
 
-  return NextResponse.json(semCampoMorto(config));
+  // A configuração inteira é da tela de Configurações; o resto do sistema só precisa das regras do cadastro de cliente
+  const { permissoes, role } = session.user!;
+  const { id, ...tudo } = semCampoMorto(config);
+  if (pode(permissoes, "configuracoes", "gerenciar", role)) return NextResponse.json({ id, ...tudo });
+  return NextResponse.json({ id, ...Object.fromEntries(Object.entries(tudo).filter(([campo]) => campo.startsWith("cliente"))) });
 }
 
 export async function PUT(req: NextRequest) {

@@ -16,6 +16,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { permissoesTotais } from "@/lib/permissoes";
 import { MSG_TROCA_PENDENTE_PORTAL } from "@/lib/portal/senha-provisoria";
+import { PERMISSAO_PEDIDO_PORTAL } from "@/lib/pedido-cliente/lembretes";
 import { PDF, dataUrl } from "./arquivos-exemplo";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -118,7 +119,10 @@ describe.skipIf(!URL_PG)("Pronto pra janeiro 3 — correções do servidor (Post
     ] });
     portal.atual = null;
     expect((await chamar("portal/pedidos-compra/[id]/anexo", "GET", { id: "pA" })).status).toBe(401);
-    portal.atual = { user: { id: "ctA", clienteId: "cA", empresaId: "e1", permissoes: {}, trocarSenha: false } };
+    // caçada PC-3: o contato sem a permissão de pedido (e que não é o de compras) não baixa o arquivo
+    portal.atual = { user: { id: "ctA", clienteId: "cA", empresaId: "e1", permissoes: {}, email: "paula@a.test", trocarSenha: false } };
+    expect((await chamar("portal/pedidos-compra/[id]/anexo", "GET", { id: "pA" })).status).toBe(404);
+    portal.atual = { user: { ...portal.atual.user, permissoes: { [PERMISSAO_PEDIDO_PORTAL]: true } } };
     const ok = await chamar("portal/pedidos-compra/[id]/anexo", "GET", { id: "pA" }, undefined, "?inline=1");
     expect([ok.status, ok.tipo]).toEqual([200, "application/pdf"]);
     expect((await chamar("portal/pedidos-compra/[id]/anexo", "GET", { id: "pB" })).status).toBe(404);

@@ -123,7 +123,9 @@ function decodificar(s: string) {
 }
 function textoDe(xml: string) {
   // Junta todos os <t> (texto com formatação vem em vários "runs")
-  return [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>|<t(?:\s[^>]*)?\/>/g)].map((m) => decodificar(m[1] ?? "")).join("");
+  return [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>|<t(?:\s[^>]*)?\/>/g)].map((m) => decodificar(m[1] ?? "")).join("")
+    // O Excel guarda o caractere de controle como _xHHHH_: o "enter" colado de outro programa vira _x000D_ no arquivo
+    .replace(/_x([0-9A-Fa-f]{4})_/g, (_, h: string) => { const c = parseInt(h, 16); return c === 9 || c === 10 || c === 13 || c >= 32 ? String.fromCharCode(c) : ""; }).replace(/\r\n?/g, "\n");
 }
 function colunaIndice(ref: string) {
   const letras = /^[A-Z]+/.exec(ref)?.[0] ?? "A";
@@ -186,11 +188,12 @@ function compartilhadasDe(texto: (nome: string) => string | undefined) {
 
 function lerFolha(sheet: string, compartilhadas: string[]): Tabela {
   const tabela: Tabela = [];
-  for (const r of sheet.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
+  // A linha vazia que o Excel guarda por causa da formatação vem sem fechamento (<row r="5"/>)
+  for (const r of sheet.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     const numLinha = Number(/\br="(\d+)"/.exec(r[1])?.[1] ?? tabela.length + 1) - 1;
     const linha: Celula[] = [];
     let col = 0;
-    for (const c of r[2].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+    for (const c of (r[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const attrs = c[1], corpo = c[2] ?? "";
       const ref = /\br="([A-Z]+\d+)"/.exec(attrs)?.[1];
       if (ref) col = colunaIndice(ref);
@@ -221,8 +224,9 @@ export function lerPlanilha(buf: Buffer, nome = "", maxBytes = MAX_BYTES_PLANILH
   if (/\.(xlsx|xls|ods|pdf)$/i.test(nome)) throw new ErroPlanilha("Arquivo inválido: não parece um .xlsx. Baixe o modelo e preencha nele.");
   const texto = buf.toString("utf8");
   if (texto.includes("\u0000")) throw new ErroPlanilha("Arquivo inválido. Envie CSV ou Excel (.xlsx).");
-  // Excel brasileiro às vezes salva CSV em Latin-1: caracteres inválidos em UTF-8 → tenta latin1
-  return lerCsv(texto.includes("�") ? buf.toString("latin1") : texto);
+  // O "CSV (separado por ponto e vírgula)" do Excel brasileiro sai em Windows-1252: inválido em UTF-8 → lê assim (o
+  // latin1 do Node perderia o travessão, as aspas curvas e o €)
+  return lerCsv(texto.includes("�") ? new TextDecoder("windows-1252").decode(buf) : texto);
 }
 
 // ───────────────────────── Modelo ─────────────────────────

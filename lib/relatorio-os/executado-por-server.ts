@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { assinaturaComoDataUrl } from "@/lib/colaborador/assinatura-server";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { mostraSecao } from "@/lib/relatorio-os/config";
+import { quemAtendeu, type PessoaQueAtendeu } from "@/lib/relatorio-os/quem-atendeu";
+import { fotosDasEquipes } from "@/lib/equipes/foto";
 import {
   assinaturaVigente, executoresDe, funcaoDoTecnico, registroDoTecnico,
   type AtividadeExecutada, type ExecutorRelatorio, type TecnicoExecutor,
@@ -64,6 +66,32 @@ export async function executadoPorDaOs(osId: string, empresaId: string): Promise
   });
   if (!os) return [];
   return montar(empresaId, executoresDe(os.atividades as AtividadeExecutada[], os.dataConclusao));
+}
+
+/** Quem esteve numa visita: os presentes (o responsável primeiro) e a equipe dela, quando a equipe tem foto */
+export interface PresentesDaAtividade { pessoas: PessoaQueAtendeu[]; equipeComFoto: string | null }
+
+/** "Foto de quem atendeu" no relatório da OS: os presentes de cada atividade, pela mesma regra do PDF. Só o id: a foto sai pela rota */
+export async function quemAtendeuNaOs(osId: string, empresaId: string): Promise<Map<string, PresentesDaAtividade>> {
+  const os = await prisma.ordemServico.findFirst({
+    where: { id: osId, empresaId },
+    select: { atividades: { select: { id: true, tecnicoId: true, equipeId: true, ...SELECT_ATIVIDADE } } },
+  });
+  if (!os) return new Map();
+  const porAtividade = os.atividades.map((a) => ({ a, tecnicos: executoresDe([a as AtividadeExecutada]).map((e) => e.tecnico) }));
+  const ids = [...new Set(porAtividade.flatMap((x) => x.tecnicos.map((t) => t.id)))];
+  const equipes = [...new Set(os.atividades.flatMap((a) => (a.equipeId ? [a.equipeId] : [])))];
+  const [fotos, fotosEquipe] = await Promise.all([
+    ids.length ? prisma.tecnico.findMany({ where: { empresaId, id: { in: ids }, ...COM_FOTO_DE_PERFIL }, select: { id: true } }) : [],
+    equipes.length ? fotosDasEquipes(equipes) : new Map<string, string>(),
+  ]);
+  const comFoto = new Set(fotos.map((t) => t.id));
+  return new Map(porAtividade.map(({ a, tecnicos }) => [a.id, {
+    pessoas: quemAtendeu(tecnicos.map((t) => ({
+      tecnicoId: t.id, nome: t.nome, funcao: funcaoDoTecnico(t), registro: null, concluidoEm: null, assinatura: null, foto: comFoto.has(t.id),
+    })), a.tecnicoId),
+    equipeComFoto: a.equipeId && fotosEquipe.has(a.equipeId) ? a.equipeId : null,
+  }]));
 }
 
 /** O relatório da OS pelo token público do relatório (a empresa e a OS vêm do próprio relatório). Token errado: vazio */

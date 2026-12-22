@@ -11,6 +11,8 @@ import path from "node:path";
 const URL = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-05-09_licitacoes.sql");
+// Os SQL seguintes que mudam as mesmas tabelas (cada um com o seu teste): a comparação com o Prisma vale depois deles
+const DEPOIS = [path.join(RAIZ, "prisma/sql/2027-07-02_licitacoes_ponta_a_ponta.sql")];
 const SCHEMA = `teste_licit_sql_${process.pid}`;
 const PRISMA = `teste_licit_sql_prisma_${process.pid}`;
 
@@ -44,6 +46,7 @@ describe.skipIf(!URL)("SQL de produção: Licitações, o quadro (PostgreSQL rea
     psql(["-f", ARQUIVO]);
     psql(["-f", ARQUIVO]); // 2ª e 3ª vez: idempotente
     psql(["-f", ARQUIVO]);
+    for (const f of DEPOIS) psql(["-f", f]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);

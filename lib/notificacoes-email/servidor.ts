@@ -12,7 +12,9 @@ export async function desligaramEmail(usuarioIds: string[], tipo: TipoEmail): Pr
   const ids = [...new Set(usuarioIds.filter(Boolean))];
   if (!ids.length) return new Set();
   const linhas = await prisma.preferenciaUsuario.findMany({ where: { usuarioId: { in: ids }, chave: CHAVE_PREFERENCIA_EMAIL }, select: { usuarioId: true, valor: true } });
-  return new Set(linhas.filter((l) => !emailLigado(lerPreferenciaEmail(l.valor), tipo)).map((l) => l.usuarioId));
+  // Quem não tem escolha gravada segue o padrão do tipo (os avisos novos vêm desligados)
+  const pref = new Map(linhas.map((l) => [l.usuarioId, lerPreferenciaEmail(l.valor)]));
+  return new Set(ids.filter((id) => !emailLigado(pref.get(id) ?? {}, tipo)));
 }
 
 export type ResultadoEmailUsuario = { ok: true } | { ok: false; erro: string; desligado?: true };
