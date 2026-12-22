@@ -54,7 +54,7 @@ export default async function RetornosPrevistosPage({ searchParams }: { searchPa
   const hrefDa = (l: LinhaRetornoPrevisto) => (gerencia ? l.href : `/clientes/${l.cliente.id}`);
 
   return (
-    <div className="space-y-5 max-w-6xl" data-pagina-retornos>
+    <div className="space-y-5" data-pagina-retornos>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <div className="p-2 bg-surface-alt rounded-lg"><CalendarClock className="w-5 h-5 text-ink-muted" aria-hidden /></div>

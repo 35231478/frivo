@@ -2,8 +2,8 @@
  * PROJETOS / OBRAS (O-3, PR B) — o CUSTO REAL da obra. Regras PURAS (sem banco). Cada real entra uma vez só, de uma fonte
  * só:
  *  - MATERIAL:
- *     - o consumo nas OS da obra que SAIU DO ESTOQUE (o razão do Estoque), pelo custo do estoque na data: o último custo
- *       de compra até o dia da saída (a regra única do Estoque);
+ *     - o consumo nas OS da obra que SAIU DO ESTOQUE (o razão do Estoque), cada saída pelo último custo de compra
+ *       até a hora dela, e o estorno pelo custo da saída que ele desfaz (lib/estoque/custo-os, a mesma da Margem);
  *     - os itens das notas de compra lançadas ligados à obra que NÃO entraram no estoque (sem produto, produto que não
  *       controla estoque, ou Estoque desligado). O item que entrou no estoque NÃO conta pela nota: conta quando é usado
  *       (é isso que impede o custo em dobro);
@@ -25,7 +25,7 @@ const r4 = (n: number) => Math.round(n * 10000) / 10000;
 /** Jornada máxima de um dia de atividade (horas): a atividade que atravessa dias não conta as noites */
 export const JORNADA_MAXIMA_DIA = 10;
 
-/** O consumo de um produto numa OS da obra, pelo razão: a saída líquida (as saídas − os estornos) e o custo na data */
+/** O consumo de um produto numa OS da obra, pelo razão: a saída líquida (as saídas − os estornos) e o custo médio delas */
 export interface SaidaEstoque { produtoId: string; descricao: string; unidade: string; quantidade: number; custoUnitario: number | null }
 /** Um item de nota de compra lançada ligado à obra */
 export interface ItemNotaObra { id: string; produtoId: string | null; descricao: string; valor: number; passouPeloEstoque: boolean; nota: string }

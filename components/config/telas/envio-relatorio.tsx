@@ -10,7 +10,7 @@ export async function TelaEnvioRelatorio() {
   const u = session!.user!;
   const inicial = await configDoEnvio(u.empresaId);
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Envio do relatório"
         description="Quando o relatório vai ao cliente e a mensagem que acompanha o link"

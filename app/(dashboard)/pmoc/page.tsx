@@ -66,7 +66,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
   const local = (u: { nome: string; cidade: string | null; estado: string | null }) => [u.nome, [u.cidade, u.estado].filter(Boolean).join("/")].filter(Boolean).join(" — ");
   const acoes = (p: (typeof pmocs)[number]) => (
     <div className={cn("flex items-center justify-end", ENTRE_ALVOS)}>
-      <Link href={`/pmoc/${p.id}`} title={podeEditar ? "Editar" : "Visualizar"} aria-label={podeEditar ? "Editar" : "Visualizar"}
+      <Link prefetch={false} href={`/pmoc/${p.id}`} title={podeEditar ? "Editar" : "Visualizar"} aria-label={podeEditar ? "Editar" : "Visualizar"}
         className={cn(ALVO_TOQUE, "p-1.5 rounded-md text-ink-muted hover:text-primary-600 hover:bg-surface-alt")}><Pencil className="w-4 h-4" aria-hidden /></Link>
       <PmocCopiarBotao id={p.id} />
       <InativarRegistro url={`/api/pmocs/${p.id}`} modulo="pmoc" acaoReativar="editar" ativo={p.ativo} nome={p.nome} entidade="PMOC" comMotivo={false} />
@@ -101,7 +101,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
             <li key={p.id} data-pmoc-card={p.id} className={cn("p-4 space-y-1.5", !p.ativo && "opacity-60")}>
               <div className="flex items-start justify-between gap-2">
                 <span className="flex items-center gap-1.5 min-w-0">
-                  <Link href={`/pmoc/${p.id}`} className="font-semibold text-ink">{p.nome}</Link>
+                  <Link prefetch={false} href={`/pmoc/${p.id}`} className="font-semibold text-ink">{p.nome}</Link>
                   {!p.ativo && <span data-selo-inativo className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
                 </span>
                 <PmocStatusSelo pmoc={p} diasAviso={diasAviso} />
@@ -143,7 +143,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
             celulas: {
               nome: (
                 <span className="flex items-center gap-2 min-w-0">
-                  <Link href={`/pmoc/${p.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{p.nome}</Link>
+                  <Link prefetch={false} href={`/pmoc/${p.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{p.nome}</Link>
                   {!p.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
                 </span>
               ),

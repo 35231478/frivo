@@ -22,7 +22,7 @@ export async function TelaOrcamento() {
     },
   });
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Orçamentos e propostas"
         description="Padrões do orçamento novo"

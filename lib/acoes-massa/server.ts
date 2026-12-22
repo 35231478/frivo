@@ -23,6 +23,7 @@ import { MAX_SELECAO, type AcaoItem, type Entidade } from "@/lib/acoes-massa/aco
 import { idsCadastro, linhasCadastro, rotulosCadastro } from "@/lib/cadastros/servidor";
 import { aplicarFiscalServico } from "@/lib/acoes-massa/fiscal-servicos";
 import { definirCategoriaProduto } from "@/lib/acoes-massa/categoria-produtos";
+import { emitirNfseDaFatura } from "@/lib/nfse/emitir-lote-server";
 import type { EntidadeCadastro } from "@/lib/cadastros/registro";
 import {
   cancelarOrcamento, cancelarOs, definirAtivoCadastro, definirAtivoCliente, definirAtivoEquipamento, gerarQrEquipamento, inativarColaborador,
@@ -60,7 +61,7 @@ export const EXECUTORES: Record<Entidade, Partial<Record<AcaoItem, (id: string, 
   "categorias-produto": cadastro("categorias-produto"),
   "kits-material": cadastro("kits-material"),
   qrcodes: { inativar: inativarQrcode, reativar: reativarQrcode, cancelar: cancelarQrcode },
-  faturas: {},
+  faturas: { "emitir-nfse": emitirNfseDaFatura },
 };
 
 /** Cadastros padronizados: a mesma regra única de ativar/inativar da rota /api/cadastros. */

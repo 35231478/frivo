@@ -88,7 +88,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <header className="flex items-center gap-3">
         <span className="p-2 bg-surface-alt rounded-lg"><Smartphone className="w-5 h-5 text-ink-muted" aria-hidden /></span>
         <h1 className="page-title flex items-center gap-1.5">App do colaborador

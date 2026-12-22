@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { paramsDe } from "@/lib/listagem";
 import { formatarData } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
-import { categoriaDaConta } from "@/lib/financeiro/categoria";
+import { categoriasDaLinha, centrosDaLinha } from "@/lib/financeiro/rateio-filtro";
 import { ROTULO_ORIGEM_COMPETENCIA } from "@/lib/financeiro/competencia";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
@@ -30,8 +30,8 @@ export async function GET(req: NextRequest) {
   const linhas = [["Competência", "Origem do lançamento", "Descrição", "Cliente/Fornecedor", "Categoria", "Centro de custo", "Cond. pagto", "Valor", "Código de referência", "Documento de origem"]];
   for (const l of c.visiveis) {
     linhas.push([
-      formatarData(l.dia), ROTULO_ORIGEM_COMPETENCIA[l.origem], l.descricao, l.nome, categoriaDaConta(l, categorias)?.nome ?? "",
-      l.centroCustoId ? centro.get(l.centroCustoId) ?? "" : "", l.condicao + (l.repeticao ? " (repetição)" : ""),
+      formatarData(l.dia), ROTULO_ORIGEM_COMPETENCIA[l.origem], l.descricao, l.nome, categoriasDaLinha(l, categorias),
+      centrosDaLinha(l, (id) => centro.get(id)), l.condicao + (l.repeticao ? " (repetição)" : ""),
       reais(l.tipo === "SAIDA" ? -l.valor : l.valor), l.numero, l.origemFrivo?.rotulo ?? "",
     ]);
   }

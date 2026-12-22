@@ -15,7 +15,7 @@ import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, cont
 import { ehReembolsoDeCampo, motivoContraparteTravada } from "@/lib/financeiro/lancamento";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
 import { editarOcorrenciaComEscopo, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
-import { motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { CANCELAVEL, motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
 import { lerMotivoCancelamento } from "@/lib/financeiro/motivo-cancelamento";
 import { distribuirRateio, motivoRateioInvalido, principalDoRateio, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ErroRateio, rateioSchema } from "@/lib/financeiro/rateio-receber-server";
@@ -227,7 +227,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const existente = await prisma.contaPagar.findFirst({ where: { id, empresaId } });
   if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
 
-  // Cancelar (não excluir) para preservar histórico; paga não cancela (sumiria com a saída do caixa)
+  // Cancelar (não excluir) para preservar histórico; paga, no todo ou em parte, não cancela (sumiria com a saída do caixa)
   const motivo = motivoNaoCancelarContaPagar(existente);
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
   // D12 (05/12): o motivo é pedido e fica na conta, com a mesma regra do cancelamento em lote
@@ -237,7 +237,9 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await prisma.$transaction(async (tx) => {
       // Pagamento conciliado com o extrato do banco: não cancela sem desfazer a conciliação (lib/financeiro/conciliacao-guarda)
       await exigirSemConciliacao(tx, { empresaId, alvo: { contasPagar: [id] }, acao: "cancelar" });
-      await tx.contaPagar.update({ where: { id }, data: { status: "CANCELADO", motivoCancelamento: lido.motivo } });
+      // Outra aba pode ter informado um pagamento desde a leitura: o banco confere de novo na hora de gravar
+      const { count } = await tx.contaPagar.updateMany({ where: { id, empresaId, ...CANCELAVEL }, data: { status: "CANCELADO", motivoCancelamento: lido.motivo } });
+      if (!count) throw new ErroConta(409, motivoNaoCancelarContaPagar(await tx.contaPagar.findUniqueOrThrow({ where: { id } })) ?? "A conta mudou. Atualize a tela e tente de novo.");
       await tx.contaPagarEvento.create({ data: { empresaId, contaPagarId: id, tipo: "CANCELADA", detalhe: lido.motivo || null, usuarioId: guard.session.user.id ?? null } });
     });
   } catch (e) {

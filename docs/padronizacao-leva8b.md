@@ -57,9 +57,9 @@ permissão (o item apontava para uma tela que redirecionava).
   continuam existindo, com o valor do contrato de volta);
 - com **parte do dinheiro já recebido** (ou perda/renegociação), o cancelamento é **recusado** (409)
   com o motivo: resolver antes no Contas a receber;
-- quando a conta já está **RECEBIDA**, o recebimento **não é desfeito**: a medição cancela e a conta
-  segue recebida, ligada a ela. Isso virou teste, porque é o ponto em que "desfazer" poderia comer
-  dinheiro que entrou.
+- quando a conta já está **RECEBIDA**, o cancelamento também é **recusado** (409): o recebimento não é
+  desfeito e a fatura que ele pagou continua valendo até o estorno. Antes a medição cancelava e o dinheiro
+  ficava ligado a uma fatura cancelada (caçada de fluxos, FX-03).
 
 **O ciclo não mudou** — e também virou teste: a aprovação manual segue a regra do cliente (quem
 **exige PC antes da NF** para em "aguardando PC"; quem não exige pula para "PC recebido"), e
