@@ -87,8 +87,7 @@ garantido por 12 meses, 10 empresas, uma vez por CNPJ.
   atualizadas uma a uma. Se o Asaas falhar, o cron tenta de novo no dia seguinte.
 - **Preço garantido:** trava o preço do plano no dia em que o cupom é usado. Se o preço do plano subir antes de
   assinar, a empresa assina pelo preço travado. Vale só para o plano em que foi travado. Ao fim dos N meses nada
-  muda sozinho, porque a regra geral do Frivo já mantém o preço de quem assinou; para reajustar, o dono troca o plano
-  pelo painel.
+  muda sozinho (decisão do Edione): o preço só muda com "Reajustar preço", no painel, com aviso 30 dias antes.
 - **Dias grátis = data da 1ª cobrança.** Depois que a empresa escolhe a forma de pagamento, a 1ª fatura já tem data no
   Asaas: os dias do cupom e o "Prorrogar teste" deixam de valer.
 - **Limite de usos à prova de dois cadastros ao mesmo tempo:** o uso conta num único `UPDATE ... WHERE usos < limite`
@@ -117,10 +116,19 @@ pede confirmação e entra no histórico da empresa, com data e quem fez:
 - **Trocar plano:** assinada, o valor muda no Asaas (com o cupom, enquanto valer).
 - **Aplicar cupom:** o mesmo cupom do cliente, com as mesmas regras. Vale no teste, assinada, em carência e em somente
   leitura. Sem assinatura ou já com um cupom, o item aparece desabilitado com o motivo.
+- **Reajustar preço:** só para empresa que já assinou. O dono informa o valor novo e a data da 1ª fatura com ele.
+  A data vale de hoje + 30 em diante e nunca antes do fim do preço garantido nem do desconto do cupom. Um reajuste
+  por vez; "Cancelar reajuste" desfaz antes de o valor mudar.
+  - O aviso sai por e-mail aos administradores 30 dias antes, uma vez. A faixa do topo e a tela do plano mostram o
+    valor novo e a data.
+  - O valor muda no Asaas 7 dias antes, só nas faturas que vencem a partir da data. As anteriores não mudam.
+  - Cancelado depois do aviso, os administradores recebem o cancelamento. Trocar de plano cancela o reajuste marcado.
+  - Se o Asaas recusar, o cron tenta de novo no dia seguinte.
 - **Dar teste grátis, Isentar e Tirar isenção.**
 
 O resumo do topo mostra a receita por mês (assinantes em dia), assinantes, empresas em teste, testes que acabam em 7
-dias, atrasados e o recebido em cada um dos últimos 6 meses.
+dias, garantias que acabam em 60 dias (sem reajuste marcado), atrasados e o recebido em cada um dos últimos 6 meses.
+Na lista, o "Preço garantido até" fica em destaque nos últimos 60 dias, e o reajuste marcado aparece com valor e data.
 
 ## O que o Edione precisa fazer
 
@@ -159,4 +167,6 @@ Cupons, empresas e resumo (`depois-cupom*`, `depois-cupons-*`, `depois-empresa-*
   usou;
 - `cupom-vencido`, `cupom-link-previa`, `cupom-confirmar-teste`, `cupom-teste`: o cliente com o motivo da recusa, o
   link com o cupom preenchido e a prévia no cartão de cada plano, a confirmação e o teste com o cupom;
-- `empresa-menu`, `empresa-prorrogar`, `empresa-trocar-plano`, `empresa-historico`: as ações do dono e o histórico.
+- `empresa-menu`, `empresa-prorrogar`, `empresa-trocar-plano`, `empresa-historico`: as ações do dono e o histórico;
+- `empresa-garantia`, `empresa-reajustar`, `empresa-reajuste-marcado`: a garantia perto do fim, a janela do reajuste e a
+  linha com o reajuste marcado.

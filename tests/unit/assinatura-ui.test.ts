@@ -73,7 +73,7 @@ describe("Plano e assinatura", () => {
     expect(p2.querySelectorAll("button")).toHaveLength(0);
 
     resposta = { status: 200, corpo: tela({ rotulo: "Teste grátis", estado: estado({ fase: "TESTE", diasDeTeste: 14 }) as any,
-      assinatura: { situacao: "TESTE", planoId: "p1", planoNome: "Essencial", valorCentavos: null, formaPagamento: null, testeAte: "2027-01-18", assinou: false, cupom: null } }) };
+      assinatura: { situacao: "TESTE", planoId: "p1", planoNome: "Essencial", valorCentavos: null, formaPagamento: null, testeAte: "2027-01-18", assinou: false, cupom: null, reajuste: null } }) };
     await clicar(div.querySelector('[data-plano="1"] [data-comecar-teste]'));
     expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Começar o teste grátis do plano Essencial?" }));
     expect(chamadas).toEqual([{ url: "/api/assinatura", metodo: "POST", corpo: { acao: "teste", planoId: "p1" } }]);
@@ -86,7 +86,7 @@ describe("Plano e assinatura", () => {
     expect(div.querySelectorAll('input:not([type="radio"])')).toHaveLength(0);
     await clicar(div.querySelector('[data-forma="BOLETO"]'));
     resposta = { status: 200, corpo: tela({ rotulo: "Teste grátis", estado: estado({ fase: "TESTE" }) as any,
-      assinatura: { situacao: "ATIVA", planoId: "p1", planoNome: "Essencial", valorCentavos: 14990, formaPagamento: "BOLETO", testeAte: "2027-01-18", assinou: true, cupom: null },
+      assinatura: { situacao: "ATIVA", planoId: "p1", planoNome: "Essencial", valorCentavos: 14990, formaPagamento: "BOLETO", testeAte: "2027-01-18", assinou: true, cupom: null, reajuste: null },
       cobrancas: [{ id: "c1", valorCentavos: 14990, vencimento: "2027-01-18", situacao: "PENDENTE", forma: "BOLETO", link: "https://sandbox.asaas.com/i/1", pagaEm: null }] }) };
     await clicar(div.querySelector("[data-confirmar-assinatura]"));
     expect(chamadas[1]).toEqual({ url: "/api/assinatura", metodo: "POST", corpo: { acao: "assinar", planoId: "p1", forma: "BOLETO" } });
@@ -112,7 +112,7 @@ describe("Plano e assinatura", () => {
 
     const emTeste = await montar(createElement(PlanoEAssinatura, { inicial: tela({
       rotulo: "Teste grátis", estado: estado({ fase: "TESTE", diasDeTeste: 10 }) as any, iaNoTeste: { usados: 12, limite: 50 },
-      assinatura: { situacao: "TESTE", planoId: "p1", planoNome: "Essencial", valorCentavos: 14990, formaPagamento: null, testeAte: "2027-01-24", assinou: false, cupom: null },
+      assinatura: { situacao: "TESTE", planoId: "p1", planoNome: "Essencial", valorCentavos: 14990, formaPagamento: null, testeAte: "2027-01-24", assinou: false, cupom: null, reajuste: null },
     }) }));
     expect(emTeste.querySelector('[data-vaga="tecnicos"]')?.textContent).toBe("Técnicos:2 de 5");
     expect(emTeste.querySelector('[data-vaga="usuarios"]')?.textContent).toBe("Usuários de escritório:3 de 3");

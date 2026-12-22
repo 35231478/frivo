@@ -47,6 +47,10 @@ CREATE TABLE IF NOT EXISTS "assinaturas_frivo" (
     "desconto_encerrado_em" TIMESTAMP(3),
     "teste_desde" DATE,
     "preco_garantido_ate" DATE,
+    "reajuste_centavos" INTEGER,
+    "reajuste_em" DATE,
+    "reajuste_avisado_em" TIMESTAMP(3),
+    "reajuste_aplicado_em" TIMESTAMP(3),
     "criado_em" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "atualizado_em" TIMESTAMP(3) NOT NULL,
 
@@ -144,6 +148,10 @@ ALTER TABLE "assinaturas_frivo" ADD COLUMN IF NOT EXISTS "desconto_avisado_em" T
 ALTER TABLE "assinaturas_frivo" ADD COLUMN IF NOT EXISTS "desconto_encerrado_em" TIMESTAMP(3);
 ALTER TABLE "assinaturas_frivo" ADD COLUMN IF NOT EXISTS "teste_desde" DATE;
 ALTER TABLE "assinaturas_frivo" ADD COLUMN IF NOT EXISTS "preco_garantido_ate" DATE;
+ALTER TABLE "assinaturas_frivo" ADD COLUMN IF NOT EXISTS "reajuste_centavos" INTEGER;
+ALTER TABLE "assinaturas_frivo" ADD COLUMN IF NOT EXISTS "reajuste_em" DATE;
+ALTER TABLE "assinaturas_frivo" ADD COLUMN IF NOT EXISTS "reajuste_avisado_em" TIMESTAMP(3);
+ALTER TABLE "assinaturas_frivo" ADD COLUMN IF NOT EXISTS "reajuste_aplicado_em" TIMESTAMP(3);
 
 CREATE UNIQUE INDEX IF NOT EXISTS "planos_frivo_ordem_key" ON "planos_frivo"("ordem");
 

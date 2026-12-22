@@ -36,6 +36,8 @@ import { iaNoTopo } from "@/lib/ia/ferramentas";
 import { estadoDaEmpresa } from "@/lib/assinatura/servidor";
 import { textoDaFaixa } from "@/lib/assinatura/regras";
 import { textoDoFimDoDesconto } from "@/lib/assinatura/fim-do-desconto";
+import { textoDoReajuste } from "@/lib/assinatura/reajuste";
+import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { AvisoAssinatura } from "@/components/assinatura/aviso-assinatura";
 import { AtalhosTeclado } from "@/components/layout/atalhos-teclado";
 
@@ -83,7 +85,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
     estadoDaEmpresa(session.user.empresaId).catch(() => null),
   ]);
   const textoAssinatura = assinatura
-    ? textoDaFaixa(assinatura.estado, assinatura.testeAte) ?? (assinatura.estado.fase === "EM_DIA" ? textoDoFimDoDesconto(assinatura.fimDoDesconto) : null)
+    ? textoDaFaixa(assinatura.estado, assinatura.testeAte) ?? (assinatura.estado.fase === "EM_DIA"
+      ? textoDoFimDoDesconto(assinatura.fimDoDesconto) ?? textoDoReajuste(assinatura.reajuste, chaveDiaCivil(hojeDiaCivil()))
+      : null)
     : null;
   const adminDaEmpresa = session.user.role === "ADMIN" || session.user.role === "SUPER_ADMIN";
   const contadores: Record<string, number> = rotasDesligadas.includes(ROTA_OCORRENCIAS) ? {} : { [ROTA_OCORRENCIAS]: ocorrenciasAbertas };

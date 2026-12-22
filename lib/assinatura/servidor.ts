@@ -7,6 +7,9 @@
  */
 import { iaNoTeste, vagasDaEmpresa } from "@/lib/assinatura/plano-da-empresa";
 import { ErroAssinatura } from "@/lib/assinatura/erro";
+import { agendarReajuste, cancelarReajuste } from "@/lib/assinatura/reajuste-servidor";
+import { garantiaAcabando } from "@/lib/assinatura/reajuste";
+import { enviarEmailDoFrivo, type EnviarEmail } from "@/lib/assinatura/avisos-teste";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -74,6 +77,8 @@ export interface TelaAssinatura {
     assinou: boolean;
     /** O cupom em uso: o que dá, o preço cheio e até quando vale o desconto (ou o preço garantido). */
     cupom: { codigo: string; resumo: string; valorCheioCentavos: number | null; descontoAte: string | null; precoGarantidoAte: string | null } | null;
+    /** O reajuste marcado pelo dono: o valor novo (preço cheio) e a 1ª fatura com ele. */
+    reajuste: { data: string; valorCentavos: number } | null;
   } | null;
   planos: PlanoTela[];
   cobrancas: CobrancaTela[];
@@ -88,6 +93,11 @@ const paraCobranca = (c: { id: string; valorCentavos: number; vencimento: Date; 
   link: c.linkPagamento, pagaEm: c.pagaEm ? c.pagaEm.toISOString() : null,
 });
 
+/** O reajuste marcado e ainda não aplicado no Asaas (depois de aplicado, o valor novo já é o da assinatura). */
+function reajusteDe(a: { reajusteEm: Date | null; reajusteCentavos: number | null; reajusteAplicadoEm: Date | null } | null | undefined) {
+  return a?.reajusteEm && a.reajusteCentavos != null && !a.reajusteAplicadoEm ? { data: chaveDiaCivil(a.reajusteEm), valorCentavos: a.reajusteCentavos } : null;
+}
+
 function estadoDe(a: { situacao: string; testeAte: Date | null; primeiroPagamentoEm: Date | null } | null, cobrancas: { situacao: string; vencimento: Date }[], agora: Date) {
   if (!a) return estadoDoAcesso(null, [], agora);
   return estadoDoAcesso({ situacao: a.situacao, testeAte: a.testeAte, pagou: !!a.primeiroPagamentoEm },
@@ -100,6 +110,7 @@ export async function estadoDaEmpresa(empresaId: string, agora: Date = new Date(
     where: { empresaId },
     select: {
       situacao: true, testeAte: true, primeiroPagamentoEm: true, descontoAte: true, valorCheioCentavos: true, valorCentavos: true,
+      reajusteEm: true, reajusteCentavos: true, reajusteAplicadoEm: true,
       cobrancas: { where: { situacao: { in: ["PENDENTE", "VENCIDA"] } }, select: { situacao: true, vencimento: true } },
     },
   });
@@ -108,6 +119,8 @@ export async function estadoDaEmpresa(empresaId: string, agora: Date = new Date(
     testeAte: a?.testeAte ? chaveDiaCivil(a.testeAte) : null,
     /** A 1ª fatura com o preço cheio (o desconto do cupom acaba) e o valor dela; null = sem desconto com fim. */
     fimDoDesconto: a?.descontoAte ? { data: chaveDiaCivil(a.descontoAte), valorCentavos: a.valorCheioCentavos ?? a.valorCentavos } : null,
+    /** O reajuste marcado pelo dono (a 1ª fatura com o valor novo); null = nenhum. */
+    reajuste: reajusteDe(a),
   };
 }
 
@@ -138,6 +151,7 @@ export async function telaDaAssinatura(empresaId: string, agora: Date = new Date
         descontoAte: a.descontoAte ? somarDias(chaveDiaCivil(a.descontoAte), -1) : null,
         precoGarantidoAte: a.precoGarantidoAte ? chaveDiaCivil(a.precoGarantidoAte) : null,
       } : null,
+      reajuste: reajusteDe(a),
     } : null,
     planos: planos.filter((p) => p.ativo),
     cobrancas: (a?.cobrancas ?? []).map(paraCobranca),
@@ -284,14 +298,19 @@ export async function assinar(
       ...(valeCupom && termos!.tipoDesconto === "PRECO_GARANTIDO" && prazo && !a.precoGarantidoAte ? { precoGarantidoAte: diaCivilDeChave(somarDias(prazo, -1)) } : {}),
     };
     const antes = { planoId: a.planoId, forma: a.formaPagamento };
+    // Trocar de plano leva o preço do plano novo: o reajuste marcado (e ainda não aplicado) deixa de valer
+    const reajusteSai = antes.planoId !== plano.id && !!a.reajusteEm && !a.reajusteAplicadoEm;
     a = await prisma.assinaturaFrivo.update({
       where: { id: a.id },
-      data: { planoId: plano.id, valorCentavos, valorCheioCentavos: base, formaPagamento: forma, asaasAssinaturaId, situacao: "ATIVA", ...datasDoCupom },
+      data: {
+        planoId: plano.id, valorCentavos, valorCheioCentavos: base, formaPagamento: forma, asaasAssinaturaId, situacao: "ATIVA", ...datasDoCupom,
+        ...(reajusteSai ? { reajusteCentavos: null, reajusteEm: null, reajusteAvisadoEm: null } : {}),
+      },
     });
     for (const c of cobrancas) await aplicarCobranca({ id: a.id, empresaId }, c);
     const porMes = `${reais(valorCentavos)} por mês${valorCentavos !== base ? ` (cheio ${reais(base)})` : ""}`;
     if (!jaAssinada) await registrarEvento(prisma, empresaId, "ASSINATURA", `Assinou o plano ${plano.nome}: ${porMes}, ${ROTULO_FORMA[forma]}.`, autorNome);
-    else if (antes.planoId !== plano.id) await registrarEvento(prisma, empresaId, "TROCA_PLANO", `Plano trocado para ${plano.nome}: ${porMes}.`, autorNome);
+    else if (antes.planoId !== plano.id) await registrarEvento(prisma, empresaId, "TROCA_PLANO", `Plano trocado para ${plano.nome}: ${porMes}.${reajusteSai ? " O reajuste marcado foi cancelado." : ""}`, autorNome);
     else if (antes.forma !== forma) await registrarEvento(prisma, empresaId, "FORMA", `Forma de pagamento: ${ROTULO_FORMA[forma]}.`, autorNome);
   } catch (e) {
     if (e instanceof ErroAsaas) throw new ErroAssinatura(e.message, e.status);
@@ -455,6 +474,10 @@ export interface LinhaPainel {
   valorCheioCentavos: number | null;
   /** Dias que faltam do teste (hoje conta como 1); null = fora do teste. */
   diasDeTeste: number | null;
+  /** Até quando vale o preço garantido pelo cupom (o último dia); null = sem garantia com prazo. */
+  precoGarantidoAte: string | null;
+  /** O reajuste marcado (ainda não aplicado no Asaas). */
+  reajuste: { data: string; valorCentavos: number } | null;
 }
 
 /** Os últimos 6 meses (AAAA-MM), do mais antigo ao atual. */
@@ -474,6 +497,7 @@ export async function painelDoDono(agora: Date = new Date()) {
           select: {
             situacao: true, testeAte: true, primeiroPagamentoEm: true, valorCentavos: true, formaPagamento: true, plano: { select: { nome: true } },
             planoId: true, asaasAssinaturaId: true, valorCheioCentavos: true, cupom: { select: { codigo: true } },
+            precoGarantidoAte: true, reajusteEm: true, reajusteCentavos: true, reajusteAplicadoEm: true,
             cobrancas: { where: { situacao: { in: ["PENDENTE", "VENCIDA"] } }, orderBy: { vencimento: "asc" }, select: { situacao: true, vencimento: true } },
           },
         },
@@ -482,6 +506,7 @@ export async function painelDoDono(agora: Date = new Date()) {
     listarPlanos(),
   ]);
   const meses = ultimosMeses(agora);
+  const hojePainel = chaveDiaCivil(hojeDiaCivil(agora));
   const [pagas, cupons] = await Promise.all([
     prisma.cobrancaFrivo.findMany({ where: { situacao: "PAGA", pagaEm: { gte: diaCivilDeChave(`${meses[0]}-01`)! } }, select: { valorCentavos: true, pagaEm: true } }),
     listarCupons(),
@@ -496,6 +521,8 @@ export async function painelDoDono(agora: Date = new Date()) {
       proximoVencimento: a?.cobrancas[0] ? chaveDiaCivil(a.cobrancas[0].vencimento) : null, diasAtraso: estado.diasAtraso,
       planoId: a?.planoId ?? null, assinou: !!a?.asaasAssinaturaId, cupom: a?.cupom?.codigo ?? null, valorCheioCentavos: a?.valorCheioCentavos ?? null,
       diasDeTeste: estado.fase === "TESTE" ? estado.diasDeTeste : null,
+      precoGarantidoAte: a?.precoGarantidoAte ? chaveDiaCivil(a.precoGarantidoAte) : null,
+      reajuste: reajusteDe(a),
     };
   });
   // O recebido em cada um dos últimos 6 meses (faturas pagas, pelo dia do pagamento em Brasília)
@@ -515,12 +542,14 @@ export async function painelDoDono(agora: Date = new Date()) {
     isentas: linhas.filter((l) => l.fase === "ISENTA").length,
     /** Testes que terminam nos próximos 7 dias (hoje incluído). */
     testesAcabando: linhas.filter((l) => l.fase === "TESTE" && l.diasDeTeste !== null && l.diasDeTeste <= 7).length,
+    /** Preço garantido que termina nos próximos 60 dias, sem reajuste marcado (o dono decide se reajusta). */
+    garantiasAcabando: linhas.filter((l) => l.fase !== "ISENTA" && garantiaAcabando(l.precoGarantidoAte, hojePainel) && !l.reajuste).length,
     receitaPorMes,
   };
   return { modo: modoAsaas(), planos, linhas, resumo, cupons };
 }
 
-export type AcaoDoDono = "isentar" | "tirar-isencao" | "iniciar-teste" | "prorrogar" | "trocar-plano" | "aplicar-cupom";
+export type AcaoDoDono = "isentar" | "tirar-isencao" | "iniciar-teste" | "prorrogar" | "trocar-plano" | "aplicar-cupom" | "reajustar" | "cancelar-reajuste";
 
 /**
  * O dono do Frivo, com confirmação na tela e registro no histórico: isenta (ex.: a Termofrio) ou tira a isenção, dá teste
@@ -528,9 +557,10 @@ export type AcaoDoDono = "isentar" | "tirar-isencao" | "iniciar-teste" | "prorro
  */
 export async function acaoDoDono(
   empresaId: string,
-  corpo: { acao?: unknown; planoId?: unknown; dias?: unknown; cupom?: unknown },
+  corpo: { acao?: unknown; planoId?: unknown; dias?: unknown; cupom?: unknown; valor?: unknown; data?: unknown },
   agora: Date = new Date(),
   autorNome: string | null = null,
+  enviar: EnviarEmail = enviarEmailDoFrivo,
 ) {
   const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { id: true } });
   if (!empresa) throw new ErroAssinatura("Empresa não encontrada.", 404);
@@ -576,6 +606,10 @@ export async function acaoDoDono(
     }
   } else if (acao === "aplicar-cupom") {
     await aplicarCupom(empresaId, corpo.cupom, "DONO", autorNome, agora);
+  } else if (acao === "reajustar") {
+    await agendarReajuste(empresaId, corpo, agora, autorNome, enviar);
+  } else if (acao === "cancelar-reajuste") {
+    await cancelarReajuste(empresaId, autorNome, enviar);
   } else {
     throw new ErroAssinatura("Ação inválida.", 400);
   }

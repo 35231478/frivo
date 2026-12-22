@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, CreditCard, ExternalLink, FileText, QrCode, ShieldCheck, Ticket } from "lucide-react";
+import { CalendarClock, Check, CreditCard, ExternalLink, FileText, QrCode, ShieldCheck, Ticket } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
@@ -229,6 +229,12 @@ export function PlanoEAssinatura({ inicial, cupomInicial }: Props) {
             Cupom {cupomAtual.codigo}: {cupomAtual.resumo}
             {cupomAtual.descontoAte ? `. Desconto até ${dataBR(cupomAtual.descontoAte)}` : ""}
             {cupomAtual.precoGarantidoAte ? `. Preço garantido até ${dataBR(cupomAtual.precoGarantidoAte)}` : ""}
+          </p>
+        )}
+        {assinatura?.reajuste && (
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-ink" data-reajuste-cliente={assinatura.reajuste.data}>
+            <CalendarClock className="w-3.5 h-3.5 text-acento shrink-0" aria-hidden />
+            Novo valor: {reais(assinatura.reajuste.valorCentavos)} por mês nas faturas a partir de {dataBR(assinatura.reajuste.data)}.
           </p>
         )}
         {desligada && (

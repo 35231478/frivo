@@ -10249,6 +10249,14 @@ model AssinaturaFrivo {
   testeDesde          DateTime? @map("teste_desde") @db.Date
   /// Até quando vale o preço garantido pelo cupom (informativo: o preço de quem assinou já não muda)
   precoGarantidoAte   DateTime? @map("preco_garantido_ate") @db.Date
+  /// Reajuste agendado pelo dono: o novo preço cheio e o vencimento da 1ª fatura com ele. Nada muda sozinho no fim da
+  /// garantia: o preço só muda por aqui, com aviso por e-mail 30 dias antes
+  reajusteCentavos    Int?      @map("reajuste_centavos")
+  reajusteEm          DateTime? @map("reajuste_em") @db.Date
+  /// Quando o aviso do reajuste saiu (e-mail aos administradores, 30 dias antes)
+  reajusteAvisadoEm   DateTime? @map("reajuste_avisado_em")
+  /// Quando o valor da assinatura no Asaas mudou para o reajustado
+  reajusteAplicadoEm  DateTime? @map("reajuste_aplicado_em")
   criadoEm          DateTime  @default(now()) @map("criado_em")
   atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
 
