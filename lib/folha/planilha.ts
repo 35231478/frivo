@@ -132,24 +132,59 @@ function colunaIndice(ref: string) {
   return n - 1;
 }
 
+/** As abas do workbook, na ordem: nome e caminho da folha no zip (sem workbook legível: a sheet1) */
+function abasDoWorkbook(texto: (nome: string) => string | undefined): { nome: string; caminho: string }[] {
+  const wb = texto("xl/workbook.xml"), rels = texto("xl/_rels/workbook.xml.rels");
+  const lista = wb ? [...wb.matchAll(/<sheet\b[^>]*>/g)].map((m) => m[0]) : [];
+  const abas = lista.map((s, i) => {
+    const rid = /\br:id="([^"]+)"/.exec(s)?.[1];
+    let caminho = `xl/worksheets/sheet${i + 1}.xml`;
+    if (rid && rels) {
+      const rel = [...rels.matchAll(/<Relationship\b[^>]*>/g)].map((m) => m[0]).find((r) => r.includes(`Id="${rid}"`));
+      const alvo = rel && /Target="([^"]+)"/.exec(rel)?.[1];
+      if (alvo) caminho = alvo.startsWith("/") ? alvo.slice(1) : `xl/${alvo.replace(/^\.\//, "")}`;
+    }
+    return { nome: decodificar(/\bname="([^"]*)"/.exec(s)?.[1] ?? `Aba ${i + 1}`), caminho };
+  });
+  return abas.length ? abas : [{ nome: "Aba 1", caminho: "xl/worksheets/sheet1.xml" }];
+}
+
 export function lerXlsx(buf: Buffer): Tabela {
   const z = lerZip(buf);
   const texto = (nome: string) => z.get(nome)?.toString("utf8");
-
   // Primeira aba (na ordem do workbook)
-  let caminho = "xl/worksheets/sheet1.xml";
-  const wb = texto("xl/workbook.xml"), rels = texto("xl/_rels/workbook.xml.rels");
-  const rid = wb && /<sheet\b[^>]*\br:id="([^"]+)"/.exec(wb)?.[1];
-  if (rid && rels) {
-    const rel = [...rels.matchAll(/<Relationship\b[^>]*>/g)].map((m) => m[0]).find((r) => r.includes(`Id="${rid}"`));
-    const alvo = rel && /Target="([^"]+)"/.exec(rel)?.[1];
-    if (alvo) caminho = alvo.startsWith("/") ? alvo.slice(1) : `xl/${alvo.replace(/^\.\//, "")}`;
-  }
-  const sheet = texto(caminho);
+  const sheet = texto(abasDoWorkbook(texto)[0].caminho);
   if (!sheet) throw new ErroPlanilha("Não encontrei a primeira aba da planilha.");
+  return lerFolha(sheet, compartilhadasDe(texto));
+}
 
-  const compartilhadas = [...(texto("xl/sharedStrings.xml") ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textoDe(m[1]));
+/**
+ * TODAS as abas do .xlsx, na ordem do workbook (a planilha do cliente costuma ter capa, resumo e quantitativos em abas
+ * diferentes). Aba que não abre fica de fora; nenhuma abre: erro.
+ */
+export function lerXlsxAbas(buf: Buffer): { nome: string; tabela: Tabela }[] {
+  const z = lerZip(buf);
+  const texto = (nome: string) => z.get(nome)?.toString("utf8");
+  const compartilhadas = compartilhadasDe(texto);
+  const abas = abasDoWorkbook(texto).flatMap((a) => {
+    const sheet = texto(a.caminho);
+    return sheet ? [{ nome: a.nome, tabela: lerFolha(sheet, compartilhadas) }] : [];
+  });
+  if (!abas.length) throw new ErroPlanilha("Não encontrei nenhuma aba na planilha.");
+  return abas;
+}
 
+/** Como lerPlanilha, mas com todas as abas do .xlsx (CSV = uma aba sem nome) */
+export function lerPlanilhaAbas(buf: Buffer, nome = "", maxBytes = MAX_BYTES_PLANILHA): { nome: string; tabela: Tabela }[] {
+  if (buf.length > 1 && buf[0] === 0x50 && buf[1] === 0x4b && buf.length <= maxBytes) return lerXlsxAbas(buf);
+  return [{ nome: "", tabela: lerPlanilha(buf, nome, maxBytes) }];
+}
+
+function compartilhadasDe(texto: (nome: string) => string | undefined) {
+  return [...(texto("xl/sharedStrings.xml") ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textoDe(m[1]));
+}
+
+function lerFolha(sheet: string, compartilhadas: string[]): Tabela {
   const tabela: Tabela = [];
   for (const r of sheet.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
     const numLinha = Number(/\br="(\d+)"/.exec(r[1])?.[1] ?? tabela.length + 1) - 1;

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { itensDosChecklistsVeiculo } from "@/lib/formularios/veiculo-novo";
+import { espelharVeiculoPreenchido } from "@/lib/formularios/checklist-novo";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { ERRO_CHECKLIST_INATIVO, itemGeraAlerta, primeiroObrigatorioFaltando, statusPelosAlertas, type RespostaDoItem } from "@/lib/veiculos/checklist";
@@ -10,7 +12,7 @@ type Params = { params: Promise<{ id: string }> };
 
 /** O checklist da empresa, com tudo que o detalhe mostra (respostas, fotos, quem editou e quem inativou) */
 async function carregar(id: string, empresaId: string) {
-  return prisma.checklistPreenchido.findFirst({
+  const c = await prisma.checklistPreenchido.findFirst({
     where: { id, empresaId },
     include: {
       veiculo: { select: { id: true, placa: true, modelo: true } },
@@ -18,11 +20,14 @@ async function carregar(id: string, empresaId: string) {
       colaborador: { select: { id: true, nome: true } },
       editadoPor: { select: { nome: true } },
       inativadoPor: { select: { nome: true } },
-      itens: { include: { itemTemplate: { select: { id: true, categoria: true, descricao: true, tipo: true, opcoes: true, obrigatorio: true, ordem: true } } } },
       // D13: as correções do colaborador pelo app (o que mudou), da mais recente
       correcoes: { orderBy: { feitoEm: "desc" }, select: { feitoEm: true, detalhes: true } },
     },
   });
+  if (!c) return null;
+  // Formulários, modelo único: as respostas do modelo novo quando a cópia foi feita; senão, as de hoje
+  const itens = (await itensDosChecklistsVeiculo(empresaId, [id])).get(id) ?? [];
+  return { ...c, itens };
 }
 
 /** Detalhe do checklist preenchido. Ver: Veículos › visualizar. */
@@ -102,6 +107,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       },
     }),
   ]);
+  await espelharVeiculoPreenchido(prisma, empresaId, id);
   return NextResponse.json(await carregar(id, empresaId));
 }
 
@@ -117,6 +123,8 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   const atual = await prisma.checklistPreenchido.findFirst({ where: { id, empresaId: session.user!.empresaId }, select: { id: true, inativadoEm: true } });
   if (!atual) return NextResponse.json({ erro: "Checklist não encontrado" }, { status: 404 });
   if (!atual.inativadoEm) await prisma.checklistPreenchido.update({ where: { id }, data: { inativadoEm: new Date(), inativadoPorId: session.user!.id } });
+  // o inativado sai do modelo novo (como na cópia); as linhas de hoje ficam
+  await espelharVeiculoPreenchido(prisma, session.user!.empresaId, id);
   return NextResponse.json({ ok: true, ativo: false });
 }
 
@@ -129,5 +137,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const atual = await prisma.checklistPreenchido.findFirst({ where: { id, empresaId: guard.session.user!.empresaId }, select: { id: true } });
   if (!atual) return NextResponse.json({ erro: "Checklist não encontrado" }, { status: 404 });
   await prisma.checklistPreenchido.update({ where: { id }, data: { inativadoEm: null, inativadoPorId: null } });
+  await espelharVeiculoPreenchido(prisma, guard.session.user!.empresaId, id);
   return NextResponse.json({ ok: true, ativo: true });
 }

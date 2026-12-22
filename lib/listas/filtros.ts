@@ -173,7 +173,7 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
  * "Só inadimplentes" (anotação do Edione: o status aparece só como aviso de inadimplente); ?status= dos links antigos
  * continua valendo.
  */
-export function whereClientes(empresaId: string, sp: SP) {
+export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = []) {
   const statusFiltro = sp.inadimplentes === "1" ? "INADIMPLENTE" as const
     : (["SEM_HISTORICO", "ADIMPLENTE", "INADIMPLENTE"] as const).find((s) => s === sp.status);
   // Por padrão lista só os ativos; "Mostrar inativos" mostra só os inativos (anotação do Edione)
@@ -186,6 +186,8 @@ export function whereClientes(empresaId: string, sp: SP) {
       { cpfCnpj: { contains: sp.busca } },
       // CNPJ/CPF são gravados com máscara: "11222333" também acha "11.222.333/0001-81"
       ...variantesDocumento(sp.busca).map((v) => ({ cpfCnpj: { contains: v } })),
+      // "clinica" também acha "Clínica" (lib/busca-sem-acento)
+      ...semAcento,
     ];
   }
   if (sp.segmento) where.segmento = sp.segmento;
@@ -758,6 +760,8 @@ export function whereMedicoes(empresaId: string, sp: SP, periodo: { gte?: Date |
       { numero: { contains: busca, mode: "insensitive" } },
       { descricao: { contains: busca, mode: "insensitive" } },
       { cliente: { nome: { contains: busca, mode: "insensitive" } } },
+      // Caçada FA-8: a lista mostra o nome fantasia; buscar por ele acha a fatura
+      { cliente: { nomeFantasia: { contains: busca, mode: "insensitive" } } },
     ];
   }
   return where;

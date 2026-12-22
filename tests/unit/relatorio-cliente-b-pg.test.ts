@@ -161,7 +161,7 @@ describe.skipIf(!URL_PG)("relatório ao cliente, o que faltava (PostgreSQL real)
     const bloco = h.slice(h.indexOf("data-responsavel-tecnico"));
     expect(bloco).toContain("Responsável técnico");
     expect(bloco).toContain("Lúcia Engenheira");
-    expect(bloco).toContain("CREA-PE 1234 · ART ART-555");
+    expect(bloco).toContain("CREA-PE 1234 · ART 555");
     expect(bloco).toContain("data-codigo-verificacao");
     expect(h).not.toContain("data-rubrica-executor");
     expect(h).not.toContain('data-secao="executadoPor"');
@@ -170,7 +170,7 @@ describe.skipIf(!URL_PG)("relatório ao cliente, o que faltava (PostgreSQL real)
   it("o PDF: o mesmo conteúdo", async () => {
     const t = await pdf("a1");
     for (const s of ["Produto aplicado", "REGISTRO NA ANVISA", "3.0000.0000.000-0", "CONTRATO", "CT-77/2026", "QR-1520", "QR-1521",
-      CONCLUSAO, `Próximo passo: ${PROXIMO}`, "RESPONSÁVEL TÉCNICO", "Lúcia Engenheira", "CREA-PE 1234 · ART ART-555", "Código de verificação"]) expect(t, s).toContain(s);
+      CONCLUSAO, `Próximo passo: ${PROXIMO}`, "RESPONSÁVEL TÉCNICO", "Lúcia Engenheira", "CREA-PE 1234 · ART 555", "Código de verificação"]) expect(t, s).toContain(s);
     expect(t).not.toContain("EXECUTADO POR");
   });
 

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { respostaAnexo } from "@/lib/anexos-server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirDadosPessoais } from "@/lib/permissoes-server";
 import { ErroDocumento, alterarDocumento, arquivoDoDocumento, excluirDocumento } from "@/lib/colaborador/documentos-server";
 
 type Params = { params: Promise<{ id: string; docId: string }> };
@@ -17,7 +17,7 @@ function responder(e: unknown): NextResponse {
  * `?ver=1` abre na aba (PDF e imagem); sem isso, baixa.
  */
 export async function GET(req: NextRequest, { params }: Params) {
-  const guard = await exigirPermissao("equipes", "gerenciar");
+  const guard = await exigirDadosPessoais();
   if (guard.erro) return guard.resposta;
   const { id, docId } = await params;
   try {
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
 /** Corrige a gaveta, o nome ou a validade. O arquivo não se troca por aqui. */
 export async function PATCH(req: NextRequest, { params }: Params) {
-  const guard = await exigirPermissao("equipes", "gerenciar");
+  const guard = await exigirDadosPessoais();
   if (guard.erro) return guard.resposta;
   const { id, docId } = await params;
   const body = await req.json().catch(() => ({}));
@@ -46,7 +46,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
  * quem só edita cadastro.
  */
 export async function DELETE(_req: NextRequest, { params }: Params) {
-  const guard = await exigirPermissao("equipes", "excluir");
+  const guard = await exigirDadosPessoais("excluir");
   if (guard.erro) return guard.resposta;
   const { id, docId } = await params;
   try {

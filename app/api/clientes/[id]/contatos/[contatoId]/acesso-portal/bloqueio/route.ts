@@ -47,7 +47,7 @@ async function trocarBloqueio(bloquear: boolean, { params }: Params) {
 
 function msgDesbloqueioSemVaga(l: number) {
   const a = l === 1 ? "acesso" : "acessos";
-  return `Não dá para desbloquear: o limite de ${l} ${a} está cheio. Aumente o limite ou revogue outro acesso.`;
+  return `Não foi possível desbloquear: o limite de ${l} ${a} está cheio. Aumente o limite ou revogue outro acesso.`;
 }
 
 export const POST = (_: NextRequest, ctx: Params) => trocarBloqueio(true, ctx);

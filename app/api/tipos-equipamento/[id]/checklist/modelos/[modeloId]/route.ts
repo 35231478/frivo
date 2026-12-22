@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { espelharChecklistDoTipo } from "@/lib/formularios/checklist-novo";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { modeloSchema } from "@/lib/checklist/modelos";
 import { validarTiposDoModelo } from "@/lib/checklist/modelos-rotas";
@@ -32,10 +33,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       if (invalido) return NextResponse.json({ erro: invalido }, { status: 409 });
     }
     await prisma.checklistModelo.update({ where: { id: modeloId }, data: { ativo: d.ativo } });
+    await espelharChecklistDoTipo(prisma, empresaId, id);
     return NextResponse.json({ ok: true });
   }
   const invalido = await validarTiposDoModelo(empresaId, id, d.tiposOsIds, modeloId);
   if (invalido) return NextResponse.json({ erro: invalido }, { status: 400 });
   await prisma.checklistModelo.update({ where: { id: modeloId }, data: { nome: d.nome, tiposOsIds: [...new Set(d.tiposOsIds)] } });
+  await espelharChecklistDoTipo(prisma, empresaId, id);
   return NextResponse.json({ ok: true });
 }

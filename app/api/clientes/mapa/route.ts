@@ -1,3 +1,4 @@
+import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest) {
   const { permissoes, role, empresaId } = session.user!;
   if (!pode(permissoes, "clientes", "visualizar", role)) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const sp = Object.fromEntries(new URL(req.url).searchParams.entries());
-  const { where } = whereClientes(empresaId, sp);
+  const { where } = whereClientes(empresaId, sp, sp.busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, sp.busca) : []);
   const clientes = await prisma.cliente.findMany({
     where,
     select: {

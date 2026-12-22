@@ -35,6 +35,7 @@ const CameraRapida = dynamic(() => import("@/components/tecnico/camera-rapida").
 const ConferenciaRapida = dynamic(() => import("@/components/tecnico/conferencia-rapida").then((m) => m.ConferenciaRapida), { ssr: false });
 const LeitorEtiqueta = dynamic(() => import("@/components/tecnico/leitor-etiqueta").then((m) => m.LeitorEtiqueta), { ssr: false });
 import { MateriaisUsados } from "@/components/tecnico/materiais";
+import { ContarOQueFoiFeito } from "@/components/tecnico/contar";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { MSG_SEM_UNIDADE } from "@/lib/tecnico/cadastro-equipamento";
@@ -488,6 +489,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
             {progresso}
             {x.equipamentos.length >= MIN_BUSCA_EQUIPAMENTOS && <BuscaEquipamentos valor={busca} onMudar={setBusca} />}
             {listaEquipamentos}
+            {/* Frivo IA: "Contar o que foi feito" no fim da OS (a fala diz de qual equipamento; some sem o módulo ou a permissão) */}
+            {!so && <ContarOQueFoiFeito x={x} r={r} equipamentoId={null} registrar={registrar} />}
             {/* app-06: um botão só "+ Adicionar equipamento"; as opções (escanear, escolher do local, cadastrar novo) na folha.
                 "Escanear" é do módulo QR Codes; "Escolher", do Equipamentos; "Cadastrar", da permissão de cadastro em campo */}
             {!so && (temQr || temEquipamentos || podeCadastrar) && (

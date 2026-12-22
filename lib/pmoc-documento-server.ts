@@ -6,6 +6,7 @@
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { comFormularios, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
 import { cobertoPeloPlano, dataISO } from "@/lib/pmoc";
 import { carregarCronograma } from "@/lib/pmoc-cronograma-server";
 import { descricaoEquipamento, linkRelatorioCliente, montarDocumento, type AtividadesDoTipo, type DadosDocumento } from "@/lib/pmoc-documento";
@@ -18,6 +19,7 @@ import { lerBytes } from "@/lib/arquivos/servidor";
 import { arquivoDaArtDoPlano } from "@/lib/arts/art-server";
 import { laudoAtual } from "@/lib/pmoc-laudos";
 import { diasAvisoLaudo } from "@/lib/pmoc-laudos-server";
+import { enderecoEmLinha } from "@/lib/orcamentos/proposta";
 import { pdfPeloConteudo, versaoDoConteudo } from "@/lib/pdf-pelo-conteudo";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -99,7 +101,7 @@ const SELECT_DOCUMENTO = {
   responsavelTecnico: { select: { registroUf: true, rnp: true } },
   cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
   unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
-  empresa: { select: { nome: true, nomeFantasia: true, cnpj: true, telefone: true, celular: true, email: true, site: true, endereco: true, cidade: true, estado: true, logo: true } },
+  empresa: { select: { nome: true, nomeFantasia: true, cnpj: true, telefone: true, celular: true, email: true, site: true, endereco: true, numero: true, complemento: true, bairro: true, cep: true, cidade: true, estado: true, logo: true } },
   equipamentos: {
     orderBy: { criadoEm: "asc" as const },
     select: { equipamento: { select: {
@@ -146,10 +148,11 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   const locais = [...new Map([[p.unidadeId, p.unidade?.nome ?? ""], ...ativos.map((e) => [e.unidadeId, e.unidadeNome ?? ""] as [string, string])]).entries()];
   const [checklist, formularios, config, ocorrencias, laudos, diasLaudo, ambientes] = await Promise.all([
     prisma.checklistTipoItem.findMany({ where: { empresaId: p.empresaId, tipoEquipamentoId: { in: idsTipos }, ativo: true, modeloId: null }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], select: { tipoEquipamentoId: true, texto: true } }),
-    prisma.formTypeMapping.findMany({
-      where: { empresaId: p.empresaId, tipoEquipamentoId: { in: idsTipos }, tipoOsId: { in: servicos }, formularioTemplate: { ativo: true } },
-      select: { tipoEquipamentoId: true, tipoOsId: true, formularioTemplate: { select: { nome: true, campos: { where: { ativo: true }, orderBy: { ordem: "asc" }, select: { label: true } } } } },
-    }),
+    // Formulários, modelo único: os vínculos do modelo novo; sem a cópia feita, os de form_type_mappings
+    vinculosDosTipos(p.empresaId, servicos, idsTipos).then((v) => comFormularios(v, (ids) => prisma.formularioTemplate.findMany({
+      where: { empresaId: p.empresaId, id: { in: ids }, ativo: true },
+      select: { id: true, nome: true, campos: { where: { ativo: true }, orderBy: { ordem: "asc" }, select: { label: true } } },
+    }))),
     configPmoc(p.empresaId),
     // O livro de ocorrências: só as que estão valendo (a excluída não entra no documento)
     prisma.pmocOcorrencia.findMany({
@@ -198,7 +201,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   return {
     pmocId: p.id, empresaId: p.empresaId, status: p.status, ativo: p.ativo,
     dados: {
-      empresa: { nome: p.empresa.nomeFantasia ?? p.empresa.nome, cnpj: p.empresa.cnpj, telefone: p.empresa.telefone ?? p.empresa.celular, email: p.empresa.email, site: p.empresa.site, endereco: p.empresa.endereco, cidade: p.empresa.cidade, estado: p.empresa.estado, logo: p.empresa.logo },
+      empresa: { nome: p.empresa.nomeFantasia ?? p.empresa.nome, cnpj: p.empresa.cnpj, telefone: p.empresa.telefone ?? p.empresa.celular, email: p.empresa.email, site: p.empresa.site, endereco: enderecoEmLinha(p.empresa), logo: p.empresa.logo },
       pmoc: { nome: p.nome, descricao: p.descricao, status: p.status, ativo: p.ativo, contrato: p.contrato, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, artArquivoNome: nomeArt,
         rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null },
       cliente: p.cliente, unidade: p.unidade, equipamentos, estado: cron.estado,

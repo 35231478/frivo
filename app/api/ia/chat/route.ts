@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
   try {
     const resultado = await responderPergunta({ pergunta, historico, ctx });
     await registrarUso({ ctx, pergunta, resultado, duracaoMs: Date.now() - inicio });
-    return NextResponse.json({ resposta: resultado.resposta, ferramentas: resultado.ferramentas, listas: resultado.listas ?? [] });
+    return NextResponse.json({ resposta: resultado.resposta, ferramentas: resultado.ferramentas, listas: resultado.listas ?? [], propostas: resultado.propostas ?? [] });
   } catch (e) {
     const erro = e instanceof ErroIA ? e : new ErroIA("O Frivo IA está indisponível no momento.", 502);
     if (!(e instanceof ErroIA)) console.error("[frivo-ia] erro inesperado:", e);

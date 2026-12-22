@@ -103,6 +103,7 @@ export function EmailsInput({ value, onChange, placeholder, id, disabled }: Emai
           value={rascunho}
           onChange={(e) => { setRascunho(e.target.value); if (erro) setErro(false); }}
           onKeyDown={aoTeclar}
+          data-enter-proprio // o Enter aqui junta o e-mail à lista; não confirma a janela
           onPaste={aoColar}
           onBlur={confirmar}
           aria-invalid={comErro || undefined} aria-describedby={juntarIds(erro && erroId, campo?.descricaoId)}

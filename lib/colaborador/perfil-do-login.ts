@@ -122,7 +122,8 @@ export async function conferirTrocaEmailDoLogin(empresaId: string, ator: Pick<At
 /**
  * SEG-35 (varredura de segurança 18/12) — "Acesso ao app" num login que JÁ EXISTE: definir a senha (Avançado) ou gerar
  * o link de convite (que volta para quem gera, para Copiar/WhatsApp) é entrar como o dono do login. A mesma regra do
- * SEG-02: nunca num login com acessos além dos de quem faz. A rota já exige Configurações › gerenciar.
+ * SEG-02: nunca num login com acessos além dos de quem faz. Bloquear, reativar e cancelar o convite seguem a mesma regra
+ * (decisão de 22/12). A rota já exige Configurações › gerenciar.
  */
 export async function conferirAcessoAoLoginExistente(empresaId: string, ator: Pick<AtorDoPerfil, "role" | "permissoes">, loginId: string): Promise<string | null> {
   return conferirTrocaEmailDoLogin(empresaId, ator, loginId);

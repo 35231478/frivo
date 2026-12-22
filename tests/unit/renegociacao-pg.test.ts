@@ -297,7 +297,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     const r = await renegociar({ contaIds: [cr.id], juros: 30, parcelas: [{ vencimento: "2026-12-10", valor: 765 }, { vencimento: "2027-01-10", valor: 765 }] });
     expect(r.status).toBe(201);
 
-    const pg = await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15" });
+    const pg = await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15", contaBancariaId: "cb1" });
     expect([pg.status, pg.json.erro]).toEqual([409, `${cr.numero} foi renegociada: informe o recebimento na renegociação (${r.json.numero}). Quitada ela, a fatura fica paga.`]);
     const canc = await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "CANCELAR" });
     expect(canc.status).toBe(409);
