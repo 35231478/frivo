@@ -193,7 +193,8 @@ export function ClienteCombobox({ value, onChange, initialLabel, error, excluirI
             autoFocus={aberto}
             value={busca}
             onChange={(e) => { setBusca(e.target.value); setAtivo(0); setAberto(true); }}
-            onFocus={() => setAberto(true)}
+            // O foco que a tela cheia põe no 1º campo ao abrir (data-foco-inicial) não abre a lista: só o da pessoa
+            onFocus={(e) => { if (!e.currentTarget.hasAttribute("data-foco-inicial")) setAberto(true); }}
             onKeyDown={teclado}
             role="combobox" aria-label="Pesquisar cliente" aria-autocomplete="list" aria-expanded={aberto} aria-controls={aberto ? idLista : undefined}
             aria-activedescendant={aberto && filtrados.length ? idOpcao(destacado) : undefined}

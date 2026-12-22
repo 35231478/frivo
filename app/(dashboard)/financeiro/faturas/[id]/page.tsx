@@ -128,7 +128,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const motivoNaoExcluir = medicao.status === "RASCUNHO" ? motivoNaoExcluirMedicao(exclusaoDaMedicao(medicao)) : null;
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="space-y-6">
       <PageHeader
         title={rotuloFatura(medicao.numero)}
         description={subtituloDaFatura(medicao, conteudo)}

@@ -464,7 +464,8 @@ describe("vincular equipamento pela gaveta", () => {
   it("abre filtrada pelo endereço da OS, com todos os locais do cliente a um clique; busca por TAG, BTU (sem ponto), TR e local", async () => {
     await montar("/ordens/nova?clienteId=c1&unidadeId=un1&descricao=Preventiva");
     await clicar($("[data-vincular-equipamento]"));
-    const dialogo = $d("[role=dialog]")!;
+    // A Nova OS abre em tela cheia (também um role=dialog): a gaveta é a outra janela
+    const dialogo = $d("[role=dialog]:not([data-tela-cheia])")!;
     expect(txt(document.getElementById(dialogo.getAttribute("aria-labelledby")!))).toBe("Vincular equipamentos à OS");
     expect(chamadas.filter((c) => c.url.startsWith("/api/equipamentos")).map((c) => c.url)).toEqual(["/api/equipamentos?clienteId=c1&resumo=1"]);
 
@@ -555,7 +556,7 @@ describe("vincular equipamento pela gaveta", () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
     await clicar($("[data-vincular-equipamento]"));
     await clicar($d('[data-opcao-equipamento="eqA"] input'));
-    await clicar([...document.querySelectorAll("[role=dialog] button")].find((b) => txt(b) === "Cancelar") ?? null);
+    await clicar([...document.querySelectorAll("[role=dialog]:not([data-tela-cheia]) button")].find((b) => txt(b) === "Cancelar") ?? null);
     expect(escolhidosNaPagina()).toEqual(["eqB"]);
 
     // Tirar direto na página

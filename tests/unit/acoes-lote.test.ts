@@ -59,12 +59,12 @@ describe("Contas a Pagar — elegibilidade", () => {
     expect(motivoNaoMudarVencimentoPagar(cp({ dataVencimento: null }), { modo: "dias", dias: 10 })).toBe("Sem vencimento: escolha uma data única.");
     expect(motivoNaoMudarVencimentoPagar(cp({ dataVencimento: null }), { modo: "data", data: "2026-12-01" })).toBeNull();
   });
-  it("cancelar: já cancelada, paga e com pagamento lançado ficam de fora (essa, uma a uma pela tela da conta)", () => {
+  it("cancelar: já cancelada, paga e com pagamento lançado ficam de fora (essa, estorna antes)", () => {
     expect(motivoNaoCancelarPagar(cp())).toBeNull();
     expect(motivoNaoCancelarPagar(cp({ status: "VENCIDO" }))).toBeNull();
     expect(motivoNaoCancelarPagar(cp({ status: "CANCELADO" }))).toBe("Esta conta já está cancelada.");
     expect(motivoNaoCancelarPagar(cp({ status: "PAGO_TOTAL", valorPago: 1000, saldoRestante: 0 }))).toBe("Conta paga não pode ser cancelada.");
-    expect(motivoNaoCancelarPagar(cp({ status: "PAGO_PARCIAL", valorPago: 400, saldoRestante: 600 }))).toBe("Já tem pagamento lançado: cancele pela tela da conta, conferindo o histórico.");
+    expect(motivoNaoCancelarPagar(cp({ status: "PAGO_PARCIAL", valorPago: 400, saldoRestante: 600 }))).toBe("Já tem pagamento lançado: estorne o pagamento antes de cancelar.");
     expect(motivoLotePagar("cancelar", cp({ valorPago: 400 }))).toBe(motivoNaoCancelarPagar(cp({ valorPago: 400 })));
   });
 });
@@ -89,7 +89,7 @@ describe("resumo: quem entra, quem fica de fora e por quê; a soma é do saldo d
     expect(r.total).toBe(1250.5);
     expect(r.porMotivo).toEqual([
       { motivo: "Esta conta já está cancelada.", n: 2 },
-      { motivo: "Já tem pagamento lançado: cancele pela tela da conta, conferindo o histórico.", n: 1 },
+      { motivo: "Já tem pagamento lançado: estorne o pagamento antes de cancelar.", n: 1 },
     ]);
     expect(resumoLote([]).total).toBe(0);
   });

@@ -154,7 +154,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
   );
 
   return (
-    <div className="max-w-6xl mx-auto" data-admin-empresas>
+    <div  data-admin-empresas>
       <PageHeader title="Empresas" description="As empresas que usam o Frivo. Área só do dono do Frivo." backHref="/dashboard"
         actions={<Button type="button" onClick={() => { setAberto(true); erros.limparTudo(); }} data-nova-empresa><Plus className="w-4 h-4" aria-hidden /> Nova empresa</Button>} />
 
