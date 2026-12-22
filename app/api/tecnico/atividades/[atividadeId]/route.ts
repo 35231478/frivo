@@ -1,9 +1,10 @@
-import { filtroItensDosModelos, modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
+import { modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
 import { comissaoParaRetrato, sincronizarExecutor } from "@/lib/comissoes/executor-server";
 import { motivosDaEmpresa, naoConcluidaParaRetrato, pausaParaRetrato } from "@/lib/pausas/servidor";
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
+import { itensDoChecklist } from "@/lib/formularios/checklist-novo";
 import { apresentarEquipamento, carregarExecucao, SELECT_EQUIP_EXECUCAO } from "@/lib/execucao/dados";
 import { itensDoPerfil, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { tipoDoItem, type TipoRespostaItem } from "@/lib/checklist/tipo";
@@ -94,11 +95,11 @@ export async function GET(_: NextRequest, { params }: Params) {
   const atividadeModelo = tipoIds.length ? await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: SELECT_ATIVIDADE_MODELO }) : null;
   const modelos = atividadeModelo ? await modelosDaAtividade(atividadeModelo, tipoIds) : new Map<string, string | null>();
   // T2 (8): o mesmo recorte da execução — com as abas Antes/Depois, sem os itens "Foto antes"/"Foto depois"
-  const itens = itensDoPerfil(tipoIds.length ? await prisma.checklistTipoItem.findMany({
-    where: filtroItensDosModelos(empresaId, modelos),
-    orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
-    select: { id: true, tipoEquipamentoId: true, texto: true, pedirFoto: true, pedirObservacao: true, ativo: true, ordem: true, tipoResposta: true, formatoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true },
-  }) : [], perfilDoTipoOs(execucao.atividade.tipoOs));
+  // Formulários, modelo único: os itens do modelo novo quando a cópia foi feita; senão, os de hoje (mesmos campos)
+  const itens = itensDoPerfil(tipoIds.length ? (await itensDoChecklist(empresaId, modelos)).map(
+    ({ id, tipoEquipamentoId, texto, pedirFoto, pedirObservacao, ativo, ordem, tipoResposta, formatoResposta, unidade, grandeza, valorMin, valorMax }) =>
+      ({ id, tipoEquipamentoId, texto, pedirFoto, pedirObservacao, ativo, ordem, tipoResposta, formatoResposta, unidade, grandeza, valorMin, valorMax }),
+  ) : [], perfilDoTipoOs(execucao.atividade.tipoOs));
   // Faixa esperada como número (o app alerta fora dela, também sem sinal); T2 (12): o texto longo como tipo de resposta
   type ItemDoTipo = Omit<(typeof itens)[number], "tipoEquipamentoId" | "valorMin" | "valorMax" | "formatoResposta" | "tipoResposta"> & { tipoResposta: TipoRespostaItem; valorMin: number | null; valorMax: number | null };
   const checklistsPorTipo: Record<string, ItemDoTipo[]> = {};

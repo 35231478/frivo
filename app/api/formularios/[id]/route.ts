@@ -7,6 +7,8 @@ import { formularioEditarSchema } from "@/lib/formulario-schema";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { mesmoConteudo, planejarFilhos } from "@/lib/sincronizar-filhos";
 import { SELECT_CONDICOES, comChave, gravarCondicoes } from "@/lib/formularios/condicoes-server";
+import { mudancaDasPerguntas, mudancasGerais } from "@/lib/formularios/historico";
+import { registrarHistorico } from "@/lib/formularios/historico-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -54,6 +56,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
     ...(c.pontos !== undefined ? { pontos: c.pontos ?? Prisma.DbNull } : {}),
   });
 
+  // as perguntas como estavam, para o histórico
+  const perguntasAntes = campos
+    ? await prisma.formularioCampo.findMany({ where: { formularioId: id, ativo: true }, orderBy: { ordem: "asc" }, select: { label: true, tipo: true, obrigatorio: true } })
+    : null;
+
   const atualizado = await prisma.$transaction(async (tx) => {
     if (plano && campos) {
       const idDaChave = new Map<string, string>();
@@ -62,7 +69,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       for (const c of plano.criar) { const n = await tx.formularioCampo.create({ data: { ...dadosCampo(c), formularioId: id, ativo: true }, select: { id: true } }); idDaChave.set(c.chave, n.id); }
       await gravarCondicoes(tx, id, campos, idDaChave);
     }
-    return tx.formularioTemplate.update({
+    const salvo = await tx.formularioTemplate.update({
       where: { id },
       data: {
         ...Object.fromEntries(Object.entries(resto).filter(([, v]) => v !== undefined)),
@@ -75,6 +82,14 @@ export async function PUT(req: NextRequest, { params }: Params) {
         tipoOs: { select: { id: true, nome: true, cor: true } },
       },
     });
+    await registrarHistorico(tx, { empresaId, formularioId: id, usuarioId: session.user!.id }, [
+      ...mudancasGerais(
+        { nome: existente.nome, descricao: existente.descricao, visibilidade: existente.visibilidade, avaliado: existente.avaliado, ativo: existente.ativo },
+        { nome: resto.nome, descricao: resto.descricao, visibilidade: resto.visibilidade, avaliado: resto.avaliado, ativo: resto.ativo },
+      ),
+      perguntasAntes ? mudancaDasPerguntas(perguntasAntes, salvo.campos) : null,
+    ]);
+    return salvo;
   });
 
   return NextResponse.json(atualizado);
@@ -90,6 +105,9 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const existente = await prisma.formularioTemplate.findFirst({ where: { id, empresaId } });
   if (!existente) return NextResponse.json({ erro: "Formulário não encontrado" }, { status: 404 });
 
-  await prisma.formularioTemplate.update({ where: { id }, data: { ativo: false, arquivadoEm: existente.arquivadoEm ?? new Date() } });
+  await prisma.$transaction(async (tx) => {
+    await tx.formularioTemplate.update({ where: { id }, data: { ativo: false, arquivadoEm: existente.arquivadoEm ?? new Date() } });
+    if (existente.ativo) await registrarHistorico(tx, { empresaId, formularioId: id, usuarioId: session.user!.id }, [{ acao: "arquivado", descricao: "arquivou o formulário" }]);
+  });
   return NextResponse.json({ ok: true });
 }
