@@ -9,17 +9,17 @@ O que se corta: parágrafo que explica a tela, informação repetida, subtítulo
 | Módulo | Situação | O que mudou |
 |---|---|---|
 | Ordens de serviço (ficha, nova OS, envio do relatório) | PR aberto | Saíram 4 textos que explicavam a aba (Vínculos, Despesas, Conteúdo do relatório, Link de assinatura); 2 regras foram para a ⓘ (Concluir sem equipamento, Mensagem do relatório); 5 avisos ficaram mais curtos |
-| Clientes e Locais | Falta | |
-| Equipamentos | Falta | |
-| Colaboradores e equipes | Falta | |
-| Contratos e PMOC | Falta | |
-| Orçamentos | Falta | |
-| Estoque e compras | Falta | |
-| Obras | Falta | |
-| Agenda e atividades | Falta | |
-| Configurações | Falta | Sem a tela de NF-e de produto, aberta em outros PRs |
-| App do colaborador | Falta | |
-| Portal do cliente | Falta | |
+| Clientes e Locais | PR aberto | Próxima manutenção: a regra foi para a ⓘ e o vazio ficou numa linha; acesso ao portal mais curto; aviso de permissão sem "Seu perfil" |
+| Equipamentos | PR aberto | Saiu o subtítulo de Novo equipamento; "Gás refrigerante" virou "Fluido refrigerante"; "endereço" virou "local"; ARTs com vazio curto |
+| Colaboradores e equipes | PR aberto | Dicas curtas (agenda, Enter ou +); documentação sem "Puxe" |
+| Contratos e PMOC | PR aberto | Vazio do cronograma e materiais da medição mais curtos; assinatura sem "Por favor" nos três aceites públicos (medição, orçamento, relatório) |
+| Orçamentos | Depois | Telas abertas em outros PRs; só o aceite público mudou (assinatura) |
+| Estoque e compras | PR aberto | Leitor de código com "pesquise"; CRLV por foto mais curto |
+| Obras | Depois | Lista aberta em outro PR; os demais textos já estavam no guia |
+| Agenda e atividades | Depois | Lista aberta em outro PR; os demais textos já estavam no guia |
+| Configurações | Revisado | Subtítulos das telas já curtos; NF-e de produto, régua de cobrança, formulários e contador estão em outros PRs |
+| App do colaborador | PR aberto | "unidade" virou "local" (leitor de etiqueta, condensadoras, conferência rápida, cadastro); "Use" virou "Toque em" |
+| Portal do cliente | PR aberto | Comentários do chamado e pedido de compra mais curtos |
 | E-mails, WhatsApp e PDFs | Falta | |
 | Financeiro e fiscal | Depois | Há vários PRs abertos nessas telas; entra quando eles forem para a master |
 

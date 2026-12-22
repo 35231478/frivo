@@ -45,7 +45,7 @@ export function SeletorColaboradores({
         <p className="text-sm text-ink-muted" data-colaboradores-carregando>Procurando quem atende este cliente…</p>
       ) : pessoas.length === 0 ? (
         <p className="text-sm text-ink-muted bg-surface-alt border border-surface-border rounded-lg px-3 py-2.5" data-colaboradores-vazio>
-          Ninguém atendeu este cliente nos últimos 12 meses. Puxe uma equipe ou acrescente os colaboradores pelo nome.
+          Ninguém atendeu este cliente nos últimos 12 meses. Escolha uma equipe ou os colaboradores pelo nome.
         </p>
       ) : (
         <div className="border border-surface-border rounded-lg bg-white overflow-hidden">
