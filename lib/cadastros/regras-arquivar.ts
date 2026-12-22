@@ -45,6 +45,15 @@ export const exclusaoDaMedicao = (m: {
 export interface ContaPagarSituacao { status: string }
 
 /**
+ * A conta que nasceu de despesa de campo aprovada (reembolso do colaborador ou paga pela empresa) segue a despesa: cancelada
+ * ou com outro valor aqui, a despesa ficaria "Aprovada" para o colaborador, sem conta para pagar ou com valor diferente.
+ */
+export const MSG_CANCELAR_DESPESA_CAMPO = "A conta vem de despesa de campo. Para cancelar, desaprove a despesa na OS.";
+export const MSG_VALOR_DESPESA_CAMPO = "O valor vem da despesa de campo. Para mudar, desaprove a despesa na OS.";
+/** Alguma despesa aprovada está nesta conta? (o select de quem lê: lib/financeiro/despesa-campo-conta-server) */
+export const temDespesaDeCampo = (c: { despesaCampo?: { id: string } | null; _count?: { despesasReembolso?: number } }) => !!c.despesaCampo || (c._count?.despesasReembolso ?? 0) > 0;
+
+/**
  * Cancelar UMA conta (pela tela dela). Paga não cancela: o dinheiro já saiu, e cancelar sumiria com a
  * saída do caixa. Com pagamento parcial pode, olhando o histórico (o lote é mais rígido: ver
  * `motivoNaoCancelarPagar` em lib/financeiro/acoes-lote).

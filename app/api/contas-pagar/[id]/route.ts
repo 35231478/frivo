@@ -15,7 +15,7 @@ import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, cont
 import { ehReembolsoDeCampo, motivoContraparteTravada } from "@/lib/financeiro/lancamento";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
 import { editarOcorrenciaComEscopo, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
-import { motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { MSG_CANCELAR_DESPESA_CAMPO, MSG_VALOR_DESPESA_CAMPO, motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar, temDespesaDeCampo } from "@/lib/cadastros/regras-arquivar";
 import { lerMotivoCancelamento } from "@/lib/financeiro/motivo-cancelamento";
 import { distribuirRateio, motivoRateioInvalido, principalDoRateio, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ErroRateio, rateioSchema } from "@/lib/financeiro/rateio-receber-server";
@@ -71,6 +71,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Paga ou cancelada está encerrada (a tela já não oferece "Editar")
   const travada = motivoNaoEditarContaPagar(existente);
   if (travada && !(conciliada && existente.status !== "CANCELADO" && soCamposLivres(d))) return NextResponse.json({ erro: travada }, { status: 409 });
+
+  if (d.valorTotal !== undefined && Number(d.valorTotal) !== Number(existente.valorTotal) && temDespesaDeCampo(existente))
+    return erroNoCampo("valorTotal", MSG_VALOR_DESPESA_CAMPO, 409);
 
   // A contraparte do Editar comum (P9): com `tecnicoId` no corpo, o favorecido é o que veio — o fornecedor, o
   // colaborador ou nenhum. Sem ele, vale a regra de antes (só o fornecedor escolhido muda). A conta da nota, do
@@ -215,11 +218,14 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = guard.session.user.empresaId;
 
-  const existente = await prisma.contaPagar.findFirst({ where: { id, empresaId } });
+  const existente = await prisma.contaPagar.findFirst({
+    where: { id, empresaId },
+    include: { despesaCampo: { select: { id: true } }, _count: { select: { despesasReembolso: true } } },
+  });
   if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
 
   // Cancelar (não excluir) para preservar histórico; paga não cancela (sumiria com a saída do caixa)
-  const motivo = motivoNaoCancelarContaPagar(existente);
+  const motivo = motivoNaoCancelarContaPagar(existente) ?? (temDespesaDeCampo(existente) ? MSG_CANCELAR_DESPESA_CAMPO : null);
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
   // D12 (05/12): o motivo é pedido e fica na conta, com a mesma regra do cancelamento em lote
   const lido = lerMotivoCancelamento(await req.json().catch(() => null));

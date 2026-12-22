@@ -22,7 +22,7 @@ import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { CONTA_OBRIGATORIA, SEM_CONTA_NO_LOTE } from "@/lib/financeiro/conta-obrigatoria";
 import { motivoNaoEstornar, motivoTextoInvalido, temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
-import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { MSG_CANCELAR_DESPESA_CAMPO, MSG_VALOR_DESPESA_CAMPO, motivoNaoEditarContaPagar, temDespesaDeCampo } from "@/lib/cadastros/regras-arquivar";
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
 
 /** Todas as ações, na ordem dos menus (a do Conta Azul). "agendar" e "desagendar" só existem no pagar */
@@ -215,6 +215,9 @@ export interface ContaPagarLote {
   rateio?: readonly LinhaRateio[] | null;
   /** Os pagamentos que ainda valem (não estornados): o "Definir como em aberto" estorna cada um (no servidor) */
   pagamentos?: readonly { estornadoEm?: Date | string | null }[] | null;
+  /** A despesa de campo que gerou a conta (só no servidor; a tela não tem) */
+  despesaCampo?: { id: string } | null;
+  _count?: { despesasReembolso?: number };
 }
 
 export const JA_EM_ABERTO_PAGAR = "Já está em aberto: não tem pagamento.";
@@ -240,6 +243,7 @@ export function motivoNaoCancelarPagar(c: ContaPagarLote): string | null {
   if (c.status === "CANCELADO") return "Esta conta já está cancelada.";
   if (c.status === "PAGO_TOTAL") return "Conta paga não pode ser cancelada.";
   if (Number(c.valorPago) > 0) return "Já tem pagamento lançado: cancele pela tela da conta, conferindo o histórico.";
+  if (temDespesaDeCampo(c)) return MSG_CANCELAR_DESPESA_CAMPO;
   return null;
 }
 /** Definir como em aberto: o "Estornar pagamento" da linha, para cada pagamento que vale */
@@ -267,6 +271,7 @@ export function motivoNaoMudarValorPagar(c: ContaPagarLote, valor?: number | nul
   const trava = motivoNaoEditarContaPagar(c);
   if (trava) return trava;
   if (Number(c.valorPago) > 0) return COM_PAGAMENTO;
+  if (temDespesaDeCampo(c)) return MSG_VALOR_DESPESA_CAMPO;
   if (!(valor && valor > 0)) return null;
   if (c.valorTotal !== undefined && cent(Number(c.valorTotal)) === cent(valor)) return "Já tem este valor.";
   if (c.rateio && temRateio(c.rateio) && motivoRateioInvalido(valor, distribuirRateio(c.rateio, valor))) return MSG_RATEIO_LOTE;
