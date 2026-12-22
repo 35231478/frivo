@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { FileUp, Map as IconeMapa, Sheet } from "lucide-react";
+import { FileCode, FileUp, Map as IconeMapa, Sheet } from "lucide-react";
 import { LABELS_SEGMENTO } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -77,6 +77,8 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total }: { podeCr
 
   const maisAcoes: AcaoLista[] = [
     ...(podeCriar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "clientes" } } satisfies AcaoLista] : []),
+    // Os destinatários das NF-e de venda viram clientes: a mesma gaveta (o passo 2 aceita os XML), prévia e desfazer
+    ...(podeCriar ? [{ id: "importar-xml", rotulo: "Importar do XML das notas", icone: FileCode, onClick: () => setImportando(true), dados: { "data-importar-xml": "clientes" } } satisfies AcaoLista] : []),
     ...(podeExportar ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/clientes/exportar", download: true, dados: { "data-exportar-clientes": "" } } satisfies AcaoLista] : []),
     { id: "mapa", rotulo: "Ver no mapa", icone: IconeMapa, onClick: () => setMapaAberto(true), separar: true, dados: { "data-mapa-clientes": "" } },
   ];

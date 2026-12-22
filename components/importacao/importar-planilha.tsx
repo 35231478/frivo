@@ -129,7 +129,12 @@ export function AssistenteImportacao({ entidade, onConcluido, depois }: { entida
   // O modelo DESTA pessoa: coluna restrita (custo) some para quem não tem a permissão
   const def = defPara(entidade, (m, a) => pode(m, a), role);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [arquivo, setArquivo] = useState<File | null>(null);
+  // Clientes também pelos XML das NF-e de venda (vários de uma vez; lib/importacao/xml-nfe): o destinatário vira cliente
+  const aceitaXml = entidade === "clientes";
+  const [arquivos, setArquivos] = useState<File[]>([]);
+  const arquivo = arquivos[0] ?? null;
+  const ehXml = arquivos.length > 0 && arquivos.every((f) => /\.xml$/i.test(f.name));
+  const [xmlRecusados, setXmlRecusados] = useState<{ arquivo: string; motivo: string }[]>([]);
   const [analise, setAnalise] = useState<(Omit<Analise, "linhas"> & { linhas: LinhaPrevia[] }) | null>(null);
   const [podeAtualizar, setPodeAtualizar] = useState(true);
   const [etapa, setEtapa] = useState<"escolher" | "analisando" | "previa" | "gravando" | "feito">("escolher");
@@ -142,12 +147,12 @@ export function AssistenteImportacao({ entidade, onConcluido, depois }: { entida
   const [ligar, setLigar] = useState<LigacaoColunas | null>(null);
 
   // lig: null = sem ligação (arquivo novo); ausente = a ligação atual
-  async function enviar(confirmar: boolean, arq = arquivo, lig: Ligacoes | null | undefined = ligacoes) {
-    if (!arq) return;
+  async function enviar(confirmar: boolean, arqs: File[] = arquivos, lig: Ligacoes | null | undefined = ligacoes) {
+    if (!arqs.length) return;
     setErro("");
     setEtapa(confirmar ? "gravando" : "analisando");
     const fd = new FormData();
-    fd.append("arquivo", arq);
+    for (const a of arqs) fd.append("arquivo", a);
     fd.append("etapa", confirmar ? "confirmar" : "previa");
     if (lig) fd.append("ligacoes", JSON.stringify(lig));
     try {
@@ -156,31 +161,33 @@ export function AssistenteImportacao({ entidade, onConcluido, depois }: { entida
       if (!r.ok) {
         // Faltou coluna obrigatória: em vez de só recusar, abre o "Ligar colunas" com a planilha dela
         if (d.ligar) { setLigar(d.ligar); setAnalise(null); setEtapa("escolher"); return; }
+        setXmlRecusados(d.xmlRecusados ?? []);
         setErro(d.erro ?? "Não foi possível ler a planilha."); setEtapa(confirmar ? "previa" : "escolher"); return;
       }
       if (confirmar) { setResultado(d); setEtapa("feito"); onConcluido?.(); }
-      else { setAnalise(d.analise); setLigar(null); setPodeAtualizar(d.podeAtualizar !== false); setFiltro("todos"); setEtapa("previa"); }
+      else { setXmlRecusados(d.xmlRecusados ?? []); setAnalise(d.analise); setLigar(null); setPodeAtualizar(d.podeAtualizar !== false); setFiltro("todos"); setEtapa("previa"); }
     } catch {
       setErro("Erro de conexão. Tente novamente.");
       setEtapa(confirmar ? "previa" : "escolher");
     }
   }
 
-  function escolher(f: File | undefined) {
+  function escolher(lista: FileList | null | undefined) {
+    const fs = [...(lista ?? [])];
     if (inputRef.current) inputRef.current.value = "";
-    if (!f) return;
+    if (!fs.length) return;
     // Arquivo novo: a ligação de colunas da planilha anterior não vale para ele
-    setArquivo(f); setAnalise(null); setResultado(null); setLigacoes(undefined); setLigar(null);
-    void enviar(false, f, null);
+    setArquivos(fs); setAnalise(null); setResultado(null); setLigacoes(undefined); setLigar(null); setXmlRecusados([]);
+    void enviar(false, fs, null);
   }
 
   function recomecar() {
-    setArquivo(null); setAnalise(null); setResultado(null); setErro(""); setEtapa("escolher"); setLigacoes(undefined); setLigar(null);
+    setArquivos([]); setXmlRecusados([]); setAnalise(null); setResultado(null); setErro(""); setEtapa("escolher"); setLigacoes(undefined); setLigar(null);
   }
 
   function aplicarLigacao(nova: Ligacoes) {
     setLigacoes(nova);
-    void enviar(false, arquivo, nova);
+    void enviar(false, arquivos, nova);
   }
 
   async function planilhaErros(erros: LinhaErro[], tipo?: "avisos") {
@@ -235,17 +242,30 @@ export function AssistenteImportacao({ entidade, onConcluido, depois }: { entida
       {/* 2. Envio */}
       {etapa !== "feito" && (
         <section className="card-padded space-y-3">
-          <h2 className="card-title">2. Envie a planilha preenchida</h2>
-          <input ref={inputRef} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            className="hidden" onChange={(e) => escolher(e.target.files?.[0])} data-campo="arquivo" />
+          <h2 className="card-title">2. Envie a planilha preenchida{aceitaXml && " ou os XML das notas"}</h2>
+          <input ref={inputRef} type="file" accept={`.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet${aceitaXml ? ",.xml,text/xml,application/xml" : ""}`}
+            multiple={aceitaXml} className="hidden" onChange={(e) => escolher(e.target.files)} data-campo="arquivo" />
           <div className="flex flex-wrap items-center gap-3">
             <Button type="button" variant="secondary" onClick={() => inputRef.current?.click()} disabled={etapa === "analisando" || etapa === "gravando"}>
               <Upload className="w-4 h-4" /> {arquivo ? "Trocar arquivo" : "Escolher arquivo"}
             </Button>
-            {arquivo && <span className="flex items-center gap-1.5 text-sm text-ink min-w-0"><FileSpreadsheet className="w-4 h-4 text-ink-muted shrink-0" /><span className="truncate">{arquivo.name}</span></span>}
+            {arquivo && <span className="flex items-center gap-1.5 text-sm text-ink min-w-0"><FileSpreadsheet className="w-4 h-4 text-ink-muted shrink-0" /><span className="truncate" data-arquivos={arquivos.length}>{arquivos.length > 1 ? `${arquivos.length} XML de NF-e` : arquivo.name}</span></span>}
             {etapa === "analisando" && <span className="flex items-center gap-1.5 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Analisando…</span>}
           </div>
           <p className="text-xs text-ink-muted">Excel (.xlsx) ou CSV, até 5 MB e 5.000 linhas. Nenhum dado é gravado antes da confirmação.</p>
+          {aceitaXml && (
+            <p className="text-xs text-ink-muted flex items-center gap-1" data-dica-xml>
+              Ou selecione os XML das NF-e de venda (vários de uma vez, até 5 MB juntos): cada destinatário vira um cliente.
+              <Dica rotulo="Importar pelo XML" lado="direita" texto="Vale a NF-e emitida pela empresa: o destinatário entra com nome, CNPJ/CPF, inscrição estadual, e-mail, telefone e endereço. Cliente já cadastrado (mesmo CNPJ/CPF) é atualizado com o que vier preenchido na nota, e nada é apagado. Nota de compra e nota sem destinatário ficam de fora, com o motivo." />
+            </p>
+          )}
+          {xmlRecusados.length > 0 && (
+            <div className="text-xs space-y-1" data-xml-recusados>
+              <p className="font-medium text-atencao-texto">{xmlRecusados.length === 1 ? "1 arquivo ficou de fora:" : `${xmlRecusados.length} arquivos ficaram de fora:`}</p>
+              <ul className="space-y-0.5">{xmlRecusados.slice(0, 20).map((r) => <li key={r.arquivo + r.motivo} className="text-ink-muted break-words"><span className="text-ink">{r.arquivo}</span>: {r.motivo}</li>)}</ul>
+              {xmlRecusados.length > 20 && <p className="text-ink-muted">e mais {xmlRecusados.length - 20}.</p>}
+            </div>
+          )}
         </section>
       )}
       {erro && <p className="flex items-start gap-2 text-sm text-atrasado" role="alert"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> {erro}</p>}
@@ -285,7 +305,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois }: { entida
             {analise.colunasIgnoradas.length > 0 && (
               <p className="text-xs text-ink-muted">Colunas não reconhecidas (ignoradas): {analise.colunasIgnoradas.join(", ")}</p>
             )}
-            {!ligar && (
+            {!ligar && !ehXml && (
               <button type="button" onClick={() => setLigar(analise.colunas)} className="text-xs font-medium text-primary-700 hover:underline inline-flex items-center gap-1" data-acao="abrir-ligacao">
                 <Link2 className="w-3.5 h-3.5" /> Conferir como as colunas foram ligadas
               </button>
