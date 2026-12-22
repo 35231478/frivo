@@ -8,6 +8,12 @@ import { areasDoMotivo, atalhosDoMotivo, HREF_DADOS_FISCAIS, HREF_SERVICOS } fro
 
 const tudo = { clienteId: "cli 1", podeConfigurar: true, podeEditarCliente: true };
 
+describe("atalhos: direto na gaveta de Configurações (sem a página que só redireciona)", () => {
+  it("Abrir serviços abre a seção Serviços, não /configuracoes/servicos", () => {
+    expect(HREF_SERVICOS).toBe("/configuracoes?aba=operacao&secao=servicos");
+  });
+});
+
 describe("áreas do motivo", () => {
   it("certificado, prefeitura e configuração → dados fiscais", () => {
     expect(areasDoMotivo("O emissor de NFS-e recusou o certificado: ele está vencido.")).toEqual(["emitente"]);
