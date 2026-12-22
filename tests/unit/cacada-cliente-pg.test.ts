@@ -214,6 +214,7 @@ describe.skipIf(!URL_PG)("O cliente com a resposta perdida (PostgreSQL real)", (
       expect([...guarda.arquivos.keys()]).toEqual([a[0].chaveArquivo]);
       expect(Buffer.from(guarda.arquivos.get(a[0].chaveArquivo)!.bytes).equals(Buffer.from(v))).toBe(true);
       expect(envios.map((e) => e.mensagem.corpo)).toEqual(["Escola Modelo · Enviou um vídeo"]);
+      expect(await prisma.osComentarioExterno.findMany({ where: { ordemServicoId: "osV" }, select: { texto: true, doCliente: true } })).toEqual([{ texto: "Enviou um vídeo.", doCliente: true }]);
       const { GET } = await import("@/app/api/portal/chamados/[id]/video/route");
       const ver = (os: string, id: string) => GET(new NextRequest(`http://x/api/v?anexo=${id}`), { params: Promise.resolve({ id: os }) });
       expect((await ver("osV", a[0].id)).status).toBe(302);

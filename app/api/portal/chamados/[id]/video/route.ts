@@ -92,6 +92,10 @@ export async function POST(req: NextRequest, { params }: Params) {
         data: { ordemServicoId: os.id, clientId, nome: nomeSeguro(q.get("nome") || "video.mp4"), tipo, tamanho: video.length, legenda: `Vídeo enviado por ${autor}`.slice(0, 120), conteudo: "", chaveArquivo: g.chave, sha256: g.sha256 },
         select: { id: true },
       });
+      // Na conversa do chamado: é por ela que o vídeo aparece no sino e na ficha da OS
+      await tx.osComentarioExterno.create({
+        data: { empresaId, ordemServicoId: os.id, usuarioId: null, autorNome: autor, texto: "Enviou um vídeo.", destinatarios: [], doCliente: true, contatoClienteId: contatoId },
+      });
       if (gestor) await tx.osHistorico.create({ data: { ordemServicoId: os.id, usuarioId: gestor.id, acao: "Vídeo do cliente (portal)", detalhes: autor } });
       return a;
     }));

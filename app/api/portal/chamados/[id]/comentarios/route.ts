@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { MSG_TROCA_PENDENTE_PORTAL } from "@/lib/portal/senha-provisoria";
 import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
 import { escopoDasOs } from "@/lib/portal-server";
-import { validarArquivoUpload, decodificarDataUrl } from "@/lib/anexos-server";
+import { type ArquivoValidado, validarArquivoUpload, decodificarDataUrl } from "@/lib/anexos-server";
 import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
 import { ANEXOS_MAX_COMENTARIO, TAMANHO_MAX_ANEXO_COMENTARIO, TEXTO_MAX_COMENTARIO, erroDoComentario } from "@/lib/os/ficha/comentarios-externos";
 import { comentariosExternosDaOs } from "@/lib/os/comentarios-externos-server";
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const erro = erroDoComentario(texto, arquivos.map((f) => ({ tamanho: f.size })));
   if (erro) return NextResponse.json({ erro }, { status: 400 });
 
-  const validados = [];
+  const validados: ArquivoValidado[] = [];
   for (const f of arquivos.slice(0, ANEXOS_MAX_COMENTARIO)) {
     const v = await validarArquivoUpload(f, { tamanhoMax: TAMANHO_MAX_ANEXO_COMENTARIO });
     if (!v.ok) return NextResponse.json({ erro: `${f.name}: ${v.erro}` }, { status: 400 });
