@@ -3,6 +3,7 @@
  * da empresa; e o histórico do plano. As regras estão em lib/pmoc-documento (o que o documento diz)
  * e lib/pmoc-documento-pdf (como ele é desenhado).
  */
+import { corpoDoArquivo } from "@/lib/pdf/fluxo";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -18,6 +19,7 @@ import { lerBytes } from "@/lib/arquivos/servidor";
 import { arquivoDaArtDoPlano } from "@/lib/arts/art-server";
 import { laudoAtual } from "@/lib/pmoc-laudos";
 import { diasAvisoLaudo } from "@/lib/pmoc-laudos-server";
+import { enderecoEmLinha } from "@/lib/orcamentos/proposta";
 import { pdfPeloConteudo, versaoDoConteudo } from "@/lib/pdf-pelo-conteudo";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -99,7 +101,7 @@ const SELECT_DOCUMENTO = {
   responsavelTecnico: { select: { registroUf: true, rnp: true } },
   cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
   unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
-  empresa: { select: { nome: true, nomeFantasia: true, cnpj: true, telefone: true, celular: true, email: true, site: true, endereco: true, cidade: true, estado: true, logo: true } },
+  empresa: { select: { nome: true, nomeFantasia: true, cnpj: true, telefone: true, celular: true, email: true, site: true, endereco: true, numero: true, complemento: true, bairro: true, cep: true, cidade: true, estado: true, logo: true } },
   equipamentos: {
     orderBy: { criadoEm: "asc" as const },
     select: { equipamento: { select: {
@@ -198,7 +200,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   return {
     pmocId: p.id, empresaId: p.empresaId, status: p.status, ativo: p.ativo,
     dados: {
-      empresa: { nome: p.empresa.nomeFantasia ?? p.empresa.nome, cnpj: p.empresa.cnpj, telefone: p.empresa.telefone ?? p.empresa.celular, email: p.empresa.email, site: p.empresa.site, endereco: p.empresa.endereco, cidade: p.empresa.cidade, estado: p.empresa.estado, logo: p.empresa.logo },
+      empresa: { nome: p.empresa.nomeFantasia ?? p.empresa.nome, cnpj: p.empresa.cnpj, telefone: p.empresa.telefone ?? p.empresa.celular, email: p.empresa.email, site: p.empresa.site, endereco: enderecoEmLinha(p.empresa), logo: p.empresa.logo },
       pmoc: { nome: p.nome, descricao: p.descricao, status: p.status, ativo: p.ativo, contrato: p.contrato, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, artArquivoNome: nomeArt,
         rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null },
       cliente: p.cliente, unidade: p.unidade, equipamentos, estado: cron.estado,
@@ -252,7 +254,7 @@ export function respostaPdf(pdf: Pick<DocumentoPdf, "bytes" | "nomeArquivo"> & {
   if (etag && pedido!.headers.get("if-none-match")?.split(",").map((x) => x.trim()).includes(etag)) {
     return new Response(null, { status: 304, headers: comuns });
   }
-  return new Response(Buffer.from(pdf.bytes), {
+  return new Response(corpoDoArquivo(pdf.bytes), {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Length": String(pdf.bytes.length),

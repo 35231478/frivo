@@ -47,7 +47,7 @@ function dados(extra: Partial<Omit<DadosDocumento, "pmoc" | "estado">> & { pmoc?
     execucoes: [],
   };
   return {
-    empresa: { nome: "Clima Total", cnpj: "12345678000190", telefone: "(11) 4000-1000", email: "contato@climatotal.com.br", site: "climatotal.com.br", endereco: "Av. Paulista, 1000", cidade: "São Paulo", estado: "SP", logo: null },
+    empresa: { nome: "Clima Total", cnpj: "12345678000190", telefone: "(11) 4000-1000", email: "contato@climatotal.com.br", site: "climatotal.com.br", endereco: "Av. Paulista, 1000 — Bela Vista — São Paulo/SP", logo: null },
     cliente: { nome: "Hospital Santa Clara Ltda", nomeFantasia: "Hospital Santa Clara", cpfCnpj: "11222333000181" },
     unidade: { nome: "Matriz", logradouro: "Rua das Flores", numero: "250", complemento: "Bloco B", bairro: "Centro", cidade: "São Paulo", estado: "SP", cep: "01000-000" },
     itens: NOMES,
@@ -72,7 +72,7 @@ describe("documento do PMOC: identificação, RT, ART e texto", () => {
     expect(campo(m, "Cliente")).toBe("Hospital Santa Clara (Hospital Santa Clara Ltda)");
     expect(campo(m, "CNPJ/CPF")).toBe("11.222.333/0001-81");
     expect(campo(m, "Local")).toBe("Matriz");
-    expect(campo(m, "Endereço")).toBe("Rua das Flores, 250 — Bloco B — Centro — São Paulo/SP — 01000-000");
+    expect(campo(m, "Endereço")).toBe("Rua das Flores, 250 — Bloco B — Centro — São Paulo/SP — CEP 01000-000");
     expect(campo(m, "Vigência")).toBe("12/11/2026 a 11/11/2027");
     expect(campo(m, "Situação")).toBeUndefined(); // DOC-81: a vigência já diz até quando (antes: "Vigente — expira em 11/11/2027")
     expect(campo(m, "Equipamentos cobertos")).toBe("2");
@@ -95,7 +95,7 @@ describe("documento do PMOC: identificação, RT, ART e texto", () => {
 
   it("multiempresa: a empresa que aparece é a do plano — nome, CNPJ, endereço e contato vêm do cadastro dela", () => {
     const m = montarDocumento(dados());
-    expect(m.empresa).toEqual({ nome: "Clima Total", linhas: ["CNPJ 12.345.678/0001-90", "Av. Paulista, 1000 — São Paulo/SP", "(11) 4000-1000 · contato@climatotal.com.br · climatotal.com.br"], logo: null });
+    expect(m.empresa).toEqual({ nome: "Clima Total", linhas: ["CNPJ 12.345.678/0001-90", "Av. Paulista, 1000 — Bela Vista — São Paulo/SP", "(11) 4000-1000 · contato@climatotal.com.br · climatotal.com.br"], logo: null });
     expect(campo(m, "Empresa responsável")).toBe("Clima Total");
     const outra = montarDocumento(dados({ empresa: { nome: "Ar Puro Climatização", cnpj: null, logo: null } }));
     expect(outra.empresa).toEqual({ nome: "Ar Puro Climatização", linhas: [], logo: null });
@@ -276,7 +276,7 @@ describe("documento do PMOC: o PDF", () => {
       "PLANO DE MANUTENÇÃO, OPERAÇÃO E CONTROLE", "Emitido em 12/11/2026", "PMOC 2027 — Hospital Santa Clara", "Vigente · 12/11/2026 a 11/11/2027",
       "Hospital Santa Clara (Hospital Santa Clara Ltda)", "11.222.333/0001-81", "Eng. Roberto Mendes", "5012345-D/SP", "28027230241234567",
       "1. Apresentação e base normativa", "2. Equipamentos cobertos", "3. Cronograma de manutenção", "4. Planejado × executado", "5. Planejamento das atividades",
-      "AC-001", "48.000 BTU/h", "36.000 BTU/h", "Matriz · Térreo · Recepção", "Limpeza Química", "Manter na data original",
+      "AC-001", "48.000 BTU/h", "36.000 BTU/h", "Térreo · Recepção", "Limpeza Química", "Manter na data original",
       "NOV/26", "OUT/27", "25/04", "Limpar os filtros de ar", "Laudo de limpeza química", "Responsável pelo estabelecimento", "CREA 5012345-D/SP",
       "Clima Total · Documento eletrônico — Frivo", "Emitido em 12/11/2026", "Página 1 de",
     ]) expect(texto, trecho).toContain(trecho);
@@ -319,13 +319,16 @@ describe("documento do PMOC: o PDF", () => {
     expect(TAMANHO_MAX_DOCUMENTO).toBeLessThan(4.5 * 1024 * 1024); // abaixo do limite de resposta da hospedagem
   });
 
-  it("logo da empresa: PNG pequena entra; logo grande demais, de outro formato ou quebrada fica de fora sem derrubar o documento", async () => {
+  it("logo da empresa: a pequena entra como veio; a pesada entra reduzida, sem pesar o documento; a quebrada fica de fora sem derrubar nada", async () => {
     const url = (bytes: Uint8Array, tipo = "image/png") => `data:${tipo};base64,${Buffer.from(bytes).toString("base64")}`;
     const comLogo = (logo: string | null) => gerarPdfDocumento(montarDocumento(dados({ empresa: { nome: "Clima Total", logo } })));
     const semLogo = (await comLogo(null)).bytes.length;
     expect((await comLogo(url(PNG))).bytes.length).toBeGreaterThan(semLogo); // a imagem foi embutida
     const grande = new Uint8Array(700_000); grande.set(PNG);
-    for (const logo of [url(grande), url(new Uint8Array(Buffer.from("RIFF0000WEBPVP8 ")), "image/webp"), "data:image/png;base64,AAAA", "https://exemplo.com/logo.png"]) {
+    const comGrande = (await comLogo(url(grande))).bytes.length - semLogo;
+    expect(comGrande).toBeGreaterThan(200);
+    expect(comGrande).toBeLessThan(600_000);
+    for (const logo of [url(new Uint8Array(Buffer.from("RIFF0000WEBPVP8 ")), "image/webp"), "data:image/png;base64,AAAA", "https://exemplo.com/logo.png"]) {
       const pdf = await comLogo(logo);
       expect(Math.abs(pdf.bytes.length - semLogo), logo.slice(0, 30)).toBeLessThan(200);
     }

@@ -1,3 +1,5 @@
+import { formatarCep } from "@/lib/cep";
+import { numeroArt } from "@/lib/arts/rotulo";
 import { comparaNatural } from "@/lib/utils";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import type { PmocDaOs, RtRelatorio } from "@/lib/pmoc-rt-relatorio";
@@ -44,7 +46,7 @@ export function AssinaturaRt({ rt, classeRegistro = "text-xs text-ink-muted" }: 
     <>
       <p className="text-ink-muted" data-assinatura-rt>{rt?.nome ?? "Responsável técnico"}</p>
       {rt?.registro && <p className={classeRegistro}>{rt.registro}</p>}
-      {rt?.art && <p className={classeRegistro}>ART {rt.art}</p>}
+      {rt?.art && <p className={classeRegistro}>ART {numeroArt(rt.art)}</p>}
     </>
   );
 }
@@ -54,7 +56,7 @@ export function enderecoStr(e: { endereco?: string | null; numero?: string | nul
   if (e.endereco) p.push(`${e.endereco}${e.numero ? `, ${e.numero}` : ""}`);
   if (e.bairro) p.push(e.bairro);
   if (e.cidade && e.estado) p.push(`${e.cidade}/${e.estado}`);
-  if (e.cep) p.push(`CEP ${e.cep}`);
+  if (e.cep) p.push(`CEP ${formatarCep(e.cep)}`);
   return p.join(" — ");
 }
 

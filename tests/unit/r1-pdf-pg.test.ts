@@ -265,7 +265,7 @@ describe.skipIf(!URL_PG)("rota do PDF da atividade (PostgreSQL real)", () => {
   });
 
   it("PDF gerado agora acima do limite: sai da memória em fluxo, inteiro", async () => {
-    const { fluxoDeBytes } = await import("@/lib/relatorio-atividade-pdf-server");
+    const { fluxoDeBytes } = await import("@/lib/pdf/fluxo");
     const bytes = new Uint8Array(LIMITE_REPASSAR_BYTES * 2 + 123).map((_, i) => i % 7);
     expect(mesmosBytes(new Uint8Array(await new Response(fluxoDeBytes(bytes)).arrayBuffer()), bytes)).toBe(true);
   });
