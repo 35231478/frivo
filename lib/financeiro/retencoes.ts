@@ -1,4 +1,5 @@
 import { ratearDesconto } from "@/lib/nfse/nota";
+import { round2 } from "@/lib/orcamentos/calculo";
 
 /**
  * Retenções na fonte do faturamento (medição): ISS retido + IR, PIS, COFINS, CSLL e INSS opcionais.
@@ -32,7 +33,7 @@ export function calcularRetencoes(base: number, r: Retencoes): Detalhamento {
   for (const def of RETENCOES) {
     const a = r[def.chave];
     if (a == null) continue;
-    linhas.push({ chave: def.chave, rotulo: def.rotulo, aliquota: a, valor: Math.round((b * a) / 100) / 100 });
+    linhas.push({ chave: def.chave, rotulo: def.rotulo, aliquota: a, valor: round2((b * a) / 10_000) });
   }
   const total = linhas.reduce((s, l) => s + centavos(l.valor), 0);
   return { bruto: b / 100, linhas, total: total / 100, liquido: (b - total) / 100 };

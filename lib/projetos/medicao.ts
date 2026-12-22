@@ -13,8 +13,8 @@ import { lerNumero, reais, textoNumero } from "@/lib/projetos/planilha";
 import { somarMeses } from "@/lib/projetos/recebimento";
 import { opcoesDiarioEnvio } from "@/lib/projetos/diario";
 import { assinaturaPngAceita } from "@/lib/assinatura-png";
+import { round2 as r2 } from "@/lib/orcamentos/calculo";
 
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const r4 = (n: number) => Math.round((n + Number.EPSILON) * 10000) / 10000;
 /** Folga de comparação das quantidades (4 casas) */
 const EPS = 0.00005;
