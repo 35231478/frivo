@@ -1,3 +1,4 @@
+import { valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
 import { empresasComModulo, temModulo } from "@/lib/modulos/servidor";
 import { Prisma, type StatusContaReceber } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -440,13 +441,13 @@ export async function desfazerContasDaMedicao(m: { id: string; numero: string; e
       const motivo = `Fatura ${m.numero} cancelada: ${paradoPor}`;
       await db.contaReceber.update({
         where: { id: c.id },
-        data: { medicaoId: null, status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: motivo, valor: c.contrato?.valorMensal ?? c.valor },
+        data: { medicaoId: null, status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: motivo, valor: (await valorProprioDaConta(db, c.id)) ?? c.contrato?.valorMensal ?? c.valor },
       });
       await evento(c.id, "CANCELADA", detalheCancelamento(motivo));
     } else if (c.contratoId) {
       await db.contaReceber.update({
         where: { id: c.id },
-        data: { medicaoId: null, status: "PREVISTO", valor: c.contrato?.valorMensal ?? c.valor },
+        data: { medicaoId: null, status: "PREVISTO", valor: (await valorProprioDaConta(db, c.id)) ?? c.contrato?.valorMensal ?? c.valor },
       });
     } else if (c.orcamentoId) {
       const saldo = await saldoDoOrcamento(c.orcamentoId, c.orcamento?.totalGeral ?? c.valor);
@@ -666,7 +667,8 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
         const r = await prisma.contaReceber.updateMany({
           where: { id: existente.id, status: "CANCELADO", medicaoId: null },
           data: {
-            status: "PREVISTO", valor, dataVencimento: venc, canceladaEm: null, motivoCancelamento: null, descricao: descricaoDaCobranca(contrato, ano, mes),
+            // FX-11: o valor combinado só para esta parcela volta com ela
+            status: "PREVISTO", valor: (await valorProprioDaConta(prisma, existente.id)) ?? valor, dataVencimento: venc, canceladaEm: null, motivoCancelamento: null, descricao: descricaoDaCobranca(contrato, ano, mes),
             // PR2: volta com a classificação e o pagamento de hoje do contrato. A observação digitada no financeiro fica;
             // a que o encerramento antigo escrevia (motivo) sai, e no lugar vazio entra a observação de pagamento do contrato
             ...semObservacao(camposDaCobranca(contrato, catContrato)),
