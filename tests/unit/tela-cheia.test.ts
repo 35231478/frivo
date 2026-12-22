@@ -117,11 +117,20 @@ describe("as telas do financeiro que abrem em tela cheia (como no Conta Azul)", 
     ["Editar despesa", "app/(dashboard)/financeiro/contas-pagar/[id]/editar/page.tsx"],
     ["Nova e Editar fatura", "components/medicao/medicao-form.tsx"],
     ["Editar conta financeira", "components/financeiro/conta-financeira-editar.tsx"],
+    ["Novo pedido de compra avulso", "app/(dashboard)/compras/pedidos/novo/page.tsx"],
   ])("%s", (_, arquivo) => {
     const s = ler(arquivo);
     expect(s).toMatch(/<TelaCheia\b/);
     // O cabeçalho de página (seta de voltar + título) saiu: o título é o da barra
     expect(s).not.toMatch(/<PageHeader\b/);
+  });
+
+  it("o detalhe da receita e da despesa: a mesma casca (barra de 64px, bordas de 1606px, sem fundo escuro nem margem)", () => {
+    const s = ler("components/financeiro/detalhe/painel-detalhe.tsx");
+    expect(s).toContain("sm:h-16");
+    expect(s).toContain("calc((100%_-_1606px)/2)");
+    expect(s).not.toContain("md:inset-4");
+    expect(s).not.toContain("bg-ink/40");
   });
 
   it("o formulário de lançamento põe o rodapé no da tela cheia e, fora dela, mantém o de antes", () => {

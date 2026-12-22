@@ -48,20 +48,16 @@ export function escFechaTelaCheia(raiz: HTMLElement | null, doc: Pick<Document, 
   return outras.length === 0;
 }
 
-const CONTROLE = "input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([readonly]), select, textarea, button[aria-haspopup], [role=combobox]";
+const CONTROLE = "input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([readonly]), select, textarea, button[aria-haspopup=listbox], [role=combobox]";
 const HABILITADO = ":not([disabled])";
 
 /**
- * O 1º campo da tela: o controle do 1º campo do formulário (FormField, `data-form-campo`), seja caixa de texto, lista ou
- * seletor (o Fornecedor é um botão que abre a lista). Sem FormField, o 1º controle de digitar. `comDesabilitado`: o
- * 1º mesmo que ainda esteja desabilitado (o seletor carregando).
+ * O 1º campo da tela, na ordem em que aparece: caixa de texto, lista ou seletor (o Fornecedor é um botão que abre a
+ * lista; o Produto do pedido, também). Chaves, botões e menus não contam. `comDesabilitado`: o 1º mesmo que ainda esteja
+ * desabilitado (o seletor carregando).
  */
 export function primeiroCampo(corpo: HTMLElement, { comDesabilitado = false }: { comDesabilitado?: boolean } = {}): HTMLElement | null {
   const sel = CONTROLE.split(", ").map((c) => (comDesabilitado ? c : c + HABILITADO)).join(", ");
-  for (const campo of corpo.querySelectorAll<HTMLElement>("[data-form-campo]")) {
-    const c = campo.querySelector<HTMLElement>(sel);
-    if (c) return c;
-  }
   return corpo.querySelector<HTMLElement>(sel);
 }
 
