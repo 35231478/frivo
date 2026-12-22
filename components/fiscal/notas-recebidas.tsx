@@ -7,7 +7,7 @@ import { AlertTriangle, Download, FileBadge, Loader2, Power, RefreshCw } from "l
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
-import { BuscaUrl, ConteudoUrl, FiltroSelectUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
+import { BuscaSimplesUrl, ConteudoUrl, FiltroSelectUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import type { ColunaPro } from "@/components/listagem/tabela-pro";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
@@ -56,7 +56,7 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar }: { total: number; 
     <>
       <CabecalhoLista
         titulo="Notas recebidas" ajuda={ajuda} total={total} carregando={pendente}
-        busca={<BuscaUrl lista="notas-recebidas" placeholder="Pesquisar notas" rotulo="Pesquisar fornecedor, CNPJ ou número" />}
+        busca={<BuscaSimplesUrl placeholder="Pesquisar notas" rotulo="Pesquisar fornecedor, CNPJ ou número" />}
         filtros={<BotaoFiltros tela="notas-recebidas" filtros={filtros} navegar={navegar} />}
         novo={podeAtualizar ? (
           <button type="button" onClick={atualizar} disabled={atualizando} className="btn-primary shrink-0 h-9 py-0" data-atualizar-recebidas>

@@ -215,7 +215,7 @@ function GerarOs({ projeto, opcoes, onFechar }: { projeto: ProjetoTela; opcoes: 
                     </span>
                   </label>
                   {l.incluir && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2" data-gerar-colunas>
                       <Select value={l.frequenciaOs} onChange={(ev) => mudar(l.id, { frequenciaOs: ev.target.value as Frequencia })} aria-label={`Frequência das OS de ${e.nome}`} data-gerar-frequencia>
                         {FREQUENCIAS.map((f) => <option key={f} value={f}>{LABEL_FREQUENCIA[f]}</option>)}
                       </Select>
