@@ -107,7 +107,7 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
   );
 
   return (
-    <div className="space-y-5 max-w-6xl" data-pagina-configuracoes>
+    <div className="space-y-5" data-pagina-configuracoes>
       <h1 className="page-title">Configurações</h1>
 
       {secaoNegada && (

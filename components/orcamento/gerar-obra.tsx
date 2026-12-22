@@ -42,7 +42,7 @@ export function GerarObra({ obra, inicial, usuarios, podeCriar, podeVer }: {
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <p className="text-sm text-ink flex items-center gap-1">
-          Orçamento aprovado, ainda sem obra.
+          Sem obra.
           <Dica texto={AJUDA} rotulo="Gerar obra" lado="direita" />
         </p>
         <Button type="button" variant="secondary" onClick={() => setAberto(true)} className="w-full sm:w-auto sm:ml-auto" data-gerar-obra>

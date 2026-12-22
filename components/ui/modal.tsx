@@ -92,7 +92,7 @@ export function Modal({ aberto, onFechar, titulo, children, tamanho = "md", folh
       <div ref={painelRef} data-painel-modal tabIndex={-1} className={cn(
         "relative bg-white border border-surface-border shadow-elevated w-full overflow-y-auto scroll-pt-20 focus:outline-none",
         folha ? "rounded-t-2xl sm:rounded-card max-h-[85vh] sm:max-h-[90vh] pb-[env(safe-area-inset-bottom)]" : "rounded-card max-h-[90vh]",
-        { sm: "max-w-md", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl", "2xl": "max-w-6xl" }[tamanho],
+        { sm: "max-w-md", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl", "2xl": "max-w-6xl" }[tamanho], // largura-propria: diálogo: o tamanho da janela (lib/layout/largura-conteudo.ts)
       )}>
         {/* z-10: o cabeçalho fixo fica ACIMA do conteúdo que rola (miniatura, seletor e outros elementos
             posicionados passavam por cima do título) */}

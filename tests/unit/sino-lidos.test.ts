@@ -95,6 +95,8 @@ describe("os avisos do número", () => {
       orcamentosAFazer: "orcamentosAFazer", orcamentosAFazerVencidos: "orcamentosAFazerVencidos",
       despesasCampo: "despesasCampo",
       contasPagarHoje: null, contasReceberHoje: null, estoqueNegativoCampo: "estoqueNegativoCampo",
+      // Lacunas do Conta Azul: as vencidas ficam fora do número, como as do dia
+      contasPagarVencidas: null, contasReceberVencidas: null,
       // PC-1: o painel conta todas as OS que esperam o pedido (fora do número); o sino conta só as atrasadas (pedidosAtrasados)
       pedidosCliente: null,
       // PC-2: os pedidos do portal para conferir entram no número (o lido volta a contar quando chega outro)
@@ -119,6 +121,8 @@ describe("os avisos do número", () => {
       avisosChegada: null,
       // Boletos A5: o certificado do banco fica no painel, fora do número
       certificadoBancoVencido: null, certificadoBancoVencendo: null,
+      // O certificado digital A1 (o da nota fiscal) fica no painel, fora do número
+      certificadoDigitalVencido: null, certificadoDigitalVencendo: null,
       // Anotação do Edione: o cadastro de equipamento a conferir fica no painel, fora do número
       cadastrosAConferir: null,
       // Retorno programado: a manutenção a confirmar fica no painel, fora do número

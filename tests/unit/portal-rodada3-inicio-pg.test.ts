@@ -206,6 +206,20 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     expect(bl).not.toMatch(/R\$/);
   });
 
+  it("caçada do portal P-4: 'Fatura em aberto' só para quem abre as Faturas (Ver financeiro + Ver boletos)", async () => {
+    await prisma.contaReceber.create({ data: {
+      id: "crP4", empresaId: "e1", clienteId: "c1", numero: "CR-P4", descricao: "Mensalidade (fictícia)", valor: 300,
+      status: "A_RECEBER", dataVencimento: daqui(5), dataCompetencia: daqui(5),
+    } });
+    const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
+    entrar();
+    expect(bloco(renderToStaticMarkup(await Inicio({})), "data-aguardando-voce")).toContain("Fatura em aberto");
+    // só "Ver boletos": o cartão levava a /portal/financeiro, que responde "Sem acesso"
+    entrar({ ...TUDO, verFinanceiro: false });
+    expect(renderToStaticMarkup(await Inicio({}))).not.toContain("Fatura em aberto");
+    await prisma.contaReceber.delete({ where: { id: "crP4" } });
+  });
+
   it("sem nada pendente, o bloco não aparece", async () => {
     await prisma.orcamento.updateMany({ where: { empresaId: "e1" }, data: { status: "APROVADO" } });
     await prisma.osAceite.update({ where: { ordemServicoId: "osConc" }, data: { situacao: "CONFIRMADO" } });

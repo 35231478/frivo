@@ -140,7 +140,8 @@ describe("A22: o checklist", () => {
     await esperarAte(() => chip("i2", "ATENCAO").getAttribute("aria-pressed") === "false", "Atenção desmarcada");
     expect($("[data-modal-atencao]")).toBeNull();
     const respostas = (await fila()).filter((o) => o.tipo === "resposta").map((o: any) => [o.itemId, o.dados]);
-    expect(respostas).toEqual([["i1", { status: "OK" }], ["i1", { status: null }], ["i1", { status: "NAO_SE_APLICA" }], ["i1", { status: null }], ["i2", { status: null }]]);
+    // o desmarcar diz o que desmarca (varredura do app, 22/12: não apaga o que outro técnico marcou depois)
+    expect(respostas).toEqual([["i1", { status: "OK" }], ["i1", { status: null, de: "OK" }], ["i1", { status: "NAO_SE_APLICA" }], ["i1", { status: null, de: "NAO_SE_APLICA" }], ["i2", { status: null, de: "ATENCAO" }]]);
   });
 
   it("medição: apagar o número limpa o valor (volta a faltar)", async () => {

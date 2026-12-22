@@ -17,6 +17,7 @@ import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { ACEITA_CERTIFICADO, ehArquivoCertificado, LABEL_AMBIENTE, LABEL_REGIME, REGIMES, REGIMES_ESPECIAIS, type Ambiente, type StatusEmitente } from "@/lib/nfse/regras";
 import type { EmitenteTela } from "@/lib/nfse/emitente-server";
 import { AvisoPlugNotas } from "@/components/fiscal/aviso-plugnotas";
+import { PassoAPassoCidade } from "@/components/fiscal/passo-a-passo-cidade";
 import { ANCORA_IBSCBS, ATIVIDADES_SN, LABEL_ATIVIDADE_SN, pedeDadosIbsCbs, pendenciasIbsCbs, type AtividadeSn } from "@/lib/nfse/ibscbs";
 
 const AJUDA_CERTIFICADO = "Arquivo do certificado digital A1, com extensão .pfx ou .p12.";
@@ -138,7 +139,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
   return (
     <div className="space-y-6">
       {/* Situação do emitente */}
-      <div className="rounded-card border border-surface-border bg-surface-alt/40 p-4 space-y-3" data-situacao-emitente>
+      <div id="emitente-nfse" className="rounded-card border border-surface-border bg-surface-alt/40 p-4 space-y-3 scroll-mt-4" data-situacao-emitente>
         <div className="flex flex-wrap items-center gap-2">
           <StatusPill tom={TOM_STATUS[e.status]} data-status-emitente={e.status}>{e.statusLabel}</StatusPill>
           <StatusPill tom={e.dados.ambiente === "PRODUCAO" ? "atrasado" : "atencao"} data-ambiente={e.dados.ambiente}>
@@ -191,7 +192,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
         )}
       </div>
 
-      <AvisoPlugNotas webhook={e.webhook} onAtualizar={(webhook) => setE((s) => ({ ...s, webhook }))} />
+      <div id="aviso-emissor" className="scroll-mt-4"><AvisoPlugNotas webhook={e.webhook} onAtualizar={(webhook) => setE((s) => ({ ...s, webhook }))} /></div>
 
       <FormSection title="Tributação" icon={<ShieldCheck className="w-4 h-4" />}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -274,6 +275,8 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
         <Button variant="ghost" size="sm" onClick={buscarMunicipio} disabled={!!ocupado} loading={ocupado === "municipio"} data-buscar-municipio>
           <MapPin className="w-4 h-4" /> Pesquisar pelo endereço da empresa
         </Button>
+        {/* 22/12: o que a prefeitura pede, conferido com o que está GUARDADO (refaz depois de salvar) */}
+        <PassoAPassoCidade codigo={e.dados.codigoMunicipio} nomeInicial={e.dados.municipioNome ? `${e.dados.municipioNome}${e.dados.municipioUf ? `/${e.dados.municipioUf}` : ""}` : null} versao={[e.status, e.emitente?.sincronizadoEm, e.prefeitura?.atualizadaEm, e.certificado?.validoAte, e.dados.inscricaoMunicipal, e.dados.ambiente].join("|")} />
       </FormSection>
 
       <FormSection title="Ambiente" icon={<FlaskConical className="w-4 h-4" />} dica="Homologação é o ambiente de testes do emissor de NFS-e: cadastro e notas sem valor fiscal. Passe para produção depois de validar a emissão. Produção emite notas válidas perante a prefeitura.">
@@ -296,7 +299,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
       </FormSection>
 
       <FormSection title="Autenticação na prefeitura" icon={<Landmark className="w-4 h-4" />}
-        dica="Login e senha da empresa no portal de NFS-e da prefeitura. Alguns municípios exigem apenas a senha.">
+        dica="Usuário e senha da empresa no portal de NFS-e da prefeitura. Alguns municípios exigem apenas a senha.">
         {e.prefeitura && (
           <div data-prefeitura-guardada className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-xs",
             e.prefeitura.ilegivel ? "border-atencao/30 bg-atencao-claro text-atencao-texto" : "border-surface-border bg-surface-alt/60 text-ink-muted")}>
@@ -313,7 +316,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
           </div>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <FormField label="Login">
+          <FormField label="Usuário">
             <Input value={prefLogin} onChange={(ev) => { setPrefLogin(ev.target.value); setMsg(null); }} name="prefeituraLogin" autoComplete="off" maxLength={120}
               placeholder={e.prefeitura?.temLogin ? "Armazenado. Digite para alterar" : "Opcional"} />
           </FormField>
@@ -327,6 +330,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
           Enviada por conexão segura e guardada criptografada. Não aparece de novo.</p>
       </FormSection>
 
+      <div id="certificado-a1" className="scroll-mt-4" />
       <FormSection title="Certificado digital A1" icon={<FileKey2 className="w-4 h-4" />}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FormField label={c ? "Enviar novo certificado (opcional)" : "Arquivo do certificado (.pfx ou .p12)"} required={!c} dica={AJUDA_CERTIFICADO}>

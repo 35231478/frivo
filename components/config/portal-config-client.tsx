@@ -11,6 +11,7 @@ import { toast } from "@/components/ui/avisos";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { Check, Upload, X } from "lucide-react";
 import { TOLERANCIA_MAXIMA_DIAS } from "@/lib/portal/conformidade";
+import { erroDoArquivoDeLogo } from "@/lib/portal/logo";
 
 /**
  * Configurações › Portal do cliente. Só quem tem Configurações › gerenciar grava (o servidor recusa de qualquer
@@ -42,6 +43,9 @@ export function PortalConfigClient() {
 
   async function carregarLogo(file: File | undefined) {
     if (!file) return;
+    const erroArquivo = erroDoArquivoDeLogo(file);
+    if (erroArquivo) { setErro(erroArquivo); return; }
+    setErro(null);
     const dataUrl = await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.readAsDataURL(file); });
     setLogo(dataUrl);
   }
@@ -79,12 +83,12 @@ export function PortalConfigClient() {
               <div className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={logo} alt="Logo" className="h-10 w-auto max-w-[120px] object-contain rounded border border-surface-border" />
-                <button type="button" onClick={() => setLogo(null)} className="absolute -top-1.5 -right-1.5 bg-atrasado text-white rounded-full p-0.5"><X className="w-3 h-3" /></button>
+                <button type="button" onClick={() => setLogo(null)} aria-label="Remover logo" className="absolute -top-1.5 -right-1.5 bg-atrasado text-white rounded-full p-0.5"><X className="w-3 h-3" /></button>
               </div>
             )}
             <label className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:text-primary-700 cursor-pointer">
               <Upload className="w-4 h-4" /> {logo ? "Trocar" : "Enviar logo"}
-              <input type="file" accept="image/*" className="hidden" onChange={(e) => carregarLogo(e.target.files?.[0])} />
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => carregarLogo(e.target.files?.[0])} />
             </label>
           </div>
         </FormField>

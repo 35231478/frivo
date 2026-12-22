@@ -68,7 +68,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
   const vinculos = lancada ? await vinculosDaNota(u.empresaId, nota.id) : [];
 
   return (
-    <div className="space-y-5 max-w-5xl">
+    <div className="space-y-5">
       {doFinanceiro
         ? <Link href="/financeiro/contas-pagar" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar="contas-pagar"><ArrowLeft className="w-4 h-4" /> Contas a pagar</Link>
         : <Link href="/estoque/notas" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Notas de compra</Link>}

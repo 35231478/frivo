@@ -3,6 +3,7 @@ import { motivoEdicaoConciliada } from "@/lib/financeiro/lancamento-conciliado";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
+import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { ehRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
@@ -76,6 +77,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return erroDeValidacao(parsed.error);
   }
   const d = parsed.data;
+  // D-14: a baixa não tem data futura (como no Informar recebimento)
+  if (d.status === "RECEBIDO" && baixaFutura(d.dataRecebimento)) return erroNoCampo("dataRecebimento", msgBaixaFutura("Data do recebimento"));
   // Conciliada com o extrato do banco: só a descrição (e os anexos, pela rota deles), como no Conta Azul
   const travadaConciliada = motivoEdicaoConciliada(await contaConciliada(empresaId, "receber", id), d);
   if (travadaConciliada) return NextResponse.json({ erro: travadaConciliada }, { status: 409 });

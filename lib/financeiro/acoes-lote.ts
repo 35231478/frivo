@@ -22,8 +22,9 @@ import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { CONTA_OBRIGATORIA, SEM_CONTA_NO_LOTE } from "@/lib/financeiro/conta-obrigatoria";
 import { motivoNaoEstornar, motivoTextoInvalido, temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
-import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
+import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 
 /** Todas as ações, na ordem dos menus (a do Conta Azul). "agendar" e "desagendar" só existem no pagar */
 export const ACOES_LOTE = ["cobranca", "boletos", "baixar", "emAberto", "agendar", "desagendar", "vencimento", "valor", "conta", "cancelar"] as const;
@@ -235,13 +236,8 @@ export function motivoNaoMudarVencimentoPagar(c: ContaPagarLote, params?: Params
   if (params?.modo === "dias" && campo !== "previsao" && !c.dataVencimento) return "Sem vencimento: escolha uma data única.";
   return null;
 }
-/** Em lote, conta com pagamento lançado fica de fora (uma a uma, pela tela da conta, dá para cancelar olhando o histórico). */
-export function motivoNaoCancelarPagar(c: ContaPagarLote): string | null {
-  if (c.status === "CANCELADO") return "Esta conta já está cancelada.";
-  if (c.status === "PAGO_TOTAL") return "Conta paga não pode ser cancelada.";
-  if (Number(c.valorPago) > 0) return "Já tem pagamento lançado: cancele pela tela da conta, conferindo o histórico.";
-  return null;
-}
+/** A mesma regra da linha: paga, no todo ou em parte, não cancela (estorna antes) */
+export const motivoNaoCancelarPagar = (c: ContaPagarLote): string | null => motivoNaoCancelarContaPagar(c);
 /** Definir como em aberto: o "Estornar pagamento" da linha, para cada pagamento que vale */
 export function motivoNaoDefinirEmAbertoPagar(c: ContaPagarLote): string | null {
   if (c.status === "CANCELADO") return "Conta cancelada.";
@@ -354,6 +350,8 @@ export function motivoPedidoInvalido(acao: AcaoLote, dados: {
   if (acao === "baixar") {
     if (!dados.data || !dia.test(dados.data)) return "Informe a data.";
     if (Number.isNaN(new Date(`${dados.data}T00:00:00Z`).getTime())) return "Data inválida.";
+    // D-14: a baixa não tem data futura (a mesma regra do Informar recebimento ou pagamento)
+    if (baixaFutura(dados.data)) return msgBaixaFutura(tipo === "pagar" ? "Data do pagamento" : "Data do recebimento");
   }
   if (acao === "vencimento") {
     const v = dados.vencimento;

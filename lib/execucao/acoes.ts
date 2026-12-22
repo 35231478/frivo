@@ -21,6 +21,7 @@ import { marcarComparecimento } from "@/lib/atendimento/prazo-server";
 import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { decodificarDataUrl, validarDataUrl } from "@/lib/anexos-server";
+import { MAX_DOCUMENTO_PERGUNTA, MAX_IMAGENS_PERGUNTA, imagensDaResposta, normalizarResposta } from "@/lib/formularios/perguntas";
 import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
 import { guardarFotoAtendimento } from "@/lib/arquivos/foto-atendimento";
 import { carregarExecucao } from "@/lib/execucao/dados";
@@ -75,6 +76,11 @@ export const respostaSchema = z.object({
   observacao: z.string().max(2000, "Observação com no máximo 2.000 caracteres.").nullable().optional(),
   valor: z.number({ invalid_type_error: "Informe um número." }).finite("Informe um número.").nullable().optional(),
   unidade: z.string().trim().max(20, "Unidade com no máximo 20 caracteres.").nullable().optional(),
+  /**
+   * Varredura do app (22/12): o desmarcar (status null) diz o que desmarca. Com dois técnicos no mesmo equipamento,
+   * o toque de quem via a resposta antiga não apaga a que o outro marcou depois.
+   */
+  de: z.enum(["OK", "ATENCAO", "NAO_SE_APLICA"]).optional(),
 }).strict().refine((d) => d.status !== undefined || d.observacao !== undefined || d.valor !== undefined || d.unidade !== undefined, "Nada para gravar.");
 export type RespostaEntrada = z.infer<typeof respostaSchema>;
 
@@ -116,8 +122,17 @@ export async function responderItem(ctx: ContextoExecucao, itemId: string, d: Re
   const observacao = d.observacao === undefined ? undefined : (d.observacao ?? "").trim() || null;
   const atual = await prisma.checklistResposta.findUnique({
     where: { atividadeId_equipamentoId_itemId: { atividadeId, equipamentoId, itemId } },
-    select: { unidade: true, valor: true },
+    select: { unidade: true, valor: true, status: true },
   });
+  // Desmarcar o que já não está lá (outro técnico mudou a resposta depois): não apaga a resposta dele
+  if (status === null && d.de && atual && atual.status !== d.de) status = undefined;
+  if (status === undefined && observacao === undefined && valor === undefined && unidade === undefined && d.de) {
+    const r = await prisma.checklistResposta.findUnique({
+      where: { atividadeId_equipamentoId_itemId: { atividadeId, equipamentoId, itemId } },
+      select: { itemId: true, status: true, observacao: true, valor: true, unidade: true, foraDaFaixa: true },
+    });
+    return ok({ ...r!, valor: r!.valor === null ? null : r!.valor.toNumber(), feito: vinculo.feito });
+  }
   // Mediu sem dizer a unidade: fica a que já estava, senão a padrão do item
   if (medicao && valor !== undefined && valor !== null && unidade === undefined) unidade = atual?.unidade ?? item.unidade ?? null;
   // A faixa do momento, na unidade da resposta (o relatório continua fiel se a faixa mudar depois)
@@ -239,7 +254,7 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
   const vinculo = ctx.vinculo!;
   const atividadeId = ctx.atividade.id;
   const equipamentoId = vinculo.equipamento.id;
-  const { formularioId, campoId, resposta } = d;
+  const { formularioId, campoId } = d;
   // O formulário precisa ser o deste tipo de equipamento neste tipo de OS (ou já ter resposta aqui)
   const mapeado = ctx.atividade.tipoOsId && vinculo.equipamento.tipoEquipamentoId
     ? await prisma.formTypeMapping.findFirst({
@@ -252,7 +267,28 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
   if (!campo || (!mapeado && !ja) || (!campo.ativo && !ja)) return erro(400, "Este campo não é do formulário deste equipamento.");
 
   let arquivoUrl = d.arquivoUrl;
-  if (arquivoUrl && campo.tipo === "FOTO") {
+  let resposta = d.resposta;
+  // Tipos novos (modelo único): texto conferido e formatado; imagens e documento conferidos como arquivo
+  if (resposta && ["TELEFONE", "EMAIL", "HORA", "MOEDA"].includes(campo.tipo)) {
+    const n = normalizarResposta(campo.tipo, resposta);
+    if (!n.ok) return erro(400, n.erro);
+    resposta = n.valor;
+  }
+  if (arquivoUrl && campo.tipo === "MULTIPLAS_IMAGENS") {
+    const imagens = imagensDaResposta(arquivoUrl);
+    if (!arquivoUrl.trim().startsWith("[") || !imagens.length || imagens.length > MAX_IMAGENS_PERGUNTA) return erro(400, `Envie de 1 a ${MAX_IMAGENS_PERGUNTA} imagens.`);
+    const conferidas: string[] = [];
+    for (const img of imagens) {
+      const v = validarDataUrl(img, "foto.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_FOTO, mensagemTipo: MSG_FOTO });
+      if (!v.ok) return erro(400, v.erro);
+      conferidas.push(v.arquivo.conteudo);
+    }
+    arquivoUrl = JSON.stringify(conferidas);
+  } else if (arquivoUrl && campo.tipo === "DOCUMENTO") {
+    const v = validarDataUrl(arquivoUrl, resposta || "documento.pdf", { tipos: ["application/pdf", ...TIPOS_IMAGEM], tamanhoMax: MAX_DOCUMENTO_PERGUNTA, mensagemTipo: "Envie um PDF ou uma imagem." });
+    if (!v.ok) return erro(400, v.erro);
+    arquivoUrl = v.arquivo.conteudo;
+  } else if (arquivoUrl && campo.tipo === "FOTO") {
     const v = validarDataUrl(arquivoUrl, "foto.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_FOTO, mensagemTipo: MSG_FOTO });
     if (!v.ok) return erro(400, v.erro);
     arquivoUrl = v.arquivo.conteudo;

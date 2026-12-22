@@ -62,6 +62,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const podeCriar: Partial<Record<ItemNovo, boolean>> = {
     os: podeVer("ordens", "criar"),
     orcamento: temModulo("orcamentos") && podeVer("orcamentos", "criar"),
+    cliente: podeVer("clientes", "criar"),
+    contrato: temModulo("contratos") && podeVer("contratos", "criar"),
   };
   const itensNovo = NOVO_DO_PAINEL.operacional.filter((k) => podeCriar[k]);
   // A triagem é de quem edita a OS (a mesma regra da caixa de solicitações da Agenda)
@@ -83,7 +85,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6" data-visao-geral data-painel="operacional">
+    <div className="space-y-6" data-visao-geral data-painel="operacional">
       {/* As faixas finas do topo: o convite dos avisos (some depois de ativar) e a implantação até 100% */}
       <div className="space-y-2 empty:hidden">
         <ConviteNotificacoes />

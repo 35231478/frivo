@@ -4,7 +4,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
-import { conferirBloqueio, limparTentativas, registrarTentativa } from "@/lib/acesso/limite";
+import { apagarTentativas, conferirBloqueio, limparTentativas, registrarTentativa } from "@/lib/acesso/limite";
 import {
   confirmarAtivacao, desativarDoisFatores, estadoDoisFatores, iniciarAtivacao, novosCodigosRecuperacao,
 } from "@/lib/acesso/dois-fatores";
@@ -45,18 +45,23 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
   const corpo = parsed.data;
 
+  // Conta a tentativa ANTES de conferir a senha ou o código, e só então olha o limite: N pedidos em paralelo não
+  // passam todos pela conferência antes de qualquer um contar (o limite de 5 valia só em série). Deu certo, ou o pedido
+  // nem chegou a conferir nada: a marca desta requisição sai.
   const alvos = { usuarioId };
-  const bloqueio = await conferirBloqueio("DOIS_FATORES", alvos);
+  const registros = await registrarTentativa("DOIS_FATORES", alvos);
+  const bloqueio = await conferirBloqueio("DOIS_FATORES", alvos, new Date(), { contandoEsta: true });
   if (bloqueio.bloqueado) {
+    await apagarTentativas(registros);
     return NextResponse.json({ erro: `Muitas tentativas erradas. Aguarde ${bloqueio.minutos} min e tente de novo.` }, { status: 429 });
   }
 
   if (corpo.acao === "confirmar") {
     const r = await confirmarAtivacao(usuarioId, corpo.codigo);
     if (!r.ok && r.motivo === "codigo-invalido") {
-      await registrarTentativa("DOIS_FATORES", alvos);
       return erroNoCampo("codigo", "Código inválido. Confira o horário do celular e digite o código que aparece agora.");
     }
+    await apagarTentativas(registros);
     if (!r.ok) return NextResponse.json({ erro: "Comece a ativação de novo: o QR code mudou ou a verificação já está ligada." }, { status: 409 });
     await limparTentativas("DOIS_FATORES", alvos);
     const res = NextResponse.json({ ok: true, codigos: r.codigos, estado: await estadoDoisFatores(usuarioId) });
@@ -67,11 +72,12 @@ export async function POST(req: NextRequest) {
 
   // As outras ações pedem a senha
   const usuario = await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { senha: true, email: true } });
-  if (!usuario) return NextResponse.json({ erro: "Usuário não encontrado" }, { status: 404 });
-  if (!(await bcrypt.compare(corpo.senha, usuario.senha))) {
-    await registrarTentativa("DOIS_FATORES", alvos);
-    return erroNoCampo("senha", "Senha incorreta.");
+  if (!usuario) {
+    await apagarTentativas(registros);
+    return NextResponse.json({ erro: "Usuário não encontrado" }, { status: 404 });
   }
+  if (!(await bcrypt.compare(corpo.senha, usuario.senha))) return erroNoCampo("senha", "Senha incorreta.");
+  await apagarTentativas(registros);
   await limparTentativas("DOIS_FATORES", alvos);
 
   if (corpo.acao === "iniciar") {

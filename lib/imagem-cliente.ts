@@ -139,8 +139,8 @@ export async function aplicarMarcaDagua(dataUrl: string, linhas: string[], quali
   const texto = linhas.map((l) => l.trim()).filter(Boolean);
   if (!texto.length) return dataUrl;
   try {
-    const blob = await (await fetch(dataUrl)).blob();
-    const fonte = await carregar(blob);
+    // Sem fetch: a CSP do site (connect-src sem data:, 18/12) recusa o fetch de data URL e a foto saía sem a marca
+    const fonte = await carregar(dataUrlParaArquivo(dataUrl, "foto.jpg"));
     const w = "naturalWidth" in fonte ? fonte.naturalWidth : fonte.width;
     const h = "naturalHeight" in fonte ? fonte.naturalHeight : fonte.height;
     const canvas = document.createElement("canvas");

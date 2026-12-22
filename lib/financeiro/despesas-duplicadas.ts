@@ -77,7 +77,7 @@ export function montarGrupos(contas: ContaDuplicidade[]): GrupoDuplicidade[] {
 }
 
 export const MSG_DUPLICADAS = {
-  vazio: "Nenhuma despesa parecida com outra. Quando duas contas do mesmo fornecedor tiverem o mesmo valor e o mesmo vencimento, elas aparecem aqui.",
+  vazio: "Nenhuma conta duplicada.",
   conferidas: "Marcadas como não duplicadas.",
   falhou: "Não foi possível marcar agora. Tente de novo.",
   explicacao: "Contas do mesmo fornecedor, com o mesmo valor e o mesmo vencimento, e pelo menos uma ainda em aberto. Confira antes de pagar.",

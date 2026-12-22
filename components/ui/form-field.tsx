@@ -29,6 +29,11 @@ interface FormFieldProps {
   dica?: ReactNode;
   /** Rótulo só para leitor de tela (célula de tabela editável) */
   rotuloOculto?: boolean;
+  /**
+   * Campo curto (data, hora, CEP, UF, número, ano): no formulário largo fica com a largura dele, sem esticar
+   * (app/globals.css, `[data-campo-curto]`). Sem a prop, vem do formato e do rótulo (`ehCampoCurto`).
+   */
+  curto?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -60,7 +65,16 @@ function comIdNoPrimeiroCampo(no: ReactNode, id: string, achou = { v: false }, p
   });
 }
 
-export function FormField({ label, error, name, formato, valor, required, hint, dica, rotuloOculto, className, children }: FormFieldProps) {
+/** Os rótulos de campo curto (o conteúdo cabe em poucos caracteres), além das datas e horas */
+const ROTULOS_CURTOS = new Set(["CEP", "UF", "Estado", "Número", "Nº", "Ano", "Ano de fabricação", "Ano modelo"]);
+
+/** O campo é curto? Data, hora e CEP pelo formato; data pelo rótulo ("Data de…", "Prazo…"); o resto pela lista */
+export function ehCampoCurto(label: string, formato?: string): boolean {
+  if (formato === "data" || formato === "hora" || formato === "cep") return true;
+  return ROTULOS_CURTOS.has(label) || /^(Data|Prazo)\b/.test(label);
+}
+
+export function FormField({ label, error, name, formato, valor, required, hint, dica, rotuloOculto, curto, className, children }: FormFieldProps) {
   // UX-8 (G2): label ASSOCIADO ao campo (a11y + clique no rótulo foca o campo + automação).
   // Quando o filho é um elemento único sem id, ele ganha o id gerado; composto, o primeiro controle de dentro.
   const idGerado = useId();
@@ -181,7 +195,7 @@ export function FormField({ label, error, name, formato, valor, required, hint, 
   return (
     <div
       ref={caixaRef} className={cn("flex flex-col gap-1.5", className)}
-      data-campo-nome={name} data-campo-com-erro={erro ? "" : undefined}
+      data-form-campo data-campo-curto={(curto ?? ehCampoCurto(label, formato)) ? "" : undefined} data-campo-nome={name} data-campo-com-erro={erro ? "" : undefined}
       onBlur={formato ? aoSair : undefined} onInput={aoDigitar} onChange={aoDigitar}
     >
       {/* Com dica, o ⓘ fica ao lado do rótulo e FORA do <label> (não entra no nome do campo nem o foca) */}
@@ -198,9 +212,16 @@ export function FormField({ label, error, name, formato, valor, required, hint, 
 /** Para um controle feito à mão fora dos componentes de components/ui: as mesmas props de erro do contexto */
 export { juntarIds };
 
+/**
+ * Seção e grade de formulário (22/12, largura do conteúdo igual à do Conta Azul): alargar não é esticar campo. Quando a
+ * seção passa de 60rem (o formulário numa página de 1606px), as linhas de campos ocupam 75% do cartão numa grade de 12
+ * colunas, como no CA: campos lado a lado, texto longo (textarea) na linha toda e campo curto (`data-campo-curto`) com 3
+ * das 12 colunas. Em gaveta, modal e celular a seção é estreita e nada muda (o CSS está em app/globals.css,
+ * `[data-form-secao]`).
+ */
 export function FormSection({ title, icon, dica, children }: { title: string; icon?: ReactNode; dica?: ReactNode; children: ReactNode }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-form-secao>
       <h3 className="flex items-center gap-2 text-xs font-semibold text-ink-muted uppercase tracking-wider pb-2 border-b border-surface-border">
         {icon && <span className="text-acento">{icon}</span>}
         {title}
@@ -213,7 +234,7 @@ export function FormSection({ title, icon, dica, children }: { title: string; ic
 
 export function FormGrid({ cols = 2, children }: { cols?: 2 | 3; children: ReactNode }) {
   return (
-    <div className={cn("grid gap-4", cols === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2")}>
+    <div className={cn("grid gap-4", cols === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2")} data-form-grade={cols}>
       {children}
     </div>
   );

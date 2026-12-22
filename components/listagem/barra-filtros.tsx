@@ -154,7 +154,9 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
                 <ChevronDown className={cn("w-4 h-4 transition-transform", menu && "rotate-180")} aria-hidden />
               </button>
               {menu && (
-                <ul role="menu" aria-label="Mais filtros" className="absolute z-40 left-0 sm:left-auto sm:right-0 mt-1 w-64 max-h-[70vh] overflow-y-auto bg-white border border-surface-border rounded-lg shadow-elevated py-1" data-menu-filtros>
+                // No celular a lista abre presa embaixo, logo acima da barra de baixo (Início, OS...): solta abaixo do botão ela
+                // passava da tela e os últimos filtros ("Mostrar cancelados") ficavam sob a barra. Do sm para cima, igual.
+                <ul role="menu" aria-label="Mais filtros" className="absolute z-40 left-0 sm:left-auto sm:right-0 mt-1 w-64 max-h-[70vh] overflow-y-auto bg-white border border-surface-border rounded-lg shadow-elevated py-1 max-sm:fixed max-sm:inset-x-3 max-sm:w-auto max-sm:mt-0 max-sm:bottom-[calc(4.5rem+var(--area-segura-baixo))] max-sm:max-h-[55dvh]" data-menu-filtros>
                   {filtros.map((f) => {
                     const v = visiveis.includes(f);
                     return (
