@@ -5,6 +5,7 @@ import { aprovarMedicao } from "@/lib/faturamento/aprovar-medicao-server";
 import { ErroCobrancaMedicao } from "@/lib/financeiro-server";
 import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
 import { medicaoVencidaNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
+import { recusaPeloPortal } from "@/lib/portal/aprovar-pelo-portal-server";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -16,6 +17,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     include: { cliente: true },
   });
   if (!medicao) return NextResponse.json({ erro: "Medição não encontrada" }, { status: 404 });
+  // Caçada do portal P4-1: aberto pelo portal, vale a permissão "Aprovar faturas" do contato
+  const semPermissao = await recusaPeloPortal(medicao.empresaId, medicao.clienteId);
+  if (semPermissao) return semPermissao;
   if (await medicaoVencidaNoLink(medicao)) return respostaLinkVencido();
   if (medicao.status !== "AGUARDANDO_APROVACAO") {
     return NextResponse.json({ erro: "Esta medição não está disponível para aprovação" }, { status: 400 });
