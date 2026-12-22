@@ -216,6 +216,12 @@ describe("Venda avulsa e venda recorrente direto do formulário", () => {
     expect($("[data-tipo-venda]")!.getAttribute("data-tipo-venda")).toBe("RECORRENTE");
     expect($<HTMLInputElement>("[data-aguardar-cliente]")!.checked).toBe(true);
   });
+
+  it("Clonar uma proposta de contrato: a cópia abre aguardando o cliente (clonar não cria contrato)", async () => {
+    await montar({ mode: "novo", copiaDe: { id: "o9", codigo: "ORC-9" }, inicial: { id: "", nome: "Contrato PMOC", clienteId: "c1", tipo: "PROPOSTA_CONTRATO", status: "RASCUNHO", servicos: [], produtos: [], proposta: { valorMensal: 900 } } });
+    expect($("[data-tipo-venda]")!.getAttribute("data-tipo-venda")).toBe("RECORRENTE");
+    expect($<HTMLInputElement>("[data-aguardar-cliente]")!.checked).toBe(true);
+  });
 });
 
 describe("Condição de pagamento da venda avulsa", () => {
