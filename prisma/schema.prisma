@@ -541,6 +541,7 @@ model Empresa {
   orcamentoIaDocumentos   OrcamentoIaDocumento[]
   orcamentoIaMensagens    OrcamentoIaMensagem[]
   orcamentoIaItens        OrcamentoIaItem[]
+  orcamentoPrecoCusto     OrcamentoPrecoCusto?
   orcamentoEventos        OrcamentoEvento[]
   pedidoCompraEventos     PedidoCompraEvento[]
   pedidoCompraVinculos    PedidoCompraVinculo[]
@@ -5158,7 +5159,7 @@ model OrcamentoIaItem {
   documentoId String?  @map("documento_id")
   pagina      Int?
   trecho      String?
-  /// "MATERIAL" | "SERVICO"
+  /// "MATERIAL" | "SERVICO" | "DESLOCAMENTO" (Entrega C: a linha do deslocamento, criada pela pessoa)
   tipo        String
   descricao   String
   unidade     String?
@@ -5172,6 +5173,10 @@ model OrcamentoIaItem {
   /// "SUGERIDO" | "DESCARTADO" | "LEVADO"
   situacao    String   @default("SUGERIDO")
   ordem       Int      @default(0)
+  /// Entrega C: horas de mão de obra da linha de serviço (do documento, quando ele diz; senão a pessoa preenche)
+  horas       Decimal? @db.Decimal(10, 2)
+  /// Entrega C: km do deslocamento (ida e volta, somadas as visitas); as visitas vão em `quantidade`
+  km          Decimal? @db.Decimal(10, 2)
   criadoPorId String?  @map("criado_por_id")
   criadoEm    DateTime @default(now()) @map("criado_em")
 
@@ -5183,6 +5188,27 @@ model OrcamentoIaItem {
   @@index([empresaId])
   @@index([documentoId])
   @@map("orcamento_ia_itens")
+}
+
+/// FRIVO IA, FASE 3 (Entrega C): o preço pelo custo no "Elaborar com a IA", um por empresa (Configurações ›
+/// Orçamentos e propostas). Preço = custo ÷ (1 − margem − impostos); sem custo, o preço fica em branco.
+model OrcamentoPrecoCusto {
+  id            String   @id @default(cuid())
+  empresaId     String   @unique @map("empresa_id")
+  /// Margem padrão sobre o preço (%)
+  margemPct     Decimal  @default(0) @map("margem_pct") @db.Decimal(5, 2)
+  /// Impostos sobre a venda (%)
+  impostosPct   Decimal  @default(0) @map("impostos_pct") @db.Decimal(5, 2)
+  /// Custo por km rodado (R$); vazio = o deslocamento não entra pelo km
+  custoKm       Decimal? @map("custo_km") @db.Decimal(10, 2)
+  /// Custo fixo por visita (R$)
+  custoVisita   Decimal? @map("custo_visita") @db.Decimal(10, 2)
+  atualizadoEm  DateTime @default(now()) @updatedAt @map("atualizado_em")
+  atualizadoPor String?  @map("atualizado_por")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@map("orcamento_preco_custo")
 }
 
 /// Linha do tempo do orçamento: envio (e-mail, WhatsApp, link), visualização, aprovação, recusa,
