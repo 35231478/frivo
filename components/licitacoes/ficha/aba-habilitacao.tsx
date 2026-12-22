@@ -13,7 +13,8 @@ import { confirmar } from "@/components/ui/avisos";
 import { Campo } from "@/components/licitacoes/form-licitacao";
 import { formatarData } from "@/lib/utils";
 import { GRUPOS_DOCUMENTO, ROTULO_GRUPO, TIPOS_DOCUMENTO } from "@/lib/documentos-empresa/tipos";
-import { ROTULO_SITUACAO_EXIGENCIA, pedeAcao, type SituacaoExigencia } from "@/lib/licitacoes/habilitacao";
+import { LINK_LIGAR_DOCUMENTOS, ROTULO_SITUACAO_EXIGENCIA, acaoDoDocumento, pedeAcao, type SituacaoExigencia } from "@/lib/licitacoes/habilitacao";
+import { usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import type { ExigenciaDaFicha } from "@/lib/licitacoes/ficha-servidor";
 import { Bloco, Origem, type PropsAba } from "@/components/licitacoes/ficha/comum";
 
@@ -46,6 +47,7 @@ export function AbaHabilitacao({ f, podeEditar, acao }: PropsAba) {
   async function conferir(e: ExigenciaDaFicha, conferida: boolean) {
     setOcupado(e.id); await acao({ acao: "exigencia.conferir", alvoId: e.id, conferida }, null); setOcupado(null);
   }
+  const podeLigar = usePodeGerenciarConfig();
   const docsDoTipo = (tipo: string) => f.documentos.filter((d) => !tipo || d.tipo === tipo);
 
   return (
@@ -53,7 +55,10 @@ export function AbaHabilitacao({ f, podeEditar, acao }: PropsAba) {
       <Bloco titulo={f.exigencias.length ? `Exigências (${ok} de ${f.exigencias.length} em dia)` : "Exigências"} dado="exigencias"
         acoes={podeEditar ? <Button size="sm" onClick={() => { setErros({}); setForm({ descricao: "", tipoDocumento: "", grupo: "", documentoId: "" }); }} data-nova-exigencia><Plus className="w-4 h-4" aria-hidden /> Nova exigência</Button> : null}>
         {!f.veDocumentos && (
-          <p className="text-xs text-ink-muted" data-sem-documentos>Sem o módulo Documentos da empresa, cada exigência é conferida à mão.</p>
+          <p className="text-xs text-ink-muted" data-sem-documentos>
+            Sem o módulo Documentos da empresa, cada exigência é conferida à mão.
+            {podeLigar && <> <Link href={LINK_LIGAR_DOCUMENTOS} className="text-acento hover:underline" data-ligar-documentos>Ligar o módulo</Link></>}
+          </p>
         )}
         {f.veDocumentos && <p className="text-xs text-ink-muted">Certidões em <Link href="/documentos-empresa" className="text-acento hover:underline">Documentos da empresa</Link>.</p>}
         {!f.exigencias.length && <p className="text-sm text-ink-muted" data-sem-exigencias>Nenhuma exigência. Inclua à mão ou aceite as lidas do edital.</p>}
@@ -74,6 +79,10 @@ export function AbaHabilitacao({ f, podeEditar, acao }: PropsAba) {
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <StatusPill tom={TOM[e.situacao]} tamanho="sm" data-situacao-exigencia={e.situacao}>{ROTULO_SITUACAO_EXIGENCIA[e.situacao]}</StatusPill>
+                    {f.veDocumentos && (() => {
+                      const a = acaoDoDocumento(e);
+                      return a ? <Link href={a.href} className="text-xs font-medium text-acento hover:underline" data-acao-documento={a.rotulo.toLowerCase()}>{a.rotulo}</Link> : null;
+                    })()}
                     {podeEditar && (
                       <label className="inline-flex items-center gap-1 text-xs text-ink-muted">
                         <input type="checkbox" checked={!!e.conferidaEm} disabled={ocupado === e.id} onChange={(ev) => void conferir(e, ev.target.checked)} data-conferir={e.id} />

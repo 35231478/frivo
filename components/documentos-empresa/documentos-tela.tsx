@@ -83,6 +83,19 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
     valores: { ...documentoVazio(d.tipo), nome: d.tipo === "OUTRO" ? d.nome : "", responsavelId: d.responsavelId ?? "", renovaId: d.id },
   });
 
+  // Vindo da habilitação da licitação: ?novo=TIPO abre o cadastro do tipo; ?renovar=ID, a renovação. Abre uma vez e
+  // tira o pedido da URL (voltar ou recarregar não reabre)
+  const pedidoUrl = sp.get("novo") ?? sp.get("renovar");
+  useEffect(() => {
+    if (!dados || !pedidoUrl) return;
+    const tipo = sp.get("novo");
+    const doc = sp.get("renovar") ? dados.documentos.find((d) => d.id === sp.get("renovar")) : null;
+    if (podeCriar && tipo && TIPOS_DOCUMENTO.some((t) => t.id === tipo)) novo(tipo);
+    else if (podeCriar && doc) renovar(doc);
+    navegar({ novo: null, renovar: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dados, pedidoUrl]);
+
   async function excluir(d: DocumentoLinha) {
     const ok = await confirmar({ titulo: "Excluir documento", mensagem: `Excluir "${d.nome}" e o arquivo dele? Esta ação não pode ser desfeita.`, confirmarTexto: "Excluir", perigo: true });
     if (!ok) return;

@@ -44,7 +44,7 @@ vi.mock("@anthropic-ai/sdk", async (original) => {
 const como = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1", role = "OPERADOR") => {
   sessao.atual = { user: { id: empresaId === "e1" ? "uA" : "uB", name: "Ana", email: "ana@x.com", empresaId, empresaNome: "Empresa", role, permissoes, tecnicoId: null } };
 };
-const ROTAS = { lista: "api/licitacoes", cartao: "api/licitacoes/[id]", ficha: "api/licitacoes/[id]/ficha", ler: "api/licitacoes/[id]/edital/ler", contratos: "api/licitacoes/[id]/contratos" } as const;
+const ROTAS = { lista: "api/licitacoes", cartao: "api/licitacoes/[id]", ficha: "api/licitacoes/[id]/ficha", ler: "api/licitacoes/[id]/edital/ler", contratos: "api/licitacoes/[id]/contratos", obras: "api/licitacoes/[id]/obras" } as const;
 
 async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: string; form?: FormData; json?: unknown } = {}) {
   const mod = await import(/* @vite-ignore */ `@/app/${ROTAS[rota]}/route`);
@@ -319,6 +319,11 @@ describe.skipIf(!URL_PG)("Licitações: a ficha de ponta a ponta (PostgreSQL rea
     let f = (await ficha(id)).json;
     const linha = f.itens[0];
     expect(linha.precoFinal).toBeCloseTo(70000 / 720, 2);
+    expect(f.licitacao.valorProposta).toBe(70000); // o valor ganho fica como a nossa proposta
+    expect((await acao(id, { acao: "ata.valorFinal", valorFinal: "69.000,00" })).status).toBe(200);
+    expect((await ficha(id)).json.licitacao.valorProposta).toBe(69000);
+    expect((await acao(id, { acao: "ata.valorFinal", valorFinal: "70.000,00" })).status).toBe(200);
+    f = (await ficha(id)).json;
 
     expect((await acao(id, { acao: "pedido.criar", numero: "Empenho 1", data: "2027-04-10", itens: [{ itemId: linha.id, quantidade: "600" }] })).status).toBe(200);
     const passa = await acao(id, { acao: "pedido.criar", numero: "Empenho 2", data: "2027-05-10", itens: [{ itemId: linha.id, quantidade: "121" }] });
@@ -340,6 +345,42 @@ describe.skipIf(!URL_PG)("Licitações: a ficha de ponta a ponta (PostgreSQL rea
 
     expect((await acao(id, { acao: "pedido.excluir", alvoId: f.pedidos[0].id })).status).toBe(200);
     expect((await ficha(id)).json.itens[0].saldo).toBe(720);
+  });
+
+  it("obra da ganha: pede o módulo Obras; só obra do cliente e da empresa; trocar o cliente solta a obra", async () => {
+    como();
+    await prisma.cliente.create({ data: { id: "c3", empresaId: "e1", nome: "Outro cliente fictício", cpfCnpj: "33333333000133" } });
+    await prisma.projeto.createMany({ data: [
+      { id: "p1", empresaId: "e1", numero: "OBR-1", titulo: "Obra fictícia do órgão", clienteId: "c1" },
+      { id: "p2", empresaId: "e1", numero: "OBR-2", titulo: "Obra de outro cliente", clienteId: "c3" },
+      { id: "p3", empresaId: "e2", numero: "OBR-1", titulo: "Obra da outra empresa", clienteId: "c2" },
+    ] });
+    // sem o módulo Obras (ligado por padrão; aqui, desligado): não aparece e não se vincula
+    await ligar("e1", "projetos", false);
+    let f = (await ficha(id)).json;
+    expect(f.veObras).toBe(false);
+    expect(f.obra).toBeNull();
+    expect((await acao(id, { acao: "obra", projetoId: "p1" })).status).toBe(403);
+    expect((await chamar("obras", "GET", { id })).status).toBe(403);
+
+    await ligar("e1", "projetos");
+    expect((await chamar("obras", "GET", { id })).json.obras.map((o: any) => o.id)).toEqual(["p1"]);
+    expect((await acao(id, { acao: "obra", projetoId: "p2" })).status).toBe(404); // de outro cliente
+    expect((await acao(id, { acao: "obra", projetoId: "p3" })).status).toBe(404); // de outra empresa
+    expect((await acao(id, { acao: "obra", projetoId: "p1" })).status).toBe(200);
+    f = (await ficha(id)).json;
+    expect(f.veObras).toBe(true);
+    expect(f.obra).toEqual({ id: "p1", numero: "OBR-1", titulo: "Obra fictícia do órgão" });
+
+    // sem Obras › Visualizar, a obra não aparece
+    como(montarPermissoes({ licitacao: ["visualizar", "editar"] }));
+    expect((await ficha(id)).json.obra).toBeNull();
+    como();
+
+    // o cliente solto leva a obra junto
+    expect((await acao(id, { acao: "cliente", clienteId: null })).status).toBe(200);
+    expect((await ficha(id)).json.obra).toBeNull();
+    expect((await acao(id, { acao: "cliente", clienteId: "c1" })).status).toBe(200);
   });
 
   it("limite de gasto: no limite por hora, a leitura não chama a API", async () => {
