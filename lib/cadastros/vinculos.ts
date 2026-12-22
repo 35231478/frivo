@@ -32,7 +32,7 @@ const NOMES: Record<string, [string, string]> = {
   ContaPagar: ["conta a pagar", "contas a pagar"], ContaPagarRecorrencia: ["despesa que se repete", "despesas que se repetem"],
   ContagemEstoque: ["contagem de estoque", "contagens de estoque"], ContagemEstoqueItem: ["item de contagem", "itens de contagem"],
   Contrato: ["contrato", "contratos"], ContratoItem: ["item de contrato", "itens de contrato"], ContratoRecorrenciaLocal: ["recorrência de contrato", "recorrências de contrato"],
-  CotacaoCompra: ["cotação", "cotações"], DocumentoEmitido: ["documento emitido", "documentos emitidos"], Equipamento: ["equipamento", "equipamentos"],
+  CotacaoCompra: ["cotação", "cotações"], Equipamento: ["equipamento", "equipamentos"],
   EstoqueTransferencia: ["transferência de estoque", "transferências de estoque"], FormTypeMapping: ["vínculo de formulário", "vínculos de formulário"],
   FormularioTemplate: ["formulário", "formulários"], FormularioVinculo: ["vínculo de formulário", "vínculos de formulário"],
   KitMaterialItem: ["kit de material", "kits de material"], MedicaoItem: ["item de medição", "itens de medição"],
@@ -48,21 +48,54 @@ const NOMES: Record<string, [string, string]> = {
   RegraFiscalProduto: ["regra fiscal", "regras fiscais"], RetornoProgramado: ["retorno programado", "retornos programados"], Servico: ["serviço", "serviços"],
   ServicoMaterial: ["serviço (materiais padrão)", "serviços (materiais padrão)"], ServicoMaterialEquipamento: ["serviço (material por equipamento)", "serviços (material por equipamento)"],
   TabelaPrecoItem: ["tabela de preços", "tabelas de preços"], TabelaPrecoReajuste: ["reajuste registrado", "reajustes registrados"], Tecnico: ["colaborador", "colaboradores"],
+  // Registros grandes (lib/exclusao)
+  Medicao: ["fatura", "faturas"], ContaReceber: ["conta a receber", "contas a receber"], RelatorioOs: ["relatório de OS", "relatórios de OS"],
+  FaturamentoContratoExecucao: ["faturamento do contrato", "faturamentos do contrato"], Pmoc: ["plano PMOC", "planos PMOC"], ArtItem: ["ART", "ART"],
+  Art: ["ART", "ART"], Comissao: ["comissão", "comissões"], DocumentacaoEnvio: ["envio de documentação", "envios de documentação"],
+  ReajusteContrato: ["reajuste aplicado", "reajustes aplicados"], Orcamento: ["orçamento", "orçamentos"], OrcamentoOs: ["OS", "OS"],
+  Projeto: ["obra", "obras"], PmocOcorrencia: ["ocorrência do PMOC", "ocorrências do PMOC"], PmocExecucao: ["execução do PMOC", "execuções do PMOC"],
+  PmocEquipamento: ["plano PMOC", "planos PMOC"], WhatsappVinculo: ["conversa do WhatsApp", "conversas do WhatsApp"],
+  OsPendenciaOrcamento: ["pendência de orçamento", "pendências de orçamento"], NotaFiscalProduto: ["nota fiscal de produto", "notas fiscais de produto"],
+  ProjetoOs: ["OS da obra", "OS da obra"], ProjetoApontamento: ["apontamento da obra", "apontamentos da obra"], ProjetoDiarioNota: ["anotação do diário", "anotações do diário"],
+  ProjetoPendencia: ["pendência da obra", "pendências da obra"], ProjetoTermoEntrega: ["termo de entrega", "termos de entrega"],
+  ProjetoMedicao: ["medição da obra", "medições da obra"], ProjetoAditivo: ["aditivo", "aditivos"], ProjetoParcela: ["parcela com conta gerada", "parcelas com conta gerada"],
+  AtividadeEquipamento: ["atividade de OS", "atividades de OS"], AtividadeEquipe: ["atividade de OS", "atividades de OS"], AtividadeTecnico: ["atividade de OS", "atividades de OS"],
+  FotoAtendimento: ["foto de atendimento", "fotos de atendimento"], ChecklistResposta: ["resposta de checklist", "respostas de checklist"],
+  RespostaFormularioEquipamento: ["resposta de formulário", "respostas de formulário"], AtividadeResposta: ["resposta de formulário", "respostas de formulário"],
+  FormularioPreenchimento: ["formulário preenchido", "formulários preenchidos"], Qrcode: ["etiqueta QR vinculada", "etiquetas QR vinculadas"],
+  RetornoProgramadoEquipamento: ["retorno programado", "retornos programados"], Veiculo: ["veículo", "veículos"], VeiculoManutencao: ["manutenção", "manutenções"],
+  ChecklistPreenchido: ["checklist preenchido", "checklists preenchidos"], ChecklistDiario: ["checklist diário", "checklists diários"], Equipe: ["equipe", "equipes"],
+  DespesaCampo: ["despesa de campo", "despesas de campo"], ColaboradorDocumento: ["documento do colaborador", "documentos do colaborador"],
+  DocumentoEmitido: ["documento emitido", "documentos emitidos"], FolhaLancamento: ["lançamento da folha", "lançamentos da folha"], Admissao: ["admissão", "admissões"],
+  Configuracao: ["checklist diário do app", "checklist diário do app"], AtividadeChecklistModelo: ["checklist preenchido em OS", "checklists preenchidos em OS"],
+  AnexoContrato: ["anexo", "anexos"], ProjetoDocumento: ["documento da obra", "documentos da obra"], VeiculoDocumento: ["documento do veículo", "documentos do veículo"],
+  EquipamentoAlteracaoCampo: ["alteração feita em campo", "alterações feitas em campo"], OsEquipamentoRemovido: ["OS", "OS"], TecnicoAssinatura: ["assinatura guardada", "assinaturas guardadas"],
+  VeiculoPedidoFotos: ["pedido de fotos", "pedidos de fotos"], AtividadePresente: ["atividade de OS", "atividades de OS"], ColaboradorPagamentoEvento: ["pagamento ao colaborador", "pagamentos ao colaborador"],
+  OrcamentoEvento: ["envio ao cliente", "envios ao cliente"], ComissaoRevisao: ["comissão", "comissões"], ServicoAdicional: ["serviço adicional", "serviços adicionais"], OsAnexo: ["anexo de OS", "anexos de OS"],
+  PedidoCompraEvento: ["envio ao fornecedor", "envios ao fornecedor"], DesempenhoPenalidade: ["penalidade", "penalidades"], DesempenhoFechamentoLinha: ["fechamento de desempenho", "fechamentos de desempenho"],
+  PedidoCompraVinculo: ["nota de compra vinculada", "notas de compra vinculadas"],
   TipoProblema: ["tipo de problema", "tipos de problema"], Usuario: ["usuário", "usuários"],
 };
 const OUTRO: [string, string] = ["outro registro", "outros registros"];
 
 type Contador = { count: (a: object) => Promise<number> };
-const contador = (modelo: string) => (prisma as unknown as Record<string, Contador>)[modelo[0].toLowerCase() + modelo.slice(1)];
+type Db = typeof prisma | Prisma.TransactionClient;
+const contador = (modelo: string, db: Db) => (db as unknown as Record<string, Contador>)[modelo[0].toLowerCase() + modelo.slice(1)];
+
+export type ConsultaVinculo = { modelo: string; where: (id: string) => object };
+type SemChave = readonly (readonly [modelo: string, campo: string, lista?: boolean])[];
 
 /** As consultas que respondem "alguém usa este registro?" para um modelo */
-export function consultasDeVinculo(modelo: ModeloCadastro): { modelo: string; where: (id: string) => object }[] {
+export const consultasDeVinculo = (modelo: ModeloCadastro) => consultasPara(modelo, PROPRIAS[modelo], SEM_CHAVE[modelo]);
+
+/** O mesmo para qualquer modelo do banco (lib/exclusao: contrato, obra, equipamento…), com as partes e os ids soltos dele */
+export function consultasPara(modelo: string, proprias: readonly string[] = [], semChave: SemChave = []): ConsultaVinculo[] {
   const ms = Prisma.dmmf.datamodel.models;
   const alvo = ms.find((m) => m.name.toLowerCase() === modelo.toLowerCase());
   if (!alvo) return [];
-  const saida: { modelo: string; where: (id: string) => object }[] = [];
+  const saida: ConsultaVinculo[] = [];
   for (const m of ms) {
-    if (PROPRIAS[modelo]?.includes(m.name)) continue;
+    if (proprias.includes(m.name)) continue;
     for (const f of m.fields) {
       if (f.kind !== "object" || f.type !== alvo.name) continue;
       const fk = f.relationFromFields?.[0];
@@ -72,14 +105,18 @@ export function consultasDeVinculo(modelo: ModeloCadastro): { modelo: string; wh
         saida.push({ modelo: m.name, where: (id) => ({ [f.name]: { some: { id } } }) });
     }
   }
-  for (const [m, campo, lista] of SEM_CHAVE[modelo] ?? []) saida.push({ modelo: m, where: (id) => ({ [campo]: lista ? { has: id } : id }) });
+  for (const [m, campo, lista] of semChave) saida.push({ modelo: m, where: (id) => ({ [campo]: lista ? { has: id } : id }) });
   return saida;
 }
 
 /** Onde o registro está ligado, em qualquer situação (ativo, cancelado, histórico). Vazio = nada usa */
 export async function vinculosDoRegistro(modelo: ModeloCadastro, id: string): Promise<{ rotulo: string; total: number }[]> {
-  const consultas = consultasDeVinculo(modelo);
-  const totais = await Promise.all(consultas.map((c) => contador(c.modelo).count({ where: c.where(id) })));
+  return contarVinculos(consultasDeVinculo(modelo), id);
+}
+
+/** Conta as consultas e soma por nome ("2 OS", "1 fatura") */
+export async function contarVinculos(consultas: readonly ConsultaVinculo[], id: string, db: Db = prisma): Promise<{ rotulo: string; total: number }[]> {
+  const totais = await Promise.all(consultas.map((c) => contador(c.modelo, db).count({ where: c.where(id) })));
   const soma = new Map<[string, string], number>();
   const porNome = new Map<string, [string, string]>();
   consultas.forEach((c, i) => {

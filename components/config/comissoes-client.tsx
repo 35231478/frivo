@@ -1,5 +1,6 @@
 "use client";
 
+import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { useState } from "react";
 import { ChevronDown, Pencil, Plus, Power, PowerOff, Settings2, Trash2 } from "lucide-react";
@@ -154,6 +155,8 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
   }
 
   async function alternar(r: RegraNaTela) {
+    // Como o Inativar dos cadastros: confirma antes (vale já na próxima venda)
+    if (r.ativo && !(await confirmar({ titulo: "Inativar a regra?", mensagem: "Deixa de gerar comissão nova. As comissões já geradas ficam.", confirmarTexto: "Inativar", cancelarTexto: "Voltar", perigo: true }))) return;
     const e = await gravar({ ...paraForm(r) }, { ativo: !r.ativo });
     if (e) { toast(e, "erro"); return; }
     toast(r.ativo ? "Regra inativada." : "Regra reativada.");
@@ -280,6 +283,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
                     aria-label={r.ativo ? "Inativar regra" : "Reativar regra"} title={r.ativo ? "Inativar" : "Reativar"}>
                     {r.ativo ? <PowerOff className="w-4 h-4" /> : <Power className="w-4 h-4" />}
                   </button>
+                  <ExcluirRegistro tipo="regra-comissao" id={r.id} nome={fraseDaRegra(r, r.nomes, gatilho)} aoExcluir={() => { if (form?.id === r.id) setForm(null); void recarregar(); }} />
                 </div>
               </li>
             ))}

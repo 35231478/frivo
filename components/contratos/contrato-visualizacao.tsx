@@ -1,3 +1,4 @@
+import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import Link from "next/link";
 import { rotuloDiaCurto } from "@/lib/orcamentos/recorrencia";
 import { categoriaDoContrato, textoCategoriaDoContrato } from "@/lib/contratos/categoria";
@@ -193,6 +194,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
                   <Pencil className="w-4 h-4" aria-hidden /> Editar
                 </Link>
               )}
+              <ExcluirRegistro tipo="contrato" id={c.id} nome={`Contrato ${c.numero}`} variante="botao" voltarPara="/contratos" />
             </div>
           </div>
         </header>
@@ -469,7 +471,7 @@ function PainelHistorico({ contrato: c, podeEditar, anoReajusteDesfazivel }: Con
       >
         <div className="space-y-3">
           {c.reajustes.length > 0
-            ? <HistoricoReajustes reajustes={c.reajustes} desfazer={podeEditar && anoReajusteDesfazivel ? { contratoId: c.id, ano: anoReajusteDesfazivel } : null} />
+            ? <HistoricoReajustes reajustes={c.reajustes} desfazer={podeEditar && anoReajusteDesfazivel ? { contratoId: c.id, ano: anoReajusteDesfazivel } : null} dispensaDe={podeEditar ? c.id : null} />
             : <p className="text-sm text-ink-muted" data-sem-reajustes>Nenhum reajuste decidido.</p>}
           {/* Não existe "aditivo de contrato" como registro: o termo assinado vai nos anexos; valor e situação ficam aqui */}
           <p className="text-xs text-ink-muted" data-nota-aditivos>O termo aditivo assinado fica nos anexos, em “RT, ART e documentos”.</p>
