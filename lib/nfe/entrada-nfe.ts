@@ -31,8 +31,9 @@ const linhaSchema = z.object({
 const corpo = {
   naturezaId: z.string().nullish(),
   linhas: z.array(linhaSchema).max(200, "Até 200 produtos por nota.").optional(),
-  valorFrete: numero("Valor do frete inválido.").refine((v) => v >= 0, "O frete não pode ser negativo.").default(0),
-  valorDesconto: numero("Valor do desconto inválido.").refine((v) => v >= 0, "O desconto não pode ser negativo.").default(0),
+  // ausentes: zero na emissão; no reenvio, o que estava na nota
+  valorFrete: numero("Valor do frete inválido.").refine((v) => v >= 0, "O frete não pode ser negativo.").optional(),
+  valorDesconto: numero("Valor do desconto inválido.").refine((v) => v >= 0, "O desconto não pode ser negativo.").optional(),
   transporte: transporteSchema.optional(),
   informacoesComplementares: z.string().max(2000, "Informações complementares: até 2.000 caracteres.").nullish(),
 };

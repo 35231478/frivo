@@ -307,7 +307,7 @@ export function juntarInformacoes(principal: string | null | undefined, observac
   const partes: string[] = [];
   for (const t of [principal, ...observacoes]) {
     const v = t?.trim();
-    if (v && !partes.includes(v)) partes.push(v);
+    if (v && !partes.some((p) => p.includes(v))) partes.push(v);
   }
   return partes.length ? partes.join(" ").slice(0, 2000) : null;
 }

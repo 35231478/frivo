@@ -85,12 +85,22 @@ async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
 }
 
 /** A nota que já ocupa a origem (em transmissão ou emitida): não sai outra */
-async function notaViva(empresaId: string, origem: OrigemNfe) {
+async function notasDaOrigemResumo(empresaId: string, origem: OrigemNfe) {
   const where = origem.tipo === "ORCAMENTO" ? { orcamentoId: origem.id, origem: "ORCAMENTO" } : { contaReceberId: origem.id };
-  const notas = await prisma.notaFiscalProduto.findMany({
-    where: { empresaId, ...where }, select: { id: true, status: true, serie: true, numero: true }, orderBy: { criadoEm: "desc" },
+  return prisma.notaFiscalProduto.findMany({
+    where: { empresaId, ...where }, select: { id: true, status: true, serie: true, numero: true, motivo: true }, orderBy: { criadoEm: "desc" },
   });
-  return notas.find((n) => nfeViva(n.status)) ?? null;
+}
+async function notaViva(empresaId: string, origem: OrigemNfe) {
+  return (await notasDaOrigemResumo(empresaId, origem)).find((n) => nfeViva(n.status)) ?? null;
+}
+/**
+ * A nota que ocupa a origem: em transmissão, emitida ou COM FALHA (esta vai de novo com o mesmo número; emitir outra
+ * deixaria o número dela pulado na série)
+ */
+async function notaOcupante(empresaId: string, origem: OrigemNfe) {
+  const notas = await notasDaOrigemResumo(empresaId, origem);
+  return notas.find((n) => nfeViva(n.status)) ?? notas.find((n) => n.status === "REJEITADO") ?? null;
 }
 
 /* ───────── Emitente e destinatário ───────── */
@@ -267,10 +277,10 @@ async function linhasInformadas(empresaId: string, linhas: LinhaInformada[]) {
 
 export async function propostaNfe(empresaId: string, e: EntradaNfe) {
   const m = await montar(empresaId, e);
-  const viva = await notaViva(empresaId, e.origem);
+  const ocupante = await notaOcupante(empresaId, e.origem);
   return {
     origem: { ...e.origem, rotulo: m.carga.rotulo, link: m.carga.link, linhasDaOrigem: m.carga.linhasDaOrigem, valorReceita: m.carga.valorReceita },
-    notaExistente: viva,
+    notaExistente: ocupante,
     destinatario: {
       id: m.destinatario.id, nome: m.destinatario.nome, cpfCnpj: m.destinatario.cpfCnpj, uf: (m.destinatario.estado ?? "").toUpperCase(),
       email: m.destinatario.email ?? null, indicadorIe: indicadorIe(m.destinatario), orgaoPublico: !!m.destinatario.orgaoPublico,
@@ -299,8 +309,12 @@ const SELECT_NOTA = {
 } as const;
 
 export async function emitirNfeProduto(empresaId: string, usuarioId: string | null, e: EntradaNfe) {
-  const viva = await notaViva(empresaId, e.origem);
-  if (viva) throw new ErroNfe(viva.status === "CONCLUIDO" ? "Esta origem já tem NF-e emitida." : "Esta origem já tem uma NF-e em transmissão.", 409);
+  const ocupante = await notaOcupante(empresaId, e.origem);
+  if (ocupante) {
+    throw new ErroNfe(ocupante.status === "CONCLUIDO" ? "Esta origem já tem NF-e emitida."
+      : ocupante.status === "REJEITADO" ? "Esta origem tem uma NF-e com falha: envie de novo, com o mesmo número."
+      : "Esta origem já tem uma NF-e em transmissão.", 409);
+  }
   const m = await montar(empresaId, e);
   if (m.pendencias.length) throw new ErroNfe("Corrija o que falta antes de emitir.", 422, m.pendencias);
   const natureza = m.natureza!;
@@ -444,14 +458,36 @@ export async function consultarNfeProduto(empresaId: string, notaId: string, usu
  * faltava: os itens e a tributação são refeitos a partir da origem e das regras de agora.
  */
 export async function reenviarNfeProduto(empresaId: string, notaId: string, usuarioId: string | null, e: Omit<EntradaNfe, "origem" | "serieId">) {
-  const n = await prisma.notaFiscalProduto.findFirst({ where: { id: notaId, empresaId }, select: { id: true, status: true, origem: true, contaReceberId: true, orcamentoId: true, serieId: true } });
+  const n = await prisma.notaFiscalProduto.findFirst({
+    where: { id: notaId, empresaId },
+    select: {
+      id: true, status: true, origem: true, contaReceberId: true, orcamentoId: true, serieId: true, naturezaId: true,
+      valorFrete: true, valorDesconto: true, modalidadeFrete: true, transpNome: true, transpCpfCnpj: true, transpInscricaoEstadual: true,
+      transpEndereco: true, transpCidade: true, transpUf: true, volumesQuantidade: true, volumesEspecie: true, pesoLiquido: true, pesoBruto: true,
+      itens: { select: { produtoId: true, quantidade: true, valorUnitario: true }, orderBy: { ordem: "asc" } },
+    },
+  });
   if (!n) throw new ErroNfe("Nota não encontrada.", 404);
   if (n.status !== "REJEITADO") throw new ErroNfe("Só a nota com falha vai de novo.", 409);
   const origem: OrigemNfe = n.origem === "ORCAMENTO" ? { tipo: "ORCAMENTO", id: n.orcamentoId ?? "" } : { tipo: "RECEITA", id: n.contaReceberId ?? "" };
   if (!origem.id) throw new ErroNfe("A origem desta nota não existe mais.", 422);
   const outra = await notaViva(empresaId, origem);
   if (outra) throw new ErroNfe("Esta origem já tem outra NF-e em transmissão ou emitida.", 409);
-  const m = await montar(empresaId, { ...e, origem, serieId: n.serieId });
+  // O que a tela não mandou fica como estava na nota (o "Enviar de novo" só refaz a partir dos cadastros corrigidos)
+  const num = (v: unknown) => (v == null ? null : Number(v));
+  const m = await montar(empresaId, {
+    origem, serieId: n.serieId,
+    naturezaId: e.naturezaId ?? n.naturezaId,
+    linhas: e.linhas ?? n.itens.flatMap((i) => (i.produtoId ? [{ produtoId: i.produtoId, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario) }] : [])),
+    valorFrete: e.valorFrete ?? Number(n.valorFrete),
+    valorDesconto: e.valorDesconto ?? Number(n.valorDesconto),
+    transporte: e.transporte ?? {
+      modalidadeFrete: n.modalidadeFrete, transpNome: n.transpNome, transpCpfCnpj: n.transpCpfCnpj, transpInscricaoEstadual: n.transpInscricaoEstadual,
+      transpEndereco: n.transpEndereco, transpCidade: n.transpCidade, transpUf: n.transpUf, volumesQuantidade: n.volumesQuantidade,
+      volumesEspecie: n.volumesEspecie, pesoLiquido: num(n.pesoLiquido), pesoBruto: num(n.pesoBruto),
+    },
+    informacoesComplementares: e.informacoesComplementares,
+  });
   // a série já está escolhida (o número é desta nota): a falta de série padrão não impede
   const pendencias = m.pendencias.filter((p) => !(p.area === "nota" && p.link?.includes("aba=series")));
   if (pendencias.length) throw new ErroNfe("Corrija o que falta antes de enviar de novo.", 422, pendencias);

@@ -8,7 +8,8 @@
  *  - emitir: o número sai da série (1, 2, …), o corpo leva a série e o número nossos, a NF-e é ligada no emitente uma
  *    vez; a mesma origem não emite duas vezes (409);
  *  - consultar: CONCLUIDO grava chave, protocolo e a data; o histórico registra a mudança;
- *  - recusa do PlugNotas = "com falha" com o motivo legível; reenviar usa o MESMO número e um idIntegracao novo;
+ *  - recusa do PlugNotas = "com falha" com o motivo legível; a origem não emite outra (o número ficaria pulado);
+ *    reenviar usa o MESMO número, um idIntegracao novo e, sem corpo, os produtos e o frete gravados;
  *  - envio sem resposta fica "em transmissão"; a consulta pelo nosso id que não acha a nota devolve para "com falha";
  *  - ISOLAMENTO: a empresa B não vê a proposta nem a nota da A.
  *
@@ -224,12 +225,20 @@ describe.skipIf(!URL_PG)("NF-e de produto: emissão pelo PlugNotas sandbox (Post
     const id = r.corpo.nota.id;
     expect(plug.chamadas.find((c) => c.metodo === "POST")!.json[0]).toMatchObject({ idIntegracao: id, pagamentos: [{ meio: "17", valor: 300 }] });
 
+    // a origem com nota com falha não emite outra (o número dela ficaria pulado): vai de novo
+    const outra = await emitir({ origem: { tipo: "RECEITA", id: "cr1" }, linhas: [{ produtoId: "pTubo", quantidade: 10, valorUnitario: 30 }] });
+    expect(outra.status).toBe(409);
+    expect(outra.corpo.erro).toMatch(/com falha: envie de novo/);
+    const p = await pedirProposta({ origem: { tipo: "RECEITA", id: "cr1" } });
+    expect(p.corpo.notaExistente).toMatchObject({ id, status: "REJEITADO", numero: 2 });
+
     plug.respostas = {};
     plug.chamadas = [];
-    const de_novo = await reenviarNota(id, { linhas: [{ produtoId: "pTubo", quantidade: 10, valorUnitario: 30 }] });
+    // sem corpo: os produtos, o frete e a transportadora ficam como estavam na nota
+    const de_novo = await reenviarNota(id);
     expect(de_novo.status).toBe(200);
     expect(de_novo.corpo.nota).toMatchObject({ status: "PROCESSANDO", numero: 2, tentativa: 1 });
-    expect(plug.chamadas.find((c) => c.metodo === "POST")!.json[0]).toMatchObject({ idIntegracao: `${id}-1`, numero: "2" });
+    expect(plug.chamadas.find((c) => c.metodo === "POST")!.json[0]).toMatchObject({ idIntegracao: `${id}-1`, numero: "2", pagamentos: [{ meio: "17", valor: 300 }] });
     expect((await prisma.nfeSerie.findFirst({ where: { empresaId: "e1" } })).proximoNumero).toBe(3);
     // só a nota com falha vai de novo
     expect((await reenviarNota(id)).status).toBe(409);
