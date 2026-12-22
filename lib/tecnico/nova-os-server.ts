@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { semAcento } from "@/lib/listagem";
 import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs } from "@/lib/os/abertura";
 import { prazoAoCriar } from "@/lib/os/prazo-execucao";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
@@ -29,14 +30,18 @@ export interface ClienteNovaOs { id: string; nome: string; locais: { id: string;
 export async function buscarClientes(empresaId: string, busca: string): Promise<ClienteNovaOs[]> {
   const q = busca.trim().slice(0, 80);
   if (q.length < BUSCA_MIN) return [];
-  const contem = { contains: q, mode: "insensitive" as const };
+  // O banco não ignora acento e no celular ninguém digita: "colegio" acha "Colégio" (a comparação é aqui, só com os nomes)
+  const alvo = semAcento(q);
+  const nomes = await prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: [{ nome: "asc" }, { id: "asc" }] });
+  const ids = nomes.filter((c) => semAcento(`${c.nomeFantasia ?? ""}\n${c.nome}`).includes(alvo)).slice(0, MAX_CLIENTES).map((c) => c.id);
+  if (!ids.length) return [];
   const clientes = await prisma.cliente.findMany({
-    where: { empresaId, ativo: true, OR: [{ nome: contem }, { nomeFantasia: contem }] },
+    where: { empresaId, id: { in: ids } },
     select: {
       id: true, nome: true, nomeFantasia: true,
       unidades: { where: { ativo: true }, select: { id: true, nome: true, cidade: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }], take: 100 },
     },
-    orderBy: [{ nome: "asc" }, { id: "asc" }], take: MAX_CLIENTES,
+    orderBy: [{ nome: "asc" }, { id: "asc" }],
   });
   return clientes.map((c) => ({ id: c.id, nome: c.nomeFantasia || c.nome, locais: c.unidades }));
 }

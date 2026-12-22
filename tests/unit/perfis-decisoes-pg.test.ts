@@ -111,8 +111,10 @@ describe.skipIf(!URL_PG)("decisões dos perfis prontos (PostgreSQL real)", () =>
 
   it("4: o Técnico cria a OS pelo app, com ele como executor; a busca não traz documento nem contato do cliente", async () => {
     como("tecnico");
-    const busca = await chamar("tecnico/ordens", "GET", {}, undefined, "?q=fict");
+    const busca = await chamar("tecnico/ordens", "GET", {}, undefined, "?q=ficti");
     expect(busca.json.clientes).toEqual([{ id: "c1", nome: "Cliente Fictício", locais: [] }]);
+    // Sem acento e em maiúscula também acha
+    expect((await chamar("tecnico/ordens", "GET", {}, undefined, "?q=FICTICIO")).json.clientes).toHaveLength(1);
     expect((await chamar("tecnico/ordens", "GET", {}, undefined, "?q=f")).json.clientes).toEqual([]);
     const nova = { clienteId: "c1", descricao: "Aparelho pingando na sala" };
     const r = await chamar("tecnico/ordens", "POST", {}, { ...nova, tecnicoId: "t2", responsavelId: "t2" });

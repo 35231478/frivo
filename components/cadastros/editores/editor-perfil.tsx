@@ -33,7 +33,7 @@ const DICA_SO_PROPRIOS = "Limita: vê só os orçamentos em que é o vendedor e 
 /** As marcas que limitam: a explicação e o selo da linha */
 const LIMITES: Partial<Record<Acao, { dica: string; selo: string }>> = {
   verSoProprios: { dica: DICA_SO_PROPRIOS, selo: "Só os próprios" },
-  ocultarDadosPessoais: { dica: "Limita: gerencia colaboradores sem ver CPF, RG e documentos.", selo: "Sem CPF e documentos" },
+  ocultarDadosPessoais: { dica: "Limita: gerencia colaboradores sem ver CPF, RG e documentos.", selo: "Sem CPF" },
 };
 
 /** As permissões concedidas ("modulo.acao" marcadas), para comparar matrizes sem ligar para chave ausente x false */
@@ -248,8 +248,11 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
                               <span className="flex items-center gap-2 min-w-0">
                                 <CaixaTres estado={estadoLinha(permissoes, m)} rotulo={`Marcar tudo em ${m.label}`} onChange={(v) => setPermissoes((p) => marcarLinha(p, m, v))} dados={{ "data-linha": m.id }} />
                                 <Icone className="w-4 h-4 text-ink-subtle shrink-0 hidden sm:block" aria-hidden />
-                                <span className="text-ink truncate" title={m.label}>{m.label}</span>
-                                {limite && <span className="text-[10px] text-atencao-texto bg-atencao-claro rounded px-1.5 py-0.5 shrink-0" title={limite.dica} data-limitado>{limite.selo}</span>}
+                                {/* No celular o selo vai embaixo: ao lado, cobria o nome do módulo */}
+                                <span className="min-w-0 sm:flex sm:items-center sm:gap-2">
+                                <span className="block text-ink truncate" title={m.label}>{m.label}</span>
+                                {limite && <span className="inline-block text-[10px] text-atencao-texto bg-atencao-claro rounded px-1.5 py-0.5 shrink-0" title={limite.dica} data-limitado>{limite.selo}</span>}
+                                </span>
                               </span>
                             </th>
                             {COLUNAS_MATRIZ.map((c) => (
