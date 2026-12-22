@@ -12,7 +12,7 @@ import { recalcularContaPagar } from "@/lib/financeiro-server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { ErroObraDaConta, obraParaGravar, registrarContaNaObra } from "@/lib/projetos/conta-obra-server";
 import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
-import { motivoContraparteTravada } from "@/lib/financeiro/lancamento";
+import { ehReembolsoDeCampo, motivoContraparteTravada } from "@/lib/financeiro/lancamento";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
 import { editarOcorrenciaComEscopo, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
@@ -56,7 +56,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   const existente = await prisma.contaPagar.findFirst({
     where: { id, empresaId },
-    include: { despesaCampo: { select: { id: true } }, _count: { select: { despesasReembolso: true, fechamentoLinhas: true } } },
+    include: { despesaCampo: { select: { id: true, pagamento: true } }, _count: { select: { despesasReembolso: true, fechamentoLinhas: true } } },
   });
   if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
   const parsed = schemaEdicao.safeParse(await req.json());
@@ -81,7 +81,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const mudou = (d.fornecedorId || null) !== existente.fornecedorId || (d.tecnicoId || null) !== existente.tecnicoId;
     const travada = motivoContraparteTravada({
       notaCompraId: existente.notaCompraId, reembolsoTipo: existente.reembolsoTipo,
-      deDespesaCampo: !!existente.despesaCampo || existente._count.despesasReembolso > 0, deComissao: existente._count.fechamentoLinhas > 0,
+      deDespesaCampo: ehReembolsoDeCampo(existente), deComissao: existente._count.fechamentoLinhas > 0,
     });
     if (mudou && travada) return erroNoCampo("fornecedorId", travada, 409);
   }
