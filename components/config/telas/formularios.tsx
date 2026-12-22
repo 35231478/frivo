@@ -401,8 +401,8 @@ export function TelaFormularios() {
             <Button type="button" variant="secondary" size="sm" onClick={() => exportarModelo(aberto)} title="Exportar modelo" aria-label="Exportar modelo" data-exportar-modelo>
               <FileDown className="w-4 h-4" aria-hidden /> <span className="hidden md:inline">Exportar modelo</span>
             </Button>
-            <Button type="button" variant="secondary" size="sm" loading={exportandoExcel} onClick={() => exportarExcel(aberto)} title="Exportar para Excel" aria-label="Exportar para Excel" data-exportar-excel>
-              <FileSpreadsheet className="w-4 h-4" aria-hidden /> <span className="hidden md:inline">Exportar para Excel</span>
+            <Button type="button" variant="secondary" size="sm" loading={exportandoExcel} onClick={() => exportarExcel(aberto)} title="Exportar planilha" aria-label="Exportar planilha" data-exportar-excel>
+              <FileSpreadsheet className="w-4 h-4" aria-hidden /> <span className="hidden md:inline">Exportar planilha</span>
             </Button>
             {podeGerenciar && aba !== "inativos" && (
               <Button type="button" variant="secondary" size="sm" onClick={() => duplicarFormulario(aberto)} title="Duplicar" aria-label="Duplicar" data-duplicar-gaveta>
