@@ -32,6 +32,11 @@ export interface EstadoSync {
    */
   recusaEnvio?: string | null;
   ultimoSync: number | null;
+  /**
+   * Celular ruim (3ª rodada): durante o envio, quantas desta rodada o servidor já confirmou, de quantas. No 3G uma fila
+   * de 200 gravações leva minutos; antes, o número ficava parado até o fim e o técnico não sabia o que já tinha ido.
+   */
+  envio?: { enviadas: number; total: number } | null;
   /** Muda a cada alteração da fila/retratos (a tela relê o banco) */
   versao: number;
 }
@@ -70,14 +75,26 @@ export function novoId(): string {
 /** Id curto gerado no aparelho para foto/áudio/adicional (o servidor usa para não duplicar). */
 export const novoClientId = () => novoId().replace(/-/g, "");
 
+/** Menor lote por bytes quando a rede é lenta (cerca de uma foto e meia) */
+export const LOTE_MIN_BYTES = 300_000;
+/**
+ * Celular ruim (3ª rodada): o lote que cabe na rede medida. O lote de 3 MB só sobe no prazo de 90 s com 33 KB/s ou mais;
+ * com sinal fraco, ele estourava o prazo (o técnico esperava 90 s e o envio caía para uma gravação por vez). Com a
+ * velocidade do último envio grande, o lote mira um terço do prazo, entre LOTE_MIN_BYTES e LIMITE_LOTE_BYTES.
+ */
+export function limiteDoLote(vazaoBytesPorMs: number | null, prazoMs = PRAZO_ENVIO_MS): number {
+  if (!vazaoBytesPorMs || !Number.isFinite(vazaoBytesPorMs)) return LIMITE_LOTE_BYTES;
+  return Math.round(Math.min(LIMITE_LOTE_BYTES, Math.max(LOTE_MIN_BYTES, (vazaoBytesPorMs * prazoMs) / 3)));
+}
+
 /** Divide a fila em lotes (ordem mantida) que caibam no limite do corpo da requisição. */
-export function emLotes<T>(ops: T[], tamanho: (o: T) => number = (o) => JSON.stringify(o).length, maxPorLote = MAX_LOTE): T[][] {
+export function emLotes<T>(ops: T[], tamanho: (o: T) => number = (o) => JSON.stringify(o).length, maxPorLote = MAX_LOTE, limiteBytes = LIMITE_LOTE_BYTES): T[][] {
   const lotes: T[][] = [];
   let atual: T[] = [];
   let bytes = 0;
   for (const op of ops) {
     const n = tamanho(op);
-    if (atual.length && (bytes + n > LIMITE_LOTE_BYTES || atual.length >= maxPorLote)) { lotes.push(atual); atual = []; bytes = 0; }
+    if (atual.length && (bytes + n > limiteBytes || atual.length >= maxPorLote)) { lotes.push(atual); atual = []; bytes = 0; }
     atual.push(op); bytes += n;
   }
   if (atual.length) lotes.push(atual);
@@ -173,6 +190,8 @@ class PrazoEsgotado extends Error { constructor() { super("prazo esgotado"); } }
 
 export class MotorSync {
   private ouvintes = new Set<(e: EstadoSync) => void>();
+  /** O progresso da rodada em andamento (EstadoSync.envio) */
+  private progresso: EstadoSync["envio"] = null;
   private estado: EstadoSync = { situacao: "sincronizado", pendentes: 0, erros: 0, ultimoSync: null, versao: 0 };
   private rodando: Promise<void> | null = null;
   private deNovo = false;
@@ -185,6 +204,8 @@ export class MotorSync {
   private proximaTentativa = 0;
   /** Depois de uma falha de rede: uma gravação por lote até um envio dar certo */
   private umPorVez = false;
+  /** Celular ruim: a velocidade de subida medida no último envio grande (bytes por ms; null = ainda não medida) */
+  private vazao: number | null = null;
   /** N5/N6/N11: os ids do lote que está subindo AGORA (o servidor pode já estar aplicando) */
   private emEnvio = new Set<string>();
   /** N5/N6/N11: as que o técnico retirou da fila: o laço de envio nunca as manda, mesmo tendo lido a fila antes */
@@ -267,7 +288,7 @@ export class MotorSync {
   get atual() { return this.estado; }
   assinar(fn: (e: EstadoSync) => void) { this.ouvintes.add(fn); fn(this.estado); return () => { this.ouvintes.delete(fn); }; }
   private publicar(parcial: Partial<EstadoSync> = {}, mudouDados = false) {
-    const base = { ...this.estado, ...parcial, recusaEnvio: this.recusaEnvio, versao: this.estado.versao + (mudouDados ? 1 : 0) };
+    const base = { ...this.estado, ...parcial, recusaEnvio: this.recusaEnvio, envio: this.rodando ? this.progresso : null, versao: this.estado.versao + (mudouDados ? 1 : 0) };
     const situacao: Situacao = this.rodando ? "sincronizando"
       : this.sessaoExpirada ? "sessao"
         : !this.online() || this.semRede ? "offline"
@@ -561,6 +582,7 @@ export class MotorSync {
         while (this.deNovo && (this.forcado || (!this.semRede && !this.sessaoExpirada && !this.recusaEnvio)));
       } finally {
         this.rodando = null;
+        this.progresso = null;
         this.publicar();
       }
     })();
@@ -604,7 +626,15 @@ export class MotorSync {
     const antes = incertos.size;
     for (const id of incertos) if (!naFila.has(id)) incertos.delete(id);
     if (incertos.size !== antes) this.gravarIncertos();
-    for (const lote0 of emLotes(paraEnviar, undefined, this.umPorVez ? 1 : MAX_LOTE)) {
+    this.progresso = paraEnviar.length ? { enviadas: 0, total: paraEnviar.length } : null;
+    if (this.progresso) this.publicar(); // "Enviadas 0 de N" já no 1º lote (no 3G, ele leva o tempo da subida inteira)
+    // Celular ruim: um lote por vez, do tamanho que a rede medida aguenta (a medida muda no meio da rodada)
+    // (depois de uma falha de rede, a rodada inteira sobe uma por vez, como antes)
+    const maxPorLote = this.umPorVez ? 1 : MAX_LOTE;
+    let resto = paraEnviar;
+    while (resto.length) {
+      const [lote0] = emLotes(resto, undefined, maxPorLote, limiteDoLote(this.vazao, this.prazoEnvioMs));
+      resto = resto.slice(lote0.length);
       // B4 (auditoria 05/12): o servidor só segura o resto da atividade DENTRO do mesmo envio. A recusa (ou o adiamento)
       // num lote anterior desta rodada também segura as seguintes da mesma atividade aqui — antes, o "concluir" do lote 3
       // concluía por cima de uma resposta recusada no lote 1, e ela não entrava mais.
@@ -618,9 +648,13 @@ export class MotorSync {
         // Antes de sair: se o app fechar no meio, o aparelho ainda sabe que estas podem ter chegado ao servidor
         this.gravarIncertos();
         let res: Response;
+        const corpo = JSON.stringify({ operacoes: lote, agora: new Date(this.agora()).toISOString() });
+        const saiuEm = this.agora();
         try {
-          res = await this.pedir("/api/tecnico/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operacoes: lote, agora: new Date(this.agora()).toISOString() }), cache: "no-store" }, this.prazoEnvioMs);
+          res = await this.pedir("/api/tecnico/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: corpo, cache: "no-store" }, this.prazoEnvioMs);
         } catch { falhouRede = true; break; }
+        // Só envio grande mede a rede (no pequeno, o tempo é quase todo a ida e volta, não a subida)
+        if (res.ok && corpo.length >= 100_000) this.vazao = corpo.length / Math.max(1, this.agora() - saiuEm);
         // Sessão vencida ou envio recusado por inteiro (4xx): o servidor não aplicou nada deste lote
         const naoAplicou = () => { for (const l of lote) incertos.delete(l.id); this.gravarIncertos(); };
         if (sessaoAcabou(res)) { this.sessaoExpirada = true; naoAplicou(); break; }
@@ -667,6 +701,10 @@ export class MotorSync {
         await this.banco.atualizar(mudadas);
         this.gravarIncertos();
         this.umPorVez = false; // um envio deu certo: a rede aguenta lotes de novo
+        // Celular ruim: o número desce a cada lote confirmado (antes, só no fim da rodada)
+        const confirmadas = mudadas.filter((m) => m.estado === "enviada").length;
+        if (this.progresso) this.progresso = { ...this.progresso, enviadas: Math.min(this.progresso.total, this.progresso.enviadas + confirmadas) };
+        await this.recontar();
       } finally {
         for (const l of lote) this.emEnvio.delete(l.id);
         this.marcaEnvio++;
