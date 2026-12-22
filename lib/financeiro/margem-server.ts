@@ -41,6 +41,41 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   const noPeriodo = (dia: string) => dia >= de && dia <= ate;
   const larga = faixaLarga(de, ate);
 
+  /* ── Os custos do período: não dependem da receita, então já saem junto com ela (as mesmas consultas) ── */
+  const custos = Promise.all([
+    // Cada saída (e estorno) para uma OS, com o custo (a mesma regra do custo real da obra)
+    movimentosDasOs(db, empresaId, { faixa: larga }),
+    db.atividadeOs.findMany({
+      where: { empresaId, status: { not: "CANCELADA" }, iniciadaEm: { not: null }, concluidaEm: { ...larga, not: null } },
+      select: SELECT_ATIVIDADE_CUSTO,
+    }),
+    db.despesaCampo.findMany({
+      where: { empresaId, ordemServicoId: { not: null }, status: "APROVADA", data: larga },
+      select: { ordemServicoId: true, valor: true, categoria: true, data: true },
+    }),
+    // Os itens das notas lançadas ligados a uma obra que não deram entrada no estoque (o que entrou conta na saída)
+    db.$queryRaw<{ projeto_id: string; valor: Prisma.Decimal; data: Date }[]>`
+      SELECT i.projeto_id, i.valor_total AS valor, n.data_emissao AS data
+      FROM notas_compra_itens i JOIN notas_compra n ON n.id = i.nota_id
+      WHERE n.empresa_id = ${empresaId} AND n.status = 'LANCADA' AND i.projeto_id IS NOT NULL
+        AND n.data_emissao >= ${larga.gte} AND n.data_emissao < ${larga.lt}
+        AND NOT (i.produto_id IS NOT NULL AND EXISTS (
+          SELECT 1 FROM movimentacoes_estoque e WHERE e.empresa_id = ${empresaId} AND e.origem = 'COMPRA' AND e.tipo = 'ENTRADA' AND e.ref_id = n.id AND e.produto_id = i.produto_id
+        ))`,
+    db.contaPagar.findMany({
+      where: {
+        empresaId, projetoId: { not: null }, status: { not: "CANCELADO" },
+        OR: [
+          { dataCompetencia: larga },
+          { AND: [{ dataCompetencia: null }, { dataVencimento: larga }] },
+          { AND: [{ dataCompetencia: null }, { dataVencimento: null }, { criadoEm: larga }] },
+        ],
+      },
+      select: { projetoId: true, valorTotal: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, notaCompraId: true, reembolsoTipo: true, tecnicoId: true },
+    }),
+  ]);
+  custos.catch(() => {}); // se a receita falhar antes, o erro dos custos não fica solto (o await abaixo ainda o lança)
+
   /* ── A receita: as contas do período e as retenções somadas de volta ── */
   const [competencia, retencoes] = await Promise.all([
     competenciaDaEmpresa(empresaId, { de, ate }, agora, db),
@@ -82,39 +117,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
     itensDaFatura.set(i.medicaoId, [...(itensDaFatura.get(i.medicaoId) ?? []), { os, valor: Number(i.valorTotal) }]);
   }
 
-  /* ── Os custos do período ── */
-  const [saidas, atividades, despesas, notas, pagar] = await Promise.all([
-    // Cada saída (e estorno) para uma OS, com o custo (a mesma regra do custo real da obra)
-    movimentosDasOs(db, empresaId, { faixa: larga }),
-    db.atividadeOs.findMany({
-      where: { empresaId, status: { not: "CANCELADA" }, iniciadaEm: { not: null }, concluidaEm: { ...larga, not: null } },
-      select: SELECT_ATIVIDADE_CUSTO,
-    }),
-    db.despesaCampo.findMany({
-      where: { empresaId, ordemServicoId: { not: null }, status: "APROVADA", data: larga },
-      select: { ordemServicoId: true, valor: true, categoria: true, data: true },
-    }),
-    // Os itens das notas lançadas ligados a uma obra que não deram entrada no estoque (o que entrou conta na saída)
-    db.$queryRaw<{ projeto_id: string; valor: Prisma.Decimal; data: Date }[]>`
-      SELECT i.projeto_id, i.valor_total AS valor, n.data_emissao AS data
-      FROM notas_compra_itens i JOIN notas_compra n ON n.id = i.nota_id
-      WHERE n.empresa_id = ${empresaId} AND n.status = 'LANCADA' AND i.projeto_id IS NOT NULL
-        AND n.data_emissao >= ${larga.gte} AND n.data_emissao < ${larga.lt}
-        AND NOT (i.produto_id IS NOT NULL AND EXISTS (
-          SELECT 1 FROM movimentacoes_estoque e WHERE e.empresa_id = ${empresaId} AND e.origem = 'COMPRA' AND e.tipo = 'ENTRADA' AND e.ref_id = n.id AND e.produto_id = i.produto_id
-        ))`,
-    db.contaPagar.findMany({
-      where: {
-        empresaId, projetoId: { not: null }, status: { not: "CANCELADO" },
-        OR: [
-          { dataCompetencia: larga },
-          { AND: [{ dataCompetencia: null }, { dataVencimento: larga }] },
-          { AND: [{ dataCompetencia: null }, { dataVencimento: null }, { criadoEm: larga }] },
-        ],
-      },
-      select: { projetoId: true, valorTotal: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, notaCompraId: true, reembolsoTipo: true, tecnicoId: true },
-    }),
-  ]);
+  const [saidas, atividades, despesas, notas, pagar] = await custos;
   const atividadesNoPeriodo = atividades.filter((a) => noPeriodo(chaveDiaBR(a.concluidaEm!)));
 
   /* ── A OS de cada coisa: a obra (ProjetoOs) e o contrato dela ── */

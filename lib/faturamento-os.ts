@@ -11,6 +11,8 @@ export interface MedicaoDaOs {
 
 type Db = Prisma.TransactionClient | typeof prisma;
 const VIVA = { status: { not: "CANCELADA" as const } };
+/** Quantas OS por consulta no lote (o Postgres aceita até 32 mil parâmetros) */
+const LOTE_OS = 5000;
 /** Medição viva — fora a que está sendo editada (ela pode manter os próprios itens) */
 const viva = (ignorar?: string) => (ignorar ? { ...VIVA, id: { not: ignorar } } : VIVA);
 const SELECT_MED = { id: true, numero: true, tokenPublico: true, avulsa: true } as const;
@@ -35,6 +37,27 @@ export async function osJaFaturada(osId: string, db: Db = prisma, ignorar?: stri
     }),
   ]);
   return item?.medicao ?? relatorio?.medicao ?? origem?.medicao ?? null;
+}
+
+/**
+ * Quais destas OS já estão faturadas (o mesmo critério de `osJaFaturada`, os três caminhos, medição cancelada fora):
+ * três consultas por lote no lugar de três por OS.
+ */
+export async function osJaFaturadasEmLote(osIds: string[], db: Db = prisma): Promise<Set<string>> {
+  const saida = new Set<string>();
+  const unicos = [...new Set(osIds)];
+  for (let i = 0; i < unicos.length; i += LOTE_OS) {
+    const lote = unicos.slice(i, i + LOTE_OS);
+    const [itens, relatorios, origens] = await Promise.all([
+      db.medicaoItem.findMany({ where: { ordemServicoId: { in: lote }, medicao: viva() }, select: { ordemServicoId: true } }),
+      db.relatorioOs.findMany({ where: { ordemServicoId: { in: lote }, escopo: "MEDICAO_COMPLETA", medicao: { is: viva() } }, select: { ordemServicoId: true } }),
+      db.medicaoItem.findMany({ where: { medicao: viva(), orcamento: { is: { osGerada: { is: { id: { in: lote } } } } } }, select: { orcamento: { select: { osGerada: { select: { id: true } } } } } }),
+    ]);
+    for (const x of itens) if (x.ordemServicoId) saida.add(x.ordemServicoId);
+    for (const x of relatorios) if (x.ordemServicoId) saida.add(x.ordemServicoId);
+    for (const x of origens) if (x.orcamento?.osGerada?.id) saida.add(x.orcamento.osGerada.id);
+  }
+  return saida;
 }
 
 /**
@@ -90,10 +113,38 @@ export async function itensFaturaveisDaOs(osId: string, op: { semMaterialCampo?:
     }),
     prisma.servicoAdicional.findMany({
       where: { ordemServicoId: osId, statusCobranca: "COBRAR", valor: { gt: 0 } },
-      orderBy: { criadoEm: "asc" },
+      // o id desempata dois adicionais do mesmo instante (a ordem não muda de uma leitura para outra)
+      orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
     }),
   ]);
   return { itens, adicionais };
+}
+
+/**
+ * O mesmo de `itensFaturaveisDaOs` para muitas OS de uma vez: 2 consultas por lote de OS no lugar de 2 por OS (o
+ * "A faturar" de uma empresa grande tem milhares de OS concluídas no ano). Cada OS recebe os itens e os adicionais na
+ * mesma ordem da consulta de uma OS só; a OS sem nada a cobrar vem com as duas listas vazias.
+ */
+export async function itensFaturaveisDasOs(osIds: string[]) {
+  type Itens = Awaited<ReturnType<typeof itensFaturaveisDaOs>>;
+  const saida = new Map<string, Itens>(osIds.map((id) => [id, { itens: [], adicionais: [] }]));
+  const unicos = [...saida.keys()];
+  for (let i = 0; i < unicos.length; i += LOTE_OS) {
+    const lote = unicos.slice(i, i + LOTE_OS);
+    const [itens, adicionais] = await Promise.all([
+      prisma.osItemOrcamento.findMany({
+        where: { ordemServicoId: { in: lote }, executado: true }, orderBy: [{ ordem: "asc" }, { id: "asc" }],
+        include: { orcamentoServico: { select: { servicoId: true } } },
+      }),
+      prisma.servicoAdicional.findMany({
+        where: { ordemServicoId: { in: lote }, statusCobranca: "COBRAR", valor: { gt: 0 } },
+        orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
+      }),
+    ]);
+    for (const it of itens) saida.get(it.ordemServicoId)?.itens.push(it);
+    for (const ad of adicionais) saida.get(ad.ordemServicoId)?.adicionais.push(ad);
+  }
+  return saida;
 }
 
 /* ───────────────────────── P5 — faturamento parcial ───────────────────────── */
