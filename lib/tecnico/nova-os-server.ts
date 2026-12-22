@@ -1,0 +1,94 @@
+/**
+ * NOVA OS pelo app do técnico (decisão do Edione, 22/12: o técnico cria OS e edita só as dele). A OS nasce agendada para
+ * agora e com ELE como executor: quem executa, o contrato e o prazo não vêm do aparelho. O escritório completa depois.
+ *
+ * A busca de cliente devolve só o nome e os locais (nunca CPF, CNPJ, telefone ou e-mail) e pede 2 letras.
+ */
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs } from "@/lib/os/abertura";
+import { prazoAoCriar } from "@/lib/os/prazo-execucao";
+import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
+import { erroDoLocalDaOs } from "@/lib/os/vinculos-os";
+
+export const BUSCA_MIN = 2;
+const MAX_CLIENTES = 20;
+/** Toque repetido (ou resposta perdida na rede): a mesma OS, da mesma pessoa, neste intervalo, não nasce duas vezes */
+const REPETIDA_MS = 2 * 60 * 1000;
+
+export const novaOsAppSchema = z.object({
+  clienteId: z.string().min(1, "Escolha o cliente."),
+  unidadeId: z.string().min(1).nullish(),
+  tipoOsId: z.string().min(1).nullish(),
+  descricao: z.string().trim().min(5, "Descreva o serviço (mínimo 5 caracteres).").max(2000, "Descrição com no máximo 2000 caracteres."),
+});
+export type NovaOsApp = z.infer<typeof novaOsAppSchema>;
+
+export interface ClienteNovaOs { id: string; nome: string; locais: { id: string; nome: string; cidade: string | null }[] }
+
+export async function buscarClientes(empresaId: string, busca: string): Promise<ClienteNovaOs[]> {
+  const q = busca.trim().slice(0, 80);
+  if (q.length < BUSCA_MIN) return [];
+  const contem = { contains: q, mode: "insensitive" as const };
+  const clientes = await prisma.cliente.findMany({
+    where: { empresaId, ativo: true, OR: [{ nome: contem }, { nomeFantasia: contem }] },
+    select: {
+      id: true, nome: true, nomeFantasia: true,
+      unidades: { where: { ativo: true }, select: { id: true, nome: true, cidade: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }], take: 100 },
+    },
+    orderBy: [{ nome: "asc" }, { id: "asc" }], take: MAX_CLIENTES,
+  });
+  return clientes.map((c) => ({ id: c.id, nome: c.nomeFantasia || c.nome, locais: c.unidades }));
+}
+
+/** Os tipos de OS que ELE atende (as habilidades da ficha): os outros a abertura recusaria */
+export async function tiposDoTecnico(empresaId: string, tecnicoId: string) {
+  const t = await prisma.tecnico.findFirst({
+    where: { id: tecnicoId, empresaId },
+    select: { competencias: { where: { ativo: true, empresaId }, select: { id: true, nome: true }, orderBy: { nome: "asc" } } },
+  });
+  return t?.competencias ?? [];
+}
+
+type Resultado = { ok: true; os: { id: string; numero: string; atividadeId: string | null }; repetida: boolean } | { ok: false; campo: string; erro: string };
+
+export async function criarOsPeloApp(d: NovaOsApp, quem: { empresaId: string; usuarioId: string; tecnicoId: string }, agora = new Date()): Promise<Resultado> {
+  const { empresaId, usuarioId, tecnicoId } = quem;
+  if (!(await prisma.cliente.count({ where: { id: d.clienteId, empresaId, ativo: true } }))) return { ok: false, campo: "clienteId", erro: "Cliente inválido." };
+  const erroLocal = await erroDoLocalDaOs(empresaId, d.clienteId, d.unidadeId);
+  if (erroLocal) return { ok: false, campo: "unidadeId", erro: erroLocal };
+  const prep = await prepararExecucao(empresaId, { tipoOsId: d.tipoOsId || null, dataAgendada: agora.toISOString(), tecnicoIds: [tecnicoId], responsavelId: tecnicoId });
+  if ("erro" in prep) return { ok: false, campo: "tipoOsId", erro: prep.erro };
+
+  const r = await prisma.$transaction(async (tx) => {
+    // A numeração trava a empresa: dois toques juntos passam por aqui um de cada vez, e o segundo já vê a OS do primeiro
+    const numero = await proximoNumeroOs(tx, empresaId);
+    const igual = await tx.ordemServico.findFirst({
+      where: { empresaId, criadoPorId: usuarioId, clienteId: d.clienteId, unidadeId: d.unidadeId || null, descricao: d.descricao, criadoEm: { gte: new Date(Date.now() - REPETIDA_MS) } },
+      select: { id: true, numero: true, atividades: { select: { id: true }, take: 1 } },
+    });
+    if (igual) throw new OsRepetida({ id: igual.id, numero: igual.numero, atividadeId: igual.atividades[0]?.id ?? null });
+    const criada = await tx.ordemServico.create({
+      data: {
+        empresaId, numero, clienteId: d.clienteId, unidadeId: d.unidadeId || null, responsavelId: usuarioId, criadoPorId: usuarioId,
+        status: "ABERTA", descricao: d.descricao, tipoOsId: prep.execucao.tipoOsId,
+        prazoExecucao: prazoAoCriar({ digitado: null, dataAgendada: prep.execucao.dataAgendada, diasDoTipo: prep.execucao.prazoExecucaoDias }),
+      },
+      select: { id: true, numero: true },
+    });
+    const atividadeId = await criarPrimeiraAtividade(tx, empresaId, criada.id, prep.execucao);
+    await tx.osHistorico.create({ data: { ordemServicoId: criada.id, usuarioId, acao: "OS criada", detalhes: `Ordem de serviço ${numero} criada pelo app do técnico.` } });
+    return { ...criada, atividadeId };
+  }).catch((e) => {
+    // A transação volta atrás: o número reservado não fica com buraco
+    if (e instanceof OsRepetida) return e;
+    throw e;
+  });
+  if (r instanceof OsRepetida) return { ok: true, os: r.os, repetida: true };
+  await sincronizarStatusOs(r.id, empresaId, usuarioId);
+  return { ok: true, os: r, repetida: false };
+}
+
+class OsRepetida extends Error {
+  constructor(readonly os: { id: string; numero: string; atividadeId: string | null }) { super("OS repetida"); }
+}
