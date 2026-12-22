@@ -40,7 +40,9 @@ export function ExcluirSemUso({ entidade, item, recarregar }: { entidade: Entida
     if (!item.ativo || !p.usos.length) { toast(`Não dá para excluir. ${p.motivo ?? ""}`.trim(), "erro"); return; }
     const imp = await obter<Impacto>(`${base}/impacto`);
     if (imp?.bloqueio) { toast(`Não dá para excluir. ${p.motivo} ${imp.bloqueio}`, "erro"); return; }
-    const avisos = (imp?.avisos ?? []).filter((a) => a !== AVISO_SEM_USO && !a.startsWith("Em uso:"));
+    // Pouco texto: o motivo já diz onde está em uso. Só o modelo de encargos soma o aviso do Inativar (o custo de quem
+    // usa passa a ser calculado pelo padrão do tipo de contrato).
+    const avisos = entidade === "modelos-encargos" ? (imp?.avisos ?? []).filter((a) => a !== AVISO_SEM_USO) : [];
     const mensagem = [p.motivo, ...avisos].join(" ");
     if (!(await confirmar({ titulo: "Não dá para excluir", mensagem, confirmarTexto: "Inativar", cancelarTexto: "Voltar" }))) return;
     const r = await fetch(base, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: false }) }).catch(() => null);
