@@ -28,10 +28,16 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  const horizonte = await rolarHorizonteDePrevisoes();
-  const recorrentes = await rolarHorizonteDeRecorrentes();
-  const faturamento = await rodarFaturamentoContratos();
-  const detalhes = await enviarDetalhesDoDia();
-  const faturarMes = await rodarFaturarMesAutomatico();
-  return NextResponse.json({ ok: true, horizonte, recorrentes, ...faturamento, detalhes, ...faturarMes });
+  // FX-27: um passo que falha não derruba os seguintes; a rodada responde 500 no fim, com o nome do que falhou
+  const falharam: string[] = [];
+  const passo = async <T>(nome: string, fazer: () => Promise<T>): Promise<T | null> => {
+    try { return await fazer(); } catch (e) { console.error(`[cron faturar-contratos] ${nome}`, e); falharam.push(nome); return null; }
+  };
+  const horizonte = await passo("horizonte", () => rolarHorizonteDePrevisoes());
+  const recorrentes = await passo("recorrentes", () => rolarHorizonteDeRecorrentes());
+  const faturamento = await passo("faturamento", () => rodarFaturamentoContratos());
+  const detalhes = await passo("detalhes", () => enviarDetalhesDoDia());
+  const faturarMes = await passo("faturarMes", () => rodarFaturarMesAutomatico());
+  const corpo = { ok: !falharam.length, horizonte, recorrentes, ...faturamento, detalhes, ...faturarMes };
+  return NextResponse.json(falharam.length ? { ...corpo, falharam } : corpo, { status: falharam.length ? 500 : 200 });
 }
