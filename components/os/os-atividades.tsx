@@ -54,6 +54,13 @@ const STATUS_LABELS: Record<string, string> = { AGENDADA: "Agendada", EM_ANDAMEN
 const TOM_STATUS: Record<string, TomStatus> = TOM_ESTADO_ATIVIDADE;
 
 /** O máximo de atividades que uma OS comporta pela lista (o plano de visitas tem o limite próprio) */
+
+/** O nome da atividade sem título digitado: a mesma regra da abertura da OS (lib/os/abertura.ts), o tipo ou "Atendimento".
+ *  O Field não pede título; o relatório já numera ("Atividade 2 · Atendimento"). */
+export function tituloPadraoAtividade(tipoNome?: string | null): string {
+  return tipoNome?.trim() || "Atendimento";
+}
+
 export const ATIVIDADES_MAX = 20;
 
 /**
@@ -230,7 +237,6 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
 
   async function criarAtividade(refazer: string[] = []) {
     setErroForm(""); setConflitosNova([]);
-    if (!form.titulo.trim()) { setErroForm("O título é obrigatório."); return; }
     if (!temExecutor(tecnicosNova)) { setFaltaExecutor(true); setErroForm(MSG_SEM_EXECUTOR_TELA); return; }
     if (horaRuimNova) { setErroForm(horaRuimNova); return; }
     setSalvando(true);
@@ -238,7 +244,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       const res = await fetch(`/api/ordens/${osId}/atividades`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...form, ...corpoExecucao(tecnicosNova), duracaoMin: form.duracaoMin ? Number(form.duracaoMin) : undefined,
+          // Como no Field, o título não é pedido: em branco, vale o nome do tipo ou "Atendimento" (como na abertura da OS)
+          ...form, titulo: form.titulo.trim() || tituloPadraoAtividade(nomeDoTipoNova), ...corpoExecucao(tecnicosNova), duracaoMin: form.duracaoMin ? Number(form.duracaoMin) : undefined,
           ...(continuacao.atividadeAnteriorId && { atividadeAnteriorId: continuacao.atividadeAnteriorId }),
           ...(continuacao.equipamentoIds.length && { equipamentoIds: continuacao.equipamentoIds }),
           ...(refazer.length && { refazer }),
@@ -290,6 +297,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     }
   }
 
+  const nomeDoTipoNova = tiposOs.find((t) => t.id === form.tipoOsId)?.nome ?? null;
   const formularioNova = mostraForm && (
     <div className="border border-frivo-200 bg-frivo-50/30 rounded-lg p-4 space-y-4" data-form-nova-atividade>
       <div className="flex items-center justify-between">
@@ -298,8 +306,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       </div>
       {/* A26: a anterior (o resumo e o recado) e os equipamentos pendentes, já marcados */}
       {atividades.length > 0 && <CartaoContinuacao osId={osId} onEscolha={setContinuacao} />}
-      <FormField label="Título" required>
-        <Input value={form.titulo} onChange={(e) => setForm((f) => ({ ...f, titulo: e.target.value }))} placeholder="Descrição breve da atividade" />
+      <FormField label="Título">
+        <Input value={form.titulo} onChange={(e) => setForm((f) => ({ ...f, titulo: e.target.value }))} placeholder={tituloPadraoAtividade(nomeDoTipoNova)} data-titulo-nova-atividade />
       </FormField>
       <FormField label="Tipo de OS">
         {/* UX-8 (Y3): tipo novo nasce aqui mesmo, sem abandonar a atividade */}
