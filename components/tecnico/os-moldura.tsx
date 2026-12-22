@@ -471,14 +471,15 @@ export const LISTA_MENU_OS = "rounded-card border border-surface-border bg-white
  * principal é outro). Item 14 (D3): o Concluir fica no fim — o que encerra a visita não é o primeiro toque do menu; com
  * algo faltando, ele abre a folha "Antes de concluir" (P-07, components/tecnico/faltam-ao-concluir).
  */
-export function MenuOs({ r, x, registrar, fechar, concluir, orcamento = false }: {
+export function MenuOs({ r, x, registrar, fechar, concluir, orcamento = false, pausar = true }: {
   r: RetratoAtividade; x: ExecucaoTela; registrar: Registrar; fechar: () => void;
+  /** "Pausar atividade" (false no acesso só de consulta: o servidor recusaria; varredura do app, 22/12) */ pausar?: boolean;
   /** "Concluir atividade" (null = o botão principal já é ele, ou não cabe) */ concluir: (() => void) | null;
   /** Item 23: "Precisa de orçamento" (não na prévia antes de chegar: marcar iniciaria a atividade) */ orcamento?: boolean;
 }) {
   return (
     <>
-      {podePausar(x) && <BotaoPausar r={r} x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
+      {pausar && podePausar(x) && <BotaoPausar r={r} x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
       {orcamento && <BotaoPrecisaOrcamento x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
       <BotaoLancarDespesa atividadeId={x.atividade.id} osNumero={x.os.numero} className={ITEM_MENU_OS} aoFechar={fechar} />
       {concluir && (

@@ -339,7 +339,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // Item 23: "Precisa de orçamento" (ou o aviso do tipo de OS) com a OS aberta, depois de chegar
   const orcamentoNoMenu = !so;
   // g2-28: com a despesa como único item (agendada, concluída, cancelada), sem o "⋯": ela vira um link no fim da tela
-  const soDespesa = !concluirNoMenu && !podePausar(x) && !orcamentoNoMenu;
+  const pausarNoMenu = !so && podePausar(x);
+  const soDespesa = !concluirNoMenu && !pausarNoMenu && !orcamentoNoMenu;
   const temMenu = !soDespesa;
   // Item 17: o QR da etiqueta (o aparelho tem o da unidade) — na linha do cartão, no Próximo, no Concluir e na pesquisa
   const qrDe = (id: string) => r.equipamentosUnidade.find((u) => u.id === id)?.qr?.codigo ?? null;
@@ -434,7 +435,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       {/* A18: a câmera rápida e o "Mais ações" na barra fina, ao lado do chat (o rodapé é só o botão principal) */}
       <TopoOs r={r} x={x} agora={agora} registrar={registrar} previa={previa}
         acoes={<AcoesDaBarraOs
-          menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} orcamento={orcamentoNoMenu} /> : null}
+          menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} orcamento={orcamentoNoMenu} pausar={pausarNoMenu} /> : null}
           camera={so ? undefined : naAbaFotos ? gerais.tirar : () => { void pedirMovimento(); setCameraAberta(true); }}
           cameraGerais={naAbaFotos && !so ? { desligada: gerais.lendo || !gerais.vagas, aviso: gerais.vagas ? null : gerais.aviso } : undefined} />} />
       {concluida && <AtividadeConcluida x={x} agora={agora} aEnviar={aEnviar} />}

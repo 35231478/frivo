@@ -589,6 +589,35 @@ describe("acesso só de consulta (OS › Visualizar; varredura do app, 22/12)", 
       expect($("[data-acao-principal='consulta']")?.textContent).toBe("Somente consulta. Para registrar a execução é preciso a permissão OS › Editar ou OS › Concluir.");
     } finally { usuarioDoTeste = USUARIO; }
   });
+
+  it("OS em andamento: o 'Mais ações' não oferece Pausar (o servidor recusa e a pausa ficava em 'Não enviado' para sempre)", async () => {
+    usuarioDoTeste = { ...USUARIO, podeGravar: false };
+    try {
+      ajustarRetrato = (r) => ({ ...r, execucao: { ...r.execucao, atividade: { ...r.execucao.atividade, status: "EM_ANDAMENTO" } } }) as RetratoAtividade;
+      await motor.baixarRetrato("aA");
+      online = false;
+      await abrirOs("aA");
+      const mais = $("[data-mais-acoes]");
+      if (mais) await clicar(mais);
+      expect(document.body.querySelector("[data-pausar]")).toBeNull();
+      expect(await fila()).toEqual([]);
+    } finally { usuarioDoTeste = USUARIO; }
+  });
+
+  it("OS pausada por outro da equipe: mostra a pausa, sem Retomar nem Encerrar sem concluir", async () => {
+    usuarioDoTeste = { ...USUARIO, podeGravar: false };
+    try {
+      ajustarRetrato = (r) => ({ ...r, execucao: { ...r.execucao, atividade: { ...r.execucao.atividade, status: "EM_ANDAMENTO" },
+        pausa: { clientId: "pX", motivo: "Falta de peça/material", impedimento: true, inicio: "2026-10-20T12:00:00.000Z", observacao: null } } }) as RetratoAtividade;
+      await motor.baixarRetrato("aA");
+      online = false;
+      await abrirOs("aA", "eqA");
+      expect($("[data-pausada]"), caixa.textContent!.slice(0, 400)).not.toBeNull();
+      expect($("[data-retomar]")).toBeNull();
+      expect($("[data-encerrar-nao-concluida]")).toBeNull();
+      expect(await fila()).toEqual([]);
+    } finally { usuarioDoTeste = USUARIO; }
+  });
 });
 
 describe("fechar o app no meio da medição (varredura do app, 22/12)", () => {
