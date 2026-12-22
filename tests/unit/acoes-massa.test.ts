@@ -53,6 +53,11 @@ vi.mock("@/lib/prisma", () => {
       if (!r) throw Object.assign(new Error("not found"), { code: "P2025" });
       Object.assign(r, data); escrever(m, "update", r); return hidratar(m, r);
     },
+    updateMany: async ({ where, data }: any) => {
+      const rs = T(m).filter((x) => casa(x, where));
+      rs.forEach((r) => { Object.assign(r, data); escrever(m, "updateMany", r); });
+      return { count: rs.length };
+    },
     create: async ({ data }: any) => { const r = { id: `${m}-${++db.seq}`, ...data }; T(m).push(r); escrever(m, "create", r); return hidratar(m, r); },
     findUnique: async ({ where }: any = {}) => { const w = Object.values(where).find((v) => v && typeof v === "object") ?? where; const r = T(m).find((x) => casa(x, w as Linha)); return r ? hidratar(m, r) : null; },
     upsert: async ({ where, create, update }: any) => { const w = Object.values(where).find((v) => v && typeof v === "object") ?? where; const r = T(m).find((x) => casa(x, w as Linha)); if (r) { Object.assign(r, update); return r; } const novo = { id: `${m}-${++db.seq}`, ...create }; T(m).push(novo); return novo; },

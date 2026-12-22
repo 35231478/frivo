@@ -5,6 +5,7 @@ import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-
 import { retirarEquipamentoDasFuturas, textoRetirada } from "@/lib/pmoc-futuras-server";
 import { prisma } from "@/lib/prisma";
 import { acertarVendaDaOs } from "@/lib/estoque/venda-server";
+import { confirmarRetornosDe, reabrirRetornosDe } from "@/lib/retornos/pendencia-server";
 import { fecharPendenciasPeloOrcamento, reabrirPendenciasDoOrcamento, semDerrubarPendencia } from "@/lib/orcamentos/pendencia-server";
 import { contratoGeraFinanceiro, encerrarFinanceiroDoContrato, gerarPrevisaoContratoContasReceber, reabrirOsDoContrato } from "@/lib/financeiro-server";
 import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
@@ -69,6 +70,7 @@ export async function cancelarOs(id: string, ctx: ContextoItem, opts: { recusa?:
   await prisma.$transaction(async (tx) => {
     await tx.ordemServico.update({ where: { id }, data: { status: "CANCELADA" } });
     await acertarVendaDaOs(tx, { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId }, id);
+    await reabrirRetornosDe(tx, ctx.empresaId, { osId: id });
   });
   // Os técnicos das atividades em aberto recebem o push "OS cancelada" (depois da resposta)
   agendarPush(() => notificarOsCancelada(ctx.empresaId, id, ctx.motivo));
@@ -162,6 +164,7 @@ export async function cancelarOrcamento(id: string, ctx: ContextoItem): Promise<
   await prisma.$transaction(async (tx) => {
     await tx.orcamento.update({ where: { id }, data: { status: "CANCELADO", lembretesAtivos: false } });
     await cancelarPrevistasDoOrcamento(tx, { id, codigo: o.codigo, empresaId: ctx.empresaId }, ctx.usuarioId);
+    await reabrirRetornosDe(tx, ctx.empresaId, { orcamentoId: id });
   });
   // A vistoria que pediu este orçamento volta à fila "Orçamento a fazer"
   await semDerrubarPendencia(() => reabrirPendenciasDoOrcamento(ctx.empresaId, { id, codigo: o.codigo }, ctx.usuarioId));
@@ -190,6 +193,7 @@ export async function reativarOrcamento(id: string, ctx: ContextoItem): Promise<
       },
     });
     await substituirComissoesNaReativacao(tx, ctx.empresaId, id);
+    await confirmarRetornosDe(tx, ctx.empresaId, { orcamentoId: id }, ctx.usuarioNome);
   }, { timeout: 60_000 });
   // O orçamento vale de novo: a pendência que o cancelamento devolveu à fila fecha com ele
   await semDerrubarPendencia(() => fecharPendenciasPeloOrcamento(ctx.empresaId, { id, codigo: o.codigo }, [o.osOrigemId, ...o.ordensServico.map((v) => v.ordemServicoId)], ctx.usuarioId));

@@ -25,6 +25,7 @@ import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
 import { estagioAutomatico, statusCorresponde } from "@/lib/os/status";
 import { lerPrazoDigitado } from "@/lib/os/prazo-execucao";
 import { lerPrevistoDigitado, PREVISTO_MAXIMO } from "@/lib/os/previsto-executado";
+import { confirmarRetornosDe, reabrirRetornosDe } from "@/lib/retornos/pendencia-server";
 import { travaIniciarOs } from "@/lib/pedido-cliente/server";
 import { diaCivilUTC, ehDiaCivil, instanteBR, partesBR } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
@@ -295,6 +296,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (reabrindo) await liberarDevolvidosAoReabrir(tx, id);
     // QA-38: o orçamento faturado passa a vender sem a OS (cancelada) ou volta a sair por ela (reaberta)
     if (reabrindo || (status === "CANCELADA" && existente.status !== "CANCELADA")) await acertarVendaDaOs(tx, { empresaId, usuarioId }, id);
+    // O retorno programado que esta OS confirmou volta para a fila com ela cancelada, e fecha de novo com ela reaberta
+    if (reabrindo) await confirmarRetornosDe(tx, empresaId, { osId: id }, session.user!.name ?? "usuário");
+    else if (status === "CANCELADA" && existente.status !== "CANCELADA") await reabrirRetornosDe(tx, empresaId, { osId: id });
     return o;
   });
   // O prazo de atendimento é o do contrato para a prioridade da OS, contado da abertura do chamado:
