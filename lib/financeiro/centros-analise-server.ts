@@ -12,6 +12,8 @@ import { mesesDoPeriodo } from "@/lib/financeiro/margem";
 import { montarAnaliseCentros, type AnaliseCentros } from "@/lib/financeiro/centros-analise";
 import { montarLancamentosCentros } from "@/lib/financeiro/centros-lancamentos";
 import { categoriasDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
+import { juntarFolhaDosCentros } from "@/lib/financeiro/sigilo-folha";
+import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { categoriasDeRetencao } from "@/lib/financeiro/relatorio-retencoes";
 
 export interface AnaliseCentrosDaEmpresa extends AnaliseCentros {
@@ -42,16 +44,18 @@ export async function analiseCentrosDaEmpresa(empresaId: string, sp: ParamsUrl, 
 /**
  * Lançamentos por categoria e centro de custo (centros-lancamentos.ts): os mesmos movimentos da Análise, com a origem
  * de cada um. Os nomes das categorias são os do plano da empresa e os das retenções. A tela pagina; o Exportar leva tudo.
+ * `semFolha`: sem a permissão Custo de pessoal, a folha sai somada por categoria e centro.
  */
-export async function lancamentosCentrosDaEmpresa(empresaId: string, sp: ParamsUrl, o: { exportar?: boolean } = {}, agora: Date = new Date(), db: Db = prisma) {
+export async function lancamentosCentrosDaEmpresa(empresaId: string, sp: ParamsUrl, o: { exportar?: boolean; semFolha?: boolean } = {}, agora: Date = new Date(), db: Db = prisma) {
   const { periodo, dias } = periodoDoRelatorioAnual(sp, agora);
-  const [{ movimentos }, categorias, centros] = await Promise.all([
+  const [{ movimentos }, folha, categorias, centros] = await Promise.all([
     movimentosPorCentro(empresaId, { ...periodo, dias }, agora, db),
+    folhaOculta(empresaId, o.semFolha, db),
     categoriasDaEmpresa(empresaId, db),
     db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
   ]);
   const l = montarLancamentosCentros({
-    movimentos, categorias: [...categorias, ...categoriasDeRetencao()], centros,
+    movimentos: juntarFolhaDosCentros(movimentos, folha), categorias: [...categorias, ...categoriasDeRetencao()], centros,
     centro: um(sp.centro) || null, categoria: um(sp.categoria) || null, tipo: um(sp.tipo) || null,
   });
   const { pagina: pedida, porPagina } = lerPaginacao(sp);

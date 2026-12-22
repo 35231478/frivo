@@ -69,7 +69,7 @@ export const ATIVIDADES_MAX = 20;
  * (o formulário abre logo abaixo dele); sem isso, o botão fica no rodapé da lista, como sempre.
  * `antesDaLista`: o que vai entre o cabeçalho e a lista (o plano de visitas da OS em campanha).
  */
-export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "" }: {
+export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "", semNova = false }: {
   osId: string; atividades: any[]; clienteId?: string; unidadeId?: string | null; onMudou?: () => void;
   /** OS igual ao Field (parte 7): a atividade nova já vem com o Tipo de OS da OS */
   tipoOsPadrao?: string;
@@ -94,6 +94,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   onCompartilhar?: (a: any) => void;
   /** Parte 2: editar abre a página "Editar atividade" (no lugar da Geral), em vez da janela */
   onEditarAtividade?: (a: any) => void;
+  /** OS concluída e sem "Reabrir OS": não há atividade nova (tiraria a OS de Concluída) */
+  semNova?: boolean;
 }) {
   const [atividades, setAtividades] = useState(iniciais);
   // Agenda (anotação do Edione, 07/12): o dia escolhido já traz a hora padrão da empresa
@@ -143,7 +145,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   const [horaRuimEdicao, setHoraRuimEdicao] = useState<string | null>(null);
   // A ordem do painel: pela data agendada (o "dia da OS" de relance), sem data no fim, canceladas por último
   const lista = ordenarParaPainel(atividades);
-  const podeCriar = podeEditar && atividades.length < ATIVIDADES_MAX;
+  const podeCriar = podeEditar && !semNova && atividades.length < ATIVIDADES_MAX;
 
   function abrirEdicao(a: any) {
     setErroModal("");

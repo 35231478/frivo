@@ -8,6 +8,7 @@ import { valorSemMoeda } from "@/lib/planilha";
 import { categoriasDaLinha } from "@/lib/financeiro/rateio-filtro";
 import { CONTA_EM_BRANCO, etiquetaDaLinha, ROTULO_SITUACAO_EXTRATO, valorNaLista } from "@/lib/financeiro/extrato";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { FolhaImpressao } from "@/components/financeiro/folha-impressao";
 
 export const metadata: Metadata = { title: { absolute: "Extrato" } };
@@ -21,7 +22,7 @@ export default async function ImprimirExtratoPage({ searchParams }: { searchPara
   const empresaId = u.empresaId;
 
   const [e, empresa, categorias] = await Promise.all([
-    extratoDaEmpresa(empresaId, sp),
+    extratoDaEmpresa(empresaId, sp, undefined, undefined, { semFolha: semFolhaPara(u) }),
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, cnpj: true } }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
   ]);

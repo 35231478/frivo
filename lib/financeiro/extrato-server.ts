@@ -23,6 +23,8 @@ import {
 } from "@/lib/financeiro/extrato";
 import { faturasDaConta } from "@/lib/financeiro/fatura-cartao-server";
 import { rotuloMesFatura } from "@/lib/financeiro/fatura-cartao";
+import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
+import { juntarFolhaDoCaixa } from "@/lib/financeiro/sigilo-folha";
 
 /** Os parâmetros da URL que filtram a lista (o período e a conta escolhem as linhas e o saldo) */
 export const PARAMS_FILTRO_EXTRATO = ["q", "card", "categoria", "centro", "pessoa", "situacao", "tipo", "conciliacao", ...PARAMS_FAIXA_EXTRATO, ...PARAMS_LANCAMENTO_EXTRATO] as const;
@@ -57,9 +59,10 @@ function faixaDoSaldo(desde: string | undefined, ate: string | null, agora: Date
 
 /**
  * `contaTravada`: a aba Movimentações do detalhe da conta (Parte 6). Só essa conta, mesmo inativa (o histórico dela);
- * o parâmetro "contas" da URL não vale
+ * o parâmetro "contas" da URL não vale. `semFolha`: quem não tem a permissão Folha vê uma linha "Folha de pagamento" por dia,
+ * juntada antes do saldo; quem só soma (fluxo, DRE, painel) não passa a opção
  */
-export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, opts: { contaTravada?: string } = {}): Promise<ExtratoDaEmpresa> {
+export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, opts: { contaTravada?: string; semFolha?: boolean } = {}): Promise<ExtratoDaEmpresa> {
   const periodo = lerPeriodo(sp, agora);
   const hoje = hojeBR(agora);
   const dias = periodo.dias ?? { de: null, ate: null };
@@ -93,13 +96,14 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
       },
     }),
   ]);
-  const realizados = movimentosRealizados(fontes, faixaDoSaldo(desde, ateRealizado, agora).dias);
+  const folha = await folhaOculta(empresaId, opts.semFolha, db);
+  const realizados = juntarFolhaDoCaixa(movimentosRealizados(fontes, faixaDoSaldo(desde, ateRealizado, agora).dias), folha);
   const abertos = [
-    ...linhasEmAberto({
+    ...juntarFolhaDoCaixa(linhasEmAberto({
       receber: receber.map((c) => ({ ...c, nome: c.cliente.nomeFantasia ?? c.cliente.nome })),
       // A conta de onde a despesa vai sair (a conta de pagamento, P0 do contas a pagar); sem ela, "(Em branco)"
       pagar: pagar.map((c) => ({ ...c, nome: fornecedorDaConta(c).nome })),
-    }, hoje),
+    }, hoje), folha),
     // Respostas do Edione: a fatura fechada do cartão entra no previsto como a transferência que vai pagá-la
     ...linhasDeFaturas(await faturasPrevistas(empresaId, agora, db), hoje),
   ];

@@ -21,6 +21,7 @@ import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { criarDespesa } from "@/lib/financeiro/nova-despesa-server";
 import { dadosDaConta, geraSozinha, janelaDuplicidade, motivoNaoGerar, pareceMesmaConta } from "@/lib/notas-recebidas/conta";
 import { ErroRecebidas } from "@/lib/notas-recebidas/servidor";
+import { condicoesDaFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -246,7 +247,7 @@ export async function desfazerVinculo(empresaId: string, notaId: string) {
  * As contas para o Vincular. Sem texto: as parecidas com a nota primeiro, depois as do mesmo fornecedor (as mais
  * recentes). Com texto: número, descrição ou fornecedor. Nunca as canceladas nem as já ligadas a outra nota.
  */
-export async function contasParaVincular(empresaId: string, notaId: string, q: string) {
+export async function contasParaVincular(empresaId: string, notaId: string, q: string, semFolha = false) {
   const n = await notaDaEmpresa(prisma, empresaId, notaId);
   const cnpjs = [n.emitenteCnpj, formatarCpfCnpj(n.emitenteCnpj)];
   const texto = literalNaBusca(q.trim().slice(0, 100));
@@ -256,6 +257,7 @@ export async function contasParaVincular(empresaId: string, notaId: string, q: s
   const contas = await prisma.contaPagar.findMany({
     where: {
       empresaId, status: { not: "CANCELADO" },
+      ...(semFolha && { AND: [(await condicoesDaFolha(empresaId)).semFolha] }),
       ...(texto
         ? { OR: [{ numero: { contains: texto, mode: "insensitive" } }, { descricao: { contains: texto, mode: "insensitive" } }, { fornecedor: { contains: texto, mode: "insensitive" } }] }
         : doFornecedor),

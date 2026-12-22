@@ -3,6 +3,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { SELECT_ARQUIVO_ANEXO_PAGAR, contaPagarParaAnexos } from "@/lib/financeiro/anexos-pagar-server";
+import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 type Params = { params: Promise<{ id: string; anexoId: string }> };
 
@@ -17,6 +18,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const { id, anexoId } = await params;
+  const folha = await recusaFolha(guard.session.user!, id);
+  if (folha) return folha;
   if (!(await contaPagarParaAnexos(empresaId, id))) return NAO_ENCONTRADO();
   const anexo = await prisma.contaPagarAnexo.findFirst({ where: { id: anexoId, contaPagarId: id, empresaId }, select: SELECT_ARQUIVO_ANEXO_PAGAR });
   if (!anexo) return NAO_ENCONTRADO();
@@ -29,6 +32,8 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const { id, anexoId } = await params;
+  const folha = await recusaFolha(guard.session.user!, id);
+  if (folha) return folha;
   if (!(await contaPagarParaAnexos(empresaId, id))) return NAO_ENCONTRADO();
   const r = await prisma.contaPagarAnexo.deleteMany({ where: { id: anexoId, contaPagarId: id, empresaId } });
   if (!r.count) return NAO_ENCONTRADO();

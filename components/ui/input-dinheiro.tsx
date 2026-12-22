@@ -7,7 +7,8 @@ import { lerDinheiro, limparDigitacaoDinheiro, textoDinheiro } from "@/lib/ui/di
 
 /**
  * Campo de dinheiro: "R$" na frente, vírgula nos centavos e o milhar com ponto ao sair do campo
- * ("1850,5" vira "1.850,50"). O valor é o número em reais (null quando vazio). O componente único para
+ * ("1850,5" vira "1.850,50"). Ao entrar no campo, o valor fica selecionado, e o que se digita troca o valor inteiro.
+ * Aceita "1850", "1850,5", "1.850,50" e "1850.50". O valor é o número em reais (null quando vazio). O componente único para
  * dinheiro daqui em diante (docs/contas-receber/proposta.md, 1.2).
  */
 export function InputDinheiro({ valor, onChange, className, semPrefixo, ...props }: {
@@ -31,6 +32,7 @@ export function InputDinheiro({ valor, onChange, className, semPrefixo, ...props
         type="text" inputMode="decimal" autoComplete="off" placeholder={props.placeholder ?? "0,00"}
         className={cn(!semPrefixo && "pl-9", "text-right tabular-nums", className)}
         value={texto}
+        // Ao entrar, o valor fica selecionado (o Input faz isso com todo campo de valor): digitar troca o valor inteiro
         onFocus={(e) => { focado.current = true; props.onFocus?.(e); }}
         onChange={(e) => { const t = limparDigitacaoDinheiro(e.target.value); setTexto(t); onChange(lerDinheiro(t)); }}
         onBlur={(e) => { focado.current = false; setTexto(textoDinheiro(lerDinheiro(texto))); props.onBlur?.(e); }}

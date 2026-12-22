@@ -24,6 +24,7 @@ import { ErroRateio, rateioSchema } from "@/lib/financeiro/rateio-receber-server
 import { conferirRateioDespesa, gravarRateioPagar, lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import { descreverAlteracoes, type AlteracaoConta } from "@/lib/financeiro/conta-receber-gestao";
+import { recusaFolha, recusaVirarFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
  * O corpo da edição + o rateio (P3): uma lista troca as linhas; null tira o rateio (a categoria e o centro de custo
@@ -41,6 +42,8 @@ export async function GET(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "visualizar");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
+  const folha = await recusaFolha(guard.session.user!, id);
+  if (folha) return folha;
 
   const conta = await prisma.contaPagar.findFirst({
     where: { id, empresaId: guard.session.user.empresaId },
@@ -55,6 +58,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
+  const folha = await recusaFolha(guard.session.user!, id);
+  if (folha) return folha;
   const empresaId = guard.session.user.empresaId;
 
   const existente = await prisma.contaPagar.findFirst({
@@ -65,6 +70,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const parsed = schemaEdicao.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
   const d = parsed.data;
+  const viraFolha = await recusaVirarFolha(guard.session.user!, d);
+  if (viraFolha) return viraFolha;
 
   // Conciliada com o extrato do banco: só a descrição (e os anexos, pela rota deles), como no Conta Azul
   // (lib/financeiro/lancamento-conciliado). A paga e conciliada ainda troca a descrição.
@@ -219,6 +226,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
+  const folha = await recusaFolha(guard.session.user!, id);
+  if (folha) return folha;
   const empresaId = guard.session.user.empresaId;
 
   const existente = await prisma.contaPagar.findFirst({

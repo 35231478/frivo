@@ -21,6 +21,7 @@ import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { passaClassificacao, type ClassificacaoRateio } from "@/lib/financeiro/rateio-filtro";
 import { hrefContaPagar, noPeriodo, type DiasPeriodo } from "@/lib/financeiro/movimentos";
 import { ladoDoEncargo, rotuloEncargo, type OperacaoEncargo } from "@/lib/financeiro/encargos-baixa";
+import { juntarFolhaDaCompetencia } from "@/lib/financeiro/sigilo-folha";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 const reais = (c: number) => c / 100;
@@ -106,6 +107,8 @@ export interface LinhaCompetencia {
   rateio?: ClassificacaoRateio;
   href: string;
   origemFrivo: { rotulo: string; href: string } | null;
+  /** Quantos lançamentos a linha "Folha de pagamento" junta */
+  agrupadas?: number;
 }
 
 const ultimoDia = (ano: number, mes: number) => new Date(Date.UTC(ano, mes, 0)).getUTCDate();
@@ -225,10 +228,10 @@ export interface TotalCompetencia { v: number; q: number }
 export interface TotaisCompetencia { receitas: TotalCompetencia; despesas: TotalCompetencia; total: TotalCompetencia }
 
 /** Receitas, despesas (com sinal) e o total do período, das linhas que passam nos filtros */
-export function totaisCompetencia(linhas: Pick<LinhaCompetencia, "tipo" | "valor">[]): TotaisCompetencia {
+export function totaisCompetencia(linhas: Pick<LinhaCompetencia, "tipo" | "valor" | "agrupadas">[]): TotaisCompetencia {
   let r = 0, d = 0, qr = 0, qd = 0;
   for (const l of linhas) {
-    if (l.tipo === "ENTRADA") { r += cent(l.valor); qr++; } else { d += cent(l.valor); qd++; }
+    if (l.tipo === "ENTRADA") { r += cent(l.valor); qr++; } else { d += cent(l.valor); qd += l.agrupadas ?? 1; }
   }
   return { receitas: { v: reais(r), q: qr }, despesas: { v: reais(-d), q: qd }, total: { v: reais(r - d), q: qr + qd } };
 }
@@ -251,9 +254,12 @@ export function montarCompetencia(p: {
   /** A parte da linha no filtro de categoria e centro (a conta com rateio); sem ela, o valor inteiro */
   parte?: (l: LinhaCompetencia) => number;
   filtros: FiltrosCompetencia; ordem?: OrdemCompetencia; dir?: "asc" | "desc";
+  /** As contas de folha que a pessoa não pode ver: viram uma linha por categoria */
+  folha?: ReadonlySet<string>;
 }): Competencia {
-  const todas = [...p.receitas.map(linhaDaReceita), ...p.despesas.filter((d) => !ehParcelaDeOutroLancamento(d)).map(linhaDaDespesa),
-    ...(p.encargos ?? []).map(linhaDoEncargo)].filter((l) => noPeriodo(l.dia, p.dias));
+  // A folha que a pessoa não pode ver vira uma linha por categoria; o encargo da baixa dela também (sem o nome)
+  const todas = juntarFolhaDaCompetencia([...p.receitas.map(linhaDaReceita), ...p.despesas.filter((d) => !ehParcelaDeOutroLancamento(d)).map(linhaDaDespesa),
+    ...(p.encargos ?? []).map(linhaDoEncargo)].filter((l) => noPeriodo(l.dia, p.dias)), p.folha ?? new Set());
   // A faixa soma o que passa nos filtros; a parte escolhida nela (card) só filtra a lista, como no Contas a receber
   const filtradas = todas.filter((l) => linhaPassaCompetencia(l, p.filtros)).flatMap((l) => {
     const valor = p.parte?.(l) ?? l.valor;
