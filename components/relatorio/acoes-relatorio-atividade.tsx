@@ -41,7 +41,15 @@ function abaComAviso(): Window | null {
  * avisa que leva alguns segundos), espera o PDF ficar pronto e só então abre: no celular na mesma aba (o leitor do
  * aparelho), no computador numa aba nova para imprimir. Os links seguem com o endereço do PDF (sem script, abrem direto).
  */
-export function AcoesRelatorioAtividade({ pdf, portal = null }: { pdf: string; /** R4: o endereço do portal do cliente; null = sem a entrada */ portal?: string | null }) {
+export function AcoesRelatorioAtividade({ pdf, portal = null, imprimir = true, codigo = null }: {
+  pdf: string;
+  /** R4: o endereço do portal do cliente; null = sem a entrada */
+  portal?: string | null;
+  /** Relatório único (e): o relatório da OS já tem o "Imprimir / PDF" no topo (no idioma escolhido); aqui, só o baixar */
+  imprimir?: boolean;
+  /** Relatório único (e): o código de verificação do relatório da OS, o mesmo impresso no PDF (com o QR) */
+  codigo?: string | null;
+}) {
   const [preparando, setPreparando] = useState<Acao | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
@@ -79,11 +87,11 @@ export function AcoesRelatorioAtividade({ pdf, portal = null }: { pdf: string; /
           {preparando === "baixar" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
           {preparando === "baixar" ? TEXTO_PREPARANDO : "Baixar PDF"}
         </a>
-        <a href={urlImprimirPdf(pdf)} target="_blank" rel="noopener noreferrer" onClick={(e) => abrir(e, "imprimir")} aria-disabled={ocupado || undefined} data-imprimir-relatorio
+        {imprimir && <a href={urlImprimirPdf(pdf)} target="_blank" rel="noopener noreferrer" onClick={(e) => abrir(e, "imprimir")} aria-disabled={ocupado || undefined} data-imprimir-relatorio
           className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-surface-border bg-white px-5 py-2.5 text-sm font-semibold text-ink hover:bg-surface-alt ${ocupado ? "opacity-70 pointer-events-none" : ""}`}>
           {preparando === "imprimir" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
           {preparando === "imprimir" ? TEXTO_PREPARANDO : "Imprimir"}
-        </a>
+        </a>}
         {portal && (
           <a href={portal} target="_blank" rel="noopener noreferrer" data-entrar-portal
             className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-surface-border bg-white px-5 py-2.5 text-sm font-semibold text-ink hover:bg-surface-alt">
@@ -92,6 +100,7 @@ export function AcoesRelatorioAtividade({ pdf, portal = null }: { pdf: string; /
         )}
       </div>
       {aviso && <p className="mt-2 text-center text-xs text-ink-muted" role="status" data-aviso-pdf>{aviso}</p>}
+      {codigo && <p className="mt-3 text-center text-xs text-ink-subtle" data-codigo-verificacao>Código de verificação <span className="font-mono font-semibold text-ink">{codigo}</span></p>}
     </div>
   );
 }

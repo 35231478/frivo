@@ -272,9 +272,8 @@ function camposCapa(x: DadosRelatorioAtividadePdf, c: ConteudoAtividade): { rotu
   ];
 }
 
-function capa(d: Desenho, x: DadosRelatorioAtividadePdf) {
+function capa(d: Desenho, x: DadosRelatorioAtividadePdf, n: string = x.numero) {
   d.escrever(d.caber(tituloPdf(x).toLocaleUpperCase("pt-BR"), d.util - 110, 16, d.negrito), MARGEM, d.y, { tamanho: 16, fonte: d.negrito });
-  const n = x.numero;
   d.escrever(n, d.largura - MARGEM - d.negrito.widthOfTextAtSize(d.limpo(n), 12), d.y + 2, { tamanho: 12, fonte: d.negrito, cor: C.acento });
   d.y += 26;
   const e = x.empresa;
@@ -512,28 +511,85 @@ function verificacaoPdf(d: Desenho, v: NonNullable<DadosRelatorioAtividadePdf["v
   d.y = topo + Math.max(lado, 54) + 8;
 }
 
-/** O relatório da atividade em PDF. */
+/** O relatório da atividade em PDF (uma visita). */
 export async function gerarRelatorioAtividadePdf(x: DadosRelatorioAtividadePdf, op: OpcoesPdfAtividade = {}): Promise<{ bytes: Uint8Array; nomeArquivo: string; fotos: ContagemFotos }> {
+  return gerarRelatorioPdf([x], { numero: x.numero, aceite: x.aceite, verificacao: x.verificacao ?? null }, op);
+}
+
+/** Relatório único (e): o que vale para a OS inteira, uma vez no fim (o aceite é um por OS; o QR abre o relatório da OS) */
+export interface FechoRelatorioOs {
+  numero: string;
+  /** O número de cada parte na OS e o total de atividades, como nas seções da página ("Atividade 2 de 3") */
+  secoes?: { numeros: number[]; total: number };
+  aceite: DadosRelatorioAtividadePdf["aceite"];
+  verificacao: DadosRelatorioAtividadePdf["verificacao"];
+}
+
+/**
+ * Relatório único (e): o PDF do relatório da OS, um só. Cada atividade concluída é uma seção (a partir de uma folha
+ * nova), com a capa dela (data, horas, local), os equipamentos, as fotos, os materiais e a execução técnica com o
+ * responsável daquela visita. O aceite do cliente (um por OS, confirma o relatório inteiro) e a verificação saem uma
+ * vez, no fim. O teto de fotos vale para o PDF inteiro.
+ */
+export async function gerarRelatorioOsPdf(partes: DadosRelatorioAtividadePdf[], fecho: FechoRelatorioOs, op: OpcoesPdfAtividade = {}): Promise<{ bytes: Uint8Array; nomeArquivo: string; fotos: ContagemFotos }> {
+  if (!partes.length) throw new Error("O relatório da OS ainda não tem atividade concluída.");
+  return gerarRelatorioPdf(partes, fecho, op);
+}
+
+/** O título da faixa de cada seção no PDF da OS: "Atividade 2 de 3 · Coordenação · 20/12/2026" */
+export function tituloDaVisita(x: DadosRelatorioAtividadePdf, numero: number, total: number): string {
+  const dia = x.conteudo?.horas.dia ?? x.atividade.concluidaEm ?? null;
+  return [`Atividade ${numero} de ${total}`, x.atividade.titulo || x.atividade.tipoOs?.nome, dia ? formatarData(dia) : null].filter(Boolean).join(" · ");
+}
+
+async function gerarRelatorioPdf(xs: DadosRelatorioAtividadePdf[], fechoOs: FechoRelatorioOs, op: OpcoesPdfAtividade): Promise<{ bytes: Uint8Array; nomeArquivo: string; fotos: ContagemFotos }> {
+  const x0 = xs[0];
+  const varias = xs.length > 1;
   const pdf = await PDFDocument.create();
-  pdf.setTitle(tituloArquivoRelatorio(x.numero, x.os.numero));
+  pdf.setTitle(tituloArquivoRelatorio(fechoOs.numero, x0.os.numero));
   pdf.setProducer("Frivo");
   const normal = await pdf.embedFont(StandardFonts.Helvetica);
   const negrito = await pdf.embedFont(StandardFonts.HelveticaBold);
   const d = new Desenho(pdf, normal, negrito, {
-    empresa: x.empresa.nomeFantasia || x.empresa.nome, titulo: `${tituloPdf(x)} ${x.numero}`, geradoEm: formatarData(x.geradoEm, "dd/MM/yyyy 'às' HH:mm"),
+    empresa: x0.empresa.nomeFantasia || x0.empresa.nome, titulo: varias ? `Relatório ${fechoOs.numero}` : `${tituloPdf(x0)} ${x0.numero}`, geradoEm: formatarData(x0.geradoEm, "dd/MM/yyyy 'às' HH:mm"),
   });
-  const c = x.conteudo ?? null;
-  // As fotos são escolhidas ANTES de desenhar: o aviso do que ficou de fora vai no topo da primeira página
-  const { grupos, contagem } = await prepararFotos(pdf, gruposDeFotos(x), op);
-  const nEq = x.equipamentos.length, nAd = x.adicionais.length;
-  const fotosEq = grupos.slice(0, nEq), fotosAd = grupos.slice(nEq, nEq + nAd), fotosServico = grupos[nEq + nAd];
+  // As fotos são escolhidas ANTES de desenhar, de todas as visitas juntas (o teto é do PDF): o aviso do que ficou de
+  // fora vai no topo da primeira página
+  const gruposDe = xs.map(gruposDeFotos);
+  const { grupos: todos, contagem } = await prepararFotos(pdf, gruposDe.flat(), op);
   // R4: a miniatura do cabeçalho de cada equipamento (a foto do cadastro; sem ela, o ícone do tipo). Fora da conta das fotos
   const lerCapa = op.lerFoto ?? ((f: FotoRelatorio) => bytesDeDataUrl(f.url));
-  const capas = await Promise.all(x.equipamentos.map(async (b) => embutirMiniatura(pdf, b.fotoCadastro ? await lerCapa(b.fotoCadastro) : null)));
-
   d.novaPagina();
   avisoFotos(d, contagem);
-  capa(d, x);
+  let ini = 0;
+  for (let i = 0; i < xs.length; i++) {
+    const x = xs[i];
+    const grupos = todos.slice(ini, ini + gruposDe[i].length);
+    ini += gruposDe[i].length;
+    const ultima = i === xs.length - 1;
+    if (i > 0) d.novaPagina();
+    if (varias || (fechoOs.secoes?.total ?? 1) > 1) d.paragrafo(tituloDaVisita(x, fechoOs.secoes?.numeros[i] ?? i + 1, fechoOs.secoes?.total ?? xs.length), { tamanho: 9, cor: C.apoio, depois: 6 });
+    await visita(pdf, d, x, grupos, lerCapa, ultima ? fechoOs.aceite : null, ultima ? fechoOs.verificacao ?? null : null, varias ? fechoOs.numero : x.numero);
+  }
+
+  d.rodapes(d.paginas.length);
+  return { bytes: await pdf.save(), nomeArquivo: nomeArquivoRelatorio(fechoOs.numero, x0.os.numero), fotos: contagem };
+}
+
+/**
+ * Uma visita: a capa, o resumo e as seções do modelo, os equipamentos, os serviços extras, as fotos do serviço, os
+ * materiais e a execução técnica com o fecho (o responsável técnico; o cliente e a verificação só quando vierem)
+ */
+async function visita(
+  pdf: PDFDocument, d: Desenho, x: DadosRelatorioAtividadePdf, grupos: FotoPdf[][], lerCapa: LerBytesFoto<FotoRelatorio>,
+  aceite: DadosRelatorioAtividadePdf["aceite"], verificacao: DadosRelatorioAtividadePdf["verificacao"] | null, numero: string,
+) {
+  const c = x.conteudo ?? null;
+  const nEq = x.equipamentos.length, nAd = x.adicionais.length;
+  const fotosEq = grupos.slice(0, nEq), fotosAd = grupos.slice(nEq, nEq + nAd), fotosServico = grupos[nEq + nAd];
+  const capas = await Promise.all(x.equipamentos.map(async (b) => embutirMiniatura(pdf, b.fotoCadastro ? await lerCapa(b.fotoCadastro) : null)));
+
+  capa(d, x, numero);
   let n = 1;
   // R4: o resumo no topo e as seções do modelo (vistoria, higienização) antes dos equipamentos, como na página
   if (c) {
@@ -600,11 +656,11 @@ export async function gerarRelatorioAtividadePdf(x: DadosRelatorioAtividadePdf, 
   // confirmou; o código de verificação vem logo depois, com o QR
   const executores = x.executadoPor ?? [];
   const responsavel = responsavelTecnico({ contrato: x.os.contrato, pmoc: x.os.pmoc, executores, tecnico: a.tecnico, concluidaEm: a.concluidaEm });
-  const [assinaturaResp, assinaturaCliente] = await Promise.all([embutirFoto(pdf, responsavel?.assinatura ?? null), x.aceite?.assinatura ? embutirFoto(pdf, x.aceite.assinatura) : null]);
+  const [assinaturaResp, assinaturaCliente] = await Promise.all([embutirFoto(pdf, responsavel?.assinatura ?? null), aceite?.assinatura ? embutirFoto(pdf, aceite.assinatura) : null]);
   const meia = (d.util - 30) / 2;
   // O fecho nunca cai sozinho na última folha: a seção "Execução técnica" desce junto quando cabe numa folha; com
   // um relato longo, as últimas linhas dele descem junto
-  const fecho = 12 + Math.max(alturaResponsavelTecnico(responsavel, assinaturaResp), x.aceite ? alturaAssinaturas(assinaturaCliente) : 0) + (x.verificacao ? 70 : 0);
+  const fecho = 12 + Math.max(alturaResponsavelTecnico(responsavel, assinaturaResp), aceite ? alturaAssinaturas(assinaturaCliente) : 0) + (verificacao ? 70 : 0);
   const alturaTexto = (nLinhas: number) => (nLinhas ? nLinhas * TAM_TEXTO * 1.45 + 6 : 0);
   d.manterJunto(ALTURA_SECAO + d.alturaCampos(campos, { colunas: 2 }) + alturaQuemAtendeu(d, quem) + alturaTexto(linhasTexto.length) + fecho);
 
@@ -619,13 +675,13 @@ export async function gerarRelatorioAtividadePdf(x: DadosRelatorioAtividadePdf, 
     d.paragrafo(cauda.join("\n"), { tamanho: TAM_TEXTO, depois: 6 });
   }
 
-  d.garantir(fecho - (x.verificacao ? 70 : 0));
+  d.garantir(fecho - (verificacao ? 70 : 0));
   d.y += 12;
   const topoFecho = d.y;
-  desenharResponsavelTecnico(d, responsavel, assinaturaResp, x.aceite ? meia : d.util);
+  desenharResponsavelTecnico(d, responsavel, assinaturaResp, aceite ? meia : d.util);
   const fimResp = d.y;
   // O cliente (quando já confirmou, com a assinatura colhida no local), na metade direita
-  if (x.aceite) {
+  if (aceite) {
     const xi = MARGEM + meia + 30;
     d.y = topoFecho + (assinaturaCliente ? 46 : 30);
     if (assinaturaCliente) {
@@ -634,15 +690,12 @@ export async function gerarRelatorioAtividadePdf(x: DadosRelatorioAtividadePdf, 
     }
     d.y += 8;
     d.reta(xi, d.y, xi + meia, d.y, C.texto);
-    d.escrever(d.caber(x.aceite.nome ?? "Cliente", meia, 9), xi, d.y + 4, { tamanho: 9 });
-    const quando = x.aceite.confirmadoEm ? ` em ${formatarData(x.aceite.confirmadoEm, "dd/MM/yyyy 'às' HH:mm")}` : "";
-    d.escrever(d.caber(`Cliente · ${x.aceite.noLocal ? "assinou no local" : "confirmou pelo link"}${quando}`, meia, 8), xi, d.y + 16, { tamanho: 8, cor: C.apoio });
+    d.escrever(d.caber(aceite.nome ?? "Cliente", meia, 9), xi, d.y + 4, { tamanho: 9 });
+    const quando = aceite.confirmadoEm ? ` em ${formatarData(aceite.confirmadoEm, "dd/MM/yyyy 'às' HH:mm")}` : "";
+    d.escrever(d.caber(`Cliente · ${aceite.noLocal ? "assinou no local" : "confirmou pelo link"}${quando}`, meia, 8), xi, d.y + 16, { tamanho: 8, cor: C.apoio });
     d.y += 30;
   }
   d.y = Math.max(d.y, fimResp);
 
-  if (x.verificacao) verificacaoPdf(d, x.verificacao);
-
-  d.rodapes(d.paginas.length);
-  return { bytes: await pdf.save(), nomeArquivo: nomeArquivoRelatorio(x.numero, x.os.numero), fotos: contagem };
+  if (verificacao) verificacaoPdf(d, verificacao);
 }

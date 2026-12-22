@@ -3,7 +3,7 @@
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, Filter, Scale } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, Filter, ListTree, Scale } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
@@ -14,6 +14,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
+import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import { TITULO_LINHAS_DRE } from "@/lib/financeiro/linhas-dre";
+import { LinhasDreModal } from "@/components/financeiro/linhas-dre-modal";
 
 export interface DreViewProps {
   base: BaseDre;
@@ -24,6 +27,8 @@ export interface DreViewProps {
   linhas: LinhaEstruturaDre[];
   receitaBruta: ValoresDre;
   quantidade: number;
+  /** DRE configurável: o plano para a tela Linhas da DRE (só para quem edita o plano de categorias) */
+  configurar?: { categorias: CategoriaFinanceiraOpcao[] } | null;
 }
 
 const TITULO: Record<BaseDre, { titulo: string; sub: string }> = {
@@ -44,6 +49,7 @@ export function DreView(p: DreViewProps) {
   const [av, setAv] = useState(false);
   const [ah, setAh] = useState(false);
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
+  const [linhasDre, setLinhasDre] = useState(false);
   const mudouFiltro = rascunho.ano !== p.ano || rascunho.centro !== (p.centro ?? "");
   const alternar = (k: string) => setAbertos((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const secoes = p.linhas.flatMap((l) => (l.tipo === "secao" ? [l.secao] : []));
@@ -121,14 +127,20 @@ export function DreView(p: DreViewProps) {
         <label className="inline-flex items-center gap-2 text-sm text-ink h-9">
           <input type="checkbox" checked={ah} onChange={(e) => setAh(e.target.checked)} data-analise-horizontal /> Análise horizontal
         </label>
-        <button type="button" onClick={exportar} className={cn(botao, "sm:ml-auto")} data-exportar-dre><Download className="w-4 h-4" /> Exportar</button>
+        <div className="flex flex-wrap gap-2 sm:ml-auto">
+          {p.configurar && (
+            <button type="button" onClick={() => setLinhasDre(true)} className={botao} data-abrir-linhas-dre><ListTree className="w-4 h-4" /> {TITULO_LINHAS_DRE}</button>
+          )}
+          <button type="button" onClick={exportar} className={botao} data-exportar-dre><Download className="w-4 h-4" /> Exportar</button>
+        </div>
       </div>
+      {p.configurar && <LinhasDreModal aberto={linhasDre} onFechar={() => setLinhasDre(false)} categorias={p.configurar.categorias} />}
 
       <div className="card overflow-hidden">
         <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-surface-border">
           <p className="flex items-center gap-1.5 text-xs text-ink-muted" data-legenda-dre>
             {p.quantidade === 0 ? "Nenhum lançamento neste ano." : "Seções pelo plano de categorias"}
-            <Dica rotulo="De onde vem cada seção" texto="A seção de cada valor vem do grupo da categoria no plano (3.01, 4.01…). Categoria sem grupo entra em Outras receitas ou Outras despesas." />
+            <Dica rotulo="De onde vem cada seção" texto="A seção de cada valor vem da linha escolhida em Linhas da DRE (na categoria ou no grupo); sem escolha, do código do grupo no plano (3.01, 4.01…). Categoria sem grupo entra em Outras receitas ou Outras despesas." />
           </p>
           <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={botao}
             gatilho={<><ChevronsUpDown className="w-4 h-4" /> Expandir/Recolher <ChevronDown className="w-4 h-4" /></>}>
