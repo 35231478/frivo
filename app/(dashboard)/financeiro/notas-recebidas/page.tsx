@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { temModulo } from "@/lib/modulos/servidor";
 import { carregarRecebidas } from "@/lib/notas-recebidas/servidor";
 import { LimparBuscaUrl, ListaUrl, PaginacaoUrl } from "@/components/listagem/lista-url";
 import { ListaVazia } from "@/components/listagem/listagem-ui";
@@ -10,7 +11,7 @@ import { PainelBusca, RecebidasLista, TopoRecebidas } from "@/components/fiscal/
 
 export const metadata: Metadata = { title: "Notas recebidas" };
 
-const AJUDA = "As NFS-e emitidas contra o CNPJ da empresa, trazidas todo dia do Ambiente Nacional pelo PlugNotas.";
+const AJUDA = "As NFS-e emitidas contra o CNPJ da empresa, trazidas todo dia. Cada nota vira uma conta a pagar.";
 
 /**
  * Financeiro › Notas recebidas (paridade com o Conta Azul): as notas de serviço que os fornecedores emitiram contra a
@@ -24,6 +25,8 @@ export default async function NotasRecebidasPage({ searchParams }: { searchParam
   // O perfil somente leitura (Contador) vê a lista e baixa os arquivos, mas não liga nem dispara a busca
   const grava = !u.somenteLeitura;
   const podeAtivar = grava && pode(u.permissoes, "financeiro", "fiscal", u.role);
+  // PR2: Gerar e Vincular criam ou ligam conta a pagar (o mesmo da Nova despesa) e pedem o módulo Financeiro
+  const podeLancar = grava && pode(u.permissoes, "financeiro", "fluxoCaixa", u.role) && await temModulo(u.empresaId, "financeiro");
   const dados = await carregarRecebidas(u.empresaId, sp);
   const filtrando = !!(dados.filtros.q || dados.filtros.situacao);
 
@@ -33,7 +36,7 @@ export default async function NotasRecebidasPage({ searchParams }: { searchParam
         <TopoRecebidas total={dados.total} podeAtualizar={grava && dados.busca.ativa} ajuda={<Dica texto={AJUDA} rotulo="Notas recebidas" lado="direita" />} />
         <PainelBusca busca={dados.busca} podeAtivar={podeAtivar} />
         <RecebidasLista
-          notas={dados.notas} periodo={dados.filtros.periodo}
+          notas={dados.notas} periodo={dados.filtros.periodo} podeLancar={podeLancar}
           vazio={filtrando
             ? <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
                 <p className="text-sm font-medium text-ink">Nenhuma nota encontrada</p>
