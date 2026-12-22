@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
+import { espelharVeiculoModelo } from "@/lib/formularios/checklist-novo";
 import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { checklistTemplateSchema } from "@/lib/validations";
 
@@ -42,6 +43,8 @@ export async function POST(req: NextRequest) {
     },
     include: { itens: { orderBy: { ordem: "asc" } } },
   });
+  // Formulários, modelo único: com a cópia feita, o modelo vai também para o modelo novo
+  await espelharVeiculoModelo(prisma, empresaId, template.id);
 
   return NextResponse.json(template, { status: 201 });
 }
