@@ -42,9 +42,9 @@ describe("preferências do atendimento (config da conta)", () => {
     expect(gravarPreferencias({ outra: 1, alarmes: { velho: true } }, PREFERENCIAS_PADRAO)).toEqual({ outra: 1, ...PREFERENCIAS_PADRAO });
   });
   it("o texto sugerido usa a hora em que o expediente DA EMPRESA abre (o texto do dono na jornada padrão)", () => {
-    expect(textoSugerido(JORNADA_PADRAO)).toBe("Recebemos sua mensagem. Nosso atendimento retorna a partir das 8h.");
+    expect(textoSugerido(JORNADA_PADRAO)).toBe("Mensagem recebida. O atendimento retorna a partir das 8h.");
     expect(horaDeAbertura(JORNADA_9H)).toBe(540);
-    expect(textoSugerido(JORNADA_9H)).toBe("Recebemos sua mensagem. Nosso atendimento retorna a partir das 9h.");
+    expect(textoSugerido(JORNADA_9H)).toBe("Mensagem recebida. O atendimento retorna a partir das 9h.");
     expect(textoSugerido([null, null, null, null, null, null, { inicio: 450, fim: 720 }])).toMatch(/a partir das 7h30\.$/);
     expect(textoSugerido([null, null, null, null, null, null, null])).toMatch(/a partir das 8h\.$/); // sem jornada: a padrão
     expect(textoDaResposta({ ...PREFERENCIAS_PADRAO, respostaAutomatica: { ativa: true, texto: "Volto já" } }, JORNADA_PADRAO)).toBe("Volto já");

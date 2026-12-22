@@ -13,7 +13,7 @@ export const TITULO_PERFIL = "Minha conta";
 export const SECAO_DADOS = "Seus dados";
 export const SECAO_ACESSO = "Acesso";
 export const SECAO_SENHA = "Trocar a senha";
-export const AJUDA_EMAIL = "O e-mail é o seu login. Para trocar, fale com a empresa.";
+export const AJUDA_EMAIL = "O e-mail é o acesso ao portal. Para trocar, fale com a empresa.";
 export const MSG_DADOS_SALVOS = "Dados salvos.";
 export const MSG_SENHA_TROCADA = "Senha trocada. As outras sessões abertas com a senha antiga foram encerradas.";
 
