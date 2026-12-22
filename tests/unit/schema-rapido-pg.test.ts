@@ -43,7 +43,9 @@ describe.skipIf(!URL_PG)("schema rápido: o mesmo schema do prisma db push (Post
   const execOriginal = globalThis.__frivoSchemaRapido?.original ?? execFileSync;
 
   afterAll(() => {
-    psql(`DROP SCHEMA IF EXISTS ${PUSH} CASCADE; DROP SCHEMA IF EXISTS ${RAPIDO} CASCADE;`);
+    // um esquema por transação (tests/unit/limpeza-esquemas.test.ts)
+    psql(`DROP SCHEMA IF EXISTS ${PUSH} CASCADE;`);
+    psql(`DROP SCHEMA IF EXISTS ${RAPIDO} CASCADE;`);
   });
 
   /** O catálogo do schema, com o nome dele trocado por SCH (as definições citam o schema). */
