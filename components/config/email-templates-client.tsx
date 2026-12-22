@@ -7,21 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { VARIAVEIS_DISPONIVEIS, TEMPLATES_PADRAO, TEMPLATES_PARA_CARREGAR, substituirVariaveis, montarEmailHtml, blocoPixDoBoleto } from "@/lib/email-templates";
+import { TEMPLATES_PADRAO, TEMPLATES_PARA_CARREGAR, substituirVariaveis, montarEmailHtml } from "@/lib/email-templates";
+import { amostraDoModelo, variaveisDoModelo, variaveisSemValor } from "@/lib/email-variaveis";
 import { Pencil, ArrowLeft, Check, Eye, Plus } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 
-const SAMPLE: Record<string, string> = {
-  cliente_nome: "João Silva", cliente_cnpj: "12.345.678/0001-90", valor: "R$ 1.250,00", vencimento: "10/07/2026",
-  dias_para_vencer: "3", dias_em_atraso: "5", descricao: "Manutenção preventiva", numero_os: "OS-9267",
-  numero_orcamento: "Nº 3358", numero_contrato: "CT-18", link_boleto: "#", linha_digitavel: "07790.00116 01234.567890 12345.678901 1 98760000125000",
-  pix_boleto: blocoPixDoBoleto("00020101021226930014br.gov.bcb.pix2571spi-qrcode.bancointer.com.br/spi/pj/v2/exemplo5204000053039865802BR6304ABCD"), link_documento: "#", link_orcamento: "#",
-  empresa_nome: "Sua Empresa", empresa_telefone: "(11) 99999-0000", empresa_email: "contato@empresa.com.br",
-  empresa_site: "www.empresa.com.br", mes_referencia: "Junho/2026", data_aprovacao: "01/07/2026",
-  usuario_nome: "Maria Souza", link_definir_senha: "#", validade_convite: "72 horas", validade_link: "60 minutos",
-};
 const EMPRESA_SAMPLE = { nome: "Sua Empresa", telefone: "(11) 99999-0000", email: "contato@empresa.com.br", site: "www.empresa.com.br", endereco: "Av. Exemplo, 100", cidade: "São Paulo", estado: "SP", logo: null };
 
 const AJUDA = "Assunto e corpo de cada e-mail automático. Sem modelo próprio, o sistema usa o texto padrão. Modelo inativo: aquele e-mail não é enviado.";
@@ -90,9 +82,12 @@ export function EmailTemplatesClient() {
   }
 
   const def = editando ? TEMPLATES_PADRAO.find((t) => t.tipo === editando.tipo) : undefined;
+  // A prévia usa só o que ESTE modelo recebe no envio: a variável de outro modelo aparece em branco, como no e-mail
+  const amostra = editando ? amostraDoModelo(editando.tipo) : {};
+  const semValor = editando ? variaveisSemValor(editando.tipo, `${assunto} ${corpo}`) : [];
   const previewHtml = editando ? montarEmailHtml({
-    empresa: EMPRESA_SAMPLE, corpoHtml: substituirVariaveis(corpo, SAMPLE),
-    botaoLabel: def?.botaoVar ? def.botaoLabel : undefined, botaoUrl: def?.botaoVar ? SAMPLE[def.botaoVar] : undefined,
+    empresa: EMPRESA_SAMPLE, corpoHtml: substituirVariaveis(corpo, amostra),
+    botaoLabel: def?.botaoVar ? def.botaoLabel : undefined, botaoUrl: def?.botaoVar ? amostra[def.botaoVar] : undefined,
   }) : "";
 
   if (carregando) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;
@@ -115,10 +110,13 @@ export function EmailTemplatesClient() {
                 <Dica texto="Clique para inserir no fim do corpo. No envio, cada variável vira o dado do cliente ou do documento." rotulo="Variáveis disponíveis" />
               </p>
               <div className="flex flex-wrap gap-1.5">
-                {VARIAVEIS_DISPONIVEIS.map((v) => (
+                {variaveisDoModelo(editando.tipo).map((v) => (
                   <button key={v} type="button" onClick={() => inserirVar(v)} className="text-[11px] font-mono bg-surface-alt hover:bg-surface-border text-ink-muted px-2 py-0.5 rounded transition-colors">{`{{${v}}}`}</button>
                 ))}
               </div>
+              {semValor.length > 0 && (
+                <p className="mt-2 text-xs text-atencao-texto" data-variaveis-sem-valor>Sem valor neste modelo, sai em branco: {semValor.map((v) => `{{${v}}}`).join(", ")}</p>
+              )}
             </div>
             </fieldset>
             <div className="flex justify-end gap-2">
