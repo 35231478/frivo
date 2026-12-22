@@ -69,9 +69,10 @@ No painel "Montar equipes" (Equipes) o robô ainda marca itens da lista interna 
 | Título cortado com o aparelho deitado ("Contas a…") | Contas a pagar e a receber | os dois arquivos estão em 4 PRs abertos (1242, 1250, 1253, 1264) |
 | "Faturar o mês" some no celular (só `md:` para cima e fora do Mais opções) | Contas a receber | mesmo arquivo dos PRs acima |
 | Tabela larga no celular (rola para o lado dentro do quadro) | relatórios DRE, DRE por centro de custo, visão de caixa, baixas, relação de contas; itens do contrato | tabela por mês é larga por natureza; virar cartão é mudança de tela, não de componente |
-| Campo de data coberto pela barra de baixo na abertura | equipamento novo, veículo novo, colaborador | some ao rolar; conferir se a barra de salvar cobre o último campo |
 | Filtros › responsável fora da tela | Orçamentos | lista de opções do filtro |
 | Ícones de ajuda (ⓘ) com 18 px | quase todas as telas | padrão do componente `Dica`; aumentar a área de toque muda o desenho no computador |
+
+Corrigido na segunda rodada: a barra fixa de Cancelar e Cadastrar do veículo e do equipamento ficava 176 px acima do fim da tela e cobria o fim do formulário ("Documentos e observações") mesmo rolado até o fim (regra comum em `app/globals.css`, só abaixo do lg).
 
 Conferido no aparelho depois da correção e retirado da lista: as telas de configurações abrem na gaveta comum e o Salvar fica acima da barra de início; o painel "Montar equipes" rola inteiro com o topo e o rodapé à vista; a ajuda do Horário comercial abre abaixo do relógio; o erro de hidratação não se repetiu (Chrome no fuso de São Paulo e em UTC); o salvar lento mostra o botão desligado com o ícone girando (o robô procurava o texto).
 
