@@ -47,13 +47,13 @@ export function SuaSemana({ className, compacto }: { className?: string; compact
   if (estado.fase === "pronto" && estado.cartoes.length === 0) return null;
 
   return (
-    <section className={cn("space-y-2", className)} aria-label="Sua semana" data-sua-semana>
+    <section className={cn("space-y-2 min-w-0 w-full", className)} aria-label="Sua semana" data-sua-semana>
       <div className="flex items-center gap-1.5">
         <h2 className="text-sm font-semibold text-ink">Sua semana</h2>
         <Dica rotulo="Sobre Sua semana" texto="Os números saem das mesmas consultas das telas que cada lista abre. A ação de cada cartão vem pronta e só grava com o Confirmar. O que aparece aqui segue a permissão do seu perfil e os níveis de autonomia da empresa (Configurações › Frivo IA)." />
       </div>
       {estado.fase === "carregando" ? (
-        <div className={cn("grid gap-3", compacto ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3")} data-semana-carregando>
+        <div className={cn("grid grid-cols-1 gap-3", compacto ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3")} data-semana-carregando>
           {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-36 rounded-card" />)}
         </div>
       ) : estado.fase === "erro" ? (
@@ -64,7 +64,7 @@ export function SuaSemana({ className, compacto }: { className?: string; compact
           </button>
         </p>
       ) : (
-        <div className={cn("grid gap-3 items-start", compacto ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3")}>
+        <div className={cn("grid grid-cols-1 gap-3 items-start", compacto ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3")}>
           {estado.cartoes.map((c) => <CartaoDaSemana key={c.id} c={c} />)}
         </div>
       )}
@@ -78,7 +78,7 @@ export function CartaoDaSemana({ c }: { c: CartaoSemana }) {
   const [um, varios] = c.unidade;
   const mais = c.numero > itens.length && c.restantes > 0;
   return (
-    <article className="rounded-card border border-surface-border bg-white p-3" data-cartao-semana={c.id}>
+    <article className="min-w-0 rounded-card border border-surface-border bg-white p-3" data-cartao-semana={c.id}>
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-medium text-ink">{c.titulo}</h3>
