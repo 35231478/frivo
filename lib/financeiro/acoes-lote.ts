@@ -22,7 +22,7 @@ import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { CONTA_OBRIGATORIA, SEM_CONTA_NO_LOTE } from "@/lib/financeiro/conta-obrigatoria";
 import { motivoNaoEstornar, motivoTextoInvalido, temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
-import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
 import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 
@@ -236,13 +236,8 @@ export function motivoNaoMudarVencimentoPagar(c: ContaPagarLote, params?: Params
   if (params?.modo === "dias" && campo !== "previsao" && !c.dataVencimento) return "Sem vencimento: escolha uma data única.";
   return null;
 }
-/** Em lote, conta com pagamento lançado fica de fora (uma a uma, pela tela da conta, dá para cancelar olhando o histórico). */
-export function motivoNaoCancelarPagar(c: ContaPagarLote): string | null {
-  if (c.status === "CANCELADO") return "Esta conta já está cancelada.";
-  if (c.status === "PAGO_TOTAL") return "Conta paga não pode ser cancelada.";
-  if (Number(c.valorPago) > 0) return "Já tem pagamento lançado: cancele pela tela da conta, conferindo o histórico.";
-  return null;
-}
+/** A mesma regra da linha: paga, no todo ou em parte, não cancela (estorna antes) */
+export const motivoNaoCancelarPagar = (c: ContaPagarLote): string | null => motivoNaoCancelarContaPagar(c);
 /** Definir como em aberto: o "Estornar pagamento" da linha, para cada pagamento que vale */
 export function motivoNaoDefinirEmAbertoPagar(c: ContaPagarLote): string | null {
   if (c.status === "CANCELADO") return "Conta cancelada.";

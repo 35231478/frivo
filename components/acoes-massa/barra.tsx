@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Ban, CheckCircle2, Download, FileText, Loader2, Printer, QrCode, RotateCcw, Tags, X, XCircle } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, Download, FileText, Loader2, Printer, QrCode, Receipt, RotateCcw, Tags, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -27,7 +27,7 @@ import { dadosDoForm, FORM_VAZIO, totalCampos, type FormAplicarFiscal } from "@/
 
 interface Item { id: string; rotulo: string; ok: boolean; detalhe?: string; codigo?: string; motivo?: string; qrcodeId?: string }
 
-const ICONE: Record<AcaoItem, React.ComponentType<{ className?: string }>> = { inativar: Ban, reativar: RotateCcw, "gerar-qr": QrCode, "aplicar-fiscal": FileText, "definir-categoria": Tags, cancelar: XCircle };
+const ICONE: Record<AcaoItem, React.ComponentType<{ className?: string }>> = { inativar: Ban, reativar: RotateCcw, "gerar-qr": QrCode, "aplicar-fiscal": FileText, "definir-categoria": Tags, cancelar: XCircle, "emitir-nfse": Receipt };
 const fmt = (n: number) => n.toLocaleString("pt-BR");
 
 /** Uma ação aberta de fora da barra para ids escolhidos (ex.: o botão "Inativar" de UMA linha da lista) */
@@ -204,7 +204,8 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
   async function executar() {
     setEtapa("executando");
     const partes: string[][] = [];
-    for (let i = 0; i < ids.length; i += TAMANHO_PARTE) partes.push(ids.slice(i, i + TAMANHO_PARTE));
+    const tamanho = def.tamanhoParte ?? TAMANHO_PARTE;
+    for (let i = 0; i < ids.length; i += tamanho) partes.push(ids.slice(i, i + tamanho));
     const loteId = Math.random().toString(36).slice(2, 10);
     const acumulado: Item[] = [];
     let parar = "";
@@ -250,7 +251,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
         def.formulario ? CLASSE_JANELA.media : CLASSE_JANELA.pequena)}>
         <div className="px-5 py-4 border-b border-surface-border flex items-center justify-between gap-3 shrink-0 bg-white">
           <h3 className="font-display text-base font-semibold text-ink">
-            {etapa === "resultado" ? "Resultado" : `${def.rotulo} ${fmt(total)} ${total === 1 ? ent.singular : ent.plural}`}
+            {etapa === "resultado" ? "Resultado" : `${def.titulo ?? def.rotulo} ${fmt(total)} ${total === 1 ? ent.singular : ent.plural}`}
           </h3>
           {etapa !== "executando" && (
             <button type="button" onClick={() => onFechar(etapa === "resultado" && ok.length > 0)} className="text-ink-muted hover:text-ink" aria-label="Fechar"><X className="w-5 h-5" /></button>
@@ -289,7 +290,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
                 <button type="button" onClick={executar} disabled={!podeConfirmar} data-acao="confirmar-massa"
                   className={cn("inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50",
                     def.perigo ? "bg-atrasado hover:brightness-95" : "bg-primary-600 hover:bg-primary-700")}>
-                  {def.rotulo} {fmt(total)}
+                  {def.titulo ?? def.rotulo} {fmt(total)}
                 </button>
               </div>
             </>

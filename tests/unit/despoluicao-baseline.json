@@ -7,7 +7,7 @@
   "exclamacao": 0,
   "titleCase": 0,
   "textoLongo": 0,
-  "termo": 30,
+  "termo": 28,
   "tom": 39,
   "fraseLonga": 24,
   "orientacao": 14
@@ -50,7 +50,6 @@
    "lib/empresa/padroes.ts": 1,
    "lib/formularios/modelos.ts": 1,
    "lib/importacao/entidades.ts": 5,
-   "lib/navegacao/configuracoes.ts": 2,
    "lib/orcamentos/ciclo.ts": 1,
    "lib/os/ficha/vinculos-field.ts": 1,
    "lib/tecnico/painel.ts": 1,

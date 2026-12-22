@@ -202,10 +202,17 @@ describe.skipIf(!URL_PG)("Conciliação: guarda de integridade (PostgreSQL real)
   });
 
   it("cancelar a conta a pagar com pagamento conciliado: 409 pela rota; a conta continua", async () => {
+    // Pacote D: vale a regra mais protetora (#1319): com pagamento lançado, cancelar pede o estorno antes; e o estorno
+    // do pagamento conciliado é recusado pela guarda, com a linha do banco
+    const { MSG_CANCELAR_COM_PAGAMENTO } = await import("@/lib/cadastros/regras-arquivar");
     const r = await chamar("contas-pagar/[id]", "DELETE", { id: "cp2" }, { motivo: "Lançada em duplicidade" });
     expect(r.status).toBe(409);
-    expect(r.json).toMatchObject({ codigo: "CONCILIADO", linhasBanco: [{ itemId: item.B5 }] });
+    expect(r.json.erro).toBe(MSG_CANCELAR_COM_PAGAMENTO);
+    const e = await estornarPagar("cp2", pag.P2);
+    expect(e.status).toBe(409);
+    expect(e.json).toMatchObject({ codigo: "CONCILIADO", linhasBanco: [{ itemId: item.B5 }] });
     expect((await prisma.contaPagar.findUnique({ where: { id: "cp2" } })).status).not.toBe("CANCELADO");
+    expect((await prisma.pagamentoContaPagar.findUnique({ where: { id: pag.P2 } })).estornadoEm).toBeNull();
   });
 
   it("lotes: a conciliada sai como ignorada, com o motivo; a outra segue", async () => {

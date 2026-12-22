@@ -149,7 +149,7 @@ export default async function LeadsSitePage({
 
   const Acoes = ({ l }: { l: (typeof linhas)[number] }) => (
     <div className="flex items-center justify-end gap-0.5">
-      <Link
+      <Link prefetch={false}
         href={`/clientes/${l.clienteId}`}
         data-ficha-cliente={l.id}
         title="Abrir a ficha do cliente"
@@ -191,7 +191,7 @@ export default async function LeadsSitePage({
             {linhas.map((l) => (
               <li key={l.id} data-cartao={l.id} className="px-4 py-3">
                 <div className="flex items-start gap-3">
-                  <Link href={`/orcamentos/${l.id}`} className="min-w-0 flex-1">
+                  <Link prefetch={false} href={`/orcamentos/${l.id}`} className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-ink">{l.nome}</p>
                     <p className="font-mono text-xs text-ink-muted">{l.codigo} · {formatarDataHora(l.data)}</p>
                     <p className="mt-0.5 truncate text-xs text-ink-muted">{l.recomendacao}</p>
@@ -217,7 +217,7 @@ export default async function LeadsSitePage({
                 { id: "whatsapp", titulo: "WhatsApp", largura: 140 },
                 { id: "equipamento", titulo: "Equipamento", minimo: 160, classe: "truncate" },
                 { id: "valor", titulo: "Valor estimado", alinhar: "direita", largura: 132 },
-                { id: "status", titulo: "Status", largura: 200 },
+                { id: "status", titulo: "Situação", largura: 200 },
                 { id: "acoes", titulo: "Ações", fixa: true, largura: 148, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
               ]}
               linhas={linhas.map((l) => ({
@@ -228,7 +228,7 @@ export default async function LeadsSitePage({
                   data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarDataHora(l.data)}</span>,
                   cliente: (
                     <span className="min-w-0">
-                      <Link href={`/orcamentos/${l.id}`} className="font-medium text-primary-600 hover:underline">{l.nome}</Link>
+                      <Link prefetch={false} href={`/orcamentos/${l.id}`} className="font-medium text-primary-600 hover:underline">{l.nome}</Link>
                       <span className={cn(PLANILHA.codigo, "block text-ink-muted")}>{l.codigo}</span>
                     </span>
                   ),

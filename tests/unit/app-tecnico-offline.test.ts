@@ -123,6 +123,16 @@ describe("estado da tela = retrato + fila (as mesmas regras do servidor)", () =>
     expect(estadoDaAtividade(r, [op({ tipo: "resposta", atividadeId: "aA", equipamentoId: "eqA", itemId: "m1", dados: { status: "OK" } }, 1)]).equipamentos[0].respostas).toEqual({});
   });
 
+  it("desmarcar o que a tela mostrava não apaga a resposta que outro técnico marcou depois (varredura do app, 22/12)", () => {
+    const r = retrato("aA", "EM_ANDAMENTO");
+    const resp = (dados: Record<string, unknown>, seq: number) => op({ tipo: "resposta", atividadeId: "aA", equipamentoId: "eqA", itemId: "i2", dados } as NovaOperacao, seq);
+    // o retrato novo já traz a Atenção do outro; o desmarcar do OK (que esta tela via) fica na fila
+    const comAtencao = { ...r, execucao: { ...r.execucao, equipamentos: r.execucao.equipamentos.map((e) => ({ ...e, respostas: { i2: { status: "ATENCAO", observacao: "Vazando", valor: null, unidade: null, audio: false, audioId: null } } })) } } as RetratoAtividade;
+    expect(estadoDaAtividade(comAtencao, [resp({ status: null, de: "OK" }, 1)]).equipamentos[0].respostas.i2.status).toBe("ATENCAO");
+    // desmarcar o que está lá: desmarca
+    expect(estadoDaAtividade(comAtencao, [resp({ status: null, de: "ATENCAO" }, 1)]).equipamentos[0].respostas.i2.status).toBeNull();
+  });
+
   it("áudio vale como observação; vincular pela lista/QR traz o checklist do tipo; adicional com foto; concluir trava a tela", () => {
     const r = retrato();
     const x = estadoDaAtividade(r, [
