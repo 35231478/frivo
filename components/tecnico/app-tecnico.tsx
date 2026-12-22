@@ -35,7 +35,7 @@ import { DepoisDoTituloInicio } from "@/components/tecnico/inicio-dia";
 import type { ResumoPorteiro } from "@/lib/checklist-diario/regras";
 import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
 import { SaidasDaTrava } from "@/components/tecnico/sair";
-import { areaSeguraBaixo, faltaNoFundoAgora } from "@/lib/tecnico/fundo-da-tela";
+import { areaSeguraBaixo, espacoNoFimDaTela, faltaNoFundoAgora } from "@/lib/tecnico/fundo-da-tela";
 import { GuiaPrimeiroAcesso, ProvedorPrimeiroAcesso, usePrimeiroAcesso } from "@/components/tecnico/primeiro-acesso";
 import { guiaAbre, type PrimeiroAcessoServidor } from "@/lib/tecnico/primeiro-acesso";
 import { exigeNoAparelho, raioNoAparelho } from "@/lib/tecnico/localizacao-modo";
@@ -244,7 +244,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
       </header>
       {semBanco && motor && <p className="bg-atrasado text-white text-sm px-4 py-2" data-faixa-sem-armazenamento>{MSG_FAIXA_SEM_ARMAZENAMENTO}</p>}
       {/* O fim da página fica acima da barra inferior, qualquer que seja a altura dela (safe area do aparelho) */}
-      <main className="max-w-2xl mx-auto px-4 pt-4" style={{ paddingBottom: "calc(var(--tec-barra, 6rem) + 1rem)" }}>
+      <main className="max-w-2xl mx-auto px-4 pt-4" style={{ paddingBottom: espacoNoFimDaTela(semBarra) }}>
         {/* N3 (decisão do Edione): com a trava na frente, Perfil › Sincronização abre por cima dela (o indicador do topo
             e o botão da trava levam para lá); o voltar da Sincronização devolve à trava */}
         {(travadoLoc || travadoPorteiro || travadoGuia) && vista?.ver === "perfil" && vista.sec === "sincronizacao"
