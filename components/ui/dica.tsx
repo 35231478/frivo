@@ -169,8 +169,9 @@ export function Dica({ texto, rotulo, className, lado = "centro", children }: {
           // Mouse: o hover já abriu, o clique não fecha. Toque ou teclado (Enter/Espaço): alterna
           setAberta((v) => tipo === "mouse" || !v);
         }}
-        // Alvo de toque ≥ 44 px (hitbox invisível em volta do ícone de 18 px), sem mudar o desenho
-        className="p-0.5 rounded-full text-ink-subtle hover:text-acento focus:outline-none focus-visible:ring-2 focus-visible:ring-acento/40 relative before:absolute before:-inset-[13px] before:content-['']"
+        // Alvo de toque ≥ 44 px (hitbox invisível em volta do ícone de 18 px), sem mudar o desenho. Só na tela de toque: com
+        // mouse ele não serve, e perto da borda direita de uma faixa ou tabela os 13 px a mais faziam a área rolar para o lado
+        className="p-0.5 rounded-full text-ink-subtle hover:text-acento focus:outline-none focus-visible:ring-2 focus-visible:ring-acento/40 relative before:absolute before:content-[''] [@media(pointer:coarse)]:before:-inset-[13px]"
       >
         <Info className="w-3.5 h-3.5" aria-hidden />
       </button>

@@ -385,10 +385,11 @@ function ContasReceberCorpo({
     <div className="space-y-3" data-lista-receber>
       {/* Impressão (PR 8): folha deitada, as colunas da tela cabem; janela aberta (gaveta, modal) não vai ao papel */}
       <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
-      <div className="flex items-center justify-between gap-3">
+      {/* Sem espaço (zoom de 125% com o menu fixo), os botões descem para a linha de baixo em vez de empurrar a página para o lado */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         {/* No celular o título quebra em duas linhas em vez de cortar ("Contas a re…") ao lado do Nova receita */}
         <h1 className="page-title min-w-0 sm:truncate">Contas a receber</h1>
-        <div className="flex items-center gap-2 shrink-0 print:hidden" data-topo-botoes>
+        <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 ml-auto print:hidden" data-topo-botoes>
           {/* UX-8 (G14): o botão segue a MESMA permissão do POST de criação — nunca leva a um 403 */}
           {/* Faturar o mês (docs/faturar-o-mes.md): a mesma permissão do "A faturar" (Financeiro › Medições) */}
           {podeFaturarMes && (
@@ -400,7 +401,7 @@ function ContasReceberCorpo({
           {/* Os botões do topo na ordem do Conta Azul: Relatórios ▾, Importar ▾, Exportar, Imprimir. O Importar segue a
               permissão do Nova receita (lançar conta a receber); dele, só "Por planilha manualmente" — o "Com ajuda da IA"
               do Conta Azul é a tela de Importações que ainda não existe no Frivo (PR 9) */}
-          <div className="hidden md:flex items-center gap-2" data-botoes-topo>
+          <div className="hidden md:flex flex-wrap items-center justify-end gap-2" data-botoes-topo>
             <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
@@ -489,12 +490,13 @@ function ContasReceberCorpo({
                 // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
                 ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro] : []),
                 { id: "vencimento", titulo: "Vencimento", largura: 132, ordenar: "vencimento" },
-                { id: "recebimento", titulo: "Recebimento", largura: 140, ordenar: "recebimento" },
+                // Sem espaço (zoom de 125%, menu fixo), depois de as colunas de texto encolherem: sai a Forma, depois o Recebimento
+                { id: "recebimento", titulo: "Recebimento", largura: 140, ordenar: "recebimento", saiSemEspaco: 2 },
                 { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160 },
                 { id: "total", titulo: "Total (R$)", alinhar: "direita", largura: 112, obrigatoria: true, ordenar: "total" },
                 { id: "aReceber", titulo: "A receber (R$)", alinhar: "direita", largura: 124, ordenar: "aReceber" },
                 { id: "situacao", titulo: "Situação", largura: 136, ordenar: "situacao" },
-                { id: "forma", titulo: "Forma de recebimento", largura: 184, ordenar: "forma" },
+                { id: "forma", titulo: "Forma de recebimento", largura: 184, ordenar: "forma", saiSemEspaco: 1 },
                 // Do Frivo, no "Colunas", desligadas
                 { id: "numero", titulo: "Nº", largura: 112, classe: "truncate", oculta: true, ordenar: "numero" },
                 { id: "categoria", titulo: "Categoria", largura: 160, oculta: true },
