@@ -47,7 +47,7 @@ export function TelaInicialClient({ inicial, podeEditar, ocultas = [] }: {
     <div className="space-y-4" data-tela-inicial-config>
       <div className="card p-5 space-y-5">
         {grupo("escritorio", "No escritório (sistema completo)")}
-        {grupo("campo", "No app de campo (técnicos)")}
+        {grupo("campo", "No app do colaborador")}
       </div>
       {podeEditar ? (
         <div className="flex justify-end gap-2">

@@ -12,7 +12,7 @@
     "e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.mjs\"",
     "robo": "node tests/robo/varredura.mjs --modo completo",
     "robo:rapido": "node tests/robo/varredura.mjs --modo rapido",
-    "robo:seed": "vite-node --config vitest.config.ts tests/robo/seed-robo.ts && vite-node --config vitest.config.ts tests/robo/seed-permissoes.ts",
+    "robo:seed": "vite-node --config vitest.config.ts tests/robo/seed-robo.ts && vite-node --config vitest.config.ts tests/robo/seed-permissoes.ts && vite-node --config vitest.config.ts tests/robo/seed-tecnico.ts",
     "robo:permissoes": "node tests/robo/permissoes.mjs --modo completo",
     "robo:fluxos": "node tests/robo/fluxos.mjs",
     "robo:empresa-nova": "node tests/robo/empresa-nova.mjs",
@@ -33,7 +33,10 @@
     "db:push": "prisma db push",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
-    "db:reset": "prisma migrate reset"
+    "db:reset": "prisma migrate reset",
+    "robo:app-gestor": "node tests/robo/app-gestor.mjs",
+    "robo:app-gestor-fluxos": "node tests/robo/app-gestor-fluxos.mjs",
+    "robo:volume": "vite-node --config vitest.config.ts tests/robo/seed-volume.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",

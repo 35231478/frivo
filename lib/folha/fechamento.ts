@@ -9,7 +9,7 @@
 import { competenciaValida } from "@/lib/folha/calculo";
 
 export const MSG_COMPETENCIA_INVALIDA = "Competência inválida (AAAA-MM)";
-export const MSG_MES_FUTURO = "Não dá para fechar um mês futuro";
+export const MSG_MES_FUTURO = "Mês futuro não pode ser fechado";
 
 /** Por que não dá para fechar `competencia` ("AAAA-MM") quando o mês atual é `atual`; null = pode fechar */
 export function motivoNaoFecharMes(competencia: string, atual: string): string | null {

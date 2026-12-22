@@ -14,7 +14,7 @@ import { empresaTemModulo, permissaoDeModuloDesligado } from "@/lib/modulos/cata
 import { z } from "zod";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { prisma } from "@/lib/prisma";
-import { chaveDiaBR, inicioHojeBR, inicioMesBR } from "@/lib/fuso";
+import { chaveDiaBR, hojeDiaCivil, inicioHojeBR, inicioMesBR } from "@/lib/fuso";
 import { dadosFinanceiro } from "@/lib/dashboard/dados";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import {
@@ -243,7 +243,7 @@ export const FERRAMENTAS: Ferramenta[] = [
       const [resumo, vencidos] = await Promise.all([
         dadosFinanceiro(ctx.empresaId, agora),
         prisma.contaReceber.findMany({
-          where: { empresaId: ctx.empresaId, status: { in: ["A_RECEBER", "ATRASADO"] }, dataVencimento: { lt: inicioHojeBR(agora) } },
+          where: { empresaId: ctx.empresaId, status: { in: ["A_RECEBER", "ATRASADO"] }, dataVencimento: { lt: hojeDiaCivil(agora) } },
           orderBy: { valor: "desc" }, take: 5,
           select: { numero: true, valor: true, valorRecebido: true, dataVencimento: true, cliente: { select: { nome: true, nomeFantasia: true } } },
         }),

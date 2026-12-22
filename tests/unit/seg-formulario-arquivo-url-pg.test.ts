@@ -58,6 +58,9 @@ describe.skipIf(!URL_PG)("SEG-23 — endereço no campo de texto/assinatura do f
     await prisma.formularioCampo.createMany({ data: [
       { id: "cAss", formularioId: "f1", label: "Assinatura do responsável", tipo: "ASSINATURA" },
       { id: "cTxt", formularioId: "f1", label: "Observação", tipo: "TEXTO_CURTO" },
+      { id: "cImgs", formularioId: "f1", label: "Fotos do serviço", tipo: "MULTIPLAS_IMAGENS" },
+      { id: "cDoc", formularioId: "f1", label: "Laudo", tipo: "DOCUMENTO" },
+      { id: "cFone", formularioId: "f1", label: "Telefone do responsável", tipo: "TELEFONE" },
     ] });
     await prisma.formTypeMapping.create({ data: { empresaId: "e1", tipoOsId: "tos1", tipoEquipamentoId: "te1", formularioTemplateId: "f1" } });
   }, 240_000);
@@ -92,5 +95,38 @@ describe.skipIf(!URL_PG)("SEG-23 — endereço no campo de texto/assinatura do f
     expect(r2.ok).toBe(true);
     expect((await gravado("cAss"))?.arquivoUrl).toBe("Maria Souza");
     expect(await prisma.atividadeEquipamento.findUnique({ where: { id: "v1" }, select: { feito: true } })).toEqual({ feito: true });
+  });
+
+  // Formulários, modelo único (passo 3): os tipos novos também são conferidos no servidor
+  const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  const PDF = "data:application/pdf;base64,JVBERi0xLjQKJSVFT0Y=";
+  const enviar = (campoId: string, resposta: string, arquivoUrl?: string) =>
+    responderFormulario(ctx() as any, { formularioId: "f1", campoId, resposta, arquivoUrl });
+
+  it("múltiplas imagens: lista de 1 a 6 imagens; endereço, lista vazia ou mais de 6 é recusado", async () => {
+    for (const v of ["https://rastreio.exemplo/p.png", "[]", JSON.stringify(Array(7).fill(PNG)), JSON.stringify(["https://rastreio.exemplo/p.png"]), PNG]) {
+      const r = await enviar("cImgs", "1 imagem", v);
+      expect(r.ok, v.slice(0, 40)).toBe(false);
+    }
+    expect(await gravado("cImgs")).toBeNull();
+    expect((await enviar("cImgs", "2 imagens", JSON.stringify([PNG, PNG]))).ok).toBe(true);
+    expect(JSON.parse((await gravado("cImgs"))!.arquivoUrl)).toHaveLength(2);
+  });
+
+  it("documento: PDF ou imagem; endereço ou outro tipo é recusado", async () => {
+    for (const v of ["https://rastreio.exemplo/laudo.pdf", "data:text/html;base64,PGgxPng8L2gxPg=="]) {
+      expect((await enviar("cDoc", "laudo.pdf", v)).ok, v.slice(0, 40)).toBe(false);
+    }
+    expect(await gravado("cDoc")).toBeNull();
+    expect((await enviar("cDoc", "laudo.pdf", PDF)).ok).toBe(true);
+    expect(await gravado("cDoc")).toMatchObject({ resposta: "laudo.pdf" });
+  });
+
+  it("telefone: inválido é recusado; válido é gravado formatado", async () => {
+    const r = await enviar("cFone", "1234");
+    expect(r.ok).toBe(false);
+    expect(await gravado("cFone")).toBeNull();
+    expect((await enviar("cFone", "62987654321")).ok).toBe(true);
+    expect((await gravado("cFone"))?.resposta).toBe("(62) 98765-4321");
   });
 });

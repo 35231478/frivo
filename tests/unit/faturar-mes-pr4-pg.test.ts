@@ -143,4 +143,30 @@ describe.skipIf(!URL_PG)("Faturar o mês PR4: dia de corte e geração automáti
     expect(aviso).toMatchObject({ competencia: "2026-12", faturas: 0 });
     expect(aviso!.erro).toMatch(/não está mais ativo/);
   });
+
+  it("C-2: com quem ligou inativo, o Salvar de outro usuário passa a geração para ele e a rodada seguinte sai", async () => {
+    // (continua do caso de cima: uA inativo, a geração ligada em nome dele)
+    expect((await prisma.configuracao.findUnique({ where: { empresaId: "e1" } })).faturarMesAutoPorId).toBe("uA");
+    logar(permissoesTotais(), "uC");
+    expect((await configurar({ corte: 10, auto: true, dia: 5 })).status).toBe(200);
+    expect((await prisma.configuracao.findUnique({ where: { empresaId: "e1" } })).faturarMesAutoPorId).toBe("uC");
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { faturarMesUltima: null } });
+    expect(await auto.rodarFaturarMesAutomatico(new Date("2027-01-05T12:00:00Z"))).toEqual({ faturarMes: 1 });
+    expect(await faturasDe("e1")).toHaveLength(2);
+    // com o responsável válido, outro usuário salvar não muda quem responde (a regra de antes segue)
+    await prisma.usuario.update({ where: { id: "uA" }, data: { ativo: true } });
+    logar(permissoesTotais(), "uA");
+    await configurar({ corte: 10, auto: true, dia: 5 });
+    expect((await prisma.configuracao.findUnique({ where: { empresaId: "e1" } })).faturarMesAutoPorId).toBe("uC");
+    logar();
+  });
+
+  it("caçada FA-7: a OS concluída em 30/11 às 23h30 de Brasília (já 1º/12 em UTC) é de novembro, não de dezembro", async () => {
+    const { aFaturarDoMes } = await import("@/lib/faturamento/faturar-mes-server");
+    await prisma.cliente.create({ data: { id: "cFuso", empresaId: "e1", nome: "Clínica do Fuso", cpfCnpj: "11222333000343", diaFaturamento: 10 } });
+    const os = await novaOs("e1", "cFuso", 450);
+    await prisma.ordemServico.update({ where: { id: os.id }, data: { dataConclusao: new Date("2026-12-01T02:30:00Z") } });
+    const chaves = async (mes: number) => ((await aFaturarDoMes("e1", { ano: 2026, mes })).clientes.find((c) => c.id === "cFuso")?.linhas ?? []).map((l) => l.chave);
+    expect(await chaves(11)).toContain(`os:${os.id}`);
+  });
 });

@@ -31,9 +31,12 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cpfValido, digitos, formatarDocumento } from "@/lib/documento";
 import { formatarData, formatarMoeda, whatsappLink } from "@/lib/utils";
-import { emailConfigAtiva, enviarEmail, enviarEmailInterno } from "@/lib/email";
+import { emailConfigAtiva, enviarEmail } from "@/lib/email";
+import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
+import { escaparHtml, montarEmailHtml } from "@/lib/email-templates";
 import { validarDataUrl, validarFoto } from "@/lib/anexos-server";
 import { categoriaDoPedido } from "@/lib/colaborador/documentos";
+import { enviarEmailAoUsuario } from "@/lib/notificacoes-email/servidor";
 import {
   CODIGO_MAX_TENTATIVAS, CODIGO_TAMANHO, CODIGO_VALIDADE_MIN, DOCUMENTOS_PADRAO, MSG_CANCELADA,
   MSG_CODIGO_ERRADO, MSG_CODIGO_FORMATO, MSG_CODIGO_VENCIDO, MSG_EMAIL_NAO_VERIFICADO, MSG_SEM_EMAIL_AGUARDANDO_RH,
@@ -1076,14 +1079,17 @@ export async function avisarRh(admissaoId: string, origem: string): Promise<{ ok
     select: {
       id: true, empresaId: true, assinaturaNome: true, assinaturaEm: true,
       colaborador: { select: { nome: true } },
-      criadoPor: { select: { nome: true, email: true } },
+      criadoPor: { select: { id: true, nome: true, email: true } },
+      empresa: { select: SELECT_EMPRESA_EMAIL },
     },
   });
   if (!a) return { ok: false, erro: "Admissão não encontrada" };
   const para = limpo(a.criadoPor?.email);
   if (!para) return { ok: false, erro: "Quem gerou o convite não tem e-mail no cadastro" };
   const quando = a.assinaturaEm ? formatarData(a.assinaturaEm, "dd/MM/yyyy HH:mm") : "";
-  const html = `<p>A admissão de <strong>${a.colaborador.nome}</strong> foi concluída e o contrato foi assinado${quando ? ` em ${quando}` : ""}.</p>`
-    + `<p>A ficha e os documentos estão prontos em <a href="${origem}/admissoes">Admissões</a>.</p>`;
-  return enviarEmailInterno(a.empresaId, para, `Admissão assinada: ${a.colaborador.nome}`, html);
+  const corpo = `<p>A admissão de <strong>${escaparHtml(a.colaborador.nome)}</strong> foi concluída e o contrato foi assinado${quando ? ` em ${quando}` : ""}.</p>`
+    + "<p>A ficha e os documentos estão prontos em Admissões.</p>";
+  const html = montarEmailHtml({ empresa: empresaDoEmail(a.empresa), corpoHtml: corpo, botaoLabel: "Abrir Admissões", botaoUrl: `${origem}/admissoes` });
+  // Quem gerou o convite pode ter desligado este aviso (Meu perfil › Preferências › E-mails)
+  return enviarEmailAoUsuario(a.empresaId, { id: a.criadoPor!.id, email: para }, "ADMISSAO", `Admissão assinada: ${a.colaborador.nome}`, html);
 }

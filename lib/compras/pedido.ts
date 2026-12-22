@@ -8,6 +8,7 @@
  */
 import { pode, type Permissoes } from "@/lib/permissoes";
 
+import { saudacao } from "@/lib/mensagens/saudacao";
 export type StatusPedido = "SOLICITADO" | "COTANDO" | "PARCIAL" | "CONCLUIDO" | "CANCELADO" | "COMPRADO" | "ENTREGUE";
 
 /** O ciclo, na ordem (filtro da lista e trilha da tela) */
@@ -217,6 +218,12 @@ export const ROTULO_EVENTO_PEDIDO: Record<string, string> = {
   NF_VINCULADA: "NF vinculada",
   NF_DESVINCULADA: "NF desvinculada",
   CONCLUIDO_SEM_NF: "Concluído sem NF",
+  // Frente F, item 3: cotação e pedido recorrente
+  COTACAO_PEDIDA: "Cotação pedida",
+  COTACAO_RESPONDIDA: "Cotação respondida",
+  COTACAO_ATUALIZADA: "Cotação atualizada",
+  COTACAO_ESCOLHIDA: "Cotação escolhida",
+  COTACAO_DESCARTADA: "Cotação descartada",
 };
 
 // ───────────────────────── Concluir sem NF (decisão D20) ─────────────────────────
@@ -244,8 +251,7 @@ export const podeVincularNf = (user: Pick<UsuarioPedido, "role" | "permissoes">)
 
 /** Mensagem do WhatsApp para o fornecedor (com o link do PC) */
 export function mensagemFornecedor(p: { numero: string; empresa: string; contato?: string | null; prazo?: string | null; link: string }): string {
-  const saudacao = p.contato ? `Prezado(a) ${p.contato.split(" ")[0]},` : "Prezados,";
-  return `${saudacao}\n\nSegue o Pedido de Compra Nº ${p.numero} de ${p.empresa} para cotação${p.prazo ? ` (necessário até ${p.prazo})` : ""}:\n${p.link}\n\nPor favor, informe preço, validade e prazo de entrega.`;
+  return `${saudacao(p.contato)}\n\nSegue o Pedido de Compra Nº ${p.numero} de ${p.empresa} para cotação${p.prazo ? ` (necessário até ${p.prazo})` : ""}:\n${p.link}\n\nInforme preço, validade e prazo de entrega.`;
 }
 
 // ───────────────────────── O pedido na tela (JSON da API e props da página) ─────────────────────────
@@ -263,6 +269,8 @@ export interface NotaDoPedidoTela {
 }
 export interface EventoPedidoTela { id: string; tipo: string; detalhe: string | null; criadoEm: string; usuarioNome: string | null }
 export interface PedidoTela {
+  /** Quando o pedido foi gravado pela última vez: a edição volta com ela, e o servidor recusa gravar por cima de outra pessoa */
+  versao: string;
   id: string; numero: string; status: StatusPedido; statusEm: string; criadoEm: string;
   /** "AAAA-MM-DD" */
   prazoNecessario: string | null;
@@ -292,5 +300,26 @@ export function faltaParaEnviar(canal: CanalEnvioPedido, fornecedor: PedidoTela[
   if (!fornecedor) return "Escolha o fornecedor do pedido para enviar.";
   if (canal === "EMAIL" && !fornecedor.email?.trim()) return `O fornecedor ${fornecedor.nome} não tem e-mail no cadastro.`;
   if (canal === "WHATSAPP" && !fornecedor.telefone?.trim()) return `O fornecedor ${fornecedor.nome} não tem telefone no cadastro.`;
+  return null;
+}
+
+export const MSG_PEDIDO_MUDOU = "O pedido foi alterado por outra pessoa enquanto estava aberto. Recarregue para ver a versão atual.";
+
+/**
+ * Pedido recebido em partes: o item que a NF já atendeu fica no pedido, com o mesmo produto e unidade e pelo menos a quantidade
+ * recebida. Sem isso, o vínculo com a NF sumiria e o pedido voltaria a esperar o que já está no estoque. null = pode.
+ */
+export function problemaDoRecebido(
+  recebidos: { id: string; descricao: string; unidade: string; produtoId: string | null; recebido: number }[],
+  itens: { id: string | null; quantidade: number; unidade: string; produtoId?: string | null }[],
+): string | null {
+  for (const r of recebidos) {
+    const n = Math.round(r.recebido * 10_000) / 10_000;
+    const i = itens.find((x) => x.id === r.id);
+    const qtd = `${n.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} ${r.unidade}`;
+    if (!i) return `"${r.descricao}" já tem ${qtd} recebido pela NF e não sai do pedido. Desvincule a NF antes.`;
+    if (i.quantidade < n - 0.00005) return `"${r.descricao}" já tem ${qtd} recebido pela NF: a quantidade não fica abaixo disso.`;
+    if ((i.produtoId || null) !== r.produtoId || i.unidade !== r.unidade) return `"${r.descricao}" já tem ${qtd} recebido pela NF: o produto e a unidade não mudam.`;
+  }
   return null;
 }

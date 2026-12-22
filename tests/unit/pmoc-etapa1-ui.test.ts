@@ -365,7 +365,7 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
     respostas["POST /api/pmocs/p1/equipamentos"] = { status: 200, corpo: { ...comUm, equipamentos: [...comUm.equipamentos, { id: "v2", equipamento: outro }] } };
     respostas["DELETE /api/pmocs/p1/equipamentos?equipamentoId=q1"] = { status: 409, corpo: { erro: "Um PMOC publicado precisa de pelo menos 1 equipamento. Volte para Rascunho antes de excluir o último." } };
     await abrirEditor({ inicial: comUm, abaInicial: "equipamentos" });
-    await clicar(botao("Adicionar todos desta unidade (1)"));
+    await clicar(botao("Adicionar todos deste local (1)"));
     expect(pedidos.find((p) => p.metodo === "POST")).toMatchObject({ url: "/api/pmocs/p1/equipamentos", corpo: { equipamentoIds: ["q2"] } });
     expect($$("[data-coberto]").map((l) => l.getAttribute("data-coberto"))).toEqual(["q1", "q2"]);
     // auditoria 05/12, N10: a confirmação da casa vem antes; "Cancelar" não chama o servidor

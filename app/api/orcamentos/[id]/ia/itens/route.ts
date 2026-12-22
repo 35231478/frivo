@@ -2,6 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { portaIaOrcamento, respostaDeErro } from "@/lib/ia/orcamento/rota";
 import { ErroConversa, MSG_INDISPONIVEL, conferirLimites, registrarUsoOrcamento } from "@/lib/ia/orcamento/conversa-server";
 import { ErroLeitura, lerItensDoOrcamento, listarItens } from "@/lib/ia/orcamento/itens-server";
+import { comPreco } from "@/lib/ia/orcamento/preco-server";
+import type { ItemDaTela } from "@/lib/ia/orcamento/itens";
+
+/** Entrega C: com a permissão de ver custo de compra, as linhas levam o custo e o preço, e vem o resumo */
+async function comPrecoSePode(empresaId: string, veCusto: boolean, itens: ItemDaTela[]) {
+  if (!veCusto) return { itens };
+  const r = await comPreco(empresaId, itens);
+  return { itens: r.itens, preco: r.resumo };
+}
 
 /**
  * FRIVO IA, FASE 3 (Entrega B) — a lista de materiais e serviços lida dos documentos do orçamento.
@@ -20,7 +29,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const { id } = await params;
   const p = await portaIaOrcamento(id, "visualizar");
   if (p.erro) return p.erro;
-  return NextResponse.json({ itens: await listarItens(p.empresaId, id) });
+  return NextResponse.json(await comPrecoSePode(p.empresaId, p.veCusto, await listarItens(p.empresaId, id)));
 }
 
 export async function POST(_: NextRequest, { params }: Params) {
@@ -36,7 +45,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   try {
     const r = await lerItensDoOrcamento({ empresaId: p.empresaId, usuarioId: p.usuarioId, orcamento: p.orcamento });
     await registrarUsoOrcamento({ ...base, resultado: r, duracaoMs: Date.now() - inicio });
-    return NextResponse.json({ itens: r.itens, cortada: r.cortada });
+    return NextResponse.json({ ...(await comPrecoSePode(p.empresaId, p.veCusto, r.itens)), cortada: r.cortada });
   } catch (e) {
     // Em ia_uso, o motivo técnico (e o custo, se a API cobrou); na tela, só o que a pessoa precisa saber
     await registrarUsoOrcamento({

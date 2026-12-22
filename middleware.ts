@@ -38,12 +38,15 @@ const rotasPublicas = [
   "/api/cron/municipios", // a tabela da lista nacional de municípios igual à do código (valida CRON_SECRET internamente)
   "/api/cron/ocorrencias", // A34: cron das ocorrências (etapas, escalonamento, lembretes e resumo; valida CRON_SECRET internamente)
   "/api/cron/notas-recebidas", // busca diária das notas recebidas no PlugNotas (valida CRON_SECRET internamente)
+  "/api/cron/relatorios-agendados", // agendador de relatórios por e-mail (valida CRON_SECRET internamente)
+  "/api/cron/compras-recorrentes", // Frente F, item 3: gera os pedidos de compra recorrentes do dia (valida CRON_SECRET internamente)
   "/api/cron/ia-autonomia", // Frivo IA, Fase 6: a rotina do nível 3 de autonomia (valida CRON_SECRET internamente)
   "/portal",          // inclui /portal/login
   "/api/portal-auth",
   "/api/portal/",
   "/orcamento/",
   "/pedido-compra/",  // PC para o fornecedor (link com token, sem preço)
+  "/cotacao/",        // Frente F, item 3: a cotação para o fornecedor responder (link com token, só os preços dele)
   "/medicao/",
   "/obra/",          // boletim de medição da obra que o cliente abre e aprova (não libera "/projetos")
   "/relatorio/",
@@ -101,8 +104,8 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
 
   if (!req.auth && !ehRotaPublica) {
     // App do técnico: a API responde 401 (o app avisa "Entre de novo" e guarda a fila); a página explica o porquê
-    const sem = semSessao(pathname);
-    if (sem.tipo === "api") return NextResponse.json({ erro: MSG_SESSAO_EXPIRADA_API }, { status: 401 });
+    const sem = semSessao(pathname, { metodo: req.method, aceita: req.headers.get("accept") });
+    if (sem.tipo === "api") return NextResponse.json({ erro: sem.mensagem ?? MSG_SESSAO_EXPIRADA_API }, { status: 401 });
     const loginUrl = new URL("/login", req.url);
     loginUrl.searchParams.set("callbackUrl", pathname);
     if (sem.motivo) loginUrl.searchParams.set("motivo", sem.motivo);
@@ -145,7 +148,7 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
         : new NextResponse(MENSAGEM_SOMENTE_LEITURA, { status: 403 });
     }
     // Sem o `de`: o contador tem "Financeiro › Fiscal", e /sem-permissao o devolveria à tela de Dados fiscais (ciclo)
-    if (leitura?.tipo === "configuracao") return redirecionar(new URL("/sem-permissao", req.url));
+    if (leitura?.tipo === "configuracao" || leitura?.tipo === "formulario") return redirecionar(new URL("/sem-permissao", req.url));
   }
 
   // Modo técnico: o técnico puro fica no app de campo (Meu dia · Agenda · Perfil); o resto do

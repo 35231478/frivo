@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useState, type ComponentType } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDownCircle, ArrowUpCircle, BarChart3, ChevronDown, Copy, Download, Eye, FileSpreadsheet, FileText, FileUp, Link2, Paperclip, Pencil, Printer, Sigma, Trash2, TrendingDown, TrendingUp, Unlink, Wallet, X } from "lucide-react";
+import { BarChart3, ChevronDown, Copy, Download, Eye, FileSpreadsheet, FileText, FileUp, Link2, Paperclip, Pencil, Printer, Trash2, Unlink, Wallet, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
@@ -11,14 +11,16 @@ import {
   etiquetaDaLinha, ORIGENS_EXTRATO, pessoaDaLinha, ROTULO_AGENDAMENTO_EXTRATO, ROTULO_ORIGEM_EXTRATO, ROTULO_RECORRENCIA_EXTRATO, ROTULO_SITUACAO_EXTRATO,
   ROTULO_TIPO_EXTRATO, tipoDaLinha, type CardExtrato, type LinhaExtrato, type SituacaoExtrato, type TotaisExtrato,
 } from "@/lib/financeiro/extrato";
-import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import { categoriasDaLinha, centrosDaLinha, etiquetaDoRateio } from "@/lib/financeiro/rateio-filtro";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
-import { BarraPeriodo, CardResumo, GradeCards, type PeriodoTela } from "@/components/listagem/periodo-cards";
+import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
+import { FaixaResumo } from "@/components/listagem/faixa-resumo";
 import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro } from "@/components/listagem/barra-filtros";
 import { InputData } from "@/components/ui/input-data";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
-import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
+import { AcoesComBotao, MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { transferenciaDaLinha } from "@/lib/financeiro/transferencias";
 import { TransferenciaGaveta, type ContaTransferencia } from "@/components/financeiro/transferencia-gaveta";
@@ -47,7 +49,10 @@ import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar
 /** Uma linha do extrato já pronta para a tela (sem o que a tela não usa) */
 export type LinhaExtratoTela = Pick<LinhaExtrato,
   "id" | "origem" | "tipo" | "dia" | "valor" | "saldo" | "realizada" | "situacao" | "numero" | "descricao" | "nome" | "parcela"
-  | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId" | "conciliada" | "comprovante" | "contaBancariaId" | "lancamento">;
+  | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId" | "conciliada" | "comprovante" | "contaBancariaId" | "lancamento"> & {
+  /** Obrigatório de propósito: sem ele a conta rateada mostraria só a primeira categoria */
+  rateio: LinhaExtrato["rateio"];
+};
 
 export interface FiltrosExtratoTela {
   q: string; card: string; categoria: string; centro: string; pessoa: string; situacao: string; tipo: string; conciliacao?: string;
@@ -101,12 +106,13 @@ function selo(l: Pick<LinhaExtratoTela, "situacao" | "dia" | "tipo">) {
 /** As situações do filtro (sem o saldo inicial, que não é lançamento) */
 const SITUACOES = (Object.keys(ROTULO_SITUACAO_EXTRATO) as SituacaoExtrato[]).filter((v) => v !== "SALDO_INICIAL").map((v) => ({ v, l: ROTULO_SITUACAO_EXTRATO[v] }));
 
-const CARDS: { key: CardExtrato | "TOTAL"; rotulo: string; icone: ComponentType<{ className?: string }>; cor: string }[] = [
-  { key: "RECEITAS_ABERTO", rotulo: "Receitas em aberto", icone: ArrowDownCircle, cor: "text-primary-600" },
-  { key: "RECEITAS_REALIZADAS", rotulo: "Receitas realizadas", icone: TrendingUp, cor: "text-success-600" },
-  { key: "DESPESAS_ABERTO", rotulo: "Despesas em aberto", icone: ArrowUpCircle, cor: "text-atencao-texto" },
-  { key: "DESPESAS_REALIZADAS", rotulo: "Despesas realizadas", icone: TrendingDown, cor: "text-atrasado" },
-  { key: "TOTAL", rotulo: "Total do período", icone: Sigma, cor: "text-ink" },
+/** A faixa de resumo comum (components/listagem/faixa-resumo), como no Conta Azul: o rótulo em "(R$)" e o valor na cor */
+const CARDS: { key: CardExtrato | "TOTAL"; rotulo: string; cor: string }[] = [
+  { key: "RECEITAS_ABERTO", rotulo: "Receitas em aberto (R$)", cor: "text-acento" },
+  { key: "RECEITAS_REALIZADAS", rotulo: "Receitas realizadas (R$)", cor: "text-ok-texto" },
+  { key: "DESPESAS_ABERTO", rotulo: "Despesas em aberto (R$)", cor: "text-atencao-texto" },
+  { key: "DESPESAS_REALIZADAS", rotulo: "Despesas realizadas (R$)", cor: "text-atrasado-texto" },
+  { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-acento" },
 ];
 
 /** A seleção é da página (como nas listas): o saldo inicial não se marca */
@@ -135,6 +141,19 @@ function ExtratoTela(p: ExtratoViewProps) {
   const novaTransferencia = useCallback(() => setTransferencia("nova"), []);
   const { selecionados, limpar , ativa: comSelecao } = useSelecaoLinhas();
   const marcadas = useMemo(() => linhas.filter((l) => selecionados.has(l.id)), [linhas, selecionados]);
+  const linhasLote = marcadas.map((l) => ({ id: l.id, numero: l.numero, valor: l.valor, contaBancariaId: l.contaBancariaId }));
+  const aoConcluirLote = () => { limpar(); router.refresh(); };
+  // A barra da seleção no topo da tabela, sempre à vista (como no Conta Azul e no Contas a receber): a contagem e as
+  // Ações em lote, apagadas sem nada marcado. No celular a barra flutua embaixo, só com algo marcado
+  const barraSelecao = (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm" data-barra-selecao>
+      <span className="text-ink whitespace-nowrap" data-barra-contagem>
+        {marcadas.length} {marcadas.length === 1 ? "registro selecionado" : "registros selecionados"}
+      </span>
+      <ExtratoLote paraBaixo linhas={linhasLote} podeReceber={p.podeReceber} onConcluido={aoConcluirLote} />
+      {marcadas.length > 0 && <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-ink-muted hover:text-ink" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>}
+    </div>
+  );
   const [exclusao, setExclusao] = useState<ItemExclusao | null>(null);
   const [desfazer, setDesfazer] = useState<string | null>(null);
   const [conciliado, setConciliado] = useState<(LancamentoConciliado & { linhaId: string }) | null>(null);
@@ -249,7 +268,7 @@ function ExtratoTela(p: ExtratoViewProps) {
   };
   const Resumo = ({ l }: { l: LinhaExtratoTela }) => (
     <ResumoLancamento descricao={l.descricao} parcela={l.parcela} conta={l} categorias={categorias} nome={l.nome}
-      etiqueta={etiquetaDaLinha(l)} />
+      etiqueta={etiquetaDaLinha(l) ?? etiquetaDoRateio(l)} />
   );
 
   const comFiltro = Object.values(filtros).some((v) => !!v);
@@ -382,23 +401,22 @@ function ExtratoTela(p: ExtratoViewProps) {
         ]}
       />
 
-      <GradeCards colunas={5}>
-        {CARDS.map((c) => {
+      {/* O Total do período fica marcado sem filtro; clicar nele tira o filtro (como no Contas a receber) */}
+      <FaixaResumo unidade={["lançamento", "lançamentos"]} ativo={card || "TOTAL"}
+        onEscolher={(k) => navegar({ card: k === "TOTAL" || card === k ? null : k })}
+        itens={CARDS.map((c) => {
           const t = c.key === "TOTAL" ? totais.total
             : { RECEITAS_ABERTO: totais.receitasEmAberto, RECEITAS_REALIZADAS: totais.receitasRealizadas, DESPESAS_ABERTO: totais.despesasEmAberto, DESPESAS_REALIZADAS: totais.despesasRealizadas }[c.key];
-          return (
-            <CardResumo key={c.key} id={c.key} rotulo={c.rotulo} icone={c.icone} cor={c.cor} v={t.v} q={t.q} unidade={["lançamento", "lançamentos"]}
-              dica={c.key === "TOTAL" ? `Receitas menos despesas do período, de ${faixa}. Com busca ou filtro, só os lançamentos filtrados.` : undefined}
-              ativo={card === c.key} onClick={c.key === "TOTAL" ? undefined : () => navegar({ card: card === c.key ? null : c.key })} />
-          );
-        })}
-      </GradeCards>
+          return { id: c.key, rotulo: c.rotulo, cor: c.cor, v: t.v, q: t.q,
+            dica: c.key === "TOTAL" ? `Receitas menos despesas do período, de ${faixa}. Com busca ou filtro, só os lançamentos filtrados.` : undefined };
+        })} />
 
       <div className="card overflow-hidden">
         {linhas.length === 0 ? <Vazio /> : (
           <TabelaPro
             tela="extrato"
             atributos={{ "data-tabela-extrato": true }}
+            barra={comSelecao ? barraSelecao : null}
             ordenacao={{ ativa: "data", dir: ordem, onOrdenar: () => navegar({ ordem: ordem === "asc" ? "desc" : null }) }}
             colunas={[
               // As 14 do Conta Azul, na ordem dele: as 5 primeiras marcadas; as outras no menu "Colunas"
@@ -418,7 +436,7 @@ function ExtratoTela(p: ExtratoViewProps) {
               { id: "tipo", titulo: "Tipo", largura: 90, oculta: true },
               { id: "forma", titulo: "Forma de pagamento", largura: 140, oculta: true },
               { id: "codigo", titulo: "Código de referência", largura: 120, classe: "truncate", oculta: true, dica: "O número da conta no Frivo." },
-              { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, grudada: true, largura: 48, alinhar: "centro" },
+              { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, grudada: true, largura: 96, alinhar: "direita" },
             ]}
             cartoes={(
               <ul className="divide-y divide-surface-border" data-cartoes-extrato>
@@ -442,7 +460,7 @@ function ExtratoTela(p: ExtratoViewProps) {
                   return (
                     <li key={l.id} data-cartao-linha={l.id} className={cn("flex items-start", selecionados.has(l.id) && "bg-primary-50")}>
                       <div className="pl-4 pt-3.5 w-8 shrink-0">{selecionavel(l.id) && <CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} />}</div>
-                      {href ? <Link href={href} className="flex-1 min-w-0 block pl-2 pr-1 py-3 space-y-1"
+                      {href ? <Link prefetch={false} href={href} className="flex-1 min-w-0 block pl-2 pr-1 py-3 space-y-1"
                           onClick={noPainel ? (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrirNoPainel(noPainel); } : undefined}>{corpo}</Link>
                         : idT && !somenteLeitura ? <button type="button" onClick={() => setTransferencia(idT)} className="flex-1 min-w-0 text-left pl-2 pr-1 py-3 space-y-1">{corpo}</button>
                         : <div className="flex-1 min-w-0 pl-2 pr-4 py-3 space-y-1">{corpo}</div>}
@@ -471,11 +489,11 @@ function ExtratoTela(p: ExtratoViewProps) {
                 recorrencia: <span className={PLANILHA.apagado}>{l.lancamento ? (l.lancamento.recorrente ? "Sim" : "Não") : ""}</span>,
                 forma: <span className={PLANILHA.apagado}>{l.lancamento?.forma ? LABELS_FORMA_PAGAMENTO[l.lancamento.forma] ?? l.lancamento.forma : ""}</span>,
                 pessoa: <span className={PLANILHA.apagado} title={pessoaDaLinha(l)}>{pessoaDaLinha(l)}</span>,
-                categoria: <span className={PLANILHA.apagado}>{categoriaDaConta(l, categorias)?.nome ?? ""}</span>,
-                centro: <span className={PLANILHA.apagado}>{nomeCentro(l.centroCustoId)}</span>,
+                categoria: <span className={PLANILHA.apagado}>{categoriasDaLinha(l, categorias)}</span>,
+                centro: <span className={PLANILHA.apagado}>{centrosDaLinha(l, nomeCentro)}</span>,
                 tipo: <span className={PLANILHA.apagado}>{tipoTexto(l)}</span>,
                 codigo: <span className={PLANILHA.codigo}>{l.numero}</span>,
-                acoes: <Acoes l={l} />,
+                acoes: <AcoesComBotao><Acoes l={l} /></AcoesComBotao>,
               },
             }))}
           />
@@ -496,16 +514,16 @@ function ExtratoTela(p: ExtratoViewProps) {
       </div>
 
       {/* Com a barra da seleção na tela, um respiro no fim para o rodapé rolar acima dela */}
-      {marcadas.length > 0 && <div className="h-24 md:h-20" aria-hidden data-espaco-barra />}
+      {marcadas.length > 0 && <div className="h-24 md:hidden" aria-hidden data-espaco-barra />}
       {marcadas.length > 0 && (
-        <div className="fixed inset-x-0 bottom-16 md:bottom-4 z-30 flex justify-center px-4 pointer-events-none" data-barra-selecao>
+        <div className="md:hidden fixed inset-x-0 bottom-16 z-30 flex justify-center px-4 pointer-events-none" data-barra-selecao-celular>
           <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-surface-border bg-white shadow-card-hover px-4 py-3 max-w-full">
             <span className="text-sm text-ink" data-barra-contagem>
               <strong>{marcadas.length}</strong> {marcadas.length === 1 ? "registro selecionado" : "registros selecionados"}
             </span>
             <div className="flex flex-wrap items-center gap-2 ml-auto">
               <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink px-2 py-1.5" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>
-              <ExtratoLote linhas={marcadas.map((l) => ({ id: l.id, numero: l.numero, valor: l.valor, contaBancariaId: l.contaBancariaId }))} podeReceber={p.podeReceber} onConcluido={() => { limpar(); router.refresh(); }} />
+              <ExtratoLote linhas={linhasLote} podeReceber={p.podeReceber} onConcluido={aoConcluirLote} />
             </div>
           </div>
         </div>

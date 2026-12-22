@@ -110,7 +110,7 @@ describe("os documentos da OS mostram o RT e a ART do plano", () => {
     expect(cab).not.toContain("PMOC:");
   });
   it("a assinatura do RT: nome, registro e ART; sem RT, o rótulo de sempre", () => {
-    expect(semTags(renderToStaticMarkup(createElement(AssinaturaRt, { rt: rtDoRelatorio({ pmoc: PLANO }) })))).toBe(" Eng. Paula Rezende CREA-GO 000000 ART ART-0000-FICT ");
+    expect(semTags(renderToStaticMarkup(createElement(AssinaturaRt, { rt: rtDoRelatorio({ pmoc: PLANO }) })))).toBe(" Eng. Paula Rezende CREA-GO 000000 ART 0000-FICT ");
     expect(semTags(renderToStaticMarkup(createElement(AssinaturaRt, { rt: null })))).toBe(" Responsável técnico ");
   });
   it("todo documento da OS usa a regra única: nenhum lê o RT direto do contrato", () => {
@@ -124,7 +124,7 @@ describe("os documentos da OS mostram o RT e a ART do plano", () => {
 describe("a assinatura do documento do PMOC", () => {
   it("o nº da ART inteiro numa linha própria (antes: 'ART ART-...' cortado); o CREA sem repetir o prefixo", () => {
     expect(linhasAssinaturaRt({ rt: { nome: "Eng. Paula Rezende", crea: "CREA-GO 000000" }, art: { numero: "ART-0000-FICT-2027-0001", arquivo: null } }))
-      .toEqual(["Eng. Paula Rezende", "Responsável Técnico · CREA-GO 000000", "ART nº ART-0000-FICT-2027-0001"]);
+      .toEqual(["Eng. Paula Rezende", "Responsável Técnico · CREA-GO 000000", "ART-0000-FICT-2027-0001"]);
     expect(linhasAssinaturaRt({ rt: { nome: "", crea: "SP-1" }, art: { numero: "", arquivo: null } }))
       .toEqual(["Responsável Técnico", "Responsável Técnico · CREA SP-1"]);
     expect(linhasAssinaturaRt({ rt: { nome: "", crea: "" }, art: { numero: "", arquivo: null } })).toEqual(["Responsável Técnico", "Responsável Técnico"]);

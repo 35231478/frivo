@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { z } from "zod";
 import { diaQueExiste } from "@/lib/validations";
+import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
@@ -33,6 +34,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const d = parsed.data;
+  // D-14: a baixa não tem data futura (a mesma mensagem do Informar recebimento; a tela mostra o erro)
+  if (d.modo === "RECUPERAR" && baixaFutura(d.data)) return erroNoCampo("data", msgBaixaFutura("Data do recebimento"));
   let contaBancaria: Awaited<ReturnType<typeof contaBancariaParaGravar>>;
   try { contaBancaria = await contaBancariaParaGravar(d.contaBancariaId, empresaId); } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 

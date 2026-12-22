@@ -28,6 +28,8 @@ export interface QuemPergunta {
   role?: string;
   /** Modo técnico: só as atividades dele (lib/tecnico/escopo › escopoDaSessao) */
   restrito: boolean;
+  /** Acesso somente leitura (o Contador): os avisos que só se resolvem numa tela de configuração não aparecem */
+  somenteLeitura?: boolean;
 }
 
 /** Os grupos de aviso que o sino calcula para esta pessoa (false = nem consulta). */
@@ -104,6 +106,8 @@ export interface EscopoDoSino {
   /** Boletos A5: certificado da integração bancária vencendo ou vencido — quem configura o banco (Configurações ›
    * gerenciar) e quem emite boleto (Financeiro › Contas a receber); só no painel */
   certificadoBanco: boolean;
+  /** O certificado digital A1 (o da nota fiscal) vencendo ou vencido: quem cuida de Dados fiscais (Financeiro › Fiscal) */
+  certificadoDigital: boolean;
   /** Anotação do Edione: equipamento com dado alterado em campo pelo técnico, a conferir — quem confere o cadastro
    * (Equipamentos › Editar, a mesma de Conferir cadastro), nunca o técnico; só no painel */
   cadastrosAConferir: boolean;
@@ -116,7 +120,7 @@ export interface EscopoDoSino {
   receitasSemNfse: boolean;
 }
 
-export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): EscopoDoSino {
+export function escopoDoSino({ permissoes, role, restrito, somenteLeitura = false }: QuemPergunta): EscopoDoSino {
   const p = (modulo: string, acao: Parameters<typeof pode>[2]) => pode(permissoes, modulo, acao, role);
   const daEmpresa = !restrito; // contagens da empresa inteira: nunca para o escopo do técnico
   const verOrdens = p("ordens", "visualizar");
@@ -162,9 +166,13 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     relatorioSemContato: daEmpresa && p("ordens", "enviarRelatorio"),
     avisosChegada: daEmpresa && verOrdens,
     certificadoBanco: daEmpresa && (p("configuracoes", "gerenciar") || p("financeiro", "contasReceber")),
+    // Dados fiscais é configuração: não abre em somente leitura (lib/acesso/somente-leitura), então o aviso não aparece
+    certificadoDigital: daEmpresa && !somenteLeitura && p("financeiro", "fiscal"),
     cadastrosAConferir: daEmpresa && role !== "TECNICO" && p("equipamentos", "editar"),
     retornos: daEmpresa && role !== "TECNICO" && p("retornos", "gerenciar"),
     despesasDuplicadas: daEmpresa && p("financeiro", "visualizar"),
-    receitasSemNfse: daEmpresa && p("financeiro", "fiscal"),
+    // Caçada da cobrança K-4: o toque abre a fatura (ou a lista de faturas), que pede Medições; só Fiscal (o Contador)
+    // via o alerta e caía em "Sem permissão"
+    receitasSemNfse: daEmpresa && p("financeiro", "fiscal") && p("financeiro", "medicoes"),
   };
 }

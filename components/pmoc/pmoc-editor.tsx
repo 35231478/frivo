@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
+import { RodapeTelaCheia, SairDaTela, useTelaCheia } from "@/components/ui/tela-cheia";
 import { PmocCancelarFuturas, type ContextoFuturas } from "@/components/pmoc/pmoc-futuras";
 import { cn } from "@/lib/utils";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
@@ -119,6 +120,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   destino?: DestinoEnvio;
 }) {
   const router = useRouter();
+  const telaCheia = useTelaCheia();
   const { pode } = usePermissoes();
   const temContratos = useModulos().tem("contratos");
   const novo = !inicial;
@@ -353,11 +355,18 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   // Anotações 01/12 (D): com a ART do cadastro, o arquivo é o dela (o anexo antigo do plano só aparece sem ART do cadastro)
   const arquivoDoCadastro = form.artId ? (pmoc?.artId === form.artId ? pmoc?.art?.arquivoNome ?? null : null) : null;
 
+  const botaoSalvar = (
+    <button type="button" onClick={() => salvar()} disabled={!!salvando}
+      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold disabled:opacity-60">
+      {salvando === "salvar" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} {novo ? "Criar PMOC" : "Salvar"}
+    </button>
+  );
+
   return (
     <ErrosDoFormulario valor={erros}>
     <div className="space-y-5" ref={erros.ref}>
-      {/* Cabeçalho */}
-      <div className="flex items-start justify-between gap-3 flex-wrap">
+      {/* Cabeçalho (no Novo PMOC em tela cheia, o título fica na barra dela) */}
+      {!(telaCheia && !pmoc) && <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-start gap-2 min-w-0">
           <Link href="/pmoc" className="mt-1 p-2 rounded-lg text-ink-muted hover:bg-surface-alt" aria-label="Voltar"><ChevronLeft className="w-5 h-5" /></Link>
           <div className="min-w-0">
@@ -424,7 +433,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
             )}
           </div>
         )}
-      </div>
+      </div>}
 
       {pmoc && !pmoc.ativo && (
         <div data-aviso-inativo className="bg-surface-alt border border-surface-border text-ink-muted rounded-xl px-4 py-3 text-sm">
@@ -506,7 +515,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               <FormField label="Data de início" required name="dataInicio" valor={form.dataInicio}>
                 <InputData aria-label="Data de início" value={form.dataInicio} onChange={(iso) => set("dataInicio", iso)} disabled={somenteLeitura} />
               </FormField>
-              <FormField label="Data de expiração" required name="dataExpiracao" valor={form.dataExpiracao} hint="Vigente até este dia; depois vira Expirado automaticamente">
+              <FormField label="Data de expiração" required name="dataExpiracao" valor={form.dataExpiracao} dica="Vigente até este dia; depois vira Expirado sozinho.">
                 <InputData aria-label="Data de expiração" value={form.dataExpiracao} onChange={(iso) => set("dataExpiracao", iso)} disabled={somenteLeitura} />
               </FormField>
             </FormGrid>
@@ -514,7 +523,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 
           <FormSection title="Responsável técnico e ART">
             {!somenteLeitura && (
-              <FormField label="Responsável técnico cadastrado" name="responsavelTecnicoId" valor={form.responsavelTecnicoId} hint="Opcional: copia nome e registro da lista de responsáveis técnicos"
+              <FormField label="Responsável técnico cadastrado" name="responsavelTecnicoId" valor={form.responsavelTecnicoId}
                 dica="Plano novo já vem com o responsável técnico principal da empresa (Configurações › Dados da empresa). Escolher aqui preenche o nome e o registro abaixo, que continuam editáveis só neste plano: trocar o principal ou editar o cadastro depois não muda o plano já gravado.">
                 <SelectCadastroRapido
                   value={form.responsavelTecnicoId} placeholder={RT_MANUAL}
@@ -563,7 +572,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                   </div>
                 </FormField>
               ) : (
-              <FormField label="Arquivo da ART" name="artArquivo" hint="O anexo antigo do plano. A ART nova vai no cadastro de ARTs.">
+              <FormField label="Arquivo da ART" name="artArquivo" dica="O anexo antigo do plano. A ART nova vai no cadastro de ARTs.">
                 {temArt ? (
                   <div className="flex items-center gap-2 border border-surface-border rounded-lg px-3 py-2 text-sm" data-art-arquivo>
                     <FileText className="w-4 h-4 text-primary-600 shrink-0" />
@@ -585,15 +594,14 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           <FormSection title="Execução das OS e contrato">
             <FormGrid>
               <FormField label="Quem executa as OS do cronograma" name="executorPadrao" valor={form.executor}
-                hint="Opcional. Vazio: as OS nascem sem técnico, como antes. Cada item do cronograma pode trocar."
-                dica="As OS geradas pelo cronograma já nascem com este técnico ou com a equipe (os membros com competência no tipo de OS; o líder responde). As OS futuras que estão sem ninguém também recebem; quem já foi escolhido à mão na OS não muda.">
+                dica="As OS geradas pelo cronograma já nascem com este técnico ou com a equipe (os membros com competência no tipo de OS; o líder responde). As OS futuras que estão sem ninguém também recebem; quem já foi escolhido à mão na OS não muda. Vazio, as OS nascem sem técnico; cada item do cronograma pode trocar.">
                 <CampoExecutor rotulo="Quem executa as OS do cronograma" valor={form.executor} onChange={(v) => set("executor", v)}
                   opcoes={opcoesExecutor} vazio="Ninguém (atribuir na OS)" disabled={somenteLeitura} atual={executorAtual} />
               </FormField>
               {/* Loja de Módulos: com Contratos desligado o campo some (o vínculo que o plano já tem fica guardado) */}
               {temContratos && (
                 <FormField label="Contrato do cliente" name="contratoId" valor={form.contratoId}
-                  hint={(form.contratoId && heranca) || (form.clienteId ? "Opcional. A ficha do contrato mostra este plano. O RT e a ART vêm dele." : "Selecione um cliente primeiro.")}>
+                  hint={(form.contratoId && heranca) || (form.clienteId ? "A ficha do contrato mostra este plano. O RT e a ART vêm dele." : "Selecione um cliente primeiro.")}>
                   <Select aria-label="Contrato do cliente" value={form.contratoId} disabled={somenteLeitura || !form.clienteId}
                     onChange={(e) => { const v = e.target.value; set("contratoId", v); void herdarDoContrato(v); }}>
                     <option value="">Sem contrato</option>
@@ -616,12 +624,15 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           </FormSection>
 
           {!somenteLeitura && (
-            <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
-              <button type="button" onClick={() => salvar()} disabled={!!salvando}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold disabled:opacity-60">
-                {salvando === "salvar" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} {novo ? "Criar PMOC" : "Salvar"}
-              </button>
-            </div>
+            // No Novo PMOC em tela cheia, o rodapé fixo dela (com o Cancelar); no plano aberto, embaixo da aba, como era
+            <RodapeTelaCheia fora={
+              <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">{botaoSalvar}</div>
+            }>
+              <div className="flex justify-end gap-2" data-rodape-pmoc="tela-cheia">
+                <SairDaTela aoSairFora={() => router.back()} />
+                {botaoSalvar}
+              </div>
+            </RodapeTelaCheia>
           )}
         </fieldset>
       )}
@@ -756,7 +767,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
                 tag: <span className={cn(PLANILHA.codigo, "text-ink-muted")}>{e.patrimonio || "—"}</span>,
                 equipamento: (
                   <span className="flex items-center gap-1.5 min-w-0">
-                    <Link href={`/equipamentos/${e.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{rotuloEquip(e)}</Link>
+                    <Link prefetch={false} href={`/equipamentos/${e.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{rotuloEquip(e)}</Link>
                     <SeloNoPlano e={e} clienteId={pmoc.clienteId} />
                   </span>
                 ),
@@ -790,11 +801,11 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
           <div className="px-4 py-3 border-b border-surface-border flex items-center justify-between gap-2 flex-wrap">
             <div>
               <h2 className="font-semibold text-ink">Adicionar equipamentos</h2>
-              <p className="text-xs text-ink-muted">Sugestão: os equipamentos de <strong>{pmoc.unidade.nome}</strong> (do cadastro real).</p>
+              <p className="text-xs text-ink-muted">Sugestão: os equipamentos de <strong>{pmoc.unidade.nome}</strong>.</p>
             </div>
             <label className="inline-flex items-center gap-2 text-xs text-ink-muted select-none">
               <input type="checkbox" checked={outrasUnidades} onChange={(e) => setOutrasUnidades(e.target.checked)} className="accent-primary-600" />
-              Mostrar outras unidades do cliente
+              Mostrar outros locais do cliente
             </label>
           </div>
           {disponiveis === null ? (
@@ -802,7 +813,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
           ) : candidatos.length === 0 ? (
             <p className="text-sm text-ink-muted text-center py-6 px-4 flex items-center justify-center gap-2">
               <Info className="w-4 h-4" /> {daUnidade.length === 0 && (disponiveis.length === 0 || !outrasUnidades)
-                ? <>Todos os equipamentos deste local já estão no PMOC — ou não há equipamentos cadastrados.{podeCriarEquipamento && <> <Link href={`/equipamentos/novo?unidadeId=${pmoc.unidadeId}&de=${encodeURIComponent(caminho)}`} data-cadastrar-equipamento className="text-primary-600 hover:underline">Cadastrar equipamento</Link></>}</>
+                ? <>Todos os equipamentos deste local já estão no PMOC — ou não há equipamentos cadastrados.{podeCriarEquipamento && <> <Link prefetch={false} href={`/equipamentos/novo?unidadeId=${pmoc.unidadeId}&de=${encodeURIComponent(caminho)}`} data-cadastrar-equipamento className="text-primary-600 hover:underline">Cadastrar equipamento</Link></>}</>
                 : "Nenhum outro equipamento disponível."}
             </p>
           ) : (
@@ -819,7 +830,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
               <div className="px-4 py-3 border-t border-surface-border flex items-center justify-between gap-2 flex-wrap bg-surface-alt/40">
                 {daUnidade.length > 0 ? (
                   <button type="button" disabled={ocupado} onClick={() => adicionar(daUnidade.map((e) => e.id))} className="text-sm font-medium text-primary-600 hover:underline disabled:opacity-50">
-                    Adicionar todos desta unidade ({daUnidade.length})
+                    Adicionar todos deste local ({daUnidade.length})
                   </button>
                 ) : <span />}
                 <button type="button" disabled={ocupado || selecionados.size === 0} onClick={() => adicionar([...selecionados])}

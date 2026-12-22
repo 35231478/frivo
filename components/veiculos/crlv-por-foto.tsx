@@ -107,7 +107,7 @@ export function CrlvPorFoto({ onAplicar, onConferindo, compacto }: {
       <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-ink-muted" />
       <span>
         <strong>Privacidade:</strong> a foto do documento é enviada para a <strong>Anthropic</strong> (IA Claude), fora do Frivo, só para ler o texto, e
-        <strong> não é guardada</strong> no sistema. Lemos apenas os dados do <strong>veículo</strong>: nome, CPF/CNPJ e endereço do proprietário são ignorados e nunca salvos.
+        <strong> não é guardada</strong> no sistema. Só os dados do <strong>veículo</strong> são lidos: nome, CPF/CNPJ e endereço do proprietário são ignorados e nunca salvos.
       </span>
     </div>
   );
@@ -117,7 +117,7 @@ export function CrlvPorFoto({ onAplicar, onConferindo, compacto }: {
     return (
       <div data-crlv-aplicado className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-card border border-ok/20 bg-ok-claro/60 px-4 py-3">
         <CheckCircle2 className="w-5 h-5 text-ok-texto shrink-0" />
-        <p className="text-sm text-ok-texto flex-1">Dados do documento conferidos e aplicados. Revise os campos abaixo, adicione as fotos e salve.</p>
+        <p className="text-sm text-ok-texto flex-1">Dados do documento aplicados. Revise, adicione as fotos e salve.</p>
         {inputs}
         <button type="button" onClick={() => { recomecar(); camera.current?.click(); }} className="inline-flex items-center gap-1.5 text-sm font-medium text-ok-texto hover:text-ok-texto">
           <RotateCcw className="w-4 h-4" /> Ler outro documento

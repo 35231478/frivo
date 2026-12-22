@@ -25,6 +25,7 @@ export async function orcamentoParaOFormulario(empresaId: string, id: string, { 
   const cortarCusto = <S extends { materiais?: { custoUnit?: unknown }[] | null }>(servicos: S[]): S[] => (verCusto ? servicos : semCustoNosServicos(servicos));
   const inicial = {
     id: orcamento.id,
+    versao: orcamento.atualizadoEm.toISOString(),
     // "Orçamento E2": a regra de cobrança dos materiais com que o orçamento nasceu
     cobrancaMateriais: orcamento.cobrancaMateriais,
     nome: orcamento.nome,
@@ -36,6 +37,7 @@ export async function orcamentoParaOFormulario(empresaId: string, id: string, { 
     validadeEm: orcamento.validadeEm,
     prazoExecucao: orcamento.prazoExecucao,
     formaPagamento: orcamento.formaPagamento,
+    parcelas: orcamento.parcelas,
     garantiaServico: orcamento.garantiaServico,
     garantiaPecas: orcamento.garantiaPecas,
     naoIncluso: orcamento.naoIncluso,
@@ -55,6 +57,7 @@ export async function orcamentoParaOFormulario(empresaId: string, id: string, { 
       vigenciaMeses: orcamento.vigenciaMeses,
       condicaoPagamento: orcamento.condicaoPagamento,
       diaFaturamento: orcamento.diaFaturamento,
+      diaVencimentoContrato: orcamento.diaVencimentoContrato,
       perfilFaturamento: orcamento.perfilFaturamento,
       exigePcAntesNf: orcamento.exigePcAntesNf,
       responsavelTecnicoId: orcamento.responsavelTecnicoId,

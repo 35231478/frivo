@@ -16,7 +16,7 @@ export function InstitucionalRodape() {
   const ano = new Date().getFullYear();
   return (
     <footer className="mt-16 border-t border-surface-border bg-white">
-      <div className="mx-auto max-w-5xl px-5 py-10">
+      <div /* largura-propria: página pública (lib/layout/largura-conteudo.ts) */ className="mx-auto max-w-5xl px-5 py-10">
         <div className="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <FrivoLogo size="md" variant="dark" showSubtitle />

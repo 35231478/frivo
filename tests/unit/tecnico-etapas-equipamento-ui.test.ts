@@ -142,6 +142,12 @@ describe("etapas do equipamento", () => {
     expect($("[data-etapa='checklist']")!.hasAttribute("data-feita")).toBe(false);
   });
 
+  it("o nome do 'Tudo normal' para o leitor de tela concorda com 1 item (dizia 'os 1 itens')", async () => {
+    const { rotuloTudoNormal } = await import("@/components/tecnico/equipamento");
+    expect(rotuloTudoNormal(1)).toBe("Tudo normal: marca OK o item ainda sem resposta");
+    expect(rotuloTudoNormal(2)).toBe("Tudo normal: marca OK os 2 itens ainda sem resposta");
+  });
+
   it("'Tudo normal' marca OK o que está sem resposta (a medição fica para digitar)", async () => {
     await abrir();
     await clicar($("[data-etapa='checklist']"));

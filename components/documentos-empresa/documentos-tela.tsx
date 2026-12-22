@@ -84,7 +84,7 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
   });
 
   async function excluir(d: DocumentoLinha) {
-    const ok = await confirmar({ titulo: "Excluir documento", mensagem: `Excluir "${d.nome}" e o arquivo dele? Não dá para desfazer.`, confirmarTexto: "Excluir", perigo: true });
+    const ok = await confirmar({ titulo: "Excluir documento", mensagem: `Excluir "${d.nome}" e o arquivo dele? Esta ação não pode ser desfeita.`, confirmarTexto: "Excluir", perigo: true });
     if (!ok) return;
     const r = await fetch(`/api/documentos-empresa/${d.id}`, { method: "DELETE" }).catch(() => null);
     if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível excluir.", "erro"); return; }

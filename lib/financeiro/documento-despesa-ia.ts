@@ -124,7 +124,7 @@ export function sanearLeituraIa(bruto: unknown, hoje: Date = new Date()): Leitur
   const p = RespostaDocumento.safeParse(bruto);
   if (!p.success) throw new ErroDocumento("Não foi possível ler o documento agora.", 502);
   const r = p.data;
-  if (!r.legivel) throw new ErroDocumento(`Não consegui ler este documento${r.problema_imagem ? ` (${r.problema_imagem})` : ""}. Tente outra foto ou preencha à mão.`, 422);
+  if (!r.legivel) throw new ErroDocumento(`Não foi possível ler este documento${r.problema_imagem ? ` (${r.problema_imagem})` : ""}. Tente outra foto ou preencha à mão.`, 422);
 
   const hojeChave = chaveDiaBR(hoje);
   const duvidosos = new Set(r.duvidosos.filter((c): c is CampoDocumento => (CAMPOS_DOCUMENTO as readonly string[]).includes(c)));

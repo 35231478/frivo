@@ -87,6 +87,27 @@ export function planilhaComoTexto(tabela: (string | number | null)[][], max = PL
   return { texto: linhas.join("\n"), cortada: false };
 }
 
+/**
+ * A planilha com várias abas: cada aba com o nome antes ("Aba Quantitativos:") e as linhas dela numeradas como na
+ * planilha. Aba vazia some. Uma aba só: igual a planilhaComoTexto. O limite de caracteres vale para o arquivo todo.
+ */
+export function abasComoTexto(abas: readonly { nome: string; tabela: (string | number | null)[][] }[], max = PLANILHA_MAX_CARACTERES): { texto: string; cortada: boolean } {
+  const comDados = abas.filter((a) => planilhaComoTexto(a.tabela, max).texto);
+  if (comDados.length <= 1) return comDados[0] ? planilhaComoTexto(comDados[0].tabela, max) : { texto: "", cortada: false };
+  const partes: string[] = [];
+  let total = 0;
+  for (const a of comDados) {
+    const cabeca = `Aba ${a.nome.replace(/\s+/g, " ").trim().slice(0, 60) || "sem nome"}:`;
+    const resto = max - total - cabeca.length - 1;
+    if (resto <= 0) return { texto: partes.join("\n"), cortada: true };
+    const corpo = planilhaComoTexto(a.tabela, resto);
+    if (corpo.texto) partes.push(cabeca, corpo.texto);
+    total += cabeca.length + corpo.texto.length + 2;
+    if (corpo.cortada) return { texto: partes.join("\n"), cortada: true };
+  }
+  return { texto: partes.join("\n"), cortada: false };
+}
+
 /** O número da linha da planilha no trecho citado (a citação de texto traz a posição do caractere) */
 export function linhaDoTrecho(texto: string, inicio: number): number | null {
   const antes = texto.slice(0, Math.max(0, inicio));
