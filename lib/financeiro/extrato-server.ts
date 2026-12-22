@@ -14,9 +14,11 @@ import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-ser
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
 import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
 import {
-  contasEscolhidas, linhaPassa, linhasEmAberto, montarExtrato, totaisDoFiltro, PAGAR_EM_ABERTO, PARAMS_FAIXA_EXTRATO, PARAMS_LANCAMENTO_EXTRATO, RECEBER_EM_ABERTO,
-  type ContaDoExtrato, type Extrato, type FiltrosExtrato,
+  contasEscolhidas, linhaPassa, linhasDeFaturas, linhasEmAberto, montarExtrato, totaisDoFiltro, PAGAR_EM_ABERTO, PARAMS_FAIXA_EXTRATO, PARAMS_LANCAMENTO_EXTRATO, RECEBER_EM_ABERTO,
+  type ContaDoExtrato, type Extrato, type FaturaPrevista, type FiltrosExtrato,
 } from "@/lib/financeiro/extrato";
+import { faturasDaConta } from "@/lib/financeiro/fatura-cartao-server";
+import { rotuloMesFatura } from "@/lib/financeiro/fatura-cartao";
 
 /** Os parâmetros da URL que filtram a lista (o período e a conta escolhem as linhas e o saldo) */
 export const PARAMS_FILTRO_EXTRATO = ["q", "card", "categoria", "centro", "pessoa", "situacao", "tipo", "conciliacao", ...PARAMS_FAIXA_EXTRATO, ...PARAMS_LANCAMENTO_EXTRATO] as const;
@@ -88,11 +90,15 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
     }),
   ]);
   const realizados = movimentosRealizados(fontes, faixaDoSaldo(desde, ateRealizado, agora).dias);
-  const abertos = linhasEmAberto({
-    receber: receber.map((c) => ({ ...c, nome: c.cliente.nomeFantasia ?? c.cliente.nome })),
-    // A conta de onde a despesa vai sair (a conta de pagamento, P0 do contas a pagar); sem ela, "(Em branco)"
-    pagar: pagar.map((c) => ({ ...c, nome: fornecedorDaConta(c).nome })),
-  }, hoje);
+  const abertos = [
+    ...linhasEmAberto({
+      receber: receber.map((c) => ({ ...c, nome: c.cliente.nomeFantasia ?? c.cliente.nome })),
+      // A conta de onde a despesa vai sair (a conta de pagamento, P0 do contas a pagar); sem ela, "(Em branco)"
+      pagar: pagar.map((c) => ({ ...c, nome: fornecedorDaConta(c).nome })),
+    }, hoje),
+    // Respostas do Edione: a fatura fechada do cartão entra no previsto como a transferência que vai pagá-la
+    ...linhasDeFaturas(await faturasPrevistas(empresaId, agora, db), hoje),
+  ];
 
   const escolhidas = opts.contaTravada ? new Set(contas.some((c) => c.id === opts.contaTravada) ? [opts.contaTravada] : [])
     : contasEscolhidas(um(sp.contas), contas);
@@ -120,6 +126,36 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   if (ordem === "desc") visiveis.reverse();
   const pessoas = [...new Set(extrato.linhas.filter((l) => !ehTransferencia(l)).map((l) => l.nome).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   return { ...extrato, totais: totaisDoFiltro(extrato.linhas, filtros), periodo, contas, escolhidas, visiveis, filtros, ordem, pessoas };
+}
+
+/**
+ * As faturas fechadas (Fechada, Vencida ou Paga em parte) dos cartões ativos com os dias, com o que falta pagar: a
+ * mesma conta da aba Faturas (lib/financeiro/fatura-cartao-server). A aberta fica fora: ainda recebe compras
+ */
+async function faturasPrevistas(empresaId: string, agora: Date, db: Db): Promise<FaturaPrevista[]> {
+  const cartoes = await db.contaBancaria.findMany({
+    where: { empresaId, ativo: true, tipo: "CARTAO_CREDITO", diaFechamento: { not: null }, diaVencimento: { not: null } },
+    select: { id: true, nome: true, contaPagamentoId: true },
+  });
+  if (!cartoes.length) return [];
+  const pagadoras = await db.contaBancaria.findMany({
+    where: { empresaId, id: { in: cartoes.map((c) => c.contaPagamentoId).filter((id): id is string => !!id) } }, select: { id: true, nome: true },
+  });
+  const nomeDe = new Map(pagadoras.map((c) => [c.id, c.nome]));
+  const lista: FaturaPrevista[] = [];
+  for (const c of cartoes) {
+    const r = await faturasDaConta(empresaId, c.id, agora, db).catch((err) => { console.error("[extrato] faturas do cartão", err); return null; });
+    if (!r?.ok) continue;
+    for (const f of r.faturas) {
+      if (!["FECHADA", "VENCIDA", "PAGA_PARCIAL"].includes(f.situacao) || f.aPagar <= 0) continue;
+      const contaPagamentoId = c.contaPagamentoId && nomeDe.has(c.contaPagamentoId) ? c.contaPagamentoId : null;
+      lista.push({
+        cartaoId: c.id, cartaoNome: c.nome, contaPagamentoId, contaPagamentoNome: contaPagamentoId ? nomeDe.get(contaPagamentoId)! : null,
+        mes: f.mes, rotulo: rotuloMesFatura(f.mes), vencimento: f.vencimento, aPagar: f.aPagar,
+      });
+    }
+  }
+  return lista;
 }
 
 /**
