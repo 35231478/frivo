@@ -100,7 +100,7 @@ describe.skipIf(!URL_PG)("Coerência material/peça nos caminhos de cobrança (P
     const rel = await prisma.relatorioOs.findFirst({ where: { ordemServicoId: os.id, escopo: "MEDICAO_COMPLETA" } });
     expect(Number(rel.valorFinanceiro)).toBe(920);
     const med = await medicaoDaOs(os.id);
-    expect(linhasDe(med.itens)).toEqual([["SERVICO", `Serviço do período — ${rel.numero}`, 1, 840, 840, null, null], ["PRODUTO", "Capacitor 35uF", 1, 80, 80, null, "cap"]]);
+    expect(linhasDe(med.itens)).toEqual([["SERVICO", `Serviço do período — ${os.numero}`, 1, 840, 840, null, null], ["PRODUTO", "Capacitor 35uF", 1, 80, 80, null, "cap"]]);
     expect(Number(med.valorTotal)).toBe(920);
     expect(med.itens.every((i: any) => i.ordemServicoId === os.id)).toBe(true);
     // O que o cliente vê no link da medição (a mesma consulta da página pública): peça sim, material incluso e custo nunca
@@ -135,8 +135,7 @@ describe.skipIf(!URL_PG)("Coerência material/peça nos caminhos de cobrança (P
     const r = await completa(os.id);
     expect(r.status).toBe(201);
     const med = await medicaoDaOs(os.id);
-    const rel = await prisma.relatorioOs.findFirst({ where: { ordemServicoId: os.id } });
-    expect(linhasDe(med.itens)).toEqual([["SERVICO", `Serviço do período — ${rel.numero}`, 1, 400, 400, null, null]]);
+    expect(linhasDe(med.itens)).toEqual([["SERVICO", `Serviço do período — ${os.numero}`, 1, 400, 400, null, null]]);
     const os2 = await novaOs();
     await prisma.osItemOrcamento.create({ data: { ordemServicoId: os2.id, descricao: "Troca do compressor", quantidade: 1, valorUnitario: 400, valorTotal: 400, executado: true } });
     expect((await gerarMedicao(os2.id)).status).toBe(201);

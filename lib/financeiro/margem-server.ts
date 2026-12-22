@@ -1,0 +1,224 @@
+/**
+ * Margem por OS, obra e contrato no servidor (as regras em lib/financeiro/margem.ts): lê só da empresa o que já existe e
+ * manda os lançamentos com o dia e a quem pertencem.
+ *  - A receita: as contas a receber do período pela competência (competenciaDaEmpresa, a mesma da DRE) e as retenções
+ *    na fonte das faturas, somadas de volta à conta.
+ *  - Os custos: as saídas do estoque para as OS, as atividades concluídas, as despesas de campo aprovadas e, na obra, as
+ *    notas de compra e as contas a pagar ligadas a ela (as regras do custo real, lib/projetos/custo-real-server.ts).
+ */
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { hojeBR, lerPeriodo, periodoTela, type PeriodoTela } from "@/lib/periodo";
+import { um, type ParamsUrl } from "@/lib/listagem";
+import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
+import type { Db } from "@/lib/financeiro/movimentos-server";
+import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
+import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
+import { contaAceitaObra, horasComCusto, SELECT_ATIVIDADE_CUSTO } from "@/lib/projetos/custo-real-server";
+import {
+  mesesDoPeriodo, montarMargem, rotuloNumero, visaoDaUrl, type EntidadeMargem, type LancamentoMargem, type Margem, type VisaoMargem,
+} from "@/lib/financeiro/margem";
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Um dia antes e dois depois do período (o instante de Brasília cabe na faixa; o dia exato é conferido na chave) */
+function faixaLarga(de: string, ate: string) {
+  const d = new Date(`${de}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - 1);
+  const a = new Date(`${ate}T00:00:00Z`); a.setUTCDate(a.getUTCDate() + 2);
+  return { gte: d, lt: a };
+}
+
+export interface FontesMargem {
+  lancamentos: LancamentoMargem[];
+  entidades: Record<VisaoMargem, Map<string, EntidadeMargem>>;
+}
+
+/** Os lançamentos de margem do período e as OS, obras e contratos que eles citam */
+export async function fontesDaMargem(empresaId: string, dias: { de: string; ate: string }, agora: Date = new Date(), db: Db = prisma): Promise<FontesMargem> {
+  const { de, ate } = dias;
+  const noPeriodo = (dia: string) => dia >= de && dia <= ate;
+  const larga = faixaLarga(de, ate);
+
+  /* ── A receita: as contas do período e as retenções somadas de volta ── */
+  const [competencia, retencoes] = await Promise.all([
+    competenciaDaEmpresa(empresaId, { de, ate }, agora, db),
+    retencoesDoPeriodo(empresaId, { de, ate }, agora, db),
+  ]);
+  const receitas = competencia.todas.filter((l) => l.lista === "receber");
+  const retido = new Map<string, number>();
+  for (const r of retencoes) retido.set(r.contaId, r2((retido.get(r.contaId) ?? 0) + r.total));
+  const contas = receitas.length ? await db.contaReceber.findMany({
+    where: { empresaId, id: { in: receitas.map((l) => l.contaId) } },
+    select: { id: true, medicaoId: true, orcamentoId: true, contratoId: true, projetoId: true, medicao: { select: { contratoId: true } } },
+  }) : [];
+  const origem = new Map(contas.map((c) => [c.id, c]));
+  const medicaoIds = [...new Set(contas.flatMap((c) => (c.medicaoId ? [c.medicaoId] : [])))];
+  const itens = medicaoIds.length ? await db.medicaoItem.findMany({
+    where: { medicaoId: { in: medicaoIds }, medicao: { empresaId } },
+    select: { medicaoId: true, ordemServicoId: true, orcamentoId: true, valorTotal: true },
+  }) : [];
+  // A OS do orçamento (a que ele gerou): o item da fatura e a conta do orçamento apontam para o orçamento
+  const orcamentos = [...new Set([...itens.flatMap((i) => (i.orcamentoId && !i.ordemServicoId ? [i.orcamentoId] : [])), ...contas.flatMap((c) => (c.orcamentoId && !c.medicaoId ? [c.orcamentoId] : []))])];
+  const osDoOrcamento = new Map((orcamentos.length ? await db.ordemServico.findMany({
+    where: { empresaId, orcamentoOrigemId: { in: orcamentos } }, select: { id: true, orcamentoOrigemId: true },
+  }) : []).map((o) => [o.orcamentoOrigemId!, o.id]));
+  const itensDaFatura = new Map<string, { os: string | null; valor: number }[]>();
+  for (const i of itens) {
+    const os = i.ordemServicoId ?? (i.orcamentoId ? osDoOrcamento.get(i.orcamentoId) ?? null : null);
+    itensDaFatura.set(i.medicaoId, [...(itensDaFatura.get(i.medicaoId) ?? []), { os, valor: Number(i.valorTotal) }]);
+  }
+
+  /* ── Os custos do período ── */
+  const [saidas, atividades, despesas, notas, pagar] = await Promise.all([
+    // Cada saída (e estorno) para uma OS pelo último custo de compra até a data dela (sem compra antes, a primeira)
+    db.$queryRaw<{ ref_id: string; data: Date; quantidade: Prisma.Decimal; custo: Prisma.Decimal | null }[]>`
+      SELECT m.ref_id, m.data, m.quantidade,
+        COALESCE(
+          (SELECT e.custo_unitario FROM movimentacoes_estoque e WHERE e.empresa_id = ${empresaId} AND e.produto_id = m.produto_id AND e.tipo = 'ENTRADA'
+             AND e.custo_unitario IS NOT NULL AND e.data <= m.data ORDER BY e.data DESC, e.criado_em DESC, e.id DESC LIMIT 1),
+          (SELECT e.custo_unitario FROM movimentacoes_estoque e WHERE e.empresa_id = ${empresaId} AND e.produto_id = m.produto_id AND e.tipo = 'ENTRADA'
+             AND e.custo_unitario IS NOT NULL ORDER BY e.data ASC, e.criado_em ASC, e.id ASC LIMIT 1)
+        ) AS custo
+      FROM movimentacoes_estoque m
+      WHERE m.empresa_id = ${empresaId} AND m.origem = 'OS' AND m.tipo = 'SAIDA' AND m.ref_id IS NOT NULL
+        AND m.data >= ${larga.gte} AND m.data < ${larga.lt}`,
+    db.atividadeOs.findMany({
+      where: { empresaId, status: { not: "CANCELADA" }, iniciadaEm: { not: null }, concluidaEm: { ...larga, not: null } },
+      select: SELECT_ATIVIDADE_CUSTO,
+    }),
+    db.despesaCampo.findMany({
+      where: { empresaId, ordemServicoId: { not: null }, status: "APROVADA", data: larga },
+      select: { ordemServicoId: true, valor: true, categoria: true, data: true },
+    }),
+    // Os itens das notas lançadas ligados a uma obra que não deram entrada no estoque (o que entrou conta na saída)
+    db.$queryRaw<{ projeto_id: string; valor: Prisma.Decimal; data: Date }[]>`
+      SELECT i.projeto_id, i.valor_total AS valor, n.data_emissao AS data
+      FROM notas_compra_itens i JOIN notas_compra n ON n.id = i.nota_id
+      WHERE n.empresa_id = ${empresaId} AND n.status = 'LANCADA' AND i.projeto_id IS NOT NULL
+        AND n.data_emissao >= ${larga.gte} AND n.data_emissao < ${larga.lt}
+        AND NOT (i.produto_id IS NOT NULL AND EXISTS (
+          SELECT 1 FROM movimentacoes_estoque e WHERE e.empresa_id = ${empresaId} AND e.origem = 'COMPRA' AND e.tipo = 'ENTRADA' AND e.ref_id = n.id AND e.produto_id = i.produto_id
+        ))`,
+    db.contaPagar.findMany({
+      where: {
+        empresaId, projetoId: { not: null }, status: { not: "CANCELADO" },
+        OR: [
+          { dataCompetencia: larga },
+          { AND: [{ dataCompetencia: null }, { dataVencimento: larga }] },
+          { AND: [{ dataCompetencia: null }, { dataVencimento: null }, { criadoEm: larga }] },
+        ],
+      },
+      select: { projetoId: true, valorTotal: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, notaCompraId: true, reembolsoTipo: true, tecnicoId: true },
+    }),
+  ]);
+  const atividadesNoPeriodo = atividades.filter((a) => noPeriodo(chaveDiaBR(a.concluidaEm!)));
+
+  /* ── A OS de cada coisa: a obra (ProjetoOs) e o contrato dela ── */
+  const osIds = new Set<string>();
+  for (const v of itensDaFatura.values()) for (const i of v) if (i.os) osIds.add(i.os);
+  for (const o of osDoOrcamento.values()) osIds.add(o);
+  for (const s of saidas) osIds.add(s.ref_id);
+  for (const a of atividadesNoPeriodo) osIds.add(a.ordemServicoId);
+  for (const d of despesas) osIds.add(d.ordemServicoId!);
+  const [ordens, vinculos] = osIds.size ? await Promise.all([
+    db.ordemServico.findMany({
+      where: { empresaId, id: { in: [...osIds] } },
+      select: { id: true, numero: true, contratoId: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+    }),
+    db.projetoOs.findMany({ where: { empresaId, ordemServicoId: { in: [...osIds] } }, select: { ordemServicoId: true, projetoId: true } }),
+  ]) : [[], []];
+  const ordem = new Map(ordens.map((o) => [o.id, o]));
+  const obraDaOs = new Map(vinculos.map((v) => [v.ordemServicoId!, v.projetoId]));
+  /** As chaves de um valor da OS (a saída do estoque que aponta para OS de outra empresa ou apagada não entra) */
+  const daOs = (os: string) => (ordem.has(os) ? { os, obra: obraDaOs.get(os) ?? null, contrato: ordem.get(os)!.contratoId ?? null } : null);
+
+  const lancamentos: LancamentoMargem[] = [];
+  const empurrar = (l: LancamentoMargem) => { if (l.valor && noPeriodo(l.dia)) lancamentos.push({ ...l, valor: r2(l.valor) }); };
+
+  // A receita: a conta da fatura vai às OS dos itens na proporção de cada um; a obra e o contrato levam a conta inteira
+  // quando ela é deles (o campo na conta, ou o contrato da fatura); senão, a parte das OS deles
+  for (const l of receitas) {
+    const c = origem.get(l.contaId);
+    if (!c) continue;
+    const valor = r2(l.valor + (retido.get(l.contaId) ?? 0));
+    const obraInteira = c.projetoId ?? null;
+    const contratoInteiro = c.contratoId ?? c.medicao?.contratoId ?? null;
+    if (obraInteira || contratoInteiro) empurrar({ tipo: "receita", valor, dia: l.dia, obra: obraInteira, contrato: contratoInteiro });
+    let partes: { os: string; valor: number }[] = [];
+    if (c.medicaoId) {
+      const lista = itensDaFatura.get(c.medicaoId) ?? [];
+      const soma = lista.reduce((s, i) => s + i.valor, 0);
+      if (soma > 0) partes = lista.filter((i) => i.os && i.valor).map((i) => ({ os: i.os!, valor: (valor * i.valor) / soma }));
+    } else if (c.orcamentoId && osDoOrcamento.has(c.orcamentoId)) {
+      partes = [{ os: osDoOrcamento.get(c.orcamentoId)!, valor }];
+    }
+    for (const p of partes) {
+      const k = daOs(p.os);
+      if (!k) continue;
+      empurrar({ tipo: "receita", valor: p.valor, dia: l.dia, os: k.os, obra: obraInteira || contratoInteiro ? null : k.obra, contrato: obraInteira || contratoInteiro ? null : k.contrato });
+      // Só a obra (ou só o contrato) inteira: a outra visão leva a parte da OS
+      if (obraInteira && !contratoInteiro && k.contrato) empurrar({ tipo: "receita", valor: p.valor, dia: l.dia, contrato: k.contrato });
+      if (contratoInteiro && !obraInteira && k.obra) empurrar({ tipo: "receita", valor: p.valor, dia: l.dia, obra: k.obra });
+    }
+  }
+
+  for (const s of saidas) {
+    const k = daOs(s.ref_id);
+    if (k) empurrar({ tipo: "material", valor: -Number(s.quantidade) * Number(s.custo ?? 0), dia: chaveDiaBR(s.data), ...k });
+  }
+  for (const { atividade, horas } of await horasComCusto(db, empresaId, atividadesNoPeriodo)) {
+    const k = daOs(atividade.ordemServicoId);
+    const valor = horas.reduce((s, h) => s + r2(h.horas * (h.custoHora ?? 0)), 0);
+    if (k) empurrar({ tipo: "maoDeObra", valor, dia: chaveDiaBR(atividade.concluidaEm!), ...k });
+  }
+  for (const d of despesas) {
+    const k = daOs(d.ordemServicoId!);
+    if (k) empurrar({ tipo: d.categoria === "MATERIAL" ? "material" : "despesaCampo", valor: Number(d.valor), dia: chaveDiaCivil(d.data), ...k });
+  }
+  for (const n of notas) empurrar({ tipo: "material", valor: Number(n.valor), dia: chaveDiaCivil(n.data), obra: n.projeto_id });
+  // A conta que já conta por outra fonte (nota, reembolso, colaborador) não entra de novo
+  for (const c of pagar) {
+    if (!contaAceitaObra(c)) continue;
+    empurrar({ tipo: "terceiros", valor: Number(c.valorTotal), dia: chaveDiaCivil(c.dataCompetencia ?? c.dataVencimento ?? c.criadoEm), obra: c.projetoId });
+  }
+
+  /* ── O que cada linha mostra ── */
+  const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null | undefined) => (c ? c.nomeFantasia ?? c.nome : "");
+  const obraIds = [...new Set(lancamentos.flatMap((l) => (l.obra ? [l.obra] : [])))];
+  const contratoIds = [...new Set(lancamentos.flatMap((l) => (l.contrato ? [l.contrato] : [])))];
+  const [obras, contratos] = await Promise.all([
+    obraIds.length ? db.projeto.findMany({ where: { empresaId, id: { in: obraIds } }, select: { id: true, numero: true, titulo: true, cliente: { select: { nome: true, nomeFantasia: true } } } }) : [],
+    contratoIds.length ? db.contrato.findMany({ where: { empresaId, id: { in: contratoIds } }, select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } }) : [],
+  ]);
+  const entidades: FontesMargem["entidades"] = {
+    os: new Map(ordens.map((o) => [o.id, { id: o.id, rotulo: rotuloNumero("OS", o.numero), detalhe: nomeCliente(o.cliente), href: `/ordens/${o.id}` }])),
+    obra: new Map(obras.map((o) => [o.id, { id: o.id, rotulo: `${o.numero} · ${o.titulo}`, detalhe: nomeCliente(o.cliente), href: `/projetos/${o.id}` }])),
+    contrato: new Map(contratos.map((o) => [o.id, { id: o.id, rotulo: rotuloNumero("Contrato", o.numero), detalhe: nomeCliente(o.cliente), href: `/contratos/${o.id}` }])),
+  };
+  // O valor de uma obra ou contrato de outra empresa (o campo gravado errado) não entra
+  const valido = (l: LancamentoMargem) => ({
+    ...l,
+    obra: l.obra && entidades.obra.has(l.obra) ? l.obra : null,
+    contrato: l.contrato && entidades.contrato.has(l.contrato) ? l.contrato : null,
+  });
+  return { lancamentos: lancamentos.map(valido), entidades };
+}
+
+export interface MargemDaEmpresa extends Margem { periodo: PeriodoTela }
+
+/** A tela e o Exportar: a visão (OS, obra ou contrato), o item (o mês a mês dele) e o período (sem período: o ano) */
+export async function margemDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<MargemDaEmpresa> {
+  const semPeriodo = !["mes", "de", "ate", "periodo"].some((k) => um(sp[k]));
+  const periodo = lerPeriodo(semPeriodo ? { ...sp, periodo: "ano" } : sp, agora);
+  // O intervalo aberto de um lado: do começo do ano, ou até hoje (o mesmo ano)
+  const hoje = hojeBR(agora);
+  const de = periodo.dias?.de ?? `${(periodo.dias?.ate ?? hoje).slice(0, 4)}-01-01`;
+  const ate = periodo.dias?.ate ?? (de <= hoje ? hoje : `${de.slice(0, 4)}-12-31`);
+  const visao = visaoDaUrl(um(sp.visao));
+  const f = await fontesDaMargem(empresaId, { de, ate }, agora, db);
+  const m = montarMargem({
+    lancamentos: f.lancamentos, visao, entidades: f.entidades[visao], meses: mesesDoPeriodo(de, ate),
+    item: um(sp.item) || null,
+  });
+  return { ...m, periodo: periodoTela(periodo) };
+}
