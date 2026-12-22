@@ -3,7 +3,8 @@
  * Brasília. Dados fictícios.
  *  - D-19: trocar o técnico do plano (ou do item) com a caixa marcada leva o novo às OS futuras não iniciadas que estavam com
  *    o anterior; a escolhida à mão fica; sem a caixa, nada muda; a contagem da tela bate com o que muda;
- *  - D-20: as visitas do mesmo técnico no mesmo dia entram em fila pela duração; o que não cabe vai para o próximo dia útil;
+ *  - D-20: as visitas do mesmo técnico no mesmo dia entram em fila pela duração, com almoço, jornada e folga entre locais;
+ *    o que não cabe vai para o próximo dia útil;
  *    o "Reagendar" não puxa de volta;
  *  - D-21: o Usuário de local abre o documento do plano que cobre equipamentos do local dele, e só isso.
  *   PG_TESTE_URL="postgresql://frivo:frivo@localhost:5432/frivo_qa" npx vitest run tests/unit/decisoes-pmoc-d19-d21-pg
@@ -12,7 +13,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
-import { permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_decisoes_pmoc_${process.pid}`;
@@ -27,7 +28,7 @@ const como = (permissoes: Permissoes = permissoesTotais()) => {
 
 const ROTAS = {
   plano: "pmocs/[id]", cronograma: "pmocs/[id]/cronograma", item: "pmocs/[id]/cronograma/[itemId]", executor: "pmocs/[id]/executor",
-  reagendar: "pmocs/[id]/cronograma/reagendar",
+  reagendar: "pmocs/[id]/cronograma/reagendar", fila: "configuracoes/agenda/fila",
 } as const;
 async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: string; itemId?: string; corpo?: unknown; query?: string } = {}) {
   const mod = await import(/* @vite-ignore */ `@/app/api/${ROTAS[rota]}/route`);
@@ -100,17 +101,37 @@ describe.skipIf(!URL_PG)("Decisões D-19 a D-21 (PostgreSQL real)", () => {
   });
 
   /* ───────── D-20 ───────── */
-  it("D-20: 4 locais do mesmo técnico no dia 25 entram em fila (08:00, 09:00, 10:00, 11:00), em ordem de local", async () => {
+  it("D-20: 4 locais do mesmo técnico no dia 25: folga entre locais sem coordenada e almoço (08:00, 09:30, 11:00, 13:00)", async () => {
     const id = await rascunho(["q1", "q2", "q3", "q4"]);
     await novoItem(id, { intervaloMeses: 12 });
     expect((await chamar("plano", "PUT", { id, corpo: corpo({ tecnicoPadraoId: "tRita" }) })).status).toBe(200);
     expect((await visitas(id)).map((v) => [v.dia, v.hora, v.local])).toEqual([
-      ["2026-11-25", "08:00", "Unidade 01"], ["2026-11-25", "09:00", "Unidade 02"], ["2026-11-25", "10:00", "Unidade 03"], ["2026-11-25", "11:00", "Unidade 04"],
+      ["2026-11-25", "08:00", "Unidade 01"], ["2026-11-25", "09:30", "Unidade 02"], ["2026-11-25", "11:00", "Unidade 03"], ["2026-11-25", "13:00", "Unidade 04"],
     ]);
   });
-
+  it("D-20: a configuração da empresa (folga e almoço) e a jornada do técnico valem; com coordenadas, o deslocamento estimado", async () => {
+    await prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", agendaFolgaMin: 0, agendaAlmocoInicio: null, agendaAlmocoFim: null }, update: { agendaFolgaMin: 0, agendaAlmocoInicio: null, agendaAlmocoFim: null } });
+    const gerar = async () => {
+      await prisma.pmoc.deleteMany({}); await prisma.ordemServico.deleteMany({});
+      const id = await rascunho(["q1", "q2", "q3", "q4"]);
+      await novoItem(id, { intervaloMeses: 12 });
+      expect((await chamar("plano", "PUT", { id, corpo: corpo({ tecnicoPadraoId: "tRita" }) })).status).toBe(200);
+      return (await visitas(id)).map((v) => `${v.dia.slice(8)} ${v.hora}`);
+    };
+    expect(await gerar()).toEqual(["25 08:00", "25 09:00", "25 10:00", "25 11:00"]);
+    // Rita só trabalha das 08:00 às 11:00 (Equipes › Colaborador): três no dia 25, a quarta no dia 26
+    await prisma.tecnico.update({ where: { id: "tRita" }, data: { jornadaFaixas: [{ dias: ["SEG", "TER", "QUA", "QUI", "SEX"], entrada: "08:00", saida: "11:00", intervaloInicio: null, intervaloFim: null }] } });
+    expect(await gerar()).toEqual(["25 08:00", "25 09:00", "25 10:00", "26 08:00"]);
+    await prisma.tecnico.update({ where: { id: "tRita" }, data: { jornadaFaixas: null as any } });
+    // Locais com coordenadas, a ~5 km um do outro em linha reta: 15 min entre um e outro
+    for (const [k, u] of ["u1", "u2", "u3", "u4"].entries()) await prisma.unidade.update({ where: { id: u }, data: { latitude: -16.68 - 0.045 * k, longitude: -49.25 } });
+    expect(await gerar()).toEqual(["25 08:00", "25 09:15", "25 10:30", "25 11:45"]);
+    await prisma.unidade.updateMany({ data: { latitude: null, longitude: null } });
+    await prisma.configuracao.delete({ where: { empresaId: "e1" } });
+  });
   it("D-20: dia cheio passa para o próximo dia útil (com o motivo no histórico) e o Reagendar não puxa de volta", async () => {
-    // Rita já tem o dia 25 (quarta) tomado das 08:00 às 16:00: cabem duas visitas (16:00 e 17:00); as outras vão para quinta
+    // Rita já tem o dia 25 (quarta) tomado das 08:00 às 16:00 na Unidade 01: a Unidade 01 entra logo depois (o mesmo
+    // local); a Unidade 02 precisaria da folga e passaria das 18:00 — as outras vão para quinta
     const outra = await prisma.ordemServico.create({ data: { empresaId: "e1", numero: "OS-900", clienteId: "c1", unidadeId: "u1", criadoPorId: "uA", status: "AGENDADA", descricao: "Visita avulsa" } });
     await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: outra.id, tipoOsId: "toMensal", titulo: "Avulsa", status: "AGENDADA", dataAgendada: new Date("2026-11-25T11:00:00Z"), duracaoMin: 480, semHorario: false, tecnicoId: "tRita" } });
     const id = await rascunho(["q1", "q2", "q3", "q4"]);
@@ -118,16 +139,30 @@ describe.skipIf(!URL_PG)("Decisões D-19 a D-21 (PostgreSQL real)", () => {
     expect((await chamar("plano", "PUT", { id, corpo: corpo({ tecnicoPadraoId: "tRita" }) })).status).toBe(200);
     const v = await visitas(id);
     expect(v.map((x) => [x.dia, x.hora, x.local])).toEqual([
-      ["2026-11-25", "16:00", "Unidade 01"], ["2026-11-25", "17:00", "Unidade 02"], ["2026-11-26", "08:00", "Unidade 03"], ["2026-11-26", "09:00", "Unidade 04"],
+      ["2026-11-25", "16:00", "Unidade 01"], ["2026-11-26", "08:00", "Unidade 02"], ["2026-11-26", "09:30", "Unidade 03"], ["2026-11-26", "11:00", "Unidade 04"],
     ]);
-    const hist = await prisma.osHistorico.findFirst({ where: { ordemServicoId: v[2].osId, acao: "OS gerada pelo cronograma do PMOC" } });
-    expect(hist.detalhes).toContain("Passou para 26/11/2026: o expediente de 25/11/2026 já estava cheio.");
+    const hist = await prisma.osHistorico.findFirst({ where: { ordemServicoId: v[1].osId, acao: "OS gerada pelo cronograma do PMOC" } });
+    expect(hist.detalhes).toContain("Passou para 26/11/2026: não cabia na jornada de 25/11/2026.");
     // A execução guarda o dia do cronograma; a OS fica no dia útil seguinte
-    expect((await prisma.pmocExecucao.findFirst({ where: { ordemServicoId: v[2].osId } })).dataPrevista.toISOString().slice(0, 10)).toBe("2026-11-25");
+    expect((await prisma.pmocExecucao.findFirst({ where: { ordemServicoId: v[1].osId } })).dataPrevista.toISOString().slice(0, 10)).toBe("2026-11-25");
     const r = await chamar("reagendar", "POST", { id });
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     expect((await visitas(id)).map((x) => [x.dia, x.hora])).toEqual(v.map((x) => [x.dia, x.hora]));
     await prisma.ordemServico.delete({ where: { id: outra.id } });
+  });
+
+  it("D-20: Configurações › Horário comercial grava a folga e o almoço; dado ruim e sem permissão não gravam", async () => {
+    expect((await chamar("fila", "GET")).json).toEqual({ folgaMin: 30, almocoInicio: "12:00", almocoFim: "13:00" });
+    const r = await chamar("fila", "PUT", { corpo: { folgaMin: 45, almocoInicio: "11:30", almocoFim: "12:30" } });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect((await chamar("fila", "GET")).json).toEqual({ folgaMin: 45, almocoInicio: "11:30", almocoFim: "12:30" });
+    expect((await chamar("fila", "PUT", { corpo: { folgaMin: 45, almocoInicio: "13:00", almocoFim: null } })).status).toBe(400);
+    expect((await chamar("fila", "PUT", { corpo: { folgaMin: -5, almocoInicio: null, almocoFim: null } })).status).toBe(400);
+    expect((await chamar("fila", "PUT", { corpo: { folgaMin: 0, almocoInicio: "", almocoFim: "" } })).json).toEqual({ folgaMin: 0, almocoInicio: null, almocoFim: null });
+    como(montarPermissoes({ configuracoes: ["visualizar"] }));
+    expect((await chamar("fila", "PUT", { corpo: { folgaMin: 10, almocoInicio: null, almocoFim: null } })).status).toBe(403);
+    expect((await chamar("fila", "GET")).json.folgaMin).toBe(0);
+    await prisma.configuracao.delete({ where: { empresaId: "e1" } });
   });
 
   /* ───────── D-19 ───────── */

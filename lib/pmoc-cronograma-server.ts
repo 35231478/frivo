@@ -184,12 +184,12 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
     // D-20: as visitas do mesmo técnico no mesmo dia entram em fila pela duração, dentro do expediente; o que não cabe
     // vai para o próximo dia com expediente (a execução guarda o dia do cronograma: o "Reagendar" não a puxa de volta)
     const nomesUnidade = new Map((plano.criar.length ? await tx.unidade.findMany({ where: { id: { in: [...new Set(plano.criar.map((n) => n.unidadeId))] } }, select: { id: true, nome: true } }) : []).map((u) => [u.id, u.nome]));
-    const naFila: { chave: string; dia: string; tecnicos: string[]; local: string }[] = [];
+    const naFila: { chave: string; dia: string; tecnicos: string[]; nome: string; local: { id: string } }[] = [];
     for (const [i, nova] of plano.criar.entries()) {
       const comp = await composicaoDoItem(nova.itemId);
-      naFila.push({ chave: String(i), dia: chaveDiaBR(nova.data), tecnicos: comp && "responsavel" in comp ? [comp.responsavel, ...comp.outros] : [], local: nomesUnidade.get(nova.unidadeId) ?? "" });
+      naFila.push({ chave: String(i), dia: chaveDiaBR(nova.data), tecnicos: comp && "responsavel" in comp ? [comp.responsavel, ...comp.outros] : [], nome: nomesUnidade.get(nova.unidadeId) ?? "", local: { id: nova.unidadeId } });
     }
-    const ordemFila = [...naFila].sort((a, b) => a.dia.localeCompare(b.dia) || a.local.localeCompare(b.local, "pt-BR", { numeric: true }));
+    const ordemFila = [...naFila].sort((a, b) => a.dia.localeCompare(b.dia) || a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
     const lugares = await lugaresDasVisitas(tx, c.empresaId, ordemFila, horaPadrao);
     for (const [i, nova] of plano.criar.entries()) {
       const tipoOsId = itemPorId.get(nova.itemId)!.tipoOsId;
@@ -202,7 +202,7 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
       const horaVisita = lugar ? horaDeMinutos(lugar.inicioMin) : horaPadrao;
       // O dia previsto anda junto quando a fila passou a visita para outro dia
       const previsto = lugar?.passou ? new Date(nova.data.getTime() + (Date.parse(diaVisita) - Date.parse(chaveDiaBR(nova.data)))) : nova.data;
-      const passou = lugar?.passou ? ` Passou para ${dataBR(diaVisita)}: o expediente de ${dataBR(chaveDiaBR(nova.data))} já estava cheio.` : "";
+      const passou = lugar?.passou ? ` Passou para ${dataBR(diaVisita)}: não cabia na jornada de ${dataBR(chaveDiaBR(nova.data))}.` : "";
       const os = await tx.ordemServico.create({
         data: {
           empresaId: c.empresaId, numero: numeros[i], clienteId: c.clienteId, unidadeId: nova.unidadeId, criadoPorId: ator.usuarioId,
