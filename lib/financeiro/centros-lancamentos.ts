@@ -89,7 +89,7 @@ export function montarLancamentosCentros(p: {
     const centroId = m.centroCustoId && nomeCentro.has(m.centroCustoId) ? m.centroCustoId : null;
     return {
       chave: `${o?.lista ?? "x"}-${o?.contaId ?? i}-${i}`, dia: m.dia, tipo: m.tipo,
-      numero: o?.numero ?? "", descricao: o?.descricao ?? "", nome: o?.nome ?? "", href: o?.href ?? null,
+      numero: o?.numero ?? "", descricao: o?.descricao ?? "", nome: o?.nome ?? "", href: o?.href || null,
       categoriaId: m.categoriaId ?? null, categoria: (m.categoriaId && nomeCat.get(m.categoriaId)) || NOME_SEM_CATEGORIA,
       centroId, centro: centroId ? nomeCentro.get(centroId)! : NOME_SEM_CENTRO,
       valor: cent(m.valor) / 100, valorConta: cent(o?.valorConta ?? m.valor) / 100, rateado: !!o && cent(o.valorConta) !== cent(m.valor),

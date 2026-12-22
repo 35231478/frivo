@@ -44,9 +44,9 @@ describe("o escopo", () => {
 });
 
 describe("a marca nos perfis", () => {
-  it("existe em Orçamentos e em OS, com o nome da tela, e é a única restritiva", () => {
+  it("existe em Orçamentos e em OS, com o nome da tela, e é uma das duas restritivas", () => {
     expect(ACOES_LABEL.verSoProprios).toBe("Ver só os próprios");
-    expect(ACOES_RESTRITIVAS).toEqual(["verSoProprios"]);
+    expect(ACOES_RESTRITIVAS).toEqual(["verSoProprios", "ocultarDadosPessoais"]);
     expect(ehRestritiva("verSoProprios")).toBe(true);
     expect(ehRestritiva("visualizar")).toBe(false);
     const com = MODULOS.filter((m) => m.acoes.includes("verSoProprios")).map((m) => m.id).sort();

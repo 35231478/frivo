@@ -1,9 +1,11 @@
 import "@/lib/forms/zod-ptbr";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
+import { ocultaDadosPessoais, pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { MSG_MODULO_DESLIGADO, moduloCatalogo, moduloDaPermissao } from "@/lib/modulos/catalogo";
 import { temModulo } from "@/lib/modulos/servidor";
+import { prisma } from "@/lib/prisma";
+import { ehTecnicoPuro } from "@/lib/tecnico/modo";
 
 /**
  * O módulo de produto está desligado para esta empresa? Devolve a resposta pronta (403) ou null.
@@ -44,9 +46,38 @@ export async function exigirPermissao(modulo: string, acao: Acao = "visualizar")
   if (!pode(user.permissoes as Permissoes, modulo, acao, user.role)) {
     return { erro: true as const, resposta: NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 }) };
   }
+  const semVinculo = await tecnicoSemVinculo(user, [[modulo, acao]]);
+  if (semVinculo) return { erro: true as const, resposta: semVinculo };
   const barrado = await moduloBarra((user as any).empresaId, modulo, acao);
   if (barrado) return { erro: true as const, resposta: barrado };
   return { erro: false as const, session };
+}
+
+export const MSG_TECNICO_SEM_VINCULO = "Login de técnico sem colaborador ligado: cadastre o e-mail do login na ficha do colaborador para editar OS.";
+
+/**
+ * Decisão de 22/12: o Técnico edita só as OS dele. Com o login ligado a um colaborador, o modo técnico já limita
+ * (lib/tecnico/escopo). O login com o perfil Técnico e SEM colaborador fica no painel, não tem "as dele" e editava as da
+ * empresa toda: consulta, mas não edita nem conclui. Só quem cabe no caso vai ao banco.
+ */
+async function tecnicoSemVinculo(user: { id?: string; role?: string; tecnicoId?: string | null; permissoes?: unknown }, pedidas: [string, Acao][]) {
+  if (!pedidas.every(([m, a]) => m === "ordens" && (a === "editar" || a === "concluir"))) return null;
+  if (user.role === "TECNICO" || user.tecnicoId || !user.id || !ehTecnicoPuro(user.role, user.permissoes as Permissoes)) return null;
+  const doPerfil = await prisma.usuario.findFirst({ where: { id: user.id, perfilAcesso: { tipo: "TECNICO" } }, select: { id: true } });
+  return doPerfil ? NextResponse.json({ erro: MSG_TECNICO_SEM_VINCULO }, { status: 403 }) : null;
+}
+
+/**
+ * CPF, RG e documentos do colaborador (decisão de 22/12): "Equipes › gerenciar" (ou "excluir") e o perfil sem a marca
+ * "Ocultar CPF, RG e documentos" (lib/permissoes › veDadosPessoais).
+ */
+export async function exigirDadosPessoais(acao: "gerenciar" | "excluir" = "gerenciar") {
+  const guard = await exigirPermissao("equipes", acao);
+  if (guard.erro) return guard;
+  const u = guard.session.user;
+  if (ocultaDadosPessoais(u.permissoes as Permissoes, u.role))
+    return { erro: true as const, resposta: NextResponse.json({ erro: "Sem permissão para ver CPF, RG e documentos do colaborador." }, { status: 403 }) };
+  return guard;
 }
 
 /**
@@ -63,6 +94,8 @@ export async function exigirAlgumaPermissao(lista: [modulo: string, acao: Acao][
   if (!aceita.length) {
     return { erro: true as const, resposta: NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 }) };
   }
+  const semVinculo = await tecnicoSemVinculo(user, aceita);
+  if (semVinculo) return { erro: true as const, resposta: semVinculo };
   // Basta UMA das permissões aceitas estar num módulo ligado: quem entra por "editar OS" não é
   // barrado porque a outra porta da lista (um módulo opcional) está desligada.
   const empresaId = (user as any).empresaId;
