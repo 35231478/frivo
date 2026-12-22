@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
 import { acertarVendaDoOrcamento } from "@/lib/estoque/venda-server";
+import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 
 type Params = { params: Promise<{ id: string }> };

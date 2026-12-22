@@ -25,8 +25,9 @@ import { empresaTemModulo } from "@/lib/modulos/catalogo";
 
 export const metadata: Metadata = { title: "Editar colaborador" };
 
-export default async function EditarColaboradorPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditarColaboradorPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ aba?: string }> }) {
   const { id } = await params;
+  const abaInicial = (await searchParams)?.aba;
   const session = await exigirSessao();
   const empresaId = session.user.empresaId;
   // Ficha completa (CPF, RG, endereço, documentos): mesma permissão que a API exige (CA9)
@@ -141,6 +142,7 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
         key={`${colaborador.ativo}-${colaborador.statusColaborador}`} initialData={initialData}
         podeFolha={podeFolha} verDadosPessoais={verDadosPessoais}
         podeAcesso={podeAcesso}
+        abaInicial={abaInicial}
         acessoInicial={acessoInicial}
         podeAdmissao={podeAdmissao}
         admissao={admissao}

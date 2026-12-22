@@ -436,6 +436,10 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             <ToggleSwitch label="Controlar estoque do veículo" dica="Ligue depois da primeira contagem de cada veículo (Estoque › Contagens). Ligado: o app mostra o saldo do veículo e avisa quando vai faltar, o “Carregado” do O que levar passa do estoque da empresa para o veículo e a contagem do veículo compara com o saldo dele. Desligado: o app não mostra saldo nem aviso de estoque."
               checked={cfg.controlarEstoqueVeiculo} onChange={() => toggleCfg("controlarEstoqueVeiculo")} />
           </div>
+          <div data-cfg-bloquear-negativo>
+            <ToggleSwitch label="Bloquear saída sem estoque" dica="Ligado: a separação de material para a OS e a saída manual são recusadas quando deixariam o saldo negativo. O técnico em campo não trava. Desligado: o saldo pode ficar negativo, com aviso."
+              checked={cfg.bloquearEstoqueNegativo ?? false} onChange={() => toggleCfg("bloquearEstoqueNegativo")} />
+          </div>
         </ToggleGroup>
 
         </fieldset>

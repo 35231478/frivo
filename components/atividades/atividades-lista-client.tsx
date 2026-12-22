@@ -16,6 +16,7 @@ import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
 import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
@@ -153,8 +154,14 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
 
   const acoes: AcaoLista[] = [
     { id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportUrl, download: true, dados: { "data-exportar-atividades": "" } },
-    { id: "otimizador", rotulo: "Otimizador de rotas", icone: Route, onClick: () => setOtimizador(true), dados: { "data-otimizador": "" } },
   ];
+  // Como no Field, o Otimizador fica no alto da lista: um clique (no Mais ações eram dois)
+  const botaoOtimizador = (
+    <button type="button" onClick={() => setOtimizador(true)} data-otimizador title="Otimizador de rotas" aria-label="Otimizador de rotas"
+      className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt">
+      <Route className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Otimizador</span>
+    </button>
+  );
 
   // Sem `ordens.editar` o lápis vira "Abrir" (o mesmo destino), como na lista de OS
   const podeEditar = pode("ordens", "editar");
@@ -172,7 +179,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
       <CabecalhoLista
         titulo="Atividades" ajuda={<Dica texto={AJUDA} rotulo="Atividades" lado="direita" />} total={total} carregando={pendente}
         busca={<BuscaNumero navegar={(m) => setParams(m)} />}
-        filtros={<BotaoFiltros tela="atividades" filtros={filtros} navegar={(m) => setParams(m)} paramsExtras={["hoje", "atrasadas"]} />}
+        filtros={<>{botaoOtimizador}<BotaoFiltros tela="atividades" filtros={filtros} navegar={(m) => setParams(m)} paramsExtras={["hoje", "atrasadas"]} /></>}
         maisAcoes={<MaisAcoes acoes={acoes} />}
         novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os-atividades": "" }} /> : null}
       />
@@ -188,9 +195,10 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
               <p className="text-sm font-medium text-ink">Nenhuma atividade encontrada</p>
               {ligados ? (
                 <button type="button" onClick={() => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES, "hoje", "atrasadas"].map((k) => [k, null])))} className="text-sm font-medium text-acento hover:underline" data-limpar-vazio>Limpar filtros</button>
-              ) : (
+              ) : (<>
                 <p className="text-xs text-ink-muted">As atividades aparecem aqui quando uma OS é agendada.</p>
-              )}
+                {pode("ordens", "criar") && <AcaoVazio rotulo="Nova OS" href="/ordens/nova" />}
+              </>)}
             </div>
             </>
           ) : (

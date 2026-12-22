@@ -6,6 +6,7 @@
  * conta o que o escopo liberou. Os grupos que não entram no número do sino (as contas do dia) vêm à parte,
  * em `foraDoNumero`, e só o painel os mostra.
  */
+import { avisosDeRotinas, textoDoAviso } from "@/lib/rotinas/servidor";
 import { contarMateriaisAConferir } from "@/lib/contratos/materiais-campo-server";
 import { osPendentesConferencia } from "@/lib/materiais/conferencia-server";
 import { contarCadastrosAConferir, SEM_CADASTROS_A_CONFERIR } from "@/lib/equipamento/alteracoes-campo-server";
@@ -149,6 +150,12 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const faturasAuto = e.osAFaturar && temFinanceiro
     ? avisoDoFaturarMes(empresaId, agora).catch((err) => { console.error("[sino] faturar o mês", err); return null; })
     : Promise.resolve(null);
+
+  // Rotinas: a rotina automática ou o aviso de fora que falhou nesta empresa (o administrador; nunca derruba o sino)
+  const rotinas = e.rotinas
+    ? avisosDeRotinas(empresaId, agora).then((l) => ({ rotinasComFalha: l.length, rotinaComFalha: l[0] ? { texto: textoDoAviso(l[0]), href: l[0].href } : null }))
+      .catch((err) => { console.error("[sino] rotinas", err); return { rotinasComFalha: 0, rotinaComFalha: null }; })
+    : Promise.resolve({ rotinasComFalha: 0, rotinaComFalha: null });
 
   // Cobrança C5: despesa possivelmente duplicada e receita de serviço sem NFS-e — no sino (na lista, fora do número
   // vermelho, como a fila A faturar) e no painel; nunca derrubam o sino
@@ -358,6 +365,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     faturasAuto: await faturasAuto,
     ...(await duplicadas),
     ...(await semNfse),
+    ...(await rotinas),
   };
   const conferenciaMateriais = { materiaisAConferir: pendentesConferencia.length, materialAConferirOsId: pendentesConferencia.length === 1 ? pendentesConferencia[0] : null };
   // Pedido da sessão App: o "Cheguei" que não avisou o cliente, sem "Ciente" (só o painel; nunca derruba o painel)

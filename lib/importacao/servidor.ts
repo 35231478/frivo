@@ -10,7 +10,7 @@ import { pode, type Permissoes } from "@/lib/permissoes";
 import { CADASTROS, type Requisito } from "@/lib/cadastros/registro";
 import { ErroRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { chaveNome, type Analise, type ContextoImportacao, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
-import { APELIDOS_TIPO_EQUIPAMENTO, chaveCodigo, chaveParecido, chavePlaca, PERMISSOES_IMPORTACAO, statusImportado, type EntidadeImportacao } from "@/lib/importacao/entidades";
+import { APELIDOS_TIPO_EQUIPAMENTO, chaveCodigo, chaveParecido, chavePlaca, IMPORTACOES, PERMISSOES_IMPORTACAO, statusImportado, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
@@ -118,6 +118,7 @@ export async function carregarContexto(
       ];
       porId(eqs);
       mapas.equipamentoDoCliente = new Map(eqs.map((e) => [e.id, e.unidade.clienteId]));
+      mapas.unidadeDoEquipamento = new Map(eqs.map((e) => [e.id, e.unidadeId]));
       // Série e patrimônio: repetidos em mais de um equipamento ficam "ambíguos" (nunca casam sozinhos)
       const contagem = new Map<string, string[]>();
       for (const e of eqs)
@@ -192,8 +193,9 @@ export async function carregarContexto(
       }
       if (entidade === "contratos") {
         // A planilha só cadastra: o número que já existe vira erro na linha
-        const cs = await prisma.contrato.findMany({ where: { empresaId }, select: { id: true, numero: true } });
+        const cs = await prisma.contrato.findMany({ where: { empresaId }, select: { id: true, numero: true, clienteId: true, tipo: true, dataInicio: true } });
         for (const c of cs) existentes.set(`num:${c.numero.trim().toUpperCase()}`, c.id);
+        mapas.contratosParecidos = new Map(cs.map((c) => [`${c.clienteId}|${c.tipo}|${c.dataInicio.toISOString().slice(0, 10)}`, c.numero]));
       } else {
         const [ps, eqs] = await Promise.all([
           prisma.pmoc.findMany({ where: { empresaId }, select: { id: true, nome: true, unidadeId: true } }),
@@ -235,7 +237,17 @@ export async function carregarContexto(
       break;
     }
   }
-  return { existentes, refs, podeAtualizar, permitido, mapas };
+  return { existentes, refs, podeAtualizar, permitido, mapas, atuais: podeAtualizar ? await valoresAtuais(entidade, empresaId, refs) : undefined };
+}
+
+/**
+ * As colunas de cada registro como a exportação escreve (id → coluna → texto), para a importação saber o que mudou.
+ * O estoque fica de fora: a linha dele não edita o cadastro, leva o saldo à quantidade contada.
+ */
+async function valoresAtuais(entidade: EntidadeImportacao, empresaId: string, refs: Record<string, OpcaoRef[]>) {
+  if (entidade === "estoque") return undefined;
+  const def = IMPORTACOES[entidade];
+  return new Map((await carregarExportacao(entidade, empresaId)).map((r) => [String(r.id), def.exportar(r, refs)]));
 }
 
 /** Uma página da exportação (o backup da empresa lê em lotes, por id, para não carregar tudo na memória). */
@@ -254,13 +266,13 @@ export async function carregarExportacao(entidade: EntidadeImportacao, empresaId
   const porId = { id: "asc" as const };
   const take = pg?.take;
   switch (entidade) {
-    case "clientes": return prisma.cliente.findMany({ where: onde(), orderBy: pg ? porId : [{ nome: "asc" }, { id: "asc" }], take });
+    case "clientes": return prisma.cliente.findMany({ where: onde(), include: { tabelaPreco: { select: { nome: true } } }, orderBy: pg ? porId : [{ nome: "asc" }, { id: "asc" }], take });
     case "unidades": return prisma.unidade.findMany({
       where: onde(), include: { cliente: { select: { cpfCnpj: true, nome: true } } },
       orderBy: pg ? porId : [{ cliente: { nome: "asc" } }, { principal: "desc" }, { nome: "asc" }, { id: "asc" }], take,
     });
     case "equipamentos": return prisma.equipamento.findMany({
-      where: onde(), include: { unidade: { select: { nome: true, principal: true, cliente: { select: { cpfCnpj: true, nome: true } } } } },
+      where: onde(), include: { tipoEquipamento: { select: { nome: true } }, unidade: { select: { nome: true, principal: true, cliente: { select: { cpfCnpj: true, nome: true } } } } },
       orderBy: pg ? porId : [{ unidade: { cliente: { nome: "asc" } } }, { unidade: { nome: "asc" } }, { marca: "asc" }, { id: "asc" }], take,
     }) as unknown as Promise<Record<string, unknown>[]>;
     case "contatos": return prisma.contatoCliente.findMany({
@@ -282,7 +294,7 @@ export async function carregarExportacao(entidade: EntidadeImportacao, empresaId
     case "colaboradores": return prisma.tecnico.findMany({
       where: onde(), orderBy: pg ? porId : [{ nome: "asc" }, { id: "asc" }], take,
       // Nunca salário, dados bancários ou documentos pessoais: só as colunas da planilha
-      select: { id: true, nome: true, cpf: true, telefone: true, email: true, tipo: true, tipoEquipe: true, cargoId: true, crea: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, observacoes: true },
+      select: { id: true, nome: true, cpf: true, telefone: true, email: true, tipo: true, tipoEquipe: true, cargoId: true, cargo: { select: { nome: true } }, crea: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, observacoes: true },
     });
     case "contratos":
     case "pmocs":

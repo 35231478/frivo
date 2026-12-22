@@ -275,6 +275,41 @@ describe.skipIf(!URL_PG)("sigilo da folha no financeiro (PostgreSQL real)", () =
     await prisma.contaPagar.delete({ where: { id: (await r.json()).id } });
   });
 
+  it("tornar recorrente não transforma a conta comum em folha", async () => {
+    const { POST } = await import("@/app/api/contas-pagar/[id]/tornar-recorrente/route");
+    como(SEM_FOLHA);
+    for (const d of [{ tecnicoId: "t0" }, { categoriaId: "sal" }]) {
+      const r = await POST(corpo("/x", { ...d, ocorrencias: 3 }), comId("n2"));
+      expect([r.status, (await r.json()).erro]).toEqual([403, MSG_FOLHA]);
+    }
+    expect(await prisma.contaPagarRecorrencia.count({ where: { empresaId: "e1" } })).toBe(1);
+  });
+
+  it("fechamento do mês (o ZIP do contador): relação e extratos com a folha somada, sem os comprovantes dela", async () => {
+    const { arquivosDoFechamento, PENDENCIA_FOLHA } = await import("@/lib/contador/fechamento-server");
+    const { lerXlsxAbas } = await import("@/lib/folha/planilha");
+    const comprovante = `data:application/pdf;base64,${Buffer.from("%PDF-1.4 ficticio").toString("base64")}`;
+    await prisma.pagamentoContaPagar.updateMany({ where: { id: { in: ["pg-f1", "pg-n1"] } }, data: { comprovante } });
+    await prisma.contaPagarAnexo.create({ data: { empresaId: "e1", contaPagarId: "f2", nome: "holerite-carla.pdf", tipo: "application/pdf", tamanho: 17, conteudo: Buffer.from("%PDF-1.4 ficticio").toString("base64") } });
+    const ctx = { empresa: "Clima Fictícia", logo: null, geradoEm: "22/12/2026" };
+    const ler = (r: { arquivos: { nome: string; bytes: Uint8Array }[] }) => JSON.stringify(
+      r.arquivos.map((a) => [a.nome, a.nome.endsWith(".xlsx") ? lerXlsxAbas(Buffer.from(a.bytes)) : null]));
+    const sem = await arquivosDoFechamento("e1", "2026-12", AGORA, ctx);
+    const texto = semSegredo(ler(sem));
+    expect(texto).toContain("Folha de pagamento");
+    expect(texto).not.toMatch(/bruno|carla|holerite/i);
+    expect([sem.comprovantes, sem.pendencias]).toEqual([1, [PENDENCIA_FOLHA]]);
+    const com = await arquivosDoFechamento("e1", "2026-12", AGORA, ctx, false);
+    expect(ler(com)).toContain("Bruno Teste");
+    expect([com.comprovantes, com.pendencias]).toEqual([3, []]);
+    // Quem baixa o fechamento leva a marca da própria permissão
+    const { guardaDoFechamento } = await import("@/lib/contador/pacote-rotas");
+    como(PRESETS.CONTADOR, "CONTADOR");
+    expect((await guardaDoFechamento()).ator?.semFolha).toBe(true);
+    como({}, "ADMIN");
+    expect((await guardaDoFechamento()).ator?.semFolha).toBe(false);
+  });
+
   it("conciliação: o par da folha aparece sem nome, no valor que o banco já mostra, e se concilia; desfazer pede a permissão", async () => {
     const { conciliacaoDaConta, buscarLancamentos } = await import("@/lib/financeiro/conciliacao-server");
     const dias = { de: "2026-12-01", ate: "2026-12-31" };

@@ -36,7 +36,12 @@ import { assinaturasDosFormularios, checklistDosFormularios, formulariosDasRespo
 import { enderecoStr, type ClienteInfo, type ContratoInfo, type EmpresaInfo } from "@/components/relatorio/cabecalho-relatorio";
 import type { StatusItem } from "@/lib/execucao/pendencias";
 import { refFoto } from "@/lib/relatorio-os/foto-link";
-import { fotoNoRelatorio } from "@/lib/relatorio-os/fotos";
+import { fotoNoRelatorio, limitarFotosPorEquipamento, semAntesDepois } from "@/lib/relatorio-os/fotos";
+import { montarConteudoAtividade, type ConteudoAtividade } from "@/lib/relatorio-os/conteudo-atividade";
+import { higienizacaoSalva, modeloDoTipo, type DadosHigienizacao, type MaterialComRegistro } from "@/lib/relatorio-os/modelos";
+import type { ConfigRelatorioOs } from "@/lib/relatorio-os/config";
+import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
+import { quemAtendeuNaOs, type PresentesDaAtividade } from "@/lib/relatorio-os/executado-por-server";
 import { iconeDoTipo, type IconeEquipamento } from "@/lib/equipamento/icones";
 import { totaisDaOs, type LinhaTotal, type TotaisRelatorio } from "@/lib/relatorio-os/totais";
 import { avisoPrevistoVinculado, equipamentosVinculados } from "@/lib/os/previsto-executado";
@@ -131,6 +136,24 @@ export interface SecaoAtividadeRelatorio {
   adicionais: AdicionalRelatorio[];
   geral: { checklist: GrupoChecklist[]; fotos: FotoRelatorio[] };
   assinaturas: AssinaturaColetada[];
+  /**
+   * As seções que nasceram no relatório da atividade (Configurações › Impressão da OS), montadas pela mesma regra do
+   * PDF (lib/relatorio-os/conteudo-atividade): quem acompanhou, o produto aplicado e o método, a conclusão e o próximo
+   * passo. O documento esconde a que estiver desligada.
+   */
+  acompanhante: ConteudoAtividade["acompanhante"];
+  higienizacao: ConteudoAtividade["higienizacao"];
+  conclusao: ConteudoAtividade["conclusao"];
+  /** "Foto de quem atendeu": os presentes na visita, com a foto de perfil de quem tem (sem foto, as iniciais) */
+  quem: { pessoas: { tecnicoId: string; nome: string; foto: FotoRelatorio | null }[]; fotoEquipe: FotoRelatorio | null } | null;
+}
+
+/** O que a empresa configurou e quem esteve em cada visita (a carga do servidor; ausente: o padrão, sem fotos de perfil) */
+export interface OpcoesMontagem {
+  especialidades?: boolean;
+  config?: ConfigRelatorioOs;
+  higienizacaoPadrao?: DadosHigienizacao | null;
+  presentes?: Map<string, PresentesDaAtividade>;
 }
 
 export interface RelatorioOsDados {
@@ -204,7 +227,12 @@ type Atividade = {
   /** DOC-24: a visita real (o app grava ao iniciar e ao concluir); vazio em atividade antiga */
   iniciadaEm?: Date | null; concluidaEm?: Date | null;
   observacao: string | null; relatorioTexto?: string | null; resumo: string | null;
-  tipoOs?: { nome: string } | null; tecnico?: { nome: string; especialidades?: string[] } | null; equipe?: { nome: string } | null;
+  /** Os campos do "Conteúdo do relatório" (aba Relatórios da OS) */
+  acompanhanteNome?: string | null; acompanhanteFuncao?: string | null; relatorioConclusao?: string | null; relatorioProximoPasso?: string | null;
+  higienizacaoProduto?: string | null; higienizacaoFabricante?: string | null; higienizacaoRegistro?: string | null; higienizacaoMetodo?: string | null;
+  /** A17: os materiais lançados na atividade, com o registro do produto (o "Produto aplicado") */
+  materiaisCampo?: { produto: MaterialComRegistro | null }[];
+  tipoOs?: { nome: string; modeloRelatorio?: string | null; relatorioFotosPorEquipamento?: number | null } | null; tecnico?: { nome: string; especialidades?: string[] } | null; equipe?: { nome: string } | null;
   tecnicosEquipe?: { tecnico: { nome: string; especialidades?: string[] } }[];
   veiculo?: { placa: string; modelo: string; marca: string | null } | null;
   respostas: Resposta[];
@@ -462,7 +490,7 @@ export function blocosAtendidos(ativs: Atividade[], unidade: string | null, prin
 // A contagem dos atendidos é regra pura (também usada na tela): mora em lib/os/equipamentos-atendidos
 export { contarEquipamentosAtendidos } from "@/lib/os/equipamentos-atendidos";
 
-export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef | null, op: { especialidades?: boolean } = {}): RelatorioOsDados {
+export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef | null, op: OpcoesMontagem = {}): RelatorioOsDados {
   const unidade = os.unidade?.nome ?? null;
   const ativs = os.atividades;
 
@@ -526,9 +554,26 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
   const secoes: SecaoAtividadeRelatorio[] = ativs.flatMap((a, i) => {
     if (!osConcluida && a.status !== "CONCLUIDA") return [];
     const vistasDaVisita = new Set<string>();
+    const atendidosNela = blocosAtendidos([a], unidade, i === 0 && blocos.length && !ativs.some((x) => x.equipamentos.length) ? os.equipamento : null, os.status === "CONCLUIDA").blocos;
+    // O modelo e o limite de fotos do tipo de OS valem aqui como no PDF: a vistoria sem as faixas de antes e depois
+    const modelo = modeloDoTipo(a.tipoOs?.modeloRelatorio);
+    const conteudo = montarConteudoAtividade({
+      tipoOs: a.tipoOs ?? null, atividade: a, cliente: os.cliente, unidade: os.unidade, blocos: atendidosNela, config: op.config,
+      higienizacaoPadrao: op.higienizacaoPadrao, materiaisLancados: (a.materiaisCampo ?? []).flatMap((m) => (m.produto ? [m.produto] : [])),
+    });
+    // A conclusão automática sai do que foi feito na visita: só na visita concluída
+    const conclusao = a.status === "CONCLUIDA" ? conteudo.conclusao : null;
+    const presentes = op.presentes?.get(a.id);
     return [{
       numero: i + 1, atividadeId: a.id, atendimento: atendimentoDe(a),
-      equipamentos: blocosAtendidos([a], unidade, i === 0 && blocos.length && !ativs.some((x) => x.equipamentos.length) ? os.equipamento : null, os.status === "CONCLUIDA").blocos,
+      equipamentos: atendidosNela.map((b) => ({
+        ...b, fotos: limitarFotosPorEquipamento(modelo && !modelo.antesDepois ? semAntesDepois(b.fotos) : b.fotos, a.tipoOs?.relatorioFotosPorEquipamento),
+      })),
+      acompanhante: conteudo.acompanhante, higienizacao: conteudo.higienizacao, conclusao,
+      quem: presentes?.pessoas.length ? {
+        pessoas: presentes.pessoas.map((p) => ({ tecnicoId: p.tecnicoId, nome: p.nome, foto: p.foto ? { url: "", legenda: p.nome, ref: refFoto("tc", p.tecnicoId) } : null })),
+        fotoEquipe: presentes.equipeComFoto ? { url: "", legenda: "", ref: refFoto("tm", presentes.equipeComFoto) } : null,
+      } : null,
       adicionais: adicionaisDe([a]),
       geral: { checklist: checklistDosFormularios(formulariosDaAtividade(a), a.titulo), fotos: fotosDosFormularios(formulariosDaAtividade(a)) },
       assinaturas: assinaturasDaAtividade(a).filter((x) => !vistasDaVisita.has(x.url) && vistasDaVisita.add(x.url)).map((x) => ({ ...x, nome: null, data: null })),
@@ -730,7 +775,8 @@ export async function carregarOsParaRelatorio(osId: string, empresaId: string, o
         include: {
           // D1: as pausas (só a versão interna mostra)
           pausas: { orderBy: { inicio: "asc" }, select: { motivo: true, impedimento: true, inicio: true, fim: true, naoConcluida: true, observacao: true } },
-          tipoOs: { select: { nome: true } },
+          tipoOs: { select: { nome: true, modeloRelatorio: true, relatorioFotosPorEquipamento: true } },
+          materiaisCampo: { where: { removidoEm: null }, orderBy: { criadoEm: "asc" }, select: { produto: { select: { nome: true, fabricante: true, registro: true } } } },
           tecnico: { select: { nome: true, especialidades: true } },
           equipe: { select: { nome: true } },
           tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
@@ -755,6 +801,16 @@ export async function mostrarEspecialidades(empresaId: string): Promise<boolean>
   return c?.mostrarEspecialidadesTecnico ?? true;
 }
 
+/** O que a empresa configurou para o relatório e quem esteve em cada visita: o mesmo que o PDF usa */
+async function opcoesDaMontagem(osId: string, empresaId: string): Promise<OpcoesMontagem> {
+  const [especialidades, config, cfg, presentes] = await Promise.all([
+    mostrarEspecialidades(empresaId), getConfigRelatorio(empresaId),
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { relatorioHigienizacao: true } }),
+    quemAtendeuNaOs(osId, empresaId),
+  ]);
+  return { especialidades, config, higienizacaoPadrao: higienizacaoSalva(cfg?.relatorioHigienizacao), presentes };
+}
+
 const SELECT_REL = { numero: true, observacao: true, assinaturaUrl: true, assinadoPor: true, assinadoEm: true } as const;
 
 /**
@@ -770,7 +826,7 @@ export async function relatorioInterno(osId: string, empresaId: string, op: { fo
   // Relatório único (decisão do Edione, 21/12): o formulário Privado não entra no relatório para ninguém (continua na OS)
   const os = semFormulariosPrivados(carregada, await chavesPrivadas(osId, empresaId));
   const rel = await prisma.relatorioOs.findFirst({ where: { ordemServicoId: osId, empresaId, escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, select: SELECT_REL });
-  return { empresaId, dados: montarRelatorioOs(os, rel, { especialidades: await mostrarEspecialidades(empresaId) }) };
+  return { empresaId, dados: montarRelatorioOs(os, rel, await opcoesDaMontagem(osId, empresaId)) };
 }
 
 /**
@@ -795,7 +851,7 @@ export async function relatorioPorToken(token: string, op: { fotos?: CargaFotos;
   const carregada = await carregarOsParaRelatorio(rel.ordemServicoId, rel.empresaId, op);
   if (!carregada) return null;
   const os = semFormulariosPrivados(carregada, await chavesPrivadas(rel.ordemServicoId, rel.empresaId));
-  return { empresaId: rel.empresaId, osId: rel.ordemServicoId, dados: montarRelatorioOs(os, rel, { especialidades: await mostrarEspecialidades(rel.empresaId) }) };
+  return { empresaId: rel.empresaId, osId: rel.ordemServicoId, dados: montarRelatorioOs(os, rel, await opcoesDaMontagem(rel.ordemServicoId, rel.empresaId)) };
 }
 
 /** A data mais cedo da lista (null quando não há nenhuma) */

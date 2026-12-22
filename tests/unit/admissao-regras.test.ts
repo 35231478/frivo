@@ -321,7 +321,7 @@ describe("os textos que o contrato preenche", () => {
 
   it("o endereço sai numa linha, sem buracos quando falta parte", () => {
     expect(enderecoEmLinha({ endereco: "Rua das Flores", numero: "120", complemento: "Apto 32", bairro: "Centro", cidade: "Campinas", estado: "SP", cep: "13010-000" }))
-      .toBe("Rua das Flores, 120 — Apto 32 — Centro — Campinas/SP — 13010-000");
+      .toBe("Rua das Flores, 120 — Apto 32 — Centro — Campinas/SP — CEP 13010-000");
     expect(enderecoEmLinha({ endereco: "Rua A", numero: "1", cidade: "Campinas", estado: "SP" })).toBe("Rua A, 1 — Campinas/SP");
     expect(enderecoEmLinha({})).toBe("");
   });

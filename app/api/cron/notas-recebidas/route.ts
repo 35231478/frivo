@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { buscarRecebidasDeTodas } from "@/lib/notas-recebidas/servidor";
+import { responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * Rotina diária das NOTAS RECEBIDAS (vercel.json, 1×/dia de manhã em Brasília): busca no PlugNotas as NFS-e recebidas
@@ -17,5 +18,5 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  return NextResponse.json({ ok: true, ...(await buscarRecebidasDeTodas()) });
+  return responderRotina("notas-recebidas", () => buscarRecebidasDeTodas());
 }

@@ -72,6 +72,9 @@ export interface EscopoDoSino {
   ocorrencias: boolean;
   /** NF chegou num pedido que a própria pessoa fez: sempre (é dela) */
   nfDosMeusPedidos: true;
+  /** Rotinas (docs/rotinas/README.md): rotina automática ou aviso de fora com falha nesta empresa — o administrador
+   * (Configurações › Gerenciar); no painel e na lista do sino, fora do número vermelho */
+  rotinas: boolean;
   /** Colaborador com aviso obrigatório e sem notificações no celular (lib/push/regras-app): quem vê Equipes; só no painel */
   semNotificacoes: boolean;
   /** Projetos (O-1, PR B): obras atrasadas (andando com o fim previsto antes de hoje): quem vê Projetos; só no painel */
@@ -155,6 +158,7 @@ export function escopoDoSino({ permissoes, role, restrito, somenteLeitura = fals
     osAFaturar: daEmpresa && p("financeiro", "medicoes"),
     ocorrencias: daEmpresa && (["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"] as const).some((a) => p("ocorrencias", a)),
     nfDosMeusPedidos: true,
+    rotinas: daEmpresa && p("configuracoes", "gerenciar"),
     semNotificacoes: daEmpresa && p("equipes", "gerenciar"),
     projetos: daEmpresa && p("projetos", "visualizar"),
     medicoesObra: daEmpresa && p("projetos", "medicoes"),

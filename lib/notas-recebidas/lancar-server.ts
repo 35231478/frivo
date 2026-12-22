@@ -144,6 +144,7 @@ export interface ResultadoGerar { contaId: string; numero: string; fornecedorCri
  * nota é "pega" (A informar → Importada) na mesma transação que cria a conta: ou as duas coisas, ou nenhuma.
  */
 export async function gerarConta(empresaId: string, notaId: string, usuarioId: string | null): Promise<ResultadoGerar> {
+  await soltarContaCancelada(prisma, empresaId, notaId);
   const n = await notaDaEmpresa(prisma, empresaId, notaId);
   if (n.tipo !== "NFSE") throw new ErroRecebidas("Por enquanto só a NFS-e gera a conta por aqui.", 409);
   const motivo = motivoNaoGerar({ cancelada: n.situacaoFiscal === "CANCELADA", temConta: !!n.contaPagarId });
@@ -200,10 +201,23 @@ export async function processarNova(
   }
 }
 
+/**
+ * Caçada FC-2: o Excluir da conta a pagar só a cancela, e o `contaPagarId` ficava gravado. A nota mostrava "CP-x
+ * (cancelada)" sem Gerar, sem Vincular e sem Desfazer, travada para sempre. A conta cancelada não vale como a conta
+ * da nota: solta a ligação e a nota volta a "A informar" (só se a conta ainda estiver cancelada no momento).
+ */
+async function soltarContaCancelada(db: Db, empresaId: string, notaId: string) {
+  await db.notaRecebida.updateMany({
+    where: { id: notaId, empresaId, contaPagar: { status: "CANCELADO" } },
+    data: { contaPagarId: null, situacao: "A_INFORMAR" },
+  });
+}
+
 /* ───────── Vincular ───────── */
 
 export async function vincularConta(empresaId: string, notaId: string, contaPagarId: string) {
   return prisma.$transaction(async (tx) => {
+    await soltarContaCancelada(tx, empresaId, notaId);
     const n = await notaDaEmpresa(tx, empresaId, notaId);
     if (n.contaPagarId) throw new ErroRecebidas("Esta nota já tem conta a pagar.", 409);
     // PR4: a NF-e que virou nota de compra tem as contas dela (uma por duplicata, ao lançar a compra)

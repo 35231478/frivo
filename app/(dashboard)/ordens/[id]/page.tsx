@@ -149,9 +149,9 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
     .filter((m) => (vistas.has(m.id) ? false : (vistas.add(m.id), true)));
 
   const u = session.user;
+  const veFinanceiro = pode(u.permissoes, "financeiro", "visualizar", u.role);
   // Os valores da cobrança (medições, contas, faturado e saldo) só saem do servidor para quem vê a cobrança
   const veCobranca = veCobrancaDaOs(u);
-  const veFinanceiro = pode(u.permissoes, "financeiro", "visualizar", u.role);
   // Tudo o que depende só da OS sai junto (docs/performance-abertura-telas.md). Eram cerca de 25 leituras uma depois da
   // outra: com o banco a 2 ms de ida e volta, a OS levava perto de 2 s para aparecer. Cada leitura continua igual à de
   // antes (o mesmo filtro, a mesma tolerância com .catch); só não espera mais a anterior terminar.
@@ -171,7 +171,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
     // entre si, junto com o resto)
     (async () => {
       // Faturar: a OS já está numa fatura/medição viva (direto, relatório ou o orçamento de origem)? Nunca oferece de novo
-      const fatura = await osJaFaturada(os.id);
+      const faturaDaOs = await osJaFaturada(os.id);
+      const fatura = veCobranca ? faturaDaOs : faturaSemValor(faturaDaOs);
       const [notaEmitida, faturamentoOs] = await Promise.all([
         // Trava das linhas (registro fechado): a tela também precisa saber se há nota emitida
         osTemNotaEmitida(os.id, fatura?.id),

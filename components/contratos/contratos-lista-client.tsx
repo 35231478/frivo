@@ -2,6 +2,7 @@
 
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { CampoBusca, ListaVazia, Paginacao, SelectFiltro, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
@@ -162,7 +163,8 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
         <div className={cn("transition-opacity", pendente && "opacity-60")} aria-busy={pendente}>
         {contratos.length === 0 ? (
           <div className="pb-2">
-            <ListaVazia mensagem="Nenhum contrato encontrado" busca={buscaLocal || undefined} onLimpar={limpar} />
+            <ListaVazia mensagem="Nenhum contrato encontrado" busca={buscaLocal || undefined} onLimpar={limpar}
+              acao={podeCriar && filtrosAtivos === 0 ? <AcaoVazio rotulo="Novo contrato" href="/contratos/novo" /> : undefined} />
             {filtrosAtivos > 0 && !buscaLocal && (
               <p className="text-center -mt-1"><button type="button" onClick={limpar} className="text-sm text-primary-600 hover:underline">Limpar filtros</button></p>
             )}

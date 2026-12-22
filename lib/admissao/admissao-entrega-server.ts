@@ -14,7 +14,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { textoJornadaDoColaborador } from "@/lib/colaborador/jornada";
-import { formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
+import { formatarData, formatarDataHora, formatarMoeda, formatarTelefone } from "@/lib/utils";
 import { formatarDocumento } from "@/lib/documento";
 import { decodificarDataUrl } from "@/lib/anexos-server";
 import { identificarTipo } from "@/lib/anexos";
@@ -73,6 +73,9 @@ const SELECT_ENTREGA = {
 
 type LinhaEntrega = NonNullable<Awaited<ReturnType<typeof carregar>>>;
 
+/** "(62) 99999-0000" na ficha; o traço de campo vazio e o número fora do padrão ficam como estão */
+const telefoneDaFicha = (valor: string) => (/\d{10}/.test(valor.replace(/\D/g, "")) ? formatarTelefone(valor) : valor);
+
 async function carregar(admissaoId: string, empresaId: string) {
   return prisma.admissao.findFirst({ where: { id: admissaoId, empresaId }, select: SELECT_ENTREGA });
 }
@@ -115,7 +118,7 @@ export function blocosDaFicha(a: LinhaEntrega, agora: Date): DadosFicha {
     { rotulo: "Nacionalidade", valor: v(col.nacionalidade, form.nacionalidade) },
     { rotulo: "Naturalidade", valor: v(col.naturalidade, form.naturalidade) },
     { rotulo: "Escolaridade", valor: rotulo(ESCOLARIDADES, col.escolaridade || form.escolaridade) },
-    { rotulo: "Telefone", valor: v(col.telefone, form.telefone) },
+    { rotulo: "Telefone", valor: telefoneDaFicha(v(col.telefone, form.telefone)) },
     { rotulo: "E-mail", valor: v(col.email, form.email) },
   ];
 

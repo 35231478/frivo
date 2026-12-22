@@ -46,17 +46,23 @@ export async function custosMedios(
   if (!ids.length) return medios;
   const movs = await db.movimentacaoEstoque.findMany({
     where: {
-      empresaId, produtoId: { in: ids }, tipo: "ENTRADA", custoUnitario: { not: null }, quantidade: { gt: 0 },
+      empresaId, produtoId: { in: ids }, custoUnitario: { not: null },
+      // As entradas com custo, o ajuste de custo médio (quantidade 0) e a devolução ao fornecedor (saída da compra)
+      OR: [
+        { tipo: "ENTRADA", quantidade: { gt: 0 } },
+        { tipo: "AJUSTE", origem: "AJUSTE", quantidade: 0 },
+        { tipo: "SAIDA", origem: "COMPRA", quantidade: { lt: 0 } },
+      ],
       ...(opcoes.excetoNotaId && { NOT: { origem: "COMPRA", refId: opcoes.excetoNotaId } }),
       ...(opcoes.antesDe && { data: { lt: opcoes.antesDe } }),
     },
     orderBy: [{ data: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
-    select: { produtoId: true, quantidade: true, custoUnitario: true, saldoApos: true },
+    select: { produtoId: true, tipo: true, quantidade: true, custoUnitario: true, saldoApos: true },
   });
   const porProduto = new Map<string, EntradaComCusto[]>();
   for (const m of movs) {
     const lista = porProduto.get(m.produtoId) ?? [];
-    lista.push({ quantidade: Number(m.quantidade), custoUnitario: Number(m.custoUnitario), saldoApos: Number(m.saldoApos) });
+    lista.push({ quantidade: Number(m.quantidade), custoUnitario: Number(m.custoUnitario), saldoApos: Number(m.saldoApos), redefine: m.tipo === "AJUSTE" });
     porProduto.set(m.produtoId, lista);
   }
   for (const [produtoId, entradas] of porProduto) {
