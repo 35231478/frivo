@@ -46,7 +46,7 @@ teste em PostgreSQL real (`frivo_teste`), que falha no master e passa neste ramo
 
 ## Registrado, sem correção
 
-- **Contas a pagar › Exportar** tem o mesmo buraco do FI-2. É da sessão de Contas a pagar; avisei a sessão.
+- **Contas a pagar › Exportar** tinha o mesmo buraco do FI-2. A sessão de Contas a pagar corrigiu no #1337.
 
 - **D-xx: o recebimento com data antes do saldo inicial da conta some da DRE de caixa e do fluxo mensal.**
   - A DRE (`dre-server`), o fluxo mensal e a análise por categorias filtram `realizada && movimentaSaldo`, e `movimentaSaldo` é falso antes do `saldoInicialEm` da conta (`lib/financeiro/extrato.ts`).
