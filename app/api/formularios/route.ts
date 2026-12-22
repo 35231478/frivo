@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   const inativos = searchParams.get("inativos") === "1";
 
   const formularios = await prisma.formularioTemplate.findMany({
-    // Cópia do legado (prisma/sql/2027-07-01_formularios_copia_legado.sql): o checklist de equipamento e o de veículo
+    // Cópia do legado (prisma/sql/2027-07-01_formularios_copia/): o checklist de equipamento e o de veículo
     // copiados ficam fora até a troca de cada tela, para não aparecerem em dois lugares
     where: { empresaId, ativo: !inativos, origemLegado: null },
     // CF-02: o "Tipo de OS vinculado" (tipoOsId) não decide nada e saiu da tela: a lista não filtra nem traz por ele

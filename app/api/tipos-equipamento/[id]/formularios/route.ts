@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { espelharVinculo } from "@/lib/formularios/modelo-novo";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -91,6 +92,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       });
       const h = await tx.formTypeMapping.findUniqueOrThrow({ where: { id: m.id }, select: SELECT_VINCULO_HISTORICO });
       await registrarHistorico(tx, { empresaId, formularioId: h.formularioTemplateId, usuarioId: session.user!.id }, [mudancaDoVinculo(null, vinculoParaHistorico(h))]);
+      await espelharVinculo(tx, m);
       return m;
     });
     return NextResponse.json(serializar(mapping), { status: 201 });

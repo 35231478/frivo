@@ -5,10 +5,12 @@
  * tipo (tipo de OS × tipo de equipamento), com o que falta para concluir.
  * A empresa SEMPRE vem da sessão de quem chama.
  */
+import type { Prisma } from "@prisma/client";
 import { SELECT_CONDICOES } from "@/lib/formularios/condicoes-server";
 import { condicaoDoCampo, type CondicaoPergunta } from "@/lib/formularios/perguntas";
 import { filtroItensDosModelos, modelosDaAtividade } from "@/lib/checklist/modelos-server";
 import { prisma } from "@/lib/prisma";
+import { comFormularios, respostasEquipamentoDaAtividade, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
 import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
 import { itensDoPerfil, perfilDoTipoOs, type PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
 import { SELECT_FOTOS_MINIMAS, fotosMinimasDoTipo, type FotosMinimas } from "@/lib/tecnico/fotos-minimas";
@@ -235,27 +237,8 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     // Só QUAIS têm áudio (o áudio em si é servido à parte)
     prisma.checklistResposta.findMany({ where: { atividadeId, audioUrl: { not: null } }, select: { id: true } }),
     prisma.fotoAtendimento.findMany({ where: { atividadeId }, orderBy: { criadoEm: "asc" }, select: { id: true, equipamentoId: true, itemId: true, momento: true, clientId: true, criadoEm: true, legenda: true, criadoPorId: true, problema: true } }),
-    atividade.tipoOsId && tipoIds.length ? prisma.formTypeMapping.findMany({
-      where: { empresaId, tipoOsId: atividade.tipoOsId, tipoEquipamentoId: { in: tipoIds } },
-      select: {
-        tipoEquipamentoId: true, obrigatorioConcluir: true,
-        formularioTemplate: {
-          select: {
-            id: true, nome: true, ativo: true,
-            // Campos ativos + os removidos que JÁ têm resposta nesta atividade (o registro não some)
-            campos: {
-              where: { OR: [{ ativo: true }, { respostasEquipamento: { some: { atividadeId } } }] },
-              orderBy: { ordem: "asc" },
-              select: { id: true, label: true, descricao: true, tipo: true, obrigatorio: true, ordem: true, opcoes: true, ativo: true, condicoes: SELECT_CONDICOES },
-            },
-          },
-        },
-      },
-    }) : Promise.resolve([]),
-    prisma.respostaFormularioEquipamento.findMany({
-      where: { atividadeId },
-      select: { equipamentoId: true, formularioId: true, campoId: true, resposta: true, arquivoUrl: true },
-    }),
+    formulariosDosTipos(empresaId, atividadeId, atividade.tipoOsId, tipoIds),
+    respostasEquipamentoDaAtividade(empresaId, atividadeId),
     prisma.servicoAdicional.findMany({
       where: { atividadeId, empresaId },
       orderBy: { criadoEm: "asc" },
@@ -398,3 +381,23 @@ export async function portaoConsumoMaterial(empresaId: string, osId: string): Pr
   });
   return textoPortaoConsumo(separados.map(paraSeparavel));
 }
+
+/**
+ * Formulários, modelo único: o formulário de cada tipo de equipamento neste tipo de OS. Os vínculos vêm do modelo
+ * novo (formulario_vinculos) quando a cópia já foi feita para a empresa; senão, de form_type_mappings, como antes.
+ */
+async function formulariosDosTipos(empresaId: string, atividadeId: string, tipoOsId: string | null, tipoIds: string[]) {
+  if (!tipoOsId) return [];
+  return comFormularios(await vinculosDosTipos(empresaId, [tipoOsId], tipoIds), (ids) =>
+    prisma.formularioTemplate.findMany({ where: { empresaId, id: { in: ids } }, select: selecaoForm(atividadeId) }));
+}
+
+/** A mesma seleção de antes (campos ativos + os removidos que já têm resposta nesta atividade) */
+const selecaoForm = (atividadeId: string) => ({
+  id: true, nome: true, ativo: true,
+  campos: {
+    where: { OR: [{ ativo: true }, { respostasEquipamento: { some: { atividadeId } } }] },
+    orderBy: { ordem: "asc" },
+    select: { id: true, label: true, descricao: true, tipo: true, obrigatorio: true, ordem: true, opcoes: true, ativo: true, condicoes: SELECT_CONDICOES },
+  },
+}) satisfies Prisma.FormularioTemplateSelect;

@@ -15,6 +15,7 @@ import { z } from "zod";
 import { momentoDaConclusao, type RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
 import { historicoTermino, inicioDaAtividade, MSG_TERMINO_FORA, terminoValido } from "@/lib/tecnico/andamento";
 import { prisma } from "@/lib/prisma";
+import { espelharResposta, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
 import { WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
 import { marcarComparecimento } from "@/lib/atendimento/prazo-server";
@@ -242,12 +243,10 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
   const equipamentoId = vinculo.equipamento.id;
   const { formularioId, campoId } = d;
   // O formulário precisa ser o deste tipo de equipamento neste tipo de OS (ou já ter resposta aqui)
+  // Formulários, modelo único: o vínculo do modelo novo; sem a cópia feita, o de form_type_mappings
   const mapeado = ctx.atividade.tipoOsId && vinculo.equipamento.tipoEquipamentoId
-    ? await prisma.formTypeMapping.findFirst({
-      where: { empresaId: ctx.empresaId, tipoOsId: ctx.atividade.tipoOsId, tipoEquipamentoId: vinculo.equipamento.tipoEquipamentoId, formularioTemplateId: formularioId },
-      select: { id: true },
-    })
-    : null;
+    ? (await vinculosDosTipos(ctx.empresaId, [ctx.atividade.tipoOsId], [vinculo.equipamento.tipoEquipamentoId])).some((v) => v.formularioId === formularioId)
+    : false;
   const campo = await prisma.formularioCampo.findFirst({ where: { id: campoId, formularioId, formulario: { empresaId: ctx.empresaId } }, select: { id: true, tipo: true, ativo: true } });
   const ja = await prisma.respostaFormularioEquipamento.findFirst({ where: { atividadeId, equipamentoId, campoId }, select: { id: true } });
   if (!campo || (!mapeado && !ja) || (!campo.ativo && !ja)) return erro(400, "Este campo não é do formulário deste equipamento.");
@@ -285,7 +284,9 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
   }
 
   const agora = new Date();
-  const r = await prisma.respostaFormularioEquipamento.upsert({
+  // Grava na tabela de hoje (o relatório, o PMOC e o desempenho leem dela) e, com a cópia feita, no modelo novo
+  const r = await prisma.$transaction(async (tx) => {
+    const gravada = await tx.respostaFormularioEquipamento.upsert({
     where: { atividadeId_equipamentoId_campoId: { atividadeId, equipamentoId, campoId } },
     create: {
       empresaId: ctx.empresaId, atividadeId, equipamentoId, formularioId, campoId,
@@ -296,7 +297,10 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
       ...(arquivoUrl !== undefined && { arquivoUrl }),
       respondidoPorId: ctx.atividade.tecnicoId, respondidoEm: agora,
     },
-    select: { campoId: true, resposta: true, arquivoUrl: true },
+    select: { id: true, campoId: true, resposta: true, arquivoUrl: true, respondidoEm: true },
+    });
+    await espelharResposta(tx, ctx.empresaId, { ...gravada, atividadeId, equipamentoId, formularioId });
+    return { campoId: gravada.campoId, resposta: gravada.resposta, arquivoUrl: gravada.arquivoUrl };
   });
   if ((r.resposta ?? "").trim() || r.arquivoUrl) await marcarAtendido(vinculo);
   return ok({ ...r, feito: vinculo.feito });

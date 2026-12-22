@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { apagarEspelhoVinculo, espelharVinculo } from "@/lib/formularios/modelo-novo";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -64,6 +65,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       });
       const h = await tx.formTypeMapping.findUniqueOrThrow({ where: { id: m.id }, select: SELECT_VINCULO_HISTORICO });
       await registrarHistorico(tx, { empresaId, formularioId: h.formularioTemplateId, usuarioId: session.user!.id }, [mudancaDoVinculo(vinculoParaHistorico(existente), vinculoParaHistorico(h))]);
+      await espelharVinculo(tx, m);
       return m;
     });
     return NextResponse.json(serializar(mapping));
@@ -91,6 +93,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
 
   await prisma.$transaction(async (tx) => {
     await tx.formTypeMapping.delete({ where: { id: mappingId } });
+    await apagarEspelhoVinculo(tx, empresaId, mappingId);
     await registrarHistorico(tx, { empresaId, formularioId: existente.formularioTemplateId, usuarioId: session.user!.id }, [mudancaDoVinculo(vinculoParaHistorico(existente), null)]);
   });
   return NextResponse.json({ ok: true });

@@ -1,31 +1,25 @@
--- Formulários, modelo único: CÓPIA dos checklists e formulários atuais para as tabelas novas.
+-- Formulários, modelo único: cópia dos dados para as tabelas novas. Arquivo 2 de 4.
+--   1-antes.sql     só leitura: quantos registros e quais serão copiados, e a contagem das tabelas antigas
+--   2-copia.sql     COPIA OS DADOS (só INSERT nas tabelas novas). Só roda com o OK do Edione, vendo o 1-antes.
+--   3-depois.sql    só leitura: confere a cópia (nada falta, tabelas antigas iguais, nada entre empresas)
+--   4-desfazer.sql  o caminho de volta: apaga só o que foi copiado; as tabelas antigas não são tocadas
+-- Pré-requisito: prisma/sql/2027-06-28_formularios_modelo_unico.sql (tabelas novas), já aplicado.
+-- O código funciona antes e depois: sem a cópia, tudo lê e grava como hoje; com ela, o formulário configurável
+-- passa a ser lido do modelo novo (lib/formularios/modelo-novo.ts) e cada gravação é espelhada nele.
 --
--- ESTE SQL COPIA DADOS. Só roda com o OK do Edione; nunca é rodado pela sessão.
--- Pré-requisito: prisma/sql/2027-06-28_formularios_modelo_unico.sql (tabelas novas) já aplicado.
+-- ESTE ARQUIVO COPIA DADOS. Só roda com o OK do Edione, depois de ver o resultado do 1-antes.sql.
+-- Só faz INSERT nas tabelas novas; nenhuma tabela antiga é alterada ou apagada. Tudo numa transação.
+-- Idempotente: cada linha copiada guarda "origem_legado" e tem o id derivado dela; rodar de novo não duplica.
 --
--- O que faz (só INSERT nas tabelas novas; nenhuma tabela antiga é alterada ou apagada):
---   1. Checklist de equipamento
---      - cada modelo (checklist_modelos) vira um formulário; o checklist geral de cada tipo de equipamento
---        (itens sem modelo) vira o formulário "Checklist geral (<tipo>)";
---      - cada item (checklist_tipo_itens) vira uma pergunta Obrigatória: OK/Atenção/N.A., Medição ou Texto longo,
---        com unidade, faixa, pedir foto e pedir observação em "config";
---      - vínculos: o modelo, com cada tipo de OS em que vale; o geral, com cada tipo de OS que usa o checklist
---        geral e não tem modelo próprio para aquele tipo de equipamento. Obrigatório ao concluir;
---      - respostas (checklist_respostas) viram preenchimentos (um por atividade + equipamento + formulário),
---        com o texto do item na hora da resposta, a faixa, as fotos do item (fotos_atendimento.item_id) e o áudio.
---   2. Formulário configurável
---      - form_type_mappings e formulario_templates.tipo_os_id viram vínculos;
---      - respostas_formulario_equipamento e atividade_respostas viram preenchimentos.
---   3. Checklist de veículo
---      - cada modelo (checklist_templates) vira um formulário; cada item, uma pergunta (OK/NOK e Nível = Seleção
---        única com as opções do item; Texto = Resposta curta; Foto = Foto);
---      - cada checklist preenchido vira um preenchimento do veículo.
---
--- Idempotente: cada linha copiada guarda "origem_legado" (ex.: checklist_item:<id>) e tem id derivado dela;
--- rodar de novo não duplica. Os formulários copiados ficam fora da lista de Configurações › Formulários até a
--- troca de cada tela (o código filtra origem_legado), então aplicar antes da troca não muda nada para o usuário.
---
--- Conferência e desfazer: no fim do arquivo (comentados).
+-- O que copia:
+--   1. Checklist de equipamento: cada modelo e o checklist geral de cada tipo viram formulários; cada item, uma
+--      pergunta Obrigatória (unidade, faixa, pedir foto e pedir observação em "config"); vínculos do modelo com os
+--      tipos de OS dele e do geral com os tipos de OS que o usam sem modelo próprio; respostas (com fotos e áudio).
+--   2. Formulário configurável: form_type_mappings e o tipo de OS do formulário viram vínculos; as respostas por
+--      equipamento e as da atividade viram preenchimentos.
+--   3. Checklist de veículo: modelos, itens e checklists preenchidos (os inativados ficam de fora).
+-- O checklist de equipamento e o de veículo copiados ficam fora da lista de Formulários e continuam lidos pelo
+-- caminho de hoje até a troca da tela deles.
 
 BEGIN;
 
@@ -250,23 +244,3 @@ WHERE EXISTS (SELECT 1 FROM "formulario_preenchimentos" p WHERE p."id" = 'fp' ||
 ON CONFLICT DO NOTHING;
 
 COMMIT;
-
--- ───────── Conferência (só leitura) ─────────
--- SELECT e."nomeFantasia",
---   (SELECT count(*) FROM formulario_templates f WHERE f.empresa_id = e.id AND f.origem_legado IS NOT NULL) AS formularios,
---   (SELECT count(*) FROM formulario_campos c JOIN formulario_templates f ON f.id = c.formulario_id
---      WHERE f.empresa_id = e.id AND c.origem_legado IS NOT NULL) AS perguntas,
---   (SELECT count(*) FROM formulario_vinculos v WHERE v.empresa_id = e.id) AS vinculos,
---   (SELECT count(*) FROM formulario_preenchimentos p WHERE p.empresa_id = e.id AND p.origem_legado IS NOT NULL) AS preenchimentos,
---   (SELECT count(*) FROM formulario_respostas r JOIN formulario_preenchimentos p ON p.id = r.preenchimento_id
---      WHERE p.empresa_id = e.id AND r.origem_legado IS NOT NULL) AS respostas,
---   (SELECT count(*) FROM checklist_respostas x WHERE x.empresa_id = e.id) AS respostas_checklist_origem
--- FROM empresas e ORDER BY 1;
---
--- ───────── Desfazer ─────────
--- Nada além desta cópia grava em formulario_vinculos, formulario_preenchimentos e formulario_respostas hoje.
--- BEGIN;
--- DELETE FROM formulario_preenchimentos WHERE origem_legado IS NOT NULL;   -- as respostas saem em cascata
--- DELETE FROM formulario_vinculos;
--- DELETE FROM formulario_templates WHERE origem_legado IS NOT NULL;        -- perguntas e condições em cascata
--- COMMIT;

@@ -49,18 +49,34 @@ O formulário configurável vira o modelo único; o resto é copiado para ele.
 | Passo do plano | Onde | Situação |
 |---|---|---|
 | 1. Tabelas novas | #1233 (pacote #1241) | SQL aplicado em produção |
-| 2. Lista e editor | #1252 (pacote B) | aberto |
-| 2. Tipos de pergunta, condição, editor no padrão do Field | #1279 (pacote C) | aberto |
-| 2 e 3. Vínculos editáveis, histórico de alterações, filtros por data, exportar e importar modelo, Excel | PR único dos passos 4, 5 e 6 da cadeia | aberto |
-| 4. Cópia dos dados | `prisma/sql/2027-07-01_formularios_copia_legado.sql`, no mesmo PR | aguarda o OK do Edione; ninguém roda |
-| Leitura do relatório | `lib/formularios/relatorio.ts` (`formulariosLidosDaOs`) | entregue; a troca no relatório é da sessão do relatório |
-| 5. App, execução no escritório, PMOC e veículo lendo o modelo novo | um PR por superfície | a fazer, depois da cópia aplicada |
-| 6. Tabelas antigas só para consulta | depois do passo 5 | a fazer |
+| 2. Lista e editor; tipos de pergunta, condição | #1252, #1279 | abertos |
+| 2 e 3. Vínculos editáveis, histórico, filtros por data, exportar e importar, Excel | #1314 | aberto |
+| 4. Cópia dos dados | `prisma/sql/2027-07-01_formularios_copia/` (1-antes, 2-copia, 3-depois, 4-desfazer), no #1314 | aguarda o OK do Edione; ninguém roda |
+| 5. Troca do formulário configurável (app, execução no escritório, PMOC, desempenho, leitura do relatório) | #1314, `lib/formularios/modelo-novo.ts` | feito; vale para a empresa assim que a cópia rodar |
+| 5. Troca do checklist de equipamento e do checklist de veículo | PR seguinte | a fazer |
+| 6. Tabelas antigas só para consulta | depois do passo 5 inteiro | a fazer |
 | 7. Ambientes | depois | a fazer |
 
-Os vínculos editados na tela gravam em `form_type_mappings` (o que o app lê hoje). `formulario_vinculos` só recebe a
-cópia; passa a ser a fonte quando o app trocar (passo 5). Os formulários copiados do checklist e do veículo ficam fora
-da lista de Formulários até a troca de cada tela (`origem_legado` preenchido).
+### Como a troca funciona sem quebrar nada
+
+- **Antes da cópia**: nada muda. Tudo lê e grava nas tabelas de hoje.
+- **"Cópia feita" para uma empresa**: existe vínculo dela em `formulario_vinculos`, ou formulário ou preenchimento com
+  `origem_legado`. Isso vale por empresa.
+- **Leitura**, depois da cópia: o formulário configurável (vínculos e respostas por equipamento) vem do modelo novo.
+  Sem a cópia, vem de `form_type_mappings` / `respostas_formulario_equipamento`, como antes. Funções:
+  `vinculosDosTipos`, `respostasEquipamentoDaAtividade`, `formulariosLidosDaOs`.
+- **Gravação**: continua nas tabelas de hoje, porque o relatório, o PMOC e o desempenho ainda leem delas. Com a cópia
+  feita, cada gravação é espelhada no modelo novo na mesma transação, com os mesmos ids que a cópia gera
+  (`idLegado`). Gravações espelhadas:
+    - resposta do app;
+    - mover, apagar ou recuperar equipamento;
+    - criar, alterar ou apagar vínculo.
+- **Nada do modelo antigo é apagado.** O `4-desfazer.sql` apaga só o que veio da cópia e do espelho, e o código volta
+  sozinho às tabelas de hoje.
+- **Checklist de equipamento e de veículo**: são copiados, mas continuam lidos e gravados pelo caminho de hoje.
+  Ficam fora da lista de Formulários e da leitura do relatório até a troca deles. Na troca, as respostas gravadas
+  depois da cópia entram rodando o `2-copia.sql` de novo (ele só insere o que falta). Antes disso, a troca tem de
+  espelhar as respostas alteradas, como já é feito no formulário configurável.
 
 ## Como o app e o relatório leem
 
