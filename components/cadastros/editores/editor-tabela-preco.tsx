@@ -254,7 +254,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
       rodape={<>
         <Button type="button" variant="secondary" onClick={() => void fechar()} data-cancelar-gaveta>Cancelar</Button>
         {emRascunho ? (<>
-          <Button type="button" variant="secondary" loading={salvando} disabled={carregando} onClick={() => void salvar(true)} data-salvar-rascunho><FileText className="w-4 h-4" /> Salvar rascunho</Button>
+          <Button type="button" variant="secondary" loading={salvando} disabled={carregando} onClick={() => void salvar(true)} className="whitespace-nowrap" data-salvar-rascunho><FileText className="w-4 h-4 hidden sm:block" /> Salvar rascunho</Button>
           <Button type="button" loading={salvando} disabled={carregando} onClick={() => void salvar(false)} data-publicar-tabela><Check className="w-4 h-4" /> Publicar</Button>
         </>) : (
           <Button type="button" loading={salvando} disabled={carregando} onClick={() => void salvar()}><Check className="w-4 h-4" /> Salvar</Button>
