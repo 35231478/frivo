@@ -34,9 +34,15 @@ vi.mock("@/components/ui/avisos", async (original) => {
 
 /* ───────── Regras puras ───────── */
 
+/** Abre os cartões recolhidos (a pergunta gravada aparece recolhida, como no Field) */
+async function abrirTodas(g: Element) {
+  for (const b of $$("[data-campo-formulario]:not([data-aberta]) [data-abrir-pergunta]", g)) await clicar(b);
+}
+
 describe("perguntas (puro)", () => {
   it("os essenciais da paleta, na ordem pedida", () => {
-    expect(TIPOS_ESSENCIAIS.map((t) => t.rotulo)).toEqual(["Sim / Não / Atenção", "Resposta curta", "Numérica", "Seleção única", "Imagem", "Assinatura"]);
+    // na ordem do painel do Field (os 15 tipos dele), com o Sim / Não / Atenção do Frivo no fim
+    expect(TIPOS_ESSENCIAIS.map((t) => t.rotulo)).toEqual(["Resposta curta", "Numérica", "Seleção única", "Assinatura", "Imagem", "Sim / Não / Atenção"]);
   });
 
   it("Sim / Não / Atenção é SIM_NAO + { atencao: true }; sem a chave, o Sim / Não de sempre", () => {
@@ -216,7 +222,7 @@ describe("Configurações › Formulários: o construtor", () => {
     for (const t of TIPOS_ESSENCIAIS) await clicar($(`[data-adicionar-pergunta='${t.id}']`, g));
     // a pergunta nova recebe o foco para já escrever
     expect(document.activeElement).toBe($$("[data-texto-pergunta]", g).at(-1));
-    const textos = ["Dreno ok", "Modelo", "Tensão", "Gás", "Foto", "Assinatura do cliente"];
+    const textos = ["Modelo", "Tensão", "Gás", "Assinatura do cliente", "Foto", "Dreno ok"];
     for (const [i, t] of textos.entries()) await digitar($$("[data-texto-pergunta]", g)[i], t);
     await digitar($("[data-unidade]", g), "V");
     await digitar($("[data-minimo]", g), "198");
@@ -226,12 +232,12 @@ describe("Configurações › Formulários: o construtor", () => {
     await digitar($("[data-nome-formulario]", g), "Teste");
     await clicar($("[data-salvar-formulario]", g));
     expect(gravacoes()[0].corpo.campos).toEqual([
-      { label: "Dreno ok", tipo: "SIM_NAO", obrigatorio: false, ordem: 1, opcoes: { atencao: true } },
-      { label: "Modelo", tipo: "TEXTO_CURTO", obrigatorio: false, ordem: 2 },
-      { label: "Tensão", tipo: "NUMERO", obrigatorio: false, ordem: 3, opcoes: { unidade: "V", min: 198, max: 242 } },
-      { label: "Gás", tipo: "MULTIPLA_ESCOLHA", obrigatorio: false, ordem: 4, opcoes: ["R-410A", "R-32"] },
+      { label: "Modelo", tipo: "TEXTO_CURTO", obrigatorio: false, ordem: 1 },
+      { label: "Tensão", tipo: "NUMERO", obrigatorio: false, ordem: 2, opcoes: { unidade: "V", min: 198, max: 242 } },
+      { label: "Gás", tipo: "SELECAO_UNICA", obrigatorio: false, ordem: 3, opcoes: ["R-410A", "R-32"] },
+      { label: "Assinatura do cliente", tipo: "ASSINATURA", obrigatorio: false, ordem: 4 },
       { label: "Foto", tipo: "FOTO", obrigatorio: false, ordem: 5 },
-      { label: "Assinatura do cliente", tipo: "ASSINATURA", obrigatorio: false, ordem: 6 },
+      { label: "Dreno ok", tipo: "SIM_NAO", obrigatorio: false, ordem: 6, opcoes: { atencao: true } },
     ]);
   });
 
@@ -267,6 +273,9 @@ describe("Configurações › Formulários: o construtor", () => {
     await abrirTela();
     await clicar($("[data-formulario='f1'] [data-abrir-formulario]"));
     const g = gaveta()!;
+    // como no Field, a pergunta gravada vem recolhida: abre para editar
+    expect($$("[data-texto-pergunta]", g)).toHaveLength(0);
+    await abrirTodas(g);
     await clicar($$("[data-duplicar-pergunta]", g)[2]);
     expect($$("[data-texto-pergunta]", g).map((i) => (i as HTMLInputElement).value)).toEqual(["Dreno testado", "Estado do filtro", "Pressão de sucção", "Pressão de sucção", "Foto do equipamento"]);
     await clicar($$("[data-excluir-pergunta]", g)[0]);
@@ -297,6 +306,7 @@ describe("Configurações › Formulários: o construtor", () => {
     const previa = () => $("[data-previa-celular]", g)!;
     expect(txt(previa())).toContain("Formulário: Preventiva split");
     expect($$("[data-resposta-sim-nao]", previa()).map(txt)).toEqual(["Sim", "Não"]);
+    await abrirTodas(g);
     // trocar o tipo para Sim / Não / Atenção aparece na prévia na hora
     const sel = $<HTMLSelectElement>("[data-tipo-select]", g)!;
     await act(async () => { sel.value = "SIM_NAO_ATENCAO"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
@@ -371,7 +381,7 @@ describe("app do técnico: CampoFormulario", () => {
   });
 
   it("escolha no formato antigo continua listando as opções", async () => {
-    await campo({ tipo: "MULTIPLA_ESCOLHA", opcoes: { opcoes: ["Limpo", "Sujo"] } });
+    await campo({ tipo: "LISTA", opcoes: { opcoes: ["Limpo", "Sujo"] } });
     expect($$("select option").map(txt).filter((t) => t !== "Selecione")).toEqual(["Limpo", "Sujo"]);
   });
 });

@@ -3,7 +3,7 @@ import { Skeleton, SkeletonCards } from "@/components/ui/skeleton";
 /** GER-04: o Projeto enquanto carrega (cabeçalho, abas e os números da obra) */
 export default function Loading() {
   return (
-    <div className="max-w-6xl mx-auto space-y-6" data-carregando-projeto>
+    <div className="space-y-6" data-carregando-projeto>
       <div className="space-y-2">
         <Skeleton className="h-4 w-32" />
         <Skeleton className="h-8 w-72 max-w-full" />

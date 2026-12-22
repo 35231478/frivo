@@ -30,6 +30,7 @@ import type { FiltrosColaboradores, OrdemColaboradores } from "@/lib/colaborador
 import { GavetaImportacao } from "@/components/importacao/importar-planilha";
 import { Button } from "@/components/ui/button";
 import { MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, gravarFuncao } from "@/lib/colaborador/funcao";
+import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 
 
 export type ColaboradorLinha = {
@@ -198,7 +199,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
         )}
       </div>
 
-      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} estilo="field" />
+      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} estilo="field" padrao={TAMANHO_OPERACIONAL} />
 
       <GavetaEquipes aberto={equipesAberta} onFechar={fecharEquipes} podeGerenciar={podeGerenciar} inicio={inicioEquipes} />
       {podeGerenciar && (

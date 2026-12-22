@@ -28,6 +28,7 @@ import { GavetaImportacao } from "@/components/importacao/importar-planilha";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import { FiltroBusca, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 
 export type EquipLinha = {
   id: string;
@@ -189,7 +190,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
       </div>
 
       {/* ── Paginação ── */}
-      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} estilo="field" />
+      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} estilo="field" padrao={TAMANHO_OPERACIONAL} />
     </div>
   );
 }
