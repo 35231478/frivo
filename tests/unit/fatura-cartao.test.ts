@@ -150,6 +150,18 @@ describe("o pagamento sem a fatura escolhida vai para a fatura certa (aviso do c
     expect(f["2027-03"]).toMatchObject({ pago: 0, aPagar: 50, situacao: "VENCIDA" });
   });
 
+  it("com o crédito da fatura paga a mais (C7): a transferência paga só o que falta depois do crédito", () => {
+    const f = por(faturasDoCartao([
+      mov("jan", "2026-12-10", 100), pag("p0", "2027-01-08", 150, "2027-01"), // janeiro pago a mais: 50 de crédito
+      mov("fev", "2027-01-10", 100), // fevereiro: 100, com 50 de crédito falta 50
+      mov("mar", "2027-02-10", 80),
+      pag("p1", "2027-03-04", 100), // depois de março fechar: 50 em fevereiro, 50 em março
+    ], D3_V10, "2027-03-20"));
+    expect(f["2027-02"]).toMatchObject({ creditoAnterior: 50, pago: 50, aPagar: 0, situacao: "PAGA" });
+    expect(f["2027-03"]).toMatchObject({ pago: 50, aPagar: 30 });
+    expect(f["2027-03"].pagamentos[0]).toMatchObject({ valor: 50, valorTransferencia: 100 });
+  });
+
   it("pago adiantado: antes do fechamento, com a anterior já paga, o pagamento vai para a fatura aberta", () => {
     const f = por(faturasDoCartao([
       mov("fev", "2027-01-10", 100), pag("p1", "2027-02-08", 100), // fevereiro paga em dia

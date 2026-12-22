@@ -145,7 +145,7 @@ export interface Fatura extends CicloFatura {
 
 /**
  * A transferência que entrou no cartão sem a fatura escolhida, em ordem de data: paga as faturas já fechadas no dia dela
- * que ainda devem (total − pago), da mais antiga para a mais nova; o que sobra, ou tudo, vai para a fatura aberta no dia.
+ * que ainda devem (total − pago − o crédito que veio da anterior), da mais antiga para a mais nova; o que sobra, ou tudo, vai para a fatura aberta no dia.
  */
 function distribuirPagamentosSemFatura(
   semFatura: readonly MovimentoCartao[], d: { diaFechamento: number; diaVencimento: number },
@@ -163,9 +163,12 @@ function distribuirPagamentosSemFatura(
     const partes: [string, number][] = [];
     let resto = inteiro;
     const fechadas = [...devido.keys()].filter((mes) => cicloDaFatura(mes, d).fechamento <= m.dia).sort();
+    // O crédito da fatura paga a mais passa para a seguinte (como em faturasDoCartao): o que falta já o desconta
+    let credito = 0;
     for (const mes of fechadas) {
-      const falta = devido.get(mes)!;
       if (resto <= 0) break;
+      const falta = devido.get(mes)! - credito;
+      credito = Math.max(0, -falta);
       if (falta <= 0) continue;
       const parte = Math.min(falta, resto);
       partes.push([mes, parte]);
