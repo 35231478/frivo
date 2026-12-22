@@ -81,6 +81,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const regra = { ...existente, notas: existente.notasFiscais, renegociacao: await ehRenegociacao(prisma, existente) };
   const mudaStatus = d.status !== undefined && d.status !== existente.status;
 
+  // Aqui só se recebe ou cancela. Perda, renegociação e a volta de uma conta encerrada têm rota e permissão próprias
+  const ABERTAS: string[] = ["A_RECEBER", "ATRASADO"];
+  if (mudaStatus && d.status !== "RECEBIDO" && d.status !== "CANCELADO" && !(ABERTAS.includes(d.status!) && ABERTAS.includes(existente.status))) {
+    return NextResponse.json({ erro: "A situação da conta não muda pela edição." }, { status: 409 });
+  }
+
   // Baixa e cancelamento repetidos (duplo clique, outra aba) são recusados com o motivo
   if (d.status === "RECEBIDO") {
     const m = motivoNaoReceber(regra);
