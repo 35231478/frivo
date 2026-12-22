@@ -56,16 +56,22 @@ export async function GET() {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
 
+  // Os dados da empresa são de todos (o cadastro de locais usa o endereço); o banco, o PIX, as inscrições e o plano, só
+  // de quem gerencia Configurações
+  const u = session.user!;
+  const gerencia = pode(u.permissoes, "configuracoes", "gerenciar", u.role);
   const empresa = await prisma.empresa.findUnique({
-    where: { id: session.user!.empresaId },
+    where: { id: u.empresaId },
     select: {
       id: true, nome: true, nomeFantasia: true, cnpj: true, email: true,
       telefone: true, celular: true, site: true, logo: true,
       endereco: true, numero: true, complemento: true, bairro: true,
       cidade: true, estado: true, cep: true, latitude: true, longitude: true,
-      bancoNome: true, bancoAgencia: true, bancoConta: true, bancoTipoConta: true, bancoTitular: true, pixChave: true,
-      inscricaoEstadual: true, inscricaoMunicipal: true, cnaePrincipal: true, responsavelTecnicoId: true,
-      plano: true,
+      ...(gerencia && {
+        bancoNome: true, bancoAgencia: true, bancoConta: true, bancoTipoConta: true, bancoTitular: true, pixChave: true,
+        inscricaoEstadual: true, inscricaoMunicipal: true, cnaePrincipal: true, responsavelTecnicoId: true,
+        plano: true,
+      }),
     },
   });
 
