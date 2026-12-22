@@ -158,9 +158,9 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
                 {podeAgir && c.situacao !== "DESCARTADA" && (
                   <div className="flex flex-wrap gap-1.5" data-acoes-cotacao>
                     {c.situacao !== "ESCOLHIDA" && <>
-                      <Button size="sm" variant="ghost" onClick={() => copiar(c)} title="Copiar o link da resposta" data-copiar-link-cotacao><Copy className="w-4 h-4" aria-hidden /> Link</Button>
-                      <Button size="sm" variant="ghost" onClick={() => whatsapp(c)} disabled={!c.fornecedor.telefone} title={c.fornecedor.telefone ? "Mandar o link pelo WhatsApp" : "O fornecedor não tem telefone no cadastro"} data-whatsapp-cotacao><MessageCircle className="w-4 h-4" aria-hidden /> WhatsApp</Button>
-                      <Button size="sm" variant="ghost" onClick={() => setDigitando(c)} data-digitar-cotacao><PenLine className="w-4 h-4" aria-hidden /> Digitar</Button>
+                      <Button size="sm" variant="ghost" onClick={() => copiar(c)} title="Copiar o link da resposta" data-copiar-link-cotacao><Copy className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Link</span><span className="sr-only sm:hidden">Link</span></Button>
+                      <Button size="sm" variant="ghost" onClick={() => whatsapp(c)} disabled={!c.fornecedor.telefone} title={c.fornecedor.telefone ? "Mandar o link pelo WhatsApp" : "O fornecedor não tem telefone no cadastro"} data-whatsapp-cotacao><MessageCircle className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">WhatsApp</span><span className="sr-only sm:hidden">WhatsApp</span></Button>
+                      <Button size="sm" variant="ghost" onClick={() => setDigitando(c)} data-digitar-cotacao><PenLine className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Digitar</span><span className="sr-only sm:hidden">Digitar</span></Button>
                     </>}
                     {c.situacao === "RESPONDIDA" && <Button size="sm" onClick={() => escolher(c)} loading={ocupado === `escolher-${c.id}`} data-escolher-cotacao><CheckCircle2 className="w-4 h-4" aria-hidden /> Escolher</Button>}
                     {c.situacao !== "ESCOLHIDA" && <Button size="sm" variant="ghost" onClick={() => descartar(c)} loading={ocupado === `descartar-${c.id}`} title="Tirar da comparação" data-descartar-cotacao><Ban className="w-4 h-4" aria-hidden /><span className="sr-only">Descartar</span></Button>}
@@ -180,8 +180,8 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
               <table className="w-full text-sm">
                 <thead className="bg-surface-alt border-b border-surface-border">
                   <tr>
-                    <th className="text-left px-3 py-2 font-semibold text-ink-muted text-xs uppercase min-w-[180px]">Item</th>
-                    {comparaveis.map((c) => <th key={c.id} className="text-right px-3 py-2 font-semibold text-ink text-xs min-w-[120px]">{c.fornecedor.nome}</th>)}
+                    <th className="text-left px-3 py-2 font-semibold text-ink-muted text-xs uppercase min-w-[140px] sm:min-w-[180px]">Item</th>
+                    {comparaveis.map((c) => <th key={c.id} className="text-right px-3 py-2 font-semibold text-ink text-xs min-w-[110px]">{c.fornecedor.nome}</th>)}
                   </tr>
                 </thead>
                 <tbody>
@@ -223,7 +223,7 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
             <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar fornecedor" className="pl-9" aria-label="Pesquisar fornecedor" data-busca-fornecedor-cotacao />
           </div>
           <ul className="max-h-72 overflow-y-auto divide-y divide-surface-border border border-surface-border rounded-lg" data-opcoes-fornecedor-cotacao>
-            {opcoes.length === 0 && <li className="px-3 py-3 text-sm text-ink-subtle">{fornecedores.length ? "Nenhum fornecedor encontrado." : "Nenhum fornecedor ativo cadastrado."}</li>}
+            {opcoes.length === 0 && <li className="px-3 py-3 text-sm text-ink-subtle">{!fornecedores.length ? "Nenhum fornecedor ativo cadastrado." : busca.trim() ? "Nenhum fornecedor encontrado." : "Todos os fornecedores ativos já têm cotação neste pedido."}</li>}
             {opcoes.map((f) => (
               <li key={f.id}>
                 <label className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-surface-alt">
