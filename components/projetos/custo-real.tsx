@@ -84,7 +84,9 @@ export function CustoRealCartao({ custo, className, projetoId, podeRecalcular = 
           <ul className="mt-1 space-y-0.5">
             {custo.contas.itens.map((c) => (
               <li key={c.id} className="flex justify-between gap-2">
-                <Link href={`/financeiro/contas-pagar/${c.id}`} className="text-acento hover:underline min-w-0 break-words">{c.numero} · {c.descricao}</Link>
+                {c.numero
+                  ? <Link href={`/financeiro/contas-pagar/${c.id}`} className="text-acento hover:underline min-w-0 break-words">{c.numero} · {c.descricao}</Link>
+                  : <span className="text-ink min-w-0 break-words">{c.descricao}</span>}
                 <span className="tabular-nums text-ink shrink-0">{reais(c.valor)}</span>
               </li>
             ))}

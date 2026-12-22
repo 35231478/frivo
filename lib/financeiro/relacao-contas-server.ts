@@ -33,6 +33,8 @@ import {
   contasDeVeiculo, origemDaContaPagar, origemDaContaReceber, SELECT_ORIGEM_PAGAR, SELECT_ORIGEM_RECEBER,
 } from "@/lib/financeiro/extrato-lancamento-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
+import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
+import { juntarFolhaDaRelacao } from "@/lib/financeiro/sigilo-folha";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nomeFantasia ?? c.nome;
@@ -135,7 +137,7 @@ const BASE_PAGAR = (empresaId: string) => ({ empresaId, status: { not: "CANCELAD
  * cliente/fornecedor, o período da tela: as mesmas contas e os mesmos valores nas duas.
  */
 export async function parcelasPorData(
-  empresaId: string, o: { dias: { de: string | null; ate: string | null } | null; filtro: "vencimento" | "competencia"; lados: Lado[] },
+  empresaId: string, o: { dias: { de: string | null; ate: string | null } | null; filtro: "vencimento" | "competencia"; lados: Lado[]; semFolha?: boolean },
 ): Promise<ParcelaRelacao[]> {
   const lados = new Set<Lado>(o.lados);
   const faixa = o.dias ? periodoDiaCivil(o.dias.de, o.dias.ate) : null;
@@ -152,18 +154,18 @@ export async function parcelasPorData(
     return d ? chaveDiaCivil(d) : "";
   };
   const cx = await contexto(empresaId, pagar);
-  return [
+  return juntarFolhaDaRelacao([
     ...(receber as ContaReceberRel[]).map((c) => ({ ...daReceber(c, cx), data: dataDe(c) })),
     ...(pagar as ContaPagarRel[]).map((c) => ({ ...daPagar(c, cx), data: dataDe(c) })),
-  ];
+  ], await folhaOculta(empresaId, o.semFolha));
 }
 
 /** As parcelas do mês, já com a data do relatório */
-export async function parcelasDaRelacao(empresaId: string, p: ParamsRelacao, agora = new Date()): Promise<ParcelaRelacao[]> {
+export async function parcelasDaRelacao(empresaId: string, p: ParamsRelacao, agora = new Date(), semFolha = false): Promise<ParcelaRelacao[]> {
   const { de, ate } = diasDoMes(p.mes);
   const lados = new Set<Lado>(p.lados);
 
-  if (p.filtro !== "baixa") return parcelasPorData(empresaId, { dias: { de, ate }, filtro: p.filtro, lados: p.lados });
+  if (p.filtro !== "baixa") return parcelasPorData(empresaId, { dias: { de, ate }, filtro: p.filtro, lados: p.lados, semFolha });
 
   // Baixa: as baixas do mês, as mesmas do fluxo de caixa
   const periodo = lerPeriodo({ de, ate }, agora);
@@ -204,7 +206,7 @@ export async function parcelasDaRelacao(empresaId: string, p: ParamsRelacao, ago
       aberto: ehUltima ? conta.aberto : 0, perda: ehUltima ? conta.perda : 0,
     });
   }
-  return out;
+  return juntarFolhaDaRelacao(out, await folhaOculta(empresaId, semFolha));
 }
 
 /** Os lados que a pessoa vê: o receber com a permissão do Contas a receber, o pagar com a do Contas a pagar */
@@ -227,10 +229,10 @@ export function ladosDoPedido(pedido: string | undefined, permitidos: Lado[]): L
  * `niveis`, a lista da engrenagem de cada nível: os valores depois dos chips, antes da engrenagem.
  */
 export async function relacaoContasDaEmpresa(
-  empresaId: string, p: ParamsRelacao, agora = new Date(),
+  empresaId: string, p: ParamsRelacao, agora = new Date(), semFolha = false,
 ): Promise<Relacao & { opcoes: OpcoesChips; niveis: OpcaoChip[][] }> {
   const [parcelas, categorias, centros] = await Promise.all([
-    parcelasDaRelacao(empresaId, p, agora),
+    parcelasDaRelacao(empresaId, p, agora, semFolha),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
   ]);
