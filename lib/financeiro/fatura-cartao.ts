@@ -12,9 +12,10 @@
  *  - Os lançamentos são os movimentos do cartão (lib/financeiro/movimentos): o que saiu do cartão (despesa paga no
  *    cartão, transferência que saiu dele) soma; o que entrou nele e não é pagamento de fatura (estorno, crédito)
  *    desconta.
- *  - O pagamento da fatura é a transferência que ENTRA no cartão. Ela vai para a fatura que fechou por último até o
- *    dia dela (a que estava para pagar). C7: a transferência gravada pelo "Pagar fatura" traz a fatura escolhida
- *    (`faturaMes`), e vale essa (pagar antes do fechamento, ou pagar uma fatura atrasada depois de outra fechar).
+ *  - O pagamento da fatura é a transferência que ENTRA no cartão. C7: a transferência gravada pelo "Pagar fatura" traz
+ *    a fatura escolhida (`faturaMes`), e vale essa. A transferência comum, sem a fatura, paga as faturas FECHADAS até o
+ *    dia dela que ainda devem, da mais antiga para a mais nova (pagar com atraso quita a atrasada, não a que acabou de
+ *    fechar); o que sobra, ou tudo, quando nenhuma fechada deve, vai para a fatura aberta no dia (pagar adiantado).
  *  - A situação: Aberta (antes do fechamento), Fechada (a pagar, até o vencimento), Vencida, Paga em parte, Paga.
  */
 
@@ -76,7 +77,7 @@ export function faturaDoDia(dia: string, d: { diaFechamento: number; diaVencimen
   return d.diaVencimento > d.diaFechamento ? mesFechamento : somarMeses(mesFechamento, 1);
 }
 
-/** A fatura que um pagamento do dia paga: a que fechou por último até ele (a que estava para pagar) */
+/** A última fatura que fechou até o dia (a que estava para pagar quando tudo antes dela já foi pago) */
 export const faturaPagaNoDia = (dia: string, d: { diaFechamento: number; diaVencimento: number }) => somarMeses(faturaDoDia(dia, d), -1);
 
 /** Um movimento do cartão (o Movimento de lib/financeiro/movimentos, só o que a fatura usa) */
@@ -98,8 +99,11 @@ export interface MovimentoCartao {
 
 /** Um lançamento da fatura: o valor com sinal (+ soma na fatura; − desconta) */
 export interface LancamentoFatura extends MovimentoCartao { sinal: 1 | -1 }
-/** Um pagamento da fatura (a transferência que entrou no cartão) */
-export interface PagamentoFatura { id: string; dia: string; valor: number; descricao: string; nome: string }
+/**
+ * Um pagamento da fatura (a transferência que entrou no cartão). `valor` é o que vai para esta fatura; quando a
+ * transferência sem fatura escolhida se divide entre faturas, `valorTransferencia` é o valor inteiro dela
+ */
+export interface PagamentoFatura { id: string; dia: string; valor: number; descricao: string; nome: string; valorTransferencia?: number }
 
 /** É pagamento de fatura: transferência que entrou no cartão */
 export const ehPagamentoDeFatura = (m: Pick<MovimentoCartao, "origem" | "tipo">) => m.origem === "TRANSFERENCIA" && m.tipo === "ENTRADA";
@@ -133,6 +137,46 @@ export interface Fatura extends CicloFatura {
 }
 
 /**
+ * A transferência que entrou no cartão sem a fatura escolhida, em ordem de data: paga as faturas já fechadas no dia dela
+ * que ainda devem (total − pago), da mais antiga para a mais nova; o que sobra, ou tudo, vai para a fatura aberta no dia.
+ */
+function distribuirPagamentosSemFatura(
+  semFatura: readonly MovimentoCartao[], d: { diaFechamento: number; diaVencimento: number },
+  lanc: ReadonlyMap<string, readonly LancamentoFatura[]>, pags: ReadonlyMap<string, readonly PagamentoFatura[]>,
+  pagar: (mes: string, p: PagamentoFatura) => void,
+) {
+  if (!semFatura.length) return;
+  const devido = new Map<string, number>();
+  for (const [mes, ls] of lanc) devido.set(mes, ls.reduce((s, l) => s + l.sinal * cent(l.valor), 0));
+  for (const [mes, ps] of pags) devido.set(mes, (devido.get(mes) ?? 0) - ps.reduce((s, p) => s + cent(p.valor), 0));
+  const ordem = [...semFatura].sort((a, b) => a.dia.localeCompare(b.dia) || a.id.localeCompare(b.id));
+  for (const m of ordem) {
+    const inteiro = cent(m.valor);
+    const base = { id: m.id, dia: m.dia, descricao: m.descricao, nome: m.nome };
+    const partes: [string, number][] = [];
+    let resto = inteiro;
+    const fechadas = [...devido.keys()].filter((mes) => cicloDaFatura(mes, d).fechamento <= m.dia).sort();
+    for (const mes of fechadas) {
+      const falta = devido.get(mes)!;
+      if (resto <= 0) break;
+      if (falta <= 0) continue;
+      const parte = Math.min(falta, resto);
+      partes.push([mes, parte]);
+      devido.set(mes, falta - parte);
+      resto -= parte;
+    }
+    if (resto > 0) {
+      const aberta = faturaDoDia(m.dia, d);
+      partes.push([aberta, resto]);
+      devido.set(aberta, (devido.get(aberta) ?? 0) - resto);
+    }
+    for (const [mes, parte] of partes) {
+      pagar(mes, { ...base, valor: reais(parte), ...(partes.length > 1 ? { valorTransferencia: reais(inteiro) } : {}) });
+    }
+  }
+}
+
+/**
  * As faturas do cartão, da mais nova para a mais antiga: da primeira com movimento até a aberta de hoje (ou a do
  * último lançamento, se ele é depois de hoje). `limite` corta as mais antigas.
  */
@@ -140,17 +184,20 @@ export function faturasDoCartao(movimentos: readonly MovimentoCartao[], d: { dia
   const lanc = new Map<string, LancamentoFatura[]>();
   const pags = new Map<string, PagamentoFatura[]>();
   const meses = new Set<string>([faturaDoDia(hoje, d)]);
+  const pagar = (mes: string, p: PagamentoFatura) => { meses.add(mes); pags.set(mes, [...(pags.get(mes) ?? []), p]); };
+  const semFatura: MovimentoCartao[] = [];
   for (const m of movimentos) {
     if (ehPagamentoDeFatura(m)) {
-      const mes = m.faturaMes && MES.test(m.faturaMes) ? m.faturaMes : faturaPagaNoDia(m.dia, d);
-      meses.add(mes);
-      pags.set(mes, [...(pags.get(mes) ?? []), { id: m.id, dia: m.dia, valor: m.valor, descricao: m.descricao, nome: m.nome }]);
+      // A fatura escolhida no "Pagar fatura" vale; a transferência comum é distribuída depois, já com os totais
+      if (m.faturaMes && MES.test(m.faturaMes)) pagar(m.faturaMes, { id: m.id, dia: m.dia, valor: m.valor, descricao: m.descricao, nome: m.nome });
+      else semFatura.push(m);
     } else {
       const mes = faturaDoDia(m.dia, d);
       meses.add(mes);
       lanc.set(mes, [...(lanc.get(mes) ?? []), { ...m, sinal: m.tipo === "SAIDA" ? 1 : -1 }]);
     }
   }
+  distribuirPagamentosSemFatura(semFatura, d, lanc, pags, pagar);
   const ordenados = [...meses].sort();
   // Do primeiro mês ao último, sem buracos (a fatura sem lançamento também aparece)
   const todos: string[] = [];
@@ -175,7 +222,7 @@ export const MSG_FATURA = {
   naoECartao: "Esta conta não é um cartão de crédito.",
   vazia: "Nenhum lançamento nesta fatura.",
   ciclo: "Entram os lançamentos do fechamento anterior até a véspera do fechamento. O dia do fechamento já é da próxima fatura.",
-  pagamento: "O pagamento é a transferência da conta corrente para o cartão. O \"Pagar fatura\" grava a fatura escolhida; a transferência lançada por fora vai para a fatura que fechou por último até o dia dela.",
+  pagamento: "O pagamento é a transferência da conta corrente para o cartão. O \"Pagar fatura\" grava a fatura escolhida; a transferência lançada por fora paga as faturas fechadas que ainda devem, da mais antiga para a mais nova.",
 } as const;
 
 /* ------------------------------------------------------------------------------------------------------------------

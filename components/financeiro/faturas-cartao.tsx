@@ -155,6 +155,9 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
                 <span className="min-w-0">
                   <span className="block text-ink">{p.descricao}</span>
                   <span className="block text-xs text-ink-muted">{dia(p.dia)} · de {p.nome}</span>
+                  {p.valorTransferencia != null && (
+                    <span className="block text-xs text-ink-muted" data-pagamento-dividido>Parte da transferência de {formatarMoeda(p.valorTransferencia)}, dividida com outra fatura</span>
+                  )}
                 </span>
                 <span className="tabular-nums whitespace-nowrap text-ok-texto">{formatarMoeda(p.valor)}</span>
               </li>
