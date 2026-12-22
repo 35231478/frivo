@@ -8,6 +8,8 @@
  *  - o lance abaixo do piso avisa antes de registrar; a planilha mostra o piso e o aviso de referência;
  *  - erro da API aparece com a mensagem dela, sem falar de IA.
  */
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -158,6 +160,22 @@ describe("Licitações: a ficha na tela", () => {
     await digitar($('[data-campo-bdi="lucro"]'), "0");
     expect(txt($("[data-bdi-calculado]"))).not.toBe("26,24%");
     expect($("[data-imprimir-proposta]")?.getAttribute("href")).toBe("/licitacoes/l1/proposta");
+  });
+
+  it("Disputa e proposta no celular: o nome do lance tem espaço próprio e a coluna Total não sai da folha", () => {
+    // A largura não existe no DOM de teste: a guarda é na fonte (conferido em 390 px)
+    const ler = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
+    const disputa = ler("components/licitacoes/ficha/aba-disputa.tsx");
+    expect(disputa).toMatch(/className="flex flex-wrap [^"]*sm:flex-nowrap" data-lance=/);
+    expect(disputa).toMatch(/basis-\[calc\(100%-9rem\)\] truncate/);
+    const proposta = ler("app/(impressao)/licitacoes/[id]/proposta/page.tsx");
+    expect(proposta).toContain('const SO_LARGO = "hidden sm:table-cell print:table-cell";');
+    // Item, Un., Qtd. e Preço unitário: no cabeçalho e na linha
+    expect(proposta.match(/\$\{SO_LARGO\}/g)).toHaveLength(8);
+    expect(proposta).toMatch(/sm:hidden print:hidden" data-proposta-item-celular/);
+    // Na folha: o valor global sai uma vez só, e o rodapé não cria uma última folha vazia
+    expect(proposta).toContain('<tfoot className="table-row-group">');
+    expect(proposta).toContain("<RodapeDocumento empresa={empresa} />");
   });
 
   it("Disputa: lance abaixo do piso avisa antes de registrar", async () => {

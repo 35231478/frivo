@@ -85,11 +85,12 @@ export function AbaDisputa({ f, podeEditar, acao, recarregar }: PropsAba) {
           : (
             <ul className="divide-y divide-surface-border" data-lista-lances>
               {f.lances.map((x) => (
-                <li key={x.id} className="flex items-center gap-2 py-2 text-sm" data-lance={x.id}>
-                  <span className="w-28 shrink-0 text-xs text-ink-muted">{formatarDataHora(x.quando)}</span>
-                  <span className="min-w-0 flex-1 truncate">{x.nosso ? "Nosso" : x.licitante || "Concorrente"}{x.observacao ? ` · ${x.observacao}` : ""}</span>
+                <li key={x.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm sm:flex-nowrap" data-lance={x.id}>
+                  {/* No celular, quem deu o lance e a data ficam numa linha e o valor na de baixo: numa linha só o nome sumia */}
+                  <span className="shrink-0 text-xs text-ink-muted whitespace-nowrap sm:w-32">{formatarDataHora(x.quando)}</span>
+                  <span className="min-w-0 basis-[calc(100%-9rem)] truncate sm:flex-1 sm:basis-0">{x.nosso ? "Nosso" : x.licitante || "Concorrente"}{x.observacao ? ` · ${x.observacao}` : ""}</span>
                   {x.abaixoDoPiso && <StatusPill tom="atrasado" tamanho="sm" data-lance-abaixo>Abaixo do piso</StatusPill>}
-                  <span className="font-medium whitespace-nowrap">{formatarMoeda(x.valor)}</span>
+                  <span className="ml-auto font-medium whitespace-nowrap">{formatarMoeda(x.valor)}</span>
                   {podeEditar && !encerrada && (
                     <button type="button" className="rounded p-1 text-ink-muted hover:text-atrasado-texto" aria-label="Excluir lance" onClick={() => void excluir(x.id)}><Trash2 className="w-4 h-4" aria-hidden /></button>
                   )}
