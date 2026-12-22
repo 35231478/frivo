@@ -105,6 +105,9 @@ const ROTULOS_ROTA: Record<string, string> = {
   "contas-receber": "Contas a receber",
   "fluxo-caixa": "Fluxo de caixa",
   extrato: "Extrato",
+  "notas-fiscais": "Notas fiscais",
+  "notas-recebidas": "Notas recebidas",
+  competencia: "Visão de competência",
   fornecedores: "Fornecedores",
   "centros-custo": "Centros de custo",
   categorias: "Categorias financeiras",
@@ -154,10 +157,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   portal: "Portal",
   "sem-permissao": "Sem permissão",
   pendencias: "Pendências",
-  // Auditoria CA (22/12): os segmentos que ainda viravam texto cru ("Competencia", "Notas-fiscais")
-  competencia: "Competência",
-  "notas-fiscais": "Notas fiscais",
-  "notas-recebidas": "Notas recebidas",
+  // Auditoria CA (22/12): as pastas que ainda viravam texto cru da URL (o teste auditoria-ca-trilha passa por todas)
   "nfe-produto": "NF-e de produto",
   "dados-fiscais": "Dados fiscais",
   numeracao: "Numeração",
