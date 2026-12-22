@@ -56,15 +56,16 @@ export async function perfilDoContador(empresaId: string, db: Db, o: { criar: bo
   const existente = await db.perfilAcesso.findFirst({
     where: { empresaId, tipo: "CONTADOR", ativo: true },
     orderBy: { criadoEm: "asc" },
-    select: { id: true, nome: true, permissoes: true },
+    select: { id: true, nome: true, permissoes: true, exigirDoisFatores: true },
   });
   if (existente || !o.criar) return existente;
   return db.perfilAcesso.create({
     data: {
       empresaId, nome: PERFIL_CONTADOR_PADRAO.nome, descricao: PERFIL_CONTADOR_PADRAO.descricao, tipo: "CONTADOR",
       cor: CORES_PERFIL.CONTADOR, padraoSistema: false, ativo: true, permissoes: PRESETS.CONTADOR as unknown as Prisma.InputJsonValue,
+      exigirDoisFatores: PERFIL_CONTADOR_PADRAO.exigirDoisFatores,
     },
-    select: { id: true, nome: true, permissoes: true },
+    select: { id: true, nome: true, permissoes: true, exigirDoisFatores: true },
   });
 }
 
@@ -134,7 +135,7 @@ export async function convidarContador(p: {
   // Quem convida precisa ter os acessos do perfil que está dando (a mesma trava de Configurações › Usuários)
   const perfilAtual = await perfilDoContador(ator.empresaId, prisma, { criar: false });
   if (p.excede(ator, perfilAtual?.permissoes ?? PRESETS.CONTADOR))
-    return { ok: false, status: 403, erro: "O perfil Contador tem acessos além dos do usuário atual; só um administrador pode convidar o contador." };
+    return { ok: false, status: 403, erro: MSG_CONTADOR_ALEM_DO_ATOR };
 
   // O revogado desta empresa: volta pela vaga (e pelo convite, se nunca criou a senha)
   if (outro) {
@@ -148,20 +149,29 @@ export async function convidarContador(p: {
     if (!reativou) return { ok: false, status: 409, erro: MSG_LIMITE_CONTADORES };
     if (!podeReceberLink(outro, convites)) return { ok: true, contador: (await contadorDaTela(ator.empresaId, outro.id))!, reativado: true };
     const r = await criarConvite({ usuario: outro, enviadoPorId: ator.id, baseUrl: p.baseUrl, porEmail: true });
-    if (!r.ok) return r;
+    // O login já voltou (e já ocupa a vaga): o convite que falhou (limite de envios) se reenvia pela lista, como no
+    // contador novo. Antes a tela dizia "erro" com o contador já reativado.
+    if (!r.ok) return { ok: true, contador: (await contadorDaTela(ator.empresaId, outro.id))!, reativado: true };
     const { ok: _ok, ...convite } = r;
     return { ok: true, contador: (await contadorDaTela(ator.empresaId, outro.id))!, reativado: true, ...convite };
   }
 
-  const criado = await prisma.$transaction(async (tx) => {
-    await travarVagasDeContador(tx, ator.empresaId);
-    if (!(await haVagaDeContador(ator.empresaId, tx))) return null;
-    const perfil = await perfilDoContador(ator.empresaId, tx, { criar: true });
-    return tx.usuario.create({
-      data: { empresaId: ator.empresaId, nome, email, perfilAcessoId: perfil!.id, role: "OPERADOR", ativo: true, senha: await senhaInicialAleatoria() },
-      select: { id: true, nome: true, email: true, empresaId: true },
+  let criado;
+  try {
+    criado = await prisma.$transaction(async (tx) => {
+      await travarVagasDeContador(tx, ator.empresaId);
+      if (!(await haVagaDeContador(ator.empresaId, tx))) return null;
+      const perfil = await perfilDoContador(ator.empresaId, tx, { criar: true });
+      return tx.usuario.create({
+        data: { empresaId: ator.empresaId, nome, email, perfilAcessoId: perfil!.id, role: "OPERADOR", ativo: true, senha: await senhaInicialAleatoria() },
+        select: { id: true, nome: true, email: true, empresaId: true },
+      });
     });
-  });
+  } catch (e) {
+    // Dois convites do mesmo e-mail ao mesmo tempo (duplo clique): o segundo bate no e-mail único da empresa. Era 500
+    if ((e as { code?: string })?.code === "P2002") return { ok: false, status: 409, erro: MSG_JA_E_CONTADOR, campo: "email" };
+    throw e;
+  }
   if (!criado) return { ok: false, status: 409, erro: MSG_LIMITE_CONTADORES };
   const r = await criarConvite({ usuario: criado, enviadoPorId: ator.id, baseUrl: p.baseUrl, porEmail: true });
   const contador = (await contadorDaTela(ator.empresaId, criado.id))!;
@@ -174,11 +184,19 @@ async function loginDoContador(empresaId: string, id: string) {
   return prisma.usuario.findFirst({ where: { id, ...ondeContador(empresaId) }, select: SELECT_LOGIN_CONVITE });
 }
 
-/** Reenviar o convite (encerra o anterior): só para quem ainda não criou a senha */
-export async function reenviarConviteContador(p: { ator: Ator; id: string; baseUrl: string; porEmail: boolean }) {
+export const MSG_CONTADOR_ALEM_DO_ATOR =
+  "O perfil Contador tem acessos além dos do usuário atual; só um administrador pode convidar o contador.";
+
+/**
+ * Reenviar o convite (encerra o anterior): só para quem ainda não criou a senha. A mesma trava do convidar: o convite
+ * novo (e o link, no canal "link") dá a senha do contador, então quem não tem os acessos do perfil Contador não reenvia.
+ */
+export async function reenviarConviteContador(p: { ator: Ator; id: string; baseUrl: string; porEmail: boolean; excede: ExcedeFn }) {
   const login = await loginDoContador(p.ator.empresaId, p.id);
   if (!login) return { ok: false as const, status: 404, erro: MSG_NAO_E_CONTADOR };
   if (!login.ativo) return { ok: false as const, status: 409, erro: "Este contador foi revogado. Para dar acesso de novo, convide pelo e-mail dele." };
+  const perfil = await perfilDoContador(p.ator.empresaId, prisma, { criar: false });
+  if (p.excede(p.ator, perfil?.permissoes ?? PRESETS.CONTADOR)) return { ok: false as const, status: 403, erro: MSG_CONTADOR_ALEM_DO_ATOR };
   const r = await convidarLogin(login, { enviadoPorId: p.ator.id, baseUrl: p.baseUrl, porEmail: p.porEmail });
   if (!r.ok) return r;
   const { ok: _ok, ...convite } = r;

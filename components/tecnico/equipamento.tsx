@@ -18,6 +18,7 @@ import { ToqueNaCamada, useFecharComRascunho } from "@/components/tecnico/fechar
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { Dica } from "@/components/ui/dica";
 import { CampoFormulario } from "@/components/os/execucao-equipamento";
+import { camposVisiveis } from "@/lib/formularios/perguntas";
 import { BotaoFoto, ObservacaoVoz, type MarcaFoto } from "@/components/tecnico/captura";
 import { FotosDoEquipamento, MiniaturaFotoEquip } from "@/components/tecnico/fotos-equipamento";
 import { SituacaoDoEquipamento, useGravarSituacao, type CaixaProblema } from "@/components/tecnico/situacao-equipamento";
@@ -680,7 +681,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         {e.formulario && (
           <Secao titulo={`Formulário: ${e.formulario.nome}${e.formulario.obrigatorioConcluir ? " (obrigatório)" : ""}`}>
             <div className="space-y-3" data-form-equipamento>
-              {e.formulario.campos.map((c) => (
+              {camposVisiveis(e.formulario.campos, e.formulario.respostas).map((c) => (
                 <CampoFormulario key={c.id} campo={c} valor={e.formulario!.respostas[c.id]} somenteLeitura={so}
                   onSalvar={(v) => registrar([op({ tipo: "formulario", dados: { formularioId: e.formulario!.id, campoId: c.id, ...v } })])} />
               ))}

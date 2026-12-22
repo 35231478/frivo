@@ -53,6 +53,9 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
     setErros(e);
     return Object.keys(e).length || !r.success ? null : r.data;
   }
+  // C-5: o erro de qualquer campo aparece embaixo dele; antes só os limites mostravam e o resto dava
+  // "Confira os campos marcados." sem nada marcado
+  const erroDe = (chave: string) => erros[chave] ? <span className="block text-xs text-atrasado-texto" data-erro-campo={chave}>{erros[chave]}</span> : null;
 
   async function salvar() {
     const dados = montar();
@@ -94,7 +97,8 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
             </label>
             <label className="space-y-1 w-24"><span className="text-sm font-medium text-ink">Dia</span>
               <Input type="number" min={1} max={cfg.salario.tipo === "DIA_UTIL" ? MAX_DIA_UTIL : MAX_DIA_FIXO} value={cfg.salario.dia} disabled={desab}
-                onChange={(e) => mudar({ salario: { ...cfg.salario, dia: Number(e.target.value) } })} aria-label="Dia do salário" />
+                onChange={(e) => mudar({ salario: { ...cfg.salario, dia: Number(e.target.value) } })} aria-label="Dia do salário" aria-invalid={!!erros["salario.dia"]} />
+              {erroDe("salario.dia")}
             </label>
           </div>
         )}
@@ -108,16 +112,19 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
         {cfg.quando === "A_CADA_N_DIAS" && (
           <div className="flex flex-wrap items-end gap-3">
             <label className="space-y-1 w-28"><span className="text-sm font-medium text-ink">A cada (dias)</span>
-              <Input type="number" min={1} value={cfg.nDias} disabled={desab} onChange={(e) => mudar({ nDias: Number(e.target.value) })} aria-label="A cada quantos dias" />
+              <Input type="number" min={1} value={cfg.nDias} disabled={desab} onChange={(e) => mudar({ nDias: Number(e.target.value) })} aria-label="A cada quantos dias" aria-invalid={!!erros.nDias} />
+              {erroDe("nDias")}
             </label>
             <label className="space-y-1"><span className="text-sm font-medium text-ink">A partir de</span>
               <InputData value={cfg.base} onChange={(v) => mudar({ base: v })} disabled={desab} aria-label="Data-base" />
+              {erroDe("base")}
             </label>
           </div>
         )}
         {cfg.quando !== "NA_APROVACAO" && (
           <label className="space-y-1 block w-56"><span className="text-sm font-medium text-ink">Fechamento antes da data (dias)</span>
-            <Input type="number" min={0} value={cfg.antecedenciaDias} disabled={desab} onChange={(e) => mudar({ antecedenciaDias: Number(e.target.value) })} aria-label="Dias de antecedência" />
+            <Input type="number" min={0} value={cfg.antecedenciaDias} disabled={desab} onChange={(e) => mudar({ antecedenciaDias: Number(e.target.value) })} aria-label="Dias de antecedência" aria-invalid={!!erros.antecedenciaDias} />
+            {erroDe("antecedenciaDias")}
             <span className="text-xs text-ink-muted">O aprovado a menos de {cfg.antecedenciaDias} {cfg.antecedenciaDias === 1 ? "dia" : "dias"} da data vai para a data seguinte.</span>
           </label>
         )}
@@ -148,7 +155,8 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar }: 
         <ToggleSwitch checked={cfg.exigeOs} onChange={(v) => mudar({ exigeOs: v })} disabled={desab} label="Exigir a OS" description="Sem OS, o app não deixa lançar." />
         <ToggleSwitch checked={cfg.exigeFoto} onChange={(v) => mudar({ exigeFoto: v })} disabled={desab} label="Exigir a foto do cupom" description="Desligado, a foto fica opcional (e a sem foto ganha o sinal de atenção)." />
         <label className="space-y-1 block w-64"><span className="text-sm font-medium text-ink">Avisar lançada depois de (dias)</span>
-          <Input type="number" min={1} value={cfg.diasAtrasoSinal} disabled={desab} onChange={(e) => mudar({ diasAtrasoSinal: Number(e.target.value) })} aria-label="Dias para o sinal de lançada depois" />
+          <Input type="number" min={1} value={cfg.diasAtrasoSinal} disabled={desab} onChange={(e) => mudar({ diasAtrasoSinal: Number(e.target.value) })} aria-label="Dias para o sinal de lançada depois" aria-invalid={!!erros.diasAtrasoSinal} />
+          {erroDe("diasAtrasoSinal")}
         </label>
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-limites>

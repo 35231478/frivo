@@ -12,8 +12,12 @@ import { senhaInicialAleatoria } from "@/lib/usuarios/convite";
 import { criarConvite, estadoDoConvite } from "@/lib/acesso/convite-acesso";
 import { situacaoDoAcesso } from "@/lib/acesso/convite-estado";
 import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-unico";
-import { MSG_LIMITE_CONTADORES } from "@/lib/contador/acessos";
-import { haVagaDeContador } from "@/lib/contador/acessos-server";
+import { LIMITE_CONTADORES, MSG_LIMITE_CONTADORES } from "@/lib/contador/acessos";
+import { contadoresComVaga, haVagaDeContador, travarVagasDeContador } from "@/lib/contador/acessos-server";
+
+/** Trocar o tipo do perfil para Contador quando os usuários dele passariam do limite */
+export const msgPerfilPassaDoLimite = (usam: number) =>
+  `${usam === 1 ? "1 usuário ativo usa" : `${usam} usuários ativos usam`} este perfil. Como Contador, a empresa passaria do limite de ${LIMITE_CONTADORES} contadores com acesso. Troque o perfil desses usuários antes.`;
 import { CADASTROS, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { normalizarCodigoServico } from "@/lib/cadastros/codigos";
 import { colisaoDeCodigo, criarProdutoComCodigo, criarServicoComCodigo, servicoComCodigo } from "@/lib/cadastros/codigos-server";
@@ -93,8 +97,19 @@ const perfis: RegrasCadastro = {
       if (excede(ator, existente.permissoes)) return falha(403, "Este perfil tem acessos além dos do usuário atual; só um administrador pode alterá-lo.");
       if (dados.permissoes !== undefined && excede(ator, dados.permissoes)) return falha(403, "Não é possível conceder acessos além dos do próprio usuário.");
     }
-    const item = await prisma.perfilAcesso.update({ where: { id: existente.id }, data: semModuloFantasma(dados) as any });
-    return { ok: true, item };
+    // Acesso e contador: virar Contador transforma em contador quem já usa o perfil. O limite (2 com acesso) vale
+    // também por aqui, com a mesma trava do convite (dois pedidos ao mesmo tempo não passam juntos do limite)
+    const viraContador = dados.tipo === "CONTADOR" && existente.tipo !== "CONTADOR";
+    const r = await prisma.$transaction(async (tx) => {
+      if (viraContador) {
+        await travarVagasDeContador(tx, ator.empresaId);
+        const usam = await tx.usuario.count({ where: { empresaId: ator.empresaId, perfilAcessoId: String(existente.id), ativo: true } });
+        if (usam && (await contadoresComVaga(ator.empresaId, tx)) + usam > LIMITE_CONTADORES) return { usam };
+      }
+      return { item: await tx.perfilAcesso.update({ where: { id: existente.id }, data: semModuloFantasma(dados) as any }) };
+    });
+    if (!r.item) return falha(409, msgPerfilPassaDoLimite(r.usam ?? 0), "tipo");
+    return { ok: true, item: r.item };
   },
   async bloqueioAtivo(p, ativo, ator) {
     if (!ativo && p.padraoSistema) return "É um perfil padrão do sistema: não pode ser inativado.";

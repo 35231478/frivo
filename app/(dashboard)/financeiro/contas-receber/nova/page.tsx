@@ -38,7 +38,7 @@ export default async function NovaCobrancaPage({ searchParams }: { searchParams:
   const regra = lerRegra(cfg?.regraRetencao);
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div>
       <PageHeader title="Nova receita" dica={AJUDA} backHref="/financeiro/contas-receber" />
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><FormLancamento tipo="receita" contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} copia={copia ?? undefined}
         retencao={{ aliquotaIss: cfg?.issAliquota == null ? null : Number(cfg.issAliquota), regra: regra.ativa ? regra : null }} /></ProtegerSaida>

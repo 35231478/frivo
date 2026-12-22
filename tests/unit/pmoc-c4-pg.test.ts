@@ -157,7 +157,7 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
     const { tokenPublico } = await prisma.pmoc.findUnique({ where: { id }, select: { tokenPublico: true } });
     expect(r.json).toMatchObject({ canal: "WHATSAPP", publicUrl: `https://app.exemplo.com/relatorio/pmoc/${tokenPublico}/2027-02`, para: "(62) 97777-1234" });
     expect(new URL(r.json.whatsappUrl).searchParams.get("text")).toBe(
-      `Prezado(a) Marta,\n\nSegue o relatório de fevereiro de 2027 do PMOC 2027 — Clínica: as manutenções do mês, as ocorrências e as pendências.\n${r.json.publicUrl}\n\nAtenciosamente,\nVentura Climatização (fictícia)`,
+      `Olá, Marta.\n\nSegue o relatório de fevereiro de 2027 do PMOC 2027 — Clínica: as manutenções do mês, as ocorrências e as pendências.\n${r.json.publicUrl}\n\nAtenciosamente,\nVentura Climatização (fictícia)`,
     );
     expect(await historico(id)).toEqual([["Relatório de fevereiro de 2027 enviado por WhatsApp", "Marta Lima · (62) 97777-1234"]]);
     // o documento continua indo do mesmo jeito (sem o mês)

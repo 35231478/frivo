@@ -36,6 +36,9 @@ export async function POST(req: NextRequest) {
   const { permissoes, role } = guard.session.user;
   const gravaOs = pode(permissoes as Permissoes, "ordens", "editar", role) || pode(permissoes as Permissoes, "ordens", "concluir", role);
   const operacoes = gravaOs ? parsed.data.operacoes : parsed.data.operacoes.filter(daPessoa);
+  // Nada da própria pessoa no envio: recusado por inteiro, como sempre foi. No celular a fila continua pendente e sobe
+  // quando a permissão voltar; a recusa operação por operação marcaria cada gravação de OS com erro
+  if (!operacoes.length) return NextResponse.json({ erro: MSG_SO_CONSULTA }, { status: 403 });
   const recusadas = gravaOs ? [] : parsed.data.operacoes.filter((o) => !daPessoa(o)).map((o) => ({ id: String(campo(o, "id") ?? ""), ok: false, status: 403, erro: MSG_SO_CONSULTA }));
   const resultados = [...recusadas, ...await processarLote(ator, operacoes, {
     agoraAparelho: parsed.data.agora, ip: ipDaRequisicao(req.headers), userAgent: req.headers.get("user-agent"),

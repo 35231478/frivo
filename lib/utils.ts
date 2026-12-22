@@ -83,10 +83,13 @@ export function corAvatar(nome: string | null | undefined): string {
   return CORES_AVATAR[Math.abs(hash) % CORES_AVATAR.length];
 }
 
+/** Sem telefone, o link abre o WhatsApp para a pessoa escolher o contato (wa.me/55, só o DDI, dava "número inválido") */
 export function whatsappLink(telefone: string | null | undefined, mensagem: string): string {
   const num = sanitizarNumero(telefone);
+  const texto = `text=${encodeURIComponent(mensagem)}`;
+  if (!num) return `https://wa.me/?${texto}`;
   const comDdi = num.length >= 12 ? num : `55${num}`;
-  return `https://wa.me/${comDdi}?text=${encodeURIComponent(mensagem)}`;
+  return `https://wa.me/${comDdi}?${texto}`;
 }
 
 export const LABELS_STATUS_OS: Record<string, string> = {

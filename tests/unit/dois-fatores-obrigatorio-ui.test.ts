@@ -63,6 +63,28 @@ describe("Perfis de acesso: exigir a verificação em duas etapas", () => {
     await clicar(botao("Salvar"));
     expect(salvo.corpo.exigirDoisFatores).toBe(false);
   });
+
+  it("perfil novo do tipo Contador nasce exigindo (decisão de 22/12; dá para desmarcar); o Contador que já existe abre como está", async () => {
+    const { EditorPerfil } = await import("@/components/cadastros/editores/editor-perfil");
+    await montar(createElement(EditorPerfil, { item: null, aberto: true, onFechar: () => {}, onSalvo: () => {} } as any));
+    expect(caixaExigir()!.checked).toBe(false);
+    const tipo = $<HTMLSelectElement>("select")!;
+    await act(async () => { tipo.value = "CONTADOR"; tipo.dispatchEvent(new Event("change", { bubbles: true })); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(caixaExigir()!.checked).toBe(true);
+    const nome = $<HTMLInputElement>("input:not([type=checkbox])")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(nome, "Contador externo");
+      nome.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await clicar(botao("Criar perfil"));
+    expect(salvo.corpo).toMatchObject({ tipo: "CONTADOR", exigirDoisFatores: true });
+
+    await act(async () => root?.unmount()); caixa?.remove();
+    const item = { id: "p9", nome: "Contador", tipo: "CONTADOR", cor: "#8B5CF6", descricao: "", permissoes: permissoesVazias(), exigirDoisFatores: false };
+    await montar(createElement(EditorPerfil, { item, aberto: true, onFechar: () => {}, onSalvo: () => {} } as any));
+    expect(caixaExigir()!.checked).toBe(false);
+  });
 });
 
 describe("Meu perfil › Segurança com o 2FA exigido", () => {

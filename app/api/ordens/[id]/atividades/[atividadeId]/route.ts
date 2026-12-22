@@ -275,7 +275,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const c = atividade._count;
   if (atividade.status === "CONCLUIDA" || c.respostas || c.respostasEquipamento || c.relatorios || c.checklistRespostas || c.fotosAtendimento || atividade.equipamentos.length) {
     return NextResponse.json({
-      erro: "Esta atividade já tem execução registrada (concluída, checklist, formulários/fotos, relatório ou equipamento atendido) e não pode ser excluída. Para tirá-la do fluxo, altere o status para Cancelada.",
+      erro: "Atividade com execução registrada (concluída, checklist, formulários, fotos, relatório ou equipamento atendido) não pode ser excluída. Para tirá-la do fluxo, mude o status para Cancelada.",
     }, { status: 409 });
   }
 

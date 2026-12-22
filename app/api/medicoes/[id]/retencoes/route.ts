@@ -3,7 +3,7 @@ import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { valorACobrarDaMedicao } from "@/lib/financeiro-server";
-import { baseRetencoes, calcularRetencoes, camposDaMedicao, motivoRetencaoInvalida, RETENCOES, type Retencoes } from "@/lib/financeiro/retencoes";
+import { baseRetencoes, bloqueioRetencoesPorNota, calcularRetencoes, camposDaMedicao, motivoRetencaoInvalida, RETENCOES, type Retencoes } from "@/lib/financeiro/retencoes";
 import { formatarMoeda } from "@/lib/utils";
 import { reajustarParcelas } from "@/lib/financeiro/parcelas-server";
 import { redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
@@ -41,12 +41,15 @@ export async function PUT(req: NextRequest, { params }: Params) {
     include: {
       contasReceber: { where: { status: { not: "CANCELADO" }, excluidaEm: null }, select: { id: true, numero: true, status: true, valor: true, boletoStatus: true } },
       itens: { select: { tipo: true, valorTotal: true } },
+      notasFiscais: { select: { status: true } },
     },
   });
   if (!medicao) return NextResponse.json({ erro: "Medição não encontrada" }, { status: 404 });
   if (medicao.status === "PAGO" || medicao.status === "CANCELADA") {
     return NextResponse.json({ erro: medicao.status === "PAGO" ? "Medição paga: as retenções não mudam mais." : "Medição cancelada." }, { status: 409 });
   }
+  const porNota = bloqueioRetencoesPorNota(medicao.notasFiscais);
+  if (porNota) return NextResponse.json({ erro: porNota }, { status: 409 });
   // Base = o valor da nota (os serviços); a conta continua sendo o líquido − retenções
   const base = baseRetencoes(medicao);
   const invalida = motivoRetencaoInvalida(base, novas);

@@ -122,6 +122,11 @@ export async function importarNota({ empresaId, usuarioId, xml }: { empresaId: s
       },
       select: { id: true, status: true, categoriaId: true, centroCustoId: true, formaPagamento: true },
     });
+    // Notas recebidas (PR4): a mesma NF-e que chegou da SEFAZ deixa de ser "A informar" (ligada a esta compra)
+    await prisma.notaRecebida.updateMany({
+      where: { empresaId, chave: nfe.chave, notaCompraId: null, contaPagarId: null },
+      data: { notaCompraId: nota.id, situacao: "IMPORTADA" },
+    });
     return { nota, fornecedor: { id: fornecedor.id, nome: fornecedor.nome }, preVinculados: itens.filter((i) => i.produtoId).length, totalItens: itens.length, avisos };
   } catch (e) {
     // Duas importações simultâneas da mesma nota: a segunda bate na chave única

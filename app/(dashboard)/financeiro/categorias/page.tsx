@@ -11,7 +11,7 @@ export default async function CategoriasFinanceirasPage({ searchParams }: { sear
   // D1: ?padrao=1 abre direto a janela das categorias padrão (o atalho do contrato sem categoria)
   const { padrao } = await searchParams;
   return (
-    <div className="max-w-5xl mx-auto space-y-4">
+    <div className="space-y-4">
       <PageHeader title="Categorias financeiras" dica="Os planos de receita e de despesa, com grupos numerados e categorias dentro." backHref="/financeiro" />
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
         <PlanoCategorias abrirPadrao={padrao === "1"} />

@@ -16,6 +16,7 @@ import { COLUNAS_MATRIZ, especiais, estadoColuna, estadoLinha, filtrarMatriz, gu
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { corDado } from "@/lib/ui/tokens";
+import { PERFIL_CONTADOR_PADRAO } from "@/lib/contador/acessos";
 
 /** Ícone de cada módulo (lib/permissoes.ts guarda só o nome: é um arquivo puro, sem a biblioteca). */
 const ICONES: Record<IconeModulo, LucideIcon> = {
@@ -91,6 +92,8 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
     }))) return;
     setTipo(novo);
     if (PRESETS[novo]) setPermissoes(JSON.parse(JSON.stringify(PRESETS[novo])));
+    // Perfil Contador novo nasce exigindo a verificação em duas etapas (dá para desmarcar); o que já existe fica como está
+    if (!item?.id && novo === "CONTADOR") setExigirDoisFatores(PERFIL_CONTADOR_PADRAO.exigirDoisFatores);
   }
   const alternarAberto = (id: string) => setAbertos((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 

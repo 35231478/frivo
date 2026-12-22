@@ -149,6 +149,17 @@ describe.skipIf(!URL_PG)("A13: primeiro acesso guiado (PostgreSQL real)", () => 
     expect(await prisma.appPrimeiroAcessoRegistro.count({ where: { clientId: "pa-consulta", usuarioId: "uT" } })).toBe(1);
   });
 
+  // PR 1315: sem nada da própria pessoa, o envio volta recusado por inteiro (403) e nada fica gravado
+  it("só consulta: envio só com gravação de OS é recusado por inteiro e não deixa nada no banco", async () => {
+    comoTecnico("e1", "uT", "t1", montarPermissoes({ ordens: ["visualizar"] }));
+    const antes = await prisma.syncOperacao.count();
+    const ops = ["visualizada", "iniciar"].map((tipo) => ({ id: randomUUID(), tipo, atividadeId: "atividade-qualquer", em: new Date().toISOString(), dados: {} }));
+    const res = await chamar(() => import("@/app/api/tecnico/sync/route"), "POST", { operacoes: ops, agora: new Date().toISOString() });
+    expect(res.status).toBe(403);
+    expect(res.json.erro).toBe("Sem permissão para esta ação");
+    expect(await prisma.syncOperacao.count()).toBe(antes);
+  });
+
   it("as marcas da página: o que já foi registrado e a assinatura vigente; nenhum dado pessoal", async () => {
     const cfg = await config();
     let s = await situacaoPrimeiroAcesso({ empresaId: "e1", usuarioId: "uT", tecnicoId: "t1", config: cfg });

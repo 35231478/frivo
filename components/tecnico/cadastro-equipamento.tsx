@@ -593,7 +593,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
             <label htmlFor={`tipo-${id}`} className={rotulo}>Tipo de equipamento <span className="text-atrasado">*</span></label>
             {/* g3-21: um (i) só, ao lado do primeiro rótulo (antes havia outro sozinho numa linha no topo) */}
             <Dica rotulo="Tipo de equipamento" lado="esquerda"
-              texto={`Fica nesta unidade, já vinculado a esta OS.${conhecimento ? " O tipo vem preenchido quando o modelo já está cadastrado na empresa, a etiqueta ou a foto deixam claro e a capacidade combina com o tipo. Na dúvida, fica vazio com as sugestões. Trocar o tipo ensina o modelo para os próximos cadastros desta empresa." : ""}`} />
+              texto={`Fica neste local, já vinculado a esta OS.${conhecimento ? " O tipo vem preenchido quando o modelo já está cadastrado na empresa, a etiqueta ou a foto deixam claro e a capacidade combina com o tipo. Na dúvida, fica vazio com as sugestões. Trocar o tipo ensina o modelo para os próximos cadastros desta empresa." : ""}`} />
           </div>
           <select id={`tipo-${id}`} value={tipo} onChange={(e) => { setTipoManual(e.target.value); setErro(""); }} aria-label="Tipo de equipamento" data-tipo className={campo}>
             <option value="">Escolha…</option>
