@@ -204,7 +204,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
         )}
       </div>
 
-      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} />
+      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} estilo="field" />
 
       <GavetaEquipes aberto={equipesAberta} onFechar={fecharEquipes} podeGerenciar={podeGerenciar} inicio={inicioEquipes} />
       {podeGerenciar && (

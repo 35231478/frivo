@@ -1,0 +1,79 @@
+# Auditoria de padrão Field Control no operacional
+
+Pedido do Edione em 22/12/2026: achar o que já foi feito diferente do Field no operacional e corrigir. A referência são
+os 20 prints do Field que ele mandou. Os prints do Field **não entram no repositório nem em PR** (dados reais e tela
+de outra empresa). Aqui o Field é descrito com as nossas palavras, sem nomes, números, valores nem marca. Os prints do
+Frivo são do banco de demonstração (Polar Climatização), em 1440 e 390, e ficam em `prints/auditoria/`.
+
+Exceções do Edione: a Agenda fica como está. Contratos, estoque, compras e financeiro seguem o Conta Azul. O que só o
+Frivo tem (climatização, PMOC, QR) continua, encaixado no desenho. Nada de cor, logo ou marca do Field.
+
+Gravidade: **alta** quando muda o que o usuário consegue fazer ou onde acha as coisas; **média** quando a tela fica
+visivelmente diferente; **baixa** quando é detalhe.
+
+## O padrão do Field (resumo dos prints)
+
+1. Topo numa linha: o título e, à direita, os botões de contorno (Colunas, Filtrar, Atualizar, Exportar), com o
+   primário "+ Novo X" por último.
+2. Filtros numa gaveta à direita: "Pesquisar filtros…", grupos que abrem e fecham, estrela para fixar.
+3. Colunas num menu: pesquisa, "Todas as colunas", arrastar para ordenar, marcar e desmarcar, "Restaurar padrão".
+4. Tabela com caixa de seleção, cabeçalhos que ordenam e, na ponta direita, **só** a coluna Editar (o lápis).
+5. Rodapé: "Itens por página 25" e "1 - 25 de N", com primeira, anterior, próxima e última. Sem números de página.
+6. O item abre num painel por cima da lista, com abas; o X volta à lista como estava.
+7. Vazio: um círculo com o 0 e uma frase curta.
+
+## O que já estava igual (conferido em 22/12, master `3362b93`)
+
+| Tela | O que confere |
+|---|---|
+| Lista de OS | Topo numa linha, busca, Filtros na gaveta, Colunas, Editar na ponta, OS por cima da lista com X |
+| OS aberta | Abas na ordem do Field (Geral, Formulários, Vínculos, Produtos, Serviços, Despesas, Movimentações, Anexos, Orçamentos, Comentários, Histórico), com a Cobrança do Frivo no fim; Resumo da OS; Compartilhar, Exportar em PDF, Mais opções e X |
+| OS › Movimentações | Depósito/Inventário, busca e vazio com o 0: feito por outra sessão (`916e453d8`) |
+| OS › Orçamentos | "Orçamentos (n)", Adicionar orçamento e vazio com o 0: feito por outra sessão (`28b6a2ac0`) |
+| OS › Despesas | "Adicionar despesa" pelo escritório, como no modal do Field: feito por outra sessão (`582305df8`) |
+| Atividades | Ver hoje, Colunas, Editar na ponta; clicar na linha só marca, o Editar abre a OS por cima |
+| Equipamentos | Abre por cima da lista (X, Esc, link direto e QR); abas Geral, Anexos, Atendimento, Histórico |
+| Colaboradores | Ficha por cima da lista; topo com Inativar, Demitir e X |
+| Orçamentos | Orçamento por cima da lista (Geral, Itens, Anexos, Histórico) |
+| Obras | Topo numa linha, vazio com Nova obra (o Field não tem obras: segue o padrão das listas) |
+
+## Diferenças
+
+| # | Tela | Diferença (Field × Frivo) | Gravidade | Proposital? | Situação |
+|---|---|---|---|---|---|
+| A1 | Todas as listas do operacional | Rodapé: no Field, "Itens por página 25", "1 - 25 de N" e primeira/anterior/próxima/última. No Frivo, "Mostrando 1–47 de 47 ordens de serviço", "50 por página" e números de página | Média | Não | **Corrigido** (PR da auditoria, módulo 1): OS, Atividades, Equipamentos, Veículos, Colaboradores, Orçamentos e Obras. O financeiro, contratos e estoque continuam com o rodapé de sempre (Conta Azul) |
+| A2 | Lista de OS | Na linha, o Field só tem o lápis Editar. O Frivo tinha também o Cancelar (na tabela e no cartão do celular) | Média | Era ("só no Frivo") | **Corrigido**: a linha só tem o Editar. O Cancelar continua no Mais opções da OS aberta, como no Field |
+| A3 | Todas as listas | Tamanho de página: o Field abre com 25, o Frivo com 50 (25 e 100 na escolha) | Baixa | Não | Pendente: o padrão é comum com o financeiro; mudar só no operacional pede um padrão por lista no servidor |
+| A4 | Todas as listas | Topo: o Field mostra Colunas, Filtrar, Atualizar e Exportar soltos. O Frivo tem Filtros, Mais ações (Exportar, Importar, QR) e o Colunas na barra da tabela; sem Atualizar, porque a lista se relê sozinha | Média | **Sim**: decisão do Edione de 12/12 (`passagem-listas.md`) | Mantido |
+| A5 | Orçamentos | O Field mostra a faixa "Filtrar por:" com os chips à vista. No Frivo os mesmos filtros estão na gaveta Filtros | Média | **Sim**: mesma decisão de 12/12 (filtros escondidos) | Mantido |
+| A6 | Equipamentos | Na linha, o Field só tem o Editar. O Frivo tem Ver, QR, Editar e Inativar | Média | Em parte: o QR é do Frivo | A fazer no módulo Equipamentos: tirar Ver e Inativar da linha (o Inativar já está no topo do painel) |
+| A7 | Veículos | Na linha: Checklist, Editar e Inativar. E o Editar abre a página inteira (`/veiculos/<id>/editar`), não um painel por cima da lista | Média | Não | A fazer no módulo Veículos |
+| A8 | Colaboradores | Na linha: Editar e Inativar (o Inativar e o Demitir já estão no topo da ficha) | Baixa | Não | A fazer no módulo Colaboradores |
+| A9 | Equipamentos aberto | O Field abre a gaveta "Editar equipamento" já com o formulário e a aba Campos personalizados. O Frivo abre a leitura (com Editar), com números do equipamento e as abas Visão geral e Formulários a mais | Média | Em parte: a leitura e as abas a mais são do Frivo (decisão do #778) | Campos personalizados: pendente, depende de tabela nova (avisar o Edione antes) |
+| A10 | Orçamentos | Abaixo da lista, o Frivo tem o painel "Totais do período" e o cartão "Vistorias e orçamentos". O Field não tem | Baixa | Frivo a mais | A conferir com o Edione |
+| A11 | Ocorrências (Pendências técnicas) | Duas fileiras de abas (Pendências/Pendências técnicas acima do título e os tipos abaixo). No Field, o topo é uma linha só | Baixa | Não | A fazer no módulo Ocorrências |
+| A12 | Clientes | Rodapé (A1) e, na linha, Ficha, Editar e Arquivar além do lápis | Média | Não | Da sessão Portal: diferença enviada, sem edição aqui |
+
+## Para outras sessões
+
+- **Portal (clientes):** A1 e A12. O rodapé novo é só passar `estilo="field"` no `<Paginacao>` da lista de clientes
+  (`app/(dashboard)/clientes`). Na linha, deixar só o Editar; Ficha e Arquivar já estão no painel do cliente.
+- **PMOC:** nada desta auditoria cai em formulários ou no PMOC até aqui.
+
+## O que cada clique faz (o que mudou)
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Itens por página | Troca o tamanho da página | Troca (25, 50 ou 100) e lembra a escolha neste navegador | Sim |
+| Primeira página | Vai à página 1 | Vai à página 1; desligado na 1 | Sim |
+| Página anterior | Volta uma página | Volta uma; desligado na 1 | Sim |
+| Próxima página | Avança uma página | Avança uma; desligado na última | Sim |
+| Última página | Vai à última | Vai à última; desligado na última | Sim |
+| Lápis na linha da OS | Abre a OS por cima da lista | Igual | Sim |
+| Cancelar a OS | No Mais opções da OS aberta | No Mais opções da OS aberta (saiu da linha) | Sim |
+
+## Ordem dos próximos módulos
+
+1. OS e lista de OS (este PR).
+2. Atividades, Equipamentos (A6), Veículos (A7), Colaboradores e Equipes (A8), Ocorrências (A11), Obras.
+3. Orçamentos (A10, depois da resposta do Edione).
