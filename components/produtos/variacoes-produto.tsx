@@ -13,7 +13,7 @@ import {
 } from "@/lib/produtos/variacao";
 import type { VariacaoTela, VariacoesDoProduto } from "@/lib/produtos/variacao-server";
 
-const AJUDA = "Cada combinação vira um produto com código, preço, código de barras e saldo próprios, e entra no orçamento, na OS, na compra e no estoque como qualquer produto. Preço vazio = o do produto principal.";
+const AJUDA = "Cada combinação vira um produto, com código, preço, código de barras e saldo próprios. Ela entra no orçamento, na OS, na compra e no estoque. Preço vazio = o do produto principal.";
 const AJUDA_SALVAR = "As variações são salvas pelo botão Salvar variações; o restante do produto, pelo Salvar do formulário.";
 const SAI = "Sai das combinações: fica inativa ao salvar (o histórico continua).";
 
