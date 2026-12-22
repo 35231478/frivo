@@ -124,7 +124,7 @@ igualar. *Do Frivo*: algo que só o Frivo tem e fica.
 |---|---|---|---|---|---|
 | Abertura | Janela de tela cheia por cima da lista, com × | Página, com o caminho no topo | Baixa | Sim: o Frivo abre o formulário em página | Fica |
 | Campos | Cliente, Competência, Descrição, Valor; Rateio, Categoria, Centro de custo, Código de referência | Os mesmos, na mesma ordem | — | — | Igual |
-| Cliente | Não obrigatório | Obrigatório na receita | Média | A conferir | Pendente: conferir com o Edione |
+| Cliente | Não obrigatório | Obrigatório na receita | Média | Sim: `docs/contas-receber/proposta.md`, item 1.8 (a despesa segue com o Fornecedor opcional) | Fica |
 | Retenções na fonte | — | Seção própria | — | Do Frivo | Fica |
 | Rodapé | Voltar à esquerda, Salvar ▾ à direita | Igual | — | — | Igual |
 | Largura | Até o limite do CA | 1152 px | Média | Não | **Corrigido** (G6) |
@@ -183,6 +183,5 @@ por isso só têm o print de 1440.
 
 1. Centros de custo: coluna Situação e Excluir no cadastro padrão (`components/cadastros/cadastro-padrao.tsx`, comum às
    telas de Configurações e mexido agora pelos #1243 e #1257). A coluna Código pede SQL aditivo.
-2. Nova receita: conferir se o Cliente deve deixar de ser obrigatório, como no CA.
-3. Orçamentos e vendas: a faixa, a barra do lote, a coluna Número e o "Ações ▾". A lista está sendo mexida no PR da
+2. Orçamentos e vendas: a faixa, a barra do lote, a coluna Número e o "Ações ▾". A lista está sendo mexida no PR da
    auditoria de padrão Field (#1261); fica para depois dele, para não conflitar.
