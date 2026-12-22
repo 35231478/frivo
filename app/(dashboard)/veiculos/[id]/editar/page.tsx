@@ -4,9 +4,9 @@ import { notFound } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { PageHeader } from "@/components/ui/page-header";
+import { PainelSobreLista } from "@/components/listagem/painel-sobre-lista";
+import { CabecalhoVeiculo } from "@/components/veiculos/cabecalho-veiculo";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
-import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { VeiculoForm } from "@/components/forms/veiculo-form";
 import { temModulo } from "@/lib/modulos/servidor";
 import { contasDaFicha, diasAvisoVeiculoDaEmpresa } from "@/lib/veiculos/despesas-server";
@@ -81,12 +81,10 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
   };
 
   return (
+    <PainelSobreLista titulo={`Veículo ${veiculo.placa}`} rotaLista="/veiculos">
     <div className="max-w-4xl mx-auto">
       <NomeNaTrilha id={veiculo.id} nome={veiculo.placa} />
-      <PageHeader
-        title={`Veículo ${veiculo.placa}`} description={[veiculo.marca, veiculo.modelo].filter(Boolean).join(" ")} backHref="/veiculos"
-        actions={<InativarRegistro url={`/api/veiculos/${veiculo.id}`} modulo="veiculos" acaoReativar="gerenciar" variante="botao" ativo={veiculo.status !== "INATIVO"} nome={veiculo.placa} entidade="veículo" />}
-      />
+      <CabecalhoVeiculo id={veiculo.id} placa={veiculo.placa} descricao={[veiculo.marca, veiculo.modelo].filter(Boolean).join(" ")} ativo={veiculo.status !== "INATIVO"} />
       {veiculo.status === "INATIVO" && (
         <div data-aviso-inativo className="mb-4 bg-surface-page border border-surface-border text-ink rounded-card px-4 py-3 text-sm">
           Este veículo está <strong>inativo</strong>: não aparece na lista padrão nem no checklist. Use “Reativar” para voltar a usá-lo.
@@ -97,5 +95,6 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
         somenteLeitura={!pode(session.user.permissoes, "veiculos", "gerenciar", session.user.role)}
       /></ProtegerSaida>
     </div>
+    </PainelSobreLista>
   );
 }

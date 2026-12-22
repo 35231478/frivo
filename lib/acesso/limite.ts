@@ -74,12 +74,17 @@ function chaves(tipo: TipoTentativa, alvos: Alvos) {
 
 export type Bloqueio = { bloqueado: false } | { bloqueado: true; liberaEm: Date; minutos: number };
 
-/** Algum alvo já chegou ao máximo dentro da janela? */
-export async function conferirBloqueio(tipo: TipoTentativa, alvos: Alvos, agora = new Date()): Promise<Bloqueio> {
+/**
+ * Algum alvo já chegou ao máximo dentro da janela? `contandoEsta`: a tentativa desta requisição JÁ foi registrada
+ * (registrar antes de conferir é o que impede N requisições em paralelo de passarem todas pela conferência antes
+ * de qualquer uma contar); aí o limite vale para as de ANTES, e a desta não conta contra ela mesma.
+ */
+export async function conferirBloqueio(tipo: TipoTentativa, alvos: Alvos, agora = new Date(), o: { contandoEsta?: boolean } = {}): Promise<Bloqueio> {
   const { janelaMs } = LIMITES[tipo];
   let liberaEm: Date | null = null;
   try {
-    for (const { chave, max } of chaves(tipo, alvos)) {
+    for (const { chave, max: maxDoAlvo } of chaves(tipo, alvos)) {
+      const max = maxDoAlvo + (o.contandoEsta ? 1 : 0);
       const recentes = await prisma.tentativaAcesso.findMany({
         where: { tipo, chave, criadoEm: { gt: new Date(agora.getTime() - janelaMs) } },
         orderBy: { criadoEm: "desc" }, take: max, select: { criadoEm: true },

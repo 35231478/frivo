@@ -63,7 +63,7 @@ export function LeitorCodigo({ onLer, onFechar }: { onLer: (codigo: string) => v
               {fase === "abrindo" && <div className="absolute inset-0 flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin text-white/80" /></div>}
             </div>
           )}
-          {soQr && fase !== "erro" && <p className="text-xs text-ink-muted" data-so-qr>Este aparelho lê só QR. Para código de barras, busque pelo nome ou digite o código.</p>}
+          {soQr && fase !== "erro" && <p className="text-xs text-ink-muted" data-so-qr>Este aparelho lê só QR. Para código de barras, pesquise pelo nome ou digite o código.</p>}
           {aviso && <p role="alert" className="text-sm text-atencao-texto bg-atencao-claro rounded-card px-3 py-2 flex items-start gap-2"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {aviso}</p>}
         </div>
     </Modal>

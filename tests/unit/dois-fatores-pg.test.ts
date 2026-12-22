@@ -251,6 +251,26 @@ describe.skipIf(!URL_PG)("2FA no login e em Meu perfil (PostgreSQL real, Auth.js
     expect((await postar({ acao: "iniciar", senha: SENHA })).status).toBe(200);
   });
 
+  it("senha errada em paralelo não fura o limite: de 12 pedidos ao mesmo tempo, no máximo 5 conferem a senha", async () => {
+    // Varredura 22/12: o limite só era conferido antes e registrado depois do bcrypt; em paralelo, todos passavam
+    await prisma.tentativaAcesso.deleteMany({});
+    em(T0 + 400_000);
+    const rs = await Promise.all(Array.from({ length: 12 }, () => postar({ acao: "iniciar", senha: "errada" })));
+    const conferidos = rs.filter((r) => r.status === 400).length;
+    expect(conferidos).toBeLessThanOrEqual(5);
+    expect(rs.filter((r) => r.status === 429).length).toBe(12 - conferidos);
+    // só as que conferiram a senha (e erraram) ficam contando; as recusadas pelo limite não alongam a espera
+    expect(await prisma.tentativaAcesso.count()).toBe(conferidos);
+    await prisma.tentativaAcesso.deleteMany({});
+  });
+
+  it("senha certa não conta: 6 acertos seguidos passam (a marca da requisição sai)", async () => {
+    await prisma.tentativaAcesso.deleteMany({});
+    em(T0 + 600_000);
+    for (let i = 0; i < 6; i++) expect([200, 409]).toContain((await postar({ acao: "iniciar", senha: SENHA })).status);
+    expect(await prisma.tentativaAcesso.count()).toBe(0);
+  });
+
   it("sem sessão: 401", async () => {
     sessao.atual = null;
     expect((await rota.GET()).status).toBe(401);

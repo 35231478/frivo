@@ -109,7 +109,7 @@ export interface FotoServicoTela {
   criadoPorId?: string | null; criadoPor?: string | null;
 }
 
-export type CampoFormularioTela = { id: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes: unknown; ativo: boolean };
+export type CampoFormularioTela = { id: string; label: string; descricao?: string | null; tipo: string; obrigatorio: boolean; ordem: number; opcoes: unknown; ativo: boolean };
 export interface EquipamentoExecucao {
   vinculoId: string;
   feito: boolean;
@@ -240,7 +240,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
             campos: {
               where: { OR: [{ ativo: true }, { respostasEquipamento: { some: { atividadeId } } }] },
               orderBy: { ordem: "asc" },
-              select: { id: true, label: true, tipo: true, obrigatorio: true, ordem: true, opcoes: true, ativo: true },
+              select: { id: true, label: true, descricao: true, tipo: true, obrigatorio: true, ordem: true, opcoes: true, ativo: true },
             },
           },
         },

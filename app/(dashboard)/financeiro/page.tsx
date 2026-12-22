@@ -65,7 +65,7 @@ export default async function FinanceiroDashboardPage() {
 
   return (
     <ValoresDoPainel usuarioId={user.id} iniciais={valoresOcultos(jar.get(COOKIE_OCULTAR_VALORES)?.value, user.id)}>
-      <div className="max-w-6xl mx-auto space-y-6" data-visao-geral data-painel="financeiro">
+      <div className="space-y-6" data-visao-geral data-painel="financeiro">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-xl font-medium text-ink" data-painel-titulo>Painel financeiro</h1>
           <div className="flex flex-wrap items-center gap-2">

@@ -25,7 +25,7 @@ export default async function NovaContaPagarPage({ searchParams }: { searchParam
   const copia = clonar ? await camposParaClonar(u.empresaId, "pagar", clonar) : null;
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div>
       {/* O cabeçalho vai dentro da Nova despesa: o botão Ler documento (Frivo IA, Fase 2) fica ao lado do título */}
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}>
         <NovaDespesa contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} copia={copia ?? undefined} documentoId={documento ?? null}
