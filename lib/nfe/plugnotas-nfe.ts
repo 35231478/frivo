@@ -1,0 +1,133 @@
+/**
+ * NF-e de produto (PR3): o cliente HTTP do PlugNotas para a NOTA DE PRODUTO (modelo 55). Só o SANDBOX, nesta fase:
+ *   base PLUGNOTAS_API_URL (padrão https://api.sandbox.plugnotas.com.br) + token PLUGNOTAS_API_TOKEN.
+ * O token de produção (PLUGNOTAS_API_TOKEN_PRODUCAO) nunca é lido aqui, e uma base que aponte para a produção do
+ * PlugNotas (api.plugnotas.com.br) é recusada antes de qualquer envio.
+ *
+ * Endpoints (autenticação pelo cabeçalho `x-api-key`; ver a especificação em docs.plugnotas.com.br/api.json):
+ *   PATCH /empresa/{cnpj}                liga a NF-e no emitente já cadastrado (nfe.ativo, homologação)
+ *   POST  /nfe                           emite (array; mandamos uma por vez) → { documents: [{ id, idIntegracao }], protocol }
+ *   GET   /nfe/{id}/resumo               situação (array com a nota: status, numero, serie, chave, protocolo, mensagem)
+ *   GET   /nfe/{cnpj}/{idIntegracao}/resumo   a mesma consulta pelo NOSSO id (quando o envio ficou sem resposta)
+ *
+ * Segurança (a mesma do cliente da NFS-e, lib/nfse/plugnotas): https obrigatório (http só no próprio computador),
+ * redirecionamento recusado, mensagens sem o token.
+ */
+import { ErroPlugNotas, semSegredos } from "@/lib/nfse/plugnotas";
+import { mensagemErroPlugNotas } from "@/lib/nfse/regras";
+
+const BASE_SANDBOX = "https://api.sandbox.plugnotas.com.br";
+const ENV_URL = "PLUGNOTAS_API_URL";
+const ENV_TOKEN = "PLUGNOTAS_API_TOKEN";
+const TIMEOUT_MS = 20_000;
+const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
+/** Hosts da PRODUÇÃO do PlugNotas: a NF-e de produto ainda não pode falar com eles */
+const HOSTS_PRODUCAO = new Set(["api.plugnotas.com.br", "app.plugnotas.com.br", "app2.plugnotas.com.br"]);
+
+/** A base serve para a NF-e de produto? https (ou http local) e nunca a produção do PlugNotas */
+export function baseSandboxValida(url: string): { ok: true } | { ok: false; motivo: string } {
+  let u: URL;
+  try { u = new URL(url); } catch { return { ok: false, motivo: `O endereço do PlugNotas (${ENV_URL}) é inválido. Nada foi enviado.` }; }
+  if (!(u.protocol === "https:" || (u.protocol === "http:" && LOCAL.has(u.hostname)))) {
+    return { ok: false, motivo: `O endereço do PlugNotas (${ENV_URL}) precisa começar com https://. Nada foi enviado.` };
+  }
+  if (HOSTS_PRODUCAO.has(u.hostname.toLowerCase())) {
+    return { ok: false, motivo: "A NF-e de produto ainda está em teste: o endereço do PlugNotas aponta para a produção. Nada foi enviado." };
+  }
+  return { ok: true };
+}
+
+/** O servidor tem o token do sandbox? (a tela avisa antes de tentar) */
+export const sandboxDisponivel = () => !!process.env[ENV_TOKEN]?.trim();
+
+function conexao() {
+  const token = process.env[ENV_TOKEN]?.trim();
+  if (!token) throw new ErroPlugNotas("A emissão de NF-e ainda não está ligada neste servidor. Fale com o suporte do Frivo.", 503);
+  const base = (process.env[ENV_URL]?.trim() || BASE_SANDBOX).replace(/\/$/, "");
+  const v = baseSandboxValida(base);
+  if (!v.ok) throw new ErroPlugNotas(v.motivo, 503);
+  return { base, token };
+}
+
+async function chamar(caminho: string, init: { method: string; json?: unknown }) {
+  const { base, token } = conexao();
+  let res: Response;
+  try {
+    res = await fetch(`${base}${caminho}`, {
+      method: init.method,
+      headers: { "x-api-key": token, Accept: "application/json", ...(init.json !== undefined ? { "Content-Type": "application/json" } : {}) },
+      body: init.json !== undefined ? JSON.stringify(init.json) : undefined,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: "no-store",
+      redirect: "error",
+    });
+  } catch (e) {
+    const tempo = (e as Error)?.name === "TimeoutError";
+    throw new ErroPlugNotas(tempo ? "O PlugNotas não respondeu a tempo. Tente de novo." : "Não foi possível falar com o PlugNotas (rede). Tente de novo.", 504);
+  }
+  const corpo = await res.json().catch(() => null);
+  return { status: res.status, ok: res.ok, corpo, token };
+}
+
+/** Erro do PlugNotas em português, sem o token; as frases prontas da NFS-e viram NF-e */
+const falha = (r: { status: number; corpo: unknown; token: string }) =>
+  new ErroPlugNotas(semSegredos(mensagemErroPlugNotas(r.status, r.corpo).replace(/NFS-e/g, "NF-e"), [r.token]), r.status >= 500 ? 502 : 422);
+
+const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+const txt = (v: unknown) => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
+
+/** CNPJs já ligados para NF-e neste processo (o PATCH é o mesmo toda vez: não precisa repetir a cada nota) */
+const ligados = new Map<string, number>();
+const LIGADO_POR_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * Liga a NF-e no emitente que a NFS-e já cadastrou no PlugNotas (homologação, sem e-mail automático: o Frivo manda
+ * o e-mail no PR4) e grava a inscrição estadual, que a NF-e exige. A numeração não vai: o Frivo manda série e número
+ * em cada nota.
+ */
+export async function ligarNfeNoEmitente(cnpj: string, inscricaoEstadual: string): Promise<void> {
+  const ate = ligados.get(cnpj);
+  if (ate && ate > Date.now()) return;
+  const r = await chamar(`/empresa/${encodeURIComponent(cnpj)}`, {
+    method: "PATCH",
+    json: { inscricaoEstadual, nfe: { ativo: true, tipoContrato: 0, config: { producao: false, email: { envio: false } } } },
+  });
+  if (!r.ok) throw falha(r);
+  ligados.set(cnpj, Date.now() + LIGADO_POR_MS);
+}
+
+/** Só para os testes: esquece os emitentes já ligados */
+export const esquecerEmitentesLigados = () => ligados.clear();
+
+/**
+ * Envia UMA NF-e (o POST /nfe recebe um array). Devolve o id dela no PlugNotas e o protocolo do lote.
+ * Recusa de validação = ErroPlugNotas 422 (com os campos); sem resposta/5xx = `incerto` (pode ter chegado: a consulta
+ * pelo idIntegracao decide). Duplicidade (409) = a nota já está lá: devolve o id que o PlugNotas informou.
+ */
+export async function emitirNfe(nota: { idIntegracao: string }): Promise<{ id: string; protocolo: string | null }> {
+  const r = await chamar("/nfe", { method: "POST", json: [nota] });
+  if (r.status === 409) {
+    const atual = obj(obj(obj(obj(r.corpo)?.error)?.data)?.current);
+    const id = txt(atual?.id);
+    if (id) return { id, protocolo: null };
+  }
+  if (!r.ok) throw falha(r);
+  const c = obj(r.corpo);
+  const docs = Array.isArray(c?.documents) ? (c!.documents as unknown[]).map(obj) : [];
+  const doc = docs.find((d) => txt(d?.idIntegracao) === nota.idIntegracao) ?? docs[0];
+  const id = txt(doc?.id);
+  if (!id) throw new ErroPlugNotas("O PlugNotas recebeu o envio mas não devolveu o identificador da nota. Consulte antes de reenviar.", 502);
+  return { id, protocolo: txt(c?.protocol) || null };
+}
+
+/** Situação da NF-e pelo id do PlugNotas ou pelo nosso idIntegracao (+ CNPJ do emitente). null = não existe lá */
+export async function consultarNfe(ref: { id?: string | null; idIntegracao: string; cnpj: string }): Promise<Record<string, unknown> | null> {
+  const caminho = ref.id
+    ? `/nfe/${encodeURIComponent(ref.id)}/resumo`
+    : `/nfe/${encodeURIComponent(ref.cnpj)}/${encodeURIComponent(ref.idIntegracao)}/resumo`;
+  const r = await chamar(caminho, { method: "GET" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw falha(r);
+  const lista = Array.isArray(r.corpo) ? r.corpo : [r.corpo];
+  return lista.map(obj).find((d) => d && (!ref.id || txt(d.id) === ref.id)) ?? obj(lista[0]);
+}
