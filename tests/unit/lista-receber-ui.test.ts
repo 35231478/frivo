@@ -186,10 +186,10 @@ describe("seleção, colunas e ordem", () => {
   it("colunas do Conta Azul, todas ordenáveis; as do Frivo no 'Colunas' (desligadas); a Previsão ligada mostra a data", async () => {
     await tela();
     expect($$("[data-tabela-receber] th").map(txt)).toEqual([
-      "Selecionar a página", "Vencimento", "Recebimento", "Resumo do lançamento", "Total (R$)", "A receber (R$)", "Situação", "Forma de recebimento", "Ações",
+      "Selecionar a página", "Vencimento", "Recebimento", "Parcela", "Resumo do lançamento", "Total (R$)", "A receber (R$)", "Situação", "Forma de recebimento", "Ações",
     ]);
     expect($$("[data-tabela-receber] [data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual([
-      "vencimento", "recebimento", "resumo", "total", "aReceber", "situacao", "forma",
+      "vencimento", "recebimento", "parcela", "resumo", "total", "aReceber", "situacao", "forma",
     ]);
     // A linha: resumo em cima, cliente embaixo; dinheiro na cor do texto
     const linha = $("[data-linha-conta=cr2]")!;

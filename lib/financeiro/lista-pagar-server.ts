@@ -5,6 +5,7 @@
  * P8: o filtro e a ordem da tela num lugar só (fim do arquivo).
  */
 import { prisma } from "@/lib/prisma";
+import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { origemPedeVeiculo } from "@/lib/financeiro/lista-pagar";
 import type { Prisma } from "@prisma/client";
 import { whereListaPagar, type ExtrasPagar } from "@/lib/listas/filtros";
@@ -61,10 +62,21 @@ export async function consultaNaOrdemPagar(
   if (!ORDEM_NA_REGRA_PAGAR.has(f.ordem.chave)) {
     return { where: f.where, orderBy: ordemNoBancoPagar(f.ordem) as Prisma.ContaPagarOrderByWithRelationInput[], skip: janela.skip, take: janela.take, ids: null };
   }
-  const leves = await prisma.contaPagar.findMany({
+  const comSerie = f.ordem.chave === "parcela";
+  const doBanco = await prisma.contaPagar.findMany({
     where: f.where, orderBy: ordemNoBancoPagar({ chave: "vencimento", dir: "asc" }) as Prisma.ContaPagarOrderByWithRelationInput[],
-    select: { id: true, status: true, saldoRestante: true, dataVencimento: true, dataPagamento: true, previsaoPagamento: true, formaPagamento: true, agendadoEm: true },
+    select: {
+      id: true, status: true, saldoRestante: true, dataVencimento: true, dataPagamento: true, previsaoPagamento: true, formaPagamento: true, agendadoEm: true,
+      ...(comSerie ? { empresaId: true, parcelaNumero: true, recorrenciaId: true } : {}),
+    },
   });
+  // A coluna "Parcela": o número da parcela ou da duplicata; na repetição, o da ocorrência (o mesmo "5/12" da lista)
+  let leves: (typeof doBanco[number] & { parcela?: number | null })[] = doBanco;
+  if (comSerie && doBanco.length) {
+    const linhas = doBanco as (typeof doBanco[number] & { empresaId: string; parcelaNumero: number | null; recorrenciaId: string | null })[];
+    const repeticao = await numerosDaRepeticao(linhas[0].empresaId, linhas);
+    leves = linhas.map((c) => ({ ...c, parcela: c.parcelaNumero ?? repeticao.get(c.id)?.numero ?? null }));
+  }
   const ids = ordenarNaRegraPagar(leves, f.ordem, agora).slice(janela.skip, janela.skip + janela.take).map((c) => c.id);
   return { where: { AND: [f.where, { id: { in: ids } }] }, ids };
 }

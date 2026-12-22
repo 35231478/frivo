@@ -145,7 +145,7 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     expect(tabela.className).toContain("text-[13px]");
     expect(tabela.className).toContain("table-fixed");
     // P6: as colunas do Conta Azul; Nº, Categoria, Centro, Competência, Forma, Conta, Obra e Previsão no "Colunas"
-    expect($$("[data-tabela-pagar] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Pagamento", "Resumo do lançamento", "Total (R$)", "A pagar (R$)", "Situação", "Ações"]);
+    expect($$("[data-tabela-pagar] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Pagamento", "Parcela", "Resumo do lançamento", "Total (R$)", "A pagar (R$)", "Situação", "Ações"]);
     const l1 = $("[data-linha-conta=cp1]")!;
     expect(l1.className).toContain("border-surface-linha");
     expect(txt(l1)).toContain("20/11/2026");
