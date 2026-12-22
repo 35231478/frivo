@@ -1,7 +1,7 @@
 "use client";
 
 import { AvisoOutroAparelho, FaixasSaiuDoDia } from "@/components/tecnico/saiu-do-dia";
-import { CABECALHO_ANTES, idsParaConferir, type SaidaDoDia } from "@/lib/tecnico/saiu-do-dia";
+import { baixarMeuDia, type SaidaDoDia } from "@/lib/tecnico/saiu-do-dia";
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
@@ -340,10 +340,8 @@ export function MeuDia() {
     setAtualizando(true);
     // D9: os ids que o aparelho tinha hoje vão junto (o servidor diz quais saíram do dia e por quê) — calculados da lista
     // que o motor já lê do aparelho, sem esperar outra leitura antes de pedir
-    const x = await motor.baixarLista<RespostaMeuDia>("meuDia", "/api/tecnico/meu-dia", (guardada) => {
-      const antes = idsParaConferir(guardada, chaveDiaBR(new Date()));
-      return antes.length ? { [CABECALHO_ANTES]: antes.join(",") } : undefined;
-    });
+    // (todo pedido da lista do dia leva o cabeçalho: o Meu dia pode pegar carona no do porteiro — lib/tecnico/saiu-do-dia)
+    const x = await baixarMeuDia<RespostaMeuDia>(motor, () => chaveDiaBR(new Date()));
     setR(x);
     setAtualizando(false);
     // Chegada pelo GPS: a lista nova está guardada no aparelho (a pergunta "Chegou a…?" relê na hora)
