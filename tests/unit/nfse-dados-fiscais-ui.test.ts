@@ -35,6 +35,8 @@ beforeEach(() => {
   chamadas.length = 0; avisos.toasts = []; respostas = {};
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const metodo = String(init.method ?? "GET");
+    // a consulta (só leitura) do passo a passo da cidade não entra na contagem das ações da tela
+    if (String(url).startsWith("/api/fiscal/cidade?")) return new Response(JSON.stringify({ erro: "fora deste teste" }), { status: 503 });
     chamadas.push({ url, metodo, corpo: init.body instanceof FormData ? init.body : null });
     const r = respostas[`${metodo} ${url}`] ?? { status: 200, corpo: {} };
     return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
