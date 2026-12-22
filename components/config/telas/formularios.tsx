@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
+import { Select } from "@/components/ui/select";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Dica } from "@/components/ui/dica";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { Drawer } from "@/components/ui/drawer";
@@ -15,31 +17,53 @@ import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/compon
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { CampoBusca, ListaVazia, SkeletonLista } from "@/components/listagem/listagem-ui";
-import { ABAS_ATIVOS_INATIVOS, AbasSituacao, type AbaAtivosInativos } from "@/components/listagem/abas-situacao";
+import { AbasSituacao, type AbaAtivosInativos } from "@/components/listagem/abas-situacao";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { formatarData } from "@/lib/utils";
-import { ConstrutorPerguntas, comChave, type PerguntaTela } from "@/components/config/formularios/construtor";
+import { ConstrutorPerguntas, MAX_DESCRICAO, comChave, copiarPerguntas, type PerguntaTela } from "@/components/config/formularios/construtor";
 import { MODELOS_FORMULARIO, type ModeloFormulario } from "@/lib/formularios/modelos";
-import { duplicarPergunta, erroSemPerguntas, opcoesDaEscolha, problemaDaPergunta } from "@/lib/formularios/perguntas";
+import { duplicarPergunta, ehEscolha, erroSemPerguntas, opcoesDaEscolha, problemaDaCondicao, problemaDaPergunta } from "@/lib/formularios/perguntas";
 import { pontosParaGravar } from "@/lib/os/ficha/formularios-field";
 import {
   Plus, Pencil, Check, Copy, FilePlus2,
   ListChecks, Link2, History, Loader2, ExternalLink, Boxes, Wrench, AlertTriangle,
 } from "lucide-react";
 
-const AJUDA = "Perguntas que o técnico responde no celular, por equipamento. Qual formulário vale para cada tipo de equipamento e de OS fica em Tipos de equipamento. Inativar tira o formulário das próximas OS; as respostas já dadas continuam no histórico.";
+const AJUDA = "Perguntas que o técnico responde no celular, por equipamento. Qual formulário vale para cada tipo de equipamento e de OS fica em Tipos de equipamento. Arquivar tira o formulário das próximas OS; as respostas já dadas continuam no histórico.";
 
+// Modelo único (22/12): a lista no padrão do Field (Nome, Visibilidade, Perguntas, Criado em, Última atualização)
 const COLUNAS: ColunaPro[] = [
   { id: "nome", titulo: "Nome", obrigatoria: true, minimo: 160 },
+  { id: "visibilidade", titulo: "Visibilidade", largura: 112 },
   { id: "campos", titulo: "Perguntas", largura: 96, alinhar: "direita" },
+  { id: "criadoEm", titulo: "Criado em", largura: 140 },
+  { id: "atualizadoEm", titulo: "Última atualização", largura: 150 },
   { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, largura: 116, alinhar: "direita" },
 ];
 
-interface Campo { id?: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes?: unknown; pontos?: unknown }
+const ABAS: readonly { id: AbaAtivosInativos; label: string }[] = [{ id: "ativos", label: "Ativos" }, { id: "inativos", label: "Arquivados" }];
+type Visibilidade = "PUBLICO" | "INTERNO";
+const ROTULO_VISIBILIDADE: Record<Visibilidade, string> = { PUBLICO: "Público", INTERNO: "Interno" };
+const DICA_VISIBILIDADE = "Público: as respostas saem no relatório do cliente. Interno: ficam só na gestão.";
+
+interface Campo {
+  id?: string; label: string; descricao?: string | null; tipo: string; obrigatorio: boolean; ordem: number; opcoes?: unknown; pontos?: unknown;
+  condicoes?: { campoOrigemId: string; operador: string; valor: string }[] | null;
+}
+/** Data e hora como no Field: 24/08/2026 17:36 */
+const dataHora = (d: string) => formatarData(d, "dd/MM/yyyy HH:mm");
+/** Limite do nome do formulário (o mesmo do Field) */
+const MAX_NOME = 255;
 // CF-02 (decisão do Edione, 17/12): o "Tipo de OS vinculado" do formulário saiu (não decidia nada: vale o vínculo por tipo
 // de equipamento e de OS, em Tipos de equipamento). O valor antigo fica no banco; a tela não lê nem grava mais.
-interface Formulario { id: string; nome: string; descricao?: string; campos: Campo[] }
+interface Formulario {
+  id: string; nome: string; descricao?: string | null; campos: Campo[];
+  visibilidade?: Visibilidade; avaliado?: boolean; criadoEm?: string; atualizadoEm?: string;
+}
+type DadosGerais = { nome: string; descricao: string; visibilidade: Visibilidade; avaliado: boolean };
+const GERAIS_VAZIO: DadosGerais = { nome: "", descricao: "", visibilidade: "PUBLICO", avaliado: false };
+const geraisDe = (f: Formulario): DadosGerais => ({ nome: f.nome, descricao: f.descricao ?? "", visibilidade: f.visibilidade ?? "PUBLICO", avaliado: !!f.avaliado });
 
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, "pt-BR");
 
@@ -60,12 +84,12 @@ function useErroCarga() {
   return { erro, tentativa, tentar: { falhou: setErro, denovo: () => { setErro(""); setTentativa((n) => n + 1); } } };
 }
 /** A escolha grava só as opções preenchidas; o resto do `opcoes` vai como veio (campo não mexido não muda) */
-const opcoesParaGravar = (c: Campo) => (c.tipo === "MULTIPLA_ESCOLHA" && Array.isArray(c.opcoes)
+const opcoesParaGravar = (c: Campo) => (ehEscolha(c.tipo) && Array.isArray(c.opcoes)
   ? (c.opcoes as unknown[]).map((o) => String(o).trim()).filter(Boolean)
   : c.opcoes);
 
 /** Os pontos de cada opção (OS igual ao Field, parte 3): só na escolha que tem pontos; sem eles não vão (ficam como estão) */
-const pontosDaPergunta = (c: Campo) => (c.tipo === "MULTIPLA_ESCOLHA" && c.pontos != null
+const pontosDaPergunta = (c: Campo) => (ehEscolha(c.tipo) && c.pontos != null
   ? pontosParaGravar(opcoesDaEscolha(opcoesParaGravar(c)), (c.pontos ?? null) as Record<string, number> | null)
   : undefined);
 
@@ -80,14 +104,17 @@ export function TelaFormularios() {
   const [formularios, setFormularios] = useState<Formulario[] | null>(null);
   const [editando, setEditando] = useState<string | "novo" | null>(null);
   const [abaForm, setAbaForm] = useState<"campos" | "vinculos" | "historico">("campos");
-  const [form, setForm] = useState({ nome: "", descricao: "" });
+  const [form, setForm] = useState<DadosGerais>(GERAIS_VAZIO);
   const [campos, setCampos] = useState<PerguntaTela[]>([]);
+  /** Muda a cada formulário carregado: o construtor recomeça (cartões abertos e prévia) */
+  const [carga, setCarga] = useState(0);
   /** Novo formulário: primeiro escolhe por onde começar (em branco ou um modelo pronto) */
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [busca, setBusca] = useState("");
   const [aba, setAba] = useState<AbaAtivosInativos>("ativos");
+  const [filtroVisibilidade, setFiltroVisibilidade] = useState<"" | Visibilidade>("");
   const [inativos, setInativos] = useState<Formulario[] | null>(null);
 
   // auditoria 05/12, C4: falha na leitura é ERRO (mensagem + Tentar de novo), não "Nenhum formulário cadastrado"
@@ -105,7 +132,7 @@ export function TelaFormularios() {
   }, []);
 
   function abrirNovo() {
-    setForm({ nome: "", descricao: "" });
+    setForm(GERAIS_VAZIO);
     setCampos([]);
     setEditando("novo");
     setEscolhendoModelo(true);
@@ -116,12 +143,14 @@ export function TelaFormularios() {
   function usarModelo(m: ModeloFormulario | null) {
     setForm((f) => ({ ...f, nome: m?.nome ?? "" }));
     setCampos((m?.campos ?? []).map((c) => comChave(duplicarPergunta(c))));
+    setCarga((n) => n + 1);
     setEscolhendoModelo(false);
   }
 
   function abrir(f: Formulario) {
-    setForm({ nome: f.nome, descricao: f.descricao ?? "" });
+    setForm(geraisDe(f));
     setCampos(f.campos.map(comChave)); // o campo vem inteiro (id e opcoes como estão): sem mexer, volta igual
+    setCarga((n) => n + 1);
     setEditando(f.id);
     setEscolhendoModelo(false);
     setAbaForm("campos");
@@ -130,8 +159,9 @@ export function TelaFormularios() {
 
   /** Duplicar o formulário: abre um NOVO com tudo copiado (perguntas sem id); só existe depois do Salvar */
   function duplicarFormulario(f: Formulario) {
-    setForm({ nome: `${f.nome} (cópia)`, descricao: f.descricao ?? "" });
-    setCampos(f.campos.map((c) => comChave(duplicarPergunta(c))));
+    setForm({ ...geraisDe(f), nome: `${f.nome} (cópia)` });
+    setCampos(copiarPerguntas(f.campos));
+    setCarga((n) => n + 1);
     setEditando("novo");
     setEscolhendoModelo(false);
     setAbaForm("campos");
@@ -143,14 +173,21 @@ export function TelaFormularios() {
     const semPerguntas = erroSemPerguntas(campos);
     if (semPerguntas) { setErro(semPerguntas); return; }
     const camposValidos = campos.filter((c) => c.label.trim());
-    const problema = camposValidos.map((c) => [c, problemaDaPergunta(c)] as const).find(([, p]) => p);
+    const problema = camposValidos.map((c, i) => [c, problemaDaPergunta(c) ?? problemaDaCondicao(c, i, camposValidos)] as const).find(([, p]) => p);
     if (problema) { setErro(`“${problema[0].label.trim()}”: ${problema[1]}`); return; }
 
     setSalvando(true); setErro("");
+    const origens = new Set(camposValidos.flatMap((c) => (c.condicao ? [c.condicao.origem] : [])));
     const payload = {
       ...form,
       // id dos campos existentes: o servidor atualiza no lugar (removido vira inativo, não é apagado)
-      campos: camposValidos.map((c, i) => ({ id: c.id, label: c.label, tipo: c.tipo, obrigatorio: c.obrigatorio, ordem: i + 1, opcoes: opcoesParaGravar(c), pontos: pontosDaPergunta(c) })),
+      campos: camposValidos.map((c, i) => ({
+        id: c.id, label: c.label, ...(c.descricao !== undefined && { descricao: c.descricao }), tipo: c.tipo, obrigatorio: c.obrigatorio, ordem: i + 1,
+        opcoes: opcoesParaGravar(c), pontos: pontosDaPergunta(c),
+        // A condição vai com a chave da pergunta de origem: a gravada é o próprio id; a nova manda a provisória
+        ...(origens.has(c._k) && !c.id && { chave: c._k }),
+        ...(c.condicao && { condicao: c.condicao }),
+      })),
     };
 
     try {
@@ -168,7 +205,9 @@ export function TelaFormularios() {
 
   const q = busca.trim().toLowerCase();
   const daAba = aba === "inativos" ? inativos : formularios;
-  const filtrados = useMemo(() => (q ? (daAba ?? []).filter((f) => f.nome.toLowerCase().includes(q)) : daAba ?? []), [daAba, q]);
+  const filtrados = useMemo(() => (daAba ?? []).filter((f) => (!q || f.nome.toLowerCase().includes(q))
+    && (!filtroVisibilidade || (f.visibilidade ?? "PUBLICO") === filtroVisibilidade)), [daAba, q, filtroVisibilidade]);
+  const comFiltro = !!q || !!filtroVisibilidade;
 
 
   const acoes = (f: Formulario) => (
@@ -183,35 +222,55 @@ export function TelaFormularios() {
           <Copy className="w-4 h-4" aria-hidden />
         </button>
       )}
-      {/* Inativar e reativar: o botão padrão dos cadastros (impacto: em quantas combinações é usado) */}
+      {botaoArquivar(f)}
+    </span>
+  );
+
+  /** Arquivar e desarquivar (o Inativar dos cadastros, com o nome do Field): some das próximas OS, as respostas ficam */
+  // Função que devolve o JSX (e não um componente declarado aqui dentro): o modal aberto não remonta a cada render
+  function botaoArquivar(f: Formulario, variante: "icone" | "botao" = "icone") {
+    const ativo = aba !== "inativos";
+    return (
       <InativarRegistro url={`/api/formularios/${f.id}`} modulo="configuracoes" acaoReativar="gerenciar" permitido={podeGerenciar}
-        ativo={aba !== "inativos"} nome={f.nome} entidade="formulário" comMotivo={false}
-        atributos={aba !== "inativos" ? { "data-inativar-formulario": f.id } : { "data-reativar-formulario": f.id }}
+        ativo={ativo} nome={f.nome} entidade="formulário" comMotivo={false} variante={variante}
+        rotuloInativar="Arquivar" rotuloReativar="Desarquivar"
+        textoInativar="O formulário sai das próximas OS. As respostas já dadas continuam no histórico, e ele pode ser desarquivado."
+        textoReativar="O formulário volta a valer nas próximas OS."
+        atributos={ativo ? { "data-inativar-formulario": f.id } : { "data-reativar-formulario": f.id }}
         reativarCom={{ metodo: "PUT", corpo: { ativo: true } }}
-        avisoConcluido={aba !== "inativos" ? "Formulário inativado. Está na aba Inativos." : "Formulário reativado."}
-        aoConcluir={(ativo, salvo) => {
-          if (ativo) {
+        avisoConcluido={ativo ? "Formulário arquivado. Está na aba Arquivados." : "Formulário desarquivado."}
+        aoConcluir={(reativado, salvo) => {
+          if (reativado) {
             setInativos((p) => (p ?? []).filter((x) => x.id !== f.id));
             setFormularios((p) => [...(p ?? []), { ...f, ...salvo }].sort(porNome));
           } else {
             setFormularios((p) => (p ?? []).filter((x) => x.id !== f.id));
             setInativos((p) => [...(p ?? []), f].sort(porNome));
           }
+          setEditando((e) => (e === f.id ? null : e));
         }} />
-    </span>
-  );
+    );
+  }
 
   const somenteLeitura = !podeGerenciar;
   const tituloGaveta = editando === "novo" ? "Novo formulário" : (form.nome || (podeGerenciar ? "Editar formulário" : "Formulário"));
+  const aberto = editando && editando !== "novo" ? [...(formularios ?? []), ...(inativos ?? [])].find((f) => f.id === editando) ?? null : null;
 
   return (
     <TelaCadastroApoio titulo="Formulários" descricao="Modelos de formulário das atividades da OS">
       <div className="space-y-4" data-formularios>
         <div className="flex items-center gap-2 flex-wrap">
-          <AbasSituacao abas={ABAS_ATIVOS_INATIVOS} valor={aba} onChange={setAba} rotulo="Situação dos formulários" className="basis-full"
+          <AbasSituacao abas={ABAS} valor={aba} onChange={setAba} rotulo="Situação dos formulários" className="basis-full"
             contagem={formularios && inativos ? { ativos: formularios.length, inativos: inativos.length } : null} />
           <div className="flex-1 min-w-[12rem] max-w-sm">
             <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar formulário" rotulo="Pesquisar formulário" atalho={false} />
+          </div>
+          <div className="w-36">
+            <Select value={filtroVisibilidade} onChange={(e) => setFiltroVisibilidade(e.target.value as "" | Visibilidade)} aria-label="Filtrar por visibilidade" data-filtro-visibilidade>
+              <option value="">Visibilidade</option>
+              <option value="PUBLICO">Público</option>
+              <option value="INTERNO">Interno</option>
+            </Select>
           </div>
           <Dica texto={AJUDA} rotulo="Formulários" />
           {podeGerenciar && (
@@ -227,7 +286,7 @@ export function TelaFormularios() {
           <div className="border border-surface-border rounded-lg"><SkeletonLista linhas={4} /></div>
         ) : filtrados.length === 0 ? (
           <div className="border border-surface-border rounded-lg">
-            <ListaVazia mensagem={q ? "Nenhum formulário encontrado" : aba === "inativos" ? "Nenhum formulário inativo" : "Nenhum formulário cadastrado"} busca={q ? busca.trim() : undefined} onLimpar={() => setBusca("")} />
+            <ListaVazia mensagem={comFiltro ? "Nenhum formulário encontrado" : aba === "inativos" ? "Nenhum formulário arquivado" : "Nenhum formulário cadastrado"} busca={q ? busca.trim() : undefined} onLimpar={() => { setBusca(""); setFiltroVisibilidade(""); }} />
           </div>
         ) : (
           <>
@@ -238,7 +297,9 @@ export function TelaFormularios() {
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-ink break-words">{f.nome}</p>
                       <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-3 gap-y-0.5 text-xs">
+                        <dt className="text-ink-subtle">Visibilidade</dt><dd className="text-ink"><SeloVisibilidade v={f.visibilidade} /></dd>
                         <dt className="text-ink-subtle">Perguntas</dt><dd className="text-ink tabular-nums">{f.campos.length}</dd>
+                        {f.atualizadoEm && <><dt className="text-ink-subtle">Atualizado</dt><dd className="text-ink tabular-nums">{dataHora(f.atualizadoEm)}</dd></>}
                       </dl>
                     </div>
                     <div className="shrink-0">{acoes(f)}</div>
@@ -250,7 +311,13 @@ export function TelaFormularios() {
             barra={<span className="text-xs text-ink-muted" data-total-formularios>{filtrados.length} {filtrados.length === 1 ? "formulário" : "formulários"}</span>}
             linhas={filtrados.map((f) => ({
               id: f.id, atributos: { "data-formulario": f.id }, titulos: { nome: f.nome },
-              celulas: { nome: <span className={PLANILHA.nome}>{f.nome}</span>, campos: <span className="tabular-nums">{f.campos.length}</span>, acoes: acoes(f) },
+              celulas: {
+                nome: <span className={PLANILHA.nome}>{f.nome}</span>, visibilidade: <SeloVisibilidade v={f.visibilidade} />,
+                campos: <span className="tabular-nums">{f.campos.length}</span>,
+                criadoEm: <span className="tabular-nums text-ink-muted">{f.criadoEm ? dataHora(f.criadoEm) : "-"}</span>,
+                atualizadoEm: <span className="tabular-nums text-ink-muted">{f.atualizadoEm ? dataHora(f.atualizadoEm) : "-"}</span>,
+                acoes: acoes(f),
+              },
             }))}
             />
           </>
@@ -263,10 +330,25 @@ export function TelaFormularios() {
       <Drawer
         aberto={!!editando}
         onFechar={() => setEditando(null)}
-        titulo={tituloGaveta}
+        titulo={aberto?.atualizadoEm ? (
+          <span className="inline-flex items-baseline gap-2 min-w-0">
+            <span className="truncate">{tituloGaveta}</span>
+            <span className="text-xs font-normal italic text-ink-subtle whitespace-nowrap hidden sm:inline" data-atualizado-em>Atualizado em {dataHora(aberto.atualizadoEm)}</span>
+          </span>
+        ) : tituloGaveta}
         largura="w-full sm:w-[88vw] lg:w-[80vw] lg:max-w-[1120px]"
+        acoes={aberto && podeGerenciar && !escolhendoModelo ? (
+          <>
+            {aba !== "inativos" && (
+              <Button type="button" variant="secondary" size="sm" onClick={() => duplicarFormulario(aberto)} data-duplicar-gaveta>
+                <Copy className="w-4 h-4" aria-hidden /> Duplicar
+              </Button>
+            )}
+            {botaoArquivar(aberto, "botao")}
+          </>
+        ) : undefined}
         abas={editando && editando !== "novo" ? [
-          { id: "campos", label: "Perguntas", icone: ListChecks },
+          { id: "campos", label: "Formulário", icone: ListChecks },
           { id: "vinculos", label: "Vínculos", icone: Link2 },
           { id: "historico", label: "Histórico", icone: History },
         ] : undefined}
@@ -293,24 +375,31 @@ export function TelaFormularios() {
           <div className="space-y-4" data-form-formulario>
             {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-formulario>{erro}</div>}
             {somenteLeitura && <SomenteLeitura />}
-            <fieldset disabled={somenteLeitura} className="space-y-4 min-w-0">
+            {/* Definições gerais (Field): nome, visibilidade, descrição e formulário avaliado */}
+            <fieldset disabled={somenteLeitura} className="space-y-4 min-w-0 rounded-lg border border-surface-border p-4" data-definicoes-gerais>
+              <legend className="px-1 text-sm font-semibold text-ink">Definições gerais</legend>
               <FormGrid>
                 <FormField label="Nome" required>
-                  <Input value={form.nome} onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))} placeholder="Ex.: Checklist de manutenção preventiva" data-nome-formulario />
+                  <Input value={form.nome} maxLength={MAX_NOME} onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))} placeholder="Ex.: Checklist de manutenção preventiva" data-nome-formulario />
+                  <span className="block text-right text-[11px] text-ink-subtle tabular-nums mt-0.5" data-contador-nome>{form.nome.length} / {MAX_NOME}</span>
                 </FormField>
-                {/* CF-02: no lugar do "Tipo de OS vinculado" (que não decidia nada), o caminho para os vínculos que valem */}
-                <FormField label="Onde vale" dica="O formulário vale nos vínculos de cada tipo de equipamento, por tipo de OS.">
-                  <Link href={hrefSecaoConfig("tipos-equipamento")} data-link-vinculos-formulario
-                    className="inline-flex items-center gap-1.5 min-h-[42px] text-sm font-medium text-primary-600 hover:text-primary-700">
-                    <Link2 className="w-4 h-4" aria-hidden /> Vínculos por tipo de equipamento
-                  </Link>
+                <FormField label="Visibilidade" dica={DICA_VISIBILIDADE}>
+                  <Select value={form.visibilidade} onChange={(e) => setForm((f) => ({ ...f, visibilidade: e.target.value as Visibilidade }))} data-visibilidade-formulario>
+                    <option value="PUBLICO">Público</option>
+                    <option value="INTERNO">Interno</option>
+                  </Select>
                 </FormField>
               </FormGrid>
               <FormField label="Descrição">
-                <Textarea value={form.descricao} onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value }))} rows={1} placeholder="Opcional" className="min-h-[42px]" />
+                <Textarea value={form.descricao} maxLength={MAX_DESCRICAO} onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value }))} rows={3} placeholder="Opcional" data-descricao-formulario />
+                <span className="block text-right text-[11px] text-ink-subtle tabular-nums mt-0.5" data-contador-descricao>{form.descricao.length} / {MAX_DESCRICAO}</span>
               </FormField>
+              <div className="border-t border-surface-border" data-avaliado-formulario>
+                <ToggleSwitch checked={form.avaliado} onChange={(v) => setForm((f) => ({ ...f, avaliado: v }))} disabled={somenteLeitura}
+                  label="Formulário avaliado" description="Cada opção das perguntas de seleção vale pontos, e as respostas geram pontuação." />
+              </div>
             </fieldset>
-            <ConstrutorPerguntas perguntas={campos} onChange={setCampos} somenteLeitura={somenteLeitura} nomeFormulario={form.nome} />
+            <ConstrutorPerguntas key={`${editando}:${carga}`} perguntas={campos} onChange={setCampos} somenteLeitura={somenteLeitura} nomeFormulario={form.nome} avaliado={form.avaliado} />
           </div>
         )}
       </Drawer>
@@ -372,6 +461,10 @@ function FormularioVinculos({ formId }: { formId: string }) {
       <div className="text-center py-8 border border-dashed border-surface-border rounded-card">
         <Boxes className="w-6 h-6 text-ink-subtle mx-auto mb-2" />
         <p className="text-sm text-ink-muted">Este formulário ainda não está vinculado a nenhum equipamento.</p>
+        <Link href={hrefSecaoConfig("tipos-equipamento")} data-link-vinculos-formulario
+          className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:text-primary-700">
+          <Link2 className="w-4 h-4" aria-hidden /> Vincular em Tipos de equipamento
+        </Link>
       </div>
     );
   }
@@ -446,5 +539,17 @@ function FormularioHistorico({ formId }: { formId: string }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Público ou Interno (o formulário antigo, sem a coluna preenchida, é Público) */
+function SeloVisibilidade({ v }: { v?: Visibilidade }) {
+  const valor = v ?? "PUBLICO";
+  return (
+    <span data-visibilidade={valor} className={valor === "INTERNO"
+      ? "inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-linha text-ink-muted"
+      : "inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full bg-primary-50 text-primary-700"}>
+      {ROTULO_VISIBILIDADE[valor]}
+    </span>
   );
 }

@@ -31,9 +31,10 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cpfValido, digitos, formatarDocumento } from "@/lib/documento";
 import { formatarData, formatarMoeda, whatsappLink } from "@/lib/utils";
-import { emailConfigAtiva, enviarEmail, enviarEmailInterno } from "@/lib/email";
+import { emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { validarDataUrl, validarFoto } from "@/lib/anexos-server";
 import { categoriaDoPedido } from "@/lib/colaborador/documentos";
+import { enviarEmailAoUsuario } from "@/lib/notificacoes-email/servidor";
 import {
   CODIGO_MAX_TENTATIVAS, CODIGO_TAMANHO, CODIGO_VALIDADE_MIN, DOCUMENTOS_PADRAO, MSG_CANCELADA,
   MSG_CODIGO_ERRADO, MSG_CODIGO_FORMATO, MSG_CODIGO_VENCIDO, MSG_EMAIL_NAO_VERIFICADO, MSG_SEM_EMAIL_AGUARDANDO_RH,
@@ -1076,7 +1077,7 @@ export async function avisarRh(admissaoId: string, origem: string): Promise<{ ok
     select: {
       id: true, empresaId: true, assinaturaNome: true, assinaturaEm: true,
       colaborador: { select: { nome: true } },
-      criadoPor: { select: { nome: true, email: true } },
+      criadoPor: { select: { id: true, nome: true, email: true } },
     },
   });
   if (!a) return { ok: false, erro: "Admissão não encontrada" };
@@ -1085,5 +1086,6 @@ export async function avisarRh(admissaoId: string, origem: string): Promise<{ ok
   const quando = a.assinaturaEm ? formatarData(a.assinaturaEm, "dd/MM/yyyy HH:mm") : "";
   const html = `<p>A admissão de <strong>${a.colaborador.nome}</strong> foi concluída e o contrato foi assinado${quando ? ` em ${quando}` : ""}.</p>`
     + `<p>A ficha e os documentos estão prontos em <a href="${origem}/admissoes">Admissões</a>.</p>`;
-  return enviarEmailInterno(a.empresaId, para, `Admissão assinada: ${a.colaborador.nome}`, html);
+  // Quem gerou o convite pode ter desligado este aviso (Meu perfil › Preferências › E-mails)
+  return enviarEmailAoUsuario(a.empresaId, { id: a.criadoPor!.id, email: para }, "ADMISSAO", `Admissão assinada: ${a.colaborador.nome}`, html);
 }

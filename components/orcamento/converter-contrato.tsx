@@ -50,7 +50,7 @@ export function ConverterContrato({ orcamentoId }: ConverterContratoProps) {
       <div className="bg-success-50 border-2 border-success-500 text-success-700 rounded-card px-5 py-4 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3">
           <CheckCircle2 className="w-6 h-6 shrink-0" />
-          <p className="font-semibold">Contrato {sucesso.numero} criado com sucesso!</p>
+          <p className="font-semibold">Contrato {sucesso.numero} criado.</p>
         </div>
         <Link href={`/contratos/${sucesso.contratoId}`} className="inline-flex items-center gap-1.5 font-semibold hover:underline">
           Ver contrato <ArrowRight className="w-4 h-4" />

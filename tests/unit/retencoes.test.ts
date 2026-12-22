@@ -101,3 +101,19 @@ describe("resumoRetencoes (linha discreta do faturamento)", () => {
     expect(resumoRetencoes(calcularRetencoes(2800, {}), moeda)).toBe("");
   });
 });
+
+describe("bloqueioRetencoesDaFatura (tela da fatura; caçada fiscal F-3)", () => {
+  it("NFS-e emitida ou em transmissão trava com o motivo dela; cancelada/rejeitada não; a ordem das outras travas segue", async () => {
+    const { bloqueioRetencoesDaFatura } = await import("@/lib/financeiro/retencoes");
+    const uma = [{ status: "A_RECEBER", boletoStatus: null }];
+    expect(bloqueioRetencoesDaFatura({ status: "NF_EMITIDA", contas: uma, notas: [{ status: "CONCLUIDO" }] })).toBe("NFS-e emitida: cancele a nota para mudar as retenções.");
+    expect(bloqueioRetencoesDaFatura({ status: "PC_RECEBIDO", contas: uma, notas: [{ status: "PROCESSANDO" }] })).toBe("NFS-e em transmissão: espere a resposta da prefeitura para mudar as retenções.");
+    expect(bloqueioRetencoesDaFatura({ status: "PC_RECEBIDO", contas: uma, notas: [{ status: "REJEITADO" }, { status: "CANCELADO" }] })).toBeNull();
+    // (o print do "depois" pegou: com uma conta só, a nota não pode virar "várias contas")
+    expect(bloqueioRetencoesDaFatura({ status: "NF_EMITIDA", contas: uma, notas: [{ status: "CONCLUIDO" }] })).not.toMatch(/várias contas/);
+    expect(bloqueioRetencoesDaFatura({ status: "PAGO", contas: uma, notas: [{ status: "CONCLUIDO" }] })).toBe("Fatura paga: as retenções não mudam mais.");
+    expect(bloqueioRetencoesDaFatura({ status: "PC_RECEBIDO", contas: [{ status: "A_RECEBER", boletoStatus: "EMITIDO" }], notas: [] })).toBe("Boleto emitido: cancele o boleto para mudar as retenções.");
+    expect(bloqueioRetencoesDaFatura({ status: "PC_RECEBIDO", contas: [...uma, ...uma], notas: [] })).toBe("Fatura com várias contas (contratos): retenção não disponível aqui.");
+    expect(bloqueioRetencoesDaFatura({ status: "PC_RECEBIDO", contas: uma, notas: [] })).toBeNull();
+  });
+});

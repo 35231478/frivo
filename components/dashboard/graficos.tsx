@@ -163,7 +163,7 @@ export function GraficoFaturamento({ meses, mesAtual }: { meses: { mes: string; 
               })}
             </div>
             {sel && ativo !== null && (
-              <Detalhe titulo={MESES[Number(sel.mes.slice(5, 7)) - 1]} linhas={[["Faturamento", sel.valor]]}
+              <Detalhe titulo={MESES[Number(sel.mes.slice(5, 7)) - 1]} linhas={[["Vendas", sel.valor]]}
                 coluna={ativo} n={n} />
             )}
           </div>
@@ -176,7 +176,7 @@ export function GraficoFaturamento({ meses, mesAtual }: { meses: { mes: string; 
           </div>
         </div>
       </div>
-      <Legenda itens={[{ rotulo: "Faturamento", amostra: <span className="w-2.5 h-2.5 rounded-sm" style={{ background: ENTRADA }} aria-hidden /> }]} />
+      <Legenda itens={[{ rotulo: "Vendas", amostra: <span className="w-2.5 h-2.5 rounded-sm" style={{ background: ENTRADA }} aria-hidden /> }]} />
     </div>
   );
 }

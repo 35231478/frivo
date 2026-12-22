@@ -12,6 +12,7 @@ import { BotaoNovo, CabecalhoLista, MaisAcoes } from "@/components/listagem/cabe
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
+import { TabelaPro, type ColunaPro, type LinhaPro } from "@/components/listagem/tabela-pro";
 import { StatusPill } from "@/components/ui/status-pill";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
@@ -29,6 +30,16 @@ const DICA_RENOVACAO = "Ligado: o responsável técnico recebe por e-mail os dad
  * Anotações 01/12 (D): ARTs — o cadastro único, de todos os clientes. A lista mostra as mais urgentes primeiro
  * (vencidas, vencendo). `?art=<id>` abre a ART na gaveta (o toque da Pendência); `?cliente=<id>` filtra.
  */
+/** As colunas da lista (componente único: esconder, arrastar, largura e "Restaurar padrão", salvo por usuário) */
+const COLUNAS_ARTS: ColunaPro[] = [
+  { id: "numero", titulo: "ART", obrigatoria: true, largura: 185, minimo: 150, classe: "whitespace-nowrap" },
+  { id: "cliente", titulo: "Cliente", minimo: 160 },
+  { id: "tipo", titulo: "Tipo", largura: 105 },
+  { id: "rt", titulo: "Responsável técnico", largura: 165 },
+  { id: "prazo", titulo: "Prazo", largura: 115, classe: "whitespace-nowrap" },
+  { id: "situacao", titulo: "Situação", largura: 140, classe: "whitespace-nowrap" },
+];
+
 export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: {
   clientes: OpcaoSimples[]; rts: RtOpcao[]; podeCriar: boolean; podeEditar: boolean; podeExcluir: boolean;
 }) {
@@ -114,24 +125,44 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
       <FiltrosAplicados filtros={filtros} navegar={navegar} />
 
       {erroLista !== null && <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />}
-      {lista && !filtradas.length && <p className="text-sm text-ink-muted" data-sem-arts>Nenhuma ART por aqui. Cadastre a ART do cliente para usá-la no contrato, no PMOC e no orçamento.</p>}
+      {lista && !filtradas.length && <p className="text-sm text-ink-muted" data-sem-arts>Nenhuma ART cadastrada.</p>}
       {filtradas.length > 0 && (
-        <ul className="divide-y divide-surface-border rounded-lg border border-surface-border bg-surface-card" data-lista-arts>
-          {filtradas.map((a) => (
-            <li key={a.id}>
-              <button type="button" onClick={() => abrir(a.id)} className="flex w-full flex-wrap items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-surface-page focus-visible:ring-2 focus-visible:ring-acento" data-art={a.numero}>
-                <span className="min-w-0 flex-1">
-                  <span className="font-medium text-ink">ART {a.numero}</span>
-                  <span className="block text-xs text-ink-muted">{a.clienteNome} · {ROTULO_TIPO_ART[a.tipo as TipoArt]}{a.rtNome ? ` · ${a.rtNome}` : ""}</span>
-                </span>
-                <span className="text-xs text-ink-muted">{a.tipo === "MULTIPLA" ? plural(a.itens.filter((i) => !i.encerrado).length, "item", "itens") : `até ${dataBr(a.termino)}`}</span>
-                <StatusPill tom={TOM_SITUACAO_ART[a.situacao]} tamanho="sm" data-situacao={a.situacao}>
+        <TabelaPro
+          tela="arts" colunas={COLUNAS_ARTS} atributos={{ "data-tabela-arts": true }}
+          linhas={filtradas.map((a): LinhaPro => ({
+            id: a.id, aoAbrir: () => abrir(a.id), atributos: { "data-art-linha": a.numero },
+            celulas: {
+              numero: <span className="font-medium text-ink">ART {a.numero}</span>,
+              cliente: a.clienteNome,
+              tipo: ROTULO_TIPO_ART[a.tipo as TipoArt],
+              rt: a.rtNome ?? <span className="text-ink-muted">Sem RT</span>,
+              prazo: <span className="text-ink-muted">{a.tipo === "MULTIPLA" ? plural(a.itens.filter((i) => !i.encerrado).length, "item", "itens") : `até ${dataBr(a.termino)}`}</span>,
+              situacao: (
+                <StatusPill tom={TOM_SITUACAO_ART[a.situacao]} tamanho="sm" data-situacao-linha={a.situacao}>
                   {a.situacao === "VENCENDO" || a.situacao === "VENCIDA" ? textoDias(a.dias) : ROTULO_SITUACAO_ART[a.situacao]}
                 </StatusPill>
-              </button>
-            </li>
-          ))}
-        </ul>
+              ),
+            },
+          }))}
+          cartoes={
+            <ul className="divide-y divide-surface-border rounded-lg border border-surface-border bg-surface-card" data-lista-arts>
+              {filtradas.map((a) => (
+                <li key={a.id}>
+                  <button type="button" onClick={() => abrir(a.id)} className="flex w-full flex-wrap items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-surface-page focus-visible:ring-2 focus-visible:ring-acento" data-art={a.numero}>
+                    <span className="min-w-0 flex-1">
+                      <span className="font-medium text-ink">ART {a.numero}</span>
+                      <span className="block text-xs text-ink-muted">{a.clienteNome} · {ROTULO_TIPO_ART[a.tipo as TipoArt]}{a.rtNome ? ` · ${a.rtNome}` : ""}</span>
+                    </span>
+                    <span className="text-xs text-ink-muted">{a.tipo === "MULTIPLA" ? plural(a.itens.filter((i) => !i.encerrado).length, "item", "itens") : `até ${dataBr(a.termino)}`}</span>
+                    <StatusPill tom={TOM_SITUACAO_ART[a.situacao]} tamanho="sm" data-situacao={a.situacao}>
+                      {a.situacao === "VENCENDO" || a.situacao === "VENCIDA" ? textoDias(a.dias) : ROTULO_SITUACAO_ART[a.situacao]}
+                    </StatusPill>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          }
+        />
       )}
 
       <GavetaArt artId={aberta} onFechar={() => abrir(null)} onAlterada={carregar} clientes={clientes} rts={rts} podeEditar={podeEditar} podeExcluir={podeExcluir} />

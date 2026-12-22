@@ -250,7 +250,7 @@ function DaEvaporadora({ e, lista, x, registrar, endereco, pode }: { e: Equipame
 
       {escolher && (
         <section className="space-y-2" data-lista-condensadoras>
-          <h3 className={TITULO_GRUPO}>Condensadoras desta unidade</h3>
+          <h3 className={TITULO_GRUPO}>Condensadoras deste local</h3>
           {candidatas.length > 5 && (
             <label className="relative block">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-subtle" aria-hidden />
@@ -359,7 +359,7 @@ function LigarEvaporadoras({ cond, lista, x, registrar, endereco }: { cond: Equi
 
       {outras.length > 0 && (
         <section className="space-y-2" data-evaporadoras-outras>
-          <h3 className={TITULO_GRUPO}>{sugeridas.length ? "Outras evaporadoras" : "Evaporadoras desta unidade"}</h3>
+          <h3 className={TITULO_GRUPO}>{sugeridas.length ? "Outras evaporadoras" : "Evaporadoras deste local"}</h3>
           {outras.length > 5 && (
             <label className="relative block">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-subtle" aria-hidden />
