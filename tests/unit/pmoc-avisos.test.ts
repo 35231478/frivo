@@ -91,8 +91,8 @@ describe("envio do documento ao cliente", () => {
   it("a mensagem: saudação pelo primeiro nome do contato, o plano sem 'PMOC' em dobro, a vigência, o link e a empresa do usuário", () => {
     const base = { empresa: "Clima Total", url: "https://app/relatorio/pmoc/abc", vigencia: "12/11/2026 a 11/11/2027" };
     expect(mensagemEnvio({ ...base, contato: "  Maria   Lima ", nomePmoc: "PMOC 2027 — Hospital" }))
-      .toBe("Prezado(a) Maria,\n\nSegue o documento do PMOC 2027 — Hospital (vigência: 12/11/2026 a 11/11/2027):\nhttps://app/relatorio/pmoc/abc\n\nAtenciosamente,\nClima Total");
-    expect(mensagemEnvio({ ...base, contato: null, nomePmoc: "Hospital Santa Clara" })).toMatch(/^Prezados,\n\nSegue o documento do PMOC Hospital Santa Clara \(/);
+      .toBe("Olá, Maria.\n\nSegue o documento do PMOC 2027 — Hospital (vigência: 12/11/2026 a 11/11/2027):\nhttps://app/relatorio/pmoc/abc\n\nAtenciosamente,\nClima Total");
+    expect(mensagemEnvio({ ...base, contato: null, nomePmoc: "Hospital Santa Clara" })).toMatch(/^Olá\.\n\nSegue o documento do PMOC Hospital Santa Clara \(/);
     expect(mensagemEnvio({ ...base, contato: "  ", nomePmoc: "pmoc do anexo" })).toContain("Segue o documento do pmoc do anexo (");
     expect(mensagemEnvio({ ...base, nomePmoc: "x", empresa: "Ar Puro" })).not.toMatch(/Clima Total|Termofrio/);
   });

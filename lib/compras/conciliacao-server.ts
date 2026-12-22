@@ -8,11 +8,11 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarData } from "@/lib/utils";
-import { enviarEmailInterno } from "@/lib/email";
 import { montarEmailHtml } from "@/lib/email-templates";
 import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { LABEL_STATUS_PEDIDO, type StatusPedido } from "@/lib/compras/pedido";
+import { enviarEmailAoUsuario } from "@/lib/notificacoes-email/servidor";
 import {
   arred2, arred4, casarItens, PEDIDO_ABERTO_PARA_NF, statusPorCobertura, statusSemNota, sugerirPedidos, textoVinculo, valorRealDoItem,
   type Avaliacao, type NotaConc, type PedidoConc,
@@ -261,7 +261,7 @@ export async function avisarSolicitanteNf(pedidoId: string, notaId: string) {
       where: { id: pedidoId },
       select: {
         id: true, empresaId: true, numero: true, status: true,
-        solicitante: { select: { email: true, nome: true, ativo: true } },
+        solicitante: { select: { id: true, email: true, nome: true, ativo: true } },
         empresa: { select: SELECT_EMPRESA_EMAIL },
         vinculos: { where: { notaId }, select: { quantidade: true, pedidoItem: { select: { descricao: true, unidade: true } } } },
       },
@@ -277,7 +277,7 @@ export async function avisarSolicitanteNf(pedidoId: string, notaId: string) {
       empresa: empresaDoEmail(p.empresa),
       corpoHtml: corpo, botaoLabel: "Abrir o pedido", botaoUrl: `${baseUrl()}/compras/pedidos/${p.id}`,
     });
-    return await enviarEmailInterno(p.empresaId, p.solicitante.email, `Pedido ${p.numero}: chegou a NF ${n.numero} — ${status}`, html);
+    return await enviarEmailAoUsuario(p.empresaId, { id: p.solicitante.id, email: p.solicitante.email }, "PEDIDO_NF", `Pedido ${p.numero}: chegou a NF ${n.numero} — ${status}`, html);
   } catch {
     return { ok: false, erro: "Falha ao avisar o solicitante." };
   }

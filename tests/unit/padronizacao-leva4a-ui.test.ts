@@ -497,7 +497,7 @@ describe("Equipamentos", () => {
     expect($$("[data-alternar-equipamento]")).toEqual([]);
   });
 
-  it("lista de quem tem tudo: Novo e Por foto; na linha, ficha, QR, editar e Inativar (ativo) ou Reativar (inativo)", async () => {
+  it("lista de quem tem tudo: Novo e Por foto; na linha, como no Field, o Editar (e o QR do Frivo); Inativar e Reativar ficam no equipamento aberto", async () => {
     await abrirLista(E(["visualizar", "criar", "editar", "excluir"]));
     expect($("[data-novo-equipamento]")).toBeTruthy();
     // Por foto é uma opção do botão Novo (a seta do botão dividido)
@@ -506,14 +506,14 @@ describe("Equipamentos", () => {
     expect(txt($("[data-novo-por-foto]"))).toContain("Por foto da etiqueta");
     expect($("[data-novo-por-foto]")!.getAttribute("href")).toBe("/equipamentos/novo/foto");
     await clicar($("[data-novo-opcoes]"));
-    expect($$("a, button", acoes("eq1")).map((b) => b.getAttribute("title"))).toEqual(["Ver ficha", "Gerar ou vincular QR Code", "Editar", "Inativar"]);
-    expect($$("a, button", acoes("eq2")).map((b) => b.getAttribute("title"))).toEqual(["Ver ficha", "QR Code vinculado", "Editar", "Reativar"]);
+    expect($$("a, button", acoes("eq1")).map((b) => b.getAttribute("title"))).toEqual(["Gerar ou vincular QR Code", "Editar"]);
+    expect($$("a, button", acoes("eq2")).map((b) => b.getAttribute("title"))).toEqual(["QR Code vinculado", "Editar"]);
   });
 
-  it("editar sem excluir: edita e reativa, mas não inativa; criar sem editar: só cadastra", async () => {
+  it("editar sem excluir: o Editar na linha; criar sem editar: só cadastra", async () => {
     await abrirLista(E(["visualizar", "editar"]));
-    expect($$("a, button", acoes("eq1")).map((b) => b.getAttribute("title"))).toEqual(["Ver ficha", "Gerar ou vincular QR Code", "Editar"]);
-    expect($$("a, button", acoes("eq2")).map((b) => b.getAttribute("title"))).toContain("Reativar");
+    expect($$("a, button", acoes("eq1")).map((b) => b.getAttribute("title"))).toEqual(["Gerar ou vincular QR Code", "Editar"]);
+    expect($$("a, button", acoes("eq2")).map((b) => b.getAttribute("title"))).not.toContain("Reativar");
     act(() => root.unmount());
     await abrirLista(E(["visualizar", "criar"]));
     expect($("[data-novo-equipamento]")).toBeTruthy();

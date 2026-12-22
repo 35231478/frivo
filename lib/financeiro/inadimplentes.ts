@@ -3,6 +3,7 @@ import { celulaCsv } from "@/lib/exportacao/arquivos";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 
+import { saudacao } from "@/lib/mensagens/saudacao";
 /**
  * Análise de inadimplentes (decisão 2 da docs/financeiro/paridade-passagem.md; também a primeira do Relatórios ▾ do
  * Contas a receber, como no Conta Azul): as contas a receber VENCIDAS em aberto, por cliente, com os dias de atraso.
@@ -308,7 +309,7 @@ export function mensagemLembreteCliente(d: {
   const total = d.parcelas.reduce((s, p) => s + cent(p.saldo), 0) / 100;
   const um = d.parcelas.length === 1;
   const linhas = [
-    "Prezados,",
+    saudacao(),
     "",
     um ? "Consta em aberto a cobrança abaixo, já vencida:" : `Constam em aberto as ${d.parcelas.length} cobranças abaixo, já vencidas:`,
     "",

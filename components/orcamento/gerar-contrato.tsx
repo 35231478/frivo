@@ -13,7 +13,7 @@ export function GerarContrato({ orcamentoId }: { orcamentoId: string }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <p className="text-sm text-ink flex items-center gap-1">
-        Orçamento aprovado, ainda sem contrato.
+        Sem contrato.
         <Dica texto={AJUDA} rotulo="Gerar contrato" lado="direita" />
       </p>
       <Link href={`/contratos/novo?orcamentoId=${encodeURIComponent(orcamentoId)}`} data-gerar-contrato

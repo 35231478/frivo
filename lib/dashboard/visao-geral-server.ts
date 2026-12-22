@@ -5,7 +5,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { lerPeriodo, hojeBR, diaMais } from "@/lib/periodo";
+import { faixaDiaCivil, lerPeriodo, hojeBR, diaMais } from "@/lib/periodo";
 import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil, hojeDiaCivil, horaBR, inicioHojeBR } from "@/lib/fuso";
 import { CARD_SO_COBRANCAS, condCardPeriodoPagar, condCardPeriodoReceber, condPeriodoVencimento } from "@/lib/listas/filtros";
 import { whereAtividades } from "@/lib/atividades/lista";
@@ -14,6 +14,7 @@ import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import type { AtividadePainel } from "@/lib/dashboard/operacao-dia";
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
+import { resumoConciliacaoDasContas } from "@/lib/financeiro/conciliacao-server";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { montarFluxoDiario, type DiaFluxo } from "@/lib/financeiro/fluxo-diario";
 import { bancoDaConta, bancoDoCodigo } from "@/lib/financeiro/bancos";
@@ -120,15 +121,21 @@ export async function dadosOperacao(empresaId: string, quem: QuemVe | undefined,
 
 /* ───────── Saldo em contas ───────── */
 
-/** O saldo de hoje de cada conta ativa (a regra única de lib/financeiro/movimentos) e o total, como em Contas financeiras */
+/**
+ * O saldo de hoje de cada conta ativa (a regra única de lib/financeiro/movimentos) e o total, como em Contas financeiras.
+ * Com as conciliações pendentes de cada conta (a mesma contagem da coluna Conciliações de Contas financeiras): null
+ * enquanto a conta nunca importou extrato (não há o que conciliar).
+ */
 export async function dadosSaldo(empresaId: string, agora = new Date()) {
-  const [contas, saldos] = await Promise.all([
+  const [contas, saldos, conciliacao] = await Promise.all([
     prisma.contaBancaria.findMany({
       where: { empresaId, ativo: true }, take: 50,
       orderBy: [{ padrao: "desc" }, { nome: "asc" }],
       select: { id: true, nome: true, codigoBanco: true, banco: true, tipo: true },
     }),
     saldosDaEmpresa(empresaId, agora),
+    // nunca derruba o painel: sem o resumo, as contas aparecem sem o selo
+    resumoConciliacaoDasContas(empresaId).catch((err) => { console.error("[painel] conciliações pendentes", err); return new Map<string, { pendencias: number }>(); }),
   ]);
   return {
     total: saldos.total,
@@ -138,6 +145,7 @@ export async function dadosSaldo(empresaId: string, agora = new Date()) {
       id: c.id, nome: c.nome, codigoBanco: c.codigoBanco, banco: c.banco,
       bancoNome: bancoDoCodigo(c.codigoBanco)?.nome ?? bancoDaConta(c),
       saldo: saldos.porConta.get(c.id) ?? 0,
+      pendencias: conciliacao.get(c.id)?.pendencias ?? null,
     })),
   };
 }
@@ -156,16 +164,28 @@ export async function dadosFluxo(empresaId: string, agora = new Date()): Promise
   return { dias: montarFluxoDiario(e, { de, ate }, hoje).dias };
 }
 
-/* ───────── Faturamento ───────── */
+/* ───────── Gráfico de vendas ───────── */
 
-/** O faturado de cada mês do ano corrente: o card "Total do período" da lista de contas a receber em cada mês */
+/**
+ * As VENDAS de cada mês do ano corrente (o "Gráfico de vendas" da Visão geral do Conta Azul; o "vendas por mês" do
+ * Edione): as contas a receber pela data da venda, a competência (a mesma data da DRE); a conta sem competência vale
+ * pelo vencimento. As mesmas contas do card "Total do período": só cobranças (sem o lançamento parcelado, que é o total
+ * dividido), sem as canceladas e sem a renegociação (vale a cobrança original: o mesmo dinheiro não conta duas vezes).
+ * Antes o gráfico somava pelo mês do VENCIMENTO, que é a cobrança, não a venda.
+ */
 export async function dadosFaturamento(empresaId: string, agora = new Date()) {
   const ano = hojeBR(agora).slice(0, 4);
   const meses = Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, "0")}`);
-  const valores = await Promise.all(meses.map((mes) => prisma.contaReceber.aggregate({
-    where: { empresaId, excluidaEm: null, AND: [CARD_SO_COBRANCAS, condPeriodoVencimento(lerPeriodo({ mes }, agora)) ?? {}, condCardPeriodoReceber("TOTAL", agora) ?? {}] as object[] },
-    _sum: { valor: true },
-  }).then((a) => Number(a._sum.valor ?? 0))));
+  const valores = await Promise.all(meses.map((mes) => {
+    const faixa = faixaDiaCivil(lerPeriodo({ mes }, agora))!;
+    return prisma.contaReceber.aggregate({
+      where: {
+        empresaId, excluidaEm: null,
+        AND: [CARD_SO_COBRANCAS, condCardPeriodoReceber("TOTAL", agora) ?? {}, { OR: [{ dataCompetencia: faixa }, { dataCompetencia: null, dataVencimento: faixa }] }] as object[],
+      },
+      _sum: { valor: true },
+    }).then((a) => Number(a._sum.valor ?? 0));
+  }));
   return { ano: Number(ano), mesAtual: hojeBR(agora).slice(0, 7), meses: meses.map((mes, i) => ({ mes, valor: valores[i] })) };
 }
 

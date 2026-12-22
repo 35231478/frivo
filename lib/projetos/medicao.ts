@@ -14,6 +14,7 @@ import { somarMeses } from "@/lib/projetos/recebimento";
 import { opcoesDiarioEnvio } from "@/lib/projetos/diario";
 import { assinaturaPngAceita } from "@/lib/assinatura-png";
 
+import { saudacao } from "@/lib/mensagens/saudacao";
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const r4 = (n: number) => Math.round((n + Number.EPSILON) * 10000) / 10000;
 /** Folga de comparação das quantidades (4 casas) */
@@ -262,7 +263,7 @@ export const recusaSchema = z.object({
 
 /** A mensagem do WhatsApp (e do e-mail pelo programa de quem envia) */
 export function mensagemMedicao(d: { obra: string; numero: number; periodo: string; valor: number; url: string; empresa: string }): string {
-  return `Prezados,\n\nSegue a ${tituloMedicao(d.numero).toLowerCase()} da obra ${d.obra} (período ${d.periodo}), no valor de ${reais(d.valor)}, para conferência e aprovação:\n${d.url}\n\nAtenciosamente,\n${d.empresa}`;
+  return `${saudacao()}\n\nSegue a ${tituloMedicao(d.numero).toLowerCase()} da obra ${d.obra} (período ${d.periodo}), no valor de ${reais(d.valor)}, para conferência e aprovação:\n${d.url}\n\nAtenciosamente,\n${d.empresa}`;
 }
 export const textoPeriodo = (inicio: string, fim: string) => `${inicio.split("-").reverse().join("/")} a ${fim.split("-").reverse().join("/")}`;
 

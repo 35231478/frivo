@@ -16,7 +16,7 @@ const GRUPOS = {
 export function TelaServicos() {
   return (
     <div>
-      <PageHeader title="Serviços" description="Serviços prestados pela empresa" backHref="/configuracoes" />
+      <PageHeader title="Serviços" backHref="/configuracoes" />
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
         <CadastroPadrao
           entidade="servicos" grupos={GRUPOS}

@@ -4,6 +4,7 @@ import { Printer, Mail, MessageCircle } from "lucide-react";
 import { useOrigem } from "@/components/relatorio/use-origem";
 import { whatsappLink } from "@/lib/utils";
 
+import { saudacao } from "@/lib/mensagens/saudacao";
 interface Props {
   /** Só o escritório envia: para quem abriu o link, fica o Imprimir / PDF */
   comEnvio?: boolean;
@@ -27,7 +28,7 @@ export function RelatorioEnvio({ token, numero, empresaNome, emailDestino, whats
   const printUrl = `${path}/imprimir${consulta}`;
 
   const assunto = `Relatório ${numero} — ${empresaNome}`;
-  const corpo = `Prezados,\n\nSegue o relatório ${numero} para avaliação:\n\n${publicUrl}\n\nAtenciosamente,\n${empresaNome}`;
+  const corpo = `${saudacao()}\n\nSegue o relatório ${numero} para avaliação:\n\n${publicUrl}\n\nAtenciosamente,\n${empresaNome}`;
   const mailto = emailDestino
     ? `mailto:${encodeURIComponent(emailDestino)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`
     : `mailto:?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;

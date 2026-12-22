@@ -22,6 +22,7 @@ import {
 } from "@/lib/ocorrencias/regras";
 import { configOcorrencias, pessoasDaEmpresa, quemTrata, regrasDaEmpresa } from "@/lib/ocorrencias/quem-trata-server";
 import { ABERTA, atualizarEtapas, registrarEvento, semDerrubarOcorrencias } from "@/lib/ocorrencias/servidor";
+import { desligaramEmail } from "@/lib/notificacoes-email/servidor";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const curto = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -134,10 +135,12 @@ async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeo
     prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_EMAIL }),
   ]);
   if (!empresa) return 0;
+  // Quem desligou o resumo por e-mail (Meu perfil › Preferências) fica de fora; o sino e o push seguem iguais
+  const desligados = await desligaramEmail(usuarios.map((u) => u.id), "OCORRENCIAS");
   let enviados = 0;
   for (const u of usuarios) {
     const delas = porPessoa.get(u.id) ?? [];
-    if (!delas.length || !u.email.trim()) continue;
+    if (!delas.length || !u.email.trim() || desligados.has(u.id)) continue;
     const itens = delas.map((l) => {
       const cliente = l.cliente ? l.cliente.nomeFantasia || l.cliente.nome : "";
       const linha = linhaDoResumo({ tipo: l.tipo as TipoOcorrencia, titulo: tituloDe(l), etapa: (l.etapa as EtapaOcorrencia) ?? "A_ORCAR", diasNaEtapa: diasEntre(l.etapaEm ?? l.criadoEm, agora) });

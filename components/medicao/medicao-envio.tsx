@@ -6,6 +6,7 @@ import { whatsappLink } from "@/lib/utils";
 import { numeroFatura, referenciaNota } from "@/lib/faturamento/fatura";
 import { ORIGEM_PORTAL } from "@/lib/portal/fatura-portal";
 
+import { saudacao } from "@/lib/mensagens/saudacao";
 interface Props {
   token: string;
   numero: string;
@@ -27,9 +28,10 @@ export function MedicaoEnvio({ token, numero, avulsa, empresaNome, emailDestino,
   const printUrl = soImprimir ? `/medicao/${token}/imprimir?origem=${ORIGEM_PORTAL}` : `/medicao/${token}/imprimir`;
 
   const assunto = `${referenciaNota({ numero, avulsa })} — ${empresaNome}`;
+  const ola = saudacao();
   const corpo = avulsa
-    ? `Prezados,\n\nSegue a fatura nº ${numeroFatura(numero)}:\n\n${publicUrl}\n\nAtenciosamente,\n${empresaNome}`
-    : `Prezados,\n\nSegue a medição ${numero} para avaliação:\n\n${publicUrl}\n\nAtenciosamente,\n${empresaNome}`;
+    ? `${ola}\n\nSegue a fatura nº ${numeroFatura(numero)}:\n\n${publicUrl}\n\nAtenciosamente,\n${empresaNome}`
+    : `${ola}\n\nSegue a medição ${numero} para avaliação:\n\n${publicUrl}\n\nAtenciosamente,\n${empresaNome}`;
   const mailto = emailDestino
     ? `mailto:${encodeURIComponent(emailDestino)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`
     : `mailto:?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
