@@ -185,3 +185,13 @@ export function baseRetencoes(m: { valorTotal: unknown; valorLiquido: unknown; i
   const c = m.itens.reduce((s, i, k) => ((i.tipo ?? "SERVICO") === "SERVICO" ? s + Math.round(valores[k] * 100) - Math.round(descontos[k] * 100) : s), 0);
   return Math.max(c, 0) / 100;
 }
+
+/**
+ * As retenções da fatura inteira: cada imposto sobre a base dele (só os serviços) e o líquido que o cliente paga, que é
+ * o valor da nota menos o retido. Com produto na fatura, a base é menor que o valor da nota.
+ */
+export function retencoesDaFatura(m: Parameters<typeof baseRetencoes>[0] & Partial<Record<CampoRetencao, unknown>>): Detalhamento {
+  const d = calcularRetencoes(baseRetencoes(m), retencoesDaMedicao(m));
+  const bruto = centavos(Number(m.valorLiquido));
+  return { ...d, bruto: bruto / 100, liquido: (bruto - centavos(d.total)) / 100 };
+}

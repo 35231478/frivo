@@ -9,7 +9,7 @@ import { serieDoContrato } from "@/lib/financeiro/serie";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { origemDaConta } from "@/lib/financeiro/conta-receber-gestao";
-import { calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
+import { calcularRetencoes, retencoesDaFatura, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -77,9 +77,9 @@ export function relatoriosDaOs(rs: { id: string; ordemServicoId: string; ordemSe
 const INCLUDE_ORIGEM = {
       medicao: {
         select: {
-          id: true, numero: true, status: true, avulsa: true, valorLiquido: true, valorRetencoes: true,
+          id: true, numero: true, status: true, avulsa: true, valorTotal: true, valorLiquido: true, valorRetencoes: true,
           retIssAliquota: true, retIrAliquota: true, retPisAliquota: true, retCofinsAliquota: true, retCsllAliquota: true, retInssAliquota: true,
-          itens: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordemServicoId: true, orcamentoId: true }, orderBy: { ordem: "asc" } },
+          itens: { select: { tipo: true, descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordemServicoId: true, orcamentoId: true }, orderBy: { ordem: "asc" } },
           relatorios: { select: { id: true, numero: true, ordemServicoId: true, ordemServico: { select: { numero: true } } } },
         },
       },
@@ -250,7 +250,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     faturamento,
     // Bruto, cada retenção e o líquido — quando a medição tem retenção marcada ou a receita avulsa (o lançamento, na
     // parcela) nasceu com retenção na fonte
-    retencoes: c.medicao && num(c.medicao.valorRetencoes) > 0 ? calcularRetencoes(num(c.medicao.valorLiquido), retencoesDaMedicao(c.medicao))
+    retencoes: c.medicao && num(c.medicao.valorRetencoes) > 0 ? retencoesDaFatura(c.medicao)
       : num((lanc ?? conta).valorRetencoes) > 0 && (lanc ?? conta).valorBruto != null ? calcularRetencoes(num((lanc ?? conta).valorBruto), retencoesDaMedicao(lanc ?? conta)) : null,
     orcamento: c.orcamento ? { id: c.orcamento.id, codigo: c.orcamento.codigo, nome: c.orcamento.nome } : null,
     contrato: c.contrato,

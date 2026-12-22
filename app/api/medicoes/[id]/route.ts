@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { travarParaFaturar } from "@/lib/faturamento-os";
-import { calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
+import { retencoesDaFatura } from "@/lib/financeiro/retencoes";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { medicaoSchema } from "@/lib/validations";
 import { calcularTotaisMedicao } from "@/lib/medicao-helpers";
+import { totalDoUnitario } from "@/lib/orcamentos/calculo";
 import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } from "@/lib/cadastros/regras-arquivar";
 import { precosAnterioresDaMedicao, registrarPrecoDeTabelaNaFatura, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { itensDaMedicaoParaTrava } from "@/lib/precos/trava-tabela";
@@ -80,8 +81,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!trava.veredito.ok) return NextResponse.json({ erro: trava.veredito.erro, precoTabela: true }, { status: trava.veredito.status });
   const motivoPrecoTabela = trava.veredito.motivo;
   const totais = calcularTotaisMedicao(data.itens, data.descontoValor, data.descontoPercent);
-  // Retenções marcadas continuam as mesmas; o valor delas acompanha o novo valor da nota
-  const retencoes = calcularRetencoes(totais.valorLiquido, retencoesDaMedicao(existente));
+  // Retenções marcadas continuam as mesmas; o valor delas acompanha os serviços da nota (produto não entra na base)
+  const retencoes = retencoesDaFatura({ ...existente, ...totais, itens: data.itens.map((i) => ({ tipo: i.tipo, valorTotal: totalDoUnitario(i.quantidade, i.valorUnitario) })) });
   if (retencoes.liquido < 0) return NextResponse.json({ erro: "As retenções passam do novo valor. Ajuste as retenções antes." }, { status: 400 });
 
   // Trava (a/c): a edição não pode trazer OS/orçamento já faturado em OUTRA medição viva
