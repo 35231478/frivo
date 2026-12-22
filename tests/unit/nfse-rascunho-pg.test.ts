@@ -1,6 +1,6 @@
 /**
  * EDITOR DA NOTA (Frente F, item 3b): o rascunho da emissão da NFS-e — rotas reais, Prisma real, PostgreSQL real. Prova:
- *  - "Salvar rascunho" guarda as descrições e quem salvou; salvar de novo atualiza o mesmo (um por medição);
+ *  - "Salvar rascunho" guarda as descrições, os e-mails e quem salvou; salvar de novo atualiza o mesmo (um por medição);
  *  - a prévia da emissão devolve o rascunho a quem emite (e não devolve a quem só vê as medições);
  *  - "Descartar rascunho" apaga só o desta medição;
  *  - multiempresa: medição de outra empresa = 404 para salvar, descartar e ler; o rascunho da outra não aparece;
@@ -75,6 +75,13 @@ describe.skipIf(!URL_PG)("Rascunho da emissão da NFS-e (PostgreSQL real)", () =
     await prisma?.$disconnect();
   });
 
+  it("guarda os e-mails da tela: só os válidos, sem repetir", async () => {
+    const r = await chamar("fiscal/notas/rascunho", "PUT", "", { medicaoId: "m1", discriminacoes: {}, emails: ["dir@jardim.com", "DIR@jardim.com", "x", "nf@jardim.com"] });
+    expect(r.status).toBe(200);
+    expect(r.json.rascunho.emails).toEqual(["dir@jardim.com", "nf@jardim.com"]);
+    expect((await chamar("fiscal/notas/rascunho", "PUT", "", { medicaoId: "m1", discriminacoes: {}, emails: Array(11).fill("a@x.com") })).status).toBe(400);
+  });
+
   it("salva as descrições e quem salvou; salvar de novo atualiza o mesmo rascunho; nenhuma nota é criada", async () => {
     const r = await chamar("fiscal/notas/rascunho", "PUT", "", { medicaoId: "m1", discriminacoes: { g1: "Manutenção de dezembro | Bloco A" } });
     expect(r.status).toBe(200);
@@ -109,7 +116,7 @@ describe.skipIf(!URL_PG)("Rascunho da emissão da NFS-e (PostgreSQL real)", () =
 
   it("medição cancelada não guarda rascunho; corpo com campo a mais = 400", async () => {
     expect((await chamar("fiscal/notas/rascunho", "PUT", "", { medicaoId: "m2", discriminacoes: { g1: "x" } })).status).toBe(409);
-    expect((await chamar("fiscal/notas/rascunho", "PUT", "", { medicaoId: "m1", discriminacoes: {}, emails: ["a@x.com"] })).status).toBe(400);
+    expect((await chamar("fiscal/notas/rascunho", "PUT", "", { medicaoId: "m1", discriminacoes: {}, empresaId: "e2" })).status).toBe(400);
     expect(await prisma.nfseRascunho.count({ where: { medicaoId: "m2" } })).toBe(0);
   });
 

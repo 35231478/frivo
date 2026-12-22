@@ -27,10 +27,10 @@ const grupo = (chave: string, discriminacao: string) => ({
 });
 const PREVIA = {
   medicao: { id: "m1", numero: "MED-1", status: "PC_RECEBIDO" }, ambiente: "HOMOLOGACAO", ambienteLabel: "Homologação (testes)",
-  tomador: { nome: "Rede Exemplo", cpfCnpj: "11222333000181" }, pendencias: [], itensSemServico: [], jaEmNota: 0, produtos: { quantidade: 0, valor: 0 },
+  tomador: { nome: "Rede Exemplo", cpfCnpj: "11222333000181", email: "nf@rede.com", emails: ["nf@rede.com", "copia@rede.com"] }, pendencias: [], itensSemServico: [], jaEmNota: 0, produtos: { quantidade: 0, valor: 0 },
   grupos: [grupo("g1", "Manutenção preventiva"), grupo("g2", "Instalação")],
 };
-const RASCUNHO = { discriminacoes: { g1: "Manutenção de dezembro | Bloco A" }, atualizadoEm: new Date(2026, 11, 22, 14, 50).toISOString(), por: "Marina Souza" };
+const RASCUNHO = { discriminacoes: { g1: "Manutenção de dezembro | Bloco A" }, emails: ["dir@rede.com"], atualizadoEm: new Date(2026, 11, 22, 14, 50).toISOString(), por: "Marina Souza" };
 
 let previa: any; let rascunho: any; let chamadas: { url: string; metodo: string; corpo: any }[];
 let root: Root; let caixa: HTMLDivElement;
@@ -66,8 +66,9 @@ async function abrir() {
 }
 
 describe("Emitir NFS-e: rascunho", () => {
-  it("abre com o texto do rascunho no lugar do sugerido e diz quando e quem salvou", async () => {
+  it("abre com o texto e os e-mails do rascunho no lugar dos sugeridos e diz quando e quem salvou", async () => {
     await abrir();
+    expect([...document.querySelectorAll("[data-emails-nota] [data-chip]")].map((c) => c.getAttribute("data-chip"))).toEqual(["dir@rede.com"]);
     expect($<HTMLTextAreaElement>('[data-discriminacao="g1"]')!.value).toBe("Manutenção de dezembro | Bloco A");
     expect($<HTMLTextAreaElement>('[data-discriminacao="g2"]')!.value).toBe("Instalação");
     expect(txt($("[data-rascunho-salvo] span"))).toBe("Rascunho salvo em 22/12 às 14:50 por Marina");
@@ -85,7 +86,7 @@ describe("Emitir NFS-e: rascunho", () => {
     await clicar($('[data-acao="salvar-rascunho"]'));
     const put = chamadas.find((c) => c.metodo === "PUT")!;
     expect(put.url).toBe("/api/fiscal/notas/rascunho");
-    expect(put.corpo).toEqual({ medicaoId: "m1", discriminacoes: { g1: "Manutenção de dezembro | Bloco A", g2: "Instalação do split | Sala 2" } });
+    expect(put.corpo).toEqual({ medicaoId: "m1", discriminacoes: { g1: "Manutenção de dezembro | Bloco A", g2: "Instalação do split | Sala 2" }, emails: ["dir@rede.com"] });
     expect(chamadas.some((c) => c.metodo === "POST")).toBe(false);
     expect(txt($("[data-rascunho-salvo]"))).toContain("Rascunho salvo em 22/12 às 15:05");
   });
@@ -96,17 +97,33 @@ describe("Emitir NFS-e: rascunho", () => {
     expect(chamadas.find((c) => c.metodo === "DELETE")!.url).toBe("/api/fiscal/notas/rascunho?medicaoId=m1");
     expect($<HTMLTextAreaElement>('[data-discriminacao="g1"]')!.value).toBe("Manutenção preventiva");
     expect($("[data-rascunho-salvo]")).toBeNull();
+    // os e-mails voltam aos sugeridos do cliente
+    expect([...document.querySelectorAll("[data-emails-nota] [data-chip]")].map((c) => c.getAttribute("data-chip"))).toEqual(["nf@rede.com", "copia@rede.com"]);
   });
 
-  it("sem rascunho, nenhuma linha; sem nota a emitir, nenhum Salvar rascunho", async () => {
+  it("sem rascunho, nenhuma linha e os e-mails sugeridos; sem nota a emitir, nenhum Salvar rascunho", async () => {
     rascunho = null;
     await abrir();
     expect($("[data-rascunho-salvo]")).toBeNull();
+    expect([...document.querySelectorAll("[data-emails-nota] [data-chip]")].map((c) => c.getAttribute("data-chip"))).toEqual(["nf@rede.com", "copia@rede.com"]);
+    expect(txt($("[data-email-nota]"))).toContain("nf@rede.com");
+    // o Emitir manda os e-mails junto
+    previa = { ...PREVIA };
     expect($('[data-acao="salvar-rascunho"]')).not.toBeNull();
     act(() => root.unmount()); caixa.remove();
     previa = { ...PREVIA, grupos: [] };
     await abrir();
     expect($('[data-acao="salvar-rascunho"]')).toBeNull();
+  });
+});
+
+describe("Emitir NFS-e: NBS e deduções preparados e desligados", () => {
+  it("os dois campos aparecem vazios, com o aviso de que estão desligados", async () => {
+    await abrir();
+    const nbs = [...document.querySelectorAll('[data-campo-desligado="nbs"]')].map(txt);
+    const ded = [...document.querySelectorAll('[data-campo-desligado="deducoes"]')].map(txt);
+    expect(nbs).toEqual(["NBS— Desligado: falta validar com o contador.", "NBS— Desligado: falta validar com o contador."].map((t) => t.replace("— ", "—")));
+    expect(ded).toEqual(["DeduçõesR$ 0,00Desligado: falta validar com o contador.", "DeduçõesR$ 0,00Desligado: falta validar com o contador."].map((t) => t.replace(/\u00a0/g, " ")));
   });
 });
 

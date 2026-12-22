@@ -69,6 +69,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "MEDICAO_DISPONIVEL", nome: "Medição/Relatório Disponível", assunto: "Fatura de {{mes_referencia}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A fatura de <strong>{{mes_referencia}}</strong>, no valor de <strong>{{valor}}</strong>, está disponível para conferência e aprovação.</p>`,
     botaoLabel: "Ver a fatura", botaoVar: "link_documento" },
+  // Frente F, item 3b: o "Enviar por e-mail" da NFS-e autorizada (PDF e XML em anexo)
+  { tipo: "NFSE_EMITIDA", nome: "Nota fiscal de serviço emitida", assunto: "Nota fiscal de serviço {{numero_nota}} — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>Segue em anexo a nota fiscal de serviço <strong>{{numero_nota}}</strong>, de <strong>{{referencia}}</strong>, no valor de <strong>{{valor}}</strong> (PDF e XML).</p>` },
   { tipo: "PMOC_DOCUMENTO", nome: "Documento do PMOC", assunto: "PMOC {{pmoc_nome}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue o documento do Plano de Manutenção, Operação e Controle <strong>{{pmoc_nome}}</strong>, com vigência de <strong>{{vigencia}}</strong>.</p><p>O documento traz os equipamentos cobertos, o cronograma de manutenção e o responsável técnico.</p>`,
     botaoLabel: "Abrir o documento", botaoVar: "link_documento" },

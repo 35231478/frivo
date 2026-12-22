@@ -9,11 +9,12 @@ import { emitirNotas, ErroEmissao, listarNotas, previaEmissao } from "@/lib/nfse
 import { marcarAvisosVistos } from "@/lib/nfse/webhook-server";
 import { lerRascunho } from "@/lib/nfse/rascunho-server";
 import { limparDiscriminacoes } from "@/lib/nfse/rascunho";
+import { MAX_EMAILS_NOTA } from "@/lib/nfse/emails";
 
 /**
  * NFS-e da medição (ou da OS concluída, pela medição dela).
  *   GET  ?medicaoId=… | ?osId=…  [&previa=1]  as notas (e, com previa, o que falta e as notas que vão sair)
- *   POST { medicaoId, origem, ordemServicoId?, discriminacoes? }  emite (Financeiro › Fiscal)
+ *   POST { medicaoId, origem, ordemServicoId?, discriminacoes?, emails? }  emite (Financeiro › Fiscal)
  *   Com previa, quem emite recebe também o rascunho salvo (rascunho/route.ts).
  * Ver: Fiscal ou Medições. Empresa sempre a da sessão; id de outra empresa = 404. Quem tem Fiscal e
  * abre as notas tira do sino o resultado delas (autorizada/rejeitada).
@@ -65,6 +66,8 @@ const schema = z.object({
   origem: z.enum(["OS", "MEDICAO"]),
   ordemServicoId: z.string().max(40).nullish(),
   discriminacoes: z.record(z.string().max(500), z.string().max(4000)).optional(),
+  // Frente F, item 3b: os e-mails que recebem a nota (guardados nela; não vão ao PlugNotas)
+  emails: z.array(z.string().max(254)).max(MAX_EMAILS_NOTA).optional(),
 }).strict();
 
 export async function POST(req: NextRequest) {

@@ -1,6 +1,7 @@
 /**
  * EDITOR DA NOTA (Frente F, item 3b): o rascunho da emissão da NFS-e, sem banco (a tela e o servidor usam).
- * O rascunho guarda a descrição de cada nota pela chave do grupo. Só guarda: nada vai à prefeitura até o "Emitir".
+ * O rascunho guarda a descrição de cada nota pela chave do grupo e os e-mails que vão receber a nota. Só guarda: nada vai
+ * à prefeitura até o "Emitir".
  */
 
 /** Teto de cada descrição guardada (o mesmo do POST da emissão); a tela avisa antes, pelo MAX_DISCRIMINACAO */
@@ -10,6 +11,8 @@ export const MAX_GRUPOS_RASCUNHO = 50;
 
 export interface Rascunho {
   discriminacoes: Record<string, string>;
+  /** Os e-mails que vão receber a nota; vazio = os sugeridos do cliente */
+  emails: string[];
   atualizadoEm: string;
   /** Quem salvou por último (nome); vazio quando a pessoa saiu da empresa */
   por: string | null;
