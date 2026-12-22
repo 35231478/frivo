@@ -378,6 +378,12 @@ html:has(.app-tecnico-rolagem) body {
   @media (max-width: 1023.98px) {
     .sticky[data-barra-acoes] { bottom: 0; }
   }
+  /* Ajuda (ⓘ) da faixa de totais no celular: a área de toque invisível de 44 px desce para dentro do card. Em volta do
+     ícone (no canto de cima, à direita) ela passava 7 px acima do card e 5 px à direita do último, e a faixa (que rola
+     para o lado) cortava essa parte. O ícone fica no mesmo lugar; no lg, igual. */
+  @media (max-width: 1023.98px) {
+    [data-faixa-resumo] [data-dica]::before { inset: -6px -8px -20px -18px; }
+  }
   /* Alvos de toque mínimos 44x44 (acessibilidade mobile) */
   .touch-target {
     min-width: 44px;

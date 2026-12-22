@@ -119,9 +119,12 @@ describe("DRE e Visão de caixa no celular", () => {
 });
 
 describe("ícone de ajuda da faixa de totais no celular", () => {
-  it("abaixo do lg fica no meio da altura e longe da borda: a área de 44 px não é cortada pela faixa que rola", () => {
-    const c = ler("components/listagem/faixa-resumo.tsx");
-    // antes: top-1.5 right-2 em toda largura; a faixa (overflow-x-auto) cortava 7 px em cima e, no último card, a direita
-    expect(c).toContain('<span className="absolute top-1.5 right-2 max-lg:top-1/2 max-lg:-translate-y-1/2 max-lg:right-3.5 print:hidden">');
+  it("abaixo do lg a área de toque (44 px) desce para dentro do card: a faixa que rola não corta a parte de cima nem a direita", () => {
+    // antes: a área de 44 px em volta do ícone (top-1.5 right-2) passava 7 px acima do card e 5 px à direita do último,
+    // e a faixa (overflow-x-auto) cortava: 9 de 16 pontos de toque caíam no botão
+    const css = ler("app/globals.css");
+    expect(css).toMatch(/@media \(max-width: 1023\.98px\) \{\s*\[data-faixa-resumo\] \[data-dica\]::before \{ inset: -6px -8px -20px -18px; \}\s*\}/);
+    // o desenho fica igual: o ícone continua no canto do card
+    expect(ler("components/listagem/faixa-resumo.tsx")).toContain('<span className="absolute top-1.5 right-2 print:hidden"><Dica');
   });
 });
