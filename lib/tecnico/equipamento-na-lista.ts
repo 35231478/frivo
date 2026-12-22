@@ -61,9 +61,13 @@ export interface LinhaEquipamento {
 }
 
 /** O tipo curto com a capacidade ("Split Hi-Wall (parede)" de 9000 BTU/h → "Split 9.000"); null = sem tipo */
+/** O nome curto do tipo, sem a capacidade: "Split Hi-Wall (parede)" → "Split" */
+const nomeDoTipoCurto = (q: Pick<Info, "descricao" | "tipo">) =>
+  limpo((q.tipo?.nome || (q.descricao ?? "").split(/\s*[—–]\s*/)[0]).replace(/\([^)]*\)/g, " ").replace(/\bhi[\s-]?wall\b/gi, " "));
+
 export function tipoCurto(q: Pick<Info, "descricao" | "tipo" | "capacidade">): string | null {
-  const [tipoDaDescricao = "", capDaDescricao = ""] = (q.descricao ?? "").split(/\s*[—–]\s*/);
-  const nome = limpo((q.tipo?.nome || tipoDaDescricao).replace(/\([^)]*\)/g, " ").replace(/\bhi[\s-]?wall\b/gi, " "));
+  const [, capDaDescricao = ""] = (q.descricao ?? "").split(/\s*[—–]\s*/);
+  const nome = nomeDoTipoCurto(q);
   const cap = (formatarCapacidade(q.capacidade) ?? limpo(capDaDescricao))?.replace(/\s*BTU\/h$/i, "") || null;
   return [nome, cap].filter(Boolean).join(" ") || null;
 }
@@ -85,7 +89,8 @@ export function linhaDoEquipamento(q: Info): LinhaEquipamento {
   // (tira primeiro o texto mais longo: "Split Sala 1" com o tipo "Split Sala 1" e a sala "Sala 1" não sobra nada; o tipo
   // sem a capacidade também sai: "Split Sala 110" na Sala 110, tipo "Split — 18.000 BTU/h", não diz nada novo)
   const tipoSemCapacidade = limpo((q.descricao ?? "").split(/\s*[—–]\s*/)[0]);
-  const tirar = [grande, descricao, sala, tipoSemCapacidade].filter((t): t is string => !!t).map(chave).sort((a, b) => b.length - a.length);
+  // (e o tipo curto: "Split Sala B01" na Sala B01, do tipo "Split Hi-Wall (parede)", também não diz nada novo — varredura 22/12)
+  const tirar = [grande, descricao, sala, tipoSemCapacidade, nomeDoTipoCurto(q)].filter((t): t is string => !!t).map(chave).sort((a, b) => b.length - a.length);
   const sobra = titulo ? tirar.reduce((k, t) => (t ? k.replace(t, "") : k), chave(titulo)) : "";
   const nome = titulo && sobra ? titulo : null;
   return { sala: grande, bloco, nome, tipo, tipoCurto: tipo ? tipoCurto(q) : null, marca: limpo(marcaPadronizada(q.marca)), tag: limpo(q.tag) };

@@ -282,7 +282,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect(r.json).toMatchObject({ canal: "WHATSAPP", publicUrl: `https://app.exemplo.com/relatorio/pmoc/${tokenPublico}`, para: "(11) 97777-1234", emailEnviado: false });
     const url = new URL(r.json.whatsappUrl);
     expect(`${url.origin}${url.pathname}`).toBe("https://wa.me/5511977771234"); // o WhatsApp do contato principal, com o DDI
-    expect(url.searchParams.get("text")).toBe(`Prezado(a) Maria,\n\nSegue o documento do PMOC 2027 — Hospital (vigência: 12/11/2026 a 11/11/2027):\n${r.json.publicUrl}\n\nAtenciosamente,\nClima Total`);
+    expect(url.searchParams.get("text")).toBe(`Olá, Maria.\n\nSegue o documento do PMOC 2027 — Hospital (vigência: 12/11/2026 a 11/11/2027):\n${r.json.publicUrl}\n\nAtenciosamente,\nClima Total`);
     expect(await historico(id)).toEqual([["Documento enviado por WhatsApp", "Maria Lima · (11) 97777-1234", "uA"]]);
 
     // enviar de novo: o MESMO link (o token nasce uma vez); mais uma linha no histórico
@@ -302,7 +302,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
   it("ENVIAR: sem contato principal vale o cadastro do cliente; sem telefone nenhum, o contato é escolhido no WhatsApp", async () => {
     const id = await plano();
     const doCliente = await chamar("enviar", "POST", { id, corpo: { canal: "WHATSAPP" } });
-    expect(doCliente.json.whatsappUrl).toMatch(/^https:\/\/wa\.me\/5511988880000\?text=Prezados/);
+    expect(doCliente.json.whatsappUrl).toMatch(/^https:\/\/wa\.me\/5511988880000\?text=Ol%C3%A1/);
     expect((await historico(id))[0]).toEqual(["Documento enviado por WhatsApp", "(11) 98888-0000", "uA"]);
     // contato inativo ou não principal não vale; o de outra empresa também não
     await prisma.contatoCliente.createMany({ data: [

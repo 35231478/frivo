@@ -176,6 +176,8 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
         const atual = e.respostas[op.itemId] ?? VAZIA;
         const d = op.dados;
         const nova: RespostaTela = { ...atual };
+        // O desmarcar de uma resposta que outro técnico já trocou não vale (o servidor faz o mesmo: lib/execucao/acoes)
+        if (d.status === null && d.de && atual.status !== d.de && d.observacao === undefined && d.valor === undefined && d.unidade === undefined) return e;
         if (d.observacao !== undefined) nova.observacao = limpar(d.observacao);
         if (ehCalculada(grandezaDoItem(item)) && (d.valor !== undefined || d.status !== undefined || d.unidade !== undefined)) return e; // o servidor recusa
         if (item.tipoResposta === "MEDICAO") {

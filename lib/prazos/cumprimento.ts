@@ -42,8 +42,8 @@ export const ROTULO_ESTADO: Record<EstadoCumprimento, string> = {
 export const LEGENDA_ESTADO: Record<EstadoCumprimento, string> = {
   CUMPRIDO: "O prazo foi medido e atendido.",
   DESCUMPRIDO: "O prazo foi medido e não foi atendido.",
-  CAUSA_CLIENTE: "O prazo não foi atendido por uma causa do cliente — falta de acesso ao local, ausência do responsável ou pendência dele —, conferida e marcada pela gestão na ordem de serviço. Fica fora do percentual, como prevê o contrato, e aparece aqui com o motivo à vista.",
-  SEM_REGISTRO: "A OS encerrou sem o registro que mede este prazo (o técnico não tocou “Cheguei”). Fica fora do percentual: não afirmamos atraso que ninguém mediu.",
+  CAUSA_CLIENTE: "O prazo não foi atendido por causa do cliente (sem acesso ao local, responsável ausente ou pendência dele), conferida e marcada pela gestão na OS. Fica fora do percentual, como prevê o contrato.",
+  SEM_REGISTRO: "A OS encerrou sem o registro que mede este prazo (o técnico não tocou “Cheguei”). Fica fora do percentual: atraso sem medição não conta.",
 };
 
 /* ───────── de cada prazo para o estado ───────── */
@@ -274,7 +274,7 @@ export function resumoCumprimento(linhas: LinhaCumprimento[]): ResumoCumprimento
 
 /** A frase que explica, em todo lugar, por que o "sem registro" não entra na conta. */
 export const NOTA_SEM_REGISTRO =
-  "Os casos sem registro ficam fora do percentual: a OS encerrou sem o registro que mede o prazo, e não afirmamos um atraso que ninguém mediu.";
+  "Os casos sem registro ficam fora do percentual: a OS encerrou sem o registro que mede o prazo, e atraso sem medição não conta.";
 
 /**
  * A frase que explica a pausa, em linguagem de cliente — a mesma na tela, no papel e em qualquer

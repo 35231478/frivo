@@ -114,7 +114,7 @@ export function EmailConfigClient() {
         </FormGrid>
         <FormGrid>
           <FormField label="Nome remetente"><Input value={c.nomeRemetente ?? ""} onChange={(e) => set("nomeRemetente", e.target.value)} placeholder="Sua Empresa" /></FormField>
-          <FormField label="E-mail de resposta (reply-to)"><Input value={c.replyTo ?? ""} onChange={(e) => set("replyTo", e.target.value)} placeholder="financeiro@suaempresa.com.br" /></FormField>
+          <FormField label="E-mail de resposta"><Input value={c.replyTo ?? ""} onChange={(e) => set("replyTo", e.target.value)} placeholder="financeiro@suaempresa.com.br" /></FormField>
         </FormGrid>
         {resultado && (
           <div className={`flex items-center gap-2 text-sm rounded-lg px-3 py-2 ${resultado.ok ? "bg-success-50 text-success-700" : "bg-atrasado-claro text-atrasado-texto"}`}>

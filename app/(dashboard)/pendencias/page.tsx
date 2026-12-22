@@ -15,6 +15,8 @@ import type { Permissoes } from "@/lib/permissoes";
 import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
 import { ocorrenciasLigadas } from "@/lib/ocorrencias/quem-trata-server";
 
+import { emSomenteLeitura } from "@/lib/acesso/somente-leitura";
+
 export const metadata: Metadata = { title: "Pendências" };
 
 const AJUDA = "O que precisa de ação hoje, por área, conforme o seu perfil. As contas do dia aparecem só aqui.";
@@ -24,7 +26,7 @@ export default async function PendenciasPage() {
   const session = await exigirSessao();
   const u = session.user;
   const escopoTecnico = escopoDaSessao(session);
-  const escopo = escopoDoSino({ permissoes: u.permissoes, role: u.role, restrito: escopoTecnico.restrito });
+  const escopo = escopoDoSino({ permissoes: u.permissoes, role: u.role, restrito: escopoTecnico.restrito, somenteLeitura: emSomenteLeitura(u) });
   const contagem = await contarSino({ empresaId: u.empresaId, usuarioId: u.id!, escopo, filtroTecnico: filtroEscopo(escopoTecnico), quem: u, painel: true });
   const areas = painelDePendencias(contagem, escopo);
   const total = totalDoPainel(areas);

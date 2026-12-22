@@ -162,7 +162,7 @@ describe("o que a tela manda", () => {
   });
   it("a mensagem do envio: a obra, o período, o valor a faturar e o link", () => {
     expect(sp(mensagemMedicao({ obra: "OBR-7 Sede (fictícia)", numero: 2, periodo: textoPeriodo("2027-02-01", "2027-02-28"), valor: 11970, url: "https://app.exemplo/obra/medicao/tok", empresa: "Ventura (fictícia)" })))
-      .toBe("Prezados,\n\nSegue a medição 2 da obra OBR-7 Sede (fictícia) (período 01/02/2027 a 28/02/2027), no valor de R$ 11.970,00, para conferência e aprovação:\nhttps://app.exemplo/obra/medicao/tok\n\nAtenciosamente,\nVentura (fictícia)");
+      .toBe("Olá.\n\nSegue a medição 2 da obra OBR-7 Sede (fictícia) (período 01/02/2027 a 28/02/2027), no valor de R$ 11.970,00, para conferência e aprovação:\nhttps://app.exemplo/obra/medicao/tok\n\nAtenciosamente,\nVentura (fictícia)");
   });
 });
 

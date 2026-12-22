@@ -451,7 +451,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     await prisma.atividadeEquipamento.deleteMany({ where: { atividadeId: s.atividade, equipamentoId: "q2" } });
     expect(await relatorio()).toBe("1 de 1 relatório");
     // Formulário obrigatório para concluir (tipo de OS × tipo de equipamento): sem preencher, incompleto
-    await prisma.formularioTemplate.create({ data: { id: "f1", empresaId: "e1", nome: "Laudo", campos: { create: [{ id: "fc1", label: "Corrente", tipo: "TEXTO_CURTO" }] } } });
+    await prisma.formularioTemplate.create({ data: { id: "f1", empresaId: "e1", nome: "Laudo", campos: { create: [{ id: "fc1", label: "Corrente", tipo: "TEXTO_CURTO", obrigatorio: true }] } } }); // só a pergunta obrigatória é cobrada (#1279)
     await prisma.formTypeMapping.create({ data: { empresaId: "e1", tipoEquipamentoId: "te1", tipoOsId: "toPrev", formularioTemplateId: "f1", obrigatorioConcluir: true } });
     expect(await relatorio()).toBe("0 de 1 relatório");
     await prisma.respostaFormularioEquipamento.create({ data: { empresaId: "e1", atividadeId: s.atividade, equipamentoId: "q1", formularioId: "f1", campoId: "fc1", resposta: "12 A" } });

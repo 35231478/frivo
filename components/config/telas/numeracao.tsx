@@ -10,7 +10,7 @@ export async function TelaNumeracao() {
   const u = session!.user!;
   const numeracoes = await lerNumeracoes(u.empresaId);
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Numeração de documentos"
         description="O próximo número de cada documento"

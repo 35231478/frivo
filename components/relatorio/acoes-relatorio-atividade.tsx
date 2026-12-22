@@ -80,7 +80,7 @@ export function AcoesRelatorioAtividade({ pdf, portal = null, imprimir = true, c
 
   const ocupado = preparando !== null;
   return (
-    <div className="max-w-4xl mx-auto mt-4 px-4 md:px-0 print-hide" data-acoes-relatorio>
+    <div /* largura-propria: impressão: acompanha a largura da folha do relatório (lib/layout/largura-conteudo.ts) */ className="max-w-4xl mx-auto mt-4 px-4 md:px-0 print-hide" data-acoes-relatorio>
       <div className="flex flex-wrap justify-center gap-3">
         <a href={pdf} onClick={(e) => abrir(e, "baixar")} aria-disabled={ocupado || undefined} data-baixar-pdf
           className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-acento px-5 py-2.5 text-sm font-semibold text-white hover:bg-acento-hover ${ocupado ? "opacity-70 pointer-events-none" : ""}`}>

@@ -12,7 +12,6 @@ import { Camera, ChevronRight, Eye, Pencil, QrCode, Sheet, FileUp,
 import type { OpcaoBusca } from "@/components/ui/busca-select";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
-import { EquipamentoAtivoBotao } from "@/components/equipamentos/equipamento-ativo-botao";
 import { TipoIcone } from "@/components/equipamentos/tipo-equipamento";
 import { GarantiaSelo, SituacaoSelo, StatusSelo } from "@/components/equipamentos/selos";
 import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
@@ -29,6 +28,7 @@ import { GavetaImportacao } from "@/components/importacao/importar-planilha";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import { FiltroBusca, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 
 export type EquipLinha = {
   id: string;
@@ -190,7 +190,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
       </div>
 
       {/* ── Paginação ── */}
-      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} />
+      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} estilo="field" padrao={TAMANHO_OPERACIONAL} />
     </div>
   );
 }
@@ -329,7 +329,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "garantiaInicio", titulo: "Início da garantia", largura: 110, oculta: true },
   { id: "criadoEm", titulo: "Cadastrado em", largura: 104, oculta: true },
   // 4 ícones de 28px + respiro: abaixo disso a célula estoura e a tabela ganha rolagem lateral
-  { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 136, alinhar: "direita", classe: "py-0.5" },
+  { id: "acoes", titulo: "Editar", fixa: true, largura: 84, alinhar: "direita", classe: "py-0.5" },
 ];
 
 function Tabela({
@@ -360,7 +360,7 @@ function Tabela({
             sel: massa ? <CheckboxLinha id={e.id} rotulo={descricaoEquipamento(e)} /> : null,
             equipamento: (
               <span className="flex items-center gap-2 min-w-0">
-                <Link href={`/equipamentos/${e.id}`} className="flex items-center gap-2 min-w-0 hover:text-primary-600">
+                <Link prefetch={false} href={`/equipamentos/${e.id}`} className="flex items-center gap-2 min-w-0 hover:text-primary-600">
                   <Miniatura e={e} pequena />
                   <span data-descricao className={cn(PLANILHA.nome, "truncate")}>{descricaoEquipamento(e)}</span>
                 </Link>
@@ -404,11 +404,12 @@ function AcoesLinha({ e, podeEditar }: { e: EquipLinha; podeEditar: boolean }) {
   const de = encodeURIComponent(sp.toString() ? `${caminho}?${sp.toString()}` : caminho);
   return (
     <span className="inline-flex items-center justify-end gap-0.5" data-acoes-equipamento={e.id}>
-      <Link href={`/equipamentos/${e.id}`} title="Ver ficha" aria-label={`Ver a ficha de ${alvo}`} className={btn}><Eye className="w-4 h-4" aria-hidden /></Link>
-      {podeEditar && (
+      {/* Como no Field, a linha tem o Editar. Ver ficha, Inativar e Reativar ficam no equipamento aberto.
+          Só no Frivo: o atalho do QR (módulo QR Codes). Quem só visualiza vê o "Ver ficha" no lugar do lápis. */}
+      {podeEditar ? (
         <>
           {temQr && (
-          <Link
+          <Link prefetch={false}
             href={urlQrDoEquipamento(e.id)} data-qr-equipamento
             title={e.qrcodeId ? "QR Code vinculado" : "Gerar ou vincular QR Code"} aria-label={`QR Code de ${alvo}`}
             className={cn(btn, e.qrcodeId && "text-ok-texto")}
@@ -416,10 +417,11 @@ function AcoesLinha({ e, podeEditar }: { e: EquipLinha; podeEditar: boolean }) {
             <QrCode className="w-4 h-4" aria-hidden />
           </Link>
           )}
-          <Link href={`/equipamentos/${e.id}/editar?de=${de}`} title="Editar" aria-label={`Editar ${alvo}`} className={btn} data-editar-equipamento><Pencil className="w-4 h-4" aria-hidden /></Link>
+          <Link prefetch={false} href={`/equipamentos/${e.id}/editar?de=${de}`} title="Editar" aria-label={`Editar ${alvo}`} className={btn} data-editar-equipamento><Pencil className="w-4 h-4" aria-hidden /></Link>
         </>
+      ) : (
+        <Link prefetch={false} href={`/equipamentos/${e.id}`} title="Ver ficha" aria-label={`Ver a ficha de ${alvo}`} className={btn}><Eye className="w-4 h-4" aria-hidden /></Link>
       )}
-      <EquipamentoAtivoBotao id={e.id} nome={alvo} ativo={e.ativo} />
     </span>
   );
 }
@@ -427,7 +429,7 @@ function AcoesLinha({ e, podeEditar }: { e: EquipLinha; podeEditar: boolean }) {
 /* ───────── Celular ───────── */
 function LinhaMobile({ e, avisoDias }: { e: EquipLinha; avisoDias?: number }) {
   return (
-    <Link href={`/equipamentos/${e.id}`} className={cn("flex items-start gap-3 p-3 active:bg-surface-alt", !e.ativo && "opacity-60")}>
+    <Link prefetch={false} href={`/equipamentos/${e.id}`} className={cn("flex items-start gap-3 p-3 active:bg-surface-alt", !e.ativo && "opacity-60")}>
       <Miniatura e={e} />
       <div className="min-w-0 flex-1">
         <p data-ambiente className="text-[11px] font-semibold uppercase tracking-wide text-primary-700 truncate flex items-center gap-1">
@@ -459,7 +461,7 @@ function Cards({ itens, massa, avisoDias }: { itens: EquipLinha[]; massa: boolea
       {itens.map((e) => (
         <div key={e.id} className="relative">
         {massa && <CheckboxLinha id={e.id} rotulo={descricaoEquipamento(e)} className="absolute top-2 left-2 z-10 bg-white rounded p-1.5 m-0 shadow-sm" />}
-        <Link href={`/equipamentos/${e.id}`} className={cn("block h-full group bg-white border border-surface-border rounded-card overflow-hidden hover:shadow-md hover:border-primary-300 transition-all", !e.ativo && "opacity-60")}>
+        <Link prefetch={false} href={`/equipamentos/${e.id}`} className={cn("block h-full group bg-white border border-surface-border rounded-card overflow-hidden hover:shadow-md hover:border-primary-300 transition-all", !e.ativo && "opacity-60")}>
           <div className="aspect-[16/9] bg-surface-alt overflow-hidden">
             {e.foto
               // eslint-disable-next-line @next/next/no-img-element

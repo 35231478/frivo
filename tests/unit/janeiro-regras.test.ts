@@ -32,8 +32,9 @@ describe("sessão vencida (middleware)", () => {
 
   it("o middleware usa a regra: 401 para a API do app e o motivo no login", () => {
     const m = ler("middleware.ts");
-    expect(m).toMatch(/const sem = semSessao\(pathname\);/);
-    expect(m).toMatch(/if \(sem\.tipo === "api"\) return NextResponse\.json\(\{ erro: MSG_SESSAO_EXPIRADA_API \}, \{ status: 401 \}\);/);
+    // o método e o Accept vão junto: a API do escritório chamada pela tela também recebe 401 (app do gestor)
+    expect(m).toMatch(/const sem = semSessao\(pathname, \{ metodo: req\.method, aceita: req\.headers\.get\("accept"\) \}\);/);
+    expect(m).toMatch(/if \(sem\.tipo === "api"\) return NextResponse\.json\(\{ erro: sem\.mensagem \?\? MSG_SESSAO_EXPIRADA_API \}, \{ status: 401 \}\);/);
     expect(m).toMatch(/if \(sem\.motivo\) loginUrl\.searchParams\.set\("motivo", sem\.motivo\);/);
   });
 });

@@ -260,7 +260,7 @@ describe.skipIf(!URL_PG)("Contas a receber, PR 9 — importar receitas por plani
     const lote = await prisma.importacaoLote.findFirst({ where: { entidade: "receitas" } });
     const por = async (d: string) => prisma.contaReceber.findFirst({ where: { descricao: d }, include: { recebimentos: true } });
     // Movimento depois da importação: um recebimento pela linha; um boleto emitido
-    expect((await informarRecebimento((await por("Recebida depois")).id, { data: "2027-01-15", valor: 100 })).status).toBe(201);
+    expect((await informarRecebimento((await por("Recebida depois")).id, { data: "2026-12-15", valor: 100 })).status).toBe(201);
     await prisma.contaReceber.updateMany({ where: { descricao: "Com boleto" }, data: { boletoStatus: "EMITIDO", boletoId: "bol-ficticio" } });
 
     const p = (await previaDesfazer(lote.id)).json;

@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
 import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
-import { lerPaginacao, um, type ParamsUrl } from "@/lib/listagem";
+import { lerPaginacao, um, type ParamsUrl, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { TIPOS_INTERNOS } from "@/lib/equipamento/alteracoes-campo";
 import { lerFiltroSituacao, type FiltroSituacao } from "@/lib/equipamento/situacao-filtro";
 export { TAMANHOS_PAGINA } from "@/lib/listagem";
@@ -65,7 +65,7 @@ export function lerFiltros(sp: ParamsUrl): FiltrosListagem {
     medicaoFora: um(sp.medicao) === "fora",
     ordem: ORDENS_VALIDAS.includes(ordem) ? ordem : "nome",
     dir: um(sp.dir) === "desc" ? "desc" : "asc",
-    ...lerPaginacao(sp),
+    ...lerPaginacao(sp, TAMANHO_OPERACIONAL),
   };
 }
 

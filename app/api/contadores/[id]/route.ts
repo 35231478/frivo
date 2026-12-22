@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import type { Permissoes } from "@/lib/permissoes";
+import { permissoesExcedentes, type Permissoes } from "@/lib/permissoes";
 import { urlBasePublica } from "@/lib/acesso/recuperacao";
 import { limiteDeContadores, reenviarConviteContador, revogarContador, type Ator } from "@/lib/contador/acessos-server";
 
@@ -25,7 +25,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     return NextResponse.json({ revogado: r.id, limite: await limiteDeContadores(eu.empresaId) });
   }
   if (body?.acao === "reenviar") {
-    const r = await reenviarConviteContador({ ator, id, baseUrl: urlBasePublica(req.nextUrl.origin), porEmail: body?.canal !== "link" });
+    const r = await reenviarConviteContador({ ator, id, baseUrl: urlBasePublica(req.nextUrl.origin), porEmail: body?.canal !== "link",
+      excede: (a, alvo) => permissoesExcedentes(a.permissoes, (alvo ?? {}) as Permissoes, a.role).length > 0,
+    });
     if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
     const { ok: _ok, ...resto } = r;
     return NextResponse.json(resto);

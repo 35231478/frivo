@@ -127,11 +127,37 @@ describe.skipIf(!URL_PG)("A13: primeiro acesso guiado (PostgreSQL real)", () => 
     expect(NAO_TRAVAM.has("primeiroAcesso")).toBe(true);
   });
 
-  it("sem permissão de gravar OS: a fila não grava (RBAC de sempre)", async () => {
-    comoTecnico("e1", "uT", "t1", montarPermissoes({ ordens: ["visualizar"] }));
+  it("sem nenhuma permissão de OS: a fila não grava (RBAC de sempre)", async () => {
+    comoTecnico("e1", "uT", "t1", montarPermissoes({ clientes: ["visualizar"] }));
     const res = await chamar(() => import("@/app/api/tecnico/sync/route"), "POST", { operacoes: [op({ clientId: "pa-rbac", item: "DADOS", resultado: "CONFERIDO" })], agora: new Date().toISOString() });
     expect(res.status).toBe(403);
     expect(await prisma.appPrimeiroAcessoRegistro.count({ where: { clientId: "pa-rbac" } })).toBe(0);
+  });
+
+  // Varredura do app (22/12): o técnico só de consulta (OS › Visualizar) via o guia, tocava "Está tudo certo", a tela
+  // dizia "Conferido" e a fila inteira voltava 403 — a ciência da LGPD e a assinatura nunca chegavam ao escritório.
+  // O que é da PRÓPRIA pessoa passa (a mesma porta do PUT /api/tecnico/assinatura); o que é de OS continua recusado.
+  it("só consulta (OS › Visualizar): o registro da própria pessoa grava; a gravação numa OS, no mesmo envio, é recusada", async () => {
+    comoTecnico("e1", "uT", "t1", montarPermissoes({ ordens: ["visualizar"] }));
+    const pessoa = op({ clientId: "pa-consulta", item: "DADOS", resultado: "CONFERIDO" });
+    const naOs = { id: randomUUID(), tipo: "visualizada", atividadeId: "atividade-qualquer", em: new Date().toISOString(), dados: {} };
+    const res = await chamar(() => import("@/app/api/tecnico/sync/route"), "POST", { operacoes: [naOs, pessoa], agora: new Date().toISOString() });
+    expect(res.status).toBe(200);
+    const porId = new Map((res.json.resultados as any[]).map((r) => [r.id, r]));
+    expect(porId.get(pessoa.id)).toMatchObject({ ok: true, status: 201 });
+    expect(porId.get(naOs.id)).toMatchObject({ ok: false, status: 403 });
+    expect(await prisma.appPrimeiroAcessoRegistro.count({ where: { clientId: "pa-consulta", usuarioId: "uT" } })).toBe(1);
+  });
+
+  // PR 1315: sem nada da própria pessoa, o envio volta recusado por inteiro (403) e nada fica gravado
+  it("só consulta: envio só com gravação de OS é recusado por inteiro e não deixa nada no banco", async () => {
+    comoTecnico("e1", "uT", "t1", montarPermissoes({ ordens: ["visualizar"] }));
+    const antes = await prisma.syncOperacao.count();
+    const ops = ["visualizada", "iniciar"].map((tipo) => ({ id: randomUUID(), tipo, atividadeId: "atividade-qualquer", em: new Date().toISOString(), dados: {} }));
+    const res = await chamar(() => import("@/app/api/tecnico/sync/route"), "POST", { operacoes: ops, agora: new Date().toISOString() });
+    expect(res.status).toBe(403);
+    expect(res.json.erro).toBe("Sem permissão para esta ação");
+    expect(await prisma.syncOperacao.count()).toBe(antes);
   });
 
   it("as marcas da página: o que já foi registrado e a assinatura vigente; nenhum dado pessoal", async () => {

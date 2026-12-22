@@ -38,7 +38,7 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
     setErro("");
     if (nome.trim().length < 3) return setErro("Informe seu nome completo.");
     if (cpf.replace(/\D/g, "").length !== 11) return setErro("CPF inválido.");
-    if (!sigRef.current || sigRef.current.isEmpty()) return setErro("Por favor, faça sua assinatura.");
+    if (!sigRef.current || sigRef.current.isEmpty()) return setErro("Assine no quadro para confirmar.");
     const dataUrl = sigRef.current.getCanvas().toDataURL("image/png");
 
     setEnviando(true);
@@ -138,7 +138,7 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
           <div className="bg-surface-alt border-2 border-dashed border-surface-border rounded-lg overflow-hidden touch-none">
             <SignatureCanvas ref={sigRef} clearOnResize={false} penColor={neutro.texto} canvasProps={{ className: "w-full h-40 bg-white" }} />
           </div>
-          <p className="text-xs text-ink-subtle mt-1">Use o dedo (celular) ou mouse para assinar.</p>
+          <p className="text-xs text-ink-subtle mt-1">Assine com o dedo ou o mouse.</p>
         </div>
       </div>
 

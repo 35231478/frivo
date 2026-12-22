@@ -218,6 +218,16 @@ describe.skipIf(!URL_PG)("portal do cliente profissional — equipamentos (Postg
     expect(renderToStaticMarkup(await Detalhe({ params: Promise.resolve({ id: "eqA" }) }))).toContain("Sem permissão");
     logar();
     await expect(Detalhe({ params: Promise.resolve({ id: "eqC2" }) })).rejects.toThrow("NOT_FOUND");
+
+    // Caçada do portal P-2: módulo Equipamentos desligado — o detalhe aberto por link salvo também some (como a lista)
+    const { esquecerModulos } = await import("@/lib/modulos/servidor");
+    await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "equipamentos", ativo: false } });
+    esquecerModulos("e1");
+    const desligado = renderToStaticMarkup(await Detalhe({ params: Promise.resolve({ id: "eqA" }) }));
+    expect(desligado).not.toContain("EQ-0042");
+    expect(desligado).not.toContain("data-historico-equipamento");
+    await prisma.empresaModulo.deleteMany({ where: { empresaId: "e1", modulo: "equipamentos" } });
+    esquecerModulos("e1");
   });
 
   it("Abrir chamado: o formulário chega com o local e o equipamento; o de outro cliente é ignorado", async () => {

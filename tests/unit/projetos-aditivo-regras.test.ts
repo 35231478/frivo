@@ -73,6 +73,6 @@ describe("o que a tela manda", () => {
     expect(textoTipos(["ESCOPO", "VALOR", "PRAZO"])).toBe("Escopo, Valor e Prazo");
     expect(resumoAditivo({ valor: -33.33, prazoNovo: "2027-06-30", linhas: 1 })).toBe("−R$ 33,33; prazo final 30/06/2027; 1 item");
     expect(mensagemAditivo({ obra: "OBR-1 Sede", numero: 2, valor: 1758.24, prazoNovo: "2027-06-30", url: "https://x/obra/aditivo/t", empresa: "Ventura" }))
-      .toBe("Prezados,\n\nSegue o aditivo 2 da obra OBR-1 Sede, no valor de R$ 1.758,24 e com novo prazo final em 30/06/2027, para conferência e aprovação:\nhttps://x/obra/aditivo/t\n\nAtenciosamente,\nVentura");
+      .toBe("Olá.\n\nSegue o aditivo 2 da obra OBR-1 Sede, no valor de R$ 1.758,24 e com novo prazo final em 30/06/2027, para conferência e aprovação:\nhttps://x/obra/aditivo/t\n\nAtenciosamente,\nVentura");
   });
 });

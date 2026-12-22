@@ -103,7 +103,7 @@ export const CHAVE_PREFERENCIA_INICIO = "inicio";
 /** O PUT da empresa: as duas telas, só do catálogo. */
 export const configTelaInicialSchema = z.object({
   escritorio: z.enum(ids("escritorio"), { errorMap: () => ({ message: "Escolha uma tela do escritório da lista." }) }),
-  campo: z.enum(ids("campo"), { errorMap: () => ({ message: "Escolha uma tela do app de campo da lista." }) }),
+  campo: z.enum(ids("campo"), { errorMap: () => ({ message: "Escolha uma tela do app do colaborador da lista." }) }),
 }).strict();
 
 /** O PUT da preferência pessoal: só o que muda; null = voltar ao padrão da empresa. */

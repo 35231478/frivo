@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { useRouter } from "next/navigation";
-import { PageHeader } from "@/components/ui/page-header";
+import { RodapeTelaCheia, SairDaTela, TelaCheia } from "@/components/ui/tela-cheia";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -237,13 +237,12 @@ export default function NovaOrdemPage() {
     } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setSalvando(false); }
   }
 
+  // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o título na barra, o X, o Cancelar e o Esc voltam
+  // para onde a pessoa estava (sem origem, para a lista), e o rodapé fixo leva o Cancelar e o Abrir
   return (
+    <TelaCheia titulo="Nova ordem de serviço" lista="/ordens">
     <ErrosDoFormulario valor={erros}>
-    <div ref={(el) => { (raizRef as React.MutableRefObject<HTMLDivElement | null>).current = el; erros.ref(el); }} className="max-w-3xl mx-auto">
-      <PageHeader
-        title="Nova ordem de serviço"
-        backHref="/ordens"
-      />
+    <div ref={(el) => { (raizRef as React.MutableRefObject<HTMLDivElement | null>).current = el; erros.ref(el); }} >
       <div className="bg-white rounded-card border border-surface-border p-6 space-y-6">
         {/* A faixa do topo é só o resumo: o erro mora no campo (ERRO NO CAMPO) */}
         <ResumoDeErros />
@@ -433,9 +432,9 @@ export default function NovaOrdemPage() {
               )}
             </FormField>
             {/* O prazo da OS: é o que a central usa para dizer se está no prazo ou atrasada */}
-            <FormField label="Prazo para finalizar" name="prazoExecucao" formato="data" dica="Opcional. Após esta data, a OS é sinalizada como atrasada. Se o tipo de OS tem prazo padrão, o campo já vem sugerido a partir do dia agendado — dá para ajustar."
+            <FormField label="Prazo para concluir" name="prazoExecucao" formato="data" dica="Opcional. Após esta data, a OS é sinalizada como atrasada. Se o tipo de OS tem prazo padrão, o campo já vem sugerido a partir do dia agendado — dá para ajustar."
               hint={prazoSugerido && !prazoMexido ? `Sugerido pelo tipo de OS: ${diasDoTipo === 0 ? "no dia agendado" : `${diasDoTipo} dia${diasDoTipo === 1 ? "" : "s"} após o agendamento`}.` : undefined}>
-              <InputData aria-label="Prazo para finalizar" value={form.prazoExecucao} onChange={(v) => { setPrazoMexido(true); setForm((f) => ({ ...f, prazoExecucao: v })); }} />
+              <InputData aria-label="Prazo para concluir" value={form.prazoExecucao} onChange={(v) => { setPrazoMexido(true); setForm((f) => ({ ...f, prazoExecucao: v })); }} />
               {prazoMexido && prazoSugerido && form.prazoExecucao !== prazoSugerido && (
                 <button type="button" onClick={() => setPrazoMexido(false)} className="text-xs font-medium text-acento hover:underline text-left" data-usar-prazo-sugerido>
                   Usar o prazo do tipo de OS ({prazoSugerido.split("-").reverse().join("/")})
@@ -464,12 +463,15 @@ export default function NovaOrdemPage() {
           </FormField>
         </FormSection>
 
-        <div className="flex items-center justify-end gap-3 pt-2 border-t border-surface-linha">
-          <Button variant="secondary" onClick={() => router.back()}>Cancelar</Button>
-          <Button loading={salvando} onClick={salvar}>Abrir ordem de serviço</Button>
-        </div>
+        <RodapeTelaCheia>
+          <div className="flex items-center justify-end gap-3" data-rodape-os="tela-cheia">
+            <SairDaTela aoSairFora={() => router.back()} />
+            <Button loading={salvando} onClick={salvar}>Abrir ordem de serviço</Button>
+          </div>
+        </RodapeTelaCheia>
       </div>
     </div>
     </ErrosDoFormulario>
+    </TelaCheia>
   );
 }
