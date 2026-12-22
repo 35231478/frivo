@@ -27,6 +27,15 @@ export const LABEL_TIPO: Record<TipoMov, string> = { ENTRADA: "Entrada", SAIDA: 
 export const LABEL_ORIGEM: Record<OrigemMov, string> = { COMPRA: "Compra", ENTRADA_MANUAL: "Entrada manual", OS: "Ordem de serviço", AJUSTE: "Ajuste manual", INVENTARIO: "Contagem" };
 
 /**
+ * QA-38: a venda de produto sem OS (lib/estoque/venda-server) é uma SAIDA reconhecida pelo ref_id com este prefixo, sem
+ * valor novo no enum do banco. No extrato ela aparece e se filtra como "Venda".
+ */
+export const PREFIXO_VENDA = "venda:";
+export type OrigemExtrato = OrigemMov | "VENDA";
+export const LABEL_ORIGEM_EXTRATO: Record<OrigemExtrato, string> = { ...LABEL_ORIGEM, VENDA: "Venda" };
+export const origemNoExtrato = (m: { origem: OrigemMov; refId?: string | null }): OrigemExtrato => (m.refId?.startsWith(PREFIXO_VENDA) ? "VENDA" : m.origem);
+
+/**
  * As entradas que servem de referência de preço ("Última compra" do pedido e o histórico da sugestão de compra): a
  * compra pela NF e a entrada manual com custo — esta, antes do ES-03, era gravada como COMPRA e já contava.
  */

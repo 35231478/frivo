@@ -7,6 +7,7 @@
 import { PDFDocument, StandardFonts, type PDFImage } from "pdf-lib";
 import { C, Desenho, MARGEM } from "@/lib/pdf/desenho";
 import { embutirFoto } from "@/lib/pdf/imagem";
+import { linhasDaEmpresa } from "@/lib/projetos/cabecalho-documento";
 import { embutirLogo } from "@/lib/pmoc-documento-pdf";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
 import { textoTipos } from "@/lib/projetos/aditivo";
@@ -31,12 +32,13 @@ function topo(d: Desenho, a: DocumentoAditivo, logo: PDFImage | null) {
   }
   const larguraEmpresa = d.largura * 0.55 - x;
   d.escrever(d.caber(a.empresa.nome, larguraEmpresa, 11, d.negrito), x, 26, { tamanho: 11, fonte: d.negrito, cor: C.branco });
-  [a.empresa.cnpj ? `CNPJ ${a.empresa.cnpj}` : null, [a.empresa.telefone, a.empresa.email].filter(Boolean).join(" · ") || null, a.empresa.endereco || null]
-    .filter((l): l is string => !!l).slice(0, 3)
-    .forEach((l, i) => d.escrever(d.caber(l, larguraEmpresa, 7.5), x, 42 + i * 10, { tamanho: 7.5, cor: C.branco }));
+  linhasDaEmpresa(d, a.empresa, larguraEmpresa, 7.5)
+    .forEach((l, i) => d.escrever(l, x, 42 + i * 10, { tamanho: 7.5, cor: C.branco }));
   const titulo = `${a.aditivo.titulo} ao contrato`;
   d.escrever(titulo, d.largura - MARGEM - d.negrito.widthOfTextAtSize(titulo, 16), 26, { tamanho: 16, fonte: d.negrito, cor: C.branco });
-  d.escrever(a.situacaoRotulo, d.largura - MARGEM - d.normal.widthOfTextAtSize(a.situacaoRotulo, 9.5), 50, { tamanho: 9.5, cor: C.branco });
+  // Quem lê é o cliente: "Enviado ao cliente" é a situação vista do escritório
+  const situacao = a.situacao === "ENVIADO" ? "Aguardando aprovação" : a.situacaoRotulo;
+  d.escrever(situacao, d.largura - MARGEM - d.normal.widthOfTextAtSize(situacao, 9.5), 50, { tamanho: 9.5, cor: C.branco });
   d.y = 122;
   d.campos([
     { rotulo: "Obra", valor: `${a.obra.numero} — ${a.obra.titulo}` },
@@ -82,7 +84,7 @@ export async function gerarPdfAditivo(a: DocumentoAditivo): Promise<AditivoPdf> 
     ...(a.valores.contratoAntes !== null ? [{ rotulo: "Valor do contrato antes deste aditivo", valor: reais(a.valores.contratoAntes) }] : []),
     { rotulo: "Este aditivo", valor: sinal(a.valores.aditivo) },
     ...(a.valores.contratoDepois !== null ? [{ rotulo: "Valor do contrato com este aditivo", valor: reais(a.valores.contratoDepois) }] : []),
-    ...(a.prazo ? [{ rotulo: "Prazo final", valor: `${dataBR(a.prazo.anterior)} → ${dataBR(a.prazo.novo)}` }] : []),
+    ...(a.prazo ? [{ rotulo: "Prazo final", valor: a.prazo.anterior ? `De ${dataBR(a.prazo.anterior)} para ${dataBR(a.prazo.novo)}` : dataBR(a.prazo.novo) }] : []),
   ]);
   if (a.aditivo.observacao) d.paragrafo(a.aditivo.observacao, { tamanho: 9, depois: 8 });
   d.secao(n++, "Aprovação do cliente");

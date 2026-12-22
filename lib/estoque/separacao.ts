@@ -262,28 +262,30 @@ export const devolucaoSchema = z.object({
 }).strict();
 
 /**
- * QA-38: produto do catálogo lançado como ITEM da OS (fora de um serviço). Ele não tem material (lib/os/materiais:
- * "produto nunca leva materiais"), então não entra na separação nem sai do estoque. A tela diz isso e aponta onde
- * lançar como material. Ficam de fora a peça derivada de um material (`materialId`), o material de campo cobrado
+ * QA-38: o produto avulso da OS (item do catálogo fora de um serviço) entra na separação pelo próprio material
+ * (lib/os/materiais-server › materialDoProdutoAvulso). O item lançado antes disso ainda não tem material: a tela lista
+ * e diz como incluir. Ficam de fora a peça derivada de um material (`materialId`), o material de campo cobrado
  * (`materialCampoId`) e o produto que não controla estoque.
  */
 export interface ItemProdutoDaOs {
   id: string; tipo?: string | null; produtoId?: string | null; materialId?: string | null; materialCampoId?: string | null;
   descricao: string; quantidade: unknown; produto?: { controlaEstoque?: boolean | null; unidade?: string | null } | null;
+  /** O material do próprio item: com ele, o produto já está na separação */
+  materiais?: readonly unknown[] | null;
 }
 export interface ProdutoForaDaSeparacao { id: string; descricao: string; quantidade: number; unidade: string }
 
 export function produtosForaDaSeparacao(itens: readonly ItemProdutoDaOs[]): ProdutoForaDaSeparacao[] {
   return itens
-    .filter((i) => i.tipo === "PRODUTO" && !!i.produtoId && !i.materialId && !i.materialCampoId && i.produto?.controlaEstoque !== false && Number(i.quantidade) > 0)
+    .filter((i) => i.tipo === "PRODUTO" && !!i.produtoId && !i.materialId && !i.materialCampoId && !i.materiais?.length && i.produto?.controlaEstoque !== false && Number(i.quantidade) > 0)
     .map((i) => ({ id: i.id, descricao: i.descricao, quantidade: arred(Number(i.quantidade)), unidade: i.produto?.unidade || "un" }));
 }
 
 /** O aviso único (tela de separação e aba Materiais da OS) */
 export function avisoProdutosFora(n: number) {
   return n === 1
-    ? "Este produto do catálogo está nos itens da OS fora de um serviço: não entra na separação nem sai do estoque. Para separar, lance como material de um serviço na aba Serviços da OS."
-    : `Estes ${n} produtos do catálogo estão nos itens da OS fora de um serviço: não entram na separação nem saem do estoque. Para separar, lance como material de um serviço na aba Serviços da OS.`;
+    ? "Este produto está fora da separação e não sai do estoque. Para incluir, excluir o item e adicionar de novo na aba Produtos da OS."
+    : `Estes ${n} produtos estão fora da separação e não saem do estoque. Para incluir, excluir os itens e adicionar de novo na aba Produtos da OS.`;
 }
 
 export function mensagemSeparacao(e: z.ZodError) {

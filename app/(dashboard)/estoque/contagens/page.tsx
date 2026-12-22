@@ -63,7 +63,7 @@ export default async function ContagensPage() {
                     <StatusPill tom={TOM[c.situacao]} tamanho="sm" data-situacao={c.situacao}>{c.recontar ? `Recontar ${c.recontar}` : ROTULO_SITUACAO_CONTAGEM[c.situacao]}</StatusPill>
                   </div>
                   <p className="text-sm text-ink truncate">{c.local}{c.categoria ? ` · ${c.categoria}` : ""}</p>
-                  <p className="text-xs text-ink-muted">{c.responsavel} · {c.contados}/{c.itens} contados · {formatarData(c.criadoEm)}</p>
+                  <p className="text-xs text-ink-muted">{c.planilha ? `Planilha de ${c.responsavel}` : c.responsavel} · {c.contados}/{c.itens} contados · {formatarData(c.criadoEm)}</p>
                 </div>
                 {href && <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" />}
               </>

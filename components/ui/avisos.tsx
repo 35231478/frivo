@@ -40,6 +40,19 @@ export interface OpcoesConfirmar {
 }
 interface PedidoConfirmar extends OpcoesConfirmar { resolver: (ok: boolean) => void; /** Quem tinha o foco: volta para ele */ antes: HTMLElement | null }
 
+/** O que a ação faz quando apaga ou perde o que existe (o verbo do botão, ou da pergunta quando o botão é o padrão) */
+const PERDE_DADO = /^(excluir|apagar|remover|descartar|sair sem salvar|cancelar|estornar|limpar|substituir|desfazer|zerar|sobrescrever|reverter|perder|jogar fora)\b/i;
+
+/**
+ * A confirmação pode apagar ou perder dado? Então o foco abre em "Continuar"/"Voltar"/"Cancelar", não na ação: um Enter
+ * sem querer não perde nada (é o botão vermelho que se escolhe de propósito, com o clique ou o Tab).
+ */
+export function confirmacaoQuePerde(o: Pick<OpcoesConfirmar, "perigo" | "confirmarTexto" | "titulo" | "mensagem">): boolean {
+  if (o.perigo) return true;
+  if (o.confirmarTexto) return PERDE_DADO.test(o.confirmarTexto.trim());
+  return PERDE_DADO.test((o.titulo ?? o.mensagem ?? "").trim());
+}
+
 let proximoId = 1;
 const estado: { toasts: ItemToast[]; confirmacao: PedidoConfirmar | null; soltarVoltar: (() => void) | null } = { toasts: [], confirmacao: null, soltarVoltar: null };
 const ouvintes = new Set<() => void>();
@@ -168,11 +181,11 @@ export function Avisos() {
             </div>
             <p className="px-5 py-4 text-sm text-ink-muted whitespace-pre-wrap">{c.mensagem}</p>
             <div className="flex items-center justify-between gap-2 px-5 py-4 border-t border-surface-border" data-rodape-janela="">
-              <button type="button" data-confirmar-nao data-cancelar-janela onClick={() => responder(false)}
+              <button type="button" autoFocus={confirmacaoQuePerde(c)} data-confirmar-nao data-cancelar-janela onClick={() => responder(false)}
                 className="min-h-[44px] px-4 py-2.5 text-sm font-medium rounded-lg border border-surface-border text-ink hover:bg-surface-alt">
                 {c.cancelarTexto ?? "Cancelar"}
               </button>
-              <button type="button" autoFocus data-confirmar-sim onClick={() => responder(true)}
+              <button type="button" autoFocus={!confirmacaoQuePerde(c)} data-confirmar-sim onClick={() => responder(true)}
                 className={cn("min-h-[44px] px-4 py-2.5 text-sm font-semibold rounded-lg text-white",
                   c.perigo ? "bg-atrasado hover:brightness-95" : "bg-primary-500 hover:bg-primary-600")}>
                 {c.confirmarTexto ?? "Confirmar"}

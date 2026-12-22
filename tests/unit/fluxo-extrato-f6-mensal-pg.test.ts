@@ -145,9 +145,9 @@ describe.skipIf(!URL_PG)("F6: o fluxo de caixa mensal (PostgreSQL real)", () => 
     expect(res.headers.get("Content-Disposition")).toContain("fluxo-de-caixa-mensal-2026.csv");
     const csv = await res.text();
     expect(csv).toContain('"Categoria";"jan/2026 Previsto";"jan/2026 Realizado"');
-    expect(csv).toMatch(/"Total de recebimentos";"300";"300";/);
-    expect(csv).toMatch(/"  Serviços";"300";"300";/);
-    expect(csv).toMatch(/"Total de pagamentos";"0";"0";"-250";"-250";/);
+    expect(csv).toMatch(/"Total de recebimentos";"300,00";"300,00";/);
+    expect(csv).toMatch(/"  Serviços";"300,00";"300,00";/);
+    expect(csv).toMatch(/"Total de pagamentos";"0,00";"0,00";"-250,00";"-250,00";/);
     expect(csv).not.toContain("7777");
   });
 

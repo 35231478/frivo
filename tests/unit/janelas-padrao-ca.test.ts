@@ -11,7 +11,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { readFileSync } from "node:fs";
 import { Modal } from "@/components/ui/modal";
 import { Drawer } from "@/components/ui/drawer";
-import { Avisos, cancelarConfirmacao } from "@/components/ui/avisos";
+import { Avisos, cancelarConfirmacao, confirmar, confirmacaoQuePerde } from "@/components/ui/avisos";
 import { InputData, completarData, somarDias } from "@/components/ui/input-data";
 import { abrirCamada, fecharCamada } from "@/components/ui/camadas";
 import { acaoDoRodape, acharRodape, marcarRodape, tamanhoDaJanela, tamanhoDaLargura, CLASSE_JANELA, CLASSE_GAVETA, LARGURA_JANELA } from "@/lib/ui/janela";
@@ -179,6 +179,21 @@ describe("Modal no padrão", () => {
     expect($("[data-painel-modal]")).toBeNull();
   });
 
+  it("Sair sem salvar abre com o foco em Continuar editando: um Enter sem querer não perde o que foi digitado", async () => {
+    await abrirModal({ onSalvar: () => {} });
+    await digitar($<HTMLInputElement>("[data-campo]")!, "Manutenção");
+    await tecla("Escape", {}, $("[data-campo]")!);
+    await esperar();
+    const nao = $<HTMLButtonElement>("[data-confirmar-nao]")!;
+    expect(nao.textContent).toBe("Continuar editando");
+    expect(document.activeElement).toBe(nao);
+    // O Enter no botão em foco é o clique dele: continua editando, com o texto
+    await act(async () => { nao.click(); });
+    await esperar();
+    expect($("[data-confirmacao]")).toBeNull();
+    expect($<HTMLInputElement>("[data-campo]")!.value).toBe("Manutenção");
+  });
+
   it("a pergunta tem o rodapé do padrão: Cancelar à esquerda e a ação à direita, na largura pequena", async () => {
     await abrirModal({ onSalvar: () => {} });
     await digitar($<HTMLInputElement>("[data-campo]")!, "x");
@@ -212,6 +227,40 @@ describe("Modal no padrão", () => {
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("pointer: fine"), media: q, addEventListener() {}, removeEventListener() {} }));
     await abrirModal({ onSalvar: () => {} });
     expect(document.activeElement).toBe($("[data-campo]"));
+  });
+});
+
+describe("o foco da confirmação", () => {
+  it("abre em voltar quando a ação apaga ou perde dado; na ação quando não perde nada", () => {
+    expect(confirmacaoQuePerde({ mensagem: "x", perigo: true, confirmarTexto: "Sair sem salvar" })).toBe(true);
+    expect(confirmacaoQuePerde({ mensagem: "x", confirmarTexto: "Excluir" })).toBe(true);
+    expect(confirmacaoQuePerde({ mensagem: "x", titulo: "Desfazer o ajuste", confirmarTexto: "Desfazer" })).toBe(true);
+    expect(confirmacaoQuePerde({ mensagem: "x", confirmarTexto: "Substituir" })).toBe(true);
+    expect(confirmacaoQuePerde({ mensagem: "x", confirmarTexto: "Estornar pagamento" })).toBe(true);
+    // Sem texto no botão, vale o verbo da pergunta
+    expect(confirmacaoQuePerde({ mensagem: "Cancelar esta conta?" })).toBe(true);
+    expect(confirmacaoQuePerde({ mensagem: "Cancelar o pedido de fotos? Ele some do app do responsável." })).toBe(true);
+    // Não perde nada: o foco fica na ação, como antes
+    expect(confirmacaoQuePerde({ mensagem: "x", confirmarTexto: "Emitir boleto" })).toBe(false);
+    expect(confirmacaoQuePerde({ mensagem: "x", confirmarTexto: "Desvincular" })).toBe(false);
+    expect(confirmacaoQuePerde({ mensagem: "x", confirmarTexto: "Inativar" })).toBe(false);
+    expect(confirmacaoQuePerde({ mensagem: "Enviar o lembrete agora?" })).toBe(false);
+  });
+
+  it("na tela: Excluir abre com o foco em Cancelar; Emitir abre com o foco em Emitir", async () => {
+    await montar(h(Avisos));
+    let excluir!: Promise<boolean>;
+    await act(async () => { excluir = confirmar({ titulo: "Excluir a categoria?", mensagem: "Some de todas as listas.", confirmarTexto: "Excluir" }); });
+    await esperar();
+    expect(document.activeElement).toBe($("[data-confirmar-nao]"));
+    await act(async () => { $<HTMLButtonElement>("[data-confirmar-nao]")!.click(); });
+    expect(await excluir).toBe(false);
+    let emitir!: Promise<boolean>;
+    await act(async () => { emitir = confirmar({ mensagem: "Emitir a nota?", confirmarTexto: "Emitir" }); });
+    await esperar();
+    expect(document.activeElement).toBe($("[data-confirmar-sim]"));
+    await act(async () => { $<HTMLButtonElement>("[data-confirmar-sim]")!.click(); });
+    expect(await emitir).toBe(true);
   });
 });
 

@@ -44,7 +44,7 @@ async function excluir(medicaoId: string) {
   const res: Response = await mod.DELETE(new NextRequest("http://localhost/api/x", { method: "DELETE" }), { params: Promise.resolve({ id: medicaoId }) });
   return { status: res.status, json: await res.json().catch(() => null) };
 }
-const pagar = (id: string) => acao(id, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15", formaPagamento: "PIX" });
+const pagar = (id: string) => acao(id, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15", contaBancariaId: "cb1", formaPagamento: "PIX" });
 
 describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () => {
   let prisma: any;
@@ -67,6 +67,7 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
       { id: "uA", empresaId: "e1", nome: "Ana Souza", email: "ana@x.com", senha: "x" },
       { id: "uB", empresaId: "e2", nome: "Beto Lima", email: "beto@x.com", senha: "x" },
     ] });
+    await prisma.contaBancaria.create({ data: { id: "cb1", empresaId: "e1", nome: "Banco Exemplo" } });
     await prisma.cliente.createMany({ data: [
       { id: "c1", empresaId: "e1", nome: "Hospital Santa Clara", cpfCnpj: "1", email: "contas@hsc.com" },
       { id: "cE2", empresaId: "e2", nome: "Clínica Bela Vista", cpfCnpj: "2" },
@@ -145,6 +146,16 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
       expect(depois.contas.map((c: { status: string; recebido: number }) => [c.status, c.recebido])).toEqual([["RECEBIDO", 8400]]);
     });
 
+    it("D-14: data do recebimento no futuro é recusada (como no Informar recebimento), e nada muda", async () => {
+      await criar("mf", { status: "APROVADA" });
+      await contaDe("cr-mf", "mf", "A_RECEBER");
+      const antes = await retrato("mf");
+      const r = await acao("mf", { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2099-01-10", formaPagamento: "PIX" });
+      expect([r.status, r.json.erro]).toEqual([400, "Data do recebimento: não pode ser uma data futura (o que ainda não foi pago fica sem esta data)."]);
+      expect(await retrato("mf")).toEqual(antes);
+      expect(antes.status).toBe("APROVADA");
+    });
+
     it("todo status depois da aprovação aceita o pagamento (inclui a fatura avulsa, que nasce aprovada)", async () => {
       // A conta nasce na aprovação (QA-49: aprovada sem conta não recebe); aqui ela vem junto com a medição
       for (const status of ["APROVADA", "AGUARDANDO_PC", "PC_RECEBIDO", "NF_EMITIDA", "BOLETO_GERADO"]) {
@@ -203,6 +214,16 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
       expect(e.status).toBe(200);
       expect(e.json.mailtoUrl).toContain("mailto:contas%40hsc.com");
       expect((await retrato("m1")).status).toBe("AGUARDANDO_APROVACAO");
+    });
+
+    it("a mensagem pronta diz fatura para a avulsa e medição para a do contrato", async () => {
+      await criar("av1", { avulsa: true });
+      await criar("md1");
+      const texto = async (id: string) => decodeURIComponent((await acao(id, { acao: "ENVIAR", canal: "email" })).json.mailtoUrl);
+      const avulsa = await texto("av1");
+      expect(avulsa).toContain("Segue a fatura nº av1:");
+      expect(avulsa).not.toMatch(/medição|aprovação/i);
+      expect(await texto("md1")).toContain("Segue a medição MED-md1 para avaliação e aprovação:");
     });
 
     it("sem e-mail: 400 com a mesma regra", async () => {
@@ -303,6 +324,31 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
       expect((await excluir("m1")).status).toBe(404);
       expect(await prisma.medicao.count({ where: { id: { in: ["m1", "mE2"] } } })).toBe(2);
       expect(await prisma.medicaoItem.count()).toBe(2);
+    });
+  });
+
+  describe("caçada FA-1: editar o rascunho guarda o vínculo dos itens com a OS", () => {
+    async function editar(medicaoId: string, corpo: unknown) {
+      const mod = await import("@/app/api/medicoes/[id]/route");
+      const req = new NextRequest("http://localhost/api/x", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const res: Response = await mod.PUT(req, { params: Promise.resolve({ id: medicaoId }) });
+      return { status: res.status, json: await res.json().catch(() => null) };
+    }
+    it("salvar sem mudar nada (a tela manda só o id do item) mantém a OS; o item novo entra sem vínculo; id de outra fatura não empresta nada", async () => {
+      await criar("mR");
+      await criar("mOutra");
+      const [item] = await prisma.medicaoItem.findMany({ where: { medicaoId: "mR" } });
+      const [alheio] = await prisma.medicaoItem.findMany({ where: { medicaoId: "mOutra" } });
+      await prisma.medicaoItem.update({ where: { id: alheio.id }, data: { ordemServicoId: null } }); // a OS só numa fatura viva
+      // o que a tela manda: tipo, catálogo, descrição, quantidade, valor, observação e o id do item
+      const r = await editar("mR", { clienteId: "c1", tipo: "MENSAL_FIXO", mes: 12, ano: 2026, itens: [
+        { id: item.id, tipo: "SERVICO", descricao: "Manutenção mensal", quantidade: 1, valorUnitario: 8400 },
+        { id: "uuid-local-1", tipo: "SERVICO", descricao: "Visita extra", quantidade: 1, valorUnitario: 300 },
+        { id: alheio.id, tipo: "SERVICO", descricao: "Copiado", quantidade: 1, valorUnitario: 10 },
+      ] });
+      expect(r.status).toBe(200);
+      const itens = await prisma.medicaoItem.findMany({ where: { medicaoId: "mR" }, orderBy: { ordem: "asc" } });
+      expect(itens.map((i: any) => [i.descricao, i.ordemServicoId])).toEqual([["Manutenção mensal", "os1"], ["Visita extra", null], ["Copiado", null]]);
     });
   });
 });
