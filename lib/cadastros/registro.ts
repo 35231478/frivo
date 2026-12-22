@@ -1021,7 +1021,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       },
       {
         key: "prazoExecucaoDias", label: "Prazo padrão (dias)", tipo: "inteiro", placeholder: "Sem prazo padrão",
-        ajuda: "Quantos dias, a partir do dia agendado, a OS deste tipo tem para ser concluída. Preenche o “Prazo para finalizar” sozinho ao criar a OS — dá para ajustar à mão em cada uma. 0 = no próprio dia agendado. Vazio = sem prazo padrão.",
+        ajuda: "Quantos dias, a partir do dia agendado, a OS deste tipo tem para ser concluída. Preenche o “Prazo para concluir” ao criar a OS; cada OS pode ser ajustada à mão. 0 = no próprio dia agendado. Vazio = sem prazo padrão.",
       },
       {
         // R5: a OS concluída com este tipo vira "Orçamento a fazer" para quem faz orçamento (lib/orcamentos/pendencia)

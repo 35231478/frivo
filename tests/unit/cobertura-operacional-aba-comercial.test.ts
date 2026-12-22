@@ -51,6 +51,6 @@ describe("VO-16 — nenhum texto de tela cita a aba Comercial", () => {
   });
 
   it("histórico dos itens marcados ao concluir: desmarca-se em Serviços", () => {
-    expect(detalheItensAoConcluir(2)).toBe("2 itens marcados como executados ao concluir a última atividade (dá para desmarcar na aba Serviços).");
+    expect(detalheItensAoConcluir(2)).toBe("2 itens marcados como executados ao concluir a última atividade (pode ser desmarcado na aba Serviços).");
   });
 });

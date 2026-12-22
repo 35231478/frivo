@@ -79,7 +79,6 @@
    "lib/orcamentos/aprovacao-equipe-server.ts": 1,
    "lib/os/aceite-rotas.ts": 1,
    "lib/os/ficha/os-grande.ts": 1,
-   "lib/push/tipos.ts": 3,
    "lib/relatorio-os/situacao.ts": 1,
    "lib/tecnico/escopo.ts": 2,
    "lib/tecnico/primeiro-acesso.ts": 1,
