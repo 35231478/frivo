@@ -10,7 +10,7 @@
 import { Prisma, type Cliente, type Contrato } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { calcularVencimento } from "@/lib/medicao-helpers";
-import { itensFaturaveisDaOs, orcamentoJaFaturado, osJaFaturada, travarParaFaturar } from "@/lib/faturamento-os";
+import { comPrecoAprovado, itensFaturaveisDaOs, type itensFaturaveisDasOs, orcamentoJaFaturado, osJaFaturada, travarParaFaturar } from "@/lib/faturamento-os";
 import { detalheSoEstaParcela } from "@/lib/contratos/valor-contrato";
 import { valoresPrevistos as previstosDosContratos, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
 import { descricaoDaLinha, itensDaCobranca, mensalidadePrevista } from "@/lib/contratos/itens";
@@ -164,7 +164,7 @@ type EntradaFatura = {
 export interface PreCargaFatura {
   os: Map<string, { id: string; numero: string; clienteId: string; contrato: { materiaisCampo: Contrato["materiaisCampo"] } | null }>;
   jaFaturadas: ReadonlySet<string>;
-  itens: Map<string, Awaited<ReturnType<typeof itensFaturaveisDaOs>>>;
+  itens: Awaited<ReturnType<typeof itensFaturaveisDasOs>>;
 }
 
 /**
@@ -286,9 +286,11 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
         });
       if (!os || (lida ? pre!.jaFaturadas.has(os.id) : await osJaFaturada(os.id))) continue;
       const semMaterialCampo = !!os.contrato && materialTemCaminhoProprio(os.contrato.materiaisCampo);
-      // Pré-carregados: os itens vêm todos; sem o material de campo é o mesmo filtro da consulta (a ordem não muda)
-      const { itens: execucao, adicionais } = lida
-        ? { ...pre!.itens.get(osId)!, itens: pre!.itens.get(osId)!.itens.filter((i) => !semMaterialCampo || i.materialCampoId === null) }
+      // Pré-carregados: os itens vêm todos; sem o material de campo é o mesmo filtro da consulta (a ordem não muda) e o
+      // preço aprovado do orçamento é refeito com o que sobrou (o mesmo de itensFaturaveisDaOs com o filtro)
+      const p = lida ? pre!.itens.get(osId)! : null;
+      const { itens: execucao, adicionais } = p
+        ? { adicionais: p.adicionais, itens: semMaterialCampo ? comPrecoAprovado(p.executados.filter((i) => i.materialCampoId === null), p.orcamento) : p.itens }
         : await itensFaturaveisDaOs(os.id, { semMaterialCampo });
       const f = faturaDaOs(os.id, execucao.map((i) => ({ ...i, servicoId: i.orcamentoServico?.servicoId ?? i.servicoId ?? null })), adicionais);
       for (const l of f.linhas) {
