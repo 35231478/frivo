@@ -468,7 +468,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
       className={cn(
         "flex flex-col bg-white text-ink border-r border-surface-border shrink-0 print:hidden",
         montado && "transition-[width] duration-200 ease-in-out",
-        variant === "mobile" ? "w-72 h-full" : cn("h-full relative", colapsada ? "w-16" : "w-[280px]", flutuando && "absolute inset-y-0 left-0 z-40 shadow-elevated"),
+        variant === "mobile" ? "w-72 h-full safe-top safe-bottom" : cn("h-full relative", colapsada ? "w-16" : "w-[280px]", flutuando && "absolute inset-y-0 left-0 z-40 shadow-elevated"),
       )}
     >
       {/* Perfil do usuário */}

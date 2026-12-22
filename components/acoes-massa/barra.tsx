@@ -242,7 +242,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
   return (
     <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-label={`${def.rotulo} em massa`} data-modal-massa={etapa}>
       <div className="absolute inset-0 bg-ink/40" onClick={() => etapa === "confirmar" && onFechar(false)} />
-      <div className={cn("relative bg-white w-full rounded-t-card sm:rounded-card border border-surface-border shadow-elevated max-h-[92vh] overflow-y-auto",
+      <div className={cn("relative bg-white w-full rounded-t-card sm:rounded-card border border-surface-border shadow-elevated max-h-[92vh] overflow-y-auto pb-[var(--area-segura-baixo)] sm:pb-0",
         def.formulario ? "sm:max-w-2xl" : "sm:max-w-lg")}>
         <div className="px-5 py-4 border-b border-surface-border flex items-center justify-between gap-3 sticky top-0 bg-white">
           <h3 className="font-display text-base font-semibold text-ink">

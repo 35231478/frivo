@@ -28,7 +28,7 @@ export function cnpjValido(semente = 12345678) {
 }
 
 /** Roda no navegador: preenche os campos visíveis do formulário principal. Devolve quantos preencheu. */
-function preencherCampos({ marca, cpf, cnpj, soInvalidos }) {
+export function preencherCampos({ marca, cpf, cnpj, soInvalidos }) {
   const visivel = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none"; };
   const rotulo = (el) => {
     const id = el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)?.textContent;
@@ -77,13 +77,13 @@ function preencherCampos({ marca, cpf, cnpj, soInvalidos }) {
 }
 
 /** Roda no navegador: as mensagens de erro visíveis (para o relatório). */
-function mensagensDeErro() {
+export function mensagensDeErro() {
   const t = [...document.querySelectorAll("[role=alert], [aria-invalid=true] ~ *, .text-destructive, [data-erro], [id$=-erro], [id$=-error]")]
     .map((e) => e.textContent.trim()).filter((x) => x && x.length < 160);
   return [...new Set(t)].slice(0, 4).join(" | ");
 }
 
-async function clicarSalvar(page) {
+export async function clicarSalvar(page) {
   // a tela recém-aberta ainda pode estar hidratando: espera algum botão de salvar aparecer
   await page.getByRole("button", { name: SALVAR }).or(page.locator("button[type=submit]")).locator("visible=true").first().waitFor({ timeout: 8000 }).catch(() => {});
   // um diálogo VISÍVEL (o formulário que abre por cima) manda; senão, a página inteira (o "Salvar" fica no cabeçalho)
@@ -102,7 +102,7 @@ async function clicarSalvar(page) {
 const textoDaTela = (page) => page.evaluate(() => document.body.innerText).catch(() => "");
 
 /** Salvou? Saiu da tela do formulário ou apareceu um aviso de sucesso (espera até 6 s: salvar pode demorar). */
-async function sucesso(page, urlForm) {
+export async function sucesso(page, urlForm) {
   for (let i = 0; i < 12; i++) {
     if (new URL(page.url()).pathname !== new URL(urlForm).pathname) return true;
     if (SUCESSO.test(await page.locator("[data-sonner-toast], [role=status]").allInnerTexts().then((x) => x.join(" ")).catch(() => ""))) return true;
@@ -112,7 +112,7 @@ async function sucesso(page, urlForm) {
 }
 
 /** Procura o registro na lista (usa a busca da lista, se houver). */
-async function naLista(page, base, rotaLista, marca) {
+export async function naLista(page, base, rotaLista, marca) {
   await page.goto(base + rotaLista, { waitUntil: "load", timeout: 45_000 }).catch(() => {});
   await page.waitForTimeout(800);
   const busca = page.locator("main input[type=search], main input[placeholder*=usca], main input[placeholder*=esquis]").first();

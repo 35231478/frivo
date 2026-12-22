@@ -372,6 +372,12 @@ html:has(.app-tecnico-rolagem) body {
 }
 
 @layer utilities {
+  /* Barra de ações fixa dos cadastros (data-barra-acoes: veículo, equipamento) abaixo do lg. O limite do "sticky" já
+     desconta o pb-24 do <main> (o espaço da barra de baixo): o bottom-20 somava mais 80 px, a barra ficava 176 px acima
+     do fim da tela e cobria o fim do formulário ("Documentos e observações") mesmo rolado até o fim. No lg, igual. */
+  @media (max-width: 1023.98px) {
+    .sticky[data-barra-acoes] { bottom: 0; }
+  }
   /* Alvos de toque mínimos 44x44 (acessibilidade mobile) */
   .touch-target {
     min-width: 44px;
