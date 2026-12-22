@@ -17,7 +17,7 @@ import { contratoDasLinhas } from "@/lib/faturamento/partes-por-contrato";
 import { cancelarParcelas, faixasDeDias, reajustarParcelas, recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
 import { proximoNumero } from "@/lib/numeracao-server";
-import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
+import { agendarPush, comLoteDePush, notificarOsCancelada } from "@/lib/push/eventos";
 import { travaFaturarOs } from "@/lib/pedido-cliente/server";
 import {
   type CobrancaContrato, camposDaCobranca, competenciasDoContrato, contratoCobraNaCompetencia, detalheCancelamento, mudouClassificacao, detalheReaberta, eventoDoContrato, mudancasDaCobranca,
@@ -914,7 +914,7 @@ export async function encerrarFinanceiroDoContrato(contratoId: string, motivo = 
   }
 
   const candidatas = await prisma.ordemServico.findMany({ where: osFuturasIntocadasDoContrato(contratoId, agora), select: { id: true, empresaId: true } });
-  for (const os of candidatas) {
+  await comLoteDePush(async () => { for (const os of candidatas) {
     await prisma.ordemServico.update({ where: { id: os.id }, data: { status: "CANCELADA" } });
     // OS futura que o contrato deixou de ter: os técnicos escalados recebem o push "OS cancelada"
     agendarPush(() => notificarOsCancelada(os.empresaId, os.id, motivo));
@@ -926,7 +926,7 @@ export async function encerrarFinanceiroDoContrato(contratoId: string, motivo = 
         },
       });
     }
-  }
+  } });
   return { previsoesCanceladas, osCanceladas: candidatas.length };
 }
 

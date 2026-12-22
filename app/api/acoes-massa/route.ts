@@ -1,3 +1,4 @@
+import { comLoteDePush } from "@/lib/push/eventos";
 import { MSG_MODULO_DESLIGADO, moduloDaPermissao, permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { NextRequest, NextResponse } from "next/server";
@@ -127,7 +128,8 @@ export async function POST(req: NextRequest) {
   const resultados: ItemResultado[] = [];
 
   // Um por vez (regras com contadores, como o número do QR, e para não esgotar o banco)
-  for (const itemId of ids) {
+  // Os avisos aos técnicos saem juntos no fim: 50 OS canceladas de uma vez são um resumo por pessoa, e não 50 avisos
+  await comLoteDePush(async () => { for (const itemId of ids) {
     const rotulo = nomes.get(itemId) ?? itemId;
     if (Date.now() - inicio > PRAZO_MS) {
       resultados.push({ id: itemId, rotulo, ok: false, codigo: "nao_processado", motivo: "Não processado: tempo esgotado. Selecione de novo e repita." });
@@ -150,7 +152,7 @@ export async function POST(req: NextRequest) {
     resultados.push(r.ok
       ? { id: itemId, rotulo, ok: true, detalhe: r.detalhe, ...(r.dados?.qrcodeId ? { qrcodeId: r.dados.qrcodeId as string } : {}) }
       : { id: itemId, rotulo, ok: false, codigo: r.codigo, motivo: r.motivo });
-  }
+  } });
 
   const feitas = resultados.filter((r) => r.ok).length;
   registrar({

@@ -120,6 +120,8 @@ export interface MensagemPush {
   acao?: string;
   /** CHAT-1.3: o ícone (caminho interno: a imagem da conversa com o escritório); ausente = o do Frivo */
   icone?: string;
+  /** O resumo de muitos avisos juntos se atualiza sem tocar de novo (lib/push/resumo) */
+  silencioso?: boolean;
 }
 
 /**

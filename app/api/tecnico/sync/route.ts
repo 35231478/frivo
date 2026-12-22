@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { comLoteDePush } from "@/lib/push/eventos"; // a fila que subiu de uma vez avisa num resumo
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { atorDaSessao } from "@/lib/execucao/contexto";
 import { limparOperacoesAntigas, loteSchema, processarLote } from "@/lib/tecnico/sync";
@@ -40,7 +41,7 @@ export async function POST(req: NextRequest) {
   // quando a permissão voltar; a recusa operação por operação marcaria cada gravação de OS com erro
   if (!operacoes.length) return NextResponse.json({ erro: MSG_SO_CONSULTA }, { status: 403 });
   const recusadas = gravaOs ? [] : parsed.data.operacoes.filter((o) => !daPessoa(o)).map((o) => ({ id: String(campo(o, "id") ?? ""), ok: false, status: 403, erro: MSG_SO_CONSULTA }));
-  const resultados = [...recusadas, ...await processarLote(ator, operacoes, {
+  const resultados = [...recusadas, ...await comLoteDePush(() => processarLote(ator, operacoes, {
     agoraAparelho: parsed.data.agora, ip: ipDaRequisicao(req.headers), userAgent: req.headers.get("user-agent"),
     podeEditarOs: pode(permissoes as Permissoes, "ordens", "editar", role),
     // N12: colher o aceite do cliente é de quem edita OU conclui a OS (a mesma regra do retrato e do "Enviar ao cliente")
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
     podeCriarEquipamento: pode(permissoes as Permissoes, "equipamentos", "criar", role),
     // Item 16 (2ª rodada): concluir com sala abaixo das fotos mínimas do tipo de OS (o aparelho também esconde o botão)
     podeConcluirSemFotos: pode(permissoes as Permissoes, "ordens", "concluirSemFotos", role),
-  })];
+  }))];
   await limparOperacoesAntigas(ator).catch(() => undefined);
   // D11: o que este aparelho ainda tem na fila depois deste envio (o que subiu agora sai da conta)
   const noticia = lerNoticia(req.headers.get(CABECALHO_APARELHO), req.headers.get(CABECALHO_FILA));
