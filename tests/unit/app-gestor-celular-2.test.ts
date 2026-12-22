@@ -72,3 +72,12 @@ describe("camadas de tela cheia e folhas que sobem, no iPhone instalado", () => 
     expect(c).toMatch(/title="Fechar solicitações" className="p-1\.5 rounded-lg text-ink-muted hover:bg-surface-alt max-md:min-w-11 max-md:min-h-11 max-md:inline-flex max-md:items-center max-md:justify-center"/);
   });
 });
+
+describe("funil da lista de orçamentos no celular", () => {
+  it("os contadores (Em aberto, Aprovados, Recusados, Total) descem para a linha de baixo, inteiros e roláveis", () => {
+    const c = ler("components/orcamento/orcamentos-periodo.tsx");
+    // antes: o período ocupava a faixa e os contadores ficavam com 19 px (cortados, sem como tocar)
+    expect(c).toMatch(/<div className="flex items-center gap-2 min-w-0 max-md:flex-wrap" data-faixa-orcamentos>/);
+    expect(c).toMatch(/<ContadoresLista contadores=\{contadores\} className="max-md:basis-full" \/>/);
+  });
+});

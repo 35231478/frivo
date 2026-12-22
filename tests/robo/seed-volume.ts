@@ -118,6 +118,8 @@ async function main() {
         tokenPublico: `volume-qa-${sufixo}-${i}`,
         nome: `Instalação de 4 splits 24.000 BTU/h com infraestrutura elétrica e dreno — ${nome(i)}`,
         clienteId: clientes[i % clientes.length].id, unidadeId: null,
+        // os 10 primeiros ficam Enviados e no prazo (para o "Cliente aprovou" no celular); o resto, como o modelo
+        ...(i < 10 && { status: "ENVIADO" as const, enviadoEm: new Date(Date.now() - (i + 1) * DIA), validadeEm: new Date(Date.now() + 30 * DIA) }),
       }))),
     }).catch((e) => console.warn("Orçamentos ficaram de fora:", (e as Error).message.split("\n").pop()));
   }

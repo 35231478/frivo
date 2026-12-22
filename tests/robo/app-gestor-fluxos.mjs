@@ -532,7 +532,10 @@ const FLUXOS = {
     // comercial: orçamento enviado › Mais ações › Cliente aprovou › confirmar; a situação vira Aprovado
     const { ctx, page } = await celular(browsers.iphone, base, sessoes.admin);
     try {
-      await abrir(page, base, "/orcamentos?status=ENVIADO");
+      // como o gestor: o card "Em aberto" do funil filtra a lista; abre o primeiro com a pílula Enviado
+      await abrir(page, base, "/orcamentos");
+      await page.locator("[data-chip='EM_ABERTO']:visible").first().tap();
+      await page.waitForTimeout(2500);
       const link = page.locator("main a[href^='/orcamentos/c']").first();
       const href = await link.getAttribute("href").catch(() => null);
       if (!href) return { ok: false, detalhe: "nenhum orçamento enviado na lista" };
