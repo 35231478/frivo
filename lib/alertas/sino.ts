@@ -105,8 +105,8 @@ export interface EscopoDoSino {
   /** Pedido da sessão App: o "Cheguei" que não avisou o cliente por algo que o escritório resolve (lib/os/aviso-chegada) —
    * quem vê OS, nunca o técnico; só no painel */
   avisosChegada: boolean;
-  /** Boletos A5: certificado da integração bancária vencendo ou vencido — quem configura o banco (Configurações ›
-   * gerenciar) e quem emite boleto (Financeiro › Contas a receber); só no painel */
+  /** Boletos A5: certificado da integração bancária vencendo ou vencido — quem configura o banco e abre a tela
+   * dele (Configurações › gerenciar); só no painel */
   certificadoBanco: boolean;
   /** O certificado digital A1 (o da nota fiscal) vencendo ou vencido: quem cuida de Dados fiscais (Financeiro › Fiscal) */
   certificadoDigital: boolean;
@@ -168,7 +168,7 @@ export function escopoDoSino({ permissoes, role, restrito, somenteLeitura = fals
     orcamentosAFazer: daEmpresa && p("orcamentos", "criar"),
     relatorioSemContato: daEmpresa && p("ordens", "enviarRelatorio"),
     avisosChegada: daEmpresa && verOrdens,
-    certificadoBanco: daEmpresa && (p("configuracoes", "gerenciar") || p("financeiro", "contasReceber")),
+    certificadoBanco: daEmpresa && p("configuracoes", "gerenciar"),
     // Dados fiscais é configuração: não abre em somente leitura (lib/acesso/somente-leitura), então o aviso não aparece
     certificadoDigital: daEmpresa && !somenteLeitura && p("financeiro", "fiscal"),
     cadastrosAConferir: daEmpresa && role !== "TECNICO" && p("equipamentos", "editar"),

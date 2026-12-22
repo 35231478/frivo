@@ -118,7 +118,7 @@ describe("catálogo do painel", () => {
       conferenciaMateriais: "conferenciaMateriais",
       // Pedido da sessão App: o "Cheguei" que não avisou o cliente (quem vê OS)
       avisosChegada: "avisosChegada",
-      // Boletos A5: o certificado do banco (quem configura o banco ou emite boleto)
+      // Boletos A5: o certificado do banco (quem configura o banco)
       certificadoBancoVencido: "certificadoBanco", certificadoBancoVencendo: "certificadoBanco",
       // O certificado digital A1 (quem cuida de Dados fiscais: Financeiro › Fiscal, fora do somente leitura)
       certificadoDigitalVencido: "certificadoDigital", certificadoDigitalVencendo: "certificadoDigital",
