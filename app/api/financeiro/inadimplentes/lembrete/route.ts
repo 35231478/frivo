@@ -1,0 +1,29 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { exigirPermissao } from "@/lib/permissoes-server";
+import { registrarLembreteCliente } from "@/lib/financeiro/inadimplentes-server";
+import { MSG_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
+
+const corpo = z.object({
+  clienteId: z.string().min(1),
+  contas: z.array(z.string().min(1)).max(500),
+  canal: z.enum(["whatsapp", "email"]),
+});
+
+/**
+ * Enviar lembrete (Inadimplentes): registra a cobrança nas contas escolhidas do cliente (o WhatsApp ou o e-mail quem
+ * abre é a tela, como na cobrança da conta). A permissão do Contas a receber; conta de outra empresa ou de outro
+ * cliente não conta.
+ */
+export async function POST(req: NextRequest) {
+  const guard = await exigirPermissao("financeiro", "contasReceber");
+  if (guard.erro) return guard.resposta;
+  const d = corpo.safeParse(await req.json().catch(() => null));
+  if (!d.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!d.data.contas.length) return NextResponse.json({ erro: MSG_INADIMPLENTES.nadaEscolhido }, { status: 400 });
+  const registradas = await registrarLembreteCliente({
+    empresaId: guard.session.user.empresaId, usuarioId: guard.session.user.id, ...d.data,
+  });
+  if (!registradas) return NextResponse.json({ erro: "Nenhuma dessas contas está em aberto." }, { status: 404 });
+  return NextResponse.json({ registradas });
+}

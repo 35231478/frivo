@@ -105,8 +105,9 @@ describe("DOC-09: os documentos usam o cabeçalho e o rodapé únicos", () => {
       equipamentos: [],
     })));
     expect(d.querySelectorAll("[data-identificacao-documento]")).toHaveLength(1);
-    expect(texto(d.querySelector("[data-rotulo-documento]"))).toBe("Relatório Nº");
-    expect(texto(d.querySelector("[data-numero-documento]"))).toBe("REL-1");
+    // Relatório único (d): o número do documento é o da OS
+    expect(texto(d.querySelector("[data-rotulo-documento]"))).toBe("Ordem de serviço Nº");
+    expect(texto(d.querySelector("[data-numero-documento]"))).toBe("OS-1226");
     expect(d.querySelectorAll("[data-emissao-documento]")).toHaveLength(1);
     expect(d.querySelectorAll("[data-rodape-documento]")).toHaveLength(1);
     expect(texto(d.querySelector("[data-documento-cliente]"))).toMatch(/^CNPJ /);

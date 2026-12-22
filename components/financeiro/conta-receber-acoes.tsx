@@ -1,5 +1,6 @@
 "use client";
 
+import { AvisoConciliado, lerBloqueioConciliado, MSG_LINHA_VOLTOU, type BloqueioConciliado } from "@/components/financeiro/aviso-conciliado";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { useEffect, useRef, useState } from "react";
 import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
@@ -58,6 +59,7 @@ import { InputData } from "@/components/ui/input-data";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { Dica } from "@/components/ui/dica";
 import { mensagemCobranca } from "@/lib/financeiro/mensagem-cobranca";
+import type { EncargosPorMeio } from "@/lib/financeiro/cobranca-encargos";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
 import { AbasObservacoesAnexo, AnexosDaConta } from "@/components/financeiro/lancamento/bloco-anexos";
@@ -170,9 +172,19 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
   // Estornar a partir da linha de um recebimento (painel): ele já vem escolhido
   const [estornoInicial, setEstornoInicial] = useState<string | null>(null);
   const fechar = () => setModal(null);
+  // Cobrança C1: a multa e os juros padrão de cada meio (Configurar cobranças), lidos quando o Informar recebimento abre
+  const [encargosPadrao, setEncargosPadrao] = useState<EncargosPorMeio | null>(null);
   // O painel de cima: o do endereço (detalhe) ou um local (quem não guarda no endereço)
   const [painelLocal, setPainelLocal] = useState<PainelEmpilhado | null>(null);
   const ctlPainel: ControlePainel = painel ?? { atual: painelLocal, abrir: setPainelLocal, fechar: () => setPainelLocal(null) };
+  const informando = ctlPainel.atual === "receber";
+  useEffect(() => {
+    if (!informando || encargosPadrao) return;
+    let vivo = true;
+    fetch("/api/configuracoes/cobrancas").then((r) => (r.ok ? r.json() : null))
+      .then((d: EncargosPorMeio | null) => { if (vivo && d?.BOLETO && d.PIX) setEncargosPadrao(d); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [informando, encargosPadrao]);
   // Uma ação gravou. A perda marcada (ou revertida) de dentro do Editar fecha o Editar junto: volta ao detalhe
   const pronto = () => { fechar(); if (ctlPainel.atual === "editar") ctlPainel.fechar(); depoisDoVoltar(() => router.refresh()); onAlterada?.(); };
   const ehParcela = !!conta.lancamentoId;
@@ -296,6 +308,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
           motivoValor={(v) => motivoValorRecebimento(conta, v) ?? motivoParcialComBoleto(conta, v)}
           motivoRecibo={(quita) => (quita ? null : "O recibo sai quando a conta fica toda recebida. Confirme o recebimento parcial e emita o recibo depois.")}
           anexos={<AnexosDaConta contaId={conta.id} />}
+          vencimento={conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : null} encargosPadrao={encargosPadrao}
           onCancelar={ctlPainel.fechar} onConfirmar={confirmarRecebimento} />
       )}
       <Modal aberto={modal === "parcelar"} onFechar={fechar} titulo={`Parcelar ${conta.numero}`} tamanho="lg">
@@ -357,12 +370,23 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
 }) {
   const { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada, onPainel });
   const { ehParcela, quitada, boletoEmitido, naoReceber, naoCancelar, naoExcluir, naoRecibo, naoParcelar, naoPerda, temEstorno, naoEstornar, naoRenegociar, podeDesfazer, podePerdas } = regras;
+  // O perfil somente leitura (Contador): só o que consulta (o PDF do boleto já emitido, os detalhes e o recibo)
+  const { somenteLeitura } = usePermissoes();
 
   return (
     <>
       <div className="flex items-center justify-end gap-1">
         <MenuAcoes ocupado={baixando} largura="min-w-72">
-          {(f) => (
+          {(f) => somenteLeitura ? (
+            <>
+              {boletoEmitido && <ItemMenu icone={Download} onClick={() => { f(); baixarPdfBoleto(); }} id="boleto-pdf">Download do boleto</ItemMenu>}
+              <ItemMenu icone={Eye} onClick={() => { f(); onDetalhes(); }} id="detalhes">{ehParcela ? "Ver detalhes da parcela" : "Ver detalhes"}</ItemMenu>
+              {ehParcela && onAbrirConta && (
+                <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(conta.lancamentoId!); }} id="detalhes-lancamento">Ver detalhes do lançamento</ItemMenu>
+              )}
+              <ItemMenu icone={Receipt} href={hrefRecibo(conta.id)} novaAba desabilitado={!!naoRecibo} motivo={naoRecibo} id="recibo">Emitir recibo (PDF)</ItemMenu>
+            </>
+          ) : (
             <>
               {/* Os do Conta Azul, na ordem dele */}
               {(!quitada || boletoEmitido) && (
@@ -843,7 +867,10 @@ function ExcluirConta({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPr
  * Marcar como perda (inadimplência): o que falta receber sai do a receber e vira perda. O já recebido
  * continua recebido; a nota fiscal não é cancelada. Volta atrás por "Reverter perda".
  */
-function MarcarPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPronto: () => void; onCancelar: () => void }) {
+/** Marcar como perda: o detalhe da conta e a tela de Inadimplentes (C4) usam */
+export function MarcarPerda({ conta, onPronto, onCancelar }: {
+  conta: Pick<ContaAcoes, "id" | "numero" | "status" | "valor" | "valorRecebido">; onPronto: () => void; onCancelar: () => void;
+}) {
   const saldo = saldoDaConta(conta);
   const recebido = conta.valorRecebido ?? 0;
   const [motivo, setMotivo] = useState("");
@@ -994,23 +1021,28 @@ function EstornarRecebimento({ conta, inicial, onPronto, onCancelar }: {
   }, [conta.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const valorEscolhido = escolhido === "ANTIGA" ? conta.valor : lista?.find((r) => r.id === escolhido)?.valor ?? 0;
-  async function estornar() {
+  // Conciliado com o extrato do banco: o servidor recusa e a tela oferece "Desfazer conciliação e estornar"
+  const [conciliado, setConciliado] = useState<BloqueioConciliado | null>(null);
+  async function estornar(desfazerConciliacao = false) {
     if (!escolhido) { setErro("Escolha o recebimento a estornar."); return; }
     const inv = motivoTextoInvalido(motivo, "o motivo do estorno");
     if (inv) { setErro(inv); return; }
     setErro(""); setSalvando(true);
-    const e = await enviar(`/api/contas-receber/${conta.id}/recebimentos/estornar`, "POST", {
-      ...(escolhido !== "ANTIGA" && { recebimentoId: escolhido }), motivo: motivo.trim(),
+    const { erro: e, dados } = await enviarComResposta(`/api/contas-receber/${conta.id}/recebimentos/estornar`, "POST", {
+      ...(escolhido !== "ANTIGA" && { recebimentoId: escolhido }), motivo: motivo.trim(), ...(desfazerConciliacao && { desfazerConciliacao: true }),
     });
     setSalvando(false);
+    const bloqueio = e ? lerBloqueioConciliado(dados) : null;
+    if (bloqueio) { setConciliado(bloqueio); return; }
     if (e) { setErro(e); return; }
-    toast(`Estorno de ${formatarMoeda(valorEscolhido)} em ${conta.numero}. O valor volta a faltar.`, "sucesso");
+    const voltou = desfazerConciliacao ? MSG_LINHA_VOLTOU : "";
+    toast(`Estorno de ${formatarMoeda(valorEscolhido)} em ${conta.numero}.${voltou} O valor volta a faltar.`, "sucesso");
     onPronto();
   }
   const linha = (id: string, rotulo: string, detalhe: string, valor: number, bloqueio: string | null) => (
     <li key={id}>
       <label className={`flex items-start gap-2 px-3 py-2 ${bloqueio ? "opacity-60 cursor-not-allowed" : "cursor-pointer hover:bg-surface-alt"} ${escolhido === id ? "bg-primary-50" : ""}`} data-opcao-estorno={id}>
-        <input type="radio" name="recebimento-estorno" disabled={!!bloqueio} checked={escolhido === id} onChange={() => setEscolhido(id)} className="mt-1 accent-primary-600" />
+        <input type="radio" name="recebimento-estorno" disabled={!!bloqueio} checked={escolhido === id} onChange={() => { setEscolhido(id); setConciliado(null); }} className="mt-1 accent-primary-600" />
         <span className="flex-1 min-w-0">
           <span className="flex justify-between gap-2"><span className="text-sm font-medium text-ink">{rotulo}</span><span className="text-sm font-semibold tabular-nums text-ink">{formatarMoeda(valor)}</span></span>
           <span className="block text-xs text-ink-muted">{detalhe}</span>
@@ -1022,6 +1054,7 @@ function EstornarRecebimento({ conta, inicial, onPronto, onCancelar }: {
   return (
     <div className="space-y-4" data-estornar-recebimento>
       <Erro texto={erro} />
+      {conciliado && <AvisoConciliado bloqueio={conciliado} acao="estornar" ocupado={salvando} onDesfazer={() => void estornar(true)} />}
       <p className="text-sm text-ink-muted">
         Para desfazer um recebimento informado errado. O valor volta a faltar e o estorno fica no histórico.
         {" "}<Dica rotulo="Estorno" texto="Pago pelo boleto no banco não se estorna aqui: o banco confirmou o pagamento. Se a fatura estava paga, ela volta ao passo anterior." />
@@ -1038,7 +1071,7 @@ function EstornarRecebimento({ conta, inicial, onPronto, onCancelar }: {
       </FormField>
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Voltar</Button>
-        <Button variant="danger" loading={salvando} onClick={estornar} disabled={!escolhido} data-confirmar-estorno><Undo2 className="w-4 h-4" /> Estornar {escolhido ? formatarMoeda(valorEscolhido) : ""}</Button>
+        <Button variant="danger" loading={salvando} onClick={() => void estornar()} disabled={!escolhido || !!conciliado} data-confirmar-estorno><Undo2 className="w-4 h-4" /> Estornar {escolhido ? formatarMoeda(valorEscolhido) : ""}</Button>
       </div>
     </div>
   );

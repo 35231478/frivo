@@ -86,7 +86,7 @@ describe("célula em retrato preenchida", () => {
     const ad: AdicionalRelatorio = { id: "ad1", descricao: "Troca do capacitor", atividade: "Preventiva", equipamento: null, fotos: [foto("s1", null, "Capacitor")], statusCobranca: "A_AVALIAR", criadoPor: null };
     estatico(createElement("div", null,
       createElement(SecaoFotosServico, { fotos: [foto("v1", null, "Quadro elétrico")] }),
-      createElement(SecaoAdicionais, { adicionais: [ad], fotos: true, interna: false }),
+      createElement(SecaoAdicionais, { adicionais: [ad], fotos: true }),
       createElement(SecaoAtividade, { atividade: { id: "a1", titulo: "Visita", criadoEm: "2026-12-05T12:00:00Z", respostas: [{ resposta: null, arquivoUrl: "/r/foto/ra.r1?tam=mini", arquivoCheio: "/r/foto/ra.r1?tam=cheia", campo: { label: "Foto da fachada", tipo: "FOTO" } }] } }),
     ));
     const imgs = $$("img");

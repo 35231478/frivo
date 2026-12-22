@@ -79,20 +79,21 @@ describe("DOC-34: o fecho do relatório", () => {
     expect(html(p)).toContain("Eng. Paula Rezende");
   });
 
-  it("as duas páginas do link passam quem executou (pela configuração 'Executado por' da versão do cliente)", () => {
+  it("as duas páginas do link passam quem executou (pela configuração 'Executado por', a mesma para todos)", () => {
     for (const f of ["app/(publico)/relatorio/[token]/page.tsx", "app/(publico)/relatorio/[token]/imprimir/page.tsx"]) {
       const src = ler(f);
       expect(src, f).toContain("executadoPorDoRelatorio(relatorio)");
       expect(src, f).toContain("executadoPor={executadoPor}");
     }
-    expect(ler("lib/relatorio-os/executado-por-server.ts")).toMatch(/executadoPorDoRelatorio[\s\S]*executadoPorConforme\(rel\.empresaId, "cliente"/);
+    expect(ler("lib/relatorio-os/executado-por-server.ts")).toMatch(/executadoPorDoRelatorio[\s\S]*executadoPorConforme\(rel\.empresaId, \(\) =>/);
   });
 });
 
 describe("DOC-70 a 72: relatório da atividade", () => {
   it("DOC-70: sem relatório registrado, o número é o da OS, e o nome do arquivo não o repete", async () => {
     const { nomeArquivoRelatorio, tituloArquivoRelatorio } = await import("@/lib/relatorio-atividade-pdf");
-    expect(ler("lib/relatorio-server.ts")).toContain("numero: rel?.numero ?? os.numero");
+    // Relatório único (d): o documento da atividade leva sempre o número da OS
+    expect(ler("lib/relatorio-server.ts")).toContain("numero: os.numero,");
     expect(ler("lib/relatorio-server.ts")).not.toContain('?? "RELATÓRIO"');
     expect(nomeArquivoRelatorio("OS-1180", "OS-1180")).toBe("Relatório OS-1180.pdf");
     expect(tituloArquivoRelatorio("REL-901", "OS-1180")).toBe("Relatório REL-901 - OS-1180");

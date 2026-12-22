@@ -145,7 +145,7 @@ function ContasPagarCorpo({
   contas, resumo, periodo, filtros, categorias, centros, fornecedores, contasBancarias = [], contasEscolhidas = null,
   total, pagina, porPagina, totalFiltrado, totalAberto, podeImportarNf, contaPadraoId, abas = [],
 }: PropsPagar) {
-  const { selecionados, limpar } = useSelecaoLinhas();
+  const { selecionados, limpar , ativa: comSelecao } = useSelecaoLinhas();
   // ?conta= e &painel= são o painel aberto, não filtro: não entram no filtro lembrado nem contam para "abrir limpa"
   const { busca, setBusca, navegar, pendente } = useListagemUrl({
     chave: "contas-pagar", qAtual: filtros.fornecedor, paramBusca: "fornecedor", navegacao: NAVEGACAO_PAGAR,
@@ -155,7 +155,10 @@ function ContasPagarCorpo({
   // (pushState, sem ir ao servidor) e fechar volta uma entrada; a lista por baixo não muda
   const { id: detalheId, abrir: abrirDetalhe, fechar: fecharDetalhe, painel, abrirPainel, abrirComPainel, fecharPainel } = useDetalheNaUrl({ inicial: filtros.conta || null, param: PARAM_DETALHE });
   // "Ações em lote" e criar: a mesma permissão das ações de uma conta (Financeiro › fluxo de caixa)
-  const podeLote = usePermissoes().pode("financeiro", "fluxoCaixa");
+  const { pode, podeVer } = usePermissoes();
+  const podeLote = pode("financeiro", "fluxoCaixa");
+  // O gráfico só lê: o perfil somente leitura (Contador) também o abre
+  const veGrafico = podeVer("financeiro", "fluxoCaixa");
   const card = filtros.card as CardKey | "";
   const comStatus = useMemo(() => contas.map((c) => ({ c, sv: situacaoPagar(c.status, c.dataVencimento, c.agendadoEm) })), [contas]);
   // Painel do rodapé: totais do período (a faixa) ou só das marcadas (lib/listagem/totais-selecao)
@@ -329,7 +332,7 @@ function ContasPagarCorpo({
                 // despesas do período, que pede o fluxo de caixa), a relação (a tela dela, só do pagar, no mês da
                 // lista) e a página dos relatórios
                 <>
-                  {podeLote && <ItemMenu id="grafico-despesas" icone={PieChart} href={hrefGraficoDespesas(params)}>Gráfico de despesas por categoria</ItemMenu>}
+                  {veGrafico && <ItemMenu id="grafico-despesas" icone={PieChart} href={hrefGraficoDespesas(params)}>Gráfico de despesas por categoria</ItemMenu>}
                   <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                 </>
@@ -356,7 +359,7 @@ function ContasPagarCorpo({
             <MenuAcoes rotulo="Mais opções" largura="min-w-64">
               {(f) => (
                 <>
-                  {podeLote && <ItemMenu id="grafico-despesas" icone={PieChart} href={hrefGraficoDespesas(params)}>Gráfico de despesas por categoria</ItemMenu>}
+                  {veGrafico && <ItemMenu id="grafico-despesas" icone={PieChart} href={hrefGraficoDespesas(params)}>Gráfico de despesas por categoria</ItemMenu>}
                   <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                   {podeLote && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_DESPESAS}>Importar por planilha</ItemMenu>}
@@ -398,10 +401,11 @@ function ContasPagarCorpo({
             <TabelaPro
               tela={TELA_TABELA_PAGAR}
               preferenciaAntiga={{ tela: TELA_TABELA_PAGAR_ANTIGA, migrar: migrarPreferenciaPagar }}
-              barra={barraSelecao()}
+              barra={comSelecao ? barraSelecao() : null}
               ordenacao={{ ativa: ordemAtiva, dir: dirAtiva, onOrdenar: ordenar }}
               colunas={[
-                { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro,
+                // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
+                ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro] : []),
                 { id: "vencimento", titulo: "Vencimento", largura: 120, ordenar: "vencimento" },
                 { id: "pagamento", titulo: "Pagamento", largura: 124, ordenar: "pagamento", dica: DICA_COLUNA_PAGAMENTO },
                 { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160 },
@@ -483,7 +487,7 @@ function ContasPagarCorpo({
             <li><Vazio /></li>
           ) : comStatus.map(({ c, sv }) => (
             <li key={c.id} className={cn("flex items-start gap-3 px-4 py-3", sv.linhaVermelha && "bg-atrasado-claro", selecionados.has(c.id) && "bg-primary-50")} data-cartao-conta={c.id} data-selecionada={selecionados.has(c.id) ? "" : undefined}>
-              <div className="pt-1 w-4 shrink-0">{caixa(c)}</div>
+              {comSelecao && <div className="pt-1 w-4 shrink-0">{caixa(c)}</div>}
               <button type="button" onClick={() => abrirDetalhe(c.id)} className="flex-1 min-w-0 text-left" aria-label={`Ver detalhes de ${c.numero}`}>
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-medium text-ink truncate">{c.fornecedor.nome}<MarcasFornecedor c={c} /></p>

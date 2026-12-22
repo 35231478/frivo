@@ -26,7 +26,7 @@ const SPAN = { 2: "lg:col-span-2", 3: "lg:col-span-3", 4: "lg:col-span-4", 6: "l
  */
 export default async function FinanceiroDashboardPage() {
   const session = await exigirModuloNaPagina("financeiro");
-  const user = session!.user!;
+  const user = session.user;
   const permissoes = user.permissoes as Permissoes;
   if (!pode(permissoes, "financeiro", "visualizar", user.role)) redirect("/sem-permissao");
   const podeVer = (modulo: string, acao: string = "visualizar") => pode(permissoes, modulo, acao as never, user.role);
@@ -37,10 +37,12 @@ export default async function FinanceiroDashboardPage() {
   const { todos, visiveis } = aplicarPreferencia(blocosPermitidos("financeiro", permissoes, user.role, desligados), pref);
   const dados = await carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user });
 
-  // O que o perfil pode criar (as mesmas exigências das telas de cadastro)
+  // O que o perfil pode criar (as mesmas exigências das telas de cadastro). O perfil somente leitura
+  // (Contador) não cria nada: o Novo e os atalhos somem.
+  const gravaAqui = !user.somenteLeitura;
   const podeCriar: Partial<Record<ItemNovo, boolean>> = {
-    receber: podeVer("financeiro", "contasReceber"),
-    pagar: podeVer("financeiro", "fluxoCaixa"),
+    receber: podeVer("financeiro", "contasReceber") && gravaAqui,
+    pagar: podeVer("financeiro", "fluxoCaixa") && gravaAqui,
   };
   const itensNovo = NOVO_DO_PAINEL.financeiro.filter((k) => podeCriar[k]);
   const acao = (k: ItemNovo, rotulo: string) => (podeCriar[k] ? { rotulo, href: HREF_NOVO[k] } : null);

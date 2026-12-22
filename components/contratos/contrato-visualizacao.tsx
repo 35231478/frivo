@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { categoriaDoContrato, textoCategoriaDoContrato } from "@/lib/contratos/categoria";
 import type { ReactNode } from "react";
 import {
   Activity, BellRing, Building2, CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ClipboardList, Copy, DollarSign, FileSignature,
@@ -78,6 +79,8 @@ export interface LocalDoContrato {
 
 export interface ContratoVisualizacaoProps {
   contrato: ContratoParaVer;
+  /** D1: a categoria padrão de mensalidade de contrato da empresa (null = não definida): a linha diz qual vale */
+  categoriaPadrao?: { nome: string } | null;
   /** Contratos › editar: o botão "Editar" e o menu de status */
   podeEditar: boolean;
   /** Contratos › excluir: a opção "Cancelado" no menu de status */
@@ -319,7 +322,7 @@ function textoUltimoReajuste(reajustes: ReajusteItem[]): string | null {
   return `${formatarData(r.data)}: ${pct}% (${dePara})`;
 }
 
-function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamento }: ContratoVisualizacaoProps) {
+function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamento, categoriaPadrao }: ContratoVisualizacaoProps) {
   const passo = passoCobranca(c.periodicidade);
   const vencimento = c.tipoVencimento === "DIA_FIXO_MES"
     ? `${LABELS_TIPO_VENCIMENTO.DIA_FIXO_MES}${c.diaFixoMes ? `: dia ${c.diaFixoMes}` : ""}`
@@ -335,7 +338,7 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
         ["Vencimento", vencimento],
         ["Vencimento em dia não útil", c.ajusteFinsDeSemana ? LABELS_AJUSTE_FIM_SEMANA[c.ajusteFinsDeSemana] ?? c.ajusteFinsDeSemana : null],
         ["1º vencimento", c.primeiroVencimento ? formatarData(c.primeiroVencimento) : null],
-        ["Categoria financeira", c.categoriaFinanceira?.nome ?? "A categoria padrão de mensalidade de contrato"],
+        ["Categoria financeira", <CategoriaDoContratoNaFicha key="cat" cat={categoriaDoContrato(c.categoriaFinanceira, categoriaPadrao)} />],
         ["Centro de custo", c.centroCusto?.nome ?? null],
         ["Forma de pagamento", c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : null],
         ["Conta de recebimento", c.contaBancaria?.nome ?? null],
@@ -543,6 +546,15 @@ function ItensDaVisualizacao({ c }: { c: ContratoParaVer }) {
         </div>
       )}
     </FormSection>
+  );
+}
+
+/** D1: a categoria das cobranças; sem a do contrato e sem padrão na empresa, em destaque (as contas nascem sem categoria) */
+function CategoriaDoContratoNaFicha({ cat }: { cat: ReturnType<typeof categoriaDoContrato> }) {
+  return (
+    <span className={cat.origem === "NENHUMA" ? "text-atencao-texto font-medium" : undefined} data-categoria-contrato={cat.origem.toLowerCase()}>
+      {textoCategoriaDoContrato(cat)}
+    </span>
   );
 }
 

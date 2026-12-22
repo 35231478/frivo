@@ -21,7 +21,7 @@ import {
   CATEGORIAS_DESPESA, dataDespesaValida, DESCRICAO_MAX, lerValor, NOME_CATEGORIA, podeCorrigirDespesa, podeReenviarDespesa, ROTULO_DESPESAS_SO_LEITURA, ROTULO_SITUACAO, SEM_OS, VALOR_MAX,
   FORMAS_PAGAMENTO_APP, formaDaDespesa, meioGravado, type FormaPagamentoApp, type MeioDespesa,
   type CategoriaDespesa, type DadosDespesa, type DespesaTela, type EdicaoDespesa, type Pagamento, type SituacaoDespesa,
-  faltaNaDespesa, textoFaltaDespesa,
+  faltaNaDespesa, textoFaltaDespesa, avisoDaExclusao,
 } from "@/lib/tecnico/despesas";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { avisoDoLimite, excessoDoLimite, MSG_EXIGE_OS } from "@/lib/reembolso/config";
@@ -212,7 +212,7 @@ export function VistaDespesas() {
     // A6 (auditoria 05/12): o aparelho não guardou (sem espaço) — avisa como a OS, nunca finge que excluiu
     try { await motor.registrar([{ tipo: "despesaExcluir", atividadeId: d.atividadeFila ?? SEM_OS, dados: { clientId: d.clientId } }]); }
     catch { toast(MSG_SEM_ESPACO, "erro"); return; }
-    toast("Despesa excluída.");
+    toast(avisoDaExclusao(typeof navigator !== "undefined" && !navigator.onLine));
   }
 
   return (

@@ -363,7 +363,7 @@ describe.skipIf(!URL_PG)("PMOC B-1 (PostgreSQL real)", () => {
   it("contrato ligado: opcional e do MESMO cliente (o erro cai no campo); ausente mantém, vazio desliga", async () => {
     const id = await rascunho(["q1"]);
     expect(await chamar("plano", "PUT", { id, corpo: corpo({ contratoId: "k2" }) })).toMatchObject({ status: 400, json: { campos: { contratoId: "O contrato não é deste cliente." } } });
-    expect((await chamar("plano", "PUT", { id, corpo: corpo({ contratoId: "k1" }) })).json.contrato).toEqual({ id: "k1", numero: "CT-2027-001" });
+    expect((await chamar("plano", "PUT", { id, corpo: corpo({ contratoId: "k1" }) })).json.contrato).toEqual({ id: "k1", numero: "CT-2027-001", status: "ATIVO" });
     expect((await chamar("plano", "PUT", { id, corpo: corpo() })).json.contratoId).toBe("k1");     // ausente: fica
     expect((await chamar("plano", "PUT", { id, corpo: corpo({ contratoId: "" }) })).json.contratoId).toBeNull(); // vazio: sai
   });

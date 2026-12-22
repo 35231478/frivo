@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { diaQueExiste } from "@/lib/validations";
 import { pode } from "@/lib/permissoes";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
-import { ErroConta } from "@/lib/financeiro/parcelas-server";
+import { ErroConta, corpoErroConta } from "@/lib/financeiro/parcelas-server";
 import { ACOES_LOTE_EXTRATO, MAX_LOTE, motivoPedidoExtratoInvalido } from "@/lib/financeiro/extrato-acoes";
 import { executarLoteExtrato } from "@/lib/financeiro/extrato-lote-server";
 
@@ -12,7 +13,7 @@ import { executarLoteExtrato } from "@/lib/financeiro/extrato-lote-server";
  * as linhas de Contas a receber pedem também a de Contas a receber (sem ela, saem como ignoradas). O pedido é
  * validado uma vez, antes de tocar em qualquer registro. Devolve o que foi feito e o que ficou de fora, com o motivo.
  */
-const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida");
+const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida").refine(diaQueExiste, "Data inválida");
 const schema = z.object({
   acao: z.enum(ACOES_LOTE_EXTRATO),
   linhas: z.array(z.string().min(3).max(50)).min(1, "Nenhum lançamento selecionado").max(MAX_LOTE, `No máximo ${MAX_LOTE} lançamentos por vez.`),
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ ok: true, feitas: r.feitas, ignoradas: r.ignoradas });
   } catch (e) {
-    if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     console.error("[lote extrato]", d.acao, e);
     return NextResponse.json({ erro: "Não foi possível concluir. Confira o extrato e tente de novo." }, { status: 500 });
   }

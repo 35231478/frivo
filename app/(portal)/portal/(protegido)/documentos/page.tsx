@@ -55,7 +55,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
       select: {
         id: true, numero: true, tipo: true, mesReferencia: true, anoReferencia: true, tokenPublico: true, criadoEm: true,
         // PC-16: o serviço e o local da OS, para o cliente saber de que visita é o relatório
-        ordemServico: { select: { descricao: true, unidade: { select: { nome: true } }, tipoProblema: { select: { nome: true } }, atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } } } } },
+        ordemServico: { select: { numero: true, descricao: true, unidade: { select: { nome: true } }, tipoProblema: { select: { nome: true } }, atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } } } } },
       },
       orderBy: { criadoEm: "desc" }, take: LIMITE_RELATORIOS,
     }),
@@ -98,12 +98,13 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
           const servico = os ? servicoParaOCliente({ tipos: os.atividades.map((a) => a.tipoOs?.nome), tipoProblema: os.tipoProblema?.nome, descricao: os.descricao }) : null;
           return (
             <PortalLinha
-              key={r.id} href={linkDoRelatorioNoPortal(r.tokenPublico)} externo data-relatorio-portal={r.numero}
+              key={r.id} href={linkDoRelatorioNoPortal(r.tokenPublico)} externo data-relatorio-portal={os?.numero ?? r.numero}
               // C1: rótulo leigo — "Medição" é jargão interno; para o cliente é a fatura do mês
               principal={r.tipo === "MEDICAO" ? `Fatura de ${mesMinusculo(r.mesReferencia)}/${r.anoReferencia}` : servico ?? (LABELS_TIPO_RELATORIO[r.tipo] ?? r.tipo)}
               apoio={
                 <span className="flex gap-x-3 truncate">
-                  <span className="font-mono">{r.numero}</span>
+                  {/* Relatório único (d): o número é o da OS (o REL-n fica só no banco) */}
+                  <span className="font-mono">{os?.numero ?? r.numero}</span>
                   {r.tipo !== "MEDICAO" && !local && os?.unidade && <span className="truncate">{os.unidade.nome}</span>}
                   <span className="tabular-nums">{formatarData(r.criadoEm)}</span>
                 </span>

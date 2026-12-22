@@ -10,6 +10,8 @@
  *    mexeu depois ficam canceladas), com o aviso antes de confirmar;
  *  - o Relatório de manutenções lê as OS do plano (inclusive a antiga, sem o contrato na OS), e o contrato com a
  *    recorrência antiga continua aparecendo como pendente;
+ *  - D4 (Edione): o plano segue o contrato. Suspenso pausa (não gera nem reagenda OS; a lista, o aviso e o portal mostram
+ *    "Pausado"), cancelado/encerrado encerra, e a volta a Ativo devolve o plano a Vigente;
  *  - o SQL opcional (docs/sql-opcional/pmoc-os-abertas-com-contrato.sql) leva o contrato para as OS abertas dos planos que
  *    já estavam ligados, com a mesma regra, e é idempotente.
  *
@@ -37,7 +39,7 @@ const ROTAS = {
   planos: "pmocs", plano: "pmocs/[id]", equipamentos: "pmocs/[id]/equipamentos", cronograma: "pmocs/[id]/cronograma", item: "pmocs/[id]/cronograma/[itemId]",
   futuras: "pmocs/[id]/futuras", enviar: "pmocs/[id]/enviar", renovacao: "pmocs/[id]/renovacao",
   equipamento: "equipamentos/[id]", impactoEquipamento: "equipamentos/[id]/impacto", equipes: "equipes", contratos: "contratos",
-  statusContrato: "contratos/[id]/status", impactoContrato: "contratos/[id]/impacto",
+  statusContrato: "contratos/[id]/status", impactoContrato: "contratos/[id]/impacto", reagendar: "pmocs/[id]/cronograma/reagendar",
 } as const;
 async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: string; itemId?: string; corpo?: unknown; query?: string } = {}) {
   const mod = await import(/* @vite-ignore */ `@/app/api/${ROTAS[rota]}/route`);
@@ -225,6 +227,58 @@ describe.skipIf(!URL_PG)("Decisão C.2: o plano ligado a um contrato passa o con
     expect((await osDoPlano(id)).length).toBe(4);
     const { reabrirOsDoContrato } = await import("@/lib/financeiro-server");
     expect(await reabrirOsDoContrato("k1", "de novo", "uA")).toBe(0);
+  });
+
+  it("D4: suspenso pausa o plano (não gera nem reagenda; lista, avisos e portal dizem Pausado), reativado volta, cancelado encerra", async () => {
+    const id = await planoPublicado({ contratoId: "k1" });
+    // um plano sem contrato do mesmo cliente segue vigente o tempo todo
+    const solto = await rascunho(["q3"], { unidadeId: "u1b" });
+    await novoItem(solto, { intervaloMeses: 3 });
+    expect((await publicar(solto, { unidadeId: "u1b" })).status).toBe(200);
+    const { wherePmoc, situacaoPmoc } = await import("@/lib/pmoc");
+    const { planosDoPortal } = await import("@/lib/pmoc-portal-server");
+    const { motivoSemGerar } = await import("@/lib/pmoc-cronograma");
+    const { avisoDoPlano } = await import("@/lib/pmoc-avisos");
+    const naLista = async (status: string) => (await prisma.pmoc.findMany({ where: wherePmoc("e1", { status }), select: { id: true } })).map((p: any) => p.id).sort();
+    const doPlano = async () => prisma.pmoc.findUnique({ where: { id }, select: { status: true, ativo: true, dataInicio: true, dataExpiracao: true, contrato: { select: { status: true } } } });
+    const noPortal = async () => (await planosDoPortal("e1", "c1", { verOS: true, locais: null })).find((p) => p.id === id)!;
+    expect(await naLista("VIGENTE")).toEqual([id, solto].sort());
+    expect((await noPortal()).situacao).toBe("VIGENTE");
+
+    expect((await chamar("statusContrato", "PATCH", { id: "k1", corpo: { status: "SUSPENSO", motivo: "Reforma" } })).status).toBe(200);
+    const p = await doPlano();
+    expect(situacaoPmoc(p).status).toBe("PAUSADO");
+    expect(motivoSemGerar({ ...p, dataInicio: "2026-11-12", dataExpiracao: "2027-11-11" })).toBe("PAUSADO");
+    expect(await naLista("PAUSADO")).toEqual([id]);
+    expect(await naLista("VIGENTE")).toEqual([solto]);
+    expect(await naLista("VENCENDO")).toEqual([]);
+    // reagendar não recria as OS que a suspensão cancelou; salvar o plano também não
+    const reag = await chamar("reagendar", "POST", { id });
+    expect(reag.status).toBe(409);
+    expect(reag.json.erro).toMatch(/^Plano pausado \(contrato suspenso\)/);
+    expect((await publicar(id, { contratoId: "k1" })).status).toBe(200);
+    expect((await osDoPlano(id)).map((o: any) => o.status)).toEqual(["CANCELADA", "CANCELADA", "CANCELADA", "CANCELADA"]);
+    // perto do fim da vigência, o plano pausado não avisa vencimento
+    expect(avisoDoPlano(p, 400)).toBeNull();
+    const portal = await noPortal();
+    expect(portal.situacao).toBe("PAUSADO");
+    expect(portal.proximas).toEqual([]);
+
+    // reativado: volta a vigente, as OS futuras voltam e o reagendar funciona
+    expect((await chamar("statusContrato", "PATCH", { id: "k1", corpo: { status: "ATIVO", motivo: "Reforma terminou" } })).status).toBe(200);
+    expect(situacaoPmoc((await doPlano())).status).toBe("VIGENTE");
+    expect((await chamar("reagendar", "POST", { id })).status).toBe(200);
+    expect((await osDoPlano(id)).map((o: any) => o.status)).toEqual(["AGENDADA", "AGENDADA", "AGENDADA", "AGENDADA"]);
+    expect((await noPortal()).situacao).toBe("VIGENTE");
+
+    // cancelado: encerra o plano (vale mais que a data) e as OS futuras são canceladas
+    expect((await chamar("statusContrato", "PATCH", { id: "k1", corpo: { status: "CANCELADO", motivo: "Cliente saiu" } })).status).toBe(200);
+    expect(situacaoPmoc((await doPlano())).status).toBe("ENCERRADO");
+    expect(await naLista("ENCERRADO")).toEqual([id]);
+    expect(await naLista("VIGENTE")).toEqual([solto]);
+    expect((await chamar("reagendar", "POST", { id })).status).toBe(409);
+    expect((await noPortal()).situacao).toBe("CONTRATO_ENCERRADO");
+    expect((await osDoPlano(id)).every((o: any) => o.status === "CANCELADA")).toBe(true);
   });
 
   it("o Relatório de manutenções lê as OS do plano (até a antiga, sem o contrato na OS); a recorrência antiga aparece como pendente", async () => {

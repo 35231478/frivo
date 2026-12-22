@@ -81,6 +81,7 @@ function clienteFalso(op: { resposta?: any[]; falharCom404?: number } = {}) {
 
 describe.skipIf(!URL_PG)("Elaborar com a IA no orçamento (PostgreSQL real)", () => {
   let prisma: any;
+  let armazenamento: import("@/lib/arquivos/memoria").ArmazenamentoMemoria;
   let rotaIa: typeof import("@/app/api/orcamentos/[id]/ia/route");
   let rotaDocs: typeof import("@/app/api/orcamentos/[id]/ia/documentos/route");
   let rotaDoc: typeof import("@/app/api/orcamentos/[id]/ia/documentos/[documentoId]/route");
@@ -116,6 +117,11 @@ describe.skipIf(!URL_PG)("Elaborar com a IA no orçamento (PostgreSQL real)", ()
     delete process.env.BLOB_READ_WRITE_TOKEN;
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
+    // Como em produção: armazenamento ligado (o modo reserva, sem ele, está em orcamento-ia-armazenamento-pg)
+    const { definirArmazenamento } = await import("@/lib/arquivos/armazenamento");
+    const { armazenamentoEmMemoria } = await import("@/lib/arquivos/memoria");
+    armazenamento = armazenamentoEmMemoria();
+    definirArmazenamento(armazenamento);
     rotaIa = await import("@/app/api/orcamentos/[id]/ia/route");
     rotaDocs = await import("@/app/api/orcamentos/[id]/ia/documentos/route");
     rotaDoc = await import("@/app/api/orcamentos/[id]/ia/documentos/[documentoId]/route");
@@ -142,6 +148,7 @@ describe.skipIf(!URL_PG)("Elaborar com a IA no orçamento (PostgreSQL real)", ()
   }, 180_000);
 
   afterAll(async () => {
+    (await import("@/lib/arquivos/armazenamento")).definirArmazenamento(undefined);
     await prisma?.$disconnect();
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
@@ -192,9 +199,12 @@ describe.skipIf(!URL_PG)("Elaborar com a IA no orçamento (PostgreSQL real)", ()
     const r = await enviar("o1", "Memorial descritivo.pdf", b);
     expect(r.status).toBe(200);
     expect(r.partes).toBe(3);
-    expect(r.corpo.documento).toMatchObject({ nome: "Memorial descritivo.pdf", status: "PRONTO", paginas: 12, mime: "application/pdf", tamanho: b.length });
-    // sem armazenamento (local/CI), as partes são o próprio arquivo
-    expect(await prisma.orcamentoIaDocumentoParte.count({ where: { documentoId: r.id } })).toBe(3);
+    expect(r.corpo.documento).toMatchObject({ nome: "Memorial descritivo.pdf", status: "PRONTO", paginas: 12, mime: "application/pdf", tamanho: b.length, guardado: true });
+    // o arquivo fica no armazenamento, não no banco: as partes saem na conclusão
+    expect(await prisma.orcamentoIaDocumentoParte.count({ where: { documentoId: r.id } })).toBe(0);
+    const linha = await prisma.orcamentoIaDocumento.findUnique({ where: { id: r.id } });
+    expect(linha.chaveArquivo).toMatch(/^e1\/orcamento-anexo\//);
+    expect(armazenamento.arquivos.has(linha.chaveArquivo)).toBe(true);
 
     const a = await rotaDoc.GET(json(`/api/orcamentos/o1/ia/documentos/${r.id}`, "GET"), p2("o1", r.id!));
     expect(a.status).toBe(200);

@@ -100,7 +100,8 @@ export interface RespostaOrcamentoIA {
   custoUsd: number;
 }
 
-function erroDaApi(e: unknown): never {
+/** O erro da API vira o aviso da tela (sem IA nem chave) e o motivo técnico (para ia_uso). Usado também pela lista de itens */
+export function erroDaApi(e: unknown): never {
   if (e instanceof Anthropic.APIConnectionTimeoutError) throw new ErroConversa("A leitura dos documentos demorou demais. Tente de novo.", 504, "tempo esgotado na API");
   if (e instanceof Anthropic.AuthenticationError) throw new ErroConversa(MSG_INDISPONIVEL, 503, "chave da Anthropic inválida (401)");
   if (e instanceof Anthropic.RateLimitError) throw new ErroConversa("Muitas perguntas ao mesmo tempo. Tente de novo em instantes.", 429, "limite da API (429)");
@@ -181,15 +182,19 @@ export async function perguntarNoOrcamento(op: {
   return { pergunta: paraTela(pergunta), resposta: paraTela(resposta), uso, modelo, custoUsd: custoUsd(uso, modelo) };
 }
 
-/** Grava o uso desta frente em ia_uso (origem "orcamento"). Nunca lança: o log não derruba a conversa. */
+/**
+ * Grava o uso desta frente em ia_uso (origem "orcamento"; a lista de itens, "orcamento-itens"). Nunca lança: o log não
+ * derruba a conversa.
+ */
 export async function registrarUsoOrcamento(d: {
-  empresaId: string; usuarioId: string; orcamentoId: string; pergunta: string; resultado?: RespostaOrcamentoIA; erro?: string; duracaoMs: number;
+  empresaId: string; usuarioId: string; orcamentoId: string; pergunta: string; erro?: string; duracaoMs: number;
+  resultado?: Pick<RespostaOrcamentoIA, "uso" | "modelo" | "custoUsd">; origem?: "orcamento" | "orcamento-itens";
 }) {
   const uso = d.resultado?.uso ?? { entrada: 0, saida: 0, cacheLeitura: 0, cacheEscrita: 0 };
   try {
     await prisma.iaUso.create({
       data: {
-        empresaId: d.empresaId, usuarioId: d.usuarioId, origem: "orcamento", orcamentoId: d.orcamentoId,
+        empresaId: d.empresaId, usuarioId: d.usuarioId, origem: d.origem ?? "orcamento", orcamentoId: d.orcamentoId,
         modelo: d.resultado?.modelo ?? MODELO_IA, pergunta: d.pergunta.slice(0, 300), ferramentas: [],
         tokensEntrada: uso.entrada, tokensSaida: uso.saida, tokensCacheLeitura: uso.cacheLeitura, tokensCacheEscrita: uso.cacheEscrita,
         custoUsd: d.resultado?.custoUsd ?? 0, sucesso: !d.erro, erro: d.erro?.slice(0, 300) ?? null, duracaoMs: d.duracaoMs,

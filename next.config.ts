@@ -182,6 +182,9 @@ export function cabecalhosDeSeguranca(_env: Record<string, string | undefined>):
 }
 
 const nextConfig: NextConfig = {
+  // Sem o "N" flutuante do Next no `next dev`: ele ficava por cima de painéis e folhas no celular (e nos prints).
+  // Só existe em desenvolvimento; o build de produção nunca o teve
+  devIndicators: false,
   typescript: { ignoreBuildErrors: naVercel },
   eslint: { ignoreDuringBuilds: naVercel },
   experimental: { webpackBuildWorker: true, webpackMemoryOptimizations: true },

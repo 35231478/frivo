@@ -305,8 +305,8 @@ describe.skipIf(!URL_PG)("COM-1 — Ver só os próprios: nada vaza entre vended
     expect(ordemSemVolumeDosOutros(usuario("uAna"), { campo: "nome", dir: "asc" as const }).campo).toBe("nome");
     // A página usa os dois (a contagem e a ordem): trava contra voltar ao _count sem filtro
     const pagina = fs.readFileSync(path.join(RAIZ, "app/(dashboard)/clientes/page.tsx"), "utf8");
-    expect(pagina).toContain("ordensServico: { where: filtroOrdens(session!.user) }");
-    expect(pagina).toContain("ordemSemVolumeDosOutros(session!.user, lerOrdem(sp, ORDEM_CLIENTES))");
+    expect(pagina).toContain("ordensServico: { where: filtroOrdens(session.user) }");
+    expect(pagina).toContain("ordemSemVolumeDosOutros(session.user, lerOrdem(sp, ORDEM_CLIENTES))");
   });
 
   it("os prazos da OS (rota pelo id do prazo) também respeitam o escopo", async () => {

@@ -74,7 +74,7 @@ describe("os documentos da OS mostram o RT e a ART do plano", () => {
   it("relatório da OS (por equipamento): o plano, a ART e a assinatura com nome e registro", () => {
     const dados = montarRelatorioOs(os({ pmoc: PLANO }), null);
     expect(dados.pmoc).toEqual({ nome: PLANO.nome });
-    const html = semTags(renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config: CONFIG_RELATORIO_PADRAO, versao: "cliente" })));
+    const html = semTags(renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config: CONFIG_RELATORIO_PADRAO })));
     expect(html).toContain("PMOC PMOC 2027 — Clínica (fictícia)");
     expect(html).toContain("ART ART-0000-FICT");
     expect(html).toContain("Eng. Paula Rezende CREA-GO 000000");
@@ -84,14 +84,14 @@ describe("os documentos da OS mostram o RT e a ART do plano", () => {
     const dados = montarRelatorioOs(os(), null);
     expect(dados.pmoc).toBeNull();
     expect(dados.assinaturas.responsavel).toBeNull();
-    const html = semTags(renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config: CONFIG_RELATORIO_PADRAO, versao: "cliente" })));
+    const html = semTags(renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config: CONFIG_RELATORIO_PADRAO })));
     expect(html).not.toContain("Responsável técnico");
     expect(html).toContain("Cliente"); // a linha do cliente, que ainda não assinou
     expect(html).not.toMatch(/\bART\b/);
   });
   it("relatório da OS de contrato: 'Contrato CT-7' e a ART do contrato (antes juntos na mesma linha)", () => {
     const dados = montarRelatorioOs(os({ contrato: CONTRATO }), null);
-    const html = semTags(renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config: CONFIG_RELATORIO_PADRAO, versao: "cliente" })));
+    const html = semTags(renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config: CONFIG_RELATORIO_PADRAO })));
     expect(html).toContain("Contrato CT-7");
     expect(html).toContain("ART ART-CT-9");
     expect(html).toContain("Eng. Paulo Lima CREA SP-12345");

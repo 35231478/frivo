@@ -1,6 +1,5 @@
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { SincronizarPush } from "@/components/push/sincronizar-push";
-import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { COOKIE_MENU_LATERAL, fixacaoDoCookie } from "@/lib/layout/menu-lateral";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -12,6 +11,7 @@ import { InstallBanner } from "@/components/pwa/install-banner";
 import { SplashScreen } from "@/components/pwa/splash-screen";
 import { PullToRefresh } from "@/components/ui/pull-to-refresh";
 import { PermissoesProvider } from "@/components/providers/permissoes-provider";
+import { AvisoSomenteLeitura } from "@/components/acesso/aviso-somente-leitura";
 import { ModulosProvider } from "@/components/providers/modulos-provider";
 import { AuthSessionProvider } from "@/components/providers/session-provider";
 import { RecarregarAoVoltar } from "@/components/pwa/recarregar-ao-voltar";
@@ -35,9 +35,8 @@ import { AvisoIbsCbs } from "@/components/fiscal/aviso-ibscbs";
 import { iaNoTopo } from "@/lib/ia/ferramentas";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth();
-  // Sem sessão válida (inclusive usuário inativado): limpa o cookie e vai para o login
-  if (!session) redirect("/sessao-encerrada");
+  // Sem sessão válida (inclusive usuário inativado): limpa o cookie e vai para o login, que volta a este endereço
+  const session = await exigirSessao();
 
   // Técnico puro: sem o menu do sistema (o middleware só deixa ele aqui no checklist do veículo)
   if (emModoTecnico(session.user)) {
@@ -61,7 +60,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // A24/A30: o número de Equipamentos › Conferir cadastro (as alterações feitas em campo a conferir), só para quem decide
   const confereCadastro = pode(session.user.permissoes, "equipamentos", "editar", session.user.role);
   // Reforma tributária: o aviso fino do topo, só para quem pode preencher os Dados fiscais
-  const cuidaDoFiscal = pode(session.user.permissoes, "financeiro", "fiscal", session.user.role);
+  // O contador (somente leitura) tem "Fiscal" para ver as notas, mas não preenche configuração nenhuma
+  const somenteLeitura = session.user.somenteLeitura === true;
+  const cuidaDoFiscal = pode(session.user.permissoes, "financeiro", "fiscal", session.user.role) && !somenteLeitura;
   const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir, avisoIbsCbs] = await Promise.all([
     fotoDoUsuarioPorEndereco(session.user.empresaId, session.user.id).catch(() => null),
     modulosDesligados(session.user.empresaId),
@@ -84,7 +85,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <AuthSessionProvider session={sessao}>
-      <PermissoesProvider role={session.user.role} permissoes={session.user.permissoes} usuarioId={session.user.id} empresaId={session.user.empresaId}>
+      <PermissoesProvider role={session.user.role} permissoes={session.user.permissoes} usuarioId={session.user.id} empresaId={session.user.empresaId} somenteLeitura={somenteLeitura}>
        <ModulosProvider desligados={[...desligados]} rotasDesligadas={rotasDesligadas} contadores={contadores}>
         {/* Impressão (QA-58): a casca de tela cheia (h-screen + overflow-hidden) e a rolagem do <main> cortavam o
             papel na 1ª folha; no print tudo vira fluxo normal e as barras de navegação somem */}
@@ -100,6 +101,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <MobileShell session={sessao} avatarUrl={avatarUrl} />
           <div className="flex flex-col flex-1 min-w-0 overflow-hidden print:block print:overflow-visible">
             <Header session={sessao} avatarUrl={avatarUrl} frivoIA={frivoIA} />
+            {somenteLeitura && <AvisoSomenteLeitura />}
             {avisoIbsCbs && <AvisoIbsCbs />}
             <InstallBanner />
             {/* lg:pb: o fim da página reserva o espaço do botão "Anotar" quando a ferramenta do dono está montada

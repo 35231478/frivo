@@ -94,7 +94,7 @@ export interface CategoriaDre {
   rotulo?: string;
 }
 
-/** 12 meses e o total do ano, em reais (com o sinal: despesa negativa) */
+/** Os valores de cada coluna e o total no fim (12 meses e o ano, na DRE do ano), em reais (com o sinal: despesa negativa) */
 export type ValoresDre = number[];
 
 export interface NoDre { id: string; rotulo: string; valores: ValoresDre }
@@ -113,8 +113,6 @@ export interface Dre {
   quantidade: number;
 }
 
-const COLUNAS = 13;
-const zeros = (): number[] => Array.from({ length: COLUNAS }, () => 0);
 const reais = (centavos: number[]) => centavos.map((c) => Math.round(c) / 100);
 export const SEM_GRUPO_DRE = "Sem grupo";
 export const SEM_CATEGORIA_DRE = "Sem categoria";
@@ -130,17 +128,25 @@ export function rotuloGrupoDre(secao: SecaoDre, posicao: number, grupo: Categori
   return numero ? `${numero}.${posicao + 1} ${nome}` : rotuloGrupo({ codigo: grupo.codigo ?? null, nome: grupo.nome });
 }
 
-export function montarDre(p: { ano: number; movimentos: readonly MovimentoDre[]; categorias: readonly CategoriaDre[]; centro?: string | null }): Dre {
+/**
+ * A DRE em colunas quaisquer (os meses do ano, os centros de custo…): `coluna` diz em que coluna cada valor entra (null
+ * = fora), e a última coluna é o total das outras. A estrutura (seções, grupos, categorias e resultados) é a mesma.
+ */
+export function montarDreColunas(p: {
+  colunas: number;
+  movimentos: readonly MovimentoDre[];
+  categorias: readonly CategoriaDre[];
+  coluna: (m: MovimentoDre) => number | null;
+}): Omit<Dre, "ano"> {
+  const n = p.colunas + 1;
+  const zeros = (): number[] => Array.from({ length: n }, () => 0);
   const porId = new Map(p.categorias.map((c) => [c.id, c]));
-  const prefixo = `${p.ano}-`;
-  // secao → grupo → categoria → centavos[13]
+  // secao → grupo → categoria → centavos[n]
   const arvore = new Map<SecaoDre, Map<string, { grupo: CategoriaDre | null; cats: Map<string, { cat: CategoriaDre | null; v: number[] }> }>>();
   let quantidade = 0;
   for (const m of p.movimentos) {
-    if (!m.dia.startsWith(prefixo)) continue;
-    if (p.centro && (m.centroCustoId ?? "") !== p.centro) continue;
-    const mes = Number(m.dia.slice(5, 7)) - 1;
-    if (!(mes >= 0 && mes < 12)) continue;
+    const col = p.coluna(m);
+    if (col === null || !(col >= 0 && col < p.colunas)) continue;
     const cat = m.categoriaId ? porId.get(m.categoriaId) ?? null : null;
     const grupo = cat?.grupoId ? porId.get(cat.grupoId) ?? null : null;
     const secao = secaoDoGrupo(grupo?.codigo, m.tipo);
@@ -153,8 +159,8 @@ export function montarDre(p: { ano: number; movimentos: readonly MovimentoDre[];
     const chaveCat = cat?.id ?? "";
     if (!cats.has(chaveCat)) cats.set(chaveCat, { cat, v: zeros() });
     const v = cats.get(chaveCat)!.v;
-    v[mes] += centavos;
-    v[12] += centavos;
+    v[col] += centavos;
+    v[p.colunas] += centavos;
     quantidade += 1;
   }
 
@@ -195,7 +201,21 @@ export function montarDre(p: { ano: number; movimentos: readonly MovimentoDre[];
       linhas.push({ tipo: "resultado", resultado: item.resultado, id: item.resultado, rotulo: ROTULO_RESULTADO_DRE[item.resultado], valores: reais(acumulado) });
     }
   }
-  return { ano: p.ano, linhas, receitaBruta: reais(receitaBruta), quantidade };
+  return { linhas, receitaBruta: reais(receitaBruta), quantidade };
+}
+
+/** A DRE do ano: os 12 meses e o total (só o centro de custo pedido, quando há) */
+export function montarDre(p: { ano: number; movimentos: readonly MovimentoDre[]; categorias: readonly CategoriaDre[]; centro?: string | null }): Dre {
+  const prefixo = `${p.ano}-`;
+  const dre = montarDreColunas({
+    colunas: 12, movimentos: p.movimentos, categorias: p.categorias,
+    coluna: (m) => {
+      if (!m.dia.startsWith(prefixo)) return null;
+      if (p.centro && (m.centroCustoId ?? "") !== p.centro) return null;
+      return Number(m.dia.slice(5, 7)) - 1;
+    },
+  });
+  return { ano: p.ano, ...dre };
 }
 
 /** Análise vertical: o valor sobre a receita bruta da coluna (em %); sem receita bruta, não há */

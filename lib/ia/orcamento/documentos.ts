@@ -106,7 +106,13 @@ export interface DocumentoIA {
   status: StatusDocumento;
   erro: string | null;
   criadoEm: string;
+  /** O arquivo ainda está guardado no Frivo e abre no navegador. Sem o armazenamento ligado, o PDF sai do banco depois
+   * de enviado à Anthropic: continua respondendo perguntas, mas não abre mais (nem a página citada) */
+  guardado: boolean;
 }
+
+/** Sem o armazenamento ligado, o PDF já saiu do banco e a cópia na Anthropic venceu */
+export const msgArquivoNaoGuardado = (nome: string) => `"${nome}" precisa ser enviado de novo para continuar nas perguntas.`;
 
 /** "12 páginas · 4,1 MB" / "Planilha · 120 KB" */
 export function resumoDocumento(d: Pick<DocumentoIA, "mime" | "tamanho" | "paginas">): string {

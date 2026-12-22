@@ -1,5 +1,6 @@
 "use client";
 
+import { AVISO_SEM_CATEGORIA_CONTRATO, HREF_CATEGORIAS_PADRAO, vazioCategoriaDoContrato } from "@/lib/contratos/categoria";
 import { DICA_PRAZO_ATENDIMENTO, PrazosAtendimento } from "@/components/contratos/prazos-atendimento";
 import { JORNADA_PADRAO, regrasAtendimentoSchema, rotuloDaJornada, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import { prazosDoFormulario, prazosParaOFormulario, type PrazosDoFormulario } from "@/lib/atendimento/formulario";
@@ -23,6 +24,8 @@ import { ErrosDoFormulario, IndicadorErroAba, ResumoDeErros, useErrosDoFormulari
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
 import { PilulaStatusContrato, type HistoricoStatusItem } from "@/components/contratos/status-contrato";
+import { DialogoAplicarValor } from "@/components/contratos/aplicar-valor-contrato";
+import { numeroDaParcela, perguntarComoAplicar, type AplicarValor, type ProximaParcela } from "@/lib/contratos/valor-contrato";
 import { HistoricoReajustes, HistoricoStatusContrato, ProximoReajuste, type ReajusteItem } from "@/components/contratos/historico-contrato";
 import { ContratoDocumentos } from "@/components/forms/contrato-documentos";
 import {
@@ -36,7 +39,7 @@ import {
   FileText, ClipboardList, HardHat, MapPin, TrendingUp, Settings2,
   Paperclip, StickyNote, Building2, FileCheck, Wand2, DollarSign,
   Plus, CalendarDays, ChevronDown, History, Trash2, SlidersHorizontal, Timer,
-  CalendarClock,
+  CalendarClock, FolderOutput,
 } from "lucide-react";
 import { chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil } from "@/lib/fuso";
 import { CampoArt } from "@/components/arts/campo-art";
@@ -52,7 +55,8 @@ import { itensDaCobranca, problemaDosItens, servicoPrincipal, totaisDoContrato, 
 import { mesesDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
-import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentacao";
+import { AtalhoDocumentacao, hrefNovoEnvio } from "@/components/documentacao/atalho-documentacao";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { PERIODICIDADES_COBRANCA, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import Link from "next/link";
 import { DICA_MODO, DICA_SEM_MODO, MODOS_MATERIAIS_CAMPO, ROTULO_CAMPO_CONTRATO, ROTULO_MODO, ROTULO_SEM_MODO, modoPadraoDoContrato, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
@@ -115,6 +119,10 @@ interface ContratoFormProps {
    * reajuste). Não vêm o número, as datas, a ART, os anexos nem o histórico: é outro contrato (lib/contratos/duplicar-server).
    */
   modelo?: ContratoComRelacoes | null;
+  /** D1: a categoria padrão de mensalidade de contrato da empresa (null = não definida: o campo pede para escolher) */
+  categoriaPadrao?: { nome: string } | null;
+  /** D2 (como no CA): a próxima parcela prevista do contrato Ativo (null = nenhuma: o valor novo vale só para o contrato) */
+  proximaParcela?: ProximaParcela | null;
 }
 
 function Painel({ ativo, id, children }: { ativo: boolean; id: string; children: React.ReactNode }) {
@@ -154,7 +162,7 @@ const CAMPOS_MAIS_OPCOES = ["tipo", "ajusteFinsDeSemana", "nfseReferencia", "fat
  * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
  * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp }: ContratoFormProps) {
+export function ContratoForm({ initialData, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isEditing = !!initialData;
@@ -216,6 +224,11 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
       return item;
     },
   };
+  // D2: os itens e o desconto como abriram (gravados). "Apenas a parcela prevista" não muda o contrato: a tela volta a eles
+  const itensGravados = useRef(itens);
+  const descontoGravado = useRef(desconto);
+  const [perguntaValor, setPerguntaValor] = useState<{ data: ContratoInput; continuar: boolean } | null>(null);
+  const [salvandoValor, setSalvandoValor] = useState(false);
   const itensContrato = useMemo(() => itens.map(itemDaTabela), [itens]);
   const totaisItens = totaisDoContrato(itensContrato, desconto);
 
@@ -463,7 +476,7 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
     erros.focar();
   }
 
-  async function onSubmit(data: ContratoInput, continuar = false) {
+  async function onSubmit(data: ContratoInput, continuar = false, aplicarValor?: AplicarValor) {
     erros.limparTudo(); setErroPrazos("");
     // Prazo de atendimento: confere antes de enviar (a mesma regra que o servidor aplica)
     const prazos = regrasAtendimentoSchema.safeParse(prazosDoFormulario(prazosAtendimento));
@@ -476,6 +489,11 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
     // Itens: confere antes de enviar (a mesma regra que o servidor aplica)
     const problemaItens = problemaDosItens(itensContrato, desconto);
     if (problemaItens) { erros.validar({ [problemaItens.campo]: problemaItens.erro }); return; }
+    // D2 (como no CA): o valor mudou num contrato Ativo com parcela prevista → pergunta onde vale (só ela ou todas as próximas)
+    if (isEditing && !aplicarValor && perguntarComoAplicar({ status: initialData?.status, valorAntes: initialData?.valorMensal, valorDepois: valorMensalVal, proxima: proximaParcela })) {
+      setPerguntaValor({ data, continuar });
+      return;
+    }
     // 1º local vindo do cadastro do cliente: cria o local agora (só se ainda não existir um igual)
     let unidadeIds = [...(data.unidadeIds ?? [])];
     if (localPendente && data.clienteId === clienteIdSelecionado) {
@@ -506,6 +524,8 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
       artNumero: artSel.id ? artSel.numero ?? undefined : data.artNumero,
       // OR-07: o contrato guarda o orçamento de origem (o servidor confere de novo)
       origemOrcamentoId: doOrcamento?.orcamentoId ?? null,
+      // D2: onde vale o valor novo (só quando a pergunta apareceu)
+      ...(aplicarValor ? { aplicarValor } : {}),
     };
     try {
       const url = isEditing ? `/api/contratos/${initialData!.id}` : "/api/contratos";
@@ -525,12 +545,19 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
       // Anotações 02/12: "Salvar" volta para a VISUALIZAÇÃO do contrato (o criado também); "Salvar e continuar"
       // segue no formulário (o criado abre na edição dele)
       const id = isEditing ? initialData!.id : saved?.id;
+      setPerguntaValor(null);
+      const soNaParcela = aplicarValor === "PROXIMA" && proximaParcela;
+      if (soNaParcela) {
+        // O contrato seguiu com os itens de antes: a tela também (no "Salvar e continuar")
+        setItens(itensGravados.current); setDesconto(descontoGravado.current);
+        toast(`Contrato salvo. O valor novo vale só para a parcela ${numeroDaParcela(proximaParcela) ?? "prevista"}.`);
+      }
       if (continuar) {
-        toast(isEditing ? "Contrato salvo." : "Contrato criado.");
+        if (!soNaParcela) toast(isEditing ? "Contrato salvo." : "Contrato criado.");
         if (!isEditing && id) { router.push(`/contratos/${id}/editar`); router.refresh(); }
         else router.refresh();
       } else {
-        toast(isEditing ? "Contrato salvo." : "Contrato criado.");
+        if (!soNaParcela) toast(isEditing ? "Contrato salvo." : "Contrato criado.");
         router.push(id ? `/contratos/${id}` : "/contratos"); router.refresh();
       }
     } catch { erros.definirGeral("Erro de conexão. Tente novamente."); erros.focar(); }
@@ -561,18 +588,31 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
 
   // Cancelar volta para a visualização do contrato (o novo, para a lista)
   const voltarHref = isEditing ? `/contratos/${initialData!.id}` : "/contratos";
+  // No celular (topo fixo), só Cancelar e Salvar ficam à vista; "Salvar e continuar" e a documentação vão para o ⋮
+  const hrefDocumentacao = isEditing && initialData?.clienteId && podePerm("documentos", "enviar")
+    ? hrefNovoEnvio(initialData.clienteId, statusVal === "ATIVO" ? initialData.id : null) : null;
   const BotoesAcao = ({ compact = false }: { compact?: boolean }) => (
-    <div className="flex items-center gap-2 flex-wrap">
-      {atalhoDocumentacao(compact)}
+    <div className={cn("flex items-center gap-2", compact ? "flex-wrap max-sm:flex-nowrap max-sm:ml-auto" : "flex-wrap")} data-botoes-contrato={compact ? "topo" : "rodape"}>
+      {compact ? <div className="contents max-sm:hidden">{atalhoDocumentacao(compact)}</div> : atalhoDocumentacao(compact)}
       {/* Link (não router.push): o aviso de sair sem salvar (components/ui/proteger-saida) só pergunta nos links */}
       <Link href={voltarHref} className={cn("btn-secondary", compact && "px-3 py-1.5 text-xs")} data-cancelar-contrato>Cancelar</Link>
-      <Button type="button" variant="outline" size={compact ? "sm" : "md"} loading={isSubmitting} onClick={salvarEContinuar}>
+      <Button type="button" variant="outline" size={compact ? "sm" : "md"} loading={isSubmitting} onClick={salvarEContinuar} className={compact ? "max-sm:hidden" : undefined}>
         <span className={compact ? "hidden lg:inline" : ""}>Salvar e continuar</span>
         <span className={compact ? "lg:hidden" : "hidden"}>Continuar</span>
       </Button>
       <Button type="button" variant="primary" size={compact ? "sm" : "md"} loading={isSubmitting} onClick={salvar}>
         <FileCheck className="w-4 h-4" /> Salvar
       </Button>
+      {compact && (
+        <div className="sm:hidden">
+          <MenuAcoes rotulo="Mais opções" largura="min-w-56" dadosGatilho={{ "data-mais-opcoes-topo": "" }}>
+            {(fechar) => (<>
+              <ItemMenu id="salvar-continuar" icone={FileCheck} onClick={() => { fechar(); void salvarEContinuar(); }}>Salvar e continuar</ItemMenu>
+              {hrefDocumentacao && <ItemMenu id="documentacao" icone={FolderOutput} href={hrefDocumentacao} onClick={fechar}>Enviar documentação da equipe</ItemMenu>}
+            </>)}
+          </MenuAcoes>
+        </div>
+      )}
     </div>
   );
 
@@ -760,9 +800,17 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
           <div className="space-y-2" data-classificacao>
             <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Classificação</p>
             <FormGrid>
-              <FormField label="Categoria financeira" name="categoriaId" dica="A categoria das contas a receber deste contrato. Em branco, vale a categoria padrão de mensalidade de contrato (Categorias financeiras › Categorias padrão).">
+              <FormField label="Categoria financeira" name="categoriaId" dica="A categoria das contas a receber deste contrato. Em branco, vale a categoria padrão de mensalidade de contrato (Categorias financeiras › Configurar categorias padrão).">
                 <Controller name="categoriaId" control={control} render={({ field }) => (
-                  <SeletorCategoria tipo="RECEITA" valor={(field.value as string) ?? ""} onChange={(v) => field.onChange(v)} vazio="A categoria padrão" nome="categoriaId" />
+                  <>
+                    <SeletorCategoria tipo="RECEITA" valor={(field.value as string) ?? ""} onChange={(v) => field.onChange(v)} vazio={vazioCategoriaDoContrato(categoriaPadrao)} nome="categoriaId" />
+                    {!field.value && !categoriaPadrao && (
+                      <p className="text-xs text-atencao-texto mt-1" data-aviso-sem-categoria>
+                        {AVISO_SEM_CATEGORIA_CONTRATO}{" "}
+                        <Link href={HREF_CATEGORIAS_PADRAO} target="_blank" className="underline font-medium">Definir a padrão</Link>
+                      </p>
+                    )}
+                  </>
                 )} />
               </FormField>
               <FormField label="Centro de custo" name="centroCustoId">
@@ -1231,6 +1279,14 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
           </div>
         </div>
       </div>
+      {perguntaValor && proximaParcela && (
+        <DialogoAplicarValor
+          aberto proxima={proximaParcela} valorAntes={Number(initialData?.valorMensal ?? 0)} valorDepois={valorMensalVal ?? 0}
+          periodicidade={initialData?.periodicidade} referencia={initialData?.nfseReferencia} salvando={salvandoValor}
+          onEscolher={async (aplicar) => { setSalvandoValor(true); try { await onSubmit(perguntaValor.data, perguntaValor.continuar, aplicar); } finally { setSalvandoValor(false); } }}
+          onFechar={() => setPerguntaValor(null)}
+        />
+      )}
     </form>
     </ErrosDoFormulario>
   );

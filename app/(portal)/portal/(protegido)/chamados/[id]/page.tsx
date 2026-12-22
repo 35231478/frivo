@@ -9,7 +9,7 @@ import { requirePortalSession, podeVerChamados, escopoDasOs } from "@/lib/portal
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { formatarData, formatarDataHora } from "@/lib/utils";
 import { URGENCIA_INFO, urgenciaDaPrioridade } from "@/lib/portal/chamado-urgencia";
-import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
+import { nomeNoPortal } from "@/lib/equipamento-descricao";
 import { PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { diaCivilPassou } from "@/lib/fuso";
@@ -59,7 +59,7 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
       pmocExecucoes: { select: { equipamentoId: true } },
       tipoProblema: { select: { nome: true } },
       unidade: { select: { nome: true } },
-      equipamento: { select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, tipoEquipamento: { select: { nome: true } } } },
+      equipamento: { select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, localizacao: true, tipoEquipamento: { select: { nome: true } } } },
       relatorios: { where: { escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, take: 1, select: { tokenPublico: true } },
       aceite: { select: { token: true, situacao: true, nome: true, confirmadoEm: true, ressalva: true, avaliacao: true } },
     },
@@ -80,7 +80,7 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
   const numero = os.chamadoNumero ?? os.numero;
   const servico = servicoParaOCliente({ tipos: os.atividades.map((a) => a.tipoOs?.nome), tipoProblema: os.tipoProblema?.nome, descricao: os.descricao });
   const qtdEquipamentos = new Set([...os.pmocExecucoes.map((e) => e.equipamentoId), ...os.atividades.flatMap((a) => a.equipamentos.map((e) => e.equipamentoId))]).size;
-  const onde = ondeDoServico({ unidade: os.unidade?.nome ?? null, equipamento: os.equipamento ? nomeDoEquipamento(os.equipamento) : null, equipamentos: qtdEquipamentos });
+  const onde = ondeDoServico({ unidade: os.unidade?.nome ?? null, equipamento: os.equipamento ? nomeNoPortal(os.equipamento) : null, equipamentos: qtdEquipamentos });
   const estado = estadoParaOCliente(os.status, !!os.previsaoConclusao && diaCivilPassou(os.previsaoConclusao));
 
   // Só as fotos enviadas pelo cliente ao abrir o chamado (criadas junto com a OS); o que a equipe sobe depois é
@@ -227,8 +227,8 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
             {os.equipamento && (
               <div><dt className="text-xs text-ink-muted">Equipamento</dt><dd className="mt-0.5" data-chamado-equipamento>
                 {verEquipamentos
-                  ? <Link href={`/portal/equipamentos/${os.equipamento.id}`} className="text-acento hover:underline">{nomeDoEquipamento(os.equipamento)}</Link>
-                  : <span className="text-ink">{nomeDoEquipamento(os.equipamento)}</span>}
+                  ? <Link href={`/portal/equipamentos/${os.equipamento.id}`} className="text-acento hover:underline">{nomeNoPortal(os.equipamento)}</Link>
+                  : <span className="text-ink">{nomeNoPortal(os.equipamento)}</span>}
               </dd></div>
             )}
             {os.previsaoConclusao && <div><dt className="text-xs text-ink-muted">Visita prevista</dt><dd className="text-ink mt-0.5 tabular-nums">{formatarData(os.previsaoConclusao)}</dd></div>}

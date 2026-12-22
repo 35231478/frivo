@@ -113,14 +113,13 @@ describe("nos documentos", () => {
   it("relatório da OS: com a seção ligada (padrão) o bloco sai antes do rodapé; desligada, some", async () => {
     const { RelatorioOsDocumento } = await import("@/components/relatorio/relatorio-os-documento");
     const dados = montarRelatorioOs(os(), null);
-    const ligado = renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config: CONFIG_RELATORIO_PADRAO, versao: "cliente", executadoPor: [exec({})] }));
+    const ligado = renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config: CONFIG_RELATORIO_PADRAO, executadoPor: [exec({})] }));
     expect(ligado).toContain('data-secao="executadoPor"');
     expect(ligado).toContain("Rafael Moreira Teste");
+    // relatório único (21/12): a configuração antiga "só interno" tira a seção do relatório (o mesmo para todos)
     const config = { ...CONFIG_RELATORIO_PADRAO, executadoPor: { ativo: true, cliente: false } };
-    const desligado = renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config, versao: "cliente", executadoPor: [exec({})] }));
+    const desligado = renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config, executadoPor: [exec({})] }));
     expect(desligado).not.toContain('data-secao="executadoPor"');
-    // a versão interna continua com ele (cliente: false só tira da versão do cliente)
-    expect(renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config, versao: "interna", executadoPor: [exec({})] }))).toContain('data-secao="executadoPor"');
   });
 
   it("relatório da atividade (R18, REL-4453): o fecho é o 'Responsável técnico' com o código; assinatura só a capturada, nunca a rubrica", async () => {

@@ -20,7 +20,7 @@ const AJUDA = "Percentuais por tipo de contrato, aplicados sobre salário, adici
 
 export default async function ModelosEncargosPage() {
   const session = await exigirModuloNaPagina("folha");
-  const user = session!.user!;
+  const user = session.user;
   if (!pode(user.permissoes, "financeiro", "folha", user.role)) redirect("/sem-permissao");
 
   return (

@@ -763,7 +763,9 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
         {/* Rodapé fixo: Voltar e Salvar ▾ (salvar e clonar, salvar e nova em branco) */}
         {/* PR E: empilhado no detalhe, o rodapé fica no pé do painel (bottom-0) e o Voltar volta um nível */}
-        <div className={cn("sticky z-20", edicao?.noPainel ? "bottom-0" : "bottom-20 lg:bottom-4")} data-rodape-lancamento>
+        {/* No celular, bottom-0: o sticky conta a partir do padding do <main> (pb-24, que já passa da barra de baixo). Com
+            bottom-20 ele subia mais 80px e, no fim da rolagem, cobria o fim do último cartão (a aba Anexo) */}
+        <div className={cn("sticky z-20", edicao?.noPainel ? "bottom-0" : "bottom-0 lg:bottom-4")} data-rodape-lancamento>
           <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
             <Button type="button" variant="secondary" onClick={() => (edicao?.noPainel ? edicao.noPainel.onVoltar() : router.back())} disabled={salvando && !!edicao?.noPainel} data-voltar>Voltar</Button>
             {edicao?.noPainel?.informar ? (

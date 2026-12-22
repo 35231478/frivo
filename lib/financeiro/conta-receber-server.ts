@@ -3,6 +3,7 @@
  * onde/quando a conta nasce fica em lib/financeiro-server.ts (gerarContaReceberDoOrcamento /
  * gerarContaReceberDaMedicao).
  */
+import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
 import { cobrancasPorAno, parcelaDoContrato, textoParcela, type ResumoAno } from "@/lib/contratos/parcela";
 import { serieDoContrato } from "@/lib/financeiro/serie";
 import type { Prisma } from "@prisma/client";
@@ -44,6 +45,8 @@ export async function excluirContaReceber(
   },
 ): Promise<boolean> {
   const c = p.conta;
+  // Baixa conciliada com o extrato do banco: não exclui sem desfazer a conciliação (lib/financeiro/conciliacao-guarda)
+  await exigirSemConciliacao(db, { empresaId: p.empresaId, alvo: { contasReceber: [c.id] }, acao: "excluir" });
   const r = await db.contaReceber.updateMany({
     where: { id: c.id, empresaId: p.empresaId, excluidaEm: null },
     data: { excluidaEm: new Date(), status: "CANCELADO", canceladaEm: c.canceladaEm ?? new Date(), motivoCancelamento: c.motivoCancelamento ?? "Excluída" },
@@ -64,6 +67,12 @@ export function contaParaGestao(empresaId: string, id: string) {
   });
 }
 
+/** Relatório único (d): o selo do relatório na conta mostra o número da OS (um por OS; o REL-n fica só no banco) */
+export function relatoriosDaOs(rs: { id: string; ordemServicoId: string; ordemServico: { numero: string } }[]) {
+  const vistos = new Set<string>();
+  return rs.filter((r) => !vistos.has(r.ordemServicoId) && !!vistos.add(r.ordemServicoId)).map((r) => ({ id: r.id, numero: r.ordemServico.numero }));
+}
+
 /** O que a gaveta precisa da origem (a parcela usa a do lançamento) */
 const INCLUDE_ORIGEM = {
       medicao: {
@@ -71,7 +80,7 @@ const INCLUDE_ORIGEM = {
           id: true, numero: true, status: true, avulsa: true, valorLiquido: true, valorRetencoes: true,
           retIssAliquota: true, retIrAliquota: true, retPisAliquota: true, retCofinsAliquota: true, retCsllAliquota: true, retInssAliquota: true,
           itens: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordemServicoId: true, orcamentoId: true }, orderBy: { ordem: "asc" } },
-          relatorios: { select: { id: true, numero: true, ordemServicoId: true } },
+          relatorios: { select: { id: true, numero: true, ordemServicoId: true, ordemServico: { select: { numero: true } } } },
         },
       },
       orcamento: {
@@ -236,7 +245,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     anexos,
     cliente: { id: c.cliente.id, nome: c.cliente.nomeFantasia ?? c.cliente.nome, cpfCnpj: c.clienteCnpj ?? c.cliente.cpfCnpj },
     origem: origemDaConta(c),
-    medicao: c.medicao ? { id: c.medicao.id, numero: c.medicao.numero, avulsa: c.medicao.avulsa, rotulo: rotuloMedicao(c.medicao), relatorios: c.medicao.relatorios.map((r) => ({ id: r.id, numero: r.numero })) } : null,
+    medicao: c.medicao ? { id: c.medicao.id, numero: c.medicao.numero, avulsa: c.medicao.avulsa, rotulo: rotuloMedicao(c.medicao), relatorios: relatoriosDaOs(c.medicao.relatorios) } : null,
     // Faturas da venda (origem faturada em partes); null quando é fatura única (sem consolidação a mostrar)
     faturamento,
     // Bruto, cada retenção e o líquido — quando a medição tem retenção marcada ou a receita avulsa (o lançamento, na

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ConviteNotificacoes } from "@/components/push/convite-notificacoes";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import {
   aplicarPreferencia, blocosPermitidos, COOKIE_PAINEL, FONTES_VENCIMENTOS, larguraNaGrade, lerPreferencia, soFinanceiro, type BlocoId,
@@ -34,8 +34,8 @@ const SPAN = { 2: "lg:col-span-2", 3: "lg:col-span-3", 4: "lg:col-span-4", 6: "l
  * financeiro (/financeiro).
  */
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ dia?: string }> }) {
-  const session = await auth();
-  const user = session!.user!;
+  const session = await exigirSessao();
+  const user = session.user;
   const permissoes = user.permissoes as Permissoes;
   const podeVer = (modulo: string, acao: string = "visualizar") => pode(permissoes, modulo, acao as never, user.role);
   const [jar, sp, desligados] = await Promise.all([cookies(), searchParams, modulosDesligados(user.empresaId)]);

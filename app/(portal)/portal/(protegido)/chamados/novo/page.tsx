@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePortalSession, escopoDasOs, locaisDoPortal } from "@/lib/portal-server";
 import { locaisDoContato } from "@/lib/portal/escopo-local";
 import { ChamadoForm } from "@/components/portal/chamado-form";
-import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
+import { nomeNoPortal } from "@/lib/equipamento-descricao";
 import { PortalTitulo } from "@/components/portal/portal-ui";
 import { AceitesPendentes } from "@/components/portal/aceites-pendentes";
 import { aceiteObrigatorioNoPortal, pendenciasDoCliente } from "@/lib/os/aceite-server";
@@ -48,14 +48,14 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
   return (
     <div className="space-y-6 max-w-3xl">
       <PortalTitulo
-        voltar={escolhido ? { href: `/portal/equipamentos/${escolhido.id}`, rotulo: nomeDoEquipamento(escolhido) } : { href: "/portal/chamados", rotulo: "Chamados" }}
+        voltar={escolhido ? { href: `/portal/equipamentos/${escolhido.id}`, rotulo: nomeNoPortal(escolhido) } : { href: "/portal/chamados", rotulo: "Chamados" }}
         titulo="Abrir chamado"
       />
       <AceitesPendentes pendencias={pendencias} obrigatorio={bloqueado} />
       <ChamadoForm
         confirmacoesPendentes={bloqueado ? pendencias.length : 0}
         unidades={unidades}
-        equipamentos={equipamentos.map((e) => { const onde = partesNovas([nomeDoEquipamento(e)], [e.setor, e.localizacao]).join(" · "); return { id: e.id, unidadeId: e.unidadeId, nome: `${nomeDoEquipamento(e)}${onde ? ` (${onde})` : ""}` }; })}
+        equipamentos={equipamentos.map((e) => { const onde = partesNovas([nomeNoPortal(e)], [e.setor, e.localizacao]).join(" · "); return { id: e.id, unidadeId: e.unidadeId, nome: `${nomeNoPortal(e)}${onde ? ` (${onde})` : ""}` }; })}
         inicial={escolhido ? { unidadeId: escolhido.unidadeId, equipamentoId: escolhido.id } : localInicial ? { unidadeId: localInicial } : undefined}
         tiposProblema={tipos}
         motivos={motivos}

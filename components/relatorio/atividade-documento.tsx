@@ -272,7 +272,7 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
       <ProdutoAplicado conteudo={conteudo} />
 
       <CartoesEquipamentos blocos={blocos} numeros={conteudo.numeros} />
-      <SecaoAdicionais adicionais={adicionais} fotos interna={false} />
+      <SecaoAdicionais adicionais={adicionais} fotos />
       <SecaoFotosServico fotos={fotosServico} />
 
       {materiais.length > 0 && (

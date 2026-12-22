@@ -122,7 +122,7 @@ const limpo = (v: string | null | undefined) => (v ?? "").trim() || null;
 export function montarConteudoAtividade(x: EntradaConteudoAtividade): ConteudoComBlocos {
   const modelo = modeloDoTipo(x.tipoOs?.modeloRelatorio);
   const config = x.config ?? CONFIG_RELATORIO_PADRAO;
-  const ve = (s: Parameters<typeof mostraSecao>[1]) => mostraSecao(config, s, "cliente");
+  const ve = (s: Parameters<typeof mostraSecao>[1]) => mostraSecao(config, s);
   const verSituacao = ve("situacaoEquipamento");
 
   // Os blocos como saem: a situação efetiva (a mesma da tabela) na etiqueta do cabeçalho, nenhuma com a seção

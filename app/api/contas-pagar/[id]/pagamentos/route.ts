@@ -3,7 +3,7 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
 import { pagamentoContaPagarSchema } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { ErroConta } from "@/lib/financeiro/parcelas-server";
+import { ErroConta, corpoErroConta } from "@/lib/financeiro/parcelas-server";
 import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     }), { timeout: 20_000 });
     return NextResponse.json(r.conta, { status: 201 });
   } catch (e) {
-    if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     throw e;
   }
 }

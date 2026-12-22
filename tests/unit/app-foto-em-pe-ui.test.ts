@@ -200,7 +200,6 @@ describe("todos os toques que abrem a câmera do app pedem o sensor dentro do to
     ["components/tecnico/fotos-os.tsx", /if \(aoVivo\) \{ void pedirMovimento\(\); setCamera\(/],
     ["components/tecnico/execucao.tsx", /\(\) => \{ void pedirMovimento\(\); setCameraAberta\(true\); \}/],
     ["components/tecnico/execucao.tsx", /onMaisFotos=\{\(\) => \{ void pedirMovimento\(\);/],
-    ["components/tecnico/meu-dia.tsx", /void pedirMovimento\(\); irPara\(\{ ver: "os", a: c\.atividadeId, cam: true \}\)/],
     ["components/tecnico/equipamento.tsx", /if \(primeira && cameraAoVivoDisponivel\(\)\) void pedirMovimento\(\);/],
     ["components/tecnico/equipamento.tsx", /\{ void pedirMovimento\(\); setSequencia\(\[\{ chave: "problema"/],
     ["components/tecnico/fotos-chat.tsx", /\(void pedirMovimento\(\),\s*<CameraSequencia/],

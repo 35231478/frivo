@@ -202,7 +202,9 @@ describe.skipIf(!URL_PG)("REABRIR OS (PostgreSQL real)", () => {
     const c = await concluida();
     await prisma.relatorioOs.updateMany({ where: { ordemServicoId: c.os, escopo: "ATIVIDADE" }, data: { status: "ENVIADO" } });
     const i = await bloqueada(c, "RELATORIO_ENVIADO");
-    expect(i.mensagem).toContain(`REL-${seq}-ATIVIDADE`);
+    // Relatório único (d): a mensagem cita o número da OS, não o REL-n
+    expect(i.mensagem).toContain(`OS-${4478 + seq}`);
+    expect(i.mensagem).not.toContain("REL-");
   });
 
   it("bloqueado: relatório da atividade mandado ao cliente (envio por WhatsApp/e-mail); o que falhou não bloqueia", async () => {

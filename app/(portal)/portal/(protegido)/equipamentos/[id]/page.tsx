@@ -50,7 +50,8 @@ export default async function PortalEquipamento({ params }: { params: Promise<{ 
       <PortalTitulo
         voltar={{ href: "/portal/equipamentos", rotulo: "Equipamentos" }}
         titulo={e.nome}
-        descricao={partesSemRepetir([e.local, e.setor]).join(" · ")}
+        // Decisão 9 (jornada 20/12): quando o nome é a sala, o aparelho vem primeiro na linha de apoio
+        descricao={partesSemRepetir([e.aparelho, e.local, e.setor]).join(" · ")}
         acoes={abrir ? (
           <>
             {reclamar && (

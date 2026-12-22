@@ -29,6 +29,9 @@ const ORIGEM = "https://app.exemplo.com";
 const LOGO_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
+// Relatório único (c): o link da atividade leva ao relatório da OS (tests/unit/relatorio-links-antigos-pg). Aqui se
+// confere o documento da atividade, que continua sendo o do PDF até o passo (e) e a página quando não há para onde ir
+vi.mock("@/lib/relatorio-os/destino-unico-server", async (orig) => ({ ...(await orig<object>()), destinoDoLinkDaAtividade: async () => null }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 const cab = vi.hoisted(() => ({ atual: new Headers() }));
 vi.mock("next/headers", () => ({ headers: async () => cab.atual, cookies: async () => ({ get: () => undefined }) }));

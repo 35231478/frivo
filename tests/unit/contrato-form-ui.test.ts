@@ -785,12 +785,140 @@ describe("COM-1.2: vendedor do contrato no cabeçalho e a troca no histórico", 
     await flush();
     expect($("[data-vendedor-contrato]")?.textContent).toBe("Vendedor: Paula");
     await aba("gestao");
-    const troca = $$("[data-historico-vendedor]");
+    const troca = $$("[data-historico-sem-troca]");
     expect(troca.map((e) => e.textContent)).toEqual(["Vendedor trocado"]);
     const cartao = troca[0].closest(".border")!;
     expect(cartao.textContent).toContain("Vendedor: Vitor → Paula. Motivo: Carteira nova");
     expect(cartao.textContent).not.toContain("→Ativo");
     // A mudança de status de verdade continua com as duas etiquetas (de → para)
     expect(painel("gestao").textContent).toContain("Aguardando");
+  });
+});
+
+// ═════════════════════════ D2: valor no meio da vigência, como no CA ═════════════════════════
+describe("D2: mudar o valor de um contrato Ativo pergunta onde vale (apenas a parcela prevista ou todas as próximas), como no CA", () => {
+  const PROXIMA = { id: "cr-nov", refAno: 2026, refMes: 11, vencimento: "2026-11-10", valor: 1000, numero: 3, total: 8 };
+  const contrato = (extra: Record<string, unknown> = {}) => ({
+    id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", periodicidade: "MENSAL",
+    dataInicio: new Date("2026-09-01T00:00:00"), dataFim: new Date("2027-04-30T00:00:00"), valorMensal: 1000, servicoId: "s1",
+    unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [], ...extra,
+  });
+  const montarD2 = async (initialData: any, proximaParcela: any) => {
+    const { ContratoForm } = await import("@/components/forms/contrato-form");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const { ModulosProvider } = await import("@/components/providers/modulos-provider");
+    caixa = document.createElement("div");
+    document.body.appendChild(caixa);
+    root = createRoot(caixa);
+    const catalogoServicos = [{ id: "s1", codigo: "MANU01", nome: "Manutenção preventiva", valorPadrao: 1000 }];
+    await act(async () => {
+      root.render(createElement(ModulosProvider, { desligados: [], children: createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(ContratoForm, { initialData, catalogoServicos, proximaParcela }) }) }));
+    });
+    await flush();
+  };
+  const valorDoItem = () => $<HTMLInputElement>("[data-itens-contrato] [data-item-linha] [data-campo='unitario']")!;
+  const botao = (t: string) => $$("button").find((b) => b.textContent?.trim() === t)!;
+  const puts = () => chamadas.filter((c) => c.metodo === "PUT" && c.url === "/api/contratos/ct1");
+
+  it("valor novo: o diálogo pergunta, nenhuma opção marcada; 'apenas a parcela prevista' manda PROXIMA", async () => {
+    nav.sp = new URLSearchParams();
+    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    await montarD2(contrato(), PROXIMA);
+    await digitar(valorDoItem(), "1200");
+    await clicar(botao("Salvar"));
+    expect(puts()).toHaveLength(0);
+    const dialogo = document.querySelector("[data-dialogo-aplicar-valor]")!;
+    expect(dialogo).toBeTruthy();
+    expect(sp(dialogo.textContent!)).toContain("O valor de cada cobrança muda de R$ 1.000,00 para R$ 1.200,00. Onde vale o valor novo?");
+    const opcoes = [...dialogo.querySelectorAll("[data-aplicar-valor]")].map((l) => sp(l.textContent!));
+    expect(opcoes).toEqual([
+      "Apenas a parcela prevista para 10/11/2026Só a parcela 3/8, Ref. 11/2026 passa a R$ 1.200,00. O contrato e as demais parcelas seguem com R$ 1.000,00.",
+      "Todas as próximas parcelas do contratoO contrato passa a R$ 1.200,00 e as parcelas previstas acompanham, a partir da 3/8.",
+    ]);
+    expect([...dialogo.querySelectorAll<HTMLInputElement>("input[type=radio]")].some((r) => r.checked)).toBe(false);
+    const confirmar = dialogo.querySelector<HTMLButtonElement>("[data-confirmar-aplicar-valor]")!;
+    expect(confirmar.disabled).toBe(true);
+    await clicar(dialogo.querySelector("[data-aplicar-valor='PROXIMA'] input"));
+    expect(confirmar.disabled).toBe(false);
+    await clicar(confirmar);
+    expect(puts()).toHaveLength(1);
+    expect(puts()[0].corpo.aplicarValor).toBe("PROXIMA");
+    expect(puts()[0].corpo.itens[0].valorUnitario).toBe(1200);
+  });
+
+  it("'todas as próximas' manda TODAS; Cancelar fecha sem salvar", async () => {
+    nav.sp = new URLSearchParams();
+    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    await montarD2(contrato(), PROXIMA);
+    await digitar(valorDoItem(), "1200");
+    await clicar(botao("Salvar"));
+    await clicar([...document.querySelectorAll("[data-dialogo-aplicar-valor] button")].find((b) => b.textContent?.trim() === "Cancelar")!);
+    expect(document.querySelector("[data-dialogo-aplicar-valor]")).toBeNull();
+    expect(puts()).toHaveLength(0);
+    await clicar(botao("Salvar"));
+    await clicar(document.querySelector("[data-aplicar-valor='TODAS'] input"));
+    await clicar(document.querySelector("[data-confirmar-aplicar-valor]"));
+    expect(puts().map((p) => p.corpo.aplicarValor)).toEqual(["TODAS"]);
+  });
+
+  it("sem pergunta: valor igual, sem parcela prevista ou contrato fora de Ativo (o PUT vai direto, sem aplicarValor)", async () => {
+    nav.sp = new URLSearchParams();
+    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    await montarD2(contrato(), PROXIMA);
+    await clicar(botao("Salvar"));
+    expect(document.querySelector("[data-dialogo-aplicar-valor]")).toBeNull();
+    expect(puts()).toHaveLength(1);
+    expect("aplicarValor" in puts()[0].corpo).toBe(false);
+    for (const [dados, proxima] of [[contrato(), null], [contrato({ status: "SUSPENSO" }), PROXIMA]] as const) {
+      await act(async () => root.unmount()); caixa.remove(); chamadas.length = 0;
+      await montarD2(dados, proxima);
+      await digitar(valorDoItem(), "1300");
+      await clicar(botao("Salvar"));
+      expect(document.querySelector("[data-dialogo-aplicar-valor]")).toBeNull();
+      expect(puts()).toHaveLength(1);
+      expect("aplicarValor" in puts()[0].corpo).toBe(false);
+    }
+  });
+
+  it("Histórico: as linhas com o status igual têm o título pelo motivo (Valor alterado, Contrato renovado, Vendedor trocado)", async () => {
+    nav.sp = new URLSearchParams();
+    const h = (id: string, motivo: string) => ({ id, statusAnterior: "ATIVO", statusNovo: "ATIVO", motivo, createdAt: "2026-12-01T12:00:00Z", usuario: { id: "u", nome: "Ana" } });
+    await montarD2(contrato({ historicoStatus: [
+      h("h3", "Valor: R$ 1.000,00 → R$ 1.200,00, em todas as próximas parcelas (a partir da parcela 3/8, Ref. 11/2026)."),
+      h("h2", "Renovação: vigência de 30/04/2027 para 30/04/2028"),
+      h("h1", "Vendedor: Vitor → Paula. Motivo: Carteira nova"),
+    ] }), PROXIMA);
+    await aba("gestao");
+    expect($$("[data-historico-sem-troca]").map((e) => e.textContent)).toEqual(["Valor alterado", "Contrato renovado", "Vendedor trocado"]);
+  });
+});
+
+// ═════════════════════════ Topo fixo no celular (390) ═════════════════════════
+describe("topo fixo do Editar contrato no celular: só Cancelar e Salvar à vista, o resto no ⋮", () => {
+  const EDITANDO = { id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", periodicidade: "MENSAL",
+    dataInicio: new Date("2026-11-01"), valorMensal: 1000, unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [] };
+
+  it("no topo, Salvar e continuar e a documentação somem abaixo de sm; o ⋮ (só abaixo de sm) traz os dois", async () => {
+    await montar(permissoesTotais(), EDITANDO);
+    const topo = $("[data-botoes-contrato='topo']")!;
+    expect(topo.className).toContain("max-sm:flex-nowrap");
+    const continuar = [...topo.querySelectorAll("button")].find((b) => b.textContent?.includes("Salvar e continuar"))!;
+    expect(continuar.className).toContain("max-sm:hidden");
+    expect(topo.querySelector("[data-atalho-documentacao]")!.parentElement!.className).toContain("max-sm:hidden");
+    expect(topo.querySelector("[data-cancelar-contrato]")).toBeTruthy();
+    const gatilho = topo.querySelector("[data-mais-opcoes-topo]")!;
+    expect(gatilho.closest(".sm\\:hidden")).toBeTruthy();
+    await clicar(gatilho);
+    const menu = document.querySelector("[data-menu-acoes]")!;
+    expect([...menu.querySelectorAll("[role=menuitem]")].map((i) => i.textContent)).toEqual(["Salvar e continuar", "Enviar documentação da equipe"]);
+    expect(menu.querySelector("[data-item='documentacao']")!.getAttribute("href")).toBe("/documentacao-equipe/novo?clienteId=c1&contratoId=ct1");
+    // o rodapé continua com tudo à vista
+    expect($("[data-botoes-contrato='rodape'] [data-mais-opcoes-topo]")).toBeNull();
+  });
+
+  it("sem a permissão de enviar documentos, o ⋮ só tem o Salvar e continuar", async () => {
+    await montar({ ...permissoesTotais(), documentos: [] } as Permissoes, EDITANDO);
+    await clicar($("[data-botoes-contrato='topo'] [data-mais-opcoes-topo]"));
+    expect([...document.querySelectorAll("[data-menu-acoes] [role=menuitem]")].map((i) => i.textContent)).toEqual(["Salvar e continuar"]);
   });
 });

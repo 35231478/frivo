@@ -12,12 +12,16 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { SEM_PERMISSAO_CONCILIAR } from "@/lib/financeiro/conciliacao-permissao";
 import {
   DIAS_APROXIMADA, ROTULO_TIPO_AUTOMACAO, TIPOS_AUTOMACAO, nomeDoMes,
   type Automacao, type PreferenciasConciliacao, type TipoAutomacao,
 } from "@/lib/financeiro/conciliacao";
+import { MSG_SALDO_BANCO } from "@/lib/financeiro/conciliacao-saldo";
+import type { SaldoBancoDaConta } from "@/lib/financeiro/conciliacao-saldo-server";
 
-type Janela = null | "importar" | "arquivados" | "configurar";
+type Janela = null | "importar" | "arquivados" | "configurar" | "saldos";
 interface Ctx { abrir: (j: Exclude<Janela, null>) => void }
 const ContextoConciliacao = createContext<Ctx | null>(null);
 
@@ -34,14 +38,16 @@ const capitalizar = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
  * As janelas da conciliação bancária do detalhe da conta (docs/fluxo-extrato/proposta.md, Parte 7): Importar extrato
- * (.OFX), Lançamentos arquivados e Configurar conciliação (Preferências e Automações). `?importar=1` na URL (o "Importar" da lista de contas)
- * abre a de importar.
+ * (.OFX), Lançamentos arquivados, Configurar conciliação (Preferências e Automações) e Saldo por dia (banco x Frivo).
+ * `?importar=1` na URL (o "Importar" da lista de contas) abre a de importar.
  */
-export function JanelasConciliacao({ conta, mes, preferencias, children }: {
+export function JanelasConciliacao({ conta, mes, preferencias, saldoBanco = null, children }: {
   conta: { id: string; nome: string; tipo: string | null; ativo: boolean };
   /** O mês da tela ("AAAA-MM") */
   mes: string;
   preferencias: PreferenciasConciliacao;
+  /** PR4: o saldo do banco x Frivo do mês da tela; null = nenhum extrato importado trouxe saldo */
+  saldoBanco?: SaldoBancoDaConta | null;
   children: ReactNode;
 }) {
   const sp = useSearchParams();
@@ -63,11 +69,84 @@ export function JanelasConciliacao({ conta, mes, preferencias, children }: {
       <ImportarExtrato aberto={janela === "importar"} onFechar={fechar} conta={conta} />
       <LancamentosArquivados aberto={janela === "arquivados"} onFechar={fechar} conta={conta} mesInicial={mes} />
       <ConfigurarConciliacao aberto={janela === "configurar"} onFechar={fechar} preferencias={preferencias} />
+      {saldoBanco && <SaldoPorDia aberto={janela === "saldos"} onFechar={fechar} conta={conta} mes={mes} saldo={saldoBanco} />}
     </ContextoConciliacao.Provider>
   );
 }
 
+const moeda = (v: number | null) => (v === null ? "—" : formatarMoeda(v));
+const tomDif = (v: number | null) => (v === null ? "text-ink-muted" : Math.round(v * 100) === 0 ? "text-ok-texto" : "text-atrasado");
+
+/**
+ * Saldo por dia (PR4): o saldo do banco (do arquivo OFX e, antes dele, pelas linhas do extrato) e o do Frivo no fim
+ * de cada dia do mês da tela que teve movimento, com a diferença. O primeiro dia com diferença fica marcado: é por
+ * onde começar a procurar o que falta conciliar ou lançar.
+ */
+function SaldoPorDia({ aberto, onFechar, conta, mes, saldo }: {
+  aberto: boolean; onFechar: () => void; conta: { nome: string }; mes: string; saldo: SaldoBancoDaConta;
+}) {
+  const marca = (dia: string) => dia === saldo.primeiroDiferente;
+  const semBanco = saldo.dias.every((d) => d.banco === null);
+  return (
+    <Modal aberto={aberto} onFechar={onFechar} titulo="Saldo do banco x Frivo" tamanho="lg">
+      <div className="space-y-3" data-janela-saldos>
+        <div>
+          <p className="text-sm font-semibold text-ink">{conta.nome} · {capitalizar(nomeDoMes(mes))}</p>
+          <p className="text-xs text-ink-muted">{MSG_SALDO_BANCO.explica}</p>
+        </div>
+        {semBanco && <p className="text-sm text-ink-muted" data-sem-saldo-banco>{MSG_SALDO_BANCO.semSaldo}</p>}
+        {/* Celular: um cartão por dia */}
+        <ul className="sm:hidden rounded-card border border-surface-border divide-y divide-surface-border" data-cartoes-saldo>
+          {saldo.dias.map((d) => (
+            <li key={d.dia} className={cn("px-3 py-2.5 text-sm space-y-1", marca(d.dia) && "bg-atrasado/5")} data-saldo-dia={d.dia}>
+              <span className="flex items-center justify-between gap-2">
+                <b className="tabular-nums">{br(d.dia)}</b>
+                {marca(d.dia) ? <StatusPill tom="atrasado" tamanho="sm">{MSG_SALDO_BANCO.comecou}</StatusPill>
+                  : d.doArquivo ? <StatusPill tom="previsto" tamanho="sm">Do arquivo</StatusPill> : null}
+              </span>
+              <dl className="space-y-0.5 text-xs text-ink-muted">
+                <div className="flex items-baseline justify-between gap-3"><dt>Banco</dt><dd className="text-sm text-ink tabular-nums whitespace-nowrap">{moeda(d.banco)}</dd></div>
+                <div className="flex items-baseline justify-between gap-3"><dt>Frivo</dt><dd className="text-sm text-ink tabular-nums whitespace-nowrap">{moeda(d.frivo)}</dd></div>
+                <div className="flex items-baseline justify-between gap-3"><dt>Diferença</dt><dd className={cn("text-sm font-semibold tabular-nums whitespace-nowrap", tomDif(d.diferenca))}>{moeda(d.diferenca)}</dd></div>
+              </dl>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden sm:block rounded-card border border-surface-border overflow-x-auto max-h-[26rem] overflow-y-auto">
+          <table className="w-full text-sm" data-tabela-saldo>
+            <thead className="bg-surface-alt text-left text-xs uppercase tracking-wide text-ink-muted sticky top-0">
+              <tr>
+                <th className="px-3 py-2">Dia</th>
+                <th className="px-3 py-2 text-right">Saldo no banco</th>
+                <th className="px-3 py-2 text-right">{MSG_SALDO_BANCO.colunaFrivo}</th>
+                <th className="px-3 py-2 text-right">Diferença</th>
+              </tr>
+            </thead>
+            <tbody>
+              {saldo.dias.map((d) => (
+                <tr key={d.dia} className={cn("border-t border-surface-border", marca(d.dia) && "bg-atrasado/5")} data-saldo-dia={d.dia}>
+                  <td className="px-3 py-2">
+                    <span className="block tabular-nums">{br(d.dia)}</span>
+                    {marca(d.dia) ? <StatusPill tom="atrasado" tamanho="sm">{MSG_SALDO_BANCO.comecou}</StatusPill>
+                      : d.doArquivo ? <StatusPill tom="previsto" tamanho="sm">Do arquivo</StatusPill> : null}
+                  </td>
+                  <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap" title={d.banco === null ? MSG_SALDO_BANCO.semSaldo : undefined}>{moeda(d.banco)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{moeda(d.frivo)}</td>
+                  <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap font-medium", tomDif(d.diferenca))}>{moeda(d.diferenca)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex justify-end"><Button variant="outline" onClick={onFechar}>Fechar</Button></div>
+      </div>
+    </Modal>
+  );
+}
+
 function ImportarExtrato({ aberto, onFechar, conta }: { aberto: boolean; onFechar: () => void; conta: { id: string; nome: string; ativo: boolean } }) {
+  // Conciliação PR5: importar pede Financeiro › Conciliar extrato
+  const podeConc = usePermissoes().pode("financeiro", "conciliar");
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
@@ -130,7 +209,7 @@ function ImportarExtrato({ aberto, onFechar, conta }: { aberto: boolean; onFecha
           {erro && <p className="text-sm text-atrasado" role="alert" data-erro-importar>{erro}</p>}
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={onFechar}>Cancelar</Button>
-            <Button onClick={importar} loading={enviando} disabled={!conta.ativo} data-importar>Importar</Button>
+            <Button onClick={importar} loading={enviando} disabled={!conta.ativo || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-importar>Importar</Button>
           </div>
         </div>
       )}
@@ -141,6 +220,7 @@ function ImportarExtrato({ aberto, onFechar, conta }: { aberto: boolean; onFecha
 interface LinhaArquivadaTela { id: string; dia: string; valor: number; descricao: string; documento: string | null }
 
 function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto: boolean; onFechar: () => void; conta: { id: string; nome: string; tipo: string | null }; mesInicial: string }) {
+  const podeConc = usePermissoes().pode("financeiro", "conciliar");
   const router = useRouter();
   const [mes, setMes] = useState(mesInicial);
   const [q, setQ] = useState("");
@@ -166,19 +246,14 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
     return () => clearTimeout(t);
   }, [aberto, carregar]);
 
-  async function agir(acao: "restaurar" | "excluir") {
+  async function restaurar() {
     if (!sel.size || ocupado) return;
-    if (acao === "excluir" && !(await confirmar({
-      titulo: "Excluir lançamentos do banco?",
-      mensagem: `${sel.size === 1 ? "O lançamento arquivado sai" : `Os ${sel.size} lançamentos arquivados saem`} do Frivo. Importar o mesmo arquivo de novo ${sel.size === 1 ? "o traz" : "os traz"} de volta.`,
-      confirmarTexto: "Excluir", perigo: true,
-    }))) return;
     setOcupado(true);
     try {
-      const r = await fetch("/api/financeiro/conciliacao/itens", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao, ids: [...sel] }) });
+      const r = await fetch("/api/financeiro/conciliacao/itens", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "restaurar", ids: [...sel] }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível concluir.", "erro"); return; }
-      toast(acao === "restaurar" ? (d.feitos === 1 ? "Lançamento restaurado." : `${d.feitos} lançamentos restaurados.`) : (d.feitos === 1 ? "Lançamento excluído." : `${d.feitos} lançamentos excluídos.`));
+      toast(d.feitos === 1 ? "Lançamento restaurado." : `${d.feitos} lançamentos restaurados.`);
       setSel(new Set());
       await carregar();
       router.refresh();
@@ -188,6 +263,8 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
   const linhas = dados?.linhas ?? [];
   const outro = dados?.outrosMeses[0];
   const todas = linhas.length > 0 && linhas.every((l) => sel.has(l.id));
+  const alternar = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const alternarTodas = () => setSel(todas ? new Set() : new Set(linhas.map((l) => l.id)));
   return (
     <Modal aberto={aberto} onFechar={onFechar} titulo="Lançamentos arquivados" tamanho="xl">
       <div className="space-y-4" data-janela-arquivados>
@@ -199,7 +276,7 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
         )}
         <div className="text-sm text-ink"><b>{conta.nome}</b>{conta.tipo && <span className="text-ink-muted"> · {conta.tipo}</span>}</div>
         <p className="text-xs text-ink-muted">
-          Restaurado, volta para as pendentes. Se repete outro já conciliado, o dinheiro conta duas vezes.
+          Linha do banco não se exclui: fica aqui. Restaurada, volta para as pendentes.
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <div>
@@ -222,15 +299,43 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
         </div>
         <div className="flex items-center gap-2">
           <span className="text-sm text-ink-muted">{sel.size} selecionado(s)</span>
-          <Button variant="outline" size="sm" onClick={() => agir("restaurar")} disabled={!sel.size || ocupado} data-restaurar>Restaurar</Button>
-          <Button variant="outline" size="sm" onClick={() => agir("excluir")} disabled={!sel.size || ocupado} className="text-atrasado" data-excluir-arquivados>Excluir</Button>
+          <Button variant="outline" size="sm" onClick={() => void restaurar()} disabled={!sel.size || ocupado || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-restaurar>Restaurar</Button>
         </div>
         {erro && <p className="text-sm text-atrasado">{erro}</p>}
-        <div className="overflow-x-auto rounded-card border border-surface-border">
+        {/* Celular: um cartão por linha (data, origem, descrição, valor, situação e a caixa), como o resto do Frivo */}
+        <div className="sm:hidden rounded-card border border-surface-border" data-cartoes-arquivados>
+          {linhas.length > 0 && (
+            <label className="flex items-center gap-3 px-3 py-2 border-b border-surface-border bg-surface-alt text-xs font-medium text-ink-muted">
+              <input type="checkbox" aria-label="Selecionar todos" checked={todas} onChange={alternarTodas} />
+              Selecionar todos
+            </label>
+          )}
+          <ul className="divide-y divide-surface-border">
+            {!dados ? <li className="px-3 py-6 text-center text-sm text-ink-muted">Carregando…</li>
+              : linhas.length === 0 ? <li className="px-3 py-6 text-center text-sm text-ink-muted">Nenhum lançamento arquivado neste mês.</li>
+              : linhas.map((l) => (
+                <li key={l.id} className={cn("flex gap-3 px-3 py-2.5", sel.has(l.id) && "bg-primary-50/60")} data-arquivado={l.id}>
+                  <input type="checkbox" className="mt-1" aria-label={`Selecionar ${l.descricao}`} checked={sel.has(l.id)} onChange={() => alternar(l.id)} />
+                  <button type="button" onClick={() => alternar(l.id)} className="min-w-0 flex-1 text-left text-sm space-y-0.5">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="tabular-nums text-ink-muted">{br(l.dia)} · Arquivo OFX</span>
+                      <StatusPill tom="previsto" tamanho="sm">Arquivado</StatusPill>
+                    </span>
+                    <span className="block text-ink break-words">{l.descricao}</span>
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-xs text-ink-muted">{l.documento ? `Documento ${l.documento}` : ""}</span>
+                      <span className={cn("font-semibold tabular-nums whitespace-nowrap", l.valor < 0 ? "text-atrasado" : "text-ok-texto")} data-valor>{formatarMoeda(l.valor).replace("R$", "").trim()}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </div>
+        <div className="hidden sm:block overflow-x-auto rounded-card border border-surface-border">
           <table className="w-full text-sm">
             <thead className="bg-surface-alt text-xs uppercase tracking-wide text-ink-muted">
               <tr>
-                <th className="w-10 px-3 py-2"><input type="checkbox" aria-label="Selecionar todos" checked={todas} onChange={() => setSel(todas ? new Set() : new Set(linhas.map((l) => l.id)))} /></th>
+                <th className="w-10 px-3 py-2"><input type="checkbox" aria-label="Selecionar todos" checked={todas} onChange={alternarTodas} /></th>
                 <th className="px-3 py-2 text-left">Data</th><th className="px-3 py-2 text-left">Origem</th><th className="px-3 py-2 text-left">Descrição</th>
                 <th className="px-3 py-2 text-right">Valor (R$)</th><th className="px-3 py-2 text-left">Situação</th>
               </tr>
@@ -240,7 +345,7 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
                 : linhas.length === 0 ? <tr><td colSpan={6} className="px-3 py-6 text-center text-ink-muted" data-sem-arquivados>Nenhum lançamento arquivado neste mês.</td></tr>
                 : linhas.map((l) => (
                   <tr key={l.id} className="border-t border-surface-border" data-arquivado={l.id}>
-                    <td className="px-3 py-2"><input type="checkbox" aria-label={`Selecionar ${l.descricao}`} checked={sel.has(l.id)} onChange={() => setSel((s) => { const n = new Set(s); if (n.has(l.id)) n.delete(l.id); else n.add(l.id); return n; })} /></td>
+                    <td className="px-3 py-2"><input type="checkbox" aria-label={`Selecionar ${l.descricao}`} checked={sel.has(l.id)} onChange={() => alternar(l.id)} /></td>
                     <td className="px-3 py-2 tabular-nums whitespace-nowrap">{br(l.dia)}</td>
                     <td className="px-3 py-2 whitespace-nowrap">Arquivo OFX</td>
                     <td className="px-3 py-2">{l.descricao}{l.documento && <span className="block text-xs text-ink-muted">Documento {l.documento}</span>}</td>
@@ -257,6 +362,7 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
 }
 
 function ConfigurarConciliacao({ aberto, onFechar, preferencias }: { aberto: boolean; onFechar: () => void; preferencias: PreferenciasConciliacao }) {
+  const podeConc = usePermissoes().pode("financeiro", "conciliar");
   const router = useRouter();
   const [p, setP] = useState(preferencias);
   const [salvando, setSalvando] = useState(false);
@@ -293,7 +399,7 @@ function ConfigurarConciliacao({ aberto, onFechar, preferencias }: { aberto: boo
         <ToggleSwitch checked={p.aproximada} onChange={(v) => setP((x) => ({ ...x, aproximada: v }))} label="Correspondência aproximada" description={`Mesmo valor, até ${DIAS_APROXIMADA} dias antes ou depois.`} />
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onFechar}>Cancelar</Button>
-          <Button onClick={salvar} loading={salvando} data-salvar-preferencias>Salvar</Button>
+          <Button onClick={salvar} loading={salvando} disabled={!podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-salvar-preferencias>Salvar</Button>
         </div>
         </>)}
       </div>
@@ -310,6 +416,7 @@ const AUTOMACAO_VAZIA = { tipo: "DESPESA" as TipoAutomacao, texto: "", descricao
  * nada é lançado sozinho (só sugere, quem concilia confere).
  */
 function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => void }) {
+  const podeConc = usePermissoes().pode("financeiro", "conciliar");
   const router = useRouter();
   const categorias = useCadastro("categorias-financeiras");
   const fornecedores = useCadastro("fornecedores");
@@ -411,7 +518,7 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
         </div>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={() => { setForm(null); setErros({}); }}>Voltar</Button>
-          <Button onClick={salvar} loading={salvando} data-salvar-automacao>Salvar</Button>
+          <Button onClick={salvar} loading={salvando} disabled={!podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-salvar-automacao>Salvar</Button>
         </div>
       </div>
     );
@@ -421,7 +528,7 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
     <div className="space-y-4" data-lista-automacoes>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="text-xs text-ink-muted max-w-md">Achou o texto na descrição do banco, o Novo lançamento já vem preenchido.</p>
-        <Button size="sm" onClick={() => { setErros({}); setForm({ ...AUTOMACAO_VAZIA }); }} data-nova-automacao><Plus className="w-4 h-4" />Nova automação</Button>
+        <Button size="sm" onClick={() => { setErros({}); setForm({ ...AUTOMACAO_VAZIA }); }} disabled={!podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-nova-automacao><Plus className="w-4 h-4" />Nova automação</Button>
       </div>
       {erro && <p className="text-sm text-atrasado">{erro}</p>}
       {!lista ? <p className="text-sm text-ink-muted">Carregando…</p> : !lista.length ? (
@@ -440,11 +547,11 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
                   <td className="px-3 py-2">{a.descricao || "—"}</td>
                   <td className="px-3 py-2">{nomeCategoria(a.categoriaId)}</td>
                   <td className="px-3 py-2 whitespace-nowrap text-right">
-                    <button type="button" aria-label={`Editar ${a.texto}`} className="p-1 text-ink-muted hover:text-ink" data-editar-automacao
+                    <button type="button" aria-label={`Editar ${a.texto}`} disabled={!podeConc} className="p-1 text-ink-muted hover:text-ink disabled:opacity-40" data-editar-automacao
                       onClick={() => { setErros({}); setForm({ id: a.id, tipo: a.tipo, texto: a.texto, descricao: a.descricao ?? "", categoriaId: a.categoriaId ?? "", contraparteId: a.contraparteId ?? "", centroCustoId: a.centroCustoId ?? "", ativo: a.ativo }); }}>
                       <Pencil className="w-4 h-4" />
                     </button>
-                    <button type="button" aria-label={`Excluir ${a.texto}`} className="p-1 text-ink-muted hover:text-atrasado" onClick={() => excluir(a)} data-excluir-automacao><Trash2 className="w-4 h-4" /></button>
+                    <button type="button" aria-label={`Excluir ${a.texto}`} disabled={!podeConc} className="p-1 text-ink-muted hover:text-atrasado disabled:opacity-40" onClick={() => excluir(a)} data-excluir-automacao><Trash2 className="w-4 h-4" /></button>
                   </td>
                 </tr>
               ))}

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
 import { nomeDaEmpresa } from "@/lib/empresa/nome";
 import { PerfilClient } from "@/components/perfil/perfil-client";
@@ -15,8 +15,8 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 export default async function PerfilPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
-  const session = await auth();
-  const u = session!.user;
+  const session = await exigirSessao();
+  const u = session.user;
   const [db, empresaNome] = await Promise.all([
     prisma.usuario.findUnique({ where: { id: u.id }, select: { avatar: true, telefone: true, ultimoAcesso: true } }),
     nomeDaEmpresa(u.empresaId),

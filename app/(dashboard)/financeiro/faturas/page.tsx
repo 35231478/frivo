@@ -42,8 +42,8 @@ export default async function MedicoesPage({
   const sp = await searchParams;
   const { busca = "" } = sp;
   const session = await exigirModuloNaPagina("financeiro");
-  if (!pode(session!.user!.permissoes, "financeiro", "medicoes", session!.user!.role)) redirect("/sem-permissao");
-  const empresaId = session!.user!.empresaId;
+  if (!pode(session.user.permissoes, "financeiro", "medicoes", session.user.role)) redirect("/sem-permissao");
+  const empresaId = session.user.empresaId;
 
   // Período (pela data de criação): o seletor da lista; por padrão todo o período (como sempre foi).
   // Links antigos com dataInicio/dataFim valem como período personalizado.
@@ -79,7 +79,7 @@ export default async function MedicoesPage({
     : [];
   const esperando = await medicoesAguardando(empresaId, medicoes.map((m) => m.id));
   // O-6 (PR B): a medição que é de obra (item com OS da obra ou com o orçamento que a originou) aponta para a obra
-  const verObras = pode(session!.user!.permissoes, "projetos", "visualizar", session!.user!.role);
+  const verObras = pode(session.user.permissoes, "projetos", "visualizar", session.user.role);
   const obras = await obrasDasMedicoesAntigas(empresaId, medicoes.map((m) => m.id));
   // A etiqueta abre a gaveta do pedido; a fatura "Aguardando pedido" já diz isso no status, então só as outras ganham a etiqueta
   const etiqueta = (m: { id: string; status: string }) => (esperando.has(m.id) && m.status !== "AGUARDANDO_PC"

@@ -1,11 +1,9 @@
-import { AlertTriangle, BadgeCheck, CalendarClock, Camera, ClipboardCheck, Lock, MapPin, Mic, Sparkles, Truck } from "lucide-react";
-import { duracaoCurta } from "@/lib/pausas/regras";
+import { AlertTriangle, BadgeCheck, CalendarClock, Camera, ClipboardCheck, MapPin, Sparkles, Truck } from "lucide-react";
 import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { textoFaixa } from "@/lib/checklist/faixas";
 import { enderecoStr } from "@/components/relatorio/cabecalho-relatorio";
-import { mostraSecao, type ConfigRelatorioOs, type SecaoRelatorioId, type VersaoRelatorio } from "@/lib/relatorio-os/config";
+import { mostraSecao, type ConfigRelatorioOs, type SecaoRelatorioId } from "@/lib/relatorio-os/config";
 import type { AdicionalRelatorio, BlocoEquipamento, ChecklistTipoRelatorio, FotoRelatorio, GrupoChecklist, RelatorioOsDados } from "@/lib/relatorio-os/dados";
-import { ROTULO_COBRANCA } from "@/lib/execucao/adicional";
 import { ROTULO_STATUS, type StatusItem } from "@/lib/execucao/pendencias";
 import { provaDoAceite, textoDoAceite } from "@/lib/os/aceite";
 import { Estrelas } from "@/components/os/estrelas";
@@ -20,21 +18,22 @@ import { identificacaoEquipamento, tituloDoEquipamento } from "@/lib/relatorio-o
 import { MiniaturaEquipamento } from "@/components/relatorio/miniatura-equipamento";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { VerMaisRelatorio } from "@/components/relatorio/ver-mais-relatorio";
+import { ancoraDaAtividade } from "@/lib/relatorio-os/ancora";
 import { emitidoNoIdioma, moedaNoIdioma, palavraNoIdioma, resultadoNoIdioma, textosRelatorio, type IdiomaRelatorio } from "@/lib/relatorio-os/idioma";
 
 /**
  * Relatório da OS — na ordem do Field (OS igual ao Field, parte 6): o cabeçalho com a empresa e o "OS n" com o tipo;
  * Resumo; Dados do cliente e Localização lado a lado; Informações complementares; Descrição do serviço; Informações
  * de atendimento (uma por atividade, com os cinco quadros e a descrição da conclusão); Formulários; Anexos;
- * Observações; Assinatura e o rodapé. Do Frivo continuam o previsto × vinculado, os adicionais, os não atendidos, as
- * pausas (só interna), o aceite e o "Executado por". Os formulários marcados Privado não chegam na versão do cliente
- * (lib/relatorio-os/privados). Layout por equipamento nos Formulários. Mesmo componente para as duas versões:
- *  - "cliente": só as seções ligadas e marcadas "cliente vê";
- *  - "interna": todas as seções ligadas (marca "Versão interna" no topo).
- * Seção sem dado na OS não aparece. O cabeçalho sai sempre.
+ * Observações; Assinatura e o rodapé. Do Frivo continuam o previsto × vinculado, os adicionais, os não atendidos, o
+ * aceite e o "Executado por". Layout por equipamento nos Formulários.
+ * Relatório único (decisão do Edione, 21/12): UMA versão só, a mesma na tela da empresa, no link, no portal e no PDF.
+ * Sem "versão interna": as pausas, a cobrança dos adicionais e a marca de áudio ficam na OS, no sistema. Os
+ * formulários marcados Privado não entram no relatório para ninguém (lib/relatorio-os/privados); continuam na OS.
+ * Seção desligada na configuração ou sem dado na OS não aparece. O cabeçalho sai sempre.
  */
-export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = [], idioma = "pt", recolher = false }: {
-  dados: RelatorioOsDados; config: ConfigRelatorioOs; versao: VersaoRelatorio; executadoPor?: ExecutorRelatorio[];
+export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idioma = "pt", recolher = false }: {
+  dados: RelatorioOsDados; config: ConfigRelatorioOs; executadoPor?: ExecutorRelatorio[];
   /** O idioma dos títulos e rótulos (o seletor PT EN ES do Field); o texto da equipe sai como foi escrito */
   idioma?: IdiomaRelatorio;
   /** Na tela do cliente: cada formulário mostra o começo e o resto no "Ver mais" (no papel sai inteiro) */
@@ -45,30 +44,25 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
   const nomes = nomesDoCliente(d.cliente);
   const t = textosRelatorio(idioma);
   const w = (s: string) => palavraNoIdioma(s, idioma);
-  const ve = (s: SecaoRelatorioId) => mostraSecao(config, s, versao);
-  const mostraBlocos = (ve("equipamentos") || ve("fotos")) && d.equipamentos.length > 0;
-  const geralChecklist = ve("checklistGeral") ? d.geral.checklist : [];
-  const geralFotos = ve("checklistGeral") && ve("fotos") ? d.geral.fotos : [];
+  const ve = (s: SecaoRelatorioId) => mostraSecao(config, s);
   // DOC-20: linha para assinar só de quem existe e ainda não assinou. Sem RT, sem a linha do RT;
   // com aceite registrado ou aprovação assinada no relatório, sem a linha em branco do cliente.
   const linhaRt = d.assinaturas.responsavel;
   const clienteJaAssinou = !!d.aceite || d.assinaturas.coletadas.some((a) => a.rotulo === "Aprovação do cliente");
   const linhaCliente = !clienteJaAssinou;
+  // a2: as assinaturas colhidas numa visita saem na seção dela; no fim, só as da OS (a aprovação no relatório)
+  const naVisita = new Set(d.secoes.flatMap((s) => s.assinaturas.map((a) => a.url)));
+  const assinaturasDaOs = d.assinaturas.coletadas.filter((a) => !naVisita.has(a.url));
 
   return (
-    <article className="bg-white text-ink text-sm" data-relatorio-os data-versao={versao}>
+    <article className="bg-white text-ink text-sm" data-relatorio-os>
       {/* ── Cabeçalho (sempre) ── */}
       {/* DOC-09: o cabeçalho único dos documentos */}
       <header className="pb-4 border-b border-surface-border" data-secao="cabecalho">
         <CabecalhoDocumento empresa={d.empresa} rotulo={t.ordemServico} numero={d.numeroOs} titulo={d.tipos.length ? d.tipos.join(", ") : t.relatorioAtendimento} textoEmitido={idioma === "pt" ? undefined : (q) => emitidoNoIdioma(q, idioma)} atributosNumero={{ "data-numero-os": true }}>
-          {d.numeroRelatorio && <p className="text-xs text-ink-muted">{t.relatorio} {d.numeroRelatorio}</p>}
+          {/* Relatório único (d): o número do relatório é o da OS (logo acima); o REL-n fica só no banco */}
           {/* G8: o local atendido junto do número (a unidade: "Colégio Estadual ..."), não só lá embaixo */}
           {d.local && <p className="mt-1 text-sm font-semibold text-ink break-words max-w-[18rem] sm:ml-auto" data-local-topo>{d.local.nome}</p>}
-          {versao === "interna" && (
-            <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider bg-ink text-white px-2 py-0.5 rounded" data-marca-interna>
-              <Lock className="w-3 h-3" /> {t.versaoInterna}
-            </p>
-          )}
         </CabecalhoDocumento>
         {/* G8: sem "Tipo" (é o título logo acima); início e conclusão com a hora */}
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -140,66 +134,87 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
         </section>
       )}
 
-      {/* ── Informações de atendimento: uma por atividade, como no Field ── */}
-      {d.atendimentos.length > 0 && (
-        <section className="mt-5" data-secao="atendimento">
+      {/* ── Relatório único (a2): uma seção por atividade (visita), com tudo o que aconteceu nela: a informação de
+          atendimento (os cinco quadros do Field e a descrição da conclusão), os equipamentos atendidos nela, os
+          adicionais, o formulário da atividade e as assinaturas colhidas nela ── */}
+      {d.secoes.length > 0 && (
+        <section className="mt-5" data-secao="atividades">
           <Titulo icone={<CalendarClock className="w-3.5 h-3.5" />}>{t.informacoesAtendimento}</Titulo>
-          <div className="space-y-3">
-            {d.atendimentos.map((a, i) => (
-              <div key={i} className="rounded-lg border border-surface-border p-3" style={{ breakInside: "avoid" }} data-atendimento-relatorio={i + 1} data-tempo={a.real ? "real" : "agendado"}>
-                <div className="flex items-baseline justify-between gap-3 flex-wrap">
-                  <p className="text-sm font-semibold text-ink">{t.atividade} {i + 1}<span className="font-normal text-ink-muted"> · {a.titulo}</span></p>
-                  <span className="text-xs font-semibold text-ink-muted" data-situacao-atividade>{w(a.situacao)}</span>
-                </div>
-                {a.observacao && <p className="mt-1 text-xs text-ink-muted whitespace-pre-wrap">{a.observacao}</p>}
-                {/* Os quadros do Field: data e horários numa linha (escondem com "Horários e duração"); o colaborador na linha de baixo, inteiro (some com "Equipe") */}
-                {(ve("tempos") || ve("equipe")) && (
-                  <dl className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs" data-quadros-atendimento>
-                    {ve("tempos") && (
-                      <>
-                        <Dado rotulo={t.data} valor={a.data ? formatarData(a.data) : "—"} />
-                        <Dado rotulo={a.real ? t.inicio : t.inicioAgendado} valor={a.inicio ? hora(a.inicio) : !a.real && a.data ? hora(a.data) : "—"} />
-                        <Dado rotulo={t.fim} valor={a.fim ? hora(a.fim) : "—"} />
-                        <Dado rotulo={a.real ? t.duracao : t.duracaoPrevista} valor={duracao(a.duracaoMin)} />
-                      </>
+          <div className="space-y-6">
+            {d.secoes.map((s) => {
+              const a = s.atendimento;
+              const blocos = ve("equipamentos") || ve("fotos") ? s.equipamentos : [];
+              const checklist = ve("checklistGeral") ? s.geral.checklist : [];
+              const fotosGerais = ve("checklistGeral") && ve("fotos") ? s.geral.fotos : [];
+              const assinaturas = ve("assinaturas") ? s.assinaturas : [];
+              return (
+                <div key={s.atividadeId} id={ancoraDaAtividade(s.atividadeId)} data-atividade-secao={s.numero} className="scroll-mt-4">
+                  <div className="rounded-lg border border-surface-border p-3" style={{ breakInside: "avoid" }} data-atendimento-relatorio={s.numero} data-tempo={a.real ? "real" : "agendado"}>
+                    <div className="flex items-baseline justify-between gap-3 flex-wrap" style={PRESO_AO_SEGUINTE}>
+                      <h3 className="text-sm font-semibold text-ink">{t.atividade} {s.numero}<span className="font-normal text-ink-muted"> · {a.titulo}</span></h3>
+                      <span className="text-xs font-semibold text-ink-muted" data-situacao-atividade>{w(a.situacao)}</span>
+                    </div>
+                    {a.observacao && <p className="mt-1 text-xs text-ink-muted whitespace-pre-wrap">{a.observacao}</p>}
+                    {/* Os quadros do Field: data e horários numa linha (escondem com "Horários e duração"); o colaborador na linha de baixo, inteiro (some com "Equipe") */}
+                    {(ve("tempos") || ve("equipe")) && (
+                      <dl className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs" data-quadros-atendimento>
+                        {ve("tempos") && (
+                          <>
+                            <Dado rotulo={t.data} valor={a.data ? formatarData(a.data) : "—"} />
+                            <Dado rotulo={a.real ? t.inicio : t.inicioAgendado} valor={a.inicio ? hora(a.inicio) : !a.real && a.data ? hora(a.data) : "—"} />
+                            <Dado rotulo={t.fim} valor={a.fim ? hora(a.fim) : "—"} />
+                            <Dado rotulo={a.real ? t.duracao : t.duracaoPrevista} valor={duracao(a.duracaoMin)} />
+                          </>
+                        )}
+                        {ve("equipe") && <Dado rotulo={t.colaborador} valor={a.colaborador ?? "—"} largo />}
+                      </dl>
                     )}
-                    {ve("equipe") && <Dado rotulo={t.colaborador} valor={a.colaborador ?? "—"} largo />}
-                  </dl>
-                )}
-                {ve("equipe") && a.veiculo && <p className="mt-1 text-xs text-ink-muted inline-flex items-center gap-1"><Truck className="w-3.5 h-3.5" /> {a.veiculo}</p>}
-                {ve("conclusao") && a.conclusao && (
-                  <div className="mt-2" data-conclusao-atividade>
-                    <p className="text-[11px] uppercase tracking-wider text-ink-muted font-semibold">{t.descricaoConclusao}</p>
-                    <p className="text-sm whitespace-pre-wrap">{a.conclusao}</p>
+                    {ve("equipe") && a.veiculo && <p className="mt-1 text-xs text-ink-muted inline-flex items-center gap-1"><Truck className="w-3.5 h-3.5" /> {a.veiculo}</p>}
+                    {ve("conclusao") && a.conclusao && (
+                      <div className="mt-2" data-conclusao-atividade>
+                        <p className="text-[11px] uppercase tracking-wider text-ink-muted font-semibold">{t.descricaoConclusao}</p>
+                        <p className="text-sm whitespace-pre-wrap">{a.conclusao}</p>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            ))}
+
+                  {/* Um bloco por equipamento atendido nesta visita */}
+                  {blocos.length > 0 && (
+                    <div className="mt-4" data-parte="equipamentos">
+                      <Titulo icone={<ClipboardCheck className="w-3.5 h-3.5" />}>{t.formularios} · {t.equipamentosAtendidos} ({blocos.length})</Titulo>
+                      <div>
+                        {blocos.map((b) => (
+                          <BlocoEquip key={b.id} b={b} checklist={ve("equipamentos")} fotos={ve("fotos")} idioma={idioma} recolher={recolher} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Serviços adicionais pedidos nesta visita, destacados */}
+                  {ve("adicionais") && <SecaoAdicionais adicionais={s.adicionais} fotos={ve("fotos")} parte />}
+
+                  {/* Formulário da atividade (respostas sem equipamento) */}
+                  {(checklist.length > 0 || fotosGerais.length > 0) && (
+                    <div className="mt-5" data-parte="checklistGeral">
+                      <Titulo>{t.formularioAtividade}</Titulo>
+                      <Checklist grupos={checklist} idioma={idioma} />
+                      {fotosGerais.length > 0 && <div className="mt-2"><FotosRelatorio fotos={fotosGerais} /></div>}
+                    </div>
+                  )}
+
+                  {/* As assinaturas colhidas nesta visita (nos formulários) */}
+                  {assinaturas.length > 0 && (
+                    <div className="mt-5" style={{ breakInside: "avoid" }} data-parte="assinaturas-visita">
+                      <Titulo>{t.assinaturas}</Titulo>
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                        {assinaturas.map((x) => <Assinatura key={x.url} a={x} />)}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        </section>
-      )}
-
-      {/* ── Um bloco por equipamento ── */}
-      {mostraBlocos && (
-        <section className="mt-5" data-secao="equipamentos">
-          <Titulo icone={<ClipboardCheck className="w-3.5 h-3.5" />}>{t.formularios} · {t.equipamentosAtendidos} ({d.equipamentos.length})</Titulo>
-          <div>
-            {d.equipamentos.map((b) => (
-              <BlocoEquip key={b.id} b={b} checklist={ve("equipamentos")} fotos={ve("fotos")} interna={versao === "interna"} idioma={idioma} recolher={recolher} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* ── Serviços adicionais (pedidos na visita), destacados ── */}
-      {ve("adicionais") && <SecaoAdicionais adicionais={d.adicionais} fotos={ve("fotos")} interna={versao === "interna"} />}
-
-      {/* ── Formulário geral da atividade (respostas sem equipamento) ── */}
-      {(geralChecklist.length > 0 || geralFotos.length > 0) && (
-        <section className="mt-5" data-secao="checklistGeral">
-          <Titulo>{t.formularioAtividade}</Titulo>
-          <Checklist grupos={geralChecklist} idioma={idioma} />
-          {geralFotos.length > 0 && <div className="mt-2"><FotosRelatorio fotos={geralFotos} /></div>}
         </section>
       )}
 
@@ -230,26 +245,6 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
       {/* ── Anexos, como no Field: as fotos do serviço (tiradas no app) que não são de um equipamento atendido, com a legenda ── */}
       {ve("fotos") && <SecaoFotosServico fotos={d.fotosServico} titulo={t.anexos} />}
 
-      {/* ── D1: Pausas do técnico — SÓ na versão interna (o cliente nunca vê almoço nem impedimento) ── */}
-      {versao === "interna" && d.pausas.length > 0 && (
-        <section className="mt-5" data-secao="pausas">
-          <Titulo icone={<CalendarClock className="w-3.5 h-3.5" />}>Pausas (só o escritório vê)</Titulo>
-          <table className="w-full text-xs">
-            <thead><tr className="text-left text-ink-muted border-b border-surface-border"><th className="py-1 pr-2 font-semibold">Atividade</th><th className="py-1 pr-2 font-semibold">Motivo</th><th className="py-1 pr-2 font-semibold">Início</th><th className="py-1 text-right font-semibold">Duração</th></tr></thead>
-            <tbody>
-              {d.pausas.map((p, i) => (
-                <tr key={i} className="border-b border-surface-border/60" data-pausa-relatorio>
-                  <td className="py-1 pr-2">{p.atividade}</td>
-                  <td className="py-1 pr-2">{p.motivo}{p.naoConcluida ? " — visita não concluída" : ""}{p.observacao ? <span className="text-ink-muted"> ({p.observacao})</span> : null}</td>
-                  <td className="py-1 pr-2 whitespace-nowrap">{formatarDataHora(p.inicio)}</td>
-                  <td className="py-1 text-right whitespace-nowrap">{p.fim ? duracaoCurta(new Date(p.fim).getTime() - new Date(p.inicio).getTime()) : "em aberto"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-
       {/* ── Observações ── */}
       {ve("observacoes") && d.observacoes.length > 0 && (
         <section className="mt-5" data-secao="observacoes">
@@ -264,7 +259,7 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
           <div className="min-w-0 space-y-0.5">
             <p className="text-xs font-bold uppercase tracking-wider text-ok-texto flex items-center gap-1.5"><BadgeCheck className="w-4 h-4" aria-hidden /> {d.aceite.ressalva ? t.aceiteRessalva : t.aceite}</p>
             <p className="text-sm font-semibold text-ink" data-aceite-relatorio-quem>{textoDoAceite(d.aceite)}</p>
-            <p className="text-xs text-ink-muted" data-aceite-relatorio-prova>{provaDoAceite(d.aceite, { paraCliente: versao === "cliente" })}</p>
+            <p className="text-xs text-ink-muted" data-aceite-relatorio-prova>{provaDoAceite(d.aceite)}</p>
             {d.aceite.ressalva && (
               <p className="text-sm text-ink whitespace-pre-wrap break-words" data-aceite-relatorio-ressalva><strong>{t.ressalva}:</strong> {d.aceite.ressalva}</p>
             )}
@@ -286,22 +281,12 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
       )}
 
       {/* ── Assinaturas ── */}
-      {ve("assinaturas") && (d.assinaturas.coletadas.length > 0 || linhaRt || linhaCliente) && (
+      {ve("assinaturas") && (assinaturasDaOs.length > 0 || linhaRt || linhaCliente) && (
         <section className="mt-8" style={{ breakInside: "avoid" }} data-secao="assinaturas">
           <Titulo>{t.assinaturas}</Titulo>
-          {d.assinaturas.coletadas.length > 0 && (
+          {assinaturasDaOs.length > 0 && (
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
-              {d.assinaturas.coletadas.map((a) => (
-                <figure key={a.url} className="text-center" data-assinatura>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={a.url} alt={a.rotulo} className="h-16 mx-auto object-contain" />
-                  <figcaption className="border-t border-ink/40 pt-1 text-xs">
-                    <span className="font-semibold">{a.nome ?? a.rotulo}</span>
-                    {a.nome && <span className="block text-ink-muted">{a.rotulo}</span>}
-                    {a.data && <span className="block text-ink-subtle">{formatarDataHora(a.data)}</span>}
-                  </figcaption>
-                </figure>
-              ))}
+              {assinaturasDaOs.map((a) => <Assinatura key={a.url} a={a} />)}
             </div>
           )}
           {(linhaRt || linhaCliente) && (
@@ -326,8 +311,22 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
       {/* ── R1: Executado por (assinatura de cada técnico, congelada na conclusão) ── */}
       {ve("executadoPor") && <ExecutadoPor executores={executadoPor} />}
 
-      <RodapeDocumento empresa={d.empresa}>{versao === "interna" ? "Versão interna — não enviar ao cliente" : t.documentoEletronico} · Frivo</RodapeDocumento>
+      <RodapeDocumento empresa={d.empresa}>{t.documentoEletronico} · Frivo</RodapeDocumento>
     </article>
+  );
+}
+
+function Assinatura({ a }: { a: { url: string; rotulo: string; nome: string | null; data: Date | null } }) {
+  return (
+    <figure className="text-center" data-assinatura>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={a.url} alt={a.rotulo} className="h-16 mx-auto object-contain" />
+      <figcaption className="border-t border-ink/40 pt-1 text-xs">
+        <span className="font-semibold">{a.nome ?? a.rotulo}</span>
+        {a.nome && <span className="block text-ink-muted">{a.rotulo}</span>}
+        {a.data && <span className="block text-ink-subtle">{formatarDataHora(a.data)}</span>}
+      </figcaption>
+    </figure>
   );
 }
 
@@ -381,14 +380,14 @@ export function EtiquetaSituacao({ situacao, discreta = false, idioma = "pt" }: 
 
 /**
  * "Serviços adicionais": o que o cliente pediu a mais na visita — mesma OS, mesmo relatório, em
- * destaque. Na versão interna, com a situação da cobrança (o escritório decide).
+ * destaque. A situação da cobrança e quem registrou ficam na OS, no sistema (relatório único: o mesmo para todos).
  */
-export function SecaoAdicionais({ adicionais, fotos, interna }: { adicionais: AdicionalRelatorio[]; fotos: boolean; interna: boolean }) {
+export function SecaoAdicionais({ adicionais, fotos, parte = false }: { adicionais: AdicionalRelatorio[]; fotos: boolean; /** a2: dentro da seção da atividade */ parte?: boolean }) {
   if (!adicionais.length) return null;
   return (
     // Sem `break-inside: avoid` na seção inteira (com muitas fotos ele deixava a página em branco ou era ignorado): o
     // que não se parte é cada cabeçalho junto da primeira linha de fotos dele, e cada linha
-    <section className="mt-5" data-secao="adicionais">
+    <section className="mt-5" {...(parte ? { "data-parte": "adicionais" } : { "data-secao": "adicionais" })}>
       <Titulo icone={<Sparkles className="w-3.5 h-3.5" />}>Serviços adicionais ({adicionais.length})</Titulo>
       <div className="space-y-2">
         {adicionais.map((a) => {
@@ -396,11 +395,9 @@ export function SecaoAdicionais({ adicionais, fotos, interna }: { adicionais: Ad
             <div className="space-y-1 mb-1" data-cabeca-adicional>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider bg-acento text-white px-1.5 py-0.5 rounded">Adicional</span>
-                {interna && <span className="text-[11px] font-semibold border border-acento/40 bg-white text-acento-hover px-1.5 py-0.5 rounded" data-cobranca={a.statusCobranca}>Cobrança: {ROTULO_COBRANCA[a.statusCobranca]}</span>}
                 <span className="text-[11px] text-ink-muted">{[a.atividade, a.equipamento].filter(Boolean).join(" · ")}</span>
               </div>
               <p className="text-sm text-ink whitespace-pre-wrap">{a.descricao}</p>
-              {interna && a.criadoPor && <p className="text-[11px] text-ink-muted">Registrado por {a.criadoPor}</p>}
             </div>
           );
           return (
@@ -423,7 +420,7 @@ const ITENS_COM_CABECALHO = 3;
  * para a página seguinte deixando um buraco, ou era ignorado). O que não se parte: o cabeçalho junto da primeira parte
  * do conteúdo (os primeiros itens do checklist, ou a primeira linha de fotos), cada item e cada linha de fotos.
  */
-export function BlocoEquip({ b, checklist, fotos, interna = false, contagem = true, idioma = "pt", recolher = false }: { b: BlocoEquipamento; checklist: boolean; fotos: boolean; interna?: boolean; contagem?: boolean; idioma?: IdiomaRelatorio; recolher?: boolean }) {
+export function BlocoEquip({ b, checklist, fotos, contagem = true, idioma = "pt", recolher = false }: { b: BlocoEquipamento; checklist: boolean; fotos: boolean; contagem?: boolean; idioma?: IdiomaRelatorio; recolher?: boolean }) {
   const t = textosRelatorio(idioma);
   const w = (s: string) => palavraNoIdioma(s, idioma);
   const r = b.resumoChecklist;
@@ -459,7 +456,7 @@ export function BlocoEquip({ b, checklist, fotos, interna = false, contagem = tr
   // A primeira parte do conteúdo, que vai presa ao cabeçalho num bloco só
   const tipoPrimeiro = checklist && b.checklistTipo.length > 0;
   const formPrimeiro = checklist && !tipoPrimeiro && b.checklist.length > 0;
-  const inicio = tipoPrimeiro ? <ChecklistTipo grupos={b.checklistTipo} interna={interna} parte="inicio" idioma={idioma} />
+  const inicio = tipoPrimeiro ? <ChecklistTipo grupos={b.checklistTipo} parte="inicio" idioma={idioma} />
     : formPrimeiro ? <Checklist grupos={b.checklist} parte="inicio" idioma={idioma} />
       : checklist ? <p className="text-xs text-ink-subtle">{t.semChecklist}</p> : null;
   // O que vem depois do começo do formulário. Na tela do cliente fica no "Ver mais" do Field; no papel, inteiro
@@ -470,7 +467,7 @@ export function BlocoEquip({ b, checklist, fotos, interna = false, contagem = tr
     || (checklist && b.observacoes.length > 0);
   const restoFormulario = (
     <>
-      {tipoPrimeiro && <ChecklistTipo grupos={b.checklistTipo} interna={interna} parte="resto" idioma={idioma} />}
+      {tipoPrimeiro && <ChecklistTipo grupos={b.checklistTipo} parte="resto" idioma={idioma} />}
       {checklist && <Checklist grupos={b.checklist} parte={formPrimeiro ? "resto" : undefined} idioma={idioma} />}
       {checklist && b.observacoes.length > 0 && (
         <div style={SEM_QUEBRA} data-observacao-equipamento>
@@ -513,9 +510,9 @@ export const textoMedicao = (m: { valor: number; unidade: string | null }) =>
 
 /**
  * Checklist do tipo de equipamento: item, situação (OK / Atenção / Não se aplica) ou o VALOR medido,
- * e a observação do item. Áudio: só a marca, e só na versão interna (ouve-se na OS).
+ * e a observação do item. A observação em áudio fica na OS, no sistema (o relatório é o mesmo para todos).
  */
-export function ChecklistTipo({ grupos, interna, parte, idioma = "pt" }: { grupos: ChecklistTipoRelatorio[]; interna: boolean; parte?: Parte; idioma?: IdiomaRelatorio }) {
+export function ChecklistTipo({ grupos, parte, idioma = "pt" }: { grupos: ChecklistTipoRelatorio[]; parte?: Parte; idioma?: IdiomaRelatorio }) {
   const t = textosRelatorio(idioma);
   const ps = partes(grupos, parte);
   if (!ps.length) return null;
@@ -541,7 +538,6 @@ export function ChecklistTipo({ grupos, interna, parte, idioma = "pt" }: { grupo
                   </p>
                 )}
                 {it.observacao && <p className="text-xs text-ink-muted whitespace-pre-wrap mt-0.5">{it.observacao}</p>}
-                {interna && it.audio && <p className="text-[11px] text-acento-hover mt-0.5 inline-flex items-center gap-1" data-audio-relatorio><Mic className="w-3 h-3" /> Observação em áudio (ouvir na OS)</p>}
               </li>
             ))}
           </ul>

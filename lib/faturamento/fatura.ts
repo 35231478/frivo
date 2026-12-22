@@ -177,7 +177,7 @@ export function faturaDaOs(osId: string,
  * linha. Sem peça, a medição é idêntica à de antes (uma linha com o valor do relatório).
  */
 export function linhasMedicaoCompleta(
-  numeroRelatorio: string, valorFinanceiro: unknown, osId: string,
+  numeroOs: string, valorFinanceiro: unknown, osId: string,
   produtos: { descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; produtoId?: string | null }[],
 ): LinhaFatura[] {
   const pecas: LinhaFatura[] = produtos.map((p) => ({
@@ -187,7 +187,7 @@ export function linhasMedicaoCompleta(
   const totalPecas = round2(pecas.reduce((s, l) => s + l.valorTotal, 0));
   const servico = round2(Math.max(0, Number(valorFinanceiro) - totalPecas));
   const linhas: LinhaFatura[] = servico > 0 || !pecas.length
-    ? [{ tipo: "SERVICO", descricao: `Serviço do período — ${numeroRelatorio}`, quantidade: 1, valorUnitario: servico, valorTotal: servico, ordemServicoId: osId }]
+    ? [{ tipo: "SERVICO", descricao: `Serviço do período — ${numeroOs}`, quantidade: 1, valorUnitario: servico, valorTotal: servico, ordemServicoId: osId }]
     : [];
   return [...linhas, ...pecas];
 }

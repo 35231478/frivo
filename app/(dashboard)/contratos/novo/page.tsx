@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { categoriaPadraoDoContrato } from "@/lib/financeiro/plano-categorias-server";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -22,20 +23,21 @@ export const metadata: Metadata = { title: "Novo contrato" };
  */
 export default async function NovoContratoPage({ searchParams }: { searchParams: Promise<{ orcamentoId?: string; duplicar?: string }> }) {
   const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
-  if (!pode(session!.user!.permissoes, "contratos", "criar", session!.user!.role)) redirect("/sem-permissao");
-  const empresaId = session!.user!.empresaId;
+  if (!pode(session.user.permissoes, "contratos", "criar", session.user.role)) redirect("/sem-permissao");
+  const empresaId = session.user.empresaId;
   const { orcamentoId, duplicar } = await searchParams;
-  const [horarioComercial, cfg, doOrcamento, catalogoServicos, modelo] = await Promise.all([
+  const [horarioComercial, cfg, doOrcamento, catalogoServicos, modelo, categoriaPadrao] = await Promise.all([
     jornadaDaEmpresa(prisma, empresaId).then(rotuloDaJornada),
     prisma.configuracao.findUnique({ where: { empresaId }, select: { orcamentoCobrancaMateriais: true } }),
-    contratoDoOrcamentoNaTela(empresaId, orcamentoId, session!.user!),
+    contratoDoOrcamentoNaTela(empresaId, orcamentoId, session.user),
     catalogoServicosDoContrato(empresaId),
     orcamentoId ? Promise.resolve(null) : modeloParaDuplicar(empresaId, duplicar),
+    categoriaPadraoDoContrato(empresaId),
   ]);
   return (
     <Suspense>
       <ProtegerSaida>
-        <ContratoForm catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} regraMateriaisEmpresa={cfg?.orcamentoCobrancaMateriais ?? "INCLUSO"} doOrcamento={doOrcamento} modelo={modelo} />
+        <ContratoForm catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} regraMateriaisEmpresa={cfg?.orcamentoCobrancaMateriais ?? "INCLUSO"} doOrcamento={doOrcamento} modelo={modelo} categoriaPadrao={categoriaPadrao} />
       </ProtegerSaida>
     </Suspense>
   );

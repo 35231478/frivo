@@ -60,7 +60,7 @@ describe("as telas e o servidor perguntam ao módulo (um jeito só: useModulos /
     ["app/api/fiscal/notas/route.ts", 'temModulo(empresaId, "fiscal")'],
     ["app/api/projetos/[id]/planilhas/[planilha]/apoio/route.ts", 'temModulo(empresaId, "folha")'],
     ["app/api/projetos/[id]/custo-real/recalcular/route.ts", 'exigirModuloNaApi(u.empresaId, "folha")'],
-    ["app/(dashboard)/colaboradores/novo/page.tsx", 'temModulo(session!.user!.empresaId, "folha")'],
+    ["app/(dashboard)/colaboradores/novo/page.tsx", 'temModulo(session.user.empresaId, "folha")'],
     ["app/(dashboard)/colaboradores/[id]/editar/page.tsx", 'empresaTemModulo(desligados, "folha")'],
     ["lib/folha/server.ts", 'if (!(await temModulo(empresaId, "folha"))) return;'],
   ])("%s", (arq, trecho) => {

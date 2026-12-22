@@ -230,7 +230,8 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     });
     expect(a.confirmadoEm.getTime()).toBeGreaterThanOrEqual(antes - 1000);
     expect(await statusDa(x.id)).toBe("CONCLUIDA");
-    expect(await historico(x.id, "Serviço confirmado pelo cliente")).toEqual(["Serviço confirmado pelo cliente | No local, por João Pereira da Silva (assinatura colhida na tela) | uT"]);
+    // Relatório único (21/12): o IP do aceite no local fica só no histórico da OS (o relatório não mostra)
+    expect(await historico(x.id, "Serviço confirmado pelo cliente")).toEqual(["Serviço confirmado pelo cliente | No local, por João Pereira da Silva (assinatura colhida na tela, IP 189.10.20.30) | uT"]);
   });
 
   it("a fila é idempotente: a mesma operação reenviada não regrava; um segundo aceite não troca quem já assinou", async () => {
@@ -292,7 +293,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect((await aceite(x.id)).vistoEm).toBeInstanceOf(Date); // quem colheu foi o escritório: não há o que avisar no sino
     const de_novo = await chamar(R_ACEITE, "POST", { id: x.id }, { nome: "Outra Pessoa", assinatura: ASSINATURA });
     expect(de_novo.json).toMatchObject({ jaEstava: true, aceite: { nome: "Marta Nunes" } });
-    expect(await historico(x.id, "Serviço confirmado pelo cliente")).toEqual(["Serviço confirmado pelo cliente | No local, por Marta Nunes (assinatura colhida na tela) | uA"]);
+    expect(await historico(x.id, "Serviço confirmado pelo cliente")).toEqual(["Serviço confirmado pelo cliente | No local, por Marta Nunes (assinatura colhida na tela, IP 177.1.2.3) | uA"]);
     // OS cancelada: nada de aceite
     const cancelada = await concluida();
     await prisma.ordemServico.update({ where: { id: cancelada.id }, data: { status: "CANCELADA" } });
@@ -796,7 +797,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     const r = await sync([opConcluir(x.a), { ...opAceite(x.a), dados: { nome: "João Pereira da Silva", assinatura: ASSINATURA, avaliacao: 5, avaliacaoComentario: " Muito atencioso " } }]);
     expect(r.map((o) => o.ok)).toEqual([true, true]);
     expect(await aceite(x.id)).toMatchObject({ situacao: "CONFIRMADO", metodo: "LOCAL", assinatura: ASSINATURA, avaliacao: 5, avaliacaoComentario: "Muito atencioso", colhidoPorId: "uT", ressalva: null });
-    expect(await historico(x.id, "Serviço confirmado pelo cliente")).toEqual(["Serviço confirmado pelo cliente | No local, por João Pereira da Silva (assinatura colhida na tela). Avaliação: 5 de 5 estrelas | uT"]);
+    expect(await historico(x.id, "Serviço confirmado pelo cliente")).toEqual(["Serviço confirmado pelo cliente | No local, por João Pereira da Silva (assinatura colhida na tela, IP 189.10.20.30). Avaliação: 5 de 5 estrelas | uT"]);
     // Aparelho ainda na versão anterior: manda só nome e assinatura — vale, sem nota
     const antigo = await os();
     expect((await sync([opConcluir(antigo.a), opAceite(antigo.a)])).map((o) => o.ok)).toEqual([true, true]);
@@ -832,7 +833,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     // …e o servidor descarta a nota que vier assim mesmo (app com o retrato antigo, pedido montado à mão)
     await sync([opConcluir(x.a), { ...opAceite(x.a), dados: { nome: "João Pereira da Silva", assinatura: ASSINATURA, avaliacao: 5, avaliacaoComentario: "Ótimo" } }]);
     expect(await aceite(x.id)).toMatchObject({ situacao: "CONFIRMADO", avaliacao: null, avaliacaoComentario: null, assinatura: ASSINATURA });
-    expect(await historico(x.id, "Serviço confirmado pelo cliente")).toEqual(["Serviço confirmado pelo cliente | No local, por João Pereira da Silva (assinatura colhida na tela) | uT"]);
+    expect(await historico(x.id, "Serviço confirmado pelo cliente")).toEqual(["Serviço confirmado pelo cliente | No local, por João Pereira da Silva (assinatura colhida na tela, IP 189.10.20.30) | uT"]);
     comoEscritorio();
     expect((await chamar(R_ACEITE, "GET", { id: x.id })).json.pedirAvaliacao).toBe(false);
     const y = await concluida();

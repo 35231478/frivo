@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePortalSession, locaisDoPortal } from "@/lib/portal-server";
 import { dentroDoLocal } from "@/lib/portal/escopo-local";
 import { temModulo } from "@/lib/modulos/servidor";
-import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
+import { nomeNoPortal } from "@/lib/equipamento-descricao";
 import { reclamacaoNoPortal } from "@/lib/ocorrencias/portal-server";
 import { PortalTitulo } from "@/components/portal/portal-ui";
 import { ReclamacaoForm } from "@/components/portal/reclamacao-form";
@@ -35,12 +35,12 @@ export default async function ReclamacaoPage({ searchParams }: { searchParams: P
   return (
     <div className="space-y-6 max-w-3xl">
       <PortalTitulo
-        voltar={escolhido ? { href: `/portal/equipamentos/${escolhido.id}`, rotulo: nomeDoEquipamento(escolhido) } : { href: "/portal/chamados", rotulo: "Chamados" }}
+        voltar={escolhido ? { href: `/portal/equipamentos/${escolhido.id}`, rotulo: nomeNoPortal(escolhido) } : { href: "/portal/chamados", rotulo: "Chamados" }}
         titulo="Registrar reclamação"
       />
       <ReclamacaoForm
         unidades={unidades}
-        equipamentos={equipamentos.map((e) => { const onde = partesNovas([nomeDoEquipamento(e)], [e.setor, e.localizacao]).join(" › "); return { id: e.id, unidadeId: e.unidadeId, nome: `${nomeDoEquipamento(e)}${onde ? ` (${onde})` : ""}` }; })}
+        equipamentos={equipamentos.map((e) => { const onde = partesNovas([nomeNoPortal(e)], [e.setor, e.localizacao]).join(" › "); return { id: e.id, unidadeId: e.unidadeId, nome: `${nomeNoPortal(e)}${onde ? ` (${onde})` : ""}` }; })}
         inicial={escolhido ? { unidadeId: escolhido.unidadeId, equipamentoId: escolhido.id } : undefined}
       />
     </div>

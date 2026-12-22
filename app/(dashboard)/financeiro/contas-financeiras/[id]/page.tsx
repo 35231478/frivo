@@ -12,9 +12,12 @@ import { ExtratoView } from "@/components/financeiro/extrato-view";
 import { ContaFinanceiraTopo } from "@/components/financeiro/conta-financeira-topo";
 import { AbasLink } from "@/components/ui/tabs";
 import { conciliacaoDaConta, resumoConciliacaoDasContas } from "@/lib/financeiro/conciliacao-server";
+import { saldoDoBancoDaConta } from "@/lib/financeiro/conciliacao-saldo-server";
 import { AbaPendentes } from "@/components/financeiro/conciliacao/aba-pendentes";
 import { JanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
 import { ROTULO_TIPO, ehTipoConta } from "@/lib/financeiro/contas-financeiras";
+import { faturasDaConta } from "@/lib/financeiro/fatura-cartao-server";
+import { FaturasCartao } from "@/components/financeiro/faturas-cartao";
 
 export const metadata: Metadata = { title: "Conta financeira" };
 
@@ -30,7 +33,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
 }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const session = await exigirModuloNaPagina("financeiro");
-  const u = session!.user!;
+  const u = session.user;
   const p = (m: string, a: Acao) => pode(u.permissoes, m, a, u.role);
   if (!p("financeiro", "fluxoCaixa")) redirect("/sem-permissao");
   const empresaId = u.empresaId;
@@ -61,14 +64,27 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
   const dias = e.periodo.tipo === "mes" && e.periodo.dias?.de && e.periodo.dias.ate
     ? { de: e.periodo.dias.de, ate: e.periodo.dias.ate }
     : { de: `${mes}-01`, ate: new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10) };
-  const tela = resumoConc ? await conciliacaoDaConta(empresaId, id, dias) : null;
+  const [tela, saldoBanco] = resumoConc
+    ? await Promise.all([conciliacaoDaConta(empresaId, id, dias), saldoDoBancoDaConta(empresaId, id, dias, agora)])
+    : [null, null];
   const preferencias = tela?.preferencias ?? { exata: true, aproximada: true };
-  const aba = sp.aba === "movimentacoes" || sp.aba === "pendentes" ? sp.aba : resumoConc ? "pendentes" : "movimentacoes";
+  // O perfil somente leitura (Contador) vê as Movimentações (e as Faturas do cartão); as Conciliações pendentes são
+  // trabalho de conciliar
+  const leitura = u.somenteLeitura === true;
+  // C6: o cartão de crédito tem a aba Faturas (e abre nela)
+  const cartao = conta.tipo === "CARTAO_CREDITO";
+  const abasValidas = cartao ? ["faturas", "pendentes", "movimentacoes"] : ["pendentes", "movimentacoes"];
+  const aba = leitura
+    ? (sp.aba === "faturas" && cartao ? "faturas" : "movimentacoes")
+    : sp.aba && abasValidas.includes(sp.aba) ? sp.aba : cartao ? "faturas" : resumoConc ? "pendentes" : "movimentacoes";
+  const fat = cartao && aba === "faturas" ? await faturasDaConta(empresaId, id, agora) : null;
   const hrefAba = (a: string) => {
     const q = new URLSearchParams(Object.entries(sp).filter(([k, v]) => v != null && !["aba", "pagina", "importar"].includes(k)) as [string, string][]);
     q.set("aba", a);
+    if (a !== "faturas") q.delete("fatura");
     return `/financeiro/contas-financeiras/${encodeURIComponent(id)}?${q}`;
   };
+  const hrefFatura = (mes: string) => `/financeiro/contas-financeiras/${encodeURIComponent(id)}?aba=faturas&fatura=${mes}`;
   const quando = resumoConc?.ultimaImportacao
     ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
       .format(resumoConc.ultimaImportacao).replace(", ", " às ").replace(/(\d{2}):(\d{2})$/, "$1h$2")
@@ -76,19 +92,28 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
   const diaBr = (dia: string | null) => (dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : null);
 
   return (
-    <JanelasConciliacao conta={{ id, nome: conta.nome, tipo: ehTipoConta(conta.tipo) ? ROTULO_TIPO[conta.tipo] : null, ativo: conta.ativo }} mes={mes} preferencias={preferencias}>
+    <JanelasConciliacao conta={{ id, nome: conta.nome, tipo: ehTipoConta(conta.tipo) ? ROTULO_TIPO[conta.tipo] : null, ativo: conta.ativo }} mes={mes} preferencias={preferencias} saldoBanco={saldoBanco}>
     <div className="space-y-4">
       <ContaFinanceiraTopo
         conta={conta} periodo={periodo} hoje={hoje}
         contas={d.contas.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, ativo: c.ativo }))}
-        podeEditar={p("financeiro", "fluxoCaixa") || p("configuracoes", "gerenciar")}
-        conciliacao={resumoConc && quando ? { ultimaImportacao: quando, ultimoLancamento: diaBr(resumoConc.ultimoLancamento), valorPendente: tela?.resumo.valorPendente ?? 0 } : null}
+        podeEditar={!leitura && (p("financeiro", "fluxoCaixa") || p("configuracoes", "gerenciar"))}
+        conciliacao={resumoConc && quando ? { ultimaImportacao: quando, ultimoLancamento: diaBr(resumoConc.ultimoLancamento), valorPendente: tela?.resumo.valorPendente ?? 0, saldoBanco: saldoBanco?.ultimo ?? null } : null}
       />
       <AbasLink rotulo="Detalhe da conta" active={aba} tabs={[
-        { id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes") },
+        ...(cartao ? [{ id: "faturas", label: "Faturas", href: hrefAba("faturas") }] : []),
+        ...(leitura ? [] : [{ id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes") }]),
         { id: "movimentacoes", label: "Movimentações", href: hrefAba("movimentacoes") },
       ]} />
-      {aba === "pendentes" ? (
+      {aba === "faturas" ? (
+        <FaturasCartao
+          faturas={fat?.ok ? fat.faturas : null}
+          aviso={fat && !fat.ok ? fat.erro : null}
+          mes={typeof sp.fatura === "string" && /^\d{4}-\d{2}$/.test(sp.fatura) ? sp.fatura : null}
+          hrefFatura={hrefFatura}
+          hrefEditar={leitura ? null : `/financeiro/contas-financeiras/${encodeURIComponent(id)}/editar`}
+        />
+      ) : aba === "pendentes" ? (
         <AbaPendentes
           conta={{ id, nome: conta.nome, ativo: conta.ativo }}
           pares={tela?.pares ?? []}

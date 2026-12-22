@@ -6,10 +6,11 @@ import { CalendarClock, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { InputData } from "@/components/ui/input-data";
+import { Input } from "@/components/ui/input";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
 import { formatarMoeda, cn } from "@/lib/utils";
-import { dataDaChave, erroDoFimNovo } from "@/lib/contratos/renovacao";
+import { RENOVAR_MESES_MAX, dataDaChave, erroDoFimNovo, maisMeses, mesesAteOFimNovo, numeracaoNaRenovacao, textoNumeracaoNaRenovacao } from "@/lib/contratos/renovacao";
 
 /** O reajuste que a renovação mostra: o que já chegou (pode ir junto) ou o próximo (só informação) */
 export interface ReajusteDaRenovacao {
@@ -23,6 +24,9 @@ export interface DadosRenovacao {
   fimAtual: string;
   /** O fim novo sugerido (12 meses depois) */
   fimSugerido: string;
+  /** D3: o início da vigência ("2026-12-01") e a periodicidade da cobrança, para a prévia da numeração das parcelas */
+  inicio?: string;
+  periodicidade?: string | null;
   /** A faixa da ficha: vencido, vencendo nos dias da empresa ou nada */
   situacao: "vencido" | "vencendo" | null;
   /** Dias até o fim (negativo = vencido há tantos dias) */
@@ -84,6 +88,15 @@ function DialogoRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; 
   const [tentou, setTentou] = useState(false);
   const erro = erroDoFimNovo(dados.fimAtual, fimNovo);
   const r = dados.reajuste;
+  // D3 (como no CA): "por mais N meses" leva ao fim novo; a data também pode ser escolhida (aí o N some se não fechar)
+  const meses = mesesAteOFimNovo(dados.fimAtual, fimNovo);
+  const [mesesDigitados, setMesesDigitados] = useState<string | null>(null);
+  const mudarMeses = (t: string) => {
+    setMesesDigitados(t);
+    const n = Number(t);
+    if (Number.isInteger(n) && n >= 1 && n <= RENOVAR_MESES_MAX) setFimNovo(maisMeses(dados.fimAtual, n));
+  };
+  const numeracao = dados.inicio ? numeracaoNaRenovacao({ inicio: dados.inicio, fimAtual: dados.fimAtual, fimNovo, periodicidade: dados.periodicidade }) : null;
 
   async function renovar() {
     setTentou(true);
@@ -116,8 +129,17 @@ function DialogoRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; 
       <div className="space-y-4" data-dialogo-renovacao>
         <p className="text-sm text-ink-muted">Fim atual da vigência: <span className="font-medium text-ink">{dataDaChave(dados.fimAtual)}</span></p>
         <div>
-          <label className="text-xs font-semibold text-ink" htmlFor="renovacao-fim">Novo fim da vigência</label>
-          <InputData id="renovacao-fim" value={fimNovo} onChange={setFimNovo} aria-label="Novo fim da vigência" />
+          <div className="flex items-end gap-3">
+            <div className="w-28 shrink-0">
+              <label className="text-xs font-semibold text-ink" htmlFor="renovacao-meses">Por mais (meses)</label>
+              <Input id="renovacao-meses" type="number" inputMode="numeric" min={1} max={RENOVAR_MESES_MAX} data-renovar-meses
+                value={mesesDigitados ?? (meses != null ? String(meses) : "")} onChange={(e) => mudarMeses(e.target.value)} onBlur={() => setMesesDigitados(null)} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <label className="text-xs font-semibold text-ink" htmlFor="renovacao-fim">Novo fim da vigência</label>
+              <InputData id="renovacao-fim" value={fimNovo} onChange={(v) => { setMesesDigitados(null); setFimNovo(v); }} aria-label="Novo fim da vigência" />
+            </div>
+          </div>
           {tentou && erro && <p className="text-xs text-atrasado-texto mt-1" data-erro-fim-novo>{erro}</p>}
         </div>
         {r?.aplicavel && (
@@ -131,6 +153,9 @@ function DialogoRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; 
           <p className="text-sm text-ink-muted" data-reajuste-futuro>
             Próximo reajuste: {r.competencia} · {formatarMoeda(r.valorAtual)} → {formatarMoeda(r.valorNovo)}, em Contratos › Reajustes
           </p>
+        )}
+        {numeracao && !erro && (
+          <p className="text-sm text-ink" data-numeracao-renovacao>{textoNumeracaoNaRenovacao(numeracao, fimNovo)}</p>
         )}
         <p className="text-xs text-ink-muted">As cobranças previstas acompanham a vigência nova. O histórico do contrato guarda a renovação.</p>
         <div className="flex justify-end gap-2">
