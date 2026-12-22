@@ -10,7 +10,7 @@ export interface EmpresaInfo {
   bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null;
 }
 export interface ClienteInfo {
-  nome: string; nomeFantasia?: string | null; cpfCnpj: string; logo?: string | null;
+  nome: string; nomeFantasia?: string | null; cpfCnpj: string | null; logo?: string | null;
   endereco?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null;
   /** FISICA | JURIDICA: o rótulo do documento quando os dígitos não dizem (R4) */
   tipoPessoa?: string | null;

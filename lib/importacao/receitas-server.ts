@@ -6,6 +6,7 @@
 import type { FormaPagamento, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveNome, tipoChave, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
+import { mapaDeClientes } from "@/lib/clientes/sem-documento";
 import { ErroLinha } from "@/lib/importacao/erro-linha";
 import {
   chaveReceita, chavesDaConta, MOTIVO_DESFAZER_IMPORTACAO, OBS_RECEBIMENTO_IMPORTADO,
@@ -56,7 +57,7 @@ export async function carregarContextoReceitas(
       select: { id: true, numero: true, clienteId: true, codigoReferencia: true, descricao: true, valor: true, dataVencimento: true },
     }),
   ]);
-  mapas.clientes = new Map(clientes.map((c) => [c.cpfCnpj.replace(/\D/g, ""), c.id]));
+  mapas.clientes = mapaDeClientes(clientes);
   mapas.nomesClientes = new Map(clientes.map((c) => [c.id, c.nome]));
 
   // Categoria: de receita (ou "A classificar"), ativa, e não grupo — a regra do seletor da Nova receita

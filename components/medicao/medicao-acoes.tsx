@@ -3,6 +3,8 @@
 import { confirmar, toast } from "@/components/ui/avisos";
 import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CompletarCliente } from "@/components/clientes/completar-cliente";
+import { PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +25,8 @@ import { GavetaPedido } from "@/components/pedido-cliente/gaveta-pedido";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 
 interface MedicaoAcoesProps {
+  /** Para completar o cadastro quando falta dado do cliente no boleto */
+  clienteId?: string;
   medicaoId: string;
   numero: string;
   tokenPublico: string;
@@ -89,7 +93,7 @@ const FEITO = (acao: string, doc: string): string => ({
   CANCELAR: `${doc} cancelada.`,
 }[acao] ?? "Pronto.");
 
-export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, proximo, emiteNota }: MedicaoAcoesProps) {
+export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, proximo, emiteNota }: MedicaoAcoesProps) {
   const router = useRouter();
   // Enviar, aprovar, registrar PC/NF/boleto/pagamento e cancelar mexem no faturamento: só para quem
   // tem Financeiro › medições (a mesma permissão que a rota da ação exige). Ver a página do cliente
@@ -292,6 +296,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
           {feedback.msg}
         </div>
       )}
+      {clienteId && feedback?.tipo === "erro" && feedback.msg.includes(PREFIXO_FALTAS_PAGADOR) && <CompletarCliente clienteId={clienteId} aoSalvar={() => setFeedback(null)} />}
 
       {/* Ajustes do Faturar o mês (ponto 4): o próximo passo é o único botão; o resto fica no "Mais ações" */}
       <div className="flex flex-wrap items-center gap-2" data-acoes-medicao>

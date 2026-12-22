@@ -5,7 +5,7 @@ import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server"
 import { erroDeValidacao, erroNoCampo, errosNosCampos } from "@/lib/forms/erros-server";
 import { faltandoNoCliente, resumoFaltando, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
 import { locaisDoClienteNovo } from "@/lib/clientes/endereco-principal";
-import { clienteComMesmoDocumento, erroDocumentoCliente } from "@/lib/clientes/documento-server";
+import { clienteComMesmoDocumento, erroDocumentoCliente, msgDocumentoRepetido } from "@/lib/clientes/documento-server";
 import { auth } from "@/lib/auth";
 import { pode, type Acao } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -118,9 +118,9 @@ export async function POST(req: NextRequest) {
   const erroDoc = erroDocumentoCliente(parsed.data.tipoPessoa, parsed.data.cpfCnpj);
   if (erroDoc) return erroNoCampo("cpfCnpj", erroDoc);
   const existente = await clienteComMesmoDocumento(empresaId, parsed.data.cpfCnpj);
-  if (existente) return erroNoCampo("cpfCnpj", "CPF/CNPJ já cadastrado", 409);
+  if (existente) return erroNoCampo("cpfCnpj", msgDocumentoRepetido(existente), 409);
 
-  // CF-01: os campos que a empresa exige (Configurações › Preferências) e o "exigir endereço" — a regra é esta, a tela só antecipa
+  // CF-01: os campos que a empresa exige (Configurações › Cadastro de clientes) e o "exigir endereço" — a regra é esta, a tela só antecipa
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { clienteExigirUnidade: true, ...SELECT_PREFERENCIAS_CLIENTE } });
   const faltando = faltandoNoCliente(cfg, parsed.data);
   if (Object.keys(faltando).length) return errosNosCampos(faltando, resumoFaltando(faltando) ?? undefined);

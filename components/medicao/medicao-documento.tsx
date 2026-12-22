@@ -61,7 +61,7 @@ export interface MedicaoDocumentoProps {
     tipoFaturamento?: string | null;
     nome: string;
     nomeFantasia?: string | null;
-    cpfCnpj: string;
+    cpfCnpj: string | null;
     email?: string | null;
     telefone?: string | null;
     endereco?: string | null;
@@ -149,7 +149,7 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
         <p className="text-xs uppercase tracking-wider text-ink-muted mb-2">Cliente</p>
         <p className="font-semibold text-ink">{cliente.nomeFantasia ?? cliente.nome}</p>
         {cliente.nomeFantasia && <p className="text-xs text-ink-muted">{cliente.nome}</p>}
-        <p className="text-sm text-ink-muted" data-documento-cliente>{rotuloDocumento(cliente.cpfCnpj)} {formatarCpfCnpj(cliente.cpfCnpj)}</p>
+        {cliente.cpfCnpj && <p className="text-sm text-ink-muted" data-documento-cliente>{rotuloDocumento(cliente.cpfCnpj)} {formatarCpfCnpj(cliente.cpfCnpj)}</p>}
         {endereco(cliente) && <p className="text-sm text-ink-muted mt-1">{endereco(cliente)}</p>}
         <p className="text-sm text-ink-muted">
           {cliente.telefone && formatarTelefone(cliente.telefone)}

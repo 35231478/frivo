@@ -310,7 +310,7 @@ export function timbreEmpresa(
 export interface ClientePara extends EnderecoPartes {
   nome: string;
   nomeFantasia?: string | null;
-  cpfCnpj: string;
+  cpfCnpj: string | null;
   inscricaoEstadual?: string | null;
   contato?: string | null;
   telefone?: string | null;
@@ -350,8 +350,8 @@ export function destinatarioOrcamento(
 ): Destinatario {
   const doc = fmt.doc ?? ((d: string) => d);
   const tel = fmt.tel ?? ((d: string) => d);
-  const pessoaJuridica = c.cpfCnpj.replace(/\D/g, "").length > 11;
-  const docs = [`${pessoaJuridica ? "CNPJ" : "CPF"} ${doc(c.cpfCnpj)}`];
+  // Cliente sem documento (22/12): a linha sai só com o que existe, sem um "CPF" vazio
+  const docs = t(c.cpfCnpj) ? [`${c.cpfCnpj!.replace(/\D/g, "").length > 11 ? "CNPJ" : "CPF"} ${doc(c.cpfCnpj!)}`] : [];
   if (t(c.inscricaoEstadual)) docs.push(`IE ${t(c.inscricaoEstadual)}`);
   const ac = contato ? `${contato.nome}${t(contato.cargo) ? ` (${t(contato.cargo)})` : ""}` : t(c.contato) || null;
   const fone = contato ? t(contato.telefone) || t(contato.whatsapp) : t(c.telefone);

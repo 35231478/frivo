@@ -218,7 +218,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
         select: { nome: true, nomeFantasia: true, cpfCnpj: true, email: true, telefone: true, celular: true, contato: true, segmento: true, cidade: true, estado: true, ativo: true, criadoEm: true },
       });
       return [["Nome / Razão social", "Nome fantasia", "CPF/CNPJ", "E-mail", "Telefone", "Celular", "Contato", "Segmento", "Cidade", "UF", "Situação", "Cadastrado em"],
-        ...rs.map((r) => [r.nome, r.nomeFantasia ?? "", r.cpfCnpj, r.email ?? "", r.telefone ?? "", r.celular ?? "", r.contato ?? "", r.segmento ? LABELS_SEGMENTO[r.segmento] ?? r.segmento : "",
+        ...rs.map((r) => [r.nome, r.nomeFantasia ?? "", r.cpfCnpj ?? "", r.email ?? "", r.telefone ?? "", r.celular ?? "", r.contato ?? "", r.segmento ? LABELS_SEGMENTO[r.segmento] ?? r.segmento : "",
           r.cidade ?? "", r.estado ?? "", r.ativo ? "Ativo" : "Inativo", d(r.criadoEm)])];
     }
     case "orcamentos": {
@@ -282,7 +282,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
       return [["Número", "Cliente", "CPF/CNPJ", "Tipo", "Referência", "Situação", "Valor (R$)", "Retenções (R$)", "A receber (R$)", "Criada em"],
         ...rs.map((r) => {
           const semAprovacao = faturaSemAprovacao({ ...r, tipoFaturamento: r.cliente.tipoFaturamento });
-          return [numeroFatura(r.numero), r.cliente.nomeFantasia ?? r.cliente.nome, r.cliente.cpfCnpj, r.avulsa ? "Fatura avulsa" : LABELS_TIPO_MEDICAO[r.tipo] ?? r.tipo,
+          return [numeroFatura(r.numero), r.cliente.nomeFantasia ?? r.cliente.nome, r.cliente.cpfCnpj ?? "", r.avulsa ? "Fatura avulsa" : LABELS_TIPO_MEDICAO[r.tipo] ?? r.tipo,
             r.mes ? `${nomeMes(r.mes)}/${r.ano}` : "", rotuloStatusMedicao({ ...r, semAprovacao }, LABELS_STATUS_MEDICAO),
             n(r.valorLiquido), n(r.valorRetencoes), n(Math.round((Number(r.valorLiquido) - Number(r.valorRetencoes)) * 100) / 100), d(r.criadoEm)];
         })];

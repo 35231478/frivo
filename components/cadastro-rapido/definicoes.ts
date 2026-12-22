@@ -54,7 +54,8 @@ export const CLIENTE = {
       opcoes: [{ value: "JURIDICA", label: "Empresa (PJ)" }, { value: "FISICA", label: "Pessoa (PF)" }] },
     // Empresa: "Consultar" puxa razão social, fantasia, telefone e e-mail da Receita, como no cadastro completo.
     // Sugere só no que está vazio; tudo continua editável.
-    { nome: "cpfCnpj", label: "CPF / CNPJ", obrigatorio: true, colunas: 4, inputMode: "numeric", placeholder: "Somente números",
+    // 22/12 (Edione): não é obrigatório, como no Conta Azul; a nota fiscal e o boleto é que pedem, e completam na hora
+    { nome: "cpfCnpj", label: "CPF / CNPJ", colunas: 4, inputMode: "numeric", placeholder: "Opcional", dica: "Exigido só na nota fiscal e no boleto.",
       consulta: {
         origem: "Dados da Receita Federal",
         disponivel: (v) => (v.tipoPessoa || "JURIDICA") !== "FISICA",
@@ -71,18 +72,43 @@ export const CLIENTE = {
   async criar(v: Record<string, string>) {
     const digitos = (v.cpfCnpj ?? "").replace(/\D/g, "");
     const esperado = v.tipoPessoa === "FISICA" ? 11 : 14;
-    if (digitos.length !== esperado) throw new Error(v.tipoPessoa === "FISICA" ? "CPF deve ter 11 dígitos." : "CNPJ deve ter 14 dígitos.");
+    if (digitos && digitos.length !== esperado) throw new Error(v.tipoPessoa === "FISICA" ? "CPF deve ter 11 dígitos." : "CNPJ deve ter 14 dígitos.");
     return postar("/api/clientes", {
       tipoPessoa: v.tipoPessoa || "JURIDICA",
       nome: v.nome,
       nomeFantasia: v.nomeFantasia || undefined,
-      cpfCnpj: formatarCpfCnpj(digitos),
+      cpfCnpj: digitos ? formatarCpfCnpj(digitos) : undefined,
       telefone: v.telefone || undefined,
       email: v.email || undefined,
     }, "Erro ao cadastrar o cliente.");
   },
   opcao(c: { id: string; nome: string; nomeFantasia?: string | null }): OpcaoCadastro {
     return { value: c.id, label: c.nomeFantasia ?? c.nome, descricao: c.nomeFantasia ? c.nome : undefined };
+  },
+  /** O que a nota fiscal e o boleto exigem do cliente, para completar de dentro da emissão */
+  get camposCompletar(): CampoRapido[] {
+    const [tipo, documento] = CLIENTE.campos;
+    return [
+      tipo, { ...documento, obrigatorio: true, placeholder: "Somente números", dica: undefined },
+      { nome: "cep", label: "CEP", tipo: "cep", colunas: 3 },
+      { nome: "numero", label: "Número", colunas: 3 },
+      { nome: "logradouro", label: "Endereço" },
+      { nome: "bairro", label: "Bairro" },
+      { nome: "cidade", label: "Cidade", colunas: 4 },
+      { nome: "estado", label: "UF", tipo: "uf", colunas: 2 },
+    ];
+  },
+  async valoresParaCompletar(id: string): Promise<Record<string, string>> {
+    const c = await ler(`/api/clientes/${id}`, "Não foi possível carregar o cliente.");
+    const t = (v: unknown) => (typeof v === "string" ? v : "");
+    return { tipoPessoa: t(c.tipoPessoa) || "JURIDICA", cpfCnpj: t(c.cpfCnpj), cep: t(c.cep), numero: t(c.numero), logradouro: t(c.endereco), bairro: t(c.bairro), cidade: t(c.cidade), estado: t(c.estado) };
+  },
+  /** Grava só o preenchido (PATCH /api/clientes/[id]): campo deixado em branco não apaga o cadastro */
+  async completar(id: string, v: Record<string, string>) {
+    const { logradouro, cpfCnpj, ...resto } = v;
+    return alterar<{ id: string; nome: string; nomeFantasia?: string | null }>(`/api/clientes/${id}`, {
+      ...resto, ...(logradouro ? { endereco: logradouro } : {}), ...(cpfCnpj ? { cpfCnpj: formatarCpfCnpj(cpfCnpj) } : {}),
+    }, "Erro ao salvar o cliente.");
   },
   /**
    * Editar no contexto (de dentro da OS e do orçamento): telefone, celular e e-mail do CADASTRO do cliente,

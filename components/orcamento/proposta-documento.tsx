@@ -56,7 +56,7 @@ export interface PropostaDocumentoProps {
   cliente: {
     nome: string;
     nomeFantasia?: string | null;
-    cpfCnpj: string;
+    cpfCnpj: string | null;
     email?: string | null;
     telefone?: string | null;
     endereco?: string | null;
@@ -153,7 +153,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
             <p className="font-semibold text-ink">{cliente.nomeFantasia ?? cliente.nome}</p>
             {/* QA-18: a razão social embaixo só quando é outra (fantasia igual à razão: o nome uma vez) */}
             {cliente.nomeFantasia && cliente.nomeFantasia.trim() !== cliente.nome.trim() && <p className="text-xs text-ink-muted" data-contratante-razao>{cliente.nome}</p>}
-            <p className="text-sm text-ink-muted">CPF/CNPJ {formatarCpfCnpj(cliente.cpfCnpj)}</p>
+            {cliente.cpfCnpj && <p className="text-sm text-ink-muted" data-documento-cliente>CPF/CNPJ {formatarCpfCnpj(cliente.cpfCnpj)}</p>}
             {endereco(cliente) && <p className="text-sm text-ink-muted">{endereco(cliente)}</p>}
             <p className="text-sm text-ink-muted">{cliente.telefone ? formatarTelefone(cliente.telefone) : ""}{cliente.email ? ` · ${cliente.email}` : ""}</p>
           </div>

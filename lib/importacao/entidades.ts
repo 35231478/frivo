@@ -15,6 +15,7 @@ import {
 import { padronizarNome, padronizarEndereco, padronizarEmail, apararTextoLivre } from "@/lib/texto/normalizar";
 import { cpfValido } from "@/lib/documento";
 import { arred } from "@/lib/estoque/regras";
+import { chaveDoClienteNaPlanilha, clienteSemDocumentoPeloNome } from "@/lib/clientes/sem-documento";
 import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { LABELS_FUNCAO } from "@/lib/colaborador-listagem";
 import { gravarFuncao, MSG_RT_SEM_CREA, type TipoEquipe } from "@/lib/colaborador/funcao";
@@ -144,11 +145,11 @@ const rotuloDe = (opcoes: OpcaoRef[], valor: unknown) => opcoes.find((o) => o.va
 
 /* ───────── Clientes (dedup por id_sistema, depois CNPJ/CPF) ───────── */
 const clientes: DefImportacao = {
-  entidade: "clientes", singular: "cliente", plural: "clientes", chaveDescricao: "id_sistema ou CNPJ/CPF",
+  entidade: "clientes", singular: "cliente", plural: "clientes", chaveDescricao: "id_sistema ou CNPJ/CPF; sem documento, o nome",
   avisoPrevia: "Cada cliente novo (e cada cliente sem nenhuma unidade) ganha a unidade “Principal” com o endereço dele. Outras unidades e os contatos entram pelas planilhas de unidades e de contatos.",
   colunas: [
     { chave: "nome", titulo: "nome", obrig: true, ajuda: "Razão social ou nome completo", exemplo: "Hospital Santa Clara Ltda", apelidos: ["razao_social", "nome_razao_social", "cliente"] },
-    { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ ou CPF, com ou sem pontuação. Chave para não duplicar.", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento"] },
+    { chave: "cnpj_cpf", titulo: "cnpj_cpf", ajuda: "CNPJ ou CPF, com ou sem pontuação. Chave para não duplicar; sem ele, vale o nome.", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento"] },
     { chave: "nome_fantasia", titulo: "nome_fantasia", ajuda: "Nome fantasia", exemplo: "Hospital Santa Clara", apelidos: ["fantasia"] },
     { chave: "tipo_pessoa", titulo: "tipo_pessoa", ajuda: "Vazio = pelo documento (CPF = física, CNPJ = jurídica)", exemplo: "Jurídica", opcoes: ["Física", "Jurídica"], apelidos: ["tipo", "pessoa"] },
     { chave: "inscricao_estadual", titulo: "inscricao_estadual", ajuda: "Inscrição estadual", exemplo: "", apelidos: ["ie"] },
@@ -187,7 +188,11 @@ const clientes: DefImportacao = {
     const id = lerId(v.id_sistema, erros);
     // O documento que já é o do cadastro não é conferido de novo (cadastro antigo com documento inválido também volta)
     const docIgual = mesmoValor(v.cnpj_cpf, atual?.cnpj_cpf);
-    const doc = docIgual ? undefined : lerDocumento(v.cnpj_cpf, erros, true);
+    const doc = docIgual ? undefined : lerDocumento(v.cnpj_cpf, erros, false);
+    const semDoc = !id && !texto(v.cnpj_cpf);
+    const kNome = `nome:${chaveNome(rotulo)}`;
+    if (semDoc && rotulo && ctx.mapas?.ambiguas?.has(kNome))
+      erros.push(`nome: há ${ctx.mapas.ambiguas.get(kNome)} clientes com o nome “${rotulo}”. Informe o cnpj_cpf ou o id_sistema.`);
     const tipoDoc = doc ? (doc.length === 11 ? "FISICA" : "JURIDICA") : undefined;
     const tipo = opcao(v.tipo_pessoa, [{ valor: "FISICA", rotulo: "Física", aceitos: ["pf", "fisica", "pessoa fisica"] }, { valor: "JURIDICA", rotulo: "Jurídica", aceitos: ["pj", "juridica", "pessoa juridica"] }], "tipo_pessoa");
     if (tipo.erro) erros.push(tipo.erro);
@@ -203,7 +208,7 @@ const clientes: DefImportacao = {
     for (const r of [uf, seg, ori, tab]) if (r.erro) erros.push(r.erro);
     if (erros.length) return { ok: false, erros, rotulo };
     return {
-      ok: true, rotulo, chaves: [...(id ? [`id:${id}`] : []), ...(doc ? [`doc:${doc}`] : [])],
+      ok: true, rotulo, chaves: [...(id ? [`id:${id}`] : []), ...(doc ? [`doc:${doc}`] : []), ...(semDoc ? [kNome] : [])],
       dados: {
         nome: padronizarNome(rotulo), cpfCnpj: doc ? formatarDocumento(doc) : undefined, tipoPessoa: tipo.valor ?? tipoDoc,
         nomeFantasia: pNome(texto(v.nome_fantasia)), inscricaoEstadual: texto(v.inscricao_estadual),
@@ -220,7 +225,7 @@ const clientes: DefImportacao = {
 /* ───────── Unidades e contatos: ligados ao cliente pelo CNPJ/CPF ───────── */
 const SIM_NAO: OpcaoRef[] = [{ valor: "sim", rotulo: "Sim", aceitos: ["s", "x", "1", "true", "verdadeiro", "principal"] }, { valor: "nao", rotulo: "Não", aceitos: ["n", "0", "false", "falso"] }];
 const COLUNA_CLIENTE: ColunaImportacao = {
-  chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ ou CPF do cliente (já cadastrado — importe os clientes primeiro). É o que liga a linha ao cliente.",
+  chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ ou CPF do cliente (já cadastrado — importe os clientes primeiro); cliente sem documento: o nome dele. É o que liga a linha ao cliente.",
   exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cnpj_cliente", "cpf_cnpj_cliente", "documento_cliente"],
 };
 /** O cliente da linha, pelo documento (só da empresa da sessão). */
@@ -228,6 +233,8 @@ function lerCliente(v: Celula, erros: string[], ctx: ContextoImportacao) {
   // O documento de um cliente cadastrado vale como está gravado (também o antigo, com dígito que não confere)
   const cadastrado = ctx.mapas?.clientes?.get(digitos(texto(v) ?? "") || "-");
   if (cadastrado) return cadastrado;
+  const semDocumento = clienteSemDocumentoPeloNome(texto(v), ctx.mapas?.clientes);
+  if (semDocumento) return semDocumento;
   const doc = lerDocumento(v, erros, true);
   if (!doc) return undefined;
   const id = ctx.mapas?.clientes?.get(doc);
@@ -276,7 +283,7 @@ const unidades: DefImportacao = {
   chavesQueExistem: [chaveIdQueExiste("unidade", true)],
   conferirPlanilha: umPrincipalPorCliente("a unidade"),
   exportar: (u) => ({
-    cnpj_cpf: txt((u.cliente as { cpfCnpj?: string } | undefined)?.cpfCnpj), nome: txt(u.nome), principal: u.principal ? "Sim" : "Não",
+    cnpj_cpf: chaveDoClienteNaPlanilha(u.cliente as { cpfCnpj?: string; nome?: string } | undefined), nome: txt(u.nome), principal: u.principal ? "Sim" : "Não",
     cep: txt(u.cep), endereco: txt(u.logradouro), numero: txt(u.numero), complemento: txt(u.complemento), bairro: txt(u.bairro),
     cidade: txt(u.cidade), estado: txt(u.estado), telefone: txt(u.telefone), observacoes: txt(u.observacoes), id_sistema: txt(u.id),
   }),
@@ -328,7 +335,7 @@ const contatos: DefImportacao = {
   chavesQueExistem: [chaveIdQueExiste("contato")],
   conferirPlanilha: juntarConferencias(umPrincipalPorCliente("o contato"), emailRepetidoNaPlanilha),
   exportar: (c) => ({
-    cnpj_cpf: txt((c.cliente as { cpfCnpj?: string } | undefined)?.cpfCnpj), nome: txt(c.nome), cargo: txt(c.cargo),
+    cnpj_cpf: chaveDoClienteNaPlanilha(c.cliente as { cpfCnpj?: string; nome?: string } | undefined), nome: txt(c.nome), cargo: txt(c.cargo),
     tipo: c.tipo ? LABELS_TIPO_CONTATO[c.tipo as string] ?? txt(c.tipo) : "", email: txt(c.email), telefone: txt(c.telefone),
     whatsapp: txt(c.whatsapp), principal: c.principal ? "Sim" : "Não", id_sistema: txt(c.id),
   }),
@@ -454,9 +461,9 @@ const equipamentos: DefImportacao = {
     return avisos;
   },
   exportar: (e, refs) => {
-    const u = e.unidade as { nome?: string; principal?: boolean; cliente?: { cpfCnpj?: string } } | undefined;
+    const u = e.unidade as { nome?: string; principal?: boolean; cliente?: { cpfCnpj?: string; nome?: string } } | undefined;
     return {
-      cnpj_cpf: txt(u?.cliente?.cpfCnpj), unidade: u?.principal ? "" : txt(u?.nome),
+      cnpj_cpf: chaveDoClienteNaPlanilha(u?.cliente), unidade: u?.principal ? "" : txt(u?.nome),
       tipo: nomeLigado(e.tipoEquipamento) || (e.tipoEquipamentoId ? rotuloDe(refs.tipo ?? [], `c:${e.tipoEquipamentoId}`) : undefined) || (LABELS_TIPO_EQUIPAMENTO[e.tipo as string] ?? txt(e.tipo)),
       marca: txt(e.marca), modelo: txt(e.modelo), capacidade: txt(e.capacidade), fluido: txt(e.fluido), tensao: txt(e.tensao),
       ambiente: txt(e.localizacao), setor: txt(e.setor), numero_serie: txt(e.numeroSerie), patrimonio: txt(e.patrimonio),
@@ -1086,8 +1093,9 @@ const contratos: DefImportacao = {
   validar(v, ctx) {
     const erros: string[] = [];
     const numeroTxt = texto(v.numero);
-    const doc = lerDocumento(v.cnpj_cpf, erros, true);
-    const clienteId = doc ? ctx.mapas?.clientes?.get(doc) : undefined;
+    const semDocumento = clienteSemDocumentoPeloNome(texto(v.cnpj_cpf), ctx.mapas?.clientes);
+    const doc = semDocumento ? undefined : lerDocumento(v.cnpj_cpf, erros, true);
+    const clienteId = semDocumento ?? (doc ? ctx.mapas?.clientes?.get(doc) : undefined);
     const rotulo = [numeroTxt ?? "(número automático)", doc ? formatarDocumento(doc) : texto(v.cnpj_cpf)].filter(Boolean).join(" — ");
     if (doc && !clienteId) erros.push(`cnpj_cpf: nenhum cliente com o documento ${formatarDocumento(doc)} nesta empresa. Importe os clientes antes.`);
     if (numeroTxt && numeroTxt.length > 40) erros.push("numero: no máximo 40 caracteres.");
@@ -1159,8 +1167,9 @@ const pmocs: DefImportacao = {
   exportar: () => ({}),
   validar(v, ctx) {
     const erros: string[] = [];
-    const doc = lerDocumento(v.cnpj_cpf, erros, true);
-    const clienteId = doc ? ctx.mapas?.clientes?.get(doc) : undefined;
+    const semDocumento = clienteSemDocumentoPeloNome(texto(v.cnpj_cpf), ctx.mapas?.clientes);
+    const doc = semDocumento ? undefined : lerDocumento(v.cnpj_cpf, erros, true);
+    const clienteId = semDocumento ?? (doc ? ctx.mapas?.clientes?.get(doc) : undefined);
     const nome = livre(v.nome);
     const rotulo = [nome, doc ? formatarDocumento(doc) : texto(v.cnpj_cpf)].filter(Boolean).join(" — ");
     if (doc && !clienteId) erros.push(`cnpj_cpf: nenhum cliente com o documento ${formatarDocumento(doc)} nesta empresa. Importe os clientes antes.`);
@@ -1262,8 +1271,9 @@ const receitas: DefImportacao = {
   exportar: () => ({}),
   validar(v, ctx) {
     const erros: string[] = [];
-    const doc = lerDocumento(v.cnpj_cpf, erros, true);
-    const clienteId = doc ? ctx.mapas?.clientes?.get(doc) : undefined;
+    const semDocumento = clienteSemDocumentoPeloNome(texto(v.cnpj_cpf), ctx.mapas?.clientes);
+    const doc = semDocumento ? undefined : lerDocumento(v.cnpj_cpf, erros, true);
+    const clienteId = semDocumento ?? (doc ? ctx.mapas?.clientes?.get(doc) : undefined);
     if (doc && !clienteId) erros.push(`cnpj_cpf: nenhum cliente com o ${doc.length === 11 ? "CPF" : "CNPJ"} ${formatarDocumento(doc)} nesta empresa. Cadastre o cliente antes.`);
     const descricao = livre(v.descricao);
     if (!descricao) erros.push("descricao: obrigatória.");
