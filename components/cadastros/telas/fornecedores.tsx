@@ -1,8 +1,11 @@
 "use client";
 
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
-import { formatarCpfCnpj } from "@/lib/utils";
+import { formatarCpfCnpj, formatarTelefone } from "@/lib/utils";
 import { plural } from "@/lib/texto/plural";
+
+/** Com DDD (10 ou 11 números, DDD não começa com 0) sai "(62) 98888-7777"; outro (0800, +55…) fica como foi digitado */
+const telefone = (v: string) => (/^[1-9]\d{9,10}$/.test(v.replace(/\D/g, "")) ? formatarTelefone(v) : v);
 
 /** Fornecedores no padrão: criar/editar/inativar/reativar, CNPJ/CPF único na empresa, impacto antes de inativar. */
 export function FornecedoresTela() {
@@ -13,7 +16,8 @@ export function FornecedoresTela() {
       celula={(col, f) => {
         if (col === "documento") return f.documento ? <span className="tabular-nums">{formatarCpfCnpj(f.documento)}</span> : "—";
         if (col === "contato") {
-          const partes = [f.telefone, f.email].filter(Boolean);
+          // O telefone com DDD formatado, como o CNPJ ao lado (o cadastro grava só os números)
+          const partes = [f.telefone ? telefone(f.telefone) : null, f.email].filter(Boolean);
           return partes.length ? <span className="text-ink-muted">{partes.join(" · ")}</span> : "—";
         }
         if (col === "uso") return f._count?.contasPagar ? plural(f._count.contasPagar, "conta", "contas") : "—";

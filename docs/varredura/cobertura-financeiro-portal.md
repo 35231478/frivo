@@ -67,6 +67,85 @@ PDF · "..." (menu da linha) · Permissão · 1440 · 390.
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Contas financeiras | ok (caixinha com saldo inicial) | ok | ok | ok (com movimento: barrado, com "Inativar"), VF-07 | ok | ok (Ativas, Inativas) | pend. | — | — | — | ok (Ver extrato, Importar, Padrão, Inativar) | pend. | ok | ok |
 
+### Faturar o mês e faturas (Polar)
+
+| Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Faturar o mês | ok (Gerar faturas; o cliente desmarcado fica para depois) | ok | ok (marcar e desmarcar cliente e item) | — | — | ok (mês ±) | — | ok (todos os clientes de uma vez) | — | — | — | pend. | ok | ok |
+| Faturas | ok (Nova fatura manual) | ok | ok | ok (Excluir o rascunho; Cancelar a liberada) | ok | ok (status, tipo, nota, cliente, canceladas, período) | VF-13 | VF-13 | VF-13 | VF-13 | ok (Mais ações no detalhe) | pend. | ok | ok |
+| Faturamento de contratos | — | ok ("falta gerar" e a fatura de cada contrato) | — | — | — | ok (mês) | — | — | — | — | — | pend. | ok | ok |
+| Categoria da fatura de contrato | — | VF-12 | — | — | — | — | — | — | — | — | — | — | — | — |
+
+Conta à mão, janeiro de 2027:
+- **A faturar:** 2.450 + 2.100 + 980 + 9.800 + 1.650 + 4.300 = 21.280.
+- **Sem o Hotel Ipê Real:** 16.980. Gerou 5 faturas de 16.980.
+- **Receber de janeiro:** 16.980 + 6.548,80 (o orçamento ORC-2410) = 23.528,80, igual ao DRE de janeiro.
+- **Depois de cancelar a fatura 4:** a conta volta a "previsto" e o Faturar o mês mostra 4.300 + 1.650 = 5.950.
+
+Todos conferem.
+
+### Conciliação bancária (detalhe da conta financeira)
+
+| Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Importar extrato (.OFX) | ok (5 linhas; o lançamento já baixado é achado sozinho) | ok | — | — | — | — | — | — | — | — | — | pend. | ok | ok |
+| Conciliações pendentes | ok (Novo lançamento e Nova transferência a partir da linha do banco) | ok | — | ok (Arquivar, Restaurar, Desfazer conciliação) | ok | ok (Todos, Recebimentos, Pagamentos; mês) | ok (data e valor) | ok (Conciliar em lote) | — | — | ok (Ações da conta: 5 itens) | pend. | ok | ok |
+| Configurar conciliação | ok (automação: a categoria vem sugerida na linha) | ok | ok (preferências gravam) | pend. (excluir automação) | — | — | — | — | — | — | — | pend. | ok | pend. |
+
+Conta à mão (BB, arquivo com +1.500, −860, −45,90, +250 e −12):
+- **Pendente ao importar:** 832,10, a soma das linhas.
+- **Depois de cada passo:** conciliar 1.500 e 860 → 192,10; criar a tarifa → 238 e saldo 10.455 − 45,90 = 10.409,10;
+  arquivar o IOF → 250.
+- **Transferência de 250 a partir do Caixa:** BB 10.659,10, Caixa 450 e total 11.109,10 (11.155 − 45,90).
+
+Todos conferem.
+
+### Categorias e centros de custo
+
+| Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Categorias financeiras | ok (no grupo, com cor) | ok (árvore por grupo, receita e despesa) | ok | ok (sem uso: Excluir; usada: Inativar e Reativar) | ok | ok (Ativas, Inativas, Todas) | — (ordem do plano) | — | — | — | ok (ícones na linha) | pend. | ok | ok |
+| Centros de custo | ok | ok | ok | VF-10 | ok | ok (Ativos, Inativos, Todos) | ok (2 colunas) | ok (Exportar, Inativar, Reativar) | ok (pela seleção) | — | ok (ícones na linha) | pend. | ok | ok |
+| Filtro "Centro de custo" | — | — | — | — | — | ok no receber, pagar, extrato, competência, DRE e Visão de caixa | — | — | — | — | — | — | ok | ok |
+
+Conta à mão com o centro "Obra Shopping Norte" ligado a uma conta a receber (3.200,50, recebidos 1.000 + 15 de juros) e a
+uma a pagar (330, em aberto):
+- **DRE:** 3.200,50 − 330 = 2.870,50. Confere.
+- **Visão de caixa:** 1.015. Confere.
+
+### Cadastros financeiros
+
+| Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Fornecedores | ok | ok (a linha abre a leitura) | ok, VF-14 | ok (Inativar, com o aviso de uso), VF-10 | ok | ok (Ativos, Inativos, Todos) | pend. | pend. | pend. (Baixar planilha) | — | ok (ícones na linha) | pend. | VF-14 | ok |
+| Despesas de campo | — (nascem no app do técnico) | ok (vazio sem despesa) | pend. | pend. | ok | ok | pend. | pend. | pend. | — | pend. | pend. | ok | ok |
+| Custo de pessoal | — (vem dos colaboradores) | ok (vazio sem colaborador) | — | — | — | ok (mês) | — | — | pend. | — | — | pend. | ok | ok |
+| Modelos de encargos | pend. | ok (4 modelos) | pend. | pend. | pend. | ok (Ativos, Inativos, Todos) | pend. | pend. | pend. | — | pend. | pend. | ok | ok |
+
+### Relatórios
+
+| Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Hub de relatórios | — | ok (14 relatórios, todos abrem) | — | — | — | ok (seções e Favoritos; a estrela grava e volta depois de recarregar) | — | — | — | — | — | pend. | ok | ok |
+| Relação de contas a receber/pagar | — | ok (abre a linha) | — | — | — | ok (A pagar ou a receber, Origem, Categoria, Centro, período por vencimento, competência ou baixa, mês) | pend. | — | ok (CSV, XLS) | ok (PDF) | — | pend. | ok | ok |
+| Análise de inadimplentes | — | ok (o cliente leva ao receber filtrado) | — | — | ok | — | pend. | — | ok (CSV), VF-11 | — | — | pend. | ok | ok |
+| Retenções na fonte | — | ok (vazio sem nota com retenção) | — | — | — | ok (ano, mês, situação da nota, cliente) | — | — | ok (XLSX), VF-11 | — | — | pend. | ok | ok |
+| DRE e Visão de caixa | — | ok | — | — | — | ok (ano, centro de custo) | — | — | ok (CSV), VF-11 | — | — | pend. | ok | ok |
+| Análise por categorias | — | ok | — | — | — | ok | — | — | ok (CSV), VF-11 | — | — | pend. | ok | ok |
+
+Conta à mão na Relação de contas, Gelo Sul, dezembro por vencimento:
+- **Em aberto:** −1.400 + 2.200,50 + 1.000 − 330 = 1.470,50.
+- **A vencer:** 1.000 − 330 = 670.
+- **Vencido:** −1.400 + 2.200,50 = 800,50.
+- **Baixado:** 1.500 − 860 − 1.000 + 1.015 = 655.
+
+Com filtro:
+- **Só o receber:** 3.200,50 em aberto e 2.515 baixado.
+- **Só o centro "Obra Shopping Norte":** 1.870,50 em aberto.
+- **Só a categoria "Adiantamento Salarial":** −330.
+
+Todos conferem. Inadimplentes: 2.200,50 com 3 dias de atraso (venceu em 15/12). Confere.
+
 ### Saldos entre telas (Gelo Sul, 18/12, depois das gravações)
 
 Conta feita à mão sobre os registros:
@@ -172,6 +251,62 @@ Exceção: VF-09.
 - **Como reproduzir:** repetido de propósito, os dois caminhos não voltaram a dar erro. A tela não quebra, o React refaz a página no navegador. Os
   dois casos passam por um redirecionamento.
 
+### VF-10: centro de custo sem Excluir, e o aviso de uso só conta o pagar
+- **Gravidade:** Média. **Situação:** correção pronta para depois dos PRs #1054 e #1057, que mexem no mesmo arquivo
+  (`lib/cadastros/registro.ts`).
+- **Problema:** a linha do centro de custo só tem Editar e Inativar. Um centro criado por engano não sai da lista. No CA,
+  o centro sem uso se exclui. O aviso antes de inativar conta só as contas a pagar, mesmo com o centro usado em contas a
+  receber, contratos e rateios.
+- **Reproduzir:** Financeiro › Centros de custo › Novo centro de custo › salvar. A linha não tem lixeira. Ligue o centro a
+  uma conta a receber e clique em Inativar: o aviso diz "Não está em uso".
+- **Correção:** ligar o Excluir que os marcadores da OS já usam (só sem uso; em uso, a recusa diz onde) e contar todos os
+  usos: contas a receber e a pagar (com rateio), contratos, recorrências, notas de compra, fornecedores e automações da
+  conciliação.
+
+### VF-11: cada relatório exporta num formato
+- **Gravidade:** Baixa. **Situação:** Decisão D-05.
+- **Problema:** o mesmo botão Exportar faz coisas diferentes em cada relatório:
+
+  | Relatório | O que o Exportar oferece |
+  |---|---|
+  | Relação de contas | um menu: Imprimir (PDF), CSV e XLS |
+  | Fluxo diário | CSV e PDF |
+  | Fluxo mensal, DRE, Visão de caixa, inadimplentes e Análise por categorias | baixa um CSV direto, sem PDF |
+  | Retenções | baixa um XLSX direto |
+
+  Quem quer o DRE em PDF para o contador não tem como.
+- **Reproduzir:** abra cada relatório do hub e clique em Exportar.
+
+### VF-12: a fatura de contrato sai sem categoria quando a empresa não escolheu a padrão
+- **Gravidade:** Média. **Situação:** Decisão D-06.
+- **Problema:** sem a categoria padrão de "Contrato" (Categorias › Configurar categorias padrão) e sem categoria no
+  contrato, a conta nasce só com o texto "Contrato". Na lista aparece "Contrato (sem cadastro)", e a dica fala em
+  "categoria antiga", mas a conta é nova. No DRE ela cai em "Outras receitas". O Faturar o mês não avisa antes de gerar.
+- **Reproduzir:** Polar, Faturar o mês de janeiro de 2027 › Gerar faturas › Contas a receber de janeiro.
+
+### VF-13: lista de faturas sem ordenar, seleção, exportar e imprimir
+- **Gravidade:** Baixa. **Situação:** a corrigir (tela, sem regra nova).
+- **Problema:** as outras listas do financeiro ordenam pelo cabeçalho, selecionam linhas e têm Exportar e Imprimir. Na de
+  faturas, nada disso existe.
+- **Reproduzir:** Financeiro › Faturas.
+
+### VF-14: fornecedor com CNPJ cortado e telefone sem máscara
+- **Gravidade:** Baixa. **Situação:** a lista corrigida neste PR; a máscara do formulário entra com o VF-10.
+- **Problema:** em 1440 a coluna CNPJ / CPF cortava o número ("11.222.333/000…") e o telefone saía só com os números
+  ("62988887777"). No formulário de edição, CNPJ e telefone também aparecem sem máscara.
+- **Reproduzir:** Financeiro › Fornecedores › Novo fornecedor com CNPJ e telefone › ver a lista.
+- **Correção (lista):** a coluna do CNPJ tem 168 px, e o telefone com DDD sai como "(62) 98888-7777". O 0800 e o +55
+  ficam como foram digitados.
+- **Prints:** `prints/cobertura/fornecedores-antes-1440.png` e `fornecedores-depois-1440.png` (390 também).
+
+### VF-15: conciliação mostra "— · Banco do Brasil" na despesa sem fornecedor
+- **Gravidade:** Baixa. **Situação:** corrigido neste PR.
+- **Problema:** no lançamento encontrado de uma despesa sem fornecedor, o traço da lista entrava como nome:
+  "— · Banco do Brasil 1234-5".
+- **Reproduzir:** importe um OFX com uma linha da despesa criada pela conciliação (sem fornecedor) e veja o par.
+- **Correção:** sem fornecedor, o nome fica vazio e sai só a conta.
+- **Prints:** `prints/cobertura/conciliacao-sem-fornecedor-antes.png` e `-depois.png`.
+
 ## Decisões
 
 ### D-01: cards e totais seguem os filtros? (VF-01)
@@ -194,6 +329,15 @@ Exceção: VF-09.
 
 ### D-04: encargos no pagamento parcial (VF-05)
 - **Recomendação:** o pagar aceita juros e multa no parcial, como o receber já aceita, e o saldo em aberto segue pelo principal.
+
+### D-05: um Exportar igual em todos os relatórios (VF-11)
+- **Recomendação:** todos com o menu da Relação de contas: Imprimir (PDF), CSV e XLS. O DRE e a Visão de caixa em PDF são
+  o que o contador pede.
+
+### D-06: fatura de contrato sem categoria (VF-12)
+- **Recomendação:** o Faturar o mês avisa no rodapé quando falta a categoria padrão de contrato, com o link para
+  escolher, e a etiqueta da conta diz "Sem categoria" em vez de "(sem cadastro)". Não bloquear: o CA deixa salvar e
+  pede a categoria depois.
 
 ## Fora desta frente
 
