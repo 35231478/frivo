@@ -197,7 +197,9 @@ export async function pedirCadastro(corpo: unknown, ip: string | null, agora = n
 
 /* ───────────────────────── Confirmação (passo 2) ───────────────────────── */
 
-async function pedidoDoToken(token: unknown, agora: Date) {
+type PedidoDoToken = { erro: string; status: 400 | 404 | 410 } | { pedido: NonNullable<Awaited<ReturnType<typeof prisma.cadastroPublico.findUnique>>> };
+
+async function pedidoDoToken(token: unknown, agora: Date): Promise<PedidoDoToken> {
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{40,60}$/.test(token)) return { erro: MSG_LINK_INVALIDO, status: 400 } as const;
   const p = await prisma.cadastroPublico.findUnique({ where: { tokenHash: hashDoToken(token) } });
   if (!p) return { erro: MSG_LINK_INVALIDO, status: 404 } as const;
