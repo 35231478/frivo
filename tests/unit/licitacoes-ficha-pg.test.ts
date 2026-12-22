@@ -103,6 +103,8 @@ describe.skipIf(!URL_PG)("Licitações: a ficha de ponta a ponta (PostgreSQL rea
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
     process.env.DATABASE_URL = url;
     process.env.NEXTAUTH_SECRET ||= "segredo-de-teste-0123456789abcdef";
+    // A leitura do edital recusa sem a chave (503); a API é a falsa acima (como em ler-documento-pg)
+    process.env.ANTHROPIC_API_KEY ||= "chave-de-teste";
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
     modulos = await import("@/lib/modulos/servidor");
