@@ -14,13 +14,13 @@ import { Campo } from "@/components/licitacoes/form-licitacao";
 import { formatarMoeda } from "@/lib/utils";
 import { CAMPOS_BDI, ROTULO_BDI, bdiDe, calcularBdi, type Bdi } from "@/lib/licitacoes/planilha";
 import type { ItemDaFicha } from "@/lib/licitacoes/ficha-servidor";
-import { Bloco, Dado, Origem, num, pct, soNumero, type PropsAba } from "@/components/licitacoes/ficha/comum";
+import { Bloco, Dado, Origem, dinheiro, num, pct, soNumero, type PropsAba } from "@/components/licitacoes/ficha/comum";
 
 interface ValoresItem { id?: string; lote: string; numero: string; descricao: string; unidade: string; quantidade: string; custoUnitario: string; precoReferencia: string }
 const itemVazio = (): ValoresItem => ({ lote: "", numero: "", descricao: "", unidade: "", quantidade: "1", custoUnitario: "", precoReferencia: "" });
 const valoresDo = (i: ItemDaFicha): ValoresItem => ({
   id: i.id, lote: i.lote ?? "", numero: i.numero ?? "", descricao: i.descricao, unidade: i.unidade ?? "", quantidade: num(i.quantidade, 3),
-  custoUnitario: num(i.custoUnitario, 4), precoReferencia: num(i.precoReferencia, 4),
+  custoUnitario: dinheiro(i.custoUnitario, 4), precoReferencia: dinheiro(i.precoReferencia, 4),
 });
 
 function FormItem({ inicial, onSalvar, onCancelar }: { inicial: ValoresItem; onSalvar: (v: ValoresItem, campos: (c: Record<string, string>) => void) => Promise<boolean>; onCancelar: () => void }) {
@@ -86,6 +86,17 @@ export function AbaPlanilha({ f, podeEditar, acao }: PropsAba) {
   async function com(chave: string, fazer: () => Promise<unknown>) { setOcupado(chave); await fazer(); setOcupado(null); }
 
   const temLote = f.itens.some((i) => i.lote || i.numero);
+  const acoesDaLinha = (i: ItemDaFicha) => (
+    <MenuAcoes rotulo={`Ações da linha ${i.numero ?? ""}`.trim()}>
+      {(fechar) => (
+        <>
+          <ItemMenu id="editar" icone={Pencil} onClick={() => { fechar(); setForm(valoresDo(i)); }}>Editar</ItemMenu>
+          <ItemMenu id="excluir" icone={Trash2} perigo onClick={() => { fechar(); void excluirItem(i); }}>Excluir</ItemMenu>
+        </>
+      )}
+    </MenuAcoes>
+  );
+
   return (
     <div className="space-y-4" data-aba-planilha>
       <Bloco titulo="Planilha de custos" dado="planilha"
@@ -93,7 +104,31 @@ export function AbaPlanilha({ f, podeEditar, acao }: PropsAba) {
         {!f.itens.length
           ? <p className="text-sm text-ink-muted" data-sem-itens>Nenhuma linha. Inclua à mão ou aceite os itens lidos do edital.</p>
           : (
-            <div className="overflow-x-auto -mx-4 px-4">
+            <>
+            <ul className="divide-y divide-surface-border sm:hidden" data-cartoes-itens>
+              {f.itens.map((i) => (
+                <li key={i.id} className="py-3 text-sm" data-item-cartao={i.id}>
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      {temLote && <p className="text-xs text-ink-muted">{[i.lote && `L${i.lote}`, i.numero].filter(Boolean).join(" · ")}</p>}
+                      <p className="text-ink line-clamp-3">{i.descricao}</p>
+                      <Origem pagina={i.pagina} trecho={null} licitacaoId={l.id} />
+                    </div>
+                    {podeEditar && acoesDaLinha(i)}
+                  </div>
+                  <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+                    <Dado rotulo="Qtd.">{num(i.quantidade, 3)} {i.unidade ?? ""}</Dado>
+                    <Dado rotulo="Custo">{i.custoUnitario != null ? formatarMoeda(i.custoUnitario) : <StatusPill tom="atencao" tamanho="sm">Sem custo</StatusPill>}</Dado>
+                    <Dado rotulo="Preço">{i.preco != null ? formatarMoeda(i.preco) : "—"}</Dado>
+                    <Dado rotulo="Total">{i.total != null ? formatarMoeda(i.total) : "—"}</Dado>
+                    <Dado rotulo="Referência">
+                      {i.precoReferencia != null ? <span className={i.acimaDaReferencia ? "text-atrasado-texto font-medium" : ""}>{formatarMoeda(i.precoReferencia)}</span> : "—"}
+                    </Dado>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto -mx-4 px-4 sm:block">
               <table className="w-full min-w-[46rem] text-sm" data-tabela-itens>
                 <thead>
                   <tr className="border-b border-surface-border text-left text-xs text-ink-muted">
@@ -127,22 +162,14 @@ export function AbaPlanilha({ f, podeEditar, acao }: PropsAba) {
                           : "—"}
                       </td>
                       {podeEditar && (
-                        <td className="py-1">
-                          <MenuAcoes rotulo={`Ações da linha ${i.numero ?? ""}`.trim()}>
-                            {(fechar) => (
-                              <>
-                                <ItemMenu id="editar" icone={Pencil} onClick={() => { fechar(); setForm(valoresDo(i)); }}>Editar</ItemMenu>
-                                <ItemMenu id="excluir" icone={Trash2} perigo onClick={() => { fechar(); void excluirItem(i); }}>Excluir</ItemMenu>
-                              </>
-                            )}
-                          </MenuAcoes>
-                        </td>
+                        <td className="py-1">{acoesDaLinha(i)}</td>
                       )}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            </>
           )}
         {f.itens.length > 0 && (
           <>

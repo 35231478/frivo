@@ -18,7 +18,7 @@ import { formatarData, formatarMoeda } from "@/lib/utils";
 import { SALDO_BAIXO } from "@/lib/licitacoes/planilha";
 import { chaveDiaCivil } from "@/lib/fuso";
 import type { ItemDaFicha } from "@/lib/licitacoes/ficha-servidor";
-import { Bloco, num, soNumero, type PropsAba } from "@/components/licitacoes/ficha/comum";
+import { Bloco, Dado, dinheiro, num, soNumero, type PropsAba } from "@/components/licitacoes/ficha/comum";
 
 type ClienteOpcao = { id: string; nome: string; nomeFantasia?: string | null };
 
@@ -33,7 +33,7 @@ export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarO
   const [contratos, setContratos] = useState<{ id: string; numero: string; status: string }[] | null>(null);
   const [ata, setAta] = useState({ ataNumero: l.ataNumero ?? "", ataAssinadaEm: l.ataAssinadaEm ?? "", ataValidaAte: l.ataValidaAte ?? "" });
   const [errosAta, setErrosAta] = useState<Record<string, string>>({});
-  const [valorFinal, setValorFinal] = useState(l.valorProposta != null ? num(l.valorProposta) : "");
+  const [valorFinal, setValorFinal] = useState(l.valorProposta != null ? dinheiro(l.valorProposta) : "");
   const [errosValor, setErrosValor] = useState<Record<string, string>>({});
   const [precoFinal, setPrecoFinal] = useState<{ item: ItemDaFicha; valor: string } | null>(null);
   const [pedido, setPedido] = useState<{ numero: string; data: string; observacao: string; qtd: Record<string, string> } | null>(null);
@@ -151,7 +151,31 @@ export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarO
           </div>
         )}
         {temItens && (
-          <div className="overflow-x-auto -mx-4 px-4">
+          <>
+          <ul className="divide-y divide-surface-border sm:hidden" data-cartoes-saldo>
+            {f.itens.map((i) => (
+              <li key={i.id} className="py-3 text-sm" data-saldo-cartao={i.id}>
+                <p className="text-ink line-clamp-2">{i.descricao}</p>
+                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+                  <Dado rotulo="Preço final">
+                    {i.precoFinal != null ? formatarMoeda(i.precoFinal) : <span className="text-ink-muted">{i.preco != null ? formatarMoeda(i.preco) : "—"}</span>}
+                    {podeEditar && (
+                      <button type="button" className="ml-1 rounded p-0.5 align-middle text-ink-muted hover:text-ink" aria-label="Editar preço final"
+                        onClick={() => setPrecoFinal({ item: i, valor: dinheiro(i.precoFinal ?? i.preco, 4) })}><Pencil className="w-3.5 h-3.5" aria-hidden /></button>
+                    )}
+                  </Dado>
+                  <Dado rotulo="Registrado">{num(i.quantidade, 3)} {i.unidade ?? ""}</Dado>
+                  <Dado rotulo="Pedido">{num(i.consumido, 3)}</Dado>
+                  <Dado rotulo="Saldo">
+                    {num(i.saldo, 3)}
+                    {i.percentualUsado >= SALDO_BAIXO && <StatusPill tom={i.saldo <= 0 ? "atrasado" : "atencao"} tamanho="sm" className="ml-1">{i.saldo <= 0 ? "Esgotado" : "Baixo"}</StatusPill>}
+                  </Dado>
+                  <Dado rotulo="Valor do saldo">{i.valorSaldo != null ? formatarMoeda(i.valorSaldo) : "—"}</Dado>
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto -mx-4 px-4 sm:block">
             <table className="w-full min-w-[40rem] text-sm" data-tabela-saldo>
               <thead>
                 <tr className="border-b border-surface-border text-left text-xs text-ink-muted">
@@ -171,7 +195,7 @@ export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarO
                       {i.precoFinal != null ? formatarMoeda(i.precoFinal) : <span className="text-ink-muted">{i.preco != null ? formatarMoeda(i.preco) : "—"}</span>}
                       {podeEditar && (
                         <button type="button" className="ml-1 rounded p-0.5 align-middle text-ink-muted hover:text-ink" aria-label="Editar preço final"
-                          onClick={() => setPrecoFinal({ item: i, valor: num(i.precoFinal ?? i.preco, 4) })}><Pencil className="w-3.5 h-3.5" aria-hidden /></button>
+                          onClick={() => setPrecoFinal({ item: i, valor: dinheiro(i.precoFinal ?? i.preco, 4) })}><Pencil className="w-3.5 h-3.5" aria-hidden /></button>
                       )}
                     </td>
                     <td className="py-2 pr-2 text-right whitespace-nowrap">{num(i.quantidade, 3)} {i.unidade ?? ""}</td>
@@ -186,6 +210,7 @@ export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarO
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Bloco>
 
@@ -198,7 +223,7 @@ export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarO
                 <li key={p.id} className="flex items-start gap-2 py-2 text-sm" data-pedido={p.id}>
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-ink">{p.numero} <span className="font-normal text-ink-muted">· {formatarData(p.data)}</span></p>
-                    <p className="text-xs text-ink-muted line-clamp-2">{p.itens.map((x) => `${num(x.quantidade, 3)} ${x.unidade ?? ""} ${x.descricao.slice(0, 40)}`.replace(/\s+/g, " ")).join("; ")}</p>
+                    <p className="text-xs text-ink-muted line-clamp-2">{p.itens.map((x) => `${num(x.quantidade, 3)} ${x.unidade ?? ""} ${x.descricao}`.replace(/\s+/g, " ")).join("; ")}</p>
                   </div>
                   <span className="font-medium whitespace-nowrap">{formatarMoeda(p.valor)}</span>
                   {podeEditar && (

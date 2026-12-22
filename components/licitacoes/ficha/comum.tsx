@@ -34,6 +34,8 @@ export async function enviarAcao(id: string, corpo: Record<string, unknown>, msg
 /** Número digitado (vírgula decimal, milhar com ponto) para mandar como texto: a rota valida */
 export const soNumero = (v: string) => v.replace(/[^\d.,]/g, "");
 export const num = (n: number | null | undefined, casas = 2) => (n == null ? "" : n.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: casas }));
+/** Valor em dinheiro para campo editável: sempre com centavos (82 vira "82,00") */
+export const dinheiro = (n: number | null | undefined, casas = 2) => (n == null ? "" : n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: Math.max(2, casas) }));
 export const pct = (n: number | null | undefined) => (n == null ? "—" : `${(n * 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`);
 
 /** De onde saiu (a página do edital e o trecho): todo achado e o que ele criou mostram a origem */
