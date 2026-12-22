@@ -90,7 +90,7 @@ export default async function ContasReceberPage({
           contrato: { select: { numero: true, dataInicio: true, dataFim: true, periodicidade: true } },
           projeto: { select: { numero: true } },
           projetoMedicao: { select: { numero: true } },
-          notasFiscais: { select: { status: true } },
+          notasFiscais: { select: { status: true, numero: true } },
           // Rateio (PR 3): as categorias da conta, com nome e cor, e os centros de cada linha
           rateios: {
             orderBy: [{ ordem: "asc" }, { id: "asc" }],
@@ -112,7 +112,7 @@ export default async function ContasReceberPage({
               numero: true, medicaoId: true, orcamentoId: true, contratoId: true, _count: { select: { renegociadas: true } },
               projetoId: true, projetoMedicaoId: true, projetoRetencao: true, projeto: { select: { numero: true } }, projetoMedicao: { select: { numero: true } },
               medicao: { select: { numero: true, avulsa: true, status: true } }, orcamento: { select: { codigo: true } }, contrato: { select: { numero: true } },
-              notasFiscais: { select: { status: true } },
+              notasFiscais: { select: { status: true, numero: true } },
             },
           },
         },

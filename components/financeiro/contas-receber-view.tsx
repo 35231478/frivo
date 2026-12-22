@@ -18,7 +18,8 @@ import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-con
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
 import { Dica } from "@/components/ui/dica";
 import { linhasDaDicaDoResumo, PARAM_DETALHE, PARAM_PAINEL } from "@/lib/financeiro/detalhe-lancamento";
-import { hrefContaReceber, origemComLink } from "@/lib/financeiro/conta-receber-gestao";
+import { hrefContaReceber, numeroNotaDaLista, origemComLink } from "@/lib/financeiro/conta-receber-gestao";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { SincronizarBoletos, sincronizarBoletos } from "@/components/financeiro/sincronizar-boletos";
 import { CategoriaBadge, contaTemCategoria } from "@/components/financeiro/categoria-badge";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
@@ -74,7 +75,7 @@ export interface ContaView {
   projetoMedicaoId?: string | null; projetoMedicaoNumero?: number | null; projetoRetencao?: boolean | null;
   /** A fatura desta conta espera o pedido do cliente (etiqueta "Aguardando pedido" que abre a gaveta) */
   aguardandoPedido?: boolean;
-  notas?: { status: string }[];
+  notas?: { status: string; numero?: string | null }[];
   /** Baixa parcial: quanto já entrou (o saldo é valor − valorRecebido) */
   valorRecebido?: number;
   /** Parcela: o lançamento de onde saiu e "n/N" */
@@ -575,6 +576,7 @@ function ContasReceberCorpo({
                     {recebidaEmParte(c) && <SeloParcial />}
                     <span className="text-xs text-ink-muted">{c.dataVencimento ? `Vence ${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
                     {origem && <span className="text-xs text-acento">{origem.rotulo}</span>}
+                    {numeroNotaDaLista(c.notas) && <span className="text-xs text-ink-muted" data-nf-conta={numeroNotaDaLista(c.notas)}>NF {numeroNotaDaLista(c.notas)}</span>}
                     {c.aguardandoPedido && <span className="pill-atencao text-[11px] px-2" data-aguardando-pedido-conta>Aguardando pedido</span>}
                     <MarcaBoleto conta={c} />
                   </div>
@@ -625,6 +627,8 @@ function ResumoLancamento({ c, categorias, origem, onAbrir }: {
   c: ContaView; categorias: CategoriaFinanceiraOpcao[]; origem: { rotulo: string; href: string } | null; onAbrir: () => void;
 }) {
   const resumo = resumoDoLancamento(c);
+  const nf = numeroNotaDaLista(c.notas);
+  const comFiscal = useModulos().tem("fiscal");
   // Parar o mouse em cima mostra o documento, a categoria e o cliente (como o Conta Azul); pelo teclado, ao focar
   const dica = linhasDaDicaDoResumo({ numero: c.numero, origem: origem?.rotulo ?? null, categoria: nomeDaCategoria(c, categorias), pessoa: c.clienteNome }, "receita");
   return (
@@ -637,6 +641,11 @@ function ResumoLancamento({ c, categorias, origem, onAbrir }: {
         {contaTemCategoria(c, categorias) && <span className="shrink-0 max-w-[45%] min-w-0"><CategoriaBadge conta={c} categorias={categorias} linhaUnica /></span>}
         <span className="min-w-0 truncate text-[12px] text-ink-muted" title={c.clienteCnpj ? `${c.clienteNome} · ${formatarCpfCnpj(c.clienteCnpj)}` : c.clienteNome} data-cliente-conta>{c.clienteNome}</span>
         {origem && <Link href={origem.href} title={origem.rotulo} className="ml-auto shrink-0 max-w-[40%] truncate text-[11px] text-acento hover:underline" data-origem-conta>{origem.rotulo}</Link>}
+        {/* "NF N", como o "Venda N / NF" das parcelas do Conta Azul (prova 22/12): abre a nota na central (sem o módulo
+            fiscal, só o número). A central abre em todos os períodos, como o link do detalhe */}
+        {nf && (comFiscal
+          ? <Link href={`/financeiro/notas-fiscais?q=${encodeURIComponent(nf)}&periodo=todos`} title={`Nota fiscal ${nf}`} className={cn("shrink-0 text-[11px] text-acento hover:underline", !origem && "ml-auto")} data-nf-conta={nf}>NF {nf}</Link>
+          : <span className={cn("shrink-0 text-[11px] text-ink-muted", !origem && "ml-auto")} data-nf-conta={nf}>NF {nf}</span>)}
         {c.aguardandoPedido && c.medicaoId && <EtiquetaPedido situacao={{ aguardando: true, pedido: null }} alvo={{ medicaoId: c.medicaoId }} />}
       </div>
     </div>
