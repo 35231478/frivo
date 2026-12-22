@@ -1,3 +1,4 @@
+import { saudacao } from "./mensagens/saudacao";
 import type { OrcamentoInput } from "./validations";
 import { calcularDataFimContrato } from "./utils";
 import { calcularOrcamento, descontoGeralPorGrupo, totalDoItem, type ItemCalculo, type TotaisOrcamento } from "./orcamentos/calculo";
@@ -152,7 +153,7 @@ export function buildMailtoLink(
 ): string {
   const assunto = `Orçamento ${codigo} — ${empresaNome}`;
   const corpo =
-    `Prezados,\n\nSegue o orçamento ${codigo} para avaliação:\n\n${publicUrl}\n\n` +
+    `${saudacao()}\n\nSegue o orçamento ${codigo} para avaliação:\n\n${publicUrl}\n\n` +
     `A aprovação pode ser feita digitalmente pelo link acima.\n\n` +
     `Atenciosamente,\n${empresaNome}`;
   return `mailto:${encodeURIComponent(emailDestino)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
