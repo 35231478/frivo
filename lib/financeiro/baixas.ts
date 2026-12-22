@@ -103,6 +103,12 @@ export function montarBaixas(p: { baixas: readonly BaixaAnalise[]; lado: LadoBai
   return { lado: p.lado, conta, linhas, total: somarBaixas(linhas), porConta };
 }
 
+/** A ⓘ da tabela: como cada valor é calculado */
+export const AJUDA_BAIXAS: Record<LadoBaixas, string> = {
+  receber: "Valor da parcela: o que a baixa quitou. Juros e multa vieram a mais; o desconto e a tarifa do banco, a menos. Recebido = parcela + juros + multa − desconto − tarifa: o que entrou na conta (o Realizado do fluxo de caixa).",
+  pagar: "Valor da parcela: o que o pagamento quitou. Juros e multa foram pagos a mais; o desconto, a menos. Pago = parcela + juros + multa − desconto: o que saiu da conta (o Realizado do fluxo de caixa).",
+};
+
 export const rotuloForma = (f: string | null | undefined) => (f ? LABELS_FORMA_PAGAMENTO[f] ?? f : "");
 
 /** As colunas de valor do lado (o pagar não tem tarifa) */
@@ -139,20 +145,26 @@ export function arquivoBaixas(lado: LadoBaixas, dias: { de: string | null; ate: 
   return base;
 }
 
-/** O relatório em tabela (lib/relatorios/tabela): o total de cada conta e as baixas, uma por linha */
+/**
+ * O relatório em tabela (lib/relatorios/tabela): o total de cada conta e as baixas, uma por linha. Para caber na folha
+ * deitada do PDF, juros e multa vão numa coluna e a forma vai junto da conta.
+ */
 export function tabelaBaixas(a: AnaliseBaixas, o: { rotuloPeriodo: string; arquivo: string; nomeConta?: string | null }): RelatorioTabela {
-  const cols = colunasBaixas(a.lado);
-  const valores = (v: ValoresBaixas) => cols.map((c) => v[c.chave]);
+  const receber = a.lado === "receber";
+  const titulos = ["Valor da parcela", "Juros e multa", "Desconto", ...(receber ? ["Tarifa"] : []), receber ? "Recebido" : "Pago"];
+  const soma = (x: number, y: number) => Math.round((x + y) * 100) / 100;
+  const valores = (v: Omit<ValoresBaixas, "quantidade">) => [v.principal, soma(v.juros, v.multa), v.desconto, ...(receber ? [v.tarifa] : []), v.liquido];
   const valor = (titulo: string): ColunaTabela => ({ titulo, tipo: "valor" });
   const porConta: LinhaTabela[] = [
     ...a.porConta.map((c) => ({ celulas: [c.nome, c.valores.quantidade, ...valores(c.valores)] })),
     { celulas: ["Total", a.total.quantidade, ...valores(a.total)], estilo: "total" as const },
   ];
+  const contaEForma = (b: BaixaAnalise) => [b.contaNome, rotuloForma(b.forma)].filter(Boolean).join(", ");
   const baixas: LinhaTabela[] = [
-    ...a.linhas.map((b) => ({ celulas: [dataBaixa(b.dia), b.contaNome, b.nome, b.descricao, rotuloForma(b.forma), ...cols.map((c) => b[c.chave])] })),
-    { celulas: ["Total", "", "", `${a.total.quantidade} ${a.total.quantidade === 1 ? "baixa" : "baixas"}`, "", ...valores(a.total)], estilo: "total" as const },
+    ...a.linhas.map((b) => ({ celulas: [dataBaixa(b.dia), b.nome, b.descricao, contaEForma(b), ...valores(b)] })),
+    { celulas: ["Total", `${a.total.quantidade} ${a.total.quantidade === 1 ? "baixa" : "baixas"}`, "", "", ...valores(a.total)], estilo: "total" as const },
   ];
-  const vazio = `Nenhum ${a.lado === "receber" ? "recebimento" : "pagamento"} neste período.`;
+  const vazio = `Nenhum ${receber ? "recebimento" : "pagamento"} neste período.`;
   return {
     titulo: `${TITULO_BAIXAS}: ${ROTULO_LADO_BAIXAS[a.lado]}`,
     filtros: [`Período: ${o.rotuloPeriodo}`, "Pela data da baixa", ...(o.nomeConta ? [`Conta: ${o.nomeConta}`] : [])],
@@ -160,18 +172,19 @@ export function tabelaBaixas(a: AnaliseBaixas, o: { rotuloPeriodo: string; arqui
     secoes: [
       {
         titulo: "Por conta",
-        colunas: [{ titulo: "Conta", largura: 30 }, { titulo: "Baixas", tipo: "numero" }, ...cols.map((c) => valor(c.titulo))],
+        colunas: [{ titulo: "Conta", largura: 30 }, { titulo: "Baixas", tipo: "numero" }, ...titulos.map(valor)],
         linhas: a.linhas.length ? porConta : [],
         vazio,
       },
       {
         titulo: ROTULO_LADO_BAIXAS[a.lado],
         colunas: [
-          { titulo: "Data da baixa", largura: 12 }, { titulo: "Conta", largura: 20 }, { titulo: nomeDaPessoa(a.lado), largura: 28 },
-          { titulo: "Descrição", largura: 32 }, { titulo: "Forma", largura: 12 }, ...cols.map((c) => valor(c.titulo)),
+          { titulo: "Data da baixa", largura: 12 }, { titulo: nomeDaPessoa(a.lado), largura: 26 }, { titulo: "Descrição", largura: 26 },
+          { titulo: "Conta e forma", largura: 22 }, ...titulos.map(valor),
         ],
         linhas: a.linhas.length ? baixas : [],
         vazio,
+        larguraPrimeiraPdf: 58,
       },
     ],
   };

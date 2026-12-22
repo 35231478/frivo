@@ -39,6 +39,8 @@ export interface SecaoTabela {
   linhas: LinhaTabela[];
   /** O texto quando não há linha */
   vazio?: string;
+  /** A largura mínima da 1ª coluna no PDF, em pontos (padrão 170): uma data cabe em menos */
+  larguraPrimeiraPdf?: number;
 }
 
 export interface RelatorioTabela {

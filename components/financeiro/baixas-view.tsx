@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import {
-  LADOS_BAIXAS, ROTULO_LADO_BAIXAS, SUB_BAIXAS, TITULO_BAIXAS, colunasBaixas, dataBaixa, hrefBaixas, nomeDaPessoa, rotuloForma,
+  AJUDA_BAIXAS, LADOS_BAIXAS, ROTULO_LADO_BAIXAS, SUB_BAIXAS, TITULO_BAIXAS, colunasBaixas, dataBaixa, hrefBaixas, nomeDaPessoa, rotuloForma,
   type BaixaAnalise, type ColunaBaixas, type ContaBaixas, type LadoBaixas, type ValoresBaixas,
 } from "@/lib/financeiro/baixas";
 import type { PeriodoTela } from "@/lib/periodo";
@@ -123,9 +123,7 @@ export function BaixasView(p: BaixasViewProps) {
             <div className="px-3 py-2 border-b border-surface-border">
               <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
                 Por conta
-                <Dica rotulo="Como cada valor é calculado" texto={receber
-                  ? "Valor da parcela: o que a baixa quitou. Juros e multa vieram a mais; o desconto e a tarifa do banco, a menos. Recebido = parcela + juros + multa − desconto − tarifa: o que entrou na conta (o Realizado do fluxo de caixa)."
-                  : "Valor da parcela: o que o pagamento quitou. Juros e multa foram pagos a mais; o desconto, a menos. Pago = parcela + juros + multa − desconto: o que saiu da conta (o Realizado do fluxo de caixa)."} />
+                <Dica rotulo="Como cada valor é calculado" texto={AJUDA_BAIXAS[p.lado]} />
               </h2>
             </div>
             <div className="overflow-x-auto">

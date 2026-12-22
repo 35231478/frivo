@@ -12,6 +12,7 @@ import {
   type BaixaAnalise,
 } from "@/lib/financeiro/baixas";
 import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
+import { blocosDeColunas, blocosPorLargura, largurasPdf } from "@/lib/relatorios/tabela-exportar";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
@@ -66,8 +67,12 @@ describe("as regras", () => {
     const t = tabelaBaixas(montarBaixas({ baixas: BAIXAS, lado: "receber" }), { rotuloPeriodo: "novembro de 2026", arquivo: "recebimentos-2026-11", nomeConta: null });
     expect(t.titulo).toBe("Análise de pagamentos e recebimentos: Recebimentos");
     expect(t.filtros).toEqual(["Período: novembro de 2026", "Pela data da baixa"]);
-    expect(t.secoes[0].linhas.at(-1)).toEqual({ celulas: ["Total", 4, 1200.3, 12, 20, 10, 2.5, 1219.8], estilo: "total" });
-    expect(t.secoes[1].linhas[2].celulas).toEqual(["05/11/2026", "Conta A", "Cliente a", "Parcela a", "PIX", 1000, 12, 20, 0, 2.5, 1029.5]);
+    expect(t.secoes[0].linhas.at(-1)).toEqual({ celulas: ["Total", 4, 1200.3, 32, 10, 2.5, 1219.8], estilo: "total" });
+    expect(t.secoes[1].colunas.map((c) => c.titulo)).toEqual(["Data da baixa", "Cliente", "Descrição", "Conta e forma", "Valor da parcela", "Juros e multa", "Desconto", "Tarifa", "Recebido"]);
+    expect(t.secoes[1].linhas[2].celulas).toEqual(["05/11/2026", "Cliente a", "Parcela a", "Conta A, PIX", 1000, 32, 0, 2.5, 1029.5]);
+    // No PDF deitado (758 pt úteis), cada tabela cabe num bloco só; a tabela só de números quebra como antes
+    for (const sec of t.secoes) expect(blocosPorLargura(largurasPdf(sec.colunas), 758, sec.larguraPrimeiraPdf ?? 170)).toHaveLength(1);
+    expect(blocosPorLargura(Array(19).fill(74), 758)).toEqual(blocosDeColunas(20, 758));
     const v = tabelaBaixas(montarBaixas({ baixas: [], lado: "pagar" }), { rotuloPeriodo: "x", arquivo: "y", nomeConta: "Caixa" });
     expect(v.filtros).toContain("Conta: Caixa");
     expect(v.secoes.map((s) => [s.linhas.length, s.vazio])).toEqual([[0, "Nenhum pagamento neste período."], [0, "Nenhum pagamento neste período."]]);
