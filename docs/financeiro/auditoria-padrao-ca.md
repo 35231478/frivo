@@ -210,9 +210,13 @@ usava 1152 px nas mesmas telas. A causa: `lib/layout/largura-conteudo.ts` estava
   texto corrido (instalar o app e os comentários da OS). O histórico da OS também é texto corrido; como o arquivo está em
   outro PR, o motivo ficou anotado no teste.
 - **Alargar não é esticar campo:** `FormSection`, `FormGrid` e o bloco do cadastro numerado viram contêiner. Acima de
-  60rem, a grade de 2 vira de 4 colunas, a de 3 vira de 6, e o campo sozinho na linha fica com metade dela. Cada campo
-  fica com a largura do seu conteúdo, alinhado à esquerda, como no CA. Em gaveta, modal e celular nada muda. O editor do
-  pedido de compra passou a usar a mesma regra.
+  60rem, como no formulário Nova receita do CA, as linhas de campos ocupam 75% do cartão numa grade de 12 colunas (antes
+  paravam na metade e a direita ficava vazia). Grade de 2: 6 colunas por campo; de 3: 4; o campo de dois terços
+  (logradouro, cidade): 8. Texto longo (descrição, observações) ocupa a linha toda. Campo curto (data, prazo, CEP, UF,
+  número, ano: `ehCampoCurto` em `components/ui/form-field.tsx`, ou a prop `curto`) fica com 3 colunas, sem esticar.
+  Em gaveta, modal e celular nada muda. O editor do pedido de compra usa a mesma regra. Teste:
+  `tests/unit/form-grade-12.test.ts`. Prints refeitos em 2508, 1920, 1440 e 390 de Nova OS, Novo cliente, Novo
+  colaborador, Novo equipamento, Novo veículo, Novo PMOC e Novo pedido; o 390 ficou igual.
 - **Teste:** `tests/unit/largura-raiz-telas.test.ts` reprova `max-w` de volta na raiz de qualquer tela de
   `app/(dashboard)` ou view, e exceção sem motivo.
 - **390 px igual:** comparado imagem por imagem nas 17 telas; só mudam o ícone de carregamento e o contador de avisos.

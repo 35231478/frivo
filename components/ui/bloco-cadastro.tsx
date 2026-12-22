@@ -23,7 +23,7 @@ export function Opcionais({ rotulo = "Opcionais", children }: { rotulo?: string;
   return (
     <div className="pt-4 border-t border-dashed border-surface-border">
       <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-subtle mb-3"><Tag className="w-3 h-3" /> {rotulo}</p>
-      {children}
+      <div className="space-y-4">{children}</div>
     </div>
   );
 }

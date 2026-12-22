@@ -39,7 +39,7 @@ export default async function FrivoIaPage() {
       {!ligada ? (
         <p /* largura-propria: conversa da Frivo IA: linha de leitura curta (lib/layout/largura-conteudo.ts) */ className="p-6 text-sm text-ink-muted max-w-3xl mx-auto w-full">{MSG_MODULO_DESLIGADO(MODULO_IA)}</p>
       ) : ferramentas.length === 0 ? (
-        <p /* largura-propria: conversa da Frivo IA: linha de leitura curta (lib/layout/largura-conteudo.ts) */ className="p-6 text-sm text-ink-muted max-w-3xl mx-auto w-full">O seu perfil não tem acesso a nenhum assunto que o Frivo IA consulta.</p>
+        <p /* largura-propria: conversa da Frivo IA: linha de leitura curta (lib/layout/largura-conteudo.ts) */ className="p-6 text-sm text-ink-muted max-w-3xl mx-auto w-full">O perfil de acesso não inclui nenhum assunto que o Frivo IA consulta.</p>
       ) : (
         <ConversaFrivoIA pagina focar guardarEm={`frivo-ia:${u.id}`} estado={{ disponivel, ferramentas }}
           sugestoes={prontas.map((p) => ({ texto: p.pergunta, detalhe: p.detalhe }))} />
