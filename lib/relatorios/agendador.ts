@@ -86,7 +86,7 @@ export function lerAgendamento(corpo: unknown, podeVer: (id: string) => boolean)
 
   const relatorios = [...new Set(Array.isArray(c.relatorios) ? c.relatorios.filter((r): r is string => typeof r === "string" && IDS.has(r)) : [])];
   if (!relatorios.length) campos.relatorios = "Escolha ao menos um relatório.";
-  else if (relatorios.some((r) => !podeVer(r))) campos.relatorios = "Há relatório que você não pode abrir.";
+  else if (relatorios.some((r) => !podeVer(r))) campos.relatorios = "Há relatório fora das permissões do usuário.";
   // na ordem do catálogo
   relatorios.sort((a, b) => RELATORIOS_AGENDAVEIS.findIndex((r) => r.id === a) - RELATORIOS_AGENDAVEIS.findIndex((r) => r.id === b));
 

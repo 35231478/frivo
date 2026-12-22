@@ -131,8 +131,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
             </FormField>
           </FormGrid>
           <p className="text-xs text-ink-muted" data-envio-no-contrato>
-            A geração sozinha no dia e o envio automático por e-mail (detalhes da venda, cobrança e NFS-e, ao gerar ou só quando
-            o pagamento for identificado) ficam no contrato, em Faturamento automático. Desligados até você ligar.
+            A geração e o envio automáticos ficam no contrato, em Faturamento automático, desligados por padrão.
           </p>
         </FormSection>
       </div>

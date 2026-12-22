@@ -147,7 +147,7 @@ describe.skipIf(!URL_PG)("agendador de relatórios (PostgreSQL real)", () => {
     como("uRec", "e1", SO_RECEBER);
     const semDre = await criar(base({ relatorios: ["dre", "baixas"] }));
     expect(semDre.status).toBe(400);
-    expect(semDre.d.campos.relatorios).toMatch(/não pode abrir/);
+    expect(semDre.d.campos.relatorios).toMatch(/fora das permissões/);
     const ok = await criar(base({ nome: "Recebimentos da semana", relatorios: ["baixas"], frequencia: "SEMANAL", diaSemana: 2 }));
     expect(ok.status).toBe(201);
     const lista = await listar();

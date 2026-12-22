@@ -1146,7 +1146,7 @@ const OPCOES_PARCELAS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24, 36, 48];
 /** Por que "Enviar por e-mail ao salvar" está desligado (a dica no rótulo) */
 export function motivoSemEnviarAoSalvar(emailAtivo: boolean, podeEditar: boolean): string {
   if (!podeEditar) return "Enviar pede a permissão Orçamentos › Editar.";
-  if (!emailAtivo) return "Ligue o e-mail da empresa em Configurações › E-mail para enviar pelo Frivo. Sem ele, use Compartilhar no orçamento salvo.";
+  if (!emailAtivo) return "Ligue o e-mail da empresa em Configurações › E-mail. Sem ele, use Compartilhar no orçamento salvo.";
   return "";
 }
 

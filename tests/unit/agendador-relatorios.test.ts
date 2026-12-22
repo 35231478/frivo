@@ -38,7 +38,7 @@ describe("cadastro", () => {
 
   it("o relatório que a pessoa não abre não entra; formato desconhecido vira PDF", () => {
     const r = lerAgendamento(ok, (id) => id !== "margem");
-    expect(!r.ok && r.campos.relatorios).toBe("Há relatório que você não pode abrir.");
+    expect(!r.ok && r.campos.relatorios).toBe("Há relatório fora das permissões do usuário.");
     const p = lerAgendamento({ ...ok, formato: "DOCX" }, todos);
     expect(p.ok && p.dados.formato).toBe("PDF");
   });
