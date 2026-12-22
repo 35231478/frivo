@@ -135,7 +135,13 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 6: Sua semana e níveis de autonomia (P
       expect(cartao(cs, "faturamento")).toMatchObject({ numero: 1, total: 500 });
       expect(cartao(cs, "agenda")).toMatchObject({ numero: 1, itens: [expect.objectContaining({ rotulo: "Rafael Souza" })] });
       expect(cartao(cs, "repetido")).toMatchObject({ numero: 1, itens: [expect.objectContaining({ href: "/equipamentos/eq-e1", detalhe: expect.stringContaining("Atenção em 2 visitas") })] });
-      const tudo = JSON.stringify(cs);
+      // O token vai aberto (dados, empresa e usuário); a assinatura e a referência são sorteadas e podem formar "e2" por acaso
+      const tudo = JSON.stringify(cs, (chave, v) => {
+        if (chave !== "token" || typeof v !== "string") return v;
+        const { ref: _ref, ...aberto } = JSON.parse(Buffer.from(v.split(".")[0], "base64url").toString("utf8"));
+        return aberto;
+      });
+      expect(tudo).toContain('"empresaId":"e1"');
       for (const x of ["da Outra", "CT-SIGILO", "-e2", "e2"]) expect(tudo).not.toContain(x);
     });
 
