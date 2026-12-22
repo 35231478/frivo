@@ -38,6 +38,19 @@ export function calcularRetencoes(base: number, r: Retencoes): Detalhamento {
   return { bruto: b / 100, linhas, total: total / 100, liquido: (b - total) / 100 };
 }
 
+/** Quanto de um lançamento vale (22/12: a parcela cancelada leva a parte dela do imposto retido), em centavos */
+export interface Proporcao { parte: number; todo: number }
+export const naProporcao = (valor: number, p: Proporcao) =>
+  (p.parte >= p.todo || p.todo <= 0 ? valor : Math.round((centavos(valor) * p.parte) / p.todo) / 100);
+/** A nota e cada imposto na proporção do que vale (as alíquotas não mudam); inteira, volta como veio */
+export function retencoesNaProporcao(d: Detalhamento, p: Proporcao): Detalhamento {
+  if (p.parte >= p.todo || p.todo <= 0) return d;
+  const bruto = naProporcao(d.bruto, p);
+  const linhas = d.linhas.map((l) => ({ ...l, valor: naProporcao(l.valor, p) }));
+  const total = linhas.reduce((s, l) => s + centavos(l.valor), 0);
+  return { bruto, linhas, total: total / 100, liquido: (centavos(bruto) - total) / 100 };
+}
+
 /** O que está gravado na medição (Decimal/number/null) → alíquotas por chave */
 export function retencoesDaMedicao(m: Partial<Record<CampoRetencao, unknown>>): Retencoes {
   const r: Retencoes = {};
