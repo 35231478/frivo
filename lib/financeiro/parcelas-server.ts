@@ -9,6 +9,7 @@
  *    recebidas antigas (de antes dos recebimentos), pelo valor delas.
  */
 import type { FormaPagamento, Prisma } from "@prisma/client";
+import { rotuloBancoDoBoleto } from "@/lib/bancos/registro";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
@@ -117,7 +118,7 @@ export async function registrarRecebimento(tx: Prisma.TransactionClient, p: Novo
     },
   });
 
-  const origemTexto = p.origem === "BOLETO" ? "Boleto pago no Banco Inter" : p.origem === "MEDICAO" ? "Pagamento registrado na fatura/medição"
+  const origemTexto = p.origem === "BOLETO" ? `Boleto pago no ${rotuloBancoDoBoleto(conta.boletoBanco)}` : p.origem === "MEDICAO" ? "Pagamento registrado na fatura/medição"
     : p.origem === "RECUPERACAO" ? "Recuperação de perda" : null;
   await tx.contaReceberEvento.create({
     data: {

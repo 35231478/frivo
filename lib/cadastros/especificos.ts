@@ -705,7 +705,9 @@ const contasBancarias: RegrasCadastro = {
   async bloqueioAtivo(c, ativo, ator) {
     if (ativo) return null;
     const integ = await prisma.integracaoInter.count({ where: { empresaId: ator.empresaId, contaBancariaId: c.id } });
-    return integ ? "O boleto cai nesta conta: desligue “Emite boleto” antes de inativar." : null;
+    if (integ) return "O boleto cai nesta conta: desligue “Emite boleto” antes de inativar.";
+    const itau = await prisma.integracaoBancaria.count({ where: { empresaId: ator.empresaId, contaBancariaId: c.id, ativo: true } });
+    return itau ? "O boleto do Itaú cai nesta conta: desligue o Itaú ou troque a conta de recebimento em Integrações bancárias antes de inativar." : null;
   },
   async impacto(c, empresaId) {
     const [abertas, despesas] = await Promise.all([

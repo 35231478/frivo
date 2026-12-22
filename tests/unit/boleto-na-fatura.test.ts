@@ -17,6 +17,8 @@ describe("boleto na fatura", () => {
     expect(s).toContain("const emiteNoBanco = !!bancoAtivo && podeMexer && podeEmitirBoleto;");
     expect(s).toContain("data-emitir-boleto-fatura");
     const p = readFileSync(path.resolve(__dirname, "../../app/(dashboard)/financeiro/faturas/[id]/page.tsx"), "utf8");
-    expect(p).toContain("bancoAtivo={!!integracaoInter?.ativo}");
+    // O Inter (como sempre) ou o Itaú ligado
+    expect(p).toContain("const bancoBoletoLigado = !!integracaoInter?.ativo || await adaptadorItau.ativo(empresaId);");
+    expect(p).toContain("bancoAtivo={bancoBoletoLigado}");
   });
 });

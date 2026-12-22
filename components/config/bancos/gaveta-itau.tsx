@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
 import { StatusPill } from "@/components/ui/status-pill";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Upload, Plug, AlertTriangle, Copy } from "lucide-react";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
@@ -22,6 +23,9 @@ const DICA_BENEFICIARIO = "A agência (4 números) e a conta PJ com o dígito em
 const DICA_NOSSO_NUMERO = "O número de cada boleto na carteira, gerado pelo Frivo em sequência. Se a empresa já emitiu boletos no Itaú por outro sistema, comece acima do último usado.";
 const DICA_CONTA_FRIVO = "A conta de Contas financeiras em que o dinheiro do boleto entra quando o banco confirma o pagamento.";
 const DICA_SEGREDOS = "Os segredos, o certificado e a chave ficam cifrados por empresa e nunca voltam para a tela.";
+const DICA_TOKEN = "O token temporário vem no e-mail do Itaú junto com o Client ID e vale 7 dias, uma vez só. O Frivo gera a chave e o pedido do certificado, envia ao Itaú e guarda cifrados o certificado, a chave e o Client Secret. O token não fica guardado.";
+const DICA_PIX = "O boleto sai com o QR Pix: o cliente paga pelo código de barras ou pelo Pix, e a baixa é a mesma. É um serviço à parte do Itaú (Pix Bolecode): peça ao gerente para ativar na conta antes de ligar aqui.";
+const DICA_CHAVE_PIX = "A chave Pix da empresa cadastrada na mesma conta do Itaú (CNPJ, e-mail, celular ou chave aleatória). Ela aparece no próprio QR do boleto.";
 const DICA_AVISO = "Ao ligar em Produção, o Frivo registra no Itaú o aviso de pagamento: o boleto pago é baixado na hora. Sem ele, a conferência diária baixa.";
 
 /** O passo a passo do certificado (guia oficial do Itaú), com os comandos prontos para copiar */
@@ -34,6 +38,9 @@ interface Leitura {
   certificadoValidoAte: string | null; certificadoTom: "ok" | "atencao" | "atrasado" | null;
   contaBancariaId: string | null; situacaoBanco: SituacaoBanco; nossoNumeroProximo: number; avisoRegistradoEm: string | null;
   contas: { id: string; nome: string }[];
+  pixNoBoleto: boolean; pixChave: string; certificadoPedidoEm: string | null;
+  /** Banco simulado ligado (nada vai ao Itaú): o texto do aviso; null = Itaú de verdade */
+  simulado: string | null;
 }
 
 const soDigitos = (v: string) => v.replace(/\D/g, "");
@@ -63,6 +70,10 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
   const [trocandoSecret, setTrocandoSecret] = useState(false);
   const [trocandoCert, setTrocandoCert] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const [pixNoBoleto, setPixNoBoleto] = useState(false);
+  const [pixChave, setPixChave] = useState("");
+  const [tokenTemporario, setTokenTemporario] = useState("");
+  const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState("");
   const certRef = useRef<HTMLInputElement>(null);
   const chaveRef = useRef<HTMLInputElement>(null);
@@ -70,6 +81,7 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
   function aplicar(x: Leitura) {
     setD(x); setAmbiente(x.ambiente); setClientId(x.clientId ?? ""); setAgencia(x.agencia ?? ""); setConta(x.conta ?? ""); setCarteira(x.carteira ?? "");
     setNossoNumero(String(x.nossoNumeroProximo ?? 1));
+    setPixNoBoleto(!!x.pixNoBoleto); setPixChave(x.pixChave ?? ""); setTokenTemporario("");
     setContaId(x.contaBancariaId ?? ""); setClientSecret(""); setCertificado(""); setChavePrivada(""); setTrocandoSecret(false); setTrocandoCert(false);
   }
   async function carregar() {
@@ -87,7 +99,12 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
   }, [aberto]);
 
   const alterado = !!d && (ambiente !== d.ambiente || clientId !== (d.clientId ?? "") || agencia !== (d.agencia ?? "") || conta !== (d.conta ?? "")
-    || carteira !== (d.carteira ?? "") || nossoNumero !== String(d.nossoNumeroProximo ?? 1) || contaId !== (d.contaBancariaId ?? "") || !!clientSecret || !!certificado || !!chavePrivada);
+    || carteira !== (d.carteira ?? "") || nossoNumero !== String(d.nossoNumeroProximo ?? 1) || contaId !== (d.contaBancariaId ?? "") || !!clientSecret || !!certificado || !!chavePrivada
+    || pixNoBoleto !== !!d.pixNoBoleto || pixChave !== (d.pixChave ?? ""));
+  // Gerar o certificado só sem outra mudança por salvar (a gaveta recarrega depois); o Client ID vai junto
+  const alteradoAlemDoClientId = alterado && !(clientId !== (d?.clientId ?? "") && ambiente === d?.ambiente && agencia === (d?.agencia ?? "") && conta === (d?.conta ?? "")
+    && carteira === (d?.carteira ?? "") && nossoNumero === String(d?.nossoNumeroProximo ?? 1) && contaId === (d?.contaBancariaId ?? "") && !clientSecret && !certificado && !chavePrivada
+    && pixNoBoleto === !!d?.pixNoBoleto && pixChave === (d?.pixChave ?? ""));
 
   function lerArquivo(e: React.ChangeEvent<HTMLInputElement>, set: (v: string) => void) {
     const file = e.target.files?.[0];
@@ -121,7 +138,22 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
     if (clientSecret) body.clientSecret = clientSecret;
     if (certificado) body.certificado = certificado;
     if (chavePrivada) body.chavePrivada = chavePrivada;
+    if (pixNoBoleto !== !!d.pixNoBoleto) body.pixNoBoleto = pixNoBoleto;
+    if (pixChave !== (d.pixChave ?? "")) body.pixChave = pixChave || null;
     await gravar(body, "Integração do Itaú salva.");
+  }
+
+  async function gerarCertificado() {
+    setGerando(true); setErro("");
+    try {
+      const res = await fetch("/api/integracoes/bancos/itau/certificado", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clientId, tokenTemporario }) });
+      if (!res.ok) { setErro(await erroDaResposta(res, "O certificado não foi gerado.")); setGerando(false); return; }
+      const r = await res.json().catch(() => ({}));
+      toast(`Certificado gerado e salvo${r?.validoAte ? `, válido até ${formatarData(r.validoAte)}` : ""}. O Client Secret veio junto e também ficou salvo.`, "sucesso");
+      await carregar();
+      onMudou();
+    } catch { setErro("Sem conexão. Tente de novo."); }
+    setGerando(false);
   }
 
   async function ligarDesligar(liga: boolean) {
@@ -187,6 +219,9 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
               </div>
             </div>
 
+            {d.simulado && (
+              <p className="text-sm rounded-lg px-3 py-2 bg-previsto-claro text-previsto-texto" data-aviso-simulado>{d.simulado}</p>
+            )}
             {teste && (
               <p role="status" className={`text-sm rounded-lg px-3 py-2 ${teste.ok ? "bg-success-50 text-success-700" : "bg-atrasado-claro text-atrasado-texto"}`} data-resultado-teste>
                 {teste.ok ? "Conexão com o Itaú funcionando." : `Falhou: ${teste.erro ?? "erro desconhecido"}`}
@@ -235,9 +270,26 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
                   )}
                 </div>
                 {(trocandoCert || !(d.temCertificado || d.temChavePrivada)) && (
+                  <div className="space-y-2 rounded-lg border border-surface-border p-3" data-gerar-certificado>
+                    <FormField label="Token temporário" dica={DICA_TOKEN}>
+                      <Input type="password" value={tokenTemporario} onChange={(e) => setTokenTemporario(e.target.value)} placeholder="Cole o token do e-mail do Itaú"
+                        name="banco-token-temporario" autoComplete="new-password" data-1p-ignore data-lpignore="true" data-token-temporario />
+                    </FormField>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs text-ink-muted" data-dica-gerar>
+                        {!clientId.trim() ? "Preencha o Client ID acima." : alteradoAlemDoClientId ? "Salve as outras mudanças antes de gerar." : "O Frivo gera a chave, pede o certificado e salva tudo cifrado."}
+                      </span>
+                      <Button type="button" loading={gerando} disabled={!clientId.trim() || tokenTemporario.trim().length < 8 || alteradoAlemDoClientId || salvando}
+                        onClick={() => void gerarCertificado()} data-gerar-certificado-itau>
+                        Gerar certificado
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {(trocandoCert || !(d.temCertificado || d.temChavePrivada)) && (
                   <div className="text-sm" data-passos-certificado>
                     <button type="button" className="font-medium text-acento hover:text-acento-hover" aria-expanded={passos} onClick={() => setPassos((v) => !v)} data-abrir-passos>
-                      Como gerar o certificado
+                      Ou gere no computador e envie os arquivos
                     </button>
                     {passos && (
                       <ol className="mt-2 space-y-2 list-decimal pl-5 text-ink-muted" data-lista-passos>
@@ -301,6 +353,13 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
                     </div>
                   )}
                 </FormField>
+                <ToggleSwitch checked={pixNoBoleto} onChange={setPixNoBoleto} label="Pix no boleto" dica={DICA_PIX} disabled={!podeEditar} />
+                {pixNoBoleto && (
+                  <FormField label="Chave Pix" dica={DICA_CHAVE_PIX}>
+                    <Input value={pixChave} onChange={(e) => setPixChave(e.target.value)} placeholder="CNPJ, e-mail, celular ou chave aleatória" maxLength={77}
+                      name="banco-chave-pix" autoComplete="off" data-1p-ignore data-lpignore="true" data-chave-pix />
+                  </FormField>
+                )}
                 {d.ativo && d.ambiente === "PRODUCAO" && (
                   <FormField label="Aviso de pagamento" dica={DICA_AVISO}>
                     <p className="text-sm h-10 flex items-center" data-aviso-itau={d.avisoRegistradoEm ? "registrado" : "pendente"}>

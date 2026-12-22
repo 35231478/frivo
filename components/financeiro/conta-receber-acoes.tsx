@@ -63,6 +63,7 @@ import type { EncargosPorMeio } from "@/lib/financeiro/cobranca-encargos";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
 import { AbasObservacoesAnexo, AnexosDaConta } from "@/components/financeiro/lancamento/bloco-anexos";
+import { rotuloBancoDoBoleto } from "@/lib/bancos/registro";
 import {
   motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioInicial, rateioNoTotal, temRateio, type BaseRateio, type LinhaRateio,
   type LinhaRateioView,
@@ -98,6 +99,8 @@ export interface ContaAcoes {
   boletoEmitidoEm: string | null;
   boletoVencimento: string | null;
   boletoLinhaDigitavel: string | null;
+  /** O banco que emitiu o boleto (vazio = Inter, os de antes) */
+  boletoBanco?: string | null;
   boletoCodigoBarras: string | null;
   boletoPixCopiaECola?: string | null;
   /** Baixa parcial (quanto já entrou) e parcela (de qual lançamento, n/N) */
@@ -287,7 +290,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
 
       {/* Boleto: integração não configurada */}
       <Modal aberto={modal === "boletoConfig"} onFechar={fechar} titulo="Emitir boleto" tamanho="sm">
-        <p className="text-sm text-ink-muted">Integração com o Banco Inter inativa. Configure credenciais e certificado para emitir boletos.</p>
+        <p className="text-sm text-ink-muted">Nenhum banco de boleto ligado. Ligue o Banco Inter ou o Itaú em Configurações › Integrações bancárias para emitir boletos.</p>
         <div className="flex justify-end gap-2 mt-4">
           <Button variant="secondary" onClick={fechar}>Fechar</Button>
           <Link href={hrefSecaoConfig("banco-inter")} className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold"><Settings className="w-4 h-4" /> Configurar</Link>
@@ -1232,7 +1235,7 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
   }
 
   async function cancelar() {
-    if (!(await confirmar({ mensagem: "Cancelar este boleto no Banco Inter?", perigo: true, confirmarTexto: "Cancelar boleto", cancelarTexto: "Voltar" }))) return;
+    if (!(await confirmar({ mensagem: `Cancelar este boleto no ${rotuloBancoDoBoleto(conta.boletoBanco)}?`, perigo: true, confirmarTexto: "Cancelar boleto", cancelarTexto: "Voltar" }))) return;
     setCancelando(true);
     try {
       const res = await fetch(`/api/contas-receber/${conta.id}/boleto`, { method: "DELETE" });
