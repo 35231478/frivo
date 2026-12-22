@@ -64,7 +64,10 @@ describe.skipIf(!URL_PG)("SEG-10: custo de compra só para quem vê custo (Postg
       expect(k.nome).toBe("Kit instalação");
       expect(k.itens).toHaveLength(1);
       expect(k).not.toHaveProperty("custoReferencia");
-      expect(JSON.stringify(r.json)).not.toContain("120"); // 2 kg × 60
+      // 2 kg × 60. Sem os ids e as datas, que são sorteados e podem ter "120" por acaso (o milésimo ".120Z")
+      const semSorteio = JSON.stringify(r.json, (chave, v) => (/(^id|Id|Em)$/.test(chave) ? undefined : v));
+      expect(semSorteio).toContain("Gás R410A");
+      expect(semSorteio).not.toContain("120");
     });
     it("produtos: a lista (as duas rotas), a página, o registro e a resposta da gravação vêm sem a margem", async () => {
       como(SEM_CUSTO);
