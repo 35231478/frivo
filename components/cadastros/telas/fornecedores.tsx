@@ -1,6 +1,7 @@
 "use client";
 
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
+import { ExcluirSemUso } from "@/components/cadastros/excluir-sem-uso";
 import { formatarCpfCnpj, formatarTelefone } from "@/lib/utils";
 import { plural } from "@/lib/texto/plural";
 
@@ -12,6 +13,7 @@ export function FornecedoresTela() {
   return (
     <CadastroPadrao
       entidade="fornecedores"
+      acoesLinha={(item, recarregar) => <ExcluirSemUso entidade="fornecedores" item={item} recarregar={recarregar} />}
       ajuda="Fornecedores das contas a pagar. Inativar um fornecedor o retira das contas novas; as existentes permanecem vinculadas. O CNPJ/CPF é único na empresa."
       celula={(col, f) => {
         if (col === "documento") return f.documento ? <span className="tabular-nums">{formatarCpfCnpj(f.documento)}</span> : "—";
