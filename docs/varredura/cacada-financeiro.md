@@ -71,7 +71,11 @@ teste em PostgreSQL real (`frivo_teste`), que falha no master e passa neste ramo
   - `motivoNaoExcluir` (`lib/financeiro/conta-receber-gestao.ts`) só barra quando `valorRecebido > 0`. A conta "Recebido" de antes dos recebimentos registrados tem `valorRecebido` 0 e passa; depois de excluída, sai do "Recebido" do período.
   - O teste `contas-receber-gestao` › "manual aberta, recebida ou cancelada: pode" diz que a recebida pode ser excluída. Por isso não mexi: é regra.
   - Recomendação: tratar `status RECEBIDO` como "já tem recebimento" (pedir o estorno antes), igual à conta com recebimento registrado. Assim as duas recebidas seguem a mesma regra.
-- **Estornar o recebimento de uma renegociação não reabre a fatura da conta original.** `perda-estorno-server.ts` olha só a fatura da própria conta; a quitação sobe pelas originais. O arquivo está no D-13 (#1324): avisei a sessão de Contas a pagar.
+- **D-xx: estornar o recebimento de uma renegociação não reabre a fatura da conta original.**
+  - `perda-estorno-server.ts` olha só a fatura da própria conta, e a quitação sobe pelas originais (`quitarOrigem`).
+  - Exemplo: CR-1 (fatura M) é renegociada em CR-2, e CR-2 é recebida, então M fica paga. Estornado o recebimento de CR-2, M continua paga e não pode ser cancelada.
+  - O arquivo está no D-13 (#1324), que já foi revisado. A sessão de Contas a pagar pediu para registrar à parte.
+  - Recomendação: no estorno, subir pelas originais (como a quitação) e reabrir a fatura e a medição da obra delas, num PR depois do D-13.
 - **Leves (corrida, sem reprodução estável):**
   - O DELETE não condiciona o `updateMany` a "sem recebimento". Um recebimento no mesmo instante pode ficar numa conta excluída.
   - O PUT lê a conta sem trava. Um recebimento parcial no meio de uma troca de valor pode deixar o valor menor que o recebido.
