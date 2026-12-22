@@ -74,7 +74,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
     <ListaUrl chave="estoque" paramBusca="busca" qAtual={busca}>
       <div className="space-y-3">
         <TopoListaEstoque
-          total={total} podeLancar={podeLancar} podeExportar={temRequisito(PERMISSOES_EXPORTACAO.estoque, u.permissoes, u.role)} ajuda={<Dica texto={AJUDA} rotulo="Estoque" lado="direita" />}
+          total={total} podeLancar={podeLancar} podeInventario={pode(u.permissoes, "estoque", "aprovarContagem", u.role)} podeExportar={temRequisito(PERMISSOES_EXPORTACAO.estoque, u.permissoes, u.role)} ajuda={<Dica texto={AJUDA} rotulo="Estoque" lado="direita" />}
           situacoes={Object.entries(FILTROS_SITUACAO).map(([value, label]) => ({ value, label }))}
           usos={USOS.map((value) => ({ value, label: LABEL_USO[value] }))}
         />
