@@ -28,7 +28,11 @@ export interface ContaFinanceiraTopoProps {
    * A conciliação bancária da conta (Parte 7): a última importação ("08/12/2026 às 18h20"), o dia do último
    * lançamento importado e o valor pendente de conciliação do mês. null = a conta nunca importou extrato.
    */
-  conciliacao?: { ultimaImportacao: string; ultimoLancamento: string | null; valorPendente: number } | null;
+  conciliacao?: {
+    ultimaImportacao: string; ultimoLancamento: string | null; valorPendente: number;
+    /** PR4: o último saldo que o banco informou no OFX, com o do Frivo no mesmo dia; null = nenhum arquivo trouxe */
+    saldoBanco?: { dia: string; banco: number; frivo: number; diferenca: number } | null;
+  } | null;
 }
 
 /**
@@ -38,6 +42,8 @@ export interface ContaFinanceiraTopoProps {
  * Configurar boletos), o mês, a última importação, o Saldo atual no Frivo e o Valor pendente de conciliação. A Análise
  * por categorias entra com a parte dela (F7).
  */
+const brDia = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
+
 export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, conciliacao = null }: ContaFinanceiraTopoProps) {
   // As janelas da conciliação (importar, configurar, arquivados) gravam: fora do perfil somente leitura (Contador)
   const janelasDaConta = useJanelasConciliacao();
@@ -125,6 +131,18 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
               <span className="block text-xs text-ink-muted">Saldo atual no Frivo</span>
               <strong className={`tabular-nums text-lg ${conta.saldo < 0 ? "text-atrasado" : "text-ink"}`}>{formatarMoeda(conta.saldo)}</strong>
             </p>
+            {conciliacao?.saldoBanco && (
+              <div className="text-right" data-saldo-banco>
+                <span className="block text-xs text-ink-muted">Saldo no banco em {brDia(conciliacao.saldoBanco.dia)}</span>
+                <strong className="tabular-nums text-lg text-ink">{formatarMoeda(conciliacao.saldoBanco.banco)}</strong>
+                <span className={`block text-xs ${Math.round(conciliacao.saldoBanco.diferenca * 100) === 0 ? "text-ok-texto" : "text-atrasado"}`} data-diferenca-banco>
+                  {Math.round(conciliacao.saldoBanco.diferenca * 100) === 0 ? "Bate com o Frivo" : `Frivo no dia: ${formatarMoeda(conciliacao.saldoBanco.frivo)}`}
+                </span>
+                {janelas && (
+                  <button type="button" onClick={() => janelas.abrir("saldos")} className="text-xs font-medium text-primary-600 hover:underline" data-ver-saldo-dia>Saldo por dia</button>
+                )}
+              </div>
+            )}
             {conciliacao && (
               <p className="text-right" data-valor-pendente>
                 <span className="block text-xs text-ink-muted">Valor pendente de conciliação</span>

@@ -1301,6 +1301,10 @@ model Usuario {
   totpUltimoPasso Int?      @map("totp_ultimo_passo")
   /// Códigos de recuperação ainda não usados (SHA-256 de cada um); cada código entra uma vez
   totpRecuperacao String[]  @default([]) @map("totp_recuperacao")
+  /// O administrador zerou o 2FA (perdeu o celular): quando e quem (o id do usuário que zerou). O registro fica depois
+  /// que a pessoa liga de novo; a próxima vez que zerarem, sobrescreve
+  doisFatoresZeradoEm    DateTime? @map("dois_fatores_zerado_em")
+  doisFatoresZeradoPorId String?   @map("dois_fatores_zerado_por_id")
   criadoEm        DateTime  @default(now()) @map("criado_em")
   atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
 
@@ -5619,6 +5623,10 @@ model ExtratoImportacao {
   periodoFim      DateTime? @map("periodo_fim") @db.Date
   itensNovos      Int       @default(0) @map("itens_novos")
   itensRepetidos  Int       @default(0) @map("itens_repetidos")
+  /// Conciliação PR4: o saldo que o banco informa no arquivo (LEDGERBAL do OFX), no fim do dia `saldoBancoEm`.
+  /// Nulo quando o arquivo não traz (ou foi importado antes desta coluna). É a âncora do saldo do banco por dia.
+  saldoBanco      Decimal?  @map("saldo_banco") @db.Decimal(14, 2)
+  saldoBancoEm    DateTime? @map("saldo_banco_em") @db.Date
   criadoPorId     String?   @map("criado_por_id")
   criadoEm        DateTime  @default(now()) @map("criado_em")
 
@@ -7010,6 +7018,8 @@ model PerfilAcesso {
   ativo         Boolean          @default(true)
   padraoSistema Boolean          @default(false) @map("padrao_sistema")
   permissoes    Json
+  /// Quem tem este perfil só usa o sistema com a verificação em duas etapas ligada (lib/acesso/dois-fatores-obrigatorio)
+  exigirDoisFatores Boolean      @default(false) @map("exigir_dois_fatores")
   criadoEm      DateTime         @default(now()) @map("criado_em")
   atualizadoEm  DateTime         @updatedAt @map("atualizado_em")
 
