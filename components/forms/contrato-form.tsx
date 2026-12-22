@@ -63,6 +63,7 @@ import { DICA_MODO, DICA_SEM_MODO, MODOS_MATERIAIS_CAMPO, ROTULO_CAMPO_CONTRATO,
 import { CONTRATO_OPCOES_ATIVAS, semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
 import { STATUS_CONTRATO_NOVO } from "@/lib/contratos/vigencia";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
+import { OPCOES_DIA_DO_MES } from "@/lib/orcamentos/recorrencia";
 
 // Endereço novo no contrato: campos do cadastro rápido de unidade + bairro/complemento (o painel antigo os tinha)
 const CAMPOS_UNIDADE_CONTRATO: CampoRapido[] = [
@@ -777,8 +778,10 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                 {PERIODICIDADES_COBRANCA.map((v) => (<option key={v} value={v}>{LABELS_PERIODICIDADE[v] ?? v}</option>))}
               </Select>
             </FormField>
-            <FormField label="Dia da geração das cobranças" hint="1 a 28" dica="Dia do mês em que a cobrança é gerada (a medição). Em branco, vale o dia de faturamento do cliente." name="diaFaturamento">
-              <Input {...register("diaFaturamento")} type="number" min={1} max={28} placeholder="1" />
+            <FormField label="Dia da geração das cobranças" dica="Dia do mês em que a cobrança é gerada (a medição), de 1 a 30 ou o último dia do mês. Em branco, vale o dia de faturamento do cliente." name="diaFaturamento">
+              <Select {...register("diaFaturamento")} placeholder="Dia de faturamento do cliente" data-dia-geracao>
+                {OPCOES_DIA_DO_MES.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+              </Select>
             </FormField>
             <FormField
               label={passo > 1 ? "Valor da cobrança (R$)" : "Valor mensal (R$)"}

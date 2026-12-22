@@ -19,6 +19,7 @@ import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
 import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
+import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import {
   PARAMS_FILTROS_ATIVIDADES, ROTULO_SITUACAO_ATIVIDADE, SITUACOES_ATIVIDADE, textoAgendamento,
   type LinhaAtividade, type SituacaoAtividadeLista,
@@ -255,7 +256,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
           )}
         </div>
         <div className="px-4 sm:px-5 py-3 border-t border-surface-border">
-          <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo={total === 1 ? "atividade" : "atividades"} onNavegar={setParams} estilo="field" />
+          <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo={total === 1 ? "atividade" : "atividades"} onNavegar={setParams} estilo="field" padrao={TAMANHO_OPERACIONAL} />
         </div>
       </div>
     </div>

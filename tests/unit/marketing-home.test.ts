@@ -265,9 +265,11 @@ describe("home de vendas: acesso (middleware real)", () => {
   });
 
   it('liberar "/" não libera o sistema', async () => {
-    for (const c of ["/dashboard", "/ordens", "/clientes", "/api/ordens", "/marketing"]) {
+    for (const c of ["/dashboard", "/ordens", "/clientes", "/marketing"]) {
       expect(await destino(c), c).toBe(`http://localhost/login?callbackUrl=${encodeURIComponent(c)}`);
     }
+    // a API do escritório sem sessão: 401 em JSON (o formulário avisa e fica com o que foi digitado)
+    expect((await abrir("/api/ordens")).status).toBe(401);
   });
 
   it("quem está logado vai da home direto para a tela inicial (/inicio decide qual — anotações 02/12)", async () => {

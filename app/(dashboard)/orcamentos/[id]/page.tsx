@@ -12,6 +12,7 @@ import { ItensOrcamento } from "@/components/orcamento/itens-orcamento";
 import { INCLUDE_DOCUMENTO_ORCAMENTO, SELECT_RELATORIO_CLIENTE_OS } from "@/lib/orcamentos/documento-server";
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { AcoesEnvio } from "@/components/orcamento/acoes-envio";
+import { AvisoDepoisDeSalvar } from "@/components/orcamento/aviso-depois-de-salvar";
 import { OpcoesDocumento } from "@/components/orcamento/opcoes-documento";
 import { motivoOpcoesTravadas } from "@/lib/orcamentos/documento-opcoes";
 import { ConverterContrato } from "@/components/orcamento/converter-contrato";
@@ -180,7 +181,7 @@ export default async function OrcamentoDetalhePage({
             <Campo rotulo="Nome">{orcamento.nome}</Campo>
             <Campo rotulo="Situação"><PilulaEtapa etapa={etapa} desde={dataDaEtapa(orcamento, agora)} /></Campo>
             <Campo rotulo="Validade">{orcamento.validadeEm ? formatarData(orcamento.validadeEm) : "Sem validade"}</Campo>
-            <Campo rotulo="Tipo">{LABELS_TIPO_ORCAMENTO[orcamento.tipo]}</Campo>
+            <Campo rotulo="Tipo de venda"><span data-tipo-venda-detalhe>{rotuloTipoDeVenda(orcamento.tipo, orcamento.parcelas)}</span></Campo>
             <Campo rotulo="Criado por">{orcamento.criadoPor.nome} · {formatarData(orcamento.criadoEm)}</Campo>
             <div className="sm:col-span-2">
               <Campo rotulo="Marcadores">
@@ -363,6 +364,7 @@ export default async function OrcamentoDetalhePage({
               faturamento={faturaExistente ? null : faturamento}
               valor={faturaDoOrcamento(orcamento).valorLiquido} itens={totalComDespesas}
               podeFaturar={podeFaturar} podeVer={pode(u.permissoes, "financeiro", "visualizar", u.role)}
+              parcelasIniciais={orcamento.parcelas}
             />
           </div>
         )}
@@ -380,6 +382,7 @@ export default async function OrcamentoDetalhePage({
   return (
     <>
       <NomeNaTrilha id={orcamento.id} nome={orcamento.codigo} />
+      <AvisoDepoisDeSalvar orcamentoId={orcamento.id} />
       <PainelOrcamento
         aba={aba}
         abas={[{ id: "geral" }, { id: "itens", total: totalComDespesas }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) }]}
@@ -414,4 +417,10 @@ function enderecoDaUnidade(u: { logradouro: string | null; numero: string | null
   const rua = [u.logradouro, u.numero].filter(Boolean).join(", ");
   const cidade = [u.cidade, u.estado].filter(Boolean).join(" - ");
   return [rua, u.bairro, cidade, u.cep].filter(Boolean).join(" · ");
+}
+
+/** Tipo de venda (22/12): avulsa (à vista ou em N parcelas mensais na aprovação) ou recorrente (vira contrato) */
+function rotuloTipoDeVenda(tipo: string, parcelas: number | null): string {
+  if (tipo === "PROPOSTA_CONTRATO") return `Venda recorrente (${LABELS_TIPO_ORCAMENTO.PROPOSTA_CONTRATO.toLowerCase()})`;
+  return parcelas && parcelas > 1 ? `Venda avulsa · ${parcelas} parcelas mensais` : "Venda avulsa · à vista";
 }

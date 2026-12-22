@@ -361,8 +361,9 @@ describe("listas renderizadas no servidor", () => {
     expect(linhasDe(await html(() => import("@/app/(dashboard)/clientes/page"), ""), "data-cartao")).toEqual(["cB"]);
   });
 
-  it("Orçamentos: 130 orçamentos = 3 páginas de 50 (antes cortava em 100)", async () => {
-    const h = await html(() => import("@/app/(dashboard)/orcamentos/page"), "pagina=3&periodo=todos");
+  it("Orçamentos: abre com 25 (como no Field); 130 orçamentos = 3 páginas de 50 com ?por=50 (antes cortava em 100)", async () => {
+    expect(await html(() => import("@/app/(dashboard)/orcamentos/page"), "periodo=todos")).toContain("1 - 25 de 130");
+    const h = await html(() => import("@/app/(dashboard)/orcamentos/page"), "pagina=3&por=50&periodo=todos");
     expect(h).toContain("101 - 130 de 130");
     expect(linhasDe(h, "data-cartao")).toHaveLength(30);
     const v = await html(() => import("@/app/(dashboard)/orcamentos/page"), "ordem=valor&dir=desc&por=25&periodo=todos");
@@ -370,7 +371,7 @@ describe("listas renderizadas no servidor", () => {
   });
 
   it("OS: paginada (página 3 mostra 101–130); empresa da sessão", async () => {
-    const h = await html(() => import("@/app/(dashboard)/ordens/page"), "pagina=3");
+    const h = await html(() => import("@/app/(dashboard)/ordens/page"), "pagina=3&por=50");
     expect(h).toContain("101 - 130 de 130");
     // As OS da página 3 (as mais antigas), não as 100 primeiras
     expect(h).toContain("OS-0130");
@@ -385,7 +386,7 @@ describe("listas renderizadas no servidor", () => {
 
   it("OS: o período do seletor filtra no servidor (últimos 12 meses = todas; um intervalo antigo = nenhuma); a barra mostra o rótulo", async () => {
     const h = await html(() => import("@/app/(dashboard)/ordens/page"), "periodo=12m");
-    expect(h).toContain("1 - 50 de 130");
+    expect(h).toContain("1 - 25 de 130"); // abre com 25, como no Field
     expect(h).toMatch(/data-total-lista[^>]*>130</); // o total no cabeçalho
     expect(h).toContain("Últimos 12 meses");
     const v = await html(() => import("@/app/(dashboard)/ordens/page"), "de=2000-01-01&ate=2000-01-31");

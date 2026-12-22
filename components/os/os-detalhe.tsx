@@ -28,6 +28,7 @@ import { CabecalhoFicha, FaixaSituacao } from "@/components/os/ficha/cabecalho-f
 import { DadosDaOs, DadosDoCliente, RecolhidoFrivo, ResumoDaOs } from "@/components/os/ficha/geral-field";
 import { EditarAtividadePagina, TrilhaEditarAtividade } from "@/components/os/ficha/editar-atividade";
 import { toast } from "@/components/ui/avisos";
+import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import type { DestinoAcao } from "@/lib/os/ficha/proxima-acao";
 import { AtendimentoOs, visitaComAtendimento } from "@/components/os/ficha/atendimento";
 import { FichaOs } from "@/components/os/ficha/ficha-os";
@@ -80,6 +81,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const visiveis = abasVisiveis({ verFinanceiro: pode("financeiro", "visualizar"), temFinanceiro });
   const destinoInicial = destinoPermitido(destinoDoLink(abaInicial), visiveis);
   const [aba, setAba] = useState<AbaOs>(destinoInicial.aba);
+  const faixaDeAbas = useFaixaDeAbas<HTMLElement>(aba);
   const [conversa, setConversa] = useState<ConversaOs | null>(destinoInicial.conversa);
   // "Prazos e etapas" (na Geral, embaixo da ficha): o link ?aba=prazos já abre
   const [prazosAberto, setPrazosAberto] = useState(destinoInicial.foco === "prazos");
@@ -332,7 +334,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   };
 
   const barraDeAbas = (
-    <nav className="flex gap-0.5 overflow-x-auto [scrollbar-width:none] sm:pl-10" role="tablist" aria-label="Abas da OS" data-abas-os>
+    <nav ref={faixaDeAbas} className="flex gap-0.5 overflow-x-auto [scrollbar-width:none] sm:pl-10" role="tablist" aria-label="Abas da OS" data-abas-os>
       {visiveis.map((a) => {
         const n = numeroDaAba(a, contagem);
         return (
