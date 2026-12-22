@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Truck } from "lucide-react";
+import { ArrowLeft, Truck, Users } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -141,7 +141,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
         titulo={veiculo.rotulo} total={itens.length} ajuda={<Dica rotulo="Estoque do veículo" lado="direita" texto={AJUDA} />}
         novo={podeTransferir ? <TransferirVeiculo veiculoId={veiculo.id} rotuloVeiculo={veiculo.placa} produtosIda={produtosIda} produtosVolta={produtosVolta} /> : null}
       />
-      <p className="text-sm text-ink-muted -mt-1">{veiculo.equipe ? `Equipe ${veiculo.equipe}` : "Sem equipe"}</p>
+      <p className="text-sm text-ink-muted -mt-1 inline-flex items-center gap-1.5" data-equipe-veiculo><Users className="w-4 h-4 text-ink-subtle" aria-hidden />{veiculo.equipe ?? "Sem equipe"}</p>
 
       <div className="card overflow-hidden">
         {itens.length === 0 ? (
