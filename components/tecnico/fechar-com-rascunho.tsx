@@ -53,5 +53,6 @@ export function useFecharComRascunho(rascunho: boolean, onFechar: () => void) {
 
 /** Em volta da camada (o Modal e a TelaInterna ficam no lugar, sem portal): marca o toque e a tecla na captura */
 export function ToqueNaCamada({ onToque, children }: { onToque: () => void; children?: React.ReactNode }) {
-  return <div className="contents" onClickCapture={onToque} onKeyDownCapture={onToque}>{children}</div>;
+  // data-pergunta-propria: a camada de dentro não pergunta de novo (a pergunta é esta, com o rascunho do app)
+  return <div className="contents" onClickCapture={onToque} onKeyDownCapture={onToque} data-pergunta-propria>{children}</div>;
 }

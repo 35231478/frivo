@@ -13,7 +13,7 @@ export async function TelaComissoes() {
   const u = session!.user!;
   const podeGerenciar = pode(u.permissoes, "desempenho", "gerenciar", u.role);
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Comissões"
         description="Quem ganha comissão, sobre o quê e quando"

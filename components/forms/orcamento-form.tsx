@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { lerErroDaApi, type ErrosDeCampo } from "@/lib/forms/erros";
 import { Dica } from "@/components/ui/dica";
-import { PageHeader } from "@/components/ui/page-header";
+import { RodapeTelaCheia, TelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { ItensTabela, type ItemTabela, type CatalogoItem, type CadastroCatalogo } from "@/components/orcamento/itens-tabela";
 import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
 import { itemDisponivelParaCliente } from "@/lib/precos/catalogo-cliente";
@@ -108,6 +108,8 @@ interface OsItem {
 
 interface OrcamentoInicial {
   id?: string;
+  /** A versão que a tela abriu: o servidor recusa gravar por cima do que outra pessoa mudou */
+  versao?: string;
   nome: string;
   clienteId: string;
   tipo?: TipoOrcamento;
@@ -288,6 +290,7 @@ export function OrcamentoForm({
   emailAtivo = false,
 }: OrcamentoFormProps) {
   const router = useRouter();
+  const idForm = useId();
 
   // Listas locais: itens criados no cadastro rápido entram aqui sem recarregar a página
   const [clientes, setClientes] = useState<ClienteOpt[]>(clientesIniciais);
@@ -687,6 +690,7 @@ export function OrcamentoForm({
       ...(mode === "novo" && retornoProgramado ? { retornoId: retornoProgramado.id } : {}),
       // Clone: a trilha do orçamento novo e a do original registram a cópia
       ...(mode === "novo" && copiaDe ? { copiaDeId: copiaDe.id } : {}),
+      ...(mode === "editar" && inicial?.versao ? { versao: inicial.versao } : {}),
     };
 
     if (tipo === "PROPOSTA_CONTRATO") {
@@ -779,24 +783,22 @@ export function OrcamentoForm({
     }
   }
 
-  return (
+  // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o título na barra; o X, o Cancelar e o Esc voltam
+  // para onde a pessoa estava (sem origem, para a lista ou para o orçamento); o rodapé fixo leva o envio por e-mail, o
+  // Cancelar e o Criar. Embutido na OS, fica como era (o formulário dentro da ficha)
+  const rotuloDoSalvar = embutido ? (mode === "novo" ? "Criar orçamento" : "Salvar alterações")
+    : rotuloSalvar(mode, modoVenda, aguardarCliente || !podeCriarContrato || !podeAprovarVenda);
+  const enviarPorEmail = !embutido && (
+    <label className={cn("mr-auto flex items-center gap-2 text-sm", podeEnviarAoSalvar ? "text-ink cursor-pointer" : "text-ink-muted cursor-not-allowed")}
+      title={podeEnviarAoSalvar ? undefined : motivoSemEnviarAoSalvar(emailAtivo, pode("orcamentos", "editar"))} data-enviar-ao-salvar-rotulo>
+      <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={podeEnviarAoSalvar && enviarAoSalvar}
+        disabled={!podeEnviarAoSalvar} onChange={(e) => setEnviarAoSalvar(e.target.checked)} data-enviar-ao-salvar />
+      Enviar ao cliente por e-mail ao salvar
+    </label>
+  );
+  const formulario = (
     <ErrosDoFormulario valor={erros}>
-    <form ref={erros.ref} onSubmit={salvar} noValidate className="space-y-6" data-orcamento-form={embutido ? "embutido" : mode}>
-      {!embutido && <PageHeader
-        title={mode === "novo" ? "Novo orçamento" : `Editar ${inicial?.codigo ?? "orçamento"}`}
-        description={mode === "novo" ? "Proposta comercial para o cliente" : undefined}
-        backHref={mode === "novo" ? "/orcamentos" : `/orcamentos/${inicial?.id}`}
-        actions={
-          <>
-            <Button type="button" variant="secondary" onClick={() => router.back()}>
-              Cancelar
-            </Button>
-            <Button type="submit" loading={salvando} variant="primary" data-salvar-orcamento>
-              {rotuloSalvar(mode, modoVenda, aguardarCliente || !podeCriarContrato || !podeAprovarVenda)}
-            </Button>
-          </>
-        }
-      />}
+    <form id={idForm} ref={erros.ref} onSubmit={salvar} noValidate className="space-y-6" data-orcamento-form={embutido ? "embutido" : mode}>
 
       {/* A faixa do topo é só o resumo: o erro mora no campo (ERRO NO CAMPO) */}
       <ResumoDeErros />
@@ -838,7 +840,7 @@ export function OrcamentoForm({
 
       {tabelaPreco && <SeloTabelaCliente nome={tabelaPreco.nome} podeAlterar={podeAlterarPrecoTabela} />}
       {tabelaInativa && (
-        <p className="text-xs text-atencao-texto" data-aviso-tabela-inativa>A tabela do cliente (“{tabelaInativa.nome}”) está inativa: valem os preços padrão do catálogo.</p>
+        <p className="text-xs text-atencao-texto" data-aviso-tabela-inativa>{tabelaInativa.aviso ?? `A tabela do cliente (“${tabelaInativa.nome}”) está inativa: valem os preços padrão do catálogo.`}</p>
       )}
 
 
@@ -1121,23 +1123,36 @@ export function OrcamentoForm({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 pb-4">
-        {!embutido && (
-          <label className={cn("mr-auto flex items-center gap-2 text-sm", podeEnviarAoSalvar ? "text-ink cursor-pointer" : "text-ink-muted cursor-not-allowed")}
-            title={podeEnviarAoSalvar ? undefined : motivoSemEnviarAoSalvar(emailAtivo, pode("orcamentos", "editar"))} data-enviar-ao-salvar-rotulo>
-            <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={podeEnviarAoSalvar && enviarAoSalvar}
-              disabled={!podeEnviarAoSalvar} onChange={(e) => setEnviarAoSalvar(e.target.checked)} data-enviar-ao-salvar />
-            Enviar ao cliente por e-mail ao salvar
-          </label>
-        )}
-        <Button type="button" variant="secondary" onClick={() => (embutido ? embutido.onCancelar() : router.back())}>Cancelar</Button>
-        <Button type="submit" loading={salvando}>
-          {mode === "novo" ? "Criar orçamento" : "Salvar alterações"}
-        </Button>
-      </div>
+      <RodapeTelaCheia fora={
+        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 pb-4">
+          {enviarPorEmail}
+          <Button type="button" variant="secondary" onClick={() => (embutido ? embutido.onCancelar() : router.back())}>Cancelar</Button>
+          <Button type="submit" loading={salvando} data-salvar-orcamento>{rotuloDoSalvar}</Button>
+        </div>
+      }>
+        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2" data-rodape-orcamento="tela-cheia">
+          {enviarPorEmail}
+          <CancelarDaTela />
+          <Button type="submit" form={idForm} loading={salvando} data-salvar-orcamento>{rotuloDoSalvar}</Button>
+        </div>
+      </RodapeTelaCheia>
     </form>
     </ErrosDoFormulario>
   );
+  if (embutido) return formulario;
+  return (
+    <TelaCheia
+      titulo={mode === "novo" ? "Novo orçamento" : `Editar ${inicial?.codigo ?? "orçamento"}`}
+      lista={mode === "novo" ? "/orcamentos" : `/orcamentos/${inicial?.id}`}>
+      {formulario}
+    </TelaCheia>
+  );
+}
+
+/** O Cancelar do rodapé da tela cheia: volta para onde a pessoa estava (com o aviso de sair sem salvar) */
+function CancelarDaTela() {
+  const telaCheia = useTelaCheia();
+  return <Button type="button" variant="secondary" onClick={() => telaCheia?.voltar()} data-cancelar-orcamento>Cancelar</Button>;
 }
 
 /** Venda avulsa: de 2 a 48 parcelas mensais (o mesmo limite do Faturar parcelado) */

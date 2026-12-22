@@ -179,6 +179,15 @@ describe.skipIf(!URL_PG)("PC-2 — pedido do cliente no portal + lembretes (Post
     }
     expect((await chamar("portal/pedidos-compra", "POST", {}, corpo(["oA1"], { anexo: null }))).json.erro).toBe("Anexe o pedido de compra (PDF ou foto).");
     expect((await chamar("portal/pedidos-compra", "POST", {}, corpo([]))).json.erro).toBe(ps.MSG_ITENS_PORTAL);
+    // Caçada do portal P-9: Orçamentos desligado — a tela não oferece o orçamento e a API também não aceita
+    const { esquecerModulos } = await import("@/lib/modulos/servidor");
+    const empresaDoA = (await prisma.ordemServico.findUnique({ where: { id: "oA1" }, select: { empresaId: true } })).empresaId;
+    await prisma.empresaModulo.create({ data: { empresaId: empresaDoA, modulo: "orcamentos", ativo: false } });
+    esquecerModulos(empresaDoA);
+    const r = await chamar("portal/pedidos-compra", "POST", {}, corpo([], { orcamentoIds: ["orcA"] }));
+    expect([r.status, r.json.erro]).toEqual([400, ps.MSG_ITEM_INVALIDO]);
+    await prisma.empresaModulo.deleteMany({ where: { empresaId: empresaDoA, modulo: "orcamentos" } });
+    esquecerModulos(empresaDoA);
     expect(await prisma.pedidoCliente.count()).toBe(0);
   });
 

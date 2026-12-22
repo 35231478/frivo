@@ -97,6 +97,8 @@ describe("os avisos do número", () => {
       rotinasComFalha: null,
       despesasCampo: "despesasCampo",
       contasPagarHoje: null, contasReceberHoje: null, estoqueNegativoCampo: "estoqueNegativoCampo",
+      // Lacunas do Conta Azul: as vencidas ficam fora do número, como as do dia
+      contasPagarVencidas: null, contasReceberVencidas: null,
       // PC-1: o painel conta todas as OS que esperam o pedido (fora do número); o sino conta só as atrasadas (pedidosAtrasados)
       pedidosCliente: null,
       // PC-2: os pedidos do portal para conferir entram no número (o lido volta a contar quando chega outro)

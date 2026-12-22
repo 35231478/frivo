@@ -132,7 +132,7 @@ const andar = async (c: Coordenadas) => { expect(ouvinte, "o GPS está sendo aco
 let rastreiosCriados = 0;
 const criarRastreio = (m: MotorSync) => (rastreiosCriados++, new Rastreio(m.banco, { ler: async () => null, fetch: (async () => new Response("{}", { status: 200 })) as unknown as typeof fetch, permissao: async () => "granted", bateria: async () => null, online: () => online }));
 
-async function abrir(config: ConfigApp = LIGADO) {
+async function abrir(config: ConfigApp = LIGADO, usuario: typeof USUARIO = USUARIO) {
   const { ProvedorTecnico, useVista } = await import("@/components/tecnico/contexto");
   const { MeuDia } = await import("@/components/tecnico/meu-dia");
   const { HostChegada } = await import("@/components/tecnico/chegada-gps");
@@ -149,7 +149,7 @@ async function abrir(config: ConfigApp = LIGADO) {
     : null;
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   await act(async () => {
-    root.render(createElement(ProvedorTecnico, { usuario: USUARIO, config, motorPronto: motor, criarRastreio, children: [createElement(Avisos, { key: "avisos" }), createElement(Vistas, { key: "vistas" }), host] }));
+    root.render(createElement(ProvedorTecnico, { usuario, config, motorPronto: motor, criarRastreio, children: [createElement(Avisos, { key: "avisos" }), createElement(Vistas, { key: "vistas" }), host] }));
   });
   await esperarAte(() => !!$("[data-vista='dia']") && !!$("[data-cartao]"), "Meu dia com a OS");
   await esperar();
@@ -381,5 +381,25 @@ describe("Perfil › Localização (LGPD: o que a posição faz, dito na tela pr
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await montar({ ...LIGADO, raioChegadaM: 0 });
     expect($("[data-lgpd-chegada]")).toBeNull();
+  });
+});
+
+describe("varredura do app (22/12): quando a pergunta não aparece", () => {
+  it("com uma OS em andamento (não pausada), não pergunta pela seguinte: a folha cobria a OS e o chat no mesmo local", async () => {
+    cartoes = { aA: {}, aB: { status: "EM_ANDAMENTO", hora: "08:00" } };
+    await abrir();
+    // o GPS nem é acompanhado enquanto há uma OS em andamento
+    expect(observacoes).toBe(0);
+    expect(pergunta()).toBeNull();
+  });
+
+  it("só OS › Visualizar (o acesso não grava): nem GPS, nem pergunta, nem o \"Cheguei\" no cartão", async () => {
+    await abrir(LIGADO, { ...USUARIO, podeGravar: false });
+    expect(observacoes).toBe(0);
+    expect(pergunta()).toBeNull();
+    expect($("[data-cheguei]")).toBeNull();
+    expect($("[data-aviso='A_CAMINHO']")).toBeNull();
+    // o cartão abre a OS para consultar
+    expect($("[data-abrir-os]")).toBeTruthy();
   });
 });

@@ -130,7 +130,8 @@ export function numeroDigitado(v: string): number | null {
   let t = v.trim().replace(/^R\$\s*/i, "").replace(/\s/g, "").replace(/%$/, "");
   if (!t) return null;
   if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
-  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+  // Milhar nunca começa com zero: "0.369" é 0,369 (antes virava 369)
+  else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
   if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
   const n = Number(t);
   return Number.isFinite(n) ? n : null;

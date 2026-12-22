@@ -107,7 +107,7 @@ export function CrlvPorFoto({ onAplicar, onConferindo, compacto }: {
       <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-ink-muted" />
       <span>
         <strong>Privacidade:</strong> a foto do documento é enviada para a <strong>Anthropic</strong> (IA Claude), fora do Frivo, só para ler o texto, e
-        <strong> não é guardada</strong> no sistema. Lemos apenas os dados do <strong>veículo</strong>: nome, CPF/CNPJ e endereço do proprietário são ignorados e nunca salvos.
+        <strong> não é guardada</strong> no sistema. Só os dados do <strong>veículo</strong> são lidos: nome, CPF/CNPJ e endereço do proprietário são ignorados e nunca salvos.
       </span>
     </div>
   );

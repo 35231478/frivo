@@ -93,7 +93,7 @@ export function HistoricoView(p: HistoricoViewProps) {
                   const href = hrefDe(l);
                   return (
                     <li key={l.id} data-cartao-historico={l.id}>
-                      {href ? <Link href={href} className="block px-4 py-3 space-y-1">{corpo}</Link> : <div className="px-4 py-3 space-y-1">{corpo}</div>}
+                      {href ? <Link prefetch={false} href={href} className="block px-4 py-3 space-y-1">{corpo}</Link> : <div className="px-4 py-3 space-y-1">{corpo}</div>}
                     </li>
                   );
                 })}

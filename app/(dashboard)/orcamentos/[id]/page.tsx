@@ -48,6 +48,7 @@ import { ElaborarComIA } from "@/components/orcamento/elaborar-com-ia";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { MSG_CANCELADO } from "@/lib/ia/orcamento/rota";
 import { MSG_SO_RASCUNHO } from "@/lib/ia/orcamento/itens";
+import { NfeDaOrigem } from "@/components/fiscal/emitir-nfe";
 
 export const metadata: Metadata = { title: "Orçamento" };
 
@@ -76,7 +77,7 @@ export default async function OrcamentoDetalhePage({
         marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
         contratante: { select: { id: true, nome: true, nomeFantasia: true } },
         contratoGerado: { select: { id: true, numero: true } },
-        osGerada: { select: { id: true, numero: true } },
+        osGerada: { select: { id: true, numero: true, status: true } },
         // R5: a OS de onde o orçamento nasceu (a vistoria)
         osOrigem: { select: { id: true, numero: true, status: true } },
         ordensServico: {
@@ -117,14 +118,18 @@ export default async function OrcamentoDetalhePage({
   // Conta a receber do orçamento aprovado (o outro lado do vínculo): só para quem vê o financeiro
   const contasReceber = pode(u.permissoes, "financeiro", "visualizar", u.role) ? await contasVinculadas(empresaId, { orcamentoId: orcamento.id }) : [];
   // A OS do orçamento: a que ele gerou ou, se não gerou, a 1ª vinculada (o "Gerar OS" nunca cria outra)
-  const primeiraVinculada = [...orcamento.ordensServico].sort((a, b) => a.ordemServico.criadoEm.getTime() - b.ordemServico.criadoEm.getTime())[0]?.ordemServico;
-  const osDoOrcamento: OsDoOrcamento | null = orcamento.osGerada
-    ? { ...orcamento.osGerada, gerada: true }
+  // A cancelada não conta: com o orçamento aprovado, "Gerar OS" volta e diz qual foi cancelada
+  const primeiraVinculada = orcamento.ordensServico.filter((v) => orcamento.status !== "APROVADO" || v.ordemServico.status !== "CANCELADA").sort((a, b) => a.ordemServico.criadoEm.getTime() - b.ordemServico.criadoEm.getTime())[0]?.ordemServico;
+  const osCancelada = orcamento.status === "APROVADO" && orcamento.osGerada?.status === "CANCELADA" ? orcamento.osGerada : null;
+  const osDoOrcamento: OsDoOrcamento | null = orcamento.osGerada && !osCancelada
+    ? { id: orcamento.osGerada.id, numero: orcamento.osGerada.numero, gerada: true }
     : primeiraVinculada ? { id: primeiraVinculada.id, numero: primeiraVinculada.numero, gerada: false } : null;
   const ehProposta = orcamento.tipo === "PROPOSTA_CONTRATO";
   // Faturar: quem fatura medições; já faturado (direto ou pela OS gerada) → mostra a fatura
   // Faturar gera medição e conta: só com o módulo Financeiro ligado (desligado, o histórico de faturas continua)
   const podeFaturar = pode(u.permissoes, "financeiro", "medicoes", u.role) && (await temModulo(empresaId, "financeiro"));
+  const podeNfe = (orcamento.status === "APROVADO" || orcamento.status === "CONVERTIDA") && orcamento.produtos.length > 0
+    && pode(u.permissoes, "financeiro", "emitirNfe", u.role) && (await temModulo(empresaId, "financeiro"));
   const podeTrocarVendedor = pode(u.permissoes, "orcamentos", "trocarVendedor", u.role);
   // OR-07: Gerar contrato no orçamento comum aprovado, sem contrato, com Contratos › Criar e o módulo ligado
   const podeGerarContrato = orcamento.tipo === "COMUM" && orcamento.status === "APROVADO" && !orcamento.contratoGerado
@@ -341,7 +346,7 @@ export default async function OrcamentoDetalhePage({
         {orcamento.tipo === "COMUM" && (orcamento.status === "APROVADO" || osDoOrcamento) && (
           <div className="card-padded" data-secao-gerar-os>
             <GerarOs
-              orcamentoId={orcamento.id} codigo={orcamento.codigo} clienteId={orcamento.clienteId} os={osDoOrcamento}
+              orcamentoId={orcamento.id} codigo={orcamento.codigo} clienteId={orcamento.clienteId} os={osDoOrcamento} osCancelada={osCancelada}
               itens={totalItens} podeCriar={pode(u.permissoes, "ordens", "criar", u.role)} podeVer={podeVerOs}
             />
           </div>
@@ -364,6 +369,12 @@ export default async function OrcamentoDetalhePage({
               podeFaturar={podeFaturar} podeVer={pode(u.permissoes, "financeiro", "visualizar", u.role)}
               parcelasIniciais={orcamento.parcelas}
             />
+          </div>
+        )}
+        {/* NF-e de produto (PR3): o orçamento aprovado com produtos, para quem pode Emitir NF-e */}
+        {podeNfe && (
+          <div className="card-padded" data-secao-nfe-produto>
+            <NfeDaOrigem origem={{ tipo: "ORCAMENTO", id: orcamento.id }} />
           </div>
         )}
         {contasReceber.length > 0 && (

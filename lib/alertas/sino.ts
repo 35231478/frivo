@@ -175,6 +175,8 @@ export function escopoDoSino({ permissoes, role, restrito, somenteLeitura = fals
     cadastrosAConferir: daEmpresa && role !== "TECNICO" && p("equipamentos", "editar"),
     retornos: daEmpresa && role !== "TECNICO" && p("retornos", "gerenciar"),
     despesasDuplicadas: daEmpresa && p("financeiro", "visualizar"),
-    receitasSemNfse: daEmpresa && p("financeiro", "fiscal"),
+    // Caçada da cobrança K-4: o toque abre a fatura (ou a lista de faturas), que pede Medições; só Fiscal (o Contador)
+    // via o alerta e caía em "Sem permissão"
+    receitasSemNfse: daEmpresa && p("financeiro", "fiscal") && p("financeiro", "medicoes"),
   };
 }

@@ -112,3 +112,8 @@ export function faltasDoItau(i: {
   }
   return f;
 }
+
+/** O nome do banco do boleto na tela ("ITAU" → Itaú; vazio ou INTER → Banco Inter, como sempre) */
+export function rotuloBancoDoBoleto(boletoBanco: string | null | undefined): string {
+  return boletoBanco === "ITAU" ? "Itaú" : "Banco Inter";
+}

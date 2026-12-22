@@ -1,3 +1,4 @@
+import "@/lib/forms/zod-ptbr";
 import NextAuth, { CredentialsSignin } from "next-auth";
 import { lembrarNoLogin } from "@/lib/acesso/sessao";
 import { emModoTecnico } from "@/lib/tecnico/modo";

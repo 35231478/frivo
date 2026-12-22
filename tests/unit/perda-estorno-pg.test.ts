@@ -209,7 +209,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     expect((await eventos(c.id)).at(-1)).toEqual(["PERDA_REVERTIDA", expect.stringMatching(/^Volta a receber R\$\s?500,00 · Cliente ligou$/)]);
     expect(await reverter(c.id, { modo: "REABRIR" })).toMatchObject({ status: 409, json: { erro: "Esta conta não está marcada como perda." } });
 
-    // De novo em perda; o cliente pagou 200 dos 500: volta, recebe 200, faltam 300
+    // De novo em perda; o cliente pagou 200 dos 500 (D-13): recebe 200 e os 300 que faltam continuam como perda
     await marcar(c.id, "Sem retorno");
     // Recuperar sem data: recusado e nada muda (a transação volta)
     expect(await reverter(c.id, { modo: "RECUPERAR", valor: 200 })).toMatchObject({ status: 400, json: { erro: "Informe a data do recebimento." } });
@@ -219,10 +219,13 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     expect((await conta(c.id)).status).toBe("PERDA");
     expect((await reverter(c.id, { modo: "RECUPERAR", valor: 200, data: "2026-11-15", formaPagamento: "PIX", motivo: "Acordo" })).status).toBe(200);
     d = await conta(c.id);
-    expect([d.status, Number(d.valorRecebido), d.valorPerda]).toEqual(["A_RECEBER", 500, null]);
+    expect([d.status, Number(d.valorRecebido), Number(d.valorPerda), d.motivoPerda]).toEqual(["PERDA", 500, 300, "Sem retorno"]);
+    expect(d.perdaEm).not.toBeNull();
     expect((await recebimentos(c.id)).map((x: any) => [x.valor, x.origem, x.formaPagamento])).toEqual([[300, "MANUAL", null], [200, "RECUPERACAO", "PIX"]]);
-    // O resto também: quitada
-    await marcar(c.id, "Sumiu de novo");
+    expect((await eventos(c.id)).at(-1)).toEqual(["RECEBIMENTO_PARCIAL", expect.stringMatching(/^Recuperação de perda: recebidos R\$\s?200,00 em 15\/11\/2026 · R\$\s?300,00 continuam como perda · Acordo$/)]);
+    // Valor zero não registra nada
+    expect((await reverter(c.id, { modo: "RECUPERAR", valor: 0, data: "2026-11-15" })).status).toBe(400);
+    // O resto também (sem valor = o que falta): quitada
     expect((await reverter(c.id, { modo: "RECUPERAR", data: "2026-11-15" })).status).toBe(200);
     d = await conta(c.id);
     expect([d.status, Number(d.valorRecebido), d.dataRecebimento?.toISOString().slice(0, 10)]).toEqual(["RECEBIDO", 800, "2026-11-15"]);
@@ -302,7 +305,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     expect(f.status).toBe(201);
     const med = f.json.id;
     expect((await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_NF", nfNumero: "77" })).status).toBe(200);
-    expect((await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-14", formaPagamento: "PIX" })).status).toBe(200);
+    expect((await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-14", contaBancariaId: "cb1", formaPagamento: "PIX" })).status).toBe(200);
     const cr = await prisma.contaReceber.findFirst({ where: { medicaoId: med, status: { not: "CANCELADO" } } });
     expect([cr.status, (await prisma.medicao.findUnique({ where: { id: med } })).status]).toEqual(["RECEBIDO", "PAGO"]);
 
@@ -317,7 +320,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
 
     // Em perda: a fatura não fica paga (pagamento recusado), não se cancela, e as retenções não mudam
     expect((await marcar(cr.id, "Cliente fechou")).status).toBe(200);
-    const pg = await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15" });
+    const pg = await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15", contaBancariaId: "cb1" });
     expect(pg.status).toBe(409);
     expect(pg.json.erro).toBe(`${cr.numero} está em perda: registre o que o cliente pagou em “Reverter perda”, no Contas a Receber.`);
     expect((await prisma.medicao.findUnique({ where: { id: med } })).status).toBe("NF_EMITIDA");
@@ -374,7 +377,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     const antes = await foto();
     expect(antes.resumo).toEqual([1300, 500, 300]);
     expect(antes.dash).toEqual([500, 1300, 300, 1800]);
-    expect([antes.cards.VENCIDO, antes.cards.RECEBIDO, antes.cards.PERDA, antes.cards.TOTAL]).toEqual([{ v: 300, q: 1 }, { v: 300, q: 1 }, { v: 0, q: 0 }, { v: 1800, q: 3 }]);
+    expect([antes.cards.VENCIDO, antes.cards.RECEBIDO, antes.cards.PERDA, antes.cards.TOTAL]).toEqual([{ v: 300, q: 1 }, { v: 500, q: 2 }, { v: 0, q: 0 }, { v: 1800, q: 3 }]);
 
     // Perda dos 300 que faltam da m2: sai do a receber/vencido; recebido e faturado iguais; card Perdas 300; Total igual
     expect((await marcar("m2", "Fechou as portas")).status).toBe(200);
@@ -382,7 +385,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     expect(perda.resumo).toEqual([1000, 500, 0]);
     expect(perda.dash).toEqual([500, 1000, 0, 1800]);
     expect(perda.resumo[0] + perda.resumo[1] + 300).toBe(antes.resumo[0] + antes.resumo[1]);
-    expect([perda.cards.VENCIDO, perda.cards.RECEBIDO, perda.cards.PERDA, perda.cards.TOTAL]).toEqual([{ v: 0, q: 0 }, { v: 300, q: 1 }, { v: 300, q: 1 }, antes.cards.TOTAL]);
+    expect([perda.cards.VENCIDO, perda.cards.RECEBIDO, perda.cards.PERDA, perda.cards.TOTAL]).toEqual([{ v: 0, q: 0 }, { v: 500, q: 2 }, { v: 300, q: 1 }, antes.cards.TOTAL]);
     // Filtro do status "Perda" na lista
     const soPerda: any = await PaginaCR({ searchParams: Promise.resolve({ status: "PERDA", periodo: "todos" }) });
     expect(soPerda.props.contas.map((x: any) => [x.id, x.valorPerda, x.valorRecebido])).toEqual([["m2", 300, 200]]);

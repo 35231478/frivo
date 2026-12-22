@@ -192,7 +192,9 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
       />
 
       {valor.tecnicoIds.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" data-tecnicos-escolhidos>
+        <ul className="flex flex-wrap gap-1.5 max-lg:gap-y-3" data-tecnicos-escolhidos>
+          {/* Celular: o X e o Tornar responsável com 44 px de toque (a margem negativa segura a altura do chip) e mais
+              folga entre as linhas; no computador, igual */}
           {valor.tecnicoIds.map((id) => {
             const t = porId.get(id); const resp = valor.responsavelId === id; const apto = temCompetencia(id);
             return (
@@ -206,11 +208,11 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
                   ? valor.tecnicoIds.length > 1 && <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-atencao/15 text-atencao-texto" data-selo-responsavel>Responsável</span>
                   : (
                     <button type="button" onClick={() => onChange({ ...valor, responsavelId: id })} aria-label={`Tornar ${t?.nome} responsável`} data-tornar-responsavel
-                      className="text-[11px] font-medium px-1.5 py-0.5 rounded text-ink-muted hover:text-ink hover:bg-surface-alt">
+                      className="text-[11px] font-medium px-1.5 py-0.5 rounded text-ink-muted hover:text-ink hover:bg-surface-alt max-lg:min-h-11 max-lg:-my-2 max-lg:inline-flex max-lg:items-center">
                       Tornar responsável
                     </button>
                   )}
-                <button type="button" onClick={() => remover(id)} title="Remover" aria-label={`Remover ${t?.nome}`} className="p-0.5 rounded text-ink-subtle hover:text-atrasado"><X className="w-3.5 h-3.5" /></button>
+                <button type="button" onClick={() => remover(id)} title="Remover" aria-label={`Remover ${t?.nome}`} className="p-0.5 rounded text-ink-subtle hover:text-atrasado max-lg:min-w-11 max-lg:min-h-11 max-lg:-my-2 max-lg:-mr-1 max-lg:inline-flex max-lg:items-center max-lg:justify-center"><X className="w-3.5 h-3.5" /></button>
               </li>
             );
           })}

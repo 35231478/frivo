@@ -1,19 +1,23 @@
+import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { protegerFormula } from "@/lib/exportacao/formula";
+import { documentoCsv } from "@/lib/exportacao/arquivos";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import {
-  formatarData, nomeMes, LABELS_PRIORIDADE, LABELS_SEGMENTO, LABELS_STATUS_MEDICAO, LABELS_STATUS_ORCAMENTO, LABELS_STATUS_OS, LABELS_TIPO_MEDICAO,
+  formatarData, nomeMes, LABELS_PERIODICIDADE, LABELS_PRIORIDADE, LABELS_SEGMENTO, LABELS_STATUS_CONTRATO, LABELS_STATUS_MEDICAO, LABELS_STATUS_ORCAMENTO,
+  LABELS_STATUS_OS, LABELS_TIPO_CONTRATO, LABELS_TIPO_MEDICAO, LABELS_TIPO_ORCAMENTO,
 } from "@/lib/utils";
 import { lerFiltros } from "@/lib/equipamento-listagem";
 import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { whereListaEquipamentos } from "@/lib/equipamento/situacao-atual";
-import { lerFiltrosVeiculos, montarWhereVeiculos } from "@/lib/veiculo-listagem";
-import { LABELS_FUNCAO, lerFiltrosColaboradores, montarWhereColaboradores } from "@/lib/colaborador-listagem";
+import { LABELS_STATUS_VEICULO, TIPOS_VEICULO, lerFiltrosVeiculos, montarWhereVeiculos } from "@/lib/veiculo-listagem";
+import { LABELS_FUNCAO, LABELS_STATUS_COLABORADOR, lerFiltrosColaboradores, montarWhereColaboradores } from "@/lib/colaborador-listagem";
 import { whereClientes, whereContratos, whereMedicoes, whereOrcamentos } from "@/lib/listas/filtros";
 import { lerPeriodo } from "@/lib/periodo";
 import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
 import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
+import { ocultaDadosPessoais } from "@/lib/permissoes";
 import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
@@ -22,6 +26,7 @@ import { MAX_SELECAO, type AcaoItem, type Entidade } from "@/lib/acoes-massa/aco
 import { idsCadastro, linhasCadastro, rotulosCadastro } from "@/lib/cadastros/servidor";
 import { aplicarFiscalServico } from "@/lib/acoes-massa/fiscal-servicos";
 import { definirCategoriaProduto } from "@/lib/acoes-massa/categoria-produtos";
+import { emitirNfseDaFatura } from "@/lib/nfse/emitir-lote-server";
 import type { EntidadeCadastro } from "@/lib/cadastros/registro";
 import {
   cancelarOrcamento, cancelarOs, definirAtivoCadastro, definirAtivoCliente, definirAtivoEquipamento, gerarQrEquipamento, inativarColaborador,
@@ -59,7 +64,7 @@ export const EXECUTORES: Record<Entidade, Partial<Record<AcaoItem, (id: string, 
   "categorias-produto": cadastro("categorias-produto"),
   "kits-material": cadastro("kits-material"),
   qrcodes: { inativar: inativarQrcode, reativar: reativarQrcode, cancelar: cancelarQrcode },
-  faturas: {},
+  faturas: { "emitir-nfse": emitirNfseDaFatura },
 };
 
 /** Cadastros padronizados: a mesma regra única de ativar/inativar da rota /api/cadastros. */
@@ -139,7 +144,7 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
     }
     case "clientes": {
       // O status financeiro também vai no where (lib/listas/filtros), como na página
-      const { where } = whereClientes(empresaId, sp);
+      const { where } = whereClientes(empresaId, sp, sp.busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, sp.busca) : []);
       return pegar(prisma.cliente.findMany({ where, select: { id: true }, orderBy: { nome: "asc" }, take }), prisma.cliente.count({ where }));
     }
     case "orcamentos": {
@@ -155,11 +160,11 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       return pegar(prisma.contrato.findMany({ where, select: { id: true }, take }), prisma.contrato.count({ where }));
     }
     case "veiculos": {
-      const where = montarWhereVeiculos(empresaId, lerFiltrosVeiculos(sp));
+      const where = montarWhereVeiculos(empresaId, lerFiltrosVeiculos(sp), {}, undefined, sp.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, sp.q) : []);
       return pegar(prisma.veiculo.findMany({ where, select: { id: true }, take }), prisma.veiculo.count({ where }));
     }
     case "colaboradores": {
-      const where = montarWhereColaboradores(empresaId, lerFiltrosColaboradores(sp));
+      const where = montarWhereColaboradores(empresaId, { ...lerFiltrosColaboradores(sp), semDadosPessoais: ocultaDadosPessoais(quem?.permissoes, quem?.role ?? undefined) }, {}, [], sp.q ? await BUSCA_SEM_ACENTO.colaboradores(empresaId, sp.q) : []);
       return pegar(prisma.tecnico.findMany({ where, select: { id: true }, take }), prisma.tecnico.count({ where }));
     }
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":
@@ -213,7 +218,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
         select: { nome: true, nomeFantasia: true, cpfCnpj: true, email: true, telefone: true, celular: true, contato: true, segmento: true, cidade: true, estado: true, ativo: true, criadoEm: true },
       });
       return [["Nome / Razão social", "Nome fantasia", "CPF/CNPJ", "E-mail", "Telefone", "Celular", "Contato", "Segmento", "Cidade", "UF", "Situação", "Cadastrado em"],
-        ...rs.map((r) => [r.nome, r.nomeFantasia ?? "", r.cpfCnpj, r.email ?? "", r.telefone ?? "", r.celular ?? "", r.contato ?? "", r.segmento ? LABELS_SEGMENTO[r.segmento] ?? r.segmento : "",
+        ...rs.map((r) => [r.nome, r.nomeFantasia ?? "", documentoCsv(r.cpfCnpj), r.email ?? "", r.telefone ?? "", r.celular ?? "", r.contato ?? "", r.segmento ? LABELS_SEGMENTO[r.segmento] ?? r.segmento : "",
           r.cidade ?? "", r.estado ?? "", r.ativo ? "Ativo" : "Inativo", d(r.criadoEm)])];
     }
     case "orcamentos": {
@@ -222,7 +227,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
         select: { codigo: true, nome: true, tipo: true, status: true, totalGeral: true, validadeEm: true, criadoEm: true, enviadoEm: true, assinadoEm: true, cliente: { select: { nome: true } } },
       });
       return [["Código", "Nome", "Cliente", "Tipo", "Status", "Total (R$)", "Criado em", "Enviado em", "Validade", "Aprovado em"],
-        ...rs.map((r) => [r.codigo, r.nome, r.cliente.nome, r.tipo, LABELS_STATUS_ORCAMENTO[r.status] ?? r.status, n(r.totalGeral), d(r.criadoEm), d(r.enviadoEm), d(r.validadeEm), d(r.assinadoEm)])];
+        ...rs.map((r) => [r.codigo, r.nome, r.cliente.nome, LABELS_TIPO_ORCAMENTO[r.tipo] ?? r.tipo, LABELS_STATUS_ORCAMENTO[r.status] ?? r.status, n(r.totalGeral), d(r.criadoEm), d(r.enviadoEm), d(r.validadeEm), d(r.assinadoEm)])];
     }
     case "contratos": {
       const rs = await prisma.contrato.findMany({
@@ -230,7 +235,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
         select: { numero: true, tipo: true, status: true, periodicidade: true, valorMensal: true, dataInicio: true, dataFim: true, cliente: { select: { nome: true } } },
       });
       return [["Número", "Cliente", "Tipo", "Status", "Periodicidade", "Valor mensal (R$)", "Início", "Fim"],
-        ...rs.map((r) => [r.numero, r.cliente.nome, r.tipo, r.status, r.periodicidade, n(r.valorMensal), d(r.dataInicio), d(r.dataFim)])];
+        ...rs.map((r) => [r.numero, r.cliente.nome, LABELS_TIPO_CONTRATO[r.tipo] ?? r.tipo, LABELS_STATUS_CONTRATO[r.status] ?? r.status, LABELS_PERIODICIDADE[r.periodicidade] ?? r.periodicidade, n(r.valorMensal), d(r.dataInicio), d(r.dataFim)])];
     }
     case "veiculos": {
       const rs = await prisma.veiculo.findMany({
@@ -239,7 +244,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
           responsavel: { select: { nome: true } }, equipe: { select: { nome: true } } },
       });
       return [["Placa", "Marca", "Modelo", "Ano", "Tipo", "Status", "Km atual", "Próxima revisão", "Seguro vence", "Responsável", "Equipe"],
-        ...rs.map((r) => [r.placa, r.marca ?? "", r.modelo, r.ano ?? "", r.tipo, r.status, r.quilometragemAtual != null ? String(r.quilometragemAtual) : "", d(r.proximaRevisaoData), d(r.seguroVencimento),
+        ...rs.map((r) => [r.placa, r.marca ?? "", r.modelo, r.ano ?? "", TIPOS_VEICULO[r.tipo] ?? r.tipo, LABELS_STATUS_VEICULO[r.status] ?? r.status, r.quilometragemAtual != null ? String(r.quilometragemAtual) : "", d(r.proximaRevisaoData), d(r.seguroVencimento),
           r.responsavel?.nome ?? "", r.equipe?.nome ?? ""])];
     }
     case "colaboradores": {
@@ -251,7 +256,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
       });
       return [["Nome", "Função", "Cargo", "Telefone", "E-mail", "Equipes", "Especialidades", "Admissão", "Situação"],
         ...rs.map((r) => [r.nome, LABELS_FUNCAO[r.tipo] ?? r.tipo, r.cargo?.nome ?? "", r.telefone, r.email ?? "", r.equipesMembro.map((e) => e.nome).join(", "),
-          r.especialidades.join(", "), d(r.dataAdmissao), r.ativo ? r.statusColaborador : "INATIVO"])];
+          r.especialidades.join(", "), d(r.dataAdmissao), LABELS_STATUS_COLABORADOR[r.ativo ? r.statusColaborador : "INATIVO"]])];
     }
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":
     case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "kits-material":
@@ -277,7 +282,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
       return [["Número", "Cliente", "CPF/CNPJ", "Tipo", "Referência", "Situação", "Valor (R$)", "Retenções (R$)", "A receber (R$)", "Criada em"],
         ...rs.map((r) => {
           const semAprovacao = faturaSemAprovacao({ ...r, tipoFaturamento: r.cliente.tipoFaturamento });
-          return [numeroFatura(r.numero), r.cliente.nomeFantasia ?? r.cliente.nome, r.cliente.cpfCnpj, r.avulsa ? "Fatura avulsa" : LABELS_TIPO_MEDICAO[r.tipo] ?? r.tipo,
+          return [numeroFatura(r.numero), r.cliente.nomeFantasia ?? r.cliente.nome, documentoCsv(r.cliente.cpfCnpj), r.avulsa ? "Fatura avulsa" : LABELS_TIPO_MEDICAO[r.tipo] ?? r.tipo,
             r.mes ? `${nomeMes(r.mes)}/${r.ano}` : "", rotuloStatusMedicao({ ...r, semAprovacao }, LABELS_STATUS_MEDICAO),
             n(r.valorLiquido), n(r.valorRetencoes), n(Math.round((Number(r.valorLiquido) - Number(r.valorRetencoes)) * 100) / 100), d(r.criadoEm)];
         })];

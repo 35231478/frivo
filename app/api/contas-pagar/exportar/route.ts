@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { pode } from "@/lib/permissoes";
+import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
-import { consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta } from "@/lib/financeiro/lista-pagar-server";
+import { consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta, resumoDaFolha } from "@/lib/financeiro/lista-pagar-server";
 import { ROTULO_ORIGEM_PAGAR, origemPagarDaConta } from "@/lib/financeiro/lista-pagar";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
@@ -13,6 +12,9 @@ import { rotuloCategorias } from "@/lib/financeiro/rateio";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { formatarData, formatarDataHora, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
+import { conjuntoCsv, dinheiro, documentoCsv } from "@/lib/exportacao/arquivos";
 
 /** Teto do CSV: o mesmo de Contas a receber. */
 const MAX_LINHAS = 20000;
@@ -33,16 +35,16 @@ const COLUNAS_CSV_PAGAR = [
  * GET /api/contas-pagar/exportar?mes=|de=&ate=|periodo=todos&fornecedor=&card=&…&ordem=&dir=
  */
 export async function GET(req: NextRequest) {
-  const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  if (!pode(session.user!.permissoes, "financeiro", "visualizar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  // A mesma guarda da lista (GET /api/contas-pagar): a permissão do usuário E o módulo Financeiro ligado na empresa
+  const guard = await exigirPermissao("financeiro", "visualizar");
+  if (guard.erro) return guard.resposta;
+  const session = guard.session;
   const empresaId = session.user!.empresaId;
 
   const sp = paramsDe(new URL(req.url).searchParams) as Record<string, string | undefined>;
   const agora = new Date();
   // O mesmo filtro (período pelo vencimento, card, busca, Conta, Mais filtros) e a mesma ordem da tela
-  const f = await filtroListaPagar(empresaId, sp, agora);
+  const f = await filtroListaPagar(empresaId, sp, agora, semFolhaPara(session.user!));
   const consulta = await consultaNaOrdemPagar(f, { skip: 0, take: MAX_LINHAS }, agora);
 
   const [doBanco, categorias] = await Promise.all([
@@ -75,7 +77,7 @@ export async function GET(req: NextRequest) {
   const deVeiculo = new Set(docsVeiculo.map((d) => d.contaPagarId));
 
   const linhas: string[][] = [[...COLUNAS_CSV_PAGAR]];
-  const reais = (v: unknown) => String(Number(v ?? 0)).replace(".", ",");
+  const reais = (v: unknown) => dinheiro(v ?? 0);
   const data = (d: Date | null) => (d ? formatarData(d) : "");
   const pct = (v: unknown) => `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
   for (const c of contas) {
@@ -93,7 +95,7 @@ export async function GET(req: NextRequest) {
     linhas.push([
       c.numero,
       fo.nome,
-      fo.documento ?? "",
+      documentoCsv(fo.documento),
       c.descricao,
       temRateio ? rotuloCategorias(c.rateios.length) : categoriaDaConta({ categoriaId: c.categoriaId, categoria: null }, categorias)?.nome ?? "",
       centros,
@@ -101,7 +103,7 @@ export async function GET(req: NextRequest) {
       reais(c.valorTotal),
       situacaoPagar(c.status, c.dataVencimento, c.agendadoEm).label,
       reais(c.valorPago),
-      c.status === "CANCELADO" ? "0" : reais(c.saldoRestante),
+      c.status === "CANCELADO" ? dinheiro(0) : reais(c.saldoRestante),
       // P8: as colunas que a lista ganhou (P1 a P7)
       data(c.previsaoPagamento),
       data(c.dataPagamento),
@@ -110,7 +112,7 @@ export async function GET(req: NextRequest) {
       data(c.dataCompetencia),
       c.codigoReferencia ?? "",
       // A parcela ("2/3") ou a ocorrência da repetição ("5/12")
-      numeroNoConjunto({ parcelaNumero: c.parcelaNumero, parcelaTotal: c.parcelaTotal, recorrenciaNumero: rep?.numero ?? null, recorrenciaTotal: rep?.total ?? null }) ?? "",
+      conjuntoCsv(numeroNoConjunto({ parcelaNumero: c.parcelaNumero, parcelaTotal: c.parcelaTotal, recorrenciaNumero: rep?.numero ?? null, recorrenciaTotal: rep?.total ?? null })),
       // Rateio: cada categoria com o valor e o percentual ("Peças: 600,00 (60%); Frete: 400,00 (40%)")
       temRateio ? c.rateios.map((r) => `${r.categoria.nome}: ${reais(r.valor)} (${pct(r.percentual)})`).join("; ") : "",
       ROTULO_ORIGEM_PAGAR[origem],
@@ -120,6 +122,10 @@ export async function GET(req: NextRequest) {
       c.agendadoEm && c.status !== "PAGO_TOTAL" && c.status !== "CANCELADO" ? formatarDataHora(c.agendadoEm) : "",
     ]);
   }
+  // Sem a permissão Folha: a folha do filtro numa linha só, para a soma da planilha bater com a da tela
+  const folha = await resumoDaFolha(f);
+  if (folha) linhas.push(COLUNAS_CSV_PAGAR.map((c) => (
+    c === "Descrição" ? ROTULO_FOLHA : c === "Valor" ? reais(folha.total) : c === "Pago" ? reais(folha.pago) : c === "Em aberto" ? reais(folha.aberto) : "")));
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula; números não) — lib/exportacao/formula
   const csv = linhas.map((l) => l.map((x) => `"${String(protegerFormula(x)).replace(/"/g, '""')}"`).join(";")).join("\n");
   return new NextResponse("﻿" + csv, {

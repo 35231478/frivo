@@ -1,7 +1,7 @@
 "use client";
 
 import { AvisoOutroAparelho, FaixasSaiuDoDia } from "@/components/tecnico/saiu-do-dia";
-import { CABECALHO_ANTES, idsParaConferir, type SaidaDoDia } from "@/lib/tecnico/saiu-do-dia";
+import { baixarMeuDia, type SaidaDoDia } from "@/lib/tecnico/saiu-do-dia";
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
@@ -79,7 +79,7 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
   const { config } = useTecnico();
   const agora = useAgora();
   const { status, estado, entra } = situacaoDoCartao(c, fila, { guardado, listaEm, agora });
-  const { chegar, aCaminho: aCaminhoAgora, tocando, futuro } = useAcoesDeChegada(c, depoisDeChegar);
+  const { chegar, aCaminho: aCaminhoAgora, tocando, futuro, podeRegistrar } = useAcoesDeChegada(c, depoisDeChegar);
   const pausa = status === "EM_ANDAMENTO" ? pausaDoCartao(c.atividadeId, c.pausa, fila) : null;
   const est = estadoDaLinha({ estado, status, pausada: !!pausa, prazo: c.prazo, agora });
   const prazo = prazoParaOTecnico({ statusAtividade: status, prazo: c.prazo }, new Date(agora));
@@ -128,7 +128,7 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
 
       {/* A próxima OS de hoje, antes de chegar: o "Cheguei" (principal) e o "A caminho" (opcional, some depois do toque).
           N4 (decisão do Edione): na Agenda, a próxima de um DIA FUTURO fica sem os dois (o dia já está no rótulo do grupo) */}
-      {proxima && !entra && !futuro && (
+      {proxima && !entra && !futuro && podeRegistrar && (
         <div className="pl-[6.25rem] pr-4 pb-3 -mt-1 space-y-1" data-acoes-cartao>
           {c.aguardandoPedido && (
             <p className="text-xs font-semibold text-ink" data-cartao-aguardando-pedido>
@@ -340,10 +340,8 @@ export function MeuDia() {
     setAtualizando(true);
     // D9: os ids que o aparelho tinha hoje vão junto (o servidor diz quais saíram do dia e por quê) — calculados da lista
     // que o motor já lê do aparelho, sem esperar outra leitura antes de pedir
-    const x = await motor.baixarLista<RespostaMeuDia>("meuDia", "/api/tecnico/meu-dia", (guardada) => {
-      const antes = idsParaConferir(guardada, chaveDiaBR(new Date()));
-      return antes.length ? { [CABECALHO_ANTES]: antes.join(",") } : undefined;
-    });
+    // (todo pedido da lista do dia leva o cabeçalho: o Meu dia pode pegar carona no do porteiro — lib/tecnico/saiu-do-dia)
+    const x = await baixarMeuDia<RespostaMeuDia>(motor, () => chaveDiaBR(new Date()));
     setR(x);
     setAtualizando(false);
     // Chegada pelo GPS: a lista nova está guardada no aparelho (a pergunta "Chegou a…?" relê na hora)

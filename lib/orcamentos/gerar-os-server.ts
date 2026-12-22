@@ -9,20 +9,46 @@ import { prisma } from "@/lib/prisma";
 import { criarPrimeiraAtividade, proximoNumeroOs, type ExecucaoPreparada } from "@/lib/os/abertura";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { descricaoDaOs, itensParaOs, motivoNaoGerarOs } from "@/lib/orcamentos/gerar-os";
+import { ACAO_OS_SUBSTITUIDA } from "@/lib/os/substituida";
+import { acertarVendaDoOrcamento } from "@/lib/estoque/venda-server";
+import { materialDoProdutoAvulso } from "@/lib/os/materiais-server";
+import { osJaFaturada } from "@/lib/faturamento-os";
+import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { previstoDoOrcamento } from "@/lib/os/previsto-executado";
 
 export interface OsResumo { id: string; numero: string }
 
-/** A OS do orçamento: a que ele gerou ou, se não gerou, a primeira já vinculada a ele. */
+/**
+ * A OS do orçamento: a que ele gerou ou, se não gerou, a primeira já vinculada a ele. A cancelada não conta: o
+ * orçamento aprovado cuja OS foi cancelada pode gerar outra.
+ */
 export async function osDoOrcamento(empresaId: string, orcamentoId: string): Promise<(OsResumo & { gerada: boolean }) | null> {
-  const gerada = await prisma.ordemServico.findFirst({ where: { empresaId, orcamentoOrigemId: orcamentoId }, select: { id: true, numero: true } });
+  const viva = { empresaId, status: { not: "CANCELADA" as const } };
+  const gerada = await prisma.ordemServico.findFirst({ where: { ...viva, orcamentoOrigemId: orcamentoId }, select: { id: true, numero: true } });
   if (gerada) return { ...gerada, gerada: true };
   const vinculo = await prisma.orcamentoOs.findFirst({
-    where: { orcamentoId, ordemServico: { empresaId } },
+    where: { orcamentoId, ordemServico: viva },
     orderBy: { ordemServico: { criadoEm: "asc" } },
     select: { ordemServico: { select: { id: true, numero: true } } },
   });
   return vinculo ? { ...vinculo.ordemServico, gerada: false } : null;
+}
+
+class ErroGerarOs extends Error {}
+
+/**
+ * A OS cancelada que o orçamento tinha gerado dá lugar à nova: solta o vínculo (um orçamento gera uma OS por vez) e
+ * registra no histórico dela qual a substituiu. Ainda numa fatura viva, recusa: a nova cobraria o serviço outra vez.
+ */
+async function soltarOsCancelada(tx: Prisma.TransactionClient, p: { empresaId: string; usuarioId: string; orcamentoId: string; codigo: string; nova: string }) {
+  const antiga = await tx.ordemServico.findFirst({ where: { empresaId: p.empresaId, orcamentoOrigemId: p.orcamentoId, status: "CANCELADA" }, select: { id: true, numero: true } });
+  if (!antiga) return;
+  const fatura = await osJaFaturada(antiga.id, tx);
+  const doOrcamento = fatura && (await tx.medicaoItem.count({ where: { medicaoId: fatura.id, orcamentoId: p.orcamentoId } }));
+  if (fatura && !doOrcamento) throw new ErroGerarOs(`A OS ${antiga.numero}, cancelada, ainda está na ${rotuloMedicao(fatura).replace(/^F/, "f")}. Cancele a fatura antes de gerar outra OS.`);
+  await tx.ordemServico.update({ where: { id: antiga.id }, data: { orcamentoOrigemId: null } });
+  await tx.orcamentoOs.deleteMany({ where: { orcamentoId: p.orcamentoId, ordemServicoId: antiga.id } });
+  await tx.osHistorico.create({ data: { ordemServicoId: antiga.id, usuarioId: p.usuarioId, acao: ACAO_OS_SUBSTITUIDA, detalhes: `O orçamento ${p.codigo} gerou a OS ${p.nova} no lugar desta.` } });
 }
 
 export type ResultadoGerarOs =
@@ -64,6 +90,7 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
       const os = await prisma.$transaction(async (tx) => {
         // Número pelo contador da empresa, sob trava, na mesma transação (nunca duplica)
         const numero = await proximoNumeroOs(tx, empresaId);
+        await soltarOsCancelada(tx, { empresaId, usuarioId, orcamentoId: orc.id, codigo: orc.codigo, nova: numero });
         const criada = await tx.ordemServico.create({
           data: {
             empresaId, numero, clienteId: orc.clienteId, unidadeId: orc.unidadeId, orcamentoOrigemId: orc.id,
@@ -89,12 +116,16 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
             const criadoM = await tx.osMaterial.create({ data: { ...dm, comportamento: dm.comportamento as "VENDA_A_PARTE" | "INCLUSO_NO_SERVICO", origem: dm.origem as "SOLTO" | "KIT" | "AVULSO", ordemServicoId: criada.id, osItemId: item.id } });
             if (origemId) materialIdNaOs.set(origemId, criadoM.id);
           }
+          // QA-38: o produto avulso entra na separação da OS
+          if (dados.tipo === "PRODUTO") await materialDoProdutoAvulso(tx, item.id);
         }
         await tx.orcamentoOs.create({ data: { orcamentoId: orc.id, ordemServicoId: criada.id } });
         await tx.osHistorico.create({
           data: { ordemServicoId: criada.id, usuarioId, acao: "OS criada", detalhes: `Ordem de serviço ${numero} gerada a partir do orçamento ${orc.codigo}.` },
         });
         await registrarEvento({ empresaId, orcamentoId: orc.id, tipo: "OS_GERADA", detalhe: numero, usuarioId }, tx);
+        // Já faturado sem OS: o que a venda tinha baixado volta, e daqui em diante sai pelo consumo da OS
+        await acertarVendaDoOrcamento(tx, { empresaId, usuarioId }, orc.id);
         return criada;
       });
       return { tipo: "criada", os };
@@ -104,6 +135,7 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
         const ja = await osDoOrcamento(empresaId, orc.id);
         if (ja) return { tipo: "existente", os: { id: ja.id, numero: ja.numero } };
       }
+      if (e instanceof ErroGerarOs) return { tipo: "bloqueado", erro: e.message };
       throw e;
   }
 }

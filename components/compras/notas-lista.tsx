@@ -73,7 +73,7 @@ export function NotasLista({ notas, periodo, doFinanceiro, vazio, paginacao }: {
                 {notas.map((n) => (
                   <li key={n.id} data-nota={n.id} className="px-4 py-3 flex items-start gap-2">
                     <div className="min-w-0 flex-1">
-                      <Link href={hrefNota(n.id)} className="font-semibold text-ink hover:text-primary-600">NF {n.numero}/{n.serie}</Link>
+                      <Link prefetch={false} href={hrefNota(n.id)} className="font-semibold text-ink hover:text-primary-600">NF {n.numero}/{n.serie}</Link>
                       <p className="text-xs text-ink-muted truncate">{n.fornecedor}</p>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                         <span className="font-semibold tabular-nums">{formatarMoeda(n.valorTotal)}</span>
@@ -95,7 +95,7 @@ export function NotasLista({ notas, periodo, doFinanceiro, vazio, paginacao }: {
               aoAbrir: () => setAberta(n.id),
               titulos: { fornecedor: n.fornecedor, chave: n.chave, lancadoPor: n.lancadoPor ?? undefined },
               celulas: {
-                nf: <Link href={hrefNota(n.id)} className={cn(PLANILHA.codigo, "font-semibold text-ink hover:text-primary-600")}>{n.numero}/{n.serie}</Link>,
+                nf: <Link prefetch={false} href={hrefNota(n.id)} className={cn(PLANILHA.codigo, "font-semibold text-ink hover:text-primary-600")}>{n.numero}/{n.serie}</Link>,
                 serie: <span className="tabular-nums text-ink-muted">{n.serie}</span>,
                 chave: (
                   <span className="flex items-center min-w-0">
@@ -115,7 +115,7 @@ export function NotasLista({ notas, periodo, doFinanceiro, vazio, paginacao }: {
                 ipi: reais(n.valores?.ipi),
                 itens: <span className="tabular-nums text-ink-muted">{n.itens}</span>,
                 pedido: n.pedido
-                  ? <Link href={`/compras/pedidos/${n.pedido.id}`} className={cn(PLANILHA.codigo, "text-primary-700 hover:underline")}>{n.pedido.numero}</Link>
+                  ? <Link prefetch={false} href={`/compras/pedidos/${n.pedido.id}`} className={cn(PLANILHA.codigo, "text-primary-700 hover:underline")}>{n.pedido.numero}</Link>
                   : <span className={PLANILHA.apagado}>—</span>,
                 lancadoPor: <span className="text-ink-muted">{n.lancadoPor ?? "—"}</span>,
                 situacao: <span className={cn("text-[10px] font-semibold px-2.5 py-1 rounded-full", COR_STATUS_NOTA[n.status])}>{LABEL_STATUS_NOTA[n.status]}</span>,

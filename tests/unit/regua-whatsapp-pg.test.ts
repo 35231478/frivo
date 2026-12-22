@@ -219,7 +219,7 @@ describe.skipIf(!URL_PG)("Cobrança C3: régua de cobrança por WhatsApp (Postgr
     expect(r.whatsapp.falhas).toBe(1);
     expect(await lembretes("crN")).toEqual(["3 ERRO"]);
     expect((await eventos("crN")).filter((e: any) => e.detalhe.includes("WhatsApp"))).toHaveLength(0);
-    expect((await prisma.cobrancaLembrete.findUnique({ where: { chave: "cr:crN:WHATSAPP:3" } })).erro).toMatch(/O modelo não foi aceito pela Meta/);
+    expect((await prisma.cobrancaLembrete.findFirst({ where: { contaReceberId: "crN", canal: "WHATSAPP", etapa: 3 } })).erro).toMatch(/O modelo não foi aceito pela Meta/);
     meta.falhar = false;
     await srv.processarReguaCobranca({ agora: new Date(Date.now() + DIA_MS) });
     expect(await lembretes("crN")).toEqual(["3 ENVIADO"]);
