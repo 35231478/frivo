@@ -103,3 +103,34 @@ O formulário configurável vira o modelo único; o resto é copiado para ele.
 
 - **App do técnico**: uma função resolve os formulários da atividade pelos vínculos e congela a versão quando a atividade começa. O pacote offline leva perguntas e condições; o app desenha cada pergunta pelo tipo e avalia as condições no aparelho. Concluir e impedir exigem as obrigatórias de cada caso.
 - **Relatório único (1 OS = 1 relatório)**: combinado com a sessão do relatório. Entregamos `formulariosLidosDaOs(osId, empresaId): Promise<FormularioLido[]>` em `lib/formularios/relatorio.ts`, no formato de `lib/relatorio-os/formulario-lido.ts`: campos na ordem, só os respondidos, formulários Internos e cards Privados fora na carga (mesmo critério de `lib/relatorio-os/privados.ts`), toda query filtrando por `empresaId`, `ref = fr:<id da resposta>`. A troca em `lib/relatorio-os/dados.ts`, `foto-link.ts`, `foto-servir.ts`, `lib/relatorio-server.ts` e no PDF é da sessão do relatório; não mexemos nesses arquivos.
+
+## Prova da leitura depois da cópia (22/12)
+
+A cópia foi aplicada em produção às 18h41, com o OK do Edione.
+
+**Produção, só leitura** (`docs/formularios/prova-leitura.sql`): para cada item e cada resposta das tabelas de hoje, a consulta reconstrói o que o leitor do modelo novo devolve, campo a campo, e compara.
+
+| Parte | Clima Total | Termofrio | Faltando / diferente / sobrando |
+|---|---|---|---|
+| Checklist de equipamento: itens | 195 | 402 | 0 / 0 / 0 |
+| Checklist de equipamento: respostas | 0 | 223 | 0 / 0 / 0 |
+| Veículo: itens do modelo | 15 | 15 | 0 / 0 / 0 |
+| Veículo: respostas copiadas | 0 | 15 | 0 / 0 / 0 |
+
+Não há vínculo nem resposta de formulário configurável nas tabelas de hoje. A consulta foi testada antes no banco local, com uma resposta, um item e um vínculo alterados de propósito: acusou os três.
+
+**Local, telas antes e depois da cópia**, com dados variados:
+- **Dados:** OK; Atenção com observação e áudio; medição fora da faixa; item inativo respondido; item renomeado; OS concluída; formulário com foto; dois checklists de veículo, um inativado, com foto e alerta.
+- **Comparado:** execução, app do técnico, conteúdo do relatório, lista e detalhe do checklist de veículo e configuração do checklist.
+- **Resultado:** tudo igual; muda só o horário da resposta (`geradoEm`).
+- **PDF do relatório:** mesmo texto e as duas páginas iguais pixel a pixel.
+
+**Editar o checklist depois:**
+- **OS aberta:** a edição aparece na hora (texto novo, item novo, item tirado).
+- **OS concluída:** antes desta correção, a execução e o app mostravam a lista atual do checklist. Agora mostram a lista da conclusão (`itensNaConclusao`):
+  - o item respondido fica, com o texto da resposta, mesmo que tenha saído do checklist;
+  - o item criado depois não entra.
+- **Fica para depois:**
+  - **Ordem do item já tirado do checklist:** a tela renumera os ativos ao salvar, e o item tirado mantém a ordem antiga. A ordem só fica congelada guardando a lista na conclusão, o que vai junto com congelar o formulário no início da atividade.
+  - **Relatório da OS:** tem a mesma questão de ordem. Fica para depois do #1352, que mexe em `lib/relatorio-os/dados.ts`.
+  - **Grandeza da medição:** a tela grava a forma normalizada ao salvar (exemplo: "corrente" vira "CORRENTE_COMPRESSOR"). Não aparece na tela.

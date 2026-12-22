@@ -9,7 +9,7 @@ import type { Prisma } from "@prisma/client";
 import { SELECT_CONDICOES } from "@/lib/formularios/condicoes-server";
 import { condicaoDoCampo, type CondicaoPergunta } from "@/lib/formularios/perguntas";
 import { modelosDaAtividade } from "@/lib/checklist/modelos-server";
-import { itensDoChecklist, respostasComAudio, respostasDoChecklist } from "@/lib/formularios/checklist-novo";
+import { itensDoChecklist, itensNaConclusao, respostasComAudio, respostasDoChecklist } from "@/lib/formularios/checklist-novo";
 import { prisma } from "@/lib/prisma";
 import { comFormularios, respostasEquipamentoDaAtividade, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
 import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
@@ -250,7 +250,9 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
   const audiosSituacao = new Set((await prisma.atividadeEquipamento.findMany({ where: { atividadeId, situacaoAudioUrl: { not: null } }, select: { id: true } })).map((v) => v.id));
   // T2 (8): com as abas Antes/Depois, o checklist não pede "Foto antes"/"Foto depois" (as abas já pedem). Sem resposta,
   // esses itens também não vão para o relatório (ele lê as respostas). O que já foi respondido fica, como histórico.
-  const itensAtivos = itensDoPerfil(itensDosModelos, perfil);
+  // atividade concluída: os itens como estavam ao concluir (editar o checklist depois não muda a OS)
+  const concluidaEm = atividade.status === "CONCLUIDA" && atividade.concluidaEm ? new Date(atividade.concluidaEm) : null;
+  const itensAtivos = itensDoPerfil(itensNaConclusao(itensDosModelos, respostas, concluidaEm), perfil);
 
   const formsRespondidos = new Set(respForm.map((r) => r.formularioId));
   const formPorTipo = new Map(mappings

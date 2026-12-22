@@ -98,6 +98,23 @@ export async function itensDoChecklist(empresaId: string, mapa: ModelosDaAtivida
   return campos.map(itemDoCampo).filter((i) => !filtro.tipoResposta || i.tipoResposta === filtro.tipoResposta).sort(porOrdem);
 }
 
+/**
+ * Atividade concluída: os itens como estavam ao concluir. Editar o checklist depois (texto, item novo, item tirado)
+ * não muda a OS concluída: fica o item respondido, com o texto da resposta, mesmo que tenha saído do checklist; o
+ * item não respondido só se já existia na conclusão. A ordem é a do checklist (mudar a ordem depois ainda reordena).
+ */
+export function itensNaConclusao(
+  itens: readonly ItemChecklist[], respostas: readonly Pick<RespostaChecklistLida, "itemId" | "textoItem" | "item">[], concluidaEm: Date | null,
+): ItemChecklist[] {
+  if (!concluidaEm) return [...itens];
+  const respondidos = new Map<string, Pick<RespostaChecklistLida, "textoItem" | "item">>();
+  for (const r of respostas) if (!respondidos.has(r.itemId)) respondidos.set(r.itemId, r);
+  const fica = itens.filter((i) => respondidos.has(i.id) || i.criadoEm.getTime() <= concluidaEm.getTime());
+  const ids = new Set(fica.map((i) => i.id));
+  for (const [id, r] of respondidos) if (!ids.has(id)) { fica.push(r.item); ids.add(id); }
+  return fica.map((i) => { const r = respondidos.get(i.id); return r ? { ...i, texto: r.textoItem, ativo: true } : i; }).sort(porOrdem);
+}
+
 /** Um item pelo id (ativo ou não), da empresa */
 export async function itemDoChecklist(empresaId: string, itemId: string, db: Db = prisma): Promise<ItemChecklist | null> {
   if (!(await modeloNovoAtivo(empresaId, db))) return db.checklistTipoItem.findFirst({ where: { id: itemId, empresaId }, select: SELECT_ITEM });
