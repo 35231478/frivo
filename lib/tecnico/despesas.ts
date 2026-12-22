@@ -43,7 +43,7 @@ export type MeioDespesa = (typeof MEIOS_DESPESA)[number];
 export const FORMAS_PAGAMENTO_APP = [
   { id: "EMPRESA_DINHEIRO", pagamento: "EMPRESA", meio: "DINHEIRO", nome: "Paguei com dinheiro da empresa", dica: "O dinheiro do caixa." },
   { id: "EMPRESA_CARTAO", pagamento: "EMPRESA", meio: "CARTAO", nome: "Paguei com cartão da empresa", dica: "Entra na fatura do cartão." },
-  { id: "PROPRIO", pagamento: "PROPRIO", meio: null, nome: "Paguei com meu dinheiro", dica: "A empresa te reembolsa." },
+  { id: "PROPRIO", pagamento: "PROPRIO", meio: null, nome: "Paguei com meu dinheiro", dica: "Reembolso pela empresa." },
 ] as const satisfies readonly { id: string; pagamento: Pagamento; meio: MeioDespesa | null; nome: string; dica: string }[];
 export type FormaPagamentoApp = (typeof FORMAS_PAGAMENTO_APP)[number]["id"];
 
