@@ -7,6 +7,7 @@ import { Modal } from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
 import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
+import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { MOTIVO_REVISAO_MIN } from "@/lib/comissoes/executor";
 import type { RevisaoNaTela } from "@/lib/comissoes/executor-server";
@@ -24,6 +25,8 @@ export function RevisoesDeComissao() {
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
+
+  const { visiveis, rodape } = useAosPoucos(lista ?? []);
 
   const carregar = useCallback(async () => {
     const r = await fetch("/api/comissoes/revisoes").catch(() => null);
@@ -55,7 +58,7 @@ export function RevisoesDeComissao() {
         {abertas > 0 && <span className="ml-1 rounded-full bg-atencao-claro px-2 py-0.5 text-xs font-semibold text-atencao-texto" data-revisoes-abertas>{abertas}</span>}
       </div>
       <ul className="divide-y divide-surface-border">
-        {lista.map((r) => (
+        {visiveis.map((r) => (
           <li key={r.id} className="py-3 flex flex-col sm:flex-row sm:items-center gap-2" data-revisao={r.id} data-situacao={r.situacao}>
             <div className="flex-1 min-w-0">
               <p className="text-sm text-ink"><span className="font-medium">{r.beneficiario}</span> · {formatarMoeda(r.valor)}</p>
@@ -76,6 +79,7 @@ export function RevisoesDeComissao() {
           </li>
         ))}
       </ul>
+      {rodape}
 
       <Modal aberto={!!decidindo} onFechar={() => setDecidindo(null)} titulo={decidindo?.decisao === "ESTORNAR" ? "Estornar a comissão" : "Manter a comissão"} tamanho="sm">
         {decidindo && (

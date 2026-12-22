@@ -438,7 +438,7 @@ export async function revisoesDaEmpresa(empresaId: string): Promise<RevisaoNaTel
   } as const;
   const [abertas, decididas] = await Promise.all([
     prisma.comissaoRevisao.findMany({ where: { empresaId, situacao: "A_REVISAR" }, orderBy: { criadoEm: "asc" }, select: sel }),
-    prisma.comissaoRevisao.findMany({ where: { empresaId, situacao: { not: "A_REVISAR" } }, orderBy: { decididoEm: "desc" }, take: 30, select: sel }),
+    prisma.comissaoRevisao.findMany({ where: { empresaId, situacao: { not: "A_REVISAR" } }, orderBy: { decididoEm: "desc" }, select: sel }),
   ]);
   return [...abertas, ...decididas].map((r) => ({
     id: r.id, situacao: r.situacao as RevisaoNaTela["situacao"], descricao: r.descricao, beneficiario: r.comissao.beneficiarioNome, usuarioId: r.comissao.usuarioId,

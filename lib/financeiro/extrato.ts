@@ -245,17 +245,19 @@ const ordemLinha = (a: LinhaExtrato, b: LinhaExtrato) =>
  * O extrato do período para as contas escolhidas (ids e/ou CONTA_EM_BRANCO).
  * - `contas`: TODAS as contas da empresa (a data do "(Em branco)" sai de todas, como no saldo da Parte 1);
  * - `realizados`: os movimentos realizados até o fim do período (desde o começo do saldo);
+ * - `anteriores`: o realizado de antes do período já somado por dia (movimentosPorDia), só para o saldo anterior;
  * - `abertos`: as linhas em aberto (linhasEmAberto), de todas as datas.
  * O saldo final bate com saldosNoDia no último dia do período (o teste confere).
  */
 export function montarExtrato(p: {
   contas: ContaDoExtrato[]; realizados: Movimento[]; abertos: LinhaExtrato[];
+  anteriores?: readonly Pick<Movimento, "tipo" | "valor" | "dia" | "contaBancariaId">[];
   dias: { de: string | null; ate: string | null }; escolhidas: ReadonlySet<string>;
 }): Extrato {
   const { contas, dias, escolhidas } = p;
   const escolhida = (contaBancariaId: string | null) => escolhidas.has(contaBancariaId ?? CONTA_EM_BRANCO);
   const todas = [...p.realizados.map(linhaRealizada), ...p.abertos];
-  const doSaldo = todas.filter(entraNoSaldo).map((l) => ({ tipo: l.tipo, valor: l.valor, dia: l.dia, contaBancariaId: l.contaBancariaId }));
+  const doSaldo = [...(p.anteriores ?? []), ...todas.filter(entraNoSaldo).map((l) => ({ tipo: l.tipo, valor: l.valor, dia: l.dia, contaBancariaId: l.contaBancariaId }))];
   const somaEscolhidas = (dia: string) => {
     const s = saldosNoDia(contas, doSaldo, dia);
     return somaSaldos([...contas.filter((c) => escolhidas.has(c.id)).map((c) => s.porConta.get(c.id) ?? 0), escolhidas.has(CONTA_EM_BRANCO) ? s.emBranco : 0]);

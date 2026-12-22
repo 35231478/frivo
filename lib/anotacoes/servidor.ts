@@ -10,7 +10,7 @@
 import { prisma } from "@/lib/prisma";
 import { validarFoto } from "@/lib/anexos-server";
 import {
-  LIMITE_LISTA, PRINT_MAX_BYTES, TEXTO_MAX, ehStatusAnotacao, resolveStatus,
+  PRINT_MAX_BYTES, TEXTO_MAX, ehStatusAnotacao, resolveStatus,
   type Ancora, type StatusAnotacao,
 } from "@/lib/anotacoes/regras";
 

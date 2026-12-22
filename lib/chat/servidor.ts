@@ -149,7 +149,6 @@ async function osDoTecnico(empresaId: string, tecnicoId: string, agora: Date): P
       ordemServico: { empresaId, OR: [{ status: { notIn: ["CONCLUIDA", "CANCELADA"] } }, { comentarios: { some: { criadoEm: { gte: desde } } } }] },
     },
     orderBy: [{ dataAgendada: "desc" }, { criadoEm: "desc" }],
-    take: 300,
     select: { id: true, ordemServicoId: true },
   });
   const porOs = new Map<string, string[]>();

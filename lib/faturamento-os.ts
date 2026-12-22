@@ -49,6 +49,27 @@ export async function orcamentoJaFaturado(orcamentoId: string, db: Db = prisma, 
 }
 
 /**
+ * Dos orçamentos dados, os que têm alguma medição viva, pelos mesmos caminhos de `orcamentoJaFaturado` (item do
+ * orçamento, item da OS gerada, relatório integrado da OS gerada). Uma consulta para a lista inteira: quem percorre
+ * centenas de orçamentos só pergunta um a um dos que estão aqui.
+ */
+export async function orcamentosComFatura(orcamentoIds: readonly string[], db: Db = prisma): Promise<Set<string>> {
+  if (!orcamentoIds.length) return new Set();
+  const achados = await db.orcamento.findMany({
+    where: {
+      id: { in: [...orcamentoIds] },
+      OR: [
+        { medicaoItens: { some: { medicao: VIVA } } },
+        { osGerada: { is: { medicaoItens: { some: { medicao: VIVA } } } } },
+        { osGerada: { is: { relatorios: { some: { escopo: "MEDICAO_COMPLETA", medicao: { is: VIVA } } } } } },
+      ],
+    },
+    select: { id: true },
+  });
+  return new Set(achados.map((o) => o.id));
+}
+
+/**
  * Trava (a): dentro de uma transação, tranca as OS e os orçamentos que vão para uma medição (dois
  * cliques/duas abas/dois caminhos ao mesmo tempo esperam na fila) e devolve os que JÁ estão numa
  * medição viva. Quem chama recusa (ou pula) esses e só então cria a medição — na mesma transação.
@@ -80,16 +101,32 @@ export async function travarParaFaturar(tx: Prisma.TransactionClient, o: {
  * A mensalidade do contrato NUNCA entra aqui: ela é cobrada pelo faturamento mensal do contrato.
  */
 export async function itensFaturaveisDaOs(osId: string, op: { semMaterialCampo?: boolean } = {}) {
+  return lerFaturaveis([osId], op);
+}
+
+/** O mesmo, para várias OS de uma vez: por OS, só as que têm algo a faturar */
+export async function itensFaturaveisDasOs(osIds: readonly string[]) {
+  const porOs = new Map<string, Awaited<ReturnType<typeof lerFaturaveis>>>();
+  if (!osIds.length) return porOs;
+  const { itens, adicionais } = await lerFaturaveis(osIds);
+  const da = (id: string) => { let x = porOs.get(id); if (!x) porOs.set(id, x = { itens: [], adicionais: [] }); return x; };
+  for (const i of itens) da(i.ordemServicoId).itens.push(i);
+  for (const a of adicionais) da(a.ordemServicoId).adicionais.push(a);
+  return porOs;
+}
+
+async function lerFaturaveis(osIds: readonly string[], op: { semMaterialCampo?: boolean } = {}) {
+  const daOs = { ordemServicoId: osIds.length === 1 ? osIds[0] : { in: [...osIds] } };
   const [itens, adicionais] = await Promise.all([
     prisma.osItemOrcamento.findMany({
       // PJ4.2 (item 17): o material de campo do contrato que escolheu como cobrá-lo tem caminho próprio (fatura do mês
       // ou fatura dos materiais): a consolidação dos serviços da OS não o leva
-      where: { ordemServicoId: osId, executado: true, ...(op.semMaterialCampo ? { materialCampoId: null } : {}) }, orderBy: [{ ordem: "asc" }, { id: "asc" }],
+      where: { ...daOs, executado: true, ...(op.semMaterialCampo ? { materialCampoId: null } : {}) }, orderBy: [{ ordem: "asc" }, { id: "asc" }],
       // O serviço do orçamento de origem (copiado pelo "Gerar OS") leva os dados fiscais até a nota
       include: { orcamentoServico: { select: { servicoId: true } } },
     }),
     prisma.servicoAdicional.findMany({
-      where: { ordemServicoId: osId, statusCobranca: "COBRAR", valor: { gt: 0 } },
+      where: { ...daOs, statusCobranca: "COBRAR", valor: { gt: 0 } },
       orderBy: { criadoEm: "asc" },
     }),
   ]);

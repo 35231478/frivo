@@ -106,7 +106,7 @@ export async function notificarOsCancelada(empresaId: string, osId: string, moti
 export async function verificarEsquecidas(empresaId: string, agora: Date = new Date()) {
   const where = await whereAtividadesEsquecidas(empresaId, agora);
   const atividades = await prisma.atividadeOs.findMany({
-    where, take: 50, orderBy: [{ iniciadaEm: { sort: "asc", nulls: "first" } }, { dataAgendada: "asc" }],
+    where, orderBy: [{ iniciadaEm: { sort: "asc", nulls: "first" } }, { dataAgendada: "asc" }],
     select: { ...SELECT_ATIVIDADE, tecnico: { select: { nome: true } } },
   });
   if (!atividades.length) return 0;

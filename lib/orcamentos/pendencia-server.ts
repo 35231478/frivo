@@ -347,7 +347,7 @@ export async function processarAvisosPendencias(agora = new Date()) {
       ],
     },
     select: { id: true, empresaId: true, avisoEm: true, avisoVencidaEm: true, prazoEm: true, criadoEm: true },
-    orderBy: { prazoEm: "asc" }, take: 500,
+    orderBy: { prazoEm: "asc" },
   });
   const comModulo = new Set(await empresasComModulo([...new Set(abertas.map((a) => a.empresaId))], "orcamentos"));
   const r = { novas: 0, vencidas: 0 };

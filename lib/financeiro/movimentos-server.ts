@@ -6,15 +6,15 @@
  * Datas: o período é o da casa (lib/periodo). A coluna pode ter só o dia (meia-noite UTC) ou o instante, e os dois
  * caem no dia de Brasília.
  */
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { SELECT_SERIE_RECEBER } from "@/lib/financeiro/serie";
 import { prisma } from "@/lib/prisma";
-import { faixasDiaOuInstante, hojeBR, lerPeriodo, type Periodo } from "@/lib/periodo";
+import { faixasDiaOuInstante, hojeBR, type Periodo } from "@/lib/periodo";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import { chaveDiaCivil } from "@/lib/fuso";
-import { movimentosRealizados, saldosNoDia, somaSaldos, type FontesRealizado } from "@/lib/financeiro/movimentos";
+import { saldosNoDia, somaSaldos, type FontesRealizado, type Movimento } from "@/lib/financeiro/movimentos";
 
 export type Db = Prisma.TransactionClient | typeof prisma;
 export type PeriodoDias = Pick<Periodo, "dias" | "gte" | "lt">;
@@ -94,6 +94,50 @@ export async function fontesDoRealizado(
   };
 }
 
+/** O que o saldo precisa de um movimento */
+export type MovimentoDoSaldo = Pick<Movimento, "tipo" | "valor" | "dia" | "contaBancariaId">;
+
+/** O dia de uma coluna que guarda dia civil (meia-noite UTC) ou instante: a regra de chaveDiaCivil, no banco */
+const diaNoBanco = (coluna: Prisma.Sql) => Prisma.sql`CASE WHEN ${coluna} = date_trunc('day', ${coluna}) THEN ${coluna}::date
+  ELSE (${coluna} AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date END`;
+
+/**
+ * Os mesmos movimentos de movimentosRealizados(fontesDoRealizado(…)), somados no banco por dia, conta bancária e tipo:
+ * para o saldo, que não olha cada lançamento. Uma empresa com 5 anos tem 56 mil baixas; aqui voltam só as somas dos dias.
+ * `de` e `ate` ("AAAA-MM-DD") entram; sem eles, desde o começo ou até o fim.
+ */
+export async function movimentosPorDia(empresaId: string, dias: { de?: string | null; ate?: string | null }, db: Db = prisma): Promise<MovimentoDoSaldo[]> {
+  const noDia = (coluna: Prisma.Sql) => {
+    const partes = [
+      ...(dias.de ? [Prisma.sql`AND ${diaNoBanco(coluna)} >= ${dias.de}::date`] : []),
+      ...(dias.ate ? [Prisma.sql`AND ${diaNoBanco(coluna)} <= ${dias.ate}::date`] : []),
+    ];
+    return partes.length ? Prisma.join(partes, " ") : Prisma.empty;
+  };
+  const dataRec = Prisma.sql`r."data"`, dataAntiga = Prisma.sql`c."data_recebimento"`, dataPag = Prisma.sql`p."data_pagamento"`, dataTransf = Prisma.sql`t."data"::timestamp`;
+  const linhas = await db.$queryRaw<{ tipo: "ENTRADA" | "SAIDA"; conta: string | null; dia: string; valor: Prisma.Decimal }[]>`
+    SELECT m.tipo, m.conta, to_char(m.dia, 'YYYY-MM-DD') AS dia, SUM(m.valor) AS valor FROM (
+      SELECT 'ENTRADA' AS tipo, r."conta_bancaria_id" AS conta, ${diaNoBanco(dataRec)} AS dia, r."valor" + r."juros_multa" - r."desconto" - r."tarifa" AS valor
+        FROM "conta_receber_recebimentos" r JOIN "contas_receber" c ON c."id" = r."conta_receber_id"
+       WHERE r."empresa_id" = ${empresaId} AND c."empresa_id" = ${empresaId} AND r."estornado_em" IS NULL
+         AND c."excluida_em" IS NULL AND c."status"::text <> 'CANCELADO' ${noDia(dataRec)}
+      UNION ALL
+      SELECT 'ENTRADA', NULL, ${diaNoBanco(dataAntiga)}, c."valor"
+        FROM "contas_receber" c
+       WHERE c."empresa_id" = ${empresaId} AND c."status"::text = 'RECEBIDO' AND c."valor_recebido" = 0
+         AND c."excluida_em" IS NULL AND c."data_recebimento" IS NOT NULL ${noDia(dataAntiga)}
+      UNION ALL
+      SELECT 'SAIDA', p."conta_bancaria_id", ${diaNoBanco(dataPag)}, p."valor"
+        FROM "pagamentos_conta_pagar" p JOIN "contas_pagar" g ON g."id" = p."conta_pagar_id"
+       WHERE g."empresa_id" = ${empresaId} AND p."estornado_em" IS NULL AND g."status"::text <> 'CANCELADO' ${noDia(dataPag)}
+      UNION ALL
+      SELECT l.tipo, l.conta, t."data", t."valor"
+        FROM "transferencias_contas" t CROSS JOIN LATERAL (VALUES ('SAIDA', t."conta_origem_id"), ('ENTRADA', t."conta_destino_id")) AS l(tipo, conta)
+       WHERE t."empresa_id" = ${empresaId} AND t."excluida_em" IS NULL ${noDia(dataTransf)}
+    ) m GROUP BY m.tipo, m.conta, m.dia`;
+  return linhas.map((l) => ({ tipo: l.tipo, contaBancariaId: l.conta, dia: l.dia, valor: Number(l.valor) }));
+}
+
 export interface SaldosDaEmpresa {
   /** O saldo de hoje de cada conta da empresa (ativa ou não) */
   porConta: Map<string, number>;
@@ -114,9 +158,7 @@ export async function saldosDaEmpresa(empresaId: string, agora: Date = new Date(
   const hoje = hojeBR(agora);
   const datas = contas.map((c) => (c.saldoInicialEm ? chaveDiaCivil(c.saldoInicialEm) : null));
   const desde = contas.length && datas.every(Boolean) ? (datas as string[]).sort()[0] : undefined;
-  const periodo = lerPeriodo({ de: desde, ate: hoje }, agora);
-  const movimentos = movimentosRealizados(await fontesDoRealizado(empresaId, periodo, db), periodo.dias);
-  const s = saldosNoDia(contas, movimentos, hoje);
+  const s = saldosNoDia(contas, await movimentosPorDia(empresaId, { de: desde, ate: hoje }, db), hoje);
   const ativas = somaSaldos(contas.filter((c) => c.ativo).map((c) => s.porConta.get(c.id) ?? 0));
   return { porConta: s.porConta, emBranco: s.emBranco, ativas, total: somaSaldos([ativas, s.emBranco]) };
 }

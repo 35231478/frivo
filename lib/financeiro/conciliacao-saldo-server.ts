@@ -3,10 +3,10 @@
  * Só a conta da empresa de quem chama.
  */
 import { prisma } from "@/lib/prisma";
-import { hojeBR, lerPeriodo } from "@/lib/periodo";
+import { hojeBR } from "@/lib/periodo";
 import { chaveDiaCivil } from "@/lib/fuso";
-import { movimentosRealizados, saldosNoDia } from "@/lib/financeiro/movimentos";
-import { fontesDoRealizado } from "@/lib/financeiro/movimentos-server";
+import { saldosNoDia } from "@/lib/financeiro/movimentos";
+import { movimentosPorDia } from "@/lib/financeiro/movimentos-server";
 import {
   diasParaComparar, primeiroDiaDiferente, saldosPorDia, type AncoraSaldoBanco, type SaldoDoDia,
 } from "@/lib/financeiro/conciliacao-saldo";
@@ -48,16 +48,16 @@ export async function saldoDoBancoDaConta(
   const fim = [ate, ultima.dia].sort()[1];
   const inicio = [periodo.de, ultima.dia].sort()[0];
 
-  const [itens, fontes] = await Promise.all([
+  const [itens, realizado] = await Promise.all([
     db.extratoItem.findMany({
       where: { empresaId, contaBancariaId: contaId, situacao: { not: "ARQUIVADO" }, data: { gte: diaGravado(inicio), lte: diaGravado(fim) } },
       select: { data: true, valor: true },
     }),
     // O realizado da conta desde o saldo inicial (sem data, desde o começo), como o "Saldo atual no Frivo"
-    fontesDoRealizado(empresaId, lerPeriodo({ de: conta.saldoInicialEm ? chaveDiaCivil(conta.saldoInicialEm) : undefined, ate: fim }, agora), db),
+    movimentosPorDia(empresaId, { de: conta.saldoInicialEm ? chaveDiaCivil(conta.saldoInicialEm) : null, ate: fim }, db),
   ]);
   const linhas = itens.map((i) => ({ dia: chaveDiaCivil(i.data), valor: Number(i.valor) }));
-  const movimentos = movimentosRealizados(fontes).filter((m) => m.contaBancariaId === contaId);
+  const movimentos = realizado.filter((m) => m.contaBancariaId === contaId);
   const frivo = (dia: string) => saldosNoDia([conta], movimentos, dia).porConta.get(contaId) ?? 0;
 
   const dias = saldosPorDia(ancoras, linhas, frivo, diasParaComparar(periodo.de, ate, [
