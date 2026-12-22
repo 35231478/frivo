@@ -206,6 +206,8 @@ describe.skipIf(!URL_PG)("PMOC pronto pra janeiro — PR A (PostgreSQL real)", (
     expect((await chamar("plano", "PUT", { id, corpo: corpoPlano({ status: "PUBLICADO" }) })).status).toBe(200);
     const doPlano = await prisma.ordemServico.findFirst({ where: { pmocExecucoes: { some: { pmocId: id } } }, select: { id: true } });
     const comum = await prisma.ordemServico.create({ data: { empresaId: "e1", clienteId: "c1", unidadeId: "u1", numero: "OS-COMUM", criadoPorId: "uA", descricao: "Corretiva", status: "CONCLUIDA" }, select: { id: true } });
+    // relatório único (b): o relatório nasce com trabalho feito (a primeira visita concluída, ou a OS concluída)
+    await prisma.ordemServico.update({ where: { id: doPlano.id }, data: { status: "CONCLUIDA" } });
     for (const o of [doPlano, comum]) await gerarRelatoriosDaOs(o.id, "e1");
     const geral = (osId: string) => prisma.relatorioOs.findFirst({ where: { ordemServicoId: osId, escopo: "GERAL" } });
     const rPlano = await geral(doPlano.id), rComum = await geral(comum.id);

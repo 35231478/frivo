@@ -110,6 +110,10 @@ export interface EscopoDoSino {
   /** Retorno programado: a manutenção combinada chegando (dias de aviso da empresa) — quem cuida dos retornos
    * (Retorno › gerenciar), nunca o técnico; só no painel */
   retornos: boolean;
+  /** Cobrança C5: despesas possivelmente duplicadas (mesmo fornecedor, valor e vencimento) — quem vê Contas a pagar; fora do número */
+  despesasDuplicadas: boolean;
+  /** Cobrança C5: receita de serviço sem NFS-e (fatura com pedido recebido e sem nota) — quem emite nota (Financeiro › Fiscal); fora do número */
+  receitasSemNfse: boolean;
 }
 
 export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): EscopoDoSino {
@@ -160,5 +164,7 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     certificadoBanco: daEmpresa && (p("configuracoes", "gerenciar") || p("financeiro", "contasReceber")),
     cadastrosAConferir: daEmpresa && role !== "TECNICO" && p("equipamentos", "editar"),
     retornos: daEmpresa && role !== "TECNICO" && p("retornos", "gerenciar"),
+    despesasDuplicadas: daEmpresa && p("financeiro", "visualizar"),
+    receitasSemNfse: daEmpresa && p("financeiro", "fiscal"),
   };
 }

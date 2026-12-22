@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirConciliar } from "@/lib/financeiro/conciliacao-permissao-server";
 import { novaTransferencia } from "@/lib/financeiro/conciliacao-server";
 
 const schema = z.object({ outraContaId: z.string().max(40).default(""), descricao: z.string().max(300).optional().nullable() });
@@ -10,7 +10,7 @@ const schema = z.object({ outraContaId: z.string().max(40).default(""), descrica
  * entre esta conta e a outra, na data e no valor da linha, já conciliada deste lado. Corpo: outraContaId.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ itemId: string }> }) {
-  const g = await exigirPermissao("financeiro", "fluxoCaixa");
+  const g = await exigirConciliar();
   if (g.erro) return g.resposta;
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });

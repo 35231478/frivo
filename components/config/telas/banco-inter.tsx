@@ -1,8 +1,10 @@
 import { PageHeader } from "@/components/ui/page-header";
 import { IntegracoesBancarias } from "@/components/config/integracoes-bancarias";
-import { BoletoEncargosConfig } from "@/components/config/boleto-encargos-config";
+import Link from "next/link";
+import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { MSG_COBRANCAS } from "@/lib/financeiro/cobranca-encargos";
 
-/** Configurações › Integrações bancárias: um cartão por banco e a multa e os juros do boleto da empresa */
+/** Configurações › Integrações bancárias: um cartão por banco. A multa e os juros do boleto mudaram para Configurar cobranças */
 export function TelaBancoInter() {
   return (
     <div className="max-w-4xl mx-auto">
@@ -13,9 +15,10 @@ export function TelaBancoInter() {
         backHref="/configuracoes"
       />
       <IntegracoesBancarias />
-      <div className="bg-white rounded-card border border-surface-border p-5 mt-6">
-        <BoletoEncargosConfig />
-      </div>
+      <p className="mt-6 text-sm text-ink-muted" data-encargos-em-cobrancas>
+        {MSG_COBRANCAS.bancoInter}{" "}
+        <Link href={hrefSecaoConfig("cobrancas")} className="font-semibold text-acento hover:underline">Abrir Configurar cobranças</Link>
+      </p>
     </div>
   );
 }

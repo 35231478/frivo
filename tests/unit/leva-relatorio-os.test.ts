@@ -385,7 +385,9 @@ const interna = async (id: string, versao?: string) => {
 };
 // Parte 6 (igual ao Field): Informações complementares, Descrição do serviço e Informações de atendimento (uma por
 // atividade, com os horários e o colaborador) no lugar de Equipe e Horários e duração. R1: o técnico que executou assina no fim
-const TODAS = ["cabecalho", "resultado", "clienteLocal", "complementares", "descricao", "atendimento", "equipamentos", "checklistGeral", "naoAtendidos", "observacoes", "assinaturas", "executadoPor"];
+// Relatório único (a2): cada atividade é uma seção, com a informação de atendimento, os equipamentos atendidos nela e
+// o formulário dela ("atividades" no lugar de "atendimento", "equipamentos" e "checklistGeral")
+const TODAS = ["cabecalho", "resultado", "clienteLocal", "complementares", "descricao", "atividades", "naoAtendidos", "observacoes", "assinaturas", "executadoPor"];
 const DO_CLIENTE = TODAS.filter((s) => s !== "naoAtendidos");
 
 describe("relatório único", () => {
@@ -428,7 +430,7 @@ describe("relatório único", () => {
   it("a configuração da empresa manda, igual para todos: o antigo 'só interno' e a desligada não aparecem", async () => {
     salvarConfig(comConfig({ fotos: { ativo: true, cliente: false }, equipe: { ativo: false, cliente: true }, tempos: { ativo: true, cliente: true } }));
     const cli = await publica("tok-1");
-    expect(secoes(cli)).toEqual(["cabecalho", "resultado", "clienteLocal", "complementares", "descricao", "atendimento", "equipamentos", "checklistGeral", "observacoes", "assinaturas", "executadoPor"]);
+    expect(secoes(cli)).toEqual(["cabecalho", "resultado", "clienteLocal", "complementares", "descricao", "atividades", "observacoes", "assinaturas", "executadoPor"]);
     expect(cli).toContain("1h 35min"); // os horários ligados para o cliente aparecem nos quadros da atividade
     expect(cli).not.toContain(IMG("FOTO_A"));
     expect(cli).not.toContain(IMG("FOTO_GERAL"));
@@ -459,7 +461,7 @@ describe("relatório único", () => {
     T("atividadeTecnico").length = 0;
     T("atividadeEquipamento").length = 0;
     const h = await interna("os1");
-    expect(secoes(h)).toEqual(["cabecalho", "resultado", "clienteLocal", "complementares", "descricao", "atendimento", "checklistGeral", "assinaturas"]);
+    expect(secoes(h)).toEqual(["cabecalho", "resultado", "clienteLocal", "complementares", "descricao", "atividades", "assinaturas"]);
   });
 
   it("isolamento e permissão: token inexistente/OS de outra empresa = 404; sem login = login; sem Ordens = sem permissão", async () => {

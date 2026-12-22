@@ -157,6 +157,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   pedidosFotos: "pedidos de fotos do veículo", pedidosFotosVeiculo: "pedidos de fotos do veículo",
   // Contas a receber, PR 9: a receita importada que foi parcelada, renegociada, rateada ou recebeu outro recebimento
   parcelas: "parcelas", renegociadas: "contas renegociadas nesta", rateios: "rateio", recebimentos: "recebimentos", eventos: "linha do tempo",
+  // Régua de cobrança (C2): os lembretes automáticos já enviados desta conta
+  lembretesCobranca: "lembretes da régua de cobrança",
   // Contas a pagar (importação de despesas): o pagamento de fora, o reembolso e o fechamento de desempenho
   pagamentos: "pagamentos", despesaCampo: "despesa de campo", despesasReembolso: "despesas de campo reembolsadas",
   fechamentoLinhas: "fechamentos de desempenho",

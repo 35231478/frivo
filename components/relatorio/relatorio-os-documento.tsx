@@ -18,6 +18,7 @@ import { identificacaoEquipamento, tituloDoEquipamento } from "@/lib/relatorio-o
 import { MiniaturaEquipamento } from "@/components/relatorio/miniatura-equipamento";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { VerMaisRelatorio } from "@/components/relatorio/ver-mais-relatorio";
+import { ancoraDaAtividade } from "@/lib/relatorio-os/ancora";
 import { emitidoNoIdioma, moedaNoIdioma, palavraNoIdioma, resultadoNoIdioma, textosRelatorio, type IdiomaRelatorio } from "@/lib/relatorio-os/idioma";
 
 /**
@@ -44,14 +45,14 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
   const t = textosRelatorio(idioma);
   const w = (s: string) => palavraNoIdioma(s, idioma);
   const ve = (s: SecaoRelatorioId) => mostraSecao(config, s);
-  const mostraBlocos = (ve("equipamentos") || ve("fotos")) && d.equipamentos.length > 0;
-  const geralChecklist = ve("checklistGeral") ? d.geral.checklist : [];
-  const geralFotos = ve("checklistGeral") && ve("fotos") ? d.geral.fotos : [];
   // DOC-20: linha para assinar só de quem existe e ainda não assinou. Sem RT, sem a linha do RT;
   // com aceite registrado ou aprovação assinada no relatório, sem a linha em branco do cliente.
   const linhaRt = d.assinaturas.responsavel;
   const clienteJaAssinou = !!d.aceite || d.assinaturas.coletadas.some((a) => a.rotulo === "Aprovação do cliente");
   const linhaCliente = !clienteJaAssinou;
+  // a2: as assinaturas colhidas numa visita saem na seção dela; no fim, só as da OS (a aprovação no relatório)
+  const naVisita = new Set(d.secoes.flatMap((s) => s.assinaturas.map((a) => a.url)));
+  const assinaturasDaOs = d.assinaturas.coletadas.filter((a) => !naVisita.has(a.url));
 
   return (
     <article className="bg-white text-ink text-sm" data-relatorio-os>
@@ -59,7 +60,7 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
       {/* DOC-09: o cabeçalho único dos documentos */}
       <header className="pb-4 border-b border-surface-border" data-secao="cabecalho">
         <CabecalhoDocumento empresa={d.empresa} rotulo={t.ordemServico} numero={d.numeroOs} titulo={d.tipos.length ? d.tipos.join(", ") : t.relatorioAtendimento} textoEmitido={idioma === "pt" ? undefined : (q) => emitidoNoIdioma(q, idioma)} atributosNumero={{ "data-numero-os": true }}>
-          {d.numeroRelatorio && <p className="text-xs text-ink-muted">{t.relatorio} {d.numeroRelatorio}</p>}
+          {/* Relatório único (d): o número do relatório é o da OS (logo acima); o REL-n fica só no banco */}
           {/* G8: o local atendido junto do número (a unidade: "Colégio Estadual ..."), não só lá embaixo */}
           {d.local && <p className="mt-1 text-sm font-semibold text-ink break-words max-w-[18rem] sm:ml-auto" data-local-topo>{d.local.nome}</p>}
         </CabecalhoDocumento>
@@ -133,66 +134,87 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
         </section>
       )}
 
-      {/* ── Informações de atendimento: uma por atividade, como no Field ── */}
-      {d.atendimentos.length > 0 && (
-        <section className="mt-5" data-secao="atendimento">
+      {/* ── Relatório único (a2): uma seção por atividade (visita), com tudo o que aconteceu nela: a informação de
+          atendimento (os cinco quadros do Field e a descrição da conclusão), os equipamentos atendidos nela, os
+          adicionais, o formulário da atividade e as assinaturas colhidas nela ── */}
+      {d.secoes.length > 0 && (
+        <section className="mt-5" data-secao="atividades">
           <Titulo icone={<CalendarClock className="w-3.5 h-3.5" />}>{t.informacoesAtendimento}</Titulo>
-          <div className="space-y-3">
-            {d.atendimentos.map((a, i) => (
-              <div key={i} className="rounded-lg border border-surface-border p-3" style={{ breakInside: "avoid" }} data-atendimento-relatorio={i + 1} data-tempo={a.real ? "real" : "agendado"}>
-                <div className="flex items-baseline justify-between gap-3 flex-wrap">
-                  <p className="text-sm font-semibold text-ink">{t.atividade} {i + 1}<span className="font-normal text-ink-muted"> · {a.titulo}</span></p>
-                  <span className="text-xs font-semibold text-ink-muted" data-situacao-atividade>{w(a.situacao)}</span>
-                </div>
-                {a.observacao && <p className="mt-1 text-xs text-ink-muted whitespace-pre-wrap">{a.observacao}</p>}
-                {/* Os quadros do Field: data e horários numa linha (escondem com "Horários e duração"); o colaborador na linha de baixo, inteiro (some com "Equipe") */}
-                {(ve("tempos") || ve("equipe")) && (
-                  <dl className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs" data-quadros-atendimento>
-                    {ve("tempos") && (
-                      <>
-                        <Dado rotulo={t.data} valor={a.data ? formatarData(a.data) : "—"} />
-                        <Dado rotulo={a.real ? t.inicio : t.inicioAgendado} valor={a.inicio ? hora(a.inicio) : !a.real && a.data ? hora(a.data) : "—"} />
-                        <Dado rotulo={t.fim} valor={a.fim ? hora(a.fim) : "—"} />
-                        <Dado rotulo={a.real ? t.duracao : t.duracaoPrevista} valor={duracao(a.duracaoMin)} />
-                      </>
+          <div className="space-y-6">
+            {d.secoes.map((s) => {
+              const a = s.atendimento;
+              const blocos = ve("equipamentos") || ve("fotos") ? s.equipamentos : [];
+              const checklist = ve("checklistGeral") ? s.geral.checklist : [];
+              const fotosGerais = ve("checklistGeral") && ve("fotos") ? s.geral.fotos : [];
+              const assinaturas = ve("assinaturas") ? s.assinaturas : [];
+              return (
+                <div key={s.atividadeId} id={ancoraDaAtividade(s.atividadeId)} data-atividade-secao={s.numero} className="scroll-mt-4">
+                  <div className="rounded-lg border border-surface-border p-3" style={{ breakInside: "avoid" }} data-atendimento-relatorio={s.numero} data-tempo={a.real ? "real" : "agendado"}>
+                    <div className="flex items-baseline justify-between gap-3 flex-wrap" style={PRESO_AO_SEGUINTE}>
+                      <h3 className="text-sm font-semibold text-ink">{t.atividade} {s.numero}<span className="font-normal text-ink-muted"> · {a.titulo}</span></h3>
+                      <span className="text-xs font-semibold text-ink-muted" data-situacao-atividade>{w(a.situacao)}</span>
+                    </div>
+                    {a.observacao && <p className="mt-1 text-xs text-ink-muted whitespace-pre-wrap">{a.observacao}</p>}
+                    {/* Os quadros do Field: data e horários numa linha (escondem com "Horários e duração"); o colaborador na linha de baixo, inteiro (some com "Equipe") */}
+                    {(ve("tempos") || ve("equipe")) && (
+                      <dl className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs" data-quadros-atendimento>
+                        {ve("tempos") && (
+                          <>
+                            <Dado rotulo={t.data} valor={a.data ? formatarData(a.data) : "—"} />
+                            <Dado rotulo={a.real ? t.inicio : t.inicioAgendado} valor={a.inicio ? hora(a.inicio) : !a.real && a.data ? hora(a.data) : "—"} />
+                            <Dado rotulo={t.fim} valor={a.fim ? hora(a.fim) : "—"} />
+                            <Dado rotulo={a.real ? t.duracao : t.duracaoPrevista} valor={duracao(a.duracaoMin)} />
+                          </>
+                        )}
+                        {ve("equipe") && <Dado rotulo={t.colaborador} valor={a.colaborador ?? "—"} largo />}
+                      </dl>
                     )}
-                    {ve("equipe") && <Dado rotulo={t.colaborador} valor={a.colaborador ?? "—"} largo />}
-                  </dl>
-                )}
-                {ve("equipe") && a.veiculo && <p className="mt-1 text-xs text-ink-muted inline-flex items-center gap-1"><Truck className="w-3.5 h-3.5" /> {a.veiculo}</p>}
-                {ve("conclusao") && a.conclusao && (
-                  <div className="mt-2" data-conclusao-atividade>
-                    <p className="text-[11px] uppercase tracking-wider text-ink-muted font-semibold">{t.descricaoConclusao}</p>
-                    <p className="text-sm whitespace-pre-wrap">{a.conclusao}</p>
+                    {ve("equipe") && a.veiculo && <p className="mt-1 text-xs text-ink-muted inline-flex items-center gap-1"><Truck className="w-3.5 h-3.5" /> {a.veiculo}</p>}
+                    {ve("conclusao") && a.conclusao && (
+                      <div className="mt-2" data-conclusao-atividade>
+                        <p className="text-[11px] uppercase tracking-wider text-ink-muted font-semibold">{t.descricaoConclusao}</p>
+                        <p className="text-sm whitespace-pre-wrap">{a.conclusao}</p>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            ))}
+
+                  {/* Um bloco por equipamento atendido nesta visita */}
+                  {blocos.length > 0 && (
+                    <div className="mt-4" data-parte="equipamentos">
+                      <Titulo icone={<ClipboardCheck className="w-3.5 h-3.5" />}>{t.formularios} · {t.equipamentosAtendidos} ({blocos.length})</Titulo>
+                      <div>
+                        {blocos.map((b) => (
+                          <BlocoEquip key={b.id} b={b} checklist={ve("equipamentos")} fotos={ve("fotos")} idioma={idioma} recolher={recolher} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Serviços adicionais pedidos nesta visita, destacados */}
+                  {ve("adicionais") && <SecaoAdicionais adicionais={s.adicionais} fotos={ve("fotos")} parte />}
+
+                  {/* Formulário da atividade (respostas sem equipamento) */}
+                  {(checklist.length > 0 || fotosGerais.length > 0) && (
+                    <div className="mt-5" data-parte="checklistGeral">
+                      <Titulo>{t.formularioAtividade}</Titulo>
+                      <Checklist grupos={checklist} idioma={idioma} />
+                      {fotosGerais.length > 0 && <div className="mt-2"><FotosRelatorio fotos={fotosGerais} /></div>}
+                    </div>
+                  )}
+
+                  {/* As assinaturas colhidas nesta visita (nos formulários) */}
+                  {assinaturas.length > 0 && (
+                    <div className="mt-5" style={{ breakInside: "avoid" }} data-parte="assinaturas-visita">
+                      <Titulo>{t.assinaturas}</Titulo>
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                        {assinaturas.map((x) => <Assinatura key={x.url} a={x} />)}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        </section>
-      )}
-
-      {/* ── Um bloco por equipamento ── */}
-      {mostraBlocos && (
-        <section className="mt-5" data-secao="equipamentos">
-          <Titulo icone={<ClipboardCheck className="w-3.5 h-3.5" />}>{t.formularios} · {t.equipamentosAtendidos} ({d.equipamentos.length})</Titulo>
-          <div>
-            {d.equipamentos.map((b) => (
-              <BlocoEquip key={b.id} b={b} checklist={ve("equipamentos")} fotos={ve("fotos")} idioma={idioma} recolher={recolher} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* ── Serviços adicionais (pedidos na visita), destacados ── */}
-      {ve("adicionais") && <SecaoAdicionais adicionais={d.adicionais} fotos={ve("fotos")} />}
-
-      {/* ── Formulário geral da atividade (respostas sem equipamento) ── */}
-      {(geralChecklist.length > 0 || geralFotos.length > 0) && (
-        <section className="mt-5" data-secao="checklistGeral">
-          <Titulo>{t.formularioAtividade}</Titulo>
-          <Checklist grupos={geralChecklist} idioma={idioma} />
-          {geralFotos.length > 0 && <div className="mt-2"><FotosRelatorio fotos={geralFotos} /></div>}
         </section>
       )}
 
@@ -259,22 +281,12 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
       )}
 
       {/* ── Assinaturas ── */}
-      {ve("assinaturas") && (d.assinaturas.coletadas.length > 0 || linhaRt || linhaCliente) && (
+      {ve("assinaturas") && (assinaturasDaOs.length > 0 || linhaRt || linhaCliente) && (
         <section className="mt-8" style={{ breakInside: "avoid" }} data-secao="assinaturas">
           <Titulo>{t.assinaturas}</Titulo>
-          {d.assinaturas.coletadas.length > 0 && (
+          {assinaturasDaOs.length > 0 && (
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
-              {d.assinaturas.coletadas.map((a) => (
-                <figure key={a.url} className="text-center" data-assinatura>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={a.url} alt={a.rotulo} className="h-16 mx-auto object-contain" />
-                  <figcaption className="border-t border-ink/40 pt-1 text-xs">
-                    <span className="font-semibold">{a.nome ?? a.rotulo}</span>
-                    {a.nome && <span className="block text-ink-muted">{a.rotulo}</span>}
-                    {a.data && <span className="block text-ink-subtle">{formatarDataHora(a.data)}</span>}
-                  </figcaption>
-                </figure>
-              ))}
+              {assinaturasDaOs.map((a) => <Assinatura key={a.url} a={a} />)}
             </div>
           )}
           {(linhaRt || linhaCliente) && (
@@ -301,6 +313,20 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
 
       <RodapeDocumento empresa={d.empresa}>{t.documentoEletronico} · Frivo</RodapeDocumento>
     </article>
+  );
+}
+
+function Assinatura({ a }: { a: { url: string; rotulo: string; nome: string | null; data: Date | null } }) {
+  return (
+    <figure className="text-center" data-assinatura>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={a.url} alt={a.rotulo} className="h-16 mx-auto object-contain" />
+      <figcaption className="border-t border-ink/40 pt-1 text-xs">
+        <span className="font-semibold">{a.nome ?? a.rotulo}</span>
+        {a.nome && <span className="block text-ink-muted">{a.rotulo}</span>}
+        {a.data && <span className="block text-ink-subtle">{formatarDataHora(a.data)}</span>}
+      </figcaption>
+    </figure>
   );
 }
 
@@ -356,12 +382,12 @@ export function EtiquetaSituacao({ situacao, discreta = false, idioma = "pt" }: 
  * "Serviços adicionais": o que o cliente pediu a mais na visita — mesma OS, mesmo relatório, em
  * destaque. A situação da cobrança e quem registrou ficam na OS, no sistema (relatório único: o mesmo para todos).
  */
-export function SecaoAdicionais({ adicionais, fotos }: { adicionais: AdicionalRelatorio[]; fotos: boolean }) {
+export function SecaoAdicionais({ adicionais, fotos, parte = false }: { adicionais: AdicionalRelatorio[]; fotos: boolean; /** a2: dentro da seção da atividade */ parte?: boolean }) {
   if (!adicionais.length) return null;
   return (
     // Sem `break-inside: avoid` na seção inteira (com muitas fotos ele deixava a página em branco ou era ignorado): o
     // que não se parte é cada cabeçalho junto da primeira linha de fotos dele, e cada linha
-    <section className="mt-5" data-secao="adicionais">
+    <section className="mt-5" {...(parte ? { "data-parte": "adicionais" } : { "data-secao": "adicionais" })}>
       <Titulo icone={<Sparkles className="w-3.5 h-3.5" />}>Serviços adicionais ({adicionais.length})</Titulo>
       <div className="space-y-2">
         {adicionais.map((a) => {

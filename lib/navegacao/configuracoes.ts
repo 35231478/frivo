@@ -4,7 +4,7 @@ import { ANCORA_IBSCBS } from "@/lib/nfse/ibscbs";
 import {
   Boxes, Building2, CalendarCheck, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
-  Hash, UserPlus, Blocks, ListTodo, DatabaseBackup, HardHat, Percent, House, MessageCircle, Send, ClipboardCheck,
+  BadgePercent, BellRing, Hash, UserPlus, Blocks, ListTodo, DatabaseBackup, HardHat, Percent, House, MessageCircle, Send, ClipboardCheck,
 } from "lucide-react";
 import { moduloDaRota, pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 
@@ -192,10 +192,14 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "centros-custo", href: "/configuracoes/financeiro/centros-custo", icone: Target, label: "Centros de custo", dica: "Alocação das despesas (ex.: obra, frota)", termos: ["custo"] },
           // Faturar o mês (PR4): o dia de corte e a geração automática (Financeiro › Medições, a permissão do "Gerar faturas")
           { id: "faturar-mes", href: "/configuracoes", modulo: "financeiro", acao: "medicoes", icone: CalendarCheck, label: "Faturar o mês", dica: "Dia de corte e a geração automática das faturas", termos: ["fatura", "corte", "automático", "medição"] },
+          // Cobrança C1: a multa e os juros padrão de cada meio (boleto e Pix) numa tela só, com o aviso dos limites legais
+          { id: "cobrancas", href: "/configuracoes", modulo: "configuracoes", icone: BadgePercent, label: "Configurar cobranças", dica: "Multa e juros padrão do boleto e do Pix", termos: ["multa", "juros", "atraso", "boleto", "Pix", "encargos", "cobrança"] },
           { id: "banco-inter", href: "/configuracoes/integracoes/inter", icone: Landmark, label: "Integrações bancárias", dica: "Os bancos que emitem boleto com Pix e dão baixa sozinhos.", termos: ["boleto", "Pix", "banco", "Inter", "certificado"] },
           { id: "dados-fiscais", href: "/configuracoes/dados-fiscais", modulo: "financeiro", acao: "fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", dica: "Emitente de NFS-e: regime, município e certificado A1", termos: ["NFS-e", "nota fiscal", "certificado", "regime", "ISS por município", "inscrição municipal"] },
           // NF-e de produto (PR1): naturezas de operação e regras fiscais de saída (Financeiro › Fiscal)
           { id: "nfe-produto", href: "/configuracoes/nfe-produto", modulo: "financeiro", acao: "fiscal", icone: PackageCheck, label: "NF-e de produto", dica: "Naturezas, regras fiscais e série da nota de venda de produto", termos: ["NF-e", "série", "numeração", "nota de produto", "NCM", "CFOP", "CSOSN", "natureza de operação", "regra fiscal", "devolução", "remessa"] },
+          // Cobrança C2: a régua de cobrança automática (lembretes por e-mail antes e depois do vencimento)
+          { id: "regua-cobranca", href: "/configuracoes", modulo: "configuracoes", icone: BellRing, label: "Régua de cobrança", dica: "Lembretes automáticos antes e depois do vencimento", termos: ["lembrete", "cobrança", "atraso", "vencimento", "inadimplente", "e-mail", "Avisa"] },
           { id: "despesas-reembolso", href: "/configuracoes", modulo: "financeiro", acao: "fluxoCaixa", icone: Receipt, label: "Despesas de campo e reembolso", dica: "Limites por categoria, OS e foto obrigatórias e quando o colaborador é reembolsado", termos: ["reembolso", "despesa", "limite"] },
         ],
       },
