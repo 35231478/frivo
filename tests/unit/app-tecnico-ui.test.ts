@@ -868,7 +868,9 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     await esperarAte(() => falta() === null, "prova completa");
     // a foto do problema é carimbada com a OS e o endereço (antes saía só com data/hora)
     const linhas = (aplicarMarcaDagua as any).mock.calls.at(-1)[1] as string[];
-    expect(linhas).toContain("OS OS-aA");
+    // varredura do app (22/12): o número já traz o "OS" — a foto dizia "OS OS-1285"
+    expect(linhas).toContain("OS-aA");
+    expect(linhas).not.toContain("OS OS-aA");
     expect(linhas).toContain("Av. Paulista, 1000 — São Paulo/SP");
     await clicar($("[data-salvar-atencao]"));
     await esperarAte(() => !$("[data-modal-atencao]"), "modal fechado");
@@ -1216,7 +1218,9 @@ describe("Etapa 2c — medição é só captura; serviço adicional dentro da OS
     await foto(campo());
     await esperarAte(() => !!$("[data-modal-adicional] [data-miniatura]"), "foto da câmera aceita");
     const linhas = (aplicarMarcaDagua as any).mock.calls.at(-1)[1] as string[];
-    expect(linhas).toContain("OS OS-aA");
+    // varredura do app (22/12): o número já traz o "OS" — a foto dizia "OS OS-1285"
+    expect(linhas).toContain("OS-aA");
+    expect(linhas).not.toContain("OS OS-aA");
     expect(linhas).toContain("Av. Paulista, 1000 — São Paulo/SP");
   });
 
@@ -1232,7 +1236,9 @@ describe("Etapa 2c — medição é só captura; serviço adicional dentro da OS
     for (const dado of ["Hospital Santa Luzia", "Av. Paulista", "Matriz"]) expect(caixa.textContent, dado).not.toContain(dado);
     const linhas = (aplicarMarcaDagua as any).mock.calls.at(-1)[1] as string[];
     expect(linhas.some((l) => l.includes("Paulista"))).toBe(false);
-    expect(linhas).toContain("OS OS-aA");
+    // varredura do app (22/12): o número já traz o "OS" — a foto dizia "OS OS-1285"
+    expect(linhas).toContain("OS-aA");
+    expect(linhas).not.toContain("OS OS-aA");
   });
 
   it("trava de conclusão mantida com adicional: registrar serviço extra não libera a atividade sem equipamento atendido", async () => {
@@ -1309,7 +1315,9 @@ describe("App do colaborador: o que o técnico vê e pode fazer (por empresa)", 
     expect(aplicarMarcaDagua).toHaveBeenCalledTimes(1);
     const linhas = (aplicarMarcaDagua as any).mock.calls[0][1] as string[];
     expect(linhas[0]).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/); // data/hora sempre, primeiro
-    expect(linhas).toContain("OS OS-aA");
+    // varredura do app (22/12): o número já traz o "OS" — a foto dizia "OS OS-1285"
+    expect(linhas).toContain("OS-aA");
+    expect(linhas).not.toContain("OS OS-aA");
     expect(linhas).toContain("Av. Paulista, 1000");
     if (root) act(() => root.unmount()); caixa?.remove();
 

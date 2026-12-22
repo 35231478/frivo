@@ -7,6 +7,7 @@ import { confirmar } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
 import type { ConfigApp } from "@/lib/tecnico/config-app";
 import { dataHoraMarca } from "@/lib/fuso";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 import { fotoTiradaAgora, MSG_SO_CAMERA, podeGaleria, type OndeFoto } from "@/lib/tecnico/camera";
 // Varredura do app (22/12): o caminho da foto é importado junto do app, nunca na hora do clique. Sem sinal (e sem o
 // service worker com os arquivos guardados), o import tardio esperava o código até o prazo do navegador: o botão da
@@ -23,7 +24,8 @@ export interface MarcaFoto { osNumero?: string | null; endereco?: string | null 
 /** Monta as linhas da marca d'água: data/hora sempre; OS/endereço/coordenadas conforme a config. */
 async function montarLinhasMarca(config: ConfigApp, marca: MarcaFoto | undefined, quando = new Date()): Promise<string[]> {
   const linhas: string[] = [dataHoraMarca(quando)];
-  if (config.marcaDaguaOs && marca?.osNumero) linhas.push(`OS ${marca.osNumero}`);
+  // O número já pode trazer o "OS" (OS-1285): a foto dizia "OS OS-1285" (varredura do app, 22/12)
+  if (config.marcaDaguaOs && marca?.osNumero) linhas.push(rotuloDaOs(marca.osNumero));
   if (config.marcaDaguaEndereco && marca?.endereco) linhas.push(marca.endereco);
   if (config.marcaDaguaCoordenadas) {
     const pos = await posicaoAtual();
