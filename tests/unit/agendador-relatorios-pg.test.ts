@@ -252,4 +252,53 @@ describe.skipIf(!URL_PG)("agendador de relatórios (PostgreSQL real)", () => {
     expect(await prisma.envioRelatorioAgendado.count({ where: { agendamentoId: fechamento } })).toBe(0);
     expect((await listar()).some((a) => a.id === fechamento)).toBe(false);
   });
+
+  it("em partes: para antes do prazo, a parte seguinte continua de onde parou; o envio preso em ENVIANDO sai de novo", async () => {
+    como("uAdm", "e1", PRESETS.ADMINISTRADOR, "ADMIN");
+    await prisma.agendamentoRelatorio.updateMany({ data: { ativo: false } });
+    const ids: string[] = [];
+    for (const n of ["A", "B", "C"]) {
+      const c = await criar(base({ nome: `Parte ${n}`, relatorios: ["baixas"], frequencia: "DIARIA", destinatarios: [`p${n.toLowerCase()}@escritorio.exemplo`] }));
+      expect(c.status).toBe(201);
+      ids.push(c.d.agendamento.id);
+    }
+    const agora = new Date("2026-12-10T09:51:00Z");
+    correio.enviados = [];
+    // Relógio de mentira: cada leitura anda 100 ms; com prazo de 250 ms a parte manda 2 e deixa 1
+    let t = 0;
+    const relogio = () => (t += 100);
+    const p1 = await servidor.enviarAgendadosDoDia(agora, { prazoMs: 250, relogio });
+    expect(p1).toMatchObject({ agendamentos: 3, enviados: 2, faltam: 1, jaSaiu: 0 });
+    const p2 = await servidor.enviarAgendadosDoDia(agora, { prazoMs: 250, relogio });
+    expect(p2).toMatchObject({ agendamentos: 3, enviados: 1, faltam: 0, jaSaiu: 2 });
+    expect(correio.enviados.map((e) => e.para).sort()).toEqual(["pa@escritorio.exemplo", "pb@escritorio.exemplo", "pc@escritorio.exemplo"]);
+
+    // A rodada que caiu no meio: o envio de hoje ficou em ENVIANDO. O recente espera (pode estar saindo agora)
+    const dia2 = new Date("2026-12-11T09:51:00Z");
+    const { chaveAutomatica } = await import("@/lib/relatorios/agendador");
+    const preso = await prisma.envioRelatorioAgendado.create({ data: { empresaId: "e1", agendamentoId: ids[0], periodo: "10/12/2026", destinatarios: ["pa@escritorio.exemplo"], automatico: true, chaveAutomatica: chaveAutomatica(ids[0], "2026-12-11") } });
+    correio.enviados = [];
+    const q1 = await servidor.enviarAgendadosDoDia(dia2);
+    expect(q1).toMatchObject({ enviados: 2, jaSaiu: 1, retomados: 0 });
+    await prisma.$executeRawUnsafe(`UPDATE agendamento_relatorio_envios SET criado_em = now() - interval '1 hour' WHERE id = '${preso.id}'`);
+    const q2 = await servidor.enviarAgendadosDoDia(dia2);
+    expect(q2).toMatchObject({ enviados: 1, jaSaiu: 2, retomados: 1 });
+    expect(await prisma.envioRelatorioAgendado.findUnique({ where: { id: preso.id } })).toMatchObject({ situacao: "FALHOU", chaveAutomatica: null, erro: servidor.MSG_ENVIO_INTERROMPIDO });
+    expect(correio.enviados.map((e) => e.para).sort()).toEqual(["pa@escritorio.exemplo", "pb@escritorio.exemplo", "pc@escritorio.exemplo"]);
+  }, 90_000);
+
+  it("a parte seguinte: chama a mesma rota com o segredo; sem endereço ou sem segredo, não chama", async () => {
+    const chamadas: [string, RequestInit][] = [];
+    const falso = (async (u: string, i: RequestInit) => { chamadas.push([u, i]); return new Response("{}"); }) as unknown as typeof fetch;
+    const antes = process.env.CRON_SECRET;
+    process.env.CRON_SECRET = "segredo-parte";
+    expect(await servidor.chamarParte(2, "https://frivo.exemplo", falso)).toBe(true);
+    expect(chamadas[0][0]).toBe("https://frivo.exemplo/api/cron/relatorios-agendados?parte=2");
+    expect((chamadas[0][1].headers as Record<string, string>).authorization).toBe("Bearer segredo-parte");
+    expect(await servidor.chamarParte(3, "", falso)).toBe(false);
+    delete process.env.CRON_SECRET;
+    expect(await servidor.chamarParte(3, "https://frivo.exemplo", falso)).toBe(false);
+    expect(chamadas).toHaveLength(1);
+    if (antes !== undefined) process.env.CRON_SECRET = antes;
+  });
 });
