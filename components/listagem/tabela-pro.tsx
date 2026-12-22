@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PointerEventReact, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PointerEventReact, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, GripVertical, RotateCcw, Settings2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -118,7 +118,14 @@ export interface LinhaPro {
    * numa gaveta), a linha abre só pelo `aoAbrir`, nesta aba.
    */
   aoAbrir?: () => void;
+  /**
+   * O grupo da linha (ex.: o mês dos Retornos). Quando ele muda de uma linha para a seguinte, a tabela põe antes uma linha
+   * de título na largura inteira, com o `titulo` à esquerda e o `resumo` à direita. As linhas chegam já na ordem dos grupos.
+   */
+  grupo?: GrupoLinhaPro;
 }
+
+export interface GrupoLinhaPro { chave: string; titulo: ReactNode; resumo?: ReactNode }
 
 export interface OrdenacaoPro { ativa: string | null; dir: "asc" | "desc"; onOrdenar: (k: string) => void }
 
@@ -598,10 +605,22 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
               </tr>
             </thead>
             <tbody>
-              {linhas.map((l) => {
+              {linhas.map((l, i) => {
                 const abre = !!(l.href || l.aoAbrir);
+                const abreGrupo = l.grupo && l.grupo.chave !== linhas[i - 1]?.grupo?.chave;
                 return (
-                <tr key={l.id} data-linha={l.id} data-abrir={l.href ?? (l.aoAbrir ? "" : undefined)}
+                <Fragment key={l.id}>
+                {abreGrupo && (
+                  <tr data-grupo={l.grupo!.chave} className="bg-surface-alt/60">
+                    <th scope="colgroup" colSpan={visiveis.length} className="px-3 py-2 text-left font-normal">
+                      <span className="flex flex-wrap items-baseline justify-between gap-2">
+                        <span className="section-title">{l.grupo!.titulo}</span>
+                        {l.grupo!.resumo !== undefined && <span className="text-sm text-ink-muted tabular-nums">{l.grupo!.resumo}</span>}
+                      </span>
+                    </th>
+                  </tr>
+                )}
+                <tr data-linha={l.id} data-abrir={l.href ?? (l.aoAbrir ? "" : undefined)}
                   className={cn("group/linha", PLANILHA.linha, PLANILHA.linhaHover, abre && PLANILHA.linhaAbre, l.classe, selecionados?.has(l.id) && PLANILHA.linhaSelecionada)}
                   aria-selected={selecionados ? selecionados.has(l.id) : undefined} data-selecionada={selecionados?.has(l.id) ? "" : undefined}
                   tabIndex={abre ? 0 : undefined}
@@ -632,6 +651,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                     </td>
                   ))}
                 </tr>
+                </Fragment>
                 );
               })}
             </tbody>

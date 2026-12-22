@@ -6,10 +6,11 @@ import { ChevronDown, Download, ExternalLink, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tabs } from "@/components/ui/tabs";
 import { useFiltrosFavoritos } from "@/components/listagem/gaveta-filtros";
+import { TELA_FAVORITOS_RELATORIOS } from "@/components/financeiro/estrela-relatorio";
 import { relatoriosFavoritos, type GrupoRelatorios, type Relatorio } from "@/lib/financeiro/relatorios";
 
-/** A chave dos favoritos desta página (a mesma rota das preferências: "filtros:relatorios", uma lista de ids) */
-const TELA_FAVORITOS = "relatorios";
+/** A chave dos favoritos desta página (a mesma da estrela dentro de cada relatório) */
+const TELA_FAVORITOS = TELA_FAVORITOS_RELATORIOS;
 
 /** O nome do relatório como link: a tela no lugar, a impressão numa aba nova ou o PDF baixado */
 function LinkRelatorio({ r }: { r: Relatorio }) {
