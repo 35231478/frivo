@@ -7,7 +7,7 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import {
-  CARENCIA_DIAS, FORMAS_PAGAMENTO, ROTULO_COBRANCA, ROTULO_FORMA, dataBR, emAberto, planoContratavel, reais,
+  CARENCIA_DIAS, FORMAS_PAGAMENTO, msgIaTesteAcabou, msgIaTesteAviso, ROTULO_COBRANCA, ROTULO_FORMA, dataBR, emAberto, planoContratavel, reais,
   type FaseAcesso, type FormaPagamento, type PlanoTela, type SituacaoCobranca,
 } from "@/lib/assinatura/regras";
 import type { TelaAssinatura } from "@/lib/assinatura/servidor";
@@ -81,9 +81,11 @@ function UsoDoPlano({ vagas, ia }: { vagas: TelaAssinatura["vagas"]; ia: TelaAss
   const linhas = [
     { id: "tecnicos", rotulo: "Técnicos", ...vagas.tecnicos },
     { id: "usuarios", rotulo: "Usuários de escritório", ...vagas.usuarios },
-    ...(ia ? [{ id: "ia", rotulo: "Frivo IA no teste", usados: ia.usados, limite: ia.limite as number | null }] : []),
+    ...(ia ? [{ id: "ia", rotulo: "Pedidos à Frivo IA no teste", usados: ia.usados, limite: ia.limite as number | null }] : []),
   ];
-  const noLimite = linhas.some((l) => l.limite !== null && l.usados >= l.limite);
+  // As vagas: no limite, mudar de plano. A IA no teste tem o próprio aviso (a partir de 80% e quando acaba)
+  const noLimite = linhas.some((l) => l.id !== "ia" && l.limite !== null && l.usados >= l.limite);
+  const avisoIa = !ia || ia.fase === "livre" ? null : ia.fase === "acabou" ? msgIaTesteAcabou(ia.limite) : msgIaTesteAviso(ia.usados, ia.limite);
   return (
     <div className="mt-3 space-y-1" data-uso-plano>
       <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -96,6 +98,7 @@ function UsoDoPlano({ vagas, ia }: { vagas: TelaAssinatura["vagas"]; ia: TelaAss
           </div>
         ))}
       </dl>
+      {avisoIa && <p className="text-sm text-atencao-texto" data-aviso-ia-teste={ia!.fase}>{avisoIa}</p>}
       {noLimite && <p className="text-sm text-atencao-texto" data-no-limite>No limite do plano. Quem já está cadastrado continua; para cadastrar mais, mude de plano abaixo.</p>}
     </div>
   );

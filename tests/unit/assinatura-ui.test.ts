@@ -111,13 +111,27 @@ describe("Plano e assinatura", () => {
     expect(div.querySelector("[data-uso-plano]")).toBeNull();
 
     const emTeste = await montar(createElement(PlanoEAssinatura, { inicial: tela({
-      rotulo: "Teste grátis", estado: estado({ fase: "TESTE", diasDeTeste: 10 }) as any, iaNoTeste: { usados: 12, limite: 50 },
+      rotulo: "Teste grátis", estado: estado({ fase: "TESTE", diasDeTeste: 10 }) as any, iaNoTeste: { usados: 12, limite: 50, fase: "livre" },
       assinatura: { situacao: "TESTE", planoId: "p1", planoNome: "Essencial", valorCentavos: 14990, formaPagamento: null, testeAte: "2027-01-24", assinou: false, cupom: null },
     }) }));
     expect(emTeste.querySelector('[data-vaga="tecnicos"]')?.textContent).toBe("Técnicos:2 de 5");
     expect(emTeste.querySelector('[data-vaga="usuarios"]')?.textContent).toBe("Usuários de escritório:3 de 3");
-    expect(emTeste.querySelector('[data-vaga="ia"]')?.textContent).toBe("Frivo IA no teste:12 de 50");
+    expect(emTeste.querySelector('[data-vaga="ia"]')?.textContent).toBe("Pedidos à Frivo IA no teste:12 de 50");
+    expect(emTeste.querySelector("[data-aviso-ia-teste]")).toBeNull();
     expect(emTeste.querySelector("[data-no-limite]")?.textContent).toContain("Quem já está cadastrado continua");
+
+    // A partir de 80% dos pedidos do teste: quanto resta; no fim, o que fazer
+    for (const [ia, texto] of [
+      [{ usados: 40, limite: 50, fase: "aviso" }, "Restam 10 dos 50 pedidos à Frivo IA do teste grátis."],
+      [{ usados: 50, limite: 50, fase: "acabou" }, "Os 50 pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e assinatura."],
+    ] as const) {
+      const d = await montar(createElement(PlanoEAssinatura, { inicial: tela({
+        rotulo: "Teste grátis", estado: estado({ fase: "TESTE", diasDeTeste: 10 }) as any, iaNoTeste: ia, vagas: { tecnicos: { usados: 1, limite: 5 }, usuarios: { usados: 1, limite: 3 } },
+        assinatura: { situacao: "TESTE", planoId: "p1", planoNome: "Essencial", valorCentavos: 14990, formaPagamento: null, testeAte: "2027-01-24", assinou: false, cupom: null },
+      }) }));
+      expect(d.querySelector(`[data-aviso-ia-teste="${ia.fase}"]`)?.textContent).toBe(texto);
+      expect(d.querySelector("[data-no-limite]")).toBeNull();
+    }
   });
 
   it("em atraso: a frase da carência; somente leitura diz que nada foi apagado", async () => {

@@ -193,7 +193,9 @@ export function CustosDono({ inicial }: { inicial?: PainelCustos }) {
           <span data-custo-total>{totais.parcial ? <span className="text-xs text-ink-muted">pelo menos </span> : null}{brl(totais.custo)}</span>
         </Kpi>
         <Kpi rotulo="Receita por mês">{brl(totais.receita)}</Kpi>
-        <Kpi rotulo="Margem"><span className={totais.margem < 0 ? "text-atrasado-texto" : undefined}>{brl(totais.margem)}</span></Kpi>
+        <Kpi rotulo="Margem">
+          <span data-margem-total data-parcial={totais.parcial ? "sim" : "nao"}>{totais.parcial && <span className="text-xs text-ink-muted">no máximo </span>}<span className={totais.margem < 0 ? "text-atrasado-texto" : undefined}>{brl(totais.margem)}</span></span>
+        </Kpi>
         <Kpi rotulo="Acima do aviso"><span data-total-avisos>{totais.avisos}</span></Kpi>
       </dl>
 
@@ -219,8 +221,8 @@ export function CustosDono({ inicial }: { inicial?: PainelCustos }) {
                   </div>
                   <div><span className="md:hidden text-xs text-ink-muted">Custo: </span><CustoTotal l={l} /></div>
                   <div className="tabular-nums"><span className="md:hidden text-xs text-ink-muted">Receita: </span>{brl(l.receita)}</div>
-                  <div className={`tabular-nums ${l.margem.margem < 0 ? "text-atrasado-texto" : ""}`}><span className="md:hidden text-xs text-ink-muted">Margem: </span>{brl(l.margem.margem)}</div>
-                  <div className="tabular-nums"><span className="md:hidden text-xs text-ink-muted">Da mensalidade: </span>{l.margem.partePct === null ? "—" : pct(l.margem.partePct)}</div>
+                  <div className="tabular-nums" data-margem-linha data-parcial={l.margem.parcial ? "sim" : "nao"}><span className="md:hidden text-xs text-ink-muted">Margem: </span>{l.margem.parcial && <span className="text-xs text-ink-muted">no máximo </span>}<span className={l.margem.margem < 0 ? "text-atrasado-texto" : undefined}>{brl(l.margem.margem)}</span></div>
+                  <div className="tabular-nums" data-parte-linha><span className="md:hidden text-xs text-ink-muted">Da mensalidade: </span>{l.margem.partePct === null ? "—" : <>{l.margem.parcial && <span className="text-xs text-ink-muted">pelo menos </span>}{pct(l.margem.partePct)}</>}</div>
                   <div className="hidden md:flex justify-end"><ChevronDown className={`w-4 h-4 text-ink-subtle transition-transform ${aberto ? "rotate-180" : ""}`} /></div>
                 </button>
                 {aberto && (
@@ -249,7 +251,7 @@ export function CustosDono({ inicial }: { inicial?: PainelCustos }) {
       <div className="bg-white border border-surface-border rounded-card shadow-card" data-precos-custos>
         <div className="flex items-center gap-1 px-4 py-3 border-b border-surface-border">
           <h3 className="text-sm font-medium text-ink">Preços</h3>
-          <Dica rotulo="Preços" texto="Sem fonte, o preço fica a definir e o item usado não entra na soma: o custo aparece como pelo menos." />
+          <Dica rotulo="Preços" texto="Sem fonte, o preço fica a definir e o item usado não entra como zero: o custo aparece como pelo menos e a margem, como no máximo." />
           {totais.precosADefinir > 0 && <span className="ml-auto text-xs text-atencao-texto" data-precos-a-definir>{totais.precosADefinir} a definir</span>}
         </div>
         <ul className="divide-y divide-surface-border">

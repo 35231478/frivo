@@ -318,7 +318,7 @@ export async function painelCustos(mesPedido: unknown, agora: Date = new Date())
     const custo = calcularCusto(medidasDaEmpresa(medicao, l.empresaId, l.ativa), precos, config.cotacaoDolar);
     return {
       empresaId: l.empresaId, nome: l.nome, ativa: l.ativa, rotulo: l.rotulo, planoNome: l.planoNome,
-      receita, mensalidade, custo, margem: calcularMargem(receita, custo.totalReais, mensalidade, config.limiteParte), itens: custo.linhas,
+      receita, mensalidade, custo, margem: calcularMargem(receita, custo.totalReais, mensalidade, config.limiteParte, custo.parcial), itens: custo.linhas,
     };
   });
   linhas.sort((a, b) => Number(b.margem.aviso) - Number(a.margem.aviso) || b.custo.totalReais - a.custo.totalReais || b.custo.totalDolares - a.custo.totalDolares || a.nome.localeCompare(b.nome, "pt-BR"));

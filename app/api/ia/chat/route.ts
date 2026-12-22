@@ -7,7 +7,7 @@ import {
   ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso, responderPergunta,
 } from "@/lib/ia/assistente";
 import { ferramentasDisponiveis, iaLigada, MODULO_IA, type ContextoIA } from "@/lib/ia/ferramentas";
-import { conferirIaNoTeste } from "@/lib/assinatura/plano-da-empresa";
+import { avisoIaNoTeste, conferirIaNoTeste } from "@/lib/assinatura/plano-da-empresa";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 
 /**
@@ -70,7 +70,9 @@ export async function POST(req: NextRequest) {
   try {
     const resultado = await responderPergunta({ pergunta, historico, ctx });
     await registrarUso({ ctx, pergunta, resultado, duracaoMs: Date.now() - inicio });
-    return NextResponse.json({ resposta: resultado.resposta, ferramentas: resultado.ferramentas, listas: resultado.listas ?? [], propostas: resultado.propostas ?? [] });
+    // No teste grátis, a partir de 80% dos pedidos: o aviso vai junto da resposta (contado já com este pedido)
+    const avisoTeste = await avisoIaNoTeste(ctx.empresaId);
+    return NextResponse.json({ resposta: resultado.resposta, ferramentas: resultado.ferramentas, listas: resultado.listas ?? [], propostas: resultado.propostas ?? [], ...(avisoTeste && { avisoTeste }) });
   } catch (e) {
     const erro = e instanceof ErroIA ? e : new ErroIA("O Frivo IA está indisponível no momento.", 502);
     if (!(e instanceof ErroIA)) console.error("[frivo-ia] erro inesperado:", e);

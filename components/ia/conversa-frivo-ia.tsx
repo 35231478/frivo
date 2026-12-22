@@ -34,6 +34,8 @@ export interface Mensagem {
   anexo?: string;
   /** Fase 5: o que o chat preparou para confirmar na tela (cartão com Confirmar e Cancelar) e o desfecho */
   propostas?: PropostaNaConversa[];
+  /** No teste grátis, a partir de 80% dos pedidos: quantos ainda restam (ou que acabaram) */
+  avisoTeste?: string;
   /** O documento lido, em texto (o cartão com o "Abrir na Nova despesa") */
   documento?: ResumoDocumento;
 }
@@ -191,7 +193,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
       });
       const d = await res.json().catch(() => ({}));
       setMensagens((m) => [...m, res.ok
-        ? { papel: "assistente", texto: d.resposta ?? "", listas: Array.isArray(d.listas) ? d.listas : [], propostas: propostasDaResposta(d.propostas) }
+        ? { papel: "assistente", texto: d.resposta ?? "", listas: Array.isArray(d.listas) ? d.listas : [], propostas: propostasDaResposta(d.propostas), ...(typeof d.avisoTeste === "string" && { avisoTeste: d.avisoTeste }) }
         : { papel: "assistente", texto: d.erro ?? "O Frivo IA está indisponível no momento.", erro: true }]);
     } catch {
       setMensagens((m) => [...m, { papel: "assistente", texto: "Erro de conexão. Tente de novo.", erro: true }]);
@@ -296,6 +298,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
                     {m.propostas?.map((p, k) => (
                       <CartaoPropostaIA key={p.token} proposta={p} aoAbrir={aoNavegar} aoMudar={(x) => mudarProposta(i, k, x)} />
                     ))}
+                    {m.avisoTeste && <p className="mt-2 text-xs text-atencao-texto" data-aviso-teste-ia>{m.avisoTeste}</p>}
                     <div className="mt-2 flex justify-end"><BotaoCopiar texto={m.texto} /></div>
                   </>
                 ) : m.texto}

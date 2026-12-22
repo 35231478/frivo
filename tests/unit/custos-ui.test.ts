@@ -2,7 +2,7 @@
 /**
  * A aba Custos do painel do dono do Frivo, num DOM de verdade (API simulada):
  *  - custo, receita, margem e a parte da mensalidade de cada empresa; quem passa do aviso tem a marca;
- *  - custo parcial diz "pelo menos"; a IA sem cotação aparece em dólar; preço sem fonte aparece "A definir";
+ *  - custo parcial diz "pelo menos" e a margem, "no máximo"; a IA sem cotação aparece em dólar; preço sem fonte aparece "A definir";
  *  - os itens da empresa abrem ao tocar na linha (conta da empresa e sem custo explicados);
  *  - editar um preço manda valor, moeda e fonte; o erro de campo aparece na janela;
  *  - sem o SQL, o aviso aparece; trocar o mês recarrega.
@@ -31,13 +31,13 @@ const painel = (extra: Partial<PainelCustos> = {}): PainelCustos => ({
     {
       empresaId: "eB", nome: "Frio Sul (fictícia)", ativa: true, rotulo: "Em teste", planoNome: "Completo", receita: 0, mensalidade: 697,
       custo: { linhas: [], totalReais: 80, parcial: false, totalDolares: 0 },
-      margem: { receita: 0, custo: 80, margem: -80, margemPct: null, partePct: 80 / 697, aviso: true },
+      margem: { receita: 0, custo: 80, margem: -80, margemPct: null, partePct: 80 / 697, aviso: true, parcial: false },
       itens: [{ item: "ia", quantidade: 120, reais: 80, dolares: 14.5 }],
     },
     {
       empresaId: "eA", nome: "Clima Norte (fictícia)", ativa: true, rotulo: "Em dia", planoNome: "Completo", receita: 697, mensalidade: 697,
       custo: { linhas: [], totalReais: 12.5, parcial: true, totalDolares: 3.2 },
-      margem: { receita: 697, custo: 12.5, margem: 684.5, margemPct: 684.5 / 697, partePct: 12.5 / 697, aviso: false },
+      margem: { receita: 697, custo: 12.5, margem: 684.5, margemPct: 684.5 / 697, partePct: 12.5 / 697, aviso: false, parcial: true },
       itens: [
         { item: "ia", quantidade: 40, reais: null, dolares: 3.2, falta: "cotacao" },
         { item: "notas", quantidade: 30, reais: null, dolares: null, falta: "preco" },
@@ -83,6 +83,13 @@ describe("aba Custos do painel do dono", () => {
     await esperar();
     expect(chamadas[0]).toMatchObject({ url: "/api/admin/assinaturas/custos", metodo: "GET" });
     expect(div.querySelector("[data-custo-total]")?.textContent).toMatch(/pelo menos\s*R\$\s*92,50/);
+    // Preço a definir: a margem é parcial (no máximo), a parte da mensalidade é um piso (pelo menos)
+    expect(div.querySelector("[data-margem-total]")?.getAttribute("data-parcial")).toBe("sim");
+    expect(div.querySelector("[data-margem-total]")?.textContent).toMatch(/no máximo\s*R\$\s*604,50/);
+    const a = div.querySelector('[data-linha-custo="eA"]')!;
+    expect(a.querySelector("[data-margem-linha]")?.textContent).toMatch(/no máximo\s*R\$\s*684,50/);
+    expect(a.querySelector("[data-parte-linha]")?.textContent).toMatch(/pelo menos\s*1,8%/);
+    expect(div.querySelector('[data-linha-custo="eB"] [data-margem-linha]')?.getAttribute("data-parcial")).toBe("nao");
     expect(div.querySelector("[data-total-avisos]")?.textContent).toBe("1");
     const b = div.querySelector('[data-linha-custo="eB"]')!;
     expect(b.getAttribute("data-aviso")).toBe("sim");

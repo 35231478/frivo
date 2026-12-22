@@ -216,3 +216,23 @@ describe("a marca de somente leitura nas permissões da sessão", () => {
     expect((await sessao({})).user.permissoes).toEqual({});
   });
 });
+
+describe("Frivo IA no teste grátis", () => {
+  it("conta só o que a pessoa pede: o resumo automático da OS e o que o app pede sozinho ficam de fora", async () => {
+    const { contaNoLimiteDoTeste } = await import("@/lib/assinatura/regras");
+    expect(contaNoLimiteDoTeste("Quantas OS abertas?")).toBe(true);
+    expect(contaNoLimiteDoTeste("[os] resumo IA — refazer")).toBe(true);
+    expect(contaNoLimiteDoTeste("[contas a pagar] ler documento — PDF")).toBe(true);
+    for (const p of ["[os] resumo IA — conclusão da OS", "[os] resumo IA — link do cliente", "[os] resumo IA — ao abrir",
+      "[app] antes de começar IA", "[app] resumo da conclusão IA"]) expect(contaNoLimiteDoTeste(p)).toBe(false);
+  });
+
+  it("400 pedidos: livre até 319, aviso de 320 (80%) a 399, acabou em 400; o texto diz quanto resta e o que fazer", async () => {
+    const { faseIaNoTeste, msgIaTesteAviso, msgIaTesteAcabou } = await import("@/lib/assinatura/regras");
+    expect([faseIaNoTeste(0, 400), faseIaNoTeste(319, 400), faseIaNoTeste(320, 400), faseIaNoTeste(399, 400), faseIaNoTeste(400, 400), faseIaNoTeste(401, 400)])
+      .toEqual(["livre", "livre", "aviso", "aviso", "acabou", "acabou"]);
+    expect(msgIaTesteAviso(320, 400)).toBe("Restam 80 dos 400 pedidos à Frivo IA do teste grátis.");
+    expect(msgIaTesteAviso(399, 400)).toBe("Resta 1 dos 400 pedidos à Frivo IA do teste grátis.");
+    expect(msgIaTesteAcabou(400)).toBe("Os 400 pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e assinatura.");
+  });
+});

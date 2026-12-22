@@ -146,7 +146,7 @@ export interface PlanoTela {
   limiteUsuariosEscritorio: number | null;
   frivoIa: boolean;
   licitacoes: boolean;
-  /** Usos da Frivo IA durante o teste grátis; null = sem limite. */
+  /** Pedidos à Frivo IA feitos pela pessoa durante o teste grátis (o resumo automático da OS não conta); null = sem limite. */
   limiteIaTeste: number | null;
 }
 
@@ -322,3 +322,45 @@ export function rotuloDaFase(f: FaseAcesso): string {
 }
 
 export { dataBR };
+
+/* ───────────────────────── A Frivo IA no teste grátis ───────────────────────── */
+
+/**
+ * O limite da IA no teste conta só os pedidos feitos pela pessoa. O que a IA faz sozinha não conta: a empresa não pediu,
+ * e seria injusto o limite acabar sem ninguém perguntar nada (decisão do Edione, 22/12). São as perguntas gravadas em
+ * `ia_uso` com estes começos: o resumo da OS feito ao concluir, ao abrir a OS ou pelo link do cliente (o "refazer" é
+ * pedido e conta), o "Antes de começar" que o app pede ao abrir o bloco e o resumo da conclusão que o app pede ao concluir.
+ */
+export const IA_AUTOMATICA_NO_TESTE = [
+  "[os] resumo IA — conclusão da OS",
+  "[os] resumo IA — link do cliente",
+  "[os] resumo IA — ao abrir",
+  "[app] antes de começar IA",
+  "[app] resumo da conclusão IA",
+] as const;
+
+/** O pedido conta no limite do teste? (a pergunta gravada em `ia_uso`) */
+export function contaNoLimiteDoTeste(pergunta: string): boolean {
+  return !IA_AUTOMATICA_NO_TESTE.some((p) => pergunta.startsWith(p));
+}
+
+/** A partir de 80% dos pedidos do teste, a empresa é avisada */
+export const PARTE_AVISO_IA_TESTE = 0.8;
+
+export type FaseIaNoTeste = "livre" | "aviso" | "acabou";
+
+export function faseIaNoTeste(usados: number, limite: number): FaseIaNoTeste {
+  if (usados >= limite) return "acabou";
+  return usados >= Math.ceil(limite * PARTE_AVISO_IA_TESTE) ? "aviso" : "livre";
+}
+
+/** O texto quando os pedidos do teste acabam: o que aconteceu e o que fazer */
+export function msgIaTesteAcabou(limite: number): string {
+  return `Os ${limite} pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e assinatura.`;
+}
+
+/** O aviso a partir de 80%: quantos pedidos ainda restam */
+export function msgIaTesteAviso(usados: number, limite: number): string {
+  const resta = Math.max(0, limite - usados);
+  return `Resta${resta === 1 ? "" : "m"} ${resta} dos ${limite} pedidos à Frivo IA do teste grátis.`;
+}

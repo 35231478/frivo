@@ -150,22 +150,35 @@ describe.skipIf(!URL_PG)("o que o plano permite (PostgreSQL real)", () => {
 
   it("IA no teste: o limite do plano vale só no teste sem pagamento", async () => {
     quando("2027-01-10T13:00:00Z");
-    expect(await plano.iaNoTeste("eC")).toEqual({ usados: 0, limite: 2 });
-    const uso = (usuarioId: string, sucesso: boolean, quando: string) => ({ empresaId: "eC", usuarioId, modelo: "ficticio", pergunta: "?", sucesso, criadoEm: new Date(quando) });
+    expect(await plano.iaNoTeste("eC")).toEqual({ usados: 0, limite: 2, fase: "livre" });
+    const uso = (usuarioId: string, sucesso: boolean, quando: string, pergunta = "?") => ({ empresaId: "eC", usuarioId, modelo: "ficticio", pergunta, sucesso, criadoEm: new Date(quando) });
     await prisma.iaUso.createMany({ data: [
-      uso("uC", true, "2027-01-03T12:00:00Z"), uso("uC2", false, "2027-01-04T12:00:00Z"), uso("uC2", true, "2027-01-05T12:00:00Z"),
+      uso("uC", true, "2027-01-03T12:00:00Z"), uso("uC2", false, "2027-01-04T12:00:00Z"),
       // Antes do teste começar: não conta
       uso("uC", true, "2026-12-20T12:00:00Z"),
+      // O que a IA faz sozinha não conta: a empresa não pediu
+      uso("uC", true, "2027-01-05T12:00:00Z", "[os] resumo IA — conclusão da OS"),
+      uso("uC", true, "2027-01-05T13:00:00Z", "[os] resumo IA — link do cliente"),
+      uso("uC", true, "2027-01-05T14:00:00Z", "[os] resumo IA — ao abrir"),
+      uso("uC2", true, "2027-01-05T15:00:00Z", "[app] antes de começar IA"),
+      uso("uC2", true, "2027-01-05T16:00:00Z", "[app] resumo da conclusão IA"),
     ] });
-    expect(await plano.iaNoTeste("eC")).toEqual({ usados: 2, limite: 2 });
-    expect(await plano.conferirIaNoTeste("eC")).toBe(plano.MSG_IA_LIMITE_TESTE);
+    expect(await plano.iaNoTeste("eC")).toEqual({ usados: 1, limite: 2, fase: "livre" });
+    expect(await plano.conferirIaNoTeste("eC")).toBeNull();
+    expect(await plano.avisoIaNoTeste("eC")).toBeNull();
+    // Refazer o resumo é pedido da pessoa: conta
+    await prisma.iaUso.create({ data: uso("uC2", true, "2027-01-06T12:00:00Z", "[os] resumo IA — refazer") });
+    expect(await plano.iaNoTeste("eC")).toEqual({ usados: 2, limite: 2, fase: "acabou" });
+    const acabou = "Os 2 pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e assinatura.";
+    expect(await plano.conferirIaNoTeste("eC")).toBe(acabou);
+    expect(await plano.avisoIaNoTeste("eC")).toBe(acabou);
     // Pela rota: recusa antes de chamar a IA (nada sai para a rede)
     process.env.ANTHROPIC_API_KEY = "chave-ficticia-nao-usada";
     como("uC", "eC");
     const r = await rotaIa.POST(new NextRequest("http://localhost/api/ia/chat", { method: "POST", body: JSON.stringify({ pergunta: "Quantas OS abertas?" }) }));
     delete process.env.ANTHROPIC_API_KEY;
     expect(r.status).toBe(429);
-    expect((await r.json()).erro).toBe(plano.MSG_IA_LIMITE_TESTE);
+    expect((await r.json()).erro).toBe(acabou);
     // Empresa sem assinatura e a do Essencial pago: sem esse limite
     expect([await plano.iaNoTeste("eLivre"), await plano.iaNoTeste("eE")]).toEqual([null, null]);
   });
@@ -203,7 +216,7 @@ describe.skipIf(!URL_PG)("o que o plano permite (PostgreSQL real)", () => {
     const { estado } = await srv.estadoDaEmpresa("eC");
     expect(estado).toMatchObject({ fase: "LEITURA", testeAcabou: true });
     expect(await prisma.usuario.count({ where: { empresaId: "eC" } })).toBe(2);
-    expect(await prisma.iaUso.count({ where: { empresaId: "eC" } })).toBe(4);
+    expect(await prisma.iaUso.count({ where: { empresaId: "eC" } })).toBe(9);
   });
 
   it("mudar o preço do plano não muda o de quem já assinou, nem ao trocar a forma de pagamento", async () => {

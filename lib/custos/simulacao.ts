@@ -82,5 +82,16 @@ export function custoDoLimite(limite: number, mensalidade = 697, cotacao: { min:
   return { limite, usdMedio: r4(limite * CUSTO_USO_IA.medio), usdPior: r4(limite * CUSTO_USO_IA.maximo), medio, pior, parteMedia: medio / mensalidade, partePior: pior / mensalidade };
 }
 
-/** O limite recomendado no PR (usos da IA nos 30 dias de teste) */
+/** O limite do teste grátis (pedidos feitos pela pessoa nos 30 dias), decidido pelo Edione em 22/12 */
 export const LIMITE_IA_TESTE_RECOMENDADO = 400;
+
+/**
+ * O custo de um teste grátis inteiro no plano com IA: os pedidos feitos pela pessoa (no máximo o limite) e o que a IA
+ * faz sozinha, que não conta no limite e não tem teto (um resumo por OS concluída). `os` = OS concluídas no teste.
+ */
+export function custoDoTeste(limite: number, os: number, mensalidade = 697, cotacao: { min: number; max: number } = { min: 5, max: 6 }) {
+  const usos = limite + os;
+  const medio = r2(usos * CUSTO_USO_IA.medio * cotacao.min);
+  const pior = r2(usos * CUSTO_USO_IA.maximo * cotacao.max);
+  return { limite, os, usos, medio, pior, parteMedia: medio / mensalidade, partePior: pior / mensalidade };
+}

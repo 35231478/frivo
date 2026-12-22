@@ -3,7 +3,7 @@ import { calcularCusto, calcularMargem, limitesDoMes, mesDeBrasilia, mesValido, 
 import { ITENS, PRECOS, partesDosTokens, precosEmVigor } from "@/lib/custos/itens";
 import { PRECOS_MODELO_IA } from "@/lib/ia/precos";
 import { lerConfigDigitada, lerPreco, numeroDoTexto } from "@/lib/custos/servidor";
-import { CUSTO_USO_IA, LIMITE_IA_TESTE_RECOMENDADO, PERFIS, custoDoLimite, simular } from "@/lib/custos/simulacao";
+import { CUSTO_USO_IA, LIMITE_IA_TESTE_RECOMENDADO, PERFIS, custoDoLimite, custoDoTeste, simular } from "@/lib/custos/simulacao";
 
 const usd = (valor: number | null, porUnidades = 1): Preco => ({ valor, moeda: "USD", porUnidades });
 const brl = (valor: number | null, porUnidades = 1): Preco => ({ valor, moeda: "BRL", porUnidades });
@@ -94,6 +94,13 @@ describe("custos: margem e aviso", () => {
     expect(calcularMargem(0, 500, null, 0.1).aviso).toBe(false);
     expect(calcularMargem(397, 500, 397, null).aviso).toBe(false);
   });
+
+  it("preço a definir: a margem é parcial (um teto), nunca como se o item custasse zero", () => {
+    expect(calcularMargem(697, 12.5, 697, 0.1, true)).toMatchObject({ margem: 684.5, parcial: true, aviso: false });
+    expect(calcularMargem(697, 12.5, 697, 0.1).parcial).toBe(false);
+    // O piso do custo já passa do aviso: avisa mesmo parcial
+    expect(calcularMargem(697, 80, 697, 0.1, true)).toMatchObject({ parcial: true, aviso: true });
+  });
 });
 
 describe("custos: meses de Brasília", () => {
@@ -152,5 +159,9 @@ describe("custos: simulação de empresa pequena, média e grande", () => {
     expect(l.partePior).toBeLessThan(0.12);
     expect(LIMITE_IA_TESTE_RECOMENDADO).toBeGreaterThanOrEqual(PERFIS[1].perguntas + PERFIS[1].orcamentos);
     expect(CUSTO_USO_IA.maximo).toBeLessThanOrEqual(0.06);
+    // O teste inteiro de uma empresa média: os 400 pedidos e os 350 resumos automáticos, que não contam no limite
+    const t = custoDoTeste(LIMITE_IA_TESTE_RECOMENDADO, PERFIS[1].os);
+    expect(t).toMatchObject({ usos: 750, medio: 48.38, pior: 145.8 });
+    expect(t.partePior).toBeLessThan(0.21);
   });
 });

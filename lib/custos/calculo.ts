@@ -103,6 +103,11 @@ export interface Margem {
   margemPct: number | null;
   /** Parte da mensalidade que o custo usa (0 a 1+); null sem mensalidade de base */
   partePct: number | null;
+  /**
+   * Algum item usado está "A definir" (ou sem cotação): o custo é um piso, a margem é um teto e a parte da mensalidade
+   * é um piso. A tela mostra "pelo menos" e "no máximo"; nada que esteja a definir entra como zero.
+   */
+  parcial: boolean;
   /** O custo passou da parte da mensalidade que o dono definiu */
   aviso: boolean;
 }
@@ -112,14 +117,15 @@ export interface Margem {
  *  - `receita`: o que a empresa paga no mês (0 no teste, isenta ou sem assinatura);
  *  - `mensalidade`: a base do aviso. Quem paga: a própria mensalidade. No teste: o valor do plano (o que vai pagar),
  *    para o dono ver se o teste está caro. Isenta ou sem plano: null (sem base, sem aviso);
- *  - `limiteParte`: a parte da mensalidade (0 a 1) a partir da qual o dono quer o aviso; null = ainda não definida.
+ *  - `limiteParte`: a parte da mensalidade (0 a 1) a partir da qual o dono quer o aviso; null = ainda não definida;
+ *  - `parcial`: o custo é só o que já tem preço (há item usado a definir). O aviso ainda vale quando o piso já passa.
  */
-export function calcularMargem(receita: number, custo: number, mensalidade: number | null, limiteParte: number | null): Margem {
+export function calcularMargem(receita: number, custo: number, mensalidade: number | null, limiteParte: number | null, parcial = false): Margem {
   const margem = r2(receita - custo);
   const base = mensalidade !== null && mensalidade > 0 ? mensalidade : null;
   const partePct = base !== null ? custo / base : null;
   const aviso = limiteParte !== null && base !== null && custo > base * limiteParte;
-  return { receita: r2(receita), custo: r2(custo), margem, margemPct: receita > 0 ? margem / receita : null, partePct, aviso };
+  return { receita: r2(receita), custo: r2(custo), margem, margemPct: receita > 0 ? margem / receita : null, partePct, aviso, parcial };
 }
 
 /** "2026-12" → o começo e o fim (exclusivo) do mês em Brasília, como instantes UTC (Brasília = UTC-3, sem horário de verão) */
