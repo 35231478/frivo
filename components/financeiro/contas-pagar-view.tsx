@@ -132,7 +132,7 @@ const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
   { key: "VENCE_HOJE", rotulo: "Vencem hoje (R$)", cor: "text-atencao-texto" },
   { key: "A_VENCER", rotulo: "A vencer (R$)", cor: "text-acento" },
   { key: "PAGO", rotulo: "Pagos (R$)", cor: "text-ok-texto" },
-  { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta pagar; pagos, pelo valor pago." },
+  { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta pagar; pagos, pelo que já foi pago, no todo ou em parte." },
 ];
 
 /** Os parâmetros da tela que não são filtro: o painel aberto (PR C) */

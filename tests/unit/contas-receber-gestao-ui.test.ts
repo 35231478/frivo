@@ -608,7 +608,7 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 98.765,40", "1 conta"]);
     expect([valor("VENCE_HOJE"), qtd("VENCE_HOJE")]).toEqual(["R$ 500,00", "1 conta"]);
     expect([valor("A_VENCER"), qtd("A_VENCER")]).toEqual(["R$ 200,00", "1 conta"]); // em aberto é pelo saldo
-    expect([valor("RECEBIDO"), valor("PERDA")]).toEqual(["R$ 0,00", "R$ 0,00"]);
+    expect([valor("RECEBIDO"), valor("PERDA")]).toEqual(["R$ 100,00", "R$ 0,00"]); // o que já entrou da recebida em parte
     expect($$("[data-tabela-receber] tr[data-selecionada]").map((tr) => tr.getAttribute("data-linha-conta"))).toEqual(["cr2", "cr3", "cr6"]);
     expect($$("[data-cartoes-receber] li[data-selecionada]").map((li) => li.getAttribute("data-cartao-conta"))).toEqual(["cr2", "cr3", "cr6"]);
     expect($("[data-tabela-receber] [data-linha-conta=cr2]")!.className).toContain("bg-primary-50");
@@ -621,6 +621,6 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     // A recebida e a perda marcadas entram na quebra delas
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr4]"));
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr5]"));
-    expect([valor("RECEBIDO"), valor("PERDA"), txt($("[data-painel-total]"))]).toEqual(["R$ 800,00", "R$ 300,00", "R$ 2.000,00"]);
+    expect([valor("RECEBIDO"), valor("PERDA"), txt($("[data-painel-total]"))]).toEqual(["R$ 1.000,00", "R$ 300,00", "R$ 2.000,00"]); // 500 + 200 + 1.000 + 300 = 2.000
   });
 });
