@@ -46,7 +46,24 @@ node scripts/ci/atualizar-duracoes.mjs <id da rodada do CI>
 
 ## Depois
 
-Preenchido com a rodada do PR desta mudança (ver a descrição do PR).
+Medido na rodada 51034462561 do PR 1245 (a segunda, com o cache de `node_modules` já montado), em 22/12 entre 10h30 e 11h22 UTC, com as outras sessões abrindo PR ao mesmo tempo. É uma rodada só: as medianas de verdade saem das próximas.
+
+| | Antes (mediana) | Depois |
+|---|---|---|
+| Execução: typecheck | 5,6 min | **3,8 min** |
+| Execução: build de produção | 11,8 min | **8,3 min** |
+| Execução: shards de teste (mediana / mais lento) | 12,7 / até 17,2 min | **10,6 / 12,2 min** |
+| Execução: robô de varredura (rápido) | 21,2 min | **12,9 min** (sem compilar de novo) |
+| Minutos de runner por push de PR | ~115 min | **~87 min (−25%)** |
+| Fila até o primeiro job começar | 10 a 13,5 min | 14,1 min |
+| **Do push ao verde** | **46 min** | **43,5 min** (fora os 8,6 min em que a rodada anterior, presa, segurou esta) |
+
+**Leitura:**
+
+- **A execução caiu em todos os jobs.** O caminho que decide o verde, sem fila, é o shard mais lento: foi de ~16 min (p90 do antes) para 12,2 min. Com os shards equilibrados (abaixo), a previsão é de ~10,5 min.
+- **O tempo total ainda é decidido pela fila.** A conta tem 20 runners para 11 sessões. Os 25% a menos de runner por PR encurtam a fila de todos à medida que os PRs passam a usar o CI novo, mas numa rodada isolada o ganho aparece pouco. Só mais runners simultâneos (abaixo, custa dinheiro) tiram a fila do caminho.
+- **Os shards saíram desiguais (7,9 a 12,2 min).** Os pesos de `tests/duracoes-testes.json` ainda eram da época do `db push`. Foram atualizados com as duas rodadas medidas, e a divisão prevista fica entre 1.204 e 1.249 s de teste por shard.
+- **Rodada antiga presa.** Num push novo, a rodada anterior do PR não foi cancelada sozinha e segurou a nova por 8,6 min: o job do robô dela esperava runner. Só saiu com o cancelamento forçado (`force-cancel`). Se voltar a acontecer, o robô sai do `workflow_call` e vira um job comum do `ci.yml`.
 
 ## Se quiser ir além (custa dinheiro, não contratado)
 
