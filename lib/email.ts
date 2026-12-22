@@ -1,13 +1,14 @@
 import { Resend } from "resend";
 import { descricaoParaCobranca, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { serieDaConta } from "@/lib/financeiro/serie";
-import { enderecoEmLinha, numeroDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
+import { numeroDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
 import { TipoContato, TipoComunicacao, CanalComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
 import { emailContatoPrincipal } from "@/lib/cliente/cobranca-destino";
 import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, textoPrazo, blocoPixDoBoleto, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
-import { formatarCpfCnpj, formatarMoeda, formatarData, formatarTelefone, nomeMes } from "@/lib/utils";
+import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
+import { formatarCpfCnpj, formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
 import { valoresDoRecibo } from "@/lib/financeiro/recibo";
 import { diasAteDiaCivil } from "@/lib/fuso";
 import { adaptadorDoBoleto } from "@/lib/bancos";
@@ -53,13 +54,6 @@ export async function logoEmLinha(logo: string | null | undefined): Promise<Buff
   }
 }
 
-/** O rodapé do e-mail leva o endereço inteiro (rua, número, bairro, cidade, CEP) e o telefone com a pontuação */
-const ENDERECO_EMPRESA = { endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } as const;
-const telefoneDoEmail = (e: { telefone: string | null; celular?: string | null }) => {
-  const t = e.telefone?.trim() || e.celular?.trim();
-  return t ? formatarTelefone(t) : null;
-};
-
 /** Envia um e-mail usando um template (tipo) e registra no email_log. */
 export async function enviarEmail(empresaId: string, p: {
   tipo: string;
@@ -85,7 +79,7 @@ export async function enviarEmail(empresaId: string, p: {
   const [empresa, visual] = await Promise.all([
     prisma.empresa.findUnique({
       where: { id: empresaId },
-      select: { nome: true, nomeFantasia: true, telefone: true, celular: true, email: true, site: true, logo: true, ...ENDERECO_EMPRESA },
+      select: SELECT_EMPRESA_EMAIL,
     }),
     // A cor da empresa (a do portal) no cabeçalho e no botão, e o logo do portal quando houver (Varredura POR-12)
     prisma.configuracao.findUnique({ where: { empresaId }, select: { portalCorPrimaria: true, portalLogo: true } }),
@@ -99,9 +93,10 @@ export async function enviarEmail(empresaId: string, p: {
   const assuntoBase = tpl?.assunto ?? def?.assunto ?? "{{empresa_nome}}";
   const corpoBase = tpl?.corpo ?? def?.corpo ?? "";
 
+  const dadosEmpresa = empresaDoEmail(empresa);
   const vars: Record<string, string> = {
-    empresa_nome: empresa.nomeFantasia ?? empresa.nome,
-    empresa_telefone: telefoneDoEmail(empresa) ?? "",
+    empresa_nome: dadosEmpresa.nome,
+    empresa_telefone: dadosEmpresa.telefone ?? "",
     empresa_email: empresa.email ?? "",
     empresa_site: empresa.site ?? "",
     ...p.variaveis,
@@ -110,7 +105,6 @@ export async function enviarEmail(empresaId: string, p: {
   const assunto = substituirVariaveis(assuntoBase, vars);
   const corpoHtml = substituirVariaveisHtml(corpoBase, vars);
   const botaoUrl = def?.botaoVar ? vars[def.botaoVar] : undefined;
-  const dadosEmpresa: DadosEmpresaEmail = { nome: empresa.nomeFantasia ?? empresa.nome, telefone: telefoneDoEmail(empresa), email: empresa.email, site: empresa.site, endereco: enderecoEmLinha(empresa), logo: empresa.logo };
   const logo = await logoEmLinha(visual?.portalLogo || empresa.logo);
   const html = montarEmailHtml({ empresa: dadosEmpresa, corpoHtml, botaoLabel: botaoUrl ? def?.botaoLabel : undefined, botaoUrl: botaoUrl || undefined, cor: visual?.portalCorPrimaria, logoSrc: logo ? `cid:${CID_LOGO}` : null });
 
@@ -164,8 +158,8 @@ export async function enviarEmailInterno(
 export async function enviarEmailTeste(empresaId: string, para: string): Promise<ResultadoEmail> {
   const cfg = await carregarConfig(empresaId);
   if (!cfg?.completo) return { ok: false, erro: "Preencha API Key e remetente e ative os e-mails." };
-  const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, telefone: true, email: true, site: true, logo: true, ...ENDERECO_EMPRESA } });
-  const dados: DadosEmpresaEmail = { nome: empresa?.nomeFantasia ?? empresa?.nome ?? "Frivo", telefone: empresa && telefoneDoEmail(empresa), email: empresa?.email, site: empresa?.site, endereco: empresa && enderecoEmLinha(empresa), logo: empresa?.logo };
+  const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_EMAIL });
+  const dados: DadosEmpresaEmail = empresa ? empresaDoEmail(empresa) : { nome: "Frivo" };
   const html = montarEmailHtml({ empresa: dados, corpoHtml: "<p>Este é um <strong>e-mail de teste</strong>. Se ele chegou, a configuração do Resend está funcionando.</p>" });
   try {
     const resend = new Resend(cfg.apiKeyDecrypted!);

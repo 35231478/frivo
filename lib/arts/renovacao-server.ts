@@ -11,6 +11,7 @@
  *  - WhatsApp: o mesmo texto pronto, com o link, pelo botão da tela (wa.me) — também fica no histórico.
  */
 import { createHash, randomBytes } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { enviarEmail } from "@/lib/email";
 import { decodificarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
@@ -27,7 +28,6 @@ import { plural } from "@/lib/texto/plural";
 const DIA_MS = 86_400_000;
 const brData = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10).split("-").reverse().join("/") : null);
 const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
-const escapar = (s: string | null | undefined) => (s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const baseUrl = () => (process.env.NEXTAUTH_URL || process.env.APP_URL || "").replace(/\/$/, "");
 export const linkDoToken = (token: string) => `${baseUrl()}/art/${token}`;
 
@@ -149,6 +149,31 @@ export async function whatsappDaRenovacao(empresaId: string, alvo: Pick<AlvoArt,
 
 type Resumo = { empresas: number; enviados: number; falhas: number; escritorio: number };
 
+/** Uma reserva parada há mais que isto é de uma rodada interrompida: a próxima rotina pode tentar de novo */
+const RESERVA_VALE_MS = 60 * 60 * 1000;
+const RESERVADO = "Envio em andamento.";
+
+/** Grava o envio com a chave ANTES do e-mail sair. Devolve o id, ou null quando outra rodada já tem a chave. */
+async function reservarEnvio(dados: Omit<Prisma.ArtEnvioUncheckedCreateInput, "chave" | "ok" | "erro">, chave: string | null): Promise<string | null> {
+  if (chave) {
+    await prisma.artEnvio.updateMany({
+      where: { empresaId: dados.empresaId, chave, ok: false, erro: RESERVADO, criadoEm: { lt: new Date(Date.now() - RESERVA_VALE_MS) } },
+      data: { chave: null, erro: "O envio foi interrompido." },
+    });
+  }
+  try {
+    return (await prisma.artEnvio.create({ data: { ...dados, chave, ok: false, erro: RESERVADO, criadoEm: new Date() }, select: { id: true } })).id;
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return null;
+    throw e;
+  }
+}
+
+/** O resultado do envio. A falha solta a chave (fica no histórico e é tentada de novo amanhã), menos a do RT sem e-mail. */
+async function concluirEnvio(id: string, ok: boolean, erro: string | null, manterChave = false) {
+  await prisma.artEnvio.update({ where: { id }, data: { ok, erro, ...(ok || manterChave ? {} : { chave: null }) } });
+}
+
 /** Os e-mails devidos hoje de UMA empresa (só com a renovação ligada) */
 export async function processarRenovacoesDaEmpresa(empresaId: string, agora = new Date()): Promise<Resumo> {
   const r: Resumo = { empresas: 1, enviados: 0, falhas: 0, escritorio: 0 };
@@ -176,11 +201,17 @@ export async function processarRenovacoesDaEmpresa(empresaId: string, agora = ne
       const chaveSemEmail = `${chaveEnvio(alvo, etapa)}:SEM_EMAIL`;
       if (!para && feitas.some((f) => f.chave === chaveSemEmail)) continue;
       // O escritório primeiro, quando o contrato não tem a vigência confirmada (uma vez por alvo)
-      if (c.dados.aguardandoContrato && !feitas.some((f) => f.etapa === "ESCRITORIO_CONTRATO")) {
+      if (c.dados.aguardandoContrato && !feitas.some((f) => f.ok && f.etapa === "ESCRITORIO_CONTRATO")) {
         const ok = await avisarEscritorio(empresaId, alvo, escritorio, "Contrato aguardando renovação: confirme a vigência antes de renovar a ART",
           c.dados, chaveEnvio(alvo, "ESCRITORIO_CONTRATO"), "ESCRITORIO_CONTRATO");
         if (ok) r.escritorio++;
       }
+      // A etapa é reservada antes de enviar: duas rodadas ao mesmo tempo não mandam o mesmo e-mail
+      const envio = {
+        empresaId, artId: alvo.artId, artItemId: alvo.itemId, etapa, canal: "EMAIL", para, cc: escritorio && escritorio !== para ? escritorio : null,
+      };
+      const reservado = await reservarEnvio(envio, para ? chaveEnvio(alvo, etapa) : chaveSemEmail);
+      if (!reservado) continue;
       let ok = false, erro: string | null = null;
       if (!para) erro = c.rt ? "O responsável técnico não tem e-mail cadastrado." : "Sem responsável técnico (na ART, no contrato e na empresa).";
       else {
@@ -190,18 +221,15 @@ export async function processarRenovacoesDaEmpresa(empresaId: string, agora = ne
         const res = await enviarEmail(empresaId, {
           tipo: "ART_RENOVACAO", para, cc: escritorio && escritorio !== para ? [escritorio] : undefined, referenciaId: alvo.artId, referenciaTipo: "ART",
           variaveis: {
-            rt_nome: escapar(c.rt?.nome), art_numero: escapar(c.art.numero), art_termino: dados.artTermino ?? "—", art_situacao: textoDias(dados.dias),
-            cliente_nome: escapar(dados.contratante.nome), dados_art: htmlRenovacao(dados), link_renovacao: l.link, validade_link: l.validade,
+            rt_nome: c.rt?.nome ?? "", art_numero: c.art.numero, art_termino: dados.artTermino ?? "—", art_situacao: textoDias(dados.dias),
+            cliente_nome: dados.contratante.nome, dados_art: htmlRenovacao(dados), link_renovacao: l.link, validade_link: l.validade,
           },
           anexos: bytes?.length ? [{ nome: c.contratoAnexo!.nome, conteudo: bytes }] : undefined,
         });
         ok = res.ok; erro = res.ok ? null : (res.erro ?? "Erro no envio.");
       }
       // A chave só no envio que deu certo: a falha fica no histórico e é tentada de novo amanhã
-      await prisma.artEnvio.create({ data: {
-        empresaId, artId: alvo.artId, artItemId: alvo.itemId, etapa, canal: "EMAIL", para, cc: escritorio && escritorio !== para ? escritorio : null,
-        ok, erro, chave: ok ? chaveEnvio(alvo, etapa) : !para ? chaveSemEmail : null,
-      } });
+      await concluirEnvio(reservado, ok, erro, !para);
       if (ok) r.enviados++; else r.falhas++;
     }
   }
@@ -210,19 +238,21 @@ export async function processarRenovacoesDaEmpresa(empresaId: string, agora = ne
 
 async function avisarEscritorio(empresaId: string, alvo: Pick<AlvoArt, "artId" | "itemId">, para: string | null, mensagem: string,
   dados: Omit<DadosRenovacao, "link" | "validadeLink">, chave: string | null, etapa: string): Promise<boolean> {
+  const reservado = await reservarEnvio({ empresaId, artId: alvo.artId, artItemId: alvo.itemId, etapa, canal: "EMAIL", para }, chave);
+  if (!reservado) return false;
   let ok = false, erro: string | null = null;
   if (!para) erro = "Sem e-mail do escritório (Configurações › ARTs ou o e-mail da empresa).";
   else {
     const res = await enviarEmail(empresaId, {
       tipo: "ART_ESCRITORIO", para, referenciaId: alvo.artId, referenciaTipo: "ART",
       variaveis: {
-        mensagem_escritorio: escapar(mensagem), art_numero: escapar(dados.artNumero), art_termino: dados.artTermino ?? "—",
-        cliente_nome: escapar(dados.contratante.nome), dados_art: htmlRenovacao({ ...dados, link: "", validadeLink: "" }),
+        mensagem_escritorio: mensagem, art_numero: dados.artNumero, art_termino: dados.artTermino ?? "—",
+        cliente_nome: dados.contratante.nome, dados_art: htmlRenovacao({ ...dados, link: "", validadeLink: "" }),
       },
     });
     ok = res.ok; erro = res.ok ? null : (res.erro ?? "Erro no envio.");
   }
-  await prisma.artEnvio.create({ data: { empresaId, artId: alvo.artId, artItemId: alvo.itemId, etapa, canal: "EMAIL", para, ok, erro, chave: ok ? chave : null } });
+  await concluirEnvio(reservado, ok, erro);
   return ok;
 }
 

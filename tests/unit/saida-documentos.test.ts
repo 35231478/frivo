@@ -3,6 +3,7 @@
  * O que sai do sistema, documento a documento, com pouco dado, com campo faltando e com valor quebrado (dados
  * fictícios). Cada caso é um defeito visto no papel em 22/12: docs/varredura/VARREDURA-SAIDAS.md.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -184,5 +185,15 @@ describe("relatório mensal do contrato", () => {
     const { whereCumprimento } = await import("@/lib/prazos/cumprimento-server");
     expect(whereCumprimento("e1", { contratoId: "c1", semPmoc: true })).toMatchObject({ pmocExecucoes: { none: {} } });
     expect(whereCumprimento("e1", { contratoId: "c1" })).not.toHaveProperty("pmocExecucoes");
+  });
+});
+
+describe("página pública impressa direto pelo navegador", () => {
+  it.each(["orcamento", "medicao", "relatorio", "relatorio/os"])("%s: o topo e os botões de resposta não vão para o papel", (p) => {
+    const s = readFileSync(`app/(publico)/${p}/[token]/page.tsx`, "utf8");
+    expect(s).toMatch(/<header className="[^"]*print:hidden"/);
+    for (const c of ["RespostaPublica", "AprovacaoMedicao", "AprovacaoRelatorio", "ConfirmarRecebimento"]) {
+      for (const m of s.matchAll(new RegExp(`.{26}<${c}\\b`, "g"))) expect(m[0]).toContain("print:hidden");
+    }
   });
 });

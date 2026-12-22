@@ -61,8 +61,8 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
   const empresaNome = dados.empresa.nomeFantasia ?? dados.empresa.nome;
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="bg-white border-b border-surface-border py-4 px-6">
+    <div className="min-h-screen flex flex-col print:block print:min-h-0">
+      <header className="bg-white border-b border-surface-border py-4 px-6 print:hidden">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 flex-wrap">
           {peloPortal ? (
             <>
@@ -86,17 +86,17 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
         </div>
       </header>
 
-      <main className="flex-1 py-6 px-3 sm:px-4">
-        <div className="max-w-4xl mx-auto bg-white rounded-card shadow-card p-4 sm:p-6 md:p-10" lang={idioma === "pt" ? "pt-BR" : idioma}>
+      <main className="flex-1 py-6 px-3 sm:px-4 print:p-0">
+        <div className="max-w-4xl mx-auto bg-white rounded-card shadow-card p-4 sm:p-6 md:p-10 print:p-0 print:shadow-none" lang={idioma === "pt" ? "pt-BR" : idioma}>
           <RelatorioOsDocumento dados={dados} config={config} executadoPor={executadoPor} idioma={idioma} recolher />
           {/* O link antigo da atividade chega com #atividade-<id>: a seção fica no topo enquanto as fotos acomodam a página */}
           <ManterAncora />
         </div>
-        {confirmacao && <ConfirmarRecebimento {...confirmacao} />}
+        {confirmacao && <div className="print:hidden"><ConfirmarRecebimento {...confirmacao} /></div>}
         {/* Relatório único (e): o PDF do servidor é o da OS, um só (todas as atividades concluídas), com o código que o
             PDF imprime ao lado do QR. Em português, como o PDF; em outro idioma, o "Imprimir / PDF" do topo */}
         {idioma === "pt" ? (
-          <AcoesRelatorioAtividade pdf={linkPdfDoRelatorioOs(token)} portal={portal} imprimir={false} codigo={codigoVerificacao(token)} />
+          <div className="print:hidden"><AcoesRelatorioAtividade pdf={linkPdfDoRelatorioOs(token)} portal={portal} imprimir={false} codigo={codigoVerificacao(token)} /></div>
         ) : portal && (
           <div className="max-w-4xl mx-auto mt-4 flex justify-center print:hidden">
             <a href={portal} target="_blank" rel="noopener noreferrer" data-entrar-portal

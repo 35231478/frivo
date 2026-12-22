@@ -21,6 +21,7 @@ import { jornadaDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { fimDoDiaUtil } from "@/lib/atendimento/prazo";
 import { baseUrl, enviarEmailInterno } from "@/lib/email";
 import { montarEmailHtml } from "@/lib/email-templates";
+import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { carregarGaleria, equipamentosDaOs } from "@/lib/os/galeria-server";
 import {
   DIAS_PENDENCIA_PADRAO, WHERE_OS_ORCAMENTO_A_FAZER, estadoDaPendencia, pedeOrcamento, textoDaOrigem, textoDoPrazo,
@@ -269,7 +270,7 @@ export async function avisarPendencia(pendenciaId: string, etapa: "NOVA" | "VENC
           id: true, numero: true, chamadoNumero: true,
           cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } },
           atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true, pedirOrcamento: true } } } },
-          empresa: { select: { nome: true, nomeFantasia: true, telefone: true, email: true, site: true, logo: true, endereco: true, cidade: true, estado: true } },
+          empresa: { select: SELECT_EMPRESA_EMAIL },
         },
       },
     },
@@ -286,7 +287,7 @@ export async function avisarPendencia(pendenciaId: string, etapa: "NOVA" | "VENC
   const corpo = etapa === "NOVA"
     ? `<p>Orçamento a fazer na <strong>${esc(rotuloDaOs(numero))}</strong>: <strong>${esc(cliente)}</strong>${esc(local)}.</p><p>${esc(origem)}</p>${pedido ? `<p>O técnico escreveu: “${esc(pedido)}”</p>` : ""}<p>Prazo: ${esc(textoDoPrazo(p.prazoEm))}.</p>`
     : `<p>O prazo do orçamento da <strong>${esc(rotuloDaOs(numero))}</strong> (<strong>${esc(cliente)}</strong>${esc(local)}) venceu ${esc(textoDoPrazo(p.prazoEm).replace("até ", "em "))}.</p><p>Crie o orçamento pela OS ou dispense com o motivo.</p>`;
-  const html = montarEmailHtml({ empresa: { ...os.empresa, nome: os.empresa.nomeFantasia ?? os.empresa.nome }, corpoHtml: corpo, botaoLabel: "Abrir a OS", botaoUrl: `${baseUrl()}/ordens/${os.id}` });
+  const html = montarEmailHtml({ empresa: empresaDoEmail(os.empresa), corpoHtml: corpo, botaoLabel: "Abrir a OS", botaoUrl: `${baseUrl()}/ordens/${os.id}` });
   const assunto = etapa === "NOVA" ? `Orçamento a fazer: ${rotuloDaOs(numero)} · ${cliente}` : `Prazo vencido: orçamento da ${rotuloDaOs(numero)} · ${cliente}`;
   let enviados = 0;
   for (const d of destinos) {
