@@ -189,6 +189,13 @@ describe("o painel do dono", () => {
     const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
     const div = await montar(createElement(PainelAssinaturas, { inicial: painel as any }));
     expect(div.querySelector("[data-modo-asaas]")?.textContent).toBe("Simulação");
+    // Abas: Empresas primeiro (o que se olha todo dia); o resumo fica em cima, fora das abas
+    expect([...div.querySelectorAll("[data-aba]")].map((b) => b.textContent?.replace(/\d+$/, ""))).toEqual(["Empresas", "Planos", "Cupons"]);
+    expect(div.querySelector("[data-empresas-assinatura]")).not.toBeNull();
+    expect(div.querySelector("[data-planos-dono]")).toBeNull();
+    expect(div.querySelector("[data-resumo]")).not.toBeNull();
+    await clicar(div.querySelector('[data-aba="planos"]'));
+    expect(div.querySelector("[data-empresas-assinatura]")).toBeNull();
     const c2 = div.querySelector('[data-cartao-plano="2"]')!;
     await digitar(c2.querySelector("[data-plano-nome]"), "C");
     await digitar(c2.querySelector("[data-plano-dias]"), "200");
@@ -213,6 +220,7 @@ describe("o painel do dono", () => {
     expect(c2.textContent).not.toContain("Nome com 2 a 60 letras.");
     expect(c2.textContent).toContain("Disponível");
     expect(avisos.toast).toHaveBeenLastCalledWith("Plano salvo.");
+    await clicar(div.querySelector('[data-aba="empresas"]'));
     expect(div.querySelector('[data-linha-empresa="e1"]')?.textContent).toContain("até 18/01/2027");
   });
 });

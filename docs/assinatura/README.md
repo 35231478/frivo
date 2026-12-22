@@ -52,7 +52,9 @@ Os valores do PR são os da base aprovada pelo Edione. O SQL os grava uma única
   - No limite, o cadastro novo e a reativação são recusados com o aviso de mudar de plano.
   - Quem já está cadastrado continua, e as OS em andamento seguem.
   - A tela "Plano e assinatura" mostra "X de N".
-- **Sem assinatura ou isenta:** a empresa segue como hoje, sem limite. A empresa da casa (Termofrio) é isentada pelo
+- **Sem assinatura ou isenta:** a empresa segue como hoje. A que já usa o Frivo e não tem linha em
+  `assinaturas_frivo` não vê faixa nem aviso, não é travada, não tem limite de vagas nem de recursos e não recebe e-mail
+  nem cobrança, mesmo com o Asaas ligado (`tests/unit/assinatura-empresa-existente-pg.test.ts`). A empresa da casa (Termofrio) é isentada pelo
   menu da linha em Admin › Assinaturas.
 - **Aviso do Asaas (webhook):**
   - O token é conferido em tempo constante.
@@ -100,19 +102,21 @@ garantido por 12 meses, 10 empresas, uma vez por CNPJ.
 
 - "Tenho um cupom" no teste e na assinatura. Antes de confirmar, cada cartão de plano mostra o preço cheio, o desconto,
   o valor por mês e até quando vale (ou o motivo de não valer naquele plano).
-- Link com o cupom preenchido: `https://<domínio do Frivo>/configuracoes/assinatura?cupom=FUNDADOR`. O menu do cupom
-  no painel copia o link. Ainda não há página pública de cadastro de empresa, por isso o link abre na tela do plano,
+- Link com o cupom preenchido: `https://<domínio do Frivo>/configuracoes/assinatura?cupom=FUNDADOR`. O botão "Copiar link", na
+  linha do cupom, copia o link para mandar por WhatsApp. Ainda não há página pública de cadastro de empresa, por isso o link abre na tela do plano,
   depois do login.
 - Já no teste ou assinada, "Aplicar cupom" confirma e grava. Assinada, o valor no Asaas muda na hora.
 
 ## Empresas (Admin › Assinaturas › Empresas)
 
-Cada ação pede confirmação e entra no histórico da empresa, com data e quem fez:
+A página tem o resumo em cima e três abas: Empresas (abre nela, o que se olha todo dia), Planos e Cupons. Cada ação
+pede confirmação e entra no histórico da empresa, com data e quem fez:
 
 - **Prorrogar teste:** de 1 a 120 dias, a partir do fim atual (ou de hoje, se já acabou). A janela mostra o novo fim
   antes de confirmar. Só no teste e antes de a empresa escolher a forma de pagamento.
 - **Trocar plano:** assinada, o valor muda no Asaas (com o cupom, enquanto valer).
-- **Aplicar cupom:** o mesmo cupom do cliente, com as mesmas regras.
+- **Aplicar cupom:** o mesmo cupom do cliente, com as mesmas regras. Vale no teste, assinada, em carência e em somente
+  leitura. Sem assinatura ou já com um cupom, o item aparece desabilitado com o motivo.
 - **Dar teste grátis, Isentar e Tirar isenção.**
 
 O resumo do topo mostra a receita por mês (assinantes em dia), assinantes, empresas em teste, testes que acabam em 7
@@ -149,8 +153,8 @@ Asaas simulado.
 Cupons, empresas e resumo (`depois-cupom*`, `depois-cupons-*`, `depois-empresa-*`). O "antes" deles são os prints
 `depois-painel-*` e `depois-assinatura-sem-*`, da versão anterior deste PR:
 
-- `cupons-resumo`, `cupons-painel`: o resumo (receita, em teste, teste acaba em 7 dias, atrasados, recebido por mês),
-  os cupons e as empresas;
+- `cupons-resumo`, `painel-aba-empresas`, `painel-aba-planos`, `painel-aba-cupons`: o resumo (receita, em teste,
+  teste acaba em 7 dias, atrasados, recebido por mês) e cada aba;
 - `cupom-novo`, `cupons-lista`, `cupom-menu`, `cupom-quem-usou`: criar, a lista com usos e situação, o menu e quem
   usou;
 - `cupom-vencido`, `cupom-link-previa`, `cupom-confirmar-teste`, `cupom-teste`: o cliente com o motivo da recusa, o

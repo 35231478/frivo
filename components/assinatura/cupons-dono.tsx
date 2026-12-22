@@ -5,6 +5,7 @@ import { Copy, Pause, Pencil, Play, Trash2, Users } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
@@ -99,7 +100,7 @@ function FormCupom({ cupom, planos, aoSalvar, aoFechar }: { cupom: CupomTela | n
           </Select>
         </FormField>
         <FormField label="Vale até" error={erros.validoAte} hint="Em branco, sem validade.">
-          <Input type="date" value={validoAte} onChange={(e) => setValidoAte(e.target.value)} data-cupom-validade />
+          <div data-cupom-validade><InputData value={validoAte} onChange={setValidoAte} aria-label="Vale até" /></div>
         </FormField>
       </div>
       <FormField label="Limite de empresas" error={erros.limiteUsos} hint={usado ? `Já usado por ${cupom!.usos}. Em branco, ilimitado.` : "Em branco, ilimitado."}>
@@ -109,9 +110,9 @@ function FormCupom({ cupom, planos, aoSalvar, aoFechar }: { cupom: CupomTela | n
         <input type="checkbox" checked={primeira} onChange={(e) => setPrimeira(e.target.checked)} data-cupom-primeira /> Só na primeira contratação
         <Dica rotulo="Primeira contratação" texto="Vale para a empresa que ainda não pagou nenhuma fatura do Frivo. Cada CNPJ usa o cupom uma vez." />
       </label>
-      <div className="flex flex-wrap gap-2 pt-1">
-        <button type="button" className="btn-primary" disabled={salvando} onClick={salvar} data-salvar-cupom>{salvando ? "Salvando..." : "Salvar"}</button>
+      <div className="flex flex-wrap justify-end gap-2 pt-1">
         <button type="button" className="btn-secondary" disabled={salvando} onClick={aoFechar}>Cancelar</button>
+        <button type="button" className="btn-primary" disabled={salvando} onClick={salvar} data-salvar-cupom>{salvando ? "Salvando..." : "Salvar"}</button>
       </div>
     </div>
   );
@@ -182,8 +183,8 @@ export function CuponsDono({ cupons, planos, aoMudar }: { cupons: CupomTela[]; p
   return (
     <section data-cupons-dono>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-1.5">
-          <h2 className="font-display text-lg font-semibold text-ink">Cupons</h2>
+        <div className="flex items-center gap-1.5 text-sm text-ink-muted">
+          {cupons.length} {cupons.length === 1 ? "cupom" : "cupons"}
           <Dica rotulo="Cupons" texto="O desconto é calculado no Frivo: o Asaas recebe o valor já com desconto. Sete dias antes do fim do desconto, a empresa recebe o aviso." />
         </div>
         <button type="button" className="btn-primary" onClick={() => setEditando("novo")} data-novo-cupom>Novo cupom</button>
@@ -197,7 +198,7 @@ export function CuponsDono({ cupons, planos, aoMudar }: { cupons: CupomTela[]; p
               const s = situacaoDoCupom(c, hoje);
               return (
                 <li key={c.id} data-cupom={c.codigo}
-                  className="grid grid-cols-[minmax(0,1fr)_2.75rem] md:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_minmax(0,1fr)_2.75rem] gap-x-4 gap-y-1 px-4 py-3 text-sm items-start">
+                  className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-4 py-3 text-sm items-start">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-ink tracking-wide">{c.codigo}</span>
@@ -210,13 +211,16 @@ export function CuponsDono({ cupons, planos, aoMudar }: { cupons: CupomTela[]; p
                     <div data-usos-cupom>{c.limiteUsos !== null ? `${c.usos} de ${c.limiteUsos} empresas` : `${c.usos} ${c.usos === 1 ? "empresa" : "empresas"}`}</div>
                     <div>{c.validoAte ? `Até ${dataBR(c.validoAte)}` : "Sem validade"}</div>
                   </div>
-                  <div className="col-start-2 row-start-1 md:col-start-auto md:row-start-auto flex justify-end">
+                  <div className="col-start-2 row-start-1 md:col-start-auto md:row-start-auto flex items-center justify-end gap-1">
+                    <button type="button" className="btn-secondary inline-flex items-center gap-1.5 text-sm" onClick={() => copiarLink(c)}
+                      title={`Copiar o link com o cupom ${c.codigo}, para mandar por WhatsApp`} data-copiar-link={c.codigo}>
+                      <Copy className="w-3.5 h-3.5" aria-hidden />Copiar link
+                    </button>
                     <MenuAcoes rotulo={`Ações do cupom ${c.codigo}`}>
                       {(fechar) => (
                         <>
                           <ItemMenu id="editar-cupom" icone={Pencil} onClick={() => { fechar(); setEditando(c); }}>Editar</ItemMenu>
                           <ItemMenu id="usos-cupom" icone={Users} onClick={() => { fechar(); setVendoUsos(c); }}>Quem usou</ItemMenu>
-                          <ItemMenu id="link-cupom" icone={Copy} onClick={() => { fechar(); copiarLink(c); }}>Copiar link com o cupom</ItemMenu>
                           <ItemMenu id="pausar-cupom" icone={c.pausado ? Play : Pause} onClick={() => { fechar(); pausar(c); }}>{c.pausado ? "Retomar" : "Pausar"}</ItemMenu>
                           <ItemMenu id="excluir-cupom" icone={Trash2} perigo desabilitado={c.usos > 0} motivo={c.usos > 0 ? "Já usado: pause em vez de excluir." : null}
                             onClick={() => { fechar(); excluir(c); }}>Excluir</ItemMenu>

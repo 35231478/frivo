@@ -9,6 +9,7 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
+import { Tabs } from "@/components/ui/tabs";
 import { ArrowLeftRight, Ban, CalendarPlus, Gift, History, RotateCcw, Ticket } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { MAX_DIAS_TESTE, MAX_PLANOS, ROTULO_FORMA, dataBR, planoContratavel, reais, type FaseAcesso, type FormaPagamento, type PlanoTela } from "@/lib/assinatura/regras";
@@ -244,8 +245,15 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
         </div>
       </section>
 
+      <Tabs tabs={[
+        { id: "empresas", label: "Empresas", badge: linhas.length },
+        { id: "planos", label: "Planos" },
+        { id: "cupons", label: "Cupons", badge: cupons.length },
+      ]} defaultTab="empresas">
+        {(aba) => (
+          <>
+      {aba === "planos" && (
       <section data-planos-dono>
-        <h2 className="font-display text-lg font-semibold text-ink mb-3">Planos</h2>
         <div className="grid gap-4 md:grid-cols-2">
           {Array.from({ length: MAX_PLANOS }, (_, i) => i + 1).map((ordem) => (
             <CartaoPlano key={ordem} ordem={ordem} plano={planos.find((p) => p.ordem === ordem)}
@@ -253,12 +261,13 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
           ))}
         </div>
       </section>
+      )}
 
-      <CuponsDono cupons={cupons} planos={planos} aoMudar={(lista) => setPainel((x) => ({ ...x, cupons: lista }))} />
+      {aba === "cupons" && <CuponsDono cupons={cupons} planos={planos} aoMudar={(lista) => setPainel((x) => ({ ...x, cupons: lista }))} />}
 
       {/* Lista, não tabela: no celular cada empresa vira um cartão (nada rola de lado nem esconde o nome) */}
+      {aba === "empresas" && (
       <section data-empresas-assinatura>
-        <h2 className="font-display text-lg font-semibold text-ink mb-3">Empresas</h2>
         <div className="bg-white border border-surface-border rounded-card shadow-card">
           <div className="hidden md:grid grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1fr)_2.75rem] gap-4 px-4 py-2 border-b border-surface-border text-xs uppercase tracking-wide text-ink-muted font-medium">
             <span>Empresa</span><span>Situação</span><span>Plano</span><span>Próxima fatura</span><span className="sr-only">Ações</span>
@@ -300,8 +309,10 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                         {l.fase !== "ISENTA" && l.planoNome && contrataveis.length > 1 && (
                           <ItemMenu id="trocar-plano" icone={ArrowLeftRight} onClick={() => { fechar(); abrir("trocar-plano", l); }}>Trocar plano</ItemMenu>
                         )}
-                        {l.fase !== "ISENTA" && !l.cupom && (
-                          <ItemMenu id="aplicar-cupom" icone={Ticket} onClick={() => { fechar(); abrir("aplicar-cupom", l); }}>Aplicar cupom</ItemMenu>
+                        {l.fase !== "ISENTA" && (
+                          <ItemMenu id="aplicar-cupom" icone={Ticket} desabilitado={!!l.cupom || l.fase === "SEM_ASSINATURA"}
+                            motivo={l.cupom ? `Já usa o cupom ${l.cupom}. Vale um cupom por empresa.` : l.fase === "SEM_ASSINATURA" ? "Sem assinatura: dê o teste grátis antes." : null}
+                            onClick={() => { fechar(); abrir("aplicar-cupom", l); }}>Aplicar cupom</ItemMenu>
                         )}
                         {(l.fase === "SEM_ASSINATURA" || (l.fase === "EM_DIA" && !l.planoNome)) && planoDeTeste && (
                           <ItemMenu id="dar-teste" icone={Gift} onClick={() => { fechar(); acao(l, "iniciar-teste"); }}>Dar teste grátis</ItemMenu>
@@ -319,6 +330,10 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
           </ul>
         </div>
       </section>
+      )}
+          </>
+        )}
+      </Tabs>
 
       <Modal aberto={janela !== null} onFechar={() => setJanela(null)} titulo={tituloJanela}>
         {janela?.tipo === "historico" && <Historico empresaId={janela.linha.empresaId} />}
@@ -356,11 +371,11 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                 <p className="text-sm text-ink-muted">Os dias de teste do cupom contam do 1º dia do teste. Já assinada, o desconto vai para o Asaas na hora.</p>
               </>
             )}
-            <div className="flex flex-wrap gap-2 pt-1">
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              <button type="button" className="btn-secondary" disabled={enviando} onClick={() => setJanela(null)}>Cancelar</button>
               <button type="button" className="btn-primary" disabled={enviando || (janela.tipo === "aplicar-cupom" && !cupom.trim())} onClick={confirmarJanela} data-confirmar-janela>
                 {enviando ? "Enviando..." : "Confirmar"}
               </button>
-              <button type="button" className="btn-secondary" disabled={enviando} onClick={() => setJanela(null)}>Cancelar</button>
             </div>
           </div>
         )}

@@ -178,7 +178,15 @@ describe("o painel do dono: cupons, resumo e empresas", () => {
     const div = await montar(createElement(PainelAssinaturas, { inicial: painel as any }));
     expect(div.querySelector("[data-testes-acabando]")?.textContent).toBe("1");
     expect(div.querySelector('[data-mes="2027-01"]')?.textContent).toBe(nb("jan/27R$ 697,00"));
+    await clicar(div.querySelector('[data-aba="cupons"]'));
     const k = div.querySelector('[data-cupom="FUNDADOR"]')!;
+    // Copiar link: um botão na linha (para mandar por WhatsApp), não escondido no menu
+    const copiar = vi.fn(async (_t: string) => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: copiar }, configurable: true });
+    expect(k.querySelector("[data-copiar-link]")?.textContent).toBe("Copiar link");
+    await clicar(k.querySelector("[data-copiar-link]"));
+    expect(copiar).toHaveBeenCalledWith(`${window.location.origin}/configuracoes/assinatura?cupom=FUNDADOR`);
+    expect(avisos.toast).toHaveBeenCalledWith("Link copiado.");
     expect(k.querySelector("[data-resumo-cupom]")?.textContent).toBe("60 dias de teste no total · preço garantido por 12 meses");
     expect(k.querySelector("[data-usos-cupom]")?.textContent).toBe("3 de 10 empresas");
     // Excluir: só sem uso
@@ -200,10 +208,18 @@ describe("o painel do dono: cupons, resumo e empresas", () => {
     await digitar(f.querySelector("[data-cupom-valor]"), "20");
     await digitar(f.querySelector("[data-cupom-meses]"), "3");
     await digitar(f.querySelector("[data-cupom-limite]"), "50");
+    // Vale até: o campo de data do Frivo (dd/mm/aaaa em qualquer idioma), não o do navegador
+    // (o input nativo escondido só abre o calendário do aparelho; quem digita vê dd/mm/aaaa)
+    expect(f.querySelector('input[type="date"]:not([tabindex="-1"])')).toBeNull();
+    expect((f.querySelector("[data-cupom-validade] input[data-input-data]") as HTMLInputElement).placeholder).toBe("dd/mm/aaaa");
+    await digitar(f.querySelector("[data-cupom-validade] input[data-input-data]"), "31122027");
+    expect((f.querySelector("[data-cupom-validade] input[data-input-data]") as HTMLInputElement).value).toBe("31/12/2027");
+    // Rodapé como no resto: Cancelar à esquerda, a ação à direita
+    expect([...f.querySelector("[data-salvar-cupom]")!.parentElement!.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Cancelar", "Salvar"]);
     respostas["POST /api/admin/assinaturas/cupons"] = { status: 200, corpo: { cupom: { ...CUPOM, id: "k2", codigo: "BEMVINDO", diasTeste: null, tipoDesconto: "PERCENTUAL", valorDesconto: 20, meses: 3, limiteUsos: 50, usos: 0 } } };
     await clicar(f.querySelector("[data-salvar-cupom]"));
     expect(chamadas.at(-1)).toEqual({ url: "/api/admin/assinaturas/cupons", metodo: "POST", corpo: {
-      codigo: "BEMVINDO", diasTeste: "", tipoDesconto: "PERCENTUAL", valorDesconto: "20", meses: "3", planoId: "", validoAte: "", limiteUsos: "50",
+      codigo: "BEMVINDO", diasTeste: "", tipoDesconto: "PERCENTUAL", valorDesconto: "20", meses: "3", planoId: "", validoAte: "2027-12-31", limiteUsos: "50",
       primeiraContratacao: true, pausado: false,
     } });
     expect(div.querySelector('[data-cupom="BEMVINDO"] [data-resumo-cupom]')?.textContent).toBe("20% de desconto por 3 meses");
@@ -219,10 +235,13 @@ describe("o painel do dono: cupons, resumo e empresas", () => {
     const div = await montar(createElement(PainelAssinaturas, { inicial: painel as any }));
     expect(div.querySelector('[data-linha-empresa="e1"] [data-cupom-empresa]')?.textContent).toBe("FUNDADOR");
     await clicar(div.querySelector('[data-linha-empresa="e1"] [data-acao=menu]'));
-    // Com cupom em uso, não oferece outro
-    expect(document.querySelector('[data-item="aplicar-cupom"]')).toBeNull();
+    // Com cupom em uso, o item aparece desabilitado e diz por quê (um cupom por empresa)
+    const item = document.querySelector('[data-item="aplicar-cupom"]')!;
+    expect(item.hasAttribute("data-desabilitado")).toBe(true);
+    expect(item.getAttribute("title")).toBe("Já usa o cupom FUNDADOR. Vale um cupom por empresa.");
     await clicar(document.querySelector('[data-item="prorrogar"]'));
     await digitar(document.querySelector("[data-prorrogar-dias]"), "10");
+    expect([...document.querySelector("[data-confirmar-janela]")!.parentElement!.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Cancelar", "Confirmar"]);
     expect(document.querySelector("[data-novo-fim]")?.textContent).toBe("Hoje o teste vai até 18/01/2099. Passa a ir até 28/01/2099.");
     respostas["PATCH /api/admin/assinaturas/e1"] = { status: 200, corpo: { ...painel, linhas: [{ ...linha, testeAte: "2099-01-28" }] } };
     await clicar(document.querySelector("[data-confirmar-janela]"));
@@ -238,5 +257,36 @@ describe("o painel do dono: cupons, resumo e empresas", () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expect(document.querySelector('[data-evento="PRORROGACAO"]')?.textContent).toContain("Teste prorrogado em 10 dias: até 28/01/2099.");
     expect(document.querySelector('[data-evento="PRORROGACAO"]')?.textContent).toContain("Edione");
+  });
+
+  it("Aplicar cupom no menu da empresa: no teste e assinada, sim; sem assinatura ou já com cupom, desabilitado com o motivo", async () => {
+    const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
+    const casos = [
+      { ...linha, empresaId: "t1", nome: "Em teste", cupom: null },
+      { ...linha, empresaId: "t2", nome: "Assinada", cupom: null, fase: "EM_DIA", rotulo: "Em dia", testeAte: null, assinou: true, formaPagamento: "PIX" },
+      { ...linha, empresaId: "t3", nome: "Em carência", cupom: null, fase: "CARENCIA", rotulo: "Em carência", testeAte: null, assinou: true, diasAtraso: 3 },
+      { ...linha, empresaId: "t4", nome: "Sem assinatura", cupom: null, fase: "SEM_ASSINATURA", rotulo: "Sem assinatura", planoNome: null, planoId: null, valorCentavos: null, testeAte: null },
+      { ...linha, empresaId: "t5", nome: "Isenta", cupom: null, fase: "ISENTA", rotulo: "Isenta", testeAte: null },
+    ];
+    const div = await montar(createElement(PainelAssinaturas, { inicial: { ...painel, linhas: casos } as any }));
+    const itemDe = async (id: string) => {
+      await clicar(div.querySelector(`[data-linha-empresa="${id}"] [data-acao=menu]`));
+      const el = document.querySelector('[data-item="aplicar-cupom"]');
+      const r = el ? (el.hasAttribute("data-desabilitado") ? `desabilitado: ${el.getAttribute("title")}` : "sim") : "não aparece";
+      await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+      return r;
+    };
+    expect(await itemDe("t1")).toBe("sim");
+    expect(await itemDe("t2")).toBe("sim");
+    expect(await itemDe("t3")).toBe("sim");
+    expect(await itemDe("t4")).toBe("desabilitado: Sem assinatura: dê o teste grátis antes.");
+    expect(await itemDe("t5")).toBe("não aparece");
+    // No teste, aplicar manda o código para a empresa certa
+    await clicar(div.querySelector('[data-linha-empresa="t1"] [data-acao=menu]'));
+    await clicar(document.querySelector('[data-item="aplicar-cupom"]'));
+    await digitar(document.querySelector("[data-aplicar-cupom-codigo]"), "fundador");
+    respostas["PATCH /api/admin/assinaturas/t1"] = { status: 200, corpo: painel };
+    await clicar(document.querySelector("[data-confirmar-janela]"));
+    expect(chamadas.at(-1)).toEqual({ url: "/api/admin/assinaturas/t1", metodo: "PATCH", corpo: { acao: "aplicar-cupom", cupom: "FUNDADOR" } });
   });
 });
