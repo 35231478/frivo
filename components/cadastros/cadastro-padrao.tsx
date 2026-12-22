@@ -245,20 +245,20 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   async function excluir(item: Item) {
     const o = def.feminino ? "a" : "o";
     const imp = await fetch(`/api/cadastros/${entidade}/${item.id}/impacto`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { bloqueio?: string | null; usos?: { rotulo: string }[]; vinculos?: { rotulo: string }[] } | null;
-    if (!imp) { toast("Não deu para conferir o uso agora. Tente de novo.", "erro"); return; }
+    if (!imp) { toast("Não foi possível conferir o uso. Tente de novo.", "erro"); return; }
     // O que não se pode inativar (perfil padrão, modelo padrão) também não se exclui: a mesma frase do servidor
     if (imp.bloqueio) { toast(imp.bloqueio.replace("ser inativado", "ser excluído").replace("antes de inativar", "antes de excluir"), "erro"); return; }
     const ligados = imp.vinculos ?? imp.usos;
     if (ligados?.length) {
       const usos = ligados.map((u) => u.rotulo).join(", ");
-      toast(`Não dá para excluir: em uso (${usos}). Inative para tirar das novas escolhas.`, "erro");
+      toast(`Exclusão bloqueada: em uso (${usos}). Inative para tirar das novas escolhas.`, "erro");
       return;
     }
-    const ok = await confirmar({ titulo: `Excluir ${o} ${def.singular}?`, mensagem: `“${item.nome}” não está em uso e sai de vez da lista. Não dá para desfazer.`, confirmarTexto: "Excluir", perigo: true });
+    const ok = await confirmar({ titulo: `Excluir ${o} ${def.singular}?`, mensagem: `“${item.nome}” não está em uso e sai de vez da lista. Esta ação não pode ser desfeita.`, confirmarTexto: "Excluir", perigo: true });
     if (!ok) return;
     const r = await fetch(`/api/cadastros/${entidade}/${item.id}/excluir`, { method: "POST" }).catch(() => null);
     const j = await r?.json().catch(() => null) as { erro?: string } | null;
-    if (!r?.ok) { toast(j?.erro ?? "Não deu para excluir agora.", "erro"); return; }
+    if (!r?.ok) { toast(j?.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
     toast(`${Titulo} excluíd${o}.`);
     void carregar();
   }
