@@ -2,7 +2,7 @@
 
 import { MotivoFalha } from "@/components/fiscal/motivo-falha";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, ChevronDown, Download, ExternalLink, FileText, Info, Loader2, RefreshCw, Send } from "lucide-react";
+import { AlertTriangle, ChevronDown, Download, ExternalLink, FileText, Info, Loader2, Mail, RefreshCw, Save, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
@@ -15,6 +15,9 @@ import { fraseIncidencia } from "@/lib/fiscal/iss-municipio";
 import { descricaoLc116 } from "@/lib/nfse/lc116";
 import { rotuloLc116 } from "@/lib/nfse/servico";
 import { tipoDePessoa, totaisDaNota } from "@/lib/nfse/totais-nota";
+import { toast } from "@/components/ui/avisos";
+import { EmailsInput } from "@/components/ui/emails-input";
+import { fraseRascunho, MAX_TEXTO_RASCUNHO, type Rascunho } from "@/lib/nfse/rascunho";
 import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TotaisDaNota } from "@/components/fiscal/nota-layout";
 
 /**
@@ -52,6 +55,8 @@ interface Previa {
   tomador: {
     nome: string; cpfCnpj: string; email?: string | null; cep?: string | null; endereco?: string | null; numero?: string | null;
     complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null;
+    /** Frente F, item 3b: os e-mails sugeridos para receber a nota (não vão ao PlugNotas) */
+    emails?: string[];
   };
   pendencias: Pendencia[]; grupos: Grupo[];
   itensSemServico: { id: string; descricao: string; valorTotal: number }[]; jaEmNota: number; produtos: { quantidade: number; valor: number };
@@ -60,6 +65,8 @@ interface Previa {
 const TOM: Record<string, TomStatus> = {
   ENVIANDO: "atencao", PROCESSANDO: "atencao", CONCLUIDO: "ok", REJEITADO: "atrasado", CANCELADO: "previsto", INTERROMPIDO: "atrasado",
 };
+/** NBS e deduções: preparados e desligados até a validação com o contador (lib/nfse/campos-desligados) */
+const TEXTO_DESLIGADO = "Desligado: falta validar com o contador.";
 const TEXTO_CSRF = "No Padrão Nacional, PIS, COFINS e CSLL saem somados como CSRF.";
 /** A tela consulta a cada 6 s, por até ~3 min; depois, só no botão */
 const INTERVALO_MS = 6_000;
@@ -84,6 +91,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
   const [emitindo, setEmitindo] = useState(false);
   const [atualizando, setAtualizando] = useState<string | null>(null);
   const [rodadas, setRodadas] = useState(0);
+  const [enviarEmail, setEnviarEmail] = useState<string | null>(null);
   const query = medicaoId ? `medicaoId=${encodeURIComponent(medicaoId)}` : `osId=${encodeURIComponent(osId ?? "")}`;
 
   const carregar = useCallback(async () => {
@@ -202,6 +210,9 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
                 <span className="flex gap-2 ml-auto">
                   <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} target="_blank" rel="noreferrer" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-baixar="pdf"><Download className="w-4 h-4" /> PDF</a>
                   <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-baixar="xml"><Download className="w-4 h-4" /> XML</a>
+                  {dados.podeEmitir && (
+                    <Button variant="secondary" size="sm" onClick={() => setEnviarEmail(n.id)} data-acao="enviar-email-nota"><Mail className="w-4 h-4" /> Enviar por e-mail</Button>
+                  )}
                 </span>
               </div>
             )}
@@ -250,7 +261,61 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
           onEmitido={() => { setEmitindo(false); setRodadas(0); void carregar(); }}
         />
       )}
+      {enviarEmail && <EnviarNotaPorEmailModal notaId={enviarEmail} onFechar={() => setEnviarEmail(null)} />}
     </section>
+  );
+}
+
+/* ───────── Enviar por e-mail: a nota autorizada, com o PDF e o XML (Frente F, item 3b) ───────── */
+export function EnviarNotaPorEmailModal({ notaId, onFechar }: { notaId: string; onFechar: () => void }) {
+  const [emails, setEmails] = useState<string[] | null>(null);
+  const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/fiscal/notas/${encodeURIComponent(notaId)}/enviar-email`, { cache: "no-store" })
+      .then(async (r) => {
+        const d = await r.json().catch(() => null);
+        if (!vivo) return;
+        if (!r.ok) { setErro(d?.erro ?? "Não foi possível carregar os e-mails."); setEmails([]); return; }
+        setEmails(Array.isArray(d?.emails) ? d.emails : []);
+      })
+      .catch(() => { if (vivo) { setErro("Erro de conexão."); setEmails([]); } });
+    return () => { vivo = false; };
+  }, [notaId]);
+
+  async function enviar() {
+    if (!emails?.length) return;
+    setEnviando(true); setErro("");
+    try {
+      const r = await fetch(`/api/fiscal/notas/${encodeURIComponent(notaId)}/enviar-email`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ emails }),
+      });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível enviar o e-mail."); return; }
+      toast(`Nota enviada para ${emails.length === 1 ? emails[0] : `${emails.length} e-mails`}.`);
+      onFechar();
+    } catch { setErro("Erro de conexão: o e-mail não saiu."); } finally { setEnviando(false); }
+  }
+
+  return (
+    <Modal aberto onFechar={onFechar} titulo="Enviar a nota por e-mail" tamanho="md">
+      <div className="space-y-4" data-enviar-email-nota>
+        {emails === null ? (
+          <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando os e-mails…</p>
+        ) : (
+          <div>
+            <span className="block text-xs text-ink-muted mb-1">Para (o PDF e o XML vão em anexo)</span>
+            <EmailsInput value={emails} onChange={setEmails} placeholder="email@cliente.com" />
+          </div>
+        )}
+        {erro && <p className="text-sm text-atrasado-texto" data-erro-envio-email>{erro}</p>}
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+          <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
+          <Button onClick={enviar} loading={enviando} disabled={!emails?.length} data-acao="confirmar-envio-email"><Mail className="w-4 h-4" /> Enviar</Button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
@@ -265,6 +330,12 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
   const [disc, setDisc] = useState<Record<string, string>>({});
   const discRef = useRef(disc);
   discRef.current = disc;
+  // Frente F, item 3b: o rascunho salvo (só guarda; nada vai à prefeitura até o "Emitir")
+  const [rascunho, setRascunho] = useState<Rascunho | null>(null);
+  const [salvandoRascunho, setSalvandoRascunho] = useState(false);
+  const semeado = useRef(false);
+  // Os e-mails que vão receber a nota (guardados nela para o "Enviar por e-mail"; não vão ao PlugNotas)
+  const [emails, setEmails] = useState<string[]>([]);
 
   const carregar = useCallback(async () => {
     try {
@@ -272,6 +343,13 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
       const d = await r.json().catch(() => null);
       if (!r.ok || !d?.previa) { setErro(d?.erro ?? "Não foi possível preparar a emissão."); return; }
       setPrevia(d.previa); setErro("");
+      setRascunho(d.rascunho ?? null);
+      // Ao abrir, o texto do rascunho entra no lugar do sugerido (uma vez: recarregar não apaga o que foi digitado)
+      if (!semeado.current) {
+        semeado.current = true;
+        if (d.rascunho?.discriminacoes) setDisc(d.rascunho.discriminacoes);
+        setEmails(d.rascunho?.emails?.length ? d.rascunho.emails : (d.previa.tomador?.emails ?? []));
+      }
     } catch { setErro("Erro de conexão."); }
   }, [medicaoId]);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -288,6 +366,31 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
     } catch { setErro("Erro de conexão."); } finally { setVinculando(null); }
   }
 
+  async function salvarRascunho() {
+    if (!previa) return;
+    setSalvandoRascunho(true); setErro("");
+    try {
+      const discriminacoes = Object.fromEntries(previa.grupos.map((g) => [g.chave, discRef.current[g.chave] ?? g.discriminacao]));
+      const r = await fetch("/api/fiscal/notas/rascunho", {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ medicaoId, discriminacoes, emails }),
+      });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar o rascunho."); return; }
+      setRascunho(d.rascunho ?? null);
+      toast("Rascunho salvo. A nota só vai à prefeitura no Emitir.");
+    } catch { setErro("Erro de conexão: o rascunho não foi salvo."); } finally { setSalvandoRascunho(false); }
+  }
+
+  async function descartarRascunho() {
+    setSalvandoRascunho(true); setErro("");
+    try {
+      const r = await fetch(`/api/fiscal/notas/rascunho?medicaoId=${encodeURIComponent(medicaoId)}`, { method: "DELETE" });
+      if (!r.ok) { setErro((await r.json().catch(() => null))?.erro ?? "Não foi possível descartar o rascunho."); return; }
+      setRascunho(null); setDisc({}); setEmails(previa?.tomador.emails ?? []);
+      toast("Rascunho descartado: voltou o texto sugerido.");
+    } catch { setErro("Erro de conexão."); } finally { setSalvandoRascunho(false); }
+  }
+
   async function emitir() {
     if (!previa) return;
     setEnviando(true); setErro("");
@@ -295,7 +398,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
       const discriminacoes = Object.fromEntries(previa.grupos.map((g) => [g.chave, discRef.current[g.chave] ?? g.discriminacao]));
       const r = await fetch("/api/fiscal/notas", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ medicaoId, origem, ordemServicoId: ordemServicoId ?? null, discriminacoes }),
+        body: JSON.stringify({ medicaoId, origem, ordemServicoId: ordemServicoId ?? null, discriminacoes, emails }),
       });
       const d = await r.json().catch(() => null);
       if (r.ok) { onEmitido(); return; }
@@ -308,6 +411,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
   const textoDe = (g: Grupo) => disc[g.chave] ?? g.discriminacao;
   const discInvalida = previa?.grupos.some((g) => { const t = textoDe(g).trim(); return !t || t.length > MAX_DISCRIMINACAO; }) ?? false;
   const bloqueado = !previa || previa.pendencias.length > 0 || n === 0 || discInvalida;
+  const rascunhoInvalido = previa?.grupos.some((g) => textoDe(g).length > MAX_TEXTO_RASCUNHO) ?? false;
 
   const ref = previa ? (previa.medicao.rotulo ?? `Medição ${previa.medicao.numero}`) : "";
   const t = previa?.tomador;
@@ -381,7 +485,12 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                     <CampoNota rotulo="Complemento">{t.complemento}</CampoNota>
                     <CampoNota rotulo="Bairro" obrigatorio>{t.bairro}</CampoNota>
                     <CampoNota rotulo="Cidade" obrigatorio>{t.cidade ? `${t.cidade}${t.estado ? ` (${t.estado})` : ""}` : null}</CampoNota>
-                    <CampoNota rotulo="E-mail">{t.email}</CampoNota>
+                    <CampoNota rotulo="E-mail na nota" data-email-nota>{t.email}</CampoNota>
+                    <div className="sm:col-span-2 lg:col-span-4" data-emails-nota>
+                      <span className="block text-xs text-ink-muted mb-1">E-mails que recebem o PDF e o XML</span>
+                      <EmailsInput value={emails} onChange={setEmails} placeholder="email@cliente.com" />
+                      <p className="text-xs text-ink-muted mt-1">Pelo “Enviar por e-mail” da nota autorizada. À prefeitura vai só o “E-mail na nota”.</p>
+                    </div>
                   </div>
                 </BlocoNota>
               )}
@@ -418,6 +527,11 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                           </ul>
                         </div>
                         <CampoNota rotulo="CNAE" data-cnae>{g.cnae}</CampoNota>
+                        {/* Frente F, item 3b: NBS preparado e desligado (lib/nfse/campos-desligados) */}
+                        <div data-campo-desligado="nbs">
+                          <CampoNota rotulo="NBS">{null}</CampoNota>
+                          <p className="text-xs text-ink-muted mt-1">{TEXTO_DESLIGADO}</p>
+                        </div>
                         <div data-local-prestacao>
                           <CampoNota rotulo="Município de prestação do serviço" obrigatorio>{g.locais?.length ? g.locais.join(", ") : null}</CampoNota>
                           {!!g.locais?.length && (g.incidencia || !g.municipio) && (
@@ -431,6 +545,10 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <CampoNota rotulo="ISS (%)" obrigatorio data-iss-aliquota>{`${String(g.aliquota).replace(".", ",")}%`}</CampoNota>
                         <CampoNota rotulo="Desconto incondicionado">{formatarMoeda(g.valorDesconto)}</CampoNota>
+                        <div data-campo-desligado="deducoes">
+                          <CampoNota rotulo="Deduções">{formatarMoeda(0)}</CampoNota>
+                          <p className="text-xs text-ink-muted mt-1">{TEXTO_DESLIGADO}</p>
+                        </div>
                         <OpcoesNota rotulo="Responsável pelo recolhimento do ISS" opcoes={OPCOES_RECOLHIMENTO} valor={g.retido ? "CLIENTE" : "EMPRESA"}
                           data-recolhimento={g.retido ? "CLIENTE" : "EMPRESA"} />
                         {g.incidencia && (
@@ -476,8 +594,21 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
               </aside>
             )}
           </div>
+          {rascunho && (
+            <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-2" data-rascunho-salvo>
+              <span>{fraseRascunho(rascunho)}</span>
+              <button type="button" onClick={descartarRascunho} disabled={salvandoRascunho} className="text-acento hover:underline disabled:opacity-50" data-acao="descartar-rascunho">
+                Descartar rascunho
+              </button>
+            </p>
+          )}
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
+            {n > 0 && (
+              <Button variant="secondary" onClick={salvarRascunho} loading={salvandoRascunho} disabled={rascunhoInvalido} data-acao="salvar-rascunho">
+                <Save className="w-4 h-4" /> Salvar rascunho
+              </Button>
+            )}
             <Button onClick={emitir} loading={enviando} disabled={bloqueado} data-acao="confirmar-emissao">
               <Send className="w-4 h-4" /> {n > 1 ? `Emitir ${n} notas` : "Emitir a nota"}{previa.ambiente === "HOMOLOGACAO" ? " (homologação)" : ""}
             </Button>

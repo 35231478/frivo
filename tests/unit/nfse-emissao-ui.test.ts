@@ -259,6 +259,7 @@ describe("o modal Emitir NFS-e", () => {
     expect(enviados.at(-1)).toEqual({ url: "/api/fiscal/notas", corpo: {
       medicaoId: "m1", origem: "MEDICAO", ordemServicoId: null,
       discriminacoes: { g1: "Higienização | Ref.: Medição MED-2026-0012", g2: "Instalação de split | conforme proposta" },
+      emails: [], // a prévia deste teste não sugere e-mails (vão só para o "Enviar por e-mail"; não ao PlugNotas)
     } });
     expect(modal()).toBeNull();
   });
