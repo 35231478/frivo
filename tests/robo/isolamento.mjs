@@ -1,0 +1,312 @@
+#!/usr/bin/env node
+// ROBÔ DE ISOLAMENTO: nada de uma empresa aparece para a outra (tests/robo/README.md › Isolamento entre empresas).
+//
+//   DATABASE_URL=postgresql://…/frivo_qa npx vite-node --config vitest.config.ts tests/robo/seed-isolamento.ts
+//   DATABASE_URL=postgresql://…/frivo_qa node tests/robo/isolamento.mjs [--partes leitura,listas,telas,escrita] [--sem-servidor]
+//
+// Duas empresas fictícias com uma linha em cada tabela (seed-isolamento.ts). O que confere:
+//   leitura: o administrador da B pede cada GET com os ids da A (e com o pai dele e o filho da A) → nunca 2xx com dado;
+//   listas:  cada perfil da B abre cada GET sem parâmetro → nenhuma marca da A na resposta (inclusive dentro do Excel/ZIP);
+//   telas:   as páginas do painel, as de impressão e as do app, sem parâmetro e com os ids da A;
+//   escrita: POST/PUT/PATCH/DELETE da B com ids da A no endereço → nenhuma linha da A muda; e com cada id do CORPO
+//            trocado pelo da A → nenhuma linha da B passa a apontar para a A.
+// Só banco local e de teste. A escrita suja os canários: rode o seed de novo depois.
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { carregarPlaywright } from "../e2e/ambiente.mjs";
+import { exigirBancoDeTeste, exigirEnderecoDeTeste } from "./seguranca.mjs";
+import { subirServidor } from "./servidor.mjs";
+import { chamar, entrarNaApi } from "./api.mjs";
+import { API_FORA, handlersDaApi } from "./permissoes-api.mjs";
+import { PERFIS_CANARIO, emailCanario, idCanario, marcaCanario } from "./isolamento-catalogo.mjs";
+
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const RAIZ = path.resolve(AQUI, "../..");
+const { PrismaClient, Prisma } = createRequire(import.meta.url)("@prisma/client");
+const MODELOS = Prisma.dmmf.datamodel.models;
+
+/** O registro de cada parâmetro: o segmento de antes (o mais específico primeiro, pelo começo do endereço). */
+const PARAMETROS = [
+  [/^\/financeiro\/conciliacao\/\[itemId\]/, "itemId", "ExtratoItem"],
+  [/orcamentos\/\[id\]\/ia\/itens/, "itemId", "OrcamentoIaItem"], [/orcamentos\/\[id\]\/ia\/documentos/, "documentoId", "OrcamentoIaDocumento"],
+  [/orcamentos\/\[id\]\/anexos/, "anexoId", "OrcamentoAnexo"], [/clientes\/\[id\]\/anexos/, "anexoId", "AnexoCliente"], [/contratos\/\[id\]\/anexos/, "anexoId", "AnexoContrato"],
+  [/contas-pagar\/\[id\]\/anexos/, "anexoId", "ContaPagarAnexo"], [/contas-receber\/\[id\]\/anexos/, "anexoId", "ContaReceberAnexo"], [/ordens\/\[id\]\/comentarios/, "anexoId", "OsComentarioAnexo"], [/./, "anexoId", "OsAnexo"],
+  [/ordens\/\[id\]\/orcamento\//, "itemId", "OsItemOrcamento"], [/pmocs\/\[id\]\/cronograma/, "itemId", "PmocCronograma"], [/pmocs\/\[id\]\/historico/, "itemId", "PmocHistorico"], [/execucao\/equipamentos/, "itemId", "ChecklistTipoItem"], [/contatos\/\[contatoId\]\/historico/, "itemId", "InteracaoCliente"], [/documentacao/, "itemId", "DocumentacaoEnvioItem"],
+  [/projetos\/.*medicoes/, "medicaoId", "ProjetoMedicao"], [/./, "aditivoId", "ProjetoAditivo"], [/./, "atividadeId", "AtividadeOs"], [/./, "ambienteId", "PmocAmbiente"], [/./, "composicaoId", "ProjetoComposicao"], [/./, "contatoId", "ContatoCliente"],
+  [/./, "dataId", "LicitacaoData"], [/./, "despesaId", "DespesaCampo"], [/projetos.*documentos/, "documentoId", "ProjetoDocumento"], [/admissoes/, "documentoId", "ColaboradorDocumento"], [/veiculos/, "docId", "VeiculoDocumento"], [/tecnicos/, "docId", "ColaboradorDocumento"],
+  [/./, "removidoId", "OsEquipamentoRemovido"], [/./, "equipamentoId", "Equipamento"], [/pmocs.*equipamentos/, "vinculoId", "PmocEquipamento"], [/projetos.*os/, "vinculoId", "ProjetoOs"], [/./, "produtoId", "Produto"], [/./, "etapaId", "ProjetoEtapa"], [/./, "mappingId", "FormTypeMapping"],
+  [/ocorrencias/, "fotoId", "FotoAtendimento"], [/conversas/, "fotoId", "OsComentarioFoto"], [/despesas-campo/, "fotoId", "DespesaCampoFoto"], [/servicos-adicionais/, "fotoId", "ServicoAdicionalFoto"], [/./, "fotoId", "FotoAtendimento"],
+  [/./, "imagemId", "AnotacaoImagem"], [/./, "laudoId", "LaudoQualidadeAr"], [/./, "linhaId", "AtividadeMaterial"], [/./, "comentarioId", "OsComentario"], [/./, "modeloId", "ProjetoModelo"], [/./, "ocorrenciaId", "PmocOcorrencia"], [/./, "osId", "OrdemServico"], [/./, "tecnicoId", "Tecnico"],
+  [/./, "pendenciaId", "ProjetoPendencia"], [/./, "usuarioId", "Usuario"], [/./, "retornoId", "RetornoProgramado"], [/./, "servicoId", "ServicoAdicional"],
+  // [id] pelo segmento de antes
+  [/^\/admissoes/, "id", "Admissao"], [/^\/admin\/empresas/, "id", "Empresa"], [/alteracoes-campo/, "id", "EquipamentoAlteracaoCampo"], [/^\/anotacoes/, "id", "AnotacaoInterna"], [/aparelhos/, "id", "PushSubscription"], [/^\/arts/, "id", "Art"], [/^\/atividade-equipamentos/, "id", "AtividadeEquipamento"], [/^\/atividades/, "id", "AtividadeOs"],
+  [/conciliacao\/automacoes/, "id", "ConciliacaoAutomacao"], [/^\/cargos/, "id", "Cargo"], [/categorias-financeiras/, "id", "CategoriaFinanceira"], [/^\/checklist-respostas/, "id", "ChecklistResposta"], [/^\/checklist-templates/, "id", "ChecklistTemplate"], [/^\/checklists/, "id", "ChecklistPreenchido"],
+  [/^\/tecnico\/equipamentos/, "id", "Equipamento"], [/^\/desempenho\/colaboradores/, "id", "Tecnico"], [/^\/colaboradores/, "id", "Tecnico"], [/^\/clientes/, "id", "Cliente"], [/^\/contadores/, "id", "Usuario"], [/contagens/, "id", "ContagemEstoque"], [/contas-bancarias/, "id", "ContaBancaria"], [/financeiro\/bancos|extrato/, "id", "ContaBancaria"],
+  [/contas-pagar\/recorrencias/, "id", "ContaPagarRecorrencia"], [/contas-receber\/recorrencias/, "id", "ContaReceberRecorrencia"], [/contas-pagar/, "id", "ContaPagar"], [/contas-receber/, "id", "ContaReceber"], [/faturamento-contratos/, "id", "Contrato"], [/^\/contratos/, "id", "Contrato"],
+  [/^\/atendimento\/conversas/, "id", "WhatsappConversa"], [/^\/atendimento\/mensagens/, "id", "WhatsappMensagem"], [/notas\/descartes|descartes/, "id", "NotaCompraDescarte"], [/^\/despesas-campo|despesas\//, "id", "DespesaCampo"], [/documentos-empresa/, "id", "DocumentoEmpresa"], [/documentos-gerados/, "id", "DocumentoEmitido"],
+  [/documentacao(-equipe)?\/envios/, "id", "DocumentacaoEnvio"], [/^\/equipamentos/, "id", "Equipamento"], [/^\/equipes/, "id", "Equipe"], [/comissoes\/fechamentos|desempenho\/fechamentos|fechamentos/, "id", "DesempenhoFechamento"], [/formularios/, "id", "FormularioTemplate"], [/fotos-atendimento/, "id", "FotoAtendimento"], [/checklist-diario\/fotos/, "id", "ChecklistDiario"],
+  [/iss-municipios/, "id", "IssMunicipio"], [/comissoes\/lancamentos/, "id", "ComissaoLancamento"], [/folha\/lancamentos/, "id", "FolhaLancamento"], [/^\/licitacoes/, "id", "Licitacao"], [/importacao\/lotes/, "id", "ImportacaoLote"], [/^\/medicoes|financeiro\/faturas|financeiro\/medicoes/, "id", "Medicao"], [/folha\/modelos/, "id", "ModeloEncargos"], [/documentos.*modelos|modelos-documento/, "id", "DocumentoModelo"],
+  [/notas-recebidas|recebidas/, "id", "NotaRecebida"], [/fiscal\/notas|notas-fiscais/, "id", "NotaFiscal"], [/(compras|estoque)\/notas/, "id", "NotaCompra"], [/^\/orcamentos/, "id", "Orcamento"], [/^\/ordens/, "id", "OrdemServico"], [/os-prazos|^\/prazos/, "id", "OsPrazo"], [/pedidos-cliente/, "id", "PedidoCliente"], [/pedidos-compra|compras\/pedidos/, "id", "PedidoCompraInterno"],
+  [/penalidades/, "id", "DesempenhoPenalidade"], [/desempenho\/perfis/, "id", "DesempenhoPerfil"], [/perfis/, "id", "PerfilAcesso"], [/pmocs?\//, "id", "Pmoc"], [/prazo-templates/, "id", "PrazoTemplate"], [/premiacoes/, "id", "DesempenhoPremiacao"], [/^\/produtos/, "id", "Produto"], [/^\/projetos/, "id", "Projeto"], [/^\/qrcodes/, "id", "Qrcode"],
+  [/comissoes\/regras/, "id", "ComissaoRegra"], [/fiscal\/.*regras/, "id", "RegraFiscalProduto"], [/desempenho\/regras/, "id", "DesempenhoRegra"], [/^\/retornos/, "id", "RetornoProgramado"], [/comissoes\/revisoes/, "id", "ComissaoRevisao"], [/^\/servicos/, "id", "Servico"], [/solicitacoes/, "id", "OrdemServico"], [/tabelas-preco/, "id", "TabelaPreco"], [/^\/tecnicos/, "id", "Tecnico"],
+  [/termo-templates/, "id", "TermoReferenciaTemplate"], [/comissoes\/tetos/, "id", "ComissaoTeto"], [/tipos-equipamento/, "id", "TipoEquipamentoCustom"], [/tipos-os/, "id", "TipoOs"], [/tipos-problema/, "id", "TipoProblema"], [/transferencias/, "id", "TransferenciaConta"], [/^\/unidades/, "id", "Unidade"], [/^\/usuarios/, "id", "Usuario"], [/^\/veiculos/, "id", "Veiculo"], [/^\/ocorrencias/, "id", "PmocOcorrencia"],
+  [/classificacoes/, "id", "ClassificacaoAtividade"], [/marcadores/, "id", "OsMarcador"],
+];
+/** Cadastros genéricos (/api/cadastros/[entidade]/[id], /api/importacao/[entidade]): a entidade é um valor do endereço. */
+const ENTIDADES = {
+  cargos: "Cargo", "categorias-financeiras": "CategoriaFinanceira", "centros-custo": "CentroCusto", "contas-bancarias": "ContaBancaria", fornecedores: "Fornecedor", produtos: "Produto", servicos: "Servico", "tabelas-preco": "TabelaPreco",
+  "tipos-os": "TipoOs", "tipos-problema": "TipoProblema", "tipos-equipamento": "TipoEquipamentoCustom", perfis: "PerfilAcesso", "perfis-acesso": "PerfilAcesso", usuarios: "Usuario", equipes: "Equipe", veiculos: "Veiculo", "categorias-produto": "CategoriaProduto",
+  "kits-material": "KitMaterial", "prazo-templates": "PrazoTemplate", "termo-templates": "TermoReferenciaTemplate", "motivos-pausa": "MotivoPausa", "motivos-urgencia": "MotivoUrgencia", "checklist-modelos": "ChecklistModelo", colaboradores: "Tecnico", clientes: "Cliente", unidades: "Unidade", equipamentos: "Equipamento",
+};
+const OUTROS = { entidade: Object.keys(ENTIDADES), planilha: ["custo", "venda", "orcamento"], banco: ["inter", "itau"], chave: ["listas"] };
+
+const nomeParam = (s) => /^\[\[?(\.\.\.)?(\w+)\]?\]$/.exec(s)?.[2] ?? null;
+const modeloDoParametro = (rota, param) => PARAMETROS.find(([re, p]) => p === param && re.test(rota))?.[2] ?? null;
+
+/** Os endereços de uma rota: `quem(i, total)` diz de que empresa é o id de cada parâmetro. */
+export function enderecos(rota, quem) {
+  const semApi = rota.replace(/^\/api/, "");
+  const segs = rota.split("/");
+  const nomes = segs.map(nomeParam);
+  const total = nomes.filter((n) => n && !(n in OUTROS)).length;
+  const variantes = nomes.includes("entidade") ? OUTROS.entidade : nomes.find((n) => n in OUTROS) ? OUTROS[nomes.find((n) => n in OUTROS)] : [null];
+  return variantes.map((v) => {
+    let i = 0, sem = null;
+    const url = segs.map((s, pos) => {
+      const n = nomes[pos];
+      if (!n) return s;
+      if (n in OUTROS) return v;
+      const modelo = nomes.includes("entidade") ? ENTIDADES[v] : modeloDoParametro(semApi, n);
+      if (!modelo) { sem = n; return "sem-modelo"; }
+      return idCanario(quem(i++, total), modelo);
+    }).join("/");
+    return { url, sem };
+  });
+}
+
+/** O texto da resposta, com o que houver dentro do ZIP/Excel (as entradas "deflate"). */
+function textoDe(res) {
+  const b = res.bytes;
+  if (!b?.length || b[0] !== 0x50 || b[1] !== 0x4b) return res.corpo;
+  const partes = [];
+  for (let i = 0; i + 30 < b.length; i++) {
+    if (b.readUInt32LE(i) !== 0x04034b50) continue;
+    const metodo = b.readUInt16LE(i + 8), nome = b.readUInt16LE(i + 26), extra = b.readUInt16LE(i + 28), ini = i + 30 + nome + extra;
+    try { partes.push(metodo === 8 ? zlib.inflateRawSync(b.subarray(ini), { finishFlush: zlib.constants.Z_SYNC_FLUSH }).toString("utf8") : b.subarray(ini, ini + 200_000).toString("utf8")); } catch { /* entrada que não é deflate */ }
+  }
+  return partes.join("\n");
+}
+
+async function emParalelo(itens, n, f) {
+  const fila = [...itens];
+  await Promise.all(Array.from({ length: n }, async () => { for (let x = fila.shift(); x !== undefined; x = fila.shift()) await f(x); }));
+}
+
+const paginas = (dir, base = "") => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+  if (d.isDirectory()) return /^[@_]|^\(\.+\)/.test(d.name) ? [] : paginas(path.join(dir, d.name), /^\(.*\)$/.test(d.name) ? base : `${base}/${d.name}`);
+  return d.name === "page.tsx" ? [base || "/"] : [];
+});
+
+/** Colunas de texto (e listas de texto) de cada tabela do canário: onde um id da outra empresa pode ter entrado. */
+async function linhasCruzadas(prisma, dono, alheio) {
+  const achados = [];
+  for (const m of MODELOS) {
+    const col = (f) => f.dbName ?? f.name;
+    const id = m.fields.find((f) => f.isId && f.type === "String"), emp = m.fields.find((f) => f.name === "empresaId");
+    const onde = [id && `"${col(id)}" LIKE '${idCanario(dono, "")}%'`, emp && `"${col(emp)}" = '${idCanario(dono, "Empresa")}'`].filter(Boolean).join(" OR ");
+    if (!onde) continue;
+    const linhas = await prisma.$queryRawUnsafe(`SELECT to_jsonb(t)::text AS j FROM "${m.dbName ?? m.name}" t WHERE (${onde}) AND to_jsonb(t)::text LIKE '%${idCanario(alheio, "")}%'`);
+    for (const l of linhas) {
+      const j = JSON.parse(l.j);
+      achados.push(`${m.name}: ${Object.entries(j).filter(([, v]) => JSON.stringify(v ?? "").includes(idCanario(alheio, ""))).map(([c]) => c).join(", ")}`);
+    }
+  }
+  return [...new Set(achados)];
+}
+
+/** Uma marca do conteúdo de cada tabela da empresa: muda se alguém gravar, apagar ou acrescentar. */
+async function retrato(prisma, k) {
+  const partes = [];
+  for (const m of MODELOS) {
+    const col = (f) => f.dbName ?? f.name;
+    const id = m.fields.find((f) => f.isId && f.type === "String"), emp = m.fields.find((f) => f.name === "empresaId");
+    const onde = [id && `"${col(id)}" LIKE '${idCanario(k, "")}%'`, emp && `"${col(emp)}" = '${idCanario(k, "Empresa")}'`].filter(Boolean).join(" OR ");
+    if (onde) partes.push(`SELECT '${m.name}' AS m, coalesce(md5(string_agg(to_jsonb(t)::text, '' ORDER BY to_jsonb(t)::text)), '') AS h FROM "${m.dbName ?? m.name}" t WHERE ${onde}`);
+  }
+  const l = await prisma.$queryRawUnsafe(partes.join(" UNION ALL "));
+  return new Map(l.map((x) => [x.m, x.h]));
+}
+
+/** Os campos "…Id" e "…Ids" que a rota cita (no arquivo e nos ajudantes que ela importa). */
+function idsDoCorpo(arquivo) {
+  const ler = (p) => ["", ".ts", ".tsx", "/index.ts"].map((e) => p + e).find((x) => fs.existsSync(x) && fs.statSync(x).isFile());
+  const codigo = fs.readFileSync(path.join(RAIZ, arquivo), "utf8");
+  let tudo = codigo;
+  for (const m of codigo.matchAll(/from "@\/(lib\/[^"]+)"/g)) { const p = ler(path.join(RAIZ, m[1])); if (p && !/prisma\.ts|auth\.ts/.test(p)) tudo += fs.readFileSync(p, "utf8"); }
+  return new Set([...tudo.matchAll(/\b([a-z]\w*Ids?)\b/g)].map((m) => m[1]));
+}
+
+async function main() {
+  const argv = process.argv.slice(2);
+  const op = (n, p) => { const i = argv.indexOf(n); return i < 0 ? p : argv[i + 1]; };
+  const partes = new Set(op("--partes", "leitura,listas,telas,escrita").split(","));
+  const saida = path.join(AQUI, "saida");
+  exigirBancoDeTeste(process.env.DATABASE_URL);
+  const pw = await carregarPlaywright();
+  const servidor = argv.includes("--sem-servidor") ? { base: process.env.ROBO_BASE_URL, parar: () => {} } : await subirServidor({ porta: Number(op("--porta", 3397)), pastaSaida: saida });
+  exigirEnderecoDeTeste(servidor.base);
+  const base = servidor.base;
+  const prisma = new PrismaClient({ log: [] });
+  const achados = [], semControle = [], notas = [];
+  const falha = (parte, texto) => { achados.push({ parte, texto }); console.log(`FALHA [${parte}] ${texto}`); };
+  const daA = (t) => t.includes(marcaCanario("A"));
+  try {
+    const handlers = handlersDaApi(path.join(RAIZ, "app/api")).filter((h) => !API_FORA.test(h.rota) && !h.rota.startsWith("/api/portal/") && !h.rota.startsWith("/api/admin/") && !h.rota.startsWith("/api/qr/"));
+    const entrar = (k, perfil) => entrarNaApi(pw.request, base, emailCanario(k, perfil));
+    const adminA = await entrar("A", "administrador"), adminB = await entrar("B", "administrador");
+
+    if (partes.has("leitura")) {
+      const gets = handlers.filter((h) => h.metodo === "GET" && h.rota.includes("["));
+      let controles = 0;
+      await emParalelo(gets, 6, async (h) => {
+        let abriu = false;
+        for (const { url, sem } of enderecos(h.rota, () => "A")) {
+          if (sem) { semControle.push(`${h.rota} (sem registro para [${sem}])`); return; }
+          const dono = await chamar(adminA, "GET", url);
+          if (dono.status >= 500) notas.push(`GET ${url} → ${dono.status} para o dono: ${dono.corpo.slice(0, 120)}`);
+          abriu ||= dono.status < 400;
+          const outro = await chamar(adminB, "GET", url);
+          // endereço sem id da A (/api/cadastros/cargos): cada empresa recebe o seu; aí só vale a marca
+          const temId = url.includes(idCanario("A", ""));
+          if ((temId && outro.status < 300 && dono.status < 300 && outro.bytes.length > 60) || daA(textoDe(outro))) falha("leitura", `GET ${url} → ${outro.status} para a outra empresa${daA(textoDe(outro)) ? ", com dado da A" : `: ${outro.corpo.slice(0, 160)}`}`);
+        }
+        // o pai é dele e o filho é da outra
+        for (const { url, sem } of enderecos(h.rota, (i, t) => (i === t - 1 ? "A" : "B"))) {
+          if (sem) continue;
+          const r = await chamar(adminB, "GET", url);
+          if (daA(textoDe(r)) || (/^image|pdf/.test(r.headers["content-type"] ?? "") && r.status < 300 && (h.rota.match(/\[/g)?.length ?? 0) > 1)) falha("leitura", `GET ${url} (pai da B, filho da A) → ${r.status}`);
+        }
+        if (abriu) controles++; else semControle.push(`GET ${h.rota}`);
+      });
+      console.log(`leitura: ${gets.length} rotas, ${controles} com o controle aberto (o dono vê)`);
+    }
+
+    if (partes.has("listas")) {
+      const gets = handlers.filter((h) => h.metodo === "GET" && !h.rota.includes("["));
+      let marcadas = 0;
+      for (const p of PERFIS_CANARIO) {
+        const s = p.id === "administrador" ? adminB : await entrar("B", p.id);
+        await emParalelo(gets, 6, async (h) => {
+          const r = await chamar(s, "GET", h.rota);
+          const t = textoDe(r);
+          if (daA(t) || t.includes(idCanario("A", ""))) falha("listas", `GET ${h.rota} (${p.id}) traz dado da A`);
+          if (p.id === "administrador" && t.includes(marcaCanario("B"))) marcadas++;
+          if (r.status >= 500) notas.push(`GET ${h.rota} (${p.id}) → ${r.status}: ${r.corpo.slice(0, 120)}`);
+        });
+      }
+      console.log(`listas: ${gets.length} rotas × ${PERFIS_CANARIO.length} perfis; ${marcadas} trouxeram dado da própria empresa`);
+    }
+
+    if (partes.has("telas")) {
+      const rotas = [...paginas(path.join(RAIZ, "app/(dashboard)")), ...paginas(path.join(RAIZ, "app/(impressao)")), ...paginas(path.join(RAIZ, "app/tecnico"), "/tecnico")].filter((r) => !r.startsWith("/admin"));
+      let abertas = 0;
+      await emParalelo(rotas, 4, async (rota) => {
+        for (const { url, sem } of enderecos(rota, () => "A")) {
+          if (sem) { semControle.push(`tela ${rota} (sem registro para [${sem}])`); break; }
+          if (rota.includes("[")) {
+            const dono = await chamar(adminA, "GET", url);
+            if (dono.status < 300 && daA(dono.corpo)) abertas++; else semControle.push(`tela ${rota} → ${dono.status} ${dono.local}`);
+          }
+          const r = await chamar(adminB, "GET", url);
+          if (daA(r.corpo)) falha("telas", `${url} mostra dado da A para a B`);
+          if (r.status >= 500) notas.push(`tela ${url} → ${r.status}`);
+        }
+      });
+      console.log(`telas: ${rotas.length} telas, ${abertas} de detalhe com o controle aberto`);
+    }
+
+    if (partes.has("escrita")) {
+      const escritas = handlers.filter((h) => h.metodo !== "GET" && !/\/(perfil|push|email|integracoes)(\/|$)/.test(h.rota));
+      const campos = new Map(MODELOS.map((m) => [m.name, m]));
+      // 1) endereço com ids da A: nenhuma linha da A pode mudar
+      let antes = await retrato(prisma, "A");
+      const comId = escritas.filter((h) => h.rota.includes("["));
+      const conferir = async (rotulo) => {
+        const depois = await retrato(prisma, "A");
+        const mudou = [...depois].filter(([m, v]) => antes.get(m) !== v).map(([m]) => m).filter((m) => !["AppMetrica", "TentativaAcesso"].includes(m));
+        antes = depois;
+        if (mudou.length) falha("escrita", `${rotulo} mudou linha da A: ${mudou.join(", ")}`);
+      };
+      for (const h of comId) {
+        const modelo = campos.get(modeloDoParametro(h.rota.replace(/^\/api/, ""), nomeParam(h.rota.split("/").filter((s) => nomeParam(s)).at(-1))) ?? "");
+        const linhaB = modelo ? await linhaDe(prisma, modelo, "B") : {};
+        for (const quem of [() => "A", (i, t) => (i === t - 1 ? "A" : "B")]) {
+          for (const { url, sem } of enderecos(h.rota, quem)) {
+            if (sem) continue;
+            for (const corpo of [{}, { ...linhaB, id: undefined, ids: [idCanario("A", modelo?.name ?? "")], motivo: "motivo do robô de teste", confirmar: true }]) {
+              const r = await chamar(adminB, h.metodo, url, corpo);
+              if (r.status < 300) await conferir(`${h.metodo} ${url} (${r.status})`);
+              if (daA(r.corpo)) falha("escrita", `${h.metodo} ${url} → ${r.status} devolve dado da A`);
+            }
+          }
+          if (!/\[.*\[/.test(h.rota)) break;
+        }
+      }
+      await conferir("alguma escrita com o endereço da A");
+      console.log(`escrita pelo endereço: ${comId.length} métodos`);
+
+      // 2) id da A no corpo: nenhuma linha da B pode passar a apontar para a A
+      let tentadas = 0, gravaram = 0;
+      const vistos = new Set(await linhasCruzadas(prisma, "B", "A"));
+      for (const h of escritas.filter((x) => x.metodo !== "DELETE")) {
+        const citados = idsDoCorpo(h.arquivo);
+        const semApi = h.rota.replace(/^\/api/, "");
+        const modelo = campos.get(modeloDoParametro(semApi, "id") ?? modeloDoParametro(`${semApi}/`, "id") ?? "") ?? null;
+        const baseB = { ...(modelo ? await linhaDe(prisma, modelo, "B") : {}) };
+        const alvos = [...citados].map((c) => [c, alvoDoCampo(c)]).filter(([, a]) => a);
+        for (const { url, sem } of enderecos(h.rota, () => "B").slice(0, 30)) {
+          if (sem) continue;
+          for (const [campo, alvo] of alvos) {
+            const id = idCanario("A", alvo);
+            const r = await chamar(adminB, h.metodo, url, { ...baseB, id: undefined, [campo]: campo.endsWith("Ids") ? [id] : id });
+            tentadas++;
+            if (daA(r.corpo)) falha("escrita", `${h.metodo} ${url} com ${campo} da A → ${r.status} devolve dado da A`);
+            if (r.status >= 300) continue;
+            gravaram++;
+            for (const c of await linhasCruzadas(prisma, "B", "A")) if (!vistos.has(c)) { vistos.add(c); falha("escrita", `${h.metodo} ${url} com ${campo} da A grava o vínculo (${c})`); }
+          }
+        }
+      }
+      console.log(`escrita pelo corpo: ${tentadas} tentativas, ${gravaram} aceitas pela rota`);
+    }
+  } finally {
+    await prisma.$disconnect();
+    await servidor.parar();
+  }
+  fs.mkdirSync(saida, { recursive: true });
+  fs.writeFileSync(path.join(saida, `isolamento-${[...partes].join("-")}.json`), JSON.stringify({ achados, semControle: [...new Set(semControle)].sort(), notas: [...new Set(notas)].sort() }, null, 1));
+  console.log(`${achados.length} achados; ${new Set(semControle).size} rotas sem controle; ${new Set(notas).size} notas (erro 500). Detalhe em tests/robo/saida.`);
+  process.exitCode = achados.length ? 1 : 0;
+}
+
+async function linhaDe(prisma, modelo, k) {
+  const d = prisma[modelo.name[0].toLowerCase() + modelo.name.slice(1)];
+  const id = modelo.fields.find((f) => f.isId);
+  const l = await d.findUnique({ where: { [id?.name ?? "id"]: idCanario(k, modelo.name) } }).catch(() => null);
+  if (!l) return {};
+  return Object.fromEntries(Object.entries(JSON.parse(JSON.stringify(l, (_, v) => (typeof v === "bigint" ? Number(v) : v)))).filter(([c, v]) => v !== null && !["empresaId", "criadoEm", "atualizadoEm", "senha"].includes(c)));
+}
+
+/** "unidadeId" → Unidade; "ordemServicoIds" → OrdemServico; "osId" → OrdemServico. Sem modelo = não é vínculo. */
+function alvoDoCampo(campo) {
+  const n = campo.replace(/Ids?$/, "");
+  const apelidos = { os: "OrdemServico", ordem: "OrdemServico", ordens: "OrdemServico", atividade: "AtividadeOs", colaborador: "Tecnico", vendedor: "Usuario", responsavel: "Usuario", comprador: "Usuario", atendente: "Usuario", categoria: "CategoriaFinanceira", conta: "ContaBancaria", banco: "ContaBancaria", local: "Unidade", obra: "Projeto", formulario: "FormularioTemplate", checklist: "ChecklistModelo", kit: "KitMaterial", tipoEquipamento: "TipoEquipamentoCustom", template: "ChecklistTemplate", pedidoCompra: "PedidoCompraInterno", pedido: "PedidoCompraInterno", perfil: "PerfilAcesso", perfilAcesso: "PerfilAcesso", contato: "ContatoCliente", contaDestino: "ContaBancaria", contaOrigem: "ContaBancaria", competencia: "TipoOs", marcador: "OsMarcador", categoriaPai: "CategoriaFinanceira", centro: "CentroCusto" };
+  if (apelidos[n]) return apelidos[n];
+  const nome = n[0].toUpperCase() + n.slice(1);
+  return MODELOS.some((m) => m.name === nome && m.fields.some((f) => f.isId)) && nome !== "Empresa" ? nome : null;
+}
+
+main().catch((e) => { console.error(e); process.exit(2); });
