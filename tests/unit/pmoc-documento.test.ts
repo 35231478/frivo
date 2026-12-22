@@ -319,13 +319,16 @@ describe("documento do PMOC: o PDF", () => {
     expect(TAMANHO_MAX_DOCUMENTO).toBeLessThan(4.5 * 1024 * 1024); // abaixo do limite de resposta da hospedagem
   });
 
-  it("logo da empresa: PNG pequena entra; logo grande demais, de outro formato ou quebrada fica de fora sem derrubar o documento", async () => {
+  it("logo da empresa: a pequena entra como veio; a pesada entra reduzida, sem pesar o documento; a quebrada fica de fora sem derrubar nada", async () => {
     const url = (bytes: Uint8Array, tipo = "image/png") => `data:${tipo};base64,${Buffer.from(bytes).toString("base64")}`;
     const comLogo = (logo: string | null) => gerarPdfDocumento(montarDocumento(dados({ empresa: { nome: "Clima Total", logo } })));
     const semLogo = (await comLogo(null)).bytes.length;
     expect((await comLogo(url(PNG))).bytes.length).toBeGreaterThan(semLogo); // a imagem foi embutida
     const grande = new Uint8Array(700_000); grande.set(PNG);
-    for (const logo of [url(grande), url(new Uint8Array(Buffer.from("RIFF0000WEBPVP8 ")), "image/webp"), "data:image/png;base64,AAAA", "https://exemplo.com/logo.png"]) {
+    const comGrande = (await comLogo(url(grande))).bytes.length - semLogo;
+    expect(comGrande).toBeGreaterThan(200);
+    expect(comGrande).toBeLessThan(600_000);
+    for (const logo of [url(new Uint8Array(Buffer.from("RIFF0000WEBPVP8 ")), "image/webp"), "data:image/png;base64,AAAA", "https://exemplo.com/logo.png"]) {
       const pdf = await comLogo(logo);
       expect(Math.abs(pdf.bytes.length - semLogo), logo.slice(0, 30)).toBeLessThan(200);
     }
