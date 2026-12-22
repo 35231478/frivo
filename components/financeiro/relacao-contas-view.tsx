@@ -15,6 +15,7 @@ import {
   rotuloDoChip, rotuloMes, TITULO_CHIP, TITULO_NIVEL_DATA, TITULO_RELACAO_CONTAS, valorBr,
   type FiltroPeriodo, type Lado, type NoRelacao, type OpcaoChip, type Ordem, type ParamsRelacao, type Relacao, type ValoresRelacao,
 } from "@/lib/financeiro/relacao-contas";
+import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 
 export interface RelacaoContasViewProps {
   relacao: Relacao;
@@ -118,7 +119,9 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
         <header className="flex items-start justify-between gap-3 flex-wrap px-4 pt-3 pb-2">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-lg font-medium text-ink">{TITULO_RELACAO_CONTAS}</h1>
+              <TituloComEstrela id="relacao-contas" nome={TITULO_RELACAO_CONTAS}>
+                <h1 className="text-lg font-medium text-ink">{TITULO_RELACAO_CONTAS}</h1>
+              </TituloComEstrela>
               <span className="text-xs px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted">Financeiro</span>
             </div>
             <div className="flex items-center gap-4 text-sm mt-1">

@@ -26,7 +26,7 @@ import type { Prisma } from "@prisma/client";
 import { periodoOrdens } from "@/lib/listas/filtros";
 import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
 import { periodoTela } from "@/lib/periodo";
-import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
+import { janela, lerPaginacao, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { comparaNatural } from "@/lib/utils";
 import { atrasoJustificado, prazoEfetivo, rotuloMotivoAtraso, situacaoPrazoExecucao, temPrazoProprio } from "@/lib/os/prazo-execucao";
 import { textoPrazo } from "@/lib/os/prazos";
@@ -59,7 +59,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   const dir: "asc" | "desc" = sp.dir === "asc" ? "asc" : "desc";
   const where = await whereOrdensDaLista(empresaId, sp, agora, quem);
   const periodo = periodoTela(periodoOrdens(sp, agora));
-  const { pagina: pedida, porPagina } = lerPaginacao(sp);
+  const { pagina: pedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   // `id` no fim: desempate estável (a paginação não repete nem pula OS)
   const orderBy = [SORT_ORDENS[sort](dir), { id: "asc" as const }];
   const daPagina = (p: number) => prisma.ordemServico.findMany({ where, orderBy, ...janela(p, porPagina) });

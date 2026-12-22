@@ -222,6 +222,21 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
       expect((await prisma.notaFiscal.findUnique({ where: { id: "nD" } })).avisoVistoEm).toBeTruthy();
     });
 
+    it("somente leitura (Contador): central, detalhe e lista da medição sem tirar o aviso do sino (caçada fiscal F-2)", async () => {
+      await prisma.notaFiscal.updateMany({ where: { empresaId: "e1" }, data: { avisoVistoEm: null } });
+      sessao.atual = { user: { id: "u9", name: "Bia", email: "bia@x.com", empresaId: "e1", role: "OPERADOR", permissoes: FISCAL, somenteLeitura: true } };
+      const m = await import("@/app/(dashboard)/financeiro/notas-fiscais/page");
+      await m.default({ searchParams: Promise.resolve({ mes: "2026-10" }) });
+      expect((await detalhe("nD")).status).toBe(200);
+      const lista = await import("@/app/api/fiscal/notas/route");
+      expect((await lista.GET(new NextRequest("http://localhost/api/fiscal/notas?medicaoId=m1"))).status).toBe(200);
+      expect(await prisma.notaFiscal.count({ where: { empresaId: "e1", avisoVistoEm: { not: null } } })).toBe(0);
+      // quem cuida do fiscal abre: aí sai do sino
+      logar(FISCAL);
+      await m.default({ searchParams: Promise.resolve({ mes: "2026-10" }) });
+      expect(await prisma.notaFiscal.count({ where: { empresaId: "e1", avisoVistoEm: { not: null } } })).toBeGreaterThan(0);
+    });
+
     it("detalhe: nota de outra empresa = 404; sem Fiscal = 403", async () => {
       expect((await detalhe("nJ")).status).toBe(404);
       expect((await detalhe("nao-existe")).status).toBe(404);
