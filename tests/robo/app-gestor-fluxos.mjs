@@ -105,6 +105,18 @@ async function acaoDaLinha(page, { gatilho, item, confirmar, antes }) {
   return { ok: false, detalhe: `nenhuma das ${total} primeiras linhas tem "${item}" ativo` };
 }
 
+
+/** A conta (pagamento ou recebimento) é obrigatória ao informar a baixa: escolhe a primeira da lista, se nada vier escolhido */
+async function escolherConta(pg) {
+  const jan = pg.locator("[role=dialog]:visible").last();
+  const vazio = jan.getByText(/escolha a conta/i).first();
+  if (!(await vazio.count())) return;
+  await vazio.tap().catch(() => {});
+  await pg.waitForTimeout(600);
+  await pg.getByRole("option").locator("visible=true").first().tap().catch(() => {});
+  await pg.waitForTimeout(400);
+}
+
 const FLUXOS = {
   async entrar({ base, browsers }) {
     // entrar pelo formulário no iPhone e sair pelo botão do cabeçalho
@@ -317,14 +329,17 @@ const FLUXOS = {
         if (!(await b.count())) { casos.push(`${rota}: sem ${nome}`); continue; }
         await b.tap().catch(() => {});
         await page.waitForTimeout(600);
-        const abriu = await page.locator("[role=dialog]:visible").count();
+        // camada aberta: janela, gaveta ou a lista do "Mais filtros" (um menu, sem role=dialog)
+        const CAMADA = "[role=dialog]:visible, [data-menu-filtros]:visible";
+        const abriu = await page.locator(CAMADA).count();
         await page.goBack().catch(() => {});
         await page.waitForTimeout(900);
-        const ainda = await page.locator("[role=dialog]:visible").count();
+        const ainda = await page.locator(CAMADA).count();
         const onde = new URL(page.url()).pathname;
         casos.push(`${rota}: janela ${abriu ? "abriu" : "não abriu"}; voltar → ${ainda ? "janela continua" : "janela fechou"}, tela ${onde === rota ? "a mesma" : onde}`);
       }
-      const ruins = casos.filter((c) => /janela abriu.*(continua|tela \/)/.test(c));
+      // ruim: a camada ficou ou o voltar saiu da tela; e a camada que nem abriu não testa nada
+      const ruins = casos.filter((c) => /janela abriu.*(continua|tela \/)|janela não abriu|: sem /.test(c));
       return { ok: !ruins.length, detalhe: casos.join(" | ") };
     } finally { await ctx.close(); }
   },
@@ -423,7 +438,8 @@ const FLUXOS = {
     const { ctx, page } = await celular(browsers.iphone, base, sessoes.admin);
     try {
       await abrir(page, base, "/financeiro/contas-receber");
-      const r = await acaoDaLinha(page, { gatilho: "Mais ações", item: /^informar recebimento/i, confirmar: /^confirmar/i });
+      // a conta de recebimento é obrigatória (pergunta 7): escolhe a primeira da lista, como no pagar
+      const r = await acaoDaLinha(page, { gatilho: "Mais ações", item: /^informar recebimento/i, confirmar: /^confirmar/i, antes: escolherConta });
       return { ...r, achados: r.janela ?? [] };
     } finally { await ctx.close(); }
   },
@@ -433,15 +449,7 @@ const FLUXOS = {
     const { ctx, page } = await celular(browsers.android, base, sessoes.admin, "android");
     try {
       await abrir(page, base, "/financeiro/contas-pagar");
-      const r = await acaoDaLinha(page, { gatilho: "Ações da conta", item: /^informar pagamento/i, confirmar: /^confirmar|^salvar|^informar/i,
-        // a conta não vem escolhida no pagar (no receber vem a principal): escolhe a primeira da lista
-        antes: async (pg) => {
-          const jan = pg.locator("[role=dialog]:visible").last();
-          await jan.getByText(/escolha a conta/i).first().tap().catch(() => {});
-          await pg.waitForTimeout(600);
-          await pg.getByRole("option").locator("visible=true").first().tap().catch(() => {});
-          await pg.waitForTimeout(400);
-        } });
+      const r = await acaoDaLinha(page, { gatilho: "Ações da conta", item: /^informar pagamento/i, confirmar: /^confirmar|^salvar|^informar/i, antes: escolherConta });
       return { ...r, achados: r.janela ?? [] };
     } finally { await ctx.close(); }
   },

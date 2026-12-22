@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Check, ChevronDown, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BuscaSelect } from "@/components/ui/busca-select";
+import { registrarVoltar } from "@/components/ui/camadas";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 
 type Navegar = (m: Record<string, string | null>) => void;
@@ -82,7 +83,9 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
     document.addEventListener("mousedown", onDoc);
     document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onKey); };
+    // O voltar do Android fecha só a lista, como no menu de ações (antes saía da tela); no computador não está ligado
+    const soltarVoltar = registrarVoltar({ fechar: () => setMenu(false) });
+    return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onKey); soltarVoltar(); };
   }, [menu]);
 
   const ativo = (f: FiltroDef) => f.params.some((k) => (sp.get(k) ?? "") !== "");
