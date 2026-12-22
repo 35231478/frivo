@@ -16,7 +16,7 @@ export function BarraRelatorioOs({ osId, linkCliente, imprimir = false }: { osId
     return () => window.clearTimeout(t);
   }, [imprimir]);
   return (
-    <div className="print-hide max-w-4xl mx-auto mb-3 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-0">
+    <div /* largura-propria: impressão: o relatório da OS tem a largura da folha (lib/layout/largura-conteudo.ts) */ className="print-hide max-w-4xl mx-auto mb-3 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-0">
       <Link href={`/ordens/${osId}`} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Voltar à OS</Link>
       <div className="flex flex-wrap items-center gap-2">
         {linkCliente && (

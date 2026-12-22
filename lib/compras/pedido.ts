@@ -218,6 +218,14 @@ export const ROTULO_EVENTO_PEDIDO: Record<string, string> = {
   NF_VINCULADA: "NF vinculada",
   NF_DESVINCULADA: "NF desvinculada",
   CONCLUIDO_SEM_NF: "Concluído sem NF",
+  // Frente F, item 3: cotação e pedido recorrente
+  COTACAO_PEDIDA: "Cotação pedida",
+  COTACAO_RESPONDIDA: "Cotação respondida",
+  COTACAO_ATUALIZADA: "Cotação atualizada",
+  COTACAO_ESCOLHIDA: "Cotação escolhida",
+  COTACAO_DESCARTADA: "Cotação descartada",
+  RECEBIDO_SEM_NF: "Recebido sem NF",
+  DEVOLVIDO_FORNECEDOR: "Devolvido ao fornecedor",
 };
 
 // ───────────────────────── Concluir sem NF (decisão D20) ─────────────────────────
@@ -253,8 +261,15 @@ export function mensagemFornecedor(p: { numero: string; empresa: string; contato
 export interface ItemPedidoTela {
   id: string; produtoId: string | null; produtoNome: string | null; descricao: string;
   quantidade: number; unidade: string; valorEstimado: number | null; valorReal: number | null;
-  /** já recebido pelas NFs vinculadas (unidade do produto) */
+  /** já recebido pelas NFs vinculadas e pelos recebimentos sem NF, menos o devolvido (unidade do produto) */
   recebido: number;
+}
+/** Lacunas de Compras e Estoque: um recebimento sem NF, os itens (com o que dá para devolver) e as parcelas */
+export interface RecebimentoDoPedidoTela {
+  id: string; criadoEm: string; usuarioNome: string | null; valorProdutos: number; frete: number; seguro: number; impostos: number;
+  outrasDespesas: number; desconto: number; valorTotal: number; observacao: string | null;
+  itens: { id: string; descricao: string; unidade: string; quantidade: number; devolvido: number; valorUnitario: number; custoUnitario: number }[];
+  contas: { id: string; numero: string; valorTotal: number; saldoRestante: number; status: string; dataVencimento: string | null }[];
 }
 /** Uma NF vinculada ao pedido e o que ela trouxe de cada item */
 export interface NotaDoPedidoTela {
@@ -263,6 +278,8 @@ export interface NotaDoPedidoTela {
 }
 export interface EventoPedidoTela { id: string; tipo: string; detalhe: string | null; criadoEm: string; usuarioNome: string | null }
 export interface PedidoTela {
+  /** Quando o pedido foi gravado pela última vez: a edição volta com ela, e o servidor recusa gravar por cima de outra pessoa */
+  versao: string;
   id: string; numero: string; status: StatusPedido; statusEm: string; criadoEm: string;
   /** "AAAA-MM-DD" */
   prazoNecessario: string | null;
@@ -274,6 +291,11 @@ export interface PedidoTela {
   itens: ItemPedidoTela[];
   eventos: EventoPedidoTela[];
   notas: NotaDoPedidoTela[];
+  recebimentos?: RecebimentoDoPedidoTela[];
+  /** Compras › gerenciar, com o pedido em aberto e fornecedor: receber sem NF */
+  podeReceber?: boolean;
+  /** Compras › gerenciar: devolver ao fornecedor o que veio no recebimento sem NF */
+  podeDevolver?: boolean;
   podeEditar: boolean;
   podeEnviar: boolean;
   /** Compras › gerenciar: desfazer o vínculo de uma NF */
@@ -292,5 +314,26 @@ export function faltaParaEnviar(canal: CanalEnvioPedido, fornecedor: PedidoTela[
   if (!fornecedor) return "Escolha o fornecedor do pedido para enviar.";
   if (canal === "EMAIL" && !fornecedor.email?.trim()) return `O fornecedor ${fornecedor.nome} não tem e-mail no cadastro.`;
   if (canal === "WHATSAPP" && !fornecedor.telefone?.trim()) return `O fornecedor ${fornecedor.nome} não tem telefone no cadastro.`;
+  return null;
+}
+
+export const MSG_PEDIDO_MUDOU = "O pedido foi alterado por outra pessoa enquanto estava aberto. Recarregue para ver a versão atual.";
+
+/**
+ * Pedido recebido em partes: o item que a NF já atendeu fica no pedido, com o mesmo produto e unidade e pelo menos a quantidade
+ * recebida. Sem isso, o vínculo com a NF sumiria e o pedido voltaria a esperar o que já está no estoque. null = pode.
+ */
+export function problemaDoRecebido(
+  recebidos: { id: string; descricao: string; unidade: string; produtoId: string | null; recebido: number }[],
+  itens: { id: string | null; quantidade: number; unidade: string; produtoId?: string | null }[],
+): string | null {
+  for (const r of recebidos) {
+    const n = Math.round(r.recebido * 10_000) / 10_000;
+    const i = itens.find((x) => x.id === r.id);
+    const qtd = `${n.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} ${r.unidade}`;
+    if (!i) return `"${r.descricao}" já tem ${qtd} recebido pela NF e não sai do pedido. Desvincule a NF antes.`;
+    if (i.quantidade < n - 0.00005) return `"${r.descricao}" já tem ${qtd} recebido pela NF: a quantidade não fica abaixo disso.`;
+    if ((i.produtoId || null) !== r.produtoId || i.unidade !== r.unidade) return `"${r.descricao}" já tem ${qtd} recebido pela NF: o produto e a unidade não mudam.`;
+  }
   return null;
 }

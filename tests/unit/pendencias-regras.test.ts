@@ -73,6 +73,8 @@ describe("catálogo do painel", () => {
     expect(h("atividadesEsquecidas", { atividadesEsquecidas: 1, atividadeEsquecidaOsId: null })).toBe("/ordens");
     expect(h("contasPagarHoje", {})).toBe(`/financeiro/contas-pagar?${CONTAS_HOJE}`);
     expect(h("contasReceberHoje", {})).toBe("/financeiro/contas-receber?card=VENCE_HOJE&periodo=hoje");
+    expect(h("contasPagarVencidas", {})).toBe("/financeiro/contas-pagar?card=VENCIDO&periodo=todos");
+    expect(h("contasReceberVencidas", {})).toBe("/financeiro/contas-receber?card=VENCIDO&periodo=todos");
   });
 
   it("número que não veio (resposta de versão anterior) conta como zero; as contas sem 'foraDoNumero' também", () => {
@@ -92,11 +94,15 @@ describe("catálogo do painel", () => {
       documentosVencendo: "veiculos",
       pmocsVencendo: "pmoc", pmocOsAtrasadas: "pmoc", ocorrenciasNovas: "pmoc", obrasAtrasadas: "projetos", medicoesAEmitir: "medicoesObra", medicoesAguardando: "medicoesObra",
       // Projetos O-3 (PR C): os avisos de custo da obra, para quem vê o custo
-      osObraSemMaterial: "custoObra", notasSemObra: "custoObra", obrasCustoAcima: "custoObra",
+      osObraSemMaterial: "custoObra", notasSemObra: "notasSemObra", obrasCustoAcima: "custoObra",
       laudosVencidos: "pmoc", laudosAusentes: "pmoc", laudosVencendo: "pmoc", orcamentosVencendo: "orcamentosVencendo", osAFaturar: "osAFaturar", faturasAuto: "osAFaturar",
       // R5: o orçamento a fazer (no prazo e vencido), para quem faz orçamento
       orcamentosAFazer: "orcamentosAFazer", orcamentosAFazerVencidos: "orcamentosAFazer",
+      // Rotinas: rotina automática com falha, para o administrador (Configurações › Gerenciar)
+      rotinasComFalha: "rotinas",
       despesasCampo: "despesasCampo", contasPagarHoje: "contasPagarHoje",
+      // Lacunas do Conta Azul: as vencidas, para quem vê as contas do dia
+      contasPagarVencidas: "contasPagarHoje", contasReceberVencidas: "contasReceberHoje",
       contasReceberHoje: "contasReceberHoje", estoqueNegativoCampo: "estoqueNegativoCampo", pedidosCliente: "pedidosCliente",
       // PC-2: os pedidos do portal para conferir (quem vê OS, como o pedido do cliente)
       pedidosConferir: "pedidosCliente",
@@ -118,7 +124,7 @@ describe("catálogo do painel", () => {
       conferenciaMateriais: "conferenciaMateriais",
       // Pedido da sessão App: o "Cheguei" que não avisou o cliente (quem vê OS)
       avisosChegada: "avisosChegada",
-      // Boletos A5: o certificado do banco (quem configura o banco ou emite boleto)
+      // Boletos A5: o certificado do banco (quem configura o banco)
       certificadoBancoVencido: "certificadoBanco", certificadoBancoVencendo: "certificadoBanco",
       // O certificado digital A1 (quem cuida de Dados fiscais: Financeiro › Fiscal, fora do somente leitura)
       certificadoDigitalVencido: "certificadoDigital", certificadoDigitalVencendo: "certificadoDigital",

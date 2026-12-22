@@ -2,20 +2,37 @@
  * Pilha das camadas abertas (gavetas e modais), para quando uma abre dentro da outra (ex.: o
  * modal de edição de um cadastro dentro da gaveta de Configurações):
  *  - Esc fecha SÓ a camada do topo;
- *  - o scroll da página fica travado enquanto houver qualquer camada aberta;
+ *  - o fundo fica travado enquanto houver qualquer camada aberta: o body e a área que rola do painel (#conteudo-scroll);
  *  - D15: o VOLTAR do celular (e do navegador) também fecha SÓ a camada do topo — ver registrarVoltar.
  */
 const pilha: symbol[] = [];
 let overflowAntes = "";
+/** A rolagem do conteúdo do painel (app/(dashboard)/layout.tsx): é ela que rola, e não o body */
+let conteudoTravado: { el: HTMLElement; overflow: string; gutter: string } | null = null;
+
+/** Trava o fundo: o body e a área que rola do painel (sem a barra de rolagem sumir e a tela pular de lado) */
+function travarFundo() {
+  overflowAntes = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+  const el = document.getElementById("conteudo-scroll");
+  if (!el) return;
+  conteudoTravado = { el, overflow: el.style.overflow, gutter: el.style.scrollbarGutter };
+  if (el.scrollHeight > el.clientHeight) el.style.scrollbarGutter = "stable";
+  el.style.overflow = "hidden";
+}
+function soltarFundo() {
+  document.body.style.overflow = overflowAntes;
+  if (!conteudoTravado) return;
+  conteudoTravado.el.style.overflow = conteudoTravado.overflow;
+  conteudoTravado.el.style.scrollbarGutter = conteudoTravado.gutter;
+  conteudoTravado = null;
+}
 const soltarDe = new Map<symbol, () => void>();
 
 /** `voltar`: com `fechar`, o voltar do aparelho fecha esta camada (e só ela); `podeSair` pergunta antes (alteração não salva) */
 export function abrirCamada(voltar?: OpcoesVoltar): symbol {
   const id = Symbol("camada");
-  if (pilha.length === 0 && typeof document !== "undefined") {
-    overflowAntes = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-  }
+  if (pilha.length === 0 && typeof document !== "undefined") travarFundo();
   pilha.push(id);
   if (voltar) soltarDe.set(id, registrarVoltar(voltar));
   return id;
@@ -24,7 +41,7 @@ export function abrirCamada(voltar?: OpcoesVoltar): symbol {
 export function fecharCamada(id: symbol) {
   const i = pilha.indexOf(id);
   if (i >= 0) pilha.splice(i, 1);
-  if (pilha.length === 0 && typeof document !== "undefined") document.body.style.overflow = overflowAntes;
+  if (pilha.length === 0 && typeof document !== "undefined") soltarFundo();
   soltarDe.get(id)?.();
   soltarDe.delete(id);
 }
@@ -133,14 +150,22 @@ function aoVoltar(ev: PopStateEvent) {
   }, () => { topo.perguntando = false; });
 }
 
+/**
+ * O popstate chega direto na window: ali o navegador chama os ouvintes na ordem em que foram registrados, com captura
+ * ou sem. Por isso a pilha se registra ao carregar o módulo, antes de qualquer tela: registrada só na 1ª camada, ela
+ * vinha DEPOIS do aviso de sair sem salvar, e fechar um cadastro rápido no celular perguntava "Descartar edições?".
+ */
+function ouvir() {
+  if (ouvindo || typeof window === "undefined") return;
+  window.addEventListener("popstate", aoVoltar, true);
+  ouvindo = true;
+}
+ouvir();
+
 /** Liga o voltar a uma camada. Devolve o "soltar" (chamar ao fechar por qualquer caminho). */
 export function registrarVoltar(opcoes: OpcoesVoltar): () => void {
   if (typeof window === "undefined" || !ligado) return () => {};
-  if (!ouvindo) {
-    // Captura: roda antes do Next e da vista do app (que também ouvem o popstate)
-    window.addEventListener("popstate", aoVoltar, true);
-    ouvindo = true;
-  }
+  ouvir();
   const volta: Volta = { ...opcoes, marca: proximaMarca++ };
   voltas.push(volta);
   // A1 (auditoria 05/12): uma camada que FECHOU no mesmo toque (ex.: "Mais ações › Concluir atividade" fecha a folha e

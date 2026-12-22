@@ -33,7 +33,7 @@ export async function TelaContador() {
   const exigeDoisFatores = perfil ? perfil.exigirDoisFatores : PERFIL_CONTADOR_PADRAO.exigirDoisFatores;
   const hoje = chaveHojeBR();
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader title="Contador" description="Acesso do contador ao financeiro e ao fiscal, somente leitura" backHref="/configuracoes" />
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
         <AcessosContador inicial={contadores} limiteInicial={limite} empresaNome={empresa?.nomeFantasia || empresa?.nome || ""} exigeDoisFatores={exigeDoisFatores} />

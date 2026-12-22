@@ -31,6 +31,7 @@ import { inicioAoVivo } from "@/lib/os/andamento-ao-vivo";
 import { configConferencia, conferenciaDaOs, conferentesDaEmpresa } from "@/lib/materiais/conferencia-server";
 import { faturarEsperaConferencia, situacaoConferir } from "@/lib/os/conferencia";
 import { contarFormulariosDaOs } from "@/lib/os/formularios-server";
+import { faturaSemValor, orcamentosVisiveis, veCobrancaDaOs } from "@/lib/os/valores-visiveis";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
@@ -46,7 +47,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   // ficaram para trás (idempotente; com ajuste manual não mexe)
   await sincronizarStatusOs(id, empresaId, session.user.id).catch(() => null);
 
-  const os = await prisma.ordemServico.findFirst({
+  // A OS e a chave das especialidades saem juntas (docs/performance-abertura-telas.md: cada ida ao banco em série soma)
+  const [os, comEspecialidades] = await Promise.all([prisma.ordemServico.findFirst({
     where: { id, empresaId },
     include: {
       cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, telefone: true, email: true, logo: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
@@ -124,16 +126,16 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
           orcamento: {
             select: {
               id: true, codigo: true, nome: true, status: true, totalGeral: true,
-              criadoEm: true, validadeEm: true, tokenPublico: true,
+              criadoEm: true, validadeEm: true, tokenPublico: true, vendedorId: true,
             },
           },
         },
       },
     },
-  });
+  }), mostrarEspecialidades(empresaId)]);
   if (!os) notFound();
   // Leva J: as especialidades do técnico junto ao nome (Configurações › Impressão da OS); desligado, a OS nem as recebe
-  if (!(await mostrarEspecialidades(empresaId))) {
+  if (!comEspecialidades) {
     for (const a of os.atividades) {
       if (a.tecnico) a.tecnico.especialidades = [];
       for (const t of a.tecnicosEquipe) t.tecnico.especialidades = [];
@@ -142,93 +144,108 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
 
   // A aba Financeiro recebe as medições OFICIAIS da OS (deduplicadas), não mais a OsMedicao interna
   const vistas = new Set<string>();
-  const medicoesDaOs = os.medicaoItens
+  const medicoesDaOs = (veCobrancaDaOs(session.user) ? os.medicaoItens : [])
     .map((mi) => mi.medicao)
     .filter((m) => (vistas.has(m.id) ? false : (vistas.add(m.id), true)));
 
-  // Fotos & anexos do serviço (só metadados; as imagens são servidas à parte)
-  const [galeria, pedidos] = await Promise.all([carregarGaleria(empresaId, os.id), pedidoDasOs(empresaId, [os.id])]);
-  // Contas a receber da OS (pela medição ou pelo orçamento ligado): só para quem vê o financeiro
   const u = session.user;
-  const contasReceber = pode(u.permissoes, "financeiro", "visualizar", u.role) ? await contasVinculadas(empresaId, { ordemServicoId: os.id }) : [];
-  // OS no jeito do Field (parte 1): o número da aba Despesas. Só conta para quem vê a aba (a mesma permissão da rota das despesas)
-  const despesasQtd = pode(u.permissoes, "financeiro", "visualizar", u.role)
-    ? await prisma.despesaCampo.count({ where: { empresaId, ordemServicoId: os.id } }).catch(() => null) : null;
-  // OS igual ao Field (parte 3): o número da aba Formulários, com o escopo de quem olha (o técnico vê os das atividades dele)
-  const formulariosQtd = await contarFormulariosDaOs(empresaId, os.id, filtroEscopo(escopoDaSessao(session))).catch(() => 0);
-
-  // Faturar: a OS já está numa fatura/medição viva (direto, relatório ou o orçamento de origem)? Nunca oferece de novo
-  const fatura = await osJaFaturada(os.id);
-  // Trava das linhas (registro fechado): a tela também precisa saber se há nota emitida
-  const notaEmitida = await osTemNotaEmitida(os.id, fatura?.id);
-  // P5: OS avulsa pode ser faturada em partes — total, faturado, saldo e as faturas (uma medição de contrato cobre tudo)
-  const faturamentoOs = !os.contrato ? await faturamentoDaOs(os.id) : null;
-  const faturamento = faturamentoOs && !faturamentoOs.outra ? { total: faturamentoOs.total, faturado: faturamentoOs.faturado, saldo: faturamentoOs.saldo, faturas: faturamentoOs.faturas } : null;
-  // QA-04: OS concluída sem nada a cobrar (nenhum item executado nem adicional "Cobrar" com preço; a de contrato de
-  // R$ 0, por exemplo): a tela não oferece "Gerar medição" nem "Emitir NFS-e", que a rota recusaria ("Nada a faturar")
-  const nadaACobrar = os.status === "CONCLUIDA" && !fatura && (
-    faturamento ? faturamento.total <= 0 && faturamento.faturas.length === 0
-      : !!os.contrato && (await itensFaturaveisDaOs(os.id).then(({ itens, adicionais }) => itens.length === 0 && adicionais.length === 0)));
-  // E4.2: a amarra da empresa (a central mostra "não conclui sem isso" quando ligada)
-  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { osExigirPrestacaoMaterial: true, orcamentoCobrancaMateriais: true, conversaOsAtiva: true, osAndamentoAoVivo: true } });
+  const veFinanceiro = pode(u.permissoes, "financeiro", "visualizar", u.role);
+  // Os valores da cobrança (medições, contas, faturado e saldo) só saem do servidor para quem vê a cobrança
+  const veCobranca = veCobrancaDaOs(u);
+  // Tudo o que depende só da OS sai junto (docs/performance-abertura-telas.md). Eram cerca de 25 leituras uma depois da
+  // outra: com o banco a 2 ms de ida e volta, a OS levava perto de 2 s para aparecer. Cada leitura continua igual à de
+  // antes (o mesmo filtro, a mesma tolerância com .catch); só não espera mais a anterior terminar.
+  const [
+    [galeria, pedidos], contasReceber, despesasQtd, formulariosQtd, cobranca, cfg, comissaoExecutor, conferencia, pmoc,
+    foraDoPlano, obra, vinculosQtd, mesesFechadosDoAtraso, materiaisAFaturar, conversasWhatsapp, avisosChegada, podeFaturarMateriais,
+  ] = await Promise.all([
+    // Fotos & anexos do serviço (só metadados; as imagens são servidas à parte)
+    Promise.all([carregarGaleria(empresaId, os.id), pedidoDasOs(empresaId, [os.id])]),
+    // Contas a receber da OS (pela medição ou pelo orçamento ligado): só para quem vê o financeiro
+    veFinanceiro ? contasVinculadas(empresaId, { ordemServicoId: os.id }) : [],
+    // OS no jeito do Field (parte 1): o número da aba Despesas. Só conta para quem vê a aba (a mesma permissão da rota das despesas)
+    veFinanceiro ? prisma.despesaCampo.count({ where: { empresaId, ordemServicoId: os.id } }).catch(() => null) : null,
+    // OS igual ao Field (parte 3): o número da aba Formulários, com o escopo de quem olha (o técnico vê os das atividades dele)
+    contarFormulariosDaOs(empresaId, os.id, filtroEscopo(escopoDaSessao(session))).catch(() => 0),
+    // A cobrança da OS: fatura viva, nota emitida, faturamento em partes e "nada a cobrar" (uma depende da outra: em série
+    // entre si, junto com o resto)
+    (async () => {
+      // Faturar: a OS já está numa fatura/medição viva (direto, relatório ou o orçamento de origem)? Nunca oferece de novo
+      const faturaDaOs = await osJaFaturada(os.id);
+      const fatura = veCobranca ? faturaDaOs : faturaSemValor(faturaDaOs);
+      const [notaEmitida, faturamentoOs] = await Promise.all([
+        // Trava das linhas (registro fechado): a tela também precisa saber se há nota emitida
+        osTemNotaEmitida(os.id, fatura?.id),
+        // P5: OS avulsa pode ser faturada em partes — total, faturado, saldo e as faturas (uma medição de contrato cobre tudo)
+        !os.contrato ? faturamentoDaOs(os.id) : null,
+      ]);
+      const faturamento = faturamentoOs && !faturamentoOs.outra ? { total: faturamentoOs.total, faturado: faturamentoOs.faturado, saldo: faturamentoOs.saldo, faturas: faturamentoOs.faturas } : null;
+      // QA-04: OS concluída sem nada a cobrar (nenhum item executado nem adicional "Cobrar" com preço; a de contrato de
+      // R$ 0, por exemplo): a tela não oferece "Gerar medição" nem "Emitir NFS-e", que a rota recusaria ("Nada a faturar")
+      const nadaACobrar = os.status === "CONCLUIDA" && !fatura && (
+        faturamento ? faturamento.total <= 0 && faturamento.faturas.length === 0
+          : !!os.contrato && (await itensFaturaveisDaOs(os.id).then(({ itens, adicionais }) => itens.length === 0 && adicionais.length === 0)));
+      return { fatura, notaEmitida, faturamento, nadaACobrar };
+    })(),
+    // E4.2: a amarra da empresa (a central mostra "não conclui sem isso" quando ligada)
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { osExigirPrestacaoMaterial: true, orcamentoCobrancaMateriais: true, conversaOsAtiva: true, osAndamentoAoVivo: true } }),
+    // A empresa paga comissão de técnico? (a central lembra que a OS sem serviço lançado não gera comissão)
+    (async () => (await temModulo(empresaId, "desempenho"))
+      && (await prisma.comissaoRegra.count({ where: { empresaId, ativo: true, papel: "EXECUTOR" } })) > 0)(),
+    // Parte 5a: a etapa "A conferir" (lib/os/conferencia). A situação desta OS na fila, se Faturar espera e, para quem não
+    // confere, com quem ela está (o selo "Com … para conferir"). Tolerante: sem as colunas no banco, a OS abre sem a etapa
+    (async () => {
+      const etapa = await configConferencia(empresaId);
+      if (!etapa.ligada) return null;
+      const naFila = await conferenciaDaOs(empresaId, u, os.id);
+      const situacao = situacaoConferir(naFila?.situacao ?? null);
+      return {
+        // "Faturar espera" vale para esta OS só se ela foi concluída a partir de quando a etapa passou a valer
+        ligada: true, espera: faturarEsperaConferencia(etapa, situacao, naFila?.item.concluidaEm, etapa.desde), situacao,
+        conferentes: situacao === "A_CONFERIR" ? await conferentesDaEmpresa(empresaId) : [],
+      };
+    })().catch(() => null),
+    // PMOC (Etapa 2): a OS foi gerada pelo cronograma de um plano? Leitura à parte e tolerante: se as
+    // tabelas do cronograma ainda não existirem no banco, a OS abre normalmente, só sem o atalho.
+    prisma.pmocExecucao.findFirst({ where: { ordemServicoId: os.id }, select: { pmoc: { select: { id: true, nome: true } } } }).then((x) => x?.pmoc ?? null).catch(() => null),
+    // Item 4 (PMOC 12/2026): o equipamento do cliente fora do plano vigente do local ("incluir?"); só para quem vê PMOC, tolerante
+    (async () => pode(u.permissoes, "pmoc", "visualizar", u.role) && (await temModulo(empresaId, "pmoc"))
+      ? await equipamentosForaDoPlano(empresaId, os.id).catch(() => []) : [])(),
+    // Projetos (O-1, PR B): a OS é de uma obra? (a obra, a etapa e a quantidade executada; tolerante, como o PMOC)
+    obraDaOs(empresaId, os.id),
+    // OS igual ao Field (parte 4): as OS ligadas à mão (o selo da aba Vínculos; tolerante, sem a tabela fica 0)
+    prisma.osVinculo.count({ where: { empresaId, OR: [{ ordemServicoId: os.id }, { vinculadaId: os.id }] } }).catch(() => 0),
+    // Atraso justificado × desempenho: mês fechado não muda. Quem justifica é avisado quando o atraso
+    // é de um mês que já fechou (tolerante: sem o Desempenho no banco, só não há aviso).
+    mesesFechadosEntre(empresaId, competenciasDosAtrasos(os)).catch(() => [] as string[]),
+    // PJ4.2 (item 17): "Cobrança à parte" — quantos materiais conferidos ainda não foram faturados
+    os.contrato?.materiaisCampo === "A_PARTE"
+      ? contratoDaOs(os.id).then((ct) => materiaisConferidosDaOs(prisma, os.id, ct?.desde ?? null)).then((m) => m.length) : 0,
+    // Atendimento WhatsApp (PR 4): as conversas ligadas à OS (o atalho no cabeçalho; só para quem vê a conversa)
+    conversasDaOs(u, empresaId, os.id).catch(() => []),
+    // Pedido da sessão App: o "Cheguei" que não avisou o cliente por algo que o escritório resolve (lib/os/aviso-chegada)
+    avisosChegadaDaOs(empresaId, os.id).catch(() => []),
+    pode(u.permissoes, "financeiro", "medicoes", u.role) ? temModulo(empresaId, "financeiro") : false,
+  ]);
+  const { fatura, notaEmitida, faturamento, nadaACobrar } = cobranca;
   // A19: o "Em andamento" ao vivo no cabeçalho (a atividade correndo sem pausa; chave da empresa, padrão ligada)
   const aoVivoDesde = (cfg?.osAndamentoAoVivo ?? true)
     ? inicioAoVivo(os.atividades.map((a) => ({ status: a.status, iniciadaEm: a.iniciadaEm, dataAgendada: a.dataAgendada, pausada: a.pausas.some((p) => !p.fim) })))
     : null;
-  // A empresa paga comissão de técnico? (a central lembra que a OS sem serviço lançado não gera comissão)
-  const comissaoExecutor = (await temModulo(empresaId, "desempenho"))
-    && (await prisma.comissaoRegra.count({ where: { empresaId, ativo: true, papel: "EXECUTOR" } })) > 0;
-
-  // Parte 5a: a etapa "A conferir" (lib/os/conferencia). A situação desta OS na fila, se Faturar espera e, para quem não
-  // confere, com quem ela está (o selo "Com … para conferir"). Tolerante: sem as colunas no banco, a OS abre sem a etapa
-  const conferencia = await (async () => {
-    const etapa = await configConferencia(empresaId);
-    if (!etapa.ligada) return null;
-    const naFila = await conferenciaDaOs(empresaId, u, os.id);
-    const situacao = situacaoConferir(naFila?.situacao ?? null);
-    return {
-      // "Faturar espera" vale para esta OS só se ela foi concluída a partir de quando a etapa passou a valer
-      ligada: true, espera: faturarEsperaConferencia(etapa, situacao, naFila?.item.concluidaEm, etapa.desde), situacao,
-      conferentes: situacao === "A_CONFERIR" ? await conferentesDaEmpresa(empresaId) : [],
-    };
-  })().catch(() => null);
-
-  // PMOC (Etapa 2): a OS foi gerada pelo cronograma de um plano? Leitura à parte e tolerante: se as
-  // tabelas do cronograma ainda não existirem no banco, a OS abre normalmente, só sem o atalho.
-  const pmoc = await prisma.pmocExecucao.findFirst({ where: { ordemServicoId: os.id }, select: { pmoc: { select: { id: true, nome: true } } } }).then((x) => x?.pmoc ?? null).catch(() => null);
-  // Item 4 (PMOC 12/2026): o equipamento do cliente fora do plano vigente do local ("incluir?"); só para quem vê PMOC, tolerante
-  const foraDoPlano = pode(u.permissoes, "pmoc", "visualizar", u.role) && (await temModulo(empresaId, "pmoc"))
-    ? await equipamentosForaDoPlano(empresaId, os.id).catch(() => []) : [];
-  // Projetos (O-1, PR B): a OS é de uma obra? (a obra, a etapa e a quantidade executada; tolerante, como o PMOC)
-  const obra = await obraDaOs(empresaId, os.id);
-  // OS igual ao Field (parte 4): as OS ligadas à mão (o selo da aba Vínculos; tolerante, sem a tabela fica 0)
-  const vinculosQtd = await prisma.osVinculo.count({ where: { empresaId, OR: [{ ordemServicoId: os.id }, { vinculadaId: os.id }] } }).catch(() => 0);
-
-  // Atraso justificado × desempenho: mês fechado não muda. Quem justifica é avisado quando o atraso
-  // é de um mês que já fechou (tolerante: sem o Desempenho no banco, só não há aviso).
-  const mesesFechadosDoAtraso = await mesesFechadosEntre(empresaId, competenciasDosAtrasos(os)).catch(() => [] as string[]);
-
-  // PJ4.2 (item 17): "Cobrança à parte" — quantos materiais conferidos ainda não foram faturados
-  const materiaisAFaturar = os.contrato?.materiaisCampo === "A_PARTE"
-    ? (await contratoDaOs(os.id).then((ct) => materiaisConferidosDaOs(prisma, os.id, ct?.desde ?? null))).length : 0;
 
   // Custo na OS: sem permissão de ver custo (lib/estoque/custo-acesso), o custo dos materiais NÃO vai ao navegador
   const verCusto = usuarioVeCustoDeCompra(u);
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
-  // Atendimento WhatsApp (PR 4): as conversas ligadas à OS (o atalho no cabeçalho; só para quem vê a conversa)
-  const conversasWhatsapp = await conversasDaOs(u, empresaId, os.id).catch(() => []);
-  // Pedido da sessão App: o "Cheguei" que não avisou o cliente por algo que o escritório resolve (lib/os/aviso-chegada)
-  const avisosChegada = await avisosChegadaDaOs(empresaId, os.id).catch(() => []);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento, nadaACobrar, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
+  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
     conversaOsAtiva: cfg?.conversaOsAtiva ?? true,
     aoVivoDesde,
     // "Orçamento E2": a regra de cobrança dos materiais da OS (a dela; sem ainda, a da empresa — fixada no 1º item com materiais)
     // PJ4.2 (item 17): a OS de contrato que escolheu como cobrar o material segue o contrato
     regraMateriais: regraDeCobranca(os.cobrancaMateriais ?? regraDoContrato(os.contrato?.materiaisCampo) ?? cfg?.orcamentoCobrancaMateriais),
-    modoMateriaisCampo: os.contrato?.materiaisCampo ?? null, podeFaturarMateriais: pode(u.permissoes, "financeiro", "medicoes", u.role) && (await temModulo(empresaId, "financeiro")), materiaisAFaturar,
+    modoMateriaisCampo: os.contrato?.materiaisCampo ?? null, podeFaturarMateriais, materiaisAFaturar,
     // Previsto x executado: a quantidade dos serviços do orçamento vai como número (Decimal não atravessa para a tela)
     orcamentoOrigem: os.orcamentoOrigem ? { ...os.orcamentoOrigem, servicos: os.orcamentoOrigem.servicos.map((s) => ({ quantidade: Number(s.quantidade) })) } : null })} abaInicial={aba} conferirInicial={conferir === "1"} />;
 }

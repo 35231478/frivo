@@ -1,3 +1,4 @@
+import { numeroArt } from "@/lib/arts/rotulo";
 import { CalendarClock, CheckCircle2, Download, FileText, ScrollText } from "lucide-react";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { LinhaLaudo } from "@/components/pmoc/laudos-qualidade-ar";
@@ -56,7 +57,7 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
           )}
           <p className="text-sm text-ink" data-rt-plano>
             {p.rtNome ? <>Responsável técnico: <strong className="font-semibold">{p.rtNome}</strong>{registro && <> · {registro}</>}</> : "Responsável técnico não informado"}
-            {p.artNumero && <> · ART {p.artNumero}</>}
+            {p.artNumero && <> · ART {numeroArt(p.artNumero)}</>}
           </p>
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">

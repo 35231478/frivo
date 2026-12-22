@@ -3,7 +3,7 @@ import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { textoFaixa } from "@/lib/checklist/faixas";
 import { enderecoStr } from "@/components/relatorio/cabecalho-relatorio";
 import { mostraSecao, type ConfigRelatorioOs, type SecaoRelatorioId } from "@/lib/relatorio-os/config";
-import type { AdicionalRelatorio, BlocoEquipamento, ChecklistTipoRelatorio, FotoRelatorio, GrupoChecklist, RelatorioOsDados } from "@/lib/relatorio-os/dados";
+import type { AdicionalRelatorio, BlocoEquipamento, ChecklistTipoRelatorio, FotoRelatorio, GrupoChecklist, RelatorioOsDados, SecaoAtividadeRelatorio } from "@/lib/relatorio-os/dados";
 import { ROTULO_STATUS, type StatusItem } from "@/lib/execucao/pendencias";
 import { provaDoAceite, textoDoAceite } from "@/lib/os/aceite";
 import { Estrelas } from "@/components/os/estrelas";
@@ -18,6 +18,8 @@ import { identificacaoEquipamento, tituloDoEquipamento } from "@/lib/relatorio-o
 import { MiniaturaEquipamento } from "@/components/relatorio/miniatura-equipamento";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { VerMaisRelatorio } from "@/components/relatorio/ver-mais-relatorio";
+import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
+import { CAMPOS_PRODUTO_APLICADO } from "@/lib/relatorio-os/modelos";
 import { ancoraDaAtividade } from "@/lib/relatorio-os/ancora";
 import { emitidoNoIdioma, moedaNoIdioma, palavraNoIdioma, resultadoNoIdioma, textosRelatorio, type IdiomaRelatorio } from "@/lib/relatorio-os/idioma";
 
@@ -64,12 +66,12 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
           {/* G8: o local atendido junto do número (a unidade: "Colégio Estadual ..."), não só lá embaixo */}
           {d.local && <p className="mt-1 text-sm font-semibold text-ink break-words max-w-[18rem] sm:ml-auto" data-local-topo>{d.local.nome}</p>}
         </CabecalhoDocumento>
-        {/* G8: sem "Tipo" (é o título logo acima); início e conclusão com a hora */}
+        {/* G8: sem "Tipo" (é o título logo acima); início e conclusão com a hora. Data que ainda não existe não sai como "—" */}
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
           <Dado rotulo={t.situacao} valor={w(d.situacao)} destaque={d.status === "CONCLUIDA" ? "ok" : d.status === "CANCELADA" ? "erro" : undefined} />
           <Dado rotulo={t.abertura} valor={formatarData(d.datas.abertura)} />
-          <div data-data-inicio><Dado rotulo={t.inicio} valor={d.datas.inicio ? formatarData(d.datas.inicio, DATA_E_HORA) : "—"} /></div>
-          <div data-data-conclusao><Dado rotulo={d.datas.conclusao ? t.conclusao : t.previsao} valor={d.datas.conclusao ? formatarData(d.datas.conclusao, DATA_E_HORA) : d.datas.previsao ? formatarData(d.datas.previsao) : "—"} /></div>
+          {d.datas.inicio && <div data-data-inicio><Dado rotulo={t.inicio} valor={formatarData(d.datas.inicio, DATA_E_HORA)} /></div>}
+          {(d.datas.conclusao ?? d.datas.previsao) && <div data-data-conclusao><Dado rotulo={d.datas.conclusao ? t.conclusao : t.previsao} valor={d.datas.conclusao ? formatarData(d.datas.conclusao, DATA_E_HORA) : formatarData(d.datas.previsao!)} /></div>}
         </dl>
       </header>
 
@@ -101,8 +103,14 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
             {nomes.outro && <p className="text-xs text-ink-muted break-words" data-outro-nome-cliente>{nomes.outro}</p>}
             {docCliente && <p className="text-xs text-ink-muted" data-documento-cliente>{docCliente.rotulo} {docCliente.valor}</p>}
             {enderecoStr(d.cliente) && <p className="text-xs text-ink-muted">{enderecoStr(d.cliente)}</p>}
+            {/* Como no Field: o telefone e o e-mail do cliente (o que tiver) */}
+            {(d.cliente.telefone || d.cliente.celular) && (
+              <p className="text-xs text-ink-muted" data-telefone-cliente>{t.telefone} {d.cliente.telefone || d.cliente.celular}</p>
+            )}
+            {d.cliente.email && <p className="text-xs text-ink-muted break-all" data-email-cliente>{t.email} {d.cliente.email}</p>}
           </div>
-          <div>
+          {/* Sem local e sem endereço no cadastro, não há o que localizar */}
+          {(d.local || enderecoStr(d.cliente)) && <div>
             <Titulo>{t.localizacao}</Titulo>
             {d.local ? (
               <>
@@ -110,7 +118,7 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
                 {d.local.endereco && <p className="text-xs text-ink-muted">{d.local.endereco}</p>}
               </>
             ) : <p className="text-xs text-ink-muted">{t.enderecoCliente}</p>}
-          </div>
+          </div>}
         </section>
       )}
 
@@ -166,10 +174,13 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
                             <Dado rotulo={a.real ? t.duracao : t.duracaoPrevista} valor={duracao(a.duracaoMin)} />
                           </>
                         )}
-                        {ve("equipe") && <Dado rotulo={t.colaborador} valor={a.colaborador ?? "—"} largo />}
+                        {ve("equipe") && <Dado rotulo={t.colaborador} valor={a.colaborador ?? "—"} largo antes={ve("fotoQuemAtendeu") && s.quem && <FotosDeQuemAtendeu quem={s.quem} />} />}
                       </dl>
                     )}
                     {ve("equipe") && a.veiculo && <p className="mt-1 text-xs text-ink-muted inline-flex items-center gap-1"><Truck className="w-3.5 h-3.5" /> {a.veiculo}</p>}
+                    {ve("acompanhante") && s.acompanhante && (
+                      <p className="mt-2 text-xs text-ink-muted" data-acompanhante>{t.acompanhouLocal}: <span className="font-semibold text-ink">{[s.acompanhante.nome, s.acompanhante.funcao].filter(Boolean).join(", ")}</span></p>
+                    )}
                     {ve("conclusao") && a.conclusao && (
                       <div className="mt-2" data-conclusao-atividade>
                         <p className="text-[11px] uppercase tracking-wider text-ink-muted font-semibold">{t.descricaoConclusao}</p>
@@ -178,13 +189,15 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
                     )}
                   </div>
 
+                  <ProdutoAplicado h={s.higienizacao} produto={ve("higienizacaoProduto")} metodo={ve("higienizacaoMetodo")} idioma={idioma} />
+
                   {/* Um bloco por equipamento atendido nesta visita */}
                   {blocos.length > 0 && (
                     <div className="mt-4" data-parte="equipamentos">
                       <Titulo icone={<ClipboardCheck className="w-3.5 h-3.5" />}>{t.formularios} · {t.equipamentosAtendidos} ({blocos.length})</Titulo>
                       <div>
                         {blocos.map((b) => (
-                          <BlocoEquip key={b.id} b={b} checklist={ve("equipamentos")} fotos={ve("fotos")} idioma={idioma} recolher={recolher} />
+                          <BlocoEquip key={b.id} b={ve("situacaoEquipamento") ? b : { ...b, situacao: null, necessidade: null }} checklist={ve("equipamentos")} fotos={ve("fotos")} idioma={idioma} recolher={recolher} />
                         ))}
                       </div>
                     </div>
@@ -199,6 +212,15 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
                       <Titulo>{t.formularioAtividade}</Titulo>
                       <Checklist grupos={checklist} idioma={idioma} />
                       {fotosGerais.length > 0 && <div className="mt-2"><FotosRelatorio fotos={fotosGerais} /></div>}
+                    </div>
+                  )}
+
+                  {/* A conclusão e o próximo passo: os do escritório; em branco, os que saem das situações (como no PDF) */}
+                  {ve("conclusao") && s.conclusao && (
+                    <div className="mt-5 space-y-1" style={SEM_QUEBRA} data-parte="conclusao">
+                      <Titulo>{t.conclusaoServico}</Titulo>
+                      {s.conclusao.texto && <p className="text-sm text-ink whitespace-pre-wrap" data-conclusao>{s.conclusao.texto}</p>}
+                      {s.conclusao.proximoPasso && <p className="text-sm text-ink whitespace-pre-wrap" data-proximo-passo><span className="font-semibold">{t.proximoPasso}:</span> {s.conclusao.proximoPasso}</p>}
                     </div>
                   )}
 
@@ -335,11 +357,40 @@ function Titulo({ children, icone }: { children: React.ReactNode; icone?: React.
   return <h2 className="text-[11px] uppercase tracking-wider font-semibold text-ink-muted mb-1.5 flex items-center gap-1" style={PRESO_AO_SEGUINTE}>{icone}{children}</h2>;
 }
 
-function Dado({ rotulo, valor, destaque, largo }: { rotulo: string; valor: string; destaque?: "ok" | "erro"; largo?: boolean }) {
+/** "Foto de quem atendeu": a foto de perfil de cada presente ao lado dos nomes; sem foto, as iniciais */
+function FotosDeQuemAtendeu({ quem }: { quem: NonNullable<SecaoAtividadeRelatorio["quem"]> }) {
+  return (
+    <span className="flex shrink-0 gap-1" data-quem-atendeu>
+      {quem.fotoEquipe?.url && <AvatarTecnico nome="Equipe" fotoUrl={quem.fotoEquipe.url} size={36} title="" className="border-surface-border" />}
+      {quem.pessoas.map((p) => <AvatarTecnico key={p.tecnicoId} nome={p.nome} fotoUrl={p.foto?.url || null} size={36} className="border-surface-border" />)}
+    </span>
+  );
+}
+
+/** R12: o "Produto aplicado" na visita (produto, fabricante e registro) e o método; cada parte com a sua chave */
+function ProdutoAplicado({ h, produto, metodo, idioma }: { h: SecaoAtividadeRelatorio["higienizacao"]; produto: boolean; metodo: boolean; idioma: IdiomaRelatorio }) {
+  const t = textosRelatorio(idioma);
+  const campos = h && produto ? CAMPOS_PRODUTO_APLICADO.filter((c) => h[c.campo]) : [];
+  const comMetodo = metodo && !!h?.metodo;
+  if (!h || (!campos.length && !comMetodo)) return null;
+  return (
+    <div className="mt-4" style={SEM_QUEBRA} data-parte="produtoAplicado">
+      <Titulo>{t.produtoAplicado}</Titulo>
+      {campos.length > 0 && (
+        <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs" data-higienizacao-produto>
+          {campos.map((c) => <Dado key={c.campo} rotulo={t[c.campo]} valor={h[c.campo]!} />)}
+        </dl>
+      )}
+      {comMetodo && <p className="mt-2 text-sm text-ink whitespace-pre-wrap" data-higienizacao-metodo><span className="font-semibold">{t.metodo}:</span> {h.metodo}</p>}
+    </div>
+  );
+}
+
+function Dado({ rotulo, valor, destaque, largo, antes }: { rotulo: string; valor: string; destaque?: "ok" | "erro"; largo?: boolean; /** à esquerda do valor */ antes?: React.ReactNode }) {
   return (
     <div className={cn("rounded-md bg-surface-alt px-2.5 py-1.5", largo && "col-span-full")}>
       <dt className="text-[10px] uppercase tracking-wider text-ink-muted">{rotulo}</dt>
-      <dd className={cn("font-semibold", destaque === "ok" ? "text-success-700" : destaque === "erro" ? "text-atrasado" : "text-ink")}>{valor}</dd>
+      <dd className={cn("font-semibold break-words", antes && "mt-1 flex items-center gap-2", destaque === "ok" ? "text-success-700" : destaque === "erro" ? "text-atrasado" : "text-ink")}>{antes || null}{antes ? <span className="min-w-0">{valor}</span> : valor}</dd>
     </div>
   );
 }
@@ -458,7 +509,7 @@ export function BlocoEquip({ b, checklist, fotos, contagem = true, idioma = "pt"
   const formPrimeiro = checklist && !tipoPrimeiro && b.checklist.length > 0;
   const inicio = tipoPrimeiro ? <ChecklistTipo grupos={b.checklistTipo} parte="inicio" idioma={idioma} />
     : formPrimeiro ? <Checklist grupos={b.checklist} parte="inicio" idioma={idioma} />
-      : checklist ? <p className="text-xs text-ink-subtle">{t.semChecklist}</p> : null;
+      : null; // sem checklist, nada: o cliente não precisa ler o que ficou por preencher
   // O que vem depois do começo do formulário. Na tela do cliente fica no "Ver mais" do Field; no papel, inteiro
   // Jornada 20/12: as fotos (antes, depois, filtros...) ficam FORA do "Ver mais": no link, o cliente via só 3 itens do
   // formulário por equipamento e nenhuma foto, a não ser abrindo um por um. O "Ver mais" guarda só o resto do formulário

@@ -157,6 +157,9 @@ describe("D10: quem vê o estorno", () => {
     await montar(permissoesTotais(), { conta: { ...CONTA, valorPago: 400, saldoRestante: 600, status: "PAGO_PARCIAL" } });
     await clicar($("button[aria-label^='Ações']"));
     expect(itensDoMenu()).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "estornar", "tornar-recorrente", "cancelar"]);
+    // O dinheiro saiu: cancelar só depois de estornar o pagamento
+    const cancelar = $<HTMLButtonElement>("[data-menu-acoes] [data-item='cancelar']")!;
+    expect(cancelar.disabled || cancelar.getAttribute("aria-disabled") === "true").toBe(true);
   });
 });
 

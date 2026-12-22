@@ -14,6 +14,7 @@
  */
 import { SELECT_CONDICOES, condicaoDoCampo } from "@/lib/formularios/condicoes-server";
 import { prisma } from "@/lib/prisma";
+import { comFormularios, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
 import { completo, faltasEquipamento, paraPendencia, type FormularioExecucao, type ItemExecucao, type RespostaItem, type StatusItem, type TipoResposta } from "@/lib/execucao/pendencias";
 import { avaliacoesPorTecnico, osAvaliadas } from "@/lib/os/aceite-server";
 import { ITENS_QUE_VALEM } from "./itens-validos";
@@ -117,13 +118,11 @@ export async function relatoriosDasAtividades(
     // Só QUAIS respostas têm áudio (o áudio em si não é lido)
     prisma.checklistResposta.findMany({ where: { atividadeId: { in: ids }, audioUrl: { not: null } }, select: { id: true } }),
     prisma.fotoAtendimento.findMany({ where: { atividadeId: { in: ids } }, select: { atividadeId: true, equipamentoId: true, itemId: true, momento: true } }),
-    tipoIds.length && tipoOsIds.length ? prisma.formTypeMapping.findMany({
-      where: { empresaId, tipoOsId: { in: tipoOsIds }, tipoEquipamentoId: { in: tipoIds }, obrigatorioConcluir: true, formularioTemplate: { ativo: true } },
-      select: {
-        tipoOsId: true, tipoEquipamentoId: true,
-        formularioTemplate: { select: { id: true, nome: true, campos: { where: { ativo: true }, select: { id: true, label: true, tipo: true, ativo: true, obrigatorio: true, condicoes: SELECT_CONDICOES } } } },
-      },
-    }) : Promise.resolve([]),
+    // Formulários, modelo único: os vínculos do modelo novo; sem a cópia feita, os de form_type_mappings
+    vinculosDosTipos(empresaId, tipoOsIds, tipoIds).then((v) => comFormularios(v.filter((x) => x.obrigatorioConcluir), (fids) => prisma.formularioTemplate.findMany({
+      where: { empresaId, id: { in: fids }, ativo: true },
+      select: { id: true, nome: true, campos: { where: { ativo: true }, select: { id: true, label: true, tipo: true, ativo: true, obrigatorio: true, condicoes: SELECT_CONDICOES } } },
+    }))),
     prisma.respostaFormularioEquipamento.findMany({
       where: { atividadeId: { in: ids } },
       select: { atividadeId: true, equipamentoId: true, formularioId: true, campoId: true, resposta: true },

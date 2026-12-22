@@ -15,11 +15,11 @@ export async function TelaModulos() {
   const u = session!.user!;
   const modulos = await estadoDosModulos(u.empresaId, MODULOS_COM_GATE);
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Módulos"
         description="O que esta empresa usa do Frivo"
-        dica="Desligar um módulo tira as telas dele do menu e recusa as ações, para todo mundo da empresa — é uma decisão da empresa, não uma permissão de usuário. Nada é apagado: religando, tudo volta como estava. O núcleo (clientes, OS, agenda, equipe e configurações) não desliga."
+        dica="Desligar um módulo tira as telas dele do menu e recusa as ações para toda a empresa. É uma decisão da empresa, não uma permissão de usuário. Nada é excluído: religando, tudo volta como estava. O núcleo (clientes, OS, agenda, equipe e configurações) não desliga."
         backHref="/configuracoes?aba=empresa"
       />
       <ModulosClient

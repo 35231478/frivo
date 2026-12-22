@@ -5,6 +5,7 @@
  */
 import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
 import { emailDaEmpresaPronto } from "@/lib/financeiro/cobranca-email-server";
+import { adaptadorItau } from "@/lib/bancos/itau";
 import { cobrancasPorAno, parcelaDoContrato, textoParcela, type ResumoAno } from "@/lib/contratos/parcela";
 import { serieDoContrato } from "@/lib/financeiro/serie";
 import type { Prisma } from "@prisma/client";
@@ -197,7 +198,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     email: c.cliente.emailsFaturamento?.[0] ?? c.cliente.email ?? null,
     centroCustoId: c.centroCustoId, contaBancariaId: c.contaBancariaId,
     boletoEmitidoEm: c.boletoEmitidoEm, boletoVencimento: c.boletoVencimento, boletoLinhaDigitavel: c.boletoLinhaDigitavel,
-    boletoCodigoBarras: c.boletoCodigoBarras, boletoPixCopiaECola: c.boletoPixCopiaECola,
+    boletoCodigoBarras: c.boletoCodigoBarras, boletoPixCopiaECola: c.boletoPixCopiaECola, boletoBanco: c.boletoBanco,
     valorPerda: c.valorPerda == null ? null : num(c.valorPerda),
     recorrenciaId: conta.recorrenciaId, recorrenciaProximas: proximas,
     /** "Recorrente" (Sim/Não) do Conta Azul: a conta (ou o lançamento da parcela) nasceu de uma repetição */
@@ -260,7 +261,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     itens,
     boleto: c.boletoStatus ? {
       status: c.boletoStatus, emitidoEm: c.boletoEmitidoEm, vencimento: c.boletoVencimento,
-      linhaDigitavel: c.boletoLinhaDigitavel ?? c.boletoCodigoBarras, temPdf: !!c.boletoId,
+      linhaDigitavel: c.boletoLinhaDigitavel ?? c.boletoCodigoBarras, temPdf: !!c.boletoId, banco: c.boletoBanco,
     } : null,
     notas: c.notasFiscais,
     notificacaoEnviadaEm: c.notificacaoEnviadaEm,
@@ -284,7 +285,8 @@ export async function contextoDasAcoes(empresaId: string) {
     emailDaEmpresaPronto(empresaId),
   ]);
   return {
-    interAtivo: !!integracao?.ativo,
+    // O nome ficou do Inter: é "há banco de boleto ligado" (o Inter, como sempre, ou o Itaú)
+    interAtivo: !!integracao?.ativo || await adaptadorItau.ativo(empresaId),
     remetente: empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave, emailAtivo } : null,
     contaPadraoId,
   };

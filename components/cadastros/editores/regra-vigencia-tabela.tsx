@@ -1,0 +1,109 @@
+"use client";
+
+import { InputData } from "@/components/ui/input-data";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { FormField, FormGrid } from "@/components/ui/form-field";
+import { formatarMoeda } from "@/lib/utils";
+import { erroVigencia, precoPelaRegra, type AplicaEm } from "@/lib/precos/tabela-vigente";
+
+/**
+ * Frente F (item 1): a regra automática e a vigência da tabela de preço, no editor.
+ *  - regra: desconto ou acréscimo em % sobre o preço do catálogo, para serviços e produtos, só serviços ou só
+ *    produtos. Vale para todo item que não tem preço próprio na lista da tabela;
+ *  - vigência: de / até (opcionais). Fora dela o cliente fica com o catálogo.
+ */
+export type SentidoRegra = "" | "DESCONTO" | "ACRESCIMO";
+export interface RegraVigenciaEdit { sentido: SentidoRegra; percentual: string; aplicaEm: AplicaEm; inicio: string; fim: string }
+
+export const REGRA_VAZIA: RegraVigenciaEdit = { sentido: "", percentual: "", aplicaEm: "TODOS", inicio: "", fim: "" };
+
+/** O registro gravado → edição */
+export function regraVigenciaDoItem(item: Record<string, unknown> | null | undefined): RegraVigenciaEdit {
+  if (!item) return REGRA_VAZIA;
+  const p = item.regraPercentual == null || item.regraPercentual === "" ? null : Number(item.regraPercentual);
+  const dia = (v: unknown) => (typeof v === "string" ? v.slice(0, 10) : v instanceof Date ? v.toISOString().slice(0, 10) : "");
+  const aplica = item.regraAplicaEm === "SERVICOS" || item.regraAplicaEm === "PRODUTOS" ? item.regraAplicaEm : "TODOS";
+  return {
+    sentido: p == null || !Number.isFinite(p) || p === 0 ? "" : p < 0 ? "DESCONTO" : "ACRESCIMO",
+    percentual: p == null || !Number.isFinite(p) || p === 0 ? "" : String(Math.abs(p)),
+    aplicaEm: aplica, inicio: dia(item.vigenciaInicio), fim: dia(item.vigenciaFim),
+  };
+}
+
+/** Edição → campos do cadastro (percentual com sinal: −20 = 20% de desconto) */
+export function camposRegraVigencia(r: RegraVigenciaEdit) {
+  const n = Number(r.percentual.replace(",", "."));
+  const comRegra = r.sentido !== "" && r.percentual.trim() !== "" && Number.isFinite(n) && n > 0;
+  return {
+    regraPercentual: comRegra ? (r.sentido === "DESCONTO" ? -n : n) : null,
+    regraAplicaEm: comRegra ? r.aplicaEm : null,
+    vigenciaInicio: r.inicio || null,
+    vigenciaFim: r.fim || null,
+  };
+}
+
+/** O que está errado antes de mandar (null = ok) */
+export function erroRegraVigencia(r: RegraVigenciaEdit): string | null {
+  if (r.sentido) {
+    const n = Number(r.percentual.replace(",", "."));
+    if (r.percentual.trim() === "" || !Number.isFinite(n) || n <= 0) return "Informe o percentual da regra automática.";
+    if (r.sentido === "DESCONTO" && n > 100) return "O desconto da regra vai até 100%.";
+    if (r.sentido === "ACRESCIMO" && n > 1000) return "O acréscimo da regra vai até 1000%.";
+  }
+  return erroVigencia(r.inicio, r.fim);
+}
+
+export const assinaturaRegra = (r: RegraVigenciaEdit) => JSON.stringify(camposRegraVigencia(r));
+
+export function RegraVigenciaTabela({ valor, onMudar }: { valor: RegraVigenciaEdit; onMudar: (r: RegraVigenciaEdit) => void }) {
+  const set = (p: Partial<RegraVigenciaEdit>) => onMudar({ ...valor, ...p });
+  const { regraPercentual } = camposRegraVigencia(valor);
+  const exemplo = regraPercentual != null ? precoPelaRegra(100, regraPercentual) : null;
+  const onde = { TODOS: "serviço ou produto", SERVICOS: "serviço", PRODUTOS: "produto" }[valor.aplicaEm];
+  const erroDatas = erroVigencia(valor.inicio, valor.fim);
+  return (
+    <section className="space-y-3" data-regra-vigencia>
+      <div>
+        <h5 className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">Regra automática</h5>
+        <FormGrid cols={3}>
+          <FormField label="Sobre o catálogo">
+            <Select value={valor.sentido} onChange={(e) => set({ sentido: e.target.value as SentidoRegra })} data-regra-sentido>
+              <option value="">Sem regra</option>
+              <option value="DESCONTO">Desconto</option>
+              <option value="ACRESCIMO">Acréscimo</option>
+            </Select>
+          </FormField>
+          {valor.sentido && (
+            <FormField label={valor.sentido === "DESCONTO" ? "Desconto (%)" : "Acréscimo (%)"}>
+              <Input type="number" min="0" max={valor.sentido === "DESCONTO" ? 100 : 1000} step="0.01" inputMode="decimal"
+                value={valor.percentual} onChange={(e) => set({ percentual: e.target.value })} placeholder="Ex.: 20" data-regra-percentual />
+            </FormField>
+          )}
+          {valor.sentido && (
+            <FormField label="Vale para">
+              <Select value={valor.aplicaEm} onChange={(e) => set({ aplicaEm: e.target.value as AplicaEm })} data-regra-aplica>
+                <option value="TODOS">Serviços e produtos</option>
+                <option value="SERVICOS">Só serviços</option>
+                <option value="PRODUTOS">Só produtos</option>
+              </Select>
+            </FormField>
+          )}
+        </FormGrid>
+        {exemplo != null && (
+          <p className="text-xs text-ink-muted mt-1.5" data-regra-exemplo>
+            Um {onde} de {formatarMoeda(100)} no catálogo sai por {formatarMoeda(exemplo)}. Os itens da lista abaixo ficam com o preço da lista.
+          </p>
+        )}
+      </div>
+      <div>
+        <h5 className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">Vigência</h5>
+        <FormGrid cols={2}>
+          <FormField label="Vale a partir de"><span data-vigencia-inicio><InputData value={valor.inicio} onChange={(iso) => set({ inicio: iso })} /></span></FormField>
+          <FormField label="Vale até" error={erroDatas ?? undefined}><span data-vigencia-fim><InputData value={valor.fim} onChange={(iso) => set({ fim: iso })} /></span></FormField>
+        </FormGrid>
+        <p className="text-xs text-ink-muted mt-1.5">Em branco, vale sem data. Fora da vigência valem os preços do catálogo.</p>
+      </div>
+    </section>
+  );
+}

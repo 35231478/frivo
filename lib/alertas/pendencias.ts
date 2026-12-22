@@ -34,7 +34,7 @@ export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FA
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "contrato" | "veiculo" | "equipamento" | "licitacao" | "retorno" | "duplicada" | "semNfse";
+export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "contrato" | "veiculo" | "equipamento" | "licitacao" | "retorno" | "duplicada" | "semNfse" | "rotina";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
@@ -81,8 +81,12 @@ export interface DadosPendencias {
    * pedido recebido e sem NFS-e (o valor somado e a mais antiga) — no sino, fora do número, e no painel */
   despesasDuplicadas?: number;
   receitasSemNfse?: number; receitasSemNfseTotal?: number; receitaSemNfseMedicaoId?: string | null;
+  /** Rotinas: as rotinas automáticas com falha na empresa e a frase da mais recente (o problema e o que fazer) */
+  rotinasComFalha?: number; rotinaComFalha?: { texto: string; href: string } | null;
   foraDoNumero?: {
     contasPagarHoje: number; contasReceberHoje: number; pedidosAguardando?: number; pedidosAguardandoTotal?: number;
+    /** Lacunas do Conta Azul: as contas a pagar e a receber vencidas (de qualquer data) */
+    contasPagarVencidas?: number; contasReceberVencidas?: number;
     /** Colaboradores com aviso obrigatório e sem notificações no celular (um só: a ficha dele) */
     semNotificacoes?: number; semNotificacaoTecnicoId?: string | null;
     /** PMOC B-2: OS de PMOC com manutenção atrasada (um plano só: ele) */
@@ -186,6 +190,8 @@ const textoDiasCertificado = (n: number | null | undefined) =>
 
 /** A URL das contas que vencem hoje (o cartão "Vence hoje" com o período "Hoje"; o mesmo de SP_CONTAS_HOJE) */
 export const CONTAS_HOJE = "card=VENCE_HOJE&periodo=hoje";
+/** A URL das contas vencidas de qualquer data (o cartão "Vencidos" com o período "Todos"; o mesmo de SP_CONTAS_VENCIDAS) */
+export const CONTAS_VENCIDAS = "card=VENCIDO&periodo=todos";
 
 interface DefPendencia {
   area: AreaPendencia;
@@ -446,7 +452,7 @@ export const PENDENCIAS = {
   },
   notasSemObra: {
     // Projetos (O-3, PR C): a nota de compra dos últimos 30 dias sem obra, com o que não passa pelo estoque (uma: ela)
-    area: "estoque", rotulo: "Nota de compra sem obra", tom: "atencao", icone: "estoque", escopo: "custoObra",
+    area: "estoque", rotulo: "Nota de compra sem obra", tom: "atencao", icone: "estoque", escopo: "notasSemObra",
     valor: (d) => d.foraDoNumero?.notasSemObra ?? 0,
     href: (d) => (d.foraDoNumero?.notaSemObraId ? `/estoque/notas/${d.foraDoNumero.notaSemObraId}` : "/estoque/notas?semObra=1"),
   },
@@ -462,11 +468,28 @@ export const PENDENCIAS = {
     area: "financeiro", rotulo: ROTULO_PENDENCIA_DUPLICADAS, tom: "atencao", icone: "duplicada", escopo: "despesasDuplicadas",
     valor: (d) => d.despesasDuplicadas ?? 0, href: () => URL_DESPESAS_DUPLICADAS,
   },
+  rotinasComFalha: {
+    // Rotinas: falhou e não voltou a dar certo (lib/rotinas/servidor › avisosDeRotinas); o detalhe diz o que fazer
+    area: "operacao", rotulo: "Rotinas automáticas com falha", tom: "atrasado", icone: "rotina", escopo: "rotinas",
+    valor: (d) => d.rotinasComFalha ?? 0,
+    detalhe: (d) => d.rotinaComFalha?.texto ?? null,
+    href: (d) => d.rotinaComFalha?.href ?? "/pendencias",
+  },
   receitasSemNfse: {
     // Cobrança C5: fatura de serviço com o pedido do cliente recebido e ainda sem nota (o card "Em aberto" da central)
     area: "financeiro", rotulo: ROTULO_PENDENCIA_SEM_NFSE, tom: "atencao", icone: "semNfse", escopo: "receitasSemNfse",
     valor: (d) => d.receitasSemNfse ?? 0, href: (d) => hrefReceitasSemNfse(d.receitasSemNfse ?? 0, d.receitaSemNfseMedicaoId),
     detalhe: (d) => (d.receitasSemNfseTotal ? reais(d.receitasSemNfseTotal) : null),
+  },
+  contasPagarVencidas: {
+    // Lacunas do Conta Azul ("Painel da IA": pagamentos em atraso). Quem vê as contas do dia vê as vencidas
+    area: "financeiro", rotulo: "Contas a pagar vencidas", tom: "atrasado", icone: "pagar", escopo: "contasPagarHoje",
+    valor: (d) => d.foraDoNumero?.contasPagarVencidas ?? 0, href: () => `/financeiro/contas-pagar?${CONTAS_VENCIDAS}`,
+  },
+  contasReceberVencidas: {
+    // Lacunas do Conta Azul ("Painel da IA": recebimentos em atraso); a cobrança de cada cliente fica em Inadimplentes
+    area: "financeiro", rotulo: "Contas a receber vencidas", tom: "atrasado", icone: "receber", escopo: "contasReceberHoje",
+    valor: (d) => d.foraDoNumero?.contasReceberVencidas ?? 0, href: () => `/financeiro/contas-receber?${CONTAS_VENCIDAS}`,
   },
   contasPagarHoje: {
     area: "financeiro", rotulo: "Contas a pagar vencendo hoje", tom: "acento", icone: "pagar", escopo: "contasPagarHoje",

@@ -39,6 +39,7 @@ import type { FaturamentoOrigem } from "@/lib/faturamento/fatura";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { hrefAnexoReceber, type AnexoReceberView } from "@/lib/financeiro/anexos-receber";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
+import { rotuloBancoDoBoleto } from "@/lib/bancos/registro";
 import { ROTULOS_LANCAMENTO, quadroDeValores, tipoDeReceita, tituloDoDetalhe, type PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
 
 /** O que GET /api/contas-receber/[id] devolve (datas em texto). */
@@ -66,7 +67,7 @@ export interface DetalheConta {
   projeto?: { id: string; numero: string; titulo: string } | null;
   ordens: { id: string; numero: string }[];
   itens: { descricao: string; quantidade: number; valorUnitario: number; valorTotal: number }[];
-  boleto: { status: string; emitidoEm: string | null; vencimento: string | null; linhaDigitavel: string | null; temPdf: boolean } | null;
+  boleto: { status: string; emitidoEm: string | null; vencimento: string | null; linhaDigitavel: string | null; temPdf: boolean; banco?: string | null } | null;
   notas: { id: string; numero: string | null; status: string }[];
   eventos: { id: string; tipo: string; detalhe: string | null; criadoEm: string; usuario: string | null }[];
   valorRecebido?: number; saldo?: number;
@@ -93,6 +94,7 @@ export interface DetalheConta {
   clienteId?: string; whatsapp?: string | null; email?: string | null; notificacaoEnviadaEm?: string | null;
   centroCustoId?: string | null; contaBancariaId?: string | null;
   boletoEmitidoEm?: string | null; boletoVencimento?: string | null; boletoLinhaDigitavel?: string | null; boletoCodigoBarras?: string | null; boletoPixCopiaECola?: string | null;
+  boletoBanco?: string | null;
   valorPerda?: number | null; recorrenciaId?: string | null; recorrenciaProximas?: number; recorrente?: boolean;
   projetoId?: string | null; projetoMedicaoId?: string | null; projetoMedicaoNumero?: number | null; projetoRetencao?: boolean | null;
   contexto?: { interAtivo: boolean; remetente: { empresa: string; pix: string | null; emailAtivo?: boolean } | null; contaPadraoId: string | null };
@@ -115,6 +117,7 @@ export function acoesDoDetalhe(d: DetalheConta): ContaAcoes {
     interAtivo: d.contexto?.interAtivo ?? false, remetente: d.contexto?.remetente ?? undefined, contaPadraoId: d.contexto?.contaPadraoId ?? null,
     boletoStatus: d.boleto?.status ?? null, boletoEmitidoEm: d.boletoEmitidoEm ?? d.boleto?.emitidoEm ?? null, boletoVencimento: d.boletoVencimento ?? d.boleto?.vencimento ?? null,
     boletoLinhaDigitavel: d.boletoLinhaDigitavel ?? d.boleto?.linhaDigitavel ?? null, boletoCodigoBarras: d.boletoCodigoBarras ?? null, boletoPixCopiaECola: d.boletoPixCopiaECola ?? null,
+    boletoBanco: d.boletoBanco ?? d.boleto?.banco ?? null,
     valorRecebido: d.valorRecebido ?? 0,
     lancamentoId: d.lancamentoId ?? null, lancamentoNumero: d.lancamento?.numero ?? null, parcelaNumero: d.parcelaNumero ?? null, parcelaTotal: d.parcelaTotal ?? null,
     recorrenciaId: d.recorrenciaId ?? null, recorrenciaNumero: d.recorrenciaNumero ?? null, recorrenciaTotal: d.recorrenciaTotal ?? null, recorrenciaProximas: d.recorrenciaProximas ?? 0,
@@ -865,7 +868,7 @@ function Documentos({ d, temNfse, onAlterada }: { d: DetalheConta; temNfse: bool
     <div className="space-y-2 text-sm">
       {d.boleto && (
         <div className="flex flex-wrap items-center justify-between gap-2" data-detalhe-boleto={d.boleto.status}>
-          <span className="text-ink">Boleto Banco Inter · {ROTULO_BOLETO[d.boleto.status as keyof typeof ROTULO_BOLETO] ?? d.boleto.status}{d.boleto.vencimento ? ` · vence ${formatarData(d.boleto.vencimento)}` : ""}</span>
+          <span className="text-ink">Boleto {rotuloBancoDoBoleto(d.boleto.banco)} · {ROTULO_BOLETO[d.boleto.status as keyof typeof ROTULO_BOLETO] ?? d.boleto.status}{d.boleto.vencimento ? ` · vence ${formatarData(d.boleto.vencimento)}` : ""}</span>
           <div className="flex flex-wrap gap-2">
             {d.boleto.status === "EMITIDO" && (
               <Button variant="secondary" loading={conferindo} onClick={async () => { setConferindo(true); try { if (await conferirBoletoNoBanco(d.id)) onAlterada(); } finally { setConferindo(false); } }} data-detalhe-conferir-boleto>

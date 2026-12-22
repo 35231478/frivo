@@ -2,12 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarClock, ChevronDown, Download, ExternalLink, Star } from "lucide-react";
+import { CalendarClock, ChevronDown, Download, ExternalLink, Plus, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tabs } from "@/components/ui/tabs";
 import { useFiltrosFavoritos } from "@/components/listagem/gaveta-filtros";
 import { TELA_FAVORITOS_RELATORIOS } from "@/components/financeiro/estrela-relatorio";
 import { relatoriosFavoritos, type GrupoRelatorios, type Relatorio } from "@/lib/financeiro/relatorios";
+import { MSG_PERSONALIZADO, type LinhaPersonalizado } from "@/lib/financeiro/relatorios-personalizados";
+import { ListaPersonalizados, NovoPersonalizadoModal } from "@/components/financeiro/relatorios-personalizados";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { Button } from "@/components/ui/button";
 
 /** A chave dos favoritos desta página (a mesma da estrela dentro de cada relatório) */
 const TELA_FAVORITOS = TELA_FAVORITOS_RELATORIOS;
@@ -67,27 +71,38 @@ function Grupo({ g, favoritos, alternar }: { g: GrupoRelatorios; favoritos: stri
 }
 
 /**
- * Relatórios (docs/financeiro/relatorios.md): as abas Favoritos e Padrão do Conta Azul. Padrão tem os grupos que
- * abrem e fecham; a estrela guarda o relatório na aba Favoritos (para a pessoa, no navegador e no servidor).
+ * Relatórios (docs/financeiro/relatorios.md): as abas Favoritos, Padrão e Personalizados do Conta Azul. Padrão tem
+ * os grupos que abrem e fecham; a estrela guarda o relatório na aba Favoritos (para a pessoa, no navegador e no
+ * servidor). Personalizados (lacunas do Conta Azul, 22/12): os relatórios salvos com nome e filtros, da empresa.
  */
-export function RelatoriosView({ grupos, agendador = false }: { grupos: GrupoRelatorios[]; agendador?: boolean }) {
+export function RelatoriosView({ grupos, agendador = false, personalizaveis = [], personalizados = [], abaInicial = "padrao" }: {
+  grupos: GrupoRelatorios[]; agendador?: boolean; personalizaveis?: GrupoRelatorios[]; personalizados?: LinhaPersonalizado[]; abaInicial?: string;
+}) {
   const { favoritos, alternar } = useFiltrosFavoritos(TELA_FAVORITOS);
-  const [aba, setAba] = useState("padrao");
+  const { somenteLeitura } = usePermissoes();
+  const [aba, setAba] = useState(abaInicial);
+  const [novo, setNovo] = useState(false);
   const lista = relatoriosFavoritos(grupos, favoritos);
+  const podeCriar = !somenteLeitura && personalizaveis.length > 0;
   return (
-    <div className="max-w-5xl mx-auto space-y-4" data-pagina-relatorios>
+    <div className="space-y-4" data-pagina-relatorios>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title">Relatórios</h1>
-        {/* Como o do Conta Azul: o agendador manda os relatórios por e-mail numa frequência */}
-        {agendador && (
-          <Link href="/financeiro/agendador" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-abrir-agendador>
-            <CalendarClock className="w-4 h-4" aria-hidden /> Agendador de relatórios
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Como o do Conta Azul: o agendador manda os relatórios por e-mail numa frequência */}
+          {agendador && (
+            <Link href="/financeiro/agendador" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-abrir-agendador>
+              <CalendarClock className="w-4 h-4" aria-hidden /> Agendador de relatórios
+            </Link>
+          )}
+          {podeCriar && <Button onClick={() => setNovo(true)} data-novo-personalizado><Plus className="w-4 h-4" /> {MSG_PERSONALIZADO.novo}</Button>}
+        </div>
       </div>
       <div className="bg-white rounded-card border border-surface-border px-2 sm:px-4 pb-4">
-        <Tabs tabs={[{ id: "favoritos", label: "Favoritos", badge: lista.length }, { id: "padrao", label: "Padrão" }]} active={aba} onChange={setAba}>
-          {(ativa) => ativa === "favoritos" ? (
+        <Tabs tabs={[{ id: "favoritos", label: "Favoritos", badge: lista.length }, { id: "padrao", label: "Padrão" }, { id: "personalizados", label: MSG_PERSONALIZADO.aba, badge: personalizados.length }]} active={aba} onChange={setAba}>
+          {(ativa) => ativa === "personalizados" ? (
+            <ListaPersonalizados linhas={personalizados} grupos={personalizaveis} somenteLeitura={somenteLeitura} />
+          ) : ativa === "favoritos" ? (
             lista.length === 0 ? (
               <p className="px-2 py-10 text-center text-sm text-ink-muted" data-favoritos-vazio>
                 Nenhum favorito ainda. Em Padrão, marque a estrela <Star className="inline w-4 h-4 -mt-0.5" aria-hidden /> de um relatório para ele aparecer aqui.
@@ -104,6 +119,7 @@ export function RelatoriosView({ grupos, agendador = false }: { grupos: GrupoRel
           )}
         </Tabs>
       </div>
+      {novo && <NovoPersonalizadoModal aberto onFechar={() => setNovo(false)} grupos={personalizaveis} />}
     </div>
   );
 }

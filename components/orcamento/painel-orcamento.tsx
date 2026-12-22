@@ -142,7 +142,7 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
             </a>
           ))}
         </nav>
-        <div className="flex-1 overflow-y-auto overscroll-contain p-6" data-conteudo-orcamento>{paineis[abaAtiva] ?? paineis.geral}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain p-6 pb-[calc(1.5rem+var(--area-segura-baixo))]" data-conteudo-orcamento>{paineis[abaAtiva] ?? paineis.geral}</div>
         {vencido && (
           <div className="shrink-0 border-t border-surface-border bg-white px-6 py-3 flex items-center justify-center gap-2 text-sm text-ink-muted" data-aviso-vencido>
             <Info className="w-4 h-4" aria-hidden /> {AVISO_VENCIDO}
@@ -217,7 +217,8 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
 
   const pdf = `/orcamento/${topo.tokenPublico}/imprimir`;
   return (
-    <header className="shrink-0 flex items-center gap-3 px-4 sm:px-6 py-3 bg-white border-b border-surface-border" data-topo-orcamento>
+    // App instalado no iPhone: o topo branco desce abaixo do relógio (no computador a área vale 0)
+    <header className="shrink-0 flex items-center gap-3 px-4 sm:px-6 py-3 pt-[calc(0.75rem+var(--area-segura-topo))] bg-white border-b border-surface-border" data-topo-orcamento>
       {topo.podeEditar ? (
         <Link href={`/orcamentos/${topo.id}/editar`} className="w-9 h-9 rounded-full bg-primary-50 text-primary-600 inline-flex items-center justify-center hover:bg-primary-100"
           aria-label="Editar o orçamento" title="Editar o orçamento" data-lapis-orcamento>

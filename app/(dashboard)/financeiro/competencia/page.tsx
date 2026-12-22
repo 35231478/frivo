@@ -9,6 +9,7 @@ import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { cardCompetencia } from "@/lib/financeiro/competencia";
 import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
 import { CompetenciaView } from "@/components/financeiro/competencia-view";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: "Competência" };
 
@@ -25,7 +26,7 @@ export default async function CompetenciaPage({ searchParams }: { searchParams: 
 
   const agora = new Date();
   const [c, saldos, contas, categorias, centros] = await Promise.all([
-    competenciaDaEmpresa(empresaId, sp, agora),
+    competenciaDaEmpresa(empresaId, sp, agora, undefined, { semFolha: semFolhaPara(u) }),
     saldosDaEmpresa(empresaId, agora),
     prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: [{ ativo: "desc" }, { padrao: "desc" }, { nome: "asc" }] }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),

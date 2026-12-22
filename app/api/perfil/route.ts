@@ -1,3 +1,4 @@
+import { pode } from "@/lib/permissoes";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import bcrypt from "bcryptjs";
@@ -61,6 +62,12 @@ export async function PATCH(req: NextRequest) {
     // mesma de todos os lugares que criam login (decisão da Leva I.2); só chega aqui quem já provou a senha
     // atual, com limite de tentativas, então não serve para varrer e-mails.
     if (await emailDeLoginEmUso(email, userId)) return erroNoCampo("email", MSG_EMAIL_LOGIN_EM_USO, 409);
+    // O colaborador é ligado ao login pelo e-mail: pôr no próprio login o e-mail da ficha de outra pessoa seria passar a
+    // ser ela (as atividades, os avisos). Quem gerencia Configurações acerta os dois lados
+    if (!pode(session.user.permissoes, "configuracoes", "gerenciar", session.user.role)
+      && await prisma.tecnico.findFirst({ where: { empresaId: session.user.empresaId, email: { equals: email, mode: "insensitive" } }, select: { id: true } })) {
+      return erroNoCampo("email", "E-mail da ficha de um colaborador: a troca é feita em Configurações › Usuários.", 409);
+    }
     data.email = email;
   }
 

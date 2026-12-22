@@ -7,6 +7,7 @@ import {
   LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, LABELS_TIPO_MEDICAO,
 } from "@/lib/utils";
 import Link from "next/link";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { CalendarCheck, FileBarChart, Plus } from "lucide-react";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_FATURAS, ORDEM_PADRAO_FATURAS } from "@/lib/listas/ordenacao";
@@ -121,7 +122,10 @@ export default async function MedicoesPage({
       <div className="card overflow-hidden">
         <ConteudoUrl>
           {medicoes.length === 0 ? (
-            <p className="text-center text-ink-subtle py-12" data-lista-vazia>Nenhuma fatura encontrada</p>
+            <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
+              <p className="text-sm text-ink-subtle">Nenhuma fatura encontrada</p>
+              <AcaoVazio rotulo="Nova fatura" href="/financeiro/faturas/nova" />
+            </div>
           ) : (
             <TabelaProUrl
               tela="medicoes"
@@ -132,7 +136,7 @@ export default async function MedicoesPage({
                     return (
                       <li key={m.id} data-cartao={m.id} className="flex items-start gap-3 px-4 py-3">
                         {massa && <span className="pt-0.5"><CheckboxLinha id={m.id} rotulo={numeroFatura(m.numero)} /></span>}
-                        <Link href={`/financeiro/faturas/${m.id}`} className="block min-w-0 flex-1">
+                        <Link prefetch={false} href={`/financeiro/faturas/${m.id}`} className="block min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">
                             <p className={cn(PLANILHA.codigo, "text-primary-600")}>{numeroFatura(m.numero)}</p>
                             <p className="font-semibold text-ink tabular-nums shrink-0">{formatarMoeda(Number(m.valorLiquido))}</p>
@@ -172,7 +176,7 @@ export default async function MedicoesPage({
                   titulos: { cliente },
                   celulas: {
                     sel: massa ? <CheckboxLinha id={m.id} rotulo={numeroFatura(m.numero)} /> : null,
-                    numero: <Link href={`/financeiro/faturas/${m.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{numeroFatura(m.numero)}</Link>,
+                    numero: <Link prefetch={false} href={`/financeiro/faturas/${m.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{numeroFatura(m.numero)}</Link>,
                     cliente: (
                       <div className="flex items-center gap-2 min-w-0">
                         <AvatarCliente nome={cliente} logoUrl={m.cliente.logo} size={24} />
@@ -184,7 +188,7 @@ export default async function MedicoesPage({
                       const tipo = <span className={PLANILHA.apagado}>{m.avulsa ? "Fatura avulsa" : LABELS_TIPO_MEDICAO[m.tipo]}</span>;
                       if (!o) return tipo;
                       return <span className="inline-flex flex-col">{tipo}{verObras
-                        ? <Link href={o.href} className="text-xs text-acento hover:underline font-medium" data-obra-medicao={o.numero}>Obra {o.numero}</Link>
+                        ? <Link prefetch={false} href={o.href} className="text-xs text-acento hover:underline font-medium" data-obra-medicao={o.numero}>Obra {o.numero}</Link>
                         : <span className="text-xs text-ink-muted" data-obra-medicao={o.numero}>Obra {o.numero}</span>}</span>;
                     })(),
                     referencia: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{m.mes ? `${nomeMes(m.mes)}/${m.ano}` : "—"}</span>,

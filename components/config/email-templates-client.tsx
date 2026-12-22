@@ -7,13 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { VARIAVEIS_DISPONIVEIS, TEMPLATES_PADRAO, TEMPLATES_PARA_CARREGAR, substituirVariaveis, montarEmailHtml } from "@/lib/email-templates";
+import { TEMPLATES_PADRAO, TEMPLATES_PARA_CARREGAR, substituirVariaveis, montarEmailHtml } from "@/lib/email-templates";
+import { amostraDoModelo, variaveisDoModelo, variaveisSemValor } from "@/lib/email-variaveis";
+import { QUANDO_SAI, TEMPLATE_AUTOMATICO } from "@/lib/relatorio-envio/modelo";
 import { Pencil, ArrowLeft, Check, Eye, Plus } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
-import { EXEMPLO_VARIAVEIS_EMAIL as SAMPLE } from "@/lib/email-templates-exemplo";
-
 
 const EMPRESA_SAMPLE = { nome: "Sua Empresa", telefone: "(11) 99999-0000", email: "contato@empresa.com.br", site: "www.empresa.com.br", endereco: "Av. Exemplo, 100", cidade: "São Paulo", estado: "SP", logo: null };
 
@@ -83,9 +83,12 @@ export function EmailTemplatesClient() {
   }
 
   const def = editando ? TEMPLATES_PADRAO.find((t) => t.tipo === editando.tipo) : undefined;
+  // A prévia usa só o que ESTE modelo recebe no envio: a variável de outro modelo aparece em branco, como no e-mail
+  const amostra = editando ? amostraDoModelo(editando.tipo) : {};
+  const semValor = editando ? variaveisSemValor(editando.tipo, `${assunto} ${corpo}`) : [];
   const previewHtml = editando ? montarEmailHtml({
-    empresa: EMPRESA_SAMPLE, corpoHtml: substituirVariaveis(corpo, SAMPLE),
-    botaoLabel: def?.botaoVar ? def.botaoLabel : undefined, botaoUrl: def?.botaoVar ? SAMPLE[def.botaoVar] : undefined,
+    empresa: EMPRESA_SAMPLE, corpoHtml: substituirVariaveis(corpo, amostra),
+    botaoLabel: def?.botaoVar ? def.botaoLabel : undefined, botaoUrl: def?.botaoVar ? amostra[def.botaoVar] : undefined,
   }) : "";
 
   if (carregando) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;
@@ -97,10 +100,10 @@ export function EmailTemplatesClient() {
         <button type="button" onClick={() => setEditando(null)} className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" aria-hidden /> Voltar</button>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="space-y-4">
-            <h3 className="font-bold text-ink">{editando.nome}</h3>
+            <h3 className="font-bold text-ink flex items-center gap-1.5">{editando.nome}{QUANDO_SAI[editando.tipo] && <Dica texto={QUANDO_SAI[editando.tipo]} rotulo={editando.nome} />}</h3>
             {!podeEditar && <SomenteLeitura />}
             <fieldset disabled={!podeEditar} className="space-y-4 min-w-0">
-            <ToggleSwitch checked={ativo} onChange={setAtivo} label="Modelo ativo" dica="Inativo, este e-mail não é enviado." />
+            <ToggleSwitch checked={ativo} onChange={setAtivo} label="Modelo ativo" dica={editando.tipo === TEMPLATE_AUTOMATICO ? "Inativo, o envio automático usa o Relatório de serviço ao cliente." : "Inativo, este e-mail não é enviado."} />
             <FormField label="Assunto"><Input value={assunto} onChange={(e) => setAssunto(e.target.value)} /></FormField>
             <FormField label="Corpo (HTML)"><Textarea value={corpo} onChange={(e) => setCorpo(e.target.value)} rows={10} className="font-mono text-xs" /></FormField>
             <div>
@@ -108,10 +111,13 @@ export function EmailTemplatesClient() {
                 <Dica texto="Clique para inserir no fim do corpo. No envio, cada variável vira o dado do cliente ou do documento." rotulo="Variáveis disponíveis" />
               </p>
               <div className="flex flex-wrap gap-1.5">
-                {VARIAVEIS_DISPONIVEIS.map((v) => (
+                {variaveisDoModelo(editando.tipo).map((v) => (
                   <button key={v} type="button" onClick={() => inserirVar(v)} className="text-[11px] font-mono bg-surface-alt hover:bg-surface-border text-ink-muted px-2 py-0.5 rounded transition-colors">{`{{${v}}}`}</button>
                 ))}
               </div>
+              {semValor.length > 0 && (
+                <p className="mt-2 text-xs text-atencao-texto" data-variaveis-sem-valor>Sem valor neste modelo, sai em branco: {semValor.map((v) => `{{${v}}}`).join(", ")}</p>
+              )}
             </div>
             </fieldset>
             <div className="flex justify-end gap-2">
@@ -121,8 +127,9 @@ export function EmailTemplatesClient() {
           </div>
           <div>
             <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider mb-1.5">Prévia</p>
-            <p className="text-sm text-ink mb-2 truncate" title={substituirVariaveis(assunto, SAMPLE)} data-previa-assunto>
-              <span className="text-ink-muted">Assunto: </span>{substituirVariaveis(assunto, SAMPLE)}
+            {/* O assunto também tem variáveis: a prévia mostra como chega na caixa do cliente */}
+            <p className="text-sm text-ink mb-2 truncate" title={substituirVariaveis(assunto, amostra)} data-previa-assunto>
+              <span className="text-ink-muted">Assunto: </span>{substituirVariaveis(assunto, amostra)}
             </p>
             <iframe title="Prévia do e-mail" srcDoc={previewHtml} className="w-full h-[520px] rounded-lg border border-surface-border bg-white" />
           </div>

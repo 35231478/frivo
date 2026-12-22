@@ -8,6 +8,7 @@
 import { PDFDocument, StandardFonts, type PDFImage } from "pdf-lib";
 import { C, Desenho, MARGEM } from "@/lib/pdf/desenho";
 import { embutirFoto } from "@/lib/pdf/imagem";
+import { escreverEmpresa } from "@/lib/projetos/cabecalho-documento";
 import { embutirLogo } from "@/lib/pmoc-documento-pdf";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
 import type { Boletim, LinhaBoletim, TotaisBoletim } from "@/lib/projetos/medicao-aprovacao-server";
@@ -31,16 +32,13 @@ function topo(d: Desenho, b: Boletim, logo: PDFImage | null) {
     x = MARGEM + w + 28;
   }
   const larguraEmpresa = d.largura / 2 - x;
-  d.escrever(d.caber(b.empresa.nome, larguraEmpresa, 12, d.negrito), x, 30, { tamanho: 12, fonte: d.negrito, cor: C.branco });
-  [b.empresa.cnpj ? `CNPJ ${b.empresa.cnpj}` : null, [b.empresa.telefone, b.empresa.email].filter(Boolean).join(" · ") || null, b.empresa.endereco || null]
-    .filter((l): l is string => !!l).slice(0, 3)
-    .forEach((l, i) => d.escrever(d.caber(l, larguraEmpresa, 8), x, 47 + i * 11, { tamanho: 8, cor: C.branco }));
+  escreverEmpresa(d, b.empresa, { x, y: 30, largura: larguraEmpresa, tamanho: 12, apoio: 8, cor: C.branco, faixa: 118 });
   const titulo = `Boletim de medição · ${b.medicao.titulo}`;
   const tw = d.negrito.widthOfTextAtSize(titulo, 18);
   d.escrever(titulo, d.largura - MARGEM - tw, 30, { tamanho: 18, fonte: d.negrito, cor: C.branco });
   const periodo = `Período ${b.medicao.periodo}`;
   d.escrever(periodo, d.largura - MARGEM - d.normal.widthOfTextAtSize(periodo, 11), 56, { tamanho: 11, cor: C.branco });
-  const situacao = b.situacaoRotulo;
+  const situacao = b.situacao === "ENVIADA" ? "Aguardando aprovação" : b.situacaoRotulo; // quem lê é o cliente
   d.escrever(situacao, d.largura - MARGEM - d.negrito.widthOfTextAtSize(situacao, 9), 76, { tamanho: 9, fonte: d.negrito, cor: C.branco });
   d.y = 136;
   d.campos([
@@ -75,9 +73,10 @@ function tabela(d: Desenho, b: Boletim) {
     d.tabela(cols, linhas, { tamanho: 8 });
   }
   d.garantir(40);
-  d.tabela(cols.map((c, i) => ({ ...c, titulo: i === 1 ? "Total da obra" : "", negrito: i >= 4 })), [[
-    "", "", "", "", ...valoresLinha(b.total), pct(b.total.contratado ? Math.round((b.total.acumulado / b.total.contratado) * 10000) / 100 : 0), reais(b.total.saldo),
-  ]], { tamanho: 8.5 });
+  // Uma linha só, com o rótulo ao lado dos números (antes o rótulo ficava no cabeçalho e os números embaixo)
+  d.tabela(cols.map((c) => ({ ...c, negrito: true })), [[
+    "", "Total da obra", "", "", ...valoresLinha(b.total), pct(b.total.contratado ? Math.round((b.total.acumulado / b.total.contratado) * 10000) / 100 : 0), reais(b.total.saldo),
+  ]], { tamanho: 8.5, linhaDeTotal: true });
 }
 
 async function valores(d: Desenho, b: Boletim, assinatura: PDFImage | null) {
@@ -87,7 +86,8 @@ async function valores(d: Desenho, b: Boletim, assinatura: PDFImage | null) {
   if (v.retencaoValor || v.retencaoPercentual) linhas.push([`Retenção contratual (${pct(v.retencaoPercentual ?? 0)})`, `- ${reais(v.retencaoValor)}`, false]);
   linhas.push(["Valor a faturar", reais(v.valorLiquido), true]);
   const largura = 300, x = d.largura - MARGEM - largura;
-  d.garantir(linhas.length * 18 + 20);
+  // O bloco inteiro na mesma folha: os valores e, ao lado, a observação curta e a aprovação com a assinatura
+  d.garantir(Math.max(linhas.length * 18, 90 + (b.aprovacao ? 40 + (assinatura ? 72 : 0) : 0)) + 20);
   const topoBloco = d.y;
   linhas.forEach(([rotulo, valor, forte], i) => {
     const y = topoBloco + i * 18;
@@ -99,10 +99,13 @@ async function valores(d: Desenho, b: Boletim, assinatura: PDFImage | null) {
   // À esquerda dos valores: a observação e a aprovação
   let y = topoBloco;
   const larguraEsq = x - MARGEM - 24;
-  if (b.medicao.observacao) {
+  // Curta, ao lado dos valores; comprida, embaixo deles e inteira (antes parava na 6ª linha, sem avisar)
+  const observacao = b.medicao.observacao ? d.linhas(b.medicao.observacao, larguraEsq, 9) : [];
+  const aoLado = observacao.length > 0 && observacao.length <= 6;
+  if (aoLado) {
     d.escrever("OBSERVAÇÃO", MARGEM, y, { tamanho: 7, fonte: d.negrito, cor: C.apoio });
     y += 11;
-    for (const l of d.linhas(b.medicao.observacao, larguraEsq, 9).slice(0, 6)) { d.escrever(l, MARGEM, y, { tamanho: 9 }); y += 12; }
+    for (const l of observacao) { d.escrever(l, MARGEM, y, { tamanho: 9 }); y += 12; }
     y += 6;
   }
   if (b.aprovacao) {
@@ -121,6 +124,12 @@ async function valores(d: Desenho, b: Boletim, assinatura: PDFImage | null) {
     }
   }
   d.y = Math.max(topoBloco + linhas.length * 18 + 10, y + 6);
+  if (observacao.length && !aoLado) {
+    d.garantir(40);
+    d.escrever("OBSERVAÇÃO", MARGEM, d.y, { tamanho: 7, fonte: d.negrito, cor: C.apoio });
+    d.y += 11;
+    d.paragrafo(b.medicao.observacao!, { tamanho: 9, depois: 6 });
+  }
 }
 
 function anexo(d: Desenho, b: Boletim) {

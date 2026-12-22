@@ -7,7 +7,7 @@ import { CTA, LINK_ENTRAR, MENU } from "./conteudo";
 export function Cabecalho() {
   return (
     <header className="sticky top-0 z-30 border-b border-surface-border bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+      <div /* largura-propria: página pública (lib/layout/largura-conteudo.ts) */ className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link href="/" aria-label="Frivo — início" className="inline-flex min-h-[44px] items-center rounded-lg">
           <FrivoLogo size="md" variant="dark" showSubtitle={false} />
         </Link>

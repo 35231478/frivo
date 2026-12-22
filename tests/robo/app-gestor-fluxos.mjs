@@ -16,6 +16,12 @@ import { ROBO_MINIMO, exigirEnderecoDeTeste } from "./seguranca.mjs";
 import { SENHA_DEMO } from "./perfis.mjs";
 import { exercitarCadastro, preencherCampos, clicarSalvar, sucesso, naLista, cnpjValido, cpfValido } from "./formularios.mjs";
 import { lerLayoutCelular, lerJanela } from "./app-gestor-checagens.mjs";
+
+/** Os achados da janela aberta (lerJanela devolve { titulo, achados }; sem janela, nenhum) */
+async function achadosDaJanela(page) {
+  const r = await page.evaluate(lerJanela, AREA).catch(() => null);
+  return r?.achados ?? [];
+}
 import { PERFIS_GESTOR } from "./app-gestor.mjs";
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -456,6 +462,248 @@ const FLUXOS = {
       await abrir(page, base, href);
       const gravou = (await page.locator("body").innerText()).includes(txt);
       return { ok: gravou, detalhe: `${href}: ${txt} ${gravou ? "gravada e à vista na OS" : "não aparece na OS reaberta"}; aviso "${aviso.slice(0, 100) || "nenhum"}"`, achados };
+    } finally { await ctx.close(); }
+  },
+
+  async busca({ base, browsers, sessoes }) {
+    // a lupa do topo no celular: abre o campo por cima do topo, acha um cliente e leva à ficha dele
+    const { ctx, page } = await celular(browsers.iphone, base, sessoes.admin);
+    try {
+      await abrir(page, base, "/inicio");
+      await page.locator("[data-busca-global-lupa]").tap();
+      await page.waitForTimeout(600);
+      const campo = page.locator("input[type=search]:visible, input[placeholder*='esquisar']:visible").first();
+      if (!(await campo.count())) return { ok: false, detalhe: "a lupa não abriu o campo" };
+      await campo.fill("Clínica Vitta");
+      await page.waitForTimeout(2000);
+      const achados = (await page.evaluate(lerLayoutCelular, { ...AREA, fase: "busca" })).filter((a) => a.tipo !== "toque-pequeno");
+      const item = page.getByRole("option", { name: /clínica vitta/i }).or(page.locator("a:visible", { hasText: /clínica vitta/i })).first();
+      if (!(await item.count())) return { ok: false, detalhe: "nenhum resultado para Clínica Vitta", achados };
+      await item.tap();
+      await page.waitForTimeout(2500);
+      const rota = new URL(page.url()).pathname;
+      return { ok: rota !== "/inicio", detalhe: `resultado tocado → ${rota}`, achados };
+    } finally { await ctx.close(); }
+  },
+
+  async sino({ base, browsers, sessoes }) {
+    // o sino: abre a lista de alertas dentro da tela e o toque num alerta leva à tela dele
+    const { ctx, page } = await celular(browsers.android, base, sessoes.admin, "android");
+    try {
+      await abrir(page, base, "/inicio");
+      await page.locator("[data-botao-sino]").tap();
+      await page.waitForTimeout(800);
+      const menu = await achadosDaJanela(page);
+      const caixa = await page.evaluate(() => {
+        const b = document.querySelector("[data-botao-sino]");
+        const lista = b?.parentElement?.querySelector("a[href]")?.closest("div[class*='absolute'], div[class*='fixed']") ?? null;
+        if (!lista) return null;
+        const r = lista.getBoundingClientRect();
+        return { esquerda: Math.round(r.left), direita: Math.round(r.right), base: Math.round(r.bottom), largura: innerWidth, altura: innerHeight };
+      });
+      const link = page.locator("[data-botao-sino]").locator("xpath=..").locator("a[href]:visible").first();
+      if (!(await link.count())) return { ok: false, detalhe: "o sino não mostrou alerta com link" };
+      const destino = await link.getAttribute("href");
+      await link.tap();
+      await page.waitForTimeout(2500);
+      const rota = new URL(page.url()).pathname + new URL(page.url()).search;
+      const dentro = !caixa || (caixa.esquerda >= 0 && caixa.direita <= caixa.largura);
+      return { ok: dentro && rota.startsWith(destino.split("?")[0]), detalhe: `lista ${caixa ? `${caixa.esquerda}-${caixa.direita} de ${caixa.largura} px` : "?"}; alerta → ${rota}`, achados: menu };
+    } finally { await ctx.close(); }
+  },
+
+  async chat({ base, browsers, sessoes }) {
+    // conversas pelo topo: abre a lista e a primeira conversa, com o campo de mensagem à vista
+    const { ctx, page } = await celular(browsers.iphone, base, sessoes.admin);
+    try {
+      await abrir(page, base, "/conversas");
+      const conversa = page.locator("main [data-pessoa-item]:visible").first();
+      if (await conversa.count()) { await conversa.tap(); await page.waitForTimeout(2000); }
+      const campo = page.locator("textarea:visible, [contenteditable]:visible").first();
+      const achados = (await page.evaluate(lerLayoutCelular, { ...AREA, fase: "chat" })).filter((a) => a.tipo !== "toque-pequeno");
+      if (!(await campo.count())) return { ok: false, detalhe: `${new URL(page.url()).pathname}: sem campo de mensagem à vista`, achados };
+      const r = await campo.boundingBox();
+      const visivel = r && r.y + r.height <= 844 - AREA.baixo;
+      return { ok: !!visivel, detalhe: `${new URL(page.url()).pathname}: campo de mensagem ${visivel ? "à vista" : "sob a barra de início"} (base ${Math.round((r?.y ?? 0) + (r?.height ?? 0))} px)`, achados };
+    } finally { await ctx.close(); }
+  },
+
+  async "orcamento-aprovar"({ base, browsers, sessoes }) {
+    // comercial: orçamento enviado › Mais ações › Cliente aprovou › confirmar; a situação vira Aprovado
+    const { ctx, page } = await celular(browsers.iphone, base, sessoes.admin);
+    try {
+      // como o gestor: o card "Em aberto" do funil filtra a lista; abre o primeiro com a pílula Enviado
+      await abrir(page, base, "/orcamentos");
+      await page.locator("[data-chip='EM_ABERTO']:visible").first().tap();
+      await page.waitForTimeout(2500);
+      const link = page.locator("main a[href^='/orcamentos/c']").first();
+      const href = await link.getAttribute("href").catch(() => null);
+      if (!href) return { ok: false, detalhe: "nenhum orçamento enviado na lista" };
+      await abrir(page, base, href);
+      const gatilhos = page.locator('[aria-label="Mais ações"]:visible');
+      let aberto = false;
+      for (let i = 0; i < (await gatilhos.count()) && !aberto; i++) {
+        await gatilhos.nth(i).tap().catch(() => {});
+        await page.waitForTimeout(500);
+        aberto = (await page.getByRole("menuitem", { name: /cliente aprovou/i }).locator("visible=true").count()) > 0;
+        if (!aberto) { await page.keyboard.press("Escape"); await page.waitForTimeout(300); }
+      }
+      if (!aberto) return { ok: false, detalhe: `${href}: "Cliente aprovou" não está no Mais ações` };
+      await page.getByRole("menuitem", { name: /cliente aprovou/i }).locator("visible=true").first().tap();
+      await page.waitForTimeout(1200);
+      const achados = await achadosDaJanela(page);
+      // a janela "Registrar aprovação do cliente": quem aprovou e por onde (o robô diz "Telefone")
+      const jan = page.locator("[role=dialog]:visible").last();
+      await jan.locator("input:visible").first().fill("Robô gestor (aprovação por telefone)").catch(() => {});
+      await jan.getByRole("button", { name: /^telefone$/i }).or(jan.getByRole("radio", { name: /^telefone$/i })).first().tap().catch(() => {});
+      const confirmar = jan.getByRole("button", { name: /registrar aprovação|confirmar/i }).locator("visible=true").last();
+      if (!(await confirmar.count())) return { ok: false, detalhe: `${href}: a confirmação não mostrou o botão`, achados };
+      await confirmar.tap();
+      await page.waitForTimeout(3000);
+      await abrir(page, base, href);
+      const aprovado = /Situação\s*Aprovado/i.test((await page.locator("body").innerText()).replace(/\s+/g, " "));
+      return { ok: aprovado, detalhe: `${href}: ${aprovado ? "situação Aprovado" : "a situação não mudou para Aprovado"}`, achados };
+    } finally { await ctx.close(); }
+  },
+
+  async despesas({ base, browsers, sessoes }) {
+    // financeiro › Despesas de campo (as do robo:volume): aprova uma e recusa outra com motivo, no Android
+    const { ctx, page } = await celular(browsers.android, base, sessoes.admin, "android");
+    try {
+      await abrir(page, base, "/financeiro/despesas-campo");
+      const contar = async () => page.getByRole("button", { name: /^aprovar$/i }).locator("visible=true").count();
+      const totais = async () => {
+        const t = (await page.locator("body").innerText()).replace(/\s+/g, " ");
+        const n = (rx) => Number(t.match(rx)?.[1] ?? 0);
+        return { aprov: n(/Aprovadas R\$ [\d.,]+ (\d+) despesa/), recus: n(/Recusadas R\$ [\d.,]+ (\d+) despesa/) };
+      };
+      const antes = await contar();
+      const t0 = await totais();
+      if (!antes) return { ok: false, detalhe: "nenhuma despesa a aprovar (rode npm run robo:volume)" };
+      await page.getByRole("button", { name: /^aprovar$/i }).locator("visible=true").first().tap();
+      await page.waitForTimeout(1200);
+      const achados = await achadosDaJanela(page);
+      const jan = page.locator("[role=dialog]:visible").last();
+      if (await jan.count()) {
+        // paga pela empresa: a conta ou o cartão que pagou é obrigatório (o Aprovar fica desligado até escolher)
+        const conta = jan.locator("select:visible").first();
+        if (await conta.count() && !(await conta.inputValue())) {
+          const op = await conta.locator("option").nth(1).getAttribute("value").catch(() => null);
+          if (op) await conta.selectOption(op);
+        }
+        await jan.getByRole("button", { name: /^(aprovar|confirmar)$/i }).locator("visible=true").last().tap({ timeout: 8000 });
+      }
+      await page.waitForTimeout(2500);
+      await page.getByRole("button", { name: /^recusar$/i }).locator("visible=true").first().tap();
+      await page.waitForTimeout(1200);
+      const jr = page.locator("[role=dialog]:visible").last();
+      achados.push(...(await achadosDaJanela(page)));
+      await jr.locator("textarea:visible, input[type=text]:visible").first().fill("Sem cupom legível (teste do robô).").catch(() => {});
+      await jr.getByRole("button", { name: /recusar|confirmar/i }).locator("visible=true").last().tap().catch(() => {});
+      await page.waitForTimeout(2500);
+      await abrir(page, base, "/financeiro/despesas-campo");
+      const depois = await contar();
+      const t1 = await totais();
+      const aprov = t1.aprov === t0.aprov + 1, recus = t1.recus === t0.recus + 1;
+      return { ok: depois === antes - 2 && aprov && recus, detalhe: `a aprovar ${antes} → ${depois}; aprovadas ${t0.aprov} → ${t1.aprov}; recusadas ${t0.recus} → ${t1.recus}`, achados };
+    } finally { await ctx.close(); }
+  },
+
+  async "encerrar-os"({ base, browsers, sessoes }) {
+    // OS em andamento › Acompanhar (abre e volta) › Mais opções › Ajustar a situação à mão › Concluída › Aplicar
+    const { ctx, page } = await celular(browsers.iphone, base, sessoes.admin);
+    try {
+      await abrir(page, base, "/ordens?status=EM_ANDAMENTO");
+      const link = page.locator("main a[href^='/ordens/c']").first();
+      const href = await link.getAttribute("href").catch(() => null);
+      if (!href) return { ok: false, detalhe: "nenhuma OS em andamento na lista" };
+      await abrir(page, base, href);
+      const acompanhar = page.getByRole("button", { name: /^acompanhar$/i }).or(page.getByRole("link", { name: /^acompanhar$/i })).locator("visible=true").first();
+      let acomp = "sem Acompanhar";
+      if (await acompanhar.count()) {
+        await acompanhar.tap(); await page.waitForTimeout(1500);
+        // o Acompanhar rola a ficha até as atividades (e as destaca)
+        const ativ = await page.getByText(/^Atividades \(/).first().boundingBox().catch(() => null);
+        acomp = ativ && ativ.y >= 0 && ativ.y < 844 ? "Acompanhar leva às atividades" : "Acompanhar não mostrou as atividades";
+        await page.evaluate(() => document.querySelectorAll("[data-painel-lista-conteudo], main").forEach((e) => { e.scrollTop = 0; }));
+        await page.waitForTimeout(400);
+      }
+      await page.locator('[aria-label="Mais opções"]:visible').first().tap();
+      await page.waitForTimeout(500);
+      await page.getByRole("menuitem", { name: /ajustar a situação/i }).locator("visible=true").first().tap();
+      await page.waitForTimeout(800);
+      const sel = page.locator("select:visible").filter({ has: page.locator("option", { hasText: /conclu/i }) }).first();
+      if (!(await sel.count())) return { ok: false, detalhe: `${href}: o ajuste manual não mostrou a lista de situações` };
+      const valor = await sel.locator("option", { hasText: /conclu/i }).first().getAttribute("value");
+      await sel.selectOption(valor);
+      await page.getByRole("button", { name: /^aplicar$/i }).locator("visible=true").first().tap();
+      await page.waitForTimeout(3000);
+      const confirma = page.locator("[role=dialog]:visible, [role=alertdialog]:visible").last().getByRole("button", { name: /confirmar|concluir|aplicar|sim/i }).locator("visible=true").last();
+      if (await confirma.count()) { await confirma.tap(); await page.waitForTimeout(3000); }
+      await abrir(page, base, href);
+      const texto = (await page.locator("main, [data-painel-lista-conteudo]").first().innerText()).replace(/\s+/g, " ");
+      const concluida = /conclu[íi]da/i.test(texto);
+      return { ok: concluida, detalhe: `${href}: ${acomp}; ${concluida ? "situação Concluída" : "a situação não mudou"}` };
+    } finally { await ctx.close(); }
+  },
+
+  async "trocar-equipe"({ base, browsers, sessoes }) {
+    // OS agendada › Editar atividade › Atribuição de equipe › outra equipe › Salvar e continuar (no Android)
+    const { ctx, page } = await celular(browsers.android, base, sessoes.admin, "android");
+    try {
+      await abrir(page, base, "/ordens?status=AGENDADA");
+      const href = await page.locator("main a[href^='/ordens/c']").first().getAttribute("href").catch(() => null);
+      if (!href) return { ok: false, detalhe: "nenhuma OS agendada na lista" };
+      await abrir(page, base, href);
+      await page.locator('[aria-label="Editar atividade"]:visible').first().tap();
+      await page.waitForTimeout(1500);
+      // com equipe: o campo mostra "Equipe X · N integrantes"; sem: o texto de ajuda "equipe ou colaborador"
+      const campo = page.getByText(/^Equipe .+ · \d+ integrantes?$/).or(page.getByPlaceholder(/equipe ou colaborador/i)).first();
+      if (!(await campo.count())) return { ok: false, detalhe: `${href}: sem o campo de equipe na atividade` };
+      await campo.scrollIntoViewIfNeeded();
+      await campo.tap();
+      await page.waitForTimeout(700);
+      const lista = await page.evaluate(() => {
+        const l = document.querySelector("[role=listbox]");
+        if (!l) return null;
+        const r = l.getBoundingClientRect();
+        return { esquerda: Math.round(r.left), direita: Math.round(r.right), base: Math.round(r.bottom), largura: innerWidth, altura: innerHeight };
+      });
+      // A9: a atividade aceita várias equipes; trocar = tocar de novo na escolhida (sai) e tocar na nova (entra)
+      const abrirLista = async () => {
+        if (await page.locator("[role=listbox]:visible").count()) return;
+        await page.locator('[aria-label="Quem executa: pesquisar equipe ou colaborador"]:visible').first().tap();
+        await page.waitForTimeout(600);
+      };
+      const equipesOpcoes = page.locator("[role=listbox]:visible [role=option]").filter({ hasText: /^Equipe/ });
+      const escolhidas = await equipesOpcoes.and(page.locator("[aria-selected=true]")).allInnerTexts();
+      for (let k = 0; k < escolhidas.length; k++) {
+        await abrirLista();
+        await equipesOpcoes.and(page.locator("[aria-selected=true]")).first().tap();
+        await page.waitForTimeout(500);
+      }
+      await abrirLista();
+      const tinha = escolhidas.map((x) => x.split("\n")[0].trim());
+      let outra = equipesOpcoes.and(page.locator("[aria-selected=false]")).first();
+      for (const t of await equipesOpcoes.allInnerTexts()) {
+        const n = t.split("\n")[0].trim();
+        if (!tinha.includes(n)) { outra = equipesOpcoes.filter({ hasText: n }).first(); break; }
+      }
+      const nome = (await outra.innerText().catch(() => "")).split("\n")[0];
+      if (!nome) return { ok: false, detalhe: `${href}: a lista de equipes não abriu` };
+      await outra.tap();
+      await page.waitForTimeout(600);
+      await page.getByRole("button", { name: /^salvar e continuar$/i }).locator("visible=true").last().tap();
+      await page.waitForTimeout(2500);
+      const aviso = (await page.locator("[role=status]:visible, [role=alert]:visible").allInnerTexts()).join(" ");
+      const dentro = !lista || (lista.esquerda >= 0 && lista.direita <= lista.largura && lista.base <= lista.altura);
+      // relê do servidor: só a equipe nova na atividade
+      await abrir(page, base, href);
+      await page.locator('[aria-label="Editar atividade"]:visible').first().tap();
+      await page.waitForTimeout(1500);
+      const ficou = (await page.locator("[data-seletor-execucao] [aria-label^='Quem executa']").first().innerText().catch(() => "")).match(/Equipe [^·\n]+/g)?.map((x) => x.trim()) ?? [];
+      const trocou = ficou.length === 1 && ficou[0] === nome.trim();
+      return { ok: /atividade salva/i.test(aviso) && dentro && trocou, detalhe: `${href}: ${escolhidas.map((x) => x.split("\n")[0]).join(" + ") || "sem equipe"} → ${nome}; salvo: ${ficou.join(" + ") || "nenhuma"}; lista ${lista ? `${lista.esquerda}-${lista.direita} px, base ${lista.base}/${lista.altura}` : "?"}; aviso "${aviso.trim() || "nenhum"}"` };
     } finally { await ctx.close(); }
   },
 

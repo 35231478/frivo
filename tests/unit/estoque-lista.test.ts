@@ -98,7 +98,9 @@ describe("planilha de produtos: local e código de origem", () => {
   it("exporta as duas colunas (exportar → preencher → importar)", () => {
     const x = def.exportar({ id: "p1", codigo: 7, nome: "Fita", unidade: "un", localEstoque: "Veículo 2", codigoOrigem: "FLD-7" }, {});
     expect(x).toMatchObject({ codigo: "7", local_estoque: "Veículo 2", codigo_origem: "FLD-7", id_sistema: "p1" });
-    expect(def.colunas.map((c) => c.chave).slice(-3)).toEqual(["local_estoque", "codigo_origem", "id_sistema"]);
+    // os dados fiscais da NF-e (PR6) entram depois do código de origem, antes do id_sistema
+    expect(def.colunas.map((c) => c.chave).filter((c) => ["local_estoque", "codigo_origem", "id_sistema"].includes(c))).toEqual(["local_estoque", "codigo_origem", "id_sistema"]);
+    expect(def.colunas.at(-1)?.chave).toBe("id_sistema");
   });
 });
 
@@ -116,7 +118,7 @@ describe("cadastro do produto e tela", () => {
     expect(src).toContain('tela="estoque-saldos"');
     expect(src).toContain("const veCusto = usuarioVeCustoDeCompra(u);");
     expect(src).toContain("listarEstoque(u.empresaId, sp, { comCusto: veCusto })");
-    expect(src).toMatch(/\.\.\.\(veCusto \? \[\{ id: "custoMedio"/);
+    expect(src).toMatch(/\.\.\.\(veCusto \? \[\s*\{ id: "custoMedio"/);
     expect(src).toMatch(/\{ id: "origem", titulo: "Cód\. origem",[^}]*oculta: true/);
   });
 });

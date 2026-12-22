@@ -4,10 +4,12 @@
  * antes da que vai vencer). Reusa os e-mails que já existem: com boleto, o e-mail do boleto (linha digitável, PDF, Pix);
  * sem boleto, o lembrete de vencimento (valor, vencimento, descrição). As preferências do cliente valem como sempre.
  * Dia 29, 30 ou 31 em mês mais curto: sai no último dia do mês. Uma vez por dia (rodar de novo no mesmo dia não reenvia).
+ * FX-24: a rotina que não rodou no dia manda no próximo dia em que rodar (até 3 dias depois), se o contrato e a cobrança já
+ * estavam assim no dia; duas rodadas ao mesmo tempo não mandam duas vezes (trava por contrato durante o envio).
  * Só com os módulos Financeiro e Contratos ligados (a mesma regra da rotina de faturamento).
  */
 import { prisma } from "@/lib/prisma";
-import { partesBR } from "@/lib/fuso";
+import { inicioDiaBR, partesBR } from "@/lib/fuso";
 import { enviarBoleto, enviarLembreteVencimento } from "@/lib/email";
 import { empresasComModulo } from "@/lib/modulos/servidor";
 
@@ -19,40 +21,60 @@ export function filtroDiaDoEmail(hoje: { ano: number; mes: number; dia: number }
   return hoje.dia >= ultimo ? { gte: hoje.dia } : hoje.dia;
 }
 
+/** FX-24: quantos dias para trás a rotina procura o e-mail que não saiu */
+export const DIAS_ATRASO_DETALHES = 3;
+
 export type ResumoDetalhes = { contratos: number; enviados: number; semCobranca: number; jaEnviados: number; falhas: number };
 
 export async function enviarDetalhesDoDia(o: { agora?: Date; empresaId?: string } = {}): Promise<ResumoDetalhes> {
   const agora = o.agora ?? new Date();
   const p = partesBR(agora);
-  const hoje = { ano: p.ano, mes: p.mes + 1, dia: p.dia };
-  // Começo do dia em Brasília (UTC-3), para "já mandou hoje"
-  const inicioDoDia = new Date(Date.UTC(p.ano, p.mes, p.dia, 3));
-
-  const todos = await prisma.contrato.findMany({
-    where: { ...(o.empresaId ? { empresaId: o.empresaId } : {}), status: "ATIVO", emailDetalhesDia: filtroDiaDoEmail(hoje) },
-    select: { id: true, empresaId: true },
-  });
+  // Hoje e os dias anteriores que podem ter ficado sem rotina: o começo de cada dia em Brasília
+  const todos: { id: string; empresaId: string; inicio: Date; ateODia: Date | null }[] = [];
+  for (let atras = 0; atras <= DIAS_ATRASO_DETALHES; atras++) {
+    const inicio = inicioDiaBR(p.ano, p.mes, p.dia - atras), d = partesBR(inicio);
+    const ateODia = atras ? inicioDiaBR(p.ano, p.mes, p.dia - atras + 1) : null;
+    const doDia = await prisma.contrato.findMany({
+      where: {
+        ...(o.empresaId ? { empresaId: o.empresaId } : {}), status: "ATIVO", emailDetalhesDia: filtroDiaDoEmail({ ano: d.ano, mes: d.mes + 1, dia: d.dia }),
+        ...(ateODia ? { atualizadoEm: { lt: ateODia } } : {}),
+      },
+      select: { id: true, empresaId: true },
+    });
+    for (const c of doDia) if (!todos.some((t) => t.id === c.id)) todos.push({ ...c, inicio, ateODia });
+  }
   const ligadas = new Set(await empresasComModulo(await empresasComModulo([...new Set(todos.map((c) => c.empresaId))], "financeiro"), "contratos"));
   const contratos = todos.filter((c) => ligadas.has(c.empresaId));
   const resumo: ResumoDetalhes = { contratos: contratos.length, enviados: 0, semCobranca: 0, jaEnviados: 0, falhas: 0 };
 
   for (const ct of contratos) {
-    // A cobrança em aberto do contrato (a parcela, não o lançamento parcelado) que vence primeiro
-    const conta = await prisma.contaReceber.findFirst({
-      where: { empresaId: ct.empresaId, excluidaEm: null, status: ABERTA, OR: [{ contratoId: ct.id }, { lancamento: { contratoId: ct.id } }] },
-      orderBy: [{ dataVencimento: "asc" }, { parcelaNumero: "asc" }, { criadoEm: "asc" }],
-      select: { id: true, boletoStatus: true },
-    });
-    if (!conta) { resumo.semCobranca++; continue; }
-    const ja = await prisma.emailLog.findFirst({
-      where: { empresaId: ct.empresaId, referenciaId: conta.id, referenciaTipo: "ContaReceber", status: "ENVIADO", enviadoEm: { gte: inicioDoDia } },
-      select: { id: true },
-    });
-    if (ja) { resumo.jaEnviados++; continue; }
-    const r = await (conta.boletoStatus === "EMITIDO" ? enviarBoleto(conta.id) : enviarLembreteVencimento(conta.id))
-      .catch((e) => ({ ok: false, erro: (e as Error)?.message }));
-    if (r.ok) resumo.enviados++;
-    else { resumo.falhas++; console.warn("[contratos] e-mail com os detalhes da cobrança não saiu", ct.id, r.erro); }
+    // A trava dura até o e-mail ficar registrado: a rodada que chega junto não manda outro
+    const r = await prisma.$transaction(async (tx) => {
+      const [{ livre }] = await tx.$queryRaw<{ livre: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext(${`detalhes-contrato:${ct.id}`})) AS livre`;
+      return livre ? enviarDoContrato(ct) : "jaEnviados" as const;
+    }, { timeout: 60_000, maxWait: 10_000 }).catch((e) => { console.error("[contratos] detalhes da cobrança", ct.id, e); return "falhas" as const; });
+    resumo[r]++;
   }
   return resumo;
+}
+
+async function enviarDoContrato(ct: { id: string; empresaId: string; inicio: Date; ateODia: Date | null }): Promise<Exclude<keyof ResumoDetalhes, "contratos">> {
+  // A cobrança em aberto do contrato (a parcela, não o lançamento parcelado) que vence primeiro
+  const conta = await prisma.contaReceber.findFirst({
+    where: { empresaId: ct.empresaId, excluidaEm: null, status: ABERTA, OR: [{ contratoId: ct.id }, { lancamento: { contratoId: ct.id } }] },
+    orderBy: [{ dataVencimento: "asc" }, { parcelaNumero: "asc" }, { criadoEm: "asc" }],
+    select: { id: true, boletoStatus: true, atualizadoEm: true },
+  });
+  // Em atraso, só a cobrança que já estava assim no dia: a liberada depois não teria saído nele
+  if (!conta || (ct.ateODia && conta.atualizadoEm >= ct.ateODia)) return "semCobranca";
+  const ja = await prisma.emailLog.findFirst({
+    where: { empresaId: ct.empresaId, referenciaId: conta.id, referenciaTipo: "ContaReceber", status: "ENVIADO", enviadoEm: { gte: ct.inicio } },
+    select: { id: true },
+  });
+  if (ja) return "jaEnviados";
+  const r = await (conta.boletoStatus === "EMITIDO" ? enviarBoleto(conta.id) : enviarLembreteVencimento(conta.id))
+    .catch((e) => ({ ok: false, erro: (e as Error)?.message }));
+  if (r.ok) return "enviados";
+  console.warn("[contratos] e-mail com os detalhes da cobrança não saiu", ct.id, r.erro);
+  return "falhas";
 }

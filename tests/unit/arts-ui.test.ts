@@ -225,7 +225,21 @@ describe("o link do RT (sem login)", () => {
     resposta = (url) => (url.startsWith("/api/publico/arts/") ? { status: 201, corpo: { numero: "SP-900" } } : null);
     await form();
     await clicar($("[data-enviar-renovacao]"));
-    expect(txt($("[data-renovacao-recebida]"))).toBe("ART SP-900 recebida. Obrigado! O escritório já foi avisado.");
+    expect(txt($("[data-renovacao-recebida]"))).toBe("ART SP-900 recebida. O escritório já foi avisado.");
+  });
+
+  it("número que já vem com \u201cART\u201d não repete a palavra, e o aviso que não saiu não é dado como feito", async () => {
+    resposta = (url) => (url.startsWith("/api/publico/arts/") ? { status: 201, corpo: { numero: "ART 1020270012345", avisado: false } } : null);
+    await form();
+    await clicar($("[data-enviar-renovacao]"));
+    expect(txt($("[data-renovacao-recebida]"))).toBe("ART 1020270012345 recebida. O aviso ao escritório não saiu: informar a empresa.");
+  });
+
+  it("o mesmo erro aparece uma vez só", async () => {
+    resposta = (url) => (url.startsWith("/api/publico/arts/") ? { status: 400, corpo: { erro: "Anexe o PDF da ART nova.", campos: { arquivo: "Anexe o PDF da ART nova." } } } : null);
+    await form();
+    await clicar($("[data-enviar-renovacao]"));
+    expect($$("[role=alert]").filter((e) => txt(e) === "Anexe o PDF da ART nova.")).toHaveLength(1);
   });
 });
 

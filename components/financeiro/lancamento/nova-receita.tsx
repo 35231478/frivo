@@ -5,6 +5,7 @@ import { AlertTriangle, Copy as CopyIcon } from "lucide-react";
 import { FormLancamento, type CampoDestacavel, type CamposDaConta, type DestaqueCampo, type PreenchimentoDocumento } from "@/components/financeiro/lancamento/form-lancamento";
 import { BotaoLerDocumento } from "@/components/financeiro/lancamento/ler-documento";
 import { PageHeader } from "@/components/ui/page-header";
+import { AcoesTelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { confirmar } from "@/components/ui/avisos";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { formatarData, formatarMoeda } from "@/lib/utils";
@@ -128,12 +129,16 @@ export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, 
   const anexavel = arquivoLido && !anexoGrande && !motivoAnexoRecusado({ name: arquivoLido.name, type: arquivoLido.type, size: arquivoLido.size }) ? arquivoLido : null;
   const avisoAnexo = anexoGrande ? `O arquivo tem mais de ${Math.round(TAMANHO_MAX_ANEXO_RECEBER / 1024 / 1024)} MB e não vai anexado na conta.` : null;
   const titulo = leitura ? tituloJaLancada(leitura.duplicadas) : null;
+  const telaCheia = useTelaCheia();
+  const botaoLer = comLeitura ? <BotaoLerDocumento<LeituraReceitaCompleta> onLido={aoLer} rota={ROTA_LER_RECEITA}
+    rotuloXml="Enviar XML da nota (NF-e ou NFS-e)" comBoleto={false} abrirAoCarregar={abrirLeitura} /> : undefined;
 
   return (
     <>
-      <PageHeader title={cabecalho.titulo} dica={cabecalho.dica} backHref={cabecalho.voltar}
-        actions={comLeitura ? <BotaoLerDocumento<LeituraReceitaCompleta> onLido={aoLer} rota={ROTA_LER_RECEITA}
-          rotuloXml="Enviar XML da nota (NF-e ou NFS-e)" comBoleto={false} abrirAoCarregar={abrirLeitura} /> : undefined} />
+      {/* Na tela cheia, o título é da barra dela e o Ler documento vai para a direita da barra (como na Nova despesa) */}
+      {telaCheia
+        ? botaoLer && <AcoesTelaCheia>{botaoLer}</AcoesTelaCheia>
+        : <PageHeader title={cabecalho.titulo} dica={cabecalho.dica} backHref={cabecalho.voltar} actions={botaoLer} />}
       <FormLancamento key={versao} tipo="receita" contaPadraoId={contaPadraoId} categoriaInicial={categoriaInicial} copia={copia} retencao={retencao}
         documento={leitura ? preenchimentoDaLeituraReceita(leitura, anexavel) : undefined}
         aoSalvar={() => { setLeitura(null); setArquivoLido(null); if (daFila) marcarLancado(daFila.id); }}

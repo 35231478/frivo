@@ -87,6 +87,8 @@ export function materiaisPrevistosDaOs(linhas: readonly LinhaDaOs[]): MaterialPr
     if (l.executado) continue; // serviço já feito: o material dele já foi usado
     if (l.tipo === "PRODUTO") {
       if (l.materialId) continue; // espelho de um material do serviço: já contado na linha do serviço
+      // QA-38: o produto avulso tem o próprio material; consumido ou devolvido, já foi levado
+      if (l.materiais.some((m) => m.estadoSeparacao && JA_LEVADO.has(m.estadoSeparacao))) continue;
       por(l.produto?.id ?? null, l.produto?.nome ?? l.descricao, l.produto?.unidade, qtd(l.quantidade));
       continue;
     }

@@ -1,0 +1,125 @@
+"use client";
+
+import Link from "next/link";
+import { RefreshCw } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { valorSemMoeda } from "@/lib/planilha";
+import {
+  AJUDA_ABC, AJUDA_COBERTURA, AJUDA_GIRO, CLASSES_ABC, ROTULO_CLASSE, SUB_GIRO, TITULO_GIRO, URL_GIRO, hrefGiro,
+  type ClasseAbc, type giroEAbc,
+} from "@/lib/estoque/relatorios-estoque";
+import type { PeriodoTela } from "@/lib/periodo";
+import { BarraPeriodo } from "@/components/listagem/periodo-cards";
+import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
+import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { Dica } from "@/components/ui/dica";
+
+type Giro = ReturnType<typeof giroEAbc>;
+export interface GiroAbcViewProps extends Giro {
+  periodo: PeriodoTela;
+  classe: ClasseAbc | null;
+}
+
+const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const qtd = (v: number) => (v ? v.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) : "–");
+const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+const vezes = (v: number | null) => (v == null ? "–" : `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}×`);
+const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
+const th = "text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap";
+
+/** Giro de estoque e curva ABC (lib/estoque/relatorios-estoque.ts): o período (padrão: o ano), um produto por linha */
+export function GiroAbcView(p: GiroAbcViewProps) {
+  const navegar = useNavegarRelatorio(URL_GIRO);
+  const params = { ...paramsDoPeriodo(p.periodo), classe: p.classe };
+  const linhas = p.classe ? p.linhas.filter((l) => l.classe === p.classe) : p.linhas;
+  const filtrar = (c: ClasseAbc) => navegar({ classe: p.classe === c ? null : c });
+
+  return (
+    <div className="space-y-3" data-relatorio-giro-abc>
+      <CabecalhoRelatorio icone={<RefreshCw className="w-5 h-5 text-ink-muted" />} titulo={TITULO_GIRO} sub={SUB_GIRO} />
+
+      <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-giro>
+        <BarraPeriodo periodo={p.periodo} navegar={(m) => navegar({ ...m, classe: p.classe })} permitirTodos dica="Pela data de cada movimento do estoque. O estoque médio e a cobertura contam até hoje." />
+        <label className="flex flex-col gap-1 text-xs text-ink-muted">
+          Classe
+          <select className="h-9 w-44 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink" value={p.classe ?? ""} onChange={(e) => navegar({ classe: e.target.value || null })} data-filtro-classe>
+            <option value="">Todas as classes</option>
+            {CLASSES_ABC.map((c) => <option key={c} value={c}>{ROTULO_CLASSE[c]}</option>)}
+          </select>
+        </label>
+        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefGiro(params, f)} /></div>
+      </div>
+
+      <div className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-6" data-resumo-giro>
+        <CartaoResumo rotulo="Valor consumido" valor={valorSemMoeda(p.total.valorConsumo)} sub={`${p.dias} ${p.dias === 1 ? "dia" : "dias"} no período`} forte data-cartao-giro="consumo" />
+        <CartaoResumo rotulo="Giro do estoque" valor={vezes(p.total.giro)} sub={`${valorSemMoeda(p.total.valorEstoque)} em estoque`} data-cartao-giro="giro" />
+        {CLASSES_ABC.map((c) => (
+          <CartaoResumo key={c} rotulo={ROTULO_CLASSE[c]} valor={String(p.classes[c].produtos)}
+            sub={c === "sem" ? `${valor(p.classes[c].valorEstoque)} parado` : `${valor(p.classes[c].valorConsumo)} consumido`}
+            ativo={p.classe === c} onClick={() => filtrar(c)} data-cartao-giro={c} />
+        ))}
+      </div>
+
+      {linhas.length === 0 ? (
+        <div className="card px-3 py-8 text-sm text-ink-muted text-center" data-vazio>Nenhum produto com saldo ou movimento no período.</div>
+      ) : (
+        <section className="card overflow-hidden" data-tabela-giro>
+          <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+              {p.classe ? ROTULO_CLASSE[p.classe] : "Curva ABC"}
+              <Dica rotulo="Como a curva é feita" texto={AJUDA_ABC} />
+            </h2>
+            <span className="text-xs text-ink-muted">{linhas.length} {linhas.length === 1 ? "produto" : "produtos"}</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="bg-surface-alt/60 text-xs text-ink-muted">
+                <tr>
+                  <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-40 sm:min-w-[15rem]">Produto</th>
+                  <th className="text-center font-semibold px-3 py-2 border-l border-surface-border">Classe</th>
+                  <th className={th}>Saldo inicial</th>
+                  <th className={th}>Entradas</th>
+                  <th className={th}>Consumo</th>
+                  <th className={th}>Saldo final</th>
+                  <th className={th}><span className="inline-flex items-center gap-1">Giro <Dica rotulo="O giro" texto={AJUDA_GIRO} /></span></th>
+                  <th className={th}><span className="inline-flex items-center gap-1">Cobertura <Dica rotulo="A cobertura" texto={AJUDA_COBERTURA} /></span></th>
+                  <th className={th}>Custo médio</th>
+                  <th className={th}>Valor consumido</th>
+                  <th className={th}>% acumulado</th>
+                  <th className={th}>Valor em estoque</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-surface-border">
+                {linhas.map((l) => (
+                  <tr key={l.produtoId} className="hover:bg-surface-alt/40" data-produto-giro={l.produtoId}>
+                    <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal">
+                      <Link href={`/estoque/${l.produtoId}`} className="block font-medium text-ink hover:underline truncate max-w-[9rem] sm:max-w-[18rem] max-sm:text-xs">
+                        {l.codigo != null ? `${l.codigo} · ` : ""}{l.nome}
+                      </Link>
+                      <span className="block text-xs text-ink-muted truncate max-w-[9rem] sm:max-w-[18rem]">{[l.unidade, l.categoria].filter(Boolean).join(" · ")}</span>
+                    </th>
+                    <td className="px-3 py-2 text-center border-l border-surface-border">
+                      <span className={cn("inline-block min-w-[2rem] px-1.5 py-0.5 rounded text-xs font-semibold", l.classe === "sem" ? "text-ink-muted bg-surface-alt" : "text-ink bg-surface-alt border border-surface-border")} data-classe={l.classe}>
+                        {l.classe === "sem" ? "Sem saída" : l.classe}
+                      </span>
+                    </td>
+                    <td className={cn(celula, "text-ink-muted")}>{qtd(l.saldoInicial)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{qtd(l.entradas)}</td>
+                    <td className={cn(celula, "text-ink font-medium")}>{qtd(l.consumo)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{qtd(l.saldoFinal)}</td>
+                    <td className={cn(celula, "text-ink")}>{vezes(l.giro)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{l.cobertura == null ? "–" : `${l.cobertura.toLocaleString("pt-BR")} d`}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{l.custoMedio == null ? "–" : valorSemMoeda(l.custoMedio)}</td>
+                    <td className={cn(celula, "text-ink font-medium")}>{valor(l.valorConsumo)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{l.classe === "sem" ? "–" : pct(l.acumulado)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(l.valorEstoque)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

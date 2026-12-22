@@ -93,7 +93,8 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
     setCartaoFinal(texto(item?.cartaoFinal)); setCartaoBandeira(texto(item?.cartaoBandeira)); setContaPagamentoId(texto(item?.contaPagamentoId));
     setDiaFechamento(texto(item?.diaFechamento)); setDiaVencimento(texto(item?.diaVencimento));
     setSaldoInicial(item?.saldoInicial == null ? null : Number(item.saldoInicial));
-    setSaldoInicialEm(typeof item?.saldoInicialEm === "string" ? item.saldoInicialEm.slice(0, 10) : "");
+    // Conta nova: começa hoje (o caso de quem está começando); quem vai lançar o passado troca a data
+    setSaldoInicialEm(typeof item?.saldoInicialEm === "string" ? item.saldoInicialEm.slice(0, 10) : item ? "" : hoje);
     setBoleto((item?.boleto as Boleto) ?? null);
     // Conta nova: começa no passo 1. Conta existente: feitos os passos que já estão completos, aberto o dos dados
     // (ou o saldo, pelo atalho); se falta algo nos dados (conta antiga), abre nele
@@ -101,7 +102,7 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
     const dadosOk = Object.keys(errosDosDados({ ...item, agencia: limparAgencia(texto(item.agencia)), tipo: t, modalidade: texto(item.modalidade) || "PJ" })).length === 0;
     setFeitos(new Set<Passo>(dadosOk ? [1, 2, 3] : [1]));
     setAberto1(!dadosOk ? 2 : foco === "saldo" ? 3 : 2);
-  }, [aberto, item, foco]);
+  }, [aberto, item, foco, hoje]);
 
   // Cada banco com o selo dele (components/financeiro/logo-banco), como na lista de contas
   const opcoesBanco = useMemo(() => BANCOS.map((b) => ({
@@ -307,7 +308,7 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
           <div className="border border-surface-border rounded-card px-4" data-emite-boleto>
             <ToggleSwitch
               checked={!!boleto} onChange={mudarBoleto} label="Emite boleto"
-              description={codigoBanco !== CODIGO_INTER ? "Por ora só Banco Inter (077)." : !podeConfigurarBanco ? "Só quem configura o banco liga ou desliga." : "O boleto do banco cai nesta conta."}
+              description={codigoBanco === "341" ? "O boleto sai pelo Itaú quando esta é a conta de recebimento em Integrações bancárias › Itaú." : codigoBanco !== CODIGO_INTER ? "Por ora só Banco Inter (077) e Itaú (341)." : !podeConfigurarBanco ? "Só quem configura o banco liga ou desliga." : "O boleto do banco cai nesta conta."}
               disabled={ligando || !podeConfigurarBanco || (codigoBanco !== CODIGO_INTER && !boleto) || item.ativo === false}
             />
             {boleto && (

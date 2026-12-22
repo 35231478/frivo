@@ -310,7 +310,7 @@ describe("seleção de linhas + painel de totais (Total dos N selecionados)", ()
     expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 98.000,00", "1 conta"]);
     expect([valor("VENCE_HOJE"), qtd("VENCE_HOJE")]).toEqual(["R$ 500,00", "1 conta"]);
     expect([valor("A_VENCER"), qtd("A_VENCER")]).toEqual(["R$ 300,00", "1 conta"]);
-    expect([valor("PAGO"), qtd("PAGO")]).toEqual(["R$ 0,00", "0 contas"]);
+    expect([valor("PAGO"), qtd("PAGO")]).toEqual(["R$ 765,40", "1 conta"]); // o que já foi pago da conta em parte
     // Realce: a linha da planilha e o cartão do celular das marcadas, e só delas
     expect($$("[data-tabela-pagar] tr[data-selecionada]").map((tr) => tr.getAttribute("data-linha-conta"))).toEqual(["cp2", "cp3", "cp5"]);
     expect($$("[data-cartoes-pagar] li[data-selecionada]").map((li) => li.getAttribute("data-cartao-conta"))).toEqual(["cp2", "cp3", "cp5"]);
@@ -331,7 +331,7 @@ describe("seleção de linhas + painel de totais (Total dos N selecionados)", ()
     await clicar(pagina);
     expect(txt($("[data-painel-titulo]"))).toBe("Total das 6 contas selecionadas");
     expect(txt($("[data-painel-total]"))).toBe("R$ 100.845,40"); // 1.200 + 98.765,40 + 500 + 80 + 300
-    expect([valor("PAGO"), qtd("PAGO")]).toEqual(["R$ 80,00", "1 conta"]);
+    expect([valor("PAGO"), qtd("PAGO")]).toEqual(["R$ 845,40", "2 contas"]);
     await clicar(pagina);
     expect(painel().getAttribute("data-modo")).toBe("periodo");
     expect($$("[data-selecionada]")).toHaveLength(0);

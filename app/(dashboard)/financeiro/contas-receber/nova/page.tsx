@@ -4,6 +4,7 @@ import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
+import { TelaCheia } from "@/components/ui/tela-cheia";
 import { NovaReceita } from "@/components/financeiro/lancamento/nova-receita";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
@@ -37,11 +38,12 @@ export default async function NovaCobrancaPage({ searchParams }: { searchParams:
   const regra = lerRegra(cfg?.regraRetencao);
 
   return (
-    <div>
-      {/* O Ler documento (Preencher com a ajuda da IA) fica no cabeçalho, ao lado do título: o NovaReceita monta os dois */}
+    // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o X, o Voltar e o Esc voltam para a lista.
+    // O Ler documento (Preencher com a ajuda da IA) vai para a barra do título: o NovaReceita monta o botão
+    <TelaCheia titulo="Nova receita" dica={AJUDA} lista="/financeiro/contas-receber">
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaReceita cabecalho={{ titulo: "Nova receita", dica: AJUDA, voltar: "/financeiro/contas-receber" }}
         contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} copia={copia ?? undefined} abrirLeitura={ler === "1"} importacaoId={importacao ?? null}
         retencao={{ aliquotaIss: cfg?.issAliquota == null ? null : Number(cfg.issAliquota), regra: regra.ativa ? regra : null }} /></ProtegerSaida>
-    </div>
+    </TelaCheia>
   );
 }

@@ -5,6 +5,7 @@ import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { z } from "zod";
 import { ErroTecnicos, INCLUDE_TECNICOS_ATIVIDADE, MSG_SEM_EXECUTOR, especialidadesConformeEmpresa, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
+import { concluidaTravada, MSG_CONCLUIDA_PEDE_REABRIR } from "@/lib/os/reabrir";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { conferirVinculos } from "@/lib/os/continuidade-server";
@@ -43,8 +44,11 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const empresaId = session.user!.empresaId;
 
-  const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true, clienteId: true } });
+  const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true, clienteId: true, status: true, statusManual: true } });
   if (!os) return NextResponse.json({ erro: "Ordem de serviço não encontrada" }, { status: 404 });
+  // Atividade nova tira a OS de Concluída: pede "Reabrir OS" (na OS ajustada à mão a situação não anda sozinha)
+  if (!os.statusManual && concluidaTravada(os.status, session.user!.permissoes, session.user!.role))
+    return NextResponse.json({ erro: MSG_CONCLUIDA_PEDE_REABRIR }, { status: 403 });
 
   const body = await req.json();
   const parsed = atividadeSchema.safeParse(body);

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { pode } from "@/lib/permissoes";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { MAX_LOTE } from "@/lib/financeiro/acoes-lote";
 import { cobrancasDoLote } from "@/lib/financeiro/lote-cobranca-server";
@@ -12,13 +13,15 @@ const schema = z.object({
 
 /**
  * "Download de cobrança" das ações em lote (Contas a Receber, PR 7): devolve UM PDF com os boletos das marcadas. A mesma
- * permissão do "Download do boleto" da linha (Financeiro › Visualizar); só contas da empresa de quem pede. O que ficou de
+ * permissão da tela e das outras ações em lote (Financeiro › Visualizar e Contas a receber); só contas da empresa de quem pede. O que ficou de
  * fora (sem boleto, de outra empresa, recusado pelo banco) vai no cabeçalho `X-Lote-Resultado` (JSON), para o resumo da
  * janela. Nenhuma conta tem boleto para baixar: 409 com o resumo em JSON.
  */
 export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "visualizar");
   if (guard.erro) return guard.resposta;
+  const u = guard.session.user!;
+  if (!pode(u.permissoes, "financeiro", "contasReceber", u.role)) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
   const empresaId = guard.session.user!.empresaId;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Requisição inválida" }, { status: 400 });

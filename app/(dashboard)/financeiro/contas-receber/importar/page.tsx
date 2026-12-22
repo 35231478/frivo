@@ -36,7 +36,7 @@ export default async function ImportarReceitasPage({ searchParams }: { searchPar
   }
   const voltar = voltarDaImportacao(de);
   return (
-    <div className="max-w-4xl mx-auto">
+    <div >
       <PageHeader title="Importar receitas" dica={AJUDA} backHref={voltar.href} />
       <AssistenteImportacao entidade="receitas" depois={
         <Link href={voltar.href} className="btn-secondary inline-flex items-center text-sm" data-acao={voltar.acao}>{voltar.rotulo}</Link>

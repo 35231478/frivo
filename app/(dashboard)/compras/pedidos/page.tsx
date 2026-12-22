@@ -14,6 +14,8 @@ import { TopoListaPedidos } from "@/components/compras/topo-lista-pedidos";
 import { Dica } from "@/components/ui/dica";
 import { PLANILHA } from "@/lib/planilha";
 import { semDecimal } from "@/lib/decimal";
+import { AbasDaTela } from "@/components/layout/abas-da-tela";
+import { ABAS_COMPRAS } from "@/lib/compras/abas";
 
 export const metadata: Metadata = { title: "Pedidos de compra" };
 
@@ -67,6 +69,7 @@ export default async function PedidosCompraPage({ searchParams }: { searchParams
   return (
     <ListaUrl chave="pedidos-compra" paramBusca="q" qAtual={busca}>
       <div className="space-y-3">
+        <AbasDaTela abas={ABAS_COMPRAS} />
         <TopoListaPedidos total={total} podeCriar={podeCriar} compradores={compradores} ajuda={<Dica texto={AJUDA} rotulo="Pedidos de compra" lado="direita" />} />
 
         <div className="card overflow-hidden">
@@ -87,7 +90,7 @@ export default async function PedidosCompraPage({ searchParams }: { searchParams
                     {linhas.map((p) => (
                       <li key={p.id} className="px-4 py-3 space-y-1" data-cartao={p.id}>
                         <div className="flex items-start justify-between gap-2">
-                          <Link href={`/compras/pedidos/${p.id}`} className={cn(PLANILHA.codigo, "font-semibold text-primary-600 hover:underline")}>{p.numero}</Link>
+                          <Link prefetch={false} href={`/compras/pedidos/${p.id}`} className={cn(PLANILHA.codigo, "font-semibold text-primary-600 hover:underline")}>{p.numero}</Link>
                           <StatusPedidoBadge status={p.status} desde={p.statusEm.toISOString()} />
                         </div>
                         <p className="text-sm text-ink line-clamp-2">{p.itensTxt}</p>
@@ -114,7 +117,7 @@ export default async function PedidosCompraPage({ searchParams }: { searchParams
                   atributos: { "data-linha": p.id }, href: `/compras/pedidos/${p.id}`,
                   titulos: { itens: p.itensTxt, fornecedor: p.fornecedor?.nome ?? "" },
                   celulas: {
-                    numero: <Link href={`/compras/pedidos/${p.id}`} className={cn(PLANILHA.codigo, "font-semibold text-primary-600 hover:underline")}>{p.numero}</Link>,
+                    numero: <Link prefetch={false} href={`/compras/pedidos/${p.id}`} className={cn(PLANILHA.codigo, "font-semibold text-primary-600 hover:underline")}>{p.numero}</Link>,
                     itens: <span className="text-ink-muted">{p.itensTxt}</span>,
                     origem: <OrigemPedido pedido={p} />,
                     fornecedor: <span className="text-ink-muted">{p.fornecedor?.nome ?? "—"}</span>,

@@ -32,7 +32,7 @@ export default async function ImportarDespesasPage({ searchParams }: { searchPar
     );
   }
   return (
-    <div className="max-w-4xl mx-auto">
+    <div >
       <PageHeader title="Importar despesas" dica={AJUDA_IMPORTAR_DESPESAS} backHref="/financeiro/contas-pagar" />
       <AssistenteImportacao entidade="despesas" depois={
         <Link href="/financeiro/contas-pagar" className="btn-secondary inline-flex items-center text-sm" data-acao="ver-contas-pagar">Ver contas a pagar</Link>

@@ -1,5 +1,6 @@
 "use client";
 
+import { saudacao } from "@/lib/mensagens/saudacao";
 import { AvisoConciliado, lerBloqueioConciliado, MSG_LINHA_VOLTOU, type BloqueioConciliado } from "@/components/financeiro/aviso-conciliado";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { useEffect, useRef, useState } from "react";
@@ -64,6 +65,8 @@ import type { EncargosPorMeio } from "@/lib/financeiro/cobranca-encargos";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
 import { AbasObservacoesAnexo, AnexosDaConta } from "@/components/financeiro/lancamento/bloco-anexos";
+import { EmitirNfe } from "@/components/fiscal/emitir-nfe";
+import { rotuloBancoDoBoleto } from "@/lib/bancos/registro";
 import {
   motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioInicial, rateioNoTotal, temRateio, type BaseRateio, type LinhaRateio,
   type LinhaRateioView,
@@ -99,6 +102,8 @@ export interface ContaAcoes {
   boletoEmitidoEm: string | null;
   boletoVencimento: string | null;
   boletoLinhaDigitavel: string | null;
+  /** O banco que emitiu o boleto (vazio = Inter, os de antes) */
+  boletoBanco?: string | null;
   boletoCodigoBarras: string | null;
   boletoPixCopiaECola?: string | null;
   /** Baixa parcial (quanto já entrou) e parcela (de qual lançamento, n/N) */
@@ -314,7 +319,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
 
       {/* Boleto: integração não configurada */}
       <Modal aberto={modal === "boletoConfig"} onFechar={fechar} titulo="Emitir boleto" tamanho="sm">
-        <p className="text-sm text-ink-muted">Integração com o Banco Inter inativa. Configure credenciais e certificado para emitir boletos.</p>
+        <p className="text-sm text-ink-muted">Nenhum banco de boleto ligado. Ligue o Banco Inter ou o Itaú em Configurações › Integrações bancárias.</p>
         <div className="flex justify-end gap-2 mt-4">
           <Button variant="secondary" onClick={fechar}>Fechar</Button>
           <Link href={hrefSecaoConfig("banco-inter")} className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold"><Settings className="w-4 h-4" /> Configurar</Link>
@@ -398,7 +403,10 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
   const { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada, onPainel });
   const { ehParcela, quitada, boletoEmitido, naoReceber, naoCancelar, naoExcluir, naoRecibo, naoParcelar, naoPerda, temEstorno, naoEstornar, naoRenegociar, podeDesfazer, podePerdas } = regras;
   // O perfil somente leitura (Contador): só o que consulta (o PDF do boleto já emitido, os detalhes e o recibo)
-  const { somenteLeitura } = usePermissoes();
+  const { somenteLeitura, pode } = usePermissoes();
+  // NF-e de produto (PR3): só a receita original (a parcela sai pelo lançamento) e não cancelada
+  const [nfeAberta, setNfeAberta] = useState(false);
+  const podeNfe = pode("financeiro", "emitirNfe") && !ehParcela && conta.status !== "CANCELADO";
 
   return (
     <>
@@ -447,11 +455,13 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
               )}
               {boletoEmitido && <ItemMenu icone={RefreshCw} onClick={() => { f(); conferirNoBanco(); }} id="boleto-conferir">Conferir boleto no banco</ItemMenu>}
               <ItemMenu icone={Receipt} href={hrefRecibo(conta.id)} novaAba desabilitado={!!naoRecibo} motivo={naoRecibo} id="recibo">Emitir recibo (PDF)</ItemMenu>
+              {podeNfe && <ItemMenu icone={FileText} onClick={() => { f(); setNfeAberta(true); }} id="emitir-nfe">Emitir NF-e de produto</ItemMenu>}
             </>
           )}
         </MenuAcoes>
       </div>
       {modais}
+      {podeNfe && <EmitirNfe origem={{ tipo: "RECEITA", id: conta.id }} aberto={nfeAberta} onFechar={() => setNfeAberta(false)} />}
     </>
   );
 }
@@ -774,7 +784,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="text-sm min-w-0">
                   <p className="font-medium text-ink">Conta em perda{conta.valorPerda ? ` · ${formatarMoeda(conta.valorPerda)}` : ""}</p>
-                  <p className="text-xs text-ink-muted">Saiu do a receber. Se o cliente pagar, desmarque para voltar ao em aberto.</p>
+                  <p className="text-xs text-ink-muted">Saiu do a receber. Se o cliente pagar, registre em Desmarcar perda.</p>
                 </div>
                 <Button type="button" variant="secondary" onClick={onReverterPerda} disabled={!podePerdas} title={podePerdas ? undefined : SEM_PERMISSAO_PERDAS} data-reverter-perda-edicao>
                   <RotateCcw className="w-4 h-4" /> Desmarcar perda
@@ -977,18 +987,18 @@ function ReverterPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onP
       <Erro texto={erro} />
       <p className="text-sm text-ink-muted"><strong className="text-ink">{conta.clienteNome}</strong> · perda de <strong className="text-ink">{formatarMoeda(perdido)}</strong></p>
       <div className="grid gap-2 sm:grid-cols-2">
-        {opcao("RECUPERAR", "O cliente pagou", "Volta e já registra o recebimento.")}
+        {opcao("RECUPERAR", "O cliente pagou", "Registra o recebimento; o que faltar continua como perda.")}
         {opcao("REABRIR", "Voltar a cobrar", "Volta para o a receber, sem recebimento.")}
       </div>
       {modo === "RECUPERAR" && (
         <>
           <FormGrid>
-            <FormField label="Valor recebido" required dica="Menos que o perdido = o restante volta a ficar em aberto.">
+            <FormField label="Valor recebido" required dica="Menos que o perdido: o restante continua como perda.">
               <InputDinheiro valor={valor} onChange={setValor} aria-label="Valor recebido" data-valor-recuperado />
             </FormField>
             <FormField label="Data do recebimento" required><InputData value={data} onChange={setData} aria-label="Data do recebimento" /></FormField>
           </FormGrid>
-          {parcial && !invalido && <p className="text-sm text-atencao-texto" data-aviso-parcial>Continuam em aberto <strong>{formatarMoeda(Math.round((perdido - v) * 100) / 100)}</strong>.</p>}
+          {parcial && !invalido && <p className="text-sm text-atencao-texto" data-aviso-parcial>Continuam como perda <strong>{formatarMoeda(Math.round((perdido - v) * 100) / 100)}</strong>.</p>}
           {invalido && valor != null && <p role="alert" className="text-sm text-atrasado-texto" data-invalido-recuperacao>{invalido}</p>}
           <FormGrid>
             <FormField label="Forma de pagamento">
@@ -1216,14 +1226,16 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
  * receber (saldoDaConta, o mesmo valorNominal da emissão em lib/financeiro/boleto-server), não o
  * valor cheio. Com boleto emitido a baixa parcial é recusada, então o saldo não muda depois da emissão.
  */
-export function mensagemDoBoleto(conta: Pick<ContaAcoes, "clienteNome" | "valor" | "valorRecebido" | "status" | "boletoVencimento">, linha: string, pix?: string | null, link?: string | null) {
+export function mensagemDoBoleto(conta: Pick<ContaAcoes, "clienteNome" | "valor" | "valorRecebido" | "status" | "boletoVencimento" | "remetente">, linha: string, pix?: string | null, link?: string | null) {
   // Conta já quitada por fora com o boleto ainda emitido: sem saldo, vale o valor da conta (nunca "R$ 0,00")
   const saldo = saldoDaConta(conta);
   // Corpo da mensagem que vai ao cliente (não é texto da tela), no mesmo formato da cobrança acima
-  const corpo = `Prezado(a) ${conta.clienteNome}, segue o boleto no valor de ${formatarMoeda(saldo > 0 ? saldo : Number(conta.valor))} com vencimento em ${formatarData(conta.boletoVencimento)}.\nLinha digitável: ${linha}`;
+  const corpo = `${saudacao()} Segue o boleto no valor de ${formatarMoeda(saldo > 0 ? saldo : Number(conta.valor))} com vencimento em ${formatarData(conta.boletoVencimento)}.\nLinha digitável: ${linha}`;
   const comPix = pix ? `${corpo}\nOu pague por Pix (copia e cola): ${pix}` : corpo;
   // A página do boleto (Pix com QR, linha digitável e o PDF), que abre no celular
-  return link ? `${comPix}\nBoleto e Pix: ${link}` : comPix;
+  const comLink = link ? `${comPix}\nBoleto e Pix: ${link}` : comPix;
+  // Quem cobra: sem o nome, o cliente recebia um boleto sem saber de quem
+  return conta.remetente?.empresa ? `${comLink}\n\n${conta.remetente.empresa}` : comLink;
 }
 
 function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; boleto: CodigosBoleto; onAlterado: () => void }) {
@@ -1259,7 +1271,7 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
   }
 
   async function cancelar() {
-    if (!(await confirmar({ mensagem: "Cancelar este boleto no Banco Inter?", perigo: true, confirmarTexto: "Cancelar boleto", cancelarTexto: "Voltar" }))) return;
+    if (!(await confirmar({ mensagem: `Cancelar este boleto no ${rotuloBancoDoBoleto(conta.boletoBanco)}?`, perigo: true, confirmarTexto: "Cancelar boleto", cancelarTexto: "Voltar" }))) return;
     setCancelando(true);
     try {
       const res = await fetch(`/api/contas-receber/${conta.id}/boleto`, { method: "DELETE" });

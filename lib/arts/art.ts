@@ -7,6 +7,7 @@
  *    da ART). É sobre cada um desses "alvos" que saem a pendência, o e-mail ao RT e o link de renovação.
  *  - O texto da renovação (e-mail e WhatsApp) sai de UMA lista de linhas (`linhasRenovacao`).
  */
+import { numeroArt } from "@/lib/arts/rotulo";
 import { z } from "zod";
 import { diasAteDiaCivil } from "@/lib/fuso";
 import { neutro, status } from "@/lib/ui/tokens";
@@ -15,9 +16,10 @@ export const TIPOS_ART = ["INDIVIDUAL", "MULTIPLA"] as const;
 export type TipoArt = (typeof TIPOS_ART)[number];
 export const ROTULO_TIPO_ART: Record<TipoArt, string> = { INDIVIDUAL: "Individual", MULTIPLA: "Múltipla" };
 
-/** O arquivo da ART: PDF, JPG ou PNG, até 10 MB (o PDF da ART costuma ser pequeno; folga para o escaneado) */
+/** O arquivo da ART: PDF, JPG ou PNG, até 4 MB: o corpo de um envio na hospedagem para em ~4,5 MB, e o maior nem chegava à rota */
 export const TIPOS_ARQUIVO_ART = ["application/pdf", "image/jpeg", "image/png"] as const;
-export const TAMANHO_MAX_ARQUIVO_ART = 10 * 1024 * 1024;
+export const TAMANHO_MAX_ARQUIVO_ART = 4 * 1024 * 1024;
+export const MSG_ARQUIVO_ART_GRANDE = "Arquivo muito grande. Tamanho máximo: 4 MB.";
 export const MSG_TIPO_ARQUIVO_ART = "A ART deve ser PDF, JPG ou PNG.";
 
 export const DIAS_AVISO_PADRAO = 30;
@@ -219,7 +221,7 @@ export function htmlRenovacao(d: DadosRenovacao): string {
 
 /** A mensagem pronta do WhatsApp (o mesmo conteúdo, em texto) */
 export function textoWhatsappRenovacao(d: DadosRenovacao): string {
-  const cab = `Olá${d.rtNome ? `, ${d.rtNome}` : ""}! A ART ${d.artNumero}${d.origem === "ITEM_MULTIPLA" ? " (item de ART múltipla)" : ""} ${textoDias(d.dias)}${d.artTermino ? ` (término ${d.artTermino})` : ""}. Precisamos da renovação.`;
+  const cab = `Olá${d.rtNome ? `, ${d.rtNome}` : ""}! A ART ${numeroArt(d.artNumero)}${d.origem === "ITEM_MULTIPLA" ? " (item de ART múltipla)" : ""} ${textoDias(d.dias)}${d.artTermino ? ` (término ${d.artTermino})` : ""}. Precisamos da renovação.`;
   const contrato = d.aguardandoContrato ? "\n\n*Aguardando renovação do contrato*: a vigência ainda não está confirmada." : "";
   const corpo = linhasRenovacao(d).map((x) => `*${x.rotulo}:* ${x.valor}`).join("\n");
   return `${cab}${contrato}\n\n${corpo}\n\nEnvie a ART nova (PDF, número, início e término) por este link, válido até ${d.validadeLink}:\n${d.link}\n\n${d.empresaNome}`;

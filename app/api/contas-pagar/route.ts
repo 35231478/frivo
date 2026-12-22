@@ -2,6 +2,8 @@ import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
+import { podeVerDadosPagamento, semDestinoDePagamento } from "@/lib/reembolso/pagamento";
+import { modulosDesligados } from "@/lib/modulos/servidor";
 import { contaPagarSchema } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
@@ -18,6 +20,7 @@ import { ErroRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro
 import { conferirRateioDespesa, gravarRateioPagar, rateioDasParcelas } from "@/lib/financeiro/rateio-pagar-server";
 import { motivoRepeticao, regraDaEntrada, repeticaoSchema } from "@/lib/financeiro/recorrencia-receber-server";
 import { criarRepeticaoPagar } from "@/lib/financeiro/conta-pagar-recorrencia-server";
+import { condicoesDaFolha, recusaVirarFolha, semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
  * O corpo + o rateio (P3): a conta dividida entre categorias (e cada linha entre centros). Com ele, a categoria e o
@@ -45,8 +48,9 @@ export async function GET() {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user.empresaId;
 
+  const { semFolha } = await condicoesDaFolha(empresaId);
   const contas = await prisma.contaPagar.findMany({
-    where: { empresaId },
+    where: { empresaId, ...(semFolhaPara(guard.session.user) && { AND: [semFolha] }) },
     include: {
       pedidoCompra: { select: { numero: true } },
       categoriaFinanceira: { select: { id: true, nome: true, cor: true, ativo: true } },
@@ -56,7 +60,8 @@ export async function GET() {
     orderBy: [{ dataVencimento: "asc" }, { criadoEm: "desc" }],
     take: 300,
   });
-  return NextResponse.json(contas);
+  const podeVer = podeVerDadosPagamento(guard.session.user.permissoes, guard.session.user.role, await modulosDesligados(empresaId));
+  return NextResponse.json(contas.map((c) => semDestinoDePagamento(c, podeVer)));
 }
 
 export async function POST(req: NextRequest) {
@@ -67,6 +72,8 @@ export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const d = parsed.data;
+  const folha = await recusaVirarFolha(guard.session.user, d);
+  if (folha) return folha;
 
   // Fornecedor opcional, como no Conta Azul (pergunta 4): tarifa de banco, imposto. Ou o colaborador, nunca os dois
   if (d.fornecedorId && d.tecnicoId) return erroNoCampo("fornecedorId", "Escolha o fornecedor ou o colaborador, não os dois.");

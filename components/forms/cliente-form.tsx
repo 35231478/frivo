@@ -31,6 +31,7 @@ import { UnidadesManager } from "@/components/forms/unidades-manager";
 import { DadosDoClienteField } from "@/components/clientes/dados-cliente-field";
 import { HistoricoCadastroCliente } from "@/components/clientes/historico-cadastro";
 import { abrirFichaCriada, usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
+import { RodapeTelaCheia, SairDaTela, useTelaCheia } from "@/components/ui/tela-cheia";
 import { UnidadesLocal, type UnidadeLocal } from "@/components/forms/unidades-local";
 import { mesclarContato, type ContatoConsulta } from "@/lib/cadastros/autofill-cnpj";
 import { AnexosManager } from "@/components/forms/anexos-manager";
@@ -129,6 +130,7 @@ function Painel({ ativo, id, children }: { ativo: boolean; id: string; children:
 export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, perdas12m, consulta: consultaPedida, abaInicial, satisfacaoAceite, conversasWhatsapp = [] }: ClienteFormProps) {
   const router = useRouter();
   const painel = usePainelSobreLista();
+  const telaCheia = useTelaCheia();
   const isEditing = !!initialData;
   // Consulta só existe para um cliente que já existe (o "novo" é sempre formulário)
   const consulta = !!consultaPedida && isEditing;
@@ -436,8 +438,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
   const acoesEdicao = consulta || !podeSalvar ? null : (
     <>
-      {/* Um link (não router.push): o aviso de sair sem salvar pergunta antes, como no voltar */}
-      <Link href={voltar.href} className="btn-secondary min-h-[44px]" data-cancelar-cliente>Cancelar</Link>
+      {/* Um link (não router.push): o aviso de sair sem salvar pergunta antes, como no voltar. Na tela cheia (Novo
+          cliente), o Cancelar dela: volta para onde a pessoa estava, com o mesmo aviso */}
+      {telaCheia ? <SairDaTela aoSairFora={() => router.push(voltar.href)} className="min-h-[44px]" />
+        : <Link href={voltar.href} className="btn-secondary min-h-[44px]" data-cancelar-cliente>Cancelar</Link>}
       <Button type="button" variant="outline" className="min-h-[44px]" loading={isSubmitting} onClick={salvarEContinuar} data-salvar-continuar>
         <span className="hidden sm:inline">Salvar e continuar</span><span className="sm:hidden">Continuar</span>
       </Button>
@@ -464,17 +468,22 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
   return (
     <ErrosDoFormulario valor={erros}>
-    <form ref={erros.ref} onSubmit={salvar} className="min-h-full -m-6 bg-surface-page p-4 sm:p-6" noValidate>
+    <form ref={erros.ref} onSubmit={salvar} className={telaCheia ? undefined : "min-h-full -m-6 bg-surface-page p-4 sm:p-6"} noValidate>
       {isEditing && <NomeNaTrilha id={initialData!.id} nome={initialData!.nomeFantasia || initialData!.nome} />}
-      <div className="max-w-[1600px] mx-auto space-y-5">
-        <CabecalhoCliente
-          titulo={nomeExibido}
-          subtitulo={isEditing ? subtituloDoCliente(initialData!) : []}
-          voltarHref={voltar.href} voltarRotulo={voltar.rotulo}
-          sinais={consulta ? sinais : sinais.filter((x) => x.id === "inativo")}
-          itensNovo={itensNovo} editarHref={editarHref} inativar={inativar} acoes={acoesEdicao}
-          atualizadoEm={consulta ? initialData!.atualizadoEm : null} exportar={consulta}
-        />
+      <div className="space-y-5">
+        {/* Na tela cheia (Novo cliente), o título fica na barra dela e os botões no rodapé fixo */}
+        {telaCheia ? (
+          <RodapeTelaCheia><div className="flex items-center justify-end gap-2" data-rodape-cliente="tela-cheia">{acoesEdicao}</div></RodapeTelaCheia>
+        ) : (
+          <CabecalhoCliente
+            titulo={nomeExibido}
+            subtitulo={isEditing ? subtituloDoCliente(initialData!) : []}
+            voltarHref={voltar.href} voltarRotulo={voltar.rotulo}
+            sinais={consulta ? sinais : sinais.filter((x) => x.id === "inativo")}
+            itensNovo={itensNovo} editarHref={editarHref} inativar={inativar} acoes={acoesEdicao}
+            atualizadoEm={consulta ? initialData!.atualizadoEm : null} exportar={consulta}
+          />
+        )}
 
         {!podeSalvar && !consulta && (
           <div className="bg-atencao-claro border border-atencao/20 text-atencao-texto text-sm rounded-lg px-4 py-3 flex items-center gap-2">

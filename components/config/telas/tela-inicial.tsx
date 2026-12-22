@@ -18,7 +18,7 @@ export async function TelaTelaInicial() {
     .filter((o) => o.modulo && !empresaTemModulo(desligados, o.modulo) && o.id !== inicial.escritorio && o.id !== inicial.campo)
     .map((o) => o.id);
   return (
-    <div className="max-w-2xl mx-auto">
+    <div>
       <PageHeader
         title="Tela inicial"
         description="O que abre primeiro quando alguém entra no Frivo"
