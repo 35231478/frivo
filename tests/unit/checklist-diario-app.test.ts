@@ -118,6 +118,8 @@ describe("o porteiro no app", () => {
     expect(document.querySelectorAll("[data-nav]")).toHaveLength(0);
     await clicar($("[data-porteiro-enviar]"));
     expect($("[data-erro-porteiro]")!.textContent).toContain("Preencha: Calibragem");
+    // Varredura do app (22/12): o aviso do envio fica junto do botão (no topo, o técnico lá embaixo não via nada)
+    expect($("[data-porteiro-enviar]")!.previousElementSibling?.hasAttribute("data-erro-porteiro")).toBe(true);
     expect(enviados).toHaveLength(0);
     await responderTudo("Baixo");
     await clicar($("[data-porteiro-enviar]"));

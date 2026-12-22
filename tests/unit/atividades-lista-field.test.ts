@@ -50,7 +50,8 @@ describe("whereAtividades", () => {
   it("número, cliente, colaborador, situação e arquivadas", () => {
     const w = whereAtividades("emp", { numero: "12", clienteId: "c1", tecnicoId: "t1", situacao: "EM_ANDAMENTO", arquivadas: "1" }, AGORA);
     expect(w).toEqual({
-      ordemServico: { empresaId: "emp", numero: { contains: "12", mode: "insensitive" }, clienteId: "c1" },
+      // VO-37: o número do chamado também (é o que a coluna mostra quando a OS veio de um chamado)
+      ordemServico: { empresaId: "emp", AND: [{ OR: [{ numero: { contains: "12", mode: "insensitive" } }, { chamadoNumero: { contains: "12", mode: "insensitive" } }] }], clienteId: "c1" },
       tecnicoId: "t1", status: "EM_ANDAMENTO",
     });
     // situação que não existe não filtra
@@ -168,5 +169,14 @@ describe("a tela e as rotas", () => {
     // o "Ver só os próprios" de OS vale na lista, na planilha e no Otimizador
     expect(ler("lib/atividades/lista-server.ts").match(/filtroOrdens\(quem\)/g)).toHaveLength(2);
     expect(ler("app/api/atividades/otimizador/route.ts")).toContain("filtroOrdens(session.user)");
+  });
+});
+
+describe("VO-37: buscar pelo número não derruba o escopo \"Ver só os próprios\"", () => {
+  it("o OR do escopo fica e a busca entra num AND", () => {
+    const escopo = { OR: [{ vendedorId: "u1" }, { criadoPorId: "u1" }] };
+    const w = whereAtividades("emp", { numero: "CH-5" }, AGORA, escopo) as any;
+    expect(w.ordemServico.OR).toEqual(escopo.OR);
+    expect(w.ordemServico.AND).toEqual([{ OR: [{ numero: { contains: "CH-5", mode: "insensitive" } }, { chamadoNumero: { contains: "CH-5", mode: "insensitive" } }] }]);
   });
 });

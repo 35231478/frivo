@@ -44,6 +44,8 @@ describe("(a) a grade de fotos alinhada pelo topo", () => {
     expect(tamanhoNaGrade(150, { width: 500, height: 2000 })).toEqual({ w: 150, h: 200 });
     expect(alturaLinha(150, [{ img: { width: 1600, height: 1200 }, legenda: null }, { img: { width: 1200, height: 1600 }, legenda: null }])).toBe(208);
     expect(alturaLinha(150, [{ img: { width: 1600, height: 1200 }, legenda: "Dreno" }])).toBe(112.5 + 14 + 8);
+    // a legenda comprida quebra na largura da foto (antes terminava em "..."): a linha cresce com ela
+    expect(alturaLinha(150, [{ img: { width: 1600, height: 1200 }, legenda: "Serpentina após a higienização", linhas: 3 }])).toBe(112.5 + 34 + 8);
   });
 
   it("no PDF: a deitada ao lado da em pé começa no mesmo topo, sem vão em cima", async () => {

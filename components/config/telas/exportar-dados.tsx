@@ -17,7 +17,7 @@ export async function TelaExportarDados() {
   if (admin) await limparVencidas(u.empresaId);
   const historico = admin ? await listarExportacoes(u.empresaId) : [];
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Exportar dados"
         description="Cópia de todos os dados da empresa"

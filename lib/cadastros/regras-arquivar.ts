@@ -42,16 +42,29 @@ export const exclusaoDaMedicao = (m: {
 
 /* ───────── Conta a pagar: cancelar e editar ───────── */
 
-export interface ContaPagarSituacao { status: string }
+export interface ContaPagarSituacao { status: string; valorPago?: unknown }
+/** A mesma regra como condição do banco, para gravar o cancelamento só se nada mudou desde a leitura */
+export const CANCELAVEL = { status: { notIn: ["PAGO_TOTAL", "PAGO_PARCIAL", "CANCELADO"] as ("PAGO_TOTAL" | "PAGO_PARCIAL" | "CANCELADO")[] }, valorPago: 0 };
+export const MSG_CANCELAR_COM_PAGAMENTO = "Já tem pagamento lançado: estorne o pagamento antes de cancelar.";
+
+/**
+ * A conta que nasceu de despesa de campo aprovada (reembolso do colaborador ou paga pela empresa) segue a despesa: cancelada
+ * ou com outro valor aqui, a despesa ficaria "Aprovada" para o colaborador, sem conta para pagar ou com valor diferente.
+ */
+export const MSG_CANCELAR_DESPESA_CAMPO = "A conta vem de despesa de campo. Para cancelar, desaprove a despesa na OS.";
+export const MSG_VALOR_DESPESA_CAMPO = "O valor vem da despesa de campo. Para mudar, desaprove a despesa na OS.";
+/** Alguma despesa aprovada está nesta conta? (o select de quem lê: lib/financeiro/despesa-campo-conta-server) */
+export const temDespesaDeCampo = (c: { despesaCampo?: { id: string } | null; _count?: { despesasReembolso?: number } }) => !!c.despesaCampo || (c._count?.despesasReembolso ?? 0) > 0;
 
 /**
  * Cancelar UMA conta (pela tela dela). Paga não cancela: o dinheiro já saiu, e cancelar sumiria com a
- * saída do caixa. Com pagamento parcial pode, olhando o histórico (o lote é mais rígido: ver
- * `motivoNaoCancelarPagar` em lib/financeiro/acoes-lote).
+ * saída do caixa. Paga em parte também não, pelo mesmo motivo (e como no contas a receber): os R$ 300 que
+ * saíram do banco voltariam ao saldo e ao extrato. Estorna o pagamento, ou quita o resto com desconto.
  */
 export function motivoNaoCancelarContaPagar(c: ContaPagarSituacao): string | null {
   if (c.status === "CANCELADO") return "Esta conta já está cancelada.";
   if (c.status === "PAGO_TOTAL") return "Conta paga não pode ser cancelada.";
+  if (c.status === "PAGO_PARCIAL" || Number(c.valorPago ?? 0) > 0) return MSG_CANCELAR_COM_PAGAMENTO;
   return null;
 }
 

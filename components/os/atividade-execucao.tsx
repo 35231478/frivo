@@ -313,7 +313,7 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
 
           {pendencias && (pendencias.servidor || !exec.conclusao.ok) && (
             <div role="alert" className="mt-4 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto rounded-card px-4 py-3 text-sm space-y-2" data-pendencias>
-              <p className="font-semibold flex items-center gap-2"><AlertCircle className="w-4 h-4" /> Ainda não dá para concluir</p>
+              <p className="font-semibold flex items-center gap-2"><AlertCircle className="w-4 h-4" /> Falta para concluir</p>
               {exec.conclusao.semEquipamento ? (
                 <>
                   <p>{exec.conclusao.mensagem}</p>

@@ -6,6 +6,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { situacaoDaFaturaAprovada } from "@/lib/pedido-cliente/server";
+import { acertarVendaDaFatura } from "@/lib/estoque/venda-server";
 import { ErroCobrancaMedicao, cobrarMedicaoNaTransacao } from "@/lib/financeiro-server";
 import { vencimentoDaMedicao } from "@/lib/faturamento/medicao-contrato-server";
 
@@ -27,7 +28,7 @@ export async function marcarEnviada(medicaoId: string): Promise<boolean> {
 export async function aprovarMedicao(medicaoId: string, assinatura?: Assinatura) {
   const m = await prisma.medicao.findUnique({
     where: { id: medicaoId },
-    select: { id: true, status: true, contratoId: true, mes: true, ano: true, cliente: { select: { exigePcAntesNf: true, diaFaturamento: true } } },
+    select: { id: true, empresaId: true, status: true, contratoId: true, mes: true, ano: true, cliente: { select: { exigePcAntesNf: true, diaFaturamento: true } } },
   });
   if (!m || m.status !== "AGUARDANDO_APROVACAO") return null;
   // Pedido do cliente: "Aguardando PC" só se alguma OS/orçamento da fatura ainda espera o pedido (lib/pedido-cliente)
@@ -47,6 +48,8 @@ export async function aprovarMedicao(medicaoId: string, assinatura?: Assinatura)
       });
       if (r.count !== 1) return null;
       await cobrarMedicaoNaTransacao(tx, medicaoId);
+      // QA-38: aprovada, a venda de produto sem OS sai do estoque
+      await acertarVendaDaFatura(tx, { empresaId: m.empresaId }, medicaoId);
       return { status: proximo };
     }, { timeout: 20_000 });
   } catch (e) {

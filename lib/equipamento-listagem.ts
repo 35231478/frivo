@@ -114,6 +114,7 @@ export function montarWhere(
   f: FiltrosListagem,
   ignorar: Partial<Record<"garantia" | "status", boolean>> = {},
   idsSituacao?: string[],
+  semAcento: Prisma.EquipamentoWhereInput[] = [],
 ): Prisma.EquipamentoWhereInput {
   const and: Prisma.EquipamentoWhereInput[] = [{ empresaId }];
   if (f.situacao) and.push({ id: { in: idsSituacao ?? [] } });
@@ -145,6 +146,7 @@ export function montarWhere(
         { unidade: { cliente: { nome: contem } } },
         { unidade: { cliente: { nomeFantasia: contem } } },
         { qrcode: { codigo: contem } },
+        ...semAcento,
       ],
     });
   }

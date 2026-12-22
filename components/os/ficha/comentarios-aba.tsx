@@ -57,7 +57,7 @@ export function ComentariosAba({ osId, podeResponder, equipesAtiva, conversa, na
   const canais: CanalComentarios[] = equipesAtiva ? ["interna", "externa", "equipes"] : ["interna", "externa"];
   const ponto = (c: CanalComentarios) => (c === "interna" ? naoLidas?.tecnico ?? 0 : c === "equipes" ? naoLidas?.equipes ?? 0 : 0);
   return (
-    <div className="max-w-4xl space-y-3" data-aba-comentarios data-conversa-pedida={conversa ?? ""} data-canal-comentarios={canal}>
+    <div /* largura-propria: texto corrido: os comentários da OS são leitura (lib/layout/largura-conteudo.ts) */ className="max-w-4xl space-y-3" data-aba-comentarios data-conversa-pedida={conversa ?? ""} data-canal-comentarios={canal}>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Qual comunicação" data-canais-comentarios>
         {canais.map((c) => (
           <button key={c} type="button" onClick={() => setCanal(c)} aria-pressed={canal === c} data-canal-comentario={c}

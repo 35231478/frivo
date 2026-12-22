@@ -372,6 +372,12 @@ html:has(.app-tecnico-rolagem) body {
 }
 
 @layer utilities {
+  /* Barra de ações fixa dos cadastros (data-barra-acoes: veículo, equipamento) abaixo do lg. O limite do "sticky" já
+     desconta o pb-24 do <main> (o espaço da barra de baixo): o bottom-20 somava mais 80 px, a barra ficava 176 px acima
+     do fim da tela e cobria o fim do formulário ("Documentos e observações") mesmo rolado até o fim. No lg, igual. */
+  @media (max-width: 1023.98px) {
+    .sticky[data-barra-acoes] { bottom: 0; }
+  }
   /* Alvos de toque mínimos 44x44 (acessibilidade mobile) */
   .touch-target {
     min-width: 44px;
@@ -517,17 +523,37 @@ html:has(.app-tecnico-rolagem) body {
 
 /* Largura máxima do conteúdo (lib/layout/largura-conteudo.ts; components/layout/largura-conteudo.tsx):
    Financeiro como no CA (1606px), Operacional como no Field (listas na largura toda; formulários, detalhes, Painel e
-   configurações com 1440px). O menu, o cabeçalho e a barra do topo ficam fora e continuam de ponta a ponta. */
+   configurações com os mesmos 1606px do financeiro: uma largura só no sistema). O menu, o cabeçalho e a barra do topo ficam fora e continuam de ponta a ponta. */
 [data-largura-conteudo] { width: 100%; margin-inline: auto; }
 [data-largura-conteudo="financeiro"] { max-width: 1606px; }
-[data-largura-conteudo="limitada"] { max-width: 1440px; }
+[data-largura-conteudo="limitada"] { max-width: 1606px; }
 /* Registro aberto por link sobre a lista: a página é um painel fixo (largura própria) e a lista por baixo, como lista */
 [data-largura-conteudo]:has([data-lista-sob-os], [data-lista-sob-orcamento], [data-lista-sob-cliente],
   [data-lista-sob-equipamento], [data-lista-sob-colaborador]) { max-width: none; }
 /* Página que entra no lugar da lista pela rota interceptada (Novo colaborador): é formulário */
-[data-largura-conteudo="total"]:has([data-pagina-fixa-lista]) { max-width: 1440px; }
+[data-largura-conteudo="total"]:has([data-pagina-fixa-lista]) { max-width: 1606px; }
 /* A ficha da OS é a página do detalhe aberta num painel fixo da tela toda (components/os/ficha/painel-os.tsx): no
    desktop, o mesmo limite dos detalhes do Operacional, centralizada. Os painéis laterais (orçamento, cadastro sobre a
    lista) e as gavetas (detalhe do lançamento) têm largura própria e não mudam. */
-@media (min-width: 1024px) { [data-painel-os-conteudo] { max-width: 1440px; margin-inline: auto; } }
+@media (min-width: 1024px) { [data-painel-os-conteudo] { max-width: 1606px; margin-inline: auto; } }
 @media print { [data-largura-conteudo] { max-width: none; } }
+/* Formulário largo (components/ui/form-field.tsx, FormSection e FormGrid): alargar não é esticar campo. Com a seção
+   acima de 60rem, como no Conta Azul, as linhas de campos ocupam 75% do cartão numa grade de 12 colunas:
+   - a grade de 2 dá 6 colunas a cada campo; a de 3, 4 (o que ocupava 2 de 3, 8; a linha toda, 12);
+   - texto longo (descrição, observações: um <textarea>) ocupa a linha toda;
+   - campo curto (data, hora, CEP, UF, número, ano: `data-campo-curto`) fica com 3 colunas, sem esticar;
+   - o campo sozinho fora da grade fica com 6 das 12 (o texto longo, com as 12; o curto, com a largura dele).
+   Gaveta, modal e celular: a seção é estreita e nada muda. */
+[data-form-secao] { container: form-secao / inline-size; }
+@container form-secao (min-width: 60rem) {
+  [data-form-secao] [data-form-grade] { grid-template-columns: repeat(12, minmax(0, 1fr)); max-width: 75%; }
+  [data-form-secao] [data-form-grade="2"] > * { grid-column: span 6; }
+  [data-form-secao] [data-form-grade="3"] > * { grid-column: span 4; }
+  [data-form-secao] [data-form-grade="2"] > .sm\:col-span-2 { grid-column: span 12; }
+  [data-form-secao] [data-form-grade="3"] > .sm\:col-span-2 { grid-column: span 8; }
+  [data-form-secao] [data-form-grade] > [data-form-campo]:has(textarea) { grid-column: 1 / -1; }
+  [data-form-secao] [data-form-grade] > [data-form-campo][data-campo-curto] { grid-column: span 3; }
+  [data-form-secao] > [data-form-campo] { max-width: calc(37.5% - 0.5rem); }
+  [data-form-secao] > [data-form-campo]:has(textarea) { max-width: 75%; }
+  [data-form-secao] > [data-form-campo][data-campo-curto] { max-width: calc(18.75% - 0.75rem); min-width: 11rem; }
+}

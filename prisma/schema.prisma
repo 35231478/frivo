@@ -541,11 +541,14 @@ model Empresa {
   orcamentoIaDocumentos   OrcamentoIaDocumento[]
   orcamentoIaMensagens    OrcamentoIaMensagem[]
   orcamentoIaItens        OrcamentoIaItem[]
+  orcamentoPrecoCusto     OrcamentoPrecoCusto?
   orcamentoEventos        OrcamentoEvento[]
   pedidoCompraEventos     PedidoCompraEvento[]
   pedidoCompraVinculos    PedidoCompraVinculo[]
   fiscal                  EmpresaFiscal?
   medicoes                Medicao[]
+  orcamentoIaAjustes      OrcamentoIaAjuste[]
+  orcamentoVersoes        OrcamentoVersao[]
   contasReceber           ContaReceber[]
   prazoTemplates          PrazoTemplate[]
   pedidosCompra           PedidoCompraInterno[]
@@ -560,6 +563,8 @@ model Empresa {
   regrasFiscaisProduto    RegraFiscalProduto[]
   /// NF-e de produto (PR2): as séries e o próximo número de cada uma, por ambiente
   nfeSeries               NfeSerie[]
+  /// NF-e de produto (PR3): as notas de venda, remessa e devolução de produto
+  notasProduto            NotaFiscalProduto[]
   atividadePausas         AtividadePausa[]
   termoTemplates          TermoReferenciaTemplate[]
   qrcodes                 Qrcode[]
@@ -674,6 +679,7 @@ model Empresa {
   agendamentosRelatorio AgendamentoRelatorio[]
   relatorioEnvios RelatorioEnvio[]
   pacotesContador PacoteContadorEnvio[]
+  relatoriosPersonalizados RelatorioPersonalizado[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados de OS com o que foi apagado (recuperável)
   osEquipamentosRemovidos OsEquipamentoRemovido[]
   /// A13 (segunda rodada, item 6): os registros do primeiro acesso guiado do app (dados conferidos, ciência da LGPD, Pix)
@@ -1184,6 +1190,11 @@ model IntegracaoBancaria {
   webhookRegistradoEm DateTime? @map("webhook_registrado_em")
   /// Carteira 109: o próximo nosso número da empresa (crescente, nunca repete; sobe sob trava na emissão)
   nossoNumeroProximo  BigInt    @default(1) @map("nosso_numero_proximo")
+  /// Itaú: Pix no boleto (API Pix Bolecode, ativada pelo gerente) e a chave Pix da empresa que vai no QR
+  pixNoBoleto         Boolean   @default(false) @map("pix_no_boleto")
+  pixChave            String?   @map("pix_chave") @db.VarChar(77)
+  /// Itaú: quando o certificado foi pedido pelo Frivo com o token temporário (sem ele: enviado à mão)
+  certificadoPedidoEm DateTime? @map("certificado_pedido_em")
   ultimoAvisoEm       DateTime? @map("ultimo_aviso_em")
   ultimoAvisoTexto    String?   @map("ultimo_aviso_texto")
   ultimoErro          String?   @map("ultimo_erro") @db.Text
@@ -1443,6 +1454,7 @@ model Usuario {
   relatorioLinksCriados    RelatorioLink[]  @relation("RelatorioLinkCriadoPor")
   relatorioLinksCancelados RelatorioLink[]  @relation("RelatorioLinkCanceladoPor")
   relatorioEnviosFeitos    RelatorioEnvio[] @relation("RelatorioEnvioEnviadoPor")
+  relatoriosPersonalizados RelatorioPersonalizado[] @relation("RelatorioPersonalizadoCriadoPor")
   /// A24/A30: dados de equipamento alterados em campo por este usuário e os que ele conferiu no escritório
   alteracoesCampoFeitas    EquipamentoAlteracaoCampo[] @relation("AlteracaoCampoPor")
   alteracoesCampoDecididas EquipamentoAlteracaoCampo[] @relation("AlteracaoCampoDecididaPor")
@@ -1842,6 +1854,8 @@ model Cliente {
   tabelaPreco             TabelaPreco?             @relation(fields: [tabelaPrecoId], references: [id])
 
   notasFiscais   NotaFiscal[]
+  /// NF-e de produto (PR3)
+  notasProduto   NotaFiscalProduto[]
   pedidosCliente PedidoCliente[]
 
   pmocs Pmoc[]
@@ -5010,6 +5024,9 @@ model Orcamento {
   iaMensagens        OrcamentoIaMensagem[]
   /// Entrega B: a lista de materiais e serviços lida dos documentos
   iaItens            OrcamentoIaItem[]
+  /// Itens 6 e 7: os ajustes pedidos na conversa e as versões do orçamento
+  iaAjustes          OrcamentoIaAjuste[]
+  versoes            OrcamentoVersao[]
   eventos            OrcamentoEvento[]
   servicos           OrcamentoServico[]
   produtos           OrcamentoProduto[]
@@ -5019,6 +5036,8 @@ model Orcamento {
   ordensServico      OrcamentoOs[]
   medicaoItens       MedicaoItem[]
   contasReceber      ContaReceber[]
+  /// NF-e de produto (PR3): as notas emitidas a partir deste orçamento aprovado
+  notasProduto       NotaFiscalProduto[]
   pedidosCompra      PedidoCompraInterno[]
   contratoGerado     Contrato?             @relation("OrcamentoContrato")
   osGerada           OrdemServico?         @relation("OrcamentoOsGerada")
@@ -5171,7 +5190,7 @@ model OrcamentoIaItem {
   documentoId String?  @map("documento_id")
   pagina      Int?
   trecho      String?
-  /// "MATERIAL" | "SERVICO"
+  /// "MATERIAL" | "SERVICO" | "DESLOCAMENTO" (Entrega C: a linha do deslocamento, criada pela pessoa)
   tipo        String
   descricao   String
   unidade     String?
@@ -5185,6 +5204,10 @@ model OrcamentoIaItem {
   /// "SUGERIDO" | "DESCARTADO" | "LEVADO"
   situacao    String   @default("SUGERIDO")
   ordem       Int      @default(0)
+  /// Entrega C: horas de mão de obra da linha de serviço (do documento, quando ele diz; senão a pessoa preenche)
+  horas       Decimal? @db.Decimal(10, 2)
+  /// Entrega C: km do deslocamento (ida e volta, somadas as visitas); as visitas vão em `quantidade`
+  km          Decimal? @db.Decimal(10, 2)
   criadoPorId String?  @map("criado_por_id")
   criadoEm    DateTime @default(now()) @map("criado_em")
 
@@ -5196,6 +5219,27 @@ model OrcamentoIaItem {
   @@index([empresaId])
   @@index([documentoId])
   @@map("orcamento_ia_itens")
+}
+
+/// FRIVO IA, FASE 3 (Entrega C): o preço pelo custo no "Elaborar com a IA", um por empresa (Configurações ›
+/// Orçamentos e propostas). Preço = custo ÷ (1 − margem − impostos); sem custo, o preço fica em branco.
+model OrcamentoPrecoCusto {
+  id            String   @id @default(cuid())
+  empresaId     String   @unique @map("empresa_id")
+  /// Margem padrão sobre o preço (%)
+  margemPct     Decimal  @default(0) @map("margem_pct") @db.Decimal(5, 2)
+  /// Impostos sobre a venda (%)
+  impostosPct   Decimal  @default(0) @map("impostos_pct") @db.Decimal(5, 2)
+  /// Custo por km rodado (R$); vazio = o deslocamento não entra pelo km
+  custoKm       Decimal? @map("custo_km") @db.Decimal(10, 2)
+  /// Custo fixo por visita (R$)
+  custoVisita   Decimal? @map("custo_visita") @db.Decimal(10, 2)
+  atualizadoEm  DateTime @default(now()) @updatedAt @map("atualizado_em")
+  atualizadoPor String?  @map("atualizado_por")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@map("orcamento_preco_custo")
 }
 
 /// Linha do tempo do orçamento: envio (e-mail, WhatsApp, link), visualização, aprovação, recusa,
@@ -5220,6 +5264,63 @@ model OrcamentoEvento {
   @@index([orcamentoId, criadoEm])
   @@index([empresaId])
   @@map("orcamento_eventos")
+}
+
+/// FRIVO IA, FASE 3 (itens 6 e 7): versões do orçamento. Cada versão é o retrato das linhas e dos descontos, do jeito
+/// que o formulário manda. Toda aplicação de ajuste guarda antes a versão anterior (é o desfazer); a pessoa também guarda
+/// uma versão quando quer e restaura qualquer uma (restaurar guarda a atual antes). Só acrescenta: nunca é editada.
+model OrcamentoVersao {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  orcamentoId String   @map("orcamento_id")
+  /// 1, 2, 3... por orçamento
+  numero      Int
+  nome        String
+  /// "AJUSTE" (antes de aplicar um ajuste) | "PEDIDO" (a versão nomeada no pedido) | "RESTAURAR" (antes de restaurar outra) | "MANUAL"
+  origem      String
+  /// O retrato: { servicos, produtos, descontos } (lib/ia/orcamento/ajuste.ts, RetratoOrcamento)
+  dados       Json
+  totalGeral  Decimal  @map("total_geral") @db.Decimal(12, 2)
+  /// Sem chave: apagar o usuário não apaga a versão
+  criadoPorId String?  @map("criado_por_id")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  empresa   Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  orcamento Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  @@unique([orcamentoId, numero])
+  @@index([empresaId])
+  @@map("orcamento_versoes")
+}
+
+/// FRIVO IA, FASE 3 (item 6): um pedido de ajuste feito na conversa ("margem 30%", "versão sem elétrica"). A IA só diz
+/// O QUE mudar; o servidor calcula a prévia (antes e depois de cada linha e do total). Nada muda no orçamento até a
+/// pessoa aplicar; aplicado, guarda a versão de antes para desfazer.
+model OrcamentoIaAjuste {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  orcamentoId     String    @map("orcamento_id")
+  usuarioId       String?   @map("usuario_id")
+  /// O texto que a pessoa digitou
+  pedido          String    @db.Text
+  /// A prévia calculada pelo servidor: { entendido, mudancas, mantidas, totalAntes, totalDepois, depois }
+  previa          Json
+  /// "PROPOSTO" | "APLICADO" | "DESCARTADO" | "DESFEITO"
+  status          String    @default("PROPOSTO")
+  /// A versão guardada antes de aplicar (o desfazer volta para ela)
+  versaoAntesId   String?   @map("versao_antes_id")
+  aplicadoEm      DateTime? @map("aplicado_em")
+  aplicadoPorId   String?   @map("aplicado_por_id")
+  /// O "atualizado em" do orçamento logo depois de aplicar: mudou depois disso, o desfazer pede a versão
+  orcamentoEmAplicado DateTime? @map("orcamento_em_aplicado")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+
+  empresa   Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  orcamento Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  @@index([orcamentoId, criadoEm])
+  @@index([empresaId])
+  @@map("orcamento_ia_ajustes")
 }
 
 model OrcamentoServico {
@@ -5623,6 +5724,8 @@ model ContaReceber {
   projetoMedicao      ProjetoMedicao?           @relation(fields: [projetoMedicaoId], references: [id], onDelete: SetNull)
 
   notasFiscais NotaFiscal[]
+  /// NF-e de produto (PR3): as notas emitidas a partir desta receita
+  notasProduto NotaFiscalProduto[]
   /// Rateio (PR 3): as categorias da conta, cada uma com o valor e os centros de custo dela
   rateios      ContaReceberRateio[]
   /// Anexos (PR 5): PDF e imagens da conta, com o arquivo fora do banco
@@ -11989,4 +12092,192 @@ model PacoteContadorEnvio {
 
   @@index([empresaId, criadoEm])
   @@map("pacotes_contador_envios")
+}
+
+/// NF-e de produto (PR3): a nota de venda, remessa ou devolução de PRODUTO (modelo 55), emitida pelo PlugNotas (só o
+/// sandbox, nesta fase). Parte da receita ou do orçamento aprovado. O número sai da série (PR2) na mesma transação que
+/// cria a nota; o idIntegracao enviado é o nosso `id`. Destinatário, itens e tributação ficam gravados como foram.
+/// Produto, natureza, série e quem emitiu são guardados só pelo id (sem chave estrangeira): a nota não muda nem some
+/// quando o cadastro muda.
+model NotaFiscalProduto {
+  id                        String    @id @default(cuid())
+  empresaId                 String    @map("empresa_id")
+  clienteId                 String    @map("cliente_id")
+  contaReceberId            String?   @map("conta_receber_id")
+  orcamentoId               String?   @map("orcamento_id")
+  /// RECEITA | ORCAMENTO (de que tela partiu)
+  origem                    String
+  /// HOMOLOGACAO (só ele nesta fase) | PRODUCAO
+  ambiente                  String    @default("HOMOLOGACAO")
+  /// ENVIANDO | PROCESSANDO | CONCLUIDO | REJEITADO | DENEGADO | CANCELADO
+  status                    String    @default("ENVIANDO")
+  naturezaId                String?   @map("natureza_id")
+  naturezaNome              String    @map("natureza_nome")
+  /// 1 = normal; 4 = devolução
+  finalidade                Int       @default(1)
+  consumidorFinal           Boolean   @default(false) @map("consumidor_final")
+  serieId                   String?   @map("serie_id")
+  serie                     Int
+  numero                    Int
+  destCpfCnpj               String    @map("dest_cpf_cnpj") @db.VarChar(14)
+  destNome                  String    @map("dest_nome")
+  destInscricaoEstadual     String?   @map("dest_inscricao_estadual")
+  /// 1 contribuinte | 2 isento | 9 não contribuinte (indIEDest)
+  destIndicadorIe           Int       @map("dest_indicador_ie")
+  destEmail                 String?   @map("dest_email")
+  destUf                    String    @map("dest_uf") @db.VarChar(2)
+  valorProdutos             Decimal   @map("valor_produtos") @db.Decimal(12, 2)
+  valorFrete                Decimal   @default(0) @map("valor_frete") @db.Decimal(12, 2)
+  valorDesconto             Decimal   @default(0) @map("valor_desconto") @db.Decimal(12, 2)
+  valorTotal                Decimal   @map("valor_total") @db.Decimal(12, 2)
+  /// 0 emitente | 1 destinatário | 2 terceiros | 3 próprio remetente | 4 próprio destinatário | 9 sem frete
+  modalidadeFrete           Int       @default(9) @map("modalidade_frete")
+  transpNome                String?   @map("transp_nome")
+  transpCpfCnpj             String?   @map("transp_cpf_cnpj") @db.VarChar(14)
+  transpInscricaoEstadual   String?   @map("transp_inscricao_estadual")
+  transpEndereco            String?   @map("transp_endereco")
+  transpCidade              String?   @map("transp_cidade")
+  transpUf                  String?   @map("transp_uf") @db.VarChar(2)
+  volumesQuantidade         Int?      @map("volumes_quantidade")
+  volumesEspecie            String?   @map("volumes_especie")
+  pesoLiquido               Decimal?  @map("peso_liquido") @db.Decimal(12, 3)
+  pesoBruto                 Decimal?  @map("peso_bruto") @db.Decimal(12, 3)
+  informacoesComplementares String?   @map("informacoes_complementares")
+  /// Reforma tributária: a classificação do IBS/CBS que foi na nota (cClassTrib; o CST são os 3 primeiros dígitos).
+  /// Vazio = a nota foi sem o grupo IBS/CBS (Simples Nacional nesta fase, ou sem classificação), como na NFS-e
+  ibscbsClassTrib           String?   @map("ibscbs_class_trib") @db.VarChar(6)
+  plugnotasId               String?   @unique @map("plugnotas_id")
+  protocolo                 String?
+  chave                     String?   @db.VarChar(44)
+  autorizadaEm              DateTime? @map("autorizada_em")
+  /// Motivo da rejeição (mensagem do PlugNotas/SEFAZ, sem segredos)
+  motivo                    String?
+  consultas                 Int       @default(0)
+  ultimaConsultaEm          DateTime? @map("ultima_consulta_em")
+  /// Quantas vezes a nota com falha foi enviada de novo. O idIntegracao do envio é o `id` (primeira vez) ou
+  /// "id-N" (a N-ésima de novo): o PlugNotas guarda a rejeitada pelo idIntegracao e recusaria repetir o mesmo
+  tentativa                 Int       @default(0)
+  emitidaPorId              String?   @map("emitida_por_id")
+  /// Cancelamento (PR4): PENDENTE (pedido, a SEFAZ ainda não respondeu), CONCLUIDO (a nota fica CANCELADO) ou
+  /// REJEITADO (a nota segue emitida; o motivo fica em cancelamentoMotivo). Vazio = nunca pedido
+  cancelamentoStatus        String?   @map("cancelamento_status")
+  cancelamentoJustificativa String?   @map("cancelamento_justificativa")
+  cancelamentoPedidoEm      DateTime? @map("cancelamento_pedido_em")
+  cancelamentoProtocolo     String?   @map("cancelamento_protocolo")
+  cancelamentoMotivo        String?   @map("cancelamento_motivo")
+  canceladaEm               DateTime? @map("cancelada_em")
+  canceladaPorId            String?   @map("cancelada_por_id")
+  criadoEm                  DateTime  @default(now()) @map("criado_em")
+  atualizadoEm              DateTime  @updatedAt @map("atualizado_em")
+
+  empresa      Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  cliente      Cliente                   @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  contaReceber ContaReceber?             @relation(fields: [contaReceberId], references: [id], onDelete: SetNull)
+  orcamento    Orcamento?                @relation(fields: [orcamentoId], references: [id], onDelete: SetNull)
+  itens        NotaFiscalProdutoItem[]
+  eventos      NotaFiscalProdutoEvento[]
+  correcoes    NotaFiscalProdutoCce[]
+
+  @@unique([empresaId, ambiente, serie, numero])
+  @@index([empresaId, status])
+  @@index([clienteId])
+  @@index([contaReceberId])
+  @@index([orcamentoId])
+  @@map("notas_fiscais_produto")
+}
+
+/// Item da NF-e de produto, com a tributação que foi (da regra fiscal que valeu no envio)
+model NotaFiscalProdutoItem {
+  id                String  @id @default(cuid())
+  notaId            String  @map("nota_id")
+  produtoId         String? @map("produto_id")
+  ordem             Int     @default(0)
+  codigo            String
+  descricao         String
+  ncm               String  @db.VarChar(8)
+  cest              String? @db.VarChar(7)
+  gtin              String? @db.VarChar(14)
+  origem            String  @db.VarChar(1)
+  cfop              String  @db.VarChar(4)
+  csosn             String  @db.VarChar(3)
+  /// CSOSN 101: alíquota do crédito do ICMS (%)
+  aliquotaCreditoSn Decimal? @map("aliquota_credito_sn") @db.Decimal(5, 2)
+  cstPis            String  @map("cst_pis") @db.VarChar(2)
+  cstCofins         String  @map("cst_cofins") @db.VarChar(2)
+  regraId           String? @map("regra_id")
+  unidade           String  @db.VarChar(6)
+  unidadeTributavel String  @map("unidade_tributavel") @db.VarChar(6)
+  quantidade        Decimal @db.Decimal(12, 4)
+  valorUnitario     Decimal @map("valor_unitario") @db.Decimal(14, 4)
+  valorTotal        Decimal @map("valor_total") @db.Decimal(12, 2)
+  valorFrete        Decimal @default(0) @map("valor_frete") @db.Decimal(12, 2)
+  valorDesconto     Decimal @default(0) @map("valor_desconto") @db.Decimal(12, 2)
+
+  nota NotaFiscalProduto @relation(fields: [notaId], references: [id], onDelete: Cascade)
+
+  @@index([notaId])
+  @@map("notas_fiscais_produto_itens")
+}
+
+/// Histórico da NF-e de produto: ENVIO | CONSULTA | STATUS | ERRO
+model NotaFiscalProdutoEvento {
+  id        String   @id @default(cuid())
+  notaId    String   @map("nota_id")
+  usuarioId String?  @map("usuario_id")
+  tipo      String
+  status    String?
+  mensagem  String?
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  nota NotaFiscalProduto @relation(fields: [notaId], references: [id], onDelete: Cascade)
+
+  @@index([notaId])
+  @@map("notas_fiscais_produto_eventos")
+}
+
+/// Carta de correção (CC-e) da NF-e de produto (PR4). Cada nova substitui a anterior na SEFAZ (leva todas as correções);
+/// até 20 por nota. A sequência é a nossa (1, 2, …); a da SEFAZ vem na consulta.
+model NotaFiscalProdutoCce {
+  id           String    @id @default(cuid())
+  empresaId    String    @map("empresa_id")
+  notaId       String    @map("nota_id")
+  sequencia    Int
+  correcao     String
+  /// PENDENTE (enviada, a SEFAZ ainda não respondeu), CONCLUIDO ou REJEITADO
+  status       String    @default("PENDENTE")
+  protocolo    String?
+  motivo       String?
+  registradaEm DateTime? @map("registrada_em")
+  usuarioId    String?   @map("usuario_id")
+  criadoEm     DateTime  @default(now()) @map("criado_em")
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em")
+
+  nota NotaFiscalProduto @relation(fields: [notaId], references: [id], onDelete: Cascade)
+
+  @@unique([notaId, sequencia])
+  @@index([empresaId])
+  @@map("notas_fiscais_produto_cces")
+}
+
+/// Lacunas do Conta Azul (22/12): o relatório personalizado salvo (Relatórios › aba Personalizados). É um relatório do
+/// catálogo (`relatorio_id`, lib/financeiro/relatorios) aberto num endereço com os filtros escolhidos (`url`, só o
+/// caminho da própria tela e a consulta). `periodo_atual`: o período foi tirado do endereço, e o relatório abre sempre no
+/// período padrão da tela (o mês ou o ano de hoje). Da empresa: quem pode abrir o relatório de base vê o personalizado.
+/// SQL: prisma/sql/2027-06-30_relatorios_personalizados.sql
+model RelatorioPersonalizado {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  criadoPorId  String?  @map("criado_por_id")
+  nome         String   @db.VarChar(80)
+  relatorioId  String   @map("relatorio_id") @db.VarChar(60)
+  url          String   @db.Text
+  periodoAtual Boolean  @default(true) @map("periodo_atual")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  criadoPor Usuario? @relation("RelatorioPersonalizadoCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId])
+  @@map("relatorios_personalizados")
 }

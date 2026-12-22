@@ -28,6 +28,7 @@ describe("veículo por cima da lista", () => {
   it("salvar e Cancelar fecham o painel e voltam à lista", () => {
     const form = ler("components/forms/veiculo-form.tsx");
     expect(form).toContain('if (painel) painel.fechar(); else router.push("/veiculos");');
-    expect(form.match(/painel \? painel\.fechar\(\) : router\.back\(\)/g)).toHaveLength(2);
+    // O Cancelar do cadastro novo (o da barra fixa e o do rodapé da tela cheia) e o da edição
+    expect(form.match(/painel \? painel\.fechar\(\) : router\.back\(\)/g)).toHaveLength(3);
   });
 });
