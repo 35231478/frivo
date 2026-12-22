@@ -37,6 +37,7 @@ const rotasPublicas = [
   "/api/cron/conferir-boletos", // conferência diária dos boletos no banco (valida CRON_SECRET internamente)
   "/api/cron/municipios", // a tabela da lista nacional de municípios igual à do código (valida CRON_SECRET internamente)
   "/api/cron/ocorrencias", // A34: cron das ocorrências (etapas, escalonamento, lembretes e resumo; valida CRON_SECRET internamente)
+  "/api/cron/notas-recebidas", // busca diária das notas recebidas no PlugNotas (valida CRON_SECRET internamente)
   "/portal",          // inclui /portal/login
   "/api/portal-auth",
   "/api/portal/",
