@@ -25,6 +25,7 @@ import { normalizarFala, palavrasDaFala } from "@/lib/ia/entender";
 import { FERRAMENTAS_FASE1 } from "@/lib/ia/ferramentas-fase1";
 import { FERRAMENTAS_ACOES } from "@/lib/ia/ferramentas-acoes";
 import { FERRAMENTAS_SEMANA } from "@/lib/ia/ferramentas-semana";
+import { FERRAMENTAS_FORMULARIOS } from "@/lib/ia/ferramentas-formularios";
 
 export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base";
 
@@ -398,6 +399,8 @@ export const FERRAMENTAS: Ferramenta[] = [
     },
   },
   ...FERRAMENTAS_FASE1,
+  // Os formulários e checklists dos equipamentos (só leitura, a regra da aba Formulários da OS)
+  ...FERRAMENTAS_FORMULARIOS,
   // Fase 5: só preparam (nível 2); gravar é o Confirmar da tela
   ...FERRAMENTAS_ACOES,
   // Fase 6: Sua semana (consulta e regra; as ações vêm preparadas como as da Fase 5)

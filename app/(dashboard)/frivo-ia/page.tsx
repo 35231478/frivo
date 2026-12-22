@@ -44,7 +44,7 @@ export default async function FrivoIaPage() {
       ) : (
         <>
           {/* Fase 6: Sua semana não depende do modelo; sem a IA configurada, aparece acima do aviso */}
-          {!disponivel && <div className="px-4 pt-4 max-w-3xl mx-auto w-full"><SuaSemana compacto /></div>}
+          {!disponivel && <div /* largura-propria: conversa da Frivo IA: linha de leitura curta (lib/layout/largura-conteudo.ts) */ className="px-4 pt-4 max-w-3xl mx-auto w-full"><SuaSemana compacto /></div>}
           <ConversaFrivoIA pagina focar guardarEm={`frivo-ia:${u.id}`} estado={{ disponivel, ferramentas }}
             introducao={disponivel ? <SuaSemana compacto className="mb-2" /> : undefined}
             sugestoes={prontas.map((p) => ({ texto: p.pergunta, detalhe: p.detalhe }))} />
