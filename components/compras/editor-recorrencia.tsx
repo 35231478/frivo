@@ -1,0 +1,168 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { AlertCircle, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { FormField } from "@/components/ui/form-field";
+import { InputData } from "@/components/ui/input-data";
+import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
+import { PLANILHA } from "@/lib/planilha";
+import { lerNumeroCampo, numeroParaCampo } from "@/lib/compras/pedido";
+import { FREQUENCIAS, LABEL_FREQUENCIA, somarPeriodo, textoFrequencia, type Frequencia } from "@/lib/compras/recorrencia";
+import type { RecorrenciaTela } from "@/lib/compras/recorrencia-server";
+
+interface ItemForm { _k: string; produtoId: string; descricao: string; quantidade: string; unidade: string; valorEstimado: string }
+let seq = 0;
+const UNIDADE: Record<Frequencia, string> = { SEMANAL: "Em semanas", QUINZENAL: "Em quinzenas", MENSAL: "Em meses" };
+const novoItem = (): ItemForm => ({ _k: `r${++seq}`, produtoId: "", descricao: "", quantidade: "1", unidade: "un", valorEstimado: "" });
+
+/**
+ * Frente F, item 3: o editor do PEDIDO RECORRENTE. Nome, itens (produto ou texto, quantidade, unidade, estimado),
+ * de quanto em quanto tempo, a próxima data e o fim (opcional), fornecedor, comprador, motivo e observação.
+ * Mostra as próximas três datas para conferir antes de salvar.
+ */
+export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
+  regra?: RecorrenciaTela; hoje: string; onSalvo: (r: RecorrenciaTela) => void; onCancelar: () => void;
+}) {
+  const { itens: produtos, carregando: carregandoProdutos } = useCadastro("produtos");
+  const { itens: fornecedores, carregando: carregandoFornecedores } = useCadastro("fornecedores");
+  const [compradores, setCompradores] = useState<{ id: string; nome: string }[] | null>(null);
+  const [nome, setNome] = useState(regra?.nome ?? "");
+  const [itens, setItens] = useState<ItemForm[]>(() => regra?.itens.length
+    ? regra.itens.map((i) => ({ _k: `r${++seq}`, produtoId: i.produtoId ?? "", descricao: i.descricao, quantidade: numeroParaCampo(i.quantidade), unidade: i.unidade, valorEstimado: i.valorEstimado == null ? "" : i.valorEstimado.toFixed(2).replace(".", ",") }))
+    : [novoItem()]);
+  const [frequencia, setFrequencia] = useState<Frequencia>(regra?.frequencia ?? "MENSAL");
+  const [intervalo, setIntervalo] = useState(String(regra?.intervalo ?? 1));
+  const [proximaEm, setProximaEm] = useState(regra?.proximaEm ?? hoje);
+  const [fimEm, setFimEm] = useState(regra?.fimEm ?? "");
+  const [fornecedorId, setFornecedorId] = useState(regra?.fornecedor?.id ?? "");
+  const [compradorId, setCompradorId] = useState(regra?.compradorId ?? "");
+  const [motivo, setMotivo] = useState(regra?.motivo ?? "");
+  const [observacao, setObservacao] = useState(regra?.observacao ?? "");
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/compras/compradores").then((r) => r.json()).then((d) => setCompradores(Array.isArray(d) ? d : [])).catch(() => setCompradores([]));
+  }, []);
+
+  const patch = (k: string, p: Partial<ItemForm>) => setItens((l) => l.map((it) => (it._k === k ? { ...it, ...p } : it)));
+  function escolherProduto(k: string, produtoId: string) {
+    const prod = produtos.find((p) => p.id === produtoId);
+    patch(k, { produtoId, descricao: prod ? String(prod.nome) : "", unidade: typeof prod?.unidade === "string" ? prod.unidade : "un" });
+  }
+
+  const n = Math.min(12, Math.max(1, Math.floor(Number(intervalo) || 1)));
+  const proximas = /^\d{4}-\d{2}-\d{2}$/.test(proximaEm)
+    ? [proximaEm, somarPeriodo(proximaEm, frequencia, n), somarPeriodo(proximaEm, frequencia, n * 2)].filter((d) => !fimEm || d <= fimEm)
+    : [];
+  const br = (d: string) => d.split("-").reverse().join("/");
+
+  async function salvar() {
+    setErro("");
+    if (nome.trim().length < 2) return setErro("Dê um nome (ex.: Reposição mensal de fluido refrigerante).");
+    const validos = itens.filter((i) => i.descricao.trim());
+    if (!validos.length) return setErro("Adicione ao menos um item com descrição.");
+    const qtdRuim = validos.findIndex((i) => !((lerNumeroCampo(i.quantidade) ?? 0) > 0));
+    if (qtdRuim >= 0) return setErro(`Item ${qtdRuim + 1}: a quantidade precisa ser um número maior que zero.`);
+    const valorRuim = validos.findIndex((i) => i.valorEstimado.trim() !== "" && !((lerNumeroCampo(i.valorEstimado) ?? -1) >= 0));
+    if (valorRuim >= 0) return setErro(`Item ${valorRuim + 1}: o valor estimado não é um número válido.`);
+    if (!proximaEm) return setErro("Informe a próxima data.");
+    if (fimEm && fimEm < proximaEm) return setErro("O fim não pode ser antes da próxima data.");
+    const corpo = {
+      nome: nome.trim(), fornecedorId: fornecedorId || null, compradorId: compradorId || null, motivo: motivo.trim() || null, observacao: observacao.trim() || null,
+      frequencia, intervalo: n, proximaEm, fimEm: fimEm || null, ativo: regra?.ativo ?? true,
+      itens: validos.map((i) => ({ produtoId: i.produtoId || null, descricao: i.descricao.trim(), quantidade: lerNumeroCampo(i.quantidade)!, unidade: i.unidade.trim() || "un", valorEstimado: i.valorEstimado.trim() === "" ? null : lerNumeroCampo(i.valorEstimado) })),
+    };
+    setSalvando(true);
+    try {
+      const r = await fetch(regra ? `/api/compras/recorrentes/${regra.id}` : "/api/compras/recorrentes", { method: regra ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar."); return; }
+      onSalvo(d);
+    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+  }
+
+  return (
+    <div className="space-y-4" data-editor-recorrencia={regra?.id ?? "novo"}>
+      {erro && (
+        <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2" role="alert" data-erro-recorrencia>
+          <AlertCircle className="w-4 h-4 shrink-0" />{erro}
+        </div>
+      )}
+      <FormField label="Nome"><Input value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Reposição mensal de fluido refrigerante" data-campo-recorrencia="nome" /></FormField>
+
+      <div className="space-y-2">
+        {itens.map((it) => (
+          <div key={it._k} className="grid grid-cols-12 gap-2 items-end bg-white border border-surface-border rounded-lg p-2" data-item-recorrencia>
+            <div className="col-span-12 md:col-span-4 min-w-0">
+              <label className="text-[11px] text-ink-muted">Produto</label>
+              <SeletorCadastro entidade="produtos" itens={carregandoProdutos ? undefined : produtos} valor={it.produtoId} vazio="Manual / digitar" editavel onChange={(v) => escolherProduto(it._k, v)} />
+            </div>
+            <div className="col-span-12 md:col-span-3 min-w-0">
+              <label htmlFor={`rec-${it._k}-descricao`} className="text-[11px] text-ink-muted">Descrição</label>
+              <Input id={`rec-${it._k}-descricao`} value={it.descricao} onChange={(e) => patch(it._k, { descricao: e.target.value })} placeholder="Descrição do material" data-campo="descricao" />
+            </div>
+            <div className="col-span-3 md:col-span-1">
+              <label htmlFor={`rec-${it._k}-qtd`} className="text-[11px] text-ink-muted">Qtd</label>
+              <Input id={`rec-${it._k}-qtd`} inputMode="decimal" className={PLANILHA.numero} value={it.quantidade} onChange={(e) => patch(it._k, { quantidade: e.target.value })} data-campo="quantidade" />
+            </div>
+            <div className="col-span-3 md:col-span-1">
+              <label htmlFor={`rec-${it._k}-un`} className="text-[11px] text-ink-muted">Un.</label>
+              <Input id={`rec-${it._k}-un`} value={it.unidade} onChange={(e) => patch(it._k, { unidade: e.target.value })} data-campo="unidade" />
+            </div>
+            <div className="col-span-5 md:col-span-2">
+              <label htmlFor={`rec-${it._k}-valor`} className="text-[11px] text-ink-muted">Estimado (R$/un.)</label>
+              <Input id={`rec-${it._k}-valor`} inputMode="decimal" className={PLANILHA.numero} value={it.valorEstimado} onChange={(e) => patch(it._k, { valorEstimado: e.target.value })} placeholder="—" data-campo="valorEstimado" />
+            </div>
+            <div className="col-span-1 flex justify-center pb-1.5">
+              <button type="button" aria-label="Excluir item" title="Excluir item" onClick={() => setItens((l) => (l.length > 1 ? l.filter((x) => x._k !== it._k) : [novoItem()]))} className="p-1.5 text-ink-muted hover:text-atrasado">
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        ))}
+        <button type="button" onClick={() => setItens((l) => [...l, novoItem()])} className="inline-flex items-center gap-1.5 text-sm font-medium text-acento hover:underline px-2 py-1" data-adicionar-item-recorrencia>
+          <Plus className="w-4 h-4" /> Adicionar item
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <FormField label="Repetir">
+          <Select value={frequencia} onChange={(e) => setFrequencia(e.target.value as Frequencia)} data-campo-recorrencia="frequencia">
+            {FREQUENCIAS.map((f) => <option key={f} value={f}>{LABEL_FREQUENCIA[f]}</option>)}
+          </Select>
+        </FormField>
+        <FormField label="A cada" hint={n > 1 ? textoFrequencia(frequencia, n) : UNIDADE[frequencia]}>
+          <Input inputMode="numeric" value={intervalo} onChange={(e) => setIntervalo(e.target.value.replace(/\D/g, "").slice(0, 2))} data-campo-recorrencia="intervalo" />
+        </FormField>
+        <FormField label="Próximo pedido"><InputData value={proximaEm} onChange={setProximaEm} aria-label="Próximo pedido" /></FormField>
+        <FormField label="Até (opcional)"><InputData value={fimEm} onChange={setFimEm} aria-label="Até" /></FormField>
+      </div>
+      {proximas.length > 0 && (
+        <p className="text-xs text-ink-muted" data-proximas-datas>Próximos pedidos: {proximas.map(br).join(", ")}{proximas.length === 3 ? "…" : ""}</p>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <FormField label="Fornecedor">
+          <SeletorCadastro entidade="fornecedores" itens={carregandoFornecedores ? undefined : fornecedores} valor={fornecedorId} vazio="A definir" editavel onChange={(v) => setFornecedorId(v)} />
+        </FormField>
+        <FormField label="Comprador responsável">
+          <Select value={compradorId} onChange={(e) => setCompradorId(e.target.value)} placeholder={compradores === null ? "Carregando…" : "Sem comprador"} data-campo-recorrencia="comprador">
+            {(compradores ?? []).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          </Select>
+        </FormField>
+        <FormField label="Motivo"><Input value={motivo} maxLength={200} onChange={(e) => setMotivo(e.target.value)} placeholder="Pedido recorrente" data-campo-recorrencia="motivo" /></FormField>
+      </div>
+      <FormField label="Observação"><Textarea value={observacao} rows={2} onChange={(e) => setObservacao(e.target.value)} data-campo-recorrencia="observacao" /></FormField>
+
+      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Cancelar</Button>
+        <Button loading={salvando} onClick={salvar} data-salvar-recorrencia>{regra ? "Salvar alterações" : "Criar pedido recorrente"}</Button>
+      </div>
+    </div>
+  );
+}

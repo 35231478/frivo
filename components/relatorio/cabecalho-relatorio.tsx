@@ -1,3 +1,4 @@
+import { numeroArt } from "@/lib/arts/rotulo";
 import { comparaNatural } from "@/lib/utils";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import type { PmocDaOs, RtRelatorio } from "@/lib/pmoc-rt-relatorio";
@@ -44,7 +45,7 @@ export function AssinaturaRt({ rt, classeRegistro = "text-xs text-ink-muted" }: 
     <>
       <p className="text-ink-muted" data-assinatura-rt>{rt?.nome ?? "Responsável técnico"}</p>
       {rt?.registro && <p className={classeRegistro}>{rt.registro}</p>}
-      {rt?.art && <p className={classeRegistro}>ART {rt.art}</p>}
+      {rt?.art && <p className={classeRegistro}>ART {numeroArt(rt.art)}</p>}
     </>
   );
 }

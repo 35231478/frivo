@@ -109,11 +109,13 @@ function detalhe(d: Desenho, dados: DadosCumprimentoPdf) {
   }
   const mostradas = dados.linhas.slice(0, LINHAS_NO_PDF);
   // 84 por estado: "Causa do cliente" cabe numa linha só (quebrada, a tabela fica alta e feia)
-  const largura = (d.util - 86 - 84 * 3) / (dados.cliente ? 1 : 2);
+  const resto = d.util - 86 - 84 * 3;
+  // A abertura é uma data curta: o que sobra é do nome do cliente, que ficava espremido em metade do espaço
+  const abertura = dados.cliente ? resto : 58;
   const colunas = [
     { titulo: "Nº", largura: 86, negrito: true },
-    { titulo: "Abertura", largura: largura },
-    ...(dados.cliente ? [] : [{ titulo: "Cliente", largura }]),
+    { titulo: "Abertura", largura: abertura },
+    ...(dados.cliente ? [] : [{ titulo: "Cliente", largura: resto - abertura }]),
     { titulo: "Comparecer", largura: 84 },
     { titulo: "Resolver", largura: 84 },
     { titulo: "Execução", largura: 84 },

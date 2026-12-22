@@ -3,6 +3,7 @@
  * as mesmas): número formal, normas atendidas, "Não incluso", garantias, RT/ART, timbre da empresa
  * e o bloco "Para:" do cliente. Campo vazio = o bloco/linha não aparece (orçamento antigo fica igual).
  */
+import { formatarCep } from "@/lib/cep";
 
 const t = (v: string | null | undefined) => (v ?? "").trim();
 
@@ -258,7 +259,7 @@ export function enderecoEmLinha(e: EnderecoPartes): string {
   if (t(e.complemento)) partes.push(t(e.complemento));
   if (t(e.bairro)) partes.push(t(e.bairro));
   if (t(e.cidade)) partes.push(t(e.estado) ? `${t(e.cidade)}/${t(e.estado)}` : t(e.cidade));
-  if (t(e.cep)) partes.push(`CEP ${t(e.cep)}`);
+  if (t(e.cep)) partes.push(`CEP ${formatarCep(t(e.cep))}`);
   return partes.join(" — ");
 }
 
@@ -351,7 +352,8 @@ export function destinatarioOrcamento(
   const doc = fmt.doc ?? ((d: string) => d);
   const tel = fmt.tel ?? ((d: string) => d);
   const pessoaJuridica = c.cpfCnpj.replace(/\D/g, "").length > 11;
-  const docs = [`${pessoaJuridica ? "CNPJ" : "CPF"} ${doc(c.cpfCnpj)}`];
+  // sem documento no cadastro, sem o rótulo sozinho ("CPF")
+  const docs = t(c.cpfCnpj) ? [`${pessoaJuridica ? "CNPJ" : "CPF"} ${doc(c.cpfCnpj)}`] : [];
   if (t(c.inscricaoEstadual)) docs.push(`IE ${t(c.inscricaoEstadual)}`);
   const ac = contato ? `${contato.nome}${t(contato.cargo) ? ` (${t(contato.cargo)})` : ""}` : t(c.contato) || null;
   const fone = contato ? t(contato.telefone) || t(contato.whatsapp) : t(c.telefone);

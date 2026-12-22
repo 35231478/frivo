@@ -19,6 +19,18 @@ export { ORIGEM_PORTAL, abertaPeloPortal } from "@/lib/portal/paginas-publicas";
 /** O link de "Ver a fatura" no portal */
 export const linkDaFaturaNoPortal = (token: string) => `/medicao/${token}?origem=${ORIGEM_PORTAL}`;
 
+/**
+ * O "Ver a fatura" de quem não aprova: a versão de impressão, sem o quadro "Aprovar fatura" (caçada do portal P-1).
+ * Antes, todo acesso abria a página da aprovação e aprovava, mesmo com "Sem permissão para aprovar faturas" no cartão.
+ */
+export const linkDaFaturaSoLeitura = (token: string) => `/medicao/${token}/imprimir?origem=${ORIGEM_PORTAL}`;
+
+/** O link do cartão: quem aprova vai à página da aprovação; quem só vê os valores, à impressão; sem valores, nenhum */
+export function linkDoCartaoDaFatura(token: string, o: { podeAprovar: boolean; verValores: boolean }): string | null {
+  if (o.podeAprovar) return linkDaFaturaNoPortal(token);
+  return o.verValores ? linkDaFaturaSoLeitura(token) : null;
+}
+
 
 /** O número da fatura no portal, sem o prefixo do escritório: "Fatura 9001" */
 export const tituloDaFaturaNoPortal = (numero: string) => `Fatura ${numeroFatura(numero)}`;

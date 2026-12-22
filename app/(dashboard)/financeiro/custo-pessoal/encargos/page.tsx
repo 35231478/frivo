@@ -24,7 +24,7 @@ export default async function ModelosEncargosPage() {
   if (!pode(user.permissoes, "financeiro", "folha", user.role)) redirect("/sem-permissao");
 
   return (
-    <div className="max-w-5xl mx-auto space-y-4">
+    <div className="space-y-4">
       <PageHeader title="Modelos de encargos" dica={AJUDA} backHref="/financeiro/custo-pessoal" />
       {/* Cadastro padronizado (lib/cadastros): os modelos padrão são criados na primeira listagem */}
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">

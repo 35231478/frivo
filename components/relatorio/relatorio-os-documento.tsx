@@ -66,12 +66,12 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
           {/* G8: o local atendido junto do número (a unidade: "Colégio Estadual ..."), não só lá embaixo */}
           {d.local && <p className="mt-1 text-sm font-semibold text-ink break-words max-w-[18rem] sm:ml-auto" data-local-topo>{d.local.nome}</p>}
         </CabecalhoDocumento>
-        {/* G8: sem "Tipo" (é o título logo acima); início e conclusão com a hora */}
+        {/* G8: sem "Tipo" (é o título logo acima); início e conclusão com a hora. Data que ainda não existe não sai como "—" */}
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
           <Dado rotulo={t.situacao} valor={w(d.situacao)} destaque={d.status === "CONCLUIDA" ? "ok" : d.status === "CANCELADA" ? "erro" : undefined} />
           <Dado rotulo={t.abertura} valor={formatarData(d.datas.abertura)} />
-          <div data-data-inicio><Dado rotulo={t.inicio} valor={d.datas.inicio ? formatarData(d.datas.inicio, DATA_E_HORA) : "—"} /></div>
-          <div data-data-conclusao><Dado rotulo={d.datas.conclusao ? t.conclusao : t.previsao} valor={d.datas.conclusao ? formatarData(d.datas.conclusao, DATA_E_HORA) : d.datas.previsao ? formatarData(d.datas.previsao) : "—"} /></div>
+          {d.datas.inicio && <div data-data-inicio><Dado rotulo={t.inicio} valor={formatarData(d.datas.inicio, DATA_E_HORA)} /></div>}
+          {(d.datas.conclusao ?? d.datas.previsao) && <div data-data-conclusao><Dado rotulo={d.datas.conclusao ? t.conclusao : t.previsao} valor={d.datas.conclusao ? formatarData(d.datas.conclusao, DATA_E_HORA) : formatarData(d.datas.previsao!)} /></div>}
         </dl>
       </header>
 
@@ -104,7 +104,8 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
             {docCliente && <p className="text-xs text-ink-muted" data-documento-cliente>{docCliente.rotulo} {docCliente.valor}</p>}
             {enderecoStr(d.cliente) && <p className="text-xs text-ink-muted">{enderecoStr(d.cliente)}</p>}
           </div>
-          <div>
+          {/* Sem local e sem endereço no cadastro, não há o que localizar */}
+          {(d.local || enderecoStr(d.cliente)) && <div>
             <Titulo>{t.localizacao}</Titulo>
             {d.local ? (
               <>
@@ -112,7 +113,7 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
                 {d.local.endereco && <p className="text-xs text-ink-muted">{d.local.endereco}</p>}
               </>
             ) : <p className="text-xs text-ink-muted">{t.enderecoCliente}</p>}
-          </div>
+          </div>}
         </section>
       )}
 
@@ -503,7 +504,7 @@ export function BlocoEquip({ b, checklist, fotos, contagem = true, idioma = "pt"
   const formPrimeiro = checklist && !tipoPrimeiro && b.checklist.length > 0;
   const inicio = tipoPrimeiro ? <ChecklistTipo grupos={b.checklistTipo} parte="inicio" idioma={idioma} />
     : formPrimeiro ? <Checklist grupos={b.checklist} parte="inicio" idioma={idioma} />
-      : checklist ? <p className="text-xs text-ink-subtle">{t.semChecklist}</p> : null;
+      : null; // sem checklist, nada: o cliente não precisa ler o que ficou por preencher
   // O que vem depois do começo do formulário. Na tela do cliente fica no "Ver mais" do Field; no papel, inteiro
   // Jornada 20/12: as fotos (antes, depois, filtros...) ficam FORA do "Ver mais": no link, o cliente via só 3 itens do
   // formulário por equipamento e nenhuma foto, a não ser abrindo um por um. O "Ver mais" guarda só o resto do formulário

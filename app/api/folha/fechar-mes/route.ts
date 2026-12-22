@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
   const { ano, mes } = partesBR();
-  if (parsed.data.competencia > competenciaDe(ano, mes)) return NextResponse.json({ erro: "Não dá para fechar um mês futuro" }, { status: 400 });
+  if (parsed.data.competencia > competenciaDe(ano, mes)) return NextResponse.json({ erro: "Mês futuro não pode ser fechado" }, { status: 400 });
 
   const r = await fecharMes(session.user!.empresaId, parsed.data.competencia, session.user!.name ?? session.user!.email ?? "usuário");
   return NextResponse.json({ ok: true, ...r });

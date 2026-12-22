@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { LinkMenu } from "@/components/layout/link-menu";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -31,7 +31,7 @@ export function MobileBottomNav() {
         {itens.map(({ href, icone: Icone, label }) => {
           const ativo = pathname === href || pathname.startsWith(href + "/");
           return (
-            <Link
+            <LinkMenu
               key={href}
               href={href}
               aria-current={ativo ? "page" : undefined}
@@ -42,7 +42,7 @@ export function MobileBottomNav() {
             >
               <Icone className="w-5 h-5" />
               <span className="text-[10px] font-medium">{label}</span>
-            </Link>
+            </LinkMenu>
           );
         })}
         <button

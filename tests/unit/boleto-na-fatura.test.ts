@@ -13,10 +13,12 @@ describe("boleto na fatura", () => {
 
   it("a tela da fatura só oferece emitir com o banco ligado e a permissão de contas a receber", () => {
     const s = readFileSync(path.resolve(__dirname, "../../components/medicao/medicao-acoes.tsx"), "utf8");
-    expect(s).toContain('const podeEmitirBoleto = usePermissoes().pode("financeiro", "contasReceber");');
-    expect(s).toContain("const emiteNoBanco = !!bancoAtivo && podeMexer && podeEmitirBoleto;");
+    expect(s).toContain('const podeReceber = usePermissoes().pode("financeiro", "contasReceber");');
+    expect(s).toContain("const emiteNoBanco = !!bancoAtivo && podeMexer && podeReceber;");
     expect(s).toContain("data-emitir-boleto-fatura");
     const p = readFileSync(path.resolve(__dirname, "../../app/(dashboard)/financeiro/faturas/[id]/page.tsx"), "utf8");
-    expect(p).toContain("bancoAtivo={!!integracaoInter?.ativo}");
+    // O Inter (como sempre) ou o Itaú ligado
+    expect(p).toContain("const bancoBoletoLigado = !!integracaoInter?.ativo || await adaptadorItau.ativo(empresaId);");
+    expect(p).toContain("bancoAtivo={bancoBoletoLigado}");
   });
 });

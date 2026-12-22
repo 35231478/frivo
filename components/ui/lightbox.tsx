@@ -58,7 +58,7 @@ export function Lightbox({ itens, indice, onIndice, onFechar, camada }: {
   if (!item || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className={cn("fixed inset-0 flex flex-col bg-ink/95", camada ? CAMADA[camada] : CAMADA.lightbox)} role="dialog" aria-modal="true" aria-label={`Foto: ${item.titulo}`} data-lightbox>
+    <div className={cn("fixed inset-0 flex flex-col bg-ink/95 pt-[var(--area-segura-topo)] pb-[var(--area-segura-baixo)]", camada ? CAMADA[camada] : CAMADA.lightbox)} role="dialog" aria-modal="true" aria-label={`Foto: ${item.titulo}`} data-lightbox>
       <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-5 sm:py-3 text-white shrink-0">
         <span className="text-sm tabular-nums text-white/80" aria-live="polite" data-lightbox-contador>{varios ? `${indice + 1} de ${itens.length}` : ""}</span>
         <div className="flex items-center gap-1">
@@ -100,7 +100,7 @@ export function Lightbox({ itens, indice, onIndice, onFechar, camada }: {
         )}
       </div>
 
-      <div className="shrink-0 px-4 py-3 sm:px-6 sm:py-4 text-white max-w-3xl w-full mx-auto">
+      <div /* largura-propria: diálogo: a legenda da foto ampliada (lib/layout/largura-conteudo.ts) */ className="shrink-0 px-4 py-3 sm:px-6 sm:py-4 text-white max-w-3xl w-full mx-auto">
         <p className="font-semibold leading-snug" data-lightbox-legenda>{item.titulo}</p>
         {item.detalhes?.filter(Boolean).map((d, i) => <p key={i} className="text-sm text-white/75 leading-snug" data-lightbox-detalhe>{d}</p>)}
       </div>

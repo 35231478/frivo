@@ -9,6 +9,8 @@ import { rotuloPermissao, type Acao } from "@/lib/permissoes";
 import { digitos, formatarDocumento, tipoDocumento } from "@/lib/documento";
 import { formatarMoeda, LABELS_ORIGEM, LABELS_PERIODICIDADE, LABELS_SEGMENTO, LABELS_TIPO_CONTATO, LABELS_TIPO_CONTRATO, LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { normalizarCodigoProduto, normalizarCodigoServico } from "@/lib/cadastros/codigos";
+import { formatarNcm, ORIGEM_MERCADORIA } from "@/lib/compras/rotulos";
+import { formatarCest } from "@/lib/nfe/fiscal-produto";
 import {
   chaveNome, mesmoValor, numero, opcao, texto, tipoChave, type ColunaImportacao, type ContextoImportacao, type DefImportacao, type LinhaAnalisada, type OpcaoRef, type ResultadoLinha,
 } from "@/lib/importacao/motor";
@@ -616,6 +618,26 @@ export const OPCOES_USO_PRODUTO: OpcaoRef[] = [
   { valor: "PECA", rotulo: "Peça", aceitos: ["peca", "pecas", "peca de reposicao", "venda a parte", "vendida a parte", "produto", "revenda"] },
 ];
 
+/** NF-e de produto (PR6): as colunas fiscais da planilha de produtos. Alterar exige Financeiro › Fiscal, como na tela. */
+const FISCAL_PLANILHA = "Dado fiscal: exige a permissão Financeiro › Fiscal (NFS-e).";
+export const COLUNAS_FISCAIS_PRODUTO: ColunaImportacao[] = [
+  { chave: "ncm", titulo: "ncm", ajuda: `NCM com 8 dígitos (com ou sem pontos). Sem ele o produto não sai na NF-e. ${FISCAL_PLANILHA}`, exemplo: "8415.10.11", apelidos: ["codigo_ncm", "ncm_sh", "classificacao_fiscal"] },
+  { chave: "cest", titulo: "cest", ajuda: `CEST com 7 dígitos, só para mercadoria com substituição tributária. ${FISCAL_PLANILHA}`, exemplo: "", apelidos: ["codigo_cest"] },
+  { chave: "origem", titulo: "origem", ajuda: `Origem da mercadoria, de 0 a 8 (0 = Nacional; aceita também "0 - Nacional"). Vazio na NF-e = 0. ${FISCAL_PLANILHA}`, exemplo: "0", apelidos: ["origem_mercadoria", "origem_da_mercadoria", "procedencia"] },
+  { chave: "unidade_tributavel", titulo: "unidade_tributavel", ajuda: `Unidade tributável (ex.: UN, KG). Vazio na NF-e = a unidade do produto. ${FISCAL_PLANILHA}`, exemplo: "UN", apelidos: ["unidade_tributaria", "un_tributavel", "utrib"] },
+  { chave: "ean", titulo: "ean", ajuda: `Código de barras (EAN/GTIN), opcional. Vazio na NF-e = SEM GTIN. ${FISCAL_PLANILHA}`, exemplo: "", apelidos: ["gtin", "codigo_barras", "codigo_de_barras", "ean13"] },
+];
+
+/** "0", "0 - Nacional", "0 – Nacional" ou "Nacional" → "0"; vazio = não muda */
+export function lerOrigemMercadoria(v: Celula): { valor?: string; erro?: string } {
+  const t = texto(v);
+  if (!t) return {};
+  const m = /^\s*(\d)(?:\s*[-–—.:)]|\s|$)/.exec(t);
+  if (m && ORIGEM_MERCADORIA[m[1]]) return { valor: m[1] };
+  const porNome = Object.entries(ORIGEM_MERCADORIA).find(([, nome]) => chaveNome(nome) === chaveNome(t));
+  return porNome ? { valor: porNome[0] } : { erro: `origem: “${t}” não é uma origem da mercadoria (de 0 a 8).` };
+}
+
 const produtos: DefImportacao = {
   entidade: "produtos", singular: "produto", plural: "produtos", chaveDescricao: "id_sistema ou código; sem código, o nome",
   colunas: [
@@ -629,6 +651,8 @@ const produtos: DefImportacao = {
     // ANOTAÇÕES 02/12 (Estoque): texto livre; vazio = não muda o que já está no cadastro
     { chave: "local_estoque", titulo: "local_estoque", ajuda: "Onde o produto fica guardado (ex.: Almoxarifado · prateleira B3). Vazio = não muda.", exemplo: "Almoxarifado · prateleira B3", apelidos: ["local", "local_no_estoque", "localizacao", "localizacao_estoque", "endereco_estoque"] },
     { chave: "codigo_origem", titulo: "codigo_origem", ajuda: "O código do produto no sistema anterior (ex.: o Cód. Field), só para consulta e busca. Não é o código do Frivo. Vazio = não muda.", exemplo: "004512", apelidos: ["cod_origem", "cod_field", "codigo_field", "codigo_externo", "cod_externo", "codigo_sistema_anterior", "codigo_antigo", "cod_antigo"] },
+    // NF-e de produto (PR6): os dados fiscais do produto (os do Conta Azul entram direto). Vazio = não muda.
+    ...COLUNAS_FISCAIS_PRODUTO,
     COLUNA_ID,
   ],
   // O código do produto é sempre do sistema: informado e inexistente = erro (não inventa número)
@@ -638,7 +662,9 @@ const produtos: DefImportacao = {
   exportar: (p) => ({
     codigo: txt(p.codigo), nome: txt(p.nome), descricao: txt(p.descricao), unidade: rotuloDe(UNIDADES_PRODUTO, p.unidade),
     valor_padrao: num(p.valorPadrao, 2), estoque_minimo: num(p.estoqueMinimo), uso: rotuloDe(OPCOES_USO_PRODUTO, p.uso),
-    local_estoque: txt(p.localEstoque), codigo_origem: txt(p.codigoOrigem), id_sistema: txt(p.id),
+    local_estoque: txt(p.localEstoque), codigo_origem: txt(p.codigoOrigem),
+    ncm: txt(formatarNcm(p.ncm as string | null)), cest: txt(formatarCest(p.cest as string | null)), origem: txt(p.origemMercadoria),
+    unidade_tributavel: txt(p.unidadeTributavel), ean: txt(p.gtin), id_sistema: txt(p.id),
   }),
   validar(v, ctx) {
     const erros: string[] = [];
@@ -653,9 +679,12 @@ const produtos: DefImportacao = {
     const estoque = lerNumero(v.estoque_minimo, "estoque_minimo", erros, { inteiro: true });
     const uso = opcao(v.uso, OPCOES_USO_PRODUTO, "uso");
     if (uso.erro) erros.push(uso.erro);
+    const origem = lerOrigemMercadoria(v.origem);
+    if (origem.erro) erros.push(origem.erro);
     return validarPeloCadastro(CADASTROS.produtos, {
       nome: rotulo || undefined, descricao: texto(v.descricao), unidade: un.valor, valorPadrao: valor, estoqueMinimo: estoque, uso: uso.valor,
       localEstoque: texto(v.local_estoque), codigoOrigem: texto(v.codigo_origem),
+      ncm: texto(v.ncm), cest: texto(v.cest), origemMercadoria: origem.valor, unidadeTributavel: texto(v.unidade_tributavel), gtin: texto(v.ean),
     }, erros, rotulo, chavesItem(id, cod.codigo, rotulo), ctx);
   },
 };

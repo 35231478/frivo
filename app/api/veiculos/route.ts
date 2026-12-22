@@ -1,3 +1,4 @@
+import { veiculoComPlaca } from "@/lib/veiculos/placa-repetida";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return erroDeValidacao(parsed.error);
 
   const placa = parsed.data.placa.toUpperCase().trim();
-  const existente = await prisma.veiculo.findFirst({ where: { empresaId, placa } });
+  const existente = await veiculoComPlaca(empresaId, placa);
   if (existente) return NextResponse.json({ erro: "Placa já cadastrada" }, { status: 409 });
 
   const { documentos, responsavelId, equipeId, proximaRevisaoData, seguroVencimento, fotos: fotosBrutas, fotosRotulos: rotulosBrutos, ...rest } = parsed.data;

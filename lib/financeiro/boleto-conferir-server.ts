@@ -9,9 +9,11 @@
  */
 import { prisma } from "@/lib/prisma";
 import { adaptadorDoBoleto, adaptadores } from "@/lib/bancos";
+import type { IdBancoCobranca } from "@/lib/bancos/registro";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 import { partesDoRecebimento, type Conferencia } from "@/lib/financeiro/boleto-situacao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { voltarFaturaSemBoleto } from "@/lib/financeiro/fatura-boleto-server";
 import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
 
 /** A conta bancária onde o dinheiro do boleto do Inter entra (mudou para o adaptador do Inter; o nome de sempre fica) */
@@ -86,6 +88,7 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
     mudou = true;
   } else if ((conferencia === "CANCELADO" || conferencia === "VENCIDO") && conta.boletoStatus === "EMITIDO") {
     await prisma.contaReceber.update({ where: { id: conta.id }, data: { boletoStatus: conferencia } });
+    await voltarFaturaSemBoleto(conta.id);
     mudou = true;
   }
   return { conferencia, situacaoBanco, mudou };
@@ -101,14 +104,15 @@ const LOTE = 100;
 export async function conferirBoletosEmAberto(empresaId: string, o: { limite?: number; prazo?: number } = {}) {
   const limite = o.limite ?? 200;
   let total = 0, pagos = 0, cancelados = 0, erros = 0;
-  let ultimaCausa: string | null = null;
+  // Por banco (o boleto é conferido no banco que o emitiu; vazio = Inter): a falha vai para o cartão de cada um
+  const porBanco = new Map<IdBancoCobranca, { total: number; erros: number; causa: string | null }>();
   // Os já vistos nesta rodada ficam de fora (os que seguem em aberto continuam EMITIDO)
   const vistos: string[] = [];
   let completo = false;
   while (total < limite && (!o.prazo || Date.now() < o.prazo)) {
-    const lote: { id: string }[] = await prisma.contaReceber.findMany({
+    const lote: { id: string; boletoBanco: string | null }[] = await prisma.contaReceber.findMany({
       where: { empresaId, boletoStatus: "EMITIDO", boletoId: { not: null }, excluidaEm: null, ...(vistos.length ? { id: { notIn: vistos } } : {}) },
-      select: { id: true },
+      select: { id: true, boletoBanco: true },
       orderBy: [{ boletoEmitidoEm: { sort: "asc", nulls: "first" } }, { id: "asc" }],
       take: Math.min(LOTE, limite - total),
     });
@@ -117,16 +121,24 @@ export async function conferirBoletosEmAberto(empresaId: string, o: { limite?: n
       if (o.prazo && Date.now() >= o.prazo) break;
       total++;
       vistos.push(c.id);
+      const id = adaptadorDoBoleto(c.boletoBanco).id;
+      const b = porBanco.get(id) ?? { total: 0, erros: 0, causa: null };
+      porBanco.set(id, b);
+      b.total++;
       try {
         const r = await conferirBoletoDaConta(empresaId, c.id);
-        if (r.conferencia === null) { erros++; ultimaCausa = r.erro ?? ultimaCausa; }
+        if (r.conferencia === null) { erros++; b.erros++; b.causa = r.erro ?? b.causa; }
         else if (r.mudou && r.conferencia === "PAGO") pagos++;
         else if (r.mudou && (r.conferencia === "CANCELADO" || r.conferencia === "VENCIDO")) cancelados++;
-      } catch (e) { erros++; ultimaCausa = (e as Error)?.message || ultimaCausa; }
+      } catch (e) { erros++; b.erros++; b.causa = (e as Error)?.message || b.causa; }
     }
   }
-  // A tela de integração: nenhuma conferência deu certo = "Com erro" com a causa; alguma deu = some o erro
-  if (total > 0) await registrarConversaComBanco(empresaId, erros === total ? ultimaCausa ?? "o banco não respondeu" : null);
+  // A tela de integração, por banco: nenhuma conferência deu certo = "Com erro" com a causa; alguma deu = some o erro
+  for (const [banco, b] of porBanco) {
+    const erro = b.erros === b.total ? b.causa ?? "o banco não respondeu" : null;
+    if (banco === "INTER") await registrarConversaComBanco(empresaId, erro);
+    else await registrarConversaComBanco(empresaId, erro, new Date(), banco);
+  }
   return { total, pagos, cancelados, erros, completo };
 }
 

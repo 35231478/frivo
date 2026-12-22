@@ -8,7 +8,9 @@ import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
 import { emailContatoPrincipal } from "@/lib/cliente/cobranca-destino";
 import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, textoPrazo, blocoPixDoBoleto, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
-import { formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
+import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
+import { formatarCpfCnpj, formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
+import { valoresDoRecibo } from "@/lib/financeiro/recibo";
 import { diasAteDiaCivil } from "@/lib/fuso";
 import { adaptadorDoBoleto } from "@/lib/bancos";
 import { pdfDoDataUrl } from "@/lib/financeiro/boleto-situacao";
@@ -78,7 +80,7 @@ export async function enviarEmail(empresaId: string, p: {
   const [empresa, visual] = await Promise.all([
     prisma.empresa.findUnique({
       where: { id: empresaId },
-      select: { nome: true, nomeFantasia: true, telefone: true, celular: true, email: true, site: true, logo: true, endereco: true, cidade: true, estado: true },
+      select: SELECT_EMPRESA_EMAIL,
     }),
     // A cor da empresa (a do portal) no cabeçalho e no botão, e o logo do portal quando houver (Varredura POR-12)
     prisma.configuracao.findUnique({ where: { empresaId }, select: { portalCorPrimaria: true, portalLogo: true } }),
@@ -93,9 +95,10 @@ export async function enviarEmail(empresaId: string, p: {
   const assuntoBase = tpl?.assunto ?? def?.assunto ?? "{{empresa_nome}}";
   const corpoBase = tpl?.corpo ?? def?.corpo ?? "";
 
+  const dadosEmpresa = empresaDoEmail(empresa);
   const vars: Record<string, string> = {
-    empresa_nome: empresa.nomeFantasia ?? empresa.nome,
-    empresa_telefone: empresa.telefone ?? empresa.celular ?? "",
+    empresa_nome: dadosEmpresa.nome,
+    empresa_telefone: dadosEmpresa.telefone ?? "",
     empresa_email: empresa.email ?? "",
     empresa_site: empresa.site ?? "",
     ...p.variaveis,
@@ -104,7 +107,6 @@ export async function enviarEmail(empresaId: string, p: {
   const assunto = substituirVariaveis(assuntoBase, vars);
   const corpoHtml = substituirVariaveisHtml(corpoBase, vars);
   const botaoUrl = def?.botaoVar ? vars[def.botaoVar] : undefined;
-  const dadosEmpresa: DadosEmpresaEmail = { nome: empresa.nomeFantasia ?? empresa.nome, telefone: empresa.telefone ?? empresa.celular, email: empresa.email, site: empresa.site, endereco: empresa.endereco, cidade: empresa.cidade, estado: empresa.estado, logo: empresa.logo };
   const logo = await logoEmLinha(visual?.portalLogo || empresa.logo);
   const html = montarEmailHtml({ empresa: dadosEmpresa, corpoHtml, botaoLabel: botaoUrl ? def?.botaoLabel : undefined, botaoUrl: botaoUrl || undefined, cor: visual?.portalCorPrimaria, logoSrc: logo ? `cid:${CID_LOGO}` : null });
 
@@ -158,8 +160,8 @@ export async function enviarEmailInterno(
 export async function enviarEmailTeste(empresaId: string, para: string): Promise<ResultadoEmail> {
   const cfg = await carregarConfig(empresaId);
   if (!cfg?.completo) return { ok: false, erro: "Preencha API Key e remetente e ative os e-mails." };
-  const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, telefone: true, email: true, site: true, logo: true, endereco: true, cidade: true, estado: true } });
-  const dados: DadosEmpresaEmail = { nome: empresa?.nomeFantasia ?? empresa?.nome ?? "Frivo", telefone: empresa?.telefone, email: empresa?.email, site: empresa?.site, endereco: empresa?.endereco, cidade: empresa?.cidade, estado: empresa?.estado, logo: empresa?.logo };
+  const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_EMAIL });
+  const dados: DadosEmpresaEmail = empresa ? empresaDoEmail(empresa) : { nome: "Frivo" };
   const html = montarEmailHtml({ empresa: dados, corpoHtml: "<p>Este é um <strong>e-mail de teste</strong>. Se ele chegou, a configuração do Resend está funcionando.</p>" });
   try {
     const resend = new Resend(cfg.apiKeyDecrypted!);
@@ -319,7 +321,7 @@ export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean
     tipo: "BOLETO_EMITIDO", para: dest.para, cc: dest.cc,
     referenciaId: c.id, referenciaTipo: "ContaReceber",
     variaveis: {
-      cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, cliente_cnpj: c.cliente.cpfCnpj, valor: formatarMoeda(saldoDaConta(c)),
+      cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, cliente_cnpj: formatarCpfCnpj(c.cliente.cpfCnpj), valor: formatarMoeda(saldoDaConta(c)),
       vencimento: (c.boletoVencimento ?? c.dataVencimento) ? formatarData((c.boletoVencimento ?? c.dataVencimento)!) : "—",
       descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c), linha_digitavel: linha || "—",
       pix_boleto: blocoPixDoBoleto(c.boletoStatus === "EMITIDO" ? c.boletoPixCopiaECola : null),
@@ -369,7 +371,7 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number)
 }
 
 export async function enviarConfirmacaoPagamento(contaReceberId: string): Promise<ResultadoEmail> {
-  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
+  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recebimentos: { where: { estornadoEm: null }, orderBy: { data: "asc" }, select: { data: true, formaPagamento: true, valor: true, jurosMulta: true, desconto: true } }, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada." };
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId: c.empresaId } });
   if (!cfg?.notifConfirmacaoPagamento || !c.cliente.emailReceberConfirmacoes) return { ok: false, erro: "Notificação desativada." };
@@ -377,7 +379,7 @@ export async function enviarConfirmacaoPagamento(contaReceberId: string): Promis
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   return enviarEmail(c.empresaId, {
     tipo: "CONFIRMACAO_PAGAMENTO", para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
-    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(Number(c.valor)), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }) },
+    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(valoresDoRecibo(c).total), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }) },
   });
 }
 
@@ -408,7 +410,7 @@ export async function enviarOrcamento(orcamentoId: string): Promise<ResultadoEma
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   const r = await enviarEmail(o.empresaId, {
     tipo: "ORCAMENTO_ENVIADO", para: dest.para, cc: dest.cc, referenciaId: o.id, referenciaTipo: "Orcamento",
-    variaveis: { cliente_nome: o.cliente.nomeFantasia ?? o.cliente.nome, cliente_cnpj: o.cliente.cpfCnpj, numero_orcamento: numeroDoOrcamentoParaOCliente(o.codigo), valor: formatarMoeda(Number(o.totalGeral)), link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
+    variaveis: { cliente_nome: o.cliente.nomeFantasia ?? o.cliente.nome, cliente_cnpj: formatarCpfCnpj(o.cliente.cpfCnpj), numero_orcamento: numeroDoOrcamentoParaOCliente(o.codigo), valor: formatarMoeda(Number(o.totalGeral)), link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
   });
   return { ...r, para: dest.para, cc: dest.cc };
 }

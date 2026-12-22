@@ -12,7 +12,7 @@ export function Rodape() {
   const contato = contatoDeVendas();
   return (
     <footer className="border-t border-surface-border bg-white">
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <div /* largura-propria: página pública (lib/layout/largura-conteudo.ts) */ className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
           <div>
             <FrivoLogo size="md" variant="dark" showSubtitle={false} />

@@ -1,0 +1,21 @@
+import { NextRequest, NextResponse } from "next/server";
+import { criarPersonalizado, listarPersonalizados, quemPersonaliza } from "@/lib/financeiro/relatorios-personalizados-server";
+import { schemaCriarPersonalizado } from "@/lib/financeiro/relatorios-personalizados";
+
+/** GET /api/financeiro/relatorios/personalizados — a aba Personalizados de quem pede (só os relatórios que ele abre) */
+export async function GET() {
+  const q = await quemPersonaliza();
+  if (q.resposta) return q.resposta;
+  return NextResponse.json({ personalizados: await listarPersonalizados(q.u) });
+}
+
+/** POST — salva um relatório personalizado: { nome, relatorioId, url, periodoAtual } */
+export async function POST(req: NextRequest) {
+  const q = await quemPersonaliza();
+  if (q.resposta) return q.resposta;
+  const p = schemaCriarPersonalizado.safeParse(await req.json().catch(() => null));
+  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  const r = await criarPersonalizado(q.u, p.data);
+  if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
+  return NextResponse.json({ id: r.id }, { status: 201 });
+}
