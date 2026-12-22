@@ -72,7 +72,7 @@ export function PacoteContador({ inicial, meses, padrao, contadores, emailConfig
     <section className="space-y-4" data-pacote-contador>
       <div>
         <h2 className="text-base font-semibold text-ink">Pacote mensal</h2>
-        <p className="text-sm text-ink-muted">O ZIP do mês: notas emitidas e recebidas (XML e PDF), contas pagas e recebidas, extrato de cada conta, comprovantes e DRE.</p>
+        <p className="text-sm text-ink-muted">O ZIP do mês: notas (XML e PDF), contas pagas e recebidas, extratos, comprovantes e DRE.</p>
       </div>
 
       <div className="flex items-end gap-3 flex-wrap">

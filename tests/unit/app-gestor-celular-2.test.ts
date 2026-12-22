@@ -63,7 +63,9 @@ describe("camadas de tela cheia e folhas que sobem, no iPhone instalado", () => 
   });
   it("ações em massa: a folha que sobe no celular termina acima da barra de início (no sm+, janela no meio)", () => {
     const c = ler("components/acoes-massa/barra.tsx");
-    expect(c).toMatch(/"relative bg-white w-full rounded-t-card sm:rounded-card border border-surface-border shadow-elevated max-h-\[92vh\] overflow-y-auto pb-\[var\(--area-segura-baixo\)\] sm:pb-0"/);
+    // No padrão das janelas (lib/ui/janela.ts) só o corpo rola; o painel guarda o espaço da barra de início
+    expect(c).toMatch(/"relative bg-white w-full rounded-t-card sm:rounded-card border border-surface-border shadow-elevated max-h-\[92vh\] flex flex-col overflow-hidden pb-\[var\(--area-segura-baixo\)\] sm:pb-0"/);
+    expect(c).toMatch(/className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-4" data-corpo-janela/);
   });
   it("solicitações da agenda: fim acima da barra de início; tela cheia (aceitando) abaixo do relógio; X com 44 px", () => {
     const c = ler("components/calendario/solicitacoes-gaveta.tsx");

@@ -25,7 +25,7 @@ export default async function FechamentoPage({ searchParams }: { searchParams: P
   const mes = sp.mes && !conferirMes(sp.mes, hoje) ? sp.mes : mesAnterior(hoje);
   const avisos = avisosDoFechamento(await conferenciaDoMes(u.empresaId, mes), mes);
   return (
-    <div className="max-w-3xl mx-auto">
+    <div>
       <PageHeader title="Fechamento do mês" description="Um arquivo com o mês inteiro para o contador" backHref="/financeiro" />
       <FechamentoMes meses={mesesDoPacote(hoje)} padrao={mes} inicial={{ mes, avisos }} />
     </div>

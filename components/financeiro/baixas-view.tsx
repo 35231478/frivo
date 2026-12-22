@@ -176,7 +176,9 @@ export function BaixasView(p: BaixasViewProps) {
                     <tr key={b.id} className="hover:bg-surface-alt/40" data-baixa={b.id}>
                       <td className="sticky left-0 z-10 bg-white px-3 py-2 tabular-nums whitespace-nowrap text-ink max-sm:text-xs">{dataBaixa(b.dia)}</td>
                       <td className="px-3 py-2">
-                        <Link href={b.href} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-baixa>{b.nome || "Sem nome"}</Link>
+                        {b.href
+                          ? <Link href={b.href} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-baixa>{b.nome || "Sem nome"}</Link>
+                          : <span className="font-medium text-ink">{b.nome}</span>}
                         <span className="block text-xs text-ink-muted truncate max-w-[18rem]">{b.descricao}</span>
                       </td>
                       <td className="px-3 py-2 text-ink-muted whitespace-nowrap">{b.contaNome}</td>

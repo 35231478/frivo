@@ -91,7 +91,7 @@ export function ExportarDadosClient({ inicial }: { inicial: ExportacaoTela[] }) 
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-ink">Todos os dados da empresa</p>
-            <p className="text-xs text-ink-muted mt-0.5">Clientes, equipamentos, OS com fotos, contratos e financeiro. Fica pronto em segundo plano: pode sair desta tela.</p>
+            <p className="text-xs text-ink-muted mt-0.5">Clientes, equipamentos, OS com fotos, contratos e financeiro, preparados em segundo plano.</p>
           </div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="O que exportar">

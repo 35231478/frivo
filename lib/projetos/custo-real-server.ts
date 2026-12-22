@@ -11,10 +11,12 @@ import { prisma } from "@/lib/prisma";
 import { calcularCusto, MODELOS_PADRAO, type Regime } from "@/lib/folha/calculo";
 import { dadosDoColaborador, listarModelos, modeloAplicado, type ModeloResumo } from "@/lib/folha/server";
 import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
-import { custoReal, horasDaAtividade, type CustoReal, type FontesCustoReal, type HorasPessoa } from "@/lib/projetos/custo-real";
+import { custoReal, horasDaAtividade, type ContaObra, type CustoReal, type FontesCustoReal, type HorasPessoa } from "@/lib/projetos/custo-real";
 import { movimentosDasOs } from "@/lib/estoque/custo-os-server";
 import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
+import { contasDeFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { juntarFolha, PREFIXO_FOLHA, ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -137,5 +139,10 @@ export async function fontesDasObras(empresaId: string, ids: readonly string[], 
 /** O custo real de cada obra (em lote). `porPessoa`: quem tem Financeiro › Custo de pessoal vê as horas e o custo de cada um */
 export async function custoRealDasObras(empresaId: string, ids: readonly string[], porPessoa: boolean, db: Db = prisma): Promise<Map<string, CustoReal>> {
   const fontes = await fontesDasObras(empresaId, ids, db);
-  return new Map([...fontes].map(([id, f]) => [id, custoReal(f, porPessoa)]));
+  // Sem a permissão, a conta de folha lançada na obra (pela categoria) também fica sem nome: uma linha com a soma
+  const folha = porPessoa ? new Set<string>() : await contasDeFolha(empresaId, [...fontes.values()].flatMap((f) => f.contas.map((c) => c.id)), db);
+  const semNome = (contas: readonly ContaObra[]) => juntarFolha(contas, (c) => folha.has(c.id), () => "obra", (g) => ({
+    id: `${PREFIXO_FOLHA}obra`, numero: "", descricao: ROTULO_FOLHA, valor: g.reduce((s, c) => s + Math.round(c.valor * 100), 0) / 100,
+  }));
+  return new Map([...fontes].map(([id, f]) => [id, custoReal({ ...f, contas: semNome(f.contas) }, porPessoa)]));
 }

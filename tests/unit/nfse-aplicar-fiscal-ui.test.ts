@@ -141,7 +141,7 @@ describe("o formulário do modal", () => {
     await montar(GESTOR_FISCAL);
     await abrirModal();
     expect(texto(modal()!.querySelector("h3"))).toBe("Aplicar dados fiscais (NFS-e) 2 serviços");
-    expect(modal()!.querySelector(".relative.bg-white")!.className).toContain("sm:max-w-2xl");
+    expect(modal()!.querySelector(".relative.bg-white")!.className).toContain("max-w-[760px]");
     expect(texto(modal())).toContain("Campo vazio não muda nada.");
     expect([...modal()!.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual(["Classificação do serviço", "Tributação", "Discriminação"]);
     expect(campo("Código do serviço (LC 116)").placeholder).toBe("Não alterar");

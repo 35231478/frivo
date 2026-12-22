@@ -4,6 +4,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { TITULO_POSICAO } from "@/lib/financeiro/posicao-contas";
 import { ladosDaPosicao, posicaoDaEmpresa } from "@/lib/financeiro/posicao-contas-server";
 import { PosicaoContasView } from "@/components/financeiro/posicao-contas-view";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: TITULO_POSICAO };
 
@@ -18,6 +19,6 @@ export default async function PosicaoContasPage({ searchParams }: { searchParams
   const u = session.user;
   const lados = ladosDaPosicao(u);
   if (!lados.length) redirect("/sem-permissao");
-  const p = await posicaoDaEmpresa(u.empresaId, sp, lados);
+  const p = await posicaoDaEmpresa(u.empresaId, sp, lados, undefined, semFolhaPara(u));
   return <PosicaoContasView periodo={p.periodo} lado={p.lado} lados={lados} busca={p.busca} linhas={p.linhas} total={p.total} />;
 }
