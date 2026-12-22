@@ -259,14 +259,16 @@ export function lerTamanhoPreferido(): number | null {
  * Rodapé da lista: "Mostrando 26–50 de 312 clientes" + itens por página (25/50/100, lembrado) +
  * anterior / números / próxima. A página fica na URL (ou no estado, para quem passa `onNavegar` próprio).
  */
-export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo }: {
+export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo, padrao = TAMANHO_PADRAO }: {
   total: number; pagina: number; porPagina: number; rotulo?: string;
+  /** O tamanho com que a lista abre (sem ?por= na URL): 25 no operacional, 50 no resto. */
+  padrao?: number;
   onNavegar: (mudancas: Record<string, string | null>, manterPagina?: boolean) => void;
   /** "field": o rodapé das listas do operacional, como no Field (o financeiro segue o Conta Azul). */
   estilo?: "field";
 }) {
   if (total <= 0) return null;
-  if (estilo === "field") return <PaginacaoField total={total} pagina={pagina} porPagina={porPagina} onNavegar={onNavegar} />;
+  if (estilo === "field") return <PaginacaoField total={total} pagina={pagina} porPagina={porPagina} onNavegar={onNavegar} padrao={padrao} />;
   const { de, ate } = faixa(pagina, porPagina, total);
   const totalPaginas = Math.max(1, Math.ceil(total / porPagina));
   const ir = (p: number) => onNavegar({ pagina: p <= 1 ? null : String(p) }, true);
@@ -280,7 +282,7 @@ export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo 
       <div className="flex items-center gap-1.5 flex-wrap">
         <select
           value={porPagina} aria-label="Itens por página" data-por-pagina
-          onChange={(e) => { const n = Number(e.target.value); gravarTamanhoPreferido(n); onNavegar({ por: n === TAMANHO_PADRAO ? null : String(n) }); }}
+          onChange={(e) => { const n = Number(e.target.value); gravarTamanhoPreferido(n); onNavegar({ por: n === padrao ? null : String(n) }); }}
           className="bg-white border border-surface-border rounded-lg px-2 h-9 text-sm text-ink focus:outline-none focus:border-primary-500 mr-1"
         >
           {TAMANHOS_PAGINA.map((n) => <option key={n} value={n}>{n} por página</option>)}
@@ -310,8 +312,8 @@ export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo 
  * Rodapé no padrão do Field: "Itens por página [25]" e "1 - 25 de 312", com primeira, anterior, próxima e última.
  * Sem números de página: quem quer ir longe usa a última ou a busca.
  */
-function PaginacaoField({ total, pagina, porPagina, onNavegar }: {
-  total: number; pagina: number; porPagina: number;
+function PaginacaoField({ total, pagina, porPagina, onNavegar, padrao }: {
+  total: number; pagina: number; porPagina: number; padrao: number;
   onNavegar: (mudancas: Record<string, string | null>, manterPagina?: boolean) => void;
 }) {
   const { de, ate } = faixa(pagina, porPagina, total);
@@ -330,7 +332,7 @@ function PaginacaoField({ total, pagina, porPagina, onNavegar }: {
         Itens por página
         <select
           value={porPagina} data-por-pagina
-          onChange={(e) => { const n = Number(e.target.value); gravarTamanhoPreferido(n); onNavegar({ por: n === TAMANHO_PADRAO ? null : String(n) }); }}
+          onChange={(e) => { const n = Number(e.target.value); gravarTamanhoPreferido(n); onNavegar({ por: n === padrao ? null : String(n) }); }}
           className="bg-white border border-surface-border rounded-lg px-2 h-9 text-sm text-ink focus:outline-none focus:border-primary-500"
         >
           {TAMANHOS_PAGINA.map((n) => <option key={n} value={n}>{n}</option>)}

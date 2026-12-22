@@ -13,7 +13,7 @@ import { pode } from "@/lib/permissoes";
 import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
 import { ResumoRetencoes } from "@/components/medicao/medicao-retencoes";
 import { lerRegra, regimeDoCliente, sugestaoComRegra } from "@/lib/financeiro/regra-retencao";
-import { baseRetencoes, retencoesDaMedicao, retencoesDosServicos, SELECT_RETENCOES_SERVICO } from "@/lib/financeiro/retencoes";
+import { baseRetencoes, bloqueioRetencoesDaFatura, retencoesDaMedicao, retencoesDosServicos, SELECT_RETENCOES_SERVICO } from "@/lib/financeiro/retencoes";
 import { servicoNaIncidencia } from "@/lib/fiscal/iss-municipio";
 import { municipiosDasLinhas } from "@/lib/fiscal/iss-municipio-server";
 import { ArrowLeftRight, Building2, Layers, Receipt } from "lucide-react";
@@ -79,12 +79,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
 
   if (!medicao || !empresa) notFound();
   const vivas = medicao.contasReceber.filter((c) => c.status !== "CANCELADO");
-  const bloqueioRetencoes =
-    medicao.status === "PAGO" ? "Fatura paga: as retenções não mudam mais." :
-    medicao.status === "CANCELADA" ? "Fatura cancelada." :
-    vivas.some((c) => c.status === "RECEBIDO") ? "Conta já recebida: as retenções não mudam mais." :
-    vivas.some((c) => c.boletoStatus === "EMITIDO") ? "Boleto emitido: cancele o boleto para mudar as retenções." :
-    vivas.length > 1 ? "Fatura com várias contas (contratos): retenção não disponível aqui." : null;
+  const bloqueioRetencoes = bloqueioRetencoesDaFatura({ status: medicao.status, contas: vivas, notas: medicao.notasFiscais });
 
   // Fatura avulsa: "voltar" leva à origem (a OS ou o orçamento faturado)
   const origem = medicao.avulsa ? medicao.itens.find((i) => i.ordemServicoId || i.orcamentoId) : undefined;

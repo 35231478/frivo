@@ -56,15 +56,16 @@ export async function perfilDoContador(empresaId: string, db: Db, o: { criar: bo
   const existente = await db.perfilAcesso.findFirst({
     where: { empresaId, tipo: "CONTADOR", ativo: true },
     orderBy: { criadoEm: "asc" },
-    select: { id: true, nome: true, permissoes: true },
+    select: { id: true, nome: true, permissoes: true, exigirDoisFatores: true },
   });
   if (existente || !o.criar) return existente;
   return db.perfilAcesso.create({
     data: {
       empresaId, nome: PERFIL_CONTADOR_PADRAO.nome, descricao: PERFIL_CONTADOR_PADRAO.descricao, tipo: "CONTADOR",
       cor: CORES_PERFIL.CONTADOR, padraoSistema: false, ativo: true, permissoes: PRESETS.CONTADOR as unknown as Prisma.InputJsonValue,
+      exigirDoisFatores: PERFIL_CONTADOR_PADRAO.exigirDoisFatores,
     },
-    select: { id: true, nome: true, permissoes: true },
+    select: { id: true, nome: true, permissoes: true, exigirDoisFatores: true },
   });
 }
 
