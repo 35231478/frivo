@@ -40,10 +40,20 @@ Nenhuma tela fora da permissão abriu para o gestor (nada do financeiro) nem par
 | Informar recebimento pela linha | iPhone | ok | Mais ações › Informar recebimento › Confirmar; a conta fica Recebido |
 | Informar pagamento pela linha | Android | ok | Ações da conta › Informar pagamento › conta › Confirmar; a conta fica Paga |
 | Reagendar OS | iPhone | ok | OS › Editar atividade › nova data › Salvar; a data aparece na OS reaberta |
+| Trocar a equipe da atividade | Android | ok | OS agendada › Editar atividade › Quem executa: toca na equipe escolhida (sai) e na nova (entra) › Salvar e continuar; relida do servidor, só a nova. Escolher outra equipe sem tirar a antiga soma as duas (várias equipes por atividade, A9) |
+| Acompanhar e encerrar OS | iPhone | ok | OS em andamento › Acompanhar leva às atividades; Mais opções › Ajustar a situação à mão › Concluída › Aplicar; a OS fica Concluída |
+| Aprovar e recusar despesa de campo | Android | ok | Financeiro › Despesas de campo: a paga pela empresa pede a conta ou o cartão (o Aprovar fica desligado até escolher) e gera a conta paga; a do bolso entra no reembolso; a recusa grava o motivo |
+| Aprovar orçamento (Cliente aprovou) | iPhone | ok | orçamento enviado › Mais ações › Cliente aprovou › quem aprovou e por onde › Registrar aprovação; a situação vira Aprovado |
+| Enviar orçamento por e-mail pela linha | iPhone | ok | o ícone de e-mail da linha chama o envio (serviço de fora bloqueado pelo servidor do robô) |
+| Busca do topo | iPhone | ok | a lupa abre o campo; "Clínica Vitta" leva à ficha do cliente |
+| Sino (abrir por notificação) | Android | ok | a lista abre dentro da tela (16 a 344 px de 360) e o alerta leva à tela dele |
+| Conversas | iPhone | ok | a conversa abre com o campo de mensagem acima da barra de início |
+| QR do equipamento | iPhone | ok | a janela mostra o QR, o código, o link público, Imprimir etiqueta e Baixar |
+| Frivo IA | iPhone | ok | com o módulo desligado na empresa, a tela diz como ligar |
 
 Boleto, nota fiscal, e-mail e WhatsApp: só até a confirmação, com a rede de fora bloqueada pelo servidor do robô. O código de emissão de boletos não foi alterado.
 
-## Corrigido neste PR (componentes compartilhados)
+## Corrigido no primeiro PR (componentes compartilhados)
 
 | Problema | Onde aparecia | Correção | Teste |
 |---|---|---|---|
@@ -62,6 +72,14 @@ Com o servidor já corrigido, o robô passou de novo por 29 telas (administrador
 
 No painel "Montar equipes" (Equipes) o robô ainda marca itens da lista interna que a rolagem escondeu sob o topo do painel; no print, o painel rola inteiro com o título e o rodapé à vista (falso positivo do robô).
 
+## Corrigido na segunda rodada
+
+| Problema | Onde aparecia | Correção | Teste |
+|---|---|---|---|
+| A barra fixa de Cancelar e Cadastrar ficava 176 px acima do fim da tela e cobria o fim do formulário mesmo rolado até o fim | Novo veículo ("Documentos e observações"), Novo equipamento | `app/globals.css`: abaixo do lg a barra (`data-barra-acoes`) encosta no fim da área rolável, que já reserva a barra de baixo | `tests/unit/app-gestor-celular-2.test.ts` |
+| O X e o número da ficha sob o relógio; "Salvar e continuar" sob a barra de início no fim | ficha sobre a lista: OS, orçamento, equipamento | `components/listagem/painel-sobre-lista.tsx`: área segura no topo e no fim do painel (no computador vale 0; na impressão, sem espaço) | idem |
+| X de remover (18 px) e "Tornar responsável" (20 px de altura) | quem executa: nova OS, gerar OS do orçamento, editar atividade | `components/os/seletor-tecnicos.tsx`: 44 px de toque abaixo do lg, sem mudar a altura do chip; mais folga entre as linhas | idem |
+
 ## Pendente
 
 | Problema | Onde | Motivo de ficar para depois |
@@ -69,8 +87,6 @@ No painel "Montar equipes" (Equipes) o robô ainda marca itens da lista interna 
 | Título cortado com o aparelho deitado ("Contas a…") | Contas a pagar e a receber | os dois arquivos estão em 4 PRs abertos (1242, 1250, 1253, 1264) |
 | "Faturar o mês" some no celular (só `md:` para cima e fora do Mais opções) | Contas a receber | mesmo arquivo dos PRs acima |
 | Tabela larga no celular (rola para o lado dentro do quadro) | relatórios DRE, DRE por centro de custo, visão de caixa, baixas, relação de contas; itens do contrato | tabela por mês é larga por natureza; virar cartão é mudança de tela, não de componente |
-
-Corrigido na segunda rodada: a barra fixa de Cancelar e Cadastrar do veículo e do equipamento ficava 176 px acima do fim da tela e cobria o fim do formulário ("Documentos e observações") mesmo rolado até o fim (regra comum em `app/globals.css`, só abaixo do lg).
 
 Conferido no aparelho depois da correção e retirado da lista: as telas de configurações abrem na gaveta comum e o Salvar fica acima da barra de início; o painel "Montar equipes" rola inteiro com o topo e o rodapé à vista; a ajuda do Horário comercial abre abaixo do relógio; o erro de hidratação não se repetiu (Chrome no fuso de São Paulo e em UTC); o salvar lento mostra o botão desligado com o ícone girando (o robô procurava o texto).
 
