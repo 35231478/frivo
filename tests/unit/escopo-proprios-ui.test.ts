@@ -32,7 +32,7 @@ describe("editor de perfil › Ver só os próprios", () => {
     expect(chave("Orçamentos: Ver só os próprios")).toBeTruthy();
     expect(chave("Ordens de serviço: Ver só os próprios")).toBeTruthy();
     const rotulos = [...document.body.querySelectorAll("[data-acao-restritiva]")];
-    expect(rotulos).toHaveLength(2);
+    expect(rotulos).toHaveLength(3); // e "Ocultar CPF, RG e documentos", na Equipe (22/12)
     expect(rotulos[0].getAttribute("title")).toMatch(/^Limita: vê só os orçamentos em que é o vendedor/);
   });
 

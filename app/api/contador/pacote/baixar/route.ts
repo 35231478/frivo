@@ -10,5 +10,5 @@ export async function GET(req: NextRequest) {
   const g = await guardaDoPacote();
   if (g.resposta) return g.resposta;
   const mes = req.nextUrl.searchParams.get("mes") ?? "";
-  return responderPacote(async () => respostaArquivo(await baixarPacote(g.ator.empresaId, mes), "application/zip"));
+  return responderPacote(async () => respostaArquivo(await baixarPacote(g.ator.empresaId, mes, undefined, g.ator.semFolha), "application/zip"));
 }

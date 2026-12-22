@@ -5,6 +5,7 @@ import { validarRegra } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { ErroRecorrencia, tornarContaRecorrente } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { recorrenciaUpdateSchema } from "@/lib/validations";
 import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { recusaFolha, recusaVirarFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
  * TORNAR RECORRENTE uma conta a pagar que já existe: a conta NÃO é recriada — continua com o
@@ -15,11 +16,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
+  const folha = await recusaFolha(guard.session.user!, id);
+  if (folha) return folha;
   const empresaId = guard.session.user.empresaId;
 
   const parsed = recorrenciaUpdateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
   const d = parsed.data;
+  const viraFolha = await recusaVirarFolha(guard.session.user!, d);
+  if (viraFolha) return viraFolha;
 
   // A conta dá a descrição, o favorecido e o valor que faltarem; a regra precisa estar completa
   const conta = await prisma.contaPagar.findFirst({ where: { id, empresaId } });

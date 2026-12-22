@@ -113,10 +113,25 @@ describe.skipIf(!URL_PG)("SEG-35: Acesso ao app num login que já existe (Postgr
     expect(await senhaDe("u-joao")).not.toBe("x");
   });
 
-  it("bloquear e reativar sem senha continuam livres; login novo segue como sempre", async () => {
+  it("decisão de 22/12: bloquear, reativar e cancelar o convite de login com perfil maior: 403, nada muda", async () => {
+    const ativo = async (id: string) => (await prisma.usuario.findUnique({ where: { id } })).ativo;
     como("GERENTE", GESTOR_SEM_FINANCEIRO);
-    expect((await chamar("PUT", "t-joao", { acessoAtivo: false })).status).toBe(200);
+    expect((await chamar("PUT", "t-joao", { acessoAtivo: false })).status).toBe(403);
+    expect(await ativo("u-joao")).toBe(true);
+    expect((await chamar("POST", "t-joao", { acao: "cancelar" })).status).toBe(403);
+    await prisma.usuario.update({ where: { id: "u-joao" }, data: { ativo: false } });
+    expect((await chamar("PUT", "t-joao", { acessoAtivo: true })).status).toBe(403);
+    expect(await ativo("u-joao")).toBe(false);
+    como("ADMIN", permissoesTotais());
     expect((await chamar("PUT", "t-joao", { acessoAtivo: true })).status).toBe(200);
+    expect(await ativo("u-joao")).toBe(true);
+    expect((await chamar("PUT", "t-joao", { acessoAtivo: false })).status).toBe(200);
+  });
+
+  it("login do mesmo tamanho: bloquear e reativar seguem livres; login novo segue como sempre", async () => {
+    como("GERENTE", GESTOR_SEM_FINANCEIRO);
+    expect((await chamar("PUT", "t-pedro", { acessoAtivo: false })).status).toBe(200);
+    expect((await chamar("PUT", "t-pedro", { acessoAtivo: true })).status).toBe(200);
     expect((await chamar("PUT", "t-ana", { acessoAtivo: true, senha: SENHA })).status).toBe(200);
   });
 });
