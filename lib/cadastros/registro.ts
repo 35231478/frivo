@@ -1,3 +1,4 @@
+import "@/lib/forms/zod-ptbr";
 import { z } from "zod";
 import { corDado } from "@/lib/ui/tokens";
 import { COMPORTAMENTOS, LABEL_USO, OPCOES_USO, USO_PADRAO, USOS } from "@/lib/estoque/categoria";
@@ -33,6 +34,7 @@ import { BANCOS, bancoDoCodigo, rotuloBanco } from "@/lib/financeiro/bancos";
 import { BANDEIRAS, MODALIDADES, TIPOS_CONTA } from "@/lib/financeiro/contas-financeiras";
 import { TITULO_APP } from "@/lib/colaborador/app";
 import { formatarDocumento } from "@/lib/documento";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 const OPCOES_URGENCIA = URGENCIAS.map((u) => ({ value: u, label: URGENCIA_INFO[u].rotulo }));
 const ROTULO_URGENCIA: Record<string, string> = Object.fromEntries(URGENCIAS.map((u) => [u, URGENCIA_INFO[u].rotulo]));
@@ -250,10 +252,11 @@ const vazio = (v: unknown) => v === undefined || v === null || (typeof v === "st
 const textoOpcional = (max = 2000) => z.preprocess((v) => (vazio(v) ? null : v), z.string().trim().max(max).nullable());
 const nome = z.string().trim().min(1, "Nome é obrigatório.").max(200);
 
-/** Número opcional: "" vira null (não informado), aceita "12,5"; nunca erro 500. */
+/** Número opcional: "" vira null (não informado), aceita "12,5" e "1.234,56"; nunca erro 500. */
 const numero = (o: { inteiro?: boolean; min?: number } = {}) => z.preprocess((v) => {
   if (vazio(v)) return null;
-  if (typeof v === "string") { const n = Number(v.trim().replace(",", ".")); return Number.isFinite(n) ? n : v; }
+  // "1.500" é mil e quinhentos e "1.234,56" vale: a leitura única de lib/forms/erros (antes "1.500" gravava 1,50)
+  if (typeof v === "string") return numeroDigitado(v) ?? v;
   if (typeof v === "number" && !Number.isFinite(v)) return null;
   return v;
 }, (o.inteiro ? z.number({ invalid_type_error: "Informe um número." }).int("Use um número inteiro.") : z.number({ invalid_type_error: "Informe um número." }))
@@ -319,11 +322,7 @@ const codigoBanco = z.preprocess((v) => (vazio(v) ? null : typeof v === "string"
 /** Valor em reais que pode ser negativo (saldo inicial de conta no vermelho); vazio = null, aceita "1.234,56" */
 const valorComSinal = z.preprocess((v) => {
   if (vazio(v)) return null;
-  if (typeof v === "string") {
-    const s = v.trim();
-    const n = Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s);
-    return Number.isFinite(n) ? n : v;
-  }
+  if (typeof v === "string") return numeroDigitado(v) ?? v;
   return v;
 }, z.number({ invalid_type_error: "Informe um valor." }).min(-1e10, "Valor inválido.").max(1e10, "Valor inválido.").nullable());
 /** Data AAAA-MM-DD; vazio = null */
@@ -1360,6 +1359,17 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     }, { ordem: 0 }),
   },
 };
+
+/**
+ * Excluir de vez, como no Conta Azul (Ações: Editar, Excluir, Inativar): o cadastro digitado errado, que nada usa, sai
+ * da lista. Em uso, a rota recusa e diz onde (lib/cadastros/vinculos). Fora: usuários e contas financeiras (têm
+ * histórico próprio), naturezas e séries da NF-e, categorias financeiras e centros de custo (o plano deles decide).
+ */
+const EXCLUIVEIS: EntidadeCadastro[] = [
+  "produtos", "servicos", "cargos", "perfis-acesso", "modelos-encargos", "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo",
+  "fornecedores", "categorias-produto", "kits-material", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento",
+];
+for (const e of EXCLUIVEIS) CADASTROS[e].excluivel = true;
 
 export function ehEntidadeCadastro(v: string): v is EntidadeCadastro {
   return (ENTIDADES_CADASTRO as readonly string[]).includes(v);
