@@ -101,7 +101,7 @@ describe("plano expirado: envia, com 'Vigência encerrada'", () => {
   it("a mensagem ao cliente diz, em letras grandes, que a vigência acabou; sem isso, a de sempre", () => {
     const base = { contato: "Maria Lima", nomePmoc: "PMOC 2026", empresa: "Ventura (fictícia)", url: "https://x/rel", vigencia: "01/12/2025 a 20/11/2026" };
     expect(mensagemEnvio({ ...base, encerradaEm: "20/11/2026" })).toBe(
-      "Prezado(a) Maria,\n\nSegue o documento do PMOC 2026 (vigência: 01/12/2025 a 20/11/2026):\nhttps://x/rel\n\nVIGÊNCIA ENCERRADA em 20/11/2026: este plano não está mais em vigor.\n\nAtenciosamente,\nVentura (fictícia)");
+      "Olá, Maria.\n\nSegue o documento do PMOC 2026 (vigência: 01/12/2025 a 20/11/2026):\nhttps://x/rel\n\nVIGÊNCIA ENCERRADA em 20/11/2026: este plano não está mais em vigor.\n\nAtenciosamente,\nVentura (fictícia)");
     expect(mensagemEnvio(base)).not.toMatch(/ENCERRADA/);
   });
 });

@@ -45,7 +45,7 @@ describe("D4: Preferências sem as opções que nada lê", () => {
     };
     const c = await montar(createElement(ConfiguracoesClient as any, { empresa: { nome: "X" }, config, parte: "preferencias" }));
     for (const t of SEM_EFEITO_PREFERENCIAS) expect(c.textContent, t).not.toContain(t);
-    expect(c.textContent).toContain("Exigir prestação de contas de material para finalizar a OS");
+    expect(c.textContent).toContain("Exigir prestação de contas de material para concluir a OS");
     await act(async () => { (c.querySelector("[data-salvar-preferencias]") as HTMLButtonElement).click(); });
     expect(corpo[0]).toMatchObject({ osExigirFoto: true, osPermitirSemContrato: false, notifEmailAbrirOs: true, mostrarMapa: true });
   });

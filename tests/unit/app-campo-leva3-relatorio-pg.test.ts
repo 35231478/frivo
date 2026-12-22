@@ -21,6 +21,8 @@ const RAIZ = path.resolve(__dirname, "../..");
 vi.setConfig({ testTimeout: 60_000 });
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
+// Relatório único (e): o PDF da atividade leva ao da OS; aqui segue conferindo o PDF de uma atividade (o gerador de cada seção)
+vi.mock("@/lib/relatorio-os/destino-unico-server", async (orig) => ({ ...(await orig<object>()), destinoDoLinkDaAtividade: async () => null }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
 const comoTecnico = () => { sessao.atual = { user: { id: "uT", name: "João", email: "joao@clima.com", empresaId: "e1", role: "TECNICO", permissoes: PRESETS.TECNICO, tecnicoId: "t1" } }; };
