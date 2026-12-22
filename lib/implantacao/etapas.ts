@@ -41,6 +41,33 @@ export interface Contagens {
   cobrancaMateriais?: CobrancaMateriais | null;
   /** Etapa opcional "Financeiro" (mudança de sistema) */
   financeiro?: { contasFinanceiras: number; contasComSaldo: number; categorias: number; centrosCusto: number; fornecedores: number; contasReceber: number; contasPagar: number };
+  /**
+   * Virada: os totais para conferir com o sistema anterior (só na tela da Implantação, para quem vê o financeiro).
+   * Em aberto = a receber/atrasada (sem as previstas) e a pagar pendente/vencida/parcial, pelo saldo que falta.
+   */
+  conferencia?: Conferencia;
+}
+export interface Conferencia {
+  receberAberto: { qtd: number; valor: number };
+  receberVencido: number;
+  pagarAberto: { qtd: number; valor: number };
+  /** Soma dos saldos de hoje das contas ativas (null = alguma conta sem saldo inicial) */
+  saldoContas: number | null;
+  /** Receitas ligadas a contrato (o mês que o sistema anterior já cobrou) */
+  ligadasAContrato: number;
+}
+
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+/** Os totais da conferência da virada como itens da etapa Financeiro (texto no lugar da contagem) */
+export function itensConferencia(c: Conferencia | undefined): ItemEtapa[] {
+  if (!c) return [];
+  return [
+    { rotulo: "A receber em aberto", valor: c.receberAberto.qtd, texto: `${c.receberAberto.qtd.toLocaleString("pt-BR")} · ${brl(c.receberAberto.valor)}` },
+    { rotulo: "Vencido a receber", valor: c.receberVencido, texto: brl(c.receberVencido) },
+    { rotulo: "A pagar em aberto", valor: c.pagarAberto.qtd, texto: `${c.pagarAberto.qtd.toLocaleString("pt-BR")} · ${brl(c.pagarAberto.valor)}` },
+    { rotulo: "Saldo das contas hoje", valor: c.saldoContas ?? 0, texto: c.saldoContas == null ? "falta saldo inicial" : brl(c.saldoContas) },
+    { rotulo: "Mensalidades ligadas a contrato", valor: c.ligadasAContrato, texto: c.ligadasAContrato.toLocaleString("pt-BR") },
+  ];
 }
 
 export interface ItemEtapa {
@@ -172,6 +199,7 @@ const DEFINICOES = [
       { rotulo: "Fornecedores", valor: c.financeiro?.fornecedores ?? 0 },
       { rotulo: "Contas a receber", valor: c.financeiro?.contasReceber ?? 0 },
       { rotulo: "Contas a pagar", valor: c.financeiro?.contasPagar ?? 0 },
+      ...itensConferencia(c.conferencia),
     ],
     importacoes: ["contas-bancarias", "categorias-financeiras", "centros-custo", "fornecedores", "receitas", "despesas"], href: "/financeiro/contas-financeiras",
     nota: "Importe nesta ordem: cada planilha usa as anteriores. Os clientes vêm antes, na etapa de clientes. A planilha de pessoas do sistema anterior serve para clientes e para fornecedores: a coluna perfil decide quem entra em cada uma.",

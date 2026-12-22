@@ -226,6 +226,16 @@ export function mapearCabecalho(cab: Celula[], colunas: ColunaImportacao[], liga
   });
   pares.sort((a, b) => a.nota - b.nota || a.i - b.i);
   for (const p of pares) if (!usados.has(p.i) && !mapa.has(p.chave)) { mapa.set(p.chave, p.i); usados.add(p.i); }
+  // 3º: coluna OBRIGATÓRIA que ficou sem coluna e tem um apelido ligado a uma OPCIONAL fica com ela (ex.: a planilha de
+  // produtos do Conta Azul traz só "Descrição": sem coluna de nome, a descrição é o nome). O que a pessoa ligou não muda.
+  for (const x of colunas) {
+    if (!x.obrig || mapa.has(x.chave) || desligadas.has(x.chave) || (ligacoes && x.chave in ligacoes)) continue;
+    const dona = [...mapa].find(([chave, i]) => {
+      const c = colunas.find((y) => y.chave === chave);
+      return c && !c.obrig && !(ligacoes && chave in ligacoes) && (x.apelidos ?? []).includes(normalizar(textos[i]));
+    });
+    if (dona) { mapa.delete(dona[0]); mapa.set(x.chave, dona[1]); }
+  }
   const ignoradas = textos.filter((t, i) => t && !usados.has(i) && normalizar(t) && !COLUNAS_DE_SERVICO.has(normalizar(t)));
   return { mapa, ignoradas };
 }
