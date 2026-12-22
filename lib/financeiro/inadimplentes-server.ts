@@ -36,7 +36,9 @@ export async function inadimplentesDaEmpresa(empresaId: string, agora: Date = ne
   });
   const ultimas = contas.length
     ? await db.contaReceberEvento.groupBy({
-      by: ["contaReceberId"], where: { empresaId, tipo: "COBRANCA_ENVIADA", contaReceberId: { in: contas.map((c) => c.id) } },
+      // Caçada da cobrança K-7: só a cobrança feita por alguém (usuarioId) põe a parcela "Em andamento". O lembrete
+      // automático da régua (D0 no dia do vencimento) deixava toda parcela da régua fora de Atrasadas para sempre.
+      by: ["contaReceberId"], where: { empresaId, tipo: "COBRANCA_ENVIADA", usuarioId: { not: null }, contaReceberId: { in: contas.map((c) => c.id) } },
       _max: { criadoEm: true },
     })
     : [];

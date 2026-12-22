@@ -95,7 +95,7 @@ export default async function CalendarioPage({
     prisma.ordemServico.findMany({
       where: comEscopo(where, filtroOrdens(session.user)), // COM-1: "Ver só os próprios"
       select: {
-        id: true, numero: true, status: true, prioridade: true, origem: true, previsaoConclusao: true, prazoExecucao: true,
+        id: true, numero: true, chamadoNumero: true, status: true, prioridade: true, origem: true, previsaoConclusao: true, prazoExecucao: true,
         cliente: { select: { id: true, nome: true, nomeFantasia: true } },
         unidade: { select: { id: true, nome: true } },
         // Projetos (O-1, PR B): a obra da OS (o selo no cartão e o filtro "Obra")
@@ -176,6 +176,7 @@ export default async function CalendarioPage({
         chave: `${os.id}:${k}`,
         id: os.id,
         numero: os.numero,
+        chamadoNumero: os.chamadoNumero,
         origem: os.origem,
         atividadeId: ativ?.id ?? null,
         clienteId: os.cliente.id,
@@ -256,10 +257,10 @@ export default async function CalendarioPage({
           </div>
 
           <div className="order-3 sm:order-2 w-full sm:w-auto flex items-center gap-2 sm:pl-3 sm:border-l sm:border-surface-border">
-            <Link href={baseParams(anterior)} aria-label={rotuloVoltar} title={rotuloVoltar} data-periodo-anterior className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronLeft className="w-4 h-4" aria-hidden /></Link>
-            <Link href={baseParams(seguinte)} aria-label={rotuloAvancar} title={rotuloAvancar} data-periodo-seguinte className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronRight className="w-4 h-4" aria-hidden /></Link>
+            <Link prefetch={false} href={baseParams(anterior)} aria-label={rotuloVoltar} title={rotuloVoltar} data-periodo-anterior className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronLeft className="w-4 h-4" aria-hidden /></Link>
+            <Link prefetch={false} href={baseParams(seguinte)} aria-label={rotuloAvancar} title={rotuloAvancar} data-periodo-seguinte className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronRight className="w-4 h-4" aria-hidden /></Link>
             <div className="ml-1 text-base font-bold text-ink leading-tight whitespace-nowrap" data-rotulo-periodo>{rotuloPeriodo}</div>
-            <Link href={baseParams({ mes: hojeBR.mes + 1, ano: hojeBR.ano, dia: hojeBR.dia })}
+            <Link prefetch={false} href={baseParams({ mes: hojeBR.mes + 1, ano: hojeBR.ano, dia: hojeBR.dia })}
               className="ml-1 inline-flex items-center px-3 py-1 rounded-lg border border-primary-500 text-primary-600 text-xs font-semibold hover:bg-primary-50 transition-colors">
               Hoje
             </Link>
@@ -268,8 +269,8 @@ export default async function CalendarioPage({
           <div className="order-2 sm:order-3 ml-auto flex items-center gap-2">
             <AtualizarCalendario />
             <div className="flex rounded-lg border border-surface-border overflow-hidden text-sm">
-              <Link href={baseParams({ view: "mensal" })} aria-current={view === "mensal" ? "page" : undefined} className={cn("px-3 py-1.5", view === "mensal" ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>Mês</Link>
-              <Link href={baseParams({ view: "semanal" })} aria-current={view === "semanal" ? "page" : undefined} className={cn("px-3 py-1.5", view === "semanal" ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>Semana</Link>
+              <Link prefetch={false} href={baseParams({ view: "mensal" })} aria-current={view === "mensal" ? "page" : undefined} className={cn("px-3 py-1.5", view === "mensal" ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>Mês</Link>
+              <Link prefetch={false} href={baseParams({ view: "semanal" })} aria-current={view === "semanal" ? "page" : undefined} className={cn("px-3 py-1.5", view === "semanal" ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>Semana</Link>
             </div>
             {/* OP M12 (prints do Field, 18/12): como no Calendário do Field, a Nova OS também fica no topo da Agenda */}
             {podeCriarOs && <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-agenda-nova-os": "" }} />}

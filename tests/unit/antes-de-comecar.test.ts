@@ -27,7 +27,7 @@ describe("Antes de começar: as linhas", () => {
       reclamacoes: [{ descricao: "Ar da recepção não gela", data: DIA }, { descricao: "Barulho", data: DIA }],
       chamados: [{ numero: "OS-4480", descricao: "Pingando", abertoEm: DIA }],
     }), null);
-    expect(l).toEqual([{ assunto: "cliente", texto: "Reclamação aberta em 10/12: Ar da recepção não gela (mais 2)" }]);
+    expect(l).toEqual([{ assunto: "cliente", texto: "Reclamação aberta em 10/12: Ar da recepção não gela (mais 2)", conferir: "Ocorrências do local" }]);
   });
 
   it("chamado aberto do cliente (sem reclamação): o número do chamado", () => {
@@ -43,7 +43,7 @@ describe("Antes de começar: as linhas", () => {
       ],
       situacoes: [{ equipamento: "Split Recepção", situacao: "COM_RESTRICAO", necessidade: "Trocar capacitor", data: DIA }],
     }), null);
-    expect(l).toEqual({ assunto: "pendente", texto: "Split Copa parado desde 10/12: Não liga (mais 2)" });
+    expect(l).toEqual({ assunto: "pendente", texto: "Split Copa parado desde 10/12: Não liga (mais 2)", conferir: "Ocorrências do local" });
   });
 
   it("pendente: impedimento, atenção sem equipamento e a situação da última visita", () => {
@@ -200,7 +200,7 @@ describe("PR2: só o texto livre cortado vai ao modelo", () => {
       ultimaVisita: VISITA,
     }), null);
     const r = aplicarCurtos(linhas, ["Cassete do showroom pingando no balcão de vendas", "Você deve ligar!"]);
-    expect(r[0]).toEqual({ assunto: "cliente", texto: "Reclamação aberta em 10/12: Cassete do showroom pingando no balcão de vendas (mais 1)", curtoIa: true });
+    expect(r[0]).toEqual({ assunto: "cliente", texto: "Reclamação aberta em 10/12: Cassete do showroom pingando no balcão de vendas (mais 1)", curtoIa: true, conferir: "Ocorrências do local" });
     expect(r[1]).toEqual(linhas[1]); // recusado: o texto da regra, com o `longo`
     expect(r[2]).toEqual(linhas[2]); // a última visita cabia: nada muda
     expect(aplicarCurtos(linhas, [])).toEqual(linhas);
@@ -218,5 +218,37 @@ describe("PR2: só o texto livre cortado vai ao modelo", () => {
   it("lerCurtos: um por número, na ordem; o que não veio fica nulo", () => {
     expect(lerCurtos("1: Cassete pingando\n3) Dreno entupido\nlixo\n1: repetido\n9: fora", 3)).toEqual(["Cassete pingando", null, "Dreno entupido"]);
     expect(lerCurtos("", 2)).toEqual([null, null]);
+  });
+});
+
+describe("Fase 4: onde conferir cada linha", () => {
+  it("cada assunto leva o caminho do registro: a OS e a visita, ou Ocorrências do local", () => {
+    const comOs = fatos({
+      reclamacoes: [{ descricao: "Ar da recepção não gela", data: DIA, os: "OS-4401" }],
+      situacoes: [{ equipamento: "Split Recepção", situacao: "PARADO", necessidade: null, data: DIA, os: "OS-4390" }],
+      medicoes: [{ equipamento: "Split Sala 2", item: "Temperatura de insuflamento", valor: 18.5, unidade: "°C", foraDaFaixa: true, data: DIA, os: "OS-4390" }],
+      ultimaVisita: { ...VISITA, os: "OS-4390" },
+    });
+    const l = montarLinhas(comOs, null);
+    expect(l.map((x) => [x.assunto, x.conferir])).toEqual([
+      ["cliente", "Ocorrências do local, OS-4401"],
+      ["pendente", "OS-4390, visita de 10/12"],
+      ["medicao", "OS-4390, checklist de 10/12"],
+    ]);
+    expect(montarLinhas(fatos({ ultimaVisita: { ...VISITA, os: "OS-4390" } }), null)[0].conferir).toBe("OS-4390");
+    expect(montarLinhas(fatos({ chamados: [{ numero: "CH-12", descricao: "Pingando", abertoEm: DIA, os: "OS-4500" }] }), null)[0].conferir).toBe("OS-4500");
+    expect(montarLinhas(fatos({ recado: { texto: "Levar escada", data: DIA, os: "OS-4390" } }), null)[0].conferir).toBe("OS-4390, visita de 10/12");
+  });
+
+  it("sem a OS ligada, a linha não inventa caminho (a ocorrência ainda aponta Ocorrências do local)", () => {
+    expect(montarLinhas(fatos({ situacoes: [{ equipamento: "Split Recepção", situacao: "PARADO", necessidade: null, data: DIA }] }), null)[0].conferir).toBeUndefined();
+    expect(montarLinhas(fatos({ medicoes: [{ equipamento: "Split", item: "Pressão", valor: 1, unidade: null, foraDaFaixa: true, data: DIA }] }), null)[0].conferir).toBeUndefined();
+    expect(montarLinhas(fatos({ ultimaVisita: VISITA }), null)[0].conferir).toBeUndefined();
+    expect(montarLinhas(fatos({ ocorrencias: [{ tipo: "IMPEDIMENTO", descricao: "Sem acesso", data: DIA, equipamento: null }] }), null)[0].conferir).toBe("Ocorrências do local");
+  });
+
+  it("o caminho continua depois do texto curto do modelo", () => {
+    const linhas = montarLinhas(fatos({ reclamacoes: [{ descricao: "x ".repeat(80) + "fim", data: DIA, os: "OS-1" }] }), null);
+    expect(aplicarCurtos(linhas, ["Cassete pingando"])[0]).toMatchObject({ texto: "Reclamação aberta em 10/12: Cassete pingando", conferir: "Ocorrências do local, OS-1" });
   });
 });

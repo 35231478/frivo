@@ -87,4 +87,49 @@ describe("I14 — chamado-form comprime as fotos antes de enviar", () => {
     await flush();
     expect(valorDaBusca(caixa.querySelector("[data-equipamento]"), "equipamento")).toBe("");
   });
+
+  it("caçada do portal P-3: dois envios seguidos (o segundo antes de a página do chamado abrir) criam UM chamado", async () => {
+    const { ChamadoForm } = await import("@/components/portal/chamado-form");
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: "os-x" }), { status: 201, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    root = createRoot(caixa);
+    await act(async () => { root.render(createElement(ChamadoForm, { unidades: [], equipamentos: [], tiposProblema: [] })); });
+    const textarea = caixa.querySelector("textarea") as HTMLTextAreaElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(textarea), "value")?.set?.call(textarea, "Ar da recepção pingando");
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const form = caixa.querySelector("form")!;
+    await act(async () => {
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    await flush();
+    // e depois do sucesso, com a navegação ainda a caminho, o botão continua travado
+    await act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((caixa.querySelector("[data-enviar-chamado]") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("erro do servidor destrava: o segundo envio vai", async () => {
+    const { ChamadoForm } = await import("@/components/portal/chamado-form");
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ erro: "Fora do ar" }), { status: 500, headers: { "content-type": "application/json" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "os-y" }), { status: 201, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    root = createRoot(caixa);
+    await act(async () => { root.render(createElement(ChamadoForm, { unidades: [], equipamentos: [], tiposProblema: [] })); });
+    const textarea = caixa.querySelector("textarea") as HTMLTextAreaElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(textarea), "value")?.set?.call(textarea, "Ar da recepção pingando");
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const form = caixa.querySelector("form")!;
+    await act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    await flush();
+    await act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });

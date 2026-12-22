@@ -7,6 +7,7 @@ import type { FormaPagamento, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
+import { faturaTemBoletoVivo } from "@/lib/financeiro/fatura-boleto-server";
 import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import {
@@ -168,7 +169,7 @@ export async function estornarRecebimento(tx: Tx, p: { empresaId: string; contaI
   if (medicaoId) {
     const med = await tx.medicao.findUnique({ where: { id: medicaoId }, select: { status: true, nfNumero: true, boletoUrl: true, avulsa: true } });
     if (med?.status === "PAGO") {
-      const anterior = med.boletoUrl ? "BOLETO_GERADO" : med.nfNumero ? "NF_EMITIDA" : med.avulsa ? "PC_RECEBIDO" : "APROVADA";
+      const anterior = (await faturaTemBoletoVivo(tx, { id: medicaoId, boletoUrl: med.boletoUrl })) ? "BOLETO_GERADO" : med.nfNumero ? "NF_EMITIDA" : med.avulsa ? "PC_RECEBIDO" : "APROVADA";
       await tx.medicao.update({ where: { id: medicaoId }, data: { status: anterior, dataPagamento: null } });
       medicaoReaberta = true;
     }

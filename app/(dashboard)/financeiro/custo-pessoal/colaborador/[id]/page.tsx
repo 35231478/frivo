@@ -37,7 +37,7 @@ export default async function FolhaDoColaboradorPage({ params }: { params: Promi
   const linha = c.ativo ? (await folhaAtual(user.empresaId, competenciaAtual())).linhas.find((l) => l.id === c.id) : undefined;
 
   return (
-    <div className="max-w-5xl mx-auto">
+    <div >
       <PageHeader
         title={c.nome}
         description={`${c.cargo?.nome ?? LABELS_FUNCAO[c.tipo] ?? c.tipo} · dados financeiros / folha${c.ativo ? "" : " · inativo"}`}

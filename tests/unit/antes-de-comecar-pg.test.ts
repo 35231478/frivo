@@ -81,6 +81,8 @@ describe.skipIf(!URL_PG)("Antes de começar: os registros do local no retrato do
     const o = await os("e1", unidadeId);
     return { os: o, a: await atividade(o, "AGENDADA", [{ id: "eq1" }], { tecnicoId: "tBeto", dataAgendada: dias(-1), criadoEm: dias(0) }) };
   }
+  /** Fase 4: o número da OS da atividade (o "Onde ver" da linha) */
+  const numeroDa = async (atividadeId: string) => (await prisma.atividadeOs.findUnique({ where: { id: atividadeId }, select: { ordemServico: { select: { numero: true } } } })).ordemServico.numero as string;
   const limpar = async () => {
     await prisma.pmocOcorrencia.deleteMany({});
     await prisma.checklistResposta.deleteMany({});
@@ -141,14 +143,15 @@ describe.skipIf(!URL_PG)("Antes de começar: os registros do local no retrato do
     await limpar();
     const aV = await visita(10, [{ id: "eq1", situacao: "COM_RESTRICAO", necessidade: "Trocar o capacitor, orçado em R$ 350,00" }], { resumo: "Limpeza dos splits" });
     await medicao(aV, "eq1", { valor: 45, unidade: "psi", foraDaFaixa: true, faixaMin: 55, faixaMax: 75 });
-    await ocorrencia("RECLAMACAO", "Ar não gela; retornar no (11) 97777-6666");
+    await ocorrencia("RECLAMACAO", "Ar não gela; retornar no (11) 97777-6666", { atividadeId: aV });
+    const nV = await numeroDa(aV);
     const b = await doBeto();
     comoBeto();
     const r = await retrato(b.a);
     expect(r.antes.linhas).toEqual([
-      { assunto: "cliente", texto: `Reclamação aberta em ${curtaDia(3)}: Ar não gela; retornar no` },
-      { assunto: "pendente", texto: `Split Recepção ficou em atenção em ${dataCurta(dias(10).toISOString())}: Trocar o capacitor, orçado em` },
-      { assunto: "medicao", texto: `Split Recepção, ${dataCurta(dias(10).toISOString())}: Pressão de sucção 45 psi fora da faixa` },
+      { assunto: "cliente", texto: `Reclamação aberta em ${curtaDia(3)}: Ar não gela; retornar no`, conferir: `Ocorrências do local, ${nV}` },
+      { assunto: "pendente", texto: `Split Recepção ficou em atenção em ${dataCurta(dias(10).toISOString())}: Trocar o capacitor, orçado em`, conferir: `${nV}, visita de ${dataCurta(dias(10).toISOString())}` },
+      { assunto: "medicao", texto: `Split Recepção, ${dataCurta(dias(10).toISOString())}: Pressão de sucção 45 psi fora da faixa`, conferir: `${nV}, checklist de ${dataCurta(dias(10).toISOString())}` },
     ]);
     expect(JSON.stringify(r.antes)).not.toMatch(/97777|R\$|350/);
   });
@@ -173,7 +176,7 @@ describe.skipIf(!URL_PG)("Antes de começar: os registros do local no retrato do
     const r = await retrato(b.a);
     expect(r.continuidade.anterior.id).toBe(aV);
     const titulo = (await prisma.atividadeOs.findUnique({ where: { id: aV }, select: { titulo: true } })).titulo;
-    expect(r.antes.linhas).toEqual([{ assunto: "visita", texto: `Última visita em ${dataCurta(dias(10).toISOString())}: ${titulo}`, atividadeId: aV }]);
+    expect(r.antes.linhas).toEqual([{ assunto: "visita", texto: `Última visita em ${dataCurta(dias(10).toISOString())}: ${titulo}`, atividadeId: aV, conferir: await numeroDa(aV) }]);
   });
 
   it("com o cartão e uma visita mais nova no local (outro equipamento): a linha é a do cartão (sem duas 'últimas visitas')", async () => {
@@ -185,7 +188,7 @@ describe.skipIf(!URL_PG)("Antes de começar: os registros do local no retrato do
     const r = await retrato(b.a);
     expect(r.continuidade.anterior.id).toBe(aV);
     const titulo = (await prisma.atividadeOs.findUnique({ where: { id: aV }, select: { titulo: true } })).titulo;
-    expect(r.antes.linhas).toEqual([{ assunto: "visita", texto: `Última visita em ${dataCurta(dias(10).toISOString())}: ${titulo}`, atividadeId: aV }]);
+    expect(r.antes.linhas).toEqual([{ assunto: "visita", texto: `Última visita em ${dataCurta(dias(10).toISOString())}: ${titulo}`, atividadeId: aV, conferir: await numeroDa(aV) }]);
   });
 
   it("a última visita que não é a do cartão (sem equipamento em comum): o resumo e o recado dela", async () => {
@@ -196,14 +199,14 @@ describe.skipIf(!URL_PG)("Antes de começar: os registros do local no retrato do
     const r = await retrato(b.a);
     expect(r.continuidade.anterior).toBeNull();
     expect(r.antes.linhas).toEqual([
-      { assunto: "pendente", texto: `Recado de ${dataCurta(dias(20).toISOString())}: Chave com o zelador` },
-      { assunto: "visita", texto: `Última visita em ${dataCurta(dias(20).toISOString())}: Troca do capacitor`, atividadeId: aV },
+      { assunto: "pendente", texto: `Recado de ${dataCurta(dias(20).toISOString())}: Chave com o zelador`, conferir: `${await numeroDa(aV)}, visita de ${dataCurta(dias(20).toISOString())}` },
+      { assunto: "visita", texto: `Última visita em ${dataCurta(dias(20).toISOString())}: Troca do capacitor`, atividadeId: aV, conferir: await numeroDa(aV) },
     ]);
   });
 
   it("chamado aberto do cliente em outra OS do local (sem o rodapé de contato do QR Code); o desta OS e os fechados não", async () => {
     await limpar();
-    await os("e1", "un1", { origem: "PORTAL_CLIENTE", status: "AGUARDANDO_ATENDIMENTO", chamadoNumero: "CH-77", chamadoAbertoEm: dias(2),
+    const oCh = await os("e1", "un1", { origem: "PORTAL_CLIENTE", status: "AGUARDANDO_ATENDIMENTO", chamadoNumero: "CH-77", chamadoAbertoEm: dias(2),
       descricao: "Split da copa pingando\n\n[Chamado via QR Code] Solicitante: Ana · E-mail: ana@cliente.test · Telefone: (11) 97777-6666" });
     await os("e1", "un1", { origem: "PORTAL_CLIENTE", status: "CONCLUIDA", descricao: "Antigo" });
     await os("e1", "un1", { origem: "PORTAL_CLIENTE", status: "CANCELADA", descricao: "Recusado" });
@@ -211,7 +214,8 @@ describe.skipIf(!URL_PG)("Antes de começar: os registros do local no retrato do
     const a = await atividade(o, "AGENDADA", [{ id: "eq1" }], { tecnicoId: "tBeto", dataAgendada: dias(-1), criadoEm: dias(0) });
     comoBeto();
     const r = await retrato(a);
-    expect(r.antes.linhas).toEqual([{ assunto: "cliente", texto: `Chamado CH-77 aberto em ${dataCurta(dias(2).toISOString())}: Split da copa pingando` }]);
+    expect(r.antes.linhas).toEqual([{ assunto: "cliente", texto: `Chamado CH-77 aberto em ${dataCurta(dias(2).toISOString())}: Split da copa pingando`,
+      conferir: (await prisma.ordemServico.findUnique({ where: { id: oCh }, select: { numero: true } })).numero }]);
   });
 
   it("isolamento: outra empresa e outra unidade não entram; nem a ocorrência desta visita, a resolvida ou a dispensada", async () => {
@@ -233,7 +237,7 @@ describe.skipIf(!URL_PG)("Antes de começar: os registros do local no retrato do
     expect((await retrato(b.a)).antes).toBeNull();
     // a ocorrência de atenção de outra visita, no mesmo local, entra (com o nome do equipamento)
     await ocorrencia("ATENCAO", "Ruído no compressor", { equipamentoId: "eq2" });
-    expect((await retrato(b.a)).antes.linhas).toEqual([{ assunto: "pendente", texto: `Split Copa em atenção desde ${curtaDia(3)}: Ruído no compressor` }]);
+    expect((await retrato(b.a)).antes.linhas).toEqual([{ assunto: "pendente", texto: `Split Copa em atenção desde ${curtaDia(3)}: Ruído no compressor`, conferir: "Ocorrências do local" }]);
   });
 
   it("visita desta atividade encerrada antes como 'Não concluída' e já reagendada: o motivo entra como pendência", async () => {

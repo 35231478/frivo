@@ -191,3 +191,112 @@ por isso só têm o print de 1440.
 O primeiro print "depois" mostrava "Erro de conexão ao carregar a lista". Não era defeito: a lista só mostra essa
 mensagem quando o pedido nem chega à API, e o servidor local estava compilando a rota (13 s na primeira vez). Com o
 servidor pronto, a lista carrega os 3 centros, e o print foi refeito.
+
+## Largura do conteúdo (22/12, pedido do Edione)
+
+Medido nos prints dele, numa janela de cerca de 2508 px: o Conta Azul usa 1606 px no Painel e na Nova receita; o Frivo
+usava 1152 px nas mesmas telas. A causa: `lib/layout/largura-conteudo.ts` estava certo, mas dezenas de telas tinham
+`max-w-*` próprio por cima.
+
+- **Uma largura só, decidida só em `lib/layout/largura-conteudo.ts`:** 1606 px no financeiro e também no operacional
+  (formulário, detalhe, Painel e Configurações passam de 1440 para 1606). As listas do operacional continuam na largura
+  toda, como no Field.
+- **Saiu o `max-w-3xl` a `7xl` e o `max-w-[1600px]` da raiz** de 29 telas de `app/(dashboard)` e de 43 views que elas
+  usam (Painel, projetos, retornos, veículos, checklist, compras, notas de estoque, contagens, PMOC, equipamentos,
+  colaboradores, equipes, nova OS, cumprimento, ARTs, perfil, anotações, contratos, clientes, faturas, custo de pessoal,
+  importar, relatórios, editar conta financeira e as 28 telas de Configurações).
+- **Exceções, com o motivo na própria linha (`largura-propria: ...`):** impressão (extrato, fluxo, competência e
+  relatório da OS: a largura da folha), diálogos (modal e foto ampliada), a conversa da Frivo IA, as páginas públicas e o
+  texto corrido (instalar o app e os comentários da OS). O histórico da OS também é texto corrido; como o arquivo está em
+  outro PR, o motivo ficou anotado no teste.
+- **Alargar não é esticar campo:** `FormSection`, `FormGrid` e o bloco do cadastro numerado viram contêiner. Acima de
+  60rem, como no formulário Nova receita do CA, as linhas de campos ocupam 75% do cartão numa grade de 12 colunas (antes
+  paravam na metade e a direita ficava vazia). Grade de 2: 6 colunas por campo; de 3: 4; o campo de dois terços
+  (logradouro, cidade): 8. Texto longo (descrição, observações) ocupa a linha toda. Campo curto (data, prazo, CEP, UF,
+  número, ano: `ehCampoCurto` em `components/ui/form-field.tsx`, ou a prop `curto`) fica com 3 colunas, sem esticar.
+  Em gaveta, modal e celular nada muda. O editor do pedido de compra usa a mesma regra. Teste:
+  `tests/unit/form-grade-12.test.ts`. Prints refeitos em 2508, 1920, 1440 e 390 de Nova OS, Novo cliente, Novo
+  colaborador, Novo equipamento, Novo veículo, Novo PMOC e Novo pedido; o 390 ficou igual.
+- **Teste:** `tests/unit/largura-raiz-telas.test.ts` reprova `max-w` de volta na raiz de qualquer tela de
+  `app/(dashboard)` ou view, e exceção sem motivo.
+- **390 px igual:** comparado imagem por imagem nas 17 telas; só mudam o ícone de carregamento e o contador de avisos.
+
+Ficou de fora, para um próximo passo:
+
+- **Meu perfil:** os campos ficaram largos (Nome e Telefone com cerca de 780 px cada). A tela está no #1256, de outra
+  sessão; aqui só saiu a classe da raiz.
+- **Grades feitas à mão** (`grid sm:grid-cols-2` sem `FormGrid`): ficaram como estavam. Nas telas fotografadas não
+  apareceu campo gigante; as que estão em PR de outra sessão (Dados fiscais, Contador, Despesas de reembolso, Faturar
+  no mês, editar veículo, fatura) só perderam a classe.
+
+## Tela cheia para criar, editar e ver o detalhe (22/12, pedido do Edione)
+
+No Conta Azul, criar, editar e ver o detalhe de um lançamento abre na tela toda. Em cima fica uma barra branca de 64px, só com o
+título, na mesma borda do conteúdo, e o X. O conteúdo começa a cerca de 80px do topo. Embaixo fica um rodapé fixo com
+Voltar à esquerda e Salvar à direita. Não aparecem o menu lateral, o caminho, a busca nem a faixa de aviso.
+
+No Frivo, um componente só faz isso: `components/ui/tela-cheia.tsx`. Ele tem a barra do título, com o (i) ao lado e o X. O corpo
+usa a largura de `lib/layout/largura-conteudo.ts`. O rodapé fixo recebe os botões do formulário por portal, então o
+estado deles continua no formulário.
+
+- **Voltar.** O X, o Voltar e o Esc voltam para a tela de onde a pessoa veio, com os filtros, a página e a rolagem. A tela
+  de origem fica guardada no clique, por `MemoriaDaOrigem`, em `components/ui/memoria-da-origem.tsx`. Com algo digitado,
+  aparece a pergunta "Descartar edições?". Aberta por um link ou recarregada, a tela volta para a lista.
+- **Foco e leitura de tela.** A tela é um diálogo rotulado pelo título. O foco entra no 1º campo: caixa de texto, lista
+  ou seletor. Ao entrar por esse foco, o seletor de cliente não abre a lista.
+- **Telas em tela cheia:**
+  - Nova receita e Nova despesa.
+  - Editar despesa.
+  - Detalhes da receita e da despesa, incluindo o editar e o informar empilhados neles.
+  - Nova fatura e Editar fatura.
+  - A página da conta financeira. A Nova conta financeira continua gaveta, como no CA.
+  - Novo pedido de compra avulso.
+  - Novo orçamento e Editar orçamento (depois do #1266). Embutido na OS, o formulário fica como era.
+  - Os cadastros do operacional: Nova OS, Novo cliente, Novo colaborador, Novo equipamento, Novo veículo e Novo PMOC.
+    Os mesmos formulários abertos no painel sobre a lista ou na ficha ficam como eram. O Cancelar que serve dentro e fora
+    da tela cheia é o `SairDaTela`.
+- **Ordem dos campos, como no CA.** A contraparte fica sozinha na 1ª linha. Na 2ª linha vêm competência, descrição e
+  valor. Na 3ª, rateio, categoria, centro de custo e código.
+
+Distância do topo da janela ao 1º campo (ou ao 1º bloco, quando a tela não tem campo), em px. Medida feita por
+`docs/financeiro/auditoria-prints.mjs`:
+
+| Tela | 2508 antes → depois | 1440 antes → depois | 390 antes → depois |
+| --- | --- | --- | --- |
+| Nova receita (1º campo) | 246 → 186 | 246 → 186 | 251 → 182 |
+| Nova despesa (1º campo) | 246 → 175 | 246 → 175 | 240 → 171 |
+| Editar despesa (1º campo) | 262 → 175 | 262 → 175 | 256 → 171 |
+| Nova fatura (1º campo) | 243 → 172 | 243 → 172 | 237 → 168 |
+| Conta financeira (1º bloco) | 155 → 80 | 155 → 80 | 199 → 80 |
+| Detalhes da receita (1º bloco) | 93 → 80 | 93 → 80 | 89 → 80 |
+| Detalhes da despesa (1º bloco) | 93 → 80 | 93 → 80 | 69 → 80 |
+| Novo pedido avulso (1º campo) | 281 → 194 | 291 → 204 | 417 → 312 |
+| Novo orçamento (1º campo) | 333 → 246 | 333 → 246 | 545 → 406 |
+| Editar orçamento (1º campo) | 319 → 246 | 319 → 246 | 529 → 406 |
+| Nova OS (1º campo) | 243 → 172 | 243 → 172 | 241 → 172 |
+| Novo cliente (1º campo) | 320 → 236 | 320 → 236 | 352 → 220 |
+| Novo colaborador (1º campo) | 460 → 389 | 460 → 389 | 513 → 444 |
+| Novo equipamento (1º campo) | 410 → 343 | 410 → 343 | 652 → 587 |
+| Novo veículo (1º campo) | 510 → 401 | 524 → 415 | 812 → 685 |
+| Novo PMOC (1º campo) | 301 → 254 | 301 → 254 | 291 → 246 |
+| Orçamento, OS, cliente, colaborador, equipamento e veículo (1º bloco) | 147 a 189 → 80 | 147 a 189 → 80 | 145 a 219 → 80 |
+
+O conteúdo começa a 80px do topo em todas as telas, como no CA: 64px da barra e 16px de respiro. Na Nova receita, a
+diferença até o 1º campo é o título do cartão "Informações do lançamento", que o CA também tem.
+
+No celular, as telas ganham a mesma barra no lugar do topo e da barra de baixo. O resto continua igual. A exceção é o
+detalhe: o número e a origem do lançamento passam para baixo do título, dentro da barra de 64px. Na despesa, o 1º bloco
+desce 11px (de 69 para 80), porque a barra antiga do celular era mais baixa.
+
+**Ficou de fora, com o motivo:**
+
+- **Novo contrato.** O `contrato-form.tsx` está em quatro PRs abertos de outras sessões (#1344, #1339, #1335 e #1294).
+  Fica para depois deles.
+- **Editar cliente, colaborador, equipamento, veículo e PMOC.** Abrem como ficha ou painel sobre a lista, como no
+  Field; mudar isso é outra decisão.
+- **Editar pedido de compra.** É a página `compras/pedidos/[id]`, que está no #1297. A sessão de Compras pediu para
+  esperar esse PR entrar.
+- **Transferência.** Hoje é uma gaveta (`components/financeiro/transferencia-gaveta.tsx`), e esse arquivo está no #1308
+  de outra sessão. Fica para depois desse PR.
+- **Editar receita como página.** Não existe: a receita se edita empilhada no detalhe, que já está em tela cheia.
+- **Print do Editar fatura.** A base de demonstração não tem fatura. O código é o mesmo da Nova fatura (`MedicaoForm`).
