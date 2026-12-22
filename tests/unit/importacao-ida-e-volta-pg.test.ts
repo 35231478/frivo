@@ -161,7 +161,7 @@ describe.skipIf(!URL_PG)("exportar, alterar e importar de volta (PostgreSQL real
     ["contatos", "k2", { cargo: "Zeladoria", nome: "Portaria" }, { cargo: "Zeladoria", nome: "Portaria" }],
     ["equipamentos", "q2", { capacidade: "9.000 btu" }, { capacidade: "9.000 BTU/h" }],
     ["equipamentos", "q3", { setor: "2º andar" }, { setor: "2º andar" }],
-    ["fornecedores", "f2", { documento: "" } as never, {}],
+    ["fornecedores", "f2", { telefone: "(11) 3333-0000", nome: "Fornecedor São José" }, { telefone: "(11) 3333-0000", nome: "Fornecedor São José" }],
     ["servicos", "s2", { valor_padrao: "R$ 1.300,75" }, { valorPadrao: "1300.75" }],
     ["produtos", "p1", { valor_padrao: 99.9, estoque_minimo: 10 }, { valorPadrao: "99.9", estoqueMinimo: 10 }],
     ["colaboradores", "t2", { cidade: "Maricá" }, { cidade: "Maricá" }],

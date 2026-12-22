@@ -312,10 +312,12 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
               <span className="font-medium inline-flex items-center gap-1.5">Distância da chegada
                 <Dica texto="A quantos metros do local da OS o app pergunta se o técnico chegou. No Acompanhar no mapa, 0 tira a pergunta." rotulo="Distância da chegada" />
               </span>
-              <input type="number" min={modoLocal === "ACOMPANHAR" ? 0 : RAIO_CHEGADA_MIN} max={RAIO_CHEGADA_MAX} step={1} inputMode="numeric" value={raio} data-input-raio-chegada
-                onChange={(e) => { const v = e.target.value; setRaio(v); setCfg((c) => ({ ...c, raioChegadaM: Number(v) })); }}
-                aria-label="Distância da chegada em metros" className="w-24 rounded-lg border border-surface-border px-3 py-2 text-sm tabular-nums" />
-              <span>metros</span>
+              <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                <input type="number" min={modoLocal === "ACOMPANHAR" ? 0 : RAIO_CHEGADA_MIN} max={RAIO_CHEGADA_MAX} step={1} inputMode="numeric" value={raio} data-input-raio-chegada
+                  onChange={(e) => { const v = e.target.value; setRaio(v); setCfg((c) => ({ ...c, raioChegadaM: Number(v) })); }}
+                  aria-label="Distância da chegada em metros" className="w-24 rounded-lg border border-surface-border px-3 py-2 text-sm tabular-nums" />
+                metros
+              </span>
             </label>
             {!raioValido && (
               <p className="text-xs text-atrasado-texto mt-1" data-raio-invalido>Use de {RAIO_CHEGADA_MIN} a {RAIO_CHEGADA_MAX} metros.</p>

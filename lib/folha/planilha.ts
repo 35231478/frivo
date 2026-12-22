@@ -123,7 +123,9 @@ function decodificar(s: string) {
 }
 function textoDe(xml: string) {
   // Junta todos os <t> (texto com formatação vem em vários "runs")
-  return [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>|<t(?:\s[^>]*)?\/>/g)].map((m) => decodificar(m[1] ?? "")).join("");
+  return [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>|<t(?:\s[^>]*)?\/>/g)].map((m) => decodificar(m[1] ?? "")).join("")
+    // O Excel guarda o caractere de controle como _xHHHH_: o "enter" colado de outro programa vira _x000D_ no arquivo
+    .replace(/_x([0-9A-Fa-f]{4})_/g, (_, h: string) => { const c = parseInt(h, 16); return c === 9 || c === 10 || c === 13 || c >= 32 ? String.fromCharCode(c) : ""; }).replace(/\r\n?/g, "\n");
 }
 function colunaIndice(ref: string) {
   const letras = /^[A-Z]+/.exec(ref)?.[0] ?? "A";
