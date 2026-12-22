@@ -30,7 +30,7 @@ igualar. *Do Frivo*: algo que só o Frivo tem e fica.
 | G4 | **Ações da linha.** O CA usa um botão "Ações ▾" em toda linha de lista. O Frivo usa ⋮ nas listas do financeiro e nas Notas, e ícones na linha nos cadastros (Clientes, Centros de custo, Contas financeiras, Fornecedores) | Média | ⋮: não. As propostas do Extrato e do Contas a receber já pediam o menu do CA. Ícones nos cadastros: sim, é a regra "ícones na linha" (`docs/padronizacao-leva4a.md`) | **Corrigido** no Contas a receber, no Contas a pagar, no Extrato e na Competência. O `MenuAcoes` ganhou o `AcoesComBotao`: a lista que liga muda, e o resto segue com o ⋮. Nos cartões do celular fica o ⋮. Os ícones dos cadastros ficam |
 | G5 | **Barra da seleção.** No CA, "0 registro(s) selecionado(s)" e as ações em lote ficam sempre à vista no topo da tabela, apagadas sem nada marcado. O Frivo tinha isso no Contas a receber e no Contas a pagar. No Extrato e na Competência a barra só aparecia flutuando embaixo, depois de marcar | Média | Não | **Corrigido** no Extrato e na Competência. No celular a barra segue flutuando embaixo |
 | G6 | **Largura.** As listas do CA ocupam a tela até o limite dele (1606 px, a regra `lib/layout/largura-conteudo`). Categorias, Centros de custo, Contas financeiras, o Painel do financeiro e os formulários de receita e de despesa tinham um limite próprio, mais estreito (1024 a 1152 px) | Média | Não | **Corrigido**: seguem a regra do financeiro, sem esticar além do CA |
-| G7 | **Caminho no topo.** "Notas-fiscais" (com hífen) e "Competencia" (sem acento) | Baixa | Não | Texto: enviado à Padronizar topos |
+| G7 | **Caminho no topo.** "Notas-fiscais" (com hífen) e "Competencia" (sem acento) | Baixa | Não | **Corrigido** em `components/layout/header.tsx`: Competência, Notas fiscais e mais 14 pastas que viravam texto cru (Notas recebidas, Numeração, Orçamento, Admissão, WhatsApp e outras). Um teste passa por todas as pastas do painel com hífen e falha se alguma aparecer crua |
 | G8 | **Vencido na linha.** O CA marca a conta vencida com uma barra vermelha na borda esquerda da linha e deixa a situação ("Em aberto", "Pago parcial"). O Frivo pinta a linha inteira de rosa e troca a situação por "Vencido N dias" | Média | A conferir: o "Vencido N dias" foi pedido (alertas do receber) | Enviado à Paridade financeira (alertas do receber) |
 
 ## Por tela
@@ -139,7 +139,7 @@ Editar, Informar recebimento) já estão nele. Nada novo aqui.
 
 | Tela | Dona | Diferenças |
 |---|---|---|
-| Notas fiscais de serviço | Portal | Sem botões no topo (CA: Nova venda, Exportar, Imprimir, Mais ações ▾); cartões com ícone (G3: CA "Em aberto (0)", "Emitidas (30)", com a contagem no rótulo); sem barra "0 registro(s) selecionado(s)" com Emitir notas fiscais (G5); ⋮ em vez de "Ações ▾" (G4); caminho "Notas-fiscais" (G7) |
+| Notas fiscais de serviço | Portal | Sem botões no topo (CA: Nova venda, Exportar, Imprimir, Mais ações ▾); cartões com ícone (G3: CA "Em aberto (0)", "Emitidas (30)", com a contagem no rótulo); sem barra "0 registro(s) selecionado(s)" com Emitir notas fiscais (G5); ⋮ em vez de "Ações ▾" (G4); caminho "Notas-fiscais" (G7, já corrigido) |
 | Orçamentos e vendas | Auditoria de padrão Field (#1261 mexe na lista) | CA: Nova venda de produto, Nova venda de serviço, Novo orçamento, Imprimir; filtro Tipo de negociação (Todos, Vendas, Orçamentos); faixa Cancelados, Previstos, Aprovados, Total; barra com Gerar notas fiscais de serviço, Imprimir, Excluir; colunas Data, Número, Cliente, Valor, Situação, Nota fiscal. O Frivo tem resumo em linha, ícones na linha e não tem a barra nem a coluna Número |
 | Contratos | Portal | Faixa igual (Encerrados, Vencidos, Vencendo, Ativos, Todos). Falta Imprimir no topo, a coluna Data de início e a barra "0 registro(s) selecionado(s)"; "Filtros" (G2) |
 | Clientes | Portal | CA: Cadastrar cliente, Importar ▾, Imprimir, Exportar ▾; faixa Ativo, Inativo, Todos; barra com Inativar e Excluir; colunas Nome, CPF/CNPJ, E-mail, Telefone, Situação; "Ações ▾". O Frivo tem visitas e avaliação (do Frivo, ficam) e ícones na linha |
@@ -185,3 +185,9 @@ por isso só têm o print de 1440.
    telas de Configurações e mexido agora pelos #1243 e #1257). A coluna Código pede SQL aditivo.
 2. Orçamentos e vendas: a faixa, a barra do lote, a coluna Número e o "Ações ▾". A lista está sendo mexida no PR da
    auditoria de padrão Field (#1261); fica para depois dele, para não conflitar.
+
+### Observação sobre o print de Centros de custo
+
+O primeiro print "depois" mostrava "Erro de conexão ao carregar a lista". Não era defeito: a lista só mostra essa
+mensagem quando o pedido nem chega à API, e o servidor local estava compilando a rota (13 s na primeira vez). Com o
+servidor pronto, a lista carrega os 3 centros, e o print foi refeito.

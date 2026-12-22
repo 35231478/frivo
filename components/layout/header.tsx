@@ -154,6 +154,23 @@ const ROTULOS_ROTA: Record<string, string> = {
   portal: "Portal",
   "sem-permissao": "Sem permissão",
   pendencias: "Pendências",
+  // Auditoria CA (22/12): os segmentos que ainda viravam texto cru ("Competencia", "Notas-fiscais")
+  competencia: "Competência",
+  "notas-fiscais": "Notas fiscais",
+  "notas-recebidas": "Notas recebidas",
+  "nfe-produto": "NF-e de produto",
+  "dados-fiscais": "Dados fiscais",
+  numeracao: "Numeração",
+  orcamento: "Orçamento",
+  admissao: "Admissão",
+  anotacoes: "Anotações",
+  "categorias-produto": "Categorias de produto",
+  classificacoes: "Classificações",
+  "horario-comercial": "Horário comercial",
+  "kits-material": "Kits de material",
+  "modelos-documento": "Modelos de documento",
+  "motivos-pausa": "Motivos de pausa",
+  whatsapp: "WhatsApp",
 };
 
 /** Segmento da URL que é o id de um registro (cuid ou hex), não uma palavra da rota */
