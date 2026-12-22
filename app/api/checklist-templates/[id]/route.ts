@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
+import { espelharVeiculoModelo } from "@/lib/formularios/checklist-novo";
 import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { checklistTemplateEditarSchema } from "@/lib/validations";
 import { mesmoConteudo, planejarFilhos } from "@/lib/sincronizar-filhos";
@@ -65,11 +66,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
       for (const { id: itemId, ...it } of plano.atualizar) await tx.checklistItemTemplate.update({ where: { id: itemId }, data: { ...it, ativo: true } });
       for (const it of plano.criar) await tx.checklistItemTemplate.create({ data: { ...it, templateId: id, ativo: true } });
     }
-    return tx.checklistTemplate.update({
+    const t = await tx.checklistTemplate.update({
       where: { id },
       data: Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)),
       include: { itens: { where: { ativo: true }, orderBy: { ordem: "asc" } } },
     });
+    await espelharVeiculoModelo(tx, empresaId, id);
+    return t;
   });
 
   return NextResponse.json(template);
@@ -93,5 +96,6 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
 
   await prisma.checklistTemplate.update({ where: { id }, data: { ativo: false } });
+  await espelharVeiculoModelo(prisma, empresaId, id);
   return NextResponse.json({ ok: true });
 }

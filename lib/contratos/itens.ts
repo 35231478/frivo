@@ -110,3 +110,20 @@ export function reajustarItens(itens: readonly ItemContrato[], d: DescontoContra
   return { itens: novos, desconto, liquido };
 }
 
+/**
+ * FX-11: as linhas da fatura quando a parcela prevista tem um valor próprio (combinado só para ela): os itens do contrato na
+ * proporção, com o líquido exatamente no valor da parcela. A sobra de centavos vai para o desconto, se houver, ou para a
+ * última linha, que passa a quantidade 1.
+ */
+export function itensDaParcela(itens: readonly ItemContrato[], d: DescontoContrato, valor: number): { itens: ItemContrato[]; desconto: number } {
+  const atual = totaisDoContrato(itens, d);
+  if (atual.liquido <= 0 || round2(atual.liquido) === round2(valor)) return { itens: [...itens], desconto: atual.desconto };
+  const r = reajustarItens(itens, d, valor);
+  const soma = round2(r.itens.reduce((s, it) => s + subtotalDoItem(it), 0));
+  if (atual.desconto > 0 && soma >= valor) return { itens: r.itens, desconto: round2(soma - valor) };
+  const sobra = round2(valor - soma);
+  if (!sobra) return { itens: r.itens, desconto: 0 };
+  const u = r.itens.length - 1;
+  return { itens: r.itens.map((it, i) => (i === u ? { ...it, quantidade: 1, valorUnitario: round2(subtotalDoItem(it) + sobra) } : it)), desconto: 0 };
+}
+

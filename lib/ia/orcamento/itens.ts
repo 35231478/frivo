@@ -10,9 +10,13 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { DocParaPergunta } from "@/lib/ia/orcamento/conversa";
 import { descricaoDoCatalogo } from "@/lib/orcamentos/proposta";
+import type { FaltaCusto, FonteCusto, PrecoDaLinha } from "@/lib/ia/orcamento/preco";
 
 export const TIPOS_ITEM = ["MATERIAL", "SERVICO"] as const;
 export type TipoItem = (typeof TIPOS_ITEM)[number];
+/** Entrega C: a linha do deslocamento (criada pela pessoa, nunca lida dos documentos) */
+export const TIPO_DESLOCAMENTO = "DESLOCAMENTO" as const;
+export type TipoLinha = TipoItem | typeof TIPO_DESLOCAMENTO;
 export const SITUACOES_ITEM = ["SUGERIDO", "DESCARTADO", "LEVADO"] as const;
 export type SituacaoItem = (typeof SITUACOES_ITEM)[number];
 
@@ -23,6 +27,8 @@ const TRECHO_MAX = 240;
 const UNIDADE_MAX = 20;
 /** Quantidade acima disso é engano de leitura (um código lido como quantidade) */
 const QUANTIDADE_MAX = 1_000_000;
+/** Horas de uma linha acima disso é engano de leitura */
+export const HORAS_MAX = 100_000;
 
 /** Instruções fixas (sem orçamento nem empresa, para o cache valer entre leituras) */
 export const INSTRUCOES_ITENS = `Você é um orçamentista experiente de uma empresa de climatização e refrigeração (instalação, manutenção, PMOC). Recebe os documentos de uma obra (projeto em PDF, memorial descritivo, termo de referência, planilha do cliente, edital) e monta a LISTA DE MATERIAIS E SERVIÇOS que o orçamento precisa.
@@ -33,6 +39,7 @@ Como montar a lista:
 - descricao: como o documento descreve, curta e completa (capacidade, modelo, bitola, tensão quando constarem). Sem preço.
 - unidade: a do documento (un, m, kg, cj, vb, mês). null se não constar.
 - quantidade: o número escrito no documento. null se não constar. Nunca estime nem calcule a partir de planta.
+- horas: só para SERVICO, as horas de mão de obra da linha inteira quando o documento as escreve (por exemplo "16 h", "2 técnicos x 8 h" = 16). null se o documento não diz. Nunca estime.
 - documento: o número do documento na lista enviada (1 para o primeiro).
 - pagina: a página do PDF onde está a linha, contando a primeira página do arquivo como 1 (não use a numeração impressa no rodapé). null para planilha.
 - linha: o número da linha na planilha ("Linha N"). null para PDF.
@@ -60,12 +67,13 @@ export const SCHEMA_ITENS = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["tipo", "descricao", "unidade", "quantidade", "documento", "pagina", "linha", "trecho"],
+        required: ["tipo", "descricao", "unidade", "quantidade", "horas", "documento", "pagina", "linha", "trecho"],
         properties: {
           tipo: { type: "string", enum: [...TIPOS_ITEM] },
           descricao: { type: "string" },
           unidade: texto,
           quantidade: { anyOf: [{ type: "number" }, { type: "null" }] },
+          horas: { anyOf: [{ type: "number" }, { type: "null" }] },
           documento: { type: "integer" },
           pagina: inteiro,
           linha: inteiro,
@@ -98,6 +106,8 @@ export interface ItemLido {
   descricao: string;
   unidade: string | null;
   quantidade: number | null;
+  /** Entrega C: as horas da linha de serviço, só quando o documento as escreve */
+  horas: number | null;
   documentoId: string | null;
   pagina: number | null;
   trecho: string | null;
@@ -121,13 +131,15 @@ export function conferirItens(dados: unknown, docs: { id: string; tipo: "pdf" | 
     if (!tipo || descricao.length < 2) { descartados++; continue; }
     const q = typeof x.quantidade === "number" && Number.isFinite(x.quantidade) && x.quantidade > 0 && x.quantidade <= QUANTIDADE_MAX
       ? Math.round(x.quantidade * 1000) / 1000 : null;
+    const horas = tipo === "SERVICO" && typeof x.horas === "number" && Number.isFinite(x.horas) && x.horas > 0 && x.horas <= HORAS_MAX
+      ? Math.round(x.horas * 100) / 100 : null;
     const idx = typeof x.documento === "number" && Number.isInteger(x.documento) ? x.documento - 1 : -1;
     const doc = idx >= 0 && idx < docs.length ? docs[idx] : null;
     let pagina: number | null = null;
     let trecho = limpar(x.trecho, TRECHO_MAX) || null;
     if (doc?.tipo === "pdf" && typeof x.pagina === "number" && Number.isInteger(x.pagina) && x.pagina >= 1 && (!doc.paginas || x.pagina <= doc.paginas)) pagina = x.pagina;
     if (doc?.tipo === "texto" && typeof x.linha === "number" && Number.isInteger(x.linha) && x.linha >= 1 && trecho && !/^Linha \d+/i.test(trecho)) trecho = `Linha ${x.linha}: ${trecho}`.slice(0, TRECHO_MAX);
-    itens.push({ tipo, descricao, unidade: limpar(x.unidade, UNIDADE_MAX) || null, quantidade: q, documentoId: doc?.id ?? null, pagina, trecho });
+    itens.push({ tipo, descricao, unidade: limpar(x.unidade, UNIDADE_MAX) || null, quantidade: q, horas, documentoId: doc?.id ?? null, pagina, trecho });
   }
   return { itens, cortada: d.cortada === true || brutos.length > ITENS_MAX, descartados };
 }
@@ -221,7 +233,7 @@ export function casarComCadastro(linha: { descricao: string; unidade?: string | 
 /** A linha como a tela recebe */
 export interface ItemDaTela {
   id: string;
-  tipo: TipoItem;
+  tipo: TipoLinha;
   descricao: string;
   unidade: string | null;
   quantidade: number | null;
@@ -235,6 +247,11 @@ export interface ItemDaTela {
   /** O produto (material) ou serviço do cadastro escolhido; null = fora do cadastro (proposta de cadastro) */
   cadastro: { id: string; nome: string; unidade: string | null; valorPadrao: number | null } | null;
   candidatos: Candidato[];
+  /** Entrega C: as horas de mão de obra (serviço) e o km (deslocamento); vazias = não informadas */
+  horas: number | null;
+  km: number | null;
+  /** Entrega C: o custo e o preço pelo custo; só vem para quem pode ver custo de compra */
+  preco?: PrecoDaLinha;
 }
 
 /** "Projeto.pdf, p. 12" / "Quantitativos.xlsx, linha 8" / "Projeto.pdf" — a origem curta da linha */
@@ -254,6 +271,8 @@ export interface LinhaDosDocumentos {
   descricao: string;
   quantidade: number;
   origem: string;
+  /** Entrega C (só para quem vê custo de compra): o custo e o preço pelo custo, por unidade */
+  custo?: { custoUnit: number | null; fonte: FonteCusto | null; preco: number | null; falta: FaltaCusto | null; tabelaDoCliente?: boolean };
 }
 
 /** Fora do rascunho, o orçamento não recebe as linhas (o editor só abre em rascunho) */
@@ -267,6 +286,8 @@ export interface DaLista {
   foraDoCadastro: boolean;
   /** O texto como está no documento, quando a linha virou o item do cadastro */
   textoDoDocumento: string | null;
+  /** Entrega C: o custo e o preço pelo custo (só para quem vê custo de compra) */
+  custo?: LinhaDosDocumentos["custo"];
 }
 
 /** O que o editor precisa do cadastro para montar a linha */
@@ -281,9 +302,11 @@ export function linhasDosDocumentos(linhas: LinhaDosDocumentos[], tabela: LinhaD
   return linhas.filter((l) => l.tabela === tabela).map((l) => {
     const c = l.catalogoId ? cadastro.find((x) => x.id === l.catalogoId) : undefined;
     const padrao = c?.valorPadrao == null ? 0 : Number(c.valorPadrao) || 0;
-    const daLista: DaLista = { iaItemId: l.iaItemId, origem: l.origem, foraDoCadastro: !c, textoDoDocumento: c ? l.descricao : null };
+    const daLista: DaLista = { iaItemId: l.iaItemId, origem: l.origem, foraDoCadastro: !c, textoDoDocumento: c ? l.descricao : null, ...(l.custo && { custo: l.custo }) };
+    // Entrega C: com custo, o preço pelo custo entra como rascunho (a pessoa confere e salva); sem custo, como antes
+    const peloCusto = l.custo?.preco != null && !l.custo.tabelaDoCliente ? l.custo.preco : null;
     return c
-      ? { catalogoId: c.id, descricao: descricaoDoCatalogo(c.nome, c.descricao), quantidade: l.quantidade, valorUnitario: padrao, valorPadraoCadastro: padrao, daLista }
-      : { catalogoId: null, descricao: l.descricao, quantidade: l.quantidade, valorUnitario: 0, daLista };
+      ? { catalogoId: c.id, descricao: descricaoDoCatalogo(c.nome, c.descricao), quantidade: l.quantidade, valorUnitario: peloCusto ?? padrao, valorPadraoCadastro: padrao, daLista }
+      : { catalogoId: null, descricao: l.descricao, quantidade: l.quantidade, valorUnitario: peloCusto ?? 0, daLista };
   });
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { dadosDoEditarPagar } from "@/lib/financeiro/conta-pagar-editar-server";
 import type { Permissoes } from "@/lib/permissoes";
+import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -14,6 +15,8 @@ export async function GET(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
+  const folha = await recusaFolha(guard.session.user!, id);
+  if (folha) return folha;
   const u = guard.session.user;
   const r = await dadosDoEditarPagar(u.empresaId, id, { permissoes: u.permissoes as Permissoes, role: u.role });
   if ("erro" in r) {

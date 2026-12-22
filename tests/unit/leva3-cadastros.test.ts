@@ -332,7 +332,7 @@ describe("tabelas de preço", () => {
   it("cliente ligado a tabela inativa: catálogo padrão (sem tabela) e a resposta diz qual estava ligada; cliente sem tabela NÃO cai na “Padrão” de ninguém", async () => {
     const efetiva = () => import("@/app/api/clientes/[id]/tabela-preco/route");
     const r = (await chamar(efetiva, "GET", { id: "c1" })).json;
-    expect(r).toEqual({ id: null, nome: null, tipo: null, precosBloqueados: false, itens: null, vinculadaInativa: { id: "tp-velha", nome: "Tabela 2023" } });
+    expect(r).toMatchObject({ id: null, nome: null, tipo: null, precosBloqueados: false, itens: null, vinculadaInativa: { id: "tp-velha", nome: "Tabela 2023", motivo: "INATIVA" } });
     expect((await chamar(efetiva, "GET", { id: "c2" })).json).toMatchObject({ id: "tp-contrato", vinculadaInativa: null });
     // Sem tabela: null = catálogo padrão. Antes vinha a tabela de tipo "Padrão" (tp-padrao), com o s1 a 90
     expect((await chamar(efetiva, "GET", { id: "c3" })).json).toBeNull();

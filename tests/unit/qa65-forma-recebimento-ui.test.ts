@@ -8,7 +8,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { permissoesTotais } from "@/lib/permissoes";
+import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -31,12 +31,12 @@ afterEach(() => { act(() => root.unmount()); caixa.remove(); vi.unstubAllGlobals
 const txt = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await act(async () => {}); };
 
-async function montar(props: Record<string, unknown>) {
+async function montar(props: Record<string, unknown>, permissoes = permissoesTotais()) {
   const { MedicaoAcoes } = await import("@/components/medicao/medicao-acoes");
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   const acoes = createElement(MedicaoAcoes, { medicaoId: "m40", numero: "40", tokenPublico: "tok", status: "PC_RECEBIDO", avulsa: true, ...props } as any);
-  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: acoes })); });
+  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: acoes })); });
   await act(async () => {});
 }
 async function abrirPagamento() {
@@ -46,6 +46,16 @@ async function abrirPagamento() {
   return [...caixa.querySelectorAll("select")].find((s) => txt(s.closest("label, div")).includes("Forma de pagamento")) ?? caixa.querySelectorAll("select")[0];
 }
 const confirmar = () => clicar([...caixa.querySelectorAll("button")].find((b) => txt(b).includes("Confirmar recebimento")));
+
+describe("Informar recebimento da fatura: permissão de Contas a Receber", () => {
+  it("sem ela, o botão não aparece nem no Mais ações; as outras ações continuam", async () => {
+    await montar({}, montarPermissoes({ financeiro: ["visualizar", "medicoes"] }));
+    await clicar(caixa.querySelector("[data-mais-acoes]"));
+    expect(document.querySelector("[data-cancelar-medicao]")).toBeTruthy();
+    expect(document.querySelector("[data-registrar-pagamento]")).toBeNull();
+    expect(txt(document.body)).not.toContain("Informar recebimento");
+  });
+});
 
 describe("QA-65: Informar recebimento da fatura", () => {
   it("orçamento aprovado com PIX: abre com PIX e confirma com PIX", async () => {

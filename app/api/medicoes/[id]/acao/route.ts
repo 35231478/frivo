@@ -6,14 +6,19 @@ import { registrarPedido } from "@/lib/pedido-cliente/server";
 import { acaoMedicaoSchema } from "@/lib/validations";
 import { buildMedicaoPublicUrl } from "@/lib/medicao-helpers";
 import { ErroCobrancaMedicao, desfazerContasDaMedicao } from "@/lib/financeiro-server";
+import { acertarVendaDaFatura } from "@/lib/estoque/venda-server";
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
-import { motivoNaoEnviar, motivoNaoRegistrarPagamento, rotuloMedicao } from "@/lib/faturamento/fatura";
+import { motivoNaoEnviar, motivoNaoRegistrarPagamento, numeroFatura, referenciaNota, rotuloMedicao } from "@/lib/faturamento/fatura";
 import { z } from "zod";
+import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { MEDICAO_APROVADA } from "@/lib/faturamento/rotina-contratos";
 import { whatsappLink } from "@/lib/utils";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { ErroConta, cobrancasDaMedicao, cobrancasQueTravamMedicao, liberarCobrancasDaMedicao, registrarRecebimento, travarMedicaoComCobrancas } from "@/lib/financeiro/parcelas-server";
 
+import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
+import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { chaveHojeBR } from "@/lib/fuso";
 import { saudacao } from "@/lib/mensagens/saudacao";
 type Params = { params: Promise<{ id: string }> };
 
@@ -56,16 +61,16 @@ export async function POST(req: NextRequest, { params }: Params) {
       const emailDestino = await emailCobranca(cliente);
       const whatsappDestino = await whatsappCobranca(cliente);
       if (canal === "email" && !emailDestino) {
-        return NextResponse.json({ erro: "Cliente sem e-mail de faturamento cadastrado. Nada foi enviado." }, { status: 400 });
+        return NextResponse.json({ erro: "Cliente sem e-mail de faturamento. Preencha no cadastro do cliente para enviar a medição." }, { status: 400 });
       }
       if (canal === "whatsapp" && !whatsappDestino) {
-        return NextResponse.json({ erro: "Cliente sem WhatsApp de faturamento cadastrado. Nada foi enviado." }, { status: 400 });
+        return NextResponse.json({ erro: "Cliente sem WhatsApp de faturamento. Preencha no cadastro do cliente para enviar a medição." }, { status: 400 });
       }
       if (!(await marcarEnviada(id))) return NextResponse.json({ erro: "Medição não pode ser enviada neste status" }, { status: 409 });
       const publicUrl = buildMedicaoPublicUrl(medicao.tokenPublico, origin);
-      const assunto = `Medição ${medicao.numero} — ${medicao.empresa.nomeFantasia ?? medicao.empresa.nome}`;
+      const assunto = `${referenciaNota(medicao)} — ${medicao.empresa.nomeFantasia ?? medicao.empresa.nome}`;
       const corpo =
-        `${saudacao()}\n\nSegue a medição ${medicao.numero} para avaliação e aprovação:\n\n${publicUrl}\n\n` +
+        `${saudacao()}\n\nSegue ${medicao.avulsa ? `a fatura nº ${numeroFatura(medicao.numero)}` : `a medição ${medicao.numero} para avaliação e aprovação`}:\n\n${publicUrl}\n\n` +
         `Atenciosamente,\n${medicao.empresa.nomeFantasia ?? medicao.empresa.nome}`;
       return NextResponse.json({
         ok: true,
@@ -146,9 +151,14 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     case "REGISTRAR_PAGAMENTO": {
+      // A baixa é do Contas a Receber: pede também a permissão de lá (a mesma de contas-receber/[id]/recebimentos)
+      const podeReceber = await exigirPermissao("financeiro", "contasReceber");
+      if (podeReceber.erro) return podeReceber.resposta;
       // D7: cancelada não recebe; rascunho e "aguardando aprovação" também não (a conta a receber nasce na aprovação)
       const naoPaga = motivoNaoRegistrarPagamento(medicao);
       if (naoPaga) return NextResponse.json({ erro: naoPaga }, { status: 400 });
+      // D-14: a data do recebimento vai até hoje, como no Informar recebimento (a tela já não deixa; a API também não)
+      if (baixaFutura(a.dataPagamento)) return NextResponse.json({ erro: msgBaixaFutura("Data do recebimento") }, { status: 400 });
       // Cobrança em perda: o pagamento entra pelo "Reverter perda" (a recuperação), não marcando a fatura paga.
       // Renegociada: o pagamento entra pelas cobranças da renegociação (quitada ela, a fatura fica PAGA)
       const travadas = await prisma.contaReceber.findMany({
@@ -168,7 +178,13 @@ export async function POST(req: NextRequest, { params }: Params) {
       if (!cobrancas) {
         return NextResponse.json({ erro: "Esta medição não tem conta a receber: o recebimento não teria onde entrar. Cancele a medição e lance de novo." }, { status: 409 });
       }
-      const dataPg = a.dataPagamento ? new Date(a.dataPagamento) : new Date();
+      const diaPg = a.dataPagamento?.slice(0, 10) || chaveHojeBR();
+      if (baixaFutura(diaPg)) return NextResponse.json({ erro: msgBaixaFutura("Data do recebimento") }, { status: 400 });
+      const dataPg = new Date(diaPg);
+      // FX-20: a conta de recebimento é a escolhida ou a da cobrança; sem nenhuma, o dinheiro ficava fora do extrato
+      let contaBancariaId: string | null;
+      try { contaBancariaId = (await contaBancariaParaGravar(a.contaBancariaId, empresaId)).contaBancariaId ?? null; }
+      catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
       // A fatura paga e as baixas numa transação só: uma baixa recusada não deixa a fatura paga com a conta em aberto
       try {
         const pagou = await prisma.$transaction(async (tx) => {
@@ -186,11 +202,13 @@ export async function POST(req: NextRequest, { params }: Params) {
           // Cada cobrança em aberto (conta ou parcela) recebe o que falta, pelo caminho único da baixa
           const abertas = await tx.contaReceber.findMany({
             where: { ...cobrancasDaMedicao(id), excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PERDA", "RENEGOCIADO"] } },
-            select: { id: true }, orderBy: { criadoEm: "asc" },
+            select: { id: true, contaBancariaId: true }, orderBy: { criadoEm: "asc" },
           });
           for (const c of abertas) {
+            const semConta = motivoSemConta("receber", contaBancariaId ?? c.contaBancariaId);
+            if (semConta) throw new ErroConta(400, semConta);
             await registrarRecebimento(tx, {
-              empresaId, contaId: c.id, data: dataPg, formaPagamento: a.formaPagamento || null,
+              empresaId, contaId: c.id, data: dataPg, formaPagamento: a.formaPagamento || null, contaBancariaId,
               origem: "MEDICAO", usuarioId: session.user!.id,
             });
           }
@@ -228,6 +246,8 @@ export async function POST(req: NextRequest, { params }: Params) {
         }
         await tx.medicao.update({ where: { id }, data: { status: "CANCELADA" } });
         await desfazerContasDaMedicao({ id, numero: medicao.numero, empresaId }, session.user!.id, tx);
+        // QA-38: o que a venda sem OS tinha baixado volta ao estoque
+        await acertarVendaDaFatura(tx, { empresaId, usuarioId: session.user!.id }, id);
         return null;
       }, { timeout: 20_000 });
       if (recusa) return NextResponse.json(recusa, { status: 409 });

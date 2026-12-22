@@ -114,14 +114,14 @@ function conferirAcesso(ator: AtorContagem, c: { responsavelId: string }, para: 
 }
 
 /** O cabeçalho (o mesmo para quem conta e para o gestor): número, local, categoria, quem conta, situação. */
-async function cabecalho(c: { id: string; empresaId: string; numero: number; localTipo: string; veiculoId: string | null; categoriaProdutoId: string | null; responsavelId: string; situacao: string; observacao: string | null; criadoEm: Date; concluidaEm: Date | null; aprovadaEm: Date | null; canceladaEm: Date | null; cancelamentoMotivo: string | null }) {
+async function cabecalho(c: { id: string; empresaId: string; numero: number; origem?: string | null; localTipo: string; veiculoId: string | null; categoriaProdutoId: string | null; responsavelId: string; situacao: string; observacao: string | null; criadoEm: Date; concluidaEm: Date | null; aprovadaEm: Date | null; canceladaEm: Date | null; cancelamentoMotivo: string | null }) {
   const [veiculo, categoria, responsavel] = await Promise.all([
     c.veiculoId ? prisma.veiculo.findFirst({ where: { id: c.veiculoId, empresaId: c.empresaId }, select: { placa: true } }) : null,
     c.categoriaProdutoId ? prisma.categoriaProduto.findFirst({ where: { id: c.categoriaProdutoId, empresaId: c.empresaId }, select: { nome: true } }) : null,
     prisma.usuario.findUnique({ where: { id: c.responsavelId }, select: { nome: true } }),
   ]);
   return {
-    id: c.id, numero: numeroContagem(c.numero), local: rotuloLocal(c.localTipo, veiculo?.placa), categoria: categoria?.nome ?? null,
+    id: c.id, numero: numeroContagem(c.numero), planilha: c.origem === "PLANILHA", local: rotuloLocal(c.localTipo, veiculo?.placa), categoria: categoria?.nome ?? null,
     responsavelId: c.responsavelId, responsavel: responsavel?.nome ?? "", situacao: c.situacao as SituacaoContagem, observacao: c.observacao,
     criadoEm: c.criadoEm, concluidaEm: c.concluidaEm, aprovadaEm: c.aprovadaEm, canceladaEm: c.canceladaEm, cancelamentoMotivo: c.cancelamentoMotivo,
   };
@@ -285,6 +285,9 @@ export async function decidirContagem(ator: AtorContagem, id: string, d: Decidir
     const porId = new Map(itens.map((i) => [i.id, i]));
     const pendentesComDiferenca = itens.filter((i) => i.situacao === "PENDENTE" && i.quantidade != null && arred(Number(i.quantidade) - Number(i.saldoSistema ?? 0)) !== 0);
     const recontar = [...new Set(d.recontar ?? [])];
+    // Frente F (item 5): a contagem por planilha não tem quem reconte pelo celular: corrige-se a planilha e importa-se de novo
+    if (recontar.length && c.origem === "PLANILHA")
+      throw new ErroContagem("Inventário por planilha não tem recontagem: aprove o que está certo e cancele, ou importe uma planilha corrigida.", 409);
     for (const r of recontar) {
       const i = porId.get(r);
       if (!i) throw new ErroContagem("Item inválido.", 400);
@@ -382,7 +385,7 @@ export async function listarContagens(ator: AtorContagem, filtro: { situacao?: s
     where: { empresaId: ator.empresaId, ...(!gestor && { responsavelId: ator.usuarioId }), ...(situacao && { situacao }) },
     orderBy: [{ numero: "desc" }], take: 200,
     select: {
-      id: true, numero: true, localTipo: true, veiculoId: true, categoriaProdutoId: true, situacao: true, criadoEm: true, concluidaEm: true, aprovadaEm: true,
+      id: true, numero: true, origem: true, localTipo: true, veiculoId: true, categoriaProdutoId: true, situacao: true, criadoEm: true, concluidaEm: true, aprovadaEm: true,
       responsavel: { select: { id: true, nome: true } },
       _count: { select: { itens: true } },
     },
@@ -399,7 +402,7 @@ export async function listarContagens(ator: AtorContagem, filtro: { situacao?: s
   const placa = new Map(veiculos.map((v) => [v.id, v.placa]));
   const categoria = new Map(categorias.map((k) => [k.id, k.nome]));
   return cs.map((c) => ({
-    id: c.id, numero: numeroContagem(c.numero), local: rotuloLocal(c.localTipo, c.veiculoId ? placa.get(c.veiculoId) : null),
+    id: c.id, numero: numeroContagem(c.numero), planilha: c.origem === "PLANILHA", local: rotuloLocal(c.localTipo, c.veiculoId ? placa.get(c.veiculoId) : null),
     categoria: c.categoriaProdutoId ? categoria.get(c.categoriaProdutoId) ?? null : null,
     responsavelId: c.responsavel.id, responsavel: c.responsavel.nome, minha: c.responsavel.id === ator.usuarioId, situacao: c.situacao as SituacaoContagem,
     itens: c._count.itens, contados: nContados.get(c.id) ?? 0, recontar: nRecontar.get(c.id) ?? 0,

@@ -12,7 +12,7 @@ import { ErroRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { temModulo } from "@/lib/modulos/servidor";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, um, type MapaOrdem, type ParamsUrl } from "@/lib/listagem";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
-import { arred, avisoSaldo, calcularMovimento, situacaoEstoque, type Operacao, type OrigemMov, type Situacao, type TipoMov } from "@/lib/estoque/regras";
+import { arred, avisoSaldo, calcularMovimento, origemNoExtrato, PREFIXO_VENDA, situacaoEstoque, type Operacao, type OrigemExtrato, type OrigemMov, type Situacao, type TipoMov } from "@/lib/estoque/regras";
 import { ehUso, USO_PADRAO, type Uso } from "@/lib/estoque/categoria";
 import { custosMedios } from "@/lib/estoque/custo";
 
@@ -238,12 +238,16 @@ export async function contarAlertas(empresaId: string) {
 
 /* ───────── Extrato ───────── */
 export interface LinhaExtrato {
-  id: string; data: Date; tipo: TipoMov; origem: OrigemMov; quantidade: number; saldoApos: number;
+  id: string; data: Date; tipo: TipoMov; origem: OrigemExtrato; quantidade: number; saldoApos: number;
   custoUnitario: number | null; observacao: string | null; refId: string | null; usuario: string | null;
 }
 
 const TIPOS: readonly TipoMov[] = ["ENTRADA", "SAIDA", "AJUSTE", "DEVOLUCAO", "RESERVA"];
-const ORIGENS: readonly OrigemMov[] = ["COMPRA", "ENTRADA_MANUAL", "OS", "AJUSTE", "INVENTARIO"];
+const ORIGENS: readonly OrigemExtrato[] = ["COMPRA", "ENTRADA_MANUAL", "OS", "VENDA", "AJUSTE", "INVENTARIO"];
+/** QA-38: a venda sem OS é uma saída com o ref_id "venda:…"; no filtro "Ordem de serviço" ela não entra */
+const condOrigem = (o: OrigemExtrato): Prisma.MovimentacaoEstoqueWhereInput =>
+  o === "VENDA" ? { refId: { startsWith: PREFIXO_VENDA } }
+    : o === "OS" ? { origem: o, OR: [{ refId: null }, { NOT: { refId: { startsWith: PREFIXO_VENDA } } }] } : { origem: o };
 
 /** O período do extrato (padrão da casa) sobre a DATA da movimentação; padrão: todo o período. */
 export function periodoExtrato(sp: ParamsUrl, agora = new Date()): Periodo {
@@ -258,10 +262,10 @@ export async function extratoProduto(empresaId: string, produtoId: string, sp: P
   if (!produto) return null;
   const periodo = periodoExtrato(sp, agora);
   const tipo = TIPOS.includes(um(sp.tipo) as TipoMov) ? (um(sp.tipo) as TipoMov) : "";
-  const origem = ORIGENS.includes(um(sp.origem) as OrigemMov) ? (um(sp.origem) as OrigemMov) : "";
+  const origem = ORIGENS.includes(um(sp.origem) as OrigemExtrato) ? (um(sp.origem) as OrigemExtrato) : "";
   const busca = um(sp.busca).trim().slice(0, 100);
   const where: Prisma.MovimentacaoEstoqueWhereInput = {
-    empresaId, produtoId, ...condPeriodoData(periodo), ...(tipo && { tipo }), ...(origem && { origem }),
+    empresaId, produtoId, ...condPeriodoData(periodo), ...(tipo && { tipo }), ...(origem && condOrigem(origem)),
     ...(busca && { observacao: { contains: busca, mode: "insensitive" } }),
   };
   const total = await prisma.movimentacaoEstoque.count({ where });
@@ -277,7 +281,7 @@ export async function extratoProduto(empresaId: string, produtoId: string, sp: P
   return {
     produto: p, periodo, tipo, origem, busca,
     movimentacoes: movs.map((m): LinhaExtrato => ({
-      id: m.id, data: m.data, tipo: m.tipo, origem: m.origem, quantidade: arred(Number(m.quantidade)), saldoApos: arred(Number(m.saldoApos)),
+      id: m.id, data: m.data, tipo: m.tipo, origem: origemNoExtrato(m), quantidade: arred(Number(m.quantidade)), saldoApos: arred(Number(m.saldoApos)),
       custoUnitario: m.custoUnitario == null ? null : Number(m.custoUnitario), observacao: m.observacao, refId: m.refId, usuario: m.usuario?.nome ?? null,
     })),
     total, pagina, porPagina,

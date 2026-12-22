@@ -8,6 +8,7 @@ import { MSG_TIPO_ANEXO_RECEBER, TAMANHO_MAX_ANEXO_RECEBER, TIPOS_ANEXO_RECEBER,
 import { SELECT_ANEXO_PAGAR, anexoPagarParaView, anexosDaContaPagar, contaPagarParaAnexos } from "@/lib/financeiro/anexos-pagar-server";
 import { TAMANHO_MAX_XML } from "@/lib/compras/nfe";
 import { anexoXmlNfe } from "@/lib/financeiro/documento-despesa-server";
+import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -19,6 +20,8 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
+  const folha = await recusaFolha(guard.session.user!, id);
+  if (folha) return folha;
   if (!(await contaPagarParaAnexos(empresaId, id))) return NAO_ENCONTRADA();
   return NextResponse.json(await anexosDaContaPagar(empresaId, id), { headers: { "Cache-Control": "private, no-store" } });
 }
@@ -35,6 +38,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { session } = guard;
   const empresaId = session.user!.empresaId;
   const { id } = await params;
+  const folha = await recusaFolha(guard.session.user!, id);
+  if (folha) return folha;
   if (!(await contaPagarParaAnexos(empresaId, id))) return NAO_ENCONTRADA();
 
   const form = await req.formData().catch(() => null);

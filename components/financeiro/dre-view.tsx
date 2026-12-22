@@ -1,5 +1,6 @@
 "use client";
 
+import { celulaCsv } from "@/lib/exportacao/arquivos";
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -84,7 +85,7 @@ export function DreView(p: DreViewProps) {
         for (const c of g.categorias) linhas.push([`    ${c.rotulo}`, ...c.valores.map(num)]);
       }
     }
-    const csv = "﻿" + [cab, ...linhas].map((r) => r.map((x) => (/[";\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x)).join(sep)).join("\r\n");
+    const csv = "﻿" + [cab, ...linhas].map((r) => r.map(celulaCsv).join(sep)).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url; a.download = `${p.base === "competencia" ? "dre" : "visao-de-caixa"}-${p.ano}.csv`;

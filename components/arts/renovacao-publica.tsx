@@ -33,7 +33,7 @@ export function RenovacaoArtPublica({ token, validade }: { token: string; valida
     return (
       <div className="card flex items-start gap-3 p-5 text-sm" data-renovacao-recebida>
         <CheckCircle2 className="h-5 w-5 shrink-0 text-ok" />
-        <p>ART {pronto} recebida. Obrigado! O escritório já foi avisado.</p>
+        <p>ART {pronto} recebida. O escritório já foi avisado.</p>
       </div>
     );
   }

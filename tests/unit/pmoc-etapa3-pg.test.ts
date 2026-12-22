@@ -533,12 +533,12 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect((await chamar("config", "GET")).json).toEqual({ diasAviso: 30, diasAvisoLaudo: 30, textoPadrao: null, textoDoSistema: DESCRICAO_PADRAO_PMOC });
     for (const [corpo, erro] of [
       [{ diasAviso: 0 }, "A antecedência vai de 1 a 365 dias."], [{ diasAviso: 366 }, "A antecedência vai de 1 a 365 dias."],
-      [{ diasAviso: 7.5 }, "Use um número inteiro de dias."], [{ diasAviso: "30" }, "Informe com quantos dias de antecedência avisar."], [{}, "Required"],
+      [{ diasAviso: 7.5 }, "Use um número inteiro de dias."], [{ diasAviso: "30" }, "Informe com quantos dias de antecedência avisar."], [{}, "Campo obrigatório."],
       [{ diasAviso: 30, textoPadrao: "x".repeat(20_001) }, "O texto padrão vai até 20.000 caracteres."],
     ] as const) {
       const r = await chamar("config", "PUT", { corpo });
       expect(r.status, JSON.stringify(corpo).slice(0, 40)).toBe(400);
-      if (erro !== "Required") expect(r.json.erro).toBe(erro);
+      if (erro !== "Campo obrigatório.") expect(r.json.erro).toBe(erro);
     }
     expect(await prisma.pmocConfiguracao.count()).toBe(0);
     expect((await chamar("config", "PUT", { corpo: { diasAviso: 60, textoPadrao: "  Texto da Clima Total.  " } })).json).toMatchObject({ diasAviso: 60, textoPadrao: "Texto da Clima Total." });

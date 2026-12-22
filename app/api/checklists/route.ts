@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
+import { itensDoModeloVeiculo, itensDosChecklistsVeiculo } from "@/lib/formularios/veiculo-novo";
+import { espelharVeiculoPreenchido } from "@/lib/formularios/checklist-novo";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { checklistPreenchidoSchema } from "@/lib/validations";
@@ -46,15 +48,16 @@ export async function GET(req: NextRequest) {
       colaborador: { select: { nome: true } },
       template: { select: { nome: true } },
       inativadoPor: { select: { nome: true } },
-      // sem as fotos (base64): a lista só precisa saber quantos itens e quantos em alerta
-      itens: { select: { alerta: true } },
     },
     orderBy: { criadoEm: "desc" },
     take: limite,
   }), prisma.checklistPreenchido.count({ where })]);
+  // A lista só precisa saber quantos itens e quantos em alerta, sem as fotos (base64) do banco (modelo novo com a
+  // cópia feita; senão, as linhas de hoje)
+  const itensDe = await itensDosChecklistsVeiculo(empresaId, checklists.map((c) => c.id), { semFoto: true });
 
   return NextResponse.json(
-    checklists.map(({ itens, ...c }) => ({ ...c, totalItens: itens.length, alertas: itens.filter((i) => i.alerta).length })),
+    checklists.map((c) => { const itens = itensDe.get(c.id) ?? []; return { ...c, totalItens: itens.length, alertas: itens.filter((i) => i.alerta).length }; }),
     { headers: { "X-Total-Count": String(total) } },
   );
 }
@@ -87,10 +90,7 @@ export async function POST(req: NextRequest) {
   if (!modelo?.ativo) return NextResponse.json({ erro: MSG_MODELO_INATIVO }, { status: 400 });
   const itemIds = [...new Set(itens.map((i) => i.itemTemplateId))];
   // Itens do próprio modelo e ATIVOS (item removido na edição não entra em checklist novo)
-  const doModelo = await prisma.checklistItemTemplate.findMany({
-    where: { templateId, ativo: true },
-    select: { id: true, categoria: true, descricao: true, tipo: true, opcoes: true, obrigatorio: true, ordem: true },
-  });
+  const doModelo = await itensDoModeloVeiculo(empresaId, templateId);
   const porId = new Map(doModelo.map((i) => [i.id, i]));
   if (itemIds.some((id) => !porId.has(id))) return NextResponse.json({ erro: "Item de checklist inválido." }, { status: 400 });
 
@@ -121,5 +121,6 @@ export async function POST(req: NextRequest) {
     },
   });
 
+  await espelharVeiculoPreenchido(prisma, empresaId, checklist.id);
   return NextResponse.json({ ...checklist, temAlerta }, { status: 201 });
 }

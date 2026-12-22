@@ -1,3 +1,4 @@
+import { grafiasDoCpf } from "@/lib/documento";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { z } from "zod";
@@ -14,7 +15,7 @@ import { MSG_EMAIL_COM_LOGIN, MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo, gr
 import { MSG_RT_PRINCIPAL_SAIR, registroUfSchema, rnpSchema } from "@/lib/rt/registro";
 import { caixaEmail, caixaNome } from "@/lib/texto/zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { pode, type Permissoes } from "@/lib/permissoes";
+import { pode, veDadosPessoais, type Permissoes } from "@/lib/permissoes";
 import { impactoColaborador, lerMotivo } from "@/lib/inativacao-server";
 import { definirAtivoCadastro, inativarColaborador, reativarColaborador, statusHttp, verificarAtivoCadastro } from "@/lib/acoes-massa/regras";
 
@@ -38,14 +39,15 @@ export async function GET(_: NextRequest, { params }: Params) {
     },
   });
   if (!tecnico) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-  return NextResponse.json(semSalario(tecnico, session));
+  return NextResponse.json(semSigilo(tecnico, session));
 }
 
-/** Remove o salário da resposta para quem não tem a permissão de folha. */
-function semSalario<T extends { salario?: unknown }>(t: T, session: { user?: { permissoes?: any; role?: string } | null }) {
-  if (pode(session.user?.permissoes, "financeiro", "folha", session.user?.role)) return t;
-  const { salario: _, ...resto } = t;
-  return resto;
+/** Tira da resposta o salário (sem a permissão de folha) e o CPF e o RG (perfil com "Ocultar CPF, RG e documentos"). */
+function semSigilo<T extends { salario?: unknown; cpf?: unknown; rg?: unknown }>(t: T, session: { user?: { permissoes?: any; role?: string } | null }) {
+  const r: Partial<T> = { ...t };
+  if (!pode(session.user?.permissoes, "financeiro", "folha", session.user?.role)) delete r.salario;
+  if (!veDadosPessoais(session.user?.permissoes, session.user?.role)) { delete r.cpf; delete r.rg; }
+  return r;
 }
 
 export async function PUT(req: NextRequest, { params }: Params) {
@@ -60,14 +62,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
 
   const body = await req.json();
+  // Quem não vê o CPF e o RG também não os troca: valem os do cadastro
+  if (body && typeof body === "object" && !veDadosPessoais(session.user!.permissoes as Permissoes, session.user!.role))
+    Object.assign(body, { cpf: existente.cpf, rg: existente.rg ?? undefined });
   const parsed = tecnicoSchema.safeParse(body);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error, erroDoCadastro(parsed.error));
   }
 
   if (parsed.data.cpf !== existente.cpf) {
-    const dup = await prisma.tecnico.findUnique({
-      where: { cpf_empresaId: { cpf: parsed.data.cpf, empresaId } },
+    const dup = await prisma.tecnico.findFirst({
+      where: { empresaId, id: { not: id }, cpf: { in: grafiasDoCpf(parsed.data.cpf) } },
     });
     if (dup) return erroNoCampo("cpf", "CPF já cadastrado", 409);
   }
@@ -168,9 +173,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (virandoInativo) {
     const r = await inativarColaborador(id, ctxStatus);
     if (!r.ok) return NextResponse.json({ erro: r.motivo }, { status: statusHttp(r) });
-    return NextResponse.json({ ...semSalario({ ...atualizado, ativo: false, statusColaborador: "INATIVO" as const }, session), ...avisos });
+    return NextResponse.json({ ...semSigilo({ ...atualizado, ativo: false, statusColaborador: "INATIVO" as const }, session), ...avisos });
   }
-  return NextResponse.json({ ...semSalario(atualizado, session), ...avisos });
+  return NextResponse.json({ ...semSigilo(atualizado, session), ...avisos });
 }
 
 /**

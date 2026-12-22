@@ -116,7 +116,7 @@ export async function desenharRelacaoContas(m: ModeloImpressao): Promise<{ pdf: 
   };
   const cabecalhoTabela = () => {
     d.caixa(MARGEM, d.y, UTIL, ALT_CAB, C.fundo, C.borda);
-    const nivel = `${TITULO_NIVEL_DATA[m.params.filtro]} › Descrição da parcela › Nome do cliente ou fornecedor`;
+    const nivel = `${TITULO_NIVEL_DATA[m.params.filtro]} › Descrição › Cliente ou fornecedor`;
     texto(nivel, MARGEM + RECUO, d.y + 5, { fonte: negrito, tamanho: 6.8, cor: C.apoio, largura: LARG_TEXTO - 2 * RECUO });
     COLUNAS_VALOR.forEach((c, i) => texto(c.titulo, MARGEM + LARG_TEXTO + i * LARG_VALOR + RECUO, d.y + 5,
       { fonte: negrito, tamanho: 6.8, cor: C.apoio, largura: LARG_VALOR - 2 * RECUO, direita: true }));
