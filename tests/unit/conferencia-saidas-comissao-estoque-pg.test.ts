@@ -202,7 +202,7 @@ describe.skipIf(!URL_PG)("Números que saem do sistema: comissão, estoque e lic
     for (const [onde, t] of [["cartão", cartao], ["linha", linha]]) for (const v of ["8,667", "10,78", "Abaixo do mínimo"]) expect(t, onde).toContain(v);
     const ficha = texto(await abrir("(dashboard)/estoque/[produtoId]", { produtoId: "tubo" }));
     // A ficha mostra as casas do custo (a lista, 2 casas e o resto ao passar o mouse); às 23h30, o movimento é do próprio dia
-    for (const v of ["Saldo atual 8,667 m", "R$ 10,777", "Abaixo do mínimo", "31/12/2026, 23:30"]) expect(ficha).toContain(v);
+    for (const v of ["Disponível 8,667 m", "R$ 10,777", "Abaixo do mínimo", "31/12/2026, 23:30"]) expect(ficha).toContain(v);
     const { conteudoDoArquivo, refsDaEmpresa } = await import("@/lib/exportacao/servidor");
     const partes: Uint8Array[] = [];
     for await (const p of conteudoDoArquivo("estoque", "e1", () => refsDaEmpresa("e1"), { linhas: 0 })) partes.push(p);
