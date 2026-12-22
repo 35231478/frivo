@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, FileText, Paperclip, Trash2, Upload, Check } from "lucide-react";
+import { Camera, FileText, Paperclip, Pencil, Trash2, Upload, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { ACCEPT_ANEXO } from "@/lib/anexos";
@@ -52,6 +53,16 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
       }
       await depois();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
+  }
+
+  // CE-22: a legenda da foto se edita no lugar (Enter salva, Esc desiste)
+  const [editando, setEditando] = useState<{ id: string; legenda: string } | null>(null);
+  async function salvarLegenda() {
+    if (!editando) return;
+    const r = await fetch(`${base}/${editando.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ legenda: editando.legenda }) }).catch(() => null);
+    if (!r?.ok) { const j = await r?.json().catch(() => ({})); toast(j?.erro ?? "Não foi possível salvar a legenda.", "erro"); return; }
+    setEditando(null);
+    await depois();
   }
 
   async function remover(a: AnexoMeta) {
@@ -104,17 +115,30 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
                 <li key={f.id} className="rounded-lg border border-surface-border overflow-hidden bg-white" data-anexo-foto={f.id}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`${base}/${f.id}?inline=1`} alt={f.legenda ?? f.nome} className="w-full aspect-[4/3] object-cover bg-surface-alt" loading="lazy" />
+                  {editando?.id === f.id ? (
+                    <form className="p-2 space-y-1.5" onSubmit={(e) => { e.preventDefault(); void salvarLegenda(); }} data-editando-legenda>
+                      <Input value={editando.legenda} onChange={(e) => setEditando({ id: f.id, legenda: e.target.value })} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setEditando(null); } }}
+                        maxLength={120} aria-label="Legenda da foto" autoFocus />
+                      <span className="flex gap-1.5"><Button type="submit" size="sm">Salvar</Button><Button type="button" size="sm" variant="secondary" onClick={() => setEditando(null)}>Cancelar</Button></span>
+                    </form>
+                  ) : (
                   <div className="flex items-start justify-between gap-1 px-2 py-1.5">
                     <p className="text-[11px] leading-snug min-w-0">
                       <span className="block text-ink truncate" title={f.legenda ?? f.nome}>{f.legenda ?? f.nome}</span>
                       {f.origem && <span className="block text-ink-subtle">{f.origem}</span>}
                     </p>
                     {editavel && (
-                      <button type="button" onClick={() => remover(f)} aria-label={`Tirar a foto “${f.legenda ?? f.nome}” do orçamento`} className="p-1 -mr-1 rounded text-ink-subtle hover:text-atrasado hover:bg-atrasado-claro">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <span className="flex shrink-0">
+                        <button type="button" onClick={() => setEditando({ id: f.id, legenda: f.legenda ?? "" })} aria-label={`Editar a legenda de “${f.legenda ?? f.nome}”`} title="Editar legenda" className="p-1 rounded text-ink-subtle hover:text-ink hover:bg-surface-alt" data-editar-legenda>
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" onClick={() => remover(f)} aria-label={`Tirar a foto “${f.legenda ?? f.nome}” do orçamento`} className="p-1 -mr-1 rounded text-ink-subtle hover:text-atrasado hover:bg-atrasado-claro">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </span>
                     )}
                   </div>
+                  )}
                 </li>
               ))}
             </ul>

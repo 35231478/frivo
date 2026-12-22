@@ -89,6 +89,14 @@ export function EmailTemplatesClient() {
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
 
+  // CE-17: volta o assunto e o texto ao padrão do Frivo; só vale depois do Salvar
+  function restaurarPadrao() {
+    const p = TEMPLATES_PADRAO.find((t) => t.tipo === editando.tipo);
+    if (!p) return;
+    setAssunto(p.assunto); setCorpo(p.corpo);
+    toast("Texto padrão no editor. Salvar para valer.");
+  }
+
   const def = editando ? TEMPLATES_PADRAO.find((t) => t.tipo === editando.tipo) : undefined;
   const previewHtml = editando ? montarEmailHtml({
     empresa: EMPRESA_SAMPLE, corpoHtml: substituirVariaveis(corpo, SAMPLE),
@@ -121,7 +129,8 @@ export function EmailTemplatesClient() {
               </div>
             </div>
             </fieldset>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
+              {podeEditar && def && (assunto !== def.assunto || corpo !== def.corpo) && <Button variant="ghost" className="mr-auto" onClick={restaurarPadrao} data-restaurar-email>Voltar ao texto padrão</Button>}
               <Button variant="secondary" onClick={() => setEditando(null)}>{podeEditar ? "Cancelar" : "Fechar"}</Button>
               {podeEditar && <Button loading={salvando} onClick={salvar} data-salvar-modelo-email><Check className="w-4 h-4" aria-hidden /> Salvar</Button>}
             </div>

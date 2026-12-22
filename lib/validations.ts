@@ -881,6 +881,8 @@ export const acaoMedicaoSchema = z.object({
   acao: z.enum([
     "ENVIAR", "APROVAR_MANUAL", "REGISTRAR_PC", "REGISTRAR_NF",
     "REGISTRAR_BOLETO", "REGISTRAR_PAGAMENTO", "CANCELAR",
+    // CE-07: desfazer o último passo registrado à mão
+    "VOLTAR_RASCUNHO", "DESFAZER_NF", "DESFAZER_BOLETO",
   ]),
   // Campos contextuais conforme a ação
   pcNumero: z.string().optional().nullable(),

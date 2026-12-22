@@ -3,7 +3,7 @@
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "@/components/ui/avisos";
+import { confirmar as perguntar, toast } from "@/components/ui/avisos";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import { validarFormato } from "@/lib/forms/erros";
 import { formatarDataHora } from "@/lib/utils";
 import { problemaSenha } from "@/lib/acesso/senha";
 import { RequisitosSenha } from "@/components/auth/requisitos-senha";
-import { Camera, MonitorSmartphone } from "lucide-react";
+import { Camera, MonitorSmartphone, Trash2 } from "lucide-react";
 import { NotificacoesAparelho } from "@/components/push/notificacoes-aparelho";
 import { NotificacoesEmail } from "@/components/perfil/notificacoes-email";
 import { PreferenciaTelaInicial } from "@/components/inicio/preferencia-tela-inicial";
@@ -88,7 +88,7 @@ function Bloco({ titulo, descricao, children, rodape, ...dados }: {
 export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, notificacoes = false, telaInicial = false, emails = false, abaNaUrl = false, abaPedida, semComissoes = false, cabecalhoCompacto = false }: {
   initial: Initial;
   /** Foto nova salva (o app do técnico atualiza o topo na hora) */
-  onAvatar?: (avatar: string) => void;
+  onAvatar?: (avatar: string | null) => void;
   /**
    * App do técnico: o e-mail de login só aparece — não dá para editar (o vínculo do técnico com as OS
    * é por esse e-mail; quem troca é o escritório, na ficha do colaborador). No painel, editável.
@@ -165,6 +165,18 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
     onAvatar?.(data.avatar);
     setPreview(null);
     return true;
+  }
+
+  // CE-16: tirar a foto de vez (as iniciais voltam); a escolhida e ainda não salva só se descarta
+  const [removendoFoto, setRemovendoFoto] = useState(false);
+  async function removerFoto() {
+    if (preview) { setPreview(null); return; }
+    if (!(await perguntar({ titulo: "Remover a foto?", mensagem: "As iniciais do nome aparecem no lugar.", confirmarTexto: "Remover", perigo: true }))) return;
+    setRemovendoFoto(true);
+    const res = await fetch("/api/perfil/avatar", { method: "DELETE" }).catch(() => null);
+    setRemovendoFoto(false);
+    if (!res?.ok) { toast("Não foi possível remover a foto.", "erro"); return; }
+    setAvatar(null); onAvatar?.(null); toast("Foto removida.");
   }
 
   // ── Dados ──
@@ -312,7 +324,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
                   </>
                 )}
               >
-                <div className="flex items-center gap-3" data-foto>
+                <div className="flex flex-wrap items-center gap-3" data-foto>
                   {foto ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={foto} alt="" className="w-12 h-12 rounded-full object-cover border border-surface-border" />
@@ -322,6 +334,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
                   <Button type="button" variant="secondary" size="sm" onClick={() => fotoRef.current?.click()} data-alterar-foto>
                     <Camera className="w-4 h-4" /> {foto ? "Trocar foto" : "Enviar foto"}
                   </Button>
+                  {foto && <Button type="button" variant="ghost" size="sm" onClick={removerFoto} loading={removendoFoto} data-remover-foto><Trash2 className="w-4 h-4" aria-hidden /> Remover</Button>}
                   <span className="text-xs text-ink-muted">{preview ? "Foto nova: salve para confirmar." : "JPG ou PNG, até 2 MB."}</span>
                 </div>
                 <FormGrid>
