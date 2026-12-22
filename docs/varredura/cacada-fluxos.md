@@ -95,6 +95,96 @@ A assinatura usada em `tests/robo/fluxos.mjs` era um PNG inválido, e o app a re
 - OS cancelada com material já consumido: a baixa fica, porque o material foi usado. O acerto é pelo ajuste de estoque.
 
 ## Registrados, sem correção aqui
-- **Produto avulso do orçamento** não entra na separação da OS, então não baixa o estoque. É o QA-38, já conhecido, que hoje mostra um aviso. Mudar isso passa a exigir o consumo antes de concluir a OS, e pede decisão.
 - **Pedido de compra com NF vinculada** pode ser cancelado. Travar deixaria sem saída o pedido recebido em parte, então ficou como está.
 - **Cancelar NFS-e pelo Frivo** ainda não existe. Quando existir, a confirmação do FX-02 pode virar o cancelamento da própria nota.
+
+---
+
+# Rodada 2: produto avulso no estoque e os fluxos que faltavam
+
+Obra com etapas e medição, contrato (parcela com valor próprio, reajuste, suspensão, renovação, locação), retorno e
+garantia, despesa de campo até o reembolso, pedido recebido em partes, portal do cliente até a fatura, duas pessoas no
+mesmo registro, voltar e recarregar. "Antes" é o ramo da rodada 1. Testes: `qa38-produto-avulso-pg`,
+`qa38-produto-fora-separacao` e `cacada-fluxos-2-pg`, em `tests/unit/`.
+
+## QA-38. Produto avulso do orçamento e o estoque
+- **Com OS:** o produto com controle de estoque entra na separação, e o consumo baixa o saldo.
+- **Sem OS:** a venda baixa ao faturar. Cancelar a fatura devolve.
+- **Nunca em dobro:** gerar a OS depois de faturar devolve a baixa da venda. Cancelar essa OS volta a baixar como venda.
+- **Não muda:** produto sem controle de estoque e empresa sem o módulo Estoque.
+- **Regras a conhecer:**
+  - Faturamento em partes baixa o produto inteiro na primeira parte, e só devolve com todas canceladas.
+  - Onde a empresa exige o consumo para concluir a OS, o produto avulso também conta.
+  - A medição de contrato não baixa produto avulso.
+- **SQL opcional:** `prisma/sql/2027-06-30_os_produto_avulso_na_separacao.sql` põe na separação o produto das OS já abertas. Rodar depois do deploy. Não foi aplicado.
+- **Prints:** `antes|depois-produto-avulso-separacao-{1440,390}.png` e `antes|depois-venda-sem-os-estoque-{1440,390}.png`.
+
+## Corrigidos
+
+### FX-11. Valor combinado só para uma parcela não chegava à fatura
+- **Reproduzir:**
+  1. Contrato de R$ 1.000,00. Mudar o valor para R$ 1.500,00 "apenas para a parcela prevista".
+  2. Contas a Receber mostra R$ 1.500,00. Faturar o mês mostra e fatura R$ 1.000,00.
+  3. Suspender e reativar o contrato, ou cancelar a fatura, também perdia o valor.
+- **Correção:** a fatura, a linha do Faturar o mês, a reativação e o cancelamento leem o valor da parcela. O valor novo para todas as próximas passa por cima.
+- **Efeito:** a previsão em aberto de um mês passado, com o valor de antes de uma troca, é faturada pelo valor que Contas a Receber mostra.
+- **Prints:** `antes|depois-parcela-valor-proprio-{1440,390}.png`.
+
+### FX-12. Duas pessoas no mesmo contrato ou orçamento
+- **Reproduzir:**
+  1. Abrir a edição do contrato em duas máquinas. Uma reajusta para R$ 1.100,00.
+  2. A outra salva a tela antiga: o contrato voltava a R$ 1.000,00, sem aviso.
+  3. No orçamento, dava para gravar um valor novo depois de a outra pessoa enviar ao cliente.
+- **Correção:** salvar confere se o registro mudou desde a abertura. Se mudou, recusa e pede para recarregar. O que foi digitado continua na tela.
+- **Prints:** `antes|depois-contrato-duas-pessoas-{1440,390}.png`.
+
+### FX-13. Pedido recebido em parte perdia o recebimento ao ser editado
+- **Reproduzir:** pedido com NF parcial. Editar e tirar o item já recebido, ou baixar a quantidade para menos que o recebido. O vínculo com a NF sumia e a situação ficava errada.
+- **Correção:**
+  - O item recebido não sai nem fica abaixo do recebido. Para isso, a NF é desvinculada antes.
+  - A situação é recalculada: baixar ao que já chegou conclui o pedido.
+  - Editar e cancelar ao mesmo tempo não se atropelam.
+- **Prints:** `antes|depois-pedido-recebido-em-partes-{1440,390}.png`.
+
+### FX-14. Conta do reembolso cancelada por fora da despesa
+- **Reproduzir:** aprovar a despesa de campo e cancelar a conta em Contas a Pagar, ou mudar o valor dela. A despesa seguia "Aprovada" para sempre, sem pagamento, ou com valor diferente da conta.
+- **Correção:** cancelar e mudar o valor são feitos pela despesa (desaprovar), inclusive na ação em lote.
+- **Prints:** `antes|depois-reembolso-cancelado-{1440,390}.png`.
+
+### FX-15. Retorno confirmado preso à OS cancelada
+- **Reproduzir:** retorno programado, OS gerada e depois cancelada. O retorno seguia "Confirmado" e não voltava para a fila.
+- **Correção:** cancelar a OS ou o orçamento devolve o retorno a Previsto ou Adiado. Reabrir confirma de novo, se ninguém o confirmou por outro caminho.
+- **Prints:** `antes|depois-retorno-os-cancelada-{1440,390}.png`.
+
+### FX-16. Etapa ou item já medido saía da obra
+- **Reproduzir:** obra com R$ 6.000,00 medidos na etapa Dutos. Excluir a etapa, ou baixar o valor dela. O contratado caía abaixo do que já foi medido.
+- **Correção:** a etapa medida não é excluída nem muda de valor, e o item medido não sai da planilha. Cancelar a medição libera.
+- **Prints:** `antes|depois-obra-etapa-medida-{1440,390}.png`.
+
+### FX-17. "Sair sem salvar?" depois de salvar o contrato
+- **Reproduzir:** editar o contrato, "Salvar e continuar" e ir para outra tela, ou voltar pelo navegador logo depois de salvar. A pergunta aparecia com tudo já salvo.
+- **Correção:** salvar o contrato avisa a trava de saída.
+- **Prints:** `antes|depois-contrato-salvo-sair-{1440,390}.png`.
+
+### FX-18. Duas pessoas confirmavam o mesmo retorno
+- **Reproduzir:** duas pessoas em "Cliente confirmou" no mesmo retorno. Nasciam duas OS, ou dois orçamentos.
+- **Correção:** a segunda recebe o aviso de que o retorno já foi confirmado, e nada é criado.
+- **Prints:** `antes|depois-retorno-em-dobro-{1440,390}.png`.
+
+### FX-19. Garantia da obra com a data da entrega desfeita
+- **Reproduzir:** obra entregue com garantia de 12 meses. Reabrir a execução e entregar meses depois. O termo mostrava a data nova e os equipamentos, a antiga.
+- **Correção:** reabrir a execução retira a garantia que a obra deu, e a nova entrega a aplica de novo. A garantia do fabricante fica.
+- **Prints:** `antes|depois-obra-reaberta-garantia-{1440,390}.png`.
+
+## Conferidos, sem defeito
+- Renovar o contrato duas vezes ao mesmo tempo: uma renovação só. Locação segue o mesmo fluxo dos outros tipos.
+- Aprovar o orçamento duas vezes: uma OS e uma fatura.
+- Portal: o chamado aceito por duas pessoas gera uma atividade. Conferido e faturado duas vezes, sai uma fatura. A situação aparece certa no portal em cada passo.
+- Receber e pagar a mesma conta duas vezes ao mesmo tempo: a segunda é recusada.
+- Despesa de campo: aprovar, pagar e desaprovar. A despesa paga pede o estorno antes.
+- Pedido concluído não aceita outra NF.
+- Voltar para a edição do contrato depois de salvar mostra os dados novos.
+
+## Registrados, sem correção aqui
+- Cancelar a mesma OS duas vezes no mesmo instante grava a linha do histórico em dobro. A situação fica certa.
+- O item da planilha já medido pode ter a quantidade reduzida, e a tela mostra o saldo negativo. É a regra atual da medição.
