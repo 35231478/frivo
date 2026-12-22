@@ -4,8 +4,7 @@ import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { PageHeader } from "@/components/ui/page-header";
-import { FormLancamento } from "@/components/financeiro/lancamento/form-lancamento";
+import { NovaReceita } from "@/components/financeiro/lancamento/nova-receita";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { PARAM_RECEITA_PRODUTO, categoriaDeProduto } from "@/lib/financeiro/lancamento";
@@ -21,11 +20,11 @@ const AJUDA = "Receita avulsa: o que não nasce de fatura de OS, orçamento ou c
  * com `?receita=produto`: a categoria de venda de produtos já vem escolhida (o Frivo não emite nota de produto).
  * Criar cobrança é mexer em dinheiro: Financeiro › contas a receber (a mesma permissão da rota).
  */
-export default async function NovaCobrancaPage({ searchParams }: { searchParams: Promise<{ receita?: string; clonar?: string }> }) {
+export default async function NovaCobrancaPage({ searchParams }: { searchParams: Promise<{ receita?: string; clonar?: string; ler?: string }> }) {
   const u = (await exigirModuloNaPagina("financeiro"))!.user!;
   if (!pode(u.permissoes, "financeiro", "contasReceber", u.role)) redirect("/sem-permissao");
 
-  const { receita, clonar } = await searchParams;
+  const { receita, clonar, ler } = await searchParams;
   // Clonar lançamento (Extrato › Ações): abre preenchida com a receita da empresa; de outra empresa, abre em branco
   const copia = clonar ? await camposParaClonar(u.empresaId, "receber", clonar) : null;
   const categoriaInicial = receita === PARAM_RECEITA_PRODUTO
@@ -39,8 +38,9 @@ export default async function NovaCobrancaPage({ searchParams }: { searchParams:
 
   return (
     <div>
-      <PageHeader title="Nova receita" dica={AJUDA} backHref="/financeiro/contas-receber" />
-      <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><FormLancamento tipo="receita" contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} copia={copia ?? undefined}
+      {/* O Ler documento (Preencher com a ajuda da IA) fica no cabeçalho, ao lado do título: o NovaReceita monta os dois */}
+      <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaReceita cabecalho={{ titulo: "Nova receita", dica: AJUDA, voltar: "/financeiro/contas-receber" }}
+        contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} copia={copia ?? undefined} abrirLeitura={ler === "1"}
         retencao={{ aliquotaIss: cfg?.issAliquota == null ? null : Number(cfg.issAliquota), regra: regra.ativa ? regra : null }} /></ProtegerSaida>
     </div>
   );
