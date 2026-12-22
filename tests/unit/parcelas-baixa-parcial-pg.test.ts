@@ -317,7 +317,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     ]);
 
     // Pagamento registrado na medição: cada parcela recebe o que falta; medição PAGA
-    expect((await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15", formaPagamento: "TRANSFERENCIA" })).status).toBe(200);
+    expect((await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15", contaBancariaId: "cb1", formaPagamento: "TRANSFERENCIA" })).status).toBe(200);
     ps = await parcelasDe(lanc.id);
     expect(ps.map((p: any) => [p.status, Number(p.valorRecebido)])).toEqual([["RECEBIDO", 950], ["RECEBIDO", 950], ["RECEBIDO", 950]]);
     expect((await prisma.contaReceberRecebimento.findMany({ where: { contaReceberId: ps[0].id }, orderBy: { criadoEm: "asc" } })).map((r: any) => [Number(r.valor), r.origem]))

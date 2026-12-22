@@ -269,6 +269,8 @@ export interface NotaDoPedidoTela {
 }
 export interface EventoPedidoTela { id: string; tipo: string; detalhe: string | null; criadoEm: string; usuarioNome: string | null }
 export interface PedidoTela {
+  /** Quando o pedido foi gravado pela última vez: a edição volta com ela, e o servidor recusa gravar por cima de outra pessoa */
+  versao: string;
   id: string; numero: string; status: StatusPedido; statusEm: string; criadoEm: string;
   /** "AAAA-MM-DD" */
   prazoNecessario: string | null;
@@ -298,5 +300,26 @@ export function faltaParaEnviar(canal: CanalEnvioPedido, fornecedor: PedidoTela[
   if (!fornecedor) return "Escolha o fornecedor do pedido para enviar.";
   if (canal === "EMAIL" && !fornecedor.email?.trim()) return `O fornecedor ${fornecedor.nome} não tem e-mail no cadastro.`;
   if (canal === "WHATSAPP" && !fornecedor.telefone?.trim()) return `O fornecedor ${fornecedor.nome} não tem telefone no cadastro.`;
+  return null;
+}
+
+export const MSG_PEDIDO_MUDOU = "O pedido foi alterado por outra pessoa enquanto estava aberto. Recarregue para ver a versão atual.";
+
+/**
+ * Pedido recebido em partes: o item que a NF já atendeu fica no pedido, com o mesmo produto e unidade e pelo menos a quantidade
+ * recebida. Sem isso, o vínculo com a NF sumiria e o pedido voltaria a esperar o que já está no estoque. null = pode.
+ */
+export function problemaDoRecebido(
+  recebidos: { id: string; descricao: string; unidade: string; produtoId: string | null; recebido: number }[],
+  itens: { id: string | null; quantidade: number; unidade: string; produtoId?: string | null }[],
+): string | null {
+  for (const r of recebidos) {
+    const n = Math.round(r.recebido * 10_000) / 10_000;
+    const i = itens.find((x) => x.id === r.id);
+    const qtd = `${n.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} ${r.unidade}`;
+    if (!i) return `"${r.descricao}" já tem ${qtd} recebido pela NF e não sai do pedido. Desvincule a NF antes.`;
+    if (i.quantidade < n - 0.00005) return `"${r.descricao}" já tem ${qtd} recebido pela NF: a quantidade não fica abaixo disso.`;
+    if ((i.produtoId || null) !== r.produtoId || i.unidade !== r.unidade) return `"${r.descricao}" já tem ${qtd} recebido pela NF: o produto e a unidade não mudam.`;
+  }
   return null;
 }

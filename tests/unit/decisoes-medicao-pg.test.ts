@@ -44,7 +44,7 @@ async function excluir(medicaoId: string) {
   const res: Response = await mod.DELETE(new NextRequest("http://localhost/api/x", { method: "DELETE" }), { params: Promise.resolve({ id: medicaoId }) });
   return { status: res.status, json: await res.json().catch(() => null) };
 }
-const pagar = (id: string) => acao(id, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15", formaPagamento: "PIX" });
+const pagar = (id: string) => acao(id, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15", contaBancariaId: "cb1", formaPagamento: "PIX" });
 
 describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () => {
   let prisma: any;
@@ -67,6 +67,7 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
       { id: "uA", empresaId: "e1", nome: "Ana Souza", email: "ana@x.com", senha: "x" },
       { id: "uB", empresaId: "e2", nome: "Beto Lima", email: "beto@x.com", senha: "x" },
     ] });
+    await prisma.contaBancaria.create({ data: { id: "cb1", empresaId: "e1", nome: "Banco Exemplo" } });
     await prisma.cliente.createMany({ data: [
       { id: "c1", empresaId: "e1", nome: "Hospital Santa Clara", cpfCnpj: "1", email: "contas@hsc.com" },
       { id: "cE2", empresaId: "e2", nome: "Clínica Bela Vista", cpfCnpj: "2" },

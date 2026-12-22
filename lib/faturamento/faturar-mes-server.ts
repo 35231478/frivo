@@ -17,6 +17,7 @@
 import type { Cliente, Contrato } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { enviarMedicao } from "@/lib/email";
+import { valoresPrevistos } from "@/lib/contratos/valor-parcela-server";
 import { contratoCobraNaCompetencia, passoCobranca, rotuloReferencia, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
 import { cobrancaDoContrato, contaLancadaDoContrato, gerarMedicaoDeContratos, montarFatura, type ResultadoMedicaoContrato } from "@/lib/faturamento/medicao-contrato-server";
 import { faturaDaOs, faturaDoOrcamento, numeroFatura, SELECT_ORC } from "@/lib/faturamento/fatura";
@@ -71,6 +72,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
       select: { clienteId: true },
     })).map((m) => m.clienteId),
   );
+  const previstos = await valoresPrevistos(prisma, devidos.map((c) => c.id), ano, mes);
   for (const ct of devidos) {
     if (ct.faturamentoAutomatico && ct.faturamentoAdicionais === "CONSOLIDADO") consolidadoAuto.add(ct.id);
     if (clientesComConsolidada.has(ct.clienteId)) continue;
@@ -79,7 +81,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
     const linha: LinhaAFaturar = {
       chave: `contrato:${ct.id}`, tipo: "contrato", id: ct.id, titulo: `Contrato ${ct.numero}`,
       detalhe: `Mensalidade ${rotuloReferencia(ano, mes, passoCobranca(ct.periodicidade))}`,
-      valor: valorMensalDe(ct), retencoes: 0, bloqueio: null, href: `/contratos/${ct.id}`,
+      valor: valorMensalDe(ct) > 0 ? previstos.get(ct.id) ?? valorMensalDe(ct) : 0, retencoes: 0, bloqueio: null, href: `/contratos/${ct.id}`,
     };
     clientesIds.add(ct.clienteId);
     const atual = doCliente(ct.clienteId);

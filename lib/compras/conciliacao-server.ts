@@ -128,7 +128,7 @@ async function travar(tx: Tx, empresaId: string, notaId: string, pedidoId: strin
 }
 
 /** Recalcula o valor real dos itens tocados e o status do pedido pela cobertura; devolve o status */
-async function recalcularPedido(tx: Tx, pedidoId: string, itensTocados: Iterable<string>, anteriores: Map<string, number | null>) {
+export async function recalcularPedido(tx: Tx, pedidoId: string, itensTocados: Iterable<string>, anteriores: Map<string, number | null>) {
   for (const itemId of itensTocados) {
     const vs = await tx.pedidoCompraVinculo.findMany({ where: { pedidoItemId: itemId }, select: { quantidade: true, valorUnitario: true } });
     const valor = valorRealDoItem(vs.map((v) => ({ quantidade: Number(v.quantidade), valorUnitario: Number(v.valorUnitario) })), anteriores.get(itemId) ?? null);
@@ -283,9 +283,9 @@ export async function avisarSolicitanteNf(pedidoId: string, notaId: string) {
   }
 }
 
-/** O solicitante abriu o pedido: o aviso da NF sai do sino dele */
-export async function marcarNfVista(pedido: { id: string; solicitanteId: string; nfVinculadaEm: Date | null; nfVistaEm: Date | null }, usuarioId: string, empresaId: string) {
+/** O solicitante abriu o pedido: o aviso da NF sai do sino dele. Abrir não é alterar: a versão da tela (FX-13) não muda */
+export async function marcarNfVista(pedido: { id: string; solicitanteId: string; nfVinculadaEm: Date | null; nfVistaEm: Date | null; atualizadoEm: Date }, usuarioId: string, empresaId: string) {
   if (pedido.solicitanteId !== usuarioId || !pedido.nfVinculadaEm || pedido.nfVistaEm) return false;
-  const r = await prisma.pedidoCompraInterno.updateMany({ where: { id: pedido.id, empresaId, nfVistaEm: null }, data: { nfVistaEm: new Date() } });
+  const r = await prisma.pedidoCompraInterno.updateMany({ where: { id: pedido.id, empresaId, nfVistaEm: null }, data: { nfVistaEm: new Date(), atualizadoEm: pedido.atualizadoEm } });
   return r.count === 1;
 }

@@ -125,7 +125,7 @@ describe("CO-03: 'Decidir em Contratos › Reajustes' só é link para quem edit
 describe("ES-06: a NF do pedido e a conta a pagar da nota só são link para quem abre a tela", () => {
   const PEDIDO: PedidoTela = {
     id: "pc1", numero: "PCI-2026-0002", status: "PARCIAL", statusEm: "2026-10-27T12:00:00Z", criadoEm: "2026-10-27T12:00:00Z",
-    prazoNecessario: null, observacao: null, motivo: "Reposição", tokenPublico: "tok1",
+    prazoNecessario: null, observacao: null, motivo: "Reposição", tokenPublico: "tok1", versao: "v1",
     solicitante: { id: "u1", nome: "Ana" }, comprador: null, fornecedor: null,
     origem: { tipo: "AVULSO", os: null, orcamento: null },
     itens: [{ id: "i1", produtoId: null, produtoNome: null, descricao: "Filtro", quantidade: 4, unidade: "un", valorEstimado: null, valorReal: null, recebido: 2 }],

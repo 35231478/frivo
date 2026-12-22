@@ -108,6 +108,8 @@ interface OsItem {
 
 interface OrcamentoInicial {
   id?: string;
+  /** A versão que a tela abriu: o servidor recusa gravar por cima do que outra pessoa mudou */
+  versao?: string;
   nome: string;
   clienteId: string;
   tipo?: TipoOrcamento;
@@ -687,6 +689,7 @@ export function OrcamentoForm({
       ...(mode === "novo" && retornoProgramado ? { retornoId: retornoProgramado.id } : {}),
       // Clone: a trilha do orçamento novo e a do original registram a cópia
       ...(mode === "novo" && copiaDe ? { copiaDeId: copiaDe.id } : {}),
+      ...(mode === "editar" && inicial?.versao ? { versao: inicial.versao } : {}),
     };
 
     if (tipo === "PROPOSTA_CONTRATO") {

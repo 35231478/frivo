@@ -207,7 +207,7 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
     const linhas = await tx.contaPagar.findMany({
       where: { id: { in: ids }, empresaId: p.empresaId },
       // Definir como em aberto: os pagamentos que ainda valem, do mais novo para o mais antigo
-      include: { pagamentos: { where: { estornadoEm: null }, orderBy: [{ dataPagamento: "desc" }, { criadoEm: "desc" }], select: { id: true, estornadoEm: true } } },
+      include: { despesaCampo: { select: { id: true } }, _count: { select: { despesasReembolso: true } }, pagamentos: { where: { estornadoEm: null }, orderBy: [{ dataPagamento: "desc" }, { criadoEm: "desc" }], select: { id: true, estornadoEm: true } } },
     });
     const itens: ItemLote[] = [];
     type Regra = (typeof linhas)[number] & { rateio: Awaited<ReturnType<typeof lerRateioPagar>> | null };
