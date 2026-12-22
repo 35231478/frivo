@@ -110,6 +110,16 @@ Os dois estão em 1440 e 390.
   - Não mexi.
 - **Celular, Inadimplentes:** o ⋮ do último cliente pode ficar atrás da barra de navegação de baixo até rolar a tela. Rolando, ele abre normalmente.
 
+### Fatura do cartão (Cobrança C6/C7)
+- **D-xx: o saldo inicial do cartão não entra em nenhuma fatura.**
+  - `faturasDaConta` (`lib/financeiro/fatura-cartao-server.ts`) monta as faturas só com os movimentos, e ignora `saldoInicial`/`saldoInicialEm`.
+  - Um cartão cadastrado com R$ 1.500,00 já devidos aparece com saldo −1.500,00 em "Saldo em contas", mas nenhuma fatura cobra esse valor. Depois de "Pagar fatura", o cartão continua devendo.
+  - Recomendação (como o Conta Azul, que pede a fatura em aberto no cadastro do cartão): o saldo inicial entra na fatura que vence logo depois de `saldoInicialEm`, numa linha "Saldo anterior". É regra nova, então só registro.
+- **Leve: "Pagar fatura" em duas abas ao mesmo tempo grava dois pagamentos.**
+  - O servidor confere o valor da fatura, mas não trava a fatura. O excedente vira crédito no cartão e abate a próxima fatura: não se perde dinheiro, mas a conta corrente sai duas vezes.
+  - Recomendação: conferir de novo, dentro da transação, se a fatura ainda tem saldo.
+- **Sem defeito:** o duplo clique em "Registrar pagamento" grava uma vez só. Conferido na QA com o cartão fictício `qa-cartao`: 1 POST. O `setSalvando(true)` roda antes do `await`, e o React 19 renderiza o clique na hora.
+
 ## Sem defeito (conferido)
 
 - O total de Inadimplentes (R$ 7.180,00 na QA) bate com a soma das contas vencidas em aberto no banco.
