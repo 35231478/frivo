@@ -16,7 +16,7 @@ import { TabelaPro, type ColunaPro, type LinhaPro } from "@/components/listagem/
 import { cn, formatarData } from "@/lib/utils";
 import {
   CATEGORIA_PADRAO, NOME_MAX, ROTULO_ORIGEM, TOM_VALIDADE,
-  categoriaVenceNormalmente, categoriasPorGrupo, formatoEmPalavras, resumoValidade, rotuloCategoria,
+  categoriaVenceNormalmente, categoriasPorGrupo, ehDisciplinar, formatoEmPalavras, resumoValidade, rotuloCategoria,
   rotuloValidade, situacaoValidade, tamanhoEmPalavras,
 } from "@/lib/colaborador/documentos";
 import { TIPO_CONTRATO_ASSINADO } from "@/lib/admissao/admissao-entrega-regras";
@@ -307,6 +307,7 @@ export function DocumentosColaborador({
 
       {anexando && (
         <ModalAnexar
+          podeDisciplinar={podeDisciplinar}
           colaboradorId={colaboradorId}
           onFechar={() => setAnexando(false)}
           onPronto={(novo) => { aplicar([novo, ...docs]); setAnexando(false); }}
@@ -315,6 +316,7 @@ export function DocumentosColaborador({
 
       {editando && (
         <ModalAlterar
+          podeDisciplinar={podeDisciplinar}
           colaboradorId={colaboradorId} doc={editando}
           onFechar={() => setEditando(null)}
           onPronto={(salvo) => { aplicar(docs.map((x) => (x.id === salvo.id ? salvo : x))); setEditando(null); }}
@@ -485,19 +487,20 @@ function AcoesDocumento({ doc, colaboradorId, podeExcluir, somenteLeitura, ocupa
   );
 }
 
-function SeletorCategoria({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
+function SeletorCategoria({ valor, onChange, podeDisciplinar }: { valor: string; onChange: (v: string) => void; podeDisciplinar: boolean }) {
   return (
     <Select value={valor} onChange={(e) => onChange(e.target.value)} data-categoria>
       {categoriasPorGrupo().map((g) => (
         <optgroup key={g.grupo} label={g.rotulo}>
-          {g.itens.map((c) => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
+          {g.itens.filter((c) => podeDisciplinar || !ehDisciplinar({ categoria: c.id })).map((c) => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
         </optgroup>
       ))}
     </Select>
   );
 }
 
-function ModalAnexar({ colaboradorId, onFechar, onPronto }: {
+function ModalAnexar({ colaboradorId, podeDisciplinar, onFechar, onPronto }: {
+  podeDisciplinar: boolean;
   colaboradorId: string; onFechar: () => void; onPronto: (d: DocumentoLinha) => void;
 }) {
   const [categoria, setCategoria] = useState(CATEGORIA_PADRAO);
@@ -550,7 +553,7 @@ function ModalAnexar({ colaboradorId, onFechar, onPronto }: {
     <Modal aberto onFechar={onFechar} titulo="Anexar documento">
       <div className="space-y-4">
         <FormField label="Categoria">
-          <SeletorCategoria valor={categoria} onChange={setCategoria} />
+          <SeletorCategoria valor={categoria} onChange={setCategoria} podeDisciplinar={podeDisciplinar} />
         </FormField>
         <FormField label="Nome do documento" hint="Como ele aparece na lista">
           <Input value={nome} onChange={(e) => setNome(e.target.value.slice(0, NOME_MAX))} placeholder="Ex.: Contrato de trabalho 2024" />
@@ -590,7 +593,8 @@ function ModalAnexar({ colaboradorId, onFechar, onPronto }: {
   );
 }
 
-function ModalAlterar({ colaboradorId, doc, onFechar, onPronto }: {
+function ModalAlterar({ colaboradorId, doc, podeDisciplinar, onFechar, onPronto }: {
+  podeDisciplinar: boolean;
   colaboradorId: string; doc: DocumentoLinha; onFechar: () => void; onPronto: (d: DocumentoLinha) => void;
 }) {
   const [categoria, setCategoria] = useState(doc.categoria ?? CATEGORIA_PADRAO);
@@ -626,7 +630,7 @@ function ModalAlterar({ colaboradorId, doc, onFechar, onPronto }: {
           O arquivo não muda por aqui. Para trocar, anexe o novo e exclua o antigo.
         </p>
         <FormField label="Categoria">
-          <SeletorCategoria valor={categoria} onChange={setCategoria} />
+          <SeletorCategoria valor={categoria} onChange={setCategoria} podeDisciplinar={podeDisciplinar} />
         </FormField>
         <FormField label="Nome do documento">
           <Input value={nome} onChange={(e) => setNome(e.target.value.slice(0, NOME_MAX))} />

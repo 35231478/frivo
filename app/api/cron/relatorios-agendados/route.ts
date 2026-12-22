@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { enviarAgendadosDoDia } from "@/lib/relatorios/agendador-server";
+import { responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * Rotina diária do AGENDADOR DE RELATÓRIOS (vercel.json, 6h51 em Brasília, antes do expediente): os agendamentos ativos
@@ -18,6 +19,5 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  const resumo = await enviarAgendadosDoDia();
-  return NextResponse.json({ ok: true, ...resumo });
+  return responderRotina("relatorios-agendados", () => enviarAgendadosDoDia());
 }

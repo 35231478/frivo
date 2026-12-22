@@ -24,6 +24,7 @@ import { permissoesDoUsuario, permissoesExcedentes, pode, type Permissoes } from
 import { loginDoAppDoColaborador, PAPEL_LOGIN_DO_APP } from "@/lib/colaborador/login-vinculado";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { mudou } from "@/lib/auditoria/trilha";
+import { normalizarEmailLogin } from "@/lib/acesso/email-unico";
 
 export interface AtorDoPerfil { id: string; role?: string; permissoes: Permissoes }
 
@@ -123,6 +124,28 @@ export async function conferirTrocaEmailDoLogin(empresaId: string, ator: Pick<At
   });
   if (!login) return MSG_EMAIL_DO_LOGIN_SEM_PERMISSAO;
   return recusaTrocaEmailDoLogin(ator, permissoesDoUsuario(login));
+}
+
+export const MSG_EMAIL_DO_PAINEL = "Este e-mail é o login de um usuário do painel: só quem gerencia Configurações pode usá-lo na ficha.";
+export const MSG_EMAIL_DO_PAINEL_ALEM_DO_SEU = "Este e-mail é de um login com acessos além dos seus: só um administrador pode usá-lo na ficha.";
+
+/**
+ * Varredura de acesso 22/12: o e-mail liga a ficha ao login. Pôr na ficha o e-mail de um login do PAINEL é ligar um ao
+ * outro: a mesma regra de trocar o e-mail do login (Configurações › gerenciar, sem acessos além dos de quem faz). O
+ * e-mail que a ficha já tinha não é conferido. Por que este e-mail não pode ser gravado (null = pode).
+ */
+export async function recusaEmailDoPainelNaFicha(
+  empresaId: string, ator: Pick<AtorDoPerfil, "role" | "permissoes"> | null, p: { emailAntigo?: string | null; emailNovo: string | null | undefined },
+): Promise<string | null> {
+  const novo = normalizarEmailLogin(p.emailNovo);
+  if (!novo || novo === normalizarEmailLogin(p.emailAntigo)) return null;
+  const login = await prisma.usuario.findFirst({
+    where: { empresaId, email: { equals: novo, mode: "insensitive" }, role: { not: PAPEL_LOGIN_DO_APP } },
+    select: { role: true, perfilAcesso: { select: { ativo: true, permissoes: true } } },
+  });
+  if (!login) return null;
+  const recusa = ator ? recusaTrocaEmailDoLogin(ator, permissoesDoUsuario(login)) : MSG_EMAIL_DO_LOGIN_SEM_PERMISSAO;
+  return recusa && (recusa === MSG_LOGIN_ALEM_DO_SEU ? MSG_EMAIL_DO_PAINEL_ALEM_DO_SEU : MSG_EMAIL_DO_PAINEL);
 }
 
 /**

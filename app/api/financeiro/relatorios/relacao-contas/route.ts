@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { chaveHojeBR } from "@/lib/fuso";
 import { gerarCsv, gerarXlsx } from "@/lib/folha/planilha";
@@ -24,9 +24,10 @@ const TIPOS: Record<FormatoExportar, string> = {
  *   &origens=&categorias=&centros= (os chips; sem eles, Todos)&ordem0..2=za&ocultar0..2= (a engrenagem de cada nível)
  */
 export async function GET(req: NextRequest) {
-  const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  const u = session.user!;
+  // Um dos dois lados, com o módulo Financeiro ligado (como a tela)
+  const guard = await exigirAlgumaPermissao([["financeiro", "visualizar"], ["financeiro", "contasReceber"]]);
+  if (guard.erro) return guard.resposta;
+  const u = guard.session.user!;
   const permitidos = ladosPermitidos(u);
   if (!permitidos.length) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
 

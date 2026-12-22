@@ -406,13 +406,13 @@ describe("a recusa da OS que não é dele (o print do Zé em Perfil › Sincroni
   it("o porquê no balão; a mensagem recusada NÃO segura o serviço da OS; Perfil: \"Não enviadas\", \"Mensagem do chat — OS\" e o começo", async () => {
     await abrirVistas("/tecnico?ver=chat");
     await esperarAte(() => marcada().length === 1, "seletor");
-    recusar = "Esta atividade não está atribuída a você. Fale com o escritório."; recusarStatus = 403;
+    recusar = "Esta atividade não está atribuída a este colaborador. Fale com o escritório."; recusarStatus = 403;
     await escrever("Opa, chego às dez com a escada.");
     await act(async () => { await motor.aguardar(); });
     await esperarAte(() => balao("Opa, chego")?.getAttribute("data-estado") === "falhou", "falhou");
     const b = balao("Opa, chego")!;
     // (d) o motivo ali mesmo, sem "você", e as três saídas
-    expect(texto(b.querySelector("[data-motivo-recusa]"))).toBe("Esta OS não é sua.");
+    expect(texto(b.querySelector("[data-motivo-recusa]"))).toBe("Esta OS é de outro colaborador.");
     expect(["[data-enviar-sem-os]", "[data-trocar-os]", "[data-descartar]"].map((s) => !!b.querySelector(s))).toEqual([true, true, true]);
     // a OS da mensagem fica guardada no aparelho (para dizer qual é), mas NÃO sobe (o servidor recusa campo a mais)
     expect((await comentariosNaFila())[0]).toMatchObject({ osNumero: "OS-1", estado: "erro" });
@@ -444,7 +444,7 @@ describe("a recusa da OS que não é dele (o print do Zé em Perfil › Sincroni
     // g4-12: duas linhas, sem a corrente com "·"
     expect(texto(item.querySelector("[data-rotulo-recusada]"))).toBe("Mensagem do chat — OS-1");
     expect(texto(item.querySelector("[data-trecho-recusada]"))).toBe("“Opa, chego às dez com a escada.”");
-    expect(texto(item.querySelector("[data-motivo-recusada]"))).toBe("Esta OS não é sua.");
+    expect(texto(item.querySelector("[data-motivo-recusada]"))).toBe("Esta OS é de outro colaborador.");
     // (c) nada de "as próximas esperam esta", nem "Descartar todas desta OS"
     expect(texto(item)).not.toContain("esperam esta");
     expect(item.querySelector("[data-descartar-da-os]")).toBeNull();

@@ -3,6 +3,7 @@
  * plano: lib/pdf/desenho). Folha de rosto com a empresa, o mês e os números; as manutenções do mês numa folha deitada;
  * depois as ocorrências e o que ficou pendente de meses anteriores.
  */
+import { agruparPendencias } from "@/lib/pmoc-documento";
 import { PDFDocument, StandardFonts, type PDFImage } from "pdf-lib";
 import { C, Desenho, MARGEM } from "@/lib/pdf/desenho";
 import { embutirLogo } from "@/lib/pmoc-documento-pdf";
@@ -103,10 +104,11 @@ function pendencias(d: Desenho, r: RelatorioMensal) {
     d.paragrafo("Nenhuma: todas as manutenções dos meses anteriores que já venceram foram realizadas.", { cor: C.apoio });
     return;
   }
+  const lista = agruparPendencias(r.pendenciasAnteriores);
   d.tabela(
-    [{ titulo: "Data prevista", largura: 76 }, { titulo: "Equipamento", largura: 200, negrito: true }, { titulo: "Serviço", largura: 150 }, { titulo: "OS", largura: 70 }, { titulo: "Situação", largura: d.util - 496 }],
-    r.pendenciasAnteriores.map((p) => [p.data, p.equipamento, p.servico, p.os, p.situacao]),
-    { links: r.pendenciasAnteriores.map((p) => [null, null, null, p.osHref]) },
+    [{ titulo: "Data prevista", largura: 76 }, { titulo: "Equipamento", largura: 270, negrito: true }, { titulo: "Serviço", largura: 140 }, { titulo: "OS", largura: 64 }, { titulo: "Situação", largura: d.util - 550 }],
+    lista.map((p) => [p.data, p.equipamento, p.servico, p.os, p.situacao]),
+    { links: lista.map((p) => [null, null, null, p.osHref]) },
   );
 }
 

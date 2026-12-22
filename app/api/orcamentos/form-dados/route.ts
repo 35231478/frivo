@@ -15,8 +15,9 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const osId = searchParams.get("osId");
   const origemOsId = searchParams.get("origemOsId");
-  if (origemOsId) {
-    const foraDoEscopo = await escopoBarra("ordem", origemOsId); // COM-1: "Ver só os próprios" → 404
+  for (const id of [osId, origemOsId]) {
+    if (!id) continue;
+    const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
     if (foraDoEscopo) return foraDoEscopo;
   }
   const dados = await dadosNovoOrcamento(empresaId, { clienteId: searchParams.get("clienteId"), osId, origemOsId });

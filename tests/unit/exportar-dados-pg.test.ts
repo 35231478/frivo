@@ -23,6 +23,8 @@ const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_exportar_dados_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
 const SQL = path.join(RAIZ, "prisma/sql/2027-02-09_exportacoes_dados.sql");
+/** Saída dos dados (22/12): as colunas e as tabelas da exportação em segundo plano, por cima do SQL acima */
+const SQL_SEGUNDO_PLANO = path.join(RAIZ, "prisma/sql/2027-07-01_exportacao_segundo_plano.sql");
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
@@ -408,7 +410,7 @@ describe.skipIf(!URL_PG)("Exportar dados da empresa — PostgreSQL real", () => 
     console.log(`[volume] ${N + 1} contas a pagar em ${ms} ms, ${chamadas.length} consultas, zip de ${(bytes.length / 1024).toFixed(0)} KB`);
   });
 
-  it("o SQL de produção: 2×, aditivo, igual ao Prisma", () => {
+  it("o SQL de produção (o de 09/02 e o da exportação em segundo plano): 2×, aditivo, igual ao Prisma", () => {
     const s2 = `${SCHEMA}_sql`;
     const urlS2 = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${s2}`;
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${s2} CASCADE; CREATE SCHEMA ${s2};`], { stdio: "pipe" });
@@ -418,20 +420,28 @@ describe.skipIf(!URL_PG)("Exportar dados da empresa — PostgreSQL real", () => 
       const psql = (args: string[]) => execFileSync("psql", [URL_PG!, "-v", "ON_ERROR_STOP=1", "-q", "-At", ...args], {
         env: { ...process.env, PGOPTIONS: `--search_path=${s2} --client_min_messages=warning` }, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"],
       }).trim();
-      psql(["-c", "DROP TABLE exportacoes_dados;"]);
+      psql(["-c", "DROP TABLE exportacoes_dados_downloads, exportacoes_dados_partes, exportacoes_dados;"]);
       psql(["-f", SQL]);
       psql(["-c", "INSERT INTO empresas (id, nome, cnpj, email, atualizado_em) VALUES ('e9', 'X', '1', 'x@x', now()); INSERT INTO exportacoes_dados (id, empresa_id, usuario_id, usuario_nome, parte) VALUES ('x1', 'e9', 'u', 'U', 'tudo');"]);
       psql(["-f", SQL]);
+      // A exportação em segundo plano por cima, 2×: a linha que já existia fica como estava (baixada na hora, sem fotos)
+      psql(["-f", SQL_SEGUNDO_PLANO]);
+      psql(["-f", SQL_SEGUNDO_PLANO]);
       expect(psql(["-c", "SELECT count(*) FROM exportacoes_dados"])).toBe("1");
+      expect(psql(["-c", "SELECT coalesce(situacao, 'nula') || ' ' || com_fotos || ' ' || cardinality(avisos) FROM exportacoes_dados"])).toBe("nula false 0");
+      psql(["-c", "INSERT INTO exportacoes_dados_downloads (id, exportacao_id, empresa_id, usuario_id, usuario_nome) VALUES ('d1', 'x1', 'e9', 'u', 'U'); INSERT INTO exportacoes_dados_partes (id, exportacao_id, empresa_id, ordem, tamanho) VALUES ('p1', 'x1', 'e9', 1, 0);"]);
       // Apagar a empresa leva o histórico junto (sem órfão)
       psql(["-c", "DELETE FROM empresas WHERE id = 'e9'"]);
       expect(psql(["-c", "SELECT count(*) FROM exportacoes_dados"])).toBe("0");
+      expect(psql(["-c", "SELECT (SELECT count(*) FROM exportacoes_dados_downloads) + (SELECT count(*) FROM exportacoes_dados_partes)"])).toBe("0");
       const diff = execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["migrate", "diff", "--from-url", urlS2, "--to-schema-datamodel", "prisma/schema.prisma", "--script"],
         { cwd: RAIZ, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, DATABASE_URL: urlS2 } });
       expect(diff.split("\n").filter((l) => l.trim() && !l.trim().startsWith("--"))).toEqual([]);
       const comandos = readFileSync(SQL, "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
       // "ON DELETE/UPDATE CASCADE" é da chave estrangeira; fora disso, nada apaga, atualiza ou altera outra tabela
       expect(comandos).not.toMatch(/\bDROP\b|(?<!ON )\bDELETE\b|\bTRUNCATE\b|(?<!ON )\bUPDATE\b|\bALTER TABLE (?!"exportacoes_dados")/i);
+      const novos = readFileSync(SQL_SEGUNDO_PLANO, "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+      expect(novos).not.toMatch(/\bDROP\b|(?<!ON )\bDELETE\b|\bTRUNCATE\b|(?<!ON )\bUPDATE\b|\bINSERT\b|\bALTER TABLE (?!"exportacoes_dados(_partes|_downloads)?")/i);
     } finally {
       execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${s2} CASCADE;`], { stdio: "pipe" });
     }

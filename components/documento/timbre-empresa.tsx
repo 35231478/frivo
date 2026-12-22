@@ -26,7 +26,7 @@ export function TimbreEmpresa({ empresa, semIniciais = false, children }: { empr
         <div className="min-w-0 space-y-0.5">
           <p className="text-lg sm:text-xl font-bold text-ink leading-tight" data-timbre-nome>{timbre.titulo}</p>
           {timbre.razaoSocial && <p className="text-xs text-ink-muted">{timbre.razaoSocial}</p>}
-          <p className="text-xs text-ink-muted" data-timbre-documentos>{timbre.documentos}</p>
+          {timbre.documentos && <p className="text-xs text-ink-muted" data-timbre-documentos>{timbre.documentos}</p>}
           {timbre.endereco && <p className="text-xs text-ink-muted">{timbre.endereco}</p>}
           {timbre.contato && <p className="text-xs text-ink-muted [overflow-wrap:anywhere]" data-timbre-contato>{timbre.contato}</p>}
         </div>
@@ -77,7 +77,7 @@ export function CabecalhoDocumento({ empresa, rotulo, numero, titulo, emitidoEm,
 
 /** "Empresa · CNPJ …": o começo do rodapé de todos os documentos */
 export function textoRodape(empresa: Pick<EmpresaTimbre, "nome" | "nomeFantasia" | "cnpj">): string {
-  return `${empresa.nomeFantasia?.trim() || empresa.nome} · CNPJ ${formatarCpfCnpj(empresa.cnpj)}`;
+  return `${empresa.nomeFantasia?.trim() || empresa.nome}${empresa.cnpj?.trim() ? ` · CNPJ ${formatarCpfCnpj(empresa.cnpj)}` : ""}`;
 }
 
 /** Texto seguro dentro de uma string CSS: o que não for letra, número ou pontuação simples vira escape (\3c etc.) */

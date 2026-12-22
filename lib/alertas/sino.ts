@@ -72,6 +72,9 @@ export interface EscopoDoSino {
   ocorrencias: boolean;
   /** NF chegou num pedido que a própria pessoa fez: sempre (é dela) */
   nfDosMeusPedidos: true;
+  /** Rotinas (docs/rotinas/README.md): rotina automática ou aviso de fora com falha nesta empresa — o administrador
+   * (Configurações › Gerenciar); no painel e na lista do sino, fora do número vermelho */
+  rotinas: boolean;
   /** Colaborador com aviso obrigatório e sem notificações no celular (lib/push/regras-app): quem vê Equipes; só no painel */
   semNotificacoes: boolean;
   /** Projetos (O-1, PR B): obras atrasadas (andando com o fim previsto antes de hoje): quem vê Projetos; só no painel */
@@ -80,6 +83,8 @@ export interface EscopoDoSino {
   medicoesObra: boolean;
   /** Projetos (O-3, PR C): os avisos de custo da obra — quem vê o custo da obra (Projetos › Ver custo e margem; o técnico nunca); só no painel */
   custoObra: boolean;
+  /** A nota de compra sem obra abre em Estoque › Notas: pede também quem entra lá */
+  notasSemObra: boolean;
   /** Anotações 01/12 (D): ART (individual, ou item da múltipla) vencendo e vencida — quem vê Clientes; só no painel */
   arts: boolean;
   /** Licitações, fase 1: documento da empresa (certidão, alvará…) vencendo e vencido — quem vê Documentos da empresa;
@@ -103,8 +108,8 @@ export interface EscopoDoSino {
   /** Pedido da sessão App: o "Cheguei" que não avisou o cliente por algo que o escritório resolve (lib/os/aviso-chegada) —
    * quem vê OS, nunca o técnico; só no painel */
   avisosChegada: boolean;
-  /** Boletos A5: certificado da integração bancária vencendo ou vencido — quem configura o banco (Configurações ›
-   * gerenciar) e quem emite boleto (Financeiro › Contas a receber); só no painel */
+  /** Boletos A5: certificado da integração bancária vencendo ou vencido — quem configura o banco e abre a tela
+   * dele (Configurações › gerenciar); só no painel */
   certificadoBanco: boolean;
   /** O certificado digital A1 (o da nota fiscal) vencendo ou vencido: quem cuida de Dados fiscais (Financeiro › Fiscal) */
   certificadoDigital: boolean;
@@ -153,10 +158,12 @@ export function escopoDoSino({ permissoes, role, restrito, somenteLeitura = fals
     osAFaturar: daEmpresa && p("financeiro", "medicoes"),
     ocorrencias: daEmpresa && (["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"] as const).some((a) => p("ocorrencias", a)),
     nfDosMeusPedidos: true,
-    semNotificacoes: daEmpresa && p("equipes", "visualizar"),
+    rotinas: daEmpresa && p("configuracoes", "gerenciar"),
+    semNotificacoes: daEmpresa && p("equipes", "gerenciar"),
     projetos: daEmpresa && p("projetos", "visualizar"),
     medicoesObra: daEmpresa && p("projetos", "medicoes"),
     custoObra: daEmpresa && role !== "TECNICO" && p("projetos", "verCusto"),
+    notasSemObra: daEmpresa && role !== "TECNICO" && p("projetos", "verCusto") && (p("estoque", "visualizar") || p("financeiro", "fiscal")),
     arts: daEmpresa && p("clientes", "visualizar"),
     documentosEmpresa: daEmpresa && p("documentosEmpresa", "visualizar"),
     licitacoes: daEmpresa && p("licitacao", "visualizar"),
@@ -165,7 +172,7 @@ export function escopoDoSino({ permissoes, role, restrito, somenteLeitura = fals
     orcamentosAFazer: daEmpresa && p("orcamentos", "criar"),
     relatorioSemContato: daEmpresa && p("ordens", "enviarRelatorio"),
     avisosChegada: daEmpresa && verOrdens,
-    certificadoBanco: daEmpresa && (p("configuracoes", "gerenciar") || p("financeiro", "contasReceber")),
+    certificadoBanco: daEmpresa && p("configuracoes", "gerenciar"),
     // Dados fiscais é configuração: não abre em somente leitura (lib/acesso/somente-leitura), então o aviso não aparece
     certificadoDigital: daEmpresa && !somenteLeitura && p("financeiro", "fiscal"),
     cadastrosAConferir: daEmpresa && role !== "TECNICO" && p("equipamentos", "editar"),

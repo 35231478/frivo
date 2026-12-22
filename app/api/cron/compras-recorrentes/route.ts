@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { processarRecorrencias } from "@/lib/compras/recorrencia-server";
+import { responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * Frente F, item 3: rotina diária dos PEDIDOS DE COMPRA RECORRENTES (vercel.json, 1×/dia de manhã em Brasília): gera
@@ -18,6 +19,6 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  const resumo = await processarRecorrencias();
-  return NextResponse.json({ ok: true, ...resumo });
+  // Rotinas: a rodada fica registrada na tela do dono do Frivo, como as demais rotinas agendadas
+  return responderRotina("compras-recorrentes", () => processarRecorrencias());
 }

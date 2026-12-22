@@ -1,3 +1,4 @@
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { contatoDoCliente } from "@/lib/clientes/local-server";
@@ -15,6 +16,8 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(_: NextRequest, { params }: Params) {
   const guard = await exigirAlgumaPermissao([["clientes", "visualizar"], ["ordens", "visualizar"], ["equipamentos", "visualizar"], ["contratos", "visualizar"]]);
   if (guard.erro) return guard.resposta;
+  const bloqueio = bloqueioPainelTecnico(guard.session);
+  if (bloqueio) return bloqueio;
   const { session } = guard;
   const { id } = await params;
   const empresaId = session.user!.empresaId;
