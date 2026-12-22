@@ -363,7 +363,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     const linhas = r.texto!.replace(/^﻿/, "").split("\n");
     // As colunas de antes no mesmo lugar; as do PR 8 vêm depois (tests/unit/relatorios-receber-pg)
     expect(linhas[0].startsWith('"Número";"Cliente";"CNPJ";"Descrição";"Categoria";"Vencimento";"Valor";"Status";"Parcela";"Recebido";"Em aberto";')).toBe(true);
-    expect(linhas[1].split(";").slice(7, 11)).toEqual(['"A vencer"', '""', '"50"', '"150"']);
+    expect(linhas[1].split(";").slice(7, 11)).toEqual(['"A vencer"', '""', '"50,00"', '"150,00"']);
   });
 
   it("MESMO NÚMERO: os dados de antes dão os mesmos números; parcelar e receber em parte não criam nem somem dinheiro", async () => {

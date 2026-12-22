@@ -81,9 +81,9 @@ async function categorias(empresaId: string, sp: ReturnType<typeof paramsDe>) {
     ["Tipo", "Categoria", "Valor", "% do total", "Lançamentos"],
   ];
   for (const i of a.receitas) linhas.push(["Receita", i.nome, reais(i.valor), reais(i.percentual), String(i.quantidade)]);
-  linhas.push(["Total de receitas", "", reais(a.totalReceitas), a.receitas.length ? "100" : "0", String(a.receitas.reduce((s, i) => s + i.quantidade, 0))]);
+  linhas.push(["Total de receitas", "", reais(a.totalReceitas), reais(a.receitas.length ? 100 : 0), String(a.receitas.reduce((s, i) => s + i.quantidade, 0))]);
   for (const i of a.despesas) linhas.push(["Despesa", i.nome, reais(-i.valor), reais(i.percentual), String(i.quantidade)]);
-  linhas.push(["Total de despesas", "", reais(-a.totalDespesas), a.despesas.length ? "100" : "0", String(a.despesas.reduce((s, i) => s + i.quantidade, 0))]);
+  linhas.push(["Total de despesas", "", reais(-a.totalDespesas), reais(a.despesas.length ? 100 : 0), String(a.despesas.reduce((s, i) => s + i.quantidade, 0))]);
   linhas.push(["Resultado", "", reais(a.resultado), "", ""]);
   return resposta(paraCsv(linhas), `analise-por-categorias-${a.dias.de}-a-${a.dias.ate}.csv`);
 }

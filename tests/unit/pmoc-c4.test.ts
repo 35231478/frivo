@@ -63,7 +63,7 @@ function dados(execucoes: ExecucaoExistente[], extra: { ocorrencias?: Ocorrencia
     execucoes,
   };
   return {
-    empresa: { nome: "Ventura Climatização (fictícia)", cnpj: "04252011000110", cidade: "Goiânia", estado: "GO" },
+    empresa: { nome: "Ventura Climatização (fictícia)", cnpj: "04252011000110", endereco: "Goiânia/GO" },
     cliente: { nome: "Clínica Boa Saúde (fictícia)", nomeFantasia: null, cpfCnpj: "11222333000181" }, unidade: { nome: "Sede Centro", cidade: "Goiânia", estado: "GO" },
     itens: [{ id: "iLeve", tipoOsNome: "Manutenção Preventiva", tipoEquipamentoNome: null, equipamentoRotulo: null }], atividades: [],
     geradoEm: extra.geradoEm ?? AGORA, pmoc, estado, equipamentos, ocorrencias: extra.ocorrencias ?? [],
