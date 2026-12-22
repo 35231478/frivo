@@ -142,6 +142,9 @@ describe.skipIf(!URL)("SQL de produção: plano de categorias (PostgreSQL real)"
     // As FKs com o nome e as ações que o Prisma cria (a CHECK é só do SQL: o Prisma não declara CHECK)
     const fks = (s: string, t: string) => restricoes(s, t).replaceAll(`${s}.`, "").split("\n").filter((x) => /_fkey /.test(x) && /grupo_id|categoria_id|empresa_id/.test(x));
     expect(fks(SCHEMA, "categorias_padrao")).toEqual(fks(PRISMA, "categorias_padrao"));
-    expect(fks(SCHEMA, T).filter((x) => /grupo_id/.test(x))).toEqual(fks(PRISMA, T).filter((x) => /grupo_id/.test(x)));
+    // Só a FK deste SQL: a `dre_grupo_id` (#1355) vem do SQL dos grupos da DRE, que este teste não roda
+    const doGrupo = (x: string) => /^categorias_financeiras_grupo_id_fkey /.test(x);
+    expect(fks(SCHEMA, T).filter(doGrupo)).toHaveLength(1);
+    expect(fks(SCHEMA, T).filter(doGrupo)).toEqual(fks(PRISMA, T).filter(doGrupo));
   });
 });
