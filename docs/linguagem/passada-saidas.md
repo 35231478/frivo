@@ -36,6 +36,9 @@ Data: 22/12/2026. Base: master. Foi uma leitura com as telas e os documentos abe
 | Portal, Minha conta | O e-mail é o seu login. Para trocar, fale com a empresa. | O e-mail é o acesso ao portal. Para trocar, fale com a empresa. |
 | Imprimir orçamento | Não imprimiu automaticamente? Clique aqui para imprimir | A impressão não abriu? Imprimir |
 | Pedido de compra ao fornecedor (e-mail) | Olá, Nome! … Por favor, informe preço… | Olá, Nome. … Informe preço… |
+| Leitor de QR (foto) | Não achei um QR nessa foto. … | Nenhum QR encontrado nesta foto. … |
+| CRLV por foto (aviso de privacidade, encurtado sem perder o sentido) | Lemos apenas os dados do veículo: … | Só os dados do veículo são lidos: … |
+| Atraso da OS, ⓘ de "Causa interna" | Foi a nossa equipe (agenda, deslocamento, material, retrabalho). | Equipe da própria empresa: agenda, deslocamento, material, retrabalho. |
 
 Também saíram "Não dá/deu para…" de: bloqueio do portal, rateio de conta a pagar, preço por margem (estoque), nova tentativa de cobrança, cancelamento do cronograma do PMOC, campos de admissão, link da documentação, pessoas do portal, desvincular equipamento, itens ao concluir e recuperação de senha do portal.
 
@@ -45,7 +48,9 @@ Em `docs/linguagem/prints/`: portal-obras, portal-orcamentos, portal-perfil e or
 
 ## Ficaram de fora de propósito
 
-- Arquivos que já estão no pacote B (#1260/#1311): "Não achei" do município fiscal, "Prazo para finalizar" das ordens, "Prezados" das medições e "nossa equipe" do prazo de execução. Entram na próxima passada, depois do merge.
+- Com o pacote B na master, saíram aqui também "Não achei" (leitor de QR), "Lemos apenas" (CRLV) e "nossa equipe" (atraso da OS).
+- "Prazo para finalizar" na ajuda do tipo de OS (lib/cadastros/registro.ts): o arquivo está em oito PRs abertos. A frase pronta foi para a dona.
+- "Prezado(a)" no e-mail do boleto (conta-receber-acoes.tsx, em seis PRs abertos) e "Prezados" no envio do orçamento (orcamento-helpers.ts, no #1266): as frases prontas foram por comentário.
 - Rateio de contas a receber: o arquivo está no #1303.
 - `mensagemFornecedor` (lib/compras/pedido.ts): o arquivo está no #1297 e no #1260; a frase pronta foi no comentário do #1297.
 - "Nosso número" do boleto: é o termo do banco.
