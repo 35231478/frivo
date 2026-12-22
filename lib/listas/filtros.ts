@@ -307,6 +307,17 @@ export function condCardReceber(card: string, agora = new Date()) {
 export const literalNaBusca = (texto: string) => texto.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /** where de Contas a Receber a partir da URL (busca, painel de filtros, chips de status e cartão). */
+/** A busca pelos números da origem da conta a receber: contrato, OS, venda (orçamento), fatura (medição) e nota fiscal */
+export function buscaPelaOrigemReceber(q: string): object[] {
+  const tem = { contains: q, mode: "insensitive" as const };
+  return [
+    { contrato: { numero: tem } },
+    { orcamento: { OR: [{ codigo: tem }, { ordensServico: { some: { ordemServico: { numero: tem } } } }] } },
+    { medicao: { OR: [{ numero: tem }, { nfNumero: tem }, { contrato: { numero: tem } }] } },
+    { notasFiscais: { some: { OR: [{ numero: tem }, { ordemServico: { numero: tem } }] } } },
+  ];
+}
+
 export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()) {
   // Excluída (exclusão lógica) não aparece em lugar nenhum da lista/exportação; a conta PARCELADA
   // (o lançamento) também não — as cobranças dela são as parcelas, que aparecem cada uma na sua linha
@@ -323,6 +334,10 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
         // PR 6: o texto antigo do banco (as contas velhas que só têm ele; o filtro "Banco" saiu)
         { banco: { contains: q, mode: "insensitive" } },
         { cliente: { OR: [{ nome: { contains: q, mode: "insensitive" } }, { nomeFantasia: { contains: q, mode: "insensitive" } }] } },
+        // 22/12 (como no CA): o número do contrato, da OS, da venda (orçamento), da fatura e da nota também acham a conta.
+        // A parcela não tem origem própria: acha pela do lançamento dela
+        ...buscaPelaOrigemReceber(q),
+        { lancamento: { OR: buscaPelaOrigemReceber(q) } },
       ],
     });
   }
