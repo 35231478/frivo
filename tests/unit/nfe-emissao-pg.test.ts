@@ -263,4 +263,84 @@ describe.skipIf(!URL_PG)("NF-e de produto: emissão pelo PlugNotas sandbox (Post
     const lista = await colecao.GET(req("/api/fiscal/nfe?origem=ORCAMENTO&id=orc1"));
     expect((await lista.json()).notas).toEqual([]);
   });
+
+  describe("caçada NF-e", () => {
+    beforeAll(async () => {
+      await prisma.orcamento.createMany({ data: ["orcN1", "orcN2", "orcN3"].map((id, i) => ({
+        id, empresaId: "e1", clienteId: "c1", codigo: `ORC-N${i + 1}`, nome: `Caçada ${i + 1}`, criadoPorId: "u1", status: "APROVADO", tokenPublico: `tok-${id}`,
+      })) });
+      await prisma.orcamentoProduto.createMany({ data: ["orcN1", "orcN2", "orcN3"].map((orcamentoId) => (
+        { orcamentoId, produtoId: "pTubo", descricao: "Tubo de cobre 1/4 (fictício)", quantidade: 4, valorUnitario: 25, valorTotal: 100, ordem: 0 }
+      )) });
+      await prisma.contaReceber.createMany({ data: [
+        { id: "crN1", empresaId: "e1", clienteId: "c1", numero: "REC-N1", descricao: "Venda do ORC-N1 (fictícia)", valor: 100, orcamentoId: "orcN1" },
+        { id: "crN2", empresaId: "e1", clienteId: "c1", numero: "REC-N2", descricao: "Venda do ORC-N2 (fictícia)", valor: 100, orcamentoId: "orcN2" },
+        { id: "crN3", empresaId: "e1", clienteId: "c1", numero: "REC-N3", descricao: "Venda avulsa (fictícia)", valor: 51 },
+      ] });
+    });
+
+    it("N-1: a nota da receita que veio do orçamento ocupa o orçamento, e a do orçamento ocupa a receita", async () => {
+      logar("u1", "e1");
+      // pela receita primeiro: o orçamento não emite a segunda nota com os mesmos produtos
+      expect((await emitir({ origem: { tipo: "RECEITA", id: "crN1" } })).status).toBe(201);
+      const peloOrcamento = await emitir({ origem: { tipo: "ORCAMENTO", id: "orcN1" } });
+      expect(peloOrcamento.status).toBe(409);
+      expect(await prisma.notaFiscalProduto.count({ where: { orcamentoId: "orcN1" } })).toBe(1);
+      // e a lista do orçamento mostra a nota que saiu pela receita
+      expect((await (await colecao.GET(req("/api/fiscal/nfe?origem=ORCAMENTO&id=orcN1"))).json()).notas).toHaveLength(1);
+      // pelo orçamento primeiro: a receita dele não emite outra
+      expect((await emitir({ origem: { tipo: "ORCAMENTO", id: "orcN2" } })).status).toBe(201);
+      expect((await emitir({ origem: { tipo: "RECEITA", id: "crN2" } })).status).toBe(409);
+      expect(await prisma.notaFiscalProduto.count({ where: { orcamentoId: "orcN2" } })).toBe(1);
+    });
+
+    it("N-2: duas emissões juntas da mesma origem gastam um número só; dois reenvios juntos mandam uma vez", async () => {
+      logar("u1", "e1");
+      const antes = (await prisma.nfeSerie.findFirst({ where: { empresaId: "e1" } })).proximoNumero;
+      const rs = await Promise.all([1, 2].map(() => emitir({ origem: { tipo: "ORCAMENTO", id: "orcN3" } })));
+      expect(rs.map((r) => r.status).sort()).toEqual([201, 409]);
+      expect(await prisma.notaFiscalProduto.count({ where: { orcamentoId: "orcN3" } })).toBe(1);
+      expect((await prisma.nfeSerie.findFirst({ where: { empresaId: "e1" } })).proximoNumero).toBe(antes + 1);
+
+      // a nota com falha: dois "Enviar de novo" juntos
+      const nota = rs.find((r) => r.status === 201)!.corpo.nota;
+      await prisma.notaFiscalProduto.update({ where: { id: nota.id }, data: { status: "REJEITADO", motivo: "Rejeição de teste" } });
+      plug.chamadas = [];
+      const rr = await Promise.all([1, 2].map(() => reenviarNota(nota.id)));
+      expect(rr.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(plug.chamadas.filter((c) => c.metodo === "POST" && c.caminho === "/nfe")).toHaveLength(1);
+    });
+
+    it("N-3: com o módulo Financeiro desligado, a NF-e não sai pela API", async () => {
+      logar("u1", "e1");
+      const { esquecerModulos } = await import("@/lib/modulos/servidor");
+      await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "financeiro", ativo: false } });
+      esquecerModulos("e1");
+      try {
+        const linhas = [{ produtoId: "pTubo", quantidade: 2, valorUnitario: 25.5 }];
+        expect((await emitir({ origem: { tipo: "RECEITA", id: "crN3" }, linhas })).status).toBe(403);
+        expect((await pedirProposta({ origem: { tipo: "RECEITA", id: "crN3" } })).status).toBe(403);
+        expect(plug.chamadas.filter((c) => c.metodo === "POST")).toHaveLength(0);
+      } finally {
+        await prisma.empresaModulo.deleteMany({ where: { empresaId: "e1", modulo: "financeiro" } });
+        esquecerModulos("e1");
+      }
+      // religado, a mesma receita emite
+      expect((await emitir({ origem: { tipo: "RECEITA", id: "crN3" }, linhas: [{ produtoId: "pTubo", quantidade: 2, valorUnitario: 25.5 }] })).status).toBe(201);
+    });
+
+    it("N-6: no CSV, o número da nota sai inteiro; só o valor leva os centavos", async () => {
+      logar("u1", "e1");
+      const exportar = await import("@/app/api/fiscal/nfe/exportar/route");
+      const { NextRequest } = await import("next/server");
+      const r = await exportar.GET(new NextRequest("http://localhost/api/fiscal/nfe/exportar?formato=csv&periodo=todos"));
+      const csv = new TextDecoder().decode(await r.arrayBuffer());
+      const linhas = csv.split(/\r?\n/).slice(1).filter(Boolean).map((l) => l.split(";").map((c) => c.replace(/^"|"$/g, "")));
+      expect(linhas.length, csv.slice(0, 400)).toBeGreaterThan(0);
+      for (const l of linhas.filter((x) => x.length > 8)) {
+        expect(l[1]).toMatch(/^\d+$/); // antes "1,00"
+        expect(l[8]).toMatch(/^\d+,\d{2}$/);
+      }
+    });
+  });
 });
