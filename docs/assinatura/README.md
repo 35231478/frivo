@@ -7,13 +7,23 @@ página de pagamento do Asaas (o Frivo nunca recebe dado de cartão), aviso do A
 
 | Variáveis na Vercel                         | Modo          | O que acontece                                                   |
 |---------------------------------------------|---------------|------------------------------------------------------------------|
-| nenhuma (produção)                          | desligado     | A tela mostra os planos sem botões. Ninguém assina nem é travado. |
+| nenhuma (produção)                          | desligado     | Plano e assinatura não existe para nenhuma empresa. Sem trava.    |
 | nenhuma (desenvolvimento e QA)              | simulado      | Faturas e página de pagamento simuladas, nada sai para a rede.    |
 | `ASAAS_API_KEY` (+ `ASAAS_WEBHOOK_TOKEN`)   | sandbox       | Asaas de teste (api-sandbox).                                      |
 | as duas + `ASAAS_AMBIENTE=producao`         | produção      | Asaas de verdade.                                                  |
 
 A chave é cadastrada só pelo Edione, nas variáveis de ambiente da Vercel. Ela não passa pelo código, pelo chat nem
 pelo PR.
+
+**Quem vê a assinatura** (`lib/assinatura/ligada.ts`):
+
+- Sem a chave em produção, "Plano e assinatura" não existe para a empresa cliente: some de Configurações, a página dá
+  404 e as rotas de ver, começar teste, assinar e cupom também. Sem faixa, sem limite de plano, sem aviso por e-mail e
+  ninguém em somente leitura. Só o dono do Frivo abre Admin › Assinaturas.
+- Com a chave, quem já usa o Frivo (sem linha em `assinaturas_frivo`) e a isenta (Termofrio) continuam com uso livre,
+  sem a tela, sem teste, sem aviso e sem trava. A empresa passa a ver "Plano e assinatura" quando o dono liga a
+  cobrança dela no painel: "Ligar cobrança" (escolhe o plano e assina, sem teste) ou "Dar teste grátis".
+- Teste: `tests/unit/assinatura-cobranca-desligada-pg.test.ts`.
 
 ## Planos (Admin › Assinaturas)
 
@@ -52,7 +62,7 @@ Os valores do PR são os da base aprovada pelo Edione. O SQL os grava uma única
   - No limite, o cadastro novo e a reativação são recusados com o aviso de mudar de plano.
   - Quem já está cadastrado continua, e as OS em andamento seguem.
   - A tela "Plano e assinatura" mostra "X de N".
-- **Sem assinatura ou isenta:** a empresa segue como hoje. A que já usa o Frivo e não tem linha em
+- **Uso livre (sem assinatura) ou isenta:** a empresa segue como hoje. A que já usa o Frivo e não tem linha em
   `assinaturas_frivo` não vê faixa nem aviso, não é travada, não tem limite de vagas nem de recursos e não recebe e-mail
   nem cobrança, mesmo com o Asaas ligado (`tests/unit/assinatura-empresa-existente-pg.test.ts`). A empresa da casa (Termofrio) é isentada pelo
   menu da linha em Admin › Assinaturas.
@@ -124,6 +134,8 @@ pede confirmação e entra no histórico da empresa, com data e quem fez:
   - O valor muda no Asaas 7 dias antes, só nas faturas que vencem a partir da data. As anteriores não mudam.
   - Cancelado depois do aviso, os administradores recebem o cancelamento. Trocar de plano cancela o reajuste marcado.
   - Se o Asaas recusar, o cron tenta de novo no dia seguinte.
+- **Ligar cobrança:** para quem usa livre. A empresa passa a ver "Plano e assinatura" e escolhe o plano; sem teste
+  grátis, sem fatura e sem trava até assinar.
 - **Dar teste grátis, Isentar e Tirar isenção.**
 
 O resumo do topo mostra a receita por mês (assinantes em dia), assinantes, empresas em teste, testes que acabam em 7

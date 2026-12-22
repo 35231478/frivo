@@ -174,7 +174,8 @@ describe("página /configuracoes: aba, gaveta e permissão conferida no servidor
     const semModuloDesligado = ITENS_CONFIGURACOES.filter((i) => i.id !== "whatsapp" && i.id !== "documentos-empresa" && i.id !== "frivo-ia");
     expect(el.props.visiveis).toEqual(semModuloDesligado.filter((i) => !i.soAdmin).map((i) => i.id));
     logar(permissoesTotais(), "ADMIN");
-    expect((await pagina({})).props.visiveis).toEqual(semModuloDesligado.map((i) => i.id));
+    // Plano e assinatura: só para a empresa cuja cobrança o Frivo ligou (aqui, sem linha de assinatura: não aparece)
+    expect((await pagina({})).props.visiveis).toEqual(semModuloDesligado.filter((i) => i.id !== "assinatura").map((i) => i.id));
   }, 60_000);
 
   it("?secao=… abre a tela daquele item na gaveta, na aba dele (refresh reabre)", async () => {

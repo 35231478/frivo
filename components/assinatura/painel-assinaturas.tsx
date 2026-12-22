@@ -10,7 +10,7 @@ import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
-import { ArrowLeftRight, Ban, CalendarPlus, CalendarX, Gift, History, RotateCcw, Ticket, TrendingUp } from "lucide-react";
+import { ArrowLeftRight, Ban, CalendarPlus, CalendarX, Gift, History, Power, RotateCcw, Ticket, TrendingUp } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
 import { AVISO_REAJUSTE_DIAS, dataMinimaDoReajuste, garantiaAcabando } from "@/lib/assinatura/reajuste";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -182,8 +182,13 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
     }
   }
 
-  async function acao(l: LinhaPainel, acao: "isentar" | "tirar-isencao" | "iniciar-teste" | "cancelar-reajuste") {
+  async function acao(l: LinhaPainel, acao: "isentar" | "tirar-isencao" | "iniciar-teste" | "ligar-cobranca" | "cancelar-reajuste") {
     const textos = {
+      "ligar-cobranca": {
+        titulo: `Ligar a cobrança de ${l.nome}?`,
+        mensagem: "A empresa passa a ver Plano e assinatura e escolhe o plano. Nada é cobrado antes de assinar.",
+        confirmarTexto: "Ligar cobrança", ok: "Cobrança ligada.",
+      },
       "cancelar-reajuste": {
         titulo: `Cancelar o reajuste de ${l.nome}?`,
         mensagem: `O valor continua ${reais(l.valorCentavos)} por mês. Com o aviso já enviado, o cancelamento vai por e-mail.`,
@@ -336,13 +341,16 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                         )}
                         {l.fase !== "ISENTA" && (
                           <ItemMenu id="aplicar-cupom" icone={Ticket} desabilitado={!!l.cupom || l.fase === "SEM_ASSINATURA"}
-                            motivo={l.cupom ? `Já usa o cupom ${l.cupom}. Vale um cupom por empresa.` : l.fase === "SEM_ASSINATURA" ? "Sem assinatura: dê o teste grátis antes." : null}
+                            motivo={l.cupom ? `Já usa o cupom ${l.cupom}. Vale um cupom por empresa.` : l.fase === "SEM_ASSINATURA" ? "Uso livre: ligue a cobrança ou dê o teste grátis antes." : null}
                             onClick={() => { fechar(); abrir("aplicar-cupom", l); }}>Aplicar cupom</ItemMenu>
                         )}
                         {l.fase !== "ISENTA" && l.fase !== "SEM_ASSINATURA" && (l.reajuste
                           ? <ItemMenu id="cancelar-reajuste" icone={CalendarX} onClick={() => { fechar(); acao(l, "cancelar-reajuste"); }}>Cancelar reajuste</ItemMenu>
                           : <ItemMenu id="reajustar" icone={TrendingUp} desabilitado={!l.assinou} motivo={l.assinou ? null : "Ainda não assinou: o valor sai do plano na hora de assinar."}
                               onClick={() => { fechar(); abrir("reajustar", l); }}>Reajustar preço</ItemMenu>)}
+                        {l.fase === "SEM_ASSINATURA" && (
+                          <ItemMenu id="ligar-cobranca" icone={Power} onClick={() => { fechar(); acao(l, "ligar-cobranca"); }}>Ligar cobrança</ItemMenu>
+                        )}
                         {(l.fase === "SEM_ASSINATURA" || (l.fase === "EM_DIA" && !l.planoNome)) && planoDeTeste && (
                           <ItemMenu id="dar-teste" icone={Gift} onClick={() => { fechar(); acao(l, "iniciar-teste"); }}>Dar teste grátis</ItemMenu>
                         )}

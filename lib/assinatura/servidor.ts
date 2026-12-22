@@ -9,6 +9,7 @@ import { iaNoTeste, vagasDaEmpresa } from "@/lib/assinatura/plano-da-empresa";
 import { ErroAssinatura } from "@/lib/assinatura/erro";
 import { agendarReajuste, cancelarReajuste } from "@/lib/assinatura/reajuste-servidor";
 import { garantiaAcabando } from "@/lib/assinatura/reajuste";
+import { MSG_ASSINATURA_NAO_LIBERADA, assinaturaAparece, cobrancaLigada } from "@/lib/assinatura/ligada";
 import { enviarEmailDoFrivo, type EnviarEmail } from "@/lib/assinatura/avisos-teste";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
@@ -102,6 +103,18 @@ function estadoDe(a: { situacao: string; testeAte: Date | null; primeiroPagament
   if (!a) return estadoDoAcesso(null, [], agora);
   return estadoDoAcesso({ situacao: a.situacao, testeAte: a.testeAte, pagou: !!a.primeiroPagamentoEm },
     cobrancas.filter((c) => emAberto(c.situacao)).map((c) => c.vencimento), agora);
+}
+
+/** A empresa vê "Plano e assinatura" (menu, página e rotas)? Ver lib/assinatura/ligada. */
+export async function assinaturaDaEmpresaAparece(empresaId: string): Promise<boolean> {
+  if (!cobrancaLigada()) return false;
+  const a = await prisma.assinaturaFrivo.findUnique({ where: { empresaId }, select: { situacao: true } });
+  return assinaturaAparece(a?.situacao);
+}
+
+/** Recusa (404) quando a assinatura não está liberada para a empresa: nem a tela nem as ações do cliente existem. */
+export async function exigirAssinaturaLiberada(empresaId: string) {
+  if (!(await assinaturaDaEmpresaAparece(empresaId))) throw new ErroAssinatura(MSG_ASSINATURA_NAO_LIBERADA, 404);
 }
 
 /** Estado do acesso da empresa agora (a faixa do topo e a tela). */
@@ -549,7 +562,7 @@ export async function painelDoDono(agora: Date = new Date()) {
   return { modo: modoAsaas(), planos, linhas, resumo, cupons };
 }
 
-export type AcaoDoDono = "isentar" | "tirar-isencao" | "iniciar-teste" | "prorrogar" | "trocar-plano" | "aplicar-cupom" | "reajustar" | "cancelar-reajuste";
+export type AcaoDoDono = "isentar" | "tirar-isencao" | "ligar-cobranca" | "iniciar-teste" | "prorrogar" | "trocar-plano" | "aplicar-cupom" | "reajustar" | "cancelar-reajuste";
 
 /**
  * O dono do Frivo, com confirmação na tela e registro no histórico: isenta (ex.: a Termofrio) ou tira a isenção, dá teste
@@ -574,6 +587,12 @@ export async function acaoDoDono(
     if (a?.situacao !== "ISENTA") throw new ErroAssinatura("A empresa não é isenta.", 409);
     await prisma.assinaturaFrivo.update({ where: { empresaId }, data: { situacao: "ATIVA" } });
     await registrarEvento(prisma, empresaId, "ISENCAO", "Isenção retirada: a assinatura volta a ser cobrada.", autorNome);
+  } else if (acao === "ligar-cobranca") {
+    // Quem já usa o Frivo fica com uso livre até aqui: a empresa passa a ver "Plano e assinatura" e escolhe o plano.
+    // Sem teste grátis, sem fatura e sem trava até assinar
+    if (a) throw new ErroAssinatura(a.situacao === "ISENTA" ? "A empresa é isenta: tire a isenção para cobrar." : "A cobrança desta empresa já está ligada.", 409);
+    await prisma.assinaturaFrivo.create({ data: { empresaId, situacao: "ATIVA" } });
+    await registrarEvento(prisma, empresaId, "ASSINATURA", "Cobrança ligada pelo Frivo: a empresa escolhe o plano em Plano e assinatura.", autorNome);
   } else if (acao === "iniciar-teste") {
     if (a?.asaasAssinaturaId) throw new ErroAssinatura("A empresa já assinou.", 409);
     if (a?.situacao === "ISENTA") throw new ErroAssinatura("Tire a isenção antes.", 409);

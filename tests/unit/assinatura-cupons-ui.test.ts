@@ -279,7 +279,7 @@ describe("o painel do dono: cupons, resumo e empresas", () => {
     expect(await itemDe("t1")).toBe("sim");
     expect(await itemDe("t2")).toBe("sim");
     expect(await itemDe("t3")).toBe("sim");
-    expect(await itemDe("t4")).toBe("desabilitado: Sem assinatura: dê o teste grátis antes.");
+    expect(await itemDe("t4")).toBe("desabilitado: Uso livre: ligue a cobrança ou dê o teste grátis antes.");
     expect(await itemDe("t5")).toBe("não aparece");
     // No teste, aplicar manda o código para a empresa certa
     await clicar(div.querySelector('[data-linha-empresa="t1"] [data-acao=menu]'));
@@ -329,6 +329,22 @@ describe("o painel do dono: cupons, resumo e empresas", () => {
     await clicar(document.querySelector("[data-confirmar-janela]"));
     expect(chamadas.at(-1)).toEqual({ url: "/api/admin/assinaturas/g1", metodo: "PATCH", corpo: { acao: "reajustar", valor: "797,00", data: somarDias(hoje, 30) } });
     expect(avisos.toast).toHaveBeenCalledWith("Reajuste marcado.");
+  });
+
+  it("Ligar cobrança: só para quem usa livre (sem assinatura), com confirmação", async () => {
+    const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
+    const livre = { ...linha, empresaId: "u1", nome: "Já usa", cupom: null, fase: "SEM_ASSINATURA", rotulo: "Uso livre", planoNome: null, planoId: null, valorCentavos: null, testeAte: null };
+    const emTeste = { ...linha, empresaId: "u2", nome: "Em teste" };
+    const div = await montar(createElement(PainelAssinaturas, { inicial: { ...painel, linhas: [livre, emTeste] } as any }));
+    expect(div.querySelector('[data-linha-empresa="u1"]')?.textContent).toContain("Uso livre");
+    await clicar(div.querySelector('[data-linha-empresa="u2"] [data-acao=menu]'));
+    expect(document.querySelector('[data-item="ligar-cobranca"]')).toBeNull();
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    await clicar(div.querySelector('[data-linha-empresa="u1"] [data-acao=menu]'));
+    respostas["PATCH /api/admin/assinaturas/u1 ligar-cobranca"] = { status: 200, corpo: painel };
+    await clicar(document.querySelector('[data-item="ligar-cobranca"]'));
+    expect(avisos.confirmar.mock.calls.at(-1)![0]).toMatchObject({ titulo: "Ligar a cobrança de Já usa?", confirmarTexto: "Ligar cobrança" });
+    expect(chamadas.at(-1)).toEqual({ url: "/api/admin/assinaturas/u1", metodo: "PATCH", corpo: { acao: "ligar-cobranca" } });
   });
 
   it("cancelar o reajuste marcado pede confirmação", async () => {

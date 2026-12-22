@@ -312,7 +312,7 @@ export function textoDaFaixa(e: EstadoDoAcesso, testeAte: string | null): string
 /** O que a tela de assinatura diz da situação (título curto). */
 export function rotuloDaFase(f: FaseAcesso): string {
   switch (f) {
-    case "SEM_ASSINATURA": return "Sem assinatura";
+    case "SEM_ASSINATURA": return "Uso livre";
     case "ISENTA": return "Isenta";
     case "TESTE": return "Teste grátis";
     case "EM_DIA": return "Em dia";
