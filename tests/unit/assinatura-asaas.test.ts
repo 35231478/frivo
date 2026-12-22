@@ -77,6 +77,28 @@ describe("Asaas de verdade (fetch falso)", () => {
     expect(pedidos[0].corpo).toEqual({ billingType: "BOLETO", value: 299, description: "Frivo - plano Y", updatePendingPayments: true });
   });
 
+  it("fim do desconto do cupom: a assinatura volta ao preço cheio sem mexer nas faturas em aberto; só as que vencem depois mudam", async () => {
+    const pedidos = falso({ "POST /subscriptions/sub_1": { corpo: { id: "sub_1" } }, "POST /payments/pay_mar": { corpo: { id: "pay_mar" } } });
+    await gatewayAsaas(env({ ASAAS_API_KEY: CHAVE }))!.encerrarDesconto("sub_1", { valorCentavos: 69700, billingType: "PIX", descricao: "Frivo - plano Completo" },
+      [{ id: "pay_mar", vencimento: "2027-03-10", billingType: "PIX" }]);
+    expect(pedidos.map((p) => [p.metodo, p.url.replace(/^.*\/v3/, "")])).toEqual([["POST", "/subscriptions/sub_1"], ["POST", "/payments/pay_mar"]]);
+    expect(pedidos[0].corpo).toEqual({ billingType: "PIX", value: 697, description: "Frivo - plano Completo", updatePendingPayments: false });
+    expect(pedidos[1].corpo).toEqual({ billingType: "PIX", value: 697, dueDate: "2027-03-10" });
+  });
+
+  it("o desconto do cupom nunca vai no campo discount da assinatura (impede o Pix Automático): o valor já vai com desconto", async () => {
+    const pedidos = falso({
+      "POST /subscriptions": { corpo: { id: "sub_2" } }, "GET /subscriptions/sub_2/payments": { corpo: { data: [] } },
+      "POST /subscriptions/sub_2": { corpo: { id: "sub_2" } }, "POST /payments/pay_1": { corpo: { id: "pay_1" } },
+    });
+    const gw = gatewayAsaas(env({ ASAAS_API_KEY: CHAVE }))!;
+    await gw.criarAssinatura({ clienteId: "cus_1", valorCentavos: 55760, billingType: "PIX", primeiroVencimento: "2027-01-20", descricao: "Frivo - plano Completo", empresaId: "e1" });
+    await gw.atualizarAssinatura("sub_2", { valorCentavos: 55760, billingType: "PIX", descricao: "Frivo - plano Completo" });
+    await gw.encerrarDesconto("sub_2", { valorCentavos: 69700, billingType: "PIX", descricao: "Frivo - plano Completo" }, [{ id: "pay_1", vencimento: "2027-03-20", billingType: "PIX" }]);
+    expect(pedidos.length).toBeGreaterThan(0);
+    for (const p of pedidos) expect(JSON.stringify(p.corpo ?? {})).not.toMatch(/discount/i);
+  });
+
   it("erro do Asaas vira mensagem sem a chave; cobrança que não existe mais = null", async () => {
     falso({ "POST /customers": { status: 400, corpo: { errors: [{ description: "O CPF/CNPJ informado é inválido." }] } } });
     const gw = gatewayAsaas(env({ ASAAS_API_KEY: CHAVE }))!;

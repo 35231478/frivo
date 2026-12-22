@@ -61,6 +61,15 @@ export interface GatewayAsaas {
   criarAssinatura(d: DadosAssinatura): Promise<{ id: string; cobrancas: CobrancaAsaas[] }>;
   /** Troca valor e forma; as cobranças em aberto passam a usar os novos. Devolve as cobranças da assinatura. */
   atualizarAssinatura(id: string, d: Pick<DadosAssinatura, "valorCentavos" | "billingType" | "descricao">): Promise<{ cobrancas: CobrancaAsaas[] }>;
+  /**
+   * O fim do desconto do cupom: a assinatura volta ao preço cheio SEM mexer nas cobranças em aberto (a última com desconto
+   * continua com desconto); só as já geradas que vencem a partir do fim (`cobrancas`) passam ao preço cheio, uma a uma.
+   */
+  encerrarDesconto(
+    id: string,
+    d: Pick<DadosAssinatura, "valorCentavos" | "billingType" | "descricao">,
+    cobrancas: { id: string; vencimento: string; billingType: DadosAssinatura["billingType"] }[],
+  ): Promise<void>;
   cobrancasDaAssinatura(id: string): Promise<CobrancaAsaas[]>;
   /** A cobrança como está no Asaas agora (null = não existe mais). Confirma o aviso antes de aplicar. */
   cobranca(id: string): Promise<CobrancaAsaas | null>;
@@ -123,6 +132,14 @@ function gatewayReal(env: NodeJS.ProcessEnv): GatewayAsaas {
       });
       return { cobrancas: await lista(id) };
     },
+    async encerrarDesconto(id, d, cobrancas) {
+      await pedir("POST", `/subscriptions/${encodeURIComponent(id)}`, {
+        billingType: d.billingType, value: d.valorCentavos / 100, description: d.descricao, updatePendingPayments: false,
+      });
+      for (const c of cobrancas) {
+        await pedir("POST", `/payments/${encodeURIComponent(c.id)}`, { billingType: c.billingType, value: d.valorCentavos / 100, dueDate: c.vencimento });
+      }
+    },
     cobrancasDaAssinatura: lista,
     async cobranca(id) {
       try {
@@ -160,6 +177,7 @@ function gatewaySimulado(): GatewayAsaas {
     },
     // Na simulação, trocar valor ou forma não gera cobrança nova: o servidor atualiza as que estão em aberto
     async atualizarAssinatura() { return { cobrancas: [] }; },
+    async encerrarDesconto() { /* o servidor atualiza as faturas simuladas */ },
     async cobrancasDaAssinatura() { return []; },
     // Na simulação não há o que confirmar fora daqui: vale o que o aviso simulado traz
     async cobranca() { return null; },

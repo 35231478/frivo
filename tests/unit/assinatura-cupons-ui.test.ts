@@ -1,0 +1,242 @@
+// @vitest-environment happy-dom
+/**
+ * Cupons da assinatura do Frivo, as telas num DOM de verdade (API simulada):
+ *  - Plano e assinatura: "Tenho um cupom", conferir (o código vai em maiúsculas), a prévia no cartão do plano com o preço
+ *    cheio, o desconto e até quando vale, ANTES de confirmar; o teste e a assinatura levam o cupom; o motivo da recusa;
+ *    o link com o cupom confere sozinho; já no teste, "Aplicar cupom"; com a chave do Asaas, sem a palavra "Simulação";
+ *  - o painel do dono: o resumo (teste acabando, recebido por mês), novo cupom, pausar, excluir só sem uso, prorrogar o
+ *    teste de uma empresa (com o novo fim antes de confirmar) e o histórico.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import type { TelaAssinatura } from "@/lib/assinatura/servidor";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  usePathname: () => "/configuracoes/assinatura", useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("next/link", () => ({ default: ({ href, children, ...p }: any) => createElement("a", { href, ...p }, children) }));
+const avisos = vi.hoisted(() => ({ toast: vi.fn(), confirmar: vi.fn(async (_o: any) => true) }));
+vi.mock("@/components/ui/avisos", async (orig) => ({ ...(await orig<object>()), toast: avisos.toast, confirmar: avisos.confirmar }));
+
+let root: Root | undefined;
+let respostas: Record<string, { status: number; corpo: unknown }> = {};
+let chamadas: { url: string; metodo: string; corpo: any }[] = [];
+
+beforeAll(async () => {
+  await Promise.all([import("@/components/assinatura/plano-e-assinatura"), import("@/components/assinatura/painel-assinaturas")]);
+}, 120_000);
+beforeEach(() => {
+  chamadas = [];
+  respostas = {};
+  avisos.toast.mockClear();
+  avisos.confirmar.mockClear();
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+    const corpo = init.body ? JSON.parse(String(init.body)) : undefined;
+    const metodo = String(init.method ?? "GET");
+    chamadas.push({ url: String(url), metodo, corpo });
+    const r = respostas[`${metodo} ${url} ${corpo?.acao ?? ""}`.trim()] ?? respostas[`${metodo} ${url}`] ?? { status: 500, corpo: { erro: "sem resposta" } };
+    return new Response(JSON.stringify(r.corpo), { status: r.status });
+  }));
+});
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+
+async function montar(el: any) {
+  const div = document.createElement("div");
+  document.body.appendChild(div);
+  root = createRoot(div);
+  await act(async () => { root!.render(el); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  return div;
+}
+async function clicar(el: Element | null) {
+  expect(el).not.toBeNull();
+  await act(async () => { (el as HTMLElement).click(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+}
+async function digitar(el: Element | null, valor: string) {
+  const input = el as HTMLInputElement;
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => { set.call(input, valor); input.dispatchEvent(new Event("input", { bubbles: true })); });
+}
+const nb = (t: string) => t.replace(/R\$ /g, "R$\u00a0");
+
+const EXTRA = { descricao: null, limiteTecnicos: null, limiteUsuariosEscritorio: null, frivoIa: false, licitacoes: false, limiteIaTeste: null };
+const PE = { ...EXTRA, id: "pE", ordem: 1, nome: "Essencial", valorCentavos: 39700, diasTeste: 0, ativo: true, limiteTecnicos: 5, limiteUsuariosEscritorio: 3 };
+const PC = { ...EXTRA, id: "pC", ordem: 2, nome: "Completo", valorCentavos: 69700, diasTeste: 30, ativo: true, limiteTecnicos: 15, frivoIa: true, licitacoes: true };
+const estado = (o: object = {}) => ({ fase: "SEM_ASSINATURA", pendenteDesde: null, diasAtraso: 0, diasDeTeste: 0, diasAteLeitura: 0, ...o });
+const tela = (o: Partial<TelaAssinatura> = {}): TelaAssinatura => ({
+  modo: "simulado", estado: estado() as any, rotulo: "Sem assinatura", assinatura: null, planos: [PE, PC], cobrancas: [],
+  vagas: { tecnicos: { usados: 2, limite: null }, usuarios: { usados: 3, limite: null } }, iaNoTeste: null, ...o,
+});
+const PREVIA_FUNDADOR = {
+  codigo: "FUNDADOR", resumo: "60 dias de teste no total · preço garantido por 12 meses", aviso: null,
+  planos: [
+    { planoId: "pE", planoNome: "Essencial", motivo: null, precoCheioCentavos: 39700, valorCentavos: 39700, desconto: "Preço de R$ 397,00 garantido", descontoAte: "2028-02-29", testeAte: "2027-03-01" },
+    { planoId: "pC", planoNome: "Completo", motivo: null, precoCheioCentavos: 69700, valorCentavos: 69700, desconto: "Preço de R$ 697,00 garantido", descontoAte: "2028-02-29", testeAte: "2027-03-01" },
+  ],
+};
+
+describe("Plano e assinatura: o cupom", () => {
+  it("Tenho um cupom: confere, mostra a prévia no cartão e o teste leva o cupom", async () => {
+    const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
+    const div = await montar(createElement(PlanoEAssinatura, { inicial: tela() }));
+    // Completo: usuários de escritório ilimitados
+    expect(div.querySelector('[data-plano="2"] [data-inclui]')?.textContent).toContain("Usuários de escritório ilimitados");
+    await clicar(div.querySelector("[data-abrir-cupom]"));
+    await digitar(div.querySelector("[data-codigo-cupom]"), "fundador");
+    expect((div.querySelector("[data-codigo-cupom]") as HTMLInputElement).value).toBe("FUNDADOR");
+    respostas["POST /api/assinatura conferir-cupom"] = { status: 200, corpo: PREVIA_FUNDADOR };
+    await clicar(div.querySelector("[data-conferir-cupom]"));
+    expect(chamadas[0].corpo).toEqual({ acao: "conferir-cupom", cupom: "FUNDADOR" });
+    expect(div.querySelector("[data-previa-cupom]")?.textContent).toContain("60 dias de teste no total · preço garantido por 12 meses");
+    const c2 = div.querySelector('[data-plano="2"]')!;
+    expect(c2.querySelector("[data-desconto-cupom]")?.textContent).toBe("Preço de R$ 697,00 garantido até 29/02/2028");
+    expect(c2.querySelector("[data-teste-cupom]")?.textContent).toBe("Teste grátis até 01/03/2027");
+    // O Essencial não tem teste próprio, mas com os dias do cupom pode começar o teste
+    expect(div.querySelector('[data-plano="1"] [data-comecar-teste]')).not.toBeNull();
+
+    respostas["POST /api/assinatura teste"] = { status: 200, corpo: tela({ rotulo: "Teste grátis", estado: estado({ fase: "TESTE", diasDeTeste: 60 }) as any }) };
+    await clicar(c2.querySelector("[data-comecar-teste]"));
+    expect(avisos.confirmar.mock.calls[0][0].mensagem).toBe("Cupom FUNDADOR: 60 dias de teste no total · preço garantido por 12 meses. Teste até 01/03/2027, sem cobrança e sem cartão.");
+    expect(chamadas[1].corpo).toEqual({ acao: "teste", planoId: "pC", cupom: "FUNDADOR" });
+    expect(div.querySelector("[data-previa-cupom]")).toBeNull();
+  });
+
+  it("a recusa diz o motivo; o cupom de outro plano avisa no cartão daquele plano", async () => {
+    const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
+    const div = await montar(createElement(PlanoEAssinatura, { inicial: tela() }));
+    await clicar(div.querySelector("[data-abrir-cupom]"));
+    await digitar(div.querySelector("[data-codigo-cupom]"), "velho");
+    respostas["POST /api/assinatura conferir-cupom"] = { status: 409, corpo: { erro: "O cupom VELHO venceu em 09/01/2027." } };
+    await clicar(div.querySelector("[data-conferir-cupom]"));
+    expect(div.querySelector("[data-erro-cupom]")?.textContent).toBe("O cupom VELHO venceu em 09/01/2027.");
+    await digitar(div.querySelector("[data-codigo-cupom]"), "soessencial");
+    expect(div.querySelector("[data-erro-cupom]")).toBeNull();
+    respostas["POST /api/assinatura conferir-cupom"] = { status: 200, corpo: { ...PREVIA_FUNDADOR, codigo: "SOESSENCIAL", planos: [
+      { ...PREVIA_FUNDADOR.planos[0], desconto: "20% de desconto", valorCentavos: 31760 },
+      { planoId: "pC", planoNome: "Completo", motivo: "O cupom SOESSENCIAL vale só para o plano Essencial.", precoCheioCentavos: null, valorCentavos: null, desconto: null, descontoAte: null, testeAte: null },
+    ] } };
+    await clicar(div.querySelector("[data-conferir-cupom]"));
+    expect(div.querySelector('[data-plano="2"] [data-cupom-nao-vale]')?.textContent).toBe("O cupom SOESSENCIAL vale só para o plano Essencial.");
+    const c1 = div.querySelector('[data-plano="1"]')!;
+    expect(c1.querySelector("[data-preco-cupom]")?.textContent).toContain(nb("Preço cheio R$ 397,00"));
+    expect(c1.querySelector("[data-valor-cupom]")?.textContent).toBe(nb("R$ 317,60 por mês"));
+    // Assinar o Essencial leva o cupom; o Completo, não
+    await clicar(c1.querySelector("[data-assinar]"));
+    respostas["POST /api/assinatura assinar"] = { status: 200, corpo: tela() };
+    await clicar(c1.querySelector("[data-confirmar-assinatura]"));
+    expect(chamadas.at(-1)!.corpo).toEqual({ acao: "assinar", planoId: "pE", forma: "PIX", cupom: "SOESSENCIAL" });
+  });
+
+  it("o link com o cupom confere sozinho; já no teste, Aplicar cupom", async () => {
+    const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
+    respostas["POST /api/assinatura conferir-cupom"] = { status: 200, corpo: PREVIA_FUNDADOR };
+    const noTeste = tela({ rotulo: "Teste grátis", estado: estado({ fase: "TESTE", diasDeTeste: 20 }) as any,
+      assinatura: { situacao: "TESTE", planoId: "pC", planoNome: "Completo", valorCentavos: 69700, formaPagamento: null, testeAte: "2027-01-30", assinou: false, cupom: null } });
+    const div = await montar(createElement(PlanoEAssinatura, { inicial: noTeste, cupomInicial: "FUNDADOR" }));
+    expect(chamadas[0].corpo).toEqual({ acao: "conferir-cupom", cupom: "FUNDADOR" });
+    expect((div.querySelector("[data-codigo-cupom]") as HTMLInputElement).value).toBe("FUNDADOR");
+    respostas["POST /api/assinatura aplicar-cupom"] = { status: 200, corpo: { ...noTeste, assinatura: { ...noTeste.assinatura!, testeAte: "2027-03-01",
+      cupom: { codigo: "FUNDADOR", resumo: PREVIA_FUNDADOR.resumo, valorCheioCentavos: null, descontoAte: null, precoGarantidoAte: null } } } };
+    await clicar(div.querySelector("[data-aplicar-cupom]"));
+    expect(avisos.confirmar.mock.calls[0][0]).toMatchObject({ titulo: "Aplicar o cupom FUNDADOR?", confirmarTexto: "Aplicar cupom" });
+    expect(avisos.confirmar.mock.calls[0][0].mensagem).toContain("Teste grátis até 01/03/2027.");
+    expect(chamadas[1].corpo).toEqual({ acao: "aplicar-cupom", cupom: "FUNDADOR" });
+    expect(div.querySelector('[data-cupom-atual="FUNDADOR"]')?.textContent).toContain("Cupom FUNDADOR: 60 dias de teste no total");
+    // Um cupom por empresa: com o cupom em uso, o campo some
+    expect(div.querySelector("[data-tenho-cupom]")).toBeNull();
+  });
+
+  it("com a chave do Asaas, sem a palavra Simulação; o desconto em uso diz até quando vale", async () => {
+    const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
+    const div = await montar(createElement(PlanoEAssinatura, { inicial: tela({ modo: "real", rotulo: "Em dia", estado: estado({ fase: "EM_DIA" }) as any,
+      assinatura: { situacao: "ATIVA", planoId: "pC", planoNome: "Completo", valorCentavos: 55760, formaPagamento: "PIX", testeAte: null, assinou: true,
+        cupom: { codigo: "VINTE", resumo: "20% de desconto por 3 meses", valorCheioCentavos: 69700, descontoAte: "2027-04-09", precoGarantidoAte: null } } }) }));
+    expect(div.querySelector("[data-simulacao]")).toBeNull();
+    expect(div.textContent).not.toContain("Simulação");
+    expect(div.querySelector("[data-cupom-atual]")?.textContent).toBe("Cupom VINTE: 20% de desconto por 3 meses. Desconto até 09/04/2027");
+  });
+});
+
+describe("o painel do dono: cupons, resumo e empresas", () => {
+  const CUPOM = { id: "k1", codigo: "FUNDADOR", diasTeste: 60, tipoDesconto: "PRECO_GARANTIDO", valorDesconto: null, meses: 12, planoId: null, planoNome: null,
+    validoAte: null, limiteUsos: 10, usos: 3, primeiraContratacao: true, pausado: false };
+  const linha = { empresaId: "e1", nome: "Clima Total", cnpj: "12.345.678/0001-90", ativa: true, fase: "TESTE", rotulo: "Teste grátis", testeAte: "2099-01-18",
+    planoNome: "Completo", valorCentavos: 69700, formaPagamento: null, proximoVencimento: null, diasAtraso: 0, planoId: "pC", assinou: false, cupom: "FUNDADOR",
+    valorCheioCentavos: null, diasDeTeste: 5 };
+  const painel = {
+    modo: "real" as const, planos: [PE, PC], linhas: [linha], cupons: [CUPOM],
+    resumo: { mrrCentavos: 69700, pagantes: 1, emTeste: 1, emAtraso: 0, somenteLeitura: 0, isentas: 0, testesAcabando: 1,
+      receitaPorMes: ["2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01"].map((mes, i) => ({ mes, centavos: i === 5 ? 69700 : 0 })) },
+  };
+
+  it("o resumo e os cupons: novo cupom, pausar, excluir só sem uso", async () => {
+    const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
+    const div = await montar(createElement(PainelAssinaturas, { inicial: painel as any }));
+    expect(div.querySelector("[data-testes-acabando]")?.textContent).toBe("1");
+    expect(div.querySelector('[data-mes="2027-01"]')?.textContent).toBe(nb("jan/27R$ 697,00"));
+    const k = div.querySelector('[data-cupom="FUNDADOR"]')!;
+    expect(k.querySelector("[data-resumo-cupom]")?.textContent).toBe("60 dias de teste no total · preço garantido por 12 meses");
+    expect(k.querySelector("[data-usos-cupom]")?.textContent).toBe("3 de 10 empresas");
+    // Excluir: só sem uso
+    await clicar(k.querySelector("[data-acao=menu]"));
+    expect(document.querySelector('[data-item="excluir-cupom"]')?.hasAttribute("data-desabilitado")).toBe(true);
+    respostas["PATCH /api/admin/assinaturas/cupons/k1"] = { status: 200, corpo: { cupom: { ...CUPOM, pausado: true } } };
+    await clicar(document.querySelector('[data-item="pausar-cupom"]'));
+    expect(chamadas.at(-1)).toMatchObject({ metodo: "PATCH", corpo: { pausado: true } });
+    expect(div.querySelector('[data-cupom="FUNDADOR"] [data-situacao-cupom]')?.textContent).toBe("Pausado");
+
+    await clicar(div.querySelector("[data-novo-cupom]"));
+    const f = document.querySelector("[data-form-cupom]")!;
+    await digitar(f.querySelector("[data-cupom-codigo]"), "bemvindo");
+    await act(async () => {
+      const s = f.querySelector("[data-cupom-tipo]") as HTMLSelectElement;
+      s.value = "PERCENTUAL";
+      s.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await digitar(f.querySelector("[data-cupom-valor]"), "20");
+    await digitar(f.querySelector("[data-cupom-meses]"), "3");
+    await digitar(f.querySelector("[data-cupom-limite]"), "50");
+    respostas["POST /api/admin/assinaturas/cupons"] = { status: 200, corpo: { cupom: { ...CUPOM, id: "k2", codigo: "BEMVINDO", diasTeste: null, tipoDesconto: "PERCENTUAL", valorDesconto: 20, meses: 3, limiteUsos: 50, usos: 0 } } };
+    await clicar(f.querySelector("[data-salvar-cupom]"));
+    expect(chamadas.at(-1)).toEqual({ url: "/api/admin/assinaturas/cupons", metodo: "POST", corpo: {
+      codigo: "BEMVINDO", diasTeste: "", tipoDesconto: "PERCENTUAL", valorDesconto: "20", meses: "3", planoId: "", validoAte: "", limiteUsos: "50",
+      primeiraContratacao: true, pausado: false,
+    } });
+    expect(div.querySelector('[data-cupom="BEMVINDO"] [data-resumo-cupom]')?.textContent).toBe("20% de desconto por 3 meses");
+    await clicar(div.querySelector('[data-cupom="BEMVINDO"] [data-acao=menu]'));
+    respostas["DELETE /api/admin/assinaturas/cupons/k2"] = { status: 200, corpo: { ok: true } };
+    await clicar(document.querySelector('[data-item="excluir-cupom"]'));
+    expect(chamadas.at(-1)).toMatchObject({ url: "/api/admin/assinaturas/cupons/k2", metodo: "DELETE" });
+    expect(div.querySelector('[data-cupom="BEMVINDO"]')).toBeNull();
+  });
+
+  it("empresa: prorrogar o teste (o novo fim antes de confirmar) e o histórico", async () => {
+    const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
+    const div = await montar(createElement(PainelAssinaturas, { inicial: painel as any }));
+    expect(div.querySelector('[data-linha-empresa="e1"] [data-cupom-empresa]')?.textContent).toBe("FUNDADOR");
+    await clicar(div.querySelector('[data-linha-empresa="e1"] [data-acao=menu]'));
+    // Com cupom em uso, não oferece outro
+    expect(document.querySelector('[data-item="aplicar-cupom"]')).toBeNull();
+    await clicar(document.querySelector('[data-item="prorrogar"]'));
+    await digitar(document.querySelector("[data-prorrogar-dias]"), "10");
+    expect(document.querySelector("[data-novo-fim]")?.textContent).toBe("Hoje o teste vai até 18/01/2099. Passa a ir até 28/01/2099.");
+    respostas["PATCH /api/admin/assinaturas/e1"] = { status: 200, corpo: { ...painel, linhas: [{ ...linha, testeAte: "2099-01-28" }] } };
+    await clicar(document.querySelector("[data-confirmar-janela]"));
+    expect(chamadas.at(-1)).toEqual({ url: "/api/admin/assinaturas/e1", metodo: "PATCH", corpo: { acao: "prorrogar", dias: 10 } });
+    expect(div.querySelector('[data-linha-empresa="e1"]')?.textContent).toContain("até 28/01/2099");
+    expect(document.querySelector("[data-janela-empresa]")).toBeNull();
+
+    respostas["GET /api/admin/assinaturas/e1/historico"] = { status: 200, corpo: { eventos: [
+      { id: "h1", tipo: "PRORROGACAO", descricao: "Teste prorrogado em 10 dias: até 28/01/2099.", autorNome: "Edione", criadoEm: "2027-01-10T15:00:00.000Z" },
+    ] } };
+    await clicar(div.querySelector('[data-linha-empresa="e1"] [data-acao=menu]'));
+    await clicar(document.querySelector('[data-item="historico"]'));
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(document.querySelector('[data-evento="PRORROGACAO"]')?.textContent).toContain("Teste prorrogado em 10 dias: até 28/01/2099.");
+    expect(document.querySelector('[data-evento="PRORROGACAO"]')?.textContent).toContain("Edione");
+  });
+});

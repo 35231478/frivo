@@ -91,7 +91,9 @@ describe("o plano", () => {
       nome: "Essencial", valorCentavos: null, diasTeste: 14, ativo: true, descricao: null,
       limiteTecnicos: null, limiteUsuariosEscritorio: null, limiteIaTeste: null, frivoIa: false, licitacoes: false,
     } });
-    expect(lerPlano({ nome: "E", valor: "-3", diasTeste: 120 })).toEqual({ ok: false, erros: { nome: expect.any(String), valor: expect.any(String), diasTeste: expect.any(String) } });
+    // Até 120 dias de teste no painel (decisão do Edione, 22/12)
+    expect(lerPlano({ nome: "Completo", valor: "697", diasTeste: 120 }).ok).toBe(true);
+    expect(lerPlano({ nome: "E", valor: "-3", diasTeste: 121 })).toEqual({ ok: false, erros: { nome: expect.any(String), valor: expect.any(String), diasTeste: expect.any(String) } });
     // Os limites (vazio = sem limite) e os recursos
     expect(lerPlano({ nome: "Completo", valor: "697", diasTeste: 30, descricao: "  Tudo   do Essencial ", limiteTecnicos: "15", limiteUsuariosEscritorio: "", limiteIaTeste: 50, frivoIa: true, licitacoes: true }))
       .toEqual({ ok: true, dados: expect.objectContaining({ valorCentavos: 69700, descricao: "Tudo do Essencial", limiteTecnicos: 15, limiteUsuariosEscritorio: null, limiteIaTeste: 50, frivoIa: true, licitacoes: true }) });

@@ -26,7 +26,7 @@ export const MAX_PLANOS = 2;
 export const CARENCIA_DIAS = 7;
 
 /** Dias de teste aceitos no cadastro do plano (0 = o plano não tem teste grátis). */
-export const MAX_DIAS_TESTE = 90;
+export const MAX_DIAS_TESTE = 120;
 
 /** Até quantos dias antes do fim do teste a faixa do topo lembra de escolher o plano. */
 export const AVISO_FIM_DO_TESTE_DIAS = 7;
@@ -191,7 +191,7 @@ export function lerPlano(corpo: unknown): { ok: true; dados: DadosPlano } | { ok
   const descricao = String(c.descricao ?? "").trim().replace(/\s+/g, " ");
   if (descricao.length > 300) erros.descricao = "Use até 300 caracteres.";
   const limites = { limiteTecnicos: limiteDoTexto(c.limiteTecnicos), limiteUsuariosEscritorio: limiteDoTexto(c.limiteUsuariosEscritorio), limiteIaTeste: limiteDoTexto(c.limiteIaTeste) };
-  for (const [k, v] of Object.entries(limites)) if (Number.isNaN(v)) erros[k as keyof ErrosPlano] = "Um número inteiro, ou vazio para sem limite.";
+  for (const [k, v] of Object.entries(limites)) if (Number.isNaN(v)) erros[k as keyof ErrosPlano] = "Um número inteiro, ou vazio para ilimitado.";
   if (Object.keys(erros).length) return { ok: false, erros };
   return {
     ok: true,

@@ -35,6 +35,7 @@ import { AvisoIbsCbs } from "@/components/fiscal/aviso-ibscbs";
 import { iaNoTopo } from "@/lib/ia/ferramentas";
 import { estadoDaEmpresa } from "@/lib/assinatura/servidor";
 import { textoDaFaixa } from "@/lib/assinatura/regras";
+import { textoDoFimDoDesconto } from "@/lib/assinatura/fim-do-desconto";
 import { AvisoAssinatura } from "@/components/assinatura/aviso-assinatura";
 import { AtalhosTeclado } from "@/components/layout/atalhos-teclado";
 
@@ -81,7 +82,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
     // A faixa da assinatura (fim do teste, atraso, somente leitura): falha de leitura não derruba a página
     estadoDaEmpresa(session.user.empresaId).catch(() => null),
   ]);
-  const textoAssinatura = assinatura ? textoDaFaixa(assinatura.estado, assinatura.testeAte) : null;
+  const textoAssinatura = assinatura
+    ? textoDaFaixa(assinatura.estado, assinatura.testeAte) ?? (assinatura.estado.fase === "EM_DIA" ? textoDoFimDoDesconto(assinatura.fimDoDesconto) : null)
+    : null;
   const adminDaEmpresa = session.user.role === "ADMIN" || session.user.role === "SUPER_ADMIN";
   const contadores: Record<string, number> = rotasDesligadas.includes(ROTA_OCORRENCIAS) ? {} : { [ROTA_OCORRENCIAS]: ocorrenciasAbertas };
   if (alteracoesAConferir > 0) contadores[ROTA_CONFERIR_CADASTRO] = alteracoesAConferir;

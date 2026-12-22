@@ -1,16 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Kpi } from "@/components/ui/kpi";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
-import { Ban, Gift, RotateCcw } from "lucide-react";
+import { Modal } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
+import { ArrowLeftRight, Ban, CalendarPlus, Gift, History, RotateCcw, Ticket } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { MAX_DIAS_TESTE, MAX_PLANOS, ROTULO_FORMA, dataBR, planoContratavel, reais, type FaseAcesso, type FormaPagamento, type PlanoTela } from "@/lib/assinatura/regras";
+import { somarDias } from "@/lib/assinatura/cupons";
 import type { LinhaPainel, painelDoDono } from "@/lib/assinatura/servidor";
+import type { EventoTela } from "@/lib/assinatura/cupons-servidor";
+import { CuponsDono } from "@/components/assinatura/cupons-dono";
 
 type Painel = Awaited<ReturnType<typeof painelDoDono>>;
 
@@ -66,7 +71,7 @@ function CartaoPlano({ ordem, plano, aoSalvar }: { ordem: number; plano: PlanoTe
         <Input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={60} data-plano-nome />
       </FormField>
       <div className="grid grid-cols-2 gap-3">
-        <FormField label="Valor por mês (R$)" error={erros.valor} hint="Vazio = a definir. Mudar o valor não altera quem já assinou.">
+        <FormField label="Valor por mês (R$)" error={erros.valor} hint="Em branco, a definir. Mudar o valor não altera quem já assinou.">
           <Input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" placeholder="A definir" data-plano-valor />
         </FormField>
         <FormField label="Dias de teste grátis" error={erros.diasTeste}>
@@ -77,10 +82,10 @@ function CartaoPlano({ ordem, plano, aoSalvar }: { ordem: number; plano: PlanoTe
         <Input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={300} data-plano-descricao />
       </FormField>
       <div className="grid grid-cols-2 gap-3">
-        <FormField label="Técnicos" error={erros.limiteTecnicos} hint="Vazio = sem limite.">
+        <FormField label="Técnicos" error={erros.limiteTecnicos} hint="Em branco, ilimitado.">
           <Input type="number" min={1} value={limiteTecnicos} onChange={(e) => setLimiteTecnicos(e.target.value)} data-plano-limite-tecnicos />
         </FormField>
-        <FormField label="Usuários de escritório" error={erros.limiteUsuariosEscritorio} hint="Vazio = sem limite.">
+        <FormField label="Usuários de escritório" error={erros.limiteUsuariosEscritorio} hint="Em branco, ilimitado.">
           <Input type="number" min={1} value={limiteUsuarios} onChange={(e) => setLimiteUsuarios(e.target.value)} data-plano-limite-usuarios />
         </FormField>
       </div>
@@ -93,7 +98,7 @@ function CartaoPlano({ ordem, plano, aoSalvar }: { ordem: number; plano: PlanoTe
           <input type="checkbox" checked={licitacoes} onChange={(e) => setLicitacoes(e.target.checked)} data-plano-licitacoes /> Licitações
         </label>
       </fieldset>
-      <FormField label="Usos da Frivo IA no teste grátis" error={erros.limiteIaTeste} hint="Perguntas e pedidos à IA durante o teste. Vazio = sem limite.">
+      <FormField label="Usos da Frivo IA no teste grátis" error={erros.limiteIaTeste} hint="Perguntas e pedidos à IA durante o teste. Em branco, ilimitado.">
         <Input type="number" min={1} value={limiteIa} onChange={(e) => setLimiteIa(e.target.value)} data-plano-limite-ia />
       </FormField>
       <label className="flex items-center gap-2 text-sm text-ink">
@@ -104,39 +109,140 @@ function CartaoPlano({ ordem, plano, aoSalvar }: { ordem: number; plano: PlanoTe
   );
 }
 
-/** Área do dono do Frivo: os 2 planos e a situação da assinatura de cada empresa (nada de dentro das empresas). */
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const rotuloMes = (m: string) => `${MESES[Number(m.slice(5, 7)) - 1]}/${m.slice(2, 4)}`;
+
+const hojeLocal = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+type JanelaEmpresa = { tipo: "prorrogar" | "trocar-plano" | "aplicar-cupom" | "historico"; linha: LinhaPainel } | null;
+
+/** O histórico da assinatura de uma empresa. */
+function Historico({ empresaId }: { empresaId: string }) {
+  const [eventos, setEventos] = useState<EventoTela[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/admin/assinaturas/${empresaId}/historico`).then(async (r) => {
+      const d = await r.json().catch(() => ({}));
+      if (!vivo) return;
+      if (!r.ok) setErro(d.erro ?? "Não foi possível carregar."); else setEventos(d.eventos ?? []);
+    }).catch(() => { if (vivo) setErro("Não foi possível carregar."); });
+    return () => { vivo = false; };
+  }, [empresaId]);
+  if (erro) return <p className="text-sm text-atrasado">{erro}</p>;
+  if (eventos === null) return <p className="text-sm text-ink-muted">Carregando...</p>;
+  if (eventos.length === 0) return <p className="text-sm text-ink-muted" data-sem-historico>Nada registrado ainda.</p>;
+  return (
+    <ol className="divide-y divide-surface-border" data-historico>
+      {eventos.map((e) => (
+        <li key={e.id} className="py-2 text-sm" data-evento={e.tipo}>
+          <div className="text-ink">{e.descricao}</div>
+          <div className="text-xs text-ink-muted tabular-nums">
+            {new Date(e.criadoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}{e.autorNome ? ` · ${e.autorNome}` : " · Sistema"}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Área do dono do Frivo: o resumo, os 2 planos, os cupons e a assinatura de cada empresa (nada de dentro das empresas). */
 export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
   const [painel, setPainel] = useState(inicial);
-  const { resumo, linhas, planos, modo } = painel;
+  const { resumo, linhas, planos, modo, cupons } = painel;
   const planoDeTeste = planos.find((p) => planoContratavel(p) && p.diasTeste > 0) ?? null;
+  const contrataveis = planos.filter(planoContratavel);
+  const [janela, setJanela] = useState<JanelaEmpresa>(null);
+  const [dias, setDias] = useState("30");
+  const [planoNovo, setPlanoNovo] = useState("");
+  const [cupom, setCupom] = useState("");
+  const [enviando, setEnviando] = useState(false);
+
+  async function pedir(l: LinhaPainel, corpo: Record<string, unknown>, sucesso: string) {
+    setEnviando(true);
+    try {
+      const r = await fetch(`/api/admin/assinaturas/${l.empresaId}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir.", "erro"); return false; }
+      setPainel(d as Painel);
+      toast(sucesso);
+      return true;
+    } finally {
+      setEnviando(false);
+    }
+  }
 
   async function acao(l: LinhaPainel, acao: "isentar" | "tirar-isencao" | "iniciar-teste") {
     const textos = {
-      isentar: { titulo: `Isentar ${l.nome}?`, mensagem: "A empresa usa o Frivo sem cobrança. As faturas que já existem não mudam.", confirmarTexto: "Isentar" },
-      "tirar-isencao": { titulo: `Tirar a isenção de ${l.nome}?`, mensagem: "A empresa volta a ter a assinatura cobrada.", confirmarTexto: "Tirar isenção" },
-      "iniciar-teste": { titulo: `Dar teste grátis a ${l.nome}?`, mensagem: `${planoDeTeste?.nome ?? ""}, ${planoDeTeste?.diasTeste ?? 0} dias a partir de hoje.`, confirmarTexto: "Dar teste" },
+      isentar: { titulo: `Isentar ${l.nome}?`, mensagem: "A empresa usa o Frivo sem cobrança. As faturas que já existem não mudam.", confirmarTexto: "Isentar", ok: "Empresa isenta." },
+      "tirar-isencao": { titulo: `Tirar a isenção de ${l.nome}?`, mensagem: "A empresa volta a ter a assinatura cobrada.", confirmarTexto: "Tirar isenção", ok: "Isenção retirada." },
+      "iniciar-teste": { titulo: `Dar teste grátis a ${l.nome}?`, mensagem: `${planoDeTeste?.nome ?? ""}, ${planoDeTeste?.diasTeste ?? 0} dias a partir de hoje.`, confirmarTexto: "Dar teste", ok: "Teste grátis liberado." },
     }[acao];
     if (!(await confirmar(textos))) return;
-    const r = await fetch(`/api/admin/assinaturas/${l.empresaId}`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao, planoId: planoDeTeste?.id }),
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(d.erro ?? "Não foi possível concluir.", "erro"); return; }
-    setPainel(d as Painel);
-    toast("Feito.");
+    await pedir(l, { acao, planoId: planoDeTeste?.id }, textos.ok);
   }
+
+  function abrir(tipo: NonNullable<JanelaEmpresa>["tipo"], l: LinhaPainel) {
+    setDias("30");
+    setPlanoNovo(contrataveis.find((p) => p.id !== l.planoId)?.id ?? "");
+    setCupom("");
+    setJanela({ tipo, linha: l });
+  }
+
+  async function confirmarJanela() {
+    if (!janela) return;
+    const l = janela.linha;
+    const ok = janela.tipo === "prorrogar" ? await pedir(l, { acao: "prorrogar", dias: Number(dias) }, "Teste prorrogado.")
+      : janela.tipo === "trocar-plano" ? await pedir(l, { acao: "trocar-plano", planoId: planoNovo }, "Plano trocado.")
+      : janela.tipo === "aplicar-cupom" ? await pedir(l, { acao: "aplicar-cupom", cupom }, "Cupom aplicado.")
+      : true;
+    if (ok) setJanela(null);
+  }
+
+  // O novo fim do teste, para conferir antes de confirmar
+  const hoje = hojeLocal();
+  const fimAtual = janela?.linha.testeAte ?? null;
+  const diasN = Number(dias);
+  const novoFim = janela?.tipo === "prorrogar" && Number.isInteger(diasN) && diasN >= 1
+    ? somarDias(fimAtual && fimAtual >= hoje ? fimAtual : somarDias(hoje, -1), diasN) : null;
+  const planoEscolhido = planos.find((p) => p.id === planoNovo);
+  const tituloJanela = janela ? {
+    prorrogar: `Prorrogar o teste de ${janela.linha.nome}`,
+    "trocar-plano": `Trocar o plano de ${janela.linha.nome}`,
+    "aplicar-cupom": `Aplicar cupom em ${janela.linha.nome}`,
+    historico: `Histórico de ${janela.linha.nome}`,
+  }[janela.tipo] : "";
 
   return (
     <div className="space-y-6" data-painel-assinaturas>
-      <PageHeader title="Assinaturas" description="Os planos do Frivo e a situação de cada empresa. Área só do dono do Frivo." backHref="/admin/empresas"
+      <PageHeader title="Assinaturas" description="Planos, cupons e a assinatura de cada empresa. Área só do dono do Frivo." backHref="/admin/empresas"
         actions={<StatusPill tom={modo === "real" ? "ok" : "acento"} data-modo-asaas={modo}>{ROTULO_MODO[modo]}</StatusPill>} />
 
-      <dl className="grid gap-3 grid-cols-2 lg:grid-cols-4" data-resumo>
-        <Kpi rotulo="Receita por mês">{reais(resumo.mrrCentavos)}</Kpi>
-        <Kpi rotulo="Pagantes">{resumo.pagantes}</Kpi>
-        <Kpi rotulo="Em teste">{resumo.emTeste}</Kpi>
-        <Kpi rotulo="Em atraso">{resumo.emAtraso}{resumo.somenteLeitura > 0 ? ` (${resumo.somenteLeitura} só leitura)` : ""}</Kpi>
-      </dl>
+      <section className="space-y-3" data-resumo>
+        <dl className="grid gap-3 grid-cols-2 lg:grid-cols-5">
+          <Kpi rotulo="Receita por mês">{reais(resumo.mrrCentavos)}</Kpi>
+          <Kpi rotulo="Assinantes">{resumo.pagantes}</Kpi>
+          <Kpi rotulo="Em teste">{resumo.emTeste}</Kpi>
+          <Kpi rotulo="Teste acaba em 7 dias"><span data-testes-acabando>{resumo.testesAcabando}</span></Kpi>
+          <Kpi rotulo="Atrasados">{resumo.emAtraso}{resumo.somenteLeitura > 0 ? ` (${resumo.somenteLeitura} só leitura)` : ""}</Kpi>
+        </dl>
+        <div className="bg-white border border-surface-border rounded-card shadow-card p-4" data-receita-meses>
+          <h3 className="text-sm font-medium text-ink mb-2">Recebido por mês</h3>
+          <ul className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+            {resumo.receitaPorMes.map((m) => (
+              <li key={m.mes} data-mes={m.mes}>
+                <div className="text-xs text-ink-muted">{rotuloMes(m.mes)}</div>
+                <div className="text-sm font-medium text-ink tabular-nums">{reais(m.centavos)}</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
 
       <section data-planos-dono>
         <h2 className="font-display text-lg font-semibold text-ink mb-3">Planos</h2>
@@ -148,49 +254,117 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
         </div>
       </section>
 
+      <CuponsDono cupons={cupons} planos={planos} aoMudar={(lista) => setPainel((x) => ({ ...x, cupons: lista }))} />
+
       {/* Lista, não tabela: no celular cada empresa vira um cartão (nada rola de lado nem esconde o nome) */}
-      <section className="bg-white border border-surface-border rounded-card shadow-card" data-empresas-assinatura>
-        <div className="hidden md:grid grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1fr)_2.75rem] gap-4 px-4 py-2 border-b border-surface-border text-xs uppercase tracking-wide text-ink-muted font-medium">
-          <span>Empresa</span><span>Situação</span><span>Plano</span><span>Próxima fatura</span><span className="sr-only">Ações</span>
-        </div>
-        <ul className="divide-y divide-surface-border">
-          {linhas.map((l) => (
-            <li key={l.empresaId} data-linha-empresa={l.empresaId}
-              className="grid grid-cols-[minmax(0,1fr)_2.75rem] md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1fr)_2.75rem] gap-x-4 gap-y-1.5 px-4 py-3 text-sm items-start">
-              <div className="min-w-0">
-                <div className="font-medium text-ink truncate">{l.nome}</div>
-                <div className="text-xs text-ink-muted tabular-nums">{l.cnpj}{!l.ativa && " · inativa"}</div>
-              </div>
-              <div className="row-start-2 md:row-start-auto">
-                <StatusPill tom={TOM_FASE[l.fase]} tamanho="sm">{l.rotulo}</StatusPill>
-                {l.fase === "TESTE" && l.testeAte && <div className="text-xs text-ink-muted mt-0.5">até {dataBR(l.testeAte)}</div>}
-                {l.diasAtraso > 0 && <div className="text-xs text-ink-muted mt-0.5">{l.diasAtraso} {l.diasAtraso === 1 ? "dia" : "dias"} de atraso</div>}
-              </div>
-              <div className="row-start-3 md:row-start-auto text-ink min-w-0">
-                <span className="md:hidden text-xs text-ink-muted">Plano: </span>{l.planoNome ?? "—"}
-                {l.valorCentavos != null && l.fase !== "ISENTA" && <div className="text-xs text-ink-muted">{reais(l.valorCentavos)}{l.formaPagamento ? ` · ${ROTULO_FORMA[l.formaPagamento as FormaPagamento] ?? ""}` : ""}</div>}
-              </div>
-              <div className="row-start-4 md:row-start-auto text-ink tabular-nums">
-                <span className="md:hidden text-xs text-ink-muted">Próxima fatura: </span>{l.proximoVencimento ? dataBR(l.proximoVencimento) : "—"}
-              </div>
-              <div className="col-start-2 row-start-1 md:col-start-auto md:row-start-auto flex justify-end">
-                <MenuAcoes rotulo={`Ações de ${l.nome}`}>
-                  {(fechar) => (
-                    <>
-                      {l.fase === "ISENTA"
-                        ? <ItemMenu id="tirar-isencao" icone={RotateCcw} onClick={() => { fechar(); acao(l, "tirar-isencao"); }}>Tirar isenção</ItemMenu>
-                        : <ItemMenu id="isentar" icone={Ban} onClick={() => { fechar(); acao(l, "isentar"); }}>Isentar</ItemMenu>}
-                      {(l.fase === "SEM_ASSINATURA" || (l.fase === "EM_DIA" && !l.planoNome)) && planoDeTeste && (
-                        <ItemMenu id="dar-teste" icone={Gift} onClick={() => { fechar(); acao(l, "iniciar-teste"); }}>Dar teste grátis</ItemMenu>
-                      )}
-                    </>
+      <section data-empresas-assinatura>
+        <h2 className="font-display text-lg font-semibold text-ink mb-3">Empresas</h2>
+        <div className="bg-white border border-surface-border rounded-card shadow-card">
+          <div className="hidden md:grid grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1fr)_2.75rem] gap-4 px-4 py-2 border-b border-surface-border text-xs uppercase tracking-wide text-ink-muted font-medium">
+            <span>Empresa</span><span>Situação</span><span>Plano</span><span>Próxima fatura</span><span className="sr-only">Ações</span>
+          </div>
+          <ul className="divide-y divide-surface-border">
+            {linhas.map((l) => (
+              <li key={l.empresaId} data-linha-empresa={l.empresaId}
+                className="grid grid-cols-[minmax(0,1fr)_2.75rem] md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1fr)_2.75rem] gap-x-4 gap-y-1.5 px-4 py-3 text-sm items-start">
+                <div className="min-w-0">
+                  <div className="font-medium text-ink truncate">{l.nome}</div>
+                  <div className="text-xs text-ink-muted tabular-nums">{l.cnpj}{!l.ativa && " · inativa"}</div>
+                </div>
+                <div className="row-start-2 md:row-start-auto">
+                  <StatusPill tom={TOM_FASE[l.fase]} tamanho="sm">{l.rotulo}</StatusPill>
+                  {l.fase === "TESTE" && l.testeAte && <div className="text-xs text-ink-muted mt-0.5">até {dataBR(l.testeAte)}</div>}
+                  {l.diasAtraso > 0 && <div className="text-xs text-ink-muted mt-0.5">{l.diasAtraso} {l.diasAtraso === 1 ? "dia" : "dias"} de atraso</div>}
+                </div>
+                <div className="row-start-3 md:row-start-auto text-ink min-w-0">
+                  <span className="md:hidden text-xs text-ink-muted">Plano: </span>{l.planoNome ?? "—"}
+                  {l.cupom && <span className="ml-1.5 align-middle"><StatusPill tom="acento" tamanho="sm" data-cupom-empresa={l.cupom}>{l.cupom}</StatusPill></span>}
+                  {l.valorCentavos != null && l.fase !== "ISENTA" && (
+                    <div className="text-xs text-ink-muted">
+                      {reais(l.valorCentavos)}{l.valorCheioCentavos != null && l.valorCheioCentavos !== l.valorCentavos ? ` (cheio ${reais(l.valorCheioCentavos)})` : ""}
+                      {l.formaPagamento ? ` · ${ROTULO_FORMA[l.formaPagamento as FormaPagamento] ?? ""}` : ""}
+                    </div>
                   )}
-                </MenuAcoes>
-              </div>
-            </li>
-          ))}
-        </ul>
+                </div>
+                <div className="row-start-4 md:row-start-auto text-ink tabular-nums">
+                  <span className="md:hidden text-xs text-ink-muted">Próxima fatura: </span>{l.proximoVencimento ? dataBR(l.proximoVencimento) : "—"}
+                </div>
+                <div className="col-start-2 row-start-1 md:col-start-auto md:row-start-auto flex justify-end">
+                  <MenuAcoes rotulo={`Ações de ${l.nome}`}>
+                    {(fechar) => (
+                      <>
+                        {l.fase === "TESTE" || (l.fase === "LEITURA" && !l.assinou && l.testeAte) ? (
+                          <ItemMenu id="prorrogar" icone={CalendarPlus} desabilitado={l.assinou} motivo={l.assinou ? "Já escolheu a forma de pagamento." : null}
+                            onClick={() => { fechar(); abrir("prorrogar", l); }}>Prorrogar teste</ItemMenu>
+                        ) : null}
+                        {l.fase !== "ISENTA" && l.planoNome && contrataveis.length > 1 && (
+                          <ItemMenu id="trocar-plano" icone={ArrowLeftRight} onClick={() => { fechar(); abrir("trocar-plano", l); }}>Trocar plano</ItemMenu>
+                        )}
+                        {l.fase !== "ISENTA" && !l.cupom && (
+                          <ItemMenu id="aplicar-cupom" icone={Ticket} onClick={() => { fechar(); abrir("aplicar-cupom", l); }}>Aplicar cupom</ItemMenu>
+                        )}
+                        {(l.fase === "SEM_ASSINATURA" || (l.fase === "EM_DIA" && !l.planoNome)) && planoDeTeste && (
+                          <ItemMenu id="dar-teste" icone={Gift} onClick={() => { fechar(); acao(l, "iniciar-teste"); }}>Dar teste grátis</ItemMenu>
+                        )}
+                        {l.fase === "ISENTA"
+                          ? <ItemMenu id="tirar-isencao" icone={RotateCcw} onClick={() => { fechar(); acao(l, "tirar-isencao"); }}>Tirar isenção</ItemMenu>
+                          : <ItemMenu id="isentar" icone={Ban} onClick={() => { fechar(); acao(l, "isentar"); }}>Isentar</ItemMenu>}
+                        <ItemMenu id="historico" icone={History} onClick={() => { fechar(); abrir("historico", l); }}>Histórico</ItemMenu>
+                      </>
+                    )}
+                  </MenuAcoes>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
+
+      <Modal aberto={janela !== null} onFechar={() => setJanela(null)} titulo={tituloJanela}>
+        {janela?.tipo === "historico" && <Historico empresaId={janela.linha.empresaId} />}
+        {janela && janela.tipo !== "historico" && (
+          <div className="space-y-3" data-janela-empresa={janela.tipo}>
+            {janela.tipo === "prorrogar" && (
+              <>
+                <FormField label="Dias a mais" hint={`De 1 a ${MAX_DIAS_TESTE}.`}>
+                  <Input type="number" min={1} max={MAX_DIAS_TESTE} value={dias} onChange={(e) => setDias(e.target.value)} data-prorrogar-dias />
+                </FormField>
+                <p className="text-sm text-ink" data-novo-fim>
+                  {fimAtual ? `Hoje o teste vai até ${dataBR(fimAtual)}. ` : ""}{novoFim ? `Passa a ir até ${dataBR(novoFim)}.` : ""}
+                </p>
+              </>
+            )}
+            {janela.tipo === "trocar-plano" && (
+              <>
+                <FormField label="Novo plano">
+                  <Select value={planoNovo} onChange={(e) => setPlanoNovo(e.target.value)} data-trocar-plano>
+                    {contrataveis.filter((p) => p.id !== janela.linha.planoId).map((p) => <option key={p.id} value={p.id}>{p.nome} · {reais(p.valorCentavos)}</option>)}
+                  </Select>
+                </FormField>
+                <p className="text-sm text-ink" data-efeito-troca>
+                  {janela.linha.assinou
+                    ? `Valor no Asaas: ${reais(planoEscolhido?.valorCentavos ?? null)} por mês, com o cupom quando valer.`
+                    : "Vale para o teste. A cobrança começa quando a empresa assinar."}
+                </p>
+              </>
+            )}
+            {janela.tipo === "aplicar-cupom" && (
+              <>
+                <FormField label="Código do cupom">
+                  <Input value={cupom} onChange={(e) => setCupom(e.target.value.toUpperCase())} maxLength={30} data-aplicar-cupom-codigo />
+                </FormField>
+                <p className="text-sm text-ink-muted">Os dias de teste do cupom contam do 1º dia do teste. Já assinada, o desconto vai para o Asaas na hora.</p>
+              </>
+            )}
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button type="button" className="btn-primary" disabled={enviando || (janela.tipo === "aplicar-cupom" && !cupom.trim())} onClick={confirmarJanela} data-confirmar-janela>
+                {enviando ? "Enviando..." : "Confirmar"}
+              </button>
+              <button type="button" className="btn-secondary" disabled={enviando} onClick={() => setJanela(null)}>Cancelar</button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

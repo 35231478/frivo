@@ -18,7 +18,7 @@ export function AvisoAssinatura({ fase, texto, admin }: { fase: FaseAcesso; text
       <span className="min-w-0 flex-1">{texto}</span>
       {admin ? (
         <Link href="/configuracoes/assinatura" className="shrink-0 font-semibold underline-offset-2 hover:underline" data-aviso-assinatura-link>
-          {grave ? "Pagar agora" : "Escolher plano"}
+          {grave ? "Pagar agora" : fase === "TESTE" ? "Escolher plano" : "Ver plano"}
         </Link>
       ) : grave ? <span className="shrink-0">Fale com o administrador.</span> : null}
     </div>

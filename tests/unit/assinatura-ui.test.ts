@@ -73,7 +73,7 @@ describe("Plano e assinatura", () => {
     expect(p2.querySelectorAll("button")).toHaveLength(0);
 
     resposta = { status: 200, corpo: tela({ rotulo: "Teste grátis", estado: estado({ fase: "TESTE", diasDeTeste: 14 }) as any,
-      assinatura: { situacao: "TESTE", planoId: "p1", planoNome: "Essencial", valorCentavos: null, formaPagamento: null, testeAte: "2027-01-18", assinou: false } }) };
+      assinatura: { situacao: "TESTE", planoId: "p1", planoNome: "Essencial", valorCentavos: null, formaPagamento: null, testeAte: "2027-01-18", assinou: false, cupom: null } }) };
     await clicar(div.querySelector('[data-plano="1"] [data-comecar-teste]'));
     expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Começar o teste grátis do plano Essencial?" }));
     expect(chamadas).toEqual([{ url: "/api/assinatura", metodo: "POST", corpo: { acao: "teste", planoId: "p1" } }]);
@@ -86,7 +86,7 @@ describe("Plano e assinatura", () => {
     expect(div.querySelectorAll('input:not([type="radio"])')).toHaveLength(0);
     await clicar(div.querySelector('[data-forma="BOLETO"]'));
     resposta = { status: 200, corpo: tela({ rotulo: "Teste grátis", estado: estado({ fase: "TESTE" }) as any,
-      assinatura: { situacao: "ATIVA", planoId: "p1", planoNome: "Essencial", valorCentavos: 14990, formaPagamento: "BOLETO", testeAte: "2027-01-18", assinou: true },
+      assinatura: { situacao: "ATIVA", planoId: "p1", planoNome: "Essencial", valorCentavos: 14990, formaPagamento: "BOLETO", testeAte: "2027-01-18", assinou: true, cupom: null },
       cobrancas: [{ id: "c1", valorCentavos: 14990, vencimento: "2027-01-18", situacao: "PENDENTE", forma: "BOLETO", link: "https://sandbox.asaas.com/i/1", pagaEm: null }] }) };
     await clicar(div.querySelector("[data-confirmar-assinatura]"));
     expect(chamadas[1]).toEqual({ url: "/api/assinatura", metodo: "POST", corpo: { acao: "assinar", planoId: "p1", forma: "BOLETO" } });
@@ -106,13 +106,13 @@ describe("Plano e assinatura", () => {
     expect([...p1.querySelectorAll("li")].map((l) => l.textContent)).toEqual(["Até 5 técnicos", "Até 3 usuários de escritório"]);
     const div = await montar(createElement(PlanoEAssinatura, { inicial: tela() }));
     expect([...div.querySelectorAll('[data-plano="2"] [data-inclui] li')].map((l) => l.textContent))
-      .toEqual(["Até 15 técnicos", "Usuários de escritório sem limite", "Frivo IA", "Licitações"]);
+      .toEqual(["Até 15 técnicos", "Usuários de escritório ilimitados", "Frivo IA", "Licitações"]);
     // Sem assinatura, não há uso a mostrar
     expect(div.querySelector("[data-uso-plano]")).toBeNull();
 
     const emTeste = await montar(createElement(PlanoEAssinatura, { inicial: tela({
       rotulo: "Teste grátis", estado: estado({ fase: "TESTE", diasDeTeste: 10 }) as any, iaNoTeste: { usados: 12, limite: 50 },
-      assinatura: { situacao: "TESTE", planoId: "p1", planoNome: "Essencial", valorCentavos: 14990, formaPagamento: null, testeAte: "2027-01-24", assinou: false },
+      assinatura: { situacao: "TESTE", planoId: "p1", planoNome: "Essencial", valorCentavos: 14990, formaPagamento: null, testeAte: "2027-01-24", assinou: false, cupom: null },
     }) }));
     expect(emTeste.querySelector('[data-vaga="tecnicos"]')?.textContent).toBe("Técnicos:2 de 5");
     expect(emTeste.querySelector('[data-vaga="usuarios"]')?.textContent).toBe("Usuários de escritório:3 de 3");
@@ -173,8 +173,11 @@ describe("o painel do dono", () => {
   const painel = {
     modo: "simulado" as const, planos: [P1],
     linhas: [{ empresaId: "e1", nome: "Clima Total", cnpj: "12.345.678/0001-90", ativa: true, fase: "TESTE", rotulo: "Teste grátis", testeAte: "2027-01-18",
-      planoNome: "Essencial", valorCentavos: null, formaPagamento: null, proximoVencimento: null, diasAtraso: 0 }],
-    resumo: { mrrCentavos: 0, pagantes: 0, emTeste: 1, emAtraso: 0, somenteLeitura: 0, isentas: 0 },
+      planoNome: "Essencial", valorCentavos: null, formaPagamento: null, proximoVencimento: null, diasAtraso: 0,
+      planoId: "p1", assinou: false, cupom: null, valorCheioCentavos: null, diasDeTeste: 5 }],
+    resumo: { mrrCentavos: 0, pagantes: 0, emTeste: 1, emAtraso: 0, somenteLeitura: 0, isentas: 0, testesAcabando: 1,
+      receitaPorMes: [{ mes: "2026-08", centavos: 0 }, { mes: "2026-09", centavos: 0 }, { mes: "2026-10", centavos: 0 }, { mes: "2026-11", centavos: 39700 }, { mes: "2026-12", centavos: 69700 }, { mes: "2027-01", centavos: 0 }] },
+    cupons: [],
   };
   const digitar = async (el: Element | null, valor: string) => {
     const input = el as HTMLInputElement;
@@ -192,14 +195,14 @@ describe("o painel do dono", () => {
     await digitar(c2.querySelector("[data-plano-limite-tecnicos]"), "15");
     await clicar(c2.querySelector("[data-plano-ia]"));
     await clicar(c2.querySelector("[data-plano-licitacoes]"));
-    resposta = { status: 400, corpo: { erro: "Confira os campos.", erros: { nome: "Nome com 2 a 60 letras.", diasTeste: "De 0 a 90 dias." } } };
+    resposta = { status: 400, corpo: { erro: "Confira os campos.", erros: { nome: "Nome com 2 a 60 letras.", diasTeste: "De 0 a 120 dias." } } };
     await clicar(c2.querySelector("[data-salvar-plano]"));
     expect(chamadas[0]).toEqual({ url: "/api/admin/assinaturas/planos/2", metodo: "PUT", corpo: {
       nome: "C", valor: "", diasTeste: 200, ativo: true, descricao: "", frivoIa: true, licitacoes: true,
       limiteTecnicos: "15", limiteUsuariosEscritorio: "", limiteIaTeste: "",
     } });
     expect(c2.textContent).toContain("Nome com 2 a 60 letras.");
-    expect(c2.textContent).toContain("De 0 a 90 dias.");
+    expect(c2.textContent).toContain("De 0 a 120 dias.");
 
     await digitar(c2.querySelector("[data-plano-nome]"), "Completo");
     await digitar(c2.querySelector("[data-plano-valor]"), "299,00");

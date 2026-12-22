@@ -22,8 +22,11 @@ Os valores do PR são os da base aprovada pelo Edione. O SQL os grava uma única
 | Plano     | Valor        | Teste grátis | Técnicos | Usuários de escritório | Frivo IA | Licitações |
 |-----------|--------------|--------------|----------|------------------------|----------|------------|
 | Essencial | R$ 397/mês   | não          | até 5    | até 3                  | não      | não        |
-| Completo  | R$ 697/mês   | 30 dias      | até 15   | a preencher            | sim      | sim        |
+| Completo  | R$ 697/mês   | 30 dias      | até 15   | ilimitados             | sim      | sim        |
 
+- Usuários de escritório ilimitados no Completo: decisão do Edione. O cartão do plano mostra "Usuários de escritório
+  ilimitados".
+- Os dias de teste vão de 0 a 120 no painel.
 - O limite de uso da Frivo IA durante o teste fica vazio (sem limite) até ser preenchido no painel.
 - Mudar o preço de um plano não altera quem já assinou: a assinatura guarda o valor contratado, e trocar a forma de
   pagamento não reajusta.
@@ -57,10 +60,70 @@ Os valores do PR são os da base aprovada pelo Edione. O SQL os grava uma única
   - O aviso antigo não desfaz pagamento.
   - Com a chave, a cobrança é relida no Asaas antes de aplicar.
 
+## Cupons (Admin › Assinaturas › Cupons)
+
+O dono cria, edita, pausa e exclui cupons. Excluir só vale para cupom sem uso; o usado se pausa. Cada cupom tem:
+
+- código (sem diferença entre maiúsculas e minúsculas), validade, limite de usos, plano (ou todos) e "uma vez por
+  CNPJ, só para quem nunca assinou";
+- dias de teste **no total** (o FUNDADOR dá 60 dias contados do 1º dia do teste, não 30 + 60);
+- um desconto, ou nenhum: % de desconto, valor fixo por mês, ou preço garantido por N meses.
+
+"Quem usou" lista empresa, CNPJ, data e se foi a empresa ou o dono que aplicou. O uso guarda as condições do dia:
+editar o cupom depois não muda quem já usou.
+
+**Modelo FUNDADOR** (só no seed local, `prisma/seed.ts`; o SQL não grava cupom): 60 dias de teste no total, preço
+garantido por 12 meses, 10 empresas, uma vez por CNPJ.
+
+### Regras
+
+- **A regra mora no Frivo.** O Asaas recebe o valor já com desconto. O campo `discount` da assinatura do Asaas nunca é
+  usado: pela documentação do Asaas, ele impede o Pix Automático.
+- **Fim do desconto (% e valor fixo):** 7 dias antes da primeira fatura cheia, o cron manda um e-mail aos
+  administradores e mostra a faixa no sistema. No mesmo dia, a assinatura no Asaas passa para o valor cheio sem mexer
+  nas faturas em aberto (`updatePendingPayments: false`); as faturas já geradas que vencem depois do fim são
+  atualizadas uma a uma. Se o Asaas falhar, o cron tenta de novo no dia seguinte.
+- **Preço garantido:** trava o preço do plano no dia em que o cupom é usado. Se o preço do plano subir antes de
+  assinar, a empresa assina pelo preço travado. Vale só para o plano em que foi travado. Ao fim dos N meses nada
+  muda sozinho, porque a regra geral do Frivo já mantém o preço de quem assinou; para reajustar, o dono troca o plano
+  pelo painel.
+- **Dias grátis = data da 1ª cobrança.** Depois que a empresa escolhe a forma de pagamento, a 1ª fatura já tem data no
+  Asaas: os dias do cupom e o "Prorrogar teste" deixam de valer.
+- **Limite de usos à prova de dois cadastros ao mesmo tempo:** o uso conta num único `UPDATE ... WHERE usos < limite`
+  dentro da transação, e um índice único impede o mesmo cupom duas vezes no mesmo CNPJ.
+- **Um cupom por empresa.** O mesmo CNPJ não repete o teste grátis, nem em outra empresa do Frivo.
+- **Fatura mínima de R$ 5,00** (mínimo do Asaas): o cupom que deixaria a fatura abaixo disso é recusado.
+- **Cupom que não vale explica o motivo:** não encontrado, pausado, vencido em dd/mm/aaaa, esgotado (com o limite),
+  outro plano, já usado neste CNPJ, só para a 1ª contratação.
+
+### Cliente (Configurações › Plano e assinatura)
+
+- "Tenho um cupom" no teste e na assinatura. Antes de confirmar, cada cartão de plano mostra o preço cheio, o desconto,
+  o valor por mês e até quando vale (ou o motivo de não valer naquele plano).
+- Link com o cupom preenchido: `https://<domínio do Frivo>/configuracoes/assinatura?cupom=FUNDADOR`. O menu do cupom
+  no painel copia o link. Ainda não há página pública de cadastro de empresa, por isso o link abre na tela do plano,
+  depois do login.
+- Já no teste ou assinada, "Aplicar cupom" confirma e grava. Assinada, o valor no Asaas muda na hora.
+
+## Empresas (Admin › Assinaturas › Empresas)
+
+Cada ação pede confirmação e entra no histórico da empresa, com data e quem fez:
+
+- **Prorrogar teste:** de 1 a 120 dias, a partir do fim atual (ou de hoje, se já acabou). A janela mostra o novo fim
+  antes de confirmar. Só no teste e antes de a empresa escolher a forma de pagamento.
+- **Trocar plano:** assinada, o valor muda no Asaas (com o cupom, enquanto valer).
+- **Aplicar cupom:** o mesmo cupom do cliente, com as mesmas regras.
+- **Dar teste grátis, Isentar e Tirar isenção.**
+
+O resumo do topo mostra a receita por mês (assinantes em dia), assinantes, empresas em teste, testes que acabam em 7
+dias, atrasados e o recebido em cada um dos últimos 6 meses.
+
 ## O que o Edione precisa fazer
 
-1. Aplicar `prisma/sql/2027-07-01_assinatura_frivo_asaas.sql` no banco de produção **antes** do deploy. Ele é aditivo:
-   cria 4 tabelas novas e grava os 2 planos iniciais.
+1. Aplicar `prisma/sql/2027-07-01_assinatura_frivo_asaas.sql` no banco de produção **antes** do deploy. Ele é aditivo
+   e pode rodar mais de uma vez: cria 7 tabelas novas (planos, assinaturas, faturas, avisos do Asaas, cupons, usos dos
+   cupons e histórico) e grava os 2 planos iniciais. Quem rodou uma versão anterior recebe só as colunas novas
+   (`ADD COLUMN IF NOT EXISTS`). Nenhum cupom entra pelo SQL.
 2. Na Vercel, cadastrar:
    - `ASAAS_API_KEY` e `ASAAS_WEBHOOK_TOKEN`; e `ASAAS_AMBIENTE=producao` quando sair do sandbox;
    - para os e-mails do fim do teste saírem com o remetente do Frivo, `FRIVO_EMAIL_API_KEY` (Resend) e
@@ -70,8 +133,9 @@ Os valores do PR são os da base aprovada pelo Edione. O SQL os grava uma única
    cobrança (PAYMENT_*).
 4. Em Admin › Assinaturas:
    - isentar a Termofrio;
-   - confirmar os dias de teste (15 a 30);
-   - preencher o limite de usuários de escritório do Completo e o limite de uso da IA no teste.
+   - confirmar os dias de teste;
+   - preencher o limite de uso da IA no teste;
+   - criar o FUNDADOR (ou outros cupons) em Cupons, se for usar em produção.
 5. Decidir quando as empresas que já usam o Frivo recebem um teste. Até lá, elas seguem sem assinatura e sem nenhuma
    trava.
 6. Conferir no sandbox o cabeçalho do token do webhook (`asaas-access-token`) e as URLs da API. Elas vieram dos SDKs
@@ -81,3 +145,14 @@ Os valores do PR são os da base aprovada pelo Edione. O SQL os grava uma única
 
 Em `prints/`, nas larguras de 390 e 1440. Os de "antes" foram tirados do master e os de "depois", do QA local com o
 Asaas simulado.
+
+Cupons, empresas e resumo (`depois-cupom*`, `depois-cupons-*`, `depois-empresa-*`). O "antes" deles são os prints
+`depois-painel-*` e `depois-assinatura-sem-*`, da versão anterior deste PR:
+
+- `cupons-resumo`, `cupons-painel`: o resumo (receita, em teste, teste acaba em 7 dias, atrasados, recebido por mês),
+  os cupons e as empresas;
+- `cupom-novo`, `cupons-lista`, `cupom-menu`, `cupom-quem-usou`: criar, a lista com usos e situação, o menu e quem
+  usou;
+- `cupom-vencido`, `cupom-link-previa`, `cupom-confirmar-teste`, `cupom-teste`: o cliente com o motivo da recusa, o
+  link com o cupom preenchido e a prévia no cartão de cada plano, a confirmação e o teste com o cupom;
+- `empresa-menu`, `empresa-prorrogar`, `empresa-trocar-plano`, `empresa-historico`: as ações do dono e o histórico.
