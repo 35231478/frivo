@@ -3,6 +3,7 @@
 import { ArrowDownCircle, ArrowUpCircle, Calculator, ChevronDown, ClipboardList, Plus } from "lucide-react";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { HREF_NOVO, type ItemNovo } from "@/lib/dashboard/visao-geral";
+import { textoAtalho } from "@/lib/atalhos/novo";
 
 const ITENS: Record<ItemNovo, { rotulo: string; href: string; icone: typeof Plus }> = {
   os: { rotulo: "Ordem de serviço", href: HREF_NOVO.os, icone: ClipboardList },
@@ -11,7 +12,7 @@ const ITENS: Record<ItemNovo, { rotulo: string; href: string; icone: typeof Plus
   pagar: { rotulo: "Conta a pagar", href: HREF_NOVO.pagar, icone: ArrowUpCircle },
 };
 
-/** O botão primário "Novo" com o menu (como o "+ Novo registro" do Conta Azul) */
+/** O botão primário "Novo" com o menu (como o "+ Novo registro" do Conta Azul); cada item mostra o atalho de teclado */
 export function NovoRegistro({ itens }: { itens: ItemNovo[] }) {
   if (!itens.length) return null;
   return (
@@ -19,7 +20,10 @@ export function NovoRegistro({ itens }: { itens: ItemNovo[] }) {
       classeGatilho="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-acento text-white text-sm font-medium hover:bg-acento-hover"
       gatilho={<><Plus className="w-4 h-4" aria-hidden /> Novo <ChevronDown className="w-4 h-4" aria-hidden /></>}>
       {(fechar) => itens.map((id) => (
-        <ItemMenu key={id} id={`novo-${id}`} icone={ITENS[id].icone} href={ITENS[id].href} onClick={fechar}>{ITENS[id].rotulo}</ItemMenu>
+        <ItemMenu key={id} id={`novo-${id}`} icone={ITENS[id].icone} href={ITENS[id].href} onClick={fechar} dados={{ "data-atalho": textoAtalho(id) }}>
+          <span className="flex-1">{ITENS[id].rotulo}</span>
+          <kbd className="hidden md:inline-block ml-4 text-[10px] font-medium text-ink-subtle border border-surface-border rounded px-1.5 py-0.5" aria-label={`Atalho: ${textoAtalho(id)}`}>{textoAtalho(id)}</kbd>
+        </ItemMenu>
       ))}
     </MenuAcoes>
   );
