@@ -107,10 +107,13 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
     <div className="bg-white border border-surface-border rounded-xl overflow-hidden" data-ocorrencias>
       <div className="px-4 py-3 border-b border-surface-border flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0">
-          <h2 className="font-semibold text-ink">Ocorrências</h2>
-          <p className="text-xs text-ink-muted" data-resumo-ocorrencias>
-            {lista ? `${resumoDasOcorrencias(contagem)}.` : "Não conformidades achadas na manutenção."} Entram no documento do plano.
-          </p>
+          <h2 className="flex items-center gap-1 font-semibold text-ink">
+            Ocorrências
+            <Dica rotulo="Ocorrências" texto="Não conformidades achadas na manutenção. Entram no documento do plano." />
+          </h2>
+          {lista && !resumoDasOcorrencias(contagem).startsWith("Nenhuma") && (
+            <p className="text-xs text-ink-muted" data-resumo-ocorrencias>{`${resumoDasOcorrencias(contagem)}.`}</p>
+          )}
         </div>
         {!somenteLeitura && (
           <div className="flex items-center gap-2 flex-wrap">

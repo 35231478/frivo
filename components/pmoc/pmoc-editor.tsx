@@ -506,7 +506,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               <FormField label="Data de início" required name="dataInicio" valor={form.dataInicio}>
                 <InputData aria-label="Data de início" value={form.dataInicio} onChange={(iso) => set("dataInicio", iso)} disabled={somenteLeitura} />
               </FormField>
-              <FormField label="Data de expiração" required name="dataExpiracao" valor={form.dataExpiracao} hint="Vigente até este dia; depois vira Expirado automaticamente">
+              <FormField label="Data de expiração" required name="dataExpiracao" valor={form.dataExpiracao} dica="Vigente até este dia; depois vira Expirado sozinho.">
                 <InputData aria-label="Data de expiração" value={form.dataExpiracao} onChange={(iso) => set("dataExpiracao", iso)} disabled={somenteLeitura} />
               </FormField>
             </FormGrid>
@@ -514,7 +514,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 
           <FormSection title="Responsável técnico e ART">
             {!somenteLeitura && (
-              <FormField label="Responsável técnico cadastrado" name="responsavelTecnicoId" valor={form.responsavelTecnicoId} hint="Opcional: copia nome e registro da lista de responsáveis técnicos"
+              <FormField label="Responsável técnico cadastrado" name="responsavelTecnicoId" valor={form.responsavelTecnicoId}
                 dica="Plano novo já vem com o responsável técnico principal da empresa (Configurações › Dados da empresa). Escolher aqui preenche o nome e o registro abaixo, que continuam editáveis só neste plano: trocar o principal ou editar o cadastro depois não muda o plano já gravado.">
                 <SelectCadastroRapido
                   value={form.responsavelTecnicoId} placeholder={RT_MANUAL}
@@ -563,7 +563,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                   </div>
                 </FormField>
               ) : (
-              <FormField label="Arquivo da ART" name="artArquivo" hint="O anexo antigo do plano. A ART nova vai no cadastro de ARTs.">
+              <FormField label="Arquivo da ART" name="artArquivo" dica="O anexo antigo do plano. A ART nova vai no cadastro de ARTs.">
                 {temArt ? (
                   <div className="flex items-center gap-2 border border-surface-border rounded-lg px-3 py-2 text-sm" data-art-arquivo>
                     <FileText className="w-4 h-4 text-primary-600 shrink-0" />
@@ -585,15 +585,14 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           <FormSection title="Execução das OS e contrato">
             <FormGrid>
               <FormField label="Quem executa as OS do cronograma" name="executorPadrao" valor={form.executor}
-                hint="Opcional. Vazio: as OS nascem sem técnico, como antes. Cada item do cronograma pode trocar."
-                dica="As OS geradas pelo cronograma já nascem com este técnico ou com a equipe (os membros com competência no tipo de OS; o líder responde). As OS futuras que estão sem ninguém também recebem; quem já foi escolhido à mão na OS não muda.">
+                dica="As OS geradas pelo cronograma já nascem com este técnico ou com a equipe (os membros com competência no tipo de OS; o líder responde). As OS futuras que estão sem ninguém também recebem; quem já foi escolhido à mão na OS não muda. Vazio, as OS nascem sem técnico; cada item do cronograma pode trocar.">
                 <CampoExecutor rotulo="Quem executa as OS do cronograma" valor={form.executor} onChange={(v) => set("executor", v)}
                   opcoes={opcoesExecutor} vazio="Ninguém (atribuir na OS)" disabled={somenteLeitura} atual={executorAtual} />
               </FormField>
               {/* Loja de Módulos: com Contratos desligado o campo some (o vínculo que o plano já tem fica guardado) */}
               {temContratos && (
                 <FormField label="Contrato do cliente" name="contratoId" valor={form.contratoId}
-                  hint={(form.contratoId && heranca) || (form.clienteId ? "Opcional. A ficha do contrato mostra este plano. O RT e a ART vêm dele." : "Selecione um cliente primeiro.")}>
+                  hint={(form.contratoId && heranca) || (form.clienteId ? "A ficha do contrato mostra este plano. O RT e a ART vêm dele." : "Selecione um cliente primeiro.")}>
                   <Select aria-label="Contrato do cliente" value={form.contratoId} disabled={somenteLeitura || !form.clienteId}
                     onChange={(e) => { const v = e.target.value; set("contratoId", v); void herdarDoContrato(v); }}>
                     <option value="">Sem contrato</option>
@@ -790,11 +789,11 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
           <div className="px-4 py-3 border-b border-surface-border flex items-center justify-between gap-2 flex-wrap">
             <div>
               <h2 className="font-semibold text-ink">Adicionar equipamentos</h2>
-              <p className="text-xs text-ink-muted">Sugestão: os equipamentos de <strong>{pmoc.unidade.nome}</strong> (do cadastro real).</p>
+              <p className="text-xs text-ink-muted">Sugestão: os equipamentos de <strong>{pmoc.unidade.nome}</strong>.</p>
             </div>
             <label className="inline-flex items-center gap-2 text-xs text-ink-muted select-none">
               <input type="checkbox" checked={outrasUnidades} onChange={(e) => setOutrasUnidades(e.target.checked)} className="accent-primary-600" />
-              Mostrar outras unidades do cliente
+              Mostrar outros locais do cliente
             </label>
           </div>
           {disponiveis === null ? (

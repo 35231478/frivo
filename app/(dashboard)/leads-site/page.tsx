@@ -217,7 +217,7 @@ export default async function LeadsSitePage({
                 { id: "whatsapp", titulo: "WhatsApp", largura: 140 },
                 { id: "equipamento", titulo: "Equipamento", minimo: 160, classe: "truncate" },
                 { id: "valor", titulo: "Valor estimado", alinhar: "direita", largura: 132 },
-                { id: "status", titulo: "Status", largura: 200 },
+                { id: "status", titulo: "Situação", largura: 200 },
                 { id: "acoes", titulo: "Ações", fixa: true, largura: 148, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
               ]}
               linhas={linhas.map((l) => ({
