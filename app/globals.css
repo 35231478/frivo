@@ -563,3 +563,8 @@ html:has(.app-tecnico-rolagem) body {
   [data-form-secao] > [data-form-campo]:has(textarea) { max-width: 75%; }
   [data-form-secao] > [data-form-campo][data-campo-curto] { max-width: calc(18.75% - 0.75rem); min-width: 11rem; }
 }
+
+/* O Safari do iOS 17 e anteriores só aplica o desfoque com o prefixo, que o autoprefixer não gera para o
+   browserslist padrão: sem ele, o cabeçalho fixo dos formulários (bg-surface-page/90 backdrop-blur, Novo contrato)
+   deixa os campos de baixo aparecerem por trás do Salvar. Os navegadores que já aplicam backdrop-filter ignoram. */
+.backdrop-blur { -webkit-backdrop-filter: blur(8px); }

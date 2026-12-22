@@ -215,7 +215,9 @@ export function TelaCheia({ titulo, dica, lista, aoLadoDoTitulo, acoes, children
       <div ref={raizRef} role="dialog" aria-modal="true" aria-labelledby={idTitulo} tabIndex={-1}
         className={cn("fixed inset-0 flex flex-col bg-surface-page outline-none print:static print:block", CAMADA.painelPagina)}
         data-tela-cheia {...dados}>
-        <header className="shrink-0 h-16 bg-white border-b border-surface-border print:hidden" data-tela-cheia-barra>
+        {/* No iPhone com o app instalado, a barra e o rodapé somam a área segura (relógio em cima, barra de início
+            embaixo); fora dele ela vale 0 e nada muda */}
+        <header className="shrink-0 h-[calc(4rem+var(--area-segura-topo))] pt-[var(--area-segura-topo)] bg-white border-b border-surface-border print:hidden" data-tela-cheia-barra>
           <div className={cn(FAIXA_TELA_CHEIA, "h-full flex items-center gap-3")} style={faixa}>
             <div className="min-w-0 flex-1 flex items-center gap-x-3 gap-y-1">
               <h1 id={idTitulo} className="font-display text-lg sm:text-[22px] font-semibold text-ink truncate" data-titulo-tela-cheia>
@@ -232,9 +234,9 @@ export function TelaCheia({ titulo, dica, lista, aoLadoDoTitulo, acoes, children
           </div>
         </header>
         <div ref={corpoRef} className="flex-1 overflow-y-auto overscroll-contain print:overflow-visible" data-tela-cheia-corpo>
-          <div className={cn(FAIXA_TELA_CHEIA, "py-4")} style={faixa}>{children}</div>
+          <div className={cn(FAIXA_TELA_CHEIA, "pt-4", comRodape ? "pb-4" : "pb-[calc(1rem+var(--area-segura-baixo))]")} style={faixa}>{children}</div>
         </div>
-        <footer className={cn("shrink-0 bg-white border-t border-surface-border print:hidden", !comRodape && "hidden")} data-rodape-tela-cheia>
+        <footer className={cn("shrink-0 pb-[var(--area-segura-baixo)] bg-white border-t border-surface-border print:hidden", !comRodape && "hidden")} data-rodape-tela-cheia>
           <div ref={setRodape} className={cn(FAIXA_TELA_CHEIA, "py-3")} style={faixa} />
         </footer>
       </div>
