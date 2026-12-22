@@ -1,5 +1,6 @@
 "use client";
 
+import { acaoDoRodape, acharRodape } from "@/lib/ui/janela";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -187,6 +188,13 @@ export function TelaCheia({ titulo, dica, lista, aoLadoDoTitulo, acoes, children
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.key === "Tab") { if (escFechaTelaCheia(raizRef.current)) prenderFoco(e, raizRef.current); return; }
+      // Ctrl+Enter (⌘+Enter): salva de qualquer campo, inclusive de uma caixa de texto (a ação do rodapé)
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.defaultPrevented && escFechaTelaCheia(raizRef.current)) {
+        const lugar = raizRef.current?.querySelector<HTMLElement>("[data-rodape-tela-cheia] > div");
+        const acao = lugar ? acaoDoRodape(acharRodape(lugar, { oProprio: true }) ?? lugar) : null;
+        if (acao) { e.preventDefault(); e.stopPropagation(); acao.click(); }
+        return;
+      }
       if (e.key !== "Escape" || e.defaultPrevented || !escFechaTelaCheia(raizRef.current)) return;
       e.preventDefault();
       voltar();
