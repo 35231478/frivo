@@ -18,7 +18,8 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
 
 - **A página:** `app/(dashboard)/financeiro/relatorios/page.tsx`, com a tela em
   `components/financeiro/relatorios-view.tsx` e o catálogo em `lib/financeiro/relatorios.ts`.
-- **Abas:** Favoritos e Padrão, nesta ordem, e a página abre em Padrão, como no CA.
+- **Abas:** Favoritos, Padrão e Personalizados, nesta ordem, e a página abre em Padrão, como no CA (a Antigos do CA
+  não existe aqui: o Frivo não tem relatórios antigos).
 - **Grupos:** os do CA, na ordem dele, só com o que o Frivo tem: DRE, Fluxo de caixa, Visão de caixa, Análise
   financeira, Vendas e Estoque. Depois, o Serviços, com os do operacional, que o CA não tem. Abrem fechados; o número
   ao lado do nome é quantos relatórios há no grupo.
@@ -26,6 +27,14 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
   módulo dele ligado na empresa. Grupo sem relatório some. Quem não vê nenhum vai para "sem permissão".
 - **A estrela:** guarda o favorito para a pessoa (no navegador e no servidor, pela rota das preferências, chave
   `filtros:relatorios`). Nenhuma tabela nova, nenhum SQL.
+- **Personalizados:** "Salvar filtros", ao lado do título do relatório aberto, guarda o relatório com os filtros de
+  agora (o endereço da tela, sem a página da lista) com um nome. A aba Personalizados lista os da pessoa, com o
+  relatório de origem e o período; abrir leva ao relatório com os filtros; Editar troca o nome; Excluir tira da lista
+  (o relatório de origem continua no catálogo). Salvar com um nome que já existe troca os filtros dele. Fica nas
+  preferências da pessoa (chave `relatorios:personalizados`, só endereços do Frivo, no máximo 50), sem tabela nova e
+  sem SQL. A permissão é a do relatório: a aba só mostra os de relatório que a pessoa vê, e a tela confere de novo.
+  O CA abre um construtor ("Novo relatório personalizado") para montar colunas; aqui o personalizado é o relatório
+  pronto com os filtros, sem escolher colunas.
 - **Menu lateral:** "Relatórios" depois de Histórico, para quem entra no financeiro.
 - **Relatórios ▾ › Relatórios financeiros:** no Extrato, na Competência, no Contas a receber e no Contas a pagar
   (também no menu "Mais opções" do celular, nas duas listas).
@@ -133,6 +142,11 @@ Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro
 | Cumprimento de prazos | Abre o cumprimento do mês de hoje; a seta volta para a página Relatórios, e os filtros e o "Limpar filtros" guardam isso (aberto pelas OS, a seta volta para as OS, como antes) | ✅ |
 | Estrela ☆ | Marca o favorito; aparece na aba Favoritos e continua marcado depois de recarregar a página | ✅ |
 | Estrela ★ (em Padrão ou em Favoritos) | Tira dos favoritos | ✅ |
+| Salvar filtros (no relatório) | Pede o nome (vem o do relatório) e guarda; o aviso diz "Salvo em Relatórios › Personalizados" | ✅ |
+| Aba Personalizados | Lista os salvos, com o relatório e o período; sem nenhum, explica como criar | ✅ |
+| Nome do personalizado | Abre o relatório com os filtros salvos | ✅ |
+| Editar (lápis) | Troca o nome | ✅ |
+| Excluir (lixeira) | Pergunta e tira da lista | ✅ |
 | Extrato › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
 | Competência › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
 | Contas a receber › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |

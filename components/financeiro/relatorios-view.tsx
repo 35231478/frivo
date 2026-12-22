@@ -1,5 +1,7 @@
 "use client";
 
+import { AbaPersonalizados, usePersonalizados } from "@/components/financeiro/relatorios-personalizados";
+import { personalizadosVisiveis } from "@/lib/financeiro/relatorios-personalizados";
 import { useState } from "react";
 import Link from "next/link";
 import { CalendarClock, ChevronDown, Download, ExternalLink, Star } from "lucide-react";
@@ -67,13 +69,16 @@ function Grupo({ g, favoritos, alternar }: { g: GrupoRelatorios; favoritos: stri
 }
 
 /**
- * Relatórios (docs/financeiro/relatorios.md): as abas Favoritos e Padrão do Conta Azul. Padrão tem os grupos que
- * abrem e fecham; a estrela guarda o relatório na aba Favoritos (para a pessoa, no navegador e no servidor).
+ * Relatórios (docs/financeiro/relatorios.md): as abas Favoritos, Padrão e Personalizados do Conta Azul. Padrão tem os
+ * grupos que abrem e fecham; a estrela guarda o relatório na aba Favoritos (para a pessoa, no navegador e no servidor);
+ * "Salvar filtros", dentro do relatório, guarda o relatório com os filtros na aba Personalizados.
  */
 export function RelatoriosView({ grupos, agendador = false }: { grupos: GrupoRelatorios[]; agendador?: boolean }) {
   const { favoritos, alternar } = useFiltrosFavoritos(TELA_FAVORITOS);
+  const { itens: personalizados, gravar } = usePersonalizados();
   const [aba, setAba] = useState("padrao");
   const lista = relatoriosFavoritos(grupos, favoritos);
+  const nPersonalizados = personalizadosVisiveis(grupos, personalizados).length;
   return (
     <div className="max-w-5xl mx-auto space-y-4" data-pagina-relatorios>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -86,8 +91,11 @@ export function RelatoriosView({ grupos, agendador = false }: { grupos: GrupoRel
         )}
       </div>
       <div className="bg-white rounded-card border border-surface-border px-2 sm:px-4 pb-4">
-        <Tabs tabs={[{ id: "favoritos", label: "Favoritos", badge: lista.length }, { id: "padrao", label: "Padrão" }]} active={aba} onChange={setAba}>
-          {(ativa) => ativa === "favoritos" ? (
+        <Tabs tabs={[{ id: "favoritos", label: "Favoritos", badge: lista.length }, { id: "padrao", label: "Padrão" }, { id: "personalizados", label: "Personalizados", badge: nPersonalizados }]}
+          active={aba} onChange={setAba}>
+          {(ativa) => ativa === "personalizados" ? (
+            <AbaPersonalizados grupos={grupos} itens={personalizados} gravar={gravar} />
+          ) : ativa === "favoritos" ? (
             lista.length === 0 ? (
               <p className="px-2 py-10 text-center text-sm text-ink-muted" data-favoritos-vazio>
                 Nenhum favorito ainda. Em Padrão, marque a estrela <Star className="inline w-4 h-4 -mt-0.5" aria-hidden /> de um relatório para ele aparecer aqui.
