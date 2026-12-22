@@ -13,7 +13,7 @@ describe("cliente por cima da lista (como no Field)", () => {
     expect(ehIdDeCliente("novo")).toBe(false);
     expect(ehIdDeCliente("ckx123")).toBe(true);
     expect(ehIdDeCliente("")).toBe(false);
-    expect(fonte(`${D}/@camada/(.)[id]/page.tsx`)).toMatch(/PaginaFixaNoLugarDaLista><NovoClientePage \/>/);
+    expect(fonte(`${D}/@camada/(.)[id]/page.tsx`)).toMatch(/PaginaFixaNoLugarDaLista><NovoClientePage searchParams=\{props\.searchParams\} \/>/);
   });
 
   it("as rotas da camada: interceptada (ficha e edição), lista por baixo no link direto, vazia no resto", () => {

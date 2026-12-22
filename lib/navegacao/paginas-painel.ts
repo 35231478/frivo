@@ -9,7 +9,7 @@
  */
 export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/admin/empresas", "/admissoes", "/anotacoes", "/arts", "/atendimento", "/atividades", "/calendario",
-  "/clientes", "/clientes/[id]", "/clientes/[id]/editar", "/clientes/novo",
+  "/clientes", "/clientes/[id]", "/clientes/[id]/editar", "/clientes/fornecedor/[id]", "/clientes/novo",
   "/colaboradores", "/colaboradores/[id]/editar", "/colaboradores/novo",
   "/compras/pedidos", "/compras/pedidos/[id]", "/compras/pedidos/novo",
   "/configuracoes", "/configuracoes/admissao", "/configuracoes/cargos", "/configuracoes/categorias-produto",

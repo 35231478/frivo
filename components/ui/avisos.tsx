@@ -25,7 +25,9 @@ import { cn } from "@/lib/utils";
  */
 
 export type TipoToast = "sucesso" | "erro" | "info";
-interface ItemToast { id: number; mensagem: string; tipo: TipoToast }
+/** Um botão no toast (ex.: "Desfazer"): clicar roda a ação e fecha o toast */
+export interface AcaoToast { rotulo: string; onClick: () => void }
+interface ItemToast { id: number; mensagem: string; tipo: TipoToast; acao?: AcaoToast }
 export interface OpcoesConfirmar {
   mensagem: string;
   titulo?: string;
@@ -46,14 +48,14 @@ let hosts = 0;
 const avisar = () => ouvintes.forEach((f) => f());
 
 /** Mostra um toast no canto da tela (some sozinho; "erro" fica mais tempo). */
-export function toast(mensagem: string, tipo: TipoToast = "sucesso") {
+export function toast(mensagem: string, tipo: TipoToast = "sucesso", acao?: AcaoToast) {
   const id = proximoId++;
-  estado.toasts = [...estado.toasts, { id, mensagem, tipo }];
+  estado.toasts = [...estado.toasts, { id, mensagem, tipo, acao }];
   avisar();
   setTimeout(() => {
     estado.toasts = estado.toasts.filter((t) => t.id !== id);
     avisar();
-  }, tipo === "erro" ? 7000 : 4000);
+  }, tipo === "erro" || acao ? 7000 : 4000);
 }
 
 /** Confirmação no padrão da casa. Resolve true (confirmou) ou false (cancelou/fechou). */
@@ -125,6 +127,12 @@ export function Avisos() {
               className={cn("pointer-events-auto flex items-start gap-2 max-w-sm text-sm font-medium rounded-card px-4 py-3 shadow-card-hover animate-in fade-in slide-in-from-top-2", COR[t.tipo])}>
               <Icone className="w-4 h-4 shrink-0 mt-0.5" />
               <span className="whitespace-pre-wrap">{t.mensagem}</span>
+              {t.acao && (
+                <button type="button" data-toast-acao className="shrink-0 font-semibold underline underline-offset-2 hover:opacity-80"
+                  onClick={() => { estado.toasts = estado.toasts.filter((x) => x.id !== t.id); avisar(); t.acao!.onClick(); }}>
+                  {t.acao.rotulo}
+                </button>
+              )}
               <button type="button" aria-label="Fechar" className="opacity-70 hover:opacity-100 shrink-0 relative before:absolute before:-inset-[14px] before:content-['']"
                 onClick={() => { estado.toasts = estado.toasts.filter((x) => x.id !== t.id); avisar(); }}>
                 <X className="w-4 h-4" />

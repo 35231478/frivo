@@ -1,31 +1,53 @@
 /** Cadastro único com perfis (Frente F, item 5) — regras puras: perfis, selos, filtro, permissão e avisos. */
 import { describe, expect, it } from "vitest";
-import { avisoDoPerfil, filtroPerfil, perfisDoCadastro, podePerfilFornecedor, selosDePerfil, wherePerfil, WHERE_SO_FORNECEDOR, soFornecedorNoFim } from "@/lib/clientes/perfis";
+import { readFileSync } from "node:fs";
+import { abriuLimpa, comNavegacao, filtroDeHoje, lembrado } from "@/lib/listagem/filtros-lembrados";
+import { abaPerfil, abasVisiveis, NAVEGACAO_CLIENTES, abaTemFornecedoresAvulsos, avisoDoPerfil, etiquetasDe, hrefFornecedorAvulso, hrefNovoCadastro, PERFIS, perfisDoCliente, perfisDoFornecedor, podePerfilFornecedor, podeVerFornecedores, whereClientesDaAba } from "@/lib/clientes/perfis";
 import { erroDocumentoCliente } from "@/lib/clientes/documento-server";
 import { secoesDaFicha } from "@/lib/clientes/ficha";
 
-describe("perfis do cadastro", () => {
-  it("Cliente sempre; Fornecedor quando há fornecedor ligado; Transportadora pela caixa", () => {
-    expect(perfisDoCadastro({})).toEqual(["cliente"]);
-    expect(perfisDoCadastro({ fornecedor: { id: "f" }, perfilTransportadora: true })).toEqual(["cliente", "fornecedor", "transportadora"]);
-    expect(selosDePerfil({ fornecedor: { id: "f" } })).toEqual(["Fornecedor"]);
-    expect(selosDePerfil({})).toEqual([]);
+describe("etiquetas do cadastro (tela única, 22/12: só Cliente e Fornecedor)", () => {
+  it("Cliente pela coluna (todo cadastro atual é Cliente); Fornecedor pelo fornecedor ligado com a etiqueta", () => {
+    expect(perfisDoCliente({})).toEqual({ cliente: true, fornecedor: false });
+    expect(perfisDoCliente({ perfilCliente: false, fornecedor: { perfilFornecedor: true } })).toEqual({ cliente: false, fornecedor: true });
+    // desmarcar Fornecedor mantém a ligação: a etiqueta sai, o fornecedor e as contas continuam
+    expect(perfisDoCliente({ fornecedor: { perfilFornecedor: false } })).toEqual({ cliente: true, fornecedor: false });
+    expect(perfisDoFornecedor({})).toEqual({ cliente: false, fornecedor: true });
+    expect(etiquetasDe({ cliente: true, fornecedor: true })).toEqual(["Cliente", "Fornecedor"]);
+    expect(PERFIS.map((p) => p.rotulo)).toEqual(["Cliente", "Fornecedor"]);
   });
 
-  it("filtro Perfil: Clientes (padrão), Só fornecedores, Todos; com busca, ninguém fica fora", () => {
-    expect([filtroPerfil(null), filtroPerfil("x"), filtroPerfil("so-fornecedor"), filtroPerfil("todos")]).toEqual(["clientes", "clientes", "so-fornecedor", "todos"]);
-    expect(wherePerfil(null)).toEqual({ NOT: WHERE_SO_FORNECEDOR });
-    expect(wherePerfil("so-fornecedor")).toEqual(WHERE_SO_FORNECEDOR);
-    expect(wherePerfil("todos")).toEqual({});
-    expect(wherePerfil(null, true)).toEqual({});
-    expect(wherePerfil("so-fornecedor", true)).toEqual(WHERE_SO_FORNECEDOR);
-    // só fornecedor = ligado a um fornecedor e sem nenhum movimento de cliente
-    expect(Object.keys(WHERE_SO_FORNECEDOR)).toEqual(["fornecedor", "ordensServico", "orcamentos", "orcamentosContratados", "contratos", "pmocs", "ocorrencias", "medicoes", "contasReceber", "recorrenciasReceber"]);
+  it("abas: Clientes por padrão; Todos e Fornecedores para quem vê os dois; o ?perfil=fornecedor antigo vale", () => {
+    const ambos = { clientes: true, fornecedores: true };
+    expect([abaPerfil(null, ambos), abaPerfil("x", ambos), abaPerfil("todos", ambos), abaPerfil("fornecedores", ambos), abaPerfil("fornecedor", ambos)])
+      .toEqual(["clientes", "clientes", "todos", "fornecedores", "fornecedores"]);
+    expect(abasVisiveis(ambos)).toEqual(["todos", "clientes", "fornecedores"]);
   });
 
-  it("campos de escolher cliente: quem é só fornecedor vem no fim, sem mudar a ordem do resto", () => {
-    const l = [{ id: "a", soFornecedor: true }, { id: "b" }, { id: "c", soFornecedor: true }, { id: "d" }];
-    expect(soFornecedorNoFim(l).map((x) => x.id)).toEqual(["b", "d", "a", "c"]);
+  it("permissão: quem não vê fornecedores não passa a ver por causa da tela única", () => {
+    const soClientes = { clientes: true, fornecedores: false };
+    expect(abaPerfil("fornecedores", soClientes)).toBe("clientes");
+    expect(abaPerfil("todos", soClientes)).toBe("clientes");
+    expect(abasVisiveis(soClientes)).toEqual(["clientes"]);
+    expect(whereClientesDaAba("todos", soClientes)).toEqual({ perfilCliente: { not: false } });
+    expect(abaTemFornecedoresAvulsos("todos", soClientes)).toBe(false);
+    const soFornecedores = { clientes: false, fornecedores: true };
+    expect(abaPerfil(null, soFornecedores)).toBe("fornecedores");
+    expect(abasVisiveis(soFornecedores)).toEqual(["fornecedores"]);
+    expect(podeVerFornecedores((m, a) => m === "compras" && a === "visualizar")).toBe(true);
+    expect(podeVerFornecedores((m) => m === "clientes")).toBe(false);
+  });
+
+  it("recorte de cada aba", () => {
+    const ambos = { clientes: true, fornecedores: true };
+    const comFornecedor = { fornecedor: { is: { perfilFornecedor: true } } };
+    expect(whereClientesDaAba("clientes", ambos)).toEqual({ perfilCliente: { not: false } });
+    expect(whereClientesDaAba("fornecedores", ambos)).toEqual(comFornecedor);
+    expect(whereClientesDaAba("todos", ambos)).toEqual({ OR: [{ perfilCliente: { not: false } }, comFornecedor] });
+    expect([abaTemFornecedoresAvulsos("clientes", ambos), abaTemFornecedoresAvulsos("todos", ambos), abaTemFornecedoresAvulsos("fornecedores", ambos)]).toEqual([false, true, true]);
+    expect(hrefNovoCadastro("fornecedores")).toBe("/clientes/novo?perfil=fornecedor");
+    expect(hrefNovoCadastro("clientes")).toBe("/clientes/novo");
+    expect(hrefFornecedorAvulso("f1")).toBe("/clientes/fornecedor/f1");
   });
 
   it("perfil Fornecedor: só quem grava fornecedores", () => {
@@ -47,11 +69,30 @@ describe("tipo Estrangeira", () => {
     expect(erroDocumentoCliente("JURIDICA", "11.111.111/1111-11")).toBe("CNPJ inválido: confira os 14 dígitos.");
   });
 
-  it("a ficha mostra o tipo, os perfis, o documento como foi digitado e o país", () => {
-    const id = secoesDaFicha({ tipoPessoa: "ESTRANGEIRA", nome: "Importadora Sur", cpfCnpj: "PY-80012345", pais: "Paraguai", perfilTransportadora: true })[0];
+  it("a ficha mostra o tipo, as etiquetas, o documento como foi digitado e o país", () => {
+    const id = secoesDaFicha({ tipoPessoa: "ESTRANGEIRA", nome: "Importadora Sur", cpfCnpj: "PY-80012345", pais: "Paraguai", fornecedor: { id: "f", perfilFornecedor: true } })[0];
     expect(id.linhas).toEqual(expect.arrayContaining([
-      { rotulo: "Tipo", valor: "Estrangeira" }, { rotulo: "Perfis", valor: "Cliente, Transportadora" },
+      { rotulo: "Tipo", valor: "Estrangeira" }, { rotulo: "Etiquetas", valor: "Cliente, Fornecedor" },
       { rotulo: "Documento", valor: "PY-80012345" }, { rotulo: "País", valor: "Paraguai" },
     ]));
+  });
+});
+
+describe("a aba da lista não é lembrada (o menu Clientes abre sempre em Clientes)", () => {
+  it("perfil é navegação: não é gravado, não impede restaurar o filtro e não volta sozinho", () => {
+    const hoje = "2026-12-22";
+    const guardado = lembrado("perfil=fornecedores&ativo=sim", hoje, NAVEGACAO_CLIENTES);
+    // o que fica no navegador é só o filtro
+    expect(filtroDeHoje(guardado, hoje)).toBe("ativo=sim");
+    // /clientes (menu Clientes): abre limpa e restaura só o filtro, sem a aba Fornecedores
+    expect(abriuLimpa("", NAVEGACAO_CLIENTES)).toBe(true);
+    expect(comNavegacao(filtroDeHoje(guardado, hoje)!, "", NAVEGACAO_CLIENTES)).toBe("ativo=sim");
+    // /clientes?perfil=fornecedores (menu Fornecedores): continua na aba pedida
+    expect(abriuLimpa("perfil=fornecedores", NAVEGACAO_CLIENTES)).toBe(true);
+    expect(new URLSearchParams(comNavegacao("ativo=sim", "perfil=fornecedores", NAVEGACAO_CLIENTES)).get("perfil")).toBe("fornecedores");
+  });
+
+  it("a lista passa a navegação para a ListaUrl", () => {
+    expect(readFileSync("app/(dashboard)/clientes/page.tsx", "utf8")).toContain("navegacao={NAVEGACAO_CLIENTES}");
   });
 });

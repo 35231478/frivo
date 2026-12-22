@@ -76,6 +76,9 @@ export const TOLERANCIA_ALTERADO_MS = 2000;
 
 /** Nome de cada vínculo, no motivo do "fica". O que não está aqui vira o nome do campo em palavras. */
 export const NOMES_VINCULO: Record<string, string> = {
+  // Frente F, itens 5 e 7: o fornecedor ligado ao cadastro (etiqueta Fornecedor) e as regras do serviço por cidade
+  fornecedor: "fornecedor ligado",
+  municipios: "regras por cidade do serviço",
   // Conciliação bancária (F11): regra de "Configurar conciliação › Automações" que sugere o cliente ou fornecedor
   conciliacaoAutomacoes: "automações da conciliação bancária",
   // Acessos por local (#607): o local de um Usuário de local do portal (Unidade.contatosPortal, ContatoCliente.locaisPortal)

@@ -101,6 +101,8 @@ describe("QA-20: seletor de cliente acessível", () => {
 
   it("/clientes/novo sem permissão de criar: \"Sem permissão\" (não volta calado para a lista)", () => {
     const fonte = readFileSync(path.join(RAIZ, "app/(dashboard)/clientes/novo/page.tsx"), "utf8");
-    expect(fonte).toMatch(/pode\([^)]*"clientes", "criar"[^)]*\)\) redirect\("\/sem-permissao"\)/);
+    // Tela única (22/12): entra quem cria cliente OU grava fornecedor; sem nenhum dos dois, "Sem permissão"
+    expect(fonte).toContain('const criaCliente = p("clientes", "criar");');
+    expect(fonte).toContain('if (!criaCliente && !criaFornecedor) redirect("/sem-permissao");');
   });
 });

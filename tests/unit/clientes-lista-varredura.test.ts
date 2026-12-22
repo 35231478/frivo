@@ -2,7 +2,6 @@
  * Varredura do operacional, lista de clientes (anotações do Edione, CLI-09 e CLI-10): as regras puras e o que a tela
  * mostra. O comportamento com banco está em clientes-lista-varredura-pg.
  */
-import { WHERE_SO_FORNECEDOR } from "@/lib/clientes/perfis";
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -31,10 +30,10 @@ describe("telefone da lista", () => {
 
 describe("filtro da lista de clientes", () => {
   it("padrão: só os ativos; \"Mostrar inativos\": só os inativos", () => {
-    // e, no Perfil padrão (Clientes), fica fora quem é só fornecedor (lib/clientes/perfis)
-    expect(whereClientes("e1", {}).where).toEqual({ empresaId: "e1", ativo: true, NOT: WHERE_SO_FORNECEDOR });
-    expect(whereClientes("e1", { inativos: "1" }).where).toEqual({ empresaId: "e1", ativo: false, NOT: WHERE_SO_FORNECEDOR });
-    expect(whereClientes("e1", { perfil: "todos" }).where).toEqual({ empresaId: "e1", ativo: true });
+    // e a aba (tela única, lib/clientes/perfis): Clientes por padrão, com a etiqueta Cliente
+    expect(whereClientes("e1", {}).where).toEqual({ empresaId: "e1", ativo: true, AND: [{ perfilCliente: { not: false } }] });
+    expect(whereClientes("e1", { inativos: "1" }).where).toEqual({ empresaId: "e1", ativo: false, AND: [{ perfilCliente: { not: false } }] });
+    expect(whereClientes("e1", { perfil: "todos" }).where.AND).toEqual([{ OR: [{ perfilCliente: { not: false } }, { fornecedor: { is: { perfilFornecedor: true } } }] }]);
   });
   it("\"Só inadimplentes\" vai para o banco (parcela vencida em aberto)", () => {
     const w = whereClientes("e1", { inadimplentes: "1" }).where;
@@ -62,8 +61,10 @@ describe("tela da lista de clientes", () => {
     expect(pagina).toContain("<SeloInadimplente />");
     // Nada de ler todos os clientes para filtrar em memória: só id e nomes, e só para ordenar (pelo nome exibido, VO-04,
     // ou pelas colunas de visita); as linhas inteiras vêm só para a página
-    expect(pagina.match(/await prisma\.cliente\.findMany\(\{ where, select:/g)?.length ?? 0).toBe(1);
-    expect(pagina).toMatch(/if \(total && \(porNome \|\| ehOrdemDeVisita\(ordem\.campo\)\)\) \{\n    const todos = await prisma\.cliente\.findMany\(\{ where, select: \{ id: true, nome: true, nomeFantasia: true \} \}\);/);
+    // Tela única (22/12): com os cadastros só de fornecedor na aba, a junção também só lê id e nomes
+    expect(pagina.match(/prisma\.cliente\.findMany\(\{ where, select:/g)?.length ?? 0).toBe(1);
+    expect(pagina).toContain("prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true }");
+    expect(pagina).toMatch(/if \(total && \(porNome \|\| ehOrdemDeVisita\(ordem\.campo\) \|\| comAvulsos\)\) \{/);
   });
   it("Locais (só os ativos), Telefone, CPF/CNPJ com copiar e OS com link", () => {
     expect(pagina).toContain('{ id: "unidades", titulo: "Locais"');

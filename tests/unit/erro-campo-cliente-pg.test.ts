@@ -58,10 +58,13 @@ describe.skipIf(!URL_PG)("erro no campo — API de clientes (PostgreSQL real)", 
   it("CPF/CNPJ já cadastrado (POST e PUT): 409 com o erro no cpfCnpj", async () => {
     const r = await pedir("POST", { ...base, cpfCnpj: "11444777000161" });
     expect(r.status).toBe(409);
-    expect(r.json).toEqual({ erro: "CPF/CNPJ já cadastrado", campos: { cpfCnpj: "CPF/CNPJ já cadastrado" } });
+    // Tela única (22/12): o erro diz qual cadastro já tem o documento e traz o link para abrir (nunca cria outro)
+    expect(r.json.campos.cpfCnpj).toMatch(/^Já existe o cadastro .+ com este CPF\/CNPJ\.$/);
+    expect(r.json.erro).toBe(r.json.campos.cpfCnpj);
+    expect(r.json.existente).toMatchObject({ tipo: "cliente", href: expect.stringMatching(/^\/clientes\/.+\/editar$/) });
     const p = await pedir("PUT", { ...base, cpfCnpj: "45.723.174/0001-10" }, "c1");
     expect(p.status).toBe(409);
-    expect(p.json.campos).toEqual({ cpfCnpj: "CPF/CNPJ já cadastrado" });
+    expect(p.json.campos.cpfCnpj).toMatch(/^Já existe o cadastro .+ com este CPF\/CNPJ\.$/);
   });
 
   it("o zod recusa: o mesmo { erro, detalhes } de antes + campos (quem lê só o `erro` não quebra)", async () => {

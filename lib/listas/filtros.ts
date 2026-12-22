@@ -28,7 +28,7 @@ import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
 import { FILTRO_SEM_TECNICO, whereOsSemTecnico } from "@/lib/os/sem-tecnico";
-import { wherePerfil } from "@/lib/clientes/perfis";
+import { abaPerfil, whereClientesDaAba } from "@/lib/clientes/perfis";
 
 type SP = Record<string, string | undefined>;
 
@@ -174,7 +174,7 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
  * "Só inadimplentes" (anotação do Edione: o status aparece só como aviso de inadimplente); ?status= dos links antigos
  * continua valendo.
  */
-export function whereClientes(empresaId: string, sp: SP) {
+export function whereClientes(empresaId: string, sp: SP, ve: { clientes: boolean; fornecedores: boolean } = { clientes: true, fornecedores: true }) {
   const statusFiltro = sp.inadimplentes === "1" ? "INADIMPLENTE" as const
     : (["SEM_HISTORICO", "ADIMPLENTE", "INADIMPLENTE"] as const).find((s) => s === sp.status);
   // Por padrão lista só os ativos; "Mostrar inativos" mostra só os inativos (anotação do Edione)
@@ -192,8 +192,8 @@ export function whereClientes(empresaId: string, sp: SP) {
   if (sp.segmento) where.segmento = sp.segmento;
   // Etiqueta do cliente (Geral › Adicionar etiquetas): a grafia é a da empresa (a rota de gravar unifica)
   if (sp.etiqueta?.trim()) where.etiquetas = { has: sp.etiqueta.trim() };
-  // Frente F, item 5: o perfil (padrão Clientes: fica fora quem é só fornecedor; com busca, ninguém fica fora)
-  Object.assign(where, wherePerfil(sp.perfil, !!sp.busca?.trim()));
+  // Tela única (22/12): a aba Todos, Clientes (o padrão) ou Fornecedores, dentro do que a pessoa vê (lib/clientes/perfis)
+  where.AND = [...(where.AND ?? []), whereClientesDaAba(abaPerfil(sp.perfil, ve), ve)];
   return { where };
 }
 

@@ -7,7 +7,7 @@
  *
  * Função pura: a página carrega o cliente (lib/clientes/ficha-server) e a tela só desenha o que sai daqui.
  */
-import { PERFIS, perfisDoCadastro } from "@/lib/clientes/perfis";
+import { etiquetasDe, perfisDoCliente } from "@/lib/clientes/perfis";
 import { ROTULO_MODO_PEDIDO, modoDoCliente } from "@/lib/pedido-cliente/regra";
 import { formatarCpfCnpj, formatarTelefone, LABELS_SEGMENTO } from "@/lib/utils";
 import { enderecoPrincipalEmUmaLinha } from "@/lib/clientes/endereco-principal";
@@ -19,8 +19,8 @@ export interface ClienteDaFicha {
   tipoPessoa?: string | null;
   /** Frente F, item 5: país do cadastro estrangeiro e os perfis */
   pais?: string | null;
-  perfilTransportadora?: boolean | null;
-  fornecedor?: { id: string } | null;
+  perfilCliente?: boolean | null;
+  fornecedor?: { id: string; perfilFornecedor?: boolean | null } | null;
   nome: string;
   nomeFantasia?: string | null;
   cpfCnpj?: string | null;
@@ -76,8 +76,9 @@ export function secoesDaFicha(c: ClienteDaFicha): SecaoFicha[] {
   const secoes: SecaoFicha[] = [
     { id: "identificacao", titulo: "Identificação", linhas: linhas([
       ["Tipo", estrangeira ? "Estrangeira" : pf ? "Pessoa física" : "Pessoa jurídica"],
-      // Frente F, item 5: os perfis do cadastro único (Cliente sempre; Fornecedor e Transportadora quando há)
-      ["Perfis", perfisDoCadastro(c).map((p) => PERFIS.find((x) => x.id === p)!.rotulo).join(", ")],
+      // Tela única (22/12): as etiquetas Cliente e Fornecedor do cadastro
+      // (só quando diz algo além do padrão "Cliente": com Fornecedor, ou sem a etiqueta Cliente)
+      ["Etiquetas", etiquetasDe(perfisDoCliente(c)).join(", ") === "Cliente" ? "" : etiquetasDe(perfisDoCliente(c)).join(", ")],
       [estrangeira ? "Documento" : pf ? "CPF" : "CNPJ", c.cpfCnpj ? (estrangeira ? c.cpfCnpj : formatarCpfCnpj(c.cpfCnpj)) : ""],
       ["País", estrangeira ? c.pais : ""],
       [pf ? "Nome completo" : "Razão social", c.nome],

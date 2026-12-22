@@ -1,6 +1,5 @@
 "use client";
 
-import { soFornecedorNoFim } from "@/lib/clientes/perfis";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 import { Search, ChevronDown, X } from "lucide-react";
@@ -10,8 +9,6 @@ export type ClienteOpcao = {
   nome: string;
   nomeFantasia?: string | null;
   cpfCnpj?: string | null;
-  /** Ligado a um fornecedor e sem movimento de cliente: vem no fim, com a etiqueta Fornecedor (lib/clientes/perfis) */
-  soFornecedor?: boolean;
 };
 
 const CORES = ["bg-acento", "bg-ok", "bg-acento", "bg-atencao", "bg-atrasado", "bg-acento", "bg-ok", "bg-atencao"];
@@ -70,8 +67,7 @@ export function filtrarClientes(clientes: readonly ClienteOpcao[], busca: string
   });
   const inicio = palavras.join(" ");
   const comeca = (c: ClienteOpcao) => semAcento(c.nomeFantasia ?? c.nome).startsWith(inicio) || semAcento(c.nome).startsWith(inicio);
-  // Quem é só fornecedor vem no fim, mesmo quando o nome começa com o que foi digitado
-  const ordenados = soFornecedorNoFim([...achados.filter(comeca), ...achados.filter((c) => !comeca(c))]);
+  const ordenados = [...achados.filter(comeca), ...achados.filter((c) => !comeca(c))];
   return { lista: ordenados.slice(0, CLIENTES_NA_BUSCA), restantes: Math.max(0, ordenados.length - CLIENTES_NA_BUSCA) };
 }
 
@@ -214,10 +210,7 @@ export function ClienteCombobox({ value, onChange, initialLabel, error, excluirI
                     {iniciais(label)}
                   </span>
                   <span className="min-w-0">
-                    <span className="flex items-center gap-1.5 min-w-0">
-                      <span className="block text-sm text-ink truncate">{label}</span>
-                      {c.soFornecedor && <span className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium bg-surface-alt text-ink-muted" data-etiqueta-fornecedor>Fornecedor</span>}
-                    </span>
+                    <span className="block text-sm text-ink truncate">{label}</span>
                     {c.cpfCnpj && <span className="block text-xs text-ink-muted">{formatarDoc(c.cpfCnpj)}</span>}
                   </span>
                 </button>

@@ -1801,6 +1801,9 @@ model Cliente {
   whatsappFaturamento  String?            @map("whatsapp_faturamento")
 
   /// Cadastro único (Frente F, item 5): o perfil Transportadora. O perfil Fornecedor é o fornecedor ligado (`fornecedor`)
+  /// Tela única (22/12): a etiqueta Cliente. Desmarcar só muda esta coluna. SQL: 2027-07-01_cadastro_unico_perfil_cliente
+  perfilCliente        Boolean            @default(true) @map("perfil_cliente")
+  /// Sem uso na tela desde 22/12 (o Edione tirou a Transportadora); fica no banco
   perfilTransportadora Boolean            @default(false) @map("perfil_transportadora")
   /// O país do cadastro estrangeiro (tipoPessoa ESTRANGEIRA)
   pais                 String?
@@ -6465,6 +6468,8 @@ model Fornecedor {
   centroCustoPadraoId String?  @map("centro_custo_padrao_id")
   /// Cadastro único (Frente F, item 5): o cliente do mesmo cadastro (perfil Fornecedor dele). Apagar o cliente desliga
   clienteId           String?  @unique @map("cliente_id")
+  /// Tela única (22/12): a etiqueta Fornecedor. Desmarcar só muda esta coluna (a ligação e as contas ficam)
+  perfilFornecedor    Boolean  @default(true) @map("perfil_fornecedor")
   ativo               Boolean  @default(true)
   criadoEm            DateTime @default(now()) @map("criado_em")
   atualizadoEm        DateTime @updatedAt @map("atualizado_em")

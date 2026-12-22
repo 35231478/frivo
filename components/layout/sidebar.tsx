@@ -221,7 +221,8 @@ const FINANCEIRO: Secao[] = [
         tipo: "grupo", label: "Cadastros", icone: Tags, itens: [
           { href: "/financeiro/categorias", icone: Tags, label: "Categorias", modulo: "financeiro" },
           { href: "/financeiro/centros-custo", icone: Target, label: "Centros de custo", modulo: "financeiro" },
-          { href: "/financeiro/fornecedores", icone: Truck, label: "Fornecedores", modulo: "financeiro" },
+          // Tela única (22/12): a lista Clientes e fornecedores já na aba Fornecedores
+          { href: "/clientes?perfil=fornecedores", icone: Truck, label: "Fornecedores", modulo: "financeiro" },
           { href: "/financeiro/fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", modulo: "financeiro", acao: "fiscal", foraDaLeitura: true },
         ],
       },

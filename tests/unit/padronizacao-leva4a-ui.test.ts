@@ -880,11 +880,13 @@ describe("as telas da leva seguem o padrão (varredura)", () => {
     expect(pagina).toContain('<TabelaProUrl');
     expect(pagina).toContain('tela="clientes"');
     expect(pagina).toContain("data-cartoes");
-    expect(pagina).toContain("Novo cliente");
-    expect(pagina).not.toContain("Novo Cliente");
+    // Tela única (22/12): "Novo cadastro" (cliente e/ou fornecedor)
+    expect(pagina).toContain("Novo cadastro");
+    expect(pagina).not.toContain("Novo Cadastro");
     // o botão de criar continua atrás da permissão (cadastros iguais ao Field: o alto da lista está em TopoListaClientes)
-    expect(pagina).toMatch(/<TopoListaClientes podeCriar=\{podeCriar\} etiquetas=\{etiquetas\} total=\{total\} \/>/);
-    expect(fonte("components/clientes/topo-lista-clientes.tsx")).toMatch(/novo=\{podeCriar \? <BotaoNovo rotulo="Novo cliente" href="\/clientes\/novo"/);
+    // (quem cria cliente ou grava fornecedor: o formulário único decide a etiqueta)
+    expect(pagina).toMatch(/<TopoListaClientes podeCriar=\{podeCriar\} etiquetas=\{etiquetas\} total=\{total\} aba=\{aba\} abas=\{abas\} podeNovoCadastro=\{podeCriar \|\| podeFornecedor\} \/>/);
+    expect(fonte("components/clientes/topo-lista-clientes.tsx")).toMatch(/novo=\{podeNovoCadastro \? <BotaoNovo rotulo="Novo cadastro" href=\{hrefNovoCadastro\(aba\)\}/);
   });
 
   it("QR Codes: toda ação que grava está atrás de QR Codes › gerenciar, e a tela não oferece excluir de vez", () => {
