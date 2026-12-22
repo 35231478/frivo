@@ -257,7 +257,9 @@ describe("a leva não tocou no cálculo, na emissão nem nos vínculos", () => {
     // Varredura 16/12: em lib/nfse/plugnotas.ts só o texto do erro "sem token" mudou (não cita mais a variável de ambiente).
     // SEG-20 (varredura de segurança 18/12): a importação confere a troca do e-mail de quem tem login no app (a regra
     // do SEG-02); a linha recusada vira erro. O cálculo e o que a planilha grava nas outras linhas continuam iguais.
-    const mudouDeProposito = ["lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/folha/planilha.ts", "lib/nfse/emissao-server.ts", "lib/nfse/nota.ts", "lib/nfse/plugnotas.ts", "app/api/folha/importar/route.ts"];
+    // Conferência dos números, segunda rodada (22/12): em lib/folha/calculo.ts só o arredondamento do meio centavo mudou
+    // (1,5 h × 13,35 = 20,03, e não 20,02). A conta é a mesma; o número esperado está em conferencia-pessoal-pg.
+    const mudouDeProposito = ["lib/folha/calculo.ts", "lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/folha/planilha.ts", "lib/nfse/emissao-server.ts", "lib/nfse/nota.ts", "lib/nfse/plugnotas.ts", "app/api/folha/importar/route.ts"];
     expect(mudados.filter((arq) => !mudouDeProposito.includes(arq))).toEqual([]);
   });
 
