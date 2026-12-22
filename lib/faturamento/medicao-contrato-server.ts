@@ -19,7 +19,7 @@ import { materiaisConferidosDoContrato, travarMateriais } from "@/lib/contratos/
 import { linhaDoMaterial, materialTemCaminhoProprio } from "@/lib/contratos/materiais-campo";
 import { agrupaAdicionaisNaFatura } from "@/lib/faturamento/agrupa-adicionais";
 import { rotuloDaOs } from "@/lib/os/aceite";
-import { hojeDiaCivil, partesBR } from "@/lib/fuso";
+import { hojeDiaCivil, inicioDiaBR, partesBR } from "@/lib/fuso";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { faturaDaOs, faturaDoOrcamento, SELECT_ORC, vencimentoAvulso } from "@/lib/faturamento/fatura";
 
@@ -188,8 +188,9 @@ export async function montarFatura(o: EntradaFatura) {
 
   // D3/D4: contrato CONSOLIDADO traz os serviços avulsos das OS do contrato concluídas no período
   // que ainda não entraram em nenhuma medição viva — a mesma trava única da OS (osJaFaturada).
-  const inicioMes = new Date(ano, mes - 1, 1);
-  const fimMes = new Date(ano, mes, 0, 23, 59, 59, 999);
+  // Caçada FA-7: o mês de Brasília, não o do relógio do servidor (UTC)
+  const inicioMes = inicioDiaBR(ano, mes - 1, 1);
+  const fimMes = new Date(inicioDiaBR(ano, mes, 1).getTime() - 1);
   for (const ct of o.contratos) {
     if (ct.faturamentoAdicionais !== "CONSOLIDADO") continue;
     const ossDoMes = await prisma.ordemServico.findMany({

@@ -179,6 +179,8 @@ export function MedicaoForm({
     }
 
     const mapItem = (it: ItemTabela, t: "SERVICO" | "PRODUTO") => ({
+      // O id do item da fatura (na edição): o servidor guarda o vínculo com a OS e o material de campo (caçada FA-1)
+      id: it.id,
       tipo: t,
       servicoId: t === "SERVICO" ? it.catalogoId ?? null : null,
       produtoId: t === "PRODUTO" ? it.catalogoId ?? null : null,

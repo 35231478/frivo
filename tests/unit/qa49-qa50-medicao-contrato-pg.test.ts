@@ -209,6 +209,36 @@ describe.skipIf(!URL_PG)("QA-49 e QA-50: a medição com contrato sempre tem a s
     } });
     const r = await novaMedicao({ clienteId: "c1", contratoId: alheio.id, tipo: "MENSAL_FIXO", mes: 2, ano: 2027 });
     expect(r.status).toBe(400);
-    expect(r.json.erro).toBe("Contrato inválido");
+    expect(r.json.erro).toBe("Contrato inválido: escolha um contrato deste cliente.");
+  });
+
+  it("caçada FA-4: três Mensal fixo do mesmo mês ao mesmo tempo: só uma fatura nasce, as outras = 409", async () => {
+    const ct = await criarContrato("c2");
+    const rs = await Promise.all([1, 2, 3].map(() => novaMedicao({ clienteId: "c2", contratoId: ct.id, tipo: "MENSAL_FIXO", mes: 4, ano: 2027 })));
+    expect(rs.map((r) => r.status).sort()).toEqual([201, 409, 409]);
+    expect(await prisma.medicao.count({ where: { contratoId: ct.id, mes: 4, ano: 2027, status: { not: "CANCELADA" } } })).toBe(1);
+  });
+
+  it("caçada FA-9: GET /api/medicoes com status ou tipo inválido ignora o filtro (antes, 500 do Prisma)", async () => {
+    const { GET } = await import("@/app/api/medicoes/route");
+    for (const qs of ["status=XYZ", "tipo=QUALQUER", "status=PAGO"]) {
+      const res = await GET(new NextRequest(`http://localhost/api/medicoes?${qs}`));
+      expect([qs, res.status]).toEqual([qs, 200]);
+    }
+  });
+
+  it("caçada FA-5: contrato de OUTRO cliente da mesma empresa: recusado, na criação e na edição; o mês do outro fica livre", async () => {
+    const doC4 = await criarContrato("c4");
+    const r = await novaMedicao({ clienteId: "c3", contratoId: doC4.id, tipo: "MENSAL_FIXO", mes: 3, ano: 2027 });
+    expect([r.status, r.json.erro]).toEqual([400, "Contrato inválido: escolha um contrato deste cliente."]);
+    expect(await prisma.medicao.count({ where: { contratoId: doC4.id } })).toBe(0);
+    const avulsa = await novaMedicao({ clienteId: "c3", tipo: "ADICIONAL" });
+    expect(avulsa.status).toBe(201);
+    const editar = await chamar("medicoes/[id]", "PUT", { id: avulsa.json.id }, {
+      clienteId: "c3", contratoId: doC4.id, tipo: "MENSAL_FIXO", mes: 3, ano: 2027,
+      itens: [{ tipo: "SERVICO", descricao: "Troca de capacitor", quantidade: 1, valorUnitario: 380 }],
+    });
+    expect(editar.status).toBe(400);
+    expect((await prisma.medicao.findUnique({ where: { id: avulsa.json.id } })).contratoId).toBeNull();
   });
 });

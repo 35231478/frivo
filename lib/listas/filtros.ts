@@ -744,6 +744,8 @@ export function whereMedicoes(empresaId: string, sp: SP, periodo: { gte?: Date |
       { numero: { contains: busca, mode: "insensitive" } },
       { descricao: { contains: busca, mode: "insensitive" } },
       { cliente: { nome: { contains: busca, mode: "insensitive" } } },
+      // Caçada FA-8: a lista mostra o nome fantasia; buscar por ele acha a fatura
+      { cliente: { nomeFantasia: { contains: busca, mode: "insensitive" } } },
     ];
   }
   return where;
