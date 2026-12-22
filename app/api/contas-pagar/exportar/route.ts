@@ -24,7 +24,7 @@ const MAX_LINHAS = 20000;
  * ganhou nos P1 a P7 entram no fim (P8), como no receber.
  */
 const COLUNAS_CSV_PAGAR = [
-  "Número", "Fornecedor", "CNPJ/CPF", "Descrição", "Categoria", "Centro de custo", "Vencimento", "Valor", "Situação", "Pago", "Em aberto",
+  "Número", "Fornecedor", "CPF/CNPJ", "Descrição", "Categoria", "Centro de custo", "Vencimento", "Valor", "Situação", "Pago", "Em aberto",
   "Previsão de pagamento", "Data do pagamento", "Forma de pagamento", "Conta de pagamento", "Competência", "Código de referência",
   "Parcela", "Rateio", "Origem", "Documento de origem", "Data do lançamento", "Agendado em",
 ] as const;

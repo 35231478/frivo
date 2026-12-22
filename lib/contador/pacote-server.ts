@@ -23,7 +23,7 @@ import { gerarDanfePdf } from "@/lib/compras/danfe-pdf";
 import { dreDaEmpresa } from "@/lib/financeiro/dre-server";
 import { relacaoContasDaEmpresa } from "@/lib/financeiro/relacao-contas-server";
 import { chipsDaUrl, diasDoMes, niveisDaUrl, rotuloMes, type ParamsRelacao } from "@/lib/financeiro/relacao-contas";
-import { desenharRelacaoContas, linhasPlanilha, titulosPlanilha } from "@/lib/financeiro/relacao-contas-exportar";
+import { desenharRelacaoContas, FORMATOS_PLANILHA, linhasPlanilha, titulosPlanilha } from "@/lib/financeiro/relacao-contas-exportar";
 import { desenharTabela, planilhaDaTabela } from "@/lib/relatorios/tabela-exportar";
 import type { LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { gerarXlsx } from "@/lib/folha/planilha";
@@ -163,7 +163,7 @@ export async function montarPacote(empresaId: string, mes: string, agora: Date =
   const relacao = await relacaoContasDaEmpresa(empresaId, params, agora, semFolha);
   const { pdf: relPdf } = await desenharRelacaoContas({ relacao, params, empresa: empresa?.nome ?? nomeEmpresa, logo: empresa?.logo ?? null, geradoEm });
   arquivos.push({ nome: `relatorios/contas-a-receber-e-a-pagar-${mes}.pdf`, bytes: relPdf });
-  const planilha = gerarXlsx([{ nome: "Relação", linhas: [titulosPlanilha(params), ...linhasPlanilha(relacao)], larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16] }]);
+  const planilha = gerarXlsx([{ nome: "Relação", linhas: [titulosPlanilha(params), ...linhasPlanilha(relacao)], larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16], formatos: FORMATOS_PLANILHA }]);
   arquivos.push({ nome: `relatorios/contas-a-receber-e-a-pagar-${mes}.xlsx`, bytes: new Uint8Array(planilha) });
 
   // A ordem das pastas fica estável (os downloads em paralelo chegam fora de ordem)

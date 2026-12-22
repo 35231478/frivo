@@ -6,7 +6,7 @@ import { gerarCsv, gerarXlsx } from "@/lib/folha/planilha";
 import { chipsDaUrl, filtroPeriodoDaUrl, mesDaUrl, niveisDaUrl } from "@/lib/financeiro/relacao-contas";
 import { ladosDoPedido, ladosPermitidos, relacaoContasDaEmpresa } from "@/lib/financeiro/relacao-contas-server";
 import {
-  desenharRelacaoContas, FORMATOS_EXPORTAR, geradoEmBR, linhasPlanilha, nomeDoArquivo, numeroCsv, titulosPlanilha, type FormatoExportar,
+  desenharRelacaoContas, FORMATOS_EXPORTAR, FORMATOS_PLANILHA, geradoEmBR, linhasPlanilha, nomeDoArquivo, numeroCsv, titulosPlanilha, type FormatoExportar,
 } from "@/lib/financeiro/relacao-contas-exportar";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
     const titulos = titulosPlanilha(params);
     const linhas = linhasPlanilha(relacao);
     corpo = formato === "xlsx"
-      ? gerarXlsx([{ nome: "Relação", linhas: [titulos, ...linhas], larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16] }])
+      ? gerarXlsx([{ nome: "Relação", linhas: [titulos, ...linhas], larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16], formatos: FORMATOS_PLANILHA }])
       : Buffer.from(gerarCsv([titulos, ...linhas.map((l) => l.map((v) => (typeof v === "number" ? numeroCsv(v) : v)))]), "utf8");
   }
   return new NextResponse(new Uint8Array(corpo), {
