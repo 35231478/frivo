@@ -95,15 +95,67 @@ No painel "Montar equipes" (Equipes) o robô ainda marca itens da lista interna 
 | A área de toque do ⓘ (44 px) era cortada pela faixa que rola: 9 de 16 pontos de toque caíam no botão | faixa de totais (Contas a pagar e a receber, Extrato, Competência) | `app/globals.css`: no celular a área desce para dentro do card; o ícone fica no mesmo lugar | `tests/unit/app-gestor-celular-2.test.ts` |
 | A tabela de cada cliente passava da largura e o card cortava a coluna Valor; o rodapé deixava o "Gerar faturas" fora da tela | Faturar o mês | `components/financeiro/faturar-mes-view.tsx`: abaixo do md o tipo vai para baixo do título, os valores sem largura fixa, e o rodapé quebra linha com o Gerar faturas na largura toda | `tests/unit/app-gestor-celular-2.test.ts` |
 
+## Corrigido na quarta rodada
+
+| Problema | Onde aparecia | Correção | Teste |
+|---|---|---|---|
+| Título e X sob o relógio; Cancelar e Salvar sob a barra de início | cadastros em tela cheia: Novo PMOC, Novo orçamento e os cadastros do operacional que abrem em tela cheia (a tela cheia entrou na master pelo #1331) | `components/ui/tela-cheia.tsx`: a barra do título soma a área segura do topo (64 px mais o relógio) e o rodapé soma a de baixo; sem rodapé, o fim do corpo soma a de baixo. No computador a área vale 0 | `tests/unit/app-gestor-celular-3.test.ts`, `tests/unit/tela-cheia.test.ts` |
+| Título e X do painel "Detalhes da despesa" (e da receita) sob o relógio | Contas a pagar e a receber › abrir uma conta | `components/financeiro/detalhe/painel-detalhe.tsx`: o cabeçalho soma a área segura do topo; o rodapé passa a usar a mesma variável do resto do app (antes lia o `env()` direto, com o mesmo valor no iPhone) | `tests/unit/app-gestor-celular-3.test.ts` |
+| O formulário aparecia por trás do cabeçalho fixo (Cancelar, Salvar), sem desfoque | Novo contrato e Editar contrato, no Safari do iOS 17 e anteriores | `app/globals.css`: `-webkit-backdrop-filter` junto do `backdrop-blur` (o CSS gerado não levava o prefixo, que o Safari exigia até a versão 17). O WebKit do robô (26.6, Linux) não desenha desfoque no print: esta parte fica sem print | idem |
+| Faixa de 16 px entre a barra do topo e o cabeçalho fixo, por onde o formulário passava ao rolar ("Início da vigência" acima de "Novo contrato") | Novo contrato e Editar contrato, iPhone e Android | `components/forms/contrato-form.tsx`: no celular o cabeçalho sobe os 16 px do `p-4` do `main` (`-top-4`) e gruda rente à barra do topo; do sm para cima, igual | idem |
+| Com o "Mais filtros" aberto, o voltar do Android saía da tela (de Contas a receber voltava para a tela anterior) em vez de fechar a lista | Contas a receber e a pagar, Extrato, Medições, conta financeira | `components/listagem/barra-filtros.tsx`: a lista liga o voltar das camadas, como o menu de ações; no computador o voltar das camadas não está ligado | `tests/unit/app-gestor-celular-3.test.ts`; fluxo `voltar-android` do robô |
+| Dicas Alt+R, Alt+D e Alt+T no menu Nova, sem teclado no celular | Extrato, Fluxo de caixa, Competência › Nova | `components/financeiro/menu-novo-lancamento.tsx`: as dicas aparecem só do lg para cima; os atalhos continuam | idem |
+
+Prints antes e depois em 390 e 360: `docs/prints/app-gestor-celular/21-` a `26-`. Conferido no computador (1440) depois da correção: dicas Alt à vista, cabeçalho do contrato com `top: 0` e barra da tela cheia com 64 px, sem folga a mais no rodapé.
+
+Correções no robô nesta rodada: o fluxo `voltar-android` conta a lista do "Mais filtros" como camada aberta (ela é um menu, sem `role=dialog`; antes o robô dizia "janela não abriu" e dava ok) e falha quando a camada nem abre; o fluxo `receber` escolhe a conta de recebimento, que passou a ser obrigatória na master (pergunta 7), como o `pagar` já fazia; o `trocar-senha` devolve a senha pelo seed do robô, que precisa do `DATABASE_URL` da base de QA no ambiente.
+
+### Menus testados na quarta rodada
+
+Administradora no iPhone e no Android, e os outros três perfis em cada tela (gestor, financeiro e mínimo, como diz a coluna Perfis). Tudo na base de QA, com o servidor local.
+
+| Tela | Botões e ações | Resultado | O que foi visto |
+|---|---|---|---|
+| Contratos › Novo contrato | cliente, número, início, item "Manutenção preventiva de split" (R$ 180,00), Salvar | ok (cabeçalho corrigido) | grava e abre a ficha com "Contrato criado."; iPhone e Android |
+| Contratos › Reajustes, Relatório de manutenções | abrir, filtros, mês | ok | sem quebra de largura; listas vazias com o aviso de como preencher |
+| PMOC › Novo PMOC | nome, cliente, local, datas, Criar PMOC | ok (tela cheia corrigida) | grava e abre na aba Equipamentos, "Rascunho · não publicado"; iPhone e Android |
+| Estoque › Lançar (Bomba de dreno compacta) | Entrada, Saída, Ajuste, Lançar outro | ok | entrada recalcula o custo médio certo ((8 × 190,81 + 3 × 125,50) / 11 = 173,00); saída pede o motivo; ajuste volta o saldo a 14 un |
+| Estoque › saída maior que o saldo | Saída de 999 com motivo | ok (regra do sistema) | o lançamento é aceito e avisa "o saldo ficou negativo (-982 un) … confira as entradas"; o ajuste seguinte corrige |
+| Estoque › Contagens, A separar, A devolver, Notas de compra | abrir, Novo, Filtros | ok | sem quebra de largura |
+| Extrato | Nova (Receita, Despesa, Transferência), Relatórios, Exportar, Imprimir, Importar, Mais filtros, busca | ok (dicas Alt corrigidas) | os botões do topo ocupam três linhas no celular (fica; ver Pendente) |
+| Extrato › Nova › Transferência | Conta principal → Caixinha robô, R$ 150,00, Salvar | ok | as duas pernas aparecem no extrato (Transferido, Transferência de Entrada) |
+| Contas financeiras › Nova conta financeira | assistente na gaveta: tipo, nome, início, saldo inicial | ok | criou "Caixinha robô" com R$ 500,00; a gaveta respeita a área segura |
+| Conta financeira › Importar extrato (.OFX) | arquivo com 2 lançamentos (crédito de 150,00 e tarifa de 12,90), Importar | ok | "2 lançamentos do banco entraram em Caixinha robô"; saldo do banco no dia R$ 637,10 e pendente R$ 137,10 |
+| Conciliação › Lançamento encontrado | Conciliar | ok | o crédito do banco casou com a transferência; pendentes de 2 para 1 |
+| Conciliação › Novo lançamento | descrição, categoria (Pedágio), Conciliar | ok | a tarifa vira despesa; saldo de R$ 800,00 para R$ 787,10 e nenhuma pendência |
+| Fluxo de caixa diário e mensal | Diário, Mensal, mês, conta, Exportar, Acessar relatório avançado | ok | gráfico e tabela sem quebra de largura; no diário os rótulos dos cartões de cada dia cortam (ver Pendente) |
+| Fluxo de caixa › Análise por categorias | período, conta, Realizado/Previsto, Exportar | ok | sem quebra de largura |
+| Faturamento de contratos | Ver faturas, Faturar o mês, competência | ok | lista dos contratos com a cobrança de cada um |
+| Notas fiscais › fatura a emitir › Emitir nota | abrir a janela "Emitir NFS-e" e rolar até "Emitir a nota" | ok, só até a confirmação | a janela abre em homologação e lista o que falta (emitente, documento e CEP do cliente, código do serviço e ISS); o botão fica desligado; nada foi enviado |
+| Notas recebidas | abrir, NFS-e e NF-e, Abrir Dados fiscais | ok | "Busca automática desligada" com o caminho para ligar |
+| Estoque › Relatórios › Giro e curva ABC, Movimentações (entraram na master nesta rodada) | período, classe, tipo, origem, Exportar | ok | a tabela rola para o lado dentro do card, com o nome do produto cortado com reticências; o robô marcou a última linha da lista interna sob a barra de início (lista que rola dentro do card, não é defeito). Os arquivos estão nos PRs #1307 e #1358 |
+
+Perfis nas mesmas telas (endereço digitado e menu Mais):
+
+| Perfil | Abre | Vai para "Sem permissão" |
+|---|---|---|
+| Administradora | todas as 24 | nenhuma |
+| Gestor (operacional) | Estoque (lista, separar, devolver, notas de compra) e PMOC | Contratos, Contagens de estoque e todo o Financeiro |
+| Financeiro | Contratos, Estoque (lista e notas de compra, sem o botão Lançar) e todo o Financeiro | Contagens, separar, devolver e PMOC |
+| Mínimo | nenhuma | todas |
+
+As gravações também foram tentadas direto pela API com cada perfil: quem não tem a permissão recebe 403 (contrato, transferência e conciliação para o gestor; PMOC e lançamento de estoque para o financeiro; contagem para os dois; tudo para o mínimo).
+
 ## Pendente
 
 | Problema | Onde | Motivo de ficar para depois |
 |---|---|---|
 | Leitor de QR (folha que sobe) sem a área segura | Nova OS › equipamento, execução da atividade | o componente é usado sobretudo pelo app do técnico (outra sessão) |
-| Relação de contas: a primeira coluna não fica presa ao rolar para o lado | Relatórios › Relação de contas a receber/pagar | o arquivo está no PR #1306 (outra sessão) |
+| Relação de contas: a primeira coluna não fica presa ao rolar para o lado | Relatórios › Relação de contas a receber/pagar | o #1306 já entrou e o arquivo está livre; fica para a rodada dos relatórios, porque a tabela tem vários níveis em colunas (a do segundo nível com 288 px) e prender só a primeira não basta |
 | Itens da fatura: Unitário e Total só aparecem rolando para o lado | detalhe da fatura | o arquivo (`medicao-documento.tsx`) está no PR #1325 |
-| "Voltar à OS" e "Imprimir / PDF" sob o relógio | relatório da OS (`/ordens/[id]/relatorio`) | a barra está no PR #1312 e a página no PR #1325 |
-| Título e X do painel "Detalhes da despesa" (e da receita) sob o relógio | Contas a pagar e a receber › abrir uma conta | `painel-detalhe.tsx` está sendo refeito no PR #1331 (tela cheia); o cabeçalho novo também não soma a área segura do topo |
+| "Voltar à OS" e "Imprimir / PDF" sob o relógio | relatório da OS (`/ordens/[id]/relatorio`) | a página está no PR #1325 (o #1312 já entrou) |
+| Rótulos dos cartões de cada dia cortados ("Transferências (en…", "(sa…") | Fluxo de caixa diário, no celular | o arquivo (`fluxo-diario-view.tsx`) está no PR #1284 (outra sessão) |
+| Botões do topo do Extrato em três linhas (Nova e Relatórios; Exportar e Imprimir; Importar) | Extrato, no celular | `extrato-view.tsx` está em vários PRs abertos; caberia num menu "Mais opções", como em Contas a receber |
 | Erro de hidratação (React #418) intermitente no Android, cada vez numa tela (Painel, ART, Custo de pessoal, conta financeira) | várias | não se repete ao abrir a tela de novo, nem no fuso de São Paulo, UTC ou Tóquio; falta pegar a mensagem completa no servidor de desenvolvimento |
 
 Conferido no aparelho depois da correção e retirado da lista: as telas de configurações abrem na gaveta comum e o Salvar fica acima da barra de início; o painel "Montar equipes" rola inteiro com o topo e o rodapé à vista; a ajuda do Horário comercial abre abaixo do relógio; Equipes, Desempenho, Portal do cliente e Retornos mostram o fim inteiro, com o Salvar acima da barra de início (o robô marcava itens de listas internas).
