@@ -1,5 +1,6 @@
 "use client";
 
+import { nomeComSituacao, paraEscolher } from "@/lib/cadastros/manter";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -204,6 +205,8 @@ function GerarOs({ projeto, opcoes, onFechar }: { projeto: ProjetoTela; opcoes: 
           <ul className="space-y-2 max-h-[50vh] overflow-y-auto pr-1">
             {linhas.map((l) => {
               const e = etapaDe(l.id);
+              const equipes = paraEscolher(opcoes.equipes, e.equipeId);
+              const tecnicos = paraEscolher(opcoes.tecnicos, e.tecnicoId);
               const p = previa?.previa.find((x) => x.etapaId === l.id);
               return (
                 <li key={l.id} className={cn("rounded-lg border p-3 space-y-2", l.incluir ? "border-surface-border" : "border-surface-border opacity-60")} data-gerar-etapa={l.id}>
@@ -221,12 +224,12 @@ function GerarOs({ projeto, opcoes, onFechar }: { projeto: ProjetoTela; opcoes: 
                       </Select>
                       <Select value={l.tipoOsId} onChange={(ev) => mudar(l.id, { tipoOsId: ev.target.value })} aria-label={`Tipo de OS de ${e.nome}`} data-gerar-tipo>
                         <option value="">Tipo de OS</option>
-                        {opcoes.tiposOs.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                        {paraEscolher(opcoes.tiposOs, e.tipoOsId).map((t) => <option key={t.id} value={t.id}>{nomeComSituacao(t)}</option>)}
                       </Select>
                       <Select value={l.executor} onChange={(ev) => mudar(l.id, { executor: ev.target.value })} aria-label={`Quem executa ${e.nome}`} data-gerar-executor>
                         <option value="">Sem técnico</option>
-                        {opcoes.equipes.length > 0 && <optgroup label="Equipes">{opcoes.equipes.map((x) => <option key={x.id} value={`e:${x.id}`}>{x.nome}</option>)}</optgroup>}
-                        {opcoes.tecnicos.length > 0 && <optgroup label="Técnicos">{opcoes.tecnicos.map((x) => <option key={x.id} value={`t:${x.id}`}>{x.nome}</option>)}</optgroup>}
+                        {equipes.length > 0 && <optgroup label="Equipes">{equipes.map((x) => <option key={x.id} value={`e:${x.id}`}>{nomeComSituacao(x, true)}</option>)}</optgroup>}
+                        {tecnicos.length > 0 && <optgroup label="Técnicos">{tecnicos.map((x) => <option key={x.id} value={`t:${x.id}`}>{nomeComSituacao(x)}</option>)}</optgroup>}
                       </Select>
                     </div>
                   )}

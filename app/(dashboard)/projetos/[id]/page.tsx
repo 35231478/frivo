@@ -22,7 +22,7 @@ export default async function ProjetoPage({ params, searchParams }: { params: Pr
   const empresaId = session.user!.empresaId;
   // O-2 (PR B): o custo da obra (a trilha da planilha de custo e o resultado previsto) só com Ver custo e margem
   const verCusto = podeVerCustoDaObra(session.user);
-  const [projeto, opcoes] = await Promise.all([carregarProjeto(empresaId, id, { verCusto }), opcoesDoProjeto(empresaId)]);
+  const [projeto, opcoes] = await Promise.all([carregarProjeto(empresaId, id, { verCusto }), opcoesDoProjeto(empresaId, id)]);
   if (!projeto) notFound();
   // PRJ-02: as cargas da obra são independentes entre si; vão juntas, numa rodada só
   const [resultado, os, financeiro, temMaterial, custos, osSemMaterial, qtdNotasSemObra, sugestao, medicoesAntigas] = await Promise.all([
