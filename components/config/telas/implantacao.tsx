@@ -22,7 +22,7 @@ export async function TelaImplantacao() {
       <PageHeader
         title="Implantação"
         description="O passo a passo para começar a usar o Frivo"
-        dica="Siga a ordem: as planilhas se ligam umas às outras (cliente pelo CNPJ/CPF, colaborador pelo CPF). Cada etapa mostra o que já está cadastrado, contado na hora; abra a etapa para as outras planilhas, os modelos e o desfazer das importações. Etapas de módulos desligados não aparecem. Até chegar a 100%, a implantação fica em destaque no painel."
+        dica="Siga a ordem: as planilhas se ligam (cliente pelo CNPJ/CPF, colaborador pelo CPF). Cada etapa mostra o que já está cadastrado e abre os modelos e o desfazer das importações."
         backHref="/configuracoes?aba=empresa"
       />
       <PainelImplantacao etapas={etapas} progresso={progresso} lotes={lotes} />

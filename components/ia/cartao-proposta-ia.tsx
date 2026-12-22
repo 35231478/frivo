@@ -69,7 +69,7 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
         aoMudar({ situacao: "feita", feito: { texto: j.feito.texto, ...(typeof j.feito.href === "string" && j.feito.href.startsWith("/") && { href: j.feito.href }) } });
         return;
       }
-      const msg = typeof j?.erro === "string" ? j.erro : "Não foi possível gravar.";
+      const msg = typeof j?.erro === "string" ? j.erro : "Não foi possível salvar. Tente de novo.";
       // Vencida, já confirmada ou sem permissão: o cartão fecha com o motivo (preparar de novo é pelo chat)
       if (res.status === 409 || res.status === 410 || res.status === 403) aoMudar({ situacao: "encerrada", motivo: msg });
       else setErro(msg);

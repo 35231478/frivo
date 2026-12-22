@@ -85,7 +85,7 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura }: { pmoc
       const d = await res.json().catch(() => null);
       if (!res.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar o cronograma."); return; }
       setDados(d); setErro("");
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }, [url]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -97,7 +97,7 @@ export function PmocCronograma({ pmocId, dataExpiracao, somenteLeitura }: { pmoc
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { toast(d.erro ?? "Não foi possível excluir o item.", "erro"); return; }
       setDados(d.cronograma); toast("Item excluído do cronograma.");
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(false); }
   }
 
   if (erro && !dados) return <p data-erro-cronograma className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">{erro}</p>;
@@ -338,7 +338,7 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
       if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar o item."); return; }
       const geradas = d.gerado ? textoResultado(d.gerado) : "";
       onSalvo(d.cronograma, `Item ${item ? "salvo" : "criado"}.${geradas ? ` ${geradas}.` : ""}`);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (
@@ -439,7 +439,7 @@ function ModalReagendar({ previa, url, podeCancelarOs, onFechar, onFeito }: {
       const n = Number(d.resultado.aCancelar) || 0;
       const resta = n ? ` ${plural(n, "OS ficou", "OS ficaram")} sem equipamento, à espera de quem pode cancelar OS.` : "";
       onFeito(d.cronograma, (texto ? `Agenda atualizada: ${texto}.` : "A agenda já estava igual ao cronograma.") + resta, texto ? "sucesso" : "info");
-    } catch { setErro("Erro de conexão."); } finally { setRodando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setRodando(false); }
   }
 
   return (

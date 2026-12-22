@@ -42,7 +42,7 @@ export async function rotaLote(req: NextRequest, tipo: TipoLista) {
   const usuarioId = guard.session.user!.id;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Requisição inválida", detalhes: parsed.error.flatten() }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Pedido inválido. Atualize a página e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   const d = parsed.data;
   // A ação que a lista não tem e o campo de data que ela não tem ("os dois" só no pagar): pedido inválido
   if (d.acao === "cobranca" || d.acao === "boletos" || !ACOES_DA_LISTA[tipo].includes(d.acao)) return NextResponse.json({ erro: "Ação inválida para esta lista." }, { status: 400 });

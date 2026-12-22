@@ -23,7 +23,7 @@ import { controlaEstoqueVeiculo } from "@/lib/estoque/veiculo";
 
 export const metadata: Metadata = { title: "Estoque" };
 
-const DICA_CUSTO_MEDIO = "Custo médio ponderado de cada unidade, refeito a cada entrada com custo. Saídas e ajustes não mudam o custo médio; “—” quer dizer nenhuma entrada com custo.";
+const DICA_CUSTO_MEDIO = "Custo médio ponderado, refeito a cada entrada com custo; saídas e ajustes não mudam. “—” é produto sem entrada com custo.";
 const DICA_ORIGEM = "Código do produto no sistema anterior. Preencha no cadastro do produto ou pela planilha de produtos (coluna codigo_origem).";
 const DICA_LOCAL = "Onde o produto fica guardado (cadastro do produto ou planilha de produtos, coluna local_estoque).";
 /** Custo por unidade: 2 casas na célula; as 4 do custo no hover */

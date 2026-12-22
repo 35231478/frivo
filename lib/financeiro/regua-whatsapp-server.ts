@@ -124,5 +124,5 @@ export async function enviarLembreteWhatsapp(empresaId: string, contaReceberId: 
     if (r.ok) foram.push(formatarTelefone(telefone));
     else erro ||= r.erro;
   }
-  return foram.length ? { ok: true, para: foram.join(", ") } : { ok: false, erro: erro || "Não foi possível enviar." };
+  return foram.length ? { ok: true, para: foram.join(", ") } : { ok: false, erro: erro || "Não foi possível enviar. Tente de novo." };
 }

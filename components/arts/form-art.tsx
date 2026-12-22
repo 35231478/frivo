@@ -62,7 +62,7 @@ export function FormArt({ inicial, clientes, rts, clienteFixo, onSalvo, onCancel
     const r = await fetch(v.id ? `/api/arts/${v.id}` : "/api/arts", { method: v.id ? "PUT" : "POST", body: f }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setOcupado(false);
-    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível salvar."); setErros(d?.campos ?? {}); return; }
+    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível salvar. Tente de novo."); setErros(d?.campos ?? {}); return; }
     onSalvo(v.id ?? d.id);
   }
 

@@ -150,7 +150,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
           </FormField>
         </FormGrid>
         <FormGrid>
-          <FormField label="Tipo" dica="Trocar o tipo carrega o modelo de permissões dele (dá para ajustar depois).">
+          <FormField label="Tipo" dica="Trocar o tipo carrega o modelo de permissões dele, que pode ser ajustado depois.">
             <Select value={tipo} onChange={(e) => aplicarPreset(e.target.value)}>
               {TIPOS.map((t) => <option key={t} value={t}>{TIPOS_PERFIL_LABEL[t]}</option>)}
             </Select>

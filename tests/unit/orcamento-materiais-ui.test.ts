@@ -193,7 +193,7 @@ describe("materiais e peças no construtor", () => {
     expect(dicaMateriais).toBeTruthy();
     expect(tituloMateriais.nextElementSibling!.contains(dicaMateriais)).toBe(true); // logo ao lado do que explica
     expect(tituloMateriais.contains(dicaMateriais)).toBe(false); // botão dentro de botão, não
-    expect(document.getElementById(dicaMateriais.getAttribute("aria-describedby") ?? "")?.textContent ?? document.body.textContent).toContain("O material vai dentro do serviço: o cliente vê a lista, sem valor") // "Orçamento E": a lista aparece por padrão, sem valor;
+    expect(document.getElementById(dicaMateriais.getAttribute("aria-describedby") ?? "")?.textContent ?? document.body.textContent).toContain("o material vai dentro do serviço, e o serviço se ajusta pela diferença do padrão") // "Orçamento E": a lista aparece por padrão, sem valor;
     const corpo = await salvar();
     expect(corpo.servicos).toHaveLength(1);
     expect(corpo.servicos[0]).toMatchObject({ catalogoId: "s1", valorUnitario: 800, valorTotal: 840, valorManual: false });

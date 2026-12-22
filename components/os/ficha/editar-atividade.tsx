@@ -104,7 +104,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
       setClassificacoes((l) => [...l, d.classificacao].sort((x, y) => x.nome.localeCompare(y.nome)));
       mudar({ classificacaoId: d.classificacao.id });
       setNovaClassificacao(null);
-    } catch { setErro("Erro de conexão."); } finally { setCriandoClassificacao(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setCriandoClassificacao(false); }
   }
   const opcoesClassificacao = [...classificacoes, ...(a.classificacao && !classificacoes.some((c) => c.id === a.classificacao.id) ? [a.classificacao] : [])];
 
@@ -129,9 +129,9 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
       if (concluida && f.relatorioConclusao !== (a.relatorioConclusao ?? "")) corpo.relatorioConclusao = f.relatorioConclusao || null;
       const res = await fetch(`/api/ordens/${osId}/atividades/${a.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(data.erro ?? "Não foi possível salvar."); return; }
+      if (!res.ok) { setErro(data.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       onSalvo();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

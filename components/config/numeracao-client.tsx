@@ -51,7 +51,7 @@ export function NumeracaoClient({ inicial, podeEditar }: { inicial: NumeracaoTel
       const r = await fetch("/api/configuracoes/numeracao", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo: n.tipo, proximo }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setMsgs((m) => ({ ...m, [n.tipo]: { texto: j.erro ?? "Não foi possível salvar." } }));
+        setMsgs((m) => ({ ...m, [n.tipo]: { texto: j.erro ?? "Não foi possível salvar. Tente de novo." } }));
         // O servidor sabe o mínimo de verdade (outro documento pode ter nascido enquanto isso)
         if (typeof j.minimo === "number") setLinhas((ls) => ls.map((l) => (l.tipo === n.tipo ? { ...l, maiorUsado: j.minimo - 1 } : l)));
         return;

@@ -47,7 +47,7 @@ export function WhatsappModelos() {
         method: id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros({ [j.campo ?? "geral"]: j.erro ?? "Não foi possível salvar." }); return; }
+      if (!r.ok) { setErros({ [j.campo ?? "geral"]: j.erro ?? "Não foi possível salvar. Tente de novo." }); return; }
       toast(id ? "Modelo salvo." : "Modelo cadastrado."); setForm(null); await carregar();
     } catch { setErros({ geral: "Sem conexão. Tente de novo." }); } finally { setSalvando(false); }
   }
@@ -56,7 +56,7 @@ export function WhatsappModelos() {
     const ok = await confirmar({ titulo: "Excluir modelo", mensagem: `Excluir o modelo ${m.nome} (${m.idioma})? As mensagens que já saíram com ele continuam nas conversas.`, confirmarTexto: "Excluir", perigo: true });
     if (!ok) return;
     const r = await fetch(`/api/configuracoes/whatsapp/modelos/${encodeURIComponent(m.id)}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast("Não foi possível excluir.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível excluir. Tente de novo.", "erro"); return; }
     toast("Modelo excluído."); await carregar();
   }
 

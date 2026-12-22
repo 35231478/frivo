@@ -287,7 +287,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar a ciência."); return; }
       setCiente(d.tipo); setHistoricoVersao((v) => v + 1);
       router.refresh();
-    } catch { setErro("Erro de conexão."); } finally { setDandoCiencia(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setDandoCiencia(false); }
   }
 
   async function salvar(statusDesejado?: "RASCUNHO" | "PUBLICADO") {
@@ -317,7 +317,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
         method: novo ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar."); return; }
+      if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar. Tente de novo."); return; }
       if (novo) {
         // Projetos O-5 (PR D): os equipamentos da obra entram no plano recém-criado (o servidor confere o cliente)
         if (equipamentosDaObra.length) {
@@ -338,7 +338,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       if (antes.status === "PUBLICADO" && status === "RASCUNHO") setFuturas({ contexto: "rascunho" });
       else if (status === "PUBLICADO" && form.dataExpiracao < antes.dataExpiracao) setFuturas({ contexto: "encurtado", apos: form.dataExpiracao });
       router.refresh();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(null); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(null); }
   }
 
   const titulo = novo ? "Novo PMOC" : pmoc!.nome;
@@ -594,7 +594,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           <FormSection title="Execução das OS e contrato">
             <FormGrid>
               <FormField label="Quem executa as OS do cronograma" name="executorPadrao" valor={form.executor}
-                dica="As OS geradas pelo cronograma já nascem com este técnico ou com a equipe (os membros com competência no tipo de OS; o líder responde). As OS futuras que estão sem ninguém também recebem; quem já foi escolhido à mão na OS não muda. Vazio, as OS nascem sem técnico; cada item do cronograma pode trocar.">
+                dica="As OS do cronograma nascem com este técnico ou equipe, inclusive as futuras sem ninguém; quem foi escolhido à mão não muda. Vazio, as OS nascem sem técnico.">
                 <CampoExecutor rotulo="Quem executa as OS do cronograma" valor={form.executor} onChange={(v) => set("executor", v)}
                   opcoes={opcoesExecutor} vazio="Ninguém (atribuir na OS)" disabled={somenteLeitura} atual={executorAtual} />
               </FormField>
@@ -700,7 +700,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { onErro(d.erro ?? "Não foi possível adicionar."); return; }
       onAtualizar(d); setSelecionados(new Set());
-    } catch { onErro("Erro de conexão."); } finally { setOcupado(false); }
+    } catch { onErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }
   async function remover(e: EquipamentoPmoc) {
     // auditoria 05/12, N10: confirmação da casa antes de excluir do plano
@@ -716,7 +716,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { onErro(d.erro ?? "Não foi possível remover."); return; }
       onAtualizar(d);
-    } catch { onErro("Erro de conexão."); } finally { setOcupado(false); }
+    } catch { onErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }
   const alternar = (id: string) => setSelecionados((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 

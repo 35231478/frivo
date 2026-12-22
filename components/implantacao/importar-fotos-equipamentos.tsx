@@ -61,7 +61,7 @@ function Assistente({ onConcluido }: { onConcluido: () => void }) {
       if (!r.ok) { setErro(d.erro ?? "Não foi possível ler a planilha."); setEtapa("escolher"); return; }
       setAnalise(d.analise); setFiltro("todas"); setEtapa("previa");
     } catch {
-      setErro("Erro de conexão. Tente novamente."); setEtapa("escolher");
+      setErro("Sem conexão. Tente de novo."); setEtapa("escolher");
     }
   }
 

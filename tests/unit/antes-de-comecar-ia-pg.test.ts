@@ -160,7 +160,7 @@ describe.skipIf(!URL_PG)("Antes de começar, PR2: o modelo só encurta o texto l
   it("erro do modelo: fallback (o app fica com a regra) e o erro registrado; sem chave: 503, nada cobrado", async () => {
     await reclamacao(LONGO);
     const a = await atividadeDe("tBeto");
-    ia.resposta = new Error("A IA está indisponível no momento.");
+    ia.resposta = new Error("A IA está indisponível no momento. Tente de novo em alguns minutos.");
     const r = await pedir(a);
     expect(r.status).toBe(502);
     expect(r.json).toMatchObject({ fallback: true });

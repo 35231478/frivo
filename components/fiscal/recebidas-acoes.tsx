@@ -21,7 +21,7 @@ async function enviar(url: string, init: RequestInit): Promise<{ ok: boolean; da
     const r = await fetch(url, init);
     return { ok: r.ok, dados: await r.json().catch(() => ({})) };
   } catch {
-    return { ok: false, dados: { erro: "Sem conexão. Tente novamente." } };
+    return { ok: false, dados: { erro: "Sem conexão. Tente de novo." } };
   }
 }
 

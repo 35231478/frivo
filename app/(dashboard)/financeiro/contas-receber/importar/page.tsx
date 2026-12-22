@@ -9,7 +9,7 @@ import { AssistenteImportacao } from "@/components/importacao/importar-planilha"
 
 export const metadata: Metadata = { title: "Importar receitas" };
 
-const AJUDA = "Cada linha da planilha vira uma receita à vista, como na Nova receita: com o cliente já cadastrado, a categoria de receita e a conta de recebimento (vazia, a conta padrão). Rateio, parcelamento e repetição continuam na Nova receita. Nada é gravado antes da conferência, e a mesma planilha enviada de novo não lança nada em dobro.";
+const AJUDA = "Cada linha vira uma receita à vista, com cliente já cadastrado, categoria e conta de recebimento. Nada é salvo antes da conferência, e a mesma planilha enviada de novo não lança em dobro.";
 
 /**
  * Contas a receber › Importar ▾ › Por planilha manualmente (PR 9): o assistente de importação do motor comum

@@ -111,7 +111,7 @@ export function AcessoPorConvite({
       aplicar(d);
       return d as EstadoAcesso & Partial<LinkNaMemoria>;
     } catch {
-      erros.definirGeral("Erro de conexão. Tente novamente."); erros.focar();
+      erros.definirGeral("Sem conexão. Tente de novo."); erros.focar();
       return null;
     } finally { setAcao(null); }
   }
@@ -161,7 +161,7 @@ export function AcessoPorConvite({
   async function mudarBloqueio(ativo: boolean) {
     if (!ativo && !(await confirmar({
       titulo: "Bloquear acesso", perigo: true, confirmarTexto: "Bloquear",
-      mensagem: `${nome} não vai mais conseguir entrar. Nada é apagado; dá para desbloquear depois.`,
+      mensagem: `${nome} deixa de entrar no sistema. Os dados ficam, e o acesso pode ser desbloqueado depois.`,
     }))) return;
     if (await chamar("PUT", { acessoAtivo: ativo }, ativo ? "desbloquear" : "bloquear")) { setMemoria(null); toast(ativo ? "Acesso desbloqueado." : "Acesso bloqueado."); }
   }
@@ -217,7 +217,7 @@ export function AcessoPorConvite({
 
       {semEmail && (
         <p className="flex items-start gap-1.5 text-sm text-atencao-texto" data-acesso-sem-email>
-          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> Sem e-mail não dá para convidar: o e-mail é o login. Preencha em {ondeEmail} e salve.
+          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> Sem e-mail, o convite não é possível: o e-mail é o login. Preencha em {ondeEmail} e salve.
         </p>
       )}
       {!estado.podeConvidar && (s === "SEM_ACESSO" || comConvite) && (

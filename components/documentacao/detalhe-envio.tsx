@@ -50,7 +50,7 @@ export function DetalheEnvio({ envioId, aberto, onFechar }: { envioId: string | 
     fetch(`/api/documentacao/envios/${envioId}`)
       .then(async (r) => ({ ok: r.ok, corpo: await r.json().catch(() => ({})) }))
       .then(({ ok, corpo }) => { if (!vivo) return; if (ok) setDados(corpo); else setErro(corpo?.erro ?? "Não foi possível carregar o envio."); })
-      .catch(() => { if (vivo) setErro("Erro de conexão. Tente de novo."); });
+      .catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [aberto, envioId]);
 

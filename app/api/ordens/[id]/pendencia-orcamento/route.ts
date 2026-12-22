@@ -51,7 +51,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const dados = dispensaSchema.safeParse(corpo);
   if (!dados.success) {
     const motivo = dados.error.issues.find((i) => i.path[0] === "motivo");
-    return NextResponse.json({ erro: motivo ? motivo.message || MSG_MOTIVO : "Pedido inválido." }, { status: 400 });
+    return NextResponse.json({ erro: motivo ? motivo.message || MSG_MOTIVO : "Pedido inválido. Atualize a página e tente de novo." }, { status: 400 });
   }
   try {
     await dispensarPendencia(empresaId, id, user.id!, dados.data.motivo);

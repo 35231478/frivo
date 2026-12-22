@@ -244,7 +244,7 @@ export async function suspenderContrato(id: string, ctx: ContextoItem): Promise<
   if (!c) return NAO_ENCONTRADO;
   if (c.status === "SUSPENSO") return ok("Já estava suspenso");
   if (c.status === "ENCERRADO" || c.status === "CANCELADO")
-    return falha("bloqueado", `Contrato ${c.status === "ENCERRADO" ? "encerrado" : "cancelado"}: não dá para suspender.`);
+    return falha("bloqueado", `Contrato ${c.status === "ENCERRADO" ? "encerrado" : "cancelado"}: a suspensão não é possível.`);
   return mudarStatusContrato(id, "SUSPENSO", { ...ctx, motivo: ctx.motivo || `Suspenso${sufixoMassa(ctx)}` });
 }
 

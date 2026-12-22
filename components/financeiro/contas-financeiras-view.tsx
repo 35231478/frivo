@@ -220,7 +220,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
       className="text-sm font-medium text-primary-600 hover:underline">Importar</Link>
   );
   const saldoCls = (v: number) => (v < 0 ? "text-atrasado" : "text-ink");
-  const vazio = busca.trim() ? "Nenhuma conta encontrada" : aba === "ativas" ? "Nenhuma conta cadastrada." : "Nenhuma conta inativa.";
+  const vazio = busca.trim() ? "Nenhuma conta encontrada" : aba === "ativas" ? "Nenhuma conta cadastrada. Use Nova conta financeira para incluir." : "Nenhuma conta inativa.";
 
   return (
     <div className="space-y-4" data-contas-financeiras>

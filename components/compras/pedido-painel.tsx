@@ -95,14 +95,14 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { aba?.fechar(); toast(d.erro ?? "Não foi possível enviar.", "erro"); return; }
+      if (!res.ok) { aba?.fechar(); toast(d.erro ?? "Não foi possível enviar. Tente de novo.", "erro"); return; }
       if (canal === "WHATSAPP" && d.whatsappUrl) aba?.ir(d.whatsappUrl);
       if (canal === "EMAIL") {
         if (d.emailEnviado) toast(`Pedido enviado por e-mail para ${pedido.fornecedor?.email}.`);
         else if (d.mailtoUrl) { toast("E-mail da empresa não configurado: abrimos o seu e-mail com o pedido.", "info"); window.location.href = d.mailtoUrl; }
       }
       await recarregar();
-    } catch { aba?.fechar(); toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
+    } catch { aba?.fechar(); toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }
 
   async function desvincular(nota: PedidoTela["notas"][number]) {
@@ -118,7 +118,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
       if (!res.ok) { toast(d.erro ?? "Não foi possível desvincular.", "erro"); return; }
       toast(`NF ${nota.numero} desvinculada.`);
       await recarregar();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }
 
   // Decisão D20: "Concluir sem NF" (compra de balcão), com o motivo no histórico
@@ -133,11 +133,11 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivoSemNf.trim() }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível concluir.", "erro"); return; }
+      if (!res.ok) { toast(d.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
       fecharConcluir();
       toast("Pedido concluído sem NF.");
       await recarregar();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }
 
   // ES-08 (varredura 16/12): cancelar pede o motivo, como a contagem e a nota; vai para o histórico do pedido

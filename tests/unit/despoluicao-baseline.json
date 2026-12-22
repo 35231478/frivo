@@ -8,8 +8,8 @@
   "titleCase": 0,
   "textoLongo": 0,
   "termo": 28,
-  "tom": 31,
-  "fraseLonga": 24,
+  "tom": 29,
+  "fraseLonga": 18,
   "orientacao": 14
  },
  "totaisExcecoes": {
@@ -57,7 +57,6 @@
    "lib/utils.ts": 1
   },
   "tom": {
-   "components/comissoes/relatorio-comissoes.tsx": 1,
    "lib/acesso/recuperacao.ts": 1,
    "lib/acesso/sem-sessao.ts": 2,
    "lib/admissao/admissao-server.ts": 1,
@@ -72,7 +71,6 @@
    "lib/folha/importacao.ts": 2,
    "lib/importacao/despesas-server.ts": 1,
    "lib/importacao/fotos-equipamentos-server.ts": 1,
-   "lib/importacao/motor.ts": 1,
    "lib/importacao/receitas-server.ts": 1,
    "lib/importacao/servidor.ts": 2,
    "lib/orcamentos/aprovacao-equipe-server.ts": 1,
@@ -85,20 +83,14 @@
    "lib/ui/sair-sem-salvar.ts": 1
   },
   "fraseLonga": {
-   "components/admissao/painel-admissao.tsx": 1,
-   "components/cadastros/telas/tipos-os.tsx": 1,
    "components/config/bancos/gaveta-inter.tsx": 1,
    "components/config/ocorrencias-client.tsx": 1,
    "components/config/orcamento-padroes-client.tsx": 1,
    "components/config/telas/modulos.tsx": 1,
    "components/financeiro/campos-recorrencia.tsx": 1,
-   "components/financeiro/despesas-campo-view.tsx": 1,
-   "components/financeiro/margem-view.tsx": 1,
-   "components/financeiro/retencoes-view.tsx": 1,
    "components/fiscal/iss-municipios.tsx": 1,
    "components/forms/configuracoes-client.tsx": 4,
    "components/implantacao/importar-fotos-equipamentos.tsx": 1,
-   "components/pmoc/planos-da-proposta.tsx": 1,
    "components/pmoc/pmoc-config-botao.tsx": 1,
    "lib/cadastros/registro.ts": 1,
    "lib/email-templates.ts": 1,

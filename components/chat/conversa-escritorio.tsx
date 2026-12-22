@@ -131,7 +131,7 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
     try {
       const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clientId, ...envio, ...(setorId && { setorId }) }) });
       const j = await r.json().catch(() => null);
-      if (!r.ok) return j?.erro ?? "Não foi possível enviar.";
+      if (!r.ok) return j?.erro ?? "Não foi possível enviar. Tente de novo.";
       setServidor((s) => (s.some((m) => m.clientId === clientId) ? s : [...s, j.mensagem]));
       setLocais((l) => l.filter((m) => m.clientId !== clientId));
       return null;
@@ -148,7 +148,7 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
     try {
       const r = await fetch(`/api/conversas/mensagens/${encodeURIComponent(m.id)}/foto`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const j = await r.json().catch(() => null);
-      if (!r.ok) return j?.erro ?? "Não foi possível salvar.";
+      if (!r.ok) return j?.erro ?? "Não foi possível salvar. Tente de novo.";
       setServidor((s) => s.map((x) => (x.id === m.id ? j.mensagem : x)));
       return null;
     } catch {

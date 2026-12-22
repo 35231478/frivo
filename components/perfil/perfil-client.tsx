@@ -160,7 +160,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagem: preview }),
     });
     const data = await res.json().catch(() => null);
-    if (!res.ok) { erros.definirGeral(data?.erro ?? "Erro ao enviar foto."); erros.focar(); return false; }
+    if (!res.ok) { erros.definirGeral(data?.erro ?? "Não foi possível enviar a foto. Tente de novo."); erros.focar(); return false; }
     setAvatar(data.avatar);
     onAvatar?.(data.avatar);
     setPreview(null);
@@ -199,7 +199,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
         // Na aba Dados, a "senha atual" da API é o campo da troca de e-mail
         if (!res.ok) {
           const { senhaAtual: s, ...outros } = (data?.campos ?? {}) as Record<string, string>;
-          erros.erroDaApi({ ...data, campos: s ? { ...outros, senhaAtualEmail: s } : outros }, "Erro ao salvar.");
+          erros.erroDaApi({ ...data, campos: s ? { ...outros, senhaAtualEmail: s } : outros }, "Não foi possível salvar. Tente de novo.");
           return;
         }
         setBase({ nome: data.nome, email: data.email, telefone: data.telefone ?? "" });
@@ -210,7 +210,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
       toast("Dados salvos.");
       marcarFormularioSalvo();
       router.refresh(); // reflete no menu e no topo (a foto vem do banco no layout)
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
     finally { setSalvandoDados(false); }
   }
 
@@ -241,11 +241,11 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
         body: JSON.stringify({ senhaAtual, novaSenha, confirmar }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(data, "Erro ao alterar senha."); return; }
+      if (!res.ok) { erros.erroDaApi(data, "Não foi possível alterar a senha. Tente de novo."); return; }
       setSenhaAtual(""); setNovaSenha(""); setConfirmar("");
       toast("Senha alterada. As outras sessões com a senha antiga foram encerradas.");
       marcarFormularioSalvo();
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
     finally { setSalvandoSenha(false); }
   }
 

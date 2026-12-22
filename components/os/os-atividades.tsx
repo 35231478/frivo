@@ -169,11 +169,11 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroModal(data.erro ?? "Não foi possível salvar."); return; }
+      if (!res.ok) { setErroModal(data.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setAtividades((p) => p.map((x) => (x.id === editando.id ? { ...x, ...data } : x)));
       setEditando(null);
       onMudou?.();
-    } catch { setErroModal("Erro de conexão."); } finally { setProcessando(false); }
+    } catch { setErroModal("Sem conexão. Tente de novo."); } finally { setProcessando(false); }
   }
 
   async function confirmarExclusao() {
@@ -182,11 +182,11 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     try {
       const res = await fetch(`/api/ordens/${osId}/atividades/${excluindo.id}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroModal(data.erro ?? "Não foi possível excluir."); return; }
+      if (!res.ok) { setErroModal(data.erro ?? "Não foi possível excluir. Tente de novo."); return; }
       setAtividades((p) => p.filter((x) => x.id !== excluindo.id));
       setExcluindo(null);
       onMudou?.();
-    } catch { setErroModal("Erro de conexão."); } finally { setProcessando(false); }
+    } catch { setErroModal("Sem conexão. Tente de novo."); } finally { setProcessando(false); }
   }
 
   useEffect(() => {
@@ -218,10 +218,10 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     try {
       const res = await fetch(`/api/ordens/${osId}/atividades/${a.id}/arquivar`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ arquivar: sim }) });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(data.erro ?? "Não foi possível arquivar.", "erro"); return; }
+      if (!res.ok) { toast(data.erro ?? "Não foi possível arquivar. Tente de novo.", "erro"); return; }
       setAtividades((p) => p.map((x) => (x.id === a.id ? { ...x, arquivadaEm: data.arquivadaEm ?? null } : x)));
       toast(sim ? "Atividade arquivada. Veja em Filtrar por: Arquivadas." : "Atividade de volta na lista.");
-    } catch { toast("Erro de conexão.", "erro"); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); }
   }
 
   function toggleExpand(id: string) {
@@ -256,7 +256,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       setFaltaExecutor(false);
       setMostraForm(false);
       onMudou?.();
-    } catch { setErroForm("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErroForm("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   async function alterarStatusAtividade(atividadeId: string, novoStatus: string, proximaManutencao?: ProximaManutencao | null) {

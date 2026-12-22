@@ -174,7 +174,7 @@ export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, a
       if (!res.ok) { aba?.fechar(); setErro(d.erro ?? "Não foi possível salvar o pedido."); return; }
       if (d.whatsappUrl) aba?.ir(d.whatsappUrl); else aba?.fechar();
       onSalvo(d);
-    } catch { aba?.fechar(); setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { aba?.fechar(); setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   const semComprador = compradores !== null && compradores.length === 0;

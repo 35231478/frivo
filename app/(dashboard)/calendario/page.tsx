@@ -38,7 +38,7 @@ function chave(d: Date) {
 const LEGENDA: GrupoStatus[] = ["aberta", "deslocamento", "andamento", "concluida", "atrasada"];
 
 /** Princípio 7: como a tela funciona fica no ⓘ do título, não num parágrafo em cima da grade. */
-const AJUDA = "Cada cartão é uma OS agendada no dia. Arraste para reagendar, clique no dia para ver tudo e abrir uma OS nova ali mesmo. Uma OS dividida em visitas aparece em cada dia dela.";
+const AJUDA = "Arraste o cartão para reagendar a OS; clique no dia para ver tudo ou abrir uma OS nova. OS dividida em visitas aparece em cada dia dela.";
 
 export default async function CalendarioPage({
   searchParams,

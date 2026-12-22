@@ -105,7 +105,7 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
       toast(d.status === "CONCLUIDO" ? "Nota autorizada." : d.status === "REJEITADO" ? "A prefeitura rejeitou a nota." : "Status consultado no PlugNotas.", d.status === "REJEITADO" ? "erro" : "sucesso");
       setVersaoDetalhe((v) => v + 1);
       router.refresh();
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setConsultando(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setConsultando(null); }
   }, [router]);
 
   // "Excluir nota com falha" (lib/nfse/excluir-nota-server): confirma, exclui e recarrega a lista (e fecha a gaveta dela)
@@ -119,7 +119,7 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
       toast(MSG_EXCLUIR_NOTA.feito);
       setDetalheId((atual) => (atual === id ? null : atual));
       router.refresh();
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setConsultando(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setConsultando(null); }
   }, [router]);
 
   const totalPeriodo = useMemo(() => totalDoPeriodo(resumo), [resumo]);
@@ -347,7 +347,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
     setErro(null);
     fetch(`/api/fiscal/notas/${id}`)
       .then(async (r) => { const d = await r.json().catch(() => ({})); if (!vivo) return; if (r.ok) setNota(d); else setErro(d.erro ?? "Não foi possível carregar a nota."); })
-      .catch(() => { if (vivo) setErro("Sem conexão. Tente novamente."); });
+      .catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [id, versao]);
 

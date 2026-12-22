@@ -11,7 +11,7 @@ import { camposParaClonar } from "@/lib/financeiro/clonar-lancamento-server";
 
 export const metadata: Metadata = { title: "Nova despesa" };
 
-const AJUDA = "Despesa avulsa: o que não vem de nota de compra (serviço, aluguel, taxa). Em parcelas, cada uma vira uma conta a pagar com o seu vencimento. Vinda de NF-e, a conta é criada ao lançar a nota em Estoque › Notas de compra.";
+const AJUDA = "Despesa que não vem de nota de compra (serviço, aluguel, taxa). A de NF-e nasce ao lançar a nota em Estoque › Notas de compra.";
 
 /**
  * Nova despesa: o formulário comum da Nova receita no tipo despesa (docs/contas-pagar/proposta.md, P1).

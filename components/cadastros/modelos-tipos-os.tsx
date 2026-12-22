@@ -35,7 +35,7 @@ export function ModelosTiposOs({ onCriados }: { onCriados: () => void }) {
       toast(d.criados === 1 ? "1 tipo de OS criado." : `${d.criados} tipos de OS criados.`);
       setFaltam([]);
       onCriados();
-    } catch { toast("Erro de conexão. Tente novamente.", "erro"); } finally { setCriando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setCriando(false); }
   }
 
   return (

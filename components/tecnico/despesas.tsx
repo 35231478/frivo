@@ -44,7 +44,7 @@ export function osParaDespesa(lista: { atividades?: CartaoTela[]; anteriores?: C
 
 /** A dica de "Minhas despesas" (o "?" do topo) */
 /** g4-25 e g4-27: curta; os 90 dias da lista ficam aqui, e não no vazio */
-export const DICA_DESPESAS = "O escritório aprova. Do seu bolso: vira reembolso. Da empresa: fica registrada. Até a decisão, dá para corrigir ou excluir. Recusada: dá para corrigir e reenviar. A lista mostra os últimos 90 dias.";
+export const DICA_DESPESAS = "Paga do próprio bolso vira reembolso depois da aprovação do escritório. Até a decisão, pode ser corrigida ou excluída; recusada, pode ser corrigida e reenviada.";
 /** N2: com o lançamento desligado, a dica diz o que a tela ainda mostra */
 export const DICA_DESPESAS_SO_LEITURA = "A empresa desligou o lançamento de despesas pelo app. Aqui ficam as já lançadas, com a aprovação do escritório e o reembolso.";
 
@@ -207,7 +207,7 @@ export function VistaDespesas() {
   async function excluir(d: DespesaTela) {
     if (!motor) return;
     // g4-24: a pergunta em frase, sem a corrente com "·"
-    const ok = await confirmar({ titulo: `Excluir a despesa de ${formatarMoeda(d.valor)} (${NOME_CATEGORIA[d.categoria]})?`, mensagem: `Do dia ${dataBR(d.data)}.`, perigo: true, confirmarTexto: "Excluir" });
+    const ok = await confirmar({ titulo: `Excluir a despesa de ${formatarMoeda(d.valor)} (${NOME_CATEGORIA[d.categoria]})?`, mensagem: `Do dia ${dataBR(d.data)}. A despesa sai da lista e da aprovação do escritório.`, perigo: true, confirmarTexto: "Excluir" });
     if (!ok) return;
     // A6 (auditoria 05/12): o aparelho não guardou (sem espaço) — avisa como a OS, nunca finge que excluiu
     try { await motor.registrar([{ tipo: "despesaExcluir", atividadeId: d.atividadeFila ?? SEM_OS, dados: { clientId: d.clientId } }]); }

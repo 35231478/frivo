@@ -321,7 +321,7 @@ describe("Checklists de veículo", () => {
     await digitar($("[aria-label='Categoria do item 1']", g), "Pneus");
     await digitar($("[aria-label='Descrição do item 1']", g), "Calibragem");
     // a regra das opções está no ⓘ dos itens, não repetida embaixo de cada item
-    expect(dica("Itens", g)).toContain("a primeira é o estado saudável");
+    expect(dica("Itens", g)).toContain("A primeira opção é o estado saudável");
     expect($$("[data-item-modelo] p", g)).toEqual([]);
     respostas["POST /api/checklist-templates"] = { status: 201, corpo: { id: "ck3", nome: "Checklist mensal", frequencia: "DIARIO", ativo: true, itens: [{}], _count: { itens: 1, preenchidos: 0 } } };
     await clicar($("[data-salvar-modelo]", g));

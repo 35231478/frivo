@@ -296,7 +296,7 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
     const chave = achadas[0];
     const existenteId = chave ? ctx.existentes.get(chave) : undefined;
     if (existenteId && !ctx.podeAtualizar)
-      return { linha, status: "erro", rotulo: r.rotulo, erros: [`Já existe ${def.singular} com este ${tipoChave(chave!)} e você não tem permissão para editar — não dá para atualizar.`], valores };
+      return { linha, status: "erro", rotulo: r.rotulo, erros: [`Já existe ${def.singular} com este ${tipoChave(chave!)} e o perfil não tem permissão para editar: a atualização não é possível. Peça a permissão ou importe só os novos.`], valores };
     return {
       linha, status: existenteId ? "atualizar" : "criar", rotulo: r.rotulo, erros: [], existenteId, chave: existenteId ? chave : undefined, dados: r.dados, valores,
       ...(r.avisos?.length && { avisos: r.avisos }),

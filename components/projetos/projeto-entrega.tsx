@@ -68,14 +68,14 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
   async function acao(p: Pendencia, a: "RESOLVER" | "REABRIR") {
     const r = await fetch(`${base}/pendencias/${p.id}`, { method: "POST", ...json({ acao: a }) }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
-    if (!r?.ok) { toast(d?.erro ?? "Não foi possível salvar.", "erro"); return; }
+    if (!r?.ok) { toast(d?.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
     toast(a === "RESOLVER" ? "Pendência resolvida." : "Pendência reaberta.");
     atualizar();
   }
   async function excluir(p: Pendencia) {
-    if (!(await confirmar({ titulo: "Excluir pendência", mensagem: p.descricao, confirmarTexto: "Excluir", perigo: true }))) return;
+    if (!(await confirmar({ titulo: "Excluir a pendência?", mensagem: `“${p.descricao}” sai da lista de entrega. Esta ação não pode ser desfeita.`, confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`${base}/pendencias/${p.id}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast("Não foi possível excluir.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível excluir. Tente de novo.", "erro"); return; }
     atualizar();
   }
 
@@ -434,7 +434,7 @@ function PendenciaModal({ projetoId, opcoes, pendencia, onFechar, onSalva }: { p
       const url = `/api/projetos/${projetoId}/entrega/pendencias${pendencia ? `/${pendencia.id}` : ""}`;
       const r = await fetch(url, { method: pendencia ? "PUT" : "POST", ...json({ descricao: descricao.trim(), responsavelId: responsavelId || null, prazo: prazo || null }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       toast(pendencia ? "Pendência salva." : "Pendência aberta.");
       onSalva();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -475,7 +475,7 @@ function JustificarModal({ projetoId, pendencia, onFechar, onSalva }: { projetoI
     try {
       const r = await fetch(`/api/projetos/${projetoId}/entrega/pendencias/${pendencia.id}`, { method: "POST", ...json({ acao: "JUSTIFICAR", justificativa: texto.trim() }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       toast("Pendência justificada.");
       onSalva();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -513,7 +513,7 @@ function GarantiaObra({ projetoId, meses, ate, podeEditar, onSalvo }: { projetoI
     try {
       const r = await fetch(`/api/projetos/${projetoId}/entrega`, { method: "PUT", ...json({ garantiaMeses: n }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       setEditando(false);
       onSalvo();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -567,7 +567,7 @@ function TermoAcoes({ projetoId, modo, temLink, onFeito, onFechar, garantia, err
     try {
       const r = await fetch(`${base}/enviar`, { method: "POST", ...json({ canal, ...ex }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { erros.erroDaApi(d, "Não foi possível enviar."); return null; }
+      if (!r.ok) { erros.erroDaApi(d, "Não foi possível enviar. Tente de novo."); return null; }
       return d;
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); return null; } finally { setEnviando(null); }
   }

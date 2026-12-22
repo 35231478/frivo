@@ -74,7 +74,7 @@ export function OsVisitas({ osId, onMudou }: { osId: string; onMudou?: () => voi
       toast(feito);
       onMudou?.();
       return true;
-    } catch { setErro("Erro de conexão."); return false; } finally { setEnviando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); return false; } finally { setEnviando(false); }
   }
   const abrir = (d: Dialogo) => { setErro(""); setDialogo(d); };
 
