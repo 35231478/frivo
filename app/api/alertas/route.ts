@@ -43,14 +43,17 @@ export async function GET() {
     conferirAlarmesWhatsappPeloSino(empresaId);
   }
 
-  // A contagem é a mesma do painel de pendências (lib/alertas/sino-server); as contas do dia ficam só no painel
+  // A contagem é a mesma do painel de pendências (lib/alertas/sino-server); as contas do dia ficam só no painel;
+  // as vencidas vão na lista do sino (foraDoNumero), sem entrar no número
   // O que a pessoa já leu hoje (lib/alertas/lidos) vem junto, em paralelo: o número do sino é só o não lido
   const usuarioId = session.user!.id;
-  const [{ foraDoNumero: _soNoPainel, ...sino }, guardado] = await Promise.all([
+  const [{ foraDoNumero: soNoPainel, ...sino }, guardado] = await Promise.all([
     contarSino({ empresaId, usuarioId, escopo: e, filtroTecnico: filtroEscopo(escopoTecnico), quem: session.user }),
     prisma.preferenciaUsuario.findUnique({ where: { usuarioId_chave: { usuarioId, chave: CHAVE_SINO_LIDOS } }, select: { valor: true } }),
   ]);
   const hoje = chaveHojeBR();
   const lidos = lerLidos(guardado?.valor, hoje);
-  return NextResponse.json({ ...sino, total: numeroDoSino(sino, lidos, hoje), totalGeral: totalDoSino(sino), lidos: avisosLidos(sino, lidos, hoje) });
+  // As contas vencidas (lacunas do Conta Azul) aparecem na lista do sino, mas não entram no número vermelho
+  const foraDoNumero = { contasPagarVencidas: soNoPainel.contasPagarVencidas ?? 0, contasReceberVencidas: soNoPainel.contasReceberVencidas ?? 0 };
+  return NextResponse.json({ ...sino, foraDoNumero, total: numeroDoSino(sino, lidos, hoje), totalGeral: totalDoSino(sino), lidos: avisosLidos(sino, lidos, hoje) });
 }

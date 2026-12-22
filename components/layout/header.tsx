@@ -307,6 +307,8 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
       {doPainel("osAFaturar")}
       {/* Faturar o mês PR4: o que a geração automática fez (ou a falha dela), fora do número vermelho */}
       {doPainel("faturasAuto")}
+      {doPainel("contasPagarVencidas")}
+      {doPainel("contasReceberVencidas")}
       {doPainel("despesasDuplicadas")}
       {doPainel("receitasSemNfse")}
       {podeVer("financeiro", "medicoes") && (alertas?.faturamentoContratos ?? 0) > 0 && <AlertaItem href="/financeiro/faturamento-contratos?atencao=1" icone={CalendarX2} cor="text-atrasado" label="Faturamento de contrato parado" valor={alertas?.faturamentoContratos ?? 0} {...toque("faturamentoContratos")} />}
