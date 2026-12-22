@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { precosAprovadosNaOs } from "@/lib/faturamento/fatura";
 
 export interface MedicaoDaOs {
   id: string;
@@ -80,7 +81,7 @@ export async function travarParaFaturar(tx: Prisma.TransactionClient, o: {
  * A mensalidade do contrato NUNCA entra aqui: ela é cobrada pelo faturamento mensal do contrato.
  */
 export async function itensFaturaveisDaOs(osId: string, op: { semMaterialCampo?: boolean } = {}) {
-  const [itens, adicionais] = await Promise.all([
+  const [executados, adicionais, os] = await Promise.all([
     prisma.osItemOrcamento.findMany({
       // PJ4.2 (item 17): o material de campo do contrato que escolheu como cobrá-lo tem caminho próprio (fatura do mês
       // ou fatura dos materiais): a consolidação dos serviços da OS não o leva
@@ -92,9 +93,45 @@ export async function itensFaturaveisDaOs(osId: string, op: { semMaterialCampo?:
       where: { ordemServicoId: osId, statusCobranca: "COBRAR", valor: { gt: 0 } },
       orderBy: { criadoEm: "asc" },
     }),
+    // Orçamento de ponta a ponta (22/12): o item que veio do orçamento é cobrado pelo preço que o cliente aprovou
+    // (desconto de cada grupo e ISS), não pelo preço de lista copiado no "Gerar OS"
+    prisma.ordemServico.findUnique({ where: { id: osId }, select: { orcamentoOrigem: { select: SELECT_ORC_DA_OS } } }),
   ]);
+  const orc = os?.orcamentoOrigem?.tipo === "COMUM" ? os.orcamentoOrigem : null;
+  const precos = precosAprovadosNaOs(executados, orc);
+  const itens = executados.map((it, k) => {
+    const p = precos[k];
+    return p ? { ...it, valorTotal: new Prisma.Decimal(p.valorTotal), valorUnitario: new Prisma.Decimal(p.valorUnitario) } : it;
+  });
   return { itens, adicionais };
 }
+
+/** Os itens da OS pelo preço aprovado no orçamento de origem: o total e o executado (os cartões da aba Cobrança da OS) */
+export async function itensAprovadosDaOs(db: Db, osId: string): Promise<{ orcado: number; executado: number } | null> {
+  const os = await db.ordemServico.findUnique({
+    where: { id: osId },
+    select: {
+      orcamentoOrigem: { select: SELECT_ORC_DA_OS },
+      itensOrcamento: { select: { descricao: true, quantidade: true, valorTotal: true, orcamentoServicoId: true, tipo: true, produtoId: true, executado: true } },
+    },
+  });
+  if (!os) return null;
+  const orc = os.orcamentoOrigem?.tipo === "COMUM" ? os.orcamentoOrigem : null;
+  const precos = precosAprovadosNaOs(os.itensOrcamento, orc);
+  let orcado = 0; let executado = 0;
+  os.itensOrcamento.forEach((it, k) => {
+    const v = precos[k]?.valorTotal ?? Number(it.valorTotal);
+    orcado += v; if (it.executado) executado += v;
+  });
+  return { orcado: Math.round(orcado * 100) / 100, executado: Math.round(executado * 100) / 100 };
+}
+
+/** O orçamento de origem como o faturamento da OS lê (lib/faturamento/fatura › precosAprovadosNaOs) */
+const SELECT_ORC_DA_OS = {
+  tipo: true, descontoServicos: true, tipoDescontoServicos: true, descontoProdutos: true, tipoDescontoProdutos: true, issAliquota: true,
+  servicos: { select: { id: true, descricao: true, quantidade: true, valorUnitario: true, valorTotal: true } },
+  produtos: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, produtoId: true } },
+} as const;
 
 /* ───────────────────────── P5 — faturamento parcial ───────────────────────── */
 
@@ -142,6 +179,8 @@ export async function medicoesDaOrigem(db: Db, origem: { orcamentoId?: string | 
 
 export interface FaturamentoDaOrigem {
   total: number; faturado: number; saldo: number;
+  /** Só na OS: o valor dos itens pelo preço que o cliente aprovou no orçamento de origem (todos e os executados) */
+  itensAprovados?: { orcado: number; executado: number } | null;
   faturas: { id: string; numero: string; status: string; valor: number; parcial: boolean; percentual: number | null; criadoEm: string; nfNumero: string | null }[];
   /** Medição NÃO avulsa viva (medição de contrato / manual) que já cobre a origem: a origem conta como faturada por inteiro */
   outra: MedicaoDaOs | null;
@@ -164,7 +203,9 @@ export async function faturamentoDaOrigem(db: Db, origem: { orcamentoId?: string
   const faturado = outra || cheia ? Math.max(Number(total), somaAvulsas) : somaAvulsas;
   const saldo = Math.round(Math.max(0, Number(total) - faturado) * 100) / 100;
   const resumo = (m: MedicaoFat): MedicaoDaOs => ({ id: m.id, numero: m.numero, tokenPublico: m.tokenPublico, avulsa: m.avulsa });
+  const itensAprovados = origem.osId && !origem.orcamentoId ? await itensAprovadosDaOs(db, origem.osId) : null;
   return {
+    itensAprovados,
     total: Math.round(Number(total) * 100) / 100, faturado, saldo, outra: outra ? resumo(outra) : null,
     ultima: avulsas.length ? resumo(avulsas[avulsas.length - 1]) : null,
     faturas: avulsas.map((m) => ({
