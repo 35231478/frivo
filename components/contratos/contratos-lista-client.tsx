@@ -62,8 +62,8 @@ const STATUS_ATIVOS = "ATIVOS";
 // Os dias de aviso da empresa aparecem no atalho "Vencendo" do resumo (resumo.diasAviso); aqui o texto é fixo
 const AJUDA = "O valor é o de cada cobrança. Ativos são os contratos com status Ativo ou Em renovação. Vencido é o ativo com a vigência já passada: continua ativo e não encerra sozinho. Os cartões do alto filtram a lista.";
 
-export function ContratosListaClient({ contratos, total, pagina, porPagina, somaMensalFiltrada, resumo, opcoesClientes, hoje: hojeProp }: {
-  contratos: ContratoView[]; total: number; pagina: number; porPagina: number; somaMensalFiltrada: number; resumo: Resumo; opcoesClientes: OpcaoBusca[];
+export function ContratosListaClient({ contratos, total, pagina, porPagina, somaMensalFiltrada, somaAnualFiltrada, resumo, opcoesClientes, hoje: hojeProp }: {
+  contratos: ContratoView[]; total: number; pagina: number; porPagina: number; somaMensalFiltrada: number; somaAnualFiltrada: number; resumo: Resumo; opcoesClientes: OpcaoBusca[];
   /** Hoje (dia civil, "AAAA-MM-DD"), do servidor: o "Restam X meses" e o progresso saem dele */
   hoje?: string;
 }) {
@@ -193,7 +193,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
               <span className="flex items-center gap-3 shrink-0" data-somas-filtradas>
                 <span>{total === 1 ? "1 filtrado" : `${total} filtrados`}</span>
                 <span className="tabular-nums" title="O que a lista mostra, equivalente por mês">{formatarMoeda(somaMensalFiltrada)}<span className="text-ink-muted">/mês</span></span>
-                <span className="tabular-nums" title="O que a lista mostra, equivalente por ano">{formatarMoeda(somaMensalFiltrada * 12)}<span className="text-ink-muted">/ano</span></span>
+                <span className="tabular-nums" title="O que a lista mostra, equivalente por ano">{formatarMoeda(somaAnualFiltrada)}<span className="text-ink-muted">/ano</span></span>
               </span>
             </span>
           }

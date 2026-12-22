@@ -125,6 +125,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       pagina={pagina}
       porPagina={porPagina}
       somaMensalFiltrada={porMes(agregadoFiltrado)}
+      somaAnualFiltrada={equivalenteEmMeses(agregadoFiltrado, 12)}
       resumo={{
         ativos: cartoes.ativos.q, valorMensalTotal: valorMensalAtivos, valorAnualTotal: equivalenteEmMeses(gAtivos, 12),
         vencendo: cartoes.vencendo.q, vencidos: cartoes.vencidos.q, diasAviso, cartoes,
