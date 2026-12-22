@@ -7,10 +7,10 @@
   "exclamacao": 0,
   "titleCase": 0,
   "textoLongo": 0,
-  "termo": 37,
-  "tom": 48,
+  "termo": 33,
+  "tom": 40,
   "fraseLonga": 25,
-  "orientacao": 19
+  "orientacao": 15
  },
  "totaisExcecoes": {
   "emoji": 0,
@@ -41,9 +41,7 @@
    "components/cadastros/editores/editor-perfil.tsx": 1,
    "components/config/tela-inicial-client.tsx": 1,
    "components/config/telas/tela-inicial.tsx": 1,
-   "components/equipamentos/cadastro-por-foto.tsx": 1,
    "components/estoque/contagem/contar.tsx": 1,
-   "components/forms/equipamento-form.tsx": 3,
    "components/os/os-financeiro.tsx": 1,
    "components/perfil/dois-fatores.tsx": 1,
    "components/projetos/obra-da-nota.tsx": 1,
@@ -63,14 +61,7 @@
    "lib/utils.ts": 1
   },
   "tom": {
-   "app/(dashboard)/error.tsx": 1,
-   "app/(portal)/portal/(protegido)/error.tsx": 1,
-   "app/error.tsx": 1,
-   "app/global-error.tsx": 2,
    "components/comissoes/relatorio-comissoes.tsx": 1,
-   "components/medicao/aprovacao-medicao.tsx": 1,
-   "components/orcamento/aprovacao-publica.tsx": 1,
-   "components/relatorio/aprovacao-relatorio.tsx": 1,
    "lib/acesso/recuperacao.ts": 1,
    "lib/acesso/sem-sessao.ts": 2,
    "lib/admissao/admissao-server.ts": 1,
@@ -135,15 +126,11 @@
    "components/financeiro/conta-financeira-editar.tsx": 1,
    "components/fiscal/dados-fiscais-client.tsx": 1,
    "components/forms/cliente-form.tsx": 1,
-   "components/forms/colaborador-form.tsx": 1,
    "components/ia/conversa-frivo-ia.tsx": 2,
-   "components/medicao/aprovacao-medicao.tsx": 1,
-   "components/orcamento/aprovacao-publica.tsx": 1,
    "components/os/conferir-enviar-relatorio.tsx": 1,
    "components/os/ficha/formularios-aba.tsx": 1,
    "components/perfil/perfil-client.tsx": 1,
    "components/pmoc/pmoc-futuras.tsx": 1,
-   "components/relatorio/aprovacao-relatorio.tsx": 1,
    "components/tecnico/perfil.tsx": 1
   }
  },

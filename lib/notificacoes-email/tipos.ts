@@ -16,11 +16,11 @@ type Exige = [modulo: string, acao: Acao][];
 export interface DefTipoEmail { id: TipoEmail; rotulo: string; dica: string; /** basta uma; vazio = todos */ exige: Exige }
 
 export const DEF_TIPOS_EMAIL: DefTipoEmail[] = [
-  { id: "ORCAMENTO_RESPOSTA", rotulo: "Resposta do cliente ao orçamento", dica: "O cliente aprovou, recusou ou pediu ajuste num orçamento que você criou.", exige: [["orcamentos", "criar"]] },
+  { id: "ORCAMENTO_RESPOSTA", rotulo: "Resposta do cliente ao orçamento", dica: "O cliente aprovou, recusou ou pediu ajuste num orçamento criado pelo próprio usuário.", exige: [["orcamentos", "criar"]] },
   { id: "ORCAMENTO_A_FAZER", rotulo: "Orçamento a fazer", dica: "Uma OS pediu orçamento, e de novo quando o prazo dele vence.", exige: [["orcamentos", "criar"]] },
-  { id: "PEDIDO_NF", rotulo: "Nota fiscal do seu pedido de compra", dica: "Chegou a NF de um pedido de compra que você fez.", exige: [] },
-  { id: "OCORRENCIAS", rotulo: "Pendências técnicas abertas", dica: "O resumo das pendências técnicas que estão com você.", exige: [["ocorrencias", "tratarParado"], ["ocorrencias", "tratarAtencao"], ["ocorrencias", "tratarReclamacao"], ["ocorrencias", "tratarImpedimento"]] },
-  { id: "ADMISSAO", rotulo: "Admissão assinada", dica: "O colaborador assinou a admissão digital que você gerou.", exige: [["admissao", "gerenciar"]] },
+  { id: "PEDIDO_NF", rotulo: "Nota fiscal do seu pedido de compra", dica: "Chegou a NF de um pedido de compra feito pelo próprio usuário.", exige: [] },
+  { id: "OCORRENCIAS", rotulo: "Pendências técnicas abertas", dica: "O resumo das pendências técnicas sob responsabilidade do usuário.", exige: [["ocorrencias", "tratarParado"], ["ocorrencias", "tratarAtencao"], ["ocorrencias", "tratarReclamacao"], ["ocorrencias", "tratarImpedimento"]] },
+  { id: "ADMISSAO", rotulo: "Admissão assinada", dica: "O colaborador assinou a admissão digital gerada pelo próprio usuário.", exige: [["admissao", "gerenciar"]] },
 ];
 
 export type PreferenciaEmail = Partial<Record<TipoEmail, boolean>>;

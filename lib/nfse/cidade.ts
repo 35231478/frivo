@@ -159,7 +159,7 @@ export function statusNfe(p: { inscricaoEstadual: boolean; naturezas: number; re
   if (!p.certificado) faltas.push("Certificado digital A1 (o mesmo da NFS-e)");
   const nada = !p.naturezas && !p.regras;
   const estado: EstadoTipoNota = faltas.length ? (nada ? "NAO_CONFIGURADA" : "INCOMPLETA") : "EM_BREVE";
-  const texto = estado === "EM_BREVE" ? "Tudo pronto. A emissão da NF-e de produto pelo Frivo ainda não está disponível."
+  const texto = estado === "EM_BREVE" ? "Configuração completa. A emissão da NF-e de produto pelo Frivo ainda não está disponível."
     : `Falta: ${faltas.length} ${faltas.length === 1 ? "item" : "itens"}. A emissão da NF-e de produto ainda não está disponível.`;
   return { tipo: "NFE", titulo: "NF-e (nota de produto)", estado, faltas, texto, href: p.href };
 }

@@ -274,7 +274,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
           {aceitaXml ? (
             <p className="text-xs text-ink-muted flex items-center gap-1" data-dica-xml>
               Vários de uma vez (até 500 notas e 5 MB juntos). Nenhum dado é gravado antes da confirmação.
-              <Dica rotulo="Notas que ficam de fora" lado="direita" texto="Nota de compra (emitida por outro para a empresa), de outra empresa, para a própria empresa (transferência entre matriz e filial), sem destinatário identificado, arquivo que não é NF-e e a mesma nota repetida ficam de fora, com o motivo." />
+              <Dica rotulo="Notas que ficam de fora" lado="direita" texto="Ficam de fora, com o motivo: nota de compra (emitida por outro para a empresa) e nota de outra empresa. Também a nota para a própria empresa (transferência entre matriz e filial) e a sem destinatário identificado. O mesmo vale para arquivo que não é NF-e e para nota repetida." />
             </p>
           ) : <p className="text-xs text-ink-muted">Excel (.xlsx) ou CSV, até 5 MB e 5.000 linhas. Nenhum dado é gravado antes da confirmação.</p>}
           {xmlRecusados.length > 0 && (
