@@ -11446,6 +11446,15 @@ model NotaFiscalProduto {
   /// "id-N" (a N-ésima de novo): o PlugNotas guarda a rejeitada pelo idIntegracao e recusaria repetir o mesmo
   tentativa                 Int       @default(0)
   emitidaPorId              String?   @map("emitida_por_id")
+  /// Cancelamento (PR4): PENDENTE (pedido, a SEFAZ ainda não respondeu), CONCLUIDO (a nota fica CANCELADO) ou
+  /// REJEITADO (a nota segue emitida; o motivo fica em cancelamentoMotivo). Vazio = nunca pedido
+  cancelamentoStatus        String?   @map("cancelamento_status")
+  cancelamentoJustificativa String?   @map("cancelamento_justificativa")
+  cancelamentoPedidoEm      DateTime? @map("cancelamento_pedido_em")
+  cancelamentoProtocolo     String?   @map("cancelamento_protocolo")
+  cancelamentoMotivo        String?   @map("cancelamento_motivo")
+  canceladaEm               DateTime? @map("cancelada_em")
+  canceladaPorId            String?   @map("cancelada_por_id")
   criadoEm                  DateTime  @default(now()) @map("criado_em")
   atualizadoEm              DateTime  @updatedAt @map("atualizado_em")
 
@@ -11455,6 +11464,7 @@ model NotaFiscalProduto {
   orcamento    Orcamento?                @relation(fields: [orcamentoId], references: [id], onDelete: SetNull)
   itens        NotaFiscalProdutoItem[]
   eventos      NotaFiscalProdutoEvento[]
+  correcoes    NotaFiscalProdutoCce[]
 
   @@unique([empresaId, ambiente, serie, numero])
   @@index([empresaId, status])
@@ -11511,4 +11521,28 @@ model NotaFiscalProdutoEvento {
 
   @@index([notaId])
   @@map("notas_fiscais_produto_eventos")
+}
+
+/// Carta de correção (CC-e) da NF-e de produto (PR4). Cada nova substitui a anterior na SEFAZ (leva todas as correções);
+/// até 20 por nota. A sequência é a nossa (1, 2, …); a da SEFAZ vem na consulta.
+model NotaFiscalProdutoCce {
+  id           String    @id @default(cuid())
+  empresaId    String    @map("empresa_id")
+  notaId       String    @map("nota_id")
+  sequencia    Int
+  correcao     String
+  /// PENDENTE (enviada, a SEFAZ ainda não respondeu), CONCLUIDO ou REJEITADO
+  status       String    @default("PENDENTE")
+  protocolo    String?
+  motivo       String?
+  registradaEm DateTime? @map("registrada_em")
+  usuarioId    String?   @map("usuario_id")
+  criadoEm     DateTime  @default(now()) @map("criado_em")
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em")
+
+  nota NotaFiscalProduto @relation(fields: [notaId], references: [id], onDelete: Cascade)
+
+  @@unique([notaId, sequencia])
+  @@index([empresaId])
+  @@map("notas_fiscais_produto_cces")
 }

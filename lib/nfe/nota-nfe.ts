@@ -385,3 +385,65 @@ export function corpoNfePlugNotas(n: DadosNfe) {
 }
 
 export type CorpoNfePlugNotas = ReturnType<typeof corpoNfePlugNotas>;
+
+/* ───────── Cancelamento e carta de correção (PR4) ───────── */
+
+/** Prazo do cancelamento comum: 24 h da autorização (depois disso, a saída é a NF-e de devolução) */
+export const PRAZO_CANCELAMENTO_HORAS = 24;
+/** Prazo da carta de correção: 30 dias (720 h) da autorização */
+export const PRAZO_CCE_DIAS = 30;
+/** A SEFAZ aceita até 20 cartas de correção por nota */
+export const MAXIMO_CCE = 20;
+export const JUSTIFICATIVA_MIN = 15;
+export const JUSTIFICATIVA_MAX = 255;
+export const CORRECAO_MIN = 15;
+export const CORRECAO_MAX = 1000;
+
+const HORA_MS = 3_600_000;
+
+export interface NotaParaEvento {
+  status: string;
+  autorizadaEm: Date | string | null;
+  cancelamentoStatus?: string | null;
+  correcoes?: { status: string }[];
+}
+
+const dataDe = (v: Date | string | null) => (v == null ? null : v instanceof Date ? v : new Date(v));
+
+/** Até quando a nota pode ser cancelada (null = não foi autorizada) */
+export function cancelaAte(n: Pick<NotaParaEvento, "autorizadaEm">): Date | null {
+  const a = dataDe(n.autorizadaEm);
+  return a ? new Date(a.getTime() + PRAZO_CANCELAMENTO_HORAS * HORA_MS) : null;
+}
+/** Até quando a nota aceita carta de correção */
+export function corrigeAte(n: Pick<NotaParaEvento, "autorizadaEm">): Date | null {
+  const a = dataDe(n.autorizadaEm);
+  return a ? new Date(a.getTime() + PRAZO_CCE_DIAS * 24 * HORA_MS) : null;
+}
+
+type Pode = { ok: true } | { ok: false; motivo: string };
+
+/** Se a nota pode ser cancelada agora, ou o porquê não */
+export function podeCancelarNfe(n: NotaParaEvento, agora = new Date()): Pode {
+  if (n.status === "CANCELADO") return { ok: false, motivo: "A nota já está cancelada." };
+  if (n.status !== "CONCLUIDO") return { ok: false, motivo: "Só a nota emitida pode ser cancelada." };
+  if (n.cancelamentoStatus === "PENDENTE") return { ok: false, motivo: "O cancelamento já foi pedido. Aguarde a SEFAZ." };
+  const ate = cancelaAte(n);
+  if (!ate || agora > ate) return { ok: false, motivo: `O prazo de cancelamento (${PRAZO_CANCELAMENTO_HORAS} h da autorização) acabou. Emita uma NF-e de devolução.` };
+  return { ok: true };
+}
+
+/** Se a nota aceita carta de correção agora, ou o porquê não */
+export function podeCorrigirNfe(n: NotaParaEvento, agora = new Date()): Pode {
+  if (n.status !== "CONCLUIDO") return { ok: false, motivo: "Só a nota emitida aceita carta de correção." };
+  if (n.cancelamentoStatus === "PENDENTE") return { ok: false, motivo: "A nota tem um cancelamento em andamento." };
+  const correcoes = n.correcoes ?? [];
+  if (correcoes.some((c) => c.status === "PENDENTE")) return { ok: false, motivo: "A carta anterior ainda está com a SEFAZ. Aguarde a resposta." };
+  if (correcoes.filter((c) => c.status === "CONCLUIDO").length >= MAXIMO_CCE) return { ok: false, motivo: `A nota já tem ${MAXIMO_CCE} cartas de correção, o máximo.` };
+  const ate = corrigeAte(n);
+  if (!ate || agora > ate) return { ok: false, motivo: `O prazo da carta de correção (${PRAZO_CCE_DIAS} dias da autorização) acabou.` };
+  return { ok: true };
+}
+
+/** Texto da justificativa ou da correção: espaços juntos, sem quebra de linha (a SEFAZ não aceita) */
+export const textoDoEvento = (t: string) => t.replace(/\s+/g, " ").trim();

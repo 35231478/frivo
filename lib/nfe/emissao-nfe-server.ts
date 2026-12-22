@@ -11,6 +11,8 @@
  *  - reenviarNfeProduto: a nota com falha vai de novo, com o mesmo número, depois de corrigido o que faltava.
  */
 import { prisma } from "@/lib/prisma";
+import { ErroNfe } from "@/lib/nfe/erro-nfe";
+import { atualizarEventosPendentes } from "@/lib/nfe/eventos-nfe-server";
 import { digitos } from "@/lib/documento";
 import { formatarMoeda } from "@/lib/utils";
 import type { Pendencia } from "@/lib/nfse/nota";
@@ -26,9 +28,7 @@ import {
   pendenciasEmitenteNfe, statusDoResumo, valoresDaNota, type DestinatarioNfe, type ItemNfe, type StatusNfe, type TransporteNfe,
 } from "@/lib/nfe/nota-nfe";
 
-export class ErroNfe extends Error {
-  constructor(message: string, public status = 400, public pendencias: Pendencia[] = []) { super(message); }
-}
+export { ErroNfe };
 
 export type OrigemNfe = { tipo: "RECEITA" | "ORCAMENTO"; id: string };
 /** Linha informada na tela (só a receita sem orçamento: os produtos e quantidades vêm de quem emite) */
@@ -306,7 +306,11 @@ export const idIntegracaoNfe = (n: { id: string; tentativa: number }) => (n.tent
 const SELECT_NOTA = {
   id: true, tentativa: true, status: true, serie: true, numero: true, chave: true, protocolo: true, motivo: true, autorizadaEm: true,
   plugnotasId: true, valorTotal: true, destNome: true, origem: true, contaReceberId: true, orcamentoId: true, consultas: true, criadoEm: true,
+  // PR4: o cancelamento e as cartas de correção (a última primeiro)
+  cancelamentoStatus: true, cancelamentoJustificativa: true, cancelamentoMotivo: true, cancelamentoPedidoEm: true, canceladaEm: true,
+  correcoes: { select: { id: true, sequencia: true, correcao: true, status: true, motivo: true, criadoEm: true }, orderBy: { sequencia: "desc" } },
 } as const;
+export { SELECT_NOTA };
 
 export async function emitirNfeProduto(empresaId: string, usuarioId: string | null, e: EntradaNfe) {
   const ocupante = await notaOcupante(empresaId, e.origem);
@@ -421,7 +425,11 @@ export async function consultarNfeProduto(empresaId: string, notaId: string, usu
   const n = await prisma.notaFiscalProduto.findFirst({ where: { id: notaId, empresaId }, select: { ...SELECT_NOTA, empresa: { select: { fiscal: { select: { emitenteCnpj: true } } } } } });
   if (!n) throw new ErroNfe("Nota não encontrada.", 404);
   const { empresa, ...nota } = n;
-  if (!aguardandoNfe(nota.status)) return nota;
+  if (!aguardandoNfe(nota.status)) {
+    // emitida: o que pode estar pendente é o cancelamento ou a carta de correção (PR4)
+    if (await atualizarEventosPendentes(nota, usuarioId)) return prisma.notaFiscalProduto.findUniqueOrThrow({ where: { id: nota.id }, select: SELECT_NOTA });
+    return nota;
+  }
   const cnpj = empresa.fiscal?.emitenteCnpj ?? "";
   let resumo: Record<string, unknown> | null;
   try {
@@ -521,6 +529,13 @@ export async function reenviarNfeProduto(empresaId: string, notaId: string, usua
     });
   });
   return enviar(empresaId, n.id, usuarioId);
+}
+
+/** Uma nota, como a tela mostra (depois de cancelar ou corrigir) */
+export async function notaNfe(empresaId: string, notaId: string) {
+  const n = await prisma.notaFiscalProduto.findFirst({ where: { id: notaId, empresaId }, select: SELECT_NOTA });
+  if (!n) throw new ErroNfe("Nota não encontrada.", 404);
+  return n;
 }
 
 /** As NF-e de uma origem (a tela mostra a última e o histórico) */

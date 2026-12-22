@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, ChevronDown, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, ChevronDown, FilePenLine, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,7 @@ import { formatarMoeda } from "@/lib/utils";
 import { formatarNumeroNfe, formatarSerieNfe } from "@/lib/nfe/serie-nfe";
 import { aguardandoNfe, LABEL_STATUS_NFE, MODALIDADES_FRETE, rotuloNumeroNfe, type StatusNfe } from "@/lib/nfe/nota-nfe";
 import type { Pendencia } from "@/lib/nfse/nota";
+import { CancelarNfe, CartaCorrecaoNfe, SituacaoEventosNfe } from "@/components/fiscal/eventos-nfe";
 
 export type OrigemNfeTela = { tipo: "RECEITA" | "ORCAMENTO"; id: string };
 
@@ -44,10 +45,18 @@ interface Proposta {
   avisos: string[];
   informacoesComplementares: string | null;
 }
+export interface CceTela { id: string; sequencia: number; correcao: string; status: string; motivo: string | null; criadoEm: string }
 export interface NotaNfeTela {
   id: string; status: string; serie: number; numero: number; chave: string | null; protocolo: string | null; motivo: string | null;
   autorizadaEm: string | null; valorTotal: number | string; destNome: string; tentativa: number;
+  /** PR4: o cancelamento (PENDENTE, CONCLUIDO, REJEITADO) e as cartas de correção, a última primeiro */
+  cancelamentoStatus?: string | null; cancelamentoJustificativa?: string | null; cancelamentoMotivo?: string | null; canceladaEm?: string | null;
+  correcoes?: CceTela[];
 }
+
+/** Algo da nota ainda está com a SEFAZ: a emissão, o cancelamento ou a carta de correção */
+export const notaEmAndamento = (n: NotaNfeTela) =>
+  aguardandoNfe(n.status) || n.cancelamentoStatus === "PENDENTE" || !!n.correcoes?.some((c) => c.status === "PENDENTE");
 interface Linha { chave: number; produtoId: string; quantidade: number | null; valorUnitario: number | null }
 interface Transporte {
   modalidadeFrete: number; transpNome: string; transpCpfCnpj: string; transpInscricaoEstadual: string; transpEndereco: string;
@@ -102,7 +111,7 @@ export function useNotaNfe(inicial: NotaNfeTela | null, aoMudar?: (n: NotaNfeTel
   }, [nota, atualizar]);
 
   useEffect(() => {
-    if (!nota || !aguardandoNfe(nota.status) || tentativas.current >= 8) return;
+    if (!nota || !notaEmAndamento(nota) || tentativas.current >= 8) return;
     const t = setTimeout(() => { tentativas.current += 1; void consultar(true); }, 4000);
     return () => clearTimeout(t);
   }, [nota, consultar]);
@@ -119,11 +128,14 @@ export function useNotaNfe(inicial: NotaNfeTela | null, aoMudar?: (n: NotaNfeTel
     } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setReenviando(false); }
   }, [nota, atualizar]);
 
-  return { nota, consultando, reenviando, pendencias, consultar: () => consultar(false), reenviar };
+  // depois de cancelar ou corrigir: a nota nova e a contagem das consultas automáticas recomeça
+  const trocar = useCallback((n: NotaNfeTela) => { tentativas.current = 0; atualizar(n); }, [atualizar]);
+  return { nota, consultando, reenviando, pendencias, consultar: () => consultar(false), reenviar, trocar };
 }
 
 /** O resultado de uma nota: situação, número, chave ou motivo da falha, e as ações que cabem */
-export function ResultadoNfe({ nota, consultando, reenviando, pendencias, consultar, reenviar }: ReturnType<typeof useNotaNfe> & { nota: NotaNfeTela }) {
+export function ResultadoNfe({ nota, consultando, reenviando, pendencias, consultar, reenviar, trocar }: ReturnType<typeof useNotaNfe> & { nota: NotaNfeTela }) {
+  const [evento, setEvento] = useState<"cancelar" | "corrigir" | null>(null);
   return (
     <div className="space-y-3" data-resultado-nfe={nota.status}>
       <div className="flex flex-wrap items-center gap-2">
@@ -140,15 +152,24 @@ export function ResultadoNfe({ nota, consultando, reenviando, pendencias, consul
       {(nota.status === "REJEITADO" || nota.status === "DENEGADO") && nota.motivo && (
         <div role="alert" className="bg-atrasado-claro text-atrasado-texto text-sm rounded-lg px-3 py-2" data-motivo-nfe>{nota.motivo}</div>
       )}
+      <SituacaoEventosNfe nota={nota} />
       <ListaPendencias pendencias={pendencias} />
       <div className="flex flex-wrap gap-2">
-        {aguardandoNfe(nota.status) && (
+        {notaEmAndamento(nota) && (
           <Button variant="outline" size="sm" onClick={consultar} loading={consultando} data-acao="consultar-nfe"><RefreshCw className="w-4 h-4" />Atualizar situação</Button>
         )}
         {nota.status === "REJEITADO" && (
           <Button size="sm" onClick={reenviar} loading={reenviando} data-acao="reenviar-nfe">Enviar de novo</Button>
         )}
+        {nota.status === "CONCLUIDO" && nota.cancelamentoStatus !== "PENDENTE" && (
+          <>
+            <Button variant="outline" size="sm" onClick={() => setEvento("corrigir")} data-acao="abrir-cce"><FilePenLine className="w-4 h-4" />Carta de correção</Button>
+            <Button variant="outline" size="sm" onClick={() => setEvento("cancelar")} data-acao="abrir-cancelar-nfe"><Ban className="w-4 h-4" />Cancelar NF-e</Button>
+          </>
+        )}
       </div>
+      <CancelarNfe nota={nota} aberto={evento === "cancelar"} onFechar={() => setEvento(null)} onPronto={(n, fechar) => { if (fechar) setEvento(null); trocar(n); }} />
+      <CartaCorrecaoNfe nota={nota} aberto={evento === "corrigir"} onFechar={() => setEvento(null)} onPronto={(n, fechar) => { if (fechar) setEvento(null); trocar(n); }} />
     </div>
   );
 }
@@ -422,6 +443,7 @@ export function NfeDaOrigem({ origem }: { origem: OrigemNfeTela }) {
   useEffect(() => { void carregar(); }, [carregar]);
 
   const atual = notas?.find((n) => n.status !== "CANCELADO") ?? null;
+  const canceladas = notas?.filter((n) => n.status === "CANCELADO") ?? [];
   const acompanhamento = useNotaNfe(atual, () => void carregar());
   return (
     <div className="space-y-3" data-nfe-origem={origem.tipo}>
@@ -430,8 +452,18 @@ export function NfeDaOrigem({ origem }: { origem: OrigemNfeTela }) {
         {notas && !atual && <Button size="sm" onClick={() => setAberto(true)} data-acao="abrir-emitir-nfe">Emitir NF-e</Button>}
       </div>
       {notas === null && <p className="text-sm text-ink-muted">Carregando…</p>}
-      {notas && !atual && <p className="text-sm text-ink-muted" data-nfe-vazio>Nenhuma NF-e emitida para os produtos deste orçamento.</p>}
+      {notas && !atual && !canceladas.length && <p className="text-sm text-ink-muted" data-nfe-vazio>Nenhuma NF-e emitida para os produtos deste orçamento.</p>}
       {acompanhamento.nota && <ResultadoNfe {...acompanhamento} nota={acompanhamento.nota} />}
+      {canceladas.length > 0 && (
+        <ul className="space-y-1.5 border-t border-surface-border pt-3" data-nfe-canceladas>
+          {canceladas.map((n) => (
+            <li key={n.id} className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2"><SituacaoNfe status={n.status} /><span className="text-sm text-ink">{rotuloNumeroNfe(n.serie, n.numero)}</span></div>
+              <SituacaoEventosNfe nota={n} />
+            </li>
+          ))}
+        </ul>
+      )}
       <EmitirNfe origem={origem} aberto={aberto} onFechar={() => { setAberto(false); void carregar(); }} />
     </div>
   );

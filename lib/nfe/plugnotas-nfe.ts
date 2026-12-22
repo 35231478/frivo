@@ -136,3 +136,53 @@ export async function consultarNfe(ref: { id?: string | null; idIntegracao: stri
   const lista = Array.isArray(r.corpo) ? r.corpo : [r.corpo];
   return lista.map(obj).find((d) => d && (!ref.id || txt(d.id) === ref.id)) ?? obj(lista[0]);
 }
+
+/* ───────── Cancelamento e carta de correção (PR4) ───────── */
+
+export interface SituacaoEvento {
+  status: "CONCLUIDO" | "REJEITADO" | "PROCESSANDO"; protocolo: string | null; motivo: string | null; data: string | null; sequencia: number | null;
+  /** O texto que o PlugNotas tem (a correção ou a justificativa): diz se a resposta é do pedido que fizemos */
+  texto: string | null;
+}
+
+/** O status que o PlugNotas devolve para o evento (cancelamento ou CC-e) */
+function situacaoDoEvento(corpo: unknown): SituacaoEvento {
+  const d = obj(obj(corpo)?.data) ?? obj(corpo);
+  const st = txt(d?.status).toUpperCase();
+  const status = st === "CONCLUIDO" ? "CONCLUIDO" : st === "REJEITADO" || st === "ERRO" ? "REJEITADO" : "PROCESSANDO";
+  const motivo = txt(d?.mensagemErro) || txt(d?.respostaSefaz) || txt(obj(corpo)?.message);
+  const seq = Number(txt(d?.numeroSequencia));
+  return {
+    status, protocolo: txt(d?.protocolo) || null, motivo: motivo || null, data: txt(d?.date) || null, sequencia: Number.isFinite(seq) && seq > 0 ? seq : null,
+    texto: txt(d?.correcao) || txt(d?.justificativa) || null,
+  };
+}
+
+/** Pede o cancelamento da NF-e autorizada (justificativa de 15 a 255 caracteres). A SEFAZ responde depois: consulte. */
+export async function cancelarNfe(id: string, justificativa: string): Promise<void> {
+  const r = await chamar(`/nfe/${encodeURIComponent(id)}/cancelamento`, { method: "POST", json: { justificativa } });
+  if (!r.ok) throw falha(r);
+}
+
+/** Situação do pedido de cancelamento. null = não há pedido lá */
+export async function situacaoCancelamentoNfe(id: string): Promise<SituacaoEvento | null> {
+  const r = await chamar(`/nfe/${encodeURIComponent(id)}/cancelamento/status`, { method: "GET" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw falha(r);
+  return situacaoDoEvento(r.corpo);
+}
+
+/** Envia a carta de correção (texto de 15 a 1.000 caracteres; a nova substitui a anterior). Devolve o protocolo. */
+export async function corrigirNfe(id: string, correcao: string): Promise<{ protocolo: string | null }> {
+  const r = await chamar(`/nfe/${encodeURIComponent(id)}/cce`, { method: "POST", json: { correcao } });
+  if (!r.ok) throw falha(r);
+  return { protocolo: txt(obj(obj(r.corpo)?.data)?.protocolo) || null };
+}
+
+/** Situação da última carta de correção da nota. null = não há carta lá */
+export async function situacaoCorrecaoNfe(id: string): Promise<SituacaoEvento | null> {
+  const r = await chamar(`/nfe/${encodeURIComponent(id)}/cce/status`, { method: "GET" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw falha(r);
+  return situacaoDoEvento(r.corpo);
+}
