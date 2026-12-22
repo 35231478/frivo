@@ -32,12 +32,12 @@ const DICA_RENOVACAO = "Ligado: o responsável técnico recebe por e-mail os dad
  */
 /** As colunas da lista (componente único: esconder, arrastar, largura e "Restaurar padrão", salvo por usuário) */
 const COLUNAS_ARTS: ColunaPro[] = [
-  { id: "numero", titulo: "ART", obrigatoria: true, largura: 150, minimo: 110 },
-  { id: "cliente", titulo: "Cliente", minimo: 180 },
-  { id: "tipo", titulo: "Tipo", largura: 150 },
-  { id: "rt", titulo: "Responsável técnico", largura: 190 },
-  { id: "prazo", titulo: "Prazo", largura: 130 },
-  { id: "situacao", titulo: "Situação", largura: 150 },
+  { id: "numero", titulo: "ART", obrigatoria: true, largura: 185, minimo: 150, classe: "whitespace-nowrap" },
+  { id: "cliente", titulo: "Cliente", minimo: 160 },
+  { id: "tipo", titulo: "Tipo", largura: 105 },
+  { id: "rt", titulo: "Responsável técnico", largura: 165 },
+  { id: "prazo", titulo: "Prazo", largura: 115, classe: "whitespace-nowrap" },
+  { id: "situacao", titulo: "Situação", largura: 140, classe: "whitespace-nowrap" },
 ];
 
 export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: {
