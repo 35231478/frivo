@@ -27,7 +27,7 @@ export const ENTIDADES = [
 ] as const;
 export type Entidade = (typeof ENTIDADES)[number];
 
-export const ACOES_ITEM = ["inativar", "reativar", "gerar-qr", "aplicar-fiscal", "definir-categoria", "cancelar"] as const;
+export const ACOES_ITEM = ["inativar", "reativar", "gerar-qr", "aplicar-fiscal", "definir-categoria", "cancelar", "emitir-nfse"] as const;
 export type AcaoItem = (typeof ACOES_ITEM)[number];
 
 /** Por requisição: acima disso o servidor recusa (evita timeout). A tela manda em partes menores. */
@@ -62,6 +62,8 @@ export interface DefAcao {
   formulario?: "fiscal-servico" | "categoria-produto";
   /** Resultado: "12 aplicados" (padrão: "12 feitas") */
   resultado?: [singular: string, plural: string];
+  /** Quantos registros a tela manda por requisição (padrão TAMANHO_PARTE). Menor na ação que fala com outro sistema */
+  tamanhoParte?: number;
 }
 
 export interface DefEntidade {
@@ -192,7 +194,18 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
       },
     },
   },
-  faturas: { modulo: "financeiro", verLista: ["financeiro", "medicoes"], singular: "fatura", plural: "faturas", acoes: {} },
+  faturas: {
+    modulo: "financeiro", verLista: ["financeiro", "medicoes"], singular: "fatura", plural: "faturas",
+    acoes: {
+      // Lacuna do Conta Azul ("Gerar notas fiscais" na lista de vendas de serviço): a emissão de sempre, fatura a fatura
+      // (lib/nfse/emitir-lote-server). De 10 em 10, porque cada nota passa pelo PlugNotas
+      "emitir-nfse": {
+        rotulo: "Emitir NFS-e", feito: "enviadas", permissao: [["financeiro", "fiscal"]], resultado: ["fatura com nota enviada", "faturas com nota enviada"],
+        tamanhoParte: 10,
+        impacto: "Cada fatura passa pela mesma emissão do botão \"Emitir NFS-e\" dela, no ambiente do emitente (homologação ou produção, como está em Dados fiscais). A fatura que ainda não foi aprovada, que já tem nota ou em que falta algum dado não emite: ela aparece no resultado com o motivo, e as outras seguem.",
+      },
+    },
+  },
 };
 
 /** Ações em massa de um cadastro padronizado: inativar/reativar com a permissão do registro. */

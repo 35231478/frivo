@@ -292,8 +292,20 @@ describe("ações por status (menu ⋮)", () => {
   it("rejeitada: corrigir e reemitir (abre a emissão na medição); sem cancelar nem reconsultar", async () => {
     await tela();
     const m = await abrirMenu("nD");
-    expect(itens(m)).toEqual([["detalhes", false], ["origem", false], ["pdf", true], ["xml", true], ["reemitir", false]]);
+    expect(itens(m)).toEqual([["detalhes", false], ["origem", false], ["pdf", true], ["xml", true], ["reemitir", false], ["excluir", false]]);
     expect($('[data-item="reemitir"]', m)!.getAttribute("href")).toBe("/financeiro/faturas/m8?nfse=emitir#nfse");
+  });
+
+  it("rejeitada: Excluir nota com falha confirma, chama o DELETE e recarrega a lista; erro do servidor vira aviso", async () => {
+    respostas["DELETE /api/fiscal/notas/nD"] = { status: 200, corpo: { ok: true } };
+    await tela();
+    await clicar($('[data-item="excluir"]', await abrirMenu("nD")));
+    expect(chamadas.filter((c) => c.metodo === "DELETE")).toEqual([{ url: "/api/fiscal/notas/nD", metodo: "DELETE" }]);
+    expect(avisos.toasts.at(-1)).toEqual(["Nota com falha excluída.", "sucesso"]);
+    expect(nav.refresh).toHaveBeenCalled();
+    respostas["DELETE /api/fiscal/notas/nD"] = { status: 409, corpo: { erro: "Só a nota com falha (rejeitada ou interrompida) pode ser excluída." } };
+    await clicar($('[data-item="excluir"]', await abrirMenu("nD")));
+    expect(avisos.toasts.at(-1)).toEqual(["Só a nota com falha (rejeitada ou interrompida) pode ser excluída.", "erro"]);
   });
 
   it("cancelada: só ver e abrir a origem (arquivos desabilitados)", async () => {
@@ -383,7 +395,7 @@ describe("gaveta de detalhes", () => {
       "15/10/2026 às 12:00 · AdministradorEnviada ao PlugNotas (Homologação (testes)).",
     ]);
     const acoes = $("[data-gaveta-acoes]", document.body)!;
-    expect($$("[data-gaveta]", acoes).map((a) => a.getAttribute("data-gaveta"))).toEqual(["reemitir", "origem"]);
+    expect($$("[data-gaveta]", acoes).map((a) => a.getAttribute("data-gaveta"))).toEqual(["reemitir", "origem", "excluir"]);
     expect($('[data-gaveta="reemitir"]', acoes)!.getAttribute("href")).toBe("/financeiro/faturas/m8?nfse=emitir#nfse");
   });
 

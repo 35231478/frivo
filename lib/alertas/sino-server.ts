@@ -81,6 +81,8 @@ export interface EntradaSino {
  * função da lista (whereListaPagar/whereListaReceber) e esta mesma URL, então o número bate com a lista.
  */
 export const SP_CONTAS_HOJE = { card: "VENCE_HOJE", periodo: "hoje" } as const;
+/** Lacunas do Conta Azul (alertas de atraso): as contas vencidas de qualquer data, o cartão "Vencidos" com o período "Todos" */
+export const SP_CONTAS_VENCIDAS = { card: "VENCIDO", periodo: "todos" } as const;
 
 const SEM_NFSE = { nfseAutorizadas: 0, nfseAutorizadaMedicaoId: null, nfseRejeitadas: 0, nfseRejeitadaMedicaoId: null, nfseAguardando: 0, nfseAguardandoMedicaoId: null };
 const SEM_VEICULOS = {
@@ -351,13 +353,21 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const avisosChegada = painel && e.avisosChegada
     ? await contarAvisosChegada(empresaId, eo).catch((err) => { console.error("[sino] aviso de chegada", err); return SEM_AVISOS_CHEGADA; })
     : SEM_AVISOS_CHEGADA;
+  // Lacunas do Conta Azul (o "Painel da IA" avisa recebimentos e pagamentos em atraso): as contas vencidas, com a mesma
+  // conta da lista no cartão "Vencidos" e o período "Todos" (o toque abre a lista assim). Quem vê as contas do dia vê
+  // estas; ficam fora do número, como as do dia
+  const periodoTodos = lerPeriodo(SP_CONTAS_VENCIDAS, agora, { permitirTodos: true });
+  const [contasPagarVencidas, contasReceberVencidas] = await Promise.all([
+    e.contasPagarHoje && temFinanceiro ? prisma.contaPagar.count({ where: whereListaPagar(empresaId, SP_CONTAS_VENCIDAS, periodoTodos, agora) }) : Promise.resolve(0),
+    e.contasReceberHoje && temFinanceiro ? prisma.contaReceber.count({ where: whereListaReceber(empresaId, SP_CONTAS_VENCIDAS, periodoTodos, agora) }) : Promise.resolve(0),
+  ]);
   // O total do sino (lidos ou não): os avisos de lib/alertas/lidos › AVISOS_DO_NUMERO; as contas do dia
   // ficam fora (são rotina de todo dia; o painel as mostra)
   return {
     ...contagem, ...conferenciaMateriais, total: totalDoSino(contagem),
     // Só o painel: as contas do dia e as OS que esperam o pedido do cliente (todas, com o R$ parado)
     foraDoNumero: {
-      contasPagarHoje, contasReceberHoje, pedidosAguardando: pedidosAguardando.quantidade, pedidosAguardandoTotal: pedidosAguardando.total,
+      contasPagarHoje, contasReceberHoje, contasPagarVencidas, contasReceberVencidas, pedidosAguardando: pedidosAguardando.quantidade, pedidosAguardandoTotal: pedidosAguardando.total,
       semNotificacoes: semNotificacao.length, semNotificacaoTecnicoId: semNotificacao.length === 1 ? semNotificacao[0].tecnicoId : null,
       pmocOsAtrasadas: pmocAtrasadas.os, pmocAtrasadoId: pmocAtrasadas.planos.length === 1 ? pmocAtrasadas.planos[0] : null,
       obrasAtrasadas: obrasAtrasadas.obras, obraAtrasadaId: obrasAtrasadas.obraId,
