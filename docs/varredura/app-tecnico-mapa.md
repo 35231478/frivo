@@ -105,6 +105,15 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Resumo do relatório desatualizado | a conferir (reabrir e concluir de novo) |
 | Lista cortada depois de concluir | a conferir |
 
+## Conferência no escritório (OS-1285, como administradora)
+
+| O que o técnico gravou | Onde aparece | Resultado |
+| --- | --- | --- |
+| Material 1,5 cil de R-32 do veículo | Movimentações: "Usado na OS · RBO1A23 · Carla · −1,5 cil" | ok |
+| Serviço extra com foto | "Decidir 1 adicional" no alto da OS e na atividade (Sala A03) | ok |
+| Andamento | "Em execução há 3h37 · Carla", "0 de 45 feitos" | ok |
+| Material na aba Produtos | "Nenhum produto adicionado. As peças e os produtos usados nesta OS aparecem aqui." | fora (tela do escritório): o texto promete o material usado, que fica em Movimentações |
+
 ## Decisões registradas
 
 - **Equipamentos do local "sem registro" ao concluir:** uma corretiva de 1 equipamento num colégio de 45 pergunta
@@ -137,5 +146,4 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 
 ## Ainda não testado
 
-Etiqueta por foto (OCR), "O que levar" (o seed não tem material previsto), primeiro acesso, e a conferência de cada dado
-na OS do escritório.
+Etiqueta por foto (OCR), "O que levar" (o seed não tem material previsto), primeiro acesso, a conferência no relatório do cliente depois de concluir.
