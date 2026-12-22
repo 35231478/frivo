@@ -49,8 +49,9 @@ describe("relatórios do financeiro no espaço apertado", () => {
 describe("faixa de resumo e listas no zoom", () => {
   it("a área de toque da ⓘ só cresce no dedo: no mouse ela não alarga a faixa de resumo (5 px para o lado)", () => {
     const dica = ler("components/ui/dica.tsx");
-    expect(dica).toMatch(/\[@media\(pointer:coarse\)\]:before:-inset-\[13px\]/);
-    expect(dica).not.toMatch(/ before:-inset-\[13px\]/);
+    expect(dica).toMatch(/className="alvo-dica /);
+    expect(dica).not.toMatch(/-inset-\[13px\]/);
+    expect(css).toMatch(/@media \(pointer: coarse\) \{ \.alvo-dica::before \{ inset: -13px; \} \}/);
   });
   it("o topo de Contas a receber e a pagar desce os botões para a linha de baixo em vez de empurrar a página", () => {
     for (const arq of ["components/financeiro/contas-receber-view.tsx", "components/financeiro/contas-pagar-view.tsx"]) {

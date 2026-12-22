@@ -605,3 +605,7 @@ html:has(.app-tecnico-rolagem) body {
   body:has([data-menu-lateral="aberto"]) [data-pagina-relatorio] table td:not(.tabular-nums) { white-space: normal; }
   body:has([data-menu-lateral="aberto"]) [data-pagina-relatorio] table td .truncate { max-width: 8rem; }
 }
+
+/* A ⓘ (components/ui/dica.tsx): alvo de toque de 44 px em volta do ícone, só na tela de toque. Com mouse os 13 px a
+   mais não servem e, perto da borda direita de uma faixa ou tabela, faziam a área rolar para o lado. */
+@media (pointer: coarse) { .alvo-dica::before { inset: -13px; } }
