@@ -8,6 +8,7 @@
  *  - o BOLETIM (os dados do PDF e da página do link): nunca custos, só o que foi vendido e medido.
  * A medição aprovada vira conta a receber no PR C.
  */
+import { documentoDoCliente, empresaDaObra, SELECT_EMPRESA_OBRA } from "@/lib/projetos/cabecalho-documento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
@@ -216,7 +217,7 @@ export async function carregarBoletim(ref: ReferenciaMedicao, origem: string | n
           ativo: true, numero: true, titulo: true, medicaoAssinatura: true,
           cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
           unidade: { select: { nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true } },
-          empresa: { select: { nome: true, nomeFantasia: true, cnpj: true, telefone: true, celular: true, email: true, endereco: true, cidade: true, estado: true, logo: true } },
+          empresa: { select: SELECT_EMPRESA_OBRA },
           etapas: { orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], select: { id: true, nome: true } },
         },
       },
@@ -266,9 +267,9 @@ export async function carregarBoletim(ref: ReferenciaMedicao, origem: string | n
   return {
     id: m.id, empresaId: m.empresaId, projetoId: m.projetoId, situacao: m.situacao as SituacaoMedicao, situacaoRotulo: LABEL_SITUACAO_MEDICAO[m.situacao as SituacaoMedicao] ?? m.situacao, ativo: m.projeto.ativo,
     pedeAssinatura: m.projeto.medicaoAssinatura, tokenPublico: m.tokenPublico,
-    empresa: { nome: e.nomeFantasia || e.nome, cnpj: e.cnpj, telefone: e.telefone ?? e.celular, email: e.email, endereco: [e.endereco, [e.cidade, e.estado].filter(Boolean).join("/")].filter(Boolean).join(" — "), logo: e.logo },
+    empresa: empresaDaObra(e),
     obra: {
-      numero: m.projeto.numero, titulo: m.projeto.titulo, cliente: m.projeto.cliente.nomeFantasia || m.projeto.cliente.nome, cpfCnpj: m.projeto.cliente.cpfCnpj,
+      numero: m.projeto.numero, titulo: m.projeto.titulo, cliente: m.projeto.cliente.nomeFantasia || m.projeto.cliente.nome, cpfCnpj: documentoDoCliente(m.projeto.cliente.cpfCnpj),
       local: u ? [u.nome, [[u.logradouro, u.numero].filter(Boolean).join(", "), u.bairro, [u.cidade, u.estado].filter(Boolean).join("/")].filter(Boolean).join(" — ")].filter(Boolean).join(" · ") : null,
     },
     medicao: { numero: m.numero, titulo: tituloMedicao(m.numero), periodo: textoPeriodo(inicio, fim), inicio, fim, base: m.base, observacao: m.observacao },

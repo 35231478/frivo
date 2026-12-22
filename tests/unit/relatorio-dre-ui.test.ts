@@ -131,6 +131,6 @@ describe("DRE: a tela", () => {
     expect(linhas[0].split(";")[0]).toBe("Linha");
     expect(linhas[0].split(";").at(-1)).toBe("Total 2026");
     expect(linhas[1].split(";").slice(0, 3)).toEqual(["01 (+) Receita bruta", "10000,00", "12000,00"]);
-    expect(linhas).toContain(`    Materiais e peças;-3000,00;${Array(11).fill("0,00").join(";")};-3000,00`);
+    expect(linhas).toContain(`"    Materiais e peças";-3000,00;${Array(11).fill("0,00").join(";")};-3000,00`);
   });
 });

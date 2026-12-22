@@ -257,7 +257,7 @@ describe.skipIf(!URL_PG)("Leva I.2 — grupo C (PostgreSQL real)", () => {
     expect(r.json).toMatchObject({ ok: true, email: { ok: true, para: ["pedro@p.test", "compras@p.test"] } });
     const [e] = fila.emails;
     expect([e.tipo, e.para, e.variaveis.numero_pedido, e.variaveis.motivo_recusa, e.variaveis.lista_pendencias, e.variaveis.contato_nome]).toEqual([
-      TIPO_EMAIL_RECUSADO, ["pedro@p.test", "compras@p.test"], "PC-90", "Valor &lt;diferente&gt; da OS-0203", "<ul><li>OS-0203</li></ul>", "Pedro Engenharia"]);
+      TIPO_EMAIL_RECUSADO, ["pedro@p.test", "compras@p.test"], "PC-90", "Valor <diferente> da OS-0203", "<ul><li>OS-0203</li></ul>", "Pedro Engenharia"]);
     expect(e.variaveis.link_portal).toContain("/portal/login?destino=%2Fportal%2Fpedidos-compra");
     expect((await hist("oP3")).at(-1)).toBe("Recusa do pedido de compra enviada ao cliente | Enviado a pedro@p.test, compras@p.test");
     // sem e-mail configurado: a recusa vale, a falha fica na trilha

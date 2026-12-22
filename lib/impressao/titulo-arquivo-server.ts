@@ -29,6 +29,14 @@ export async function metadataImpressaoRelatorio(token: string): Promise<Metadat
   return tituloDeArquivo(r ? [`Relatório ${r.ordemServico.numero}`, r.ordemServico.cliente?.nome] : [], "Relatório");
 }
 
+/** O mesmo nome, na tela de quem tem login; só da empresa da sessão */
+export async function metadataImpressaoRelatorioDaOs(id: string, empresaId: string | undefined): Promise<Metadata> {
+  const os = empresaId
+    ? await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { numero: true, cliente: { select: { nome: true } } } })
+    : null;
+  return tituloDeArquivo(os ? [`Relatório ${os.numero}`, os.cliente?.nome] : [], "Relatório");
+}
+
 /** "Medição MED-0001 - Cliente" ou "Fatura 0001 - Cliente" */
 export async function metadataImpressaoMedicao(token: string, comoFatura = false): Promise<Metadata> {
   const m = await prisma.medicao.findUnique({

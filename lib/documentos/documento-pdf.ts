@@ -120,9 +120,8 @@ export async function gerarDocumentoPdf(dados: DadosDocumentoPdf): Promise<Arqui
   );
 
   d.novaPagina();
-  d.escrever(dados.titulo, MARGEM, d.y, { tamanho: 18, fonte: d.negrito });
-  d.y += 26;
-  d.escrever(`${dados.colaborador.nome} · CPF ${dados.colaborador.cpf}`, MARGEM, d.y, { tamanho: 10, cor: C.apoio });
+  d.tituloGrande(dados.titulo, 18, 26);
+  d.escrever(`${d.caber(dados.colaborador.nome, d.util - 110, 10)} · CPF ${ou(dados.colaborador.cpf)}`, MARGEM, d.y, { tamanho: 10, cor: C.apoio });
   d.y += 24;
 
   // Enquanto não está assinado, o papel diz isso em cima — não embaixo, onde ninguém lê.
