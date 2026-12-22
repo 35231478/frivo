@@ -127,10 +127,11 @@ Não há vínculo nem resposta de formulário configurável nas tabelas de hoje.
 
 **Editar o checklist depois:**
 - **OS aberta:** a edição aparece na hora (texto novo, item novo, item tirado).
-- **OS concluída:** antes desta correção, a execução e o app mostravam a lista atual do checklist. Agora mostram a lista da conclusão (`itensNaConclusao`):
-  - o item respondido fica, com o texto da resposta, mesmo que tenha saído do checklist;
-  - o item criado depois não entra.
+- **OS concluída:** antes desta correção, a execução e o app mostravam o texto novo do item e o item criado depois, sem resposta. Agora (`itensNaConclusao`):
+  - o item criado depois da conclusão não entra;
+  - o item respondido mantém o texto da resposta;
+  - o item respondido que saiu do checklist continua no fim da lista, sem ser exigido, como já era.
 - **Fica para depois:**
-  - **Ordem do item já tirado do checklist:** a tela renumera os ativos ao salvar, e o item tirado mantém a ordem antiga. A ordem só fica congelada guardando a lista na conclusão, o que vai junto com congelar o formulário no início da atividade.
+  - **Reordenar o checklist depois da conclusão:** também reordena a OS concluída. Congelar a ordem exige guardar a lista na conclusão, o que vai junto com congelar o formulário no início da atividade.
   - **Relatório da OS:** tem a mesma questão de ordem. Fica para depois do #1352, que mexe em `lib/relatorio-os/dados.ts`.
   - **Grandeza da medição:** a tela grava a forma normalizada ao salvar (exemplo: "corrente" vira "CORRENTE_COMPRESSOR"). Não aparece na tela.

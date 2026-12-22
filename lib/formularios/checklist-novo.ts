@@ -99,20 +99,19 @@ export async function itensDoChecklist(empresaId: string, mapa: ModelosDaAtivida
 }
 
 /**
- * Atividade concluída: os itens como estavam ao concluir. Editar o checklist depois (texto, item novo, item tirado)
- * não muda a OS concluída: fica o item respondido, com o texto da resposta, mesmo que tenha saído do checklist; o
- * item não respondido só se já existia na conclusão. A ordem é a do checklist (mudar a ordem depois ainda reordena).
+ * Atividade concluída: os itens como estavam ao concluir. Editar o checklist depois não muda a OS concluída: o item
+ * criado depois da conclusão não entra, e o item respondido mantém o texto da resposta. O item respondido que saiu do
+ * checklist continua à mostra, no fim e sem ser exigido, como já era (lib/execucao/dados.ts, "antigos").
  */
 export function itensNaConclusao(
-  itens: readonly ItemChecklist[], respostas: readonly Pick<RespostaChecklistLida, "itemId" | "textoItem" | "item">[], concluidaEm: Date | null,
+  itens: readonly ItemChecklist[], respostas: readonly Pick<RespostaChecklistLida, "itemId" | "textoItem">[], concluidaEm: Date | null,
 ): ItemChecklist[] {
   if (!concluidaEm) return [...itens];
-  const respondidos = new Map<string, Pick<RespostaChecklistLida, "textoItem" | "item">>();
-  for (const r of respostas) if (!respondidos.has(r.itemId)) respondidos.set(r.itemId, r);
-  const fica = itens.filter((i) => respondidos.has(i.id) || i.criadoEm.getTime() <= concluidaEm.getTime());
-  const ids = new Set(fica.map((i) => i.id));
-  for (const [id, r] of respondidos) if (!ids.has(id)) { fica.push(r.item); ids.add(id); }
-  return fica.map((i) => { const r = respondidos.get(i.id); return r ? { ...i, texto: r.textoItem, ativo: true } : i; }).sort(porOrdem);
+  const texto = new Map<string, string>();
+  for (const r of respostas) if (!texto.has(r.itemId)) texto.set(r.itemId, r.textoItem);
+  return itens
+    .filter((i) => texto.has(i.id) || i.criadoEm.getTime() <= concluidaEm.getTime())
+    .map((i) => (texto.has(i.id) ? { ...i, texto: texto.get(i.id)! } : i));
 }
 
 /** Um item pelo id (ativo ou não), da empresa */

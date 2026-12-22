@@ -20,15 +20,14 @@ describe("itensNaConclusao", () => {
     expect(itensNaConclusao(itens, [], null)).toEqual(itens);
   });
 
-  it("concluída: texto da resposta, item tirado e respondido fica, item novo sem resposta não entra", () => {
+  it("concluída: texto da resposta; item novo sem resposta não entra; o item tirado não volta como ativo", () => {
     const renomeado = item("a", 1, { texto: "Filtro de ar limpo" });
     const tirado = item("b", 2, { ativo: false });
     const novo = item("c", 3, { criadoEm: new Date("2026-12-22T10:00:00Z") });
     const antigoSemResposta = item("d", 4);
     const r = itensNaConclusao([renomeado, novo, antigoSemResposta], [resposta(renomeado, "Filtro limpo"), resposta(tirado, "Dreno limpo")], ONTEM);
-    expect(r.map((i) => [i.id, i.texto, i.ativo])).toEqual([
-      ["a", "Filtro limpo", true], ["b", "Dreno limpo", true], ["d", "Item d", true],
-    ]);
+    // o tirado e respondido fica com a execução ("antigos": no fim, sem exigir), não nesta lista
+    expect(r.map((i) => [i.id, i.texto, i.ativo])).toEqual([["a", "Filtro limpo", true], ["d", "Item d", true]]);
   });
 
   it("o mesmo item respondido em dois equipamentos aparece uma vez; a medição mantém a faixa", () => {
