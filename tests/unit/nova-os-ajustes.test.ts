@@ -627,7 +627,7 @@ describe("vincular equipamento pela gaveta", () => {
     respostas["/api/unidades"] = { status: 200, corpo: [] };
     await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
     await clicar($("[data-vincular-equipamento]"));
-    expect(txt($d("[data-gaveta-vazia] [data-sem-endereco]"))).toContain("cadastre o local no campo Local");
+    expect(txt($d("[data-gaveta-vazia] [data-sem-endereco]"))).toContain("Cliente sem local. Cadastre o local no campo Local");
     expect($d("[data-cadastrar-equipamento]")).toBeNull();
   });
 
