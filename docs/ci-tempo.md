@@ -1,0 +1,54 @@
+# Tempo do CI: medição e o que mudou (22/12/2026)
+
+## Antes
+
+Medido nas 46 rodadas de CI de PR que passaram entre 01h e 09h30 UTC de 22/12, e nos jobs de 20 delas:
+
+| | Mediana | p90 | Máximo |
+|---|---|---|---|
+| **CI do PR, do push ao verde** | **46 min** | — | 79 min |
+| Fila: jobs esperando runner (shards) | 13,5 min | 31,4 min | 39,7 min |
+| Fila: typecheck / build | 10,2 / 11,1 min | 31,9 / 19,0 min | |
+| Execução: cada shard de teste | 12,7 min | 15,9 min | 17,2 min |
+| Execução: build de produção | 11,8 min | 12,5 min | |
+| Execução: typecheck | 5,6 min | 6,2 min | |
+| Execução: robô de varredura (rápido) | 21,2 min | 23,8 min | 40,9 min |
+
+**Para onde ia o tempo:**
+
+- **Fila.** É o maior pedaço. A conta tem 20 runners simultâneos, e cada push de PR pedia 10 jobs e cerca de 115 min de runner: 6 shards de 12,7 min, build de 11,8, robô de 21,2 e typecheck de 5,6. Com 11 sessões abrindo PR, os jobs esperam a vez. Cada minuto de runner a menos por PR encurta a fila de todos.
+- **`npm ci` em cada job:** 1,7 min × 10 jobs = 17 min de runner por PR.
+- **`prisma db push` em cada arquivo de teste com Postgres:** 692 arquivos sobem o motor do Prisma para criar o próprio schema, de 3 a 4 s cada. Isso dá cerca de um terço do tempo dos shards.
+- **Shards desiguais:** o `--shard=i/6` reparte por número de arquivos. Na mesma rodada, o shard mais leve teve 427 s de teste e o mais pesado 617 s.
+- **Trabalho repetido entre jobs:**
+  - O `next build` checava os tipos de novo (3,7 min), o que o job Typecheck já faz.
+  - O robô compilava o build de produção de novo (7,1 min), o mesmo que o job de build já tinha feito.
+
+## O que mudou (sem tirar nenhum teste nem checagem)
+
+| Mudança | Onde | Ganho esperado |
+|---|---|---|
+| `node_modules` em cache pela chave do `package-lock.json`, com o Prisma Client gerado de novo a cada rodada | `.github/actions/dependencias` | ~1,3 min por job |
+| O schema de cada teste sai do SQL do schema inteiro, gerado uma vez por rodada (`prisma migrate diff --from-empty`) e aplicado pelo psql numa transação. Só a chamada exata do push é trocada, e só em schema vazio; o resto segue no push de verdade | `tests/unit/helpers/schema-rapido.ts` | 3,6 s → 1,1 s por arquivo |
+| Teste que cria um schema pelo push e outro pelo SQL e compara o catálogo inteiro: tabelas, colunas, padrões, restrições, índices, enums e sequências | `tests/unit/schema-rapido-pg.test.ts` | garante que o schema é o mesmo |
+| Postgres do CI sem fsync, `synchronous_commit` e `full_page_writes`. O banco morre com o job | `.github/actions/postgres` | cada escrita dos testes |
+| Shards divididos pelo tempo medido de cada arquivo (mediana de 4 rodadas). Todo arquivo cai em exatamente um shard, com teste | `scripts/ci/dividir-testes.mjs`, `tests/duracoes-testes.json` | o shard mais lento vira a média |
+| O `next build` do CI não checa tipos de novo, porque o job Typecheck do mesmo portão roda `tsc` no projeto inteiro. O lint continua no build | `next.config.ts` (`FRIVO_BUILD_SEM_TIPOS`) | 3,7 min → o lint |
+| O robô do PR roda com o build do job de build (artefato) e é chamado pelo CI. Um push novo cancela tudo junto. A varredura completa continua de madrugada e no manual | `ci.yml › robo`, `robo-varredura.yml` | −7 min de runner por PR |
+
+O cancelamento da rodada antiga do mesmo PR já existia (`concurrency` com `cancel-in-progress`). Agora vale também para o robô, que passou a fazer parte da mesma rodada.
+
+Para atualizar as medidas dos shards de vez em quando:
+
+```bash
+node scripts/ci/atualizar-duracoes.mjs <id da rodada do CI>
+```
+
+## Depois
+
+Preenchido com a rodada do PR desta mudança (ver a descrição do PR).
+
+## Se quiser ir além (custa dinheiro, não contratado)
+
+- **GitHub Team** (US$ 4 por usuário por mês): sobe o limite de 20 para 60 jobs simultâneos. É o que mais ataca a fila com 11 sessões ao mesmo tempo.
+- **Runners maiores** (cobrados por minuto, mesmo em repositório público). Por exemplo, um Linux de 8 núcleos sai a cerca de US$ 0,03 por minuto; com ~60 min de runner por PR, são cerca de US$ 2 por PR. Os valores são aproximados: confira na página de preços do GitHub Actions antes de decidir.
