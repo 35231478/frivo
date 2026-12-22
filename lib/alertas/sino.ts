@@ -164,7 +164,7 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     orcamentosAFazer: daEmpresa && p("orcamentos", "criar"),
     relatorioSemContato: daEmpresa && p("ordens", "enviarRelatorio"),
     avisosChegada: daEmpresa && verOrdens,
-    certificadoBanco: daEmpresa && (p("configuracoes", "gerenciar") || (p("financeiro", "contasReceber") && p("configuracoes", "visualizar"))),
+    certificadoBanco: daEmpresa && (p("configuracoes", "gerenciar") || p("financeiro", "contasReceber")),
     cadastrosAConferir: daEmpresa && role !== "TECNICO" && p("equipamentos", "editar"),
     retornos: daEmpresa && role !== "TECNICO" && p("retornos", "gerenciar"),
     despesasDuplicadas: daEmpresa && p("financeiro", "visualizar"),

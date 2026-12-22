@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
+import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
@@ -11,9 +12,8 @@ export async function GET(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "visualizar");
   if (guard.erro) return guard.resposta;
   const { session } = guard;
-  // Os orçamentos do cliente (com o valor) são do módulo Orçamentos: ver ou editar a OS não basta
-  const semOrcamentos = await exigirPermissao("orcamentos", "visualizar");
-  if (semOrcamentos.erro) return semOrcamentos.resposta;
+  // Os orçamentos do cliente (com o valor) pedem Orçamentos › visualizar. A lista segue com o módulo desligado (histórico)
+  if (!pode(session.user!.permissoes as Permissoes, "orcamentos", "visualizar", session.user!.role)) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
   const empresaId = session.user!.empresaId;
   const { id } = await params;
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404

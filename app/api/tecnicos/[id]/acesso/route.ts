@@ -73,16 +73,6 @@ async function perfilDoLoginNovo(empresaId: string, tecnicoId: string, ator: { i
 }
 
 /** O que impede LIGAR o acesso (convite ou senha manual) — a resposta de erro, ou null. */
-/**
- * SEG-35: mexer no acesso de um login com permissões além das de quem faz (definir a senha, bloquear ou reativar) é a
- * mesma regra de Configurações › Usuários: recusa. Login que ainda não existe não tem o que conferir.
- */
-async function recusaAlemDoSeu(empresaId: string, u: { role?: string; permissoes?: unknown }, usuario: LoginConvite | null) {
-  if (!usuario) return null;
-  const trava = await conferirAcessoAoLoginExistente(empresaId, { role: u.role, permissoes: (u.permissoes ?? {}) as Permissoes }, usuario.id);
-  return trava ? erroNoCampo("senha", trava, 403) : null;
-}
-
 async function recusaParaLigar(empresaId: string, tecnicoId: string, email: string, usuario: LoginConvite | null) {
   // Ligar o acesso precisa de e-mail (é a identidade de login).
   if (!email) {
@@ -135,16 +125,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // e-mail (dono, administrador…) não é o acesso ao app deste colaborador: nunca é inativado por aqui.
   if (!acessoAtivo) {
     if (usuario && usuario.role !== PAPEL_LOGIN_DO_APP) return erroNoCampo("email", MSG_LOGIN_DO_PAINEL, 409);
-    const trava = await recusaAlemDoSeu(empresaId, guard.session.user!, usuario);
-    if (trava) return trava;
     if (usuario?.ativo) await prisma.usuario.update({ where: { id: usuario.id, role: PAPEL_LOGIN_DO_APP }, data: { ativo: false } });
     // Bloqueado: um convite que ainda estivesse valendo não abre mais
     if (usuario) await encerrarConvitesAbertos(usuario.id, "BLOQUEADO");
     return NextResponse.json(await estado(email, await usuarioLigado(empresaId, email)));
   }
 
-  const recusa = await recusaParaLigar(empresaId, tecnico.id, email, usuario)
-    ?? await recusaAlemDoSeu(empresaId, guard.session.user!, usuario);
+  const recusa = await recusaParaLigar(empresaId, tecnico.id, email, usuario);
   if (recusa) return recusa;
 
   if (senha) {
@@ -153,6 +140,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   if (usuario) {
+    // SEG-35: definir a senha de um login com acessos além dos seus é entrar com eles (a regra do SEG-02)
+    if (senha) {
+      const u = guard.session.user!;
+      const trava = await conferirAcessoAoLoginExistente(empresaId, { role: u.role, permissoes: u.permissoes as Permissoes }, usuario.id);
+      if (trava) return erroNoCampo("senha", trava, 403);
+    }
     await prisma.usuario.update({
       where: { id: usuario.id },
       // Senha redefinida pelo gestor: o técnico troca no próximo login (só reativar não muda nada)

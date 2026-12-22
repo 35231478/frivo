@@ -18,7 +18,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const { id } = await params;
   const user = guard.session.user!;
   const edita = pode(user.permissoes as Permissoes, "pmoc", "editar", user.role);
-  const dados = await ocorrenciasDoPlano(id, user.empresaId, edita && pode(user.permissoes as Permissoes, "ordens", "visualizar", user.role), filtroOrdens(user));
+  const dados = await ocorrenciasDoPlano(id, user.empresaId, edita, filtroOrdens(user));
   if (!dados) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
   // Item 3: gerar o orçamento pede também "Orçamentos › Criar"; a OS corretiva, "OS › Criar"
   const permissoes = user.permissoes as Permissoes;

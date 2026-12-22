@@ -174,7 +174,7 @@ describe("O14: a aba Atendimento da edição do cliente traz as conversas do Wha
   const propsDe = (el: any) => (el.props.initialData ? el.props : el.props.children.props);
 
   beforeEach(() => {
-    ficha.atual = { dados: { id: "c1" }, valorEmAtraso: 0, totalProximos30Dias: 0, perdas12m: null, satisfacao: null };
+    ficha.atual = { dados: { id: "c1" }, valorEmAtraso: 0, totalProximos30Dias: 0, perdas12m: { quantidade: 0, valor: 0 }, satisfacao: null };
   });
 
   it("ficha e edição: a mesma busca (quem, empresa, cliente) e as mesmas conversas", async () => {

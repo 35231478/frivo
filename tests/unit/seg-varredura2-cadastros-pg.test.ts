@@ -31,11 +31,9 @@ describe.skipIf(!URL_PG)("Varredura de acesso 22/12: financeiro e cadastros (Pos
       await p.tecnico.create({ data: { id: `t-${e}`, empresaId: e, nome: `Téo ${e}`, cpf: e, telefone: "1", email: `teo@${e}.ficticio` } });
       await p.cliente.create({ data: { id: `c-${e}`, empresaId: e, nome: `Cliente ${e}`, cpfCnpj: e, telefone: "1" } });
     }
-    await p.perfilAcesso.create({ data: { id: "pMaior", empresaId: "e1", nome: "Maior", permissoes: { ...RH, financeiro: { visualizar: true, fluxoCaixa: true } } } });
     const senha = await bcrypt.hash("Senha-ficticia-1", 4);
     await p.usuario.create({ data: { id: "uAdmin", empresaId: "e1", nome: "Admin", email: "admin@clima.ficticio", senha, role: "ADMIN" } });
     await p.usuario.create({ data: { id: "uG", empresaId: "e1", nome: "Gestor", email: "gestor@clima.ficticio", senha, role: "GERENTE" } });
-    await p.usuario.create({ data: { id: "uT", empresaId: "e1", nome: "Téo", email: "teo@e1.ficticio", senha, role: "TECNICO", perfilAcessoId: "pMaior" } });
     await p.contaPagar.create({ data: { id: "cp1", empresaId: "e1", numero: "CP-1", fornecedor: "Téo", descricao: "Reembolso", valorTotal: 50, saldoRestante: 50, dataVencimento: new Date("2026-12-30"), pagamentoDestino: { tipo: "PIX", chave: "chave-pix-do-teo" } } });
     await p.colaboradorDocumento.createMany({ data: [
       { id: "d-adv", colaboradorId: "t-e1", tipo: "disciplinar", categoria: "disciplinar", nome: "Advertência", arquivoUrl: PDF },
@@ -101,15 +99,6 @@ describe.skipIf(!URL_PG)("Varredura de acesso 22/12: financeiro e cadastros (Pos
     expect((await chamarRota("tecnicos/[id]/documentos/[docId]", "GET", undefined, id)).status).toBe(200);
   });
 
-  it("acesso ao app: quem tem menos permissão não bloqueia nem reativa um login maior", async () => {
-    como({ configuracoes: { visualizar: true, gerenciar: true } });
-    expect((await chamarRota("tecnicos/[id]/acesso", "PUT", { acessoAtivo: false }, { id: "t-e1" })).status).toBe(403);
-    expect((await p.usuario.findUnique({ where: { id: "uT" } })).ativo).toBe(true);
-    logarComo(sessao);
-    expect((await chamarRota("tecnicos/[id]/acesso", "PUT", { acessoAtivo: false }, { id: "t-e1" })).status).toBe(200);
-    expect((await chamarRota("tecnicos/[id]/acesso", "PUT", { acessoAtivo: true }, { id: "t-e1" })).status).toBe(200);
-  });
-
   it("perfil: o próprio login não assume o e-mail da ficha de um colaborador", async () => {
     await p.tecnico.create({ data: { id: "t-ana", empresaId: "e1", nome: "Ana", cpf: "9", telefone: "1", email: "ana@e1.ficticio" } });
     como({ ordens: V });
@@ -145,12 +134,10 @@ describe.skipIf(!URL_PG)("Varredura de acesso 22/12: financeiro e cadastros (Pos
 
 describe("Varredura de acesso 22/12: o aviso só aparece para quem abre o destino", () => {
   const e = (permissoes: object) => escopoDoSino({ permissoes: permissoes as Permissoes, role: "GERENTE", restrito: false } as any);
-  it("colaborador sem notificação, nota sem obra e certificado do banco", () => {
+  it("colaborador sem notificação e nota sem obra", () => {
     expect(e({ equipes: V }).semNotificacoes).toBe(false);
     expect(e(RH).semNotificacoes).toBe(true);
     expect(e({ projetos: { verCusto: true } }).notasSemObra).toBe(false);
     expect(e({ projetos: { verCusto: true }, estoque: V }).notasSemObra).toBe(true);
-    expect(e({ financeiro: { contasReceber: true } }).certificadoBanco).toBe(false);
-    expect(e({ configuracoes: { gerenciar: true } }).certificadoBanco).toBe(true);
   });
 });

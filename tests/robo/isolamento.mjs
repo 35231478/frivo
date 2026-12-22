@@ -2,12 +2,14 @@
 // ROBÔ DE ISOLAMENTO: nada de uma empresa aparece para a outra (tests/robo/README.md › Isolamento entre empresas).
 //
 //   DATABASE_URL=postgresql://…/frivo_qa npx vite-node --config vitest.config.ts tests/robo/seed-isolamento.ts
-//   DATABASE_URL=postgresql://…/frivo_qa node tests/robo/isolamento.mjs [--partes leitura,listas,telas,escrita] [--sem-servidor]
+//   DATABASE_URL=postgresql://…/frivo_qa node tests/robo/isolamento.mjs [--partes leitura,listas,telas,portal,inativo,escrita] [--sem-servidor]
 //
 // Duas empresas fictícias com uma linha em cada tabela (seed-isolamento.ts). O que confere:
 //   leitura: o administrador da B pede cada GET com os ids da A (e com o pai dele e o filho da A) → nunca 2xx com dado;
 //   listas:  cada perfil da B abre cada GET sem parâmetro → nenhuma marca da A na resposta (inclusive dentro do Excel/ZIP);
 //   telas:   as páginas do painel, as de impressão e as do app, sem parâmetro e com os ids da A;
+//   portal:  o contato da B nas rotas e telas do portal com os ids da A; o contato inativo perde o acesso;
+//   inativo: cada perfil com a sessão aberta é inativado → API, tela e login recusam;
 //   escrita: POST/PUT/PATCH/DELETE da B com ids da A no endereço → nenhuma linha da A muda; e com cada id do CORPO
 //            trocado pelo da A → nenhuma linha da B passa a apontar para a A.
 // Só banco local e de teste. A escrita suja os canários: rode o seed de novo depois.
@@ -19,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import { carregarPlaywright } from "../e2e/ambiente.mjs";
 import { exigirBancoDeTeste, exigirEnderecoDeTeste } from "./seguranca.mjs";
 import { subirServidor } from "./servidor.mjs";
-import { chamar, entrarNaApi } from "./api.mjs";
+import { chamar, entrarNaApi, entrarNoPortal } from "./api.mjs";
 import { API_FORA, handlersDaApi } from "./permissoes-api.mjs";
 import { PERFIS_CANARIO, emailCanario, idCanario, marcaCanario } from "./isolamento-catalogo.mjs";
 
@@ -100,6 +102,12 @@ function textoDe(res) {
   return partes.join("\n");
 }
 
+/** O registro de cada [id] do portal, pelo segmento de antes */
+const DO_PORTAL = {
+  boletos: "ContaReceber", chamados: "OrdemServico", contratos: "Contrato", equipamentos: "Equipamento", laudos: "LaudoQualidadeAr", "notas-fiscais": "NotaFiscal",
+  obras: "Projeto", ocorrencias: "PmocOcorrencia", "pedidos-compra": "PedidoCliente", pessoas: "ContatoCliente", pmocs: "Pmoc",
+};
+
 async function emParalelo(itens, n, f) {
   const fila = [...itens];
   await Promise.all(Array.from({ length: n }, async () => { for (let x = fila.shift(); x !== undefined; x = fila.shift()) await f(x); }));
@@ -152,7 +160,7 @@ function idsDoCorpo(arquivo) {
 async function main() {
   const argv = process.argv.slice(2);
   const op = (n, p) => { const i = argv.indexOf(n); return i < 0 ? p : argv[i + 1]; };
-  const partes = new Set(op("--partes", "leitura,listas,telas,escrita").split(","));
+  const partes = new Set(op("--partes", "leitura,listas,telas,portal,inativo,escrita").split(","));
   const saida = path.join(AQUI, "saida");
   exigirBancoDeTeste(process.env.DATABASE_URL);
   const pw = await carregarPlaywright();
@@ -226,6 +234,50 @@ async function main() {
         }
       });
       console.log(`telas: ${rotas.length} telas, ${abertas} de detalhe com o controle aberto`);
+    }
+
+    // o cliente do portal: o contato da B pede cada endereço do portal com os ids da A; e, inativo, perde o acesso
+    if (partes.has("portal")) {
+      const browser = await pw.chromium.launch();
+      try {
+        const [donoA, contatoB] = [await entrarNoPortal(browser, base, `portal.a@canario.exemplo`), await entrarNoPortal(browser, base, `portal.b@canario.exemplo`)];
+        const apis = handlersDaApi(path.join(RAIZ, "app/api")).filter((h) => h.metodo === "GET" && h.rota.startsWith("/api/portal/")).map((h) => h.rota);
+        const telas = paginas(path.join(RAIZ, "app/(portal)")).filter((r) => !/login|senha|naoExiste/.test(r));
+        let abertas = 0;
+        for (const rota of [...apis, ...telas]) {
+          const url = rota.split("/").map((seg, i, t) => (seg.startsWith("[") ? idCanario("A", seg === "[anexoId]" ? "OsAnexo" : seg === "[documentoId]" ? "ProjetoDocumento" : DO_PORTAL[t[i - 1]] ?? "OrdemServico") : seg)).join("/");
+          const dono = await chamar(donoA.req, "GET", url), outro = await chamar(contatoB.req, "GET", url);
+          if (dono.status < 300 && daA(textoDe(dono))) abertas++; else if (rota.includes("[")) semControle.push(`portal ${rota} → ${dono.status}`);
+          if (daA(textoDe(outro)) || (/^image|pdf|zip/.test(outro.headers["content-type"] ?? "") && outro.status < 300 && rota.includes("["))) falha("portal", `${url} → ${outro.status} para o contato da outra empresa`);
+          if (outro.status >= 500) notas.push(`portal ${url} → ${outro.status}`);
+        }
+        const id = idCanario("B", "ContatoCliente");
+        await prisma.contatoCliente.update({ where: { id }, data: { ativo: false } });
+        try {
+          const r = await chamar(contatoB.req, "GET", "/portal/dashboard"), a = await chamar(contatoB.req, "GET", "/api/portal/chamados/x/comentarios");
+          if (r.status < 300 && r.corpo.includes(marcaCanario("B"))) falha("portal", "o contato inativo continua vendo o portal");
+          if (a.status !== 401) falha("portal", `o contato inativo ainda passa na API do portal (${a.status})`);
+        } finally { await prisma.contatoCliente.update({ where: { id }, data: { ativo: true } }); }
+        console.log(`portal: ${apis.length} rotas e ${telas.length} telas, ${abertas} com o controle aberto; contato inativo conferido`);
+      } finally { await browser.close(); }
+    }
+
+    // usuário inativo: a sessão que já estava aberta para de valer (API e tela) e o login novo é recusado
+    if (partes.has("inativo")) {
+      for (const p of PERFIS_CANARIO) {
+        const email = emailCanario("B", p.id);
+        const s = p.id === "administrador" ? adminB : await entrar("B", p.id);
+        const antes = await chamar(s, "GET", "/api/empresa");
+        if (antes.status !== 200) { semControle.push(`inativo ${p.id}: /api/empresa → ${antes.status}`); continue; }
+        await prisma.usuario.updateMany({ where: { email }, data: { ativo: false } });
+        try {
+          const api = await chamar(s, "GET", "/api/empresa"), tela = await chamar(s, "GET", p.id === "tecnico" ? "/tecnico" : "/dashboard");
+          if (api.status !== 401) falha("inativo", `${p.id}: a API ainda responde ${api.status}`);
+          if (tela.status < 300 && tela.corpo.includes(marcaCanario("B"))) falha("inativo", `${p.id}: a tela ainda abre`);
+          if (await entrar("B", p.id).then((x) => x.dispose().then(() => true), () => false)) falha("inativo", `${p.id}: o login ainda entra`);
+        } finally { await prisma.usuario.updateMany({ where: { email }, data: { ativo: true } }); }
+      }
+      console.log(`inativo: ${PERFIS_CANARIO.length} perfis`);
     }
 
     if (partes.has("escrita")) {
