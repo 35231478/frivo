@@ -119,6 +119,26 @@ describe.skipIf(!URL_PG)("F9: Contas financeiras (PostgreSQL real)", () => {
     expect(ed.status).toBe(200);
   });
 
+  it("caçada FI2-2: sem o tipo no corpo, a conta que paga a fatura passa pela mesma conferência", async () => {
+    // conta de outra empresa, o próprio cartão e outro cartão: recusados, nada gravado
+    expect((await editar(ids.cartao, { contaPagamentoId: "outra" })).json.campos?.contaPagamentoId).toBe("Conta não encontrada.");
+    expect((await editar(ids.cartao, { contaPagamentoId: ids.cartao })).json.campos?.contaPagamentoId).toBe("A fatura é paga por outra conta, não pelo próprio cartão.");
+    expect((await prisma.contaBancaria.findUnique({ where: { id: ids.cartao } })).contaPagamentoId).toBe(ids.inter);
+    // conta que não é cartão não tem conta de pagamento; criar sem o tipo também não passa
+    expect((await editar("antiga", { contaPagamentoId: ids.inter })).status).toBe(400);
+    expect((await prisma.contaBancaria.findUnique({ where: { id: "antiga" } })).contaPagamentoId).toBeNull();
+    expect((await criar({ nome: "Sem tipo", contaPagamentoId: "outra" })).status).toBe(400);
+    // a mesma conta de antes, sem o tipo, continua valendo
+    expect((await editar(ids.cartao, { contaPagamentoId: ids.inter })).status).toBe(200);
+  });
+
+  it("caçada FI2-3: saldo inicial numa data que não existe é recusado (antes 30/02 virava 02/03)", async () => {
+    const antes = (await prisma.contaBancaria.findUnique({ where: { id: "antiga" } })).saldoInicialEm;
+    const r = await editar("antiga", { saldoInicialEm: "2026-02-30" });
+    expect(r.status).toBe(400);
+    expect((await prisma.contaBancaria.findUnique({ where: { id: "antiga" } })).saldoInicialEm).toEqual(antes);
+  });
+
   it("a conta que paga um cartão não se exclui: a mensagem diz por quê e oferece inativar", async () => {
     const r = await excluir(ids.inter);
     expect(r.status).toBe(409);

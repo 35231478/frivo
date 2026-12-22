@@ -1,3 +1,5 @@
+import { erroEquipeRepetida } from "@/lib/equipes/nome-repetido";
+import { erroNoCampo } from "@/lib/forms/erros-server";
 import { NextRequest, NextResponse } from "next/server";
 import { fotoParaGravar } from "@/lib/equipes/foto";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
@@ -58,6 +60,8 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return erroDeValidacao(parsed.error);
 
   const { membroIds, veiculoId, veiculoIds, confirmarDesvinculo: _c, liderId, foto: fotoEnviada, ...rest } = parsed.data;
+  const repetida = await erroEquipeRepetida(empresaId, rest.nome);
+  if (repetida) return erroNoCampo("nome", repetida, 409);
   const foto = fotoParaGravar(fotoEnviada);
   if (!foto.ok) return NextResponse.json({ erro: foto.erro }, { status: 400 });
   if (!(await validarPessoasEquipe(empresaId, membroIds, liderId)))

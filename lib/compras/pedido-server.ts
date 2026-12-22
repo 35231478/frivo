@@ -3,15 +3,19 @@
  * MAIOR sequencial, histórico (eventos), última compra de cada produto e quem pode ser comprador.
  * Empresa SEMPRE a da sessão (quem chama passa).
  */
+import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
+import { PEDIDO_ABERTO_PARA_NF } from "@/lib/compras/conciliacao";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { permissoesDoUsuario } from "@/lib/permissoes";
+import type { QuemVe } from "@/lib/escopo/proprios";
+import { noEscopo } from "@/lib/escopo/proprios-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { ORIGENS_ENTRADA_COM_PRECO } from "@/lib/estoque/regras";
 import {
   impedimentoConcluirSemNf, origemDoPedido, pedidoEditavel, podeEditarPedido, podeEnviarPedido, podeVincularNf, temAcessoCompras,
-  type NotaDoPedidoTela, type PedidoTela, type StatusPedido, type UltimaCompra, type UsuarioPedido,
+  type NotaDoPedidoTela, type PedidoAcesso, type PedidoTela, type StatusPedido, type UltimaCompra, type UsuarioPedido,
 } from "@/lib/compras/pedido";
 
 type Tx = Prisma.TransactionClient | typeof prisma;
@@ -102,7 +106,16 @@ export async function compradorValido(empresaId: string, compradorId: string | n
 
 /** O que a tela e o PDF precisam do pedido (empresa da sessão) */
 export const INCLUDE_PEDIDO = {
-  itens: { orderBy: { id: "asc" }, include: { produto: { select: { id: true, nome: true } } } },
+  itens: { orderBy: { id: "asc" }, include: { produto: { select: { id: true, nome: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
+  // Lacunas de Compras e Estoque: os recebimentos sem NF, com os itens e as contas a pagar
+  recebimentos: {
+    orderBy: { criadoEm: "asc" },
+    include: {
+      itens: { orderBy: { id: "asc" }, include: { pedidoItem: { select: { descricao: true, unidade: true } } } },
+      contasPagar: { orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }], select: { id: true, numero: true, valorTotal: true, saldoRestante: true, status: true, dataVencimento: true } },
+      usuario: { select: { nome: true } },
+    },
+  },
   comprador: { select: { id: true, nome: true, telefone: true } },
   solicitante: { select: { id: true, nome: true } },
   fornecedor: { select: { id: true, nome: true, email: true, telefone: true, ativo: true } },
@@ -128,6 +141,24 @@ export function carregarPedido(id: string, empresaId: string) {
   return prisma.pedidoCompraInterno.findFirst({ where: { id, empresaId }, include: INCLUDE_PEDIDO });
 }
 
+/**
+ * O acesso pela origem ("quem vê a OS/orçamento vê o pedido dela") só vale quando a origem está no escopo da pessoa:
+ * com "Ver só os próprios", a OS ou o orçamento de outro vendedor não abre o pedido. Devolve o que as regras de
+ * lib/compras/pedido (podeVerPedido, podeEditarPedido) conferem; Compras, comprador e solicitante seguem iguais.
+ */
+export async function pedidoNoEscopo<P extends { ordemServicoId?: string | null; orcamentoId?: string | null; compradorId?: string | null; solicitanteId?: string | null; projetoId?: string | null }>(
+  u: QuemVe & { empresaId?: string | null }, pedido: P,
+) {
+  const [os, orcamento] = await Promise.all([
+    pedido.ordemServicoId ? noEscopo(u, "ordem", pedido.ordemServicoId) : false,
+    pedido.orcamentoId ? noEscopo(u, "orcamento", pedido.orcamentoId) : false,
+  ]);
+  return {
+    compradorId: pedido.compradorId ?? null, solicitanteId: pedido.solicitanteId ?? null, projetoId: pedido.projetoId ?? null,
+    ordemServicoId: os ? pedido.ordemServicoId! : null, orcamentoId: orcamento ? pedido.orcamentoId! : null,
+  };
+}
+
 /** Origem do pedido carregado com INCLUDE_PEDIDO (o orçamento dentro de uma OS mostra a OS) */
 type Ref = { id: string; numero: string };
 export function origemDoPedidoCompleto(p: {
@@ -143,7 +174,7 @@ export function origemDoPedidoCompleto(p: {
 }
 
 /** O pedido como a tela usa (datas em texto, decimais em número) e o que este usuário pode fazer nele */
-export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido): PedidoTela {
+export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido, acesso: PedidoAcesso = p): PedidoTela {
   const recebido = new Map<string, number>();
   const notas = new Map<string, NotaDoPedidoTela>();
   for (const v of p.vinculos) {
@@ -157,7 +188,7 @@ export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido): PedidoTela 
     notas.set(v.nota.id, n);
   }
   return {
-    id: p.id, numero: p.numero, status: p.status as StatusPedido, statusEm: p.statusEm.toISOString(), criadoEm: p.criadoEm.toISOString(),
+    id: p.id, versao: p.atualizadoEm.toISOString(), numero: p.numero, status: p.status as StatusPedido, statusEm: p.statusEm.toISOString(), criadoEm: p.criadoEm.toISOString(),
     prazoNecessario: p.prazoNecessario ? chaveDiaCivil(p.prazoNecessario) : null,
     observacao: p.observacao, motivo: p.motivo, tokenPublico: p.tokenPublico,
     solicitante: p.solicitante, comprador: p.comprador ? { id: p.comprador.id, nome: p.comprador.nome } : null,
@@ -166,14 +197,29 @@ export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido): PedidoTela 
     itens: p.itens.map((i) => ({
       id: i.id, produtoId: i.produtoId, produtoNome: i.produto?.nome ?? null, descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade,
       valorEstimado: i.valorEstimado == null ? null : Number(i.valorEstimado), valorReal: i.valorReal == null ? null : Number(i.valorReal),
-      recebido: Math.round((recebido.get(i.id) ?? 0) * 10_000) / 10_000,
+      recebido: recebidoDoItem({ vinculos: [{ quantidade: recebido.get(i.id) ?? 0 }], recebimentos: i.recebimentos }),
     })),
+    recebimentos: p.recebimentos.map((r) => ({
+      id: r.id, criadoEm: r.criadoEm.toISOString(), usuarioNome: r.usuario?.nome ?? null,
+      valorProdutos: Number(r.valorProdutos), frete: Number(r.frete), seguro: Number(r.seguro), impostos: Number(r.impostos),
+      outrasDespesas: Number(r.outrasDespesas), desconto: Number(r.desconto), valorTotal: Number(r.valorTotal), observacao: r.observacao,
+      itens: r.itens.map((it) => ({
+        id: it.id, descricao: it.pedidoItem.descricao, unidade: it.pedidoItem.unidade, quantidade: Number(it.quantidade), devolvido: Number(it.quantidadeDevolvida),
+        valorUnitario: Number(it.valorUnitario), custoUnitario: Number(it.custoUnitario),
+      })),
+      contas: r.contasPagar.map((c) => ({
+        id: c.id, numero: c.numero, valorTotal: Number(c.valorTotal), saldoRestante: Number(c.saldoRestante), status: c.status,
+        dataVencimento: c.dataVencimento ? c.dataVencimento.toISOString().slice(0, 10) : null,
+      })),
+    })),
+    podeReceber: podeVincularNf(u) && (PEDIDO_ABERTO_PARA_NF as readonly string[]).includes(p.status),
+    podeDevolver: podeVincularNf(u),
     eventos: p.eventos.map((e) => ({ id: e.id, tipo: e.tipo, detalhe: e.detalhe, criadoEm: e.criadoEm.toISOString(), usuarioNome: e.usuario?.nome ?? null })),
     notas: [...notas.values()],
-    podeEditar: podeEditarPedido(u, p) && pedidoEditavel(p.status),
+    podeEditar: podeEditarPedido(u, acesso) && pedidoEditavel(p.status),
     podeEnviar: podeEnviarPedido(u, p),
     podeDesvincular: podeVincularNf(u),
-    podeConcluirSemNf: podeEditarPedido(u, p) && !impedimentoConcluirSemNf({ status: p.status, temNf: pedidoTemNf(p) }),
+    podeConcluirSemNf: podeEditarPedido(u, acesso) && !impedimentoConcluirSemNf({ status: p.status, temNf: pedidoTemNf(p) }),
   };
 }
 

@@ -10,6 +10,7 @@ import {
   type ContaDuplicidade, type GrupoDuplicidade,
 } from "@/lib/financeiro/despesas-duplicadas";
 import { hrefContaPagar } from "@/lib/financeiro/movimentos";
+import { contasDeFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
  * O nome do fornecedor comparável no SQL, como o nomeComparavel do JS: minúsculo, sem acento (translate, sem depender
@@ -103,9 +104,11 @@ export async function marcarNaoDuplicadas(empresaId: string, ids: string[], usua
   return { encontradas: contas.length, marcadas };
 }
 
-/** A tela: os grupos com o link de cada conta */
-export async function telaDuplicadas(empresaId: string) {
-  const grupos = await gruposDuplicados(empresaId);
+/** A tela: os grupos com o link de cada conta (`semFolha`: sem os grupos de folha, para quem não tem a permissão) */
+export async function telaDuplicadas(empresaId: string, semFolha = false) {
+  const todos = await gruposDuplicados(empresaId);
+  const folha = semFolha ? await contasDeFolha(empresaId, todos.flatMap((g) => g.contas.map((c) => c.id))) : new Set<string>();
+  const grupos = todos.filter((g) => !g.contas.some((c) => folha.has(c.id)));
   return grupos.map((g) => ({ ...g, contas: g.contas.map((c) => ({ ...c, href: hrefContaPagar(c.id) })) }));
 }
 export type GrupoNaTela = Awaited<ReturnType<typeof telaDuplicadas>>[number];

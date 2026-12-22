@@ -148,6 +148,8 @@ describe("a próxima ação: o momento E a permissão de quem olha", () => {
   it("aberta: Agendar visita para quem opera; o auxiliar e quem só vê não têm botão", () => {
     const e = entrada({ falta: [p("sem-atividade", "atividades"), p("os-atrasada", "resumo", "alerta")] });
     expect(proximaAcao(e, ENCARREGADO)).toEqual({ acao: { tipo: "agendar", rotulo: "Agendar visita", destino: { tipo: "painel" }, pendencia: "sem-atividade" }, tambem: [], aguardando: null });
+    // a atividade já existe e só falta a data: o destino diz para abrir a atividade, não só rolar até ela
+    expect(proximaAcao(entrada({ falta: [p("sem-data", "atividades")] }), ENCARREGADO).acao?.destino).toEqual({ tipo: "painel", agendar: true });
     expect(rotulo(e, AUXILIAR)).toBeNull();
     // o atraso já está na frase: não repete em "Também falta"
     expect(proximaAcao(e, SO_VE).tambem.map((x) => x.chave)).toEqual(["sem-atividade"]);

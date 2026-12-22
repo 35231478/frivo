@@ -104,7 +104,7 @@ const abrirConcluir = async () => {
   if (!$("[data-acao-principal='concluir']") && !$("[data-concluir-atividade]")) await clicar($("[data-mais-acoes]"));
   await clicar($("[data-acao-principal='concluir']") ?? $("[data-concluir-atividade]"));
 };
-const linhasNaTela = () => $$("[data-linha-material-padrao]").map((l) => `${texto(l.querySelector("span"))}=${(l.querySelector("input") as HTMLInputElement).value}`);
+const linhasNaTela = () => $$("[data-linha-material-padrao]").map((l) => `${texto(l.querySelector("[data-nome-material-padrao]"))}=${(l.querySelector("input") as HTMLInputElement).value}`);
 
 describe("Concluir atividade: material padrão", () => {
   it("sem material lançado: a lista pronta por equipamento concluído, pela capacidade (o não atendido fica fora)", async () => {
@@ -120,9 +120,13 @@ describe("Concluir atividade: material padrão", () => {
     expect(texto($("[data-passo-materiais] h3"))).toBe("Materiais");
     expect($$("[data-passo-materiais] p").filter((p) => !p.closest("[data-material-padrao-equip]")).map((p) => texto(p))).toEqual([]);
     expect(texto($("[data-passo-materiais]"))).not.toMatch(/escritório|estoque|Sem lançar/);
-    // A folha do Concluir rola o que vai à vista para ABAIXO do cabeçalho fixo (o título não fica cortado em cima)
-    expect($("[data-painel-modal]")!.className).toMatch(/\bscroll-pt-20\b/);
-    expect($("[data-painel-modal]")!.contains($("[data-material-padrao]"))).toBe(true);
+    // A folha do Concluir: o cabeçalho fica fora da rolagem (o título nunca é cortado em cima); só o meio rola, e o que
+    // vai à vista para acima do rodapé preso
+    const corpo = $("[data-painel-modal] [data-corpo-janela]")!;
+    expect(corpo.className).toMatch(/\boverflow-y-auto\b/);
+    expect(corpo.className).toMatch(/\bscroll-pb-24\b/);
+    expect(corpo.contains($("[data-cabecalho-janela]"))).toBe(false);
+    expect(corpo.contains($("[data-material-padrao]"))).toBe(true);
   });
 
   it("ajusta (quantidade e tira uma linha) e lança com um toque: o lançamento de material de sempre; a lista some; depois conclui", async () => {

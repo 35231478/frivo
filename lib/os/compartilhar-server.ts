@@ -7,7 +7,7 @@ import { whatsappLink } from "@/lib/utils";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { destinatariosDaOs, whatsappParaAviso } from "@/lib/execucao/aviso-cliente";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
-import { temModulo } from "@/lib/modulos/servidor";
+import { clienteDaOsEntraNoPortal } from "@/lib/portal/entrada-server";
 import { linkDoPortal } from "@/lib/portal/senha-provisoria";
 import { ACAO_COMPARTILHADA, linkDaOs, mensagemLinkDaOs, textoVisitaAoCliente, type CanalCompartilhar, type LinkDaOs } from "@/lib/os/ficha/compartilhar";
 
@@ -35,7 +35,7 @@ const limpo = (s: string | null | undefined) => (s ?? "").trim();
 export async function linkDaOsNoServidor(empresaId: string, osId: string): Promise<LinkDaOs> {
   const [geral, portal] = await Promise.all([
     prisma.relatorioOs.findFirst({ where: { ordemServicoId: osId, empresaId, escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, select: { tokenPublico: true } }),
-    temModulo(empresaId, "portal").catch(() => false),
+    clienteDaOsEntraNoPortal(empresaId, osId).catch(() => false),
   ]);
   return linkDaOs({ tokenRelatorio: geral?.tokenPublico ?? null, portal, osId });
 }

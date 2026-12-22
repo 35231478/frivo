@@ -4,14 +4,17 @@
  *  - a rotina diária (/api/cron/ocorrencias): regrava as etapas (o orçamento mudou por fora), ESCALONA a que passou dos N
  *    dias do tipo (soma o papel do escalonamento e avisa), manda o LEMBRETE da etapa parada (A orçar, Enviado sem
  *    resposta, Aprovado sem corretiva, Recusado) e o RESUMO DIÁRIO por e-mail de quem pediu (regra com "Resumo diário").
- * Só empresas com Ocorrências ligadas. Idempotente: o escalonamento e o lembrete de cada etapa saem uma vez.
+ * Só empresas com Ocorrências ligadas. Idempotente: o escalonamento e o lembrete de cada etapa saem uma vez; o resumo,
+ * uma vez por pessoa por dia.
  */
 import { prisma } from "@/lib/prisma";
 import { enviarPush } from "@/lib/push/servidor";
 import { agendarPush } from "@/lib/push/eventos";
 import { msgOcorrencia } from "@/lib/push/tipos";
-import { baseUrl, enviarEmailInterno } from "@/lib/email";
+import { baseUrl, enviarEmailInterno, type ResultadoEmail } from "@/lib/email";
+import { partesBR } from "@/lib/fuso";
 import { montarEmailHtml } from "@/lib/email-templates";
+import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
 import {
   ROTULO_LEMBRETE, ROTULO_PAPEL, ROTULO_TIPO, diasEntre, escalonamentoDevido, lembreteDevido, linhaDoResumo,
@@ -20,6 +23,8 @@ import {
 import { configOcorrencias, pessoasDaEmpresa, quemTrata, regrasDaEmpresa } from "@/lib/ocorrencias/quem-trata-server";
 import { ABERTA, atualizarEtapas, registrarEvento, semDerrubarOcorrencias } from "@/lib/ocorrencias/servidor";
 import { desligaramEmail } from "@/lib/notificacoes-email/servidor";
+import { acertoNaRotina, devolverMarca, falhaNaRotina, reservarMarca, soAtivas } from "@/lib/rotinas/servidor";
+import { chaveDiaBR } from "@/lib/fuso";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const curto = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -101,6 +106,20 @@ export async function processarEmpresa(empresaId: string, agora = new Date()): P
   return r;
 }
 
+const REFERENCIA_RESUMO = "RESUMO_PENDENCIAS";
+
+/** Um resumo por pessoa por dia (de Brasília), reservado no registro de e-mails antes de enviar. A falha não conta. */
+async function reservarResumoDoDia(empresaId: string, usuarioId: string, para: string, assunto: string, agora: Date): Promise<string | null> {
+  const p = partesBR(agora);
+  const inicioDoDia = new Date(Date.UTC(p.ano, p.mes, p.dia, 3));
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`resumo-pendencias:${usuarioId}`}))`;
+    const ja = await tx.emailLog.count({ where: { empresaId, referenciaId: usuarioId, referenciaTipo: REFERENCIA_RESUMO, status: "ENVIADO", enviadoEm: { gte: inicioDoDia } } });
+    if (ja) return null;
+    return (await tx.emailLog.create({ data: { empresaId, para, assunto, referenciaId: usuarioId, referenciaTipo: REFERENCIA_RESUMO, status: "ENVIADO", enviadoEm: agora }, select: { id: true } })).id;
+  });
+}
+
 /** O resumo diário por e-mail: a cada responsável, as abertas dos tipos cuja regra pede o resumo */
 async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeof regrasDaEmpresa>>, agora: Date): Promise<number> {
   const tipos = (Object.keys(regras) as TipoOcorrencia[]).filter((t) => regras[t].avisoResumo);
@@ -111,16 +130,20 @@ async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeo
     select: { ...SELECT_AVISO, etapa: true, etapaEm: true, criadoEm: true },
   });
   if (!linhas.length) return 0;
+  // Rotinas: o resumo é diário. A marca do dia é reservada antes de mandar: a segunda rodada do mesmo dia não manda de novo
+  const marca = `resumo-${chaveDiaBR(agora)}`;
+  if (!(await reservarMarca("ocorrencias", empresaId, marca))) return 0;
   const porPessoa = new Map<string, typeof linhas>();
   for (const l of linhas) for (const u of l.responsaveis) porPessoa.set(u, [...(porPessoa.get(u) ?? []), l]);
   const [usuarios, empresa] = await Promise.all([
     prisma.usuario.findMany({ where: { id: { in: [...porPessoa.keys()] }, empresaId, ativo: true }, select: { id: true, nome: true, email: true } }),
-    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, telefone: true, email: true, site: true, logo: true, endereco: true, cidade: true, estado: true } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_EMAIL }),
   ]);
   if (!empresa) return 0;
   // Quem desligou o resumo por e-mail (Meu perfil › Preferências) fica de fora; o sino e o push seguem iguais
   const desligados = await desligaramEmail(usuarios.map((u) => u.id), "OCORRENCIAS");
   let enviados = 0;
+  let falhou = false;
   for (const u of usuarios) {
     const delas = porPessoa.get(u.id) ?? [];
     if (!delas.length || !u.email.trim() || desligados.has(u.id)) continue;
@@ -131,10 +154,19 @@ async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeo
     }).join("");
     const n = delas.length;
     const corpo = `<p>${n} ${n === 1 ? "pendência aberta" : "pendências abertas"} para tratar:</p><ul style="padding-left:18px;">${itens}</ul>`;
-    const html = montarEmailHtml({ empresa: { ...empresa, nome: empresa.nomeFantasia ?? empresa.nome }, corpoHtml: corpo, botaoLabel: "Abrir Pendências técnicas", botaoUrl: `${baseUrl()}/ocorrencias` });
-    const res = await enviarEmailInterno(empresaId, u.email.trim(), `Pendências técnicas abertas: ${n}`, html).catch(() => ({ ok: false }));
+    const html = montarEmailHtml({ empresa: empresaDoEmail(empresa), corpoHtml: corpo, botaoLabel: "Abrir Pendências técnicas", botaoUrl: `${baseUrl()}/ocorrencias` });
+    const para = u.email.trim(), assunto = `Pendências técnicas abertas: ${n}`;
+    const reserva = await reservarResumoDoDia(empresaId, u.id, para, assunto, agora);
+    if (!reserva) continue; // o resumo de hoje já saiu (ou outra rodada está mandando)
+    const res: ResultadoEmail = await enviarEmailInterno(empresaId, para, assunto, html).catch(() => ({ ok: false, erro: "Erro no envio." }));
     if (res.ok) enviados++;
+    else {
+      await prisma.emailLog.update({ where: { id: reserva }, data: { status: "ERRO", erro: res.erro ?? "Erro no envio." } });
+      falhou = true;
+    }
   }
+  // Nenhum saiu por erro de envio: devolve a marca (a próxima rodada tenta de novo)
+  if (!enviados && falhou) await devolverMarca("ocorrencias", empresaId, marca);
   return enviados;
 }
 
@@ -144,10 +176,13 @@ export async function processarOcorrencias(agora = new Date()): Promise<ResumoRo
   const ligadas = await prisma.configuracao.findMany({ where: { empresaId: { in: empresas.map((e) => e.empresaId) }, ocorrenciasLigadas: false }, select: { empresaId: true } });
   const fora = new Set(ligadas.map((l) => l.empresaId));
   const total: ResumoRotina = { empresas: 0, etapas: 0, escalonadas: 0, lembretes: 0, resumos: 0 };
-  for (const { empresaId } of empresas) {
+  // Rotinas: empresa inativa fica de fora; a falha de uma empresa fica registrada (aviso ao administrador)
+  for (const empresaId of await soAtivas(empresas.map((e) => e.empresaId))) {
     if (fora.has(empresaId)) continue;
-    const r = await semDerrubarOcorrencias(`rotina ${empresaId}`, () => processarEmpresa(empresaId, agora));
-    if (!r) continue;
+    let falha: unknown = null;
+    const r = await semDerrubarOcorrencias(`rotina ${empresaId}`, () => processarEmpresa(empresaId, agora).catch((e) => { falha = e; throw e; }));
+    if (!r) { await falhaNaRotina(empresaId, falha ?? new Error("Falha nas ocorrências da empresa.")); continue; }
+    await acertoNaRotina(empresaId);
     total.empresas++;
     total.etapas += r.etapas; total.escalonadas += r.escalonadas; total.lembretes += r.lembretes; total.resumos += r.resumos;
   }

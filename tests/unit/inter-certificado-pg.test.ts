@@ -94,10 +94,10 @@ describe("Certificado do banco — regras", () => {
     const so = (modulo: string, acao: string) => ({ [modulo]: { [acao]: true } }) as unknown as Permissoes;
     const quem = (p: Permissoes) => escopoDoSino({ permissoes: p, role: "OPERADOR", restrito: false }).certificadoBanco;
     expect(quem(so("configuracoes", "gerenciar"))).toBe(true);
-    expect(quem(so("financeiro", "contasReceber"))).toBe(true);
+    expect(quem(so("financeiro", "contasReceber"))).toBe(false); // a tela do banco pede Configurações (acesso 22/12, ponto 18)
     expect(quem(so("ordens", "visualizar"))).toBe(false);
     expect(escopoDoSino({ permissoes: permissoesTotais(), role: "OPERADOR", restrito: true }).certificadoBanco).toBe(false);
-    const areas = painelDePendencias(dados(-1), escopoDoSino({ permissoes: so("financeiro", "contasReceber"), role: "OPERADOR", restrito: false }));
+    const areas = painelDePendencias(dados(-1), escopoDoSino({ permissoes: so("configuracoes", "gerenciar"), role: "OPERADOR", restrito: false }));
     expect(areas.flatMap((a) => a.itens.map((i) => i.id))).toContain("certificadoBancoVencido");
   });
 });

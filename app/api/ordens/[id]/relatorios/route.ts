@@ -1,3 +1,4 @@
+import { veCobrancaDaOs } from "@/lib/os/valores-visiveis";
 import { NextRequest, NextResponse } from "next/server";
 import { nomesTecnicosAtividade, textoTecnicosAtividade } from "@/lib/atividade-equipe";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -92,7 +93,8 @@ export async function GET(_: NextRequest, { params }: Params) {
 
 
   return NextResponse.json({
-    relatorios: os.relatorios,
+    // O valor do relatório é da cobrança: só para quem vê a aba Cobrança
+    relatorios: veCobrancaDaOs(session.user!) ? os.relatorios : os.relatorios.map((r) => ({ ...r, valorFinanceiro: null })),
     resumo: {
       statusOs: os.status,
       totalAtividades: os.atividades.length,

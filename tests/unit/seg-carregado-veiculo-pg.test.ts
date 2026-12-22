@@ -17,7 +17,7 @@ import { PRESETS, permissoesTotais } from "@/lib/permissoes";
 
 // Os textos de lib/estoque/veiculo (importar o módulo aqui criaria o Prisma antes do banco do teste)
 const MSG_VEICULO_FORA_DO_TECNICO = "Este veículo não é seu nem da sua equipe. Fale com o escritório.";
-const MSG_OS_FORA_DO_TECNICO = "Esta OS não está atribuída a você. Fale com o escritório.";
+const MSG_OS_FORA_DO_TECNICO = "Esta OS não está atribuída a este colaborador. Fale com o escritório.";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_seg22_${process.pid}`;

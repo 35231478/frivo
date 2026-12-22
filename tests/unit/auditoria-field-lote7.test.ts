@@ -59,8 +59,9 @@ describe("lote 7: avisar o cliente da visita", () => {
     expect(visita).toBe("31/12 às 08:00");
     expect(textoVisitaAoCliente(new Date("2026-12-31T15:00:00Z"), true)).toBe("31/12");
     const m = mensagemLinkDaOs({ contato: "Ana Souza", numeroOs: "OS-1256", empresa: "Polar", url: "https://x/y", tipo: "portal", visita });
-    expect(m).toBe("Olá, Ana! Visita agendada para 31/12 às 08:00. Segue o link para ver o andamento da OS-1256:\nhttps://x/y\n\nPolar");
-    expect(mensagemLinkDaOs({ numeroOs: "OS-1", empresa: "P", url: "u", tipo: "relatorio" })).toBe("Olá! Segue o link para ver o relatório da OS-1:\nu\n\nP");
+    expect(m).toBe("Ana, visita agendada para 31/12 às 08:00. Segue o link para ver o andamento da OS-1256:\nhttps://x/y\n\nPolar");
+    expect(mensagemLinkDaOs({ numeroOs: "OS-1", empresa: "P", url: "u", tipo: "portal", visita: "31/12" })).toBe("Visita agendada para 31/12. Segue o link para ver o andamento da OS-1:\nu\n\nP");
+    expect(mensagemLinkDaOs({ numeroOs: "OS-1", empresa: "P", url: "u", tipo: "relatorio" })).toBe("Segue o link para ver o relatório da OS-1:\nu\n\nP");
   });
 
   it("o servidor procura a próxima visita só na própria empresa", () => {

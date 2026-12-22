@@ -44,7 +44,11 @@ vi.mock("@/lib/prisma", () => {
       tecnico: tabela("tecnico", () => [{ id: "t1", nome: "Ana Lima" }]),
       cliente: tabela("cliente", () => null),
       contrato: tabela("contrato", () => null),
+      fornecedor: tabela("fornecedor", () => []),
+      empresa: { findUnique: async () => ({ nome: "Empresa", nomeFantasia: null }) },
       movimentacaoEstoque: tabela("movimentacaoEstoque", () => [{ id: "m1", quantidade: 2, custoUnitario: 10, saldoApos: 5, produto: { id: "p1", nome: "Filtro secador", unidade: "un" } }]),
+      // Estoque › Veículos (Frente F, item 2): a tela do estoque lê se o estoque do veículo está ligado (aqui, não)
+      configuracao: { findUnique: async () => null },
       // a edição da equipe lê se ela tem foto (lib/equipes/foto.ts): aqui, nenhuma
       $queryRaw: async () => [],
     },
@@ -53,16 +57,21 @@ vi.mock("@/lib/prisma", () => {
 vi.mock("@/lib/compras/pedido-server", () => ({
   carregarPedido: async () => est.pedido,
   pedidoParaTela: (p: any) => p,
+  pedidoNoEscopo: async (_u: any, p: any) => p,
   registrarEventoPedido: async () => {},
 }));
+// Frente F, item 3: as cotações na tela do pedido (aqui, nenhuma)
+vi.mock("@/lib/compras/cotacao-server", () => ({ cotacoesDoPedido: async () => ({ itens: [], cotacoes: [], menorPorItem: {}, melhor: null }) }));
+vi.mock("@/components/compras/cotacoes-pedido", () => ({ CotacoesPedido: () => null }));
 vi.mock("@/lib/compras/conciliacao-server", () => ({ marcarNfVista: async () => {}, sugestoesDaNota: async () => null, vinculosDaNota: async () => est.vinculos }));
 vi.mock("@/lib/compras/notas", () => ({ carregarNota: async () => est.nota, ErroNota: class extends Error {}, parcelasDoRascunho: () => null }));
 vi.mock("@/lib/estoque/custo", () => ({ custosMedios: async () => new Map() }));
 vi.mock("@/lib/projetos/materiais-server", () => ({ obraDosItensDaNota: async () => [], obrasParaLigar: async () => [] }));
 vi.mock("@/lib/estoque/servidor", () => ({
-  listarEstoque: async () => ({ itens: [], total: 0, pagina: 1, porPagina: 25, busca: "" }),
+  listarEstoque: async () => ({ itens: [], total: 0, pagina: 1, porPagina: 25, busca: "", contagemAbas: { disponivel: 0, reservado: 0, esgotado: 0, todos: 0 } }),
   contarAlertas: async () => ({ zerado: 0, abaixo: 0, negativo: 0 }),
   FILTROS_SITUACAO: { zerado: "Sem estoque" },
+  ABAS_ESTOQUE: [{ id: "todos", label: "Todos" }],
 }));
 vi.mock("@/lib/estoque/custo-acesso", () => ({ usuarioVeCustoDeCompra: () => false }));
 
@@ -79,7 +88,7 @@ vi.mock("@/components/compras/pedido-da-nota", () => ({ PedidoDaNota: () => null
 vi.mock("@/components/compras/descartar-nota", () => ({ DescartarNota: () => null }));
 vi.mock("@/components/projetos/obra-da-nota", () => ({ ObraDaNota: () => null }));
 vi.mock("@/components/estoque/lancar-estoque", () => ({ LancarEstoque: () => null }));
-vi.mock("@/components/estoque/estoque-barra", () => ({ TopoListaEstoque: () => null, ContadoresEstoque: () => null }));
+vi.mock("@/components/estoque/estoque-barra", () => ({ TopoListaEstoque: () => null, ContadoresEstoque: () => null, AbasEstoque: () => null }));
 vi.mock("@/components/estoque/situacao", () => ({ SaldoQtd: () => null, SeloSituacao: () => null }));
 vi.mock("@/components/importacao/importar-planilha", () => ({ ImportarPlanilha: () => null }));
 vi.mock("@/components/listagem/lista-url", async () => {

@@ -72,6 +72,19 @@ Escrita: sem permissão, a chamada para no portão e não grava. PUT/PATCH/POST 
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:permissoes
 ```
 
+## Isolamento entre empresas (suíte própria)
+
+Duas empresas fictícias com uma linha em cada tabela e um login por perfil. O administrador, os perfis e o contato do portal da B usam os ids da A.
+
+```bash
+npm run robo:isolamento:seed   # recria os canários (rodar de novo depois da parte escrita, que os suja)
+npm run robo:isolamento        # --partes leitura,listas,telas,portal,inativo,escrita
+```
+
+- Achado: dado da A na resposta da B, linha da A alterada, vínculo gravado com id da A ou acesso que sobra ao usuário inativo.
+- Sem controle: nem a própria empresa abriu o registro (o canário não serve para aquela rota). A rota não foi provada; conferir pela leitura do código.
+- Sai com código 1 quando há achado. O detalhe fica em `tests/robo/saida`.
+
 ## Fluxos de ponta a ponta (suíte própria)
 
 `tests/robo/fluxos.mjs` gera `docs/varredura/robo/fluxos.md` e `.json`. Cada fluxo anda pelas rotas que as telas usam, com a sessão de quem faz cada passo, e confere que os números batem entre as telas (API, ficha, link público, exportação):
@@ -212,9 +225,9 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo
 O sistema do escritório usado no celular, instalado na tela inicial (barra de baixo Início, OS, Agenda, Clientes e Mais). O mapa de telas, botões e resultados fica em `docs/varredura/app-gestor-mapa.md`.
 
 - **Perfis** (`seed-robo.ts`): além da administradora (Marina) e do financeiro, `gestor.robo@polarclima.exemplo` (Supervisor: só o operacional) e `minimo.robo@polarclima.exemplo` (só o painel). Mesma senha da demonstração.
-- **Volume** (`npm run robo:volume`, depois do `robo:seed`): 200 clientes, fornecedores, equipamentos, OS, orçamentos, contas a receber e a pagar, com nomes longos e acentuados, valores até R$ 9.876.543,21 e metade vencida. Tudo leva "Volume QA" e a rodada seguinte apaga a anterior.
+- **Volume** (`npm run robo:volume`, depois do `robo:seed`): 200 clientes, fornecedores, equipamentos, OS, orçamentos, contas a receber e a pagar, com nomes longos e acentuados, valores até R$ 9.876.543,21 e metade vencida; e 6 despesas de campo a aprovar (pagas pela empresa e do bolso). Tudo leva "Volume QA" e a rodada seguinte apaga a anterior.
 - **Telas** (`app-gestor.mjs`): cada perfil em dois aparelhos: iPhone (WebKit 390x844, relógio de 47 px e barra de início de 34 px simulados, como no app instalado) e Android (Chromium 360x800). Em cada tela: rolagem para o lado, elemento fora da tela, toque menor que 44 px, item sob o relógio ou sob a barra de início, item coberto pela barra de baixo, tabela que não virou cartão, título ou valor cortado e excesso de texto. Rola até o fim, abre cada menu de três pontos e cada janela (Filtros, Novo...) e confere se ela cabe, rola até o fim e deixa o botão à vista. A administradora também é lida em 1440 px: a ação que existe no computador e some no celular vira achado. Nada é gravado (a escrita é bloqueada).
-- **Fluxos** (`app-gestor-fluxos.mjs`): os que gravam na base local. Entrar e sair; link aberto sem sessão (volta ao link depois do login); cadastros; toque duplo no salvar (grava uma vez); internet lenta e internet caindo no meio do salvar; sessão vencida no meio do formulário; teclado aberto; girar o aparelho; voltar do Android com a gaveta aberta; PDF; trocar senha (com o perfil mínimo, e volta a senha); duas etapas (até o QR, sem ligar); anexo de foto; informar recebimento e pagamento pela linha; reagendar OS.
+- **Fluxos** (`app-gestor-fluxos.mjs`): os que gravam na base local. Entrar e sair; link aberto sem sessão (volta ao link depois do login); cadastros; toque duplo no salvar (grava uma vez); internet lenta e internet caindo no meio do salvar; sessão vencida no meio do formulário; teclado aberto; girar o aparelho; voltar do Android com a gaveta aberta; PDF; trocar senha (com o perfil mínimo, e volta a senha); duas etapas (até o QR, sem ligar); anexo de foto; informar recebimento e pagamento pela linha; reagendar OS; trocar a equipe da atividade (relida do servidor); acompanhar e encerrar OS; aprovar e recusar despesa de campo (as do `robo:volume`); aprovar orçamento (Cliente aprovou); busca do topo; sino (abrir por notificação); conversas.
 
 ```bash
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:volume
