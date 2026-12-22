@@ -3,6 +3,11 @@
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
 import { PageHeader } from "@/components/ui/page-header";
 import { CategoriaDoProduto } from "@/components/estoque/categoria-produto";
+import { VariacoesDoProdutoSecao } from "@/components/produtos/variacoes-produto";
+import { FormatoDoProduto } from "@/components/produtos/formato-produto";
+import { GRUPO_VARIACOES } from "@/lib/cadastros/registro";
+
+const GRUPOS = { [GRUPO_VARIACOES]: VariacoesDoProdutoSecao };
 
 /** Cadastro padronizado: campos, colunas, validação e permissões em lib/cadastros/registro.ts. */
 export function TelaProdutos() {
@@ -11,7 +16,7 @@ export function TelaProdutos() {
       <PageHeader title="Produtos" description="Peças e materiais usados nos serviços" backHref="/configuracoes" />
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
         {/* Categoria (E3.1): só o nome; Material × Peça é a coluna Uso ("Orçamento E") */}
-        <CadastroPadrao entidade="produtos" celula={(col, p) => (col === "categoriaProduto" ? <CategoriaDoProduto produto={{ categoriaProduto: p.categoriaProduto }} /> : undefined)} />
+        <CadastroPadrao entidade="produtos" grupos={GRUPOS} celula={(col, p) => (col === "categoriaProduto" ? <CategoriaDoProduto produto={{ categoriaProduto: p.categoriaProduto }} /> : col === "formato" ? <FormatoDoProduto produto={p} /> : undefined)} />
       </div>
     </div>
   );

@@ -403,6 +403,8 @@ export const CAMPOS_NFE_PRODUTO: CampoCadastro[] = [
 
 /** Seção "Materiais padrão" do serviço (E3.2): desenho próprio (components/servicos/secao-materiais-servico.tsx) */
 export const GRUPO_MATERIAIS = "Materiais padrão";
+/** Frente F (item 6): a seção das variações do produto (components/produtos/variacoes-produto.tsx; grava pela própria rota) */
+export const GRUPO_VARIACOES = "Variações";
 /**
  * Leva campo (item 16) e A17: o material do campo do serviço, por OS ou por equipamento
  * (components/servicos/secao-material-equipamento.tsx)
@@ -568,16 +570,21 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         ajuda: "Material é consumo do serviço: entra no valor do serviço ou é cobrado à parte, conforme Configurações › Orçamento. Peça é vendida à parte, em linha própria. No orçamento dá para trocar só naquele orçamento.",
       },
       ...CAMPOS_NFE_PRODUTO,
+      // Frente F (item 6): atributos e combinações; cada variação é um produto (lib/produtos/variacao-server)
+      { key: "variacaoAtributos", label: "Variações", tipo: "estruturado", grupo: GRUPO_VARIACOES },
     ],
     colunas: [
       { key: "codigo", label: "Cód.", formato: "codigo", ordenar: "codigo" },
-      { key: "nome", label: "Nome", ordenar: "nome" }, { key: "uso", label: "Uso", rotulos: LABEL_USO, ordenar: "uso" },
+      { key: "nome", label: "Nome", ordenar: "nome" },
+      // Frente F (item 6): Simples, Com variação ou Variação (como o Formato do Conta Azul)
+      { key: "formato", label: "Formato" },
+      { key: "uso", label: "Uso", rotulos: LABEL_USO, ordenar: "uso" },
       { key: "categoriaProduto", label: "Categoria", ordenar: (dir) => ({ categoriaProduto: { nome: dir } }) },
       { key: "unidade", label: "Unidade", ordenar: "unidade" },
       { key: "valorPadrao", label: "Valor padrão", formato: "moeda", ordenar: "valorPadrao" }, { key: "estoqueMinimo", label: "Est. mín.", ordenar: "estoqueMinimo" },
     ],
     // A categoria vem junto (nome + comportamento) para a lista, a planilha e o orçamento (E3.3)
-    incluir: { categoriaProduto: { select: { id: true, nome: true, comportamento: true, ativo: true } }, tabelaExclusiva: { select: { id: true, nome: true, ativo: true } } },
+    incluir: { categoriaProduto: { select: { id: true, nome: true, comportamento: true, ativo: true } }, tabelaExclusiva: { select: { id: true, nome: true, ativo: true } }, produtoPai: { select: { id: true, nome: true } }, _count: { select: { variacoes: { where: { ativo: true } } } } },
     filtros: [
       { param: "categoria", campo: "categoriaProdutoId", rotulo: "Categoria", opcoesDe: "categorias-produto", semValor: "Sem categoria" },
       { param: "disponivel", campo: "tabelaExclusivaId", rotulo: "Disponível para", opcoesDe: "tabelas-preco", semValor: "Todos os clientes" },
