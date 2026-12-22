@@ -20,6 +20,8 @@ import { lerRegrasSituacao, regrasSituacaoNoPadrao, regrasSituacaoSchema } from 
 import { TOLERANCIA_MAXIMA_DIAS } from "@/lib/portal/conformidade";
 import { DIAS_PENDENCIA_MAX } from "@/lib/orcamentos/pendencia";
 import { DIAS_LEITURA_MAX } from "@/lib/os/continuidade";
+import { validarDataUrl } from "@/lib/anexos-server";
+import { MSG_PORTAL_LOGO_TAMANHO, MSG_PORTAL_LOGO_TIPO, PORTAL_LOGO_MAX, PORTAL_LOGO_TIPOS } from "@/lib/portal/logo";
 
 /** Texto curto opcional: vazio = sem padrão (null) */
 const textoPadrao = (max: number) =>
@@ -297,6 +299,17 @@ export async function PUT(req: NextRequest) {
   }
   const dados: typeof parsed.data & { conferenciaDesde?: Date } = parsed.data;
   delete dados.orcamentoMostrarValoresMateriais;
+  // C-8: o logo do portal é aberto em toda página do cliente. Antes, aceitava qualquer texto, de qualquer tamanho
+  // (um link externo ou uma imagem de 20 MB). Agora é imagem de verdade (tipo pelos bytes), até 1 MB, como o logo da
+  // empresa; o logo que já está gravado volta igual e passa
+  if (typeof dados.portalLogo === "string") {
+    const atual = await prisma.configuracao.findUnique({ where: { empresaId }, select: { portalLogo: true } });
+    if (dados.portalLogo !== atual?.portalLogo) {
+      const r = validarDataUrl(dados.portalLogo, "logo", { tipos: PORTAL_LOGO_TIPOS, tamanhoMax: PORTAL_LOGO_MAX, mensagemTipo: MSG_PORTAL_LOGO_TIPO });
+      if (!r.ok) return NextResponse.json({ erro: r.erro.startsWith("Arquivo muito grande") ? MSG_PORTAL_LOGO_TAMANHO : r.erro }, { status: 400 });
+      dados.portalLogo = r.arquivo.conteudo;
+    }
+  }
   // Parte 5: ligar a conferência, ou passar a conferir TODAS, recomeça a fila a partir de agora (as OS concluídas antes
   // não entram de uma vez); desligar e religar não traz de volta as antigas
   if (dados.conferirMateriais !== undefined || dados.conferenciaQuais !== undefined) {
