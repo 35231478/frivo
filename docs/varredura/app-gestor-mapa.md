@@ -108,6 +108,8 @@ No painel "Montar equipes" (Equipes) o robô ainda marca itens da lista interna 
 
 Conferido no aparelho depois da correção e retirado da lista: as telas de configurações abrem na gaveta comum e o Salvar fica acima da barra de início; o painel "Montar equipes" rola inteiro com o topo e o rodapé à vista; a ajuda do Horário comercial abre abaixo do relógio; Equipes, Desempenho, Portal do cliente e Retornos mostram o fim inteiro, com o Salvar acima da barra de início (o robô marcava itens de listas internas).
 
+Permissões conferidas no aparelho: cada item do Mais abre a tela, sem cair em "Sem permissão" (gestor 15 itens, financeiro 17, mínimo 5); o mínimo vai para "Sem permissão" em 154 de 160 endereços digitados e abre só Painel, Pendências, Frivo IA, Instalar e Meu perfil. Trocar a senha: a nova entra e a senha sem número é recusada com aviso. Pedido de compra e Novo envio de documentação têm o botão no fim ("Solicitar compra", "Continuar"), acima da barra de baixo.
+
 Tabelas largas conferidas no aparelho: DRE por centro de custo, Baixas, Posição de contas, Situação dos contratos e dos orçamentos, Análise por centro e Categorias por mês rolam para o lado com a primeira coluna presa (dá para ler de quem é cada linha); ficam assim.
 
 Falsos positivos do robô, conferidos: os ícones de ajuda (ⓘ, componente `Dica`) desenham 18 px, mas têm área de toque invisível de 44 px em volta (medida ponto a ponto em 8 telas: só a da faixa de totais era cortada, corrigida acima); o "fora da tela" nos Filtros de Orçamentos é um item da lista interna do filtro, escondido pela rolagem dela.
