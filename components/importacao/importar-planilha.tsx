@@ -397,7 +397,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
             // Planilha grande: o que não coube nesta ida grava enviando o mesmo arquivo de novo (o que entrou não duplica)
             <div className="rounded-lg border border-atencao bg-atencao-claro px-3 py-2 space-y-2" data-pendentes={resultado.pendentes}>
               <p className="text-sm text-atencao-texto">Faltam <strong>{resultado.pendentes}</strong> {resultado.pendentes === 1 ? "linha" : "linhas"}: a planilha é grande para uma vez só. O que já entrou não se repete.</p>
-              <Button type="button" onClick={() => void enviar(true, arquivos, ligacoes, resultado)} data-acao="gravar-resto">Gravar o que falta</Button>
+              <Button type="button" onClick={() => void enviar(true, arquivos, ligacoes, resultado)} data-acao="gravar-resto">Salvar o que falta</Button>
             </div>
           )}
           {!!resultado.observacoes?.length && (

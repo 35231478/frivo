@@ -499,13 +499,9 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
         <fieldset disabled={somenteLeitura} className={cn("p-5 sm:p-6 lg:p-8 space-y-8 min-w-0", aba === "checklists" && "hidden")}>
           {/* ABA 1 — Identificação */}
           <div className={cn("space-y-8", aba !== "identificacao" && "hidden")}>
-            {!somenteLeitura && <CrlvPorFoto compacto onAplicar={aplicarCrlv} onConferindo={setConferindo} />}
-            <div className={cn("space-y-8", conferindo && "hidden")}>
-            {/* Anotação do Edione (17/12): pedir as fotos ao responsável pelo app fica junto do CRLV */}
-            {veiculoId && <PedirFotosVeiculo veiculoId={veiculoId} className="" />}
-            <FormSection title="Fotos do veículo">
-              <FotosVeiculo fotos={fotos} rotulos={fotosRotulos} onChange={mudarFotos} somenteLeitura={somenteLeitura} />
-            </FormSection>
+            {/* Os dados primeiro (a primeira linha visível sem rolar, como no Field); o leitor do CRLV, o pedido de fotos
+                ao responsável e as fotos vêm juntos logo abaixo (anotação do Edione, 17/12) */}
+            <div className={cn(conferindo && "hidden")}>
             <FormSection title="Dados do veículo">
               <FormGrid cols={3}>
                 <FormField label="Placa" required>
@@ -540,6 +536,13 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                 <FormField label="RENAVAM"><Input aria-label="RENAVAM" value={form.renavam} onChange={(e) => upd("renavam", e.target.value.replace(/\D/g, ""))} inputMode="numeric" /></FormField>
               </FormGrid>
               <FormField label="Observações"><Textarea value={form.observacoes} onChange={(e) => upd("observacoes", e.target.value)} rows={2} /></FormField>
+            </FormSection>
+            </div>
+            {!somenteLeitura && <CrlvPorFoto compacto onAplicar={aplicarCrlv} onConferindo={setConferindo} />}
+            <div className={cn("space-y-8", conferindo && "hidden")}>
+            {veiculoId && <PedirFotosVeiculo veiculoId={veiculoId} className="" />}
+            <FormSection title="Fotos do veículo">
+              <FotosVeiculo fotos={fotos} rotulos={fotosRotulos} onChange={mudarFotos} somenteLeitura={somenteLeitura} />
             </FormSection>
             </div>
           </div>

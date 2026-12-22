@@ -236,7 +236,7 @@ const clientes: DefImportacao = {
     // A coluna "Tipo" do sistema anterior às vezes traz o papel (Cliente, Fornecedor): é o perfil, não Física/Jurídica
     const tipoEhPerfil = !texto(v.perfil) && lerPerfil(texto(v.tipo_pessoa)) !== null;
     const perfil = perfilDaLinha(v, erros, v.tipo_pessoa);
-    if (perfil === "FORNECEDOR") return { ok: false, rotulo, erros: ["É só fornecedor (coluna perfil): não entra como cliente. Importe a mesma planilha em Fornecedores."], fora: true };
+    if (perfil === "FORNECEDOR") return { ok: false, rotulo, erros: ["Só fornecedor na coluna perfil: não entra como cliente. Importe a mesma planilha em Fornecedores."], fora: true };
     if (perfil === "OUTRO") return { ok: false, rotulo, erros: [`Não é cliente (perfil “${texto(v.perfil) ?? texto(v.tipo_pessoa)}”): não entra como cliente.`], fora: true };
     // Sem o perfil, o documento de um fornecedor que ainda não é cliente não vira cliente sem a pessoa dizer
     const fornecedor = doc && !ctx.existentes.has(`doc:${doc}`) ? ctx.mapas?.fornecedoresPorDoc?.get(doc) : undefined;
@@ -616,7 +616,7 @@ const fornecedores: DefImportacao = {
     const erros: string[] = [];
     const rotulo = texto(v.nome) ?? "";
     const perfil = perfilDaLinha(v, erros);
-    if (perfil === "CLIENTE") return { ok: false, rotulo, erros: ["É só cliente (coluna perfil): não entra como fornecedor."], fora: true };
+    if (perfil === "CLIENTE") return { ok: false, rotulo, erros: ["Só cliente na coluna perfil: não entra como fornecedor."], fora: true };
     if (perfil === "OUTRO") return { ok: false, rotulo, erros: [`Não é fornecedor (perfil “${texto(v.perfil)}”): não entra como fornecedor.`], fora: true };
     if (!rotulo) erros.push("nome: obrigatório.");
     const id = lerId(v.id_sistema, erros);

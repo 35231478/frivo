@@ -29,7 +29,7 @@ describe("planilha de pessoas: o perfil decide quem é cliente e quem é fornece
   it("clientes: só fornecedor e transportadora ficam de fora (não é erro); cliente e 'cliente e fornecedor' entram", () => {
     const a = analisar(linhas, IMPORTACOES.clientes, ctx());
     expect(a.linhas.map((l) => `${l.linha}:${l.status}`)).toEqual(["2:fora", "3:criar", "4:criar", "5:fora"]);
-    expect(a.linhas[0].erros).toEqual(["É só fornecedor (coluna perfil): não entra como cliente. Importe a mesma planilha em Fornecedores."]);
+    expect(a.linhas[0].erros).toEqual(["Só fornecedor na coluna perfil: não entra como cliente. Importe a mesma planilha em Fornecedores."]);
     expect(a.resumo).toMatchObject({ total: 4, criar: 2, erros: 0, fora: 2 });
     expect(a.colunas?.ligadas).toMatchObject({ tipo_pessoa: "Tipo de pessoa", perfil: "Perfil" });
   });
@@ -37,7 +37,7 @@ describe("planilha de pessoas: o perfil decide quem é cliente e quem é fornece
   it("fornecedores: a mesma planilha; só cliente fica de fora", () => {
     const a = analisar(linhas, IMPORTACOES.fornecedores, ctx());
     expect(a.linhas.map((l) => `${l.linha}:${l.status}`)).toEqual(["2:criar", "3:fora", "4:criar", "5:fora"]);
-    expect(a.linhas[1].erros).toEqual(["É só cliente (coluna perfil): não entra como fornecedor."]);
+    expect(a.linhas[1].erros).toEqual(["Só cliente na coluna perfil: não entra como fornecedor."]);
   });
 
   it("sem perfil: o documento de um fornecedor que não é cliente é erro com a saída; a planilha de erros traz a coluna perfil", () => {

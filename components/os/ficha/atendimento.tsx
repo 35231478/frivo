@@ -83,7 +83,10 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
               <h2 id="titulo-atendimento-os" className="text-base font-semibold text-ink" data-titulo-atividades>
                 {tituloAtividades(atividades.length, ATIVIDADES_MAX)}
               </h2>
-              <p className="text-xs font-medium text-ink-muted mt-0.5 truncate" data-resumo-painel>{resumo.texto}</p>
+              {/* Como no Field, só "Atividades (n/20)": a linha de baixo aparece quando diz algo a mais (concluídas ou canceladas) */}
+              {(resumo.concluidas > 0 || resumo.total !== atividades.length) && (
+                <p className="text-xs font-medium text-ink-muted mt-0.5 truncate" data-resumo-painel>{resumo.texto}</p>
+              )}
             </div>
             {botaoNova}
           </div>
