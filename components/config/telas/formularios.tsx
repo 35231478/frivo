@@ -461,7 +461,7 @@ function FormularioVinculos({ formId }: { formId: string }) {
       <div className="text-center py-8 border border-dashed border-surface-border rounded-card">
         <Boxes className="w-6 h-6 text-ink-subtle mx-auto mb-2" />
         <p className="text-sm text-ink-muted">Este formulário ainda não está vinculado a nenhum equipamento.</p>
-        <Link href={hrefSecaoConfig("tipos-equipamento")} data-link-vinculos-formulario
+        <Link prefetch={false} href={hrefSecaoConfig("tipos-equipamento")} data-link-vinculos-formulario
           className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:text-primary-700">
           <Link2 className="w-4 h-4" aria-hidden /> Vincular em Tipos de equipamento
         </Link>
@@ -529,7 +529,7 @@ function FormularioHistorico({ formId }: { formId: string }) {
       {sessoes.map((s, i) => (
         <li key={i} className="px-3 py-2 flex items-start justify-between gap-3 text-sm">
           <div className="min-w-0">
-            <Link href={`/ordens/${s.ordemId}`} className="inline-flex items-center gap-1 text-primary-600 hover:text-primary-700 font-medium">
+            <Link prefetch={false} href={`/ordens/${s.ordemId}`} className="inline-flex items-center gap-1 text-primary-600 hover:text-primary-700 font-medium">
               {s.ordemNumero} <ExternalLink className="w-3 h-3" aria-hidden />
             </Link>
             <p className="text-ink truncate">{s.equipamentoNome}</p>

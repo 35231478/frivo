@@ -90,11 +90,6 @@ export function MovimentacoesAba({ osId, versao = 0, conferir, solicitarCompra }
         <div className="flex flex-col items-center text-center gap-2 py-8" data-movimentacoes-vazio>
           <span className="w-12 h-12 rounded-full bg-surface-page border border-surface-border flex items-center justify-center text-lg font-semibold text-ink-muted">0</span>
           <p className="text-sm font-medium text-ink">{busca.trim() ? "Nenhuma movimentação com essa busca." : "Nenhuma movimentação registrada."}</p>
-          <p className="text-xs text-ink-muted">
-            {atual === "deposito"
-              ? "O que for separado, usado ou devolvido ao estoque nesta OS aparece aqui."
-              : "O que for carregado no veículo para esta OS aparece aqui."}
-          </p>
         </div>
       ) : (
         <ul className="divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden" data-lista-movimentacoes>

@@ -95,7 +95,7 @@ describe("Relatório de manutenções: os controles do mês e o filtro têm nome
     const setas = [...document.querySelectorAll("button.p-2.rounded-lg.border")];
     expect(setas.map(nome)).toEqual(["Mês anterior", "Próximo mês"]);
     const selects = [...document.querySelectorAll("select")];
-    expect(selects.map(nome)).toEqual(["Mês", "Status"]);
+    expect(selects.map(nome)).toEqual(["Mês", "Situação"]);
     expect(nome($("input[type=number]"))).toBe("Ano");
     for (const el of document.querySelectorAll("button, select, input")) {
       const n = nome(el) || txt(el);

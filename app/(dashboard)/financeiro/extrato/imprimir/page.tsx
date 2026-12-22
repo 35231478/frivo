@@ -5,7 +5,7 @@ import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
-import { categoriaDaConta } from "@/lib/financeiro/categoria";
+import { categoriasDaLinha } from "@/lib/financeiro/rateio-filtro";
 import { CONTA_EM_BRANCO, etiquetaDaLinha, ROTULO_SITUACAO_EXTRATO } from "@/lib/financeiro/extrato";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { AutoPrint } from "@/components/orcamento/auto-print";
@@ -70,7 +70,7 @@ export default async function ImprimirExtratoPage({ searchParams }: { searchPara
               <td className={cn(td, "tabular-nums whitespace-nowrap")}>{formatarData(l.dia)}</td>
               <td className={td}>
                 <p>{l.parcela ? `${l.parcela} - ${l.descricao}` : l.descricao}</p>
-                <p className="text-[10px] text-ink-muted">{[etiquetaDaLinha(l) ?? categoriaDaConta(l, categorias)?.nome, l.nome].filter(Boolean).join(" · ")}</p>
+                <p className="text-[10px] text-ink-muted">{[etiquetaDaLinha(l) ?? categoriasDaLinha(l, categorias), l.nome].filter(Boolean).join(" · ")}</p>
               </td>
               <td className={td}>{ROTULO_SITUACAO_EXTRATO[l.situacao]}</td>
               <td className={cn(td, "text-right tabular-nums", l.tipo === "SAIDA" && "text-atrasado")}>{(l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(l.valor)}</td>
