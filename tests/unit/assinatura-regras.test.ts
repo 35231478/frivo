@@ -225,6 +225,10 @@ describe("Frivo IA no teste grátis", () => {
     expect(contaNoLimiteDoTeste("[contas a pagar] ler documento — PDF")).toBe(true);
     for (const p of ["[os] resumo IA — conclusão da OS", "[os] resumo IA — link do cliente", "[os] resumo IA — ao abrir",
       "[app] antes de começar IA", "[app] resumo da conclusão IA"]) expect(contaNoLimiteDoTeste(p)).toBe(false);
+    // A leitura do "Sua semana" e a rotina do nível 3 (Fase 6) também são da IA sozinha
+    expect(contaNoLimiteDoTeste("Sua semana: 3 cartões", "sua_semana")).toBe(false);
+    expect(contaNoLimiteDoTeste("Feito pela rotina (nível 3): ...", "ia_automatica")).toBe(false);
+    expect(contaNoLimiteDoTeste("Quanto recebi?", "orcamento")).toBe(true);
   });
 
   it("400 pedidos: livre até 319, aviso de 320 (80%) a 399, acabou em 400; o texto diz quanto resta e o que fazer", async () => {

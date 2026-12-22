@@ -162,6 +162,8 @@ describe.skipIf(!URL_PG)("o que o plano permite (PostgreSQL real)", () => {
       uso("uC", true, "2027-01-05T14:00:00Z", "[os] resumo IA — ao abrir"),
       uso("uC2", true, "2027-01-05T15:00:00Z", "[app] antes de começar IA"),
       uso("uC2", true, "2027-01-05T16:00:00Z", "[app] resumo da conclusão IA"),
+      { ...uso("uC", true, "2027-01-05T17:00:00Z", "Sua semana: 6 cartões"), modelo: "regra", origem: "sua_semana" },
+      { ...uso("uC", true, "2027-01-05T18:00:00Z", "Feito pela rotina (nível 3): lembrete"), modelo: "rotina", origem: "ia_automatica" },
     ] });
     expect(await plano.iaNoTeste("eC")).toEqual({ usados: 1, limite: 2, fase: "livre" });
     expect(await plano.conferirIaNoTeste("eC")).toBeNull();
@@ -216,7 +218,7 @@ describe.skipIf(!URL_PG)("o que o plano permite (PostgreSQL real)", () => {
     const { estado } = await srv.estadoDaEmpresa("eC");
     expect(estado).toMatchObject({ fase: "LEITURA", testeAcabou: true });
     expect(await prisma.usuario.count({ where: { empresaId: "eC" } })).toBe(2);
-    expect(await prisma.iaUso.count({ where: { empresaId: "eC" } })).toBe(9);
+    expect(await prisma.iaUso.count({ where: { empresaId: "eC" } })).toBe(11);
   });
 
   it("mudar o preço do plano não muda o de quem já assinou, nem ao trocar a forma de pagamento", async () => {

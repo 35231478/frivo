@@ -11,7 +11,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { IA_AUTOMATICA_NO_TESTE, faseIaNoTeste, msgIaTesteAcabou, msgIaTesteAviso, type FaseIaNoTeste } from "@/lib/assinatura/regras";
+import { IA_AUTOMATICA_NO_TESTE, ORIGENS_AUTOMATICAS_NO_TESTE, faseIaNoTeste, msgIaTesteAcabou, msgIaTesteAviso, type FaseIaNoTeste } from "@/lib/assinatura/regras";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -125,7 +125,10 @@ export async function iaNoTeste(empresaId: string): Promise<{ usados: number; li
   const usados = await prisma.iaUso.count({
     where: {
       empresaId, sucesso: true, criadoEm: { gte: p.criadoEm },
-      NOT: { OR: IA_AUTOMATICA_NO_TESTE.map((inicio) => ({ pergunta: { startsWith: inicio } })) },
+      NOT: { OR: [
+        ...IA_AUTOMATICA_NO_TESTE.map((inicio) => ({ pergunta: { startsWith: inicio } })),
+        { origem: { in: [...ORIGENS_AUTOMATICAS_NO_TESTE] } },
+      ] },
     },
   });
   const limite = p.plano.limiteIaTeste;

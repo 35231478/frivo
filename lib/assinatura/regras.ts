@@ -339,8 +339,15 @@ export const IA_AUTOMATICA_NO_TESTE = [
   "[app] resumo da conclusão IA",
 ] as const;
 
+/**
+ * As origens de `ia_uso` que a IA (ou a regra) grava sozinha: a leitura do "Sua semana" no Painel (só consulta, sem o
+ * modelo) e o que a rotina do nível 3 de autonomia faz. Nenhuma é pedido da pessoa.
+ */
+export const ORIGENS_AUTOMATICAS_NO_TESTE = ["sua_semana", "ia_automatica"] as const;
+
 /** O pedido conta no limite do teste? (a pergunta gravada em `ia_uso`) */
-export function contaNoLimiteDoTeste(pergunta: string): boolean {
+export function contaNoLimiteDoTeste(pergunta: string, origem = "chat"): boolean {
+  if ((ORIGENS_AUTOMATICAS_NO_TESTE as readonly string[]).includes(origem)) return false;
   return !IA_AUTOMATICA_NO_TESTE.some((p) => pergunta.startsWith(p));
 }
 
