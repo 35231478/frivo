@@ -1,0 +1,255 @@
+/**
+ * Agendador de relatórios em PostgreSQL real, pelas rotas de verdade (o e-mail simulado: nada sai daqui).
+ *
+ *  - cadastro: cria, lista só a da empresa, valida os campos; outra empresa não vê, não edita, não envia (404);
+ *  - permissão: só agenda o relatório que a pessoa abre; só mexe no agendamento quem vê todos os relatórios dele;
+ *    o somente leitura (Contador) vê e não grava;
+ *  - "Enviar agora": um e-mail por destinatário, os arquivos do período (PDF ou planilha) anexos, o histórico; um
+ *    e-mail que falha deixa "em parte"; sem o e-mail da empresa, recusa;
+ *  - rotina diária: sai o agendamento do dia, uma vez só (a chave do dia); pausado não sai; o responsável que perdeu
+ *    um relatório manda o resto e o histórico diz o que ficou de fora; responsável inativo não manda nada;
+ *  - a rota do cron sem o segredo: 401.
+ * Pula sem PG_TESTE_URL.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { NextRequest } from "next/server";
+import { PRESETS, montarPermissoes } from "@/lib/permissoes";
+
+const URL_PG = process.env.PG_TESTE_URL;
+const SCHEMA = `teste_agendador_${process.pid}`;
+const RAIZ = path.resolve(__dirname, "../..");
+
+const sessao = vi.hoisted(() => ({ atual: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+const correio = vi.hoisted(() => ({ configurado: true, enviados: [] as any[], falhaPara: null as string | null }));
+vi.mock("@/lib/email", async (orig) => ({
+  ...(await orig<typeof import("@/lib/email")>()),
+  emailConfigAtiva: vi.fn(async () => correio.configurado),
+  enviarEmail: vi.fn(async (empresaId: string, m: any) => {
+    correio.enviados.push({ empresaId, ...m });
+    return m.para === correio.falhaPara ? { ok: false, erro: "caixa cheia" } : { ok: true };
+  }),
+}));
+
+const SO_RECEBER = montarPermissoes({ financeiro: ["contasReceber"] });
+const FLUXO_E_RECEBER = montarPermissoes({ financeiro: ["fluxoCaixa", "contasReceber"] });
+const como = (id: string, empresaId: string, permissoes: unknown, role = "OPERADOR", extra: object = {}) => {
+  const nomes: Record<string, string> = { uAdm: "Marina", uRec: "Rui", uMix: "Lia" };
+  sessao.atual = { user: { id, name: nomes[id] ?? id, email: `${id}@ficticio.test`, empresaId, role, permissoes, ...extra } };
+};
+const TODOS = ["dre", "dre-centro-custo", "visao-de-caixa", "baixas", "relacao-contas", "margem"];
+const base = (o: object = {}) => ({
+  nome: "Fechamento do mês", relatorios: TODOS, formato: "PDF", frequencia: "MENSAL", diaMes: 1,
+  destinatarios: ["Contador@Escritorio.exemplo", "socia@climatotal.exemplo", "contador@escritorio.exemplo"], ...o,
+});
+
+describe.skipIf(!URL_PG)("agendador de relatórios (PostgreSQL real)", () => {
+  let prisma: any;
+  let rota: typeof import("@/app/api/relatorios/agendamentos/route");
+  let rotaId: typeof import("@/app/api/relatorios/agendamentos/[id]/route");
+  let rotaCron: typeof import("@/app/api/cron/relatorios-agendados/route");
+  let servidor: typeof import("@/lib/relatorios/agendador-server");
+
+  beforeAll(async () => {
+    const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=8`;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+    process.env.DATABASE_URL = url;
+    (globalThis as any).prisma = undefined;
+    ({ prisma } = await import("@/lib/prisma"));
+    rota = await import("@/app/api/relatorios/agendamentos/route");
+    rotaId = await import("@/app/api/relatorios/agendamentos/[id]/route");
+    rotaCron = await import("@/app/api/cron/relatorios-agendados/route");
+    servidor = await import("@/lib/relatorios/agendador-server");
+
+    await prisma.empresa.createMany({ data: [
+      { id: "e1", nome: "Clima Total Ltda (fictícia)", nomeFantasia: "Clima Total", cnpj: "12.345.678/0001-90", email: "c@climatotal.exemplo" },
+      { id: "e2", nome: "Outra (fictícia)", cnpj: "98.765.432/0001-10", email: "o@outra.exemplo" },
+    ] });
+    await prisma.perfilAcesso.createMany({ data: [
+      { id: "pRec", empresaId: "e1", nome: "Recebimentos", cor: "#0EA5E9", permissoes: SO_RECEBER },
+      { id: "pMix", empresaId: "e1", nome: "Financeiro", cor: "#0EA5E9", permissoes: FLUXO_E_RECEBER },
+    ] });
+    await prisma.usuario.createMany({ data: [
+      { id: "uAdm", empresaId: "e1", nome: "Marina", email: "marina@climatotal.exemplo", senha: "x", role: "ADMIN" },
+      { id: "uRec", empresaId: "e1", nome: "Rui", email: "rui@climatotal.exemplo", senha: "x", role: "OPERADOR", perfilAcessoId: "pRec" },
+      { id: "uMix", empresaId: "e1", nome: "Lia", email: "lia@climatotal.exemplo", senha: "x", role: "OPERADOR", perfilAcessoId: "pMix" },
+      { id: "uAdm2", empresaId: "e2", nome: "Otávio", email: "otavio@outra.exemplo", senha: "x", role: "ADMIN" },
+    ] });
+    await prisma.cliente.create({ data: { id: "c1", empresaId: "e1", nome: "Cliente A", cpfCnpj: "1" } });
+    await prisma.contaReceber.create({ data: {
+      empresaId: "e1", clienteId: "c1", numero: "CR-1", descricao: "Manutenção de novembro", valor: 1000, valorRecebido: 1000, status: "RECEBIDO",
+      dataVencimento: new Date("2026-11-10T12:00:00Z"), dataRecebimento: new Date("2026-11-10T12:00:00Z"),
+    } });
+  }, 180_000);
+
+  afterAll(async () => {
+    vi.useRealTimers();
+    await prisma?.$disconnect();
+    execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
+  });
+
+  beforeEach(() => {
+    vi.useRealTimers();
+    correio.enviados = []; correio.configurado = true; correio.falhaPara = null;
+    como("uAdm", "e1", PRESETS.ADMINISTRADOR, "ADMIN");
+  });
+
+  const criar = async (corpo: object) => {
+    const res = await rota.POST(new NextRequest("http://localhost/api/relatorios/agendamentos", { method: "POST", body: JSON.stringify(corpo) }));
+    return { status: res.status, d: await res.json() };
+  };
+  const listar = async () => (await (await rota.GET()).json()).agendamentos as any[];
+  const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+  const patch = async (id: string, corpo: object) => {
+    const res = await rotaId.PATCH(new NextRequest(`http://localhost/api/relatorios/agendamentos/${id}`, { method: "PATCH", body: JSON.stringify(corpo) }), ctx(id));
+    return { status: res.status, d: await res.json() };
+  };
+  const enviarAgora = async (id: string) => {
+    const res = await rotaId.POST(new NextRequest(`http://localhost/api/relatorios/agendamentos/${id}`, { method: "POST", body: JSON.stringify({ acao: "enviar" }) }), ctx(id));
+    return { status: res.status, d: await res.json() };
+  };
+  const excluir = async (id: string) => (await rotaId.DELETE(new NextRequest(`http://localhost/api/relatorios/agendamentos/${id}`, { method: "DELETE" }), ctx(id))).status;
+
+  let fechamento: string;
+
+  it("cria, normaliza os e-mails e lista só a da empresa; a outra empresa não vê nem mexe (404)", async () => {
+    const r = await criar(base());
+    expect(r.status).toBe(201);
+    fechamento = r.d.agendamento.id;
+    expect(r.d.agendamento).toMatchObject({
+      nome: "Fechamento do mês", relatorios: TODOS, formato: "PDF", frequencia: "MENSAL", diaMes: 1, diaSemana: null, ativo: true,
+      destinatarios: ["contador@escritorio.exemplo", "socia@climatotal.exemplo"], responsavel: "Marina", podeEditar: true, envios: [],
+    });
+    expect(r.d.agendamento.proximo).toMatch(/^\d{4}-\d{2}-01$/);
+    expect((await listar()).map((a) => a.id)).toEqual([fechamento]);
+
+    como("uAdm2", "e2", PRESETS.ADMINISTRADOR, "ADMIN");
+    expect(await listar()).toEqual([]);
+    expect((await patch(fechamento, { ativo: false })).status).toBe(404);
+    expect((await enviarAgora(fechamento)).status).toBe(404);
+    expect(await excluir(fechamento)).toBe(404);
+    expect(correio.enviados).toHaveLength(0);
+    expect(await prisma.agendamentoRelatorio.count({ where: { id: fechamento, ativo: true } })).toBe(1);
+  });
+
+  it("valida os campos (nome, relatórios, dia, e-mails) e o limite de destinatários", async () => {
+    const r = await criar({ nome: " ", relatorios: ["nao-existe"], frequencia: "SEMANAL", diaSemana: 9, destinatarios: ["sem-arroba"] });
+    expect(r.status).toBe(400);
+    expect(Object.keys(r.d.campos).sort()).toEqual(["destinatarios", "diaSemana", "nome", "relatorios"]);
+    const muitos = await criar(base({ destinatarios: Array.from({ length: 11 }, (_, i) => `p${i}@x.exemplo`) }));
+    expect(muitos.d.campos.destinatarios).toMatch(/No máximo 10/);
+    expect((await criar(base({ frequencia: "MENSAL", diaMes: 31 }))).d.campos.diaMes).toBeTruthy();
+  });
+
+  it("só agenda o que abre; só mexe quem vê todos os relatórios do agendamento", async () => {
+    como("uRec", "e1", SO_RECEBER);
+    const semDre = await criar(base({ relatorios: ["dre", "baixas"] }));
+    expect(semDre.status).toBe(400);
+    expect(semDre.d.campos.relatorios).toMatch(/não pode abrir/);
+    const ok = await criar(base({ nome: "Recebimentos da semana", relatorios: ["baixas"], frequencia: "SEMANAL", diaSemana: 2 }));
+    expect(ok.status).toBe(201);
+    const lista = await listar();
+    expect(lista.find((a) => a.id === fechamento).podeEditar).toBe(false);
+    expect(lista.find((a) => a.id === ok.d.agendamento.id).podeEditar).toBe(true);
+    expect((await patch(fechamento, { ativo: false })).status).toBe(403);
+    expect((await enviarAgora(fechamento)).status).toBe(403);
+    expect(await excluir(fechamento)).toBe(403);
+    expect(correio.enviados).toHaveLength(0);
+  });
+
+  it("somente leitura (Contador): vê a lista e não grava", async () => {
+    como("uCont", "e1", PRESETS.CONTADOR, "OPERADOR", { somenteLeitura: true });
+    expect((await listar()).length).toBeGreaterThan(0);
+    expect((await criar(base())).status).toBe(403);
+    expect((await patch(fechamento, { ativo: false })).status).toBe(403);
+    expect((await enviarAgora(fechamento)).status).toBe(403);
+  });
+
+  it("Enviar agora: um e-mail por destinatário, os PDFs do mês anterior anexos e o histórico", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T13:00:00Z"));
+    const r = await enviarAgora(fechamento);
+    expect(r.status).toBe(201);
+    expect(r.d.envio).toMatchObject({ periodo: "Novembro de 2026", situacao: "ENVIADO", automatico: false, enviadoPor: "Marina", pendencias: [], erro: null });
+    expect(correio.enviados.map((e) => e.para)).toEqual(["contador@escritorio.exemplo", "socia@climatotal.exemplo"]);
+    const m = correio.enviados[0];
+    expect(m).toMatchObject({ tipo: "RELATORIO_AGENDADO", referenciaTipo: "RELATORIO_AGENDADO", variaveis: { agendamento_nome: "Fechamento do mês", periodo: "Novembro de 2026" } });
+    const nomes = m.anexos.map((a: any) => a.nome);
+    expect(nomes).toEqual(expect.arrayContaining(["dre-2026-11.pdf", "visao-de-caixa-2026-11.pdf", "relacao-contas-2026-11-vencimento.pdf"]));
+    expect(nomes).toEqual(expect.arrayContaining(["recebimentos-2026-11.pdf", "pagamentos-2026-11.pdf"])); // o admin vê os dois lados
+    expect(nomes.some((n: string) => n.includes("margem"))).toBe(true);
+    expect(nomes.some((n: string) => n.includes("centro"))).toBe(true);
+    for (const a of m.anexos) expect(Buffer.from(a.conteudo).subarray(0, 4).toString()).toBe("%PDF");
+    expect(m.variaveis.mensagem_relatorio).toContain("<li>dre-2026-11.pdf</li>");
+    expect(r.d.envio.arquivos).toEqual(nomes);
+    expect(r.d.envio.tamanho).toBeGreaterThan(0);
+    expect((await listar()).find((a) => a.id === fechamento).envios[0].id).toBe(r.d.envio.id);
+  }, 60_000);
+
+  it("planilha: os mesmos relatórios em .xlsx; um e-mail que falha deixa em parte; sem e-mail configurado, recusa", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T13:00:00Z"));
+    expect((await patch(fechamento, { ...base(), relatorios: ["dre", "relacao-contas"], formato: "XLSX" })).status).toBe(200);
+    correio.falhaPara = "socia@climatotal.exemplo";
+    const r = await enviarAgora(fechamento);
+    expect(r.d.envio.situacao).toBe("PARCIAL");
+    expect(r.d.envio.erro).toContain("socia@climatotal.exemplo: caixa cheia");
+    expect(correio.enviados[0].anexos.map((a: any) => a.nome)).toEqual(["dre-2026-11.xlsx", "relacao-contas-2026-11-vencimento.xlsx"]);
+    for (const a of correio.enviados[0].anexos) expect(Buffer.from(a.conteudo).subarray(0, 2).toString()).toBe("PK");
+
+    correio.configurado = false;
+    const sem = await enviarAgora(fechamento);
+    expect(sem.status).toBe(409);
+    expect(sem.d.erro).toMatch(/e-mail da empresa/);
+  }, 60_000);
+
+  it("rotina diária: sai o do dia uma vez só; pausado não sai; a semanal pega segunda a domingo", async () => {
+    const agora = new Date("2026-12-01T09:51:00Z"); // terça, dia 1
+    const pausado = await criar(base({ nome: "Pausado", relatorios: ["dre"], frequencia: "DIARIA" }));
+    expect((await patch(pausado.d.agendamento.id, { ativo: false })).d.agendamento).toMatchObject({ ativo: false, proximo: null });
+
+    const r1 = await servidor.enviarAgendadosDoDia(agora);
+    expect(r1).toMatchObject({ dia: "2026-12-01", agendamentos: 2, enviados: 2, falhas: 0 }); // o mensal do dia 1 e a semanal de terça
+    const semanal = await prisma.envioRelatorioAgendado.findFirst({ where: { automatico: true, agendamento: { frequencia: "SEMANAL" } } });
+    expect(semanal).toMatchObject({ periodo: "23/11/2026 a 29/11/2026", situacao: "ENVIADO", chaveAutomatica: expect.stringMatching(/:2026-12-01$/) });
+    // a semanal do Rui sai com a permissão dele: só os recebimentos
+    expect(semanal.arquivos).toEqual(["recebimentos-2026-11-23-a-2026-11-29.pdf"]);
+
+    const antes = correio.enviados.length;
+    const r2 = await servidor.enviarAgendadosDoDia(agora);
+    expect(r2).toMatchObject({ agendamentos: 2, enviados: 0, jaSaiu: 2 });
+    expect(correio.enviados.length).toBe(antes);
+    expect(await prisma.envioRelatorioAgendado.count({ where: { agendamentoId: pausado.d.agendamento.id } })).toBe(0);
+
+    const r3 = await servidor.enviarAgendadosDoDia(new Date("2026-12-02T09:51:00Z"));
+    expect(r3.agendamentos).toBe(0);
+    expect((await rotaCron.GET(new NextRequest("http://localhost/api/cron/relatorios-agendados"))).status).toBe(401);
+  }, 60_000);
+
+  it("o responsável que perdeu um relatório manda o resto (em parte); inativo não manda nada", async () => {
+    como("uMix", "e1", FLUXO_E_RECEBER);
+    const mix = await criar(base({ nome: "Diário da Lia", relatorios: ["dre", "baixas"], frequencia: "DIARIA" }));
+    expect(mix.status).toBe(201);
+    await prisma.perfilAcesso.update({ where: { id: "pMix" }, data: { permissoes: SO_RECEBER } });
+    const agora = new Date("2026-12-03T09:51:00Z");
+    const e = await servidor.enviarAgendamento({ empresaId: "e1", agendamentoId: mix.d.agendamento.id, agora });
+    expect(e).toMatchObject({ situacao: "PARCIAL", periodo: "02/12/2026", pendencias: ["DRE: Lia não tem acesso a este relatório"] });
+    expect(e!.arquivos).toEqual(["recebimentos-2026-12-02-a-2026-12-02.pdf"]);
+    expect(correio.enviados.at(-1).variaveis.mensagem_relatorio).toContain("Ficou de fora");
+
+    await prisma.usuario.update({ where: { id: "uMix" }, data: { ativo: false } });
+    correio.enviados = [];
+    const f = await servidor.enviarAgendamento({ empresaId: "e1", agendamentoId: mix.d.agendamento.id, agora: new Date("2026-12-04T09:51:00Z") });
+    expect(f).toMatchObject({ situacao: "FALHOU", arquivos: [] });
+    expect(f!.erro).toMatch(/Lia não tem mais acesso/);
+    expect(correio.enviados).toHaveLength(0);
+  }, 60_000);
+
+  it("excluir leva o histórico junto", async () => {
+    expect(await excluir(fechamento)).toBe(200);
+    expect(await prisma.envioRelatorioAgendado.count({ where: { agendamentoId: fechamento } })).toBe(0);
+    expect((await listar()).some((a) => a.id === fechamento)).toBe(false);
+  });
+});

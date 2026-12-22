@@ -207,21 +207,35 @@ export const URL_CUMPRIMENTO_DOS_RELATORIOS = "/ordens/cumprimento?voltar=relato
  * Os grupos que a pessoa vê: só o relatório cujo módulo está ligado e cuja tela ela pode abrir; grupo vazio sai.
  * `moduloLigado` vem do servidor (lib/modulos/servidor).
  */
+type QuemAbre = { permissoes: Permissoes | null | undefined; role?: string };
+
+/** A pessoa abre o relatório: o módulo ligado, a permissão da tela (ou a alternativa) e a porta do módulo da tela */
+function abre(exige: Exige, u: QuemAbre, moduloLigado: (modulo: string) => boolean): boolean {
+  return moduloLigado(exige.modulo)
+    && (pode(u.permissoes, exige.permissao[0], exige.permissao[1], u.role) || (!!exige.ou && pode(u.permissoes, exige.ou[0], exige.ou[1], u.role)))
+    && (!exige.entrar || podeEntrarNoModulo(u.permissoes, exige.entrar, u.role));
+}
+
 export function relatoriosVisiveis(
   ano: number,
-  u: { permissoes: Permissoes | null | undefined; role?: string },
+  u: QuemAbre,
   moduloLigado: (modulo: string) => boolean,
 ): GrupoRelatorios[] {
   return catalogoRelatorios(ano)
     .map((g) => ({
       id: g.id, nome: g.nome,
-      relatorios: g.relatorios
-        .filter((r) => moduloLigado(r.exige.modulo)
-          && (pode(u.permissoes, r.exige.permissao[0], r.exige.permissao[1], u.role) || (!!r.exige.ou && pode(u.permissoes, r.exige.ou[0], r.exige.ou[1], u.role)))
-          && (!r.exige.entrar || podeEntrarNoModulo(u.permissoes, r.exige.entrar, u.role)))
-        .map(({ exige: _exige, ...r }) => r),
+      relatorios: g.relatorios.filter((r) => abre(r.exige, u, moduloLigado)).map(({ exige: _exige, ...r }) => r),
     }))
     .filter((g) => g.relatorios.length > 0);
+}
+
+/**
+ * A pessoa abre o relatório `id` do catálogo (a mesma regra da página: o agendador de relatórios usa para saber o que
+ * cada um pode agendar e o que o responsável ainda pode enviar). Id fora do catálogo: não.
+ */
+export function podeAbrirRelatorio(id: string, u: QuemAbre, moduloLigado: (modulo: string) => boolean): boolean {
+  const r = catalogoRelatorios(2000).flatMap((g) => g.relatorios).find((x) => x.id === id);
+  return !!r && abre(r.exige, u, moduloLigado);
 }
 
 /** Os favoritos na ordem em que foram marcados, só os que a pessoa ainda vê (id que sumiu do catálogo é ignorado) */
