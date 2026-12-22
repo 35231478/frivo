@@ -19,6 +19,7 @@
 import type { Celula, Tabela } from "@/lib/folha/planilha";
 import type { Acao } from "@/lib/permissoes";
 import { desprotegerFormula } from "@/lib/exportacao/formula";
+import { errosDeFormato, type TipoColuna } from "@/lib/importacao/formato-coluna";
 
 export const MAX_LINHAS_IMPORTACAO = 5000;
 export const MAX_BYTES_IMPORTACAO = 5 * 1024 * 1024;
@@ -75,6 +76,8 @@ export interface ColunaImportacao {
   obrig?: boolean;
   ajuda: string;
   exemplo: string;
+  /** Data ou dinheiro: a coluna inteira é conferida (mês/dia/ano, ponto decimal; lib/importacao/formato-coluna) */
+  tipo?: TipoColuna;
   /** Outros cabeçalhos aceitos (normalizados) */
   apelidos?: string[];
   /** Valores aceitos (aparecem na aba de instruções do modelo) */
@@ -296,9 +299,49 @@ export function opcao(v: Celula, opcoes: OpcaoRef[], campo: string): { valor?: s
 /** As colunas que o motor lê numa planilha: as do modelo + as só de leitura (colunasLidas) */
 export const colunasDaLeitura = (def: Pick<DefImportacao, "colunas" | "colunasLidas">) => (def.colunasLidas?.length ? [...def.colunas, ...def.colunasLidas] : def.colunas);
 
+/** Em quantas linhas do começo o cabeçalho é procurado (o arquivo do Omie e os relatórios trazem título e filtros antes dele) */
+const LINHAS_ATE_O_CABECALHO = 20;
+const notaDoCabecalho = (l: Celula[], colunas: ColunaImportacao[], ligacoes?: Ligacoes) => {
+  const { mapa } = mapearCabecalho(l, colunas, ligacoes);
+  return mapa.size + colunas.filter((c) => c.obrig && mapa.has(c.chave)).length * 100;
+};
+/**
+ * A linha do cabeçalho: a 1ª preenchida, a não ser que outra, logo abaixo, reconheça mais colunas do modelo (com pelo
+ * menos duas). Sem nenhuma reconhecida, a 1ª com duas células de texto (o título do relatório tem uma só).
+ */
+export function acharCabecalho(tabela: Tabela, colunas: ColunaImportacao[], ligacoes?: Ligacoes): number {
+  const cheias = tabela.slice(0, 200).map((l, i) => ({ l, i })).filter(({ l }) => l.some((c) => !vazia(c))).slice(0, LINHAS_ATE_O_CABECALHO);
+  if (!cheias.length) return tabela.findIndex((l) => l.some((c) => !vazia(c)));
+  let melhor = cheias[0], nota = notaDoCabecalho(melhor.l, colunas, ligacoes);
+  for (const c of cheias.slice(1)) {
+    const n = notaDoCabecalho(c.l, colunas, ligacoes);
+    if (n > nota && n % 100 + Math.floor(n / 100) >= 2) { melhor = c; nota = n; }
+  }
+  return nota > 0 ? melhor.i : (cheias.find(({ l }) => l.filter((c) => typeof c === "string" && !vazia(c)).length >= 2) ?? cheias[0]).i;
+}
+/** Das abas do arquivo, a que tem o cabeçalho deste cadastro (empate ou nenhuma: a primeira) */
+export function escolherAba(abas: { nome: string; tabela: Tabela }[], def: Pick<DefImportacao, "colunas" | "colunasLidas">, ligacoes?: Ligacoes): Tabela {
+  const colunas = colunasDaLeitura(def);
+  const nota = (t: Tabela) => { const i = acharCabecalho(t, colunas, ligacoes); return i < 0 ? 0 : Math.floor(notaDoCabecalho(t[i], colunas, ligacoes) / 100); };
+  let melhor = abas[0], n = nota(melhor.tabela);
+  for (const a of abas.slice(1)) { const x = nota(a.tabela); if (x > n) { melhor = a; n = x; } }
+  return melhor.tabela;
+}
+
+/** A célula como a pessoa a escreveria: a data do Excel (número) em dd/mm/aaaa e a vírgula nos centavos */
+function comoNaPlanilha(v: Celula, tipo?: TipoColuna): string {
+  if (v == null) return "";
+  if (typeof v !== "number") return String(v);
+  if (tipo === "data" && v > 30000 && v < 80000) return new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86_400_000).toISOString().slice(0, 10).split("-").reverse().join("/");
+  return String(v).replace(".", ",");
+}
+
+/** "Total", "Total geral", "Totais:" na 1ª célula preenchida: rodapé do relatório */
+const ehTotal = (l: Celula[]) => { const p = l.find((c) => !vazia(c)); return typeof p === "string" && /^(sub)?tota(l|is)( geral| do periodo| do período)?\s*:?$/i.test(p.trim()); };
+
 export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImportacao, ligacoes?: Ligacoes): Analise {
   const lidas = colunasDaLeitura(def);
-  const iCab = tabela.findIndex((l) => l.some((c) => !vazia(c)));
+  const iCab = acharCabecalho(tabela, lidas, ligacoes);
   if (iCab < 0) throw new ErroImportacao("A planilha está vazia.");
   const { mapa, ignoradas } = mapearCabecalho(tabela[iCab], lidas, ligacoes);
   const colunas = ligacaoColunas(tabela[iCab], lidas, mapa);
@@ -310,6 +353,13 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
   if (corpo.length > MAX_LINHAS_IMPORTACAO)
     throw new ErroImportacao(`A planilha tem ${corpo.length} linhas; o limite é ${MAX_LINHAS_IMPORTACAO} por importação. Divida em arquivos menores.`);
 
+  // A coluna inteira, antes de cada linha: data em mês/dia/ano e valor com ponto não passam calados
+  const deFormato = new Map<number, string[]>();
+  for (const c of lidas) {
+    const i = mapa.get(c.chave);
+    if (!c.tipo || i === undefined) continue;
+    for (const [k, e] of errosDeFormato(c.tipo, c.titulo, corpo.map(({ l }) => l[i] ?? null))) deFormato.set(corpo[k].linha, [...(deFormato.get(corpo[k].linha) ?? []), e]);
+  }
   const vistas = new Map<string, number>(); // chave de dedup → primeira linha da planilha
   const linhas: LinhaAnalisada[] = corpo.map(({ l, linha }) => {
     const v: Record<string, Celula> = {};
@@ -318,19 +368,21 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
       const i = mapa.get(c.chave);
       // A exportação protege o texto que começa com = + - @ com um apóstrofo: na volta ele sai (lib/exportacao/formula)
       v[c.chave] = i === undefined ? null : desprotegerFormula(l[i] ?? null);
-      valores[c.titulo] = v[c.chave] == null ? "" : String(v[c.chave]);
+      valores[c.titulo] = comoNaPlanilha(v[c.chave], c.tipo);
     }
     const atual = ctx.atuais?.get(texto(v.id_sistema) ?? "");
     if (atual) for (const c of def.colunas) if (!c.obrig && c.chave !== "id_sistema" && mesmoValor(v[c.chave], atual[c.chave])) v[c.chave] = null;
     let r: ResultadoLinha;
     try { r = def.validar(v, ctx, atual); } catch { r = { ok: false, erros: ["Não foi possível ler esta linha."], rotulo: "" }; }
     if (!r.ok && r.fora) return { linha, status: "fora", rotulo: r.rotulo, erros: r.erros, valores };
-    if (!r.ok) return { linha, status: "erro", rotulo: r.rotulo, erros: r.erros, valores };
+    if (!r.ok && ehTotal(l)) return { linha, status: "fora", rotulo: r.rotulo || "Total", erros: ["É a linha de total do relatório."], valores };
+    const formato = deFormato.get(linha) ?? [];
+    if (!r.ok || formato.length) return { linha, status: "erro", rotulo: r.rotulo, erros: [...(r.ok ? [] : r.erros), ...formato], valores };
 
     // Repetida na própria planilha (a 1ª ocorrência vale)
     const kRep = r.chaves.find((k) => vistas.has(k));
     if (kRep !== undefined)
-      return { linha, status: "erro", rotulo: r.rotulo, erros: [`Repete a linha ${vistas.get(kRep)} (mesmo ${tipoChave(kRep)}).`], valores };
+      return { linha, status: "erro", rotulo: r.rotulo, erros: [`Repete a linha ${vistas.get(kRep)} (mesmo ${tipoChave(kRep)}). Apague uma das duas ou corrija a chave.`], valores };
     for (const k of r.chaves) vistas.set(k, linha);
 
     const naoExiste = def.chavesQueExistem?.map((c) => {
@@ -345,7 +397,7 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
     const chave = achadas[0];
     const existenteId = chave ? ctx.existentes.get(chave) : undefined;
     if (existenteId && !ctx.podeAtualizar)
-      return { linha, status: "erro", rotulo: r.rotulo, erros: [`Já existe ${def.singular} com este ${tipoChave(chave!)} e você não tem permissão para editar — não dá para atualizar.`], valores };
+      return { linha, status: "erro", rotulo: r.rotulo, erros: [`Já existe ${def.singular} com este ${tipoChave(chave!)} e falta a permissão de editar. Retire a linha da planilha.`], valores };
     return {
       linha, status: existenteId ? "atualizar" : "criar", rotulo: r.rotulo, erros: [], existenteId, chave: existenteId ? chave : undefined, dados: r.dados, valores,
       ...(r.avisos?.length && { avisos: r.avisos }),
@@ -438,7 +490,8 @@ export function linhasModelo(def: DefImportacao, refs: Record<string, OpcaoRef[]
 }
 
 /**
- * Planilha de erros: as colunas do modelo + linha original + motivo (corrige e sobe de novo).
+ * Planilha com os erros: TODAS as linhas nas colunas do modelo + linha original + motivo nas que falharam. A importação
+ * é tudo ou nada: só com as linhas erradas, a pessoa corrigiria e perderia as outras.
  * Com `avisos`, o mesmo formato vira o relatório de revisão (última coluna = "aviso").
  */
 export function linhasErros(def: DefImportacao, erros: { linha: number; erros: string[]; valores: Record<string, string> }[], o: { avisos?: boolean } = {}) {

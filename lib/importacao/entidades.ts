@@ -14,6 +14,7 @@ import { formatarCest } from "@/lib/nfe/fiscal-produto";
 import {
   chaveNome, mesmoValor, numero, opcao, texto, tipoChave, type ColunaImportacao, type ContextoImportacao, type DefImportacao, type LinhaAnalisada, type OpcaoRef, type ResultadoLinha,
 } from "@/lib/importacao/motor";
+import { dataAmericana } from "@/lib/importacao/formato-coluna";
 import { padronizarNome, padronizarEndereco, padronizarEmail, apararTextoLivre } from "@/lib/texto/normalizar";
 import { cpfValido } from "@/lib/documento";
 import { arred } from "@/lib/estoque/regras";
@@ -84,7 +85,7 @@ export const UNIDADES_SERVICO = unidadesDe(CADASTROS.servicos);
 function lerNumero(v: Celula, campo: string, erros: string[], o: { inteiro?: boolean } = {}) {
   const n = numero(v);
   if (n === undefined) return undefined;
-  if (Number.isNaN(n)) { erros.push(`${campo}: “${String(v).trim()}” não é um número.`); return undefined; }
+  if (Number.isNaN(n)) { erros.push(`${campo}: “${String(v).trim()}” não é um número. Escreva como 1250,00.`); return undefined; }
   if (o.inteiro && !Number.isInteger(n)) { erros.push(`${campo}: use um número inteiro (veio ${n}).`); return undefined; }
   return n;
 }
@@ -110,8 +111,18 @@ function validarPeloCadastro(
 function lerDocumento(v: Celula, erros: string[], obrig: boolean) {
   const t = texto(v);
   if (!t) { if (obrig) erros.push("cnpj_cpf: obrigatório."); return undefined; }
-  if (!tipoDocumento(t)) { erros.push(`cnpj_cpf: “${t}” não é um CNPJ (14 dígitos) nem um CPF (11 dígitos) válido.`); return undefined; }
-  return digitos(t);
+  if (tipoDocumento(t)) return digitos(t);
+  // O Excel come o zero da frente do número: com ele de volta e o dígito verificador certo, é o documento
+  if (/^\d{9,13}$/.test(t)) for (const n of t.length < 11 ? [11] : [14]) if (tipoDocumento(t.padStart(n, "0"))) return t.padStart(n, "0");
+  const n = digitos(t).length;
+  if (/^\d+([.,]\d+)?E\+?\d+$/i.test(t)) erros.push(`cnpj_cpf: o Excel cortou o número (“${t}”). Formate a coluna como Texto e digite o documento de novo.`);
+  else if (n === 11 || n === 14) erros.push(`cnpj_cpf: “${t}” não é um ${n === 11 ? "CPF" : "CNPJ"} válido, o dígito verificador não confere. Corrija o número.`);
+  else erros.push(`cnpj_cpf: “${t}” não é um CNPJ (14 dígitos) nem um CPF (11 dígitos). Corrija o número ou confira se a coluna é a certa.`);
+  return undefined;
+}
+/** O nome que é um documento, um telefone ou um e-mail veio da coluna errada ("101" é nome de unidade e passa) */
+function conferirNome(nome: string, erros: string[]) {
+  if ((/^[\d.\-/\s()]+$/.test(nome) && digitos(nome).length >= 8) || EMAIL.test(nome)) erros.push(`nome: “${nome}” não parece um nome. Confira se a coluna é a certa.`);
 }
 
 /* ───────── Chave da planilha exportada (round-trip) ───────── */
@@ -229,6 +240,7 @@ const clientes: DefImportacao = {
     const erros: string[] = [];
     const rotulo = texto(v.nome) ?? "";
     if (!rotulo) erros.push("nome: obrigatório.");
+    else conferirNome(rotulo, erros);
     const id = lerId(v.id_sistema, erros);
     // O documento que já é o do cadastro não é conferido de novo (cadastro antigo com documento inválido também volta)
     const docIgual = mesmoValor(v.cnpj_cpf, atual?.cnpj_cpf);
@@ -241,10 +253,10 @@ const clientes: DefImportacao = {
     // A coluna "Tipo" do sistema anterior às vezes traz o papel (Cliente, Fornecedor): é o perfil, não Física/Jurídica
     const tipoEhPerfil = !texto(v.perfil) && lerPerfil(texto(v.tipo_pessoa)) !== null;
     const perfil = perfilDaLinha(v, erros, v.tipo_pessoa);
-    if (perfil === "FORNECEDOR") return { ok: false, rotulo, erros: ["É só fornecedor (coluna perfil): não entra como cliente. Importe a mesma planilha em Fornecedores."], fora: true };
+    if (perfil === "FORNECEDOR") return { ok: false, rotulo, erros: ["A coluna perfil diz Fornecedor: não entra como cliente. Importe a mesma planilha em Fornecedores."], fora: true };
     if (perfil === "OUTRO") return { ok: false, rotulo, erros: [`Não é cliente (perfil “${texto(v.perfil) ?? texto(v.tipo_pessoa)}”): não entra como cliente.`], fora: true };
     // Sem o perfil, o documento de um fornecedor que ainda não é cliente não vira cliente sem a pessoa dizer
-    const fornecedor = doc && !ctx.existentes.has(`doc:${doc}`) ? ctx.mapas?.fornecedoresPorDoc?.get(doc) : undefined;
+    const fornecedor = doc && !id && !ctx.existentes.has(`doc:${doc}`) ? ctx.mapas?.fornecedoresPorDoc?.get(doc) : undefined;
     if (fornecedor && perfil !== "AMBOS")
       erros.push(`cnpj_cpf: é do fornecedor “${fornecedor}”, que não é cliente. Se ele também é cliente, acrescente a coluna perfil com “Cliente e fornecedor”.`);
     const tipo = tipoEhPerfil ? {} as { valor?: string; erro?: string } : opcao(v.tipo_pessoa, [{ valor: "FISICA", rotulo: "Física", aceitos: ["pf", "fisica", "pessoa fisica"] }, { valor: "JURIDICA", rotulo: "Jurídica", aceitos: ["pj", "juridica", "pessoa juridica"] }], "tipo_pessoa");
@@ -354,6 +366,7 @@ const unidades: DefImportacao = {
     const erros: string[] = [];
     const rotulo = texto(v.nome) ?? "";
     if (!rotulo) erros.push("nome: obrigatório.");
+    else conferirNome(rotulo, erros);
     const id = lerId(v.id_sistema, erros);
     const clienteId = lerCliente(v.cnpj_cpf, erros, ctx);
     // id_sistema de uma unidade de OUTRO cliente: não move unidade de cliente
@@ -407,6 +420,7 @@ const contatos: DefImportacao = {
     const rotulo = texto(v.nome) ?? "";
     if (!rotulo) erros.push("nome: obrigatório.");
     else if (rotulo.length < 2) erros.push("nome: use pelo menos 2 letras.");
+    else conferirNome(rotulo, erros);
     const id = lerId(v.id_sistema, erros);
     const clienteId = lerCliente(v.cnpj_cpf, erros, ctx);
     if (id && clienteId && ctx.mapas?.contatoDoCliente?.has(id) && ctx.mapas.contatoDoCliente.get(id) !== clienteId)
@@ -623,9 +637,10 @@ const fornecedores: DefImportacao = {
     const erros: string[] = [];
     const rotulo = texto(v.nome) ?? "";
     const perfil = perfilDaLinha(v, erros);
-    if (perfil === "CLIENTE") return { ok: false, rotulo, erros: ["É só cliente (coluna perfil): não entra como fornecedor."], fora: true };
+    if (perfil === "CLIENTE") return { ok: false, rotulo, erros: ["A coluna perfil diz Cliente: não entra como fornecedor."], fora: true };
     if (perfil === "OUTRO") return { ok: false, rotulo, erros: [`Não é fornecedor (perfil “${texto(v.perfil)}”): não entra como fornecedor.`], fora: true };
     if (!rotulo) erros.push("nome: obrigatório.");
+    else conferirNome(rotulo, erros);
     const id = lerId(v.id_sistema, erros);
     const doc = lerDocumento(v.cnpj_cpf, erros, false);
     const email = texto(v.email);
@@ -654,7 +669,7 @@ const servicos: DefImportacao = {
     { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome do serviço", exemplo: "Manutenção preventiva split", apelidos: ["servico", "descricao_do_servico", "nome_do_servico", "nome_servico"] },
     { chave: "descricao", titulo: "descricao", ajuda: "Descrição", exemplo: "Limpeza de filtros e serpentina" },
     { chave: "unidade", titulo: "unidade", ajuda: "Unidade de cobrança (vazio = un)", exemplo: "un", opcoes: UNIDADES_SERVICO.map((u) => u.rotulo), apelidos: ["un", "und"] },
-    { chave: "valor_padrao", titulo: "valor_padrao", ajuda: "Valor em R$ (ex.: 250,00)", exemplo: "250,00", apelidos: ["valor", "preco", "preco_padrao", ...APELIDOS_PRECO_VENDA] },
+    { chave: "valor_padrao", tipo: "valor", titulo: "valor_padrao", ajuda: "Valor em R$ (ex.: 250,00)", exemplo: "250,00", apelidos: ["valor", "preco", "preco_padrao", ...APELIDOS_PRECO_VENDA] },
     { chave: "codigo_municipal", titulo: "codigo_municipal", ajuda: "Código de tributação na prefeitura (NFS-e). Dado fiscal: exige a permissão Financeiro › Fiscal (NFS-e)", exemplo: "", apelidos: ["codigo_servico"] },
     { chave: "codigo_lc116", titulo: "codigo_lc116", ajuda: "Item da LC 116 (ex.: 14.01). Dado fiscal: exige a permissão Financeiro › Fiscal (NFS-e)", exemplo: "14.01", apelidos: ["lc116", "item_lc116"] },
     { chave: "aliquota_iss", titulo: "aliquota_iss", ajuda: "Alíquota de ISS em % (0 a 100). Dado fiscal: exige a permissão Financeiro › Fiscal (NFS-e)", exemplo: "5", apelidos: ["iss"] },
@@ -670,6 +685,7 @@ const servicos: DefImportacao = {
     const erros: string[] = [];
     const rotulo = texto(v.nome) ?? "";
     if (!rotulo) erros.push("nome: obrigatório.");
+    else conferirNome(rotulo, erros);
     const id = lerId(v.id_sistema, erros);
     const cod = normalizarCodigoServico(texto(v.codigo));
     if (cod.erro) erros.push(`codigo: ${cod.erro}`);
@@ -717,7 +733,7 @@ const produtos: DefImportacao = {
     { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome do produto", exemplo: "Gás R410A cilindro 11 kg", apelidos: ["produto", "nome_do_produto", "nome_produto"] },
     { chave: "descricao", titulo: "descricao", ajuda: "Descrição", exemplo: "Fluido refrigerante" },
     { chave: "unidade", titulo: "unidade", ajuda: "Unidade (vazio = un)", exemplo: "kg", opcoes: UNIDADES_PRODUTO.map((u) => u.rotulo), apelidos: ["un", "und", "unid", "unidade_de_medida", "unidade_medida"] },
-    { chave: "valor_padrao", titulo: "valor_padrao", ajuda: "Valor em R$ (ex.: 1.250,00)", exemplo: "890,00", apelidos: ["valor", "preco", "preco_padrao", ...APELIDOS_PRECO_VENDA] },
+    { chave: "valor_padrao", tipo: "valor", titulo: "valor_padrao", ajuda: "Valor em R$ (ex.: 1.250,00)", exemplo: "890,00", apelidos: ["valor", "preco", "preco_padrao", ...APELIDOS_PRECO_VENDA] },
     // "Estoque" sozinho, na planilha do sistema anterior, é o SALDO (vai na planilha de estoque), não o mínimo
     { chave: "estoque_minimo", titulo: "estoque_minimo", ajuda: "Estoque mínimo (número inteiro)", exemplo: "5", apelidos: ["minimo", "estoque_min", "qtd_minima", "quantidade_minima"] },
     { chave: "uso", titulo: "uso", ajuda: "Material (consumo do serviço; a cobrança segue Configurações › Orçamento) ou Peça (vendida à parte). Vazio: produto novo vira Material; o que já existe não muda.", exemplo: "Material", opcoes: OPCOES_USO_PRODUTO.map((o) => o.rotulo), apelidos: ["tipo_uso", "uso_produto", "classificacao"] },
@@ -743,6 +759,7 @@ const produtos: DefImportacao = {
     const erros: string[] = [];
     const rotulo = texto(v.nome) ?? "";
     if (!rotulo) erros.push("nome: obrigatório.");
+    else conferirNome(rotulo, erros);
     const id = lerId(v.id_sistema, erros);
     // O código do Frivo é um número. O código com letras (P0001, FLT-12) só pode ser do sistema anterior: vai para
     // codigo_origem (consulta e busca) e o Frivo dá o número; com codigo_origem preenchido, continua erro
@@ -786,7 +803,7 @@ const estoque: DefImportacao = {
     // Nem código nem nome são obrigatórios sozinhos: a planilha de outro sistema pode trazer só um dos dois (a linha exige um)
     { chave: "produto", titulo: "produto", ajuda: "Nome do produto, como está cadastrado (obrigatório quando não há código)", exemplo: "Gás R410A cilindro 11 kg", apelidos: ["nome", "nome_produto", "descricao", "item"] },
     { chave: "quantidade", titulo: "quantidade", obrig: true, ajuda: "Saldo contado, na unidade do produto (ex.: 3 ou 2,5). É o saldo FINAL, não o que entra.", exemplo: "3", apelidos: ["saldo", "qtd", "qtde", "estoque", "quantidade_em_estoque", "saldo_atual"] },
-    { chave: "custo_unitario", titulo: "custo_unitario", ajuda: "Opcional: custo de compra por unidade, em R$. Entra como o último custo do produto (alimenta custo e margem do orçamento).", exemplo: "389,90", apelidos: ["custo", "custo_unit", "preco_custo", "valor_custo", "custo_medio"], restrita: veCusto },
+    { chave: "custo_unitario", tipo: "valor", titulo: "custo_unitario", ajuda: "Opcional: custo de compra por unidade, em R$. Entra como o último custo do produto (alimenta custo e margem do orçamento).", exemplo: "389,90", apelidos: ["custo", "custo_unit", "preco_custo", "valor_custo", "custo_medio"], restrita: veCusto },
     COLUNA_ID,
   ],
   chavesQueExistem: [
@@ -1121,18 +1138,26 @@ export function lerData(v: Celula, campo: string, erros: string[]): string | und
   if (v === null || v === undefined || String(v).trim() === "") return undefined;
   if (typeof v === "number" || /^\d{5}$/.test(String(v).trim())) {
     const n = Number(v);
-    if (Number.isInteger(n) && n > 30000 && n < 80000) {
-      const dt = new Date(Date.UTC(1899, 11, 30) + n * 86400000);
+    // A fração é a hora (a célula de data e hora do Excel): vale o dia
+    if (n > 30000 && n < 80000) {
+      const dt = new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 86400000);
       return dataValida(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
     }
   }
   const t = String(v).trim();
   let r: string | undefined;
-  const br = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(t);
+  // A hora junto da data (exportação do Omie e do Field) não atrapalha: "25/12/2026 00:00:00"
+  const br = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:[T ,].*)?$/.exec(t);
+  const curto = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2})$/.exec(t);
   const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/.exec(t);
   if (br) r = dataValida(+br[3], +br[2], +br[1]);
   else if (iso) r = dataValida(+iso[1], +iso[2], +iso[3]);
-  if (!r) erros.push(`${campo}: “${t}” não é uma data (use dd/mm/aaaa).`);
+  if (r) return r;
+  const certa = dataAmericana(v);
+  if (certa) erros.push(`${campo}: “${t}” está em mês/dia/ano. Escreva ${certa}.`);
+  else if (curto && dataValida(2000 + +curto[3], +curto[2], +curto[1])) erros.push(`${campo}: “${t}” está sem o ano completo. Escreva ${doisDig(+curto[1])}/${doisDig(+curto[2])}/20${curto[3]}.`);
+  else if (br || curto) erros.push(`${campo}: “${t}” não existe no calendário. Corrija a data (dd/mm/aaaa).`);
+  else erros.push(`${campo}: “${t}” não é uma data (use dd/mm/aaaa).`);
   return r;
 }
 /** Soma meses a "AAAA-MM-DD" (fim de mês ajustado: 31/01 + 1 mês = 28 ou 29/02) */
@@ -1184,9 +1209,9 @@ const contratos: DefImportacao = {
     { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ/CPF do cliente (já cadastrado)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", "cpf_cnpj_cliente", ...APELIDOS_DOC_CLIENTE] },
     { chave: "tipo", titulo: "tipo", obrig: true, ajuda: "Manutenção Preventiva, Corretiva, Completa, Instalação, Locação ou Assistência Técnica", exemplo: "Manutenção Preventiva", opcoes: OPCOES_TIPO_CONTRATO.map((o) => o.rotulo), apelidos: ["tipo_contrato", "modalidade", "tipo_de_contrato", "tipo_do_contrato"] },
     { chave: "situacao", titulo: "situacao", ajuda: "Ativo (entra Suspenso até a revisão), Encerrado ou Cancelado. Vazio = Ativo", exemplo: "Ativo", opcoes: OPCOES_SITUACAO_CONTRATO.map((o) => o.rotulo), apelidos: ["status", "situação"] },
-    { chave: "data_inicio", titulo: "data_inicio", obrig: true, ajuda: "Início da vigência (dd/mm/aaaa)", exemplo: "01/02/2026", apelidos: ["inicio", "data_de_inicio", "vigencia_inicio", "início", "inicio_da_vigencia", "inicio_vigencia", "data_inicio_vigencia", "data_de_inicio_da_vigencia"] },
-    { chave: "data_fim", titulo: "data_fim", ajuda: "Fim da vigência (dd/mm/aaaa). Vazio = sem data de fim", exemplo: "31/01/2027", apelidos: ["fim", "termino", "data_termino", "vigencia_fim", "vencimento_contrato", "fim_da_vigencia", "fim_vigencia", "data_fim_vigencia", "data_de_fim", "data_de_termino"] },
-    { chave: "valor_mensal", titulo: "valor_mensal", ajuda: "Valor mensal (fica gravado; a cobrança só começa quando o contrato for ativado)", exemplo: "1.250,00", apelidos: ["valor", "mensalidade", "valor_contrato"] },
+    { chave: "data_inicio", tipo: "data", titulo: "data_inicio", obrig: true, ajuda: "Início da vigência (dd/mm/aaaa)", exemplo: "01/02/2026", apelidos: ["inicio", "data_de_inicio", "vigencia_inicio", "início", "inicio_da_vigencia", "inicio_vigencia", "data_inicio_vigencia", "data_de_inicio_da_vigencia"] },
+    { chave: "data_fim", tipo: "data", titulo: "data_fim", ajuda: "Fim da vigência (dd/mm/aaaa). Vazio = sem data de fim", exemplo: "31/01/2027", apelidos: ["fim", "termino", "data_termino", "vigencia_fim", "vencimento_contrato", "fim_da_vigencia", "fim_vigencia", "data_fim_vigencia", "data_de_fim", "data_de_termino"] },
+    { chave: "valor_mensal", tipo: "valor", titulo: "valor_mensal", ajuda: "Valor mensal (fica gravado; a cobrança só começa quando o contrato for ativado)", exemplo: "1.250,00", apelidos: ["valor", "mensalidade", "valor_contrato"] },
     { chave: "periodicidade", titulo: "periodicidade", ajuda: "Mensal, Bimestral, Trimestral, Semestral, Anual… Vazio = Mensal", exemplo: "Mensal", opcoes: OPCOES_PERIODICIDADE.map((o) => o.rotulo), apelidos: ["periodicidade_cobranca", "frequencia_cobranca"] },
     { chave: "dia_vencimento", titulo: "dia_vencimento", ajuda: "Dia do vencimento da mensalidade (1 a 31)", exemplo: "10", apelidos: ["vencimento", "dia_pagamento", "dia_de_vencimento", "dia_do_vencimento", "dia_de_pagamento"] },
     { chave: "unidades", titulo: "unidades", ajuda: "Unidades do cliente cobertas, separadas por ; (vazio = a unidade Principal)", exemplo: "Principal", apelidos: ["locais", "unidade", "local"] },
@@ -1261,8 +1286,8 @@ const pmocs: DefImportacao = {
     { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ/CPF do cliente (já cadastrado)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", ...APELIDOS_DOC_CLIENTE] },
     { chave: "unidade", titulo: "unidade", ajuda: "Unidade do cliente (vazio = a Principal)", exemplo: "Principal", apelidos: ["local", "unidade_nome"] },
     { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome do plano", exemplo: "PMOC 2026 — Sede", apelidos: ["plano", "nome_plano", "pmoc"] },
-    { chave: "data_inicio", titulo: "data_inicio", obrig: true, ajuda: "Início (dd/mm/aaaa)", exemplo: "01/02/2026", apelidos: ["inicio", "início"] },
-    { chave: "data_expiracao", titulo: "data_expiracao", ajuda: "Validade (dd/mm/aaaa). Vazio = 12 meses depois do início", exemplo: "31/01/2027", apelidos: ["validade", "vencimento", "data_fim", "fim"] },
+    { chave: "data_inicio", tipo: "data", titulo: "data_inicio", obrig: true, ajuda: "Início (dd/mm/aaaa)", exemplo: "01/02/2026", apelidos: ["inicio", "início"] },
+    { chave: "data_expiracao", tipo: "data", titulo: "data_expiracao", ajuda: "Validade (dd/mm/aaaa). Vazio = 12 meses depois do início", exemplo: "31/01/2027", apelidos: ["validade", "vencimento", "data_fim", "fim"] },
     { chave: "equipamentos", titulo: "equipamentos", ajuda: "Números de série dos equipamentos do cliente, separados por ;", exemplo: "SN-001; SN-002", apelidos: ["series", "numeros_serie", "equipamentos_serie"] },
     { chave: "rt_nome", titulo: "rt_nome", ajuda: "Responsável técnico (nome)", exemplo: "", apelidos: ["responsavel_tecnico", "rt"] },
     { chave: "rt_crea", titulo: "rt_crea", ajuda: "CREA/CFT do responsável técnico", exemplo: "", apelidos: ["crea", "registro_rt"] },
@@ -1361,9 +1386,9 @@ const receitas: DefImportacao = {
   colunas: [
     { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ ou CPF do cliente, já cadastrado nesta empresa (cadastre o cliente antes)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", "cpf_cnpj_cliente", "documento_cliente", "cnpj_cpf_cliente_fornecedor", ...APELIDOS_DOC_CLIENTE] },
     { chave: "descricao", titulo: "descricao", obrig: true, ajuda: `Descrição da receita (até ${MAX_DESCRICAO_RECEITA} caracteres)`, exemplo: "Manutenção preventiva de janeiro", apelidos: ["historico", "descricao_da_receita"] },
-    { chave: "valor", titulo: "valor", obrig: true, ajuda: "Valor em reais, maior que zero, com até duas casas (1.250,00)", exemplo: "1.250,00", apelidos: ["valor_total", "valor_r", "valor_da_receita", "valor_bruto"] },
-    { chave: "vencimento", titulo: "vencimento", obrig: true, ajuda: "Data de vencimento (dd/mm/aaaa)", exemplo: "10/01/2027", apelidos: ["data_vencimento", "data_de_vencimento", "vencto", "venc"] },
-    { chave: "data_de_competencia", titulo: "data_de_competencia", ajuda: "Data de competência: o mês a que a receita pertence (dd/mm/aaaa). Vazio = o vencimento", exemplo: "01/01/2027", apelidos: ["competencia", "data_competencia"] },
+    { chave: "valor", tipo: "valor", titulo: "valor", obrig: true, ajuda: "Valor em reais, maior que zero, com até duas casas (1.250,00)", exemplo: "1.250,00", apelidos: ["valor_total", "valor_r", "valor_da_receita", "valor_bruto", "valor_da_conta", "valor_conta", "valor_da_parcela", "valor_do_documento"] },
+    { chave: "vencimento", tipo: "data", titulo: "vencimento", obrig: true, ajuda: "Data de vencimento (dd/mm/aaaa)", exemplo: "10/01/2027", apelidos: ["data_vencimento", "data_de_vencimento", "vencto", "venc"] },
+    { chave: "data_de_competencia", tipo: "data", titulo: "data_de_competencia", ajuda: "Data de competência: o mês a que a receita pertence (dd/mm/aaaa). Vazio = o vencimento", exemplo: "01/01/2027", apelidos: ["competencia", "data_competencia"] },
     { chave: "categoria", titulo: "categoria", obrig: true, ajuda: "Nome de uma categoria de receita ativa (Financeiro › Categorias). Obrigatória, como na Nova receita", exemplo: "Receitas de Serviços", apelidos: ["categoria_financeira", "plano_de_contas"] },
     { chave: "centro_de_custo", titulo: "centro_de_custo", ajuda: "Nome de um centro de custo ativo (opcional)", exemplo: "", apelidos: ["centro_custo", "centro"] },
     { chave: "conta_de_recebimento", titulo: "conta_de_recebimento", ajuda: "Nome de uma conta bancária ativa (Contas bancárias). Vazio = a conta padrão da empresa", exemplo: "", apelidos: ["conta", "conta_bancaria", "banco", "conta_recebimento"] },
@@ -1371,7 +1396,7 @@ const receitas: DefImportacao = {
     { chave: "codigo_de_referencia", titulo: "codigo_de_referencia", ajuda: `Número que o cliente usa para identificar a cobrança, como o pedido de compra (até ${MAX_CODIGO_REFERENCIA} caracteres). É o que separa duas receitas iguais do mesmo cliente`, exemplo: "PED-4521", apelidos: ["codigo_referencia", "referencia", "pedido", "pedido_de_compra"] },
     { chave: "nsu", titulo: "nsu", ajuda: `NSU da maquininha (até ${MAX_NSU_RECEITA} caracteres)`, exemplo: "", apelidos: ["nsu_cartao"] },
     { chave: "observacao", titulo: "observacao", ajuda: `Observações (até ${MAX_OBSERVACAO_RECEITA} caracteres)`, exemplo: "", apelidos: ["observacoes", "obs"] },
-    { chave: "data_do_recebimento", titulo: "data_do_recebimento", ajuda: "Só para a receita já recebida (dd/mm/aaaa): registra o recebimento do valor inteiro, na conta de recebimento (obrigatória nesse caso)", exemplo: "", apelidos: ["data_recebimento", "recebido_em", "data_de_recebimento", "data_pagamento", "data_de_pagamento", "pago_em"] },
+    { chave: "data_do_recebimento", tipo: "data", titulo: "data_do_recebimento", ajuda: "Só para a receita já recebida (dd/mm/aaaa): registra o recebimento do valor inteiro, na conta de recebimento (obrigatória nesse caso)", exemplo: "", apelidos: ["data_recebimento", "recebido_em", "data_de_recebimento", "data_pagamento", "data_de_pagamento", "pago_em"] },
   ],
   exportar: () => ({}),
   validar(v, ctx) {
@@ -1464,16 +1489,16 @@ const despesas: DefImportacao = {
   colunas: [
     { chave: "fornecedor", titulo: "fornecedor", ajuda: "CNPJ, CPF ou nome de um fornecedor ativo já cadastrado nesta empresa. Opcional, como na Nova despesa (tarifa de banco, imposto)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj_cpf", "cnpj", "cpf", "cpf_cnpj", "fornecedor_cnpj", "cnpj_fornecedor", "nome_do_fornecedor", "favorecido", "cnpj_cpf_cliente_fornecedor"] },
     { chave: "descricao", titulo: "descricao", obrig: true, ajuda: `Descrição da despesa (até ${MAX_DESCRICAO_DESPESA} caracteres)`, exemplo: "Compra de gás refrigerante", apelidos: ["historico", "descricao_da_despesa"] },
-    { chave: "valor", titulo: "valor", obrig: true, ajuda: "Valor em reais, maior que zero, com até duas casas (1.250,00). O sinal de menos da planilha do Conta Azul (-154,00) é aceito", exemplo: "1.250,00", apelidos: ["valor_total", "valor_r", "valor_da_despesa", "valor_bruto"] },
-    { chave: "vencimento", titulo: "vencimento", obrig: true, ajuda: "Data de vencimento (dd/mm/aaaa)", exemplo: "10/01/2027", apelidos: ["data_vencimento", "data_de_vencimento", "vencto", "venc"] },
-    { chave: "data_de_competencia", titulo: "data_de_competencia", ajuda: "Data de competência: o mês a que a despesa pertence (dd/mm/aaaa). Vazio = o vencimento", exemplo: "01/01/2027", apelidos: ["competencia", "data_competencia"] },
+    { chave: "valor", tipo: "valor", titulo: "valor", obrig: true, ajuda: "Valor em reais, maior que zero, com até duas casas (1.250,00). O sinal de menos da planilha do Conta Azul (-154,00) é aceito", exemplo: "1.250,00", apelidos: ["valor_total", "valor_r", "valor_da_despesa", "valor_bruto", "valor_da_conta", "valor_conta", "valor_da_parcela", "valor_do_documento"] },
+    { chave: "vencimento", tipo: "data", titulo: "vencimento", obrig: true, ajuda: "Data de vencimento (dd/mm/aaaa)", exemplo: "10/01/2027", apelidos: ["data_vencimento", "data_de_vencimento", "vencto", "venc"] },
+    { chave: "data_de_competencia", tipo: "data", titulo: "data_de_competencia", ajuda: "Data de competência: o mês a que a despesa pertence (dd/mm/aaaa). Vazio = o vencimento", exemplo: "01/01/2027", apelidos: ["competencia", "data_competencia"] },
     { chave: "categoria", titulo: "categoria", obrig: true, ajuda: "Nome de uma categoria de despesa ativa (Financeiro › Categorias). Obrigatória, como na Nova despesa", exemplo: "Materiais Aplicados na Prestação de Serviços", apelidos: ["categoria_financeira", "plano_de_contas"] },
     { chave: "centro_de_custo", titulo: "centro_de_custo", ajuda: "Nome de um centro de custo ativo (opcional)", exemplo: "", apelidos: ["centro_custo", "centro"] },
     { chave: "conta_de_pagamento", titulo: "conta_de_pagamento", ajuda: "Nome de uma conta bancária ativa (Contas bancárias). Vazio = a conta padrão da empresa", exemplo: "", apelidos: ["conta", "conta_bancaria", "banco", "conta_pagamento"] },
     { chave: "forma_de_pagamento", titulo: "forma_de_pagamento", ajuda: "Forma de pagamento (opcional)", exemplo: "PIX", opcoes: OPCOES_FORMA_RECEITA.map((o) => o.rotulo), apelidos: ["forma_pagamento", "forma", "meio_de_pagamento"] },
     { chave: "codigo_de_referencia", titulo: "codigo_de_referencia", ajuda: `Número que identifica a despesa no fornecedor, como a nota ou o pedido (até ${MAX_CODIGO_REFERENCIA} caracteres). É o que separa duas despesas iguais do mesmo fornecedor`, exemplo: "NF 98477", apelidos: ["codigo_referencia", "referencia", "nota", "numero_da_nota"] },
     { chave: "observacao", titulo: "observacao", ajuda: `Observações (até ${MAX_OBSERVACAO_DESPESA} caracteres)`, exemplo: "", apelidos: ["observacoes", "obs"] },
-    { chave: "data_do_pagamento", titulo: "data_do_pagamento", ajuda: "Só para a despesa já paga (dd/mm/aaaa): registra o pagamento do valor inteiro, na conta de pagamento (obrigatória nesse caso)", exemplo: "", apelidos: ["data_pagamento", "pago_em", "data_de_pagamento"] },
+    { chave: "data_do_pagamento", tipo: "data", titulo: "data_do_pagamento", ajuda: "Só para a despesa já paga (dd/mm/aaaa): registra o pagamento do valor inteiro, na conta de pagamento (obrigatória nesse caso)", exemplo: "", apelidos: ["data_pagamento", "pago_em", "data_de_pagamento"] },
   ],
   exportar: () => ({}),
   validar(v, ctx) {
@@ -1612,8 +1637,8 @@ const contasBancarias: DefImportacao = {
     { chave: "banco", titulo: "banco", ajuda: "Código do banco (3 dígitos, ex.: 041) ou o nome", exemplo: "041", apelidos: ["codigo_do_banco", "codigo_banco", "instituicao", "instituicao_financeira"] },
     { chave: "agencia", titulo: "agencia", ajuda: "Agência", exemplo: "0123", apelidos: ["ag"] },
     { chave: "numero_da_conta", titulo: "numero_da_conta", ajuda: "Conta com dígito", exemplo: "06.123456.0-7", apelidos: ["numero_conta", "conta_corrente", "conta_com_digito", "n_da_conta", "numero", "conta"] },
-    { chave: "saldo_inicial", titulo: "saldo_inicial", ajuda: "Saldo no dia do saldo, em reais (negativo com o sinal de menos: -1.250,00)", exemplo: "15.320,45", apelidos: ["saldo", "saldo_inicial_r", "saldo_de_abertura", "saldo_atual"] },
-    { chave: "data_do_saldo", titulo: "data_do_saldo", ajuda: "Dia do saldo inicial (dd/mm/aaaa). Obrigatória com o saldo; não pode ser futura", exemplo: "30/11/2026", apelidos: ["data_saldo", "data_do_saldo_inicial", "saldo_em", "data_saldo_inicial", "data_de_abertura"] },
+    { chave: "saldo_inicial", tipo: "valor", titulo: "saldo_inicial", ajuda: "Saldo no dia do saldo, em reais (negativo com o sinal de menos: -1.250,00)", exemplo: "15.320,45", apelidos: ["saldo", "saldo_inicial_r", "saldo_de_abertura", "saldo_atual"] },
+    { chave: "data_do_saldo", tipo: "data", titulo: "data_do_saldo", ajuda: "Dia do saldo inicial (dd/mm/aaaa). Obrigatória com o saldo; não pode ser futura", exemplo: "30/11/2026", apelidos: ["data_saldo", "data_do_saldo_inicial", "saldo_em", "data_saldo_inicial", "data_de_abertura"] },
     { chave: "padrao", titulo: "padrao", ajuda: "Sim = a conta padrão dos lançamentos (uma por empresa)", exemplo: "Não", opcoes: ["Sim", "Não"], apelidos: ["conta_padrao", "principal", "e_padrao"] },
   ],
   exportar: (c) => ({
