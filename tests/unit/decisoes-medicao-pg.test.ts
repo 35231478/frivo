@@ -145,6 +145,16 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
       expect(depois.contas.map((c: { status: string; recebido: number }) => [c.status, c.recebido])).toEqual([["RECEBIDO", 8400]]);
     });
 
+    it("D-14: data do recebimento no futuro é recusada (como no Informar recebimento), e nada muda", async () => {
+      await criar("mf", { status: "APROVADA" });
+      await contaDe("cr-mf", "mf", "A_RECEBER");
+      const antes = await retrato("mf");
+      const r = await acao("mf", { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2099-01-10", formaPagamento: "PIX" });
+      expect([r.status, r.json.erro]).toEqual([400, "Data do recebimento: não pode ser uma data futura (o que ainda não foi pago fica sem esta data)."]);
+      expect(await retrato("mf")).toEqual(antes);
+      expect(antes.status).toBe("APROVADA");
+    });
+
     it("todo status depois da aprovação aceita o pagamento (inclui a fatura avulsa, que nasce aprovada)", async () => {
       // A conta nasce na aprovação (QA-49: aprovada sem conta não recebe); aqui ela vem junto com a medição
       for (const status of ["APROVADA", "AGUARDANDO_PC", "PC_RECEBIDO", "NF_EMITIDA", "BOLETO_GERADO"]) {
