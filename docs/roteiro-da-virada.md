@@ -51,11 +51,14 @@ No dia não se cadastra nada disso de novo. A mesma planilha de fevereiro só tr
 | 08:55 | **Conferência** (tabela abaixo). Qualquer diferença: achar a linha antes de seguir. | F, S | 45 min |
 | 09:40 | **OK da conferência.** | D | |
 | 09:40 | **Numeração** (Configurações › Numeração): OS a partir do último número do Field + 1, se for o caso. Os contratos continuam a numeração sozinhos. **PlugNotas:** próximo RPS = último do Conta Azul + 1. | S, F | 15 min |
-| 09:55 | **Contratos que mudaram:** ajustar o valor na tela e encerrar o que terminou (lista na prévia de contratos). | S | 15 min |
-| 10:10 | **Ativar os contratos**, um a um, pela tela do contrato: conferir valor, dia, NFS-e e boleto, e ativar. Não ativar o que foi encerrado. | S, D | 1 h 20 (39 × 2 min) |
-| 11:30 | Ver o resultado da rotina no painel de contratos: os meses ligados aparecem como "Já cobrado na conta CR-…". | S | 10 min |
+| 09:55 | **Aviso automático do emissor** (Configurações › Dados fiscais): ligar. Sem ele a NFS-e fica em "Processando" e o boleto do contrato não sai. | S | 5 min |
+| 10:00 | **Contratos que mudaram:** ajustar o valor na tela e encerrar o que terminou (lista na prévia de contratos). | S | 15 min |
+| 10:15 | **Ativar os contratos**, um a um, pela tela do contrato: conferir valor, NFS-e e boleto; preencher **Dia da geração das cobranças** (ex.: 1) e **Vencimento: dia fixo** = o dia de vencimento do Field; ativar. Não ativar o que foi encerrado. | S, D | 1 h 20 (39 × 2 min) |
+| 11:35 | Ver o resultado da rotina no painel de contratos: os meses ligados aparecem como "Já cobrado na conta CR-…". | S | 10 min |
 
-Fim previsto: **11:40**.
+Fim previsto: **11:45**.
+
+**Por que o dia da geração.** O contrato importado só traz o dia do vencimento. Ativado assim, o Frivo gera a cobrança no próprio dia do vencimento e o boleto vence no mesmo dia: no 1º ensaio do mês, os 37 boletos de fevereiro saíram vencendo em 02/02. Quantos dias antes gerar é decisão da Termofrio; no ensaio, dia 1 para todos.
 
 ## O que a prévia aponta
 
@@ -82,7 +85,7 @@ Contagens do ensaio. No dia, a prévia mostra as da Termofrio.
 | No sistema antigo | No Frivo | Ensaio |
 |---|---|---|
 | Nº de clientes e de fornecedores | Clientes, Fornecedores | 190 e 260 |
-| Nº de contratos e soma das mensalidades | Contratos | 40 e R$ 50.625,61 depois dos ajustes na tela |
+| Nº de contratos e soma dos valores | Contratos | 40: 39 a ativar, R$ 53.928,61 depois dos ajustes na tela (36 mensais, R$ 49.735,61; 3 trimestrais, R$ 4.193,00), e 1 encerrado |
 | A receber em aberto: quantidade e R$; vencido em R$ | Implantação › Financeiro | 127 · R$ 210.788,31; R$ 98.390,70 |
 | A pagar em aberto: quantidade e R$ | Implantação › Financeiro | 129 · R$ 263.930,20 |
 | Saldo de cada banco no fim de 31/01 (extrato) | Implantação › Financeiro, "Saldo das contas hoje" | R$ 61.757,87 |
@@ -94,6 +97,39 @@ No ensaio, 19 dos 23 totais bateram de primeira. As 4 diferenças vieram das lin
 - **Cliente sem documento:** 3 equipamentos e 2 contas a receber a menos (R$ 4.418,00 recebidos).
 
 Os recebimentos e pagamentos de antes de 01/02 entram com a data deles e **não mexem no saldo**, que vale de 01/02 em diante.
+
+## O primeiro mês: 01/02 a 05/03
+
+Ensaiado na base local, com o relógio adiantado, na mesma empresa fictícia. NFS-e em homologação, boletos no banco simulado, extrato do banco montado à parte (fora do Frivo) para conferir.
+
+| Quando | O quê | Onde no Frivo |
+|---|---|---|
+| todo dia | A rotina cobra os contratos no dia da geração: medição, NFS-e, boleto e e-mail ao cliente. Na manhã seguinte, baixa os boletos pagos com a data do pagamento. | sozinho |
+| 02/02 | Lançar as despesas do mês (aluguel, energia, DAS…). A de janeiro com competência de janeiro. | Contas a pagar › Nova |
+| 02/02 | Salário de cada colaborador na folha e acesso ao app dos técnicos (no 1º acesso o técnico troca a senha). | Folha; Colaboradores › Acesso |
+| no vencimento | Pagar as contas. | Contas a pagar |
+| 5º dia útil | Salários do mês anterior, um por colaborador, com competência do mês trabalhado. | Contas a pagar › Nova |
+| toda semana | Aprovar as despesas de campo. As do bolso viram um reembolso por técnico, no 5º dia útil do mês seguinte. | Despesas de campo |
+| toda segunda | Importar o OFX de cada banco e conciliar. Boleto antigo do Conta Azul pago no banco: conciliar baixa a conta. Tarifa: "Novo lançamento". | Contas financeiras › Conciliação |
+| 01/03 | Último extrato de fevereiro; fechar a folha (só guarda a foto do mês). | Conciliação; Folha |
+| até 05/03 | Fechamento do contador: ver os avisos e enviar o pacote. | Contador › Fechamento |
+
+**Totais de fevereiro conferidos no ensaio**
+
+| O quê | Frivo | Conferido com | Bateu |
+|---|---|---|---|
+| Cobranças de contratos | 37 · R$ 51.866,61 | 37 NFS-e autorizadas (R$ 51.866,61) e a DRE, "Contratos de manutenção" | sim |
+| Boletos pagos | 35 · R$ 48.664,23; 2 em aberto (R$ 3.202,38) | extrato do banco | sim |
+| Fluxo de caixa de fevereiro | entradas R$ 188.269,99; saídas R$ 222.378,79 | extrato dos 2 bancos + caixa | sim |
+| Saldo em 28/02 | R$ 27.649,07 (Sul R$ 45.155,92; Cooperativa −R$ 18.061,25; Caixa R$ 554,40) | extrato do banco e o pacote do contador | sim |
+| Extrato conciliado | 253 linhas, nenhuma pendente | aviso do fechamento | sim |
+| Pacote do contador | 13 arquivos, enviado em 05/03 | e-mail recebido | sim |
+
+**O que a DRE de fevereiro não mostra sozinha**
+
+- **Encargos e benefícios da folha:** o fechamento da folha só guarda a foto (custo de fevereiro: R$ 82.325,19). A DRE mostra o que foi lançado em Contas a pagar: os salários (R$ 46.880,00). Horas extras, encargos e benefícios (R$ 35.445,19) só entram quando lançados, com competência de fevereiro.
+- **Juros recebidos** de boletos pagos com atraso (R$ 93,61 em 3 boletos): estão no caixa, não na DRE (decisão D-03).
+- **NFS-e em homologação** não vão no pacote do contador; em produção vão.
 
 ## Como voltar atrás
 
@@ -127,3 +163,9 @@ Os recebimentos e pagamentos de antes de 01/02 entram com a data deles e **não 
 4. **Cliente sem documento e CNPJ repetido** davam erros secos. Agora o erro diz o que fazer.
 5. **Os 39 contratos de novembro davam 39 erros iguais.** Agora os iguais ficam de fora, e os que mudaram mostram o valor do Frivo e o da planilha.
 6. **Produtos:** o aviso "código do sistema anterior" aparecia nas 200 linhas. Agora só aparece nos produtos novos.
+
+**3º ensaio, o primeiro mês:**
+
+1. **Reembolso de despesa de campo na DRE do mês errado.** O reembolso não tinha competência, e os gastos de fevereiro (R$ 1.417,60) caíam na DRE de março, mês do pagamento. Com o PR do primeiro mês, a competência passa a ser o dia da despesa, como já era na despesa paga pela empresa.
+2. **Contrato importado cobrava no dia do vencimento.** Isso não é erro do código: a ativação agora pede o dia da geração e o vencimento em dia fixo.
+3. **NFS-e parada em "Processando"** enquanto o aviso automático do emissor estava desligado. O passo das 09:55 resolve.
