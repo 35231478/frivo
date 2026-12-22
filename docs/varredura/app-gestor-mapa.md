@@ -60,7 +60,7 @@ Boleto, nota fiscal, e-mail e WhatsApp: só até a confirmação, com a rede de 
 
 Com o servidor já corrigido, o robô passou de novo por 29 telas (administradora e financeiro, iPhone: listas de OS e clientes, orçamento novo, contas a receber, fornecedores, contas financeiras, extrato, medições, equipes, configurações, cadastros de veículo e equipamento). O topo, o menu Mais, as gavetas (título, X e rodapé) e o "Mais filtros" não aparecem mais. Os fluxos de sessão vencida, voltar do Android, toque duplo, internet caindo, teclado, entrar e sair e link sem sessão passaram. Prints antes e depois em 390: `docs/prints/app-gestor-celular/`.
 
-Sobrou no painel "Montar equipes" (Equipes): itens da lista interna que rolam para baixo do topo e da barra de início dentro do próprio painel. O painel já respeita a área segura; o robô mede o item que a rolagem interna escondeu. Fica como pendente para conferir no aparelho.
+No painel "Montar equipes" (Equipes) o robô ainda marca itens da lista interna que a rolagem escondeu sob o topo do painel; no print, o painel rola inteiro com o título e o rodapé à vista (falso positivo do robô).
 
 ## Pendente
 
@@ -69,14 +69,11 @@ Sobrou no painel "Montar equipes" (Equipes): itens da lista interna que rolam pa
 | Título cortado com o aparelho deitado ("Contas a…") | Contas a pagar e a receber | os dois arquivos estão em 4 PRs abertos (1242, 1250, 1253, 1264) |
 | "Faturar o mês" some no celular (só `md:` para cima e fora do Mais opções) | Contas a receber | mesmo arquivo dos PRs acima |
 | Tabela larga no celular (rola para o lado dentro do quadro) | relatórios DRE, DRE por centro de custo, visão de caixa, baixas, relação de contas; itens do contrato | tabela por mês é larga por natureza; virar cartão é mudança de tela, não de componente |
-| Erro de hidratação React #418 | motivos de pausa, retornos, estoque (produto), conferir materiais (Android) | provável data formatada no fuso do servidor; investigar tela a tela |
-| Item sob a barra de início no fim da rolagem | configurações (horário comercial, e-mail, numeração, orçamento, dados fiscais, NF-e de produto), app do colaborador, orçamento (ficha) | barra de salvar fixa sem a área segura; conferir tela a tela |
 | Campo de data coberto pela barra de baixo na abertura | equipamento novo, veículo novo, colaborador | some ao rolar; conferir se a barra de salvar cobre o último campo |
 | Filtros › responsável fora da tela | Orçamentos | lista de opções do filtro |
 | Ícones de ajuda (ⓘ) com 18 px | quase todas as telas | padrão do componente `Dica`; aumentar a área de toque muda o desenho no computador |
-| "Salvar" lento sem texto de "Salvando…" | formulários de cadastro | o botão fica desligado (não grava em dobro); só falta o texto |
-| Lista interna do "Montar equipes" passa sob o topo e a barra de início | Equipes | conferir no aparelho (ver acima) |
-| Janela "Horário comercial": ajuda sob o relógio | Configurações › Horário comercial | janela própria da tela, não a gaveta comum |
+
+Conferido no aparelho depois da correção e retirado da lista: as telas de configurações abrem na gaveta comum e o Salvar fica acima da barra de início; o painel "Montar equipes" rola inteiro com o topo e o rodapé à vista; a ajuda do Horário comercial abre abaixo do relógio; o erro de hidratação não se repetiu (Chrome no fuso de São Paulo e em UTC); o salvar lento mostra o botão desligado com o ícone girando (o robô procurava o texto).
 
 Ruído do robô (não é defeito): no WebKit, "Fetch API cannot load … due to access control checks" e "Failed to fetch RSC payload" são pré-carregamentos cancelados pela própria navegação do robô.
 
