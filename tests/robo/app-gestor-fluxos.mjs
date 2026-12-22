@@ -644,6 +644,41 @@ const FLUXOS = {
     } finally { await ctx.close(); }
   },
 
+  async "trocar-equipe"({ base, browsers, sessoes }) {
+    // OS agendada › Editar atividade › Atribuição de equipe › outra equipe › Salvar e continuar (no Android)
+    const { ctx, page } = await celular(browsers.android, base, sessoes.admin, "android");
+    try {
+      await abrir(page, base, "/ordens?status=AGENDADA");
+      const href = await page.locator("main a[href^='/ordens/c']").first().getAttribute("href").catch(() => null);
+      if (!href) return { ok: false, detalhe: "nenhuma OS agendada na lista" };
+      await abrir(page, base, href);
+      await page.locator('[aria-label="Editar atividade"]:visible').first().tap();
+      await page.waitForTimeout(1500);
+      // com equipe: o campo mostra "Equipe X · N integrantes"; sem: o texto de ajuda "equipe ou colaborador"
+      const campo = page.getByText(/^Equipe .+ · \d+ integrantes?$/).or(page.getByPlaceholder(/equipe ou colaborador/i)).first();
+      if (!(await campo.count())) return { ok: false, detalhe: `${href}: sem o campo de equipe na atividade` };
+      await campo.scrollIntoViewIfNeeded();
+      await campo.tap();
+      await page.waitForTimeout(700);
+      const lista = await page.evaluate(() => {
+        const l = document.querySelector("[role=listbox]");
+        if (!l) return null;
+        const r = l.getBoundingClientRect();
+        return { esquerda: Math.round(r.left), direita: Math.round(r.right), base: Math.round(r.bottom), largura: innerWidth, altura: innerHeight };
+      });
+      const outra = page.locator("[role=option]:visible").filter({ hasText: /^Equipe/ }).filter({ hasNotText: /✓/ }).first();
+      const nome = (await outra.innerText().catch(() => "")).split("\n")[0];
+      if (!nome) return { ok: false, detalhe: `${href}: a lista de equipes não abriu` };
+      await outra.tap();
+      await page.waitForTimeout(600);
+      await page.getByRole("button", { name: /^salvar e continuar$/i }).locator("visible=true").last().tap();
+      await page.waitForTimeout(2500);
+      const aviso = (await page.locator("[role=status]:visible, [role=alert]:visible").allInnerTexts()).join(" ");
+      const dentro = !lista || (lista.esquerda >= 0 && lista.direita <= lista.largura && lista.base <= lista.altura);
+      return { ok: /atividade salva/i.test(aviso) && dentro, detalhe: `${href}: ${nome}; lista ${lista ? `${lista.esquerda}-${lista.direita} px, base ${lista.base}/${lista.altura}` : "?"}; aviso "${aviso.trim() || "nenhum"}"` };
+    } finally { await ctx.close(); }
+  },
+
   async anexo({ base, browsers, sessoes }) {
     // foto e anexo pelo celular: o seletor de arquivo aceita a foto e ela aparece
     const { ctx, page } = await celular(browsers.iphone, base, sessoes.admin);
