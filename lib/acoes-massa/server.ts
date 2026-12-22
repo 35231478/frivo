@@ -8,7 +8,7 @@ import {
 import { lerFiltros } from "@/lib/equipamento-listagem";
 import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { whereListaEquipamentos } from "@/lib/equipamento/situacao-atual";
-import { lerFiltrosVeiculos, montarWhereVeiculos } from "@/lib/veiculo-listagem";
+import { lerFiltrosVeiculos, montarWhereVeiculos, TIPOS_VEICULO } from "@/lib/veiculo-listagem";
 import { LABELS_FUNCAO, lerFiltrosColaboradores, montarWhereColaboradores } from "@/lib/colaborador-listagem";
 import { whereClientes, whereContratos, whereMedicoes, whereOrcamentos } from "@/lib/listas/filtros";
 import { lerPeriodo } from "@/lib/periodo";
@@ -31,6 +31,10 @@ import {
 } from "@/lib/acoes-massa/regras";
 import { cancelarQrcode, inativarQrcode, reativarQrcode } from "@/lib/qrcodes/regras";
 import { filtrarQrcodes, lerFiltroQr, paraLinhaQr, SELECT_LINHA_QR } from "@/lib/qrcodes/lista";
+
+/** A planilha sai com o nome que a tela mostra, não com o valor gravado */
+const STATUS_VEICULO: Record<string, string> = { ATIVO: "Ativo", INATIVO: "Inativo", MANUTENCAO: "Em manutenção" };
+const STATUS_COLABORADOR: Record<string, string> = { ATIVO: "Ativo", INATIVO: "Inativo", FERIAS: "Férias", AFASTADO: "Afastado" };
 
 /** Executor de cada ação (as mesmas funções das rotas individuais). */
 export const EXECUTORES: Record<Entidade, Partial<Record<AcaoItem, (id: string, ctx: ContextoItem) => Promise<ResultadoItem>>>> = {
@@ -240,7 +244,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
           responsavel: { select: { nome: true } }, equipe: { select: { nome: true } } },
       });
       return [["Placa", "Marca", "Modelo", "Ano", "Tipo", "Status", "Km atual", "Próxima revisão", "Seguro vence", "Responsável", "Equipe"],
-        ...rs.map((r) => [r.placa, r.marca ?? "", r.modelo, r.ano ?? "", r.tipo, r.status, r.quilometragemAtual != null ? String(r.quilometragemAtual) : "", d(r.proximaRevisaoData), d(r.seguroVencimento),
+        ...rs.map((r) => [r.placa, r.marca ?? "", r.modelo, r.ano ?? "", TIPOS_VEICULO[r.tipo] ?? r.tipo, STATUS_VEICULO[r.status] ?? r.status, r.quilometragemAtual != null ? String(r.quilometragemAtual) : "", d(r.proximaRevisaoData), d(r.seguroVencimento),
           r.responsavel?.nome ?? "", r.equipe?.nome ?? ""])];
     }
     case "colaboradores": {
@@ -252,7 +256,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
       });
       return [["Nome", "Função", "Cargo", "Telefone", "E-mail", "Equipes", "Especialidades", "Admissão", "Situação"],
         ...rs.map((r) => [r.nome, LABELS_FUNCAO[r.tipo] ?? r.tipo, r.cargo?.nome ?? "", r.telefone, r.email ?? "", r.equipesMembro.map((e) => e.nome).join(", "),
-          r.especialidades.join(", "), d(r.dataAdmissao), r.ativo ? r.statusColaborador : "INATIVO"])];
+          r.especialidades.join(", "), d(r.dataAdmissao), STATUS_COLABORADOR[r.ativo ? r.statusColaborador : "INATIVO"]])];
     }
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":
     case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "kits-material":
