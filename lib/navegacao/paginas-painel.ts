@@ -13,7 +13,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/colaboradores", "/colaboradores/[id]/editar", "/colaboradores/novo",
   "/compras/pedidos", "/compras/pedidos/[id]", "/compras/pedidos/novo",
   "/configuracoes", "/configuracoes/admissao", "/configuracoes/cargos", "/configuracoes/categorias-produto",
-  "/configuracoes/checklists-veiculo", "/configuracoes/conta", "/configuracoes/dados-fiscais", "/configuracoes/email",
+  "/configuracoes/checklists-veiculo", "/configuracoes/conta", "/configuracoes/contador", "/configuracoes/dados-fiscais", "/configuracoes/email",
   "/configuracoes/email/templates", "/configuracoes/financeiras", "/configuracoes/financeiro/categorias",
   "/configuracoes/financeiro/centros-custo", "/configuracoes/formularios", "/configuracoes/formularios-por-tipo",
   "/configuracoes/frivo-ia", "/configuracoes/horario-comercial", "/configuracoes/impressao-os", "/configuracoes/integracoes/inter",

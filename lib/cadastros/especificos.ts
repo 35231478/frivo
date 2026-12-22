@@ -12,6 +12,8 @@ import { senhaInicialAleatoria } from "@/lib/usuarios/convite";
 import { criarConvite, estadoDoConvite } from "@/lib/acesso/convite-acesso";
 import { situacaoDoAcesso } from "@/lib/acesso/convite-estado";
 import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-unico";
+import { MSG_LIMITE_CONTADORES } from "@/lib/contador/acessos";
+import { haVagaDeContador } from "@/lib/contador/acessos-server";
 import { CADASTROS, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { normalizarCodigoServico } from "@/lib/cadastros/codigos";
 import { colisaoDeCodigo, criarProdutoComCodigo, criarServicoComCodigo, servicoComCodigo } from "@/lib/cadastros/codigos-server";
@@ -182,14 +184,23 @@ async function acessosDe(usuarioId: string) {
   return u ? permissoesDoUsuario(u) : {};
 }
 
+/** O login tem um perfil do tipo Contador (Acesso e contador, PR 4)? */
+async function ehContador(usuarioId: string) {
+  return !!(await prisma.usuario.findFirst({ where: { id: usuarioId, perfilAcesso: { tipo: "CONTADOR" } }, select: { id: true } }));
+}
+
 /** Perfil escolhido: da empresa; novo precisa estar ativo; e o ator precisa ter os acessos dele. */
-async function conferirPerfil(perfilAcessoId: string | null | undefined, ator: Ator, atual?: string | null): Promise<Gravacao | null> {
+async function conferirPerfil(perfilAcessoId: string | null | undefined, ator: Ator, atual?: string | null, usuarioId?: string, ocupaVaga = true): Promise<Gravacao | null> {
   if (!perfilAcessoId) return null;
   try { await validarRefEmpresa("perfilAcesso", perfilAcessoId, ator.empresaId, "Perfil de acesso", { novoAtivo: true, manter: [atual] }); }
   catch (e) { if (e instanceof ErroRefEmpresa) return falha(400, e.message); throw e; }
   if (perfilAcessoId === atual) return null;
-  const perfil = await prisma.perfilAcesso.findUnique({ where: { id: perfilAcessoId }, select: { permissoes: true } });
+  const perfil = await prisma.perfilAcesso.findUnique({ where: { id: perfilAcessoId }, select: { permissoes: true, tipo: true } });
   if (excede(ator, perfil?.permissoes)) return falha(403, "Não é possível atribuir um perfil com acessos além dos do próprio usuário.");
+  // Acesso e contador, PR 4: no máximo 2 contadores com acesso por empresa (lib/contador/acessos), também por aqui.
+  // O login inativo não ocupa vaga: ganha o perfil e só a reativação (bloqueioAtivo) confere
+  if (perfil?.tipo === "CONTADOR" && ocupaVaga && !(await haVagaDeContador(ator.empresaId, prisma, usuarioId ?? undefined)))
+    return falha(409, MSG_LIMITE_CONTADORES, "perfilAcessoId");
   return null;
 }
 
@@ -229,7 +240,7 @@ const usuarios: RegrasCadastro = {
       return falha(403, "Este usuário tem acessos além dos do usuário atual; só um administrador pode alterá-lo.");
     if (d.perfilAcessoId !== undefined && (d.perfilAcessoId ?? null) !== (existente.perfilAcessoId ?? null)) {
       if (proprio) return falha(403, "Não é possível alterar o próprio perfil de acesso. Peça a outro administrador.");
-      const erroPerfil = await conferirPerfil(d.perfilAcessoId, ator, existente.perfilAcessoId as string | null);
+      const erroPerfil = await conferirPerfil(d.perfilAcessoId, ator, existente.perfilAcessoId as string | null, existente.id as string, existente.ativo === true);
       if (erroPerfil) return erroPerfil;
     }
     const item = await prisma.usuario.update({ where: { id: existente.id }, data: d });
@@ -243,6 +254,9 @@ const usuarios: RegrasCadastro = {
     }
     if (!admin(ator) && excede(ator, await acessosDe(u.id)))
       return `Este usuário tem acessos além dos do usuário atual; só um administrador pode ${ativo ? "reativá-lo" : "inativá-lo"}.`;
+    // Acesso e contador, PR 4: reativar um contador só com vaga (no máximo 2 com acesso)
+    if (ativo && !u.ativo && await ehContador(String(u.id)) && !(await haVagaDeContador(ator.empresaId, prisma, String(u.id))))
+      return MSG_LIMITE_CONTADORES;
     return null;
   },
   async impacto(u, empresaId) {

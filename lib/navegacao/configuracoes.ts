@@ -4,7 +4,7 @@ import { ANCORA_IBSCBS } from "@/lib/nfse/ibscbs";
 import {
   Boxes, Building2, CalendarCheck, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
-  BadgePercent, BellRing, Hash, UserPlus, Blocks, ListTodo, DatabaseBackup, HardHat, Percent, House, MessageCircle, Send, ClipboardCheck,
+  BadgePercent, BellRing, Calculator, Hash, UserPlus, Blocks, ListTodo, DatabaseBackup, HardHat, Percent, House, MessageCircle, Send, ClipboardCheck,
 } from "lucide-react";
 import { moduloDaRota, pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 
@@ -105,6 +105,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           // só visualiza e a gaveta abria em "Sem permissão" (auditoria 05/12, C1)
           { id: "usuarios", href: "/configuracoes/usuarios", modulo: "configuracoes", acao: "gerenciar", icone: UserCog, label: "Usuários", dica: "Pessoas com acesso ao sistema", termos: ["login", "senha", "acesso"] },
           { id: "perfis", href: "/configuracoes/perfis", icone: ShieldCheck, label: "Perfis de acesso", dica: "Permissões de cada perfil", termos: ["permissão", "permissões", "papel"] },
+          // Acesso e contador, PR 4: o convite do contador (no máximo 2), com a mesma exigência de Usuários
+          { id: "contador", href: "/configuracoes/contador", modulo: "configuracoes", acao: "gerenciar", icone: Calculator, label: "Contador", dica: "Acesso do contador ao financeiro e ao fiscal, somente leitura", termos: ["contabilidade", "contábil", "convite", "escritório de contabilidade"] },
         ],
       },
     ],
