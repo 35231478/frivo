@@ -15,11 +15,12 @@ import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { useJanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
 import { BuscarLancamento } from "@/components/financeiro/conciliacao/buscar-lancamento";
+import { AvisoBoletoConciliar } from "@/components/financeiro/conciliacao/aviso-boleto";
 import { plural } from "@/lib/texto/plural";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SEM_PERMISSAO_CONCILIAR, SO_VER_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
 import {
-  avisoAoConciliar, filtrarPendentes, ordenarPendentes, ROTULO_ORDEM, situacaoDoCandidato, tipoDaLinha,
+  avisoAoConciliar, filtrarPendentes, MSG_BOLETO_AO_CONCILIAR, ordenarPendentes, ROTULO_ORDEM, situacaoDoCandidato, temBoletoEmitido, tipoDaLinha,
   type CandidatoFrivo, type FiltroTipoPendente, type LinhaBanco, type OrdemPendentes, type SugestaoLancamento,
 } from "@/lib/financeiro/conciliacao";
 
@@ -287,7 +288,8 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
       : await enviar(`${base}/transferencia`, { outraContaId, descricao });
     setOcupado("");
     if (!r.ok) { setErros(r.campos ?? {}); toast(r.erro ?? "Não foi possível conciliar.", "erro"); return; }
-    toast("Lançamento conciliado.");
+    // A conta do par ainda tem boleto valendo: o lembrete vai junto (o aviso do par some com a linha)
+    toast(achado && temBoletoEmitido(achado) ? `Lançamento conciliado. ${MSG_BOLETO_AO_CONCILIAR.depois}` : "Lançamento conciliado.", achado && temBoletoEmitido(achado) ? "info" : "sucesso");
     aoMudar();
   }
 
@@ -355,6 +357,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
               <p className="text-sm font-semibold tabular-nums">{valorTexto(achado.valor)}</p>
               {avisoBaixa && <p className="text-xs text-ink-muted" data-aviso-baixa>{avisoBaixa}</p>}
             </div>
+            {temBoletoEmitido(achado) && <AvisoBoletoConciliar contaReceberId={achado.boletoEmitidoContaId!} aoMudar={aoMudar} />}
           </div>
         ) : (
           <div className="p-4 space-y-3">
