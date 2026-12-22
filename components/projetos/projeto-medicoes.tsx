@@ -25,6 +25,7 @@ import { LABEL_DOCUMENTO } from "@/lib/projetos/recebimento";
 import {
   acumuladoAtual, DIAS_VENCIMENTO_PADRAO, LABEL_PERIODICIDADE, LABEL_SITUACAO_MEDICAO, MSG_QUANTIDADE_MEDICAO, msgPassaDe100, percentualDe, PERIODICIDADES, quantidadeDoPercentual,
   textoPeriodo, TOM_SITUACAO_MEDICAO, valorContratadoLinha, valorPeriodoLinha, valoresDaMedicao, type CanalEnvioMedicao, type Periodicidade,
+  motivoMedicaoFechada,
 } from "@/lib/projetos/medicao";
 import type { MedicaoTela, MedicoesTela } from "@/lib/projetos/medicao-server";
 import type { FinanceiroMedicoes } from "@/lib/projetos/medicao-financeiro-server";
@@ -382,6 +383,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
           </div>
         </div>
 
+        {podeMedir && motivoMedicaoFechada(s) && <p className="text-xs text-ink-muted" data-motivo-medicao>{motivoMedicaoFechada(s)}</p>}
         {erros.temErros && <ResumoDeErros />}
         {s === "RASCUNHO" && m.recusaMotivo && (
           <p className="flex items-start gap-2 text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" data-aviso-recusa>

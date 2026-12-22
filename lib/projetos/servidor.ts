@@ -233,11 +233,11 @@ export async function aplicarGarantiaDaObra(db: Db, empresaId: string, projetoId
  * entrega não a renovava (o equipamento "já tinha garantia") e a data ficava a da entrega desfeita. Só sai a garantia
  * com o início e o fim da obra; a do fabricante fica.
  */
-async function retirarGarantiaDaObra(db: Db, empresaId: string, projetoId: string, dataEntrega: string | null, meses: number | null): Promise<number> {
+export async function retirarGarantiaDaObra(db: Db, empresaId: string, projetoId: string, dataEntrega: string | null, meses: number | null, ids?: readonly string[]): Promise<number> {
   const g = garantiaDaObra(dataEntrega, meses);
   if (!g) return 0;
   const r = await db.equipamento.updateMany({
-    where: { empresaId, projetoId, garantiaInicio: paraData(g.inicio), garantiaAte: paraData(g.ate) },
+    where: { empresaId, projetoId, garantiaInicio: paraData(g.inicio), garantiaAte: paraData(g.ate), ...(ids ? { id: { in: [...ids] } } : {}) },
     data: { garantiaInicio: null, garantiaAte: null },
   });
   return r.count;
@@ -592,6 +592,14 @@ export async function salvarComoModelo(empresaId: string, projetoId: string, d: 
   });
 }
 
+/** CE-21: nome e descrição do modelo (as etapas mudam salvando por cima, a partir de uma obra) */
+export async function renomearModelo(empresaId: string, modeloId: string, d: { nome: string; descricao?: string | null }) {
+  const outro = await prisma.projetoModelo.findFirst({ where: { empresaId, nome: d.nome, id: { not: modeloId } }, select: { id: true } });
+  if (outro) throw new ErroProjeto(null, "Já existe um modelo com este nome.", 409);
+  const r = await prisma.projetoModelo.updateMany({ where: { id: modeloId, empresaId }, data: { nome: d.nome, ...(d.descricao !== undefined && { descricao: d.descricao || null }) } });
+  if (!r.count) throw new ErroProjeto(null, MSG_MODELO_NAO_ENCONTRADO, 404);
+}
+
 export async function excluirModelo(empresaId: string, modeloId: string) {
   const r = await prisma.projetoModelo.deleteMany({ where: { id: modeloId, empresaId } });
   if (!r.count) throw new ErroProjeto(null, MSG_MODELO_NAO_ENCONTRADO, 404);
@@ -672,6 +680,10 @@ export async function excluirDocumento(empresaId: string, projetoId: string, doc
   await projetoDaEmpresa(prisma, empresaId, projetoId);
   const d = await prisma.projetoDocumento.findFirst({ where: { id: documentoId, projetoId, empresaId, ativo: true }, select: { tipo: true, arquivoNome: true } });
   if (!d) throw new ErroProjeto(null, MSG_DOCUMENTO_NAO_ENCONTRADO, 404);
+  // CE-09: o arquivo do termo assinado sai junto com o registro da assinatura, na aba Entrega
+  if (await prisma.projetoTermoEntrega.count({ where: { projetoId, empresaId, documentoId, situacao: "ASSINADO" } })) {
+    throw new ErroProjeto(null, "É o termo de entrega assinado. Remova pela aba Entrega.", 409);
+  }
   await prisma.$transaction(async (tx) => {
     await tx.projetoDocumento.update({ where: { id: documentoId }, data: { ativo: false } });
     await registrar(tx, empresaId, projetoId, quem, "DOCUMENTO_EXCLUIDO", `${labelTipoDocumento(d.tipo)}: ${d.arquivoNome}`);

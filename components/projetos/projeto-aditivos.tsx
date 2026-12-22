@@ -251,6 +251,7 @@ function AditivoAberto({ base, dados, aditivoId, etapas, podeEditar, verCusto, o
         )}
       </div>
 
+      {podeEditar && a && s === "APROVADO" && <p className="text-xs text-ink-muted" data-motivo-aditivo>Aditivo aprovado: para corrigir, cancele e crie outro.</p>}
       {a?.recusaMotivo && s === "RECUSADO" && <p className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" data-recusa-aditivo>Recusado pelo cliente: {a.recusaMotivo}</p>}
       {a?.cancelamentoMotivo && s === "CANCELADO" && <p className="text-sm text-ink-muted bg-surface-alt border border-surface-border rounded-lg px-3 py-2" data-cancelamento-aditivo>Cancelado: {a.cancelamentoMotivo}</p>}
       {a?.aprovadoEm && <p className="text-sm text-ok-texto bg-ok-claro border border-ok/30 rounded-lg px-3 py-2" data-aprovacao-aditivo>Aprovado por {a.aprovadoPorNome} em {quando(a.aprovadoEm)}{a.aprovacaoOrigem === "LINK" ? ", pelo link" : ", com o documento do cliente"}.</p>}

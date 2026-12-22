@@ -36,6 +36,11 @@ export const podeEditarMedicao = (s: string) => s === "RASCUNHO";
 export const podeExcluirMedicao = (s: string) => s === "RASCUNHO";
 /** Cancelar: qualquer uma que ainda não foi recebida nem cancelada (a conta não recebida é desfeita) */
 export const podeCancelarMedicao = (s: string) => s !== "RECEBIDA" && s !== "CANCELADA";
+/** CE-23: por que a medição não muda nem se cancela (null = dá para mexer) */
+export const motivoMedicaoFechada = (s: string): string | null =>
+  s === "RECEBIDA" ? "Medição recebida: para cancelar, estorne antes o recebimento em Contas a receber."
+  : s === "FATURADA" ? "Medição faturada: para corrigir, cancele e gere outra."
+  : s === "ENVIADA" || s === "APROVADA" ? `Medição ${s === "ENVIADA" ? "enviada" : "aprovada"}: para corrigir, ${s === "ENVIADA" ? "registre a recusa" : "cancele e gere outra"}.` : null;
 /** A medição que conta no acumulado (todas menos a cancelada) */
 export const contaNoAcumulado = (s: string) => s !== "CANCELADA";
 
