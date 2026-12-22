@@ -77,6 +77,8 @@ O mesmo acontece com a nota ainda na prefeitura (Em transmissão).
 
 **Prints:** `antes|depois-relatorio-retencoes-dezembro-{1440,390}.png`. No "depois", a fatura QA-F4 fica só em novembro.
 
+**Também corrige a DRE por centro de custo.** Ela chama a mesma `retencoesDoPeriodo`, mas só com o mês da tela. Por isso pegava a conta de dezembro como "primeira" e, na base de QA, mostrava em dezembro Deduções −250,00 e Outras receitas 45.168,45. A DRE do mesmo mês mostrava −100,00 e 45.018,45. O resultado era igual nas duas, mas os R$ 150,00 contavam em novembro e de novo em dezembro. Com a correção, a DRE por centro de custo de dezembro mostra −100,00 e 45.018,45, igual à DRE (conferido na base de QA).
+
 ### F-5 — Data de autorização sem fuso lida como hora do servidor (médio-baixo)
 
 **Onde:** `lib/nfse/nota.ts` › `lerData`, usada na consulta e no webhook do PlugNotas.
