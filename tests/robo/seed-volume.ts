@@ -62,12 +62,13 @@ function vencimento(i: number) { return new Date(Date.now() + (i % 2 === 0 ? -1 
 async function main() {
   exigirBancoLocal();
   exigirBancoDeTeste(process.env.DATABASE_URL);
-  const g = await prisma.usuario.findFirst({ where: { email: LOGIN_GESTORA.email }, select: { empresaId: true } });
+  const g = await prisma.usuario.findFirst({ where: { email: LOGIN_GESTORA.email }, select: { id: true, empresaId: true } });
   if (!g?.empresaId) throw new Error("A demonstração não está no banco. Rode antes scripts/vendas/seed-demo.ts.");
   const empresaId = g.empresaId;
   const marca = { contains: MARCA };
 
   // apaga o volume anterior (só o que tem o marcador)
+  await prisma.despesaCampo.deleteMany({ where: { empresaId, descricao: marca } });
   await prisma.contaReceber.deleteMany({ where: { empresaId, descricao: marca } });
   await prisma.contaPagar.deleteMany({ where: { empresaId, descricao: marca } });
   await prisma.orcamento.deleteMany({ where: { empresaId, nome: marca } });
@@ -147,6 +148,23 @@ async function main() {
     }).catch((e) => console.warn("Contas a pagar ficaram de fora:", (e as Error).message.split("\n").pop()));
   }
 
+  // despesas de campo PENDENTES (aprovar e recusar no celular): do primeiro colaborador ativo, numa OS agendada
+  // (lançadas pela gestora, como o escritório lança pelo colaborador)
+  const tec = await prisma.tecnico.findFirst({ where: { empresaId, ativo: true }, select: { id: true }, orderBy: { nome: "asc" } });
+  const osAg = await prisma.ordemServico.findFirst({ where: { empresaId, status: "AGENDADA" }, select: { id: true } });
+  if (tec) {
+    const cats = ["COMBUSTIVEL", "PEDAGIO", "ALIMENTACAO", "ESTACIONAMENTO", "MATERIAL"];
+    await prisma.despesaCampo.createMany({
+      data: Array.from({ length: 6 }, (_, i) => ({
+        empresaId, tecnicoId: tec.id, usuarioId: g.id, ordemServicoId: osAg?.id ?? null,
+        categoria: cats[i % cats.length], valor: new Prisma.Decimal(i === 0 ? 4875.9 : 38 + i * 17.35),
+        data: new Date(Date.now() - i * DIA), descricao: `Gasto no atendimento — ${MARCA} ${i + 1}`,
+        pagamento: i % 2 ? "EMPRESA" : "PROPRIO", pagamentoMeio: i % 2 ? "CARTAO" : null,
+        status: "PENDENTE", lancadaEm: new Date(Date.now() - i * DIA), clientId: `vqa-${sufixo}-${i}`,
+      })),
+    }).catch((e) => console.warn("Despesas de campo ficaram de fora:", (e as Error).message.split("\n").pop()));
+  }
+
   const contar = async () => ({
     clientes: await prisma.cliente.count({ where: { empresaId, nome: marca } }),
     fornecedores: await prisma.fornecedor.count({ where: { empresaId, nome: marca } }),
@@ -155,6 +173,7 @@ async function main() {
     orcamentos: await prisma.orcamento.count({ where: { empresaId, nome: marca } }),
     receber: await prisma.contaReceber.count({ where: { empresaId, descricao: marca } }),
     pagar: await prisma.contaPagar.count({ where: { empresaId, descricao: marca } }),
+    despesas: await prisma.despesaCampo.count({ where: { empresaId, descricao: marca } }),
   });
   console.log("Volume QA:", JSON.stringify(await contar()));
 }

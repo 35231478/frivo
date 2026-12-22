@@ -16,6 +16,12 @@ import { ROBO_MINIMO, exigirEnderecoDeTeste } from "./seguranca.mjs";
 import { SENHA_DEMO } from "./perfis.mjs";
 import { exercitarCadastro, preencherCampos, clicarSalvar, sucesso, naLista, cnpjValido, cpfValido } from "./formularios.mjs";
 import { lerLayoutCelular, lerJanela } from "./app-gestor-checagens.mjs";
+
+/** Os achados da janela aberta (lerJanela devolve { titulo, achados }; sem janela, nenhum) */
+async function achadosDaJanela(page) {
+  const r = await page.evaluate(lerJanela, AREA).catch(() => null);
+  return r?.achados ?? [];
+}
 import { PERFIS_GESTOR } from "./app-gestor.mjs";
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -487,7 +493,7 @@ const FLUXOS = {
       await abrir(page, base, "/inicio");
       await page.locator("[data-botao-sino]").tap();
       await page.waitForTimeout(800);
-      const menu = await page.evaluate(lerJanela, AREA).catch(() => []);
+      const menu = await achadosDaJanela(page);
       const caixa = await page.evaluate(() => {
         const b = document.querySelector("[data-botao-sino]");
         const lista = b?.parentElement?.querySelector("a[href]")?.closest("div[class*='absolute'], div[class*='fixed']") ?? null;
@@ -542,7 +548,7 @@ const FLUXOS = {
       if (!aberto) return { ok: false, detalhe: `${href}: "Cliente aprovou" não está no Mais ações` };
       await page.getByRole("menuitem", { name: /cliente aprovou/i }).locator("visible=true").first().tap();
       await page.waitForTimeout(1200);
-      const achados = await page.evaluate(lerJanela, AREA).catch(() => []);
+      const achados = await achadosDaJanela(page);
       // a janela "Registrar aprovação do cliente": quem aprovou e por onde (o robô diz "Telefone")
       const jan = page.locator("[role=dialog]:visible").last();
       await jan.locator("input:visible").first().fill("Robô gestor (aprovação por telefone)").catch(() => {});
@@ -554,6 +560,87 @@ const FLUXOS = {
       await abrir(page, base, href);
       const aprovado = /Situação\s*Aprovado/i.test((await page.locator("body").innerText()).replace(/\s+/g, " "));
       return { ok: aprovado, detalhe: `${href}: ${aprovado ? "situação Aprovado" : "a situação não mudou para Aprovado"}`, achados };
+    } finally { await ctx.close(); }
+  },
+
+  async despesas({ base, browsers, sessoes }) {
+    // financeiro › Despesas de campo (as do robo:volume): aprova uma e recusa outra com motivo, no Android
+    const { ctx, page } = await celular(browsers.android, base, sessoes.admin, "android");
+    try {
+      await abrir(page, base, "/financeiro/despesas-campo");
+      const contar = async () => page.getByRole("button", { name: /^aprovar$/i }).locator("visible=true").count();
+      const totais = async () => {
+        const t = (await page.locator("body").innerText()).replace(/\s+/g, " ");
+        const n = (rx) => Number(t.match(rx)?.[1] ?? 0);
+        return { aprov: n(/Aprovadas R\$ [\d.,]+ (\d+) despesa/), recus: n(/Recusadas R\$ [\d.,]+ (\d+) despesa/) };
+      };
+      const antes = await contar();
+      const t0 = await totais();
+      if (!antes) return { ok: false, detalhe: "nenhuma despesa a aprovar (rode npm run robo:volume)" };
+      await page.getByRole("button", { name: /^aprovar$/i }).locator("visible=true").first().tap();
+      await page.waitForTimeout(1200);
+      const achados = await achadosDaJanela(page);
+      const jan = page.locator("[role=dialog]:visible").last();
+      if (await jan.count()) {
+        // paga pela empresa: a conta ou o cartão que pagou é obrigatório (o Aprovar fica desligado até escolher)
+        const conta = jan.locator("select:visible").first();
+        if (await conta.count() && !(await conta.inputValue())) {
+          const op = await conta.locator("option").nth(1).getAttribute("value").catch(() => null);
+          if (op) await conta.selectOption(op);
+        }
+        await jan.getByRole("button", { name: /^(aprovar|confirmar)$/i }).locator("visible=true").last().tap({ timeout: 8000 });
+      }
+      await page.waitForTimeout(2500);
+      await page.getByRole("button", { name: /^recusar$/i }).locator("visible=true").first().tap();
+      await page.waitForTimeout(1200);
+      const jr = page.locator("[role=dialog]:visible").last();
+      achados.push(...(await achadosDaJanela(page)));
+      await jr.locator("textarea:visible, input[type=text]:visible").first().fill("Sem cupom legível (teste do robô).").catch(() => {});
+      await jr.getByRole("button", { name: /recusar|confirmar/i }).locator("visible=true").last().tap().catch(() => {});
+      await page.waitForTimeout(2500);
+      await abrir(page, base, "/financeiro/despesas-campo");
+      const depois = await contar();
+      const t1 = await totais();
+      const aprov = t1.aprov === t0.aprov + 1, recus = t1.recus === t0.recus + 1;
+      return { ok: depois === antes - 2 && aprov && recus, detalhe: `a aprovar ${antes} → ${depois}; aprovadas ${t0.aprov} → ${t1.aprov}; recusadas ${t0.recus} → ${t1.recus}`, achados };
+    } finally { await ctx.close(); }
+  },
+
+  async "encerrar-os"({ base, browsers, sessoes }) {
+    // OS em andamento › Acompanhar (abre e volta) › Mais opções › Ajustar a situação à mão › Concluída › Aplicar
+    const { ctx, page } = await celular(browsers.iphone, base, sessoes.admin);
+    try {
+      await abrir(page, base, "/ordens?status=EM_ANDAMENTO");
+      const link = page.locator("main a[href^='/ordens/c']").first();
+      const href = await link.getAttribute("href").catch(() => null);
+      if (!href) return { ok: false, detalhe: "nenhuma OS em andamento na lista" };
+      await abrir(page, base, href);
+      const acompanhar = page.getByRole("button", { name: /^acompanhar$/i }).or(page.getByRole("link", { name: /^acompanhar$/i })).locator("visible=true").first();
+      let acomp = "sem Acompanhar";
+      if (await acompanhar.count()) {
+        await acompanhar.tap(); await page.waitForTimeout(1500);
+        // o Acompanhar rola a ficha até as atividades (e as destaca)
+        const ativ = await page.getByText(/^Atividades \(/).first().boundingBox().catch(() => null);
+        acomp = ativ && ativ.y >= 0 && ativ.y < 844 ? "Acompanhar leva às atividades" : "Acompanhar não mostrou as atividades";
+        await page.evaluate(() => document.querySelectorAll("[data-painel-lista-conteudo], main").forEach((e) => { e.scrollTop = 0; }));
+        await page.waitForTimeout(400);
+      }
+      await page.locator('[aria-label="Mais opções"]:visible').first().tap();
+      await page.waitForTimeout(500);
+      await page.getByRole("menuitem", { name: /ajustar a situação/i }).locator("visible=true").first().tap();
+      await page.waitForTimeout(800);
+      const sel = page.locator("select:visible").filter({ has: page.locator("option", { hasText: /conclu/i }) }).first();
+      if (!(await sel.count())) return { ok: false, detalhe: `${href}: o ajuste manual não mostrou a lista de situações` };
+      const valor = await sel.locator("option", { hasText: /conclu/i }).first().getAttribute("value");
+      await sel.selectOption(valor);
+      await page.getByRole("button", { name: /^aplicar$/i }).locator("visible=true").first().tap();
+      await page.waitForTimeout(3000);
+      const confirma = page.locator("[role=dialog]:visible, [role=alertdialog]:visible").last().getByRole("button", { name: /confirmar|concluir|aplicar|sim/i }).locator("visible=true").last();
+      if (await confirma.count()) { await confirma.tap(); await page.waitForTimeout(3000); }
+      await abrir(page, base, href);
+      const texto = (await page.locator("main, [data-painel-lista-conteudo]").first().innerText()).replace(/\s+/g, " ");
+      const concluida = /conclu[íi]da/i.test(texto);
+      return { ok: concluida, detalhe: `${href}: ${acomp}; ${concluida ? "situação Concluída" : "a situação não mudou"}` };
     } finally { await ctx.close(); }
   },
 
