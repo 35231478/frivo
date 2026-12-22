@@ -10,7 +10,7 @@ import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
-import { ArrowLeftRight, Ban, CalendarPlus, CalendarX, Gift, History, Power, RotateCcw, Ticket, TrendingUp } from "lucide-react";
+import { ArrowLeftRight, Ban, CalendarPlus, CalendarX, CircleX, Gift, History, Power, RotateCcw, Ticket, TrendingUp } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
 import { AVISO_REAJUSTE_DIAS, dataMinimaDoReajuste, garantiaAcabando } from "@/lib/assinatura/reajuste";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -182,8 +182,13 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
     }
   }
 
-  async function acao(l: LinhaPainel, acao: "isentar" | "tirar-isencao" | "iniciar-teste" | "ligar-cobranca" | "cancelar-reajuste") {
+  async function acao(l: LinhaPainel, acao: "isentar" | "tirar-isencao" | "iniciar-teste" | "ligar-cobranca" | "cancelar-reajuste" | "cancelar") {
     const textos = {
+      cancelar: {
+        titulo: `Cancelar a assinatura de ${l.nome}?`,
+        mensagem: "A cobrança para no Asaas. A empresa usa até o fim do mês pago e depois fica somente leitura. Nada é apagado.",
+        confirmarTexto: "Cancelar assinatura", ok: "Assinatura cancelada.",
+      },
       "ligar-cobranca": {
         titulo: `Ligar a cobrança de ${l.nome}?`,
         mensagem: "A empresa passa a ver Plano e assinatura e escolhe o plano. Nada é cobrado antes de assinar.",
@@ -300,9 +305,10 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                   <div className="text-xs text-ink-muted tabular-nums">{l.cnpj}{!l.ativa && " · inativa"}</div>
                 </div>
                 <div className="row-start-2 md:row-start-auto">
-                  <StatusPill tom={TOM_FASE[l.fase]} tamanho="sm">{l.rotulo}</StatusPill>
+                  <StatusPill tom={l.cancelada ? "atencao" : TOM_FASE[l.fase]} tamanho="sm" data-cancelada={l.cancelada ? "" : undefined}>{l.rotulo}</StatusPill>
                   {l.fase === "TESTE" && l.testeAte && <div className="text-xs text-ink-muted mt-0.5">até {dataBR(l.testeAte)}</div>}
-                  {l.diasAtraso > 0 && <div className="text-xs text-ink-muted mt-0.5">{l.diasAtraso} {l.diasAtraso === 1 ? "dia" : "dias"} de atraso</div>}
+                  {l.cancelada && l.acessoAte && <div className="text-xs text-ink-muted mt-0.5">{l.fase === "LEITURA" ? "somente leitura" : `uso até ${dataBR(l.acessoAte)}`}</div>}
+                  {!l.cancelada && l.diasAtraso > 0 && <div className="text-xs text-ink-muted mt-0.5">{l.diasAtraso} {l.diasAtraso === 1 ? "dia" : "dias"} de atraso</div>}
                 </div>
                 <div className="row-start-3 md:row-start-auto text-ink min-w-0">
                   <span className="md:hidden text-xs text-ink-muted">Plano: </span>{l.planoNome ?? "—"}
@@ -353,6 +359,9 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                         )}
                         {(l.fase === "SEM_ASSINATURA" || (l.fase === "EM_DIA" && !l.planoNome)) && planoDeTeste && (
                           <ItemMenu id="dar-teste" icone={Gift} onClick={() => { fechar(); acao(l, "iniciar-teste"); }}>Dar teste grátis</ItemMenu>
+                        )}
+                        {l.fase !== "ISENTA" && l.fase !== "SEM_ASSINATURA" && !l.cancelada && (
+                          <ItemMenu id="cancelar-assinatura" icone={CircleX} onClick={() => { fechar(); acao(l, "cancelar"); }}>Cancelar assinatura</ItemMenu>
                         )}
                         {l.fase === "ISENTA"
                           ? <ItemMenu id="tirar-isencao" icone={RotateCcw} onClick={() => { fechar(); acao(l, "tirar-isencao"); }}>Tirar isenção</ItemMenu>

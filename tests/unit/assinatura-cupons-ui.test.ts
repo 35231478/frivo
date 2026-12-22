@@ -359,4 +359,24 @@ describe("o painel do dono: cupons, resumo e empresas", () => {
     expect(avisos.confirmar.mock.calls.at(-1)![0]).toMatchObject({ titulo: "Cancelar o reajuste de Com reajuste?", confirmarTexto: "Cancelar reajuste" });
     expect(chamadas.at(-1)).toEqual({ url: "/api/admin/assinaturas/g2", metodo: "PATCH", corpo: { acao: "cancelar-reajuste" } });
   });
+
+  it("Cancelar assinatura: com confirmação; a cancelada mostra até quando usa, sem atraso e sem a ação de novo", async () => {
+    const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
+    const ativa = { ...linha, empresaId: "c1", nome: "Pagante", cupom: null, fase: "EM_DIA", rotulo: "Em dia", testeAte: null, assinou: true, formaPagamento: "PIX", cancelada: false, acessoAte: null };
+    const cancelada = { ...linha, empresaId: "c2", nome: "Saiu", cupom: null, fase: "EM_DIA", rotulo: "Cancelada", testeAte: null, assinou: false, formaPagamento: "PIX", cancelada: true, acessoAte: "2099-03-31" };
+    const lida = { ...cancelada, empresaId: "c3", nome: "Saiu antes", fase: "LEITURA", diasAtraso: 12, acessoAte: "2099-01-31" };
+    const div = await montar(createElement(PainelAssinaturas, { inicial: { ...painel, linhas: [ativa, cancelada, lida] } as any }));
+    expect(div.querySelector('[data-linha-empresa="c2"]')?.textContent).toContain("Cancelada");
+    expect(div.querySelector('[data-linha-empresa="c2"]')?.textContent).toContain("uso até 31/03/2099");
+    expect(div.querySelector('[data-linha-empresa="c3"]')?.textContent).toContain("somente leitura");
+    expect(div.querySelector('[data-linha-empresa="c3"]')?.textContent).not.toContain("dias de atraso");
+    await clicar(div.querySelector('[data-linha-empresa="c2"] [data-acao=menu]'));
+    expect(document.querySelector('[data-item="cancelar-assinatura"]')).toBeNull();
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    await clicar(div.querySelector('[data-linha-empresa="c1"] [data-acao=menu]'));
+    respostas["PATCH /api/admin/assinaturas/c1 cancelar"] = { status: 200, corpo: painel };
+    await clicar(document.querySelector('[data-item="cancelar-assinatura"]'));
+    expect(avisos.confirmar.mock.calls.at(-1)![0]).toMatchObject({ titulo: "Cancelar a assinatura de Pagante?", confirmarTexto: "Cancelar assinatura" });
+    expect(chamadas.at(-1)).toEqual({ url: "/api/admin/assinaturas/c1", metodo: "PATCH", corpo: { acao: "cancelar" } });
+  });
 });

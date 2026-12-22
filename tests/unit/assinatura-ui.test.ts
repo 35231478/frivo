@@ -166,6 +166,10 @@ describe("a faixa do topo", () => {
     act(() => root!.unmount());
     const d3 = await montar(createElement(AvisoAssinatura, { fase: "TESTE", texto: "O teste grátis vai até 17/01/2027.", admin: true }));
     expect(d3.querySelector("[data-aviso-assinatura-link]")?.textContent).toBe("Escolher plano");
+    act(() => root!.unmount());
+    // Cancelada: não há fatura a pagar; o atalho é assinar de novo
+    const d4 = await montar(createElement(AvisoAssinatura, { fase: "LEITURA", texto: "Assinatura cancelada.", admin: true, cancelada: true }));
+    expect(d4.querySelector("[data-aviso-assinatura-link]")?.textContent).toBe("Assinar");
   });
 });
 

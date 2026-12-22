@@ -10364,6 +10364,10 @@ model AssinaturaFrivo {
   reajusteAvisadoEm   DateTime? @map("reajuste_avisado_em")
   /// Quando o valor da assinatura no Asaas mudou para o reajustado
   reajusteAplicadoEm  DateTime? @map("reajuste_aplicado_em")
+  /// Cancelada (pelo painel do Frivo ou no Asaas): quando, e o último dia de uso normal (o fim do mês pago). Depois,
+  /// somente leitura; assinar de novo limpa os dois
+  canceladaEm         DateTime? @map("cancelada_em")
+  acessoAte           DateTime? @map("acesso_ate") @db.Date
   criadoEm          DateTime  @default(now()) @map("criado_em")
   atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
 

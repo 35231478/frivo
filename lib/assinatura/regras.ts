@@ -48,7 +48,8 @@ export function formaDoBillingType(b: unknown): FormaPagamento | null {
   return null;
 }
 
-export const SITUACOES_ASSINATURA = ["TESTE", "ATIVA", "ISENTA"] as const;
+// CANCELADA: a cobrança parou no Asaas; a empresa usa até `acessoAte` (o fim do mês pago) e depois fica em somente leitura
+export const SITUACOES_ASSINATURA = ["TESTE", "ATIVA", "ISENTA", "CANCELADA"] as const;
 export type SituacaoAssinatura = (typeof SITUACOES_ASSINATURA)[number];
 
 export const SITUACOES_COBRANCA = ["PENDENTE", "PAGA", "VENCIDA", "ESTORNADA", "CANCELADA"] as const;
@@ -71,6 +72,8 @@ export interface AssinaturaParaAcesso {
   testeAte: Date | string | null;
   /** Já pagou alguma fatura (o primeiro pagamento encerra o teste de vez). */
   pagou: boolean;
+  /** Cancelada: o último dia de uso normal (o fim do mês pago). */
+  acessoAte?: Date | string | null;
 }
 
 export interface EstadoDoAcesso {
@@ -85,6 +88,8 @@ export interface EstadoDoAcesso {
   diasAteLeitura: number | null;
   /** Somente leitura porque o teste acabou sem assinatura (e não por fatura em atraso). */
   testeAcabou?: boolean;
+  /** Somente leitura porque a assinatura foi cancelada (e o mês pago acabou). */
+  cancelada?: boolean;
 }
 
 const chave = (d: Date | string) => (typeof d === "string" ? d.slice(0, 10) : d.toISOString().slice(0, 10));
@@ -97,6 +102,12 @@ export function estadoDoAcesso(a: AssinaturaParaAcesso | null, vencimentosEmAber
   const base = { pendenteDesde: null, diasAtraso: 0, diasDeTeste: null, diasAteLeitura: null };
   if (!a) return { fase: "SEM_ASSINATURA", ...base };
   if (a.situacao === "ISENTA") return { fase: "ISENTA", ...base };
+  // Cancelada: nada mais a pagar (as faturas em aberto foram canceladas); usa até o fim do mês pago, depois só leitura
+  if (a.situacao === "CANCELADA") {
+    const resta = a.acessoAte ? diasAteDiaCivil(a.acessoAte, agora) : null;
+    if (resta !== null && resta >= 0) return { fase: "EM_DIA", ...base };
+    return { ...base, fase: "LEITURA", pendenteDesde: a.acessoAte ? chave(a.acessoAte) : null, diasAtraso: resta === null ? 0 : -resta, cancelada: true };
+  }
 
   const datas: string[] = [];
   for (const v of vencimentosEmAberto) {
@@ -256,7 +267,16 @@ export interface AvisoAsaasLido {
   id: string;
   evento: string;
   cobranca: CobrancaAsaas | null;
+  /** Nos avisos da assinatura (SUBSCRIPTION_*): o id e o que o corpo diz dela (só um aviso: o Frivo relê no Asaas). */
+  assinatura?: { id: string; deleted: boolean; status: string } | null;
 }
+
+/** Os avisos da assinatura que encerram a cobrança: removida no painel do Asaas, ou inativada. */
+export const EVENTOS_DE_FIM_DA_ASSINATURA = new Set(["SUBSCRIPTION_DELETED", "SUBSCRIPTION_INACTIVATED"]);
+
+/** A assinatura no Asaas já não cobra (removida, inativa ou expirada)? null = não existe mais lá. */
+export const assinaturaEncerradaNoAsaas = (s: { deleted?: boolean; status?: string | null } | null) =>
+  !s || s.deleted === true || (!!s.status && s.status !== "ACTIVE");
 
 /** Lê o corpo do aviso. null = corpo que não é um aviso do Asaas (sem id do evento ou sem o nome do evento). */
 export function lerAviso(corpo: unknown): AvisoAsaasLido | null {
@@ -282,7 +302,11 @@ export function lerAviso(corpo: unknown): AvisoAsaasLido | null {
       deleted: p.deleted === true,
     };
   }
-  return { id, evento, cobranca };
+  const sa = c.subscription && typeof c.subscription === "object" ? (c.subscription as Record<string, unknown>) : null;
+  const assinatura = sa && typeof sa.id === "string" && sa.id
+    ? { id: sa.id, deleted: sa.deleted === true, status: typeof sa.status === "string" ? sa.status : "" }
+    : null;
+  return { id, evento, cobranca, assinatura };
 }
 
 /* ───────────────────────── Textos ───────────────────────── */
@@ -293,6 +317,7 @@ export const reais = (centavos: number | null | undefined) =>
 const dataBR = (d: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
 
 export const MENSAGEM_ASSINATURA_BLOQUEADA = "Assinatura pendente: o sistema está somente leitura. Nada foi apagado.";
+export const MENSAGEM_ASSINATURA_CANCELADA = "Assinatura cancelada: o sistema está somente leitura até assinar de novo. Nada foi apagado.";
 export const MENSAGEM_TESTE_ACABOU = "O teste grátis acabou: o sistema está somente leitura até assinar. Nada foi apagado.";
 
 /** O texto curto da faixa do topo (null = sem faixa). Curto de propósito: a faixa é uma linha. */
@@ -305,6 +330,7 @@ export function textoDaFaixa(e: EstadoDoAcesso, testeAte: string | null): string
     const dias = e.diasAteLeitura ?? 0;
     return `Fatura do Frivo em atraso. Sem o pagamento, o sistema fica somente leitura em ${dias} ${dias === 1 ? "dia" : "dias"}.`;
   }
+  if (e.fase === "LEITURA" && e.cancelada) return MENSAGEM_ASSINATURA_CANCELADA;
   if (e.fase === "LEITURA") return e.testeAcabou ? MENSAGEM_TESTE_ACABOU : "Assinatura em atraso: o sistema está somente leitura até o pagamento.";
   return null;
 }

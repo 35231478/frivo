@@ -137,32 +137,58 @@ pede confirmação e entra no histórico da empresa, com data e quem fez:
 - **Ligar cobrança:** para quem usa livre. A empresa passa a ver "Plano e assinatura" e escolhe o plano; sem teste
   grátis, sem fatura e sem trava até assinar.
 - **Dar teste grátis, Isentar e Tirar isenção.**
+- **Cancelar assinatura:** a cobrança para no Asaas e as faturas em aberto são canceladas. A empresa usa normalmente
+  até o fim do mês pago (no teste, até o fim do teste) e depois fica somente leitura, sem apagar nada. A linha mostra
+  "Cancelada" e "uso até". Assinar de novo antes do fim do mês pago não cobra esse período outra vez: a 1ª fatura
+  vence no dia seguinte ao "uso até".
+  - Assinatura removida no painel do Asaas também cancela, pelo aviso `SUBSCRIPTION_DELETED` (o Frivo relê a
+    assinatura no Asaas antes) ou pelo cron diário. Assinatura não encontrada no Asaas (404) nunca cancela.
 
 O resumo do topo mostra a receita por mês (assinantes em dia), assinantes, empresas em teste, testes que acabam em 7
 dias, garantias que acabam em 60 dias (sem reajuste marcado), atrasados e o recebido em cada um dos últimos 6 meses.
 Na lista, o "Preço garantido até" fica em destaque nos últimos 60 dias, e o reajuste marcado aparece com valor e data.
 
+## Prova contra um Asaas falso
+
+`tests/unit/assinatura-asaas-falso-pg.test.ts` sobe um servidor local que imita a API v3 do Asaas (clientes,
+assinaturas, cobranças, avisos) e passa pelas rotas de verdade do Frivo, num PostgreSQL de teste, sem chave real.
+Cobre Pix, boleto e cartão; aviso repetido, fora de ordem e forjado; cartão recusado e nova tentativa; atraso,
+carência, somente leitura e volta ao pagar; aviso perdido corrigido pelo cron; estorno e contestação; troca de plano
+no meio do mês; cancelamento pelo Frivo e pelo Asaas; cupom vencido; FUNDADOR com 60 dias e preço garantido por 12
+meses; a 11ª empresa disputando a vaga; resposta do Asaas perdida e dois cliques ao mesmo tempo.
+
+No fim, confere que nenhuma empresa tem duas assinaturas ativas no Asaas e que nenhuma cobrança se repete.
+
+Corrigido com a prova:
+
+- **Assinatura em dobro:** se a resposta do Asaas se perdia depois de criar a assinatura, o clique seguinte criava
+  outra. Agora o Frivo procura a assinatura ativa da empresa no Asaas antes de criar e adota a que existe.
+- **Cliente em dobro:** o mesmo caso com o cliente; agora o Frivo procura o cliente da empresa antes de criar.
+- **Cancelamento:** não existia; entrou como descrito em Empresas.
+
 ## O que o Edione precisa fazer
 
-1. Aplicar `prisma/sql/2027-07-01_assinatura_frivo_asaas.sql` no banco de produção **antes** do deploy. Ele é aditivo
+1. Aplicar `prisma/sql/2027-07-03_assinatura_cancelamento.sql` (aditivo, idempotente: 2 colunas novas em
+   `assinaturas_frivo`, `cancelada_em` e `acesso_ate`), antes do deploy. O do item 2 já está aplicado.
+2. Aplicar `prisma/sql/2027-07-01_assinatura_frivo_asaas.sql` no banco de produção **antes** do deploy. Ele é aditivo
    e pode rodar mais de uma vez: cria 7 tabelas novas (planos, assinaturas, faturas, avisos do Asaas, cupons, usos dos
    cupons e histórico) e grava os 2 planos iniciais. Quem rodou uma versão anterior recebe só as colunas novas
    (`ADD COLUMN IF NOT EXISTS`). Nenhum cupom entra pelo SQL.
-2. Na Vercel, cadastrar:
+3. Na Vercel, cadastrar:
    - `ASAAS_API_KEY` e `ASAAS_WEBHOOK_TOKEN`; e `ASAAS_AMBIENTE=producao` quando sair do sandbox;
    - para os e-mails do fim do teste saírem com o remetente do Frivo, `FRIVO_EMAIL_API_KEY` (Resend) e
      `FRIVO_EMAIL_REMETENTE`. Sem elas, o e-mail usa a configuração de e-mail da própria empresa. Sem nenhuma, o
      aviso fica só na faixa do sistema.
-3. No Asaas, criar o webhook `https://<domínio do Frivo>/api/webhooks/asaas` com o mesmo token e os eventos de
-   cobrança (PAYMENT_*).
-4. Em Admin › Assinaturas:
+4. No Asaas, criar o webhook `https://<domínio do Frivo>/api/webhooks/asaas` com o mesmo token, os eventos de
+   cobrança (PAYMENT_*) e os de assinatura (SUBSCRIPTION_DELETED e SUBSCRIPTION_INACTIVATED).
+5. Em Admin › Assinaturas:
    - isentar a Termofrio;
    - confirmar os dias de teste;
    - preencher o limite de uso da IA no teste;
    - criar o FUNDADOR (ou outros cupons) em Cupons, se for usar em produção.
-5. Decidir quando as empresas que já usam o Frivo recebem um teste. Até lá, elas seguem sem assinatura e sem nenhuma
+6. Decidir quando as empresas que já usam o Frivo recebem um teste. Até lá, elas seguem sem assinatura e sem nenhuma
    trava.
-6. Conferir no sandbox o cabeçalho do token do webhook (`asaas-access-token`) e as URLs da API. Elas vieram dos SDKs
+7. Conferir no sandbox o cabeçalho do token do webhook (`asaas-access-token`) e as URLs da API. Elas vieram dos SDKs
    públicos.
 
 ## Prints
@@ -182,3 +208,9 @@ Cupons, empresas e resumo (`depois-cupom*`, `depois-cupons-*`, `depois-empresa-*
 - `empresa-menu`, `empresa-prorrogar`, `empresa-trocar-plano`, `empresa-historico`: as ações do dono e o histórico;
 - `empresa-garantia`, `empresa-reajustar`, `empresa-reajuste-marcado`: a garantia perto do fim, a janela do reajuste e a
   linha com o reajuste marcado.
+
+Cancelamento (`depois-cancelar-*`, `depois-cancelada-*`):
+
+- `cancelar-menu`, `cancelar-confirmar`: a ação no menu da empresa e a confirmação;
+- `cancelada-painel`: a linha com "Cancelada" e "uso até", fora da receita e dos assinantes;
+- `cancelada-uso`, `cancelada-leitura`: a tela da empresa antes e depois do "uso até", com a faixa do topo.

@@ -22,7 +22,7 @@ import {
 } from "@/lib/assinatura/cupons-servidor";
 import { MSG_FATURA_MINIMA, VALOR_MINIMO_FATURA_CENTAVOS, resumoDoCupom, somarDias, somarMeses, temDescontoNaFatura, valorComDesconto } from "@/lib/assinatura/cupons";
 import {
-  BILLING_TYPE, EVENTOS_DE_COBRANCA, FORMAS_PAGAMENTO, MAX_DIAS_TESTE, MAX_PLANOS, ROTULO_FORMA, dataBR, emAberto, estadoDoAcesso,
+  BILLING_TYPE, EVENTOS_DE_COBRANCA, EVENTOS_DE_FIM_DA_ASSINATURA, FORMAS_PAGAMENTO, assinaturaEncerradaNoAsaas, MAX_DIAS_TESTE, MAX_PLANOS, ROTULO_FORMA, dataBR, emAberto, estadoDoAcesso,
   formaDoBillingType, lerPlano, planoContratavel, proximaSituacao, reais, rotuloDaFase, situacaoDoAviso,
   type AvisoAsaasLido, type CobrancaAsaas, type EstadoDoAcesso, type FormaPagamento, type PlanoTela, type SituacaoCobranca,
 } from "@/lib/assinatura/regras";
@@ -30,6 +30,7 @@ import {
 export { ErroAssinatura };
 
 export const MSG_DESLIGADA = "A assinatura pelo Frivo ainda não está disponível.";
+const ROTULO_CANCELADA = "Cancelada";
 
 /* ───────────────────────── Planos ───────────────────────── */
 
@@ -80,6 +81,8 @@ export interface TelaAssinatura {
     cupom: { codigo: string; resumo: string; valorCheioCentavos: number | null; descontoAte: string | null; precoGarantidoAte: string | null } | null;
     /** O reajuste marcado pelo dono: o valor novo (preço cheio) e a 1ª fatura com ele. */
     reajuste: { data: string; valorCentavos: number } | null;
+    /** Cancelada: o último dia de uso normal (depois, somente leitura até assinar de novo). */
+    acessoAte?: string | null;
   } | null;
   planos: PlanoTela[];
   cobrancas: CobrancaTela[];
@@ -99,9 +102,9 @@ function reajusteDe(a: { reajusteEm: Date | null; reajusteCentavos: number | nul
   return a?.reajusteEm && a.reajusteCentavos != null && !a.reajusteAplicadoEm ? { data: chaveDiaCivil(a.reajusteEm), valorCentavos: a.reajusteCentavos } : null;
 }
 
-function estadoDe(a: { situacao: string; testeAte: Date | null; primeiroPagamentoEm: Date | null } | null, cobrancas: { situacao: string; vencimento: Date }[], agora: Date) {
+function estadoDe(a: { situacao: string; testeAte: Date | null; primeiroPagamentoEm: Date | null; acessoAte?: Date | null } | null, cobrancas: { situacao: string; vencimento: Date }[], agora: Date) {
   if (!a) return estadoDoAcesso(null, [], agora);
-  return estadoDoAcesso({ situacao: a.situacao, testeAte: a.testeAte, pagou: !!a.primeiroPagamentoEm },
+  return estadoDoAcesso({ situacao: a.situacao, testeAte: a.testeAte, pagou: !!a.primeiroPagamentoEm, acessoAte: a.acessoAte ?? null },
     cobrancas.filter((c) => emAberto(c.situacao)).map((c) => c.vencimento), agora);
 }
 
@@ -122,7 +125,7 @@ export async function estadoDaEmpresa(empresaId: string, agora: Date = new Date(
   const a = await prisma.assinaturaFrivo.findUnique({
     where: { empresaId },
     select: {
-      situacao: true, testeAte: true, primeiroPagamentoEm: true, descontoAte: true, valorCheioCentavos: true, valorCentavos: true,
+      situacao: true, testeAte: true, primeiroPagamentoEm: true, acessoAte: true, descontoAte: true, valorCheioCentavos: true, valorCentavos: true,
       reajusteEm: true, reajusteCentavos: true, reajusteAplicadoEm: true,
       cobrancas: { where: { situacao: { in: ["PENDENTE", "VENCIDA"] } }, select: { situacao: true, vencimento: true } },
     },
@@ -153,7 +156,7 @@ export async function telaDaAssinatura(empresaId: string, agora: Date = new Date
   return {
     modo: modoAsaas(),
     estado,
-    rotulo: rotuloDaFase(estado.fase),
+    rotulo: a?.situacao === "CANCELADA" ? ROTULO_CANCELADA : rotuloDaFase(estado.fase),
     assinatura: a ? {
       situacao: a.situacao, planoId: a.planoId, planoNome: a.plano?.nome ?? null, valorCentavos: a.valorCentavos,
       formaPagamento: (FORMAS_PAGAMENTO as readonly string[]).includes(a.formaPagamento ?? "") ? (a.formaPagamento as FormaPagamento) : null,
@@ -165,6 +168,7 @@ export async function telaDaAssinatura(empresaId: string, agora: Date = new Date
         precoGarantidoAte: a.precoGarantidoAte ? chaveDiaCivil(a.precoGarantidoAte) : null,
       } : null,
       reajuste: reajusteDe(a),
+      acessoAte: a.situacao === "CANCELADA" && a.acessoAte ? chaveDiaCivil(a.acessoAte) : null,
     } : null,
     planos: planos.filter((p) => p.ativo),
     cobrancas: (a?.cobrancas ?? []).map(paraCobranca),
@@ -262,7 +266,9 @@ export async function assinar(
     }
     let clienteId = a.asaasClienteId;
     if (!clienteId) {
-      clienteId = (await gw.criarCliente({ nome: empresa.nome, cpfCnpj: digitos(empresa.cnpj), email: empresa.email, empresaId })).id;
+      // O cliente que o Asaas já tem para a empresa (a resposta de um pedido anterior que se perdeu), ou um novo
+      clienteId = (await gw.clienteDaEmpresa(empresaId))?.id
+        ?? (await gw.criarCliente({ nome: empresa.nome, cpfCnpj: digitos(empresa.cnpj), email: empresa.email, empresaId })).id;
       // Grava já: se a assinatura falhar depois, o próximo clique não cria outro cliente no Asaas
       await prisma.assinaturaFrivo.update({ where: { id: a.id }, data: { asaasClienteId: clienteId } });
     }
@@ -296,11 +302,25 @@ export async function assinar(
       const proxima = await prisma.cobrancaFrivo.findFirst({ where: { assinaturaId: a.id, situacao: { in: ["PENDENTE", "VENCIDA"] } }, orderBy: { vencimento: "asc" }, select: { vencimento: true } });
       primeiraFatura = proxima ? chaveDiaCivil(proxima.vencimento) : hoje;
     } else {
-      const noTeste = a.testeAte && (diasAteDiaCivil(a.testeAte, agora) ?? -1) >= 0;
-      const primeiroVencimento = noTeste ? chaveDiaCivil(a.testeAte!) : hoje;
-      const criada = await gw.criarAssinatura({ clienteId, valorCentavos, billingType, primeiroVencimento, descricao, empresaId });
-      asaasAssinaturaId = criada.id;
-      cobrancas = criada.cobrancas;
+      const noTeste = a.situacao !== "CANCELADA" && a.testeAte && (diasAteDiaCivil(a.testeAte, agora) ?? -1) >= 0;
+      // Cancelada com o mês pago ainda correndo: a 1ª fatura nova vence no dia seguinte ao fim dele (sem pagar o mesmo
+      // período duas vezes)
+      const pagoAte = a.situacao === "CANCELADA" && a.acessoAte && chaveDiaCivil(a.acessoAte) >= hoje ? chaveDiaCivil(a.acessoAte) : null;
+      const primeiroVencimento = noTeste ? chaveDiaCivil(a.testeAte!) : pagoAte ? somarDias(pagoAte, 1) : hoje;
+      // Contra cobrança em dobro: a assinatura que o Asaas já tem ativa para a empresa (criada num clique cuja resposta se
+      // perdeu) é usada, com o valor e a forma de agora, em vez de criar outra
+      const existente = await gw.assinaturaAtivaDaEmpresa(empresaId);
+      if (existente) {
+        asaasAssinaturaId = existente.id;
+        await prisma.assinaturaFrivo.update({ where: { id: a.id }, data: { asaasAssinaturaId } });
+        cobrancas = (await gw.atualizarAssinatura(existente.id, { valorCentavos, billingType, descricao })).cobrancas;
+      } else {
+        const criada = await gw.criarAssinatura({ clienteId, valorCentavos, billingType, primeiroVencimento, descricao, empresaId });
+        asaasAssinaturaId = criada.id;
+        // Grava já: se algo falhar daqui em diante, o próximo clique atualiza esta assinatura em vez de criar outra
+        await prisma.assinaturaFrivo.update({ where: { id: a.id }, data: { asaasAssinaturaId } });
+        cobrancas = criada.cobrancas;
+      }
       primeiraFatura = primeiroVencimento;
     }
     // Até quando: o desconto vale nas faturas que vencem antes de descontoAte (a 1ª fatura + N meses); o aviso e a volta ao
@@ -317,6 +337,7 @@ export async function assinar(
       where: { id: a.id },
       data: {
         planoId: plano.id, valorCentavos, valorCheioCentavos: base, formaPagamento: forma, asaasAssinaturaId, situacao: "ATIVA", ...datasDoCupom,
+        canceladaEm: null, acessoAte: null,
         ...(reajusteSai ? { reajusteCentavos: null, reajusteEm: null, reajusteAvisadoEm: null } : {}),
       },
     });
@@ -391,6 +412,8 @@ export async function processarAviso(
   aviso: AvisoAsaasLido,
   /** Com o Asaas de verdade: relê a cobrança lá antes de aplicar (o corpo do aviso é um aviso, não a prova do pagamento) */
   conferir?: (id: string) => Promise<CobrancaAsaas | null>,
+  /** Com o Asaas de verdade: relê a assinatura lá antes de cancelar (idem) */
+  conferirAssinatura?: (id: string) => Promise<{ id: string; deleted: boolean; status: string } | null>,
 ): Promise<{ resultado: ResultadoAviso; situacao?: SituacaoCobranca | null }> {
   // ON CONFLICT DO NOTHING: o repetido não vira erro (nem no log); 0 linhas = este evento já chegou antes
   const novo = await prisma.avisoAsaas.createMany({ data: [{ eventoId: aviso.id, tipo: aviso.evento, asaasCobrancaId: aviso.cobranca?.id ?? null }], skipDuplicates: true });
@@ -402,6 +425,20 @@ export async function processarAviso(
     await prisma.avisoAsaas.update({ where: { eventoId: aviso.id }, data: { processadoEm: new Date(), resultado: situacao ? `${resultado}:${situacao}` : resultado } });
     return { resultado, situacao };
   };
+  // A assinatura removida (ou inativada) no painel do Asaas: o mesmo cancelamento do painel do Frivo, sem pedir nada ao Asaas
+  if (EVENTOS_DE_FIM_DA_ASSINATURA.has(aviso.evento) && aviso.assinatura) {
+    const a = await prisma.assinaturaFrivo.findUnique({ where: { asaasAssinaturaId: aviso.assinatura.id }, select: { empresaId: true } });
+    if (!a) return concluir("desconhecido");
+    const lida = conferirAssinatura ? await conferirAssinatura(aviso.assinatura.id) : aviso.assinatura;
+    if (!assinaturaEncerradaNoAsaas(lida)) return concluir("ignorado");
+    try {
+      await cancelarAssinatura(a.empresaId, "ASAAS");
+    } catch (e) {
+      if (e instanceof ErroAssinatura) return concluir("ignorado"); // isenta ou já cancelada: nada a fazer (e o Asaas não reenvia)
+      throw e;
+    }
+    return concluir("aplicado");
+  }
   const c = aviso.cobranca;
   if (!c || !EVENTOS_DE_COBRANCA.has(aviso.evento)) return concluir("ignorado");
   const daCobranca = await prisma.cobrancaFrivo.findUnique({ where: { asaasCobrancaId: c.id }, select: { assinatura: { select: { id: true, empresaId: true } } } });
@@ -448,21 +485,64 @@ export async function cobrancaDaSimulacao(empresaId: string, cobrancaId: string)
  * A conferência diária (cron), só com o Asaas de verdade: relê as faturas de cada assinatura e corrige o que um aviso
  * perdido deixou para trás (ex.: a fatura paga cujo aviso não chegou, que deixaria a empresa em atraso sem estar).
  */
-export async function conferirAssinaturas(): Promise<{ modo: ModoAsaas; assinaturas: number; faturas: number; falhas: number }> {
+export async function conferirAssinaturas(): Promise<{ modo: ModoAsaas; assinaturas: number; faturas: number; falhas: number; canceladas: number }> {
   const gw = gatewayAsaas();
   const modo = modoAsaas();
-  if (!gw || gw.modo !== "real") return { modo, assinaturas: 0, faturas: 0, falhas: 0 };
-  const lista = await prisma.assinaturaFrivo.findMany({ where: { asaasAssinaturaId: { not: null }, situacao: { not: "ISENTA" } }, select: { id: true, empresaId: true, asaasAssinaturaId: true } });
-  let faturas = 0, falhas = 0;
+  if (!gw || gw.modo !== "real") return { modo, assinaturas: 0, faturas: 0, falhas: 0, canceladas: 0 };
+  const lista = await prisma.assinaturaFrivo.findMany({ where: { asaasAssinaturaId: { not: null }, situacao: { notIn: ["ISENTA", "CANCELADA"] } }, select: { id: true, empresaId: true, asaasAssinaturaId: true } });
+  let faturas = 0, falhas = 0, canceladas = 0;
   for (const a of lista) {
     try {
+      // Removida no painel do Asaas e o aviso se perdeu. Só com a resposta dizendo "removida" ou "inativa": a assinatura
+      // que o Asaas não acha (ex.: a chave trocada de ambiente) não cancela ninguém
+      const s = await gw.assinatura(a.asaasAssinaturaId!);
+      if (s && assinaturaEncerradaNoAsaas(s)) { await cancelarAssinatura(a.empresaId, "ASAAS"); canceladas++; continue; }
       for (const c of await gw.cobrancasDaAssinatura(a.asaasAssinaturaId!)) { await aplicarCobranca(a, c); faturas++; }
     } catch (e) {
       falhas++;
       console.error("[assinatura] conferência da assinatura falhou", a.id, e instanceof Error ? e.message : e);
     }
   }
-  return { modo, assinaturas: lista.length, faturas, falhas };
+  return { modo, assinaturas: lista.length, faturas, falhas, canceladas };
+}
+
+/**
+ * Cancela a assinatura (pelo painel do Frivo, ou porque foi removida no Asaas). A cobrança para no Asaas (as faturas em
+ * aberto são removidas lá e canceladas aqui; as pagas ficam). A empresa usa normalmente até o fim do mês pago (a véspera
+ * do mesmo dia do mês seguinte ao vencimento da última fatura paga; no teste, até o fim do teste) e depois fica em
+ * somente leitura, sem nada apagado. Assinar de novo devolve o uso, sem cobrar de novo o período que já pagou.
+ */
+export async function cancelarAssinatura(empresaId: string, origem: "FRIVO" | "ASAAS", autorNome: string | null = null, agora: Date = new Date()) {
+  const a = await prisma.assinaturaFrivo.findUnique({ where: { empresaId } });
+  if (!a) throw new ErroAssinatura("A empresa ainda não tem assinatura.", 409);
+  if (a.situacao === "ISENTA") throw new ErroAssinatura("A empresa é isenta: não há cobrança a cancelar.", 409);
+  if (a.situacao === "CANCELADA") throw new ErroAssinatura("A assinatura já está cancelada.", 409);
+  if (origem === "FRIVO" && a.asaasAssinaturaId) {
+    const gw = gatewayAsaas();
+    if (!gw) throw new ErroAssinatura(MSG_DESLIGADA, 409);
+    try {
+      await gw.cancelarAssinatura(a.asaasAssinaturaId);
+    } catch (e) {
+      if (e instanceof ErroAsaas) throw new ErroAssinatura(e.message, e.status);
+      throw e;
+    }
+  }
+  const hoje = chaveDiaCivil(hojeDiaCivil(agora));
+  const ultimaPaga = await prisma.cobrancaFrivo.findFirst({ where: { assinaturaId: a.id, situacao: "PAGA" }, orderBy: { vencimento: "desc" }, select: { vencimento: true } });
+  const fimDoTeste = a.situacao === "TESTE" && a.testeAte && chaveDiaCivil(a.testeAte) >= hoje ? chaveDiaCivil(a.testeAte) : null;
+  const ate = ultimaPaga ? somarDias(somarMeses(chaveDiaCivil(ultimaPaga.vencimento), 1), -1) : (fimDoTeste ?? somarDias(hoje, -1));
+  await prisma.$transaction([
+    prisma.cobrancaFrivo.updateMany({ where: { assinaturaId: a.id, situacao: { in: ["PENDENTE", "VENCIDA"] } }, data: { situacao: "CANCELADA" } }),
+    prisma.assinaturaFrivo.update({
+      where: { id: a.id },
+      data: {
+        situacao: "CANCELADA", canceladaEm: agora, acessoAte: diaCivilDeChave(ate), asaasAssinaturaId: null, assinandoEm: null,
+        reajusteCentavos: null, reajusteEm: null, reajusteAvisadoEm: null,
+      },
+    }),
+  ]);
+  const uso = ate >= hoje ? `Uso normal até ${dataBR(ate)}; depois, somente leitura.` : "Somente leitura a partir de hoje.";
+  await registrarEvento(prisma, empresaId, "CANCELAMENTO", `Assinatura cancelada ${origem === "ASAAS" ? "no Asaas" : "pelo Frivo"}. ${uso} Nada é apagado.`, autorNome);
 }
 
 /* ───────────────────────── O painel do dono do Frivo ───────────────────────── */
@@ -491,6 +571,9 @@ export interface LinhaPainel {
   precoGarantidoAte: string | null;
   /** O reajuste marcado (ainda não aplicado no Asaas). */
   reajuste: { data: string; valorCentavos: number } | null;
+  /** Cancelada: o último dia de uso normal; null = não cancelada. */
+  acessoAte: string | null;
+  cancelada: boolean;
 }
 
 /** Os últimos 6 meses (AAAA-MM), do mais antigo ao atual. */
@@ -508,7 +591,7 @@ export async function painelDoDono(agora: Date = new Date()) {
         id: true, nome: true, nomeFantasia: true, cnpj: true, ativo: true,
         assinaturaFrivo: {
           select: {
-            situacao: true, testeAte: true, primeiroPagamentoEm: true, valorCentavos: true, formaPagamento: true, plano: { select: { nome: true } },
+            situacao: true, testeAte: true, primeiroPagamentoEm: true, acessoAte: true, valorCentavos: true, formaPagamento: true, plano: { select: { nome: true } },
             planoId: true, asaasAssinaturaId: true, valorCheioCentavos: true, cupom: { select: { codigo: true } },
             precoGarantidoAte: true, reajusteEm: true, reajusteCentavos: true, reajusteAplicadoEm: true,
             cobrancas: { where: { situacao: { in: ["PENDENTE", "VENCIDA"] } }, orderBy: { vencimento: "asc" }, select: { situacao: true, vencimento: true } },
@@ -528,7 +611,9 @@ export async function painelDoDono(agora: Date = new Date()) {
     const a = e.assinaturaFrivo;
     const estado = estadoDe(a, a?.cobrancas ?? [], agora);
     return {
-      empresaId: e.id, nome: e.nomeFantasia || e.nome, cnpj: e.cnpj, ativa: e.ativo, fase: estado.fase, rotulo: rotuloDaFase(estado.fase),
+      empresaId: e.id, nome: e.nomeFantasia || e.nome, cnpj: e.cnpj, ativa: e.ativo, fase: estado.fase,
+      rotulo: a?.situacao === "CANCELADA" ? ROTULO_CANCELADA : rotuloDaFase(estado.fase),
+      cancelada: a?.situacao === "CANCELADA", acessoAte: a?.situacao === "CANCELADA" && a.acessoAte ? chaveDiaCivil(a.acessoAte) : null,
       planoNome: a?.plano?.nome ?? null, valorCentavos: a?.valorCentavos ?? null, formaPagamento: a?.formaPagamento ?? null,
       testeAte: a?.testeAte ? chaveDiaCivil(a.testeAte) : null,
       proximoVencimento: a?.cobrancas[0] ? chaveDiaCivil(a.cobrancas[0].vencimento) : null, diasAtraso: estado.diasAtraso,
@@ -545,7 +630,8 @@ export async function painelDoDono(agora: Date = new Date()) {
   }));
   // Receita recorrente por mês: as assinaturas pagantes (fora do teste e das isentas), em dia ou em atraso
   // (só quem assinou: o teste que acabou sem assinar fica em atraso, mas não é receita)
-  const pagantes = linhas.filter((l) => l.formaPagamento && (l.fase === "EM_DIA" || l.fase === "CARENCIA" || l.fase === "LEITURA"));
+  // (a cancelada não é receita, mesmo usando até o fim do mês pago)
+  const pagantes = linhas.filter((l) => l.formaPagamento && !l.cancelada && (l.fase === "EM_DIA" || l.fase === "CARENCIA" || l.fase === "LEITURA"));
   const resumo = {
     mrrCentavos: pagantes.reduce((s, l) => s + (l.valorCentavos ?? 0), 0),
     pagantes: pagantes.length,
@@ -562,7 +648,7 @@ export async function painelDoDono(agora: Date = new Date()) {
   return { modo: modoAsaas(), planos, linhas, resumo, cupons };
 }
 
-export type AcaoDoDono = "isentar" | "tirar-isencao" | "ligar-cobranca" | "iniciar-teste" | "prorrogar" | "trocar-plano" | "aplicar-cupom" | "reajustar" | "cancelar-reajuste";
+export type AcaoDoDono = "cancelar" | "isentar" | "tirar-isencao" | "ligar-cobranca" | "iniciar-teste" | "prorrogar" | "trocar-plano" | "aplicar-cupom" | "reajustar" | "cancelar-reajuste";
 
 /**
  * O dono do Frivo, com confirmação na tela e registro no histórico: isenta (ex.: a Termofrio) ou tira a isenção, dá teste
@@ -599,7 +685,7 @@ export async function acaoDoDono(
     const plano = await planoParaContratar(corpo.planoId);
     if (plano.diasTeste < 1) throw new ErroAssinatura("Este plano não tem teste grátis.", 409);
     const ate = hojeDiaCivil(agora, plano.diasTeste - 1);
-    const dados = { planoId: plano.id, situacao: "TESTE", valorCentavos: plano.valorCentavos, testeDesde: hojeDiaCivil(agora), testeAte: ate };
+    const dados = { planoId: plano.id, situacao: "TESTE", valorCentavos: plano.valorCentavos, testeDesde: hojeDiaCivil(agora), testeAte: ate, canceladaEm: null, acessoAte: null };
     await prisma.assinaturaFrivo.upsert({ where: { empresaId }, create: { empresaId, ...dados }, update: dados });
     await registrarEvento(prisma, empresaId, "TESTE", `Teste grátis do plano ${plano.nome} até ${dataBR(chaveDiaCivil(ate))}, dado pelo Frivo.`, autorNome);
   } else if (acao === "prorrogar") {
@@ -625,6 +711,8 @@ export async function acaoDoDono(
     }
   } else if (acao === "aplicar-cupom") {
     await aplicarCupom(empresaId, corpo.cupom, "DONO", autorNome, agora);
+  } else if (acao === "cancelar") {
+    await cancelarAssinatura(empresaId, "FRIVO", autorNome, agora);
   } else if (acao === "reajustar") {
     await agendarReajuste(empresaId, corpo, agora, autorNome, enviar);
   } else if (acao === "cancelar-reajuste") {
