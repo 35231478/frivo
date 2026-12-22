@@ -14,6 +14,8 @@ import { categoriasDeRetencao, movimentosDeRetencao } from "@/lib/financeiro/rel
 import type { LinhaRateio } from "@/lib/financeiro/rateio";
 import type { MovimentoDre } from "@/lib/financeiro/dre";
 import { dividirPeloRateio, montarDreCentros, type DreCentros } from "@/lib/financeiro/dre-centros";
+import type { MovimentoComOrigem } from "@/lib/financeiro/centros-lancamentos";
+import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 
 export interface DreCentrosDaEmpresa extends DreCentros {
   periodo: PeriodoTela;
@@ -82,19 +84,34 @@ export async function dividirPelosRateios(empresaId: string, itens: readonly Mov
 export async function movimentosCompetencia(empresaId: string, dias: { de: string; ate: string }, agora: Date, db: Db = prisma) {
   const [c, retencoes] = await Promise.all([competenciaDaEmpresa(empresaId, dias, agora, db), retencoesDoPeriodo(empresaId, dias, agora, db)]);
   const itens: MovimentoDaConta[] = [
+    // Cada movimento leva a origem (a conta, a descrição, o cliente ou fornecedor e o valor antes do rateio), que os
+    // Lançamentos por categoria e centro de custo mostram; a DRE só soma os valores
     ...c.todas.map((l) => ({
-      m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId },
+      m: {
+        tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId,
+        origem: { lista: l.lista, contaId: l.contaId, numero: l.numero, descricao: l.descricao, nome: l.nome, href: l.href, valorConta: l.valor },
+      } as MovimentoComOrigem,
       conta: { lista: l.lista, id: l.contaId },
     })),
-    ...retencoes.flatMap((r) => movimentosDeRetencao([r]).map((m) => ({ m, conta: { lista: "receber" as const, id: r.contaId }, soCentros: true }))),
+    ...retencoes.flatMap((r) => movimentosDeRetencao([r]).map((m) => ({
+      m: {
+        ...m,
+        origem: {
+          lista: "receber" as const, contaId: r.contaId, numero: r.numero, nome: r.cliente, href: hrefContaReceber(r.contaId), valorConta: m.valor,
+          descricao: m.tipo === "ENTRADA" ? `Retenções somadas à receita da nota ${r.numero}` : `Retido na nota ${r.numero}`,
+        },
+      } as MovimentoComOrigem,
+      conta: { lista: "receber" as const, id: r.contaId }, soCentros: true,
+    }))),
   ];
   return dividirPelosRateios(empresaId, itens, db);
 }
 
 /** Os movimentos da DRE do período, já divididos pelo rateio das contas */
-export async function movimentosPorCentro(empresaId: string, periodo: Periodo, agora: Date, db: Db = prisma): Promise<{ movimentos: MovimentoDre[]; comRateio: number }> {
+export async function movimentosPorCentro(empresaId: string, periodo: Periodo, agora: Date, db: Db = prisma): Promise<{ movimentos: MovimentoComOrigem[]; comRateio: number }> {
   const dias = { de: periodo.dias?.de ?? "2000-01-01", ate: periodo.dias?.ate ?? "2100-12-31" };
-  return movimentosCompetencia(empresaId, dias, agora, db);
+  // dividirPeloRateio copia o movimento em cada parte: a origem vai junto
+  return movimentosCompetencia(empresaId, dias, agora, db) as Promise<{ movimentos: MovimentoComOrigem[]; comRateio: number }>;
 }
 
 export async function dreCentrosDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<DreCentrosDaEmpresa> {
