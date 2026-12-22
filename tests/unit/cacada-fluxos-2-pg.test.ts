@@ -139,6 +139,10 @@ describe.skipIf(!URL_PG)("Caça aos fluxos, rodada 2 (PostgreSQL real)", () => {
     await prisma.$transaction((tx: any) => vincularNota(tx, { empresaId: "e1", usuarioId: "uA", notaId: nota.id, pedidoId: id }));
     const tela = (await chamar("pedidos-compra/[id]", "GET", { id })).json;
     expect([tela.status, tela.itens[0].recebido]).toEqual(["PARCIAL", 4]);
+    // Abrir o pedido (o aviso da NF sai do sino) não conta como alteração de outra pessoa
+    const { marcarNfVista } = await import("@/lib/compras/conciliacao-server");
+    const gravado = await prisma.pedidoCompraInterno.findUnique({ where: { id } });
+    expect(await marcarNfVista(gravado, "uA", "e1")).toBe(true);
     const it0 = { id: tela.itens[0].id, produtoId: "pG", descricao: "Gás R410A", quantidade: 10, unidade: "kg" };
     const salvar = (itens: unknown[], versao = tela.versao) => chamar("pedidos-compra/[id]", "PUT", { id }, { fornecedorId: "f1", itens, versao });
 
