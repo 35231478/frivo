@@ -62,11 +62,24 @@ export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; 
       },
     },
   });
+  // A fatura entra uma vez, pela PRIMEIRA conta dela (a mesma regra em todo período). Antes valia a primeira conta
+  // DENTRO do período: fatura com contas em meses diferentes (fatura única de contratos) entrava em cada um dos
+  // meses com as retenções inteiras (caçada fiscal F-4).
+  const idsFaturas = [...new Set(contas.flatMap((c) => (c.medicao ? [c.medicao.id] : [])))];
+  const primeiraDaFatura = new Map<string, string>();
+  if (idsFaturas.length) {
+    const todas = await db.contaReceber.findMany({
+      where: { empresaId, medicaoId: { in: idsFaturas }, excluidaEm: null, status: { not: "CANCELADO" }, lancamentoId: null, AND: [NAO_E_RENEGOCIACAO] },
+      orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
+      select: { id: true, medicaoId: true },
+    });
+    for (const t of todas) if (t.medicaoId && !primeiraDaFatura.has(t.medicaoId)) primeiraDaFatura.set(t.medicaoId, t.id);
+  }
   const vistas = new Set<string>();
   const itens: ItemRetencao[] = [];
   for (const c of contas) {
     const m = c.medicao;
-    if (m && vistas.has(m.id)) continue;
+    if (m && (vistas.has(m.id) || primeiraDaFatura.get(m.id) !== c.id)) continue;
     const dia = diaDaReceita(c);
     if (dia < dias.de || dia > dias.ate) continue;
     if (m) vistas.add(m.id);

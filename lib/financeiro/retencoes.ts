@@ -67,6 +67,29 @@ export function camposDaMedicao(r: Retencoes): Record<CampoRetencao, number | nu
   return Object.fromEntries(RETENCOES.map((d) => [d.campo, r[d.chave] ?? null])) as Record<CampoRetencao, number | null>;
 }
 
+/**
+ * A NFS-e da fatura já saiu (ou está na prefeitura) com as retenções de agora: mudar só na fatura deixa a nota
+ * dizendo uma coisa e a conta cobrando outra (o ISS retido da nota, o líquido do boleto). Como no Conta Azul, muda
+ * depois de cancelar a nota. Caçada fiscal F-3.
+ */
+export function bloqueioRetencoesPorNota(notas: readonly { status: string }[]): string | null {
+  if (notas.some((n) => n.status === "CONCLUIDO")) return "NFS-e emitida: cancele a nota para mudar as retenções.";
+  if (notas.some((n) => n.status === "ENVIANDO" || n.status === "PROCESSANDO")) return "NFS-e em transmissão: espere a resposta da prefeitura para mudar as retenções.";
+  return null;
+}
+
+/** Por que a tela da fatura não deixa mudar as retenções (null = deixa); as contas são as não canceladas */
+export function bloqueioRetencoesDaFatura(f: { status: string; contas: readonly { status: string; boletoStatus: string | null }[]; notas: readonly { status: string }[] }): string | null {
+  if (f.status === "PAGO") return "Fatura paga: as retenções não mudam mais.";
+  if (f.status === "CANCELADA") return "Fatura cancelada.";
+  if (f.contas.some((c) => c.status === "RECEBIDO")) return "Conta já recebida: as retenções não mudam mais.";
+  if (f.contas.some((c) => c.boletoStatus === "EMITIDO")) return "Boleto emitido: cancele o boleto para mudar as retenções.";
+  const porNota = bloqueioRetencoesPorNota(f.notas);
+  if (porNota) return porNota;
+  if (f.contas.length > 1) return "Fatura com várias contas (contratos): retenção não disponível aqui.";
+  return null;
+}
+
 /** Recusa alíquota fora de (0, 100] e retenção maior que o valor da nota */
 export function motivoRetencaoInvalida(base: number, r: Retencoes): string | null {
   for (const def of RETENCOES) {

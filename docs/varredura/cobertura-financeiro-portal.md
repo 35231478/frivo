@@ -671,6 +671,59 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
 - Visto no mesmo teste e deixado como está (é regra, coberta pelo teste da recorrência): retomar uma despesa
   recorrente pausada não reabre as contas que a pausa cancelou. Pausar e retomar só existem na API.
 
+### VF-32: régua de cobrança trava ao salvar com um modelo de WhatsApp que sumiu
+
+- Com o WhatsApp da régua desligado, um modelo excluído ou inativo impedia salvar até os dias do e-mail.
+- Correção: PR #1247. Desligado, o modelo que sumiu vira "Não mandar" ao salvar. Ligado, segue recusado.
+
+### VF-33: fatura do cartão não troca de mês nem atualiza depois de pagar
+
+- Na conta do cartão, aba Faturas, as setas, o histórico e o "Pagar fatura" mudavam a URL, mas a tela ficava
+  na fatura anterior, sem erro no console.
+- Causa: o Next 15.5 não termina a navegação quando um componente de cliente recebe como filho uma marcação de
+  servidor grande. A aba agora é um componente de cliente que recebe os dados.
+- Correção: PR #1282.
+- Outras telas que passam muita marcação de servidor para dentro de um componente de cliente podem ter o mesmo
+  travamento. Nas navegações testadas entre telas grandes (competência, contas a receber, extrato), não houve.
+
+### VF-34: convite do Contador por WhatsApp sem telefone dá "número inválido"
+
+- Sem telefone, o link ia para `wa.me/55`. Agora abre o WhatsApp para a pessoa escolher o contato.
+- Correção: PR #1288.
+
+### VF-35: chave da verificação em duas etapas quebra no meio de um grupo no celular
+
+- Em 390, a chave para digitar no aplicativo quebrava dentro de um grupo de 4 letras. Agora quebra entre grupos.
+- Correção: PR #1298.
+
+### Varrido sem defeito (régua, inadimplentes, cartão, Contador, duas etapas, notas recebidas, relatórios novos)
+
+- Contador:
+  - convite, limite de 2, revogar e reenviar;
+  - permissões e isolamento pela API;
+  - aceite pelo link e navegação só de leitura em 25 telas, em 1440 e 390.
+- Duas etapas:
+  - ativação e login com código e com código de recuperação;
+  - código repetido recusado e bloqueio depois de 5 erros;
+  - zerar pelo administrador e perfil que exige.
+- Notas recebidas:
+  - gerar a conta a pagar, que usa o valor líquido;
+  - vincular e desfazer, em 1440 e 390;
+  - nota cancelada, "Parece com", download do XML;
+  - isolamento entre empresas e 403 sem permissão.
+  - O rótulo "Importada automaticamente" aparece também quando a pessoa gerou a conta pelo botão. É o nome do
+    Conta Azul e ficou como está.
+- Análise de pagamentos e recebimentos:
+  - recebimentos (2.515,00) e pagamentos (2.335,90) de dezembro conferidos com o banco;
+  - filtro por conta, troca de mês e exportar.
+- DRE por centro de custo: o total (184,40) fecha com a DRE do mês.
+- Margem por OS: o clique na linha filtra o mês a mês, "Limpar" volta e o link abre a OS.
+- Só registrados:
+  - na margem vazia, o card mostra "Receita 0,00" e os outros, "–";
+  - na análise, em 390, o nome da conta quebra em várias linhas na tabela Por conta;
+  - as mensagens da API de duas etapas em inglês ("Required");
+  - API sem sessão responde HTML 200.
+
 ### VP-01: "Boletos em aberto" lista conta sem boleto
 - **Gravidade:** Baixa. **Situação:** só registrado (área de boleto).
 - **Problema:** em Faturas, a seção se chama "Boletos em aberto", mas lista toda conta em aberto. A conta sem boleto aparece

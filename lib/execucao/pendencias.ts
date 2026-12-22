@@ -18,6 +18,7 @@
  *  - JUSTIFICADA: exceção pontual, autorizada com motivo por quem pode concluir OS.
  */
 
+import { camposVisiveis, type CondicaoPergunta } from "@/lib/formularios/perguntas";
 import { ehCalculada, grandezaDoItem } from "@/lib/checklist/faixas";
 
 export type StatusItem = "OK" | "ATENCAO" | "NAO_SE_APLICA";
@@ -47,7 +48,13 @@ export interface RespostaItem {
   /** Tem observação em áudio (vale como observação) */
   audio: boolean;
 }
-export interface CampoExecucao { id: string; label: string; tipo: string; ativo: boolean }
+export interface CampoExecucao {
+  id: string; label: string; tipo: string; ativo: boolean;
+  /** Pergunta obrigatória (sem o dado, como antes: todas as ativas contam) */
+  obrigatorio?: boolean;
+  /** A pergunta condicional escondida não é cobrada */
+  condicao?: CondicaoPergunta | null;
+}
 export interface FormularioExecucao {
   id: string; nome: string; obrigatorioConcluir: boolean;
   campos: CampoExecucao[];
@@ -118,7 +125,9 @@ export function faltasEquipamento(e: EquipamentoParaPendencia): FaltasEquipament
   }
   const form = e.formulario;
   if (form?.obrigatorioConcluir) {
-    const campos = form.campos.filter((c) => c.ativo && !preenchido(form.respostas[c.id]?.resposta) && !preenchido(form.respostas[c.id]?.arquivoUrl)).map((c) => c.label);
+    // Só as obrigatórias que estão à vista (a condicional escondida não conta)
+    const campos = camposVisiveis(form.campos, form.respostas)
+      .filter((c) => c.ativo && c.obrigatorio !== false && !preenchido(form.respostas[c.id]?.resposta) && !preenchido(form.respostas[c.id]?.arquivoUrl)).map((c) => c.label);
     if (campos.length) f.formulario = { nome: form.nome, campos };
   }
   if (e.situacao) f.situacao = [...e.situacao];
