@@ -24,7 +24,7 @@ describe("configuração em 3 passos", () => {
   });
 
   it("cada falta no seu passo, com o atalho da tela que resolve", () => {
-    expect(ok({ regime: "LUCRO_PRESUMIDO" })[0]).toEqual(["empresa", false, "Nesta fase a NF-e sai só para o Simples Nacional."]);
+    expect(ok({ regime: "LUCRO_PRESUMIDO" })[0]).toEqual(["empresa", false, "A NF-e sai só para o Simples Nacional."]);
     expect(ok({ regime: null })[0]).toEqual(["empresa", false, "Falta o regime tributário."]);
     expect(ok({ uf: "" })[0]).toEqual(["empresa", false, "Falta a UF do emitente."]);
     expect(ok({ regime: "MEI" })[0][1]).toBe(true);

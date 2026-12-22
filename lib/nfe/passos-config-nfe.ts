@@ -46,7 +46,7 @@ export function passosConfigNfe(d: DadosConfigNfe, agora: Date = new Date()): Pa
     const base = { id: "empresa" as const, titulo: "Dados da empresa", link: LINK_DADOS_FISCAIS, rotuloLink: "Abrir Dados fiscais" };
     if (d.status !== "ATIVO" || !d.cnpj) return { ...base, ok: false, texto: "A empresa ainda não está ativa como emitente." };
     if (!d.regime) return { ...base, ok: false, texto: "Falta o regime tributário." };
-    if (!REGIMES[d.regime]) return { ...base, ok: false, texto: "Nesta fase a NF-e sai só para o Simples Nacional." };
+    if (!REGIMES[d.regime]) return { ...base, ok: false, texto: "A NF-e sai só para o Simples Nacional." };
     if (!/^[A-Z]{2}$/.test(uf)) return { ...base, ok: false, texto: "Falta a UF do emitente." };
     return { ...base, ok: true, texto: `CNPJ ${formatarDocumento(d.cnpj)} · ${REGIMES[d.regime]} · ${uf}` };
   })();
