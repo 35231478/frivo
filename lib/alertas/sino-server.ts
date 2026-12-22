@@ -26,6 +26,8 @@ import { contarDespesasPendentes } from "@/lib/execucao/despesas";
 import { contarAlertasPrazos } from "@/lib/prazo-server";
 import { contarAlertasVeiculos } from "@/lib/veiculo-server";
 import { hojeDiaCivil } from "@/lib/fuso";
+import { condBoletoPago } from "@/lib/financeiro/boleto-problema";
+import { condRecebidaNoPeriodo } from "@/lib/listas/filtros";
 import { avisosNfse } from "@/lib/nfse/webhook-server";
 import { contarAtencaoFaturamento } from "@/lib/faturamento/painel-contratos-server";
 import { contarReajustesPendentes } from "@/lib/contratos/reajuste-server";
@@ -200,7 +202,9 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.prazos || e.comprasPendentes ? contarAlertasPrazos(empresaId, eo) : Promise.resolve(null),
     e.veiculos && temFrota ? contarAlertasVeiculos(empresaId) : Promise.resolve(null),
     e.boletos && temFinanceiro
-      ? prisma.contaReceber.count({ where: { empresaId, boletoStatus: "PAGO", dataRecebimento: { gte: inicioHoje } } })
+      // Caçada da cobrança K-2: a mesma lista que o alerta abre (hrefBoletosPagosHoje): recebida hoje, pelo boleto pago,
+      // sem a excluída e sem o recebimento com data futura
+      ? prisma.contaReceber.count({ where: { empresaId, excluidaEm: null, status: "RECEBIDO", ...condBoletoPago(), ...condRecebidaNoPeriodo({ gte: inicioHoje, lt: hojeDiaCivil(agora, 1) }) } })
       : Promise.resolve(0),
     // Cliente aprovou/recusou pelo link e ninguém abriu o orçamento ainda (lib/orcamentos/ciclo)
     // (o mais recente vai no link quando é um só: abrir o orçamento é o que dá a resposta por vista)

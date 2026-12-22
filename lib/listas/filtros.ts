@@ -10,7 +10,7 @@ import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-r
 import { hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
 import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
-import { BOLETO_PROBLEMA, condBoletoComProblema } from "@/lib/financeiro/boleto-problema";
+import { BOLETO_PAGO, BOLETO_PROBLEMA, condBoletoComProblema, condBoletoPago } from "@/lib/financeiro/boleto-problema";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
 import { condicoesChips, lerLista } from "@/lib/orcamentos/filtros-chips";
 import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
@@ -373,6 +373,7 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   if (sp.aviso === AVISO_PENDENTE) and.push(condVencidaSemAviso(agora));
   // Boletos com problema (lib/financeiro/boleto-problema): o que o escritório precisa resolver
   if (sp.boleto === BOLETO_PROBLEMA) and.push(condBoletoComProblema(agora));
+  else if (sp.boleto === BOLETO_PAGO) and.push(condBoletoPago());
   if (and.length) where.AND = and;
   return where;
 }

@@ -11,7 +11,7 @@ import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { motivoSelecaoInvalida } from "@/lib/financeiro/renegociacao";
 import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { AVISO_PENDENTE, CARDS_EM_ABERTO, DIAS_SEM_AVISO, statusVisualReceber } from "@/lib/financeiro-status";
-import { BOLETO_PROBLEMA, problemaDoBoleto, TEXTO_PROBLEMA } from "@/lib/financeiro/boleto-problema";
+import { BOLETO_PAGO, BOLETO_PROBLEMA, problemaDoBoleto, TEXTO_PROBLEMA } from "@/lib/financeiro/boleto-problema";
 import { ContaReceberAcoes } from "@/components/financeiro/conta-receber-acoes";
 import { BotaoNovaReceita } from "@/components/financeiro/lancamento/botao-nova-receita";
 import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
@@ -334,6 +334,7 @@ function ContasReceberCorpo({
       <select value={filtros.boleto ?? ""} onChange={(e) => navegar({ boleto: e.target.value || null })} className={inputFiltro(filtros.boleto ?? "")} aria-label="Boleto" data-filtro="boleto">
         <option value="">Todos</option>
         <option value={BOLETO_PROBLEMA}>Com problema</option>
+        <option value={BOLETO_PAGO}>Pago no banco</option>
       </select>
     ) },
     filtroCancelados(navegar),

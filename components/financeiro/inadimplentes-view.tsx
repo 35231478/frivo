@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -64,6 +64,8 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
   const contagem = contarAbas(analise);
   const numeroDaAba: Record<AbaInadimplentes, number> = { atrasadas: contagem.atrasadas, andamento: contagem.andamento, resolvidas: resolvidas.length };
   const filtrando = (!!faixa && !emResolvidas) || !!busca.trim();
+  // Caçada da cobrança K-8: a linha de total soma só a aba aberta; "Total" sozinho parecia o "Total vencido" do cartão
+  const rotuloTotal = filtrando ? "Total do filtro" : aba === "andamento" ? "Total em andamento" : "Total das atrasadas";
   const total = clientes.reduce((s, c) => s + Math.round(c.total * 100), 0) / 100;
   const contas = clientes.reduce((s, c) => s + c.parcelas.length, 0);
   const todosAbertos = clientes.length > 0 && clientes.every((c) => abertos.has(c.clienteId));
@@ -255,7 +257,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
               </tbody>
               <tfoot className="border-t border-surface-border bg-surface-alt font-semibold" data-total-inadimplentes>
                 <tr>
-                  <td className="px-4 py-2">{filtrando ? "Total do filtro" : "Total"} · {plural(clientes.length, "cliente", "clientes")}</td>
+                  <td className="px-4 py-2">{rotuloTotal} · {plural(clientes.length, "cliente", "clientes")}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{contas}</td>
                   <td className="px-3 py-2" />
                   <td className="px-3 py-2" />
@@ -305,7 +307,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
               );
             })}
             <li className="px-4 py-3 flex justify-between bg-surface-alt font-semibold text-sm">
-              <span>{filtrando ? "Total do filtro" : "Total"} · {plural(clientes.length, "cliente", "clientes")}</span>
+              <span>{rotuloTotal} · {plural(clientes.length, "cliente", "clientes")}</span>
               <span className="tabular-nums">{formatarMoeda(total)}</span>
             </li>
           </ul>
@@ -326,7 +328,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
       )}
       {acao?.tipo === "perda" && (
         <Modal aberto onFechar={() => setAcao(null)} titulo={`Marcar como perda — ${acao.parcela.numero}`} tamanho="sm">
-          <MarcarPerda conta={{ id: acao.parcela.id, numero: acao.parcela.numero, status: "ATRASADO", valor: acao.parcela.saldo, valorRecebido: 0 }}
+          <MarcarPerda conta={{ id: acao.parcela.id, numero: acao.parcela.numero, status: "ATRASADO", valor: acao.parcela.valor ?? acao.parcela.saldo, valorRecebido: acao.parcela.valorRecebido ?? 0 }}
             onPronto={depoisDaAcao} onCancelar={() => setAcao(null)} />
         </Modal>
       )}
@@ -356,12 +358,19 @@ function EnviarLembrete({ cliente, remetente, onPronto, onCancelar }: {
 }) {
   const [marcadas, setMarcadas] = useState<Set<string>>(() => new Set(cliente.parcelas.map((p) => p.id)));
   const [erro, setErro] = useState("");
+  // Caçada da cobrança K-1: o duplo clique abria duas janelas e gravava duas cobranças em cada conta (a janela só fecha
+  // quando o registro volta); a trava é síncrona e só o erro destrava
+  const enviando = useRef(false);
+  const [ocupado, setOcupado] = useState(false);
   const escolhidas = cliente.parcelas.filter((p) => marcadas.has(p.id));
   const msg = mensagemLembreteCliente({ parcelas: escolhidas, formatar: formatarMoeda, pix: remetente?.pix, empresa: remetente?.empresa });
   const alternar = (id: string) => setMarcadas((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   function enviar(canal: "whatsapp" | "email") {
     if (!escolhidas.length) { setErro(MSG_INADIMPLENTES.nadaEscolhido); return; }
+    if (enviando.current) return;
+    enviando.current = true; setOcupado(true);
+    const destravar = () => { enviando.current = false; setOcupado(false); };
     setErro("");
     // Abre primeiro (o navegador só deixa abrir a janela no clique) e registra em seguida
     if (canal === "whatsapp") window.open(whatsappLink(cliente.whatsapp!, msg), "_blank");
@@ -371,10 +380,10 @@ function EnviarLembrete({ cliente, remetente, onPronto, onCancelar }: {
       body: JSON.stringify({ clienteId: cliente.clienteId, contas: escolhidas.map((p) => p.id), canal }),
     }).then(async (r) => {
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível registrar o lembrete."); return; }
+      if (!r.ok) { destravar(); setErro(d.erro ?? "Não foi possível registrar o lembrete."); return; }
       toast(MSG_INADIMPLENTES.lembreteRegistrado(d.registradas ?? escolhidas.length), "sucesso");
       onPronto();
-    }).catch(() => setErro("Sem conexão: o lembrete não ficou no histórico. Tente de novo."));
+    }).catch(() => { destravar(); setErro("Sem conexão: o lembrete não ficou no histórico. Tente de novo."); });
   }
 
   return (
@@ -397,10 +406,10 @@ function EnviarLembrete({ cliente, remetente, onPronto, onCancelar }: {
       </div>
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar}>Cancelar</Button>
-        <Button variant="secondary" onClick={() => enviar("email")} disabled={!cliente.email} title={cliente.email ? cliente.email : MSG_INADIMPLENTES.semEmail} data-lembrete-email>
+        <Button variant="secondary" onClick={() => enviar("email")} disabled={!cliente.email || ocupado} title={cliente.email ? cliente.email : MSG_INADIMPLENTES.semEmail} data-lembrete-email>
           <Mail className="w-4 h-4" /> Abrir e-mail
         </Button>
-        <Button onClick={() => enviar("whatsapp")} disabled={!cliente.whatsapp} title={cliente.whatsapp ? undefined : MSG_INADIMPLENTES.semWhatsapp} data-lembrete-whatsapp>
+        <Button onClick={() => enviar("whatsapp")} disabled={!cliente.whatsapp || ocupado} title={cliente.whatsapp ? undefined : MSG_INADIMPLENTES.semWhatsapp} data-lembrete-whatsapp>
           <MessageCircle className="w-4 h-4" /> Abrir WhatsApp
         </Button>
       </div>

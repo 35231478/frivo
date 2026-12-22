@@ -135,6 +135,27 @@ describe("Inadimplentes: as ações", () => {
     expect($("[data-modal-lembrete]")).toBeNull();
   });
 
+  it("caçada K-1: duplo clique no WhatsApp abre uma janela e registra uma vez; o erro destrava", async () => {
+    const abrir = vi.fn();
+    vi.stubGlobal("open", abrir);
+    let responder: (r: Response) => void = () => {};
+    const fetchMock = vi.fn(() => new Promise<Response>((r) => { responder = r; }));
+    vi.stubGlobal("fetch", fetchMock);
+    await montar();
+    await menuCliente("a");
+    await clicar($("[data-enviar-lembrete=a]"));
+    const wa = $<HTMLButtonElement>("[data-lembrete-whatsapp]")!;
+    await act(async () => { wa.click(); wa.click(); });
+    expect(abrir).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect($<HTMLButtonElement>("[data-lembrete-whatsapp]")!.disabled).toBe(true);
+    // o registro falhou: avisa e deixa tentar de novo
+    await act(async () => { responder(new Response(JSON.stringify({ erro: "Falhou." }), { status: 500 })); });
+    await esperar();
+    expect(txt($("[data-erro-lembrete]"))).toBe("Falhou.");
+    expect($<HTMLButtonElement>("[data-lembrete-whatsapp]")!.disabled).toBe(false);
+  });
+
   it("Enviar lembrete sem nenhuma conta marcada avisa e não abre nada; cliente sem contato: o item apagado", async () => {
     const abrir = vi.fn();
     vi.stubGlobal("open", abrir);
@@ -185,6 +206,25 @@ describe("Inadimplentes: as ações", () => {
     await clicar($("[data-historico-cliente=a]"));
     await esperar();
     expect(txt($("[data-historico-falhou]"))).toBe("Não foi possível ler o histórico. Tente de novo.");
+  });
+
+  it("caçada K-8: a linha de total diz de qual aba é (o cartão 'Total vencido' soma as duas)", async () => {
+    await montar();
+    expect(txt($("[data-numero=total]"))).toContain("3.500,00");
+    expect(document.body.textContent).toContain("Total das atrasadas · 1 cliente");
+    await clicar($("[data-aba=andamento]"));
+    expect(document.body.textContent).toContain("Total em andamento · 1 cliente");
+    expect(document.body.textContent).not.toMatch(/Total · 1 cliente/);
+  });
+
+  it("caçada K-9: Marcar como perda de uma parcela com parte recebida mostra o já recebido (não R$ 0,00)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));
+    await montar({ analise: analisarInadimplentes([conta("cr-5", { valorRecebido: 400 })], AGORA) });
+    await menuParcela("a", "cr-5");
+    await clicar($("[data-marcar-perda=cr-5]"));
+    const modal = txt($("[data-valor-perda-modal]")!.closest("dl") ?? document.body);
+    expect(txt($("[data-valor-perda-modal]"))).toBe("R$ 600,00");
+    expect(modal).toContain("Já recebido (continua)R$ 400,00");
   });
 
   it("Informar recebimento leva ao painel da conta; Marcar como perda abre o modal e grava; com boleto emitido, apagado", async () => {
