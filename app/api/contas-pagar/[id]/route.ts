@@ -220,7 +220,16 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
   // Cancelar (não excluir) para preservar histórico; paga, no todo ou em parte, não cancela (sumiria com a saída do caixa)
   const motivo = motivoNaoCancelarContaPagar(existente);
-  if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
+  if (motivo) {
+    // Conciliado com o banco: o aviso é o da conciliação, que leva à linha do extrato (desfazer vem antes de estornar)
+    try {
+      await prisma.$transaction((tx) => exigirSemConciliacao(tx, { empresaId, alvo: { contasPagar: [id] }, acao: "cancelar" }));
+    } catch (e) {
+      if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
+      throw e;
+    }
+    return NextResponse.json({ erro: motivo }, { status: 409 });
+  }
   // D12 (05/12): o motivo é pedido e fica na conta, com a mesma regra do cancelamento em lote
   const lido = lerMotivoCancelamento(await req.json().catch(() => null));
   if (lido.erro !== undefined) return NextResponse.json({ erro: lido.erro, campo: "motivo" }, { status: 400 });

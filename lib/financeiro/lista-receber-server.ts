@@ -10,7 +10,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { whereListaReceber } from "@/lib/listas/filtros";
-import { parteDaContaReceber, SELECT_RATEIO_PARTE, type RateioDoBanco, somaDasPartesReceber, temFiltroDeClassificacao, type FiltroClassificacao } from "@/lib/financeiro/rateio-parte";
+import { parteDaContaReceber, SELECT_RATEIO_PARTE, somaDasPartesReceber, temFiltroDeClassificacao, type FiltroClassificacao } from "@/lib/financeiro/rateio-parte";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
 import { ORDEM_NA_REGRA, lerOrdemReceber, ordemNoBanco, ordenarNaRegra, type Direcao, type OrdemReceber } from "@/lib/financeiro/lista-receber";
 
@@ -48,9 +48,9 @@ export async function consultaNaOrdemReceber(
   if (!pelaParte && !ORDEM_NA_REGRA.has(f.ordem.chave)) return { where: f.where, orderBy: ordemNoBanco(f.ordem), skip: janela.skip, take: janela.take, ids: null };
   const leves = await prisma.contaReceber.findMany({
     where: f.where, orderBy: ordemNoBanco({ chave: "vencimento", dir: "asc" }),
-    select: { id: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, formaPagamento: true, rateios: pelaParte && SELECT_RATEIO_PARTE },
+    select: { id: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, formaPagamento: true, rateios: { ...SELECT_RATEIO_PARTE, ...(!pelaParte && { take: 0 }) } },
   });
-  const linhas = leves.map((c) => ({ ...c, ...(pelaParte && parteDaContaReceber(c, c.rateios as RateioDoBanco[] | undefined, f.parte!)) }));
+  const linhas = leves.map((c) => ({ ...c, ...(pelaParte && parteDaContaReceber(c, c.rateios, f.parte!)) }));
   const ids = ordenarNaRegra(linhas, f.ordem, agora).slice(janela.skip, janela.skip + janela.take).map((c) => c.id);
   return { where: { AND: [f.where, { id: { in: ids } }] }, ids };
 }

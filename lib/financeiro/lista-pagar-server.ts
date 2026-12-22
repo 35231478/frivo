@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { origemPedeVeiculo } from "@/lib/financeiro/lista-pagar";
 import type { Prisma } from "@prisma/client";
 import { whereListaPagar, type ExtrasPagar } from "@/lib/listas/filtros";
-import { parteDaContaPagar, SELECT_RATEIO_PARTE, type RateioDoBanco, somaDasPartesPagar, temFiltroDeClassificacao, type FiltroClassificacao } from "@/lib/financeiro/rateio-parte";
+import { parteDaContaPagar, SELECT_RATEIO_PARTE, somaDasPartesPagar, temFiltroDeClassificacao, type FiltroClassificacao } from "@/lib/financeiro/rateio-parte";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
 import { ORDEM_NA_REGRA_PAGAR, lerOrdemPagar, ordemNoBancoPagar, ordenarNaRegraPagar, type Direcao, type OrdemPagar } from "@/lib/financeiro/lista-pagar";
 export { naOrdemDaConsulta } from "@/lib/financeiro/lista-receber-server";
@@ -68,9 +68,9 @@ export async function consultaNaOrdemPagar(
   }
   const leves = await prisma.contaPagar.findMany({
     where: f.where, orderBy: ordemNoBancoPagar({ chave: "vencimento", dir: "asc" }) as Prisma.ContaPagarOrderByWithRelationInput[],
-    select: { id: true, status: true, saldoRestante: true, dataVencimento: true, dataPagamento: true, previsaoPagamento: true, formaPagamento: true, agendadoEm: true, valorTotal: true, valorPago: true, rateios: pelaParte && SELECT_RATEIO_PARTE },
+    select: { id: true, status: true, saldoRestante: true, dataVencimento: true, dataPagamento: true, previsaoPagamento: true, formaPagamento: true, agendadoEm: true, valorTotal: true, valorPago: true, rateios: { ...SELECT_RATEIO_PARTE, ...(!pelaParte && { take: 0 }) } },
   });
-  const linhas = leves.map((c) => ({ ...c, ...(pelaParte && parteDaContaPagar(c, c.rateios as RateioDoBanco[] | undefined, f.parte!)) }));
+  const linhas = leves.map((c) => ({ ...c, ...(pelaParte && parteDaContaPagar(c, c.rateios, f.parte!)) }));
   const ids = ordenarNaRegraPagar(linhas, f.ordem, agora).slice(janela.skip, janela.skip + janela.take).map((c) => c.id);
   return { where: { AND: [f.where, { id: { in: ids } }] }, ids };
 }
