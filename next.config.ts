@@ -103,6 +103,10 @@ const withPWA = withPWAInit({
 // - webpackMemoryOptimizations: um pouco menos de memória na compilação (medido: também um pouco mais rápido);
 // - na Vercel, sem o cache do webpack (16/12): com ele a compilação chegava a 5,5 GB de RSS e o deploy morria.
 const naVercel = !!process.env.VERCEL;
+// No CI, o job "Build de produção" também pula a checagem de tipos (FRIVO_BUILD_SEM_TIPOS=1): o job Typecheck do MESMO
+// CI roda `tsc --noEmit` no projeto inteiro (inclusive testes e scripts, mais do que o next build olha) e o portão
+// "Typecheck e testes" exige os dois. Eram 3,7 min repetidos por PR. O lint continua no build do CI.
+const semTiposNoBuild = naVercel || process.env.FRIVO_BUILD_SEM_TIPOS === "1";
 
 /**
  * Cache do webpack desligado só no build de produção da Vercel (16/12, docs/build-memoria.md). O cache em disco é
@@ -185,7 +189,7 @@ const nextConfig: NextConfig = {
   // Sem o "N" flutuante do Next no `next dev`: ele ficava por cima de painéis e folhas no celular (e nos prints).
   // Só existe em desenvolvimento; o build de produção nunca o teve
   devIndicators: false,
-  typescript: { ignoreBuildErrors: naVercel },
+  typescript: { ignoreBuildErrors: semTiposNoBuild },
   eslint: { ignoreDuringBuilds: naVercel },
   experimental: { webpackBuildWorker: true, webpackMemoryOptimizations: true },
   // Na Vercel (produção) sem o cache do webpack: era o que levava a compilação a 5,5 GB e estourava a máquina de 8 GB
