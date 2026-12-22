@@ -629,10 +629,10 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
   return (
     <ErrosDoFormulario valor={erros}>
     <form ref={erros.ref} onSubmit={salvar} className="min-h-full -m-6 bg-surface-page p-4 sm:p-6" noValidate>
-      <div className="max-w-7xl mx-auto space-y-5">
+      <div className="space-y-5">
         {/* Cabeçalho fixo */}
         <div className="sticky top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-surface-page/90 backdrop-blur border-b border-surface-border">
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3 flex-wrap min-w-0">
               <h1 className="text-xl font-bold text-ink truncate">{titulo}</h1>
               {/* O status muda pela visualização do contrato (ação, como o inativar do cliente); aqui é informação */}

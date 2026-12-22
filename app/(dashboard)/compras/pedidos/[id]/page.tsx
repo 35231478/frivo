@@ -27,7 +27,7 @@ export default async function PedidoCompraDetalhe({ params }: { params: Promise<
   await marcarNfVista(pedido, u.id, u.empresaId);
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="space-y-6">
       <PageHeader title={`Pedido ${pedido.numero}`} description={`Solicitado por ${pedido.solicitante.nome}`} dica={AJUDA} backHref={pode(u.permissoes, "compras", "visualizar", u.role) ? "/compras/pedidos" : "/dashboard"} />
       <div className="card-padded">
         <PedidoPainel inicial={pedidoParaTela(pedido, u)} semNumero />

@@ -28,7 +28,7 @@ export default async function ImprimirFluxoPage({ searchParams }: { searchParams
   const num = (v: number, saida = false) => (v ? (saida ? "-" : "") + valorSemMoeda(v) : "");
 
   return (
-    <div className="bg-white p-6 text-[12px] text-ink max-w-5xl mx-auto" data-imprimir-fluxo>
+    <div /* largura-propria: impressão: a largura da folha (lib/layout/largura-conteudo.ts) */ className="bg-white p-6 text-[12px] text-ink max-w-5xl mx-auto" data-imprimir-fluxo>
       <header className="flex items-start justify-between gap-4 mb-4">
         <div>
           <h1 className="text-lg font-bold">Fluxo de caixa diário</h1>

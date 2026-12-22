@@ -51,6 +51,24 @@ const TELAS = {
     await page.locator("[data-lista-receber] tbody tr, table tbody tr").filter({ visible: true }).first().click();
     await page.waitForTimeout(2500);
   } },
+  // Largura do conteúdo (22/12): as telas principais do operacional, além do financeiro
+  painel: { rota: "/dashboard" },
+  "os-nova": { rota: "/ordens/nova" },
+  "cliente-novo": { rota: "/clientes/novo" },
+  "equipamento-novo": { rota: "/equipamentos/novo" },
+  "colaborador-novo": { rota: "/colaboradores/novo" },
+  "contrato-novo": { rota: "/contratos/novo" },
+  "pmoc-novo": { rota: "/pmoc/novo" },
+  "veiculo-novo": { rota: "/veiculos/novo" },
+  "pedido-novo": { rota: "/compras/pedidos/novo" },
+  configuracoes: { rota: "/configuracoes" },
+  "config-numeracao": { rota: "/configuracoes/numeracao" },
+  perfil: { rota: "/perfil" },
+  anotacoes: { rota: "/anotacoes" },
+  retornos: { rota: "/retornos" },
+  cumprimento: { rota: "/ordens/cumprimento" },
+  "custo-encargos": { rota: "/financeiro/custo-pessoal/encargos" },
+  "importar-receber": { rota: "/financeiro/contas-receber/importar" },
   "receber-acoes": { rota: "/financeiro/contas-receber", antes: clicar('tbody [data-acao="menu"]') },
   "pagar-acoes": { rota: "/financeiro/contas-pagar", antes: clicar('tbody [data-acao="menu"]') },
   "extrato-acoes": { rota: "/financeiro/extrato", antes: clicar('tbody [data-acao="menu"]') },
@@ -73,7 +91,7 @@ try {
     const t = TELAS[nome];
     if (!t) { console.error(`tela desconhecida: ${nome}`); continue; }
     for (const w of larguras) {
-      const ctx = await browser.newContext({ storageState: sessao, viewport: { width: w, height: w > 500 ? 900 : 844 }, deviceScaleFactor: escala });
+      const ctx = await browser.newContext({ storageState: sessao, viewport: { width: w, height: w > 1900 ? 1150 : w > 500 ? 900 : 844 }, deviceScaleFactor: Number(process.env.ESCALA) || escala });
       const page = await ctx.newPage();
       try {
         await page.goto(`${URL_BASE}${t.rota}`, { waitUntil: "load", timeout: 240_000 });
@@ -85,7 +103,18 @@ try {
         await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" }).catch(() => {});
         const arquivo = join(PASTA, `${prefixo}-${nome}-${w}.png`);
         await page.screenshot({ path: arquivo, fullPage: false });
-        console.log(arquivo);
+        // A largura que o conteúdo ocupa (a raiz da tela, dentro do <main>), para a tabela do PR
+        const larg = await page.evaluate(() => {
+          // A caixa mais larga do conteúdo (cartão, seção ou formulário) dentro do <main>, sem o cabeçalho
+          const main = document.querySelector("main") ?? document.body;
+          let max = 0;
+          for (const el of main.querySelectorAll("form, section, [class*='card'], [data-tabela], table, h1")) {
+            const r = el.getBoundingClientRect();
+            if (r.width && r.height && el.closest("header, nav, aside, [role='dialog']") === null) max = Math.max(max, r.width);
+          }
+          return Math.round(max);
+        }).catch(() => 0);
+        console.log(`${arquivo} conteudo=${larg}`);
       } catch (e) {
         console.error(`${nome} ${w}: ${e.message.split("\n")[0]}`);
       } finally {

@@ -18,7 +18,7 @@ export default async function NovoVeiculoPage() {
   const empresaId = session.user.empresaId;
   const [diasAviso, geraConta] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), temModulo(empresaId, "financeiro")]);
   return (
-    <div className="max-w-5xl mx-auto">
+    <div >
       <ProtegerSaida><VeiculoForm diasAviso={diasAviso} geraConta={geraConta} /></ProtegerSaida>
     </div>
   );

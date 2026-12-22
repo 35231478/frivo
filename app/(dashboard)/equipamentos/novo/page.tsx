@@ -17,7 +17,7 @@ export default async function NovoEquipamentoPage({
   // Sem permissão de criar: volta para a listagem (o botão "Novo" já fica oculto).
   if (!pode(session.user.permissoes, "equipamentos", "criar", session.user.role)) redirect("/equipamentos");
   return (
-    <div className="max-w-4xl mx-auto">
+    <div >
       <ProtegerSaida><EquipamentoForm unidadeIdFixo={unidadeId} clienteIdInicial={clienteId} voltar={de} /></ProtegerSaida>
     </div>
   );
