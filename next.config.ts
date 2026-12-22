@@ -95,8 +95,13 @@ const withPWA = withPWAInit({
   // Recarregar quando a conexão volta: só no sistema do escritório (components/pwa/recarregar-ao-voltar);
   // no app do técnico a volta do sinal só sincroniza (não interrompe uma foto ou observação)
   reloadOnOnline: false,
-  cacheOnFrontEndNav: true,
-  aggressiveFrontEndNavCaching: true,
+  // Desligados (docs/performance-abertura-telas.md): a cada troca de endereço, um worker baixava de novo o HTML inteiro
+  // da página (o servidor montava a tela duas vezes; toda OS aberta pela primeira vez) e todos os scripts dela, para
+  // guardar nos caches "pages", "static-js-assets" e "static-style-assets". Nenhuma regra do service worker lê esses
+  // caches (as nossas usam os frivo-*): era só trabalho a mais no servidor e dados a mais no celular. O modo offline
+  // continua pelas regras de cacheDoServiceWorker (o app do técnico em frivo-tecnico, as páginas em frivo-paginas).
+  cacheOnFrontEndNav: false,
+  aggressiveFrontEndNavCaching: false,
   fallbacks: {
     document: "/offline",
   },

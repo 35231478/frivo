@@ -298,9 +298,9 @@ function Origem({ n }: { n: NotaLinha }) {
   }
   return (
     <span className="inline-flex flex-col gap-0.5" data-origem>
-      {os && <Link href={hrefOs(n.ordemServicoId!)} className="text-acento hover:underline whitespace-nowrap">OS {n.osNumero}</Link>}
+      {os && <Link prefetch={false} href={hrefOs(n.ordemServicoId!)} className="text-acento hover:underline whitespace-nowrap">OS {n.osNumero}</Link>}
       {n.medicaoId && n.medicaoNumero && (
-        <Link href={hrefMedicao(n.medicaoId)} className={cn("hover:underline whitespace-nowrap", os ? "text-xs text-ink-muted" : "text-acento")}>{medicao}</Link>
+        <Link prefetch={false} href={hrefMedicao(n.medicaoId)} className={cn("hover:underline whitespace-nowrap", os ? "text-xs text-ink-muted" : "text-acento")}>{medicao}</Link>
       )}
       {!os && !n.medicaoId && <span className="text-ink-subtle">—</span>}
     </span>
@@ -384,7 +384,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
                     <CampoNota rotulo="Ambiente">{LABEL_AMBIENTE[n.ambiente as keyof typeof LABEL_AMBIENTE] ?? n.ambiente}</CampoNota>
                     <CampoNota rotulo="Enviada em" className="sm:col-span-2">{formatarDataHora(n.criadoEm)}{n.emitidaPor ? ` por ${n.emitidaPor}` : ""}</CampoNota>
                     <CampoNota rotulo="Conta a receber">
-                      {n.contaReceber && <Link href={`/financeiro/contas-receber?q=${encodeURIComponent(n.contaReceber.numero)}&periodo=todos`} className="text-acento hover:underline">{n.contaReceber.numero}</Link>}
+                      {n.contaReceber && <Link prefetch={false} href={`/financeiro/contas-receber?q=${encodeURIComponent(n.contaReceber.numero)}&periodo=todos`} className="text-acento hover:underline">{n.contaReceber.numero}</Link>}
                     </CampoNota>
                   </div>
                 </BlocoNota>
@@ -439,7 +439,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
                 <BlocoNota titulo="Impostos retidos" data-bloco-nota="retidos">
                   <p className="text-ink-muted">
                     {TEXTO_RETENCOES_NA_FATURA}{" "}
-                    {a?.origem && <Link href={a.origem} className="text-acento hover:underline">Abrir a origem</Link>}
+                    {a?.origem && <Link prefetch={false} href={a.origem} className="text-acento hover:underline">Abrir a origem</Link>}
                   </p>
                 </BlocoNota>
 
@@ -463,10 +463,10 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
             {a && (
               <div className="sticky bottom-0 -mx-5 -mb-5 px-5 py-3 border-t border-surface-border bg-white flex flex-wrap justify-end gap-2" data-gaveta-acoes>
                 {a.reconsultar && <button type="button" onClick={() => onReconsultar(n.id)} disabled={consultando} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reconsultar"><RefreshCw className={cn("w-4 h-4", consultando && "animate-spin")} /> Reconsultar status</button>}
-                {a.reemitir && <Link href={a.reemitir} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reemitir"><RotateCcw className="w-4 h-4" /> Corrigir e reemitir</Link>}
+                {a.reemitir && <Link prefetch={false} href={a.reemitir} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reemitir"><RotateCcw className="w-4 h-4" /> Corrigir e reemitir</Link>}
                 {a.pdf && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} target="_blank" rel="noreferrer" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="pdf"><Download className="w-4 h-4" /> PDF</a>}
                 {a.xml && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="xml"><Download className="w-4 h-4" /> XML</a>}
-                {a.origem && <Link href={a.origem} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="origem"><ExternalLink className="w-4 h-4" /> Abrir origem</Link>}
+                {a.origem && <Link prefetch={false} href={a.origem} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="origem"><ExternalLink className="w-4 h-4" /> Abrir origem</Link>}
                 {a.excluir && <button type="button" onClick={() => onExcluir(n.id)} disabled={consultando} className="btn-danger inline-flex items-center gap-1.5 text-sm" data-gaveta="excluir"><Trash2 className="w-4 h-4" /> Excluir</button>}
               </div>
             )}

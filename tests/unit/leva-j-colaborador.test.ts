@@ -232,7 +232,11 @@ describe("especialidades junto ao nome do técnico", () => {
     expect(dados).toContain("return c?.mostrarEspecialidadesTecnico ?? true;");
     expect(dados.match(/montarRelatorioOs\(os, rel, \{ especialidades: await mostrarEspecialidades\(/g)).toHaveLength(2);
     // a OS desligada nem recebe as especialidades
-    expect(ler("app/(dashboard)/ordens/[id]/page.tsx")).toMatch(/if \(!\(await mostrarEspecialidades\(empresaId\)\)\) \{[\s\S]{0,200}especialidades = \[\]/);
+    // (a chave sai junto com a OS: docs/performance-abertura-telas.md)
+    const paginaOs = ler("app/(dashboard)/ordens/[id]/page.tsx");
+    expect(paginaOs).toMatch(/const \[os, comEspecialidades\] = await Promise\.all\(\[prisma\.ordemServico\.findFirst\(/);
+    expect(paginaOs).toContain("}), mostrarEspecialidades(empresaId)]);");
+    expect(paginaOs).toMatch(/if \(!comEspecialidades\) \{[\s\S]{0,200}especialidades = \[\]/);
     // Portal, rodada 3: o mesmo dado e a mesma configuração, com o nome numa linha e as especialidades na de apoio
     expect(ler("app/(portal)/portal/(protegido)/chamados/[id]/page.tsx")).toMatch(/tecnicosDaOs\(os\.atividades, comEspecialidades\)/);
     expect(ler("prisma/schema.prisma")).toMatch(/mostrarEspecialidadesTecnico\s+Boolean\s+@default\(true\)\s+@map\("mostrar_especialidades_tecnico"\)/);

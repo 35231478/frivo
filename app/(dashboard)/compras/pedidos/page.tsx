@@ -87,7 +87,7 @@ export default async function PedidosCompraPage({ searchParams }: { searchParams
                     {linhas.map((p) => (
                       <li key={p.id} className="px-4 py-3 space-y-1" data-cartao={p.id}>
                         <div className="flex items-start justify-between gap-2">
-                          <Link href={`/compras/pedidos/${p.id}`} className={cn(PLANILHA.codigo, "font-semibold text-primary-600 hover:underline")}>{p.numero}</Link>
+                          <Link prefetch={false} href={`/compras/pedidos/${p.id}`} className={cn(PLANILHA.codigo, "font-semibold text-primary-600 hover:underline")}>{p.numero}</Link>
                           <StatusPedidoBadge status={p.status} desde={p.statusEm.toISOString()} />
                         </div>
                         <p className="text-sm text-ink line-clamp-2">{p.itensTxt}</p>
@@ -114,7 +114,7 @@ export default async function PedidosCompraPage({ searchParams }: { searchParams
                   atributos: { "data-linha": p.id }, href: `/compras/pedidos/${p.id}`,
                   titulos: { itens: p.itensTxt, fornecedor: p.fornecedor?.nome ?? "" },
                   celulas: {
-                    numero: <Link href={`/compras/pedidos/${p.id}`} className={cn(PLANILHA.codigo, "font-semibold text-primary-600 hover:underline")}>{p.numero}</Link>,
+                    numero: <Link prefetch={false} href={`/compras/pedidos/${p.id}`} className={cn(PLANILHA.codigo, "font-semibold text-primary-600 hover:underline")}>{p.numero}</Link>,
                     itens: <span className="text-ink-muted">{p.itensTxt}</span>,
                     origem: <OrigemPedido pedido={p} />,
                     fornecedor: <span className="text-ink-muted">{p.fornecedor?.nome ?? "—"}</span>,
