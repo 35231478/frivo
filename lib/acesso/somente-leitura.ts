@@ -30,13 +30,20 @@ export const LIBERADOS_SOMENTE_LEITURA = ["/api/perfil", "/api/alertas/lidos", "
 /** Telas de configuração: não abrem em somente leitura (a página manda para /sem-permissao). */
 export const CONFIGURACAO_FORA_DA_LEITURA = ["/configuracoes", "/perfis-acesso", "/financeiro/fiscal"] as const;
 
+/**
+ * Telas que só servem para gravar: Nova, Novo, Importar e Editar. O botão que leva a elas já some em somente leitura,
+ * mas pelo endereço direto (ou por um link de outra tela) o formulário abria inteiro e só o Salvar dava 403. Agora não
+ * abrem: vão para /sem-permissao, como as de configuração.
+ */
+export const FORMULARIO_DE_GRAVACAO = /\/(nova|novo|importar|editar)(\/|$)/;
+
 const sob = (pathname: string, r: string) => pathname === r || pathname.startsWith(`${r}/`);
 
 export function emSomenteLeitura(user: unknown): boolean {
   return !!user && typeof user === "object" && (user as { somenteLeitura?: unknown }).somenteLeitura === true;
 }
 
-export type DecisaoSomenteLeitura = { tipo: "grava"; api: boolean } | { tipo: "configuracao" } | null;
+export type DecisaoSomenteLeitura = { tipo: "grava"; api: boolean } | { tipo: "configuracao" } | { tipo: "formulario" } | null;
 
 /**
  * O que fazer com o pedido de quem está em somente leitura (null = segue normalmente):
@@ -52,5 +59,6 @@ export function decisaoSomenteLeitura(pathname: string, metodo: string, user: un
     return { tipo: "grava", api };
   }
   if (!api && CONFIGURACAO_FORA_DA_LEITURA.some((r) => sob(pathname, r))) return { tipo: "configuracao" };
+  if (!api && FORMULARIO_DE_GRAVACAO.test(pathname)) return { tipo: "formulario" };
   return null;
 }

@@ -18,7 +18,7 @@ function lerSessao(): Sessao | null {
 
 /**
  * A barra "Salvar relatório" do relatório personalizado (lacunas do Conta Azul, 22/12). Aparece só quando o relatório
- * foi aberto pelo "Novo relatório personalizado" ou pelo "Alterar os filtros" da aba Personalizados (`?personalizar=`),
+ * foi aberto pelo "Novo relatório personalizado" ou pelo "Editar os filtros" da aba Personalizados (`?personalizar=`),
  * e fica enquanto a pessoa está na tela desse relatório: ela ajusta os filtros da própria tela e salva o endereço.
  * Não muda nada na tela do relatório.
  */

@@ -1,0 +1,49 @@
+/**
+ * A Situação dos contratos no servidor (regras em situacao-contratos.ts): as contas a receber da empresa com
+ * vencimento no período (as mesmas parcelas da Relação), o contrato de cada uma e os contratos citados. Sem período
+ * na URL, o ano de hoje. Permissão do Contas a receber.
+ */
+import { prisma } from "@/lib/prisma";
+import { hojeBR, lerPeriodo, periodoTela } from "@/lib/periodo";
+import { parcelasPorData } from "@/lib/financeiro/relacao-contas-server";
+import { montarSituacaoContratos, situacaoContratoDaUrl, type CobrancaContrato } from "@/lib/financeiro/situacao-contratos";
+
+/** Sem nada na URL, o ano de hoje (como a Margem) */
+export function periodoDoAno(sp: Record<string, string | undefined>, agora: Date) {
+  const semPeriodo = !sp.mes && !sp.de && !sp.ate && !sp.periodo;
+  return lerPeriodo(semPeriodo ? { ...sp, periodo: "ano" } : sp, agora, { permitirTodos: true });
+}
+
+const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nomeFantasia ?? c.nome;
+
+export async function situacaoContratosDaEmpresa(empresaId: string, sp: Record<string, string | undefined>, agora = new Date()) {
+  const periodo = periodoDoAno(sp, agora);
+  const parcelas = await parcelasPorData(empresaId, { dias: periodo.dias, filtro: "vencimento", lados: ["receber"] });
+  // O contrato de cada conta: o dela, o da fatura dela; a parcela, o do lançamento (que guarda a origem)
+  const origens = parcelas.length ? await prisma.contaReceber.findMany({
+    where: { empresaId, id: { in: parcelas.map((p) => p.id) } },
+    select: {
+      id: true, status: true, contratoId: true, medicao: { select: { contratoId: true } },
+      lancamento: { select: { contratoId: true, medicao: { select: { contratoId: true } } } },
+    },
+  }) : [];
+  const daConta = new Map(origens.map((c) => [c.id, {
+    contratoId: c.contratoId ?? c.medicao?.contratoId ?? c.lancamento?.contratoId ?? c.lancamento?.medicao?.contratoId ?? null,
+    prevista: c.status === "PREVISTO",
+  }]));
+  const cobrancas: CobrancaContrato[] = parcelas.flatMap((parcela) => {
+    const o = daConta.get(parcela.id);
+    return o?.contratoId ? [{ parcela, contratoId: o.contratoId, prevista: o.prevista }] : [];
+  });
+  const ids = [...new Set(cobrancas.map((c) => c.contratoId))];
+  const contratos = ids.length ? await prisma.contrato.findMany({
+    where: { empresaId, id: { in: ids } },
+    select: { id: true, numero: true, status: true, valorMensal: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+  }) : [];
+  const situacao = situacaoContratoDaUrl(sp.situacao);
+  const s = montarSituacaoContratos({
+    cobrancas, hoje: hojeBR(agora), situacao,
+    contratos: contratos.map((c) => ({ id: c.id, numero: c.numero, status: c.status, cliente: nomeCliente(c.cliente), valorMensal: c.valorMensal == null ? null : Number(c.valorMensal) })),
+  });
+  return { ...s, periodo: periodoTela(periodo) };
+}

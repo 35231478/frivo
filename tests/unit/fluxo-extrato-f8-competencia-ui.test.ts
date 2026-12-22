@@ -92,9 +92,9 @@ describe("F8: a tela da competência", () => {
   it("título, os três totais, as colunas do Conta Azul e a linha", async () => {
     await montar();
     expect(txt($("h1"))).toBe("Competência");
-    expect($$("[data-card-valor]").map(txt)).toEqual(["R$ 900,00", "-R$ 250,00", "R$ 650,00"]);
-    // Varredura 16/12: o card já mostra "R$" no valor; o rótulo não repete "(R$)"
-    expect($$("[data-card-caixa] p.truncate").map(txt)).toEqual(["Receitas", "Despesas", "Total do período"]);
+    // Auditoria CA (22/12): a faixa de resumo comum, como no Conta Azul e no Contas a receber: "(R$)" no rótulo
+    expect($$("[data-card-valor]").map(txt)).toEqual(["900,00", "-250,00", "650,00"]);
+    expect($$("[data-card-caixa] button > span:first-child").map(txt)).toEqual(["Receitas (R$)", "Despesas (R$)", "Total do período (R$)"]);
     expect(txt($("[data-tabela-competencia] thead"))).toMatch(/Competência.*Origem do lançamento.*Resumo do lançamento.*Cond\. pagto.*Valor \(R\$\)/);
     const r = $('[data-linha-competencia="cr-r1"]')!;
     expect(txt(r.querySelector("[data-origem]"))).toBe("Venda");

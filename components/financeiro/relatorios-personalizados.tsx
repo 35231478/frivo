@@ -140,7 +140,7 @@ export function ListaPersonalizados({ linhas, grupos, somenteLeitura }: { linhas
                   {(fechar) => (
                     <>
                       <ItemMenu icone={Pencil} onClick={() => { fechar(); setRenomear(l); }} id="renomear">Renomear</ItemMenu>
-                      <ItemMenu icone={SlidersHorizontal} onClick={() => { fechar(); alterarFiltros(l); }} id="filtros">Alterar os filtros</ItemMenu>
+                      <ItemMenu icone={SlidersHorizontal} onClick={() => { fechar(); alterarFiltros(l); }} id="filtros">Editar os filtros</ItemMenu>
                       <ItemMenu icone={Trash2} onClick={() => { fechar(); void excluir(l); }} perigo id="excluir">Excluir</ItemMenu>
                     </>
                   )}

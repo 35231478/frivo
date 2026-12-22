@@ -41,7 +41,7 @@ export const MODELOS_FORMULARIO: readonly ModeloFormulario[] = [
     campos: montar([
       ["TEXTO_LONGO", "Defeito relatado pelo cliente", OBR],
       ["FOTO", "Foto do defeito"],
-      ["MULTIPLA_ESCOLHA", "Causa encontrada", { obrigatorio: true, opcoes: ["Elétrica", "Vazamento de gás", "Placa eletrônica", "Componente mecânico", "Dreno obstruído", "Instalação", "Outra"] }],
+      ["SELECAO_UNICA", "Causa encontrada", { obrigatorio: true, opcoes: ["Elétrica", "Vazamento de gás", "Placa eletrônica", "Componente mecânico", "Dreno obstruído", "Instalação", "Outra"] }],
       ["TEXTO_LONGO", "Diagnóstico e serviço realizado", OBR],
       ["TEXTO_LONGO", "Peças substituídas"],
       ["NUMERO", "Pressão de sucção após o reparo", num("psi")],
@@ -66,7 +66,7 @@ export const MODELOS_FORMULARIO: readonly ModeloFormulario[] = [
   {
     id: "instalacao", nome: "Instalação", descricao: "Instalação de split com vácuo e testes",
     campos: montar([
-      ["MULTIPLA_ESCOLHA", "Capacidade do equipamento", { opcoes: ["9.000 BTU/h", "12.000 BTU/h", "18.000 BTU/h", "24.000 BTU/h", "30.000 BTU/h", "36.000 BTU/h ou mais"] }],
+      ["SELECAO_UNICA", "Capacidade do equipamento", { opcoes: ["9.000 BTU/h", "12.000 BTU/h", "18.000 BTU/h", "24.000 BTU/h", "30.000 BTU/h", "36.000 BTU/h ou mais"] }],
       ["NUMERO", "Distância entre as unidades", num("m")],
       ["NUMERO", "Vácuo atingido", num("µmHg", null, 500)],
       ["SIM_NAO_ATENCAO", "Teste de estanqueidade sem vazamento", OBR],

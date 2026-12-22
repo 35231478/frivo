@@ -121,7 +121,7 @@ describe("o relatório geral (regras)", () => {
   });
   it("a mensagem e a situação da OS em texto", () => {
     expect(mensagemRelatorio({ obra: "OBR-9 Galpão (fictício)", periodo: "Desde o início da obra", url: "https://x/obra/relatorio/t", empresa: "Ventura (fictícia)" }))
-      .toBe("Prezados,\n\nSegue o relatório da obra OBR-9 Galpão (fictício) (desde o início da obra), com o avanço, as etapas e as ordens de serviço:\nhttps://x/obra/relatorio/t\n\nAtenciosamente,\nVentura (fictícia)");
+      .toBe("Olá.\n\nSegue o relatório da obra OBR-9 Galpão (fictício) (desde o início da obra), com o avanço, as etapas e as ordens de serviço:\nhttps://x/obra/relatorio/t\n\nAtenciosamente,\nVentura (fictícia)");
     expect(textoStatusOs("EM_ANDAMENTO")).toBe("Em andamento");
     expect(textoStatusOs("CONCLUIDA")).toBe("Concluída");
   });

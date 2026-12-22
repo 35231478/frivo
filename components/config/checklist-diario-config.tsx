@@ -77,7 +77,6 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
             Checklist obrigatório no app
             <Dica rotulo="Checklist obrigatório no app" texto="Nos dias escolhidos, o app do colaborador abre no checklist do veículo padrão e libera depois dele (ou de “Hoje não vou usar o veículo”). Item com problema não trava: o checklist fica “Com alertas” e o sino avisa o gestor. Sem sinal, fica no aparelho e sobe quando o sinal voltar." />
           </h2>
-          <p className="text-sm text-ink-muted">Antes de começar o dia, o colaborador confere o veículo padrão dele.</p>
           <p className="text-sm text-ink-muted" data-link-preenchidos>Os checklists enviados e o histórico de cada dia ficam em <Link href="/veiculos/checklist?aba=preenchidos" className="font-medium text-primary-700 hover:underline">Checklist de veículo</Link>.</p>
         </div>
       </div>

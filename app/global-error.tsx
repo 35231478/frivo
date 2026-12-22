@@ -15,10 +15,10 @@ export default function ErroGeral({ error }: { error: Error & { digest?: string 
   useRegistrarErro(error);
   return (
     <html lang="pt-BR" className={`${inter.variable} ${archivo.variable}`}>
-      <head><title>Algo deu errado | Frivo</title></head>
+      <head><title>Frivo indisponível</title></head>
       <body className="font-sans antialiased bg-surface-page text-ink">
         <TelaErro
-          cheia icone={TriangleAlert} titulo="Algo deu errado" texto="Não foi possível abrir o Frivo agora."
+          cheia icone={TriangleAlert} titulo="Frivo indisponível" texto="Não foi possível abrir o Frivo agora."
           dica={<DicaCodigoErro digest={error.digest} />} data-pagina-erro="erro-geral"
         >
           <LinkErro href="/" simples secundario data-acao-erro="inicio">Ir para o início</LinkErro>

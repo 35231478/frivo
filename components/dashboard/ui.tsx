@@ -45,7 +45,7 @@ export function CartaoNumero({ id, valor, rotulo, href, extra, tom = "neutro" }:
   );
 }
 
-/** Painel da linha de três (Saldo em contas, Fluxo de caixa diário, Faturamento) e da linha de baixo */
+/** Painel da linha de três (Contas financeiras, Fluxo de caixa diário, Gráfico de vendas) e da linha de baixo */
 export function Painel({ id, titulo, children, className, link }: {
   id: string; titulo: string; children: React.ReactNode; className?: string;
   /** Um link à direita do título ("Ver no calendário") */

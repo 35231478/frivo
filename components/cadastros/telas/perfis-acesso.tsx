@@ -10,6 +10,13 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { TIPOS_PERFIL_LABEL } from "@/lib/permissoes";
 import { plural } from "@/lib/texto/plural";
 
+/**
+ * O tipo da cópia: a do Contador continua Contador (somente leitura e no limite de contadores); antes virava
+ * Personalizado com as permissões do Contador, sem a trava de leitura e fora da conta das vagas (caçada C-3).
+ * As outras viram Personalizado, como sempre.
+ */
+export const tipoDaCopia = (tipo: string | null | undefined) => (tipo === "CONTADOR" ? "CONTADOR" : "PERSONALIZADO");
+
 /** Perfis de acesso no padrão: inativar/reativar (nunca apaga), impacto antes de inativar, duplicar. */
 export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
   const { pode } = usePermissoes();
@@ -55,7 +62,7 @@ export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
             if (gravando.current) return;
             gravando.current = true; setDuplicando(p.id); setErro("");
             try {
-              const r = await salvarCadastro("perfis-acesso", null, { nome: `${p.nome} (cópia)`, tipo: "PERSONALIZADO", cor: p.cor, descricao: p.descricao ?? "", permissoes: p.permissoes ?? {} });
+              const r = await salvarCadastro("perfis-acesso", null, { nome: `${p.nome} (cópia)`, tipo: tipoDaCopia(p.tipo), cor: p.cor, descricao: p.descricao ?? "", permissoes: p.permissoes ?? {} });
               if (r.ok) { toast(`Perfil duplicado: "${p.nome} (cópia)".`); recarregar(); } else setErro(r.erro);
             } finally { gravando.current = false; setDuplicando(null); }
           }}

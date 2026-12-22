@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 
 export interface AbaVisualizacao { id: string; label: string; icone?: ReactNode; badge?: number; conteudo: ReactNode }
 
@@ -12,10 +13,11 @@ export interface AbaVisualizacao { id: string; label: string; icone?: ReactNode;
  */
 export function AbasVisualizacao({ abas, inicial }: { abas: AbaVisualizacao[]; inicial?: string | null }) {
   const [aba, setAba] = useState(() => (abas.some((a) => a.id === inicial) ? inicial! : abas[0]?.id));
+  const faixa = useFaixaDeAbas<HTMLElement>(aba ?? "");
   return (
     <div className="bg-white rounded-card shadow-card border border-surface-border overflow-hidden">
       {/* No celular as abas rolam de lado (uma linha) */}
-      <nav className="flex gap-1 px-3 sm:px-4 pt-3 border-b border-surface-border overflow-x-auto" role="tablist" data-abas-visualizacao-contrato>
+      <nav ref={faixa} className="flex gap-1 px-3 sm:px-4 pt-3 border-b border-surface-border overflow-x-auto" role="tablist" data-abas-visualizacao-contrato>
         {abas.map((t) => {
           const ativa = aba === t.id;
           return (

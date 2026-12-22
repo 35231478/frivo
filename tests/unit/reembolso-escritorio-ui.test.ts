@@ -549,6 +549,18 @@ describe("Configurações: Quando reembolsar e a política", () => {
   }
   const marcar = async (q: string) => { const r = $<HTMLInputElement>(`[data-quando="${q}"] input`)!; await act(async () => { r.click(); }); await esperar(); };
 
+  it("C-5: dia 25 fixo trocado para 'dia útil' (máximo 20): Salvar marca o campo Dia com o motivo; nada vai ao servidor", async () => {
+    await abrirConfig(true, { ...REEMBOLSO_PADRAO, salario: { tipo: "DIA_FIXO", dia: 25 } });
+    await escolher('[aria-label="Tipo do dia do salário"]', "DIA_UTIL");
+    await clicar("[data-salvar-reembolso]");
+    const erro = $('[data-erro-campo="salario.dia"]');
+    expect(erro).not.toBeNull();
+    expect($('[aria-label="Dia do salário"]')!.getAttribute("aria-invalid")).toBe("true");
+    expect(texto(erro)).not.toBe("");
+    expect(avisos.toast).toHaveBeenLastCalledWith("Confira os campos marcados.", "erro");
+    expect(posts("/api/despesas-campo/politica")).toHaveLength(0);
+  });
+
   it("as quatro opções; o padrão é com o salário; a prévia diz o dia de quem for aprovado hoje e muda com a opção", async () => {
     await abrirConfig();
     expect($$("[data-quando]").map((l) => l.getAttribute("data-quando"))).toEqual(["SALARIO", "DIA_SEMANA", "A_CADA_N_DIAS", "NA_APROVACAO"]);

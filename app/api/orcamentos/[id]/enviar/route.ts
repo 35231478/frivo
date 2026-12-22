@@ -11,6 +11,7 @@ import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { bloqueioEnvio } from "@/lib/orcamentos/ciclo";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 
+import { saudacao } from "@/lib/mensagens/saudacao";
 const corpoSchema = z.object({ canal: z.enum(["EMAIL", "WHATSAPP", "LINK"]).optional() }).nullable();
 
 /**
@@ -62,9 +63,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const emailDest = contato?.email || orcamento.cliente.email || "";
   const mailtoUrl = emailDest ? buildMailtoLink(emailDest, empresaNome, `Nº ${numero}`, publicUrl) : null;
   const telefone = contato?.whatsapp || contato?.telefone || orcamento.cliente.celular || orcamento.cliente.telefone || "";
-  const saudacao = contato?.nome ? `Prezado(a) ${contato.nome.split(" ")[0]},` : "Prezados,";
+  const ola = saudacao(contato?.nome);
   const msgWhats =
-    `${saudacao}\n\nSegue o orçamento Nº ${numero} de ${empresaNome}:\n${publicUrl}\n\n` +
+    `${ola}\n\nSegue o orçamento Nº ${numero} de ${empresaNome}:\n${publicUrl}\n\n` +
     `A aprovação ou a recusa pode ser feita digitalmente pelo link acima.`;
   const whatsappUrl = telefone ? whatsappLink(telefone, msgWhats) : null;
   const evento = (tipo: string, detalhe: string | null) =>

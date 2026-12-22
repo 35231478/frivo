@@ -34,11 +34,11 @@ CREATE INDEX IF NOT EXISTS "relatorios_personalizados_empresa_id_idx" ON "relato
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'relatorios_personalizados_empresa_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'relatorios_personalizados_empresa_id_fkey' AND conrelid = '"relatorios_personalizados"'::regclass) THEN
     ALTER TABLE "relatorios_personalizados" ADD CONSTRAINT "relatorios_personalizados_empresa_id_fkey"
       FOREIGN KEY ("empresa_id") REFERENCES "empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'relatorios_personalizados_criado_por_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'relatorios_personalizados_criado_por_id_fkey' AND conrelid = '"relatorios_personalizados"'::regclass) THEN
     ALTER TABLE "relatorios_personalizados" ADD CONSTRAINT "relatorios_personalizados_criado_por_id_fkey"
       FOREIGN KEY ("criado_por_id") REFERENCES "usuarios"("id") ON DELETE SET NULL ON UPDATE CASCADE;
   END IF;

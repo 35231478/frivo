@@ -5,7 +5,7 @@
  *   • `previsaoConclusao` = a DATA PREVISTA: quando o serviço está marcado (agenda). É ela que
  *     posiciona a OS no calendário quando ainda não há atividade agendada, que o arrasto muda e que
  *     diz o mês em "a faturar".
- *   • `prazoExecucao` = o PRAZO: o compromisso. É o "Prazo para finalizar" da tela, e é por ele que a
+ *   • `prazoExecucao` = o PRAZO: o compromisso. É o "Prazo para concluir" da tela, e é por ele que a
  *     OS fica "atrasada" (calendário, dashboard, sino, central da OS, desempenho).
  *
  * A ligação entre as duas é UMA regra, e fica só aqui: OS sem prazo próprio vale o dia previsto —

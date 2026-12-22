@@ -7,6 +7,7 @@ import { relatoriosVisiveis } from "@/lib/financeiro/relatorios";
 import { RelatoriosView } from "@/components/financeiro/relatorios-view";
 import { relatoriosPersonalizaveis } from "@/lib/financeiro/relatorios-personalizados";
 import { listarPersonalizados } from "@/lib/financeiro/relatorios-personalizados-server";
+import { agendaveisDe } from "@/lib/relatorios/agendador-server";
 
 export const metadata: Metadata = { title: "Relatórios" };
 
@@ -25,5 +26,15 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
   const personalizaveis = relatoriosPersonalizaveis(grupos);
   const personalizados = await listarPersonalizados({ id: u.id!, empresaId: u.empresaId, role: u.role, permissoes: u.permissoes }, personalizaveis);
   const { aba } = await searchParams;
-  return <RelatoriosView grupos={grupos} personalizaveis={personalizaveis} personalizados={personalizados} abaInicial={aba === "personalizados" || aba === "favoritos" ? aba : "padrao"} />;
+  // O agendador abre para quem vê algum relatório que ele sabe mandar por e-mail
+  const agendador = agendaveisDe(u, (m) => modulos[m] !== false).length > 0;
+  return (
+    <RelatoriosView
+      grupos={grupos}
+      agendador={agendador}
+      personalizaveis={personalizaveis}
+      personalizados={personalizados}
+      abaInicial={aba === "personalizados" || aba === "favoritos" ? aba : "padrao"}
+    />
+  );
 }

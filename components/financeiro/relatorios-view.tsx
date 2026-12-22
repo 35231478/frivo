@@ -2,18 +2,19 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Download, ExternalLink, Plus, Star } from "lucide-react";
+import { CalendarClock, ChevronDown, Download, ExternalLink, Plus, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tabs } from "@/components/ui/tabs";
 import { useFiltrosFavoritos } from "@/components/listagem/gaveta-filtros";
+import { TELA_FAVORITOS_RELATORIOS } from "@/components/financeiro/estrela-relatorio";
 import { relatoriosFavoritos, type GrupoRelatorios, type Relatorio } from "@/lib/financeiro/relatorios";
 import { MSG_PERSONALIZADO, type LinhaPersonalizado } from "@/lib/financeiro/relatorios-personalizados";
 import { ListaPersonalizados, NovoPersonalizadoModal } from "@/components/financeiro/relatorios-personalizados";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { Button } from "@/components/ui/button";
 
-/** A chave dos favoritos desta página (a mesma rota das preferências: "filtros:relatorios", uma lista de ids) */
-const TELA_FAVORITOS = "relatorios";
+/** A chave dos favoritos desta página (a mesma da estrela dentro de cada relatório) */
+const TELA_FAVORITOS = TELA_FAVORITOS_RELATORIOS;
 
 /** O nome do relatório como link: a tela no lugar, a impressão numa aba nova ou o PDF baixado */
 function LinkRelatorio({ r }: { r: Relatorio }) {
@@ -74,8 +75,8 @@ function Grupo({ g, favoritos, alternar }: { g: GrupoRelatorios; favoritos: stri
  * os grupos que abrem e fecham; a estrela guarda o relatório na aba Favoritos (para a pessoa, no navegador e no
  * servidor). Personalizados (lacunas do Conta Azul, 22/12): os relatórios salvos com nome e filtros, da empresa.
  */
-export function RelatoriosView({ grupos, personalizaveis = [], personalizados = [], abaInicial = "padrao" }: {
-  grupos: GrupoRelatorios[]; personalizaveis?: GrupoRelatorios[]; personalizados?: LinhaPersonalizado[]; abaInicial?: string;
+export function RelatoriosView({ grupos, agendador = false, personalizaveis = [], personalizados = [], abaInicial = "padrao" }: {
+  grupos: GrupoRelatorios[]; agendador?: boolean; personalizaveis?: GrupoRelatorios[]; personalizados?: LinhaPersonalizado[]; abaInicial?: string;
 }) {
   const { favoritos, alternar } = useFiltrosFavoritos(TELA_FAVORITOS);
   const { somenteLeitura } = usePermissoes();
@@ -87,7 +88,15 @@ export function RelatoriosView({ grupos, personalizaveis = [], personalizados = 
     <div className="max-w-5xl mx-auto space-y-4" data-pagina-relatorios>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title">Relatórios</h1>
-        {podeCriar && <Button onClick={() => setNovo(true)} data-novo-personalizado><Plus className="w-4 h-4" /> {MSG_PERSONALIZADO.novo}</Button>}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Como o do Conta Azul: o agendador manda os relatórios por e-mail numa frequência */}
+          {agendador && (
+            <Link href="/financeiro/agendador" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-abrir-agendador>
+              <CalendarClock className="w-4 h-4" aria-hidden /> Agendador de relatórios
+            </Link>
+          )}
+          {podeCriar && <Button onClick={() => setNovo(true)} data-novo-personalizado><Plus className="w-4 h-4" /> {MSG_PERSONALIZADO.novo}</Button>}
+        </div>
       </div>
       <div className="bg-white rounded-card border border-surface-border px-2 sm:px-4 pb-4">
         <Tabs tabs={[{ id: "favoritos", label: "Favoritos", badge: lista.length }, { id: "padrao", label: "Padrão" }, { id: "personalizados", label: MSG_PERSONALIZADO.aba, badge: personalizados.length }]} active={aba} onChange={setAba}>

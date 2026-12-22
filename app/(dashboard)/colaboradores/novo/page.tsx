@@ -18,7 +18,7 @@ export default async function NovoColaboradorPage() {
   const podeAcesso = pode(session.user.permissoes, "configuracoes", "gerenciar", session.user.role);
   return (
     <div className="max-w-4xl mx-auto">
-      <PageHeader title="Novo colaborador" description="Cadastre um colaborador da equipe" backHref="/colaboradores" />
+      <PageHeader title="Novo colaborador" backHref="/colaboradores" />
       <ProtegerSaida><ColaboradorForm podeFolha={podeFolha} podeAcesso={podeAcesso} /></ProtegerSaida>
     </div>
   );
