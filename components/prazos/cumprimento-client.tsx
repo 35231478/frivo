@@ -15,7 +15,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarData } from "@/lib/utils";
 import {
-  AJUDA_PRAZO, ESTADOS, LEGENDA_ESTADO, NOTA_CAUSA_CLIENTE, NOTA_SEM_REGISTRO, PRAZOS, ROTULO_ESTADO, ROTULO_PRAZO,
+  AJUDA_PRAZO, ESTADOS, LEGENDA_ESTADO, NOTA_CAUSA_CLIENTE, PRAZOS, ROTULO_ESTADO, ROTULO_PRAZO,
   ehPausa, linhaPausada, medidos, textoDaContagem, textoPercentual,
   type Contagem, type EstadoCumprimento, type LinhaCumprimento, type PrazoRelatado, type ResumoCumprimento,
 } from "@/lib/prazos/cumprimento";
@@ -214,7 +214,6 @@ export function CumprimentoClient({ periodo, resumo, linhas, semPrazo, opcoes, p
         </div>
       )}
 
-      <p className="text-xs text-ink-muted mt-3" data-nota-sem-registro>{NOTA_SEM_REGISTRO}</p>
       {resumo.geral.causaCliente > 0 && (
         <p className="text-xs text-ink-muted mt-1" data-nota-causa-cliente>{NOTA_CAUSA_CLIENTE}</p>
       )}

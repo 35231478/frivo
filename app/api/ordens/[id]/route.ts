@@ -184,9 +184,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (body.status !== undefined && !(Object.values(StatusOS) as unknown[]).includes(body.status)) return erroNoCampo("status", "Status inválido.");
   if (body.prioridade !== undefined && !(Object.values(Prioridade) as unknown[]).includes(body.prioridade)) return erroNoCampo("prioridade", "Prioridade inválida.");
   const { status, prioridade, descricao, observacoes, unidadeId, contratoId, responsavelId, previsaoConclusao, prazoExecucao } = body;
-  // O prazo de execução é um DIA (o "Prazo para finalizar"); a data prevista é agenda — campos diferentes
+  // O prazo de execução é um DIA (o "Prazo para concluir"); a data prevista é agenda — campos diferentes
   const prazoDigitado = prazoExecucao === undefined ? undefined : lerPrazoDigitado(prazoExecucao);
-  if (prazoExecucao !== undefined && prazoDigitado === undefined) return erroNoCampo("prazoExecucao", "Prazo para finalizar inválido.");
+  if (prazoExecucao !== undefined && prazoDigitado === undefined) return erroNoCampo("prazoExecucao", "Prazo para concluir inválido.");
   // A25: quantos equipamentos a OS deve atender (vazio = não informado)
   const previstoDigitado = body.quantidadePrevista === undefined ? undefined : lerPrevistoDigitado(body.quantidadePrevista);
   if (body.quantidadePrevista !== undefined && previstoDigitado === undefined)
