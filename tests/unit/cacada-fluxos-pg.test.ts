@@ -5,6 +5,7 @@
  *  - FX-08: cancelar a fatura de contrato que já saiu de Ativo não devolve previsão; reativado, ela volta;
  *  - FX-04: orçamento aprovado cuja OS foi cancelada gera outra OS, e a antiga não reabre;
  *  - FX-05: a OS cujo orçamento de origem já foi faturado não é inativada;
+ *  - FX-09: cancelar o orçamento da vistoria devolve a OS à fila "Orçamento a fazer"; reativar fecha de novo;
  *  - FX-06: o orçamento cancelado e reativado volta ao começo do ciclo.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/cacada-fluxos-pg
  */
@@ -278,5 +279,25 @@ describe.skipIf(!URL_PG)("Caçada de fluxos (PostgreSQL real)", () => {
     expect(await prisma.orcamento.findUnique({ where: { id: o.id } })).toMatchObject({
       status: "RASCUNHO", lembretesAtivos: true, enviadoEm: null, visualizadoEm: null, visualizacoes: 0, assinadoEm: null, respostaVistaEm: null, assinadoCpf: "12345678909",
     });
+  });
+
+  it("FX-09: a vistoria volta à fila quando o orçamento dela é cancelado, e sai quando ele é reativado", async () => {
+    const os = await prisma.ordemServico.create({ data: { empresaId: "e1", numero: `OS-V${seq()}`, clienteId: "c1", criadoPorId: "uA", status: "CONCLUIDA", origem: "MANUAL", descricao: "Vistoria" } });
+    const passado = new Date("2026-11-01T12:00:00Z");
+    const novo = () => orcamento({ status: "RASCUNHO", osOrigemId: os.id });
+    const o = await novo();
+    await prisma.osPendenciaOrcamento.create({ data: { empresaId: "e1", ordemServicoId: os.id, origem: "TECNICO", prazoEm: passado, situacao: "ORCADA", orcamentoId: o.id, resolvidaEm: passado } });
+    const pend = async () => { const p = await prisma.osPendenciaOrcamento.findUnique({ where: { ordemServicoId: os.id } }); return [p.situacao, p.orcamentoId, p.prazoEm > new Date()]; };
+    const cancela = (id: string) => chamar("orcamentos/[id]", "DELETE", { id }, {});
+
+    // há outro orçamento da mesma OS: a pendência passa para ele
+    const outro = await novo();
+    expect((await cancela(o.id)).status).toBe(200);
+    expect((await pend()).slice(0, 2)).toEqual(["ORCADA", outro.id]);
+    // sem nenhum: volta à fila, com prazo novo
+    expect((await cancela(outro.id)).status).toBe(200);
+    expect(await pend()).toEqual(["ABERTA", null, true]);
+    expect((await chamar("orcamentos/[id]", "PATCH", { id: outro.id }, { ativo: true })).status).toBe(200);
+    expect((await pend()).slice(0, 2)).toEqual(["ORCADA", outro.id]);
   });
 });

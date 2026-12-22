@@ -4,6 +4,7 @@ import { registrarAlteracaoEquipamento } from "@/lib/equipamento/historico-cadas
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 import { retirarEquipamentoDasFuturas, textoRetirada } from "@/lib/pmoc-futuras-server";
 import { prisma } from "@/lib/prisma";
+import { fecharPendenciasPeloOrcamento, reabrirPendenciasDoOrcamento, semDerrubarPendencia } from "@/lib/orcamentos/pendencia-server";
 import { contratoGeraFinanceiro, encerrarFinanceiroDoContrato, gerarPrevisaoContratoContasReceber, reabrirOsDoContrato } from "@/lib/financeiro-server";
 import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
@@ -158,6 +159,8 @@ export async function cancelarOrcamento(id: string, ctx: ContextoItem): Promise<
     await tx.orcamento.update({ where: { id }, data: { status: "CANCELADO", lembretesAtivos: false } });
     await cancelarPrevistasDoOrcamento(tx, { id, codigo: o.codigo, empresaId: ctx.empresaId }, ctx.usuarioId);
   });
+  // A vistoria que pediu este orçamento volta à fila "Orçamento a fazer"
+  await semDerrubarPendencia(() => reabrirPendenciasDoOrcamento(ctx.empresaId, { id, codigo: o.codigo }, ctx.usuarioId));
   // Frivo IA, Fase 3: os documentos do "Elaborar com a IA" saem da Anthropic (no Frivo ficam, como os anexos)
   const { apagarCopiasIaDoOrcamento } = await import("@/lib/ia/orcamento/documentos-server");
   await apagarCopiasIaDoOrcamento(ctx.empresaId, id);
@@ -165,7 +168,7 @@ export async function cancelarOrcamento(id: string, ctx: ContextoItem): Promise<
 }
 
 export async function reativarOrcamento(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
-  const o = await prisma.orcamento.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { status: true } });
+  const o = await prisma.orcamento.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { status: true, codigo: true, osOrigemId: true, ordensServico: { select: { ordemServicoId: true } } } });
   if (!o) return NAO_ENCONTRADO;
   if (o.status !== "CANCELADO") return ok("Não estava cancelado", { status: o.status });
   // PJ4.2b (decisão 2): as comissões da aprovação anterior ficam "substituídas" (histórico); a nova aprovação gera
@@ -184,6 +187,8 @@ export async function reativarOrcamento(id: string, ctx: ContextoItem): Promise<
     });
     await substituirComissoesNaReativacao(tx, ctx.empresaId, id);
   }, { timeout: 60_000 });
+  // O orçamento vale de novo: a pendência que o cancelamento devolveu à fila fecha com ele
+  await semDerrubarPendencia(() => fecharPendenciasPeloOrcamento(ctx.empresaId, { id, codigo: o.codigo }, [o.osOrigemId, ...o.ordensServico.map((v) => v.ordemServicoId)], ctx.usuarioId));
   return ok(undefined, { status: "RASCUNHO" });
 }
 
