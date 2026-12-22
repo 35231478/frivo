@@ -299,7 +299,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
       </FormSection>
 
       <FormSection title="Autenticação na prefeitura" icon={<Landmark className="w-4 h-4" />}
-        dica="Login e senha da empresa no portal de NFS-e da prefeitura. Alguns municípios exigem apenas a senha.">
+        dica="Usuário e senha da empresa no portal de NFS-e da prefeitura. Alguns municípios exigem apenas a senha.">
         {e.prefeitura && (
           <div data-prefeitura-guardada className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-xs",
             e.prefeitura.ilegivel ? "border-atencao/30 bg-atencao-claro text-atencao-texto" : "border-surface-border bg-surface-alt/60 text-ink-muted")}>
@@ -316,7 +316,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
           </div>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <FormField label="Login">
+          <FormField label="Usuário">
             <Input value={prefLogin} onChange={(ev) => { setPrefLogin(ev.target.value); setMsg(null); }} name="prefeituraLogin" autoComplete="off" maxLength={120}
               placeholder={e.prefeitura?.temLogin ? "Armazenado. Digite para alterar" : "Opcional"} />
           </FormField>
