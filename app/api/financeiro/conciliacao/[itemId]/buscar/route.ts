@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { buscarLancamentos } from "@/lib/financeiro/conciliacao-server";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ item
   const de = sp.get("de") ?? "", ate = sp.get("ate") ?? "";
   if (!DIA.test(de) || !DIA.test(ate) || de > ate) return NextResponse.json({ erro: "Período inválido." }, { status: 400 });
   const { itemId } = await params;
-  const r = await buscarLancamentos(g.session.user!.empresaId, itemId, { de, ate, q: (sp.get("q") ?? "").slice(0, 100) });
+  const r = await buscarLancamentos(g.session.user!.empresaId, itemId, { de, ate, q: (sp.get("q") ?? "").slice(0, 100) }, undefined, semFolhaPara(g.session.user!));
   if (!r) return NextResponse.json({ erro: "Lançamento do banco não encontrado." }, { status: 404 });
   return NextResponse.json(r);
 }

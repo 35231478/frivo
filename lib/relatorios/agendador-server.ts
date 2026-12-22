@@ -32,6 +32,7 @@ import {
   chaveAutomatica, lerAgendamento, listaDoEmail, nomeDoRelatorio, periodoDoEnvio, proximoEnvio, saiNoDia, situacaoDosEnvios, tabelaDre,
   tamanhoLegivel, type AgendamentoTela, type EnvioAgendadoTela, type FormatoAgendamento, type PeriodoEnvio, type SituacaoEnvioAgendado,
 } from "@/lib/relatorios/agendador";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 export class ErroAgendador extends Error {
   constructor(message: string, public status = 400, public campos?: Record<string, string>) { super(message); }
@@ -163,7 +164,7 @@ export async function gerarRelatorio(id: string, c: Contexto): Promise<ArquivoAg
     case "baixas": {
       const saida: ArquivoAgendado[] = [];
       for (const lado of ladosDasBaixas(c.quem)) {
-        const b = await baixasDaEmpresa(c.empresaId, { ...sp, lado }, [lado], c.agora);
+        const b = await baixasDaEmpresa(c.empresaId, { ...sp, lado }, [lado], c.agora, undefined, semFolhaPara(c.quem));
         saida.push(await daTabela(tabelaBaixas(b, { rotuloPeriodo: b.periodo.rotulo, arquivo: arquivoBaixas(b.lado, b.periodo.dias, b.periodo.mes), nomeConta: b.nomeConta }), c));
       }
       return saida;
@@ -177,7 +178,7 @@ export async function gerarRelatorio(id: string, c: Contexto): Promise<ArquivoAg
       const params: ParamsRelacao = {
         mes: c.periodo.ate.slice(0, 7), filtro: "vencimento", lados: ladosPermitidos(c.quem), ...chipsDaUrl({}), ...niveisDaUrl({}),
       };
-      const relacao = await relacaoContasDaEmpresa(c.empresaId, params, c.agora);
+      const relacao = await relacaoContasDaEmpresa(c.empresaId, params, c.agora, semFolhaPara(c.quem));
       if (c.formato === "XLSX") {
         const linhas = [titulosPlanilha(params), ...linhasPlanilha(relacao)];
         return [{ nome: nomeDoArquivo("xlsx", params), bytes: new Uint8Array(gerarXlsx([{ nome: "Relação", linhas, larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16] }])) }];

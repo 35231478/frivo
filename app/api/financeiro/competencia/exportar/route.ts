@@ -8,6 +8,7 @@ import { categoriasDaLinha, centrosDaLinha } from "@/lib/financeiro/rateio-filtr
 import { dinheiro } from "@/lib/exportacao/arquivos";
 import { ROTULO_ORIGEM_COMPETENCIA } from "@/lib/financeiro/competencia";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
  * Exportar da Visão de competência: a lista inteira da tela (período e filtros da URL), não só a página visível. A mesma
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
   const sp = paramsDe(new URL(req.url).searchParams);
 
   const [c, categorias, centros] = await Promise.all([
-    competenciaDaEmpresa(empresaId, sp),
+    competenciaDaEmpresa(empresaId, sp, undefined, undefined, { semFolha: semFolhaPara(g.session.user!) }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
   ]);
