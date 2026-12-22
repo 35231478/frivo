@@ -69,7 +69,8 @@ describe.skipIf(!URL_PG)("erro no campo — API de clientes (PostgreSQL real)", 
     expect(r.status).toBe(400);
     expect(r.json.erro).toBe("Dados inválidos");
     expect(r.json.detalhes.fieldErrors.nome).toEqual(["Nome deve ter pelo menos 2 caracteres"]);
-    expect(r.json.campos).toEqual({ nome: "Nome deve ter pelo menos 2 caracteres", cpfCnpj: "CPF/CNPJ inválido" });
+    // o documento é conferido fora do zod (cadastro único aceita o estrangeiro), e o aviso vem junto
+    expect(r.json.campos).toEqual({ nome: "Nome deve ter pelo menos 2 caracteres", cpfCnpj: "CNPJ inválido: confira os 14 dígitos." });
     expect(lerErroDaApi(r.json)).toEqual({ geral: null, campos: r.json.campos });
   });
 

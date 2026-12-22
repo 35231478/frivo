@@ -115,12 +115,43 @@ describe.skipIf(!URL_PG)("Cadastro único com perfis e Excluir (PostgreSQL real)
     expect((await chamar("clientes", "POST", {}, novo("11.111.111/1111-11"))).status).toBe(400);
   });
 
-  it("a lista filtra por perfil (Fornecedores, Transportadoras), sempre na empresa", async () => {
-    const contar = async (perfil: string) => prisma.cliente.count({ where: whereClientes("e1", { perfil }).where });
-    expect(await contar("fornecedor")).toBe(1);
-    expect(await contar("transportadora")).toBe(1);
-    expect(await contar("")).toBe(3);
-    expect(await prisma.cliente.count({ where: whereClientes("e2", { perfil: "fornecedor" }).where })).toBe(0);
+  it("lista: abre com todos menos quem é só fornecedor; Perfil e busca; quem ganha movimento volta sozinho; seletor com eles no fim", async () => {
+    // Empresa própria do cenário (as outras ficam como estão)
+    await prisma.empresa.create({ data: { id: "e3", nome: "Base importada", cnpj: "11.444.777/0001-61", email: "b@x.com" } });
+    await prisma.cliente.createMany({ data: [
+      { id: "kNovo", empresaId: "e3", tipoPessoa: "JURIDICA", nome: "Atacado Novo", cpfCnpj: "11.111.111/0001-91" },
+      { id: "kSo", empresaId: "e3", tipoPessoa: "JURIDICA", nome: "Aços Fornecedora", cpfCnpj: "22.222.222/0001-91" },
+      { id: "kMov", empresaId: "e3", tipoPessoa: "JURIDICA", nome: "Ar Frio Peças", cpfCnpj: "33.333.333/0001-91" },
+    ] });
+    // os dois últimos ligados a um fornecedor (como os 103 da importação)
+    await prisma.fornecedor.createMany({ data: [
+      { id: "gSo", empresaId: "e3", nome: "Aços Fornecedora", documento: "22222222000191", clienteId: "kSo" },
+      { id: "gMov", empresaId: "e3", nome: "Ar Frio Peças", documento: "33333333000191", clienteId: "kMov" },
+    ] });
+    const nomes = async (sp: Record<string, string>) =>
+      (await prisma.cliente.findMany({ where: whereClientes("e3", sp).where, select: { id: true } })).map((c: any) => c.id).sort();
+    // Sem movimento nenhum: Ar Frio também é só fornecedor; o cliente novo aparece sempre
+    expect(await nomes({})).toEqual(["kNovo"]);
+    expect(await nomes({ perfil: "so-fornecedor" })).toEqual(["kMov", "kSo"]);
+    expect(await nomes({ perfil: "todos" })).toEqual(["kMov", "kNovo", "kSo"]);
+    // a busca encontra qualquer um
+    expect(await nomes({ busca: "aços" })).toEqual(["kSo"]);
+    expect(await nomes({ busca: "22.222.222" })).toEqual(["kSo"]);
+    // ganhou movimento (uma conta a receber): volta para Clientes sozinho, sem gravar nada no cadastro
+    await prisma.contaReceber.create({ data: { empresaId: "e3", clienteId: "kMov", numero: "CR-1", descricao: "Venda", valor: 100 } });
+    expect(await nomes({})).toEqual(["kMov", "kNovo"]);
+    expect(await nomes({ perfil: "so-fornecedor" })).toEqual(["kSo"]);
+    // outra empresa: nada daqui
+    const doE1 = (await prisma.cliente.findMany({ where: whereClientes("e1", { perfil: "todos" }).where, select: { id: true, empresaId: true } }));
+    expect(doE1.length).toBeGreaterThan(0);
+    expect(doE1.every((c: any) => c.empresaId === "e1")).toBe(true);
+    // campos de escolher cliente: só fornecedor no fim, com a marca
+    logar("e3");
+    const r = await chamar("clientes", "GET");
+    expect(r.status).toBe(200);
+    expect(r.json.at(-1)).toMatchObject({ id: "kSo", soFornecedor: true });
+    expect(r.json.slice(0, 2).map((c: any) => [c.id, !!c.soFornecedor]).sort()).toEqual([["kMov", false], ["kNovo", false]]);
+    logar();
   });
 
   it("Excluir: sem histórico sai de vez (com locais e contatos; o fornecedor só desliga); com OS = 409; outra empresa = 404; RBAC", async () => {

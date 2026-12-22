@@ -2,6 +2,7 @@
  * Varredura do operacional, lista de clientes (anotações do Edione, CLI-09 e CLI-10): as regras puras e o que a tela
  * mostra. O comportamento com banco está em clientes-lista-varredura-pg.
  */
+import { WHERE_SO_FORNECEDOR } from "@/lib/clientes/perfis";
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -30,8 +31,10 @@ describe("telefone da lista", () => {
 
 describe("filtro da lista de clientes", () => {
   it("padrão: só os ativos; \"Mostrar inativos\": só os inativos", () => {
-    expect(whereClientes("e1", {}).where).toEqual({ empresaId: "e1", ativo: true });
-    expect(whereClientes("e1", { inativos: "1" }).where).toEqual({ empresaId: "e1", ativo: false });
+    // e, no Perfil padrão (Clientes), fica fora quem é só fornecedor (lib/clientes/perfis)
+    expect(whereClientes("e1", {}).where).toEqual({ empresaId: "e1", ativo: true, NOT: WHERE_SO_FORNECEDOR });
+    expect(whereClientes("e1", { inativos: "1" }).where).toEqual({ empresaId: "e1", ativo: false, NOT: WHERE_SO_FORNECEDOR });
+    expect(whereClientes("e1", { perfil: "todos" }).where).toEqual({ empresaId: "e1", ativo: true });
   });
   it("\"Só inadimplentes\" vai para o banco (parcela vencida em aberto)", () => {
     const w = whereClientes("e1", { inadimplentes: "1" }).where;

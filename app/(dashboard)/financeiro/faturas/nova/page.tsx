@@ -1,3 +1,4 @@
+import { clientesParaEscolha } from "@/lib/clientes/escolha-server";
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { redirect } from "next/navigation";
@@ -21,11 +22,8 @@ export default async function NovaMedicaoPage({
   const empresaId = u.empresaId;
 
   const [clientes, servicos, produtos] = await Promise.all([
-    prisma.cliente.findMany({
-      where: { empresaId, ativo: true },
-      select: { id: true, nome: true, nomeFantasia: true },
-      orderBy: { nome: "asc" },
-    }),
+    // quem é só fornecedor vem no fim (lib/clientes/escolha-server)
+    clientesParaEscolha(empresaId, { nome: true, nomeFantasia: true }),
     prisma.servico.findMany({
       where: { empresaId, ativo: true },
       select: { id: true, codigo: true, nome: true, descricao: true, unidade: true, valorPadrao: true, tabelaExclusivaId: true },

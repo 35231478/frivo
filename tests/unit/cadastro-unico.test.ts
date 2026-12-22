@@ -1,6 +1,6 @@
 /** Cadastro único com perfis (Frente F, item 5) — regras puras: perfis, selos, filtro, permissão e avisos. */
 import { describe, expect, it } from "vitest";
-import { avisoDoPerfil, filtroPerfil, perfisDoCadastro, podePerfilFornecedor, selosDePerfil, wherePerfil } from "@/lib/clientes/perfis";
+import { avisoDoPerfil, filtroPerfil, perfisDoCadastro, podePerfilFornecedor, selosDePerfil, wherePerfil, WHERE_SO_FORNECEDOR, soFornecedorNoFim } from "@/lib/clientes/perfis";
 import { erroDocumentoCliente } from "@/lib/clientes/documento-server";
 import { secoesDaFicha } from "@/lib/clientes/ficha";
 
@@ -12,12 +12,20 @@ describe("perfis do cadastro", () => {
     expect(selosDePerfil({})).toEqual([]);
   });
 
-  it("filtro da lista", () => {
-    expect(filtroPerfil("fornecedor")).toBe("fornecedor");
-    expect(filtroPerfil("cliente")).toBeNull();
-    expect(wherePerfil("fornecedor")).toEqual({ fornecedor: { isNot: null } });
-    expect(wherePerfil("transportadora")).toEqual({ perfilTransportadora: true });
-    expect(wherePerfil("x")).toEqual({});
+  it("filtro Perfil: Clientes (padrão), Só fornecedores, Todos; com busca, ninguém fica fora", () => {
+    expect([filtroPerfil(null), filtroPerfil("x"), filtroPerfil("so-fornecedor"), filtroPerfil("todos")]).toEqual(["clientes", "clientes", "so-fornecedor", "todos"]);
+    expect(wherePerfil(null)).toEqual({ NOT: WHERE_SO_FORNECEDOR });
+    expect(wherePerfil("so-fornecedor")).toEqual(WHERE_SO_FORNECEDOR);
+    expect(wherePerfil("todos")).toEqual({});
+    expect(wherePerfil(null, true)).toEqual({});
+    expect(wherePerfil("so-fornecedor", true)).toEqual(WHERE_SO_FORNECEDOR);
+    // só fornecedor = ligado a um fornecedor e sem nenhum movimento de cliente
+    expect(Object.keys(WHERE_SO_FORNECEDOR)).toEqual(["fornecedor", "ordensServico", "orcamentos", "orcamentosContratados", "contratos", "pmocs", "ocorrencias", "medicoes", "contasReceber", "recorrenciasReceber"]);
+  });
+
+  it("campos de escolher cliente: quem é só fornecedor vem no fim, sem mudar a ordem do resto", () => {
+    const l = [{ id: "a", soFornecedor: true }, { id: "b" }, { id: "c", soFornecedor: true }, { id: "d" }];
+    expect(soFornecedorNoFim(l).map((x) => x.id)).toEqual(["b", "d", "a", "c"]);
   });
 
   it("perfil Fornecedor: só quem grava fornecedores", () => {

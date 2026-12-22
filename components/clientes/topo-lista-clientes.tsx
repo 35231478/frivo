@@ -8,7 +8,7 @@ import { LABELS_SEGMENTO } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
-import { FILTROS_PERFIL, filtroPerfil } from "@/lib/clientes/perfis";
+import { FILTROS_PERFIL, filtroPerfil, PERFIL_PADRAO } from "@/lib/clientes/perfis";
 import { BuscaUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { GavetaImportacao } from "@/components/importacao/importar-planilha";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
@@ -73,13 +73,12 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total }: { podeCr
       etiqueta: () => (sp.get("inadimplentes") === "1" ? "Só inadimplentes" : ROTULO_STATUS_FINANCEIRO[sp.get("status") ?? ""] ?? "Situação financeira"),
       render: () => opcao("inadimplentes", "1", "Só inadimplentes (parcela vencida em aberto)"),
     },
-    // Frente F, item 5: o perfil do cadastro único (Cliente é todo cadastro daqui; Fornecedor e Transportadora, os a mais)
+    // Frente F, item 5: o perfil. Sem filtro, Clientes (fica fora quem é só fornecedor); a busca encontra qualquer um
     {
-      id: "perfil", label: "Perfil", params: ["perfil"], etiqueta: () => `Perfil: ${FILTROS_PERFIL[filtroPerfil(sp.get("perfil")) ?? "fornecedor"]}`,
+      id: "perfil", label: "Perfil", params: ["perfil"], etiqueta: () => `Perfil: ${FILTROS_PERFIL[filtroPerfil(sp.get("perfil"))]}`,
       render: () => (
-        <select value={filtroPerfil(sp.get("perfil")) ?? ""} onChange={(e) => navegar({ perfil: e.target.value || null })} aria-label="Perfil" data-filtro-perfil
+        <select value={filtroPerfil(sp.get("perfil"))} onChange={(e) => navegar({ perfil: e.target.value === PERFIL_PADRAO ? null : e.target.value })} aria-label="Perfil" data-filtro-perfil
           className="w-full h-9 rounded-lg border border-surface-border bg-white px-2 text-sm">
-          <option value="">Todos os perfis</option>
           {Object.entries(FILTROS_PERFIL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       ),

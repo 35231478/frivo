@@ -1,3 +1,4 @@
+import { clientesParaEscolha } from "@/lib/clientes/escolha-server";
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { noEscopo } from "@/lib/escopo/proprios-server";
@@ -43,11 +44,8 @@ export default async function EditarOrcamentoPage({
   }
 
   const [clientes, servicos, produtos, tecnicos, termoTemplates, regraIss] = await Promise.all([
-    prisma.cliente.findMany({
-      where: { empresaId, ativo: true },
-      select: { id: true, nome: true, nomeFantasia: true },
-      orderBy: { nome: "asc" },
-    }),
+    // quem é só fornecedor vem no fim (lib/clientes/escolha-server)
+    clientesParaEscolha(empresaId, { nome: true, nomeFantasia: true }),
     prisma.servico.findMany({
       where: { empresaId, ativo: true },
       select: { id: true, codigo: true, nome: true, descricao: true, unidade: true, valorPadrao: true, tabelaExclusivaId: true, _count: { select: { materiais: true } } },

@@ -12,6 +12,7 @@ import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { validarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
 import { clienteSchema } from "@/lib/validations";
 import { avisoDoPerfil, podePerfilFornecedor } from "@/lib/clientes/perfis";
+import { clientesParaEscolha } from "@/lib/clientes/escolha-server";
 import { aplicarPerfilFornecedor } from "@/lib/clientes/perfis-server";
 import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zod";
 import { comCodigoIbge } from "@/lib/municipios/municipios-server";
@@ -80,11 +81,9 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const busca = searchParams.get("busca") ?? "";
 
-  const clientes = await prisma.cliente.findMany({
-    where: {
-      empresaId,
-      ativo: true,
-      ...(busca && {
+  // Quem é só fornecedor (ligado a um fornecedor e sem movimento de cliente) vem no fim, marcado (lib/clientes/escolha-server)
+  const clientes = await clientesParaEscolha(empresaId, listaMinima ? CAMPOS_LISTA_MINIMA : CAMPOS_LISTA, {
+    ...(busca && {
         OR: [
           { nome: { contains: busca, mode: "insensitive" } },
           // o seletor mostra o fantasia: buscar por ele também precisa achar
@@ -92,11 +91,7 @@ export async function GET(req: NextRequest) {
           { cpfCnpj: { contains: busca } },
         ],
       }),
-    },
-    orderBy: { nome: "asc" },
-    select: listaMinima ? CAMPOS_LISTA_MINIMA : CAMPOS_LISTA,
   });
-
   return NextResponse.json(clientes);
 }
 
@@ -115,7 +110,9 @@ export async function POST(req: NextRequest) {
   const parsed = clienteComUnidadesSchema.safeParse(body);
 
   if (!parsed.success) {
-    return erroDeValidacao(parsed.error);
+    // o documento é conferido fora do zod (aceita o estrangeiro): o aviso dele vem junto com os outros
+    const b = body as { tipoPessoa?: string; cpfCnpj?: unknown };
+    return erroDeValidacao(parsed.error, undefined, undefined, { cpfCnpj: typeof b.cpfCnpj === "string" ? erroDocumentoCliente(b.tipoPessoa, b.cpfCnpj) : null });
   }
 
   // Documento válido de verdade; repetido = os mesmos dígitos, com ou sem pontuação (lib/clientes/documento-server)
