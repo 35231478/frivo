@@ -21,7 +21,7 @@ export default async function LicitacaoPage({ params, searchParams }: { params: 
   const podeEditar = pode(u.permissoes, "licitacao", "editar", u.role);
   const [temIA, temContratos] = await Promise.all([temModulo(u.empresaId, MODULO_IA), temModulo(u.empresaId, "contratos")]);
   return (
-    <div className="max-w-6xl mx-auto">
+    <div>
       <FichaLicitacaoTela id={id} abaInicial={aba} podeEditar={podeEditar} temIA={temIA}
         podeCriarContrato={temContratos && pode(u.permissoes, "contratos", "criar", u.role)}
         podeCriarOS={pode(u.permissoes, "ordens", "criar", u.role)} />
