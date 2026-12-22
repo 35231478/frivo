@@ -206,7 +206,7 @@ export function rotaExcluir(fixa?: EntidadeCadastro) {
       if (!def || !id) return naoExiste();
       const g = await exigirCadastro(def, "inativar");
       if ("resposta" in g) return g.resposta;
-      const r = await excluirCadastro(def.entidade, id, g.sessao.user.empresaId);
+      const r = await excluirCadastro(def.entidade, id, g.sessao.user.empresaId, atorDe(g.sessao));
       return r.ok ? json({ ok: true }) : json({ erro: r.erro }, r.status);
     },
   };

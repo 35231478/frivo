@@ -95,7 +95,7 @@ export function whereAvisoColaborador(aviso: AvisoColaborador, agora = new Date(
   }
 }
 
-function whereBusca(q: string): Prisma.TecnicoWhereInput | null {
+function whereBusca(q: string, semAcento: Prisma.TecnicoWhereInput[] = []): Prisma.TecnicoWhereInput | null {
   if (!q) return null;
   const contem = { contains: q, mode: "insensitive" as const };
   const digitos = q.replace(/\D/g, "");
@@ -103,6 +103,7 @@ function whereBusca(q: string): Prisma.TecnicoWhereInput | null {
     OR: [
       { nome: contem }, { email: contem }, { cargo: { nome: contem } }, { crea: contem },
       { especialidades: { has: q } },
+      ...semAcento,
       ...(digitos.length >= 3 ? [{ cpf: { contains: digitos } }, { cpf: contem }, { telefone: { contains: digitos } }, { telefone: contem }] : []),
     ],
   };
@@ -117,6 +118,7 @@ export const WHERE_STATUS_COLABORADOR: Record<Exclude<FiltrosColaboradores["stat
 
 export function montarWhereColaboradores(
   empresaId: string, f: FiltrosColaboradores, ignorar: Partial<Record<"status" | "aviso", boolean>> = {}, semNotificacao: readonly string[] = [],
+  semAcento: Prisma.TecnicoWhereInput[] = [],
 ): Prisma.TecnicoWhereInput {
   const and: Prisma.TecnicoWhereInput[] = [{ empresaId }];
   if (!ignorar.status && f.status !== "todos") and.push(WHERE_STATUS_COLABORADOR[f.status]);
@@ -125,7 +127,7 @@ export function montarWhereColaboradores(
   if (f.equipe) and.push({ OR: [{ equipesMembro: { some: { id: f.equipe } } }, { equipesLideradas: { some: { id: f.equipe } } }] });
   const av = ignorar.aviso ? null : whereAvisoColaborador(f.aviso, new Date(), semNotificacao);
   if (av) and.push(av);
-  const b = whereBusca(f.q);
+  const b = whereBusca(f.q, semAcento);
   if (b) and.push(b);
   return { AND: and };
 }
