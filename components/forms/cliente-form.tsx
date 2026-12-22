@@ -59,7 +59,7 @@ import type { ContatoSeguro } from "@/lib/contato-cliente";
 import {
   Search, FileCheck, Lock, Pencil, FileText, MapPin, Headset, History,
   Building2, DollarSign, Users, Paperclip, Globe, Send, Receipt, ChevronDown, Wallet,
-  MessageCircle, Check, Plus,
+  MessageCircle,
 } from "lucide-react";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 import { FichaCliente } from "@/components/clientes/ficha-cliente";
@@ -674,38 +674,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       {!consulta && (
       <Painel ativo={aba === "geral"} id="geral">
         <FormSection title="Identificação" icon={<Building2 className="w-3.5 h-3.5" />}>
-          {/* Tela única (22/12): "Este cadastro é" Cliente e/ou Fornecedor, etiquetas grandes (caixas de seleção por baixo) */}
-          <fieldset className="space-y-2" data-perfis-cadastro>
-            <legend className="flex items-center gap-1 text-sm font-medium text-ink">
-              Este cadastro é <span className="text-atrasado" aria-hidden>*</span> <Dica rotulo="Etiquetas" texto={DICA_PERFIS} />
-            </legend>
-            <div className="flex flex-wrap gap-2">
-              {PERFIS.map(({ id, rotulo }) => {
-                const marcado = perfis[id];
-                const permitido = id === "cliente" ? podeCliente || (!isEditing && pode("clientes", "criar")) : podeFornecedor;
-                return (
-                  <label key={id} data-etiqueta-form={id} data-marcada={marcado ? "1" : "0"}
-                    title={permitido ? undefined : id === "cliente" ? "Pede Clientes › Criar ou Editar" : MOTIVO_SEM_PERFIL_FORNECEDOR}
-                    className={cn("inline-flex items-center gap-2 min-h-[44px] px-5 rounded-full border-2 text-sm font-semibold select-none transition-colors",
-                      "focus-within:ring-2 focus-within:ring-acento/40 focus-within:ring-offset-1",
-                      marcado ? "border-acento bg-frivo-50 text-frivo-700" : "border-surface-campo bg-white text-ink-muted hover:border-acento/60 hover:text-ink",
-                      permitido ? "cursor-pointer" : "cursor-not-allowed opacity-60")}>
-                    <input type="checkbox" className="sr-only" checked={marcado} disabled={!permitido} data-perfil={id}
-                      onChange={(e) => alternarPerfil(id, e.target.checked)} />
-                    {marcado ? <Check className="w-4 h-4" aria-hidden /> : <Plus className="w-4 h-4" aria-hidden />}
-                    {rotulo}
-                  </label>
-                );
-              })}
-            </div>
-            {erroPerfis && <p className="text-xs text-atrasado" role="alert" data-erro-perfis>{erroPerfis}</p>}
-          </fieldset>
           {isEditing && (
             <div className="flex items-center gap-3 pb-1">
               <LogoUpload compacto clienteId={initialData!.id} logoInicial={initialData!.logo} />
             </div>
           )}
-          <FormGrid>
+          <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.3fr)_minmax(0,0.9fr)]" data-linha-identificacao>
             <FormField label="Tipo de pessoa" required name="tipoPessoa">
               <Select {...register("tipoPessoa")} data-campo-tipo-pessoa>
                 <option value="JURIDICA">Pessoa jurídica</option>
@@ -725,7 +699,30 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                 )}
               </div>
             </FormField>
-          </FormGrid>
+            {/* Tela única (22/12, retorno do Edione: discreto): Cliente e Fornecedor são duas caixas pequenas, padrão do
+                sistema, na mesma linha de Tipo de pessoa e CPF/CNPJ (a 390, as duas lado a lado numa linha) */}
+            <fieldset className="min-w-0 flex flex-col gap-1.5" data-perfis-cadastro>
+              <legend className="flex items-center gap-1 text-sm font-medium text-ink mb-1.5">
+                Este cadastro é <span className="text-atrasado" aria-hidden>*</span> <Dica rotulo="Cliente e fornecedor" texto={DICA_PERFIS} />
+              </legend>
+              <div className="flex items-center gap-5 min-h-[38px]">
+                {PERFIS.map(({ id, rotulo }) => {
+                  const marcado = perfis[id];
+                  const permitido = id === "cliente" ? podeCliente || (!isEditing && pode("clientes", "criar")) : podeFornecedor;
+                  return (
+                    <label key={id} data-etiqueta-form={id} data-marcada={marcado ? "1" : "0"}
+                      title={permitido ? undefined : id === "cliente" ? "Pede Clientes › Criar ou Editar" : MOTIVO_SEM_PERFIL_FORNECEDOR}
+                      className={cn("inline-flex items-center gap-2 min-h-[44px] text-sm text-ink select-none", permitido ? "cursor-pointer" : "cursor-not-allowed opacity-60")}>
+                      <input type="checkbox" className="w-4 h-4 shrink-0 accent-acento cursor-pointer disabled:cursor-not-allowed" checked={marcado} disabled={!permitido} data-perfil={id}
+                        onChange={(e) => alternarPerfil(id, e.target.checked)} />
+                      {rotulo}
+                    </label>
+                  );
+                })}
+              </div>
+              {erroPerfis && <p className="text-xs text-atrasado" role="alert" data-erro-perfis>{erroPerfis}</p>}
+            </fieldset>
+          </div>
           {achado && <AvisoCadastroAchado achado={achado} perfis={perfis} />}
           {tipoPessoa === "ESTRANGEIRA" && (
             <FormGrid>

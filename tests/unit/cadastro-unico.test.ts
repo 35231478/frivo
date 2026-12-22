@@ -123,3 +123,40 @@ describe("tela única: Mais ações do cadastro aberto, nome no menu e aviso da 
     expect(form).toContain('confirmarTexto: "Salvar e marcar Fornecedor"');
   });
 });
+
+// Retorno do Edione (22/12): Cliente e Fornecedor discretos
+describe("tela única discreta: coluna Tipo em texto e duas caixas pequenas no formulário", () => {
+  const ler = (f: string) => readFileSync(f, "utf8");
+  it("o texto do Tipo diz só o que vale", async () => {
+    const { textoDoTipo } = await import("@/lib/clientes/perfis");
+    expect(textoDoTipo({ cliente: true, fornecedor: false })).toBe("Cliente");
+    expect(textoDoTipo({ cliente: false, fornecedor: true })).toBe("Fornecedor");
+    expect(textoDoTipo({ cliente: true, fornecedor: true })).toBe("Cliente e fornecedor");
+  });
+  it("lista: coluna Tipo estreita, texto simples (sem chip, ícone nem '+ Cliente'); no celular, cinza abaixo do nome", () => {
+    const pagina = ler("app/(dashboard)/clientes/page.tsx");
+    expect(pagina).toContain('{ id: "perfis", titulo: "Tipo", largura: 150, classe: "truncate" }');
+    expect(pagina).not.toContain("EtiquetasPerfil");
+    expect(pagina).toContain('perfis: <span className={PLANILHA.apagado} data-tipo-cadastro>{textoDoTipo(l.perfis)}</span>');
+    expect(pagina).toContain('<p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(l.perfis)}</p>');
+    expect(pagina).toContain('<p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(perfis)}</p>');
+    // O lápis do só fornecedor tem a mesma área de toque dos outros (a linha volta à altura normal)
+    expect(pagina).toMatch(/className=\{cn\(ALVO_TOQUE, "p-1\.5 rounded[^"]*"\)\} aria-label=\{`Editar \$\{f\.nome\}`\}/);
+    // Vários de uma vez: em Mais ações da seleção
+    const lote = ler("components/clientes/etiquetas-perfil.tsx");
+    expect(lote).toContain('<MenuAcoes rotulo="Mais ações"');
+    expect(lote).toContain("`Desmarcar ${o.rotulo}`");
+    expect(lote).not.toContain("export function EtiquetasPerfil");
+  });
+  it("formulário: duas caixas pequenas do sistema, na linha de Tipo de pessoa e CPF/CNPJ, sem pílula", () => {
+    const form = ler("components/forms/cliente-form.tsx");
+    const linha = form.slice(form.indexOf("data-linha-identificacao"), form.indexOf("{achado && <AvisoCadastroAchado"));
+    expect(linha).toContain('label="Tipo de pessoa"');
+    expect(linha).toContain('name="cpfCnpj"');
+    expect(linha).toContain("data-perfis-cadastro");
+    expect(linha).toContain('className="w-4 h-4 shrink-0 accent-acento cursor-pointer disabled:cursor-not-allowed"');
+    expect(linha).not.toContain("rounded-full");
+    expect(linha).not.toContain("sr-only");
+    expect(form).toContain('lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.3fr)_minmax(0,0.9fr)]');
+  });
+});

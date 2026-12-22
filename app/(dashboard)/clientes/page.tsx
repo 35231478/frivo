@@ -20,8 +20,8 @@ import { ehOrdemDeVisita, ordenarPorVisita, SEM_VISITAS } from "@/lib/clientes/v
 import { ordenarPorNomeExibido } from "@/lib/clientes/nome-exibido";
 
 import { ClienteAcoes } from "@/components/clientes/cliente-acoes";
-import { abaPerfil, abasVisiveis, NAVEGACAO_CLIENTES, abaTemFornecedoresAvulsos, hrefFornecedorAvulso, perfisDoCliente, perfisDoFornecedor, podePerfilFornecedor, podeVerClientes, podeVerFornecedores, whereClientesDaAba, type AbaPerfil, type Perfis } from "@/lib/clientes/perfis";
-import { EtiquetasPerfil, PerfisEmLote } from "@/components/clientes/etiquetas-perfil";
+import { abaPerfil, abasVisiveis, NAVEGACAO_CLIENTES, abaTemFornecedoresAvulsos, hrefFornecedorAvulso, perfisDoCliente, textoDoTipo, perfisDoFornecedor, podePerfilFornecedor, podeVerClientes, podeVerFornecedores, whereClientesDaAba, type AbaPerfil, type Perfis } from "@/lib/clientes/perfis";
+import { PerfisEmLote } from "@/components/clientes/etiquetas-perfil";
 import { redirect } from "next/navigation";
 import { digitos } from "@/lib/documento";
 import { Pencil } from "lucide-react";
@@ -203,7 +203,7 @@ export default async function ClientesPage({
         {/* Celular: um cartão por cliente */}
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {linhasLista.map((l) => {
-            if (l.tipo === "fornecedor") return <CartaoFornecedor key={`f:${l.f.id}`} f={l.f} perfis={l.perfis} massa={massa} pode={podeEtiqueta} />;
+            if (l.tipo === "fornecedor") return <CartaoFornecedor key={`f:${l.f.id}`} f={l.f} perfis={l.perfis} massa={massa} />;
             const c = l.c;
             const fone = telefones.get(c.id);
             return (
@@ -211,6 +211,7 @@ export default async function ClientesPage({
                 {massa && <span className="pt-0.5"><CheckboxLinha id={c.id} rotulo={c.nomeFantasia ?? c.nome} /></span>}
                 <div className="min-w-0 flex-1">
                   <Link prefetch={false} href={`/clientes/${c.id}`} className="font-semibold text-ink hover:text-primary-600 block truncate">{c.nomeFantasia ?? c.nome}</Link>
+                  <p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(l.perfis)}</p>
                   <p className="text-xs text-ink-muted truncate">{formatarCpfCnpj(c.cpfCnpj)}{c.segmento ? ` · ${LABELS_SEGMENTO[c.segmento] ?? c.segmento}` : ""}</p>
                   {fone && <p className="mt-0.5 text-xs"><LinkTelefone fone={fone} /></p>}
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -219,7 +220,6 @@ export default async function ClientesPage({
                       {c._count.unidades} {c._count.unidades === 1 ? "local" : "locais"} · <Link prefetch={false} href={hrefOsDoCliente(c.id)} className="hover:text-primary-600 hover:underline" data-os-cliente>{c._count.ordensServico} OS</Link>
                     </span>
                     {!c.ativo && <span className="font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>}
-                    <EtiquetasPerfil alvo={{ tipo: "cliente", id: c.id }} nome={c.nomeFantasia ?? c.nome} perfis={l.perfis} pode={podeEtiqueta} />
                   </div>
                 </div>
                 <ClienteAcoes id={c.id} nome={c.nomeFantasia ?? c.nome} />
@@ -232,11 +232,12 @@ export default async function ClientesPage({
           colunas={[
             ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
             { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 220 },
-            // Tela única (22/12): as etiquetas Cliente e Fornecedor numa coluna própria (o nome não aperta), como no CA
-            { id: "perfis", titulo: "Perfil", largura: 168 },
+            // Tela única (22/12, retorno do Edione: discreto): "Tipo", estreita, texto simples (Cliente, Fornecedor ou
+            // Cliente e fornecedor). Marcar ou desmarcar fica no cadastro aberto e, em lote, em Mais ações da seleção
+            { id: "perfis", titulo: "Tipo", largura: 150, classe: "truncate" },
             { id: "documento", titulo: "CPF/CNPJ", largura: 178, ordenar: "documento" },
             // Como no Field: as visitas (atividades concluídas) e a média de avaliação (as notas do aceite das OS)
-            { id: "primeiraVisita", titulo: "Primeira visita", largura: 132, ordenar: "primeiraVisita", oculta: true }, // tela única: some do padrão (espaço da coluna Perfil)
+            { id: "primeiraVisita", titulo: "Primeira visita", largura: 132, ordenar: "primeiraVisita", oculta: true }, // tela única: some do padrão (espaço da coluna Tipo)
             { id: "ultimaVisita", titulo: "Última visita", largura: 124, ordenar: "ultimaVisita" },
             { id: "visitas", titulo: "Total de visitas", largura: 132, alinhar: "centro", ordenar: "visitas" },
             { id: "satisfacao", titulo: "Média de avaliação", largura: 150 },
@@ -249,7 +250,7 @@ export default async function ClientesPage({
             { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 56, alinhar: "direita", classe: "py-0.5" },
           ]}
           linhas={linhasLista.map((l) => {
-            if (l.tipo === "fornecedor") return linhaFornecedor(l.f, l.perfis, massa, podeEtiqueta);
+            if (l.tipo === "fornecedor") return linhaFornecedor(l.f, l.perfis, massa);
             const c = l.c;
             const nome = c.nomeFantasia ?? c.nome;
             const fone = telefones.get(c.id);
@@ -264,7 +265,7 @@ export default async function ClientesPage({
                     <Link prefetch={false} href={`/clientes/${c.id}`} className={cn(PLANILHA.nome, "truncate min-w-[6rem] hover:text-primary-600")}>{nome}</Link>
                     {!c.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
                     {inadimplente(c.id) && <SeloInadimplente />}
-                    {/* Tela única: o contrato só como ícone (a coluna Perfil tomou o espaço do selo) */}
+                    {/* Tela única: o contrato só como ícone (a coluna Tipo tomou o espaço do selo) */}
                     {c._count.contratos > 0 && (
                       <span className="inline-flex items-center justify-center shrink-0 w-5 h-5 rounded-full bg-ok-claro text-ok-texto" title="Tem contrato ativo" data-selo-contrato>
                         <FileCheck className="w-3 h-3" aria-hidden /><span className="sr-only">Tem contrato ativo</span>
@@ -272,7 +273,7 @@ export default async function ClientesPage({
                     )}
                   </span>
                 ),
-                perfis: <EtiquetasPerfil alvo={{ tipo: "cliente", id: c.id }} nome={nome} perfis={l.perfis} pode={podeEtiqueta} />,
+                perfis: <span className={PLANILHA.apagado} data-tipo-cadastro>{textoDoTipo(l.perfis)}</span>,
                 documento: <CopiarDocumento documento={c.cpfCnpj} className={cn(PLANILHA.apagado, "inline-flex items-center gap-1 min-w-0")} />,
                 telefone: fone ? <LinkTelefone fone={fone} /> : null,
                 primeiraVisita: <DiaDaVisita dia={visitasDe(c.id).primeira} />,
@@ -308,12 +309,11 @@ function DiaDaVisita({ dia }: { dia: Date | null }) {
   return dia ? <span className={cn(PLANILHA.apagado, "tabular-nums")}>{formatarData(dia)}</span> : <span className="text-ink-subtle">-</span>;
 }
 
-type PodeEtiqueta = { cliente: boolean; clienteCriar: boolean; fornecedor: boolean };
 type Avulso = { id: string; nome: string; documento: string | null; telefone: string | null; email: string | null; ativo: boolean; perfilFornecedor: boolean };
 const VAZIO = <span className="text-ink-subtle">-</span>;
 
 /** Tela única: a linha de quem existe só como fornecedor (abre no mesmo formulário; sem visitas, OS nem locais) */
-function linhaFornecedor(f: Avulso, perfis: Perfis, massa: boolean, pode: PodeEtiqueta) {
+function linhaFornecedor(f: Avulso, perfis: Perfis, massa: boolean) {
   const href = hrefFornecedorAvulso(f.id);
   return {
     id: `f:${f.id}`, atributos: { "data-fornecedor-avulso": f.id }, classe: f.ativo ? undefined : "opacity-60", href,
@@ -326,12 +326,12 @@ function linhaFornecedor(f: Avulso, perfis: Perfis, massa: boolean, pode: PodeEt
           {!f.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
         </span>
       ),
-      perfis: <EtiquetasPerfil alvo={{ tipo: "fornecedor", id: f.id }} nome={f.nome} perfis={perfis} pode={pode} />,
+      perfis: <span className={PLANILHA.apagado} data-tipo-cadastro>{textoDoTipo(perfis)}</span>,
       documento: f.documento ? <CopiarDocumento documento={f.documento} className={cn(PLANILHA.apagado, "inline-flex items-center gap-1 min-w-0")} /> : VAZIO,
       telefone: f.telefone ? <span className={cn(PLANILHA.apagado, "tabular-nums whitespace-nowrap")}>{formatarTelefone(f.telefone)}</span> : null,
       primeiraVisita: VAZIO, ultimaVisita: VAZIO, visitas: VAZIO, segmento: VAZIO, etiquetas: VAZIO, satisfacao: VAZIO, unidades: VAZIO, os: VAZIO,
       acoes: (
-        <Link prefetch={false} href={href} className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-page" aria-label={`Editar ${f.nome}`} title="Editar" data-editar-fornecedor={f.id}>
+        <Link prefetch={false} href={href} className={cn(ALVO_TOQUE, "p-1.5 rounded text-ink-muted hover:text-primary-600 hover:bg-primary-50 transition-colors")} aria-label={`Editar ${f.nome}`} title="Editar" data-editar-fornecedor={f.id}>
           <Pencil className="w-4 h-4" aria-hidden />
         </Link>
       ),
@@ -339,19 +339,21 @@ function linhaFornecedor(f: Avulso, perfis: Perfis, massa: boolean, pode: PodeEt
   };
 }
 
-function CartaoFornecedor({ f, perfis, massa, pode }: { f: Avulso; perfis: Perfis; massa: boolean; pode: PodeEtiqueta }) {
+function CartaoFornecedor({ f, perfis, massa }: { f: Avulso; perfis: Perfis; massa: boolean }) {
   const href = hrefFornecedorAvulso(f.id);
   return (
     <li data-cartao={`f:${f.id}`} data-fornecedor-avulso={f.id} className={cn("flex items-start gap-3 px-4 py-3", !f.ativo && "opacity-60")}>
       {massa && <span className="pt-0.5"><CheckboxLinha id={`f:${f.id}`} rotulo={f.nome} /></span>}
       <div className="min-w-0 flex-1">
         <Link prefetch={false} href={href} className="font-semibold text-ink hover:text-primary-600 block truncate">{f.nome}</Link>
+        <p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(perfis)}</p>
         {f.documento && <p className="text-xs text-ink-muted truncate">{formatarCpfCnpj(f.documento)}</p>}
         {f.telefone && <p className="mt-0.5 text-xs text-ink-muted tabular-nums">{formatarTelefone(f.telefone)}</p>}
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-          {!f.ativo && <span className="font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>}
-          <EtiquetasPerfil alvo={{ tipo: "fornecedor", id: f.id }} nome={f.nome} perfis={perfis} pode={pode} />
-        </div>
+        {!f.ativo && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>
+          </div>
+        )}
       </div>
       <Link prefetch={false} href={href} className="inline-flex items-center justify-center w-11 h-11 rounded-lg text-ink-muted hover:text-primary-600" aria-label={`Editar ${f.nome}`}>
         <Pencil className="w-4 h-4" aria-hidden />

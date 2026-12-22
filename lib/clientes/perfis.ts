@@ -28,6 +28,15 @@ export function perfisDoCliente(c: { perfilCliente?: boolean | null; fornecedor?
 /** Os perfis de um fornecedor SEM cliente ligado */
 export const perfisDoFornecedor = (f: { perfilFornecedor?: boolean | null }): Perfis => ({ cliente: false, fornecedor: f.perfilFornecedor !== false });
 
+/**
+ * O texto da coluna "Tipo" da lista (retorno do Edione, 22/12: discreto, texto simples, só o que vale):
+ * "Cliente", "Fornecedor" ou "Cliente e fornecedor".
+ */
+export function textoDoTipo(p: Perfis): string {
+  if (p.cliente && p.fornecedor) return "Cliente e fornecedor";
+  return p.fornecedor ? "Fornecedor" : "Cliente";
+}
+
 /** As etiquetas marcadas, na ordem da tela */
 export const etiquetasDe = (p: Perfis) => PERFIS.filter((x) => p[x.id]).map((x) => x.rotulo);
 
