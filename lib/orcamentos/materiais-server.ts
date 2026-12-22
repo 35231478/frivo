@@ -1,3 +1,4 @@
+import { precosDosItens } from "@/lib/precos/tabela-vigente-server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { expandirComposicao } from "@/lib/estoque/composicao";
@@ -13,15 +14,18 @@ import { metrosDosKits } from "@/lib/orcamentos/metros-linha";
  * conferir que os produtos são da empresa e gravar o snapshot junto com as linhas.
  */
 
-/** Valor de venda de cada produto para um cliente: o da tabela de preços ATIVA dele (item presente) ou o padrão. */
-export async function precosDeVendaParaCliente(empresaId: string, clienteId: string | null | undefined, produtoIds: string[]) {
+/**
+ * Valor de venda de cada produto para um cliente: o da tabela de preços que vale para ele (a linha do item ou a regra
+ * automática, lib/precos/tabela-vigente-server; a do contrato quando houver) ou o padrão.
+ */
+export async function precosDeVendaParaCliente(empresaId: string, clienteId: string | null | undefined, produtoIds: string[], contratoId?: string | null) {
   const ids = [...new Set(produtoIds)];
   if (!ids.length) return new Map<string, number>();
   const produtos = await prisma.produto.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, valorPadrao: true } });
   const precos = new Map(produtos.map((p) => [p.id, p.valorPadrao == null ? 0 : Number(p.valorPadrao)]));
   if (clienteId) {
-    const cliente = await prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { tabelaPreco: { select: { ativo: true, itens: { where: { produtoId: { in: ids } }, select: { produtoId: true, valorFinal: true } } } } } });
-    if (cliente?.tabelaPreco?.ativo) for (const it of cliente.tabelaPreco.itens) if (it.produtoId) precos.set(it.produtoId, Number(it.valorFinal));
+    const daTabela = await precosDosItens(empresaId, { clienteId, contratoId }, ids.map((id) => ({ tipo: "PRODUTO" as const, id })));
+    for (const [id, p] of daTabela) precos.set(id, p.valorFinal);
   }
   return precos;
 }

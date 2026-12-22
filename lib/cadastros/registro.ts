@@ -310,6 +310,12 @@ const valorComSinal = z.preprocess((v) => {
 /** Data AAAA-MM-DD; vazio = null */
 const dataOpcional = z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? v.trim().slice(0, 10) : v),
   z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").refine((d) => !Number.isNaN(new Date(`${d}T12:00:00Z`).getTime()), "Data inválida.").nullable());
+/** Frente F: o percentual da regra automática da tabela de preço (−20 = 20% de desconto); vazio = sem regra. Aceita "−20,5" */
+const percentualRegra = z.preprocess((v) => {
+  if (vazio(v)) return null;
+  if (typeof v === "string") { const n = Number(v.trim().replace("−", "-").replace(",", ".")); return Number.isFinite(n) ? n : v; }
+  return v;
+}, z.number({ invalid_type_error: "Informe o percentual da regra." }).min(-100, "O desconto vai até 100%.").max(1000, "O acréscimo vai até 1000%.").nullable());
 /** Uma opção de uma lista fechada (texto); vazio = null */
 const opcaoDe = (lista: readonly string[], msg: string) =>
   z.preprocess((v) => (vazio(v) ? null : v), z.string().refine((x) => lista.includes(x), msg).nullable());
@@ -765,7 +771,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     entidade: "tabelas-preco", modelo: "tabelaPreco", massa: true, singular: "tabela de preços", plural: "tabelas de preços", feminino: true, perguntarAoFechar: true,
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", editorProprio: true,
     busca: ["nome", "descricao"],
-    incluir: { _count: { select: { itens: true, clientes: true } } },
+    incluir: { _count: { select: { itens: true, clientes: true, contratos: true } } },
     // Os itens só no registro único (o editor busca ao abrir): a lista e os seletores ficam leves
     incluirItem: {
       itens: { include: { servico: { select: { id: true, nome: true, valorPadrao: true, ativo: true } }, produto: { select: { id: true, nome: true, valorPadrao: true, ativo: true } } } },
@@ -783,7 +789,10 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // D4: não exigido; a tabela nova grava o padrão da coluna (Personalizada) e a edição sem ele não mexe no gravado
       tipo: z.enum(["PADRAO", "CONTRATO", "PERSONALIZADA"]), precosBloqueados: z.boolean(),
       itens: z.array(itemTabelaSchema).max(2000),
-    }, { descricao: null, tipo: "PERSONALIZADA", precosBloqueados: false, itens: [] }),
+      // Frente F (item 1): regra automática (% sobre o catálogo, −100 a 1000), vigência e rascunho (lib/precos/tabela-vigente)
+      regraPercentual: percentualRegra, regraAplicaEm: opcaoDe(["TODOS", "SERVICOS", "PRODUTOS"], "Escolha onde a regra vale."),
+      vigenciaInicio: dataOpcional, vigenciaFim: dataOpcional, rascunho: booleano,
+    }, { descricao: null, tipo: "PERSONALIZADA", precosBloqueados: false, itens: [], regraPercentual: null, regraAplicaEm: null, vigenciaInicio: null, vigenciaFim: null, rascunho: false }),
   },
   "termos-referencia": {
     entidade: "termos-referencia", modelo: "termoReferenciaTemplate", massa: true, singular: "termo de referência", plural: "termos de referência",

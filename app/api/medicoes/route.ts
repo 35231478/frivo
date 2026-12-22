@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 
   // Preço de tabela travado: a mesma regra do orçamento e da OS (lib/precos/trava-tabela)
-  const trava = await verificarPrecoDeTabela({ user: session.user!, empresaId, clienteId: data.clienteId, itens: itensDaMedicaoParaTrava(data.itens), motivo: data.motivoPrecoTabela });
+  const trava = await verificarPrecoDeTabela({ user: session.user!, empresaId, clienteId: data.clienteId, contratoId: data.contratoId || null, itens: itensDaMedicaoParaTrava(data.itens), motivo: data.motivoPrecoTabela });
   if (!trava.veredito.ok) return NextResponse.json({ erro: trava.veredito.erro, precoTabela: true }, { status: trava.veredito.status });
   const motivoPrecoTabela = trava.veredito.motivo;
 

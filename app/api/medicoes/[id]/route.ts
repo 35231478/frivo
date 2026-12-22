@@ -74,7 +74,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (jaCobrada) return NextResponse.json({ erro: jaCobrada.erro, competenciaJaCobrada: true }, { status: 409 });
   // Preço de tabela travado (a mesma regra do orçamento e da OS): o preço já gravado na medição não pede de novo
   const trava = await verificarPrecoDeTabela({
-    user: session.user!, empresaId, clienteId: data.clienteId, itens: itensDaMedicaoParaTrava(data.itens),
+    user: session.user!, empresaId, clienteId: data.clienteId, contratoId: data.contratoId || null, itens: itensDaMedicaoParaTrava(data.itens),
     anteriores: await precosAnterioresDaMedicao(id), motivo: data.motivoPrecoTabela,
   });
   if (!trava.veredito.ok) return NextResponse.json({ erro: trava.veredito.erro, precoTabela: true }, { status: trava.veredito.status });
