@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Loader2, ShieldCheck } from "lucide-react";
+import { Check, Loader2, ShieldCheck, ShieldOff } from "lucide-react";
+import { confirmar, toast } from "@/components/ui/avisos";
+import { formatarData } from "@/lib/utils";
 import { AcessoPorConvite, type EstadoAcesso, type LinkNaMemoria } from "@/components/acesso/acesso-por-convite";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,10 +41,71 @@ export function ModalAcessoUsuario({ usuario, inicial = null, linkInicial = null
     <Modal aberto={!!usuario} onFechar={onFechar} titulo={usuario ? `Acesso de ${usuario.nome}` : "Acesso"} tamanho="md">
       {erro ? <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>
         : !estado || !usuario ? <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>
-        : <AcessoPorConvite endpoint={`/api/usuarios/${usuario.id}/acesso`} nome={usuario.nome} email={usuario.email}
-            telefone={usuario.telefone} empresaNome={empresaNome} inicial={estado} linkInicial={linkInicial} ondeEmail="o cadastro do usuário"
-            dicaEmail="O e-mail é o login: não muda depois de criado." />}
+        : <>
+            <AcessoPorConvite endpoint={`/api/usuarios/${usuario.id}/acesso`} nome={usuario.nome} email={usuario.email}
+              telefone={usuario.telefone} empresaNome={empresaNome} inicial={estado} linkInicial={linkInicial} ondeEmail="o cadastro do usuário"
+              dicaEmail="O e-mail é o login: não muda depois de criado." />
+            {(estado as EstadoComDoisFatores).doisFatores && (
+              <DoisFatoresDoUsuario usuarioId={usuario.id} nome={usuario.nome} inicial={(estado as EstadoComDoisFatores).doisFatores!} />
+            )}
+          </>}
     </Modal>
+  );
+}
+
+/** O 2FA da pessoa, como a rota de acesso devolve (nunca o segredo nem os códigos) */
+interface DoisFatoresDoAcesso { ativo: boolean; ativadoEm: string | null; exigido: boolean; zerado?: { em: string; por: string | null } | null }
+type EstadoComDoisFatores = EstadoAcesso & { doisFatores?: DoisFatoresDoAcesso };
+
+/**
+ * Verificação em duas etapas no Acesso do usuário (Acesso e contador, PR 2): ligada desde quando e, para quem perdeu o
+ * celular, "Zerar": a pessoa entra de novo só com a senha (e, se o perfil exige, liga de novo com o celular novo).
+ */
+function DoisFatoresDoUsuario({ usuarioId, nome, inicial }: { usuarioId: string; nome: string; inicial: DoisFatoresDoAcesso }) {
+  const [df, setDf] = useState(inicial);
+  const [zerando, setZerando] = useState(false);
+  useEffect(() => setDf(inicial), [inicial]);
+  async function zerar() {
+    const primeiro = nome.split(" ")[0];
+    if (!(await confirmar({
+      titulo: "Zerar a verificação em duas etapas",
+      mensagem: df.exigido
+        ? `${primeiro} entra de novo com a senha e liga a verificação no celular novo (o perfil exige).`
+        : `${primeiro} entra de novo só com a senha e pode ligar a verificação no celular novo.`,
+      confirmarTexto: "Zerar", perigo: true,
+    }))) return;
+    setZerando(true);
+    try {
+      const r = await fetch(`/api/usuarios/${usuarioId}/acesso`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "zerar-2fa" }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.erro ?? "Não foi possível zerar.", "erro"); return; }
+      if (d.doisFatores) setDf(d.doisFatores);
+      toast("Verificação em duas etapas zerada.");
+    } catch { toast("Erro de conexão: nada foi alterado.", "erro"); }
+    finally { setZerando(false); }
+  }
+  return (
+    <div className="mt-5 pt-4 border-t border-surface-border flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between" data-2fa-usuario={df.ativo ? "ligada" : "desligada"}>
+      <div className="flex items-start gap-2.5 text-sm">
+        {df.ativo ? <ShieldCheck className="w-5 h-5 text-ok shrink-0" aria-hidden /> : <ShieldOff className="w-5 h-5 text-ink-muted shrink-0" aria-hidden />}
+        <div>
+          <p className="text-ink font-medium">Verificação em duas etapas</p>
+          <p className="text-xs text-ink-muted mt-0.5">
+            {df.ativo ? `Ligada desde ${formatarData(df.ativadoEm!)}.` : df.exigido ? "Desligada. O perfil exige: liga no próximo acesso." : "Desligada."}
+          </p>
+          {df.zerado && (
+            <p className="text-xs text-ink-muted mt-0.5" data-2fa-zerada>
+              Zerada {df.zerado.por ? `por ${df.zerado.por} ` : ""}em {formatarData(df.zerado.em)}.
+            </p>
+          )}
+        </div>
+      </div>
+      {df.ativo && (
+        <Button type="button" variant="outline" loading={zerando} onClick={() => void zerar()} data-zerar-2fa>
+          Zerar (perdeu o celular)
+        </Button>
+      )}
+    </div>
   );
 }
 
