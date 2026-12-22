@@ -356,13 +356,15 @@ function PaginacaoField({ total, pagina, porPagina, onNavegar, padrao }: {
 }
 
 /** Estado vazio claro: "Nenhum cliente encontrado" (com a busca) ou a mensagem da tela. */
-export function ListaVazia({ mensagem, busca, onLimpar }: { mensagem: string; busca?: string; onLimpar?: () => void }) {
+/** `acao`: o primeiro passo (AcaoVazio), só sem busca. */
+export function ListaVazia({ mensagem, busca, onLimpar, acao }: { mensagem: string; busca?: string; onLimpar?: () => void; acao?: React.ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
       <SearchX className="w-8 h-8 text-ink-subtle" />
       <p className="text-sm font-medium text-ink">{mensagem}</p>
       {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
       {busca && onLimpar && <button type="button" onClick={onLimpar} className="text-sm text-primary-600 hover:underline">Limpar busca</button>}
+      {!busca && acao}
     </div>
   );
 }

@@ -12,7 +12,8 @@
 import { prisma } from "@/lib/prisma";
 import { aguardandoResposta } from "@/lib/nfse/nota";
 import { cadastrarWebhookNfse, ErroPlugNotas } from "@/lib/nfse/plugnotas";
-import { consultarNota, ErroEmissao, registrar } from "@/lib/nfse/emissao-server";
+import { aplicarEfeitosAutorizacao, consultarNota, ErroEmissao, registrar } from "@/lib/nfse/emissao-server";
+import { acertoNaRotina, falhaNaRotina, mensagemDoErro } from "@/lib/rotinas/servidor";
 import type { Ambiente } from "@/lib/nfse/regras";
 import {
   ATRASO_AVISO_MS, gerarSegredoWebhook, hashSegredo, IDADE_MIN_RECONCILIAR_MS, LOTE_RECONCILIAR, MAX_REFS_AVISO, precisaReconciliar,
@@ -143,12 +144,36 @@ export async function reconciliarNotas(filtro: { empresaId?: string } = {}, agor
     try {
       await consultarNota({ id: null, empresaId: n.empresaId }, n.id, agora);
       consultadas++;
+      await acertoNaRotina(n.empresaId);
     } catch (e) {
-      if (!(e instanceof ErroEmissao)) throw e;
+      // Rotinas: antes, um erro que não era da emissão parava a rodada inteira; agora fica na nota e segue
+      if (!(e instanceof ErroEmissao)) console.error("[nfse] reconciliar", n.id, mensagemDoErro(e));
       falhas++;
+      await falhaNaRotina(n.empresaId, e);
     }
   }
-  return { consultadas, falhas };
+  const retomadas = await retomarEfeitosPendentes(filtro, agora);
+  return { consultadas, falhas, ...(retomadas ? { retomadas } : {}) };
+}
+
+/** Nota autorizada há mais de 2 min com os efeitos por gravar (a gravação anterior parou no meio): aplica de novo */
+export const EFEITOS_PARADOS_MS = 2 * 60 * 1000;
+export async function retomarEfeitosPendentes(filtro: { empresaId?: string } = {}, agora = new Date()) {
+  const paradas = await prisma.notaFiscal.findMany({
+    where: { ...(filtro.empresaId ? { empresaId: filtro.empresaId } : {}), status: "CONCLUIDO", efeitosPendentes: true, atualizadoEm: { lt: new Date(agora.getTime() - EFEITOS_PARADOS_MS) } },
+    select: { id: true, empresaId: true }, take: 50,
+  });
+  let retomadas = 0;
+  for (const n of paradas) {
+    try {
+      await aplicarEfeitosAutorizacao(n.id, null);
+      retomadas++;
+    } catch (e) {
+      console.error("[nfse] retomar efeitos", n.id, mensagemDoErro(e));
+      await falhaNaRotina(n.empresaId, e);
+    }
+  }
+  return retomadas;
 }
 
 /** Reconciliação puxada pelo sino (a cada 2 min por usuário): no máximo uma rodada por minuto por empresa */

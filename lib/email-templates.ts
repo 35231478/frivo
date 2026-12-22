@@ -37,6 +37,8 @@ export const VARIAVEIS_DISPONIVEIS = [
   "autor_comentario", "mensagem_comentario", "anexos_comentario",
   // Acesso e contador, PR 5: o pacote mensal do contador
   "mensagem_pacote", "link_pacote",
+  // NFS-e "Enviar por e-mail" (Frente F, item 3b): o número da nota e a referência
+  "numero_nota", "referencia",
 ] as const;
 
 /** Cores dos modelos (os tokens do sistema; nada de hex solto no texto) */
@@ -73,6 +75,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "MEDICAO_DISPONIVEL", nome: "Fatura do mês disponível", assunto: "Fatura de {{mes_referencia}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A fatura de <strong>{{mes_referencia}}</strong>, no valor de <strong>{{valor}}</strong>, está disponível para conferência e aprovação.</p>`,
     botaoLabel: "Ver a fatura", botaoVar: "link_documento" },
+  // Frente F, item 3b: o "Enviar por e-mail" da NFS-e autorizada (PDF e XML em anexo)
+  { tipo: "NFSE_EMITIDA", nome: "Nota fiscal de serviço emitida", assunto: "Nota fiscal de serviço {{numero_nota}} — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>Segue em anexo a nota fiscal de serviço <strong>{{numero_nota}}</strong>, de <strong>{{referencia}}</strong>, no valor de <strong>{{valor}}</strong> (PDF e XML).</p>` },
   { tipo: "PMOC_DOCUMENTO", nome: "Documento do PMOC", assunto: "PMOC {{pmoc_nome}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue o documento do Plano de Manutenção, Operação e Controle <strong>{{pmoc_nome}}</strong>, com vigência de <strong>{{vigencia}}</strong>.</p><p>O documento traz os equipamentos cobertos, o cronograma de manutenção e o responsável técnico.</p>`,
     botaoLabel: "Abrir o documento", botaoVar: "link_documento" },
@@ -123,9 +128,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "OS_LINK", nome: "Link da OS", assunto: "Ordem de serviço {{numero_os}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue o link para acompanhar a ordem de serviço <strong>{{numero_os}}</strong>.</p>`,
     botaoLabel: "Ver a OS", botaoVar: "link_documento" },
-  { tipo: "OS_CONCLUIDA", nome: "OS Concluída", assunto: "Ordem de serviço {{numero_os}} concluída — {{empresa_nome}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>A ordem de serviço <strong>{{numero_os}}</strong> foi concluída. O relatório do serviço está no botão abaixo; a confirmação do recebimento fica no fim da página.</p>`,
-    botaoLabel: "Ver o relatório", botaoVar: "link_documento" },
+  // O envio automático do relatório, quando a OS termina (lib/relatorio-envio/modelo): o corpo leva a mensagem da empresa
+  { tipo: "OS_CONCLUIDA", nome: "OS concluída (envio automático do relatório)", assunto: "Ordem de serviço {{numero_os}} concluída — {{empresa_nome}}",
+    corpo: "{{mensagem_relatorio}}", botaoLabel: "Ver o relatório", botaoVar: "link_documento" },
   // Leva 05/12 (R2): o relatório da atividade ao cliente. O corpo é a MENSAGEM da empresa (Configurações › Envio do
   // relatório), a mesma do WhatsApp, com os campos já preenchidos; aqui ficam o assunto e o botão
   { tipo: "RELATORIO_SERVICO", nome: "Relatório de serviço ao cliente", assunto: "Relatório de serviço — {{empresa_nome}}",

@@ -26,6 +26,7 @@ import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { GavetaImportacao } from "@/components/importacao/importar-planilha";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import { FiltroBusca, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
@@ -153,8 +154,9 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
             <BarraDaLista esquerda={contadoresUi} />
             <div className="text-center py-16">
               <Thermometer className="w-10 h-10 text-ink-subtle mx-auto mb-3" />
-              <p className="text-ink font-medium">Nenhum equipamento encontrado</p>
+              <p className="text-ink font-medium">{filtrosAtivos ? "Nenhum equipamento encontrado" : "Nenhum equipamento cadastrado"}</p>
               {filtrosAtivos && <button onClick={limpar} className="mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Limpar filtros</button>}
+              {!filtrosAtivos && podeCriar && <div className="mt-3"><AcaoVazio rotulo="Novo equipamento" href={hrefNovoEquipamento(f)} /></div>}
             </div>
           </div>
         ) : (

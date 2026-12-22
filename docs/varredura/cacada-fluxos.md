@@ -86,6 +86,58 @@ base local, com dados fictícios. "Antes" é a master e "depois" é este ramo, o
 ### Robô de fluxos
 A assinatura usada em `tests/robo/fluxos.mjs` era um PNG inválido, e o app a recusava com razão. O fluxo 2 parava na aprovação. A constante foi corrigida.
 
+## Rodada 3: o ano inteiro de uma empresa
+
+Relógio simulado de 01/01/2027 a 08/01/2028, um dia por vez, com rotas e rotinas de verdade (`tests/unit/ano-inteiro-pg.test.ts`). Oito contratos (reajuste em março, dia 31, trimestral, renovado, encerrado, suspenso, dois do mesmo cliente numa fatura só), PMOC de 2027 renovado para 2028, ART e certificado vencendo, despesa recorrente, relatório mensal e cobrança em atraso. Em 7 dias críticos nenhuma rotina rodou. No dia seguinte rodaram duas ao mesmo tempo e mais uma. Nos prints de "antes", os registros foram criados com o código anterior.
+
+| No fim do ano | Antes | Depois |
+| --- | --- | --- |
+| Competências sem fatura | 6 (contrato do dia 31 em março; dois contratos do Faturar o mês em janeiro e setembro; 31/12) | 0 |
+| Contas do contrato em R$ 0,00 na fatura conjunta | 10 | 0 |
+| Relatório mensal que não saiu | 2 (abril e junho) | 0 |
+| Fatura, conta, OS ou despesa em dobro | 0 | 0 |
+
+### FX-21. Fatura de dois contratos: tudo na conta de um, R$ 0,00 na do outro
+- **Reproduzir:** cliente com dois contratos com itens, de R$ 1.000,00 e R$ 2.100,00. Faturar o mês com os dois. Uma conta ficava com R$ 3.100,00 e a outra com R$ 0,00. Margem, situação e histórico de cada contrato saíam errados.
+- **Causa:** a divisão reconhecia o contrato pelo texto "Contrato N", que só o contrato antigo, sem itens, leva na linha.
+- **Correção:** cada linha é ligada ao contrato pelo item (descrição e valor). As contas já gravadas não são alteradas.
+- **Prints:** `antes|depois-fatura-dois-contratos-{1440,390}.png`.
+
+### FX-22. "Faturar o mês sozinho" perdia o mês se a rotina falhasse no dia
+- **Reproduzir:** dia 5 configurado e rotina parada no dia 5. O mês não era gerado nem avisado. O mesmo acontecia quando a rodada parava no meio, depois de marcar o mês como feito.
+- **Correção:** gera no próximo dia do mês em que a rotina rodar, uma vez só. A rodada interrompida é retomada depois de uma hora e gera o que faltou. Ligar a opção depois do dia continua sem gerar o mês.
+
+### FX-23. Contrato que fatura no fim do mês, com a rotina parada no último dia
+- **Reproduzir:** contrato automático com dia 31 e rotina parada em 31/03. No dia 1º a rotina só olhava abril e março nunca era cobrado.
+- **Correção:** até o dia 3, a rotina também olha o fim do mês anterior, se a parcela continua prevista e o contrato não foi salvo depois do dia. Ligar a chave no começo do mês continua sem faturar o mês passado.
+
+### FX-24. E-mail com os detalhes da cobrança: perdido num dia, em dobro no outro
+- **Reproduzir:** contrato com "Enviar os detalhes no dia 20" e rotina parada no dia 20: não saía. Com duas rodadas ao mesmo tempo, podia sair duas vezes.
+- **Correção:** sai até 3 dias depois, só para a cobrança que já estava em aberto no dia. Uma trava por contrato impede o segundo envio.
+
+### FX-25. Vencimento do contrato em feriado
+- **Reproduzir:** contrato com vencimento no dia 21 e "Sábados, domingos e feriados nacionais" em "Postergar". A parcela de abril ficava em 21/04, Tiradentes.
+- **Correção:** o ajuste considera os feriados nacionais, como o campo diz. As parcelas já gravadas ficam na data delas até a regra de vencimento do contrato ser alterada. Despesa e receita recorrentes seguem só o fim de semana, como o campo delas.
+- **Prints:** `antes|depois-contrato-vencimento-feriado-{1440,390}.png`.
+
+### FX-26. Relatório agendado que caía no dia da falha não saía
+- **Reproduzir:** relatório mensal no dia 1º e rotina parada em 01/05. O de abril nunca era enviado.
+- **Correção:** sai até 3 dias depois, com o período do dia certo e uma vez só.
+
+### FX-27. Um passo da rotina de contratos derrubava os seguintes
+- **Reproduzir:** erro ao empurrar as despesas recorrentes. O faturamento dos contratos, os e-mails e o Faturar o mês não rodavam naquele dia.
+- **Correção:** cada passo roda por si. A rodada responde erro no fim, com o nome do passo que falhou.
+
+### FX-28. Cobrança vencida avisada como "vence hoje"
+- **Reproduzir:** cobrança vencida em 06/10 e detalhes no dia 20. O cliente recebia "cobrança vence hoje" em 20/10.
+- **Correção:** depois do vencimento, sai o modelo "Cobrança em atraso", também no lembrete do dia que só sai no dia seguinte.
+
+### Conferidos no ano, sem defeito
+- Reajuste em março, renovação, encerramento, suspensão e volta: cada competência uma vez, com o valor certo.
+- PMOC: uma OS por mês nos dois anos. Em junho a anual substitui a mensal, que é a regra do cronograma.
+- Virada do ano: previsões, despesas e numeração seguem sem repetir. Certificado digital: a contagem de dias está certa antes e depois de vencer.
+- O aviso de ART sai em dobro com duas rodadas ao mesmo tempo. A correção está no [PR 1325](https://github.com/35231478/frivo/pull/1325) e não foi repetida aqui.
+
 ## Conferidos, sem defeito
 - Contrato › previsão › Faturar o mês › cancelar › faturar de novo: mesma conta e mesmo valor, sem duplicar.
 - Contrato suspenso e reativado: as previsões saem e voltam uma vez só.

@@ -72,7 +72,7 @@ describe("documento do PMOC: identificação, RT, ART e texto", () => {
     expect(campo(m, "Cliente")).toBe("Hospital Santa Clara (Hospital Santa Clara Ltda)");
     expect(campo(m, "CNPJ/CPF")).toBe("11.222.333/0001-81");
     expect(campo(m, "Local")).toBe("Matriz");
-    expect(campo(m, "Endereço")).toBe("Rua das Flores, 250 — Bloco B — Centro — São Paulo/SP — 01000-000");
+    expect(campo(m, "Endereço")).toBe("Rua das Flores, 250 — Bloco B — Centro — São Paulo/SP — CEP 01000-000");
     expect(campo(m, "Vigência")).toBe("12/11/2026 a 11/11/2027");
     expect(campo(m, "Situação")).toBeUndefined(); // DOC-81: a vigência já diz até quando (antes: "Vigente — expira em 11/11/2027")
     expect(campo(m, "Equipamentos cobertos")).toBe("2");
@@ -276,7 +276,7 @@ describe("documento do PMOC: o PDF", () => {
       "PLANO DE MANUTENÇÃO, OPERAÇÃO E CONTROLE", "Emitido em 12/11/2026", "PMOC 2027 — Hospital Santa Clara", "Vigente · 12/11/2026 a 11/11/2027",
       "Hospital Santa Clara (Hospital Santa Clara Ltda)", "11.222.333/0001-81", "Eng. Roberto Mendes", "5012345-D/SP", "28027230241234567",
       "1. Apresentação e base normativa", "2. Equipamentos cobertos", "3. Cronograma de manutenção", "4. Planejado × executado", "5. Planejamento das atividades",
-      "AC-001", "48.000 BTU/h", "36.000 BTU/h", "Matriz · Térreo · Recepção", "Limpeza Química", "Manter na data original",
+      "AC-001", "48.000 BTU/h", "36.000 BTU/h", "Térreo · Recepção", "Limpeza Química", "Manter na data original",
       "NOV/26", "OUT/27", "25/04", "Limpar os filtros de ar", "Laudo de limpeza química", "Responsável pelo estabelecimento", "CREA 5012345-D/SP",
       "Clima Total · Documento eletrônico", "Emitido em 12/11/2026", "Página 1 de",
     ]) expect(texto, trecho).toContain(trecho);

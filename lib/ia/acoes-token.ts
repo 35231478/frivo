@@ -7,7 +7,11 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
  * confere tudo de novo antes de gravar. Sem SQL: a assinatura é um HMAC com o segredo da sessão (AUTH_SECRET).
  */
 
-export const TIPOS_ACAO = ["criar_os", "agendar_visita", "criar_cobranca"] as const;
+export const TIPOS_ACAO = [
+  "criar_os", "agendar_visita", "criar_cobranca",
+  // Fase 6 (Sua semana): preparadas pela consulta, sem o modelo
+  "gerar_os_pmoc", "renovar_contrato", "lembrete_cobranca", "faturar_mes",
+] as const;
 export type TipoAcao = (typeof TIPOS_ACAO)[number];
 
 /** Validade da proposta: passou disso, o Confirmar pede para preparar de novo */

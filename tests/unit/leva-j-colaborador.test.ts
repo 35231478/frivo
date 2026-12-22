@@ -230,7 +230,9 @@ describe("especialidades junto ao nome do técnico", () => {
   it("as três saídas leem a chave da empresa (padrão ligado): o relatório (interno e do cliente), a OS e o portal", () => {
     const dados = ler("lib/relatorio-os/dados.ts");
     expect(dados).toContain("return c?.mostrarEspecialidadesTecnico ?? true;");
-    expect(dados.match(/montarRelatorioOs\(os, rel, \{ especialidades: await mostrarEspecialidades\(/g)).toHaveLength(2);
+// as duas cargas (interna e do link) montam com as mesmas opções, e a chave da empresa está nelas
+    expect(dados.match(/montarRelatorioOs\(os, rel, await opcoesDaMontagem\(/g)).toHaveLength(2);
+    expect(dados).toMatch(/especialidades, config, [^\n]*\n?[^]*mostrarEspecialidades\(empresaId\)/);
     // a OS desligada nem recebe as especialidades
     // (a chave sai junto com a OS: docs/performance-abertura-telas.md)
     const paginaOs = ler("app/(dashboard)/ordens/[id]/page.tsx");

@@ -4,7 +4,8 @@
  * MEDICAO → APROVACAO → BOLETO → NFSE (quando paga) → CONCLUIDA.
  * D7: 3 tentativas por etapa (1 por dia); na 3ª falha a execução fica em FALHA e avisa no sino.
  */
-import { contratoCobraNaCompetencia, diaFaturamentoDe, passoCobranca } from "@/lib/financeiro/contrato-previsao";
+import { contratoCobraNaCompetencia, diaFaturamentoDe, passoCobranca, somarMeses } from "@/lib/financeiro/contrato-previsao";
+import { inicioDiaBR } from "@/lib/fuso";
 
 export const MAX_TENTATIVAS = 3;
 /** Intervalo entre tentativas: a rotina roda 1×/dia; 23h garante que a próxima rodada diária pega */
@@ -39,6 +40,22 @@ export function competenciaDevida(c: ContratoDaRotina, hoje: { ano: number; mes:
   if (!contratoCobraNaCompetencia(c.dataInicio, c.dataFim, hoje.ano, hoje.mes, passoCobranca(c.periodicidade))) return null;
   if (hoje.dia < diaDeFaturar(c, hoje.ano, hoje.mes, diaCliente)) return null;
   return { ano: hoje.ano, mes: hoje.mes };
+}
+
+/** FX-23: até que dia do mês a rotina ainda olha a competência que venceu no fim do mês anterior */
+export const DIAS_PARA_RECUPERAR = 3;
+/**
+ * FX-23: a competência do mês ANTERIOR que ficou para trás porque a rotina não rodou nos últimos dias dele (dia de faturar
+ * 31, rotina parada no dia 31). Só nos primeiros dias do mês e só o contrato que já estava assim no dia de faturar (nada
+ * salvo nele depois): ligar a chave agora continua sem faturar o mês anterior.
+ */
+export function competenciaAtrasada(c: ContratoDaRotina & { atualizadoEm: Date }, hoje: { ano: number; mes: number; dia: number }, diaCliente?: number | null) {
+  if (hoje.dia > DIAS_PARA_RECUPERAR) return null;
+  const { ano, mes } = somarMeses(hoje.ano, hoje.mes, -1);
+  if (!contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c.periodicidade))) return null;
+  const dia = diaDeFaturar(c, ano, mes, diaCliente);
+  if (dia <= ultimoDia(ano, mes) - DIAS_PARA_RECUPERAR) return null;
+  return c.atualizadoEm.getTime() < inicioDiaBR(ano, mes - 1, dia + 1).getTime() ? { ano, mes } : null;
 }
 
 /** Depois de uma falha: conta a tentativa; na 3ª vira FALHA (sino), senão volta para a fila amanhã */

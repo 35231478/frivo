@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { REGRAS_TIPO_PADRAO, regrasTipoSchema } from "@/lib/tecnico/tipo-sugestao";
 import { carregarRegrasTipo, salvarRegrasTipo } from "@/lib/execucao/tipo-sugestao-server";
@@ -20,6 +20,9 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("configuracoes", "gerenciar");
   if (guard.erro) return guard.resposta;
+  // Caçada PC-4: com o módulo desligado a tela some; a API também não grava (403 com o módulo)
+  const desligado = await exigirModuloNaApi(guard.session.user!.empresaId, "equipamentos");
+  if (desligado) return desligado;
   const body = await req.json().catch(() => null);
   const empresaId = guard.session.user!.empresaId;
   if (body && typeof body === "object" && (body as { padrao?: unknown }).padrao === true && Object.keys(body).length === 1) {

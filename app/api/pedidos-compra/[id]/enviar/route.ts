@@ -7,6 +7,7 @@ import { formatarData, whatsappLink } from "@/lib/utils";
 import { emailConfigAtiva, enviarPedidoCompra } from "@/lib/email";
 import { LABEL_STATUS_PEDIDO, mensagemFornecedor, pedidoEncerrado, podeEnviarPedido, statusAposEnvio, type StatusPedido } from "@/lib/compras/pedido";
 import { carregarPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
 import { saudacao } from "@/lib/mensagens/saudacao";
 
@@ -18,6 +19,8 @@ import { saudacao } from "@/lib/mensagens/saudacao";
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const barrado = bloqueioPainelTecnico(session);
+  if (barrado) return barrado;
   const { id } = await params;
   const u = session.user!;
   const empresaId = u.empresaId;

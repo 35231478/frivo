@@ -96,7 +96,7 @@ export const precoVendaSchema = z.discriminatedUnion("modo", [
   z.object({
     modo: z.literal("margem"),
     margem: z.number({ invalid_type_error: "Informe a margem." }).min(0, "A margem não pode ser negativa.").max(MARGEM_MAX, "A margem sobre a venda precisa ser menor que 100%."),
-    custoBase: z.number({ invalid_type_error: "Sem custo não dá para calcular pela margem." }).positive("Sem custo não dá para calcular pela margem: defina um preço fixo."),
+    custoBase: z.number({ invalid_type_error: "Sem custo, o preço não pode sair da margem." }).positive("Sem custo, o preço não pode sair da margem: defina um preço fixo."),
   }).strict(),
   z.object({
     modo: z.literal("preco"),
