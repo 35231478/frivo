@@ -18,6 +18,7 @@ import {
 } from "@/lib/nfe/fiscal-produto";
 import { MENSAGEM_NUMERO, MENSAGEM_SERIE, NUMERO_NFE_MAXIMO, SERIE_MAXIMA, SERIE_MINIMA } from "@/lib/nfe/serie-nfe";
 import { ORIGEM_MERCADORIA } from "@/lib/compras/rotulos";
+import { OPCOES_FILTRO_SITUACAO_TABELA, whereSituacaoTabela } from "@/lib/precos/tabela-vigente";
 import { padronizarNome, type TipoTexto } from "@/lib/texto/normalizar";
 import { CATEGORIAS } from "@/lib/colaborador/documentos";
 import { TIPOS, TIPOS_DOCUMENTO } from "@/lib/documentos/modelos";
@@ -147,6 +148,8 @@ export interface ColunaCadastro {
    * (relação/contagem). Sem isto a coluna não é ordenável — o servidor só aceita a lista branca.
    */
   ordenar?: string | ((dir: "asc" | "desc") => unknown);
+  /** Largura própria na tabela do computador (px), no lugar da padrão (coluna curta: data, situação, contagem) */
+  largura?: number;
 }
 
 /** Requisito de cada ação: "logado" não existe aqui — use null em listar. */
@@ -162,6 +165,11 @@ export interface FiltroCadastro {
   opcoes?: readonly { valor: string; rotulo: string }[];
   /** Rótulo da opção "sem vínculo" (?param=sem → campo nulo) */
   semValor?: string;
+  /**
+   * Filtro calculado (só com `opcoes`): o where de cada opção, em vez de `campo = valor`. Ex.: a situação da tabela de
+   * preços (vigente, agendada, vencida) depende das datas de hoje, não de uma coluna.
+   */
+  where?: (valor: string) => Record<string, unknown>;
 }
 
 export interface DefCadastro {
@@ -313,6 +321,12 @@ const valorComSinal = z.preprocess((v) => {
 /** Data AAAA-MM-DD; vazio = null */
 const dataOpcional = z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? v.trim().slice(0, 10) : v),
   z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").refine((d) => !Number.isNaN(new Date(`${d}T12:00:00Z`).getTime()), "Data inválida.").nullable());
+/** Frente F: o percentual da regra automática da tabela de preço (−20 = 20% de desconto); vazio = sem regra. Aceita "−20,5" */
+const percentualRegra = z.preprocess((v) => {
+  if (vazio(v)) return null;
+  if (typeof v === "string") { const n = Number(v.trim().replace("−", "-").replace(",", ".")); return Number.isFinite(n) ? n : v; }
+  return v;
+}, z.number({ invalid_type_error: "Informe o percentual da regra." }).min(-100, "O desconto vai até 100%.").max(1000, "O acréscimo vai até 1000%.").nullable());
 /** Uma opção de uma lista fechada (texto); vazio = null */
 const opcaoDe = (lista: readonly string[], msg: string) =>
   z.preprocess((v) => (vazio(v) ? null : v), z.string().refine((x) => lista.includes(x), msg).nullable());
@@ -768,7 +782,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     entidade: "tabelas-preco", modelo: "tabelaPreco", massa: true, singular: "tabela de preços", plural: "tabelas de preços", feminino: true, perguntarAoFechar: true,
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", editorProprio: true,
     busca: ["nome", "descricao"],
-    incluir: { _count: { select: { itens: true, clientes: true } } },
+    incluir: { _count: { select: { itens: true, clientes: true, contratos: true } } },
     // Os itens só no registro único (o editor busca ao abrir): a lista e os seletores ficam leves
     incluirItem: {
       itens: { include: { servico: { select: { id: true, nome: true, valorPadrao: true, ativo: true } }, produto: { select: { id: true, nome: true, valorPadrao: true, ativo: true } } } },
@@ -780,13 +794,22 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "nome", label: "Nome", obrigatorio: true },
       { key: "descricao", label: "Descrição", tipo: "textarea" },
     ],
-    colunas: [{ key: "nome", label: "Tabela", ordenar: "nome" }, { key: "itens", label: "Itens", ordenar: (dir) => ({ itens: { _count: dir } }) }, { key: "uso", label: "Clientes", ordenar: (dir) => ({ clientes: { _count: dir } }) }],
+    // Frente F (item 1, referência de mercado): término, método de ajuste e situação em colunas próprias
+    colunas: [
+      { key: "nome", label: "Tabela", ordenar: "nome" }, { key: "vigenciaFim", label: "Término", ordenar: "vigenciaFim", largura: 96 },
+      { key: "regraPercentual", label: "Ajuste", ordenar: "regraPercentual", largura: 120 }, { key: "situacaoTabela", label: "Situação", largura: 96 },
+      { key: "itens", label: "Itens", ordenar: (dir) => ({ itens: { _count: dir } }), largura: 64 }, { key: "uso", label: "Clientes", ordenar: (dir) => ({ clientes: { _count: dir } }) },
+    ],
+    filtros: [{ param: "situacao", campo: "rascunho", rotulo: "Situação", opcoes: OPCOES_FILTRO_SITUACAO_TABELA, where: (v) => whereSituacaoTabela(v) }],
     ...schemas({
       nome: z.string().trim().min(2, "Informe o nome da tabela.").max(120), descricao: textoOpcional(1000),
       // D4: não exigido; a tabela nova grava o padrão da coluna (Personalizada) e a edição sem ele não mexe no gravado
       tipo: z.enum(["PADRAO", "CONTRATO", "PERSONALIZADA"]), precosBloqueados: z.boolean(),
       itens: z.array(itemTabelaSchema).max(2000),
-    }, { descricao: null, tipo: "PERSONALIZADA", precosBloqueados: false, itens: [] }),
+      // Frente F (item 1): regra automática (% sobre o catálogo, −100 a 1000), vigência e rascunho (lib/precos/tabela-vigente)
+      regraPercentual: percentualRegra, regraAplicaEm: opcaoDe(["TODOS", "SERVICOS", "PRODUTOS"], "Escolha onde a regra vale."),
+      vigenciaInicio: dataOpcional, vigenciaFim: dataOpcional, rascunho: booleano,
+    }, { descricao: null, tipo: "PERSONALIZADA", precosBloqueados: false, itens: [], regraPercentual: null, regraAplicaEm: null, vigenciaInicio: null, vigenciaFim: null, rascunho: false }),
   },
   "termos-referencia": {
     entidade: "termos-referencia", modelo: "termoReferenciaTemplate", massa: true, singular: "termo de referência", plural: "termos de referência",
@@ -1333,14 +1356,19 @@ export function mapaOrdemCadastro(def: DefCadastro): MapaOrdem {
 export function whereCadastro(def: DefCadastro, empresaId: string, f: { ativo: FiltroAtivo; q?: string | null; filtros?: Record<string, string | null | undefined> }) {
   const q = f.q?.trim();
   // Filtros por vínculo (?categoria=id | sem): só os declarados no registro, nunca um campo qualquer da URL
-  const vinculos = Object.fromEntries((def.filtros ?? []).flatMap((fl) => {
+  const valido = (fl: FiltroCadastro) => {
     const v = f.filtros?.[fl.param]?.trim();
     // Opções fixas: valor fora da lista não filtra (nunca vai cru para o banco)
-    if (v && fl.opcoes && !fl.opcoes.some((o) => o.valor === v)) return [];
+    return v && !(fl.opcoes && !fl.opcoes.some((o) => o.valor === v)) ? v : null;
+  };
+  const vinculos = Object.fromEntries((def.filtros ?? []).filter((fl) => !fl.where).flatMap((fl) => {
+    const v = valido(fl);
     return !v ? [] : [[fl.campo, v === "sem" ? null : v]];
   }));
+  // Filtros calculados: cada um entra num AND (não se misturam com a busca nem com os vínculos)
+  const calculados = (def.filtros ?? []).flatMap((fl) => { const v = fl.where && fl.opcoes ? valido(fl) : null; return v ? [fl.where!(v)] : []; });
   return {
-    empresaId, ...vinculos,
+    empresaId, ...vinculos, ...(calculados.length ? { AND: calculados } : {}),
     ...(f.ativo === "sim" ? { ativo: true } : f.ativo === "nao" ? { ativo: false } : {}),
     ...(q ? { OR: [
       ...def.busca.map((k) => ({ [k]: { contains: q, mode: "insensitive" as const } })),

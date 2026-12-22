@@ -63,12 +63,14 @@ const ALVO_LINHA = "este item da OS";
  * preço aplicado NESTA OS; o catálogo nunca muda). Registro fechado (OS assinada pelo cliente, faturada ou com
  * nota) trava as linhas: cadeado com o motivo no ⓘ, e nada entra nem sai. O servidor confere de novo.
  */
-export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao = null, verCusto = false, regraMateriais = null, modoMateriaisCampo = null, podeFaturarMateriais = false, materiaisAFaturar = 0, soTipo = null, onMudou }: {
+export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoId = null, situacao = null, verCusto = false, regraMateriais = null, modoMateriaisCampo = null, podeFaturarMateriais = false, materiaisAFaturar = 0, soTipo = null, onMudou }: {
   /**
    * OS igual ao Field (parte 4): a aba Serviços e a aba Produtos mostram só o seu tipo, com o cabeçalho do Field
    * ("Serviços (n)" e o botão de adicionar), a lista vazia com o zero e o total no rodapé. Sem ele, a lista de antes.
    */
   soTipo?: Tipo | null;
+  /** Frente F (item 1): o contrato da OS; a tabela de preço dele vale no lugar da do cliente */
+  contratoId?: string | null;
   /** Gravou algo: a tela recarrega os dados (a outra aba abre com os itens novos, como a peça que veio do serviço) */
   onMudou?: () => void;
   /** "Cobrança à parte": materiais conferidos ainda não faturados */
@@ -100,7 +102,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
   // A tabela de preço do cliente (a mesma do orçamento, hooks/use-tabela-preco-cliente): o item que está nela tem o
   // preço travado ao editar; e (Anotações 03/12) os seletores oferecem só o que o cliente pode ver — sem tabela, o
   // catálogo geral; com tabela, os dela primeiro; exclusivo de outra tabela, nunca (lib/precos/catalogo-cliente)
-  const { tabela: tabelaCliente, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteId);
+  const { tabela: tabelaCliente, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteId, contratoId);
   const tabela = tabelaCliente?.itens ?? null;
   const naTabela = (i: { servicoId?: string | null; produtoId?: string | null }) => {
     const id = i.servicoId ?? i.produtoId;
