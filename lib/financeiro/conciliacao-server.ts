@@ -13,6 +13,7 @@
  * Uma linha CONCILIADO cujo lançamento do Frivo deixou de valer (recebimento ou pagamento estornado, conta cancelada
  * ou excluída, transferência excluída) volta a contar como pendente: nada fica preso a um movimento que não existe.
  */
+import { lotesDeIds } from "@/lib/lotes-ids";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -685,17 +686,16 @@ export async function movimentosConciliados(empresaId: string, ids: string[], db
     if (m?.recebimentoId) rec.push(m.recebimentoId); else if (m?.pagamentoId) pag.push(m.pagamentoId); else if (m?.transferenciaId) tra.push(m.transferenciaId);
   }
   if (!rec.length && !pag.length && !tra.length) return new Set();
-  const ligs = await db.conciliacao.findMany({
-    where: {
-      empresaId, ...LIGACAO_VALENDO,
-      OR: [
-        ...(rec.length ? [{ recebimentoId: { in: [...new Set(rec)] } }] : []),
-        ...(pag.length ? [{ pagamentoId: { in: [...new Set(pag)] } }] : []),
-        ...(tra.length ? [{ transferenciaId: { in: [...new Set(tra)] } }] : []),
-      ],
-    },
+  // Em lotes (lib/lotes-ids): com anos de extrato, a lista de ids passa do limite de parâmetros do PostgreSQL
+  const consultas = [
+    ...lotesDeIds([...new Set(rec)]).map((ids) => ({ recebimentoId: { in: ids } })),
+    ...lotesDeIds([...new Set(pag)]).map((ids) => ({ pagamentoId: { in: ids } })),
+    ...lotesDeIds([...new Set(tra)]).map((ids) => ({ transferenciaId: { in: ids } })),
+  ];
+  const ligs = (await Promise.all(consultas.map((ou) => db.conciliacao.findMany({
+    where: { empresaId, ...LIGACAO_VALENDO, OR: [ou] },
     select: { recebimentoId: true, pagamentoId: true, transferenciaId: true, extratoItem: { select: { contaBancariaId: true } }, transferencia: { select: { contaOrigemId: true, contaDestinoId: true } } },
-  });
+  })))).flat();
   const r = new Set<string>();
   for (const l of ligs) {
     if (l.recebimentoId) r.add(`r-${l.recebimentoId}`);

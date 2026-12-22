@@ -1,5 +1,6 @@
 "use client";
 
+import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import Link from "next/link";
 import { ClipboardCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,9 @@ import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio 
 import { Dica } from "@/components/ui/dica";
 
 export interface SituacaoOrcamentosViewProps extends Omit<SituacaoOrcamentos, "etapa"> {
+  /** A página da lista (lib/relatorios/pagina.ts): as linhas acima são só as dela; os totais são de todas */
+  pagina?: { pagina: number; porPagina: number; total: number };
+
   periodo: PeriodoTela;
   etapa: EtapaCiclo | null;
 }
@@ -114,7 +118,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
           <div className="card overflow-hidden" data-lista-orcamentos-situacao>
             <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-ink">{p.etapa ? `Orçamentos: ${LABELS_ETAPA[p.etapa].toLowerCase()}` : "Orçamentos"}</h2>
-              <span className="text-xs text-ink-muted">{plural(p.orcamentos.length)}</span>
+              <span className="text-xs text-ink-muted">{plural(p.pagina?.total ?? p.orcamentos.length)}</span>
             </div>
             {p.orcamentos.length === 0 ? (
               <p className="px-3 py-6 text-sm text-ink-muted text-center">Nenhum orçamento nesta etapa.</p>
@@ -149,6 +153,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
                 </table>
               </div>
             )}
+            {p.pagina && <PaginacaoRelatorio {...p.pagina} rotulo="orçamentos" />}
           </div>
         </>
       )}

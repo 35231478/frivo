@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, HandCoins } from "lucide-react";
+import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
@@ -23,9 +24,11 @@ export interface BaixasViewProps {
   lados: LadoBaixas[];
   conta: string | null;
   contas: { id: string; nome: string }[];
+  /** As baixas da página (lib/relatorios/pagina.ts); `total` e `porConta` são de todas */
   linhas: BaixaAnalise[];
   total: ValoresBaixas;
   porConta: ContaBaixas[];
+  pagina?: { pagina: number; porPagina: number; total: number };
 }
 
 const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
@@ -48,6 +51,7 @@ export function BaixasView(p: BaixasViewProps) {
   const navegar = (m: Record<string, string | null>) => {
     const q = new URLSearchParams(sp.toString());
     for (const [k, v] of Object.entries(m)) { if (v === null || v === "") q.delete(k); else q.set(k, v); }
+    q.delete("pagina"); // outro filtro: volta para a primeira página
     const s = q.toString();
     router.push(`${hrefBaixas()}${s ? `?${s}` : ""}`);
   };
@@ -186,12 +190,13 @@ export function BaixasView(p: BaixasViewProps) {
                   ))}
                   <tr className="bg-surface-alt/40 font-semibold" data-baixa="total">
                     <td className="sticky left-0 z-10 bg-surface-alt px-3 py-2 text-ink max-sm:text-xs" colSpan={1}>Total</td>
-                    <td className="px-3 py-2 text-ink-muted font-normal" colSpan={3}>{p.total.quantidade} {p.total.quantidade === 1 ? "baixa" : "baixas"}</td>
+                    <td className="px-3 py-2 text-ink-muted font-normal" colSpan={3}>{p.total.quantidade.toLocaleString("pt-BR")} {p.total.quantidade === 1 ? "baixa" : "baixas"}</td>
                     <Valores v={p.total} forte />
                   </tr>
                 </tbody>
               </table>
             </div>
+            {p.pagina && <PaginacaoRelatorio {...p.pagina} rotulo={p.lado === "receber" ? "recebimentos" : "pagamentos"} />}
           </div>
         </>
       )}

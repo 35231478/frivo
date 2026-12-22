@@ -4,6 +4,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { TITULO_POSICAO } from "@/lib/financeiro/posicao-contas";
 import { ladosDaPosicao, posicaoDaEmpresa } from "@/lib/financeiro/posicao-contas-server";
 import { PosicaoContasView } from "@/components/financeiro/posicao-contas-view";
+import { paginaDoRelatorio } from "@/lib/relatorios/pagina";
 
 export const metadata: Metadata = { title: TITULO_POSICAO };
 
@@ -19,5 +20,12 @@ export default async function PosicaoContasPage({ searchParams }: { searchParams
   const lados = ladosDaPosicao(u);
   if (!lados.length) redirect("/sem-permissao");
   const p = await posicaoDaEmpresa(u.empresaId, sp, lados);
-  return <PosicaoContasView periodo={p.periodo} lado={p.lado} lados={lados} busca={p.busca} linhas={p.linhas} total={p.total} />;
+  // A lista vai por página; o resumo, o total e o Exportar continuam com todas as linhas
+  const pg = paginaDoRelatorio(p.linhas, sp);
+  return (
+    <PosicaoContasView
+      periodo={p.periodo} lado={p.lado} lados={lados} busca={p.busca} linhas={pg.linhas} total={p.total}
+      pagina={{ pagina: pg.pagina, porPagina: pg.porPagina, total: pg.total }}
+    />
+  );
 }

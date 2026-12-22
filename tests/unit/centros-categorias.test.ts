@@ -72,11 +72,11 @@ describe("Análise por centros de custo", () => {
     expect(seriesCentros(a)[0].cor).toBe(seriesCentros(todos).find((x) => x.id === "b")!.cor);
   });
 
-  it("o Exportar: o resumo (com o inativo marcado) e o saldo mensal; o endereço e o arquivo", () => {
+  it("o Exportar: o resumo (com o inativo marcado; despesas com menos, como na tela) e o saldo mensal; o endereço e o arquivo", () => {
     const a = montarAnaliseCentros({ movimentos, centros, meses });
     const t = tabelaCentros(a, { rotuloPeriodo: "Março a abril", arquivo: "x" });
     expect(t.secoes[0].linhas.map((l) => l.celulas)).toEqual([
-      ["Obra Alfa", 1000.3, 0, 1000.3, 100], ["Obra Beta (inativo)", 0, 300, -300, null], ["Sem centro de custo", 0, 50, -50, null], ["Total", 1000.3, 350, 650.3, 65],
+      ["Obra Alfa", 1000.3, 0, 1000.3, 100], ["Obra Beta (inativo)", 0, -300, -300, null], ["Sem centro de custo", 0, -50, -50, null], ["Total", 1000.3, -350, 650.3, 65],
     ]);
     expect(t.secoes[1].colunas.map((c) => c.titulo)).toEqual(["Centro de custo", "mar/2026", "abr/2026", "Total"]);
     expect(t.secoes[1].linhas.at(-1)!.celulas).toEqual(["Total", 1000.3, -350, 650.3]);

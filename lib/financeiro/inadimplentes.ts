@@ -176,10 +176,25 @@ export function csvInadimplentes(clientes: ClienteInadimplente[]): string {
   const campo = (s: string) => (/[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
   const dia = (iso: string) => iso.split("-").reverse().join("/");
   const linhas = ["Cliente;Número;Descrição;Vencimento;Dias de atraso;Faixa;Saldo em aberto"];
+  let qtd = 0, centavos = 0;
+  const porFaixa = new Map<FaixaAtraso, { qtd: number; centavos: number }>();
   for (const c of clientes) {
     for (const p of c.parcelas) {
       const faixa = FAIXAS_ATRASO.find((f) => f.id === p.faixa)!.rotulo;
       linhas.push([campo(c.nome), campo(p.numero), campo(p.descricao), dia(p.vencimento), String(p.dias), faixa, num(p.saldo)].join(";"));
+      const cent = Math.round(p.saldo * 100);
+      qtd++; centavos += cent;
+      const f = porFaixa.get(p.faixa) ?? { qtd: 0, centavos: 0 };
+      porFaixa.set(p.faixa, { qtd: f.qtd + 1, centavos: f.centavos + cent });
+    }
+  }
+  // Os totais da tela também no arquivo, somados em centavos: o total geral e o de cada faixa de atraso (os cartões)
+  const parcelas = (n: number) => `${n} ${n === 1 ? "parcela" : "parcelas"}`;
+  if (qtd) {
+    linhas.push(["Total", "", parcelas(qtd), "", "", "", num(centavos / 100)].join(";"));
+    for (const f of FAIXAS_ATRASO) {
+      const t = porFaixa.get(f.id);
+      if (t) linhas.push([`Total ${f.rotulo}`, "", parcelas(t.qtd), "", "", f.rotulo, num(t.centavos / 100)].join(";"));
     }
   }
   return linhas.join("\n");
@@ -283,9 +298,12 @@ export function csvResolvidas(lista: ContaResolvida[]): string {
   const num = (v: number) => v.toFixed(2).replace(".", ",");
   const campo = (s: string) => (/[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
   const linhas = ["Cliente;Número;Descrição;Vencimento;Resolvida em;Como;Dias de atraso;Valor"];
+  let centavos = 0;
   for (const c of lista) {
     linhas.push([campo(c.clienteNome), campo(c.numero), campo(c.descricao), diaBR(c.vencimento), diaBR(c.resolvidaEm), ROTULO_RESOLVEU[c.como], String(c.dias), num(c.valor)].join(";"));
+    centavos += Math.round(c.valor * 100);
   }
+  if (lista.length) linhas.push(["Total", "", `${lista.length} ${lista.length === 1 ? "conta" : "contas"}`, "", "", "", "", num(centavos / 100)].join(";"));
   return linhas.join("\n");
 }
 
