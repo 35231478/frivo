@@ -31,3 +31,21 @@ describe("veículo por cima da lista", () => {
     expect(form.match(/painel \? painel\.fechar\(\) : router\.back\(\)/g)).toHaveLength(2);
   });
 });
+
+describe("aproveitamento da tela (auditoria Field, lote 3)", () => {
+  it("veículo: na Identificação os dados vêm antes do leitor do CRLV e das fotos (a primeira linha visível sem rolar)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const s = readFileSync("components/forms/veiculo-form.tsx", "utf8");
+    const aba = s.slice(s.indexOf("{/* ABA 1 — Identificação */}"), s.indexOf("{/* ABA 2 — Responsável */}"));
+    expect(aba.indexOf('title="Dados do veículo"')).toBeGreaterThan(-1);
+    expect(aba.indexOf('title="Dados do veículo"')).toBeLessThan(aba.indexOf("<CrlvPorFoto"));
+    expect(aba.indexOf("<CrlvPorFoto")).toBeLessThan(aba.indexOf("<PedirFotosVeiculo"));
+    expect(aba.indexOf("<PedirFotosVeiculo")).toBeLessThan(aba.indexOf('title="Fotos do veículo"'));
+  });
+
+  it("orçamento: o Compras sem pedidos é uma linha só (sem o cartão vazio)", async () => {
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync("app/(dashboard)/orcamentos/[id]/page.tsx", "utf8")).toContain("<ComprasSecao orcamentoId={orcamento.id} semVazio />");
+    expect(readFileSync("components/compras/compras-secao.tsx", "utf8")).toMatch(/semVazio \? null : <p[^>]*>Nenhum pedido de compra para este registro\.<\/p>/);
+  });
+});
