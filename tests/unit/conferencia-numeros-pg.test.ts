@@ -178,6 +178,26 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
     expect(analise.receitas.map((c) => [c.nome, c.valor])).toEqual([["Manutenção", 11096.12], ["Instalação", 333.33], ["Projeto", 33.33]]);
   });
 
+  it("relatórios novos: centros de custo, categorias por mês, posição de contas e situação dos contratos com os mesmos números", async () => {
+    const { analiseCentrosDaEmpresa } = await import("@/lib/financeiro/centros-analise-server");
+    const { categoriasMensalDaEmpresa } = await import("@/lib/financeiro/categorias-mensal-server");
+    const { posicaoDaEmpresa } = await import("@/lib/financeiro/posicao-contas-server");
+    const { situacaoContratosDaEmpresa } = await import("@/lib/financeiro/situacao-contratos-server");
+    // Receitas 17.773,45 + 88,34 + 40,00; despesas 650,00 + 7.845,90 + 15,00 + 52,50; o saldo é o resultado da DRE
+    const ano = await analiseCentrosDaEmpresa("e1", {}, agora);
+    expect(ano.total).toMatchObject({ receitas: 17901.79, despesas: 8563.4, saldo: 9338.39 });
+    expect(ano.meses.slice(9).map((m) => m.saldo)).toEqual([2829.84, 9004.5, -2495.95]);
+    expect((await analiseCentrosDaEmpresa("e1", { mes: "2026-12" }, agora)).linhas.map((l) => [l.nome, l.saldo])).toEqual([["Campo", -487.21], ["Sede", -2008.74]]);
+    const cat = await categoriasMensalDaEmpresa("e1", { lado: "previsto", tipo: "despesas" }, agora);
+    expect(cat.meses.slice(9).map((m) => m.total)).toEqual([1200, 2845.5, 3375.4]);
+    expect(cat.linhas.map((l) => [l.nome, l.valores[11]]).filter(([, v]) => v)).toEqual(expect.arrayContaining([["Material", 1785.4], ["Escritório", 390], ["Aluguel", 1200]]));
+    expect((await posicaoDaEmpresa("e1", { mes: "2026-12", lado: "receber" }, ["receber", "pagar"], agora)).total).toMatchObject({ vencido: 1033.33, aVencer: 10306, emAberto: 11339.33, baixado: 123.45, perda: 0 });
+    expect((await posicaoDaEmpresa("e1", { mes: "2026-12", lado: "pagar" }, ["receber", "pagar"], agora)).total).toMatchObject({ vencido: 1900, aVencer: 1090, emAberto: 2990, baixado: 385.4 });
+    // Contrato: 1.234,56 em novembro e 1.302,46 em dezembro
+    const ct = (await situacaoContratosDaEmpresa("e2", {}, agora)).total;
+    expect(soma([ct.aFaturar, ct.aVencer, ct.vencido, ct.recebido])).toBe(2537.02);
+  });
+
   it("rateio: o filtro de categoria e de centro acha a conta por qualquer linha, no extrato e na competência", async () => {
     const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
     const { competenciaDaEmpresa } = await import("@/lib/financeiro/competencia-server");

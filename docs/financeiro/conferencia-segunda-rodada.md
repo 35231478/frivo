@@ -132,6 +132,8 @@ Os prints estão em `docs/financeiro/prints/numeros2-*-antes-*` e `numeros2-*-de
 - Folha dos quatro regimes, com lançamento excluído, de outro mês ou de pessoa inativa.
 - Aumento de salário: não muda o mês já fechado nem a obra já apontada.
 - Custo médio, kit, bonificação e estorno de saída.
+- Os relatórios que entraram na master em 22/12: Análise por centros de custo, Receitas e despesas por categoria, Posição de
+  contas e Situação dos contratos batem com a planilha da primeira rodada.
 - Uma empresa nunca vê números de outra.
 
 ## 4. Para decidir
