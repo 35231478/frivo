@@ -5,7 +5,7 @@
  *  - lembrete: o Confirmar registra e devolve o botão que abre o WhatsApp (link externo validado);
  *  - nível 1 ou sem permissão: o cartão mostra o motivo no lugar da ação; nenhum cartão (ou 403): o bloco some;
  *  - sem conexão: aviso discreto e nova tentativa quando a conexão volta, sem travar a tela;
- *  - níveis: acima do teto desabilitado com o motivo; mudar grava e, com erro, volta ao anterior; sem o SQL, só leitura.
+ *  - níveis: uma linha por ação com seletor; acima do teto a opção fica desabilitada; mudar grava e, com erro, volta ao anterior; sem o SQL, só leitura.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -155,35 +155,56 @@ describe("Sua semana", () => {
 });
 
 describe("Níveis de autonomia", () => {
-  it("acima do teto: desabilitado com o motivo; só gerar as OS do PMOC tem o nível 3", async () => {
+  const seletor = (tipo: string) => q(`[data-tipo-autonomia="${tipo}"] select`) as HTMLSelectElement;
+  const escolher = async (tipo: string, nivel: number) => {
+    const s = seletor(tipo);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(s, String(nivel));
+      s.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await esperar();
+  };
+  const desabilitados = (tipo: string) => [...seletor(tipo).options].filter((o) => o.disabled).map((o) => o.textContent);
+
+  it("uma linha por ação, com um seletor e o rótulo ligado a ele", async () => {
     act(() => root.render(createElement(NiveisAutonomia, { inicial: MAPA_PADRAO, semTabela: false })));
-    const tres = qs('[data-nivel="3"]');
-    expect(tres.filter((b) => !(b as HTMLButtonElement).disabled).map((b) => b.closest("[data-tipo-autonomia]")!.getAttribute("data-tipo-autonomia"))).toEqual(["gerar_os_pmoc"]);
-    expect(q('[data-tipo-autonomia="faturar_mes"] [data-motivo-teto]')!.textContent).toMatch(/dinheiro/);
-    expect(q('[data-tipo-autonomia="lembrete_cobranca"] [data-motivo-teto]')!.textContent).toMatch(/Mensagem ao cliente/);
-    expect(q('[data-tipo-autonomia="gerar_os_pmoc"] [data-motivo-teto]')).toBeNull();
-    expect(q('[data-tipo-autonomia="abrir_os"] [data-nivel="2"]')!.getAttribute("aria-checked")).toBe("true");
+    expect(qs("[data-tipo-autonomia]")).toHaveLength(7);
+    expect(qs("[data-tipo-autonomia] button")).toHaveLength(0);
+    const s = seletor("abrir_os");
+    expect([...s.options].map((o) => o.textContent)).toEqual(["Desligado", "Só mostrar", "Preparar e confirmar", "Fazer e avisar"]);
+    expect(s.value).toBe("2");
+    expect(q(`label[for="${s.id}"]`)!.textContent).toContain("Abrir OS");
   });
 
-  it("mudar grava pelo PUT e marca o que o servidor devolveu", async () => {
+  it("acima do teto: a opção fica desabilitada e o motivo vai para o leitor de tela", async () => {
     act(() => root.render(createElement(NiveisAutonomia, { inicial: MAPA_PADRAO, semTabela: false })));
-    await clicar(q('[data-tipo-autonomia="abrir_os"] [data-nivel="1"]'));
+    expect(desabilitados("gerar_os_pmoc")).toEqual([]);
+    for (const t of ["abrir_os", "agendar_visita", "renovar_contrato", "criar_cobranca", "faturar_mes", "lembrete_cobranca"]) expect(desabilitados(t), t).toEqual(["Fazer e avisar"]);
+    expect(q('[data-tipo-autonomia="faturar_mes"] [data-motivo-teto]')!.textContent).toMatch(/dinheiro/);
+    expect(q('[data-tipo-autonomia="lembrete_cobranca"] [data-motivo-teto]')!.textContent).toMatch(/Mensagem ao cliente/);
+    expect(seletor("faturar_mes").getAttribute("aria-describedby")).toBe("motivo-faturar_mes");
+    expect(q('[data-tipo-autonomia="gerar_os_pmoc"] [data-motivo-teto]')).toBeNull();
+  });
+
+  it("mudar grava pelo PUT e mostra o que o servidor devolveu", async () => {
+    act(() => root.render(createElement(NiveisAutonomia, { inicial: MAPA_PADRAO, semTabela: false })));
+    await escolher("abrir_os", 1);
     expect(chamadas.find((c) => c.url === "/api/ia/autonomia")).toMatchObject({ metodo: "PUT", corpo: { tipo: "abrir_os", nivel: 1 } });
-    expect(q('[data-tipo-autonomia="abrir_os"] [data-nivel="1"]')!.getAttribute("aria-checked")).toBe("true");
+    expect(seletor("abrir_os").value).toBe("1");
   });
 
   it("erro do servidor: volta ao nível anterior e mostra o motivo", async () => {
     autonomia = () => new Response(JSON.stringify({ erro: "Sem permissão." }), { status: 403 });
     act(() => root.render(createElement(NiveisAutonomia, { inicial: MAPA_PADRAO, semTabela: false })));
-    await clicar(q('[data-tipo-autonomia="agendar_visita"] [data-nivel="0"]'));
-    expect(q('[data-tipo-autonomia="agendar_visita"] [data-nivel="2"]')!.getAttribute("aria-checked")).toBe("true");
+    await escolher("agendar_visita", 0);
+    expect(seletor("agendar_visita").value).toBe("2");
     expect(q('[data-tipo-autonomia="agendar_visita"] [role="alert"]')!.textContent).toBe("Sem permissão.");
   });
 
   it("sem o SQL: mostra os padrões, avisa e não grava", async () => {
     act(() => root.render(createElement(NiveisAutonomia, { inicial: MAPA_PADRAO, semTabela: true, mudancas: [] })));
     expect(q("[data-autonomia-sem-sql]")).not.toBeNull();
-    expect(qs("[data-nivel]").every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+    expect(qs("[data-tipo-autonomia] select").every((s) => (s as HTMLSelectElement).disabled)).toBe(true);
     expect(chamadas).toHaveLength(0);
   });
 

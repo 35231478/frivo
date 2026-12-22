@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { cn } from "@/lib/utils";
+import { Select } from "@/components/ui/select";
 import { Dica } from "@/components/ui/dica";
 import {
   AUTONOMIA, DESCRICAO_NIVEL, NIVEIS, ROTULO_NIVEL, TIPOS_AUTONOMIA, motivoDoTeto, tetoDoTipo,
@@ -9,8 +9,8 @@ import {
 } from "@/lib/ia/autonomia";
 
 /**
- * Configurações › Frivo IA: os níveis de autonomia por tipo de ação (Fase 6). Cada linha mostra só os níveis que o
- * tipo aceita (o teto vem de lib/ia/autonomia e é conferido de novo no servidor e no banco).
+ * Configurações › Frivo IA: os níveis de autonomia por tipo de ação (Fase 6). Uma linha por ação com um seletor; o nível acima do teto fica desabilitado na lista (o
+ * teto vem de lib/ia/autonomia e é conferido de novo no servidor e no banco).
  */
 export function NiveisAutonomia({ inicial, semTabela, mudancas = [] }: {
   inicial: MapaAutonomia; semTabela: boolean; mudancas?: { texto: string; detalhe: string }[];
@@ -42,42 +42,37 @@ export function NiveisAutonomia({ inicial, semTabela, mudancas = [] }: {
     <section className="bg-white rounded-card border border-surface-border" aria-label="Níveis de autonomia" data-niveis-autonomia>
       <div className="px-4 pt-4 pb-2 flex items-center gap-1.5">
         <h2 className="text-sm font-semibold text-ink">Níveis de autonomia</h2>
-        <Dica rotulo="Sobre os níveis" texto="Cada tipo de ação tem um nível: Desligado não aparece; Só mostrar traz o número e a lista; Preparar e confirmar deixa a ação pronta e só grava com o Confirmar; Fazer e avisar deixa a rotina diária fazer e registrar. Dinheiro, nota, boleto e mensagem ao cliente ficam no máximo em Preparar e confirmar. Toda mudança fica no registro do Frivo IA." />
+        <Dica rotulo="Sobre os níveis" texto="Cada tipo de ação tem um nível; o que fica cinza na lista passa do teto do tipo. Desligado não aparece; Só mostrar traz o número e a lista; Preparar e confirmar deixa a ação pronta e só grava com o Confirmar; Fazer e avisar deixa a rotina diária fazer e registrar. Dinheiro, nota, boleto e mensagem ao cliente ficam no máximo em Preparar e confirmar. Toda mudança fica no registro do Frivo IA." />
       </div>
       {semTabela && (
         <p className="mx-4 mb-2 rounded-card bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-autonomia-sem-sql>
           Valem os níveis padrão. A gravação depende do SQL da Fase 6.
         </p>
       )}
-      <ul className="divide-y divide-surface-border">
+      <ul className="divide-y divide-surface-border border-t border-surface-border">
         {TIPOS_AUTONOMIA.map((tipo) => {
           const teto = tetoDoTipo(tipo);
           const motivo = motivoDoTeto(tipo);
+          const idMotivo = `motivo-${tipo}`;
           return (
-            <li key={tipo} className="px-4 py-3 space-y-2" data-tipo-autonomia={tipo}>
-              <div>
-                <p className="text-sm font-medium text-ink">{AUTONOMIA[tipo].rotulo}</p>
-                <p className="text-xs text-ink-muted">{AUTONOMIA[tipo].onde}</p>
-              </div>
-              <div role="radiogroup" aria-label={AUTONOMIA[tipo].rotulo} className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                {NIVEIS.map((n) => {
-                  const acima = n > teto;
-                  const marcado = niveis[tipo] === n;
-                  return (
-                    <button key={n} type="button" role="radio" aria-checked={marcado} disabled={acima || semTabela || gravando === tipo}
-                      title={acima ? motivo ?? undefined : DESCRICAO_NIVEL[n]} onClick={() => mudar(tipo, n)} data-nivel={n}
-                      className={cn(
-                        "min-h-[40px] rounded-card border px-2 text-xs font-semibold touch-target",
-                        marcado ? "border-acento bg-acento-claro text-ink" : "border-surface-border bg-white text-ink",
-                        acima && "text-ink-muted bg-surface-alt",
-                      )}>
+            <li key={tipo} className="px-4 py-2.5" data-tipo-autonomia={tipo}>
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor={`nivel-${tipo}`} className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-ink">{AUTONOMIA[tipo].rotulo}</span>
+                  <span className="block text-xs text-ink-muted">{AUTONOMIA[tipo].onde}</span>
+                </label>
+                <Select id={`nivel-${tipo}`} value={String(niveis[tipo])} disabled={semTabela || gravando === tipo}
+                  onChange={(e) => mudar(tipo, Number(e.target.value) as NivelAutonomia)} title={motivo ?? undefined}
+                  aria-describedby={motivo ? idMotivo : undefined} className="w-auto shrink-0 py-2" data-seletor-nivel>
+                  {NIVEIS.map((n) => (
+                    <option key={n} value={n} disabled={n > teto} title={DESCRICAO_NIVEL[n]}>
                       {ROTULO_NIVEL[n]}
-                    </button>
-                  );
-                })}
+                    </option>
+                  ))}
+                </Select>
               </div>
-              {motivo && <p className="text-xs text-ink-muted" data-motivo-teto>{motivo}</p>}
-              {erro?.tipo === tipo && <p className="text-xs text-atrasado-texto" role="alert">{erro.texto}</p>}
+              {motivo && <span id={idMotivo} className="sr-only" data-motivo-teto>{motivo}</span>}
+              {erro?.tipo === tipo && <p className="mt-1 text-xs text-atrasado-texto" role="alert">{erro.texto}</p>}
             </li>
           );
         })}
