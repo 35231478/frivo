@@ -104,13 +104,16 @@ export function AnexosManager({ clienteId, base: baseProp, anexosIniciais, somen
         <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>
       )}
 
-      <input
-        ref={inputRef}
-        type="file"
-        accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp"
-        onChange={handleUpload}
-        className="hidden"
-      />
+      {/* Só leitura (ex.: a visualização do fornecedor): nenhum campo de formulário */}
+      {!somenteLeitura && (
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp"
+          onChange={handleUpload}
+          className="hidden"
+        />
+      )}
 
       {anexos.length > 0 && (
         <div className="space-y-2">

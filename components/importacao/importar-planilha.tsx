@@ -211,14 +211,13 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
       {/* 1. Pela nota: de onde vêm os XML (no lugar do modelo) */}
       {aceitaXml && (
         <section className="card-padded space-y-2" data-passo-xml>
-          <h2 className="card-title">1. Separe os XML das notas fiscais de venda</h2>
-          <p className="text-sm text-ink-muted">
-            O XML de cada NF-e emitida pela empresa (o emissor de notas ou a contabilidade fornecem). O destinatário de cada nota vira um cliente,
-            com nome, CNPJ/CPF, inscrição estadual, e-mail, telefone e endereço.
-          </p>
+          <h2 className="card-title flex items-center gap-1">
+            1. Separe os XML das notas fiscais de venda
+            <Dica rotulo="De onde vêm os XML" lado="direita" texto="O XML de cada NF-e emitida pela empresa: o emissor de notas ou a contabilidade fornecem. O destinatário entra com nome, CNPJ/CPF, inscrição estadual, e-mail, telefone e endereço. O mesmo cliente em várias notas entra uma vez, com os dados da mais recente." />
+          </h2>
+          <p className="text-sm text-ink-muted">O destinatário de cada nota vira um cliente.</p>
           <p className="text-xs text-ink-muted">
-            Cliente já cadastrado (mesmo <strong>CNPJ/CPF</strong>) é <strong>atualizado</strong> com o que vier preenchido na nota; nada é apagado.
-            O mesmo cliente em várias notas entra uma vez, com os dados da mais recente.
+            Cliente já cadastrado (mesmo <strong>CNPJ/CPF</strong>) é <strong>atualizado</strong>; nada é apagado.
           </p>
         </section>
       )}
