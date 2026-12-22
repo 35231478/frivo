@@ -61,6 +61,13 @@ export function valoresDoCabecalho(f: { valorEmAtraso: number; totalProximos30Di
   return veFinanceiro ? { valorEmAtraso: f.valorEmAtraso, totalProximos30Dias: f.totalProximos30Dias, emAtraso } : { emAtraso };
 }
 
+/** As perdas do cliente (12 meses): o aviso vale para todos; o valor, só para quem vê o financeiro */
+export function perdasParaTela<P extends { valor?: number }>(perdas: P, veFinanceiro: boolean): P {
+  if (veFinanceiro) return perdas;
+  const { valor: _v, ...resto } = perdas;
+  return resto as P;
+}
+
 export interface ItemNovo { id: "os" | "orcamento" | "contrato" | "documentacao"; rotulo: string; href: string }
 
 /** O "Novo ▾" da ficha: o que se cria a partir do cliente, já com o cliente escolhido. Vazio = sem botão. */

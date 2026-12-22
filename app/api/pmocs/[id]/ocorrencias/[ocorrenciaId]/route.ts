@@ -1,3 +1,4 @@
+import { filtroOrdens } from "@/lib/escopo/proprios";
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { ocorrenciaSchema, situacaoSchema } from "@/lib/pmoc-ocorrencias";
@@ -9,7 +10,7 @@ type Params = { params: Promise<{ id: string; ocorrenciaId: string }> };
 async function editor() {
   const guard = await exigirPermissao("pmoc", "editar");
   if (guard.erro) return { resposta: guard.resposta };
-  return { ator: { empresaId: guard.session.user!.empresaId, usuarioId: guard.session.user!.id } };
+  return { ator: { empresaId: guard.session.user!.empresaId, usuarioId: guard.session.user!.id, escopoOrdens: filtroOrdens(guard.session.user!) } };
 }
 const invalido = (mensagem: string | undefined) => NextResponse.json({ erro: mensagem ?? "Dados inválidos" }, { status: 400 });
 

@@ -329,10 +329,11 @@ export async function quantidadeDoCampo(empresaId: string, osId: string, quantid
 /* ───────── leituras ───────── */
 
 /** As OS da obra para a aba (da mais próxima para a mais distante; as sem data no fim), até LIMITE_OS_DA_OBRA */
-export async function osDaObra(empresaId: string, projetoId: string, agora = new Date()) {
+/** `escopo`: "Ver só os próprios" em OS (lib/escopo/proprios › filtroOrdens); vazio = todas as OS da obra */
+export async function osDaObra(empresaId: string, projetoId: string, escopo: Prisma.OrdemServicoWhereInput = {}, agora = new Date()) {
   const hoje = hojeISO(agora);
   const linhas = await prisma.projetoOs.findMany({
-    where: { projetoId, empresaId, ordemServicoId: { not: null } },
+    where: { projetoId, empresaId, ordemServicoId: { not: null }, ordemServico: escopo },
     // PRJ-03: as mais recentes, com teto
     orderBy: { ordemServico: { criadoEm: "desc" } }, take: LIMITE_OS_DA_OBRA,
     select: {
