@@ -6,7 +6,6 @@
  *   Solicitado → Em cotação (ao enviar o PC por e-mail ou WhatsApp) → Parcial / Concluído (a NF casou parte /
  *   todos os itens) | Cancelado. "Comprado" e "Entregue" são legados (o SQL migra).
  */
-import { saudacao } from "@/lib/mensagens/saudacao";
 import { pode, type Permissoes } from "@/lib/permissoes";
 
 import { saudacao } from "@/lib/mensagens/saudacao";
