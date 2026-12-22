@@ -176,6 +176,15 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
     router.replace(`${pathname}${p.toString() ? `?${p}` : ""}`, { scroll: false });
   }
 
+  // Atalho "?novo=1" (ex.: "Cadastrar produto" no Estoque vazio): abre o formulário novo uma vez e tira o parâmetro
+  const abriuNovoDaUrl = useRef(false);
+  useEffect(() => {
+    if (abriuNovoDaUrl.current || sp.get("novo") !== "1") return;
+    abriuNovoDaUrl.current = true;
+    if (podeCad("criar")) setEditando("novo");
+    mudarUrl({ novo: null }, true);
+  });
+
   // Itens por página: a preferência lembrada vale ao abrir (se a URL não disser outro)
   // Filtros lembrados (aba, busca, ordem, itens por página): o mesmo hook de todas as listas — sair e voltar no mesmo
   // dia mantém o que foi escolhido; a preferência de itens por página vem junto

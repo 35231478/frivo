@@ -342,6 +342,11 @@ const opcaoDe = (lista: readonly string[], msg: string) =>
 const diaDoMes = (msg: string) => z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? Number(v.trim()) : v),
   z.number({ invalid_type_error: msg }).int(msg).min(1, msg).max(31, msg).nullable());
 /** Idem, mas vazio/ausente = true (ex.: "controla estoque": quem não diz nada controla) */
+/**
+ * Frente F (item 6): campo do formulário que a rota genérica NÃO grava. A seção Variações tem rota própria
+ * (/api/produtos/[id]/variacoes); o formulário manda o campo vazio ao criar e ele é descartado aqui.
+ */
+const gravadoPorRotaPropria = z.unknown().transform(() => undefined);
 const booleanoPadraoVerdadeiro = z.preprocess((v) => (v === "false" ? false : v === "true" || vazio(v) ? true : v), z.boolean());
 const nfseTributacao = z.preprocess((v) => (vazio(v) ? null : v),
   z.enum(TRIBUTACOES_ISS.map((t) => t.id) as [string, ...string[]], { errorMap: () => ({ message: "Tributação do ISS inválida." }) }).nullable());
@@ -618,7 +623,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       nome, descricao: textoOpcional(), unidade,
       // Os dois juntos ou nenhum, fator > 0, unidade diferente da de estoque: conferido em especificos.ts (erroUnidadeUso)
       unidadeUso: textoOpcional(20), fatorUso: numero(),
-      valorPadrao: numero(), estoqueMinimo: numero({ inteiro: true }), controlaEstoque: booleanoPadraoVerdadeiro,
+      valorPadrao: numero(), estoqueMinimo: numero({ inteiro: true }), controlaEstoque: booleanoPadraoVerdadeiro, variacaoAtributos: gravadoPorRotaPropria,
       localEstoque: textoOpcional(120), codigoOrigem: textoOpcional(60),
       fabricante: textoOpcional(120), registro: textoOpcional(60),
       // Vínculo por id (da empresa e ativa — regra em especificos.ts); vazio = sem categoria

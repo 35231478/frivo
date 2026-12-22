@@ -5,6 +5,7 @@ import { pode } from "@/lib/permissoes";
 import { PERMISSOES_EXPORTACAO, temRequisito } from "@/lib/importacao/servidor";
 import { hrefSecaoConfig, itemConfig, podeVerItemConfig } from "@/lib/navegacao/configuracoes";
 import { cn } from "@/lib/utils";
+import { CADASTROS } from "@/lib/cadastros/registro";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { contarAlertas, FILTROS_SITUACAO, listarEstoque } from "@/lib/estoque/servidor";
 import { formatarQtd } from "@/lib/estoque/regras";
@@ -92,6 +93,12 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
                   : <p className="text-xs text-ink-muted">Os produtos vêm do cadastro em {podeVerItemConfig(itemConfig("produtos")!, u.permissoes, u.role)
                     ? <Link href={hrefSecaoConfig("produtos")} className="font-semibold text-primary-600 hover:underline" data-link-cadastro-produtos>Configurações › Produtos</Link>
                     : "Configurações › Produtos"} (os que controlam estoque).</p>}
+                {/* Teste de usuário novo (22/12): a empresa sem produto ganha o caminho direto para o primeiro cadastro */}
+                {!busca && total === 0 && !sp.situacao && !sp.uso && !sp.categoria && !sp.inativos && temRequisito(CADASTROS.produtos.permissoes.criar, u.permissoes, u.role) && (
+                  <Link href={`${hrefSecaoConfig("produtos")}&novo=1`} className="btn-secondary inline-flex items-center justify-center gap-1.5 min-h-[44px] mt-2" data-cadastrar-produto>
+                    Cadastrar produto
+                  </Link>
+                )}
                 <LimparBuscaUrl />
               </div>
             ) : (
