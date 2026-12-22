@@ -47,6 +47,7 @@ import {
   MSG_DESFAZER_GRAVACOES_SUBINDO, MSG_DESFAZER_SUBINDO, MSG_DESFEITO_APARELHO, MSG_DESFEITO_SERVIDOR, planoDesfazer, podeDesfazerCadastro, textoConfirmarDesfazer,
 } from "@/lib/tecnico/desfazer-cadastro";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
+import { ContarOQueFoiFeito } from "@/components/tecnico/contar";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { TelaFichaEquipamento } from "@/components/tecnico/ficha-equipamento";
 import { TelaUnidadeExterna, equipamentoEhExterno } from "@/components/tecnico/unidade-externa";
@@ -611,6 +612,9 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       )}
 
       <div role="tabpanel" id="painel-etapa-checklist" aria-labelledby="etapa-checklist" hidden={etapa !== "checklist"} className="space-y-4" data-painel-etapa="checklist">
+        {/* Frivo IA: "Contar o que foi feito" (some com o módulo desligado ou sem permissão); o checklist abaixo continua
+            igual para quem prefere tocar */}
+        {!so && <ContarOQueFoiFeito x={x} r={r} equipamentoId={equipamentoId} registrar={registrar} />}
         {/* T1: "Tudo respondido" só quando não falta nada (com foto ou observação faltando, o botão sai: o "Faltam N"
             do rodapé diz o que é) */}
         {ativos.length > 0 && !so && (semResposta > 0 || contagem.faltam === 0) && (

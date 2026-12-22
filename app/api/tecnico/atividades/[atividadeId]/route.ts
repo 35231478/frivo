@@ -34,6 +34,7 @@ import { acompanhanteParaRetrato } from "@/lib/execucao/acompanhante";
 import { autoriaParaRetrato } from "@/lib/execucao/autoria";
 import { continuidadeParaRetrato } from "@/lib/os/continuidade-server";
 import { antesDeComecarParaRetrato } from "@/lib/tecnico/antes-de-comecar-server";
+import { contarParaRetrato } from "@/lib/ia/contar-server";
 import { fichasParaRetrato } from "@/lib/execucao/ficha-equipamento";
 import { correcaoParaRetrato } from "@/lib/equipamento/alteracoes-campo-server";
 import { cadastroEmCampo, modoCorrecaoEfetivo, permissaoEquipamento } from "@/lib/tecnico/permissao-equipamento";
@@ -224,6 +225,9 @@ export async function GET(_: NextRequest, { params }: Params) {
     materialPadrao: await materialPadraoParaRetrato(empresaId, cartao.osId, [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)]),
     continuidade,
     antes,
+    // Frivo IA: "Contar o que foi feito" (módulo ligado e permissão de responder o checklist; null = o botão some) e se a
+    // OS é do PMOC (todo item pede confirmação um a um). Falhou: a OS abre sem o botão
+    contar: await contarParaRetrato(empresaId, cartao.osId, { permissoes, role }).catch(() => null),
     // Item 7 (2ª rodada): a ficha de cada equipamento DA OS (cadastro, selos, histórico), guardada no aparelho. O
     // histórico só com Equipamentos › Visualizar; o valor das peças só sem "Esconder valores". Falhou: a OS abre sem ela
     fichas: await fichasParaRetrato(empresaId, atividadeId, execucao.equipamentos.map((q) => q.equipamento.id), config, { permissoes, role }).catch(() => null),
