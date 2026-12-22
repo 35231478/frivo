@@ -38,4 +38,22 @@ produção.
   do cliente fica como está, e não existe portal do parceiro no código.
 - **Ninguém é obrigado neste PR.** A obrigatoriedade por perfil vem no PR 2.
 
+## PR 2: exigir a verificação em duas etapas por perfil
+
+- **Onde:** Configurações > Perfis de acesso > editar o perfil > caixa "Exigir verificação em duas etapas". Começa
+  desligada em todos os perfis (o SQL não liga nada).
+- **Quem ainda não ligou:** entra só com a senha e vai para `/ativar-dois-fatores`, que tem o mesmo passo a passo de Meu
+  perfil (senha, QR code, 1º código, códigos de recuperação) e o botão Sair. Enquanto não liga, as páginas levam para lá
+  e as APIs respondem 403 com a mensagem; o middleware decide pelo cookie, como na troca de senha obrigatória.
+- **Quem já estava logado:** o administrador liga a exigência e a sessão de quem tem o perfil e não ligou o 2FA acaba no
+  pedido seguinte. O login mostra "O seu perfil de acesso passou a exigir a verificação em duas etapas. Entre de novo
+  para ligar." Encerrar é o caminho seguro porque o middleware só lê o cookie: com o cookie antigo, as APIs passariam.
+- **Ligou:** a rota regrava o cookie desta sessão sem a marca e a pessoa segue para o Início.
+- **Desligar:** com o perfil exigindo, Meu perfil não mostra "Desativar" e a rota recusa (403).
+- **Administrador:** usuário sem perfil (papel Administrador) não tem a exigência, porque ela é do perfil.
+- **Perdeu o celular:** Configurações > Usuários > Acesso mostra se está ligada (desde quando) e o botão "Zerar (perdeu o
+  celular)", com confirmação. Apaga o segredo e os códigos de recuperação e grava quem zerou e quando (aparece na mesma
+  tela). Mesmas travas do convite: permissão de gerenciar Configurações, mesma empresa, não a própria conta, e só quem
+  tem todos os acessos da pessoa. Se o perfil exige, a sessão da pessoa acaba e ela liga de novo no celular novo.
+
 Prints (dados de demonstração do QA local): `docs/acesso-contador/prints/`.
