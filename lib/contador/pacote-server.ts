@@ -30,6 +30,7 @@ import { gerarXlsx } from "@/lib/folha/planilha";
 import { chaveHojeBR, dataHoraMarca, periodoInstanteBR } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
 import { listarContadores } from "@/lib/contador/acessos-server";
+import { conferirTokenDoPacote, lerTokenDoPacote, tokenDoPacote } from "@/lib/contador/pacote-link";
 import {
   HISTORICO_MAX, MSG_LINK_INDISPONIVEL, MSG_SEM_CONTADOR, MSG_SEM_EMAIL, VALIDADE_LINK_DIAS, conferirMes, leiaMe,
   mensagemDoPacote, nomeDoZip, situacaoDosEnvios, tamanhoLegivel, vaiComoLink,
@@ -247,14 +248,17 @@ export async function enviarPacote(p: EnviarPacote): Promise<{ envio: EnvioPacot
   try {
     const { zip, resumo } = await montarPacote(empresaId, p.mes, agora, await pacoteSemFolha(empresaId, p.automatico ? null : p.ator.id));
     const comoLink = vaiComoLink(zip.length);
-    const token = comoLink ? randomBytes(32).toString("base64url") : null;
+    // O nonce do envio: entra na assinatura do link de cada contador (lib/contador/pacote-link)
+    const nonce = comoLink ? hashDoToken(randomBytes(32).toString("base64url")) : null;
     const expiraEm = comoLink ? new Date(agora.getTime() + VALIDADE_LINK_DIAS * 24 * 3600_000) : null;
     const mensagem = mensagemDoPacote(resumo, { comoLink, tamanho: tamanhoLegivel(zip.length), validade: expiraEm ? fimDoDia(expiraEm) : undefined });
-    const link = token ? `${p.baseUrl.replace(/\/$/, "")}/api/publico/pacote-contador/${token}` : undefined;
+    // Grava antes de mandar: o link já vale quando o e-mail chega
+    if (nonce) await prisma.pacoteContadorEnvio.update({ where: { id: envio.id }, data: { comoLink, tokenHash: nonce, expiraEm } });
 
     const falhas: string[] = [];
     let ok = 0;
     for (const c of contadores) {
+      const link = nonce ? `${p.baseUrl.replace(/\/$/, "")}/api/publico/pacote-contador/${tokenDoPacote(envio.id, c.id, nonce)}` : undefined;
       const r = await enviarEmail(empresaId, {
         tipo: "PACOTE_CONTADOR",
         para: c.email,
@@ -270,7 +274,7 @@ export async function enviarPacote(p: EnviarPacote): Promise<{ envio: EnvioPacot
       where: { id: envio.id },
       data: {
         situacao, notasEmitidas: resumo.nfseEmitidas, notasRecebidas: resumo.nfseRecebidas + resumo.nfeRecebidas,
-        arquivos: resumo.arquivos, tamanhoBytes: zip.length, comoLink, tokenHash: token ? hashDoToken(token) : null, expiraEm,
+        arquivos: resumo.arquivos, tamanhoBytes: zip.length, comoLink, tokenHash: nonce, expiraEm,
         pendencias: resumo.pendencias, erro: falhas.length ? falhas.join("; ") : null, concluidoEm: new Date(),
       },
       select: SELECT_TELA,
@@ -294,11 +298,30 @@ export async function baixarPacote(empresaId: string, mes: string, agora: Date =
   return { bytes: zip, nomeArquivo: nomeDoZip(mes) };
 }
 
+const SELECT_LINK = { id: true, empresaId: true, competencia: true, expiraEm: true, enviadoPorId: true, tokenHash: true, destinatarios: true, empresa: { select: { ativo: true } } } as const;
+
+/**
+ * O envio do link, se ele ainda vale para quem o recebeu. Contador revogado, login com outro e-mail ou empresa
+ * desativada: o link para na hora. O link de antes (um só para todos os contadores) não diz de quem é: basta um dos que
+ * o receberam perder o acesso para ele parar.
+ */
+async function envioDoLink(token: string) {
+  const t = lerTokenDoPacote(token);
+  const e = t
+    ? await prisma.pacoteContadorEnvio.findUnique({ where: { id: t.envioId }, select: SELECT_LINK })
+    : /^[\w-]{30,100}$/.test(token) ? await prisma.pacoteContadorEnvio.findUnique({ where: { tokenHash: hashDoToken(token) }, select: SELECT_LINK }) : null;
+  if (!e || (t && !(e.tokenHash && conferirTokenDoPacote(t, e.tokenHash)))) throw new ErroPacote(MSG_LINK_INDISPONIVEL, 404);
+  const comAcesso = e.empresa.ativo ? await listarContadores(e.empresaId) : [];
+  const vale = t
+    ? comAcesso.some((c) => c.id === t.contadorId && e.destinatarios.includes(c.email))
+    : e.destinatarios.length > 0 && e.destinatarios.every((d) => comAcesso.some((c) => c.email === d));
+  if (!vale) throw new ErroPacote(MSG_LINK_INDISPONIVEL, 410);
+  return e;
+}
+
 /** O ZIP pelo link do e-mail: só enquanto vale; remonta na hora (as notas do mês como estão agora) */
 export async function zipDoLink(token: string, agora: Date = new Date()): Promise<ArquivoGerado> {
-  if (!/^[\w-]{30,100}$/.test(token)) throw new ErroPacote(MSG_LINK_INDISPONIVEL, 404);
-  const e = await prisma.pacoteContadorEnvio.findUnique({ where: { tokenHash: hashDoToken(token) }, select: { empresaId: true, competencia: true, expiraEm: true, enviadoPorId: true } });
-  if (!e) throw new ErroPacote(MSG_LINK_INDISPONIVEL, 404);
+  const e = await envioDoLink(token);
   if (!e.expiraEm || e.expiraEm <= agora) throw new ErroPacote(MSG_LINK_INDISPONIVEL, 410);
   const { zip } = await montarPacote(e.empresaId, e.competencia, agora, await pacoteSemFolha(e.empresaId, e.enviadoPorId));
   return { bytes: zip, nomeArquivo: nomeDoZip(e.competencia) };
