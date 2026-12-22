@@ -593,6 +593,7 @@ model Empresa {
   conciliacoes            Conciliacao[]
   conciliacaoPreferencia  ConciliacaoPreferencia?
   contaReceberEventos     ContaReceberEvento[]
+  cobrancaLembretes       CobrancaLembrete[]
   contaPagarEventos       ContaPagarEvento[]
   recebimentosReceber     ContaReceberRecebimento[]
   fornecedores            Fornecedor[]
@@ -1004,6 +1005,11 @@ model Configuracao {
   /// Pedido do cliente (PC-2): lembretes por e-mail ao contato de compras, nos dias da régua (desde a conclusão)
   pedidoLembretesAtivo             Boolean           @default(true) @map("pedido_lembretes_ativo")
   pedidoLembretesDias              Int[]             @default([3, 7, 15]) @map("pedido_lembretes_dias")
+  /// Cobrança C2: régua de cobrança automática (lembretes antes e depois do vencimento da parcela). Desligada até a
+  /// empresa ligar; dias relativos ao vencimento (negativo = antes); limite de lembretes por parcela e por canal
+  reguaCobrancaAtiva               Boolean           @default(false) @map("regua_cobranca_ativa")
+  reguaCobrancaDias                Int[]             @default([-3, 0, 3, 7]) @map("regua_cobranca_dias")
+  reguaCobrancaMaxEnvios           Int               @default(4) @map("regua_cobranca_max_envios")
   orcamentoGarantiaServico         String?           @default("90 dias") @map("orcamento_garantia_servico")
   orcamentoGarantiaPecas           String?           @default("Conforme garantia do fabricante") @map("orcamento_garantia_pecas")
   orcamentoNaoIncluso              String?           @map("orcamento_nao_incluso") @db.Text
@@ -1755,6 +1761,8 @@ model Cliente {
   comprasTelefone      String?            @map("compras_telefone")
   /// Lembretes do pedido do cliente por e-mail ao contato de compras (PC-2); desligável por cliente
   pedidoLembretesAtivo Boolean            @default(true) @map("pedido_lembretes_ativo")
+  /// Cobrança C2: o cliente entra na régua de cobrança automática da empresa (desligável por cliente)
+  reguaCobrancaAtiva   Boolean            @default(true) @map("regua_cobranca_ativa")
   agrupaAdicionais     Boolean            @default(false) @map("agrupa_adicionais")
   /// Faturar o mês: uma fatura por contrato (as OS e orçamentos avulsos numa fatura à parte). Desligado = uma fatura só
   faturaPorContrato    Boolean            @default(false) @map("fatura_por_contrato")
@@ -5363,6 +5371,7 @@ model ContaReceber {
   centroCusto         CentroCusto?              @relation(fields: [centroCustoId], references: [id], onDelete: SetNull)
   contaBancaria       ContaBancaria?            @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
   eventos             ContaReceberEvento[]
+  lembretesCobranca   CobrancaLembrete[]
   medicao             Medicao?                  @relation(fields: [medicaoId], references: [id])
   orcamento           Orcamento?                @relation(fields: [orcamentoId], references: [id])
   contrato            Contrato?                 @relation(fields: [contratoId], references: [id], onDelete: SetNull)
@@ -5467,6 +5476,33 @@ model ContaReceberEvento {
   @@index([contaReceberId, criadoEm])
   @@index([empresaId])
   @@map("conta_receber_eventos")
+}
+
+/// Cobrança C2: cada lembrete da régua de cobrança, por parcela, canal e etapa (D-3, D0, D+3...). A chave única
+/// ("cr:<parcela>:<canal>:<etapa>") faz cada etapa sair uma vez só, mesmo com a rotina rodando de novo. Só ENVIADO conta
+/// para o limite; ERRO e SEM_DESTINATARIO tentam de novo no dia seguinte (dentro da janela da etapa).
+model CobrancaLembrete {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  contaReceberId String   @map("conta_receber_id")
+  /// EMAIL (C2) | WHATSAPP (C3)
+  canal          String
+  /// Dias em relação ao vencimento (negativo = antes)
+  etapa          Int
+  chave          String   @unique
+  /// ENVIANDO | ENVIADO | ERRO | SEM_DESTINATARIO
+  status         String
+  para           String?
+  erro           String?  @db.Text
+  criadoEm       DateTime @default(now()) @map("criado_em")
+  atualizadoEm   DateTime @updatedAt @map("atualizado_em")
+
+  empresa      Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contaReceber ContaReceber @relation(fields: [contaReceberId], references: [id], onDelete: Cascade)
+
+  @@index([contaReceberId, canal])
+  @@index([empresaId, criadoEm])
+  @@map("cobranca_lembretes")
 }
 
 /// Conta bancária da empresa (onde o dinheiro entra/sai). Cadastro padronizado (lib/cadastros).

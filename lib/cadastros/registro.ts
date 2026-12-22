@@ -731,8 +731,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     permissoes: { listar: SO_GESTOR, criar: SO_GESTOR, editar: SO_GESTOR, inativar: SO_GESTOR, reativar: SO_GESTOR },
     chave: "id", editorProprio: true,
     busca: ["nome", "email"], detalheSugestao: "email",
-    // O hash da senha nunca sai em resposta nenhuma
-    ocultos: ["senha"],
+    // Nunca saem em resposta nenhuma: o hash da senha, o segredo e os códigos de recuperação da verificação em duas
+    // etapas (cifrado e em hash, mas são da pessoa), o passo usado e as marcas de sessão (aparelho ativo, "Sair")
+    ocultos: ["senha", "totpSegredo", "totpUltimoPasso", "totpRecuperacao", "sessaoAtiva", "sessoesEncerradas"],
     incluir: { perfilAcesso: { select: { id: true, nome: true, cor: true, ativo: true } } },
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, caixa: "nome" },

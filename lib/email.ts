@@ -13,6 +13,7 @@ import { adaptadorDoBoleto } from "@/lib/bancos";
 import { pdfDoDataUrl } from "@/lib/financeiro/boleto-situacao";
 import { linkDoBoleto } from "@/lib/financeiro/boleto-link";
 import { recebeAvisoDoLocal, type AlvoDoAviso } from "@/lib/portal/avisos-local";
+import { modeloDaEtapa } from "@/lib/financeiro/regua-cobranca";
 
 export interface ResultadoEmail { ok: boolean; erro?: string; para?: string; cc?: string[] }
 
@@ -338,6 +339,31 @@ export async function enviarLembreteVencimento(contaReceberId: string): Promise<
     // O que falta pagar (o boleto sai pelo saldo quando já houve recebimento parcial)
     variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c) },
   });
+}
+
+/**
+ * Cobrança C2: o lembrete da régua de cobrança (lib/financeiro/regua-cobranca). Até o vencimento, o modelo "Lembrete de
+ * vencimento"; depois, o "Cobrança em atraso". Os destinatários são os da cobrança (os mesmos do boleto) e a preferência
+ * "receber lembretes" do cliente vale. Só LÊ o boleto (o link, quando há): a emissão não muda.
+ */
+export async function enviarLembreteRegua(contaReceberId: string, etapa: number): Promise<ResultadoEmail & { semDestinatario?: boolean }> {
+  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
+  if (!c) return { ok: false, erro: "Conta não encontrada." };
+  if (!c.cliente.emailReceberLembretes) return { ok: false, erro: "O cliente não recebe lembretes por e-mail (cadastro do cliente).", semDestinatario: true };
+  const dest = montarDestinatarios(await getEmailsCobranca(c.cliente), c.cliente);
+  if (!dest) return { ok: false, erro: "O cliente não tem e-mail de cobrança.", semDestinatario: true };
+  const dias = diasAteDiaCivil(c.dataVencimento) ?? 0;
+  const r = await enviarEmail(c.empresaId, {
+    tipo: modeloDaEtapa(etapa), para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
+    variaveis: {
+      cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)),
+      vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—",
+      dias_para_vencer: String(Math.max(0, dias)), prazo_vencimento: textoPrazo(Math.max(0, dias)), dias_em_atraso: String(Math.max(0, -dias)),
+      descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c),
+    },
+  });
+  // Para quem foi (o histórico da parcela mostra)
+  return r.ok ? { ...r, para: dest.para, cc: dest.cc } : r;
 }
 
 export async function enviarConfirmacaoPagamento(contaReceberId: string): Promise<ResultadoEmail> {
