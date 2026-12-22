@@ -132,8 +132,14 @@ export async function definirAtivoCadastro(entidade: EntidadeCadastro, id: strin
 /** O que impede mudar o `ativo` deste registro (null = pode). Sem acessos no contexto, trava (seguro). */
 export async function verificarAtivoCadastro(entidade: EntidadeCadastro, registro: Registro, ativo: boolean, ctx: ContextoItem) {
   const regra = REGRAS[entidade]?.bloqueioAtivo;
-  if (!regra) return null;
-  return regra(registro, ativo, { id: ctx.usuarioId, empresaId: ctx.empresaId, role: ctx.role, permissoes: ctx.permissoes ?? {} });
+  const bloqueio = regra ? await regra(registro, ativo, { id: ctx.usuarioId, empresaId: ctx.empresaId, role: ctx.role, permissoes: ctx.permissoes ?? {} }) : null;
+  if (bloqueio) return bloqueio;
+  // D-15: conta financeira com saldo não se inativa (também em massa e pela API); antes, transferir o saldo
+  if (entidade === "contas-bancarias" && !ativo) {
+    const { bloqueioSaldoAoInativar } = await import("@/lib/financeiro/inativar-conta-server");
+    return bloqueioSaldoAoInativar(ctx.empresaId, String(registro.id));
+  }
+  return null;
 }
 
 /* ───────── Cliente: ativo true/false ───────── */
