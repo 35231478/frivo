@@ -17,6 +17,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { gerarCsv } from "@/lib/folha/planilha";
+import { corrigindoErros } from "../util/importacao-corrigida";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_implantacao6_${process.pid}`;
@@ -35,7 +36,7 @@ const CNPJ_A = "11222333000181", CNPJ_B = "11444777000161", CNPJ_X = "4572317400
 type Planilha = (string | number | null)[][];
 const csv = (linhas: Planilha, nome = "dados.csv") => new File([gerarCsv(linhas.map((l) => l.map((c) => (c == null ? "" : String(c)))))], nome, { type: "text/csv" });
 
-async function importar(entidade: string, arquivo: File, etapa: "previa" | "confirmar" = "confirmar") {
+async function enviarPlanilha(entidade: string, arquivo: File, etapa: "previa" | "confirmar" = "confirmar") {
   const fd = new FormData();
   fd.append("arquivo", arquivo);
   fd.append("etapa", etapa);
@@ -43,6 +44,7 @@ async function importar(entidade: string, arquivo: File, etapa: "previa" | "conf
   const res: Response = await mod.POST(new NextRequest(`http://localhost/api/importacao/${entidade}`, { method: "POST", body: fd }), { params: Promise.resolve({ entidade }) });
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
+const importar = corrigindoErros(enviarPlanilha);
 async function previa(id: string) {
   const mod = await import("@/app/api/importacao/lotes/[id]/route");
   const res: Response = await mod.GET(new Request(`http://localhost/api/importacao/lotes/${id}`), { params: Promise.resolve({ id }) });
@@ -171,7 +173,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 6 — contratos e PMOC por planilh
     expect(e[7]).toMatch(/Repete a linha 6/); // o motor barra a mesma chave (o número) duas vezes
     expect(e[8]).toMatch(/tipo “pintura” não existe/);
     expect(e[8]).toMatch(/situacao “suspenso” não existe/);
-    expect(e[8]).toMatch(/data_inicio: “31\/02\/2026” não é uma data/);
+    expect(e[8]).toMatch(/data_inicio: “31\/02\/2026” não existe no calendário/);
     expect(e[8]).toMatch(/valor_mensal: não pode ser negativo/);
     expect(e[8]).toMatch(/periodicidade “diária” não existe/);
     expect(e[8]).toMatch(/dia_vencimento: de 1 a 31/);
@@ -183,9 +185,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 6 — contratos e PMOC por planilh
     // A gravação confere de novo: unidade que não é do cliente (dados adulterados ou trocados depois da análise) não entra
     const { gravarImportacao } = await import("@/lib/importacao/servidor");
     const linha = { linha: 2, status: "criar", rotulo: "x", erros: [], valores: {}, dados: { clienteId: "cA", tipo: "INSTALACAO", situacao: "ATIVO", dataInicio: "2026-02-01", periodicidade: "MENSAL", unidadeIds: ["uB"] } };
-    const g = await gravarImportacao("contratos", { linhas: [linha], resumo: { total: 1, criar: 1, atualizar: 0, erros: 0, avisos: 0 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] } } as any, "e1");
-    expect(g.criados).toBe(0);
-    expect(g.erros[0].erros).toEqual(["unidades: uma das unidades não é mais deste cliente. Gere a prévia de novo."]);
+    await expect(gravarImportacao("contratos", { linhas: [linha], resumo: { total: 1, criar: 1, atualizar: 0, erros: 0, avisos: 0 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] } } as any, "e1")).rejects.toThrow("Linha 2 (x): unidades: uma das unidades não é mais deste cliente. Gere a prévia de novo. Nada foi gravado.");
     expect(await prisma.contrato.count({ where: { tipo: "INSTALACAO", numero: { not: "CT-2026-001" } } })).toBe(0);
   });
 

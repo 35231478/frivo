@@ -19,6 +19,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { gerarCsv, gerarXlsx, lerXlsx } from "@/lib/folha/planilha";
+import { corrigindoErros } from "../util/importacao-corrigida";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_implantacao1_${process.pid}`;
@@ -44,7 +45,7 @@ type Planilha = (string | number | null)[][];
 const csv = (linhas: Planilha) => new File([gerarCsv(linhas.map((l) => l.map((c) => (c == null ? "" : String(c)))))], "dados.csv", { type: "text/csv" });
 const xlsx = (linhas: string[][]) => new File([new Uint8Array(gerarXlsx([{ nome: "Dados", linhas }]))], "dados.xlsx");
 
-async function importar(entidade: string, arquivo: File, etapa: "previa" | "confirmar", ligacoes?: unknown) {
+async function enviarPlanilha(entidade: string, arquivo: File, etapa: "previa" | "confirmar", ligacoes?: unknown) {
   const fd = new FormData();
   fd.append("arquivo", arquivo);
   fd.append("etapa", etapa);
@@ -53,6 +54,7 @@ async function importar(entidade: string, arquivo: File, etapa: "previa" | "conf
   const res: Response = await mod.POST(new NextRequest(`http://localhost/api/importacao/${entidade}`, { method: "POST", body: fd }), { params: Promise.resolve({ entidade }) });
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
+const importar = corrigindoErros(enviarPlanilha);
 const previa = (e: string, a: File, l?: unknown) => importar(e, a, "previa", l);
 const confirmar = (e: string, a: File, l?: unknown) => importar(e, a, "confirmar", l);
 async function baixar(entidade: string, tipo: "exportar" | "modelo") {
@@ -151,7 +153,8 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
     await prisma.$executeRawUnsafe(`CREATE TRIGGER recusa BEFORE INSERT ON ${SCHEMA}.unidades FOR EACH ROW EXECUTE FUNCTION ${SCHEMA}.recusa_unidade()`);
     try {
       const r = await confirmar("clientes", csv([CLIENTES[0], CLIENTES[1]]));
-      expect(r.json).toMatchObject({ criados: 0, comErro: 1 });
+      expect(r.status).toBe(409);
+      expect(r.json.erro).toMatch(/^Linha 2 .*Nada foi gravado\.$/);
       expect(await clientePorDoc(CNPJ_NOVO1)).toBeNull();
     } finally {
       await prisma.$executeRawUnsafe(`DROP TRIGGER recusa ON ${SCHEMA}.unidades`);
@@ -337,9 +340,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
     const { gravarImportacao } = await import("@/lib/importacao/servidor");
     const linha = (n: number, clienteId: string) => ({ linha: n, status: "criar", rotulo: "X", erros: [], valores: {}, dados: { clienteId, nome: "Xavier" } });
     for (const e of ["contatos", "unidades"] as const) {
-      const r = await gravarImportacao(e, { linhas: [linha(2, "c-B"), linha(3, "nao-existe")], resumo: { total: 2, criar: 2, atualizar: 0, erros: 0 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] } } as any, "e1");
-      expect(r.criados).toBe(0);
-      expect(r.erros.map((x) => x.erros.join())).toEqual(["O cliente desta linha não foi encontrado na sua empresa.", "O cliente desta linha não foi encontrado na sua empresa."]);
+      await expect(gravarImportacao(e, { linhas: [linha(2, "c-B"), linha(3, "nao-existe")], resumo: { total: 2, criar: 2, atualizar: 0, erros: 0 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] } } as any, "e1")).rejects.toThrow("Linha 2 (X): O cliente desta linha não foi encontrado na sua empresa. Nada foi gravado.");
     }
     expect(await prisma.contatoCliente.count({ where: { nome: "Xavier" } })).toBe(0);
     expect(await prisma.unidade.count({ where: { nome: "Xavier" } })).toBe(0);

@@ -142,6 +142,8 @@ const PREVIA = {
   },
 };
 
+const PREVIA_OK = { ...PREVIA, analise: { ...PREVIA.analise, linhas: [PREVIA.analise.linhas[0]], resumo: { total: 1, criar: 1, atualizar: 0, erros: 0, avisos: 0 } } };
+
 describe("tela: Importar receitas", () => {
   it("sem a permissão de lançar conta a receber, a página manda para /sem-permissao", async () => {
     logar(SO_VER);
@@ -152,7 +154,9 @@ describe("tela: Importar receitas", () => {
   it("modelo, prévia (nada grava antes de confirmar) e resultado, com o caminho de volta para a lista", async () => {
     const enviados = rede([
       { status: 200, json: PREVIA },
-      { status: 200, json: { ok: true, criados: 1, atualizados: 0, comErro: 1, erros: [PREVIA.analise.linhas[1]], observacoes: ["1 receita entrou recebida, com o recebimento na data da planilha (sem e-mail de confirmação ao cliente)."], avisos: [] } },
+      { status: 200, json: {} },
+      { status: 200, json: PREVIA_OK },
+      { status: 200, json: { ok: true, criados: 1, atualizados: 0, comErro: 0, erros: [], observacoes: ["1 receita entrou recebida, com o recebimento na data da planilha (sem e-mail de confirmação ao cliente)."], avisos: [] } },
     ]);
     await pagina();
     expect(txt($("h1"))).toBe("Importar receitas");
@@ -177,18 +181,25 @@ describe("tela: Importar receitas", () => {
     expect(txt($("[data-contador=criar]"))).toMatch(/^1\s*será criada$/);
     expect(document.body.textContent).not.toMatch(/atualizaç/);
 
+    // Tudo ou nada: com uma linha em erro, a confirmação fica fechada e a planilha com os erros traz TODAS as linhas
+    const confirmar = $("[data-acao='confirmar-importacao']") as HTMLButtonElement;
+    expect(confirmar.disabled).toBe(true);
+    expect(txt($("[data-bloqueada]"))).toBe("Nenhuma linha entra enquanto houver erro. Corrija a linha marcada e envie a planilha de novo.");
+    await clicar($("[data-acao='baixar-erros']"));
+    expect(JSON.parse(String(enviados[1].body)).erros.map((e: any) => e.linha)).toEqual([2, 3]);
+    await escolherArquivo();
+
     // 3. Confirmação → resultado
     await clicar($("[data-acao='confirmar-importacao']"));
-    expect(enviados.map((e) => e.body.get("etapa"))).toEqual(["previa", "confirmar"]);
-    expect(txt($("[data-resumo-final]"))).toBe("1 criada, 1 com erro.");
+    expect(enviados.filter((e) => e.body instanceof FormData).map((e) => e.body.get("etapa"))).toEqual(["previa", "previa", "confirmar"]);
+    expect(txt($("[data-resumo-final]"))).toBe("1 criada.");
     expect(txt($("[data-observacoes]"))).toMatch(/entrou recebida/);
-    expect($("[data-acao='baixar-erros']")).not.toBeNull();
     expect($("[data-resultado] [data-acao='ver-contas-receber']")!.getAttribute("href")).toBe("/financeiro/contas-receber");
   });
 
   it("aberta pelo Importar ▾ do Extrato ou da Competência: o voltar e o botão do fim levam de volta para lá", async () => {
     for (const [de, href, rotulo] of [["extrato", "/financeiro/extrato", "Ver extrato"], ["competencia", "/financeiro/competencia", "Ver competência"]]) {
-      rede([{ status: 200, json: PREVIA }, { status: 200, json: { ok: true, criados: 1, atualizados: 0, comErro: 0, erros: [], observacoes: [], avisos: [] } }]);
+      rede([{ status: 200, json: PREVIA_OK }, { status: 200, json: { ok: true, criados: 1, atualizados: 0, comErro: 0, erros: [], observacoes: [], avisos: [] } }]);
       await pagina(permissoesTotais(), de);
       expect($("[data-voltar]")!.getAttribute("href")).toBe(href);
       await escolherArquivo();

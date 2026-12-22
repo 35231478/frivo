@@ -17,6 +17,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { gerarCsv } from "@/lib/folha/planilha";
+import { corrigindoErros } from "../util/importacao-corrigida";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_implantacao5_${process.pid}`;
@@ -40,7 +41,7 @@ function cpf(base: string) {
 type Planilha = (string | number | null)[][];
 const csv = (linhas: Planilha, nome = "dados.csv") => new File([gerarCsv(linhas.map((l) => l.map((c) => (c == null ? "" : String(c)))))], nome, { type: "text/csv" });
 
-async function importar(entidade: string, arquivo: File, etapa: "previa" | "confirmar" = "confirmar") {
+async function enviarPlanilha(entidade: string, arquivo: File, etapa: "previa" | "confirmar" = "confirmar") {
   const fd = new FormData();
   fd.append("arquivo", arquivo);
   fd.append("etapa", etapa);
@@ -48,6 +49,7 @@ async function importar(entidade: string, arquivo: File, etapa: "previa" | "conf
   const res: Response = await mod.POST(new NextRequest(`http://localhost/api/importacao/${entidade}`, { method: "POST", body: fd }), { params: Promise.resolve({ entidade }) });
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
+const importar = corrigindoErros(enviarPlanilha);
 async function lotes() {
   const mod = await import("@/app/api/importacao/lotes/route");
   const res: Response = await mod.GET();
@@ -122,11 +124,11 @@ describe.skipIf(!URL_PG)("Implantação, leva 5 — lotes e desfazer (PostgreSQL
     const r = await importar("clientes", csv([["nome", "cnpj_cpf", "cidade"], ["Clínica Alfa (fictícia)", fmt(CNPJ_A), "Nova Lima"], ["Sem documento", "123", ""]], "de-novo.csv"));
     expect(r.json).toMatchObject({ atualizados: 1, comErro: 1, loteId: expect.any(String) });
     const l2 = await loteMaisNovo();
-    expect(l2).toMatchObject({ arquivo: "de-novo.csv", atualizados: 1, comErro: 1 });
+    expect(l2).toMatchObject({ arquivo: "de-novo.xlsx", atualizados: 1, comErro: 0 });
     expect(l2.itens.map((i: any) => i.acao)).toEqual(["ATUALIZADO"]);
     // A lista: da mais nova para a mais antiga, com quem importou e quantos criados ainda estão de pé
     const ls = await lotes();
-    expect(ls.json.lotes.map((l: any) => [l.arquivo, l.quem, l.criados, l.atualizados, l.pendentes])).toEqual([["de-novo.csv", "Zé", 0, 1, 0], ["clientes-ficticios.csv", "Zé", 3, 0, 6]]);
+    expect(ls.json.lotes.map((l: any) => [l.arquivo, l.quem, l.criados, l.atualizados, l.pendentes])).toEqual([["de-novo.xlsx", "Zé", 0, 1, 0], ["clientes-ficticios.csv", "Zé", 3, 0, 6]]);
     // Usuário da sessão que não está no banco: o lote fica sem "quem", a importação não quebra
     logar(permissoesTotais(), "e1", "fantasma");
     expect((await importar("clientes", csv([["nome", "cnpj_cpf"], ["Clínica Alfa (fictícia)", fmt(CNPJ_A)]], "f.csv"))).status).toBe(200);

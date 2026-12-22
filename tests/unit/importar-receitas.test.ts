@@ -82,7 +82,7 @@ describe("receitas: valor", () => {
     expect(ler(99.9).v).toBe(99.9);
     expect(ler(1234.5600000001).v).toBe(1234.56); // a célula numérica do Excel
     expect(ler(null).e).toEqual(["valor: obrigatório."]);
-    expect(ler("abc").e).toEqual(["valor: “abc” não é um número."]);
+    expect(ler("abc").e).toEqual(["valor: “abc” não é um número. Escreva como 1250,00."]);
     expect(ler("10,555").e).toEqual(["valor: use no máximo duas casas decimais (centavos)."]);
     expect(ler("0").e).toEqual(["valor: precisa ser maior que zero."]);
     expect(ler("-5").e).toEqual([MSG_VALOR_NEGATIVO_RECEITA]); // o sinal de menos é a saída do Conta Azul
@@ -178,7 +178,7 @@ describe("receitas: a chave (não lança duas vezes)", () => {
       [CNPJ, "Visita técnica", "300", "05/04/2027", "Receitas de Serviços"],
     ], R, ctx());
     expect(a.resumo).toMatchObject({ total: 3, criar: 2, atualizar: 0, erros: 1 });
-    expect(a.linhas[1].erros).toEqual(["Repete a linha 2 (mesmo cliente, descrição, vencimento e valor)."]);
+    expect(a.linhas[1].erros).toEqual(["Repete a linha 2 (mesmo cliente, descrição, vencimento e valor). Apague uma das duas ou corrija a chave."]);
   });
 });
 
