@@ -10,10 +10,17 @@ import { formatarData, whatsappLink } from "@/lib/utils";
 import { diaCivilDeChave } from "@/lib/fuso";
 import { MOTIVO_AVULSO_PADRAO } from "@/lib/compras/pedido";
 import { compradorValido, proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
+import type { QuemVe } from "@/lib/escopo/proprios";
+import { MSG_FORA_DO_ESCOPO, noEscopo } from "@/lib/escopo/proprios-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
 
 const naoAutorizado = () => NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
 const semPermissao = () => NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+
+/** "Ver só os próprios": a OS e o orçamento citados são da pessoa (sem a marca, sempre) */
+const origemNoEscopo = async (u: QuemVe & { empresaId?: string | null }, osId: string | null, orcamentoId: string | null) =>
+  (!osId || await noEscopo(u, "ordem", osId)) && (!orcamentoId || await noEscopo(u, "orcamento", orcamentoId));
 
 /**
  * Lista de pedidos. Na OS/orçamento: quem vê a OS/orçamento (ou Compras); a lista geral: Compras, ou o
@@ -22,6 +29,8 @@ const semPermissao = () => NextResponse.json({ erro: "Sem permissão para esta a
 export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session) return naoAutorizado();
+  const barrado = bloqueioPainelTecnico(session);
+  if (barrado) return barrado;
   const u = session.user!;
   const p = u.permissoes as Permissoes;
   const sp = new URL(req.url).searchParams;
@@ -35,6 +44,8 @@ export async function GET(req: NextRequest) {
         : projetoId ? pode(p, "projetos", "visualizar", u.role)
           : pode(p, "financeiro", "visualizar", u.role));
   if (!ok) return semPermissao();
+  // Quem entra pela OS/orçamento (sem Compras) precisa ter essa origem no próprio escopo
+  if (!pode(p, "compras", "visualizar", u.role) && !(await origemNoEscopo(u, ordemServicoId, orcamentoId))) return NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 404 });
 
   const where: Prisma.PedidoCompraInternoWhereInput = { empresaId: u.empresaId };
   const status = sp.get("status");
@@ -83,6 +94,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session) return naoAutorizado();
+  const barrado = bloqueioPainelTecnico(session);
+  if (barrado) return barrado;
   const u = session.user!;
   const p = u.permissoes as Permissoes;
   const parsed = pedidoCompraSchema.safeParse(await req.json().catch(() => null));
@@ -100,6 +113,7 @@ export async function POST(req: NextRequest) {
     || (!!orcamentoId && pode(p, "orcamentos", "editar", u.role))
     || (!!projetoId && pode(p, "projetos", "editar", u.role));
   if (!ok) return semPermissao();
+  if (!pode(p, "compras", "gerenciar", u.role) && !(await origemNoEscopo(u, ordemServicoId, orcamentoId))) return NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 404 });
   const empresaId = u.empresaId;
   // Compras desligado: não nasce pedido novo — nem pela OS, nem pelo orçamento. (Os que já
   // existem continuam aparecendo: desligar não apaga.) Fica DEPOIS do `pode()`, como em
@@ -176,8 +190,8 @@ export async function POST(req: NextRequest) {
       : pedido.projeto ? `Obra: ${pedido.projeto.numero} — ${pedido.projeto.titulo}` : `Avulso: ${pedido.motivo}`;
   const mensagem =
     `*Pedido de Compra ${pedido.numero}*\n${origemTxt}\n` +
-    pedido.itens.map((i) => `- ${i.descricao} — ${Number(i.quantidade)} ${i.unidade}`).join("\n") + "\n" +
-    `Prazo: ${pedido.prazoNecessario ? formatarData(pedido.prazoNecessario) : "—"}\n` +
+    pedido.itens.map((i) => `- ${i.descricao} — ${Number(i.quantidade).toLocaleString("pt-BR")} ${i.unidade}`).join("\n") + "\n" +
+    (pedido.prazoNecessario ? `Prazo: ${formatarData(pedido.prazoNecessario)}\n` : "") +
     (pedido.observacao ? `Observação: ${pedido.observacao}\n` : "") +
     `Ver detalhes: ${link}`;
   const whatsappUrl = pedido.comprador?.telefone ? whatsappLink(pedido.comprador.telefone, mensagem) : null;

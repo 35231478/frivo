@@ -1,6 +1,7 @@
+import { numeroArt } from "@/lib/arts/rotulo";
 import type { Metadata } from "next";
 import { AlertCircle, Stamp } from "lucide-react";
-import { FrivoLogo } from "@/components/layout/frivo-logo";
+import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { ErroArt } from "@/lib/arts/art-server";
 import { abrirLinkRenovacao } from "@/lib/arts/renovacao-server";
 import { linhasRenovacao } from "@/lib/arts/art";
@@ -16,13 +17,14 @@ export const metadata: Metadata = { title: "Renovação da ART", robots: { index
 export default async function RenovacaoArtPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   let dados: Awaited<ReturnType<typeof abrirLinkRenovacao>>["dados"] | null = null;
+  let logo: string | null = null;
   let recusa: string | null = null;
-  try { dados = (await abrirLinkRenovacao(token)).dados; }
-  catch (e) { recusa = e instanceof ErroArt ? e.message : "Link inválido."; }
+  try { ({ dados, logo } = await abrirLinkRenovacao(token)); }
+  catch (e) { recusa = e instanceof ErroArt ? e.message : "Não foi possível abrir o link. Tente de novo."; }
 
   return (
     <main className="mx-auto max-w-xl space-y-5 px-4 py-8" data-renovacao-art>
-      <FrivoLogo />
+      {dados && <TopoDaEmpresa empresaNome={dados.empresaNome} logo={logo} />}
       {recusa || !dados ? (
         <div className="card flex items-start gap-3 p-5 text-sm" data-link-recusado>
           <AlertCircle className="h-5 w-5 shrink-0 text-atencao" />
@@ -33,7 +35,7 @@ export default async function RenovacaoArtPage({ params }: { params: Promise<{ t
           <div className="flex items-center gap-3">
             <div className="rounded-lg bg-surface-alt p-2"><Stamp className="h-5 w-5 text-ink-muted" /></div>
             <div>
-              <h1 className="text-lg font-semibold text-ink">Renovação da ART {dados.artNumero}</h1>
+              <h1 className="text-lg font-semibold text-ink">Renovação da ART {numeroArt(dados.artNumero)}</h1>
               <p className="text-sm text-ink-muted">{dados.empresaNome}{dados.artTermino ? ` · término ${dados.artTermino}` : ""}</p>
             </div>
           </div>

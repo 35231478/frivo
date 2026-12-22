@@ -14,6 +14,7 @@ import { ComportamentoDoProduto, CustoDoMaterial, useCustosProdutos } from "@/co
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { custoDoKit, erroDosItensDoKit, qtd, type ProdutoDaComposicao } from "@/lib/estoque/composicao";
 import { formatarMoeda } from "@/lib/utils";
+import { numeroDigitado } from "@/lib/forms/erros";
 import { usoDoProduto } from "@/lib/estoque/unidade-uso";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { comprimentoDoKit, erroDosMetrosDoKit, quantidadeDoItemNoKit } from "@/lib/orcamentos/metros-linha";
@@ -25,10 +26,10 @@ const uid = () => Math.random().toString(36).slice(2);
 
 /** Itens gravados → edição */
 const paraEdicao = (itens: unknown): ItemEdit[] =>
-  (Array.isArray(itens) ? itens : []).map((it: { produtoId: string; quantidade: unknown; escalaComprimento?: boolean; arredondaCima?: boolean }) => ({ _id: uid(), produtoId: it.produtoId, quantidade: String(qtd(it.quantidade)), escalaComprimento: !!it.escalaComprimento, arredondaCima: !!it.arredondaCima }));
+  (Array.isArray(itens) ? itens : []).map((it: { produtoId: string; quantidade: unknown; escalaComprimento?: boolean; arredondaCima?: boolean }) => ({ _id: uid(), produtoId: it.produtoId, quantidade: textoNum(qtd(it.quantidade)), escalaComprimento: !!it.escalaComprimento, arredondaCima: !!it.arredondaCima }));
 const textoNum = (v: unknown) => (v == null || v === "" ? "" : String(v).replace(".", ","));
-/** "1.500,00" / "2,5" / "1.5" → texto com ponto decimal (o servidor lê); vazio = null */
-const lerNum = (t: string) => { const v = t.trim(); if (!v) return null; return v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v; };
+/** "1.500,00" / "1.500" / "2,5" / "1.5" → número (lib/forms/erros); vazio = null; o que não é número segue como veio e o servidor recusa */
+const lerNum = (t: string) => (t.trim() ? numeroDigitado(t) ?? t.trim() : null);
 
 /**
  * Editor de kit de material (CadastroPadrao › kits-material): nome, descrição e os itens (produto + quantidade).
@@ -67,21 +68,21 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
   const ids = useMemo(() => itens.map((i) => i.produtoId).filter(Boolean), [itens]);
   const { custos, carregando: custosCarregando } = useCustosProdutos(ids);
   // Sem permissão de ver custo de compra (custos === null): nem o custo por item nem o total aparecem
-  const custo = custos ? custoDoKit({ comprimentoPadrao: lerNum(comprimento), itens: itens.filter((i) => i.produtoId).map((i) => ({ produtoId: i.produtoId, quantidade: i.quantidade, escalaComprimento: i.escalaComprimento, arredondaCima: i.arredondaCima })) }, custos) : null;
+  const custo = custos ? custoDoKit({ comprimentoPadrao: lerNum(comprimento), itens: itens.filter((i) => i.produtoId).map((i) => ({ produtoId: i.produtoId, quantidade: lerNum(i.quantidade), escalaComprimento: i.escalaComprimento, arredondaCima: i.arredondaCima })) }, custos) : null;
   const comprimentoNum = comprimentoDoKit({ comprimentoPadrao: lerNum(comprimento) });
   const patch = (id: string, p: Partial<ItemEdit>) => setItens((arr) => arr.map((i) => (i._id === id ? { ...i, ...p } : i)));
 
   async function salvar() {
     if (!nome.trim()) { setErro("Informe o nome do kit."); return; }
     if (!itensOk) { setErro("Os itens do kit não carregaram: feche e abra de novo antes de salvar."); return; }
-    const problema = erroDosItensDoKit(itens) ?? erroDosMetrosDoKit({ comprimentoPadrao: lerNum(comprimento), valorMetroAdicional: lerNum(valorMetro) }, itens);
+    const problema = erroDosItensDoKit(itens.map((i) => ({ ...i, quantidade: lerNum(i.quantidade) }))) ?? erroDosMetrosDoKit({ comprimentoPadrao: lerNum(comprimento), valorMetroAdicional: lerNum(valorMetro) }, itens.map((i) => ({ ...i, quantidade: lerNum(i.quantidade) })));
     if (problema) { setErro(problema); return; }
     setSalvando(true); setErro("");
     const r = await salvarCadastro("kits-material", item?.id ?? null, {
       nome: nome.trim(), descricao: descricao.trim() || null,
       // Parte 3: os metros só vão quando o kit tem (ou tinha: apagar manda vazio); a marca do item, só quando ligada
       ...(comprimento.trim() || valorMetro.trim() || item?.comprimentoPadrao != null || item?.valorMetroAdicional != null ? { comprimentoPadrao: lerNum(comprimento), valorMetroAdicional: lerNum(valorMetro) } : {}),
-      itens: itens.map((i) => ({ produtoId: i.produtoId, quantidade: i.quantidade, ...(i.escalaComprimento && { escalaComprimento: true, arredondaCima: i.arredondaCima }) })),
+      itens: itens.map((i) => ({ produtoId: i.produtoId, quantidade: lerNum(i.quantidade), ...(i.escalaComprimento && { escalaComprimento: true, arredondaCima: i.arredondaCima }) })),
     });
     setSalvando(false);
     if (!r.ok) { setErro(r.erro); return; }
@@ -133,7 +134,7 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
                   </FormField>
                   <div className="flex items-center justify-between sm:justify-end gap-2 pb-2">
                     {p && <ComportamentoDoProduto produto={p} />}
-                    {p && <CustoDoMaterial produtoId={p.id} quantidade={qtd(it.quantidade)} custos={custos} />}
+                    {p && <CustoDoMaterial produtoId={p.id} quantidade={qtd(lerNum(it.quantidade))} custos={custos} />}
                     <button type="button" onClick={() => setItens((a) => a.filter((x) => x._id !== it._id))} className="p-1.5 text-ink-muted hover:text-atrasado" aria-label={`Tirar ${p?.nome ?? "item"} do kit`}><Trash2 className="w-3.5 h-3.5" /></button>
                   </div>
                   {comprimentoNum && (

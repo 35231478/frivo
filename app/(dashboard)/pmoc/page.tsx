@@ -7,13 +7,11 @@ import { pode } from "@/lib/permissoes";
 import { cn } from "@/lib/utils";
 import { contarCobertos, dataBR, lerFiltrosPmoc, mensagemListaVazia, wherePmoc, LABELS_STATUS_PMOC } from "@/lib/pmoc";
 import { PmocStatusSelo } from "@/components/pmoc/pmoc-status-selo";
-import { PmocCopiarBotao } from "@/components/pmoc/pmoc-copiar-botao";
-import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { TopoListaPmoc } from "@/components/pmoc/topo-lista-pmoc";
 import { configPmoc } from "@/lib/pmoc-documento-server";
 import { contarOsPmocAtrasadas, numerosDosPlanos } from "@/lib/pmoc-cumprimento-server";
 import { textoPercentual } from "@/lib/pmoc-cumprimento";
-import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
+import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { ORDEM_PMOC, ORDEM_PADRAO_PMOC } from "@/lib/listas/ordenacao";
 import { ALVO_TOQUE, ENTRE_ALVOS } from "@/lib/listas/alvo-toque";
 import {
@@ -39,7 +37,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
   const where = wherePmoc(empresaId, f, diasAviso);
   // B5: "Só com OS atrasadas" (o link da linha do Painel de Pendências) — os planos que a mesma regra aponta
   if (f.atrasadas) where.id = { in: (await contarOsPmocAtrasadas(empresaId)).planos };
-  const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
+  const { pagina: paginaPedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_PMOC), ORDEM_PMOC, ORDEM_PADRAO_PMOC) as never;
 
   const total = await prisma.pmoc.count({ where });
@@ -64,12 +62,11 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
   const cobertos = (p: (typeof pmocs)[number]) => contarCobertos(p.equipamentos.map((v) => v.equipamento), p.clienteId);
 
   const local = (u: { nome: string; cidade: string | null; estado: string | null }) => [u.nome, [u.cidade, u.estado].filter(Boolean).join("/")].filter(Boolean).join(" — ");
+  // Como no Field, só o Editar na linha: Criar cópia e Inativar ficam no "Mais" do PMOC aberto (pmoc-editor)
   const acoes = (p: (typeof pmocs)[number]) => (
     <div className={cn("flex items-center justify-end", ENTRE_ALVOS)}>
-      <Link href={`/pmoc/${p.id}`} title={podeEditar ? "Editar" : "Visualizar"} aria-label={podeEditar ? "Editar" : "Visualizar"}
+      <Link prefetch={false} href={`/pmoc/${p.id}`} title={podeEditar ? "Editar" : "Visualizar"} aria-label={podeEditar ? "Editar" : "Visualizar"}
         className={cn(ALVO_TOQUE, "p-1.5 rounded-md text-ink-muted hover:text-primary-600 hover:bg-surface-alt")}><Pencil className="w-4 h-4" aria-hidden /></Link>
-      <PmocCopiarBotao id={p.id} />
-      <InativarRegistro url={`/api/pmocs/${p.id}`} modulo="pmoc" acaoReativar="editar" ativo={p.ativo} nome={p.nome} entidade="PMOC" comMotivo={false} />
     </div>
   );
 
@@ -101,7 +98,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
             <li key={p.id} data-pmoc-card={p.id} className={cn("p-4 space-y-1.5", !p.ativo && "opacity-60")}>
               <div className="flex items-start justify-between gap-2">
                 <span className="flex items-center gap-1.5 min-w-0">
-                  <Link href={`/pmoc/${p.id}`} className="font-semibold text-ink">{p.nome}</Link>
+                  <Link prefetch={false} href={`/pmoc/${p.id}`} className="font-semibold text-ink">{p.nome}</Link>
                   {!p.ativo && <span data-selo-inativo className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
                 </span>
                 <PmocStatusSelo pmoc={p} diasAviso={diasAviso} />
@@ -135,7 +132,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
             { id: "cumprido", titulo: "Cumprido", largura: 92, alinhar: "centro" },
             { id: "atrasadas", titulo: "OS atrasadas", largura: 108, alinhar: "centro" },
             { id: "validade", titulo: "Validade", largura: 184, ordenar: "validade" },
-            { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 112, alinhar: "direita", classe: "py-0.5" },
+            { id: "acoes", titulo: "Editar", fixa: true, semTitulo: true, largura: 52, alinhar: "direita", classe: "py-0.5" },
           ]}
           linhas={pmocs.map((p) => ({
             id: p.id, atributos: { "data-pmoc-id": p.id }, classe: p.ativo ? undefined : "opacity-60", href: `/pmoc/${p.id}`,
@@ -143,7 +140,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
             celulas: {
               nome: (
                 <span className="flex items-center gap-2 min-w-0">
-                  <Link href={`/pmoc/${p.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{p.nome}</Link>
+                  <Link prefetch={false} href={`/pmoc/${p.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{p.nome}</Link>
                   {!p.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
                 </span>
               ),
@@ -164,7 +161,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
         )}
         </ConteudoUrl>
         <div className="px-4 py-3 border-t border-surface-border">
-          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="PMOC" />
+          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="PMOC" estilo="field" padrao={TAMANHO_OPERACIONAL} />
         </div>
       </div>
     </div>

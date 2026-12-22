@@ -133,7 +133,7 @@ describe.skipIf(!URL_PG)("Varredura 16/12: os números do Painel e as listas que
     expect(r.alertas.vencemHoje).toBe(3);
   });
 
-  it("item 6: cada conta da lista cai num card só, os cards somam as linhas, e a regra pura dá o mesmo card", async () => {
+  it("item 6: cada conta da lista cai num card só (a recebida em parte também em Recebidos), e a regra pura dá o mesmo card", async () => {
     const { cardEmAbertoReceber } = await import("@/lib/financeiro-status");
     const todas = await listaReceber({});
     const porCard = Object.fromEntries(await Promise.all(CARDS.map(async (k) => [k, await listaReceber({ card: k })] as const)));
@@ -141,10 +141,10 @@ describe.skipIf(!URL_PG)("Varredura 16/12: os números do Painel e as listas que
       VENCIDO: ["ar-pass", "atr"],
       VENCE_HOJE: ["ar-hoje", "prev-hoje"],
       A_VENCER: ["ar-fut", "duas", "estorno", "parcial", "prev-fut", "prev-pass"],
-      RECEBIDO: ["rec"],
+      RECEBIDO: ["duas", "parcial", "perda", "rec"],
       PERDA: ["perda"],
     });
-    const somados = CARDS.flatMap((k) => porCard[k]);
+    const somados = CARDS.flatMap((k) => (k === "RECEBIDO" ? ["rec"] : porCard[k]));
     expect(new Set(somados).size).toBe(somados.length);
     expect([...somados].sort()).toEqual(todas);
     // Em aberto (o link do "A receber este mês") = os três cards de aberto juntos
@@ -153,12 +153,14 @@ describe.skipIf(!URL_PG)("Varredura 16/12: os números do Painel e as listas que
     for (const c of contas) expect([c.id, cardEmAbertoReceber(c.status, c.dataVencimento, AGORA)]).toEqual([c.id, ABERTOS.find((k) => porCard[k].includes(c.id))]);
   });
 
-  it("item 6: a faixa de Contas a receber conta o mesmo (quantidades somam o total de linhas)", async () => {
+  it("item 6: a faixa de Contas a receber conta o mesmo (os valores somam o Total do período)", async () => {
     const { default: Pagina } = await import("@/app/(dashboard)/financeiro/contas-receber/page");
     const el: any = await Pagina({ searchParams: Promise.resolve({}) });
-    const { resumo, total } = el.props as { resumo: Record<string, { v: number; q: number }>; total: number };
-    expect(CARDS.map((k) => resumo[k].q)).toEqual([2, 2, 6, 1, 1]);
-    expect(CARDS.reduce((s, k) => s + resumo[k].q, 0)).toBe(total);
+    const { resumo } = el.props as { resumo: Record<string, { v: number; q: number }> };
+    expect(CARDS.map((k) => resumo[k].q)).toEqual([2, 2, 6, 4, 1]);
+    // 30 + 430 + 1.570 + (2.650 + 400 + 600 + 100) + 300
+    expect(CARDS.map((k) => resumo[k].v)).toEqual([30, 430, 1570, 3750, 300]);
+    expect(resumo.TOTAL.v).toBe(6080);
     expect(resumo.VENCE_HOJE.v).toBe(430);
   });
 

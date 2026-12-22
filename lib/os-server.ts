@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { osJaFaturada } from "@/lib/faturamento-os";
+import { rotuloMedicao } from "@/lib/faturamento/fatura";
 
 /** A OS existe e é da empresa? (toda rota de /api/ordens/[id]/** deve checar antes de agir) */
 export async function osDaEmpresa(id: string, empresaId: string) {
@@ -7,18 +9,15 @@ export async function osDaEmpresa(id: string, empresaId: string) {
 
 /**
  * Regra de inativação (cancelamento) da OS: não pode inativar OS que já entrou no
- * financeiro (medição VIVA — MedicaoItem → Medicao não cancelada). Retorna o motivo
+ * financeiro (medição VIVA, pelos três caminhos de `osJaFaturada`). Retorna o motivo
  * do bloqueio, ou null quando pode inativar. A antiga "medição interna" (OsMedicao)
  * saiu do sistema: nunca virava conta a receber e só travava a OS.
  */
 export async function motivoBloqueioInativacao(osId: string): Promise<string | null> {
-  const itemMedicao = await prisma.medicaoItem.findFirst({
-    where: { ordemServicoId: osId, medicao: { status: { not: "CANCELADA" } } },
-    select: { medicao: { select: { numero: true, status: true } } },
-  });
-  if (itemMedicao) {
-    return `Esta OS já está na medição ${itemMedicao.medicao.numero} (financeiro). Cancele ou remova a OS da medição antes de inativá-la.`;
-  }
+  // A mesma fonte da trava de faturamento: item da OS, medição completa e o orçamento de origem já faturado
+  const m = await osJaFaturada(osId);
+  if (m?.avulsa) return `Esta OS já está na ${rotuloMedicao(m).replace(/^F/, "f")}. Cancele a fatura no Financeiro antes de inativar a OS.`;
+  if (m) return `Esta OS já está na medição ${m.numero} (financeiro). Cancele ou remova a OS da medição antes de inativá-la.`;
   return null;
 }
 

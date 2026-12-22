@@ -1,9 +1,10 @@
-import { filtroItensDosModelos, modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
+import { modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
 import { comissaoParaRetrato, sincronizarExecutor } from "@/lib/comissoes/executor-server";
 import { motivosDaEmpresa, naoConcluidaParaRetrato, pausaParaRetrato } from "@/lib/pausas/servidor";
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
+import { itensDoChecklist } from "@/lib/formularios/checklist-novo";
 import { apresentarEquipamento, carregarExecucao, SELECT_EQUIP_EXECUCAO } from "@/lib/execucao/dados";
 import { itensDoPerfil, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { tipoDoItem, type TipoRespostaItem } from "@/lib/checklist/tipo";
@@ -34,6 +35,7 @@ import { acompanhanteParaRetrato } from "@/lib/execucao/acompanhante";
 import { autoriaParaRetrato } from "@/lib/execucao/autoria";
 import { continuidadeParaRetrato } from "@/lib/os/continuidade-server";
 import { antesDeComecarParaRetrato } from "@/lib/tecnico/antes-de-comecar-server";
+import { contarParaRetrato } from "@/lib/ia/contar-server";
 import { fichasParaRetrato } from "@/lib/execucao/ficha-equipamento";
 import { correcaoParaRetrato } from "@/lib/equipamento/alteracoes-campo-server";
 import { cadastroEmCampo, modoCorrecaoEfetivo, permissaoEquipamento } from "@/lib/tecnico/permissao-equipamento";
@@ -94,11 +96,11 @@ export async function GET(_: NextRequest, { params }: Params) {
   const atividadeModelo = tipoIds.length ? await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: SELECT_ATIVIDADE_MODELO }) : null;
   const modelos = atividadeModelo ? await modelosDaAtividade(atividadeModelo, tipoIds) : new Map<string, string | null>();
   // T2 (8): o mesmo recorte da execução — com as abas Antes/Depois, sem os itens "Foto antes"/"Foto depois"
-  const itens = itensDoPerfil(tipoIds.length ? await prisma.checklistTipoItem.findMany({
-    where: filtroItensDosModelos(empresaId, modelos),
-    orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
-    select: { id: true, tipoEquipamentoId: true, texto: true, pedirFoto: true, pedirObservacao: true, ativo: true, ordem: true, tipoResposta: true, formatoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true },
-  }) : [], perfilDoTipoOs(execucao.atividade.tipoOs));
+  // Formulários, modelo único: os itens do modelo novo quando a cópia foi feita; senão, os de hoje (mesmos campos)
+  const itens = itensDoPerfil(tipoIds.length ? (await itensDoChecklist(empresaId, modelos)).map(
+    ({ id, tipoEquipamentoId, texto, pedirFoto, pedirObservacao, ativo, ordem, tipoResposta, formatoResposta, unidade, grandeza, valorMin, valorMax }) =>
+      ({ id, tipoEquipamentoId, texto, pedirFoto, pedirObservacao, ativo, ordem, tipoResposta, formatoResposta, unidade, grandeza, valorMin, valorMax }),
+  ) : [], perfilDoTipoOs(execucao.atividade.tipoOs));
   // Faixa esperada como número (o app alerta fora dela, também sem sinal); T2 (12): o texto longo como tipo de resposta
   type ItemDoTipo = Omit<(typeof itens)[number], "tipoEquipamentoId" | "valorMin" | "valorMax" | "formatoResposta" | "tipoResposta"> & { tipoResposta: TipoRespostaItem; valorMin: number | null; valorMax: number | null };
   const checklistsPorTipo: Record<string, ItemDoTipo[]> = {};
@@ -150,6 +152,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   // conversa da OS (ligada na empresa e se ainda aceita mensagem; a chave abre em /api/tecnico/conversas?c=). g2-59:
   // `souEu` diz se a anterior (ou o recado) foi de quem está com o aparelho. P-08: sem anterior na OS, a de outra OS
   // da mesma unidade (90 dias, mesmos equipamentos), se a empresa não desligou
+  const presentes = await presentesDaAtividade(empresaId, atividadeId);
   const continuidade = await continuidadeParaRetrato(empresaId, cartao.osId, atividadeId, { usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId }, { outrasOs: config.anteriorOutrasOs });
   // Frivo IA: o "Antes de começar" (até 3 linhas dos registros do local; módulo desligado ou nada a dizer = null). A
   // linha da última visita aponta para o "Atendimento anterior" quando ele existe (não repete). Falhou: a OS abre sem ele
@@ -211,7 +214,8 @@ export async function GET(_: NextRequest, { params }: Params) {
     whatsapp,
     // O relatório da visita (link com token): o técnico manda ao cliente pelo WhatsApp ao concluir
     relatorio: await relatorioParaRetrato(empresaId, atividadeId),
-    modulos: { equipamentos: await temModulo(empresaId, "equipamentos"), qrcodes: await temModulo(empresaId, "qrcodes") },
+    // Fase 4: frivoIa = o Concluir pede o rascunho à IA (desligado: só o texto de base, sem pedido)
+    modulos: { equipamentos: await temModulo(empresaId, "equipamentos"), qrcodes: await temModulo(empresaId, "qrcodes"), frivoIa: await temModulo(empresaId, "frivoIa") },
     // COM-2B: a comissão de quem está com o aparelho, por equipamento (só o valor dele; a conta é do servidor).
     // Antes, a conta desta OS é refeita: o que o app acabou de enviar já volta "Prevista" (confirmada) no retrato.
     // Com o Desempenho desligado (Loja de Módulos) a conta continua — é fato da OS, como o material consumido
@@ -224,11 +228,14 @@ export async function GET(_: NextRequest, { params }: Params) {
     materialPadrao: await materialPadraoParaRetrato(empresaId, cartao.osId, [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)]),
     continuidade,
     antes,
+    // Frivo IA: "Contar o que foi feito" (módulo ligado e permissão de responder o checklist; null = o botão some) e se a
+    // OS é do PMOC (todo item pede confirmação um a um). Falhou: a OS abre sem o botão
+    contar: await contarParaRetrato(empresaId, cartao.osId, { permissoes, role }).catch(() => null),
     // Item 7 (2ª rodada): a ficha de cada equipamento DA OS (cadastro, selos, histórico), guardada no aparelho. O
     // histórico só com Equipamentos › Visualizar; o valor das peças só sem "Esconder valores". Falhou: a OS abre sem ela
     fichas: await fichasParaRetrato(empresaId, atividadeId, execucao.equipamentos.map((q) => q.equipamento.id), config, { permissoes, role }).catch(() => null),
     // A9: "Quem está com você hoje?" (se pergunta, se já informou e as pessoas da atividade), sem sinal também
-    presentes: await presentesDaAtividade(empresaId, atividadeId),
+    presentes: presentes && { ...presentes, eu: presentes.pessoas.find((t) => t.id === escopo.tecnicoId)?.id ?? null },
     geradoEm: new Date().toISOString(),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

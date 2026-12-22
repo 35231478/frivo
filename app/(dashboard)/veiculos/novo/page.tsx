@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
+import { TelaCheia } from "@/components/ui/tela-cheia";
 import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
@@ -18,8 +19,9 @@ export default async function NovoVeiculoPage() {
   const empresaId = session.user.empresaId;
   const [diasAviso, geraConta] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), temModulo(empresaId, "financeiro")]);
   return (
-    <div >
+    // Em tela cheia, como no Conta Azul: o título na barra; o X, o Cancelar e o Esc voltam para onde a pessoa estava
+    <TelaCheia titulo="Novo veículo" lista="/veiculos">
       <ProtegerSaida><VeiculoForm diasAviso={diasAviso} geraConta={geraConta} /></ProtegerSaida>
-    </div>
+    </TelaCheia>
   );
 }

@@ -1,6 +1,6 @@
 /**
  * Cobrança C2, PostgreSQL real, rotina e rotas reais (só o Resend é de mentira): a régua de cobrança por e-mail.
- *  - D-3 e D0 saem com o "Lembrete de vencimento"; D+3 e D+7 com o "Cobrança em atraso"; a etapa perdida sai dentro da
+ *  - D-3 e D0 saem com o "Lembrete de vencimento" (o D0 que só sai no dia seguinte, com o de atraso); D+3 e D+7 com o "Cobrança em atraso"; a etapa perdida sai dentro da
  *    janela; a parcela vencida há muito tempo não recebe nada;
  *  - para quando paga (recebida, perda, excluída) e respeita o saldo; cliente fora da régua e preferência "receber
  *    lembretes" desligada; sem e-mail de cobrança: registrado, sem histórico;
@@ -101,6 +101,8 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
       cr("crA", -3), cr("crB", 0), cr("crC", 3), cr("crD", 7), cr("crE", 5), cr("crF", 39), cr("crP", 0, { valorRecebido: 40 }),
       cr("crR", 0, { status: "RECEBIDO", valorRecebido: 100 }), cr("crX", 0, { status: "CANCELADO", excluidaEm: new Date() }), cr("crL", 3, { status: "PERDA", perdaEm: new Date() }),
       cr("crO", 0), cr("crG", 1),
+      // caçada K-3: o banco deu o boleto por pago e a baixa não entrou: não é cobrado (fica fora da prévia e da rotina)
+      cr("crBP", 0, { boletoStatus: "PAGO" }),
       cr("crK2", 0, { clienteId: "k2" }), cr("crK3", 0, { clienteId: "k3" }), cr("crK4", 0, { clienteId: "k4" }),
       { ...cr("cr9", 0), empresaId: "e2", clienteId: "k9" }, { ...cr("cr8", 0), empresaId: "e3", clienteId: "k8" },
     ] });
@@ -135,7 +137,7 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     expect(resend.enviados.every((m) => [m.to].flat().includes("financeiro@alfa.com"))).toBe(true);
     expect([resend.enviados[0].cc].flat()).toContain("sindico@alfa.com");
     const porAssunto = (frag: string) => resend.enviados.filter((m) => m.subject.includes(frag)).length;
-    expect(porAssunto("atraso")).toBe(3); // crC, crD, crE
+    expect(porAssunto("atraso")).toBe(4); // crC, crD, crE e crG (FX-28: venceu ontem; o D0 atrasado não diz mais "vence hoje")
     expect(await lembretes("crA")).toEqual(["-3 ENVIADO"]);
     expect(await lembretes("crD")).toEqual(["7 ENVIADO"]);
     expect(await lembretes("crK3")).toEqual(["0 SEM_DESTINATARIO"]);
@@ -194,6 +196,33 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     await srv.processarReguaCobranca({ agora: new Date(Date.now() + DIA_MS) });
     expect(await lembretes("crN")).toEqual(["-3 ENVIADO"]);
     expect(await eventos("crN")).toHaveLength(1);
+  });
+
+  it("caçada K-10: o lembrete preso em ENVIANDO (a rotina caiu no meio) sai de novo depois de 1 h; o recente não", async () => {
+    await prisma.contaReceber.create({ data: { id: "crZ", empresaId: "e1", clienteId: "k1", numero: "R-Z", descricao: "Presa", valor: 70, status: "A_RECEBER", dataVencimento: venc(-3) } });
+    const { chaveLembrete } = await import("@/lib/financeiro/regua-cobranca");
+    const chave = chaveLembrete("crZ", "EMAIL", -3, (await prisma.contaReceber.findUnique({ where: { id: "crZ" } })).dataVencimento.toISOString().slice(0, 10));
+    await prisma.cobrancaLembrete.create({ data: { empresaId: "e1", contaReceberId: "crZ", canal: "EMAIL", etapa: -3, chave, status: "ENVIANDO" } });
+    await srv.processarReguaCobranca();
+    expect(await lembretes("crZ")).toEqual(["-3 ENVIANDO"]); // outra rotina pode estar mandando agora
+    await prisma.$executeRawUnsafe(`UPDATE cobranca_lembretes SET atualizado_em = now() - interval '2 hours' WHERE conta_receber_id = 'crZ'`);
+    await srv.processarReguaCobranca();
+    expect(await lembretes("crZ")).toEqual(["-3 ENVIADO"]);
+    expect(await eventos("crZ")).toHaveLength(1);
+  });
+
+  it("caçada K-6: mudou o vencimento, a régua recomeça na data nova (o D-3 da data antiga não trava o da nova)", async () => {
+    await prisma.contaReceber.create({ data: { id: "crV", empresaId: "e1", clienteId: "k1", numero: "R-V", descricao: "Prorrogada", valor: 80, status: "A_RECEBER", dataVencimento: venc(-3) } });
+    await srv.processarReguaCobranca();
+    expect(await lembretes("crV")).toEqual(["-3 ENVIADO"]);
+    // o cliente pediu mais 10 dias: o D-3 da data nova sai
+    await prisma.contaReceber.update({ where: { id: "crV" }, data: { dataVencimento: venc(-13) } });
+    await srv.processarReguaCobranca({ agora: new Date(Date.now() + 10 * DIA_MS) });
+    expect(await lembretes("crV")).toEqual(["-3 ENVIADO", "-3 ENVIADO"]);
+    expect(await eventos("crV")).toHaveLength(2);
+    // e rodar de novo no mesmo dia não repete
+    await srv.processarReguaCobranca({ agora: new Date(Date.now() + 10 * DIA_MS) });
+    expect(await lembretes("crV")).toHaveLength(2);
   });
 
   it("rotas: ler com Contas a receber; salvar só com Configurações › gerenciar; o que não vale é recusado", async () => {

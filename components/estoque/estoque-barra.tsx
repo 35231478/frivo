@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, FileText, FileUp, MinusCircle, PackageX, Sheet } from "lucide-react";
+import { AlertTriangle, ClipboardCheck, FileText, FileUp, MinusCircle, PackageX, Sheet } from "lucide-react";
 import { BarraFiltros, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
@@ -11,6 +11,7 @@ import { CampoBusca, type Opcao } from "@/components/listagem/listagem-ui";
 import { CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import { GavetaImportacao } from "@/components/importacao/importar-planilha";
+import { AbasSituacao } from "@/components/listagem/abas-situacao";
 
 /**
  * O ALTO DA TELA ESTOQUE (o cabeçalho padrão das listas): título com o ⓘ, total e busca por produto numa linha; à
@@ -18,8 +19,10 @@ import { GavetaImportacao } from "@/components/importacao/importar-planilha";
  * para quem lança, o primário Importar NF de compra. Os filtros aplicados viram etiquetas logo abaixo. A busca acha
  * pelo nome, descrição, código (número), código de origem e local (lib/estoque/servidor › whereEstoque).
  */
-export function TopoListaEstoque({ total, ajuda, podeLancar, podeExportar = false, situacoes, usos }: {
+export function TopoListaEstoque({ total, ajuda, podeLancar, podeExportar = false, podeInventario = false, situacoes, usos }: {
   total: number; ajuda?: ReactNode; podeLancar: boolean;
+  /** Frente F (item 5): "Novo inventário" (Estoque › Aprovar contagem) abre a Nova contagem, pelo celular ou por planilha */
+  podeInventario?: boolean;
   /** Exportar para o Excel: os saldos (o custo só sai para quem vê custo; quem decide é a rota da planilha) */
   podeExportar?: boolean;
   situacoes: Opcao[]; usos: Opcao[];
@@ -42,6 +45,7 @@ export function TopoListaEstoque({ total, ajuda, podeLancar, podeExportar = fals
   ];
   // Mais ações: a importação por planilha (antes um botão solto) e, para quem só vê, as Notas de compra
   const maisAcoes: AcaoLista[] = [
+    ...(podeInventario ? [{ id: "inventario", rotulo: "Novo inventário", icone: ClipboardCheck, href: "/estoque/contagens?nova=1", dados: { "data-novo-inventario": "" } } satisfies AcaoLista] : []),
     ...(podeLancar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "estoque" } } satisfies AcaoLista] : []),
     // VO-05: a planilha dos saldos já existia no servidor, sem o item na tela
     ...(podeExportar ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/estoque/exportar", download: true, dados: { "data-exportar-estoque": "" } } satisfies AcaoLista] : []),
@@ -101,5 +105,21 @@ export function BarraExtrato({ periodo, tipos, origens }: { periodo: PeriodoTela
         { id: "origem", label: "Origem", params: ["origem"], render: () => <FiltroSelectUrl param="origem" vazio="Todas as origens" opcoes={origens} rotulo="Origem" className="w-full" /> },
       ]}
     />
+  );
+}
+
+/**
+ * Lacunas de Compras e Estoque: as abas da lista (Disponível, Reservado, Esgotado, Todos), com a contagem de cada uma,
+ * como no Conta Azul. A aba vai na URL (`aba`; Todos = sem o parâmetro) e volta para a página 1.
+ */
+export function AbasEstoque<T extends string>({ abas, contagem }: { abas: readonly { id: T; label: string }[]; contagem: Record<T, number> }) {
+  const { navegar } = useListaUrl();
+  const sp = useSearchParams();
+  const atual = (sp.get("aba") ?? "todos") as T;
+  return (
+    <div className="overflow-x-auto" data-abas-estoque>
+      <AbasSituacao abas={abas} valor={abas.some((a) => a.id === atual) ? atual : ("todos" as T)} contagem={contagem} rotulo="Situação do estoque"
+        onChange={(aba) => navegar({ aba: aba === "todos" ? null : aba, pagina: null })} className="w-full sm:w-auto" />
+    </div>
   );
 }

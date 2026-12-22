@@ -113,7 +113,7 @@ describe("o portão do middleware: a regra estrutural", () => {
       ["app/(dashboard)/estoque/separacao/page.tsx", 'if (!pode(u.permissoes, "estoque", "separar", u.role)) redirect("/sem-permissao");'],
       ["app/(dashboard)/estoque/devolucao/page.tsx", 'if (!pode(u.permissoes, "estoque", "separar", u.role)) redirect("/sem-permissao");'],
       ["app/(dashboard)/configuracoes/page.tsx", 'if (visiveis.length === 0) redirect("/sem-permissao");'],
-      ["app/(dashboard)/compras/pedidos/[id]/page.tsx", 'if (!podeVerPedido(u, pedido)) redirect("/sem-permissao");'],
+      ["app/(dashboard)/compras/pedidos/[id]/page.tsx", 'if (!podeVerPedido(u, acesso)) redirect("/sem-permissao");'],
     ];
     for (const [arquivo, guarda] of paginas) expect(fonte(arquivo), arquivo).toContain(guarda);
   });

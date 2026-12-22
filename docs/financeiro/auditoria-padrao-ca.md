@@ -228,3 +228,143 @@ Ficou de fora, para um próximo passo:
 - **Grades feitas à mão** (`grid sm:grid-cols-2` sem `FormGrid`): ficaram como estavam. Nas telas fotografadas não
   apareceu campo gigante; as que estão em PR de outra sessão (Dados fiscais, Contador, Despesas de reembolso, Faturar
   no mês, editar veículo, fatura) só perderam a classe.
+
+## Tela cheia para criar, editar e ver o detalhe (22/12, pedido do Edione)
+
+No Conta Azul, criar, editar e ver o detalhe de um lançamento abre na tela toda. Em cima fica uma barra branca de 64px, só com o
+título, na mesma borda do conteúdo, e o X. O conteúdo começa a cerca de 80px do topo. Embaixo fica um rodapé fixo com
+Voltar à esquerda e Salvar à direita. Não aparecem o menu lateral, o caminho, a busca nem a faixa de aviso.
+
+No Frivo, um componente só faz isso: `components/ui/tela-cheia.tsx`. Ele tem a barra do título, com o (i) ao lado e o X. O corpo
+usa a largura de `lib/layout/largura-conteudo.ts`. O rodapé fixo recebe os botões do formulário por portal, então o
+estado deles continua no formulário.
+
+- **Voltar.** O X, o Voltar e o Esc voltam para a tela de onde a pessoa veio, com os filtros, a página e a rolagem. A tela
+  de origem fica guardada no clique, por `MemoriaDaOrigem`, em `components/ui/memoria-da-origem.tsx`. Com algo digitado,
+  aparece a pergunta "Descartar edições?". Aberta por um link ou recarregada, a tela volta para a lista.
+- **Foco e leitura de tela.** A tela é um diálogo rotulado pelo título. O foco entra no 1º campo: caixa de texto, lista
+  ou seletor. Ao entrar por esse foco, o seletor de cliente não abre a lista.
+- **Telas em tela cheia:**
+  - Nova receita e Nova despesa.
+  - Editar despesa.
+  - Detalhes da receita e da despesa, incluindo o editar e o informar empilhados neles.
+  - Nova fatura e Editar fatura.
+  - A página da conta financeira. A Nova conta financeira continua gaveta, como no CA.
+  - Novo pedido de compra avulso.
+  - Novo orçamento e Editar orçamento (depois do #1266). Embutido na OS, o formulário fica como era.
+  - Os cadastros do operacional: Nova OS, Novo cliente, Novo colaborador, Novo equipamento, Novo veículo e Novo PMOC.
+    Os mesmos formulários abertos no painel sobre a lista ou na ficha ficam como eram. O Cancelar que serve dentro e fora
+    da tela cheia é o `SairDaTela`.
+- **Ordem dos campos, como no CA.** A contraparte fica sozinha na 1ª linha. Na 2ª linha vêm competência, descrição e
+  valor. Na 3ª, rateio, categoria, centro de custo e código.
+
+Distância do topo da janela ao 1º campo (ou ao 1º bloco, quando a tela não tem campo), em px. Medida feita por
+`docs/financeiro/auditoria-prints.mjs`:
+
+| Tela | 2508 antes → depois | 1440 antes → depois | 390 antes → depois |
+| --- | --- | --- | --- |
+| Nova receita (1º campo) | 246 → 186 | 246 → 186 | 251 → 182 |
+| Nova despesa (1º campo) | 246 → 175 | 246 → 175 | 240 → 171 |
+| Editar despesa (1º campo) | 262 → 175 | 262 → 175 | 256 → 171 |
+| Nova fatura (1º campo) | 243 → 172 | 243 → 172 | 237 → 168 |
+| Conta financeira (1º bloco) | 155 → 80 | 155 → 80 | 199 → 80 |
+| Detalhes da receita (1º bloco) | 93 → 80 | 93 → 80 | 89 → 80 |
+| Detalhes da despesa (1º bloco) | 93 → 80 | 93 → 80 | 69 → 80 |
+| Novo pedido avulso (1º campo) | 281 → 194 | 291 → 204 | 417 → 312 |
+| Novo orçamento (1º campo) | 333 → 246 | 333 → 246 | 545 → 406 |
+| Editar orçamento (1º campo) | 319 → 246 | 319 → 246 | 529 → 406 |
+| Nova OS (1º campo) | 243 → 172 | 243 → 172 | 241 → 172 |
+| Novo cliente (1º campo) | 320 → 236 | 320 → 236 | 352 → 220 |
+| Novo colaborador (1º campo) | 460 → 389 | 460 → 389 | 513 → 444 |
+| Novo equipamento (1º campo) | 410 → 343 | 410 → 343 | 652 → 587 |
+| Novo veículo (1º campo) | 510 → 401 | 524 → 415 | 812 → 685 |
+| Novo PMOC (1º campo) | 301 → 254 | 301 → 254 | 291 → 246 |
+| Orçamento, OS, cliente, colaborador, equipamento e veículo (1º bloco) | 147 a 189 → 80 | 147 a 189 → 80 | 145 a 219 → 80 |
+
+O conteúdo começa a 80px do topo em todas as telas, como no CA: 64px da barra e 16px de respiro. Na Nova receita, a
+diferença até o 1º campo é o título do cartão "Informações do lançamento", que o CA também tem.
+
+No celular, as telas ganham a mesma barra no lugar do topo e da barra de baixo. O resto continua igual. A exceção é o
+detalhe: o número e a origem do lançamento passam para baixo do título, dentro da barra de 64px. Na despesa, o 1º bloco
+desce 11px (de 69 para 80), porque a barra antiga do celular era mais baixa.
+
+**Ficou de fora, com o motivo:**
+
+- **Novo contrato.** O `contrato-form.tsx` está em quatro PRs abertos de outras sessões (#1344, #1339, #1335 e #1294).
+  Fica para depois deles.
+- **Editar cliente, colaborador, equipamento, veículo e PMOC.** Abrem como ficha ou painel sobre a lista, como no
+  Field; mudar isso é outra decisão.
+- **Editar pedido de compra.** É a página `compras/pedidos/[id]`, que está no #1297. A sessão de Compras pediu para
+  esperar esse PR entrar.
+- **Transferência.** Hoje é uma gaveta (`components/financeiro/transferencia-gaveta.tsx`), e esse arquivo está no #1308
+  de outra sessão. Fica para depois desse PR.
+- **Editar receita como página.** Não existe: a receita se edita empilhada no detalhe, que já está em tela cheia.
+- **Print do Editar fatura.** A base de demonstração não tem fatura. O código é o mesmo da Nova fatura (`MedicaoForm`).
+
+## Janelas, gavetas e teclado (22/12, pedido do Edione)
+
+Componentes únicos, sem remendo por tela. O `Modal` (janela) e o `Drawer` (gaveta) seguem o mesmo padrão em todas as
+248 janelas e 45 gavetas do sistema, e a confirmação (`confirmar()`) também.
+
+**Larguras fixas em 3 tamanhos** (`lib/ui/janela.ts`):
+
+| Tamanho | Largura | O que vira nele |
+| --- | --- | --- |
+| pequena | 480px | `tamanho` sm e md do Modal (o padrão), confirmação, lista de atalhos |
+| media | 760px | `tamanho` lg do Modal; gaveta sem largura (o padrão); `largura` até 800px |
+| grande | 1120px | `tamanho` xl e 2xl do Modal; `largura` acima de 800px |
+
+A gaveta antes ia de 460 a 780px conforme a tela (52% da largura). Agora tem 760px em qualquer tela. No celular,
+janela e gaveta ocupam a largura da tela, menos a margem.
+
+**Estrutura:** título com uma linha embaixo, fora da rolagem; só o meio rola; rodapé preso embaixo com uma linha em
+cima, o Cancelar (ou Voltar, Fechar) à esquerda e a ação à direita. O rodapé é a fileira de botões no fim do
+conteúdo: o `components/ui/padrao-janela.ts` acha e marca a fileira, sem mudar as telas. O `RodapeJanela` e o atributo
+`data-rodape-janela` servem para quem quiser dizer qual é o rodapé.
+
+**Fundo travado:** com uma janela ou gaveta aberta, nem a página nem a área que rola do painel (`#conteudo-scroll`)
+rolam.
+
+**Esc, clique fora e X:** sem texto digitado, fecham. Com texto digitado, perguntam "Sair sem salvar?" (Continuar
+editando / Sair sem salvar). Marcar uma caixa ou trocar uma opção não conta, e a busca dentro da janela também não.
+No app do técnico, quem pergunta é o rascunho do app, uma vez só.
+
+**Teclado:**
+
+- Ao abrir, o foco vai para o 1º campo (no computador; no celular, não, para o teclado não cobrir a janela).
+- Tab e Shift+Tab andam na ordem da tela e não saem da janela. O botão do calendário sai do Tab.
+- Enter num campo de uma linha confirma a janela; Ctrl+Enter (⌘+Enter no Mac) salva de qualquer campo, também na tela
+  cheia. Nos campos com Enter próprio (lista de opções, e-mails), o Enter fica com o campo.
+- Ao fechar, o foco volta para onde estava (o botão ou a linha que abriu).
+- Data sem mouse: H é hoje; ↑ e ↓ andam um dia; Alt+↓ ou F4 abre o calendário; "5" vira 05/mês/ano e "0503" vira
+  05/03/ano ao sair do campo.
+- Valor sem mouse: ao entrar no campo, o valor fica selecionado (é só digitar por cima); a rodinha do mouse não muda o
+  número. Vale para o `InputDinheiro` e para os 67 campos de número soltos, porque está no `Input`.
+- Novo registro: Alt+letra ou N e a letra (S OS, O orçamento, L cliente, B contrato, R receber, D pagar), sem mudança.
+  A lista do "?" ganhou as teclas das janelas e da data.
+
+**Medidas no navegador** (Renegociar, gaveta Novo modelo de checklist, lista de atalhos e a pergunta do Esc):
+
+| Largura da tela | Janela média | Gaveta | Janela pequena | Rodapé até a borda | Fundo travado |
+| --- | --- | --- | --- | --- | --- |
+| 1366 | 672 → 760 | 710 → 760 | 512 → 480 | rolava → 0 a 1px | não → sim |
+| 1440 | 672 → 760 | 749 → 760 | 512 → 480 | rolava → 0 a 1px | não → sim |
+| 1920 | 672 → 760 | 780 → 760 | 512 → 480 | rolava → 0 a 1px | não → sim |
+| 2508 | 672 → 760 | 780 → 760 | 512 → 480 | rolava → 0 a 1px | não → sim |
+| 390 | 358 → 358 | 390 → 390 | 358 → 358 | rolava → 0 a 1px | não → sim |
+
+Antes, o Esc no Renegociar com juros digitados fechava a janela e o valor se perdia; agora pergunta. Os prints estão em
+`docs/janelas/prints/` (antes e depois, nas 5 larguras), feitos por `docs/janelas/janelas-prints.mjs` com os dados
+fictícios da demonstração.
+
+**Ficou de fora, com o motivo:**
+
+- **Clientes e Fornecedores.** Nenhum arquivo dessas telas foi alterado. As janelas e gavetas delas usam os mesmos
+  componentes e ganham o padrão sozinhas (a visualização rápida do cliente, por exemplo, cai na gaveta média).
+- **Painéis sobre a lista** (`painel-detalhe`, `painel-os`, `painel-orcamento`, `painel-sobre-lista`). Ocupam a área
+  da lista, como no Field; não são janela.
+- **Telas cheias do app do técnico e do portal** (câmera, assinatura, leitor de QR, chegada, início do dia, execução).
+  São telas inteiras do celular, com o próprio voltar.
+- **Frivo IA, Elaborar com IA e Ler documento.** São conversas e prévias com rolagem própria; o rodapé fixo atrapalharia.
+- **Seletor de equipamento, lightbox, grade do calendário, solicitações, relação de contas e impressão de QR.** Já
+  seguem o modo deles (lista que abre no campo, foto em tela cheia, prévia de impressão); mudar fica para outro PR.

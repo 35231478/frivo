@@ -60,7 +60,8 @@ export const linkarFotos = (fs: FotoRelatorio[], l: LinkFotos, impressao = false
 export function linkarDocumento<T extends {
   equipamentos?: { fotos: FotoRelatorio[]; fotoCadastro?: FotoRelatorio | null }[]; blocos?: { fotos: FotoRelatorio[]; fotoCadastro?: FotoRelatorio | null }[] | null;
   adicionais?: { fotos: FotoRelatorio[] }[]; fotosServico?: FotoRelatorio[]; geral?: { fotos: FotoRelatorio[] };
-  secoes?: { equipamentos: { fotos: FotoRelatorio[]; fotoCadastro?: FotoRelatorio | null }[]; adicionais: { fotos: FotoRelatorio[] }[]; geral: { fotos: FotoRelatorio[] } }[];
+  secoes?: { equipamentos: { fotos: FotoRelatorio[]; fotoCadastro?: FotoRelatorio | null }[]; adicionais: { fotos: FotoRelatorio[] }[]; geral: { fotos: FotoRelatorio[] };
+    quem?: { pessoas: { foto: FotoRelatorio | null }[]; fotoEquipe: FotoRelatorio | null } | null }[];
 }>(d: T, l: LinkFotos, impressao = false): T {
   const fs = (x: FotoRelatorio[]) => linkarFotos(x, l, impressao);
   // O bloco do equipamento: as fotos e a do cadastro (a miniatura do cabeçalho), todas pela rota
@@ -77,6 +78,10 @@ export function linkarDocumento<T extends {
     ...(d.secoes && { secoes: d.secoes.map((s) => ({
       ...s, equipamentos: s.equipamentos.map(bloco), adicionais: s.adicionais.map((a) => ({ ...a, fotos: fs(a.fotos) })),
       geral: { ...s.geral, fotos: fs(s.geral.fotos) },
+      ...(s.quem && { quem: {
+        ...s.quem, pessoas: s.quem.pessoas.map((p) => ({ ...p, foto: p.foto && linkarFoto(p.foto, l, impressao) })),
+        fotoEquipe: s.quem.fotoEquipe && linkarFoto(s.quem.fotoEquipe, l, impressao),
+      } }),
     })) }),
   };
 }

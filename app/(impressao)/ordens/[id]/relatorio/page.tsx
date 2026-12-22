@@ -10,10 +10,15 @@ import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { executadoPorDaOs } from "@/lib/relatorio-os/executado-por-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
 import { BarraRelatorioOs } from "@/components/relatorio/barra-relatorio-os";
+import { metadataImpressaoRelatorioDaOs } from "@/lib/impressao/titulo-arquivo-server";
 import { FotosNaImpressao } from "@/components/relatorio/fotos-na-impressao";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Relatório da OS", robots: { index: false, follow: false } };
+/** O título é o nome do arquivo ao salvar em PDF: "Relatório OS-1287 - Cliente", o mesmo do link do cliente */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const [{ id }, session] = await Promise.all([params, auth()]);
+  return metadataImpressaoRelatorioDaOs(id, session?.user?.empresaId);
+}
 
 /**
  * Relatório da OS para quem tem login (Ordens › visualizar), da empresa da sessão. Relatório único (decisão do

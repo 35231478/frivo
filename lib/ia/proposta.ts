@@ -1,0 +1,80 @@
+/**
+ * Frivo IA, Fase 5: a PROPOSTA que o chat mostra para confirmar (nível 2). Fica separada da assinatura
+ * (lib/ia/acoes-token, que usa o crypto do Node) para a tela importar o tipo.
+ *
+ * Como as listas com link (lib/ia/lista), a proposta sai do RESULTADO da ferramenta, nunca do texto do modelo: o que a
+ * tela mostra é o que o servidor montou e conferiu. O selo (`token`) não vai para o modelo.
+ */
+
+export type TipoAcaoTela = "criar_os" | "agendar_visita" | "criar_cobranca" | "gerar_os_pmoc" | "renovar_contrato" | "lembrete_cobranca" | "faturar_mes";
+
+export interface PropostaIA {
+  tipo: TipoAcaoTela;
+  /** "Nova OS", "Agendar visita", "Nova cobrança" */
+  titulo: string;
+  /** O que vai ser gravado, linha a linha ("Cliente: …") */
+  linhas: string[];
+  /** O que a consulta achou e merece atenção (a agenda do técnico no dia, por exemplo) */
+  avisos: string[];
+  /** O selo do servidor: só com ele o Confirmar grava */
+  token: string;
+}
+
+/** O que o Confirmar devolve e a conversa guarda */
+export interface FeitoIA {
+  texto: string; href?: string;
+  /** Fase 6: a mensagem ao cliente fica pronta e quem manda é a pessoa (o WhatsApp ou o e-mail que abre daqui) */
+  abrir?: { rotulo: string; url: string };
+}
+
+/** Só o WhatsApp (wa.me) e o e-mail (mailto) abrem fora do sistema */
+export const abrirValido = (u: unknown): u is string => typeof u === "string" && u.length <= 8000 && (/^https:\/\/wa\.me\/\d+\?text=/.test(u) || /^mailto:[^\s]+$/.test(u));
+
+const MAX_PROPOSTAS = 2;
+const TIPOS: readonly string[] = ["criar_os", "agendar_visita", "criar_cobranca", "gerar_os_pmoc", "renovar_contrato", "lembrete_cobranca", "faturar_mes"];
+const textos = (v: unknown, max: number) =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()).slice(0, max).map((x) => x.slice(0, 300)) : null;
+
+export function propostaValida(v: unknown): PropostaIA | null {
+  if (!v || typeof v !== "object") return null;
+  const p = v as Record<string, unknown>;
+  const linhas = textos(p.linhas, 12);
+  const avisos = textos(p.avisos ?? [], 4);
+  if (typeof p.tipo !== "string" || !TIPOS.includes(p.tipo) || typeof p.titulo !== "string" || !p.titulo.trim()
+    || typeof p.token !== "string" || !p.token || !linhas?.length || !avisos) return null;
+  return { tipo: p.tipo as TipoAcaoTela, titulo: p.titulo.slice(0, 80), linhas, avisos, token: p.token };
+}
+
+/** As propostas dos resultados das ferramentas (a última de cada tipo; no máximo 2 por resposta). Aceita a proposta no
+ * topo do resultado (Fase 5) e a lista `propostas` (Sua semana, Fase 6) */
+export function propostasDosResultados(resultados: unknown[]): PropostaIA[] {
+  const porTipo = new Map<string, PropostaIA>();
+  for (const r of resultados) {
+    if (!r || typeof r !== "object") continue;
+    const dados = r as Record<string, unknown>;
+    for (const c of [dados.proposta, ...(Array.isArray(dados.propostas) ? dados.propostas : [])]) {
+      const p = propostaValida(c);
+      if (!p) continue;
+      porTipo.delete(p.tipo);
+      porTipo.set(p.tipo, p);
+    }
+  }
+  return [...porTipo.values()].slice(-MAX_PROPOSTAS);
+}
+
+const tirarSelo = (proposta: unknown) => {
+  if (!proposta || typeof proposta !== "object") return proposta;
+  const { token: _token, ...semToken } = proposta as Record<string, unknown>;
+  return { ...semToken, situacao: "aguardando confirmação na tela" };
+};
+
+/** O resultado como o modelo recebe: as propostas sem o selo (o modelo não precisa dele, e não o repete) */
+export function semSelo(dados: unknown): unknown {
+  if (!dados || typeof dados !== "object" || !("proposta" in dados || "propostas" in dados)) return dados;
+  const d = dados as Record<string, unknown>;
+  return {
+    ...d,
+    ...("proposta" in d && { proposta: tirarSelo(d.proposta) }),
+    ...(Array.isArray(d.propostas) && { propostas: d.propostas.map(tirarSelo) }),
+  };
+}

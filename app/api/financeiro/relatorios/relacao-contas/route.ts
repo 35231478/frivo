@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { chaveHojeBR } from "@/lib/fuso";
 import { gerarCsv, gerarXlsx } from "@/lib/folha/planilha";
@@ -8,6 +8,7 @@ import { ladosDoPedido, ladosPermitidos, relacaoContasDaEmpresa } from "@/lib/fi
 import {
   desenharRelacaoContas, FORMATOS_EXPORTAR, geradoEmBR, linhasPlanilha, nomeDoArquivo, numeroCsv, titulosPlanilha, type FormatoExportar,
 } from "@/lib/financeiro/relacao-contas-exportar";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 const TIPOS: Record<FormatoExportar, string> = {
   pdf: "application/pdf",
@@ -22,9 +23,10 @@ const TIPOS: Record<FormatoExportar, string> = {
  *   &origens=&categorias=&centros= (os chips; sem eles, Todos)&ordem0..2=za&ocultar0..2= (a engrenagem de cada nível)
  */
 export async function GET(req: NextRequest) {
-  const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  const u = session.user!;
+  // Um dos dois lados, com o módulo Financeiro ligado (como a tela)
+  const guard = await exigirAlgumaPermissao([["financeiro", "visualizar"], ["financeiro", "contasReceber"]]);
+  if (guard.erro) return guard.resposta;
+  const u = guard.session.user!;
   const permitidos = ladosPermitidos(u);
   if (!permitidos.length) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
 
@@ -38,7 +40,7 @@ export async function GET(req: NextRequest) {
     ...chipsDaUrl(Object.fromEntries(sp)),
     ...niveisDaUrl(Object.fromEntries([...new Set(sp.keys())].map((k) => [k, sp.getAll(k)]))),
   };
-  const relacao = await relacaoContasDaEmpresa(u.empresaId, params, agora);
+  const relacao = await relacaoContasDaEmpresa(u.empresaId, params, agora, semFolhaPara(u));
 
   let corpo: Buffer;
   if (formato === "pdf") {

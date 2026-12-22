@@ -27,6 +27,7 @@ import { temPaginaNoPainel } from "@/lib/navegacao/paginas-painel";
 import { gruposDaBusca } from "@/lib/busca/global";
 import { BuscaGlobal } from "@/components/layout/busca-global";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
+import { hrefBoletosPagosHoje } from "@/lib/financeiro/boleto-problema";
 
 /**
  * A resposta de /api/alertas: a contagem do sino (lib/alertas/sino-server), sem as contas do dia (só o painel).
@@ -43,6 +44,7 @@ interface HeaderProps {
 
 const ROTULOS_ROTA: Record<string, string> = {
   dashboard: "Painel",
+  admin: "Administração",
   projetos: "Obras",
   clientes: "Clientes",
   equipamentos: "Equipamentos",
@@ -83,6 +85,10 @@ const ROTULOS_ROTA: Record<string, string> = {
   notas: "Notas de compra",
   separacao: "A separar",
   devolucao: "A devolver",
+  // Frente E: os relatórios de compras e do estoque
+  "compras-categorias": "Compras por categoria e por mês",
+  "giro-abc": "Giro de estoque e curva ABC",
+  movimentacoes: "Movimentações de estoque",
   // A17: Operações › Conferir materiais
   "conferir-materiais": "Conferir materiais",
   "impressao-os": "Impressão da OS",
@@ -145,6 +151,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   dre: "DRE",
   "dre-centro-custo": "DRE por centro de custo",
   "visao-de-caixa": "Visão de caixa",
+  "impostos-notas": "Impostos por nota fiscal",
   inadimplentes: "Análise de inadimplentes",
   "relacao-contas": "Relação de contas a receber/pagar",
   "posicao-contas": "Posição de contas por cliente/fornecedor",
@@ -311,6 +318,8 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
       {doPainel("faturasAuto")}
       {doPainel("despesasDuplicadas")}
       {doPainel("receitasSemNfse")}
+      {/* Rotinas: rotina automática com falha, com o que fazer (o administrador) */}
+      {doPainel("rotinasComFalha")}
       {podeVer("financeiro", "medicoes") && (alertas?.faturamentoContratos ?? 0) > 0 && <AlertaItem href="/financeiro/faturamento-contratos?atencao=1" icone={CalendarX2} cor="text-atrasado" label="Faturamento de contrato parado" valor={alertas?.faturamentoContratos ?? 0} {...toque("faturamentoContratos")} />}
       {podeVer("contratos", "editar") && (alertas?.reajustesContrato ?? 0) > 0 && <AlertaItem href="/contratos/reajustes" icone={TrendingUp} cor="text-atencao" label="Reajustes a aplicar" valor={alertas?.reajustesContrato ?? 0} {...toque("reajustesContrato")} />}
       {podeVer("pmoc") && (alertas?.pmocsExpirados ?? 0) > 0 && <AlertaItem href="/pmoc?status=EXPIRADO" icone={ShieldX} cor="text-atrasado" label="PMOC expirados" valor={alertas?.pmocsExpirados ?? 0} {...toque("pmocsExpirados")} />}
@@ -351,7 +360,7 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
       {podeVer("veiculos") && (alertas?.checklistNaoVaiUsar ?? 0) > 0 && <AlertaItem href="/veiculos/checklist?aba=diario" icone={ClipboardCheck} cor="text-atencao" label="Não vão usar o veículo hoje" valor={alertas?.checklistNaoVaiUsar ?? 0} {...toque("checklistNaoVaiUsar")} />}
       {podeVer("veiculos") && <AlertaItem href={hrefDocumentosVencendo(alertas?.documentosVencendo, alertas?.documentoVencendoVeiculoId)} icone={FileWarning} cor="text-atencao" label="Documentos de veículo vencendo" valor={alertas?.documentosVencendo ?? 0} {...toque("documentosVencendo")} />}
       {podeVer("veiculos") && <AlertaItem href="/veiculos?status=manutencao" icone={Wrench} cor="text-acento" label="Veículos em manutenção" valor={alertas?.veiculosManutencao ?? 0} {...toque("veiculosManutencao")} />}
-      {podeVer("financeiro", "contasReceber") && <AlertaItem href="/financeiro/contas-receber?card=RECEBIDO&periodo=todos" icone={Barcode} cor="text-ok" label="Boletos pagos hoje" valor={alertas?.boletosPagos ?? 0} {...toque("boletosPagos")} />}
+      {podeVer("financeiro", "contasReceber") && <AlertaItem href={hrefBoletosPagosHoje()} icone={Barcode} cor="text-ok" label="Boletos pagos hoje" valor={alertas?.boletosPagos ?? 0} {...toque("boletosPagos")} />}
     </>
   ).props.children).filter((el) => isValidElement<{ valor: number }>(el) && el.props.valor > 0);
 

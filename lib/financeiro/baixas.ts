@@ -43,6 +43,8 @@ export interface BaixaAnalise {
   /** O dinheiro que entrou (recebimento) ou saiu (pagamento) */
   liquido: number;
   href: string;
+  /** Quantas baixas a linha "Folha de pagamento" junta */
+  agrupadas?: number;
 }
 
 export interface ValoresBaixas { quantidade: number; principal: number; juros: number; multa: number; desconto: number; tarifa: number; liquido: number }
@@ -73,7 +75,7 @@ const CHAVES = ["principal", "juros", "multa", "desconto", "tarifa", "liquido"] 
 export function somarBaixas(baixas: readonly BaixaAnalise[]): ValoresBaixas {
   const t = { principal: 0, juros: 0, multa: 0, desconto: 0, tarifa: 0, liquido: 0 };
   for (const b of baixas) for (const k of CHAVES) t[k] += cent(b[k]);
-  return { quantidade: baixas.length, ...(Object.fromEntries(CHAVES.map((k) => [k, reais(t[k])])) as Omit<ValoresBaixas, "quantidade">) };
+  return { quantidade: baixas.reduce((n, b) => n + (b.agrupadas ?? 1), 0), ...(Object.fromEntries(CHAVES.map((k) => [k, reais(t[k])])) as Omit<ValoresBaixas, "quantidade">) };
 }
 
 export interface AnaliseBaixas {

@@ -95,7 +95,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
     return (
       <span className="flex flex-wrap gap-1 min-w-0 max-w-full" data-alertas-obra={p.id}>
         {l.map((a: Alerta) => (
-          <Link key={a.tipo} href={hrefAlerta(p.id, a)} data-alerta={a.tipo}
+          <Link prefetch={false} key={a.tipo} href={hrefAlerta(p.id, a)} data-alerta={a.tipo}
             title={`${LABEL_ALERTA[a.tipo]}${a.detalhe ? ` · ${a.detalhe}` : ""}`}
             className={cn("text-[11px] leading-4 font-medium px-1.5 py-0.5 rounded max-w-full truncate hover:underline", TOM_ALERTA[a.tipo] === "atrasado" ? "bg-atrasado-claro text-atrasado-texto" : "bg-atencao-claro text-atencao-texto")}>
             {LABEL_ALERTA[a.tipo]}{a.detalhe ? ` · ${a.detalhe}` : ""}
@@ -141,7 +141,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
           {projetos.map((p) => (
             <li key={p.id} data-projeto-card={p.id} className={cn("p-4 space-y-1.5", !p.ativo && "opacity-60")}>
               <div className="flex items-start justify-between gap-2">
-                <Link href={`/projetos/${p.id}`} className="font-semibold text-ink min-w-0 break-words">
+                <Link prefetch={false} href={`/projetos/${p.id}`} className="font-semibold text-ink min-w-0 break-words">
                   <span className="text-ink-muted font-medium tabular-nums">{p.numero}</span> {p.titulo}
                 </Link>
                 {selo(p)}
@@ -189,7 +189,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
               titulo: (
                 <span className="flex flex-col gap-0.5 min-w-0">
                   <span className="flex items-center gap-2 min-w-0">
-                    <Link href={`/projetos/${p.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{p.titulo}</Link>
+                    <Link prefetch={false} href={`/projetos/${p.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{p.titulo}</Link>
                     {!p.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativa</span>}
                   </span>
                   {chips(p)}

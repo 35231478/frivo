@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { useRouter } from "next/navigation";
-import { PageHeader } from "@/components/ui/page-header";
+import { RodapeTelaCheia, SairDaTela, TelaCheia } from "@/components/ui/tela-cheia";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,7 +24,7 @@ import { detalheEquipamento, rotuloEquipamento, type EquipamentoResumo } from "@
 import { InputData } from "@/components/ui/input-data";
 import { InputDataHora } from "@/components/ui/input-data-hora";
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
-import { chaveDiaCivil } from "@/lib/fuso";
+import { chaveDiaCivil, chaveHojeBR, deLocalBR } from "@/lib/fuso";
 import { useAgora } from "@/lib/ui/use-agora";
 import { prazoPadrao } from "@/lib/os/prazo-execucao";
 import { ehRegraContrato, type RegraContratoTela as RegraContrato } from "@/lib/contratos/contrato-do-chamado";
@@ -237,13 +237,12 @@ export default function NovaOrdemPage() {
     } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setSalvando(false); }
   }
 
+  // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o título na barra, o X, o Cancelar e o Esc voltam
+  // para onde a pessoa estava (sem origem, para a lista), e o rodapé fixo leva o Cancelar e o Abrir
   return (
+    <TelaCheia titulo="Nova ordem de serviço" lista="/ordens">
     <ErrosDoFormulario valor={erros}>
     <div ref={(el) => { (raizRef as React.MutableRefObject<HTMLDivElement | null>).current = el; erros.ref(el); }} >
-      <PageHeader
-        title="Nova ordem de serviço"
-        backHref="/ordens"
-      />
       <div className="bg-white rounded-card border border-surface-border p-6 space-y-6">
         {/* A faixa do topo é só o resumo: o erro mora no campo (ERRO NO CAMPO) */}
         <ResumoDeErros />
@@ -327,9 +326,16 @@ export default function NovaOrdemPage() {
               </Select>
             </FormField>
             {/* Data e hora da 1ª atividade (é ela que aparece no calendário) */}
-            <FormField label="Agendar para" name="agendarPara" valor={agendarPara} dica="Opcional. Data e hora da primeira atividade, exibidas na agenda. A hora já vem com a padrão da empresa.">
+            <FormField label="Agendar para" name="agendarPara" valor={agendarPara} dica="Opcional. Data e hora da primeira atividade, exibidas na agenda. A hora já vem com a padrão da empresa."
+              hint={agendarPara ? undefined : "Sem data, a OS não aparece no app do colaborador."}>
                 <InputDataHora aria-label="Agendar para" value={agendarPara} horaPadrao={horaPadrao}
                   onChange={setAgendarPara} onProblema={aoProblemaHora} />
+                {!agendarPara && (
+                  <button type="button" onClick={() => { const d = deLocalBR(`${chaveHojeBR()}T${horaPadrao}`); if (d) setAgendarPara(d.toISOString()); }}
+                    className="text-xs font-medium text-acento hover:underline text-left" data-agendar-hoje>
+                    Agendar para hoje
+                  </button>
+                )}
               </FormField>
           </FormGrid>
           {/* Só com contrato (é ele que promete prazo de atendimento) */}
@@ -406,6 +412,12 @@ export default function NovaOrdemPage() {
                 aberto={gavetaAberta} onFechar={() => setGavetaAberta(false)}
                 clienteId={clienteId} unidadeId={form.unidadeId || null} unidades={unidades.map(UNIDADE.opcao)}
                 selecionados={atendidos} onConfirmar={setAtendidos}
+                criarLocal={async (v) => {
+                  const u = await UNIDADE.criar(clienteId, v, unidades.length === 0);
+                  setUnidades((l) => [...l, u]);
+                  setForm((f) => ({ ...f, unidadeId: u.id }));
+                  return UNIDADE.opcao(u);
+                }}
               />
             )}
           </FormSection>
@@ -464,12 +476,15 @@ export default function NovaOrdemPage() {
           </FormField>
         </FormSection>
 
-        <div className="flex items-center justify-end gap-3 pt-2 border-t border-surface-linha">
-          <Button variant="secondary" onClick={() => router.back()}>Cancelar</Button>
-          <Button loading={salvando} onClick={salvar}>Abrir ordem de serviço</Button>
-        </div>
+        <RodapeTelaCheia>
+          <div className="flex items-center justify-end gap-3" data-rodape-os="tela-cheia">
+            <SairDaTela aoSairFora={() => router.back()} />
+            <Button loading={salvando} onClick={salvar}>Abrir ordem de serviço</Button>
+          </div>
+        </RodapeTelaCheia>
       </div>
     </div>
     </ErrosDoFormulario>
+    </TelaCheia>
   );
 }

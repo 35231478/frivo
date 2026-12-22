@@ -1,4 +1,5 @@
 import { diasAteVencimento } from "@/lib/financeiro-status";
+import { celulaCsv } from "@/lib/exportacao/arquivos";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 
@@ -63,6 +64,9 @@ export interface ParcelaVencida {
   dias: number;
   faixa: FaixaAtraso;
   saldo: number;
+  /** Caçada da cobrança K-9: o valor e o já recebido da conta (o "Marcar como perda" mostra o que continua recebido) */
+  valor?: number;
+  valorRecebido?: number;
   /** C4: nulo = atrasada sem cobrança depois do vencimento; senão, o que já foi feito */
   andamento?: Andamento | null;
   boletoStatus?: string | null;
@@ -111,7 +115,7 @@ export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date 
     const g = porCliente.get(c.clienteId) ?? { nome: c.clienteNome, parcelas: [], centavos: 0, whatsapp: c.clienteWhatsapp ?? null, email: c.clienteEmail ?? null };
     const vencimento = venc.slice(0, 10);
     g.parcelas.push({
-      id: c.id, numero: c.numero, descricao: c.descricao, vencimento, dias, faixa: faixaDoAtraso(dias), saldo,
+      id: c.id, numero: c.numero, descricao: c.descricao, vencimento, dias, faixa: faixaDoAtraso(dias), saldo, valor: c.valor, valorRecebido: c.valorRecebido,
       andamento: andamentoDaParcela({ vencimento, ultimaCobrancaEm: c.ultimaCobrancaEm, previsaoRecebimento: c.previsaoRecebimento }, agora),
       boletoStatus: c.boletoStatus ?? null,
     });
@@ -173,7 +177,7 @@ export const hrefVencidasDoCliente = (clienteId: string) =>
 /** A planilha (CSV, ";" e vírgula decimal, como os outros relatórios): uma linha por conta vencida */
 export function csvInadimplentes(clientes: ClienteInadimplente[]): string {
   const num = (v: number) => v.toFixed(2).replace(".", ",");
-  const campo = (s: string) => (/[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  const campo = celulaCsv;
   const dia = (iso: string) => iso.split("-").reverse().join("/");
   const linhas = ["Cliente;Número;Descrição;Vencimento;Dias de atraso;Faixa;Saldo em aberto"];
   let qtd = 0, centavos = 0;
@@ -296,7 +300,7 @@ export function analisarResolvidas(contas: ContaResolvidaBruta[], agora: Date = 
 /** A planilha da aba Resolvidas (o mesmo formato da das vencidas) */
 export function csvResolvidas(lista: ContaResolvida[]): string {
   const num = (v: number) => v.toFixed(2).replace(".", ",");
-  const campo = (s: string) => (/[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  const campo = celulaCsv;
   const linhas = ["Cliente;Número;Descrição;Vencimento;Resolvida em;Como;Dias de atraso;Valor"];
   let centavos = 0;
   for (const c of lista) {

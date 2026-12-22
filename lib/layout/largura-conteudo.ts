@@ -24,13 +24,15 @@ const UM_SEGMENTO_LIMITADO = new Set(["dashboard", "perfil", "configuracoes", "i
  * em SUBROTAS_LIMITADAS, para uma tela nova não cair no lado errado sem ninguém decidir.
  */
 export const SUBROTAS_LISTA = new Set([
-  "admin/empresas",
-  "compras/pedidos",
+  "admin/empresas", "admin/rotinas",
+  "compras/pedidos", "compras/recorrentes",
   "contratos/reajustes", "contratos/relatorio",
   "desempenho/fechamento", "desempenho/premiacoes", "desempenho/revisao",
   "equipamentos/conferir",
   "equipes/app-colaborador", "equipes/app-colaborador/metricas", "equipes/montador",
-  "estoque/contagens", "estoque/devolucao", "estoque/notas", "estoque/separacao",
+  "estoque/contagens", "estoque/devolucao", "estoque/notas", "estoque/separacao", "estoque/veiculos",
+  // Frente E, item 12: os relatórios do estoque (tabelas largas, como as listas)
+  "estoque/relatorios/giro-abc", "estoque/relatorios/movimentacoes",
   "ordens/conferir-materiais", "ordens/cumprimento", "ordens/etapas",
   "qrcodes/imprimir",
   "retornos/confirmar",

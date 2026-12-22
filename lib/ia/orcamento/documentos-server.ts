@@ -23,10 +23,10 @@ import { PDFDocument } from "pdf-lib";
 import { prisma } from "@/lib/prisma";
 import { sha256Hex } from "@/lib/arquivos/chave";
 import { apagarNuncaReferenciado, guardar, lerBytes } from "@/lib/arquivos/servidor";
-import { ErroPlanilha, lerPlanilha } from "@/lib/folha/planilha";
+import { ErroPlanilha, lerPlanilhaAbas } from "@/lib/folha/planilha";
 import {
   DOCUMENTOS_MAX, MIME_PDF, MSG_LIMITE_DOCUMENTOS, MSG_PAGINAS, MSG_PAGINAS_ORCAMENTO, PAGINAS_MAX_DOCUMENTO,
-  PAGINAS_MAX_ORCAMENTO, PARTE_MAX_BYTES, PLANILHA_MAX_BYTES, conferirAnuncio, limparNome, partesDe, planilhaComoTexto,
+  PAGINAS_MAX_ORCAMENTO, PARTE_MAX_BYTES, PLANILHA_MAX_BYTES, abasComoTexto, conferirAnuncio, limparNome, partesDe,
   msgArquivoNaoGuardado, tipoDocumento, type DocumentoIA, type StatusDocumento,
 } from "@/lib/ia/orcamento/documentos";
 
@@ -185,8 +185,9 @@ export async function concluirDocumento(op: {
     if ((somadas._sum.paginas ?? 0) + paginas > PAGINAS_MAX_ORCAMENTO) return falhar(d.id, MSG_PAGINAS_ORCAMENTO);
   } else {
     try {
-      const tabela = lerPlanilha(Buffer.from(bytes), d.nome, PLANILHA_MAX_BYTES);
-      if (!planilhaComoTexto(tabela).texto) return falhar(d.id, "A planilha está vazia.");
+      // Todas as abas: a planilha do cliente costuma ter capa numa aba e os quantitativos em outra
+      const abas = lerPlanilhaAbas(Buffer.from(bytes), d.nome, PLANILHA_MAX_BYTES);
+      if (!abasComoTexto(abas).texto) return falhar(d.id, "A planilha está vazia.");
     } catch (e) {
       return falhar(d.id, e instanceof ErroPlanilha ? e.message : "Não foi possível ler a planilha.");
     }
@@ -265,12 +266,12 @@ export async function garantirArquivoIa(d: DocParaIa, bytes?: Uint8Array, client
   return enviado.id;
 }
 
-/** O documento como texto (planilha): "Linha N: ..." */
+/** O documento como texto (planilha): "Linha N: ...", com "Aba X:" antes de cada aba quando há mais de uma */
 export async function textoDaPlanilha(d: { id: string; nome: string; chaveArquivo: string | null }): Promise<{ texto: string; cortada: boolean } | null> {
   const bytes = await bytesDoDocumento(d);
   if (!bytes) return null;
   try {
-    return planilhaComoTexto(lerPlanilha(Buffer.from(bytes), d.nome, PLANILHA_MAX_BYTES));
+    return abasComoTexto(lerPlanilhaAbas(Buffer.from(bytes), d.nome, PLANILHA_MAX_BYTES));
   } catch {
     return null;
   }

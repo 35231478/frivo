@@ -117,3 +117,32 @@ describe("Receitas e despesas por categoria, mês a mês", () => {
     expect(arquivoCategoriasMes("despesas", { de: "2026-03-01", ate: "2026-04-30" }, null)).toBe("despesas-por-categoria-2026-03-01-a-2026-04-30");
   });
 });
+
+describe("Lançamentos por categoria e centro de custo (regras puras, centros-lancamentos.ts)", () => {
+  it("a parte do rateio, Sem centro e Sem categoria no fim, os filtros, o endereço e o Exportar", async () => {
+    const { montarLancamentosCentros, hrefLancamentosCentros, arquivoLancamentosCentros, tabelaLancamentosCentros } = await import("@/lib/financeiro/centros-lancamentos");
+    const o = (contaId: string, valorConta: number) => ({ lista: "pagar" as const, contaId, numero: contaId, descricao: `Conta ${contaId}`, nome: "F", href: `/x/${contaId}`, valorConta });
+    const l = montarLancamentosCentros({
+      movimentos: [
+        { tipo: "SAIDA", dia: "2026-03-02", valor: 60, categoriaId: "cA", centroCustoId: "c1", origem: o("p1", 100) },
+        { tipo: "SAIDA", dia: "2026-03-02", valor: 40, categoriaId: "cA", centroCustoId: "c2", origem: o("p1", 100) },
+        { tipo: "ENTRADA", dia: "2026-03-01", valor: 500, categoriaId: null, centroCustoId: null, origem: o("r1", 500) },
+        { tipo: "ENTRADA", dia: "2026-03-05", valor: 0, categoriaId: "cA", centroCustoId: "c1" },
+        { tipo: "ENTRADA", dia: "2026-03-05", valor: 10, categoriaId: "cA", centroCustoId: "outra-empresa" },
+      ],
+      categorias: [{ id: "cA", nome: "Aluguel" }], centros: [{ id: "c1", nome: "Obra 1" }, { id: "c2", nome: "Obra 2" }],
+    });
+    expect(l.linhas.map((x) => [x.centro, x.categoria, x.valor, x.rateado])).toEqual([
+      ["Obra 1", "Aluguel", 60, true], ["Obra 2", "Aluguel", 40, true], ["Sem centro de custo", "Aluguel", 10, false], ["Sem centro de custo", "Sem categoria", 500, false],
+    ]);
+    expect(l.total).toEqual({ lancamentos: 4, rateados: 2, receitas: 510, despesas: 100, saldo: 410 });
+    expect(l.centros.map((c) => c.id)).toEqual(["c1", "c2", "sem"]);
+    const so = montarLancamentosCentros({ movimentos: [{ tipo: "ENTRADA", dia: "2026-03-01", valor: 5, categoriaId: null, centroCustoId: null }], categorias: [], centros: [], centro: "sem", categoria: "__sem__", tipo: "despesas" });
+    expect([so.filtros.centro?.nome, so.filtros.categoria?.nome, so.total.lancamentos]).toEqual(["Sem centro de custo", "Sem categoria", 0]);
+    expect(hrefLancamentosCentros({ centro: "c1", mes: "2026-03", pagina: "2" })).toBe("/financeiro/relatorios/analise-centros?visao=lancamentos&centro=c1&mes=2026-03&pagina=2");
+    expect(hrefLancamentosCentros({ tipo: "receitas" }, "csv")).toBe("/api/financeiro/relatorios/analise-centros?formato=csv&visao=lancamentos&tipo=receitas");
+    expect(arquivoLancamentosCentros({ de: "2026-01-01", ate: "2026-12-31" }, null)).toBe("lancamentos-por-centro-de-custo-2026");
+    const t = tabelaLancamentosCentros(l, { rotuloPeriodo: "mar/2026", arquivo: "x" });
+    expect(t.secoes[1].linhas[0].celulas).toEqual(["Obra 1", "Aluguel", "02/03/2026", "Conta p1", "F", 100, -60]);
+  });
+});

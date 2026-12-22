@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirConciliar } from "@/lib/financeiro/conciliacao-permissao-server";
+import { poderesDeLancar } from "@/lib/financeiro/conciliacao-permissao";
 import { novoLancamento } from "@/lib/financeiro/conciliacao-server";
+import { recusaVirarFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 const schema = z.object({
   descricao: z.string().max(300).default(""),
@@ -22,7 +24,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ite
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
   const { itemId } = await params;
   const u = g.session.user!;
-  const r = await novoLancamento({ empresaId: u.empresaId, usuarioId: u.id ?? null, itemId, dados: parsed.data });
+  const folha = await recusaVirarFolha(u, { categoriaId: parsed.data.categoriaId });
+  if (folha) return folha;
+  const r = await novoLancamento({ empresaId: u.empresaId, usuarioId: u.id ?? null, itemId, dados: parsed.data, ...poderesDeLancar(u) });
   if (!r.ok) return NextResponse.json({ erro: r.erro, campos: r.campos }, { status: r.status });
   return NextResponse.json({ contaId: r.contaId }, { status: 201 });
 }

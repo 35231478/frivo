@@ -6,6 +6,7 @@
  * conta o que o escopo liberou. Os grupos que não entram no número do sino (as contas do dia) vêm à parte,
  * em `foraDoNumero`, e só o painel os mostra.
  */
+import { avisosDeRotinas, textoDoAviso } from "@/lib/rotinas/servidor";
 import { contarMateriaisAConferir } from "@/lib/contratos/materiais-campo-server";
 import { osPendentesConferencia } from "@/lib/materiais/conferencia-server";
 import { contarCadastrosAConferir, SEM_CADASTROS_A_CONFERIR } from "@/lib/equipamento/alteracoes-campo-server";
@@ -26,6 +27,8 @@ import { contarDespesasPendentes } from "@/lib/execucao/despesas";
 import { contarAlertasPrazos } from "@/lib/prazo-server";
 import { contarAlertasVeiculos } from "@/lib/veiculo-server";
 import { hojeDiaCivil } from "@/lib/fuso";
+import { condBoletoPago } from "@/lib/financeiro/boleto-problema";
+import { condRecebidaNoPeriodo } from "@/lib/listas/filtros";
 import { avisosNfse } from "@/lib/nfse/webhook-server";
 import { contarAtencaoFaturamento } from "@/lib/faturamento/painel-contratos-server";
 import { contarReajustesPendentes } from "@/lib/contratos/reajuste-server";
@@ -82,6 +85,8 @@ export interface EntradaSino {
  * função da lista (whereListaPagar/whereListaReceber) e esta mesma URL, então o número bate com a lista.
  */
 export const SP_CONTAS_HOJE = { card: "VENCE_HOJE", periodo: "hoje" } as const;
+/** Lacunas do Conta Azul (alertas de atraso): as contas vencidas de qualquer data, o cartão "Vencidos" com o período "Todos" */
+export const SP_CONTAS_VENCIDAS = { card: "VENCIDO", periodo: "todos" } as const;
 
 const SEM_NFSE = { nfseAutorizadas: 0, nfseAutorizadaMedicaoId: null, nfseRejeitadas: 0, nfseRejeitadaMedicaoId: null, nfseAguardando: 0, nfseAguardandoMedicaoId: null };
 const SEM_VEICULOS = {
@@ -124,7 +129,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   // Pedido do cliente: o painel conta as OS que esperam (e o R$); o sino, só as que passaram do prazo da empresa.
   // Empresa sem cliente que exige o pedido: nem consulta. COM-1: as contagens de OS respeitam o "Ver só os próprios"
   const contarPedidos = async () => (e.pedidosCliente && await usaPedidoCliente(empresaId)
-    ? Promise.all([resumoAguardandoEmpresa(empresaId, eo), contarPedidosAtrasados(empresaId, agora, eo), contarPedidosConferir(empresaId)])
+    ? Promise.all([resumoAguardandoEmpresa(empresaId, eo), contarPedidosAtrasados(empresaId, agora, eo), contarPedidosConferir(empresaId, quem)])
     : [{ quantidade: 0, total: 0 }, { pedidosAtrasados: 0, pedidoAtrasadoOsId: null, diasAlertaPedido: 0 }, { pedidosConferir: 0, pedidoConferirId: null, pedidoConferirOsId: null, pedidoConferirOrcamentoId: null }] as const);
   const whereLeads = comEscopo({ empresaId, nome: { startsWith: "Lead do site" }, criadoEm: { gte: desde24h } } as Prisma.OrcamentoWhereInput, ec);
   const whereRespondidos = comEscopo({ empresaId, status: { in: ["APROVADO" as const, "REPROVADO" as const] }, respostaVistaEm: null } as Prisma.OrcamentoWhereInput, ec);
@@ -145,6 +150,12 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const faturasAuto = e.osAFaturar && temFinanceiro
     ? avisoDoFaturarMes(empresaId, agora).catch((err) => { console.error("[sino] faturar o mês", err); return null; })
     : Promise.resolve(null);
+
+  // Rotinas: a rotina automática ou o aviso de fora que falhou nesta empresa (o administrador; nunca derruba o sino)
+  const rotinas = e.rotinas
+    ? avisosDeRotinas(empresaId, agora).then((l) => ({ rotinasComFalha: l.length, rotinaComFalha: l[0] ? { texto: textoDoAviso(l[0]), href: l[0].href } : null }))
+      .catch((err) => { console.error("[sino] rotinas", err); return { rotinasComFalha: 0, rotinaComFalha: null }; })
+    : Promise.resolve({ rotinasComFalha: 0, rotinaComFalha: null });
 
   // Cobrança C5: despesa possivelmente duplicada e receita de serviço sem NFS-e — no sino (na lista, fora do número
   // vermelho, como a fila A faturar) e no painel; nunca derrubam o sino
@@ -207,7 +218,9 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.prazos || e.comprasPendentes ? contarAlertasPrazos(empresaId, eo) : Promise.resolve(null),
     e.veiculos && temFrota ? contarAlertasVeiculos(empresaId) : Promise.resolve(null),
     e.boletos && temFinanceiro
-      ? prisma.contaReceber.count({ where: { empresaId, boletoStatus: "PAGO", dataRecebimento: { gte: inicioHoje } } })
+      // Caçada da cobrança K-2: a mesma lista que o alerta abre (hrefBoletosPagosHoje): recebida hoje, pelo boleto pago,
+      // sem a excluída e sem o recebimento com data futura
+      ? prisma.contaReceber.count({ where: { empresaId, excluidaEm: null, status: "RECEBIDO", ...condBoletoPago(), ...condRecebidaNoPeriodo([{ gte: inicioHoje, lt: hojeDiaCivil(agora, 1) }]) } })
       : Promise.resolve(0),
     // Cliente aprovou/recusou pelo link e ninguém abriu o orçamento ainda (lib/orcamentos/ciclo)
     // (o mais recente vai no link quando é um só: abrir o orçamento é o que dá a resposta por vista)
@@ -245,7 +258,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // Aceite do cliente: confirmou pelo link (ou assinou com o técnico) e ninguém do escritório abriu a OS
     // ainda — as ressalvas à parte. Só para quem vê OS; o técnico, só das OS em que tem atividade
     // A nota baixa (até 2 estrelas) vira aviso próprio do escritório, com o link para a OS (lib/alertas/sino)
-    e.aceites ? avisosDeAceite(empresaId, filtroTecnico, { separarNotaBaixa: e.notaBaixa }) : Promise.resolve(SEM_AVISOS_DE_ACEITE),
+    e.aceites ? avisosDeAceite(empresaId, filtroTecnico, { separarNotaBaixa: e.notaBaixa, escopo: eo }) : Promise.resolve(SEM_AVISOS_DE_ACEITE),
     // Admissão assinada esperando ir para o contador (Equipe › Admissões)
     e.admissoes && empresaTemModulo(desligados, "admissao") ? contarAdmissoesAssinadas(empresaId) : Promise.resolve({ admissoesAssinadas: 0, admissaoAssinadaId: null }),
     // App do técnico: material usado em campo deixou o produto com saldo negativo (o técnico não trava; o escritório confere)
@@ -253,7 +266,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       ? prisma.produto.count({ where: { empresaId, ativo: true, controlaEstoque: true, saldo: { lt: 0 }, materiaisCampo: { some: { removidoEm: null, criadoEm: { gte: new Date(agora.getTime() - DIAS_USO_CAMPO_SINO * 86_400_000) } } } } })
       : Promise.resolve(0),
     // App do técnico: atividade esquecida em andamento (passou do limite da empresa ou começou em outro dia)
-    e.atividadesEsquecidas ? contarAtividadesEsquecidas(empresaId) : Promise.resolve({ atividadesEsquecidas: 0, atividadeEsquecidaOsId: null }),
+    e.atividadesEsquecidas ? contarAtividadesEsquecidas(empresaId, agora, eo) : Promise.resolve({ atividadesEsquecidas: 0, atividadeEsquecidaOsId: null }),
     // App do técnico: comentário novo do campo numa OS que esta pessoa ainda não leu
     e.comentariosCampo ? contarComentariosNovos(empresaId, usuarioId, agora, { ordens: eo }) : Promise.resolve({ comentariosCampo: 0, comentarioCampoOsId: null }),
     // App do técnico: despesas de campo esperando aprovação
@@ -271,9 +284,9 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.contasReceberHoje && temFinanceiro ? prisma.contaReceber.count({ where: whereListaReceber(empresaId, SP_CONTAS_HOJE, periodoHoje, agora) }) : Promise.resolve(0),
     contarPedidos(),
     // D1: impedimentos em aberto (pausa por impedimento no app) e visitas não concluídas esperando nova data
-    e.impedimentos ? contarPausasDoSino(empresaId) : Promise.resolve(SEM_PAUSAS_NO_SINO),
+    e.impedimentos ? contarPausasDoSino(empresaId, eo) : Promise.resolve(SEM_PAUSAS_NO_SINO),
     // PJ4.2 (item 17): material de campo esperando a conferência (só entra na cobrança depois de conferido)
-    e.materiaisConferir ? contarMateriaisAConferir(empresaId) : Promise.resolve({ materiaisConferir: 0, materialConferirOsId: null as string | null }),
+    e.materiaisConferir ? contarMateriaisAConferir(empresaId, eo) : Promise.resolve({ materiaisConferir: 0, materialConferirOsId: null as string | null }),
     // Colaborador com aviso obrigatório e sem notificações no celular (só o painel: é um estado, não uma tarefa do dia)
     e.semNotificacoes ? colaboradoresSemNotificacao(empresaId, agora) : Promise.resolve([]),
     // PMOC PR C (C3): o laudo da qualidade do ar vencendo e vencido (o atual de cada local com plano em vigor)
@@ -352,19 +365,28 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     faturasAuto: await faturasAuto,
     ...(await duplicadas),
     ...(await semNfse),
+    ...(await rotinas),
   };
   const conferenciaMateriais = { materiaisAConferir: pendentesConferencia.length, materialAConferirOsId: pendentesConferencia.length === 1 ? pendentesConferencia[0] : null };
   // Pedido da sessão App: o "Cheguei" que não avisou o cliente, sem "Ciente" (só o painel; nunca derruba o painel)
   const avisosChegada = painel && e.avisosChegada
     ? await contarAvisosChegada(empresaId, eo).catch((err) => { console.error("[sino] aviso de chegada", err); return SEM_AVISOS_CHEGADA; })
     : SEM_AVISOS_CHEGADA;
+  // Lacunas do Conta Azul (o "Painel da IA" avisa recebimentos e pagamentos em atraso): as contas vencidas, com a mesma
+  // conta da lista no cartão "Vencidos" e o período "Todos" (o toque abre a lista assim). Quem vê as contas do dia vê
+  // estas; ficam fora do número, como as do dia
+  const periodoTodos = lerPeriodo(SP_CONTAS_VENCIDAS, agora, { permitirTodos: true });
+  const [contasPagarVencidas, contasReceberVencidas] = await Promise.all([
+    e.contasPagarHoje && temFinanceiro ? prisma.contaPagar.count({ where: whereListaPagar(empresaId, SP_CONTAS_VENCIDAS, periodoTodos, agora) }) : Promise.resolve(0),
+    e.contasReceberHoje && temFinanceiro ? prisma.contaReceber.count({ where: whereListaReceber(empresaId, SP_CONTAS_VENCIDAS, periodoTodos, agora) }) : Promise.resolve(0),
+  ]);
   // O total do sino (lidos ou não): os avisos de lib/alertas/lidos › AVISOS_DO_NUMERO; as contas do dia
   // ficam fora (são rotina de todo dia; o painel as mostra)
   return {
     ...contagem, ...conferenciaMateriais, total: totalDoSino(contagem),
     // Só o painel: as contas do dia e as OS que esperam o pedido do cliente (todas, com o R$ parado)
     foraDoNumero: {
-      contasPagarHoje, contasReceberHoje, pedidosAguardando: pedidosAguardando.quantidade, pedidosAguardandoTotal: pedidosAguardando.total,
+      contasPagarHoje, contasReceberHoje, contasPagarVencidas, contasReceberVencidas, pedidosAguardando: pedidosAguardando.quantidade, pedidosAguardandoTotal: pedidosAguardando.total,
       semNotificacoes: semNotificacao.length, semNotificacaoTecnicoId: semNotificacao.length === 1 ? semNotificacao[0].tecnicoId : null,
       pmocOsAtrasadas: pmocAtrasadas.os, pmocAtrasadoId: pmocAtrasadas.planos.length === 1 ? pmocAtrasadas.planos[0] : null,
       obrasAtrasadas: obrasAtrasadas.obras, obraAtrasadaId: obrasAtrasadas.obraId,

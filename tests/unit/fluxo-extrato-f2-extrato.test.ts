@@ -327,7 +327,7 @@ describe("F2: a tela, o Exportar e o Imprimir", () => {
       expect(f).toMatch(/extratoDaEmpresa\(empresaId, sp[,)]/);
     }
     expect(exportar).toContain('exigirPermissao("financeiro", "fluxoCaixa")');
-    expect(exportar).toContain("extratoDaEmpresa(empresaId, sp)");
+    expect(exportar).toMatch(/extratoDaEmpresa\(empresaId, sp[,)]/);
   });
 
   it("o servidor busca só da empresa", () => {

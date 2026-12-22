@@ -198,7 +198,8 @@ describe.skipIf(!URL_PG)("Estoque — lista com uma informação por coluna (Pos
   it("tela: as colunas visíveis e as escondidas por padrão; uma informação por célula; custo médio formatado", async () => {
     const h = await tela();
     expect(h).toContain('data-tabela-estoque');
-    expect(attrs(h, "data-coluna")).toEqual(["codigo", "nome", "categoria", "unidade", "saldo", "custoMedio", "local", "situacao", "acoes"]);
+    // Lacunas de Compras e Estoque: Disponível (o saldo), Reservado, Custo total e Preço, como no Conta Azul
+    expect(attrs(h, "data-coluna")).toEqual(["codigo", "nome", "categoria", "unidade", "saldo", "reservado", "custoMedio", "custoTotal", "preco", "local", "situacao", "acoes"]);
     expect(h).toContain(">Custo médio (R$)<");
     expect(h).toMatch(/data-coluna="custoMedio"[^>]*title="Custo médio ponderado/);
     // célula do nome: só o nome (a descrição vai para o hover); o código na sua coluna

@@ -16,7 +16,7 @@
  * também) e a mesma entrada na OS. "Agora não" vale para aquela atividade naquele dia (guardado no aparelho).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTecnico } from "@/components/tecnico/contexto";
+import { useTecnico, useVista } from "@/components/tecnico/contexto";
 import { emAndamentoAgora } from "@/components/tecnico/meu-dia";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import { chaveDiaBR } from "@/lib/fuso";
@@ -103,7 +103,10 @@ export function HostChegada(op: OpcoesChegada) {
   const { motor, config, usuario } = useTecnico();
   const raio = raioNoAparelho(config);
   // Só OS › Visualizar: não há "Cheguei" a registrar (varredura do app, 22/12)
-  const ligado = !!motor && raio > 0 && usuario.podeGravar;
+  // Dia inteiro simulado (2ª rodada, 22/12): com a tela de uma OS aberta, a folha cobria o "Cheguei" da própria OS e,
+  // com várias OS no mesmo local, falava da mais perto — que podia ser outra. Ali vale o "Cheguei" da OS aberta.
+  const vista = useVista();
+  const ligado = !!motor && raio > 0 && usuario.podeGravar && vista?.ver !== "os";
   const agora = useAgora();
   const hoje = chaveDiaBR(agora);
   const dia = useDiaGuardado(ligado, op.releituraMs ?? 30_000);

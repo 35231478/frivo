@@ -7,7 +7,7 @@ import { z } from "zod";
 import { filtroOrdens } from "@/lib/escopo/proprios";
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { chaveDiaBR, chaveDiaCivil, horaBR } from "@/lib/fuso";
-import type { ModulosDesligados } from "@/lib/modulos/catalogo";
+import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulos/catalogo";
 
 export interface ContextoIA {
   empresaId: string;
@@ -39,7 +39,9 @@ export const ehTecnico = (ctx: Pick<ContextoIA, "role">) => ctx.role === "TECNIC
 
 export { hrefInterno, lista, listasDosResultados, type ItemListaIA, type ListaIA, type Unidade } from "@/lib/ia/lista";
 
-export const podeCtx = (ctx: ContextoIA, modulo: string, acao: Acao = "visualizar") => pode(ctx.permissoes, modulo, acao, ctx.role);
+/** A permissão da pessoa E o módulo ligado na empresa: com o módulo desligado, a resposta também não traz o dado dele */
+export const podeCtx = (ctx: ContextoIA, modulo: string, acao: Acao = "visualizar") =>
+  pode(ctx.permissoes, modulo, acao, ctx.role) && !permissaoDeModuloDesligado(ctx.desligados, modulo, acao);
 export const verFinanceiro = (ctx: ContextoIA) => podeCtx(ctx, "financeiro", "visualizar");
 
 /** COM-1: "Ver só os próprios" em OS — o assistente só conta e mostra as OS do escopo de quem pergunta */
@@ -60,4 +62,15 @@ export const diaBR = (d: Date | string | null | undefined) => {
   return `${dia}/${m}/${a}`;
 };
 export const num = (v: unknown) => (v == null ? null : Number(v));
+
+/** "OS-107", "OS-2026-0107", "0107" ou "107" → filtro pelo número da OS (ou do chamado), sempre na empresa. */
+export function filtroNumero(numero: string, empresaId: string) {
+  const n = numero.trim().toUpperCase();
+  if (/^\d{1,9}$/.test(n)) {
+    // formato novo (OS-107) e antigo (OS-2026-0107): o sequencial é o que vem depois do último hífen
+    const sufixos = [...new Set([`-${String(Number(n))}`, `-${n.padStart(4, "0")}`])];
+    return { empresaId, OR: sufixos.flatMap((s) => [{ numero: { endsWith: s } }, { chamadoNumero: { endsWith: s } }]) };
+  }
+  return { empresaId, OR: [{ numero: n }, { chamadoNumero: n }] };
+}
 export const textoCurto = (max: number) => z.string().trim().min(1).max(max);

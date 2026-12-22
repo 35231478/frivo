@@ -351,6 +351,16 @@ describe.skipIf(!URL_PG)("ARTs (PostgreSQL real)", () => {
     expect(historico.sort()).toEqual(["AVISO:true", "LEMBRETE:true"]);
   });
 
+  it("duas rodadas ao mesmo tempo: um e-mail só; o nome com & chega puro ao assunto", async () => {
+    await ligarRenovacao();
+    await prisma.cliente.update({ where: { id: "c1" }, data: { nome: "Casa & Estilo (fictícia)" } });
+    await novaArt({ numero: "SP-63", responsavelTecnicoId: "t1", termino: emDias(20) });
+    const rs = await Promise.all([ren.processarRenovacoesDaEmpresa("e1", AGORA), ren.processarRenovacoesDaEmpresa("e1", AGORA), ren.processarRenovacoesDaEmpresa("e1", AGORA)]);
+    expect(rs.map((r) => r.enviados).sort()).toEqual([0, 0, 1]);
+    expect(correio.enviados).toHaveLength(1);
+    expect(correio.enviados[0].variaveis.cliente_nome).toBe("Casa & Estilo (fictícia)");
+  });
+
   it("e-mail que falhou fica no histórico e é tentado de novo; RT sem e-mail registra a falha UMA vez", async () => {
     await ligarRenovacao();
     await novaArt({ numero: "SP-61", responsavelTecnicoId: "t1", termino: emDias(20) });

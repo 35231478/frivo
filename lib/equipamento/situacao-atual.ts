@@ -12,6 +12,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
+import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { montarWhere, type FiltrosListagem } from "@/lib/equipamento-listagem";
 import { idsDoFiltroSituacao } from "@/lib/equipamento/situacao-filtro";
 
@@ -42,7 +43,8 @@ export async function equipamentosComDefeito(empresaId: string): Promise<Map<str
 export async function whereListaEquipamentos(
   empresaId: string, f: FiltrosListagem, defeito?: Map<string, SituacaoEquipamento>,
 ): Promise<Prisma.EquipamentoWhereInput> {
-  if (!f.situacao) return montarWhere(empresaId, f);
+  const semAcento = f.q ? await BUSCA_SEM_ACENTO.equipamentos(empresaId, f.q) : [];
+  if (!f.situacao) return montarWhere(empresaId, f, {}, undefined, semAcento);
   const mapa = defeito ?? (await equipamentosComDefeito(empresaId));
-  return montarWhere(empresaId, f, {}, idsDoFiltroSituacao(mapa, f.situacao));
+  return montarWhere(empresaId, f, {}, idsDoFiltroSituacao(mapa, f.situacao), semAcento);
 }

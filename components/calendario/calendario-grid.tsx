@@ -1,5 +1,8 @@
 "use client";
 
+import { MSG_JA_COMECOU } from "@/lib/linha-do-tempo/regras";
+import { cartaoTravado } from "@/lib/calendario/travas";
+
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { acento } from "@/lib/ui/tokens";
 import { useRouter } from "next/navigation";
@@ -29,6 +32,10 @@ export interface CardOs {
   chave: string;
   id: string;
   numero: string;
+  /** VO-37: o número do chamado (o filtro "Número" acha por ele também) */
+  chamadoNumero?: string | null;
+  /** VO-38: a situação da visita do cartão (null = OS pela data prevista, sem visita) */
+  atividadeStatus?: string | null;
   origem: string;
   atividadeId: string | null;
   clienteId: string;
@@ -109,7 +116,8 @@ const ORDEM_GRUPOS: GrupoStatus[] = ["atrasada", "deslocamento", "andamento", "a
 const gruposDoDia = (cards: CardOs[]) => { const tem = new Set(cards.map(grupoDoCard)); return ORDEM_GRUPOS.filter((g) => tem.has(g)); };
 const badgeStatus = (s: string) => `badge-status-${s.toLowerCase()}`;
 const badgePrioridade = (p: string) => `badge-prioridade-${p.toLowerCase()}`;
-const bloqueada = (c: CardOs) => FINALIZADAS.includes(c.status);
+// VO-38: OS encerrada ou visita que já começou (lib/calendario/travas)
+const bloqueada = cartaoTravado;
 /** A ordem do dia: pela hora; sem horário vai para depois dos que têm hora */
 const pelaHora = (a: CardOs, b: CardOs) => (a.hora || "99").localeCompare(b.hora || "99");
 
@@ -199,6 +207,8 @@ export function CalendarioGrid({
   // O cartão aberto na gaveta "Editar OS" (clique no cartão ou na lista do dia)
   const [gavetaCard, setGavetaCard] = useState<CardOs | null>(null);
   const [arrastando, setArrastando] = useState<{ card: CardOs; fromDay: string } | null>(null);
+  // VO-39: o arrastar caiu em cima de outra visita de quem executa: pergunta antes de mover
+  const [conflito, setConflito] = useState<{ card: CardOs; fromDay: string; destino: string; conflitos: string[] } | null>(null);
   const arrastouRef = useRef(false);
   const semanal = celulas.length === 7;
   const gradeRef = useRef<HTMLDivElement>(null);
@@ -257,7 +267,11 @@ export function CalendarioGrid({
     const destino = e.over?.id ? String(e.over.id) : null;
     if (!podeReagendar || !data || !destino || destino === data.fromDay) return;
 
-    const { card, fromDay } = data;
+    await reagendar(data.card, data.fromDay, destino, false);
+  }
+
+  /** O arrastar (e o "Mover mesmo assim" do conflito). VO-39: 409 com `conflitos` volta o cartão e pergunta. */
+  async function reagendar(card: CardOs, fromDay: string, destino: string, confirmarConflito: boolean) {
     // Move otimista
     moverNaTela(card, fromDay, destino);
 
@@ -265,23 +279,32 @@ export function CalendarioGrid({
       const res = await fetch(`/api/ordens/${card.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ data: destino, atividadeId: card.atividadeId }),
+        body: JSON.stringify({ data: destino, atividadeId: card.atividadeId, ...(confirmarConflito ? { confirmarConflito: true } : {}) }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        if (res.status === 409 && Array.isArray(err.conflitos) && err.conflitos.length) {
+          voltarNaTela(card, fromDay, destino);
+          setConflito({ card, fromDay, destino, conflitos: err.conflitos });
+          return;
+        }
         throw new Error(err.erro ?? "Não foi possível reagendar a OS.");
       }
       toast(`${rotuloDaOs(card.numero)} movida para ${dataCurta(destino)}.`);
       router.refresh();
     } catch (err: any) {
-      // Reverte
-      setEventos((prev) => {
-        const alvo = (prev[destino] ?? []).filter((c) => c.chave !== `${card.id}:${destino}`);
-        const origem = [...(prev[fromDay] ?? []), card].sort(pelaHora);
-        return { ...prev, [destino]: alvo, [fromDay]: origem };
-      });
+      voltarNaTela(card, fromDay, destino);
       toast(err.message ?? "Não foi possível reagendar a OS.", "erro");
     }
+  }
+
+  /** Reverte o movimento otimista */
+  function voltarNaTela(card: CardOs, fromDay: string, destino: string) {
+    setEventos((prev) => {
+      const alvo = (prev[destino] ?? []).filter((c) => c.chave !== `${card.id}:${destino}`);
+      const origem = [...(prev[fromDay] ?? []), card].sort(pelaHora);
+      return { ...prev, [destino]: alvo, [fromDay]: origem };
+    });
   }
 
   return (
@@ -323,7 +346,25 @@ export function CalendarioGrid({
       </DndContext>
 
       {/* Tooltip flutuante (oculto durante o arrasto) */}
-      {hover && !arrastando && <Tooltip card={hover.card} rect={hover.rect} />}
+      {hover && !arrastando && !conflito && <Tooltip card={hover.card} rect={hover.rect} />}
+
+      {/* VO-39: conflito de horário no arrastar (a mesma pergunta da Linha do tempo) */}
+      {conflito && (
+        <Modal aberto titulo="Conflito de horário" onFechar={() => setConflito(null)}>
+          <div className="space-y-4" data-conflito-agenda>
+            <p className="text-sm text-ink">
+              {rotuloDaOs(conflito.card.numero)} em {dataCurta(conflito.destino)}: quem executa já tem {conflito.conflitos.join(", ")}.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn-secondary text-sm" onClick={() => setConflito(null)} data-conflito-cancelar>Não mover</button>
+              <button type="button" className="btn-primary text-sm" data-conflito-confirmar
+                onClick={() => { const c = conflito; setConflito(null); void reagendar(c.card, c.fromDay, c.destino, true); }}>
+                Mover mesmo assim
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {/* Modal "ver mais" do dia */}
       {modalDia && (
@@ -590,7 +631,7 @@ function CardArrastavel({
       onClick={(e) => { e.stopPropagation(); onNavegar(card); }}
       onMouseEnter={(e) => onHover(card, e.currentTarget.getBoundingClientRect())}
       onMouseLeave={onSairHover}
-      title={!podeArrastar ? undefined : travada ? "Não é possível reagendar OS concluída" : undefined}
+      title={!podeArrastar ? undefined : travada ? (FINALIZADAS.includes(card.status) ? "Não é possível reagendar OS concluída" : MSG_JA_COMECOU) : undefined}
       className={cn(
         !podeArrastar ? "cursor-pointer" : travada ? "cursor-not-allowed" : "cursor-grab active:cursor-grabbing touch-none",
         isDragging && "opacity-40",

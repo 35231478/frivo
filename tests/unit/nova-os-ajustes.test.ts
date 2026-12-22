@@ -464,7 +464,8 @@ describe("vincular equipamento pela gaveta", () => {
   it("abre filtrada pelo endereço da OS, com todos os locais do cliente a um clique; busca por TAG, BTU (sem ponto), TR e local", async () => {
     await montar("/ordens/nova?clienteId=c1&unidadeId=un1&descricao=Preventiva");
     await clicar($("[data-vincular-equipamento]"));
-    const dialogo = $d("[role=dialog]")!;
+    // A Nova OS abre em tela cheia (também um role=dialog): a gaveta é a outra janela
+    const dialogo = $d("[role=dialog]:not([data-tela-cheia])")!;
     expect(txt(document.getElementById(dialogo.getAttribute("aria-labelledby")!))).toBe("Vincular equipamentos à OS");
     expect(chamadas.filter((c) => c.url.startsWith("/api/equipamentos")).map((c) => c.url)).toEqual(["/api/equipamentos?clienteId=c1&resumo=1"]);
 
@@ -555,7 +556,7 @@ describe("vincular equipamento pela gaveta", () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
     await clicar($("[data-vincular-equipamento]"));
     await clicar($d('[data-opcao-equipamento="eqA"] input'));
-    await clicar([...document.querySelectorAll("[role=dialog] button")].find((b) => txt(b) === "Cancelar") ?? null);
+    await clicar([...document.querySelectorAll("[role=dialog]:not([data-tela-cheia]) button")].find((b) => txt(b) === "Cancelar") ?? null);
     expect(escolhidosNaPagina()).toEqual(["eqB"]);
 
     // Tirar direto na página
@@ -622,13 +623,16 @@ describe("vincular equipamento pela gaveta", () => {
     expect(escolhidosNaPagina()).toEqual(["eqNovo"]);
   });
 
-  it("cliente sem equipamento e sem endereço: orienta a cadastrar o endereço antes (sem cadastro rápido sem onde pôr)", async () => {
+  it("cliente sem equipamento e sem local: cadastra o local dali mesmo e segue para o equipamento", async () => {
     respostas["/api/equipamentos"] = { status: 200, corpo: [] };
     respostas["/api/unidades"] = { status: 200, corpo: [] };
     await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
     await clicar($("[data-vincular-equipamento]"));
-    expect(txt($d("[data-gaveta-vazia] [data-sem-endereco]"))).toContain("Cliente sem local. Cadastre o local no campo Local");
+    expect(txt($d("[data-gaveta-vazia] [data-sem-endereco]"))).toContain("primeiro o local, depois o equipamento");
     expect($d("[data-cadastrar-equipamento]")).toBeNull();
+    await clicar($d("[data-cadastrar-local]"));
+    expect(document.body.textContent).toContain("Novo local");
+    expect([...document.querySelectorAll("button")].some((b) => txt(b).includes("Salvar e cadastrar equipamento"))).toBe(true);
   });
 
   it("sem permissão de cadastrar equipamento: o estado vazio só explica, sem atalho de cadastro", async () => {

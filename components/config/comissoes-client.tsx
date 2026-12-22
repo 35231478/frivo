@@ -1,5 +1,6 @@
 "use client";
 
+import { numeroDigitado } from "@/lib/forms/erros";
 import { useState } from "react";
 import { ChevronDown, Pencil, Plus, Power, PowerOff, Settings2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,7 @@ export interface TelaComissoesDados {
 }
 
 const DICA_PRECEDENCIA = `Quando mais de uma regra serve, vale a primeira nesta ordem: ${ORDEM_PRECEDENCIA.map((o, i) => `${i + 1}. ${o}`).join("; ")}. O item manda, a pessoa desempata; peças só valem para as linhas de peça. Exemplo: Ana tem 7% fixo (pessoa + todos os serviços); no item Instalação VRF vale a regra do serviço (3%). Regra não se apaga: inativada, a comissão que já nasceu guarda a regra como era.`;
-const DICA_QUANDO = "Por data de recebimento: cada parcela paga libera a parte proporcional da comissão. Na aprovação do orçamento ou na conclusão da OS: libera tudo de uma vez (e estorna se a fatura for cancelada). No fechamento do mês dá para ver por data de emissão da fatura ou de recebimento. A comissão nasce na aprovação e guarda a regra daquele dia: mudar aqui não mexe no passado.";
+const DICA_QUANDO = "Por data de recebimento: cada parcela paga libera a parte proporcional da comissão. Na aprovação do orçamento ou na conclusão da OS: libera tudo de uma vez (e estorna se a fatura for cancelada). O fechamento do mês mostra por data de emissão da fatura ou de recebimento. A comissão nasce na aprovação e guarda a regra daquele dia: mudar aqui não mexe no passado.";
 const DICA_VENCIMENTO = "A data de vencimento da conta a pagar que o fechamento do mês gera para cada pessoa (bônus e comissão juntos). Dia útil = segunda a sexta; feriados não entram. Se a data já passou quando o mês é fechado, vence no dia.";
 
 const DICA_EXECUTOR = "A comissão do técnico nasce por equipamento atendido com o relatório completo (checklist, fotos, medições e formulário que a OS pede) e fica Prevista. Ela é liberada no gatilho escolhido. Na % da venda, cada equipamento ganha a parte da linha (valor ÷ equipamentos da OS).";
@@ -60,7 +61,8 @@ const VAZIO: Form = {
 const ehBaseDeContrato = (b: Base) => (BASES_CONTRATO as readonly string[]).includes(b);
 /** `id`: editando um teto que já existe (C8); sem ele, é um teto novo */
 type FormTeto = { id?: string; ativo?: boolean; quemTipo: "PESSOA" | "CARGO"; usuarioId: string; cargoId: string; valor: string };
-const numero = (v: string) => Number(String(v).replace(",", "."));
+/** "1.500" é mil e quinhentos (a leitura única de lib/forms/erros); vazio ou inválido = NaN e o servidor recusa */
+const numero = (v: string) => numeroDigitado(String(v)) ?? NaN;
 
 /**
  * COM-1 — Configurações › Comissões. A tela é a LISTA DAS REGRAS em linguagem natural (lib/comissoes/frase) e um

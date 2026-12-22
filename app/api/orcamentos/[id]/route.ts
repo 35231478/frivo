@@ -20,9 +20,13 @@ import { fixarCustosDosMateriais, podeVerCusto } from "@/lib/orcamentos/estoque-
 import { semCustoNosServicos } from "@/lib/orcamentos/estoque-margem";
 import { pode } from "@/lib/permissoes";
 import { cancelarPrevistasDoOrcamento, impactoOrcamento } from "@/lib/inativacao-server";
+import { reabrirRetornosDe } from "@/lib/retornos/pendencia-server";
+import { reabrirPendenciasDoOrcamento, semDerrubarPendencia } from "@/lib/orcamentos/pendencia-server";
 import { cancelarOrcamento, reativarOrcamento, statusHttp } from "@/lib/acoes-massa/regras";
 import { apagarItensOrcamento, gravarItensOrcamento, validarMateriaisDoOrcamento } from "@/lib/orcamentos/materiais-server";
-import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { idsNoEscopo, escopoBarra } from "@/lib/escopo/proprios-server";
+
+const MSG_ORCAMENTO_MUDOU = "O orçamento foi alterado por outra pessoa enquanto estava aberto. Recarregue para ver a versão atual.";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await exigirPermissao("orcamentos", "visualizar");
@@ -99,14 +103,17 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         enviadoEm: novo === "ENVIADO" ? existente.enviadoEm ?? agora : existente.enviadoEm,
         // Voltar para rascunho (para corrigir e reenviar): o ciclo recomeça; a linha do tempo guarda o histórico
         ...(novo === "RASCUNHO" && { enviadoEm: null, visualizadoEm: null, visualizacoes: 0 }),
+        ...(novo === "CANCELADO" && { lembretesAtivos: false }),
         // Recusa registrada pela equipe (o cliente avisou por fora do link)
         ...(novo === "REPROVADO" && { recusadoEm: agora, recusadoPor: `Registrado por ${session.user!.name ?? "usuário"}`, recusaMotivo: null, recusadoIp: null, respostaVistaEm: agora }),
       },
      });
      // Opção A (P2): cancelar leva junto a previsão antiga (conta PREVISTO da aprovação), com motivo e evento
      if (novo === "CANCELADO") await cancelarPrevistasDoOrcamento(tx, { id, codigo: existente.codigo, empresaId }, session.user!.id);
+     if (novo === "CANCELADO") await reabrirRetornosDe(tx, empresaId, { orcamentoId: id });
      return o;
     });
+    if (novo === "CANCELADO") await semDerrubarPendencia(() => reabrirPendenciasDoOrcamento(empresaId, { id, codigo: existente.codigo }, session.user!.id));
     await registrarEvento({
       empresaId, orcamentoId: id, tipo: "STATUS", usuarioId: session.user!.id,
       detalhe: `${LABELS_STATUS_ORCAMENTO[existente.status] ?? existente.status} → ${LABELS_STATUS_ORCAMENTO[novo] ?? novo}`,
@@ -148,6 +155,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         { servicoIds: servicosGravados.map((s) => s.servicoId), produtoIds: produtosGravados.map((p) => p.produtoId) }),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+
+  // COM-1: com "Ver só os próprios", só entra OS da pessoa; a que já estava ligada continua
+  const ligadas = new Set((await prisma.orcamentoOs.findMany({ where: { orcamentoId: id }, select: { ordemServicoId: true } })).map((o) => o.ordemServicoId));
+  const osNovas = [...new Set(data.ordensServicoIds)].filter((o) => !ligadas.has(o));
+  if ((await idsNoEscopo(session.user!, "ordens", osNovas)).length !== osNovas.length) {
+    return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  }
 
   // Valida que as OS vinculadas pertencem ao mesmo tenant e cliente (evita vínculo cross-tenant)
   if (data.ordensServicoIds.length) {
@@ -201,7 +215,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   // Nome em branco = automático (tipo da OS, equipamento, cliente/unidade ou itens)
   const nome = await nomeDoOrcamento(empresaId, data);
 
+  // FX-12: a situação e a versão que a tela abriu, conferidas com o orçamento trancado (o envio, a aprovação pelo link
+  // ou outra edição podem ter chegado no meio). Sem a versão (integração, tela antiga), só a situação
+  const versao = typeof body.versao === "string" ? body.versao : null;
   const atualizado = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM orcamentos WHERE id = ${id} FOR UPDATE`;
+    const agora = await tx.orcamento.findUniqueOrThrow({ where: { id }, select: { status: true, atualizadoEm: true } });
+    if (agora.status !== "RASCUNHO" || (versao && versao !== agora.atualizadoEm.toISOString())) return null;
     await apagarItensOrcamento(tx, id);
     await tx.orcamentoOs.deleteMany({ where: { orcamentoId: id } });
 
@@ -230,6 +250,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     }
     return o;
   });
+  if (!atualizado) return NextResponse.json({ erro: MSG_ORCAMENTO_MUDOU }, { status: 409 });
 
   return NextResponse.json(atualizado);
 }

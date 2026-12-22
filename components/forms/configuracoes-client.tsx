@@ -145,7 +145,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
       const res = await fetch("/api/empresa/logo", { method: "PUT", body: fd });
       if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível enviar a logo."), "erro"); return; }
       const d = await res.json(); setLogo(d.logo);
-      toast("Logo atualizada.");
+      toast(d.aviso ?? "Logo atualizada.", d.aviso ? "info" : undefined);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally {
       setUploadingLogo(false);
       if (logoInputRef.current) logoInputRef.current.value = "";
@@ -383,13 +383,10 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           <ToggleSwitch label="Celular (WhatsApp) obrigatório" checked={cfg.clienteWhatsappObrigatorio} onChange={() => toggleCfg("clienteWhatsappObrigatorio")} />
           <ToggleSwitch label="Telefone obrigatório" checked={cfg.clienteTelefoneObrigatorio} onChange={() => toggleCfg("clienteTelefoneObrigatorio")} />
           <ToggleSwitch label="CEP obrigatório" checked={cfg.clienteCepObrigatorio} onChange={() => toggleCfg("clienteCepObrigatorio")} />
-          <ToggleSwitch label="Responsável técnico obrigatório" checked={cfg.clienteRtObrigatorio} onChange={() => toggleCfg("clienteRtObrigatorio")} />
-          <ToggleSwitch label="Número ART obrigatório" checked={cfg.clienteArtObrigatorio} onChange={() => toggleCfg("clienteArtObrigatorio")} />
         </ToggleGroup>
 
         <ToggleGroup title="Regras de cadastro">
           <ToggleSwitch label="Exigir pelo menos um endereço no cadastro de cliente" dica="O cadastro não é salvo sem ao menos um endereço." checked={cfg.clienteExigirUnidade} onChange={() => toggleCfg("clienteExigirUnidade")} />
-          <ToggleSwitch label="Exigir CPF/CNPJ no cadastro de cliente" checked={cfg.clienteExigirDocumento} onChange={() => toggleCfg("clienteExigirDocumento")} />
         </ToggleGroup>
 
         <ToggleGroup title="Ordens de serviço">
@@ -438,6 +435,10 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           <div data-cfg-estoque-veiculo>
             <ToggleSwitch label="Controlar estoque do veículo" dica="Ligue depois da primeira contagem de cada veículo (Estoque › Contagens). Ligado: o app mostra o saldo do veículo e avisa quando vai faltar, o “Carregado” do O que levar passa do estoque da empresa para o veículo e a contagem do veículo compara com o saldo dele. Desligado: o app não mostra saldo nem aviso de estoque."
               checked={cfg.controlarEstoqueVeiculo} onChange={() => toggleCfg("controlarEstoqueVeiculo")} />
+          </div>
+          <div data-cfg-bloquear-negativo>
+            <ToggleSwitch label="Bloquear saída sem estoque" dica="Ligado: a separação de material para a OS e a saída manual são recusadas quando deixariam o saldo negativo. O técnico em campo não trava. Desligado: o saldo pode ficar negativo, com aviso."
+              checked={cfg.bloquearEstoqueNegativo ?? false} onChange={() => toggleCfg("bloquearEstoqueNegativo")} />
           </div>
         </ToggleGroup>
 

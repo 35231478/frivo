@@ -1,9 +1,10 @@
 "use client";
 
+import { celulaCsv } from "@/lib/exportacao/arquivos";
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, Filter, ListTree, Scale } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, Filter, FolderTree, ListTree, Scale } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
@@ -17,6 +18,8 @@ import { Dica } from "@/components/ui/dica";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { TITULO_LINHAS_DRE } from "@/lib/financeiro/linhas-dre";
 import { LinhasDreModal } from "@/components/financeiro/linhas-dre-modal";
+import { TITULO_GRUPOS_DRE, type GrupoDreProprio } from "@/lib/financeiro/grupos-dre";
+import { GruposDreModal } from "@/components/financeiro/grupos-dre-modal";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 
 export interface DreViewProps {
@@ -29,7 +32,7 @@ export interface DreViewProps {
   receitaBruta: ValoresDre;
   quantidade: number;
   /** DRE configurável: o plano para a tela Linhas da DRE (só para quem edita o plano de categorias) */
-  configurar?: { categorias: CategoriaFinanceiraOpcao[] } | null;
+  configurar?: { categorias: CategoriaFinanceiraOpcao[]; gruposDre: GrupoDreProprio[] } | null;
 }
 
 const TITULO: Record<BaseDre, { titulo: string; sub: string }> = {
@@ -51,6 +54,7 @@ export function DreView(p: DreViewProps) {
   const [ah, setAh] = useState(false);
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const [linhasDre, setLinhasDre] = useState(false);
+  const [gruposDre, setGruposDre] = useState(false);
   const mudouFiltro = rascunho.ano !== p.ano || rascunho.centro !== (p.centro ?? "");
   const alternar = (k: string) => setAbertos((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const secoes = p.linhas.flatMap((l) => (l.tipo === "secao" ? [l.secao] : []));
@@ -84,7 +88,7 @@ export function DreView(p: DreViewProps) {
         for (const c of g.categorias) linhas.push([`    ${c.rotulo}`, ...c.valores.map(num)]);
       }
     }
-    const csv = "﻿" + [cab, ...linhas].map((r) => r.map((x) => (/[";\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x)).join(sep)).join("\r\n");
+    const csv = "﻿" + [cab, ...linhas].map((r) => r.map(celulaCsv).join(sep)).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url; a.download = `${p.base === "competencia" ? "dre" : "visao-de-caixa"}-${p.ano}.csv`;
@@ -134,16 +138,20 @@ export function DreView(p: DreViewProps) {
           {p.configurar && (
             <button type="button" onClick={() => setLinhasDre(true)} className={botao} data-abrir-linhas-dre><ListTree className="w-4 h-4" /> {TITULO_LINHAS_DRE}</button>
           )}
+          {p.configurar && (
+            <button type="button" onClick={() => setGruposDre(true)} className={botao} data-abrir-grupos-dre><FolderTree className="w-4 h-4" /> {TITULO_GRUPOS_DRE}</button>
+          )}
           <button type="button" onClick={exportar} className={botao} data-exportar-dre><Download className="w-4 h-4" /> Exportar</button>
         </div>
       </div>
-      {p.configurar && <LinhasDreModal aberto={linhasDre} onFechar={() => setLinhasDre(false)} categorias={p.configurar.categorias} />}
+      {p.configurar && <LinhasDreModal aberto={linhasDre} onFechar={() => setLinhasDre(false)} categorias={p.configurar.categorias} gruposDre={p.configurar.gruposDre} />}
+      {p.configurar && <GruposDreModal aberto={gruposDre} onFechar={() => setGruposDre(false)} categorias={p.configurar.categorias} grupos={p.configurar.gruposDre} />}
 
       <div className="card overflow-hidden">
         <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-surface-border">
           <p className="flex items-center gap-1.5 text-xs text-ink-muted" data-legenda-dre>
             {p.quantidade === 0 ? "Nenhum lançamento neste ano." : "Seções pelo plano de categorias"}
-            <Dica rotulo="De onde vem cada seção" texto="A seção de cada valor vem da linha escolhida em Linhas da DRE (na categoria ou no grupo); sem escolha, do código do grupo no plano (3.01, 4.01…). Categoria sem grupo entra em Outras receitas ou Outras despesas." />
+            <Dica rotulo="De onde vem cada seção" texto="A seção de cada valor vem da linha escolhida em Linhas da DRE (na categoria ou no grupo); sem escolha, do código do grupo no plano (3.01, 4.01…). Categoria sem grupo entra em Outras receitas ou Outras despesas. A categoria num grupo de Grupos da DRE aparece nele, na linha do grupo." />
           </p>
           <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={botao}
             gatilho={<><ChevronsUpDown className="w-4 h-4" /> Expandir/Recolher <ChevronDown className="w-4 h-4" /></>}>
