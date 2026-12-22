@@ -138,6 +138,8 @@ export interface Movimento {
   /** Cliente (entrada) ou fornecedor (saída); na transferência, a outra conta */
   nome: string;
   href: string;
+  /** Quantos lançamentos a linha "Folha de pagamento" junta (sigilo-folha) */
+  agrupadas?: number;
   /** Da conta de onde veio (filtros do extrato) */
   categoriaId: string | null;
   categoria: string | null;

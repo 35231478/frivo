@@ -10,6 +10,8 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { itensDoModeloVeiculo, itensDosChecklistsVeiculo } from "@/lib/formularios/veiculo-novo";
+import { espelharVeiculoPreenchido } from "@/lib/formularios/checklist-novo";
 import { temModulo } from "@/lib/modulos/servidor";
 import { diaCivilDeChave } from "@/lib/fuso";
 import { fimDoPeriodo, inicioDoPeriodo } from "@/lib/veiculos/frequencia-checklist";
@@ -37,7 +39,6 @@ export async function carregarConfigDiario(empresaId: string, db: Db = prisma): 
   return normalizarConfigDiario(await db.configuracao.findUnique({ where: { empresaId }, select: SELECT_CONFIG_DIARIO }));
 }
 
-const SELECT_ITEM = { id: true, categoria: true, descricao: true, tipo: true, opcoes: true, obrigatorio: true, ordem: true } as const;
 
 /**
  * O resumo do porteiro para a página do app (vai junto da cópia guardada no aparelho). null = este colaborador não
@@ -56,18 +57,21 @@ export async function resumoPorteiro(empresaId: string, tecnicoId: string | null
     }),
     prisma.checklistTemplate.findFirst({
       where: { id: config.templateId, empresaId, ativo: true },
-      select: { id: true, nome: true, itens: { where: { ativo: true }, orderBy: { ordem: "asc" }, select: SELECT_ITEM } },
+      select: { id: true, nome: true },
     }),
   ]);
+  // Formulários, modelo único: itens e respostas do modelo novo quando a cópia foi feita; senão, os de hoje
+  const itensDoModelo = modelo ? (await itensDoModeloVeiculo(empresaId, modelo.id)).map(({ ativo: _a, ...i }) => i) : [];
   const v = tecnico?.veiculoPadrao;
-  if (!v || v.empresaId !== empresaId || !veiculoEmUso(v) || !modelo || !modelo.itens.length) return null;
+  if (!v || v.empresaId !== empresaId || !veiculoEmUso(v) || !modelo || !itensDoModelo.length) return null;
   const hoje = hojeBR(agora);
   const registro = await prisma.checklistDiario.findUnique({
     where: { tecnicoId_dia: { tecnicoId, dia: diaCivilDeChave(hoje)! } },
     // D13: o checklist feito hoje vai junto (as respostas; a foto só "tem" — não pesa na página), para corrigir até o fim do dia
-    select: { situacao: true, checklist: { select: { inativadoEm: true, observacaoGeral: true, itens: { select: { itemTemplateId: true, valor: true, foto: true } } } } },
+    select: { situacao: true, checklist: { select: { id: true, inativadoEm: true, observacaoGeral: true } } },
   });
-  const feito = registro?.situacao === "FEITO" && registro.checklist && !registro.checklist.inativadoEm ? registro.checklist : null;
+  const feitoRow = registro?.situacao === "FEITO" && registro.checklist && !registro.checklist.inativadoEm ? registro.checklist : null;
+  const feito = feitoRow ? { ...feitoRow, itens: (await itensDosChecklistsVeiculo(empresaId, [feitoRow.id])).get(feitoRow.id) ?? [] } : null;
   // FR 4: semanal, quinzenal ou mensal — o checklist FEITO no período (antes de hoje) já libera o app até o fim dele
   const freq = config.frequencia;
   const anteriorNoPeriodo = freq !== "DIARIO" && !feito
@@ -87,7 +91,7 @@ export async function resumoPorteiro(empresaId: string, tecnicoId: string | null
     dias: config.dias,
     diaServidor: hoje,
     veiculo: { id: v.id, placa: v.placa, modelo: v.modelo },
-    modelo: { id: modelo.id, nome: modelo.nome, itens: modelo.itens as ItemDoModelo[] },
+    modelo: { id: modelo.id, nome: modelo.nome, itens: itensDoModelo as ItemDoModelo[] },
     registro: registro ? { dia: hoje, situacao: registro.situacao } : null,
     frequencia: freq,
     feitoNoPeriodo: feito ? hoje : anteriorNoPeriodo ? chaveDoDia(anteriorNoPeriodo.dia) : null,
@@ -188,6 +192,7 @@ async function gravarChecklist(
     },
     select: { id: true },
   });
+  await espelharVeiculoPreenchido(tx, p.empresaId, c.id);
   return c.id;
 }
 
@@ -243,6 +248,7 @@ async function corrigirChecklist(
       itens: { create: novos.map(({ fotoNova: _f, ...i }) => i) },
     },
   });
+  await espelharVeiculoPreenchido(tx, p.empresaId, atual.id);
 }
 
 /** "Não vai usar o veículo" que o escritório ainda não viu (sino), dos últimos 7 dias */
