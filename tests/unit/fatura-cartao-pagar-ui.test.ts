@@ -99,7 +99,7 @@ describe("Pagar fatura", () => {
   });
 
   it("o erro do servidor aparece no campo e no aviso; a janela fica aberta", async () => {
-    const erro = MSG_PAGAR_FATURA.passaDoValor(formatarMoeda(200.3));
+    const erro = MSG_PAGAR_FATURA.jaPaga;
     resposta = () => new Response(JSON.stringify({ erro, campos: { valor: erro } }), { status: 400, headers: { "Content-Type": "application/json" } });
     await montar();
     await clicar("[data-pagar-fatura]");

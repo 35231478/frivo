@@ -10,7 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
-  detalheDoLembrete, modeloWhatsappDaEtapa, motivoNaoSalvarWhatsapp, MSG_REGUA_WHATSAPP, valoresWhatsapp, VARIAVEIS_WHATSAPP, WHATSAPP_DESLIGADO,
+  detalheDoLembrete, modeloWhatsappDaEtapa, motivoNaoSalvarWhatsapp, MSG_REGUA_WHATSAPP, semModelosSumidos, valoresWhatsapp, VARIAVEIS_WHATSAPP, WHATSAPP_DESLIGADO,
 } from "@/lib/financeiro/regua-cobranca";
 import { permissoesTotais } from "@/lib/permissoes";
 
@@ -42,6 +42,17 @@ describe("regras puras do WhatsApp na régua", () => {
     expect(motivoNaoSalvarWhatsapp({ ...w, modeloAtrasoId: "sumiu" }, modelos)).toBe(MSG_REGUA_WHATSAPP.modeloInvalido);
     expect(motivoNaoSalvarWhatsapp({ ...w, modeloAntesId: "m5" }, modelos)).toBe(MSG_REGUA_WHATSAPP.muitasVariaveis);
     expect(motivoNaoSalvarWhatsapp({ ativo: false, modeloAntesId: "sumiu", modeloAtrasoId: null }, modelos)).toBe(MSG_REGUA_WHATSAPP.modeloInvalido);
+  });
+
+  it("VF-32: desligado, o modelo que sumiu vira Não mandar ao salvar (não trava a tela); ligado, segue recusado", () => {
+    const modelos = [{ id: "mA", variaveis: 4 }];
+    const desligado = semModelosSumidos({ ativo: false, modeloAntesId: "sumiu", modeloAtrasoId: "mA" }, modelos);
+    expect(desligado).toEqual({ ativo: false, modeloAntesId: null, modeloAtrasoId: "mA" });
+    expect(motivoNaoSalvarWhatsapp(desligado, modelos)).toBeNull();
+    expect(semModelosSumidos({ ativo: false, modeloAntesId: "mA", modeloAtrasoId: null }, [])).toEqual(WHATSAPP_DESLIGADO);
+    const ligado = { ativo: true, modeloAntesId: "sumiu", modeloAtrasoId: null };
+    expect(semModelosSumidos(ligado, modelos)).toBe(ligado);
+    expect(motivoNaoSalvarWhatsapp(semModelosSumidos(ligado, modelos), modelos)).toBe(MSG_REGUA_WHATSAPP.modeloInvalido);
   });
 
   it("o histórico da parcela diz o canal", () => {

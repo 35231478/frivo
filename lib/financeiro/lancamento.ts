@@ -200,6 +200,15 @@ export function aceitaObraNoEditar(
 }
 
 /**
+ * A conta é de REEMBOLSO de despesa de campo (a do bolso do colaborador): a ligada a uma despesa paga do bolso, ou a do
+ * reembolso agrupado. A conta da despesa PAGA PELA EMPRESA (cartão ou dinheiro da empresa) não é reembolso: o
+ * fornecedor (o posto, a loja) se escolhe como em qualquer despesa.
+ */
+export function ehReembolsoDeCampo(c: { despesaCampo?: { pagamento: string } | null; _count?: { despesasReembolso: number } }): boolean {
+  return (!!c.despesaCampo && c.despesaCampo.pagamento !== "EMPRESA") || (c._count?.despesasReembolso ?? 0) > 0;
+}
+
+/**
  * A contraparte que o Editar não troca: a conta da nota fica com o fornecedor da nota, a de reembolso e a de comissão com o
  * colaborador delas (o vínculo é o que liga a conta à origem). As outras trocam como na Nova despesa.
  */

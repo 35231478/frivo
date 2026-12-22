@@ -28,6 +28,18 @@ export const ORDEM_ORCAMENTOS: MapaOrdem = {
 };
 export const ORDEM_PADRAO_ORCAMENTOS = [{ criadoEm: "desc" }];
 
+/** Faturas (lista de medições): a referência é o mês da fatura (ano e mês juntos) */
+export const ORDEM_FATURAS: MapaOrdem = {
+  numero: (d) => ({ numero: d }),
+  cliente: (d) => ({ cliente: { nome: d } }),
+  tipo: (d) => ({ tipo: d }),
+  referencia: (d) => [{ ano: { sort: d, nulls: "last" } }, { mes: { sort: d, nulls: "last" } }],
+  status: (d) => ({ status: d }),
+  valor: (d) => ({ valorLiquido: d }),
+  criado: (d) => ({ criadoEm: d }),
+};
+export const ORDEM_PADRAO_FATURAS = [{ criadoEm: "desc" }];
+
 export const ORDEM_EQUIPES: MapaOrdem = {
   nome: (d) => ({ nome: d }),
   membros: (d) => ({ membros: { _count: d } }),

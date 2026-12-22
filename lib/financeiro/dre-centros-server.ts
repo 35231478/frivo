@@ -56,27 +56,45 @@ async function rateiosDasContas(empresaId: string, receber: string[], pagar: str
   return { receber: agrupar(rs, (x) => x.contaReceberId), pagar: agrupar(ps, (x) => x.contaPagarId) };
 }
 
+/** Um valor da DRE e a conta de onde veio (para achar o rateio); `soCentros`: retenção, divide só pelos centros */
+export interface MovimentoDaConta { m: MovimentoDre; conta: { lista: "receber" | "pagar"; id: string } | null; soCentros?: boolean }
+
+/**
+ * A fonte ÚNICA da DRE, da Visão de caixa, do filtro de centro de custo e da DRE por centro: cada valor dividido pelo
+ * rateio da conta de onde veio (categoria e centro de cada linha do rateio). Assim o Total da DRE por centro fecha com a
+ * DRE, e a DRE filtrada por um centro mostra a parte do rateio desse centro.
+ */
+export async function dividirPelosRateios(empresaId: string, itens: readonly MovimentoDaConta[], db: Db = prisma): Promise<{ movimentos: MovimentoDre[]; comRateio: number }> {
+  const receber = new Set<string>(), pagar = new Set<string>();
+  for (const i of itens) if (i.conta) (i.conta.lista === "receber" ? receber : pagar).add(i.conta.id);
+  const rateios = await rateiosDasContas(empresaId, [...receber], [...pagar], db);
+  const movimentos: MovimentoDre[] = [];
+  const divididas = new Set<string>();
+  for (const i of itens) {
+    const linhas = i.conta ? (i.conta.lista === "receber" ? rateios.receber : rateios.pagar).get(i.conta.id) : undefined;
+    if (linhas && linhas.length >= 2 && !i.soCentros) divididas.add(`${i.conta!.lista}:${i.conta!.id}`);
+    movimentos.push(...dividirPeloRateio(i.m, linhas, i.soCentros));
+  }
+  return { movimentos, comRateio: divididas.size };
+}
+
+/** Os valores da DRE de competência dos dias (as linhas da Visão de competência e as retenções), divididos pelo rateio */
+export async function movimentosCompetencia(empresaId: string, dias: { de: string; ate: string }, agora: Date, db: Db = prisma) {
+  const [c, retencoes] = await Promise.all([competenciaDaEmpresa(empresaId, dias, agora, db), retencoesDoPeriodo(empresaId, dias, agora, db)]);
+  const itens: MovimentoDaConta[] = [
+    ...c.todas.map((l) => ({
+      m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId },
+      conta: { lista: l.lista, id: l.contaId },
+    })),
+    ...retencoes.flatMap((r) => movimentosDeRetencao([r]).map((m) => ({ m, conta: { lista: "receber" as const, id: r.contaId }, soCentros: true }))),
+  ];
+  return dividirPelosRateios(empresaId, itens, db);
+}
+
 /** Os movimentos da DRE do período, já divididos pelo rateio das contas */
 export async function movimentosPorCentro(empresaId: string, periodo: Periodo, agora: Date, db: Db = prisma): Promise<{ movimentos: MovimentoDre[]; comRateio: number }> {
   const dias = { de: periodo.dias?.de ?? "2000-01-01", ate: periodo.dias?.ate ?? "2100-12-31" };
-  const [c, retencoes] = await Promise.all([competenciaDaEmpresa(empresaId, dias, agora, db), retencoesDoPeriodo(empresaId, dias, agora, db)]);
-  const receber = new Set<string>(), pagar = new Set<string>();
-  for (const l of c.todas) (l.lista === "receber" ? receber : pagar).add(l.contaId);
-  for (const r of retencoes) receber.add(r.contaId);
-  const rateios = await rateiosDasContas(empresaId, [...receber], [...pagar], db);
-
-  const movimentos: MovimentoDre[] = [];
-  const divididas = new Set<string>();
-  for (const l of c.todas) {
-    const linhas = (l.lista === "receber" ? rateios.receber : rateios.pagar).get(l.contaId);
-    if (linhas && linhas.length >= 2) divididas.add(`${l.lista}:${l.contaId}`);
-    movimentos.push(...dividirPeloRateio({ tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId }, linhas));
-  }
-  for (const r of retencoes) {
-    const linhas = rateios.receber.get(r.contaId);
-    for (const m of movimentosDeRetencao([r])) movimentos.push(...dividirPeloRateio(m, linhas, true));
-  }
-  return { movimentos, comRateio: divididas.size };
+  return movimentosCompetencia(empresaId, dias, agora, db);
 }
 
 export async function dreCentrosDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<DreCentrosDaEmpresa> {

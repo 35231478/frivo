@@ -264,6 +264,12 @@ describe.skipIf(!URL_PG)("Cobrança C3: régua de cobrança por WhatsApp (Postgr
     (await import("@/lib/modulos/servidor")).esquecerModulos();
     expect((await chamar("configuracoes/regua-cobranca", "PUT", { ...base, whatsapp: { ativo: true, modeloAntesId: modelo.outra, modeloAtrasoId: null } })).status).toBe(400);
     expect((await prisma.configuracao.findUnique({ where: { empresaId: "e2" } })).reguaWhatsappAtivo).toBe(false);
+    // VF-32: sem o módulo, o modelo guardado não existe mais para a régua; desligado, salvar os dias do e-mail não trava:
+    // o modelo sumido vira "Não mandar" (antes: 400 "O modelo escolhido não existe mais", sem como trocar na tela)
+    await prisma.configuracao.update({ where: { empresaId: "e2" }, data: { reguaWhatsappModeloAntesId: modelo.outra } });
+    const desligado = await chamar("configuracoes/regua-cobranca", "PUT", { ...base, maxEnvios: 3, whatsapp: { ativo: false, modeloAntesId: modelo.outra, modeloAtrasoId: null } });
+    expect(desligado.status).toBe(200);
+    expect(desligado.json).toMatchObject({ maxEnvios: 3, whatsapp: { ativo: false, modeloAntesId: null, modeloAtrasoId: null } });
   });
 
   it("a tela geral de Configurações (que manda tudo de volta) não mexe no WhatsApp da régua", async () => {
