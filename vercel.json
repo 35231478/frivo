@@ -59,6 +59,10 @@
     {
       "path": "/api/cron/resumo-financeiro",
       "schedule": "43 10 * * *"
+    },
+    {
+      "path": "/api/cron/ia-autonomia",
+      "schedule": "19 10 * * *"
     }
   ]
 }

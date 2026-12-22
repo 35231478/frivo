@@ -41,6 +41,7 @@ const rotasPublicas = [
   "/api/cron/notas-recebidas", // busca diária das notas recebidas no PlugNotas (valida CRON_SECRET internamente)
   "/api/cron/relatorios-agendados", // agendador de relatórios por e-mail (valida CRON_SECRET internamente)
   "/api/cron/compras-recorrentes", // Frente F, item 3: gera os pedidos de compra recorrentes do dia (valida CRON_SECRET internamente)
+  "/api/cron/ia-autonomia", // Frivo IA, Fase 6: a rotina do nível 3 de autonomia (valida CRON_SECRET internamente)
   "/portal",          // inclui /portal/login
   "/api/portal-auth",
   "/api/portal/",

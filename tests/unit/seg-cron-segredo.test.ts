@@ -28,6 +28,7 @@ const ROTAS = [
   "app/api/cron/resumo-financeiro/route.ts",
   "app/api/cron/relatorios-agendados/route.ts",
   "app/api/cron/compras-recorrentes/route.ts",
+  "app/api/cron/ia-autonomia/route.ts",
   "app/api/fiscal/reconciliar/route.ts",
   "app/api/email/processar-lembretes/route.ts",
 ];

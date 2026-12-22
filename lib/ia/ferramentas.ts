@@ -22,6 +22,7 @@ import {
 } from "@/lib/ia/base";
 import { FERRAMENTAS_FASE1 } from "@/lib/ia/ferramentas-fase1";
 import { FERRAMENTAS_ACOES } from "@/lib/ia/ferramentas-acoes";
+import { FERRAMENTAS_SEMANA } from "@/lib/ia/ferramentas-semana";
 
 export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base";
 
@@ -345,6 +346,8 @@ export const FERRAMENTAS: Ferramenta[] = [
   ...FERRAMENTAS_FASE1,
   // Fase 5: só preparam (nível 2); gravar é o Confirmar da tela
   ...FERRAMENTAS_ACOES,
+  // Fase 6: Sua semana (consulta e regra; as ações vêm preparadas como as da Fase 5)
+  ...FERRAMENTAS_SEMANA,
 ];
 
 const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
@@ -358,7 +361,9 @@ export function podeUsar(f: Pick<Ferramenta, "exige" | "mostraValores">, ctx: Co
 
 /** Ferramentas que este usuário pode usar (só elas são oferecidas à IA). */
 export function ferramentasDisponiveis(ctx: ContextoIA) {
-  return FERRAMENTAS.filter((f) => podeUsar(f, ctx));
+  const fs = FERRAMENTAS.filter((f) => podeUsar(f, ctx));
+  // Sua semana (Fase 6) serve vários assuntos e não pede permissão própria: sozinha, não abre o Frivo IA para o perfil
+  return fs.some((f) => f.nome !== "sua_semana") ? fs : [];
 }
 
 /** O id do módulo Frivo IA no catálogo (lib/modulos/catalogo): vendido à parte, nasce desligado. */
