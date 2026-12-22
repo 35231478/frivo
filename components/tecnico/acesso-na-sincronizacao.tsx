@@ -24,7 +24,7 @@ export function precisaRecarregar(sessao: SessaoLida, pagina: { role?: string; p
   if (!u) return false;
   if (u.acessoMudou === true) return true;
   if (typeof u.role !== "string") return false;
-  return acessoMudou({ role: pagina.role, permissoes: pagina.permissoes ?? {} }, { role: u.role, permissoes: (u.permissoes ?? {}) as Permissoes, perfilNome: null });
+  return acessoMudou({ role: pagina.role, permissoes: pagina.permissoes ?? {} }, { role: u.role, permissoes: (u.permissoes ?? {}) as Permissoes, perfilNome: null, somenteLeitura: false });
 }
 
 /** As versões da configuração que já pediram a página de novo (uma vez cada: nunca fica recarregando) */

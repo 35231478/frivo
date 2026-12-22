@@ -13,7 +13,7 @@ import { gerarCsv, gerarXlsx } from "@/lib/folha/planilha";
 import { formatarData } from "@/lib/utils";
 import {
   linhasDaPlanilha, linhasDoCsv, linhasDosFiltros, nomeDaAba, textoDaCelula,
-  type FormatoTabela, type RelatorioTabela, type SecaoTabela,
+  type ColunaTabela, type FormatoTabela, type RelatorioTabela, type SecaoTabela,
 } from "@/lib/relatorios/tabela";
 
 /** "21/12/2026 às 14:30", no relógio de Brasília */
@@ -33,6 +33,25 @@ export function blocosDeColunas(total: number, util: number, larguraTexto = LARG
   const resto = Array.from({ length: Math.max(0, total - 1) }, (_, i) => i + 1);
   const blocos: number[][] = [];
   for (let i = 0; i < resto.length; i += cabem) blocos.push(resto.slice(i, i + cabem));
+  return blocos.length ? blocos : [[]];
+}
+
+/** A largura no PDF de cada coluna depois da 1ª: o número na largura fixa; o texto pela `largura` da coluna (em caracteres) */
+export function largurasPdf(colunas: readonly ColunaTabela[]): number[] {
+  return colunas.slice(1).map((c) => (!c.tipo || c.tipo === "texto" ? Math.min(150, Math.max(60, (c.largura ?? 16) * 4.4)) : LARG_NUM));
+}
+
+/** Os blocos pela largura de cada coluna (a 1ª vai em todos, com ao menos LARG_TEXTO_MIN): índices das colunas depois da 1ª */
+export function blocosPorLargura(larguras: readonly number[], util: number, larguraTexto = LARG_TEXTO_MIN): number[][] {
+  const blocos: number[][] = [];
+  let atual: number[] = [];
+  let usado = 0;
+  larguras.forEach((l, i) => {
+    if (atual.length && usado + l > util - larguraTexto) { blocos.push(atual); atual = []; usado = 0; }
+    atual.push(i + 1);
+    usado += l;
+  });
+  if (atual.length) blocos.push(atual);
   return blocos.length ? blocos : [[]];
 }
 
@@ -77,21 +96,25 @@ export async function desenharTabela(m: ModeloTabelaPdf): Promise<{ pdf: Uint8Ar
   if (d.y < TOPO_CONTEUDO) d.y = TOPO_CONTEUDO;
 
   const secao = (s: SecaoTabela) => {
-    const blocos = blocosDeColunas(s.colunas.length, d.util);
+    const larguras = largurasPdf(s.colunas);
+    const ehTexto = (c: number) => !s.colunas[c].tipo || s.colunas[c].tipo === "texto";
+    const blocos = blocosPorLargura(larguras, d.util, s.larguraPrimeiraPdf ?? LARG_TEXTO_MIN);
     blocos.forEach((bloco, b) => {
-      const largTexto = d.util - bloco.length * LARG_NUM;
+      const largTexto = d.util - bloco.reduce((t, c) => t + larguras[c - 1], 0);
+      // O x de cada coluna do bloco, depois da 1ª
+      const xs = bloco.map((_, i) => MARGEM + largTexto + bloco.slice(0, i).reduce((t, c) => t + larguras[c - 1], 0));
       const titulo = blocos.length > 1 ? `${s.titulo} (colunas ${b + 1} de ${blocos.length})` : s.titulo;
       if (d.y + 20 + ALT_CAB + 8 + ALT_LINHA > d.fim) d.novaPagina(true);
       texto(titulo, MARGEM, d.y, { fonte: negrito, tamanho: 10, largura: d.util });
       d.y += 16;
       // O título da coluna em até duas linhas ("Contratos de / manutenção"): o nome do centro inteiro
-      const titulos = bloco.map((c) => d.linhas(paraWinAnsi(s.colunas[c].titulo), LARG_NUM - 2 * RECUO, 6.8, negrito).slice(0, 2));
+      const titulos = bloco.map((c) => d.linhas(paraWinAnsi(s.colunas[c].titulo), larguras[c - 1] - 2 * RECUO, 6.8, negrito).slice(0, 2));
       const altCab = titulos.some((t) => t.length > 1) ? ALT_CAB + 8 : ALT_CAB;
       const cabecalho = () => {
         d.caixa(MARGEM, d.y, d.util, altCab, C.fundo, C.borda);
         texto(s.colunas[0]?.titulo ?? "", MARGEM + RECUO, d.y + altCab - 11, { fonte: negrito, tamanho: 6.8, cor: C.apoio, largura: largTexto - 2 * RECUO });
-        titulos.forEach((linhas, i) => linhas.forEach((t, k) => texto(t, MARGEM + largTexto + i * LARG_NUM + RECUO, d.y + altCab - 11 - (linhas.length - 1 - k) * 8,
-          { fonte: negrito, tamanho: 6.8, cor: C.apoio, largura: LARG_NUM - 2 * RECUO, direita: true })));
+        titulos.forEach((linhas, i) => linhas.forEach((t, k) => texto(t, xs[i] + RECUO, d.y + altCab - 11 - (linhas.length - 1 - k) * 8,
+          { fonte: negrito, tamanho: 6.8, cor: C.apoio, largura: larguras[bloco[i] - 1] - 2 * RECUO, direita: !ehTexto(bloco[i]) })));
         d.y += altCab;
       };
       if (!s.linhas.length) {
@@ -111,8 +134,8 @@ export async function desenharTabela(m: ModeloTabelaPdf): Promise<{ pdf: Uint8Ar
         bloco.forEach((c, i) => {
           const v = l.celulas[c];
           const tipo = s.colunas[c].tipo;
-          texto(textoDaCelula(v, tipo), MARGEM + largTexto + i * LARG_NUM + RECUO, d.y + 3.5, {
-            fonte, largura: LARG_NUM - 2 * RECUO, direita: true,
+          texto(textoDaCelula(v, tipo), xs[i] + RECUO, d.y + 3.5, {
+            fonte, largura: larguras[c - 1] - 2 * RECUO, direita: !ehTexto(c),
             cor: typeof v === "number" && v < 0 && (tipo === "valor" || tipo === "percentual") ? C.atrasado : undefined,
           });
         });

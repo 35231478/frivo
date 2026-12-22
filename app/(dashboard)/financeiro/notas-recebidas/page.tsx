@@ -21,14 +21,16 @@ export default async function NotasRecebidasPage({ searchParams }: { searchParam
   const sp = await searchParams;
   const u = (await exigirModuloNaPagina("fiscal"))!.user!;
   if (!pode(u.permissoes, "financeiro", "visualizar", u.role)) redirect("/sem-permissao");
-  const podeAtivar = pode(u.permissoes, "financeiro", "fiscal", u.role);
+  // O perfil somente leitura (Contador) vê a lista e baixa os arquivos, mas não liga nem dispara a busca
+  const grava = !u.somenteLeitura;
+  const podeAtivar = grava && pode(u.permissoes, "financeiro", "fiscal", u.role);
   const dados = await carregarRecebidas(u.empresaId, sp);
   const filtrando = !!(dados.filtros.q || dados.filtros.situacao);
 
   return (
     <ListaUrl chave="notas-recebidas" paramBusca="q" qAtual={dados.filtros.q}>
       <div className="space-y-3" data-notas-recebidas>
-        <TopoRecebidas total={dados.total} podeAtualizar={dados.busca.ativa} ajuda={<Dica texto={AJUDA} rotulo="Notas recebidas" lado="direita" />} />
+        <TopoRecebidas total={dados.total} podeAtualizar={grava && dados.busca.ativa} ajuda={<Dica texto={AJUDA} rotulo="Notas recebidas" lado="direita" />} />
         <PainelBusca busca={dados.busca} podeAtivar={podeAtivar} />
         <RecebidasLista
           notas={dados.notas} periodo={dados.filtros.periodo}
