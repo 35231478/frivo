@@ -62,6 +62,7 @@ import Link from "next/link";
 import { DICA_MODO, DICA_SEM_MODO, MODOS_MATERIAIS_CAMPO, ROTULO_CAMPO_CONTRATO, ROTULO_MODO, ROTULO_SEM_MODO, modoPadraoDoContrato, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { CONTRATO_OPCOES_ATIVAS, semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
 import { STATUS_CONTRATO_NOVO } from "@/lib/contratos/vigencia";
+import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { OPCOES_DIA_DO_MES } from "@/lib/orcamentos/recorrencia";
 
 // Endereço novo no contrato: campos do cadastro rápido de unidade + bairro/complemento (o painel antigo os tinha)
@@ -99,6 +100,8 @@ export interface ContratoComRelacoes extends SemDecimal<Contrato> {
 
 interface ContratoFormProps {
   initialData?: ContratoComRelacoes;
+  /** A versão que a tela abriu: o servidor recusa gravar por cima do que outra pessoa mudou (lib/contratos/versao-server) */
+  versao?: string;
   /** Contratos (itens, 15/12): o catálogo de serviços ativos da empresa (lib/contratos/itens-server) */
   catalogoServicos?: CatalogoItem[];
   /** COM-1.2: o vendedor do contrato (travado, com o "Trocar" para quem pode), mostrado no cabeçalho */
@@ -163,10 +166,11 @@ const CAMPOS_MAIS_OPCOES = ["tipo", "ajusteFinsDeSemana", "nfseReferencia", "fat
  * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
  * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null }: ContratoFormProps) {
+export function ContratoForm({ initialData, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isEditing = !!initialData;
+  const versaoAberta = useRef(versao);
   const doOrcamento = isEditing ? null : doOrcamentoProp ?? null;
   // Duplicar: o modelo preenche o novo como a edição preenche o gravado (sem o que é só do contrato de origem)
   const modelo = isEditing || doOrcamento ? null : modeloProp ?? null;
@@ -528,6 +532,7 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
       origemOrcamentoId: doOrcamento?.orcamentoId ?? null,
       // D2: onde vale o valor novo (só quando a pergunta apareceu)
       ...(aplicarValor ? { aplicarValor } : {}),
+      ...(isEditing && versaoAberta.current ? { versao: versaoAberta.current } : {}),
     };
     try {
       const url = isEditing ? `/api/contratos/${initialData!.id}` : "/api/contratos";
@@ -541,9 +546,13 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
         const e = erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao salvar contrato.");
         const doPrazo = Object.entries(e.campos).find(([k]) => k === "prazosAtendimento" || k.startsWith("prazosAtendimento."));
         if (doPrazo) setErroPrazos(doPrazo[1]);
+        setPerguntaValor(null);
         return;
       }
       const saved = await res.json().catch(() => ({}));
+      if (saved?.versao) versaoAberta.current = saved.versao;
+      // FX-17: o botão Salvar não é o envio do formulário; sem isto, "Sair sem salvar?" perguntava depois de salvar
+      marcarFormularioSalvo();
       // Anotações 02/12: "Salvar" volta para a VISUALIZAÇÃO do contrato (o criado também); "Salvar e continuar"
       // segue no formulário (o criado abre na edição dele)
       const id = isEditing ? initialData!.id : saved?.id;

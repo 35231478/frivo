@@ -164,6 +164,11 @@ export async function salvarPlanilha(
     const sairItens = [...itensAntes.keys()].filter((id) => !ficamItens.has(id));
     const saiTravado = sairItens.find((id) => travas.has(id));
     if (saiTravado) throw new ErroProjeto(null, `O item "${itensAntes.get(saiTravado)!.descricao}" foi definido pelo ${travas.get(saiTravado)} e não sai da planilha. Cancele o aditivo para tirá-lo.`, 409);
+    // O medido (e faturado) continua no contrato: sem o item, o contratado cairia e a medição ficaria sem origem
+    const medidoQueSai = sairItens.length
+      ? await tx.projetoMedicaoItem.findFirst({ where: { itemId: { in: sairItens }, quantidadePeriodo: { gt: 0 }, medicao: { situacao: { not: "CANCELADA" } } }, select: { itemId: true } })
+      : null;
+    if (medidoQueSai) throw new ErroProjeto(null, `O item "${itensAntes.get(medidoQueSai.itemId!)!.descricao}" já tem medição e não sai da planilha. Cancele a medição antes.`, 409);
     const sairCaps = [...capsAntes.keys()].filter((id) => !ficamCaps.has(id));
     if (sairItens.length) await tx.projetoItem.deleteMany({ where: { id: { in: sairItens } } });
     if (sairCaps.length) { await tx.projetoCapitulo.deleteMany({ where: { id: { in: sairCaps } } }); mudouEstrutura = true; }
