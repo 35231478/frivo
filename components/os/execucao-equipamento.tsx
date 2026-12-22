@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { ROTULO_STATUS, STATUS_ITEM, respondido, textoFaltas, type FaltasEquipamento, type RespostaItem, type StatusItem } from "@/lib/execucao/pendencias";
 import { InputData } from "@/components/ui/input-data";
+import { InputHora } from "@/components/ui/input-hora";
 import {
   ATENCAO, MAX_DOCUMENTO_PERGUNTA, MAX_IMAGENS_PERGUNTA, avisoDoNumero, camposVisiveis, configNumero, gravarMultiplos, imagensDaResposta, normalizarResposta, opcoesDaEscolha,
   respostasSimNao, textoEsperado, textoQuantasImagens, valoresMultiplos, type CondicaoPergunta,
@@ -358,7 +359,7 @@ export function CampoFormulario({ campo: c, valor, somenteLeitura, onSalvar }: {
           </div>
         );
       })()}
-      {c.tipo === "HORA" && <Input key={v} type="time" defaultValue={v} disabled={somenteLeitura} onBlur={(e) => aoSairNormalizado(e.target.value)} aria-label={c.label} className="w-32" data-resposta-hora />}
+      {c.tipo === "HORA" && <RespostaHora key={v} valor={v} rotulo={c.label} somenteLeitura={somenteLeitura} aoSair={aoSairNormalizado} />}
       {c.tipo === "TELEFONE" && <Input key={v} type="tel" inputMode="tel" autoComplete="off" defaultValue={v} disabled={somenteLeitura} placeholder="(00) 00000-0000" onBlur={(e) => aoSairNormalizado(e.target.value)} aria-label={c.label} data-resposta-telefone />}
       {c.tipo === "EMAIL" && <Input key={v} type="email" inputMode="email" autoComplete="off" defaultValue={v} disabled={somenteLeitura} placeholder="nome@empresa.com.br" onBlur={(e) => aoSairNormalizado(e.target.value)} aria-label={c.label} data-resposta-email />}
       {c.tipo === "MOEDA" && <Input key={v} inputMode="decimal" defaultValue={v} disabled={somenteLeitura} placeholder="R$ 0,00" onBlur={(e) => aoSairNormalizado(e.target.value)} aria-label={c.label} className="w-40" data-resposta-moeda />}
@@ -541,5 +542,20 @@ function CampoNumero({ campo: c, valor, somenteLeitura, onSair }: { campo: Campo
         <p className="text-xs text-ink-muted" data-esperado-form>{esperado}</p>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Hora (hh:mm, 24 h) com o campo da casa, nunca o <input type="time"> nativo (que num navegador em inglês mostra
+ * AM/PM). Grava ao sair do campo, como as outras respostas de texto; hora incompleta não grava.
+ */
+function RespostaHora({ valor, rotulo, somenteLeitura, aoSair }: { valor: string; rotulo: string; somenteLeitura: boolean; aoSair: (v: string) => void }) {
+  const [hora, setHora] = useState(valor);
+  // o InputHora completa "9" → 09:00 no próprio blur, antes deste; a ref lê o valor já completo
+  const atual = useRef(valor);
+  return (
+    <span className="block w-32" data-resposta-hora onBlur={() => { if (atual.current && atual.current !== valor) aoSair(atual.current); }}>
+      <InputHora value={hora} onChange={(h) => { atual.current = h; setHora(h); }} disabled={somenteLeitura} aria-label={rotulo} />
+    </span>
   );
 }
