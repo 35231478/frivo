@@ -355,7 +355,7 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
                 </FormField>
                 <ToggleSwitch checked={pixNoBoleto} onChange={setPixNoBoleto} label="Pix no boleto" dica={DICA_PIX} disabled={!podeEditar} />
                 {pixNoBoleto && (
-                  <FormField label="Chave Pix" dica={DICA_CHAVE_PIX}>
+                  <FormField label="Chave PIX" dica={DICA_CHAVE_PIX}>
                     <Input value={pixChave} onChange={(e) => setPixChave(e.target.value)} placeholder="CNPJ, e-mail, celular ou chave aleatória" maxLength={77}
                       name="banco-chave-pix" autoComplete="off" data-1p-ignore data-lpignore="true" data-chave-pix />
                   </FormField>
