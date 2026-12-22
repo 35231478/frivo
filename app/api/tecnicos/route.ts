@@ -9,7 +9,7 @@ import { Prisma } from "@prisma/client";
 import { jornadaDoCorpo } from "@/lib/colaborador/jornada";
 import { MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo } from "@/lib/colaborador/funcao";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
-import type { Acao, Permissoes } from "@/lib/permissoes";
+import { veDadosPessoais, type Acao, type Permissoes } from "@/lib/permissoes";
 import { conferirPerfilNaFicha, gravarPerfilNoLogin } from "@/lib/colaborador/perfil-do-login";
 import { comFotoPorEndereco } from "@/lib/colaborador/foto-server";
 import { ordenarRts } from "@/lib/rt/registro";
@@ -130,7 +130,9 @@ export async function POST(req: NextRequest) {
   await gravarPerfilNoLogin(empresaId, perfil.login);
 
   // Salário só pela seção de folha (financeiro.folha): não volta na resposta do cadastro geral
-  const { salario: _, ...resposta } = tecnico;
+  const { salario: _, ...resto } = tecnico;
+  const { cpf: _cpf, rg: _rg, ...semDocumentos } = resto;
+  const resposta = veDadosPessoais(session.user!.permissoes as Permissoes, session.user!.role) ? resto : semDocumentos;
   // E-mail repetido entre colaboradores: grava, mas avisa (o vínculo com o login do app fica ambíguo)
   const outros = await outrosColaboradoresComEmail(prisma, empresaId, email, tecnico.id);
   const avisos = [...(outros.length ? [avisoOutrosColaboradores(outros.map((o) => o.nome))] : []), ...perfil.avisos];

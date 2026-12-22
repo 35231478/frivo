@@ -14,6 +14,7 @@ import { lerPeriodo } from "@/lib/periodo";
 import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
 import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
+import { ocultaDadosPessoais } from "@/lib/permissoes";
 import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
@@ -159,7 +160,7 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       return pegar(prisma.veiculo.findMany({ where, select: { id: true }, take }), prisma.veiculo.count({ where }));
     }
     case "colaboradores": {
-      const where = montarWhereColaboradores(empresaId, lerFiltrosColaboradores(sp));
+      const where = montarWhereColaboradores(empresaId, { ...lerFiltrosColaboradores(sp), semDadosPessoais: ocultaDadosPessoais(quem?.permissoes, quem?.role ?? undefined) });
       return pegar(prisma.tecnico.findMany({ where, select: { id: true }, take }), prisma.tecnico.count({ where }));
     }
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":

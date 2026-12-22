@@ -3,7 +3,7 @@ import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import type { Metadata } from "next";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
-import { pode } from "@/lib/permissoes";
+import { ocultaDadosPessoais, veDadosPessoais } from "@/lib/permissoes";
 import {
   LABELS_FUNCAO, WHERE_SEM_EQUIPE, datasAvisoColaborador, lerFiltrosColaboradores,
   montarOrderByColaboradores, montarWhereColaboradores, whereAvisoColaborador, WHERE_STATUS_COLABORADOR,
@@ -26,8 +26,11 @@ const selectLinha = {
 export default async function ColaboradoresPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await exigirSessao();
   const empresaId = session.user.empresaId;
-  const verCpf = pode(session.user.permissoes, "equipes", "gerenciar", session.user.role);
-  const f = lerFiltrosColaboradores(await searchParams);
+  const verCpf = veDadosPessoais(session.user.permissoes, session.user.role);
+  // Perfil com "Ocultar CPF, RG e documentos" (o Supervisor pronto): sem CPF, sem busca por CPF e sem aviso de documento
+  const semDadosPessoais = ocultaDadosPessoais(session.user.permissoes, session.user.role);
+  const f = { ...lerFiltrosColaboradores(await searchParams), semDadosPessoais };
+  if (semDadosPessoais && f.aviso.startsWith("doc_")) f.aviso = "";
   const { inicioHoje, limite } = datasAvisoColaborador();
 
   // ── Indicadores (chips): no escopo de função/cargo/equipe, sem o próprio status/aviso ──
@@ -46,8 +49,8 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
     prisma.tecnico.count({ where: { AND: [escopo, WHERE_STATUS_COLABORADOR.demitido] } }),
     contar(WHERE_SEM_EQUIPE),
     contar(whereAvisoColaborador("ausente")),
-    contar(whereAvisoColaborador("doc_vencido")),
-    contar(whereAvisoColaborador("doc_vencendo")),
+    semDadosPessoais ? 0 : contar(whereAvisoColaborador("doc_vencido")),
+    semDadosPessoais ? 0 : contar(whereAvisoColaborador("doc_vencendo")),
   ]);
   const diasSemNotif = new Map(semNotif.map((x) => [x.tecnicoId, x.dias]));
   const idsSemNotif = semNotif.map((x) => x.tecnicoId);
@@ -62,7 +65,7 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
   const ids = linhas.map((l) => l.id);
   const [fotos, docs] = await Promise.all([
     fotosDosColaboradores(ids),
-    ids.length
+    ids.length && !semDadosPessoais
       ? prisma.colaboradorDocumento.findMany({
           where: { colaboradorId: { in: ids }, excluidoEm: null, dataVencimento: { not: null, lt: limite } },
           select: { colaboradorId: true, nome: true, dataVencimento: true }, orderBy: { dataVencimento: "asc" },

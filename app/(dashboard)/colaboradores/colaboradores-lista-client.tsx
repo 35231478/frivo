@@ -117,7 +117,8 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
     { id: "doc_vencendo", rotulo: "Documento vencendo", valor: resumo.docVencendo, icone: FileWarning, cor: "text-atencao-texto", ativo: f.aviso === "doc_vencendo", onClick: () => alternarAviso("doc_vencendo") },
     { id: "sem_notificacoes", rotulo: "Sem notificações no celular", valor: resumo.semNotificacoes ?? 0, icone: BellOff, cor: "text-atencao-texto", ativo: f.aviso === "sem_notificacoes", onClick: () => alternarAviso("sem_notificacoes") },
   ];
-  const contadoresUi = <ContadoresLista contadores={contadores} />;
+  // Perfil com "Ocultar CPF, RG e documentos": sem os contadores de documento
+  const contadoresUi = <ContadoresLista contadores={f.semDadosPessoais ? contadores.filter((c) => !c.id.startsWith("doc_")) : contadores} />;
   const alternar = <AlternarVisao visao={visao} onTrocar={trocarVisao} />;
 
   // Mais ações: o que antes eram botões soltos no alto (Importar planilha, Exportar para o Excel, Equipes).
@@ -280,7 +281,7 @@ function filtrosColaboradores({ f, opcoes, navegar }: {
       // Os atalhos dos contadores (Sem equipe, Férias / afastados, documentos, notificações)
       id: "aviso", label: "Situação", params: ["aviso"], etiqueta: () => `Situação: ${AVISOS.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
       render: () => (
-        <SelectFiltro rotulo="Situação" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={AVISOS} />
+        <SelectFiltro rotulo="Situação" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={AVISOS.filter((a) => !f.semDadosPessoais || !a.value.startsWith("doc_"))} />
       ),
     },
   ];

@@ -41,6 +41,8 @@ export interface FiltrosColaboradores {
   dir: "asc" | "desc";
   pagina: number;
   porPagina: number;
+  /** Perfil com "Ocultar CPF, RG e documentos": a busca não acha pelo CPF e os avisos de documento não filtram */
+  semDadosPessoais?: boolean;
 }
 
 export function lerFiltrosColaboradores(sp: ParamsUrl): FiltrosColaboradores {
@@ -95,7 +97,7 @@ export function whereAvisoColaborador(aviso: AvisoColaborador, agora = new Date(
   }
 }
 
-function whereBusca(q: string): Prisma.TecnicoWhereInput | null {
+function whereBusca(q: string, semCpf = false): Prisma.TecnicoWhereInput | null {
   if (!q) return null;
   const contem = { contains: q, mode: "insensitive" as const };
   const digitos = q.replace(/\D/g, "");
@@ -103,7 +105,7 @@ function whereBusca(q: string): Prisma.TecnicoWhereInput | null {
     OR: [
       { nome: contem }, { email: contem }, { cargo: { nome: contem } }, { crea: contem },
       { especialidades: { has: q } },
-      ...(digitos.length >= 3 ? [{ cpf: { contains: digitos } }, { cpf: contem }, { telefone: { contains: digitos } }, { telefone: contem }] : []),
+      ...(digitos.length >= 3 ? [...(semCpf ? [] : [{ cpf: { contains: digitos } }, { cpf: contem }]), { telefone: { contains: digitos } }, { telefone: contem }] : []),
     ],
   };
 }
@@ -123,9 +125,9 @@ export function montarWhereColaboradores(
   if (f.funcoes.length) and.push({ tipo: { in: f.funcoes as any } });
   if (f.cargo) and.push({ cargoId: f.cargo });
   if (f.equipe) and.push({ OR: [{ equipesMembro: { some: { id: f.equipe } } }, { equipesLideradas: { some: { id: f.equipe } } }] });
-  const av = ignorar.aviso ? null : whereAvisoColaborador(f.aviso, new Date(), semNotificacao);
+  const av = ignorar.aviso || (f.semDadosPessoais && f.aviso.startsWith("doc_")) ? null : whereAvisoColaborador(f.aviso, new Date(), semNotificacao);
   if (av) and.push(av);
-  const b = whereBusca(f.q);
+  const b = whereBusca(f.q, f.semDadosPessoais);
   if (b) and.push(b);
   return { AND: and };
 }
