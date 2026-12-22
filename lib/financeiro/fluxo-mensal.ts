@@ -5,11 +5,12 @@
  *
  *  - REALIZADO: o dinheiro, pela data dele. São as linhas realizadas do extrato (F2) das contas escolhidas: os
  *    recebimentos e pagamentos, as transferências e o saldo inicial de conta cadastrada no ano. O saldo do mês
- *    anterior a janeiro é o do extrato no dia 31/12 do ano anterior.
+ *    anterior a janeiro é o do extrato no dia 31/12 do ano anterior; no ano que ainda não começou, o realizado parte do
+ *    saldo de hoje e o previsto, do saldo projetado do extrato.
  *  - PREVISTO: as contas a receber e a pagar pela data prevista (o vencimento), pelo valor delas, pagas ou não. A
  *    cancelada, a perda, a renegociada e o lançamento parcelado (as parcelas entram) ficam fora. Transferência e saldo
  *    inicial não têm previsto: entram com o que aconteceu, para o saldo previsto partir do mesmo dinheiro.
- *  - Categoria: a da conta; sem categoria, "Sem categoria". Os grupos do plano de categorias entram com o PR 2 do
+ *  - Categoria: a da conta (com rateio, uma parte em cada: rateio-categorias-server); sem categoria, "Sem categoria". Os grupos do plano de categorias entram com o PR 2 do
  *    receber; até lá, as categorias numa lista só.
  */
 import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
@@ -90,6 +91,8 @@ export function montarFluxoMensal(e: {
   ano: number;
   /** O saldo das contas escolhidas no fim do ano anterior */
   saldoAnterior: number;
+  /** O mesmo, só com o que já aconteceu: difere no ano que ainda não começou. Sem ele, o de cima */
+  saldoAnteriorRealizado?: number;
   realizados: RealizadoMensal[];
   previstos: LancamentoMensal[];
   categorias: readonly CategoriaFinanceiraOpcao[];
@@ -131,7 +134,7 @@ export function montarFluxoMensal(e: {
   }
 
   // O saldo corre mês a mês, cada coluna com o seu; o de janeiro parte do mesmo dinheiro (o saldo real)
-  let anterior: Par = { previsto: e.saldoAnterior, realizado: e.saldoAnterior };
+  let anterior: Par = { previsto: e.saldoAnterior, realizado: e.saldoAnteriorRealizado ?? e.saldoAnterior };
   for (const m of meses) {
     m.saldoAnterior = { ...anterior };
     const fixo = cent(m.saldoInicial) + cent(m.transferenciasEntrada) - cent(m.transferenciasSaida);

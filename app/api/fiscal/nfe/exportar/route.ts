@@ -1,0 +1,28 @@
+import { NextRequest } from "next/server";
+import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
+import { gerarCsv, gerarXlsx } from "@/lib/folha/planilha";
+import { respostaArquivo } from "@/lib/pdf/resposta";
+import { notasParaExportar } from "@/lib/nfe/central-nfe-server";
+import { linhasPlanilhaNfe } from "@/lib/nfe/planilha-nfe";
+
+/**
+ * NF-e de produto (PR7): "Ações › Exportar planilha" da aba NF-e, com os filtros da tela (período, busca e situação),
+ * sem paginar. Financeiro › Fiscal ou Emitir NF-e; sempre a empresa da sessão.
+ *
+ *   GET /api/fiscal/nfe/exportar?formato=xlsx|csv&mes=…&q=…&situacao=…
+ */
+export async function GET(req: NextRequest) {
+  const guard = await exigirAlgumaPermissao([["financeiro", "fiscal"], ["financeiro", "emitirNfe"]]);
+  if (guard.erro) return guard.resposta;
+  const sp = Object.fromEntries(req.nextUrl.searchParams.entries());
+  const formato = sp.formato === "csv" ? "csv" : "xlsx";
+  const { notas, cortadas, periodo } = await notasParaExportar(guard.session.user!.empresaId, sp);
+  const linhas = linhasPlanilhaNfe(notas, cortadas);
+  const nome = `notas-fiscais-produto-${periodo.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "periodo"}`;
+  if (formato === "csv") {
+    const csv = gerarCsv(linhas.map((l) => l.map((c) => (typeof c === "number" ? c.toFixed(2).replace(".", ",") : c))));
+    return respostaArquivo({ bytes: new TextEncoder().encode(csv), nomeArquivo: `${nome}.csv` }, "text/csv; charset=utf-8");
+  }
+  const xlsx = gerarXlsx([{ nome: "NF-e de produto", linhas, larguras: [8, 10, 12, 40, 20, 8, 28, 16, 14, 48, 14] }]);
+  return respostaArquivo({ bytes: new Uint8Array(xlsx), nomeArquivo: `${nome}.xlsx` }, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}

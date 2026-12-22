@@ -198,7 +198,7 @@ describe("F3: a tela, a rota e o SQL", () => {
   it("as rotas pedem Fluxo de caixa; o servidor só mexe na transferência e nas contas da empresa", () => {
     for (const f of ["app/api/financeiro/transferencias/route.ts", "app/api/financeiro/transferencias/[id]/route.ts"]) {
       const r = ler(f);
-      expect(r.match(/exigirPermissao\("financeiro", "fluxoCaixa"\)/g)?.length).toBe(f.includes("[id]") ? 3 : 1);
+      expect(r.match(/exigirPermissao\("financeiro", "fluxoCaixa"\)/g)?.length).toBe(f.includes("[id]") ? 3 : 2); // D-15: o GET das contas com saldo
       expect(r).toContain("transferenciaSchema.safeParse");
     }
     expect(servidor).toContain("db.contaBancaria.findMany({\n    where: { empresaId, id: { in: [d.contaOrigemId, d.contaDestinoId] } }");

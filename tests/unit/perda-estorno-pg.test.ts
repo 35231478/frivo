@@ -374,7 +374,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     const antes = await foto();
     expect(antes.resumo).toEqual([1300, 500, 300]);
     expect(antes.dash).toEqual([500, 1300, 300, 1800]);
-    expect([antes.cards.VENCIDO, antes.cards.RECEBIDO, antes.cards.PERDA, antes.cards.TOTAL]).toEqual([{ v: 300, q: 1 }, { v: 300, q: 1 }, { v: 0, q: 0 }, { v: 1800, q: 3 }]);
+    expect([antes.cards.VENCIDO, antes.cards.RECEBIDO, antes.cards.PERDA, antes.cards.TOTAL]).toEqual([{ v: 300, q: 1 }, { v: 500, q: 2 }, { v: 0, q: 0 }, { v: 1800, q: 3 }]);
 
     // Perda dos 300 que faltam da m2: sai do a receber/vencido; recebido e faturado iguais; card Perdas 300; Total igual
     expect((await marcar("m2", "Fechou as portas")).status).toBe(200);
@@ -382,7 +382,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     expect(perda.resumo).toEqual([1000, 500, 0]);
     expect(perda.dash).toEqual([500, 1000, 0, 1800]);
     expect(perda.resumo[0] + perda.resumo[1] + 300).toBe(antes.resumo[0] + antes.resumo[1]);
-    expect([perda.cards.VENCIDO, perda.cards.RECEBIDO, perda.cards.PERDA, perda.cards.TOTAL]).toEqual([{ v: 0, q: 0 }, { v: 300, q: 1 }, { v: 300, q: 1 }, antes.cards.TOTAL]);
+    expect([perda.cards.VENCIDO, perda.cards.RECEBIDO, perda.cards.PERDA, perda.cards.TOTAL]).toEqual([{ v: 0, q: 0 }, { v: 500, q: 2 }, { v: 300, q: 1 }, antes.cards.TOTAL]);
     // Filtro do status "Perda" na lista
     const soPerda: any = await PaginaCR({ searchParams: Promise.resolve({ status: "PERDA", periodo: "todos" }) });
     expect(soPerda.props.contas.map((x: any) => [x.id, x.valorPerda, x.valorRecebido])).toEqual([["m2", 300, 200]]);

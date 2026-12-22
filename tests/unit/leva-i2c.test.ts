@@ -125,10 +125,11 @@ describe("(9) lembrete do cliente sem portal", () => {
     const t = TEMPLATES_PADRAO.find((x) => x.tipo === TIPO_EMAIL_LEMBRETE_SEM_PORTAL)!;
     expect(t).toBeTruthy();
     expect(t.botaoVar).toBeUndefined();
-    expect(t.corpo).toMatch(/^<p>Prezado\(a\)/);
+    // saudação única das mensagens ao cliente (Linguagem 4, decisão do Edione, 22/12/2026)
+    expect(t.corpo).toMatch(/^<p>Olá, <strong>\{\{contato_nome\}\}<\/strong>\.<\/p>/);
     expect(t.corpo).toContain("responda a este e-mail com o pedido de compra");
     for (const v of ["{{contato_nome}}", "{{cliente_nome}}", "{{lista_pendencias}}", "{{total_pendente}}", "{{quantidade_pendente}}"]) expect(t.corpo).toContain(v);
-    expect(t.corpo + t.assunto).not.toMatch(/portal|link_portal|você|Olá|!|pedido do cliente/i);
+    expect(t.corpo + t.assunto).not.toMatch(/portal|link_portal|você|!|pedido do cliente/i);
     expect(TIPO_EMAIL_LEMBRETE_SEM_PORTAL).not.toBe(TIPO_EMAIL_LEMBRETE);
     expect(ler("lib/pedido-cliente/lembretes-server.ts")).toMatch(/comPortal \? \{[\s\S]*TIPO_EMAIL_LEMBRETE_SEM_PORTAL[\s\S]*responderPara/);
   });
@@ -155,7 +156,7 @@ describe("(10) e-mail da recusa", () => {
     const corpo = substituirVariaveis(t.corpo, { contato_nome: "Paula", numero_pedido: "PC-90", cliente_nome: "Indústria P", motivo_recusa: "Sem assinatura", lista_pendencias: "<ul><li>OS-0203</li></ul>" });
     expect(corpo).toContain("O pedido de compra nº <strong>PC-90</strong>");
     expect(corpo).toContain("Sem assinatura");
-    expect(t.corpo + t.assunto).not.toMatch(/você|Olá|!|pedido do cliente/i);
+    expect(t.corpo + t.assunto).not.toMatch(/você|!|pedido do cliente/i);
     // a falha do e-mail nunca desfaz a recusa
     expect(ler("lib/pedido-cliente/server.ts")).toMatch(/avisarRecusaPorEmail\([^)]*\)\s*\.catch/);
   });

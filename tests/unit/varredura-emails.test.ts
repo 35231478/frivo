@@ -48,6 +48,10 @@ describe("EML-03, 04 e 05: tom de documento", () => {
     }
   });
 
+  it("saudação única: nenhum modelo de fábrica começa com \"Prezado(a)\"", () => {
+    for (const { tipo, texto } of textos) expect(texto, tipo).not.toMatch(/Prezad/);
+  });
+
   it("sem exclamação, sem pergunta no assunto e sem frase de vendedor", () => {
     for (const { tipo, texto } of textos) {
       expect(texto, tipo).not.toMatch(/!/);

@@ -118,7 +118,7 @@ describe("ações por nota", () => {
 
   it("autorizada: PDF/XML (se o PlugNotas disponibilizou), cancelar 'em breve'; sem reconsultar nem reemitir", () => {
     expect(acoesDaNota({ ...base, status: "CONCLUIDO" })).toEqual({
-      origem: "/financeiro/faturas/m1", pdf: true, xml: true, reconsultar: false, cancelar: "em-breve", reemitir: null,
+      origem: "/financeiro/faturas/m1", pdf: true, xml: true, reconsultar: false, cancelar: "em-breve", reemitir: null, excluir: false,
     });
     expect(acoesDaNota({ ...base, status: "CONCLUIDO", temPdf: false, temXml: false })).toMatchObject({ pdf: false, xml: false });
   });
@@ -131,13 +131,13 @@ describe("ações por nota", () => {
 
   it("rejeitada/interrompida: corrigir e reemitir pela medição (abre a emissão); sem medição, não", () => {
     for (const status of ["REJEITADO", "INTERROMPIDO"]) {
-      expect(acoesDaNota({ ...base, status })).toMatchObject({ reemitir: "/financeiro/faturas/m1?nfse=emitir#nfse", reconsultar: false, cancelar: null, pdf: false });
+      expect(acoesDaNota({ ...base, status })).toMatchObject({ reemitir: "/financeiro/faturas/m1?nfse=emitir#nfse", reconsultar: false, cancelar: null, pdf: false, excluir: true });
     }
     expect(acoesDaNota({ ...base, medicaoId: null, status: "REJEITADO" }).reemitir).toBeNull();
   });
 
   it("cancelada: nada além de ver e abrir a origem", () => {
-    expect(acoesDaNota({ ...base, status: "CANCELADO" })).toEqual({ origem: "/financeiro/faturas/m1", pdf: false, xml: false, reconsultar: false, cancelar: null, reemitir: null });
+    expect(acoesDaNota({ ...base, status: "CANCELADO" })).toEqual({ origem: "/financeiro/faturas/m1", pdf: false, xml: false, reconsultar: false, cancelar: null, reemitir: null, excluir: false });
   });
 
   it("origem: a OS quando a nota partiu dela; senão a medição; sem nada, null", () => {
