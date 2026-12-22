@@ -103,6 +103,7 @@ No painel "Montar equipes" (Equipes) o robô ainda marca itens da lista interna 
 | Relação de contas: a primeira coluna não fica presa ao rolar para o lado | Relatórios › Relação de contas a receber/pagar | o arquivo está no PR #1306 (outra sessão) |
 | Itens da fatura: Unitário e Total só aparecem rolando para o lado | detalhe da fatura | o arquivo (`medicao-documento.tsx`) está no PR #1325 |
 | "Voltar à OS" e "Imprimir / PDF" sob o relógio | relatório da OS (`/ordens/[id]/relatorio`) | a barra está no PR #1312 e a página no PR #1325 |
+| Título e X do painel "Detalhes da despesa" (e da receita) sob o relógio | Contas a pagar e a receber › abrir uma conta | `painel-detalhe.tsx` está sendo refeito no PR #1331 (tela cheia); o cabeçalho novo também não soma a área segura do topo |
 | Erro de hidratação (React #418) intermitente no Android, cada vez numa tela (Painel, ART, Custo de pessoal, conta financeira) | várias | não se repete ao abrir a tela de novo, nem no fuso de São Paulo, UTC ou Tóquio; falta pegar a mensagem completa no servidor de desenvolvimento |
 
 Conferido no aparelho depois da correção e retirado da lista: as telas de configurações abrem na gaveta comum e o Salvar fica acima da barra de início; o painel "Montar equipes" rola inteiro com o topo e o rodapé à vista; a ajuda do Horário comercial abre abaixo do relógio; Equipes, Desempenho, Portal do cliente e Retornos mostram o fim inteiro, com o Salvar acima da barra de início (o robô marcava itens de listas internas).
