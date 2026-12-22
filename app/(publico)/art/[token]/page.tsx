@@ -18,7 +18,7 @@ export default async function RenovacaoArtPage({ params }: { params: Promise<{ t
   let dados: Awaited<ReturnType<typeof abrirLinkRenovacao>>["dados"] | null = null;
   let recusa: string | null = null;
   try { dados = (await abrirLinkRenovacao(token)).dados; }
-  catch (e) { recusa = e instanceof ErroArt ? e.message : "Link inválido."; }
+  catch (e) { recusa = e instanceof ErroArt ? e.message : "Não foi possível abrir o link. Tente de novo."; }
 
   return (
     <main className="mx-auto max-w-xl space-y-5 px-4 py-8" data-renovacao-art>

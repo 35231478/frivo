@@ -8,7 +8,7 @@
   "titleCase": 0,
   "textoLongo": 0,
   "termo": 30,
-  "tom": 39,
+  "tom": 38,
   "fraseLonga": 24,
   "orientacao": 14
  },
@@ -62,7 +62,7 @@
    "lib/acesso/recuperacao.ts": 1,
    "lib/acesso/sem-sessao.ts": 2,
    "lib/admissao/admissao-server.ts": 1,
-   "lib/arts/renovacao-server.ts": 2,
+   "lib/arts/renovacao-server.ts": 1,
    "lib/comissoes/executor.ts": 1,
    "lib/comissoes/frase.ts": 1,
    "lib/desempenho/fechamento-server.ts": 1,
