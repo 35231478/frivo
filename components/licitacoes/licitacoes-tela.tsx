@@ -1,25 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarClock, CheckSquare, ExternalLink, FileText, MoveRight, Pencil, RotateCcw, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { CalendarClock, CheckSquare, ExternalLink, FileText, FolderOpen, MoveRight, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
-import { Select } from "@/components/ui/select";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { BotaoNovo, CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
-import { Campo, FormLicitacao, licitacaoVazia, valorParaCampo, type Pessoa, type ValoresLicitacao } from "@/components/licitacoes/form-licitacao";
+import { FormLicitacao, licitacaoVazia, valorParaCampo, type Pessoa, type ValoresLicitacao } from "@/components/licitacoes/form-licitacao";
 import { formatarMoeda } from "@/lib/utils";
 import {
-  ETAPAS_ABERTAS, ETAPAS_ENCERRADAS, MOTIVOS, ROTULO_ETAPA, ROTULO_MOTIVO, proximaEtapa, sessaoNoCartao,
+  ETAPAS_ABERTAS, ROTULO_ETAPA, ROTULO_MOTIVO, sessaoNoCartao,
   type EtapaEncerrada, type ResumoEncerradas,
 } from "@/lib/licitacoes/regras";
 import type { LicitacaoLinha } from "@/lib/licitacoes/servidor";
 import { LeituraLicitacao } from "@/components/licitacoes/leitura-licitacao";
+import { FormEncerrar, FormEtapa } from "@/components/licitacoes/acoes-licitacao";
 import { DatasDoCartao, FormDataCritica, ListaDeDatas, type Cartao } from "@/components/licitacoes/datas-licitacao";
 import { JANELA_PROXIMAS_DIAS, nomeDaData, situacaoData, type DataDoCartao } from "@/lib/licitacoes/datas";
 import type { ItemData } from "@/lib/licitacoes/datas-servidor";
@@ -55,8 +53,7 @@ function gruposDeDatas(itens: ItemData[]) {
   }
   return g.filter((x) => x.itens.length);
 }
-type Etapa = { tipo: "mover" | "reabrir"; l: LicitacaoLinha; etapa: string };
-interface Encerrar { l: LicitacaoLinha; resultado: string; posicao: string; valorProposta: string; valorVencedor: string; vencedor: string; motivo: string; resultadoObs: string }
+type Etapa = { tipo: "mover" | "reabrir"; l: LicitacaoLinha };
 
 /**
  * Licitações (fase 1): o quadro das abertas por etapa (Triagem → Recurso) e a lista das encerradas (Ganha, Perdida,
@@ -79,9 +76,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
   const [form, setForm] = useState<{ titulo: string; valores: ValoresLicitacao } | null>(null);
   const [vendo, setVendo] = useState<LicitacaoLinha | null>(null);
   const [etapa, setEtapa] = useState<Etapa | null>(null);
-  const [encerrar, setEncerrar] = useState<Encerrar | null>(null);
-  const [erros, setErros] = useState<Record<string, string>>({});
-  const [ocupado, setOcupado] = useState(false);
+  const [encerrar, setEncerrar] = useState<LicitacaoLinha | null>(null);
 
   // As datas: as próximas (o quadro) e todas (a aba Datas, com as pessoas e os cartões para "Nova data")
   const carregarDatas = useCallback(async () => {
@@ -130,17 +125,6 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
     },
   });
 
-  async function patch(id: string, corpo: Record<string, unknown>, msg: string, fechar: () => void) {
-    setOcupado(true); setErros({});
-    const r = await fetch(`/api/licitacoes/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }).catch(() => null);
-    const d = await r?.json().catch(() => null);
-    setOcupado(false);
-    if (!r) { setErros({ geral: "Erro de conexão: nada foi salvo." }); return false; }
-    if (!r.ok) { setErros({ geral: d?.erro ?? "Não foi possível salvar.", ...(d?.campos ?? {}) }); return false; }
-    fechar(); toast(msg); await carregar(); return true;
-  }
-  const abrirEncerrar = (l: LicitacaoLinha) => { setErros({}); setEncerrar({ l, resultado: "", posicao: "", valorProposta: valorParaCampo(l.valorProposta), valorVencedor: "", vencedor: "", motivo: "", resultadoObs: "" }); };
-
   async function excluir(l: LicitacaoLinha) {
     const ok = await confirmar({ titulo: "Excluir licitação", mensagem: `Excluir "${l.numero}" e o edital anexado? Não dá para desfazer.`, confirmarTexto: "Excluir", perigo: true });
     if (!ok) return;
@@ -155,13 +139,14 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
         <>
           {l.arquivo && <ItemMenu id="edital" icone={FileText} href={`/api/licitacoes/${l.id}/arquivo?inline=1`} novaAba>Ver o edital</ItemMenu>}
           {l.linkEdital && <ItemMenu id="link" icone={ExternalLink} href={l.linkEdital} novaAba>Abrir o link</ItemMenu>}
+          <ItemMenu id="ficha" icone={FolderOpen} href={`/licitacoes/${l.id}`}>Abrir ficha</ItemMenu>
           <ItemMenu id="datas" icone={CalendarClock} onClick={() => { fechar(); setDatasDe(l.id); }}>Datas</ItemMenu>
           {podeEditar && <ItemMenu id="editar" icone={Pencil} onClick={() => { fechar(); editar(l); }}>Editar</ItemMenu>}
           {podeEditar && !encerradas && (
-            <ItemMenu id="mover" icone={MoveRight} onClick={() => { fechar(); setErros({}); setEtapa({ tipo: "mover", l, etapa: proximaEtapa(l.etapa) ?? l.etapa }); }}>Mover</ItemMenu>
+            <ItemMenu id="mover" icone={MoveRight} onClick={() => { fechar(); setEtapa({ tipo: "mover", l }); }}>Mover</ItemMenu>
           )}
-          {podeEditar && !encerradas && <ItemMenu id="encerrar" icone={CheckSquare} onClick={() => { fechar(); abrirEncerrar(l); }}>Encerrar</ItemMenu>}
-          {podeEditar && encerradas && <ItemMenu id="reabrir" icone={RotateCcw} onClick={() => { fechar(); setErros({}); setEtapa({ tipo: "reabrir", l, etapa: "RECURSO" }); }}>Reabrir</ItemMenu>}
+          {podeEditar && !encerradas && <ItemMenu id="encerrar" icone={CheckSquare} onClick={() => { fechar(); setEncerrar(l); }}>Encerrar</ItemMenu>}
+          {podeEditar && encerradas && <ItemMenu id="reabrir" icone={RotateCcw} onClick={() => { fechar(); setEtapa({ tipo: "reabrir", l }); }}>Reabrir</ItemMenu>}
           {podeExcluir && (
             <>
               <SeparadorMenu />
@@ -336,85 +321,11 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
       </Modal>
 
       <Modal aberto={!!etapa} onFechar={() => setEtapa(null)} titulo={etapa?.tipo === "reabrir" ? `Reabrir ${etapa.l.numero}` : `Mover ${etapa?.l.numero ?? ""}`} tamanho="sm">
-        {etapa && (
-          <div className="space-y-3" data-form-etapa>
-            <Campo rotulo={etapa.tipo === "reabrir" ? "Voltar para" : "Etapa"} erro={erros.etapa}>
-              <Select value={etapa.etapa} onChange={(e) => setEtapa({ ...etapa, etapa: e.target.value })} data-campo-etapa-destino>
-                {ETAPAS_ABERTAS.map((e) => <option key={e} value={e}>{ROTULO_ETAPA[e]}</option>)}
-              </Select>
-            </Campo>
-            {etapa.tipo === "reabrir" && <p className="text-xs text-ink-muted">O resultado gravado é apagado.</p>}
-            {erros.geral && <p role="alert" className="text-sm text-atrasado-texto">{erros.geral}</p>}
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setEtapa(null)} disabled={ocupado}>Cancelar</Button>
-              <Button size="sm" loading={ocupado} data-salvar-etapa
-                onClick={() => void patch(etapa.l.id, { acao: etapa.tipo, etapa: etapa.etapa }, etapa.tipo === "reabrir" ? "Licitação reaberta." : "Licitação movida.", () => setEtapa(null))}>
-                {etapa.tipo === "reabrir" ? "Reabrir" : "Mover"}
-              </Button>
-            </div>
-          </div>
-        )}
+        {etapa && <FormEtapa l={etapa.l} tipo={etapa.tipo} onCancelar={() => setEtapa(null)} onFeito={(msg) => { setEtapa(null); toast(msg); void carregar(); }} />}
       </Modal>
 
-      <Modal aberto={!!encerrar} onFechar={() => setEncerrar(null)} titulo={`Encerrar ${encerrar?.l.numero ?? ""}`} tamanho="md">
-        {encerrar && (
-          <div className="space-y-3" data-form-encerrar>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Resultado">
-              {ETAPAS_ENCERRADAS.map((r) => (
-                <button key={r} type="button" role="radio" aria-checked={encerrar.resultado === r} onClick={() => setEncerrar({ ...encerrar, resultado: r })}
-                  className={`rounded-md border px-3 py-1.5 text-sm ${encerrar.resultado === r ? "border-acento bg-surface-alt font-medium text-ink" : "border-surface-border text-ink-muted hover:text-ink"}`} data-resultado-opcao={r}>
-                  {ROTULO_ETAPA[r]}
-                </button>
-              ))}
-            </div>
-            {erros.resultado && <p role="alert" className="text-xs text-atrasado-texto">{erros.resultado}</p>}
-            {encerrar.resultado && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {encerrar.resultado !== "DESISTIDA" && (
-                  <>
-                    <Campo rotulo="Nossa posição" erro={erros.posicao}>
-                      <Input value={encerrar.posicao} onChange={(e) => setEncerrar({ ...encerrar, posicao: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="Opcional" data-campo-posicao />
-                    </Campo>
-                    <Campo rotulo="Nossa proposta" erro={erros.valorProposta}>
-                      <Input value={encerrar.valorProposta} onChange={(e) => setEncerrar({ ...encerrar, valorProposta: e.target.value.replace(/[^\d.,]/g, "") })} inputMode="decimal" placeholder="0,00" />
-                    </Campo>
-                  </>
-                )}
-                {encerrar.resultado === "PERDIDA" && (
-                  <>
-                    <Campo rotulo="Vencedor" erro={erros.vencedor}>
-                      <Input value={encerrar.vencedor} onChange={(e) => setEncerrar({ ...encerrar, vencedor: e.target.value })} maxLength={200} placeholder="Opcional" data-campo-vencedor />
-                    </Campo>
-                    <Campo rotulo="Valor do vencedor" erro={erros.valorVencedor}>
-                      <Input value={encerrar.valorVencedor} onChange={(e) => setEncerrar({ ...encerrar, valorVencedor: e.target.value.replace(/[^\d.,]/g, "") })} inputMode="decimal" placeholder="0,00" />
-                    </Campo>
-                  </>
-                )}
-                {encerrar.resultado !== "GANHA" && (
-                  <Campo rotulo="Motivo" erro={erros.motivo} className="sm:col-span-2">
-                    <Select value={encerrar.motivo} onChange={(e) => setEncerrar({ ...encerrar, motivo: e.target.value })} placeholder={encerrar.resultado === "PERDIDA" ? "Escolha" : "Opcional"} data-campo-motivo>
-                      {MOTIVOS.map((m) => <option key={m} value={m}>{ROTULO_MOTIVO[m]}</option>)}
-                    </Select>
-                  </Campo>
-                )}
-                <Campo rotulo="Observação" erro={erros.resultadoObs} className="sm:col-span-2">
-                  <Input value={encerrar.resultadoObs} onChange={(e) => setEncerrar({ ...encerrar, resultadoObs: e.target.value })} maxLength={500} placeholder="Opcional" />
-                </Campo>
-              </div>
-            )}
-            {erros.geral && <p role="alert" className="text-sm text-atrasado-texto" data-erro-encerrar>{erros.geral}</p>}
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setEncerrar(null)} disabled={ocupado}>Cancelar</Button>
-              <Button size="sm" loading={ocupado} disabled={!encerrar.resultado} data-salvar-encerrar
-                onClick={() => {
-                  const { l, ...resto } = encerrar;
-                  void patch(l.id, { acao: "encerrar", ...resto }, "Licitação encerrada.", () => setEncerrar(null));
-                }}>
-                Encerrar
-              </Button>
-            </div>
-          </div>
-        )}
+      <Modal aberto={!!encerrar} onFechar={() => setEncerrar(null)} titulo={`Encerrar ${encerrar?.numero ?? ""}`} tamanho="md">
+        {encerrar && <FormEncerrar l={encerrar} onCancelar={() => setEncerrar(null)} onFeito={(msg) => { setEncerrar(null); toast(msg); void carregar(); }} />}
       </Modal>
     </div>
   );

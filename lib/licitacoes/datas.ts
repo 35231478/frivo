@@ -1,8 +1,8 @@
 /**
  * Licitações, fase 1 (PR C) — as DATAS CRÍTICAS do cartão, regra pura (tela, servidor e testes).
  *
- *  - Tipos: esclarecimento, impugnação, visita, envio da proposta, recurso, contrarrazões, assinatura do contrato e
- *    outra. A sessão não é uma data daqui: é a do próprio cartão (sessaoEm), e entra nas listas como "Sessão".
+ *  - Tipos: esclarecimento, impugnação, visita, envio da proposta, recurso, contrarrazões, assinatura do contrato,
+ *    vencimento da ata (criada com a ata da licitação ganha) e outra. A sessão não é uma data daqui: é a do próprio cartão (sessaoEm), e entra nas listas como "Sessão".
  *  - Data com ou sem hora. Sem hora, grava o fim do dia em Brasília (23:59): o prazo vale o dia todo.
  *  - Dias úteis (o prazo de recurso, art. 165 da Lei 14.133: 3 dias úteis; contrarrazões, mais 3): conta a partir do
  *    dia SEGUINTE, pula sábado, domingo e os feriados nacionais. Feriado estadual e municipal não entram: a tela pede
@@ -12,16 +12,16 @@
 import { z } from "zod";
 import { chaveDiaBR, chaveDiaCivil, diasAteDiaCivil, horaBR, instanteBR } from "@/lib/fuso";
 
-export const TIPOS_DATA = ["ESCLARECIMENTO", "IMPUGNACAO", "VISITA", "PROPOSTA", "RECURSO", "CONTRARRAZOES", "ASSINATURA", "OUTRA"] as const;
+export const TIPOS_DATA = ["ESCLARECIMENTO", "IMPUGNACAO", "VISITA", "PROPOSTA", "RECURSO", "CONTRARRAZOES", "ASSINATURA", "ATA", "OUTRA"] as const;
 export type TipoData = (typeof TIPOS_DATA)[number];
 export const ROTULO_TIPO_DATA: Record<TipoData, string> = {
   ESCLARECIMENTO: "Pedido de esclarecimento", IMPUGNACAO: "Impugnação", VISITA: "Visita técnica", PROPOSTA: "Envio da proposta",
-  RECURSO: "Recurso", CONTRARRAZOES: "Contrarrazões", ASSINATURA: "Assinatura do contrato", OUTRA: "Outra",
+  RECURSO: "Recurso", CONTRARRAZOES: "Contrarrazões", ASSINATURA: "Assinatura do contrato", ATA: "Vencimento da ata", OUTRA: "Outra",
 };
 /** O nome curto (no cartão e nas listas) */
 export const CURTO_TIPO_DATA: Record<TipoData | "SESSAO" | "DOCUMENTO", string> = {
   ESCLARECIMENTO: "Esclarecimento", IMPUGNACAO: "Impugnação", VISITA: "Visita", PROPOSTA: "Proposta", RECURSO: "Recurso",
-  CONTRARRAZOES: "Contrarrazões", ASSINATURA: "Assinatura", OUTRA: "Data", SESSAO: "Sessão", DOCUMENTO: "Documento",
+  CONTRARRAZOES: "Contrarrazões", ASSINATURA: "Assinatura", ATA: "Ata vence", OUTRA: "Data", SESSAO: "Sessão", DOCUMENTO: "Documento",
 };
 export const ehTipoData = (t: string): t is TipoData => (TIPOS_DATA as readonly string[]).includes(t);
 /** O nome da data: em "Outra", o que a pessoa escreveu */
