@@ -12,6 +12,7 @@ import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { foraDosTotais } from "@/lib/financeiro/extrato";
 import { categoriasDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
+import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { anosDoSeletor } from "@/lib/financeiro/fluxo-mensal";
 import { montarDre, type BaseDre, type Dre, type MovimentoDre } from "@/lib/financeiro/dre";
 import type { Db } from "@/lib/financeiro/movimentos-server";
@@ -23,6 +24,8 @@ export interface DreDaEmpresa extends Dre {
   anos: number[];
   centro: string | null;
   centros: { id: string; nome: string }[];
+  /** O plano da empresa (DRE configurável: a tela Linhas da DRE) */
+  categorias: CategoriaFinanceiraOpcao[];
 }
 
 export function lerAnoDre(v: string | undefined, anoAtual: number): number {
@@ -57,7 +60,7 @@ export async function dreDaEmpresa(empresaId: string, base: BaseDre, sp: ParamsU
   // As retenções na fonte entram em Deduções num grupo próprio (só a DRE de competência tem esses movimentos)
   const dre = montarDre({ ano, movimentos, categorias: [...categorias, ...categoriasDeRetencao()], centro });
   return {
-    ...dre, base, anos: anosDoSeletor(anoAtual, ano), centro,
+    ...dre, base, anos: anosDoSeletor(anoAtual, ano), centro, categorias,
     centros: centrosDb.filter((c) => c.ativo || c.id === centro).map((c) => ({ id: c.id, nome: c.nome })),
   };
 }

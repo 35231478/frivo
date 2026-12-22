@@ -110,6 +110,10 @@ describe("o par com boleto emitido", () => {
     avisos.confirmar.mockImplementationOnce(async () => false);
     await clicar("[data-boleto-cancelar]");
     expect(avisos.confirmar).toHaveBeenCalledTimes(1);
+    // A confirmação diz o que acontece: o boleto deixa de valer e a conta continua em aberto
+    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({
+      titulo: MSG.confirmarTitulo, mensagem: MSG.confirmarMensagem, perigo: true, confirmarTexto: "Cancelar boleto", cancelarTexto: "Voltar",
+    }));
     expect(chamadas).toEqual([]);
     await clicar("[data-boleto-cancelar]");
     expect(chamadas).toEqual([{ url: "/api/contas-receber/crB/boleto", metodo: "DELETE" }]);

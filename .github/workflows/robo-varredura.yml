@@ -2,7 +2,8 @@
 # clica em tudo e gera o relatório de pontas soltas. Roda contra um Postgres descartável do próprio job e um servidor
 # local com TODA a rede de fora bloqueada (e-mail, WhatsApp, PlugNotas, Inter, Itaú, mapas): nada sai do runner.
 #  - toda madrugada (05h UTC) e manual: varredura completa;
-#  - em todo PR: o subconjunto rápido (telas principais de cada perfil), com o robô limitado a 8 minutos.
+#  - em todo PR: o subconjunto rápido (telas principais de cada perfil), com o robô limitado a 8 minutos, chamado pelo
+#    CI com o build de produção que o CI já fez.
 # O relatório e os prints de cada achado ficam no artefato "robo-varredura-<modo>" (os prints nunca vão para o repo).
 name: Robô de varredura
 
@@ -16,10 +17,20 @@ on:
         type: choice
         options: [completo, rapido]
         default: completo
-  pull_request:
+  # No PR, quem chama é o CI (ci.yml › robo), depois do build de produção, com o build pronto no artefato: o robô não
+  # compila de novo (eram 7 min repetidos por PR) e um push novo no PR cancela tudo junto.
+  workflow_call:
+    inputs:
+      modo:
+        type: string
+        default: rapido
+      artefato-build:
+        description: artefato com o .next do job "Build de produção" (vazio = compila aqui)
+        type: string
+        default: ""
 
 concurrency:
-  group: robo-${{ github.event_name }}-${{ github.ref }}
+  group: robo-${{ github.event_name }}-${{ github.ref }}-${{ inputs.artefato-build || 'compila' }}
   cancel-in-progress: true
 
 permissions:
@@ -53,24 +64,34 @@ jobs:
       # Postgres 16 de um de três espelhos (AWS, Google, Docker Hub), o mesmo do ci.yml: o "services:" puxava de um
       # lugar só e caía com "Data limit exceeded"
       - uses: ./.github/actions/postgres
-      - uses: actions/setup-node@v4
+      # node_modules em cache (como no ci.yml); não guarda, porque o Playwright é instalado por cima
+      - uses: ./.github/actions/dependencias
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+          salvar: "false"
       - name: Banco de QA (schema, empresa de demonstração e perfis do robô)
         run: |
           npx prisma db push --skip-generate
           npx vite-node --config vitest.config.ts scripts/vendas/seed-demo.ts
           npm run robo:seed
-      - uses: actions/cache@v4
+      # O build: o do CI (PR) ou compilado aqui (madrugada e manual)
+      - name: Build do CI
+        if: inputs.artefato-build != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artefato-build }}
+          path: .
+      - if: inputs.artefato-build == ''
+        uses: actions/cache@v4
         with:
           path: .next/cache
           key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: |
             next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
             next-${{ runner.os }}-
-      - run: npm run build
+      - if: inputs.artefato-build == ''
+        run: npm run build
+      - name: O build está aqui
+        run: test -f .next/BUILD_ID && echo "build $(cat .next/BUILD_ID)"
       - name: Playwright (Chromium e WebKit)
         run: |
           npm i --no-save playwright@1.63.0
