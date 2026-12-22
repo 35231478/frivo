@@ -125,7 +125,7 @@ describe.skipIf(!URL_PG)("mudança de sistema (PostgreSQL real)", () => {
     expect(f.json).toMatchObject({ criados: 2, comErro: 0 });
     const c = await importar("clientes", pessoas());
     expect(c.json).toMatchObject({ criados: 2, comErro: 0 });
-    expect(c.json.fora).toEqual([{ linha: 3, rotulo: "Gás Frio (fictício)", erros: ["É só fornecedor (coluna perfil): não entra como cliente. Importe a mesma planilha em Fornecedores."] }]);
+    expect(c.json.fora).toEqual([{ linha: 3, rotulo: "Gás Frio (fictício)", erros: ["Só fornecedor (coluna perfil): não entra como cliente. Importe a mesma planilha em Fornecedores."] }]);
     expect((await prisma.cliente.findMany({ where: { empresaId: "e1" }, orderBy: { nome: "asc" } })).map((x: any) => x.nome)).toEqual(["Clínica Alfa (fictícia)", "Elétrica Volt (fictícia)"]);
     expect((await prisma.fornecedor.findMany({ where: { empresaId: "e1" }, orderBy: { nome: "asc" } })).map((x: any) => x.nome)).toEqual(["Elétrica Volt (fictícia)", "Gás Frio (fictício)"]);
 

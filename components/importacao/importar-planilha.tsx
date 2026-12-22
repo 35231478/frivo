@@ -191,7 +191,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
         setXmlRecusados(d.xmlRecusados ?? []);
         setErro(d.erro ?? "Não foi possível ler a planilha."); setEtapa(confirmar ? "previa" : "escolher"); return;
       }
-      // "Gravar o que falta": soma com a ida anterior; o que ela gravou volta como "Já lançada" e não é "de fora"
+      // "Salvar o que falta": soma com a ida anterior; o que ela gravou volta como "Já lançada" e não é "de fora"
       if (confirmar) { setResultado(anterior ? somarIdas(anterior, d) : d); setEtapa("feito"); onConcluido?.(); }
       else { setXmlRecusados(d.xmlRecusados ?? []); setAnalise(d.analise); setLigar(null); setPodeAtualizar(d.podeAtualizar !== false); setFiltro("todos"); setEtapa("previa"); }
     } catch {
@@ -398,7 +398,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
             // Planilha grande: o que não coube nesta ida grava enviando o mesmo arquivo de novo (o que entrou não duplica)
             <div className="rounded-lg border border-atencao bg-atencao-claro px-3 py-2 space-y-2" data-pendentes={resultado.pendentes}>
               <p className="text-sm text-atencao-texto">Faltam <strong>{resultado.pendentes}</strong> {resultado.pendentes === 1 ? "linha" : "linhas"}: a planilha é grande para uma vez só. O que já entrou não se repete.</p>
-              <Button type="button" onClick={() => void enviar(true, arquivos, ligacoes, resultado)} data-acao="gravar-resto">Gravar o que falta</Button>
+              <Button type="button" onClick={() => void enviar(true, arquivos, ligacoes, resultado)} data-acao="gravar-resto">Salvar o que falta</Button>
             </div>
           )}
           {!!resultado.observacoes?.length && (
