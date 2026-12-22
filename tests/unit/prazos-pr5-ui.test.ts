@@ -172,7 +172,7 @@ describe("A tela do relatório: os três estados", () => {
     expect(txt($("[data-legenda='CUMPRIDO']"))).toBe("CumpridoO prazo foi medido e atendido.");
     expect(txt($("[data-legenda='SEM_REGISTRO']"))).toContain("Fica fora do percentual");
     expect(txt($("[data-legenda='SEM_REGISTRO']"))).toContain("Cheguei");
-    expect(txt($("[data-nota-sem-registro]"))).toBe(NOTA_SEM_REGISTRO);
+    expect($("[data-nota-sem-registro]"), "a legenda já diz por que o sem registro fica fora: sem a frase repetida embaixo").toBeNull();
   });
 
   it("o atraso justificado aparece como nota na linha, sem mudar o estado nem a conta", async () => {

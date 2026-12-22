@@ -104,7 +104,7 @@ export function porEtiqueta(r: RetratoAtividade, naOs: readonly NaOs[], campos: 
 export function textoCandidatos(n: number, onde: "os" | "localizacao"): string {
   const qtos = n === 1 ? "1 equipamento deste modelo" : `${n} equipamentos deste modelo`;
   // g3-25: "unidade", a palavra do resto do app (a lista é "Equipamentos da unidade")
-  return onde === "os" ? `${qtos} nesta OS` : `${qtos} nesta unidade, fora da OS`;
+  return onde === "os" ? `${qtos} nesta OS` : `${qtos} neste local, fora da OS`;
 }
 
 /**
@@ -130,4 +130,4 @@ export const TITULO_LEITOR = "Ler etiqueta ou QR";
 
 export const MSG_OUTRO_LOCAL = "Este nº de série já é de um equipamento deste cliente em outro local.";
 export const MSG_OUTRO_CLIENTE = "Este nº de série é de um equipamento de outro cliente.";
-export const MSG_NAO_ENCONTRADO = "Nenhum equipamento desta unidade combina com a etiqueta.";
+export const MSG_NAO_ENCONTRADO = "Nenhum equipamento deste local combina com a etiqueta.";

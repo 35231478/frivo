@@ -115,6 +115,18 @@ describe.skipIf(!URL_PG)("Plano de categorias (PostgreSQL real)", () => {
     expect((await chamar("plano", "POST", { nome: "x", tipo: "OUTRO" })).status).toBe(400);
   });
 
+  it("cadastrar: Enter repetido (5 envios ao mesmo tempo) grava UMA categoria; o nome repetido no grupo = 409 — caçada C-4", async () => {
+    const g301 = await prisma.categoriaFinanceira.findFirst({ where: { empresaId: "e1", codigo: "3.01" } });
+    const envios = await Promise.all([1, 2, 3, 4, 5].map(() => chamar("plano", "POST", { nome: "Locação de andaime", tipo: "RECEITA", grupoId: g301.id })));
+    expect(envios.map((r) => r.status).sort()).toEqual([201, 409, 409, 409, 409]);
+    expect(envios.find((r) => r.status === 409)!.json.erro).toBe('Já existe uma categoria "Locação de andaime" aqui.');
+    expect(await prisma.categoriaFinanceira.count({ where: { empresaId: "e1", nome: "Locação de andaime" } })).toBe(1);
+    // sem caixa e sem espaço sobrando também é o mesmo nome; em outro grupo ou no outro lado pode
+    expect((await chamar("plano", "POST", { nome: "  LOCAÇÃO DE ANDAIME ", tipo: "RECEITA", grupoId: g301.id })).status).toBe(409);
+    expect((await chamar("plano", "POST", { nome: "Locação de andaime", tipo: "DESPESA" })).status).toBe(201);
+    await prisma.categoriaFinanceira.deleteMany({ where: { empresaId: "e1", nome: "Locação de andaime" } });
+  });
+
   it("editar: um grupo não muda de lado; categoria troca de grupo só para um do mesmo lado", async () => {
     const g301 = await prisma.categoriaFinanceira.findFirst({ where: { empresaId: "e1", codigo: "3.01" } });
     const g302 = await prisma.categoriaFinanceira.findFirst({ where: { empresaId: "e1", codigo: "3.02" } });
@@ -158,6 +170,34 @@ describe.skipIf(!URL_PG)("Plano de categorias (PostgreSQL real)", () => {
     expect(await prisma.categoriaFinanceira.findUnique({ where: { id: livre.id } })).toBeNull();
     const vazio = await prisma.categoriaFinanceira.findFirst({ where: { empresaId: "e1", codigo: "3.04" } });
     expect((await chamar("plano/[id]", "DELETE", undefined, { id: vazio.id })).json).toEqual({ resultado: "excluida" });
+  });
+
+  it("excluir: categoria só no contrato, na categoria padrão, na recorrência a receber ou numa regra da conciliação fica (inativa) — caçada C-1", async () => {
+    const nova = (id: string) => prisma.categoriaFinanceira.create({ data: { id, empresaId: "e1", nome: `C1 ${id}`, tipo: "RECEITA" } });
+    await nova("soContrato"); await nova("soPadrao"); await nova("soRecorrencia"); await nova("soRegra");
+    await prisma.contrato.create({ data: { id: "ctC1", empresaId: "e1", clienteId: "c1", numero: "CT-C1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 100, dataInicio: new Date("2026-01-01"), categoriaId: "soContrato" } });
+    await prisma.categoriaPadrao.create({ data: { empresaId: "e1", operacao: "OS_AVULSA_C1", categoriaId: "soPadrao" } });
+    await prisma.conciliacaoAutomacao.create({ data: { empresaId: "e1", tipo: "RECEITA", texto: "PIX", categoriaId: "soRegra" } });
+    const { usoDasCategorias } = await import("@/lib/financeiro/plano-categorias-server");
+    await prisma.contaReceberRecorrencia.create({ data: {
+      id: "rcC1", empresaId: "e1", clienteId: "c1", descricao: "Mensalidade", valor: 100, diaVencimento: 10,
+      primeiroVencimento: new Date("2027-01-10"), competenciaInicial: new Date("2027-01-01"), ocorrencias: 12, categoriaId: "soRecorrencia",
+    } });
+    await nova("semUso");
+    const uso = await usoDasCategorias("e1", ["soContrato", "soPadrao", "soRecorrencia", "soRegra"]);
+    expect([uso.get("soContrato")?.contratos, uso.get("soPadrao")?.padroes, uso.get("soRecorrencia")?.recorrenciasReceber, uso.get("soRegra")?.automacoes]).toEqual([1, 1, 1, 1]);
+    for (const id of ["soContrato", "soPadrao", "soRecorrencia", "soRegra"]) {
+      expect((await chamar("plano/[id]", "DELETE", undefined, { id })).json, id).toEqual({ resultado: "inativada" });
+    }
+    // antes: a categoria padrão sumia (cascade) e o contrato ficava sem categoria
+    expect((await prisma.contrato.findUnique({ where: { id: "ctC1" } })).categoriaId).toBe("soContrato");
+    expect(await prisma.categoriaPadrao.count({ where: { empresaId: "e1", operacao: "OS_AVULSA_C1" } })).toBe(1);
+    // a sem uso nenhum continua saindo de vez
+    expect((await chamar("plano/[id]", "DELETE", undefined, { id: "semUso" })).json).toEqual({ resultado: "excluida" });
+    await prisma.contaReceberRecorrencia.delete({ where: { id: "rcC1" } });
+    await prisma.categoriaPadrao.deleteMany({ where: { operacao: "OS_AVULSA_C1" } });
+    await prisma.conciliacaoAutomacao.deleteMany({ where: { empresaId: "e1" } });
+    await prisma.contrato.delete({ where: { id: "ctC1" } });
   });
 
   it("categorias padrão: do lado certo e nunca grupo; null desliga; inativa não vale; o contrato usa a configurada", async () => {

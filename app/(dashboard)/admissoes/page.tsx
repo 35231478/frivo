@@ -173,7 +173,7 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
               <ListaVazia
                 mensagem={
                   busca || situacao || concluidas ? "Nenhuma admissão com esse filtro."
-                    : "Nenhuma admissão em andamento. Use “Nova admissão” para convidar um colaborador."
+                    : "Nenhuma admissão em andamento."
                 }
                 busca={busca}
               />

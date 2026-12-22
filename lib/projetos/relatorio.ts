@@ -8,6 +8,7 @@ import { z } from "zod";
 import { LABELS_STATUS_OS } from "@/lib/utils";
 import { opcoesDiarioEnvio } from "@/lib/projetos/diario";
 
+import { saudacao } from "@/lib/mensagens/saudacao";
 export const TOKEN_RELATORIO_OBRA = /^[A-Za-z0-9_-]{20,80}$/;
 /** O link do cliente: o período e, quando o diário vai junto, as opções assinadas (`o`, de lib/projetos/opcoes-link) */
 export const caminhoPublicoRelatorio = (token: string, periodo?: { de: string | null; ate: string | null }, o?: string | null) => {
@@ -65,5 +66,5 @@ export const envioRelatorioSchema = z.object({
 export const configRelatorioSchema = z.object({ financeiro: z.boolean({ invalid_type_error: "Valor inválido." }).optional(), novoLink: z.literal(true).optional() });
 
 export function mensagemRelatorio(d: { obra: string; periodo: string; url: string; empresa: string }): string {
-  return `Prezados,\n\nSegue o relatório da obra ${d.obra} (${d.periodo.charAt(0).toLowerCase()}${d.periodo.slice(1)}), com o avanço, as etapas e as ordens de serviço:\n${d.url}\n\nAtenciosamente,\n${d.empresa}`;
+  return `${saudacao()}\n\nSegue o relatório da obra ${d.obra} (${d.periodo.charAt(0).toLowerCase()}${d.periodo.slice(1)}), com o avanço, as etapas e as ordens de serviço:\n${d.url}\n\nAtenciosamente,\n${d.empresa}`;
 }

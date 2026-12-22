@@ -57,7 +57,7 @@ function CamposUnidadeExterna({ form, set, daUnidade, proprioId, atual }: {
         <ChevronDown className="w-4 h-4 transition-transform group-open/externa:rotate-180" /> Unidade externa
       </summary>
       <div className="mt-4 space-y-4">
-        <FormField label="Ligada a" hint="Multi-split ou VRF: a condensadora cadastrada neste endereço">
+        <FormField label="Ligada a" hint="Multi-split ou VRF: a condensadora cadastrada neste local">
           <Select aria-label="Ligada a" value={form.ligadaAId} onChange={(e) => set("ligadaAId", e.target.value)} data-ligada-a>
             <option value="">Nenhuma (split 1 para 1)</option>
             {opcoes.map((o) => <option key={o.id} value={o.id}>{nomeLigavel(o)}</option>)}
@@ -426,7 +426,6 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           <Link href={destino} title="Voltar" className="mt-1 p-1.5 -ml-1 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt"><ChevronLeft className="w-5 h-5" /></Link>
           <div>
             <h1 className="text-2xl font-bold text-ink tracking-tight">Novo equipamento</h1>
-            <p className="text-sm text-ink-muted mt-0.5">Cinco campos obrigatórios; os demais podem ser preenchidos depois.</p>
           </div>
         </div>
 
@@ -441,7 +440,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-primary-700 bg-primary-100 px-2 py-0.5 rounded-full"><Sparkles className="w-3 h-3" /> Recomendado</span>
               </p>
               <p className="text-sm text-ink-muted mt-1">
-                Fotografe a <strong className="text-ink">etiqueta</strong> e o <strong className="text-ink">equipamento</strong>: a IA lê marca, modelo, capacidade, tensão e gás para conferência.
+                Fotografe a <strong className="text-ink">etiqueta</strong> e o <strong className="text-ink">equipamento</strong>: a IA lê marca, modelo, capacidade, tensão e fluido refrigerante para conferência.
               </p>
             </div>
             <span className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-primary-500 group-hover:bg-primary-600 text-white text-sm font-semibold shrink-0">
@@ -493,7 +492,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           </Opcionais>
         </Bloco>
 
-        <Bloco numero={2} titulo="Localização" descricao="Cliente, endereço e ambiente de instalação.">
+        <Bloco numero={2} titulo="Localização" descricao="Cliente, local e ambiente de instalação.">
           <FormGrid>
             <FormField label="Cliente" required>
               <SelectCadastroRapido
@@ -528,7 +527,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           </Opcionais>
         </Bloco>
 
-        <Bloco numero={3} titulo="Dados técnicos" descricao="Capacidade e tensão agilizam o atendimento." opcional>
+        <Bloco numero={3} titulo="Dados técnicos" descricao="Capacidade, tensão e fluido refrigerante." opcional>
           <FormGrid cols={3}>
             <FormField label="Capacidade">
               <div className="flex gap-2">
@@ -543,8 +542,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
                 {opcoesComValor(TENSOES, form.tensao).map((t) => (<option key={t} value={t}>{t}</option>))}
               </Select>
             </FormField>
-            <FormField label="Gás refrigerante">
-              <Select aria-label="Gás refrigerante" value={form.fluido} onChange={(e) => set("fluido", e.target.value)} placeholder="Selecione">
+            <FormField label="Fluido refrigerante">
+              <Select aria-label="Fluido refrigerante" value={form.fluido} onChange={(e) => set("fluido", e.target.value)} placeholder="Selecione">
                 {opcoesComValor(FLUIDOS, form.fluido).map((x) => (<option key={x} value={x}>{x}</option>))}
               </Select>
             </FormField>

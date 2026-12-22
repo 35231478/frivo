@@ -1,7 +1,7 @@
 /**
  * Prazos da OS — PR 1: PRAZO DE EXECUÇÃO separado da DATA PREVISTA, pelas rotas reais com o Prisma
  * real num PostgreSQL real (schema descartável via `prisma db push`). Prova:
- *  - Nova OS: o "Prazo para finalizar" grava `prazoExecucao` (um dia) e NÃO a data prevista; sem nada
+ *  - Nova OS: o "Prazo para concluir" grava `prazoExecucao` (um dia) e NÃO a data prevista; sem nada
  *    digitado, o tipo de OS preenche (dias contados do dia agendado EM BRASÍLIA); o digitado vence o
  *    padrão; sem padrão e sem digitar, fica vazio; data inválida é recusada;
  *  - Editar OS: prazo e data prevista são campos independentes — mexer num não mexe no outro;
@@ -140,7 +140,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 1: prazo de execução × data pre
     for (const prazoExecucao of ["amanhã", "2026-13-45", "2026-02-31", "20/11/2026"]) {
       const r = await novaOs({ prazoExecucao });
       expect(r.status, prazoExecucao).toBe(400);
-      expect(r.json.erro).toBe("Prazo para finalizar inválido.");
+      expect(r.json.erro).toBe("Prazo para concluir inválido.");
     }
     expect(await prisma.ordemServico.count()).toBe(antes);
   });
@@ -170,7 +170,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 1: prazo de execução × data pre
 
     const ruim = await editar({ prazoExecucao: "31/02/2026" });
     expect(ruim.status).toBe(400);
-    expect(ruim.json.erro).toBe("Prazo para finalizar inválido.");
+    expect(ruim.json.erro).toBe("Prazo para concluir inválido.");
     expect(iso((await lerOs(os.id)).prazoExecucao)).toBe("2026-11-27T00:00:00.000Z");
 
     expect((await editar({ descricao: "Outra descrição" })).status).toBe(200); // sem o campo no pedido: fica como está

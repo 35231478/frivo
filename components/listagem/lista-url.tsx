@@ -116,9 +116,9 @@ export function ConteudoUrl({ children, className }: { children: ReactNode; clas
   return <div className={cn("transition-opacity", pendente && "opacity-60", className)} aria-busy={pendente}>{children}</div>;
 }
 
-export function PaginacaoUrl({ total, pagina, porPagina, rotulo }: { total: number; pagina: number; porPagina: number; rotulo?: string }) {
+export function PaginacaoUrl({ total, pagina, porPagina, rotulo, estilo, padrao }: { total: number; pagina: number; porPagina: number; rotulo?: string; estilo?: "field"; padrao?: number }) {
   const { navegar } = useLista();
-  return <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo={rotulo} onNavegar={navegar} />;
+  return <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo={rotulo} onNavegar={navegar} estilo={estilo} padrao={padrao} />;
 }
 
 /** "Limpar busca" no estado vazio. */

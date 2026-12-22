@@ -66,7 +66,7 @@ export function CompartilharOs({ osId, aberto, onFechar, podeEnviar, pedidoAceit
           ) : link.link ? (
             <>
               <p className="truncate rounded-md border border-surface-border bg-surface-page px-3 py-2 text-sm text-ink-muted" data-link-os-texto title={link.link}>{link.link}</p>
-              {link.tipo === "portal" && <p className="text-xs text-ink-muted">O cliente entra no Portal com o login dele. O relatório da OS entra aqui quando ela for concluída.</p>}
+              {link.tipo === "portal" && <p className="text-xs text-ink-muted">Abre no Portal, com o login do cliente.</p>}
               <Botoes>
                 {podeEnviar && <Acao icone={Mail} onClick={() => enviarLink("email")} ocupado={enviando === "email"} dados="link-os-email">E-mail</Acao>}
                 {podeEnviar && <Acao icone={MessageCircle} onClick={() => enviarLink("whatsapp")} ocupado={enviando === "whatsapp"} dados="link-os-whatsapp">WhatsApp</Acao>}
@@ -83,7 +83,6 @@ export function CompartilharOs({ osId, aberto, onFechar, podeEnviar, pedidoAceit
             <p className="text-sm text-ink-muted" data-link-assinatura-motivo>{assinatura}</p>
           ) : aceite && (
             <>
-              <p className="text-xs text-ink-muted">O cliente abre o relatório e confirma o serviço com a assinatura.</p>
               <Botoes>
                 <Acao icone={Mail} onClick={() => void aceite.enviar("email")} ocupado={aceite.enviando} dados="assinatura-email">E-mail</Acao>
                 <Acao icone={MessageCircle} onClick={() => void aceite.enviar("whatsapp")} ocupado={aceite.enviando} dados="assinatura-whatsapp">WhatsApp</Acao>

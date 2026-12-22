@@ -143,4 +143,21 @@ describe.skipIf(!URL_PG)("Faturar o mês PR4: dia de corte e geração automáti
     expect(aviso).toMatchObject({ competencia: "2026-12", faturas: 0 });
     expect(aviso!.erro).toMatch(/não está mais ativo/);
   });
+
+  it("C-2: com quem ligou inativo, o Salvar de outro usuário passa a geração para ele e a rodada seguinte sai", async () => {
+    // (continua do caso de cima: uA inativo, a geração ligada em nome dele)
+    expect((await prisma.configuracao.findUnique({ where: { empresaId: "e1" } })).faturarMesAutoPorId).toBe("uA");
+    logar(permissoesTotais(), "uC");
+    expect((await configurar({ corte: 10, auto: true, dia: 5 })).status).toBe(200);
+    expect((await prisma.configuracao.findUnique({ where: { empresaId: "e1" } })).faturarMesAutoPorId).toBe("uC");
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { faturarMesUltima: null } });
+    expect(await auto.rodarFaturarMesAutomatico(new Date("2027-01-05T12:00:00Z"))).toEqual({ faturarMes: 1 });
+    expect(await faturasDe("e1")).toHaveLength(2);
+    // com o responsável válido, outro usuário salvar não muda quem responde (a regra de antes segue)
+    await prisma.usuario.update({ where: { id: "uA" }, data: { ativo: true } });
+    logar(permissoesTotais(), "uA");
+    await configurar({ corte: 10, auto: true, dia: 5 });
+    expect((await prisma.configuracao.findUnique({ where: { empresaId: "e1" } })).faturarMesAutoPorId).toBe("uC");
+    logar();
+  });
 });

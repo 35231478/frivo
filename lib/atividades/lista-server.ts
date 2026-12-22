@@ -3,7 +3,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
-import { janela, lerPaginacao, paginaValida, type ParamsUrl } from "@/lib/listagem";
+import { janela, lerPaginacao, paginaValida, type ParamsUrl, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { linhaAtividade, orderByAtividades, whereAtividades, type LinhaAtividade } from "@/lib/atividades/lista";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 
@@ -27,7 +27,7 @@ export async function carregarAtividades(empresaId: string, sp: ParamsUrl, agora
 }> {
   const where = whereAtividades(empresaId, sp, agora, filtroOrdens(quem));
   const orderBy = orderByAtividades(sp);
-  const { pagina: pedida, porPagina } = lerPaginacao(sp);
+  const { pagina: pedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   const daPagina = (p: number) => prisma.atividadeOs.findMany({ where, orderBy, select: SELECT_ATIVIDADE_LISTA, ...janela(p, porPagina) });
 
   const [total, paginaPedida, clientes, colaboradores] = await Promise.all([

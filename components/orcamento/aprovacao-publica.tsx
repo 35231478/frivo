@@ -42,7 +42,7 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
     if (nome.trim().length < 3) return setErro("Informe seu nome completo.");
     if (cpf.replace(/\D/g, "").length !== 11) return setErro("CPF inválido.");
     if (!sigRef.current || sigRef.current.isEmpty()) {
-      return setErro("Por favor, faça sua assinatura.");
+      return setErro("Assine no quadro para confirmar.");
     }
     const dataUrl = sigRef.current.getCanvas().toDataURL("image/png");
 
@@ -174,7 +174,7 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
               }}
             />
           </div>
-          <p className="text-xs text-ink-subtle mt-1">Use o dedo (celular) ou mouse para assinar.</p>
+          <p className="text-xs text-ink-subtle mt-1">Assine com o dedo ou o mouse.</p>
         </div>
       </div>
 

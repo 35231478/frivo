@@ -106,11 +106,11 @@ const DEFINICOES = [
       { rotulo: "Tipos de OS", valor: c.tiposOs, secao: "tipos-os" },
       { rotulo: "Usuários com acesso", valor: c.usuarios, secao: "usuarios" },
       // "Orçamento E2": a empresa nova decide no começo como cobra os materiais (sempre há uma escolha: o padrão vale)
-      { rotulo: "Como você cobra materiais?", valor: true, texto: LABEL_COBRANCA[regraDeCobranca(c.cobrancaMateriais)], secao: "orcamento" },
+      { rotulo: "Cobrança de materiais", valor: true, texto: LABEL_COBRANCA[regraDeCobranca(c.cobrancaMateriais)], secao: "orcamento" },
     ],
   },
   {
-    id: "clientes", titulo: "Clientes, unidades e contatos", descricao: "Uma planilha de cada, ligadas pelo CNPJ/CPF do cliente.",
+    id: "clientes", titulo: "Clientes, locais e contatos", descricao: "Uma planilha de cada, ligadas pelo CNPJ/CPF do cliente.",
     feita: (c) => c.clientes > 0,
     itens: (c) => [{ rotulo: "Clientes", valor: c.clientes }, { rotulo: "Unidades", valor: c.unidades }, { rotulo: "Contatos", valor: c.contatos }],
     importacoes: ["clientes", "unidades", "contatos"], href: "/clientes",
