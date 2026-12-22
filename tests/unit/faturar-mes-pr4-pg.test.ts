@@ -20,7 +20,8 @@ const RAIZ = path.resolve(__dirname, "../..");
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
-vi.mock("@/lib/email", () => ({ enviarMedicao: vi.fn(async () => ({ ok: true })), enviarBoleto: vi.fn(async () => ({ ok: true })), enviarConfirmacaoPagamento: vi.fn(async () => {}) }));
+// getEmailsCobranca: a prévia da NFS-e sugere os e-mails do cliente (#1338, lib/nfse/emails-server)
+vi.mock("@/lib/email", () => ({ enviarMedicao: vi.fn(async () => ({ ok: true })), enviarBoleto: vi.fn(async () => ({ ok: true })), enviarConfirmacaoPagamento: vi.fn(async () => {}), getEmailsCobranca: vi.fn(async () => []) }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
 
 const logar = (permissoes = permissoesTotais(), id = "uA") => {
@@ -159,5 +160,14 @@ describe.skipIf(!URL_PG)("Faturar o mês PR4: dia de corte e geração automáti
     await configurar({ corte: 10, auto: true, dia: 5 });
     expect((await prisma.configuracao.findUnique({ where: { empresaId: "e1" } })).faturarMesAutoPorId).toBe("uC");
     logar();
+  });
+
+  it("caçada FA-7: a OS concluída em 30/11 às 23h30 de Brasília (já 1º/12 em UTC) é de novembro, não de dezembro", async () => {
+    const { aFaturarDoMes } = await import("@/lib/faturamento/faturar-mes-server");
+    await prisma.cliente.create({ data: { id: "cFuso", empresaId: "e1", nome: "Clínica do Fuso", cpfCnpj: "11222333000343", diaFaturamento: 10 } });
+    const os = await novaOs("e1", "cFuso", 450);
+    await prisma.ordemServico.update({ where: { id: os.id }, data: { dataConclusao: new Date("2026-12-01T02:30:00Z") } });
+    const chaves = async (mes: number) => ((await aFaturarDoMes("e1", { ano: 2026, mes })).clientes.find((c) => c.id === "cFuso")?.linhas ?? []).map((l) => l.chave);
+    expect(await chaves(11)).toContain(`os:${os.id}`);
   });
 });

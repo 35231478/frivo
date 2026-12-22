@@ -316,4 +316,29 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
       expect(await prisma.medicaoItem.count()).toBe(2);
     });
   });
+
+  describe("caçada FA-1: editar o rascunho guarda o vínculo dos itens com a OS", () => {
+    async function editar(medicaoId: string, corpo: unknown) {
+      const mod = await import("@/app/api/medicoes/[id]/route");
+      const req = new NextRequest("http://localhost/api/x", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const res: Response = await mod.PUT(req, { params: Promise.resolve({ id: medicaoId }) });
+      return { status: res.status, json: await res.json().catch(() => null) };
+    }
+    it("salvar sem mudar nada (a tela manda só o id do item) mantém a OS; o item novo entra sem vínculo; id de outra fatura não empresta nada", async () => {
+      await criar("mR");
+      await criar("mOutra");
+      const [item] = await prisma.medicaoItem.findMany({ where: { medicaoId: "mR" } });
+      const [alheio] = await prisma.medicaoItem.findMany({ where: { medicaoId: "mOutra" } });
+      await prisma.medicaoItem.update({ where: { id: alheio.id }, data: { ordemServicoId: null } }); // a OS só numa fatura viva
+      // o que a tela manda: tipo, catálogo, descrição, quantidade, valor, observação e o id do item
+      const r = await editar("mR", { clienteId: "c1", tipo: "MENSAL_FIXO", mes: 12, ano: 2026, itens: [
+        { id: item.id, tipo: "SERVICO", descricao: "Manutenção mensal", quantidade: 1, valorUnitario: 8400 },
+        { id: "uuid-local-1", tipo: "SERVICO", descricao: "Visita extra", quantidade: 1, valorUnitario: 300 },
+        { id: alheio.id, tipo: "SERVICO", descricao: "Copiado", quantidade: 1, valorUnitario: 10 },
+      ] });
+      expect(r.status).toBe(200);
+      const itens = await prisma.medicaoItem.findMany({ where: { medicaoId: "mR" }, orderBy: { ordem: "asc" } });
+      expect(itens.map((i: any) => [i.descricao, i.ordemServicoId])).toEqual([["Manutenção mensal", "os1"], ["Visita extra", null], ["Copiado", null]]);
+    });
+  });
 });
