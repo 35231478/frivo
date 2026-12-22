@@ -62,6 +62,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const podeCriar: Partial<Record<ItemNovo, boolean>> = {
     os: podeVer("ordens", "criar"),
     orcamento: temModulo("orcamentos") && podeVer("orcamentos", "criar"),
+    cliente: podeVer("clientes", "criar"),
+    contrato: temModulo("contratos") && podeVer("contratos", "criar"),
   };
   const itensNovo = NOVO_DO_PAINEL.operacional.filter((k) => podeCriar[k]);
   // A triagem é de quem edita a OS (a mesma regra da caixa de solicitações da Agenda)

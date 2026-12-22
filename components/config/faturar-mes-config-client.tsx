@@ -24,11 +24,14 @@ export function textoDaUltima(u: { em: string; resumo: ResumoAutomatico }): stri
   return `${quando}: ${fat}${fora}.`;
 }
 
-export function FaturarMesConfigClient({ inicial, ligadoPor, ultima, podeEditar }: {
+export function FaturarMesConfigClient({ inicial, ligadoPor, responsavelSemAcesso = null, ultima, podeEditar }: {
   inicial: Config; ligadoPor: string | null; ultima: { em: string; resumo: ResumoAutomatico } | null; podeEditar: boolean;
+  /** C-2: quem ligou e não pode mais (inativo ou sem Financeiro › Medições): a tela avisa e o Salvar passa para quem salvou */
+  responsavelSemAcesso?: string | null;
 }) {
   const [cfg, setCfg] = useState<Config>(inicial);
   const [salvando, setSalvando] = useState(false);
+  const [assumiu, setAssumiu] = useState(false);
   const mudar = (p: Partial<Config>) => setCfg((c) => ({ ...c, ...p }));
   const desab = !podeEditar || salvando;
 
@@ -39,6 +42,7 @@ export function FaturarMesConfigClient({ inicial, ligadoPor, ultima, podeEditar 
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { toast(j.erro ?? "Não foi possível salvar.", "erro"); return; }
       toast(cfg.auto ? `Salvo. As faturas saem sozinhas no dia ${cfg.dia}.` : "Salvo.");
+      if (cfg.auto && responsavelSemAcesso) setAssumiu(true);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
 
@@ -70,6 +74,13 @@ export function FaturarMesConfigClient({ inicial, ligadoPor, ultima, podeEditar 
           </label>
         )}
         {cfg.auto && inicial.auto && ligadoPor && <p className="text-sm text-ink-muted" data-ligado-por>As faturas saem em nome de {ligadoPor}.</p>}
+        {cfg.auto && inicial.auto && responsavelSemAcesso && !assumiu && (
+          <p className="text-sm text-atrasado" data-responsavel-sem-acesso>
+            {responsavelSemAcesso} não pode mais responder pela geração (inativo ou sem Financeiro › Medições) e as faturas não saem.
+            {podeEditar ? " Salve para elas saírem em seu nome." : ""}
+          </p>
+        )}
+        {assumiu && <p className="text-sm text-ink-muted" data-ligado-por>As faturas saem em seu nome.</p>}
         {ultima && <p className="text-sm text-ink-muted" data-ultima-geracao>Última geração: {textoDaUltima(ultima)}</p>}
       </section>
 

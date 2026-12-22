@@ -53,10 +53,15 @@ describe("1. o menu Colunas não é recortado pela tabela", () => {
     expect(menu.className).toContain("overflow-y-auto");
     expect(menu.className).toContain("z-[80]");
     expect(menu.style.maxHeight).not.toBe("");
+    // "Personalizar colunas" com o contador (como no Conta Azul) e o Restaurar padrão fixo no rodapé
+    expect(menu.textContent).toContain("Personalizar colunas");
+    expect(menu.querySelector("[data-contador-colunas]")!.textContent).toBe("2/2 colunas selecionadas");
+    expect(menu.querySelector("[data-restaurar-colunas]")!.parentElement!.className).toContain("sticky");
     // marcar uma coluna não fecha o menu (o clique dentro do portal conta como dentro)
     await act(async () => { menu.querySelector('[data-coluna-opcao="modelo"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
     await clicar(menu.querySelector('[data-coluna-opcao="modelo"]'));
     expect($("[data-menu-colunas]")).toBeTruthy();
+    expect($("[data-contador-colunas]")!.textContent).toBe("1/2 colunas selecionadas");
     // clicar fora fecha
     await act(async () => { document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
     await esperar();

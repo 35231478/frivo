@@ -113,7 +113,7 @@ export function PedidoCompraPortal({ itens, enviados }: { itens: ItemPortal[]; e
       <section className="bg-white rounded-card border border-surface-border shadow-card overflow-hidden" aria-labelledby="titulo-aguardando">
         <div className="px-5 py-3.5 border-b border-surface-linha">
           <h2 id="titulo-aguardando" className="text-sm font-semibold text-ink">Aguardando pedido de compra</h2>
-          <p className="text-xs text-ink-muted mt-0.5">Serviços prestados que aguardam o pedido de compra para faturamento. Um pedido pode cobrir mais de um.</p>
+          <p className="text-xs text-ink-muted mt-0.5">Serviços que aguardam o pedido de compra para faturar. Um pedido pode cobrir mais de um.</p>
         </div>
         {itens.length === 0 ? (
           <p className="px-4 py-8 text-sm text-ink-subtle text-center" data-nada-pendente>Nenhum serviço aguardando pedido de compra.</p>

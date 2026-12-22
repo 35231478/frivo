@@ -293,8 +293,9 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   }, [naPagina, salvando, router]);
   // A tela recomeça (nova em branco) trocando a chave: os seletores voltam ao estado inicial
   const [versao, setVersao] = useState(0);
+  // Clonar: a conta antiga sem competência vale pelo vencimento em todos os relatórios; o clone já nasce com ela preenchida
   const [f, setF] = useState<Form>(() => (edicao ? daConta(edicao.conta)
-    : copia ? { ...daConta(copia), vencimento: copia.vencimento, contaBancariaId: copia.contaBancariaId ?? contaPadraoId ?? "" }
+    : copia ? { ...daConta(copia), competencia: copia.competencia ?? copia.vencimento ?? chaveHojeBR(), vencimento: copia.vencimento, contaBancariaId: copia.contaBancariaId ?? contaPadraoId ?? "" }
     : documento ? doDocumento(documento, contaPadraoId, categoriaInicial)
     : vazio(contaPadraoId, categoriaInicial)));
   // O destaque de cada campo (só na Nova aberta pela leitura de um documento): a dica embaixo e a cor do campo

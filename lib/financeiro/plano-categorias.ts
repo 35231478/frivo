@@ -292,10 +292,18 @@ export const MSG_CODIGO_GRUPO = "Use números separados por ponto, como 3.01.";
 
 /* ───────────────────────── Uso das categorias antigas (script e aba A classificar) ───────────────────────── */
 
-export interface UsoCategoria { contasReceber: number; contasPagar: number; recorrenciasPagar: number; notasCompra: number; fornecedores: number; despesasCampo: number }
+/**
+ * Onde a categoria é usada. `contratos`, `recorrenciasReceber`, `padroes` (Configurar categorias padrão) e `automacoes`
+ * (regras da conciliação) também seguram a exclusão: antes ficavam de fora e o "sai de vez" apagava a categoria padrão
+ * (cascade) e tirava a categoria do contrato sem aviso (caçada de configurações C-1).
+ */
+export interface UsoCategoria {
+  contasReceber: number; contasPagar: number; recorrenciasPagar: number; notasCompra: number; fornecedores: number; despesasCampo: number;
+  contratos: number; recorrenciasReceber: number; padroes: number; automacoes: number;
+}
 export type SugestaoUso = TipoCategoria | "AMBOS" | null;
 
-export const usoEmReceita = (u: UsoCategoria) => u.contasReceber;
+export const usoEmReceita = (u: UsoCategoria) => u.contasReceber + u.contratos + u.recorrenciasReceber;
 export const usoEmDespesa = (u: UsoCategoria) => u.contasPagar + u.recorrenciasPagar + u.notasCompra + u.fornecedores + u.despesasCampo;
 
 /** Só em receita vira Receita, só em despesa vira Despesa, nos dois lados "Usada nos dois", sem uso nada */

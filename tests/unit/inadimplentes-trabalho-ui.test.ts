@@ -11,6 +11,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { analisarInadimplentes, analisarResolvidas, type ContaInadimplencia } from "@/lib/financeiro/inadimplentes";
 import { permissoesTotais, montarPermissoes } from "@/lib/permissoes";
 
+/** A leitura dos favoritos (a estrela do título) não é ação da tela: fica fora da conta das chamadas */
+const semPreferencias = (c: any[]) => c.filter((x) => !String(x[0]).startsWith("/api/preferencias/"));
+
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh }), usePathname: () => "/financeiro/relatorios/inadimplentes", useSearchParams: () => new URLSearchParams() }));
@@ -130,7 +133,7 @@ describe("Inadimplentes: as ações", () => {
     await esperar();
     expect(abrir).toHaveBeenCalledTimes(1);
     expect(String(abrir.mock.calls[0][0])).toContain("5511988887777");
-    expect(chamadas).toEqual([["/api/financeiro/inadimplentes/lembrete", "POST", { clienteId: "a", contas: ["cr-2"], canal: "whatsapp" }]]);
+    expect(semPreferencias(chamadas)).toEqual([["/api/financeiro/inadimplentes/lembrete", "POST", { clienteId: "a", contas: ["cr-2"], canal: "whatsapp" }]]);
     expect(refresh).toHaveBeenCalled();
     expect($("[data-modal-lembrete]")).toBeNull();
   });
@@ -200,7 +203,7 @@ describe("Inadimplentes: as ações", () => {
     expect($("[data-marcar-perda] [data-valor-perda-modal]") ?? $("[data-valor-perda-modal]")).toBeTruthy();
     await clicar($("[data-confirmar-perda]"));
     await esperar();
-    expect(chamadas).toEqual([["/api/contas-receber/cr-1/perda", "POST"]]);
+    expect(semPreferencias(chamadas)).toEqual([["/api/contas-receber/cr-1/perda", "POST"]]);
     expect(refresh).toHaveBeenCalled();
     await menuParcela("a", "cr-2");
     expect($("[data-marcar-perda=cr-2]")?.tagName).not.toBe("BUTTON");

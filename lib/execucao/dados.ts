@@ -5,6 +5,8 @@
  * tipo (tipo de OS × tipo de equipamento), com o que falta para concluir.
  * A empresa SEMPRE vem da sessão de quem chama.
  */
+import { SELECT_CONDICOES } from "@/lib/formularios/condicoes-server";
+import { condicaoDoCampo, type CondicaoPergunta } from "@/lib/formularios/perguntas";
 import { filtroItensDosModelos, modelosDaAtividade } from "@/lib/checklist/modelos-server";
 import { prisma } from "@/lib/prisma";
 import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
@@ -109,7 +111,11 @@ export interface FotoServicoTela {
   criadoPorId?: string | null; criadoPor?: string | null;
 }
 
-export type CampoFormularioTela = { id: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes: unknown; ativo: boolean };
+export type CampoFormularioTela = {
+  id: string; label: string; descricao?: string | null; tipo: string; obrigatorio: boolean; ordem: number; opcoes: unknown; ativo: boolean;
+  /** Só aparece quando a resposta de outra pergunta atende (modelo único) */
+  condicao?: CondicaoPergunta | null;
+};
 export interface EquipamentoExecucao {
   vinculoId: string;
   feito: boolean;
@@ -240,7 +246,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
             campos: {
               where: { OR: [{ ativo: true }, { respostasEquipamento: { some: { atividadeId } } }] },
               orderBy: { ordem: "asc" },
-              select: { id: true, label: true, tipo: true, obrigatorio: true, ordem: true, opcoes: true, ativo: true },
+              select: { id: true, label: true, descricao: true, tipo: true, obrigatorio: true, ordem: true, opcoes: true, ativo: true, condicoes: SELECT_CONDICOES },
             },
           },
         },
@@ -302,7 +308,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
       id: m.formularioTemplate.id,
       nome: m.formularioTemplate.nome,
       obrigatorioConcluir: m.obrigatorioConcluir && m.formularioTemplate.ativo,
-      campos: m.formularioTemplate.campos.map((c) => (c.ativo ? c : { ...c, obrigatorio: false })),
+      campos: m.formularioTemplate.campos.map(({ condicoes, ...c }) => ({ ...c, ...(c.ativo ? {} : { obrigatorio: false }), condicao: condicaoDoCampo({ condicoes }) })),
       respostas: Object.fromEntries(respForm.filter((r) => r.equipamentoId === e.id && r.formularioId === m.formularioTemplate.id)
         .map((r) => [r.campoId, { resposta: r.resposta, arquivoUrl: r.arquivoUrl }])),
     } : null;

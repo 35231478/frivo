@@ -17,8 +17,8 @@ export default async function NovoColaboradorPage() {
   // EQ-01: o Perfil de acesso vale para o login; escolher é de quem gerencia Configurações (como em Usuários)
   const podeAcesso = pode(session.user.permissoes, "configuracoes", "gerenciar", session.user.role);
   return (
-    <div >
-      <PageHeader title="Novo colaborador" description="Cadastre um colaborador da equipe" backHref="/colaboradores" />
+    <div>
+      <PageHeader title="Novo colaborador" backHref="/colaboradores" />
       <ProtegerSaida><ColaboradorForm podeFolha={podeFolha} podeAcesso={podeAcesso} /></ProtegerSaida>
     </div>
   );

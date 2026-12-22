@@ -14,7 +14,8 @@ const MIN = 60_000;
 
 export type TipoTentativa = "LOGIN" | "ESQUECI_SENHA" | "TROCA_SENHA" | "PORTAL_LOGIN" | "PORTAL_TROCA_SENHA" | "CHAMADO_PUBLICO"
   | "ADMISSAO_PUBLICA" | "ADMISSAO_CODIGO" | "DOCUMENTACAO_PUBLICA" | "PORTAL_PEDIDO_COMPRA" | "ART_PUBLICA"
-  | "DEFINIR_SENHA" | "CONVITE_ENVIO" | "CHAMADO_QR_ETIQUETA" | "LEAD_CALCULADORA" | "PORTAL_COMENTARIO" | "DOIS_FATORES";
+  | "DEFINIR_SENHA" | "CONVITE_ENVIO" | "CHAMADO_QR_ETIQUETA" | "LEAD_CALCULADORA" | "PORTAL_COMENTARIO" | "DOIS_FATORES"
+  | "PACOTE_CONTADOR_PUBLICO";
 type Alvo = "email" | "ip" | "usuario";
 
 export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Record<Alvo, number>> }> = {
@@ -37,6 +38,8 @@ export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Rec
   PORTAL_PEDIDO_COMPRA: { janelaMs: 60 * MIN, max: { usuario: 10, ip: 30 } },
   // Link da renovação da ART (o RT, sem login; anotações 01/12, D3): a mesma regra — só TOKEN RECUSADO conta.
   ART_PUBLICA: { janelaMs: 60 * MIN, max: { ip: 20 } },
+  // Link do pacote do contador (Acesso e contador, PR 5): a mesma regra — só TOKEN RECUSADO conta.
+  PACOTE_CONTADOR_PUBLICO: { janelaMs: 60 * MIN, max: { ip: 20 } },
   // Link de convite / nova senha (/definir-senha): só LINK RECUSADO conta (não existe, venceu, já usado). Quem tem o
   // link bom cria a senha; varrer tokens no escuro, não.
   DEFINIR_SENHA: { janelaMs: 60 * MIN, max: { ip: 20 } },
@@ -74,12 +77,17 @@ function chaves(tipo: TipoTentativa, alvos: Alvos) {
 
 export type Bloqueio = { bloqueado: false } | { bloqueado: true; liberaEm: Date; minutos: number };
 
-/** Algum alvo já chegou ao máximo dentro da janela? */
-export async function conferirBloqueio(tipo: TipoTentativa, alvos: Alvos, agora = new Date()): Promise<Bloqueio> {
+/**
+ * Algum alvo já chegou ao máximo dentro da janela? `contandoEsta`: a tentativa desta requisição JÁ foi registrada
+ * (registrar antes de conferir é o que impede N requisições em paralelo de passarem todas pela conferência antes
+ * de qualquer uma contar); aí o limite vale para as de ANTES, e a desta não conta contra ela mesma.
+ */
+export async function conferirBloqueio(tipo: TipoTentativa, alvos: Alvos, agora = new Date(), o: { contandoEsta?: boolean } = {}): Promise<Bloqueio> {
   const { janelaMs } = LIMITES[tipo];
   let liberaEm: Date | null = null;
   try {
-    for (const { chave, max } of chaves(tipo, alvos)) {
+    for (const { chave, max: maxDoAlvo } of chaves(tipo, alvos)) {
+      const max = maxDoAlvo + (o.contandoEsta ? 1 : 0);
       const recentes = await prisma.tentativaAcesso.findMany({
         where: { tipo, chave, criadoEm: { gt: new Date(agora.getTime() - janelaMs) } },
         orderBy: { criadoEm: "desc" }, take: max, select: { criadoEm: true },

@@ -5,6 +5,7 @@ import { chaveHojeBR } from "@/lib/fuso";
 import { PageHeader } from "@/components/ui/page-header";
 import { configDaEmpresa } from "@/lib/reembolso/servidor";
 import { DespesasReembolsoClient } from "@/components/config/despesas-reembolso-client";
+import { comCentroConfigurado } from "@/lib/reembolso/config";
 
 /**
  * Configurações › Financeiras › Despesas de campo e reembolso: a política das despesas (limite por categoria, exige OS,
@@ -13,10 +14,16 @@ import { DespesasReembolsoClient } from "@/components/config/despesas-reembolso-
 export async function TelaDespesasReembolso() {
   const session = await auth();
   const u = session!.user!;
-  const [config, centros] = await Promise.all([
+  const [config, ativos] = await Promise.all([
     configDaEmpresa(u.empresaId),
     prisma.centroCusto.findMany({ where: { empresaId: u.empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
   ]);
+  // C-6: o centro configurado que foi inativado continua valendo nos reembolsos; a lista o mostra, marcado, para a
+  // pessoa ver e trocar (antes o seletor ficava em "Nenhum" e enganava)
+  const configurado = config.centroCustoId && !ativos.some((c) => c.id === config.centroCustoId)
+    ? await prisma.centroCusto.findFirst({ where: { id: config.centroCustoId, empresaId: u.empresaId }, select: { id: true, nome: true } })
+    : null;
+  const centros = comCentroConfigurado(ativos, configurado);
   return (
     <div >
       <PageHeader

@@ -12,7 +12,7 @@ export default function ErroNoPainel({ error, reset }: { error: Error & { digest
   useRegistrarErro(error);
   return (
     <TelaErro
-      icone={TriangleAlert} titulo="Algo deu errado" texto="Não foi possível carregar esta página."
+      icone={TriangleAlert} titulo="Página indisponível" texto="Não foi possível carregar esta página."
       dica={<DicaCodigoErro digest={error.digest} />} data-pagina-erro="erro-painel"
     >
       <LinkErro href="/" simples secundario data-acao-erro="painel">Ir para o painel</LinkErro>
