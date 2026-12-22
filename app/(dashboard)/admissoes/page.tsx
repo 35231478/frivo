@@ -26,7 +26,7 @@ const POR_PAGINA = 25;
 
 /** PJ4.2 (decisões 6 e 9): o que pede atenção do RH, junto ao nome (na tabela, só os ícones) */
 const avisos = (a: AdmissaoDoRh, compacto = false) => (
-  <AvisosDaAdmissao semJornada={a.semJornadaNoContrato} semEmailAguardando={a.semEmail && !a.semEmailConfirmadoEm} compacto={compacto} />
+  <AvisosDaAdmissao semJornada={a.semJornadaNoContrato} semSalario={a.semSalarioNoContrato} semEmailAguardando={a.semEmail && !a.semEmailConfirmadoEm} compacto={compacto} />
 );
 
 /** O progresso em palavras: onde parou e quantos documentos obrigatórios chegaram. */
