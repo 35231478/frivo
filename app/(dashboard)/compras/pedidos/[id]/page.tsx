@@ -4,7 +4,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { CICLO_PEDIDO, LABEL_STATUS_PEDIDO as L, podeVerPedido } from "@/lib/compras/pedido";
 import { marcarNfVista } from "@/lib/compras/conciliacao-server";
-import { carregarPedido, pedidoParaTela } from "@/lib/compras/pedido-server";
+import { carregarPedido, pedidoNoEscopo, pedidoParaTela } from "@/lib/compras/pedido-server";
 import { PageHeader } from "@/components/ui/page-header";
 import { PedidoPainel } from "@/components/compras/pedido-painel";
 
@@ -22,7 +22,8 @@ export default async function PedidoCompraDetalhe({ params }: { params: Promise<
   const pedido = await carregarPedido(id, u.empresaId);
   if (!pedido) notFound();
   // Mesma regra da API: Compras, comprador designado ou quem vê a OS/orçamento de origem
-  if (!podeVerPedido(u, pedido)) redirect("/sem-permissao");
+  const acesso = await pedidoNoEscopo(u, pedido);
+  if (!podeVerPedido(u, acesso)) redirect("/sem-permissao");
   // Quem pediu abriu o pedido depois que a NF chegou: apaga o aviso do sino
   await marcarNfVista(pedido, u.id, u.empresaId);
 
@@ -30,7 +31,7 @@ export default async function PedidoCompraDetalhe({ params }: { params: Promise<
     <div className="space-y-6 max-w-5xl mx-auto">
       <PageHeader title={`Pedido ${pedido.numero}`} description={`Solicitado por ${pedido.solicitante.nome}`} dica={AJUDA} backHref={pode(u.permissoes, "compras", "visualizar", u.role) ? "/compras/pedidos" : "/dashboard"} />
       <div className="card-padded">
-        <PedidoPainel inicial={pedidoParaTela(pedido, u)} semNumero />
+        <PedidoPainel inicial={pedidoParaTela(pedido, u, acesso)} semNumero />
       </div>
     </div>
   );
