@@ -145,7 +145,11 @@ export const clienteSchema = z.object({
   // VO-30: sem teto, a lista e os PDFs recebiam o texto inteiro (o robô cadastrou 5.000 letras)
   nome: z.string().min(2, "Nome deve ter pelo menos 2 caracteres").max(NOME_CLIENTE_MAX, `Use até ${NOME_CLIENTE_MAX} caracteres`).transform(caixaNome),
   nomeFantasia: z.string().max(NOME_CLIENTE_MAX, `Use até ${NOME_CLIENTE_MAX} caracteres`).optional().transform(caixaNome),
-  cpfCnpj: z.string().min(11, "CPF/CNPJ inválido"),
+  // Frente F, item 5: o cadastro estrangeiro tem documento livre (o CPF/CNPJ é conferido em lib/clientes/documento-server)
+  cpfCnpj: z.string().trim().min(3, "Informe o documento").max(40, "Documento longo demais"),
+  pais: z.string().trim().max(60).optional().nullable(),
+  /** Frente F, item 5: o perfil Transportadora do cadastro único (o Fornecedor vem à parte: `perfilFornecedor`) */
+  perfilTransportadora: z.boolean().optional(),
   inscricaoEstadual: z.string().optional(),
   // Informações fiscais (todas opcionais/nulas; alimentam a NFS-e). Salvas no create e no edit.
   optanteSimples: z.boolean().optional().nullable(),

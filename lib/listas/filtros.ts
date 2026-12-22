@@ -28,6 +28,7 @@ import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
 import { FILTRO_SEM_TECNICO, whereOsSemTecnico } from "@/lib/os/sem-tecnico";
+import { wherePerfil } from "@/lib/clientes/perfis";
 
 type SP = Record<string, string | undefined>;
 
@@ -191,6 +192,8 @@ export function whereClientes(empresaId: string, sp: SP) {
   if (sp.segmento) where.segmento = sp.segmento;
   // Etiqueta do cliente (Geral › Adicionar etiquetas): a grafia é a da empresa (a rota de gravar unifica)
   if (sp.etiqueta?.trim()) where.etiquetas = { has: sp.etiqueta.trim() };
+  // Frente F, item 5: o perfil do cadastro único (Fornecedores = com fornecedor ligado; Transportadoras)
+  Object.assign(where, wherePerfil(sp.perfil));
   return { where };
 }
 

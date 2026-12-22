@@ -7,6 +7,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { VisualizacaoRapidaCliente } from "@/components/clientes/visualizacao-rapida";
+import { ExcluirCliente } from "@/components/clientes/excluir-cliente";
 import { cn } from "@/lib/utils";
 import { ALVO_TOQUE, ENTRE_ALVOS } from "@/lib/listas/alvo-toque";
 import { TEXTO_INATIVAR_CLIENTE, TEXTO_REATIVAR_CLIENTE, atalhosDaLinha } from "@/lib/clientes/cabecalho";
@@ -30,8 +31,10 @@ const ICONE_ATALHO = { orcar: Calculator, vender: Receipt } as const;
  *
  * Frente F, item 6: antes do lápis, o "+" abre os atalhos "Orçar" e "Vender" (lib/clientes/cabecalho, atalhosDaLinha),
  * só no cliente ativo e só para quem pode criar orçamento ou fatura. Um ícone só: a linha não perde espaço no celular.
+ * Frente F, item 5: "Excluir" (a lixeira, depois do Inativar) só no cadastro SEM nenhum histórico (`excluivel`, que a
+ * lista calcula em lib/clientes/exclusao-server) e só para quem tem Clientes › Excluir; com histórico, só Inativar.
  */
-export function ClienteAcoes({ id, nome, ativo = true }: { id: string; nome?: string; ativo?: boolean }) {
+export function ClienteAcoes({ id, nome, ativo = true, excluivel = false }: { id: string; nome?: string; ativo?: boolean; excluivel?: boolean }) {
   const { pode } = usePermissoes();
   const { tem } = useModulos();
   const atalhos = atalhosDaLinha(id, ativo, pode, tem);
@@ -60,6 +63,7 @@ export function ClienteAcoes({ id, nome, ativo = true }: { id: string; nome?: st
       </Link>
       <InativarRegistro url={`/api/clientes/${id}`} modulo="clientes" acaoReativar="editar" ativo={ativo} nome={nome ?? ""} entidade="cliente" comMotivo={false}
         textoInativar={TEXTO_INATIVAR_CLIENTE} textoReativar={TEXTO_REATIVAR_CLIENTE} />
+      {excluivel && pode("clientes", "excluir") && <ExcluirCliente id={id} nome={alvo} className={btn} />}
     </span>
   );
 }

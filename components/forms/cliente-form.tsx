@@ -43,6 +43,7 @@ import { PortalContatos } from "@/components/forms/portal-contatos";
 import { PortalOrcamentoLocal } from "@/components/forms/portal-orcamento-local";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { podePerfilFornecedor } from "@/lib/clientes/perfis";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { ProximaManutencao } from "@/components/clientes/proxima-manutencao";
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
@@ -64,6 +65,9 @@ import type { ObraEntregueFicha } from "@/lib/projetos/entrega-server";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import type { ResumoSatisfacao } from "@/lib/clientes/satisfacao";
 
+const DICA_PERFIS = "Fornecedor: liga este cadastro ao fornecedor de mesmo CPF/CNPJ (ou cria um), para as contas a pagar e as compras. Desmarcar só desliga: o fornecedor e as contas dele continuam.";
+const MOTIVO_SEM_PERFIL_FORNECEDOR = "Pede Financeiro › Fluxo de caixa ou Configurações › Gerenciar";
+
 type ResponsavelItem = Pick<Tecnico, "id" | "nome" | "crea">;
 type AnexoItem = { id: string; nome: string; tipo: string; tamanho: number; criadoEm: string | Date };
 
@@ -78,6 +82,8 @@ interface ClienteFormProps {
     _count?: { contratos: number };
     /** Projetos O-5 (PR C): as obras entregues e a garantia de cada uma (a ficha em consulta) */
     obrasEntregues?: ObraEntregueFicha[];
+    /** Frente F, item 5: o fornecedor ligado (perfil Fornecedor do cadastro único) */
+    fornecedor?: { id: string; nome: string } | null;
   };
   /** Total a receber nos próximos 30 dias (parcelas em aberto): o sinal só aparece com valor */
   totalProximos30Dias?: number;
@@ -110,7 +116,7 @@ const DICA_LOCAIS = "Onde o serviço acontece: cada local tem seus equipamentos,
 
 // Mapeia cada campo à aba onde ele está: o ponto vermelho da aba e o "abre a aba sozinha" (ERRO NO CAMPO)
 const CAMPO_ABA: Record<string, string> = {
-  tipoPessoa: "geral", cpfCnpj: "geral", nome: "geral", nomeFantasia: "geral", inscricaoEstadual: "geral",
+  tipoPessoa: "geral", cpfCnpj: "geral", pais: "geral", perfilTransportadora: "geral", nome: "geral", nomeFantasia: "geral", inscricaoEstadual: "geral",
   optanteSimples: "geral", orgaoPublico: "geral", indicadorInscricaoEstadual: "geral", inscricaoMunicipal: "geral", inscricaoSuframa: "geral",
   statusFinanceiro: "geral", ativo: "geral", segmento: "geral",
   email: "geral", telefone: "geral", celular: "geral", contato: "geral",
@@ -137,6 +143,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const { pode } = usePermissoes();
   const { tem: temModulo, desligados } = useModulos();
   const podeSalvar = pode("clientes", isEditing ? "editar" : "criar");
+  // Frente F, item 5: o perfil Fornecedor liga/cria o fornecedor (quem grava fornecedores); Transportadora é do cadastro
+  const podeFornecedor = podePerfilFornecedor(pode);
+  const [perfilFornecedor, setPerfilFornecedor] = useState<boolean>(!!initialData?.fornecedor);
   const [buscandoCnpj, setBuscandoCnpj] = useState(false);
   const [unidadesNovas, setUnidadesNovas] = useState<UnidadeLocal[]>([]);
   const [anexosNovos, setAnexosNovos] = useState<AnexoLocal[]>([]);
@@ -241,8 +250,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           cidade: initialData.cidade ?? "", estado: initialData.estado ?? "",
           cep: initialData.cep ?? "", observacoes: initialData.observacoes ?? "",
           whatsappFaturamento: initialData.whatsappFaturamento ?? "",
+          perfilTransportadora: initialData.perfilTransportadora ?? false, pais: initialData.pais ?? "",
         }
-      : { tipoPessoa: "JURIDICA", statusFinanceiro: "ADIMPLENTE", ativo: true, optanteSimples: false },
+      : { tipoPessoa: "JURIDICA", statusFinanceiro: "ADIMPLENTE", ativo: true, optanteSimples: false, perfilTransportadora: false },
   });
 
   const tipoPessoa = watch("tipoPessoa");
@@ -343,6 +353,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       agrupaAdicionais,
       faturaComAprovacao,
       faturaPorContrato,
+      // Frente F, item 5: só quem pode mexer manda o perfil Fornecedor (sem o campo, o servidor deixa como está)
+      ...(podeFornecedor ? { perfilFornecedor } : {}),
+      pais: data.tipoPessoa === "ESTRANGEIRA" ? data.pais || null : null,
     };
     if (!isEditing) {
       payload.unidades = unidadesNovas.map(({ _tempId, ...u }) => u);
@@ -366,6 +379,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       // O erro do servidor cai no campo certo ({ erro, campos }: CNPJ já cadastrado, inválido…)
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao salvar cliente."); return; }
       const saved = await res.json().catch(() => ({}));
+      // Frente F, item 5: ligou ao fornecedor que já existia, criou, desligou ou recusou: a pessoa fica sabendo
+      if (saved?.avisoPerfil) toast(saved.avisoPerfil, saved.perfilFornecedor?.acao === "recusado" ? "erro" : "info");
       // Cliente NOVO: qualquer salvar aterrissa na ficha do criado (UX-2/E5) —
       // o fluxo do balcão continua dali ("Nova OS", contatos, endereços…)
       if (!isEditing && saved?.id) {
@@ -559,14 +574,15 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           )}
           <FormGrid>
             <FormField label="Tipo de pessoa" required name="tipoPessoa">
-              <Select {...register("tipoPessoa")}>
+              <Select {...register("tipoPessoa")} data-campo-tipo-pessoa>
                 <option value="JURIDICA">Pessoa jurídica</option>
                 <option value="FISICA">Pessoa física</option>
+                <option value="ESTRANGEIRA">Estrangeira</option>
               </Select>
             </FormField>
-            <FormField label={tipoPessoa === "FISICA" ? "CPF" : "CNPJ"} required name="cpfCnpj" formato={formatoDoDocumento(tipoPessoa)}>
+            <FormField label={tipoPessoa === "ESTRANGEIRA" ? "Documento" : tipoPessoa === "FISICA" ? "CPF" : "CNPJ"} required name="cpfCnpj" formato={tipoPessoa === "ESTRANGEIRA" ? undefined : formatoDoDocumento(tipoPessoa)}>
               <div className="flex gap-2">
-                <Input {...register("cpfCnpj")} placeholder={tipoPessoa === "FISICA" ? "000.000.000-00" : "00.000.000/0001-00"} valido={!erros.erroDe("cpfCnpj") && !!cnpjInfo} className="flex-1" />
+                <Input {...register("cpfCnpj")} placeholder={tipoPessoa === "ESTRANGEIRA" ? "Passaporte ou identificação fiscal" : tipoPessoa === "FISICA" ? "000.000.000-00" : "00.000.000/0001-00"} valido={!erros.erroDe("cpfCnpj") && !!cnpjInfo} className="flex-1" />
                 {tipoPessoa === "JURIDICA" && (
                   <Button type="button" variant="secondary" loading={buscandoCnpj} onClick={buscarCnpj} className="shrink-0" data-consultar-cnpj>
                     {!buscandoCnpj && <Search className="w-4 h-4" />}
@@ -576,6 +592,29 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               </div>
             </FormField>
           </FormGrid>
+          {tipoPessoa === "ESTRANGEIRA" && (
+            <FormGrid>
+              <FormField label="País" name="pais">
+                <Input {...register("pais")} maxLength={60} placeholder="Ex.: Paraguai" data-campo-pais />
+              </FormField>
+            </FormGrid>
+          )}
+          {/* Frente F, item 5: os perfis do cadastro único, como no Conta Azul. Cliente é todo cadastro desta tela */}
+          <fieldset className="space-y-1.5" data-perfis-cadastro>
+            <legend className="flex items-center gap-1 text-sm font-medium text-ink">Perfis <Dica rotulo="Perfis" texto={DICA_PERFIS} /></legend>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-ink">
+              <label className="flex items-center gap-2 text-ink-muted" title="Todo cadastro desta tela é cliente">
+                <input type="checkbox" className="w-4 h-4 accent-acento" checked disabled data-perfil="cliente" /> Cliente
+              </label>
+              <label className={cn("flex items-center gap-2", !podeFornecedor && "text-ink-muted")} title={podeFornecedor ? undefined : MOTIVO_SEM_PERFIL_FORNECEDOR}>
+                <input type="checkbox" className="w-4 h-4 accent-acento" checked={perfilFornecedor} disabled={!podeFornecedor || !podeSalvar}
+                  onChange={(e) => setPerfilFornecedor(e.target.checked)} data-perfil="fornecedor" /> Fornecedor
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" className="w-4 h-4 accent-acento" {...register("perfilTransportadora")} disabled={!podeSalvar} data-perfil="transportadora" /> Transportadora
+              </label>
+            </div>
+          </fieldset>
           <FormGrid>
             <FormField label={tipoPessoa === "FISICA" ? "Nome completo" : "Razão social"} required name="nome">
               <div className="relative">

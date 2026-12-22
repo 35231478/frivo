@@ -7,6 +7,7 @@
  *
  * Função pura: a página carrega o cliente (lib/clientes/ficha-server) e a tela só desenha o que sai daqui.
  */
+import { PERFIS, perfisDoCadastro } from "@/lib/clientes/perfis";
 import { ROTULO_MODO_PEDIDO, modoDoCliente } from "@/lib/pedido-cliente/regra";
 import { formatarCpfCnpj, formatarTelefone, LABELS_SEGMENTO } from "@/lib/utils";
 import { enderecoPrincipalEmUmaLinha } from "@/lib/clientes/endereco-principal";
@@ -16,6 +17,10 @@ export interface SecaoFicha { id: string; titulo: string; linhas: LinhaFicha[] }
 
 export interface ClienteDaFicha {
   tipoPessoa?: string | null;
+  /** Frente F, item 5: país do cadastro estrangeiro e os perfis */
+  pais?: string | null;
+  perfilTransportadora?: boolean | null;
+  fornecedor?: { id: string } | null;
   nome: string;
   nomeFantasia?: string | null;
   cpfCnpj?: string | null;
@@ -61,6 +66,7 @@ function linhas(pares: [string, string | null | undefined][]): LinhaFicha[] {
 /** As seções de "Dados" (Identificação, Endereço principal, Fiscal, Comercial, Cobrança) — uma seção vazia some. */
 export function secoesDaFicha(c: ClienteDaFicha): SecaoFicha[] {
   const pf = c.tipoPessoa === "FISICA";
+  const estrangeira = c.tipoPessoa === "ESTRANGEIRA";
   // "Boleto único mensal" saiu da tela do cliente (decisão de 07/12): a coluna fica, a ficha não mostra
   const prefs = [
     // Pedido de compra do cliente (lib/pedido-cliente/regra): o modo, quando exige
@@ -69,8 +75,11 @@ export function secoesDaFicha(c: ClienteDaFicha): SecaoFicha[] {
   ].filter(Boolean).join(" · ");
   const secoes: SecaoFicha[] = [
     { id: "identificacao", titulo: "Identificação", linhas: linhas([
-      ["Tipo", pf ? "Pessoa física" : "Pessoa jurídica"],
-      [pf ? "CPF" : "CNPJ", c.cpfCnpj ? formatarCpfCnpj(c.cpfCnpj) : ""],
+      ["Tipo", estrangeira ? "Estrangeira" : pf ? "Pessoa física" : "Pessoa jurídica"],
+      // Frente F, item 5: os perfis do cadastro único (Cliente sempre; Fornecedor e Transportadora quando há)
+      ["Perfis", perfisDoCadastro(c).map((p) => PERFIS.find((x) => x.id === p)!.rotulo).join(", ")],
+      [estrangeira ? "Documento" : pf ? "CPF" : "CNPJ", c.cpfCnpj ? (estrangeira ? c.cpfCnpj : formatarCpfCnpj(c.cpfCnpj)) : ""],
+      ["País", estrangeira ? c.pais : ""],
       [pf ? "Nome completo" : "Razão social", c.nome],
       [pf ? "Apelido" : "Nome fantasia", c.nomeFantasia],
     ]) },

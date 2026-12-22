@@ -42,6 +42,6 @@ describe("atalhos da linha do cliente", () => {
     expect(linha).toContain("rotulo={`Orçar ou vender para ${alvo}`}");
     expect(linha.indexOf("data-atalhos-cliente")).toBeLessThan(linha.indexOf("data-abrir-cliente"));
     // A coluna de ações da tabela cresce um ícone (o lápis e o inativar não saem da tela)
-    expect(readFileSync("app/(dashboard)/clientes/page.tsx", "utf8")).toContain('id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 152,');
+    expect(readFileSync("app/(dashboard)/clientes/page.tsx", "utf8")).toContain('id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 192,');
   });
 });
