@@ -6,7 +6,7 @@
  *    em que ela vence;
  *  - fora: cancelada, excluída e a renegociação (vale a cobrança original).
  */
-import type { Prisma } from "@prisma/client";
+import type { Prisma, StatusContaReceber } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
 import { faixaDaColuna, type Db, type PeriodoDias } from "@/lib/financeiro/movimentos-server";
@@ -17,20 +17,17 @@ export async function vendasNoPeriodo(
   opcoes: { previstas?: boolean } = {}, db: Db = prisma,
 ): Promise<number> {
   const faixa = faixaDaColuna(periodo);
-  const lancamento = {
+  const lancamento: Prisma.ContaReceberWhereInput = {
     empresaId, excluidaEm: null, status: { not: "CANCELADO" }, lancamentoId: null,
     AND: [NAO_E_RENEGOCIACAO, { OR: [
       faixa("dataCompetencia"),
       { AND: [{ dataCompetencia: null }, faixa("dataVencimento")] },
       { AND: [{ dataCompetencia: null }, { dataVencimento: null }, faixa("criadoEm")] },
-    ] }],
+    ] }] as object[],
   };
-  const fora = ["CANCELADO", "PARCELADO", ...(opcoes.previstas === false ? ["PREVISTO"] : [])];
+  const fora: StatusContaReceber[] = ["CANCELADO", "PARCELADO", ...(opcoes.previstas === false ? ["PREVISTO" as const] : [])];
   const r = await db.contaReceber.aggregate({
-    where: {
-      empresaId, excluidaEm: null, status: { notIn: fora },
-      OR: [lancamento, { lancamento }],
-    } as Prisma.ContaReceberWhereInput,
+    where: { empresaId, excluidaEm: null, status: { notIn: fora }, OR: [lancamento, { lancamento }] },
     _sum: { valor: true },
   });
   return Number(r._sum.valor ?? 0);

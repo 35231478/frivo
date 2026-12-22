@@ -396,12 +396,12 @@ describe.skipIf(!URL_PG)("os números do resultado e do caixa em toda saída (Po
     const w: any = new Window({ url: "http://localhost/" });
     const antes = new Map<string, PropertyDescriptor | undefined>();
     const por = (k: string, v: unknown) => { antes.set(k, Object.getOwnPropertyDescriptor(globalThis, k)); Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true }); };
-    let blob: Blob | null = null;
+    const baixados: Blob[] = [];
     const criarUrl = URL.createObjectURL;
     try {
       for (const k of ["document", "navigator", "HTMLElement", "HTMLIFrameElement", "Node", "Event"]) por(k, w[k]);
       por("window", w); por("self", w); por("IS_REACT_ACT_ENVIRONMENT", true);
-      URL.createObjectURL = ((b: Blob) => { blob = b; return "blob:x"; }) as any;
+      URL.createObjectURL = ((b: Blob) => { baixados.push(b); return "blob:x"; }) as any;
       const { act } = await import("react");
       const { createRoot } = await import("react-dom/client");
       const { DreView } = await import("@/components/financeiro/dre-view");
@@ -412,9 +412,8 @@ describe.skipIf(!URL_PG)("os números do resultado e do caixa em toda saída (Po
         const root = createRoot(caixa);
         await act(async () => { root.render(createElement(DreView, { base, ...d } as any)); });
         const botao = [...caixa.querySelectorAll("button")].find((b: any) => /Exportar/.test(b.textContent)) as any;
-        blob = null;
         await act(async () => { botao.click(); });
-        const linhas = (await blob!.text()).replace(/^\uFEFF/, "").split("\r\n").map((l) => l.split(";"));
+        const linhas = (await baixados.at(-1)!.text()).replace(/^\uFEFF/, "").split("\r\n").map((l) => l.split(";"));
         const l = linhas.find((y) => y[0] === rotuloDre(d, "RESULTADO_LIQUIDO"))!;
         expect(l.slice(1).map(num), `${e} ${base}`).toEqual(valoresDre(d, "RESULTADO_LIQUIDO"));
         await act(async () => root.unmount());
