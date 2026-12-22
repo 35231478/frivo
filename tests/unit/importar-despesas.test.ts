@@ -37,8 +37,8 @@ const ctx = (o: Partial<ContextoImportacao> = {}, mapas: Record<string, Map<stri
 const COLS = D.colunas.map((c) => c.chave);
 const BASE = { fornecedor: "11.222.333/0001-81", descricao: "Compra de gás refrigerante", valor: "687,14", vencimento: "01/12/2026", categoria: "Materiais aplicados" };
 const linha = (o: Record<string, string | number | null> = {}, c = ctx()) => D.validar(Object.fromEntries(COLS.map((k) => [k, ({ ...BASE, ...o } as any)[k] ?? null])), c);
-const erros = (r: ReturnType<typeof linha>) => (r.ok || "fora" in r ? [] : r.erros);
-const fora = (r: ReturnType<typeof linha>) => (!r.ok && "fora" in r ? [r.fora] : []);
+const erros = (r: ReturnType<typeof linha>) => (r.ok || r.fora ? [] : r.erros);
+const fora = (r: ReturnType<typeof linha>) => (!r.ok && r.fora ? r.erros : []);
 
 describe("despesas: a entidade no motor", () => {
   it("entra na importação (módulo Financeiro, a permissão da Nova despesa), mas não na implantação", () => {

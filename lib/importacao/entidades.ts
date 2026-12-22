@@ -173,7 +173,7 @@ function perfilDaLinha(v: Record<string, Celula>, erros: string[], tipo?: Celula
     if (!p) erros.push(`perfil: “${t}” não é um papel conhecido. Use ${OPCOES_PERFIL.join(", ")}.`);
     return p ?? undefined;
   }
-  return lerPerfil(texto(tipo)) ?? undefined;
+  return lerPerfil(texto(tipo ?? null)) ?? undefined;
 }
 const COLUNA_PERFIL = (quem: "cliente" | "fornecedor"): ColunaImportacao => ({
   chave: "perfil", titulo: "perfil", exemplo: quem === "cliente" ? "Cliente" : "Fornecedor", opcoes: OPCOES_PERFIL, apelidos: APELIDOS_PERFIL,
@@ -230,8 +230,8 @@ const clientes: DefImportacao = {
     // A coluna "Tipo" do sistema anterior às vezes traz o papel (Cliente, Fornecedor): é o perfil, não Física/Jurídica
     const tipoEhPerfil = !texto(v.perfil) && lerPerfil(texto(v.tipo_pessoa)) !== null;
     const perfil = perfilDaLinha(v, erros, v.tipo_pessoa);
-    if (perfil === "FORNECEDOR") return { ok: false, rotulo, fora: "É só fornecedor (coluna perfil): não entra como cliente. Importe a mesma planilha em Fornecedores." };
-    if (perfil === "OUTRO") return { ok: false, rotulo, fora: `Não é cliente (perfil “${texto(v.perfil) ?? texto(v.tipo_pessoa)}”): não entra como cliente.` };
+    if (perfil === "FORNECEDOR") return { ok: false, rotulo, erros: ["É só fornecedor (coluna perfil): não entra como cliente. Importe a mesma planilha em Fornecedores."], fora: true };
+    if (perfil === "OUTRO") return { ok: false, rotulo, erros: [`Não é cliente (perfil “${texto(v.perfil) ?? texto(v.tipo_pessoa)}”): não entra como cliente.`], fora: true };
     // Sem o perfil, o documento de um fornecedor que ainda não é cliente não vira cliente sem a pessoa dizer
     const fornecedor = doc && !ctx.existentes.has(`doc:${doc}`) ? ctx.mapas?.fornecedoresPorDoc?.get(doc) : undefined;
     if (fornecedor && perfil !== "AMBOS")
@@ -604,8 +604,8 @@ const fornecedores: DefImportacao = {
     const erros: string[] = [];
     const rotulo = texto(v.nome) ?? "";
     const perfil = perfilDaLinha(v, erros);
-    if (perfil === "CLIENTE") return { ok: false, rotulo, fora: "É só cliente (coluna perfil): não entra como fornecedor." };
-    if (perfil === "OUTRO") return { ok: false, rotulo, fora: `Não é fornecedor (perfil “${texto(v.perfil)}”): não entra como fornecedor.` };
+    if (perfil === "CLIENTE") return { ok: false, rotulo, erros: ["É só cliente (coluna perfil): não entra como fornecedor."], fora: true };
+    if (perfil === "OUTRO") return { ok: false, rotulo, erros: [`Não é fornecedor (perfil “${texto(v.perfil)}”): não entra como fornecedor.`], fora: true };
     if (!rotulo) erros.push("nome: obrigatório.");
     const id = lerId(v.id_sistema, erros);
     const doc = lerDocumento(v.cnpj_cpf, erros, false);
@@ -1363,7 +1363,7 @@ const receitas: DefImportacao = {
     const existente = ctx.existentes.get(chave);
     if (existente)
       // Importar a mesma planilha de novo (ou o resto dela) não é erro: a que já entrou fica de fora, com o número dela
-      return { ok: false, rotulo, fora: `Já lançada: ${ctx.mapas?.numerosCR?.get(existente) ?? "uma conta a receber"} (mesmo ${tipoChave(chave)}). A planilha só lança receitas novas: para mudar essa, use Editar na lista.` };
+      return { ok: false, rotulo, erros: [`Já lançada: ${ctx.mapas?.numerosCR?.get(existente) ?? "uma conta a receber"} (mesmo ${tipoChave(chave)}). A planilha só lança receitas novas: para mudar essa, use Editar na lista.`], fora: true };
     return {
       ok: true, rotulo, chaves: [chave],
       dados: {
@@ -1456,7 +1456,7 @@ const despesas: DefImportacao = {
     const chave = chaveDespesa({ fornecedorId, codigoReferencia, descricao: descricao!, vencimento: vencimento!, valor: valor! });
     const existente = ctx.existentes.get(chave);
     if (existente)
-      return { ok: false, rotulo, fora: `Já lançada: ${ctx.mapas?.numerosCP?.get(existente) ?? "uma conta a pagar"} (mesmo ${tipoChave(chave)}). A planilha só lança despesas novas: para mudar essa, use Editar na lista.` };
+      return { ok: false, rotulo, erros: [`Já lançada: ${ctx.mapas?.numerosCP?.get(existente) ?? "uma conta a pagar"} (mesmo ${tipoChave(chave)}). A planilha só lança despesas novas: para mudar essa, use Editar na lista.`], fora: true };
     return {
       ok: true, rotulo, chaves: [chave],
       dados: {
@@ -1493,7 +1493,7 @@ const categoriasFinanceiras: DefImportacao = {
     const tipoTxt = texto(v.tipo);
     const rotulo = nome ?? "";
     if (tipoTxt && /^transfer/.test(chaveNome(tipoTxt)))
-      return { ok: false, rotulo: rotulo || tipoTxt, fora: "Transferência entre contas não é categoria no Frivo: use Transferir entre contas, no extrato." };
+      return { ok: false, rotulo: rotulo || tipoTxt, erros: ["Transferência entre contas não é categoria no Frivo: use Transferir entre contas, no extrato."], fora: true };
     if (!nome) erros.push("nome: obrigatório.");
     else if (nome.length > MAX_NOME_CATEGORIA) erros.push(`nome: no máximo ${MAX_NOME_CATEGORIA} caracteres.`);
     if (!tipoTxt) erros.push("tipo: obrigatório (Receita ou Despesa).");
@@ -1532,7 +1532,7 @@ const centrosCusto: DefImportacao = {
     const nome = texto(v.nome);
     const rotulo = nome ?? "";
     const ativo = opcao(v.ativo, [...SIM_NAO, { valor: "sim", rotulo: "Ativo", aceitos: ["ativa"] }, { valor: "nao", rotulo: "Inativo", aceitos: ["inativa"] }], "ativo");
-    if (ativo.valor === "nao") return { ok: false, rotulo, fora: "Inativo no sistema anterior: não entra. Se há lançamentos antigos com ele, mude para Sim e importe de novo." };
+    if (ativo.valor === "nao") return { ok: false, rotulo, erros: ["Inativo no sistema anterior: não entra. Se há lançamentos antigos com ele, mude para Sim e importe de novo."], fora: true };
     if (ativo.erro) erros.push(ativo.erro);
     if (!nome) erros.push("nome: obrigatório.");
     else if (nome.length > 120) erros.push("nome: no máximo 120 caracteres.");

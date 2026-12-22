@@ -105,12 +105,12 @@ export interface ContextoImportacao {
 export type ResultadoLinha =
   /** avisos: a linha ENTRA, mas a pessoa precisa saber (ex.: sem chave, possível duplicado) */
   | { ok: true; dados: Record<string, unknown>; chaves: string[]; rotulo: string; avisos?: string[] }
-  | { ok: false; erros: string[]; rotulo: string }
   /**
-   * A linha FICA DE FORA de propósito, com o motivo (ex.: na planilha de pessoas do sistema anterior, quem é só
-   * fornecedor não entra como cliente): não é erro para corrigir, não vai para a planilha de erros.
+   * fora: a linha FICA DE FORA de propósito, com o motivo em `erros` (ex.: na planilha de pessoas do sistema anterior,
+   * quem é só fornecedor não entra como cliente; a conta já lançada): não é erro para corrigir, não é gravada e não vai
+   * para a planilha de erros.
    */
-  | { ok: false; fora: string; rotulo: string };
+  | { ok: false; erros: string[]; rotulo: string; fora?: true };
 
 export interface DefImportacao {
   entidade: string;
@@ -308,7 +308,7 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
     }
     let r: ResultadoLinha;
     try { r = def.validar(v, ctx); } catch { r = { ok: false, erros: ["Não foi possível ler esta linha."], rotulo: "" }; }
-    if (!r.ok && "fora" in r) return { linha, status: "fora", rotulo: r.rotulo, erros: [r.fora], valores };
+    if (!r.ok && r.fora) return { linha, status: "fora", rotulo: r.rotulo, erros: r.erros, valores };
     if (!r.ok) return { linha, status: "erro", rotulo: r.rotulo, erros: r.erros, valores };
 
     // Repetida na própria planilha (a 1ª ocorrência vale)

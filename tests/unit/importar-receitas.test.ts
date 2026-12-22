@@ -41,8 +41,8 @@ const ctx = (o: Partial<ContextoImportacao> = {}, mapas: Record<string, Map<stri
 const COLS = R.colunas.map((c) => c.chave);
 const BASE = { cnpj_cpf: "11.222.333/0001-81", descricao: "Manutenção preventiva de janeiro", valor: "1.250,00", vencimento: "10/01/2027", categoria: "Receitas de Serviços" };
 const linha = (o: Record<string, string | number | null> = {}, c = ctx()) => R.validar(Object.fromEntries(COLS.map((k) => [k, ({ ...BASE, ...o } as any)[k] ?? null])), c);
-const erros = (r: ReturnType<typeof linha>) => (r.ok || "fora" in r ? [] : r.erros);
-const fora = (r: ReturnType<typeof linha>) => (!r.ok && "fora" in r ? [r.fora] : []);
+const erros = (r: ReturnType<typeof linha>) => (r.ok || r.fora ? [] : r.erros);
+const fora = (r: ReturnType<typeof linha>) => (!r.ok && r.fora ? r.erros : []);
 
 describe("receitas: a entidade no motor", () => {
   it("entra na importação (módulo Financeiro, permissão de criar conta a receber), mas não na implantação", () => {
