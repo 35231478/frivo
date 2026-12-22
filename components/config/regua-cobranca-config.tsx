@@ -272,7 +272,7 @@ export function ReguaCobrancaConfig() {
                     <td className="py-2 pr-3 font-medium tabular-nums">{rotuloEtapa(i.etapa)}</td>
                     <td className="py-2 pr-3">{rotuloCanal(i.canal)}</td>
                     <td className="py-2 pr-3 text-right tabular-nums">{formatarMoeda(i.saldo)}</td>
-                    <td className="py-2 break-all">{i.motivo ? <span className="text-atencao-texto" data-previa-motivo>{i.motivo}</span> : i.para.join(", ")}</td>
+                    <td className="py-2">{i.motivo ? <span className="text-atencao-texto" data-previa-motivo>{i.motivo}</span> : <span className="break-all">{i.para.join(", ")}</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -282,7 +282,7 @@ export function ReguaCobrancaConfig() {
                 <li key={`${i.contaId}-${i.canal ?? "EMAIL"}`} className="rounded-lg border border-surface-border p-3 space-y-1 text-sm" data-previa-cartao={i.contaId} data-previa-canal={i.canal ?? "EMAIL"}>
                   <div className="flex items-baseline justify-between gap-2"><b className="min-w-0 truncate">{i.cliente}</b><span className="shrink-0 font-medium tabular-nums">{rotuloEtapa(i.etapa)} · {rotuloCanal(i.canal)}</span></div>
                   <p className="text-ink-muted"><Link href={`/financeiro/contas-receber?conta=${i.contaId}`} className="text-primary-600">{i.numero}</Link> · vence {br(i.vencimento)} · {formatarMoeda(i.saldo)}</p>
-                  <p className="break-all">{i.motivo ? <span className="text-atencao-texto">{i.motivo}</span> : i.para.join(", ")}</p>
+                  <p>{i.motivo ? <span className="text-atencao-texto">{i.motivo}</span> : <span className="break-all">{i.para.join(", ")}</span>}</p>
                 </li>
               ))}
             </ul>
