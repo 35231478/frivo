@@ -1,3 +1,4 @@
+import { noEscopo } from "@/lib/escopo/proprios-server";
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { redirect } from "next/navigation";
@@ -38,9 +39,12 @@ export default async function NovoOrcamentoPage({
   const ids = [...new Set((idsOcorrencias ?? "").split(",").map((s) => s.trim()).filter(Boolean))].slice(0, MAX_OCORRENCIAS_ORCAMENTO);
   const ocorrencias = ids.length ? { ids, tipos: tiposQuePodeTratar(session.user.permissoes as Permissoes, session.user.role) } : null;
 
+  // COM-1: a OS de fora do "Ver só os próprios" não preenche o orçamento (abre como um novo qualquer)
+  const osVisivel = osId && (await noEscopo(session.user, "ordem", osId)) ? osId : undefined;
+
   let dados: Awaited<ReturnType<typeof dadosNovoOrcamento>>;
   try {
-    dados = await dadosNovoOrcamento(empresaId, { clienteId, osId, ocorrencias });
+    dados = await dadosNovoOrcamento(empresaId, { clienteId, osId: osVisivel, ocorrencias });
   } catch (e) {
     if (e instanceof ErroOcorrencias) redirect(`/ocorrencias?aviso=${encodeURIComponent(e.message)}`);
     throw e;

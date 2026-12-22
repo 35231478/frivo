@@ -22,7 +22,7 @@ import { pode } from "@/lib/permissoes";
 import { cancelarPrevistasDoOrcamento, impactoOrcamento } from "@/lib/inativacao-server";
 import { cancelarOrcamento, reativarOrcamento, statusHttp } from "@/lib/acoes-massa/regras";
 import { apagarItensOrcamento, gravarItensOrcamento, validarMateriaisDoOrcamento } from "@/lib/orcamentos/materiais-server";
-import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { idsNoEscopo, escopoBarra } from "@/lib/escopo/proprios-server";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await exigirPermissao("orcamentos", "visualizar");
@@ -148,6 +148,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         { servicoIds: servicosGravados.map((s) => s.servicoId), produtoIds: produtosGravados.map((p) => p.produtoId) }),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+
+  // COM-1: com "Ver só os próprios", só entra OS da pessoa; a que já estava ligada continua
+  const ligadas = new Set((await prisma.orcamentoOs.findMany({ where: { orcamentoId: id }, select: { ordemServicoId: true } })).map((o) => o.ordemServicoId));
+  const osNovas = [...new Set(data.ordensServicoIds)].filter((o) => !ligadas.has(o));
+  if ((await idsNoEscopo(session.user!, "ordens", osNovas)).length !== osNovas.length) {
+    return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  }
 
   // Valida que as OS vinculadas pertencem ao mesmo tenant e cliente (evita vínculo cross-tenant)
   if (data.ordensServicoIds.length) {

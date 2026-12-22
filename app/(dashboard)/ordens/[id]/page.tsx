@@ -31,6 +31,7 @@ import { inicioAoVivo } from "@/lib/os/andamento-ao-vivo";
 import { configConferencia, conferenciaDaOs, conferentesDaEmpresa } from "@/lib/materiais/conferencia-server";
 import { faturarEsperaConferencia, situacaoConferir } from "@/lib/os/conferencia";
 import { contarFormulariosDaOs } from "@/lib/os/formularios-server";
+import { faturaSemValor, orcamentosVisiveis, veCobrancaDaOs } from "@/lib/os/valores-visiveis";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
@@ -124,7 +125,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
           orcamento: {
             select: {
               id: true, codigo: true, nome: true, status: true, totalGeral: true,
-              criadoEm: true, validadeEm: true, tokenPublico: true,
+              criadoEm: true, validadeEm: true, tokenPublico: true, vendedorId: true,
             },
           },
         },
@@ -142,7 +143,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
 
   // A aba Financeiro recebe as medições OFICIAIS da OS (deduplicadas), não mais a OsMedicao interna
   const vistas = new Set<string>();
-  const medicoesDaOs = os.medicaoItens
+  const medicoesDaOs = (veCobrancaDaOs(session.user) ? os.medicaoItens : [])
     .map((mi) => mi.medicao)
     .filter((m) => (vistas.has(m.id) ? false : (vistas.add(m.id), true)));
 
@@ -158,7 +159,10 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const formulariosQtd = await contarFormulariosDaOs(empresaId, os.id, filtroEscopo(escopoDaSessao(session))).catch(() => 0);
 
   // Faturar: a OS já está numa fatura/medição viva (direto, relatório ou o orçamento de origem)? Nunca oferece de novo
-  const fatura = await osJaFaturada(os.id);
+  const faturaDaOs = await osJaFaturada(os.id);
+  // Os valores da cobrança (medições, contas, faturado e saldo) só saem do servidor para quem vê a cobrança
+  const veCobranca = veCobrancaDaOs(u);
+  const fatura = veCobranca ? faturaDaOs : faturaSemValor(faturaDaOs);
   // Trava das linhas (registro fechado): a tela também precisa saber se há nota emitida
   const notaEmitida = await osTemNotaEmitida(os.id, fatura?.id);
   // P5: OS avulsa pode ser faturada em partes — total, faturado, saldo e as faturas (uma medição de contrato cobre tudo)
@@ -221,7 +225,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const avisosChegada = await avisosChegadaDaOs(empresaId, os.id).catch(() => []);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento, nadaACobrar, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
+  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
     conversaOsAtiva: cfg?.conversaOsAtiva ?? true,
     aoVivoDesde,
