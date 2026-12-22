@@ -38,11 +38,11 @@ export const VARIAVEIS_DISPONIVEIS = [
 /** Cores dos modelos (os tokens do sistema; nada de hex solto no texto) */
 const APOIO = `color:${neutro.secundario};font-size:13px`;
 const SAUDACAO = (v: string) => `<p>Olá, <strong>{{${v}}}</strong>.</p>`;
-/** Os avisos de pedido de compra ao contato de compras são formais (decisão da leva I.2) */
-const FORMAL = (v: string) => `<p>Prezado(a) <strong>{{${v}}}</strong>,</p>`;
+/** Avisos de pedido de compra: a mesma saudação das mensagens ao cliente (decisão do Edione, 22/12/2026) */
+const FORMAL = SAUDACAO;
 
 /*
- * Os modelos de fábrica falam como documento: saudação "Olá, {nome}." (os de pedido de compra, "Prezado(a)"), frase declarativa, sem exclamação, sem pergunta
+ * Os modelos de fábrica falam como documento: saudação "Olá, {nome}." (todos, inclusive os de pedido de compra), frase declarativa, sem exclamação, sem pergunta
  * retórica, sem "(a)" ou "(s)" e sem artigo antes do nome da empresa ("de {{empresa_nome}}", nunca "da" ou "pela"):
  * o nome pode ser "Grupo X" ou "Clima Ltda". A empresa que editou o modelo continua com o texto dela.
  */
