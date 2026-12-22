@@ -459,6 +459,104 @@ const FLUXOS = {
     } finally { await ctx.close(); }
   },
 
+  async busca({ base, browsers, sessoes }) {
+    // a lupa do topo no celular: abre o campo por cima do topo, acha um cliente e leva à ficha dele
+    const { ctx, page } = await celular(browsers.iphone, base, sessoes.admin);
+    try {
+      await abrir(page, base, "/inicio");
+      await page.locator("[data-busca-global-lupa]").tap();
+      await page.waitForTimeout(600);
+      const campo = page.locator("input[type=search]:visible, input[placeholder*='esquisar']:visible").first();
+      if (!(await campo.count())) return { ok: false, detalhe: "a lupa não abriu o campo" };
+      await campo.fill("Clínica Vitta");
+      await page.waitForTimeout(2000);
+      const achados = (await page.evaluate(lerLayoutCelular, { ...AREA, fase: "busca" })).filter((a) => a.tipo !== "toque-pequeno");
+      const item = page.getByRole("option", { name: /clínica vitta/i }).or(page.locator("a:visible", { hasText: /clínica vitta/i })).first();
+      if (!(await item.count())) return { ok: false, detalhe: "nenhum resultado para Clínica Vitta", achados };
+      await item.tap();
+      await page.waitForTimeout(2500);
+      const rota = new URL(page.url()).pathname;
+      return { ok: rota !== "/inicio", detalhe: `resultado tocado → ${rota}`, achados };
+    } finally { await ctx.close(); }
+  },
+
+  async sino({ base, browsers, sessoes }) {
+    // o sino: abre a lista de alertas dentro da tela e o toque num alerta leva à tela dele
+    const { ctx, page } = await celular(browsers.android, base, sessoes.admin, "android");
+    try {
+      await abrir(page, base, "/inicio");
+      await page.locator("[data-botao-sino]").tap();
+      await page.waitForTimeout(800);
+      const menu = await page.evaluate(lerJanela, AREA).catch(() => []);
+      const caixa = await page.evaluate(() => {
+        const b = document.querySelector("[data-botao-sino]");
+        const lista = b?.parentElement?.querySelector("a[href]")?.closest("div[class*='absolute'], div[class*='fixed']") ?? null;
+        if (!lista) return null;
+        const r = lista.getBoundingClientRect();
+        return { esquerda: Math.round(r.left), direita: Math.round(r.right), base: Math.round(r.bottom), largura: innerWidth, altura: innerHeight };
+      });
+      const link = page.locator("[data-botao-sino]").locator("xpath=..").locator("a[href]:visible").first();
+      if (!(await link.count())) return { ok: false, detalhe: "o sino não mostrou alerta com link" };
+      const destino = await link.getAttribute("href");
+      await link.tap();
+      await page.waitForTimeout(2500);
+      const rota = new URL(page.url()).pathname + new URL(page.url()).search;
+      const dentro = !caixa || (caixa.esquerda >= 0 && caixa.direita <= caixa.largura);
+      return { ok: dentro && rota.startsWith(destino.split("?")[0]), detalhe: `lista ${caixa ? `${caixa.esquerda}-${caixa.direita} de ${caixa.largura} px` : "?"}; alerta → ${rota}`, achados: menu };
+    } finally { await ctx.close(); }
+  },
+
+  async chat({ base, browsers, sessoes }) {
+    // conversas pelo topo: abre a lista e a primeira conversa, com o campo de mensagem à vista
+    const { ctx, page } = await celular(browsers.iphone, base, sessoes.admin);
+    try {
+      await abrir(page, base, "/conversas");
+      const conversa = page.locator("main [data-pessoa-item]:visible").first();
+      if (await conversa.count()) { await conversa.tap(); await page.waitForTimeout(2000); }
+      const campo = page.locator("textarea:visible, [contenteditable]:visible").first();
+      const achados = (await page.evaluate(lerLayoutCelular, { ...AREA, fase: "chat" })).filter((a) => a.tipo !== "toque-pequeno");
+      if (!(await campo.count())) return { ok: false, detalhe: `${new URL(page.url()).pathname}: sem campo de mensagem à vista`, achados };
+      const r = await campo.boundingBox();
+      const visivel = r && r.y + r.height <= 844 - AREA.baixo;
+      return { ok: !!visivel, detalhe: `${new URL(page.url()).pathname}: campo de mensagem ${visivel ? "à vista" : "sob a barra de início"} (base ${Math.round((r?.y ?? 0) + (r?.height ?? 0))} px)`, achados };
+    } finally { await ctx.close(); }
+  },
+
+  async "orcamento-aprovar"({ base, browsers, sessoes }) {
+    // comercial: orçamento enviado › Mais ações › Cliente aprovou › confirmar; a situação vira Aprovado
+    const { ctx, page } = await celular(browsers.iphone, base, sessoes.admin);
+    try {
+      await abrir(page, base, "/orcamentos?status=ENVIADO");
+      const link = page.locator("main a[href^='/orcamentos/c']").first();
+      const href = await link.getAttribute("href").catch(() => null);
+      if (!href) return { ok: false, detalhe: "nenhum orçamento enviado na lista" };
+      await abrir(page, base, href);
+      const gatilhos = page.locator('[aria-label="Mais ações"]:visible');
+      let aberto = false;
+      for (let i = 0; i < (await gatilhos.count()) && !aberto; i++) {
+        await gatilhos.nth(i).tap().catch(() => {});
+        await page.waitForTimeout(500);
+        aberto = (await page.getByRole("menuitem", { name: /cliente aprovou/i }).locator("visible=true").count()) > 0;
+        if (!aberto) { await page.keyboard.press("Escape"); await page.waitForTimeout(300); }
+      }
+      if (!aberto) return { ok: false, detalhe: `${href}: "Cliente aprovou" não está no Mais ações` };
+      await page.getByRole("menuitem", { name: /cliente aprovou/i }).locator("visible=true").first().tap();
+      await page.waitForTimeout(1200);
+      const achados = await page.evaluate(lerJanela, AREA).catch(() => []);
+      // a janela "Registrar aprovação do cliente": quem aprovou e por onde (o robô diz "Telefone")
+      const jan = page.locator("[role=dialog]:visible").last();
+      await jan.locator("input:visible").first().fill("Robô gestor (aprovação por telefone)").catch(() => {});
+      await jan.getByRole("button", { name: /^telefone$/i }).or(jan.getByRole("radio", { name: /^telefone$/i })).first().tap().catch(() => {});
+      const confirmar = jan.getByRole("button", { name: /registrar aprovação|confirmar/i }).locator("visible=true").last();
+      if (!(await confirmar.count())) return { ok: false, detalhe: `${href}: a confirmação não mostrou o botão`, achados };
+      await confirmar.tap();
+      await page.waitForTimeout(3000);
+      await abrir(page, base, href);
+      const aprovado = /Situação\s*Aprovado/i.test((await page.locator("body").innerText()).replace(/\s+/g, " "));
+      return { ok: aprovado, detalhe: `${href}: ${aprovado ? "situação Aprovado" : "a situação não mudou para Aprovado"}`, achados };
+    } finally { await ctx.close(); }
+  },
+
   async anexo({ base, browsers, sessoes }) {
     // foto e anexo pelo celular: o seletor de arquivo aceita a foto e ela aparece
     const { ctx, page } = await celular(browsers.iphone, base, sessoes.admin);

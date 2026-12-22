@@ -22,3 +22,11 @@ describe("barra de ações fixa dos cadastros no celular", () => {
     }
   });
 });
+
+describe("ficha sobre a lista (OS, orçamento) no iPhone instalado", () => {
+  it("o painel soma a área segura no topo e embaixo; na impressão, sem espaço", () => {
+    const c = ler("components/listagem/painel-sobre-lista.tsx");
+    expect(c).toMatch(/data-painel-lista-conteudo/);
+    expect(c).toMatch(/className="[^"]*p-4 sm:p-6 pt-\[calc\(1rem\+var\(--area-segura-topo\)\)\] sm:pt-\[calc\(1\.5rem\+var\(--area-segura-topo\)\)\] pb-\[calc\(1rem\+var\(--area-segura-baixo\)\)\] sm:pb-\[calc\(1\.5rem\+var\(--area-segura-baixo\)\)\][^"]*print:!p-0/);
+  });
+});
