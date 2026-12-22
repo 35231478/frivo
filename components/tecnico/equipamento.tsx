@@ -75,6 +75,8 @@ export const srcAudioSituacao = (e: Pick<EquipamentoTela, "situacaoAudio" | "sit
   e.situacaoAudioLocal !== undefined ? e.situacaoAudioLocal : e.situacaoAudio && e.vinculoId ? `/api/atividade-equipamentos/${e.vinculoId}/audio-situacao` : null;
 
 /** O texto da faixa do "Desfazer" do "Tudo normal" (rótulo e número) */
+/** O nome do "Tudo normal" para o leitor de tela (varredura do app, 22/12: dizia "os 1 itens") */
+export const rotuloTudoNormal = (n: number) => `Tudo normal: marca OK ${n === 1 ? "o item" : `os ${n} itens`} ainda sem resposta`;
 export const textoTudoNormal = (n: number, normal: boolean) => `${n === 1 ? "1 item OK" : `${n} itens OK`}${normal ? ", situação Normal" : ""}`;
 
 /** Item 9 (A33): o lembrete da foto do problema é ÚNICO por equipamento (nesta sessão do app) */
@@ -350,7 +352,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     if (normal) await mudarSituacao({ situacao: normal });
     if (marcados.length) {
       mostrarDesfazer(textoTudoNormal(marcados.length, !!normal), async () => {
-        await registrar(marcados.map((itemId) => op({ tipo: "resposta", itemId, dados: { status: null } })));
+        await registrar(marcados.map((itemId) => op({ tipo: "resposta", itemId, dados: { status: null, de: "OK" } })));
         if (normal) await mudarSituacao({ situacao: null });
       });
     }
@@ -378,7 +380,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   function tocarStatus(item: ItemTela, s: StatusItem) {
     if (so) return;
     // Item 9 (A22): tocar de novo na escolhida desmarca (Atenção também: a foto e a observação ficam guardadas no item)
-    if (e.respostas[item.id]?.status === s) { void responder(item.id, { status: null }); return; }
+    // `de`: com outro técnico no mesmo equipamento, desmarcar o que a tela mostrava não apaga o que ele marcou depois
+    if (e.respostas[item.id]?.status === s) { void responder(item.id, { status: null, de: s }); return; }
     if (s === "ATENCAO") { setAtencao(item); return; }
     void responder(item.id, { status: s });
   }
@@ -616,7 +619,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
             do rodapé diz o que é) */}
         {ativos.length > 0 && !so && (semResposta > 0 || contagem.faltam === 0) && (
           <button type="button" onClick={tudoOk} disabled={!semResposta} data-tudo-ok
-            aria-label={semResposta ? `Tudo normal: marca OK os ${semResposta} itens ainda sem resposta` : undefined}
+            aria-label={semResposta ? rotuloTudoNormal(semResposta) : undefined}
             className="w-full rounded-card border border-surface-border bg-white text-ink min-h-[56px] py-3 text-base font-bold active:bg-surface-alt disabled:bg-surface-alt disabled:text-ink-muted inline-flex items-center justify-center gap-2 touch-target">
             <CheckCheck className="w-5 h-5" aria-hidden /> {semResposta ? "Tudo normal" : "Tudo respondido"}
           </button>
@@ -960,7 +963,7 @@ function ItemTextoLongo({ item, r, so, onResponder }: { item: ItemTela; r?: Resp
           <ObservacaoVoz rotulo="Resposta" linhas={4} valor={r?.observacao ?? ""} desabilitado={so}
             onSalvar={(t) => onResponder({ observacao: t, ...(r?.status && { status: null }) })} />
         )}
-        <button type="button" disabled={so} aria-pressed={na} data-chip="NAO_SE_APLICA" onClick={() => onResponder({ status: na ? null : "NAO_SE_APLICA" })}
+        <button type="button" disabled={so} aria-pressed={na} data-chip="NAO_SE_APLICA" onClick={() => onResponder(na ? { status: null, de: "NAO_SE_APLICA" } : { status: "NAO_SE_APLICA" })}
           className={cn("w-full min-h-[48px] rounded-card border border-surface-border text-sm inline-flex items-center justify-center gap-1 touch-target", na ? cn(CHIP_ATIVO, "font-bold") : "bg-white text-ink-muted font-semibold active:bg-surface-alt")}>
           {ROTULO_STATUS.NAO_SE_APLICA}
         </button>

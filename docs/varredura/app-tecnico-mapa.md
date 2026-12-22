@@ -52,6 +52,11 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Equipamento | fechar o app no meio da observação ou da medição | corrigido | o texto digitado se perdia |
 | Equipamento | voltar do Android com a câmera aberta | ok | fecha a câmera e fica no equipamento |
 | Equipamento | rodapé "Voltar para a atividade" (sem Concluir dentro) | ok | |
+| Dois técnicos no mesmo equipamento | Carla marca Atenção; Paulo, com a tela mostrando o OK antigo, toca no OK | corrigido | o toque desmarcava e apagava a Atenção da Carla (o item ficava sem resposta); agora o desmarcar só vale se a resposta ainda for a que a tela mostrava |
+| Dois técnicos no mesmo equipamento | aviso "Carla também mexeu neste equipamento" | ok | |
+| Equipamento | "Tudo normal: marca OK os 1 itens…" (nome para leitor de tela) | corrigido | "marca OK o item ainda sem resposta" |
+| Extras | Adicionar serviço extra (texto de 224 caracteres, equipamento, foto) | ok | servicos_adicionais com o texto inteiro e o equipamento |
+| Materiais | Adicionar material (busca no catálogo, 1,5 cil, equipamento) | ok | atividade_materiais 1,5 e SAIDA de -1,5 no veículo |
 | Concluir | materiais, acompanhante, Precisa de orçamento, resumo | ok | |
 | Concluir | resumo ao cliente com texto longo | corrigido | cortava no meio da palavra ("próxim…") |
 | Concluir | "Concluir com menos equipamentos? 44 sem registro" numa corretiva de 1 equipamento | decisão | ver abaixo |
@@ -123,6 +128,6 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 
 ## Ainda não testado
 
-QR e etiqueta (ler), extras, materiais e carregado, saiu do dia, primeiro
-acesso, dois técnicos gravando no mesmo equipamento, tela pequena (320×568), tema escuro, e a conferência de cada dado
+QR e etiqueta (ler), "O que levar" (o seed não tem material previsto), saiu do dia, primeiro
+acesso, tela pequena (320×568), tema escuro, e a conferência de cada dado
 na OS do escritório.
