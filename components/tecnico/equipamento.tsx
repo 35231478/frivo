@@ -55,6 +55,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { medicaoAnteriorDoItem, textoMedicaoAnterior } from "@/lib/tecnico/ficha-equipamento";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { naoAtendido as ehNaoAtendido, proximoEquipamento, tudoNormalNoEquipamento } from "@/lib/tecnico/offline/estado";
+import { MOTIVOS_NAO_ATENDIDO } from "@/lib/tecnico/motivos-nao-atendido";
 import { avisoColega } from "@/lib/tecnico/autoria";
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_LIMITE_FOTOS_EQUIPAMENTO, MSG_MEDICAO_GRANDE, UNIDADES_SUGERIDAS, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
@@ -878,6 +879,16 @@ export function ModalNaoAtendido({ motivoAtual, onFechar, onMarcar }: { motivoAt
         {/* A18 (varredura): a explicação vai para o (i); g3-21: ao lado do rótulo Motivo, não numa linha só para ele */}
         <ObservacaoVoz rotulo="Motivo" obrigatoria valor={motivo} onSalvar={setMotivo} aoDigitar={setMotivo}
           dica={<Dica rotulo="Não atendido" texto="O registrado fica guardado; o equipamento sai como “não atendido” no relatório." lado="esquerda" />} />
+        {/* Lote 6 (auditoria Field): os motivos comuns num toque, como na pausa; digitar continua valendo */}
+        <div className="grid gap-2" data-motivos-nao-atendido>
+          {MOTIVOS_NAO_ATENDIDO.map((m) => (
+            <button key={m} type="button" onClick={() => setMotivo(m)} aria-pressed={motivo.trim() === m} data-motivo-rapido={m}
+              className={cn("w-full text-left rounded-card border px-4 py-3 min-h-[48px] text-base font-medium touch-target",
+                motivo.trim() === m ? "border-primary-500 bg-primary-50 text-ink ring-2 ring-primary-500/30" : "border-surface-border bg-white text-ink")}>
+              {m}
+            </button>
+          ))}
+        </div>
         <button type="button" disabled={!pronto || gravando} data-confirmar-nao-atendido className="w-full rounded-card bg-ink text-white py-3 font-semibold disabled:opacity-40 touch-target"
           onClick={async () => { setGravando(true); try { await onMarcar(motivo.trim()); } finally { setGravando(false); } }}>Marcar como não atendido</button>
         {/* g3-20: sem "Informe o motivo para marcar." (o asterisco do Motivo já diz) */}
