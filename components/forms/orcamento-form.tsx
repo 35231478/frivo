@@ -306,6 +306,11 @@ export function OrcamentoForm({
   // venda recorrente (a proposta de contrato: aprovada, vira contrato e cobra todo mês). Só o rascunho é editável, então
   // dá para trocar enquanto não sai; dentro da OS (gaveta) é sempre avulsa.
   const [tipo, setTipo] = useState<TipoOrcamento>(embutido ? "COMUM" : inicial?.tipo ?? "COMUM");
+  // Tipo da venda (como no Conta Azul): Orçamento (aguarda o cliente), Venda avulsa (já aprovada ao salvar) ou Venda
+  // recorrente (vira contrato em Contratos ao salvar; ou, marcado, vai ao cliente como proposta antes). Abrir um
+  // orçamento que já existe nunca aprova nada sozinho: abre como Orçamento ou como proposta aguardando o cliente.
+  const [modoVenda, setModoVenda] = useState<ModoVenda>(tipo === "PROPOSTA_CONTRATO" ? "RECORRENTE" : "ORCAMENTO");
+  const [aguardarCliente, setAguardarCliente] = useState(mode !== "novo" && tipo === "PROPOSTA_CONTRATO");
   // Venda avulsa: à vista (1) ou em N parcelas mensais na aprovação
   const [parcelas, setParcelas] = useState<number>(inicial?.parcelas && inicial.parcelas > 1 ? inicial.parcelas : 1);
   // Enviar ao cliente por e-mail logo depois de salvar (pede Orçamentos › editar, como o Compartilhar)
@@ -462,6 +467,8 @@ export function OrcamentoForm({
   // Leva B: disponível em estoque (módulo Estoque ligado) e custo/margem (só com "Orçamentos › Ver custo e margem").
   // O servidor decide o que vem (lib/orcamentos/estoque-margem-server): sem a permissão, o custo nem chega aqui.
   const { pode } = usePermissoes();
+  const podeAprovarVenda = pode("orcamentos", "aprovar");
+  const podeCriarContrato = pode("contratos", "criar");
   // Enviar ao salvar: a API do envio pede "Orçamentos › editar" e o e-mail da empresa ligado (sem ele, o envio abriria o
   // e-mail do usuário, o que não combina com salvar e sair da tela: aí fica o Compartilhar). Dentro da OS não aparece
   const podeEnviarAoSalvar = !embutido && emailAtivo && pode("orcamentos", "editar");
@@ -729,6 +736,19 @@ export function OrcamentoForm({
         }
       }
       if (embutido) { embutido.onSalvo(saved); return; }
+      // Venda avulsa / venda recorrente direta: o salvar registra a aprovação (o mesmo "Cliente aprovou" da tela do
+      // orçamento, que gera a OS e a conta a receber) e, na recorrente, cria o contrato em Contratos. Falhar aqui não
+      // desfaz o salvar: o orçamento abre com o aviso do que faltou.
+      const direta = !embutido && saved?.id && (modoVenda === "AVULSA" ? podeAprovarVenda
+        : modoVenda === "RECORRENTE" && !aguardarCliente && podeAprovarVenda && podeCriarContrato);
+      if (direta) {
+        const destino = await registrarVendaDireta(saved.id, modoVenda, clienteSel ? (clienteSel.nomeFantasia || clienteSel.nome) : "Cliente");
+        if (destino.aviso) guardarAvisoDoEnvio(saved.id, { tipo: "erro", msg: destino.aviso });
+        const ir = destino.contratoId ? `/contratos/${destino.contratoId}` : `/orcamentos/${saved.id}`;
+        if (mode === "novo") abrirFichaCriada(ir, { substituir: true });
+        else { router.replace(ir); router.refresh(); }
+        return;
+      }
       // replace: o formulário sai do histórico, e o X/Esc do orçamento salvo não volta para ele (CO-01)
       if (mode === "novo") abrirFichaCriada(`/orcamentos/${saved.id}`, { substituir: true });
       else { router.replace(`/orcamentos/${saved.id}`); router.refresh(); }
@@ -752,8 +772,8 @@ export function OrcamentoForm({
             <Button type="button" variant="secondary" onClick={() => router.back()}>
               Cancelar
             </Button>
-            <Button type="submit" loading={salvando} variant="primary">
-              {mode === "novo" ? "Criar orçamento" : "Salvar alterações"}
+            <Button type="submit" loading={salvando} variant="primary" data-salvar-orcamento>
+              {rotuloSalvar(mode, modoVenda, aguardarCliente || !podeCriarContrato || !podeAprovarVenda)}
             </Button>
           </>
         }
@@ -798,7 +818,9 @@ export function OrcamentoForm({
 
       <div className="card-padded space-y-6">
         <FormSection title="Identificação">
-          {!embutido && <TipoDeVenda valor={tipo} onChange={setTipo} />}
+          {!embutido && <TipoDeVenda valor={modoVenda} onChange={(m) => { setModoVenda(m); setTipo(m === "RECORRENTE" ? "PROPOSTA_CONTRATO" : "COMUM"); }}
+            podeAprovar={podeAprovarVenda} podeContrato={podeCriarContrato}
+            aguardarCliente={aguardarCliente || !podeCriarContrato || !podeAprovarVenda} onAguardarCliente={setAguardarCliente} />}
           <FormGrid cols={2}>
             <FormField label="Nome do orçamento" dica="Gerado automaticamente a partir do tipo da OS, do equipamento, do cliente ou dos itens. Pode ser editado; apague o texto para voltar ao nome automático.">
               <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder={nomeAuto} data-nome-orcamento />
@@ -1102,32 +1124,79 @@ export function motivoSemEnviarAoSalvar(emailAtivo: boolean, podeEditar: boolean
   return "";
 }
 
+type ModoVenda = "ORCAMENTO" | "AVULSA" | "RECORRENTE";
+
+/** O botão diz o que o salvar vai fazer */
+export function rotuloSalvar(mode: "novo" | "editar", modo: ModoVenda, aguardarCliente: boolean): string {
+  if (modo === "AVULSA") return "Salvar venda";
+  if (modo === "RECORRENTE" && !aguardarCliente) return "Salvar e criar contrato";
+  return mode === "novo" ? "Criar orçamento" : "Salvar alterações";
+}
+
 /**
- * Tipo de venda (22/12, como no Conta Azul): o mesmo formulário faz a venda avulsa (cobra uma vez, à vista ou parcelada)
- * e a venda recorrente (aprovada, vira contrato e cobra todo mês pelo Faturar o mês ou pelo dia de geração do contrato).
+ * Depois de salvar: "Cliente aprovou" (canal Outro, registrado pela equipe) e, na recorrente, o contrato a partir da
+ * proposta (o mesmo Gerar contrato da tela do orçamento; nunca cria um segundo). Devolve para onde ir e o aviso.
  */
-function TipoDeVenda({ valor, onChange }: { valor: TipoOrcamento; onChange: (t: TipoOrcamento) => void }) {
-  const opcoes: { tipo: TipoOrcamento; titulo: string; texto: string }[] = [
-    { tipo: "COMUM", titulo: "Venda avulsa", texto: "Cobra uma vez: à vista ou parcelada." },
-    { tipo: "PROPOSTA_CONTRATO", titulo: "Venda recorrente", texto: "Aprovada, vira contrato e cobra todo mês." },
+async function registrarVendaDireta(id: string, modo: ModoVenda, cliente: string): Promise<{ contratoId?: string; aviso?: string }> {
+  const ler = async (r: Response) => (await r.json().catch(() => ({}))) as { erro?: string; contratoId?: string };
+  try {
+    const a = await fetch(`/api/orcamentos/${id}/aprovacao-equipe`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nome: cliente.slice(0, 120).padEnd(2, "."), canal: "OUTRO", observacao: modo === "AVULSA" ? "Venda avulsa registrada no formulário" : "Venda recorrente registrada no formulário" }),
+    });
+    if (!a.ok) return { aviso: `Orçamento salvo, mas a venda não foi registrada: ${(await ler(a)).erro ?? "tente Cliente aprovou."}` };
+    if (modo !== "RECORRENTE") return {};
+    const c = await fetch(`/api/orcamentos/${id}/gerar-contrato`, { method: "POST" });
+    const d = await ler(c);
+    if (!c.ok || !d.contratoId) return { aviso: `Venda aprovada, mas o contrato não foi criado: ${d.erro ?? "use Gerar contrato."}` };
+    return { contratoId: d.contratoId };
+  } catch {
+    return { aviso: "Orçamento salvo, mas a venda não foi registrada: erro de conexão." };
+  }
+}
+
+/**
+ * Tipo da venda (22/12, como no Conta Azul): Orçamento, Venda avulsa ou Venda recorrente (contrato), no mesmo formulário.
+ * A recorrente usa o contrato que já existe em Contratos (a proposta vira contrato; não há um segundo cadastro).
+ */
+function TipoDeVenda({ valor, onChange, podeAprovar, podeContrato, aguardarCliente, onAguardarCliente }: {
+  valor: ModoVenda; onChange: (m: ModoVenda) => void; podeAprovar: boolean; podeContrato: boolean;
+  aguardarCliente: boolean; onAguardarCliente: (v: boolean) => void;
+}) {
+  const opcoes: { modo: ModoVenda; titulo: string; texto: string; bloqueio?: string }[] = [
+    { modo: "ORCAMENTO", titulo: "Orçamento", texto: "Vai ao cliente e aguarda a aprovação." },
+    { modo: "AVULSA", titulo: "Venda avulsa", texto: "Já aprovada: cobra uma vez, à vista ou parcelada.", bloqueio: podeAprovar ? undefined : "Registrar a venda pede a permissão Orçamentos › Aprovar." },
+    { modo: "RECORRENTE", titulo: "Venda recorrente (contrato)", texto: "Vira contrato em Contratos e cobra a cada período." },
   ];
+  const travaAguardar = !podeAprovar || !podeContrato;
   return (
-    <div role="radiogroup" aria-label="Tipo de venda" className="grid gap-2 sm:grid-cols-2" data-tipo-venda={valor}>
-      {opcoes.map((o) => {
-        const ativo = valor === o.tipo;
-        return (
-          <label key={o.tipo}
-            className={cn("flex items-start gap-3 rounded-lg border px-3 py-2.5 cursor-pointer transition-colors",
-              ativo ? "border-primary-300 bg-primary-50/60" : "border-surface-border bg-white hover:bg-surface-alt")}>
-            <input type="radio" name="tipo-venda" className="mt-0.5 h-4 w-4 accent-primary-600" checked={ativo}
-              onChange={() => onChange(o.tipo)} data-tipo-venda-opcao={o.tipo} />
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold text-ink">{o.titulo}</span>
-              <span className="block text-xs text-ink-muted">{o.texto}</span>
-            </span>
-          </label>
-        );
-      })}
+    <div className="space-y-2">
+      <div role="radiogroup" aria-label="Tipo da venda" className="grid gap-2 sm:grid-cols-3" data-tipo-venda={valor}>
+        {opcoes.map((o) => {
+          const ativo = valor === o.modo;
+          return (
+            <label key={o.modo} title={o.bloqueio}
+              className={cn("flex items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors",
+                o.bloqueio ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+                ativo ? "border-primary-300 bg-primary-50/60" : "border-surface-border bg-white hover:bg-surface-alt")}>
+              <input type="radio" name="tipo-venda" className="mt-0.5 h-4 w-4 accent-primary-600" checked={ativo} disabled={!!o.bloqueio}
+                onChange={() => onChange(o.modo)} data-tipo-venda-opcao={o.modo} />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-ink">{o.titulo}</span>
+                <span className="block text-xs text-ink-muted">{o.texto}</span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {valor === "RECORRENTE" && (
+        <label className={cn("flex items-center gap-2 text-sm text-ink", travaAguardar ? "cursor-not-allowed" : "cursor-pointer")}
+          title={travaAguardar ? "Criar o contrato direto pede Orçamentos › Aprovar e Contratos › Criar." : undefined}>
+          <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={aguardarCliente} disabled={travaAguardar}
+            onChange={(e) => onAguardarCliente(e.target.checked)} data-aguardar-cliente />
+          Enviar ao cliente como proposta antes de criar o contrato
+        </label>
+      )}
     </div>
   );
 }

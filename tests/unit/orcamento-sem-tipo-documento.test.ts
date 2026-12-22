@@ -113,7 +113,7 @@ describe("a tela não escolhe tipo de documento (o Tipo de venda é outra coisa:
     // 22/12 (pedido do dono): venda avulsa e venda recorrente no MESMO formulário; o tipo nasce do registro
     // (novo = COMUM, proposta gravada continua proposta) e dentro da OS é sempre COMUM
     expect(src).toMatch(/useState<TipoOrcamento>\(embutido \? "COMUM" : inicial\?\.tipo \?\? "COMUM"\)/);
-    expect(src).toContain('aria-label="Tipo de venda"');
+    expect(src).toContain('aria-label="Tipo da venda"');
   });
 
   it("no Comercial: nenhum cartão de escolha na tela", async () => {
