@@ -74,7 +74,7 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
       )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" data-resumo>
-        <Numero rotulo="Contados" valor={`${r.contados}`} detalhe={r.naoContados ? `${r.naoContados} não contados` : undefined} />
+        <Numero rotulo="Contados" valor={`${r.contados}`} detalhe={r.naoContados ? `${r.naoContados} ${r.naoContados === 1 ? "não contado" : "não contados"}` : undefined} />
         <Numero rotulo="Sem diferença" valor={`${r.iguais}`} />
         <Numero rotulo="Sobras" valor={`${r.sobras}`} detalhe={formatarMoeda(r.valorSobra)} tom="ok" />
         <Numero rotulo="Faltas" valor={`${r.faltas}`} detalhe={formatarMoeda(r.valorFalta)} tom="atrasado" />
