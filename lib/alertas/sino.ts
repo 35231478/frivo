@@ -78,6 +78,8 @@ export interface EscopoDoSino {
   medicoesObra: boolean;
   /** Projetos (O-3, PR C): os avisos de custo da obra — quem vê o custo da obra (Projetos › Ver custo e margem; o técnico nunca); só no painel */
   custoObra: boolean;
+  /** A nota de compra sem obra abre em Estoque › Notas: pede também quem entra lá */
+  notasSemObra: boolean;
   /** Anotações 01/12 (D): ART (individual, ou item da múltipla) vencendo e vencida — quem vê Clientes; só no painel */
   arts: boolean;
   /** Licitações, fase 1: documento da empresa (certidão, alvará…) vencendo e vencido — quem vê Documentos da empresa;
@@ -149,10 +151,11 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     osAFaturar: daEmpresa && p("financeiro", "medicoes"),
     ocorrencias: daEmpresa && (["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"] as const).some((a) => p("ocorrencias", a)),
     nfDosMeusPedidos: true,
-    semNotificacoes: daEmpresa && p("equipes", "visualizar"),
+    semNotificacoes: daEmpresa && p("equipes", "gerenciar"),
     projetos: daEmpresa && p("projetos", "visualizar"),
     medicoesObra: daEmpresa && p("projetos", "medicoes"),
     custoObra: daEmpresa && role !== "TECNICO" && p("projetos", "verCusto"),
+    notasSemObra: daEmpresa && role !== "TECNICO" && p("projetos", "verCusto") && (p("estoque", "visualizar") || p("financeiro", "fiscal")),
     arts: daEmpresa && p("clientes", "visualizar"),
     documentosEmpresa: daEmpresa && p("documentosEmpresa", "visualizar"),
     licitacoes: daEmpresa && p("licitacao", "visualizar"),
@@ -161,7 +164,7 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     orcamentosAFazer: daEmpresa && p("orcamentos", "criar"),
     relatorioSemContato: daEmpresa && p("ordens", "enviarRelatorio"),
     avisosChegada: daEmpresa && verOrdens,
-    certificadoBanco: daEmpresa && (p("configuracoes", "gerenciar") || p("financeiro", "contasReceber")),
+    certificadoBanco: daEmpresa && (p("configuracoes", "gerenciar") || (p("financeiro", "contasReceber") && p("configuracoes", "visualizar"))),
     cadastrosAConferir: daEmpresa && role !== "TECNICO" && p("equipamentos", "editar"),
     retornos: daEmpresa && role !== "TECNICO" && p("retornos", "gerenciar"),
     despesasDuplicadas: daEmpresa && p("financeiro", "visualizar"),

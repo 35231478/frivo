@@ -5,6 +5,8 @@
  *  - os pedidos em conferência (o sino e a etiqueta do escritório).
  * Isolamento: tudo filtra pela empresa E pelo cliente da sessão do portal; um id de outro cliente é recusado.
  */
+import type { QuemVe } from "@/lib/escopo/proprios";
+import { pedidoVisivel } from "@/lib/escopo/proprios-server";
 import { prisma } from "@/lib/prisma";
 import { agendarPush, notificarPedidoRecebido } from "@/lib/push/eventos";
 import { whereOrcamentoAguardando, whereOsAguardando } from "@/lib/pedido-cliente/where";
@@ -254,8 +256,11 @@ export async function enviarPedidoPeloPortal(
  * O sino: quantos pedidos do portal esperam a conferência (com algum item ainda esperando) e o mais recente. Um só:
  * o link vai direto à OS dele — ou ao orçamento, quando o pedido cobre só orçamentos (a lista de OS não o mostraria).
  */
-export async function contarPedidosConferir(empresaId: string) {
-  const { pedidos } = await emConferencia(empresaId);
+export async function contarPedidosConferir(empresaId: string, quem?: QuemVe) {
+  const { pedidos: todos } = await emConferencia(empresaId);
+  // COM-1: com "Ver só os próprios", só os pedidos que cobrem ao menos uma OS/orçamento da pessoa
+  const visiveis = quem ? await Promise.all(todos.map((p) => pedidoVisivel({ ...quem, empresaId }, p.id))) : [];
+  const pedidos = quem ? todos.filter((_, i) => visiveis[i]) : todos;
   const ultimo = pedidos[0];
   const um = pedidos.length === 1 ? ultimo : null;
   return {

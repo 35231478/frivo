@@ -16,6 +16,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { permissoesDoUsuario } from "@/lib/permissoes";
 import { emModoTecnico } from "@/lib/tecnico/modo";
+import { noEscopo, pedidoVisivel } from "@/lib/escopo/proprios-server";
 import { chavesVapid } from "@/lib/push/config";
 import { apagarInscricao, motivoDaResposta, servicoDoEndpoint, situacaoDaResposta, trechoDoCorpo, type ResultadoAparelho } from "@/lib/push/diagnostico";
 import { CHAVE_PREFERENCIA_PUSH, deveReceber, lerPreferenciaPush, type MensagemPush, type QuemRecebe, type TipoPush } from "@/lib/push/tipos";
@@ -34,6 +35,23 @@ export interface PedidoPush {
   chave: string;
   /** A mensagem; pode depender de quem recebe (o técnico abre o app, o escritório abre a OS) */
   mensagem: MensagemPush | ((q: QuemRecebe) => MensagemPush);
+  /**
+   * Do que o aviso fala: no alcance "escritorio", quem tem "Ver só os próprios" só recebe o do próprio escopo (a mesma
+   * regra da lista, da busca e do sino: o aviso leva o nome do cliente e abriria um "Não encontrado").
+   */
+  registro?: { tipo: "ordem" | "orcamento" | "pedido"; id: string };
+}
+
+/** O módulo da empresa de cada aviso do escritório: desligado, o aviso não sai (o toque abriria uma tela desligada) */
+const MODULO_DO_TIPO: Partial<Record<TipoPush, string>> = {
+  DESPESA: "financeiro", ORCAMENTO_RESPOSTA: "orcamentos", ESTOQUE_NEGATIVO: "estoque", WHATSAPP_ALARME: "whatsapp",
+};
+
+async function registroNoEscopo(usuarioId: string, q: QuemRecebe, pedido: PedidoPush): Promise<boolean> {
+  if (!pedido.registro) return true;
+  const u = { id: usuarioId, role: q.role, permissoes: q.permissoes, empresaId: pedido.empresaId };
+  const { tipo, id } = pedido.registro;
+  return tipo === "pedido" ? !!(await pedidoVisivel(u, id)) : noEscopo(u, tipo, id);
 }
 
 export interface ResultadoPush {
@@ -149,12 +167,15 @@ export async function enviarPush(pedido: PedidoPush): Promise<ResultadoPush> {
     // Loja de Módulos: com o App do colaborador desligado, quem está no modo técnico não recebe (o aviso abriria o app,
     // que mostra só "desligado"). Não fica registrado: religando, não chega nada atrasado. O escritório recebe igual.
     const semApp = [...quem.values()].some((q) => q.restrito) && !(await temModulo(pedido.empresaId, "app-tecnico"));
+    const modulo = pedido.alcance === "escritorio" ? MODULO_DO_TIPO[pedido.tipo] : undefined;
+    if (modulo && !(await temModulo(pedido.empresaId, modulo))) return VAZIO;
     const prefDe = new Map(prefs.map((p) => [p.usuarioId, lerPreferenciaPush(p.valor)]));
     const r: ResultadoPush = { enviados: [], pulados: 0 };
     for (const [usuarioId, q] of quem) {
       if (pedido.alcance === "escritorio" && q.restrito) { r.pulados++; continue; }
       if (semApp && q.restrito) { r.pulados++; continue; }
       if (!deveReceber(q, prefDe.get(usuarioId) ?? {}, pedido.tipo, regras)) { r.pulados++; continue; }
+      if (pedido.alcance === "escritorio" && !(await registroNoEscopo(usuarioId, q, pedido))) { r.pulados++; continue; }
       const msg = typeof pedido.mensagem === "function" ? pedido.mensagem(q) : pedido.mensagem;
       // Registra antes de mandar: a chave única barra a repetição (P2002 = já foi)
       let envioId: string;
