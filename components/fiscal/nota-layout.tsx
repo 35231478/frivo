@@ -1,7 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { cn, formatarMoeda } from "@/lib/utils";
+import { Dica } from "@/components/ui/dica";
 import type { TotaisNota } from "@/lib/nfse/totais-nota";
+import { percentualIbsCbs } from "@/lib/nfse/ibscbs-valores";
+import { hrefIbsCbsPadrao } from "@/lib/navegacao/configuracoes";
+
+const rotuloIbs = (uf: number, mun: number) => `IBS destacado (estadual ${percentualIbsCbs(uf)} + municipal ${percentualIbsCbs(mun)})`;
 
 /**
  * Peças da NFS-e no layout do Conta Azul (emissão e visualização): blocos "Informações da Nota Fiscal", "Informações
@@ -57,6 +63,30 @@ export const TEXTO_RETENCOES_NA_FATURA = "As retenções federais (IR, PIS, COFI
 export const OPCOES_PESSOA = [{ id: "FISICA", rotulo: "Física" }, { id: "JURIDICA", rotulo: "Jurídica" }];
 export const OPCOES_RECOLHIMENTO = [{ id: "EMPRESA", rotulo: "Minha empresa" }, { id: "CLIENTE", rotulo: "Meu cliente" }];
 
+/** A explicação do IBS e da CBS embaixo do painel (por fora do líquido; o valor oficial é o da Sefin Nacional) */
+function TextoIbsCbs({ t }: { t: TotaisNota }) {
+  const v = t.ibscbs!;
+  if (v.tipo === "sem-aliquotas") {
+    return (
+      <p className="text-xs text-ink-muted mt-2" data-totais-ibscbs-texto="sem-aliquotas">
+        A nota tem IBS e CBS (regime regular), mas faltam as alíquotas nos Dados fiscais.{" "}
+        <Link href={hrefIbsCbsPadrao()} className="font-medium text-primary-700 hover:underline" data-totais-ibscbs-link>Informar alíquotas</Link>
+      </p>
+    );
+  }
+  if (v.tipo === "sefin") {
+    return <p className="text-xs text-ink-muted mt-2" data-totais-ibscbs-texto="sefin">O CST {v.cst} tem regra própria de cálculo: o IBS e a CBS são os que a Sefin Nacional calcular na autorização.</p>;
+  }
+  const reducao = v.reducaoIbs || v.reducaoCbs
+    ? ` Alíquotas com a redução da classificação (IBS ${v.reducaoIbs}%, CBS ${v.reducaoCbs}%).` : "";
+  return (
+    <p className="text-xs text-ink-muted mt-2" data-totais-ibscbs-texto="valores">
+      Só destaque: o IBS e a CBS não entram no valor líquido, na fatura nem no boleto.{" "}
+      <Dica rotulo="IBS e CBS destacados" texto={`Base: ${formatarMoeda(v.base)} (serviço − desconto − ISS).${reducao} O valor oficial é o que a Sefin Nacional calcular na autorização. Cobrar o IBS e a CBS do cliente depende da confirmação do contador.`} />
+    </p>
+  );
+}
+
 /** O painel "Totais da nota fiscal" (à direita no desktop; embaixo no celular) */
 export function TotaisDaNota({ t, titulo = "Totais da nota fiscal", semRetencoes }: {
   t: TotaisNota; titulo?: string;
@@ -79,8 +109,14 @@ export function TotaisDaNota({ t, titulo = "Totais da nota fiscal", semRetencoes
         {!semRetencoes && linha("INSS", formatarMoeda(t.inss), { dado: "inss" })}
         {(!semRetencoes || t.subtraem > 0) && linha(semRetencoes ? "ISS retido pelo cliente" : "Impostos que subtraem na nota", `−${formatarMoeda(t.subtraem)}`, { negativo: true, dado: "subtraem" })}
         {linha("Valor líquido da nota", formatarMoeda(t.liquido), { forte: true, dado: "liquido" })}
+        {t.ibscbs?.tipo === "valores" && <>
+          {linha(rotuloIbs(t.ibscbs.aliquotaIbsUf, t.ibscbs.aliquotaIbsMun), formatarMoeda(t.ibscbs.ibs), { dado: "ibs" })}
+          {linha(`CBS destacada (${percentualIbsCbs(t.ibscbs.aliquotaCbs)})`, formatarMoeda(t.ibscbs.cbs), { dado: "cbs" })}
+        </>}
+        {t.ibscbs?.tipo === "sefin" && linha("IBS e CBS", "Calculados pela Sefin", { dado: "ibscbs-sefin" })}
       </div>
       {semRetencoes && <p className="text-xs text-ink-muted mt-2" data-totais-sem-retencoes>{TEXTO_RETENCOES_NA_FATURA}</p>}
+      {t.ibscbs && <TextoIbsCbs t={t} />}
     </section>
   );
 }

@@ -68,18 +68,21 @@ describe.skipIf(!URL_PG)("Classificação do IBS/CBS: padrão da empresa e servi
   });
 
   it("quem já usa: sem padrão, nenhum serviço com classificação própria; o apoio do serviço devolve vazio", async () => {
-    expect((await padrao()).json).toEqual({ classTrib: null, indOp: null, servicosComClassificacaoPropria: 0 });
+    expect((await padrao()).json).toEqual({
+      classTrib: null, indOp: null, servicosComClassificacaoPropria: 0,
+      regime: null, destaca: false, aliquotas: { ibsUf: null, ibsMun: null, cbs: null },
+    });
     expect((await chamar("fiscal/apoio-servico", "GET")).json.ibscbsPadrao).toEqual({ classTrib: null, indOp: null });
     expect(await fiscal("e1")).toBeNull();
   });
 
   it("grava o padrão (cria os dados fiscais se não houver) e o serviço passa a herdá-lo", async () => {
     const r = await padrao({ classTrib: "000001", indOp: "050101" });
-    expect(r).toEqual({ status: 200, json: { classTrib: "000001", indOp: "050101" } });
+    expect(r).toMatchObject({ status: 200, json: { classTrib: "000001", indOp: "050101" } });
     expect(await fiscal("e1")).toEqual({ ibscbsClassTribPadrao: "000001", ibscbsIndOpPadrao: "050101" });
     expect((await chamar("fiscal/apoio-servico", "GET")).json.ibscbsPadrao).toEqual({ classTrib: "000001", indOp: "050101" });
     // vazio = sem padrão
-    expect((await padrao({ classTrib: "000001", indOp: "" })).json).toEqual({ classTrib: "000001", indOp: null });
+    expect((await padrao({ classTrib: "000001", indOp: "" })).json).toMatchObject({ classTrib: "000001", indOp: null });
     expect((await padrao({ classTrib: "000001", indOp: "050101" })).status).toBe(200);
   });
 
@@ -128,12 +131,53 @@ describe.skipIf(!URL_PG)("Classificação do IBS/CBS: padrão da empresa e servi
 
   it("multiempresa: cada empresa vê e grava só o seu padrão; a contagem é da empresa da sessão", async () => {
     logar("e2");
-    expect((await padrao()).json).toEqual({ classTrib: null, indOp: null, servicosComClassificacaoPropria: 1 });
+    expect((await padrao()).json).toMatchObject({ classTrib: null, indOp: null, servicosComClassificacaoPropria: 1, destaca: false });
     expect((await padrao({ classTrib: "000001", indOp: null })).status).toBe(200);
     expect(await fiscal("e2")).toEqual({ ibscbsClassTribPadrao: "000001", ibscbsIndOpPadrao: null });
     expect((await editarServico("s1", { ibscbsClassTrib: "000001" })).status).toBe(404);
     logar();
     expect(await fiscal("e1")).toEqual({ ibscbsClassTribPadrao: "000001", ibscbsIndOpPadrao: "050101" });
     expect(await servico("s1")).toEqual({ ibscbsClassTrib: null, ibscbsIndOp: null });
+  });
+
+  it("alíquotas do IBS e da CBS: gravam em %, com até 4 casas; ausentes não mexem; inválidas = 400", async () => {
+    logar();
+    await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { regimeTributario: "LUCRO_PRESUMIDO" } });
+    expect((await padrao()).json).toMatchObject({ regime: "LUCRO_PRESUMIDO", destaca: true, aliquotas: { ibsUf: null, ibsMun: null, cbs: null } });
+    const r = await padrao({ classTrib: "000001", indOp: "050101", aliquotas: { ibsUf: "0,05", ibsMun: 0.05, cbs: "0.9" } });
+    expect(r).toMatchObject({ status: 200, json: { destaca: true, aliquotas: { ibsUf: 0.05, ibsMun: 0.05, cbs: 0.9 } } });
+    // sem "aliquotas" no corpo: só a classificação muda
+    expect((await padrao({ classTrib: "000001", indOp: null })).json.aliquotas).toEqual({ ibsUf: 0.05, ibsMun: 0.05, cbs: 0.9 });
+    // vazio apaga
+    expect((await padrao({ classTrib: "000001", indOp: "050101", aliquotas: { ibsUf: "0,05", ibsMun: "0,05", cbs: "" } })).json.aliquotas).toEqual({ ibsUf: 0.05, ibsMun: 0.05, cbs: null });
+    for (const cbs of ["-1", "100", "0,00001", "abc"]) {
+      const e = await padrao({ classTrib: "000001", indOp: "050101", aliquotas: { ibsUf: "0,05", ibsMun: "0,05", cbs } });
+      expect(e.status).toBe(400);
+      expect(e.json.erro).toMatch(/Alíquota do IBS\/CBS inválida/);
+    }
+    expect((await padrao()).json.aliquotas).toEqual({ ibsUf: 0.05, ibsMun: 0.05, cbs: null });
+  });
+
+  it("Simples: destaca só com o regime regular; MEI nunca; sem a opção, o servidor não grava alíquota", async () => {
+    await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { regimeTributario: "SIMPLES_NACIONAL", ibscbsRegimeRegular: false } });
+    expect((await padrao()).json).toMatchObject({ regime: "SIMPLES_NACIONAL", destaca: false });
+    const r = await padrao({ classTrib: "000001", indOp: "050101", aliquotas: { ibsUf: "9", ibsMun: "9", cbs: "9" } });
+    expect(r.status).toBe(200);
+    expect(await prisma.empresaFiscal.findUnique({ where: { empresaId: "e1" }, select: { ibsAliquotaUf: true, ibsAliquotaMun: true, cbsAliquota: true } }))
+      .toEqual(expect.objectContaining({ cbsAliquota: null }));
+    expect(r.json.aliquotas).toEqual({ ibsUf: 0.05, ibsMun: 0.05, cbs: null });
+    await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { ibscbsRegimeRegular: true } });
+    expect((await padrao()).json).toMatchObject({ destaca: true });
+    await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { regimeTributario: "MEI" } });
+    expect((await padrao()).json).toMatchObject({ regime: "MEI", destaca: false });
+  });
+
+  it("alíquotas: multiempresa e só com Financeiro › Fiscal", async () => {
+    logar("e2");
+    expect((await padrao()).json.aliquotas).toEqual({ ibsUf: null, ibsMun: null, cbs: null });
+    logar("e1", montarPermissoes({ financeiro: ["visualizar"] }), "OPERADOR");
+    expect((await padrao({ classTrib: null, indOp: null, aliquotas: { ibsUf: "1", ibsMun: "1", cbs: "1" } })).status).toBe(403);
+    logar();
+    expect((await padrao()).json.aliquotas).toEqual({ ibsUf: 0.05, ibsMun: 0.05, cbs: null });
   });
 });

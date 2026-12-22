@@ -9,6 +9,7 @@
  * → autorizada: PDF/XML pelo nosso servidor, nº na medição, medição "NF emitida" e conta a receber
  * liberada. Rejeitada: o motivo fica na nota e os itens voltam a poder ser emitidos.
  */
+import { aliquotasCompletas, ibscbsDaEmpresa } from "@/lib/nfse/ibscbs-valores";
 import { rotuloNoConjunto } from "@/lib/financeiro/parcelas";
 import { serieDoContrato } from "@/lib/financeiro/serie";
 import { liberarCobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
@@ -200,6 +201,8 @@ const grupoParaTela = (g: GrupoNota) => ({
   incidencia: g.incidencia ? { tipo: g.incidencia.tipo, cidade: g.incidencia.cidade, uf: g.incidencia.uf, motivo: g.incidencia.motivo ?? null } : null, locais: locaisDoGrupo(g), codigoLc116: g.codigoLc116, codigoTributacao: g.codigoTributacao,
   aliquota: g.aliquota, retido: g.retido, valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, discriminacao: g.discriminacao,
   retencoes: g.retencoes, cnae: g.servico.cnae ?? null,
+  // a classificação do IBS/CBS da nota (o painel de totais mostra os valores quando a empresa destaca)
+  ibscbs: g.ibscbs ? { classTrib: g.ibscbs.classTrib } : null,
   itens: g.itens.map(({ item, desconto }) => ({ id: item.id, descricao: item.descricao, quantidade: item.quantidade, valorTotal: item.valorTotal, desconto })),
 });
 
@@ -218,6 +221,8 @@ export async function previaEmissao(empresaId: string, medicaoId: string) {
       cidade: p.tomador.cidade ?? null, estado: p.tomador.estado ?? null,
     },
     pendencias: p.pendencias,
+    // Reforma tributária: a empresa destaca o IBS e a CBS (regime regular)? Com que alíquotas (Dados fiscais)?
+    ibscbsEmpresa: ibscbsDaEmpresa(p.c.fiscal),
     grupos: p.grupos.map(grupoParaTela),
     itensSemServico: p.itens.filter((i) => i.tipo === "SERVICO" && !i.emNota && !i.servico && i.valorTotal > 0).map((i) => ({ id: i.id, descricao: i.descricao, valorTotal: i.valorTotal })),
     jaEmNota: p.itens.filter((i) => i.emNota).length,
@@ -282,6 +287,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
     const faltaIbsCbs = pendenciasIbsCbs(grupos);
     if (faltaIbsCbs.length) throw new ErroEmissao("Falta corrigir alguns dados antes de emitir.", 409, faltaIbsCbs);
   }
+  const empresaIbsCbs = ibscbsDaEmpresa(p.c.fiscal);
   // Trava a medição: duas emissões ao mesmo tempo (clique duplo, duas abas) não geram nota em dobro
   const notas = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM medicoes WHERE id = ${medicaoId} FOR UPDATE`;
@@ -298,7 +304,12 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
           origem: o.origem, ambiente: p.ambiente, status: "ENVIANDO", grupo: g.chave,
           codigoLc116: g.codigoLc116, codigoTributacao: g.codigoTributacao, aliquotaIss: g.aliquota, issRetido: g.retido,
           // a classificação do IBS/CBS que vai na nota (só no Padrão Nacional)
-          ...(levaIbsCbs({ padraoNacional, ibscbs: g.ibscbs }) ? { ibscbsClassTrib: g.ibscbs!.classTrib, ibscbsIndOp: g.ibscbs!.indOp } : {}),
+          ...(levaIbsCbs({ padraoNacional, ibscbs: g.ibscbs }) ? {
+            ibscbsClassTrib: g.ibscbs!.classTrib, ibscbsIndOp: g.ibscbs!.indOp,
+            // as alíquotas do envio, para o painel da nota emitida mostrar os valores (só quem destaca, com as três informadas)
+            ...(empresaIbsCbs.destaca && aliquotasCompletas(empresaIbsCbs.aliquotas)
+              ? { ibsAliquotaUf: empresaIbsCbs.aliquotas.ibsUf, ibsAliquotaMun: empresaIbsCbs.aliquotas.ibsMun, cbsAliquota: empresaIbsCbs.aliquotas.cbs } : {}),
+          } : {}),
           valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, discriminacao: g.discriminacao,
           tomadorCpfCnpj: digitos(p.tomador.cpfCnpj), tomadorNome: p.tomador.nome.trim(), emitidaPorId: ator.id,
           itens: {

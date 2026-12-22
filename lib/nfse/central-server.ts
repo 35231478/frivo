@@ -3,6 +3,7 @@
  * cards do período e o detalhe da nota. Empresa SEMPRE a da sessão (quem chama passa); nenhum
  * endereço do PlugNotas sai daqui (PDF/XML são baixados pelo nosso servidor: só "tem ou não tem").
  */
+import { aliquotasCompletas, aliquotasGravadas } from "@/lib/nfse/ibscbs-valores";
 import { prisma } from "@/lib/prisma";
 import { janela, paginaValida, type ParamsUrl } from "@/lib/listagem";
 import { LABEL_STATUS_NOTA, whereMedicaoSemNota, type StatusNota } from "@/lib/nfse/nota";
@@ -128,6 +129,8 @@ export async function detalheNota(empresaId: string, id: string, agora = new Dat
     codigoVerificacao: n.codigoVerificacao, protocolo: n.protocolo,
     codigoLc116: n.codigoLc116, codigoTributacao: n.codigoTributacao,
     aliquotaIss: n.aliquotaIss != null ? Number(n.aliquotaIss) : null, issRetido: n.issRetido,
+    // Reforma tributária: a classificação que foi na nota e as alíquotas do envio (gravadas só quando a empresa destacava)
+    ibscbs: n.ibscbsClassTrib ? { classTrib: n.ibscbsClassTrib, destaca: aliquotasCompletas(aliquotasGravadas(n)), aliquotas: aliquotasGravadas(n) } : null,
     valorDesconto: Number(n.valorDesconto), discriminacao: n.discriminacao,
     emitidaPor: n.emitidaPor?.nome ?? null,
     contaReceber: n.contaReceber,

@@ -53,7 +53,14 @@ beforeEach(() => {
     return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
   }));
 });
-afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+// Toda montagem fica registrada: um teste que monta a tela duas vezes não deixa a primeira árvore viva (com os balões
+// das dicas no <body>) para re-renderizar no meio do teste seguinte, depois que o <body> foi limpo
+const raizes: Root[] = [];
+const novaRaiz = (el: HTMLElement) => { const r = createRoot(el); raizes.push(r); return r; };
+afterEach(() => {
+  act(() => { for (const r of raizes.splice(0)) r.unmount(); });
+  caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = "";
+});
 
 const esperar = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); });
 const texto = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -66,7 +73,7 @@ async function montar(permissoes: Permissoes, role = "OPERADOR") {
   const { Avisos } = await import("@/components/ui/avisos");
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
-  root = createRoot(caixa);
+  root = novaRaiz(caixa);
   await act(async () => { root.render(createElement(PermissoesProvider, { role, permissoes, children: [createElement(Avisos, { key: "a" }), createElement(TelaServicos, { key: "t" })] })); });
   await esperar();
 }
@@ -215,7 +222,7 @@ describe("Dados fiscais: classificação padrão da empresa", () => {
     const { Avisos } = await import("@/components/ui/avisos");
     caixa = document.createElement("div");
     document.body.appendChild(caixa);
-    root = createRoot(caixa);
+    root = novaRaiz(caixa);
     await act(async () => { root.render([createElement(Avisos, { key: "a" }), createElement(ClassificacaoIbsCbsPadrao, { key: "c" })]); });
     await esperar();
   }
@@ -259,5 +266,44 @@ describe("Dados fiscais: classificação padrão da empresa", () => {
     await digitar(sel("ibscbsClassTribPadrao"), "000001");
     await salvarPadrao();
     expect(texto(document.querySelector("[data-erro-ibscbs-padrao]"))).toBe("Classificação tributária fora da tabela oficial para a NFS-e.");
+  });
+
+  const aliquota = (c: string) => document.querySelector(`[data-aliquota-ibscbs=${c}]`) as HTMLInputElement | null;
+  const blocoAliquotas = () => document.querySelector("[data-ibscbs-aliquotas]") as HTMLElement;
+
+  it("Simples sem o regime regular: sem campos de alíquota, explica que a nota vai sem valores; salvar não manda alíquotas", async () => {
+    respostaGet = { classTrib: "000001", indOp: "050101", servicosComClassificacaoPropria: 0, regime: "SIMPLES_NACIONAL", destaca: false, aliquotas: { ibsUf: null, ibsMun: null, cbs: null } };
+    await montarCartao();
+    expect(blocoAliquotas().dataset.ibscbsAliquotas).toBe("sem-destaque");
+    expect(aliquota("cbs")).toBeNull();
+    expect(texto(document.querySelector("[data-ibscbs-sem-destaque]"))).toMatch(/^Simples Nacional sem o regime regular: a nota vai só com a classificação, sem os valores do IBS e da CBS\./);
+    await salvarPadrao();
+    expect(puts).toEqual([{ classTrib: "000001", indOp: "050101" }]);
+  });
+
+  it("regime regular: as três alíquotas carregam, editam e vão no salvar; a referência da lei fica como texto", async () => {
+    respostaGet = { classTrib: "000001", indOp: "050101", servicosComClassificacaoPropria: 0, regime: "LUCRO_PRESUMIDO", destaca: true, aliquotas: { ibsUf: 0.05, ibsMun: 0.05, cbs: null } };
+    respostaPut = { status: 200, corpo: { classTrib: "000001", indOp: "050101", destaca: true, aliquotas: { ibsUf: 0.05, ibsMun: 0.05, cbs: 0.9 } } };
+    await montarCartao();
+    expect(blocoAliquotas().dataset.ibscbsAliquotas).toBe("regular");
+    expect([aliquota("ibsUf")!.value, aliquota("ibsMun")!.value, aliquota("cbs")!.value]).toEqual(["0,05", "0,05", ""]);
+    expect(texto(document.querySelector("[data-ibscbs-referencia-lei]"))).toMatch(/art\. 344.*art\. 347.*Sem as três, a nota não mostra os valores\.$/);
+    await digitar(aliquota("cbs")!, "0,9x");
+    expect(aliquota("cbs")!.value).toBe("0,9");
+    expect(texto(document.querySelector("[data-salvar-ibscbs-padrao]"))).toBe("Salvar classificação e alíquotas");
+    await salvarPadrao();
+    expect(puts).toEqual([{ classTrib: "000001", indOp: "050101", aliquotas: { ibsUf: "0,05", ibsMun: "0,05", cbs: "0,9" } }]);
+    expect(document.body.textContent).toContain("Classificação e alíquotas do IBS/CBS salvas.");
+  });
+
+  it("o regime salvo no formulário de cima reaparece no cartão sem recarregar a página", async () => {
+    respostaGet = { classTrib: null, indOp: null, servicosComClassificacaoPropria: 0, regime: "SIMPLES_NACIONAL", destaca: false, aliquotas: { ibsUf: null, ibsMun: null, cbs: null } };
+    await montarCartao();
+    expect(aliquota("ibsUf")).toBeNull();
+    respostaGet = { ...respostaGet, destaca: true };
+    const { EVENTO_DADOS_FISCAIS_SALVOS } = await import("@/components/fiscal/ibscbs-padrao");
+    await act(async () => { window.dispatchEvent(new Event(EVENTO_DADOS_FISCAIS_SALVOS)); });
+    await esperar();
+    expect(aliquota("ibsUf")).not.toBeNull();
   });
 });

@@ -14,6 +14,7 @@ import { fraseIncidencia } from "@/lib/fiscal/iss-municipio";
 import { descricaoLc116 } from "@/lib/nfse/lc116";
 import { rotuloLc116 } from "@/lib/nfse/servico";
 import { tipoDePessoa, totaisDaNota } from "@/lib/nfse/totais-nota";
+import type { AliquotasIbsCbs } from "@/lib/nfse/ibscbs-valores";
 import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TotaisDaNota } from "@/components/fiscal/nota-layout";
 
 /**
@@ -40,6 +41,8 @@ interface Grupo {
   municipio?: string | null;
   /** Onde o serviço foi prestado (local da OS, dos equipamentos, do orçamento, do contrato ou do cliente) */
   locais?: string[];
+  /** A classificação do IBS/CBS da nota (reforma tributária); null = sem classificação */
+  ibscbs?: { classTrib: string } | null;
   /** 17/12, item 2: onde o ISS é devido (vai explícito na nota) */
   incidencia?: { tipo: "PRESTADOR" | "LOCAL"; cidade: string; uf: string; motivo?: "servico" | "cidade" | null } | null;
   /** CNAE do serviço (o da empresa quando o serviço não tem) */
@@ -53,6 +56,8 @@ interface Previa {
     complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null;
   };
   pendencias: Pendencia[]; grupos: Grupo[];
+  /** Reforma tributária: a empresa destaca o IBS e a CBS (regime regular), e as alíquotas dos Dados fiscais */
+  ibscbsEmpresa?: { destaca: boolean; aliquotas: AliquotasIbsCbs };
   itensSemServico: { id: string; descricao: string; valorTotal: number }[]; jaEmNota: number; produtos: { quantidade: number; valor: number };
 }
 
@@ -466,7 +471,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
               <aside className="space-y-4 lg:sticky lg:top-20" data-totais-notas>
                 {previa.grupos.map((g, i) => (
                   <TotaisDaNota key={g.chave} titulo={n > 1 ? `Totais da nota ${i + 1} de ${n}` : undefined}
-                    t={totaisDaNota({ valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, aliquotaIss: g.aliquota, issRetido: g.retido, retencoes: g.retencoes })} />
+                    t={totaisDaNota({ valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, aliquotaIss: g.aliquota, issRetido: g.retido, retencoes: g.retencoes,
+                      ibscbs: g.ibscbs && previa.ibscbsEmpresa ? { classTrib: g.ibscbs.classTrib, ...previa.ibscbsEmpresa } : null })} />
                 ))}
               </aside>
             )}
