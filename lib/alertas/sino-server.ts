@@ -213,7 +213,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.boletos && temFinanceiro
       // Caçada da cobrança K-2: a mesma lista que o alerta abre (hrefBoletosPagosHoje): recebida hoje, pelo boleto pago,
       // sem a excluída e sem o recebimento com data futura
-      ? prisma.contaReceber.count({ where: { empresaId, excluidaEm: null, status: "RECEBIDO", ...condBoletoPago(), ...condRecebidaNoPeriodo({ gte: inicioHoje, lt: hojeDiaCivil(agora, 1) }) } })
+      ? prisma.contaReceber.count({ where: { empresaId, excluidaEm: null, status: "RECEBIDO", ...condBoletoPago(), ...condRecebidaNoPeriodo([{ gte: inicioHoje, lt: hojeDiaCivil(agora, 1) }]) } })
       : Promise.resolve(0),
     // Cliente aprovou/recusou pelo link e ninguém abriu o orçamento ainda (lib/orcamentos/ciclo)
     // (o mais recente vai no link quando é um só: abrir o orçamento é o que dá a resposta por vista)
