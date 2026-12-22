@@ -14,8 +14,8 @@
  */
 import { prisma } from "@/lib/prisma";
 import {
-  chaveMunicipio, localDePrestacao, localUnico, regraDoBanco, regraDoLocal, SEM_MUNICIPIOS,
-  type LocalPrestacao, type MunicipiosDaLinha, type RegraIssMunicipio,
+  chaveMunicipio, localDePrestacao, localUnico, regraDoBanco, regraDoLocal, regraServicoDoBanco, SELECT_REGRA_SERVICO, SEM_MUNICIPIOS,
+  type LocalPrestacao, type MunicipiosDaLinha, type RegraIssMunicipio, type RegraServicoMunicipio,
 } from "@/lib/fiscal/iss-municipio";
 import { cidadeNaLista } from "@/lib/municipios/municipios-server";
 
@@ -28,7 +28,7 @@ const SELECT_REGRA = {
  * A cidade da regra vem da lista nacional de municípios (IBGE): grava o nome oficial, a UF e o código. Cidade fora da
  * lista é recusada.
  */
-export async function regraComMunicipio(dados: Omit<RegraIssMunicipio, "id"> & { chave: string }) {
+export async function regraComMunicipio<D extends { cidade: string; uf: string; codigoIbge?: string | null; chave: string }>(dados: D) {
   const r = await cidadeNaLista({ cidade: dados.cidade, uf: dados.uf, codigoIbge: dados.codigoIbge });
   if (!r.ok) return r;
   const m = r.municipio;
@@ -43,6 +43,24 @@ export async function listarRegrasIss(empresaId: string): Promise<RegraIssMunici
 export async function regrasIss(empresaId: string): Promise<Map<string, RegraIssMunicipio>> {
   const rs = await prisma.issMunicipio.findMany({ where: { empresaId }, select: SELECT_REGRA });
   return new Map(rs.map((r) => [r.chave, regraDoBanco(r)]));
+}
+
+/** Frente F, item 7: as cidades com regra própria de um serviço (só da empresa de quem chama) */
+export async function listarRegrasDoServico(empresaId: string, servicoId: string): Promise<RegraServicoMunicipio[]> {
+  const rs = await prisma.servicoMunicipio.findMany({ where: { empresaId, servicoId }, select: SELECT_REGRA_SERVICO, orderBy: [{ uf: "asc" }, { chave: "asc" }] });
+  return rs.map(regraServicoDoBanco);
+}
+
+/** Algum serviço da empresa tem regra própria por cidade? (sem nenhuma e sem a tabela da empresa, nada a ler) */
+export async function temRegraPorServico(empresaId: string): Promise<boolean> {
+  return !!(await prisma.servicoMunicipio.findFirst({ where: { empresaId }, select: { id: true } }));
+}
+
+/** A tabela da empresa, ou null quando nem ela nem os serviços têm regra por cidade (o caminho de sempre) */
+export async function regrasIssSeHouver(empresaId: string): Promise<Map<string, RegraIssMunicipio> | null> {
+  const regras = await regrasIss(empresaId);
+  if (regras.size) return regras;
+  return (await temRegraPorServico(empresaId)) ? regras : null;
 }
 
 export interface OrigemLinha { ordemServicoId?: string | null; orcamentoId?: string | null; contratoId?: string | null }
@@ -131,14 +149,14 @@ export async function municipiosDosLocais(
 }
 
 /**
- * Os municípios de cada linha (mesma ordem). Sem nenhuma cidade na tabela (nem a do prestador nem a do local),
- * o ISS é o do cadastro do serviço de qualquer jeito: devolve vazio sem ler o resto (o caminho de sempre).
+ * Os municípios de cada linha (mesma ordem). Sem nenhuma cidade na tabela (nem a do prestador nem a do local) e sem
+ * regra por cidade em nenhum serviço, o ISS é o do cadastro do serviço de qualquer jeito: devolve vazio sem ler o resto.
  */
 export async function municipiosDasLinhas(
   empresaId: string, linhas: readonly OrigemLinha[], ctx: { clienteId: string; contratoId?: string | null },
 ): Promise<MunicipiosDaLinha[]> {
-  const regras = await regrasIss(empresaId);
-  if (!regras.size) return linhas.map(() => SEM_MUNICIPIOS);
+  const regras = await regrasIssSeHouver(empresaId);
+  if (!regras) return linhas.map(() => SEM_MUNICIPIOS);
   const [locais, prestador] = await Promise.all([locaisDasLinhas(empresaId, linhas, ctx), municipioDoPrestador(empresaId)]);
   return municipiosDosLocais(regras, locais, prestador);
 }
