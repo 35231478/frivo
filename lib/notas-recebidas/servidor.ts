@@ -23,6 +23,9 @@ import {
   avisoCertificado, ehErroDeCertificado, ehSituacaoRecebida, ErroXmlRecebido, inicioDaBusca, janelasDeBusca,
   lerNfseNacional, lerResumoNfse, LABEL_SITUACAO_RECEBIDA, SITUACOES_RECEBIDA, type SituacaoRecebida,
 } from "@/lib/notas-recebidas/regras";
+import { temModulo } from "@/lib/modulos/servidor";
+import { situacaoNaTela, valorAPagar } from "@/lib/notas-recebidas/conta";
+import { contasParecidas, processarNova, type ContaParecida } from "@/lib/notas-recebidas/lancar-server";
 
 export class ErroRecebidas extends Error {
   constructor(msg: string, public status = 400) { super(msg); }
@@ -79,6 +82,8 @@ export async function ativarBusca(empresaId: string): Promise<ResultadoBusca> {
 export interface ResultadoBusca {
   ok: boolean;
   novas: number;
+  /** PR2: das novas, as que já viraram conta a pagar sozinhas (as outras ficam "A informar") */
+  importadas: number;
   atualizadas: number;
   /** Notas que vieram mas não entraram (XML ilegível ou de outro tomador) */
   ignoradas: number;
@@ -88,7 +93,7 @@ export interface ResultadoBusca {
   erro?: string;
 }
 
-const vazio = (r: Partial<ResultadoBusca>): ResultadoBusca => ({ ok: false, novas: 0, atualizadas: 0, ignoradas: 0, incompleta: false, ...r });
+const vazio = (r: Partial<ResultadoBusca>): ResultadoBusca => ({ ok: false, novas: 0, importadas: 0, atualizadas: 0, ignoradas: 0, incompleta: false, ...r });
 
 /**
  * Busca as NFS-e recebidas da empresa no PlugNotas e grava as novas. `manual` = o botão (respeita o intervalo
@@ -115,7 +120,9 @@ export async function buscarRecebidas(empresaId: string, o: { agora?: Date; manu
   if (!ambienteDisponivel(ambiente)) return vazio({ motivo: "ambiente", erro: "A busca no PlugNotas ainda não está liberada neste ambiente." });
 
   const cnpj = f.emitenteCnpj;
-  let novas = 0, atualizadas = 0, ignoradas = 0, incompleta = false;
+  let novas = 0, importadas = 0, atualizadas = 0, ignoradas = 0, incompleta = false;
+  // PR2: a nota nova vira conta a pagar sozinha (sem o Financeiro, fica "A informar")
+  const temFinanceiro = await temModulo(empresaId, "financeiro");
   try {
     for (const janela of janelasDeBusca(inicioDaBusca(f.recebidasBuscaEm, agora), agora)) {
       let hash: string | null = null;
@@ -139,8 +146,10 @@ export async function buscarRecebidas(empresaId: string, o: { agora?: Date; manu
           }
           if (novas >= LIMITE_NOVAS_POR_BUSCA) { incompleta = true; continue; }
           const entrou = await gravarNova(empresaId, cnpj, ambiente, r.id, r.cancelada);
-          if (entrou === "nova") novas++;
-          else if (entrou === "atualizada") atualizadas++;
+          if (entrou.estado === "nova") {
+            novas++;
+            if (await processarNova(empresaId, entrou.id, { temFinanceiro, ativadaEm: f.recebidasAtivadaEm }) === "importada") importadas++;
+          } else if (entrou.estado === "atualizada") atualizadas++;
           else ignoradas++;
         }
         if (!proxima) break;
@@ -150,7 +159,7 @@ export async function buscarRecebidas(empresaId: string, o: { agora?: Date; manu
   } catch (e) {
     if (e instanceof ErroPlugNotas) {
       await gravarErro(empresaId, e.message);
-      return vazio({ novas, atualizadas, ignoradas, motivo: ehErroDeCertificado(e.message) ? "certificado" : "plugnotas", erro: e.message });
+      return vazio({ novas, importadas, atualizadas, ignoradas, motivo: ehErroDeCertificado(e.message) ? "certificado" : "plugnotas", erro: e.message });
     }
     throw e;
   }
@@ -159,22 +168,24 @@ export async function buscarRecebidas(empresaId: string, o: { agora?: Date; manu
     where: { empresaId },
     data: { ...(incompleta ? {} : { recebidasBuscaEm: agora }), recebidasErro: null, recebidasErroEm: null },
   });
-  return { ok: true, novas, atualizadas, ignoradas, incompleta };
+  return { ok: true, novas, importadas, atualizadas, ignoradas, incompleta };
 }
 
+type Gravada = { estado: "nova"; id: string } | { estado: "atualizada" | "ignorada" };
+
 /** Baixa o XML de uma nota nova, lê e grava. "ignorada" = XML ilegível ou a nota não é desta empresa */
-async function gravarNova(empresaId: string, cnpj: string, ambiente: Ambiente, plugnotasId: string, cancelada: boolean): Promise<"nova" | "atualizada" | "ignorada"> {
+async function gravarNova(empresaId: string, cnpj: string, ambiente: Ambiente, plugnotasId: string, cancelada: boolean): Promise<Gravada> {
   const { bytes } = await baixarNfse(ambiente, "xml", plugnotasId);
   const xml = new TextDecoder("utf-8").decode(bytes);
   let nota;
   try {
     nota = lerNfseNacional(xml);
   } catch (e) {
-    if (e instanceof ErroXmlRecebido) return "ignorada";
+    if (e instanceof ErroXmlRecebido) return { estado: "ignorada" };
     throw e;
   }
   // A empresa precisa ser a tomadora (o PlugNotas filtra; aqui é a segunda trava)
-  if (!nota.tomadorDocumento || !mesmaRaizCnpj(nota.tomadorDocumento, cnpj)) return "ignorada";
+  if (!nota.tomadorDocumento || !mesmaRaizCnpj(nota.tomadorDocumento, cnpj)) return { estado: "ignorada" };
   const dados = {
     tipo: "NFSE", plugnotasId, ambiente: nota.ambiente ?? ambiente,
     emitenteCnpj: nota.emitente.documento.slice(0, 14), emitenteNome: nota.emitente.nome.slice(0, 200),
@@ -189,12 +200,12 @@ async function gravarNova(empresaId: string, cnpj: string, ambiente: Ambiente, p
       where: { empresaId, chave: nota.chave },
       data: { plugnotasId, ...(cancelada ? { situacaoFiscal: "CANCELADA" } : {}) },
     });
-    return "atualizada" as const;
+    return { estado: "atualizada" as const };
   };
   if (await prisma.notaRecebida.findFirst({ where: { empresaId, chave: nota.chave }, select: { id: true } })) return completar();
   try {
-    await prisma.notaRecebida.create({ data: { empresaId, chave: nota.chave, ...dados } });
-    return "nova";
+    const criada = await prisma.notaRecebida.create({ data: { empresaId, chave: nota.chave, ...dados }, select: { id: true } });
+    return { estado: "nova", id: criada.id };
   } catch (e) {
     if ((e as { code?: string })?.code === "P2002") return completar();
     throw e;
@@ -269,9 +280,15 @@ export async function carregarRecebidas(empresaId: string, sp: ParamsUrl, agora 
     where, orderBy: [{ dataEmissao: "desc" }, { id: "desc" }], skip: (pagina - 1) * filtros.porPagina, take: filtros.porPagina,
     select: {
       id: true, dataEmissao: true, emitenteNome: true, emitenteCnpj: true, serie: true, numero: true, valor: true,
-      situacao: true, situacaoFiscal: true, descricao: true, plugnotasId: true, xmlCompleto: true,
+      valorLiquido: true, situacao: true, situacaoFiscal: true, descricao: true, plugnotasId: true, xmlCompleto: true,
+      fornecedorId: true, contaPagar: { select: { id: true, numero: true, status: true } },
     },
   });
+  // PR2: as contas que parecem ser das notas ainda sem conta (o aviso e o Vincular sugerido), numa consulta só
+  const parecidas = await contasParecidas(prisma, empresaId, linhas.filter((n) => !n.contaPagar && n.situacaoFiscal !== "CANCELADA").map((n) => ({
+    id: n.id, fornecedorId: n.fornecedorId, emitenteCnpj: n.emitenteCnpj, valor: Number(n.valor),
+    valorLiquido: n.valorLiquido == null ? null : Number(n.valorLiquido), dataEmissao: n.dataEmissao,
+  })));
   const resumo = Object.fromEntries(SITUACOES_RECEBIDA.map((s) => {
     const g = grupos.find((x) => x.situacao === s);
     return [s, { q: g?._count._all ?? 0, v: Number(g?._sum.valor ?? 0) }];
@@ -294,21 +311,30 @@ export async function carregarRecebidas(empresaId: string, sp: ParamsUrl, agora 
     porPagina: filtros.porPagina,
     total,
     resumo,
-    notas: linhas.map((n) => ({
-      id: n.id,
-      dataEmissao: n.dataEmissao.toISOString(),
-      emitenteNome: n.emitenteNome,
-      emitenteCnpj: n.emitenteCnpj,
-      serie: n.serie,
-      numero: n.numero,
-      valor: Number(n.valor),
-      situacao: n.situacao as SituacaoRecebida,
-      situacaoLabel: LABEL_SITUACAO_RECEBIDA[n.situacao as SituacaoRecebida] ?? n.situacao,
-      cancelada: n.situacaoFiscal === "CANCELADA",
-      descricao: n.descricao,
-      temXml: n.xmlCompleto,
-      temPdf: !!n.plugnotasId,
-    })),
+    notas: linhas.map((n) => {
+      const situacao = situacaoNaTela(n.situacao, !!n.contaPagar) as SituacaoRecebida;
+      const valor = Number(n.valor);
+      const aPagar = valorAPagar(valor, n.valorLiquido == null ? null : Number(n.valorLiquido));
+      return {
+        id: n.id,
+        dataEmissao: n.dataEmissao.toISOString(),
+        emitenteNome: n.emitenteNome,
+        emitenteCnpj: n.emitenteCnpj,
+        serie: n.serie,
+        numero: n.numero,
+        valor,
+        /** O que a conta paga (o líquido) quando é diferente do valor da nota; null = igual */
+        valorLiquido: aPagar !== valor ? aPagar : null,
+        situacao,
+        situacaoLabel: LABEL_SITUACAO_RECEBIDA[situacao] ?? situacao,
+        cancelada: n.situacaoFiscal === "CANCELADA",
+        descricao: n.descricao,
+        temXml: n.xmlCompleto,
+        temPdf: !!n.plugnotasId,
+        conta: n.contaPagar ? { id: n.contaPagar.id, numero: n.contaPagar.numero, cancelada: n.contaPagar.status === "CANCELADO" } : null,
+        parecidas: (parecidas.get(n.id) ?? []) as ContaParecida[],
+      };
+    }),
   };
 }
 export type DadosRecebidas = Awaited<ReturnType<typeof carregarRecebidas>>;

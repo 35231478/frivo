@@ -12,6 +12,9 @@ import { compararCodigo, rotuloGrupo } from "@/lib/financeiro/plano-categorias";
  *   4.10 Despesas financeiras · outros 3.x Outras receitas · 4.11 e outros 4.x Outras despesas ·
  *   5.x Investimentos e financiamentos (fora do resultado, como no CA).
  * Categoria sem grupo (ou sem categoria) vai para Outras receitas / Outras despesas, pelo lado do lançamento.
+ *
+ * DRE configurável (Relatórios, item 3): a empresa pode escolher a linha de uma categoria ou de um grupo inteiro
+ * (DRE › Linhas da DRE). Vale a da categoria; sem ela, a do grupo; sem as duas, o código do grupo, como acima.
  */
 
 export type SecaoDre =
@@ -75,6 +78,27 @@ export function secaoDoGrupo(codigo: string | null | undefined, lado: "ENTRADA" 
   return lado === "ENTRADA" ? "OUTRAS_RECEITAS" : "OUTRAS_DESPESAS";
 }
 
+/** As linhas que a empresa pode escolher para uma categoria ou um grupo, na ordem da DRE */
+export const SECOES_DRE: readonly SecaoDre[] = [
+  "RECEITA_BRUTA", "DEDUCOES", "CUSTOS", "DESPESAS_OPERACIONAIS", "RECEITAS_FINANCEIRAS", "DESPESAS_FINANCEIRAS",
+  "OUTRAS_RECEITAS", "OUTRAS_DESPESAS", "FORA",
+];
+export const ehSecaoDre = (v: unknown): v is SecaoDre => typeof v === "string" && (SECOES_DRE as readonly string[]).includes(v);
+
+/**
+ * A seção de um valor (DRE configurável): a linha escolhida na categoria; sem ela, a do grupo; sem as duas, o código
+ * do grupo (secaoDoGrupo). Uma linha gravada que não existe mais vale como vazia.
+ */
+export function secaoDaCategoria(
+  cat: Pick<CategoriaDre, "linhaDre"> | null | undefined,
+  grupo: Pick<CategoriaDre, "linhaDre" | "codigo"> | null | undefined,
+  lado: "ENTRADA" | "SAIDA",
+): SecaoDre {
+  if (ehSecaoDre(cat?.linhaDre)) return cat.linhaDre;
+  if (ehSecaoDre(grupo?.linhaDre)) return grupo.linhaDre;
+  return secaoDoGrupo(grupo?.codigo, lado);
+}
+
 /** Um valor do ano: receita positiva, despesa negativa ("AAAA-MM-DD") */
 export interface MovimentoDre {
   tipo: "ENTRADA" | "SAIDA";
@@ -90,6 +114,8 @@ export interface CategoriaDre {
   grupo?: boolean | null;
   grupoId?: string | null;
   codigo?: string | null;
+  /** A linha da DRE escolhida pela empresa (vazio = automático) */
+  linhaDre?: string | null;
   /** O rótulo do grupo na DRE, no lugar de "código nome" (o grupo das retenções, que não é do plano da empresa) */
   rotulo?: string;
 }
@@ -149,7 +175,7 @@ export function montarDreColunas(p: {
     if (col === null || !(col >= 0 && col < p.colunas)) continue;
     const cat = m.categoriaId ? porId.get(m.categoriaId) ?? null : null;
     const grupo = cat?.grupoId ? porId.get(cat.grupoId) ?? null : null;
-    const secao = secaoDoGrupo(grupo?.codigo, m.tipo);
+    const secao = secaoDaCategoria(cat, grupo, m.tipo);
     const centavos = Math.round(Number(m.valor) * 100) * (m.tipo === "ENTRADA" ? 1 : -1);
     if (!arvore.has(secao)) arvore.set(secao, new Map());
     const grupos = arvore.get(secao)!;

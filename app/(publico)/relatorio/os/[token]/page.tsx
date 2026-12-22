@@ -14,6 +14,9 @@ import { getPortalBranding } from "@/lib/portal-server";
 import { abertaPeloPortal, ROTULO_IMPRIMIR_PORTAL } from "@/lib/portal/paginas-publicas";
 import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { LogIn, Printer } from "lucide-react";
+import { AcoesRelatorioAtividade } from "@/components/relatorio/acoes-relatorio-atividade";
+import { codigoVerificacao } from "@/lib/relatorio-atividade-link";
+import { linkPdfDoRelatorioOs } from "@/lib/relatorio-os/pdf-os-server";
 import { confirmacaoNoRelatorio } from "@/lib/relatorio-os/confirmar-recebimento-server";
 import { ConfirmarRecebimento } from "@/components/relatorio/confirmar-recebimento";
 import { ManterAncora } from "@/components/relatorio/manter-ancora";
@@ -89,7 +92,11 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
           <ManterAncora />
         </div>
         {confirmacao && <ConfirmarRecebimento {...confirmacao} />}
-        {portal && (
+        {/* Relatório único (e): o PDF do servidor é o da OS, um só (todas as atividades concluídas), com o código que o
+            PDF imprime ao lado do QR. Em português, como o PDF; em outro idioma, o "Imprimir / PDF" do topo */}
+        {idioma === "pt" ? (
+          <AcoesRelatorioAtividade pdf={linkPdfDoRelatorioOs(token)} portal={portal} imprimir={false} codigo={codigoVerificacao(token)} />
+        ) : portal && (
           <div className="max-w-4xl mx-auto mt-4 flex justify-center print:hidden">
             <a href={portal} target="_blank" rel="noopener noreferrer" data-entrar-portal
               className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-surface-border bg-white px-5 py-2.5 text-sm font-semibold text-ink hover:bg-surface-alt">

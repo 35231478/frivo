@@ -50,7 +50,7 @@ export async function guardar(empresaId: string, tipo: TipoArquivo, bytes: Uint8
 
 /** Alguma linha aponta para esta chave? */
 async function chaveReferenciada(chave: string): Promise<boolean> {
-  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos, imagensAnotacao, midiasWhatsapp, fotosAtendimento, pdfsRelatorio, assinaturasHistorico, assinaturasAtuais, documentosEmpresa, editais, documentosIaOrcamento] = await Promise.all([
+  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos, imagensAnotacao, midiasWhatsapp, fotosAtendimento, pdfsRelatorio, pdfsRelatorioOs, assinaturasHistorico, assinaturasAtuais, documentosEmpresa, editais, documentosIaOrcamento] = await Promise.all([
     prisma.osAnexo.count({ where: { chaveArquivo: chave } }),
     prisma.osComentarioFoto.count({ where: { OR: [{ chaveArquivo: chave }, { chaveMiniatura: chave }] } }),
     // PMOC PR C: o arquivo do laudo da qualidade do ar
@@ -70,6 +70,8 @@ async function chaveReferenciada(chave: string): Promise<boolean> {
     prisma.fotoAtendimento.count({ where: { OR: [{ chaveArquivo: chave }, { chaveMiniatura: chave }] } }),
     // R1: o PDF do relatório da atividade (o anterior deixa de ser referenciado quando o conteúdo muda)
     prisma.relatorioPdf.count({ where: { chaveArquivo: chave } }),
+    // Relatório único (e): o PDF do relatório da OS. Antes do SQL rodar, a tabela não existe: nada aponta para a chave
+    prisma.relatorioOsPdf.count({ where: { chaveArquivo: chave } }).catch(() => 0),
     // R1 "Executado por": a assinatura do colaborador (a atual e as do histórico, que relatório antigo usa)
     prisma.tecnicoAssinatura.count({ where: { chave } }),
     prisma.tecnico.count({ where: { assinaturaChave: chave } }),
@@ -80,7 +82,7 @@ async function chaveReferenciada(chave: string): Promise<boolean> {
     // Frivo IA, Fase 3: o documento do "Elaborar com a IA" no orçamento
     prisma.orcamentoIaDocumento.count({ where: { chaveArquivo: chave } }),
   ]);
-  return anexos + fotos + laudos + trocados + documentosObra + equipamentos + imagensAnotacao + midiasWhatsapp + fotosAtendimento + pdfsRelatorio + assinaturasHistorico + assinaturasAtuais + documentosEmpresa + editais + documentosIaOrcamento > 0;
+  return anexos + fotos + laudos + trocados + documentosObra + equipamentos + imagensAnotacao + midiasWhatsapp + fotosAtendimento + pdfsRelatorio + pdfsRelatorioOs + assinaturasHistorico + assinaturasAtuais + documentosEmpresa + editais + documentosIaOrcamento > 0;
 }
 
 /** Apaga o arquivo SÓ se nenhuma linha do banco aponta para ele (o que já foi referenciado nunca se apaga aqui) */
