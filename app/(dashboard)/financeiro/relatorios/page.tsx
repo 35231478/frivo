@@ -5,6 +5,7 @@ import { mapaDeModulos } from "@/lib/modulos/servidor";
 import { anoBR } from "@/lib/fuso";
 import { relatoriosVisiveis } from "@/lib/financeiro/relatorios";
 import { RelatoriosView } from "@/components/financeiro/relatorios-view";
+import { agendaveisDe } from "@/lib/relatorios/agendador-server";
 
 export const metadata: Metadata = { title: "Relatórios" };
 
@@ -19,5 +20,7 @@ export default async function RelatoriosPage() {
   const modulos = await mapaDeModulos(u.empresaId, ["financeiro", "estoque", "contratos", "relatorios"]);
   const grupos = relatoriosVisiveis(anoBR(), u, (m) => modulos[m] !== false);
   if (grupos.length === 0) redirect("/sem-permissao");
-  return <RelatoriosView grupos={grupos} />;
+  // O agendador abre para quem vê algum relatório que ele sabe mandar por e-mail
+  const agendador = agendaveisDe(u, (m) => modulos[m] !== false).length > 0;
+  return <RelatoriosView grupos={grupos} agendador={agendador} />;
 }

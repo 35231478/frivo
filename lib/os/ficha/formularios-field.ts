@@ -8,7 +8,7 @@
  */
 
 import { ROTULO_STATUS } from "@/lib/execucao/pendencias";
-import { opcoesDaEscolha, respostasSimNao } from "@/lib/formularios/perguntas";
+import { ehEscolha, opcoesDaEscolha, respostasSimNao, valoresMultiplos } from "@/lib/formularios/perguntas";
 
 export type OrigemFormulario = "checklist" | "formulario_equipamento" | "formulario_atividade";
 export type SituacaoFormulario = "RESPONDIDO" | "EM_ANDAMENTO" | "NAO_RESPONDIDO";
@@ -131,7 +131,7 @@ export function perguntaDoChecklist(item: {
   };
 }
 
-const ARQUIVO = new Set(["FOTO", "ASSINATURA"]);
+const ARQUIVO = new Set(["FOTO", "ASSINATURA", "MULTIPLAS_IMAGENS", "DOCUMENTO"]);
 
 /** Uma pergunta de formulário (do equipamento ou da atividade), com as opções da escolha e os pontos delas */
 export function perguntaDoFormulario(campo: { id: string; label: string; tipo: string; opcoes: unknown; pontos?: unknown },
@@ -139,11 +139,16 @@ export function perguntaDoFormulario(campo: { id: string; label: string; tipo: s
   const resposta = limpo(r?.resposta);
   const pontos = pontosDoCampo(campo.pontos);
   let opcoes: OpcaoDaPergunta[] | null = null;
-  const lista = campo.tipo === "MULTIPLA_ESCOLHA" ? opcoesDaEscolha(campo.opcoes) : campo.tipo === "SIM_NAO" ? respostasSimNao(campo) : null;
-  if (lista) opcoes = lista.map((o) => ({ texto: o, pontos: pontos[o] ?? 0, marcada: resposta === o }));
+  const lista = ehEscolha(campo.tipo) ? opcoesDaEscolha(campo.opcoes) : campo.tipo === "SIM_NAO" ? respostasSimNao(campo) : null;
+  // múltipla seleção: a resposta é a lista das marcadas
+  const marcadas = campo.tipo === "MULTIPLA_ESCOLHA" ? valoresMultiplos(resposta) : resposta ? [resposta] : [];
+  if (lista) opcoes = lista.map((o) => ({ texto: o, pontos: pontos[o] ?? 0, marcada: marcadas.includes(o) }));
   return {
-    id: campo.id, texto: campo.label, resposta: ARQUIVO.has(campo.tipo) ? (r?.arquivoUrl ? "Enviado" : null) : resposta,
-    opcoes, observacao: null, fotos: [], alerta: resposta === "Atenção", arquivo: ARQUIVO.has(campo.tipo) ? r?.arquivoUrl ?? null : null,
+    id: campo.id, texto: campo.label,
+    resposta: ARQUIVO.has(campo.tipo) ? (r?.arquivoUrl ? (campo.tipo === "ASSINATURA" || campo.tipo === "FOTO" ? "Enviado" : resposta ?? "Enviado") : null)
+      : campo.tipo === "MULTIPLA_ESCOLHA" ? (marcadas.join(", ") || null) : resposta,
+    opcoes, observacao: null, fotos: [], alerta: resposta === "Atenção", // a imagem e a assinatura vão como arquivo; múltiplas imagens e documento aparecem pelo texto ("3 imagens", o nome do arquivo)
+    arquivo: campo.tipo === "FOTO" || campo.tipo === "ASSINATURA" ? r?.arquivoUrl ?? null : null,
   };
 }
 

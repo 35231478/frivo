@@ -76,4 +76,27 @@ describe("rodapé no padrão do Field", () => {
     expect(lista).not.toContain("OsInativarBotao");
     expect(readFileSync("components/os/ficha/cabecalho-ficha.tsx", "utf8")).toContain("OsInativarBotao");
   });
+
+  it("o operacional abre com 25 (como no Field); o resto segue com 50", async () => {
+    const { lerPaginacao, TAMANHO_OPERACIONAL } = await import("@/lib/listagem");
+    expect(lerPaginacao({}, TAMANHO_OPERACIONAL).porPagina).toBe(25);
+    expect(lerPaginacao({ por: "50" }, TAMANHO_OPERACIONAL).porPagina).toBe(50);
+    expect(lerPaginacao({}).porPagina).toBe(50);
+    const { readFileSync } = await import("node:fs");
+    for (const a of ["lib/os/lista-server.ts", "lib/atividades/lista-server.ts", "lib/equipamento-listagem.ts", "lib/veiculo-listagem.ts",
+      "lib/colaborador-listagem.ts", "app/(dashboard)/orcamentos/page.tsx", "app/(dashboard)/projetos/page.tsx"]) {
+      expect(readFileSync(a, "utf8"), a).toMatch(/lerPaginacao\(sp, TAMANHO_OPERACIONAL\)/);
+    }
+    expect(readFileSync("app/(dashboard)/financeiro/contas-receber/page.tsx", "utf8")).not.toContain("TAMANHO_OPERACIONAL");
+  });
+
+  it("no operacional, escolher 25 limpa a URL e 50 grava ?por=50", async () => {
+    const onNavegar = vi.fn();
+    const el = await montar({ total: 312, pagina: 1, porPagina: 25, onNavegar, estilo: "field", padrao: 25 });
+    const sel = el.querySelector<HTMLSelectElement>("[data-por-pagina]")!;
+    await act(async () => { sel.value = "50"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(onNavegar).toHaveBeenLastCalledWith({ por: "50" });
+    await act(async () => { sel.value = "25"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(onNavegar).toHaveBeenLastCalledWith({ por: null });
+  });
 });
