@@ -18,6 +18,7 @@ import { identificacaoEquipamento, tituloDoEquipamento } from "@/lib/relatorio-o
 import { MiniaturaEquipamento } from "@/components/relatorio/miniatura-equipamento";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { VerMaisRelatorio } from "@/components/relatorio/ver-mais-relatorio";
+import { ancoraDaAtividade } from "@/lib/relatorio-os/ancora";
 import { emitidoNoIdioma, moedaNoIdioma, palavraNoIdioma, resultadoNoIdioma, textosRelatorio, type IdiomaRelatorio } from "@/lib/relatorio-os/idioma";
 
 /**
@@ -147,7 +148,7 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
               const fotosGerais = ve("checklistGeral") && ve("fotos") ? s.geral.fotos : [];
               const assinaturas = ve("assinaturas") ? s.assinaturas : [];
               return (
-                <div key={s.atividadeId} data-atividade-secao={s.numero}>
+                <div key={s.atividadeId} id={ancoraDaAtividade(s.atividadeId)} data-atividade-secao={s.numero} className="scroll-mt-4">
                   <div className="rounded-lg border border-surface-border p-3" style={{ breakInside: "avoid" }} data-atendimento-relatorio={s.numero} data-tempo={a.real ? "real" : "agendado"}>
                     <div className="flex items-baseline justify-between gap-3 flex-wrap" style={PRESO_AO_SEGUINTE}>
                       <h3 className="text-sm font-semibold text-ink">{t.atividade} {s.numero}<span className="font-normal text-ink-muted"> · {a.titulo}</span></h3>
