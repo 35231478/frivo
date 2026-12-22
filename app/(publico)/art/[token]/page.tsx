@@ -17,13 +17,14 @@ export const metadata: Metadata = { title: "Renovação da ART", robots: { index
 export default async function RenovacaoArtPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   let dados: Awaited<ReturnType<typeof abrirLinkRenovacao>>["dados"] | null = null;
+  let logo: string | null = null;
   let recusa: string | null = null;
-  try { dados = (await abrirLinkRenovacao(token)).dados; }
+  try { ({ dados, logo } = await abrirLinkRenovacao(token)); }
   catch (e) { recusa = e instanceof ErroArt ? e.message : "Link inválido."; }
 
   return (
     <main className="mx-auto max-w-xl space-y-5 px-4 py-8" data-renovacao-art>
-      {dados && <TopoDaEmpresa empresaNome={dados.empresaNome} logo={null} />}
+      {dados && <TopoDaEmpresa empresaNome={dados.empresaNome} logo={logo} />}
       {recusa || !dados ? (
         <div className="card flex items-start gap-3 p-5 text-sm" data-link-recusado>
           <AlertCircle className="h-5 w-5 shrink-0 text-atencao" />

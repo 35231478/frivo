@@ -91,11 +91,14 @@ As mensagens foram lidas uma a uma, com e sem dados; o link foi montado, nada fo
 | SAI-34 | Portal, pagamentos | O valor pago era o da conta, sem os juros, a multa e o desconto |
 | SAI-35 | Portal no celular | Descrição do pagamento e registro do responsável cortados; "—" sozinho no pedido de compra |
 | SAI-36 | Portal, relatório, link e e-mail da ART | "ART ART-1020039" quando o número foi digitado com o prefixo |
+| SAI-37 | Link de renovação da ART | Saía sem o logo da empresa, e a confirmação dizia "Obrigado!" |
+| SAI-38 | Link da documentação da equipe, no celular | Nome comprido cortado: 50 arquivos com o mesmo começo ficavam iguais; "ASO · ASO" repetido |
 
-Testes: `tests/unit/saida-mensagens-e-logo.test.ts`.
+Testes: `tests/unit/saida-mensagens-e-logo.test.ts` e `tests/unit/saida-aviso-etapa.test.ts`. Prints: `portal-celular.png`, `logo-branca-e-pesada.png` e `links-validos.png`, em `docs/prints/saidas/`.
 
 ## 5. Não testado
 
 - WhatsApp pela API da Meta: só o texto e o endereço do link foram conferidos.
-- Links válidos de ART, boleto, admissão e documentação: sem dado na base local, foram abertos só como inválidos.
+- Links de ART, boleto, admissão e documentação: abertos com dado de teste, sem percorrer o envio da ART nova nem as etapas da admissão.
+- Logo que já está cadastrada não é alterada; só a enviada a partir de agora.
 - As rotinas de contratos, orçamentos a fazer e push não tinham nada a enviar na base local.

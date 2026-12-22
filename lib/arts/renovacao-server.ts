@@ -281,7 +281,7 @@ async function linkValido(token: string, agora = new Date()) {
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) throw new ErroArt("Link inválido.", 404);
   const r = await prisma.artRenovacao.findUnique({ where: { tokenHash: hashToken(token) }, select: { id: true, empresaId: true, artId: true, artItemId: true, expiraEm: true, usadoEm: true, novaArtId: true } });
   if (!r) throw new ErroArt("Link inválido.", 404);
-  if (r.usadoEm) throw new ErroArt("Esta ART já foi renovada por este link. Obrigado!", 410);
+  if (r.usadoEm) throw new ErroArt("Esta ART já foi renovada por este link.", 410);
   if (r.expiraEm.getTime() < agora.getTime()) throw new ErroArt("Este link venceu. Peça um novo a quem enviou.", 410);
   return r;
 }
@@ -291,7 +291,8 @@ export async function abrirLinkRenovacao(token: string, agora = new Date()) {
   const r = await linkValido(token, agora);
   const c = await carregarAlvo(r.empresaId, { artId: r.artId, itemId: r.artItemId }, agora);
   if (!c || c.art.encerradaEm || c.item?.encerradoEm) throw new ErroArt("Esta ART já foi renovada ou encerrada.", 410);
-  return { dados: { ...c.dados, link: "", validadeLink: brData(r.expiraEm)! } };
+  const empresa = await prisma.empresa.findUnique({ where: { id: r.empresaId }, select: { logo: true } });
+  return { dados: { ...c.dados, link: "", validadeLink: brData(r.expiraEm)! }, logo: empresa?.logo ?? null };
 }
 
 /**
@@ -313,7 +314,7 @@ export async function receberRenovacao(token: string, d: RenovacaoInput, arquivo
   const nova = await criarComArquivo([g.ok ? g : null], () => prisma.$transaction(async (tx) => {
     // O link é usado uma vez só (corrida: quem marca primeiro leva)
     const marcou = await tx.artRenovacao.updateMany({ where: { id: r.id, usadoEm: null }, data: { usadoEm: agora } });
-    if (!marcou.count) throw new ErroArt("Esta ART já foi renovada por este link. Obrigado!", 410);
+    if (!marcou.count) throw new ErroArt("Esta ART já foi renovada por este link.", 410);
     const n = await tx.art.create({ data: {
       empresaId: r.empresaId, clienteId: antiga.clienteId, numero: d.numero, tipo: "INDIVIDUAL", responsavelTecnicoId: antiga.responsavelTecnicoId,
       registroRt: antiga.registroRt, inicio: diaCivilDeChave(d.inicio), termino: diaCivilDeChave(d.termino),
