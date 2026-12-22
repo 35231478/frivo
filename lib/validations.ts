@@ -819,6 +819,8 @@ export const aprovacaoPublicaSchema = z.object({
 // ─────────────────────────────────────────────
 
 export const medicaoItemSchema = z.object({
+  /** O id do item que já estava na fatura (na edição): o servidor guarda os vínculos dele (OS, orçamento, material) */
+  id: z.string().max(64).optional(),
   tipo: z.nativeEnum(TipoItemMedicao).default(TipoItemMedicao.SERVICO),
   servicoId: z.string().optional().nullable(),
   produtoId: z.string().optional().nullable(),

@@ -16,6 +16,7 @@
  */
 import type { Cliente, Contrato } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { inicioDiaBR } from "@/lib/fuso";
 import { enviarMedicao } from "@/lib/email";
 import { valoresPrevistos } from "@/lib/contratos/valor-parcela-server";
 import { contratoCobraNaCompetencia, passoCobranca, rotuloReferencia, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
@@ -51,9 +52,11 @@ interface Levantado { cliente: Cliente; contratos: Contrato[]; linhas: LinhaAFat
 
 async function levantar(empresaId: string, comp: Competencia): Promise<Map<string, Levantado>> {
   const { ano, mes } = comp;
-  const inicioMes = new Date(ano, mes - 1, 1);
-  const fimMes = new Date(ano, mes, 0, 23, 59, 59, 999);
-  const desde = new Date(ano, mes - 1 - MESES_PARA_TRAS, 1);
+  // Caçada FA-7: o mês de Brasília (antes, o do relógio do servidor, em UTC: a OS concluída no último dia depois das
+  // 21h caía na competência seguinte)
+  const inicioMes = inicioDiaBR(ano, mes - 1, 1);
+  const fimMes = new Date(inicioDiaBR(ano, mes, 1).getTime() - 1);
+  const desde = inicioDiaBR(ano, mes - 1 - MESES_PARA_TRAS, 1);
 
   const porCliente = new Map<string, Levantado>();
   const clientesIds = new Set<string>();
