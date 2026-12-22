@@ -22,6 +22,7 @@ import type { FiltrosVeiculos, OrdemVeiculos } from "@/lib/veiculo-listagem";
 import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
 import { GavetaImportacao } from "@/components/importacao/importar-planilha";
 import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
+import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 
 export type VeiculoLinha = {
   id: string;
@@ -158,7 +159,7 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
         )}
       </div>
 
-      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} estilo="field" />
+      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} estilo="field" padrao={TAMANHO_OPERACIONAL} />
     </div>
   );
 }

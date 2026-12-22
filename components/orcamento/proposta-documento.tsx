@@ -1,4 +1,5 @@
 import { MarcaCancelado } from "@/components/orcamento/marca-cancelado";
+import { rotuloDiaCurto, textoVigencia } from "@/lib/orcamentos/recorrencia";
 import {
   formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone,
   aplicarVariaveis, LABELS_PERIODICIDADE,
@@ -89,7 +90,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
   const vars: Record<string, string> = {
     cliente_nome: cliente.nomeFantasia ?? cliente.nome,
     valor_mensal: formatarMoeda(n(o.valorMensal)),
-    vigencia: o.vigenciaMeses ? `${o.vigenciaMeses} ${o.vigenciaMeses === 1 ? "mês" : "meses"}` : "a definir",
+    vigencia: textoVigencia(o.vigenciaMeses),
     frequencia: freqLabel ?? "a definir",
     data_inicio: o.dataInicioContrato ? formatarData(o.dataInicioContrato) : "a definir",
     responsavel_tecnico: responsavelTecnico?.nome ?? "a definir",
@@ -101,13 +102,13 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
   const qtds = quantidadesAlinhadas(o.servicos.map((s) => n(s.quantidade)));
   const condicoes = ([
     ["Periodicidade", freqLabel],
-    ["Vigência", o.vigenciaMeses ? vars.vigencia : null],
+    ["Vigência", vars.vigencia],
     ["Início", o.dataInicioContrato ? formatarData(o.dataInicioContrato) : null],
     ["Término", o.dataFimContrato ? formatarData(o.dataFimContrato) : null],
     ["Visitas por período", o.visitasPorPeriodo ? String(o.visitasPorPeriodo) : null],
     ["Dia de execução", o.diaExecucao ? `Dia ${o.diaExecucao}` : null],
     ["Condição de pagamento", o.condicaoPagamento?.trim()],
-    ["Dia de faturamento", o.diaFaturamento ? `Dia ${o.diaFaturamento}` : null],
+    ["Dia de faturamento", rotuloDiaCurto(o.diaFaturamento)],
     ["Pedido de compra", o.exigePcAntesNf ? "Necessário antes da emissão da nota fiscal" : null],
     ["Responsável técnico", responsavelTecnico ? rotuloRt(responsavelTecnico) : null],
     ["ART nº", o.artNumero?.trim()],

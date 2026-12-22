@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { DIAS_AVISO_VALIDADE } from "@/lib/colaborador/documentos";
 import { hojeDiaCivil } from "@/lib/fuso";
-import { lerPaginacao, um, type ParamsUrl } from "@/lib/listagem";
+import { lerPaginacao, um, type ParamsUrl, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 
 /**
  * Filtros/ordenação/indicadores da listagem de colaboradores (server-side) — mesmo
@@ -62,7 +62,7 @@ export function lerFiltrosColaboradores(sp: ParamsUrl): FiltrosColaboradores {
     aviso: AVISOS.includes(aviso) ? aviso : "",
     ordem: ORDENS.includes(ordem) ? ordem : "nome",
     dir: um(sp.dir) === "desc" ? "desc" : "asc",
-    ...lerPaginacao(sp),
+    ...lerPaginacao(sp, TAMANHO_OPERACIONAL),
   };
 }
 

@@ -14,8 +14,10 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, description, dica, backHref, actions }: PageHeaderProps) {
   return (
-    <div className="flex items-start justify-between mb-6 gap-4">
-      <div className="flex items-start gap-3">
+    // No celular as ações descem para a linha de baixo, à direita, em vez de passar da borda (o título leva a linha
+    // inteira); no computador, quando cabem, ficam na mesma linha como antes
+    <div className="flex flex-wrap items-start justify-between mb-6 gap-x-4 gap-y-3">
+      <div className="flex items-start gap-3 min-w-0">
         <Link
           href={backHref}
           aria-label="Voltar"
@@ -32,7 +34,7 @@ export function PageHeader({ title, description, dica, backHref, actions }: Page
           {description && <p className="text-sm text-ink-muted mt-1">{description}</p>}
         </div>
       </div>
-      {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
+      {actions && <div data-acoes-cabecalho className="flex flex-wrap items-center justify-end gap-2 max-sm:w-full sm:shrink-0">{actions}</div>}
     </div>
   );
 }

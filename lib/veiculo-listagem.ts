@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { chaveDiaBR, hojeDiaCivil, inicioHojeBR } from "@/lib/fuso";
 import { prisma } from "@/lib/prisma";
-import { lerPaginacao, um, type ParamsUrl } from "@/lib/listagem";
+import { lerPaginacao, um, type ParamsUrl, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
 import { whereChecklistNoPeriodo } from "@/lib/veiculos/frequencia-checklist";
 
@@ -48,7 +48,7 @@ export function lerFiltrosVeiculos(sp: ParamsUrl): FiltrosVeiculos {
     aviso: AVISOS.includes(aviso) ? aviso : "",
     ordem: ORDENS.includes(ordem) ? ordem : "placa",
     dir: um(sp.dir) === "desc" ? "desc" : "asc",
-    ...lerPaginacao(sp),
+    ...lerPaginacao(sp, TAMANHO_OPERACIONAL),
   };
 }
 
