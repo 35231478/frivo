@@ -12,7 +12,7 @@ import { lerPeriodo } from "@/lib/periodo";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import { saldoPrevisto } from "@/lib/financeiro/fluxo-caixa";
 import { linhasMedicaoCompleta, rotuloMedicao } from "@/lib/faturamento/fatura";
-import { cancelarParcelas, reajustarParcelas, recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
+import { cancelarParcelas, faixasDeDias, reajustarParcelas, recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
@@ -1080,7 +1080,7 @@ export async function resumoFinanceiro(empresaId: string) {
       const fim = new Date(inicioMesDiaCivil(agora, -i + 1).getTime() - 1);
       const [ent, sai] = await Promise.all([
         recebidoNoPeriodo(empresaId, { gte: ini, lte: fim }),
-        prisma.pagamentoContaPagar.aggregate({ where: { contaPagar: { empresaId }, dataPagamento: { gte: ini, lte: fim }, ...PAGAMENTO_VALENDO }, _sum: { valor: true } }),
+        prisma.pagamentoContaPagar.aggregate({ where: { contaPagar: { empresaId, status: { not: "CANCELADO" } }, OR: faixasDeDias({ gte: ini, lte: fim }).map((f) => ({ dataPagamento: f })), ...PAGAMENTO_VALENDO }, _sum: { valor: true } }),
       ]);
       return {
         mes: formatarData(ini, "MMM"),
