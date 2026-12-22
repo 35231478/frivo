@@ -9,7 +9,8 @@
  *   distribuirRateio; os centavos que sobram vão para a primeira linha). Sem isso a conta inteira iria para o centro
  *   principal, e a obra que divide uma compra com outra apareceria com o custo todo.
  * - As retenções da fatura seguem os centros da conta a receber, na mesma proporção (a categoria fica a delas).
- * - O que não tem centro de custo fica na coluna "Sem centro de custo"; a última coluna é o total, que fecha com a DRE.
+ * - O que não tem centro de custo fica na coluna "Sem centro de custo"; a última coluna é o total, que fecha com a DRE
+ *   (as duas leem a mesma fonte: dre-centros-server › dividirPelosRateios).
  */
 import {
   montarDreColunas, type CategoriaDre, type LinhaEstruturaDre, type MovimentoDre, type ResultadoDre, type SecaoDre, type ValoresDre,

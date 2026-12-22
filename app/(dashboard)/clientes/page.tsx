@@ -19,6 +19,7 @@ import { ehOrdemDeVisita, ordenarPorVisita, SEM_VISITAS } from "@/lib/clientes/v
 import { ordenarPorNomeExibido } from "@/lib/clientes/nome-exibido";
 
 import { ClienteAcoes } from "@/components/clientes/cliente-acoes";
+import { ExcluirCliente } from "@/components/clientes/excluir-cliente";
 import { clientesExcluiveis } from "@/lib/clientes/exclusao-server";
 import { selosDePerfil } from "@/lib/clientes/perfis";
 import { CopiarDocumento } from "@/components/clientes/copiar-documento";
@@ -142,9 +143,11 @@ export default async function ClientesPage({
                     </span>
                     {!c.ativo && <span className="font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>}
                     <SelosPerfil cliente={c} />
+                    {/* Frente F, item 5: no cartão a lixeira fica no rodapé (a linha de ícones do topo não aperta o nome) */}
+                    {excluiveis.has(c.id) && <ExcluirCliente id={c.id} nome={c.nomeFantasia ?? c.nome} rotulo className="inline-flex items-center gap-1 min-h-[44px] px-1.5 rounded text-[11px] font-semibold text-ink-muted" />}
                   </div>
                 </div>
-                <ClienteAcoes id={c.id} nome={c.nomeFantasia ?? c.nome} ativo={c.ativo} excluivel={excluiveis.has(c.id)} />
+                <ClienteAcoes id={c.id} nome={c.nomeFantasia ?? c.nome} ativo={c.ativo} />
               </li>
             );
           })}
@@ -166,7 +169,7 @@ export default async function ClientesPage({
             { id: "etiquetas", titulo: "Etiquetas", largura: 180, classe: "truncate", oculta: true },
             { id: "unidades", titulo: "Locais", largura: 96, alinhar: "centro", ordenar: "unidades", oculta: true },
             { id: "os", titulo: "OS", largura: 60, alinhar: "centro", ordenar: "os", oculta: true },
-            { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 152, alinhar: "direita", classe: "py-0.5" },
+            { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 192, alinhar: "direita", classe: "py-0.5" },
           ]}
           linhas={clientes.map((c) => {
             const nome = c.nomeFantasia ?? c.nome;

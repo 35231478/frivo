@@ -2,7 +2,8 @@
  * Cobrança C7 — Pagar fatura (PostgreSQL real), pela rota POST /api/contas-bancarias/[id]/pagar-fatura:
  *  - grava a transferência da conta corrente para o cartão, ligada à fatura escolhida (fatura_mes), com a descrição;
  *  - a fatura escolhida vale mesmo quando a data cairia em outra (pagar a fatura aberta antes do fechamento);
- *  - pagamento em parte; o que passa do que falta é recusado; a fatura paga não aceita mais;
+ *  - pagamento em parte; o que passa do que falta vira crédito no cartão e abate a próxima fatura (respostas do Edione,
+ *    padrão Conta Azul); a fatura paga não aceita mais;
  *  - recusa: origem cartão, conta de outra empresa, cartão de outra empresa, fatura que não existe, mês inválido,
  *    data depois de hoje, cartão sem os dias, conta que não é cartão, sem a permissão Fluxo de caixa;
  *  - na conta corrente, o pagamento é candidato da conciliação (a transferência de sempre).
@@ -121,12 +122,12 @@ describe.skipIf(!URL_PG)("Cobrança C7: Pagar fatura (PostgreSQL real)", () => {
     expect(await fatura("2027-01")).toMatchObject({ pago: 100, aPagar: 200.3 });
   });
 
-  it("o que passa do que falta é recusado; pagar o resto quita; a fatura paga não aceita mais", async () => {
-    const acima = await pagar("cartao", { mes: "2027-01", contaOrigemId: "cc", data: "2027-01-20", valor: 250 });
-    expect(acima.status).toBe(400);
-    expect(acima.json.campos.valor).toMatch(/^O valor passa do que falta pagar nesta fatura \(R\$\s200,30\)\.$/);
-    expect((await pagar("cartao", { mes: "2027-01", contaOrigemId: "cc", data: "2027-01-20", valor: 200.3 })).status).toBe(201);
-    expect(await fatura("2027-01")).toMatchObject({ pago: 300.3, aPagar: 0, situacao: "PAGA" });
+  it("o que passa do que falta vira crédito no cartão e abate a próxima fatura; a fatura paga não aceita mais", async () => {
+    // Faltam 200,30 em jan; paga 200,40: quita jan e sobram 0,10 de crédito, que passam para fev
+    expect((await pagar("cartao", { mes: "2027-01", contaOrigemId: "cc", data: "2027-01-20", valor: 200.4 })).status).toBe(201);
+    expect(await fatura("2027-01")).toMatchObject({ pago: 300.4, aPagar: 0, credito: 0.1, situacao: "PAGA" });
+    // fev: 50 de compras, 50 pagos e 0,10 de crédito de jan: nada a pagar e o crédito segue adiante
+    expect(await fatura("2027-02")).toMatchObject({ total: 50, pago: 50, creditoAnterior: 0.1, aPagar: 0, credito: 0.1 });
     const deNovo = await pagar("cartao", { mes: "2027-01", contaOrigemId: "cc", data: "2027-01-20", valor: 1 });
     expect(deNovo).toMatchObject({ status: 400, json: { erro: MSG_PAGAR_FATURA.jaPaga } });
   });
@@ -172,7 +173,7 @@ describe.skipIf(!URL_PG)("Cobrança C7: Pagar fatura (PostgreSQL real)", () => {
     const pags = lista.filter((c) => c.origem === "TRANSFERENCIA").map((c) => [c.tipo, c.valor, c.nome, c.descricao]).sort();
     expect(pags).toEqual([
       ["SAIDA", 100, "Visa Empresa", "Pagamento da fatura jan/2027 — Visa Empresa"],
-      ["SAIDA", 200.3, "Visa Empresa", "Pagamento da fatura jan/2027 — Visa Empresa"],
+      ["SAIDA", 200.4, "Visa Empresa", "Pagamento da fatura jan/2027 — Visa Empresa"],
       ["SAIDA", 50, "Visa Empresa", "Pagamento da fatura fev/2027 — Visa Empresa"],
     ].sort());
   });

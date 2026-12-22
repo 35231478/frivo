@@ -8130,6 +8130,16 @@ model NotaRecebida {
   fornecedorId   String?   @map("fornecedor_id")
   contaPagarId   String?   @map("conta_pagar_id")
   notaCompraId   String?   @map("nota_compra_id")
+  /// PR3 (prisma/sql/2027-06-29_notas_recebidas_nfe.sql), só NF-e: a última manifestação do destinatário
+  /// CIENCIA (o PlugNotas faz sozinho) | CONFIRMACAO | DESCONHECIMENTO | NAO_REALIZADA
+  manifestacao              String?
+  /// PROCESSANDO (enviada, a SEFAZ ainda não respondeu) | REGISTRADA | REJEITADA
+  manifestacaoSituacao      String?   @map("manifestacao_situacao")
+  manifestacaoEm            DateTime? @map("manifestacao_em")
+  /// A resposta da SEFAZ (ou o erro do PlugNotas, já sem segredos)
+  manifestacaoResposta      String?   @map("manifestacao_resposta")
+  /// A justificativa da "Operação não realizada" (15 a 255 caracteres, regra da SEFAZ)
+  manifestacaoJustificativa String?   @map("manifestacao_justificativa")
   /// Quando o Frivo trouxe a nota
   recebidaEm     DateTime  @default(now()) @map("recebida_em")
   criadoEm       DateTime  @default(now()) @map("criado_em")
@@ -8297,6 +8307,8 @@ model EmpresaFiscal {
   recebidasBuscaEm       DateTime? @map("recebidas_busca_em")
   recebidasErro          String?   @map("recebidas_erro")
   recebidasErroEm        DateTime? @map("recebidas_erro_em")
+  /// PR3 (prisma/sql/2027-06-29_notas_recebidas_nfe.sql): quando a Distribuição DF-e (NF-e) foi ligada no PlugNotas
+  recebidasNfeEm         DateTime? @map("recebidas_nfe_em")
   atualizadoPorId        String?   @map("atualizado_por_id")
   criadoEm               DateTime  @default(now()) @map("criado_em")
   atualizadoEm           DateTime  @updatedAt @map("atualizado_em")

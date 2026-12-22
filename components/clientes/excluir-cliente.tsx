@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
  * Excluir cliente (Frente F, item 5): o ícone só aparece no cadastro sem nenhum histórico (a lista calcula, a rota
  * confere de novo). Pergunta antes; recusado (apareceu histórico no meio), o motivo aparece e a lista fica.
  */
-export function ExcluirCliente({ id, nome, className }: { id: string; nome: string; className?: string }) {
+/** `rotulo`: com o texto "Excluir" ao lado (o cartão do celular); sem ele, só o ícone (a linha da tabela) */
+export function ExcluirCliente({ id, nome, className, rotulo = false }: { id: string; nome: string; className?: string; rotulo?: boolean }) {
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false);
   async function excluir() {
@@ -31,7 +32,7 @@ export function ExcluirCliente({ id, nome, className }: { id: string; nome: stri
   return (
     <button type="button" onClick={excluir} disabled={ocupado} aria-label={`Excluir ${nome}`} title="Excluir (sem histórico)"
       className={cn(className, "hover:!text-atrasado-texto hover:!bg-atrasado-claro")} data-excluir-cliente={id}>
-      <Trash2 className="w-4 h-4" aria-hidden />
+      <Trash2 className={rotulo ? "w-3.5 h-3.5" : "w-4 h-4"} aria-hidden />{rotulo && <span>Excluir</span>}
     </button>
   );
 }
