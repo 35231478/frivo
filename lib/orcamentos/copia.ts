@@ -37,21 +37,22 @@ export function copiaDoOrcamento<T extends OrcamentoParaCopiar>(
     responsavelPadrao?: string | null;
   },
 ) {
-  const { id: _id, codigo: _codigo, validadeEm: _validade, osPreCarregadas: _os, ...resto } = original;
-  const semId = <L extends Linha>(l: L) => {
+  const { id: _id, codigo: _codigo, validadeEm: _validade, osPreCarregadas: _os, proposta, servicos, produtos, ordensServicoIds: _ordens, ...resto } = original;
+  // A linha volta com o mesmo formato, só com o id vazio (linha nova) e os materiais sem id
+  const semId = <L extends Linha>(l: L): L => {
     const { id: _l, materiais, ...linha } = l;
-    return { ...linha, id: "", ...(materiais ? { materiais: materiais.map(({ id: _m, ...m }) => m) } : {}) };
+    return { ...linha, id: "", ...(materiais ? { materiais: materiais.map(({ id: _m, ...m }) => m) } : {}) } as unknown as L;
   };
-  const rt = original.proposta?.responsavelTecnicoId;
+  const rt = proposta?.responsavelTecnicoId;
   return {
     ...resto,
-    servicos: original.servicos.map(semId),
-    produtos: original.produtos.map(semId),
+    servicos: servicos.map(semId) as T["servicos"],
+    produtos: produtos.map(semId) as T["produtos"],
     ordensServicoIds: [] as string[],
     validadeEm: null,
     cobrancaMateriais: cobrancaMateriais ?? null,
-    proposta: original.proposta
-      ? { ...original.proposta, artId: null, artNumero: null, responsavelTecnicoId: rt && responsaveisTecnicos.includes(rt) ? rt : responsavelPadrao ?? null }
-      : original.proposta,
+    proposta: proposta
+      ? { ...proposta, artId: null, artNumero: null, responsavelTecnicoId: rt && responsaveisTecnicos.includes(rt) ? rt : responsavelPadrao ?? null }
+      : undefined,
   };
 }
