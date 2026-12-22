@@ -29,7 +29,7 @@ Financeiro › Histórico. Sem tela nova e sem SQL.
 | Folha: salário, benefícios e lançamentos | Só quem mexeu por último | Antes e depois | Financeiro › Histórico |
 | Cadastros: criar, editar, inativar, reativar, excluir | Sem registro | Antes e depois | Financeiro › Histórico |
 | Veículo, colaborador e equipe: inativar e reativar | Só o inativar, na observação | Os dois | Financeiro › Histórico |
-| Exclusão de ART, licitação, documento da empresa, conta bancária, categoria, endereço, manutenção de veículo, PMOC e anexos | Sem registro | Quem e o nome | Financeiro › Histórico (PMOC, no plano) |
+| Exclusão de ART, licitação (e lance e pedido dela), grupo do DRE, documento da empresa, conta bancária, categoria, endereço, manutenção de veículo, PMOC e anexos | Sem registro | Quem e o nome | Financeiro › Histórico (PMOC, no plano) |
 | Exportação em massa: listas, relatórios, planilhas, notas em lote, pacote do contador | Sem registro consultável | O que saiu, quantas linhas, formato | Financeiro › Histórico |
 | Exportação completa da empresa | Já registrava | Igual | Configurações › Exportar dados |
 
@@ -50,7 +50,7 @@ só como "Outros dados alterados". Nada de uma empresa aparece na outra. Nenhum 
 ## Ficaram de fora
 
 Sem efeito em dinheiro, acesso ou documento fiscal: contagem de estoque sem item contado, retorno programado, modelos de e-mail e de WhatsApp, relatório personalizado e agendado, composição e modelo de
-obra.
+obra. Também os itens, exigências e prazos dentro da ficha da licitação, que são o rascunho da proposta.
 
 ## Decisão para o Edione
 

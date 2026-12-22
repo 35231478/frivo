@@ -23,6 +23,8 @@ import {
   type ExigenciaInput, type SituacaoExigencia,
 } from "@/lib/licitacoes/habilitacao";
 import { bloqueioDoAchado, detalheDe, origemDoAchado, type DetalheAchado, type SituacaoAchado, type TipoAchado } from "@/lib/licitacoes/leitura";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { valorDaTrilha } from "@/lib/auditoria/trilha";
 
 type Tx = Prisma.TransactionClient;
 const num = (d: Prisma.Decimal | null | undefined) => (d == null ? null : Number(d));
@@ -301,9 +303,14 @@ export async function criarLance(empresaId: string, usuarioId: string, licitacao
   });
 }
 
-export async function excluirLance(empresaId: string, licitacaoId: string, id: string): Promise<void> {
+export async function excluirLance(empresaId: string, usuarioId: string, licitacaoId: string, id: string): Promise<void> {
+  const era = await prisma.licitacaoLance.findFirst({ where: { id, licitacaoId, empresaId }, select: { valor: true, nosso: true, licitante: true, licitacao: { select: { numero: true } } } });
   const r = await prisma.licitacaoLance.deleteMany({ where: { id, licitacaoId, empresaId } });
   if (!r.count) throw new ErroLicitacao("Lance não encontrado.", 404);
+  if (era) await registrarTrilha({
+    empresaId, usuarioId, grupo: "LICITACAO", acao: "Excluiu um lance da licitação", nome: era.licitacao.numero,
+    mudancas: [`Valor: ${valorDaTrilha(era.valor, "moeda")}`, era.nosso ? "Lance da empresa" : `Licitante: ${era.licitante ?? "não informado"}`],
+  });
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -472,9 +479,14 @@ export async function criarPedido(empresaId: string, usuarioId: string, licitaca
   });
 }
 
-export async function excluirPedido(empresaId: string, licitacaoId: string, id: string): Promise<void> {
+export async function excluirPedido(empresaId: string, usuarioId: string, licitacaoId: string, id: string): Promise<void> {
+  const era = await prisma.licitacaoPedido.findFirst({ where: { id, licitacaoId, empresaId }, select: { numero: true, data: true, licitacao: { select: { numero: true } } } });
   const r = await prisma.licitacaoPedido.deleteMany({ where: { id, licitacaoId, empresaId } });
   if (!r.count) throw new ErroLicitacao("Pedido não encontrado.", 404);
+  if (era) await registrarTrilha({
+    empresaId, usuarioId, grupo: "LICITACAO", acao: "Excluiu um pedido da licitação", nome: era.licitacao.numero,
+    mudancas: [`Pedido: ${era.numero}`, `Data: ${valorDaTrilha(era.data, "data")}`],
+  });
 }
 
 /** O órgão no cadastro de clientes (null: solta). O contrato ligado a outro cliente é solto junto. */

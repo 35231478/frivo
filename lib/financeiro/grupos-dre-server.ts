@@ -8,6 +8,7 @@ import { ehSecaoDre, type SecaoDre } from "@/lib/financeiro/dre";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { ErroPlano } from "@/lib/financeiro/plano-categorias-server";
 import { MSG_GRUPOS_DRE, reordenar, type GrupoDreProprio } from "@/lib/financeiro/grupos-dre";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 export async function gruposDreDaEmpresa(empresaId: string, db: Db = prisma): Promise<GrupoDreProprio[]> {
   const linhas = await db.dreGrupo.findMany({ where: { empresaId }, select: { id: true, secao: true, nome: true, ordem: true }, orderBy: [{ ordem: "asc" }, { nome: "asc" }] });
@@ -59,10 +60,12 @@ export async function alterarGrupoDre(empresaId: string, id: string, d: { nome?:
   });
 }
 
-export async function excluirGrupoDre(empresaId: string, id: string): Promise<void> {
+export async function excluirGrupoDre(empresaId: string, id: string, usuarioId: string): Promise<void> {
+  const era = await prisma.dreGrupo.findFirst({ where: { id, empresaId }, select: { nome: true } });
   const r = await prisma.$transaction(async (tx) => {
     await tx.categoriaFinanceira.updateMany({ where: { empresaId, dreGrupoId: id }, data: { dreGrupoId: null } });
     return tx.dreGrupo.deleteMany({ where: { id, empresaId } });
   });
   if (!r.count) throw new ErroPlano(MSG_GRUPOS_DRE.naoEncontrado, 404);
+  await registrarTrilha({ empresaId, usuarioId, grupo: "CADASTRO", acao: "Excluiu o grupo do DRE", nome: era?.nome });
 }
