@@ -231,3 +231,35 @@ describe("o que grava", () => {
     expect(textoGravados(c({ tudoNormal: ["a", "b"], pecas: [{ descricao: "x", quantidade: 1, unidade: "un", trecho: "" }], observacao: "y" }))).toBe("Gravado: 2 respostas, 1 material e a observação.");
   });
 });
+
+describe("ajustes do #1343", () => {
+  it("medição que faltou: o número ali mesmo, com a unidade do item; entra na gravação", async () => {
+    const onGravar = vi.fn();
+    await render(createElement(ConferirEquipamento, { s: contado({ faltam: [{ itemId: "descarga", texto: "Pressão de descarga", tipoResposta: "MEDICAO", unidade: "psi" }] }), passo: 0, total: 1, onGravar, onPular: vi.fn() }));
+    expect(document.body.textContent).not.toMatch(/Responda no checklist/);
+    expect(q("[data-unidade-medicao]")!.textContent).toBe("psi");
+    const inp = q<HTMLInputElement>("[data-valor-medicao]")!;
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => { set.call(inp, "310,5"); inp.dispatchEvent(new Event("input", { bubbles: true })); });
+    await tocar("[data-usar-valor]");
+    expect(q("[data-usar-valor]")!.textContent).toMatch(/Usado/);
+    await tocar("[data-confirmar-contar]");
+    expect(onGravar.mock.calls[0][0].itens).toEqual([expect.objectContaining({ itemId: "descarga", valor: 310.5, unidade: "psi" })]);
+  });
+
+  it("problema e solução: pergunta a situação final (OK ou Atenção) e leva o que houve na observação", async () => {
+    const onGravar = vi.fn();
+    await render(createElement(ConferirEquipamento, { s: contado({ perguntas: [
+      { chave: "final:dreno", tipo: "situacao_final", itemId: "dreno", trecho: "o dreno tava entupidu, desentupi", texto: "Dreno e bandeja: a fala tem o problema e o que foi feito. Como ficou?" },
+    ] }), passo: 0, total: 1, onGravar, onPular: vi.fn() }));
+    const chips = qs("[data-pergunta-contar='situacao_final'] [data-chip-contar]");
+    expect(chips.map((c) => c.getAttribute("data-chip-contar"))).toEqual(["OK", "ATENCAO"]);
+    expect(q("[data-confirmar-contar]")!.textContent).toBe("Nada confirmado");
+    await tocar(chips[0]);
+    await tocar("[data-confirmar-contar]");
+    const c = onGravar.mock.calls[0][0];
+    expect(c.itens).toEqual([expect.objectContaining({ itemId: "dreno", status: "OK", observacao: "o dreno tava entupidu, desentupi" })]);
+    const ops = operacoesDaConferencia("at1", { equipamento: { id: "e2" }, observacao: null, situacao: null, necessidade: null } as any, c) as any[];
+    expect(ops[0].dados).toEqual({ status: "OK", observacao: "o dreno tava entupidu, desentupi" });
+  });
+});

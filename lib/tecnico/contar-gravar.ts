@@ -31,7 +31,7 @@ export function operacoesDaConferencia(atividadeId: string, e: Pick<EquipamentoT
   const op = (o: Record<string, unknown>) => ops.push({ ...o, atividadeId, equipamentoId } as unknown as NovaOperacao);
   for (const p of c.itens) {
     const dados: Record<string, unknown> = p.valor !== undefined ? { valor: p.valor, ...(p.unidade && { unidade: p.unidade }) }
-      : p.status ? { status: p.status, ...(p.status === "ATENCAO" && p.observacao && { observacao: p.observacao.slice(0, MAX_OBSERVACAO_EQUIP) }) }
+      : p.status ? { status: p.status, ...(p.observacao && { observacao: p.observacao.slice(0, MAX_OBSERVACAO_EQUIP) }) }
       : p.observacao ? { observacao: p.observacao.slice(0, MAX_OBSERVACAO_EQUIP) } : {};
     if (Object.keys(dados).length) op({ tipo: "resposta", itemId: p.itemId, dados });
   }

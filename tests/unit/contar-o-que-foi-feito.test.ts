@@ -210,7 +210,8 @@ describe("a fala do campo (o caso dos prints)", () => {
     const c1 = doEquip(r, "c1")!;
     const porItem = Object.fromEntries(c1.itens.map((i) => [i.itemId, i]));
     expect(porItem.filtros).toMatchObject({ status: "OK", trecho: "ééé no split do consultório 1 limpei os filtros" });
-    expect(porItem.dreno).toMatchObject({ status: "ATENCAO", trecho: "o dreno tava entupidu" });
+    expect(porItem.dreno).toBeUndefined();
+    expect(c1.perguntas).toContainEqual(expect.objectContaining({ tipo: "situacao_final", itemId: "dreno", trecho: "o dreno tava entupidu, desentupi" }));
     expect(porItem.succao).toMatchObject({ valor: 120, unidade: "psi" });
     expect(c1.pecas).toEqual([expect.objectContaining({ descricao: "filtros de ar", quantidade: 2, trecho: "troquei dois filtros de ar" })]);
     expect(c1.parado).toBeNull();
@@ -223,5 +224,31 @@ describe("a fala do campo (o caso dos prints)", () => {
   it("o fragmento que não cita item vira observação (não se perde)", () => {
     const r = contarPelaRegra("limpei os filtros, o cliente pediu orçamento da cortina", qa());
     expect(doEquip(r, "c1")?.observacao).toBe("o cliente pediu orçamento da cortina");
+  });
+});
+
+describe("problema e solução na mesma fala", () => {
+  it("entupido, desentupi: pergunta a situação final (não escolhe), com o trecho todo", () => {
+    const r = contarPelaRegra("o dreno tava entupidu, desentupi", ctx());
+    const e = doEquip(r, "e2")!;
+    expect(e.itens).toEqual([]);
+    expect(e.perguntas).toEqual([expect.objectContaining({ tipo: "situacao_final", itemId: "dreno", trecho: "o dreno tava entupidu, desentupi" })]);
+    expect(e.faltam.some((f) => f.itemId === "dreno")).toBe(false);
+  });
+  it("a solução citando o item de novo também pergunta", () => {
+    const r = contarPelaRegra("o dreno estava entupido, desentupi o dreno", ctx());
+    expect(doEquip(r, "e2")?.perguntas).toEqual([expect.objectContaining({ tipo: "situacao_final", itemId: "dreno" })]);
+  });
+  it("disse como ficou: OK, com o que houve na observação", () => {
+    const r = contarPelaRegra("o dreno estava entupido, desentupi e ficou ok", ctx());
+    expect(doEquip(r, "e2")?.itens).toEqual([expect.objectContaining({ itemId: "dreno", status: "OK", observacao: expect.stringContaining("entupido") })]);
+  });
+  it("só o problema continua Atenção", () => {
+    const r = contarPelaRegra("o dreno estava entupido", ctx());
+    expect(doEquip(r, "e2")?.itens).toEqual([expect.objectContaining({ itemId: "dreno", status: "ATENCAO" })]);
+  });
+  it("a medição que faltou leva a unidade do item", () => {
+    const r = contarPelaRegra("limpei os filtros", ctx());
+    expect(doEquip(r, "e2")?.faltam).toContainEqual({ itemId: "succao", texto: "Pressão de sucção", tipoResposta: "MEDICAO", unidade: "psi" });
   });
 });

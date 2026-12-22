@@ -405,7 +405,8 @@ export function ConferirEquipamento({ s, passo, total, onGravar, onPular }: {
                 {f.tipoResposta === "OK_ATENCAO_NA" ? (
                   <Chips valor={respostas[f.itemId]?.status} onEscolher={(st) => responder({ itemId: f.itemId, texto: f.texto, trecho: "", status: st, umAUm: null, atual: null, origem: "regra" })} />
                 ) : f.tipoResposta === "MEDICAO" ? (
-                  <p className="text-sm text-ink-muted">Responda no checklist.</p>
+                  <CampoMedicao titulo={f.texto} unidade={f.unidade ?? null} usado={respostas[f.itemId]?.valor}
+                    onUsar={(valor) => responder({ itemId: f.itemId, texto: f.texto, trecho: "", valor, unidade: f.unidade ?? null, umAUm: null, atual: null, origem: "regra" })} />
                 ) : null}
               </li>
             ))}
@@ -481,10 +482,33 @@ function LinhaExtra({ chave, titulo, trecho, tirado, onTirar }: { chave: string;
   );
 }
 
-function Chips({ valor, onEscolher }: { valor?: StatusContar; onEscolher: (s: StatusContar) => void }) {
+/** O número da medição ali mesmo (a que faltou falar), com a unidade do item */
+function CampoMedicao({ titulo, unidade, usado, sugestao, onUsar }: {
+  titulo: string; unidade: string | null; usado?: number; sugestao?: number; onUsar: (valor: number) => void;
+}) {
+  const [num, setNum] = useState(sugestao !== undefined ? String(sugestao).replace(".", ",") : "");
+  const n = lerNumero(num);
+  const igual = usado !== undefined && n === usado;
   return (
-    <div className="grid grid-cols-3 gap-2">
-      {(["OK", "ATENCAO", "NAO_SE_APLICA"] as StatusContar[]).map((st) => (
+    <div className="flex items-center gap-2" data-campo-medicao>
+      <div className="flex-1 min-w-0 flex items-center rounded-card border border-surface-border bg-white focus-within:ring-2 focus-within:ring-acento">
+        <input value={num} onChange={(ev) => setNum(ev.target.value)} inputMode="decimal" aria-label={`Valor: ${titulo}`} data-valor-medicao
+          className="flex-1 min-w-0 min-h-[44px] rounded-card px-3 text-base text-ink focus:outline-none" />
+        {unidade && <span className="shrink-0 pr-3 text-sm text-ink-muted" data-unidade-medicao>{unidade}</span>}
+      </div>
+      <button type="button" disabled={n === null || Number.isNaN(n) || igual} onClick={() => onUsar(n!)} data-usar-valor
+        className={cn("shrink-0 min-h-[44px] px-4 rounded-card text-sm font-semibold inline-flex items-center gap-1 touch-target",
+          igual ? "border border-ink bg-white text-ink" : "bg-acento text-white disabled:bg-surface-alt disabled:text-ink-muted")}>
+        {igual ? <><Check className="w-4 h-4" aria-hidden /> Usado</> : "Usar"}
+      </button>
+    </div>
+  );
+}
+
+function Chips({ valor, onEscolher, opcoes = ["OK", "ATENCAO", "NAO_SE_APLICA"] }: { valor?: StatusContar; onEscolher: (s: StatusContar) => void; opcoes?: StatusContar[] }) {
+  return (
+    <div className={cn("grid gap-2", opcoes.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
+      {opcoes.map((st) => (
         <button key={st} type="button" onClick={() => onEscolher(st)} aria-pressed={valor === st} data-chip-contar={st}
           className={cn("min-h-[44px] rounded-card border text-sm font-semibold touch-target", valor === st ? "border-ink bg-surface-alt text-ink" : "border-surface-border bg-white text-ink")}>
           {ROTULO_STATUS_CURTO[st]}
@@ -506,7 +530,12 @@ function CartaoPergunta({ p, onResponder }: { p: PerguntaContar; onResponder: (r
       {p.itemId && p.tipo === "sem_status" && (
         <Chips onEscolher={(st) => onResponder({ itemId: p.itemId!, texto: titulo, trecho: p.trecho, status: st, umAUm: null, atual: null, origem: "regra" })} />
       )}
-      {p.itemId && p.tipo !== "sem_status" && (
+      {/* o problema e a solução na fala: ele diz a situação final; o que houve vai na observação do item */}
+      {p.itemId && p.tipo === "situacao_final" && (
+        <Chips opcoes={["OK", "ATENCAO"]}
+          onEscolher={(st) => onResponder({ itemId: p.itemId!, texto: titulo, trecho: p.trecho, status: st, observacao: p.trecho.slice(0, 2000), umAUm: null, atual: null, origem: "regra" })} />
+      )}
+      {p.itemId && p.tipo !== "sem_status" && p.tipo !== "situacao_final" && (
         <div className="flex gap-2">
           <input value={num} onChange={(ev) => setNum(ev.target.value)} inputMode="decimal" aria-label={`Valor: ${titulo}`} data-valor-pergunta
             className="flex-1 min-w-0 min-h-[44px] rounded-card border border-surface-border px-3 text-base text-ink" />
