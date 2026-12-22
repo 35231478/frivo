@@ -31,7 +31,8 @@ describe("E4.1 — separação de material (regra pura)", () => {
     expect(moduloDaRota("/estoque/separacao")).toBeNull();
     expect(moduloDaRota("/estoque/separacao/os1")).toBeNull();
     expect(moduloDaRota("/estoque")).toBe("estoque");
-    expect(moduloDaRota("/estoque/notas")).toBe("estoque");
+    // as notas recebidas abrem também pelo fiscal (acesso e contador, PR 3): a página confere
+    expect(moduloDaRota("/estoque/notas")).toBeNull();
     expect(pode(PRESETS.SUPERVISOR, "estoque", "separar")).toBe(true);
     expect(pode(PRESETS.FINANCEIRO, "estoque", "separar")).toBe(false);
     expect(pode(PRESETS.TECNICO, "estoque", "separar")).toBe(false);

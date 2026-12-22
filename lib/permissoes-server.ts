@@ -71,6 +71,19 @@ export async function exigirAlgumaPermissao(lista: [modulo: string, acao: Acao][
 }
 
 /**
+ * Acesso e contador, PR 3: as notas RECEBIDAS (NF-e de compra: XML, DANFE, visualização). Abrem para quem tem
+ * "Estoque › Visualizar" OU "Financeiro › Fiscal" (o contador), mas continuam do módulo Estoque: com ele desligado,
+ * 403 como antes (a página /estoque/notas também exige o módulo).
+ */
+export async function exigirNotaRecebida() {
+  const guard = await exigirAlgumaPermissao([["estoque", "visualizar"], ["financeiro", "fiscal"]]);
+  if (guard.erro) return guard;
+  const barrado = await moduloBarra((guard.session.user as any).empresaId, "estoque", "visualizar");
+  if (barrado) return { erro: true as const, resposta: barrado };
+  return guard;
+}
+
+/**
  * Portão de módulo para a rota que NÃO passa por `exigirPermissao` — as que conferem `pode()` na mão
  * porque aceitam várias portas (os pedidos de compra, que a OS e o orçamento também criam), e as dos
  * módulos que NÃO têm par próprio no RBAC (App do colaborador, Mapa, Portal: o gate deles é pela rota).
