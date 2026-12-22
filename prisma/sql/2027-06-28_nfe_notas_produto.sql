@@ -122,27 +122,27 @@ CREATE INDEX IF NOT EXISTS "notas_fiscais_produto_eventos_nota_id_idx" ON "notas
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'notas_fiscais_produto_empresa_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'notas_fiscais_produto_empresa_id_fkey' AND conrelid = '"notas_fiscais_produto"'::regclass) THEN
     ALTER TABLE "notas_fiscais_produto" ADD CONSTRAINT "notas_fiscais_produto_empresa_id_fkey"
       FOREIGN KEY ("empresa_id") REFERENCES "empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'notas_fiscais_produto_cliente_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'notas_fiscais_produto_cliente_id_fkey' AND conrelid = '"notas_fiscais_produto"'::regclass) THEN
     ALTER TABLE "notas_fiscais_produto" ADD CONSTRAINT "notas_fiscais_produto_cliente_id_fkey"
       FOREIGN KEY ("cliente_id") REFERENCES "clientes"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'notas_fiscais_produto_conta_receber_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'notas_fiscais_produto_conta_receber_id_fkey' AND conrelid = '"notas_fiscais_produto"'::regclass) THEN
     ALTER TABLE "notas_fiscais_produto" ADD CONSTRAINT "notas_fiscais_produto_conta_receber_id_fkey"
       FOREIGN KEY ("conta_receber_id") REFERENCES "contas_receber"("id") ON DELETE SET NULL ON UPDATE CASCADE;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'notas_fiscais_produto_orcamento_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'notas_fiscais_produto_orcamento_id_fkey' AND conrelid = '"notas_fiscais_produto"'::regclass) THEN
     ALTER TABLE "notas_fiscais_produto" ADD CONSTRAINT "notas_fiscais_produto_orcamento_id_fkey"
       FOREIGN KEY ("orcamento_id") REFERENCES "orcamentos"("id") ON DELETE SET NULL ON UPDATE CASCADE;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'notas_fiscais_produto_itens_nota_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'notas_fiscais_produto_itens_nota_id_fkey' AND conrelid = '"notas_fiscais_produto_itens"'::regclass) THEN
     ALTER TABLE "notas_fiscais_produto_itens" ADD CONSTRAINT "notas_fiscais_produto_itens_nota_id_fkey"
       FOREIGN KEY ("nota_id") REFERENCES "notas_fiscais_produto"("id") ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'notas_fiscais_produto_eventos_nota_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'notas_fiscais_produto_eventos_nota_id_fkey' AND conrelid = '"notas_fiscais_produto_eventos"'::regclass) THEN
     ALTER TABLE "notas_fiscais_produto_eventos" ADD CONSTRAINT "notas_fiscais_produto_eventos_nota_id_fkey"
       FOREIGN KEY ("nota_id") REFERENCES "notas_fiscais_produto"("id") ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;

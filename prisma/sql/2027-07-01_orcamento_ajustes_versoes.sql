@@ -55,19 +55,19 @@ CREATE INDEX IF NOT EXISTS "orcamento_ia_ajustes_empresa_id_idx" ON "orcamento_i
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orcamento_versoes_empresa_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orcamento_versoes_empresa_id_fkey' AND conrelid = '"orcamento_versoes"'::regclass) THEN
     ALTER TABLE "orcamento_versoes" ADD CONSTRAINT "orcamento_versoes_empresa_id_fkey"
       FOREIGN KEY ("empresa_id") REFERENCES "empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orcamento_versoes_orcamento_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orcamento_versoes_orcamento_id_fkey' AND conrelid = '"orcamento_versoes"'::regclass) THEN
     ALTER TABLE "orcamento_versoes" ADD CONSTRAINT "orcamento_versoes_orcamento_id_fkey"
       FOREIGN KEY ("orcamento_id") REFERENCES "orcamentos"("id") ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orcamento_ia_ajustes_empresa_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orcamento_ia_ajustes_empresa_id_fkey' AND conrelid = '"orcamento_ia_ajustes"'::regclass) THEN
     ALTER TABLE "orcamento_ia_ajustes" ADD CONSTRAINT "orcamento_ia_ajustes_empresa_id_fkey"
       FOREIGN KEY ("empresa_id") REFERENCES "empresas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orcamento_ia_ajustes_orcamento_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orcamento_ia_ajustes_orcamento_id_fkey' AND conrelid = '"orcamento_ia_ajustes"'::regclass) THEN
     ALTER TABLE "orcamento_ia_ajustes" ADD CONSTRAINT "orcamento_ia_ajustes_orcamento_id_fkey"
       FOREIGN KEY ("orcamento_id") REFERENCES "orcamentos"("id") ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;
