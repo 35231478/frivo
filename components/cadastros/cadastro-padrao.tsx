@@ -341,10 +341,11 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
             {/* Celular: cada registro vira um cartão */}
             <ul className="sm:hidden space-y-2" data-cartoes>
               {itens.map((item) => (
-                <li key={item.id} data-cartao={item.id} className={cn("border border-surface-border rounded-lg bg-white p-3", !item.ativo && "text-ink-muted")}>
+                <li key={item.id} data-cartao={item.id} className={cn("relative border border-surface-border rounded-lg bg-white p-3", !item.ativo && "text-ink-muted")}>
                   <div className="flex items-start gap-2">
                     {massa && <span className="pt-0.5"><CheckboxLinha id={item.id} rotulo={item.nome} /></span>}
-                    <div className="min-w-0 flex-1">
+                    {/* pr-10: o menu do cartão fica no canto, só ao lado do título; os dados usam a largura toda */}
+                    <div className="min-w-0 flex-1 [&>:first-child]:pr-10">
                       {/* Coluna de código (produto/serviço): vai junto do nome no título do cartão; com visualização, o
                           título abre a gaveta de leitura (o lápis, ao lado, edita) */}
                       {visualiza ? (
@@ -358,16 +359,17 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                         </div>
                       )}
                       {!item.ativo && <span className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">Inativo</span>}
-                      <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-3 gap-y-0.5 text-xs">
+                      <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-2 gap-y-0.5 text-xs">
                         {def.colunas.slice(nTitulo).map((col, i) => (
                           <div key={col.key} className="contents">
                             <dt className="text-ink-subtle">{col.label}</dt>
-                            <dd className="text-ink min-w-0 truncate">{valor(col, item, i + nTitulo)}</dd>
+                            {/* CNPJ / CPF inteiro, como na tabela (em 390 o cartão cortava "11.222.333/0001…"); só quebra se não couber */}
+                            <dd className={cn("text-ink min-w-0", col.key === "documento" ? "[overflow-wrap:anywhere]" : "truncate")} data-cartao-valor={col.key}>{valor(col, item, i + nTitulo)}</dd>
                           </div>
                         ))}
                       </dl>
                     </div>
-                    <div className="shrink-0">{acoes(item)}</div>
+                    <div className="absolute top-2 right-2">{acoes(item)}</div>
                   </div>
                 </li>
               ))}

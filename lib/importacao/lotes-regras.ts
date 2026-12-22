@@ -107,6 +107,9 @@ export const NOMES_VINCULO: Record<string, string> = {
   servicoMateriais: "materiais padrão de serviço", orcamentoMateriais: "materiais de orçamento", osMateriais: "materiais de OS",
   // NF-e de produto (PR1): a regra fiscal feita só para o produto segura o desfazer
   regrasFiscais: "regras fiscais",
+  // Frente F (compras e estoque): variações do produto, cotações e pedidos de compra recorrentes
+  variacoes: "variações do produto", recorrenciaCompraItens: "pedidos de compra recorrentes",
+  cotacoesCompra: "cotações de compra", recorrenciasCompra: "pedidos de compra recorrentes",
   // Leva campo T4 (item 16): o material padrão por equipamento do serviço (sugestão do app ao concluir)
   materiaisEquipamento: "material padrão por equipamento", servicoMateriaisEquipamento: "material padrão por equipamento de serviço",
   colaboradores: "colaboradores", manutencoes: "manutenções", documentos: "documentos", checklists: "checklists",
@@ -124,6 +127,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   projetos: "obras",projetoEtapas: "etapas de obra", projetoItens: "itens de planilha de obra", projetoComposicaoItens: "modelos de composição de obra",
   desempenhoFechamentoLinhas: "fechamentos de desempenho", admissoes: "admissão digital", documentosEmitidos: "documentos emitidos",
   documentacaoItens: "envios de documentação", dependentes: "dependentes", formTypeMappings: "formulários do tipo",
+  // Formulários, modelo único (22/12): o formulário preenchido no equipamento ou no veículo, e o vínculo do tipo
+  formulariosPreenchimentos: "formulários preenchidos", formulariosVinculos: "vínculos de formulário",
   checklistItens: "itens de checklist do tipo", checklistModelos: "modelos de checklist do tipo", atividadesModelo: "checklists das OS que já começaram", materiaisCampo: "materiais usados em campo", despesasCampo: "despesas de campo",
   relatorios: "relatórios", reajustes: "reajustes", historicoStatus: "histórico de situação", recorrenciasLocais: "recorrências por local",
   prazosAtendimento: "prazos de atendimento", execucoesFaturamento: "faturamentos do contrato", cronograma: "cronograma do PMOC",

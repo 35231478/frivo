@@ -76,6 +76,8 @@ describe.skipIf(!URL)("SQL de produção A17: materiais (PostgreSQL real)", () =
     sql(`UPDATE configuracoes SET controlar_estoque_veiculo = true, materiais_tolerancia_pct = 30 WHERE id = 'cf1';`);
     sql(`INSERT INTO estoque_transferencias (id, empresa_id, produto_id, veiculo_id, quantidade) VALUES ('tr1', 'e1', 'p1', 'v1', 2);`);
     rodar();
+    // As colunas que vieram depois na tabela recriada acima (Frente F: origem e observação da transferência)
+    psql(["-f", path.join(RAIZ, "prisma/sql/2027-06-29_compras_estoque_frente_f.sql")]);
   });
   afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" }); });
 

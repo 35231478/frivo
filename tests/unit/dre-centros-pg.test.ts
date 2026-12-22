@@ -198,10 +198,13 @@ describe.skipIf(!URL_PG)("DRE por centro de custo (PostgreSQL real)", () => {
       ? [[l.rotulo, l.valores[i]]]
       : [[l.secao.rotulo, l.secao.valores[i]], ...l.secao.grupos.map((g: any) => [g.rotulo, g.valores[i]])]);
     expect(plano(d.linhas, total)).toEqual(plano(dre.linhas, 2));
-    // Dentro do grupo, a DRE de hoje põe a conta com rateio toda na categoria principal; aqui ela vai dividida
+    // Dentro do grupo também: as duas dividem a conta com rateio pelas categorias dele (a mesma fonte)
     const cat = (linhas: any[], secao: string, rotulo: string, i: number) =>
       linhas.find((l: any) => l.tipo === "secao" && l.secao.secao === secao).secao.grupos[0].categorias.find((c: any) => c.rotulo === rotulo)?.valores[i];
-    expect([cat(dre.linhas, "RECEITA_BRUTA", "Instalação", 2), cat(d.linhas, "RECEITA_BRUTA", "Instalação", total)]).toEqual([undefined, 2150]);
+    expect([cat(dre.linhas, "RECEITA_BRUTA", "Instalação", 2), cat(d.linhas, "RECEITA_BRUTA", "Instalação", total)]).toEqual([2150, 2150]);
+    const categorias = (linhas: any[], i: number) => linhas.filter((l: any) => l.tipo === "secao")
+      .flatMap((l: any) => l.secao.grupos.flatMap((g: any) => g.categorias.map((c: any) => [g.rotulo, c.rotulo, c.valores[i]])));
+    expect(categorias(d.linhas, total)).toEqual(categorias(dre.linhas, 2));
     // Abril só tem a despesa de abril, e é só da empresa
     const abril = await dreCentrosDaEmpresa("e1", { mes: "2026-04" }, AGORA);
     expect(abril.colunas.map((c: any) => c.nome)).toEqual(["Obra Alfa"]);
@@ -209,6 +212,37 @@ describe.skipIf(!URL_PG)("DRE por centro de custo (PostgreSQL real)", () => {
     const outra = await dreCentrosDaEmpresa("e2", MARCO, AGORA);
     expect(outra.colunas.map((c: any) => c.nome)).toEqual(["Sem centro de custo"]);
     expect(linha(outra, "RESULTADO_LIQUIDO")).toEqual([5555, 5555]);
+  });
+
+  it("aviso do caçador: rateio em seções diferentes e o filtro de centro seguem o rateio, nas duas telas", async () => {
+    const { dreCentrosDaEmpresa } = await import("@/lib/financeiro/dre-centros-server");
+    const { dreDaEmpresa } = await import("@/lib/financeiro/dre-server");
+    // Maio: despesa de 1.000 com rateio de 700 em Materiais (Custos) e 300 em Aluguel (Despesas administrativas), principal
+    // Materiais; e uma de 1.000 com rateio de 600 na Obra Alfa (Mão de obra) e 400 na Obra Beta (Materiais), principal Alfa
+    const a = await pagar({ valor: 1000, categoriaId: "catMat", dia: "2026-05-12" });
+    await rateio("pagar", a.id, 1000, [
+      { categoriaId: "catMat", valor: 700, centros: [] }, { categoriaId: "catAdm", valor: 300, centros: [] },
+    ]);
+    const b = await pagar({ valor: 1000, categoriaId: "catMO", centroCustoId: "ccA", dia: "2026-05-13" });
+    await rateio("pagar", b.id, 1000, [
+      { categoriaId: "catMO", valor: 600, centros: [{ centroCustoId: "ccA", valor: 600 }] },
+      { categoriaId: "catMat", valor: 400, centros: [{ centroCustoId: "ccB", valor: 400 }] },
+    ]);
+    const maio = await dreCentrosDaEmpresa("e1", { mes: "2026-05" }, AGORA);
+    const dre = await dreDaEmpresa("e1", "competencia", { ano: "2026" }, AGORA);
+    const sec = (x: any, chave: string, i: number) => x.linhas.find((l: any) => l.tipo === "secao" && l.secao.secao === chave)?.secao.valores[i];
+    const res = (x: any, chave: string, i: number) => x.linhas.find((l: any) => l.tipo === "resultado" && l.resultado === chave)?.valores[i];
+    const t = maio.colunas.length;
+    // Custos: 700 + 1.000 (antes a DRE punha 1.700 + 300 = 2.000 em Custos e errava o lucro bruto em 300)
+    expect([sec(dre, "CUSTOS", 4), sec(maio, "CUSTOS", t)]).toEqual([-1700, -1700]);
+    expect([res(dre, "LUCRO_BRUTO", 4), res(maio, "LUCRO_BRUTO", t)]).toEqual([-1700, -1700]);
+    expect([res(dre, "RESULTADO_LIQUIDO", 4), res(maio, "RESULTADO_LIQUIDO", t)]).toEqual([-2000, -2000]);
+    // O filtro de centro da DRE pega a parte do rateio, como a coluna do centro
+    const col = (id: string) => maio.colunas.findIndex((c: any) => c.id === id);
+    const filtrada = async (centro: string) => res(await dreDaEmpresa("e1", "competencia", { ano: "2026", centro }, AGORA), "RESULTADO_LIQUIDO", 4);
+    expect([await filtrada("ccA"), res(maio, "RESULTADO_LIQUIDO", col("ccA"))]).toEqual([-600, -600]);
+    expect([await filtrada("ccB"), res(maio, "RESULTADO_LIQUIDO", col("ccB"))]).toEqual([-400, -400]);
+    await prisma.contaPagar.deleteMany({ where: { id: { in: [a.id, b.id] } } });
   });
 
   it("período personalizado soma os meses", async () => {
