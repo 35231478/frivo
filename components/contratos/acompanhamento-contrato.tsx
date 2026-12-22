@@ -144,7 +144,7 @@ export interface PlanoDoCronograma { id: string; nome: string; dataExpiracao: st
  */
 export function PainelCronograma({ planos }: { planos: PlanoDoCronograma[] }) {
   if (!planos.length) {
-    return <p className="text-sm text-ink-muted" data-sem-cronograma>Nenhum plano de manutenção ligado a este contrato: o cronograma é do plano.</p>;
+    return <p className="text-sm text-ink-muted" data-sem-cronograma>Nenhum plano de manutenção ligado a este contrato.</p>;
   }
   return (
     <>

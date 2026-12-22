@@ -165,6 +165,8 @@ export interface ParcelaRelacao {
   data: string;
   descricao: string;
   nome: string;
+  /** Quem é o cliente ou o fornecedor (o id do cadastro; o fornecedor sem cadastro, pelo nome escrito; null = nenhum) */
+  pessoa?: string | null;
   /** O vencimento (AAAA-MM-DD; null = sem vencimento): separa o em aberto em a vencer, vencendo hoje e vencido */
   vencimento: string | null;
   /** O que falta pagar ou receber */

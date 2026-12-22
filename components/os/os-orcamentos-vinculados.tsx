@@ -157,7 +157,7 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
           {carregando && <p className="text-sm text-ink-subtle">Carregando...</p>}
           {!carregando && disponiveis.length === 0 && (
             <p className="text-sm text-ink-subtle italic">
-              Nenhum orçamento disponível para vincular (este cliente não tem orçamentos em rascunho ou enviados).
+              Nenhum orçamento em rascunho ou enviado deste cliente.
             </p>
           )}
           {!carregando && disponiveis.length > 0 && (

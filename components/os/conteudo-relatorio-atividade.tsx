@@ -131,8 +131,6 @@ export function ConteudoRelatorioAtividade({ osId, atividadeId }: { osId: string
           {carregando && <p className="text-sm text-ink-subtle">Carregando…</p>}
           {dados && (
             <>
-              <p className="text-sm text-ink-muted">Sai no relatório que o cliente recebe. O técnico preenche pelo app; o escritório completa ou corrige.</p>
-
               <fieldset className="space-y-3">
                 <legend className="text-sm font-semibold text-ink mb-1">Quem acompanhou no local</legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

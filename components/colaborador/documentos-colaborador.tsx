@@ -216,7 +216,7 @@ export function DocumentosColaborador({
 
       {vazio ? (
         <p className="text-sm text-ink-subtle py-6 text-center border border-dashed border-surface-border rounded-lg">
-          Nenhum documento nesta ficha. Anexe o contrato, o ASO e os certificados de NR.
+          Nenhum documento nesta ficha.
         </p>
       ) : (
           <TabelaPro

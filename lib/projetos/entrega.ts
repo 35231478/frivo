@@ -9,6 +9,7 @@ import { z } from "zod";
 import { dataBR, hojeISO } from "@/lib/projetos/regras";
 import { assinaturaPngAceita } from "@/lib/assinatura-png";
 
+import { saudacao } from "@/lib/mensagens/saudacao";
 /* ───────── a garantia da obra ───────── */
 
 export const GARANTIA_MAX_MESES = 240;
@@ -282,5 +283,5 @@ export function textoSituacaoTermo(t: { situacao: string; nome: string | null; a
 export const textoCadastroLote = (n: number) => `${n} ${n === 1 ? "equipamento" : "equipamentos"} na ficha do cliente.`;
 
 export function mensagemTermo(d: { obra: string; url: string; empresa: string }): string {
-  return `Prezados,\n\nSegue o termo de entrega da obra ${d.obra}, com os equipamentos instalados e a garantia, para conferência e assinatura:\n${d.url}\n\nAtenciosamente,\n${d.empresa}`;
+  return `${saudacao()}\n\nSegue o termo de entrega da obra ${d.obra}, com os equipamentos instalados e a garantia, para conferência e assinatura:\n${d.url}\n\nAtenciosamente,\n${d.empresa}`;
 }

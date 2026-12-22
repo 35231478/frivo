@@ -46,7 +46,7 @@ const PERGUNTAS: { campo: Campo; pergunta: string; rotulo: string; obrigatorio?:
   { campo: "modelo", rotulo: "Modelo", pergunta: "Qual é o modelo?", obrigatorio: true, tipo: "texto", placeholder: "Como está na etiqueta" },
   { campo: "capacidade_valor", rotulo: "Capacidade", pergunta: "Qual é a capacidade térmica?", tipo: "capacidade" },
   { campo: "tensao", rotulo: "Tensão", pergunta: "Qual é a tensão?", tipo: "select", opcoes: TENSOES },
-  { campo: "fluido", rotulo: "Gás refrigerante", pergunta: "Qual é o gás refrigerante?", tipo: "select", opcoes: FLUIDOS },
+  { campo: "fluido", rotulo: "Fluido refrigerante", pergunta: "Qual é o fluido refrigerante?", tipo: "select", opcoes: FLUIDOS },
   { campo: "numero_serie", rotulo: "Nº de série", pergunta: "Qual é o número de série?", tipo: "texto", placeholder: "S/N" },
   { campo: "fase", rotulo: "Fase", pergunta: "Monofásico, bifásico ou trifásico?", tipo: "select", opcoes: FASES },
   { campo: "tag_patrimonio", rotulo: "Patrimônio / TAG", pergunta: "Tem patrimônio ou TAG do cliente?", tipo: "texto", placeholder: "Ex: PAT-00123, TAG AC-07" },

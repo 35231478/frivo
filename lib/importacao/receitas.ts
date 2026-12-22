@@ -45,9 +45,8 @@ const APELIDOS_FORMA: Record<string, string[]> = {
 export const OPCOES_FORMA_RECEITA: OpcaoRef[] = Object.entries(LABELS_FORMA_PAGAMENTO).map(([valor, rotulo]) => ({ valor, rotulo, aceitos: APELIDOS_FORMA[valor] ?? [] }));
 
 export const MSG_VALOR_NEGATIVO_RECEITA = "valor: o sinal de menos marca uma saída (como na planilha do Conta Azul): importe essa linha nas despesas.";
-/** Como no Conta Azul ("Linha N com baixa em data futura"): o pagamento ou recebimento da planilha não pode ser futuro */
-export const baixaFutura = (dia: string | undefined, hoje: string) => !!dia && dia > hoje;
-export const msgBaixaFutura = (coluna: string) => `${coluna}: não pode ser uma data futura (o que ainda não foi pago fica sem esta data).`;
+/** Como no Conta Azul ("Linha N com baixa em data futura"): o pagamento ou recebimento da planilha não pode ser futuro (D-14: a mesma regra das telas) */
+export { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 
 /**
  * Valor da receita: obrigatório, maior que zero, em reais com no máximo duas casas ("1.250,00", "1250.5", 1250).

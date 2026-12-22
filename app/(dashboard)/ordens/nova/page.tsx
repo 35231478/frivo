@@ -433,9 +433,9 @@ export default function NovaOrdemPage() {
               )}
             </FormField>
             {/* O prazo da OS: é o que a central usa para dizer se está no prazo ou atrasada */}
-            <FormField label="Prazo para finalizar" name="prazoExecucao" formato="data" dica="Opcional. Após esta data, a OS é sinalizada como atrasada. Se o tipo de OS tem prazo padrão, o campo já vem sugerido a partir do dia agendado — dá para ajustar."
+            <FormField label="Prazo para concluir" name="prazoExecucao" formato="data" dica="Opcional. Após esta data, a OS é sinalizada como atrasada. Se o tipo de OS tem prazo padrão, o campo já vem sugerido a partir do dia agendado — dá para ajustar."
               hint={prazoSugerido && !prazoMexido ? `Sugerido pelo tipo de OS: ${diasDoTipo === 0 ? "no dia agendado" : `${diasDoTipo} dia${diasDoTipo === 1 ? "" : "s"} após o agendamento`}.` : undefined}>
-              <InputData aria-label="Prazo para finalizar" value={form.prazoExecucao} onChange={(v) => { setPrazoMexido(true); setForm((f) => ({ ...f, prazoExecucao: v })); }} />
+              <InputData aria-label="Prazo para concluir" value={form.prazoExecucao} onChange={(v) => { setPrazoMexido(true); setForm((f) => ({ ...f, prazoExecucao: v })); }} />
               {prazoMexido && prazoSugerido && form.prazoExecucao !== prazoSugerido && (
                 <button type="button" onClick={() => setPrazoMexido(false)} className="text-xs font-medium text-acento hover:underline text-left" data-usar-prazo-sugerido>
                   Usar o prazo do tipo de OS ({prazoSugerido.split("-").reverse().join("/")})

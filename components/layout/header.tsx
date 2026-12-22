@@ -140,13 +140,20 @@ const ROTULOS_ROTA: Record<string, string> = {
   relatorio: "Relatório",
   relatorios: "Relatórios",
   baixas: "Análise de pagamentos e recebimentos",
+  "vendas-clientes": "Vendas por cliente",
+  "vendas-vendedores": "Vendas por vendedor",
   dre: "DRE",
   "dre-centro-custo": "DRE por centro de custo",
   "visao-de-caixa": "Visão de caixa",
   inadimplentes: "Análise de inadimplentes",
   "relacao-contas": "Relação de contas a receber/pagar",
+  "posicao-contas": "Posição de contas por cliente/fornecedor",
+  "situacao-contratos": "Situação dos contratos",
+  "situacao-orcamentos": "Situação dos orçamentos",
   retencoes: "Retenções",
   margem: "Margem por OS, obra e contrato",
+  "analise-centros": "Análise por centros de custo",
+  "categorias-mensal": "Receitas e despesas por categoria",
   imprimir: "Imprimir",
   executar: "Executar",
   foto: "Foto",
@@ -349,7 +356,9 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
   ).props.children).filter((el) => isValidElement<{ valor: number }>(el) && el.props.valor > 0);
 
   return (
-    <header className="bg-white border-b border-surface-border px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shrink-0 print:hidden">
+    <header data-cabecalho className="bg-white border-b border-surface-border px-4 sm:px-6 py-3 pt-[calc(0.75rem+var(--area-segura-topo))] flex items-center justify-between gap-4 shrink-0 print:hidden">
+      {/* pt com a área segura: no app instalado no iPhone (status bar translúcida + viewport-fit=cover) o cabeçalho
+          começa depois do relógio; no computador a área segura é 0 e nada muda */}
       {/* Hamburguer (mobile) */}
       <button
         type="button"
@@ -402,7 +411,7 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
         <div className="relative" ref={sinoRef}>
           <button
             onClick={() => setSinoAberto((v) => !v)}
-            className="relative p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt transition-colors"
+            className="relative p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt transition-colors max-lg:min-w-11 max-lg:min-h-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center"
             title="Alertas" aria-label={rotuloDoSino(total)} aria-haspopup="true" aria-expanded={sinoAberto} data-botao-sino
           >
             <Bell className="w-5 h-5" aria-hidden />
@@ -444,8 +453,8 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
           <AvatarTecnico nome={usuario.name} fotoUrl={avatarUrl} size={36} title="" />
           <button
             onClick={() => signOut({ callbackUrl: "/login" })}
-            className="text-ink-muted hover:text-atrasado hover:bg-atrasado-claro transition-colors p-2 rounded-lg"
-            title="Sair"
+            className="text-ink-muted hover:text-atrasado hover:bg-atrasado-claro transition-colors p-2 rounded-lg max-lg:min-w-11 max-lg:min-h-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center"
+            title="Sair" aria-label="Sair"
           >
             <LogOut className="w-4 h-4" />
           </button>

@@ -24,7 +24,7 @@ const osCreateSchema = z.object({
   descricao: z.string().min(5),
   /** DATA PREVISTA (agenda). A tela "Nova OS" não manda mais: quem marca o dia é a 1ª atividade. */
   previsaoConclusao: z.string().optional(),
-  /** PRAZO DE EXECUÇÃO — o "Prazo para finalizar" (um dia). Vazio = o padrão do tipo de OS, se houver. */
+  /** PRAZO DE EXECUÇÃO — o "Prazo para concluir" (um dia). Vazio = o padrão do tipo de OS, se houver. */
   prazoExecucao: z.string().optional().nullable(),
   /**
    * false = a pessoa viu a sugestão do tipo de OS na tela e a apagou: a OS nasce SEM prazo próprio.
@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
   const prazoDigitado = lerPrazoDigitado(parsed.data.prazoExecucao);
   // Chamado do cliente: a abertura é AGORA, pelo relógio do servidor (não se digita nem se edita)
   const chamadoAbertoEm = parsed.data.chamadoDoCliente ? new Date() : null;
-  if (prazoDigitado === undefined) return erroNoCampo("prazoExecucao", "Prazo para finalizar inválido.");
+  if (prazoDigitado === undefined) return erroNoCampo("prazoExecucao", "Prazo para concluir inválido.");
 
   // Quem executa é obrigatório ao abrir a OS: equipe OU colaboradores (+ veículo puxado/escolhido)
   const prep = await prepararExecucao(empresaId, body?.execucao);
