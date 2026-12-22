@@ -122,9 +122,11 @@ export function PainelOs({ titulo, children }: { titulo: string; children: React
       <div className={cn("fixed inset-0 print:static print:z-auto", CAMADA.painelPagina)} data-painel-os={modo}>
         <div className="absolute inset-0 bg-ink/40 print:hidden" aria-hidden data-fundo-painel-os />
         {/* O painel rola sozinho (o cabeçalho da OS fica preso no alto dele). As margens repetem as do <main>
-            (p-4 sm:p-6), que o cabeçalho desconta para encostar nas bordas */}
+            (p-4 sm:p-6), que o cabeçalho desconta para encostar nas bordas. App instalado no iPhone: soma a área segura
+            no topo (o X e o número da OS saem de baixo do relógio) e no fim (o "Salvar e continuar" sai de baixo da barra
+            de início); no computador as duas valem 0. Na impressão, sem espaço (!) */}
         <div ref={painelRef} role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1}
-          className="absolute inset-0 md:inset-4 lg:inset-x-6 overflow-y-auto overscroll-contain bg-surface-page md:rounded-card md:shadow-elevated p-4 sm:p-6 outline-none print:static print:overflow-visible print:p-0 print:shadow-none"
+          className="absolute inset-0 md:inset-4 lg:inset-x-6 overflow-y-auto overscroll-contain bg-surface-page md:rounded-card md:shadow-elevated p-4 sm:p-6 pt-[calc(1rem+var(--area-segura-topo))] sm:pt-[calc(1.5rem+var(--area-segura-topo))] pb-[calc(1rem+var(--area-segura-baixo))] sm:pb-[calc(1.5rem+var(--area-segura-baixo))] outline-none print:static print:overflow-visible print:!p-0 print:shadow-none"
           data-painel-os-conteudo>
           {children}
         </div>

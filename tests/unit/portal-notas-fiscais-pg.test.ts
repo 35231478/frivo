@@ -193,7 +193,7 @@ describe.skipIf(!URL_PG)("notas fiscais no portal (PostgreSQL real)", () => {
     const r = await baixar("nOk", "pdf");
     expect(r.status).toBe(502);
     const corpo = await r.json();
-    expect(corpo.erro).toBe("Não deu para buscar o arquivo da nota agora. Tente de novo em instantes.");
+    expect(corpo.erro).toBe("Não foi possível carregar o arquivo da nota agora. Tente de novo em instantes.");
     expect(JSON.stringify(corpo)).not.toContain("segredo");
   });
 });

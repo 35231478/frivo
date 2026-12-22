@@ -124,6 +124,8 @@ afterEach(() => {
 });
 
 const USUARIO = { id: "uT", nome: "João Silva", email: "joao@clima.com", empresaNome: "Clima Total", podeGravar: true };
+/** Quem está no app (o teste do acesso só de consulta troca e devolve) */
+let usuarioDoTeste = USUARIO;
 async function montar(filho: any, config?: any) {
   const { ProvedorTecnico } = await import("@/components/tecnico/contexto");
   const { IndicadorSync } = await import("@/components/tecnico/indicador-sync");
@@ -132,7 +134,7 @@ async function montar(filho: any, config?: any) {
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
-  await act(async () => { root.render(createElement(ProvedorTecnico, { usuario: USUARIO, config, motorPronto: motor, children: [createElement(Topo, { key: "t" }), createElement("div", { key: "c" }, filho)] })); });
+  await act(async () => { root.render(createElement(ProvedorTecnico, { usuario: usuarioDoTeste, config, motorPronto: motor, children: [createElement(Topo, { key: "t" }), createElement("div", { key: "c" }, filho)] })); });
   await esperar();
 }
 const esperar = async (n = 8) => { for (let i = 0; i < n; i++) await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); };
@@ -572,6 +574,70 @@ describe("Visualizado em (parte 14): a 1ª abertura da atividade vai na fila", (
   });
 });
 
+describe("acesso só de consulta (OS › Visualizar; varredura do app, 22/12)", () => {
+  it("abrir a OS não grava nada (o servidor recusaria e o app ficava em 'Não enviado') e o rodapé diz o porquê, sem Cheguei", async () => {
+    usuarioDoTeste = { ...USUARIO, podeGravar: false };
+    try {
+      await motor.baixarRetrato("aA");
+      // sem sinal, como no teste da parte 14: o que entrasse na fila ficaria nela
+      online = false;
+      await abrirOs("aA");
+      // o mesmo tempo que a "visualizada" leva para entrar na fila de quem grava (o teste da parte 14)
+      for (let i = 0; i < 40; i++) await esperar(1);
+      expect(await banco.fila()).toEqual([]);
+      expect($("[data-cheguei]")).toBeNull();
+      expect($("[data-acao-principal='consulta']")?.textContent).toBe("Somente consulta. Para registrar a execução é preciso a permissão OS › Editar ou OS › Concluir.");
+    } finally { usuarioDoTeste = USUARIO; }
+  });
+
+  it("OS em andamento: o 'Mais ações' não oferece Pausar (o servidor recusa e a pausa ficava em 'Não enviado' para sempre)", async () => {
+    usuarioDoTeste = { ...USUARIO, podeGravar: false };
+    try {
+      ajustarRetrato = (r) => ({ ...r, execucao: { ...r.execucao, atividade: { ...r.execucao.atividade, status: "EM_ANDAMENTO" } } }) as RetratoAtividade;
+      await motor.baixarRetrato("aA");
+      online = false;
+      await abrirOs("aA");
+      const mais = $("[data-mais-acoes]");
+      if (mais) await clicar(mais);
+      expect(document.body.querySelector("[data-pausar]")).toBeNull();
+      expect(await fila()).toEqual([]);
+    } finally { usuarioDoTeste = USUARIO; }
+  });
+
+  it("OS pausada por outro da equipe: mostra a pausa, sem Retomar nem Encerrar sem concluir", async () => {
+    usuarioDoTeste = { ...USUARIO, podeGravar: false };
+    try {
+      ajustarRetrato = (r) => ({ ...r, execucao: { ...r.execucao, atividade: { ...r.execucao.atividade, status: "EM_ANDAMENTO" },
+        pausa: { clientId: "pX", motivo: "Falta de peça/material", impedimento: true, inicio: "2026-10-20T12:00:00.000Z", observacao: null } } }) as RetratoAtividade;
+      await motor.baixarRetrato("aA");
+      online = false;
+      await abrirOs("aA", "eqA");
+      expect($("[data-pausada]"), caixa.textContent!.slice(0, 400)).not.toBeNull();
+      expect($("[data-retomar]")).toBeNull();
+      expect($("[data-encerrar-nao-concluida]")).toBeNull();
+      expect(await fila()).toEqual([]);
+    } finally { usuarioDoTeste = USUARIO; }
+  });
+});
+
+describe("fechar o app no meio da medição (varredura do app, 22/12)", () => {
+  it("o número digitado grava quando o app sai da tela sem sair do campo", async () => {
+    await motor.baixarRetrato("aA");
+    online = false;
+    await abrirOs("aA", "eqA");
+    const campo = $<HTMLInputElement>("[data-item=m1] input")!;
+    await act(async () => { campo.dispatchEvent(new FocusEvent("focusin", { bubbles: true })); campo.focus(); });
+    await digitar(campo, "118,5");
+    expect((await fila()).some((o) => o.tipo === "resposta")).toBe(false);
+    const vis = Object.getOwnPropertyDescriptor(document, "visibilityState");
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    try { await act(async () => { document.dispatchEvent(new Event("visibilitychange")); }); }
+    finally { if (vis) Object.defineProperty(document, "visibilityState", vis); else delete (document as any).visibilityState; }
+    await esperar();
+    expect((await fila()).find((o) => o.tipo === "resposta")).toMatchObject({ equipamentoId: "eqA", itemId: "m1", dados: { valor: 118.5 } });
+  });
+});
+
 describe("execução guiada", () => {
   it("TUDO OK marca só os sem resposta (medição fica); medição grava número + unidade; tudo SEM SINAL fica na fila; o sinal volta e sobe", async () => {
     await motor.baixarRetrato("aA");
@@ -849,7 +915,9 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     await esperarAte(() => falta() === null, "prova completa");
     // a foto do problema é carimbada com a OS e o endereço (antes saía só com data/hora)
     const linhas = (aplicarMarcaDagua as any).mock.calls.at(-1)[1] as string[];
-    expect(linhas).toContain("OS OS-aA");
+    // varredura do app (22/12): o número já traz o "OS" — a foto dizia "OS OS-1285"
+    expect(linhas).toContain("OS-aA");
+    expect(linhas).not.toContain("OS OS-aA");
     expect(linhas).toContain("Av. Paulista, 1000 — São Paulo/SP");
     await clicar($("[data-salvar-atencao]"));
     await esperarAte(() => !$("[data-modal-atencao]"), "modal fechado");
@@ -1197,7 +1265,9 @@ describe("Etapa 2c — medição é só captura; serviço adicional dentro da OS
     await foto(campo());
     await esperarAte(() => !!$("[data-modal-adicional] [data-miniatura]"), "foto da câmera aceita");
     const linhas = (aplicarMarcaDagua as any).mock.calls.at(-1)[1] as string[];
-    expect(linhas).toContain("OS OS-aA");
+    // varredura do app (22/12): o número já traz o "OS" — a foto dizia "OS OS-1285"
+    expect(linhas).toContain("OS-aA");
+    expect(linhas).not.toContain("OS OS-aA");
     expect(linhas).toContain("Av. Paulista, 1000 — São Paulo/SP");
   });
 
@@ -1213,7 +1283,9 @@ describe("Etapa 2c — medição é só captura; serviço adicional dentro da OS
     for (const dado of ["Hospital Santa Luzia", "Av. Paulista", "Matriz"]) expect(caixa.textContent, dado).not.toContain(dado);
     const linhas = (aplicarMarcaDagua as any).mock.calls.at(-1)[1] as string[];
     expect(linhas.some((l) => l.includes("Paulista"))).toBe(false);
-    expect(linhas).toContain("OS OS-aA");
+    // varredura do app (22/12): o número já traz o "OS" — a foto dizia "OS OS-1285"
+    expect(linhas).toContain("OS-aA");
+    expect(linhas).not.toContain("OS OS-aA");
   });
 
   it("trava de conclusão mantida com adicional: registrar serviço extra não libera a atividade sem equipamento atendido", async () => {
@@ -1290,7 +1362,9 @@ describe("App do colaborador: o que o técnico vê e pode fazer (por empresa)", 
     expect(aplicarMarcaDagua).toHaveBeenCalledTimes(1);
     const linhas = (aplicarMarcaDagua as any).mock.calls[0][1] as string[];
     expect(linhas[0]).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/); // data/hora sempre, primeiro
-    expect(linhas).toContain("OS OS-aA");
+    // varredura do app (22/12): o número já traz o "OS" — a foto dizia "OS OS-1285"
+    expect(linhas).toContain("OS-aA");
+    expect(linhas).not.toContain("OS OS-aA");
     expect(linhas).toContain("Av. Paulista, 1000");
     if (root) act(() => root.unmount()); caixa?.remove();
 

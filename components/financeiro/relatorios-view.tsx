@@ -83,7 +83,7 @@ export function RelatoriosView({ grupos, agendador = false, personalizados = [],
   const [aba, setAba] = useState(abaInicial);
   const lista = relatoriosFavoritos(grupos, favoritos);
   return (
-    <div className="max-w-5xl mx-auto space-y-4" data-pagina-relatorios>
+    <div className="space-y-4" data-pagina-relatorios>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title">Relatórios</h1>
         {/* Como o do Conta Azul: o agendador manda os relatórios por e-mail numa frequência */}

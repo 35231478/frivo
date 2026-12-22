@@ -21,7 +21,7 @@ export async function TelaDadosFiscais({ voltar = "/configuracoes" }: { voltar?:
   const emitente = await carregarEmitente(u.empresaId);
   const notas = await blocosFiscais(u.empresaId, emitente);
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader title="Dados fiscais (NFS-e)" description="Emitente de NFS-e no PlugNotas"
         dica="Regime tributário, município, ambiente, autenticação na prefeitura e certificado digital A1 usados na emissão das notas fiscais de serviço." backHref={voltar} />
       {/* 22/12: cada tipo de nota, configurado ou não, e o que falta */}

@@ -16,6 +16,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { GraficoMensal } from "@/components/relatorios/grafico-mensal";
 import { Dica } from "@/components/ui/dica";
+import { VisoesCentros } from "@/components/financeiro/centros-lancamentos-view";
 
 export interface CentrosAnaliseViewProps {
   periodo: PeriodoTela;
@@ -66,6 +67,7 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
       </div>
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-centros>
+        <VisoesCentros visao="resumo" navegar={navegar} />
         <BarraPeriodo periodo={p.periodo} navegar={navegar} rotulo="Competência" dica="As contas pela competência, como a DRE." />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Centro de custo

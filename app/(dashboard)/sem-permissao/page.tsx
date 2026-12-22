@@ -40,7 +40,7 @@ export default async function SemPermissaoPage({ searchParams }: { searchParams:
           : <Lock className="w-9 h-9 text-atrasado" aria-hidden />}
       </div>
       <h1 className="text-2xl font-bold text-ink" data-titulo-recusa>
-        {def ? `${def.nome} está desligado` : "Sem permissão para esta área"}
+        {def ? `Módulo ${def.nome} desligado` : "Sem permissão para esta área"}
       </h1>
       <p className="text-sm text-ink-muted mt-2 max-w-md" data-explicacao-recusa>
         {def ? def.descricao : "O perfil de acesso não inclui esta seção. Solicite o acesso ao administrador."}

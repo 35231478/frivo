@@ -95,7 +95,7 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
                 <h1 className="text-xl font-bold text-ink">Boletim de medição · {b.medicao.titulo}</h1>
                 <p className="text-sm text-ink-muted">Período {b.medicao.periodo}</p>
               </div>
-              <span className="text-xs font-medium rounded-full px-2.5 py-0.5 bg-surface-alt text-ink" data-situacao={b.situacao}>{b.situacaoRotulo}</span>
+              <span className="text-xs font-medium rounded-full px-2.5 py-0.5 bg-surface-alt text-ink" data-situacao={b.situacao}>{b.situacao === "ENVIADA" ? "Aguardando aprovação" : b.situacaoRotulo}</span>
             </div>
             <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
               <div><dt className="text-xs text-ink-muted">Obra</dt><dd className="text-ink">{b.obra.numero} — {b.obra.titulo}</dd></div>

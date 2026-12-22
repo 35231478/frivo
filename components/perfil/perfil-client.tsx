@@ -258,7 +258,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
   const foto = preview ?? avatar;
 
   return (
-    <div ref={raizRef} className="max-w-4xl mx-auto space-y-6" data-perfil>
+    <div ref={raizRef} className="space-y-6" data-perfil>
       {/* O arquivo da foto fica fora do topo: o botão do bloco Dados pessoais usa o mesmo, com o topo compacto ou não */}
       <input ref={fotoRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={onFoto} className="hidden" data-arquivo-foto />
       {/* Cabeçalho: quem é (o perfil de acesso aparece uma vez só). No painel, compacto: título e a linha da conta */}

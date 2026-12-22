@@ -116,10 +116,10 @@ describe("Chat da Frivo IA: anexar documento", () => {
   });
 
   it("a leitura falhou: a mensagem da rota numa bolha de erro e nenhum cartão", async () => {
-    leitura = { status: 422, corpo: { erro: "Não consegui ler este documento. Tente outra foto ou preencha à mão." } };
+    leitura = { status: 422, corpo: { erro: "Não foi possível ler este documento. Tente outra foto ou preencha à mão." } };
     await montar();
     await anexar("x", "foto.jpg", "image/jpeg");
-    expect(txt(caixa)).toContain("Não consegui ler este documento. Tente outra foto ou preencha à mão.");
+    expect(txt(caixa)).toContain("Não foi possível ler este documento. Tente outra foto ou preencha à mão.");
     expect($("[data-documento-lido]")).toBeNull();
   });
 

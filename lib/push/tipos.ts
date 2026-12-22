@@ -48,9 +48,9 @@ const veConversas = (q: QuemRecebe) => p(q, "conversas", "visualizar");
 
 /** A ordem é a da tela de preferências. `TESTE` não aparece (é o botão "Enviar teste"). */
 export const TIPOS_PUSH: DefTipo[] = [
-  { id: "OS_NOVA", rotulo: "Nova OS para você", dica: "Uma atividade foi atribuída a você: cliente, data e hora. Tocar abre a OS no app.", podeReceber: tecnico },
+  { id: "OS_NOVA", rotulo: "Nova OS atribuída", dica: "Atividade nova para o colaborador: cliente, data e hora. Tocar abre a OS no app.", podeReceber: tecnico },
   { id: "OS_REAGENDADA", rotulo: "OS reagendada", dica: "A data ou a hora de uma atividade sua mudou.", podeReceber: tecnico },
-  { id: "OS_CANCELADA", rotulo: "OS cancelada", dica: "Uma OS em que você tem atividade foi cancelada.", podeReceber: tecnico },
+  { id: "OS_CANCELADA", rotulo: "OS cancelada", dica: "Uma OS com atividade do colaborador foi cancelada.", podeReceber: tecnico },
   { id: "IMPEDIMENTO", rotulo: "Atividade pausada por impedimento", dica: "O técnico pausou a atividade por um impedimento (falta de peça, cliente ausente, acesso negado…). Pausa de almoço não avisa.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "ATIVIDADE_ESQUECIDA", rotulo: "Atividade esquecida em andamento", dica: "Atividade em andamento além do limite da empresa ou desde outro dia. O técnico recebe a dele; o escritório, todas.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
   { id: "OS_COMENTARIO", rotulo: "Mensagem nova no chat", dica: "Mensagem nova no chat: no app, a escrita para o técnico; no escritório, a de uma conversa ligada a esta pessoa.", podeReceber: (q) => tecnico(q) || veOrdens(q) || veConversas(q) },
@@ -152,7 +152,7 @@ export interface AtividadeResumo {
 
 export function msgOsNova(a: AtividadeResumo): MensagemPush {
   return {
-    titulo: `Nova OS para você: ${a.osNumero}`,
+    titulo: `Nova OS: ${a.osNumero}`,
     corpo: juntar(a.cliente, quandoBR(a.quando, !a.soDia), a.titulo),
     url: urlAppAtividade(a.atividadeId), tag: `atividade-${a.atividadeId}`, acao: "Abrir OS",
   };

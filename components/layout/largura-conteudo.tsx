@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useSelectedLayoutSegments } from "next/navigation";
 import { larguraDoConteudo } from "@/lib/layout/largura-conteudo";
+import { MemoriaDaOrigem } from "@/components/ui/memoria-da-origem";
 
 /**
  * O conteúdo de toda tela do sistema passa por aqui (app/(dashboard)/layout.tsx), que põe a largura máxima do módulo
@@ -15,5 +16,6 @@ import { larguraDoConteudo } from "@/lib/layout/largura-conteudo";
  */
 export function LarguraConteudo({ children }: { children: ReactNode }) {
   const largura = larguraDoConteudo(useSelectedLayoutSegments());
-  return <div data-largura-conteudo={largura}>{children}</div>;
+  // A memória da origem: o X da tela cheia (components/ui/tela-cheia.tsx) volta para a tela de onde a pessoa veio
+  return <div data-largura-conteudo={largura}><MemoriaDaOrigem />{children}</div>;
 }

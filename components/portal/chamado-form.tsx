@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { reduzirImagem, FOTO_GALERIA } from "@/lib/imagem-cliente";
@@ -45,6 +45,7 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
   // ERRO NO CAMPO: descrição curta, foto ilegível, unidade/equipamento recusados pelo servidor: cada um no seu campo
   const erros = useErrosDoFormulario();
   const [enviando, setEnviando] = useState(false);
+  const gravando = useRef(false);
 
   const equipsDaUnidade = useMemo(
     () => (unidadeId ? equipamentos.filter((e) => e.unidadeId === unidadeId) : equipamentos),
@@ -94,8 +95,13 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
+    // Caçada do portal P-3: o segundo clique (ou Enter) antes de a página do chamado abrir criava outro chamado. A trava
+    // em ref vale já no segundo clique, e depois do sucesso o botão continua travado até a navegação
+    if (gravando.current) return;
     if (!erros.validar(descricao.trim().length < 5 ? { descricao: "Descreva o problema com mais detalhes." } : {})) return;
+    gravando.current = true;
     setEnviando(true);
+    let foi = false;
     try {
       const res = await fetch("/api/portal/chamados", {
         method: "POST",
@@ -107,9 +113,10 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
       });
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao abrir chamado."); return; }
       const data = await res.json();
+      foi = true;
       router.push(`/portal/chamados/${data.id}`);
       router.refresh();
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setEnviando(false); }
+    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { if (!foi) { gravando.current = false; setEnviando(false); } }
   }
 
 
