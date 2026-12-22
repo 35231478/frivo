@@ -20,7 +20,9 @@ export type ModeloRef =
   | "cliente" | "cargo" | "perfilAcesso" | "tipoOs" | "tabelaPreco" | "servico" | "produto"
   | "checklistTemplate" | "unidade" | "tecnico" | "equipe" | "veiculo" | "formularioTemplate"
   | "prazoTemplate" | "tipoEquipamentoCustom" | "categoriaFinanceira" | "fornecedor" | "centroCusto" | "contaBancaria" | "categoriaProduto" | "kitMaterial"
-  | "ordemServico" | "orcamento" | "pedidoCompraInterno";
+  | "ordemServico" | "orcamento" | "pedidoCompraInterno"
+  // NF-e de produto (PR1): a natureza da regra fiscal
+  | "naturezaOperacao";
 
 export class ErroRefEmpresa extends Error {}
 
