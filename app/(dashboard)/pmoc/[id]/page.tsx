@@ -33,7 +33,7 @@ export default async function PmocPage({ params, searchParams }: {
   const aviso = avisoDoPlano(pmoc, config.diasAviso);
   const ciente = aviso ? await prisma.pmocAviso.findFirst({ where: { pmocId: pmoc.id, tipo: aviso.tipo, dataExpiracao: pmoc.dataExpiracao, vistoEm: { not: null } }, select: { id: true } }) : null;
   return (
-    <div className="max-w-5xl mx-auto">
+    <div >
       <PmocEditor key={`${pmoc.id}-${pmoc.ativo}`} inicial={dados} abaInicial={aba} copiaRecente={copia === "1"} criadoRecente={criado === "1"} renovadoRecente={renovado === "1"} config={config} avisoCiente={ciente && aviso ? aviso.tipo : null} destino={destino} ocorrenciasPendentes={pendentes} />
       {/* PMOC PR C (C3): o laudo da qualidade do ar é do LOCAL do plano (o mesmo da ficha do cliente) */}
       <div className="mt-6 rounded-card border border-surface-border bg-white p-4" data-laudos-do-plano>

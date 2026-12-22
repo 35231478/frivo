@@ -45,7 +45,7 @@ export default async function NovoEnvioPage({ searchParams }: { searchParams?: P
   const inicial = cliente ? { clienteId: cliente.id, clienteNome: cliente.nomeFantasia || cliente.nome, contratoId: contrato?.id ?? null } : null;
 
   return (
-    <div className="space-y-4 max-w-3xl">
+    <div className="space-y-4">
       <div className="flex items-center gap-3">
         <Link href="/documentacao-equipe" className="p-2 text-ink-muted hover:text-ink hover:bg-surface-alt rounded-lg" aria-label="Voltar ao histórico">
           <ArrowLeft className="w-5 h-5" aria-hidden />

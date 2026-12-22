@@ -31,7 +31,7 @@ export default async function ImprimirCompetenciaPage({ searchParams }: { search
   const td = "px-2 py-1 align-top border-b border-surface-border";
 
   return (
-    <div className="bg-white p-6 text-[12px] text-ink max-w-5xl mx-auto" data-imprimir-competencia>
+    <div /* largura-propria: impressão: a largura da folha (lib/layout/largura-conteudo.ts) */ className="bg-white p-6 text-[12px] text-ink max-w-5xl mx-auto" data-imprimir-competencia>
       <header className="flex items-start justify-between gap-4 mb-4">
         <div>
           <h1 className="text-lg font-bold">Competência</h1>

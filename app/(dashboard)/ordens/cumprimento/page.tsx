@@ -52,7 +52,7 @@ export default async function CumprimentoPage({ searchParams }: { searchParams: 
   if (contratoId) params.set("contratoId", contratoId);
 
   return (
-    <div className="max-w-7xl mx-auto space-y-3">
+    <div className="space-y-3">
       <Link href={sp.voltar === "relatorios" ? URL_RELATORIOS : "/ordens"} aria-label="Voltar" data-voltar className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink">
         <ArrowLeft className="w-4 h-4" /> {sp.voltar === "relatorios" ? "Relatórios" : "Ordens de serviço"}
       </Link>
