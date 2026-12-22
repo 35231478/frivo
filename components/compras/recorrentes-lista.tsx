@@ -70,7 +70,7 @@ export function RecorrentesLista({ inicial, podeGerenciar, hoje }: { inicial: Re
         {regras.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-12 text-center px-4" data-lista-vazia>
             <p className="text-sm font-medium text-ink">Nenhum pedido recorrente</p>
-            <p className="text-xs text-ink-muted">Use para o que se compra sempre: fluido refrigerante, filtros e material de limpeza.</p>
+            <p className="text-xs text-ink-muted">Ex.: fluido refrigerante, filtros e material de limpeza, comprados todo mês.</p>
           </div>
         ) : (
           <ul className="divide-y divide-surface-border" data-lista-recorrentes>
