@@ -112,7 +112,8 @@ describe("a tela não escolhe tipo de documento (o Tipo de venda é outra coisa:
     expect(src).not.toContain("LABELS_TIPO_ORCAMENTO");
     // 22/12 (pedido do dono): venda avulsa e venda recorrente no MESMO formulário; o tipo nasce do registro
     // (novo = COMUM, proposta gravada continua proposta) e dentro da OS é sempre COMUM
-    expect(src).toMatch(/useState<TipoOrcamento>\(embutido \? "COMUM" : inicial\?\.tipo \?\? "COMUM"\)/);
+    // (novo = COMUM, ou o que o link pediu em ?venda=; proposta gravada continua proposta)
+    expect(src).toMatch(/useState<TipoOrcamento>\(embutido \? "COMUM" : vendaPedida \? \(vendaPedida === "RECORRENTE" \? "PROPOSTA_CONTRATO" : "COMUM"\) : inicial\?\.tipo \?\? "COMUM"\)/);
     expect(src).toContain('aria-label="Tipo da venda"');
   });
 

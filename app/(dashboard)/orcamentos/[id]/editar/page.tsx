@@ -121,6 +121,7 @@ export default async function EditarOrcamentoPage({
       vigenciaMeses: orcamento.vigenciaMeses,
       condicaoPagamento: orcamento.condicaoPagamento,
       diaFaturamento: orcamento.diaFaturamento,
+      diaVencimentoContrato: orcamento.diaVencimentoContrato,
       perfilFaturamento: orcamento.perfilFaturamento,
       exigePcAntesNf: orcamento.exigePcAntesNf,
       responsavelTecnicoId: orcamento.responsavelTecnicoId,

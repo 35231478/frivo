@@ -109,7 +109,7 @@ export function montarCamposProposta(data: OrcamentoInput) {
       tipo: "COMUM" as const,
       valorMensal: null, frequenciaContrato: null, diaExecucao: null,
       dataInicioContrato: null, vigenciaMeses: null, dataFimContrato: null,
-      condicaoPagamento: null, diaFaturamento: null, perfilFaturamento: null,
+      condicaoPagamento: null, diaFaturamento: null, diaVencimentoContrato: null, perfilFaturamento: null,
       exigePcAntesNf: false,
       // Responsável técnico e ART valem também no orçamento comum (bloco RT do documento)
       responsavelTecnicoId: data.responsavelTecnicoId || null, artNumero: data.artNumero?.trim() || null, artId: data.artId || null,
@@ -129,6 +129,7 @@ export function montarCamposProposta(data: OrcamentoInput) {
     dataFimContrato: dataFim,
     condicaoPagamento: data.condicaoPagamento?.trim() || null,
     diaFaturamento: data.diaFaturamento ?? null,
+    diaVencimentoContrato: data.diaVencimentoContrato ?? null,
     perfilFaturamento: data.perfilFaturamento ?? null,
     exigePcAntesNf: data.exigePcAntesNf ?? false,
     responsavelTecnicoId: data.responsavelTecnicoId || null,

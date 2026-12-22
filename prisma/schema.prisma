@@ -4676,6 +4676,9 @@ model Orcamento {
   dataFimContrato      DateTime?          @map("data_fim_contrato")
   condicaoPagamento    String?            @map("condicao_pagamento")
   diaFaturamento       Int?               @map("dia_faturamento")
+  /// Venda recorrente (22/12, como no CA): "vencer sempre no dia" (1 a 30; 31 = último dia do mês). Vazio = vence no
+  /// dia da geração (diaFaturamento), como antes. Vira dia fixo do mês no contrato. SQL: prisma/sql/2027-06-29_orcamento_parcelas.sql
+  diaVencimentoContrato Int?              @map("dia_vencimento_contrato")
   perfilFaturamento    PerfilFaturamento? @map("perfil_faturamento")
   exigePcAntesNf       Boolean            @default(false) @map("exige_pc_antes_nf")
   responsavelTecnicoId String?            @map("responsavel_tecnico_id")

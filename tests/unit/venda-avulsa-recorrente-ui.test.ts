@@ -325,3 +325,54 @@ describe("AvisoDepoisDeSalvar", () => {
     expect(toast).toHaveBeenCalledWith("E-mail enviado para x@y.exemplo.", "sucesso");
   });
 });
+
+describe("Venda recorrente: configurações de recorrência (como no Conta Azul) e ?venda=", () => {
+  it("?venda=avulsa abre com Venda avulsa marcada; ?venda=recorrente com a recorrente; sem Aprovar, a avulsa abre como Orçamento", async () => {
+    await montar({ vendaInicial: "AVULSA" });
+    expect($("[data-tipo-venda]")!.getAttribute("data-tipo-venda")).toBe("AVULSA");
+    expect($("[data-salvar-orcamento]")!.textContent).toBe("Salvar venda");
+    act(() => root.unmount()); document.body.innerHTML = "";
+    await montar({ vendaInicial: "RECORRENTE" });
+    expect($("[data-tipo-venda]")!.getAttribute("data-tipo-venda")).toBe("RECORRENTE");
+    expect($("[data-recorrencia]")).not.toBeNull();
+    act(() => root.unmount()); document.body.innerHTML = "";
+    const { montarPermissoes } = await import("@/lib/permissoes");
+    await montar({ vendaInicial: "AVULSA" }, montarPermissoes({ orcamentos: ["visualizar", "criar", "editar"] }));
+    expect($("[data-tipo-venda]")!.getAttribute("data-tipo-venda")).toBe("ORCAMENTO");
+  });
+
+  it("calcula a primeira venda, o término e a vigência; indeterminado e vencer sempre no dia vão no POST", async () => {
+    await montar({ vendaInicial: "RECORRENTE" });
+    expect($$<HTMLOptionElement>("[data-repetir-a-cada] option").map((o) => o.textContent)).toEqual(["1 mês", "2 meses", "3 meses", "6 meses", "1 ano"]);
+    const dias = $$<HTMLOptionElement>("[data-dia-geracao] option").map((o) => o.textContent);
+    expect([dias.length, dias[1], dias[30], dias[31]]).toEqual([32, "1º dia do mês", "30º dia do mês", "Último dia do mês"]);
+    expect($$<HTMLOptionElement>("[data-termino] option").map((o) => o.textContent)).toEqual(["Após 6 meses", "Após 12 meses", "Após 24 meses", "Após 36 meses", "Indeterminado"]);
+
+    const inicio = $("[data-recorrencia] input:not([type=hidden])") as HTMLInputElement;
+    await digitar(inicio, "20/01/2027");
+    await escolher($("[data-dia-geracao]"), "31");
+    expect($("[data-primeira-venda]")!.textContent).toBe("31/01/2027");
+    expect($("[data-data-termino]")!.textContent).toBe("19/01/2028");
+    expect($("[data-vigencia-total]")!.textContent).toBe("1 ano");
+    await escolher($("[data-dia-geracao]"), "5");
+    expect($("[data-primeira-venda]")!.textContent).toBe("20/01/2027"); // o dia 5 já passou: sai no próprio início
+    await escolher($("[data-termino]"), "");
+    expect([$("[data-data-termino]")!.textContent, $("[data-vigencia-total]")!.textContent]).toEqual(["Sem término", "Indeterminada"]);
+    await escolher($("[data-vencer-no-dia]"), "10");
+    expect($("[data-envio-no-contrato]")!.textContent).toContain("Faturamento automático");
+
+    await adicionarServico();
+    await digitar($$<HTMLInputElement>("[data-campo-nome=valorMensal] input")[0], "1200");
+    await salvar();
+    const corpo = postOrcamento();
+    expect([corpo?.diaFaturamento, corpo?.vigenciaMeses, corpo?.diaVencimentoContrato, corpo?.dataInicioContrato]).toEqual(["5", null, "10", "2027-01-20"]);
+  });
+
+  it("na edição, a proposta gravada sem vigência volta como Indeterminado e o vencimento volta escolhido", async () => {
+    respostas["PUT /api/orcamentos/o9"] = { status: 200, corpo: { id: "o9" } };
+    await montar({ mode: "editar", inicial: { id: "o9", nome: "Contrato PMOC", clienteId: "c1", tipo: "PROPOSTA_CONTRATO", status: "RASCUNHO", servicos: [], produtos: [], proposta: { valorMensal: 900, vigenciaMeses: null, diaFaturamento: 31, diaVencimentoContrato: 15 } } });
+    expect($<HTMLSelectElement>("[data-termino]")!.value).toBe("");
+    expect($<HTMLSelectElement>("[data-dia-geracao]")!.value).toBe("31");
+    expect($<HTMLSelectElement>("[data-vencer-no-dia]")!.value).toBe("15");
+  });
+});

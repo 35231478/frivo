@@ -85,6 +85,7 @@ interface PropostaInicial {
   vigenciaMeses?: number | null;
   condicaoPagamento?: string | null;
   diaFaturamento?: number | null;
+  diaVencimentoContrato?: number | null;
   perfilFaturamento?: string | null;
   exigePcAntesNf?: boolean | null;
   responsavelTecnicoId?: string | null;
@@ -168,6 +169,8 @@ interface OrcamentoFormProps {
    * em vez de navegar. O resto é o MESMO formulário e a MESMA API.
    */
   embutido?: { osId: string; onSalvo: (orcamento: any) => void; onCancelar: () => void };
+  /** Orçamento novo: abre com este tipo da venda (?venda=avulsa|recorrente na URL) */
+  vendaInicial?: ModoVenda;
   /** Padrões de Configurações › Orçamentos (o orçamento NOVO abre com eles; cada um pode mudar) */
   padroes?: PadroesOrcamentoForm;
   /** Orçamento novo: destinatário sugerido (unidade da OS de origem, contato principal do cliente) */
@@ -219,9 +222,11 @@ function propostaInicialToState(p?: PropostaInicial): PropostaState {
     frequenciaContrato: p.frequenciaContrato ?? "MENSAL",
     diaExecucao: toInput(p.diaExecucao),
     dataInicioContrato: p.dataInicioContrato ? chaveDiaCivil(p.dataInicioContrato) : "",
-    vigenciaMeses: p.vigenciaMeses ? String(p.vigenciaMeses) : "12",
+    // Proposta gravada sem vigência = contrato por prazo indeterminado; o orçamento comum que vira recorrente abre com 12
+    vigenciaMeses: p.vigenciaMeses ? String(p.vigenciaMeses) : p.valorMensal != null ? "" : "12",
     condicaoPagamento: p.condicaoPagamento ?? "",
     diaFaturamento: toInput(p.diaFaturamento),
+    diaVencimentoContrato: toInput(p.diaVencimentoContrato),
     perfilFaturamento: p.perfilFaturamento ?? "",
     exigePcAntesNf: p.exigePcAntesNf ?? false,
     responsavelTecnicoId: p.responsavelTecnicoId ?? "",
@@ -266,6 +271,7 @@ export function OrcamentoForm({
   itensDosDocumentos,
   contextoNome,
   embutido,
+  vendaInicial,
   padroes,
   destinatarioInicial,
   conversaWhatsapp,
@@ -305,11 +311,18 @@ export function OrcamentoForm({
   // Tipo de venda (22/12, como no Conta Azul): venda avulsa (o orçamento comum: cobra uma vez, à vista ou parcelado) ou
   // venda recorrente (a proposta de contrato: aprovada, vira contrato e cobra todo mês). Só o rascunho é editável, então
   // dá para trocar enquanto não sai; dentro da OS (gaveta) é sempre avulsa.
-  const [tipo, setTipo] = useState<TipoOrcamento>(embutido ? "COMUM" : inicial?.tipo ?? "COMUM");
+  const { pode } = usePermissoes();
+  const podeAprovarVenda = pode("orcamentos", "aprovar");
+  const podeCriarContrato = pode("contratos", "criar");
+  // "Vender" (lista de clientes) e links com ?venda=avulsa|recorrente: o orçamento NOVO abre com o tipo escolhido;
+  // a venda avulsa sem a permissão de aprovar abre como Orçamento (a opção fica travada)
+  const vendaPedida: ModoVenda | null = mode === "novo" && !embutido && vendaInicial
+    ? (vendaInicial === "AVULSA" && !podeAprovarVenda ? "ORCAMENTO" : vendaInicial) : null;
+  const [tipo, setTipo] = useState<TipoOrcamento>(embutido ? "COMUM" : vendaPedida ? (vendaPedida === "RECORRENTE" ? "PROPOSTA_CONTRATO" : "COMUM") : inicial?.tipo ?? "COMUM");
   // Tipo da venda (como no Conta Azul): Orçamento (aguarda o cliente), Venda avulsa (já aprovada ao salvar) ou Venda
   // recorrente (vira contrato em Contratos ao salvar; ou, marcado, vai ao cliente como proposta antes). Abrir um
   // orçamento que já existe nunca aprova nada sozinho: abre como Orçamento ou como proposta aguardando o cliente.
-  const [modoVenda, setModoVenda] = useState<ModoVenda>(tipo === "PROPOSTA_CONTRATO" ? "RECORRENTE" : "ORCAMENTO");
+  const [modoVenda, setModoVenda] = useState<ModoVenda>(vendaPedida ?? (tipo === "PROPOSTA_CONTRATO" ? "RECORRENTE" : "ORCAMENTO"));
   const [aguardarCliente, setAguardarCliente] = useState(mode !== "novo" && tipo === "PROPOSTA_CONTRATO");
   // Venda avulsa: à vista (1) ou em N parcelas mensais na aprovação
   const [parcelas, setParcelas] = useState<number>(inicial?.parcelas && inicial.parcelas > 1 ? inicial.parcelas : 1);
@@ -466,9 +479,6 @@ export function OrcamentoForm({
 
   // Leva B: disponível em estoque (módulo Estoque ligado) e custo/margem (só com "Orçamentos › Ver custo e margem").
   // O servidor decide o que vem (lib/orcamentos/estoque-margem-server): sem a permissão, o custo nem chega aqui.
-  const { pode } = usePermissoes();
-  const podeAprovarVenda = pode("orcamentos", "aprovar");
-  const podeCriarContrato = pode("contratos", "criar");
   // Enviar ao salvar: a API do envio pede "Orçamentos › editar" e o e-mail da empresa ligado (sem ele, o envio abriria o
   // e-mail do usuário, o que não combina com salvar e sair da tela: aí fica o Compartilhar). Dentro da OS não aparece
   const podeEnviarAoSalvar = !embutido && emailAtivo && pode("orcamentos", "editar");
@@ -680,6 +690,7 @@ export function OrcamentoForm({
         vigenciaMeses: proposta.vigenciaMeses || null,
         condicaoPagamento: proposta.condicaoPagamento?.trim() || null,
         diaFaturamento: proposta.diaFaturamento || null,
+        diaVencimentoContrato: proposta.diaVencimentoContrato || null,
         perfilFaturamento: proposta.perfilFaturamento || null,
         exigePcAntesNf: proposta.exigePcAntesNf,
         responsavelTecnicoId: proposta.responsavelTecnicoId || null,
