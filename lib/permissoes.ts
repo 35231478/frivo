@@ -347,8 +347,16 @@ export function permissoesExcedentes(
     // varrido), mas não pode travar quem edita o perfil por uma permissão invisível (ver soModulosConhecidos)
     if (!MODULOS_POR_ID.has(modulo)) continue;
     for (const [acao, ligado] of Object.entries(acoes ?? {})) {
-      if (acao === "ocultarDadosPessoais") continue; // esconder dado não é acesso a mais (conferido ao contrário, abaixo)
+      // Caçada PC3-1: "Ver só os próprios" ligado no alvo é MENOS acesso (restrição), não um acesso a mais. Antes o
+      // perfil Vendas padrão contava como "além do seu" e o gestor não atribuía, editava nem inativava ninguém com ele.
+      // O mesmo para "Ocultar CPF, RG e documentos": esconder dado não é acesso a mais (conferido ao contrário, abaixo)
+      if (ehRestritiva(acao as Acao)) continue;
       if (ligado === true && base?.[modulo]?.[acao as Acao] !== true) faltando.push(`${modulo}.${acao}`);
+    }
+    // E o contrário: quem só vê os próprios não concede ver tudo (o alvo usa o módulo sem a restrição que a base tem)
+    const usaOModulo = Object.entries(acoes ?? {}).some(([acao, ligado]) => ligado === true && !ehRestritiva(acao as Acao));
+    for (const r of ACOES_RESTRITIVAS) {
+      if (usaOModulo && base?.[modulo]?.[r] === true && acoes?.[r] !== true) faltando.push(`${modulo}.sem-${r}`);
     }
   }
   // Quem não vê os dados pessoais não dá (nem alcança) um acesso que os vê
