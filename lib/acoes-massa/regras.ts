@@ -172,7 +172,16 @@ export async function reativarOrcamento(id: string, ctx: ContextoItem): Promise<
   // com o valor e as regras do dia. Na mesma transação: ou reativa e substitui, ou nada muda.
   const { substituirComissoesNaReativacao } = await import("@/lib/comissoes/servidor");
   await prisma.$transaction(async (tx) => {
-    await tx.orcamento.update({ where: { id }, data: { status: "RASCUNHO" } });
+    // O ciclo recomeça, como no "Voltar para rascunho": o envio, a visualização e a data da aprovação eram da versão
+    // cancelada (a linha do tempo guarda quem aprovou, quando e o IP), e os lembretes que o cancelamento desligou
+    // voltam. O CPF e a imagem da assinatura ficam no registro até a próxima aprovação: são a prova do aceite antigo
+    await tx.orcamento.update({
+      where: { id },
+      data: {
+        status: "RASCUNHO", lembretesAtivos: true, enviadoEm: null, visualizadoEm: null, visualizacoes: 0,
+        assinadoEm: null, respostaVistaEm: null,
+      },
+    });
     await substituirComissoesNaReativacao(tx, ctx.empresaId, id);
   }, { timeout: 60_000 });
   return ok(undefined, { status: "RASCUNHO" });
