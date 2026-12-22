@@ -63,6 +63,9 @@ export interface ParcelaVencida {
   dias: number;
   faixa: FaixaAtraso;
   saldo: number;
+  /** Caçada da cobrança K-9: o valor e o já recebido da conta (o "Marcar como perda" mostra o que continua recebido) */
+  valor?: number;
+  valorRecebido?: number;
   /** C4: nulo = atrasada sem cobrança depois do vencimento; senão, o que já foi feito */
   andamento?: Andamento | null;
   boletoStatus?: string | null;
@@ -111,7 +114,7 @@ export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date 
     const g = porCliente.get(c.clienteId) ?? { nome: c.clienteNome, parcelas: [], centavos: 0, whatsapp: c.clienteWhatsapp ?? null, email: c.clienteEmail ?? null };
     const vencimento = venc.slice(0, 10);
     g.parcelas.push({
-      id: c.id, numero: c.numero, descricao: c.descricao, vencimento, dias, faixa: faixaDoAtraso(dias), saldo,
+      id: c.id, numero: c.numero, descricao: c.descricao, vencimento, dias, faixa: faixaDoAtraso(dias), saldo, valor: c.valor, valorRecebido: c.valorRecebido,
       andamento: andamentoDaParcela({ vencimento, ultimaCobrancaEm: c.ultimaCobrancaEm, previsaoRecebimento: c.previsaoRecebimento }, agora),
       boletoStatus: c.boletoStatus ?? null,
     });

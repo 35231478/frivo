@@ -151,6 +151,11 @@ describe.skipIf(!URL_PG)("Cobrança C5: alertas no sino (PostgreSQL real)", () =
     const so = await contar("e1", p);
     expect([so.despesasDuplicadas, so.receitasSemNfse]).toEqual([1, 0]);
     expect(escopoDoSino({ permissoes: p, role: "OPERADOR", restrito: true }).despesasDuplicadas).toBe(false);
+    // Caçada da cobrança K-4: Fiscal sem Medições (o perfil Contador) não vê o alerta que abre a fatura
+    p.financeiro.fiscal = true;
+    expect((await contar("e1", p)).receitasSemNfse).toBe(0);
+    p.financeiro.medicoes = true;
+    expect((await contar("e1", p)).receitasSemNfse).toBe(1);
   });
 
   it("a tela e a rota: os grupos da empresa; 'Não são duplicadas' pede Fluxo de caixa, marca e o grupo some", async () => {
@@ -193,5 +198,29 @@ describe.skipIf(!URL_PG)("Cobrança C5: alertas no sino (PostgreSQL real)", () =
     expect((await contar()).receitasSemNfse).toBe(0);
     await prisma.medicao.update({ where: { id: "m1" }, data: { nfNumero: null } });
     expect((await contar()).receitasSemNfse).toBe(1);
+  });
+
+  it("caçada da cobrança K-2: 'Boletos pagos hoje' conta as mesmas contas que o link abre", async () => {
+    const { hrefBoletosPagosHoje } = await import("@/lib/financeiro/boleto-problema");
+    const { filtroListaReceber } = await import("@/lib/financeiro/lista-receber-server");
+    const hoje = new Date("2027-02-05T15:00:00.000Z"), ontem = new Date("2027-02-04T15:00:00.000Z"), amanha = new Date("2027-02-06T15:00:00.000Z");
+    const cr = (id: string, o: Record<string, unknown>) => prisma.contaReceber.create({ data: {
+      id, empresaId: "e1", clienteId: "c-e1", numero: id, descricao: "Mensalidade", valor: 500, valorRecebido: 500, status: "RECEBIDO",
+      dataVencimento: ontem, boletoStatus: "PAGO", dataRecebimento: hoje, ...o,
+    } });
+    await cr("bp1", {});                                   // pago hoje pelo boleto: entra
+    await cr("bp2", { dataRecebimento: ontem });           // pago ontem
+    await cr("bp3", { excluidaEm: hoje });                 // excluída depois
+    await cr("bp4", { boletoStatus: null });               // recebida hoje, sem boleto
+    await cr("bp5", { dataRecebimento: amanha });          // recebimento com data de amanhã
+    await cr("bp6", { status: "A_RECEBER", valorRecebido: 0 }); // pago no banco sem a baixa (é "Boleto com problema")
+    await prisma.contaReceber.create({ data: { id: "bpX", empresaId: "e2", clienteId: "c-e2", numero: "X", descricao: "x", valor: 9, status: "RECEBIDO", boletoStatus: "PAGO", dataRecebimento: hoje } });
+    const href = hrefBoletosPagosHoje(AGORA);
+    expect(href).toBe("/financeiro/contas-receber?card=RECEBIDO&periodo=todos&boleto=pago&recDe=2027-02-05&recAte=2027-02-05");
+    const sp = Object.fromEntries(new URL(href, "http://x").searchParams);
+    const naLista = await prisma.contaReceber.findMany({ where: filtroListaReceber("e1", sp, AGORA).where, select: { id: true } });
+    expect(naLista.map((c: { id: string }) => c.id).filter((id: string) => id.startsWith("bp"))).toEqual(["bp1"]);
+    expect((await contar()).boletosPagos).toBe(1);
+    await prisma.contaReceber.deleteMany({ where: { id: { startsWith: "bp" } } });
   });
 });
