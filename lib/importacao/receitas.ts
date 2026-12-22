@@ -174,6 +174,8 @@ export function resumoLigadasAContrato(refs: { refAno: number; refMes: number }[
     const k = `${String(r.refMes).padStart(2, "0")}/${r.refAno}`;
     porMes.set(k, (porMes.get(k) ?? 0) + 1);
   }
-  const meses = [...porMes].map(([k, n]) => `${k}: ${n}`).join(", ");
+  // Até 3 meses, cada um com a quantidade; mais que isso, só de onde a onde (pouco texto na tela)
+  const ks = [...porMes.keys()];
+  const meses = ks.length <= 3 ? [...porMes].map(([k, n]) => `${k}: ${n}`).join(", ") : `de ${ks[0]} a ${ks[ks.length - 1]}`;
   return `${refs.length} ${refs.length === 1 ? "receita ficou ligada" : "receitas ficaram ligadas"} a contrato (${meses}): o Frivo não cobra esses meses de novo ao ativar os contratos.`;
 }

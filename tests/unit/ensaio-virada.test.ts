@@ -32,6 +32,8 @@ describe("receita ligada a contrato", () => {
     const t = resumoLigadasAContrato([{ refAno: 2027, refMes: 1 }, { refAno: 2026, refMes: 12 }, { refAno: 2026, refMes: 12 }]);
     expect(t).toBe("3 receitas ficaram ligadas a contrato (12/2026: 2, 01/2027: 1): o Frivo não cobra esses meses de novo ao ativar os contratos.");
     expect(resumoLigadasAContrato([{ refAno: 2027, refMes: 1 }])).toMatch(/^1 receita ficou ligada a contrato \(01\/2027: 1\)/);
+    const muitos = [11, 12].map((m) => ({ refAno: 2025, refMes: m })).concat([1, 2, 3].map((m) => ({ refAno: 2026, refMes: m })));
+    expect(resumoLigadasAContrato(muitos)).toMatch(/^5 receitas ficaram ligadas a contrato \(de 11\/2025 a 03\/2026\): /);
   });
   it("a planilha de receitas tem a coluna opcional contrato, com os apelidos", () => {
     const c = IMPORTACOES.receitas.colunas.find((x) => x.chave === "contrato")!;
