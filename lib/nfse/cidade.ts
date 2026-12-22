@@ -141,6 +141,9 @@ export interface EntradaBlocos {
   aviso: { ativo: boolean; registradoEm: string | null; erro: string | null; desatualizado: boolean };
   nfe: { inscricaoEstadual: boolean; naturezas: number; regras: number; produtosSemNcm: number };
   hrefNfe: string;
+  /** A busca automática das NFS-e recebidas (Financeiro › Notas recebidas). Ausente = a linha não aparece */
+  busca?: { ativa: boolean; ultimaEm: string | null; erro: string | null };
+  hrefBusca?: string;
 }
 
 const dataBr = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "");
@@ -171,6 +174,21 @@ export function blocosDasNotas(e: EntradaBlocos): { alertas: AlertaNota[]; bloco
         ? { id: "aviso", titulo: "Aviso automático do emissor", estado: "CONFIGURADO", detalhe: a.registradoEm ? `Ligado desde ${dataBr(a.registradoEm)}.` : null, acao: null, href: "#aviso-emissor" }
         : { id: "aviso", titulo: "Aviso automático do emissor", estado: "DESCONFIGURADO", detalhe: "A situação das notas só atualiza ao abrir cada uma.", acao: "Configurar", href: "#aviso-emissor" };
 
+  // Busca automática (22/12, como no CA): a mesma situação da tela Notas recebidas; problema de certificado leva ao certificado
+  const b = e.busca;
+  const hrefBusca = e.hrefBusca ?? "/financeiro/notas-recebidas";
+  const certTravaBusca = !!b?.ativa && (!c || c.vencido || /certificad/i.test(b.erro ?? ""));
+  const busca: LinhaNota | null = !b ? null
+    : !b.ativa
+      ? { id: "busca-nfse", titulo: "Busca automática de NFS-e", estado: "DESCONFIGURADO", detalhe: "As NFS-e emitidas para a empresa não entram sozinhas em Notas recebidas.", acao: "Configurar", href: hrefBusca }
+      : certTravaBusca
+        ? { id: "busca-nfse", titulo: "Busca automática de NFS-e", estado: "RECUSADO", detalhe: b.erro?.trim() || (c?.vencido ? `Certificado A1 vencido em ${dataBr(c.validoAte)}.` : "Nenhum certificado A1 enviado."), acao: "Corrigir", href: "#certificado-a1" }
+        : b.erro
+          ? { id: "busca-nfse", titulo: "Busca automática de NFS-e", estado: "RECUSADO", detalhe: b.erro.trim(), acao: "Corrigir", href: hrefBusca }
+          : { id: "busca-nfse", titulo: "Busca automática de NFS-e", estado: "CONFIGURADO", detalhe: b.ultimaEm ? `Última busca em ${dataBr(b.ultimaEm)}.` : "Ligada; a primeira busca sai na próxima atualização.", acao: "Ver notas", href: hrefBusca };
+  const buscaNfe: LinhaNota | null = !b ? null
+    : { id: "busca-nfe", titulo: "Busca automática de NF-e", estado: "EM_BREVE", detalhe: "A busca das NF-e de produto emitidas para a empresa ainda não está disponível.", acao: null, href: hrefBusca };
+
   const n = e.nfe;
   const faltasRegras = [
     !n.inscricaoEstadual && "inscrição estadual (em Dados da empresa)", !n.naturezas && "natureza de operação", !n.regras && "regra fiscal",
@@ -184,13 +202,14 @@ export function blocosDasNotas(e: EntradaBlocos): { alertas: AlertaNota[]; bloco
   const alertas: AlertaNota[] = [];
   if (c?.vencido) alertas.push({ id: "certificado-vencido", tom: "erro", titulo: "Seu certificado A1 está vencido", texto: "Envie um certificado novo para continuar emitindo NFS-e.", acao: "Atualizar certificado", href: "#certificado-a1" });
   else if (c?.vencendo) alertas.push({ id: "certificado-vencendo", tom: "atencao", titulo: "Seu certificado A1 vence em breve", texto: `Vence em ${dataBr(c.validoAte)}. Envie o novo antes para não parar a emissão.`, acao: "Atualizar certificado", href: "#certificado-a1" });
+  if (certTravaBusca) alertas.push({ id: "busca-parou", tom: "erro", titulo: "A busca automática de NFS-e parou: há um problema no certificado digital", texto: "As notas recebidas deixam de entrar até um certificado A1 válido ser enviado.", acao: "Atualizar certificado", href: "#certificado-a1" });
   if (em.status === "ERRO") alertas.push({ id: "emissor-recusou", tom: "erro", titulo: "O emissor recusou o cadastro da empresa", texto: em.ultimoErro?.trim() || "Confira os dados e salve de novo.", acao: "Corrigir", href: "#emitente-nfse" });
 
   return {
     alertas,
     blocos: [
-      { tipo: "NFSE", titulo: "Nota fiscal de serviço (NFS-e)", linhas: [emissao, cert, aviso] },
-      { tipo: "NFE", titulo: "Nota fiscal de produto (NF-e)", linhas: [emissaoNfe, regras] },
+      { tipo: "NFSE", titulo: "Nota fiscal de serviço (NFS-e)", linhas: [emissao, ...(busca ? [busca] : []), cert, aviso] },
+      { tipo: "NFE", titulo: "Nota fiscal de produto (NF-e)", linhas: [emissaoNfe, regras, ...(buscaNfe ? [buscaNfe] : [])] },
     ],
   };
 }

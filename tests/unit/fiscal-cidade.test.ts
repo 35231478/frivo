@@ -127,4 +127,29 @@ describe("blocos de notas (NFS-e e NF-e)", () => {
     expect(linhas({ ...BASE, aviso: { ...BASE.aviso, erro: "URL recusada" } }).aviso).toEqual(["RECUSADO", "Corrigir"]);
     expect(linhas({ ...BASE, aviso: { ...BASE.aviso, desatualizado: true } }).aviso).toEqual(["DESCONFIGURADO", "Reconfigurar"]);
   });
+  it("busca automática de NFS-e: desligada, ligada, parada pelo certificado ou por outro erro; NF-e em breve", () => {
+    const B = { ...BASE, hrefBusca: "/financeiro/notas-recebidas" };
+    const off = blocosDasNotas({ ...B, busca: { ativa: false, ultimaEm: null, erro: null } });
+    expect(off.blocos.map((b) => b.linhas.map((l) => l.id))).toEqual([
+      ["emissao-nfse", "busca-nfse", "certificado", "aviso"], ["emissao-nfe", "regras-nfe", "busca-nfe"],
+    ]);
+    expect(off.blocos[0].linhas[1]).toMatchObject({ estado: "DESCONFIGURADO", acao: "Configurar", href: "/financeiro/notas-recebidas" });
+    expect(off.blocos[1].linhas[2]).toMatchObject({ estado: "EM_BREVE", acao: null });
+    expect(off.alertas).toEqual([]);
+
+    const ok = blocosDasNotas({ ...B, busca: { ativa: true, ultimaEm: "2026-12-21T09:00:00.000Z", erro: null } });
+    expect(ok.blocos[0].linhas[1]).toMatchObject({ estado: "CONFIGURADO", acao: "Ver notas", detalhe: "Última busca em 21/12/2026." });
+
+    const recusado = blocosDasNotas({ ...B, busca: { ativa: true, ultimaEm: null, erro: "Certificado digital inválido" } });
+    expect(recusado.blocos[0].linhas[1]).toMatchObject({ estado: "RECUSADO", acao: "Corrigir", href: "#certificado-a1", detalhe: "Certificado digital inválido" });
+    expect(recusado.alertas.map((a) => [a.id, a.tom])).toEqual([["busca-parou", "erro"]]);
+
+    const vencido = blocosDasNotas({ ...B, certificado: { validoAte: "2026-12-19T00:00:00.000Z", dias: -3, vencido: true, vencendo: false }, busca: { ativa: true, ultimaEm: null, erro: null } });
+    expect(vencido.blocos[0].linhas[1]).toMatchObject({ estado: "RECUSADO", detalhe: "Certificado A1 vencido em 19/12/2026." });
+    expect(vencido.alertas.map((a) => a.id)).toEqual(["certificado-vencido", "busca-parou"]);
+
+    const outro = blocosDasNotas({ ...B, busca: { ativa: true, ultimaEm: null, erro: "Tempo esgotado no PlugNotas" } });
+    expect(outro.blocos[0].linhas[1]).toMatchObject({ estado: "RECUSADO", href: "/financeiro/notas-recebidas" });
+    expect(outro.alertas).toEqual([]);
+  });
 });
