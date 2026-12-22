@@ -134,7 +134,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (valorFinal !== Number(existente.valorTotal)) {
       const novas = distribuirRateio(rateioAtual, valorFinal);
       const motivo = motivoRateioInvalido(valorFinal, novas);
-      if (motivo) return erroNoCampo("valorTotal", `O valor novo não dá para dividir no rateio: ${motivo}`);
+      if (motivo) return erroNoCampo("valorTotal", `O valor novo não pode ser dividido no rateio: ${motivo}`);
       const p = principalDoRateio(novas);
       linhasNovas = novas;
       categoria = { categoriaId: p.categoriaId };
