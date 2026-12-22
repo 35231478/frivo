@@ -189,7 +189,7 @@ describe("editor da tabela de preço — sem bloqueio, adicionar em massa", () =
     await clicar($("[data-adicionar-selecionados]"));
     // Salvar: nome + itens; o bloqueio vai desligado
     await digitar($('input[placeholder="Ex.: Contrato, Belma"]'), "Contrato fictício");
-    await clicar([...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Criar"));
+    await clicar([...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Publicar"));
     const post = chamadas.find((c) => c.url.startsWith("/api/cadastros/tabelas-preco") && c.init?.method === "POST")!;
     const corpo = JSON.parse(String(post.init!.body));
     expect(corpo.precosBloqueados).toBe(false);

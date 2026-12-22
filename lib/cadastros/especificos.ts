@@ -405,7 +405,8 @@ const tabelasPreco: RegrasCadastro = {
     // Uma tabela só vale para os clientes ligados a ela: inativar não empurra ninguém para outra tabela
     const cl = pl(clientes, "cliente ativo usa", "clientes ativos usam");
     if (clientes) avisos.push(`${cl} esta tabela: segue${clientes === 1 ? "" : "m"} ligado${clientes === 1 ? "" : "s"} a ela (como “inativa”), com os preços padrão do catálogo até a troca ou reativação.`);
-    if (contratos) avisos.push(`${pl(contratos, "contrato ativo usa", "contratos ativos usam")} esta tabela: as OS e medições ${contratos === 1 ? "dele" : "deles"} ficam com os preços padrão do catálogo até a troca ou reativação.`);
+    const ct = pl(contratos, "contrato ativo usa", "contratos ativos usam");
+    if (contratos) avisos.push(`${ct} esta tabela: as OS e medições voltam ao catálogo até a troca ou reativação.`);
     return { usos: [{ rotulo: pl(clientes, "cliente ativo", "clientes ativos"), total: clientes }, { rotulo: pl(contratos, "contrato ativo", "contratos ativos"), total: contratos }], avisos };
   },
 };
