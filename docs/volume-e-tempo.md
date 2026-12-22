@@ -35,6 +35,8 @@ Saíram mais de 130 limites de leitura. Os que davam número errado ou escondiam
 | Itens vencendo no painel inicial | 50 ou 200 por tipo | todos do prazo |
 | Atividade esquecida em andamento (aviso) | 50 | todas: a 51ª nunca era avisada |
 | Contagens de estoque | 200 | paginado |
+| Local do cliente na Frivo IA | 30: o 31º virava "não tem local ativo" | todos |
+| Pesquisa sem acento | acima de 5.000 achados, ignorava o acento | 10.000 |
 | Orçamentos e chamados do portal | 300 e 500 | todos |
 | Históricos (equipamento, projeto, conta, PMOC, comissão, chat) | 12 a 500 | tudo; lista longa com "Mostrar mais" |
 
@@ -42,7 +44,7 @@ Os que ficaram estão em `tests/util/limites-de-leitura.ts`, cada um com o trata
 
 ## O tempo
 
-Mediana de 3 aberturas em cada tela, com build de produção, a mesma base e 2 ms de ida e volta até o banco. São 213 endereços. Acima de 2 segundos eram 14; agora nenhum (o maior é 1,9 s).
+Mediana de 3 aberturas em cada tela, com build de produção, a mesma base e 2 ms de ida e volta até o banco. São 213 endereços. Acima de 2 segundos eram 14; agora, com os mesmos dados, o maior é 1,9 s.
 
 As telas acima de 1 segundo, antes ou depois:
 
@@ -77,7 +79,9 @@ As telas acima de 1 segundo, antes ou depois:
 
 Vendas por cliente ficou igual: na repetição lado a lado, 1,6 s nas duas versões.
 
-`/financeiro/faturar` foi medido sem nada a faturar no mês. Com 227 clientes a faturar, só o cálculo da lista foi de 22,1 s para 2,2 s.
+`/financeiro/faturar` foi medido sem nada a faturar no mês. Com 227 clientes a faturar, só o cálculo da lista foi de 22,1 s para 2,2 s, e a tela inteira abre em 3,5 s.
+
+A medição foi repetida depois de juntar a master de 22/12 (Pacote E), nas telas do escritório: os mesmos ganhos, com a Posição de contas em 2,2 s e Vendas por cliente em 1,8 s.
 
 As planilhas de contas demoram mais porque saem inteiras: a receber, de 3,5 s com 20.000 linhas para 5,7 s com 29.400; a pagar, de 2,8 s para 5,0 s.
 
