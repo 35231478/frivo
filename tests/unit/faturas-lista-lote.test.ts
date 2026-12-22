@@ -1,6 +1,6 @@
 /**
  * VF-13 (varredura do financeiro): a lista de faturas ganha ordenar pelas colunas, seleção e exportar
- * (como Contas a receber). Só leitura: nenhuma ação em lote altera fatura.
+ * (como Contas a receber). Nenhuma ação em lote edita a fatura; a única é Emitir NFS-e (lacunas do Conta Azul, 22/12).
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -13,9 +13,11 @@ const perm = (p: Record<string, string[]>) =>
   Object.fromEntries(Object.entries(p).map(([m, as]) => [m, Object.fromEntries(as.map((a) => [a, true]))])) as unknown as Permissoes;
 
 describe("faturas nas ações em lote", () => {
-  it("é uma lista com seleção, sem ação que altere a fatura", () => {
+  it("é uma lista com seleção; a única ação em lote é Emitir NFS-e, que não edita a fatura (lacunas do Conta Azul, 22/12)", () => {
     expect(ENTIDADES).toContain("faturas");
-    expect(Object.keys(ENTIDADE.faturas.acoes)).toEqual([]);
+    // "Gerar notas fiscais" do Conta Azul: a emissão de sempre, fatura a fatura (lib/nfse/emitir-lote-server). Valor,
+    // itens e cliente da fatura não mudam no lote
+    expect(Object.keys(ENTIDADE.faturas.acoes)).toEqual(["emitir-nfse"]);
   });
 
   it("ver a lista é a permissão da tela (Financeiro › Faturas), não Financeiro › Visualizar", () => {

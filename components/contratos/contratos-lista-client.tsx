@@ -173,7 +173,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
           {contratos.map((ct) => (
             <li key={ct.id} data-cartao={ct.id} className={cn("flex items-start gap-3 px-4 py-3", ct.vencido && "bg-atrasado-claro/60", (ct.status === "ENCERRADO" || ct.status === "CANCELADO") && "opacity-60")}>
               {massa && <span className="pt-0.5"><CheckboxLinha id={ct.id} rotulo={ct.numero} /></span>}
-              <Link href={`/contratos/${ct.id}`} className="min-w-0 flex-1">
+              <Link prefetch={false} href={`/contratos/${ct.id}`} className="min-w-0 flex-1">
                 <p className="text-sm"><span className="font-mono font-semibold text-primary-600">{ct.numero}</span> <span className="text-ink font-medium">{ct.cliente}</span></p>
                 <p className="text-xs text-ink-muted">{LABELS_PERIODICIDADE[ct.periodicidade] ?? ct.periodicidade} · {ct.dataFim ? `até ${formatarData(ct.dataFim)}` : "indeterminado"}{ct.proximoVencimento ? ` · vence ${formatarData(ct.proximoVencimento.data)}` : ""}</p>
                 <div className="mt-1.5 flex items-center gap-2">
@@ -220,7 +220,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             titulos: { cliente: ct.cliente, fim: ct.dataFim ? undefined : "Sem data de fim: vigência indeterminada" },
             celulas: {
               sel: massa ? <CheckboxLinha id={ct.id} rotulo={ct.numero} /> : null,
-              numero: <Link href={`/contratos/${ct.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{ct.numero}</Link>,
+              numero: <Link prefetch={false} href={`/contratos/${ct.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{ct.numero}</Link>,
               cliente: (
                 <span className="flex items-center gap-2 min-w-0">
                   <AvatarCliente nome={ct.cliente} logoUrl={ct.clienteLogo} size={24} />
@@ -245,7 +245,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
                 ? <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-atencao-claro text-atencao-texto whitespace-nowrap">Vencendo</span>
                 : <span className={cn("text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap", COR_STATUS[ct.status])}>{LABELS_STATUS[ct.status] ?? ct.status}</span>,
               proximaOs: ct.proximaOs
-                ? <Link href={`/ordens/${ct.proximaOs.id}`} className="text-xs text-primary-600 hover:underline">{ct.proximaOs.numero}{ct.proximaOs.previsaoConclusao ? ` · ${formatarData(ct.proximaOs.previsaoConclusao)}` : ""}</Link>
+                ? <Link prefetch={false} href={`/ordens/${ct.proximaOs.id}`} className="text-xs text-primary-600 hover:underline">{ct.proximaOs.numero}{ct.proximaOs.previsaoConclusao ? ` · ${formatarData(ct.proximaOs.previsaoConclusao)}` : ""}</Link>
                 : <span className="text-xs text-ink-subtle">—</span>,
             },
           }))}

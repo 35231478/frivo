@@ -572,7 +572,7 @@ describe("respeita as permissões do app do colaborador", () => {
     expect(imagem.marca).toHaveBeenCalledTimes(2);
     const linhas = imagem.marca.mock.calls[0][1] as string[];
     expect(linhas[0]).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
-    expect(linhas).toContain("OS OS-0042");
+    expect(linhas).toContain("OS-0042"); // o número já traz o "OS" (varredura do app, 22/12: saía "OS OS-0042")
     expect(linhas.join(" ")).not.toContain("Paulista"); // endereço só se a empresa ligar
     for (const f of await guardadas()) expect(await guarda().imagem(f.id)).toMatch(/\+marca$/);
   });

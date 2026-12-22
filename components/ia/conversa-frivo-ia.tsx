@@ -204,7 +204,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
   return (
     <>
       <div className={cn("flex-1 overflow-y-auto", pagina ? "py-6" : "px-4 py-4 bg-surface-alt/50")} aria-live="polite">
-        <div className={cn("space-y-3", pagina && "max-w-3xl mx-auto px-4")}>
+        <div /* largura-propria: conversa da Frivo IA: linha de leitura curta (lib/layout/largura-conteudo.ts) */ className={cn("space-y-3", pagina && "max-w-3xl mx-auto px-4")}>
           {!estado && (
             <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>
           )}
@@ -281,7 +281,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
       </div>
 
       <form className={cn("border-t border-surface-border bg-white", pagina ? "py-3" : "p-3")} onSubmit={(e) => { e.preventDefault(); perguntar(texto); }}>
-        <div className={cn("flex items-end gap-2", pagina && "max-w-3xl mx-auto px-4")}>
+        <div /* largura-propria: conversa da Frivo IA: linha de leitura curta (lib/layout/largura-conteudo.ts) */ className={cn("flex items-end gap-2", pagina && "max-w-3xl mx-auto px-4")}>
           {podeAnexar && (
             <>
               <input ref={arquivoRef} type="file" accept={ACEITA_DOCUMENTO} className="sr-only" tabIndex={-1} aria-label="Arquivo do documento"

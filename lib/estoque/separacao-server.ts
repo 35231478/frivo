@@ -76,6 +76,17 @@ export function materialParaTela(m: MaterialBanco, osCancelada = false): Materia
 
 const ordemMaterial = (a: MaterialBanco, b: MaterialBanco) => a.item.ordem - b.item.ordem || a.osItemId.localeCompare(b.osItemId) || a.ordem - b.ordem || a.id.localeCompare(b.id);
 
+/**
+ * A OS cancelada que volta a abrir: o material reservado que já tinha voltado ao estoque fica de novo "A separar". O
+ * razão não muda: a RESERVA e a DEVOLUCAO dele já se anularam. A sobra devolvida depois do consumo continua como está.
+ */
+export async function liberarDevolvidosAoReabrir(tx: Prisma.TransactionClient, osId: string) {
+  await tx.osMaterial.updateMany({
+    where: { ordemServicoId: osId, estadoSeparacao: "DEVOLVIDO", consumidoEm: null },
+    data: { estadoSeparacao: null, quantidadeSeparada: 0, quantidadeDevolvida: 0, separadoEm: null, separadoPorId: null, devolvidoEm: null, devolvidoPorId: null },
+  });
+}
+
 /* ───────── Fila "A separar" ───────── */
 export interface OsNaFila {
   id: string; numero: string; chamadoNumero: string | null; status: string; descricao: string; previsaoConclusao: Date | null; criadoEm: Date;

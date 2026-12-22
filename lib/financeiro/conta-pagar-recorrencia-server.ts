@@ -224,13 +224,16 @@ async function cancelarContas(ids: string[], motivo: string, motivoCancelamento?
       where: { id: { in: ids }, status: { in: ["PENDENTE", "VENCIDO"] }, valorPago: 0 },
       select: { id: true, observacao: true },
     });
+    let canceladas = 0;
     for (const c of abertas) {
-      await tx.contaPagar.update({
-        where: { id: c.id },
+      // Paga em outra aba no meio do caminho: fica como está
+      const { count } = await tx.contaPagar.updateMany({
+        where: { id: c.id, status: { in: ["PENDENTE", "VENCIDO"] }, valorPago: 0 },
         data: { status: "CANCELADO", observacao: observacaoAoCancelar(c.observacao, motivo), ...(motivoCancelamento && { motivoCancelamento }) },
       });
+      canceladas += count;
     }
-    return abertas.length;
+    return canceladas;
   });
 }
 

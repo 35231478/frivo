@@ -22,11 +22,23 @@ export const ROTULO_GRUPO: Record<MomentoFoto, string> = { ANTES: "Antes", DEPOI
 export const ROTULO_PASSO_CAMERA: Record<MomentoFoto, string> = { ANTES: "Foto antes", DEPOIS: "Foto depois" };
 export const ROTULO_INICIAR_LIMPEZA = "Iniciar limpeza";
 export const ROTULO_LIMPEZA_INICIADA = "Limpeza iniciada";
-/** QA-60: a OS sem tipo não diz que é limpeza; o mesmo passo vira "Iniciar atendimento" */
+/** QA-60: a OS que não é de limpeza (sem tipo, corretiva, instalação…) não diz limpeza; o mesmo passo vira "Iniciar atendimento" */
 export const ROTULO_INICIAR_ATENDIMENTO = "Iniciar atendimento";
 export const ROTULO_ATENDIMENTO_INICIADO = "Atendimento iniciado";
-export const rotuloIniciarPasso = (tipoOs: unknown) => (tipoOs ? ROTULO_INICIAR_LIMPEZA : ROTULO_INICIAR_ATENDIMENTO);
-export const rotuloPassoIniciado = (tipoOs: unknown) => (tipoOs ? ROTULO_LIMPEZA_INICIADA : ROTULO_ATENDIMENTO_INICIADO);
+/**
+ * O serviço é de limpeza? Pelo modelo do relatório (Higienização, Preventiva) ou pelo nome do tipo (higienização,
+ * limpeza, preventiva, PMOC). Varredura do app (22/12): antes, toda OS com tipo dizia limpeza, também a corretiva e a
+ * instalação.
+ */
+export function servicoDeLimpeza(tipoOs: unknown): boolean {
+  if (!tipoOs || typeof tipoOs !== "object") return false;
+  const { nome, modeloRelatorio } = tipoOs as { nome?: unknown; modeloRelatorio?: unknown };
+  if (modeloRelatorio === "HIGIENIZACAO" || modeloRelatorio === "PREVENTIVA") return true;
+  const n = typeof nome === "string" ? nome.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase() : "";
+  return /higieniz|limpez|preventiv|pmoc/.test(n);
+}
+export const rotuloIniciarPasso = (tipoOs: unknown) => (servicoDeLimpeza(tipoOs) ? ROTULO_INICIAR_LIMPEZA : ROTULO_INICIAR_ATENDIMENTO);
+export const rotuloPassoIniciado = (tipoOs: unknown) => (servicoDeLimpeza(tipoOs) ? ROTULO_LIMPEZA_INICIADA : ROTULO_ATENDIMENTO_INICIADO);
 export const outroMomento = (m: MomentoFoto): MomentoFoto => (m === "ANTES" ? "DEPOIS" : "ANTES");
 export const rotuloMover = (para: MomentoFoto) => `Mover para ${ROTULO_GRUPO[para]}`;
 

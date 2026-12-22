@@ -19,6 +19,12 @@ function TextoLinha({ texto }: { texto: string }) {
   return <><span className="font-semibold">{rotulo}</span>{resto && <>: {resto}</>}</>;
 }
 
+/** Fase 4: onde o registro da linha está, para conferir (vem no retrato; sem a OS ligada, nada) */
+function OndeVer({ l }: { l: LinhaAntes }) {
+  if (!l.conferir) return null;
+  return <span className="block mt-0.5 text-sm text-ink-muted" data-onde-ver>Onde ver: {l.conferir}</span>;
+}
+
 export function BlocoAntesDeComecar({ r, x }: { r: Pick<RetratoAtividade, "antes" | "continuidade">; x: Pick<ExecucaoTela, "atividade" | "naoConcluida"> }) {
   const [aberto, setAberto] = useState(false);
   const regras = r.antes?.linhas ?? [];
@@ -64,11 +70,11 @@ export function BlocoAntesDeComecar({ r, x }: { r: Pick<RetratoAtividade, "antes
               {abreAnterior(l) ? (
                 <button type="button" onClick={() => window.dispatchEvent(new Event(EVENTO_ABRIR_ANTERIOR))} data-abrir-anterior-pelo-antes
                   className="w-full min-h-[48px] px-4 py-3 flex items-center gap-2 text-left text-base text-ink leading-snug active:bg-surface-alt touch-target">
-                  <span className="min-w-0 flex-1 break-words"><TextoLinha texto={l.texto} /></span>
+                  <span className="min-w-0 flex-1 break-words"><TextoLinha texto={l.texto} /><OndeVer l={l} /></span>
                   <ChevronRight className="w-5 h-5 shrink-0 text-ink-subtle" aria-hidden />
                 </button>
               ) : (
-                <p className="px-4 py-3 text-base text-ink leading-snug break-words"><TextoLinha texto={l.texto} /></p>
+                <div className="px-4 py-3 text-base text-ink leading-snug break-words"><TextoLinha texto={l.texto} /><OndeVer l={l} /></div>
               )}
             </li>
           ))}

@@ -10,7 +10,7 @@ export async function TelaRetornos() {
   const u = session!.user!;
   const inicial = await configDoRetorno(u.empresaId);
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Retorno programado"
         description="A próxima manutenção do cliente sem contrato: quando avisa e a mensagem ao cliente"

@@ -119,6 +119,35 @@ export async function fecharPendenciasPeloOrcamento(empresaId: string, orcamento
   return fechadas;
 }
 
+/**
+ * O orçamento que fechou a pendência foi cancelado: o pedido da OS continua sem resposta. Com outro orçamento válido
+ * nascido da mesma OS, a pendência passa para ele; sem nenhum, volta a "Orçamento a fazer" com prazo novo (o antigo já
+ * correu enquanto havia orçamento). OS cancelada não volta à fila.
+ */
+export async function reabrirPendenciasDoOrcamento(empresaId: string, orcamento: { id: string; codigo: string }, usuarioId: string, agora = new Date()) {
+  const presas = await prisma.osPendenciaOrcamento.findMany({
+    where: { empresaId, orcamentoId: orcamento.id, situacao: "ORCADA", ordemServico: { status: { not: "CANCELADA" } } },
+    select: { id: true, ordemServicoId: true },
+  });
+  if (!presas.length) return 0;
+  const [dias, jornada] = await Promise.all([diasDaPendencia(empresaId), jornadaDaEmpresa(prisma, empresaId)]);
+  let reabertas = 0;
+  for (const p of presas) {
+    const outro = await prisma.orcamento.findFirst({
+      where: { empresaId, id: { not: orcamento.id }, status: { not: "CANCELADO" }, OR: [{ osOrigemId: p.ordemServicoId }, { ordensServico: { some: { ordemServicoId: p.ordemServicoId } } }] },
+      orderBy: { criadoEm: "desc" }, select: { id: true },
+    });
+    const r = await prisma.osPendenciaOrcamento.updateMany({
+      where: { id: p.id, situacao: "ORCADA", orcamentoId: orcamento.id },
+      data: outro ? { orcamentoId: outro.id } : { situacao: "ABERTA", orcamentoId: null, resolvidaEm: null, prazoEm: fimDoDiaUtil(agora, dias, jornada), avisoVencidaEm: null },
+    });
+    if (!r.count || outro) continue;
+    reabertas++;
+    await prisma.osHistorico.create({ data: { ordemServicoId: p.ordemServicoId, usuarioId, acao: "Orçamento cancelado", detalhes: `Orçamento ${orcamento.codigo} cancelado. A OS volta a "Orçamento a fazer".` } });
+  }
+  return reabertas;
+}
+
 export class ErroPendencia extends Error { constructor(msg: string, public status = 400) { super(msg); } }
 
 /** "Dispensar" com motivo: quem e quando ficam na pendência; o histórico da OS registra */

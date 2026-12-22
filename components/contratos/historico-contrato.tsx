@@ -78,7 +78,7 @@ export function HistoricoReajustes({ reajustes, desfazer = null }: {
 }
 
 export function HistoricoStatusContrato({ historico }: { historico: HistoricoStatusItem[] }) {
-  if (historico.length === 0) return <p className="text-sm text-ink-muted py-1" data-historico-status-vazio>Nenhuma mudança de status registrada.</p>;
+  if (historico.length === 0) return <p className="text-sm text-ink-muted py-1" data-historico-status-vazio>Nenhuma mudança de situação registrada.</p>;
   return (
     <div className="space-y-2" data-historico-status>
       {historico.map((h) => (

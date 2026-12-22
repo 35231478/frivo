@@ -8,6 +8,7 @@
 import type { QuemVe } from "@/lib/escopo/proprios";
 import { pedidoVisivel } from "@/lib/escopo/proprios-server";
 import { prisma } from "@/lib/prisma";
+import { temModulo } from "@/lib/modulos/servidor";
 import { agendarPush, notificarPedidoRecebido } from "@/lib/push/eventos";
 import { whereOrcamentoAguardando, whereOsAguardando } from "@/lib/pedido-cliente/where";
 import { lerDadosPedido, valoresDasOs, type DadosPedido } from "@/lib/pedido-cliente/server";
@@ -225,6 +226,8 @@ export async function enviarPedidoPeloPortal(
   const osIds = [...new Set(ligar.osIds ?? [])].slice(0, 200);
   const orcamentoIds = [...new Set(ligar.orcamentoIds ?? [])].slice(0, 200);
   if (!osIds.length && !orcamentoIds.length) return falha(400, MSG_ITENS_PORTAL);
+  // Caçada do portal P-9: com Orçamentos desligado, a tela não oferece orçamento; a API também não aceita
+  if (orcamentoIds.length && !(await temModulo(contato.empresaId, "orcamentos"))) return falha(400, MSG_ITEM_INVALIDO);
   const pendentes = await pendentesDoCliente(contato.empresaId, contato.clienteId);
   const livre = (tipo: TipoItemPedido, id: string) => pendentes.some((i) => i.tipo === tipo && i.id === id && !i.emConferencia);
   if (!osIds.every((id) => livre("os", id)) || !orcamentoIds.every((id) => livre("orcamento", id))) return falha(400, MSG_ITEM_INVALIDO);

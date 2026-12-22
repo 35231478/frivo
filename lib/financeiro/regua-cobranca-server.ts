@@ -7,13 +7,13 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { hojeDiaCivil, diasAteDiaCivil, partesBR } from "@/lib/fuso";
+import { chaveDiaCivil, hojeDiaCivil, diasAteDiaCivil, partesBR } from "@/lib/fuso";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { emailConfigAtiva, enviarLembreteRegua, getEmailsCobranca } from "@/lib/email";
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import {
-  chaveLembrete, decidirLembrete, detalheDoLembrete, faixaDeVencimentos, lerMaxEnvios, lerRegua, type CanalRegua, type ConfigReguaWhatsapp,
+  chaveLembrete, decidirLembrete, detalheDoLembrete, lembreteDoVencimento, faixaDeVencimentos, lerMaxEnvios, lerRegua, type CanalRegua, type ConfigReguaWhatsapp,
 } from "@/lib/financeiro/regua-cobranca";
 import { canalWhatsapp, destinatariosWhatsapp, enviarLembreteWhatsapp, modeloDaEtapaNoCanal } from "@/lib/financeiro/regua-whatsapp-server";
 import { formatarTelefone } from "@/lib/whatsapp/telefone";
@@ -65,6 +65,9 @@ async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, cana
   const contas = await prisma.contaReceber.findMany({
     where: {
       empresaId, status: { in: ["A_RECEBER", "ATRASADO"] }, excluidaEm: null, perdaEm: null,
+      // Caçada da cobrança K-3: o boleto que o banco deu por pago e a baixa não entrou ("Boleto com problema") não é
+      // cobrado: o cliente pagou (sem boleto, o campo é nulo: o OR mantém essas)
+      OR: [{ boletoStatus: null }, { boletoStatus: { not: "PAGO" } }],
       dataVencimento: { gte: hojeDiaCivil(agora, f.de), lte: hojeDiaCivil(agora, f.ate) },
       cliente: { reguaCobrancaAtiva: true },
     },
@@ -72,14 +75,16 @@ async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, cana
     select: {
       id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, dataVencimento: true,
       cliente: { select: { id: true, nome: true, nomeFantasia: true, email: true, emailsFaturamento: true, emailReceberLembretes: true, whatsappFaturamento: true } },
-      lembretesCobranca: { where: { canal }, select: { etapa: true, status: true } },
+      lembretesCobranca: { where: { canal }, select: { etapa: true, status: true, chave: true } },
     },
   });
   return contas
     .filter((c) => saldoDaConta(c) > 0)
     .map((c) => {
       const atraso = -(diasAteDiaCivil(c.dataVencimento, agora) ?? 0);
-      const enviadas = c.lembretesCobranca.filter((l) => l.status === "ENVIADO").map((l) => l.etapa);
+      // K-6: só contam as etapas do vencimento atual (a data mudou: a régua recomeça)
+      const vencAtual = chaveDiaCivil(c.dataVencimento!);
+      const enviadas = c.lembretesCobranca.filter((l) => l.status === "ENVIADO" && lembreteDoVencimento(l.chave, vencAtual)).map((l) => l.etapa);
       return { conta: c, atraso, decisao: decidirLembrete({ regua: cfg.dias, maxEnvios: cfg.maxEnvios, atraso, enviadas }) };
     });
 }
@@ -128,14 +133,22 @@ export type ResumoRegua = {
   whatsapp: { empresas: number; enviados: number; semDestinatario: number; falhas: number };
 };
 
+/** O vencimento da parcela na chave do lembrete (K-6) */
+const venc = (c: { dataVencimento: Date | null }) => chaveDiaCivil(c.dataVencimento!);
+
 const ehChaveRepetida = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 /** Reserva a etapa (uma vez só, mesmo com duas rotinas ao mesmo tempo); a que falhou antes pode tentar de novo */
-async function reservar(empresaId: string, contaReceberId: string, canal: CanalRegua, etapa: number): Promise<boolean> {
-  const chave = chaveLembrete(contaReceberId, canal, etapa);
+async function reservar(empresaId: string, contaReceberId: string, canal: CanalRegua, etapa: number, venc: string): Promise<boolean> {
+  const chave = chaveLembrete(contaReceberId, canal, etapa, venc);
   const ja = await prisma.cobrancaLembrete.findUnique({ where: { chave }, select: { status: true } });
   if (ja) {
-    const r = await prisma.cobrancaLembrete.updateMany({ where: { chave, status: { in: ["ERRO", "SEM_DESTINATARIO"] } }, data: { status: "ENVIANDO", erro: null } });
+    // Caçada da cobrança K-10: o ENVIANDO de mais de 1 h é de uma rotina que caiu no meio (prazo da função estourado,
+    // deploy): sem isto, aquela etapa nunca mais saía
+    const r = await prisma.cobrancaLembrete.updateMany({
+      where: { chave, OR: [{ status: { in: ["ERRO", "SEM_DESTINATARIO"] } }, { status: "ENVIANDO", atualizadoEm: { lt: new Date(Date.now() - 3_600_000) } }] },
+      data: { status: "ENVIANDO", erro: null },
+    });
     return r.count > 0;
   }
   try {
@@ -148,16 +161,16 @@ async function reservar(empresaId: string, contaReceberId: string, canal: CanalR
 }
 
 /** Deu erro no meio do envio: o lembrete reservado vira ERRO (tenta de novo amanhã, dentro da janela), não fica preso */
-async function liberar(contaReceberId: string, canal: CanalRegua, etapa: number, e: unknown) {
+async function liberar(contaReceberId: string, canal: CanalRegua, etapa: number, venc: string, e: unknown) {
   await prisma.cobrancaLembrete.updateMany({
-    where: { chave: chaveLembrete(contaReceberId, canal, etapa), status: "ENVIANDO" },
+    where: { chave: chaveLembrete(contaReceberId, canal, etapa, venc), status: "ENVIANDO" },
     data: { status: "ERRO", erro: e instanceof Error ? e.message.slice(0, 500) : "Erro inesperado no envio." },
   }).catch(() => {});
 }
 
 /** O lembrete reservado deu certo ou não: grava o resultado e, se saiu, a linha no histórico da parcela */
-async function concluir(empresaId: string, contaReceberId: string, canal: CanalRegua, etapa: number, r: { ok: true; para: string } | { ok: false; erro?: string; semDestinatario?: boolean }) {
-  const chave = chaveLembrete(contaReceberId, canal, etapa);
+async function concluir(empresaId: string, contaReceberId: string, canal: CanalRegua, etapa: number, venc: string, r: { ok: true; para: string } | { ok: false; erro?: string; semDestinatario?: boolean }) {
+  const chave = chaveLembrete(contaReceberId, canal, etapa, venc);
   if (r.ok) {
     await prisma.cobrancaLembrete.update({ where: { chave }, data: { status: "ENVIADO", para: r.para } });
     await registrarEventoCR({ empresaId, contaReceberId, tipo: "COBRANCA_ENVIADA", detalhe: detalheDoLembrete(etapa, canal, r.para), usuarioId: null });
@@ -193,15 +206,15 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
         try {
           const outro = await prisma.emailLog.count({ where: { empresaId, referenciaId: conta.id, status: "ENVIADO", enviadoEm: { gte: inicioDoDia } } });
           if (outro) { resumo.outroEmailHoje++; continue; }
-          if (!(await reservar(empresaId, conta.id, "EMAIL", decisao.etapa))) continue;
+          if (!(await reservar(empresaId, conta.id, "EMAIL", decisao.etapa, venc(conta)))) continue;
           const r = await enviarLembreteRegua(conta.id, decisao.etapa);
-          const fim = await concluir(empresaId, conta.id, "EMAIL", decisao.etapa, r.ok
+          const fim = await concluir(empresaId, conta.id, "EMAIL", decisao.etapa, venc(conta), r.ok
             ? { ok: true, para: [r.para, ...(r.cc ?? [])].filter(Boolean).join(", ") }
             : { ok: false, erro: r.erro, semDestinatario: "semDestinatario" in r && !!r.semDestinatario });
           if (fim === "enviado") resumo.enviados++; else if (fim === "semDestinatario") resumo.semDestinatario++; else resumo.falhas++;
         } catch (e) {
           console.error("[regua-cobranca]", empresaId, conta.id, e);
-          await liberar(conta.id, "EMAIL", decisao.etapa, e);
+          await liberar(conta.id, "EMAIL", decisao.etapa, venc(conta), e);
           resumo.falhas++;
         }
       }
@@ -215,12 +228,12 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
       const modelo = modeloDaEtapaNoCanal(canal, cfg.whatsapp, decisao.etapa);
       if (typeof modelo === "string") continue; // a etapa sem modelo não sai por WhatsApp (a prévia mostra por quê)
       try {
-        if (!(await reservar(empresaId, conta.id, "WHATSAPP", decisao.etapa))) continue;
-        const fim = await concluir(empresaId, conta.id, "WHATSAPP", decisao.etapa, await enviarLembreteWhatsapp(empresaId, conta.id, modelo, agora));
+        if (!(await reservar(empresaId, conta.id, "WHATSAPP", decisao.etapa, venc(conta)))) continue;
+        const fim = await concluir(empresaId, conta.id, "WHATSAPP", decisao.etapa, venc(conta), await enviarLembreteWhatsapp(empresaId, conta.id, modelo, agora));
         if (fim === "enviado") resumo.whatsapp.enviados++; else if (fim === "semDestinatario") resumo.whatsapp.semDestinatario++; else resumo.whatsapp.falhas++;
       } catch (e) {
         console.error("[regua-cobranca:whatsapp]", empresaId, conta.id, e);
-        await liberar(conta.id, "WHATSAPP", decisao.etapa, e);
+        await liberar(conta.id, "WHATSAPP", decisao.etapa, venc(conta), e);
         resumo.whatsapp.falhas++;
       }
     }

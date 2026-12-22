@@ -2,7 +2,7 @@
 
 import { CampoCep } from "@/components/ui/campo-cep";
 import { enderecoDoCep } from "@/lib/cep";
-import { useState, useRef, useEffect, KeyboardEvent } from "react";
+import { useState, useRef, useEffect, useId, KeyboardEvent } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -33,6 +33,7 @@ import type { AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { toast } from "@/components/ui/avisos";
 import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
+import { RodapeTelaCheia, SairDaTela } from "@/components/ui/tela-cheia";
 import {
   X, Plus, Upload, Trash2, CalendarClock, User, Briefcase, ListChecks, FileText, Wallet, KeyRound, UserPlus,
 } from "lucide-react";
@@ -77,6 +78,7 @@ type EstadoAcessoInicial = EstadoAcesso & { empresaNome?: string | null };
 export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha = false, podeAcesso = false, acessoInicial, podeAdmissao = false, admissao = null, cargosAdmissao = [], validadeAdmissao = 7, documentosIniciais = [], podeExcluirDocumento = false, contratoAssinado = null, podeGerarDocumento = false, podeDisciplinar = false, modelosDocumento = [], emitidosIniciais = [] }: ColaboradorFormProps & { somenteLeitura?: boolean; podeFolha?: boolean; podeAcesso?: boolean; acessoInicial?: EstadoAcessoInicial; podeAdmissao?: boolean; admissao?: AdmissaoDoRh | null; cargosAdmissao?: OpcaoCargo[]; validadeAdmissao?: number; documentosIniciais?: DocumentoLinha[]; podeExcluirDocumento?: boolean; contratoAssinado?: ContratoAssinado | null; podeGerarDocumento?: boolean; podeDisciplinar?: boolean; modelosDocumento?: ModeloDaLista[]; emitidosIniciais?: EmitidoDaTela[] }) {
   const router = useRouter();
   const painel = usePainelSobreLista();
+  const idForm = useId();
   const isEditing = !!initialData;
   // EQ-08: inativar é só o botão do cabeçalho (e o Demitir). Já inativo, o Status mostra "Inativo", travado
   // (reativar também é no cabeçalho)
@@ -278,7 +280,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
 
   return (
     <ErrosDoFormulario valor={erros}>
-    <form ref={erros.ref} onSubmit={handleSubmit(onSubmit, invalido)} className="space-y-5" noValidate>
+    <form id={idForm} ref={erros.ref} onSubmit={handleSubmit(onSubmit, invalido)} className="space-y-5" noValidate>
       {/* A faixa do topo é só o resumo: o erro mora no campo (ERRO NO CAMPO) */}
       <ResumoDeErros />
 
@@ -613,12 +615,15 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
       {aba === "folha" || aba === "acesso" || aba === "documentos" || aba === "admissao" ? null : somenteLeitura ? (
         <p data-somente-leitura className="text-right text-xs text-ink-muted pt-1">Somente leitura: requer a permissão Equipes › gerenciar.</p>
       ) : (
-        <div className="flex items-center justify-end gap-3 pt-1">
-          <Button type="button" variant="secondary" onClick={() => (painel ? painel.fechar() : router.back())}>Cancelar</Button>
-          <Button type="submit" loading={isSubmitting}>
-            {isEditing ? "Salvar alterações" : "Cadastrar colaborador"}
-          </Button>
-        </div>
+        // Na tela cheia (Novo colaborador), o rodapé fixo; no painel sobre a lista, embaixo do formulário, como era
+        <RodapeTelaCheia>
+          <div className="flex items-center justify-end gap-3 pt-1" data-rodape-colaborador>
+            <SairDaTela aoSairFora={() => (painel ? painel.fechar() : router.back())} />
+            <Button type="submit" form={idForm} loading={isSubmitting}>
+              {isEditing ? "Salvar alterações" : "Cadastrar colaborador"}
+            </Button>
+          </div>
+        </RodapeTelaCheia>
       )}
     </form>
     </ErrosDoFormulario>

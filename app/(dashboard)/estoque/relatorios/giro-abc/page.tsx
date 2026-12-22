@@ -1,0 +1,23 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { pode } from "@/lib/permissoes";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
+import { TITULO_GIRO } from "@/lib/estoque/relatorios-estoque";
+import { giroDaEmpresa } from "@/lib/estoque/relatorios-estoque-server";
+import { GiroAbcView } from "@/components/estoque/giro-abc-view";
+
+export const metadata: Metadata = { title: TITULO_GIRO };
+
+/**
+ * Giro de estoque e curva ABC (Relatórios › Estoque; Frente E, item 12): o consumo, o giro, a cobertura e a classe de
+ * cada produto no período. Estoque › visualizar e quem pode ver custo (o técnico não vê); só a empresa de quem chama.
+ */
+export default async function GiroAbcPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
+  const session = await exigirModuloNaPagina("estoque");
+  const u = session.user;
+  if (!pode(u.permissoes, "estoque", "visualizar", u.role) || !usuarioVeCustoDeCompra(u)) redirect("/sem-permissao");
+  const r = await giroDaEmpresa(u.empresaId, sp);
+  return <GiroAbcView periodo={r.periodo} classe={r.classe} linhas={r.linhas} dias={r.dias} total={r.total} classes={r.classes} />;
+}

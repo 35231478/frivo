@@ -6,7 +6,7 @@ import { WhatsappModelos } from "@/components/config/whatsapp-modelos";
 /** Configurações › Conta › Integrações › WhatsApp (módulo Atendimento pelo WhatsApp) */
 export function TelaWhatsapp() {
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="WhatsApp"
         description="O número de WhatsApp da empresa, ligado direto à Meta"
