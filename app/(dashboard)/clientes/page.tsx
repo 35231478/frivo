@@ -1,3 +1,4 @@
+import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
@@ -50,7 +51,7 @@ export default async function ClientesPage({
 
   // "Só inadimplentes" (e o status financeiro dos links antigos) filtra no banco: a lista não lê todos os clientes
   // para calcular um por um. "Mostrar inativos" mostra só os inativos.
-  const { where } = whereClientes(empresaId, { busca, status, segmento, inativos, inadimplentes, etiqueta });
+  const { where } = whereClientes(empresaId, { busca, status, segmento, inativos, inadimplentes, etiqueta }, busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, busca) : []);
 
   const incluir = {
     // COM-1.1: com "Ver só os próprios", a contagem de OS é só a das OS da pessoa (nada que revele o volume dos outros)

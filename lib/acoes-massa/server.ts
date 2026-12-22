@@ -1,3 +1,4 @@
+import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
@@ -139,7 +140,7 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
     }
     case "clientes": {
       // O status financeiro também vai no where (lib/listas/filtros), como na página
-      const { where } = whereClientes(empresaId, sp);
+      const { where } = whereClientes(empresaId, sp, sp.busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, sp.busca) : []);
       return pegar(prisma.cliente.findMany({ where, select: { id: true }, orderBy: { nome: "asc" }, take }), prisma.cliente.count({ where }));
     }
     case "orcamentos": {
@@ -155,11 +156,11 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       return pegar(prisma.contrato.findMany({ where, select: { id: true }, take }), prisma.contrato.count({ where }));
     }
     case "veiculos": {
-      const where = montarWhereVeiculos(empresaId, lerFiltrosVeiculos(sp));
+      const where = montarWhereVeiculos(empresaId, lerFiltrosVeiculos(sp), {}, undefined, sp.q ? await BUSCA_SEM_ACENTO.veiculos(empresaId, sp.q) : []);
       return pegar(prisma.veiculo.findMany({ where, select: { id: true }, take }), prisma.veiculo.count({ where }));
     }
     case "colaboradores": {
-      const where = montarWhereColaboradores(empresaId, lerFiltrosColaboradores(sp));
+      const where = montarWhereColaboradores(empresaId, lerFiltrosColaboradores(sp), {}, [], sp.q ? await BUSCA_SEM_ACENTO.colaboradores(empresaId, sp.q) : []);
       return pegar(prisma.tecnico.findMany({ where, select: { id: true }, take }), prisma.tecnico.count({ where }));
     }
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":
