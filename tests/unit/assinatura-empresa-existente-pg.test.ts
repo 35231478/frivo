@@ -4,8 +4,8 @@
  *  - nenhum aviso: a faixa do topo e o aviso do fim do desconto ficam vazios; nenhum e-mail dos crons vai para ela;
  *  - nenhuma trava: a sessão não ganha a marca de bloqueio e gravar passa no middleware;
  *  - nenhum limite: vagas de técnico e de escritório, Frivo IA e Licitações e o uso da IA, como antes;
- *  - nenhuma cobrança: os crons, a conferência no Asaas e a tela da assinatura não criam assinatura, fatura nem histórico,
- *    e nada sai para o Asaas em nome dela.
+ *  - nenhuma cobrança: os crons e a conferência no Asaas não criam assinatura, fatura nem histórico, e nada sai para o
+ *    Asaas em nome dela; "Plano e assinatura" nem existe para ela (404) até o dono ligar a cobrança.
  * Pula sem PG_TESTE_URL.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -137,16 +137,16 @@ describe.skipIf(!URL_PG)("empresa que já existe, sem assinatura (PostgreSQL rea
       vi.unstubAllGlobals();
     }
 
-    // A tela "Plano e assinatura" abre (a empresa pode escolher um plano se quiser), mas só olhar não cria nada
+    // "Plano e assinatura" não existe para ela até o dono ligar a cobrança: ver, começar o teste e assinar dão 404
     sessao.atual = { user: { id: "uVelha", name: "Sônia", email: "sonia@antiga.exemplo", empresaId: "eVelha", role: "ADMIN", permissoes: {} } };
     const r = await rota.GET();
-    const d = await r.json();
-    expect(r.status).toBe(200);
-    expect(d.estado.fase).toBe("SEM_ASSINATURA");
-    expect(d.assinatura).toBeNull();
-    expect(d.cobrancas).toEqual([]);
+    expect(r.status).toBe(404);
+    for (const corpo of [{ acao: "teste", planoId: "pC" }, { acao: "assinar", planoId: "pE", forma: "PIX" }, { acao: "aplicar-cupom", cupom: "FUNDADOR" }]) {
+      const rp = await rota.POST(new Request("http://x/api/assinatura", { method: "POST", body: JSON.stringify(corpo) }) as any);
+      expect(rp.status).toBe(404);
+    }
 
-    // No painel do dono: "Sem assinatura", sem plano, sem valor e fora do resumo
+    // No painel do dono: "Uso livre", sem plano, sem valor e fora do resumo
     const p = await srv.painelDoDono(new Date("2027-01-27T13:00:00Z"));
     expect(p.linhas.find((l) => l.empresaId === "eVelha")).toMatchObject({ fase: "SEM_ASSINATURA", planoNome: null, valorCentavos: null, cupom: null, proximoVencimento: null });
     expect(p.resumo).toMatchObject({ pagantes: 0, emTeste: 1, emAtraso: 0 });

@@ -9,6 +9,7 @@
  * por cadastro anterior, segue usando), as OS em andamento seguem. Só o cadastro NOVO acima do limite é recusado,
  * com o aviso e o caminho para mudar de plano.
  */
+import { cobrancaLigada } from "@/lib/assinatura/ligada";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { IA_AUTOMATICA_NO_TESTE, ORIGENS_AUTOMATICAS_NO_TESTE, faseIaNoTeste, msgIaTesteAcabou, msgIaTesteAviso, type FaseIaNoTeste } from "@/lib/assinatura/regras";
@@ -30,8 +31,9 @@ export interface PlanoDaEmpresa {
   };
 }
 
-/** O plano que vale para a empresa; null = sem restrição (sem assinatura, isenta ou sem plano). */
+/** O plano que vale para a empresa; null = sem restrição (cobrança desligada, sem assinatura, isenta ou sem plano). */
 export async function planoDaEmpresa(empresaId: string, db: Db = prisma): Promise<PlanoDaEmpresa | null> {
+  if (!cobrancaLigada()) return null;
   const a = await db.assinaturaFrivo.findUnique({
     where: { empresaId },
     select: {

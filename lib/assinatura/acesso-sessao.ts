@@ -4,6 +4,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { acessoBloqueado, estadoDoAcesso } from "@/lib/assinatura/regras";
+import { cobrancaLigada } from "@/lib/assinatura/ligada";
 
 /** Só a fatura em aberto mais antiga importa: se ela não está atrasada, nenhuma está. */
 export const ASSINATURA_DA_SESSAO = {
@@ -25,4 +26,6 @@ export function estadoDaSessao(a: AssinaturaDaSessao | null | undefined, agora: 
   return estadoDoAcesso({ situacao: a.situacao, testeAte: a.testeAte, pagou: !!a.primeiroPagamentoEm }, a.cobrancas.map((c) => c.vencimento), agora);
 }
 
-export const assinaturaBloqueadaDe = (a: AssinaturaDaSessao | null | undefined, agora: Date = new Date()) => acessoBloqueado(estadoDaSessao(a, agora));
+/** Sem a cobrança ligada (sem a chave do Asaas em produção) ninguém fica em somente leitura: não há onde pagar. */
+export const assinaturaBloqueadaDe = (a: AssinaturaDaSessao | null | undefined, agora: Date = new Date()) =>
+  cobrancaLigada() && acessoBloqueado(estadoDaSessao(a, agora));

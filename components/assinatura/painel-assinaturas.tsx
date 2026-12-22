@@ -10,7 +10,9 @@ import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
-import { ArrowLeftRight, Ban, CalendarPlus, Gift, History, RotateCcw, Ticket } from "lucide-react";
+import { ArrowLeftRight, Ban, CalendarPlus, CalendarX, Gift, History, Power, RotateCcw, Ticket, TrendingUp } from "lucide-react";
+import { InputData } from "@/components/ui/input-data";
+import { AVISO_REAJUSTE_DIAS, dataMinimaDoReajuste, garantiaAcabando } from "@/lib/assinatura/reajuste";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { MAX_DIAS_TESTE, MAX_PLANOS, ROTULO_FORMA, dataBR, planoContratavel, reais, type FaseAcesso, type FormaPagamento, type PlanoTela } from "@/lib/assinatura/regras";
 import { somarDias } from "@/lib/assinatura/cupons";
@@ -119,7 +121,7 @@ const hojeLocal = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-type JanelaEmpresa = { tipo: "prorrogar" | "trocar-plano" | "aplicar-cupom" | "historico"; linha: LinhaPainel } | null;
+type JanelaEmpresa = { tipo: "prorrogar" | "trocar-plano" | "aplicar-cupom" | "reajustar" | "historico"; linha: LinhaPainel } | null;
 
 /** O histórico da assinatura de uma empresa. */
 function Historico({ empresaId }: { empresaId: string }) {
@@ -161,6 +163,8 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
   const [dias, setDias] = useState("30");
   const [planoNovo, setPlanoNovo] = useState("");
   const [cupom, setCupom] = useState("");
+  const [valorNovo, setValorNovo] = useState("");
+  const [dataReajuste, setDataReajuste] = useState("");
   const [enviando, setEnviando] = useState(false);
 
   async function pedir(l: LinhaPainel, corpo: Record<string, unknown>, sucesso: string) {
@@ -179,20 +183,32 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
     }
   }
 
-  async function acao(l: LinhaPainel, acao: "isentar" | "tirar-isencao" | "iniciar-teste") {
+  async function acao(l: LinhaPainel, acao: "isentar" | "tirar-isencao" | "iniciar-teste" | "ligar-cobranca" | "cancelar-reajuste") {
     const textos = {
+      "ligar-cobranca": {
+        titulo: `Ligar a cobrança de ${l.nome}?`,
+        mensagem: "A empresa passa a ver Plano e assinatura e escolhe o plano. Nada é cobrado antes de assinar.",
+        confirmarTexto: "Ligar cobrança", ok: "Cobrança ligada.",
+      },
+      "cancelar-reajuste": {
+        titulo: `Cancelar o reajuste de ${l.nome}?`,
+        mensagem: `O valor continua ${reais(l.valorCentavos)} por mês. Com o aviso já enviado, o cancelamento vai por e-mail.`,
+        confirmarTexto: "Cancelar reajuste", ok: "Reajuste cancelado.",
+      },
       isentar: { titulo: `Isentar ${l.nome}?`, mensagem: "A empresa usa o Frivo sem cobrança. As faturas que já existem não mudam.", confirmarTexto: "Isentar", ok: "Empresa isenta." },
       "tirar-isencao": { titulo: `Tirar a isenção de ${l.nome}?`, mensagem: "A empresa volta a ter a assinatura cobrada.", confirmarTexto: "Tirar isenção", ok: "Isenção retirada." },
       "iniciar-teste": { titulo: `Dar teste grátis a ${l.nome}?`, mensagem: `${planoDeTeste?.nome ?? ""}, ${planoDeTeste?.diasTeste ?? 0} dias a partir de hoje.`, confirmarTexto: "Dar teste", ok: "Teste grátis liberado." },
     }[acao];
     if (!(await confirmar(textos))) return;
-    await pedir(l, { acao, planoId: planoDeTeste?.id }, textos.ok);
+    await pedir(l, acao === "iniciar-teste" ? { acao, planoId: planoDeTeste?.id } : { acao }, textos.ok);
   }
 
   function abrir(tipo: NonNullable<JanelaEmpresa>["tipo"], l: LinhaPainel) {
     setDias("30");
     setPlanoNovo(contrataveis.find((p) => p.id !== l.planoId)?.id ?? "");
     setCupom("");
+    setValorNovo("");
+    setDataReajuste(dataMinimaDoReajuste(hojeLocal(), l.precoGarantidoAte, null));
     setJanela({ tipo, linha: l });
   }
 
@@ -202,6 +218,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
     const ok = janela.tipo === "prorrogar" ? await pedir(l, { acao: "prorrogar", dias: Number(dias) }, "Teste prorrogado.")
       : janela.tipo === "trocar-plano" ? await pedir(l, { acao: "trocar-plano", planoId: planoNovo }, "Plano trocado.")
       : janela.tipo === "aplicar-cupom" ? await pedir(l, { acao: "aplicar-cupom", cupom }, "Cupom aplicado.")
+      : janela.tipo === "reajustar" ? await pedir(l, { acao: "reajustar", valor: valorNovo, data: dataReajuste }, "Reajuste marcado.")
       : true;
     if (ok) setJanela(null);
   }
@@ -217,6 +234,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
     prorrogar: `Prorrogar o teste de ${janela.linha.nome}`,
     "trocar-plano": `Trocar o plano de ${janela.linha.nome}`,
     "aplicar-cupom": `Aplicar cupom em ${janela.linha.nome}`,
+    reajustar: `Reajustar o preço de ${janela.linha.nome}`,
     historico: `Histórico de ${janela.linha.nome}`,
   }[janela.tipo] : "";
 
@@ -226,11 +244,12 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
         actions={<StatusPill tom={modo === "real" ? "ok" : "acento"} data-modo-asaas={modo}>{ROTULO_MODO[modo]}</StatusPill>} />
 
       <section className="space-y-3" data-resumo>
-        <dl className="grid gap-3 grid-cols-2 lg:grid-cols-5">
+        <dl className="grid gap-3 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <Kpi rotulo="Receita por mês">{reais(resumo.mrrCentavos)}</Kpi>
           <Kpi rotulo="Assinantes">{resumo.pagantes}</Kpi>
           <Kpi rotulo="Em teste">{resumo.emTeste}</Kpi>
           <Kpi rotulo="Teste acaba em 7 dias"><span data-testes-acabando>{resumo.testesAcabando}</span></Kpi>
+          <Kpi rotulo="Garantia acaba em 60 dias"><span data-garantias-acabando>{resumo.garantiasAcabando}</span></Kpi>
           <Kpi rotulo="Atrasados">{resumo.emAtraso}{resumo.somenteLeitura > 0 ? ` (${resumo.somenteLeitura} só leitura)` : ""}</Kpi>
         </dl>
         <div className="bg-white border border-surface-border rounded-card shadow-card p-4" data-receita-meses>
@@ -298,6 +317,17 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                       {l.formaPagamento ? ` · ${ROTULO_FORMA[l.formaPagamento as FormaPagamento] ?? ""}` : ""}
                     </div>
                   )}
+                  {l.precoGarantidoAte && l.fase !== "ISENTA" && (
+                    <div className={garantiaAcabando(l.precoGarantidoAte, hoje) && !l.reajuste ? "text-xs font-medium text-atencao-texto" : "text-xs text-ink-muted"}
+                      data-garantia-empresa={l.precoGarantidoAte}>
+                      {l.precoGarantidoAte < hoje ? "Garantia acabou em" : "Preço garantido até"} {dataBR(l.precoGarantidoAte)}
+                    </div>
+                  )}
+                  {l.reajuste && (
+                    <div className="text-xs text-ink" data-reajuste-empresa={l.reajuste.data}>
+                      Reajuste: {reais(l.reajuste.valorCentavos)} a partir de {dataBR(l.reajuste.data)}
+                    </div>
+                  )}
                 </div>
                 <div className="row-start-4 md:row-start-auto text-ink tabular-nums">
                   <span className="md:hidden text-xs text-ink-muted">Próxima fatura: </span>{l.proximoVencimento ? dataBR(l.proximoVencimento) : "—"}
@@ -315,8 +345,15 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                         )}
                         {l.fase !== "ISENTA" && (
                           <ItemMenu id="aplicar-cupom" icone={Ticket} desabilitado={!!l.cupom || l.fase === "SEM_ASSINATURA"}
-                            motivo={l.cupom ? `Já usa o cupom ${l.cupom}. Vale um cupom por empresa.` : l.fase === "SEM_ASSINATURA" ? "Sem assinatura: dê o teste grátis antes." : null}
+                            motivo={l.cupom ? `Já usa o cupom ${l.cupom}. Vale um cupom por empresa.` : l.fase === "SEM_ASSINATURA" ? "Uso livre: ligue a cobrança ou dê o teste grátis antes." : null}
                             onClick={() => { fechar(); abrir("aplicar-cupom", l); }}>Aplicar cupom</ItemMenu>
+                        )}
+                        {l.fase !== "ISENTA" && l.fase !== "SEM_ASSINATURA" && (l.reajuste
+                          ? <ItemMenu id="cancelar-reajuste" icone={CalendarX} onClick={() => { fechar(); acao(l, "cancelar-reajuste"); }}>Cancelar reajuste</ItemMenu>
+                          : <ItemMenu id="reajustar" icone={TrendingUp} desabilitado={!l.assinou} motivo={l.assinou ? null : "Ainda não assinou: o valor sai do plano na hora de assinar."}
+                              onClick={() => { fechar(); abrir("reajustar", l); }}>Reajustar preço</ItemMenu>)}
+                        {l.fase === "SEM_ASSINATURA" && (
+                          <ItemMenu id="ligar-cobranca" icone={Power} onClick={() => { fechar(); acao(l, "ligar-cobranca"); }}>Ligar cobrança</ItemMenu>
                         )}
                         {(l.fase === "SEM_ASSINATURA" || (l.fase === "EM_DIA" && !l.planoNome)) && planoDeTeste && (
                           <ItemMenu id="dar-teste" icone={Gift} onClick={() => { fechar(); acao(l, "iniciar-teste"); }}>Dar teste grátis</ItemMenu>
@@ -375,9 +412,26 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                 <p className="text-sm text-ink-muted">Os dias de teste do cupom contam do 1º dia do teste. Já assinada, o desconto vai para o Asaas na hora.</p>
               </>
             )}
+            {janela.tipo === "reajustar" && (
+              <>
+                <p className="text-sm text-ink" data-preco-atual>
+                  Hoje: {reais(janela.linha.valorCheioCentavos ?? janela.linha.valorCentavos)} por mês
+                  {janela.linha.precoGarantidoAte ? `. Preço garantido até ${dataBR(janela.linha.precoGarantidoAte)}` : ""}.
+                </p>
+                <FormField label="Valor novo por mês">
+                  <Input inputMode="decimal" placeholder="0,00" value={valorNovo} onChange={(e) => setValorNovo(e.target.value)} data-reajuste-valor />
+                </FormField>
+                <FormField label="A partir da fatura de" hint={`De ${dataBR(dataMinimaDoReajuste(hoje, janela.linha.precoGarantidoAte, null))} em diante.`}>
+                  <div data-reajuste-data><InputData value={dataReajuste} onChange={setDataReajuste} aria-label="A partir da fatura de" /></div>
+                </FormField>
+                <p className="text-sm text-ink-muted">
+                  Os administradores recebem o aviso por e-mail {AVISO_REAJUSTE_DIAS} dias antes. As faturas anteriores não mudam.
+                </p>
+              </>
+            )}
             <div className="flex flex-wrap justify-end gap-2 pt-1">
               <button type="button" className="btn-secondary" disabled={enviando} onClick={() => setJanela(null)}>Cancelar</button>
-              <button type="button" className="btn-primary" disabled={enviando || (janela.tipo === "aplicar-cupom" && !cupom.trim())} onClick={confirmarJanela} data-confirmar-janela>
+              <button type="button" className="btn-primary" disabled={enviando || (janela.tipo === "aplicar-cupom" && !cupom.trim()) || (janela.tipo === "reajustar" && (!valorNovo.trim() || !dataReajuste))} onClick={confirmarJanela} data-confirmar-janela>
                 {enviando ? "Enviando..." : "Confirmar"}
               </button>
             </div>

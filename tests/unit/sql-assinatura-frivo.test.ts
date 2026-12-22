@@ -56,7 +56,7 @@ describe.skipIf(!URL)("SQL da assinatura (PostgreSQL real)", () => {
 
   it("as colunas e as chaves; rodar duas vezes não duplica", () => {
     expect(colunas("planos_frivo")).toBe("id,ordem,nome,valor_centavos,dias_teste,ativo,descricao,limite_tecnicos,limite_usuarios_escritorio,frivo_ia,licitacoes,limite_ia_teste,criado_em,atualizado_em");
-    expect(colunas("assinaturas_frivo")).toBe("id,empresa_id,plano_id,situacao,teste_ate,forma_pagamento,valor_centavos,asaas_cliente_id,asaas_assinatura_id,assinando_em,primeiro_pagamento_em,avisos_teste,cupom_id,valor_cheio_centavos,desconto_ate,desconto_avisado_em,desconto_encerrado_em,teste_desde,preco_garantido_ate,criado_em,atualizado_em");
+    expect(colunas("assinaturas_frivo")).toBe("id,empresa_id,plano_id,situacao,teste_ate,forma_pagamento,valor_centavos,asaas_cliente_id,asaas_assinatura_id,assinando_em,primeiro_pagamento_em,avisos_teste,cupom_id,valor_cheio_centavos,desconto_ate,desconto_avisado_em,desconto_encerrado_em,teste_desde,preco_garantido_ate,reajuste_centavos,reajuste_em,reajuste_avisado_em,reajuste_aplicado_em,criado_em,atualizado_em");
     expect(colunas("cobrancas_frivo")).toBe("id,assinatura_id,empresa_id,asaas_cobranca_id,valor_centavos,vencimento,situacao,forma,link_pagamento,paga_em,criado_em,atualizado_em");
     expect(colunas("avisos_asaas")).toBe("id,evento_id,tipo,asaas_cobranca_id,resultado,recebido_em,processado_em");
     expect(colunas("cupons_frivo")).toBe("id,codigo,dias_teste,tipo_desconto,valor_desconto,meses,plano_id,valido_ate,limite_usos,usos,primeira_contratacao,pausado,criado_em,atualizado_em");

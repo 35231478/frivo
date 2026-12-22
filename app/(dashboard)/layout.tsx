@@ -38,6 +38,9 @@ import { iaNoTopo } from "@/lib/ia/ferramentas";
 import { estadoDaEmpresa } from "@/lib/assinatura/servidor";
 import { textoDaFaixa } from "@/lib/assinatura/regras";
 import { textoDoFimDoDesconto } from "@/lib/assinatura/fim-do-desconto";
+import { textoDoReajuste } from "@/lib/assinatura/reajuste";
+import { cobrancaLigada } from "@/lib/assinatura/ligada";
+import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { AvisoAssinatura } from "@/components/assinatura/aviso-assinatura";
 import { AtalhosTeclado } from "@/components/layout/atalhos-teclado";
 
@@ -82,10 +85,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
     confereCadastro ? contarAlteracoesPendentes(session.user.empresaId).catch(() => 0) : Promise.resolve(0),
     cuidaDoFiscal ? avisoIbsCbsDaEmpresa(session.user.empresaId).catch(() => false) : Promise.resolve(false),
     // A faixa da assinatura (fim do teste, atraso, somente leitura): falha de leitura não derruba a página
-    estadoDaEmpresa(session.user.empresaId).catch(() => null),
+    // Sem a cobrança ligada (sem a chave do Asaas em produção), nenhuma faixa de assinatura
+    cobrancaLigada() ? estadoDaEmpresa(session.user.empresaId).catch(() => null) : Promise.resolve(null),
   ]);
   const textoAssinatura = assinatura
-    ? textoDaFaixa(assinatura.estado, assinatura.testeAte) ?? (assinatura.estado.fase === "EM_DIA" ? textoDoFimDoDesconto(assinatura.fimDoDesconto) : null)
+    ? textoDaFaixa(assinatura.estado, assinatura.testeAte) ?? (assinatura.estado.fase === "EM_DIA"
+      ? textoDoFimDoDesconto(assinatura.fimDoDesconto) ?? textoDoReajuste(assinatura.reajuste, chaveDiaCivil(hojeDiaCivil()))
+      : null)
     : null;
   const adminDaEmpresa = session.user.role === "ADMIN" || session.user.role === "SUPER_ADMIN";
   const contadores: Record<string, number> = rotasDesligadas.includes(ROTA_OCORRENCIAS) ? {} : { [ROTA_OCORRENCIAS]: ocorrenciasAbertas };

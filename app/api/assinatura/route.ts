@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { ErroAssinatura, aplicarCupom, assinar, comecarTeste, telaDaAssinatura } from "@/lib/assinatura/servidor";
+import { ErroAssinatura, aplicarCupom, assinar, comecarTeste, exigirAssinaturaLiberada, telaDaAssinatura } from "@/lib/assinatura/servidor";
 import { previaDoCupom } from "@/lib/assinatura/cupons-servidor";
 import { guardaDaAssinatura, responderAssinatura } from "@/lib/assinatura/rotas";
 
@@ -10,11 +10,15 @@ import { guardaDaAssinatura, responderAssinatura } from "@/lib/assinatura/rotas"
  * POST { acao: "conferir-cupom", cupom } devolve a prévia (preço cheio, desconto, até quando) sem usar o cupom;
  * POST { acao: "aplicar-cupom", cupom } usa o cupom no teste ou na assinatura em andamento. Liberada mesmo com a assinatura em
  * atraso (lib/assinatura/bloqueio): é por aqui que a empresa volta a pagar.
+ * Só existe com a cobrança ligada e para a empresa que o Frivo ligou (lib/assinatura/ligada); senão, 404.
  */
 export async function GET() {
   const g = await guardaDaAssinatura();
   if (g.erro) return g.erro;
-  return responderAssinatura(() => telaDaAssinatura(g.session.user.empresaId));
+  return responderAssinatura(async () => {
+    await exigirAssinaturaLiberada(g.session.user.empresaId);
+    return telaDaAssinatura(g.session.user.empresaId);
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -24,6 +28,7 @@ export async function POST(req: NextRequest) {
   const empresaId = g.session.user.empresaId;
   const autor = g.session.user.name ?? null;
   return responderAssinatura(async () => {
+    await exigirAssinaturaLiberada(empresaId);
     if (corpo.acao === "teste") return comecarTeste(empresaId, corpo.planoId, new Date(), corpo.cupom, autor);
     if (corpo.acao === "assinar") return assinar(empresaId, corpo, new Date(), autor);
     if (corpo.acao === "conferir-cupom") return previaDoCupom(empresaId, corpo.cupom);

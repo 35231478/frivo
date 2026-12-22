@@ -13,6 +13,7 @@ import { escaparHtml } from "@/lib/email-templates";
 import { registrarUsoServico } from "@/lib/custos/registrar";
 import { DIAS_AVISO_FIM_DO_TESTE, dataBR } from "@/lib/assinatura/regras";
 import { chaveDiaCivil, diasAteDiaCivil } from "@/lib/fuso";
+import { cobrancaLigada } from "@/lib/assinatura/ligada";
 
 export type EnviarEmail = (empresaId: string, para: string, assunto: string, html: string) => Promise<{ ok: boolean; erro?: string }>;
 
@@ -51,6 +52,8 @@ export function emailDoFimDoTeste(empresa: string, testeAte: string, dias: numbe
  * "assine". Devolve quantos avisos saíram, quantos ficaram só no sistema (sem e-mail configurado ou com erro).
  */
 export async function avisarFimDoTeste(agora: Date = new Date(), enviar: EnviarEmail = enviarEmailDoFrivo) {
+  // Sem a cobrança ligada não há o que assinar: nenhum aviso
+  if (!cobrancaLigada()) return { avisosEnviados: 0, avisosSoNoSistema: 0 };
   const emTeste = await prisma.assinaturaFrivo.findMany({
     where: { situacao: "TESTE", primeiroPagamentoEm: null, testeAte: { not: null } },
     select: { id: true, empresaId: true, testeAte: true, avisosTeste: true, empresa: { select: { nome: true, nomeFantasia: true } } },

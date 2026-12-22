@@ -98,10 +98,8 @@ describe.skipIf(!URL_PG)("assinatura do Frivo (PostgreSQL real, Asaas simulado)"
     expect((await plano(3, { nome: "Terceiro", valor: "1", diasTeste: 0 })).status).toBe(404);
     expect((await plano(1, { nome: "Essencial", valor: "", diasTeste: 14 })).d.plano).toMatchObject({ ordem: 1, valorCentavos: null, diasTeste: 14 });
     expect((await plano(2, { nome: "Completo", valor: "299,00", diasTeste: 0 })).d.plano.valorCentavos).toBe(29900);
-    como("uAdm", "e1");
-    const p1 = (await tela()).d.planos.find((p: any) => p.ordem === 1);
-    expect((await post({ acao: "teste", planoId: p1.id })).d.erro).toBe("Este plano ainda não está disponível.");
-    como("uDono", "eCasa", "SUPER_ADMIN");
+    const p1 = await prisma.planoFrivo.findFirst({ where: { ordem: 1 } });
+    expect((await dono("e1", { acao: "iniciar-teste", planoId: p1.id })).d.erro).toBe("Este plano ainda não está disponível.");
     await plano(1, { nome: "Essencial", valor: "149,90", diasTeste: 14 });
   });
 
@@ -115,11 +113,14 @@ describe.skipIf(!URL_PG)("assinatura do Frivo (PostgreSQL real, Asaas simulado)"
 
   it("teste grátis sem cartão; assinar cria a 1ª fatura (vence no último dia do teste) com o link de pagamento", async () => {
     quando("2027-01-05T13:00:00Z");
-    const t0 = await tela();
-    expect(t0.d).toMatchObject({ modo: "simulado", rotulo: "Sem assinatura", assinatura: null, cobrancas: [] });
-    const [p1, p2] = t0.d.planos;
-    const t1 = await post({ acao: "teste", planoId: p1.id });
-    expect(t1.d).toMatchObject({ rotulo: "Teste grátis", assinatura: { situacao: "TESTE", testeAte: "2027-01-18", assinou: false }, estado: { diasDeTeste: 14 } });
+    // Sem linha (quem já usa o Frivo): a tela não existe; o teste grátis vem do dono do Frivo
+    expect((await tela()).status).toBe(404);
+    const [p1, p2] = await prisma.planoFrivo.findMany({ orderBy: { ordem: "asc" } });
+    como("uDono", "eCasa", "SUPER_ADMIN");
+    expect((await dono("e1", { acao: "iniciar-teste", planoId: p1.id })).status).toBe(200);
+    como("uAdm", "e1");
+    const t1 = await tela();
+    expect(t1.d).toMatchObject({ modo: "simulado", rotulo: "Teste grátis", assinatura: { situacao: "TESTE", testeAte: "2027-01-18", assinou: false }, estado: { diasDeTeste: 14 }, cobrancas: [] });
     expect((await post({ acao: "teste", planoId: p1.id })).d.erro).toBe("A empresa já tem assinatura.");
     expect((await post({ acao: "teste", planoId: p2.id })).status).toBe(409);
     expect((await post({ acao: "assinar", planoId: p1.id, forma: "DINHEIRO" })).d.erro).toBe("Escolha a forma de pagamento.");
@@ -141,6 +142,8 @@ describe.skipIf(!URL_PG)("assinatura do Frivo (PostgreSQL real, Asaas simulado)"
   });
 
   it("dois cliques ao mesmo tempo: um só assina (a trava), o outro espera", async () => {
+    como("uDono", "eCasa", "SUPER_ADMIN");
+    expect((await dono("e2", { acao: "ligar-cobranca" })).status).toBe(200);
     como("uAdm2", "e2");
     const planoId = (await tela()).d.planos[0].id;
     const [r1, r2] = await Promise.all([post({ acao: "assinar", planoId, forma: "BOLETO" }), post({ acao: "assinar", planoId, forma: "BOLETO" })]);
@@ -249,20 +252,24 @@ describe.skipIf(!URL_PG)("assinatura do Frivo (PostgreSQL real, Asaas simulado)"
     // Isenta não assina
     await dono("eCasa", { acao: "isentar" });
     como("uDono", "eCasa", "SUPER_ADMIN");
-    expect((await post({ acao: "assinar", planoId: p.d.planos[0].id, forma: "PIX" })).d.erro).toBe("A empresa é isenta: não há assinatura a pagar.");
+    expect((await post({ acao: "assinar", planoId: p.d.planos[0].id, forma: "PIX" })).status).toBe(404); // isenta: a tela nem existe
   });
 
-  it("em produção sem a chave: desligada (não assina nem começa teste); o cron sem o segredo: 401", async () => {
+  it("em produção sem a chave: a assinatura não existe para a empresa (404); o cron sem o segredo: 401", async () => {
     const env = process.env as Record<string, string | undefined>;
     const antes = env.NODE_ENV;
     env.NODE_ENV = "production";
     try {
       await prisma.empresa.create({ data: { id: "e3", nome: "Terceira (fictícia)", cnpj: "55.666.777/0001-88", email: "t@t.exemplo" } });
       como("uX", "e3");
-      const t = await tela();
-      expect(t.d.modo).toBe("desligado");
-      expect((await post({ acao: "teste", planoId: t.d.planos[0].id })).d.erro).toBe(srv.MSG_DESLIGADA);
-      expect((await post({ acao: "assinar", planoId: t.d.planos[0].id, forma: "PIX" })).d.erro).toBe(srv.MSG_DESLIGADA);
+      const planoId = (await prisma.planoFrivo.findFirst({ where: { ordem: 1 } })).id;
+      expect((await tela()).status).toBe(404);
+      expect((await post({ acao: "teste", planoId })).status).toBe(404);
+      expect((await post({ acao: "assinar", planoId, forma: "PIX" })).status).toBe(404);
+      // Nem a empresa que já tinha a cobrança ligada (e1) vê a tela sem a chave
+      como("uAdm", "e1");
+      expect((await tela()).status).toBe(404);
+      como("uX", "e3");
       expect(await prisma.assinaturaFrivo.count({ where: { empresaId: "e3" } })).toBe(0);
       expect((await simular("qualquer", "PAGA")).status).toBe(404);
     } finally {
