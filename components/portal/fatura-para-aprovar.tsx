@@ -1,7 +1,7 @@
 import { FileText } from "lucide-react";
 import { AprovacaoMedicao } from "@/components/medicao/aprovacao-medicao";
 import { formatarMoeda, nomeMes } from "@/lib/utils";
-import { linkDaFaturaNoPortal, tituloDaFaturaNoPortal, type ResumoDaFatura } from "@/lib/portal/fatura-portal";
+import { linkDoCartaoDaFatura, tituloDaFaturaNoPortal, type ResumoDaFatura } from "@/lib/portal/fatura-portal";
 
 const SEM_PERMISSAO = "Sem permissão para aprovar faturas.";
 
@@ -20,6 +20,7 @@ export function FaturaParaAprovar({ numero, mes, ano, valor, token, resumo, pode
   podeAprovar: boolean;
 }) {
   const verValores = valor !== null;
+  const link = linkDoCartaoDaFatura(token, { podeAprovar, verValores });
   return (
     <div className="px-5 py-4 space-y-3" data-fatura-para-aprovar>
       <div className="flex items-start justify-between gap-3">
@@ -29,9 +30,11 @@ export function FaturaParaAprovar({ numero, mes, ano, valor, token, resumo, pode
         </div>
         <div className="flex flex-col items-end gap-2 shrink-0">
           {verValores && <p className="text-base font-semibold text-ink tabular-nums">{formatarMoeda(valor)}</p>}
-          <a href={linkDaFaturaNoPortal(token)} target="_blank" rel="noopener noreferrer" className="btn-secondary touch-target" data-ver-fatura>
-            <FileText className="w-4 h-4" aria-hidden /> Ver a fatura
-          </a>
+          {link && (
+            <a href={link} target="_blank" rel="noopener noreferrer" className="btn-secondary touch-target" data-ver-fatura>
+              <FileText className="w-4 h-4" aria-hidden /> Ver a fatura
+            </a>
+          )}
         </div>
       </div>
 

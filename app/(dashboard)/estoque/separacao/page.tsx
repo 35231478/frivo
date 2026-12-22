@@ -51,7 +51,7 @@ export default async function FilaSeparacaoPage() {
               <ul className="divide-y divide-surface-border" data-cartoes>
                 {fila.map((o) => (
                   <li key={o.id} data-os-fila={o.id}>
-                    <Link href={`/estoque/separacao/${o.id}`} className="flex items-start gap-3 px-4 py-3 hover:bg-surface-alt">
+                    <Link prefetch={false} href={`/estoque/separacao/${o.id}`} className="flex items-start gap-3 px-4 py-3 hover:bg-surface-alt">
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-ink">{o.chamadoNumero ?? o.numero} <span className="font-normal text-ink-muted">· {o.cliente}</span></p>
                         <p className="text-xs text-ink-subtle truncate">{o.descricao}</p>
@@ -82,7 +82,7 @@ export default async function FilaSeparacaoPage() {
                 os: (
                   <span className="min-w-0">
                     {/* ES-12 (varredura 16/12): o nº da OS é o link; o "Separar" ao lado (mesma tela) saiu */}
-                    <Link href={`/estoque/separacao/${o.id}`} className="font-semibold text-primary-700 hover:underline" data-acao="separar">{o.chamadoNumero ?? o.numero}</Link>
+                    <Link prefetch={false} href={`/estoque/separacao/${o.id}`} className="font-semibold text-primary-700 hover:underline" data-acao="separar">{o.chamadoNumero ?? o.numero}</Link>
                     <span className="block text-xs text-ink-subtle truncate">{o.descricao}</span>
                   </span>
                 ),

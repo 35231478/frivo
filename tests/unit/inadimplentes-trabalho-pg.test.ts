@@ -73,6 +73,9 @@ describe.skipIf(!URL_PG)("Inadimplentes, tela de trabalho (PostgreSQL real)", ()
     await evento("cr2", "BOLETO_EMITIDO", new Date("2026-11-10T13:00:00Z"));
     await evento("cr2", "EDITADA", new Date("2026-11-11T13:00:00Z"));
     await evento("cr10", "COBRANCA_ENVIADA", new Date("2026-11-25T13:00:00Z"), "e2");
+    // caçada K-7: o lembrete automático da régua (sem usuário) no dia do vencimento não põe a cr4 em andamento
+    const venc4 = (await prisma.contaReceber.findUnique({ where: { id: "cr4" } })).dataVencimento as Date;
+    await prisma.contaReceberEvento.create({ data: { empresaId: "e1", contaReceberId: "cr4", tipo: "COBRANCA_ENVIADA", criadoEm: new Date(venc4.getTime() + 13 * 3_600_000), detalhe: "Lembrete automático D0", usuarioId: null } });
   }, 180_000);
 
   afterAll(async () => {

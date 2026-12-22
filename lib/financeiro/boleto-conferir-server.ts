@@ -12,6 +12,7 @@ import { adaptadorDoBoleto, adaptadores } from "@/lib/bancos";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 import { partesDoRecebimento, type Conferencia } from "@/lib/financeiro/boleto-situacao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { voltarFaturaSemBoleto } from "@/lib/financeiro/fatura-boleto-server";
 import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
 
 /** A conta bancária onde o dinheiro do boleto do Inter entra (mudou para o adaptador do Inter; o nome de sempre fica) */
@@ -86,6 +87,7 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
     mudou = true;
   } else if ((conferencia === "CANCELADO" || conferencia === "VENCIDO") && conta.boletoStatus === "EMITIDO") {
     await prisma.contaReceber.update({ where: { id: conta.id }, data: { boletoStatus: conferencia } });
+    await voltarFaturaSemBoleto(conta.id);
     mudou = true;
   }
   return { conferencia, situacaoBanco, mudou };

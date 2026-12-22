@@ -122,7 +122,7 @@ describe("⋮ Renegociar / Desfazer", () => {
     await menu({ boletoStatus: "EMITIDO" });
     expect(motivo("renegociar")).toBe("Cancele o boleto antes: o cliente ainda consegue pagá-lo.");
     await menu({ status: "RENEGOCIADO", valorRecebido: 400, renegociadaEmNumero: "CR-2026-0050" });
-    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "excluir", "estornar", "recibo"]); // PR 6: a ordem do Conta Azul, depois os extras
+    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "excluir", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
     expect(motivo("estornar")).toBe("Conta renegociada: desfaça a renegociação antes de estornar.");
     expect(motivo("cancelar")).toBe("Conta renegociada: desfaça a renegociação antes.");
   });
@@ -225,6 +225,31 @@ describe("lista e gaveta", () => {
     { id: "r", numero: "CR-5", status: "RENEGOCIADO", valorRecebido: 100, renegociadaEmNumero: "CR-9" },
   ];
 
+  // NF-e PR3b: "Emitir NF-e" na faixa da seleção (Financeiro › Emitir NF-e); parcela e cancelada ficam de fora
+  it("Emitir NF-e em lote: só com a permissão; manda à conferência só as receitas originais não canceladas", async () => {
+    respostas["POST /api/fiscal/nfe/lote/conferir"] = { status: 200, corpo: { origens: [], pendenciasEmitente: [], serie: null, prontas: 0 } };
+    const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
+    const comParcela = [...contas, { id: "p2", numero: "CR-6", lancamentoId: "a", parcelaNumero: 2 }, { id: "c", numero: "CR-7", status: "CANCELADO" }];
+    const semNfe = (): Permissoes => { const p = permissoesTotais(); p.financeiro.emitirNfe = false; return p; };
+    await montar(createElement(ContasReceberView, props(comParcela) as any), semNfe());
+    await clicar($("[data-linha-conta=a] [data-escolher-conta]"));
+    expect($("[data-abrir-nfe-lote]")).toBeNull();
+    await montar(createElement(ContasReceberView, props(comParcela) as any));
+    expect($("[data-barra-selecao] [data-abrir-nfe-lote]")).toBeNull(); // sem seleção, sem o link
+    // só parcela e cancelada: avisa o porquê e não abre
+    await clicar($("[data-linha-conta=p2] [data-escolher-conta]"));
+    await clicar($("[data-linha-conta=c] [data-escolher-conta]"));
+    await clicar($("[data-barra-selecao] [data-abrir-nfe-lote]"));
+    expect(txt($("[data-barra-selecao] [data-motivo-escolha]"))).toBe("Parcelas e contas canceladas não levam NF-e. Use a receita original.");
+    expect($("[data-emitir-nfe-lote]")).toBeNull();
+    await clicar($("[data-linha-conta=a] [data-escolher-conta]"));
+    await clicar($("[data-linha-conta=b] [data-escolher-conta]"));
+    await clicar($("[data-barra-selecao] [data-abrir-nfe-lote]"));
+    expect($("[data-emitir-nfe-lote]")).not.toBeNull();
+    const conf = chamadas.find((c) => c.url === "/api/fiscal/nfe/lote/conferir");
+    expect(conf?.corpo.origens.map((o: any) => o.id).sort()).toEqual(["a", "b"]);
+  });
+
   // PR 6: a seleção fica em cima da tabela ("N registros selecionados"), sem barra flutuante; Renegociar é um
   // link e o porquê só aparece ao clicar (sem o aviso permanente); mudar a seleção tira o aviso
   it("a caixa de seleção fica em toda linha; a seleção em cima da tabela conta as marcadas; Renegociar avisa o porquê só ao clicar (outro cliente, boleto, renegociada); o mesmo cliente abre o modal com as escolhidas; sem a permissão: só as ações em lote", async () => {
@@ -321,5 +346,21 @@ describe("lista e gaveta", () => {
     ]);
     expect(txt($("[data-recebido-renegociacao]"))).toMatch(/^Recebido na renegociação: R\$\s?580,00 · R\$\s?35,00 de juros\/multa \(receita financeira\)$/);
     expect($("[data-abrir-original=b]")).not.toBeNull();
+  });
+});
+
+describe("⋮ Emitir NF-e de produto (NF-e PR3)", () => {
+  const semNfe = (): Permissoes => { const p = permissoesTotais(); p.financeiro.emitirNfe = false; return p; };
+  it("só com Financeiro › Emitir NF-e, na receita original e não cancelada; abre a tela de emitir", async () => {
+    await menu({}, semNfe());
+    expect(itemMenu("emitir-nfe")).toBeNull();
+    await menu({ lancamentoId: "cr0", lancamentoNumero: "CR-2026-0040", parcelaNumero: 2, parcelaTotal: 3 });
+    expect(itemMenu("emitir-nfe")).toBeNull();
+    await menu({ status: "CANCELADO" });
+    expect(itemMenu("emitir-nfe")).toBeNull();
+    await menu();
+    await clicar(itemMenu("emitir-nfe"));
+    expect($("[data-emitir-nfe=RECEITA]")).not.toBeNull();
+    expect(chamadas.some((c) => c.url === "/api/fiscal/nfe/proposta" && c.metodo === "POST" && c.corpo?.origem?.id === "cr1")).toBe(true);
   });
 });

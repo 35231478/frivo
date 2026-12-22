@@ -74,7 +74,8 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
     }) : Promise.resolve([]),
     verChamados ? tiposDeVisitaProgramada(empresaId) : Promise.resolve(new Set<string>()),
     permissoes.verFinanceiro ? prisma.medicao.findMany({ where: { empresaId, clienteId, status: "AGUARDANDO_APROVACAO" }, select: { id: true, mes: true, ano: true, valorLiquido: true } }) : Promise.resolve([]),
-    permissoes.verBoletos ? prisma.contaReceber.findMany({
+    // Caçada do portal P-4: o cartão leva às Faturas, que pedem "Ver financeiro"; só "Ver boletos" dava um link para "Sem acesso"
+    permissoes.verFinanceiro && permissoes.verBoletos ? prisma.contaReceber.findMany({
       where: { empresaId, clienteId, status: { in: [...STATUS_CONTA_PORTAL] } },
       select: { id: true, dataVencimento: true, status: true, valor: true, valorRecebido: true }, orderBy: { dataVencimento: "asc" },
     }) : Promise.resolve([]),

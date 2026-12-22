@@ -34,7 +34,7 @@ import { ROTULOS_LANCAMENTO, movimentosDoPagar, quadroDeValores, tituloDoDetalhe
 
 const ROT = ROTULOS_LANCAMENTO.despesa;
 /** A regra do dinheiro, no ⓘ do valor (era o ⓘ da ficha antiga) */
-const AJUDA = "Pagamento parcial é aceito: a conta segue em aberto pelo que falta. Conta lançada não se apaga: cancelar deixa a conta no histórico como cancelada, e o que já foi pago continua registrado.";
+const AJUDA = "Pagamento parcial é aceito: a conta segue em aberto pelo que falta. Conta lançada não se apaga: cancelar deixa a conta no histórico como cancelada. Com pagamento lançado, estorne o pagamento antes.";
 const ABERTAS = new Set(["PENDENTE", "PAGO_PARCIAL", "VENCIDO"]);
 const forma = (f: string | null | undefined) => (f ? LABELS_FORMA_PAGAMENTO[f] ?? f : "—");
 const data = (d: string | null | undefined) => (d ? formatarData(d) : "—");

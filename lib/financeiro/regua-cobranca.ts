@@ -169,8 +169,19 @@ export function decidirLembrete(p: { regua: readonly number[]; maxEnvios: number
   return { etapa };
 }
 
-/** A chave do lembrete: uma por parcela, canal e etapa */
-export const chaveLembrete = (contaReceberId: string, canal: CanalRegua, etapa: number) => `cr:${contaReceberId}:${canal}:${etapa}`;
+/**
+ * A chave do lembrete: uma por parcela, canal, etapa e VENCIMENTO ("AAAA-MM-DD"). Caçada da cobrança K-6: sem o
+ * vencimento, a parcela que mudou de data (prorrogação, segunda via do boleto) tinha as etapas da data antiga como já
+ * enviadas, e o cliente não recebia o lembrete antes nem no dia da data nova.
+ */
+export const chaveLembrete = (contaReceberId: string, canal: CanalRegua, etapa: number, vencimento: string) =>
+  `cr:${contaReceberId}:${canal}:${etapa}:${vencimento}`;
+
+/** O lembrete gravado vale para o vencimento atual? A chave antiga (sem a data, de antes do K-6) conta como do atual */
+export function lembreteDoVencimento(chave: string, vencimento: string): boolean {
+  const partes = chave.split(":");
+  return partes.length < 5 || partes[4] === vencimento;
+}
 
 /** O modelo do e-mail: até o vencimento, o lembrete de vencimento; depois, a cobrança em atraso */
 export const modeloDaEtapa = (etapa: number) => (etapa <= 0 ? "LEMBRETE_VENCIMENTO" : "COBRANCA_ATRASO") as "LEMBRETE_VENCIMENTO" | "COBRANCA_ATRASO";

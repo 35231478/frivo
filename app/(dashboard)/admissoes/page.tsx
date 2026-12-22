@@ -94,7 +94,7 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
       colaborador: (
         abreFicha ? (
           <span className="flex items-center gap-2 min-w-0">
-            <Link href={`/colaboradores/${a.colaborador.id}/editar`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")} data-linha-nome>
+            <Link prefetch={false} href={`/colaboradores/${a.colaborador.id}/editar`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")} data-linha-nome>
               {a.colaborador.nome}
             </Link>
             {avisos(a, true)}
@@ -131,7 +131,7 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
         <li key={a.id} className="py-3 flex items-start justify-between gap-3" data-cartao-admissao={a.id}>
           <div className="min-w-0 space-y-1">
             {abreFicha ? (
-              <Link href={`/colaboradores/${a.colaborador.id}/editar`} className="font-semibold text-ink hover:text-primary-600 block truncate">
+              <Link prefetch={false} href={`/colaboradores/${a.colaborador.id}/editar`} className="font-semibold text-ink hover:text-primary-600 block truncate">
                 {a.colaborador.nome}
               </Link>
             ) : (
