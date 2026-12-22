@@ -95,7 +95,7 @@ export async function dadosDoRelatorioMensal(
       orderBy: [{ criadoEm: "asc" }],
       take: CHAMADOS_NO_RELATORIO,
     }),
-    relatorioCumprimento(ref.empresaId, { gte: inicio, lt: fim, clienteId: contrato.clienteId, contratoId: contrato.id }, agora),
+    relatorioCumprimento(ref.empresaId, { gte: inicio, lt: fim, clienteId: contrato.clienteId, contratoId: contrato.id, semPmoc: true }, agora),
     artDoRelatorio(c, contrato.id, planos.map((p) => p.id)),
   ]);
 

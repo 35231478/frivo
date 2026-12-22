@@ -12,7 +12,7 @@ type Params = { params: Promise<{ id: string }> };
 
 /**
  * GET /api/ordens/[id]/orcamento/catalogo?servicoId=… | ?produtoId=… — o item do catálogo pronto para entrar na OS:
- * preço do cliente da OS (tabela de preços ativa ou padrão) e, no serviço com composição, os materiais já
+ * preço do cliente da OS (a tabela de preços que vale, a do contrato da OS quando houver, ou o padrão) e, no serviço com composição, os materiais já
  * materializados (kit explodido, venda e custo). Tudo da empresa da sessão.
  */
 export async function GET(req: NextRequest, { params }: Params) {
@@ -22,13 +22,13 @@ export async function GET(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
-  const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { clienteId: true } });
+  const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { clienteId: true, contratoId: true } });
   if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
   const sp = req.nextUrl.searchParams;
   // Anotações 03/12: item exclusivo da tabela de preço de outro cliente não entra na OS (lib/precos/catalogo-cliente)
   try { await conferirCatalogoDoCliente(empresaId, os.clienteId, { servicoIds: [sp.get("servicoId")], produtoIds: [sp.get("produtoId")] }); }
   catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
-  const r = await catalogoParaItemOs(empresaId, os.clienteId, { servicoId: sp.get("servicoId"), produtoId: sp.get("produtoId") });
+  const r = await catalogoParaItemOs(empresaId, os.clienteId, { servicoId: sp.get("servicoId"), produtoId: sp.get("produtoId") }, os.contratoId);
   if (!r) return NextResponse.json({ erro: "Item do catálogo não encontrado" }, { status: 404 });
   // Custo na OS: sem permissão de ver custo, os materiais vêm sem `custoUnit` (o salvar busca o custo no servidor)
   if (usuarioVeCustoDeCompra(guard.session.user)) return NextResponse.json(r);

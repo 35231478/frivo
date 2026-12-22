@@ -38,7 +38,7 @@ vi.mock("@/lib/prisma", () => {
       case "veiculo": return { ...r, responsavel: null, equipe: null, colaboradoresPadrao: [], _count: { checklists: 0, manutencoes: 0 } };
       case "tecnico": return { ...r, equipesLideradas: [], equipesMembro: [], veiculosResponsavel: [], contratosRecorrencia: [], contratosResponsavel: [], clientesResponsavel: [], atividadesOs: [], cargo: null };
       case "equipamento": return { ...r, qrcode: T("qrcode").find((q) => q.equipamentoId === r.id) ?? null, unidade: { nome: "Matriz", cliente: { nome: "Cliente" } }, tipoEquipamento: null };
-      case "ordemServico": return { ...r, cliente: { nome: "Cliente" }, unidade: null, responsavel: null, contrato: null };
+      case "ordemServico": return { ...r, cliente: { nome: "Cliente" }, unidade: null, responsavel: null, contrato: null, orcamentos: [] };
       case "contratoHistoricoStatus": return { ...r, usuario: { id: r.usuarioId, nome: "Teste" } };
       default: return { ...r };
     }
@@ -52,6 +52,11 @@ vi.mock("@/lib/prisma", () => {
       const r = T(m).find((x) => casa(x, where));
       if (!r) throw Object.assign(new Error("not found"), { code: "P2025" });
       Object.assign(r, data); escrever(m, "update", r); return hidratar(m, r);
+    },
+    updateMany: async ({ where, data }: any) => {
+      const rs = T(m).filter((x) => casa(x, where));
+      rs.forEach((r) => { Object.assign(r, data); escrever(m, "updateMany", r); });
+      return { count: rs.length };
     },
     create: async ({ data }: any) => { const r = { id: `${m}-${++db.seq}`, ...data }; T(m).push(r); escrever(m, "create", r); return hidratar(m, r); },
     findUnique: async ({ where }: any = {}) => { const w = Object.values(where).find((v) => v && typeof v === "object") ?? where; const r = T(m).find((x) => casa(x, w as Linha)); return r ? hidratar(m, r) : null; },

@@ -21,6 +21,7 @@ import { faturamentoDaOrigem, itensFaturaveisDaOs, travarOrigens } from "@/lib/f
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { chaveDiaCivil, chaveHojeBR, partesBR } from "@/lib/fuso";
 import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
+import { acertarVendaDaFatura } from "@/lib/estoque/venda-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { travaFaturarOrcamento, travaFaturarOs } from "@/lib/pedido-cliente/server";
 import { travaFaturarCampoDaOs } from "@/lib/os/material-campo-cobranca-server";
@@ -37,7 +38,7 @@ export type ResultadoFaturar =
   | { tipo: "bloqueado"; erro: string }
   | { tipo: "vazio"; erro: string }
   | { tipo: "existente"; fatura: FaturaResumo }
-  | { tipo: "criada"; fatura: FaturaResumo; parcelas?: number; avisoParcelas?: string; parcial?: ParteFaturada };
+  | { tipo: "criada"; fatura: FaturaResumo; parcelas?: number; avisoParcelas?: string; avisoEstoque?: string; parcial?: ParteFaturada };
 
 /** "Faturar em N×": o servidor divide o valor FINAL da conta (líquido − retenções) a partir do 1º vencimento */
 export interface ParcelamentoFaturar {
@@ -119,8 +120,10 @@ async function criarFatura(o: Origem): Promise<ResultadoFaturar> {
     });
     const saldoRestante = Math.round((fat.saldo - fatura.valorLiquido) * 100) / 100;
     await o.registrar(tx, criada.numero, `Fatura ${numeroFatura(criada.numero)}${ehParcial ? ` (${rotuloParcial(percentual)})` : ""}`);
+    // QA-38: o produto vendido sem OS sai do estoque agora (o da OS sai no consumo dela)
+    const avisos = await acertarVendaDaFatura(tx, { empresaId: o.empresaId, usuarioId: o.usuarioId }, criada.id);
     return {
-      tipo: "criada" as const, fatura: criada,
+      tipo: "criada" as const, fatura: criada, ...(avisos.length ? { avisoEstoque: avisos.join(" ") } : {}),
       ...(ehParcial ? { parcial: { percentual, valor: fatura.valorLiquido, saldoRestante } } : {}),
     };
   }, { timeout: 20_000 });

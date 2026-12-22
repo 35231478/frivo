@@ -97,6 +97,19 @@ describe.skipIf(!URL_PG)("PC2-11 e PC2-12: a fatura no portal (PostgreSQL real)"
     expect(html).not.toContain("9200");
   });
 
+  it("Pagamentos: o valor é o que o cliente pagou (com juros, sem o desconto e sem o recebimento estornado)", async () => {
+    comoContato();
+    await prisma.contaReceber.create({ data: { id: "crJ", empresaId: "e1", clienteId: "c1", numero: "CR-J", descricao: "Serviço avulso", valor: 2250, status: "RECEBIDO", dataVencimento: new Date("2026-12-01T12:00:00Z"), dataRecebimento: new Date("2026-12-16T12:00:00Z"),
+      recebimentos: { create: [
+        { empresaId: "e1", valor: 2250, jurosMulta: 61.25, data: new Date("2026-12-16T00:00:00Z") },
+        { empresaId: "e1", valor: 2250, jurosMulta: 5, data: new Date("2026-12-15T00:00:00Z"), estornadoEm: new Date("2026-12-15T12:00:00Z") },
+      ] } } });
+    const Pagina = (await import("@/app/(portal)/portal/(protegido)/financeiro/page")).default;
+    const html = renderToStaticMarkup(await Pagina()).replace(/\u00a0/g, " ");
+    expect(html).toContain("R$ 2.311,25");
+    expect(html).not.toContain("R$ 2.250,00");
+  });
+
   it("sem ver valores: os itens aparecem sem os valores", async () => {
     comoContato({ ...TODAS, verValores: false });
     const Pagina = (await import("@/app/(portal)/portal/(protegido)/financeiro/page")).default;
@@ -127,11 +140,17 @@ describe.skipIf(!URL_PG)("PC2-11 e PC2-12: a fatura no portal (PostgreSQL real)"
     expect(escritorio).toContain("Medição aprovada.");
   });
 
-  it("pelo link do escritório nada muda: \"Medição MED-9001\" no título e o envio por e-mail e WhatsApp", async () => {
+  it("no escritório: \"Medição MED-9001\" no título e o envio por e-mail e WhatsApp", async () => {
     const mod = await import("@/app/(publico)/medicao/[token]/page");
     expect((await mod.generateMetadata({ params: params(TK), searchParams: busca() })).title).toEqual({ absolute: "Medição MED-9001" });
     expect((await mod.generateMetadata({ params: params(TK) })).title).toEqual({ absolute: "Medição MED-9001" });
+    // quem só tem o link não envia nem vê o contato do cliente no botão
+    const antes = sessao.atual; sessao.atual = null;
+    const visitante = renderToStaticMarkup(await mod.default({ params: params(TK), searchParams: busca() }));
+    expect(visitante).not.toMatch(/Enviar por E-mail|mailto:|wa\.me/);
+    sessao.atual = { user: { empresaId: "e1" } } as never;
     const html = renderToStaticMarkup(await mod.default({ params: params(TK), searchParams: busca() }));
+    sessao.atual = antes;
     expect(html).toContain("MED-9001");
     expect(html).toContain("Enviar por E-mail");
     expect(html).toContain('href="/medicao/tok-fatura-portal-000000000001/imprimir"');

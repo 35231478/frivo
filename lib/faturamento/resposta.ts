@@ -40,6 +40,7 @@ export function respostaFaturar(r: ResultadoFaturar, rotuloOrigem: string) {
     rotulo: `Fatura ${numeroFatura(r.fatura.numero)}${parcial ? ` (${rotuloParcial(parcial.percentual)})` : ""}`,
     ...(r.tipo === "criada" && r.parcelas ? { parcelas: r.parcelas } : {}),
     ...(r.tipo === "criada" && r.avisoParcelas ? { avisoParcelas: r.avisoParcelas } : {}),
+    ...(r.tipo === "criada" && r.avisoEstoque ? { avisoEstoque: r.avisoEstoque } : {}),
     ...(parcial ? { parcial } : {}),
   };
   return NextResponse.json(corpo, { status: r.tipo === "criada" ? 201 : 200 });

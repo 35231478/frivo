@@ -346,7 +346,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
     const recebida = await conta({ status: "RECEBIDO", valor: 1500, dataRecebimento: new Date("2026-11-18T15:00:00Z"), formaPagamento: "PIX", contaBancariaId: "cb1", descricao: "Troca de compressor" });
     const html = renderToStaticMarkup(await Recibo({ params: Promise.resolve({ id: recebida.id }) }));
     const texto = html.replace(/<style>[^<]*<\/style>/, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
-    expect(texto).toContain("Recebemos de Hospital Santa Luzia, CPF/CNPJ 11.222.333/0001-81, a importância de R$ 1.500,00 (mil e quinhentos reais), referente a: Troca de compressor.");
+    expect(texto).toContain("Recebemos de Hospital Santa Luzia, CNPJ 11.222.333/0001-81, a importância de R$ 1.500,00 (mil e quinhentos reais), referente a: Troca de compressor.");
     expect(texto).toContain("18/11/2026");
     // DOC-60: o nome interno da conta bancária não sai no recibo do cliente
     expect(texto).not.toContain("Inter PJ");

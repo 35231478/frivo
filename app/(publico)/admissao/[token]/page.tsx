@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { AlertCircle, UserPlus } from "lucide-react";
-import { FrivoLogo } from "@/components/layout/frivo-logo";
+import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { ErroAdmissao, abrirAdmissao } from "@/lib/admissao/admissao-server";
 import { MSG_LINK_INVALIDO } from "@/lib/admissao/admissao";
 import { AdmissaoPublicaCliente } from "@/components/admissao/admissao-publica";
@@ -31,10 +31,7 @@ export default async function AdmissaoPublicaPage({ params }: { params: Promise<
     <div className="min-h-screen flex flex-col" data-pagina-admissao={dados ? dados.situacao : "RECUSADO"}>
       <header className="bg-white border-b border-surface-border py-4 px-4">
         <div className="max-w-2xl mx-auto flex items-center justify-between gap-4">
-          <FrivoLogo size="sm" showSubtitle={false} variant="dark" />
-          {dados && (
-            <span className="text-xs text-ink-muted truncate" data-admissao-empresa>{dados.empresa}</span>
-          )}
+          {dados && <div data-admissao-empresa><TopoDaEmpresa empresaNome={dados.empresa} logo={dados.empresaLogo} /></div>}
         </div>
       </header>
 

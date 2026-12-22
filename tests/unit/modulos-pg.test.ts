@@ -235,6 +235,18 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
     });
   });
 
+  describe("Financeiro desligado: o CSV de Contas a pagar não sai (a mesma porta da lista)", () => {
+    const exportar = () => chamar("contas-pagar/exportar", "GET", undefined, {}, "?periodo=todos");
+    it("ligado: 200; desligado: 403 com o módulo, nem para o administrador; a outra empresa segue exportando", async () => {
+      expect((await exportar()).status).toBe(200);
+      await mod.definirModulo("e1", "financeiro", false, "uAdmin");
+      const r = await exportar();
+      expect([r.status, r.json?.modulo]).toEqual([403, "financeiro"]);
+      logar({ id: "uB", empresaId: "e2" });
+      expect((await exportar()).status).toBe(200);
+    });
+  });
+
   describe("Compras desligado: não nasce pedido novo, mas o que existe continua à vista", () => {
     const novoPedido = () => chamar("pedidos-compra", "POST", {
       fornecedorId: "f1", motivoAvulso: "Reposição de estoque",

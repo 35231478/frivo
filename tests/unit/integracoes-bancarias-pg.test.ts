@@ -90,7 +90,7 @@ describe.skipIf(!URL_PG)("Integrações bancárias — cartões e gaveta (Postgr
     expect(r.status).toBe(200);
     const [i, itau] = r.json.bancos;
     expect([i.id, i.situacao.codigo, i.situacao.texto, i.ambiente, i.conta]).toEqual(["INTER", "CONECTADO", "Conectado", "PRODUCAO", { id: "k1", nome: "Inter PJ" }]);
-    expect([itau.id, itau.disponivel, itau.emite, itau.situacao.codigo, itau.situacao.motivo]).toEqual(["ITAU", true, true, "PENDENTE", "Não configurado"]);
+    expect([itau.id, itau.disponivel, itau.emite, itau.situacao.codigo, itau.situacao.motivo]).toEqual(["ITAU", true, true, "PENDENTE", "Desligado até a credencial do Itaú ser informada"]);
     for (const proibido of ["SEGREDO-DO-CLIENTE", "CHAVE-SECRETA", "tk-e1", "Inter da outra", (await integ("e1")).clientSecret]) expect(r.texto).not.toContain(proibido);
   });
 
@@ -150,7 +150,7 @@ describe.skipIf(!URL_PG)("Integrações bancárias — cartões e gaveta (Postgr
     const reg = (empresaId = "e1") => prisma.integracaoBancaria.findUnique({ where: { empresaId_banco: { empresaId, banco: "ITAU" } } });
 
     it("salva cifrado por empresa; nada de segredo volta; completo e desligado fica Pendente: Desligado", async () => {
-      expect((await itau("GET")).json.situacaoBanco.motivo).toBe("Não configurado");
+      expect((await itau("GET")).json.situacaoBanco.motivo).toBe("Desligado até a credencial do Itaú ser informada");
       const r = await itau("PUT", { ambiente: "SANDBOX", clientId: "cid-itau", clientSecret: "SEGREDO-ITAU", agencia: "1234", conta: "567890", carteira: "109", contaBancariaId: "kItau" });
       expect(r.status).toBe(200);
       const salvo = await reg();
@@ -193,7 +193,7 @@ describe.skipIf(!URL_PG)("Integrações bancárias — cartões e gaveta (Postgr
     it("a outra empresa não vê a do e1; o Inter não passa por esta rota; banco desconhecido = 404", async () => {
       logar(permissoesTotais(), "e2");
       const g = await itau("GET");
-      expect([g.json.situacaoBanco.motivo, g.json.clientId, g.json.contas.map((c: any) => c.id)]).toEqual(["Não configurado", "", ["kItauOutra"]]);
+      expect([g.json.situacaoBanco.motivo, g.json.clientId, g.json.contas.map((c: any) => c.id)]).toEqual(["Desligado até a credencial do Itaú ser informada", "", ["kItauOutra"]]);
       expect(await reg("e2")).toBeNull();
       logar();
       expect((await itau("GET", undefined, "inter")).status).toBe(404);
