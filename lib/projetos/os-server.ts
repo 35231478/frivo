@@ -39,7 +39,7 @@ const meioDia = (dia: string) => { const [a, m, d] = dia.split("-").map(Number);
 
 /* ───────── leitura do estado ───────── */
 
-async function carregarObra(db: Db, empresaId: string, projetoId: string) {
+export async function carregarObra(db: Db, empresaId: string, projetoId: string) {
   const p = await db.projeto.findFirst({
     where: { id: projetoId, empresaId },
     select: {
