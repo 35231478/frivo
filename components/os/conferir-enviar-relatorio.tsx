@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AlertCircle, Check, Copy, ExternalLink, Mail, MessageCircle, UserPlus } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { TextoTecnicoConferir } from "@/components/os/texto-tecnico-conferir";
