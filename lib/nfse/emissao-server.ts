@@ -16,6 +16,8 @@ import { liberarCobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
 import { prisma } from "@/lib/prisma";
 import { referenciaNota, rotuloMedicao } from "@/lib/faturamento/fatura";
 import { emailCobranca } from "@/lib/cliente/cobranca-destino";
+import { normalizarEmails } from "@/lib/nfse/emails";
+import { emailsSugeridos } from "@/lib/nfse/emails-server";
 import { digitos } from "@/lib/documento";
 import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
 import { buscarMunicipio, normalizarNome } from "@/lib/nfse/municipio";
@@ -209,7 +211,7 @@ export async function previaEmissao(empresaId: string, medicaoId: string) {
   const p = await preparar(empresaId, medicaoId);
   const produtos = p.itens.filter((i) => i.tipo === "PRODUTO");
   return {
-    medicao: { id: p.c.medicao.id, numero: p.c.medicao.numero, status: p.c.medicao.status, rotulo: rotuloMedicao(p.c.medicao) },
+    medicao: { id: p.c.medicao.id, numero: p.c.medicao.numero, status: p.c.medicao.status, rotulo: rotuloMedicao(p.c.medicao), clienteId: p.c.medicao.clienteId },
     ambiente: p.ambiente,
     ambienteLabel: LABEL_AMBIENTE[p.ambiente],
     // Para o bloco "Informações do Cliente" da emissão (o que vai como tomador na nota)
@@ -217,6 +219,8 @@ export async function previaEmissao(empresaId: string, medicaoId: string) {
       nome: p.tomador.nome, cpfCnpj: p.tomador.cpfCnpj, email: p.tomador.email ?? null, cep: p.tomador.cep ?? null, endereco: p.tomador.endereco ?? null,
       numero: p.tomador.numero ?? null, complemento: p.tomador.complemento ?? null, bairro: p.tomador.bairro ?? null,
       cidade: p.tomador.cidade ?? null, estado: p.tomador.estado ?? null,
+      // Frente F, item 3b: os e-mails que vão receber a nota (não vão ao PlugNotas; o tomador leva só o `email`)
+      emails: await emailsSugeridos(p.c.medicao.cliente),
     },
     pendencias: p.pendencias,
     grupos: p.grupos.map(grupoParaTela),
@@ -248,6 +252,8 @@ export interface OpcoesEmitir {
   ordemServicoId?: string | null;
   /** Discriminação ajustada na tela, por nota (chave do grupo) */
   discriminacoes?: Record<string, string>;
+  /** Frente F, item 3b: os e-mails que vão receber a nota (guardados na nota; NÃO vão ao PlugNotas) */
+  emails?: string[];
 }
 
 export async function registrar(notaId: string, tipo: "ENVIO" | "CONSULTA" | "STATUS" | "ERRO", o: { usuarioId?: string | null; status?: string | null; mensagem?: string | null }) {
@@ -302,6 +308,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
           ...(levaIbsCbs({ padraoNacional, ibscbs: g.ibscbs }) ? { ibscbsClassTrib: g.ibscbs!.classTrib, ibscbsIndOp: g.ibscbs!.indOp } : {}),
           valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, discriminacao: g.discriminacao,
           tomadorCpfCnpj: digitos(p.tomador.cpfCnpj), tomadorNome: p.tomador.nome.trim(), emitidaPorId: ator.id,
+          emailsEnvio: normalizarEmails(o.emails),
           itens: {
             create: g.itens.map(({ item, desconto }) => ({
               medicaoItemId: item.id, servicoId: item.servico?.id ?? null, descricao: item.descricao,
@@ -374,6 +381,10 @@ export async function aplicarSituacao(nota: NotaBanco, r: ResultadoConsulta, usu
   if (rejeitada) {
     const os = await osDaNota(nota.id);
     await historicoOs([nota.ordemServicoId, ...os], usuarioId, "NFS-e rejeitada", data.motivo ?? "");
+    // Lacunas 22/12: o e-mail a quem enviou, se ligou o aviso (Meu perfil). Falha no e-mail não derruba a consulta
+    await import("@/lib/notificacoes-email/avisos-financeiros-server")
+      .then((m) => m.avisarNotaRejeitada(nota.id))
+      .catch((e) => console.error("[nfse-rejeitada] e-mail", nota.id, (e as Error)?.message));
   }
   // PR3-B: a rotina do contrato segue na hora (autorizada → boleto; não aceita → pendência no sino).
   // Import dinâmico: a rotina usa a emissão (evita o ciclo). Falha aqui não derruba o aviso/consulta.
@@ -479,7 +490,7 @@ export async function consultarNota(
 const SELECT_NOTA = {
   id: true, status: true, origem: true, ambiente: true, codigoLc116: true, codigoTributacao: true, aliquotaIss: true, issRetido: true,
   valorServicos: true, valorDesconto: true, discriminacao: true, tomadorNome: true, tomadorCpfCnpj: true, protocolo: true,
-  numero: true, codigoVerificacao: true, autorizadaEm: true, motivo: true, criadoEm: true, medicaoId: true, ordemServicoId: true,
+  numero: true, codigoVerificacao: true, autorizadaEm: true, motivo: true, criadoEm: true, medicaoId: true, ordemServicoId: true, clienteId: true,
   contaReceber: { select: { id: true, numero: true } },
   medicao: { select: { id: true, numero: true, avulsa: true } },
   emitidaPor: { select: { nome: true } },

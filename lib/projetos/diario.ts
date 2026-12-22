@@ -50,9 +50,18 @@ export const notaDiarioSchema = z.object({
     .refine((v): v is Clima | null => v === null || (CLIMAS as readonly string[]).includes(v), "Clima inválido."),
   visitaCliente: textoOpcional(1000),
   observacao: textoOpcional(4000),
+  /**
+   * VO-46: a versão da anotação que a tela abriu (o `atualizadoEm` dela; null = o dia estava sem anotação). Ausente =
+   * sem conferência. Diferente da gravada = outra pessoa salvou no meio, e o servidor recusa em vez de apagar o texto dela.
+   */
+  base: z.union([z.string().max(40), z.null()]).optional(),
 });
 export type NotaDiarioInput = z.infer<typeof notaDiarioSchema>;
 export const MSG_DIA_FUTURO = "Não é possível anotar um dia que ainda não chegou.";
+export const MSG_NOTA_MUDOU = "Outra pessoa alterou a anotação deste dia. Feche e abra de novo para ver a versão atual.";
+/** VO-46: a anotação gravada não é mais a que a tela abriu? (sem `base`, não confere) */
+export const notaMudouNoMeio = (base: string | null | undefined, gravada: Date | null | undefined): boolean =>
+  base !== undefined && (gravada ? gravada.toISOString() : null) !== base;
 
 /** O que mudou na anotação, para a trilha ("Clima: Nublado → Chuvoso") */
 export function diferencasDaNota(antes: NotaDiarioInput | null, depois: NotaDiarioInput): string[] {

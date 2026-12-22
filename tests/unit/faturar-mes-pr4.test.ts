@@ -67,7 +67,7 @@ describe("aviso no sino", () => {
 
 describe("rotina, SQL e Configurações", () => {
   it("a rotina diária roda a geração automática; o SQL só acrescenta colunas", () => {
-    expect(ler("app/api/cron/faturar-contratos/route.ts")).toContain("rodarFaturarMesAutomatico()");
+    expect(ler("app/api/cron/faturar-contratos/route.ts")).toContain("() => rodarFaturarMesAutomatico()");
     const sql = ler("prisma/sql/2027-06-10_configuracao_faturar_mes.sql");
     expect(sql).not.toMatch(/DROP|ALTER COLUMN|UPDATE |DELETE /i);
     expect(sql.match(/^ALTER TABLE "configuracoes" ADD COLUMN IF NOT EXISTS/gm)).toHaveLength(7);

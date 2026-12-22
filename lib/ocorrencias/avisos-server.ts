@@ -155,7 +155,10 @@ async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeo
     if (!reserva) continue; // o resumo de hoje já saiu (ou outra rodada está mandando)
     const res: ResultadoEmail = await enviarEmailInterno(empresaId, para, assunto, html).catch(() => ({ ok: false, erro: "Erro no envio." }));
     if (res.ok) enviados++;
-    else await prisma.emailLog.update({ where: { id: reserva }, data: { status: "ERRO", erro: res.erro ?? "Erro no envio." } });
+    else {
+      await prisma.emailLog.update({ where: { id: reserva }, data: { status: "ERRO", erro: res.erro ?? "Erro no envio." } });
+      falhou = true;
+    }
   }
   return enviados;
 }

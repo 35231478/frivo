@@ -30,7 +30,7 @@ import { ladosPermitidos, relacaoContasDaEmpresa } from "@/lib/financeiro/relaca
 import { desenharRelacaoContas, linhasPlanilha, nomeDoArquivo, titulosPlanilha } from "@/lib/financeiro/relacao-contas-exportar";
 import {
   HISTORICO_POR_AGENDAMENTO, LIMITE_ANEXOS_BYTES, MAX_AGENDAMENTOS, MSG_LIMITE, MSG_SEM_EMAIL, MSG_SEM_PERMISSAO, RELATORIOS_AGENDAVEIS,
-  chaveAutomatica, lerAgendamento, listaDoEmail, nomeDoRelatorio, periodoDoEnvio, proximoEnvio, saiNoDia, situacaoDosEnvios, tabelaDre,
+  chaveAutomatica, lerAgendamento, listaDoEmail, nomeDoRelatorio, periodoDoEnvio, proximoEnvio, diasDeEnvio, situacaoDosEnvios, tabelaDre,
   tamanhoLegivel, type AgendamentoTela, type EnvioAgendadoTela, type FormatoAgendamento, type PeriodoEnvio, type SituacaoEnvioAgendado,
 } from "@/lib/relatorios/agendador";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
@@ -200,6 +200,8 @@ export interface PedidoEnvio {
   /** "Enviar agora": quem pediu (gera com a permissão dele). Sem ator: o automático, com a do responsável */
   ator?: AtorAgendador;
   agora?: Date;
+  /** FX-26: o dia do envio ("AAAA-MM-DD"), quando a rotina não rodou nele: o período e a chave são os daquele dia */
+  dia?: string;
 }
 
 /**
@@ -209,7 +211,7 @@ export interface PedidoEnvio {
  */
 export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTela | null> {
   const agora = p.agora ?? new Date();
-  const hoje = hojeBR(agora);
+  const hoje = p.dia ?? hojeBR(agora);
   const a = await agendamentoDaEmpresa(p.empresaId, p.agendamentoId);
   const ligado = await moduloLigadoDe(p.empresaId);
   if (p.ator) conferirQuemMexe(a.relatorios, p.ator, ligado);
@@ -246,7 +248,7 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
     let nomeQuem = p.ator?.nome ?? a.responsavelNome;
     if (!quem) {
       const u = await prisma.usuario.findFirst({
-        where: { id: a.responsavelId, empresaId: p.empresaId, ativo: true },
+        where: { id: a.responsavelId, empresaId: p.empresaId, ativo: true, empresa: { ativo: true } },
         select: { nome: true, role: true, perfilAcesso: { select: { nome: true, ativo: true, tipo: true, permissoes: true } } },
       });
       if (!u) return await concluir("FALHOU", { erro: `${a.responsavelNome} não tem mais acesso ao sistema. Abra o agendamento e salve de novo para ficar como responsável.` });
@@ -305,17 +307,24 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
 export async function enviarAgendadosDoDia(agora = new Date()) {
   const dia = hojeBR(agora);
   const ativos = await prisma.agendamentoRelatorio.findMany({
-    where: { ativo: true },
-    select: { id: true, empresaId: true, frequencia: true, diaSemana: true, diaMes: true },
+    // Caçada FI2-1: empresa desativada (login bloqueado) não manda mais relatório a ninguém
+    where: { ativo: true, empresa: { ativo: true } },
+    select: { id: true, empresaId: true, frequencia: true, diaSemana: true, diaMes: true, atualizadoEm: true },
     orderBy: { criadoEm: "asc" },
   });
   // Rotinas: empresa inativa fica de fora
   const ativas = new Set(await soAtivas(ativos.map((a) => a.empresaId)));
-  const hoje = ativos.filter((a) => ativas.has(a.empresaId) && saiNoDia(a, dia));
+  const candidatos = ativos.filter((a) => ativas.has(a.empresaId))
+    .flatMap((a) => diasDeEnvio(a, dia, hojeBR(a.atualizadoEm)).map((d) => ({ ...a, dia: d })));
+  // O dia anterior que já saiu não conta como envio de hoje
+  const saidos = new Set((await prisma.envioRelatorioAgendado.findMany({
+    where: { chaveAutomatica: { in: candidatos.filter((a) => a.dia !== dia).map((a) => chaveAutomatica(a.id, a.dia)) } }, select: { chaveAutomatica: true },
+  })).map((e) => e.chaveAutomatica));
+  const hoje = candidatos.filter((a) => !saidos.has(chaveAutomatica(a.id, a.dia)));
   const resumo = { dia, agendamentos: hoje.length, enviados: 0, parciais: 0, falhas: 0, jaSaiu: 0 };
   for (const a of hoje) {
     try {
-      const r = await enviarAgendamento({ empresaId: a.empresaId, agendamentoId: a.id, agora });
+      const r = await enviarAgendamento({ empresaId: a.empresaId, agendamentoId: a.id, agora, dia: a.dia });
       if (!r) resumo.jaSaiu++;
       else if (r.situacao === "ENVIADO") { resumo.enviados++; await acertoNaRotina(a.empresaId); }
       else if (r.situacao === "PARCIAL") { resumo.parciais++; await acertoNaRotina(a.empresaId); }

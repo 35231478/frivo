@@ -129,7 +129,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   // Pedido do cliente: o painel conta as OS que esperam (e o R$); o sino, só as que passaram do prazo da empresa.
   // Empresa sem cliente que exige o pedido: nem consulta. COM-1: as contagens de OS respeitam o "Ver só os próprios"
   const contarPedidos = async () => (e.pedidosCliente && await usaPedidoCliente(empresaId)
-    ? Promise.all([resumoAguardandoEmpresa(empresaId, eo), contarPedidosAtrasados(empresaId, agora, eo), contarPedidosConferir(empresaId)])
+    ? Promise.all([resumoAguardandoEmpresa(empresaId, eo), contarPedidosAtrasados(empresaId, agora, eo), contarPedidosConferir(empresaId, quem)])
     : [{ quantidade: 0, total: 0 }, { pedidosAtrasados: 0, pedidoAtrasadoOsId: null, diasAlertaPedido: 0 }, { pedidosConferir: 0, pedidoConferirId: null, pedidoConferirOsId: null, pedidoConferirOrcamentoId: null }] as const);
   const whereLeads = comEscopo({ empresaId, nome: { startsWith: "Lead do site" }, criadoEm: { gte: desde24h } } as Prisma.OrcamentoWhereInput, ec);
   const whereRespondidos = comEscopo({ empresaId, status: { in: ["APROVADO" as const, "REPROVADO" as const] }, respostaVistaEm: null } as Prisma.OrcamentoWhereInput, ec);
@@ -258,7 +258,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // Aceite do cliente: confirmou pelo link (ou assinou com o técnico) e ninguém do escritório abriu a OS
     // ainda — as ressalvas à parte. Só para quem vê OS; o técnico, só das OS em que tem atividade
     // A nota baixa (até 2 estrelas) vira aviso próprio do escritório, com o link para a OS (lib/alertas/sino)
-    e.aceites ? avisosDeAceite(empresaId, filtroTecnico, { separarNotaBaixa: e.notaBaixa }) : Promise.resolve(SEM_AVISOS_DE_ACEITE),
+    e.aceites ? avisosDeAceite(empresaId, filtroTecnico, { separarNotaBaixa: e.notaBaixa, escopo: eo }) : Promise.resolve(SEM_AVISOS_DE_ACEITE),
     // Admissão assinada esperando ir para o contador (Equipe › Admissões)
     e.admissoes && empresaTemModulo(desligados, "admissao") ? contarAdmissoesAssinadas(empresaId) : Promise.resolve({ admissoesAssinadas: 0, admissaoAssinadaId: null }),
     // App do técnico: material usado em campo deixou o produto com saldo negativo (o técnico não trava; o escritório confere)
@@ -266,7 +266,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       ? prisma.produto.count({ where: { empresaId, ativo: true, controlaEstoque: true, saldo: { lt: 0 }, materiaisCampo: { some: { removidoEm: null, criadoEm: { gte: new Date(agora.getTime() - DIAS_USO_CAMPO_SINO * 86_400_000) } } } } })
       : Promise.resolve(0),
     // App do técnico: atividade esquecida em andamento (passou do limite da empresa ou começou em outro dia)
-    e.atividadesEsquecidas ? contarAtividadesEsquecidas(empresaId) : Promise.resolve({ atividadesEsquecidas: 0, atividadeEsquecidaOsId: null }),
+    e.atividadesEsquecidas ? contarAtividadesEsquecidas(empresaId, agora, eo) : Promise.resolve({ atividadesEsquecidas: 0, atividadeEsquecidaOsId: null }),
     // App do técnico: comentário novo do campo numa OS que esta pessoa ainda não leu
     e.comentariosCampo ? contarComentariosNovos(empresaId, usuarioId, agora, { ordens: eo }) : Promise.resolve({ comentariosCampo: 0, comentarioCampoOsId: null }),
     // App do técnico: despesas de campo esperando aprovação
@@ -284,9 +284,9 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.contasReceberHoje && temFinanceiro ? prisma.contaReceber.count({ where: whereListaReceber(empresaId, SP_CONTAS_HOJE, periodoHoje, agora) }) : Promise.resolve(0),
     contarPedidos(),
     // D1: impedimentos em aberto (pausa por impedimento no app) e visitas não concluídas esperando nova data
-    e.impedimentos ? contarPausasDoSino(empresaId) : Promise.resolve(SEM_PAUSAS_NO_SINO),
+    e.impedimentos ? contarPausasDoSino(empresaId, eo) : Promise.resolve(SEM_PAUSAS_NO_SINO),
     // PJ4.2 (item 17): material de campo esperando a conferência (só entra na cobrança depois de conferido)
-    e.materiaisConferir ? contarMateriaisAConferir(empresaId) : Promise.resolve({ materiaisConferir: 0, materialConferirOsId: null as string | null }),
+    e.materiaisConferir ? contarMateriaisAConferir(empresaId, eo) : Promise.resolve({ materiaisConferir: 0, materialConferirOsId: null as string | null }),
     // Colaborador com aviso obrigatório e sem notificações no celular (só o painel: é um estado, não uma tarefa do dia)
     e.semNotificacoes ? colaboradoresSemNotificacao(empresaId, agora) : Promise.resolve([]),
     // PMOC PR C (C3): o laudo da qualidade do ar vencendo e vencido (o atual de cada local com plano em vigor)

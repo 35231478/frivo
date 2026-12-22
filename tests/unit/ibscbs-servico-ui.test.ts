@@ -31,8 +31,10 @@ const BASE = {
 const HERDA = { ...BASE, id: "s1", nome: "Limpeza de split", codigoLc116: "14.01", aliquotaISS: "5", cnae: null };
 const PROPRIO = { ...BASE, id: "s2", nome: "Instalação", codigo: "INST01", codigoLc116: "14.06", cnae: "4321500", ibscbsClassTrib: "000001", ibscbsIndOp: "050102" };
 
-let root: Root;
+let root: Root | undefined;
 let caixa: HTMLDivElement;
+/** Um teste pode montar a tela duas vezes: a anterior sai antes, senão os avisos dela vencem no meio de outro teste */
+function desmontar() { act(() => root?.unmount()); root = undefined; caixa?.remove(); }
 let enviados: { metodo: string; corpo: any }[];
 let recusar: string | null;
 let apoio: any;
@@ -53,7 +55,7 @@ beforeEach(() => {
     return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
   }));
 });
-afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+afterEach(() => { desmontar(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
 const esperar = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); });
 const texto = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -64,10 +66,11 @@ async function montar(permissoes: Permissoes, role = "OPERADOR") {
   const { TelaServicos } = await import("@/components/config/telas/servicos");
   // PJ4.2 (decisão 16): a gaveta do serviço guarda rascunho e pergunta antes de fechar (o aviso precisa estar na tela)
   const { Avisos } = await import("@/components/ui/avisos");
+  desmontar();
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
-  await act(async () => { root.render(createElement(PermissoesProvider, { role, permissoes, children: [createElement(Avisos, { key: "a" }), createElement(TelaServicos, { key: "t" })] })); });
+  await act(async () => { root!.render(createElement(PermissoesProvider, { role, permissoes, children: [createElement(Avisos, { key: "a" }), createElement(TelaServicos, { key: "t" })] })); });
   await esperar();
 }
 const abrirServico = (nome: string) => clicar(document.querySelector(`[aria-label="Editar ${nome}"]`));
@@ -213,10 +216,11 @@ describe("Dados fiscais: classificação padrão da empresa", () => {
   async function montarCartao() {
     const { ClassificacaoIbsCbsPadrao } = await import("@/components/fiscal/ibscbs-padrao");
     const { Avisos } = await import("@/components/ui/avisos");
+    desmontar();
     caixa = document.createElement("div");
     document.body.appendChild(caixa);
     root = createRoot(caixa);
-    await act(async () => { root.render([createElement(Avisos, { key: "a" }), createElement(ClassificacaoIbsCbsPadrao, { key: "c" })]); });
+    await act(async () => { root!.render([createElement(Avisos, { key: "a" }), createElement(ClassificacaoIbsCbsPadrao, { key: "c" })]); });
     await esperar();
   }
   const resumo = () => texto(document.querySelector("[data-ibscbs-padrao-resumo]"));

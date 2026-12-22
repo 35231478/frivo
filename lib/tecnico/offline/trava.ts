@@ -40,14 +40,17 @@ export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario", "fotosVei
 // P-25 (g4-35): "Minha assinatura" recusada (ex.: o usuário não está ligado a um colaborador) também não — é do cadastro
 // do colaborador, sempre sem OS: a despesa sem OS, o primeiro acesso e as fotos do veículo que vierem depois seguem
 // P-23: o reenvio da despesa recusada também (ex.: o escritório desligou despesas): a linha mostra o motivo
-export const NAO_TRAVAM: ReadonlySet<string> = new Set(["visualizada", "scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "despesaReenviar", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao", "etiquetaLida", "corrigirEquipamento", "recado", "ligarExterna", "fotoExterna", "fotosVeiculo", "minhaAssinatura"]);
+// A9: "Quem está junto?" recusada (ex.: o escritório desligou a pergunta ou trocou a equipe) também: não é o serviço
+export const NAO_TRAVAM: ReadonlySet<string> = new Set(["visualizada", "scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "despesaReenviar", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao", "etiquetaLida", "corrigirEquipamento", "recado", "ligarExterna", "fotoExterna", "fotosVeiculo", "minhaAssinatura", "presentes"]);
 
 /**
  * Decisão D3 (varredura do chat) — o que NÃO marca o início de uma atividade agendada: "A caminho" e "Cheguei" (como
  * antes) e o chat (a mensagem e o equipamento da foto do chat). Avisar "chego às 14h" não é começar o serviço: antes, o
  * horário de início ficava errado.
+ *
+ * A9: dizer quem está junto também não é começar o serviço (as horas contam do início dele).
  */
-export const NAO_INICIAM: ReadonlySet<string> = new Set(["avisoCliente", "comentario", "fotoChatEquipamento"]);
+export const NAO_INICIAM: ReadonlySet<string> = new Set(["avisoCliente", "comentario", "fotoChatEquipamento", "presentes"]);
 export const iniciaAtividade = (ops: readonly { tipo: string }[]) => ops.some((o) => !NAO_INICIAM.has(o.tipo));
 
 /**

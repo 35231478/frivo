@@ -1,3 +1,4 @@
+import { idsNoEscopo } from "@/lib/escopo/proprios-server";
 import { NextRequest, NextResponse } from "next/server";
 import { issDoOrcamentoNoBanco } from "@/lib/orcamentos/iss-orcamento-server";
 import { vincularOrcamentoCriado } from "@/lib/whatsapp/os-server";
@@ -98,6 +99,12 @@ export async function POST(req: NextRequest) {
       conferirCatalogoDoCliente(empresaId, data.clienteId, { servicoIds: data.servicos.map((s) => s.catalogoId), produtoIds: data.produtos.map((p) => p.catalogoId) }),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+
+  // COM-1: com "Ver só os próprios", a OS de outra pessoa não entra no orçamento
+  const osPedidas = [...new Set([...data.ordensServicoIds, ...(data.osOrigemId ? [data.osOrigemId] : [])])];
+  if ((await idsNoEscopo(session.user!, "ordens", osPedidas)).length !== osPedidas.length) {
+    return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  }
 
   // Valida que as OS vinculadas pertencem ao mesmo tenant e cliente (evita vínculo cross-tenant)
   if (data.ordensServicoIds.length) {

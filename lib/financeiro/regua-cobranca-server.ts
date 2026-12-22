@@ -136,6 +136,11 @@ export type ResumoRegua = {
 
 /** O vencimento da parcela na chave do lembrete (K-6) */
 const venc = (c: { dataVencimento: Date | null }) => chaveDiaCivil(c.dataVencimento!);
+/**
+ * Depois deste tempo, o lembrete que ficou em ENVIANDO é tido como interrompido e pode sair de novo. Vale a janela
+ * maior das duas frentes (K-10: 1 h; Rotinas: 30 min): menos risco de o mesmo lembrete sair duas vezes
+ */
+export const ENVIANDO_PRESO_MS = 60 * 60 * 1000;
 
 const ehChaveRepetida = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
@@ -144,10 +149,10 @@ async function reservar(empresaId: string, contaReceberId: string, canal: CanalR
   const chave = chaveLembrete(contaReceberId, canal, etapa, venc);
   const ja = await prisma.cobrancaLembrete.findUnique({ where: { chave }, select: { status: true } });
   if (ja) {
-    // Caçada da cobrança K-10: o ENVIANDO de mais de 1 h é de uma rotina que caiu no meio (prazo da função estourado,
+    // Caçada da cobrança K-10 e Rotinas: o ENVIANDO antigo é de uma rotina que caiu no meio (prazo da função estourado,
     // deploy): sem isto, aquela etapa nunca mais saía
     const r = await prisma.cobrancaLembrete.updateMany({
-      where: { chave, OR: [{ status: { in: ["ERRO", "SEM_DESTINATARIO"] } }, { status: "ENVIANDO", atualizadoEm: { lt: new Date(Date.now() - 3_600_000) } }] },
+      where: { chave, OR: [{ status: { in: ["ERRO", "SEM_DESTINATARIO"] } }, { status: "ENVIANDO", atualizadoEm: { lt: new Date(Date.now() - ENVIANDO_PRESO_MS) } }] },
       data: { status: "ENVIANDO", erro: null },
     });
     return r.count > 0;

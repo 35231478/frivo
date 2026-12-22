@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { modeloAtual } from "@/lib/relatorio-envio/modelo";
 import { TEMPLATES_PARA_CARREGAR } from "@/lib/email-templates";
 
 const schema = z.object({
@@ -16,7 +17,7 @@ export async function GET() {
   const guard = await exigirPermissao("configuracoes", "visualizar");
   if (guard.erro) return guard.resposta;
   const templates = await prisma.emailTemplate.findMany({ where: { empresaId: guard.session.user.empresaId }, orderBy: { nome: "asc" } });
-  return NextResponse.json(templates);
+  return NextResponse.json(templates.map(modeloAtual));
 }
 
 export async function POST(req: NextRequest) {
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
       });
     }
     const templates = await prisma.emailTemplate.findMany({ where: { empresaId }, orderBy: { nome: "asc" } });
-    return NextResponse.json(templates);
+    return NextResponse.json(templates.map(modeloAtual));
   }
 
   const parsed = schema.safeParse(body);

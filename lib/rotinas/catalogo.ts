@@ -85,6 +85,19 @@ export const ROTINAS = {
     acao: "Rotina do Frivo, sem ação da empresa.", href: "/",
     observacao: "Fora do vercel.json: depende de um agendador externo. O sino também confere, a cada 5 minutos por empresa.",
   },
+  // Rotinas que entraram junto com esta frente (Pacote F): passam pelo registro como as demais
+  "compras-recorrentes": {
+    nome: "Pedidos de compra recorrentes", origem: "AGENDADA", caminho: "/api/cron/compras-recorrentes", cron: "17 9 * * *",
+    acao: "Confira as regras em Compras › Recorrentes.", href: "/compras/recorrentes",
+  },
+  "resumo-financeiro": {
+    nome: "Resumo financeiro do dia por e-mail", origem: "AGENDADA", caminho: "/api/cron/resumo-financeiro", cron: "43 10 * * *",
+    acao: "Confira o envio em Configurações › E-mail.", href: "/configuracoes/email",
+  },
+  "ia-autonomia": {
+    nome: "Frivo IA: ações no nível 3", origem: "AGENDADA", caminho: "/api/cron/ia-autonomia", cron: "19 10 * * *",
+    acao: "Confira os níveis de autonomia em Configurações › Frivo IA.", href: "/configuracoes/frivo-ia",
+  },
   "aviso-plugnotas": {
     nome: "Aviso do PlugNotas (NFS-e)", origem: "AVISO", caminho: "/api/webhooks/plugnotas",
     acao: "Confira a ligação com o PlugNotas em Dados fiscais.", href: "/configuracoes/dados-fiscais",

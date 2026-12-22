@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirConciliar } from "@/lib/financeiro/conciliacao-permissao-server";
+import { poderesDeLancar } from "@/lib/financeiro/conciliacao-permissao";
 import { novoLancamento } from "@/lib/financeiro/conciliacao-server";
 import { recusaVirarFolha } from "@/lib/financeiro/sigilo-folha-server";
 
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ite
   const u = g.session.user!;
   const folha = await recusaVirarFolha(u, { categoriaId: parsed.data.categoriaId });
   if (folha) return folha;
-  const r = await novoLancamento({ empresaId: u.empresaId, usuarioId: u.id ?? null, itemId, dados: parsed.data });
+  const r = await novoLancamento({ empresaId: u.empresaId, usuarioId: u.id ?? null, itemId, dados: parsed.data, ...poderesDeLancar(u) });
   if (!r.ok) return NextResponse.json({ erro: r.erro, campos: r.campos }, { status: r.status });
   return NextResponse.json({ contaId: r.contaId }, { status: 201 });
 }

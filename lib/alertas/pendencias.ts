@@ -452,7 +452,7 @@ export const PENDENCIAS = {
   },
   notasSemObra: {
     // Projetos (O-3, PR C): a nota de compra dos últimos 30 dias sem obra, com o que não passa pelo estoque (uma: ela)
-    area: "estoque", rotulo: "Nota de compra sem obra", tom: "atencao", icone: "estoque", escopo: "custoObra",
+    area: "estoque", rotulo: "Nota de compra sem obra", tom: "atencao", icone: "estoque", escopo: "notasSemObra",
     valor: (d) => d.foraDoNumero?.notasSemObra ?? 0,
     href: (d) => (d.foraDoNumero?.notaSemObraId ? `/estoque/notas/${d.foraDoNumero.notaSemObraId}` : "/estoque/notas?semObra=1"),
   },

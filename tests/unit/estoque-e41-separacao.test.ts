@@ -78,7 +78,7 @@ describe("E4.1 — separação de material (regra pura)", () => {
     expect(planoSeparacao(M("a", 3, 3, "SEPARADO"), 0)).toEqual({ ok: true, delta: 3, quantidadeSeparada: 0, estado: null });
     expect(planoSeparacao(M("a", 3, 2, "SEPARADO"), 2)).toEqual({ ok: true, delta: 0, quantidadeSeparada: 2, estado: "SEPARADO" });
     expect(planoSeparacao(M("a", 2.5), "2,5" as unknown as number)).toMatchObject({ ok: false }); // número vem já convertido pelo schema
-    expect(planoSeparacao(M("a", 3), 3.5)).toMatchObject({ ok: false, erro: expect.stringMatching(/mais do que o necessário \(3 un\)/) });
+    expect(planoSeparacao(M("a", 3), 3.5)).toMatchObject({ ok: false, erro: expect.stringMatching(/passar do necessário \(3 un\)/) });
     expect(planoSeparacao(M("a", 3), -1)).toMatchObject({ ok: false, erro: expect.stringMatching(/negativa/) });
     expect(planoSeparacao(M("a", 3), 1.0005)).toMatchObject({ ok: false, erro: expect.stringMatching(/3 casas/) });
     expect(planoSeparacao(M("a", 3, 0, null, null), 1)).toMatchObject({ ok: false, erro: expect.stringMatching(/sem produto/) });

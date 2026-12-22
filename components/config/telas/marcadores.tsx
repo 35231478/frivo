@@ -12,7 +12,7 @@ export function TelaMarcadores() {
     <TelaCadastroApoio titulo="Marcadores" descricao="As etiquetas que marcam a OS (Dados da OS › Marcadores) e filtram a lista">
       <CadastroPadrao
         entidade="os-marcadores"
-        ajuda="Também dá para criar na própria OS (Marcadores › Adicionar). Inativar tira o marcador das novas escolhas; as OS já marcadas seguem com ele. Excluir só quando nenhuma OS usa."
+        ajuda="Também pode ser criado na própria OS (Marcadores › Adicionar). Inativar tira o marcador das novas escolhas; as OS já marcadas seguem com ele. Excluir só quando nenhuma OS usa."
       />
     </TelaCadastroApoio>
   );
@@ -24,7 +24,7 @@ export function TelaClassificacoes() {
     <TelaCadastroApoio titulo="Classificações da atividade" descricao="O que a atividade é para a empresa (Dados da atividade › Classificação)">
       <CadastroPadrao
         entidade="classificacoes-atividade"
-        ajuda="Também dá para criar na própria OS (+ Nova classificação). Inativar tira a classificação das novas escolhas; as atividades já classificadas seguem com ela. Excluir só quando nenhuma atividade usa."
+        ajuda="Também pode ser criada na própria OS (+ Nova classificação). Inativar tira a classificação das novas escolhas; as atividades já classificadas seguem com ela. Excluir só quando nenhuma atividade usa."
       />
     </TelaCadastroApoio>
   );

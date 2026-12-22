@@ -34,6 +34,12 @@ export interface Contagens {
   /** Desses, os que já têm alguma movimentação (saldo lançado) */
   produtosComSaldo: number;
   colaboradores: number;
+  /** Logins ativos do app do colaborador */
+  colaboradoresComApp?: number;
+  /** Etapas opcionais do primeiro dia: serviços do catálogo, contas financeiras ativas e OS abertas */
+  servicos?: number;
+  contasFinanceiras?: number;
+  ordens?: number;
   veiculos: number;
   contratos: number;
   pmocs: number;
@@ -67,6 +73,8 @@ export interface Etapa {
   importacoes: EntidadeImportacao[];
   /** A lista onde se cadastra pela tela */
   href?: string;
+  /** O cadastro pela tela, para quem não tem planilha ("Novo cliente") */
+  novo?: { href: string; rotulo: string };
   /** Um aviso da etapa, acima dos botões (ex.: como os contratos entram pela planilha) */
   nota?: string;
   /** Não entra no progresso nem vira a "próxima etapa" */
@@ -91,6 +99,7 @@ interface DefinicaoEtapa {
   itens: (c: Contagens, temModulo: (m: string) => boolean) => ItemEtapa[];
   importacoes?: readonly EntidadeImportacao[];
   href?: string | ((temModulo: (m: string) => boolean) => string);
+  novo?: { href: string; rotulo: string } | ((temModulo: (m: string) => boolean) => { href: string; rotulo: string });
   nota?: string;
   opcional?: boolean;
   planilhaFotos?: boolean;
@@ -113,12 +122,12 @@ const DEFINICOES = [
     id: "clientes", titulo: "Clientes, locais e contatos", descricao: "Uma planilha de cada, ligadas pelo CNPJ/CPF do cliente.",
     feita: (c) => c.clientes > 0,
     itens: (c) => [{ rotulo: "Clientes", valor: c.clientes }, { rotulo: "Unidades", valor: c.unidades }, { rotulo: "Contatos", valor: c.contatos }],
-    importacoes: ["clientes", "unidades", "contatos"], href: "/clientes",
+    importacoes: ["clientes", "unidades", "contatos"], href: "/clientes", novo: { href: "/clientes/novo", rotulo: "Novo cliente" },
   },
   {
     id: "equipamentos", titulo: "Equipamentos", descricao: "O parque de cada cliente, na unidade certa.", modulos: ["equipamentos"],
     feita: (c) => c.equipamentos > 0, itens: (c) => [{ rotulo: "Equipamentos", valor: c.equipamentos }],
-    importacoes: ["equipamentos"], href: "/equipamentos",
+    importacoes: ["equipamentos"], href: "/equipamentos", novo: { href: "/equipamentos/novo", rotulo: "Novo equipamento" },
   },
   {
     // Opcional: quem vem do Field Control (ou de outro sistema) com a foto de cada equipamento num link
@@ -137,13 +146,14 @@ const DEFINICOES = [
   },
   {
     id: "colaboradores", titulo: "Colaboradores", descricao: "A equipe, pelo CPF. Salário e acesso ao app ficam na ficha de cada um.",
-    feita: (c) => c.colaboradores > 0, itens: (c) => [{ rotulo: "Colaboradores ativos", valor: c.colaboradores }],
-    importacoes: ["colaboradores"], href: "/colaboradores",
+    feita: (c) => c.colaboradores > 0,
+    itens: (c) => [{ rotulo: "Colaboradores ativos", valor: c.colaboradores }, ...(c.colaboradoresComApp === undefined ? [] : [{ rotulo: "Com acesso ao app", valor: c.colaboradoresComApp }])],
+    importacoes: ["colaboradores"], href: "/colaboradores", novo: { href: "/colaboradores/novo", rotulo: "Novo colaborador" },
   },
   {
     id: "veiculos", titulo: "Veículos", descricao: "A frota, pela placa, com o responsável de cada veículo.", modulos: ["veiculos"],
     feita: (c) => c.veiculos > 0, itens: (c) => [{ rotulo: "Veículos", valor: c.veiculos }],
-    importacoes: ["veiculos"], href: "/veiculos",
+    importacoes: ["veiculos"], href: "/veiculos", novo: { href: "/veiculos/novo", rotulo: "Novo veículo" },
   },
   {
     // Contratos ou PMOC: some só se os DOIS estiverem desligados
@@ -155,7 +165,23 @@ const DEFINICOES = [
     ],
     // A tela mostra só as planilhas dos módulos ligados (e que a pessoa pode importar)
     importacoes: ["contratos", "pmocs"], href: (temModulo) => (temModulo("contratos") ? "/contratos" : "/pmoc"),
+    novo: (temModulo) => (temModulo("contratos") ? { href: "/contratos/novo", rotulo: "Novo contrato" } : { href: "/pmoc/novo", rotulo: "Novo PMOC" }),
     nota: "Pela planilha, o contrato ativo entra Suspenso e o PMOC entra em Rascunho: nada é cobrado nem agendado até alguém revisar e ativar (ou publicar) pela tela.",
+  },
+  // O resto do primeiro dia, opcional: quem já concluiu a implantação continua em 100%
+  {
+    id: "servicos", titulo: "Serviços", descricao: "O que a empresa vende, com o preço: preenche o orçamento e a OS.", opcional: true,
+    feita: (c) => (c.servicos ?? 0) > 0, itens: (c) => [{ rotulo: "Serviços", valor: c.servicos ?? 0, secao: "servicos" }],
+  },
+  {
+    id: "contas", titulo: "Contas financeiras", descricao: "O banco ou a caixinha onde o dinheiro entra e sai.", modulos: ["financeiro"], opcional: true,
+    feita: (c) => (c.contasFinanceiras ?? 0) > 0, itens: (c) => [{ rotulo: "Contas financeiras", valor: c.contasFinanceiras ?? 0 }],
+    href: "/financeiro/contas-financeiras",
+  },
+  {
+    id: "primeiraOs", titulo: "Primeira OS", descricao: "Cliente, local e equipamento podem ser cadastrados na própria OS.", opcional: true,
+    feita: (c) => (c.ordens ?? 0) > 0, itens: (c) => [{ rotulo: "Ordens de serviço", valor: c.ordens ?? 0 }],
+    href: "/ordens", novo: { href: "/ordens/nova", rotulo: "Nova OS" },
   },
 ] as const satisfies readonly DefinicaoEtapa[];
 
@@ -186,6 +212,7 @@ export function montarEtapas(c: Contagens, temModulo: (m: string) => boolean, di
         itens: d.itens(c, temModulo),
         importacoes: [...(d.importacoes ?? [])],
         ...(d.href ? { href: typeof d.href === "function" ? d.href(temModulo) : d.href } : {}),
+        ...(d.novo ? { novo: typeof d.novo === "function" ? d.novo(temModulo) : d.novo } : {}),
         ...(d.nota ? { nota: d.nota } : {}),
         opcional: !!d.opcional, planilhaFotos: !!d.planilhaFotos,
       };

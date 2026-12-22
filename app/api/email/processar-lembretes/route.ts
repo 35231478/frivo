@@ -3,8 +3,8 @@ import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { enviarLembreteOrcamento } from "@/lib/email";
-import { responderRotina, type Contexto } from "@/lib/rotinas/servidor";
 import { diasDesde, lembreteDoEnviado, podeLembrar, type OrcamentoDoLembrete } from "@/lib/orcamentos/lembretes";
+import { responderRotina, type Contexto } from "@/lib/rotinas/servidor";
 
 /**
  * Processa os lembretes de orçamento (deve ser chamado 1x/dia por um cron).
