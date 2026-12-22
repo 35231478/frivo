@@ -76,6 +76,19 @@ describe("next.config: tipos e lint no next build", () => {
     expect(c.eslint?.ignoreDuringBuilds).toBe(false);
   });
 
+  it("no CI (FRIVO_BUILD_SEM_TIPOS=1) o build pula só os tipos, que o job Typecheck do mesmo portão checa; o lint fica", async () => {
+    vi.stubEnv("VERCEL", "");
+    vi.stubEnv("FRIVO_BUILD_SEM_TIPOS", "1");
+    const c = await carregar();
+    expect(c.typescript?.ignoreBuildErrors).toBe(true);
+    expect(c.eslint?.ignoreDuringBuilds).toBe(false);
+    const ci = ler(".github/workflows/ci.yml");
+    const build = ci.slice(ci.indexOf("\n  build:"), ci.indexOf("\n  robo:"));
+    expect(build).toMatch(/FRIVO_BUILD_SEM_TIPOS: 1/);
+    expect(ci.split("FRIVO_BUILD_SEM_TIPOS: 1")).toHaveLength(2); // só no job de build
+    expect(ci).toMatch(/needs: \[typecheck, testes, build\]/);
+  });
+
   it("compila num processo à parte (devolve a memória antes das páginas) e com a otimização de memória do webpack", async () => {
     const c = (await import("../../next.config")).default as { experimental?: { webpackBuildWorker?: boolean; webpackMemoryOptimizations?: boolean } };
     expect(c.experimental?.webpackBuildWorker).toBe(true);

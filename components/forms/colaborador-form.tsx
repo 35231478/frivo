@@ -329,7 +329,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
           {/* ABA 1 — Dados Pessoais */}
           <div className={cn("space-y-8", aba !== "pessoais" && "hidden")} data-aba-painel="pessoais">
             <FormSection title="Identificação">
-              <FormField label="Foto do colaborador" hint="Aparece no calendário, equipes e ordens de serviço">
+              <FormField label="Foto do colaborador" hint="Aparece na agenda, nas equipes e nas OS">
                 <div className="flex items-center gap-4">
                   <AvatarTecnico nome={watch("nome")} fotoUrl={avatar} size={72} />
                   <div className="flex flex-col gap-1.5">
@@ -513,7 +513,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
             </FormSection>
 
             <FormSection title="Especialidades">
-              <FormField label="Especialidades" hint="Pressione Enter ou clique em + para adicionar">
+              <FormField label="Especialidades" hint="Enter ou + para adicionar">
                 <div className="space-y-3">
                   <div className="flex gap-2">
                     <Input value={novaEsp} onChange={(e) => setNovaEsp(e.target.value)} onKeyDown={handleEspKey} placeholder="Digite uma especialidade…" className="flex-1" />

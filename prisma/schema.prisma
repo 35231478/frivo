@@ -585,6 +585,7 @@ model Empresa {
   rateiosPagarCentros     ContaPagarRateioCentro[]
   anexosReceber           ContaReceberAnexo[]
   anexosPagar             ContaPagarAnexo[]
+  anexosFornecedor        FornecedorAnexo[]
   centrosCusto            CentroCusto[]
   categoriasProduto       CategoriaProduto[]
   contasBancarias         ContaBancaria[]
@@ -644,6 +645,10 @@ model Empresa {
   exportacoesDados       ExportacaoDados[]
   eventosEmpresa         EmpresaEvento[]
   reajustesTabela        TabelaPrecoReajuste[]
+  /// Compras e estoque (Frente F): cotação, pedido recorrente e o reajuste de preço em lote dos produtos
+  cotacoesCompra         CotacaoCompra[]
+  recorrenciasCompra     PedidoCompraRecorrencia[]
+  reajustesPrecoProduto  ProdutoReajustePreco[]
   conversaSetores        ConversaSetor[]
   conversaTransferencias ConversaTransferencia[]
 
@@ -664,7 +669,9 @@ model Empresa {
 
   /// Leva 05/12 (R2): os links curtos e os envios do relatório ao cliente
   relatorioLinks  RelatorioLink[]
+  agendamentosRelatorio AgendamentoRelatorio[]
   relatorioEnvios RelatorioEnvio[]
+  pacotesContador PacoteContadorEnvio[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados de OS com o que foi apagado (recuperável)
   osEquipamentosRemovidos OsEquipamentoRemovido[]
   /// A13 (segunda rodada, item 6): os registros do primeiro acesso guiado do app (dados conferidos, ciência da LGPD, Pix)
@@ -1338,6 +1345,7 @@ model Usuario {
   orcamentoAnexos        OrcamentoAnexo[]            @relation("OrcamentoAnexoAutor")
   contaReceberAnexos     ContaReceberAnexo[]         @relation("ContaReceberAnexoAutor")
   contaPagarAnexos       ContaPagarAnexo[]           @relation("ContaPagarAnexoAutor")
+  fornecedorAnexos       FornecedorAnexo[]           @relation("FornecedorAnexoAutor")
   orcamentoEventos       OrcamentoEvento[]           @relation("OrcamentoEventoAutor")
   contaReceberEventos    ContaReceberEvento[]        @relation("ContaReceberEventoUsuario")
   recebimentosReceber    ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoUsuario")
@@ -2454,6 +2462,11 @@ model Contrato {
   /// Anotações 01/12 (D): a ART deste contrato é o item de ART que aponta para ele (um jeito só)
   artItens ArtItem[]
 
+  /// Frente F (item 1): a tabela de preço deste contrato. Vale no orçamento e na OS do contrato no lugar da tabela do
+  /// cliente; vazia = a tabela do cliente (ou o catálogo). Regra em lib/precos/tabela-vigente.
+  tabelaPrecoId String?      @map("tabela_preco_id")
+  tabelaPreco   TabelaPreco? @relation("ContratoTabelaPreco", fields: [tabelaPrecoId], references: [id], onDelete: SetNull)
+
   @@unique([numero, empresaId])
   @@index([empresaId, status])
   @@index([empresaId, dataInicio])
@@ -2465,6 +2478,7 @@ model Contrato {
   @@index([categoriaId])
   @@index([centroCustoId])
   @@index([contaBancariaId])
+  @@index([tabelaPrecoId])
   @@map("contratos")
 }
 
@@ -2785,6 +2799,13 @@ model Produto {
   /// "Produto usado" dos materiais lançados na OS que têm registro (lib/relatorio-os/produto-usado).
   fabricante         String?
   registro           String?
+  /// Frente F (item 6): VARIAÇÃO. A variação aponta para o produto principal; cada variação é um produto de verdade
+  /// (código, preço e saldo próprios). Vazio = produto simples (como sempre).
+  produtoPaiId       String?    @map("produto_pai_id")
+  /// No produto principal: os atributos e os valores possíveis, ex. [{"nome":"Capacidade","valores":["9.000","12.000"]}]
+  variacaoAtributos  Json?      @map("variacao_atributos")
+  /// Na variação: o valor de cada atributo, ex. {"Capacidade":"9.000"}
+  variacaoValores    Json?      @map("variacao_valores")
   ativo              Boolean    @default(true)
   criadoEm           DateTime   @default(now()) @map("criado_em")
 
@@ -2809,8 +2830,14 @@ model Produto {
   contagemItens      ContagemEstoqueItem[]
   /// NF-e de produto: regras fiscais só deste produto
   regrasFiscais      RegraFiscalProduto[]
+  /// Frente F (item 6): o produto principal e as variações dele
+  produtoPai         Produto?                  @relation("ProdutoVariacoes", fields: [produtoPaiId], references: [id], onDelete: SetNull)
+  variacoes          Produto[]                 @relation("ProdutoVariacoes")
+  /// Frente F (item 3): itens dos pedidos de compra recorrentes
+  recorrenciaCompraItens PedidoCompraRecorrenciaItem[]
 
   @@unique([empresaId, codigo])
+  @@index([produtoPaiId])
   @@index([categoriaProdutoId])
   @@index([tabelaExclusivaId])
   @@map("produtos")
@@ -2863,6 +2890,9 @@ model ContagemEstoque {
   /// "ABERTA" (contando) | "CONFERENCIA" (concluída, aguarda o gestor) | "APROVADA" | "CANCELADA"
   situacao           String    @default("ABERTA")
   observacao         String?
+  /// Frente F (item 5): "PLANILHA" = as quantidades vieram de uma planilha importada (vai direto para a conferência);
+  /// vazio = contagem pelo celular (como sempre)
+  origem             String?
   criadoPorId        String?   @map("criado_por_id")
   iniciadaEm         DateTime? @map("iniciada_em")
   concluidaEm        DateTime? @map("concluida_em")
@@ -4866,6 +4896,9 @@ model Orcamento {
   dataFimContrato      DateTime?          @map("data_fim_contrato")
   condicaoPagamento    String?            @map("condicao_pagamento")
   diaFaturamento       Int?               @map("dia_faturamento")
+  /// Venda recorrente (22/12, como no CA): "vencer sempre no dia" (1 a 30; 31 = último dia do mês). Vazio = vence no
+  /// dia da geração (diaFaturamento), como antes. Vira dia fixo do mês no contrato. SQL: prisma/sql/2027-06-29_orcamento_parcelas.sql
+  diaVencimentoContrato Int?              @map("dia_vencimento_contrato")
   perfilFaturamento    PerfilFaturamento? @map("perfil_faturamento")
   exigePcAntesNf       Boolean            @default(false) @map("exige_pc_antes_nf")
   responsavelTecnicoId String?            @map("responsavel_tecnico_id")
@@ -4898,6 +4931,10 @@ model Orcamento {
   prazoExecucao           String?           @map("prazo_execucao")
   /// Forma de pagamento (à vista / parcelado / PIX / boleto…); sai no documento
   formaPagamento          String?           @map("forma_pagamento")
+  /// Venda avulsa (22/12, como no Conta Azul): em quantas parcelas mensais a cobrança sai na aprovação (2 a 48). Vazio =
+  /// à vista (uma conta só, como sempre). A venda recorrente (proposta de contrato) não usa: cobra pelo contrato.
+  /// SQL: prisma/sql/2027-06-29_orcamento_parcelas.sql
+  parcelas                Int?
   /// Garantias (texto curto: "90 dias", "Conforme fabricante"); saem nas Condições do documento
   garantiaServico         String?           @map("garantia_servico")
   garantiaPecas           String?           @map("garantia_pecas")
@@ -6331,6 +6368,10 @@ model EstoqueTransferencia {
   /// A OS e a atividade do "O que levar" de onde veio (sem FK: a OS apagada não apaga o registro)
   ordemServicoId String?  @map("ordem_servico_id")
   atividadeId    String?  @map("atividade_id")
+  /// Frente F (item 2): "MANUAL" = transferência lançada no Estoque › Veículos (positiva = almoxarifado → veículo,
+  /// negativa = veículo → almoxarifado); vazio = o "Carregado" do "O que levar" (como sempre)
+  origem         String?
+  observacao     String?
   criadoPorId    String?  @map("criado_por_id")
   criadoEm       DateTime @default(now()) @map("criado_em")
 
@@ -6423,13 +6464,45 @@ model Fornecedor {
   notasRecebidas    NotaRecebida[]
   deParas           DeParaProdutoFornecedor[]
   pedidosCompra     PedidoCompraInterno[]
+  /// Frente F (item 3)
+  cotacoesCompra     CotacaoCompra[]
+  recorrenciasCompra PedidoCompraRecorrencia[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
+  anexos            FornecedorAnexo[]
 
   @@unique([empresaId, documento])
   @@index([empresaId, ativo])
   @@index([categoriaPadraoId])
   @@index([centroCustoPadraoId])
   @@map("fornecedores")
+}
+
+/// Anexos do fornecedor (paridade com o Conta Azul: contrato, tabela de preços, certidões): o mesmo desenho dos anexos
+/// da conta a pagar — o arquivo fora do banco (chave_arquivo + sha256), e no banco só quando o armazenamento falhou ou
+/// está desligado (arquivoPendente). SQL: prisma/sql/2027-06-29_fornecedor_anexos.sql
+model FornecedorAnexo {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  fornecedorId    String   @map("fornecedor_id")
+  nome            String
+  /// MIME decidido pelos BYTES
+  tipo            String
+  tamanho         Int
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor @relation(fields: [fornecedorId], references: [id], onDelete: Cascade)
+  criadoPor  Usuario?   @relation("FornecedorAnexoAutor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([fornecedorId])
+  @@index([empresaId])
+  @@index([chaveArquivo])
+  @@map("fornecedor_anexos")
 }
 
 model ContaPagar {
@@ -6801,8 +6874,13 @@ model PedidoCompraInterno {
   notasCompra  NotaCompra[]
   eventos      PedidoCompraEvento[]
   vinculos     PedidoCompraVinculo[]
+  /// Frente F (item 3): as cotações deste pedido (uma por fornecedor) e o pedido recorrente que o gerou
+  cotacoes     CotacaoCompra[]
+  recorrenciaId String?                  @map("recorrencia_id")
+  recorrencia   PedidoCompraRecorrencia? @relation(fields: [recorrenciaId], references: [id], onDelete: SetNull)
 
   @@unique([numero, empresaId])
+  @@index([recorrenciaId])
   @@index([empresaId, status])
   @@index([ordemServicoId])
   @@index([fornecedorId])
@@ -6846,6 +6924,8 @@ model PedidoCompraItem {
   pedido   PedidoCompraInterno   @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
   produto  Produto?              @relation(fields: [produtoId], references: [id])
   vinculos PedidoCompraVinculo[]
+  /// Frente F (item 3): o preço de cada fornecedor cotado para este item
+  cotacaoPrecos CotacaoCompraPreco[]
 
   @@map("pedidos_compra_item")
 }
@@ -6885,6 +6965,146 @@ model PedidoCompraVinculo {
   @@index([pedidoId])
   @@index([empresaId])
   @@map("pedido_compra_vinculos")
+}
+
+// ─────────────────────────────────────────────
+// COMPRAS E ESTOQUE (Frente F) — cotação, pedido recorrente, reajuste de preço dos produtos
+// ─────────────────────────────────────────────
+
+/// Frente F (item 3): COTAÇÃO DE COMPRA. Uma por fornecedor consultado em um pedido de compra: o fornecedor responde pelo
+/// link (sem login, token) ou o comprador digita a resposta. Escolher a melhor cotação leva o fornecedor e os preços para
+/// o pedido; as outras ficam como histórico. Nada é apagado: descartar marca a situação.
+model CotacaoCompra {
+  id                String    @id @default(cuid())
+  empresaId         String    @map("empresa_id")
+  pedidoId          String    @map("pedido_id")
+  fornecedorId      String    @map("fornecedor_id")
+  /// Link da resposta do fornecedor (sem login)
+  tokenPublico      String    @unique @default(uuid()) @map("token_publico")
+  /// "AGUARDANDO" | "RESPONDIDA" | "ESCOLHIDA" | "DESCARTADA"
+  situacao          String    @default("AGUARDANDO")
+  prazoEntregaDias  Int?      @map("prazo_entrega_dias")
+  validadeEm        DateTime? @map("validade_em") @db.Date
+  frete             Decimal?  @db.Decimal(12, 2)
+  condicaoPagamento String?   @map("condicao_pagamento")
+  observacao        String?   @db.Text
+  enviadaEm         DateTime? @map("enviada_em")
+  respondidaEm      DateTime? @map("respondida_em")
+  /// Quem digitou a resposta (vazio = o próprio fornecedor, pelo link)
+  respondidaPorId   String?   @map("respondida_por_id")
+  escolhidaEm       DateTime? @map("escolhida_em")
+  escolhidaPorId    String?   @map("escolhida_por_id")
+  criadoPorId       String?   @map("criado_por_id")
+  criadoEm          DateTime  @default(now()) @map("criado_em")
+  atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
+
+  empresa    Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  pedido     PedidoCompraInterno  @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor           @relation(fields: [fornecedorId], references: [id], onDelete: Cascade)
+  precos     CotacaoCompraPreco[]
+
+  @@unique([pedidoId, fornecedorId])
+  @@index([empresaId, situacao])
+  @@index([fornecedorId])
+  @@map("cotacoes_compra")
+}
+
+/// O preço de um item do pedido numa cotação. `valor_unitario` vazio = ainda não respondido; `disponivel` falso = o
+/// fornecedor não tem o item.
+model CotacaoCompraPreco {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  cotacaoId     String   @map("cotacao_id")
+  pedidoItemId  String   @map("pedido_item_id")
+  valorUnitario Decimal? @map("valor_unitario") @db.Decimal(14, 4)
+  disponivel    Boolean  @default(true)
+  observacao    String?
+  criadoEm      DateTime @default(now()) @map("criado_em")
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+
+  cotacao    CotacaoCompra    @relation(fields: [cotacaoId], references: [id], onDelete: Cascade)
+  pedidoItem PedidoCompraItem @relation(fields: [pedidoItemId], references: [id], onDelete: Cascade)
+
+  @@unique([cotacaoId, pedidoItemId])
+  @@index([pedidoItemId])
+  @@map("cotacao_compra_precos")
+}
+
+/// Frente F (item 3): PEDIDO DE COMPRA RECORRENTE. A regra gera um pedido de compra "Solicitado" com os itens dela a
+/// cada período (o cron do dia), a partir de `proxima_em`. Pausar = `ativo` falso; nada é apagado. O pedido gerado
+/// aponta para a regra (pedidos_compra_interno.recorrencia_id).
+model PedidoCompraRecorrencia {
+  id             String    @id @default(cuid())
+  empresaId      String    @map("empresa_id")
+  nome           String
+  fornecedorId   String?   @map("fornecedor_id")
+  /// O solicitante dos pedidos gerados (sem FK, como os ids de usuário das contagens)
+  solicitanteId  String    @map("solicitante_id")
+  compradorId    String?   @map("comprador_id")
+  motivo         String?
+  observacao     String?   @db.Text
+  /// "SEMANAL" | "QUINZENAL" | "MENSAL"; `intervalo` = a cada quantos períodos (1 = todo período)
+  frequencia     String    @default("MENSAL")
+  intervalo      Int       @default(1)
+  /// A próxima data em que gera (o cron gera no dia e avança)
+  proximaEm      DateTime  @map("proxima_em") @db.Date
+  /// Até quando gera (inclusiva); vazio = sem fim
+  fimEm          DateTime? @map("fim_em") @db.Date
+  ativo          Boolean   @default(true)
+  ultimaGeradaEm DateTime? @map("ultima_gerada_em")
+  criadoPorId    String?   @map("criado_por_id")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+
+  empresa    Empresa                       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor?                   @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
+  itens      PedidoCompraRecorrenciaItem[]
+  pedidos    PedidoCompraInterno[]
+
+  @@index([empresaId, ativo, proximaEm])
+  @@index([fornecedorId])
+  @@map("pedidos_compra_recorrencia")
+}
+
+model PedidoCompraRecorrenciaItem {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  recorrenciaId String   @map("recorrencia_id")
+  produtoId     String?  @map("produto_id")
+  descricao     String
+  quantidade    Decimal  @default(1) @db.Decimal(10, 2)
+  unidade       String   @default("un")
+  valorEstimado Decimal? @map("valor_estimado") @db.Decimal(12, 2)
+  ordem         Int      @default(0)
+
+  recorrencia PedidoCompraRecorrencia @relation(fields: [recorrenciaId], references: [id], onDelete: Cascade)
+  produto     Produto?                @relation(fields: [produtoId], references: [id], onDelete: SetNull)
+
+  @@index([recorrenciaId])
+  @@index([produtoId])
+  @@map("pedidos_compra_recorrencia_itens")
+}
+
+/// Frente F (item 4): o PREÇO DE VENDA ATUALIZADO EM LOTE na lista de produtos: o lote (o antes e o depois de cada
+/// produto) para "Desfazer", como o reajuste da tabela de preço.
+model ProdutoReajustePreco {
+  id            String    @id @default(cuid())
+  empresaId     String    @map("empresa_id")
+  usuarioId     String?   @map("usuario_id")
+  /// "PERCENTUAL" | "VALOR" (soma ao preço) | "DEFINIR" (o mesmo preço para todos)
+  tipo          String
+  valor         Decimal   @db.Decimal(12, 4)
+  motivo        String?
+  /// [{ produtoId, antes, depois }]
+  itens         Json
+  criadoEm      DateTime  @default(now()) @map("criado_em")
+  desfeitoEm    DateTime? @map("desfeito_em")
+  desfeitoPorId String?   @map("desfeito_por_id")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, criadoEm])
+  @@map("produto_reajustes_preco")
 }
 
 // ─────────────────────────────────────────────
@@ -6942,6 +7162,16 @@ model TabelaPreco {
   descricao        String?
   tipo             TipoTabelaPreco @default(PERSONALIZADA)
   precosBloqueados Boolean         @default(false) @map("precos_bloqueados")
+  /// Frente F (item 1): REGRA AUTOMÁTICA. Percentual sobre o preço do catálogo para todo item SEM linha própria nesta
+  /// tabela (−20 = 20% de desconto; 10 = 10% acima). Nula = sem regra (só as linhas valem, como sempre).
+  regraPercentual  Decimal?        @map("regra_percentual") @db.Decimal(6, 2)
+  /// Onde a regra vale: "TODOS" (ou vazio) | "SERVICOS" | "PRODUTOS"
+  regraAplicaEm    String?         @map("regra_aplica_em")
+  /// Vigência (datas inclusivas, opcionais). Fora dela a tabela não vale: o cliente fica com o catálogo.
+  vigenciaInicio   DateTime?       @map("vigencia_inicio") @db.Date
+  vigenciaFim      DateTime?       @map("vigencia_fim") @db.Date
+  /// Rascunho: em montagem, não vale para ninguém até publicar
+  rascunho         Boolean         @default(false)
   ativo            Boolean         @default(true)
   criadoEm         DateTime        @default(now()) @map("criado_em")
   atualizadoEm     DateTime        @updatedAt @map("atualizado_em")
@@ -6953,6 +7183,8 @@ model TabelaPreco {
   /// ANOTAÇÕES 03/12: os serviços e produtos "Disponível para: só esta tabela"
   servicosExclusivos Servico[] @relation("ServicoTabelaExclusiva")
   produtosExclusivos Produto[] @relation("ProdutoTabelaExclusiva")
+  /// Frente F (item 1): os contratos que usam esta tabela
+  contratos          Contrato[] @relation("ContratoTabelaPreco")
 
   @@map("tabelas_preco")
 }
@@ -7050,6 +7282,68 @@ model RelatorioLink {
 /// Leva 05/12 (R2): o registro de cada envio do relatório de uma atividade ao cliente: a quem, por qual canal
 /// (EMAIL | WHATSAPP), quando, a situação (ENVIANDO | ENVIADO | FALHOU) e quem enviou (vazio = automático).
 /// `chaveAutomatica`: o envio automático é um só por atividade, contato e canal (a chave única decide).
+/// Agendador de relatórios (Relatórios › Agendador): os relatórios do financeiro que vão sozinhos por e-mail numa
+/// frequência (todo dia, toda semana no dia escolhido, todo mês no dia escolhido). Gerados no envio, com a permissão de
+/// quem salvou o agendamento (o responsável): quem perdeu o acesso a um relatório não o envia mais.
+model AgendamentoRelatorio {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  nome            String
+  /// Os ids do catálogo (lib/relatorios/agendador › RELATORIOS_AGENDAVEIS)
+  relatorios      String[]
+  /// PDF | XLSX
+  formato         String    @default("PDF")
+  /// DIARIA | SEMANAL | MENSAL
+  frequencia      String
+  /// SEMANAL: 0 (domingo) a 6 (sábado)
+  diaSemana       Int?      @map("dia_semana")
+  /// MENSAL: 1 a 28
+  diaMes          Int?      @map("dia_mes")
+  destinatarios   String[]
+  ativo           Boolean   @default(true)
+  /// Quem salvou por último: os relatórios saem com a permissão dele
+  responsavelId   String    @map("responsavel_id")
+  responsavelNome String    @map("responsavel_nome")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
+
+  empresa Empresa                  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  envios  EnvioRelatorioAgendado[]
+
+  @@index([empresaId])
+  @@map("agendamentos_relatorio")
+}
+
+/// Cada envio de um agendamento (o automático do dia ou o "Enviar agora"): o período, para quem, o que foi e se deu certo
+model EnvioRelatorioAgendado {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  agendamentoId   String    @map("agendamento_id")
+  /// "21/12/2026", "15/12/2026 a 21/12/2026", "Novembro de 2026"
+  periodo         String
+  /// ENVIANDO | ENVIADO | PARCIAL | FALHOU
+  situacao        String    @default("ENVIANDO")
+  destinatarios   String[]
+  /// Os nomes dos arquivos que foram
+  arquivos        String[]  @default([])
+  tamanhoBytes    Int       @default(0) @map("tamanho_bytes")
+  /// O relatório que ficou de fora e por quê (ex.: o responsável não vê mais)
+  pendencias      String[]  @default([])
+  erro            String?
+  automatico      Boolean   @default(false)
+  /// O automático do dia: "<agendamento>:<AAAA-MM-DD>" não deixa sair duas vezes
+  chaveAutomatica String?   @unique @map("chave_automatica")
+  enviadoPorId    String?   @map("enviado_por_id")
+  enviadoPorNome  String?   @map("enviado_por_nome")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  concluidoEm     DateTime? @map("concluido_em")
+
+  agendamento AgendamentoRelatorio @relation(fields: [agendamentoId], references: [id], onDelete: Cascade)
+
+  @@index([agendamentoId, criadoEm])
+  @@map("agendamento_relatorio_envios")
+}
+
 model RelatorioEnvio {
   id               String   @id @default(cuid())
   empresaId        String   @map("empresa_id")
@@ -7923,6 +8217,16 @@ model NotaRecebida {
   fornecedorId   String?   @map("fornecedor_id")
   contaPagarId   String?   @map("conta_pagar_id")
   notaCompraId   String?   @map("nota_compra_id")
+  /// PR3 (prisma/sql/2027-06-29_notas_recebidas_nfe.sql), só NF-e: a última manifestação do destinatário
+  /// CIENCIA (o PlugNotas faz sozinho) | CONFIRMACAO | DESCONHECIMENTO | NAO_REALIZADA
+  manifestacao              String?
+  /// PROCESSANDO (enviada, a SEFAZ ainda não respondeu) | REGISTRADA | REJEITADA
+  manifestacaoSituacao      String?   @map("manifestacao_situacao")
+  manifestacaoEm            DateTime? @map("manifestacao_em")
+  /// A resposta da SEFAZ (ou o erro do PlugNotas, já sem segredos)
+  manifestacaoResposta      String?   @map("manifestacao_resposta")
+  /// A justificativa da "Operação não realizada" (15 a 255 caracteres, regra da SEFAZ)
+  manifestacaoJustificativa String?   @map("manifestacao_justificativa")
   /// Quando o Frivo trouxe a nota
   recebidaEm     DateTime  @default(now()) @map("recebida_em")
   criadoEm       DateTime  @default(now()) @map("criado_em")
@@ -8090,6 +8394,8 @@ model EmpresaFiscal {
   recebidasBuscaEm       DateTime? @map("recebidas_busca_em")
   recebidasErro          String?   @map("recebidas_erro")
   recebidasErroEm        DateTime? @map("recebidas_erro_em")
+  /// PR3 (prisma/sql/2027-06-29_notas_recebidas_nfe.sql): quando a Distribuição DF-e (NF-e) foi ligada no PlugNotas
+  recebidasNfeEm         DateTime? @map("recebidas_nfe_em")
   atualizadoPorId        String?   @map("atualizado_por_id")
   criadoEm               DateTime  @default(now()) @map("criado_em")
   atualizadoEm           DateTime  @updatedAt @map("atualizado_em")
@@ -11592,4 +11898,41 @@ model NfeSerie {
 
   @@unique([empresaId, ambiente, serie])
   @@map("nfe_series")
+}
+
+/// Acesso e contador, PR 5: o pacote mensal do contador (Configurações › Contador › Pacote mensal). Cada linha é um
+/// envio: o mês, para quem foi, quantas notas, se foi anexo ou link com validade (ZIP grande) e se deu certo.
+model PacoteContadorEnvio {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  /// O mês do pacote, "AAAA-MM"
+  competencia     String    @db.VarChar(7)
+  /// ENVIANDO | ENVIADO | PARCIAL (saiu para parte dos contadores) | FALHOU
+  situacao        String    @default("ENVIANDO")
+  /// Os e-mails dos contadores na hora do envio
+  destinatarios   String[]
+  notasEmitidas   Int       @default(0) @map("notas_emitidas")
+  notasRecebidas  Int       @default(0) @map("notas_recebidas")
+  arquivos        Int       @default(0)
+  tamanhoBytes    Int       @default(0) @map("tamanho_bytes")
+  /// ZIP acima do limite do anexo: foi como link com validade
+  comoLink        Boolean   @default(false) @map("como_link")
+  /// Só o hash do token do link (o token vai no e-mail e não fica no banco)
+  tokenHash       String?   @unique @map("token_hash")
+  expiraEm        DateTime? @map("expira_em")
+  /// O que não entrou no ZIP (ex.: o PDF de uma nota que o PlugNotas não devolveu)
+  pendencias      String[]  @default([])
+  erro            String?
+  /// O envio automático do dia escolhido (PR 6): a chave impede repetir o mesmo mês
+  automatico      Boolean   @default(false)
+  chaveAutomatica String?   @unique @map("chave_automatica")
+  enviadoPorId    String?   @map("enviado_por_id")
+  enviadoPorNome  String?   @map("enviado_por_nome")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  concluidoEm     DateTime? @map("concluido_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, criadoEm])
+  @@map("pacotes_contador_envios")
 }

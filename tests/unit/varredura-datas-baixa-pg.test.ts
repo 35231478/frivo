@@ -10,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { permissoesTotais } from "@/lib/permissoes";
+import { chaveHojeBR } from "@/lib/fuso";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_datas_baixa_${process.pid}`;
@@ -68,9 +69,9 @@ describe.skipIf(!URL_PG)("VF-28: data da baixa que não existe (PostgreSQL real)
       expect(await pagar(d), d).toMatchObject({ status: 400 });
     }
     expect(await prisma.pagamentoContaPagar.count()).toBe(0);
-    expect((await pagar("2028-02-29")).status).toBe(201);
+    expect((await pagar("2024-02-29")).status).toBe(201);
     const [p] = await prisma.pagamentoContaPagar.findMany();
-    expect(p.dataPagamento.toISOString().slice(0, 10)).toBe("2028-02-29");
+    expect(p.dataPagamento.toISOString().slice(0, 10)).toBe("2024-02-29");
   });
 
   it("receber: 30/02 dá 400 com a mensagem; a data que existe recebe", async () => {
@@ -94,5 +95,34 @@ describe.skipIf(!URL_PG)("VF-28: data da baixa que não existe (PostgreSQL real)
     expect((await prisma.contaReceber.findUnique({ where: { id: "cr1" } })).dataVencimento.toISOString().slice(0, 10)).toBe("2099-12-10");
     expect(await chamar("financeiro/extrato/lote", {}, { acao: "quitar", linhas: ["ap-cp1"], data: "2026-06-31", contaBancariaId: "cb1" }))
       .toMatchObject({ status: 400, json: { erro: "Data inválida" } });
+  });
+
+  it("D-14: data futura dá 400 com a mensagem da importação no receber, no pagar, na perda, no Editar e nos lotes; hoje grava", async () => {
+    const amanha = chaveHojeBR(1);
+    const msgR = "Data do recebimento: não pode ser uma data futura (o que ainda não foi pago fica sem esta data).";
+    const msgP = "Data do pagamento: não pode ser uma data futura (o que ainda não foi pago fica sem esta data).";
+    const antesR = await prisma.contaReceberRecebimento.count();
+    const antesP = await prisma.pagamentoContaPagar.count();
+    expect(await chamar("contas-receber/[id]/recebimentos", { id: "cr1" }, { valor: 10, data: amanha, contaBancariaId: "cb1" }))
+      .toMatchObject({ status: 400, json: { erro: msgR } });
+    expect(await chamar("contas-pagar/[id]/pagamentos", { id: "cp1" }, { valor: 10, dataPagamento: amanha, contaBancariaId: "cb1" }))
+      .toMatchObject({ status: 400, json: { erro: msgP, campos: { dataPagamento: msgP } } });
+    expect(await chamar("contas-receber/[id]/perda/reverter", { id: "cr2" }, { modo: "RECUPERAR", valor: 100, data: amanha, contaBancariaId: "cb1" }))
+      .toMatchObject({ status: 400, json: { erro: msgR } });
+    const mod = await import("@/app/api/contas-receber/[id]/route");
+    const res: Response = await mod.PUT(new NextRequest("http://localhost/api/x", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "RECEBIDO", dataRecebimento: amanha }) }), { params: Promise.resolve({ id: "cr1" }) });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ erro: msgR, campos: { dataRecebimento: msgR } });
+    expect(await chamar("contas-pagar/lote", {}, { acao: "baixar", ids: ["cp1"], data: amanha, contaBancariaId: "cb1" }))
+      .toMatchObject({ status: 400, json: { erro: msgP } });
+    expect(await chamar("contas-receber/lote", {}, { acao: "baixar", ids: ["cr1"], data: amanha, contaBancariaId: "cb1" }))
+      .toMatchObject({ status: 400, json: { erro: msgR } });
+    expect(await chamar("financeiro/extrato/lote", {}, { acao: "quitar", linhas: ["ap-cp1"], data: amanha, contaBancariaId: "cb1" }))
+      .toMatchObject({ status: 400, json: { erro: "Data da baixa: não pode ser uma data futura (o que ainda não foi pago fica sem esta data)." } });
+    expect(await prisma.contaReceberRecebimento.count()).toBe(antesR);
+    expect(await prisma.pagamentoContaPagar.count()).toBe(antesP);
+    expect((await prisma.contaReceber.findUnique({ where: { id: "cr2" } })).status).toBe("PERDA");
+    // Hoje grava
+    expect((await chamar("contas-pagar/[id]/pagamentos", { id: "cp1" }, { valor: 10, dataPagamento: chaveHojeBR(), contaBancariaId: "cb1" })).status).toBe(201);
   });
 });

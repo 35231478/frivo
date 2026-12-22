@@ -5,12 +5,20 @@ on:
   push:
     branches: [master]
 
-# Um push novo no MESMO PR cancela o run anterior (não desperdiça runner nem fica em fila).
+# Um push novo no MESMO PR cancela o run anterior (não desperdiça runner nem fica em fila), robô do PR incluído.
 # No master cada merge roda até o fim (nunca cancela a validação de um commit da base).
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Tempo do CI (medição e mudanças de 22/12 em docs/ci-tempo.md). O que mais pesa é a FILA: a conta tem 20 runners
+# simultâneos e cada PR pedia 10 jobs e ~115 min de runner. Aqui, sem tirar teste nem checagem:
+#  - node_modules em cache (.github/actions/dependencias) em vez de `npm ci` em cada job;
+#  - o schema de cada teste com Postgres sai do SQL gerado uma vez, e não de um `prisma db push` por arquivo
+#    (tests/unit/helpers/schema-rapido.ts, com o teste de que o schema é o mesmo); Postgres do CI sem fsync;
+#  - os shards divididos pelo tempo medido de cada arquivo (scripts/ci/dividir-testes.mjs), e não pela contagem;
+#  - o next build do CI não repete a checagem de tipos (o job Typecheck faz) e entrega o build ao robô do PR,
+#    que não compila de novo.
 jobs:
   # Typecheck + validações rápidas (não precisa de Postgres): roda em paralelo com os shards de teste.
   typecheck:
@@ -38,11 +46,7 @@ jobs:
         if: steps.checkout1.outcome == 'failure' && steps.checkout2.outcome == 'failure'
         with:
           fetch-depth: 0 # histórico para comparar com a base do PR (schema x SQL)
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/dependencias
       - name: Schema alterado exige SQL em prisma/sql/
         if: github.event_name == 'pull_request'
         run: bash scripts/checar-sql-schema.sh "origin/${{ github.base_ref }}"
@@ -53,8 +57,9 @@ jobs:
 
   # A suíte (Postgres real) dividida em shards PARALELOS: baixa o tempo de parede sem tirar nenhum teste.
   # Cada shard é um job isolado com seu próprio Postgres; os testes usam schema por processo, sem colisão.
-  # 6 shards: com 4, cada um levava 15 a 18 min e um passou dos 20. O limite de 20 min fica: é o alarme de
-  # que a suíte cresceu de novo (e um shard travado não segura a fila por meia hora).
+  # A divisão é pelo TEMPO de cada arquivo (tests/duracoes-testes.json), não pela contagem: com --shard=i/6 os
+  # shards iam de 7 a 10 min de teste. O teste ci-dividir-testes confere que todo arquivo cai em exatamente um shard.
+  # O limite de 20 min fica: é o alarme de que a suíte cresceu de novo (e um shard travado não segura a fila).
   testes:
     name: Testes (shard ${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
@@ -78,21 +83,21 @@ jobs:
         run: sleep 60
       - uses: actions/checkout@v4
         if: steps.checkout1.outcome == 'failure' && steps.checkout2.outcome == 'failure'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/dependencias
       # Postgres 16 de um de três espelhos (o "services:" dependia de um só e caía com "Data limit exceeded"), já com
       # max_locks_per_transaction alto: os testes apagam schemas inteiros em paralelo (.github/actions/postgres).
       - uses: ./.github/actions/postgres
-      - name: Testes (vitest, shard ${{ matrix.shard }}/6)
-        run: npm test -- --shard=${{ matrix.shard }}/6
+      - name: Testes (vitest, shard ${{ matrix.shard }}/6, dividido pelo tempo)
+        run: |
+          node scripts/ci/dividir-testes.mjs ${{ matrix.shard }} 6 > "$RUNNER_TEMP/arquivos.txt"
+          echo "$(wc -l < "$RUNNER_TEMP/arquivos.txt") arquivos neste shard"
+          mapfile -t ARQUIVOS < "$RUNNER_TEMP/arquivos.txt"
+          npx vitest run "${ARQUIVOS[@]}"
         env:
           PG_TESTE_URL: postgresql://ci:ci@localhost:5432/ci
 
   # Build de produção (o mesmo `npm run build` do deploy): pega o que typecheck e testes não pegam —
-  # assinatura de página inválida, erro na geração das páginas, import que só quebra no bundle.
+  # assinatura de página inválida, erro na geração das páginas, import que só quebra no bundle, e o lint.
   # Não usa banco: nenhuma página consulta dados no build; a DATABASE_URL é fictícia (ninguém escuta nela).
   build:
     name: Build de produção
@@ -101,8 +106,9 @@ jobs:
     env:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
       NEXT_TELEMETRY_DISABLED: 1
-      # O heap do next build vem do scripts/build.mjs (6 GB aqui, onde o next build checa os tipos; menos na
-      # Vercel, que não checa). Ver docs/build-memoria.md.
+      # A checagem de tipos é a do job Typecheck (tsc no projeto inteiro), exigida pelo mesmo portão: o next build
+      # não a repete (eram 3,7 min). O lint continua aqui. O heap vem do scripts/build.mjs (docs/build-memoria.md).
+      FRIVO_BUILD_SEM_TIPOS: 1
     steps:
       # Checkout com nova tentativa: o GitHub devolve 503 de vez em quando e o job caía sem rodar nada.
       - uses: actions/checkout@v4
@@ -118,11 +124,7 @@ jobs:
         run: sleep 60
       - uses: actions/checkout@v4
         if: steps.checkout1.outcome == 'failure' && steps.checkout2.outcome == 'failure'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/dependencias
       # Cache do Next (webpack + tsbuildinfo): reaproveita o que não mudou desde o último build do
       # branch ou, na falta dele, do master. A chave leva o commit para sempre guardar o mais novo.
       - uses: actions/cache@v4
@@ -133,6 +135,35 @@ jobs:
             next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
             next-${{ runner.os }}-
       - run: npm run build
+      # O robô do PR sobe o servidor com ESTE build (não compila de novo): o .next sem o cache e o service worker
+      # que o next-pwa grava em public/
+      - name: Build para o robô
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-producao
+          include-hidden-files: true
+          retention-days: 1
+          compression-level: 1
+          path: |
+            .next
+            !.next/cache
+            public/sw.js
+            public/workbox-*.js
+            public/swe-worker-*.js
+            public/worker-*.js
+            public/fallback-*.js
+
+  # Robô de varredura, subconjunto rápido (tests/robo/README.md), com o build acima. A varredura completa continua
+  # toda madrugada e no manual, no próprio workflow do robô. Fica fora do portão abaixo, como antes.
+  robo:
+    name: Robô
+    if: github.event_name == 'pull_request'
+    needs: build
+    uses: ./.github/workflows/robo-varredura.yml
+    with:
+      modo: rapido
+      artefato-build: build-producao
 
   # Portão único (nome do check preservado): só fica verde com typecheck + TODOS os shards + build verdes.
   checks:

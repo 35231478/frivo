@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { lerMapa } from "@/lib/tecnico/despesas";
 import { ROTULO_SUGESTAO, sugestaoDeUso, type UsoCategoria } from "@/lib/financeiro/plano-categorias";
 
-interface Linha { empresa_id: string; empresa: string; id: string; nome: string; ativo: boolean; rec: number; pag: number; recor: number; notas: number; forn: number }
+interface Linha { empresa_id: string; empresa: string; id: string; nome: string; ativo: boolean; rec: number; pag: number; recor: number; notas: number; forn: number; contr: number; recrec: number; padr: number; auto: number }
 
 export interface CategoriaComUso { empresaId: string; empresa: string; id: string; nome: string; ativo: boolean; uso: UsoCategoria; sugestao: string }
 
@@ -28,14 +28,19 @@ export async function usoPorEmpresa(empresas?: string[]): Promise<CategoriaComUs
       (SELECT count(*)::int FROM "contas_pagar" x WHERE x."categoria_id" = c."id") AS "pag",
       (SELECT count(*)::int FROM "contas_pagar_recorrencias" x WHERE x."categoria_id" = c."id") AS "recor",
       (SELECT count(*)::int FROM "notas_compra" x WHERE x."categoria_id" = c."id") AS "notas",
-      (SELECT count(*)::int FROM "fornecedores" x WHERE x."categoria_padrao_id" = c."id") AS "forn"
+      (SELECT count(*)::int FROM "fornecedores" x WHERE x."categoria_padrao_id" = c."id") AS "forn",
+      (SELECT count(*)::int FROM "contratos" x WHERE x."categoria_id" = c."id") AS "contr",
+      (SELECT count(*)::int FROM "contas_receber_recorrencias" x WHERE x."categoria_id" = c."id") AS "recrec",
+      (SELECT count(*)::int FROM "categorias_padrao" x WHERE x."categoria_id" = c."id") AS "padr",
+      (SELECT count(*)::int FROM "conciliacao_automacoes" x WHERE x."categoria_id" = c."id") AS "auto"
     FROM "categorias_financeiras" c JOIN "empresas" e ON e."id" = c."empresa_id"
     ${empresas?.length ? `WHERE c."empresa_id" = ANY($1::text[])` : ""}
     ORDER BY 2, c."nome"`, ...(empresas?.length ? [empresas] : []));
   const configs = await prisma.$queryRawUnsafe<{ empresa_id: string; mapa: unknown }[]>(`SELECT "empresa_id", "despesas_campo_categorias" AS "mapa" FROM "configuracoes"`);
   const doMapa = new Set(configs.flatMap((c) => Object.values(lerMapa(c.mapa))));
   return linhas.map((l) => {
-    const uso: UsoCategoria = { contasReceber: l.rec, contasPagar: l.pag, recorrenciasPagar: l.recor, notasCompra: l.notas, fornecedores: l.forn, despesasCampo: doMapa.has(l.id) ? 1 : 0 };
+    const uso: UsoCategoria = { contasReceber: l.rec, contasPagar: l.pag, recorrenciasPagar: l.recor, notasCompra: l.notas, fornecedores: l.forn, despesasCampo: doMapa.has(l.id) ? 1 : 0,
+      contratos: l.contr, recorrenciasReceber: l.recrec, padroes: l.padr, automacoes: l.auto };
     const s = sugestaoDeUso(uso);
     return { empresaId: l.empresa_id, empresa: l.empresa, id: l.id, nome: l.nome, ativo: l.ativo, uso, sugestao: s ? ROTULO_SUGESTAO[s] : "" };
   });

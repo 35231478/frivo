@@ -1,0 +1,33 @@
+# Node 22 e o node_modules do CI. O `npm ci` levava 1,7 min em CADA job (9 por PR, e o do robô); o node_modules
+# inteiro em cache, com a chave pelo package-lock.json, volta em segundos. Mudou o lock (ou a imagem do runner):
+# a chave muda, o job faz o `npm ci` de sempre e guarda o novo. O cliente do Prisma é gerado de novo em toda
+# rodada, porque depende do schema.prisma do PR, e não do lock.
+name: Dependências (node_modules em cache)
+description: Instala o Node 22 e restaura o node_modules pelo package-lock.json (npm ci na falta), e gera o Prisma Client.
+inputs:
+  salvar:
+    description: guarda o node_modules quando não estava no cache (o robô não guarda; ele instala o Playwright por cima)
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - id: nm
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-${{ env.ImageOS }}-node22-${{ hashFiles('package-lock.json') }}
+    - if: steps.nm.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci
+    - if: steps.nm.outputs.cache-hit != 'true' && inputs.salvar == 'true'
+      uses: actions/cache/save@v4
+      continue-on-error: true # outro job da mesma rodada pode estar guardando a mesma chave
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-${{ env.ImageOS }}-node22-${{ hashFiles('package-lock.json') }}
+    - if: steps.nm.outputs.cache-hit == 'true'
+      shell: bash
+      run: npx prisma generate

@@ -202,3 +202,12 @@ export function avisoDoLimite(categoria: CategoriaDespesa, e: { porDespesa: numb
 
 export const MSG_EXIGE_OS = "A empresa pede a OS em toda despesa: lance de dentro da OS.";
 export const MSG_EXIGE_FOTO = "Tire a foto do cupom.";
+
+/**
+ * Os centros de custo do seletor da configuração: os ativos e, se o configurado foi inativado, ele também, marcado.
+ * Ele continua valendo nos reembolsos; sem estar na lista, o seletor mostrava "Nenhum" (caçada de configurações C-6).
+ */
+export function comCentroConfigurado<T extends { id: string; nome: string }>(ativos: T[], configurado: T | null): { id: string; nome: string }[] {
+  if (!configurado || ativos.some((c) => c.id === configurado.id)) return ativos;
+  return [...ativos, { id: configurado.id, nome: `${configurado.nome} (inativo)` }];
+}

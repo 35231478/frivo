@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Ban, CheckCircle2, ExternalLink, Info, Pencil, Printer, RotateCcw, Share2, X, XCircle } from "lucide-react";
+import { Ban, CheckCircle2, Copy, ExternalLink, Info, Pencil, Printer, RotateCcw, Share2, X, XCircle } from "lucide-react";
 import { escFechaPainelOs } from "@/lib/os/painel";
 import { CAMADA } from "@/lib/ui/camadas";
 import { cn } from "@/lib/utils";
@@ -244,6 +244,10 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
             <>
               <ItemMenu id="pdf" icone={Printer} href={pdf} novaAba onClick={f}>Gerar PDF ou imprimir</ItemMenu>
               <ItemMenu id="link-cliente" icone={ExternalLink} href={`/orcamento/${topo.tokenPublico}`} novaAba onClick={f}>Abrir o link do cliente</ItemMenu>
+              {/* Frente F, item 1: um orçamento novo com o conteúdo deste, para o mesmo cliente ou para outro cliente ou local */}
+              <ItemMenu id="clonar" icone={Copy} href={`/orcamentos/novo?copiarDe=${encodeURIComponent(topo.id)}`} onClick={f}
+                desabilitado={!pode("orcamentos", "criar")} motivo={pode("orcamentos", "criar") ? null : "Sem permissão para criar orçamentos."}
+                dados={{ "data-clonar-orcamento": "" }}>Clonar orçamento</ItemMenu>
               {(resposta.aprovou || resposta.recusou) && <SeparadorMenu />}
               {resposta.aprovou && (
                 <ItemMenu id="cliente-aprovou" icone={CheckCircle2} dados={{ "data-marcar-aprovado": "" }} onClick={() => { f(); setAprovando(true); }}>Cliente aprovou</ItemMenu>
