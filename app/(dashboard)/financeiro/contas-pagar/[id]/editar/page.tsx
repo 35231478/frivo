@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { EditarDespesa } from "@/components/financeiro/lancamento/editar-despesa";
 import { dadosDoEditarPagar } from "@/lib/financeiro/conta-pagar-editar-server";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: "Editar despesa" };
 
@@ -22,6 +23,7 @@ export default async function EditarContaPagarPage({ params }: { params: Promise
   const { id } = await params;
   const u = (await exigirModuloNaPagina("financeiro"))!.user!;
   if (!pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)) redirect("/sem-permissao");
+  if (await recusaFolha(u, id)) redirect("/sem-permissao");
 
   const r = await dadosDoEditarPagar(u.empresaId, id, u);
   if ("erro" in r) {

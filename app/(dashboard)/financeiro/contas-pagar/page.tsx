@@ -12,8 +12,9 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { contasDoFiltro } from "@/lib/listas/filtros";
-import { consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta } from "@/lib/financeiro/lista-pagar-server";
+import { consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta, resumoDaFolha } from "@/lib/financeiro/lista-pagar-server";
 import { abasContasPagar } from "@/lib/financeiro/abas-contas-pagar";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: "Contas a pagar" };
 
@@ -37,7 +38,7 @@ export default async function ContasPagarPage({
   // O filtro roda no BANCO e a lista é paginada (UX-4).
   // P8: o filtro e a ordem num lugar só (a mesma do Exportar e da Relação). A origem "Despesa de veículo" busca antes os
   // ids das contas (o documento do veículo não tem FK na conta)
-  const filtro = await filtroListaPagar(empresaId, sp, agora);
+  const filtro = await filtroListaPagar(empresaId, sp, agora, semFolhaPara(u));
   const { periodo, where, ordem } = filtro;
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
 
@@ -73,6 +74,7 @@ export default async function ContasPagarPage({
     // A Conta da barra (P6): o cadastro de contas bancárias, as ativas primeiro (as inativas continuam filtráveis)
     prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: [{ ativo: "desc" }, { nome: "asc" }] }),
   ]);
+  const folha = await resumoDaFolha(filtro);
   const pagina = paginaValida(paginaPedida, porPagina, total);
   // Ordem (P6: as colunas ordenáveis): a página na ordem da tela (lib/financeiro/lista-pagar-server)
   const consulta = total ? await consultaNaOrdemPagar(filtro, janela(pagina, porPagina), agora) : null;
@@ -153,7 +155,9 @@ export default async function ContasPagarPage({
       contasBancarias={contasBancarias} contasEscolhidas={contasDoFiltro(sp.contas)}
       categorias={categorias} centros={centros} fornecedores={fornecedores}
       total={total} pagina={pagina} porPagina={porPagina}
-      totalFiltrado={Number(agFiltrado._sum.valorTotal ?? 0)} totalAberto={Number(agAberto._sum.saldoRestante ?? 0)}
+      folha={folha}
+      totalFiltrado={(Math.round(Number(agFiltrado._sum.valorTotal ?? 0) * 100) + Math.round((folha?.total ?? 0) * 100)) / 100}
+      totalAberto={(Math.round(Number(agAberto._sum.saldoRestante ?? 0) * 100) + Math.round((folha?.aberto ?? 0) * 100)) / 100}
       podeImportarNf={podeImportarNf}
       contaPadraoId={contaPadraoId}
       abas={abasContasPagar(u.permissoes, u.role)}

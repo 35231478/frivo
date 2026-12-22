@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta } from "@/lib/financeiro/lista-pagar-server";
+import { consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta, resumoDaFolha } from "@/lib/financeiro/lista-pagar-server";
 import { ROTULO_ORIGEM_PAGAR, origemPagarDaConta } from "@/lib/financeiro/lista-pagar";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
@@ -13,6 +13,8 @@ import { rotuloCategorias } from "@/lib/financeiro/rateio";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { formatarData, formatarDataHora, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 
 /** Teto do CSV: o mesmo de Contas a receber. */
 const MAX_LINHAS = 20000;
@@ -42,7 +44,7 @@ export async function GET(req: NextRequest) {
   const sp = paramsDe(new URL(req.url).searchParams) as Record<string, string | undefined>;
   const agora = new Date();
   // O mesmo filtro (período pelo vencimento, card, busca, Conta, Mais filtros) e a mesma ordem da tela
-  const f = await filtroListaPagar(empresaId, sp, agora);
+  const f = await filtroListaPagar(empresaId, sp, agora, semFolhaPara(session.user!));
   const consulta = await consultaNaOrdemPagar(f, { skip: 0, take: MAX_LINHAS }, agora);
 
   const [doBanco, categorias] = await Promise.all([
@@ -120,6 +122,10 @@ export async function GET(req: NextRequest) {
       c.agendadoEm && c.status !== "PAGO_TOTAL" && c.status !== "CANCELADO" ? formatarDataHora(c.agendadoEm) : "",
     ]);
   }
+  // Sem a permissão Folha: a folha do filtro numa linha só, para a soma da planilha bater com a da tela
+  const folha = await resumoDaFolha(f);
+  if (folha) linhas.push(COLUNAS_CSV_PAGAR.map((c) => (
+    c === "Descrição" ? ROTULO_FOLHA : c === "Valor" ? reais(folha.total) : c === "Pago" ? reais(folha.pago) : c === "Em aberto" ? reais(folha.aberto) : "")));
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula; números não) — lib/exportacao/formula
   const csv = linhas.map((l) => l.map((x) => `"${String(protegerFormula(x)).replace(/"/g, '""')}"`).join(";")).join("\n");
   return new NextResponse("﻿" + csv, {

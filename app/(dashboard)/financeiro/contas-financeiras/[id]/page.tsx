@@ -18,6 +18,7 @@ import { JanelasConciliacao } from "@/components/financeiro/conciliacao/janelas"
 import { ROTULO_TIPO, ehTipoConta } from "@/lib/financeiro/contas-financeiras";
 import { faturasDaConta } from "@/lib/financeiro/fatura-cartao-server";
 import { FaturasCartaoCliente } from "@/components/financeiro/faturas-cartao-cliente";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: "Conta financeira" };
 
@@ -41,7 +42,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
 
   const [d, e, categorias, centros, conc] = await Promise.all([
     contasFinanceirasDaEmpresa(empresaId, agora),
-    extratoDaEmpresa(empresaId, sp, agora, undefined, { contaTravada: id }),
+    extratoDaEmpresa(empresaId, sp, agora, undefined, { contaTravada: id, semFolha: semFolhaPara(u) }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
     resumoConciliacaoDasContas(empresaId),
@@ -65,7 +66,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
     ? { de: e.periodo.dias.de, ate: e.periodo.dias.ate }
     : { de: `${mes}-01`, ate: new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10) };
   const [tela, saldoBanco] = resumoConc
-    ? await Promise.all([conciliacaoDaConta(empresaId, id, dias), saldoDoBancoDaConta(empresaId, id, dias, agora)])
+    ? await Promise.all([conciliacaoDaConta(empresaId, id, dias, undefined, semFolhaPara(u)), saldoDoBancoDaConta(empresaId, id, dias, agora)])
     : [null, null];
   const preferencias = tela?.preferencias ?? { exata: true, aproximada: true };
   // O perfil somente leitura (Contador) vê as Movimentações (e as Faturas do cartão); as Conciliações pendentes são

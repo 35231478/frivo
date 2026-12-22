@@ -1,0 +1,153 @@
+/**
+ * Sigilo da folha (decisão do Edione sobre os perfis prontos, item 6): quem vê o financeiro sem a permissão Financeiro ›
+ * Folha não vê o lançamento de folha. Contas a pagar, extrato, relatórios, exportações e a Frivo IA mostram uma linha
+ * "Folha de pagamento", sem nome nem valor por pessoa, e os totais continuam os mesmos.
+ *
+ * O que é lançamento de folha:
+ *  - a despesa com um colaborador como favorecido (salário, pró-labore, comissão fechada), menos o reembolso;
+ *  - a despesa numa categoria de folha: o grupo 4.03 (Salários e Encargos), o pró-labore, a comissão, a hora extra e as
+ *    gratificações do plano padrão, e a categoria da empresa com esses nomes (inclusive por uma linha do rateio).
+ * O uniforme, o plano de saúde e o curso pagos a um fornecedor não são: não dizem quanto a pessoa ganha.
+ *
+ * Este arquivo é puro. As consultas ficam em sigilo-folha-server.
+ */
+import type { Prisma } from "@prisma/client";
+import { pode, type Permissoes } from "@/lib/permissoes";
+
+export const ROTULO_FOLHA = "Folha de pagamento";
+export const MSG_FOLHA = "Lançamento de folha: é preciso a permissão Custo de pessoal.";
+/** O id das linhas juntadas: não é prefixo de lançamento nenhum, então a linha não abre, não se marca e não tem ações */
+export const PREFIXO_FOLHA = "folha-";
+
+type Quem = { permissoes?: Permissoes | null; role?: string | null };
+export const podeVerFolha = (u: Quem) => pode(u.permissoes, "financeiro", "folha", u.role ?? undefined);
+
+/* ───────── As categorias de folha ───────── */
+
+export interface CategoriaDaFolha { id: string; nome: string; tipo: string | null; grupo: boolean; grupoId: string | null; codigo: string | null }
+
+const GRUPO_SALARIOS = "4.03";
+const sem = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** Os nomes que são folha em qualquer grupo (as empresas antigas têm categorias sem grupo) */
+const NOME_DE_FOLHA = /\b(salarios?|salarial|pro[- ]?labore|folha de pagamento|ferias|rescis(ao|oes)|13o? ?salario|horas? extras?|holerites?|gratificac(ao|oes)|antecipacao de lucros)\b/;
+/** Comissão só é folha no grupo de colaboradores: a de venda ou de cartão paga a terceiro é despesa comum */
+const COMISSAO = /\bcomiss(ao|oes)\b/;
+
+export function idsCategoriasFolha(categorias: readonly CategoriaDaFolha[]): string[] {
+  const porId = new Map(categorias.map((c) => [c.id, c]));
+  return categorias.filter((c) => {
+    if (c.tipo === "RECEITA") return false;
+    const grupo = c.grupo ? c : c.grupoId ? porId.get(c.grupoId) : undefined;
+    if (grupo?.codigo === GRUPO_SALARIOS) return true;
+    const nome = sem(c.nome);
+    return NOME_DE_FOLHA.test(nome) || (grupo?.codigo === "4.04" && COMISSAO.test(nome));
+  }).map((c) => c.id);
+}
+
+/* ───────── O where das contas ───────── */
+
+type Where = Prisma.ContaPagarWhereInput;
+const REEMBOLSO: Where = { OR: [{ reembolsoTipo: { not: null } }, { despesaCampo: { isNot: null } }] };
+
+export function whereFolha(categorias: string[]): Where {
+  return {
+    AND: [
+      { reembolsoTipo: null, despesaCampo: { is: null } },
+      { OR: [
+        { tecnicoId: { not: null } }, { fechamentoLinhas: { some: {} } },
+        ...(categorias.length ? [{ categoriaId: { in: categorias } }, { rateios: { some: { categoriaId: { in: categorias } } } }] : []),
+      ] },
+    ],
+  };
+}
+
+/** O contrário, escrito por extenso: um NOT em volta deixaria de fora a conta sem categoria (o NULL do banco) */
+export function whereSemFolha(categorias: string[]): Where {
+  return {
+    OR: [REEMBOLSO, {
+      AND: [
+        { tecnicoId: null, fechamentoLinhas: { none: {} } },
+        ...(categorias.length ? [{ OR: [{ categoriaId: null }, { categoriaId: { notIn: categorias } }] }, { rateios: { none: { categoriaId: { in: categorias } } } }] : []),
+      ],
+    }],
+  };
+}
+
+/**
+ * Os filtros da lista que apontam a pessoa ou o valor dela: com um deles, a folha sai da lista e do total (senão, a busca
+ * pelo nome do colaborador mostraria o salário na linha juntada)
+ */
+const FILTROS_QUE_IDENTIFICAM = ["fornecedor", "fornecedorId", "valorMin", "valorMax"] as const;
+export const filtroIdentificaPessoa = (sp: Record<string, string | undefined>) => FILTROS_QUE_IDENTIFICAM.some((k) => !!sp[k]?.trim());
+
+/* ───────── Juntar as linhas ───────── */
+
+const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
+
+/** Junta os itens de folha pela chave; o resto passa como está. A linha juntada fica no lugar do primeiro item do grupo */
+export function juntarFolha<T>(itens: readonly T[], ehFolha: (i: T) => boolean, chave: (i: T) => string, juntar: (grupo: T[], chave: string) => T): T[] {
+  const grupos = new Map<string, T[]>();
+  for (const i of itens) if (ehFolha(i)) grupos.set(chave(i), [...(grupos.get(chave(i)) ?? []), i]);
+  const saida: T[] = [];
+  const feitos = new Set<string>();
+  for (const i of itens) {
+    if (!ehFolha(i)) { saida.push(i); continue; }
+    const k = chave(i);
+    if (feitos.has(k)) continue;
+    feitos.add(k);
+    saida.push(juntar(grupos.get(k)!, k));
+  }
+  return saida;
+}
+
+/** O valor comum do grupo, ou null quando há mais de um */
+const comum = <T, V>(g: T[], f: (i: T) => V): V | null => (g.every((i) => f(i) === f(g[0])) ? f(g[0]) : null);
+
+interface LinhaComValor {
+  id: string; contaId: string; dia: string; valor: number; numero: string; descricao: string; nome: string; href: string;
+  categoriaId: string | null; centroCustoId: string | null; agrupadas?: number;
+}
+const semNome = <T extends LinhaComValor>(g: T[], id: string): T => ({
+  ...g[0], id, contaId: "", numero: "", descricao: ROTULO_FOLHA, nome: "", href: "",
+  valor: g.reduce((s, l) => s + cent(l.valor), 0) / 100, centroCustoId: comum(g, (l) => l.centroCustoId), agrupadas: g.length,
+});
+
+type LinhaDeCaixa = LinhaComValor & { contaBancariaId: string | null; parcela?: string | null; parcial?: boolean; origem: string; situacao?: string };
+/** O extrato: uma linha por dia, conta bancária e categoria, para o saldo de cada linha e o filtro de categoria baterem */
+export const juntarFolhaDoCaixa = <T extends LinhaDeCaixa>(linhas: readonly T[], folha: ReadonlySet<string>): T[] => juntarFolha(
+  linhas, (l) => (l.origem === "PAGAMENTO" || l.origem === "PAGAR") && folha.has(l.contaId),
+  (l) => `${l.origem}-${l.situacao ?? ""}-${l.dia}-${l.contaBancariaId ?? ""}-${l.categoriaId ?? ""}`,
+  (g, k) => ({ ...semNome(g, `${PREFIXO_FOLHA}${k}`), parcela: null, parcial: false }),
+);
+
+type LinhaDeCompetencia = LinhaComValor & { lista: string; condicao: string; repeticao: boolean };
+/** A competência: uma linha por categoria no período, no último dia dela */
+export const juntarFolhaDaCompetencia = <T extends LinhaDeCompetencia>(linhas: readonly T[], folha: ReadonlySet<string>): T[] => juntarFolha(
+  linhas, (l) => l.lista === "pagar" && folha.has(l.contaId), (l) => l.categoriaId ?? "",
+  (g, k) => ({ ...semNome(g, `${PREFIXO_FOLHA}${k || "sem"}`), dia: g.map((l) => l.dia).sort().at(-1)!, condicao: "", repeticao: false }),
+);
+
+interface ParcelaComData { id: string; lado: string; data: string; vencimento: string | null; aberto: number; baixado: number; perda: number; descricao: string; nome: string; pessoa?: string | null; href: string; origem?: string; categorias?: string[]; centros?: string[] }
+/** A Relação e a Posição de contas (valores em centavos): uma parcela por data, vencimento e categorias */
+export const juntarFolhaDaRelacao = <T extends ParcelaComData>(parcelas: readonly T[], folha: ReadonlySet<string>): T[] => juntarFolha(
+  parcelas, (p) => p.lado === "pagar" && folha.has(p.id.split("|")[0]),
+  (p) => `${p.data}-${p.vencimento ?? ""}-${(p.categorias ?? []).join(",")}`,
+  (g, k) => ({
+    ...g[0], id: `${PREFIXO_FOLHA}${k}`, descricao: ROTULO_FOLHA, nome: ROTULO_FOLHA, pessoa: "folha", href: "", origem: undefined,
+    centros: comum(g, (p) => (p.centros ?? []).join(",")) === null ? [] : g[0].centros,
+    aberto: g.reduce((s, p) => s + p.aberto, 0), baixado: g.reduce((s, p) => s + p.baixado, 0), perda: 0,
+  }),
+);
+
+interface BaixaDaFolha { id: string; dia: string; contaBancariaId: string | null; contaNome: string; nome: string; descricao: string; forma: string | null; principal: number; juros: number; multa: number; desconto: number; tarifa: number; liquido: number; href: string; agrupadas?: number }
+/** A Análise de pagamentos: uma baixa por dia e conta bancária */
+export const juntarFolhaDasBaixas = <T extends BaixaDaFolha>(baixas: readonly T[], daFolha: ReadonlySet<string>): T[] => juntarFolha(
+  baixas, (b) => daFolha.has(b.id), (b) => `${b.dia}-${b.contaBancariaId ?? ""}-${b.contaNome}`,
+  (g, k) => {
+    const soma = (c: "principal" | "juros" | "multa" | "desconto" | "tarifa" | "liquido") => g.reduce((s, b) => s + cent(b[c]), 0) / 100;
+    return {
+      ...g[0], id: `${PREFIXO_FOLHA}${k}`, nome: ROTULO_FOLHA, descricao: "", href: "", forma: comum(g, (b) => b.forma), agrupadas: g.length,
+      principal: soma("principal"), juros: soma("juros"), multa: soma("multa"), desconto: soma("desconto"), tarifa: soma("tarifa"), liquido: soma("liquido"),
+    };
+  },
+);

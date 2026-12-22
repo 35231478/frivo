@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { arquivoDeDataUrl } from "@/lib/financeiro/comprovante";
+import { recusaFolhaDoPagamento } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
  * "Ver comprovante" do Extrato (docs/financeiro/paridade-demais-telas.md, Parte 1): o comprovante anexado no pagamento
@@ -15,6 +16,8 @@ export async function GET(req: NextRequest) {
   const empresaId = g.session.user!.empresaId;
   const id = new URL(req.url).searchParams.get("pagamento") ?? "";
   if (!id) return NextResponse.json({ erro: "Informe o pagamento." }, { status: 400 });
+  const folha = await recusaFolhaDoPagamento(g.session.user!, [id]);
+  if (folha) return folha;
 
   const p = await prisma.pagamentoContaPagar.findFirst({ where: { id, contaPagar: { empresaId } }, select: { comprovante: true } });
   const arquivo = p?.comprovante ? arquivoDeDataUrl(p.comprovante) : null;

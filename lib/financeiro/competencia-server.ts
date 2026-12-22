@@ -13,6 +13,7 @@ import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { faixaDaColuna, FORNECEDOR_DA_CONTA, type Db } from "@/lib/financeiro/movimentos-server";
 import { cardCompetencia, lerOrdem, montarCompetencia, type Competencia, type FiltrosCompetencia, type OrdemCompetencia } from "@/lib/financeiro/competencia";
+import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 
 export const filtrosCompetenciaDaUrl = (sp: ParamsUrl): FiltrosCompetencia => ({
   busca: um(sp.q), categoria: um(sp.categoria), centro: um(sp.centro), pessoa: um(sp.pessoa), origem: um(sp.origem),
@@ -26,7 +27,7 @@ export interface CompetenciaDaEmpresa extends Competencia {
   dir: "asc" | "desc";
 }
 
-export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<CompetenciaDaEmpresa> {
+export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, opts: { semFolha?: boolean } = {}): Promise<CompetenciaDaEmpresa> {
   const periodo = lerPeriodo(sp, agora);
   const faixa = faixaDaColuna(periodo);
   const dias = periodo.dias;
@@ -93,7 +94,7 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
       ...d, nome: fornecedorDaConta(d).nome,
       valorLancamento: parcelas.length > 1 ? parcelas.reduce((t, p) => t + Math.round(Number(p.valorTotal) * 100), 0) / 100 : null,
     })),
-    dias, filtros, ordem, dir,
+    dias, filtros, ordem, dir, folha: await folhaOculta(empresaId, opts.semFolha, db),
   });
   return { ...c, periodo, filtros, ordem, dir };
 }

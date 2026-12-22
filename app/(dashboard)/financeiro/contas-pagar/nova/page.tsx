@@ -7,6 +7,7 @@ import { NovaDespesa } from "@/components/financeiro/lancamento/nova-despesa";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { camposParaClonar } from "@/lib/financeiro/clonar-lancamento-server";
+import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: "Nova despesa" };
 
@@ -22,7 +23,7 @@ export default async function NovaContaPagarPage({ searchParams }: { searchParam
   // Clonar lançamento (Extrato › Ações): abre preenchida com a despesa da empresa; de outra empresa, abre em branco
   // documento: o lido no chat da Frivo IA (só um id; a leitura mora na memória da aba, nunca na URL)
   const { clonar, documento } = await searchParams;
-  const copia = clonar ? await camposParaClonar(u.empresaId, "pagar", clonar) : null;
+  const copia = clonar && !(await recusaFolha(u, clonar)) ? await camposParaClonar(u.empresaId, "pagar", clonar) : null;
 
   return (
     <div>

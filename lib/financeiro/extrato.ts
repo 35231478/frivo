@@ -294,13 +294,13 @@ export function montarExtrato(p: {
 }
 
 /** Os cards do Extrato: receitas e despesas, em aberto e realizadas, das linhas dadas (saldo inicial e transferência fora) */
-export function totaisDasLinhas(linhas: readonly Pick<LinhaExtrato, "origem" | "tipo" | "realizada" | "valor">[]): TotaisExtrato {
+export function totaisDasLinhas(linhas: readonly Pick<LinhaExtrato, "origem" | "tipo" | "realizada" | "valor" | "agrupadas">[]): TotaisExtrato {
   const soma = { ra: [0, 0], rr: [0, 0], da: [0, 0], dr: [0, 0] };
   for (const l of linhas) {
     if (foraDosTotais(l)) continue;
     const k = l.tipo === "ENTRADA" ? (l.realizada ? "rr" : "ra") : (l.realizada ? "dr" : "da");
     soma[k][0] += cent(l.valor);
-    soma[k][1] += 1;
+    soma[k][1] += l.agrupadas ?? 1;
   }
   const t = (k: keyof typeof soma) => ({ v: reais(soma[k][0]), q: soma[k][1] });
   const q = soma.ra[1] + soma.rr[1] + soma.da[1] + soma.dr[1];
