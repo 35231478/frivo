@@ -1,5 +1,6 @@
 "use client";
 
+import { limparCachesDaSessao } from "@/lib/pwa/caches-da-sessao";
 import { camadasNoVoltar, entradaDeCamadaNoTopo, quandoHistoricoLivre } from "@/components/ui/camadas";
 import { estadoAoEmpilhar, estadoAoTrocar, passosAte, pilhaDoEstado } from "@/lib/tecnico/historico-app";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -91,6 +92,8 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
         m = new MotorSync(banco);
         // Gravação que subiu com um aviso do servidor (ex.: série que já existia): mostra, sem travar nada
         m.aoAvisar = (texto) => toast(texto, "info");
+        // Login bloqueado ou desligado: as cópias já saíram do aparelho; saem as páginas guardadas e a tela fecha
+        m.aoEncerrar = () => { void limparCachesDaSessao().catch(() => undefined).then(() => window.location.assign("/sessao-encerrada")); };
         m.ligar();
         setMotor(m);
 

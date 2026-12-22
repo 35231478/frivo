@@ -52,6 +52,8 @@ export const CATALOGO_RECENTE_MS = 24 * 3_600_000;
 /** P-13: `agenda:+14`, `agenda:-7`… são os trechos "Ver mais 14 dias" e "Dias anteriores" (lib/tecnico/agenda) */
 export type ChaveLista = "meuDia" | "agenda" | `agenda:${string}` | "catalogo" | "despesas" | "conversas" | `conversas:${string}` | "perfil";
 export type ListaBaixada<T> = { dados: T | null; baixadoEm: number | null; doAparelho: boolean; erro?: string };
+/** Pergunta por que a sessão acabou (POST: o service worker nunca guarda a resposta) */
+export const URL_SESSAO_DO_APP = "/api/tecnico/sessao";
 /**
  * N5/N6/N11 — no banco do aparelho: as gravações que SAÍRAM num envio sem resposta certa (rede caiu, prazo, erro do
  * servidor): o servidor pode tê-las aplicado. Ficam aqui até um envio seguinte trazer o resultado delas.
@@ -208,6 +210,8 @@ export class MotorSync {
   aoRegistrar: ((ops: OperacaoFila[]) => void) | null = null;
   /** Avisado quando uma rodada de sincronização subiu alguma gravação */
   aoSincronizar: (() => void) | null = null;
+  /** O acesso foi encerrado pela empresa e as cópias já saíram do aparelho: a tela fecha */
+  aoEncerrar: (() => void) | null = null;
   private prazoEnvioMs: number;
   private prazoLeituraMs: number;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -280,6 +284,24 @@ export class MotorSync {
   private async recontar(mudouDados = false) {
     const fila = await this.banco.fila();
     this.publicar({ pendentes: fila.filter((o) => o.estado !== "enviada").length, erros: fila.filter((o) => o.estado === "erro").length }, mudouDados);
+  }
+
+  /**
+   * O servidor não reconhece mais a sessão. Vencida, o app segue com o que está no aparelho até a pessoa entrar de novo;
+   * acesso ENCERRADO (login bloqueado, colaborador desligado, empresa inativa), as cópias saem do aparelho e a tela
+   * fecha (aoEncerrar). O que não subiu fica guardado e sobe se o acesso voltar.
+   */
+  private sessaoAcabouAgora() {
+    this.sessaoExpirada = true;
+    this.publicar();
+    void this.umaSoVez("sessao", async () => {
+      const r = await this.pedir(URL_SESSAO_DO_APP, { method: "POST", cache: "no-store" }, this.prazoLeituraMs);
+      const d = r.ok ? ((await r.json().catch(() => null)) as { encerrado?: unknown } | null) : null;
+      if (d?.encerrado !== true) return;
+      await this.banco.esquecerCopias();
+      await this.recontar(true);
+      this.aoEncerrar?.();
+    }).catch(() => { /* sem resposta: a próxima recusa pergunta de novo */ });
   }
 
   /** Espera a rodada em andamento (se houver) terminar. */
@@ -464,7 +486,7 @@ export class MotorSync {
     const pedidoEm = this.agora();
     try {
       const r = await this.pedir(`/api/tecnico/atividades/${encodeURIComponent(atividadeId)}`, { cache: "no-store" }, this.prazoLeituraMs);
-      if (sessaoAcabou(r)) { this.sessaoExpirada = true; this.publicar(); return null; }
+      if (sessaoAcabou(r)) { this.sessaoAcabouAgora(); return null; }
       if (!r.ok) return null;
       const retrato: RetratoAtividade = await r.json();
       await this.banco.guardarRetrato(retrato, pedidoEm);
@@ -515,7 +537,7 @@ export class MotorSync {
       try {
         const extra = typeof cabecalhos === "function" ? cabecalhos(guardada?.dados ?? null) : cabecalhos;
         const r = await this.pedir(url, { cache: "no-store", ...(extra && { headers: extra }) }, this.prazoLeituraMs);
-        if (sessaoAcabou(r)) { this.sessaoExpirada = true; this.publicar(); }
+        if (sessaoAcabou(r)) { this.sessaoAcabouAgora(); }
         else if (r.ok) {
           const dados: T = await r.json();
           const baixadoEm = this.agora();
@@ -623,7 +645,7 @@ export class MotorSync {
         } catch { falhouRede = true; break; }
         // Sessão vencida ou envio recusado por inteiro (4xx): o servidor não aplicou nada deste lote
         const naoAplicou = () => { for (const l of lote) incertos.delete(l.id); this.gravarIncertos(); };
-        if (sessaoAcabou(res)) { this.sessaoExpirada = true; naoAplicou(); break; }
+        if (sessaoAcabou(res)) { this.sessaoAcabouAgora(); naoAplicou(); break; }
         if (!res.ok) {
           // B3 (auditoria 05/12): o servidor respondeu e recusou o envio (sem permissão, erro dele): NÃO é falta de sinal
           const erro = await res.json().then((d: { erro?: unknown } | null) => d?.erro, () => null).catch(() => null);
