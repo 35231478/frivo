@@ -8,6 +8,7 @@ import { erroNoCampo } from "@/lib/forms/erros-server";
 import { Prioridade, StatusOS } from "@prisma/client";
 import { erroDoLocalDaOs, erroDoResponsavelDaOs } from "@/lib/os/vinculos-os";
 import { fixarLimitesDaOs } from "@/lib/atendimento/prazo-server";
+import { orcamentosVisiveis, veCobrancaDaOs } from "@/lib/os/valores-visiveis";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { travaDasLinhasDaOs } from "@/lib/os/trava-edicao-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
@@ -85,7 +86,7 @@ export async function GET(_: NextRequest, { params }: Params) {
           orcamento: {
             select: {
               id: true, codigo: true, nome: true, status: true, totalGeral: true,
-              criadoEm: true, validadeEm: true, tokenPublico: true,
+              criadoEm: true, validadeEm: true, tokenPublico: true, vendedorId: true,
             },
           },
         },
@@ -98,7 +99,9 @@ export async function GET(_: NextRequest, { params }: Params) {
   // deixar a pessoa digitar e só recusar no salvar. A central já calcula o mesmo no servidor.
   // Custo na OS: sem permissão de ver custo, os materiais dos itens vêm sem `custoUnit`
   const itensOrcamento = usuarioVeCustoDeCompra(session.user) ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
-  return NextResponse.json({ ...os, itensOrcamento, trava: await travaDasLinhasDaOs(id) });
+  // Ver a OS não abre a cobrança nem os orçamentos: sem a permissão, os valores e o link público não saem daqui
+  const medicaoItens = veCobrancaDaOs(session.user) ? os.medicaoItens : [];
+  return NextResponse.json({ ...os, itensOrcamento, medicaoItens, orcamentos: orcamentosVisiveis(os.orcamentos, session.user), trava: await travaDasLinhasDaOs(id) });
 }
 
 // Reagendamento rápido: o arrastar do calendário manda só o dia; a gaveta "Editar OS" manda dia E hora

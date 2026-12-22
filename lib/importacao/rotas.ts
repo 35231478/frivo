@@ -1,3 +1,4 @@
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
@@ -29,6 +30,8 @@ export async function exigirImportacao(ctx: Ctx): Promise<
   const session = await auth();
   const u = session?.user;
   if (!u) return { ok: false, resposta: NextResponse.json({ erro: "Não autorizado" }, { status: 401 }) };
+  const doApp = bloqueioPainelTecnico(session);
+  if (doApp) return { ok: false, resposta: doApp };
   const permissoes = (u.permissoes ?? {}) as Permissoes;
   const req = PERMISSOES_IMPORTACAO[entidade];
   if (!temRequisito(req.criar, permissoes, u.role))
@@ -53,6 +56,8 @@ export async function exigirExportacao(ctx: Ctx): Promise<
   const session = await auth();
   const u = session?.user;
   if (!u) return { ok: false, resposta: NextResponse.json({ erro: "Não autorizado" }, { status: 401 }) };
+  const doApp = bloqueioPainelTecnico(session);
+  if (doApp) return { ok: false, resposta: doApp };
   if (!temRequisito(PERMISSOES_EXPORTACAO[entidade], (u.permissoes ?? {}) as Permissoes, u.role))
     return { ok: false, resposta: NextResponse.json({ erro: `Sem permissão para baixar a planilha de ${IMPORTACOES[entidade].plural}.` }, { status: 403 }) };
   const desligado = await moduloDesligado(entidade, u.empresaId);

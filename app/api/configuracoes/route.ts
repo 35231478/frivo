@@ -210,7 +210,11 @@ export async function GET() {
     });
   }
 
-  return NextResponse.json(semCampoMorto(config));
+  // A configuração inteira é da tela de Configurações; o resto do sistema só precisa das regras do cadastro de cliente
+  const { permissoes, role } = session.user!;
+  const { id, ...tudo } = semCampoMorto(config);
+  if (pode(permissoes, "configuracoes", "gerenciar", role)) return NextResponse.json({ id, ...tudo });
+  return NextResponse.json({ id, ...Object.fromEntries(Object.entries(tudo).filter(([campo]) => campo.startsWith("cliente"))) });
 }
 
 export async function PUT(req: NextRequest) {

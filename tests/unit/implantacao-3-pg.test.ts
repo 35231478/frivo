@@ -200,9 +200,9 @@ describe.skipIf(!URL_PG)("Implantação, levas 3 e 4 (PostgreSQL real)", () => {
     // Com a permissão de ver custo, a coluna existe
     logar(montarPermissoes({ estoque: ["gerenciar"], orcamentos: ["verCusto"] }));
     expect(lerXlsx((await baixar("estoque", "modelo")).buf)[0]).toContain("custo_unitario");
-    // Papel TECNICO nunca vê custo, mesmo com as permissões
+    // O login do app não importa pelo painel, mesmo com as permissões (varredura de acesso 22/12)
     logar(permissoesTotais(), "e1", "TECNICO");
-    expect(lerXlsx((await baixar("estoque", "modelo")).buf)[0]).not.toContain("custo_unitario");
+    expect((await baixar("estoque", "modelo")).status).toBe(403);
   });
 
   it("estoque: baixar traz o saldo (e o último custo só para quem vê custo) e subir de volta não lança nada", async () => {

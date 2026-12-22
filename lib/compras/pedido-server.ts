@@ -7,11 +7,13 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { permissoesDoUsuario } from "@/lib/permissoes";
+import type { QuemVe } from "@/lib/escopo/proprios";
+import { noEscopo } from "@/lib/escopo/proprios-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { ORIGENS_ENTRADA_COM_PRECO } from "@/lib/estoque/regras";
 import {
   impedimentoConcluirSemNf, origemDoPedido, pedidoEditavel, podeEditarPedido, podeEnviarPedido, podeVincularNf, temAcessoCompras,
-  type NotaDoPedidoTela, type PedidoTela, type StatusPedido, type UltimaCompra, type UsuarioPedido,
+  type NotaDoPedidoTela, type PedidoAcesso, type PedidoTela, type StatusPedido, type UltimaCompra, type UsuarioPedido,
 } from "@/lib/compras/pedido";
 
 type Tx = Prisma.TransactionClient | typeof prisma;
@@ -128,6 +130,24 @@ export function carregarPedido(id: string, empresaId: string) {
   return prisma.pedidoCompraInterno.findFirst({ where: { id, empresaId }, include: INCLUDE_PEDIDO });
 }
 
+/**
+ * O acesso pela origem ("quem vê a OS/orçamento vê o pedido dela") só vale quando a origem está no escopo da pessoa:
+ * com "Ver só os próprios", a OS ou o orçamento de outro vendedor não abre o pedido. Devolve o que as regras de
+ * lib/compras/pedido (podeVerPedido, podeEditarPedido) conferem; Compras, comprador e solicitante seguem iguais.
+ */
+export async function pedidoNoEscopo<P extends { ordemServicoId?: string | null; orcamentoId?: string | null; compradorId?: string | null; solicitanteId?: string | null; projetoId?: string | null }>(
+  u: QuemVe & { empresaId?: string | null }, pedido: P,
+) {
+  const [os, orcamento] = await Promise.all([
+    pedido.ordemServicoId ? noEscopo(u, "ordem", pedido.ordemServicoId) : false,
+    pedido.orcamentoId ? noEscopo(u, "orcamento", pedido.orcamentoId) : false,
+  ]);
+  return {
+    compradorId: pedido.compradorId ?? null, solicitanteId: pedido.solicitanteId ?? null, projetoId: pedido.projetoId ?? null,
+    ordemServicoId: os ? pedido.ordemServicoId! : null, orcamentoId: orcamento ? pedido.orcamentoId! : null,
+  };
+}
+
 /** Origem do pedido carregado com INCLUDE_PEDIDO (o orçamento dentro de uma OS mostra a OS) */
 type Ref = { id: string; numero: string };
 export function origemDoPedidoCompleto(p: {
@@ -143,7 +163,7 @@ export function origemDoPedidoCompleto(p: {
 }
 
 /** O pedido como a tela usa (datas em texto, decimais em número) e o que este usuário pode fazer nele */
-export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido): PedidoTela {
+export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido, acesso: PedidoAcesso = p): PedidoTela {
   const recebido = new Map<string, number>();
   const notas = new Map<string, NotaDoPedidoTela>();
   for (const v of p.vinculos) {
@@ -170,10 +190,10 @@ export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido): PedidoTela 
     })),
     eventos: p.eventos.map((e) => ({ id: e.id, tipo: e.tipo, detalhe: e.detalhe, criadoEm: e.criadoEm.toISOString(), usuarioNome: e.usuario?.nome ?? null })),
     notas: [...notas.values()],
-    podeEditar: podeEditarPedido(u, p) && pedidoEditavel(p.status),
+    podeEditar: podeEditarPedido(u, acesso) && pedidoEditavel(p.status),
     podeEnviar: podeEnviarPedido(u, p),
     podeDesvincular: podeVincularNf(u),
-    podeConcluirSemNf: podeEditarPedido(u, p) && !impedimentoConcluirSemNf({ status: p.status, temNf: pedidoTemNf(p) }),
+    podeConcluirSemNf: podeEditarPedido(u, acesso) && !impedimentoConcluirSemNf({ status: p.status, temNf: pedidoTemNf(p) }),
   };
 }
 

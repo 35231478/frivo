@@ -38,6 +38,8 @@ interface Item {
   somenteAcao?: boolean;
   /** Aparece para quem tem QUALQUER uma destas permissões (ex.: Conversas = ver OS ou "Conversas") */
   qualquer?: [string, Acao][];
+  /** Pede TAMBÉM esta permissão, de outro módulo (a Agenda mostra as OS: OS › Visualizar) */
+  juntoCom?: [string, Acao];
   /** Some para quem TEM esta permissão (o item já aparece em outro grupo do menu para essa pessoa) */
   exceto?: [string, Acao];
   /** Tela de configuração: some em SOMENTE LEITURA (o contador; lib/acesso/somente-leitura) */
@@ -104,9 +106,9 @@ const OPERACIONAL: Secao[] = [
           { href: "/ordens", icone: ClipboardList, label: "Ordens de serviço" },
           // Atividades (Field op01): uma linha por atividade; o Editar abre a OS por cima da lista. OS › Visualizar
           { href: "/atividades", icone: ListTodo, label: "Atividades", modulo: "ordens", acao: "visualizar" },
-          { href: "/calendario", icone: CalendarDays, label: "Agenda" },
+          { href: "/calendario", icone: CalendarDays, label: "Agenda", juntoCom: ["ordens", "visualizar"] },
           // Linha do tempo (padrão Field): uma linha por técnico, as horas do dia no eixo. A permissão e o módulo da Agenda
-          { href: "/linha-do-tempo", icone: GanttChartSquare, label: "Linha do tempo", modulo: "calendario", acao: "visualizar" },
+          { href: "/linha-do-tempo", icone: GanttChartSquare, label: "Linha do tempo", modulo: "calendario", acao: "visualizar", juntoCom: ["ordens", "visualizar"] },
           // Última posição dos técnicos: só a gestão (Equipes › Gerenciar)
           { href: "/mapa", icone: MapPinned, label: "Mapa", modulo: "equipes", acao: "gerenciar" },
           // Projetos / obras (O-1): a obra com etapas e OS geradas; módulo desligável e permissão própria
@@ -356,10 +358,11 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
   // quem tem todas as permissões, porque a empresa não tem o módulo (lib/modulos/catalogo).
   const { rotaDesligada, contador } = useModulos();
   const somenteLeitura = (usuario as any).somenteLeitura === true;
-  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer" | "exceto" | "foraDaLeitura">) => {
+  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer" | "juntoCom" | "exceto" | "foraDaLeitura">) => {
     const href = i.href.split("#")[0];
     if (rotaDesligada(href)) return false;
     if (i.foraDaLeitura && somenteLeitura) return false;
+    if (i.juntoCom && !pode(permissoes, i.juntoCom[0], i.juntoCom[1], role)) return false;
     if (i.exceto && pode(permissoes, i.exceto[0], i.exceto[1], role)) return false;
     if (i.qualquer) return i.qualquer.some(([mod, a]) => pode(permissoes, mod, a, role));
     const m = i.modulo ?? moduloDaRota(href);

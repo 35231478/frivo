@@ -11,7 +11,7 @@ import { jornadaDoCorpo } from "@/lib/colaborador/jornada";
 import { MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo } from "@/lib/colaborador/funcao";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import type { Acao, Permissoes } from "@/lib/permissoes";
-import { conferirPerfilNaFicha, gravarPerfilNoLogin } from "@/lib/colaborador/perfil-do-login";
+import { conferirPerfilNaFicha, gravarPerfilNoLogin, recusaEmailDoPainelNaFicha } from "@/lib/colaborador/perfil-do-login";
 import { comFotoPorEndereco } from "@/lib/colaborador/foto-server";
 import { ordenarRts } from "@/lib/rt/registro";
 
@@ -104,6 +104,9 @@ export async function POST(req: NextRequest) {
     empresaId, tecnicoId: null, email, perfilAtual: null, perfilNovo: perfilAcessoId || null,
   });
   if (!perfil.ok) return erroNoCampo("perfilAcessoId", perfil.erro, perfil.status);
+  // Varredura 22/12: a mesma trava da edição (o e-mail de um login do painel liga a ficha a ele)
+  const doPainel = await recusaEmailDoPainelNaFicha(empresaId, { role: session.user!.role, permissoes: session.user!.permissoes as Permissoes }, { emailNovo: email });
+  if (doPainel) return erroNoCampo("email", doPainel, 403);
 
   // Avatar: tipo decidido pelos BYTES; grava o data URL normalizado
   if (rest.avatar) {

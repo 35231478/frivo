@@ -57,6 +57,7 @@ vi.mock("@/lib/prisma", () => {
 vi.mock("@/lib/compras/pedido-server", () => ({
   carregarPedido: async () => est.pedido,
   pedidoParaTela: (p: any) => p,
+  pedidoNoEscopo: async (_u: any, p: any) => p,
   registrarEventoPedido: async () => {},
 }));
 // Frente F, item 3: as cotações na tela do pedido (aqui, nenhuma)

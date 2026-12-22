@@ -2,6 +2,8 @@ import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
+import { podeVerDadosPagamento, semDestinoDePagamento } from "@/lib/reembolso/pagamento";
+import { modulosDesligados } from "@/lib/modulos/servidor";
 import { contaPagarSchema } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
@@ -56,7 +58,8 @@ export async function GET() {
     orderBy: [{ dataVencimento: "asc" }, { criadoEm: "desc" }],
     take: 300,
   });
-  return NextResponse.json(contas);
+  const podeVer = podeVerDadosPagamento(guard.session.user.permissoes, guard.session.user.role, await modulosDesligados(empresaId));
+  return NextResponse.json(contas.map((c) => semDestinoDePagamento(c, podeVer)));
 }
 
 export async function POST(req: NextRequest) {

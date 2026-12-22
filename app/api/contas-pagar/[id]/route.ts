@@ -5,6 +5,8 @@ import { motivoEdicaoConciliada, soCamposLivres } from "@/lib/financeiro/lancame
 import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { podeVerDadosPagamento, semDestinoDePagamento } from "@/lib/reembolso/pagamento";
+import { modulosDesligados } from "@/lib/modulos/servidor";
 import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
 import { contaPagarUpdateSchema } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -45,7 +47,8 @@ export async function GET(_: NextRequest, { params }: Params) {
     include: { pagamentos: { orderBy: { dataPagamento: "desc" } }, pedidoCompra: { select: { numero: true } }, categoriaFinanceira: { select: { id: true, nome: true, cor: true, ativo: true } }, centroCusto: { select: { id: true, nome: true, ativo: true } }, fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } } },
   });
   if (!conta) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
-  return NextResponse.json(conta);
+  const { permissoes, role, empresaId } = guard.session.user;
+  return NextResponse.json(semDestinoDePagamento(conta, podeVerDadosPagamento(permissoes, role, await modulosDesligados(empresaId))));
 }
 
 export async function PUT(req: NextRequest, { params }: Params) {

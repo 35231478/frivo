@@ -10,7 +10,7 @@ import { tecnicoSchema } from "@/lib/validations";
 import { Prisma } from "@prisma/client";
 import { jornadaDoCorpo } from "@/lib/colaborador/jornada";
 import { PAPEL_LOGIN_DO_APP, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
-import { conferirPerfilNaFicha, conferirTrocaEmailDoLogin, gravarPerfilNoLogin } from "@/lib/colaborador/perfil-do-login";
+import { conferirPerfilNaFicha, conferirTrocaEmailDoLogin, recusaEmailDoPainelNaFicha, gravarPerfilNoLogin } from "@/lib/colaborador/perfil-do-login";
 import { MSG_EMAIL_COM_LOGIN, MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo, gravarFuncao } from "@/lib/colaborador/funcao";
 import { MSG_RT_PRINCIPAL_SAIR, registroUfSchema, rnpSchema } from "@/lib/rt/registro";
 import { caixaEmail, caixaNome } from "@/lib/texto/zod";
@@ -104,6 +104,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // (lib/colaborador/login-vinculado). O e-mail novo não pode ser login de outro usuário do Frivo (de qualquer
   // empresa: lib/acesso/email-unico). Confere ANTES de gravar: nada muda se não der.
   const emailNovo = (email ?? "").trim();
+  // Varredura 22/12: o e-mail de um login do painel também não entra na ficha por quem só gerencia colaboradores
+  const doPainel = await recusaEmailDoPainelNaFicha(empresaId, { role: session.user!.role, permissoes: session.user!.permissoes as Permissoes }, { emailAntigo: existente.email, emailNovo });
+  if (doPainel) return erroNoCampo("email", doPainel, 403);
   const troca = await trocaDeEmailDoColaborador(prisma, { empresaId, tecnicoId: id, emailAntigo: existente.email, emailNovo });
   const login = emailNovo ? troca.login : null;
   if (login && await emailDeLoginEmUso(emailNovo, login.id)) return erroNoCampo("email", MSG_EMAIL_LOGIN_EM_USO, 409);
@@ -277,6 +280,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       const u = guard.session.user!;
       const recusa = await conferirTrocaEmailDoLogin(empresaId, { role: u.role, permissoes: u.permissoes as Permissoes }, loginEmail.id);
       if (recusa) return erroNoCampo("email", recusa, 403);
+    }
+    if (trocaEmail) {
+      const u = guard.session.user!;
+      const doPainel = await recusaEmailDoPainelNaFicha(empresaId, { role: u.role, permissoes: u.permissoes as Permissoes }, { emailAntigo: atual.email, emailNovo: email });
+      if (doPainel) return erroNoCampo("email", doPainel, 403);
     }
     if (trocaEmail && !email && trocaEmail.login) return erroNoCampo("email", MSG_EMAIL_COM_LOGIN);
     const t = await prisma.tecnico.update({
