@@ -133,7 +133,7 @@ function ExtratoTela(p: ExtratoViewProps) {
   const faixa = periodo.dias?.de && periodo.dias?.ate ? `${formatarData(periodo.dias.de)} a ${formatarData(periodo.dias.ate)}` : periodo.rotulo;
 
   const novaTransferencia = useCallback(() => setTransferencia("nova"), []);
-  const { selecionados, limpar } = useSelecaoLinhas();
+  const { selecionados, limpar , ativa: comSelecao } = useSelecaoLinhas();
   const marcadas = useMemo(() => linhas.filter((l) => selecionados.has(l.id)), [linhas, selecionados]);
   const [exclusao, setExclusao] = useState<ItemExclusao | null>(null);
   const [desfazer, setDesfazer] = useState<string | null>(null);
@@ -402,7 +402,8 @@ function ExtratoTela(p: ExtratoViewProps) {
             ordenacao={{ ativa: "data", dir: ordem, onOrdenar: () => navegar({ ordem: ordem === "asc" ? "desc" : null }) }}
             colunas={[
               // As 14 do Conta Azul, na ordem dele: as 5 primeiras marcadas; as outras no menu "Colunas"
-              { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: somenteLeitura ? null : <CheckboxSelecaoPagina />, classe: "pl-3" },
+              // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
+              ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
               { id: "data", titulo: "Data", largura: 96, obrigatoria: true, ordenar: "data" },
               { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, dica: "A descrição do lançamento, a categoria e o cliente ou fornecedor." },
               { id: "situacao", titulo: "Situação", largura: 132 },

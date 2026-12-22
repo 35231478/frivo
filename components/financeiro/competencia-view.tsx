@@ -73,7 +73,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const { busca, setBusca, navegar, pendente } = useListagemUrl({ chave: "competencia", qAtual: filtros.q });
   const [transferencia, setTransferencia] = useState<string | null>(null);
   const novaTransferencia = useCallback(() => setTransferencia("nova"), []);
-  const { selecionados, limpar } = useSelecaoLinhas();
+  const { selecionados, limpar , ativa: comSelecao } = useSelecaoLinhas();
   const marcadas = useMemo(() => linhas.filter((l) => selecionados.has(l.id)), [linhas, selecionados]);
   const [exclusao, setExclusao] = useState<ItemExclusao[] | null>(null);
   const faixa = periodo.dias?.de && periodo.dias?.ate ? `${formatarData(periodo.dias.de)} a ${formatarData(periodo.dias.ate)}` : periodo.rotulo;
@@ -216,7 +216,8 @@ function CompetenciaTela(p: CompetenciaViewProps) {
             atributos={{ "data-tabela-competencia": true }}
             ordenacao={{ ativa: p.ordem, dir: p.dir, onOrdenar: ordenar }}
             colunas={[
-              { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" },
+              // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
+              ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
               { id: "competencia", titulo: "Competência", largura: 104, obrigatoria: true, ordenar: "competencia" },
               { id: "origem", titulo: "Origem do lançamento", largura: 160, ordenar: "origem" },
               { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true },
