@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { useRouter } from "next/navigation";
-import { PageHeader } from "@/components/ui/page-header";
+import { RodapeTelaCheia, SairDaTela, TelaCheia } from "@/components/ui/tela-cheia";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -237,13 +237,12 @@ export default function NovaOrdemPage() {
     } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setSalvando(false); }
   }
 
+  // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o título na barra, o X, o Cancelar e o Esc voltam
+  // para onde a pessoa estava (sem origem, para a lista), e o rodapé fixo leva o Cancelar e o Abrir
   return (
+    <TelaCheia titulo="Nova ordem de serviço" lista="/ordens">
     <ErrosDoFormulario valor={erros}>
     <div ref={(el) => { (raizRef as React.MutableRefObject<HTMLDivElement | null>).current = el; erros.ref(el); }} >
-      <PageHeader
-        title="Nova ordem de serviço"
-        backHref="/ordens"
-      />
       <div className="bg-white rounded-card border border-surface-border p-6 space-y-6">
         {/* A faixa do topo é só o resumo: o erro mora no campo (ERRO NO CAMPO) */}
         <ResumoDeErros />
@@ -464,12 +463,15 @@ export default function NovaOrdemPage() {
           </FormField>
         </FormSection>
 
-        <div className="flex items-center justify-end gap-3 pt-2 border-t border-surface-linha">
-          <Button variant="secondary" onClick={() => router.back()}>Cancelar</Button>
-          <Button loading={salvando} onClick={salvar}>Abrir ordem de serviço</Button>
-        </div>
+        <RodapeTelaCheia>
+          <div className="flex items-center justify-end gap-3" data-rodape-os="tela-cheia">
+            <SairDaTela aoSairFora={() => router.back()} />
+            <Button loading={salvando} onClick={salvar}>Abrir ordem de serviço</Button>
+          </div>
+        </RodapeTelaCheia>
       </div>
     </div>
     </ErrosDoFormulario>
+    </TelaCheia>
   );
 }

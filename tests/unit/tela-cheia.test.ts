@@ -139,3 +139,48 @@ describe("as telas do financeiro que abrem em tela cheia (como no Conta Azul)", 
     expect(s).toContain("telaCheia.voltar({ salvo: true })");
   });
 });
+
+describe("o orçamento e os cadastros do operacional também abrem em tela cheia", () => {
+  const ler = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+  it.each([
+    ["Nova OS", "app/(dashboard)/ordens/nova/page.tsx"],
+    ["Novo cliente", "app/(dashboard)/clientes/novo/page.tsx"],
+    ["Novo colaborador", "app/(dashboard)/colaboradores/novo/page.tsx"],
+    ["Novo equipamento", "app/(dashboard)/equipamentos/novo/page.tsx"],
+    ["Novo veículo", "app/(dashboard)/veiculos/novo/page.tsx"],
+    ["Novo PMOC", "app/(dashboard)/pmoc/novo/page.tsx"],
+    ["Novo e Editar orçamento", "components/forms/orcamento-form.tsx"],
+  ])("%s", (_, arquivo) => {
+    const s = ler(arquivo);
+    expect(s).toMatch(/<TelaCheia\b/);
+    expect(s).not.toMatch(/<PageHeader\b/);
+  });
+
+  it("os formulários usados também no painel sobre a lista ou na OS põem o rodapé na tela cheia só quando estão nela", () => {
+    for (const f of ["components/forms/orcamento-form.tsx", "components/forms/colaborador-form.tsx", "components/forms/equipamento-form.tsx",
+      "components/forms/veiculo-form.tsx", "components/pmoc/pmoc-editor.tsx", "components/forms/cliente-form.tsx"]) {
+      expect(ler(f), f).toContain("<RodapeTelaCheia");
+    }
+    // O orçamento embutido na OS continua sem a tela cheia
+    expect(ler("components/forms/orcamento-form.tsx")).toContain("if (embutido) return formulario;");
+  });
+
+  it("o Cancelar (SairDaTela): fora da tela cheia, faz o de antes (fechar o painel, voltar)", async () => {
+    const { SairDaTela } = await import("@/components/ui/tela-cheia");
+    const aoSairFora = vi.fn();
+    await montar(createElement(SairDaTela, { aoSairFora }));
+    act(() => $<HTMLButtonElement>("[data-sair-da-tela]")!.click());
+    expect(aoSairFora).toHaveBeenCalledTimes(1);
+    expect($("[data-sair-da-tela]")!.textContent).toBe("Cancelar");
+  });
+
+  it("dentro da tela cheia, o Cancelar é o mesmo que o X (sem origem, vai para a lista)", async () => {
+    const { SairDaTela } = await import("@/components/ui/tela-cheia");
+    const aoSairFora = vi.fn();
+    await tela(createElement("div", null, createElement("input"), createElement(SairDaTela, { aoSairFora })));
+    await act(async () => { $<HTMLButtonElement>("[data-sair-da-tela]")!.click(); });
+    await esperar();
+    expect(aoSairFora).not.toHaveBeenCalled();
+    expect(nav.push).toHaveBeenCalledWith("/financeiro/contas-receber", { scroll: false });
+  });
+});

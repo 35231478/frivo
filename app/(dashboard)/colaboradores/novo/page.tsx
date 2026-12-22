@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { pode } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
-import { PageHeader } from "@/components/ui/page-header";
+import { TelaCheia } from "@/components/ui/tela-cheia";
 import { ColaboradorForm } from "@/components/forms/colaborador-form";
 
 export const metadata: Metadata = { title: "Novo colaborador" };
@@ -17,9 +17,9 @@ export default async function NovoColaboradorPage() {
   // EQ-01: o Perfil de acesso vale para o login; escolher é de quem gerencia Configurações (como em Usuários)
   const podeAcesso = pode(session.user.permissoes, "configuracoes", "gerenciar", session.user.role);
   return (
-    <div>
-      <PageHeader title="Novo colaborador" backHref="/colaboradores" />
+    // Em tela cheia, como no Conta Azul: o título na barra; o X, o Cancelar e o Esc voltam para onde a pessoa estava
+    <TelaCheia titulo="Novo colaborador" lista="/colaboradores">
       <ProtegerSaida><ColaboradorForm podeFolha={podeFolha} podeAcesso={podeAcesso} /></ProtegerSaida>
-    </div>
+    </TelaCheia>
   );
 }

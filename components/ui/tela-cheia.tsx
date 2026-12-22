@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
+import { Button } from "@/components/ui/button";
 import { confirmarFecharSemSalvar } from "@/components/ui/proteger-saida";
 import { prenderFoco } from "@/components/ui/camadas";
 import { CAMADA } from "@/lib/ui/camadas";
@@ -48,7 +49,7 @@ export function escFechaTelaCheia(raiz: HTMLElement | null, doc: Pick<Document, 
   return outras.length === 0;
 }
 
-const CONTROLE = "input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([readonly]), select, textarea, button[aria-haspopup=listbox], [role=combobox]";
+const CONTROLE = "input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([hidden]):not([readonly]), select, textarea, button[aria-haspopup=listbox], [role=combobox]";
 const HABILITADO = ":not([disabled])";
 
 /**
@@ -84,6 +85,19 @@ export function RodapeTelaCheia({ children, fora }: { children: ReactNode; fora?
   useEffect(() => ctx?.registrarRodape(), [ctx]);
   if (!ctx) return <>{fora ?? children}</>;
   return ctx.rodape ? createPortal(children, ctx.rodape) : null;
+}
+
+/**
+ * O Cancelar de um formulário que abre dentro e fora da tela cheia (as telas do operacional também abrem como painel
+ * sobre a lista): dentro, volta para onde a pessoa estava, com o aviso de sair sem salvar; fora, `aoSairFora`.
+ */
+export function SairDaTela({ aoSairFora, rotulo = "Cancelar", className }: { aoSairFora: () => void; rotulo?: string; className?: string }) {
+  const ctx = useTelaCheia();
+  return (
+    <Button type="button" variant="secondary" className={className} onClick={() => (ctx ? ctx.voltar() : aoSairFora())} data-sair-da-tela>
+      {rotulo}
+    </Button>
+  );
 }
 
 /** Um botão na barra do título (à direita, antes do X), posto de dentro do formulário; fora da tela cheia, nada */
