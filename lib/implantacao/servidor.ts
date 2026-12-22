@@ -28,11 +28,22 @@ export async function contarImplantacao(empresaId: string): Promise<Contagens> {
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { orcamentoCobrancaMateriais: true } });
   // Etapa opcional "Fotos dos equipamentos": conta sem ler as fotos (só se a lista tem alguma)
   const equipamentosComFoto = await prisma.equipamento.count({ where: { empresaId, ativo: true, NOT: { fotos: { isEmpty: true } } } });
+  // Etapa opcional "Financeiro" (mudança de sistema): contas com saldo, plano, centros, fornecedores e as contas lançadas
+  const [contasFinanceiras, contasComSaldo, categorias, centrosCusto, fornecedores, contasReceber, contasPagar] = await Promise.all([
+    prisma.contaBancaria.count({ where: { empresaId, ativo: true } }),
+    prisma.contaBancaria.count({ where: { empresaId, ativo: true, saldoInicialEm: { not: null } } }),
+    prisma.categoriaFinanceira.count({ where: { empresaId, ativo: true, grupo: false } }),
+    prisma.centroCusto.count({ where: { empresaId, ativo: true } }),
+    prisma.fornecedor.count({ where: { empresaId, ativo: true } }),
+    prisma.contaReceber.count({ where: { empresaId, excluidaEm: null } }),
+    prisma.contaPagar.count({ where: { empresaId, status: { not: "CANCELADO" } } }),
+  ]);
   return {
     dadosEmpresa: !!empresa && preenchido(empresa.nome) && preenchido(empresa.cnpj) && preenchido(empresa.endereco) && preenchido(empresa.cidade),
     logo: preenchido(empresa?.logo),
     tiposOs, usuarios, clientes, unidades, contatos, equipamentos, equipamentosComFoto, produtosEstoque, produtosComSaldo, colaboradores, veiculos, contratos, pmocs,
     cobrancaMateriais: cfg?.orcamentoCobrancaMateriais ?? null,
+    financeiro: { contasFinanceiras, contasComSaldo, categorias, centrosCusto, fornecedores, contasReceber, contasPagar },
   };
 }
 

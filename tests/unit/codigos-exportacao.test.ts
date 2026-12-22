@@ -259,6 +259,9 @@ describe("exportação = mesmas colunas, lidas de volta (round-trip)", () => {
       receitas: [["financeiro", "contasReceber"]],
       // Contas a pagar: as despesas (a planilha só lança; a permissão da Nova despesa)
       despesas: [["financeiro", "fluxoCaixa"]],
+      // Mudança de sistema: o plano de categorias e os centros seguem a lista (qualquer usuário vê); as contas
+      // financeiras, ver o financeiro ou as configurações
+      "categorias-financeiras": null, "centros-custo": null, "contas-bancarias": [["financeiro", "visualizar"], ["configuracoes", "visualizar"]],
     });
   });
 });

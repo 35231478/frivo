@@ -37,7 +37,8 @@ const ctx = (o: Partial<ContextoImportacao> = {}, mapas: Record<string, Map<stri
 const COLS = D.colunas.map((c) => c.chave);
 const BASE = { fornecedor: "11.222.333/0001-81", descricao: "Compra de gás refrigerante", valor: "687,14", vencimento: "01/12/2026", categoria: "Materiais aplicados" };
 const linha = (o: Record<string, string | number | null> = {}, c = ctx()) => D.validar(Object.fromEntries(COLS.map((k) => [k, ({ ...BASE, ...o } as any)[k] ?? null])), c);
-const erros = (r: ReturnType<typeof linha>) => (r.ok ? [] : r.erros);
+const erros = (r: ReturnType<typeof linha>) => (r.ok || "fora" in r ? [] : r.erros);
+const fora = (r: ReturnType<typeof linha>) => (!r.ok && "fora" in r ? [r.fora] : []);
 
 describe("despesas: a entidade no motor", () => {
   it("entra na importação (módulo Financeiro, a permissão da Nova despesa), mas não na implantação", () => {
@@ -117,9 +118,9 @@ describe("despesas: a chave (não lança duas vezes)", () => {
     expect(chavesDaDespesa({ ...b, valorTotal: 1, dataVencimento: null })).toEqual([]);
   });
 
-  it("a que já existe vira erro na prévia com o número da conta; a repetida na planilha é erro na 2ª", () => {
+  it("a que já existe fica de fora na prévia com o número da conta; a repetida na planilha é erro na 2ª", () => {
     const existentes = new Map([["desp:f1|compra de gas refrigerante|2026-12-01|68714", "cp-9"]]);
-    expect(erros(linha({}, ctx({ existentes })))).toEqual(["Já lançada: CP-0009 (mesmo fornecedor, descrição, vencimento e valor). A planilha só lança despesas novas: para mudar essa, use Editar na lista."]);
+    expect(fora(linha({}, ctx({ existentes })))).toEqual(["Já lançada: CP-0009 (mesmo fornecedor, descrição, vencimento e valor). A planilha só lança despesas novas: para mudar essa, use Editar na lista."]);
     const cab = ["fornecedor", "descricao", "valor", "vencimento", "categoria"];
     const a = analisar([cab, ["", "Tarifa", "10", "05/12/2026", "Combustíveis"], ["", "TARIFA", "10,00", "2026-12-05", "Combustíveis"]], D, ctx());
     expect(a.resumo).toMatchObject({ total: 2, criar: 1, atualizar: 0, erros: 1 });
