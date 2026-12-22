@@ -6,6 +6,8 @@ import { TITULO_MARGEM, URL_MARGEM } from "@/lib/financeiro/margem";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
 import { TITULO_BAIXAS, URL_BAIXAS } from "@/lib/financeiro/baixas";
 import { URL_RELACAO_CONTAS } from "@/lib/financeiro/relacao-contas";
+import { TITULO_CENTROS, URL_CENTROS } from "@/lib/financeiro/centros-analise";
+import { TITULO_CATEGORIAS_MES, URL_CATEGORIAS_MES } from "@/lib/financeiro/categorias-mensal";
 import { URL_RETENCOES } from "@/lib/financeiro/relatorio-retencoes";
 
 /**
@@ -119,6 +121,12 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
           descricao: "Os recebimentos e os pagamentos do período pela data da baixa e pela conta, com juros, multa, desconto e tarifa." },
         { id: "analise-categorias", nome: "Análise por categorias", href: "/financeiro/fluxo-caixa/categorias", modo: "pagina", exige: FLUXO,
           descricao: "Quanto entrou e saiu em cada categoria no período, realizado ou previsto." },
+        // Frente E, item 13: cada categoria mês a mês, em barras
+        { id: "categorias-mensal", nome: TITULO_CATEGORIAS_MES, href: URL_CATEGORIAS_MES, modo: "pagina", exige: FLUXO,
+          descricao: "As receitas ou as despesas de cada categoria mês a mês, em gráfico e tabela, realizado ou previsto." },
+        // Frente E, item 5: as receitas, as despesas e o saldo de cada centro de custo, e o saldo mês a mês
+        { id: "analise-centros", nome: TITULO_CENTROS, href: URL_CENTROS, modo: "pagina", exige: FLUXO,
+          descricao: "As receitas, as despesas e o saldo de cada centro de custo no período, com o gráfico do saldo mensal de cada um." },
         // Um relatório só das duas listas, como o do CA (prints r01 a r06): abre para quem vê o receber ou o pagar
         { id: "relacao-contas", nome: ROTULO_RELACAO_MENU, href: URL_RELACAO_CONTAS, modo: "pagina",
           exige: { modulo: "financeiro", permissao: ["financeiro", "contasReceber"], ou: ["financeiro", "visualizar"] },
