@@ -9,7 +9,7 @@ import { pode, type Permissoes } from "@/lib/permissoes";
 
 export const SEM_PERMISSAO_CONCILIAR = "Sem permissão para conciliar. Peça ao administrador a permissão Financeiro › Conciliar extrato.";
 /** O aviso no topo das pendências para quem vê o extrato sem poder conciliar */
-export const SO_VER_CONCILIACAO = "Você vê o extrato e as pendências. Importar, conciliar, arquivar e desfazer pedem a permissão Financeiro › Conciliar extrato.";
+export const SO_VER_CONCILIACAO = "Somente consulta. Importar, conciliar, arquivar e desfazer pedem a permissão Financeiro › Conciliar extrato.";
 
 export function podeConciliar(permissoes: Permissoes | null | undefined, role?: string): boolean {
   return pode(permissoes, "financeiro", "fluxoCaixa", role) && pode(permissoes, "financeiro", "conciliar", role);
