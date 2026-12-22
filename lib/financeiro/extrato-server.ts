@@ -11,6 +11,8 @@ import { ehTransferencia, movimentosRealizados } from "@/lib/financeiro/moviment
 import { CLASSIFICACAO_RECEBER, FORNECEDOR_DA_CONTA, fontesDoRealizado, type Db, type PeriodoDias } from "@/lib/financeiro/movimentos-server";
 import { movimentosConciliados } from "@/lib/financeiro/conciliacao-server";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
+import { classificacoesDoRateio } from "@/lib/financeiro/rateio-categorias-server";
+import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
 import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
 import {
@@ -121,6 +123,11 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   // Forma, origem, previsão, recorrência, agendamento e cadastro da conta: com um desses filtros, de todas as linhas.
   // Sem eles, a página marca só as linhas que mostra (as colunas); o Fluxo, que também usa o extrato, não precisa
   if (PARAMS_LANCAMENTO_EXTRATO.some((k) => !!filtros[k]?.trim())) await marcarDadosDoLancamento(empresaId, extrato.linhas, db);
+  if (filtros.categoria || filtros.centro) {
+    const contasDasLinhas = extrato.linhas.map((l) => contaDaLinha(l));
+    const rateios = await classificacoesDoRateio(empresaId, contasDasLinhas.filter((c) => !!c), db);
+    extrato.linhas.forEach((l, i) => { const c = contasDasLinhas[i]; if (c) l.rateio = rateios.get(`${c.lista}:${c.id}`); });
+  }
   const ordem = um(sp.ordem) === "desc" ? "desc" : "asc";
   const visiveis = extrato.linhas.filter((l) => linhaPassa(l, filtros));
   if (ordem === "desc") visiveis.reverse();
