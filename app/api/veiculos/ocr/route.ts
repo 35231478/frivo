@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => null);
   try {
-    return NextResponse.json(await lerCrlv(body?.imagem));
+    return NextResponse.json(await lerCrlv(body?.imagem, guard.session.user.empresaId));
   } catch (e) {
     const erro = e instanceof ErroOcr ? e : new ErroOcr("Falha inesperada na leitura.", 500);
     if (!(e instanceof ErroOcr)) console.error("OCR do CRLV falhou", e);

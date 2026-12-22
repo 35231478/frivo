@@ -190,7 +190,7 @@ describe("o painel do dono", () => {
     const div = await montar(createElement(PainelAssinaturas, { inicial: painel as any }));
     expect(div.querySelector("[data-modo-asaas]")?.textContent).toBe("Simulação");
     // Abas: Empresas primeiro (o que se olha todo dia); o resumo fica em cima, fora das abas
-    expect([...div.querySelectorAll("[data-aba]")].map((b) => b.textContent?.replace(/\d+$/, ""))).toEqual(["Empresas", "Planos", "Cupons"]);
+    expect([...div.querySelectorAll("[data-aba]")].map((b) => b.textContent?.replace(/\d+$/, ""))).toEqual(["Empresas", "Planos", "Cupons", "Custos"]);
     expect(div.querySelector("[data-empresas-assinatura]")).not.toBeNull();
     expect(div.querySelector("[data-planos-dono]")).toBeNull();
     expect(div.querySelector("[data-resumo]")).not.toBeNull();

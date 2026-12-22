@@ -107,8 +107,8 @@ const RespostaPlaca = z.object({ legivel: z.boolean(), problema_imagem: txt, set
 export type LeituraEtiqueta = z.infer<typeof RespostaEtiqueta> & { naoLidos: CampoEtiqueta[] };
 export type LeituraPlaca = z.infer<typeof RespostaPlaca> & { naoLidos: ("setor" | "ambiente")[] };
 
-export async function lerEtiqueta(dataUrl: unknown): Promise<LeituraEtiqueta> {
-  const bruto = await chamarClaude(PROMPT_ETIQUETA, SCHEMA_ETIQUETA, lerDataUrl(dataUrl));
+export async function lerEtiqueta(dataUrl: unknown, empresaId?: string): Promise<LeituraEtiqueta> {
+  const bruto = await chamarClaude(PROMPT_ETIQUETA, SCHEMA_ETIQUETA, lerDataUrl(dataUrl), empresaId);
   const r = RespostaEtiqueta.safeParse(bruto);
   if (!r.success) throw new ErroOcr("A IA devolveu uma resposta em formato inesperado.", 502);
   const campos = r.data.campos;
@@ -155,16 +155,16 @@ const RespostaFotoTipo = z.object({ e_equipamento: z.boolean(), tipo: z.string()
 export interface LeituraTipoFoto { tipo: string | null; duvidoso: boolean }
 
 /** O tipo do aparelho pela foto. `tipo` só sai quando é um tipo da lista; `duvidoso` quando a IA não tem certeza. */
-export async function lerTipoPelaFoto(dataUrl: unknown): Promise<LeituraTipoFoto> {
-  const bruto = await chamarClaude(PROMPT_FOTO_TIPO, SCHEMA_FOTO_TIPO, lerDataUrl(dataUrl));
+export async function lerTipoPelaFoto(dataUrl: unknown, empresaId?: string): Promise<LeituraTipoFoto> {
+  const bruto = await chamarClaude(PROMPT_FOTO_TIPO, SCHEMA_FOTO_TIPO, lerDataUrl(dataUrl), empresaId);
   const r = RespostaFotoTipo.safeParse(bruto);
   if (!r.success) throw new ErroOcr("A IA devolveu uma resposta em formato inesperado.", 502);
   const tipo = r.data.e_equipamento && r.data.tipo && r.data.tipo in LABELS_TIPO_EQUIPAMENTO ? r.data.tipo : null;
   return { tipo, duvidoso: !tipo || r.data.duvidoso };
 }
 
-export async function lerPlaca(dataUrl: unknown): Promise<LeituraPlaca> {
-  const bruto = await chamarClaude(PROMPT_PLACA, SCHEMA_PLACA, lerDataUrl(dataUrl));
+export async function lerPlaca(dataUrl: unknown, empresaId?: string): Promise<LeituraPlaca> {
+  const bruto = await chamarClaude(PROMPT_PLACA, SCHEMA_PLACA, lerDataUrl(dataUrl), empresaId);
   const r = RespostaPlaca.safeParse(bruto);
   if (!r.success) throw new ErroOcr("A IA devolveu uma resposta em formato inesperado.", 502);
   const naoLidos = (["setor", "ambiente"] as const).filter((c) => !r.data[c]);

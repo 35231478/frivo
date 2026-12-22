@@ -17,6 +17,7 @@ import { somarDias } from "@/lib/assinatura/cupons";
 import type { LinhaPainel, painelDoDono } from "@/lib/assinatura/servidor";
 import type { EventoTela } from "@/lib/assinatura/cupons-servidor";
 import { CuponsDono } from "@/components/assinatura/cupons-dono";
+import { CustosDono } from "@/components/assinatura/custos-dono";
 
 type Painel = Awaited<ReturnType<typeof painelDoDono>>;
 
@@ -249,6 +250,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
         { id: "empresas", label: "Empresas", badge: linhas.length },
         { id: "planos", label: "Planos" },
         { id: "cupons", label: "Cupons", badge: cupons.length },
+        { id: "custos", label: "Custos" },
       ]} defaultTab="empresas">
         {(aba) => (
           <>
@@ -262,6 +264,8 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
         </div>
       </section>
       )}
+
+      {aba === "custos" && <CustosDono />}
 
       {aba === "cupons" && <CuponsDono cupons={cupons} planos={planos} aoMudar={(lista) => setPainel((x) => ({ ...x, cupons: lista }))} />}
 
