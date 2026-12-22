@@ -8,6 +8,8 @@ import { AtencaoPortal } from "@/components/portal/atencao-portal";
 import { requirePortalSession, exigePermissao, podeVerChamados, escopoDasOs } from "@/lib/portal-server";
 import { equipamentoDoPortal } from "@/lib/portal/equipamentos-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
+import { PortalDesligado } from "@/components/portal/portal-desligado";
+import { temModulo } from "@/lib/modulos/servidor";
 import { PortalDados, PortalSecao, PortalTitulo, PortalVazio, diaBR } from "@/components/portal/portal-ui";
 import { FotoEquipamento } from "@/components/portal/foto-equipamento";
 import { Situacao } from "@/components/portal/equipamentos-portal";
@@ -34,6 +36,8 @@ const COLUNAS_ATENDIMENTOS: ColunaPro[] = [
 export default async function PortalEquipamento({ params }: { params: Promise<{ id: string }> }) {
   const sessao = await requirePortalSession();
   if (!exigePermissao(sessao, "verEquipamentos")) return <SemAcesso />;
+  // Caçada do portal P-2: com o módulo Equipamentos desligado, o detalhe (aberto por um link salvo) também some, como a lista
+  if (!(await temModulo(sessao.user.empresaId, "equipamentos"))) return <PortalDesligado secao />;
   const { id } = await params;
   const d = await equipamentoDoPortal(sessao.user, id, { verAtendimentos: podeVerChamados(sessao), verOcorrencias: exigePermissao(sessao, "verDocumentos"), escopo: escopoDasOs(sessao.user) });
   if (!d) notFound();
