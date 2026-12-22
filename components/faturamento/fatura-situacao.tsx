@@ -39,7 +39,8 @@ export function FaturaSituacao({ status, rotuloSituacao, total, aReceber, vencim
           <dd className="mt-1 text-sm tabular-nums" data-total-fatura>{formatarMoeda(total)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-ink-muted">A receber</dt>
+          {/* O líquido cobrado (total − retenções): na fatura paga ele já entrou, não está "a receber" */}
+          <dt className="text-xs text-ink-muted">{status === "PAGO" ? "Recebido" : "A receber"}</dt>
           <dd className="mt-1 text-sm font-semibold tabular-nums" data-a-receber-fatura>{formatarMoeda(aReceber)}</dd>
         </div>
         <div>
