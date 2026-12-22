@@ -215,6 +215,11 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     expect((await faturas(e))[0].situacao).toBe("ESTORNADA");
     dia("2027-03-20");
     expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false });
+    // Não trava, mas o dono vê no painel (a data de gravação é a do relógio real do banco)
+    const painel = async () => srv.painelDoDono(new Date(vi.getRealSystemTime()));
+    let p = await painel();
+    expect(p.linhas.find((l: any) => l.empresaId === e)!.estorno).toMatchObject({ tipo: "ESTORNO", valorCentavos: 69700 });
+    expect(p.resumo.estornos).toBeGreaterThanOrEqual(1);
 
     const abr = asaas.gerarProxima(sub);
     dia("2027-04-01");
@@ -226,6 +231,8 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     await aviso(asaas.aviso("PAYMENT_AWAITING_CHARGEBACK_REVERSAL", abr.id));
     dia("2027-04-20");
     expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false });
+    p = await painel();
+    expect(p.linhas.find((l: any) => l.empresaId === e)!.estorno).toMatchObject({ tipo: "CONTESTACAO" });
     asaas.pagar(abr.id, "2027-04-01", "RECEIVED");
     await aviso(asaas.aviso("PAYMENT_UPDATED", abr.id));
     expect((await faturas(e)).map((f: any) => f.situacao)).toEqual(["ESTORNADA", "PAGA"]);
@@ -286,6 +293,9 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false });
     dia("2027-04-01");
     expect(await fase(e)).toEqual({ fase: "LEITURA", bloqueada: true });
+    // A recusa de gravar diz "cancelada", não "pendente"
+    const sCancelada = await prisma.assinaturaFrivo.findUnique({ where: { empresaId: e }, ...sessaoAss.ASSINATURA_DA_SESSAO });
+    expect(sessaoAss.assinaturaCanceladaDe(sCancelada, new Date())).toBe(true);
     const est = (await srv.estadoDaEmpresa(e, new Date())).estado;
     expect(regras.textoDaFaixa(est, null)).toBe(regras.MENSAGEM_ASSINATURA_CANCELADA);
 

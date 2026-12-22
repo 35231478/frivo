@@ -356,7 +356,7 @@ describe("o painel do dono: cupons, resumo e empresas", () => {
     expect(document.querySelector('[data-item="reajustar"]')).toBeNull();
     respostas["PATCH /api/admin/assinaturas/g2 cancelar-reajuste"] = { status: 200, corpo: painel };
     await clicar(document.querySelector('[data-item="cancelar-reajuste"]'));
-    expect(avisos.confirmar.mock.calls.at(-1)![0]).toMatchObject({ titulo: "Cancelar o reajuste de Com reajuste?", confirmarTexto: "Cancelar reajuste" });
+    expect(avisos.confirmar.mock.calls.at(-1)![0]).toMatchObject({ titulo: "Cancelar o reajuste de Com reajuste?", confirmarTexto: "Cancelar reajuste", cancelarTexto: "Voltar" });
     expect(chamadas.at(-1)).toEqual({ url: "/api/admin/assinaturas/g2", metodo: "PATCH", corpo: { acao: "cancelar-reajuste" } });
   });
 
@@ -376,7 +376,23 @@ describe("o painel do dono: cupons, resumo e empresas", () => {
     await clicar(div.querySelector('[data-linha-empresa="c1"] [data-acao=menu]'));
     respostas["PATCH /api/admin/assinaturas/c1 cancelar"] = { status: 200, corpo: painel };
     await clicar(document.querySelector('[data-item="cancelar-assinatura"]'));
-    expect(avisos.confirmar.mock.calls.at(-1)![0]).toMatchObject({ titulo: "Cancelar a assinatura de Pagante?", confirmarTexto: "Cancelar assinatura" });
+    // "Voltar" e "Cancelar assinatura" em vermelho (não dois "Cancelar")
+    expect(avisos.confirmar.mock.calls.at(-1)![0]).toMatchObject({ titulo: "Cancelar a assinatura de Pagante?", confirmarTexto: "Cancelar assinatura", cancelarTexto: "Voltar", perigo: true });
     expect(chamadas.at(-1)).toEqual({ url: "/api/admin/assinaturas/c1", metodo: "PATCH", corpo: { acao: "cancelar" } });
+  });
+
+  it("estorno e contestação: aviso no resumo e o selo na linha da empresa, sem mudar a situação", async () => {
+    const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
+    const est = { ...linha, empresaId: "x1", nome: "Estornou", cupom: null, fase: "EM_DIA", rotulo: "Em dia", testeAte: null, assinou: true, formaPagamento: "CARTAO",
+      estorno: { tipo: "ESTORNO", data: "2099-03-01", valorCentavos: 69700 } };
+    const cont = { ...est, empresaId: "x2", nome: "Contestou", estorno: { tipo: "CONTESTACAO", data: "2099-04-01", valorCentavos: 69700 } };
+    const sem = { ...est, empresaId: "x3", nome: "Normal", estorno: null };
+    const div = await montar(createElement(PainelAssinaturas, { inicial: { ...painel, resumo: { ...painel.resumo, estornos: 2 }, linhas: [est, cont, sem] } as any }));
+    expect(div.querySelector("[data-aviso-estornos]")?.textContent).toBe("2 empresas com estorno ou contestação nos últimos 90 dias. O acesso não trava.");
+    expect(div.querySelector('[data-linha-empresa="x1"] [data-estorno-empresa]')?.textContent).toContain("Estorno");
+    expect(div.querySelector('[data-linha-empresa="x1"]')?.textContent).toContain("01/03/2099");
+    expect(div.querySelector('[data-linha-empresa="x2"] [data-estorno-empresa]')?.textContent).toContain("Contestação");
+    expect(div.querySelector('[data-linha-empresa="x3"] [data-estorno-empresa]')).toBeNull();
+    expect(div.querySelector('[data-linha-empresa="x2"]')?.textContent).toContain("Em dia");
   });
 });

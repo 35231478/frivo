@@ -317,6 +317,8 @@ export const reais = (centavos: number | null | undefined) =>
 const dataBR = (d: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
 
 export const MENSAGEM_ASSINATURA_BLOQUEADA = "Assinatura pendente: o sistema está somente leitura. Nada foi apagado.";
+/** A recusa de gravar para a empresa que cancelou (não há nada pendente: é assinar de novo). */
+export const MENSAGEM_ASSINATURA_CANCELADA_BLOQUEIO = "Assinatura cancelada: o sistema está somente leitura até assinar de novo. Nada foi apagado.";
 export const MENSAGEM_ASSINATURA_CANCELADA = "Assinatura cancelada: o sistema está somente leitura até assinar de novo. Nada foi apagado.";
 export const MENSAGEM_TESTE_ACABOU = "O teste grátis acabou: o sistema está somente leitura até assinar. Nada foi apagado.";
 

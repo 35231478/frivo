@@ -141,8 +141,14 @@ pede confirmação e entra no histórico da empresa, com data e quem fez:
   até o fim do mês pago (no teste, até o fim do teste) e depois fica somente leitura, sem apagar nada. A linha mostra
   "Cancelada" e "uso até". Assinar de novo antes do fim do mês pago não cobra esse período outra vez: a 1ª fatura
   vence no dia seguinte ao "uso até".
+  - A confirmação tem "Voltar" e "Cancelar assinatura" em vermelho. A recusa de gravar diz "Assinatura cancelada",
+    não "Assinatura pendente".
+  - A própria empresa ainda não cancela pela tela: o Edione decide.
   - Assinatura removida no painel do Asaas também cancela, pelo aviso `SUBSCRIPTION_DELETED` (o Frivo relê a
     assinatura no Asaas antes) ou pelo cron diário. Assinatura não encontrada no Asaas (404) nunca cancela.
+
+**Estorno e contestação** não travam o acesso. A empresa aparece por 90 dias com o selo "Estorno" ou "Contestação",
+o valor e a data, e o resumo avisa quantas são. Se a contestação volta a paga, o selo da fatura some.
 
 O resumo do topo mostra a receita por mês (assinantes em dia), assinantes, empresas em teste, testes que acabam em 7
 dias, garantias que acabam em 60 dias (sem reajuste marcado), atrasados e o recebido em cada um dos últimos 6 meses.
@@ -212,5 +218,6 @@ Cupons, empresas e resumo (`depois-cupom*`, `depois-cupons-*`, `depois-empresa-*
 Cancelamento (`depois-cancelar-*`, `depois-cancelada-*`):
 
 - `cancelar-menu`, `cancelar-confirmar`: a ação no menu da empresa e a confirmação;
+- `estorno-painel`: o aviso no resumo e o selo "Contestação" na linha da empresa;
 - `cancelada-painel`: a linha com "Cancelada" e "uso até", fora da receita e dos assinantes;
 - `cancelada-uso`, `cancelada-leitura`: a tela da empresa antes e depois do "uso até", com a faixa do topo.

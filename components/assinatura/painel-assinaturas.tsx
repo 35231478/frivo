@@ -10,7 +10,7 @@ import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
-import { ArrowLeftRight, Ban, CalendarPlus, CalendarX, CircleX, Gift, History, Power, RotateCcw, Ticket, TrendingUp } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Ban, CalendarPlus, CalendarX, CircleX, Gift, History, Power, RotateCcw, Ticket, TrendingUp } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
 import { AVISO_REAJUSTE_DIAS, dataMinimaDoReajuste, garantiaAcabando } from "@/lib/assinatura/reajuste";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -187,7 +187,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
       cancelar: {
         titulo: `Cancelar a assinatura de ${l.nome}?`,
         mensagem: "A cobrança para no Asaas. A empresa usa até o fim do mês pago e depois fica somente leitura. Nada é apagado.",
-        confirmarTexto: "Cancelar assinatura", ok: "Assinatura cancelada.",
+        confirmarTexto: "Cancelar assinatura", cancelarTexto: "Voltar", perigo: true, ok: "Assinatura cancelada.",
       },
       "ligar-cobranca": {
         titulo: `Ligar a cobrança de ${l.nome}?`,
@@ -197,7 +197,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
       "cancelar-reajuste": {
         titulo: `Cancelar o reajuste de ${l.nome}?`,
         mensagem: `O valor continua ${reais(l.valorCentavos)} por mês. Com o aviso já enviado, o cancelamento vai por e-mail.`,
-        confirmarTexto: "Cancelar reajuste", ok: "Reajuste cancelado.",
+        confirmarTexto: "Cancelar reajuste", cancelarTexto: "Voltar", ok: "Reajuste cancelado.",
       },
       isentar: { titulo: `Isentar ${l.nome}?`, mensagem: "A empresa usa o Frivo sem cobrança. As faturas que já existem não mudam.", confirmarTexto: "Isentar", ok: "Empresa isenta." },
       "tirar-isencao": { titulo: `Tirar a isenção de ${l.nome}?`, mensagem: "A empresa volta a ter a assinatura cobrada.", confirmarTexto: "Tirar isenção", ok: "Isenção retirada." },
@@ -256,6 +256,12 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
           <Kpi rotulo="Garantia acaba em 60 dias"><span data-garantias-acabando>{resumo.garantiasAcabando}</span></Kpi>
           <Kpi rotulo="Atrasados">{resumo.emAtraso}{resumo.somenteLeitura > 0 ? ` (${resumo.somenteLeitura} só leitura)` : ""}</Kpi>
         </dl>
+        {resumo.estornos > 0 && (
+          <p role="status" className="flex items-center gap-2 rounded-card border border-atrasado/30 bg-atrasado-claro px-4 py-2.5 text-sm text-atrasado-texto" data-aviso-estornos>
+            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden />
+            {resumo.estornos === 1 ? "1 empresa com estorno ou contestação" : `${resumo.estornos} empresas com estorno ou contestação`} nos últimos 90 dias. O acesso não trava.
+          </p>
+        )}
         <div className="bg-white border border-surface-border rounded-card shadow-card p-4" data-receita-meses>
           <h3 className="text-sm font-medium text-ink mb-2">Recebido por mês</h3>
           <ul className="grid grid-cols-3 sm:grid-cols-6 gap-3">
@@ -308,6 +314,12 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                   <StatusPill tom={l.cancelada ? "atencao" : TOM_FASE[l.fase]} tamanho="sm" data-cancelada={l.cancelada ? "" : undefined}>{l.rotulo}</StatusPill>
                   {l.fase === "TESTE" && l.testeAte && <div className="text-xs text-ink-muted mt-0.5">até {dataBR(l.testeAte)}</div>}
                   {l.cancelada && l.acessoAte && <div className="text-xs text-ink-muted mt-0.5">{l.fase === "LEITURA" ? "somente leitura" : `uso até ${dataBR(l.acessoAte)}`}</div>}
+                  {l.estorno && (
+                    <div className="mt-1" data-estorno-empresa={l.estorno.tipo}>
+                      <StatusPill tom="atrasado" tamanho="sm">{l.estorno.tipo === "CONTESTACAO" ? "Contestação" : "Estorno"}</StatusPill>
+                      <span className="ml-1.5 text-xs text-ink-muted">{reais(l.estorno.valorCentavos)} em {dataBR(l.estorno.data)}</span>
+                    </div>
+                  )}
                   {!l.cancelada && l.diasAtraso > 0 && <div className="text-xs text-ink-muted mt-0.5">{l.diasAtraso} {l.diasAtraso === 1 ? "dia" : "dias"} de atraso</div>}
                 </div>
                 <div className="row-start-3 md:row-start-auto text-ink min-w-0">

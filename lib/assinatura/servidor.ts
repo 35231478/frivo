@@ -574,6 +574,8 @@ export interface LinhaPainel {
   /** Cancelada: o último dia de uso normal; null = não cancelada. */
   acessoAte: string | null;
   cancelada: boolean;
+  /** Estorno ou contestação (chargeback) nos últimos 90 dias: o acesso não trava, mas o dono fica sabendo. */
+  estorno: { tipo: "ESTORNO" | "CONTESTACAO"; data: string; valorCentavos: number } | null;
 }
 
 /** Os últimos 6 meses (AAAA-MM), do mais antigo ao atual. */
@@ -582,6 +584,10 @@ function ultimosMeses(agora: Date, n = 6): string[] {
   const primeiro = `${hoje.slice(0, 7)}-01`;
   return Array.from({ length: n }, (_, i) => somarMeses(primeiro, i - (n - 1)).slice(0, 7));
 }
+
+/** Estorno e contestação aparecem no painel do dono por 90 dias. */
+const DIAS_DO_AVISO_DE_ESTORNO = 90;
+const EVENTOS_DE_CONTESTACAO = ["PAYMENT_CHARGEBACK_REQUESTED", "PAYMENT_CHARGEBACK_DISPUTE", "PAYMENT_AWAITING_CHARGEBACK_REVERSAL"] as const;
 
 export async function painelDoDono(agora: Date = new Date()) {
   const [empresas, planos] = await Promise.all([
@@ -603,10 +609,23 @@ export async function painelDoDono(agora: Date = new Date()) {
   ]);
   const meses = ultimosMeses(agora);
   const hojePainel = chaveDiaCivil(hojeDiaCivil(agora));
-  const [pagas, cupons] = await Promise.all([
+  const [pagas, cupons, estornadas] = await Promise.all([
     prisma.cobrancaFrivo.findMany({ where: { situacao: "PAGA", pagaEm: { gte: diaCivilDeChave(`${meses[0]}-01`)! } }, select: { valorCentavos: true, pagaEm: true } }),
     listarCupons(),
+    prisma.cobrancaFrivo.findMany({
+      where: { situacao: "ESTORNADA", atualizadoEm: { gte: new Date(agora.getTime() - DIAS_DO_AVISO_DE_ESTORNO * 86_400_000) } },
+      orderBy: { atualizadoEm: "desc" }, select: { empresaId: true, asaasCobrancaId: true, valorCentavos: true, atualizadoEm: true },
+    }),
   ]);
+  const contestadas = new Set(estornadas.length ? (await prisma.avisoAsaas.findMany({
+    where: { asaasCobrancaId: { in: estornadas.map((c) => c.asaasCobrancaId) }, tipo: { in: [...EVENTOS_DE_CONTESTACAO] } },
+    select: { asaasCobrancaId: true },
+  })).map((a) => a.asaasCobrancaId) : []);
+  const estornoDa = new Map<string, LinhaPainel["estorno"]>();
+  for (const c of estornadas) {
+    if (estornoDa.has(c.empresaId)) continue; // a mais recente
+    estornoDa.set(c.empresaId, { tipo: contestadas.has(c.asaasCobrancaId) ? "CONTESTACAO" : "ESTORNO", data: chaveDiaCivil(c.atualizadoEm), valorCentavos: c.valorCentavos });
+  }
   const linhas: LinhaPainel[] = empresas.map((e) => {
     const a = e.assinaturaFrivo;
     const estado = estadoDe(a, a?.cobrancas ?? [], agora);
@@ -621,6 +640,7 @@ export async function painelDoDono(agora: Date = new Date()) {
       diasDeTeste: estado.fase === "TESTE" ? estado.diasDeTeste : null,
       precoGarantidoAte: a?.precoGarantidoAte ? chaveDiaCivil(a.precoGarantidoAte) : null,
       reajuste: reajusteDe(a),
+      estorno: estornoDa.get(e.id) ?? null,
     };
   });
   // O recebido em cada um dos últimos 6 meses (faturas pagas, pelo dia do pagamento em Brasília)
@@ -643,6 +663,8 @@ export async function painelDoDono(agora: Date = new Date()) {
     testesAcabando: linhas.filter((l) => l.fase === "TESTE" && l.diasDeTeste !== null && l.diasDeTeste <= 7).length,
     /** Preço garantido que termina nos próximos 60 dias, sem reajuste marcado (o dono decide se reajusta). */
     garantiasAcabando: linhas.filter((l) => l.fase !== "ISENTA" && garantiaAcabando(l.precoGarantidoAte, hojePainel) && !l.reajuste).length,
+    /** Empresas com estorno ou contestação nos últimos 90 dias (não trava; só avisa o dono). */
+    estornos: linhas.filter((l) => l.estorno).length,
     receitaPorMes,
   };
   return { modo: modoAsaas(), planos, linhas, resumo, cupons };
