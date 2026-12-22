@@ -22,6 +22,8 @@ export const ENTIDADES = [
   "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo", "fornecedores", "centros-custo", "categorias-produto", "kits-material",
   // Etiquetas QR (lib/qrcodes/regras.ts)
   "qrcodes",
+  // Faturas: só seleção e exportar (cancelar segue pelo detalhe, um a um)
+  "faturas",
 ] as const;
 export type Entidade = (typeof ENTIDADES)[number];
 
@@ -67,6 +69,8 @@ export interface DefEntidade {
   singular: string;
   plural: string;
   acoes: Partial<Record<AcaoItem, DefAcao>>;
+  /** A permissão que abre a lista, quando não é "<modulo> › visualizar" (faturas: "Financeiro › Faturas") */
+  verLista?: Requisito;
 }
 
 export const ENTIDADE: Record<Entidade, DefEntidade> = {
@@ -188,6 +192,7 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
       },
     },
   },
+  faturas: { modulo: "financeiro", verLista: ["financeiro", "medicoes"], singular: "fatura", plural: "faturas", acoes: {} },
 };
 
 /** Ações em massa de um cadastro padronizado: inativar/reativar com a permissão do registro. */
@@ -209,7 +214,7 @@ function acoesCadastro(singular: string, plural: string, feminino = false, requi
 
 /** Exportar: ver a lista + "Relatórios › Exportar". */
 export function requisitosExportar(entidade: Entidade): Requisito[][] {
-  return [[[ENTIDADE[entidade].modulo, "visualizar"]], [["relatorios", "exportar"]]];
+  return [[verLista(entidade)], [["relatorios", "exportar"]]];
 }
 
 /**
@@ -227,7 +232,12 @@ export function podeExportar(permissoes: Permissoes | null | undefined, role: st
 }
 
 export function podeVerLista(permissoes: Permissoes | null | undefined, role: string | undefined, entidade: Entidade) {
-  return pode(permissoes, ENTIDADE[entidade].modulo, "visualizar", role);
+  const [m, a] = verLista(entidade);
+  return pode(permissoes, m, a, role);
+}
+
+function verLista(entidade: Entidade): Requisito {
+  return ENTIDADE[entidade].verLista ?? [ENTIDADE[entidade].modulo, "visualizar"];
 }
 
 /** O perfil tem alguma ação em massa nesta lista? (sem nenhuma, a lista não mostra checkboxes) */
