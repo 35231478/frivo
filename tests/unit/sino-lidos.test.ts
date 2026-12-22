@@ -123,6 +123,8 @@ describe("os avisos do número", () => {
       cadastrosAConferir: null,
       // Retorno programado: a manutenção a confirmar fica no painel, fora do número
       retornosAConfirmar: null,
+      // Cobrança C5: despesa possivelmente duplicada e receita de serviço sem NFS-e ficam fora do número (no sino e no painel)
+      despesasDuplicadas: null, receitasSemNfse: null,
     });
   });
 });

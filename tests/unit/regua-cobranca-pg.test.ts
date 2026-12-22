@@ -1,0 +1,251 @@
+/**
+ * Cobrança C2, PostgreSQL real, rotina e rotas reais (só o Resend é de mentira): a régua de cobrança por e-mail.
+ *  - D-3 e D0 saem com o "Lembrete de vencimento"; D+3 e D+7 com o "Cobrança em atraso"; a etapa perdida sai dentro da
+ *    janela; a parcela vencida há muito tempo não recebe nada;
+ *  - para quando paga (recebida, perda, excluída) e respeita o saldo; cliente fora da régua e preferência "receber
+ *    lembretes" desligada; sem e-mail de cobrança: registrado, sem histórico;
+ *  - cada envio fica no histórico da parcela ("Frivo", COBRANCA_ENVIADA) e no lembrete com a chave única;
+ *  - rodar de novo no mesmo dia não repete; a parcela que já recebeu outro e-mail hoje fica para amanhã;
+ *  - o limite de lembretes por parcela; a falha do envio tenta de novo no dia seguinte;
+ *  - multiempresa: régua desligada ou sem e-mail transacional não manda; nada de outra empresa nas rotas;
+ *  - as rotas: ler (Contas a receber ou ver Configurações), salvar (Configurações › gerenciar), clientes fora, prévia,
+ *    e a rotina só com o segredo do cron.
+ *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/regua-cobranca-pg
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { NextRequest } from "next/server";
+import { permissoesTotais, permissoesVazias } from "@/lib/permissoes";
+import { hojeDiaCivil } from "@/lib/fuso";
+import { criptografar } from "@/lib/crypto";
+
+const URL_PG = process.env.PG_TESTE_URL;
+const SCHEMA = `teste_regua_cobr_${process.pid}`;
+const RAIZ = path.resolve(__dirname, "../..");
+const DIA_MS = 86_400_000;
+/** O vencimento a tantos dias de atraso hoje (negativo = faltam) */
+const venc = (atraso: number) => hojeDiaCivil(new Date(), -atraso);
+
+const sessao = vi.hoisted(() => ({ atual: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+const resend = vi.hoisted(() => ({ enviados: [] as any[], falhar: false }));
+vi.mock("resend", () => ({
+  Resend: class {
+    emails = { send: async (m: any) => { resend.enviados.push(m); return resend.falhar ? { error: { message: "Domínio não verificado" } } : { data: { id: "x" } }; } };
+  },
+}));
+const logar = (o: { empresaId?: string; perfil?: "tudo" | "receber" | "nada" } = {}) => {
+  const { empresaId = "e1", perfil = "tudo" } = o;
+  const permissoes = perfil === "tudo" ? permissoesTotais() : permissoesVazias();
+  if (perfil === "receber") { permissoes.financeiro.visualizar = true; permissoes.financeiro.contasReceber = true; }
+  sessao.atual = { user: { id: empresaId === "e1" ? "u1" : "u2", name: "Ana", email: "ana@x.com", empresaId, role: "OPERADOR", permissoes, tecnicoId: null } };
+};
+async function chamar(rota: string, metodo: string, corpo?: unknown, headers: Record<string, string> = {}) {
+  const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
+  const req = new NextRequest("http://localhost/api/x", { method: metodo, headers: { "Content-Type": "application/json", ...headers }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+  const res: Response = await mod[metodo](req, { params: Promise.resolve({}) });
+  return { status: res.status, json: await res.json().catch(() => null) };
+}
+
+vi.setConfig({ testTimeout: 120_000 });
+
+describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreSQL real)", () => {
+  let prisma: any;
+  let srv: typeof import("@/lib/financeiro/regua-cobranca-server");
+  const lembretes = async (conta: string) => (await prisma.cobrancaLembrete.findMany({ where: { contaReceberId: conta }, orderBy: { etapa: "asc" } }))
+    .map((l: any) => `${l.etapa} ${l.status}`);
+  const eventos = (conta: string) => prisma.contaReceberEvento.findMany({ where: { contaReceberId: conta, tipo: "COBRANCA_ENVIADA" }, orderBy: { criadoEm: "asc" } });
+
+  beforeAll(async () => {
+    const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=8`;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
+      cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe",
+    });
+    process.env.DATABASE_URL = url;
+    process.env.CRON_SECRET = "segredo-teste";
+    // A chave do e-mail é guardada criptografada (lib/crypto): no CI não há NEXTAUTH_SECRET no ambiente
+    process.env.NEXTAUTH_SECRET ||= "segredo-de-teste-0123456789abcdef";
+    (globalThis as any).prisma = undefined;
+    ({ prisma } = await import("@/lib/prisma"));
+    srv = await import("@/lib/financeiro/regua-cobranca-server");
+    await prisma.empresa.createMany({ data: [
+      { id: "e1", nome: "Clima Total", cnpj: "12345678000190", email: "e@x.com" },
+      { id: "e2", nome: "Régua desligada", cnpj: "98765432000110", email: "o@x.com" },
+      { id: "e3", nome: "Sem e-mail", cnpj: "11222333000144", email: "s@x.com" },
+    ] });
+    await prisma.configuracao.createMany({ data: [
+      { empresaId: "e1", reguaCobrancaAtiva: true }, { empresaId: "e2", reguaCobrancaAtiva: false }, { empresaId: "e3", reguaCobrancaAtiva: true },
+    ] });
+    await prisma.emailConfig.createMany({ data: [
+      { empresaId: "e1", ativo: true, apiKey: criptografar("re_teste"), remetente: "cobranca@ct.com.br", nomeRemetente: "Clima Total" },
+      { empresaId: "e2", ativo: true, apiKey: criptografar("re_teste"), remetente: "cobranca@o.com.br", nomeRemetente: "Outra" },
+    ] });
+    await prisma.usuario.createMany({ data: [
+      { id: "u1", empresaId: "e1", nome: "Ana", email: "a@x.com", senha: "x" },
+      { id: "u2", empresaId: "e2", nome: "Beto", email: "b@x.com", senha: "x" },
+    ] });
+    await prisma.cliente.createMany({ data: [
+      { id: "k1", empresaId: "e1", nome: "Condomínio Alfa", cpfCnpj: "11111111000111", emailsFaturamento: ["financeiro@alfa.com"], emailsCopia: ["sindico@alfa.com"] },
+      { id: "k2", empresaId: "e1", nome: "Fora da régua", cpfCnpj: "22222222000122", emailsFaturamento: ["f@fora.com"], reguaCobrancaAtiva: false },
+      { id: "k3", empresaId: "e1", nome: "Sem lembretes", cpfCnpj: "33333333000133", emailsFaturamento: ["f@sem.com"], emailReceberLembretes: false },
+      { id: "k4", empresaId: "e1", nome: "Sem e-mail", cpfCnpj: "44444444000144" },
+      { id: "k9", empresaId: "e2", nome: "Cliente da outra", cpfCnpj: "99999999000199", emailsFaturamento: ["f@outra.com"] },
+      { id: "k8", empresaId: "e3", nome: "Cliente da sem e-mail", cpfCnpj: "88888888000188", emailsFaturamento: ["f@semmail.com"] },
+    ] });
+    const cr = (id: string, atraso: number, x: Record<string, unknown> = {}) => ({
+      id, empresaId: "e1", clienteId: "k1", numero: `R-${id}`, descricao: `Manutenção ${id}`, valor: 100,
+      status: atraso > 0 ? "ATRASADO" : "A_RECEBER", dataVencimento: venc(atraso), ...x,
+    });
+    await prisma.contaReceber.createMany({ data: [
+      cr("crA", -3), cr("crB", 0), cr("crC", 3), cr("crD", 7), cr("crE", 5), cr("crF", 39), cr("crP", 0, { valorRecebido: 40 }),
+      cr("crR", 0, { status: "RECEBIDO", valorRecebido: 100 }), cr("crX", 0, { status: "CANCELADO", excluidaEm: new Date() }), cr("crL", 3, { status: "PERDA", perdaEm: new Date() }),
+      cr("crO", 0), cr("crG", 1),
+      cr("crK2", 0, { clienteId: "k2" }), cr("crK3", 0, { clienteId: "k3" }), cr("crK4", 0, { clienteId: "k4" }),
+      { ...cr("cr9", 0), empresaId: "e2", clienteId: "k9" }, { ...cr("cr8", 0), empresaId: "e3", clienteId: "k8" },
+    ] });
+    // A parcela crO já recebeu outro e-mail hoje (o boleto): o lembrete fica para amanhã
+    await prisma.emailLog.create({ data: { empresaId: "e1", para: "financeiro@alfa.com", assunto: "Boleto", referenciaId: "crO", referenciaTipo: "ContaReceber", status: "ENVIADO" } });
+  }, 240_000);
+
+  beforeEach(() => { resend.enviados.length = 0; resend.falhar = false; logar(); });
+
+  afterAll(async () => {
+    await prisma?.$disconnect();
+    if (URL_PG) execFileSync("psql", [URL_PG, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
+  });
+
+  it("a prévia do dia: as parcelas com etapa hoje, a etapa e para quem vai (ou por que não vai)", async () => {
+    const itens = await srv.previaDoDia("e1");
+    const por = Object.fromEntries(itens.map((i) => [i.contaId, i]));
+    expect(Object.keys(por).sort()).toEqual(["crA", "crB", "crC", "crD", "crE", "crG", "crK3", "crK4", "crO", "crP"]);
+    expect(por.crA).toMatchObject({ etapa: -3, para: ["financeiro@alfa.com"], motivo: null, saldo: 100 });
+    expect(por.crE.etapa).toBe(3); // a etapa D+3 perdida (há 2 dias) ainda sai
+    expect(por.crG.etapa).toBe(0); // venceu ontem: o D0 ainda sai (a rotina não rodou ontem)
+    expect(por.crP.saldo).toBe(60);
+    expect(por.crK3.motivo).toBe("O cliente não recebe lembretes por e-mail");
+    expect(por.crK4.motivo).toBe("Sem e-mail de cobrança no cliente");
+  });
+
+  it("a rotina: manda os lembretes de hoje, com o modelo certo, e registra tudo", async () => {
+    const r = await srv.processarReguaCobranca();
+    expect(r).toEqual({ empresas: 1, enviados: 7, semDestinatario: 2, falhas: 0, outroEmailHoje: 1 });
+    const assuntos = Object.fromEntries(resend.enviados.map((m) => [m.subject.includes("atraso") ? "atraso" : "lembrete", true]));
+    expect(assuntos).toEqual({ atraso: true, lembrete: true });
+    expect(resend.enviados.every((m) => [m.to].flat().includes("financeiro@alfa.com"))).toBe(true);
+    expect([resend.enviados[0].cc].flat()).toContain("sindico@alfa.com");
+    const porAssunto = (frag: string) => resend.enviados.filter((m) => m.subject.includes(frag)).length;
+    expect(porAssunto("atraso")).toBe(3); // crC, crD, crE
+    expect(await lembretes("crA")).toEqual(["-3 ENVIADO"]);
+    expect(await lembretes("crD")).toEqual(["7 ENVIADO"]);
+    expect(await lembretes("crK3")).toEqual(["0 SEM_DESTINATARIO"]);
+    expect(await lembretes("crK4")).toEqual(["0 SEM_DESTINATARIO"]);
+    for (const id of ["crF", "crR", "crX", "crL", "crO", "crK2", "cr9", "cr8"]) expect(await lembretes(id), id).toEqual([]);
+    const ev = await eventos("crC");
+    expect(ev).toHaveLength(1);
+    expect(ev[0]).toMatchObject({ usuarioId: null, empresaId: "e1" });
+    expect(ev[0].detalhe).toBe("Lembrete automático D+3 (3 dias depois do vencimento) por e-mail para financeiro@alfa.com, sindico@alfa.com");
+    expect(await eventos("crK3")).toHaveLength(0);
+    // O log do e-mail, como os outros e-mails da parcela
+    expect(await prisma.emailLog.count({ where: { referenciaId: "crA", status: "ENVIADO" } })).toBe(1);
+  });
+
+  it("rodar de novo no mesmo dia não repete nenhum lembrete", async () => {
+    const r = await srv.processarReguaCobranca();
+    expect(r.enviados).toBe(0);
+    expect(resend.enviados).toHaveLength(0);
+    expect(await eventos("crA")).toHaveLength(1);
+  });
+
+  it("amanhã: a parcela que tinha outro e-mail recebe o D0 (na janela); as outras esperam a próxima etapa", async () => {
+    const amanha = new Date(Date.now() + DIA_MS);
+    const r = await srv.processarReguaCobranca({ agora: amanha });
+    expect(resend.enviados.map((m) => [m.to].flat()[0])).toEqual(["financeiro@alfa.com"]);
+    expect(r.enviados).toBe(1);
+    expect(await lembretes("crO")).toEqual(["0 ENVIADO"]);
+    expect(await lembretes("crA")).toEqual(["-3 ENVIADO"]);
+  });
+
+  it("paga, para: a parcela recebida não recebe o próximo lembrete", async () => {
+    await prisma.contaReceber.update({ where: { id: "crB" }, data: { status: "RECEBIDO", valorRecebido: 100 } });
+    const em3 = new Date(Date.now() + 3 * DIA_MS); // crB chegaria a D+3
+    await srv.processarReguaCobranca({ agora: em3 });
+    expect(await lembretes("crB")).toEqual(["0 ENVIADO"]);
+  });
+
+  it("o limite por parcela: com 1, o D+7 de quem já recebeu o D+3 não sai; com 4, sai", async () => {
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reguaCobrancaMaxEnvios: 1 } });
+    const em4 = new Date(Date.now() + 4 * DIA_MS); // crC chega a D+7
+    expect((await srv.processarReguaCobranca({ agora: em4 })).enviados).toBe(0);
+    expect(await lembretes("crC")).toEqual(["3 ENVIADO"]);
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reguaCobrancaMaxEnvios: 4 } });
+    await srv.processarReguaCobranca({ agora: em4 });
+    expect(await lembretes("crC")).toEqual(["3 ENVIADO", "7 ENVIADO"]);
+  });
+
+  it("a falha do envio fica como erro e tenta de novo no dia seguinte", async () => {
+    await prisma.contaReceber.create({ data: { id: "crN", empresaId: "e1", clienteId: "k1", numero: "R-N", descricao: "Nova", valor: 50, status: "A_RECEBER", dataVencimento: venc(-3) } });
+    resend.falhar = true;
+    const r = await srv.processarReguaCobranca();
+    expect(r.falhas).toBe(1);
+    expect(await lembretes("crN")).toEqual(["-3 ERRO"]);
+    expect(await eventos("crN")).toHaveLength(0);
+    resend.falhar = false;
+    await srv.processarReguaCobranca({ agora: new Date(Date.now() + DIA_MS) });
+    expect(await lembretes("crN")).toEqual(["-3 ENVIADO"]);
+    expect(await eventos("crN")).toHaveLength(1);
+  });
+
+  it("rotas: ler com Contas a receber; salvar só com Configurações › gerenciar; o que não vale é recusado", async () => {
+    logar({ perfil: "receber" });
+    const lido = await chamar("configuracoes/regua-cobranca", "GET");
+    expect(lido.status).toBe(200);
+    expect(lido.json).toMatchObject({ ativa: true, dias: [-3, 0, 3, 7], maxEnvios: 4, emailAtivo: true, clientesFora: [{ id: "k2" }] });
+    expect((await chamar("configuracoes/regua-cobranca", "PUT", { ativa: false, dias: [0], maxEnvios: 1 })).status).toBe(403);
+    logar({ perfil: "nada" });
+    expect((await chamar("configuracoes/regua-cobranca", "GET")).status).toBe(403);
+    logar();
+    expect((await chamar("configuracoes/regua-cobranca", "PUT", { ativa: true, dias: [0, 0], maxEnvios: 2 })).status).toBe(400);
+    expect((await chamar("configuracoes/regua-cobranca", "PUT", { ativa: true, dias: [-31], maxEnvios: 2 })).status).toBe(400);
+    expect((await chamar("configuracoes/regua-cobranca", "PUT", { ativa: true, dias: [1], maxEnvios: 0 })).status).toBe(400);
+    const salvo = await chamar("configuracoes/regua-cobranca", "PUT", { ativa: true, dias: [5, -1, 0], maxEnvios: 3 });
+    expect(salvo).toEqual({ status: 200, json: { ativa: true, dias: [-1, 0, 5], maxEnvios: 3 } });
+    // A outra empresa não muda
+    expect(await prisma.configuracao.findUnique({ where: { empresaId: "e2" }, select: { reguaCobrancaDias: true } })).toEqual({ reguaCobrancaDias: [-3, 0, 3, 7] });
+  });
+
+  it("a tela geral de Configurações (que manda a configuração INTEIRA de volta) continua salvando e não mexe na régua", async () => {
+    logar();
+    const geral = await chamar("configuracoes", "GET");
+    expect(geral.status).toBe(200);
+    expect(geral.json).toMatchObject({ reguaCobrancaAtiva: true, reguaCobrancaDias: [-1, 0, 5], reguaCobrancaMaxEnvios: 3 });
+    const volta = await chamar("configuracoes", "PUT", { ...geral.json, reguaCobrancaAtiva: false, reguaCobrancaDias: [9], reguaCobrancaMaxEnvios: 1 });
+    expect(volta.status).toBe(200);
+    expect(await prisma.configuracao.findUnique({ where: { empresaId: "e1" }, select: { reguaCobrancaAtiva: true, reguaCobrancaDias: true, reguaCobrancaMaxEnvios: true } }))
+      .toEqual({ reguaCobrancaAtiva: true, reguaCobrancaDias: [-1, 0, 5], reguaCobrancaMaxEnvios: 3 });
+  });
+
+  it("clientes fora da régua: tirar e pôr de volta; cliente de outra empresa não muda", async () => {
+    expect((await chamar("configuracoes/regua-cobranca/clientes", "POST", { clienteId: "k1", ativa: false })).json.clientesFora.map((c: any) => c.id)).toEqual(["k1", "k2"]);
+    expect((await chamar("configuracoes/regua-cobranca/clientes", "POST", { clienteId: "k1", ativa: true })).json.clientesFora.map((c: any) => c.id)).toEqual(["k2"]);
+    expect((await chamar("configuracoes/regua-cobranca/clientes", "POST", { clienteId: "k9", ativa: false })).status).toBe(404);
+    expect((await prisma.cliente.findUnique({ where: { id: "k9" } })).reguaCobrancaAtiva).toBe(true);
+    logar({ perfil: "receber" });
+    expect((await chamar("configuracoes/regua-cobranca/clientes", "POST", { clienteId: "k1", ativa: false })).status).toBe(403);
+  });
+
+  it("a prévia pela rota é da empresa da sessão", async () => {
+    logar({ empresaId: "e2" });
+    const r = await chamar("configuracoes/regua-cobranca/previa", "GET");
+    expect(r.status).toBe(200);
+    expect(r.json.itens.map((i: any) => i.contaId)).toEqual(["cr9"]); // a prévia mostra mesmo com a régua desligada
+  });
+
+  it("a rotina só roda com o segredo do cron", async () => {
+    expect((await chamar("cron/regua-cobranca", "GET")).status).toBe(401);
+    expect((await chamar("cron/regua-cobranca", "GET", undefined, { authorization: "Bearer errado" })).status).toBe(401);
+    const r = await chamar("cron/regua-cobranca", "GET", undefined, { authorization: "Bearer segredo-teste" });
+    expect(r.status).toBe(200);
+    expect(r.json).toMatchObject({ ok: true, empresas: 1 });
+  });
+});

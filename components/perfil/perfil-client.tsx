@@ -20,6 +20,7 @@ import { Camera, MonitorSmartphone } from "lucide-react";
 import { NotificacoesAparelho } from "@/components/push/notificacoes-aparelho";
 import { PreferenciaTelaInicial } from "@/components/inicio/preferencia-tela-inicial";
 import { MinhasComissoes } from "@/components/perfil/minhas-comissoes";
+import { DoisFatores } from "@/components/perfil/dois-fatores";
 import { abaInicialDoPerfil, abasDoPerfil, alteracoesDoPerfil, linhaDaConta, type AbaPerfil } from "@/lib/perfil/abas";
 
 interface Initial {
@@ -79,7 +80,7 @@ function Bloco({ titulo, descricao, children, rodape, ...dados }: {
 
 /**
  * "Meu perfil" — no painel (/perfil) e no app do técnico (Meus dados). Um cabeçalho (foto, nome, e-mail e o
- * perfil de acesso UMA vez) e três abas: Dados (foto, nome, e-mail, telefone), Segurança (senha e sessões) e
+ * perfil de acesso UMA vez) e três abas: Dados (foto, nome, e-mail, telefone), Segurança (senha, verificação em duas etapas e sessões) e
  * Preferências (as notificações deste aparelho; só existe quando o push está ligado). As regras moram em
  * lib/perfil/abas.
  */
@@ -372,6 +373,12 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
                       <Input type="password" value={confirmar} onChange={(e) => setConfirmar(e.target.value)} autoComplete="new-password" />
                     </FormField>
                   </FormGrid>
+                </Bloco>
+                <Bloco
+                  titulo="Verificação em duas etapas"
+                  descricao="Ao entrar, além da senha, o código do aplicativo autenticador do celular." data-bloco="dois-fatores"
+                >
+                  <DoisFatores />
                 </Bloco>
                 <Bloco titulo="Sessões e aparelhos" descricao="Onde esta conta está conectada." data-bloco="sessoes">
                   <div className="flex items-start gap-3">
