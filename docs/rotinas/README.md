@@ -90,8 +90,8 @@ O caminho de emissão, a conferência diária (`/api/cron/conferir-boletos`) e o
 ## O que fica em aberto
 
 - **Notas recebidas:** a nota é gravada antes da conta a pagar. Se a segunda parte falhar, a conta não nasce, e nada a retoma.
-- **Relatórios agendados:** um envio que morreu no meio fica sem conclusão. A chave do dia não deixa repetir; falta retomar. Aviso da sessão do financeiro (22/12): com uns 120 agendamentos, a função estoura os 300 s perto do 100º; os mais novos ficam sem sair naquele dia. Caminho: parar antes do prazo e liberar o ENVIANDO antigo.
-- **Régua de cobrança, WhatsApp:** com o e-mail da régua desligado, o WhatsApp também não sai (a rotina só pega empresas com `reguaCobrancaAtiva`). Caminho, como no Conta Azul: cada canal liga sozinho.
+- **Relatórios agendados:** um envio que morreu no meio fica sem conclusão. A chave do dia não deixa repetir; falta retomar. Aviso da sessão do financeiro (22/12): com uns 120 agendamentos, a função estoura os 300 s perto do 100º; os mais novos ficam sem sair naquele dia. Correção no #1412: a rotina roda em partes, continua de onde parou e libera o ENVIANDO antigo.
+- **Régua de cobrança, WhatsApp:** com o e-mail da régua desligado, o WhatsApp também não sai (a rotina só pega empresas com `reguaCobrancaAtiva`). Correção no #1412: como no Conta Azul, cada canal liga sozinho.
 - **Pedidos de compra recorrentes (do master, 22/12):** entrou no catálogo e no registro; a rotina não filtra empresa inativa.
 - **Fuso:** ocorrências (`regras.ts`) e orçamentos a fazer ainda contam dias em milissegundos. A régua usa UTC-3 fixo, o que hoje está certo porque o Brasil não tem horário de verão.
 - **Tempo esgotado:** as chamadas ao Resend e ao web-push não têm limite próprio. Hoje vale o limite da função (`maxDuration`).

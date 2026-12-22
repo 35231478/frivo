@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { responderRotina } from "@/lib/rotinas/servidor";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { processarRecorrencias } from "@/lib/compras/recorrencia-server";
 import { responderRotina } from "@/lib/rotinas/servidor";

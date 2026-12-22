@@ -23,7 +23,8 @@ import {
 import { configOcorrencias, pessoasDaEmpresa, quemTrata, regrasDaEmpresa } from "@/lib/ocorrencias/quem-trata-server";
 import { ABERTA, atualizarEtapas, registrarEvento, semDerrubarOcorrencias } from "@/lib/ocorrencias/servidor";
 import { desligaramEmail } from "@/lib/notificacoes-email/servidor";
-import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
+import { acertoNaRotina, devolverMarca, falhaNaRotina, reservarMarca, soAtivas } from "@/lib/rotinas/servidor";
+import { chaveDiaBR } from "@/lib/fuso";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const curto = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -129,6 +130,9 @@ async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeo
     select: { ...SELECT_AVISO, etapa: true, etapaEm: true, criadoEm: true },
   });
   if (!linhas.length) return 0;
+  // Rotinas: o resumo é diário. A marca do dia é reservada antes de mandar: a segunda rodada do mesmo dia não manda de novo
+  const marca = `resumo-${chaveDiaBR(agora)}`;
+  if (!(await reservarMarca("ocorrencias", empresaId, marca))) return 0;
   const porPessoa = new Map<string, typeof linhas>();
   for (const l of linhas) for (const u of l.responsaveis) porPessoa.set(u, [...(porPessoa.get(u) ?? []), l]);
   const [usuarios, empresa] = await Promise.all([
@@ -139,6 +143,7 @@ async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeo
   // Quem desligou o resumo por e-mail (Meu perfil › Preferências) fica de fora; o sino e o push seguem iguais
   const desligados = await desligaramEmail(usuarios.map((u) => u.id), "OCORRENCIAS");
   let enviados = 0;
+  let falhou = false;
   for (const u of usuarios) {
     const delas = porPessoa.get(u.id) ?? [];
     if (!delas.length || !u.email.trim() || desligados.has(u.id)) continue;
@@ -160,6 +165,8 @@ async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeo
       falhou = true;
     }
   }
+  // Nenhum saiu por erro de envio: devolve a marca (a próxima rodada tenta de novo)
+  if (!enviados && falhou) await devolverMarca("ocorrencias", empresaId, marca);
   return enviados;
 }
 

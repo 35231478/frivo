@@ -29,7 +29,7 @@ async function processar(ctx: Contexto): Promise<{ enviados: number; detalhes: R
   const configs = ativas.filter((c) => comOrcamentos.has(c.empresaId));
 
   // Rotinas: empresa inativa fica de fora; a falha de uma empresa não para as outras (fica registrada e o
-  // administrador vê o aviso)
+  // administrador vê o aviso); falha passageira tenta de novo (o orçamento já lembrado hoje não repete: lembreteEnviadoEm)
   const porId = new Map(configs.map((c) => [c.empresaId, c]));
   await ctx.porEmpresa(porId.keys(), async (empresaId) => {
     const cfg = porId.get(empresaId)!;

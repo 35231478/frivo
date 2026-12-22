@@ -43,10 +43,6 @@ export const ROTINAS = {
     nome: "Relatórios agendados", origem: "AGENDADA", caminho: "/api/cron/relatorios-agendados", cron: "51 9 * * *",
     acao: "Confira o histórico em Relatórios › Agendador de relatórios.", href: "/financeiro/agendador",
   },
-  "compras-recorrentes": {
-    nome: "Pedidos de compra recorrentes", origem: "AGENDADA", caminho: "/api/cron/compras-recorrentes", cron: "17 9 * * *",
-    acao: "Confira as regras em Compras › Recorrentes.", href: "/compras/recorrentes",
-  },
   "faturar-contratos": {
     nome: "Faturamento automático dos contratos", origem: "AGENDADA", caminho: "/api/cron/faturar-contratos", cron: "23 11 * * *",
     acao: "Confira o faturamento parado em Faturamento de contratos.", href: "/financeiro/faturamento-contratos?atencao=1",
