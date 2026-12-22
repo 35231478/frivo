@@ -555,6 +555,9 @@ model Empresa {
   motivosUrgencia         MotivoUrgencia[]
   /// Motivos de pausa da atividade no app do técnico (Configurações › Motivos de pausa)
   motivosPausa            MotivoPausa[]
+  /// NF-e de produto: naturezas de operação e regras fiscais (Configurações › NF-e de produto)
+  naturezasOperacao       NaturezaOperacao[]
+  regrasFiscaisProduto    RegraFiscalProduto[]
   atividadePausas         AtividadePausa[]
   termoTemplates          TermoReferenciaTemplate[]
   qrcodes                 Qrcode[]
@@ -2784,6 +2787,8 @@ model Produto {
   osMateriais        OsMaterial[]
   materiaisCampo     AtividadeMaterial[]
   contagemItens      ContagemEstoqueItem[]
+  /// NF-e de produto: regras fiscais só deste produto
+  regrasFiscais      RegraFiscalProduto[]
 
   @@unique([empresaId, codigo])
   @@index([categoriaProdutoId])
@@ -11255,4 +11260,70 @@ model ClassificacaoAtividade {
 
   @@unique([empresaId, nome])
   @@map("classificacoes_atividade")
+}
+
+/// NF-e de produto (PR1): a NATUREZA DE OPERAÇÃO da nota (venda, remessa, devolução), com o CFOP para dentro e para
+/// fora do estado. Cada empresa recebe as padrão na primeira leitura (lib/nfe/fiscal-produto › NATUREZAS_PADRAO).
+/// Inativa, sai das novas escolhas; não se apaga.
+model NaturezaOperacao {
+  id                        String   @id @default(cuid())
+  empresaId                 String   @map("empresa_id")
+  nome                      String
+  /// VENDA | REMESSA | DEVOLUCAO (a devolução sai com finalidade 4)
+  tipo                      String
+  /// CONTRIBUINTE | NAO_CONTRIBUINTE | ORGAO_PUBLICO; nulo = qualquer destinatário
+  destinatario              String?
+  cfopDentroEstado          String   @map("cfop_dentro_estado")
+  cfopForaEstado            String   @map("cfop_fora_estado")
+  /// A nota sai marcada como para consumidor final (indFinal = 1)
+  consumidorFinal           Boolean  @default(false) @map("consumidor_final")
+  /// Texto que entra nas informações complementares da nota
+  informacoesComplementares String?  @map("informacoes_complementares")
+  ordem                     Int      @default(0)
+  ativo                     Boolean  @default(true)
+  criadoEm                  DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  regras  RegraFiscalProduto[]
+
+  @@unique([empresaId, nome])
+  @@map("naturezas_operacao")
+}
+
+/// NF-e de produto (PR1): a REGRA FISCAL de saída. Vale para um produto, para um NCM (o começo dele: 84, 8415,
+/// 84151011) ou para todos; numa natureza ou em todas. Quando mais de uma serve, vale a de maior prioridade e, no
+/// empate, a mais específica (lib/nfe/fiscal-produto › regraQueVale). Tributação do Simples Nacional (CSOSN).
+model RegraFiscalProduto {
+  id                String    @id @default(cuid())
+  empresaId         String    @map("empresa_id")
+  nome              String
+  /// Nula = todas as naturezas
+  naturezaId        String?   @map("natureza_id")
+  /// Nulo = qualquer produto (ou o NCM abaixo)
+  produtoId         String?   @map("produto_id")
+  /// 2 a 8 dígitos, o começo do NCM; nulo = qualquer NCM
+  ncm               String?
+  prioridade        Int       @default(0)
+  /// Nulo = o CFOP da natureza; com 5 ou 6 na frente acompanha o destino (dentro ou fora do estado)
+  cfop              String?
+  csosn             String    @default("102")
+  /// Alíquota do crédito do ICMS (CSOSN 101), em %
+  aliquotaCreditoSn Decimal?  @map("aliquota_credito_sn") @db.Decimal(5, 2)
+  cstPis            String    @default("49") @map("cst_pis")
+  cstCofins         String    @default("49") @map("cst_cofins")
+  /// Reforma tributária: classificação do IBS/CBS; nula = o padrão da empresa (como no serviço da NFS-e)
+  ibscbsClassTrib   String?   @map("ibscbs_class_trib")
+  /// Texto que entra nas informações complementares quando a regra vale
+  observacao        String?
+  ativo             Boolean   @default(true)
+  criadoEm          DateTime  @default(now()) @map("criado_em")
+
+  empresa  Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  natureza NaturezaOperacao? @relation(fields: [naturezaId], references: [id], onDelete: Cascade)
+  produto  Produto?          @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@index([naturezaId])
+  @@index([produtoId])
+  @@map("regras_fiscais_produto")
 }
