@@ -192,12 +192,61 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
   /* ───────── arquivos exportados ───────── */
 
   it("exportados: competência, extrato, contas a pagar e relação de contas com os mesmos totais da tela", async () => {
-    for (const rota of ["financeiro/competencia/exportar", "financeiro/extrato/exportar", "contas-pagar/exportar"]) {
-      const linhas = await csv(rota, "mes=2026-12");
-      expect(linhas.length, rota).toBeGreaterThan(3);
-    }
+    const total = (linhas: string[][], titulo: string) => soma(coluna(linhas, titulo).filter(Boolean).map(num));
     const comp = await csv("financeiro/competencia/exportar", "mes=2026-12");
-    expect(soma(coluna(comp, comp[0].find((t) => /^valor/i.test(t))!).filter(Boolean).map(num))).toBe(-2551.95);
+    expect(total(comp, "Valor")).toBe(-2551.95);
+    // Extrato: a última linha é o projetado do mês; as realizadas somam 123,45 - 385,40
+    const ext = await csv("financeiro/extrato/exportar", "mes=2026-12");
+    expect(num(coluna(ext, "Saldo").at(-1)!)).toBe(19321.72);
+    const feitas = ext.filter((l) => ["Situação", "Recebido", "Pago"].includes(l[2]));
+    expect(total(feitas, "Valor")).toBe(-261.95);
+    const receber = await csv("contas-receber/exportar", "mes=2026-12");
+    expect([total(receber, "Valor"), total(receber, "Recebido"), total(receber, "Em aberto")]).toEqual([11462.78, 123.45, 11339.33]);
+    const pagar = await csv("contas-pagar/exportar", "mes=2026-12");
+    expect([total(pagar, "Valor"), total(pagar, "Pago"), total(pagar, "Em aberto")]).toEqual([3375.4, 385.4, 2990]);
+    // Relação: em aberto, a vencer, vencendo hoje, vencido, baixado (líquido) e perda, com a despesa negativa
+    const relacao = (mes: string) => csv("financeiro/relatorios/relacao-contas", `formato=csv&mes=${mes}&filtro=vencimento&lados=pagar,receber`);
+    expect((await relacao("2026-12")).at(-1)!.slice(3).map(num)).toEqual([8349.33, -134, 9350, -866.67, -261.95, 0]);
+    expect((await relacao("2026-10")).at(-1)!.slice(3).map(num)).toEqual([0, 0, 0, 0, 1779.84, 250]);
+    // Conta rateada: todas as categorias e centros, não só a maior
+    const p9 = (l: string[]) => l[2].startsWith("P9") || l[1].startsWith("P9");
+    expect(comp.find(p9)!.slice(4, 6)).toEqual(["Material, Escritório", "Campo, Sede"]);
+    expect(ext.find(p9)!.slice(6, 8)).toEqual(["Material, Escritório", "Campo, Sede"]);
+  });
+
+  it("exportados do fluxo, das baixas, das retenções, do DRE e da margem: o total do arquivo é o da planilha", async () => {
+    const ultima = async (rota: string, q: string) => (await csv(rota, q)).at(-1)!;
+    expect((await ultima("financeiro/fluxo-caixa/exportar", "mes=2026-11")).slice(1).map(num)).toEqual([933.33, -2845.5, 1000, -1000, 10367.67]);
+    expect((await ultima("financeiro/fluxo-caixa/exportar", "visao=mensal&ano=2026&ver=ambos")).slice(-2).map(num)).toEqual([19375.21, 10105.72]);
+    expect((await ultima("financeiro/fluxo-caixa/exportar", "visao=categorias&mes=2026-12&lado=previsto"))[2]).toBe("8087,38");
+    const tot = async (rota: string, q: string) => (await ultima(`financeiro/relatorios/${rota}`, `formato=csv&${q}`)).slice(1).filter((x) => /^-?[\d.]+,\d+$/.test(x)).map(num);
+    expect(await tot("baixas", "lado=receber&mes=2026-10")).toEqual([3000, 32.34, 50, 2.5, 2979.84]);
+    expect(await tot("baixas", "lado=pagar&mes=2026-11")).toEqual([2870.5, 15, 40, 2845.5]);
+    expect(await tot("dre-centro-custo", "mes=2026-12")).toEqual([-543.21, -2008.74, -2551.95]);
+    logar("e2");
+    expect(await tot("margem", "visao=os&periodo=ano")).toEqual([999.99, -380, -50, -85.4, -515.4, 484.59, 48.5]);
+    expect(await tot("margem", "visao=obra&periodo=ano")).toEqual([999.99, -320, -50, -85.4, 0, -455.4, 544.59, 54.5]);
+    expect(await tot("margem", "visao=contrato&periodo=ano")).toEqual([2537.02, 0, 0, 0, 0, 2537.02, 100]);
+    logar("e1");
+  });
+
+  it("cards das listas: Vencidos + Vencem hoje + A vencer + Recebidos/Pagos somam o Total, com o parcial (Conta Azul)", async () => {
+    const receber = (await import("@/app/(dashboard)/financeiro/contas-receber/page")).default as any;
+    const pagar = (await import("@/app/(dashboard)/financeiro/contas-pagar/page")).default as any;
+    const cards = async (pagina: any, q: object) => Object.fromEntries(Object.entries((await pagina({ searchParams: Promise.resolve(q) })).props.resumo).map(([k, x]: any) => [k, x.v]));
+    expect(await cards(receber, { mes: "2026-11" })).toEqual({ VENCIDO: 900, VENCE_HOJE: 0, A_VENCER: 0, RECEBIDO: 933.33, PERDA: 0, TOTAL: 1833.33 });
+    expect(await cards(pagar, { mes: "2026-12" })).toEqual({ VENCIDO: 1900, VENCE_HOJE: 0, A_VENCER: 1090, PAGO: 385.4, TOTAL: 3375.4 });
+    // A página não muda o total do período nem o do filtro
+    const p2 = (await receber({ searchParams: Promise.resolve({ mes: "2026-12", porPagina: "25", pagina: "2" }) })).props;
+    expect([p2.totalFiltrado, p2.abertoFiltrado, p2.resumo.VENCIDO.v, p2.resumo.VENCE_HOJE.v, p2.resumo.A_VENCER.v]).toEqual([11462.78, 11339.33, 1033.33, 9350, 956]);
+    // A renegociação (856,00) não soma de novo no Total: vale a conta original, em outubro
+    expect(p2.resumo.TOTAL.v).toBe(10606.78);
+  });
+
+  it("filtro por data do pagamento e do recebimento: o parcial entra, no receber e no pagar", async () => {
+    const numeros = async (rota: string, q: string) => coluna(await csv(rota, `periodo=todos&${q}`), "Descrição").map((d) => d.split(" ")[0]).sort();
+    expect(await numeros("contas-receber/exportar", "recDe=2026-11-01&recAte=2026-11-30")).toEqual(["R3", "R4"]);
+    expect(await numeros("contas-pagar/exportar", "pagDe=2026-12-01&pagAte=2026-12-31")).toEqual(["P10", "P4"]);
   });
 
   /* ───────── operação: OS, obra, estoque, comissão e contrato ───────── */
@@ -239,7 +288,45 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
     expect(cs.map((c: any) => [c.refMes, Number(c.valor)])).toEqual([[11, 1234.56], [12, 1302.46], [1, 1302.46]]);
   });
 
+  it("conciliação: o saldo do Frivo ao lado do saldo do banco é o do extrato e o da conta", async () => {
+    const { importarExtrato } = await import("@/lib/financeiro/conciliacao-server");
+    const { saldoDoBancoDaConta } = await import("@/lib/financeiro/conciliacao-saldo-server");
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    // O banco diz 8.211,62 em 22/12; falta no Frivo só uma tarifa de 12,30 que o arquivo traz em 30/11
+    const ofx = `OFXHEADER:100\n<OFX><BANKTRANLIST><DTSTART>20261130<DTEND>20261222
+<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261130<TRNAMT>-12.30<FITID>t1<MEMO>Tarifa</STMTTRN>
+<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261222<TRNAMT>123.45<FITID>t2<MEMO>R12</STMTTRN>
+</BANKTRANLIST><LEDGERBAL><BALAMT>8211.62<DTASOF>20261222</LEDGERBAL></OFX>`;
+    expect(await importarExtrato({ empresaId: "e1", contaId: "e1-banco", usuarioId: "u-e1", arquivoNome: "extrato.ofx", bytes: new TextEncoder().encode(ofx) })).toMatchObject({ ok: true, novos: 2 });
+    const s = await saldoDoBancoDaConta("e1", "e1-banco", { de: "2026-12-01", ate: "2026-12-31" }, agora);
+    expect(s!.ultimo).toEqual({ dia: "2026-12-22", banco: 8211.62, frivo: 8211.62, diferenca: 0 });
+    const soBanco = await extratoDaEmpresa("e1", { mes: "2026-11", contas: "e1-banco" }, agora);
+    const nov = await saldoDoBancoDaConta("e1", "e1-banco", { de: "2026-11-01", ate: "2026-11-30" }, agora);
+    expect(nov!.dias.at(-1)!.frivo).toBe(soBanco.linhas.at(-1)!.saldo);
+  });
+
   /* ───────── fuso, dado antigo e duas abas ───────── */
+
+  it("23h de 31/12: o painel, o fluxo e os vencidos ainda são de dezembro; à meia-noite de Brasília viram", async () => {
+    const { resumoFinanceiro } = await import("@/lib/financeiro-server");
+    const { inadimplentesDaEmpresa } = await import("@/lib/financeiro/inadimplentes-server");
+    const { fluxoMensalDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
+    try {
+      // 02h de 1º/01 em UTC. Vencidos até 30/12: 1.933,33 + 9.350,00 + 856,00; os 100,00 vencem hoje
+      const antes = new Date("2027-01-01T02:00:00Z");
+      vi.setSystemTime(antes);
+      expect((await inadimplentesDaEmpresa("e1", antes)).total).toBe(12139.33);
+      expect((await resumoFinanceiro("e1")).aReceberMes.valor).toBe(11339.33);
+      expect((await fluxoMensalDaEmpresa("e1", {}, antes)).ano).toBe(2026);
+      const depois = new Date("2027-01-01T03:00:00Z");
+      vi.setSystemTime(depois);
+      expect((await inadimplentesDaEmpresa("e1", depois)).total).toBe(12239.33);
+      // Janeiro: 333,34 da R4 e 300,00 da R5
+      expect((await resumoFinanceiro("e1")).aReceberMes.valor).toBe(633.34);
+      expect((await fluxoMensalDaEmpresa("e1", {}, depois)).ano).toBe(2027);
+    } finally { vi.setSystemTime(agora); }
+  });
+
 
   it("perto da meia-noite e conta cancelada com pagamento antigo: o painel mostra o mesmo que o extrato", async () => {
     const { resumoFinanceiro } = await import("@/lib/financeiro-server");
@@ -257,6 +344,10 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
     const meses = (await resumoFinanceiro("e3")).meses.slice(3).map((m: any) => [m.entradas, m.saidas]);
     expect(meses).toEqual([[140, 0], [7, 0], [0, 0]]);
     expect((await recebidoNoPeriodo("e3", { gte: new Date("2026-10-01"), lt: new Date("2026-11-01") })).valor).toBe(140);
+    // O link do "Recebido este mês" abre a lista com as mesmas contas que ele somou
+    const { filtroListaReceber } = await import("@/lib/financeiro/lista-receber-server");
+    const lista = await filtroListaReceber("e3", { periodo: "todos", recDe: "2026-10-01", recAte: "2026-10-31" }, agora);
+    expect((await prisma.contaReceber.findMany({ where: lista.where, orderBy: { numero: "asc" } })).map((c: any) => c.numero)).toEqual(["CR-1", "CR-2"]);
     for (const [mes, valor] of [["2026-10", 140], ["2026-11", 7]] as const)
       expect(soma((await extratoDaEmpresa("e3", { mes }, agora)).linhas.filter((l) => l.contaId).map((l) => l.valor)), mes).toBe(valor);
   });
