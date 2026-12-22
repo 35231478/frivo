@@ -43,6 +43,7 @@ O que o teste não pega e a passada achou:
 | Subtítulo que repete o título | Novo colaborador, Serviços, Horário comercial e Instalar | Saiu o subtítulo |
 | Inglês | E-mail transacional | "E-mail de resposta (reply-to)" virou "E-mail de resposta" |
 | Inglês | Instalar | "funciona offline" virou "funciona sem internet" |
+| Inglês | Dados fiscais (NFS-e) | "Login" virou "Usuário" na autenticação da prefeitura |
 
 Prints antes e depois (dados de demonstração): `prints/cumprimento-prazos-*`, `prints/checklist-veiculo-config-*`, `prints/produto-estoque-*` e `prints/tela-inicial-config-*`.
 
@@ -51,12 +52,11 @@ Achados em arquivos de PRs abertos de outras sessões (anotados e enviados à do
 | Tela | Arquivo (PR) | Correção pedida |
 | --- | --- | --- |
 | Configurações › Contador | `components/config/telas/contador.tsx` (#1249) | O subtítulo diz "somente leitura" e o cartão repete. Fica só "O contador cria a própria senha pelo link do convite."; "Contam os ativos e os convites pendentes. Revogado não conta." vai para a ⓘ do contador |
-| Catálogo de Configurações | `lib/navegacao/configuracoes.ts` (#1239, #1242) | "app de campo" (Tela inicial e App do colaborador) e "Cargo do funcionário" (Cargos). Enviado à sessão do NF-e |
-| Mensagem de cobrança | `components/financeiro/conta-receber-acoes.tsx` (#1239, #1242, #1250) | "Prezado(a)" vira `saudacao()`. Enviado à sessão do NF-e |
+| Catálogo de Configurações | `lib/navegacao/configuracoes.ts` (#1239, #1242) | "app de campo" (Tela inicial e App do colaborador) e "Cargo do funcionário" (Cargos). Corrigido pela sessão do NF-e nos PRs dela |
+| Mensagem de cobrança | `components/financeiro/conta-receber-acoes.tsx` (#1239, #1242, #1250) | "Prezado(a)" vira `saudacao()`. Fica na mensagem do boleto, que a sessão do NF-e não pode mexer: entra depois, com quem cuida do boleto |
 | E-mail formal | `lib/email-templates.ts` (#1249) | "Prezado(a)" vira `saudacao()` |
 | E-mail do orçamento | `lib/orcamento-helpers.ts` e `components/forms/orcamento-form.tsx` (#1266, #1244) | "Prezados," vira `saudacao()`; sai o subtítulo "Proposta comercial para o cliente" do Novo orçamento |
 | Pendências técnicas | `components/ocorrencias/painel-ocorrencias.tsx` (#1280) | "Nenhuma pendência aberta aqui." vira "Nenhuma pendência aberta." |
-| Dados fiscais (NFS-e) | `components/fiscal/dados-fiscais-client.tsx` (#1268, #1118) | Rótulo "Login" vira "Usuário" |
 
 Para decidir: o rótulo "Status" do contrato (e "mude o status do contrato" na renovação). O Field usa "Status" e o Conta Azul usa "Situação". Ficou como está até o Edione escolher.
 
