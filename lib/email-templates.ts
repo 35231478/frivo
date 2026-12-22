@@ -25,6 +25,8 @@ export const VARIAVEIS_DISPONIVEIS = [
   "fornecedor_nome", "numero_pedido", "prazo_necessario", "link_pedido",
   "colaborador_nome", "cargo_nome", "link_admissao", "codigo",
   "quantidade_colaboradores",
+  // Agendador de relatórios: o nome do agendamento (a lista dos arquivos vai em mensagem_relatorio, já em HTML)
+  "agendamento_nome",
   "contato_nome", "quantidade_pendente", "total_pendente", "lista_pendencias", "link_portal",
   "motivo_recusa",
   "rt_nome", "art_numero", "art_termino", "art_situacao", "dados_art", "link_renovacao", "mensagem_escritorio",
@@ -33,8 +35,6 @@ export const VARIAVEIS_DISPONIVEIS = [
   "pmoc_nome", "vigencia", "obra", "medicao", "periodo", "aditivo",
   // OS igual ao Field (parte 5): o comentário da comunicação externa
   "autor_comentario", "mensagem_comentario", "anexos_comentario",
-  // Agendador de relatórios: o nome do agendamento e a lista dos arquivos que foram
-  "agendamento_nome", "lista_relatorios",
 ] as const;
 
 /** Cores dos modelos (os tokens do sistema; nada de hex solto no texto) */
@@ -181,7 +181,7 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     corpo: `${SAUDACAO("colaborador_nome")}<p>O código para confirmar este e-mail na admissão em <strong>{{empresa_nome}}</strong> é:</p><p style="font-size:28px;font-weight:700;letter-spacing:6px;text-align:center;margin:20px 0">{{codigo}}</p><p style="${APOIO}">O código vale por {{validade_link}}. Se não foi pedido por quem está lendo, basta ignorar este e-mail.</p>` },
   // Agendador de relatórios (Relatórios › Agendador): os relatórios do período em anexo
   { tipo: "RELATORIO_AGENDADO", nome: "Relatórios agendados", assunto: "{{agendamento_nome}} — {{periodo}} — {{empresa_nome}}",
-    corpo: `<p>Seguem em anexo os relatórios de <strong>{{empresa_nome}}</strong> do agendamento <strong>{{agendamento_nome}}</strong>, referentes a <strong>{{periodo}}</strong>:</p>{{lista_relatorios}}<p style="${APOIO}">Envio automático do agendador de relatórios. Para mudar os relatórios, a frequência ou quem recebe, acesse Relatórios › Agendador de relatórios no sistema.</p>` },
+    corpo: `<p>Seguem em anexo os relatórios de <strong>{{empresa_nome}}</strong> do agendamento <strong>{{agendamento_nome}}</strong>, referentes a <strong>{{periodo}}</strong>:</p>{{mensagem_relatorio}}<p style="${APOIO}">Envio automático do agendador de relatórios. Para mudar os relatórios, a frequência ou quem recebe, acesse Relatórios › Agendador de relatórios no sistema.</p>` },
 ];
 
 /**
@@ -195,7 +195,7 @@ export const TIPOS_SEM_ENVIO: ReadonlySet<string> = new Set(["CONTRATO_ASSINATUR
 export const TEMPLATES_PARA_CARREGAR: DefTemplate[] = TEMPLATES_PADRAO.filter((t) => !TIPOS_SEM_ENVIO.has(t.tipo));
 
 /** Os campos que já chegam em HTML (montados pelo sistema); todo o resto é texto e entra escapado no corpo */
-export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "lista_relatorios", "mensagem_relatorio", "pix_boleto"]);
+export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio", "pix_boleto"]);
 
 export const escaparHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 

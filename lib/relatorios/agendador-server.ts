@@ -280,7 +280,7 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
     for (const para of a.destinatarios) {
       const r = await enviarEmail(p.empresaId, {
         tipo: "RELATORIO_AGENDADO", para,
-        variaveis: { agendamento_nome: a.nome, periodo: periodo.rotulo, lista_relatorios: listaDoEmail(nomes, pendencias) },
+        variaveis: { agendamento_nome: a.nome, periodo: periodo.rotulo, mensagem_relatorio: listaDoEmail(nomes, pendencias) },
         referenciaId: envio.id, referenciaTipo: "RELATORIO_AGENDADO",
         anexos: arquivos.map((f) => ({ nome: f.nome, conteudo: f.bytes })),
       });

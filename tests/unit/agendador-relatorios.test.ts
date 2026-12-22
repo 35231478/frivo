@@ -120,11 +120,12 @@ describe("e-mail e permissão", () => {
     expect(listaDoEmail(["a.pdf"], ["DRE: sem acesso"])).toContain("<p>Ficou de fora:</p><ul><li>DRE: sem acesso</li></ul>");
   });
 
-  it("o modelo RELATORIO_AGENDADO: as variáveis no editor; a lista é a única que entra como HTML", () => {
+  it("o modelo RELATORIO_AGENDADO: as variáveis no editor; a lista (mensagem_relatorio) é a única que entra como HTML", () => {
     const t = TEMPLATES_PADRAO.find((x) => x.tipo === "RELATORIO_AGENDADO")!;
     expect(t.assunto).toBe("{{agendamento_nome}} — {{periodo}} — {{empresa_nome}}");
-    for (const v of ["agendamento_nome", "lista_relatorios", "periodo", "empresa_nome"]) expect(VARIAVEIS_DISPONIVEIS).toContain(v);
-    expect(VARIAVEIS_HTML.has("lista_relatorios")).toBe(true);
+    expect(t.corpo).toContain("{{mensagem_relatorio}}");
+    for (const v of ["agendamento_nome", "mensagem_relatorio", "periodo", "empresa_nome"]) expect(VARIAVEIS_DISPONIVEIS).toContain(v);
+    expect(VARIAVEIS_HTML.has("mensagem_relatorio")).toBe(true);
     expect(VARIAVEIS_HTML.has("agendamento_nome")).toBe(false);
   });
 

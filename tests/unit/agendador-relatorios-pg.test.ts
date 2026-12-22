@@ -182,7 +182,7 @@ describe.skipIf(!URL_PG)("agendador de relatórios (PostgreSQL real)", () => {
     expect(nomes.some((n: string) => n.includes("margem"))).toBe(true);
     expect(nomes.some((n: string) => n.includes("centro"))).toBe(true);
     for (const a of m.anexos) expect(Buffer.from(a.conteudo).subarray(0, 4).toString()).toBe("%PDF");
-    expect(m.variaveis.lista_relatorios).toContain("<li>dre-2026-11.pdf</li>");
+    expect(m.variaveis.mensagem_relatorio).toContain("<li>dre-2026-11.pdf</li>");
     expect(r.d.envio.arquivos).toEqual(nomes);
     expect(r.d.envio.tamanho).toBeGreaterThan(0);
     expect((await listar()).find((a) => a.id === fechamento).envios[0].id).toBe(r.d.envio.id);
@@ -237,7 +237,7 @@ describe.skipIf(!URL_PG)("agendador de relatórios (PostgreSQL real)", () => {
     const e = await servidor.enviarAgendamento({ empresaId: "e1", agendamentoId: mix.d.agendamento.id, agora });
     expect(e).toMatchObject({ situacao: "PARCIAL", periodo: "02/12/2026", pendencias: ["DRE: Lia não tem acesso a este relatório"] });
     expect(e!.arquivos).toEqual(["recebimentos-2026-12-02-a-2026-12-02.pdf"]);
-    expect(correio.enviados.at(-1).variaveis.lista_relatorios).toContain("Ficou de fora");
+    expect(correio.enviados.at(-1).variaveis.mensagem_relatorio).toContain("Ficou de fora");
 
     await prisma.usuario.update({ where: { id: "uMix" }, data: { ativo: false } });
     correio.enviados = [];
