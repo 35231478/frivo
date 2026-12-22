@@ -82,6 +82,8 @@ export interface PagamentoEstorno { estornadoEm?: Date | string | null }
 export const ROTULO_EVENTO_CP: Record<string, string> = {
   CRIADA: "Criada", EDITADA: "Editada", CANCELADA: "Cancelada", AGENDADA: "Marcada como agendada",
   PAGAMENTO: "Pagamento informado", ESTORNO: "Pagamento estornado",
+  // C5: "Não são duplicadas" (Despesas possivelmente duplicadas)
+  DUPLICIDADE_CONFERIDA: "Conferida: não é duplicada",
 };
 
 /** D10: a linha do estorno no histórico (quem, quando e o motivo; o valor é o do próprio pagamento, riscado) */

@@ -795,7 +795,7 @@ export async function relatorioPorToken(token: string, op: { fotos?: CargaFotos;
   const carregada = await carregarOsParaRelatorio(rel.ordemServicoId, rel.empresaId, op);
   if (!carregada) return null;
   const os = semFormulariosPrivados(carregada, await chavesPrivadas(rel.ordemServicoId, rel.empresaId));
-  return { empresaId: rel.empresaId, dados: montarRelatorioOs(os, rel, { especialidades: await mostrarEspecialidades(rel.empresaId) }) };
+  return { empresaId: rel.empresaId, osId: rel.ordemServicoId, dados: montarRelatorioOs(os, rel, { especialidades: await mostrarEspecialidades(rel.empresaId) }) };
 }
 
 /** A data mais cedo da lista (null quando não há nenhuma) */
