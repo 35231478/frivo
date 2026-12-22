@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AlertCircle, Check, Copy, ExternalLink, Mail, MessageCircle, UserPlus } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { TextoTecnicoConferir } from "@/components/os/texto-tecnico-conferir";
@@ -196,9 +197,8 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
             </div>
 
             <div className="space-y-2">
-              <h3 className="section-title">Mensagem</h3>
+              <h3 className="section-title flex items-center gap-1">Mensagem <Dica texto="Cada envio leva o nome do contato e um link próprio. O modelo fica em Configurações › Envio do relatório." rotulo="Mensagem" /></h3>
               <div className="rounded-lg border border-surface-border bg-surface-page p-3 text-sm text-ink whitespace-pre-wrap break-words" data-mensagem-conferir>{dados.mensagem}</div>
-              <p className="text-xs text-ink-muted">Cada envio leva o nome do contato e um link próprio. O modelo fica em Configurações › Envio do relatório.</p>
             </div>
 
             {porEmail.length > 0 && (

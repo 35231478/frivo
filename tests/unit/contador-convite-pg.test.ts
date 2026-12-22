@@ -164,6 +164,17 @@ describe.skipIf(!URL_PG)("convite do contador (PostgreSQL real)", () => {
     expect(convites[1].encerradoEm).toBeNull();
   });
 
+  it("reenviar pede os acessos do perfil Contador, como o convidar: o link dá a senha do contador", async () => {
+    // Varredura 22/12: quem só tem Configurações › Gerenciar recebia o link (canal "link") e entrava como o contador
+    const antes = await prisma.conviteAcesso.count({ where: { usuarioId: renataId } });
+    como("uSemFin", "e1", SEM_FINANCEIRO);
+    const r = await acao(renataId, { acao: "reenviar", canal: "link" });
+    expect(r.status).toBe(403);
+    expect(r.d.link).toBeUndefined();
+    expect(r.d.erro).toContain("só um administrador");
+    expect(await prisma.conviteAcesso.count({ where: { usuarioId: renataId } })).toBe(antes);
+  });
+
   it("quem já criou a senha aparece como Ativo e não recebe link (senão quem convida entraria no lugar dela)", async () => {
     await prisma.conviteAcesso.updateMany({ where: { usuarioId: joaoId, encerradoEm: null }, data: { encerradoEm: new Date(), encerradoMotivo: "USADO" } });
     await prisma.usuario.update({ where: { id: joaoId }, data: { ultimoAcesso: new Date("2027-06-20T12:00:00Z") } });
@@ -235,5 +246,38 @@ describe.skipIf(!URL_PG)("convite do contador (PostgreSQL real)", () => {
     // volta a Fátima ao perfil dela
     await prisma.usuario.update({ where: { id: "uFin" }, data: { perfilAcessoId: "pFin" } });
     expect(await REGRAS.usuarios!.bloqueioAtivo!(renata, true, ator as any)).toBeNull();
+  });
+
+  it("Perfis de acesso: virar Contador o perfil de quem passaria do limite é recusado; dentro do limite, passa", async () => {
+    // Varredura 22/12: trocar o tipo de um perfil com 5 usuários para Contador deixava a empresa com 5 contadores
+    const { REGRAS } = await import("@/lib/cadastros/especificos");
+    const ator = { id: "uAdm", empresaId: "e1", role: "ADMIN", permissoes: PRESETS.ADMINISTRADOR, baseUrl: "http://localhost" };
+    await prisma.perfilAcesso.create({ data: { id: "pVendas", empresaId: "e1", nome: "Vendas", tipo: "PERSONALIZADO", cor: "#8B5CF6", permissoes: GERENCIA } });
+    await prisma.usuario.createMany({ data: [
+      { id: "uV1", empresaId: "e1", nome: "Vera", email: "vera@climatotal.exemplo", senha: "x", role: "OPERADOR", perfilAcessoId: "pVendas" },
+      { id: "uV2", empresaId: "e1", nome: "Vitor", email: "vitor@climatotal.exemplo", senha: "x", role: "OPERADOR", perfilAcessoId: "pVendas" },
+    ] });
+    const usados = await prisma.usuario.count({ where: { empresaId: "e1", ativo: true, perfilAcesso: { tipo: "CONTADOR" } } });
+    expect(usados).toBe(1);
+    const vendas = await prisma.perfilAcesso.findUnique({ where: { id: "pVendas" } });
+    const r = await REGRAS["perfis-acesso"]!.editar!(vendas, { tipo: "CONTADOR" }, ator as any);
+    expect(r).toMatchObject({ ok: false, status: 409 });
+    expect((r as any).erro).toContain("2 usuários ativos usam este perfil");
+    expect((await prisma.perfilAcesso.findUnique({ where: { id: "pVendas" } })).tipo).toBe("PERSONALIZADO");
+    // com um só usuário ativo, cabe (1 + 1 = 2)
+    await prisma.usuario.update({ where: { id: "uV2" }, data: { ativo: false } });
+    expect(await REGRAS["perfis-acesso"]!.editar!(vendas, { tipo: "CONTADOR" }, ator as any)).toMatchObject({ ok: true });
+    // sem trocar o tipo (já é Contador), editar o nome não confere de novo
+    const ja = await prisma.perfilAcesso.findUnique({ where: { id: "pVendas" } });
+    expect(await REGRAS["perfis-acesso"]!.editar!(ja, { nome: "Contabilidade" }, ator as any)).toMatchObject({ ok: true });
+    await prisma.usuario.deleteMany({ where: { id: { in: ["uV1", "uV2"] } } });
+    await prisma.perfilAcesso.delete({ where: { id: "pVendas" } });
+  });
+
+  it("dois convites do mesmo e-mail ao mesmo tempo: um entra, o outro recebe 'já é contador' (era 500)", async () => {
+    await prisma.usuario.update({ where: { id: joaoId }, data: { ativo: false } });
+    const [a, b] = await Promise.all([convidar("Caio", "caio@contabil.exemplo"), convidar("Caio", "caio@contabil.exemplo")]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    expect(await prisma.usuario.count({ where: { email: "caio@contabil.exemplo" } })).toBe(1);
   });
 });
