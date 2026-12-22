@@ -16,6 +16,7 @@ import {
   type EncerrarInput, type LicitacaoInput, type ResumoEncerradas,
 } from "@/lib/licitacoes/regras";
 import { proximaDoCartao, type DataDoCartao } from "@/lib/licitacoes/datas";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 export class ErroLicitacao extends Error {
   constructor(message: string, public status = 400, public campos?: Record<string, string>) { super(message); }
@@ -159,9 +160,11 @@ export async function editarLicitacao(empresaId: string, id: string, d: Licitaca
   }));
 }
 
-export async function excluirLicitacao(empresaId: string, id: string): Promise<void> {
+export async function excluirLicitacao(empresaId: string, id: string, usuarioId?: string | null): Promise<void> {
   await daEmpresa(empresaId, id);
+  const era = await prisma.licitacao.findFirst({ where: { id, empresaId } });
   await prisma.licitacao.deleteMany({ where: { id, empresaId } });
+  await registrarTrilha({ empresaId, usuarioId, grupo: "LICITACAO", acao: "Excluiu a licitação", nome: era?.numero, mudancas: era ? [`Órgão: ${era.orgao}`, `Objeto: ${era.objeto}`] : [] });
 }
 
 /** Leva o cartão aberto para outra etapa aberta */

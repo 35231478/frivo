@@ -3,7 +3,7 @@ import { montarValoresOrcamento } from "@/lib/orcamento-helpers";
 import { orcamentoJaFaturado } from "@/lib/faturamento-os";
 import { motivoDaLinhaDoOrcamento } from "@/lib/edicao-contexto";
 import type { OrcamentoInput } from "@/lib/validations";
-import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
+import { registrarEvento, registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
 import { chaveCatalogo, textoDaTrilha } from "@/lib/precos/trava-tabela";
 import { precoComparavelDoServico, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 
@@ -108,6 +108,7 @@ export async function editarLinhaDoOrcamento(empresaId: string, orcamentoId: str
       await tx.orcamentoProduto.update({ where: { id: linhaId }, data: { descricao: novo.descricao, quantidade: novo.quantidade, valorUnitario: novo.valorUnitario, valorTotal: novo.valorTotal, observacao: novo.observacao } });
     }
     await tx.orcamento.update({ where: { id: orcamentoId }, data: valores.campos });
+    await registrarMudancaDeTotal({ empresaId, orcamentoId, usuarioId: quem?.id, antes: o.totalGeral, depois: valores.totais.totalGeral }, tx);
   });
   return {
     ok: true, totalGeral: valores.totais.totalGeral,

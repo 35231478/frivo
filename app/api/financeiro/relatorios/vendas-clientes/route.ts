@@ -29,5 +29,5 @@ export async function GET(req: NextRequest) {
   const tabela = r.maiores
     ? tabelaMaioresClientes(r.maiores, { rotuloPeriodo: r.periodo.rotulo, arquivo: arquivoVendas("vendas-por-cliente", r.periodo.dias, r.periodo.mes) })
     : tabelaSemComprar(r.semComprar!.linhas, { minimo: r.minimo, arquivo: r.minimo ? `clientes-sem-comprar-${r.minimo}-dias` : "clientes-sem-comprar" });
-  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora });
+  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora, quem: u });
 }

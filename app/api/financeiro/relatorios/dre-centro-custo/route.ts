@@ -27,5 +27,5 @@ export async function GET(req: NextRequest) {
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
   ]);
   const tabela = tabelaDreCentros(d, { rotuloPeriodo: d.periodo.rotulo, arquivo: arquivoDreCentros(d.periodo.dias ?? null, d.periodo.mes) });
-  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora });
+  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora, quem: u });
 }

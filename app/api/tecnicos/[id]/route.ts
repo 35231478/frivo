@@ -18,6 +18,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode, veDadosPessoais, type Permissoes } from "@/lib/permissoes";
 import { impactoColaborador, lerMotivo } from "@/lib/inativacao-server";
 import { definirAtivoCadastro, inativarColaborador, reativarColaborador, statusHttp, verificarAtivoCadastro } from "@/lib/acoes-massa/regras";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -165,8 +166,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
     },
   });
   // Renomeia o login junto (evita um login órfão no e-mail velho); a unicidade já foi conferida acima
-  if (login) await prisma.usuario.update({ where: { id: login.id, role: PAPEL_LOGIN_DO_APP }, data: { email: emailNovo } });
-  await gravarPerfilNoLogin(empresaId, perfil.login);
+  if (login) {
+    await prisma.usuario.update({ where: { id: login.id, role: PAPEL_LOGIN_DO_APP }, data: { email: emailNovo } });
+    await registrarTrilha({ empresaId, usuarioId: u.id, grupo: "ACESSO", acao: "Alterou o usuário", nome: atualizado.nome, mudancas: [`E-mail de login: ${existente.email ?? "—"} → ${emailNovo}`] });
+  }
+  await gravarPerfilNoLogin(empresaId, perfil.login, session.user!.id);
   // Avisos (gravou mesmo assim): e-mail repetido entre colaboradores, login de painel que não mudou
   const todosAvisos = [...troca.avisos, ...perfil.avisos];
   const avisos = todosAvisos.length ? { avisos: todosAvisos } : {};
@@ -292,7 +296,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       },
       select: { id: true, nome: true, telefone: true, crea: true, formacao: true, email: true, rnp: true, registroUf: true, tipo: true, ativo: true },
     });
-    if (loginEmail) await prisma.usuario.update({ where: { id: loginEmail.id, role: PAPEL_LOGIN_DO_APP }, data: { email: email! } });
+    if (loginEmail) {
+      await prisma.usuario.update({ where: { id: loginEmail.id, role: PAPEL_LOGIN_DO_APP }, data: { email: email! } });
+      await registrarTrilha({ empresaId, usuarioId: guard.session.user!.id, grupo: "ACESSO", acao: "Alterou o usuário", nome: t.nome, mudancas: [`E-mail de login: → ${email}`] });
+    }
     return NextResponse.json(trocaEmail?.avisos.length ? { ...t, avisos: trocaEmail.avisos } : t);
   }
 

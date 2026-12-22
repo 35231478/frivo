@@ -8,6 +8,7 @@ import { filtrarHistorico, ordenarHistorico } from "@/lib/financeiro/historico";
 import { historicoDaEmpresa } from "@/lib/financeiro/historico-server";
 import { HistoricoView } from "@/components/financeiro/historico-view";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { tiposVisiveis } from "@/lib/auditoria/trilha";
 
 export const metadata: Metadata = { title: "Histórico" };
 
@@ -25,7 +26,9 @@ export default async function HistoricoFinanceiroPage({ searchParams }: { search
   const periodo = lerPeriodo(sp, new Date(), { padrao: "mes" });
   const dir = sp.dir === "asc" ? "asc" : "desc";
   const q = um(sp.q);
-  const todas = ordenarHistorico(filtrarHistorico(await historicoDaEmpresa(u.empresaId, periodo, semFolhaPara(u)), q), dir);
+  // Perfil, preço, comissão, exportação…: cada assunto só para quem tem a permissão dele
+  const tipos = tiposVisiveis((modulo, acao) => pode(u.permissoes, modulo, acao, u.role));
+  const todas = ordenarHistorico(filtrarHistorico(await historicoDaEmpresa(u.empresaId, periodo, semFolhaPara(u), tipos), q), dir);
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const pagina = paginaValida(pedida, porPagina, todas.length);
 

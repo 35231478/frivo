@@ -91,6 +91,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const { id } = await params;
   const r = await prisma.pmoc.updateMany({ where: { id, empresaId: guard.session.user!.empresaId }, data: { ativo: false } });
   if (!r.count) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  await registrarHistorico(prisma, { pmocId: id, usuarioId: guard.session.user!.id, acao: "Plano excluído" });
   return NextResponse.json({ ok: true });
 }
 

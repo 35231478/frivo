@@ -1,0 +1,76 @@
+/** A trilha dos cadastros padronizados (lib/cadastros): o grupo de cada um e o que mudou, campo a campo. */
+import type { DefCadastro, EntidadeCadastro } from "@/lib/cadastros/registro";
+import {
+  diferencaDeItensDaTabela, diferencaDePermissoes, mudou, type FormatoTrilha, type GrupoTrilha,
+} from "@/lib/auditoria/trilha";
+
+const GRUPO: Partial<Record<EntidadeCadastro, GrupoTrilha>> = {
+  "perfis-acesso": "ACESSO", usuarios: "ACESSO", "modelos-encargos": "FOLHA", "tabelas-preco": "PRECO",
+};
+/** Mudança de preço tem grupo próprio; o resto é do cadastro */
+export function grupoDoCadastro(entidade: EntidadeCadastro, mudancas: readonly string[] = []): GrupoTrilha {
+  return GRUPO[entidade] ?? (mudancas.some((m) => m.startsWith(PRECO)) ? "PRECO" : "CADASTRO");
+}
+const PRECO = "Valor padrão";
+
+/** Campos que gravam mas não estão nos `campos` do registro (o editor é próprio) */
+const EXTRAS: { key: string; label: string; formato?: FormatoTrilha; relacao?: string }[] = [
+  { key: "perfilAcessoId", label: "Perfil de acesso", relacao: "perfilAcesso" },
+  { key: "exigirDoisFatores", label: "Exigir verificação em duas etapas", formato: "simnao" },
+  { key: "regraPercentual", label: "Ajuste da tabela", formato: "percentual" },
+  { key: "regraAplicaEm", label: "O ajuste vale para" },
+  { key: "vigenciaInicio", label: "Início da vigência", formato: "data" },
+  { key: "vigenciaFim", label: "Fim da vigência", formato: "data" },
+  { key: "rascunho", label: "Rascunho", formato: "simnao" },
+  { key: "precosBloqueados", label: "Preços bloqueados", formato: "simnao" },
+];
+
+/** Sem os ids e as datas do banco, que mudam ao regravar as linhas iguais */
+const semIds = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(semIds);
+  if (v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype)
+    return Object.fromEntries(Object.entries(v).filter(([k]) => !["id", "criadoEm", "atualizadoEm"].includes(k)).map(([k, x]) => [k, semIds(x)]));
+  return v;
+};
+const igual = (a: unknown, b: unknown) => JSON.stringify(semIds(a) ?? null) === JSON.stringify(semIds(b) ?? null);
+
+/**
+ * O que mudou no registro (os dois lidos do banco, com as relações). `enviados`: os campos que a pessoa mandou; o que
+ * não tem rótulo aparece como "Outros dados alterados". Custo e margem nunca entram com o valor.
+ */
+export function mudancasDoCadastro(def: DefCadastro, antes: Record<string, unknown>, depois: Record<string, unknown>, enviados: readonly string[] = []): string[] {
+  const fora = new Set([...(def.ocultos ?? []), ...(def.soComCusto ?? [])]);
+  const vistos = new Set<string>();
+  const saida: string[] = [];
+  const por = (m: string | null) => { if (m) saida.push(m); };
+  for (const c of def.campos) {
+    if (fora.has(c.key)) continue;
+    vistos.add(c.key);
+    if (c.tipo === "estruturado") { if (enviados.includes(c.key) && !igual(antes[c.key], depois[c.key])) por(`${c.label}: lista alterada`); continue; }
+    if (c.tipo === "cadastro" && c.relacao) {
+      const nome = (r: Record<string, unknown>) => (r[c.relacao!] as { nome?: string } | null)?.nome ?? c.vazio ?? null;
+      if ((antes[c.key] ?? null) !== (depois[c.key] ?? null)) por(mudou(c.label, nome(antes), nome(depois)) ?? `${c.label} alterado`);
+      continue;
+    }
+    if (c.tipo === "select") {
+      const rot = (v: unknown) => c.opcoes?.find((o) => o.value === String(v))?.label ?? v;
+      por(mudou(c.label, rot(antes[c.key]), rot(depois[c.key])));
+      continue;
+    }
+    // "Valor padrão (R$)" já sai com o R$ no valor
+    por(mudou(c.label.replace(" (R$)", ""), antes[c.key], depois[c.key], c.tipo === "moeda" ? "moeda" : c.tipo === "booleano" ? "simnao" : "texto"));
+  }
+  for (const c of EXTRAS) {
+    if (vistos.has(c.key) || fora.has(c.key) || !(c.key in depois)) continue;
+    vistos.add(c.key);
+    const v = (r: Record<string, unknown>) => (c.relacao ? (r[c.relacao] as { nome?: string } | null)?.nome ?? null : r[c.key]);
+    por(mudou(c.label, v(antes), v(depois), c.formato));
+  }
+  if (def.entidade === "perfis-acesso") { vistos.add("permissoes"); saida.push(...diferencaDePermissoes(antes.permissoes, depois.permissoes)); }
+  if (def.entidade === "tabelas-preco") { vistos.add("itens"); saida.push(...diferencaDeItensDaTabela(antes.itens, depois.itens)); }
+  if (enviados.some((k) => !vistos.has(k) && !igual(antes[k], depois[k]))) saida.push("Outros dados alterados");
+  return saida;
+}
+
+/** "a tabela de preços" / "o produto" */
+export const oCadastro = (def: Pick<DefCadastro, "feminino" | "singular">) => `${def.feminino ? "a" : "o"} ${def.singular}`;

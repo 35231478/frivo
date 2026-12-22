@@ -24,6 +24,7 @@ import { ErroDesempenho, type Ator } from "./erros";
 import { competenciasFechadas, exigirMesAberto } from "./fechamento-estado";
 import { ITENS_QUE_VALEM } from "./itens-validos";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 /** Até quanto tempo para trás a detecção olha (além do início do módulo na empresa) */
 export const JANELA_DETECCAO_DIAS = 92;
@@ -306,6 +307,7 @@ export async function atualizarReclamacao(ator: Ator, id: string, d: z.infer<typ
 export async function excluirReclamacao(ator: Ator, id: string) {
   const p = await penalidadeDaEmpresa(ator.empresaId, id);
   if (p.tipo !== "RECLAMACAO") throw new ErroDesempenho(MSG_SO_MANUAL, 409);
-  await prisma.desempenhoPenalidade.delete({ where: { id } });
+  const era = await prisma.desempenhoPenalidade.delete({ where: { id }, select: { descricao: true, tecnico: { select: { nome: true } } } });
+  await registrarTrilha({ empresaId: ator.empresaId, usuarioId: ator.usuarioId, grupo: "COMISSAO", acao: "Excluiu a reclamação de", nome: era.tecnico.nome, mudancas: era.descricao ? [`Descrição: ${era.descricao}`] : [] });
   return { ok: true };
 }

@@ -24,6 +24,23 @@ export interface HistoricoViewProps {
   podeVerPagar: boolean;
 }
 
+/** O antes e o depois, um por linha; do 4º em diante, abre com um toque */
+function Mudancas({ itens }: { itens: string[] }) {
+  const linha = (m: string, i: number) => <span key={i} className="block break-words">{m}</span>;
+  const resto = itens.slice(3);
+  return itens.length ? (
+    <span className="block text-xs text-ink-muted" data-detalhe>
+      {itens.slice(0, 3).map(linha)}
+      {resto.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-ink underline">Mais {resto.length}</summary>
+          {resto.map(linha)}
+        </details>
+      )}
+    </span>
+  ) : null;
+}
+
 /**
  * Financeiro › Histórico (lib/financeiro/historico.ts): Período e "Pesquisar no período selecionado" em cima; Data e
  * hora (ordena), Usuário, Ação e Valor (R$). Somente leitura, como no Conta Azul. O que só o Frivo tem: a ação abre o
@@ -41,7 +58,7 @@ export function HistoricoView(p: HistoricoViewProps) {
   const Acao = ({ l }: { l: LinhaHistorico }) => (
     <span className="block min-w-0">
       <span className="block text-ink" data-acao>{l.acao}</span>
-      {l.detalhe && <span className="block text-xs text-ink-muted truncate" title={l.detalhe} data-detalhe>{l.detalhe}</span>}
+      {l.mudancas ? <Mudancas itens={l.mudancas} /> : l.detalhe && <span className="block text-xs text-ink-muted truncate" title={l.detalhe} data-detalhe>{l.detalhe}</span>}
     </span>
   );
   const ordenar = () => navegar({ dir: p.dir === "desc" ? "asc" : null });

@@ -251,6 +251,8 @@ export const ROTULO_EVENTO: Record<string, string> = {
   // PC2-13: o cliente pediu ajuste pelo link (o orçamento voltou para rascunho), com quem pediu e o comentário
   AJUSTE_PEDIDO: "Ajuste pedido pelo cliente",
   STATUS: "Status alterado",
+  // Auditoria: o total mudou numa edição, com o antes e o depois no detalhe
+  VALOR: "Valor alterado",
   OS_GERADA: "OS gerada",
   // Parte 18d: o que a aprovação gerou sozinha (OS e cobrança) ou por que não gerou (lib/orcamentos/aprovado-server.ts)
   APROVADO_AUTOMATICO: "Gerado na aprovação",

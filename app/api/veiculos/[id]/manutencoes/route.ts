@@ -3,6 +3,8 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { veiculoManutencaoSchema } from "@/lib/validations";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { valorDaTrilha } from "@/lib/auditoria/trilha";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -61,7 +63,12 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const veiculo = await prisma.veiculo.findFirst({ where: { id, empresaId } });
   if (!veiculo) return NextResponse.json({ erro: "Veículo não encontrado" }, { status: 404 });
 
+  const era = await prisma.veiculoManutencao.findFirst({ where: { id: manutencaoId, veiculoId: id } });
   await prisma.veiculoManutencao.deleteMany({ where: { id: manutencaoId, veiculoId: id } });
+  if (era) await registrarTrilha({
+    empresaId, usuarioId: session.user!.id, grupo: "VEICULO", acao: "Excluiu a manutenção do veículo", nome: veiculo.placa,
+    mudancas: [era.descricao, `Data: ${valorDaTrilha(era.dataRealizacao, "data")}`, `Valor: ${valorDaTrilha(era.custo, "moeda")}`],
+  });
   return NextResponse.json({ ok: true });
 }
 

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { orcamentoJaFaturado } from "@/lib/faturamento-os";
 import { motivoDaLinhaDoOrcamento } from "@/lib/edicao-contexto";
 import { round2, totalDoUnitario } from "@/lib/orcamentos/calculo";
+import { registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
 
 /**
  * Parte 18c: as DESPESAS do orçamento (a 3ª tabela da aba Itens, como no Field): deslocamento, estadia,
@@ -27,7 +28,7 @@ type Acao =
   | { tipo: "editar"; despesaId: string; dados: Partial<DespesaEntrada> }
   | { tipo: "remover"; despesaId: string };
 
-export async function alterarDespesa(empresaId: string, orcamentoId: string, acao: Acao): Promise<ResultadoDespesa> {
+export async function alterarDespesa(empresaId: string, orcamentoId: string, acao: Acao, usuarioId?: string | null): Promise<ResultadoDespesa> {
   const o = await prisma.orcamento.findFirst({
     where: { id: orcamentoId, empresaId },
     select: { id: true, status: true, tipo: true, despesas: { select: { id: true, ordem: true } } },
@@ -66,6 +67,7 @@ export async function alterarDespesa(empresaId: string, orcamentoId: string, aca
     // O total geral sem as despesas é o mesmo de antes; só a parte das despesas troca
     const totalGeral = round2(n(antes.totalGeral) - n(antes.totalDespesas) + totalDespesas);
     await tx.orcamento.update({ where: { id: orcamentoId }, data: { totalDespesas, totalGeral } });
+    await registrarMudancaDeTotal({ empresaId, orcamentoId, usuarioId, antes: antes.totalGeral, depois: totalGeral }, tx);
     return { ok: true as const, despesa, totalDespesas, totalGeral };
   });
 }

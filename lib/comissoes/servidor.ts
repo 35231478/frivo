@@ -16,8 +16,10 @@ import { ultimosCustos } from "@/lib/estoque/custo";
 import { valorDesconto } from "@/lib/orcamentos/calculo";
 import {
   VENDA_VIVA, alvoLiberado, liberacaoPorMes, baseDaFracao, vendaTodaFaturada, ateOFimDaCompetencia, dentroDaCompetencia, inicioDaCompetenciaBR, fimDaCompetenciaBR, chaveDaRegra, dataDeEmissao, lerVencimento, faturaFoiCancelada, fracaoEmitidaNoPeriodo, ultimaEmissaoNoPeriodo, vendaComFaturaCancelada, type FaturaDaVenda, comissoesDaVenda, entradasDaFatura, fracaoRecebidaNoPeriodo, inicioDaCompetencia, vistaPadrao, comissoesPorPessoa, descricaoDaRegra, fimDaCompetencia, fracaoRecebida, itensDaVenda, noPeriodo,
-  movimentoNecessario, round2, situacaoDaComissao, chaveDaPessoa, type QuandoExecutor, type EntradaDaVenda, type FaturaRecebida, type Quando, type Vista, type RegraComissao, type normalizarRegra,
+  movimentoNecessario, round2, situacaoDaComissao, chaveDaPessoa, type QuandoExecutor, type EntradaDaVenda, type FaturaRecebida, type Quando, type Vista, type RegraComissao, type normalizarRegra, ROTULO_DIVISAO, ROTULO_PAPEL, type Divisao, type Papel,
 } from "./regras";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { mudou } from "@/lib/auditoria/trilha";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 type Tx = Prisma.TransactionClient;
@@ -907,7 +909,7 @@ export async function telaDeComissoes(empresaId: string) {
 }
 
 /** Grava (cria ou edita) uma regra: as referências precisam ser da empresa e não pode haver outra ativa com a mesma chave. */
-export async function salvarRegra(empresaId: string, dados: ReturnType<typeof normalizarRegra>, o: { id?: string; criadoPorId?: string; manterAtivo?: boolean } = {}):
+export async function salvarRegra(empresaId: string, dados: ReturnType<typeof normalizarRegra>, o: { id?: string; criadoPorId?: string; usuarioId?: string | null; manterAtivo?: boolean } = {}):
   Promise<{ ok: true; id: string } | { ok: false; status: number; erro: string }> {
   const atual = o.id ? await prisma.comissaoRegra.findFirst({ where: { id: o.id, empresaId }, select: { id: true, ativo: true, base: true, meses: true } }) : null;
   if (o.id && !atual) return { ok: false, status: 404, erro: "Regra não encontrada" };
@@ -928,6 +930,7 @@ export async function salvarRegra(empresaId: string, dados: ReturnType<typeof no
     if (outras.some((r) => chaveDaRegra(r as Parameters<typeof chaveDaRegra>[0]) === chave)) return { ok: false, status: 409, erro: MSG_REGRA_REPETIDA };
   }
   const gravar = { ...dados, divisaoCargos: dados.divisaoCargos ?? Prisma.DbNull };
+  const antes = o.id ? await regraParaTrilha(empresaId, o.id) : null;
   if (o.id) {
     // PJ4.2b (decisão 5): desativar a regra "enquanto ativo" do contrato — antes, as mensalidades que os contratos já
     // cobram ganham a sua comissão (as já criadas seguem); dali em diante, as que o contrato passar a cobrar não geram
@@ -936,8 +939,30 @@ export async function salvarRegra(empresaId: string, dados: ReturnType<typeof no
       await sincronizarContratos(empresaId);
     }
     await prisma.comissaoRegra.update({ where: { id: o.id }, data: gravar });
+    const depois = await regraParaTrilha(empresaId, o.id);
+    const mudancas = [
+      mudou("Regra", antes?.descricao, depois?.descricao), mudou("Papel", antes?.papel, depois?.papel),
+      mudou("Divisão", antes?.divisao, depois?.divisao), mudou("Situação", antes?.situacao, depois?.situacao),
+    ].filter((m): m is string => !!m);
+    if (mudancas.length) await registrarTrilha({ empresaId, usuarioId: o.usuarioId, grupo: "COMISSAO", acao: "Alterou a regra de comissão", nome: antes?.descricao, mudancas });
     return { ok: true, id: o.id };
   }
   const r = await prisma.comissaoRegra.create({ data: { ...gravar, empresaId, criadoPorId: o.criadoPorId ?? null }, select: { id: true } });
+  const nova = await regraParaTrilha(empresaId, r.id);
+  await registrarTrilha({ empresaId, usuarioId: o.criadoPorId, grupo: "COMISSAO", acao: "Criou a regra de comissão", nome: nova?.descricao, mudancas: [`Papel: ${nova?.papel ?? ""}`] });
   return { ok: true, id: r.id };
+}
+
+/** A regra em texto, para o antes e o depois da trilha */
+async function regraParaTrilha(empresaId: string, id: string) {
+  const r = await prisma.comissaoRegra.findFirst({
+    where: { id, empresaId }, include: { usuario: { select: { nome: true } }, cargo: { select: { nome: true } }, servico: { select: { nome: true } } },
+  });
+  if (!r) return null;
+  const divisao = Object.values((r.divisaoCargos ?? {}) as Record<string, number>).map((v) => `${v}%`).join(", ");
+  return {
+    descricao: descricaoDaRegra(r as unknown as RegraComissao, { pessoa: r.usuario?.nome, cargo: r.cargo?.nome, servico: r.servico?.nome }),
+    papel: ROTULO_PAPEL[r.papel as Papel] ?? r.papel, situacao: r.ativo ? "Ativa" : "Inativa",
+    divisao: `${ROTULO_DIVISAO[r.divisao as Divisao] ?? r.divisao}${divisao ? ` (${divisao})` : ""}`,
+  };
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { montarLote } from "@/lib/nfse/lote-server";
 import { guardaDoLote, respostaDoErro } from "@/lib/nfse/lote-rota";
+import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 export const maxDuration = 300;
 
@@ -13,6 +14,7 @@ export async function GET(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   try {
     const lote = await montarLote(guard.session.user!.empresaId, Object.fromEntries(req.nextUrl.searchParams));
+    await registrarExportacao(guard.session.user!, "Notas de serviço (PDF e XML)", { linhas: lote.totais.notas, formato: "zip" });
     return new NextResponse(Buffer.from(lote.zip), {
       headers: {
         "Content-Type": "application/zip",

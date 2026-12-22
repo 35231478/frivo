@@ -31,12 +31,12 @@ export async function GET(req: NextRequest) {
       prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
     ]);
     const t = tabelaLancamentosCentros(l, { rotuloPeriodo: l.periodo.rotulo, arquivo: arquivoLancamentosCentros(l.periodo.dias, l.periodo.mes) });
-    return respostaTabela(formatoTabelaDaUrl(sp.formato), t, { empresa: emp?.nome ?? "", logo: emp?.logo ?? null, agora });
+    return respostaTabela(formatoTabelaDaUrl(sp.formato), t, { empresa: emp?.nome ?? "", logo: emp?.logo ?? null, agora, quem: u });
   }
   const [a, empresa] = await Promise.all([
     analiseCentrosDaEmpresa(u.empresaId, sp, agora),
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
   ]);
   const tabela = tabelaCentros(a, { rotuloPeriodo: a.periodo.rotulo, arquivo: arquivoCentros(a.periodo.dias, a.periodo.mes) });
-  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora });
+  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora, quem: u });
 }

@@ -32,5 +32,5 @@ export async function GET(req: NextRequest) {
     rotuloPeriodo: r.periodo.rotulo, tipo: r.tipo, origem: r.origem, comCusto, arquivo: arquivoEstoque("movimentacoes-de-estoque", r.periodo.dias, r.periodo.mes),
   });
   if (r.truncado) tabela.filtros.push(`As ${r.linhas.length.toLocaleString("pt-BR")} mais recentes de ${r.total.toLocaleString("pt-BR")}`);
-  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora });
+  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora, quem: u });
 }

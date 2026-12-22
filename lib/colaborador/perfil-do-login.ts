@@ -22,6 +22,8 @@
 import { prisma } from "@/lib/prisma";
 import { permissoesDoUsuario, permissoesExcedentes, pode, type Permissoes } from "@/lib/permissoes";
 import { loginDoAppDoColaborador, PAPEL_LOGIN_DO_APP } from "@/lib/colaborador/login-vinculado";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { mudou } from "@/lib/auditoria/trilha";
 
 export interface AtorDoPerfil { id: string; role?: string; permissoes: Permissoes }
 
@@ -87,9 +89,13 @@ export async function conferirPerfilNaFicha(p: {
 }
 
 /** Grava no login o perfil conferido por `conferirPerfilNaFicha` (só o login do app, da empresa). */
-export async function gravarPerfilNoLogin(empresaId: string, login: { id: string; perfilAcessoId: string | null } | null) {
+export async function gravarPerfilNoLogin(empresaId: string, login: { id: string; perfilAcessoId: string | null } | null, usuarioId?: string | null) {
   if (!login) return;
+  const ler = () => prisma.usuario.findFirst({ where: { id: login.id, empresaId }, select: { nome: true, perfilAcesso: { select: { nome: true } } } });
+  const antes = await ler();
   await prisma.usuario.updateMany({ where: { id: login.id, empresaId, role: PAPEL_LOGIN_DO_APP }, data: { perfilAcessoId: login.perfilAcessoId } });
+  const m = mudou("Perfil de acesso", antes?.perfilAcesso?.nome, (await ler())?.perfilAcesso?.nome);
+  if (m) await registrarTrilha({ empresaId, usuarioId, grupo: "ACESSO", acao: "Alterou o usuário", nome: antes?.nome, mudancas: [m] });
 }
 
 /**
