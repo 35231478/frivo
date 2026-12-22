@@ -2,11 +2,14 @@ import { HREF_NOVO, type ItemNovo } from "@/lib/dashboard/visao-geral";
 import type { Acao } from "@/lib/permissoes";
 
 /**
- * Atalhos de teclado do menu Novo (paridade com o Conta Azul), em qualquer tela do painel: N e depois a letra do que
- * criar. Dois toques, e não Ctrl/Alt + letra, porque essas combinações já são do navegador e do sistema (Ctrl+N abre
- * janela, Alt+letra abre menu no Windows). Não valem com o foco num campo de texto (lá a letra é texto) nem com uma
- * janela aberta. Cada pessoa só tem o atalho do que pode criar (as mesmas exigências do botão Novo e das telas).
- * "?" mostra a lista. Regras puras; a escuta do teclado é components/layout/atalhos-teclado.
+ * Atalhos de teclado do menu Novo (paridade com o Conta Azul), em qualquer tela do painel: Alt + a letra do que criar,
+ * como no "Novo registro" do Conta Azul (mesmas letras onde o item existe lá: Alt+R receita, Alt+D despesa, Alt+O
+ * orçamento, Alt+L cliente, Alt+B contrato; a OS é Alt+S). No Mac é Option + a letra: vale a TECLA física (e.code), porque
+ * Option+letra digita outro caractere (Option+R = ®). Ctrl+Alt (o AltGr do Windows) é de digitar: passa direto.
+ * Também vale N e depois a letra (dois toques), para quem tem o Alt preso pelo navegador ou pelo sistema.
+ * Não valem com o foco num campo de texto (lá a tecla é texto) nem com uma janela aberta. Cada pessoa só tem o atalho do
+ * que pode criar (as mesmas exigências do botão Novo e das telas). "?" mostra a lista. Regras puras; a escuta do teclado
+ * é components/layout/atalhos-teclado.
  */
 export const TECLA_NOVO = "n";
 /** Quanto tempo o N espera pela segunda tecla */
@@ -15,12 +18,19 @@ export const ESPERA_ATALHO_MS = 1500;
 export const ATALHOS_NOVO: { item: ItemNovo; tecla: string; rotulo: string }[] = [
   { item: "os", tecla: "s", rotulo: "Ordem de serviço" },
   { item: "orcamento", tecla: "o", rotulo: "Orçamento" },
+  { item: "cliente", tecla: "l", rotulo: "Cliente" },
+  { item: "contrato", tecla: "b", rotulo: "Contrato" },
   { item: "receber", tecla: "r", rotulo: "Conta a receber" },
-  { item: "pagar", tecla: "p", rotulo: "Conta a pagar" },
+  { item: "pagar", tecla: "d", rotulo: "Conta a pagar" },
 ];
 
-/** "N S": como o atalho aparece no menu e na lista */
+/** "Alt+S": como o atalho aparece no menu e na lista (como no Conta Azul) */
 export const textoAtalho = (item: ItemNovo) => {
+  const a = ATALHOS_NOVO.find((x) => x.item === item);
+  return a ? `Alt+${a.tecla.toUpperCase()}` : "";
+};
+/** "N S": o mesmo atalho em dois toques */
+export const textoAtalhoDoisToques = (item: ItemNovo) => {
   const a = ATALHOS_NOVO.find((x) => x.item === item);
   return a ? `${TECLA_NOVO.toUpperCase()} ${a.tecla.toUpperCase()}` : "";
 };
@@ -34,6 +44,8 @@ export function itensNovoPermitidos(p: (modulo: string, acao?: Acao) => boolean,
   const ok: Record<ItemNovo, boolean> = {
     os: p("ordens", "criar"),
     orcamento: temModulo("orcamentos") && p("orcamentos", "criar"),
+    cliente: p("clientes", "criar"),
+    contrato: temModulo("contratos") && p("contratos", "criar"),
     receber: p("financeiro", "contasReceber"),
     pagar: p("financeiro", "fluxoCaixa"),
   };
@@ -50,15 +62,21 @@ export function focoEmCampoDeTexto(el: { tagName?: string; type?: string; isCont
   return !["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"].includes((el.type ?? "text").toLowerCase());
 }
 
-export interface TeclaAtalho { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }
+export interface TeclaAtalho { key: string; code?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }
 
 export type ResultadoAtalho = { esperando: number | null; acao: { tipo: "novo"; item: ItemNovo; href: string } | { tipo: "ajuda" } | null };
 
 /**
  * Um toque de tecla: `esperando` é a hora do N ainda sem a segunda tecla (ou null). Devolve o novo estado e, quando
- * fecha um atalho, a ação. Qualquer combinação com Ctrl, ⌘ ou Alt é do navegador: passa direto.
+ * fecha um atalho, a ação. Alt + letra (só Alt, pela tecla física) abre direto; o resto com Ctrl, ⌘ ou Alt é do
+ * navegador ou de digitar (AltGr = Ctrl+Alt): passa direto.
  */
 export function lerTecla(e: TeclaAtalho, esperando: number | null, agora: number, permitidos: ItemNovo[]): ResultadoAtalho {
+  if (e.altKey && !e.ctrlKey && !e.metaKey) {
+    const letra = /^Key([A-Z])$/.exec(e.code ?? "")?.[1]?.toLowerCase() ?? (e.key.length === 1 ? e.key.toLowerCase() : "");
+    const a = ATALHOS_NOVO.find((x) => x.tecla === letra && permitidos.includes(x.item));
+    return { esperando: null, acao: a ? { tipo: "novo", item: a.item, href: HREF_NOVO[a.item] } : null };
+  }
   if (e.ctrlKey || e.metaKey || e.altKey) return { esperando: null, acao: null };
   const k = e.key.toLowerCase();
   const valendo = esperando !== null && agora - esperando <= ESPERA_ATALHO_MS;

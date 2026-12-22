@@ -360,7 +360,7 @@ describe("Topo", () => {
   });
 
   it("o Novo de cada painel: OS e orçamento no operacional; receita e despesa no financeiro", () => {
-    expect(NOVO_DO_PAINEL).toEqual({ operacional: ["os", "orcamento"], financeiro: ["receber", "pagar"] });
+    expect(NOVO_DO_PAINEL).toEqual({ operacional: ["os", "orcamento", "cliente", "contrato"], financeiro: ["receber", "pagar"] });
     expect(ler("app/(dashboard)/dashboard/page.tsx")).toContain("NOVO_DO_PAINEL.operacional.filter");
     expect(ler("app/(dashboard)/financeiro/page.tsx")).toContain("NOVO_DO_PAINEL.financeiro.filter");
   });

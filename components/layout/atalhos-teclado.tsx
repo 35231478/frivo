@@ -5,15 +5,15 @@ import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
-import { ATALHOS_NOVO, ESPERA_ATALHO_MS, focoEmCampoDeTexto, itensNovoPermitidos, lerTecla, TECLA_NOVO, textoAtalho } from "@/lib/atalhos/novo";
+import { ATALHOS_NOVO, ESPERA_ATALHO_MS, focoEmCampoDeTexto, itensNovoPermitidos, lerTecla, TECLA_NOVO } from "@/lib/atalhos/novo";
 
 const Tecla = ({ children }: { children: React.ReactNode }) => (
   <kbd className="inline-flex items-center justify-center min-w-6 h-6 px-1.5 text-xs font-semibold text-ink bg-surface-alt border border-surface-border rounded">{children}</kbd>
 );
 
 /**
- * A escuta dos atalhos do menu Novo (lib/atalhos/novo), montada uma vez no layout do painel: N e a letra abre o
- * cadastro; enquanto o N espera, uma faixa no canto mostra as letras; "?" abre a lista de atalhos.
+ * A escuta dos atalhos do menu Novo (lib/atalhos/novo), montada uma vez no layout do painel: Alt+letra (ou N e a letra)
+ * abre o cadastro; enquanto o N espera, uma faixa no canto mostra as letras; "?" abre a lista de atalhos.
  */
 export function AtalhosTeclado() {
   const router = useRouter();
@@ -54,7 +54,7 @@ export function AtalhosTeclado() {
           {meus.map((a) => <span key={a.item} className="inline-flex items-center gap-1.5"><Tecla>{a.tecla.toUpperCase()}</Tecla> {a.rotulo}</span>)}
         </div>
       )}
-      <Modal aberto={ajuda} onFechar={() => setAjuda(false)} titulo="Atalhos de teclado" tamanho="sm">
+      <Modal aberto={ajuda} onFechar={() => setAjuda(false)} titulo="Atalhos de teclado" tamanho="md">
         <div className="space-y-4 text-sm" data-atalhos-lista>
           {meus.length > 0 && (
             <section>
@@ -63,7 +63,10 @@ export function AtalhosTeclado() {
                 {meus.map((a) => (
                   <li key={a.item} className="flex items-center justify-between py-2" data-atalho={a.item}>
                     <span className="text-ink">{a.rotulo}</span>
-                    <span className="inline-flex items-center gap-1 text-ink-muted"><Tecla>{TECLA_NOVO.toUpperCase()}</Tecla> depois <Tecla>{a.tecla.toUpperCase()}</Tecla></span>
+                    <span className="inline-flex items-center gap-1 text-ink-muted">
+                      <Tecla>Alt</Tecla>+<Tecla>{a.tecla.toUpperCase()}</Tecla>
+                      <span className="ml-2">ou</span> <Tecla>{TECLA_NOVO.toUpperCase()}</Tecla> depois <Tecla>{a.tecla.toUpperCase()}</Tecla>
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -76,7 +79,7 @@ export function AtalhosTeclado() {
               <li className="flex items-center justify-between py-2"><span className="text-ink">Esta lista de atalhos</span><Tecla>?</Tecla></li>
             </ul>
           </section>
-          <p className="text-xs text-ink-muted">Os atalhos não valem enquanto você digita num campo.{meus.length ? ` No menu Novo, cada item mostra o seu (ex.: ${textoAtalho(meus[0].item)}).` : ""}</p>
+          <p className="text-xs text-ink-muted">Os atalhos não valem enquanto você digita num campo. No Mac, o Alt é a tecla Option (⌥).{meus.length ? " No menu Novo, cada item mostra o seu." : ""}</p>
         </div>
       </Modal>
     </>

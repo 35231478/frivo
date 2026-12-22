@@ -1,10 +1,10 @@
 /**
- * Atalhos de teclado do menu Novo (lib/atalhos/novo): N e a letra, só o que a pessoa pode criar, nada com o foco num
- * campo de texto nem com Ctrl/⌘/Alt (do navegador), e "?" abre a lista.
+ * Atalhos de teclado do menu Novo (lib/atalhos/novo): Alt+letra como no Conta Azul (pela tecla física: Option no Mac),
+ * ou N e a letra; só o que a pessoa pode criar, nada com o foco num campo de texto nem com Ctrl/⌘/AltGr, e "?" abre a lista.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { ATALHOS_NOVO, ESPERA_ATALHO_MS, focoEmCampoDeTexto, itensNovoPermitidos, lerTecla, textoAtalho } from "@/lib/atalhos/novo";
+import { ATALHOS_NOVO, ESPERA_ATALHO_MS, focoEmCampoDeTexto, itensNovoPermitidos, lerTecla, textoAtalho, textoAtalhoDoisToques } from "@/lib/atalhos/novo";
 import { HREF_NOVO } from "@/lib/dashboard/visao-geral";
 
 const TODOS = ATALHOS_NOVO.map((a) => a.item);
@@ -18,6 +18,20 @@ describe("atalhos do Novo", () => {
     }
   });
 
+  it("Alt+letra abre direto, pela tecla física (Option+R no Mac chega como ®), com as letras do Conta Azul", () => {
+    for (const a of ATALHOS_NOVO) {
+      const code = `Key${a.tecla.toUpperCase()}`;
+      expect(lerTecla({ key: a.tecla, code, altKey: true }, null, 1000, TODOS)).toEqual({ esperando: null, acao: { tipo: "novo", item: a.item, href: HREF_NOVO[a.item] } });
+    }
+    expect(lerTecla({ key: "®", code: "KeyR", altKey: true }, null, 1000, TODOS).acao).toMatchObject({ item: "receber" });
+    expect(Object.fromEntries(ATALHOS_NOVO.map((a) => [a.item, textoAtalho(a.item)]))).toEqual({
+      os: "Alt+S", orcamento: "Alt+O", cliente: "Alt+L", contrato: "Alt+B", receber: "Alt+R", pagar: "Alt+D",
+    });
+    // Alt + letra sem atalho, ou sem permissão, não faz nada (e não segura a tecla do navegador)
+    expect(lerTecla({ key: "f", code: "KeyF", altKey: true }, null, 1000, TODOS).acao).toBeNull();
+    expect(lerTecla({ key: "d", code: "KeyD", altKey: true }, null, 1000, ["os"]).acao).toBeNull();
+  });
+
   it("a segunda tecla depois do tempo, ou uma letra sem atalho, não faz nada", () => {
     expect(lerTecla({ key: "s" }, 1000, 1000 + ESPERA_ATALHO_MS + 1, TODOS).acao).toBeNull();
     expect(lerTecla({ key: "x" }, 1000, 1200, TODOS)).toEqual({ esperando: null, acao: null });
@@ -25,14 +39,15 @@ describe("atalhos do Novo", () => {
   });
 
   it("só o que a pessoa pode criar: sem nenhum, nem o N espera", () => {
-    expect(lerTecla({ key: "p" }, 1000, 1100, ["os"]).acao).toBeNull();
+    expect(lerTecla({ key: "d" }, 1000, 1100, ["os"]).acao).toBeNull();
     expect(lerTecla({ key: "n" }, null, 1000, []).esperando).toBeNull();
   });
 
-  it("Ctrl, ⌘ e Alt são do navegador (Ctrl+N abre janela)", () => {
+  it("Ctrl, ⌘ e AltGr (Ctrl+Alt, de digitar) são do navegador e do teclado (Ctrl+N abre janela)", () => {
     expect(lerTecla({ key: "n", ctrlKey: true }, null, 1000, TODOS).esperando).toBeNull();
     expect(lerTecla({ key: "s", metaKey: true }, 1000, 1100, TODOS).acao).toBeNull();
-    expect(lerTecla({ key: "s", altKey: true }, 1000, 1100, TODOS).acao).toBeNull();
+    expect(lerTecla({ key: "s", code: "KeyS", altKey: true, ctrlKey: true }, null, 1100, TODOS).acao).toBeNull();
+    expect(lerTecla({ key: "s", code: "KeyS", altKey: true, metaKey: true }, null, 1100, TODOS).acao).toBeNull();
   });
 
   it("? abre a lista de atalhos", () => {
@@ -54,6 +69,8 @@ describe("atalhos do Novo", () => {
   it("as permissões são as do botão Novo (o pode da tela já nega gravação ao somente leitura)", () => {
     const pode = (lista: string[]) => (m: string, a?: string) => lista.includes(`${m}.${a}`);
     expect(itensNovoPermitidos(pode(["ordens.criar", "orcamentos.criar"]), () => true)).toEqual(["os", "orcamento"]);
+    expect(itensNovoPermitidos(pode(["clientes.criar", "contratos.criar"]), () => true)).toEqual(["cliente", "contrato"]);
+    expect(itensNovoPermitidos(pode(["clientes.criar", "contratos.criar"]), (m) => m !== "contratos")).toEqual(["cliente"]);
     expect(itensNovoPermitidos(pode(["ordens.criar", "orcamentos.criar"]), (m) => m !== "orcamentos")).toEqual(["os"]);
     expect(itensNovoPermitidos(pode(["financeiro.contasReceber", "financeiro.fluxoCaixa"]), () => true)).toEqual(["receber", "pagar"]);
     expect(itensNovoPermitidos(pode([]), () => true)).toEqual([]);
@@ -62,7 +79,7 @@ describe("atalhos do Novo", () => {
   it("letras distintas, e o menu Novo e o layout do painel usam os atalhos", () => {
     expect(new Set(ATALHOS_NOVO.map((a) => a.tecla)).size).toBe(ATALHOS_NOVO.length);
     expect(ATALHOS_NOVO.map((a) => a.tecla)).not.toContain("n");
-    expect(textoAtalho("os")).toBe("N S");
+    expect(textoAtalhoDoisToques("os")).toBe("N S");
     expect(readFileSync("components/dashboard/novo-registro.tsx", "utf8")).toMatch(/textoAtalho\(id\)/);
     expect(readFileSync("app/(dashboard)/layout.tsx", "utf8")).toMatch(/<AtalhosTeclado \/>/);
   });
