@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { diaIsoExiste } from "@/lib/datas/dia-existe";
 import { corDado } from "@/lib/ui/tokens";
 import { COMPORTAMENTOS, LABEL_USO, OPCOES_USO, USO_PADRAO, USOS } from "@/lib/estoque/categoria";
 import { erroDasLinhas, erroDosItensDoKit } from "@/lib/estoque/composicao";
@@ -312,7 +313,7 @@ const valorComSinal = z.preprocess((v) => {
 }, z.number({ invalid_type_error: "Informe um valor." }).min(-1e10, "Valor inválido.").max(1e10, "Valor inválido.").nullable());
 /** Data AAAA-MM-DD; vazio = null */
 const dataOpcional = z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? v.trim().slice(0, 10) : v),
-  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").refine((d) => !Number.isNaN(new Date(`${d}T12:00:00Z`).getTime()), "Data inválida.").nullable());
+  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").refine(diaIsoExiste, "Data inválida.").nullable()); // caçada FI2-3: 30/02 não vira 02/03
 /** Uma opção de uma lista fechada (texto); vazio = null */
 const opcaoDe = (lista: readonly string[], msg: string) =>
   z.preprocess((v) => (vazio(v) ? null : v), z.string().refine((x) => lista.includes(x), msg).nullable());

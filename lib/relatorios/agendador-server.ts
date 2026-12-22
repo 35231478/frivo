@@ -244,7 +244,7 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
     let nomeQuem = p.ator?.nome ?? a.responsavelNome;
     if (!quem) {
       const u = await prisma.usuario.findFirst({
-        where: { id: a.responsavelId, empresaId: p.empresaId, ativo: true },
+        where: { id: a.responsavelId, empresaId: p.empresaId, ativo: true, empresa: { ativo: true } },
         select: { nome: true, role: true, perfilAcesso: { select: { nome: true, ativo: true, tipo: true, permissoes: true } } },
       });
       if (!u) return await concluir("FALHOU", { erro: `${a.responsavelNome} não tem mais acesso ao sistema. Abra o agendamento e salve de novo para ficar como responsável.` });
@@ -303,7 +303,8 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
 export async function enviarAgendadosDoDia(agora = new Date()) {
   const dia = hojeBR(agora);
   const ativos = await prisma.agendamentoRelatorio.findMany({
-    where: { ativo: true },
+    // Caçada FI2-1: empresa desativada (login bloqueado) não manda mais relatório a ninguém
+    where: { ativo: true, empresa: { ativo: true } },
     select: { id: true, empresaId: true, frequencia: true, diaSemana: true, diaMes: true },
     orderBy: { criadoEm: "asc" },
   });
