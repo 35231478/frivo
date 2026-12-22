@@ -59,6 +59,9 @@ export const diaBR = (d: Date | string | null | undefined) => {
   const [a, m, dia] = (typeof d === "string" ? d : chaveDiaCivil(d)).slice(0, 10).split("-");
   return `${dia}/${m}/${a}`;
 };
+/** Data gravada como DIA (meia-noite UTC) ou como instante: o dia sozinho, ou o dia e a hora em Brasília (previsão da OS) */
+export const diaOuDataBR = (d: Date | null | undefined) =>
+  (!d ? null : d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0 && d.getUTCMilliseconds() === 0 ? diaBR(d) : dataBR(d));
 export const num = (v: unknown) => (v == null ? null : Number(v));
 
 /** "OS-107", "OS-2026-0107", "0107" ou "107" → filtro pelo número da OS (ou do chamado), sempre na empresa. */

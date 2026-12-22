@@ -14,6 +14,8 @@
  */
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { acharClientesIA } from "@/lib/ia/nomes-server";
+import { semAcento } from "@/lib/ia/entender";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { filtroListaReceber } from "@/lib/financeiro/lista-receber-server";
 import { filtroListaPagar } from "@/lib/financeiro/lista-pagar-server";
@@ -255,16 +257,11 @@ export const FERRAMENTAS_FASE1: Ferramenta[] = [
 const ABERTAS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA"] as const;
 
 async function historicoCliente(termo: string, ctx: ContextoIA) {
-  const candidatos = await prisma.cliente.findMany({
-    where: {
-      empresaId: ctx.empresaId,
-      OR: [{ nome: { contains: termo, mode: "insensitive" } }, { nomeFantasia: { contains: termo, mode: "insensitive" } }, { cpfCnpj: { contains: termo } }],
-    },
-    take: 6, orderBy: { nome: "asc" },
-    select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true },
-  });
-  if (candidatos.length === 0) return { encontrado: false, mensagem: `Nenhum cliente com "${termo}" nesta empresa.` };
-  const exato = candidatos.filter((c) => [c.nome, c.nomeFantasia].some((n) => n?.toLowerCase() === termo.toLowerCase()));
+  // Fase 7: sem acento, com erro de digitação, CNPJ com ou sem pontos; parecidos voltam para escolher
+  const candidatos = await acharClientesIA(termo, ctx.empresaId, { take: 6 });
+  if (candidatos.length === 0) return { encontrado: false, mensagem: `Nenhum cliente com "${t(termo, 80)}" nesta empresa.` };
+  const igual = (n: string | null) => !!n && semAcento(n.trim().toLowerCase()) === semAcento(termo.trim().toLowerCase());
+  const exato = candidatos.filter((c) => igual(c.nome) || igual(c.nomeFantasia));
   if (candidatos.length > 1 && exato.length !== 1) {
     return {
       encontrado: false,
