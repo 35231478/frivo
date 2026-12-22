@@ -364,8 +364,17 @@ describe("Contas financeiras: cartões de saldo, situação e ações com nome",
     // A padrão não oferece Tornar padrão; a caixinha também não (padrão é de conta corrente)
     await clicar($("[data-mais-acoes-conta=\"principal\"]"));
     expect($("[data-tornar-padrao=\"principal\"]")).toBeNull();
+    // D-15: a principal tem saldo (-80,00): a confirmação mostra o saldo, pede a transferência e não grava
+    const pedidos: unknown[] = [];
+    const ouvir = (e: Event) => pedidos.push((e as CustomEvent).detail);
+    window.addEventListener("frivo:transferir-saldo", ouvir);
+    avisos.confirmar.mockResolvedValueOnce(true);
     await clicar($("[data-inativar-conta=\"principal\"]"));
-    expect(chamadas.filter((c) => c.metodo === "PATCH").at(-1)).toEqual({ url: "/api/cadastros/contas-bancarias/principal", metodo: "PATCH", corpo: { ativo: false } });
+    window.removeEventListener("frivo:transferir-saldo", ouvir);
+    expect(avisos.confirmar.mock.calls.at(-1)?.[0]).toMatchObject({ titulo: "Transfira o saldo antes", confirmarTexto: "Transferir saldo" });
+    expect((avisos.confirmar.mock.calls.at(-1)?.[0] as { mensagem: string }).mensagem).toMatch(/^A conta tem saldo de -?R\$\s?-?80,00\. Transfira o saldo para outra conta antes de inativar\.$/);
+    expect(pedidos).toEqual([{ contaId: "principal", nome: "Conta principal", saldo: -80 }]);
+    expect(chamadas.filter((c) => c.metodo === "PATCH" && (c.corpo as { ativo?: boolean }).ativo === false)).toEqual([]);
     await clicar($("[data-mais-acoes-conta=\"caixa\"]"));
     expect($("[data-tornar-padrao=\"caixa\"]")).toBeNull();
   });
