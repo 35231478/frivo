@@ -15,7 +15,9 @@ import { atividadeDoRelatorioCancelada, osCancelada } from "@/lib/publico/cancel
 import { atividadeVencidaNoLink } from "@/lib/publico/validade-server";
 
 /** /relatorio/os/<token>[/imprimir][#atividade-<id>] */
-export function linkDoRelatorioUnico(token: string, op: { atividadeId?: string | null; imprimir?: boolean } = {}) {
+export function linkDoRelatorioUnico(token: string, op: { atividadeId?: string | null; imprimir?: boolean; pdf?: boolean } = {}) {
+  // Relatório único (e): o PDF é o da OS inteira (sem âncora: o arquivo não abre numa seção)
+  if (op.pdf) return `/relatorio/os/${encodeURIComponent(token)}/pdf`;
   const ancora = op.atividadeId ? `#${ancoraDaAtividade(op.atividadeId)}` : "";
   return `/relatorio/os/${encodeURIComponent(token)}${op.imprimir ? "/imprimir" : ""}${ancora}`;
 }
@@ -56,7 +58,7 @@ export async function destinoDoRelatorioAntigo(token: string, op: { imprimir?: b
  * token errado e id trocado dão null, e a página segue para a mesma 404). Fica na página antiga a atividade ou a OS
  * cancelada ("cancelado"), o link vencido (SEG-12) e a OS que ainda não tem o relatório (nada concluído).
  */
-export async function destinoDoLinkDaAtividade(id: string, t: unknown): Promise<string | null> {
+export async function destinoDoLinkDaAtividade(id: string, t: unknown, op: { pdf?: boolean } = {}): Promise<string | null> {
   if (!tokenRelatorioNoFormato(t)) return null;
   const a = await prisma.atividadeOs.findUnique({
     where: { tokenRelatorio: t },
@@ -64,7 +66,7 @@ export async function destinoDoLinkDaAtividade(id: string, t: unknown): Promise<
   });
   if (!a || a.id !== id || atividadeDoRelatorioCancelada(a.ordemServico.status, a.status) || (await atividadeVencidaNoLink(a))) return null;
   const token = await tokenDoRelatorioDaOs(a.ordemServicoId, a.empresaId);
-  return token ? linkDoRelatorioUnico(token, { atividadeId: a.id }) : null;
+  return token ? linkDoRelatorioUnico(token, { atividadeId: a.id, pdf: op.pdf }) : null;
 }
 
 /**

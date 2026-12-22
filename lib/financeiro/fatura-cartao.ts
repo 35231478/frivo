@@ -13,10 +13,14 @@
  *    cartão, transferência que saiu dele) soma; o que entrou nele e não é pagamento de fatura (estorno, crédito)
  *    desconta.
  *  - O pagamento da fatura é a transferência que ENTRA no cartão. Ela vai para a fatura que fechou por último até o
- *    dia dela (a que estava para pagar).
+ *    dia dela (a que estava para pagar). C7: a transferência gravada pelo "Pagar fatura" traz a fatura escolhida
+ *    (`faturaMes`), e vale essa (pagar antes do fechamento, ou pagar uma fatura atrasada depois de outra fechar).
  *  - A situação: Aberta (antes do fechamento), Fechada (a pagar, até o vencimento), Vencida, Paga em parte, Paga.
  */
 
+import { z } from "zod";
+
+const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 const reais = (c: number) => c / 100;
 const dois = (n: number) => String(n).padStart(2, "0");
@@ -88,6 +92,8 @@ export interface MovimentoCartao {
   href: string;
   categoriaId: string | null;
   parcela: string | null;
+  /** C7: a fatura que a transferência paga ("AAAA-MM"), quando gravada pelo "Pagar fatura" */
+  faturaMes?: string | null;
 }
 
 /** Um lançamento da fatura: o valor com sinal (+ soma na fatura; − desconta) */
@@ -136,7 +142,7 @@ export function faturasDoCartao(movimentos: readonly MovimentoCartao[], d: { dia
   const meses = new Set<string>([faturaDoDia(hoje, d)]);
   for (const m of movimentos) {
     if (ehPagamentoDeFatura(m)) {
-      const mes = faturaPagaNoDia(m.dia, d);
+      const mes = m.faturaMes && MES.test(m.faturaMes) ? m.faturaMes : faturaPagaNoDia(m.dia, d);
       meses.add(mes);
       pags.set(mes, [...(pags.get(mes) ?? []), { id: m.id, dia: m.dia, valor: m.valor, descricao: m.descricao, nome: m.nome }]);
     } else {
@@ -169,5 +175,45 @@ export const MSG_FATURA = {
   naoECartao: "Esta conta não é um cartão de crédito.",
   vazia: "Nenhum lançamento nesta fatura.",
   ciclo: "Entram os lançamentos do fechamento anterior até a véspera do fechamento. O dia do fechamento já é da próxima fatura.",
-  pagamento: "O pagamento é a transferência da conta corrente para o cartão. Ela vai para a fatura que fechou por último até o dia dela.",
+  pagamento: "O pagamento é a transferência da conta corrente para o cartão. O \"Pagar fatura\" grava a fatura escolhida; a transferência lançada por fora vai para a fatura que fechou por último até o dia dela.",
 } as const;
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * C7 — Pagar fatura: uma transferência da conta de pagamento (a do cadastro do cartão, ou outra escolhida) para o
+ * cartão, ligada à fatura. A conciliação dela na conta corrente é a de sempre (a transferência já é candidata).
+ * ---------------------------------------------------------------------------------------------------------------- */
+
+export const MSG_PAGAR_FATURA = {
+  mes: "Escolha a fatura.",
+  faturaNaoEncontrada: "Fatura não encontrada neste cartão.",
+  origem: "Escolha a conta de onde sai o pagamento.",
+  origemCartao: "Pague a fatura de uma conta corrente, poupança ou caixa, não de outro cartão.",
+  data: "Informe a data do pagamento.",
+  valor: "Informe um valor maior que zero.",
+  jaPaga: "Esta fatura já está paga.",
+  passaDoValor: (falta: string) => `O valor passa do que falta pagar nesta fatura (${falta}).`,
+  pago: (mes: string) => `Pagamento da fatura de ${mes} registrado.`,
+} as const;
+
+/** O corpo do "Pagar fatura" */
+export const pagarFaturaSchema = z.object({
+  mes: z.string({ required_error: MSG_PAGAR_FATURA.mes, invalid_type_error: MSG_PAGAR_FATURA.mes }).trim().regex(MES, MSG_PAGAR_FATURA.mes),
+  contaOrigemId: z.string({ required_error: MSG_PAGAR_FATURA.origem, invalid_type_error: MSG_PAGAR_FATURA.origem }).trim().min(1, MSG_PAGAR_FATURA.origem),
+  data: z.string({ required_error: MSG_PAGAR_FATURA.data, invalid_type_error: MSG_PAGAR_FATURA.data }).trim().regex(/^\d{4}-\d{2}-\d{2}$/, MSG_PAGAR_FATURA.data),
+  valor: z.coerce.number({ invalid_type_error: MSG_PAGAR_FATURA.valor }).finite(MSG_PAGAR_FATURA.valor).max(9_999_999_999.99, MSG_PAGAR_FATURA.valor)
+    .transform((v) => Math.round(v * 100) / 100).refine((v) => v >= 0.01, MSG_PAGAR_FATURA.valor),
+});
+export type PagarFaturaDados = z.infer<typeof pagarFaturaSchema>;
+
+/** A descrição da transferência: "Pagamento da fatura fev/2027 — Visa Empresarial" */
+export const descricaoPagamentoFatura = (mes: string, cartao: string) => `Pagamento da fatura ${rotuloMesFatura(mes)} — ${cartao}`.slice(0, 200);
+
+/** O valor cabe na fatura? Nada a pagar = já paga; acima do que falta = recusa (o que falta vem no texto) */
+export function erroDoValorDaFatura(f: Pick<Fatura, "aPagar">, valor: number, moeda: (v: number) => string): string | null {
+  if (cent(f.aPagar) <= 0) return MSG_PAGAR_FATURA.jaPaga;
+  if (cent(valor) > cent(f.aPagar)) return MSG_PAGAR_FATURA.passaDoValor(moeda(f.aPagar));
+  return null;
+}
+
+/** O "Pagar fatura" aparece: há o que pagar (a fatura aberta também pode ser paga antes do fechamento) */
+export const podePagarFatura = (f: Pick<Fatura, "aPagar">) => cent(f.aPagar) > 0;
