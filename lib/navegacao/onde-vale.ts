@@ -3,10 +3,10 @@
  * para quem pode abrir); sem ele, é um lugar fora do escritório (o app, o portal, o documento que o cliente recebe).
  */
 export interface LugarQueVale { rotulo: string; href?: string }
-const OS = { rotulo: "Ordens de serviço", href: "/ordens" }, APP = { rotulo: "App do técnico" }, PORTAL = { rotulo: "Portal do cliente" }, ORC = { rotulo: "Orçamentos", href: "/orcamentos" };
+const OS = { rotulo: "Ordens de serviço", href: "/ordens" }, APP = { rotulo: "App do colaborador" }, PORTAL = { rotulo: "Portal do cliente" }, ORC = { rotulo: "Orçamentos", href: "/orcamentos" };
 const RELATORIO = { rotulo: "Relatório da OS" }, RECEBER = { rotulo: "Contas a receber", href: "/financeiro/contas-receber" }, PAGAR = { rotulo: "Contas a pagar", href: "/financeiro/contas-pagar" };
 const CONTRATOS = { rotulo: "Contratos", href: "/contratos" }, EQUIPAMENTOS = { rotulo: "Equipamentos", href: "/equipamentos" }, CLIENTES = { rotulo: "Clientes", href: "/clientes" };
-const CALENDARIO = { rotulo: "Calendário", href: "/calendario" }, FATURAS = { rotulo: "Faturas", href: "/financeiro/faturas" }, ESTOQUE = { rotulo: "Estoque", href: "/estoque" };
+const CALENDARIO = { rotulo: "Agenda", href: "/calendario" }, FATURAS = { rotulo: "Faturas", href: "/financeiro/faturas" }, ESTOQUE = { rotulo: "Estoque", href: "/estoque" };
 const EMAIL = { rotulo: "E-mails ao cliente" }, COLABORADORES = { rotulo: "Colaboradores", href: "/colaboradores" }, NFSE = { rotulo: "NFS-e", href: "/financeiro/fiscal" };
 
 export const ONDE_VALE: Record<string, readonly LugarQueVale[]> = {

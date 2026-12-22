@@ -9,7 +9,7 @@ import type { ItemConfig } from "@/lib/navegacao/configuracoes";
 const normalizar = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f'’]/g, "").toLowerCase();
 
 /** Palavras que não dizem o que se procura */
-const VAZIAS = new Set("a o e as os um uma de da do das dos em na no nas nos para pra por com que como ao aos quando onde qual quero mudar alterar configurar trocar colocar".split(" "));
+const VAZIAS = /^(?:a|o|e|as|os|um|uma|de|da|do|das|dos|em|na|no|nas|nos|para|pra|por|com|que|como|ao|aos|quando|onde|qual|quero|mudar|alterar|configurar|trocar|colocar)$/;
 
 /** O que a pessoa escreve → o que está na tela (uma palavra, já sem acento) */
 const SINONIMOS: Record<string, string[]> = {
@@ -42,7 +42,7 @@ export interface Achado {
 export function buscarNoItem(i: ItemConfig, busca: string, grupo = ""): Achado | null {
   const todas = palavras(busca);
   if (!todas.length) return null;
-  const uteis = todas.filter((p) => !VAZIAS.has(p) || todas.length === 1);
+  const uteis = todas.filter((p) => !VAZIAS.test(p) || todas.length === 1);
   const q = uteis.length ? uteis : todas;
   const casa = (textos: string[], alem: string[] = []) => {
     const t = textos.flatMap(palavras), a = alem.flatMap(palavras);
