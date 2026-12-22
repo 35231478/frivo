@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Download, ExternalLink, Star } from "lucide-react";
+import { CalendarClock, ChevronDown, Download, ExternalLink, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tabs } from "@/components/ui/tabs";
 import { useFiltrosFavoritos } from "@/components/listagem/gaveta-filtros";
@@ -69,13 +69,21 @@ function Grupo({ g, favoritos, alternar }: { g: GrupoRelatorios; favoritos: stri
  * Relatórios (docs/financeiro/relatorios.md): as abas Favoritos e Padrão do Conta Azul. Padrão tem os grupos que
  * abrem e fecham; a estrela guarda o relatório na aba Favoritos (para a pessoa, no navegador e no servidor).
  */
-export function RelatoriosView({ grupos }: { grupos: GrupoRelatorios[] }) {
+export function RelatoriosView({ grupos, agendador = false }: { grupos: GrupoRelatorios[]; agendador?: boolean }) {
   const { favoritos, alternar } = useFiltrosFavoritos(TELA_FAVORITOS);
   const [aba, setAba] = useState("padrao");
   const lista = relatoriosFavoritos(grupos, favoritos);
   return (
     <div className="max-w-5xl mx-auto space-y-4" data-pagina-relatorios>
-      <h1 className="page-title">Relatórios</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="page-title">Relatórios</h1>
+        {/* Como o do Conta Azul: o agendador manda os relatórios por e-mail numa frequência */}
+        {agendador && (
+          <Link href="/financeiro/agendador" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-abrir-agendador>
+            <CalendarClock className="w-4 h-4" aria-hidden /> Agendador de relatórios
+          </Link>
+        )}
+      </div>
       <div className="bg-white rounded-card border border-surface-border px-2 sm:px-4 pb-4">
         <Tabs tabs={[{ id: "favoritos", label: "Favoritos", badge: lista.length }, { id: "padrao", label: "Padrão" }]} active={aba} onChange={setAba}>
           {(ativa) => ativa === "favoritos" ? (
