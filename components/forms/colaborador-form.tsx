@@ -68,6 +68,9 @@ const CAMPO_ABA: Record<string, Aba> = {
   competenciaIds: "competencias", especialidades: "competencias",
 };
 
+/** Quem não vê o CPF (perfil com "Ocultar CPF, RG e documentos") salva a ficha sem ele: o servidor mantém o do cadastro */
+const CPF_OCULTO = "CPF não exibido";
+
 type EstadoAcessoInicial = EstadoAcesso & { empresaNome?: string | null };
 
 /**
@@ -76,7 +79,7 @@ type EstadoAcessoInicial = EstadoAcesso & { empresaNome?: string | null };
  * `podeAdmissao` (permissão "Admissão digital › gerenciar") mostra a aba "Admissão": o convite, o
  * progresso do link e a prova da assinatura.
  */
-export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha = false, podeAcesso = false, abaInicial, acessoInicial, podeAdmissao = false, admissao = null, cargosAdmissao = [], validadeAdmissao = 7, documentosIniciais = [], podeExcluirDocumento = false, contratoAssinado = null, podeGerarDocumento = false, podeDisciplinar = false, modelosDocumento = [], emitidosIniciais = [] }: ColaboradorFormProps & { somenteLeitura?: boolean; podeFolha?: boolean; podeAcesso?: boolean; /** A aba que já abre (?aba=acesso, logo depois de cadastrar) */ abaInicial?: string; acessoInicial?: EstadoAcessoInicial; podeAdmissao?: boolean; admissao?: AdmissaoDoRh | null; cargosAdmissao?: OpcaoCargo[]; validadeAdmissao?: number; documentosIniciais?: DocumentoLinha[]; podeExcluirDocumento?: boolean; contratoAssinado?: ContratoAssinado | null; podeGerarDocumento?: boolean; podeDisciplinar?: boolean; modelosDocumento?: ModeloDaLista[]; emitidosIniciais?: EmitidoDaTela[] }) {
+export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosPessoais = true, podeFolha = false, podeAcesso = false, abaInicial, acessoInicial, podeAdmissao = false, admissao = null, cargosAdmissao = [], validadeAdmissao = 7, documentosIniciais = [], podeExcluirDocumento = false, contratoAssinado = null, podeGerarDocumento = false, podeDisciplinar = false, modelosDocumento = [], emitidosIniciais = [] }: ColaboradorFormProps & { somenteLeitura?: boolean; verDadosPessoais?: boolean; podeFolha?: boolean; podeAcesso?: boolean; /** A aba que já abre (?aba=acesso, logo depois de cadastrar) */ abaInicial?: string; acessoInicial?: EstadoAcessoInicial; podeAdmissao?: boolean; admissao?: AdmissaoDoRh | null; cargosAdmissao?: OpcaoCargo[]; validadeAdmissao?: number; documentosIniciais?: DocumentoLinha[]; podeExcluirDocumento?: boolean; contratoAssinado?: ContratoAssinado | null; podeGerarDocumento?: boolean; podeDisciplinar?: boolean; modelosDocumento?: ModeloDaLista[]; emitidosIniciais?: EmitidoDaTela[] }) {
   const router = useRouter();
   const painel = usePainelSobreLista();
   const idForm = useId();
@@ -161,7 +164,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
     shouldFocusError: false,
     defaultValues: initialData
       ? {
-          nome: initialData.nome, cpf: initialData.cpf, rg: initialData.rg ?? "",
+          nome: initialData.nome, cpf: verDadosPessoais ? initialData.cpf : CPF_OCULTO, rg: initialData.rg ?? "",
           dataNascimento: dataIso(initialData.dataNascimento),
           email: initialData.email ?? "", telefone: initialData.telefone,
           endereco: initialData.endereco ?? "", numero: initialData.numero ?? "",
@@ -274,7 +277,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
     { id: "profissionais", label: "Dados profissionais", curto: "Profissionais", icone: Briefcase },
     // Como no Field: Habilidades (os tipos de OS que ele atende)
     { id: "competencias", label: "Habilidades", curto: "Habilidades", icone: ListChecks, badge: competenciaIds.length },
-    { id: "documentos", label: "Documentos", curto: "Documentos", icone: FileText, badge: documentos.length + docsPendentes },
+    ...(verDadosPessoais ? [{ id: "documentos" as const, label: "Documentos", curto: "Documentos", icone: FileText, badge: documentos.length + docsPendentes }] : []),
     ...(podeAdmissao ? [{ id: "admissao" as const, label: "Admissão", curto: "Admissão", icone: UserPlus }] : []),
     ...(podeAcesso ? [{ id: "acesso" as const, label: "Acesso ao app", curto: "Acesso", icone: KeyRound }] : []),
     ...(podeFolha ? [{ id: "folha" as const, label: "Dados financeiros / Folha", curto: "Folha", icone: Wallet }] : []),
@@ -357,14 +360,18 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
                 <FormField label="Nome completo" required name="nome">
                   <Input {...register("nome")} caixa="nome" />
                 </FormField>
-                <FormField label="CPF" required name="cpf" formato="cpf">
-                  <Input {...register("cpf")} placeholder="000.000.000-00" inputMode="numeric" />
-                </FormField>
+                {verDadosPessoais && (
+                  <FormField label="CPF" required name="cpf" formato="cpf">
+                    <Input {...register("cpf")} placeholder="000.000.000-00" inputMode="numeric" />
+                  </FormField>
+                )}
               </FormGrid>
               <FormGrid cols={3}>
-                <FormField label="RG" name="rg">
-                  <Input {...register("rg")} placeholder="00.000.000-0" />
-                </FormField>
+                {verDadosPessoais && (
+                  <FormField label="RG" name="rg">
+                    <Input {...register("rg")} placeholder="00.000.000-0" />
+                  </FormField>
+                )}
                 <FormField label="Data de nascimento" name="dataNascimento" formato="data">
                   <Controller name="dataNascimento" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Data de nascimento" />} />
                 </FormField>

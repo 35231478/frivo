@@ -239,7 +239,8 @@ describe("Formulários", () => {
     const src = fonte("components/config/telas/formularios.tsx");
     expect(src).not.toContain("<SelectCadastroRapido");
     expect(src).not.toContain('label="Tipo de OS vinculado"');
-    expect(src).toContain('hrefSecaoConfig("tipos-equipamento")');
+    // o vínculo por tipo de equipamento e de OS é feito na aba Vínculos do próprio formulário (passo 4)
+    expect(fonte("components/config/formularios/vinculos-historico.tsx")).toContain("/api/tipos-equipamento/");
     expect(src).toContain('<TelaCadastroApoio titulo="Formulários"');
     expect(src).not.toMatch(/<table\b/);
   });

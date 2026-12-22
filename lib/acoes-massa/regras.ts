@@ -16,6 +16,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { CADASTROS, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { REGRAS, type Registro } from "@/lib/cadastros/especificos";
+import { concluidaTravada, MSG_CONCLUIDA_PEDE_REABRIR } from "@/lib/os/reabrir";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { ENCERRADAS, ROTULO_SITUACAO, type SituacaoAdmissao } from "@/lib/admissao/admissao";
 
@@ -65,6 +66,7 @@ export async function cancelarOs(id: string, ctx: ContextoItem, opts: { recusa?:
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { id: true, status: true } });
   if (!os) return NAO_ENCONTRADO;
   if (os.status === "CANCELADA") return ok("Já estava cancelada");
+  if (concluidaTravada(os.status, ctx.permissoes, ctx.role)) return falha("sem_permissao", MSG_CONCLUIDA_PEDE_REABRIR);
   const bloqueio = await motivoBloqueioInativacao(id);
   if (bloqueio) return falha("bloqueado", bloqueio);
   await prisma.$transaction(async (tx) => {

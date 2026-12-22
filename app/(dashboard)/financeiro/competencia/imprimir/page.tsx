@@ -8,6 +8,7 @@ import { valorSemMoeda } from "@/lib/planilha";
 import { categoriasDaLinha } from "@/lib/financeiro/rateio-filtro";
 import { ROTULO_ORIGEM_COMPETENCIA } from "@/lib/financeiro/competencia";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { FolhaImpressao } from "@/components/financeiro/folha-impressao";
 
 export const metadata: Metadata = { title: { absolute: "Competência" } };
@@ -21,7 +22,7 @@ export default async function ImprimirCompetenciaPage({ searchParams }: { search
   const empresaId = u.empresaId;
 
   const [c, empresa, categorias] = await Promise.all([
-    competenciaDaEmpresa(empresaId, sp),
+    competenciaDaEmpresa(empresaId, sp, undefined, undefined, { semFolha: semFolhaPara(u) }),
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, cnpj: true } }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
   ]);

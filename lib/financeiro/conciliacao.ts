@@ -60,6 +60,8 @@ export interface CandidatoFrivo {
   href: string;
   /** A conta bancária gravada (null = "(Em branco)", só na conta em aberto) */
   contaBancariaId: string | null;
+  /** Lançamento de folha para quem não tem a permissão Folha: sem nome, número nem link */
+  folha?: boolean;
   /**
    * A conta a receber deste par ainda tem boleto valendo no banco (boletoStatus EMITIDO): o id dela, para conferir ou
    * cancelar o boleto pelas rotas que já existem. Só em "r:" e "cr:"; ausente nos outros.

@@ -313,6 +313,11 @@ export interface RetratoAtividade {
   antes?: AntesDeComecarRetrato | null;
   /** A9: quem está junto na atividade (a pergunta do app e a resposta). Ausente = retrato antigo (não pergunta) */
   presentes?: RetratoPresentes | null;
+  /**
+   * Frivo IA: o "Contar o que foi feito" (módulo ligado e permissão de responder o checklist) e se a OS é do PMOC.
+   * null/ausente = o botão não aparece (módulo desligado, sem permissão ou retrato antigo)
+   */
+  contar?: { pmoc: boolean } | null;
   geradoEm: string;
 }
 
