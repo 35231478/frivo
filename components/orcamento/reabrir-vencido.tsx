@@ -49,7 +49,7 @@ export function ReabrirVencido({ orcamentoId, aberto, onFechar, onReaberto }: {
       onFechar();
       onReaberto();
     } catch {
-      setErro("Erro de conexão.");
+      setErro("Sem conexão. Tente de novo.");
     } finally {
       setEnviando(false);
     }
