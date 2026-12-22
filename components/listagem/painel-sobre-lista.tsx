@@ -146,9 +146,11 @@ export function PainelSobreLista({ titulo, rotaLista, children }: { titulo: stri
     <PainelCtx.Provider value={valor}>
       <div ref={raizRef} className={cn("fixed inset-0 print:static print:z-auto", CAMADA.painelPagina)} data-painel-lista={modo}>
         <div className="absolute inset-0 bg-ink/40 print:hidden" aria-hidden data-fundo-painel-lista />
-        {/* Como no Field: o painel encosta à direita e deixa a lista à vista na esquerda (no celular, a tela toda) */}
+        {/* Como no Field: o painel encosta à direita e deixa a lista à vista na esquerda (no celular, a tela toda).
+            App instalado no iPhone: o X e o título da ficha (OS, orçamento) não ficam sob o relógio, nem o fim dela sob a
+            barra de início; no computador as duas áreas valem 0 e o espaço é o de antes. Na impressão, sem espaço (!). */}
         <div ref={painelRef} role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1}
-          className="absolute inset-y-0 right-0 w-full lg:w-[min(1240px,calc(100%-14rem))] overflow-y-auto overscroll-contain bg-surface-page shadow-elevated p-4 sm:p-6 outline-none print:static print:w-auto print:overflow-visible print:p-0 print:shadow-none"
+          className="absolute inset-y-0 right-0 w-full lg:w-[min(1240px,calc(100%-14rem))] overflow-y-auto overscroll-contain bg-surface-page shadow-elevated p-4 sm:p-6 pt-[calc(1rem+var(--area-segura-topo))] sm:pt-[calc(1.5rem+var(--area-segura-topo))] pb-[calc(1rem+var(--area-segura-baixo))] sm:pb-[calc(1.5rem+var(--area-segura-baixo))] outline-none print:static print:w-auto print:overflow-visible print:!p-0 print:shadow-none"
           data-painel-lista-conteudo>
           {children}
         </div>

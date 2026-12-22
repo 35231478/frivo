@@ -4,6 +4,7 @@
  * que a lista não acharia. Empresa sempre da sessão; permissão = ver o módulo da lista.
  * Devolve só id, rótulo, um detalhe curto e o link do registro (nada além do que a lista mostra).
  */
+import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { whereClientes, whereContratos, whereOrcamentos, whereOrdens, wherePedidosCompra } from "@/lib/listas/filtros";
 import { lerFiltros, montarWhere } from "@/lib/equipamento-listagem";
@@ -45,7 +46,7 @@ export const SUGESTOES: Record<string, DefSugestao> = {
   clientes: {
     modulo: "clientes",
     buscar: async (empresaId, q) => (await p.cliente.findMany({
-      where: whereClientes(empresaId, { busca: q }).where, select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true },
+      where: whereClientes(empresaId, { busca: q }, await BUSCA_SEM_ACENTO.clientes(empresaId, q)).where, select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true },
       orderBy: [{ nome: "asc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((c: any) => ({ id: c.id, rotulo: c.nome, detalhe: c.cpfCnpj, href: `/clientes/${c.id}` })),
   },
@@ -73,14 +74,14 @@ export const SUGESTOES: Record<string, DefSugestao> = {
   equipamentos: {
     modulo: "equipamentos",
     buscar: async (empresaId, q) => (await p.equipamento.findMany({
-      where: montarWhere(empresaId, lerFiltros({ q })), select: { id: true, nome: true, marca: true, modelo: true, unidade: { select: { cliente: { select: { nome: true } } } } },
+      where: montarWhere(empresaId, lerFiltros({ q }), {}, undefined, await BUSCA_SEM_ACENTO.equipamentos(empresaId, q)), select: { id: true, nome: true, marca: true, modelo: true, unidade: { select: { cliente: { select: { nome: true } } } } },
       orderBy: [{ nome: "asc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((e: any) => ({ id: e.id, rotulo: e.nome || `${e.marca} ${e.modelo}`, detalhe: e.unidade?.cliente?.nome ?? null, href: `/equipamentos/${e.id}` })),
   },
   veiculos: {
     modulo: "veiculos",
     buscar: async (empresaId, q) => (await p.veiculo.findMany({
-      where: montarWhereVeiculos(empresaId, lerFiltrosVeiculos({ q })), select: { id: true, placa: true, modelo: true, marca: true },
+      where: montarWhereVeiculos(empresaId, lerFiltrosVeiculos({ q }), {}, undefined, await BUSCA_SEM_ACENTO.veiculos(empresaId, q)), select: { id: true, placa: true, modelo: true, marca: true },
       orderBy: [{ placa: "asc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((v: any) => ({ id: v.id, rotulo: v.placa, detalhe: [v.marca, v.modelo].filter(Boolean).join(" "), href: `/veiculos/${v.id}/editar` })),
   },
@@ -88,7 +89,7 @@ export const SUGESTOES: Record<string, DefSugestao> = {
     modulo: "equipes",
     abrir: { modulo: "equipes", acao: "gerenciar" },
     buscar: async (empresaId, q) => (await p.tecnico.findMany({
-      where: montarWhereColaboradores(empresaId, lerFiltrosColaboradores({ q })), select: { id: true, nome: true, cargo: { select: { nome: true } } },
+      where: montarWhereColaboradores(empresaId, lerFiltrosColaboradores({ q }), {}, [], await BUSCA_SEM_ACENTO.colaboradores(empresaId, q)), select: { id: true, nome: true, cargo: { select: { nome: true } } },
       orderBy: [{ nome: "asc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((t: any) => ({ id: t.id, rotulo: t.nome, detalhe: t.cargo?.nome ?? null, href: `/colaboradores/${t.id}/editar` })),
   },

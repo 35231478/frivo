@@ -6,7 +6,8 @@ import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { rotuloDocumento } from "@/lib/documento";
-import { aPagarDaFatura } from "@/lib/financeiro/retencoes";
+import { enderecoEmLinha, quantidadesAlinhadas } from "@/lib/orcamentos/proposta";
+import { aPagarDaFatura, baseRetencoes, calcularRetencoes, retencoesDaMedicao, type CampoRetencao } from "@/lib/financeiro/retencoes";
 
 interface ItemDoc {
   descricao: string;
@@ -14,6 +15,8 @@ interface ItemDoc {
   valorUnitario: unknown;
   valorTotal: unknown;
   observacao?: string | null;
+  /** Produto não entra na base das retenções (baseRetencoes) */
+  tipo?: string | null;
 }
 
 export interface MedicaoDocumentoProps {
@@ -34,6 +37,7 @@ export interface MedicaoDocumentoProps {
     valorTotal: unknown;
     descontoValor: unknown;
     descontoPercent: unknown;
+    /** O valor da nota (bruto − desconto), antes das retenções na fonte */
     valorLiquido: unknown;
     /** Impostos retidos na fonte: com eles, o destaque é o Valor a pagar, igual ao boleto */
     valorRetencoes?: unknown;
@@ -43,7 +47,7 @@ export interface MedicaoDocumentoProps {
     dataAprovacao?: Date | string | null;
     nfNumero?: string | null;
     itens: ItemDoc[];
-  };
+  } & Partial<Record<CampoRetencao, unknown>>;
   empresa: {
     nome: string;
     nomeFantasia?: string | null;
@@ -88,23 +92,19 @@ function n(v: unknown): number {
   return typeof v === "number" ? v : Number(v ?? 0);
 }
 
-function endereco(e: MedicaoDocumentoProps["empresa"] | MedicaoDocumentoProps["cliente"]): string {
-  const parts: string[] = [];
-  if (e.endereco) parts.push(`${e.endereco}${e.numero ? `, ${e.numero}` : ""}`);
-  if (e.complemento) parts.push(e.complemento);
-  if (e.bairro) parts.push(e.bairro);
-  if (e.cidade && e.estado) parts.push(`${e.cidade}/${e.estado}`);
-  if (e.cep) parts.push(`CEP ${e.cep}`);
-  return parts.join(" — ");
-}
-
 export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: MedicaoDocumentoProps) {
   // PC2-12: aberta pelo portal, a medição é a fatura do cliente ("Fatura 9001", sem o prefixo do escritório)
   const comoFatura = !!medicao.avulsa || fatura;
   // O que o total tem a menos que a soma dos itens (o desconto em % já arredondado no centavo)
   const desconto = Math.max(0, Math.round((n(medicao.valorTotal) - n(medicao.valorLiquido)) * 100) / 100);
 
-  const pagar = aPagarDaFatura(medicao);
+  // As retenções na fonte saem no documento: o boleto e a conta a receber vêm pelo valor já descontado delas
+  const ret = calcularRetencoes(baseRetencoes(medicao), retencoesDaMedicao(medicao));
+  const liquido = n(medicao.valorLiquido);
+  const pagar = aPagarDaFatura({ valorLiquido: liquido, valorRetencoes: n(medicao.valorRetencoes) || ret.total });
+  const qtds = quantidadesAlinhadas(medicao.itens.map((it) => n(it.quantidade)));
+  const enderecoCliente = enderecoEmLinha(cliente);
+  const contatoCliente = [cliente.telefone && formatarTelefone(cliente.telefone), cliente.email].filter(Boolean).join(" · ");
 
   return (
     <div className="bg-white">
@@ -148,26 +148,23 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
       </div>
 
       {/* Cliente */}
-      <div className="py-5 border-b border-surface-border">
+      <div className="py-5 border-b border-surface-border break-inside-avoid">
         <p className="text-xs uppercase tracking-wider text-ink-muted mb-2">Cliente</p>
         <p className="font-semibold text-ink">{cliente.nomeFantasia ?? cliente.nome}</p>
-        {cliente.nomeFantasia && <p className="text-xs text-ink-muted">{cliente.nome}</p>}
-        <p className="text-sm text-ink-muted" data-documento-cliente>{rotuloDocumento(cliente.cpfCnpj)} {formatarCpfCnpj(cliente.cpfCnpj)}</p>
-        {endereco(cliente) && <p className="text-sm text-ink-muted mt-1">{endereco(cliente)}</p>}
-        <p className="text-sm text-ink-muted">
-          {cliente.telefone && formatarTelefone(cliente.telefone)}
-          {cliente.email && ` · ${cliente.email}`}
-        </p>
+        {cliente.nomeFantasia && cliente.nomeFantasia.trim() !== cliente.nome.trim() && <p className="text-xs text-ink-muted">{cliente.nome}</p>}
+        {cliente.cpfCnpj?.trim() && <p className="text-sm text-ink-muted" data-documento-cliente>{rotuloDocumento(cliente.cpfCnpj)} {formatarCpfCnpj(cliente.cpfCnpj)}</p>}
+        {enderecoCliente && <p className="text-sm text-ink-muted mt-1">{enderecoCliente}</p>}
+        {contatoCliente && <p className="text-sm text-ink-muted [overflow-wrap:anywhere]" data-contato-cliente>{contatoCliente}</p>}
       </div>
 
       {/* Itens */}
       <div className="py-5">
-        <p className="text-xs uppercase tracking-wider text-ink-muted mb-3">Itens</p>
+        <p className="text-xs uppercase tracking-wider text-ink-muted mb-3 break-after-avoid">Itens</p>
         {/* A tabela rola dentro do bloco no celular, sem alargar a página */}
-        <div className="overflow-x-auto" data-itens-rolagem>
-        <table className="w-full min-w-[30rem] text-sm">
-          <thead>
-            <tr className="bg-surface-alt border-b border-surface-border">
+        <div className="overflow-x-auto print:overflow-visible" data-itens-rolagem>
+        <table className="w-full min-w-[30rem] text-sm print:text-[11px]">
+          <thead className="[display:table-header-group]">
+            <tr className="bg-surface-alt border-b border-surface-border print:[print-color-adjust:exact]">
               <th className="text-left px-3 py-2 font-semibold text-ink-muted text-xs uppercase">Descrição</th>
               <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase w-16">Qtd</th>
               <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase w-28">Unitário</th>
@@ -176,14 +173,14 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
           </thead>
           <tbody>
             {medicao.itens.map((it, i) => (
-              <tr key={i} className="border-b border-surface-border">
-                <td className="px-3 py-2.5 text-ink">
+              <tr key={i} className="border-b border-surface-border break-inside-avoid" data-linha-item>
+                <td className="px-3 py-2.5 print:py-1.5 text-ink">
                   {it.descricao}
                   {it.observacao && <p className="text-xs text-ink-muted italic">{it.observacao}</p>}
                 </td>
-                <td className="px-3 py-2.5 text-right tabular-nums text-ink-muted">{n(it.quantidade)}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums text-ink-muted">{formatarMoeda(n(it.valorUnitario))}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums font-semibold text-ink">{formatarMoeda(n(it.valorTotal))}</td>
+                <td className="px-3 py-2.5 print:py-1.5 text-right tabular-nums text-ink-muted whitespace-nowrap" data-qtd>{qtds[i]}</td>
+                <td className="px-3 py-2.5 print:py-1.5 text-right tabular-nums text-ink-muted whitespace-nowrap">{formatarMoeda(n(it.valorUnitario))}</td>
+                <td className="px-3 py-2.5 print:py-1.5 text-right tabular-nums font-semibold text-ink whitespace-nowrap">{formatarMoeda(n(it.valorTotal))}</td>
               </tr>
             ))}
           </tbody>
@@ -192,7 +189,7 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
       </div>
 
       {/* Totais */}
-      <div className="py-5 border-t-2 border-primary-500 flex justify-end">
+      <div className="py-5 border-t-2 border-primary-500 flex justify-end break-inside-avoid">
         <div className="w-full md:w-96 space-y-2" data-totais-medicao>
           {/* DOC-55: sem desconto, uma linha só ("Total"); bruto e líquido só quando há o que descontar */}
           {desconto > 0 && (
@@ -203,7 +200,7 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-ink-muted">Desconto</span>
-                <span className="tabular-nums text-atrasado">- {formatarMoeda(desconto)}</span>
+                <span className="tabular-nums text-atrasado">− {formatarMoeda(desconto)}</span>
               </div>
             </>
           )}
@@ -217,11 +214,22 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
                 <span className="text-ink-muted">Impostos retidos</span>
                 <span className="tabular-nums text-atrasado">- {formatarMoeda(pagar.retido)}</span>
               </div>
+              {/* Cada imposto, quando a soma deles é o retido gravado (o que gerou a conta) */}
+              {ret.total === pagar.retido && (
+                <div className="space-y-1 pl-3" data-retencoes-documento>
+                  {ret.linhas.map((l) => (
+                    <div key={l.chave} className="flex justify-between gap-3 text-xs text-ink-muted">
+                      <span>{l.chave === "iss" ? l.rotulo : `${l.rotulo} retido`} ({l.aliquota.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%)</span>
+                      <span className="tabular-nums whitespace-nowrap">{formatarMoeda(l.valor)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </>
           )}
           <div className={desconto > 0 || pagar ? "flex justify-between pt-2 border-t-2 border-success-500/40" : "flex justify-between"}>
             <span className="text-sm font-bold uppercase tracking-wider text-ink-muted">{pagar ? "Valor a pagar" : desconto > 0 ? "Valor líquido" : "Total"}</span>
-            <span className="text-2xl font-bold tabular-nums text-success-700" data-valor-destaque>{formatarMoeda(pagar ? pagar.aPagar : n(medicao.valorLiquido))}</span>
+            <span className="text-2xl font-bold tabular-nums text-success-700" data-valor-destaque data-valor-a-pagar={pagar ? "" : undefined}>{formatarMoeda(pagar ? pagar.aPagar : liquido)}</span>
           </div>
         </div>
       </div>
@@ -236,7 +244,7 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
 
       {/* Aprovação digital */}
       {medicao.assinaturaUrl && (
-        <div className="py-5 border-t-2 border-success-500">
+        <div className="py-5 border-t-2 border-success-500 break-inside-avoid">
           <p className="text-xs uppercase tracking-wider text-success-700 mb-2 font-bold">Aprovação digital</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1 text-sm">
@@ -254,7 +262,7 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
       )}
 
       {/* DOC-09: o rodapé único */}
-      <RodapeDocumento empresa={empresa}>Documento eletrônico · Frivo</RodapeDocumento>
+      <RodapeDocumento empresa={empresa}>{comoFatura ? "Fatura" : "Medição"} Nº {comoFatura ? numeroFatura(medicao.numero) : medicao.numero}</RodapeDocumento>
     </div>
   );
 }

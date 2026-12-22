@@ -72,9 +72,27 @@ export function motivoDoValor(o: {
   return `${PREFIXO_HISTORICO_VALOR}: ${de}, em todas as próximas parcelas (a partir da ${parcela}).`;
 }
 
+const SO_ESTA_PARCELA = "valor só desta parcela: ";
 /** O evento na linha do tempo da conta a receber quando só ela muda */
 export const detalheSoEstaParcela = (numero: string, antes: number, depois: number) =>
-  `${PREFIXO_EVENTO_CONTRATO}contrato ${numero}, valor só desta parcela: ${formatarMoeda(antes)} → ${formatarMoeda(depois)}.`;
+  `${PREFIXO_EVENTO_CONTRATO}contrato ${numero}, ${SO_ESTA_PARCELA}${formatarMoeda(antes)} → ${formatarMoeda(depois)}.`;
+
+/**
+ * FX-11: o valor próprio da parcela, pela linha do tempo dela (os detalhes dos eventos "Editada", do mais novo para o mais
+ * antigo). Vale até o contrato mudar o valor de todas as próximas. null = a parcela segue o valor do contrato.
+ */
+export function valorProprioDaParcela(detalhes: readonly (string | null | undefined)[]): number | null {
+  for (const d of detalhes) {
+    if (!d?.startsWith(PREFIXO_EVENTO_CONTRATO)) continue;
+    const i = d.indexOf(SO_ESTA_PARCELA);
+    if (i >= 0) {
+      const depois = /→\s*R\$\s*([\d.]+,\d{2})/.exec(d.slice(i))?.[1];
+      return depois ? Number(depois.replace(/\./g, "").replace(",", ".")) : null;
+    }
+    if (/ valor R\$/.test(d)) return null;
+  }
+  return null;
+}
 
 /**
  * O título da linha do Histórico quando o status não mudou: a troca de vendedor (COM-1.2), a renovação de um contrato

@@ -93,7 +93,7 @@ Almoxarifado: 81,75 − 10,25 = **71,50**. Contados 70: falta 1,5, ou 18,75. A r
 | Cliente com atraso: vencido e em aberto | 1.300,72 e 2.010,73 | lembrete por e-mail, portal, Frivo IA |
 | Conta parcial de 1.000,00: falta | 666,67 | lista, detalhe, planilha, cobrança, e-mail, portal, Frivo IA |
 | Fatura com desconto e retenção: nota e a pagar | 950,02 e 900,62 | nota: lista, link, impressão, e-mail e portal; a pagar: conta e cobrança |
-| Resultado da DRE: out., nov., dez. e ano | 2.829,84; 9.004,50; −2.495,95; 9.338,39 | tela, CSV, Excel e PDF agendados, pacote do contador |
+| Resultado da DRE: out., nov., dez. e ano | 2.829,84; 9.004,50; −2.745,95; 9.088,39 | tela, CSV, Excel e PDF agendados, pacote do contador |
 | Saldo projetado de dezembro | 19.321,72 | fluxo de caixa (tela, planilha, impressão), extrato, Frivo IA |
 | Orçamento | 99,63 | lista, ficha, link, impressão, portal, e-mail, planilhas |
 | Contrato depois do reajuste | 1.302,46 | lista, ficha, ações em massa, backup, Frivo IA |

@@ -15,7 +15,6 @@ import { formatarMoeda } from "@/lib/utils";
 export const metadata: Metadata = { title: "Portal — Orçamentos" };
 export const dynamic = "force-dynamic";
 
-const TEXTO_VAZIO = "Os orçamentos enviados pela empresa, os aprovados e os recusados aparecem aqui.";
 
 /**
  * PC2-14: a aba Orçamentos do portal, com o histórico em três grupos (Enviados, Aprovados e Recusados). Cada linha abre
@@ -52,7 +51,7 @@ export default async function PortalOrcamentos(props: { searchParams?: Promise<R
       <PortalTitulo titulo="Orçamentos" acoes={<FiltroLocalPortal locais={locais} valor={local ?? ""} />} />
       {total === 0 ? (
         <div className="bg-white rounded-card border border-surface-border shadow-card" data-orcamentos-vazio>
-          <PortalVazio icone={FileText} titulo="Nenhum orçamento" texto={TEXTO_VAZIO} />
+          <PortalVazio icone={FileText} titulo="Nenhum orçamento" />
         </div>
       ) : GRUPOS_HISTORICO.filter((g) => grupos[g.id].length > 0).map((g) => (
         <PortalSecao key={g.id} titulo={g.titulo} apoio={grupos[g.id].length} corpo="lista" data-grupo-orcamentos={g.id}>

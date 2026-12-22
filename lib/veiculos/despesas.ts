@@ -7,6 +7,7 @@
  *
  * Regra pura: a tela, a rota e os testes.
  */
+import { numeroDigitado } from "@/lib/forms/erros";
 import { z } from "zod";
 
 /** Os tipos de documento que são despesa (CRLV = o licenciamento anual) */
@@ -34,15 +35,12 @@ export function diasAvisoVeiculo(v: number | null | undefined): number {
   return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= VEICULO_AVISO_DIAS_MAX ? (v as number) : VEICULO_AVISO_DIAS_PADRAO;
 }
 
-/** O valor digitado (aceita "1.234,56", "1234.56" e número); vazio, zero ou inválido = sem despesa */
+/** O valor digitado (aceita "1.234,56", "1.500", "1234.56" e número); vazio, zero ou inválido = sem despesa */
 export function lerValorDespesa(v: unknown): number | null {
   if (typeof v === "number") return Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null;
   if (typeof v !== "string") return null;
-  const s = v.trim().replace(/[R$\s]/g, "");
-  if (!s) return null;
-  const normal = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
-  const n = Number(normal);
-  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+  const n = numeroDigitado(v);
+  return n !== null && n > 0 ? Math.round(n * 100) / 100 : null;
 }
 
 /** O que a tela manda de cada documento, além do que o cadastro do veículo já valida (na mesma ordem) */

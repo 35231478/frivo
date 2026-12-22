@@ -48,7 +48,7 @@ CREATE INDEX IF NOT EXISTS "notas_fiscais_produto_cces_empresa_id_idx" ON "notas
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'notas_fiscais_produto_cces_nota_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'notas_fiscais_produto_cces_nota_id_fkey' AND conrelid = '"notas_fiscais_produto_cces"'::regclass) THEN
     ALTER TABLE "notas_fiscais_produto_cces" ADD CONSTRAINT "notas_fiscais_produto_cces_nota_id_fkey"
       FOREIGN KEY ("nota_id") REFERENCES "notas_fiscais_produto"("id") ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;

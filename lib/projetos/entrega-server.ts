@@ -6,6 +6,7 @@
  * anexado pelo escritório). Tudo filtrado pela empresa e pelo cliente da obra. As regras puras estão em
  * lib/projetos/entrega.ts.
  */
+import { documentoDoCliente, empresaDaObra, SELECT_EMPRESA_OBRA } from "@/lib/projetos/cabecalho-documento";
 import { horaPadraoDaEmpresa } from "@/lib/calendario/hora-padrao-server";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
@@ -522,7 +523,7 @@ export async function carregarTermo(ref: ReferenciaTermo, agora = new Date()) {
       id: true, numero: true, titulo: true, situacao: true, ativo: true, dataEntrega: true, garantiaMeses: true,
       cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
       unidade: { select: { nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true } },
-      empresa: { select: { nome: true, nomeFantasia: true, cnpj: true, telefone: true, celular: true, email: true, endereco: true, cidade: true, estado: true, logo: true } },
+      empresa: { select: SELECT_EMPRESA_OBRA },
     },
   });
   if (!p) return null;
@@ -547,9 +548,9 @@ export async function carregarTermo(ref: ReferenciaTermo, agora = new Date()) {
       nome: termo.nome, documento: termo.documento, assinadoEm: termo.assinadoEm?.toISOString() ?? null, assinaturaUrl: termo.assinaturaUrl,
       origem: termo.documentoId ? "DOCUMENTO" as const : "LINK" as const,
     } : null,
-    empresa: { nome: e.nomeFantasia || e.nome, cnpj: e.cnpj, telefone: e.telefone ?? e.celular, email: e.email, endereco: [e.endereco, [e.cidade, e.estado].filter(Boolean).join("/")].filter(Boolean).join(" — "), logo: e.logo },
+    empresa: empresaDaObra(e),
     obra: {
-      numero: p.numero, titulo: p.titulo, situacao: labelSituacao(p.situacao), cliente: p.cliente.nomeFantasia || p.cliente.nome, cpfCnpj: p.cliente.cpfCnpj,
+      numero: p.numero, titulo: p.titulo, situacao: labelSituacao(p.situacao), cliente: p.cliente.nomeFantasia || p.cliente.nome, cpfCnpj: documentoDoCliente(p.cliente.cpfCnpj),
       local: u ? [u.nome, [[u.logradouro, u.numero].filter(Boolean).join(", "), u.bairro, [u.cidade, u.estado].filter(Boolean).join("/")].filter(Boolean).join(" — ")].filter(Boolean).join(" · ") : null,
       dataEntrega: entrega,
     },

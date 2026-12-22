@@ -7,6 +7,9 @@ import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, ranquearSuge
 import { REGRAS, type Ator, type Registro } from "@/lib/cadastros/especificos";
 import { pode, rotuloPermissao } from "@/lib/permissoes";
 import { AVISO_SEM_USO } from "@/lib/cadastros/impacto-textos";
+import { erroNomeRepetido } from "@/lib/cadastros/nome-repetido";
+import { vinculosDoRegistro } from "@/lib/cadastros/vinculos";
+import { idsSemAcento } from "@/lib/busca-sem-acento";
 
 /**
  * Cadastros padronizados — lado do servidor (Prisma). Toda operação recebe o empresaId da SESSÃO;
@@ -43,12 +46,29 @@ export function limpar<T extends Record<string, unknown> | null>(def: DefCadastr
   return copia as T;
 }
 
+/** O where da lista com a pesquisa também sem acento: "manutencao" acha "Manutenção" (whereCadastro continua puro) */
+async function whereLista(def: DefCadastro, empresaId: string, f: FiltroLista) {
+  const where = whereCadastro(def, empresaId, f);
+  if (!("OR" in where) || !where.OR) return where;
+  const ids = await idsSemAcento(def.modelo, def.busca, empresaId, f.q);
+  return ids.length ? { ...where, OR: [...where.OR, { id: { in: ids } }] } : where;
+}
+
+/** Nome repetido (409 no campo) e, por garantia, o índice único do banco: nunca erro 500 */
+const recusaNome = (erro: string): ResultadoGravacao => ({ ok: false, status: 409, erro, campos: { nome: erro } });
+async function semRepetir(def: DefCadastro, gravar: () => Promise<ResultadoGravacao>): Promise<ResultadoGravacao> {
+  try { return await gravar(); } catch (e) {
+    if ((e as { code?: string })?.code === "P2002") return recusaNome(`Já existe ${def.feminino ? "uma" : "um"} ${def.singular} com esses dados.`);
+    throw e;
+  }
+}
+
 export type FiltroLista = { ativo: FiltroAtivo; q?: string | null; filtros?: Record<string, string | null | undefined> };
 
 export async function listarCadastro(def: DefCadastro, empresaId: string, f: FiltroLista) {
   await REGRAS[def.entidade]?.antesDeListar?.(empresaId);
   const itens = await tabela(def).findMany({
-    where: whereCadastro(def, empresaId, f), orderBy: def.ordem ?? { nome: "asc" }, ...(def.incluir && { include: def.incluir }),
+    where: await whereLista(def, empresaId, f), orderBy: def.ordem ?? { nome: "asc" }, ...(def.incluir && { include: def.incluir }),
   });
   return itens.map((i) => limpar(def, i));
 }
@@ -69,14 +89,14 @@ export interface PaginaCadastro {
 export async function listarCadastroPaginado(def: DefCadastro, empresaId: string, f: FiltroLista, sp: ParamsUrl): Promise<PaginaCadastro> {
   await REGRAS[def.entidade]?.antesDeListar?.(empresaId);
   const t = tabela(def);
-  const comBusca = whereCadastro(def, empresaId, { ...f, ativo: "todos" });
+  const comBusca = await whereLista(def, empresaId, { ...f, ativo: "todos" });
   const [ativos, inativos] = await Promise.all([t.count({ where: { ...comBusca, ativo: true } }), t.count({ where: { ...comBusca, ativo: false } })]);
   const total = f.ativo === "sim" ? ativos : f.ativo === "nao" ? inativos : ativos + inativos;
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const pagina = paginaValida(pedida, porPagina, total);
   const mapa = mapaOrdemCadastro(def);
   const itens = total === 0 ? [] : await t.findMany({
-    where: whereCadastro(def, empresaId, f), orderBy: ordemPrisma(lerOrdem(sp, mapa), mapa, def.ordem ?? { nome: "asc" }),
+    where: f.ativo === "todos" ? comBusca : { ...comBusca, ativo: f.ativo === "sim" }, orderBy: ordemPrisma(lerOrdem(sp, mapa), mapa, def.ordem ?? { nome: "asc" }),
     ...janela(pagina, porPagina), ...(def.incluir && { include: def.incluir }),
   });
   const enriquecer = REGRAS[def.entidade]?.enriquecer;
@@ -90,7 +110,7 @@ export async function sugestoesCadastro(def: DefCadastro, empresaId: string, f: 
   if (!q) return [];
   const det = def.detalheSugestao;
   const rs = await tabela(def).findMany({
-    where: whereCadastro(def, empresaId, f), select: { id: true, nome: true, ...(det && { [det]: true }) }, orderBy: [{ nome: "asc" }, { id: "asc" }], take: 2000,
+    where: await whereLista(def, empresaId, f), select: { id: true, nome: true, ...(det && { [det]: true }) }, orderBy: [{ nome: "asc" }, { id: "asc" }], take: 2000,
   });
   return ranquearSugestoes(rs.map((r) => ({ id: String(r.id), rotulo: String(r.nome), detalhe: det && r[det] != null ? String(r[det]) : null })), q);
 }
@@ -111,10 +131,12 @@ export async function criarCadastro(def: DefCadastro, ator: Ator, corpo: unknown
   if (!parsed.success) return { ok: false, status: 400, erro: mensagemValidacao(parsed.error, def), campos: camposValidacao(parsed.error, def) };
   const bloqueio = bloqueioDeCampo(def, ator, parsed.data as Record<string, unknown>);
   if (bloqueio) return bloqueio;
+  const repetido = await erroNomeRepetido(def, ator.empresaId, parsed.data as Record<string, unknown>);
+  if (repetido) return recusaNome(repetido);
   const especifico = REGRAS[def.entidade]?.criar;
-  const r = especifico
-    ? await especifico(parsed.data as Record<string, unknown>, ator)
-    : { ok: true as const, item: await tabela(def).create({ data: { ...(parsed.data as object), empresaId: ator.empresaId, ativo: true } }) };
+  const r = await semRepetir(def, async () => (especifico
+    ? especifico(parsed.data as Record<string, unknown>, ator)
+    : { ok: true, item: await tabela(def).create({ data: { ...(parsed.data as object), empresaId: ator.empresaId, ativo: true } }) }));
   return r.ok ? { ok: true, item: limpar(def, r.item) } : r;
 }
 
@@ -128,16 +150,19 @@ export async function editarCadastro(def: DefCadastro, ator: Ator, id: string, c
   if (!Object.keys(data).length) return { ok: true, item: limpar(def, existente) };
   const bloqueio = bloqueioDeCampo(def, ator, data, existente);
   if (bloqueio) return bloqueio;
+  const repetido = await erroNomeRepetido(def, ator.empresaId, data, existente);
+  if (repetido) return recusaNome(repetido);
   const especifico = REGRAS[def.entidade]?.editar;
-  const r = especifico
-    ? await especifico(existente as Registro, data, ator)
-    : { ok: true as const, item: await tabela(def).update({ where: { id }, data }) };
+  const r = await semRepetir(def, async () => (especifico
+    ? especifico(existente as Registro, data, ator)
+    : { ok: true, item: await tabela(def).update({ where: { id }, data }) }));
   return r.ok ? { ok: true, item: limpar(def, r.item) } : r;
 }
 
 /* ───────── Impacto: quantos registros usam (para o diálogo de inativar) ───────── */
 export interface Uso { rotulo: string; total: number }
-export type ImpactoCadastro = Impacto & { usos: Uso[] };
+/** `vinculos` (cadastros `excluivel`): tudo o que aponta para o registro, até o histórico; vazio = dá para excluir */
+export type ImpactoCadastro = Impacto & { usos: Uso[]; vinculos?: Uso[] };
 
 const pl = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 function juntar(partes: string[]) {
@@ -224,19 +249,28 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
 }
 
 /**
- * EXCLUIR de vez (só os cadastros `excluivel`): só quando nada usa. Em uso, recusa com onde está em uso (o caminho é
- * inativar, que nunca apaga). Fora da empresa ou inexistente: 404.
+ * EXCLUIR de vez (só os cadastros `excluivel`): só quando nada usa, nem no histórico (vinculosDoRegistro lê todas as
+ * chaves do schema). Em uso, recusa com onde está em uso (o caminho é inativar, que nunca apaga). O que não se pode
+ * inativar (perfil padrão, modelo padrão) também não se exclui. Fora da empresa ou inexistente: 404.
  */
-export async function excluirCadastro(entidade: EntidadeCadastro, id: string, empresaId: string): Promise<{ ok: true } | { ok: false; status: number; erro: string }> {
+export async function excluirCadastro(entidade: EntidadeCadastro, id: string, empresaId: string, ator?: Pick<Ator, "id" | "empresaId" | "role" | "permissoes">): Promise<{ ok: true } | { ok: false; status: number; erro: string }> {
   const def = CADASTROS[entidade];
   if (!def.excluivel) return { ok: false, status: 405, erro: `${def.plural[0].toUpperCase()}${def.plural.slice(1)} não se excluem: inative.` };
   const r = await obterBruto(def, empresaId, id);
   if (!r) return { ok: false, status: 404, erro: "Não encontrado" };
-  const usos = (await contarUsos(entidade, id, empresaId)).filter((u) => u.total > 0);
+  const bloqueio = ator ? await REGRAS[entidade]?.bloqueioAtivo?.(r as Registro, false, ator) : null;
+  if (bloqueio) return { ok: false, status: 409, erro: bloqueio.replace("ser inativado", "ser excluído").replace("antes de inativar", "antes de excluir") };
+  const usos = await usosParaExcluir(entidade, id, empresaId);
   const o = def.feminino ? "a" : "o";
   if (usos.length) return { ok: false, status: 409, erro: `Em uso: ${juntar(usos.map((u) => u.rotulo))}. Para tirar ${o} ${def.singular} das novas escolhas, inative.` };
   await tabela(def).delete({ where: { id } });
   return { ok: true };
+}
+
+/** Os usos que o cadastro já sabe contar, com o nome de sempre; sem nenhum, a conferência de todas as chaves do schema */
+async function usosParaExcluir(entidade: EntidadeCadastro, id: string, empresaId: string): Promise<Uso[]> {
+  const conhecidos = (await contarUsos(entidade, id, empresaId)).filter((u) => u.total > 0);
+  return conhecidos.length ? conhecidos : vinculosDoRegistro(CADASTROS[entidade].modelo, id);
 }
 
 /**
@@ -248,10 +282,11 @@ export async function impactoCadastro(entidade: EntidadeCadastro, id: string, em
   const r = await obterBruto(def, empresaId, id);
   if (!r) return null;
   const regras = REGRAS[entidade];
+  const vinculos = def.excluivel ? { vinculos: await usosParaExcluir(entidade, id, empresaId) } : {};
   const bloqueio = ator && regras?.bloqueioAtivo ? await regras.bloqueioAtivo(r as Registro, false, ator) : null;
   if (regras?.impacto) {
     const e = await regras.impacto(r as Registro, empresaId);
-    return { bloqueio, avisos: e.avisos.length ? e.avisos : [AVISO_SEM_USO], usos: e.usos.filter((u) => u.total > 0) };
+    return { bloqueio, avisos: e.avisos.length ? e.avisos : [AVISO_SEM_USO], usos: e.usos.filter((u) => u.total > 0), ...vinculos };
   }
   const usos = (await contarUsos(entidade, id, empresaId)).filter((u) => u.total > 0);
   const o = def.feminino ? "a" : "o";
@@ -261,7 +296,7 @@ export async function impactoCadastro(entidade: EntidadeCadastro, id: string, em
       `Nada é apagado: esses registros seguem com ${o} ${def.singular} (como “inativ${o}”); só sai das novas escolhas.`,
     ]
     : [AVISO_SEM_USO];
-  return { bloqueio, avisos, usos };
+  return { bloqueio, avisos, usos, ...vinculos };
 }
 
 /* ───────── Ações em massa (seleção, rótulos, "todos do filtro", exportação) ───────── */
@@ -274,7 +309,7 @@ export async function rotulosCadastro(entidade: EntidadeCadastro, ids: string[],
 export async function idsCadastro(entidade: EntidadeCadastro, sp: Record<string, string>, empresaId: string, max: number) {
   const def = CADASTROS[entidade];
   const ativo: FiltroAtivo = sp.aba === "inativos" ? "nao" : sp.aba === "todos" ? "todos" : "sim";
-  const where = whereCadastro(def, empresaId, { ativo, q: sp.q, filtros: Object.fromEntries((def.filtros ?? []).map((fl) => [fl.param, sp[fl.param]])) });
+  const where = await whereLista(def, empresaId, { ativo, q: sp.q, filtros: Object.fromEntries((def.filtros ?? []).map((fl) => [fl.param, sp[fl.param]])) });
   const [linhas, total] = await Promise.all([
     tabela(def).findMany({ where, select: { id: true }, orderBy: { nome: "asc" }, take: max + 1 }),
     tabela(def).count({ where }),
@@ -288,8 +323,11 @@ export async function linhasCadastro(entidade: EntidadeCadastro, ids: string[], 
   // Campo estruturado (ex.: materiais padrão do serviço) não cabe numa célula: fica fora da planilha
   const campos = def.campos.filter((c) => c.tipo !== "estruturado");
   const fmt = (v: unknown) => (v == null ? "" : typeof v === "object" ? String(Number(v)).replace(".", ",") : String(v));
+  // Como na tela: o rótulo da opção (Material, não MATERIAL) e Sim/Não (não true/false)
+  const texto = (c: (typeof campos)[number], v: unknown) =>
+    c.tipo === "booleano" ? (v ? "Sim" : "Não") : c.tipo === "select" && v != null ? c.opcoes?.find((o) => o.value === String(v))?.label ?? fmt(v) : fmt(v);
   // Campo de vínculo (tipo "cadastro"): sai o NOME do registro ligado, não o id (vazio = o texto do vazio, ex.: "Todos os clientes")
   const valor = (c: (typeof campos)[number], r: Record<string, unknown>) =>
-    c.tipo === "cadastro" && c.relacao ? String((r[c.relacao] as { nome?: string } | null)?.nome ?? c.vazio ?? "") : fmt(r[c.key]);
+    c.tipo === "cadastro" && c.relacao ? String((r[c.relacao] as { nome?: string } | null)?.nome ?? c.vazio ?? "") : texto(c, r[c.key]);
   return [[...campos.map((c) => c.label), "Situação"], ...rs.map((r) => [...campos.map((c) => valor(c, r)), r.ativo ? "Ativo" : "Inativo"])];
 }

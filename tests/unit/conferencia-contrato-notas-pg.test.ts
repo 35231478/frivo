@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { permissoesTotais } from "@/lib/permissoes";
-import { mensalidadePrevista } from "@/lib/contratos/itens";
+import { itensDaParcela } from "@/lib/contratos/itens";
 import { valorReajustado } from "@/lib/contratos/reajuste";
 import { mesesDaVigencia } from "@/lib/contratos/renovacao";
 import { competenciasDoContrato, equivalenteEmMeses, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
@@ -66,11 +66,11 @@ describe("Contas de contrato e de nota, à mão", () => {
 
   it("a previsão com outro valor: os itens somam exatamente ela, mesmo sem item de quantidade 1", () => {
     const itens = [{ servicoId: null, descricao: "Visita", quantidade: 3, valorUnitario: 100 }];
-    // 100,00 ÷ 3 = 33,33 cada; 3 × 33,33 = 99,99; a linha vale 100,00
-    expect(mensalidadePrevista(itens, { tipo: null, valor: null }, 100)).toEqual({ linhas: [{ ...itens[0], valorUnitario: 33.33, subtotal: 100 }], desconto: 0 });
+    // 100,00 ÷ 3 = 33,33 cada; 3 × 33,33 = 99,99; sem centavo inteiro por unidade, a linha vira 1 × 100,00
+    expect(itensDaParcela(itens, { tipo: null, valor: null }, 100)).toEqual({ itens: [{ ...itens[0], quantidade: 1, valorUnitario: 100 }], desconto: 0 });
     // Desconto de 10%: 300 − 30 = 270; previsão de 135 (metade): 150 − 15
-    expect(mensalidadePrevista(itens, { tipo: "PERCENTUAL", valor: 10 }, 135)).toMatchObject({ linhas: [{ subtotal: 150 }], desconto: 15 });
-    expect(mensalidadePrevista(itens, { tipo: "PERCENTUAL", valor: 10 })).toMatchObject({ linhas: [{ subtotal: 300 }], desconto: 30 });
+    expect(itensDaParcela(itens, { tipo: "PERCENTUAL", valor: 10 }, 135)).toMatchObject({ itens: [{ quantidade: 3, valorUnitario: 50 }], desconto: 15 });
+    expect(itensDaParcela(itens, { tipo: "PERCENTUAL", valor: 10 }, 270)).toMatchObject({ itens: [{ quantidade: 3, valorUnitario: 100 }], desconto: 30 });
   });
 
   it("material na nota: o imposto só sobre o serviço, com a parte dele do desconto", () => {

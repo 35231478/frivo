@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { numeroNoConjunto, recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { serieDaConta } from "@/lib/financeiro/serie";
-import { auth } from "@/lib/auth";
-import { pode } from "@/lib/permissoes";
 import type { Prisma } from "@prisma/client";
+import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { lerNaOrdem } from "@/lib/exportacao/lista-inteira";
 import { paramsDe } from "@/lib/listagem";
@@ -11,6 +10,7 @@ import { statusVisualReceber } from "@/lib/financeiro-status";
 import { categoriaDaConta } from "@/lib/financeiro/categoria";
 import { formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
+import { conjuntoCsv, dinheiro, documentoCsv } from "@/lib/exportacao/arquivos";
 import { consultaNaOrdemReceber, filtroListaReceber } from "@/lib/financeiro/lista-receber-server";
 import { ROTULO_ORIGEM_FILTRO, origemFiltroDaConta } from "@/lib/financeiro/lista-receber";
 import { parteDaContaReceber } from "@/lib/financeiro/rateio-parte";
@@ -57,10 +57,10 @@ const INCLUDE = {
  * GET /api/contas-receber/exportar?mes=|de=&ate=|periodo=todos&q=&status=&card=&…&ordem=&dir=
  */
 export async function GET(req: NextRequest) {
-  const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  if (!pode(session.user!.permissoes, "financeiro", "contasReceber", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  // Caçada do financeiro FI-2: a mesma guarda da tela, com o módulo (antes, com o Financeiro desligado o CSV saía)
+  const guard = await exigirPermissao("financeiro", "contasReceber");
+  if (guard.erro) return guard.resposta;
+  const session = guard.session;
   const empresaId = session.user!.empresaId;
 
   const sp = paramsDe(new URL(req.url).searchParams) as Record<string, string | undefined>;
@@ -79,7 +79,7 @@ export async function GET(req: NextRequest) {
   ]);
 
   const linhas: string[][] = [[...COLUNAS_CSV_RECEBER]];
-  const reais = (v: number) => String(v).replace(".", ",");
+  const reais = dinheiro;
   const data = (d: Date | null) => (d ? formatarData(d) : "");
   const pct = (v: unknown) => `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
   for (const c of contas) {
@@ -106,14 +106,14 @@ export async function GET(req: NextRequest) {
     linhas.push([
       c.numero,
       c.cliente.nomeFantasia ?? c.cliente.nome,
-      c.clienteCnpj ?? c.cliente.cpfCnpj ?? "",
+      documentoCsv(c.clienteCnpj ?? c.cliente.cpfCnpj),
       c.descricao,
       categoriaDaConta({ categoriaId: c.categoriaId, categoria: c.categoria }, categorias)?.nome ?? "",
       data(c.dataVencimento),
       reais(v.valor),
       sv.label,
       // A parcela ("2/3"), a ocorrência da repetição ("5/12") ou a cobrança do contrato ("7/12"; sem fim, "7")
-      numeroNoConjunto(serieDaConta(c)) ?? "",
+      conjuntoCsv(numeroNoConjunto(serieDaConta(c))),
       reais(recebidoDaConta(v)),
       reais(saldoDaConta(v)),
       // PR 8: as colunas que a lista ganhou (PRs 1 a 6)

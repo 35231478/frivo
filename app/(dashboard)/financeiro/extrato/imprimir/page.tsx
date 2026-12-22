@@ -8,9 +8,9 @@ import { valorSemMoeda } from "@/lib/planilha";
 import { categoriasDaLinha } from "@/lib/financeiro/rateio-filtro";
 import { CONTA_EM_BRANCO, etiquetaDaLinha, ROTULO_SITUACAO_EXTRATO, valorNaLista } from "@/lib/financeiro/extrato";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
-import { AutoPrint } from "@/components/orcamento/auto-print";
+import { FolhaImpressao } from "@/components/financeiro/folha-impressao";
 
-export const metadata: Metadata = { title: "Imprimir extrato" };
+export const metadata: Metadata = { title: { absolute: "Extrato" } };
 
 /** Imprimir do extrato: a lista inteira da tela (período, conta e filtros da URL), pronta para o papel ou PDF */
 export default async function ImprimirExtratoPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -23,7 +23,7 @@ export default async function ImprimirExtratoPage({ searchParams }: { searchPara
   const [e, empresa, categorias] = await Promise.all([
     // `travada`: a aba Movimentações da conta, que mostra também a conta inativa
     extratoDaEmpresa(empresaId, sp, undefined, undefined, { contaTravada: sp.travada }),
-    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, cnpj: true } }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
   ]);
   const conta = new Map(e.contas.map((c) => [c.id, c.nome]));
@@ -39,17 +39,7 @@ export default async function ImprimirExtratoPage({ searchParams }: { searchPara
   const td = "px-2 py-1 align-top border-b border-surface-border";
 
   return (
-    <div /* largura-propria: impressão: a largura da folha (lib/layout/largura-conteudo.ts) */ className="bg-white p-6 text-[12px] text-ink max-w-5xl mx-auto" data-imprimir-extrato>
-      <header className="flex items-start justify-between gap-4 mb-4">
-        <div>
-          <h1 className="text-lg font-bold">Extrato</h1>
-          <p className="text-ink-muted">{empresa?.nomeFantasia ?? empresa?.nome}</p>
-        </div>
-        <div className="text-right text-ink-muted">
-          <p>Período: <strong className="text-ink">{e.periodo.rotulo}</strong></p>
-          <p>Conta: <strong className="text-ink">{nomesContas}</strong></p>
-        </div>
-      </header>
+    <FolhaImpressao titulo="Extrato" empresa={empresa} dados={[["Período", e.periodo.rotulo], ["Conta", nomesContas]]} data-imprimir-extrato>
       <div className="grid grid-cols-5 gap-2 mb-4">
         {totais.map(([r, v]) => (
           <div key={r} className="border border-surface-border rounded px-2 py-1.5">
@@ -73,7 +63,7 @@ export default async function ImprimirExtratoPage({ searchParams }: { searchPara
                 <p>{l.parcela ? `${l.parcela} - ${l.descricao}` : l.descricao}</p>
                 <p className="text-[10px] text-ink-muted">{[etiquetaDaLinha(l) ?? categoriasDaLinha(l, categorias), l.nome].filter(Boolean).join(" · ")}</p>
               </td>
-              <td className={td}>{ROTULO_SITUACAO_EXTRATO[l.situacao]}</td>
+              <td className={cn(td, "whitespace-nowrap")}>{ROTULO_SITUACAO_EXTRATO[l.situacao]}</td>
               <td className={cn(td, "text-right tabular-nums", l.tipo === "SAIDA" && "text-atrasado")}>{(l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(valorNaLista(l))}</td>
               <td className={cn(td, "text-right tabular-nums", !l.realizada && "text-ink-subtle")}>{valorSemMoeda(l.saldo)}</td>
             </tr>
@@ -85,7 +75,6 @@ export default async function ImprimirExtratoPage({ searchParams }: { searchPara
         <p className="font-semibold">Totais do período</p>
         <p className="text-right"><span className="block text-[10px] text-ink-muted">Valor total do período (R$)</span><strong>{formatarMoeda(t.total.v)}</strong></p>
       </div>
-      <AutoPrint />
-    </div>
+    </FolhaImpressao>
   );
 }

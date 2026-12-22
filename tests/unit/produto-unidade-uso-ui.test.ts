@@ -53,7 +53,7 @@ describe("unidade de uso nas telas", () => {
     await montar(createElement(QuantidadeUso, { produto: TUBO, valor, onValor: (v: string) => { valor = v; }, "data-q": "1" } as any));
     expect(($("[data-q]") as HTMLInputElement).value).toBe("3");
     await digitar($("[data-q]"), "2,5");
-    expect(valor).toBe("0.308"); // 2,5 × 0,123 = 0,3075 → 3 casas
+    expect(valor).toBe("0,308"); // 2,5 × 0,123 = 0,3075 → 3 casas
     expect(texto($("[data-em-estoque]"))).toBe("0,308 kg");
     act(() => root.unmount()); caixa.remove();
     let simples = "2";

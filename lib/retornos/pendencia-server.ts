@@ -8,6 +8,7 @@
  *   próximo ciclo) e Cliente confirmou (abre a nova OS ou o orçamento já preenchido; ao salvar, fica Confirmado).
  * Nada daqui entra em faturamento nem em indicador de OS.
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { dataBR, dataISO, hojeISO } from "@/lib/pmoc";
 import { valoresDasOs } from "@/lib/pedido-cliente/server";
@@ -214,18 +215,33 @@ export async function preenchimentoDoRetorno(empresaId: string, id: string): Pro
 }
 
 /**
+ * FX-18: duas pessoas confirmando o mesmo retorno abriam duas OS (ou dois orçamentos). A linha do retorno fica travada
+ * na transação de quem cria; o segundo recebe o aviso e nada é criado. Outro cliente na tela: a OS não é do retorno.
+ */
+export class ErroRetornoFechado extends Error {
+  constructor() { super(MSG_RETORNO_FECHADO); }
+}
+export async function travarRetornoAberto(tx: Prisma.TransactionClient, empresaId: string, retornoId: string, clienteId: string): Promise<void> {
+  const [r] = await tx.$queryRaw<{ situacao: string }[]>`
+    SELECT "situacao" FROM "retornos_programados" WHERE "id" = ${retornoId} AND "empresa_id" = ${empresaId} AND "cliente_id" = ${clienteId} FOR UPDATE`;
+  if (r && !retornoEmAberto(r.situacao)) throw new ErroRetornoFechado();
+}
+
+/**
  * O cliente confirmou e a OS (ou o orçamento) foi salva: o retorno fica Confirmado e ligado a ela. Só retorno em aberto
- * do MESMO cliente. Chamado depois de criar; nunca derruba quem chamou (o que falhar fica no log).
+ * do MESMO cliente. Com `db`, na transação de quem cria (travarRetornoAberto antes).
  */
 export async function confirmarRetorno(
   empresaId: string, retornoId: string, alvo: { osId?: string; orcamentoId?: string; clienteId: string }, autorNome: string,
+  db: Pick<typeof prisma, "retornoProgramado"> = prisma,
 ): Promise<boolean> {
   try {
-    const r = await prisma.retornoProgramado.updateMany({
+    const r = await db.retornoProgramado.updateMany({
       where: { id: retornoId, empresaId, clienteId: alvo.clienteId, situacao: abertos },
       data: {
         situacao: "CONFIRMADO", fechadoPorNome: autorNome, fechadoEm: new Date(),
-        ...(alvo.osId ? { osGeradaId: alvo.osId } : {}), ...(alvo.orcamentoId ? { orcamentoGeradoId: alvo.orcamentoId } : {}),
+        // O vínculo é só com quem confirmou agora: a OS cancelada de antes não fecha mais este retorno
+        osGeradaId: alvo.osId ?? null, orcamentoGeradoId: alvo.orcamentoId ?? null,
       },
     });
     return r.count > 0;
@@ -233,4 +249,28 @@ export async function confirmarRetorno(
     console.error("[retornos] confirmar", e);
     return false;
   }
+}
+
+/**
+ * A OS (ou o orçamento) que confirmou o retorno foi cancelada: a manutenção não aconteceu, e o retorno volta a "Confirmar
+ * manutenção" (Previsto, ou Adiado se já tinha sido adiado). O vínculo fica: reativada, ela confirma o retorno de novo.
+ * Na transação de quem cancela.
+ */
+export async function reabrirRetornosDe(db: Pick<typeof prisma, "retornoProgramado">, empresaId: string, alvo: { osId: string } | { orcamentoId: string }): Promise<number> {
+  const where = { empresaId, situacao: "CONFIRMADO", ...("osId" in alvo ? { osGeradaId: alvo.osId } : { orcamentoGeradoId: alvo.orcamentoId }) };
+  const data = { fechadoPorNome: null, fechadoEm: null };
+  const previstos = await db.retornoProgramado.updateMany({ where: { ...where, dataOriginal: null }, data: { ...data, situacao: "PREVISTO" } });
+  const adiados = await db.retornoProgramado.updateMany({ where, data: { ...data, situacao: "ADIADO" } });
+  return previstos.count + adiados.count;
+}
+
+/** A OS (ou o orçamento) cancelada voltou a valer: o retorno que ela tinha confirmado, ainda em aberto, fecha de novo */
+export async function confirmarRetornosDe(
+  db: Pick<typeof prisma, "retornoProgramado">, empresaId: string, alvo: { osId: string } | { orcamentoId: string }, autorNome: string,
+): Promise<number> {
+  const r = await db.retornoProgramado.updateMany({
+    where: { empresaId, situacao: abertos, ...("osId" in alvo ? { osGeradaId: alvo.osId } : { orcamentoGeradoId: alvo.orcamentoId }) },
+    data: { situacao: "CONFIRMADO", fechadoPorNome: autorNome, fechadoEm: new Date() },
+  });
+  return r.count;
 }

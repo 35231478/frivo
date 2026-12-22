@@ -76,7 +76,7 @@ describe("O catálogo", () => {
 
 describe("Quem vê o quê", () => {
   it("o administrador vê todos", () => {
-    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(28);
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(29);
   });
 
   it("cada relatório segue a permissão da tela de destino; grupo vazio some", () => {
@@ -87,7 +87,7 @@ describe("Quem vê o quê", () => {
     // A Situação dos orçamentos: Orçamentos › Visualizar e a porta do Financeiro (a tela fica em /financeiro)
     expect(so({ orcamentos: { visualizar: true }, financeiro: { visualizar: true } })).toEqual(["baixas", "relacao-contas", "posicao-contas", "situacao-orcamentos", "compras-categorias"]);
     expect(so({ orcamentos: { visualizar: true } })).toEqual([]);
-    expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "dre-centro-custo", "fluxo-diario", "fluxo-mensal", "visao-de-caixa", "analise-categorias", "categorias-mensal", "analise-centros", "margem", "relacao-lancamentos"]);
+    expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "dre-centro-custo", "fluxo-diario", "fluxo-mensal", "visao-de-caixa", "analise-categorias", "categorias-mensal", "analise-centros", "lancamentos-centros", "margem", "relacao-lancamentos"]);
     expect(so({ financeiro: { medicoes: true } })).toEqual(["faturamento-contratos"]);
     // Frente E, item 8: os Impostos por nota seguem a central de notas (Financeiro › Fiscal, módulo Fiscal)
     expect(so({ financeiro: { fiscal: true } })).toEqual(["impostos-notas"]);

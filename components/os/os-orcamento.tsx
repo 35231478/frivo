@@ -64,12 +64,14 @@ const ALVO_LINHA = "este item da OS";
  * preço aplicado NESTA OS; o catálogo nunca muda). Registro fechado (OS assinada pelo cliente, faturada ou com
  * nota) trava as linhas: cadeado com o motivo no ⓘ, e nada entra nem sai. O servidor confere de novo.
  */
-export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao = null, verCusto = false, regraMateriais = null, modoMateriaisCampo = null, podeFaturarMateriais = false, materiaisAFaturar = 0, soTipo = null, onMudou }: {
+export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoId = null, situacao = null, verCusto = false, regraMateriais = null, modoMateriaisCampo = null, podeFaturarMateriais = false, materiaisAFaturar = 0, soTipo = null, onMudou }: {
   /**
    * OS igual ao Field (parte 4): a aba Serviços e a aba Produtos mostram só o seu tipo, com o cabeçalho do Field
    * ("Serviços (n)" e o botão de adicionar), a lista vazia com o zero e o total no rodapé. Sem ele, a lista de antes.
    */
   soTipo?: Tipo | null;
+  /** Frente F (item 1): o contrato da OS; a tabela de preço dele vale no lugar da do cliente */
+  contratoId?: string | null;
   /** Gravou algo: a tela recarrega os dados (a outra aba abre com os itens novos, como a peça que veio do serviço) */
   onMudou?: () => void;
   /** "Cobrança à parte": materiais conferidos ainda não faturados */
@@ -101,7 +103,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
   // A tabela de preço do cliente (a mesma do orçamento, hooks/use-tabela-preco-cliente): o item que está nela tem o
   // preço travado ao editar; e (Anotações 03/12) os seletores oferecem só o que o cliente pode ver — sem tabela, o
   // catálogo geral; com tabela, os dela primeiro; exclusivo de outra tabela, nunca (lib/precos/catalogo-cliente)
-  const { tabela: tabelaCliente, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteId);
+  const { tabela: tabelaCliente, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteId, contratoId);
   const tabela = tabelaCliente?.itens ?? null;
   const naTabela = (i: { servicoId?: string | null; produtoId?: string | null }) => {
     const id = i.servicoId ?? i.produtoId;
@@ -211,7 +213,8 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
 
   /** A edição da linha como USO, no painel da leva 1: só o que mudou vai para o servidor */
   const edicaoDaLinha = (i: ItemOs, motivo: string | null): EdicaoDoSelecionado => {
-    const comMateriais = !!i.materiais?.length;
+    // QA-38: o material do produto avulso é só o físico (separação); o preço é o da linha
+    const comMateriais = (i.tipo ?? "SERVICO") === "SERVICO" && !!i.materiais?.length;
     // Sem o campo de preço: total digitado à mão (muda em "Materiais e peças") ou item da tabela sem "Alterar preço de tabela"
     const semPreco = (i.valorManual && comMateriais) || (naTabela(i) && !podeAlterarPrecoTabela);
     return {
@@ -309,7 +312,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
                   {derivada && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-acento-claro text-acento" data-peca-de={nomeDoServico.get(i.material?.osItemId ?? "") ?? ""}>Peça · {nomeDoServico.get(i.material?.osItemId ?? "") ?? "serviço"}</span>}
                   {doOrcamento && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted">Do orçamento</span>}
                   {i.materialCampoId && <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded", i.conferirCampo ? "bg-atencao-claro text-atencao-texto" : "bg-surface-alt text-ink-muted")} data-item-campo={i.conferirCampo ? "conferir" : "conferido"}>{ETIQUETA_CAMPO}{i.conferirCampo ? " · a conferir" : ""}</span>}
-                  {!!i.materiais?.length && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted" data-com-materiais>{textoQtdMateriais(i.materiais.length)} · ajuste {formatarMoeda(num(i.ajusteMateriais))}</span>}
+                  {(i.tipo ?? "SERVICO") === "SERVICO" && !!i.materiais?.length && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted" data-com-materiais>{textoQtdMateriais(i.materiais.length)} · ajuste {formatarMoeda(num(i.ajusteMateriais))}</span>}
                   {i.valorManual && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-atencao-claro text-atencao-texto">Valor manual</span>}
                 </div>
                 <div className="mt-1 sm:mt-0 flex flex-wrap items-center gap-x-4 gap-y-1 sm:justify-end shrink-0">

@@ -14,6 +14,8 @@ import { TopoListaPedidos } from "@/components/compras/topo-lista-pedidos";
 import { Dica } from "@/components/ui/dica";
 import { PLANILHA } from "@/lib/planilha";
 import { semDecimal } from "@/lib/decimal";
+import { AbasDaTela } from "@/components/layout/abas-da-tela";
+import { ABAS_COMPRAS } from "@/lib/compras/abas";
 
 export const metadata: Metadata = { title: "Pedidos de compra" };
 
@@ -67,6 +69,7 @@ export default async function PedidosCompraPage({ searchParams }: { searchParams
   return (
     <ListaUrl chave="pedidos-compra" paramBusca="q" qAtual={busca}>
       <div className="space-y-3">
+        <AbasDaTela abas={ABAS_COMPRAS} />
         <TopoListaPedidos total={total} podeCriar={podeCriar} compradores={compradores} ajuda={<Dica texto={AJUDA} rotulo="Pedidos de compra" lado="direita" />} />
 
         <div className="card overflow-hidden">

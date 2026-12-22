@@ -143,7 +143,7 @@ export interface SeparacaoDaOs {
   os: { id: string; numero: string; chamadoNumero: string | null; status: string; descricao: string; previsaoConclusao: string | null; cliente: string; unidade: string | null };
   materiais: MaterialSeparacaoTela[];
   resumo: ReturnType<typeof resumoSeparacao>;
-  /** QA-38: produtos do catálogo nos itens da OS, fora de um serviço (não entram na separação) */
+  /** QA-38: produtos do catálogo nos itens da OS, ainda sem material (lançados antes de entrarem na separação) */
   produtosFora: ProdutoForaDaSeparacao[];
 }
 
@@ -158,7 +158,7 @@ export async function separacaoDaOs(empresaId: string, osId: string): Promise<Se
   const [linhas, produtos] = await Promise.all([
     prisma.osMaterial.findMany({ where: { ordemServicoId: osId, quantidade: { gt: 0 } }, select: SELECT_MATERIAL }),
     prisma.osItemOrcamento.findMany({
-      where: { ordemServicoId: osId, tipo: "PRODUTO", produtoId: { not: null }, materialId: null, materialCampoId: null },
+      where: { ordemServicoId: osId, tipo: "PRODUTO", produtoId: { not: null }, materialId: null, materialCampoId: null, materiais: { none: {} } },
       orderBy: [{ ordem: "asc" }, { id: "asc" }],
       select: { id: true, tipo: true, produtoId: true, materialId: true, materialCampoId: true, descricao: true, quantidade: true, produto: { select: { controlaEstoque: true, unidade: true } } },
     }),
