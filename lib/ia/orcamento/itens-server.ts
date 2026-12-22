@@ -12,6 +12,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { MODELO_IA, custoUsd, type Uso } from "@/lib/ia/assistente";
 import { itemDisponivelParaCliente } from "@/lib/precos/catalogo-cliente";
+import { quantidadeDaLinha } from "@/lib/orcamentos/calculo";
 import { contextoDoOrcamento, type DocParaPergunta } from "@/lib/ia/orcamento/conversa";
 import { ErroConversa, MSG_INDISPONIVEL, erroDaApi, type ClienteIAOrcamento } from "@/lib/ia/orcamento/conversa-server";
 import { MIME_PDF } from "@/lib/ia/orcamento/documentos";
@@ -232,7 +233,7 @@ export async function linhasParaOEditor(empresaId: string, orcamentoId: string):
     const valido = i.cadastro && doTipo(cad, i.tipo).some((c) => c.id === i.cadastro!.id) ? i.cadastro.id : null;
     return {
       iaItemId: i.id, tabela: i.tipo === "MATERIAL" ? "PRODUTO" : "SERVICO", catalogoId: valido,
-      descricao: i.descricao, quantidade: i.quantidade && i.quantidade > 0 ? i.quantidade : 1, origem: i.origem,
+      descricao: i.descricao, quantidade: quantidadeDaLinha(i.quantidade ?? 0) || 1, origem: i.origem,
     };
   });
 }
