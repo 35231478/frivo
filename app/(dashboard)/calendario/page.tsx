@@ -196,6 +196,8 @@ export default async function CalendarioPage({
         membros: (ativ?.tecnicosEquipe ?? []).map((t) => ({ nome: t.tecnico.nome, avatar: foto(t.tecnico.id) })),
         equipeNome: ativ?.equipe?.nome ?? null,
         equipeCor: ativ?.equipe?.cor ?? null,
+        // VO-38: a visita que já começou trava o arrastar (lib/calendario/travas)
+        atividadeStatus: ativ?.status ?? null,
         veiculo: ativ?.veiculo ? `${ativ.veiculo.placa} — ${ativ.veiculo.modelo}` : null,
         visita: ativ && visitas.get(ativ.id) ? `Visita ${visitas.get(ativ.id)!.numero} de ${visitas.get(ativ.id)!.total}` : null,
         status: os.status,
