@@ -92,11 +92,11 @@ describe("os leitores conhecem a PERDA", () => {
     expect(statusVisualReceber("PERDA", "2026-01-01T00:00:00Z")).toMatchObject({ chave: "PERDA", label: "Perda", linhaVermelha: false });
     expect([ROTULO_EVENTO_CR.PERDA, ROTULO_EVENTO_CR.PERDA_REVERTIDA, ROTULO_EVENTO_CR.ESTORNADA]).toEqual(["Marcada como perda", "Perda revertida", "Recebimento estornado"]);
   });
-  it("filtro e card Perdas (pelo valor perdido); o Total continua 'tudo menos cancelado' (inclui a perda)", () => {
+  it("filtro e card Perdas (pelo valor perdido); o Total inclui a perda e tira a cancelada e a renegociada", () => {
     expect(condStatusVisualReceber("PERDA")).toEqual({ status: "PERDA" });
     expect(CARDS_PERIODO_RECEBER).toEqual(["VENCIDO", "VENCE_HOJE", "A_VENCER", "RECEBIDO", "PERDA", "TOTAL"]);
     expect(condCardPeriodoReceber("PERDA", new Date("2026-11-15T15:00:00Z"))).toEqual({ status: "PERDA" });
-    expect(condCardPeriodoReceber("TOTAL", new Date("2026-11-15T15:00:00Z"))).toEqual({ status: { not: "CANCELADO" }, renegociadas: { none: {} }, OR: [{ lancamentoId: null }, { lancamento: { renegociadas: { none: {} } } }] });
+    expect(condCardPeriodoReceber("TOTAL", new Date("2026-11-15T15:00:00Z"))).toEqual({ OR: [{ status: { notIn: ["CANCELADO", "RENEGOCIADO"] } }, { status: "RENEGOCIADO", valorRecebido: { gt: 0 } }] });
     expect(CAMPO_CARD_RECEBER.PERDA).toBe("valorPerda");
   });
   it("OS: todas as cobranças pagas ou perdidas, com alguma perdida = 'Perda'; uma em aberto continua mandando", () => {
