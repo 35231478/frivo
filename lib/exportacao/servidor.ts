@@ -232,7 +232,7 @@ function orcamentos(empresaId: string, conta: Contagem) {
   ])), conta);
 }
 
-/** Itens do orçamento: primeiro os serviços, depois os produtos (cada um com o seu tipo). */
+/** Itens do orçamento: os serviços, os produtos e as despesas (cada um com o seu tipo); a soma é a do cabeçalho. */
 async function* itensOrcamentoLotes(empresaId: string): Lotes {
   const sel = { id: true, ordem: true, descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true, orcamento: { select: { codigo: true } } } as const;
   type Item = { id: string; ordem: number; descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; observacao: string | null; orcamento: { codigo: string } };
@@ -243,6 +243,8 @@ async function* itensOrcamentoLotes(empresaId: string): Lotes {
     yield l.map(linha("Serviço"));
   for await (const l of emLotes((depoisDe, take) => prisma.orcamentoProduto.findMany({ where: { orcamento: { empresaId }, ...depois(depoisDe) }, orderBy: porId, take, select: sel })))
     yield l.map(linha("Produto"));
+  for await (const l of emLotes((depoisDe, take) => prisma.orcamentoDespesa.findMany({ where: { orcamento: { empresaId }, ...depois(depoisDe) }, orderBy: porId, take, select: sel })))
+    yield l.map(linha("Despesa"));
 }
 
 /* ───────── financeiro ───────── */

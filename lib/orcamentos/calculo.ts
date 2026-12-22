@@ -18,6 +18,12 @@ const num = (v: unknown) => {
   return Number.isFinite(n) ? n : 0;
 };
 
+/**
+ * A quantidade da linha como o banco guarda (2 casas). Arredondar ANTES da conta: 0,333 × 10,01 somava 3,33 no total e o
+ * documento, que lê 0,33 do banco, mostrava 3,30.
+ */
+export const quantidadeDaLinha = (v: number) => (Number.isFinite(v) ? round2(v) : v);
+
 export interface ItemCalculo { quantidade: unknown; valorUnitario: unknown; valorTotal?: unknown }
 
 /** Total que vale para o item: unitário × qtd arredondado. */

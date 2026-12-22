@@ -55,7 +55,7 @@ export async function consultaNaOrdemReceber(
   return { where: { AND: [f.where, { id: { in: ids } }] }, ids };
 }
 
-/** O total e o que falta receber das contas do filtro (a renegociada não soma: o saldo dela está nas contas novas) */
+/** O total e o que falta receber das contas do filtro, como no card Total (da renegociada, só o que já entrou: o saldo dela está nas contas novas) */
 export async function somaDoFiltroReceber(f: Pick<FiltroListaReceber, "where" | "parte">): Promise<{ total: number; aberto: number }> {
   const comParte = temFiltroDeClassificacao(f.parte);
   const [grupos, comRateio] = await Promise.all([
@@ -66,7 +66,7 @@ export async function somaDoFiltroReceber(f: Pick<FiltroListaReceber, "where" | 
   const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
   let total = cent(partes.total), aberto = cent(partes.aberto);
   for (const g of grupos) {
-    if (g.status !== "RENEGOCIADO") total += cent(g._sum.valor);
+    total += cent(g.status === "RENEGOCIADO" ? g._sum.valorRecebido : g._sum.valor);
     if (g.status === "PREVISTO" || g.status === "A_RECEBER" || g.status === "ATRASADO") aberto += cent(g._sum.valor) - cent(g._sum.valorRecebido);
   }
   return { total: total / 100, aberto: aberto / 100 };

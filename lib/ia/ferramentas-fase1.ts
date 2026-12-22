@@ -30,6 +30,8 @@ import {
 } from "@/lib/ia/base";
 import { LABELS_STATUS_CONTRATO, LABELS_STATUS_OS, LABELS_TIPO_CONTRATO } from "@/lib/utils";
 import { whereContratos } from "@/lib/listas/filtros";
+import { contratoVencido } from "@/lib/contratos/vigencia";
+import { passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { SEM_AVALIACAO } from "@/lib/clientes/satisfacao";
 import { satisfacaoDosClientes } from "@/lib/clientes/satisfacao-server";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
@@ -323,13 +325,13 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
     }) : [],
     verContratos ? prisma.contrato.findMany({
       where: contratosDaLista, orderBy: { dataInicio: "desc" }, take: 5,
-      select: { id: true, numero: true, status: true, tipo: true, dataInicio: true, dataFim: true, valorMensal: true },
+      select: { id: true, numero: true, status: true, tipo: true, dataInicio: true, dataFim: true, periodicidade: true, valorMensal: true },
     }) : [],
     // o mesmo filtro da lista de Contratos com ?clienteId= (lib/listas/filtros › whereContratos)
     verContratos ? prisma.contrato.count({ where: contratosDaLista }) : 0,
     valores ? prisma.medicao.findMany({
       where: { empresaId: ctx.empresaId, clienteId: id }, orderBy: { criadoEm: "desc" }, take: 5,
-      select: { id: true, numero: true, status: true, valorTotal: true, criadoEm: true },
+      select: { id: true, numero: true, status: true, valorLiquido: true, criadoEm: true },
     }) : [],
     verOs ? satisfacaoDosClientes(ctx.empresaId, [id], { id: ctx.usuarioId, role: ctx.role, permissoes: ctx.permissoes }) : null,
   ]);
@@ -355,7 +357,8 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
     })), 10, undefined, ["equipamento", "equipamentos"]) : null,
     verContratos ? lista("Contratos", `/contratos?clienteId=${cli.id}`, contratosTotal, contratos.map((c) => ({
       rotulo: c.numero,
-      detalhe: [LABELS_STATUS_CONTRATO[c.status] ?? c.status, LABELS_TIPO_CONTRATO[c.tipo] ?? c.tipo, `${diaBR(c.dataInicio) ?? "?"} a ${diaBR(c.dataFim) ?? "sem fim"}`].join(" · "),
+      detalhe: [contratoVencido(c, ctx.agora) ? "Vencido" : LABELS_STATUS_CONTRATO[c.status] ?? c.status, LABELS_TIPO_CONTRATO[c.tipo] ?? c.tipo, `${diaBR(c.dataInicio) ?? "?"} a ${diaBR(c.dataFim) ?? "sem fim"}`,
+        ...(passoCobranca(c.periodicidade) > 1 ? [`cobrança ${textoFrequencia(passoCobranca(c.periodicidade))}`] : [])].join(" · "),
       ...(valores && c.valorMensal != null ? { valor: Number(c.valorMensal) } : {}), href: `/contratos/${c.id}`,
     })), 5, undefined, ["contrato", "contratos"]) : null,
   ].filter(Boolean);
@@ -373,7 +376,7 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
       media: notas.media,
       ultimas: avaliacoes.map((a) => ({ nota: a.avaliacao, comentario: t(a.avaliacaoComentario, 200), os: a.ordemServico.numero, data: dataBR(a.confirmadoEm), href: `/ordens/${a.ordemServico.id}` })),
     } : undefined,
-    faturas: valores ? faturas.map((m) => ({ numero: m.numero, status: m.status, valor: num(m.valorTotal), data: dataBR(m.criadoEm), href: `/financeiro/faturas/${m.id}` })) : undefined,
+    faturas: valores ? faturas.map((m) => ({ numero: m.numero, status: m.status, valor: num(m.valorLiquido), data: dataBR(m.criadoEm), href: `/financeiro/faturas/${m.id}` })) : undefined,
     financeiro: verReceber ? {
       vencido: { quantidade: vencido!.quantidade, total: vencido!.total, href: vencido!.href },
       emAberto: { quantidade: emAberto!.quantidade, total: emAberto!.total, href: emAberto!.href },

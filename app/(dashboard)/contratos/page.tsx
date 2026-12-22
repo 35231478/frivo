@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { equivalenteEmMeses } from "@/lib/financeiro/contrato-previsao";
+import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { whereContratos } from "@/lib/listas/filtros";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ContratosListaClient } from "@/components/contratos/contratos-lista-client";
@@ -72,9 +73,9 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
         ordensServico: { where: comEscopo({ previsaoConclusao: { gte: hoje } }, filtroOrdens(u)), orderBy: { previsaoConclusao: "asc" }, take: 1, select: { id: true, numero: true, status: true, previsaoConclusao: true } },
         // Próximo vencimento: a cobrança em aberto mais antiga (a previsão do contrato ou a conta já liberada)
         contasReceber: {
-          where: { status: { in: [...ABERTAS] }, dataVencimento: { not: null } },
+          where: { status: { in: [...ABERTAS] }, dataVencimento: { not: null }, excluidaEm: null },
           orderBy: [{ dataVencimento: "asc" }, { id: "asc" }], take: 1,
-          select: { id: true, dataVencimento: true, valor: true, status: true },
+          select: { id: true, dataVencimento: true, valor: true, valorRecebido: true, status: true },
         },
       },
       orderBy: [SORT_MAP[sort](dir), { id: "asc" }],
@@ -118,7 +119,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       status: c.status,
       vencido, vencendo,
       proximoVencimento: veCobrancas && c.contasReceber[0]?.dataVencimento
-        ? { id: c.contasReceber[0].id, data: c.contasReceber[0].dataVencimento.toISOString(), valor: Number(c.contasReceber[0].valor), status: c.contasReceber[0].status }
+        ? { id: c.contasReceber[0].id, data: c.contasReceber[0].dataVencimento.toISOString(), valor: saldoDaConta(c.contasReceber[0]), status: c.contasReceber[0].status }
         : null,
       proximaOs: veOs && c.ordensServico[0]
         ? { id: c.ordensServico[0].id, numero: c.ordensServico[0].numero, status: c.ordensServico[0].status, previsaoConclusao: c.ordensServico[0].previsaoConclusao?.toISOString() ?? null }

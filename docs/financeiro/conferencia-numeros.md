@@ -96,7 +96,8 @@ Todos os vencidos a receber, de qualquer mês: 1.933,33. De 1 a 30 dias, 1.033,3
 | Desconto obtido | 0,00 | 40,00 | 0,00 | 40,00 |
 | Juros e multas pagos | 0,00 | -15,00 | 0,00 | -15,00 |
 | Desconto concedido e tarifa | -52,50 | 0,00 | 0,00 | -52,50 |
-| Resultado | 2.829,84 | 9.004,50 | -2.495,95 | 9.338,39 |
+| Perda (R10, decisão D-13) | | | 250,00 | 250,00 |
+| Resultado | 2.829,84 | 9.004,50 | -2.745,95 | 9.088,39 |
 
 O lançamento entra pelo valor dele, na competência dele. Juros, multa, desconto e tarifa entram na data da baixa, cada um
 na categoria padrão dele. Os 56,00 de dezembro são os juros e a multa da renegociação da R9, feita em 22/12.
@@ -145,7 +146,7 @@ fato. Por isso 19.375,21 e 19.321,72 são diferentes, e os dois estão certos.
 | Retenções de novembro | Bruto 10.000,00; ISS 500,00; IR 150,00; líquido 9.350,00 |
 | Relação de contas de dezembro | Em aberto 8.349,33; a vencer -134,00; vence hoje 9.350,00; vencido -866,67; baixado -261,95 |
 | Relação de contas de outubro | Baixado 1.779,84; perda 250,00 |
-| DRE por centro de custo, dezembro | Campo -487,21; Sede -2.008,74; total -2.495,95 |
+| DRE por centro de custo, dezembro | Campo -737,21; Sede -2.008,74; total -2.745,95 (com a perda de 250,00 do R10, D-13) |
 | Margem da OS 1 e da obra | Receita 999,99; material 320,00; mão de obra 50,00; despesa 85,40; lucro 544,59 (54,5%) |
 | Margem do contrato | 1.234,56 em novembro e 1.302,46 em dezembro: 2.537,02 |
 | Comissão | 50,00: 16,67 em novembro e 33,33 em dezembro |

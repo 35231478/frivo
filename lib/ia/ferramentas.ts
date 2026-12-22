@@ -18,9 +18,13 @@ import { chaveDiaBR, hojeDiaCivil, inicioHojeBR, inicioMesBR } from "@/lib/fuso"
 import { dadosFinanceiro } from "@/lib/dashboard/dados";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import {
-  dataBR, ehTecnico, escopoOs, filtroNumero, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
+  dataBR, diaBR, ehTecnico, escopoOs, filtroNumero, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
 } from "@/lib/ia/base";
+import { contratoVencido } from "@/lib/contratos/vigencia";
+import { equivalenteEmMeses, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
+import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { FERRAMENTAS_FASE1 } from "@/lib/ia/ferramentas-fase1";
+import { LABELS_STATUS_CONTRATO, LABELS_TIPO_CONTRATO } from "@/lib/utils";
 import { FERRAMENTAS_ACOES } from "@/lib/ia/ferramentas-acoes";
 import { FERRAMENTAS_SEMANA } from "@/lib/ia/ferramentas-semana";
 
@@ -28,6 +32,10 @@ export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base
 
 const STATUS_OS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA", "CONCLUIDA", "CANCELADA"] as const;
 const ABERTAS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA"] as const;
+
+/** O equivalente do contrato em `meses` meses, com a conta da lista de Contratos */
+const equivalente = (c: { periodicidade: string | null; valorMensal: unknown }, meses: number) =>
+  equivalenteEmMeses([{ periodicidade: c.periodicidade, _sum: { valorMensal: c.valorMensal } }], meses);
 
 async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
   const os = await prisma.ordemServico.findFirst({
@@ -69,7 +77,7 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
       },
       itensOrcamento: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, executado: true } },
       anexos: { select: { nome: true, tipo: true, criadoEm: true } },
-      ...(verFinanceiro(ctx) ? { medicoes: { select: { numero: true, valorTotal: true, status: true, dataMedicao: true } } } : {}),
+      ...(verFinanceiro(ctx) ? { medicaoItens: { select: { medicao: { select: { numero: true, valorLiquido: true, status: true, criadoEm: true } } } } } : {}),
     },
   });
   if (!os) return { encontrada: false, mensagem: `Nenhuma OS com o número "${numero}" nesta empresa.` };
@@ -78,6 +86,9 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
   const eqp = (e: { marca: string; modelo: string; numeroSerie: string | null; setor?: string | null; localizacao?: string | null } | null) =>
     e ? [e.marca, e.modelo, e.numeroSerie && `série ${e.numeroSerie}`, e.setor, e.localizacao].filter(Boolean).join(" · ") : null;
   const u = os.unidade;
+  // As faturas com item desta OS, pelo valor da lista de faturas (já com o desconto)
+  const itensFaturados = (os as unknown as { medicaoItens?: { medicao: { numero: string; valorLiquido: unknown; status: string; criadoEm: Date } }[] }).medicaoItens ?? [];
+  const faturas = [...new Map(itensFaturados.map((x) => [x.medicao.numero, x.medicao])).values()];
   return {
     encontrada: true,
     numero: os.numero, chamado: os.chamadoNumero, status: os.status, prioridade: os.prioridade, origem: os.origem,
@@ -109,7 +120,7 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
       ...(fin ? { valorUnitario: num(i.valorUnitario), valorTotal: num(i.valorTotal) } : {}),
     })),
     fotosEAnexos: { quantidade: os.anexos.length, arquivos: os.anexos.slice(0, 15).map((a) => ({ nome: t(a.nome, 100), tipo: a.tipo, enviadoEm: dataBR(a.criadoEm) })) },
-    ...(fin && "medicoes" in os ? { medicoes: (os as any).medicoes.map((m: any) => ({ numero: m.numero, valor: num(m.valorTotal), status: m.status, data: dataBR(m.dataMedicao) })) } : {}),
+    ...(fin ? { medicoes: faturas.map((m) => ({ numero: m.numero, valor: num(m.valorLiquido), status: m.status, data: dataBR(m.criadoEm) })) } : {}),
     observacaoPermissao: fin ? undefined : "Valores financeiros omitidos: o perfil do usuário não tem acesso ao financeiro.",
   };
 }
@@ -233,7 +244,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     nome: "resumo_financeiro",
-    descricao: "Contas a receber: faturado e recebido no mês, total a receber, vencidos (com os maiores devedores) e o que vence nos próximos 7 dias.",
+    descricao: "Contas a receber: faturado e recebido no mês, total a receber, vencidos (com os maiores devedores) e o que vence nos próximos 7 dias. O faturado são as vendas pela data de competência, como no Gráfico de vendas.",
     entrada: z.object({}).strict(),
     schema: { type: "object", properties: {}, additionalProperties: false },
     exige: [["financeiro", "visualizar"], ["financeiro", "contasReceber"]],
@@ -244,14 +255,14 @@ export const FERRAMENTAS: Ferramenta[] = [
         dadosFinanceiro(ctx.empresaId, agora),
         prisma.contaReceber.findMany({
           where: { empresaId: ctx.empresaId, status: { in: ["A_RECEBER", "ATRASADO"] }, dataVencimento: { lt: hojeDiaCivil(agora) } },
-          orderBy: { valor: "desc" }, take: 5,
-          select: { numero: true, valor: true, valorRecebido: true, dataVencimento: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+          select: { numero: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, cliente: { select: { nome: true, nomeFantasia: true } } },
         }),
       ]);
       return {
         ...resumo,
         // Pelo que falta receber (a baixa parcial já entrou)
-        maioresVencidos: vencidos.map((c) => ({ titulo: c.numero, cliente: nomeCli(c.cliente), valor: Number(c.valor) - Number(c.valorRecebido), vencimento: dataBR(c.dataVencimento) })),
+        maioresVencidos: vencidos.map((c) => ({ titulo: c.numero, cliente: nomeCli(c.cliente), valor: saldoDaConta(c), vencimento: diaBR(c.dataVencimento) }))
+          .sort((a, b) => b.valor - a.valor).slice(0, 5),
         observacao: "Valores em reais. Contas 'previstas' de contrato não entram (são projeção, não cobrança emitida).",
       };
     },
@@ -310,14 +321,14 @@ export const FERRAMENTAS: Ferramenta[] = [
         equipamentos: lista.map((e) => ({
           equipamento: [e.marca, e.modelo, e.nome].filter(Boolean).join(" "), serie: e.numeroSerie, patrimonio: e.patrimonio, tipo: e.tipo,
           capacidade: e.capacidade, fluido: e.fluido, cliente: nomeCli(e.unidade?.cliente), unidade: e.unidade?.nome ?? null,
-          setor: e.setor, ambiente: e.localizacao, garantiaAte: dataBR(e.garantiaAte), ativo: e.ativo, atendimentos: e._count.atividades,
+          setor: e.setor, ambiente: e.localizacao, garantiaAte: diaBR(e.garantiaAte), ativo: e.ativo, atendimentos: e._count.atividades,
         })),
       };
     },
   },
   {
     nome: "status_contrato",
-    descricao: "Situação de contratos por número ou nome do cliente (até 5): status, tipo, vigência, valor mensal e locais cobertos.",
+    descricao: "Situação de contratos por número ou nome do cliente (até 5): status, tipo, vigência, valor de cada cobrança, equivalente por mês e por ano e locais cobertos.",
     entrada: z.object({ numero: textoCurto(40).optional(), cliente: textoCurto(80).optional() }).strict(),
     schema: { type: "object", properties: { numero: { type: "string" }, cliente: { type: "string" } }, additionalProperties: false },
     exige: [["contratos", "visualizar"]],
@@ -328,17 +339,20 @@ export const FERRAMENTAS: Ferramenta[] = [
       const lista = await prisma.contrato.findMany({
         where, take: 5, orderBy: { dataInicio: "desc" },
         select: {
-          numero: true, status: true, tipo: true, dataInicio: true, dataFim: true, valorMensal: true, qtdVisitas: true, artNumero: true, artVencimento: true,
+          numero: true, status: true, tipo: true, dataInicio: true, dataFim: true, periodicidade: true, valorMensal: true, qtdVisitas: true, artNumero: true, artVencimento: true,
           cliente: { select: { nome: true, nomeFantasia: true } },
           unidades: { take: 5, select: { unidade: { select: { nome: true } } } },
         },
       });
       return {
         encontrados: lista.length,
+        // O status, as datas (dia civil) e os valores da lista de Contratos: o valor gravado é o de cada cobrança
         contratos: lista.map((x) => ({
-          numero: x.numero, cliente: nomeCli(x.cliente), status: x.status, tipo: x.tipo,
-          inicio: dataBR(x.dataInicio), fim: dataBR(x.dataFim), valorMensal: num(x.valorMensal), visitas: x.qtdVisitas,
-          art: x.artNumero, artVencimento: dataBR(x.artVencimento), locais: x.unidades.map((u) => u.unidade.nome),
+          numero: x.numero, cliente: nomeCli(x.cliente), tipo: LABELS_TIPO_CONTRATO[x.tipo] ?? x.tipo,
+          status: contratoVencido(x, ctx.agora) ? "Vencido" : LABELS_STATUS_CONTRATO[x.status] ?? x.status,
+          inicio: diaBR(x.dataInicio), fim: diaBR(x.dataFim), cobranca: textoFrequencia(passoCobranca(x.periodicidade)), valorDaCobranca: num(x.valorMensal),
+          ...(x.valorMensal != null ? { valorPorMes: equivalente(x, 1), valorPorAno: equivalente(x, 12) } : {}), visitas: x.qtdVisitas,
+          art: x.artNumero, artVencimento: diaBR(x.artVencimento), locais: x.unidades.map((u) => u.unidade.nome),
         })),
       };
     },

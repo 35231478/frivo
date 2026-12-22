@@ -298,6 +298,111 @@ describe.skipIf(!URL_PG)("conferência do estoque e da frota (PostgreSQL real)",
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { controlarEstoqueVeiculo: false } });
   });
 
+  /**
+   * Decisão de 22/12: o esperado no almoxarifado é o saldo da empresa menos o que está nos veículos. Conta à mão (12,50 o kg):
+   *   entrada 100; VAN1 contada com 6, carrega 4,5 e usa 2,25 → empresa 97,75, VAN1 8,25
+   *   VAN2 nunca contada: carrega 3 e usa 1 → empresa 96,75, VAN2 2 (só o que se sabe)
+   *   VAN3 carrega 1 e usa 5 → empresa 91,75, VAN3 0 (nunca menos que zero)
+   *   10 separados para a OS e carregados na VAN1 → empresa 81,75; a separação já tirou: não desconta de novo
+   *   almoxarifado = 81,75 − 8,25 − 2 = 71,5; contados 70 → falta 1,5 (18,75)
+   */
+  describe("almoxarifado com o estoque do veículo ligado", () => {
+    const ligar = (v: boolean) => prisma.configuracao.update({ where: { empresaId: "e1" }, data: { controlarEstoqueVeiculo: v } });
+    const carregar = (veiculoId: string, produtoId: string, quantidade: number, ordemServicoId?: string) =>
+      import("@/lib/estoque/veiculo").then((m) => m.registrarCarregado("e1", "u-e1", { veiculoId, produtoId, quantidade, ordemServicoId }));
+    let osUso: { id: string }, atividade: { id: string }, n = 0;
+    /** O que o app grava ao lançar o material: a linha com o veículo e a saída do estoque da empresa */
+    const usar = async (veiculoId: string, produtoId: string, quantidade: number) => {
+      await prisma.atividadeMaterial.create({ data: { empresaId: "e1", ordemServicoId: osUso.id, atividadeId: atividade.id, produtoId, descricao: produtoId, unidade: "kg", quantidade, clientId: `uso-${++n}`, veiculoId, criadoPorId: "u-e1" } });
+      await mover(produtoId, "SAIDA", quantidade);
+    };
+    const contas = async (id: string) => (await cont.conferenciaDaContagem(ator, id)).diferencas.map((d) => [d.conta?.empresa, d.conta?.veiculos, d.saldoSistema, d.quantidade, d.diferenca, d.valor]);
+
+    beforeAll(async () => {
+      await ligar(true);
+      for (const v of ["VAN1", "VAN2", "VAN3"]) await prisma.veiculo.create({ data: { id: v, empresaId: "e1", placa: `${v}A11`, modelo: "Van" } });
+      osUso = await novaOs();
+      atividade = await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: osUso.id, titulo: "Uso" } });
+    });
+    afterAll(() => ligar(false));
+
+    it("a conta inteira: veículo contado, nunca contado, usado a mais e o separado da OS", async () => {
+      await produto("r410", { unidade: "kg" }); await mover("r410", "ENTRADA", 100, { custoUnitario: 12.5 });
+      await cont.decidirContagem(ator, await contagem("r410", 6, { localTipo: "VEICULO", veiculoId: "VAN1" }), { aprovar: "todos" });
+      await carregar("VAN1", "r410", 4.5); await usar("VAN1", "r410", 2.25);
+      await carregar("VAN2", "r410", 3); await usar("VAN2", "r410", 1);
+      await carregar("VAN3", "r410", 1); await usar("VAN3", "r410", 5);
+      const os = await novaOs(), material = await materialDaOs(os.id, "r410", 10);
+      const { separarMateriais } = await import("@/lib/estoque/separacao-server");
+      await separarMateriais("e1", os.id, "u-e1", [{ id: material, quantidade: 10 }]);
+      await carregar("VAN1", "r410", 10, os.id);
+      expect(await saldo("r410")).toBe(81.75);
+
+      const id = await contagem("r410", 70);
+      expect(await contas(id)).toEqual([[81.75, 10.25, 71.5, 70, -1.5, -18.75]]);
+      const c = await cont.conferenciaDaContagem(ator, id);
+      expect(c.diferencas[0].conta!.porVeiculo).toEqual([{ placa: "VAN1A11", quantidade: 8.25 }, { placa: "VAN2A11", quantidade: 2 }]);
+      expect([c.descontaVeiculos, c.veiculosSemContagem]).toEqual([true, ["VAN2A11"]]);
+      // O que acontece depois da contagem não muda a conta dela
+      await carregar("VAN2", "r410", 7); await usar("VAN1", "r410", 1);
+      expect(await contas(id)).toEqual([[81.75, 10.25, 71.5, 70, -1.5, -18.75]]);
+      await cont.decidirContagem(ator, id, { aprovar: "todos" });
+      expect([await saldo("r410"), await razao("r410")]).toEqual([79.25, 79.25]);        // 81,75 − 1 − 1,5
+      expect(await contas(id)).toEqual([[81.75, 10.25, 71.5, 70, -1.5, -18.75]]);      // aprovada: a mesma conta
+    });
+
+    it("tudo no lugar: nenhuma diferença, onde antes o material do veículo virava falta", async () => {
+      await produto("eletroduto"); await mover("eletroduto", "ENTRADA", 50, { custoUnitario: 3 });
+      await cont.decidirContagem(ator, await contagem("eletroduto", 20, { localTipo: "VEICULO", veiculoId: "VAN1" }), { aprovar: "todos" });
+      const id = await contagem("eletroduto", 30);
+      expect(await contas(id)).toEqual([]);
+      await cont.decidirContagem(ator, id, { aprovar: "todos" });
+      expect(await saldo("eletroduto")).toBe(50);
+    });
+
+    it("almoxarifado contado antes do veículo: a primeira contagem do veículo, aprovada depois, entra na conta", async () => {
+      await produto("cano"); await mover("cano", "ENTRADA", 40, { custoUnitario: 3 });
+      const id = await contagem("cano", 28);
+      expect(await contas(id)).toEqual([[40, 0, 40, 28, -12, -36]]);
+      await carregar("VAN1", "cano", 2);                                               // depois: 12 no veículo na hora da contagem
+      await cont.decidirContagem(ator, await contagem("cano", 14, { localTipo: "VEICULO", veiculoId: "VAN1" }), { aprovar: "todos" });
+      expect(await contas(id)).toEqual([]);                                            // 40 − (14 − 2) = 28
+    });
+
+    it("a falta achada no veículo não vira falta no almoxarifado, em qualquer ordem de aprovação", async () => {
+      await produto("mola"); await mover("mola", "ENTRADA", 30, { custoUnitario: 2 });
+      await cont.decidirContagem(ator, await contagem("mola", 10, { localTipo: "VEICULO", veiculoId: "VAN1" }), { aprovar: "todos" });
+      const van = await contagem("mola", 8, { localTipo: "VEICULO", veiculoId: "VAN1" });  // falta 2 no veículo
+      const alm = await contagem("mola", 19);                                          // 30 − 10 = 20: falta 1
+      expect(await contas(alm)).toEqual([[30, 10, 20, 19, -1, -2]]);
+      await cont.decidirContagem(ator, van, { aprovar: "todos" });                     // empresa 28, veículo 8
+      expect(await contas(alm)).toEqual([[28, 8, 20, 19, -1, -2]]);
+      await cont.decidirContagem(ator, alm, { aprovar: "todos" });
+      expect([await saldo("mola"), await razao("mola")]).toEqual([27, 27]);            // 19 + 8
+    });
+
+    it("duas contagens do almoxarifado: a falta entra uma vez só", async () => {
+      await produto("rele"); await mover("rele", "ENTRADA", 12, { custoUnitario: 2 });
+      await cont.decidirContagem(ator, await contagem("rele", 4, { localTipo: "VEICULO", veiculoId: "VAN1" }), { aprovar: "todos" });
+      const a = await contagem("rele", 7), b = await contagem("rele", 7);
+      await cont.decidirContagem(ator, a, { aprovar: "todos" });
+      expect(await contas(b)).toEqual([]);
+      await cont.decidirContagem(ator, b, { aprovar: "todos" });
+      expect(await saldo("rele")).toBe(11);
+    });
+
+    it("desligado: compara com o saldo da empresa, sem a conta na tela; a já aprovada guarda o saldo dela", async () => {
+      await produto("pino"); await mover("pino", "ENTRADA", 10, { custoUnitario: 2 });
+      await cont.decidirContagem(ator, await contagem("pino", 4, { localTipo: "VEICULO", veiculoId: "VAN1" }), { aprovar: "todos" });
+      await ligar(false);
+      const id = await contagem("pino", 9);
+      expect(await contas(id)).toEqual([[undefined, undefined, 10, 9, -1, -2]]);
+      await cont.decidirContagem(ator, id, { aprovar: "todos" });
+      await ligar(true);
+      expect(await contas(id)).toEqual([[undefined, undefined, 10, 9, -1, -2]]);
+    });
+  });
+
   /* ───────── frota ───────── */
 
   it("frota: vencido ontem, vence hoje, em 30 e em 31 dias; revisão por data e por km; lista, sino e painel", async () => {

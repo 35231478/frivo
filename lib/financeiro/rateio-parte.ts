@@ -73,7 +73,7 @@ export function somaDasPartesReceber(contas: readonly { status: string; valor: u
   let total = 0, aberto = 0;
   for (const c of contas) {
     const p = parteDaContaReceber(c, c.rateios, f) ?? { valor: Number(c.valor), valorRecebido: Number(c.valorRecebido ?? 0) };
-    if (c.status !== "RENEGOCIADO") total += cent(p.valor);
+    total += cent(c.status === "RENEGOCIADO" ? p.valorRecebido : p.valor);
     if (["PREVISTO", "A_RECEBER", "ATRASADO"].includes(c.status)) aberto += cent(saldoDaConta({ status: c.status, valor: p.valor, valorRecebido: p.valorRecebido }));
   }
   return { total: total / 100, aberto: aberto / 100 };

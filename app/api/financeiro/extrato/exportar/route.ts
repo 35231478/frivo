@@ -21,7 +21,8 @@ export async function GET(req: NextRequest) {
   const sp = paramsDe(new URL(req.url).searchParams);
 
   const [e, categorias, centros] = await Promise.all([
-    extratoDaEmpresa(empresaId, sp, undefined, undefined, { semFolha: semFolhaPara(g.session.user!) }),
+    // `travada`: a aba Movimentações da conta, que mostra também a conta inativa
+    extratoDaEmpresa(empresaId, sp, undefined, undefined, { semFolha: semFolhaPara(g.session.user!), contaTravada: new URL(req.url).searchParams.get("travada") ?? undefined }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
   ]);
