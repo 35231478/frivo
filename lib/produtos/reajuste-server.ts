@@ -1,0 +1,108 @@
+/**
+ * Frente F (item 4): atualizar o preço de venda em lote, com o registro do antes e depois e o DESFAZER.
+ * Tudo filtrado pela empresa da sessão: id de outra empresa não entra (nem na prévia).
+ */
+import { prisma } from "@/lib/prisma";
+import { itensDoReajuste, precoReajustado, textoDoReajuste, type DadosReajuste, type ItemReajuste, type TipoReajuste } from "@/lib/produtos/reajuste";
+
+export class ErroReajuste extends Error {
+  constructor(public status: number, mensagem: string) { super(mensagem); }
+}
+
+/** Uma linha da prévia / do resultado */
+export interface LinhaReajuste { produtoId: string; nome: string; codigo: number | null; antes: number | null; depois: number | null }
+
+export interface ResultadoReajuste {
+  /** O que muda (antes ≠ depois) */
+  mudam: LinhaReajuste[];
+  /** Sem preço para aumentar (só "Definir preço" muda), ou já está no preço */
+  ficam: (LinhaReajuste & { motivo: string })[];
+  /** Ids que não são produtos desta empresa */
+  naoEncontrados: number;
+  /** Gravado (não na prévia) */
+  reajusteId?: string;
+}
+
+const numero = (v: unknown) => (v == null ? null : Number(v));
+
+type ComProduto = Pick<typeof prisma, "produto">;
+
+async function calcularCom(db: ComProduto, empresaId: string, d: Pick<DadosReajuste, "ids" | "tipo" | "valor">): Promise<ResultadoReajuste> {
+  const ids = [...new Set(d.ids)];
+  const produtos = await db.produto.findMany({
+    where: { empresaId, id: { in: ids } }, select: { id: true, nome: true, codigo: true, valorPadrao: true }, orderBy: { nome: "asc" },
+  });
+  const mudam: LinhaReajuste[] = [];
+  const ficam: ResultadoReajuste["ficam"] = [];
+  for (const p of produtos) {
+    const antes = numero(p.valorPadrao);
+    const depois = precoReajustado(antes, d.tipo, d.valor);
+    const linha = { produtoId: p.id, nome: p.nome, codigo: p.codigo, antes, depois };
+    if (depois == null) ficam.push({ ...linha, motivo: "Sem preço de venda: só “Definir preço” muda este produto." });
+    else if (antes === depois) ficam.push({ ...linha, motivo: "Já está neste preço." });
+    else mudam.push(linha);
+  }
+  return { mudam, ficam, naoEncontrados: ids.length - produtos.length };
+}
+
+/** A prévia: o que muda e o que fica, sem gravar */
+export const calcularReajuste = (empresaId: string, d: Pick<DadosReajuste, "ids" | "tipo" | "valor">) => calcularCom(prisma, empresaId, d);
+
+/** Aplica o reajuste: um registro por lote, com o antes e o depois de cada produto que mudou. */
+export async function aplicarReajuste(empresaId: string, usuarioId: string, d: DadosReajuste): Promise<ResultadoReajuste> {
+  return prisma.$transaction(async (tx) => {
+    // O mesmo cálculo, lido dentro da transação (os preços da hora de gravar)
+    const r = await calcularCom(tx, empresaId, d);
+    if (!r.mudam.length) throw new ErroReajuste(409, "Nenhum preço muda com esse reajuste.");
+    for (const l of r.mudam) {
+      await tx.produto.update({ where: { id: l.produtoId }, data: { valorPadrao: l.depois } });
+    }
+    const itens: ItemReajuste[] = r.mudam.map((l) => ({ produtoId: l.produtoId, antes: l.antes, depois: l.depois! }));
+    const reg = await tx.produtoReajustePreco.create({
+      data: { empresaId, usuarioId, tipo: d.tipo, valor: d.valor, motivo: d.motivo ?? null, itens: itens as unknown as object },
+    });
+    return { ...r, reajusteId: reg.id };
+  });
+}
+
+/**
+ * Desfaz um reajuste: cada produto volta ao preço de antes, SE ainda estiver no preço que o reajuste deixou. Quem foi
+ * mudado depois (à mão ou por outro reajuste) fica como está e é contado em `mantidos`.
+ */
+export async function desfazerReajuste(empresaId: string, usuarioId: string, reajusteId: string) {
+  return prisma.$transaction(async (tx) => {
+    const reg = await tx.produtoReajustePreco.findFirst({ where: { id: reajusteId, empresaId } });
+    if (!reg) throw new ErroReajuste(404, "Reajuste não encontrado.");
+    if (reg.desfeitoEm) throw new ErroReajuste(409, "Este reajuste já foi desfeito.");
+    const itens = itensDoReajuste(reg.itens);
+    const atuais = await tx.produto.findMany({ where: { empresaId, id: { in: itens.map((i) => i.produtoId) } }, select: { id: true, valorPadrao: true } });
+    const preco = new Map(atuais.map((p) => [p.id, numero(p.valorPadrao)]));
+    let voltaram = 0;
+    let mantidos = 0;
+    for (const i of itens) {
+      if (!preco.has(i.produtoId) || preco.get(i.produtoId) !== i.depois) { mantidos++; continue; }
+      await tx.produto.update({ where: { id: i.produtoId }, data: { valorPadrao: i.antes } });
+      voltaram++;
+    }
+    await tx.produtoReajustePreco.update({ where: { id: reg.id }, data: { desfeitoEm: new Date(), desfeitoPorId: usuarioId } });
+    return { voltaram, mantidos };
+  });
+}
+
+export interface ReajusteTela {
+  id: string; criadoEm: string; texto: string; motivo: string | null; produtos: number;
+  usuario: string | null; desfeitoEm: string | null; desfeitoPor: string | null;
+}
+
+/** Os últimos reajustes da empresa (mais novo primeiro) */
+export async function listarReajustes(empresaId: string, limite = 20): Promise<ReajusteTela[]> {
+  const regs = await prisma.produtoReajustePreco.findMany({ where: { empresaId }, orderBy: { criadoEm: "desc" }, take: limite });
+  const ids = [...new Set(regs.flatMap((r) => [r.usuarioId, r.desfeitoPorId]).filter((v): v is string => !!v))];
+  const usuarios = ids.length ? await prisma.usuario.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true } }) : [];
+  const nome = new Map(usuarios.map((u) => [u.id, u.nome]));
+  return regs.map((r) => ({
+    id: r.id, criadoEm: r.criadoEm.toISOString(), texto: textoDoReajuste(r.tipo as TipoReajuste, Number(r.valor)), motivo: r.motivo,
+    produtos: itensDoReajuste(r.itens).length, usuario: r.usuarioId ? nome.get(r.usuarioId) ?? null : null,
+    desfeitoEm: r.desfeitoEm?.toISOString() ?? null, desfeitoPor: r.desfeitoPorId ? nome.get(r.desfeitoPorId) ?? null : null,
+  }));
+}

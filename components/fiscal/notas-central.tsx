@@ -1,5 +1,6 @@
 "use client";
 
+import { MotivoFalha } from "@/components/fiscal/motivo-falha";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -7,7 +8,7 @@ import { PARAMS_PERIODO } from "@/lib/periodo";
 import { FILTRO_SEM_NOTA } from "@/lib/nfse/nota";
 import {
   AlertTriangle, Ban, CheckCircle2, Download, ExternalLink, Eye, FileText,
-  Loader2, RefreshCw, RotateCcw, Search, Send, Sigma, XCircle, FileClock,
+  Loader2, RefreshCw, RotateCcw, Search, Send, Sigma, Trash2, XCircle, FileClock,
 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TEXTO_RETENCOES_NA_FATURA, TotaisDaNota } from "@/components/fiscal/nota-layout";
@@ -17,7 +18,7 @@ import { rotuloLc116 } from "@/lib/nfse/servico";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { Paginacao, ListaVazia } from "@/components/listagem/listagem-ui";
 import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, inputFiltro } from "@/components/listagem/barra-filtros";
@@ -33,21 +34,23 @@ import { formatarDocumento } from "@/lib/documento";
 import { LABEL_AMBIENTE } from "@/lib/nfse/regras";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import {
-  acoesDaNota, acoesDeLeitura, dataDaNota, GRUPOS_SITUACAO, hrefMedicao, hrefOs, motivoSemArquivo,
+  acoesDaNota, acoesDeLeitura, dataDaNota, GRUPOS_SITUACAO, hrefMedicao, hrefOs, motivoSemArquivo, MSG_EXCLUIR_NOTA,
   TOM_STATUS_NOTA, type GrupoSituacao,
 } from "@/lib/nfse/central";
 import type { DadosCentral, DetalheNota, NotaLinha } from "@/lib/nfse/central-server";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { LoteNotas } from "@/components/fiscal/lote-notas";
+import { SituacaoEmissao } from "@/components/fiscal/situacao-emissao";
+import type { SituacaoEmissaoTela } from "@/lib/nfse/situacao-emissao-server";
 
 /**
  * Tela central "Notas fiscais de serviço" (Financeiro › Fiscal): período (mês com ‹ › ou
  * intervalo), busca, situação e ambiente na URL (filtro no servidor); cards do período; a lista
  * (tabela no desktop, cartões no celular) e, por nota, só as ações que funcionam no status dela.
  */
-export function NotasCentralView({ dados }: { dados: DadosCentral }) {
+export function NotasCentralView({ dados, emissao = null }: { dados: DadosCentral; emissao?: SituacaoEmissaoTela | null }) {
   // Seleção da página (realce da linha + painel "Total dos N selecionados")
-  return <SelecaoLinhasProvider idsPagina={dados.notas.map((n) => n.id)}><NotasCentralCorpo dados={dados} /></SelecaoLinhasProvider>;
+  return <SelecaoLinhasProvider idsPagina={dados.notas.map((n) => n.id)}><NotasCentralCorpo dados={dados} emissao={emissao} /></SelecaoLinhasProvider>;
 }
 
 /**
@@ -82,7 +85,7 @@ export function totalDoPeriodo(r: DadosCentral["resumo"]) {
   return { v: centavos / 100, legenda: `${plural(r.aberto.q, "fatura", "faturas")} · ${plural(notas, "nota", "notas")}` };
 }
 
-function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
+function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: SituacaoEmissaoTela | null }) {
   const router = useRouter();
   const { filtros, resumo } = dados;
   // O perfil somente leitura (Contador) não abre as medições: o card Em aberto fica sem o link
@@ -108,6 +111,20 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
     } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setConsultando(null); }
   }, [router]);
 
+  // "Excluir nota com falha" (lib/nfse/excluir-nota-server): confirma, exclui e recarrega a lista (e fecha a gaveta dela)
+  const excluir = useCallback(async (id: string) => {
+    if (!(await confirmar({ titulo: MSG_EXCLUIR_NOTA.titulo, mensagem: MSG_EXCLUIR_NOTA.pergunta, confirmarTexto: MSG_EXCLUIR_NOTA.confirmar, perigo: true }))) return;
+    setConsultando(id);
+    try {
+      const r = await fetch(`/api/fiscal/notas/${id}`, { method: "DELETE" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir a nota.", "erro"); return; }
+      toast(MSG_EXCLUIR_NOTA.feito);
+      setDetalheId((atual) => (atual === id ? null : atual));
+      router.refresh();
+    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setConsultando(null); }
+  }, [router]);
+
   const totalPeriodo = useMemo(() => totalDoPeriodo(resumo), [resumo]);
   const cardSituacao = (g: GrupoSituacao) => ({ ativo: filtros.situacao === g, onClick: () => navegar({ situacao: filtros.situacao === g ? null : g }) });
 
@@ -120,6 +137,9 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
         {/* Frente F, item 2: Mais ações com o zip das NFS-e do período (PDF e XML) */}
         <LoteNotas />
       </div>
+
+      {/* Lacunas do Conta Azul (linha 127): a situação da emissão onde as notas saem, com o que falta e o atalho */}
+      {emissao && <SituacaoEmissao s={emissao} />}
 
       {/* Barra enxuta: período (pela data da nota) + busca + "Mais filtros" (painel recolhido) — padrão da casa */}
       <BarraFiltros
@@ -197,7 +217,7 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
                     origem: <Origem n={n} />,
                     valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(n.valorServicos)}</span>,
                     ambiente: <Ambiente a={n.ambiente} />,
-                    acoes: <span data-celula-acoes><AcoesNota n={n} onDetalhes={() => setDetalheId(n.id)} onReconsultar={() => reconsultar(n.id)} consultando={consultando === n.id} /></span>,
+                    acoes: <span data-celula-acoes><AcoesNota n={n} onDetalhes={() => setDetalheId(n.id)} onReconsultar={() => reconsultar(n.id)} onExcluir={() => excluir(n.id)} consultando={consultando === n.id} /></span>,
                   },
                 }))}
               />
@@ -214,7 +234,7 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
                       <p className="font-medium text-ink truncate">{n.tomadorNome}</p>
                       <p className="text-xs text-ink-subtle">{formatarDocumento(n.tomadorCpfCnpj)}</p>
                     </div>
-                    <AcoesNota n={n} onDetalhes={() => setDetalheId(n.id)} onReconsultar={() => reconsultar(n.id)} consultando={consultando === n.id} />
+                    <AcoesNota n={n} onDetalhes={() => setDetalheId(n.id)} onReconsultar={() => reconsultar(n.id)} onExcluir={() => excluir(n.id)} consultando={consultando === n.id} />
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-muted">
                     <span>Nº <span className="font-mono text-ink">{n.numero ?? "—"}</span> · <DataNota n={n} /></span>
@@ -243,7 +263,7 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
       </div>
 
       <GavetaNota id={detalheId} versao={versaoDetalhe} onFechar={() => setDetalheId(null)}
-        onReconsultar={reconsultar} consultando={!!detalheId && consultando === detalheId} />
+        onReconsultar={reconsultar} onExcluir={excluir} consultando={!!detalheId && consultando === detalheId} />
     </div>
   );
 }
@@ -284,9 +304,9 @@ function Origem({ n }: { n: NotaLinha }) {
   }
   return (
     <span className="inline-flex flex-col gap-0.5" data-origem>
-      {os && <Link href={hrefOs(n.ordemServicoId!)} className="text-acento hover:underline whitespace-nowrap">OS {n.osNumero}</Link>}
+      {os && <Link prefetch={false} href={hrefOs(n.ordemServicoId!)} className="text-acento hover:underline whitespace-nowrap">OS {n.osNumero}</Link>}
       {n.medicaoId && n.medicaoNumero && (
-        <Link href={hrefMedicao(n.medicaoId)} className={cn("hover:underline whitespace-nowrap", os ? "text-xs text-ink-muted" : "text-acento")}>{medicao}</Link>
+        <Link prefetch={false} href={hrefMedicao(n.medicaoId)} className={cn("hover:underline whitespace-nowrap", os ? "text-xs text-ink-muted" : "text-acento")}>{medicao}</Link>
       )}
       {!os && !n.medicaoId && <span className="text-ink-subtle">—</span>}
     </span>
@@ -297,7 +317,7 @@ function Ambiente({ a }: { a: string }) {
 }
 
 /* ───────── Ações por nota: ícone de detalhes + menu ⋮ (components/ui/menu-acoes) ───────── */
-function AcoesNota({ n, onDetalhes, onReconsultar, consultando }: { n: NotaLinha; onDetalhes: () => void; onReconsultar: () => void; consultando: boolean }) {
+function AcoesNota({ n, onDetalhes, onReconsultar, onExcluir, consultando }: { n: NotaLinha; onDetalhes: () => void; onReconsultar: () => void; onExcluir: () => void; consultando: boolean }) {
   const { somenteLeitura } = usePermissoes();
   const a = somenteLeitura ? acoesDeLeitura(acoesDaNota(n)) : acoesDaNota(n);
   return (
@@ -313,6 +333,7 @@ function AcoesNota({ n, onDetalhes, onReconsultar, consultando }: { n: NotaLinha
             {a.reconsultar && <ItemMenu icone={RefreshCw} onClick={() => { fechar(); onReconsultar(); }} id="reconsultar">Reconsultar status</ItemMenu>}
             {a.reemitir && <ItemMenu icone={RotateCcw} href={a.reemitir} id="reemitir">Corrigir e reemitir</ItemMenu>}
             {a.cancelar && <ItemMenu icone={Ban} desabilitado motivo="Em breve: o cancelamento pelo PlugNotas ainda não está disponível." perigo id="cancelar">Cancelar nota</ItemMenu>}
+            {a.excluir && <ItemMenu icone={Trash2} onClick={() => { fechar(); onExcluir(); }} perigo id="excluir">{MSG_EXCLUIR_NOTA.item}</ItemMenu>}
           </>
         )}
       </MenuAcoes>
@@ -321,8 +342,8 @@ function AcoesNota({ n, onDetalhes, onReconsultar, consultando }: { n: NotaLinha
 }
 
 /* ───────── Detalhe da nota (o layout do Conta Azul: blocos + "Totais da nota fiscal") ───────── */
-function GavetaNota({ id, versao, onFechar, onReconsultar, consultando }: {
-  id: string | null; versao: number; onFechar: () => void; onReconsultar: (id: string) => void; consultando: boolean;
+function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultando }: {
+  id: string | null; versao: number; onFechar: () => void; onReconsultar: (id: string) => void; onExcluir: (id: string) => void; consultando: boolean;
 }) {
   const [nota, setNota] = useState<DetalheNota | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -352,10 +373,8 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, consultando }: {
               <Ambiente a={n.ambiente} />
             </div>
             {(n.status === "REJEITADO" || n.status === "INTERROMPIDO") && n.motivo && (
-              <div role="alert" className="rounded-lg bg-atrasado-claro text-atrasado-texto px-3 py-2 flex gap-2" data-gaveta-motivo>
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <div><p className="font-semibold">Motivo da rejeição</p><p>{n.motivo}</p></div>
-              </div>
+              <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} dados={{ "data-gaveta-motivo": "" }}
+                titulo={n.status === "INTERROMPIDO" ? "O envio da NFS-e foi interrompido" : "Motivo da rejeição"} />
             )}
 
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] items-start">
@@ -369,7 +388,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, consultando }: {
                     <CampoNota rotulo="Ambiente">{LABEL_AMBIENTE[n.ambiente as keyof typeof LABEL_AMBIENTE] ?? n.ambiente}</CampoNota>
                     <CampoNota rotulo="Enviada em" className="sm:col-span-2">{formatarDataHora(n.criadoEm)}{n.emitidaPor ? ` por ${n.emitidaPor}` : ""}</CampoNota>
                     <CampoNota rotulo="Conta a receber">
-                      {n.contaReceber && <Link href={`/financeiro/contas-receber?q=${encodeURIComponent(n.contaReceber.numero)}&periodo=todos`} className="text-acento hover:underline">{n.contaReceber.numero}</Link>}
+                      {n.contaReceber && <Link prefetch={false} href={`/financeiro/contas-receber?q=${encodeURIComponent(n.contaReceber.numero)}&periodo=todos`} className="text-acento hover:underline">{n.contaReceber.numero}</Link>}
                     </CampoNota>
                   </div>
                 </BlocoNota>
@@ -424,7 +443,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, consultando }: {
                 <BlocoNota titulo="Impostos retidos" data-bloco-nota="retidos">
                   <p className="text-ink-muted">
                     {TEXTO_RETENCOES_NA_FATURA}{" "}
-                    {a?.origem && <Link href={a.origem} className="text-acento hover:underline">Abrir a origem</Link>}
+                    {a?.origem && <Link prefetch={false} href={a.origem} className="text-acento hover:underline">Abrir a origem</Link>}
                   </p>
                 </BlocoNota>
 
@@ -448,10 +467,11 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, consultando }: {
             {a && (
               <div className="sticky bottom-0 -mx-5 -mb-5 px-5 py-3 border-t border-surface-border bg-white flex flex-wrap justify-end gap-2" data-gaveta-acoes>
                 {a.reconsultar && <button type="button" onClick={() => onReconsultar(n.id)} disabled={consultando} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reconsultar"><RefreshCw className={cn("w-4 h-4", consultando && "animate-spin")} /> Reconsultar status</button>}
-                {a.reemitir && <Link href={a.reemitir} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reemitir"><RotateCcw className="w-4 h-4" /> Corrigir e reemitir</Link>}
+                {a.reemitir && <Link prefetch={false} href={a.reemitir} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reemitir"><RotateCcw className="w-4 h-4" /> Corrigir e reemitir</Link>}
                 {a.pdf && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} target="_blank" rel="noreferrer" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="pdf"><Download className="w-4 h-4" /> PDF</a>}
                 {a.xml && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="xml"><Download className="w-4 h-4" /> XML</a>}
-                {a.origem && <Link href={a.origem} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="origem"><ExternalLink className="w-4 h-4" /> Abrir origem</Link>}
+                {a.origem && <Link prefetch={false} href={a.origem} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="origem"><ExternalLink className="w-4 h-4" /> Abrir origem</Link>}
+                {a.excluir && <button type="button" onClick={() => onExcluir(n.id)} disabled={consultando} className="btn-danger inline-flex items-center gap-1.5 text-sm" data-gaveta="excluir"><Trash2 className="w-4 h-4" /> Excluir</button>}
               </div>
             )}
           </div>

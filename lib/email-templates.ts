@@ -37,16 +37,18 @@ export const VARIAVEIS_DISPONIVEIS = [
   "autor_comentario", "mensagem_comentario", "anexos_comentario",
   // Acesso e contador, PR 5: o pacote mensal do contador
   "mensagem_pacote", "link_pacote",
+  // NFS-e "Enviar por e-mail" (Frente F, item 3b): o número da nota e a referência
+  "numero_nota", "referencia",
 ] as const;
 
 /** Cores dos modelos (os tokens do sistema; nada de hex solto no texto) */
 const APOIO = `color:${neutro.secundario};font-size:13px`;
 const SAUDACAO = (v: string) => `<p>Olá, <strong>{{${v}}}</strong>.</p>`;
-/** Os avisos de pedido de compra ao contato de compras são formais (decisão da leva I.2) */
-const FORMAL = (v: string) => `<p>Prezado(a) <strong>{{${v}}}</strong>,</p>`;
+/** Avisos de pedido de compra: a mesma saudação das mensagens ao cliente (decisão do Edione, 22/12/2026) */
+const FORMAL = SAUDACAO;
 
 /*
- * Os modelos de fábrica falam como documento: saudação "Olá, {nome}." (os de pedido de compra, "Prezado(a)"), frase declarativa, sem exclamação, sem pergunta
+ * Os modelos de fábrica falam como documento: saudação "Olá, {nome}." (todos, inclusive os de pedido de compra), frase declarativa, sem exclamação, sem pergunta
  * retórica, sem "(a)" ou "(s)" e sem artigo antes do nome da empresa ("de {{empresa_nome}}", nunca "da" ou "pela"):
  * o nome pode ser "Grupo X" ou "Clima Ltda". A empresa que editou o modelo continua com o texto dela.
  */
@@ -73,6 +75,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "MEDICAO_DISPONIVEL", nome: "Medição/Relatório Disponível", assunto: "Fatura de {{mes_referencia}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A fatura de <strong>{{mes_referencia}}</strong>, no valor de <strong>{{valor}}</strong>, está disponível para conferência e aprovação.</p>`,
     botaoLabel: "Ver a fatura", botaoVar: "link_documento" },
+  // Frente F, item 3b: o "Enviar por e-mail" da NFS-e autorizada (PDF e XML em anexo)
+  { tipo: "NFSE_EMITIDA", nome: "Nota fiscal de serviço emitida", assunto: "Nota fiscal de serviço {{numero_nota}} — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>Segue em anexo a nota fiscal de serviço <strong>{{numero_nota}}</strong>, de <strong>{{referencia}}</strong>, no valor de <strong>{{valor}}</strong> (PDF e XML).</p>` },
   { tipo: "PMOC_DOCUMENTO", nome: "Documento do PMOC", assunto: "PMOC {{pmoc_nome}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue o documento do Plano de Manutenção, Operação e Controle <strong>{{pmoc_nome}}</strong>, com vigência de <strong>{{vigencia}}</strong>.</p><p>O documento traz os equipamentos cobertos, o cronograma de manutenção e o responsável técnico.</p>`,
     botaoLabel: "Abrir o documento", botaoVar: "link_documento" },
@@ -123,9 +128,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "OS_LINK", nome: "Link da OS", assunto: "Ordem de serviço {{numero_os}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue o link para acompanhar a ordem de serviço <strong>{{numero_os}}</strong>.</p>`,
     botaoLabel: "Ver a OS", botaoVar: "link_documento" },
-  { tipo: "OS_CONCLUIDA", nome: "OS Concluída", assunto: "Ordem de serviço {{numero_os}} concluída — {{empresa_nome}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>A ordem de serviço <strong>{{numero_os}}</strong> foi concluída. O relatório do serviço está no botão abaixo; se você ainda não confirmou o recebimento, a confirmação fica no fim da página.</p>`,
-    botaoLabel: "Ver o relatório", botaoVar: "link_documento" },
+  // O envio automático do relatório, quando a OS termina (lib/relatorio-envio/modelo): o corpo leva a mensagem da empresa
+  { tipo: "OS_CONCLUIDA", nome: "OS concluída (envio automático do relatório)", assunto: "Ordem de serviço {{numero_os}} concluída — {{empresa_nome}}",
+    corpo: "{{mensagem_relatorio}}", botaoLabel: "Ver o relatório", botaoVar: "link_documento" },
   // Leva 05/12 (R2): o relatório da atividade ao cliente. O corpo é a MENSAGEM da empresa (Configurações › Envio do
   // relatório), a mesma do WhatsApp, com os campos já preenchidos; aqui ficam o assunto e o botão
   { tipo: "RELATORIO_SERVICO", nome: "Relatório de serviço ao cliente", assunto: "Relatório de serviço — {{empresa_nome}}",
@@ -142,9 +147,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   // App do técnico: aviso curto ao cliente quando o técnico sai ("A caminho") e quando chega ("Cheguei"). A mesma frase
   // do WhatsApp (lib/tecnico/aviso-cliente), com o nome da empresa na frente
   { tipo: "TECNICO_A_CAMINHO", nome: "Técnico a caminho", assunto: "Técnico a caminho — {{empresa_nome}}",
-    corpo: `<p><strong>{{empresa_nome}}</strong>: nosso técnico está a caminho do seu atendimento.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
+    corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico está a caminho do atendimento.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
   { tipo: "TECNICO_CHEGOU", nome: "Técnico no local", assunto: "Técnico no local — {{empresa_nome}}",
-    corpo: `<p><strong>{{empresa_nome}}</strong>: nosso técnico chegou ao local.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
+    corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico chegou ao local.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
   { tipo: "CONTRATO_ASSINATURA", nome: "Contrato para Assinatura", assunto: "Proposta de contrato {{numero_contrato}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A proposta de contrato <strong>{{numero_contrato}}</strong> está pronta para a sua assinatura digital.</p>`,
     botaoLabel: "Assinar contrato", botaoVar: "link_documento" },
@@ -154,11 +159,11 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     botaoLabel: "Definir minha senha", botaoVar: "link_definir_senha" },
   // "Esqueci minha senha" na tela de login: link assinado, curto e de uso único
   { tipo: "RECUPERACAO_SENHA", nome: "Recuperação de senha", assunto: "Criar nova senha — {{empresa_nome}}",
-    corpo: `${SAUDACAO("usuario_nome")}<p>Recebemos um pedido para criar uma nova senha de acesso ao sistema de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Se não foi você quem pediu, ignore este e-mail: a sua senha atual continua valendo.</p>`,
+    corpo: `${SAUDACAO("usuario_nome")}<p>Houve um pedido de nova senha de acesso ao sistema de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Quem não fez o pedido pode ignorar este e-mail: a senha atual continua valendo.</p>`,
     botaoLabel: "Criar nova senha", botaoVar: "link_definir_senha" },
   // Varredura EML-06: "Esqueci a senha" do PORTAL DO CLIENTE (o contato do cliente não usa "o sistema")
   { tipo: "PORTAL_RECUPERACAO_SENHA", nome: "Nova senha do portal do cliente", assunto: "Nova senha do portal do cliente — {{empresa_nome}}",
-    corpo: `${SAUDACAO("usuario_nome")}<p>Recebemos um pedido para criar uma nova senha do portal do cliente de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Se não foi você quem pediu, ignore este e-mail: a sua senha atual continua valendo.</p>`,
+    corpo: `${SAUDACAO("usuario_nome")}<p>Houve um pedido de nova senha do portal do cliente de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Quem não fez o pedido pode ignorar este e-mail: a senha atual continua valendo.</p>`,
     botaoLabel: "Criar nova senha", botaoVar: "link_definir_senha" },
   // CLI-07: o convite do PORTAL DO CLIENTE, mandado pela equipe ao liberar o acesso de um contato (lib/portal/recuperacao)
   { tipo: "PORTAL_CONVITE", nome: "Convite do portal do cliente", assunto: "Acesso ao portal do cliente — {{empresa_nome}}",

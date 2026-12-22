@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { prisma } from "@/lib/prisma";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { SOLICITACAO_PENDENTE, separarDescricao } from "@/lib/solicitacoes";
@@ -11,6 +12,8 @@ import { formatarTelefone } from "@/lib/whatsapp/telefone";
 export async function GET() {
   const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "excluir"]]);
   if (guard.erro) return guard.resposta;
+  const barrado = bloqueioPainelTecnico(guard.session); // a caixa é do escritório: o app do técnico não a usa
+  if (barrado) return barrado;
   const empresaId = guard.session.user!.empresaId;
 
   const lista = await prisma.ordemServico.findMany({

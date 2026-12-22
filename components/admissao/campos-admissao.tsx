@@ -1,5 +1,6 @@
 "use client";
 
+import { arquivoLeve } from "@/lib/arquivo-leve";
 import { useRef, useState } from "react";
 import { AlertCircle, Check, FileUp, Loader2, Mail, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -371,7 +372,8 @@ export function CamposDependentes({ form, set }: CamposProps) {
 
 /* ───────── etapa 3: documentos ───────── */
 
-const TAMANHO_MAX = 8 * 1024 * 1024;
+/** Em base64, 3 MB viram 4 MB: o envio inteiro para em ~4,5 MB na hospedagem. A foto vai reduzida antes. */
+const TAMANHO_MAX = 3 * 1024 * 1024;
 
 export function CamposDocumentos({ token, pedidos, enviados, onMudou }: {
   token: string;
@@ -382,11 +384,11 @@ export function CamposDocumentos({ token, pedidos, enviados, onMudou }: {
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState("");
 
-  async function enviar(doc: DocumentoPedido, file: File | undefined) {
-    if (!file) return;
-    setErro("");
-    if (file.size > TAMANHO_MAX) { setErro(`"${file.name}" passa de 8 MB. Tire outra foto ou reduza o arquivo.`); return; }
-    setOcupado(doc.id);
+  async function enviar(doc: DocumentoPedido, original: File | undefined) {
+    if (!original) return;
+    setErro(""); setOcupado(doc.id);
+    const file = await arquivoLeve(original);
+    if (file.size > TAMANHO_MAX) { setErro(`"${original.name}" passa de 3 MB. Envie um PDF menor ou uma foto do documento.`); setOcupado(null); return; }
     try {
       const arquivoUrl = await new Promise<string>((ok, falhou) => {
         const r = new FileReader();
@@ -415,7 +417,7 @@ export function CamposDocumentos({ token, pedidos, enviados, onMudou }: {
 
   return (
     <div className="space-y-3" data-etapa-campos="DOCUMENTOS">
-      <p className="text-sm text-ink-muted">Foto do documento ou PDF. Dá para mandar mais de um arquivo no mesmo item.</p>
+      <p className="text-sm text-ink-muted">Foto do documento ou PDF. Aceita mais de um arquivo no mesmo item.</p>
       {pedidos.map((doc) => {
         const meus = enviados.filter((e) => e.docId === doc.id);
         return (

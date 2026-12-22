@@ -100,6 +100,12 @@ export interface ContextoImportacao {
    * "unidadeDoCliente": id da unidade → id do cliente). Só da empresa da sessão.
    */
   mapas?: Record<string, Map<string, string>>;
+  /**
+   * id do registro → as colunas dele como a exportação escreve. A linha com id_sistema é comparada com elas: a célula
+   * igual ao que está no cadastro NÃO é mudança (não valida, não regrava). É o que deixa a planilha exportada voltar
+   * mesmo com um valor que hoje não se escolhe mais (tabela de preços inativa, documento antigo, capacidade em HP).
+   */
+  atuais?: Map<string, Record<string, string>>;
 }
 
 export type ResultadoLinha =
@@ -126,14 +132,15 @@ export interface DefImportacao {
   /**
    * Valida e converte uma linha. `chaves` = chaves de dedup em ordem de preferência (ex.: documento,
    * depois nome); a primeira que existir no cadastro decide o "atualizar". Campos vazios ficam
-   * `undefined` (ao atualizar, vazio NUNCA apaga o que já existe).
+   * `undefined` (ao atualizar, vazio NUNCA apaga o que já existe). `atual`: as colunas do registro do id_sistema; as
+   * opcionais iguais a ele já chegam vazias, e as obrigatórias a própria linha confere com `mesmoValor`.
    */
-  validar: (v: Record<string, Celula>, ctx: ContextoImportacao) => ResultadoLinha;
+  validar: (v: Record<string, Celula>, ctx: ContextoImportacao, atual?: Record<string, string>) => ResultadoLinha;
   /**
    * Conferência ENTRE linhas, depois da análise linha a linha (ex.: duas linhas marcando "principal"
    * para o mesmo cliente). Devolve, por número de linha, o erro a aplicar.
    */
-  conferirPlanilha?: (linhas: LinhaAnalisada[]) => Map<number, string>;
+  conferirPlanilha?: (linhas: LinhaAnalisada[], ctx?: ContextoImportacao) => Map<number, string>;
   /** Avisos ENTRE linhas que não impedem a gravação (ex.: duas linhas iguais sem nº de série). */
   avisarPlanilha?: (linhas: LinhaAnalisada[]) => Map<number, string>;
   /** Aviso fixo da prévia (ex.: "cada cliente novo ganha a unidade Principal"). */
@@ -224,12 +231,19 @@ export function ligacaoColunas(cab: Celula[], colunas: ColunaImportacao[], mapa:
 const vazia = (v: Celula) => v == null || (typeof v === "string" && v.trim() === "");
 export const texto = (v: Celula) => (vazia(v) ? undefined : String(v).trim());
 
+/** A célula é o mesmo valor que a exportação escreveu? (o Excel troca a quebra de linha e guarda "1250,50" como número) */
+export function mesmoValor(v: Celula, exportado: string | undefined): boolean {
+  if (exportado === undefined || vazia(v)) return false;
+  const limpo = (s: string) => s.replace(/\r\n?/g, "\n").trim();
+  return limpo(String(v)) === limpo(exportado) || (typeof v === "number" && numero(exportado) === v);
+}
+
 /** Número BR ou EN: "1.234,56", "1234.56", "12,5", 12.5. undefined = vazio; NaN = inválido. */
 export function numero(v: Celula): number | undefined {
   if (vazia(v)) return undefined;
   if (typeof v === "number") return Number.isFinite(v) ? v : NaN;
   let s = String(v).trim().replace(/^R\$\s*/i, "").replace(/\s/g, "");
-  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+  if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
   else if (/^-?\d+,\d+$/.test(s)) s = s.replace(",", ".");
   else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, "");
   return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
@@ -274,8 +288,10 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
       v[c.chave] = i === undefined ? null : desprotegerFormula(l[i] ?? null);
       valores[c.titulo] = v[c.chave] == null ? "" : String(v[c.chave]);
     }
+    const atual = ctx.atuais?.get(texto(v.id_sistema) ?? "");
+    if (atual) for (const c of def.colunas) if (!c.obrig && c.chave !== "id_sistema" && mesmoValor(v[c.chave], atual[c.chave])) v[c.chave] = null;
     let r: ResultadoLinha;
-    try { r = def.validar(v, ctx); } catch { r = { ok: false, erros: ["Não foi possível ler esta linha."], rotulo: "" }; }
+    try { r = def.validar(v, ctx, atual); } catch { r = { ok: false, erros: ["Não foi possível ler esta linha."], rotulo: "" }; }
     if (!r.ok) return { linha, status: "erro", rotulo: r.rotulo, erros: r.erros, valores };
 
     // Repetida na própria planilha (a 1ª ocorrência vale)
@@ -304,7 +320,7 @@ export function analisar(tabela: Tabela, def: DefImportacao, ctx: ContextoImport
   });
 
   // Conferência entre linhas (ex.: dois "principal" para o mesmo cliente): a linha vira erro
-  const extras = def.conferirPlanilha?.(linhas.filter((l) => l.status !== "erro"));
+  const extras = def.conferirPlanilha?.(linhas.filter((l) => l.status !== "erro"), ctx);
   if (extras?.size)
     for (const l of linhas) {
       const e = extras.get(l.linha);

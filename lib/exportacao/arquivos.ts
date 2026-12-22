@@ -12,6 +12,7 @@
 import { chaveDiaBR, chaveDiaCivil, dataHoraMarca } from "@/lib/fuso";
 import type { EntidadeImportacao } from "@/lib/importacao/entidades";
 import { protegerFormula } from "@/lib/exportacao/formula";
+import { formatarCpfCnpj } from "@/lib/utils";
 
 /* ───────── o CSV ───────── */
 
@@ -58,6 +59,12 @@ export function numero(v: unknown, casas?: number): string {
 }
 
 export const dinheiro = (v: unknown) => numero(v, 2);
+
+/** CNPJ ou CPF com a pontuação: só com os dígitos, o Excel lê um número (9,03E+13) e apaga o zero da frente */
+export const documentoCsv = (v: string | null | undefined) => (v ? formatarCpfCnpj(v) : "");
+
+/** "2/3" → "2 de 3": o Excel lê "2/3" como 2 de março */
+export const conjuntoCsv = (v: string | null | undefined) => (v ?? "").replace(/^(\d+)\/(\d+)$/, "$1 de $2");
 export const simNao = (v: unknown) => (v === true ? "Sim" : v === false ? "Não" : "");
 /** Rótulo de um valor de lista (ex.: status); valor desconhecido sai como está. */
 export const rotulo = (mapa: Record<string, string>, v: unknown) => (v === null || v === undefined ? "" : mapa[String(v)] ?? String(v));
@@ -188,8 +195,9 @@ export function nomeDoZip(empresa: string, parte: Parte, quando: Date): string {
 export const DICA_EXPORTAR =
   "Gera um .zip com uma planilha por cadastro (clientes, unidades, contatos, equipamentos, produtos e estoque, colaboradores, veículos, " +
   "contratos, PMOC), as OS e os orçamentos com os itens, e as contas a receber e a pagar, mais um LEIA-ME. As planilhas abrem no Excel " +
-  "(CSV com ponto e vírgula) e os cadastros saem com as mesmas colunas da Implantação, para restaurar em outra empresa. Ficam de fora: " +
-  "fotos, anexos, senhas, salários e documentos pessoais. Cada exportação fica registrada com quem baixou e quando.";
+  "(CSV com ponto e vírgula) e os cadastros saem com as mesmas colunas da Implantação, para restaurar em outra empresa. Com fotos, " +
+  "leva também as fotos das OS e dos equipamentos. Ficam de fora: outros anexos, senhas, salários e documentos pessoais. O arquivo " +
+  "fica pronto em segundo plano, o link vale 7 dias e cada download fica registrado com quem baixou e quando.";
 
 /** Só o administrador da empresa exporta (o servidor confere; a tela só esconde). */
 export const podeExportar = (role: unknown) => role === "ADMIN" || role === "SUPER_ADMIN";

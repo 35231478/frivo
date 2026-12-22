@@ -244,7 +244,7 @@ describe("C1 — o plano no portal", () => {
     const c = $("[data-plano-portal='p1']")!;
     expect(txt(c.querySelector("[data-situacao-plano]"))).toBe("Vigente");
     expect(txt(c)).toContain("Sede · vigência de 01/01/2027 a 31/12/2027");
-    expect(txt(c.querySelector("[data-rt-plano]"))).toBe("Responsável técnico: Eng. Rita Campos (fictícia) · CREA-GO 12345 · ART ART-2027-001");
+    expect(txt(c.querySelector("[data-rt-plano]"))).toBe("Responsável técnico: Eng. Rita Campos (fictícia) · CREA-GO 12345 · ART 2027-001");
     expect(c.querySelector("[data-documento-plano]")!.getAttribute("href")).toBe("/api/portal/pmocs/p1/documento?inline=1");
     expect(c.querySelector("[data-art-plano]")!.getAttribute("href")).toBe("/api/portal/pmocs/p1/art?inline=1");
     expect(txt(c.querySelector("[data-os-feitas]"))).toContain("OS-102 · 12/02/2027");

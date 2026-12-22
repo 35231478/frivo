@@ -3,7 +3,7 @@ import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
-import { PageHeader } from "@/components/ui/page-header";
+import { TelaCheia } from "@/components/ui/tela-cheia";
 import { NovoPedidoAvulso } from "@/components/compras/novo-pedido-avulso";
 
 export const metadata: Metadata = { title: "Novo pedido avulso" };
@@ -17,11 +17,12 @@ export default async function NovoPedidoAvulsoPage() {
   const u = session.user;
   if (!pode(u.permissoes, "compras", "gerenciar", u.role)) redirect("/sem-permissao");
   return (
-    <div className="space-y-6">
-      <PageHeader title="Novo pedido avulso" description="Sem OS nem orçamento — por exemplo, reposição de estoque." dica={AJUDA} backHref="/compras/pedidos" />
+    // Em tela cheia, como as compras no Conta Azul (components/ui/tela-cheia.tsx). Combinado com a sessão de Compras:
+    // só esta página; o editor do pedido (e os botões dele) e a página do pedido ficam como estão
+    <TelaCheia titulo="Novo pedido avulso" dica={AJUDA} lista="/compras/pedidos" aoLadoDoTitulo="Sem OS nem orçamento — por exemplo, reposição de estoque.">
       <div className="card-padded">
         <ProtegerSaida><NovoPedidoAvulso /></ProtegerSaida>
       </div>
-    </div>
+    </TelaCheia>
   );
 }

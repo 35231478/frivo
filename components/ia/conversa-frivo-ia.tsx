@@ -6,6 +6,8 @@ import { AlertCircle, AlertTriangle, Check, Copy, FileText, Loader2, Paperclip, 
 import { cn } from "@/lib/utils";
 import type { ListaIA } from "@/lib/ia/lista";
 import { ListaRespostaIA } from "@/components/ia/lista-resposta-ia";
+import { CartaoPropostaIA, textoDoDesfecho, type DesfechoProposta, type PropostaNaConversa } from "@/components/ia/cartao-proposta-ia";
+import { propostaValida } from "@/lib/ia/proposta";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { corpoDaLeitura, resumoDaLeitura, type ResumoDocumento } from "@/components/financeiro/lancamento/ler-documento";
@@ -14,8 +16,9 @@ import type { LeituraCompleta } from "@/lib/financeiro/documento-despesa-server"
 
 /**
  * A CONVERSA do Frivo IA: as mensagens, as listas com link e o campo de pergunta. A mesma no painel do topo
- * (components/ia/frivo-ia) e na página inteira (/frivo-ia, a opção de tela inicial). Só pergunta e mostra respostas:
- * a IA lê dados do sistema conforme o perfil e não altera nada.
+ * (components/ia/frivo-ia) e na página inteira (/frivo-ia, a opção de tela inicial). Pergunta e mostra respostas:
+ * a IA lê dados do sistema conforme o perfil. FASE 5: o que ela prepara (nova OS, agendamento, cobrança) vem num cartão
+ * com Confirmar e Cancelar (components/ia/cartao-proposta-ia); só o Confirmar grava.
  *
  * FASE 2 (PR4): quem pode criar conta a pagar anexa aqui a nota, o boleto, o recibo ou o XML da NF-e. A leitura é a
  * mesma do Ler documento da Nova despesa (/api/contas-pagar/ler-documento); a resposta é um cartão com o que foi lido
@@ -29,6 +32,8 @@ export interface Mensagem {
   listas?: ListaIA[];
   /** O arquivo que a pessoa anexou (o nome) */
   anexo?: string;
+  /** Fase 5: o que o chat preparou para confirmar na tela (cartão com Confirmar e Cancelar) e o desfecho */
+  propostas?: PropostaNaConversa[];
   /** O documento lido, em texto (o cartão com o "Abrir na Nova despesa") */
   documento?: ResumoDocumento;
 }
@@ -118,8 +123,23 @@ function lerGuardada(chave?: string): Mensagem[] {
     return v.filter((m) => m && (m.papel === "usuario" || m.papel === "assistente") && typeof m.texto === "string")
       // O cartão do documento só volta inteiro (texto nas linhas e nos avisos); torto, fica só o texto
       .map((m) => (m.documento && !documentoValido(m.documento) ? { ...m, documento: undefined } : m))
+      .map((m) => (m.propostas ? { ...m, propostas: propostasDaResposta(m.propostas) } : m))
       .slice(-40);
   } catch { return []; }
+}
+
+/** As propostas que vieram do servidor (ou da conversa guardada): só as inteiras, com o desfecho conhecido */
+function propostasDaResposta(v: unknown): PropostaNaConversa[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((x) => {
+    const p = propostaValida(x);
+    if (!p) return [];
+    const d = (x as { desfecho?: DesfechoProposta }).desfecho;
+    const desfecho = d?.situacao === "cancelada" ? d
+      : d?.situacao === "feita" && typeof d.feito?.texto === "string" ? { situacao: "feita" as const, feito: { texto: d.feito.texto, ...(typeof d.feito.href === "string" && d.feito.href.startsWith("/") && { href: d.feito.href }) } }
+        : d?.situacao === "encerrada" && typeof d.motivo === "string" ? d : undefined;
+    return [{ ...p, ...(desfecho && { desfecho }) }];
+  });
 }
 
 export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guardarEm, pagina = false, focar = false }: {
@@ -158,7 +178,9 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
     const pergunta = p.trim();
     if (!pergunta || enviando) return;
     // O documento anexado não vai para o histórico: o texto dele é do documento, não da conversa
-    const historico = mensagens.filter((m) => !m.erro && !m.anexo && !m.documento).map(({ papel, texto }) => ({ papel, texto }));
+    // As propostas entram no histórico como o desfecho (o modelo sabe o que foi confirmado, sem o selo)
+    const historico = mensagens.filter((m) => !m.erro && !m.anexo && !m.documento)
+      .map(({ papel, texto, propostas }) => ({ papel, texto: [texto, ...(propostas ?? []).map(textoDoDesfecho)].join("\n") }));
     setMensagens((m) => [...m, { papel: "usuario", texto: pergunta }]);
     setTexto("");
     setEnviando(true);
@@ -169,13 +191,19 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
       });
       const d = await res.json().catch(() => ({}));
       setMensagens((m) => [...m, res.ok
-        ? { papel: "assistente", texto: d.resposta ?? "", listas: Array.isArray(d.listas) ? d.listas : [] }
+        ? { papel: "assistente", texto: d.resposta ?? "", listas: Array.isArray(d.listas) ? d.listas : [], propostas: propostasDaResposta(d.propostas) }
         : { papel: "assistente", texto: d.erro ?? "O Frivo IA está indisponível no momento.", erro: true }]);
     } catch {
       setMensagens((m) => [...m, { papel: "assistente", texto: "Erro de conexão. Tente de novo.", erro: true }]);
     } finally {
       setEnviando(false);
     }
+  }
+
+  /** O desfecho do cartão (confirmado, cancelado ou encerrado) fica na mensagem e vai junto na conversa guardada */
+  function mudarProposta(i: number, k: number, desfecho: DesfechoProposta) {
+    setMensagens((ms) => ms.map((m, j) => (j !== i || !m.propostas ? m
+      : { ...m, propostas: m.propostas.map((p, n) => (n === k ? { ...p, desfecho } : p)) })));
   }
 
   /** O arquivo anexado: lido como no Ler documento da Nova despesa; nada é gravado aqui */
@@ -265,6 +293,9 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
                   <>
                     <TextoIA texto={m.texto} />
                     {m.listas?.map((l, k) => <ListaRespostaIA key={k} lista={l} aoAbrir={aoNavegar} />)}
+                    {m.propostas?.map((p, k) => (
+                      <CartaoPropostaIA key={p.token} proposta={p} aoAbrir={aoNavegar} aoMudar={(x) => mudarProposta(i, k, x)} />
+                    ))}
                     <div className="mt-2 flex justify-end"><BotaoCopiar texto={m.texto} /></div>
                   </>
                 ) : m.texto}

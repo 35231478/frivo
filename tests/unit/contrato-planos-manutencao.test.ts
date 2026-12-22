@@ -19,6 +19,8 @@ vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`
 vi.mock("@/lib/pmoc-documento-server", () => ({ configPmoc: vi.fn(async () => ({})) }));
 vi.mock("@/components/pmoc/pmoc-editor", () => ({ PmocEditor: (p: any) => { editor.props = p; return null; } }));
 vi.mock("@/components/ui/proteger-saida", () => ({ ProtegerSaida: ({ children }: any) => children }));
+// O Novo PMOC abre em tela cheia: aqui só interessa o que a página passa ao editor
+vi.mock("@/components/ui/tela-cheia", () => ({ TelaCheia: ({ children }: any) => children }));
 const contratos = vi.hoisted((): Record<string, { empresaId: string; dataInicio: Date; dataFim: Date }> => ({ ct1: { empresaId: "e1", dataInicio: new Date("2027-01-01T00:00:00Z"), dataFim: new Date("2027-06-30T00:00:00Z") } }));
 vi.mock("@/lib/prisma", () => ({ prisma: { contrato: { findFirst: vi.fn(async ({ where }: any) => {
   const c = contratos[where.id];

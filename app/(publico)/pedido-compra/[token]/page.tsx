@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { origemDoPedidoCompleto } from "@/lib/compras/pedido-server";
 import { PedidoCompraDocumento } from "@/components/compras/pedido-compra-documento";
+import { tituloDeArquivo } from "@/lib/impressao/titulo-arquivo-server";
 import { AutoPrint } from "@/components/orcamento/auto-print";
 import { BotaoImprimir } from "@/components/compras/botao-imprimir";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
@@ -10,7 +11,12 @@ import { enviosDoPedidoCompra, linkVencidoParaQuemAbre } from "@/lib/publico/val
 import { LinkVencido } from "@/components/public/link-vencido";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Pedido de compra", robots: { index: false, follow: false } };
+/** O título é o nome do arquivo ao salvar em PDF */
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
+  const p = await prisma.pedidoCompraInterno.findUnique({ where: { tokenPublico: (await params).token }, select: { numero: true, status: true, empresa: { select: { nome: true, nomeFantasia: true } } } });
+  const partes = p && !pedidoCompraCancelado(p.status) ? [`Pedido de compra ${p.numero}`, p.empresa.nomeFantasia || p.empresa.nome] : [];
+  return { ...tituloDeArquivo(partes, "Pedido de compra"), robots: { index: false, follow: false } };
+}
 
 /**
  * O Pedido de Compra para o fornecedor, sem login (link com token, sem nenhum preço): ver, imprimir

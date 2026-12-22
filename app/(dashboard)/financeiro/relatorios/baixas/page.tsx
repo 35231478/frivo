@@ -4,6 +4,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { TITULO_BAIXAS } from "@/lib/financeiro/baixas";
 import { baixasDaEmpresa, ladosDasBaixas } from "@/lib/financeiro/baixas-server";
 import { BaixasView } from "@/components/financeiro/baixas-view";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: TITULO_BAIXAS };
 
@@ -18,6 +19,6 @@ export default async function BaixasPage({ searchParams }: { searchParams: Promi
   const u = session.user;
   const lados = ladosDasBaixas(u);
   if (!lados.length) redirect("/sem-permissao");
-  const b = await baixasDaEmpresa(u.empresaId, sp, lados);
+  const b = await baixasDaEmpresa(u.empresaId, sp, lados, undefined, undefined, semFolhaPara(u));
   return <BaixasView periodo={b.periodo} lado={b.lado} lados={lados} conta={b.conta} contas={b.contas} linhas={b.linhas} total={b.total} porConta={b.porConta} />;
 }

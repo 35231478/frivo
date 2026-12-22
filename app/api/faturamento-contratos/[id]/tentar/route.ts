@@ -11,6 +11,6 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   if (semContratos) return semContratos;
   const { id } = await params;
   const ex = await retentarExecucao(guard.session.user!.empresaId, id);
-  if (!ex) return NextResponse.json({ erro: "Esta cobrança não está num estado que dá para tentar de novo." }, { status: 404 });
+  if (!ex) return NextResponse.json({ erro: "Na situação atual, esta cobrança não pode ser tentada de novo." }, { status: 404 });
   return NextResponse.json({ ok: true, execucao: ex });
 }

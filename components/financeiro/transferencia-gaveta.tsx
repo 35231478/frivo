@@ -27,7 +27,7 @@ const valorParaTexto = (v: number | null) => (v === null ? "" : v.toLocaleString
  * descrição, data da transferência e valor. Embaixo de cada conta, o saldo dela hoje.
  * `editarId` abre a transferência gravada; sem ele, uma nova, com a data de hoje.
  */
-export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje }: {
+export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje, inicial }: {
   aberto: boolean;
   onFechar: () => void;
   editarId?: string | null;
@@ -35,6 +35,8 @@ export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje }
   contas: ContaTransferencia[];
   /** "AAAA-MM-DD" (Brasília) */
   hoje: string;
+  /** Nova transferência já preenchida (D-15: o saldo da conta que vai ser inativada) */
+  inicial?: Partial<Omit<Dados, "data">>;
 }) {
   const router = useRouter();
   const editando = !!editarId;
@@ -49,7 +51,7 @@ export function TransferenciaGaveta({ aberto, onFechar, editarId, contas, hoje }
 
   useEffect(() => {
     if (!aberto) return;
-    setF(vazio); setValorTexto(""); setAntes(null); setAlterado(false); erros.limparTudo();
+    setF({ ...vazio, ...(!editarId && inicial) }); setValorTexto(!editarId && inicial?.valor ? valorParaTexto(inicial.valor) : ""); setAntes(null); setAlterado(false); erros.limparTudo();
     if (!editarId) return;
     setCarregando(true);
     fetch(`/api/financeiro/transferencias/${encodeURIComponent(editarId)}`)

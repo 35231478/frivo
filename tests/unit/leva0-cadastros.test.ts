@@ -228,7 +228,7 @@ describe("3. formulários", () => {
   it("execução: formulário inativo some se a atividade não o usou; se já tem respostas, aparece sem ser obrigatório", async () => {
     let r = await chamar(execucao, "GET", { id: "os1", atividadeId: "a2" });
     expect(r.json.equipamentos[0].formulario).toBeNull();
-    db.t.respostaFormularioEquipamento.push({ id: "r1", atividadeId: "a2", equipamentoId: "eqp1", formularioId: "f1", campoId: "c1", resposta: "x" });
+    db.t.respostaFormularioEquipamento.push({ id: "r1", empresaId: "e1", atividadeId: "a2", equipamentoId: "eqp1", formularioId: "f1", campoId: "c1", resposta: "x" });
     r = await chamar(execucao, "GET", { id: "os1", atividadeId: "a2" });
     expect(r.json.equipamentos[0].formulario).toMatchObject({ id: "f1", obrigatorioConcluir: false });
   });

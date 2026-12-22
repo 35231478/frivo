@@ -1,7 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { textoQuantidade, usoDoProduto } from "@/lib/estoque/unidade-uso";
-import { movimentar } from "@/lib/estoque/servidor";
+import { ErroEstoque, movimentar } from "@/lib/estoque/servidor";
+import { bloqueiaSaidaSemEstoque } from "@/lib/estoque/bloqueio";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { arred, situacaoEstoque, type Situacao } from "@/lib/estoque/regras";
 import { aDevolver, faltaSeparar, pendenteDevolucao, planoSeparacao, precisaSeparar, produtosForaDaSeparacao, resumoSeparacao, situacaoDoMaterial, type EstadoSeparacao, type MaterialSeparavel, type ProdutoForaDaSeparacao, type SituacaoMaterial } from "@/lib/estoque/separacao";
@@ -76,6 +77,17 @@ export function materialParaTela(m: MaterialBanco, osCancelada = false): Materia
 
 const ordemMaterial = (a: MaterialBanco, b: MaterialBanco) => a.item.ordem - b.item.ordem || a.osItemId.localeCompare(b.osItemId) || a.ordem - b.ordem || a.id.localeCompare(b.id);
 
+/**
+ * A OS cancelada que volta a abrir: o material reservado que já tinha voltado ao estoque fica de novo "A separar". O
+ * razão não muda: a RESERVA e a DEVOLUCAO dele já se anularam. A sobra devolvida depois do consumo continua como está.
+ */
+export async function liberarDevolvidosAoReabrir(tx: Prisma.TransactionClient, osId: string) {
+  await tx.osMaterial.updateMany({
+    where: { ordemServicoId: osId, estadoSeparacao: "DEVOLVIDO", consumidoEm: null },
+    data: { estadoSeparacao: null, quantidadeSeparada: 0, quantidadeDevolvida: 0, separadoEm: null, separadoPorId: null, devolvidoEm: null, devolvidoPorId: null },
+  });
+}
+
 /* ───────── Fila "A separar" ───────── */
 export interface OsNaFila {
   id: string; numero: string; chamadoNumero: string | null; status: string; descricao: string; previsaoConclusao: Date | null; criadoEm: Date;
@@ -132,7 +144,7 @@ export interface SeparacaoDaOs {
   os: { id: string; numero: string; chamadoNumero: string | null; status: string; descricao: string; previsaoConclusao: string | null; cliente: string; unidade: string | null };
   materiais: MaterialSeparacaoTela[];
   resumo: ReturnType<typeof resumoSeparacao>;
-  /** QA-38: produtos do catálogo nos itens da OS, fora de um serviço (não entram na separação) */
+  /** QA-38: produtos do catálogo nos itens da OS, ainda sem material (lançados antes de entrarem na separação) */
   produtosFora: ProdutoForaDaSeparacao[];
 }
 
@@ -147,7 +159,7 @@ export async function separacaoDaOs(empresaId: string, osId: string): Promise<Se
   const [linhas, produtos] = await Promise.all([
     prisma.osMaterial.findMany({ where: { ordemServicoId: osId, quantidade: { gt: 0 } }, select: SELECT_MATERIAL }),
     prisma.osItemOrcamento.findMany({
-      where: { ordemServicoId: osId, tipo: "PRODUTO", produtoId: { not: null }, materialId: null, materialCampoId: null },
+      where: { ordemServicoId: osId, tipo: "PRODUTO", produtoId: { not: null }, materialId: null, materialCampoId: null, materiais: { none: {} } },
       orderBy: [{ ordem: "asc" }, { id: "asc" }],
       select: { id: true, tipo: true, produtoId: true, materialId: true, materialCampoId: true, descricao: true, quantidade: true, produto: { select: { controlaEstoque: true, unidade: true } } },
     }),
@@ -193,6 +205,8 @@ export async function separarNaTransacao(tx: Prisma.TransactionClient, empresaId
     const feitos: string[] = [];
     let movimentos = 0;
     const agora = new Date();
+    // Lacunas de Compras e Estoque: a empresa que bloqueia saída sem estoque não separa além do saldo
+    const bloquearNegativo = await bloqueiaSaidaSemEstoque(empresaId, tx);
     // Ordem fixa (produto, id): duas separações com os mesmos produtos trancam na mesma ordem — sem deadlock
     for (const m of [...materiais].sort((a, b) => (a.produtoId ?? "").localeCompare(b.produtoId ?? "") || a.id.localeCompare(b.id))) {
       const plano = planoSeparacao(paraSeparavel(m), alvoDe.get(m.id)!);
@@ -202,7 +216,8 @@ export async function separarNaTransacao(tx: Prisma.TransactionClient, empresaId
         const r = await movimentar({
           empresaId, produtoId: m.produtoId!, operacao: plano.delta < 0 ? "RESERVA" : "ESTORNO_RESERVA", valor: Math.abs(plano.delta), usuarioId, refId: osId,
           observacao: `${plano.delta < 0 ? "Separação" : "Separação desfeita"} — ${rotuloDaOs(os.chamadoNumero ?? os.numero)} · ${m.descricao}`,
-        }, tx);
+          bloquearNegativo,
+        }, tx).catch((e) => { throw e instanceof ErroEstoque ? new ErroSeparacao(`${m.descricao}: ${e.message}`) : e; });
         movimentos++;
         if (r.aviso) avisos.push(`${m.descricao}: ${r.aviso}`);
       }

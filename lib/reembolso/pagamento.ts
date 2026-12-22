@@ -169,6 +169,14 @@ export const podeVerDadosPagamento = (perm: Permissoes | null | undefined, role?
   (pode(perm, "financeiro", "fluxoCaixa", role) && !permissaoDeModuloDesligado(desligados, "financeiro", "fluxoCaixa"))
   || (pode(perm, "financeiro", "folha", role) && !permissaoDeModuloDesligado(desligados, "financeiro", "folha"));
 
+/**
+ * A conta a pagar como a API devolve: o destino do pagamento (PIX, conta, documento do titular) só vai para quem pode
+ * ver esses dados. O painel "Detalhe do lançamento" já mostra mascarado para os demais (`resumoDestino`).
+ */
+export function semDestinoDePagamento<T extends { pagamentoDestino?: unknown }>(conta: T, podeVer: boolean): T {
+  return podeVer || conta.pagamentoDestino == null ? conta : { ...conta, pagamentoDestino: null };
+}
+
 /** Uma linha para a tela: "PIX (CPF) ***.456.789-** · titular Ana Lima" / "Itaú · ag. 1234 · c/c ****2345" */
 export function resumoDestino(d: DestinoPagamento | null, mascarar = true): string {
   if (!d) return "Sem dados de pagamento";

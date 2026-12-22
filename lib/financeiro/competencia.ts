@@ -4,10 +4,10 @@
  * empresa e passa por aqui; a tela, o Exportar, o Imprimir e os testes usam as MESMAS funções.
  *
  * Quais lançamentos:
- *  - RECEITA: a conta a receber avulsa ou o lançamento parcelado uma vez só ("3x", com o valor cheio; as parcelas não
- *    entram). Ficam fora a cancelada, a excluída e a renegociação (vale a cobrança original, como no total do receber);
+ *  - RECEITA: a conta a receber avulsa ou o lançamento parcelado uma vez só ("3x", com a soma das parcelas
+ *    não canceladas; as parcelas não entram). Ficam fora a cancelada, a excluída e a renegociação (vale a cobrança original, como no total do receber);
  *  - DESPESA: a conta a pagar não cancelada; a da repetição, cada ocorrência; a parcelada (P1 do pagar) uma vez só,
- *    pela 1ª parcela, que é o lançamento ("3x", com o valor cheio das parcelas não canceladas).
+ *    pela 1ª parcela, que é o lançamento ("3x", com a soma das parcelas não canceladas, mesmo com a 1ª cancelada).
  *
  * A data (nada é gravado nas contas antigas):
  *  - receita: a data de competência; sem ela, o vencimento (a regra do receber); sem os dois, o dia em que foi criada;
@@ -16,7 +16,9 @@
  */
 import { chaveDiaCivil } from "@/lib/fuso";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
+import { passaClassificacao, type ClassificacaoRateio } from "@/lib/financeiro/rateio-filtro";
 import { hrefContaPagar, noPeriodo, type DiasPeriodo } from "@/lib/financeiro/movimentos";
+import { juntarFolhaDaCompetencia } from "@/lib/financeiro/sigilo-folha";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 const reais = (c: number) => c / 100;
@@ -33,9 +35,12 @@ export interface ReceitaCompetencia {
   id: string; numero: string; descricao: string; valor: unknown; status: string;
   dataCompetencia?: Date | string | null; dataVencimento?: Date | string | null; criadoEm: Date | string;
   parcelaTotal?: number | null;
+  /** O lançamento parcelado: a soma das parcelas não canceladas nem excluídas */
+  valorLancamento?: unknown;
   medicaoId?: string | null; orcamentoId?: string | null; contratoId?: string | null; projetoId?: string | null;
   refAno?: number | null; refMes?: number | null;
   categoriaId?: string | null; categoria?: string | null; centroCustoId?: string | null;
+  rateio?: ClassificacaoRateio;
   /** O cliente */
   nome: string;
   /** A origem do Frivo, com link ("Medição MED-…") */
@@ -53,6 +58,7 @@ export interface DespesaCompetencia {
   recorrenciaId?: string | null; refAno?: number | null; refMes?: number | null;
   notaCompraId?: string | null; pedidoCompraId?: string | null;
   categoriaId?: string | null; centroCustoId?: string | null;
+  rateio?: ClassificacaoRateio;
   /** O fornecedor ou o colaborador */
   nome: string;
 }
@@ -74,8 +80,12 @@ export interface LinhaCompetencia {
   /** Ocorrência de uma repetição (despesa recorrente, mensalidade de contrato) */
   repeticao: boolean;
   categoriaId: string | null; categoria: string | null; centroCustoId: string | null;
+  /** Todas as categorias e centros do rateio da conta (o filtro acha por qualquer uma) */
+  rateio?: ClassificacaoRateio;
   href: string;
   origemFrivo: { rotulo: string; href: string } | null;
+  /** Quantos lançamentos a linha "Folha de pagamento" junta */
+  agrupadas?: number;
 }
 
 const ultimoDia = (ano: number, mes: number) => new Date(Date.UTC(ano, mes, 0)).getUTCDate();
@@ -105,11 +115,11 @@ export const origemDaDespesa = (c: Pick<DespesaCompetencia, "notaCompraId" | "pe
 
 export function linhaDaReceita(c: ReceitaCompetencia): LinhaCompetencia {
   return {
-    id: `cr-${c.id}`, contaId: c.id, lista: "receber", tipo: "ENTRADA", dia: diaDaReceita(c), valor: reais(cent(c.valor)),
+    id: `cr-${c.id}`, contaId: c.id, lista: "receber", tipo: "ENTRADA", dia: diaDaReceita(c), valor: reais(cent(c.valorLancamento ?? c.valor)),
     origem: origemDaReceita(c), numero: c.numero, descricao: c.descricao, nome: c.nome,
     condicao: c.status === "PARCELADO" && c.parcelaTotal ? `${c.parcelaTotal}x` : "1x",
     repeticao: !!(c.contratoId && c.refAno && c.refMes),
-    categoriaId: c.categoriaId ?? null, categoria: c.categoria ?? null, centroCustoId: c.centroCustoId ?? null,
+    categoriaId: c.categoriaId ?? null, categoria: c.categoria ?? null, centroCustoId: c.centroCustoId ?? null, ...(c.rateio && { rateio: c.rateio }),
     href: hrefContaReceber(c.id), origemFrivo: c.origemFrivo ?? null,
   };
 }
@@ -130,7 +140,7 @@ export function linhaDaDespesa(c: DespesaCompetencia): LinhaCompetencia {
     numero: parcelado ? c.numero.replace(/\/1$/, "") : c.numero,
     descricao: c.descricao, nome: c.nome, condicao: parcelado ? `${c.parcelaTotal}x` : "1x",
     repeticao: !!c.recorrenciaId,
-    categoriaId: c.categoriaId ?? null, categoria: null, centroCustoId: c.centroCustoId ?? null,
+    categoriaId: c.categoriaId ?? null, categoria: null, centroCustoId: c.centroCustoId ?? null, ...(c.rateio && { rateio: c.rateio }),
     href: hrefContaPagar(c.id), origemFrivo: null,
   };
 }
@@ -149,8 +159,7 @@ export const cardCompetencia = (v: string | undefined): CardCompetencia | undefi
 const normalizar = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function linhaPassaCompetencia(l: LinhaCompetencia, f: FiltrosCompetencia): boolean {
-  if (f.categoria && l.categoriaId !== f.categoria) return false;
-  if (f.centro && l.centroCustoId !== f.centro) return false;
+  if (!passaClassificacao(l, f)) return false;
   if (f.pessoa && l.nome !== f.pessoa) return false;
   if (f.origem && l.origem !== f.origem) return false;
   if (f.busca) {
@@ -184,10 +193,10 @@ export interface TotalCompetencia { v: number; q: number }
 export interface TotaisCompetencia { receitas: TotalCompetencia; despesas: TotalCompetencia; total: TotalCompetencia }
 
 /** Receitas, despesas (com sinal) e o total do período, das linhas que passam nos filtros */
-export function totaisCompetencia(linhas: Pick<LinhaCompetencia, "tipo" | "valor">[]): TotaisCompetencia {
+export function totaisCompetencia(linhas: Pick<LinhaCompetencia, "tipo" | "valor" | "agrupadas">[]): TotaisCompetencia {
   let r = 0, d = 0, qr = 0, qd = 0;
   for (const l of linhas) {
-    if (l.tipo === "ENTRADA") { r += cent(l.valor); qr++; } else { d += cent(l.valor); qd++; }
+    if (l.tipo === "ENTRADA") { r += cent(l.valor); qr++; } else { d += cent(l.valor); qd += l.agrupadas ?? 1; }
   }
   return { receitas: { v: reais(r), q: qr }, despesas: { v: reais(-d), q: qd }, total: { v: reais(r - d), q: qr + qd } };
 }
@@ -208,8 +217,10 @@ export interface Competencia {
 export function montarCompetencia(p: {
   receitas: ReceitaCompetencia[]; despesas: DespesaCompetencia[]; dias: DiasPeriodo;
   filtros: FiltrosCompetencia; ordem?: OrdemCompetencia; dir?: "asc" | "desc";
+  /** As contas de folha que a pessoa não pode ver: viram uma linha por categoria */
+  folha?: ReadonlySet<string>;
 }): Competencia {
-  const todas = [...p.receitas.map(linhaDaReceita), ...p.despesas.filter((d) => !ehParcelaDeOutroLancamento(d)).map(linhaDaDespesa)].filter((l) => noPeriodo(l.dia, p.dias));
+  const todas = juntarFolhaDaCompetencia([...p.receitas.map(linhaDaReceita), ...p.despesas.filter((d) => !ehParcelaDeOutroLancamento(d)).map(linhaDaDespesa)].filter((l) => noPeriodo(l.dia, p.dias)), p.folha ?? new Set());
   // A faixa soma o que passa nos filtros; a parte escolhida nela (card) só filtra a lista, como no Contas a receber
   const filtradas = todas.filter((l) => linhaPassaCompetencia(l, p.filtros));
   const lado = p.filtros.card === "RECEITAS" ? "ENTRADA" : p.filtros.card === "DESPESAS" ? "SAIDA" : null;

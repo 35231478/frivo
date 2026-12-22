@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
-import { requirePortalSession, podeVerChamados, escopoDasOs, locaisDoPortal } from "@/lib/portal-server";
+import { requirePortalSession, podeVerChamados, locaisDoPortal } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { MessageSquareWarning, Plus } from "lucide-react";
 import { reclamacaoNoPortal } from "@/lib/ocorrencias/portal-server";
 import { PortalTitulo } from "@/components/portal/portal-ui";
 import { ChamadosPortal, type FiltroChamados } from "@/components/portal/chamados-portal";
-import { osDoPortal, SELECT_OS_PORTAL, tiposDeVisitaProgramada } from "@/lib/portal/inicio-server";
+import { osDoPortal, tiposDeVisitaProgramada } from "@/lib/portal/inicio-server";
+import { osDaListaDeChamados } from "@/lib/portal/chamados-server";
 
 export const metadata: Metadata = { title: "Portal — Chamados" };
 export const dynamic = "force-dynamic";
@@ -22,11 +22,10 @@ export default async function PortalChamados({ searchParams }: { searchParams?: 
   const { user } = sessao;
   const sp = (await searchParams) ?? {};
   const inicial: FiltroChamados = { aba: texto(sp.aba), q: texto(sp.q), local: texto(sp.local) };
-  const [ordens, tiposDeVisita, locais] = await Promise.all([
-    prisma.ordemServico.findMany({
-      // PC-03: quem só abre chamados acompanha os que abriu
-      where: { empresaId: user.empresaId, clienteId: user.clienteId, ...escopoDasOs(user) }, select: SELECT_OS_PORTAL, orderBy: { criadoEm: "desc" }, take: LIMITE,
-    }),
+  const [{ ordens, encerradasCortadas }, tiposDeVisita, locais] = await Promise.all([
+    // PC-03: quem só abre chamados acompanha os que abriu (escopoDasOs). Caçada PC-1: os em aberto vêm todos; os
+    // encerrados, os 200 mais recentes (as abas e a busca filtram no navegador)
+    osDaListaDeChamados(user, LIMITE),
     tiposDeVisitaProgramada(user.empresaId),
     // Acessos por local (#607): o filtro de local só com os locais que o contato vê
     locaisDoPortal(user),
@@ -47,7 +46,7 @@ export default async function PortalChamados({ searchParams }: { searchParams?: 
           </>
         ) : undefined}
       />
-      <ChamadosPortal podeAbrir={podeAbrir} chamados={ordens.map((o) => osDoPortal(o, tiposDeVisita, agora))} locais={locais} inicial={inicial} limite={LIMITE} />
+      <ChamadosPortal podeAbrir={podeAbrir} chamados={ordens.map((o) => osDoPortal(o, tiposDeVisita, agora))} locais={locais} inicial={inicial} limite={encerradasCortadas ? LIMITE : undefined} />
     </div>
   );
 }

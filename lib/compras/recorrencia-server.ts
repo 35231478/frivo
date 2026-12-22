@@ -1,0 +1,157 @@
+/**
+ * Frente F, item 3: PEDIDO DE COMPRA RECORRENTE no servidor (regras puras em lib/compras/recorrencia).
+ *
+ * - salvar: cria ou edita a regra (fornecedor e produtos da empresa e ativos; comprador com acesso a Compras).
+ * - gerarAgora: gera um pedido já, sem mexer na próxima data.
+ * - processarRecorrencias (o cron do dia): para cada regra que vence, primeiro avança a próxima data só se ela ainda
+ *   for a mesma (a trava contra dois crons ao mesmo tempo), depois cria o pedido, tudo na mesma transação.
+ * O pedido gerado é um pedido como os outros ("Solicitado", número da empresa, histórico "Pedido criado") e aponta
+ * para a regra (recorrencia_id).
+ */
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
+import { empresasComModulo } from "@/lib/modulos/servidor";
+import { compradorValido, proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
+import { validarRefEmpresa, validarRefsEmpresa, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { proximaDepoisDe, venceHoje, type DadosRecorrencia, type Frequencia } from "@/lib/compras/recorrencia";
+
+export class ErroRecorrencia extends Error { constructor(readonly status: number, msg: string) { super(msg); } }
+
+const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+
+const SELECT_REGRA = {
+  id: true, nome: true, fornecedorId: true, compradorId: true, solicitanteId: true, motivo: true, observacao: true, frequencia: true, intervalo: true,
+  proximaEm: true, fimEm: true, ativo: true, ultimaGeradaEm: true, criadoEm: true,
+  fornecedor: { select: { id: true, nome: true } },
+  itens: { orderBy: { ordem: "asc" }, select: { id: true, produtoId: true, descricao: true, quantidade: true, unidade: true, valorEstimado: true } },
+  pedidos: { orderBy: { criadoEm: "desc" }, take: 1, select: { id: true, numero: true, criadoEm: true } },
+  _count: { select: { pedidos: true } },
+} satisfies Prisma.PedidoCompraRecorrenciaSelect;
+
+type RegraDb = Prisma.PedidoCompraRecorrenciaGetPayload<{ select: typeof SELECT_REGRA }>;
+
+export interface RecorrenciaTela {
+  id: string; nome: string; fornecedor: { id: string; nome: string } | null; compradorId: string | null; motivo: string | null; observacao: string | null;
+  frequencia: Frequencia; intervalo: number; proximaEm: string; fimEm: string | null; ativo: boolean; ultimaGeradaEm: string | null;
+  itens: { produtoId: string | null; descricao: string; quantidade: number; unidade: string; valorEstimado: number | null }[];
+  pedidos: number; ultimoPedido: { id: string; numero: string; criadoEm: string } | null;
+}
+
+const paraTela = (r: RegraDb): RecorrenciaTela => ({
+  id: r.id, nome: r.nome, fornecedor: r.fornecedor, compradorId: r.compradorId, motivo: r.motivo, observacao: r.observacao,
+  frequencia: r.frequencia as Frequencia, intervalo: r.intervalo, proximaEm: dia(r.proximaEm)!, fimEm: dia(r.fimEm), ativo: r.ativo,
+  ultimaGeradaEm: r.ultimaGeradaEm?.toISOString() ?? null,
+  itens: r.itens.map((i) => ({ produtoId: i.produtoId, descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade, valorEstimado: i.valorEstimado == null ? null : Number(i.valorEstimado) })),
+  pedidos: r._count.pedidos, ultimoPedido: r.pedidos[0] ? { id: r.pedidos[0].id, numero: r.pedidos[0].numero, criadoEm: r.pedidos[0].criadoEm.toISOString() } : null,
+});
+
+export async function listarRecorrencias(empresaId: string): Promise<RecorrenciaTela[]> {
+  const regras = await prisma.pedidoCompraRecorrencia.findMany({ where: { empresaId }, orderBy: [{ ativo: "desc" }, { proximaEm: "asc" }, { nome: "asc" }], select: SELECT_REGRA });
+  return regras.map(paraTela);
+}
+
+/** Cria (sem id) ou edita a regra. Devolve a regra para a tela. */
+export async function salvarRecorrencia(empresaId: string, usuarioId: string, d: DadosRecorrencia, id?: string): Promise<RecorrenciaTela> {
+  try {
+    await validarRefsEmpresa("produto", d.itens.map((i) => i.produtoId), empresaId, "Produto", { novoAtivo: true });
+    await validarRefEmpresa("fornecedor", d.fornecedorId || null, empresaId, "Fornecedor", { novoAtivo: true });
+  } catch (e) {
+    const r = respostaRefEmpresa(e);
+    if (r) throw new ErroRecorrencia(r.status, ((await r.json().catch(() => ({}))) as { erro?: string }).erro ?? "Referência inválida.");
+    throw e;
+  }
+  if (!(await compradorValido(empresaId, d.compradorId))) throw new ErroRecorrencia(400, "O comprador precisa ser um usuário ativo com acesso a Compras.");
+  const dados = {
+    nome: d.nome, fornecedorId: d.fornecedorId || null, compradorId: d.compradorId || null, motivo: d.motivo?.trim() || null, observacao: d.observacao?.trim() || null,
+    frequencia: d.frequencia, intervalo: d.intervalo, proximaEm: diaCivilDeChave(d.proximaEm)!, fimEm: diaCivilDeChave(d.fimEm ?? null), ativo: d.ativo,
+  };
+  const itens = d.itens.map((i, ordem) => ({ empresaId, produtoId: i.produtoId || null, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade, valorEstimado: i.valorEstimado, ordem }));
+  return prisma.$transaction(async (tx) => {
+    if (id) {
+      const atual = await tx.pedidoCompraRecorrencia.findFirst({ where: { id, empresaId }, select: { id: true } });
+      if (!atual) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
+      await tx.pedidoCompraRecorrenciaItem.deleteMany({ where: { recorrenciaId: id } });
+      await tx.pedidoCompraRecorrencia.update({ where: { id }, data: { ...dados, itens: { create: itens } } });
+      return paraTela(await tx.pedidoCompraRecorrencia.findUniqueOrThrow({ where: { id }, select: SELECT_REGRA }));
+    }
+    const nova = await tx.pedidoCompraRecorrencia.create({ data: { empresaId, solicitanteId: usuarioId, criadoPorId: usuarioId, ...dados, itens: { create: itens } }, select: { id: true } });
+    return paraTela(await tx.pedidoCompraRecorrencia.findUniqueOrThrow({ where: { id: nova.id }, select: SELECT_REGRA }));
+  });
+}
+
+/** Pausar ou retomar (nada é apagado) */
+export async function ativarRecorrencia(empresaId: string, id: string, ativo: boolean) {
+  const r = await prisma.pedidoCompraRecorrencia.updateMany({ where: { id, empresaId }, data: { ativo } });
+  if (!r.count) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
+}
+
+type RegraParaGerar = Pick<RegraDb, "id" | "nome" | "fornecedorId" | "compradorId" | "solicitanteId" | "motivo" | "observacao" | "itens">;
+
+/** Cria o pedido da regra (dentro da transação recebida) */
+async function criarPedidoDaRegra(tx: Prisma.TransactionClient, empresaId: string, r: RegraParaGerar, quem: string | null, comoGerou: string) {
+  if (!r.itens.length) throw new ErroRecorrencia(400, "A regra não tem itens.");
+  const [fornecedorOk, solicitante] = await Promise.all([
+    r.fornecedorId ? tx.fornecedor.findFirst({ where: { id: r.fornecedorId, empresaId, ativo: true }, select: { id: true } }) : null,
+    tx.usuario.findFirst({ where: { id: quem ?? r.solicitanteId, empresaId }, select: { id: true } }),
+  ]);
+  if (!solicitante) throw new ErroRecorrencia(409, "O solicitante deste pedido recorrente não existe mais: edite a regra.");
+  const numero = await proximoNumeroPedido(empresaId, tx);
+  const pedido = await tx.pedidoCompraInterno.create({
+    data: {
+      empresaId, numero, solicitanteId: solicitante.id, compradorId: r.compradorId, fornecedorId: fornecedorOk?.id ?? null, status: "SOLICITADO",
+      motivo: r.motivo || `Pedido recorrente: ${r.nome}`, observacao: r.observacao, recorrenciaId: r.id,
+      itens: { create: r.itens.map((i) => ({ produtoId: i.produtoId, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade, valorEstimado: i.valorEstimado })) },
+    },
+    select: { id: true, numero: true },
+  });
+  await registrarEventoPedido({ empresaId, pedidoId: pedido.id, tipo: "CRIADO", usuarioId: quem, detalhe: `${r.itens.length} ${r.itens.length === 1 ? "item" : "itens"} · ${comoGerou} “${r.nome}”` }, tx);
+  return pedido;
+}
+
+/** "Gerar agora": um pedido já, sem mudar a próxima data */
+export async function gerarAgora(empresaId: string, usuarioId: string, id: string) {
+  return prisma.$transaction(async (tx) => {
+    const r = await tx.pedidoCompraRecorrencia.findFirst({ where: { id, empresaId }, select: SELECT_REGRA });
+    if (!r) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
+    const pedido = await criarPedidoDaRegra(tx, empresaId, r, usuarioId, "gerado agora pelo pedido recorrente");
+    await tx.pedidoCompraRecorrencia.update({ where: { id }, data: { ultimaGeradaEm: new Date() } });
+    return pedido;
+  });
+}
+
+/**
+ * O cron do dia: gera o pedido de cada regra que vence até hoje (dia de Brasília) e avança a próxima data para depois
+ * de hoje. Uma regra com erro (ex.: o solicitante saiu) não para as outras.
+ */
+export async function processarRecorrencias(agora: Date = new Date(), empresaId?: string) {
+  const hoje = chaveDiaBR(agora);
+  const candidatas = await prisma.pedidoCompraRecorrencia.findMany({
+    where: { ativo: true, proximaEm: { lte: diaCivilDeChave(hoje)! }, ...(empresaId && { empresaId }) },
+    select: { ...SELECT_REGRA, empresaId: true },
+  });
+  const resumo = { geradas: 0, puladas: 0, erros: [] as { id: string; erro: string }[] };
+  // Empresa com o módulo Compras desligado: a regra espera (volta a gerar quando religar, sem acumular pedidos)
+  const ligadas = new Set(await empresasComModulo([...new Set(candidatas.map((r) => r.empresaId))], "compras"));
+  for (const r of candidatas) {
+    if (!ligadas.has(r.empresaId)) { resumo.puladas++; continue; }
+    const proximaEm = dia(r.proximaEm)!;
+    if (!venceHoje({ ativo: r.ativo, proximaEm, fimEm: dia(r.fimEm) }, hoje)) { resumo.puladas++; continue; }
+    const nova = proximaDepoisDe(proximaEm, hoje, r.frequencia as Frequencia, r.intervalo);
+    try {
+      const gerou = await prisma.$transaction(async (tx) => {
+        const trava = await tx.pedidoCompraRecorrencia.updateMany({
+          where: { id: r.id, ativo: true, proximaEm: r.proximaEm },
+          data: { proximaEm: diaCivilDeChave(nova)!, ultimaGeradaEm: agora },
+        });
+        if (trava.count !== 1) return false;
+        await criarPedidoDaRegra(tx, r.empresaId, r, null, "gerado pelo pedido recorrente");
+        return true;
+      });
+      if (gerou) resumo.geradas++; else resumo.puladas++;
+    } catch (e) {
+      resumo.erros.push({ id: r.id, erro: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  return resumo;
+}

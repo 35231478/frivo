@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro, type Opcao } from "@/components/listagem/listagem-ui";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
@@ -123,9 +124,10 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
             <BarraDaLista esquerda={contadoresUi} />
             <div className="text-center py-16">
             <Truck className="w-10 h-10 text-ink-subtle mx-auto mb-3" />
-            <p className="text-ink font-medium">{f.q ? `Nenhum veículo encontrado para “${f.q}”` : "Nenhum veículo encontrado"}</p>
+            <p className="text-ink font-medium">{f.q ? `Nenhum veículo encontrado para “${f.q}”` : filtrosAtivos > 0 ? "Nenhum veículo encontrado" : "Nenhum veículo cadastrado"}</p>
             <p className="text-sm text-ink-muted mt-1">{filtrosAtivos > 0 ? "Ajuste a busca ou os filtros." : "Cadastre o primeiro veículo da frota."}</p>
             {filtrosAtivos > 0 && <button onClick={limpar} className="mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Limpar filtros</button>}
+            {filtrosAtivos === 0 && podeGerenciar && <div className="mt-3"><AcaoVazio rotulo="Novo veículo" href="/veiculos/novo" /></div>}
             </div>
           </div>
         ) : (
@@ -261,7 +263,7 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, podeChecklist, barr
           celulas: {
             sel: massa ? <CheckboxLinha id={v.id} rotulo={v.placa} /> : null,
             veiculo: (
-              <Link href={`/veiculos/${v.id}/editar`} className="flex items-center gap-2 min-w-0 hover:text-primary-600">
+              <Link prefetch={false} href={`/veiculos/${v.id}/editar`} className="flex items-center gap-2 min-w-0 hover:text-primary-600">
                 <Miniatura v={v} pequena />
                 <span className="min-w-0 truncate">
                   <span data-placa className={PLANILHA.codigo}>{v.placa}</span>
@@ -284,9 +286,9 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, podeChecklist, barr
             acoes: (
               <span className="inline-flex items-center justify-end gap-0.5" data-acoes-veiculo={v.id}>
                 {podeChecklist && v.status !== "INATIVO" && (
-                  <Link href={`/veiculos/checklist?veiculoId=${v.id}`} title="Preencher checklist" aria-label={`Preencher o checklist de ${v.placa}`} className={btn} data-checklist-veiculo><ClipboardCheck className="w-4 h-4" aria-hidden /></Link>
+                  <Link prefetch={false} href={`/veiculos/checklist?veiculoId=${v.id}`} title="Preencher checklist" aria-label={`Preencher o checklist de ${v.placa}`} className={btn} data-checklist-veiculo><ClipboardCheck className="w-4 h-4" aria-hidden /></Link>
                 )}
-                <Link href={`/veiculos/${v.id}/editar`} title={podeGerenciar ? "Editar" : "Ver ficha"} aria-label={`${podeGerenciar ? "Editar" : "Ver a ficha de"} ${v.placa}`} className={btn} data-abrir-veiculo>
+                <Link prefetch={false} href={`/veiculos/${v.id}/editar`} title={podeGerenciar ? "Editar" : "Ver ficha"} aria-label={`${podeGerenciar ? "Editar" : "Ver a ficha de"} ${v.placa}`} className={btn} data-abrir-veiculo>
                   {podeGerenciar ? <Pencil className="w-4 h-4" aria-hidden /> : <Eye className="w-4 h-4" aria-hidden />}
                 </Link>
               </span>
@@ -301,7 +303,7 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, podeChecklist, barr
 /* ───────── Celular ───────── */
 function LinhaMobile({ v }: { v: VeiculoLinha }) {
   return (
-    <Link href={`/veiculos/${v.id}/editar`} data-veiculo-id={v.id} className={cn("flex items-start gap-3 p-3 active:bg-surface-alt", v.status === "INATIVO" && "opacity-60")}>
+    <Link prefetch={false} href={`/veiculos/${v.id}/editar`} data-veiculo-id={v.id} className={cn("flex items-start gap-3 p-3 active:bg-surface-alt", v.status === "INATIVO" && "opacity-60")}>
       <Miniatura v={v} />
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
@@ -327,7 +329,7 @@ function Cards({ massa, itens }: { massa: boolean; itens: VeiculoLinha[] }) {
       {itens.map((v) => (
         <div key={v.id} className="relative">
         {massa && <CheckboxLinha id={v.id} rotulo={v.placa} className="absolute top-2 left-2 z-10 bg-white rounded p-1.5 m-0 shadow-sm" />}
-        <Link href={`/veiculos/${v.id}/editar`} data-veiculo-id={v.id}
+        <Link prefetch={false} href={`/veiculos/${v.id}/editar`} data-veiculo-id={v.id}
           className={cn("block h-full group bg-white border border-surface-border rounded-card overflow-hidden hover:shadow-md hover:border-primary-300 transition-all", v.status === "INATIVO" && "opacity-60")}>
           <div className="aspect-[16/9] bg-surface-alt overflow-hidden relative">
             {v.foto
