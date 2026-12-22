@@ -7177,6 +7177,8 @@ model PedidoCompraRecorrencia {
   intervalo      Int       @default(1)
   /// A próxima data em que gera (o cron gera no dia e avança)
   proximaEm      DateTime  @map("proxima_em") @db.Date
+  /// O dia do mês da regra: a do dia 31 cai em 28/02 e volta ao 31. Vazio = o dia da próxima data
+  diaBase        Int?      @map("dia_base")
   /// Até quando gera (inclusiva); vazio = sem fim
   fimEm          DateTime? @map("fim_em") @db.Date
   ativo          Boolean   @default(true)
