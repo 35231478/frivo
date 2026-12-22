@@ -62,6 +62,8 @@ export interface DefAcao {
   formulario?: "fiscal-servico" | "categoria-produto";
   /** Resultado: "12 aplicados" (padrão: "12 feitas") */
   resultado?: [singular: string, plural: string];
+  /** O título do modal e o botão de confirmar, antes do número (padrão: o rótulo): "Emitir NFS-e de" 2 faturas */
+  titulo?: string;
   /** Quantos registros a tela manda por requisição (padrão TAMANHO_PARTE). Menor na ação que fala com outro sistema */
   tamanhoParte?: number;
 }
@@ -201,7 +203,7 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
       // (lib/nfse/emitir-lote-server). De 10 em 10, porque cada nota passa pelo PlugNotas
       "emitir-nfse": {
         rotulo: "Emitir NFS-e", feito: "enviadas", permissao: [["financeiro", "fiscal"]], resultado: ["fatura com nota enviada", "faturas com nota enviada"],
-        tamanhoParte: 10,
+        tamanhoParte: 10, titulo: "Emitir NFS-e de",
         impacto: "Cada fatura passa pela mesma emissão do botão \"Emitir NFS-e\" dela, no ambiente do emitente (homologação ou produção, como está em Dados fiscais). A fatura que ainda não foi aprovada, que já tem nota ou em que falta algum dado não emite: ela aparece no resultado com o motivo, e as outras seguem.",
       },
     },

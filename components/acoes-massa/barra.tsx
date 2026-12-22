@@ -246,7 +246,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
         def.formulario ? "sm:max-w-2xl" : "sm:max-w-lg")}>
         <div className="px-5 py-4 border-b border-surface-border flex items-center justify-between gap-3 sticky top-0 bg-white">
           <h3 className="font-display text-base font-semibold text-ink">
-            {etapa === "resultado" ? "Resultado" : `${def.rotulo} ${fmt(total)} ${total === 1 ? ent.singular : ent.plural}`}
+            {etapa === "resultado" ? "Resultado" : `${def.titulo ?? def.rotulo} ${fmt(total)} ${total === 1 ? ent.singular : ent.plural}`}
           </h3>
           {etapa !== "executando" && (
             <button type="button" onClick={() => onFechar(etapa === "resultado" && ok.length > 0)} className="text-ink-muted hover:text-ink" aria-label="Fechar"><X className="w-5 h-5" /></button>
@@ -285,7 +285,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
                 <button type="button" onClick={executar} disabled={!podeConfirmar} data-acao="confirmar-massa"
                   className={cn("inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50",
                     def.perigo ? "bg-atrasado hover:brightness-95" : "bg-primary-600 hover:bg-primary-700")}>
-                  {def.rotulo} {fmt(total)}
+                  {def.titulo ?? def.rotulo} {fmt(total)}
                 </button>
               </div>
             </>

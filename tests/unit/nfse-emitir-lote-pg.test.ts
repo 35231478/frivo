@@ -41,7 +41,7 @@ const logar = (permissoes: Permissoes) => { sessao.atual = { user: { id: "uA", n
 
 describe("a ação na lista de Faturas", () => {
   it("Emitir NFS-e pede Financeiro › Fiscal e vai de 10 em 10", () => {
-    expect(ENTIDADE.faturas.acoes["emitir-nfse"]).toMatchObject({ rotulo: "Emitir NFS-e", tamanhoParte: 10 });
+    expect(ENTIDADE.faturas.acoes["emitir-nfse"]).toMatchObject({ rotulo: "Emitir NFS-e", titulo: "Emitir NFS-e de", tamanhoParte: 10 });
     expect(podeAcao(FISCAL, "OPERADOR", "faturas", "emitir-nfse")).toBe(true);
     expect(podeAcao(SO_FATURAS, "OPERADOR", "faturas", "emitir-nfse")).toBe(false);
     // com o módulo NFS-e desligado, a ação some
