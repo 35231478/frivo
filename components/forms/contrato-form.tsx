@@ -1,5 +1,6 @@
 "use client";
 
+import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
 import { AVISO_SEM_CATEGORIA_CONTRATO, HREF_CATEGORIAS_PADRAO, vazioCategoriaDoContrato } from "@/lib/contratos/categoria";
 import { DICA_PRAZO_ATENDIMENTO, PrazosAtendimento } from "@/components/contratos/prazos-atendimento";
 import { JORNADA_PADRAO, regrasAtendimentoSchema, rotuloDaJornada, type RegraAtendimento } from "@/lib/atendimento/prazo";
@@ -404,7 +405,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const [unidadesDe, setUnidadesDe] = useState<string | null>(null);
   useEffect(() => {
     if (!clienteIdSelecionado) { setUnidades([]); setUnidadesDe(null); return; }
-    fetch(`/api/unidades?clienteId=${clienteIdSelecionado}`).then((r) => r.json())
+    fetch(comManter(`/api/unidades?clienteId=${clienteIdSelecionado}`, unidadeIdsIniciais)).then((r) => r.json())
       .then((d) => { setUnidades(Array.isArray(d) ? d : []); setUnidadesDe(clienteIdSelecionado); }).catch(() => {});
     // Endereço do cadastro do cliente (para o 1º local coberto)
     fetch(`/api/clientes/${clienteIdSelecionado}`).then((r) => (r.ok ? r.json() : null))
@@ -1101,7 +1102,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                   <div key={u.id} className="flex items-start gap-3 p-3 border border-surface-border rounded-lg" data-local={u.id}>
                     <Building2 className="w-4 h-4 text-ink-muted shrink-0 mt-0.5" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-ink">{u.nome}</p>
+                      <p className="text-sm font-medium text-ink">{nomeComSituacao(u)}</p>
                       <p className="text-xs text-ink-subtle">{textoEndereco(u) || "Sem endereço"}</p>
                     </div>
                     <button
@@ -1128,7 +1129,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                     >
                       <Plus className="w-4 h-4 text-primary-500 shrink-0 mt-0.5" />
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-ink">{u.nome}</p>
+                        <p className="text-sm font-medium text-ink">{nomeComSituacao(u)}</p>
                         <p className="text-xs text-ink-subtle">{textoEndereco(u) || "Sem endereço"}</p>
                       </div>
                     </button>

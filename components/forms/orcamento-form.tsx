@@ -1,5 +1,6 @@
 "use client";
 
+import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -210,7 +211,7 @@ export interface PadroesOrcamentoForm {
 }
 
 interface OpcoesDestinatario {
-  unidades: { id: string; nome: string; principal: boolean; cidade: string | null; estado: string | null }[];
+  unidades: { id: string; nome: string; principal: boolean; cidade: string | null; estado: string | null; ativo?: boolean }[];
   contatos: { id: string; nome: string; cargo: string | null; principal: boolean; email: string | null }[];
   /** A cidade do cadastro do cliente (local do ISS sem unidade); undefined = ainda não leu */
   cliente?: { cidade: string | null; estado: string | null } | null;
@@ -417,7 +418,7 @@ export function OrcamentoForm({
     if (clienteAnterior.current !== clienteId) { setUnidadeId(""); setContatoClienteId(""); clienteAnterior.current = clienteId; }
     if (!clienteId) { setDestinos({ unidades: [], contatos: [], cliente: null }); return; }
     let ativo = true;
-    fetch(`/api/orcamentos/destinatario?clienteId=${encodeURIComponent(clienteId)}`)
+    fetch(comManter(`/api/orcamentos/destinatario?clienteId=${encodeURIComponent(clienteId)}`, [inicial?.unidadeId]))
       .then((r) => (r.ok ? r.json() : { unidades: [], contatos: [], cliente: null }))
       .then((d: OpcoesDestinatario) => { if (ativo) setDestinos({ unidades: d.unidades ?? [], contatos: d.contatos ?? [], cliente: d.cliente ?? null }); })
       .catch(() => { if (ativo) setDestinos({ unidades: [], contatos: [], cliente: null }); });
@@ -443,14 +444,14 @@ export function OrcamentoForm({
   useEffect(() => {
     if (!clienteId) { setEquipamentos([]); return; }
     let ativo = true;
-    fetch(`/api/equipamentos?clienteId=${clienteId}`)
+    fetch(comManter(`/api/equipamentos?clienteId=${clienteId}`, inicial?.proposta?.equipamentosCobertos ?? []))
       .then((r) => r.json())
       .then((d: any[]) => {
         if (!ativo) return;
         setEquipamentos(
           (Array.isArray(d) ? d : []).map((e) => ({
             id: e.id,
-            rotulo: rotuloEquipamentoCoberto(e),
+            rotulo: `${rotuloEquipamentoCoberto(e)}${e.ativo === false ? " (inativo)" : ""}`,
           })),
         );
       })
@@ -893,7 +894,7 @@ export function OrcamentoForm({
                         disabled={!!osOrigem} data-unidade-da-os={osOrigem ? "" : undefined}>
                         {unidadeId && !destinos.unidades.some((u) => u.id === unidadeId) && <option value={unidadeId}>Unidade atual</option>}
                         {destinos.unidades.map((u) => (
-                          <option key={u.id} value={u.id}>{u.nome}{u.cidade ? ` — ${u.cidade}${u.estado ? `/${u.estado}` : ""}` : ""}</option>
+                          <option key={u.id} value={u.id}>{nomeComSituacao(u)}{u.cidade ? ` — ${u.cidade}${u.estado ? `/${u.estado}` : ""}` : ""}</option>
                         ))}
                       </Select>
                     </div>

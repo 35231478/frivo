@@ -6,6 +6,7 @@
  * criação já existente e a permissão exigida para exibir o "+ criar". Assim
  * OS, orçamento, contrato e equipamento usam exatamente o mesmo cadastro rápido.
  */
+import { nomeComSituacao } from "@/lib/cadastros/manter";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { createElement } from "react";
 import { formatarCpfCnpj, LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
@@ -180,8 +181,8 @@ export const UNIDADE = {
   criar(clienteId: string, v: Record<string, string>, principal = false) {
     return postar("/api/unidades", { ...v, clienteId, principal }, "Erro ao cadastrar o local.");
   },
-  opcao(u: { id: string; nome: string; cidade?: string | null }): OpcaoCadastro {
-    return { value: u.id, label: u.nome, descricao: u.cidade ?? undefined };
+  opcao(u: { id: string; nome: string; cidade?: string | null; ativo?: boolean | null }): OpcaoCadastro {
+    return { value: u.id, label: nomeComSituacao(u), descricao: u.cidade ?? undefined };
   },
   /** Editar no contexto: nome e endereço do CADASTRO da unidade (muda em todo lugar). */
   camposEdicao: [
