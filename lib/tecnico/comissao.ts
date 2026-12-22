@@ -23,7 +23,8 @@ export interface ComissaoNoApp { valor: number; situacao: SituacaoNoApp }
 
 export const ROTULO_SITUACAO_APP: Record<SituacaoNoApp, string> = { PREVISTA: "Prevista", AGUARDANDO_ENVIO: "Prevista (aguardando envio)" };
 
-const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+// O mesmo arredondamento do servidor (lib/comissoes/regras › round2)
+const r2 = (v: number) => Math.round(v * 100 + (v >= 0 ? 1e-7 : -1e-7)) / 100;
 
 /** O equipamento como o app o vê agora (estado local: retrato + fila) */
 export interface EquipamentoNoApp { equipamento: { id: string }; feito: boolean; completo: boolean }

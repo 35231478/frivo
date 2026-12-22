@@ -15,7 +15,7 @@ import { retornoDiasDaEmpresa } from "@/lib/desempenho/retorno-dias-server";
 import { ultimosCustos } from "@/lib/estoque/custo";
 import { valorDesconto } from "@/lib/orcamentos/calculo";
 import {
-  VENDA_VIVA, alvoLiberado, liberacaoPorMes, baseDaFracao, vendaTodaFaturada, ateOFimDaCompetencia, dentroDaCompetencia, inicioDaCompetenciaBR, fimDaCompetenciaBR, chaveDaRegra, dataDeEmissao, lerVencimento, faturaFoiCancelada, fracaoEmitidaNoPeriodo, ultimaEmissaoNoPeriodo, vendaComFaturaCancelada, type FaturaDaVenda, comissoesDaVenda, entradasDaFatura, fracaoRecebidaNoPeriodo, inicioDaCompetencia, vistaPadrao, comissoesPorPessoa, descricaoDaRegra, fimDaCompetencia, fracaoRecebida, itensDaVenda, noPeriodo,
+  VENDA_VIVA, alvoLiberado, liberacaoPorMes, baseDaFracao, vendaTodaFaturada, ateOFimDaCompetencia, dentroDaCompetencia, inicioDaCompetenciaBR, fimDaCompetenciaBR, chaveDaRegra, dataDeEmissao, lerVencimento, faturaFoiCancelada, fracoesEmitidas, fracoesDoPeriodo, valorNoPeriodo, type FracoesDoPeriodo, ultimaEmissaoNoPeriodo, vendaComFaturaCancelada, type FaturaDaVenda, comissoesDaVenda, entradasDaFatura, inicioDaCompetencia, vistaPadrao, comissoesPorPessoa, descricaoDaRegra, fimDaCompetencia, fracaoRecebida, itensDaVenda, noPeriodo,
   movimentoNecessario, round2, situacaoDaComissao, chaveDaPessoa, type QuandoExecutor, type EntradaDaVenda, type FaturaRecebida, type Quando, type Vista, type RegraComissao, type normalizarRegra,
 } from "./regras";
 
@@ -311,7 +311,7 @@ export async function faturasDaVenda(db: Db, empresaId: string, orcamentoId: str
     db.medicao.findMany({
       where: { id: { in: ids }, empresaId },
       select: {
-        id: true, status: true, avulsa: true, valorLiquido: true, dataEnvio: true,
+        id: true, status: true, avulsa: true, faturaParcial: true, percentualFaturado: true, valorLiquido: true, dataEnvio: true,
         itens: { select: { valorTotal: true, orcamentoId: true, ordemServicoId: true } },
         nfs: { select: { emitidaEm: true } },
         notasFiscais: { where: { status: "CONCLUIDO" }, select: { autorizadaEm: true } },
@@ -335,6 +335,7 @@ export async function faturasDaVenda(db: Db, empresaId: string, orcamentoId: str
         enviadaEm: m.dataEnvio, titulosEm: vivos.map((t) => t.criadoEm),
       }),
       daVenda: round2(num(m.valorLiquido) * parte),
+      avulsa: m.avulsa, faturaParcial: m.faturaParcial, percentualFaturado: m.percentualFaturado,
     };
   });
 }
@@ -696,13 +697,16 @@ export async function relatorioDeComissoes(empresaId: string, competencia: strin
     where: {
       // COM-1.2: o contrato tem a conta própria (abaixo) — o gatilho dele é sempre o recebimento
       empresaId, ...valendo, contratoId: null,
-      ...(v === "EMISSAO" ? {
-        OR: [
-          { orcamento: { status: { in: [...VENDA_VIVA] } } },
+      // A do técnico com o retorno confirmado, ou de OS cancelada, foi estornada: não entra em nenhuma vista
+      revisoes: { none: { situacao: "ESTORNAR" } },
+      OR: [
+        v === "EMISSAO" ? { orcamento: { status: { in: [...VENDA_VIVA] } } } : { orcamentoId: { not: null } },
+        {
+          ordemServicoId: { not: null }, ordemServico: { status: { not: "CANCELADA" } },
           // PJ4.2b (decisão 3): o nascimento é um instante — o mês em Brasília
-          { ordemServicoId: { not: null }, ordemServico: { status: { not: "CANCELADA" } }, criadoEm: { gte: inicioDaCompetenciaBR(competencia), lt: fimDaCompetenciaBR(competencia) } },
-        ],
-      } : {}),
+          ...(v === "EMISSAO" ? { criadoEm: { gte: inicioDaCompetenciaBR(competencia), lt: fimDaCompetenciaBR(competencia) } } : {}),
+        },
+      ],
     },
     select: {
       orcamentoId: true, ordemServicoId: true, usuarioId: true, tecnicoId: true, beneficiarioNome: true, valor: true, criadoEm: true,
@@ -712,7 +716,7 @@ export async function relatorioDeComissoes(empresaId: string, competencia: strin
     orderBy: { criadoEm: "asc" },
   });
   interface Origem { orcamentoId: string | null; osId: string | null; codigo: string; nome: string; cliente: string; total: number }
-  const porVenda = new Map<string, { o: Origem; data: Date; porPessoa: Map<string, { nome: string; usuarioId: string | null; valor: number }> }>();
+  const porVenda = new Map<string, { o: Origem; data: Date; porPessoa: Map<string, { nome: string; usuarioId: string | null; valores: number[] }> }>();
   for (const c of cs) {
     const chave = c.orcamentoId ?? `os:${c.ordemServicoId}`;
     const origem: Origem = c.orcamento
@@ -724,30 +728,31 @@ export async function relatorioDeComissoes(empresaId: string, competencia: strin
     const ven = porVenda.get(chave) ?? { o: origem, data: c.criadoEm, porPessoa: new Map() };
     // QA-59: sem login, a pessoa é o colaborador (no nome dele)
     const k = chaveDaPessoa(c) ?? `nome:${c.beneficiarioNome}`;
-    const p = ven.porPessoa.get(k) ?? { nome: c.beneficiarioNome, usuarioId: c.usuarioId, valor: 0 };
-    p.valor += num(c.valor);
+    const p = ven.porPessoa.get(k) ?? { nome: c.beneficiarioNome, usuarioId: c.usuarioId, valores: [] };
+    p.valores.push(num(c.valor));
     ven.porPessoa.set(k, p);
     porVenda.set(chave, ven);
   }
   const pessoas = new Map<string, PessoaNoRelatorio>();
   for (const [chave, ven] of porVenda) {
-    let fator = 1;
+    let fracoes: FracoesDoPeriodo = { antes: 0, ate: 1 };
     let data = ven.data;
     if (v === "RECEBIMENTO") {
       const rec = await recebimentoDaOrigem(prisma, empresaId, ven.o.orcamentoId ? { orcamentoId: ven.o.orcamentoId } : { osId: ven.o.osId });
-      fator = fracaoRecebidaNoPeriodo(rec.entradas, baseRecebida(ven.o.total, rec), ini, fim);
-      if (fator <= 0) continue;
+      fracoes = fracoesDoPeriodo(rec.entradas, baseRecebida(ven.o.total, rec), ini, fim);
+      if (fracoes.ate <= fracoes.antes) continue;
       const noMes = rec.entradas.filter((e) => noPeriodo(e.data, ini, fim));
       data = noMes[noMes.length - 1]?.data ?? data;
     } else if (ven.o.orcamentoId) {
       // EMISSÃO do vendedor (COM-1.1): a parte coberta pelas faturas emitidas no mês
       const fs = await faturasDaVenda(prisma, empresaId, ven.o.orcamentoId);
-      fator = fracaoEmitidaNoPeriodo(fs, ven.o.total, ini, fim);
-      if (fator <= 0) continue;
+      fracoes = fracoesEmitidas(fs, ven.o.total, ini, fim);
+      if (fracoes.ate <= fracoes.antes) continue;
       data = ultimaEmissaoNoPeriodo(fs, ini, fim) ?? data;
     }
     // EMISSÃO do técnico (COM-2): a consulta já trouxe só as nascidas no mês, inteiras
-    const partes = [...ven.porPessoa].map(([k, p]) => ({ k, p, valor: round2(p.valor * fator) })).filter((x) => x.valor > 0);
+    // Comissão a comissão, pelo acumulado: o mesmo centavo que o fechamento paga em cada mês
+    const partes = [...ven.porPessoa].map(([k, p]) => ({ k, p, valor: round2(p.valores.reduce((s, x) => s + valorNoPeriodo(x, fracoes), 0)) })).filter((x) => x.valor > 0);
     // QA-59: a OS do técnico dividida entre mais de um: quem entrou na divisão e quanto (a mesma lista em cada um)
     const equipe = ven.o.osId && partes.length > 1 ? partes.map((x) => ({ nome: x.p.nome, valor: x.valor })).sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR")) : undefined;
     for (const { k, p, valor } of partes) {
