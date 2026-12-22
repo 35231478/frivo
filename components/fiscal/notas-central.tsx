@@ -1,5 +1,6 @@
 "use client";
 
+import { MotivoFalha } from "@/components/fiscal/motivo-falha";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -345,10 +346,8 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, consultando }: {
               <Ambiente a={n.ambiente} />
             </div>
             {(n.status === "REJEITADO" || n.status === "INTERROMPIDO") && n.motivo && (
-              <div role="alert" className="rounded-lg bg-atrasado-claro text-atrasado-texto px-3 py-2 flex gap-2" data-gaveta-motivo>
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <div><p className="font-semibold">Motivo da rejeição</p><p>{n.motivo}</p></div>
-              </div>
+              <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} dados={{ "data-gaveta-motivo": "" }}
+                titulo={n.status === "INTERROMPIDO" ? "O envio da NFS-e foi interrompido" : "Motivo da rejeição"} />
             )}
 
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] items-start">
