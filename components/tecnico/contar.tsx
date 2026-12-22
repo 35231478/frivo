@@ -232,7 +232,7 @@ function FolhaContar({ x, contexto, equipamentoId, online, registrar, relato, on
                 </button>
               ) : gravarAudio ? (
                 <button type="button" onClick={() => (gravando ? gravador.current?.parar() : void iniciarGravacao())} aria-pressed={!!gravando} data-gravar-relato
-                  aria-label={gravando ? "Parar a gravação" : "Gravar o relato"}
+                  aria-label={gravando ? "Parar a gravação" : "Iniciar a gravação"}
                   className={cn("w-20 h-20 rounded-full inline-flex items-center justify-center touch-target", gravando ? "bg-atrasado text-white animate-pulse" : "bg-acento text-white")}>
                   {gravando ? <Square className="w-7 h-7" aria-hidden /> : <Mic className="w-8 h-8" aria-hidden />}
                 </button>

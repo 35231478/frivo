@@ -78,7 +78,7 @@ export function estadoDoRelato(r: Pick<RelatoGuardado, "texto" | "audio" | "resu
   return r.texto.trim().length >= 3 ? "aguardando" : "ouvir";
 }
 export const TEXTO_ESTADO_RELATO: Record<ReturnType<typeof estadoDoRelato>, string> = {
-  pronto: "Pronto para conferir",
+  pronto: "Processado. Falta conferir.",
   aguardando: "Guardado no aparelho. Processa quando o sinal voltar.",
   ouvir: "Áudio guardado. Com sinal, ouça e conte de novo.",
 };
