@@ -34,6 +34,10 @@ export function filtroOrdens(u: QuemVe | null | undefined): Prisma.OrdemServicoW
   return { OR: [{ vendedorId: id }, { orcamentoOrigem: { vendedorId: id } }, { criadoPorId: id }] };
 }
 
+/** O mesmo filtro onde a tela não exige OS › Visualizar: quem não vê OS não alcança nenhuma. */
+export const filtroOrdensQueVe = (u: QuemVe | null | undefined): Prisma.OrdemServicoWhereInput =>
+  pode(u?.permissoes, "ordens", "visualizar", u?.role ?? undefined) ? filtroOrdens(u) : { id: { in: [] } };
+
 /**
  * COM-1.1 — a lista de clientes com "Ver só os próprios" em OS: a contagem de OS é só a das OS da pessoa, e
  * ordenar pela contagem (que dependeria do volume dos outros) volta para a ordem padrão.

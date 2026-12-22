@@ -109,6 +109,44 @@ describe.skipIf(!URL_PG)("Varredura de acesso 22/12: operação (PostgreSQL real
     expect((await chamarRota("pmocs/[id]/ocorrencias", "POST", corpo("osV2"), { id: "pm1" })).status).toBe(400);
   });
 
+  it("PMOC sem OS › Visualizar: não oferece nem aceita OS; a já ligada continua na ocorrência", async () => {
+    const corpo = (os: string | null, descricao = "Ruído") => ({ data: "2026-12-01", descricao, gravidade: "MEDIA", situacao: "ABERTA", equipamentoId: null, ordemServicoId: os });
+    logarComo(sessao);
+    const criada = await chamarRota("pmocs/[id]/ocorrencias", "POST", corpo("osV2"), { id: "pm1" });
+    expect(criada.status, JSON.stringify(criada.json)).toBe(201);
+    logarComo(sessao, { id: "uOs", role: "GERENTE", permissoes: { pmoc: { visualizar: true, editar: true } } as unknown as Permissoes });
+    expect((await chamarRota("pmocs/[id]/ocorrencias", "GET", undefined, { id: "pm1" })).json.ordens).toEqual([]);
+    expect((await chamarRota("pmocs/[id]/ocorrencias", "POST", corpo("osV1"), { id: "pm1" })).status).toBe(400);
+    const editada = await chamarRota("pmocs/[id]/ocorrencias/[ocorrenciaId]", "PUT", corpo("osV2", "Ruído forte"), { id: "pm1", ocorrenciaId: criada.json.id });
+    expect(editada.status, JSON.stringify(editada.json)).toBe(200);
+  });
+
+  it("obra: a OS de outro vendedor não é oferecida, ligada nem desligada", async () => {
+    const editor = { ...PROPRIOS, projetos: { visualizar: true, editar: true } } as unknown as Permissoes;
+    for (const [id, vendedorId] of [["OS-901", "uV1"], ["OS-902", "uV2"]] as const)
+      await p.ordemServico.create({ data: { id, empresaId: "e1", numero: id, clienteId: "c1", unidadeId: "un1", descricao: id, criadoPorId: "uAdmin", vendedorId } });
+    const alheio = await p.projetoOs.create({ data: { empresaId: "e1", projetoId: "pj1", origem: "VINCULADA", ordemServicoId: (await p.ordemServico.create({ data: { id: "OS-903", empresaId: "e1", numero: "OS-903", clienteId: "c1", unidadeId: "un1", descricao: "x", criadoPorId: "uAdmin", vendedorId: "uV2" } })).id } });
+    logarComo(sessao, { id: "uV1", role: "GERENTE", permissoes: editor });
+    const c = await chamarRota("projetos/[id]/os/candidatas", "GET", undefined, { id: "pj1" });
+    expect(c.json.os.map((o: any) => o.id)).toEqual(["OS-901"]);
+    expect((await chamarRota("projetos/[id]/os", "POST", { numero: "OS-902", etapaId: null }, { id: "pj1" })).status).toBe(404);
+    expect((await chamarRota("projetos/[id]/os/[vinculoId]", "DELETE", undefined, { id: "pj1", vinculoId: alheio.id })).status).toBe(404);
+    const ok = await chamarRota("projetos/[id]/os", "POST", { numero: "OS-901", etapaId: null }, { id: "pj1" });
+    expect(ok.status, JSON.stringify(ok.json)).toBe(201);
+  });
+
+  it("sugestões de item do orçamento: só dos orçamentos do próprio vendedor", async () => {
+    for (const [dono, preco] of [["osV1", 111], ["osV2", 222]] as const) for (const n of [1, 2]) {
+      const o = await p.orcamento.create({ data: { empresaId: "e1", codigo: `SUG-${dono}-${n}`, clienteId: "c1", criadoPorId: "uAdmin", vendedorId: dono === "osV1" ? "uV1" : "uV2", nome: "Sugestão", tokenPublico: `sug-${dono}-${n}` } });
+      await p.orcamentoServico.create({ data: { orcamentoId: o.id, descricao: `Item ${dono}`, quantidade: 1, valorUnitario: preco, valorTotal: preco } });
+    }
+    const itens = async () => (await chamarRota("orcamentos/sugestoes", "GET", undefined, {}, "?clienteId=c1")).json.itens.map((i: any) => i.descricao).sort();
+    comoVendedor();
+    expect(await itens()).toEqual(["Item osV1"]);
+    logarComo(sessao);
+    expect(await itens()).toEqual(["Item osV1", "Item osV2"]);
+  });
+
   it("a foto do atendimento segue o escopo da OS", async () => {
     comoVendedor();
     expect((await chamarRota("fotos-atendimento/[id]", "GET", undefined, { id: "f2" })).status).toBe(404);

@@ -10,6 +10,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { comEscopo, daOs } from "@/lib/escopo/proprios";
 import { temModulo } from "@/lib/modulos/servidor";
 import { reservarNumeros } from "@/lib/numeracao-server";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
@@ -31,7 +32,8 @@ type Db = Tx | typeof prisma;
 /** "1 OS movida", "3 OS movidas" (PRJ-11: sem "(s)") */
 const contarOs = (n: number, um: string, varios: string) => `${n} OS ${n === 1 ? um : varios}`;
 
-export interface AtorObra extends QuemFez { empresaId: string; podeCancelarOs: boolean }
+/** `escopoOrdens`: "Ver só os próprios" (COM-1); vale para ligar e desligar OS da obra */
+export interface AtorObra extends QuemFez { empresaId: string; podeCancelarOs: boolean; escopoOrdens?: Prisma.OrdemServicoWhereInput }
 
 const travar = (tx: Tx, projetoId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`projeto-os:${projetoId}`}))`;
 /** O dia "AAAA-MM-DD" ao meio-dia de Brasília (a hora das OS geradas, como no PMOC): só um instante — a atividade vai "sem horário" */
@@ -240,7 +242,7 @@ export async function vincularOs(projetoId: string, ator: AtorObra, d: { numero:
   const o = await obraOuErro(prisma, ator.empresaId, projetoId);
   const numero = d.numero.trim().toUpperCase();
   const os = await prisma.ordemServico.findFirst({
-    where: { empresaId: ator.empresaId, OR: [{ numero }, { numero: `OS-${numero.replace(/^OS-?/i, "")}` }] },
+    where: comEscopo({ empresaId: ator.empresaId, OR: [{ numero }, { numero: `OS-${numero.replace(/^OS-?/i, "")}` }] }, ator.escopoOrdens ?? {}),
     select: { id: true, numero: true, clienteId: true, projetoVinculo: { select: { projeto: { select: { numero: true } } } } },
   });
   if (!os) throw new ErroProjeto("numero", MSG_OS_NAO_ENCONTRADA, 404);
@@ -263,11 +265,11 @@ export const LIMITE_OS_CANDIDATAS = 200;
  * PRJ-08: as OS que podem entrar na obra, para escolher em vez de digitar o número: do mesmo cliente, fora de qualquer
  * obra e não canceladas, das mais recentes para as mais antigas.
  */
-export async function osCandidatasDaObra(empresaId: string, projetoId: string) {
+export async function osCandidatasDaObra(empresaId: string, projetoId: string, escopo: Prisma.OrdemServicoWhereInput = {}) {
   const o = await prisma.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { clienteId: true } });
   if (!o) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
   const l = await prisma.ordemServico.findMany({
-    where: { empresaId, clienteId: o.clienteId, projetoVinculo: null, status: { not: "CANCELADA" } },
+    where: comEscopo({ empresaId, clienteId: o.clienteId, projetoVinculo: null, status: { not: "CANCELADA" } }, escopo),
     orderBy: { criadoEm: "desc" }, take: LIMITE_OS_CANDIDATAS,
     select: { id: true, numero: true, status: true, criadoEm: true, unidade: { select: { nome: true } } },
   });
@@ -277,7 +279,7 @@ export type OsCandidata = Awaited<ReturnType<typeof osCandidatasDaObra>>[number]
 
 export async function desvincularOs(projetoId: string, vinculoId: string, ator: AtorObra) {
   const o = await obraOuErro(prisma, ator.empresaId, projetoId);
-  const v = await prisma.projetoOs.findFirst({ where: { id: vinculoId, projetoId, empresaId: ator.empresaId }, select: { origem: true, ordemServico: { select: { id: true, numero: true } } } });
+  const v = await prisma.projetoOs.findFirst({ where: { id: vinculoId, projetoId, empresaId: ator.empresaId, ...daOs(ator.escopoOrdens ?? {}) }, select: { origem: true, ordemServico: { select: { id: true, numero: true } } } });
   if (!v) throw new ErroProjeto(null, MSG_OS_NAO_ENCONTRADA, 404);
   if (v.origem !== "VINCULADA") throw new ErroProjeto(null, MSG_SO_VINCULADA, 409);
   await prisma.$transaction(async (tx) => {
