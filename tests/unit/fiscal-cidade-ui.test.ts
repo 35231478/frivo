@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * DADOS FISCAIS (22/12), num DOM de verdade com o fetch falso:
- *  - StatusTiposNota: um cartão por tipo de nota com o estado, o texto, "Ver o que falta" e o atalho;
+ *  - BlocosNotas: alertas no topo e um bloco por tipo de nota, uma linha por função com o status e o botão;
  *  - PassoAPassoCidade: sem código, pede o código; com 7 dígitos, lê /api/fiscal/cidade e mostra cada passo com o
  *    estado; "Atualizar" lê de novo; o erro do servidor (503: emissor desligado) aparece no lugar; trocar a versão
  *    (depois de salvar) refaz a leitura.
@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { statusNfe, statusNfse } from "@/lib/nfse/cidade";
+import { blocosDasNotas } from "@/lib/nfse/cidade";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next/link", () => ({ default: ({ href, children, ...r }: any) => createElement("a", { href, ...r }, children) }));
@@ -46,20 +46,26 @@ const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Pr
 const $ = (s: string) => document.querySelector(s) as HTMLElement | null;
 const $$ = (s: string) => [...document.querySelectorAll(s)] as HTMLElement[];
 
-describe("StatusTiposNota", () => {
-  it("um cartão por tipo, com o estado, o que falta e o atalho", async () => {
-    const { StatusTiposNota } = await import("@/components/fiscal/status-tipos-nota");
-    const tipos = [
-      statusNfse({ status: "ATIVO", pendencias: [], ambiente: "HOMOLOGACAO", href: "#emitente-nfse" }),
-      statusNfe({ inscricaoEstadual: false, naturezas: 1, regras: 0, produtosSemNcm: 2, certificado: true, href: "/configuracoes/nfe-produto" }),
-    ];
-    await act(async () => { root.render(createElement(StatusTiposNota, { tipos })); });
-    expect($$("[data-tipo-nota]").map((c) => [c.dataset.tipoNota, c.dataset.estado])).toEqual([["NFSE", "PRONTA"], ["NFE", "INCOMPLETA"]]);
-    expect($("[data-tipo-nota=NFSE] [data-faltas-tipo]")).toBeNull();
-    expect($("[data-tipo-nota=NFE] [data-faltas-tipo]")!.textContent).toContain("Regra fiscal (CFOP, CSOSN/CST, PIS e COFINS)");
-    expect($("[data-tipo-nota=NFE] [data-faltas-tipo]")!.textContent).toContain("NCM em 2 produtos");
-    expect($("[data-tipo-nota=NFSE] [data-configurar-tipo]")!.getAttribute("href")).toBe("#emitente-nfse");
-    expect($("[data-tipo-nota=NFE] [data-configurar-tipo]")!.getAttribute("href")).toBe("/configuracoes/nfe-produto");
+describe("BlocosNotas", () => {
+  it("alerta do certificado vencido, blocos com uma linha por função, status e botão para corrigir", async () => {
+    const { BlocosNotas } = await import("@/components/fiscal/status-tipos-nota");
+    const r = blocosDasNotas({
+      emitente: { status: "ERRO", pendencias: [], ultimoErro: "CNPJ recusado" },
+      certificado: { validoAte: "2026-12-19T00:00:00.000Z", dias: -3, vencido: true, vencendo: false },
+      aviso: { ativo: false, registradoEm: null, erro: null, desatualizado: false },
+      nfe: { inscricaoEstadual: true, naturezas: 1, regras: 1, produtosSemNcm: 0 }, hrefNfe: "/configuracoes?secao=nfe-produto",
+    });
+    await act(async () => { root.render(createElement(BlocosNotas, r)); });
+    expect($$("[data-alerta-nota]").map((a) => a.dataset.alertaNota)).toEqual(["certificado-vencido", "emissor-recusou"]);
+    expect($("[data-acao-alerta=certificado-vencido]")!.getAttribute("href")).toBe("#certificado-a1");
+    expect($$("[data-tipo-nota]").map((b) => b.dataset.tipoNota)).toEqual(["NFSE", "NFE"]);
+    expect($$("[data-linha-nota]").map((l) => [l.dataset.linhaNota, l.querySelector("[data-estado-linha]")!.textContent])).toEqual([
+      ["emissao-nfse", "Recusado"], ["certificado", "Vencido"], ["aviso", "Desconfigurado"], ["emissao-nfe", "Em breve"], ["regras-nfe", "Configurado"],
+    ]);
+    expect($("[data-acao-linha=emissao-nfse]")!.textContent).toBe("Corrigir");
+    expect($("[data-acao-linha=emissao-nfse]")!.getAttribute("href")).toBe("#emitente-nfse");
+    expect($("[data-acao-linha=regras-nfe]")!.getAttribute("href")).toBe("/configuracoes?secao=nfe-produto");
+    expect($("[data-acao-linha=emissao-nfe]")).toBeNull();
   });
 });
 

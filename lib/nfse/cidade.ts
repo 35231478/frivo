@@ -124,42 +124,73 @@ export function passoAPassoDaCidade(cidade: CidadeEmissor | null, e: SituacaoDaE
   };
 }
 
-/* ───────── Status por tipo de nota ───────── */
+// ── Blocos de notas (22/12, como em Configurações › Notas fiscais do Conta Azul): uma linha por função, com o
+// status (Configurado, Desconfigurado, Recusado...) e o botão que leva a corrigir. Só leitura do que já está guardado.
 
-export type EstadoTipoNota = "PRONTA" | "INCOMPLETA" | "NAO_CONFIGURADA" | "ERRO" | "EM_BREVE";
-export const ROTULO_ESTADO_TIPO: Record<EstadoTipoNota, string> = {
-  PRONTA: "Configurada",
-  INCOMPLETA: "Configuração incompleta",
-  NAO_CONFIGURADA: "Não configurada",
-  ERRO: "Erro no emissor",
-  EM_BREVE: "Regras prontas · emissão em breve",
+export type EstadoLinha = "CONFIGURADO" | "DESCONFIGURADO" | "RECUSADO" | "VENCIDO" | "VENCENDO" | "EM_BREVE";
+export const ROTULO_ESTADO_LINHA: Record<EstadoLinha, string> = {
+  CONFIGURADO: "Configurado", DESCONFIGURADO: "Desconfigurado", RECUSADO: "Recusado", VENCIDO: "Vencido", VENCENDO: "Vence em breve", EM_BREVE: "Em breve",
 };
+export interface LinhaNota { id: string; titulo: string; estado: EstadoLinha; detalhe: string | null; acao: string | null; href: string }
+export interface BlocoNota { tipo: "NFSE" | "NFE"; titulo: string; linhas: LinhaNota[] }
+export interface AlertaNota { id: string; tom: "erro" | "atencao"; titulo: string; texto: string; acao: string; href: string }
 
-export interface StatusTipoNota { tipo: "NFSE" | "NFE"; titulo: string; estado: EstadoTipoNota; faltas: string[]; texto: string; href: string }
-
-/** NFS-e: do status do emitente e das pendências (lib/nfse/regras.ts) */
-export function statusNfse(p: { status: "NAO_CONFIGURADO" | "PENDENTE" | "ATIVO" | "ERRO"; pendencias: string[]; ambiente: "HOMOLOGACAO" | "PRODUCAO"; ultimoErro?: string | null; href: string }): StatusTipoNota {
-  const estado: EstadoTipoNota = { ATIVO: "PRONTA", ERRO: "ERRO", PENDENTE: "INCOMPLETA", NAO_CONFIGURADO: "NAO_CONFIGURADA" }[p.status] as EstadoTipoNota;
-  const texto = estado === "PRONTA" ? `Emite notas de serviço em ${p.ambiente === "PRODUCAO" ? "Produção" : "Homologação (testes)"}.`
-    : estado === "ERRO" ? (p.ultimoErro || "O emissor recusou o cadastro. Confira os dados e salve de novo.")
-    : p.pendencias.length ? `Falta: ${p.pendencias.length} ${p.pendencias.length === 1 ? "item" : "itens"}.` : "Salve os dados fiscais para cadastrar a empresa no emissor.";
-  return { tipo: "NFSE", titulo: "NFS-e (nota de serviço)", estado, faltas: estado === "PRONTA" ? [] : p.pendencias, texto, href: p.href };
+export interface EntradaBlocos {
+  emitente: { status: "NAO_CONFIGURADO" | "PENDENTE" | "ATIVO" | "ERRO"; pendencias: string[]; ultimoErro?: string | null };
+  certificado: { validoAte: string | null; dias: number | null; vencido: boolean; vencendo: boolean } | null;
+  aviso: { ativo: boolean; registradoEm: string | null; erro: string | null; desatualizado: boolean };
+  nfe: { inscricaoEstadual: boolean; naturezas: number; regras: number; produtosSemNcm: number };
+  hrefNfe: string;
 }
 
-/**
- * NF-e de produto: a emissão ainda não está no Frivo; o status diz se as regras (naturezas e regras fiscais), a
- * inscrição estadual e o NCM dos produtos já estão prontos para quando ela chegar.
- */
-export function statusNfe(p: { inscricaoEstadual: boolean; naturezas: number; regras: number; produtosSemNcm: number; certificado: boolean; href: string }): StatusTipoNota {
-  const faltas: string[] = [];
-  if (!p.inscricaoEstadual) faltas.push("Inscrição estadual em Dados da empresa");
-  if (!p.naturezas) faltas.push("Natureza de operação (ex.: Venda)");
-  if (!p.regras) faltas.push("Regra fiscal (CFOP, CSOSN/CST, PIS e COFINS)");
-  if (p.produtosSemNcm) faltas.push(`NCM em ${p.produtosSemNcm} ${p.produtosSemNcm === 1 ? "produto" : "produtos"}`);
-  if (!p.certificado) faltas.push("Certificado digital A1 (o mesmo da NFS-e)");
-  const nada = !p.naturezas && !p.regras;
-  const estado: EstadoTipoNota = faltas.length ? (nada ? "NAO_CONFIGURADA" : "INCOMPLETA") : "EM_BREVE";
-  const texto = estado === "EM_BREVE" ? "Tudo pronto. A emissão da NF-e de produto pelo Frivo ainda não está disponível."
-    : `Falta: ${faltas.length} ${faltas.length === 1 ? "item" : "itens"}. A emissão da NF-e de produto ainda não está disponível.`;
-  return { tipo: "NFE", titulo: "NF-e (nota de produto)", estado, faltas, texto, href: p.href };
+const dataBr = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "");
+
+export function blocosDasNotas(e: EntradaBlocos): { alertas: AlertaNota[]; blocos: BlocoNota[] } {
+  const em = e.emitente;
+  const emissao: LinhaNota = em.status === "ATIVO"
+    ? { id: "emissao-nfse", titulo: "Emissão de NFS-e", estado: "CONFIGURADO", detalhe: null, acao: "Editar", href: "#emitente-nfse" }
+    : em.status === "ERRO"
+      ? { id: "emissao-nfse", titulo: "Emissão de NFS-e", estado: "RECUSADO", detalhe: em.ultimoErro?.trim() || "O emissor recusou o cadastro.", acao: "Corrigir", href: "#emitente-nfse" }
+      : { id: "emissao-nfse", titulo: "Emissão de NFS-e", estado: "DESCONFIGURADO", detalhe: em.pendencias.length ? `Falta: ${em.pendencias.join("; ")}.` : null, acao: em.status === "PENDENTE" ? "Reconfigurar" : "Configurar", href: "#emitente-nfse" };
+
+  const c = e.certificado;
+  const cert: LinhaNota = !c
+    ? { id: "certificado", titulo: "Certificado digital A1", estado: "DESCONFIGURADO", detalhe: "Nenhum certificado enviado.", acao: "Enviar certificado", href: "#certificado-a1" }
+    : c.vencido
+      ? { id: "certificado", titulo: "Certificado digital A1", estado: "VENCIDO", detalhe: `Venceu em ${dataBr(c.validoAte)}.`, acao: "Atualizar certificado", href: "#certificado-a1" }
+      : c.vencendo
+        ? { id: "certificado", titulo: "Certificado digital A1", estado: "VENCENDO", detalhe: `Vence em ${dataBr(c.validoAte)}${c.dias != null ? ` (${c.dias} dias)` : ""}.`, acao: "Atualizar certificado", href: "#certificado-a1" }
+        : { id: "certificado", titulo: "Certificado digital A1", estado: "CONFIGURADO", detalhe: c.validoAte ? `Válido até ${dataBr(c.validoAte)}.` : null, acao: null, href: "#certificado-a1" };
+
+  const a = e.aviso;
+  const aviso: LinhaNota = a.ativo && a.erro
+    ? { id: "aviso", titulo: "Aviso automático do emissor", estado: "RECUSADO", detalhe: a.erro, acao: "Corrigir", href: "#aviso-emissor" }
+    : a.ativo && a.desatualizado
+      ? { id: "aviso", titulo: "Aviso automático do emissor", estado: "DESCONFIGURADO", detalhe: "O ambiente mudou: gere o endereço de novo.", acao: "Reconfigurar", href: "#aviso-emissor" }
+      : a.ativo
+        ? { id: "aviso", titulo: "Aviso automático do emissor", estado: "CONFIGURADO", detalhe: a.registradoEm ? `Ligado desde ${dataBr(a.registradoEm)}.` : null, acao: null, href: "#aviso-emissor" }
+        : { id: "aviso", titulo: "Aviso automático do emissor", estado: "DESCONFIGURADO", detalhe: "A situação das notas só atualiza ao abrir cada uma.", acao: "Configurar", href: "#aviso-emissor" };
+
+  const n = e.nfe;
+  const faltasRegras = [
+    !n.inscricaoEstadual && "inscrição estadual (em Dados da empresa)", !n.naturezas && "natureza de operação", !n.regras && "regra fiscal",
+    n.produtosSemNcm > 0 && `NCM em ${n.produtosSemNcm} ${n.produtosSemNcm === 1 ? "produto" : "produtos"}`,
+  ].filter(Boolean) as string[];
+  const regras: LinhaNota = faltasRegras.length
+    ? { id: "regras-nfe", titulo: "Regras de impostos da NF-e", estado: "DESCONFIGURADO", detalhe: `Falta: ${faltasRegras.join("; ")}.`, acao: "Configurar", href: e.hrefNfe }
+    : { id: "regras-nfe", titulo: "Regras de impostos da NF-e", estado: "CONFIGURADO", detalhe: `${n.naturezas} ${n.naturezas === 1 ? "natureza" : "naturezas"} e ${n.regras} ${n.regras === 1 ? "regra" : "regras"}.`, acao: "Editar", href: e.hrefNfe };
+  const emissaoNfe: LinhaNota = { id: "emissao-nfe", titulo: "Emissão de NF-e", estado: "EM_BREVE", detalhe: "A emissão da NF-e de produto pelo Frivo ainda não está disponível; as regras já podem ser preparadas.", acao: null, href: e.hrefNfe };
+
+  const alertas: AlertaNota[] = [];
+  if (c?.vencido) alertas.push({ id: "certificado-vencido", tom: "erro", titulo: "Seu certificado A1 está vencido", texto: "Envie um certificado novo para continuar emitindo NFS-e.", acao: "Atualizar certificado", href: "#certificado-a1" });
+  else if (c?.vencendo) alertas.push({ id: "certificado-vencendo", tom: "atencao", titulo: "Seu certificado A1 vence em breve", texto: `Vence em ${dataBr(c.validoAte)}. Envie o novo antes para não parar a emissão.`, acao: "Atualizar certificado", href: "#certificado-a1" });
+  if (em.status === "ERRO") alertas.push({ id: "emissor-recusou", tom: "erro", titulo: "O emissor recusou o cadastro da empresa", texto: em.ultimoErro?.trim() || "Confira os dados e salve de novo.", acao: "Corrigir", href: "#emitente-nfse" });
+
+  return {
+    alertas,
+    blocos: [
+      { tipo: "NFSE", titulo: "Nota fiscal de serviço (NFS-e)", linhas: [emissao, cert, aviso] },
+      { tipo: "NFE", titulo: "Nota fiscal de produto (NF-e)", linhas: [emissaoNfe, regras] },
+    ],
+  };
 }
