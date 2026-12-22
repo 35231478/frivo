@@ -251,6 +251,10 @@ estado deles continua no formulário.
   - Nova fatura e Editar fatura.
   - A página da conta financeira. A Nova conta financeira continua gaveta, como no CA.
   - Novo pedido de compra avulso.
+  - Novo orçamento e Editar orçamento (depois do #1266). Embutido na OS, o formulário fica como era.
+  - Os cadastros do operacional: Nova OS, Novo cliente, Novo colaborador, Novo equipamento, Novo veículo e Novo PMOC.
+    Os mesmos formulários abertos no painel sobre a lista ou na ficha ficam como eram. O Cancelar que serve dentro e fora
+    da tela cheia é o `SairDaTela`.
 - **Ordem dos campos, como no CA.** A contraparte fica sozinha na 1ª linha. Na 2ª linha vêm competência, descrição e
   valor. Na 3ª, rateio, categoria, centro de custo e código.
 
@@ -267,6 +271,15 @@ Distância do topo da janela ao 1º campo (ou ao 1º bloco, quando a tela não t
 | Detalhes da receita (1º bloco) | 93 → 80 | 93 → 80 | 89 → 80 |
 | Detalhes da despesa (1º bloco) | 93 → 80 | 93 → 80 | 69 → 80 |
 | Novo pedido avulso (1º campo) | 281 → 194 | 291 → 204 | 417 → 312 |
+| Novo orçamento (1º campo) | 333 → 246 | 333 → 246 | 545 → 406 |
+| Editar orçamento (1º campo) | 319 → 246 | 319 → 246 | 529 → 406 |
+| Nova OS (1º campo) | 243 → 172 | 243 → 172 | 241 → 172 |
+| Novo cliente (1º campo) | 320 → 236 | 320 → 236 | 352 → 220 |
+| Novo colaborador (1º campo) | 460 → 389 | 460 → 389 | 513 → 444 |
+| Novo equipamento (1º campo) | 410 → 343 | 410 → 343 | 652 → 587 |
+| Novo veículo (1º campo) | 510 → 401 | 524 → 415 | 812 → 685 |
+| Novo PMOC (1º campo) | 301 → 254 | 301 → 254 | 291 → 246 |
+| Orçamento, OS, cliente, colaborador, equipamento e veículo (1º bloco) | 147 a 189 → 80 | 147 a 189 → 80 | 145 a 219 → 80 |
 
 O conteúdo começa a 80px do topo em todas as telas, como no CA: 64px da barra e 16px de respiro. Na Nova receita, a
 diferença até o 1º campo é o título do cartão "Informações do lançamento", que o CA também tem.
@@ -277,9 +290,10 @@ desce 11px (de 69 para 80), porque a barra antiga do celular era mais baixa.
 
 **Ficou de fora, com o motivo:**
 
-- **Orçamento/venda novo e editar.** A sessão Boletos (dona dos PRs #1266 e #1253) concordou que embrulhemos só as
-  páginas, sem tocar no `orcamento-form.tsx`, e com o rodapé usando o mesmo envio do formulário. A sessão Portal ainda
-  não respondeu. Fica para quando ela responder.
+- **Novo contrato.** O `contrato-form.tsx` está em quatro PRs abertos de outras sessões (#1344, #1339, #1335 e #1294).
+  Fica para depois deles.
+- **Editar cliente, colaborador, equipamento, veículo e PMOC.** Abrem como ficha ou painel sobre a lista, como no
+  Field; mudar isso é outra decisão.
 - **Editar pedido de compra.** É a página `compras/pedidos/[id]`, que está no #1297. A sessão de Compras pediu para
   esperar esse PR entrar.
 - **Transferência.** Hoje é uma gaveta (`components/financeiro/transferencia-gaveta.tsx`), e esse arquivo está no #1308
