@@ -1,7 +1,7 @@
 import { pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
+import { TITULO_IMPOSTOS_NOTAS, URL_IMPOSTOS_NOTAS } from "@/lib/financeiro/impostos-notas";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefDre } from "@/lib/financeiro/dre";
-import { TITULO_IMPOSTOS_NOTAS, URL_IMPOSTOS_NOTAS } from "@/lib/financeiro/impostos-notas";
 import { TITULO_DRE_CENTROS, URL_DRE_CENTROS } from "@/lib/financeiro/dre-centros";
 import { TITULO_MARGEM, URL_MARGEM } from "@/lib/financeiro/margem";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
