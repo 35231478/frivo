@@ -112,3 +112,19 @@ Prints (dados de demonstração do QA local): `docs/acesso-contador/prints/conta
   `automatico` e `chave_automatica` já ficam para o envio automático do PR 6).
 
 Prints (dados de demonstração do QA local): `docs/acesso-contador/prints/pacote-contador-*`.
+
+### Decisão do Edione (22/12): perfil Contador exige a verificação em duas etapas
+
+- O perfil Contador que nasce no primeiro convite já exige a verificação em duas etapas. O contador cria a senha pelo
+  link, entra e cai na tela de ligar o código do celular (o fluxo do PR 2). A rota das duas etapas é da própria conta,
+  liberada no somente leitura; as gravações do financeiro continuam recusadas.
+- Em Configurações > Perfis de acesso, um perfil novo do tipo Contador já abre com a caixa "Exigir verificação em duas
+  etapas" marcada (dá para desmarcar).
+- Vale só para o perfil criado daqui em diante. O perfil Contador que a empresa já tem fica como está; o convite usa
+  esse perfil sem ligar nada nele.
+- A tela do convite diz "No primeiro acesso, ele também liga a verificação em duas etapas" só quando o perfil da
+  empresa exige (ou quando ainda não existe e vai nascer exigindo).
+- O limite de 2 contadores por empresa continua (PR 4).
+- SQL: nenhum (a coluna `exigir_dois_fatores` é do PR 2).
+
+Prints: `docs/acesso-contador/prints/contador-2fa-*`.
