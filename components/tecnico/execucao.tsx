@@ -216,8 +216,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const atividadeId = x.atividade.id;
   const { motor, config, usuario } = useTecnico();
   const agora = useAgora(); // o selo de prazo é calculado na hora (o retrato fica guardado no aparelho)
-  // Antes do "Cheguei", tudo é só leitura (a execução abre com ele)
-  const so = x.bloqueada || previa;
+  // Antes do "Cheguei", tudo é só leitura (a execução abre com ele). Sem permissão de registrar (só OS › Visualizar),
+  // também: nada vai para a fila que o servidor recusaria (varredura do app, 22/12)
+  const so = x.bloqueada || previa || !usuario.podeGravar;
   // T3 (11): o leitor único "Ler etiqueta ou QR" (QR da Frivo, código de barras/nº de série, foto da etiqueta)
   const [scan, setScan] = useState(false);
   const [lista, setLista] = useState(false);
@@ -298,6 +299,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
     aba: previa ? undefined : aba,
     // N4 (decisão do Edione): OS de dia futuro, sem "Cheguei" nem "A caminho" — a data no lugar do botão
     diaFuturo: chegada.futuro ? c.dia : null,
+    somenteConsulta: !usuario.podeGravar,
   });
   const adicionalAberto = adicional && adicional !== "novo" ? adicionalAtual(x.adicionais, adicional) : null;
   // B7 (auditoria 05/12): o que o servidor não aceitou desta OS e SEGURA as próximas (o chat, o QR e a despesa recusados

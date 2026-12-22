@@ -124,6 +124,8 @@ afterEach(() => {
 });
 
 const USUARIO = { id: "uT", nome: "João Silva", email: "joao@clima.com", empresaNome: "Clima Total", podeGravar: true };
+/** Quem está no app (o teste do acesso só de consulta troca e devolve) */
+let usuarioDoTeste = USUARIO;
 async function montar(filho: any, config?: any) {
   const { ProvedorTecnico } = await import("@/components/tecnico/contexto");
   const { IndicadorSync } = await import("@/components/tecnico/indicador-sync");
@@ -132,7 +134,7 @@ async function montar(filho: any, config?: any) {
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
-  await act(async () => { root.render(createElement(ProvedorTecnico, { usuario: USUARIO, config, motorPronto: motor, children: [createElement(Topo, { key: "t" }), createElement("div", { key: "c" }, filho)] })); });
+  await act(async () => { root.render(createElement(ProvedorTecnico, { usuario: usuarioDoTeste, config, motorPronto: motor, children: [createElement(Topo, { key: "t" }), createElement("div", { key: "c" }, filho)] })); });
   await esperar();
 }
 const esperar = async (n = 8) => { for (let i = 0; i < n; i++) await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); };
@@ -569,6 +571,23 @@ describe("Visualizado em (parte 14): a 1ª abertura da atividade vai na fila", (
     const enviouVisualizada = () => fetchFalso.mock.calls.some(([u, init]: any[]) => u === "/api/tecnico/sync" && String(init?.body).includes('"visualizada"'));
     for (let i = 0; i < 40 && !enviouVisualizada(); i++) await esperar(1);
     expect(enviouVisualizada()).toBe(true);
+  });
+});
+
+describe("acesso só de consulta (OS › Visualizar; varredura do app, 22/12)", () => {
+  it("abrir a OS não grava nada (o servidor recusaria e o app ficava em 'Não enviado') e o rodapé diz o porquê, sem Cheguei", async () => {
+    usuarioDoTeste = { ...USUARIO, podeGravar: false };
+    try {
+      await motor.baixarRetrato("aA");
+      // sem sinal, como no teste da parte 14: o que entrasse na fila ficaria nela
+      online = false;
+      await abrirOs("aA");
+      // o mesmo tempo que a "visualizada" leva para entrar na fila de quem grava (o teste da parte 14)
+      for (let i = 0; i < 40; i++) await esperar(1);
+      expect(await banco.fila()).toEqual([]);
+      expect($("[data-cheguei]")).toBeNull();
+      expect($("[data-acao-principal='consulta']")?.textContent).toBe("Somente consulta. Para registrar a execução é preciso a permissão OS › Editar ou OS › Concluir.");
+    } finally { usuarioDoTeste = USUARIO; }
   });
 });
 

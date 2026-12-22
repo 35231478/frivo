@@ -338,7 +338,7 @@ export function useVista(): Vista | null {
 /* ───────── Uma atividade: retrato guardado + fila, com o servidor ao fundo ───────── */
 
 export function useAtividade(atividadeId: string) {
-  const { motor, estado } = useTecnico();
+  const { motor, estado, usuario } = useTecnico();
   const [retrato, setRetrato] = useState<RetratoAtividade | null>(null);
   const [fila, setFila] = useState<OperacaoFila[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -368,14 +368,16 @@ export function useAtividade(atividadeId: string) {
   // toque, com ou sem sinal). Uma vez por aparelho; o servidor só grava a 1ª de todas e só a do técnico da atividade
   const viu = useRef(false);
   useEffect(() => {
-    if (!motor || !retrato || viu.current) return;
+    // Só OS › Visualizar: o servidor recusa toda gravação desse acesso; a "visualizada" deixava o app em "Não enviado"
+    // só por abrir a OS (varredura do app, 22/12)
+    if (!motor || !retrato || viu.current || !usuario.podeGravar) return;
     viu.current = true;
     const chave = `frivo:visualizada:${atividadeId}`;
     try { if (localStorage.getItem(chave)) return; } catch { return; }
     motor.registrar([{ tipo: "visualizada", atividadeId }])
       .then((feitas) => { try { localStorage.setItem(chave, "1"); } catch { /* sem armazenamento: tenta de novo na próxima abertura */ } setFila((f) => [...f, ...feitas]); })
       .catch(() => { viu.current = false; });
-  }, [motor, retrato, atividadeId]);
+  }, [motor, retrato, atividadeId, usuario.podeGravar]);
 
   const tela = useMemo(() => (retrato ? estadoDaAtividade(retrato, fila) : null), [retrato, fila]);
   const iniciou = useRef(false);

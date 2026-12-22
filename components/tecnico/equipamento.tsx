@@ -139,7 +139,7 @@ interface Props {
 export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeLegenda: podeLegendaDaOs, daUnidade, ultimoToque = null, r, fila, abrirNasFotos = false }: Props) {
   const atividadeId = x.atividade.id;
   const equipamentoId = e.equipamento.id;
-  const { motor, config } = useTecnico();
+  const { motor, config, usuario } = useTecnico();
   // N6: o equipamento que ELE cadastrou em campo nesta OS se desfaz pelo ⋯, antes de concluir
   const desfazivel = !!r && !!fila && podeDesfazerCadastro(x, fila, equipamentoId);
   async function desfazerCadastro() {
@@ -159,7 +159,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   // T5: tirar da OS o equipamento vinculado em campo (por ele, ou ele é o responsável)
   const desvincular = useDesvincular({ r, x, registrar });
   const desvinculavel = desvincular.regra(e).pode;
-  const so = x.bloqueada;
+  // Sem permissão de registrar (só OS › Visualizar): só leitura, como a OS encerrada (varredura do app, 22/12)
+  const so = x.bloqueada || !usuario.podeGravar;
   const marca = { osNumero: x.os.numero, endereco };
   const [atencao, setAtencao] = useState<ItemTela | null>(null);
   const [mostrarFaltas, setMostrarFaltas] = useState(false);
