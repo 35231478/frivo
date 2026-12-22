@@ -531,9 +531,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                   </section>
                 </div>
                 <aside className="rounded-card border border-surface-border bg-white p-4 sm:p-5 min-w-0 self-start" data-contatos-cliente>
-                  <h2 className="text-sm font-semibold text-ink mb-3" data-titulo-contatos>Contatos ({contatosAtivos.length})</h2>
                   <fieldset disabled={!pode("clientes", "editar")} className="min-w-0">
+                    {/* Como no Field: "Contatos (N)" e o Novo contato na mesma linha; sem contatos, só o aviso (nada de cartão alto vazio) */}
                     <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
+                      titulo={<h2 className="text-sm font-semibold text-ink" data-titulo-contatos>Contatos ({contatosAtivos.length})</h2>}
                       onContatos={(ativos) => setContatosAtivos(ativos.map((c) => ({ id: c.id, nome: c.nome })))} />
                   </fieldset>
                 </aside>

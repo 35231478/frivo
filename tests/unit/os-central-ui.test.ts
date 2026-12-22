@@ -555,8 +555,10 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
     expect([selo("chegou").textContent, selo("chegou").getAttribute("data-tom")]).toEqual(["Agendada", "acento"]);
     expect([selo("ontem").textContent, selo("andamento").textContent, selo("sem-avisos").textContent]).toEqual(["Agendada", "Em andamento", "Agendada"]);
     expect(selo("andamento").getAttribute("data-tom")).toBe("atencao");
-    // o resumo do título não muda: deslocamento não é concluída
-    expect(texto("[data-resumo-painel]")).toBe("5 atividades");
+    // o resumo do título não muda: deslocamento não é concluída, então a segunda linha (que só repetiria "5 atividades")
+    // nem aparece, como no Field (só "Atividades (n/20)")
+    expect($("[data-resumo-painel]")).toBeNull();
+    expect(texto("[data-titulo-atividades]")).toContain("5");
     // ao abrir a atividade, o seletor de status do escritório continua com os quatro status gravados (deslocamento não é opção)
     await clicar($("[data-atividade='desloc'] [data-abrir-atividade]"));
     const opcoes = [...$("[data-atividade='desloc'] select")!.querySelectorAll("option")].map((o) => o.textContent);
