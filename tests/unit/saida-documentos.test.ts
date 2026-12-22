@@ -133,3 +133,56 @@ describe("documentos da obra", () => {
     expect(escritos).not.toContain("Saldo");
   });
 });
+
+describe("os PDFs desenhados (lib/pdf/desenho): nome longo e fim de folha", () => {
+  const folha = async (m: { empresa: string; titulo: string }) => {
+    const doc = await PDFDocument.create();
+    const d = new Desenho(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold), { ...m, geradoEm: "22/12/2026" });
+    const escritos: { t: string; x: number; y: number; fim: number }[] = [];
+    const original = d.escrever.bind(d);
+    d.escrever = (t, x, y, op = {}) => { escritos.push({ t, x, y, fim: x + (op.fonte ?? d.normal).widthOfTextAtSize(t.replace(/\n/g, " "), op.tamanho ?? 10) }); original(t, x, y, op); };
+    return { d, escritos };
+  };
+  const LONGO = "Associação Beneficente de Climatização e Engenharia Térmica São João Batista da Conceição do Araguaia Ltda";
+
+  it("no topo da folha, o nome da empresa para antes do título", async () => {
+    const { d, escritos } = await folha({ empresa: LONGO, titulo: `Contrato assinado — ${LONGO}` });
+    d.novaPagina();
+    expect(escritos).toHaveLength(2);
+    expect(escritos[0].t).toMatch(/^Contrato|^Associação/);
+    const [esq, dir] = [...escritos].sort((a, b) => a.x - b.x);
+    expect(esq.fim).toBeLessThan(dir.x);
+  });
+  it("o título grande quebra em linhas e não passa da margem", async () => {
+    const { d, escritos } = await folha({ empresa: "Polar", titulo: "Termo" });
+    d.novaPagina(); escritos.length = 0;
+    const y = d.y;
+    d.tituloGrande(LONGO, 18, 26);
+    expect(escritos.length).toBeGreaterThan(1);
+    for (const e of escritos) expect(e.fim).toBeLessThanOrEqual(d.largura - 42);
+    expect(d.y).toBeGreaterThan(y + 26);
+  });
+  it("o título da seção não fica sozinho no fim da folha", async () => {
+    const { d } = await folha({ empresa: "Polar", titulo: "Ficha" });
+    d.novaPagina(); d.y = d.fim - 70;
+    d.secao(5, "Dependentes");
+    const folhaDoTitulo = d.paginas.length;
+    d.tabela([{ titulo: "Nome", largura: 200 }], [["Ana\nBia\nCaio"]]);
+    expect(folhaDoTitulo).toBe(2);
+    expect(d.paginas.length).toBe(2);
+  });
+  it("número com o percentual embaixo (ICMS da DANFE) diminui a letra em vez de partir o valor", async () => {
+    const { d, escritos } = await folha({ empresa: "Polar", titulo: "DANFE" });
+    d.novaPagina(); escritos.length = 0;
+    d.tabela([{ titulo: "ICMS", largura: 50, direita: true }], [["2.743.449,10\n18%"]], { tamanho: 7.5 });
+    expect(escritos.map((e) => e.t)).toEqual(["ICMS", "2.743.449,10", "18%"]);
+  });
+});
+
+describe("relatório mensal do contrato", () => {
+  it("os prazos são só dos chamados: as OS do cronograma do PMOC ficam fora", async () => {
+    const { whereCumprimento } = await import("@/lib/prazos/cumprimento-server");
+    expect(whereCumprimento("e1", { contratoId: "c1", semPmoc: true })).toMatchObject({ pmocExecucoes: { none: {} } });
+    expect(whereCumprimento("e1", { contratoId: "c1" })).not.toHaveProperty("pmocExecucoes");
+  });
+});

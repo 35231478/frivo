@@ -82,9 +82,10 @@ export class Desenho {
     this.pagina = this.doc.addPage([this.largura, this.altura]);
     this.paginas.push(this.pagina);
     // Cabeçalho corrido (a capa desenha o seu por cima do topo)
-    this.escrever(this.m.empresa, MARGEM, 30, { tamanho: 8, cor: C.apoio });
-    const titulo = this.caber(this.m.titulo, this.largura / 2, 8, this.normal);
-    this.escrever(titulo, this.largura - MARGEM - this.normal.widthOfTextAtSize(titulo, 8), 30, { tamanho: 8, cor: C.apoio });
+    const titulo = this.caber(this.m.titulo, this.largura / 2, 8, this.normal), larguraTitulo = this.normal.widthOfTextAtSize(titulo, 8);
+    // o nome longo da empresa para antes do título, em vez de passar por cima dele
+    this.escrever(this.caber(this.m.empresa, this.util - larguraTitulo - 16, 8, this.normal), MARGEM, 30, { tamanho: 8, cor: C.apoio });
+    this.escrever(titulo, this.largura - MARGEM - larguraTitulo, 30, { tamanho: 8, cor: C.apoio });
     this.reta(MARGEM, 38, this.largura - MARGEM, 38, C.borda);
     this.y = TOPO_CONTEUDO;
   }
@@ -187,8 +188,16 @@ export class Desenho {
   }
 
   /** Título de seção: numeração, nome e a linha do acento embaixo */
+  /** O título grande do documento: quebra em linhas em vez de sair pela margem. `depois`: da última linha ao que vem */
+  tituloGrande(texto: string, tamanho: number, depois: number) {
+    const linhas = this.linhas(texto, this.util, tamanho, this.negrito);
+    linhas.forEach((t, i) => { this.escrever(t, MARGEM, this.y + i * tamanho * 1.2, { tamanho, fonte: this.negrito }); });
+    this.y += (Math.max(1, linhas.length) - 1) * tamanho * 1.2 + depois;
+  }
+
   secao(numero: number, titulo: string) {
-    this.garantir(60);
+    // o título (36) e o começo do que vem embaixo: nunca o título sozinho no fim da folha
+    this.garantir(96);
     this.escrever(`${numero}. ${titulo}`, MARGEM, this.y, { tamanho: 14, fonte: this.negrito });
     this.y += 22;
     this.reta(MARGEM, this.y, MARGEM + 46, this.y, C.acento, 2);
@@ -237,7 +246,7 @@ export class Desenho {
       const tamanhos = linha.map((v, i) => {
         const largura = colunas[i].largura - 2 * recuo, texto = this.limpo(v);
         if (!colunas[i].direita || !/^[-+]?\s*(R\$)?[-+\s\d.,%]+$/.test(texto)) return tamanho;
-        const w = (colunas[i].negrito ? this.negrito : this.normal).widthOfTextAtSize(texto, tamanho);
+        const fonte = colunas[i].negrito ? this.negrito : this.normal, w = Math.max(...texto.split("\n").map((t) => fonte.widthOfTextAtSize(t, tamanho)));
         return w > largura ? Math.max(5.5, (tamanho * largura) / w - 0.01) : tamanho;
       });
       const celulas = linha.map((v, i) => this.linhas(v, colunas[i].largura - 2 * recuo, tamanhos[i], colunas[i].negrito ? this.negrito : this.normal));
