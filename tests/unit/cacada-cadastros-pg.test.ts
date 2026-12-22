@@ -1,0 +1,114 @@
+/**
+ * Caçada dos cadastros (docs/varredura/cacada-cadastros.md): rotas reais com PostgreSQL real.
+ *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/cacada-cadastros-pg
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { NextRequest } from "next/server";
+import { permissoesTotais } from "@/lib/permissoes";
+
+const URL_PG = process.env.PG_TESTE_URL;
+const SCHEMA = `teste_cacada_cad_${process.pid}`;
+const RAIZ = path.resolve(__dirname, "../..");
+const sessao = vi.hoisted(() => ({ atual: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+
+describe.skipIf(!URL_PG)("Caçada dos cadastros (PostgreSQL real)", () => {
+  let prisma: any;
+  const chamar = async (rota: string, metodo: string, params: Record<string, string>, corpo?: unknown) => {
+    const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
+    const req = new NextRequest("https://app.exemplo.com/x", { method: metodo, headers: { "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+    const r: Response = await mod[metodo](req, { params: Promise.resolve(params) });
+    return { s: r.status, j: await r.json().catch(() => null) };
+  };
+  const criar = (entidade: string, corpo: object) => chamar("cadastros/[entidade]", "POST", { entidade }, corpo);
+  const excluir = (entidade: string, id: string) => chamar("cadastros/[entidade]/[id]/excluir", "POST", { entidade, id }, {});
+  const idDe = (j: any) => (j.item ?? j).id as string;
+
+  beforeAll(async () => {
+    const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=5`;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+    process.env.DATABASE_URL = url;
+    (globalThis as any).prisma = undefined;
+    ({ prisma } = await import("@/lib/prisma"));
+    await prisma.empresa.createMany({ data: [{ id: "e1", nome: "Clima Modelo", cnpj: "1", email: "a@x.exemplo" }, { id: "e2", nome: "Outra", cnpj: "2", email: "b@x.exemplo" }] });
+    await prisma.usuario.create({ data: { id: "u1", empresaId: "e1", nome: "Ana", email: "ana@x.exemplo", senha: "x" } });
+    sessao.atual = { user: { id: "u1", name: "Ana", email: "ana@x.exemplo", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais(), tecnicoId: null } };
+  });
+  afterAll(async () => { await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`); await prisma?.$disconnect(); });
+
+  it("nome repetido é recusado no campo, com 409, e nunca vira erro 500", async () => {
+    for (const [e, extra] of [["motivos-pausa", { tipo: "INTERVALO" }], ["cargos", {}], ["tipos-os", {}]] as const) {
+      expect((await criar(e, { nome: "Almoço da equipe", ...extra })).s, e).toBeLessThan(300);
+      const r = await criar(e, { nome: "almoço da EQUIPE", ...extra });
+      expect(r.s, e).toBe(409);
+      expect(r.j.campos.nome, e).toContain("Já existe");
+    }
+  });
+
+  it("“1.500” grava mil e quinhentos, e “1.234,56” vale", async () => {
+    const a = await criar("produtos", { nome: "Bomba A", valorPadrao: "1.500" });
+    const b = await criar("produtos", { nome: "Bomba B", valorPadrao: "1.234,56" });
+    expect([a.s, b.s].every((s) => s < 300)).toBe(true);
+    const v = async (id: string) => Number((await prisma.produto.findUnique({ where: { id } })).valorPadrao);
+    expect(await v(idDe(a.j))).toBe(1500);
+    expect(await v(idDe(b.j))).toBe(1234.56);
+  });
+
+  it("mensagem de texto longo sai em português", async () => {
+    const r = await criar("cargos", { nome: "x".repeat(5000) });
+    expect(r.s).toBe(400);
+    expect(JSON.stringify(r.j)).not.toMatch(/String must|Required|Expected/);
+  });
+
+  it("excluir: sem uso apaga; em uso recusa e diz onde; de outra empresa é 404", async () => {
+    const livre = idDe((await criar("cargos", { nome: "Cargo livre" })).j), usado = idDe((await criar("cargos", { nome: "Cargo usado" })).j);
+    await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "Caio Inácio", cpf: "1", telefone: "1", cargoId: usado, ativo: false } });
+    expect((await excluir("cargos", livre)).s).toBe(200);
+    expect(await prisma.cargo.findUnique({ where: { id: livre } })).toBeNull();
+    const r = await excluir("cargos", usado);
+    expect(r.s).toBe(409);
+    expect(await prisma.cargo.findUnique({ where: { id: usado } })).not.toBeNull();
+    const alheio = await prisma.cargo.create({ data: { empresaId: "e2", nome: "Alheio" } });
+    expect((await excluir("cargos", alheio.id)).s).toBe(404);
+  });
+
+  it("a pesquisa ignora acento, só dentro da empresa", async () => {
+    const { BUSCA_SEM_ACENTO, idsSemAcento } = await import("@/lib/busca-sem-acento");
+    const { whereClientes } = await import("@/lib/listas/filtros");
+    const c = await prisma.cliente.create({ data: { empresaId: "e1", nome: "Clínica São João", cpfCnpj: "11" } });
+    await prisma.cliente.create({ data: { empresaId: "e2", nome: "Clínica São João", cpfCnpj: "11" } });
+    const { where } = whereClientes("e1", { busca: "clinica sao" }, await BUSCA_SEM_ACENTO.clientes("e1", "clinica sao"));
+    expect((await prisma.cliente.findMany({ where })).map((x: any) => x.id)).toEqual([c.id]);
+    expect(await BUSCA_SEM_ACENTO.colaboradores("e1", "inacio")).toEqual([{ id: { in: ["t1"] } }]);
+    expect(await BUSCA_SEM_ACENTO.equipamentos("e1", "clinica")).toHaveLength(1);
+    expect(await BUSCA_SEM_ACENTO.veiculos("e1", "inacio")).toHaveLength(1);
+    // % e _ são texto, não curinga
+    expect(await idsSemAcento("Cliente", ["nome"], "e1", "c%a")).toEqual([]);
+  });
+
+  it("equipe com nome repetido e veículo com a mesma placa sem hífen são recusados", async () => {
+    expect((await chamar("equipes", "POST", {}, { nome: "Equipe Água" })).s).toBe(201);
+    const r = await chamar("equipes", "POST", {}, { nome: "equipe agua" });
+    expect(r.s).toBe(409);
+    expect(r.j.campos.nome).toContain("Equipe Água");
+    expect((await chamar("veiculos", "POST", {}, { placa: "ABC-1234", modelo: "Furgão" })).s).toBe(201);
+    expect((await chamar("veiculos", "POST", {}, { placa: "abc 1234", modelo: "Furgão" })).s).toBe(409);
+  });
+});
+
+describe("Leitura de número nos formulários", () => {
+  it("cadastro rápido, preço e comissão leem ponto de milhar e decimal", async () => {
+    const { numeroDigitado } = await import("@/lib/forms/erros");
+    expect([numeroDigitado("1.500"), numeroDigitado("12.50"), numeroDigitado("1.234,56"), numeroDigitado("abc")]).toEqual([1500, 12.5, 1234.56, null]);
+  });
+});
+
+describe("Preferências sem efeito saíram da tela", () => {
+  it("as três chaves que ninguém lê não aparecem mais", async () => {
+    const { readFileSync } = await import("node:fs");
+    const tela = readFileSync(path.join(RAIZ, "components/forms/configuracoes-client.tsx"), "utf8");
+    for (const k of ["clienteRtObrigatorio", "clienteArtObrigatorio", "clienteExigirDocumento"]) expect(tela).not.toContain(k);
+  });
+});
