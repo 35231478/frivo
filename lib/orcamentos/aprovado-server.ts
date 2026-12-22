@@ -35,7 +35,7 @@ async function execucaoSemTecnico(empresaId: string): Promise<ExecucaoPreparada>
 export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string, quemId: string | null): Promise<ResultadoAprovado> {
   const orc = await prisma.orcamento.findFirst({
     where: { id: orcamentoId, empresaId },
-    select: { id: true, tipo: true, status: true, vendedorId: true, criadoPorId: true },
+    select: { id: true, tipo: true, status: true, vendedorId: true, criadoPorId: true, parcelas: true },
   });
   if (!orc || orc.status !== "APROVADO") return { os: { feito: "nao", motivo: "O orçamento não está aprovado." }, cobranca: { feito: "nao", motivo: "O orçamento não está aprovado." } };
   if (orc.tipo !== "COMUM") {
@@ -70,7 +70,9 @@ export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string,
     if (!geraCobranca) cobranca = { feito: "nao", motivo: "Desligado em Configurações. Use Faturar." };
     else if (!(await temModulo(empresaId, "financeiro"))) cobranca = { feito: "nao", motivo: "O módulo Financeiro está desligado." };
     else {
-      const r = await faturarOrcamento({ empresaId, usuarioId, orcamentoId });
+      // Venda avulsa parcelada (22/12): a conta sai já dividida nas parcelas do orçamento (a 1ª no vencimento de sempre)
+      const parcelamento = orc.parcelas && orc.parcelas > 1 ? { quantidade: orc.parcelas } : null;
+      const r = await faturarOrcamento({ empresaId, usuarioId, orcamentoId, parcelamento });
       if (r.tipo === "criada") cobranca = { feito: "criada", numero: r.fatura.numero, id: r.fatura.id };
       else if (r.tipo === "existente") cobranca = { feito: "existente", numero: r.fatura.numero, id: r.fatura.id };
       else cobranca = { feito: "nao", motivo: r.tipo === "nao-encontrado" ? "Orçamento não encontrado." : r.erro };

@@ -1,12 +1,16 @@
 {
- "geradoEm": "2026-11-16",
+ "geradoEm": "2026-12-22",
  "totais": {
   "emoji": 0,
   "hex": 0,
   "informal": 0,
   "exclamacao": 0,
   "titleCase": 0,
-  "textoLongo": 0
+  "textoLongo": 0,
+  "termo": 28,
+  "tom": 25,
+  "fraseLonga": 20,
+  "orientacao": 14
  },
  "totaisExcecoes": {
   "emoji": 0,
@@ -14,7 +18,11 @@
   "informal": 1,
   "exclamacao": 0,
   "titleCase": 10,
-  "textoLongo": 9
+  "textoLongo": 9,
+  "termo": 0,
+  "tom": 0,
+  "fraseLonga": 0,
+  "orientacao": 0
  },
  "arquivos": {
   "emoji": {},
@@ -22,7 +30,90 @@
   "informal": {},
   "exclamacao": {},
   "titleCase": {},
-  "textoLongo": {}
+  "textoLongo": {},
+  "termo": {
+   "app/(auth)/login/page.tsx": 1,
+   "app/api/tecnico/atividades/[atividadeId]/etiqueta/route.ts": 1,
+   "app/api/tecnico/atividades/[atividadeId]/tipo-pela-foto/route.ts": 1,
+   "components/admissao/campos-admissao.tsx": 1,
+   "components/auth/login-form.tsx": 1,
+   "components/cadastros/editores/checklist-tipo.tsx": 2,
+   "components/cadastros/editores/editor-perfil.tsx": 1,
+   "components/estoque/contagem/contar.tsx": 1,
+   "components/os/os-financeiro.tsx": 1,
+   "components/perfil/dois-fatores.tsx": 1,
+   "components/projetos/obra-da-nota.tsx": 1,
+   "components/tecnico/captura.tsx": 1,
+   "components/tecnico/leitor-etiqueta.tsx": 1,
+   "lib/cadastros/registro.ts": 1,
+   "lib/checklist/padrao.ts": 1,
+   "lib/empresa/padroes.ts": 1,
+   "lib/formularios/modelos.ts": 1,
+   "lib/importacao/entidades.ts": 5,
+   "lib/orcamentos/ciclo.ts": 1,
+   "lib/os/ficha/vinculos-field.ts": 1,
+   "lib/tecnico/painel.ts": 1,
+   "lib/tecnico/zoom-camera.ts": 1,
+   "lib/utils.ts": 1
+  },
+  "tom": {
+   "components/comissoes/relatorio-comissoes.tsx": 1,
+   "lib/acesso/recuperacao.ts": 1,
+   "lib/acesso/sem-sessao.ts": 2,
+   "lib/admissao/admissao-server.ts": 1,
+   "lib/comissoes/executor.ts": 1,
+   "lib/comissoes/frase.ts": 1,
+   "lib/desempenho/fechamento-server.ts": 1,
+   "lib/financeiro/cobranca-encargos.ts": 1,
+   "lib/financeiro/conciliacao-permissao.ts": 1,
+   "lib/financeiro/parcelas-server.ts": 1,
+   "lib/financeiro/renegociacao-server.ts": 2,
+   "lib/importacao/despesas-server.ts": 1,
+   "lib/importacao/fotos-equipamentos-server.ts": 1,
+   "lib/importacao/motor.ts": 1,
+   "lib/importacao/receitas-server.ts": 1,
+   "lib/importacao/servidor.ts": 2,
+   "lib/orcamentos/aprovacao-equipe-server.ts": 1,
+   "lib/os/ficha/os-grande.ts": 1,
+   "lib/relatorio-os/situacao.ts": 1,
+   "lib/tecnico/primeiro-acesso.ts": 1,
+   "lib/tecnico/primeiros-dias.ts": 1,
+   "lib/ui/sair-sem-salvar.ts": 1
+  },
+  "fraseLonga": {
+   "components/admissao/painel-admissao.tsx": 1,
+   "components/cadastros/telas/tipos-os.tsx": 1,
+   "components/financeiro/campos-recorrencia.tsx": 1,
+   "components/financeiro/despesas-campo-view.tsx": 1,
+   "components/financeiro/margem-view.tsx": 1,
+   "components/financeiro/retencoes-view.tsx": 1,
+   "components/fiscal/iss-municipios.tsx": 1,
+   "components/forms/configuracoes-client.tsx": 4,
+   "components/implantacao/importar-fotos-equipamentos.tsx": 1,
+   "components/pmoc/planos-da-proposta.tsx": 1,
+   "components/pmoc/pmoc-config-botao.tsx": 1,
+   "lib/cadastros/registro.ts": 1,
+   "lib/email-templates.ts": 1,
+   "lib/folha/planilha.ts": 1,
+   "lib/metricas-app/painel.ts": 1,
+   "lib/pmoc-documento-pdf.ts": 1,
+   "lib/pmoc.ts": 1
+  },
+  "orientacao": {
+   "app/(impressao)/financeiro/contas-receber/[id]/recibo/page.tsx": 1,
+   "app/(publico)/qr/[token]/not-found.tsx": 1,
+   "components/config/checklist-diario-config.tsx": 1,
+   "components/financeiro/campos-recorrencia.tsx": 1,
+   "components/financeiro/conta-financeira-editar.tsx": 1,
+   "components/fiscal/dados-fiscais-client.tsx": 1,
+   "components/forms/cliente-form.tsx": 1,
+   "components/ia/conversa-frivo-ia.tsx": 2,
+   "components/os/conferir-enviar-relatorio.tsx": 1,
+   "components/os/ficha/formularios-aba.tsx": 1,
+   "components/perfil/perfil-client.tsx": 1,
+   "components/pmoc/pmoc-futuras.tsx": 1,
+   "components/tecnico/perfil.tsx": 1
+  }
  },
  "excecoes": {
   "emoji": {},
@@ -57,6 +148,10 @@
     "n": 1,
     "motivo": "Aviso genérico de inativação com artigo/singular da entidade interpolados; o comprimento é o código do template."
    }
-  }
+  },
+  "termo": {},
+  "tom": {},
+  "fraseLonga": {},
+  "orientacao": {}
  }
 }

@@ -1,3 +1,4 @@
+import { daOs, filtroOrdens } from "@/lib/escopo/proprios";
 import { NextRequest, NextResponse } from "next/server";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
@@ -17,7 +18,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const { id } = await params;
   const escopo = escopoDaSessao(guard.session);
   const v = await prisma.atividadeEquipamento.findFirst({
-    where: { id, situacaoAudioUrl: { not: null }, atividade: { empresaId: guard.session.user.empresaId, ...filtroEscopo(escopo) } },
+    where: { id, situacaoAudioUrl: { not: null }, atividade: { empresaId: guard.session.user.empresaId, ...filtroEscopo(escopo), ...daOs(filtroOrdens(guard.session.user)) } },
     select: { situacaoAudioUrl: true },
   });
   if (!v?.situacaoAudioUrl) return NextResponse.json({ erro: "Áudio não encontrado" }, { status: 404 });

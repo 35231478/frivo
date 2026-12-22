@@ -1,8 +1,8 @@
 /**
  * Licitações, fase 1 (PR C) — as DATAS CRÍTICAS do cartão, regra pura (tela, servidor e testes).
  *
- *  - Tipos: esclarecimento, impugnação, visita, envio da proposta, recurso, contrarrazões, assinatura do contrato e
- *    outra. A sessão não é uma data daqui: é a do próprio cartão (sessaoEm), e entra nas listas como "Sessão".
+ *  - Tipos: esclarecimento, impugnação, visita, envio da proposta, recurso, contrarrazões, assinatura do contrato,
+ *    vencimento da ata (criada com a ata da licitação ganha) e outra. A sessão não é uma data daqui: é a do próprio cartão (sessaoEm), e entra nas listas como "Sessão".
  *  - Data com ou sem hora. Sem hora, grava o fim do dia em Brasília (23:59): o prazo vale o dia todo.
  *  - Dias úteis (o prazo de recurso, art. 165 da Lei 14.133: 3 dias úteis; contrarrazões, mais 3): conta a partir do
  *    dia SEGUINTE, pula sábado, domingo e os feriados nacionais. Feriado estadual e municipal não entram: a tela pede
@@ -10,18 +10,19 @@
  *  - Sem vocabulário de ramo: o módulo anda sozinho.
  */
 import { z } from "zod";
+import { ehDiaUtil } from "@/lib/dias-uteis";
 import { chaveDiaBR, chaveDiaCivil, diasAteDiaCivil, horaBR, instanteBR } from "@/lib/fuso";
 
-export const TIPOS_DATA = ["ESCLARECIMENTO", "IMPUGNACAO", "VISITA", "PROPOSTA", "RECURSO", "CONTRARRAZOES", "ASSINATURA", "OUTRA"] as const;
+export const TIPOS_DATA = ["ESCLARECIMENTO", "IMPUGNACAO", "VISITA", "PROPOSTA", "RECURSO", "CONTRARRAZOES", "ASSINATURA", "ATA", "OUTRA"] as const;
 export type TipoData = (typeof TIPOS_DATA)[number];
 export const ROTULO_TIPO_DATA: Record<TipoData, string> = {
   ESCLARECIMENTO: "Pedido de esclarecimento", IMPUGNACAO: "Impugnação", VISITA: "Visita técnica", PROPOSTA: "Envio da proposta",
-  RECURSO: "Recurso", CONTRARRAZOES: "Contrarrazões", ASSINATURA: "Assinatura do contrato", OUTRA: "Outra",
+  RECURSO: "Recurso", CONTRARRAZOES: "Contrarrazões", ASSINATURA: "Assinatura do contrato", ATA: "Vencimento da ata", OUTRA: "Outra",
 };
 /** O nome curto (no cartão e nas listas) */
 export const CURTO_TIPO_DATA: Record<TipoData | "SESSAO" | "DOCUMENTO", string> = {
   ESCLARECIMENTO: "Esclarecimento", IMPUGNACAO: "Impugnação", VISITA: "Visita", PROPOSTA: "Proposta", RECURSO: "Recurso",
-  CONTRARRAZOES: "Contrarrazões", ASSINATURA: "Assinatura", OUTRA: "Data", SESSAO: "Sessão", DOCUMENTO: "Documento",
+  CONTRARRAZOES: "Contrarrazões", ASSINATURA: "Assinatura", ATA: "Ata vence", OUTRA: "Data", SESSAO: "Sessão", DOCUMENTO: "Documento",
 };
 export const ehTipoData = (t: string): t is TipoData => (TIPOS_DATA as readonly string[]).includes(t);
 /** O nome da data: em "Outra", o que a pessoa escreveu */
@@ -41,34 +42,7 @@ export const AVISO_DATAS_DIAS = 3;
 const dois = (n: number) => String(n).padStart(2, "0");
 const chaveUTC = (d: Date) => `${d.getUTCFullYear()}-${dois(d.getUTCMonth() + 1)}-${dois(d.getUTCDate())}`;
 
-/** O domingo de Páscoa (algoritmo de Meeus/Jones/Butcher, calendário gregoriano) */
-function pascoa(ano: number): Date {
-  const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4;
-  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
-  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
-  const mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1;
-  return new Date(Date.UTC(ano, mes - 1, dia));
-}
-
-const cacheFeriados = new Map<number, Set<string>>();
-/** Os feriados NACIONAIS do ano ("AAAA-MM-DD"): os de data fixa (Lei 662/1949, 6.802/1980, 14.759/2023) e a Sexta-feira Santa */
-export function feriadosNacionais(ano: number): Set<string> {
-  let s = cacheFeriados.get(ano);
-  if (!s) {
-    const fixos = ["01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "12-25", ...(ano >= 2024 ? ["11-20"] : [])];
-    const sexta = pascoa(ano); sexta.setUTCDate(sexta.getUTCDate() - 2);
-    s = new Set([...fixos.map((d) => `${ano}-${d}`), chaveUTC(sexta)]);
-    cacheFeriados.set(ano, s);
-  }
-  return s;
-}
-
-/** O dia ("AAAA-MM-DD") é útil: de segunda a sexta e não é feriado nacional */
-export function ehDiaUtil(chave: string): boolean {
-  const d = new Date(`${chave}T00:00:00Z`);
-  const semana = d.getUTCDay();
-  return semana !== 0 && semana !== 6 && !feriadosNacionais(d.getUTCFullYear()).has(chave);
-}
+export { ehDiaUtil, feriadosNacionais } from "@/lib/dias-uteis";
 
 /**
  * O dia final de um prazo de `n` dias úteis contado a partir de `inicio` ("AAAA-MM-DD"): exclui o dia do início e

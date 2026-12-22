@@ -34,9 +34,10 @@ const cadastro = vi.hoisted(() => ({ salvar: vi.fn(), recarregar: vi.fn() }));
 vi.mock("@/components/cadastros/cadastro-padrao", async () => {
   const React = await import("react");
   const PERFIL = { id: "p1", nome: "Supervisor de teste", ativo: true, tipo: "SUPERVISOR", cor: "#7c3aed", descricao: "", permissoes: {} };
+  const CONTADOR = { id: "pC", nome: "Contador do escritório", ativo: true, tipo: "CONTADOR", cor: "#0f766e", descricao: "", permissoes: { financeiro: ["visualizar"] } };
   return {
     salvarCadastro: (...a: unknown[]) => cadastro.salvar(...a),
-    CadastroPadrao: (p: any) => React.createElement("div", null, p.aviso, p.acoesLinha?.(PERFIL, cadastro.recarregar)),
+    CadastroPadrao: (p: any) => React.createElement("div", null, p.aviso, p.acoesLinha?.(PERFIL, cadastro.recarregar), p.acoesLinha?.(CONTADOR, cadastro.recarregar)),
   };
 });
 // N11: a câmera do leitor não existe no teste (abre direto no aviso)
@@ -124,8 +125,8 @@ describe("N11: Esc nas camadas", () => {
     const iframe = $("[data-modal] iframe[data-previa-anexo]")!;
     expect(iframe.className).toContain("w-full");
     expect(iframe.className).not.toContain("800px");
-    // Largura de leitura de documento: o tamanho xl do Modal, a mesma largura máxima da camada antiga (896 px)
-    expect(iframe.closest("[data-modal] > div.relative")!.className).toContain("max-w-4xl");
+    // Largura de leitura de documento: o tamanho grande das janelas (1120 px, lib/ui/janela.ts)
+    expect(iframe.closest("[data-modal] > div.relative")!.className).toContain("max-w-[1120px]");
     await esc();
     expect($("[data-modal]")).toBeNull();
   });
@@ -135,7 +136,7 @@ describe("N11: Esc nas camadas", () => {
     await montar(createElement(AnexosLocal, { onChange: () => {}, anexos: [{ _tempId: "t1", nome: "foto.png", tipo: "image/png", tamanho: 10, conteudo: "data:image/png;base64,AAAA" } as any] }));
     await clicar($("button[title='Visualizar']"));
     expect($("[data-modal] img")).toBeTruthy();
-    expect($("[data-modal] img")!.closest("[data-modal] > div.relative")!.className).toContain("max-w-4xl");
+    expect($("[data-modal] img")!.closest("[data-modal] > div.relative")!.className).toContain("max-w-[1120px]");
     await esc();
     expect($("[data-modal]")).toBeNull();
   });
@@ -226,6 +227,14 @@ describe("C11: Duplicar perfil", () => {
     expect(avisos.toast).toHaveBeenCalledWith('Perfil duplicado: "Supervisor de teste (cópia)".');
     expect(cadastro.recarregar).toHaveBeenCalledTimes(1);
     expect($<HTMLButtonElement>("[data-duplicar-perfil='p1']")!.disabled).toBe(false);
+  });
+
+  it("C-3: a cópia do perfil Contador continua Contador (somente leitura e no limite de contadores)", async () => {
+    cadastro.salvar.mockResolvedValue({ ok: true, item: { id: "pC2" } });
+    const { PerfisAcessoTela } = await import("@/components/cadastros/telas/perfis-acesso");
+    await montar(await comPermissoes(createElement(PerfisAcessoTela)));
+    await clicar($("[data-duplicar-perfil='pC']"));
+    expect(cadastro.salvar.mock.calls.at(-1)![2]).toMatchObject({ nome: "Contador do escritório (cópia)", tipo: "CONTADOR", permissoes: { financeiro: ["visualizar"] } });
   });
 
   it("erro do servidor: mostra o erro, sem aviso de sucesso, e destrava", async () => {

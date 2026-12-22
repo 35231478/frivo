@@ -77,7 +77,7 @@ export function desenharQuemAtendeu(d: Desenho, q: QuemAtendeuPdf | null): void 
         } else {
           // Sem foto: as iniciais no círculo da cor da marca, como o avatar da página
           d.pagina.drawCircle({ x: x + FOTO / 2, y: base + FOTO / 2, size: FOTO / 2, color: C.acento });
-          const ini = iniciais(p.nome);
+          const ini = d.limpo(iniciais(p.nome));
           const tam = 10;
           d.escrever(ini, x + (FOTO - d.negrito.widthOfTextAtSize(ini, tam)) / 2, y + (FOTO - tam) / 2 + 1, { tamanho: tam, fonte: d.negrito, cor: C.branco });
         }

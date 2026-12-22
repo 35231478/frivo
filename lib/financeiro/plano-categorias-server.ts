@@ -65,12 +65,29 @@ function conferirCodigo(d: Pick<DadosCategoria, "grupo" | "codigo">) {
   if (d.codigo.length > MAX_CODIGO || !CODIGO_GRUPO_VALIDO.test(d.codigo)) throw new ErroPlano(MSG_CODIGO_GRUPO);
 }
 
+/**
+ * Nome repetido no mesmo lado e no mesmo grupo (sem caixa e sem espaço sobrando) = 409, como os centros de custo.
+ * Antes o Enter repetido no formulário gravava várias "Aluguel" no mesmo grupo, em linhas separadas na DRE (caçada C-4).
+ */
+async function conferirNomeRepetido(db: Db, empresaId: string, d: { nome: string; tipo: string | null; grupo: boolean; grupoId: string | null }, menosId?: string) {
+  const igual = await db.categoriaFinanceira.findFirst({
+    where: { empresaId, tipo: d.tipo, grupo: d.grupo, ...(d.grupo ? {} : { grupoId: d.grupoId }), nome: { equals: d.nome.trim(), mode: "insensitive" }, ...(menosId ? { id: { not: menosId } } : {}) },
+    select: { ativo: true },
+  });
+  if (igual) throw new ErroPlano(`Já existe ${d.grupo ? "um grupo" : "uma categoria"} "${d.nome.trim()}" aqui${igual.ativo ? "" : " (inativa: reative em vez de criar outra)"}.`, 409);
+}
+
 export async function criarCategoria(empresaId: string, d: DadosCategoria) {
   conferirCodigo(d);
   if (!d.grupo && d.grupoId) await grupoValido(prisma, empresaId, d.grupoId, d.tipo);
-  return prisma.categoriaFinanceira.create({
-    data: { empresaId, nome: d.nome, tipo: d.tipo, grupo: d.grupo, grupoId: d.grupo ? null : d.grupoId, codigo: d.grupo ? d.codigo : null, ...(d.cor ? { cor: d.cor } : {}) },
-    select: CAMPOS_CATEGORIA,
+  // A trava por empresa faz a conferência e a gravação andarem juntas: dois envios ao mesmo tempo não passam os dois
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`categoria-nova:${empresaId}`}))`;
+    await conferirNomeRepetido(tx, empresaId, { nome: d.nome, tipo: d.tipo, grupo: d.grupo, grupoId: d.grupo ? null : d.grupoId ?? null });
+    return tx.categoriaFinanceira.create({
+      data: { empresaId, nome: d.nome, tipo: d.tipo, grupo: d.grupo, grupoId: d.grupo ? null : d.grupoId, codigo: d.grupo ? d.codigo : null, ...(d.cor ? { cor: d.cor } : {}) },
+      select: CAMPOS_CATEGORIA,
+    });
   });
 }
 
@@ -80,7 +97,7 @@ export async function criarCategoria(empresaId: string, d: DadosCategoria) {
  * junto sem ninguém ver).
  */
 export async function editarCategoria(empresaId: string, id: string, d: Partial<DadosCategoria>) {
-  const atual = await prisma.categoriaFinanceira.findFirst({ where: { id, empresaId }, select: { grupo: true, tipo: true, grupoId: true } });
+  const atual = await prisma.categoriaFinanceira.findFirst({ where: { id, empresaId }, select: { nome: true, grupo: true, tipo: true, grupoId: true } });
   if (!atual) throw new ErroPlano("Categoria não encontrada.", 404);
   const tipo = d.tipo ?? (atual.tipo as TipoCategoria | null);
   if (atual.grupo && d.tipo && d.tipo !== atual.tipo) throw new ErroPlano("Um grupo não muda de tipo. Crie o grupo no outro lado e mova as categorias.");
@@ -92,7 +109,17 @@ export async function editarCategoria(empresaId: string, id: string, d: Partial<
   }
   // Mudou de lado e o grupo antigo é do outro lado: sai do grupo
   const saiDoGrupo = !atual.grupo && grupoId === undefined && d.tipo && d.tipo !== atual.tipo && atual.grupoId;
-  return prisma.categoriaFinanceira.update({
+  // Caçada FI2-4: renomear, mover de grupo ou mudar de lado passa pela mesma conferência de nome repetido do criar
+  // (antes, editar "Aluguel 2" para "Aluguel" deixava duas "Aluguel" no grupo, em linhas separadas na DRE)
+  const mudaOndeFica = d.nome !== undefined || grupoId !== undefined || (d.tipo !== undefined && !atual.grupo);
+  return prisma.$transaction(async (tx) => {
+    if (mudaOndeFica) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`categoria-nova:${empresaId}`}))`;
+      const grupoFinal = atual.grupo ? null : grupoId !== undefined ? grupoId : saiDoGrupo ? null : atual.grupoId;
+      const tipoFinal = atual.grupo ? atual.tipo : (d.tipo ?? atual.tipo);
+      await conferirNomeRepetido(tx, empresaId, { nome: d.nome ?? atual.nome, tipo: tipoFinal, grupo: atual.grupo, grupoId: grupoFinal }, id);
+    }
+    return tx.categoriaFinanceira.update({
     where: { id },
     data: {
       ...(d.nome !== undefined && { nome: d.nome }),
@@ -103,6 +130,7 @@ export async function editarCategoria(empresaId: string, id: string, d: Partial<
       ...(saiDoGrupo && { grupoId: null }),
     },
     select: CAMPOS_CATEGORIA,
+    });
   });
 }
 
@@ -226,12 +254,15 @@ export const IDS_OPERACOES = OPERACOES_PADRAO.map((o) => o.id);
 
 /* ───────────────────────── Uso (aba A classificar e script) ───────────────────────── */
 
-const vazio = (): UsoCategoria => ({ contasReceber: 0, contasPagar: 0, recorrenciasPagar: 0, notasCompra: 0, fornecedores: 0, despesasCampo: 0 });
+const vazio = (): UsoCategoria => ({
+  contasReceber: 0, contasPagar: 0, recorrenciasPagar: 0, notasCompra: 0, fornecedores: 0, despesasCampo: 0,
+  contratos: 0, recorrenciasReceber: 0, padroes: 0, automacoes: 0,
+});
 
 /** Onde cada categoria é usada: contas a receber, contas a pagar, recorrências, notas de compra, fornecedor e o mapa das despesas de campo */
 export async function usoDasCategorias(empresaId: string, ids?: readonly string[]): Promise<Map<string, UsoCategoria>> {
   const filtro = ids ? { in: [...ids] } : { not: null };
-  const [rec, pag, recor, notas, forn, cfg, rateios, rateiosPagar] = await Promise.all([
+  const [rec, pag, recor, notas, forn, cfg, rateios, rateiosPagar, contratos, recorReceber, padroes, automacoes] = await Promise.all([
     prisma.contaReceber.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
     prisma.contaPagar.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
     prisma.contaPagarRecorrencia.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
@@ -247,6 +278,11 @@ export async function usoDasCategorias(empresaId: string, ids?: readonly string[
     prisma.contaPagarRateio.findMany({
       where: { empresaId, ...(ids && { categoriaId: { in: [...ids] } }) }, select: { categoriaId: true, contaPagar: { select: { categoriaId: true } } },
     }),
+    // C-1: o faturamento do contrato, a recorrência a receber, a categoria padrão e a regra da conciliação também usam
+    prisma.contrato.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
+    prisma.contaReceberRecorrencia.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
+    prisma.categoriaPadrao.groupBy({ by: ["categoriaId"], where: { empresaId, ...(ids && { categoriaId: { in: [...ids] } }) }, _count: { _all: true } }),
+    prisma.conciliacaoAutomacao.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
   ]);
   const uso = new Map<string, UsoCategoria>();
   const somar = (id: string | null, campo: keyof UsoCategoria, n: number) => {
@@ -263,6 +299,10 @@ export async function usoDasCategorias(empresaId: string, ids?: readonly string[
   for (const r of notas) somar(r.categoriaId, "notasCompra", r._count._all);
   for (const r of forn) somar(r.categoriaPadraoId, "fornecedores", r._count._all);
   for (const id of Object.values(lerMapa(cfg?.despesasCampoCategorias))) somar(id ?? null, "despesasCampo", 1);
+  for (const r of contratos) somar(r.categoriaId, "contratos", r._count._all);
+  for (const r of recorReceber) somar(r.categoriaId, "recorrenciasReceber", r._count._all);
+  for (const r of padroes) somar(r.categoriaId, "padroes", r._count._all);
+  for (const r of automacoes) somar(r.categoriaId, "automacoes", r._count._all);
   return uso;
 }
 

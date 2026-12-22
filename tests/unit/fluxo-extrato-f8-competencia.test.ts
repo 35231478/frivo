@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  contaDaLinhaCompetencia, diaDaDespesa, diaDaReceita, linhaDaDespesa, linhaDaReceita, lerOrdem, montarCompetencia,
+  cardCompetencia, contaDaLinhaCompetencia, diaDaDespesa, diaDaReceita, linhaDaDespesa, linhaDaReceita, lerOrdem, montarCompetencia,
   origemDaDespesa, origemDaReceita, somaCompetencia, type DespesaCompetencia, type ReceitaCompetencia,
 } from "@/lib/financeiro/competencia";
 
@@ -89,6 +89,13 @@ describe("F8: a lista e os totais", () => {
     expect(lerOrdem("valor")).toBe("valor");
     expect(lerOrdem("qualquer")).toBe("competencia");
   });
+  it("auditoria CA: a parte da faixa (Receitas ou Despesas) filtra a lista e a faixa segue com tudo", () => {
+    const receitas = montarCompetencia({ ...base, filtros: { card: "RECEITAS" } });
+    expect(receitas.visiveis.map((l) => l.id)).toEqual(["cr-a", "cr-c"]);
+    expect(receitas.totais.total).toEqual({ v: 500, q: 4 });
+    expect(montarCompetencia({ ...base, filtros: { card: "DESPESAS" } }).visiveis.map((l) => l.id)).toEqual(["cp-x", "cp-y"]);
+    expect([cardCompetencia("RECEITAS"), cardCompetencia("TOTAL"), cardCompetencia(undefined)]).toEqual(["RECEITAS", undefined, undefined]);
+  });
   it("a soma dos selecionados vai com sinal", () => {
     expect(somaCompetencia([{ tipo: "ENTRADA", valor: 100.1 }, { tipo: "SAIDA", valor: 0.2 }])).toBe(99.9);
   });
@@ -109,7 +116,7 @@ describe("F8: onde fica", () => {
     const s = ler("lib/financeiro/competencia-server.ts");
     expect(s).toMatch(/db\.contaReceber\.findMany\(\{\s*where: \{[\s\S]*?empresaId, excluidaEm: null, status: \{ not: "CANCELADO" \}, lancamentoId: null,/);
     expect(s).toContain("AND: [NAO_E_RENEGOCIACAO,");
-    expect(s).toMatch(/db\.contaPagar\.findMany\(\{\s*where: \{\s*empresaId, status: \{ not: "CANCELADO" \}/);
+    expect(s).toMatch(/db\.contaPagar\.findMany\(\{\s*where: \{\s*empresaId,/);
   });
 });
 
@@ -141,7 +148,7 @@ describe("F8, com o P1 do pagar: a despesa pela competência e o parcelado uma v
 
   it("o servidor lê a competência e entra no parcelado pela 1ª parcela, somando as parcelas não canceladas", () => {
     const s = ler("lib/financeiro/competencia-server.ts");
-    expect(s).toContain('{ OR: [{ lancamentoId: null }, { parcelaNumero: 1 }] }');
+    expect(s).toContain('{ parcelaNumero: 1, parcelas: { some: { status: { not: "CANCELADO" } } } }');
     expect(s).toContain('faixa("dataCompetencia")');
     expect(s).toContain('parcelas: { where: { status: { not: "CANCELADO" } }, select: { valorTotal: true } }');
   });

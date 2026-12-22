@@ -11,9 +11,12 @@ import { prisma } from "@/lib/prisma";
 import { calcularCusto, MODELOS_PADRAO, type Regime } from "@/lib/folha/calculo";
 import { dadosDoColaborador, listarModelos, modeloAplicado, type ModeloResumo } from "@/lib/folha/server";
 import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
-import { custoReal, horasDaAtividade, type CustoReal, type FontesCustoReal, type HorasPessoa } from "@/lib/projetos/custo-real";
+import { custoReal, horasDaAtividade, type ContaObra, type CustoReal, type FontesCustoReal, type HorasPessoa } from "@/lib/projetos/custo-real";
+import { movimentosDasOs } from "@/lib/estoque/custo-os-server";
 import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
+import { contasDeFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { juntarFolha, PREFIXO_FOLHA, ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -88,24 +91,8 @@ export async function fontesDasObras(empresaId: string, ids: readonly string[], 
   const empurrar = <K extends keyof FontesCustoReal>(obra: string | undefined, k: K, v: FontesCustoReal[K][number]) => { if (obra) (out.get(obra)![k] as FontesCustoReal[K][number][]).push(v); };
 
   const [saidas, notas, atividades, despesas, contas] = await Promise.all([
-    // O consumo que saiu do estoque para as OS da obra, por OS e produto: a saída líquida e o custo de compra na data da
-    // última saída (o último custo de compra até aquele momento; sem compra antes, o primeiro que houver)
-    osIds.length ? db.$queryRaw<{ ref_id: string; produto_id: string; nome: string; unidade: string; quantidade: Prisma.Decimal; custo: Prisma.Decimal | null }[]>`
-      WITH s AS (
-        SELECT m.ref_id, m.produto_id, -SUM(m.quantidade) AS quantidade, MAX(m.data) FILTER (WHERE m.quantidade < 0) AS data_custo
-        FROM movimentacoes_estoque m
-        WHERE m.empresa_id = ${empresaId} AND m.origem = 'OS' AND m.tipo = 'SAIDA' AND m.ref_id IN (${Prisma.join(osIds)})
-        GROUP BY m.ref_id, m.produto_id
-      )
-      SELECT s.ref_id, s.produto_id, p.nome, p.unidade, s.quantidade,
-        COALESCE(
-          (SELECT e.custo_unitario FROM movimentacoes_estoque e WHERE e.empresa_id = ${empresaId} AND e.produto_id = s.produto_id AND e.tipo = 'ENTRADA'
-             AND e.custo_unitario IS NOT NULL AND e.data <= COALESCE(s.data_custo, now()) ORDER BY e.data DESC, e.criado_em DESC, e.id DESC LIMIT 1),
-          (SELECT e.custo_unitario FROM movimentacoes_estoque e WHERE e.empresa_id = ${empresaId} AND e.produto_id = s.produto_id AND e.tipo = 'ENTRADA'
-             AND e.custo_unitario IS NOT NULL ORDER BY e.data ASC, e.criado_em ASC, e.id ASC LIMIT 1)
-        ) AS custo
-      FROM s JOIN produtos p ON p.id = s.produto_id
-      WHERE s.quantidade <> 0` : Promise.resolve([]),
+    // O consumo que saiu do estoque para as OS da obra, cada saída (e estorno) com o custo dela (a mesma regra da Margem)
+    movimentosDasOs(db, empresaId, { osIds }),
     // Os itens das notas lançadas ligados às obras; "passou pelo estoque" = a nota deu entrada deste produto no razão
     db.$queryRaw<{ id: string; projeto_id: string; produto_id: string | null; descricao: string; valor: Prisma.Decimal; nota: string; passou: boolean }[]>`
       SELECT i.id, i.projeto_id, i.produto_id, i.descricao_fornecedor AS descricao, i.valor_total AS valor, n.numero || '/' || n.serie AS nota,
@@ -126,7 +113,23 @@ export async function fontesDasObras(empresaId: string, ids: readonly string[], 
     }),
   ]);
 
-  for (const s of saidas) empurrar(obraDaOs.get(s.ref_id), "saidas", { produtoId: s.produto_id, descricao: s.nome, unidade: s.unidade, quantidade: Number(s.quantidade), custoUnitario: s.custo === null ? null : Number(s.custo) });
+  // Por OS e produto: a saída líquida e a soma do custo de cada movimento
+  const porOsProduto = new Map<string, { osId: string; produtoId: string; quantidade: number; valor: number | null }>();
+  for (const s of saidas) {
+    const k = `${s.osId}|${s.produtoId}`;
+    const atual = porOsProduto.get(k) ?? { osId: s.osId, produtoId: s.produtoId, quantidade: 0, valor: null };
+    atual.quantidade = Math.round((atual.quantidade - s.quantidade) * 1000) / 1000;
+    if (s.valor !== null) atual.valor = Math.round(((atual.valor ?? 0) + s.valor) * 100) / 100;
+    porOsProduto.set(k, atual);
+  }
+  const usados = [...porOsProduto.values()].filter((x) => x.quantidade !== 0);
+  const produtos = new Map((usados.length ? await db.produto.findMany({
+    where: { empresaId, id: { in: [...new Set(usados.map((x) => x.produtoId))] } }, select: { id: true, nome: true, unidade: true },
+  }) : []).map((p) => [p.id, p]));
+  for (const x of usados) {
+    const p = produtos.get(x.produtoId);
+    if (p) empurrar(obraDaOs.get(x.osId), "saidas", { produtoId: p.id, descricao: p.nome, unidade: p.unidade, quantidade: x.quantidade, custoUnitario: x.valor === null ? null : x.valor / x.quantidade });
+  }
   for (const n of notas) empurrar(n.projeto_id, "notas", { id: n.id, produtoId: n.produto_id, descricao: n.descricao, valor: Number(n.valor), passouPeloEstoque: n.passou, nota: n.nota });
   for (const { atividade, horas } of await horasComCusto(db, empresaId, atividades)) {
     for (const h of horas) empurrar(obraDaOs.get(atividade.ordemServicoId), "horas", h);
@@ -140,5 +143,10 @@ export async function fontesDasObras(empresaId: string, ids: readonly string[], 
 /** O custo real de cada obra (em lote). `porPessoa`: quem tem Financeiro › Custo de pessoal vê as horas e o custo de cada um */
 export async function custoRealDasObras(empresaId: string, ids: readonly string[], porPessoa: boolean, db: Db = prisma): Promise<Map<string, CustoReal>> {
   const fontes = await fontesDasObras(empresaId, ids, db);
-  return new Map([...fontes].map(([id, f]) => [id, custoReal(f, porPessoa)]));
+  // Sem a permissão, a conta de folha lançada na obra (pela categoria) também fica sem nome: uma linha com a soma
+  const folha = porPessoa ? new Set<string>() : await contasDeFolha(empresaId, [...fontes.values()].flatMap((f) => f.contas.map((c) => c.id)), db);
+  const semNome = (contas: readonly ContaObra[]) => juntarFolha(contas, (c) => folha.has(c.id), () => "obra", (g) => ({
+    id: `${PREFIXO_FOLHA}obra`, numero: "", descricao: ROTULO_FOLHA, valor: g.reduce((s, c) => s + Math.round(c.valor * 100), 0) / 100,
+  }));
+  return new Map([...fontes].map(([id, f]) => [id, custoReal({ ...f, contas: semNome(f.contas) }, porPessoa)]));
 }

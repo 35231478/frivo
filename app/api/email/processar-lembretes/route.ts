@@ -3,6 +3,8 @@ import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { enviarLembreteOrcamento } from "@/lib/email";
+import { diasDesde, lembreteDoEnviado, podeLembrar, type OrcamentoDoLembrete } from "@/lib/orcamentos/lembretes";
+import { responderRotina, type Contexto } from "@/lib/rotinas/servidor";
 
 /**
  * Processa os lembretes de orçamento (deve ser chamado 1x/dia por um cron).
@@ -16,7 +18,7 @@ function autorizado(req: NextRequest): boolean {
   return segredoDoCronConfere(req.headers.get("authorization"), secret); // SEG-31: tempo constante
 }
 
-async function processar(): Promise<{ enviados: number; detalhes: Record<string, number> }> {
+async function processar(ctx: Contexto): Promise<{ enviados: number; detalhes: Record<string, number> }> {
   const agora = new Date();
   const det = { nao_respondido: 0, vencendo: 0, vencido: 0, aprovado_sem_os: 0 };
 
@@ -26,20 +28,22 @@ async function processar(): Promise<{ enviados: number; detalhes: Record<string,
   const comOrcamentos = new Set(await empresasComModulo(ativas.map((c) => c.empresaId), "orcamentos"));
   const configs = ativas.filter((c) => comOrcamentos.has(c.empresaId));
 
-  for (const cfg of configs) {
-    const empresaId = cfg.empresaId;
-    const limite = cfg.maxLembretesOrcamento;
-    const throttleMs = 24 * 60 * 60 * 1000; // no máx. 1 lembrete por dia por orçamento
-
-    const podeEnviar = (o: { totalLembretes: number; lembretesAtivos: boolean; visualizadoEm: Date | null; lembreteEnviadoEm: Date | null }) => {
-      if (!o.lembretesAtivos) return false;
-      if (o.totalLembretes >= limite) return false;
-      if (cfg.pararSeVisualizado && o.visualizadoEm) return false;
-      if (o.lembreteEnviadoEm && agora.getTime() - new Date(o.lembreteEnviadoEm).getTime() < throttleMs) return false;
-      return true;
+  // Rotinas: empresa inativa fica de fora; a falha de uma empresa não para as outras (fica registrada e o
+  // administrador vê o aviso); falha passageira tenta de novo (o orçamento já lembrado hoje não repete: lembreteEnviadoEm)
+  const porId = new Map(configs.map((c) => [c.empresaId, c]));
+  await ctx.porEmpresa(porId.keys(), async (empresaId) => {
+    const cfg = porId.get(empresaId)!;
+    /** Reserva antes de mandar: duas rodadas ao mesmo tempo não mandam o mesmo lembrete. Se o envio falha, devolve */
+    const mandar = async (o: OrcamentoDoLembrete & { id: string }, tipo: keyof typeof det) => {
+      const reserva = await prisma.orcamento.updateMany({
+        where: { id: o.id, empresaId, totalLembretes: o.totalLembretes, lembreteEnviadoEm: o.lembreteEnviadoEm },
+        data: { lembreteEnviadoEm: agora, totalLembretes: o.totalLembretes + 1 },
+      });
+      if (!reserva.count) return;
+      const r = await enviarLembreteOrcamento(o.id, tipo).catch(() => ({ ok: false }));
+      if (r.ok) det[tipo]++;
+      else await prisma.orcamento.updateMany({ where: { id: o.id, empresaId }, data: { lembreteEnviadoEm: o.lembreteEnviadoEm, totalLembretes: o.totalLembretes } });
     };
-    const registrar = (id: string, total: number) =>
-      prisma.orcamento.update({ where: { id }, data: { lembreteEnviadoEm: agora, totalLembretes: total + 1 } });
 
     // Orçamentos ENVIADOS (não respondidos / vencendo / vencido)
     const enviados = await prisma.orcamento.findMany({
@@ -47,48 +51,38 @@ async function processar(): Promise<{ enviados: number; detalhes: Record<string,
       select: { id: true, enviadoEm: true, validadeEm: true, totalLembretes: true, lembretesAtivos: true, visualizadoEm: true, lembreteEnviadoEm: true },
     });
     for (const o of enviados) {
-      if (!podeEnviar(o)) continue;
-      const diasVal = o.validadeEm ? Math.round((new Date(o.validadeEm).getTime() - agora.getTime()) / 86400000) : null;
-      const diasEnvio = o.enviadoEm ? Math.round((agora.getTime() - new Date(o.enviadoEm).getTime()) / 86400000) : 0;
-
-      let tipo: "nao_respondido" | "vencendo" | "vencido" | null = null;
-      if (cfg.lembreteOrcVencido && diasVal !== null && diasVal < 0) tipo = "vencido";
-      else if (cfg.lembreteOrcVencendo && diasVal !== null && diasVal >= 0 && diasVal <= cfg.diasLembreteOrcamentoVencendo) tipo = "vencendo";
-      else if (cfg.lembreteOrcNaoRespondido && diasEnvio >= cfg.diasLembreteOrcamento) tipo = "nao_respondido";
-      if (!tipo) continue;
-
-      const r = await enviarLembreteOrcamento(o.id, tipo);
-      if (r.ok) { det[tipo]++; await registrar(o.id, o.totalLembretes); }
+      const tipo = podeLembrar(cfg, o, agora) ? lembreteDoEnviado(cfg, o, agora) : null;
+      if (tipo) await mandar(o, tipo);
     }
 
     // Orçamentos APROVADOS sem OS vinculada
     if (cfg.lembreteOrcAprovadoSemOs) {
       const aprovados = await prisma.orcamento.findMany({
-        where: { empresaId, status: "APROVADO" },
+        // A proposta de contrato aprovada vira contrato, não OS
+        where: { empresaId, status: "APROVADO", tipo: { not: "PROPOSTA_CONTRATO" } },
         select: { id: true, assinadoEm: true, atualizadoEm: true, totalLembretes: true, lembretesAtivos: true, visualizadoEm: true, lembreteEnviadoEm: true, _count: { select: { ordensServico: true } } },
       });
       for (const o of aprovados) {
         if (o._count.ordensServico > 0) continue;
-        if (!podeEnviar(o)) continue;
-        const base = o.assinadoEm ?? o.atualizadoEm;
-        const dias = Math.round((agora.getTime() - new Date(base).getTime()) / 86400000);
-        if (dias < cfg.diasAposAprovacaoSemOs) continue;
-        const r = await enviarLembreteOrcamento(o.id, "aprovado_sem_os");
-        if (r.ok) { det.aprovado_sem_os++; await registrar(o.id, o.totalLembretes); }
+        if (!podeLembrar(cfg, o, agora, true)) continue;
+        if (diasDesde(o.assinadoEm ?? o.atualizadoEm, agora) < cfg.diasAposAprovacaoSemOs) continue;
+        await mandar(o, "aprovado_sem_os");
       }
     }
-  }
+  });
 
   const enviados = Object.values(det).reduce((a, b) => a + b, 0);
   return { enviados, detalhes: det };
 }
 
+export const maxDuration = 300;
+
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  return NextResponse.json(await processar());
+  return responderRotina("email-lembretes", processar);
 }
 
 export async function POST(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  return NextResponse.json(await processar());
+  return responderRotina("email-lembretes", processar);
 }

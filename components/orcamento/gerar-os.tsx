@@ -27,7 +27,7 @@ export interface OsDoOrcamento { id: string; numero: string; gerada: boolean }
  * OS, "Gerar OS" pede o tipo de OS (QA-11, opcional, como na Nova OS), quem executa (e a data, opcional) e leva à
  * OS criada.
  */
-export function GerarOs({ orcamentoId, codigo, clienteId, itens, os, podeCriar, podeVer }: {
+export function GerarOs({ orcamentoId, codigo, clienteId, itens, os, osCancelada, podeCriar, podeVer }: {
   orcamentoId: string;
   codigo: string;
   /** QA-11: a sugestão do tipo de OS vem do histórico do cliente, como na Nova OS */
@@ -35,6 +35,8 @@ export function GerarOs({ orcamentoId, codigo, clienteId, itens, os, podeCriar, 
   /** Quantos serviços/produtos vão para a OS */
   itens: number;
   os: OsDoOrcamento | null;
+  /** A OS que o orçamento gerou e foi cancelada: "Gerar OS" cria outra no lugar */
+  osCancelada?: { id: string; numero: string } | null;
   podeCriar: boolean;
   podeVer: boolean;
 }) {
@@ -73,7 +75,12 @@ export function GerarOs({ orcamentoId, codigo, clienteId, itens, os, podeCriar, 
       </div>
     );
   }
-  if (!podeCriar) return null;
+  const situacao = osCancelada ? (
+    <>A OS&nbsp;{podeVer
+      ? <Link href={`/ordens/${osCancelada.id}`} className="font-mono font-semibold text-primary-600 hover:underline" data-os-cancelada>{osCancelada.numero}</Link>
+      : <strong className="font-mono" data-os-cancelada>{osCancelada.numero}</strong>}&nbsp;foi cancelada.</>
+  ) : "Orçamento aprovado, ainda sem OS.";
+  if (!podeCriar) return osCancelada ? <p className="text-sm text-ink flex items-center">{situacao}</p> : null;
 
   async function gerar() {
     if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(MSG_SEM_EXECUTOR_TELA); return; }
@@ -99,9 +106,9 @@ export function GerarOs({ orcamentoId, codigo, clienteId, itens, os, podeCriar, 
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <p className="text-sm text-ink flex items-center gap-1">
-          Orçamento aprovado, ainda sem OS.
+          {situacao}
           <Dica rotulo="Gerar OS" lado="direita"
-            texto="Cria a ordem de serviço com o cliente, o endereço e os itens deste orçamento, vinculada a ele. Cada orçamento gera uma única OS." />
+            texto="Cria a ordem de serviço com o cliente, o endereço e os itens deste orçamento, vinculada a ele. Cada orçamento tem uma única OS aberta." />
         </p>
         <Button type="button" onClick={() => setAberto(true)} className="w-full sm:w-auto sm:ml-auto" data-gerar-os>
           <ClipboardPlus className="w-4 h-4" aria-hidden /> Gerar OS

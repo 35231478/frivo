@@ -4,7 +4,7 @@ import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { PageHeader } from "@/components/ui/page-header";
+import { TelaCheia } from "@/components/ui/tela-cheia";
 import { FormLancamento } from "@/components/financeiro/lancamento/form-lancamento";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
@@ -38,10 +38,10 @@ export default async function NovaCobrancaPage({ searchParams }: { searchParams:
   const regra = lerRegra(cfg?.regraRetencao);
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <PageHeader title="Nova receita" dica={AJUDA} backHref="/financeiro/contas-receber" />
+    // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o X, o Voltar e o Esc voltam para a lista
+    <TelaCheia titulo="Nova receita" dica={AJUDA} lista="/financeiro/contas-receber">
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><FormLancamento tipo="receita" contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} copia={copia ?? undefined}
         retencao={{ aliquotaIss: cfg?.issAliquota == null ? null : Number(cfg.issAliquota), regra: regra.ativa ? regra : null }} /></ProtegerSaida>
-    </div>
+    </TelaCheia>
   );
 }

@@ -254,9 +254,11 @@ describe.skipIf(!URL_PG)("Notas recebidas: busca no PlugNotas, tela e arquivos (
     pn.notas[CNPJ_E1] = pn.notas[CNPJ_E1].filter((n) => n !== a && n !== b);
   });
 
-  it("botão: não repete antes de 1 minuto; só Financeiro › visualizar; erro do PlugNotas gravado e devolvido (502)", async () => {
+  it("botão: não repete antes de 1 minuto; pede Financeiro › Fiscal; erro do PlugNotas gravado e devolvido (502)", async () => {
     await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { recebidasBuscaEm: new Date() } });
     logar(SO_VER);
+    expect((await chamar("fiscal/recebidas/atualizar", "POST")).status).toBe(403); // acesso 22/12, ponto 10
+    logar();
     let r = await chamar("fiscal/recebidas/atualizar", "POST");
     expect([r.status, r.json.motivo]).toEqual([200, "cedo"]);
     expect(pn.chamadas).toEqual([]);
@@ -281,6 +283,7 @@ describe.skipIf(!URL_PG)("Notas recebidas: busca no PlugNotas, tela e arquivos (
     expect(await fiscal()).toMatchObject({ recebidasErro: null });
 
     // ligar a busca exige Financeiro › Fiscal; técnico não chega em nenhuma rota
+    logar(SO_VER);
     expect((await chamar("fiscal/recebidas/ativar", "POST")).status).toBe(403);
     logar(PRESETS.TECNICO, "e1", "TECNICO");
     const id = (await doBanco())[0].id;
@@ -340,6 +343,22 @@ describe.skipIf(!URL_PG)("Notas recebidas: busca no PlugNotas, tela e arquivos (
     const ok = await chamar("cron/notas-recebidas", "GET", { headers: { authorization: "Bearer segredo-do-cron-de-teste" } });
     expect([ok.status, ok.json.ok, ok.json.empresas]).toEqual([200, true, 2]);
     delete process.env.CRON_SECRET;
+  });
+
+  it("caçada FC-1: empresa desativada ou com o módulo NFS-e desligado não busca (nem chama o PlugNotas)", async () => {
+    const { esquecerModulos } = await import("@/lib/modulos/servidor");
+    pn.notas[CNPJ_E2] = [{ ...nota(701, { dia: "2026-12-16", tomadorCnpj: CNPJ_E2 }), id: "pn-e2-701" }];
+    await prisma.empresa.update({ where: { id: "e2" }, data: { ativo: false } });
+    await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "fiscal", ativo: false } });
+    esquecerModulos("e1");
+    pn.chamadas.length = 0;
+    const r = await srv.buscarRecebidasDeTodas(AGORA);
+    expect(r.novas).toBe(0);
+    expect(pn.chamadas).toEqual([]);
+    expect(await prisma.notaRecebida.count({ where: { empresaId: "e2", numero: "701" } })).toBe(0);
+    await prisma.empresa.update({ where: { id: "e2" }, data: { ativo: true } });
+    await prisma.empresaModulo.deleteMany({ where: { empresaId: "e1", modulo: "fiscal" } });
+    esquecerModulos("e1");
   });
 
   it("tela e arquivos: cada empresa só vê e baixa as próprias notas; filtros por período, busca e situação", async () => {

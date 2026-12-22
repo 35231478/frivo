@@ -7,7 +7,7 @@ import { MSG_COBRANCAS } from "@/lib/financeiro/cobranca-encargos";
 /** Configurações › Integrações bancárias: um cartão por banco. A multa e os juros do boleto mudaram para Configurar cobranças */
 export function TelaBancoInter() {
   return (
-    <div className="max-w-4xl mx-auto">
+    <div >
       <PageHeader
         title="Integrações bancárias"
         description="Bancos que emitem boleto e dão baixa sozinhos"

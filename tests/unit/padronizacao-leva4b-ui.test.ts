@@ -251,7 +251,7 @@ describe("checklists preenchidos (Detalhe, Editar, Inativar)", () => {
     await clicar(naLinha("p1", "[data-inativar-checklist]"));
     expect(txt(confirmacao())).toContain("Inativar este checklist?");
     expect(txt(confirmacao())).toContain("FRV1A01");
-    expect(txt(confirmacao())).toContain("reativar na aba Inativos");
+    expect(txt(confirmacao())).toContain("reativação na aba Inativos");
     await clicar($("[data-confirmar-nao]"));
     expect(gravacoes()).toEqual([]);
     expect(await toasts()).toEqual([]);
@@ -514,13 +514,13 @@ describe("Formulários de OS: aba Inativos e Reativar", () => {
   it("as abas contam os ativos e os inativos; a lista de inativos vem da leitura com o filtro", async () => {
     await abrir(CONFIG);
     expect(chamadas.filter((c) => c.url.startsWith("/api/formularios")).map((c) => c.url).sort()).toEqual(["/api/formularios", "/api/formularios?inativos=1"]);
-    expect(abasTxt()).toEqual(["Ativos (1)", "Inativos (1)"]);
+    expect(abasTxt()).toEqual(["Ativos (1)", "Arquivados (1)"]);
     expect(linhas()).toEqual(["f1"]);
     expect($$("[data-reativar-formulario]")).toEqual([]);
     await aba("inativos");
     expect(linhas()).toEqual(["f2"]);
     expect($$("[data-inativar-formulario]")).toEqual([]);
-    expect($("[data-formulario='f2'] [data-reativar-formulario]")!.getAttribute("aria-label")).toBe("Reativar Formulário antigo");
+    expect($("[data-formulario='f2'] [data-reativar-formulario]")!.getAttribute("aria-label")).toBe("Desarquivar Formulário antigo");
   });
 
   it("quem só visualiza vê os inativos, sem Reativar", async () => {
@@ -536,13 +536,13 @@ describe("Formulários de OS: aba Inativos e Reativar", () => {
     await aba("inativos");
     await clicar($("[data-formulario='f2'] [data-reativar-formulario]"));
     // o botão padrão confirma antes (o mesmo modal de todo cadastro)
-    expect(txt($("h3", dialogo()))).toBe("Reativar Formulário antigo?"); // o nome já diz "Formulário"
-    await clicar(botao("Reativar", dialogo()));
+    expect(txt($("h3", dialogo()))).toBe("Desarquivar Formulário antigo?"); // o nome já diz "Formulário"
+    await clicar(botao("Desarquivar", dialogo()));
     expect(gravacoes()).toEqual([{ url: "/api/formularios/f2", metodo: "PUT", corpo: { ativo: true } }]);
-    expect(await toasts()).toEqual([["Formulário reativado.", "sucesso"]]);
+    expect(await toasts()).toEqual([["Formulário desarquivado.", "sucesso"]]);
     expect(linhas()).toEqual([]);
-    expect(txt($("[data-formularios]"))).toContain("Nenhum formulário inativo");
-    expect(abasTxt()).toEqual(["Ativos (2)", "Inativos (0)"]);
+    expect(txt($("[data-formularios]"))).toContain("Nenhum formulário arquivado");
+    expect(abasTxt()).toEqual(["Ativos (2)", "Arquivados (0)"]);
     await aba("ativos");
     expect(linhas()).toEqual(["f2", "f1"]);
   });
@@ -552,12 +552,12 @@ describe("Formulários de OS: aba Inativos e Reativar", () => {
     await abrir(CONFIG);
     await aba("inativos");
     await clicar($("[data-formulario='f2'] [data-reativar-formulario]"));
-    await clicar(botao("Reativar", dialogo()));
+    await clicar(botao("Desarquivar", dialogo()));
     // a recusa fica no modal, com o motivo (sem aviso de sucesso)
     expect(txt(dialogo())).toContain("Sem permissão para esta ação");
     expect(await toasts()).toEqual([]);
     expect(linhas()).toEqual(["f2"]);
-    expect(abasTxt()).toEqual(["Ativos (1)", "Inativos (1)"]);
+    expect(abasTxt()).toEqual(["Ativos (1)", "Arquivados (1)"]);
   });
 
   it("inativar leva o formulário para a aba Inativos (de onde volta)", async () => {
@@ -565,9 +565,9 @@ describe("Formulários de OS: aba Inativos e Reativar", () => {
     respostas["GET /api/formularios/f1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: [] } };
     await abrir(CONFIG);
     await clicar($("[data-formulario='f1'] [data-inativar-formulario]"));
-    await clicar(botao("Sim, inativar", dialogo()));
-    expect(await toasts()).toEqual([["Formulário inativado. Está na aba Inativos.", "sucesso"]]);
-    expect(abasTxt()).toEqual(["Ativos (0)", "Inativos (2)"]);
+    await clicar(botao("Sim, arquivar", dialogo()));
+    expect(await toasts()).toEqual([["Formulário arquivado. Está na aba Arquivados.", "sucesso"]]);
+    expect(abasTxt()).toEqual(["Ativos (0)", "Arquivados (2)"]);
     await aba("inativos");
     expect(linhas()).toEqual(["f2", "f1"]);
   });
@@ -693,7 +693,7 @@ describe("lista de veículos", () => {
     expect($$('a[href="/veiculos/novo"]')).toEqual([]);
   });
 
-  it("cada permissão libera a sua ação: checklist preenche, gerenciar edita e reativa, excluir inativa", async () => {
+  it("cada permissão libera a sua ação: checklist preenche, gerenciar edita; Inativar e Reativar ficam no topo do veículo aberto (como no Field)", async () => {
     await abrir(V(["visualizar", "checklist"]));
     expect(acoes("1")).toEqual(["Preencher checklist", "Ver ficha"]);
     expect(acoes("2")).toEqual(["Ver ficha"]); // veículo inativo não recebe checklist
@@ -701,13 +701,14 @@ describe("lista de veículos", () => {
 
     await abrir(V(["visualizar", "gerenciar"]));
     expect(acoes("1")).toEqual(["Editar"]);
-    expect(acoes("2")).toEqual(["Editar", "Reativar veículo"]);
+    expect(acoes("2")).toEqual(["Editar"]);
     expect($$('a[href="/veiculos/novo"]')).toHaveLength(1);
     act(() => root.unmount()); caixa.remove();
 
     await abrir(V(["visualizar", "excluir"]));
-    expect(acoes("1")).toEqual(["Ver ficha", "Inativar veículo"]);
+    expect(acoes("1")).toEqual(["Ver ficha"]);
     expect(acoes("2")).toEqual(["Ver ficha"]);
+    expect(fonte("components/veiculos/cabecalho-veiculo.tsx")).toContain("<InativarRegistro");
   });
 });
 
@@ -757,8 +758,8 @@ describe("Inativar / Reativar (o botão compartilhado dos cadastros)", () => {
   });
 });
 
-describe("visão de cartões: o mesmo Inativar/Reativar da lista (leva 5 de cadastros)", () => {
-  it("veículos e colaboradores: cada cartão tem o botão padrão, fora do link; sem a permissão, não", async () => {
+describe("visão de cartões: sem Inativar no cartão (como no Field, fica no topo da ficha)", () => {
+  it("veículos e colaboradores: o cartão só abre a ficha; Inativar, Reativar e Readmitir ficam no topo dela", async () => {
     localStorage.setItem("frivo:veiculos:visao", "cards");
     localStorage.setItem("frivo:colaboradores:visao", "cards");
     try {
@@ -772,31 +773,22 @@ describe("visão de cartões: o mesmo Inativar/Reativar da lista (leva 5 de cada
       await montar(createElement(SelecaoMassaProvider, { entidade: "veiculos", idsPagina: ["1", "2"], total: 2, children: createElement(VeiculosListaClient, { itens: [veic("1"), veic("2", { status: "INATIVO" })] as any, total: 2, filtros: FV as any, tipos: [], resumo: RV }) }),
         V(["visualizar", "gerenciar", "excluir"]));
       expect($('[data-visao="cards"]')).toBeTruthy();
-      expect($('[data-acoes-cartao="1"] [data-inativar-registro]')!.getAttribute("data-inativar-registro")).toBe("inativar");
-      expect($('[data-acoes-cartao="2"] [data-inativar-registro]')!.getAttribute("data-inativar-registro")).toBe("reativar");
-      // fora do link do cartão: fechar o modal não abre a ficha
-      expect($('[data-acoes-cartao="1"]')!.closest("a")).toBeNull();
-      respostas["GET /api/veiculos/1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: [] } };
-      respostas["DELETE /api/veiculos/1"] = { status: 200, corpo: { ok: true } };
-      await clicar($('[data-acoes-cartao="1"] [data-inativar-registro]'));
-      await clicar(botao("Sim, inativar", dialogo()));
-      expect(gravacoes()).toEqual([{ url: "/api/veiculos/1", metodo: "DELETE", corpo: { motivo: "" } }]);
+      expect($("[data-acoes-cartao]")).toBeNull();
+      expect($("[data-inativar-registro]")).toBeNull();
+      expect($$('a[href="/veiculos/1/editar"]').length).toBeGreaterThan(0);
       act(() => root.unmount()); caixa.remove();
 
       const colab = (id: string, extra: object = {}) => ({ id, nome: `Colab ${id}`, funcao: "TECNICO_CAMPO", funcaoLabel: "Técnico de campo", cargo: "Eletricista", telefone: "11911111111", email: null, ativo: true, status: "ATIVO",
         especialidades: [], foto: null, equipes: [], lider: false, semEquipe: true, atividades: 0, documento: null, ...extra });
       const FC = { q: "", status: "todos", funcoes: [], cargo: "", equipe: "", aviso: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50 };
       const RC = { ativos: 1, inativos: 1, semEquipe: 0, ausentes: 0, docVencido: 0, docVencendo: 0 };
-      const abrirColab = (permissoes: Permissoes) => montar(createElement(SelecaoMassaProvider, { entidade: "colaboradores", idsPagina: ["1", "2"], total: 2, children: createElement(ColaboradoresListaClient, {
+      await montar(createElement(SelecaoMassaProvider, { entidade: "colaboradores", idsPagina: ["1", "2"], total: 2, children: createElement(ColaboradoresListaClient, {
         itens: [colab("1"), colab("2", { ativo: false, status: "INATIVO" })] as any, total: 2, filtros: FC as any, opcoes: { funcoes: [], cargos: [], equipes: [] }, resumo: RC,
-      }) }), permissoes);
-      await abrirColab(E(["visualizar", "gerenciar", "excluir"]));
+      }) }), E(["visualizar", "gerenciar", "excluir"]));
       expect($('[data-visao="cards"]')).toBeTruthy();
-      expect($('[data-acoes-cartao="1"] [data-inativar-registro]')!.getAttribute("data-inativar-registro")).toBe("inativar");
-      expect($('[data-acoes-cartao="2"] [data-inativar-registro]')!.getAttribute("data-inativar-registro")).toBe("reativar");
-      act(() => root.unmount()); caixa.remove();
-      await abrirColab(E(["visualizar"]));
-      expect($('[data-acoes-cartao] [data-inativar-registro]')).toBeNull();
+      expect($("[data-acoes-cartao]")).toBeNull();
+      expect($("[data-inativar-registro]")).toBeNull();
+      expect(fonte("components/colaborador/cabecalho-colaborador.tsx")).toContain("<InativarRegistro");
     } finally {
       localStorage.removeItem("frivo:veiculos:visao");
       localStorage.removeItem("frivo:colaboradores:visao");
@@ -838,15 +830,15 @@ describe("lista de colaboradores", () => {
     expect(txt($('tr[data-colaborador-id="1"] [data-nome]'))).toBe("Colab 1");
   });
 
-  it("quem gerencia abre a ficha pelo nome e pelo lápis, e reativa; inativar pede a permissão de excluir", async () => {
+  it("quem gerencia abre a ficha pelo nome e pelo lápis; Inativar e Reativar ficam no topo da ficha (como no Field)", async () => {
     await abrir(E(["visualizar", "gerenciar"]));
     expect($('tr[data-colaborador-id="1"] a[href="/colaboradores/1/editar"] [data-nome]')).toBeTruthy();
     expect(acoes("1")).toEqual(["Editar"]);
-    expect(acoes("2")).toEqual(["Editar", "Reativar colaborador"]);
+    expect(acoes("2")).toEqual(["Editar"]);
     expect($$('[data-visao="mobile"] a[href^="/colaboradores/"]')).toHaveLength(2);
     act(() => root.unmount()); caixa.remove();
     await abrir(E(["visualizar", "gerenciar", "excluir"]));
-    expect(acoes("1")).toEqual(["Editar", "Inativar colaborador"]);
+    expect(acoes("1")).toEqual(["Editar"]);
   });
 
   it("Novo colaborador (cadastro rápido): grava e avisa com toast", async () => {
@@ -1130,12 +1122,17 @@ describe("padrão da casa nas telas da leva", () => {
     // A resposta nunca traz foto (o map descarta os itens), então isto só se vê no código: a leitura
     // da lista pede apenas o `alerta` de cada item. Sem isso, uma página de 200 checklists traria
     // dezenas de MB de base64 do banco para contar alertas.
+    // Formulários, modelo único: os itens vêm de lib/formularios/veiculo-novo (modelo novo ou tabelas de hoje); a lista
+    // pede sem foto, e o leitor, com `semFoto`, não seleciona a foto em nenhum dos dois caminhos.
     const src = fonte("app/api/checklists/route.ts");
     const lista = src.slice(src.indexOf("export async function GET"), src.indexOf("export async function POST"));
-    expect(lista).toContain("itens: { select: { alerta: true } }");
+    expect(lista).toContain("{ semFoto: true }");
     expect(lista).not.toMatch(/\bfoto\b/);
+    const leitor = fonte("lib/formularios/veiculo-novo.ts");
+    expect(leitor).toContain("foto: !o.semFoto");
+    expect(leitor).toContain("arquivos: !o.semFoto");
     // o detalhe, sim, traz a foto (é o que ele mostra)
-    expect(fonte("app/api/checklists/[id]/route.ts")).toContain("itens: { include: { itemTemplate:");
+    expect(fonte("app/api/checklists/[id]/route.ts")).toContain("itensDosChecklistsVeiculo(empresaId, [id])");
   });
 
   it("as abas de situação são o mesmo componente no cadastro padrão, nos formulários, nos modelos e nos checklists", () => {

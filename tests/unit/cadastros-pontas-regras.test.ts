@@ -38,18 +38,20 @@ describe("medição: excluir só o rascunho limpo", () => {
 });
 
 describe("conta a pagar: paga não cancela nem edita", () => {
-  it("cancelar uma a uma: paga e cancelada não; em aberto e parcial sim (o lote segue mais rígido)", () => {
+  it("cancelar uma a uma: paga, paga em parte e cancelada não; em aberto sim (a mesma regra do lote)", () => {
     expect(motivoNaoCancelarContaPagar({ status: "PAGO_TOTAL" })).toBe("Conta paga não pode ser cancelada.");
     expect(motivoNaoCancelarContaPagar({ status: "CANCELADO" })).toBe("Esta conta já está cancelada.");
-    for (const status of ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"]) expect(motivoNaoCancelarContaPagar({ status })).toBeNull();
-    // a mesma frase do lote, que além disso tira a parcial
+    expect(motivoNaoCancelarContaPagar({ status: "PAGO_PARCIAL", valorPago: 300 })).toBe("Já tem pagamento lançado: estorne o pagamento antes de cancelar.");
+    for (const status of ["PENDENTE", "VENCIDO"]) expect(motivoNaoCancelarContaPagar({ status })).toBeNull();
+    // a mesma frase do lote
     expect(motivoNaoCancelarPagar({ status: "PAGO_TOTAL", valorPago: 1000, saldoRestante: 0 } as any)).toBe(motivoNaoCancelarContaPagar({ status: "PAGO_TOTAL" }));
-    expect(motivoNaoCancelarPagar({ status: "PAGO_PARCIAL", valorPago: 300, saldoRestante: 700 } as any)).not.toBeNull();
+    expect(motivoNaoCancelarPagar({ status: "PAGO_PARCIAL", valorPago: 300, saldoRestante: 700 } as any)).toBe("Já tem pagamento lançado: estorne o pagamento antes de cancelar.");
   });
   it("editar: encerrada (paga ou cancelada) não", () => {
     expect(motivoNaoEditarContaPagar({ status: "PAGO_TOTAL" })).toBe("Conta já paga não muda: lance um estorno ou um ajuste.");
     expect(motivoNaoEditarContaPagar({ status: "CANCELADO" })).toBe("Conta cancelada não muda.");
-    for (const status of ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"]) expect(motivoNaoEditarContaPagar({ status })).toBeNull();
+    expect(motivoNaoCancelarContaPagar({ status: "PAGO_PARCIAL", valorPago: 300 })).toBe("Já tem pagamento lançado: estorne o pagamento antes de cancelar.");
+    for (const status of ["PENDENTE", "VENCIDO"]) expect(motivoNaoEditarContaPagar({ status })).toBeNull();
   });
 });
 

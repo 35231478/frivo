@@ -18,10 +18,12 @@ interface OrcamentoVinculado {
     codigo: string;
     nome: string;
     status: string;
-    totalGeral: unknown;
+    /** Sem Orçamentos › Visualizar (ou de outro vendedor), o servidor não manda o valor nem o link: só o código e a situação */
+    semAcesso?: boolean;
+    totalGeral?: unknown;
     criadoEm: Date | string;
     validadeEm?: Date | string | null;
-    tokenPublico: string;
+    tokenPublico?: string;
   };
 }
 
@@ -47,7 +49,7 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
   // Loja de Módulos: com Orçamentos desligado, as propostas já ligadas continuam na lista (histórico); ligar,
   // desligar e criar nova somem (a API também recusa com o módulo)
   const temOrcamentos = useModulos().tem("orcamentos");
-  const podeVincular = pode("ordens", "editar") && temOrcamentos;
+  const podeVincular = pode("ordens", "editar") && pode("orcamentos", "visualizar") && temOrcamentos;
   const [vinculados, setVinculados] = useState(iniciais);
   // Depois de vincular/criar, o router.refresh() traz a lista do servidor: a tela acompanha
   useEffect(() => { setVinculados(iniciais); }, [iniciais]);
@@ -155,7 +157,7 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
           {carregando && <p className="text-sm text-ink-subtle">Carregando...</p>}
           {!carregando && disponiveis.length === 0 && (
             <p className="text-sm text-ink-subtle italic">
-              Nenhum orçamento disponível para vincular (este cliente não tem orçamentos em rascunho ou enviados).
+              Nenhum orçamento em rascunho ou enviado deste cliente.
             </p>
           )}
           {!carregando && disponiveis.length > 0 && (
@@ -193,10 +195,7 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
         <div className="divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden bg-white" data-lista-orcamentos>
           {vinculados.map((v) => (
             <div key={v.id} className="flex items-center justify-between px-3 py-2.5 gap-3" data-orcamento-os={v.orcamento.id}>
-              <Link
-                href={`/orcamentos/${v.orcamento.id}`}
-                className="flex items-center gap-3 min-w-0 flex-1 hover:bg-surface-alt px-2 -mx-2 py-1 rounded-lg transition-colors"
-              >
+              <LinhaOrcamento href={v.orcamento.semAcesso ? null : `/orcamentos/${v.orcamento.id}`}>
                 <Calculator className="w-4 h-4 text-primary-600 shrink-0" />
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -211,12 +210,12 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
                     {v.orcamento.validadeEm && ` · Válido até ${formatarData(v.orcamento.validadeEm)}`}
                   </p>
                 </div>
-                <ExternalLink className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-              </Link>
-              <span className="text-sm font-semibold text-ink shrink-0">
+                {!v.orcamento.semAcesso && <ExternalLink className="w-3.5 h-3.5 text-ink-muted shrink-0" />}
+              </LinhaOrcamento>
+              {!v.orcamento.semAcesso && <span className="text-sm font-semibold text-ink shrink-0">
                 {formatarMoeda(Number(v.orcamento.totalGeral))}
-              </span>
-              {podeVincular && <button
+              </span>}
+              {podeVincular && !v.orcamento.semAcesso && <button
                 type="button"
                 onClick={() => desvincular(v.orcamento.id, v.orcamento.codigo)}
                 disabled={salvando === v.orcamento.id}
@@ -231,4 +230,10 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
       )}
     </div>
   );
+}
+
+/** A linha leva ao orçamento; sem acesso a ele, é só texto (o link daria em "Sem permissão") */
+function LinhaOrcamento({ href, children }: { href: string | null; children: React.ReactNode }) {
+  const classe = "flex items-center gap-3 min-w-0 flex-1 px-2 -mx-2 py-1 rounded-lg";
+  return href ? <Link href={href} className={cn(classe, "hover:bg-surface-alt transition-colors")}>{children}</Link> : <div className={classe}>{children}</div>;
 }

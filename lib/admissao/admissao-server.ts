@@ -31,16 +31,19 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cpfValido, digitos, formatarDocumento } from "@/lib/documento";
 import { formatarData, formatarMoeda, whatsappLink } from "@/lib/utils";
-import { emailConfigAtiva, enviarEmail, enviarEmailInterno } from "@/lib/email";
+import { emailConfigAtiva, enviarEmail } from "@/lib/email";
+import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
+import { escaparHtml, montarEmailHtml } from "@/lib/email-templates";
 import { validarDataUrl, validarFoto } from "@/lib/anexos-server";
 import { categoriaDoPedido } from "@/lib/colaborador/documentos";
+import { enviarEmailAoUsuario } from "@/lib/notificacoes-email/servidor";
 import {
-  CODIGO_MAX_TENTATIVAS, CODIGO_TAMANHO, CODIGO_VALIDADE_MIN, DOCUMENTOS_PADRAO, MSG_CANCELADA,
+  CODIGO_MAX_TENTATIVAS, CODIGO_TAMANHO, CODIGO_VALIDADE_MIN, DOCUMENTOS_PADRAO, MSG_CANCELADA, MSG_CPF_CONVITE, rotulosDosDocs,
   MSG_CODIGO_ERRADO, MSG_CODIGO_FORMATO, MSG_CODIGO_VENCIDO, MSG_EMAIL_NAO_VERIFICADO, MSG_SEM_EMAIL_AGUARDANDO_RH,
   podeConfirmarSemEmail, semEmailAguardandoRh,
   MSG_JA_ASSINADO, MSG_LINK_INVALIDO, MSG_MOTIVO, MSG_SEM_CONSENTIMENTO, MSG_VALIDADE,
   ENCERRADAS, ROTULO_SITUACAO, VALIDADE_PADRAO, caminhoPublicoAdmissao, codigoValido, documentosDaEmpresa,
-  avisoJornadaVazia, emailConfere, enderecoEmLinha, etapaPendente, expiraEm, faltaNaEtapa, linkValido, montarContrato,
+  avisoJornadaVazia, avisoSalarioVazio, emailConfere, enderecoEmLinha, etapaPendente, expiraEm, faltaNaEtapa, linkValido, montarContrato,
   motivoValido, normalizarForm, obrigatoriosDa, podeIr, podeReenviar, validadeValida,
   type DadosContrato, type DocumentoPedido, type Etapa, type FormAdmissao, type SituacaoAdmissao,
 } from "@/lib/admissao/admissao";
@@ -147,7 +150,7 @@ const SELECT_RH = {
   canceladaPor: { select: { nome: true } },
   colaborador: {
     select: {
-      id: true, nome: true, cpf: true, email: true, telefone: true, cargo: { select: { nome: true } },
+      id: true, nome: true, cpf: true, email: true, telefone: true, salario: true, cargo: { select: { nome: true } },
       // PJ4.2 (decisão 6): a jornada, para o aviso do {{jornada}} em branco
       jornadaFaixas: true, jornadaEntrada: true, jornadaSaida: true, jornadaDias: true, jornadaEscala: true,
     },
@@ -180,6 +183,8 @@ export interface AdmissaoDoRh {
   semEmail: boolean; semEmailConfirmadoEm: string | null; semEmailConfirmadoPor: string | null;
   /** PJ4.2 (decisão 6): o contrato usa {{jornada}} e a ficha está sem jornada (antes da assinatura) — só um aviso */
   semJornadaNoContrato: boolean;
+  /** O contrato usa {{salario}} e a ficha está sem salário (antes da assinatura) — só um aviso */
+  semSalarioNoContrato: boolean;
 }
 
 const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
@@ -205,6 +210,7 @@ function serializarRh(a: LinhaRh, docs: { enviados: number; obrigatorios: number
     semEmail: normalizarForm(a.rascunho).semEmail,
     semEmailConfirmadoEm: iso(a.semEmailConfirmadoEm), semEmailConfirmadoPor: a.semEmailConfirmadoPor?.nome ?? null,
     semJornadaNoContrato: avisoJornadaVazia(cfg.contratoModelo, a.situacao, temJornada(a.colaborador)),
+    semSalarioNoContrato: avisoSalarioVazio(cfg.contratoModelo, a.situacao, Number(a.colaborador.salario ?? 0) > 0),
   };
 }
 
@@ -593,7 +599,7 @@ export async function progressoDaAdmissao(empresaId: string, admissaoId: string,
   return {
     admissao: serializarRh(a, await contagemDocs(a.colaborador.id, cfg), agora, cfg),
     etapaPendente: pendente,
-    faltando: pendente ? faltaNaEtapa(pendente, form, { enviados, obrigatorios: obrigatoriosDa(cfg.documentos) }) : [],
+    faltando: pendente ? faltaNaEtapa(pendente, form, { enviados, obrigatorios: obrigatoriosDa(cfg.documentos), rotulos: rotulosDosDocs(cfg.documentos) }) : [],
     documentos: linhas.map((l) => ({
       id: l.id, docId: l.tipo, rotulo: porId.get(l.tipo)?.rotulo ?? l.tipo, nome: l.nome,
       obrigatorio: porId.get(l.tipo)?.obrigatorio ?? false, criadoEm: l.criadoEm.toISOString(),
@@ -721,7 +727,7 @@ async function serializarPublica(a: LinhaPublica, agora: Date): Promise<Admissao
     enviados: linhas.map((l) => ({ id: l.id, docId: l.tipo, nome: l.nome })),
     emailVerificado: a.emailVerificado,
     semEmailConfirmado: !!a.semEmailConfirmadoEm,
-    faltando: pendente ? faltaNaEtapa(pendente, form, { enviados, obrigatorios }) : [],
+    faltando: pendente ? faltaNaEtapa(pendente, form, { enviados, obrigatorios, rotulos: rotulosDosDocs(cfg.documentos) }) : [],
     etapaPendente: pendente,
     contrato: assinado
       ? a.contratoTexto
@@ -947,13 +953,13 @@ export async function concluirPreenchimento(token: string, agora: Date = new Dat
   const cfg = await configDaEmpresa(a.empresaId);
   const form = formDaAdmissao(a.rascunho, a.colaborador.nome);
   const linhas = await documentosDa(a.colaborador.id, cfg.documentos);
-  const docs = { enviados: linhas.map((l) => l.tipo), obrigatorios: obrigatoriosDa(cfg.documentos) };
+  const docs = { enviados: linhas.map((l) => l.tipo), obrigatorios: obrigatoriosDa(cfg.documentos), rotulos: rotulosDosDocs(cfg.documentos) };
   const pendente = etapaPendente(form, docs);
   if (pendente) {
     throw new ErroAdmissao(`Ainda falta: ${faltaNaEtapa(pendente, form, docs).join(", ")}`, 400);
   }
   if (digitos(form.cpf) !== digitos(a.colaborador.cpf)) {
-    throw new ErroAdmissao("O CPF não confere com o do convite. Confira o número.", 409);
+    throw new ErroAdmissao(MSG_CPF_CONVITE, 409);
   }
   // O e-mail agora é obrigatório (Leva J); a confirmação por código só é exigida quando a empresa envia e-mail e o
   // último pedido de código não falhou — sem o envio (ou com ele falhando) o código nunca chegaria e a admissão ficaria presa
@@ -1076,14 +1082,17 @@ export async function avisarRh(admissaoId: string, origem: string): Promise<{ ok
     select: {
       id: true, empresaId: true, assinaturaNome: true, assinaturaEm: true,
       colaborador: { select: { nome: true } },
-      criadoPor: { select: { nome: true, email: true } },
+      criadoPor: { select: { id: true, nome: true, email: true } },
+      empresa: { select: SELECT_EMPRESA_EMAIL },
     },
   });
   if (!a) return { ok: false, erro: "Admissão não encontrada" };
   const para = limpo(a.criadoPor?.email);
   if (!para) return { ok: false, erro: "Quem gerou o convite não tem e-mail no cadastro" };
   const quando = a.assinaturaEm ? formatarData(a.assinaturaEm, "dd/MM/yyyy HH:mm") : "";
-  const html = `<p>A admissão de <strong>${a.colaborador.nome}</strong> foi concluída e o contrato foi assinado${quando ? ` em ${quando}` : ""}.</p>`
-    + `<p>A ficha e os documentos estão prontos em <a href="${origem}/admissoes">Admissões</a>.</p>`;
-  return enviarEmailInterno(a.empresaId, para, `Admissão assinada: ${a.colaborador.nome}`, html);
+  const corpo = `<p>A admissão de <strong>${escaparHtml(a.colaborador.nome)}</strong> foi concluída e o contrato foi assinado${quando ? ` em ${quando}` : ""}.</p>`
+    + "<p>A ficha e os documentos estão prontos em Admissões.</p>";
+  const html = montarEmailHtml({ empresa: empresaDoEmail(a.empresa), corpoHtml: corpo, botaoLabel: "Abrir Admissões", botaoUrl: `${origem}/admissoes` });
+  // Quem gerou o convite pode ter desligado este aviso (Meu perfil › Preferências › E-mails)
+  return enviarEmailAoUsuario(a.empresaId, { id: a.criadoPor!.id, email: para }, "ADMISSAO", `Admissão assinada: ${a.colaborador.nome}`, html);
 }

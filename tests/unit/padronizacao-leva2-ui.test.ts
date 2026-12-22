@@ -768,7 +768,13 @@ describe("onde a edição no contexto está ligada (telas de OS e de orçamento)
     const detalhe = fonte("components/os/os-detalhe.tsx");
     expect(detalhe).toContain("situacao={situacaoDaOs({ aceite: os.aceite, faturada: !!os.fatura, notaEmitida: !!os.notaEmitida })}");
     expect(detalhe).toContain("<FichaOs os={os} central={central} mais onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />");
-    expect(fonte("app/(dashboard)/ordens/[id]/page.tsx")).toContain("const notaEmitida = await osTemNotaEmitida(os.id, fatura?.id);");
+    // (a nota sai junto com o faturamento, depois da fatura: docs/performance-abertura-telas.md)
+    const paginaOs = fonte("app/(dashboard)/ordens/[id]/page.tsx");
+    // (#1353: sem ver a cobrança, a fatura chega sem os valores)
+    expect(paginaOs).toContain("const faturaDaOs = await osJaFaturada(os.id);");
+    expect(paginaOs).toContain("const fatura = veCobranca ? faturaDaOs : faturaSemValor(faturaDaOs);");
+    expect(paginaOs).toContain("osTemNotaEmitida(os.id, fatura?.id),");
+    expect(paginaOs).toContain("const { fatura, notaEmitida, faturamento, nadaACobrar } = cobranca;");
     const equip = fonte("components/os/atividade-equipamentos.tsx");
     expect(vezes(equip, "<EditarNoContexto id={e.equipamento.id}")).toBe(1);
     expect(equip).toContain("edicao={EQUIPAMENTO.edicao(() => carregar())}");

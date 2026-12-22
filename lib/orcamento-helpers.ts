@@ -1,3 +1,4 @@
+import { saudacao } from "./mensagens/saudacao";
 import type { OrcamentoInput } from "./validations";
 import { calcularDataFimContrato } from "./utils";
 import { calcularOrcamento, descontoGeralPorGrupo, totalDoItem, type ItemCalculo, type TotaisOrcamento } from "./orcamentos/calculo";
@@ -77,6 +78,7 @@ export function montarValoresOrcamento(data: OrcamentoInput, issAliquota: number
 
 /** O que vale quando o campo não veio no corpo: no novo, os padrões de Configurações; na edição, o gravado. */
 export interface BaseCondicoes {
+  parcelas?: number | null;
   garantiaServico?: string | null;
   garantiaPecas?: string | null;
   naoIncluso?: string | null;
@@ -89,6 +91,8 @@ const textoOuNulo = (v: string | null | undefined) => v?.trim() || null;
 export const camposCondicoes = (data: OrcamentoInput, base: BaseCondicoes = {}) => ({
   prazoExecucao: textoOuNulo(data.prazoExecucao),
   formaPagamento: textoOuNulo(data.formaPagamento),
+  // Venda avulsa parcelada: só no orçamento comum (a venda recorrente cobra pelo contrato). Não veio = o gravado
+  parcelas: data.tipo === "PROPOSTA_CONTRATO" ? null : data.parcelas === undefined ? base.parcelas ?? null : data.parcelas ?? null,
   // undefined = não veio (usa a base); null/"" = apagado de propósito
   garantiaServico: textoOuNulo(data.garantiaServico === undefined ? base.garantiaServico : data.garantiaServico),
   garantiaPecas: textoOuNulo(data.garantiaPecas === undefined ? base.garantiaPecas : data.garantiaPecas),
@@ -106,7 +110,7 @@ export function montarCamposProposta(data: OrcamentoInput) {
       tipo: "COMUM" as const,
       valorMensal: null, frequenciaContrato: null, diaExecucao: null,
       dataInicioContrato: null, vigenciaMeses: null, dataFimContrato: null,
-      condicaoPagamento: null, diaFaturamento: null, perfilFaturamento: null,
+      condicaoPagamento: null, diaFaturamento: null, diaVencimentoContrato: null, perfilFaturamento: null,
       exigePcAntesNf: false,
       // Responsável técnico e ART valem também no orçamento comum (bloco RT do documento)
       responsavelTecnicoId: data.responsavelTecnicoId || null, artNumero: data.artNumero?.trim() || null, artId: data.artId || null,
@@ -126,6 +130,7 @@ export function montarCamposProposta(data: OrcamentoInput) {
     dataFimContrato: dataFim,
     condicaoPagamento: data.condicaoPagamento?.trim() || null,
     diaFaturamento: data.diaFaturamento ?? null,
+    diaVencimentoContrato: data.diaVencimentoContrato ?? null,
     perfilFaturamento: data.perfilFaturamento ?? null,
     exigePcAntesNf: data.exigePcAntesNf ?? false,
     responsavelTecnicoId: data.responsavelTecnicoId || null,
@@ -152,7 +157,7 @@ export function buildMailtoLink(
 ): string {
   const assunto = `Orçamento ${codigo} — ${empresaNome}`;
   const corpo =
-    `Prezados,\n\nSegue o orçamento ${codigo} para avaliação:\n\n${publicUrl}\n\n` +
+    `${saudacao()}\n\nSegue o orçamento ${codigo} para avaliação:\n\n${publicUrl}\n\n` +
     `A aprovação pode ser feita digitalmente pelo link acima.\n\n` +
     `Atenciosamente,\n${empresaNome}`;
   return `mailto:${encodeURIComponent(emailDestino)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;

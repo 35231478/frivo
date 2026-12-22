@@ -1,17 +1,23 @@
 "use client";
 
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
+import { ExcluirSemUso } from "@/components/cadastros/excluir-sem-uso";
 import { formatarCpfCnpj, formatarTelefone } from "@/lib/utils";
 import { plural } from "@/lib/texto/plural";
+import { AnexosFornecedor } from "@/components/cadastros/anexos-fornecedor";
 
 /** Com DDD (10 ou 11 números, DDD não começa com 0) sai "(62) 98888-7777"; outro (0800, +55…) fica como foi digitado */
 const telefone = (v: string) => (/^[1-9]\d{9,10}$/.test(v.replace(/\D/g, "")) ? formatarTelefone(v) : v);
 
-/** Fornecedores no padrão: criar/editar/inativar/reativar, CNPJ/CPF único na empresa, impacto antes de inativar. */
+/**
+ * Fornecedores no padrão: criar/editar/inativar/reativar, CNPJ/CPF único na empresa, impacto antes de inativar; os
+ * anexos no fim da gaveta (na visualização só consulta; a edição, que só abre para quem edita, envia e tira).
+ */
 export function FornecedoresTela() {
   return (
     <CadastroPadrao
       entidade="fornecedores"
+      acoesLinha={(item, recarregar) => <ExcluirSemUso entidade="fornecedores" item={item} recarregar={recarregar} />}
       ajuda="Fornecedores das contas a pagar. Inativar um fornecedor o retira das contas novas; as existentes permanecem vinculadas. O CNPJ/CPF é único na empresa."
       celula={(col, f) => {
         if (col === "documento") return f.documento ? <span className="tabular-nums">{formatarCpfCnpj(f.documento)}</span> : "—";
@@ -23,6 +29,7 @@ export function FornecedoresTela() {
         if (col === "uso") return f._count?.contasPagar ? plural(f._count.contasPagar, "conta", "contas") : "—";
         return undefined;
       }}
+      secaoRegistro={(f, modo) => <AnexosFornecedor fornecedorId={f.id} somenteLeitura={modo === "visualizar"} />}
     />
   );
 }

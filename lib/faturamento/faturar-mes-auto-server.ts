@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { pode, permissoesDoUsuario } from "@/lib/permissoes";
 import { aFaturarDoMes, gerarFaturasDoMes } from "@/lib/faturamento/faturar-mes-server";
 import {
-  avisoDoResumo, chaveCompetencia, chavesValidas, competenciaDoAutomatico, competenciaPadrao, DIA_CORTE_PADRAO, limitarDia, marcacaoInicial,
+  avisoDoResumo, chaveCompetencia, chavesValidas, competenciaDoAutomatico, competenciaPadrao, DIA_CORTE_PADRAO, limitarDia, marcacaoInicial, rodadaInterrompida,
   type Competencia, type ResumoAutomatico,
 } from "@/lib/faturamento/faturar-mes";
 
@@ -14,16 +14,26 @@ import {
  * ligou (precisa continuar ativo e com Financeiro › Medições; a NFS-e só sai se tiver Financeiro › Fiscal). Grava o
  * resumo, que o sino mostra por alguns dias. Erro numa empresa não para as outras.
  */
-export async function faturarMesDaEmpresa(empresaId: string, usuarioId: string | null, comp: Competencia): Promise<ResumoAutomatico> {
-  const competencia = chaveCompetencia(comp);
+/**
+ * Quem responde pela geração automática, se ainda pode: ativo, da empresa e com Financeiro › Medições. Null = não pode
+ * mais (a rodada recusa; a tela avisa e o próximo Salvar passa para quem salvou — caçada de configurações C-2).
+ */
+export async function responsavelValido(empresaId: string, usuarioId: string | null) {
   const u = usuarioId
     ? await prisma.usuario.findFirst({
         where: { id: usuarioId, empresaId, ativo: true },
-        select: { id: true, role: true, perfilAcesso: { select: { permissoes: true, ativo: true } } },
+        select: { id: true, nome: true, role: true, perfilAcesso: { select: { permissoes: true, ativo: true } } },
       })
     : null;
   const permissoes = u ? permissoesDoUsuario(u) : null;
-  if (!u || !pode(permissoes, "financeiro", "medicoes", u.role)) {
+  return u && pode(permissoes, "financeiro", "medicoes", u.role) ? { ...u, permissoes } : null;
+}
+
+export async function faturarMesDaEmpresa(empresaId: string, usuarioId: string | null, comp: Competencia): Promise<ResumoAutomatico> {
+  const competencia = chaveCompetencia(comp);
+  const u = await responsavelValido(empresaId, usuarioId);
+  const permissoes = u?.permissoes ?? null;
+  if (!u) {
     return { competencia, faturas: 0, total: 0, fora: 0, erro: "Quem ligou a geração automática não está mais ativo ou perdeu a permissão de faturar. Ligue de novo em Configurações." };
   }
   const dados = await aFaturarDoMes(empresaId, comp);
@@ -36,15 +46,41 @@ export async function faturarMesDaEmpresa(empresaId: string, usuarioId: string |
   return { competencia, faturas: r.faturas.length, total: r.total, fora: r.fora.length };
 }
 
+async function gerarEGuardar(c: { empresaId: string; faturarMesAutoPorId: string | null }, comp: Competencia): Promise<ResumoAutomatico> {
+  let resumo: ResumoAutomatico;
+  try {
+    resumo = await faturarMesDaEmpresa(c.empresaId, c.faturarMesAutoPorId, comp);
+  } catch (err) {
+    console.error("[faturar-mes-auto]", c.empresaId, err);
+    resumo = { competencia: chaveCompetencia(comp), faturas: 0, total: 0, fora: 0, erro: "A geração automática falhou. Abra o Faturar o mês e gere à mão." };
+  }
+  await prisma.configuracao.update({
+    where: { empresaId: c.empresaId },
+    data: { faturarMesUltimoResumo: resumo as unknown as Prisma.InputJsonValue },
+  });
+  return resumo;
+}
+
 export async function rodarFaturarMesAutomatico(agora: Date = new Date()) {
   const cfgs = await prisma.configuracao.findMany({
     where: { faturarMesAuto: true },
-    select: { empresaId: true, faturarMesDia: true, faturarMesUltima: true, faturarMesAutoPorId: true, empresa: { select: { ativo: true } } },
+    select: { empresaId: true, faturarMesDia: true, faturarMesUltima: true, faturarMesUltimaEm: true, faturarMesUltimoResumo: true, faturarMesAutoPorId: true, empresa: { select: { ativo: true } } },
   });
   const feitas: { empresaId: string; resumo: ResumoAutomatico }[] = [];
   for (const c of cfgs) {
     if (!c.empresa.ativo) continue;
     const comp = competenciaDoAutomatico({ auto: true, dia: c.faturarMesDia, ultima: c.faturarMesUltima }, agora);
+    const interrompida = comp ? null : rodadaInterrompida(
+      { ultima: c.faturarMesUltima, em: c.faturarMesUltimaEm, resumo: (c.faturarMesUltimoResumo ?? null) as ResumoAutomatico | null }, agora);
+    if (interrompida) {
+      // Parou no meio: gera o que faltou (o que já saiu não está mais a faturar). Só uma rodada assume
+      const assumiu = await prisma.configuracao.updateMany({
+        where: { empresaId: c.empresaId, faturarMesAuto: true, faturarMesUltima: c.faturarMesUltima, faturarMesUltimaEm: c.faturarMesUltimaEm },
+        data: { faturarMesUltimaEm: agora },
+      });
+      if (assumiu.count) feitas.push({ empresaId: c.empresaId, resumo: await gerarEGuardar(c, interrompida) });
+      continue;
+    }
     if (!comp) continue;
     // Marca a competência ANTES de gerar: uma segunda chamada da rotina no mesmo dia não gera de novo
     const marcou = await prisma.configuracao.updateMany({
@@ -52,18 +88,7 @@ export async function rodarFaturarMesAutomatico(agora: Date = new Date()) {
       data: { faturarMesUltima: chaveCompetencia(comp), faturarMesUltimaEm: agora },
     });
     if (!marcou.count) continue;
-    let resumo: ResumoAutomatico;
-    try {
-      resumo = await faturarMesDaEmpresa(c.empresaId, c.faturarMesAutoPorId, comp);
-    } catch (err) {
-      console.error("[faturar-mes-auto]", c.empresaId, err);
-      resumo = { competencia: chaveCompetencia(comp), faturas: 0, total: 0, fora: 0, erro: "A geração automática falhou. Abra o Faturar o mês e gere à mão." };
-    }
-    await prisma.configuracao.update({
-      where: { empresaId: c.empresaId },
-      data: { faturarMesUltimoResumo: resumo as unknown as Prisma.InputJsonValue },
-    });
-    feitas.push({ empresaId: c.empresaId, resumo });
+    feitas.push({ empresaId: c.empresaId, resumo: await gerarEGuardar(c, comp) });
   }
   return { faturarMes: feitas.length };
 }

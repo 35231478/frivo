@@ -1,0 +1,107 @@
+# O que roda sozinho: rotinas agendadas e avisos de fora
+
+Rotinas agendadas (cron da Vercel, `vercel.json`) e avisos que chegam de fora (PlugNotas, WhatsApp, Itaú, Inter):
+o que cada um faz, o que pode dar errado e o que acontece quando dá.
+
+- Código: `lib/rotinas/catalogo.ts` (a lista) e `lib/rotinas/servidor.ts` (registro, trava, nova tentativa, aviso).
+- Tela do dono do Frivo: `/admin/rotinas` (só SUPER_ADMIN).
+- SQL: `prisma/sql/2027-07-01_rotinas_execucoes.sql`, só aditivo. **Aplicar antes do merge.**
+  - Se o código subir antes do SQL, as rotinas seguem rodando: o registro falha em silêncio e vai ao console.
+  - A trava fica desligada até o SQL entrar (a rodada roda mesmo sem a tabela).
+
+## Como funciona
+
+1. **Registro.** Cada rodada agendada grava uma linha em `rotina_execucoes`:
+   - situação (RODANDO, OK, FALHOU, PULADA), início, fim, duração, resumo e falhas por empresa;
+   - o histórico guarda 90 dias.
+2. **Trava contra duas rodadas juntas** (`rotina_travas`, prazo de 15 min).
+   - A segunda rodada que chega junto fica PULADA e registrada.
+   - A rodada que morreu no meio libera a trava quando o prazo vence.
+3. **Por empresa.**
+   - Empresa inativa (`Empresa.ativo = false`) fica de fora.
+   - A falha de uma empresa não para as outras.
+   - O estado de cada empresa fica em `rotina_estados`: último acerto, última falha, erro e falhas seguidas.
+4. **Nova tentativa com limite.** Só para falha passageira: tempo esgotado, rede, 429 e 5xx, banco ocupado.
+   - São 3 tentativas no total, com espera de 2 s e 6 s.
+   - Dado inválido ou credencial recusada não tenta de novo.
+   - Onde repetir poderia mandar e-mail em dobro, a rotina não tenta de novo na mesma rodada, só marca a falha. É o caso de ARTs, régua e lembretes.
+5. **Aviso ao administrador.** Aparece no sino e em Pendências como "Rotinas automáticas com falha".
+   - Vale para a rotina que falhou nos últimos 7 dias e não voltou a dar certo.
+   - Quem vê: Configurações › Gerenciar.
+   - O detalhe diz o problema e o que fazer, e o clique leva à tela que resolve.
+   - O aviso some sozinho na primeira rodada que dá certo.
+6. **Mensagem sem segredo.** O erro guardado passa por `mensagemDoErro`, que troca `Bearer …` e `?token=` por `***`.
+7. **Fuso.** O horário do cron é UTC. A tela mostra o horário de Brasília. Contagem de dias usa dia civil de Brasília (`lib/fuso.ts`).
+
+## Inventário
+
+Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica para depois (ver abaixo).
+
+| Rotina (Brasília) | Autenticação | Rodada repetida | Duas juntas | Fora do ar / tempo | Metade gravada | Empresa inativa / módulo | Fuso |
+|---|---|---|---|---|---|---|---|
+| Notas recebidas (07:07) | ok CRON_SECRET | ok (chave da nota) | novo trava | ok erro na empresa; novo aviso | aberto conta a pagar | novo inativa; ok busca ligada | ok |
+| Reconciliar NFS-e (07:17) | ok | ok | novo trava | novo um erro não para a rodada | novo efeitos retomados | ok módulo na emissão | ok |
+| Lembretes de orçamento (06:00) | ok | ok (chave por etapa) | novo trava | novo por empresa | ok | ok módulo | novo dia civil |
+| Relatórios agendados (06:51) | ok | ok (chave do dia) | novo trava | ok por agendamento; novo aviso | aberto envio parado | novo inativa | ok |
+| Faturar contratos (08:23) | ok | ok (execução com lease) | ok lease + novo trava | novo um passo não para os outros | ok | aberto inativa (emite pelo Inter: só nota); ok módulo | ok |
+| Municípios (08:29) | ok | ok | novo trava | ok | ok | não se aplica | ok |
+| Ocorrências (08:37) | ok | novo resumo diário sem repetir | novo trava | ok por empresa; novo aviso | ok | novo inativa; ok ligada | aberto dias em ms |
+| Lembretes do pedido (08:41) | ok | ok | novo trava | ok por cliente; novo aviso | ok | ok inativa | ok |
+| Orçamentos a fazer (08:47) | ok | ok (avisoEm) | novo trava | ok | ok | novo inativa; ok módulo | aberto dias em ms |
+| ARTs (08:53) | ok | ok (chave depois do envio) | novo trava (fecha o e-mail em dobro) | ok por empresa; novo aviso | ok | novo inativa | ok |
+| Conferir boletos (09:13) | ok | ok | Inter: só nota | Inter: só nota | ok | Inter: só nota | Inter: só nota |
+| Régua de cobrança (09:31) | ok | ok (chave) | novo trava; novo ENVIANDO preso volta em 30 min | novo por empresa; novo aviso | ok | novo inativa; ok módulo | aberto UTC-3 fixo |
+| Push esquecidas (agendador externo) | ok | ok (PushEnvio) | novo trava | novo por empresa | ok | ok inativa | ok |
+
+| Aviso de fora | Autenticação | Aviso repetido | Fora de ordem | Fora do ar | Metade gravada | Empresa inativa / módulo |
+|---|---|---|---|---|---|---|
+| PlugNotas | ok segredo por empresa (hash) | ok consulta a situação real | ok consulta a situação real | ok 503 (reenvio); novo estado e aviso | novo efeitos retomados | ok módulo |
+| WhatsApp (Meta) | ok assinatura HMAC | ok wamid único | ok relógio só avança | ok 500 (reenvio); novo estado e aviso | novo mensagem e conversa juntas | novo inativa; ok módulo |
+| Itaú | ok token por integração (cifrado) | ok conferência | ok conferência | novo estado e aviso; novo 500 em erro inesperado | ok | processa mesmo inativa (pagamento real não se perde) |
+| Inter | só nota (ver abaixo) | ok | ok | só nota | ok | só nota |
+| E-mail (Resend) | Não há aviso de volta: o Frivo só envia | | | | | |
+| Assinatura / plano | Não há webhook de cobrança; `Empresa.plano` não é usado | | | | | |
+
+## O que muda para quem já usa
+
+- As rotas de cron devolvem `ok: true` e, se houver, `falhasPorEmpresa`.
+  - A rodada PULADA devolve 200 com `pulada: true`.
+  - A rodada que lança erro devolve 500 com `erro`; a Vercel registra a falha.
+- **Empresa inativa** não recebe mais régua, ARTs, ocorrências, notas recebidas, relatórios agendados, orçamentos a fazer nem lembretes de orçamento.
+  - Também não recebe aviso de WhatsApp: o aviso é ignorado com 200.
+- **Lembretes de orçamento:** a contagem de dias passou a ser por dia civil de Brasília, e não mais em blocos de 24 h desde o UTC.
+  - Um lembrete que saía no fim do dia pode sair no dia certo.
+- **Faturar contratos:** um passo com erro não impede os outros 4. A rodada termina com 500 e o nome do passo.
+- **Reconciliar NFS-e:** um erro inesperado numa nota não para mais a rodada; fica na nota e segue.
+- **Ocorrências:** o resumo diário por e-mail sai uma vez por dia, mesmo com duas rodadas no mesmo dia.
+- **Aviso novo** no sino e em Pendências para quem tem Configurações › Gerenciar: "Rotinas automáticas com falha".
+
+## Inter (só leitura e nota; nada mudou)
+
+O caminho de emissão, a conferência diária (`/api/cron/conferir-boletos`) e o aviso do Inter (`/api/webhooks/inter`) ficaram como estão. O diff contra a master é vazio nesses arquivos. A tela do dono lê o estado do Inter em `IntegracaoInter.ultimoErro` e `ultimoAvisoEm`, e o do Itaú em `IntegracaoBancaria`. Notas para um PR futuro, com aprovação:
+
+1. A conferência compara a situação com `===`: um texto novo do banco (maiúsculas, acento) cai como "sem mudança".
+2. O token do aviso do Inter fica em texto puro no banco. Os outros segredos ficam cifrados.
+3. O aviso do Inter não confere se a integração está ativa antes de processar.
+4. O aviso do Inter e o do Itaú respondem 200 mesmo quando o banco não responde à consulta. O banco não reenvia, e a conferência diária cobre a lacuna.
+5. A conferência diária não passa pelo registro: a tela mostra só o estado do cartão de cada banco.
+
+## O que fica em aberto
+
+- **Notas recebidas:** a nota é gravada antes da conta a pagar. Se a segunda parte falhar, a conta não nasce, e nada a retoma.
+- **Relatórios agendados:** um envio que morreu no meio fica sem conclusão. A chave do dia não deixa repetir; falta retomar.
+- **Fuso:** ocorrências (`regras.ts`) e orçamentos a fazer ainda contam dias em milissegundos. A régua usa UTC-3 fixo, o que hoje está certo porque o Brasil não tem horário de verão.
+- **Tempo esgotado:** as chamadas ao Resend e ao web-push não têm limite próprio. Hoje vale o limite da função (`maxDuration`).
+- **Push:** `/api/cron/push` precisa de um agendador externo, que não está no repositório (docs/push-notificacoes.md).
+- **Faturar contratos:**
+  - A falha ainda não é ligada à empresa do contrato. Aparece na tela do dono, mas não no aviso ao administrador.
+  - A empresa inativa não é filtrada. A rotina emite boleto pelo Inter, por isso só fica anotado aqui.
+
+## Passagem
+
+- Branch `claude/admiring-cori-01k450-rotinas`, um PR contra a master.
+- Testes: `tests/unit/rotinas-pg.test.ts` (Postgres real) e `tests/unit/rotinas-catalogo.test.ts` (catálogo igual ao vercel.json).
+- Para pôr uma rotina nova no registro:
+  1. Entrada em `ROTINAS`.
+  2. Na rota, `return responderRotina("<id>", (ctx) => …)`.
+  3. Use `ctx.porEmpresa` no laço, ou `falhaNaRotina`/`acertoNaRotina` no `catch` que já existe.

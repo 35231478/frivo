@@ -199,7 +199,7 @@ export function aplicarCorrecoesDaFila(mensagens: ComentarioTela[], fila: Operac
  * O PORQUÊ da mensagem recusada, em português, no balão (antes ficava só "Não enviada", com o motivo escondido numa dica
  * que o celular não mostra). Recusa de regra é definitiva: o texto já diz o que fazer.
  */
-export const MSG_OS_NAO_E_SUA = "Esta OS não é sua.";
+export const MSG_OS_NAO_E_SUA = "Esta OS é de outro colaborador.";
 export function motivoDaRecusa(status: number | null, erro: string | null, comOs: boolean): string {
   // Varredura do chat: a recusa da CONVERSA (sem encarregado, fora da equipe, setor sumido ou inativo) fala por si — antes,
   // todo 403 virava "Esta OS não está atribuída…" e todo 404 "OS não encontrada", mesmo sem OS

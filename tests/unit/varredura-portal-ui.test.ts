@@ -39,9 +39,12 @@ describe("POR-01, 02 e 07: datas e rótulos da OS", () => {
     expect(eq).toContain("estadoParaOCliente(");
     expect(eq).not.toContain("LABELS_STATUS_OS");
     const agenda = ler(P + "agenda/page.tsx");
-    expect(agenda).toContain("const hoje = hojeDiaCivil()");
-    expect(agenda).toContain("previsaoConclusao: { gte: hoje }");
-    expect(agenda).toContain("previsaoConclusao: { lt: hoje }");
+    // Caçada do portal P-7: a separação Próximas x Atrasadas é a regra de lib/portal/agenda-filtros (dia civil e
+    // instante pelo dia de Brasília; testada em portal-agenda-filtros)
+    expect(agenda).toContain("filtrosDaAgenda(");
+    const filtros = ler("lib/portal/agenda-filtros.ts");
+    expect(filtros).toContain("hojeDiaCivil(agora)");
+    expect(filtros).toContain("previsaoConclusao: hoje");
   });
 
   it("POR-06: a Agenda usa a regra única do título e o número do chamado", () => {

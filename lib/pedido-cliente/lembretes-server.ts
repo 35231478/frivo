@@ -18,6 +18,7 @@
  * já gravou (rodou de novo, ou duas ao mesmo tempo), nada sai. Se o envio falha, as chaves gravadas são apagadas
  * e a próxima rodada tenta de novo.
  */
+import { acertoNaRotina, falhaNaRotina } from "@/lib/rotinas/servidor";
 import { temModulo } from "@/lib/modulos/servidor";
 import { linkDoPortal } from "@/lib/portal/senha-provisoria";
 import { randomUUID } from "node:crypto";
@@ -134,12 +135,13 @@ export async function processarLembretesPedido(agora: Date = new Date(), op: { e
         { id: c.id, empresaId: c.empresaId, nome: c.nomeFantasia ?? c.nome, comprasNome: c.comprasNome, comprasEmail: c.comprasEmail, pedidoLembretesAtivo: c.pedidoLembretesAtivo },
         { ativo: cfg?.pedidoLembretesAtivo ?? true, regua: reguaEfetiva(cfg?.pedidoLembretesDias) }, agora, op.enviar,
       );
-      if (r === "enviado") resumo.enviados++;
-      else if (r === "erro") resumo.erros++;
+      if (r === "enviado") { resumo.enviados++; await acertoNaRotina(c.empresaId); }
+      else if (r === "erro") { resumo.erros++; await falhaNaRotina(c.empresaId, new Error("O lembrete do pedido não saiu por e-mail.")); }
       else resumo.pulados++;
     } catch (e) {
       resumo.erros++;
       console.error("[lembrete do pedido do cliente] cliente", c.id, (e as Error)?.message);
+      await falhaNaRotina(c.empresaId, e);
     }
   }
   resumo.itens = op.empresaId

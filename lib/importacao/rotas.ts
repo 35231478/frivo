@@ -1,6 +1,7 @@
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
+import { ocultaDadosPessoais, pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { ehEntidadeImportacao, IMPORTACOES, MODULO_DA_IMPORTACAO, PERMISSOES_EXPORTACAO, PERMISSOES_IMPORTACAO, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import { temRequisito } from "@/lib/importacao/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
@@ -29,6 +30,8 @@ export async function exigirImportacao(ctx: Ctx): Promise<
   const session = await auth();
   const u = session?.user;
   if (!u) return { ok: false, resposta: NextResponse.json({ erro: "Não autorizado" }, { status: 401 }) };
+  const doApp = bloqueioPainelTecnico(session);
+  if (doApp) return { ok: false, resposta: doApp };
   const permissoes = (u.permissoes ?? {}) as Permissoes;
   const req = PERMISSOES_IMPORTACAO[entidade];
   if (!temRequisito(req.criar, permissoes, u.role))
@@ -45,7 +48,7 @@ export async function exigirImportacao(ctx: Ctx): Promise<
 
 /** Baixar a planilha: sessão + cadastro + permissão de VER o módulo da lista. Empresa sempre da sessão. */
 export async function exigirExportacao(ctx: Ctx): Promise<
-  | { ok: true; entidade: EntidadeImportacao; empresaId: string; papel?: string; permitido: (m: string, a: Acao) => boolean }
+  | { ok: true; entidade: EntidadeImportacao; empresaId: string; papel?: string; semCpf: boolean; permitido: (m: string, a: Acao) => boolean }
   | { ok: false; resposta: NextResponse }
 > {
   const { entidade } = await ctx.params;
@@ -53,12 +56,19 @@ export async function exigirExportacao(ctx: Ctx): Promise<
   const session = await auth();
   const u = session?.user;
   if (!u) return { ok: false, resposta: NextResponse.json({ erro: "Não autorizado" }, { status: 401 }) };
+  const doApp = bloqueioPainelTecnico(session);
+  if (doApp) return { ok: false, resposta: doApp };
   if (!temRequisito(PERMISSOES_EXPORTACAO[entidade], (u.permissoes ?? {}) as Permissoes, u.role))
     return { ok: false, resposta: NextResponse.json({ erro: `Sem permissão para baixar a planilha de ${IMPORTACOES[entidade].plural}.` }, { status: 403 }) };
   const desligado = await moduloDesligado(entidade, u.empresaId);
   if (desligado) return { ok: false, resposta: desligado };
   const permissoes = (u.permissoes ?? {}) as Permissoes;
-  return { ok: true, entidade, empresaId: u.empresaId, papel: u.role ?? undefined, permitido: (m, a) => pode(permissoes, m, a, u.role) };
+  // Perfil com "Ocultar CPF, RG e documentos": a planilha de colaboradores é por CPF (não sai) e a de veículos vai sem o
+  // CPF do responsável
+  const semCpf = ocultaDadosPessoais(permissoes, u.role);
+  if (semCpf && entidade === "colaboradores")
+    return { ok: false, resposta: NextResponse.json({ erro: "Sem permissão para ver CPF, RG e documentos do colaborador." }, { status: 403 }) };
+  return { ok: true, entidade, empresaId: u.empresaId, papel: u.role ?? undefined, semCpf, permitido: (m, a) => pode(permissoes, m, a, u.role) };
 }
 
 export const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";

@@ -63,7 +63,7 @@ function dados(execucoes: ExecucaoExistente[], extra: { ocorrencias?: Ocorrencia
     execucoes,
   };
   return {
-    empresa: { nome: "Ventura Climatização (fictícia)", cnpj: "04252011000110", cidade: "Goiânia", estado: "GO" },
+    empresa: { nome: "Ventura Climatização (fictícia)", cnpj: "04252011000110", endereco: "Goiânia/GO" },
     cliente: { nome: "Clínica Boa Saúde (fictícia)", nomeFantasia: null, cpfCnpj: "11222333000181" }, unidade: { nome: "Sede Centro", cidade: "Goiânia", estado: "GO" },
     itens: [{ id: "iLeve", tipoOsNome: "Manutenção Preventiva", tipoEquipamentoNome: null, equipamentoRotulo: null }], atividades: [],
     geradoEm: extra.geradoEm ?? AGORA, pmoc, estado, equipamentos, ocorrencias: extra.ocorrencias ?? [],
@@ -189,9 +189,9 @@ describe("o envio do relatório", () => {
   it("o caminho público, a mensagem e o histórico", () => {
     expect(caminhoPublicoRelatorio("tok123", "2027-02")).toBe("/relatorio/pmoc/tok123/2027-02");
     expect(mensagemRelatorioMensal({ contato: "Marta Lima", nomePmoc: "2027 — Clínica", empresa: "Ventura (fictícia)", url: "https://x.exemplo/r", mes: "2027-02" })).toBe(
-      "Prezado(a) Marta,\n\nSegue o relatório de fevereiro de 2027 do PMOC 2027 — Clínica: as manutenções do mês, as ocorrências e as pendências.\nhttps://x.exemplo/r\n\nAtenciosamente,\nVentura (fictícia)",
+      "Olá, Marta.\n\nSegue o relatório de fevereiro de 2027 do PMOC 2027 — Clínica: as manutenções do mês, as ocorrências e as pendências.\nhttps://x.exemplo/r\n\nAtenciosamente,\nVentura (fictícia)",
     );
-    expect(mensagemRelatorioMensal({ nomePmoc: "PMOC X", empresa: "E", url: "u", mes: "2027-02", encerradaEm: "28/02/2027" })).toContain("Prezados,\n\nSegue o relatório de fevereiro de 2027 do PMOC X");
+    expect(mensagemRelatorioMensal({ nomePmoc: "PMOC X", empresa: "E", url: "u", mes: "2027-02", encerradaEm: "28/02/2027" })).toContain("Olá.\n\nSegue o relatório de fevereiro de 2027 do PMOC X");
     expect(mensagemRelatorioMensal({ nomePmoc: "PMOC X", empresa: "E", url: "u", mes: "2027-02", encerradaEm: "28/02/2027" })).toContain("\n\nVIGÊNCIA ENCERRADA em 28/02/2027: este plano não está mais em vigor.");
     expect([acaoEnvio("WHATSAPP", "2027-02"), acaoEnvio("EMAIL", "2027-02"), acaoEnvio("LINK", "2027-02"), acaoEnvio("WHATSAPP")]).toEqual([
       "Relatório de fevereiro de 2027 enviado por WhatsApp", "Relatório de fevereiro de 2027 enviado por e-mail", "Link do relatório de fevereiro de 2027 copiado", "Documento enviado por WhatsApp",

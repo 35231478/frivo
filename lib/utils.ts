@@ -83,8 +83,11 @@ export function corAvatar(nome: string | null | undefined): string {
   return CORES_AVATAR[Math.abs(hash) % CORES_AVATAR.length];
 }
 
+/** Sem número que o WhatsApp aceite (vazio ou sem DDD), abre com a mensagem pronta para a pessoa escolher o contato */
 export function whatsappLink(telefone: string | null | undefined, mensagem: string): string {
-  const num = sanitizarNumero(telefone);
+  // O 0 da frente é de discagem ("062 ..."): com ele o número não existe no WhatsApp
+  const num = sanitizarNumero(telefone).replace(/^0+/, "");
+  if (num.length < 10) return `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
   const comDdi = num.length >= 12 ? num : `55${num}`;
   return `https://wa.me/${comDdi}?text=${encodeURIComponent(mensagem)}`;
 }

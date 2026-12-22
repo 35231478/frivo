@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirConciliar } from "@/lib/financeiro/conciliacao-permissao-server";
+import { poderesDeLancar } from "@/lib/financeiro/conciliacao-permissao";
 import { conciliar } from "@/lib/financeiro/conciliacao-server";
 import { AJUSTES_CONCILIACAO } from "@/lib/financeiro/conciliacao";
+import { recusaFolhaDasChaves } from "@/lib/financeiro/sigilo-folha-server";
 
 const chave = z.string().min(3).max(80);
 const schema = z.object({ chave: chave.optional(), chaves: z.array(chave).min(1).max(50).optional(), ajuste: z.enum(AJUSTES_CONCILIACAO).nullish() }).refine((d) => d.chave || d.chaves);
@@ -20,7 +22,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ite
   if (!parsed.success) return NextResponse.json({ erro: "Escolha o lançamento do Frivo." }, { status: 400 });
   const { itemId } = await params;
   const u = g.session.user!;
-  const r = await conciliar({ empresaId: u.empresaId, usuarioId: u.id ?? null, itemId, chave: parsed.data.chave, chaves: parsed.data.chaves, ajuste: parsed.data.ajuste });
+  // Sem a permissão Folha, o lançamento de folha só se concilia pelo valor exato da linha do banco
+  const chaves = parsed.data.chaves ?? (parsed.data.chave ? [parsed.data.chave] : []);
+  const folha = parsed.data.ajuste || chaves.length > 1 ? await recusaFolhaDasChaves(u, chaves) : null;
+  if (folha) return folha;
+  const r = await conciliar({ empresaId: u.empresaId, usuarioId: u.id ?? null, itemId, chave: parsed.data.chave, chaves: parsed.data.chaves, ajuste: parsed.data.ajuste, ...poderesDeLancar(u) });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json({ ok: true });
 }

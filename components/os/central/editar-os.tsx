@@ -1,5 +1,7 @@
 "use client";
 
+import { MSG_JA_COMECOU } from "@/lib/linha-do-tempo/regras";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -145,7 +147,10 @@ export function EditarOs({
   const daVisita = visita ? atividades.find((a) => a.id === visita.atividadeId) : undefined;
   // O dia da OS sem visita segue as visitas quando há alguma agendada: não se muda por aqui
   const temVisitaAgendada = atividades.some((a) => a.status !== "CANCELADA" && a.dataAgendada);
-  const motivoAgendaFixa = osEncerrada(os.status ?? "") ? DICA_AGENDA_ENCERRADA : !visita && temVisitaAgendada ? DICA_AGENDA_PELAS_VISITAS : null;
+  // VO-38: a visita que já começou (em andamento ou concluída) não muda de dia por aqui (a mesma regra da Linha do tempo)
+  const motivoAgendaFixa = osEncerrada(os.status ?? "") ? DICA_AGENDA_ENCERRADA
+    : daVisita?.status && daVisita.status !== "AGENDADA" ? MSG_JA_COMECOU
+      : !visita && temVisitaAgendada ? DICA_AGENDA_PELAS_VISITAS : null;
   const agendaTravada = travado || !!motivoAgendaFixa;
   const atividadeDaVisita = visita?.atividadeId;
 
@@ -180,6 +185,9 @@ export function EditarOs({
   const mostrarSugestaoPrazo = !travado && !!prazoSugerido && prazoSugerido !== form.prazoExecucao;
 
   // Em leitura não há botão Salvar (e o servidor recusa de qualquer jeito): salvar() só roda editando.
+  // VO-39: o dia|hora cujo conflito de horário já foi avisado (o próximo Salvar com eles confirma)
+  const [conflitoAvisado, setConflitoAvisado] = useState<string | null>(null);
+
   async function salvar() {
     const faltando: ErrosDeCampo = {};
     if (agendaMudou && !dia && visita) faltando.visitaData = "Informe o dia da visita.";
@@ -209,11 +217,19 @@ export function EditarOs({
         // O MESMO caminho do arrastar no calendário (PATCH): o dia, a hora (se houver) e, com visita, a atividade
         const res = await fetch(`/api/ordens/${os.id}`, {
           method: "PATCH", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ data: dia, ...(hora ? { hora } : {}), ...(visita ? { atividadeId: visita.atividadeId } : {}) }),
+          body: JSON.stringify({
+            data: dia, ...(hora ? { hora } : {}), ...(visita ? { atividadeId: visita.atividadeId } : {}),
+            // VO-39: o segundo "Salvar" com o mesmo dia e hora confirma o conflito de horário avisado
+            ...(conflitoAvisado === `${dia}|${hora}` ? { confirmarConflito: true } : {}),
+          }),
         });
         const d = await res.json().catch(() => null);
         if (!res.ok) {
-          const motivo = (d && typeof d.erro === "string" && d.erro) || (visita ? "Não foi possível reagendar a visita." : "Não foi possível reagendar a OS.");
+          const conflito = res.status === 409 && Array.isArray(d?.conflitos) && d.conflitos.length > 0;
+          setConflitoAvisado(conflito ? `${dia}|${hora}` : null);
+          const motivo = conflito
+            ? `${d.erro} Para mover mesmo assim, clique em Salvar de novo.`
+            : (d && typeof d.erro === "string" && d.erro) || (visita ? "Não foi possível reagendar a visita." : "Não foi possível reagendar a OS.");
           // O erro vai para o campo (dia/hora) quando o servidor diz qual; senão, para a faixa
           erros.erroDaApi({ ...(d ?? {}), erro: salvouCampos ? `Os campos da OS foram salvos, mas o dia não: ${motivo}` : motivo }, motivo);
           if (salvouCampos) onAtualizado(atualizada);
@@ -337,9 +353,9 @@ export function EditarOs({
 
         {/* 6. Prazo: o calendário abre no mês do dia agendado, com ele marcado */}
         <div data-prazo-os>
-          <FormField label="Prazo para finalizar" name="prazoExecucao" valor={form.prazoExecucao} dica={DICA_PRAZO}>
+          <FormField label="Prazo para concluir" name="prazoExecucao" valor={form.prazoExecucao} dica={DICA_PRAZO}>
             <InputData
-              aria-label="Prazo para finalizar" value={form.prazoExecucao} onChange={(v) => upd("prazoExecucao", v)} disabled={travado}
+              aria-label="Prazo para concluir" value={form.prazoExecucao} onChange={(v) => upd("prazoExecucao", v)} disabled={travado}
               referencia={dia || undefined} destaque={dia || undefined} rotuloDestaque={visita ? "dia da visita" : "dia agendado"}
             />
           </FormField>

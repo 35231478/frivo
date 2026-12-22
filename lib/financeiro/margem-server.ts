@@ -15,6 +15,7 @@ import type { Db } from "@/lib/financeiro/movimentos-server";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
 import { reajustarValores } from "@/lib/financeiro/parcelas";
+import { movimentosDasOs } from "@/lib/estoque/custo-os-server";
 import { contaAceitaObra, horasComCusto, SELECT_ATIVIDADE_CUSTO } from "@/lib/projetos/custo-real-server";
 import {
   mesesDoPeriodo, montarMargem, rotuloNumero, visaoDaUrl, type EntidadeMargem, type LancamentoMargem, type Margem, type VisaoMargem,
@@ -71,18 +72,8 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
 
   /* ── Os custos do período ── */
   const [saidas, atividades, despesas, notas, pagar] = await Promise.all([
-    // Cada saída (e estorno) para uma OS pelo último custo de compra até a data dela (sem compra antes, a primeira)
-    db.$queryRaw<{ ref_id: string; data: Date; quantidade: Prisma.Decimal; custo: Prisma.Decimal | null }[]>`
-      SELECT m.ref_id, m.data, m.quantidade,
-        COALESCE(
-          (SELECT e.custo_unitario FROM movimentacoes_estoque e WHERE e.empresa_id = ${empresaId} AND e.produto_id = m.produto_id AND e.tipo = 'ENTRADA'
-             AND e.custo_unitario IS NOT NULL AND e.data <= m.data ORDER BY e.data DESC, e.criado_em DESC, e.id DESC LIMIT 1),
-          (SELECT e.custo_unitario FROM movimentacoes_estoque e WHERE e.empresa_id = ${empresaId} AND e.produto_id = m.produto_id AND e.tipo = 'ENTRADA'
-             AND e.custo_unitario IS NOT NULL ORDER BY e.data ASC, e.criado_em ASC, e.id ASC LIMIT 1)
-        ) AS custo
-      FROM movimentacoes_estoque m
-      WHERE m.empresa_id = ${empresaId} AND m.origem = 'OS' AND m.tipo = 'SAIDA' AND m.ref_id IS NOT NULL
-        AND m.data >= ${larga.gte} AND m.data < ${larga.lt}`,
+    // Cada saída (e estorno) para uma OS, com o custo (a mesma regra do custo real da obra)
+    movimentosDasOs(db, empresaId, { faixa: larga }),
     db.atividadeOs.findMany({
       where: { empresaId, status: { not: "CANCELADA" }, iniciadaEm: { not: null }, concluidaEm: { ...larga, not: null } },
       select: SELECT_ATIVIDADE_CUSTO,
@@ -118,7 +109,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   const osIds = new Set<string>();
   for (const v of itensDaFatura.values()) for (const i of v) if (i.os) osIds.add(i.os);
   for (const o of osDoOrcamento.values()) osIds.add(o);
-  for (const s of saidas) osIds.add(s.ref_id);
+  for (const s of saidas) osIds.add(s.osId);
   for (const a of atividadesNoPeriodo) osIds.add(a.ordemServicoId);
   for (const d of despesas) osIds.add(d.ordemServicoId!);
   const [ordens, vinculos] = osIds.size ? await Promise.all([
@@ -167,8 +158,8 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   }
 
   for (const s of saidas) {
-    const k = daOs(s.ref_id);
-    if (k) empurrar({ tipo: "material", valor: -Number(s.quantidade) * Number(s.custo ?? 0), dia: chaveDiaBR(s.data), ...k });
+    const k = daOs(s.osId);
+    if (k) empurrar({ tipo: "material", valor: s.valor ?? 0, dia: chaveDiaBR(s.data), ...k });
   }
   for (const { atividade, horas } of await horasComCusto(db, empresaId, atividadesNoPeriodo)) {
     const k = daOs(atividade.ordemServicoId);

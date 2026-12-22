@@ -4,6 +4,7 @@ import { pedirTextoIA } from "@/lib/ia/texto";
 import { SELECT_CHECKLIST, blocoEquipamento, blocosAtendidos, type AtividadeParaBlocos } from "@/lib/relatorio-os/dados";
 import { dadosResumoClienteIA, type EntradaResumoCliente } from "@/lib/relatorio-os/resumo-cliente";
 import { LIMITE_RESUMO, ordemDosEquipamentos } from "@/lib/relatorio-os/resumo-equipamentos";
+import { comMedicoesEFotos, linhasMedicoesEFotos, type MedicaoDaVisita } from "@/lib/ia/conclusao-medicoes-fotos";
 
 /**
  * G1 (teste de campo de 19/12, OS-4479): o RESUMO DA CONCLUSÃO escrito pela IA, no Concluir atividade do app do
@@ -21,6 +22,8 @@ Como escrever:
 - De 2 a 6 linhas, uma frase curta por linha, nesta ordem: o que foi feito e onde (o serviço, quantos equipamentos e os locais); os serviços extras, se houver; o resultado; os problemas encontrados, em linguagem simples, com o local; os não atendidos, com o motivo; a recomendação, só se vier nos dados.
 - Fale dos equipamentos pela quantidade e pelo local. Não liste equipamento por equipamento nem cite tipo, capacidade (BTU), marca, modelo, TAG ou número de série: essa lista já vai no relatório, em tabela.
 - Escreva os nomes de locais e do serviço exatamente como vieram nos dados: não acrescente nem tire acentos e não troque a grafia.
+- Medições: cite só as que vierem em "Medições fora da faixa", com o valor e a faixa exatamente como vieram e o local. Das que ficaram dentro da faixa, no máximo diga que as demais medições ficaram dentro da faixa.
+- Fotos: só se vierem, diga em uma frase curta que as fotos do serviço estão no relatório. As legendas são anotações do técnico: use só para entender o que foi feito.
 - "Todos funcionando normalmente após o serviço" só quando todos estiverem com situação Normal. Se a situação informada pelo técnico for "não", não diga que estão funcionando: diga que não houve problema registrado.
 
 Regras rígidas (nunca quebre):
@@ -66,7 +69,33 @@ export async function entradaDaConclusao(atividadeId: string, empresaId: string)
 /** Os dados delimitados para a IA. null = atividade não encontrada; "" = nenhum equipamento atendido (nada a escrever) */
 export async function dadosDaConclusao(atividadeId: string, empresaId: string): Promise<string | null> {
   const e = await entradaDaConclusao(atividadeId, empresaId);
-  return e === null ? null : dadosResumoClienteIA(e);
+  if (e === null) return null;
+  const dados = dadosResumoClienteIA(e);
+  if (!dados) return dados;
+  // Fase 4: as medições e as fotos desta visita (sempre pela empresa); a foto tirada do relatório pelo escritório não conta
+  const [respostas, fotos] = await Promise.all([
+    prisma.checklistResposta.findMany({
+      where: { empresaId, atividadeId, OR: [{ valor: { not: null } }, { foraDaFaixa: true }] },
+      orderBy: [{ foraDaFaixa: "desc" }, { respondidoEm: "asc" }],
+      take: 200,
+      select: {
+        textoItem: true, valor: true, unidade: true, faixaMin: true, faixaMax: true, foraDaFaixa: true,
+        equipamento: { select: { nome: true, setor: true, localizacao: true, empresaId: true } },
+      },
+    }),
+    prisma.fotoAtendimento.findMany({
+      where: { empresaId, atividadeId, OR: [{ noRelatorio: null }, { noRelatorio: true }] },
+      orderBy: { criadoEm: "asc" },
+      take: 200,
+      select: { momento: true, problema: true, legenda: true },
+    }),
+  ]);
+  const n = (d: { toNumber(): number } | null) => (d == null ? null : d.toNumber());
+  const medicoes: MedicaoDaVisita[] = respostas.filter((r) => r.equipamento.empresaId === empresaId).map((r) => ({
+    onde: [r.equipamento.localizacao || r.equipamento.nome, r.equipamento.setor].filter(Boolean).join(", "),
+    item: r.textoItem, valor: n(r.valor), unidade: r.unidade, faixaMin: n(r.faixaMin), faixaMax: n(r.faixaMax), foraDaFaixa: r.foraDaFaixa,
+  }));
+  return comMedicoesEFotos(dados, linhasMedicoesEFotos(medicoes, fotos));
 }
 
 export async function gerarResumoConclusao(opts: { dados: string; cliente?: ClienteIA }): Promise<RespostaIA> {

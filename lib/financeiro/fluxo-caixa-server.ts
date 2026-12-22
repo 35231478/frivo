@@ -8,12 +8,14 @@ import { hojeBR, mesAtual, type Periodo } from "@/lib/periodo";
 import { um, type ParamsUrl } from "@/lib/listagem";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import type { ContaDoExtrato } from "@/lib/financeiro/extrato";
-import type { Db } from "@/lib/financeiro/movimentos-server";
+import { CLASSIFICACAO_RECEBER, saldosDaEmpresa, type Db } from "@/lib/financeiro/movimentos-server";
+import { somaSaldos } from "@/lib/financeiro/movimentos";
+import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
+import { dividirPorCategoria, type ContaDoValor } from "@/lib/financeiro/rateio-categorias-server";
 import { mesDoFluxo, montarFluxoDiario, type FluxoDiario } from "@/lib/financeiro/fluxo-diario";
 import { CONTA_EM_BRANCO, foraDosTotais } from "@/lib/financeiro/extrato";
 import { lerLado, montarAnalise, type AnaliseCategorias, type LadoAnalise } from "@/lib/financeiro/analise-categorias";
 import { chaveDiaCivil } from "@/lib/fuso";
-import { CLASSIFICACAO_RECEBER } from "@/lib/financeiro/movimentos-server";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { anoDoFluxo, lerVer, montarFluxoMensal, type FluxoMensal, type LancamentoMensal, type VerMensal } from "@/lib/financeiro/fluxo-mensal";
 
@@ -72,16 +74,26 @@ export async function fluxoMensalDaEmpresa(empresaId: string, sp: ParamsUrl, ago
   ]);
   // O realizado: as linhas do extrato que já aconteceram e mexem no saldo (as mesmas do diário)
   const realizados = e.linhas.filter((l) => l.realizada && l.movimentaSaldo)
-    .map((l) => ({ dia: l.dia, tipo: l.tipo, valor: l.valor, origem: l.origem, categoriaId: l.categoriaId, categoria: l.categoria }));
-  const fluxo = montarFluxoMensal({ ano, saldoAnterior: e.saldoAnterior, realizados, previstos: daContas(previstos, e.escolhidas), categorias });
+    .map((l) => ({ dia: l.dia, tipo: l.tipo, valor: l.valor, origem: l.origem, categoriaId: l.categoriaId, categoria: l.categoria, conta: contaDaLinha(l) }));
+  const [realizadosPorCategoria, previstosPorCategoria, saldoAnteriorRealizado] = await Promise.all([
+    dividirPorCategoria(empresaId, realizados, db), dividirPorCategoria(empresaId, daContas(previstos, e.escolhidas), db),
+    // Ano que ainda não começou: o saldo do extrato em 31/12 já traz o que está em aberto; o realizado é o saldo de hoje
+    ano > anoAtual ? saldoDeHoje(empresaId, e.escolhidas, agora, db) : e.saldoAnterior,
+  ]);
+  const fluxo = montarFluxoMensal({ ano, saldoAnterior: e.saldoAnterior, saldoAnteriorRealizado, realizados: realizadosPorCategoria, previstos: previstosPorCategoria, categorias });
   return { ...fluxo, ver: lerVer(um(sp.ver)), contas: e.contas, escolhidas: e.escolhidas, contasParam, anoAtual };
 }
 
+async function saldoDeHoje(empresaId: string, escolhidas: ReadonlySet<string>, agora: Date, db: Db) {
+  const s = await saldosDaEmpresa(empresaId, agora, db);
+  return somaSaldos([...[...s.porConta].filter(([id]) => escolhidas.has(id)).map(([, v]) => v), ...(escolhidas.has(CONTA_EM_BRANCO) ? [s.emBranco] : [])]);
+}
+
 export const categoriasDaEmpresa = (empresaId: string, db: Db = prisma): Promise<CategoriaFinanceiraOpcao[]> =>
-  db.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true, tipo: true, grupo: true, grupoId: true, codigo: true, linhaDre: true }, orderBy: { nome: "asc" } });
+  db.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true, tipo: true, grupo: true, grupoId: true, codigo: true, linhaDre: true, dreGrupoId: true }, orderBy: { nome: "asc" } });
 
 /** Uma conta no previsto, com a conta bancária dela (o filtro de conta) */
-export type PrevistoComConta = LancamentoMensal & { contaBancariaId: string | null };
+export type PrevistoComConta = LancamentoMensal & { contaBancariaId: string | null; conta: ContaDoValor };
 
 /**
  * O previsto (Parte 4.2 e 4.3): as contas a receber e a pagar com vencimento nos dias ("AAAA-MM-DD", inclusivos), pelo
@@ -93,20 +105,21 @@ export async function previstosDaEmpresa(empresaId: string, dias: { de: string; 
   const [receber, pagar] = await Promise.all([
     db.contaReceber.findMany({
       where: { empresaId, excluidaEm: null, status: { in: [...RECEBER_NO_PREVISTO] }, dataVencimento: { gte, lt } },
-      select: { valor: true, dataVencimento: true, contaBancariaId: true, ...CLASSIFICACAO_RECEBER },
+      select: { id: true, valor: true, dataVencimento: true, contaBancariaId: true, ...CLASSIFICACAO_RECEBER },
     }),
     db.contaPagar.findMany({
       where: { empresaId, status: { in: [...PAGAR_NO_PREVISTO] }, dataVencimento: { gte, lt } },
-      select: { valorTotal: true, dataVencimento: true, contaBancariaId: true, categoriaId: true },
+      select: { id: true, valorTotal: true, dataVencimento: true, contaBancariaId: true, categoriaId: true },
     }),
   ]);
   return [
     ...receber.map((c) => ({
       dia: chaveDiaCivil(c.dataVencimento!), tipo: "ENTRADA" as const, valor: Number(c.valor), categoriaId: c.categoriaId, categoria: c.categoria,
-      contaBancariaId: c.contaBancariaId,
+      contaBancariaId: c.contaBancariaId, conta: { lista: "receber" as const, id: c.id },
     })),
     ...pagar.map((c) => ({
       dia: chaveDiaCivil(c.dataVencimento!), tipo: "SAIDA" as const, valor: Number(c.valorTotal), categoriaId: c.categoriaId, contaBancariaId: c.contaBancariaId,
+      conta: { lista: "pagar" as const, id: c.id },
     })),
   ];
 }
@@ -129,7 +142,8 @@ export interface AnaliseDaEmpresa extends AnaliseCategorias {
  * Análise por categorias (Parte 4.3) do período da URL (o mesmo do extrato: `mes=`, `de=`/`ate=` ou os atalhos), das
  * contas escolhidas, no Realizado (o extrato) ou no Previsto (as contas pelo vencimento).
  */
-export async function analiseCategoriasDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<AnaliseDaEmpresa> {
+/** Os lançamentos da análise por categorias (realizado do extrato ou previsto das contas), do período e das contas da URL */
+export async function lancamentosDaAnalise(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma) {
   const contasParam = um(sp.contas);
   const lado = lerLado(um(sp.lado));
   // Sem período na URL, o mês de hoje
@@ -140,9 +154,14 @@ export async function analiseCategoriasDaEmpresa(empresaId: string, sp: ParamsUr
     lado === "previsto" ? previstosDaEmpresa(empresaId, dias, db) : Promise.resolve([]),
     categoriasDaEmpresa(empresaId, db),
   ]);
-  const lancamentos: LancamentoMensal[] = lado === "previsto"
+  const lancamentos: LancamentoMensal[] = await dividirPorCategoria<LancamentoMensal & { conta: ContaDoValor | null }>(empresaId, lado === "previsto"
     ? daContas(previstos, e.escolhidas)
     : e.linhas.filter((l) => l.realizada && l.movimentaSaldo && !foraDosTotais(l))
-      .map((l) => ({ dia: l.dia, tipo: l.tipo, valor: l.valor, categoriaId: l.categoriaId, categoria: l.categoria }));
-  return { ...montarAnalise(lancamentos, categorias), periodo: e.periodo, dias, lado, contas: e.contas, escolhidas: e.escolhidas, contasParam };
+      .map((l) => ({ dia: l.dia, tipo: l.tipo, valor: l.valor, categoriaId: l.categoriaId, categoria: l.categoria, conta: contaDaLinha(l) })), db);
+  return { lancamentos, categorias, periodo: e.periodo, dias, lado, contas: e.contas, escolhidas: e.escolhidas, contasParam };
+}
+
+export async function analiseCategoriasDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<AnaliseDaEmpresa> {
+  const { lancamentos, categorias, ...resto } = await lancamentosDaAnalise(empresaId, sp, agora, db);
+  return { ...montarAnalise(lancamentos, categorias), ...resto };
 }

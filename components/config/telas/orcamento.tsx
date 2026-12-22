@@ -3,6 +3,9 @@ import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui/page-header";
 import { OrcamentoPadroesClient } from "@/components/config/orcamento-padroes-client";
+import { PrecoCustoConfig } from "@/components/config/preco-custo-config";
+import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
+import { lerConfigPreco } from "@/lib/ia/orcamento/preco-server";
 
 /** Configurações › Operacionais › Orçamentos e propostas (padrões do orçamento novo). */
 export async function TelaOrcamento() {
@@ -21,8 +24,10 @@ export async function TelaOrcamento() {
       issAliquota: true, aprovacaoGeraOs: true, aprovacaoGeraCobranca: true,
     },
   });
+  // Entrega C da IA: o preço pelo custo só para quem pode ver custo de compra
+  const precoCusto = usuarioVeCustoDeCompra(u) ? await lerConfigPreco(u.empresaId) : null;
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Orçamentos e propostas"
         description="Padrões do orçamento novo"
@@ -30,6 +35,7 @@ export async function TelaOrcamento() {
         backHref="/configuracoes/operacionais"
       />
       <OrcamentoPadroesClient inicial={{ ...cfg, issAliquota: Number(cfg.issAliquota ?? 0) }} podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />
+      {precoCusto && <PrecoCustoConfig inicial={precoCusto} podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />}
     </div>
   );
 }

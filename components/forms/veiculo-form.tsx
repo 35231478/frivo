@@ -5,9 +5,11 @@ import { SelectCadastroRapido, usePodeCriar } from "@/components/ui/select-cadas
 import { COLABORADOR, EQUIPE } from "@/components/cadastro-rapido/definicoes";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import Link from "next/link";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { RodapeTelaCheia, SairDaTela, useTelaCheia } from "@/components/ui/tela-cheia";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { plural } from "@/lib/texto/plural";
@@ -83,6 +85,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   somenteLeitura?: boolean;
 }) {
   const router = useRouter();
+  const painel = usePainelSobreLista();
+  const telaCheia = useTelaCheia();
   const { pode } = usePermissoes();
   const podeChecklist = pode("veiculos", "checklist");
   const isEditing = !!initialData;
@@ -220,7 +224,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       const criadas = Number(salvo?.despesas?.criadas ?? 0);
       const contas = criadas === 1 ? " Conta a pagar gerada." : criadas > 1 ? ` ${criadas} contas a pagar geradas.` : "";
       toast((isEditing ? "Veículo salvo." : "Veículo cadastrado.") + contas);
-      router.push("/veiculos");
+      // No painel sobre a lista (como no Field), volta à lista como estava; fora dele, à lista
+      if (painel) painel.fechar(); else router.push("/veiculos");
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -347,14 +352,17 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
     const feitos = obrigatorios.filter(([, ok]) => ok).length;
     return (
       <div className="space-y-6" data-cadastro-novo-veiculo>
-        <input ref={docRef} type="file" onChange={handleDocFile} className="hidden" />
-        <div className="flex items-start gap-3">
-          <Link href="/veiculos" title="Voltar" className="mt-1 p-1.5 -ml-1 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt"><ChevronLeft className="w-5 h-5" /></Link>
-          <div>
-            <h1 className="text-2xl font-bold text-ink tracking-tight">Novo veículo</h1>
-            <p className="text-sm text-ink-muted mt-0.5">Só placa e modelo são obrigatórios. O resto pode ser completado depois.</p>
+        <input ref={docRef} type="file" onChange={handleDocFile} className="hidden" hidden />
+        {/* Na tela cheia, o título fica na barra dela */}
+        {!telaCheia && (
+          <div className="flex items-start gap-3">
+            <Link href="/veiculos" title="Voltar" className="mt-1 p-1.5 -ml-1 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt"><ChevronLeft className="w-5 h-5" /></Link>
+            <div>
+              <h1 className="text-2xl font-bold text-ink tracking-tight">Novo veículo</h1>
+              <p className="text-sm text-ink-muted mt-0.5">Só placa e modelo são obrigatórios. O resto pode ser completado depois.</p>
+            </div>
           </div>
-        </div>
+        )}
 
         <CrlvPorFoto onAplicar={aplicarCrlv} onConferindo={setConferindo} />
 
@@ -434,15 +442,26 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           </details>
         </Bloco>
 
-        <div className="sticky bottom-20 lg:bottom-4 z-20" data-barra-acoes>
-          <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
+        {/* Na tela cheia, o rodapé fixo dela; no painel sobre a lista, a barra fixa de sempre */}
+        <RodapeTelaCheia fora={
+          <div className="sticky bottom-20 lg:bottom-4 z-20" data-barra-acoes>
+            <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
+              <span className="text-xs text-ink-muted hidden sm:inline">{feitos === obrigatorios.length ? "Campos obrigatórios preenchidos." : `${obrigatorios.length - feitos === 1 ? "Falta" : "Faltam"} ${plural(obrigatorios.length - feitos, "campo obrigatório", "campos obrigatórios")}.`}</span>
+              <div className="flex items-center gap-2 ml-auto">
+                <Button type="button" variant="secondary" onClick={() => (painel ? painel.fechar() : router.back())}>Cancelar</Button>
+                <Button type="button" onClick={salvar} loading={salvando}>Cadastrar veículo</Button>
+              </div>
+            </div>
+          </div>
+        }>
+          <div className="flex items-center justify-between gap-3" data-barra-acoes="tela-cheia">
             <span className="text-xs text-ink-muted hidden sm:inline">{feitos === obrigatorios.length ? "Campos obrigatórios preenchidos." : `${obrigatorios.length - feitos === 1 ? "Falta" : "Faltam"} ${plural(obrigatorios.length - feitos, "campo obrigatório", "campos obrigatórios")}.`}</span>
             <div className="flex items-center gap-2 ml-auto">
-              <Button type="button" variant="secondary" onClick={() => router.back()}>Cancelar</Button>
+              <SairDaTela aoSairFora={() => (painel ? painel.fechar() : router.back())} />
               <Button type="button" onClick={salvar} loading={salvando}>Cadastrar veículo</Button>
             </div>
           </div>
-        </div>
+        </RodapeTelaCheia>
         </div>
       </div>
     );
@@ -559,7 +578,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
               </FormGrid>
             </FormSection>
             {isEditing && <ManutencoesPanel veiculoId={veiculoId!} manutencoes={manutencoes} setManutencoes={setManutencoes} somenteLeitura={somenteLeitura}
-              onRegistrada={(nova) => setForm((f) => ({ ...f, ...proximaRevisaoAposManutencao(f, nova) }))} />}
+              onRegistrada={(nova) => setForm((f) => ({ ...f, ...proximaRevisaoAposManutencao(f, nova) }))}
+              onRevisao={(r) => setForm((f) => ({ ...f, ...r }))} />}
           </div>
 
         </fieldset>
@@ -604,7 +624,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
         <p data-somente-leitura className="flex items-center justify-end gap-1.5 text-xs text-ink-muted pt-1"><Lock className="w-3.5 h-3.5" /> Somente leitura: requer a permissão Veículos › gerenciar.</p>
       ) : (
         <div className="flex items-center justify-end gap-3 pt-1">
-          <Button type="button" variant="secondary" onClick={() => router.back()}>Cancelar</Button>
+          <Button type="button" variant="secondary" onClick={() => (painel ? painel.fechar() : router.back())}>Cancelar</Button>
           <Button type="button" loading={salvando} onClick={salvar} data-salvar-veiculo>{isEditing ? "Salvar alterações" : "Cadastrar veículo"}</Button>
         </div>
       )}
@@ -618,10 +638,12 @@ async function erroDa(res: Response, reserva: string): Promise<string> {
   return (j && typeof j.erro === "string" && j.erro) || reserva;
 }
 
-function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitura, onRegistrada }: {
+function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitura, onRegistrada, onRevisao }: {
   veiculoId: string; manutencoes: any[]; setManutencoes: (m: any[]) => void; somenteLeitura?: boolean;
   /** A manutenção registrada com próxima data ou km: o formulário do veículo passa a mostrar o que o servidor gravou */
   onRegistrada: (m: { proximaKm: string; proximaData: string }) => void;
+  /** VO-42: a próxima revisão que ficou gravada no veículo depois de registrar ou excluir (o servidor decide) */
+  onRevisao?: (r: { proximaRevisaoData: string; proximaRevisaoKm: string }) => void;
 }) {
   const [mostra, setMostra] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -641,9 +663,10 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
       });
       // Recusado: o formulário fica aberto com o que foi digitado e a tela diz por quê
       if (!res.ok) { toast(await erroDa(res, "Não foi possível registrar a manutenção."), "erro"); return; }
-      const nova = await res.json();
+      const { revisaoDoVeiculo, ...nova } = await res.json();
       setManutencoes([nova, ...manutencoes]);
-      onRegistrada({ proximaKm: m.proximaKm, proximaData: m.proximaData });
+      if (revisaoDoVeiculo && onRevisao) onRevisao(revisaoDoVeiculo);
+      else onRegistrada({ proximaKm: m.proximaKm, proximaData: m.proximaData });
       setM({ tipo: "PREVENTIVA", descricao: "", quilometragem: "", custo: "", dataRealizacao: "", proximaData: "", proximaKm: "" });
       setMostra(false);
       toast("Manutenção registrada.");
@@ -686,6 +709,9 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
       // Recusado (sem permissão…): a manutenção continua na lista
       if (!res.ok) { toast(await erroDa(res, "Não foi possível excluir a manutenção."), "erro"); return; }
       setManutencoes(manutencoes.filter((x) => x.id !== id));
+      // VO-42: a revisão que veio da manutenção excluída sai também do formulário (senão o Salvar a gravaria de volta)
+      const d = await res.json().catch(() => null);
+      if (d?.revisaoDoVeiculo && onRevisao) onRevisao(d.revisaoDoVeiculo);
       toast("Manutenção excluída.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
   }

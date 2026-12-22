@@ -85,7 +85,7 @@ const campo = (nome: string, i = 0) => $$<HTMLInputElement>(`[data-campo="${nome
 
 const PEDIDO: PedidoTela = {
   id: "pc1", numero: "PCI-2026-0002", status: "SOLICITADO", statusEm: "2026-10-27T12:00:00Z", criadoEm: "2026-10-27T12:00:00Z",
-  prazoNecessario: "2026-11-05", observacao: "Urgente", motivo: null, tokenPublico: "tok1",
+  prazoNecessario: "2026-11-05", observacao: "Urgente", motivo: null, tokenPublico: "tok1", versao: "v1",
   solicitante: { id: "u1", nome: "Ana" }, comprador: { id: "uComp", nome: "Paulo Compras" },
   fornecedor: { id: "fFrig", nome: "Frigelar", email: "vendas@frigelar.com.br", telefone: "1133334444", ativo: true },
   origem: { tipo: "OS", os: { id: "os1", numero: "OS-2026-0012" }, orcamento: { id: "o1", codigo: "ORC-2026-0003" } },

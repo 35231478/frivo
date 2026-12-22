@@ -11,6 +11,7 @@
  * O que NÃO está aqui: nada que o sistema inventaria sozinho. O contrato só preenche campos; a
  * lista de documentos, o texto das orientações e a validade do link são configuração da empresa.
  */
+import { formatarCep } from "@/lib/cep";
 import { cpfValido, digitos } from "@/lib/documento";
 import { camposDesconhecidosEm, camposUsados, preencherModelo } from "@/lib/texto/modelo";
 
@@ -240,11 +241,14 @@ export function celularValido(v: string | null | undefined): boolean {
 
 const vazio = (v: string | undefined | null) => !(v ?? "").trim();
 
+/** Os documentos na conferência: `rotulos` dá o nome que a pessoa lê. */
+export interface DocsDaAdmissao { enviados: string[]; obrigatorios: string[]; rotulos?: Record<string, string> }
+
 /**
  * O que FALTA na etapa (lista vazia = pode seguir). É a mesma conferência da tela e da rota: o
  * botão só libera quando a rota aceitaria.
  */
-export function faltaNaEtapa(etapa: Etapa, f: FormAdmissao, docs: { enviados: string[]; obrigatorios: string[] } = { enviados: [], obrigatorios: [] }): string[] {
+export function faltaNaEtapa(etapa: Etapa, f: FormAdmissao, docs: DocsDaAdmissao = { enviados: [], obrigatorios: [] }): string[] {
   const falta: string[] = [];
   if (etapa === "DADOS") {
     if (vazio(f.nome)) falta.push("Nome completo");
@@ -266,7 +270,7 @@ export function faltaNaEtapa(etapa: Etapa, f: FormAdmissao, docs: { enviados: st
     if (!ufValida(f.estado)) falta.push("Estado (UF)");
   }
   if (etapa === "DOCUMENTOS") {
-    for (const id of docs.obrigatorios) if (!docs.enviados.includes(id)) falta.push(id);
+    for (const id of docs.obrigatorios) if (!docs.enviados.includes(id)) falta.push(docs.rotulos?.[id] ?? id);
   }
   if (etapa === "BANCO") {
     // Conta OU PIX: quem recebe por PIX não precisa digitar agência e conta
@@ -283,13 +287,13 @@ export function faltaNaEtapa(etapa: Etapa, f: FormAdmissao, docs: { enviados: st
 }
 
 /** Terminou tudo que o colaborador precisa preencher (o contrato é o passo seguinte). */
-export function prontoParaAssinar(f: FormAdmissao, docs: { enviados: string[]; obrigatorios: string[] }): boolean {
+export function prontoParaAssinar(f: FormAdmissao, docs: DocsDaAdmissao): boolean {
   return (["DADOS", "ENDERECO", "DOCUMENTOS", "BANCO", "DEPENDENTES"] as Etapa[])
     .every((e) => faltaNaEtapa(e, f, docs).length === 0);
 }
 
 /** A próxima etapa que ainda tem pendência (null = pode assinar). */
-export function etapaPendente(f: FormAdmissao, docs: { enviados: string[]; obrigatorios: string[] }): Etapa | null {
+export function etapaPendente(f: FormAdmissao, docs: DocsDaAdmissao): Etapa | null {
   for (const e of ["DADOS", "ENDERECO", "DOCUMENTOS", "BANCO", "DEPENDENTES"] as Etapa[]) {
     if (faltaNaEtapa(e, f, docs).length) return e;
   }
@@ -325,6 +329,17 @@ export function documentosDaEmpresa(config: unknown): DocumentoPedido[] {
     lista.push({ id, rotulo, obrigatorio: o.obrigatorio === true });
   }
   return lista.length ? lista : DOCUMENTOS_PADRAO;
+}
+
+/** O nome de cada documento pedido: a pendência escrita para a pessoa usa este, nunca o código. */
+export const rotulosDosDocs = (docs: DocumentoPedido[]): Record<string, string> => Object.fromEntries(docs.map((d) => [d.id, d.rotulo]));
+
+export const MSG_CPF_CONVITE = "O CPF não confere com o do convite. Confira o número.";
+
+/** O CPF digitado bate com os números do meio que o convite mostra? (o CPF inteiro quem confere é o servidor, ao concluir) */
+export function cpfBateComConvite(cpf: string, mascarado: string): boolean {
+  const meio = digitos(mascarado);
+  return !meio || digitos(cpf).slice(3, 9) === meio;
 }
 
 export const obrigatoriosDa = (docs: DocumentoPedido[]) => docs.filter((d) => d.obrigatorio).map((d) => d.id);
@@ -364,6 +379,12 @@ const ANTES_DA_ASSINATURA: readonly SituacaoAdmissao[] = ["CONVIDADO", "PREENCHE
 export function avisoJornadaVazia(modelo: string | null | undefined, situacao: string, temJornada: boolean): boolean {
   return !temJornada && ANTES_DA_ASSINATURA.includes(situacao as SituacaoAdmissao) && camposUsados(modelo ?? "").includes("jornada");
 }
+/** O mesmo aviso para o salário: o modelo usa {{salario}} e a ficha está sem valor. Também só avisa. */
+export function avisoSalarioVazio(modelo: string | null | undefined, situacao: string, temSalario: boolean): boolean {
+  return !temSalario && ANTES_DA_ASSINATURA.includes(situacao as SituacaoAdmissao) && camposUsados(modelo ?? "").includes("salario");
+}
+export const AVISO_SALARIO_VAZIO = "Sem salário na ficha: o contrato sai com o salário em branco.";
+export const DICA_SALARIO_VAZIO = "O modelo de contrato usa o campo {{salario}}. Preencher o salário na ficha antes da assinatura. O aviso não impede o envio do link nem a assinatura.";
 export const AVISO_JORNADA_VAZIA = "Sem jornada na ficha: o contrato sai com a jornada em branco.";
 export const DICA_JORNADA_VAZIA = "O modelo de contrato usa o campo {{jornada}}, e a ficha do colaborador está sem jornada. Preencha a jornada na ficha (aba Profissionais) antes da assinatura. O aviso não impede o envio do link nem a assinatura.";
 
@@ -498,5 +519,5 @@ export function enderecoEmLinha(e: {
 }): string {
   const rua = [e.endereco, e.numero].filter(Boolean).join(", ");
   const local = [e.cidade, e.estado].filter(Boolean).join("/");
-  return [rua, e.complemento, e.bairro, local, e.cep].map((p) => (p ?? "").trim()).filter(Boolean).join(" — ");
+  return [rua, e.complemento, e.bairro, local, e.cep?.trim() ? `CEP ${formatarCep(e.cep)}` : ""].map((p) => (p ?? "").trim()).filter(Boolean).join(" — ");
 }

@@ -57,7 +57,7 @@ async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: strin
     status: res.status, tipo, headers: res.headers,
     json: tipo.includes("json") ? await res.json() : null,
     bytes: tipo.includes("pdf") ? new Uint8Array(await res.arrayBuffer()) : null,
-    texto: tipo.includes("text/plain") ? await res.text() : null,
+    texto: tipo.includes("text/") ? await res.text() : null,
   };
 }
 const RT = { rtNome: "Eng. Paula Reis", rtCrea: "SP-5061234567", artNumero: "28027230241234567" };
@@ -168,7 +168,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     for (const t of [
       "PMOC 2027 — Hospital", "Vigente · 12/11/2026 a 11/11/2027", "Hospital Santa Clara (Hospital Santa Clara Ltda)", "11.222.333/0001-81", "Rua das Flores, 250 — São Paulo/SP",
       "Eng. Paula Reis", "SP-5061234567", "28027230241234567", "Clima Total", "CNPJ 12.345.678/0001-90",
-      "AC-001", "Split da recepção", "48.000 BTU/h", "36.000 BTU/h", "Matriz · 2º andar · UTI 1",
+      "AC-001", "Split da recepção", "48.000 BTU/h", "36.000 BTU/h", "Matriz", "2º andar · UTI 1",
       "Manutenção Preventiva", "Limpeza Química", "Postergar para segunda-feira", "26/04", "Limpar os filtros de ar", "Verificar o dreno de condensado",
     ]) expect(texto, t).toContain(t);
     for (const norma of ["13.589/2018", "3.523/GM/MS", "RE nº 09/2003", "NBR 13971", "NBR 16401"]) expect(texto, norma).toContain(norma);
@@ -282,7 +282,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect(r.json).toMatchObject({ canal: "WHATSAPP", publicUrl: `https://app.exemplo.com/relatorio/pmoc/${tokenPublico}`, para: "(11) 97777-1234", emailEnviado: false });
     const url = new URL(r.json.whatsappUrl);
     expect(`${url.origin}${url.pathname}`).toBe("https://wa.me/5511977771234"); // o WhatsApp do contato principal, com o DDI
-    expect(url.searchParams.get("text")).toBe(`Prezado(a) Maria,\n\nSegue o documento do PMOC 2027 — Hospital (vigência: 12/11/2026 a 11/11/2027):\n${r.json.publicUrl}\n\nAtenciosamente,\nClima Total`);
+    expect(url.searchParams.get("text")).toBe(`Olá, Maria.\n\nSegue o documento do PMOC 2027 — Hospital (vigência: 12/11/2026 a 11/11/2027):\n${r.json.publicUrl}\n\nAtenciosamente,\nClima Total`);
     expect(await historico(id)).toEqual([["Documento enviado por WhatsApp", "Maria Lima · (11) 97777-1234", "uA"]]);
 
     // enviar de novo: o MESMO link (o token nasce uma vez); mais uma linha no histórico
@@ -302,7 +302,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
   it("ENVIAR: sem contato principal vale o cadastro do cliente; sem telefone nenhum, o contato é escolhido no WhatsApp", async () => {
     const id = await plano();
     const doCliente = await chamar("enviar", "POST", { id, corpo: { canal: "WHATSAPP" } });
-    expect(doCliente.json.whatsappUrl).toMatch(/^https:\/\/wa\.me\/5511988880000\?text=Prezados/);
+    expect(doCliente.json.whatsappUrl).toMatch(/^https:\/\/wa\.me\/5511988880000\?text=Ol%C3%A1/);
     expect((await historico(id))[0]).toEqual(["Documento enviado por WhatsApp", "(11) 98888-0000", "uA"]);
     // contato inativo ou não principal não vale; o de outra empresa também não
     await prisma.contatoCliente.createMany({ data: [
@@ -385,7 +385,8 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect((await chamar("publico", "GET", { token })).status).toBe(200);
     for (const errado of ["", "curto", `${token}x`, token.slice(0, -1) + (token.endsWith("A") ? "B" : "A"), "../../api/pmocs", "a".repeat(200), id]) {
       const r = await chamar("publico", "GET", { token: errado });
-      expect(r, errado).toMatchObject({ status: 404, bytes: null, texto: "Documento indisponível. Peça um novo link a quem enviou." });
+      expect(r, errado).toMatchObject({ status: 404, bytes: null });
+      expect(r.texto, errado).toMatch(/Documento indisponível[\s\S]*Peça um novo link a quem enviou\./);
     }
     await prisma.pmoc.update({ where: { id }, data: { status: "RASCUNHO" } });
     expect((await chamar("publico", "GET", { token })).status).toBe(404);
@@ -533,12 +534,12 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect((await chamar("config", "GET")).json).toEqual({ diasAviso: 30, diasAvisoLaudo: 30, textoPadrao: null, textoDoSistema: DESCRICAO_PADRAO_PMOC });
     for (const [corpo, erro] of [
       [{ diasAviso: 0 }, "A antecedência vai de 1 a 365 dias."], [{ diasAviso: 366 }, "A antecedência vai de 1 a 365 dias."],
-      [{ diasAviso: 7.5 }, "Use um número inteiro de dias."], [{ diasAviso: "30" }, "Informe com quantos dias de antecedência avisar."], [{}, "Required"],
+      [{ diasAviso: 7.5 }, "Use um número inteiro de dias."], [{ diasAviso: "30" }, "Informe com quantos dias de antecedência avisar."], [{}, "Campo obrigatório."],
       [{ diasAviso: 30, textoPadrao: "x".repeat(20_001) }, "O texto padrão vai até 20.000 caracteres."],
     ] as const) {
       const r = await chamar("config", "PUT", { corpo });
       expect(r.status, JSON.stringify(corpo).slice(0, 40)).toBe(400);
-      if (erro !== "Required") expect(r.json.erro).toBe(erro);
+      if (erro !== "Campo obrigatório.") expect(r.json.erro).toBe(erro);
     }
     expect(await prisma.pmocConfiguracao.count()).toBe(0);
     expect((await chamar("config", "PUT", { corpo: { diasAviso: 60, textoPadrao: "  Texto da Clima Total.  " } })).json).toMatchObject({ diasAviso: 60, textoPadrao: "Texto da Clima Total." });
