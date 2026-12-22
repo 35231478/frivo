@@ -27,7 +27,7 @@ const CONFERENCIA = {
   origens: [
     pronta("cr1", "Escola Técnica Exemplo (fictícia)", 1800),
     { ...pronta("cr2", "Secretaria Exemplo (fictícia)", 40), pronta: false, valorTotal: 40,
-      pendencias: [{ area: "item", texto: "Suporte sem NCM (fictício): produto sem NCM.", link: "/estoque/produtos?editar=p9", rotuloLink: "Abrir o produto" }] },
+      pendencias: [{ area: "item", texto: "Suporte sem NCM (fictício): produto sem NCM.", link: "/configuracoes?aba=cadastros&secao=produtos&q=Suporte", rotuloLink: "Abrir o produto" }] },
     { ...pronta("cr3", "Centro Cultural Exemplo (fictício)", 900), pronta: false, notaExistente: { id: "nfx", status: "CONCLUIDO", serie: 1, numero: 7 } },
     pronta("cr4", "Instituto Exemplo (fictício)", 3600),
   ],
@@ -77,7 +77,7 @@ describe("Emitir NF-e em lote", () => {
     expect(txt($("[data-resumo-conferencia]"))).toBe("2 de 4 prontas para emitir · Série 001, a partir do nº 000.000.012");
     expect($("[data-conferida=cr1]")!.hasAttribute("data-pronta")).toBe(true);
     const falta = $("[data-conferida=cr2] [data-pendencias-origem] a") as HTMLAnchorElement;
-    expect(falta.getAttribute("href")).toBe("/estoque/produtos?editar=p9");
+    expect(falta.getAttribute("href")).toBe("/configuracoes?aba=cadastros&secao=produtos&q=Suporte");
     expect(txt(falta)).toBe("Abrir o produto");
     expect(txt($("[data-conferida=cr3]"))).toContain("Já tem NF-e: Série 001, nº 000.000.007. Fica de fora.");
     expect(txt($("[data-acao=emitir-lote]"))).toBe("Emitir 2 NF-e");

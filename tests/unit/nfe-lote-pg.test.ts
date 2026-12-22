@@ -156,7 +156,7 @@ describe.skipIf(!URL_PG)("NF-e de produto: emissão em lote (PostgreSQL real)", 
     expect(por.crA).toMatchObject({ pronta: true, destinatario: "Escola Técnica Exemplo (fictícia)", naturezaNome: "Venda a não contribuinte", valorTotal: 1800, itens: 1 });
     expect(por.crB).toMatchObject({ pronta: true, valorTotal: 3600 });
     expect(por.crN.pronta).toBe(false);
-    expect(por.crN.pendencias).toEqual([expect.objectContaining({ texto: expect.stringMatching(/sem NCM/), link: "/estoque/produtos?editar=pSemNcm" })]);
+    expect(por.crN.pendencias).toEqual([expect.objectContaining({ texto: expect.stringMatching(/sem NCM/), link: expect.stringMatching(/^\/configuracoes\?aba=\w+&secao=produtos&q=/) })]);
     expect(por.crSem.pendencias).toEqual([expect.objectContaining({ rotuloLink: "Abrir a receita", link: "/financeiro/contas-receber?conta=crSem" })]);
     expect(por.crCanc.pendencias[0].texto).toMatch(/cancelada/);
     expect(por.crParc.pendencias[0].texto).toMatch(/parcela/);
