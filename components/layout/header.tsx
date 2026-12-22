@@ -146,6 +146,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   dre: "DRE",
   "dre-centro-custo": "DRE por centro de custo",
   "visao-de-caixa": "Visão de caixa",
+  "impostos-notas": "Impostos por nota fiscal",
   inadimplentes: "Análise de inadimplentes",
   "relacao-contas": "Relação de contas a receber/pagar",
   "posicao-contas": "Posição de contas por cliente/fornecedor",
