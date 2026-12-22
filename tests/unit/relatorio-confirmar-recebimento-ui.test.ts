@@ -65,13 +65,13 @@ describe("R14: Confirmar recebimento no link do relatório", () => {
   it("a página do relatório da atividade monta o botão só com a confirmação pendente", () => {
     const pagina = readFileSync(path.resolve(__dirname, "../../app/(publico)/relatorio/atividade/[id]/page.tsx"), "utf8");
     expect(pagina).toContain("confirmacaoNoRelatorio(os.id, dados.atividade.empresaId)");
-    expect(pagina).toContain("{confirmacao && <div className="print:hidden"><ConfirmarRecebimento {...confirmacao} />}");
+    expect(pagina).toContain("{confirmacao && <ConfirmarRecebimento {...confirmacao} />}");
   });
 
   it("relatório único (c): o link da atividade leva ao da OS, que também monta o botão (e a entrada do portal)", () => {
     const pagina = readFileSync(path.resolve(__dirname, "../../app/(publico)/relatorio/os/[token]/page.tsx"), "utf8");
     expect(pagina).toContain("confirmacaoNoRelatorio(r.osId, r.empresaId)");
-    expect(pagina).toContain("{confirmacao && <div className="print:hidden"><ConfirmarRecebimento {...confirmacao} />}");
+    expect(pagina).toContain('{confirmacao && <div className="print:hidden"><ConfirmarRecebimento {...confirmacao} /></div>}');
     expect(pagina).toContain("peloPortal ? null : entradaDoPortalNoLink(r.osId, r.empresaId)");
   });
 });
