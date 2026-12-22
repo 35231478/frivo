@@ -38,6 +38,7 @@ import {
 } from "@/lib/nfse/central";
 import type { DadosCentral, DetalheNota, NotaLinha } from "@/lib/nfse/central-server";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { LoteNotas } from "@/components/fiscal/lote-notas";
 
 /**
  * Tela central "Notas fiscais de serviço" (Financeiro › Fiscal): período (mês com ‹ › ou
@@ -112,6 +113,8 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
         <div className="p-2 bg-surface-alt rounded-lg"><FileText className="w-5 h-5 text-ink-muted" /></div>
         <h1 className="page-title">Notas fiscais de serviço</h1>
         <Dica texto="NFS-e emitidas pelo PlugNotas a partir das medições e das OS concluídas." rotulo="Notas fiscais de serviço" lado="direita" />
+        {/* Frente F, item 2: o zip do período (PDF e XML) e o envio ao contador */}
+        <LoteNotas />
       </div>
 
       {/* Barra enxuta: período (pela data da nota) + busca + "Mais filtros" (painel recolhido) — padrão da casa */}
