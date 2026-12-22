@@ -27,7 +27,7 @@ igualar. *Do Frivo*: algo que só o Frivo tem e fica.
 | G1 | **Botões do topo.** No CA ficam à esquerda, numa faixa embaixo do título. No Frivo ficam à direita, na linha do título | Baixa | Sim: é o topo padrão do Frivo, da sessão Padronizar topos | Fica. Enviado à Padronizar topos para registrar |
 | G2 | **"Filtros" ou "Mais filtros".** O CA usa sempre "Mais filtros". O financeiro do Frivo também, mas as listas do operacional (Orçamentos, Contratos, Clientes, Estoque) usam "Filtros" | Baixa | Não | Texto: enviado à Padronizar topos |
 | G3 | **Faixa de resumo.** O CA tem uma faixa só, sem ícones, com o rótulo em "(R$)" e o valor colorido, em todas as listas (Extrato, Competência, Notas, Orçamentos, Contratos, Clientes, Produtos, Estoque, Centros de custo). O Frivo tinha a faixa no Contas a receber, no Contas a pagar e em Contratos, e cartões com ícones no Extrato, na Competência e nas Notas fiscais. Clientes, Estoque e Centros de custo não têm faixa (Centros e Categorias usam abas Ativos, Inativos e Todos) | Média | Não | **Corrigido** no Extrato e na Competência (PR do financeiro). Notas, Clientes e Estoque: enviados às sessões donas |
-| G4 | **Ações da linha.** O CA usa um botão "Ações ▾" em toda linha de lista. O Frivo usa ⋮ (financeiro, Notas) ou ícones soltos (Clientes, Estoque, Centros de custo, Contas financeiras) | Média | Não. A proposta do Extrato (`docs/fluxo-extrato/proposta.md`) já desenhava o "Ações ▾" | **Corrigido** no Contas a receber, no Contas a pagar, no Extrato e na Competência. O `MenuAcoes` ganhou o `AcoesComBotao`: a lista liga e o resto segue com o ⋮. Nos cartões do celular fica o ⋮ |
+| G4 | **Ações da linha.** O CA usa um botão "Ações ▾" em toda linha de lista. O Frivo usa ⋮ nas listas do financeiro e nas Notas, e ícones na linha nos cadastros (Clientes, Centros de custo, Contas financeiras, Fornecedores) | Média | ⋮: não. As propostas do Extrato e do Contas a receber já pediam o menu do CA. Ícones nos cadastros: sim, é a regra "ícones na linha" (`docs/padronizacao-leva4a.md`) | **Corrigido** no Contas a receber, no Contas a pagar, no Extrato e na Competência. O `MenuAcoes` ganhou o `AcoesComBotao`: a lista que liga muda, e o resto segue com o ⋮. Nos cartões do celular fica o ⋮. Os ícones dos cadastros ficam |
 | G5 | **Barra da seleção.** No CA, "0 registro(s) selecionado(s)" e as ações em lote ficam sempre à vista no topo da tabela, apagadas sem nada marcado. O Frivo tinha isso no Contas a receber e no Contas a pagar. No Extrato e na Competência a barra só aparecia flutuando embaixo, depois de marcar | Média | Não | **Corrigido** no Extrato e na Competência. No celular a barra segue flutuando embaixo |
 | G6 | **Largura.** As listas do CA ocupam a tela até o limite dele (1606 px, a regra `lib/layout/largura-conteudo`). Categorias, Centros de custo, Contas financeiras, o Painel do financeiro e os formulários de receita e de despesa tinham um limite próprio, mais estreito (1024 a 1152 px) | Média | Não | **Corrigido**: seguem a regra do financeiro, sem esticar além do CA |
 | G7 | **Caminho no topo.** "Notas-fiscais" (com hífen) e "Competencia" (sem acento) | Baixa | Não | Texto: enviado à Padronizar topos |
@@ -95,8 +95,8 @@ igualar. *Do Frivo*: algo que só o Frivo tem e fica.
 |---|---|---|---|---|---|
 | Topo | Nova conta financeira, Configurar conciliação | Nova conta financeira | Baixa | A conciliação do Frivo fica dentro da conta | Fica |
 | Cartões | Nenhum | Todas as contas, Em bancos, Em caixinha, Cartões de crédito | — | Do Frivo | Fica |
-| Colunas | Banco, Nome da conta, Tipo, Conciliações, Extrato bancário (Importar ou Automatizar) | Banco, Nome, Tipo, Situação, Conciliações, Saldo atual | Média | Saldo é do Frivo; falta o "Importar" do extrato por linha | Pendente: o Importar extrato na linha |
-| Ações da linha | Botões Editar e Excluir | Lápis, lixeira e ⋮ | Baixa | Não | Pendente (G4 com texto) |
+| Colunas | Banco, Nome da conta, Tipo, Conciliações, Extrato bancário (Importar ou Automatizar) | Banco, Nome, Tipo, Situação, Conciliações, Saldo atual; o Extrato bancário existia, escondido no "Colunas" | Média | Saldo é do Frivo. O Extrato bancário escondido: não | **Corrigido**: a coluna Extrato bancário (o Importar de cada conta) fica à vista |
+| Ações da linha | Botões Editar e Excluir | Lápis, lixeira e ⋮ | Baixa | Sim: a regra "ícones na linha" do Frivo (`docs/padronizacao-leva4a.md`) | Fica |
 | Largura | Até o limite do CA | 1152 px | Média | Não | **Corrigido** (G6) |
 
 ### Categorias financeiras (`/financeiro/categorias`)
@@ -115,7 +115,7 @@ igualar. *Do Frivo*: algo que só o Frivo tem e fica.
 |---|---|---|---|---|---|
 | Situação | Faixa Ativos, Inativos e Todos, com os números | Abas Ativos, Inativos e Todos | Baixa | Não | Pendente: é o cadastro padrão, comum a várias telas de Configurações |
 | Colunas | Código, Nome, Situação | Centro de custo, Contas a pagar | Média | Contas a pagar é do Frivo | Pendente: Situação. Código pede coluna nova no banco |
-| Ações da linha | "Ações ▾": Editar, Excluir, Inativar | Lápis e Inativar | Média | Não | Pendente: o Excluir e o "Ações ▾" do cadastro padrão |
+| Ações da linha | "Ações ▾": Editar, Excluir, Inativar | Lápis e Inativar | Média | Ícones: sim ("ícones na linha"). Falta o Excluir: não | Pendente: o Excluir, no cadastro padrão |
 | Largura | Até o limite do CA | 1024 px | Média | Não | **Corrigido** (G6) |
 
 ### Nova receita e Nova despesa (`/financeiro/contas-receber/nova`, `/financeiro/contas-pagar/nova`)
@@ -140,7 +140,7 @@ Editar, Informar recebimento) já estão nele. Nada novo aqui.
 | Tela | Dona | Diferenças |
 |---|---|---|
 | Notas fiscais de serviço | Portal | Sem botões no topo (CA: Nova venda, Exportar, Imprimir, Mais ações ▾); cartões com ícone (G3: CA "Em aberto (0)", "Emitidas (30)", com a contagem no rótulo); sem barra "0 registro(s) selecionado(s)" com Emitir notas fiscais (G5); ⋮ em vez de "Ações ▾" (G4); caminho "Notas-fiscais" (G7) |
-| Orçamentos e vendas | (sem dona) | CA: Nova venda de produto, Nova venda de serviço, Novo orçamento, Imprimir; filtro Tipo de negociação (Todos, Vendas, Orçamentos); faixa Cancelados, Previstos, Aprovados, Total; barra com Gerar notas fiscais de serviço, Imprimir, Excluir; colunas Data, Número, Cliente, Valor, Situação, Nota fiscal. O Frivo tem resumo em linha, ícones na linha e não tem a barra nem a coluna Número |
+| Orçamentos e vendas | Auditoria de padrão Field (#1261 mexe na lista) | CA: Nova venda de produto, Nova venda de serviço, Novo orçamento, Imprimir; filtro Tipo de negociação (Todos, Vendas, Orçamentos); faixa Cancelados, Previstos, Aprovados, Total; barra com Gerar notas fiscais de serviço, Imprimir, Excluir; colunas Data, Número, Cliente, Valor, Situação, Nota fiscal. O Frivo tem resumo em linha, ícones na linha e não tem a barra nem a coluna Número |
 | Contratos | Portal | Faixa igual (Encerrados, Vencidos, Vencendo, Ativos, Todos). Falta Imprimir no topo, a coluna Data de início e a barra "0 registro(s) selecionado(s)"; "Filtros" (G2) |
 | Clientes | Portal | CA: Cadastrar cliente, Importar ▾, Imprimir, Exportar ▾; faixa Ativo, Inativo, Todos; barra com Inativar e Excluir; colunas Nome, CPF/CNPJ, E-mail, Telefone, Situação; "Ações ▾". O Frivo tem visitas e avaliação (do Frivo, ficam) e ícones na linha |
 | Produtos | Linha do tempo | CA: Novo produto, Novo kit, Importar ▾, Exportar ▾, Imprimir; faixa Ativo, Inativo, Todos; Ações em lote ▾; colunas Produto, SKU, Formato, Valor, Estoque disponível, Situação. O print do Frivo não abriu no servidor local (tempo esgotado); conferir na sessão dona |
@@ -157,6 +157,8 @@ Editar, Informar recebimento) já estão nele. Nada novo aqui.
   Despesas passam a filtrar a lista, como no CA.
 - **Barra da seleção no topo da tabela** (G5) no Extrato (com as Ações em lote) e na Competência (com o Excluir
   lançamento(s)), sempre à vista.
+- **Contas financeiras:** a coluna Extrato bancário, com o Importar de cada conta, fica à vista como no CA. Antes ela
+  ficava escondida no "Colunas".
 - **Largura** (G6) de Categorias, Centros de custo, Contas financeiras, Painel do financeiro, Nova receita, Nova despesa e
   Editar despesa: seguem o limite do financeiro (1606 px, o do CA).
 
@@ -179,8 +181,8 @@ por isso só têm o print de 1440.
 
 ## Pendentes do financeiro
 
-1. Centros de custo: coluna Situação, Excluir e "Ações ▾" no cadastro padrão (comum às telas de Configurações). A coluna
-   Código pede SQL aditivo.
-2. Contas financeiras: o "Importar" do extrato em cada linha e os botões Editar e Excluir com texto.
-3. Nova receita: conferir se o Cliente deve deixar de ser obrigatório, como no CA.
-4. Orçamentos e vendas (sem sessão dona): a faixa, a barra do lote, a coluna Número e o "Ações ▾".
+1. Centros de custo: coluna Situação e Excluir no cadastro padrão (`components/cadastros/cadastro-padrao.tsx`, comum às
+   telas de Configurações e mexido agora pelos #1243 e #1257). A coluna Código pede SQL aditivo.
+2. Nova receita: conferir se o Cliente deve deixar de ser obrigatório, como no CA.
+3. Orçamentos e vendas: a faixa, a barra do lote, a coluna Número e o "Ações ▾". A lista está sendo mexida no PR da
+   auditoria de padrão Field (#1261); fica para depois dele, para não conflitar.
