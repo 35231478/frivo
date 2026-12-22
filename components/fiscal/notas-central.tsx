@@ -33,10 +33,11 @@ import { formatarDocumento } from "@/lib/documento";
 import { LABEL_AMBIENTE } from "@/lib/nfse/regras";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import {
-  acoesDaNota, dataDaNota, GRUPOS_SITUACAO, hrefMedicao, hrefOs, motivoSemArquivo,
+  acoesDaNota, acoesDeLeitura, dataDaNota, GRUPOS_SITUACAO, hrefMedicao, hrefOs, motivoSemArquivo,
   TOM_STATUS_NOTA, type GrupoSituacao,
 } from "@/lib/nfse/central";
 import type { DadosCentral, DetalheNota, NotaLinha } from "@/lib/nfse/central-server";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 
 /**
  * Tela central "Notas fiscais de serviço" (Financeiro › Fiscal): período (mês com ‹ › ou
@@ -79,6 +80,8 @@ export function totalDoPeriodo(r: DadosCentral["resumo"]) {
 function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
   const router = useRouter();
   const { filtros, resumo } = dados;
+  // O perfil somente leitura (Contador) não abre as medições: o card Em aberto fica sem o link
+  const { somenteLeitura } = usePermissoes();
   const { selecionados } = useSelecaoLinhas();
   const selecionadas = useMemo(() => dados.notas.filter((n) => selecionados.has(n.id)), [dados.notas, selecionados]);
   const totaisSelecao = useMemo(() => totaisNotas(selecionadas), [selecionadas]);
@@ -139,7 +142,7 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
       <GradeCards colunas={6}>
         <CardResumo id="aberto" rotulo="Em aberto" icone={FileClock} cor="text-previsto-texto" q={resumo.aberto.q} v={resumo.aberto.v}
           unidade={["fatura sem nota", "faturas sem nota"]}
-          dica={DICA_EM_ABERTO} href={hrefMedicoesEmAberto(searchParams, filtros.periodo.mes)} />
+          dica={DICA_EM_ABERTO} href={somenteLeitura ? undefined : hrefMedicoesEmAberto(searchParams, filtros.periodo.mes)} />
         <CardResumo id="transmissao" rotulo="Em transmissão" icone={Send} cor="text-atencao-texto" q={resumo.transmissao.q} v={resumo.transmissao.v} {...cardSituacao("transmissao")} />
         <CardResumo id="emitidas" rotulo="Emitidas" icone={CheckCircle2} cor="text-ok-texto" q={resumo.emitidas.q} v={resumo.emitidas.v} {...cardSituacao("emitidas")} />
         <CardResumo id="falha" rotulo="Com falha" icone={XCircle} cor="text-atrasado-texto" q={resumo.falha.q} v={resumo.falha.v} {...cardSituacao("falha")} />
@@ -259,11 +262,23 @@ function DataNota({ n }: { n: NotaLinha }) {
 }
 function Origem({ n }: { n: NotaLinha }) {
   const os = n.ordemServicoId && n.osNumero && n.origem === "OS";
+  // O perfil somente leitura (Contador) não abre a OS nem a medição: a origem aparece em texto
+  const { somenteLeitura } = usePermissoes();
+  const medicao = n.medicaoRotulo ?? (n.medicaoNumero ? rotuloMedicao({ numero: n.medicaoNumero }) : "");
+  if (somenteLeitura) {
+    return (
+      <span className="inline-flex flex-col gap-0.5" data-origem>
+        {os && <span className="whitespace-nowrap">OS {n.osNumero}</span>}
+        {n.medicaoId && n.medicaoNumero && <span className={cn("whitespace-nowrap", os && "text-xs text-ink-muted")}>{medicao}</span>}
+        {!os && !n.medicaoId && <span className="text-ink-subtle">—</span>}
+      </span>
+    );
+  }
   return (
     <span className="inline-flex flex-col gap-0.5" data-origem>
       {os && <Link href={hrefOs(n.ordemServicoId!)} className="text-acento hover:underline whitespace-nowrap">OS {n.osNumero}</Link>}
       {n.medicaoId && n.medicaoNumero && (
-        <Link href={hrefMedicao(n.medicaoId)} className={cn("hover:underline whitespace-nowrap", os ? "text-xs text-ink-muted" : "text-acento")}>{n.medicaoRotulo ?? rotuloMedicao({ numero: n.medicaoNumero })}</Link>
+        <Link href={hrefMedicao(n.medicaoId)} className={cn("hover:underline whitespace-nowrap", os ? "text-xs text-ink-muted" : "text-acento")}>{medicao}</Link>
       )}
       {!os && !n.medicaoId && <span className="text-ink-subtle">—</span>}
     </span>
@@ -275,7 +290,8 @@ function Ambiente({ a }: { a: string }) {
 
 /* ───────── Ações por nota: ícone de detalhes + menu ⋮ (components/ui/menu-acoes) ───────── */
 function AcoesNota({ n, onDetalhes, onReconsultar, consultando }: { n: NotaLinha; onDetalhes: () => void; onReconsultar: () => void; consultando: boolean }) {
-  const a = acoesDaNota(n);
+  const { somenteLeitura } = usePermissoes();
+  const a = somenteLeitura ? acoesDeLeitura(acoesDaNota(n)) : acoesDaNota(n);
   return (
     <div className="inline-flex items-center gap-1">
       <button type="button" onClick={onDetalhes} title="Ver detalhes" aria-label="Ver detalhes" className="p-1.5 rounded text-ink-muted hover:text-primary-600" data-acao="detalhes"><Eye className="w-4 h-4" /></button>
@@ -313,7 +329,8 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, consultando }: {
   }, [id, versao]);
 
   const n = nota && nota.id === id ? nota : null;
-  const a = n ? acoesDaNota(n) : null;
+  const { somenteLeitura } = usePermissoes();
+  const a = n ? (somenteLeitura ? acoesDeLeitura(acoesDaNota(n)) : acoesDaNota(n)) : null;
   const t = n?.tomador ?? null;
   const desc = n ? descricaoLc116(n.codigoLc116) : null;
   return (

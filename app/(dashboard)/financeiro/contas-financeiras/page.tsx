@@ -27,15 +27,16 @@ export default async function ContasFinanceirasPage() {
     <div className="max-w-6xl mx-auto space-y-4">
       <ContasFinanceirasView
         contas={d.contas} emBranco={d.emBranco} total={d.total} hoje={hojeBR(agora)}
-        podeEditar={p("financeiro", "fluxoCaixa") || p("configuracoes", "gerenciar")}
+        podeEditar={!u.somenteLeitura && (p("financeiro", "fluxoCaixa") || p("configuracoes", "gerenciar"))}
         podeVerDetalhe={p("financeiro", "fluxoCaixa")}
       />
-      <Link href={hrefSecaoConfig("banco-inter")} data-link-inter
+      {/* As integrações ficam em Configurações, fora do perfil somente leitura (Contador) */}
+      {!u.somenteLeitura && <Link href={hrefSecaoConfig("banco-inter")} data-link-inter
         className="flex items-center gap-2 bg-white rounded-card border border-surface-border px-4 py-3 text-sm text-ink hover:bg-surface-alt transition-colors">
         <Building2 className="w-4 h-4 text-primary-600 shrink-0" aria-hidden="true" />
         <span className="flex-1">Integrações bancárias</span>
         <ArrowRight className="w-4 h-4 text-ink-muted" aria-hidden="true" />
-      </Link>
+      </Link>}
     </div>
   );
 }

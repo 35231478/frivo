@@ -48,10 +48,10 @@ describe("SQL do perfil Administrativo: o que cada arquivo faz (leitura)", () =>
     expect(corpo).toContain(`'${DESCRICAO_ADMINISTRATIVO}'`);
     expect(corpo).toContain(`'${CORES_PERFIL.ADMINISTRATIVO}'`);
   });
-  it("o Prisma tem o valor no fim do enum, como o ADD VALUE deixa", () => {
+  it("o Prisma tem o valor no fim do enum, como o ADD VALUE deixa (depois dele, só o CONTADOR, que veio depois)", () => {
     const schema = readFileSync(path.join(RAIZ, "prisma/schema.prisma"), "utf8");
     const bloco = schema.match(/enum TipoPerfilAcesso \{([^}]*)\}/)![1].split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("//"));
-    expect(bloco).toEqual(["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "TECNICO", "AUXILIAR", "PERSONALIZADO", "ADMINISTRATIVO"]);
+    expect(bloco).toEqual(["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "TECNICO", "AUXILIAR", "PERSONALIZADO", "ADMINISTRATIVO", "CONTADOR"]);
   });
 });
 
@@ -78,7 +78,8 @@ describe.skipIf(!URL)("SQL do perfil Administrativo (PostgreSQL real)", () => {
     for (let i = 0; i < 3; i++) psql(["-f", ENUM]);
     expect(valoresDoEnum()).toBe("ADMINISTRADOR,SUPERVISOR,FINANCEIRO,TECNICO,AUXILIAR,PERSONALIZADO,ADMINISTRATIVO");
     expect(sql(`SELECT string_agg(id || '=' || nome || '=' || tipo, ',' ORDER BY id) FROM perfis_acesso`)).toBe(antes);
-    expect(valoresDoEnum()).toBe(valoresDoEnum(SCHEMA_PRISMA));
+    // O CONTADOR é de um SQL posterior (2027-06-25_perfil_contador.sql: tests/unit/sql-perfil-contador)
+    expect(`${valoresDoEnum()},CONTADOR`).toBe(valoresDoEnum(SCHEMA_PRISMA));
   });
 
   it("o das empresas: cria o perfil só onde falta, igual ao da empresa nova; rodar de novo não cria nada", () => {

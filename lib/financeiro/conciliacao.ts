@@ -60,6 +60,11 @@ export interface CandidatoFrivo {
   href: string;
   /** A conta bancária gravada (null = "(Em branco)", só na conta em aberto) */
   contaBancariaId: string | null;
+  /**
+   * A conta a receber deste par ainda tem boleto valendo no banco (boletoStatus EMITIDO): o id dela, para conferir ou
+   * cancelar o boleto pelas rotas que já existem. Só em "r:" e "cr:"; ausente nos outros.
+   */
+  boletoEmitidoContaId?: string | null;
 }
 
 export const ehAberto = (c: Pick<CandidatoFrivo, "origem">) => c.origem === "RECEBER_ABERTA" || c.origem === "PAGAR_ABERTA";
@@ -172,6 +177,21 @@ export function avisoAoConciliar(linha: Pick<LinhaBanco, "dia" | "valor">, c: Pi
   const [a, m, d] = linha.dia.split("-");
   return `Ao conciliar: ${cent(linha.valor) > 0 ? "recebido" : "pago"} em ${d}/${m}/${a}`;
 }
+
+/**
+ * O aviso do boleto ao conciliar: a conta a receber do par tem boleto valendo no banco. Se este crédito é o pagamento do
+ * boleto, "Conferir no banco" dá a baixa pelo boleto; se o cliente pagou por outro meio (Pix, transferência), o boleto
+ * precisa ser cancelado, ou o cliente ainda consegue pagá-lo de novo. Nada aqui cancela sozinho.
+ */
+export const MSG_BOLETO_AO_CONCILIAR = {
+  aviso: "Esta conta tem boleto emitido no banco.",
+  explicacao: "Se este crédito é o pagamento do boleto, confira no banco. Se o cliente pagou por outro meio, cancele o boleto para ele não pagar duas vezes.",
+  depois: "A conta ainda tem boleto emitido: se o cliente pagou por outro meio, cancele o boleto na conta.",
+  semPermissao: "Sem permissão em Contas a receber para mexer no boleto.",
+} as const;
+
+export const temBoletoEmitido = (c: Pick<CandidatoFrivo, "origem" | "boletoEmitidoContaId">) =>
+  (c.origem === "RECEBIMENTO" || c.origem === "RECEBER_ABERTA") && !!c.boletoEmitidoContaId;
 
 /** O que a etiqueta do par diz (a situação do lançamento do Frivo) */
 export function situacaoDoCandidato(c: Pick<CandidatoFrivo, "origem" | "dia">, hoje: string): { texto: string; tom: "ok" | "atrasado" | "aberto" | "neutro" } {

@@ -84,6 +84,12 @@ describe("aba Faturas do cartão", () => {
     expect($("[data-faturas-aviso] a")!.getAttribute("href")).toBe("/financeiro/contas-financeiras/c1/editar");
   });
 
+  it("somente leitura (Contador): o aviso sem o link para editar o cartão", async () => {
+    await montar({ faturas: null, aviso: MSG_FATURA.semDias, hrefEditar: null });
+    expect($("[data-faturas-aviso]")!.textContent).toContain(MSG_FATURA.semDias);
+    expect($("[data-faturas-aviso] a")).toBeNull();
+  });
+
   it("a fatura que abre: a pedida; senão a mais antiga a pagar; senão a aberta", () => {
     const fs = faturasDoCartao([mov("a", "2026-10-01", 10), mov("b", "2026-11-01", 10)], D, "2027-01-20");
     expect(faturaInicial(fs, "2026-12")!.mes).toBe("2026-12");

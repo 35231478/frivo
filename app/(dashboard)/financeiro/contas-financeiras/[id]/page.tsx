@@ -65,12 +65,18 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
     : { de: `${mes}-01`, ate: new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10) };
   const tela = resumoConc ? await conciliacaoDaConta(empresaId, id, dias) : null;
   const preferencias = tela?.preferencias ?? { exata: true, aproximada: true };
+  // O perfil somente leitura (Contador) vê as Movimentações (e as Faturas do cartão); as Conciliações pendentes são
+  // trabalho de conciliar
+  const leitura = u.somenteLeitura === true;
   // C6: o cartão de crédito tem a aba Faturas (e abre nela)
   const cartao = conta.tipo === "CARTAO_CREDITO";
   const abasValidas = cartao ? ["faturas", "pendentes", "movimentacoes"] : ["pendentes", "movimentacoes"];
-  const aba = sp.aba && abasValidas.includes(sp.aba) ? sp.aba : cartao ? "faturas" : resumoConc ? "pendentes" : "movimentacoes";
+  const aba = leitura
+    ? (sp.aba === "faturas" && cartao ? "faturas" : "movimentacoes")
+    : sp.aba && abasValidas.includes(sp.aba) ? sp.aba : cartao ? "faturas" : resumoConc ? "pendentes" : "movimentacoes";
   const fat = cartao && aba === "faturas" ? await faturasDaConta(empresaId, id, agora) : null;
-  // C7: o "Pagar fatura" sai de uma conta ativa que não é cartão (a de pagamento do cadastro já vem escolhida)
+  // C7: o "Pagar fatura" sai de uma conta ativa que não é cartão (a de pagamento do cadastro já vem escolhida); o
+  // somente leitura (Contador) não paga: sem o botão (e o middleware recusa a gravação)
   const hrefAba = (a: string) => {
     const q = new URLSearchParams(Object.entries(sp).filter(([k, v]) => v != null && !["aba", "pagina", "importar"].includes(k)) as [string, string][]);
     q.set("aba", a);
@@ -90,12 +96,12 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
       <ContaFinanceiraTopo
         conta={conta} periodo={periodo} hoje={hoje}
         contas={d.contas.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, ativo: c.ativo }))}
-        podeEditar={p("financeiro", "fluxoCaixa") || p("configuracoes", "gerenciar")}
+        podeEditar={!leitura && (p("financeiro", "fluxoCaixa") || p("configuracoes", "gerenciar"))}
         conciliacao={resumoConc && quando ? { ultimaImportacao: quando, ultimoLancamento: diaBr(resumoConc.ultimoLancamento), valorPendente: tela?.resumo.valorPendente ?? 0 } : null}
       />
       <AbasLink rotulo="Detalhe da conta" active={aba} tabs={[
         ...(cartao ? [{ id: "faturas", label: "Faturas", href: hrefAba("faturas") }] : []),
-        { id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes") },
+        ...(leitura ? [] : [{ id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes") }]),
         { id: "movimentacoes", label: "Movimentações", href: hrefAba("movimentacoes") },
       ]} />
       {aba === "faturas" ? (
@@ -104,8 +110,8 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
           aviso={fat && !fat.ok ? fat.erro : null}
           mes={typeof sp.fatura === "string" && /^\d{4}-\d{2}$/.test(sp.fatura) ? sp.fatura : null}
           hrefFatura={hrefFatura}
-          hrefEditar={`/financeiro/contas-financeiras/${encodeURIComponent(id)}/editar`}
-          pagar={conta.ativo ? {
+          hrefEditar={leitura ? null : `/financeiro/contas-financeiras/${encodeURIComponent(id)}/editar`}
+          pagar={conta.ativo && !leitura ? {
             cartaoId: id, hoje, contaPadraoId: conta.contaPagamentoId,
             contas: d.contas.filter((c) => c.ativo && c.tipo !== "CARTAO_CREDITO" && c.id !== id).map((c) => ({ id: c.id, nome: c.nome })),
           } : null}

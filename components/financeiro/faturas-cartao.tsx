@@ -29,8 +29,9 @@ export interface FaturasCartaoProps {
   /** O link de cada fatura (mantém a aba) */
   hrefFatura: (mes: string) => string;
   /** O link para completar o cadastro do cartão */
-  hrefEditar: string;
-  /** C7: o que o "Pagar fatura" precisa (sem isto, o botão não aparece: cartão inativo) */
+  /** null: somente leitura (Contador), sem o atalho para editar o cartão */
+  hrefEditar: string | null;
+  /** C7: o que o "Pagar fatura" precisa (sem isto, o botão não aparece: cartão inativo ou somente leitura) */
   pagar?: Omit<PagarFaturaProps, "mes" | "aPagar"> | null;
 }
 
@@ -47,7 +48,7 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
     return (
       <div className="rounded-card border border-atencao/30 bg-atencao-claro px-4 py-3 text-sm text-atencao-texto flex items-start gap-2" data-faturas-aviso>
         <Info className="w-4 h-4 mt-0.5 shrink-0" />
-        <p>{aviso ?? MSG_FATURA.semDias} <Link href={hrefEditar} className="font-medium underline">Editar o cartão</Link></p>
+        <p>{aviso ?? MSG_FATURA.semDias}{hrefEditar && <> <Link href={hrefEditar} className="font-medium underline">Editar o cartão</Link></>}</p>
       </div>
     );
   }
