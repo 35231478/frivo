@@ -1,6 +1,7 @@
 "use client";
 
 import { InativarRegistro } from "@/components/ui/inativar-registro";
+import { ExcluirLocal } from "@/components/clientes/excluir-local";
 import { SecaoInativos } from "@/components/forms/secao-inativos";
 import { useState, useEffect, useCallback, useRef } from "react";
 
@@ -477,6 +478,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
                           ativo nome={u.nome} entidade="local" variante="botao" comMotivo={false}
                           className="min-h-[44px] text-sm border-transparent bg-transparent"
                           aoConcluir={() => inativada(u)} />
+                        <ExcluirLocal local={u} aoExcluir={() => setUnidades((l) => l.filter((x) => x.id !== u.id))} aoInativar={() => inativada(u)} />
                       </>
                     )}
                   </div>
@@ -491,8 +493,11 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
 
       <SecaoInativos itens={inativas} detalhe={(u) => [u.logradouro, u.numero].filter(Boolean).join(", ") || u.cidade}
         acao={(u) => somenteLeitura ? null : (
-          <InativarRegistro url={`/api/unidades/${u.id}`} modulo="clientes" acaoInativar="editar" acaoReativar="editar"
-            ativo={false} nome={u.nome} entidade="local" aoConcluir={(_, dados) => reativada(u, dados)} />
+          <span className="inline-flex items-center gap-1">
+            <InativarRegistro url={`/api/unidades/${u.id}`} modulo="clientes" acaoInativar="editar" acaoReativar="editar"
+              ativo={false} nome={u.nome} entidade="local" aoConcluir={(_, dados) => reativada(u, dados)} />
+            <ExcluirLocal local={u} aoExcluir={() => setInativas((l) => l.filter((x) => x.id !== u.id))} />
+          </span>
         )} />
 
       {!editando && !somenteLeitura && (
