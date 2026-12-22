@@ -190,7 +190,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
       </div>
 
       {/* ── Paginação ── */}
-      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} />
+      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} estilo="field" />
     </div>
   );
 }
