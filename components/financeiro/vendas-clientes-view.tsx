@@ -5,7 +5,7 @@ import { Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
-  AJUDA_VENDAS, FAIXAS_SEM_COMPRAR, ROTULO_CURTO_VISAO_CLIENTES, ROTULO_VISAO_CLIENTES, SUB_VENDAS_CLIENTES, TITULO_VENDAS_CLIENTES, URL_VENDAS_CLIENTES, VISOES_CLIENTES,
+  AJUDA_VENDAS, FAIXAS_SEM_COMPRAR, ROTULO_CURTO_VISAO_CLIENTES, ROTULO_VISAO_CLIENTES, SUB_VENDAS_CLIENTES, TITULO_VENDAS_CLIENTES, URL_VENDAS_CLIENTES, VISOES_CLIENTES, type SituacaoGrupo,
   dataBr, hrefVendasClientes, type LinhaClienteVendas, type LinhaSemComprar, type VisaoClientes,
 } from "@/lib/financeiro/vendas-relatorios";
 import type { PeriodoTela } from "@/lib/periodo";
@@ -17,7 +17,7 @@ import { Dica } from "@/components/ui/dica";
 export interface VendasClientesViewProps {
   visao: VisaoClientes;
   periodo: PeriodoTela;
-  maiores: { linhas: LinhaClienteVendas[]; total: { vendas: number; valor: number; clientes: number; ticket: number } } | null;
+  maiores: { linhas: LinhaClienteVendas[]; total: { vendas: number; valor: number; clientes: number; ticket: number } & SituacaoGrupo } | null;
   semComprar: { linhas: LinhaSemComprar[]; resumo: { ativos: number; nunca: number; mais90: number; ate30: number } } | null;
   minimo: number | null;
 }
@@ -104,6 +104,9 @@ function Maiores({ linhas, total }: NonNullable<VendasClientesViewProps["maiores
                   <th className={th}>% acumulado</th>
                   <th className={th}>Ticket médio</th>
                   <th className={th}>Última venda</th>
+                  <th className={th}>Recebido</th>
+                  <th className={th}>Em aberto</th>
+                  <th className={th}>Vencido</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
@@ -126,6 +129,9 @@ function Maiores({ linhas, total }: NonNullable<VendasClientesViewProps["maiores
                     <td className={cn(celula, "text-ink-muted")}>{pct(l.acumulado)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(l.ticket)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{dataBr(l.ultima)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(l.recebido)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(l.aberto)}</td>
+                    <td className={cn(celula, l.vencido ? "text-atrasado font-medium" : "text-ink-muted")}>{valor(l.vencido)}</td>
                   </tr>
                 ))}
                 <tr className="bg-surface-alt/40 font-semibold" data-cliente-vendas="total">
@@ -136,6 +142,9 @@ function Maiores({ linhas, total }: NonNullable<VendasClientesViewProps["maiores
                   <td className={celula} />
                   <td className={celula}>{valor(total.ticket)}</td>
                   <td className={celula} />
+                  <td className={celula}>{valor(total.recebido)}</td>
+                  <td className={celula}>{valor(total.aberto)}</td>
+                  <td className={cn(celula, total.vencido ? "text-atrasado" : "")}>{valor(total.vencido)}</td>
                 </tr>
               </tbody>
             </table>
