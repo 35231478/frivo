@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { rotuloDiaCurto } from "@/lib/orcamentos/recorrencia";
 import { categoriaDoContrato, textoCategoriaDoContrato } from "@/lib/contratos/categoria";
 import type { ReactNode } from "react";
 import {
@@ -334,7 +335,7 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
     <>
       <Secao id="regra-faturamento" titulo="Regra de faturamento" icone={<Receipt className="w-3.5 h-3.5" />} linhas={[
         ["Cobrança", `${LABELS_PERIODICIDADE[c.periodicidade] ?? c.periodicidade}${passo > 1 ? ` (${textoFrequencia(passo)})` : ""}`],
-        ["Dia de faturamento", c.diaFaturamento ? `Dia ${c.diaFaturamento}` : "O dia de faturamento do cliente"],
+        ["Dia de faturamento", rotuloDiaCurto(c.diaFaturamento) ?? "O dia de faturamento do cliente"],
         ["Vencimento", vencimento],
         ["Vencimento em dia não útil", c.ajusteFinsDeSemana ? LABELS_AJUSTE_FIM_SEMANA[c.ajusteFinsDeSemana] ?? c.ajusteFinsDeSemana : null],
         ["1º vencimento", c.primeiroVencimento ? formatarData(c.primeiroVencimento) : null],

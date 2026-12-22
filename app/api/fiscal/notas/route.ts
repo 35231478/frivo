@@ -10,6 +10,7 @@ import { marcarAvisosVistos } from "@/lib/nfse/webhook-server";
 import { lerRascunho } from "@/lib/nfse/rascunho-server";
 import { limparDiscriminacoes } from "@/lib/nfse/rascunho";
 import { MAX_EMAILS_NOTA } from "@/lib/nfse/emails";
+import { emSomenteLeitura } from "@/lib/acesso/somente-leitura";
 
 /**
  * NFS-e da medição (ou da OS concluída, pela medição dela).
@@ -52,7 +53,8 @@ export async function GET(req: NextRequest) {
   try {
     const notas = await listarNotas(empresaId, osId ? { ordemServicoId: osId } : { medicaoId: medicaoId! });
     // Quem cuida do fiscal viu o resultado das notas: sai do sino
-    if (podeEmitir) await marcarAvisosVistos(empresaId, notas.map((n) => n.id));
+    // (o somente leitura, como o Contador, só olha: o aviso fica para quem cuida do fiscal)
+    if (podeEmitir && !emSomenteLeitura(user)) await marcarAvisosVistos(empresaId, notas.map((n) => n.id));
     const previa = sp.get("previa") === "1" && medicaoId ? await previaEmissao(empresaId, medicaoId) : null;
     // Frente F, item 3b: o rascunho salvo da emissão (só as descrições das notas que a medição ainda tem)
     const salvo = previa && podeEmitir ? await lerRascunho(empresaId, medicaoId!) : null;

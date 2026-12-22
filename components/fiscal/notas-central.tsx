@@ -69,13 +69,17 @@ export function hrefMedicoesEmAberto(sp: Pick<URLSearchParams, "get">, mesDaCent
 }
 
 const DICA_EM_ABERTO = "Faturas aprovadas no período (pedido de compra recebido) ainda sem NFS-e.";
-const DICA_TOTAL_PERIODO = "Em aberto, em transmissão, emitidas e com falha: tudo o que o período tem para virar nota. As canceladas ficam de fora.";
+const DICA_TOTAL_PERIODO = "Em aberto, em transmissão e emitidas: tudo o que o período tem para virar nota. As com falha e as canceladas ficam de fora (a fatura da nota com falha já conta em aberto, ou na nota emitida de novo).";
 const plural = (q: number, um: string, varios: string) => `${q} ${q === 1 ? um : varios}`;
 
-/** O card "Total do período": faturas em aberto + notas em transmissão, emitidas e com falha (sem as canceladas) */
+/**
+ * O card "Total do período": faturas em aberto + notas em transmissão e emitidas. A nota com falha fica de fora: a
+ * fatura dela continua em aberto (só nota viva a tira de lá) ou já tem a nota emitida de novo, e somava duas vezes
+ * (varredura 22/12: fatura de 1.000 com a nota rejeitada e reemitida dava 2.000 no total).
+ */
 export function totalDoPeriodo(r: DadosCentral["resumo"]) {
-  const notas = r.transmissao.q + r.emitidas.q + r.falha.q;
-  const centavos = [r.aberto, r.transmissao, r.emitidas, r.falha].reduce((s, c) => s + Math.round(c.v * 100), 0);
+  const notas = r.transmissao.q + r.emitidas.q;
+  const centavos = [r.aberto, r.transmissao, r.emitidas].reduce((s, c) => s + Math.round(c.v * 100), 0);
   return { v: centavos / 100, legenda: `${plural(r.aberto.q, "fatura", "faturas")} · ${plural(notas, "nota", "notas")}` };
 }
 

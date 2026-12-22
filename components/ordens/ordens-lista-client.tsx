@@ -40,6 +40,7 @@ import { FILTRO_AGUARDANDO_PEDIDO, FILTRO_CONFERIR_PEDIDO } from "@/lib/pedido-c
 import { DICA_FILTRO_AGUARDANDO, DICA_FILTRO_CONFERIR } from "@/lib/pedido-cliente/regra";
 import { PLANILHA } from "@/lib/planilha";
 import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
+import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 
 interface TecnicoView { id: string; nome: string; avatar: string | null }
 interface OrdemView {
@@ -568,7 +569,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
         </>)}
         </div>
         <div className="px-4 sm:px-5 py-3 border-t border-surface-border">
-          <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo={total === 1 ? "ordem de serviço" : "ordens de serviço"} onNavegar={setParams} estilo="field" />
+          <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo={total === 1 ? "ordem de serviço" : "ordens de serviço"} onNavegar={setParams} estilo="field" padrao={TAMANHO_OPERACIONAL} />
         </div>
       </div>
     </div>

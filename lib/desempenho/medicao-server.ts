@@ -12,6 +12,7 @@
  *
  * Uma leitura por mês para a empresa inteira (poucas consultas, sem laço por atividade).
  */
+import { SELECT_CONDICOES, condicaoDoCampo } from "@/lib/formularios/condicoes-server";
 import { prisma } from "@/lib/prisma";
 import { completo, faltasEquipamento, paraPendencia, type FormularioExecucao, type ItemExecucao, type RespostaItem, type StatusItem, type TipoResposta } from "@/lib/execucao/pendencias";
 import { avaliacoesPorTecnico, osAvaliadas } from "@/lib/os/aceite-server";
@@ -120,7 +121,7 @@ export async function relatoriosDasAtividades(
       where: { empresaId, tipoOsId: { in: tipoOsIds }, tipoEquipamentoId: { in: tipoIds }, obrigatorioConcluir: true, formularioTemplate: { ativo: true } },
       select: {
         tipoOsId: true, tipoEquipamentoId: true,
-        formularioTemplate: { select: { id: true, nome: true, campos: { where: { ativo: true }, select: { id: true, label: true, tipo: true, ativo: true } } } },
+        formularioTemplate: { select: { id: true, nome: true, campos: { where: { ativo: true }, select: { id: true, label: true, tipo: true, ativo: true, obrigatorio: true, condicoes: SELECT_CONDICOES } } } },
       },
     }) : Promise.resolve([]),
     prisma.respostaFormularioEquipamento.findMany({
@@ -170,7 +171,8 @@ export async function relatoriosDasAtividades(
     const minhasFotos = fotosDe.get(chave(a.id, e.id)) ?? [];
     const modelo = a.tipoOsId && e.tipoEquipamentoId ? formDe.get(chave(a.tipoOsId, e.tipoEquipamentoId)) : undefined;
     const formulario: FormularioExecucao | null = modelo ? {
-      id: modelo.id, nome: modelo.nome, obrigatorioConcluir: true, campos: modelo.campos,
+      id: modelo.id, nome: modelo.nome, obrigatorioConcluir: true,
+      campos: modelo.campos.map(({ condicoes, ...c }) => ({ ...c, condicao: condicaoDoCampo({ condicoes }) })),
       respostas: Object.fromEntries(modelo.campos.map((c) => {
         const r = (respFormDe.get(chave(a.id, e.id, modelo.id)) ?? []).find((x) => x.campoId === c.id);
         return [c.id, { resposta: r?.resposta ?? null, arquivoUrl: arquivos.has(chave(a.id, e.id, modelo.id, c.id)) ? "arquivo" : null }];

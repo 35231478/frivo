@@ -25,6 +25,8 @@ export const VARIAVEIS_DISPONIVEIS = [
   "fornecedor_nome", "numero_pedido", "prazo_necessario", "link_pedido",
   "colaborador_nome", "cargo_nome", "link_admissao", "codigo",
   "quantidade_colaboradores",
+  // Agendador de relatórios: o nome do agendamento (a lista dos arquivos vai em mensagem_relatorio, já em HTML)
+  "agendamento_nome",
   "contato_nome", "quantidade_pendente", "total_pendente", "lista_pendencias", "link_portal",
   "motivo_recusa",
   "rt_nome", "art_numero", "art_termino", "art_situacao", "dados_art", "link_renovacao", "mensagem_escritorio",
@@ -33,6 +35,8 @@ export const VARIAVEIS_DISPONIVEIS = [
   "pmoc_nome", "vigencia", "obra", "medicao", "periodo", "aditivo",
   // OS igual ao Field (parte 5): o comentário da comunicação externa
   "autor_comentario", "mensagem_comentario", "anexos_comentario",
+  // Acesso e contador, PR 5: o pacote mensal do contador
+  "mensagem_pacote", "link_pacote",
 ] as const;
 
 /** Cores dos modelos (os tokens do sistema; nada de hex solto no texto) */
@@ -97,6 +101,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     botaoLabel: "Abrir o relatório", botaoVar: "link_documento" },
   // Documentação da equipe (ASO, NRs, ficha de EPI…): o e-mail leva o LINK, nunca os anexos — a
   // documentação pesa, e o link tem prazo, pode ser revogado e registra quem abriu.
+  // Acesso e contador, PR 5: o pacote mensal ao contador (anexo; ZIP grande vai pelo botão, com validade)
+  { tipo: "PACOTE_CONTADOR", nome: "Pacote mensal do contador", assunto: "Pacote do contador de {{mes_referencia}} — {{empresa_nome}}",
+    corpo: `${SAUDACAO("usuario_nome")}<p>Segue o pacote de <strong>{{mes_referencia}}</strong> de <strong>{{empresa_nome}}</strong>.</p><p>Ele traz o XML e o PDF das notas emitidas e recebidas, a DRE e a relação de contas a receber e a pagar do mês.</p>{{mensagem_pacote}}<p style="${APOIO}">O LEIA-ME do pacote diz o que há em cada pasta.</p>`,
+    botaoLabel: "Baixar o pacote", botaoVar: "link_pacote" },
   { tipo: "DOCUMENTACAO_EQUIPE", nome: "Documentação da equipe", assunto: "Documentação da equipe — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue a documentação da equipe de <strong>{{empresa_nome}}</strong> que atende a sua empresa.</p><p>Os arquivos estão organizados em pastas e podem ser baixados um a um ou todos de uma vez, pelo botão abaixo.</p><p style="${APOIO}">O link vale até {{validade_link}}. Depois disso, peça um novo respondendo a este e-mail.</p>`,
     botaoLabel: "Abrir a documentação", botaoVar: "link_documento" },
@@ -180,6 +188,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     botaoLabel: "Enviar novo pedido de compra", botaoVar: "link_portal" },
   { tipo: "ADMISSAO_CODIGO", nome: "Código de verificação da admissão", assunto: "Código de verificação: {{codigo}}",
     corpo: `${SAUDACAO("colaborador_nome")}<p>O código para confirmar este e-mail na admissão em <strong>{{empresa_nome}}</strong> é:</p><p style="font-size:28px;font-weight:700;letter-spacing:6px;text-align:center;margin:20px 0">{{codigo}}</p><p style="${APOIO}">O código vale por {{validade_link}}. Se não foi pedido por quem está lendo, basta ignorar este e-mail.</p>` },
+  // Agendador de relatórios (Relatórios › Agendador): os relatórios do período em anexo
+  { tipo: "RELATORIO_AGENDADO", nome: "Relatórios agendados", assunto: "{{agendamento_nome}} — {{periodo}} — {{empresa_nome}}",
+    corpo: `<p>Seguem em anexo os relatórios de <strong>{{empresa_nome}}</strong> do agendamento <strong>{{agendamento_nome}}</strong>, referentes a <strong>{{periodo}}</strong>:</p>{{mensagem_relatorio}}<p style="${APOIO}">Envio automático do agendador de relatórios. Para mudar os relatórios, a frequência ou quem recebe, acesse Relatórios › Agendador de relatórios no sistema.</p>` },
 ];
 
 /**
@@ -193,7 +204,7 @@ export const TIPOS_SEM_ENVIO: ReadonlySet<string> = new Set(["CONTRATO_ASSINATUR
 export const TEMPLATES_PARA_CARREGAR: DefTemplate[] = TEMPLATES_PADRAO.filter((t) => !TIPOS_SEM_ENVIO.has(t.tipo));
 
 /** Os campos que já chegam em HTML (montados pelo sistema); todo o resto é texto e entra escapado no corpo */
-export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio", "pix_boleto"]);
+export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio", "pix_boleto", "mensagem_pacote"]);
 
 export const escaparHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 

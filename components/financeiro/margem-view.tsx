@@ -14,6 +14,7 @@ import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 
 export interface MargemViewProps {
   periodo: PeriodoTela;
@@ -71,7 +72,9 @@ export function MargemView(p: MargemViewProps) {
         <div className="flex items-center gap-3">
           <div className="p-2 bg-surface-alt rounded-lg"><Percent className="w-5 h-5 text-ink-muted" /></div>
           <div>
-            <h1 className="page-title">{TITULO_MARGEM}</h1>
+            <TituloComEstrela id="margem" nome={TITULO_MARGEM}>
+              <h1 className="page-title">{TITULO_MARGEM}</h1>
+            </TituloComEstrela>
             <p className="text-sm text-ink-muted">{SUB_MARGEM}</p>
           </div>
         </div>
