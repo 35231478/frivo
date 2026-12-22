@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
+import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
@@ -30,11 +31,12 @@ export function IssMunicipios() {
   const [lista, setLista] = useState<RegraIssMunicipio[] | null>(null);
   const [form, setForm] = useState<Rascunho | null>(null);
   const [erro, setErro] = useState("");
+  const [falhou, setFalhou] = useState(false);
   const [ocupado, setOcupado] = useState(false);
 
   const carregar = useCallback(async () => {
     const r = await fetch("/api/fiscal/iss-municipios").catch(() => null);
-    setLista(r?.ok ? await r.json() : []);
+    if (r?.ok) { setFalhou(false); setLista(await r.json()); } else setFalhou(true);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
   // Atalho do cadastro de serviço (…&secao=dados-fiscais#iss-municipios): a tela abre já nesta seção
@@ -59,14 +61,14 @@ export function IssMunicipios() {
 
   async function tirar(r: RegraIssMunicipio) {
     const ok = await confirmar({
-      titulo: `Tirar ${rotuloMunicipio(r)} da tabela?`,
+      titulo: `Excluir ${rotuloMunicipio(r)}?`,
       mensagem: "Os serviços prestados lá voltam a usar o cadastro do serviço. Notas e faturas já feitas não mudam.",
-      confirmarTexto: "Tirar da tabela", perigo: true,
+      confirmarTexto: "Excluir", perigo: true,
     });
     if (!ok) return;
     setErro("");
     const res = await fetch(`/api/fiscal/iss-municipios/${r.id}`, { method: "DELETE" }).catch(() => null);
-    if (!res?.ok) { setErro((await res?.json().catch(() => null))?.erro ?? "Não foi possível tirar."); return; }
+    if (!res?.ok) { setErro((await res?.json().catch(() => null))?.erro ?? "Não foi possível excluir."); return; }
     toast(`${rotuloMunicipio(r)} saiu da tabela.`);
     await carregar();
   }
@@ -90,6 +92,7 @@ export function IssMunicipios() {
         A regra de uma cidade vale para o ISS quando ela é o município de incidência. Marque &ldquo;ISS devido no local&rdquo; só quando a lei do serviço exigir.
       </p>
 
+      {falhou && !lista && <ErroAoCarregar mensagem="Não foi possível carregar as cidades." onTentar={() => void carregar()} />}
       {lista && lista.length === 0 && !form && (
         <p data-sem-municipios className="text-xs text-ink-muted">Nenhuma cidade na tabela.</p>
       )}
@@ -106,7 +109,7 @@ export function IssMunicipios() {
                 <Pencil className="h-3.5 w-3.5" />
               </button>
               <button type="button" className="rounded p-1.5 text-ink-muted hover:bg-atrasado-claro hover:text-atrasado-texto focus-visible:ring-2 focus-visible:ring-acento"
-                aria-label={`Tirar ${rotuloMunicipio(r)} da tabela`} onClick={() => tirar(r)} data-tirar-municipio>
+                aria-label={`Excluir ${rotuloMunicipio(r)}`} onClick={() => tirar(r)} data-tirar-municipio>
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </li>

@@ -638,7 +638,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, controlaEstoque: true, categoriaProdutoId: null, localEstoque: null, codigoOrigem: null, fabricante: null, registro: null, tabelaExclusivaId: null, uso: USO_PADRAO, ncm: null, cest: null, origemMercadoria: null, unidadeTributavel: null, gtin: null }),
   },
   servicos: {
-    entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços", perguntarAoFechar: true,
+    clonavel: true, naoClonar: ["codigo"], entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços", perguntarAoFechar: true,
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/servicos",
     busca: ["codigo", "nome", "descricao", "codigoLc116", "codigoMunicipal"], detalheSugestao: "codigo",
     campos: [
@@ -749,7 +749,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     }, { descricao: null, tipo: "PERSONALIZADO", cor: corDado.roxo, permissoes: {}, exigirDoisFatores: false }),
   },
   "modelos-encargos": {
-    entidade: "modelos-encargos", modelo: "modeloEncargos", singular: "modelo de encargos", plural: "modelos de encargos", massa: true,
+    clonavel: true, entidade: "modelos-encargos", modelo: "modeloEncargos", singular: "modelo de encargos", plural: "modelos de encargos", massa: true,
     modulo: "financeiro",
     permissoes: { listar: SO_FOLHA, criar: SO_FOLHA, editar: SO_FOLHA, inativar: SO_FOLHA, reativar: SO_FOLHA },
     chave: "id", editorProprio: true,
@@ -803,7 +803,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ...schemas({ nome: nome.max(120), descricao: textoOpcional(1000), icone: iconeTipo }, { descricao: null, icone: null }),
   },
   "tabelas-preco": {
-    entidade: "tabelas-preco", modelo: "tabelaPreco", massa: true, singular: "tabela de preços", plural: "tabelas de preços", feminino: true, perguntarAoFechar: true,
+    clonavel: true, entidade: "tabelas-preco", modelo: "tabelaPreco", massa: true, singular: "tabela de preços", plural: "tabelas de preços", feminino: true, perguntarAoFechar: true,
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", editorProprio: true,
     busca: ["nome", "descricao"],
     incluir: { _count: { select: { itens: true, clientes: true, contratos: true } } },
@@ -855,7 +855,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
   "modelos-prazo": {
     // "Etapas com prazo" na interface (eram "modelos de prazo / SLA"): fluxos de etapas com responsável e horas
-    entidade: "modelos-prazo", modelo: "prazoTemplate", massa: true, singular: "modelo de etapas", plural: "modelos de etapas",
+    clonavel: true, entidade: "modelos-prazo", modelo: "prazoTemplate", massa: true, singular: "modelo de etapas", plural: "modelos de etapas",
     // Ler: qualquer usuário logado (a OS escolhe o modelo); gravar: Configurações › gerenciar
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", editorProprio: true,
     busca: ["nome", "descricao"],
@@ -934,7 +934,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ...schemas({ nome: nome.max(120), comportamento: z.enum(COMPORTAMENTOS, { errorMap: () => ({ message: "Escolha o comportamento: venda à parte ou incluso no serviço." }) }).optional() }),
   },
   "kits-material": {
-    entidade: "kits-material", modelo: "kitMaterial", massa: true, singular: "kit de material", plural: "kits de material",
+    clonavel: true, entidade: "kits-material", modelo: "kitMaterial", massa: true, singular: "kit de material", plural: "kits de material",
     // Como os outros cadastros do catálogo: qualquer usuário logado lê (seletor do serviço); gravar: Configurações › gerenciar
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/kits-material", editorProprio: true,
     busca: ["nome", "descricao"],
@@ -1004,7 +1004,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     }),
   },
   "tipos-os": {
-    entidade: "tipos-os", modelo: "tipoOs", singular: "tipo de OS", plural: "tipos de OS",
+    clonavel: true, entidade: "tipos-os", modelo: "tipoOs", singular: "tipo de OS", plural: "tipos de OS",
     // Catálogo lido nas telas de OS, orçamento, contrato e cliente: qualquer usuário logado lê; gravar: Configurações › gerenciar
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/tipos-os",
     busca: ["nome", "descricao"],
@@ -1096,7 +1096,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "modelos-documento": {
     // `massa: false`: ação em massa exige a entidade registrada em lib/acoes-massa/acoes.ts, e
     // modelo de documento é um punhado por empresa — selecionar vários não resolve problema nenhum.
-    entidade: "modelos-documento", modelo: "documentoModelo", massa: false,
+    clonavel: true, entidade: "modelos-documento", modelo: "documentoModelo", massa: false,
     singular: "modelo de documento", plural: "modelos de documento",
     modulo: "documentos",
     permissoes: {
@@ -1256,7 +1256,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   // em todas. Vale a de maior prioridade; no empate, a mais específica (lib/nfe/fiscal-produto › regraQueVale).
   // Sem histórico próprio (a nota guarda o que saiu): dá para excluir.
   "regras-fiscais": {
-    entidade: "regras-fiscais", modelo: "regraFiscalProduto", singular: "regra fiscal", plural: "regras fiscais", feminino: true,
+    clonavel: true, entidade: "regras-fiscais", modelo: "regraFiscalProduto", singular: "regra fiscal", plural: "regras fiscais", feminino: true,
     modulo: "financeiro", permissoes: PERMISSOES_FISCAL, chave: "id", rota: "/configuracoes/nfe-produto",
     busca: ["nome", "ncm", "cfop", "csosn"], ordem: [{ prioridade: "desc" }, { nome: "asc" }], excluivel: true,
     incluir: { natureza: { select: { id: true, nome: true, ativo: true } }, produto: { select: { id: true, nome: true, ativo: true, ncm: true } } },
