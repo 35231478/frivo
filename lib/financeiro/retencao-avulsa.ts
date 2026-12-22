@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { temCentavo } from "@/lib/validations";
 import { calcularRetencoes, camposDaMedicao, motivoRetencaoInvalida, RETENCOES, type Retencoes } from "@/lib/financeiro/retencoes";
 import { retencoesAutomaticas, type RegimeCliente, type RegraRetencao } from "@/lib/financeiro/regra-retencao";
 
@@ -20,7 +21,7 @@ const aliquota = z.preprocess((v) => (v === "" || v == null ? null : Number(v)),
 
 /** O corpo: a alíquota de cada retenção marcada (desmarcada = null) e o valor da nota */
 export const retencaoAvulsaSchema = z.object({
-  valorBruto: z.preprocess((v) => Number(v), z.number().positive("Valor da nota inválido")),
+  valorBruto: z.preprocess((v) => Number(v), z.number().positive("Valor da nota inválido").refine(temCentavo, "Valor da nota inválido")),
   aliquotas: z.object(Object.fromEntries(RETENCOES.map((d) => [d.chave, aliquota.optional()])) as Record<(typeof RETENCOES)[number]["chave"], z.ZodOptional<typeof aliquota>>),
 });
 export type RetencaoAvulsa = z.infer<typeof retencaoAvulsaSchema>;

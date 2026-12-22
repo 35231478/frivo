@@ -208,7 +208,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
     // Fornecedores mora em /financeiro, mas é de quem compra também (Compras, Estoque, OS)
     foraDoGate: ["/financeiro/fornecedores"],
     // "Antecipar reembolso" gera conta a pagar: é do módulo. Fiscal e folha são os módulos NFS-e e Custo de pessoal.
-    permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "perdas"], ["financeiro", "anteciparReembolso"], ["financeiro", "encargosBoleto"]],
+    permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "conciliar"], ["financeiro", "perdas"], ["financeiro", "anteciparReembolso"], ["financeiro", "encargosBoleto"]],
   },
   {
     id: "fiscal", nome: "NFS-e", icone: "FileBadge", categoria: "financeiro", gateAtivo: true,
@@ -216,7 +216,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
     aoDesligar: "A nota que já está na prefeitura continua chegando; a cobrança do contrato espera a NF registrada à mão.",
     // Desligado: não EMITE nota nova (tela, OS, medição, rotina do contrato — esta espera a NF registrada à mão).
     // A nota que já está na prefeitura continua chegando (aviso do PlugNotas e reconciliação: fato externo).
-    rotas: ["/financeiro/notas-fiscais", "/financeiro/fiscal", "/api/fiscal"],
+    rotas: ["/financeiro/notas-fiscais", "/financeiro/notas-recebidas", "/financeiro/fiscal", "/api/fiscal"],
     permissoes: [["financeiro", "fiscal"]], dependeDe: ["financeiro"],
   },
   {

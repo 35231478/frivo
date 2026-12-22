@@ -17,6 +17,8 @@ import type { Analise, ColunaImportacao, LigacaoColunas, Ligacoes, LinhaAnalisad
 const textoNovos = (n: number, feminino: boolean) => (feminino ? (n === 1 ? "nova" : "novas") : n === 1 ? "novo" : "novos");
 const textoErros = (n: number) => (n === 1 ? "A linha com erro fica de fora." : `As ${n} linhas com erro ficam de fora.`);
 const textoFeitos = (n: number, raiz: string, feminino: boolean) => raiz + (feminino ? "a" : "o") + (n === 1 ? "" : "s");
+/** O rótulo do contador da prévia: "1 será criada", "4 serão criados" (o gênero da planilha) */
+const textoSera = (n: number, raiz: string, feminino: boolean) => `${n === 1 ? "será" : "serão"} ${textoFeitos(n, raiz, feminino)}`;
 const textoAvisos = (n: number) => (n === 1 ? "1 linha entra com aviso para revisar." : `${n} linhas entram com aviso para revisar.`);
 
 /**
@@ -261,8 +263,8 @@ export function AssistenteImportacao({ entidade, onConcluido, depois }: { entida
             <h2 className="card-title">3. Confira a prévia</h2>
             {/* A planilha que só cadastra (contratos, PMOCs, receitas) nunca atualiza: sem o contador que seria sempre 0 */}
             <div className={cn("grid gap-2 text-center", def.soCadastra ? "grid-cols-2" : "grid-cols-3")}>
-              <Contador valor={analise.resumo.criar} rotulo="serão criados" cls="text-success-700" dado="criar" />
-              {!def.soCadastra && <Contador valor={analise.resumo.atualizar} rotulo="serão atualizados" cls="text-primary-700" dado="atualizar" />}
+              <Contador valor={analise.resumo.criar} rotulo={textoSera(analise.resumo.criar, "criad", !!def.feminino)} cls="text-success-700" dado="criar" />
+              {!def.soCadastra && <Contador valor={analise.resumo.atualizar} rotulo={textoSera(analise.resumo.atualizar, "atualizad", !!def.feminino)} cls="text-primary-700" dado="atualizar" />}
               <Contador valor={analise.resumo.erros} rotulo="com erro" cls="text-atrasado-texto" dado="erro" />
             </div>
             <div className="flex flex-wrap gap-2 text-sm" role="tablist">

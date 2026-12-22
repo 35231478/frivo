@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { ErroConta } from "@/lib/financeiro/parcelas-server";
+import { ErroConta, corpoErroConta } from "@/lib/financeiro/parcelas-server";
 import { marcarPerda } from "@/lib/financeiro/perda-estorno-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     }), { timeout: 20_000 });
     return NextResponse.json({ ok: true, ...r });
   } catch (e) {
-    if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     throw e;
   }
 }

@@ -209,13 +209,29 @@ const futurasEmAberto = (contas: Awaited<ReturnType<typeof contasDaRecorrencia>>
  * Cancela (não apaga) um conjunto de contas, com o motivo na observação. `motivoCancelamento` (D12): o motivo digitado
  * por quem cancelou, no campo próprio.
  */
+/** A observação da conta cancelada pela repetição: a da pessoa fica, e o porquê do sistema vai depois (VF-31) */
+export const observacaoAoCancelar = (atual: string | null | undefined, motivo: string) =>
+  atual?.trim() ? `${atual.trimEnd()}\n${motivo}` : motivo;
+
+/**
+ * Cancela as ocorrências em aberto. O porquê do sistema vai para a observação, DEPOIS do que a pessoa escreveu (antes
+ * o texto fixo apagava a observação, VF-31). `motivoCancelamento` só leva o motivo que a pessoa digitou (D12).
+ */
 async function cancelarContas(ids: string[], motivo: string, motivoCancelamento?: string) {
   if (ids.length === 0) return 0;
-  const { count } = await prisma.contaPagar.updateMany({
-    where: { id: { in: ids }, status: { in: ["PENDENTE", "VENCIDO"] }, valorPago: 0 },
-    data: { status: "CANCELADO", observacao: motivo, ...(motivoCancelamento && { motivoCancelamento }) },
+  return prisma.$transaction(async (tx) => {
+    const abertas = await tx.contaPagar.findMany({
+      where: { id: { in: ids }, status: { in: ["PENDENTE", "VENCIDO"] }, valorPago: 0 },
+      select: { id: true, observacao: true },
+    });
+    for (const c of abertas) {
+      await tx.contaPagar.update({
+        where: { id: c.id },
+        data: { status: "CANCELADO", observacao: observacaoAoCancelar(c.observacao, motivo), ...(motivoCancelamento && { motivoCancelamento }) },
+      });
+    }
+    return abertas.length;
   });
-  return count;
 }
 
 /** Pular UMA ocorrência: a conta é cancelada (status, nunca delete) e a regra continua valendo. */
@@ -524,14 +540,18 @@ export async function editarOcorrenciaComEscopo(
   const lista = contas.map((c) => ({ id: c.id, refAno: c.refAno, refMes: c.refMes, recorrenciaNumero: c.recorrenciaNumero, status: c.status, valorPago: Number(c.valorPago) }));
   const alcance = ocorrenciasDoEscopo(lista, alvo, escopo);
   let terminoNovo = false;
+  /** O que a série faz com o vencimento que cai no fim de semana: vale também para as próximas que ganham o dia novo */
+  let ajusteDiaNaoUtil = "MANTER";
 
   if (escopo === "ESTA_E_PROXIMAS" && conta.refAno && conta.refMes) {
     const regra = await buscarRegra(empresaId, conta.recorrenciaId);
+    ajusteDiaNaoUtil = regra.ajusteDiaNaoUtil ?? "MANTER";
     if (regra.situacao === "ENCERRADA") throw new ErroRecorrencia(MSG_ENCERRADA, 409);
     // Sempre com fim (P4): a regra antiga sem fim, mexida daqui para a frente, ganha o término
     const semFim = regraSemFim(regra);
     if (semFim && !ocorrenciasValidas(mudanca.ocorrencias)) throw new ErroRecorrencia(MSG_TERMINO_INVALIDO, 400);
-    const dia = mudanca.dataVencimento ? mudanca.dataVencimento.getDate() : regra.diaVencimento;
+    // O dia civil gravado (meia-noite UTC), sem depender do fuso do servidor
+    const dia = mudanca.dataVencimento ? mudanca.dataVencimento.getUTCDate() : regra.diaVencimento;
     const mudancas = regraDoEscopo(regra as unknown as RegraRecorrencia, { ano: conta.refAno, mes: conta.refMes }, {
       ...(mudanca.valorTotal !== undefined && { valor: mudanca.valorTotal }),
       diaVencimento: dia,
@@ -555,7 +575,7 @@ export async function editarOcorrenciaComEscopo(
     const venc = mudanca.dataVencimento === undefined ? undefined
       : c.id === conta.id ? mudanca.dataVencimento
       : c.refAno && c.refMes
-        ? vencimentoDaOcorrencia({ diaVencimento: mudanca.dataVencimento?.getDate() ?? 1, ajusteDiaNaoUtil: "MANTER" }, c.refAno, c.refMes)
+        ? vencimentoDaOcorrencia({ diaVencimento: mudanca.dataVencimento?.getUTCDate() ?? 1, ajusteDiaNaoUtil }, c.refAno, c.refMes)
         : undefined;
     const atual = contas.find((x) => x.id === c.id)!;
     const valor = mudanca.valorTotal ?? Number(atual.valorTotal);

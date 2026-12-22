@@ -151,10 +151,11 @@ function Cartoes({ itens, hoje }: { itens: EquipamentoPortal[]; hoje: string }) 
                   na capacidade ("Gree — 9...."): os equipamentos de uma escola ficavam todos iguais. Agora quebra em 2 linhas */}
               <p className="text-sm font-medium text-ink line-clamp-2 break-words" data-nome-equipamento>{e.nome}</p>
               {/* o local e, ao lado, o tipo em cinza mais claro, sem "·" (padrão visual); o tipo não se repete quando o nome
-                  já começa por ele, e a sala não some no corte */}
+                  já começa por ele, e a sala não some no corte. Decisão 9: quando o nome é a sala, o aparelho no lugar do tipo */}
               <p className="text-xs break-words" data-local-tipo-cartao>
                 <span className="text-ink-muted">{e.setor ?? e.local}</span>
-                {e.tipo && !e.nome.startsWith(e.tipo) && <>{(e.setor ?? e.local) ? " " : null}<span className="text-ink-subtle">{e.tipo}</span></>}
+                {e.aparelho ? <>{(e.setor ?? e.local) ? " " : null}<span className="text-ink-subtle" data-aparelho-cartao>{e.aparelho}</span></>
+                  : e.tipo && !e.nome.startsWith(e.tipo) && <>{(e.setor ?? e.local) ? " " : null}<span className="text-ink-subtle">{e.tipo}</span></>}
               </p>
               <div className="mt-1 flex items-start gap-x-3 gap-y-1 flex-wrap">
                 <Situacao e={e} hoje={hoje} tamanho="sm" />

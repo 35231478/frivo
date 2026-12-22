@@ -369,7 +369,7 @@ export async function gerarMedicaoDeContratos(o: EntradaFatura): Promise<Resulta
             empresaId, clienteId: cliente.id, contratoId: ct.id, refAno: ano, refMes: mes, medicaoId: medicao.id,
             numero: `${ct.numero}/${ano}${String(mes).padStart(2, "0")}`,
             descricao: descricaoDaCobranca({ ...ct, descricaoNFSe: null }, ano, mes),
-            valor: valorCt, status: "PREVISTO", dataVencimento: vencimento, categoria: "Contrato", clienteCnpj: cliente.cpfCnpj ?? null,
+            valor: valorCt, status: "PREVISTO", dataVencimento: vencimento, clienteCnpj: cliente.cpfCnpj ?? null,
             // PR2: a classificação e o pagamento do contrato (sem categoria no contrato, a padrão)
             ...camposDaCobranca(ct, ct.categoriaId ? null : await categoriaPadraoId(tx, empresaId, "CONTRATO")),
           },

@@ -12,21 +12,27 @@ import { podeVerCusto } from "@/lib/orcamentos/estoque-margem-server";
 import { semCustoNosServicos } from "@/lib/orcamentos/estoque-margem";
 import { responsaveisTecnicos } from "@/lib/rt/responsaveis-server";
 import { regraIssOrcamento } from "@/lib/orcamentos/iss-orcamento-server";
+import { modulosDesligados } from "@/lib/modulos/servidor";
+import { empresaTemModulo } from "@/lib/modulos/catalogo";
+import { MODULO_IA } from "@/lib/ia/ferramentas";
+import { linhasParaOEditor } from "@/lib/ia/orcamento/itens-server";
 
 export const metadata: Metadata = { title: "Editar orçamento" };
 
 export default async function EditarOrcamentoPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<{ documentos?: string }>;
 }) {
   const { id } = await params;
   const session = await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
   // COM-1: "Ver só os próprios" — o registro de outro vendedor não existe para esta pessoa
-  if (session?.user && !(await noEscopo(session.user, "orcamento", id))) notFound();
+  if (!(await noEscopo(session.user, "orcamento", id))) notFound();
   // auditoria 05/12, O4: sem "Orçamentos › Editar" volta para o detalhe, como /orcamentos/novo volta para a lista
-  if (!pode(session?.user?.permissoes, "orcamentos", "editar", session?.user?.role)) redirect(`/orcamentos/${id}`);
-  const empresaId = session!.user!.empresaId;
+  if (!pode(session.user.permissoes, "orcamentos", "editar", session.user.role)) redirect(`/orcamentos/${id}`);
+  const empresaId = session.user.empresaId;
 
   const orcamento = await prisma.orcamento.findFirst({
     where: { id, empresaId },
@@ -74,9 +80,12 @@ export default async function EditarOrcamentoPage({
   ]);
   // Só para os textos de ajuda (ex.: validade padrão); os valores do orçamento são os gravados
   const padroes = await padroesOrcamento(empresaId);
+  // "Levar ao orçamento" (Elaborar com a IA): as linhas sugeridas da lista dos documentos entram no fim das tabelas
+  const itensDosDocumentos = (await searchParams)?.documentos === "1" && empresaTemModulo(await modulosDesligados(empresaId), MODULO_IA)
+    ? await linhasParaOEditor(empresaId, id) : [];
 
   // "Orçamentos › Ver custo e margem": sem ela, o custo dos materiais NÃO vai ao navegador (o salvar recalcula no servidor)
-  const verCusto = podeVerCusto(session!.user);
+  const verCusto = podeVerCusto(session.user);
   const cortarCusto = <S extends { materiais?: { custoUnit?: unknown }[] | null }>(servicos: S[]): S[] => (verCusto ? servicos : semCustoNosServicos(servicos));
   const inicial = {
     id: orcamento.id,
@@ -172,6 +181,7 @@ export default async function EditarOrcamentoPage({
       issAliquota={regraIss.aliquotaEmpresa}
       regraIss={regraIss}
       iaDisponivel={!!process.env.ANTHROPIC_API_KEY}
+      itensDosDocumentos={itensDosDocumentos}
       padroes={padroes}
     /></ProtegerSaida>
   );

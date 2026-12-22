@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Lock, House, PowerOff } from "lucide-react";
 import { moduloCatalogo } from "@/lib/modulos/catalogo";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { portaoBarra, rotaInternaSegura } from "@/lib/permissoes";
 import { LiberarAcesso } from "@/components/acesso/liberar-acesso";
 import { ROTA_INICIO } from "@/lib/inicio/rota";
@@ -28,7 +28,7 @@ export default async function SemPermissaoPage({ searchParams }: { searchParams:
   const destino = def ? null : rotaInternaSegura(de);
   let liberado = false;
   if (destino) {
-    const u = (await auth())?.user;
+    const u = (await exigirSessao()).user;
     liberado = !!u && !portaoBarra(destino.split("?")[0], u.permissoes, u.role);
   }
 

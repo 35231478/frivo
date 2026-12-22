@@ -39,7 +39,7 @@ export default async function ImprimirRelatorioOsPage({ params, searchParams }: 
       `}</style>
       <div className="min-h-screen bg-surface-page py-6 print:min-h-0 print:bg-white print:py-0">
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
-          <RelatorioOsDocumento dados={dados} config={config} versao="cliente" executadoPor={executadoPor} idioma={idioma} />
+          <RelatorioOsDocumento dados={dados} config={config} executadoPor={executadoPor} idioma={idioma} />
         </div>
         <AutoPrint />
       </div>

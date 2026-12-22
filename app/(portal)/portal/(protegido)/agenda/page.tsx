@@ -5,7 +5,6 @@ import { escopoDoLocal } from "@/lib/portal/escopo-local";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { formatarData, formatarDataHora } from "@/lib/utils";
 import { hojeDiaCivil } from "@/lib/fuso";
-import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
 import { textoTecnicosDaOs, type TecnicosAtividadeInfo } from "@/lib/atividade-equipe";
 import { CalendarDays, CheckCircle2 } from "lucide-react";
 import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
@@ -59,21 +58,25 @@ export default async function PortalAgenda(props: { searchParams?: Promise<Recor
       orderBy: { dataConclusao: "desc" }, take: LIMITE_HISTORICO,
     }),
   ]);
-  // PJ4.2 (decisão 8): as especialidades seguem a MESMA configuração da empresa em todos os documentos.
   // PC-17: a linha leva os nomes separados por vírgula, sem travessão e sem o número colado ao local.
-  const mostrar = await mostrarEspecialidades(user.empresaId);
+  // Decisão 10 (jornada 20/12): na agenda, só o nome de cada técnico; a especialidade fica no detalhe da visita
+  // (com dois técnicos, "— especialista em …" deixava a linha longa demais no celular).
   const quemAtende = (o: { responsavel: { nome: string } | null; atividades: TecnicosAtividadeInfo[] }) =>
-    textoTecnicosDaOs(o.atividades, mostrar) ?? o.responsavel?.nome ?? null;
+    textoTecnicosDaOs(o.atividades, false) ?? o.responsavel?.nome ?? null;
 
   // O mesmo título e o mesmo número da OS do Início, dos Chamados e do equipamento (lib/portal/inicio)
   const linha = (o: { id: string; numero: string; chamadoNumero: string | null; descricao: string; tipoProblema: { nome: string } | null; unidade: { nome: string } | null; atividades: ({ tipoOs: { nome: string } | null } & TecnicosAtividadeInfo)[] } & Parameters<typeof quemAtende>[0], direita: React.ReactNode) => (
     <PortalLinha key={o.id} href={`/portal/chamados/${o.id}`}
       principal={servicoParaOCliente({ tipos: o.atividades.map((a) => a.tipoOs?.nome), tipoProblema: o.tipoProblema?.nome, descricao: o.descricao }) ?? (o.chamadoNumero ?? o.numero)}
       apoio={
-        <span className="flex gap-x-3 truncate">
-          <span className="font-mono">{o.chamadoNumero ?? o.numero}</span>
-          {o.unidade && !local && <span className="truncate">{o.unidade.nome}</span>}
-          {quemAtende(o) && <span className="truncate" data-agenda-tecnicos>{quemAtende(o)}</span>}
+        // No celular o técnico vai numa linha própria, inteiro (quebra se precisar), abaixo do número e do local;
+        // da tela pequena para cima, volta para a mesma linha
+        <span className="flex min-w-0 flex-wrap gap-x-3 sm:flex-nowrap">
+          <span className="flex min-w-0 basis-full gap-x-3 sm:basis-auto">
+            <span className="font-mono shrink-0">{o.chamadoNumero ?? o.numero}</span>
+            {o.unidade && !local && <span className="min-w-0 truncate">{o.unidade.nome}</span>}
+          </span>
+          {quemAtende(o) && <span className="basis-full whitespace-normal break-words sm:basis-auto sm:min-w-0 sm:truncate" data-agenda-tecnicos>{quemAtende(o)}</span>}
         </span>
       }
       direita={direita} />

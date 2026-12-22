@@ -9,16 +9,43 @@ import { z } from "zod";
  * - EXPIRADO: publicado e hoje > data de expiração.
  * Vigente/Expirado não são gravados: são calculados pela data, então nunca ficam
  * desatualizados (não depende de rotina agendada).
+ *
+ * Decisão D4 (Edione): o plano publicado segue o contrato ligado a ele, também calculado (nada gravado):
+ * - PAUSADO:   contrato suspenso (e o plano ainda dentro da vigência);
+ * - ENCERRADO: contrato cancelado ou encerrado;
+ * - o contrato reativado devolve o plano a Vigente/Expirado pela data.
  */
 
-export type StatusExibidoPmoc = "RASCUNHO" | "VIGENTE" | "EXPIRADO";
+export type StatusExibidoPmoc = "RASCUNHO" | "VIGENTE" | "EXPIRADO" | "PAUSADO" | "ENCERRADO";
 export const DIAS_AVISO_VENCIMENTO = 30;
 
 export const LABELS_STATUS_PMOC: Record<StatusExibidoPmoc, string> = {
   RASCUNHO: "Rascunho",
   VIGENTE: "Vigente",
   EXPIRADO: "Expirado",
+  PAUSADO: "Pausado",
+  ENCERRADO: "Encerrado",
 };
+
+/** O status do contrato que pausa o plano e os que o encerram (D4) */
+export const CONTRATO_PAUSA_PMOC = ["SUSPENSO"] as const;
+export const CONTRATO_ENCERRA_PMOC = ["CANCELADO", "ENCERRADO"] as const;
+export type ContratoDoPmoc = { status?: string | null } | null | undefined;
+
+/** O que o contrato faz com o plano: pausa, encerra ou nada (sem contrato ou contrato em outro status) */
+export function efeitoDoContrato(contrato: ContratoDoPmoc): "PAUSADO" | "ENCERRADO" | null {
+  const status = contrato?.status;
+  if (!status) return null;
+  if ((CONTRATO_ENCERRA_PMOC as readonly string[]).includes(status)) return "ENCERRADO";
+  if ((CONTRATO_PAUSA_PMOC as readonly string[]).includes(status)) return "PAUSADO";
+  return null;
+}
+
+/** O porquê, para o selo e o aviso: "contrato suspenso", "contrato cancelado"... */
+export function motivoDoContrato(contrato: ContratoDoPmoc): string | null {
+  if (!efeitoDoContrato(contrato)) return null;
+  return `contrato ${contrato!.status === "SUSPENSO" ? "suspenso" : contrato!.status === "CANCELADO" ? "cancelado" : "encerrado"}`;
+}
 
 /** "YYYY-MM-DD" de hoje no fuso de Brasília (datas do PMOC são só data, sem hora). */
 export function hojeISO(agora = new Date()): string {
@@ -43,17 +70,30 @@ function diasEntre(deISO: string, ateISO: string): number {
   return Math.round((Date.parse(`${ateISO}T00:00:00Z`) - Date.parse(`${deISO}T00:00:00Z`)) / 864e5);
 }
 
-/** `diasAviso`: com quantos dias de antecedência o plano vigente já conta como "vencendo" (padrão da empresa) */
-export function situacaoPmoc(p: { status: string; dataInicio: Date | string; dataExpiracao: Date | string }, agora = new Date(), diasAviso = DIAS_AVISO_VENCIMENTO): {
+/**
+ * `diasAviso`: com quantos dias de antecedência o plano vigente já conta como "vencendo" (padrão da empresa).
+ * `contrato`: o contrato ligado ao plano (D4). Encerrado/cancelado vence a data; suspenso só pausa o plano ainda vigente.
+ */
+export function situacaoPmoc(
+  p: { status: string; dataInicio: Date | string; dataExpiracao: Date | string; contrato?: ContratoDoPmoc },
+  agora = new Date(), diasAviso = DIAS_AVISO_VENCIMENTO,
+): {
   status: StatusExibidoPmoc; diasParaExpirar: number | null; vencendo: boolean; aIniciar: boolean;
 } {
   if (p.status !== "PUBLICADO") return { status: "RASCUNHO", diasParaExpirar: null, vencendo: false, aIniciar: false };
   const hoje = hojeISO(agora);
   const fim = dataISO(p.dataExpiracao)!;
   const dias = diasEntre(hoje, fim);
+  const efeito = efeitoDoContrato(p.contrato);
+  if (efeito === "ENCERRADO") return { status: "ENCERRADO", diasParaExpirar: null, vencendo: false, aIniciar: false };
   if (dias < 0) return { status: "EXPIRADO", diasParaExpirar: dias, vencendo: false, aIniciar: false };
+  if (efeito === "PAUSADO") return { status: "PAUSADO", diasParaExpirar: dias, vencendo: false, aIniciar: false };
   return { status: "VIGENTE", diasParaExpirar: dias, vencendo: dias <= diasAviso, aIniciar: diasEntre(hoje, dataISO(p.dataInicio)!) > 0 };
 }
+
+/** O contrato ligado não pausa nem encerra o plano (sem contrato também conta) */
+const CONTRATO_NAO_MEXE = { OR: [{ contratoId: null }, { contrato: { status: { notIn: [...CONTRATO_PAUSA_PMOC, ...CONTRATO_ENCERRA_PMOC] } } }] };
+const CONTRATO_NAO_ENCERRA = { OR: [{ contratoId: null }, { contrato: { status: { notIn: [...CONTRATO_ENCERRA_PMOC] } } }] };
 
 /**
  * Filtro de status (lista) em SQL: Vigente/Expirado dependem da data de hoje. "VENCENDO" é o plano
@@ -63,11 +103,13 @@ export function filtroStatusPmoc(status: string, agora = new Date(), diasAviso =
   const hoje = new Date(`${hojeISO(agora)}T00:00:00Z`);
   if (status === "VENCENDO") {
     const limite = new Date(hoje); limite.setUTCDate(limite.getUTCDate() + diasAviso);
-    return { status: "PUBLICADO", dataExpiracao: { gte: hoje, lte: limite } };
+    return { status: "PUBLICADO", dataExpiracao: { gte: hoje, lte: limite }, AND: [CONTRATO_NAO_MEXE] };
   }
   if (status === "RASCUNHO") return { status: "RASCUNHO" };
-  if (status === "VIGENTE") return { status: "PUBLICADO", dataExpiracao: { gte: hoje } };
-  if (status === "EXPIRADO") return { status: "PUBLICADO", dataExpiracao: { lt: hoje } };
+  if (status === "VIGENTE") return { status: "PUBLICADO", dataExpiracao: { gte: hoje }, AND: [CONTRATO_NAO_MEXE] };
+  if (status === "EXPIRADO") return { status: "PUBLICADO", dataExpiracao: { lt: hoje }, AND: [CONTRATO_NAO_ENCERRA] };
+  if (status === "PAUSADO") return { status: "PUBLICADO", dataExpiracao: { gte: hoje }, contrato: { status: { in: [...CONTRATO_PAUSA_PMOC] } } };
+  if (status === "ENCERRADO") return { status: "PUBLICADO", contrato: { status: { in: [...CONTRATO_ENCERRA_PMOC] } } };
   return null;
 }
 

@@ -7,7 +7,10 @@ import { apagarCookiesDaSessao, loginAposEncerrar, semCookieDaSessao } from "@/l
 import { destinoModoTecnicoComRetorno, emModoTecnico } from "@/lib/tecnico/modo";
 import { ROTA_INICIO } from "@/lib/inicio/rota";
 import { MSG_SESSAO_EXPIRADA_API, semSessao } from "@/lib/acesso/sem-sessao";
+import { CABECALHO_CAMINHO } from "@/lib/acesso/sem-sessao-pagina";
 import { MENSAGEM_TROCA_PENDENTE, decisaoDaTroca, trocaPendente } from "@/lib/acesso/troca-obrigatoria";
+import { MENSAGEM_DOIS_FATORES_PENDENTE, ativacaoPendente, decisaoDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
+import { MENSAGEM_SOMENTE_LEITURA, decisaoSomenteLeitura } from "@/lib/acesso/somente-leitura";
 
 // Instância leve do Auth.js (sem provider/bcrypt/Prisma) — apenas lê e verifica o
 // JWT da sessão. Isso mantém o bundle do middleware bem abaixo do limite do Edge.
@@ -27,12 +30,14 @@ const rotasPublicas = [
   "/api/fiscal/reconciliar", // cron das NFS-e paradas (valida CRON_SECRET internamente)
   "/api/cron/faturar-contratos", // cron do faturamento automático dos contratos (valida CRON_SECRET internamente)
   "/api/cron/lembretes-pedido", // cron dos lembretes do pedido do cliente (valida CRON_SECRET internamente)
+  "/api/cron/regua-cobranca", // Cobrança C2: cron da régua de cobrança por e-mail (valida CRON_SECRET internamente)
   "/api/cron/push",  // agendador externo das notificações push (valida CRON_SECRET internamente)
   "/api/cron/arts",  // cron da renovação da ART (valida CRON_SECRET internamente)
   "/api/cron/orcamentos-a-fazer", // R5: cron do aviso de orçamento a fazer vencido (valida CRON_SECRET internamente)
   "/api/cron/conferir-boletos", // conferência diária dos boletos no banco (valida CRON_SECRET internamente)
   "/api/cron/municipios", // a tabela da lista nacional de municípios igual à do código (valida CRON_SECRET internamente)
   "/api/cron/ocorrencias", // A34: cron das ocorrências (etapas, escalonamento, lembretes e resumo; valida CRON_SECRET internamente)
+  "/api/cron/notas-recebidas", // busca diária das notas recebidas no PlugNotas (valida CRON_SECRET internamente)
   "/portal",          // inclui /portal/login
   "/api/portal-auth",
   "/api/portal/",
@@ -77,6 +82,17 @@ function redirecionar(url: URL): NextResponse {
   return res;
 }
 
+/**
+ * Segue para a página levando o endereço pedido num cabeçalho da REQUISIÇÃO (não vai para o navegador): se o servidor
+ * recusar a sessão, a página manda para o login e volta aqui depois (lib/acesso/exigir-sessao › exigirSessao). O valor que o
+ * navegador mandar com esse nome é trocado pelo daqui.
+ */
+function seguir(req: NextRequest): NextResponse {
+  const cabecalhos = new Headers(req.headers);
+  cabecalhos.set(CABECALHO_CAMINHO, req.nextUrl.pathname + req.nextUrl.search);
+  return NextResponse.next({ request: { headers: cabecalhos } });
+}
+
 const portao = auth(function middleware(req: NextRequest & { auth: any }) {
   const { pathname } = req.nextUrl;
 
@@ -107,7 +123,28 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
     if (troca) return redirecionar(new URL(troca.destino, req.url));
     // Troca pendente num caminho liberado (a tela ou a rota da troca): nada mais decide aqui. O modo
     // técnico mandaria a tela de troca para o app, e o app de volta para a troca (ciclo).
-    if (trocaPendente(req.auth.user)) return NextResponse.next();
+    if (trocaPendente(req.auth.user)) return seguir(req);
+    // Verificação em duas etapas exigida pelo perfil e ainda não ligada: só a tela de ativação abre (e sair).
+    // Página → a ativação; API → 403, sem fazer nada (lib/acesso/dois-fatores-obrigatorio). No caminho liberado, nada
+    // mais decide (o modo técnico levaria a ativação para o app, e o app de volta para cá)
+    const doisFatores = decisaoDoisFatores(pathname, req.auth.user);
+    if (doisFatores?.tipo === "api") return NextResponse.json({ erro: MENSAGEM_DOIS_FATORES_PENDENTE }, { status: 403 });
+    if (doisFatores) return redirecionar(new URL(doisFatores.destino, req.url));
+    if (ativacaoPendente(req.auth.user)) return seguir(req);
+  }
+
+  // Acesso e contador, PR 3: SOMENTE LEITURA (o perfil Contador). Todo pedido que grava é recusado aqui, para todas as
+  // rotas, menos o que é da própria conta; as telas de configuração não abrem (lib/acesso/somente-leitura). O cookie
+  // que não traz a marca de quem AGORA é contador não vale no servidor (lib/sessao-ativa › motivoDoEncerramento).
+  if (req.auth && !ehRotaPublica) {
+    const leitura = decisaoSomenteLeitura(pathname, req.method, req.auth.user);
+    if (leitura?.tipo === "grava") {
+      return leitura.api
+        ? NextResponse.json({ erro: MENSAGEM_SOMENTE_LEITURA }, { status: 403 })
+        : new NextResponse(MENSAGEM_SOMENTE_LEITURA, { status: 403 });
+    }
+    // Sem o `de`: o contador tem "Financeiro › Fiscal", e /sem-permissao o devolveria à tela de Dados fiscais (ciclo)
+    if (leitura?.tipo === "configuracao") return redirecionar(new URL("/sem-permissao", req.url));
   }
 
   // Modo técnico: o técnico puro fica no app de campo (Meu dia · Agenda · Perfil); o resto do
@@ -132,7 +169,7 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
     }
   }
 
-  return NextResponse.next();
+  return seguir(req);
 });
 
 // O middleware LÊ a sessão, mas não regrava o cookie dela: uma resposta que saiu com o cookie antigo

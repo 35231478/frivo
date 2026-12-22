@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { categoriaPadraoDoContrato } from "@/lib/financeiro/plano-categorias-server";
 import { notFound, redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
@@ -46,7 +47,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   const { id } = await params;
   const { aba } = await searchParams;
   const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
-  const u = session!.user!;
+  const u = session.user;
   const p = (m: string, a: Parameters<typeof pode>[2]) => pode(u.permissoes, m, a, u.role);
   const podeEditar = p("contratos", "editar");
   if (!podeEditar && !p("contratos", "visualizar")) redirect("/sem-permissao");
@@ -122,6 +123,8 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   const renovacao = podeEditar ? dadosDaRenovacao(contrato, diasAviso) : null;
   const desfazivel = podeEditar ? await reajusteDesfazivel(empresaId, contrato.id) : null;
 
+  // D1: sem categoria no contrato, a linha diz qual padrão vale (ou que não há nenhuma)
+  const categoriaPadrao = contrato.categoriaFinanceira ? null : await categoriaPadraoDoContrato(empresaId);
   const num = (v: unknown) => (v == null ? null : Number(v));
   return (
     <ContratoVisualizacao
@@ -134,6 +137,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
         materiaisCampo: contrato.materiaisCampo ?? null,
         reajustes: contrato.reajustes.map((r) => ({ ...r, percentual: Number(r.percentual), valorAnterior: Number(r.valorAnterior), valorNovo: Number(r.valorNovo) })),
       }}
+      categoriaPadrao={categoriaPadrao}
       podeEditar={podeEditar} podeCancelar={p("contratos", "excluir")} veClientes={p("clientes", "visualizar")}
       art={art} locais={locais} limiteEquipamentos={LIMITE_EQUIPAMENTOS}
       cobrancas={cobrancas} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
@@ -153,7 +157,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
  * que já chegou pode ir junto; o próximo aparece só como informação.
  */
 function dadosDaRenovacao(
-  c: Parameters<typeof sugestaoReajuste>[0] & { id: string; numero: string; dataFim: Date | null; reajustes: { anoReferencia: number | null }[] },
+  c: Parameters<typeof sugestaoReajuste>[0] & { id: string; numero: string; dataFim: Date | null; periodicidade: string | null; reajustes: { anoReferencia: number | null }[] },
   diasAviso: number,
 ): DadosRenovacao | null {
   if (!podeRenovar(c) || !c.dataFim) return null;
@@ -176,6 +180,8 @@ function dadosDaRenovacao(
   }
   return {
     contratoId: c.id, numero: c.numero, fimAtual, fimSugerido: fimSugerido(fimAtual),
+    // D3: a prévia da numeração das parcelas (o início e a periodicidade do contrato)
+    inicio: chaveDiaCivil(c.dataInicio), periodicidade: c.periodicidade,
     situacao: situacaoDaVigencia(fimAtual, diasAviso, chaveDiaCivil(hojeDiaCivil())), dias: diasAteDiaCivil(c.dataFim) ?? 0, reajuste,
   };
 }

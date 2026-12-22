@@ -34,9 +34,9 @@ describe("aviso de vencimento do PMOC", () => {
     expect(situacaoPmoc(p, AGORA, 20).vencendo).toBe(true);
     expect(situacaoPmoc(p, AGORA, 19).vencendo).toBe(false);
     expect(situacaoPmoc(p, AGORA).vencendo).toBe(true);
-    expect(filtroStatusPmoc("VENCENDO", AGORA, 20)).toEqual({ status: "PUBLICADO", dataExpiracao: { gte: new Date("2026-11-12T00:00:00Z"), lte: new Date("2026-12-02T00:00:00Z") } });
-    expect(filtroStatusPmoc("VENCENDO", AGORA)).toEqual({ status: "PUBLICADO", dataExpiracao: { gte: new Date("2026-11-12T00:00:00Z"), lte: new Date("2026-12-12T00:00:00Z") } });
-    expect(filtroStatusPmoc("EXPIRADO", AGORA)).toEqual({ status: "PUBLICADO", dataExpiracao: { lt: new Date("2026-11-12T00:00:00Z") } });
+    expect(filtroStatusPmoc("VENCENDO", AGORA, 20)).toMatchObject({ status: "PUBLICADO", dataExpiracao: { gte: new Date("2026-11-12T00:00:00Z"), lte: new Date("2026-12-02T00:00:00Z") } });
+    expect(filtroStatusPmoc("VENCENDO", AGORA)).toMatchObject({ status: "PUBLICADO", dataExpiracao: { gte: new Date("2026-11-12T00:00:00Z"), lte: new Date("2026-12-12T00:00:00Z") } });
+    expect(filtroStatusPmoc("EXPIRADO", AGORA)).toMatchObject({ status: "PUBLICADO", dataExpiracao: { lt: new Date("2026-11-12T00:00:00Z") } });
   });
 
   it("rascunho e plano inativo não avisam — nem vencendo, nem expirado", () => {

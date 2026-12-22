@@ -263,19 +263,21 @@ function Rodape({ d, acoes, onFechar, onAbrirConta, abrirSecao }: {
   abrirSecao: (s: Secao, editar?: boolean) => void;
 }) {
   const { regras, abrir } = acoes;
+  // O perfil somente leitura (Contador): Voltar, Visualizar lançamento e o recibo; nada que grave
+  const grava = !usePermissoes().somenteLeitura;
   const ehParcela = !!d.lancamentoId;
   const aberta = ABERTAS.has(d.status);
   // A ação principal muda com a situação (como no Conta Azul): em aberto, receber; recebida, o recibo. Em perda, o
   // caminho do Frivo para o que o cliente pagou depois (Reverter perda)
   let principal: ReactNode = null;
-  if (aberta && !regras.naoReceber) principal = <Button onClick={() => abrir("receber")} data-detalhes-receber><CheckCircle2 className="w-4 h-4" /> {ROT.informar}</Button>;
+  if (aberta && !regras.naoReceber) principal = !grava ? null : <Button onClick={() => abrir("receber")} data-detalhes-receber><CheckCircle2 className="w-4 h-4" /> {ROT.informar}</Button>;
   else if (d.status === "RECEBIDO") {
     principal = (
       <a href={hrefRecibo(d.id)} target="_blank" rel="noreferrer" className="btn-primary inline-flex items-center gap-2" data-detalhes-recibo>
         <Receipt className="w-4 h-4" /> Emitir recibo
       </a>
     );
-  } else if (d.status === "PERDA") {
+  } else if (d.status === "PERDA" && grava) {
     principal = (
       <Button onClick={() => abrir("reverterPerda")} disabled={!regras.podePerdas} title={regras.podePerdas ? undefined : SEM_PERMISSAO_PERDAS} data-detalhes-reverter>
         <RotateCcw className="w-4 h-4" /> Reverter perda
@@ -291,17 +293,21 @@ function Rodape({ d, acoes, onFechar, onAbrirConta, abrirSecao }: {
             gatilho={<>Outras ações <ChevronDown className="w-4 h-4" /></>}>
             {(f) => (
               <>
-                <p role="presentation" className="px-3 pt-2 pb-1 text-xs font-semibold text-acento" data-grupo-menu="parcela">Ações da parcela</p>
-                <ItemMenu icone={Paperclip} onClick={() => { f(); abrirSecao("anexos", true); }} id="adicionar-anexos">Adicionar anexos</ItemMenu>
-                <ItemMenu icone={StickyNote} onClick={() => { f(); abrirSecao("observacoes", true); }} id="adicionar-observacao">Adicionar observação</ItemMenu>
+                {grava && (
+                  <>
+                    <p role="presentation" className="px-3 pt-2 pb-1 text-xs font-semibold text-acento" data-grupo-menu="parcela">Ações da parcela</p>
+                    <ItemMenu icone={Paperclip} onClick={() => { f(); abrirSecao("anexos", true); }} id="adicionar-anexos">Adicionar anexos</ItemMenu>
+                    <ItemMenu icone={StickyNote} onClick={() => { f(); abrirSecao("observacoes", true); }} id="adicionar-observacao">Adicionar observação</ItemMenu>
+                  </>
+                )}
                 <p role="presentation" className="px-3 pt-3 pb-1 text-xs font-semibold text-acento" data-grupo-menu="outras">Outras ações</p>
                 <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(d.lancamentoId!); }} id="visualizar-lancamento">Visualizar lançamento</ItemMenu>
                 {/* O lançamento parcelado não se edita no Frivo (o servidor recusa: "edite as parcelas"); o que se edita é a parcela */}
-                <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar-parcela">Editar parcela</ItemMenu>
+                {grava && <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar-parcela">Editar parcela</ItemMenu>}
               </>
             )}
           </MenuAcoes>
-        ) : d.status !== "PARCELADO" && (
+        ) : d.status !== "PARCELADO" && grava && (
           <Button variant="secondary" onClick={() => abrir("editar")} data-detalhes-editar><Pencil className="w-4 h-4" /> Editar</Button>
         )}
         {principal}
@@ -361,7 +367,8 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
     <EditorInline rotulo="Categoria" dados={{ "data-campo-categoria": "" }}
       valor={comRateio
         ? <button type="button" onClick={() => abrirSecao("categorias")} className="text-acento hover:underline" data-categorias-informadas>{`${d.rateio!.length} informadas`}</button>
-        : nomeCategoria}
+        // D1: sem categoria nenhuma, o campo pede para escolher (no lápis)
+        : nomeCategoria === "—" ? <span className="text-atencao-texto font-medium" data-categoria-pendente>Escolha a categoria</span> : nomeCategoria}
       aoAbrir={() => setCatRascunho(d.categoriaId ?? "")}
       // Com rateio, a categoria muda nas linhas do rateio (no Editar), como o servidor exige
       onLapis={podeLapis && comRateio ? () => abrir("editar") : undefined}

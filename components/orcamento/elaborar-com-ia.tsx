@@ -1,8 +1,9 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, Bot, FileSpreadsheet, FileText, Loader2, Paperclip, Send, Trash2, X } from "lucide-react";
+import { ListaDosDocumentos } from "@/components/orcamento/lista-dos-documentos";
 import { cn } from "@/lib/utils";
 import { CAMADA } from "@/lib/ui/camadas";
 import { confirmar } from "@/components/ui/avisos";
@@ -38,18 +39,25 @@ function trechoFormatado(linha: string, citacoes: CitacaoIA[][], orcamentoId: st
   });
 }
 
+/** Os documentos que ainda abrem no navegador (sem o armazenamento ligado, o PDF sai do banco depois de enviado) */
+const DocumentosQueAbrem = createContext<ReadonlySet<string>>(new Set());
+
 function Citacoes({ lista, orcamentoId }: { lista: CitacaoIA[]; orcamentoId: string }) {
+  const abrem = useContext(DocumentosQueAbrem);
   // Mesma página do mesmo documento citada duas vezes no trecho: um chip só
   const unicas = lista.filter((c, i) => lista.findIndex((o) => o.documentoId === c.documentoId && rotuloCitacao(o) === rotuloCitacao(c)) === i);
+  const chip = "inline-flex items-center gap-1 mx-0.5 px-1.5 py-px rounded-md bg-primary-50 text-primary-700 text-[11px] font-medium align-baseline whitespace-nowrap";
   return (
     <>
-      {unicas.map((c, i) => (
-        <a key={i} href={`/api/orcamentos/${orcamentoId}/ia/documentos/${c.documentoId}${c.pagina ? `#page=${c.pagina}` : ""}`} target="_blank" rel="noreferrer"
-          title={`${c.nome}: “${c.trecho}”`} data-citacao
-          className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-px rounded-md bg-primary-50 text-primary-700 text-[11px] font-medium align-baseline hover:bg-primary-100 whitespace-nowrap">
-          {rotuloCitacao(c)}<span className="text-ink-muted font-normal max-w-[9rem] truncate">· {c.nome}</span>
-        </a>
-      ))}
+      {unicas.map((c, i) => {
+        const conteudo = <>{rotuloCitacao(c)}<span className="text-ink-muted font-normal max-w-[9rem] truncate">· {c.nome}</span></>;
+        return abrem.has(c.documentoId) ? (
+          <a key={i} href={`/api/orcamentos/${orcamentoId}/ia/documentos/${c.documentoId}${c.pagina ? `#page=${c.pagina}` : ""}`} target="_blank" rel="noreferrer"
+            title={`${c.nome}: “${c.trecho}”`} data-citacao className={cn(chip, "hover:bg-primary-100")}>{conteudo}</a>
+        ) : (
+          <span key={i} title={`${c.nome}: “${c.trecho}”`} data-citacao className={chip}>{conteudo}</span>
+        );
+      })}
     </>
   );
 }
@@ -87,11 +95,16 @@ async function lerJson(r: Response) {
   return d;
 }
 
-export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso }: {
+export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso, podeLevar = false, avisoLevar }: {
   orcamentoId: string; codigo: string; podeEditar: boolean;
   /** Por que está só para ler (ex.: orçamento cancelado) */
   aviso?: string;
+  /** Entrega B: o orçamento recebe as linhas da lista (está em rascunho) */
+  podeLevar?: boolean;
+  /** Por que não recebe (ex.: já enviado) */
+  avisoLevar?: string;
 }) {
+  const [aba, setAba] = useState<"perguntas" | "lista">("perguntas");
   const [aberto, setAberto] = useState(false);
   const [montado, setMontado] = useState(false);
   const [estado, setEstado] = useState<EstadoPainel | null>(null);
@@ -127,6 +140,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso }: {
 
   const documentos = estado?.documentos ?? [];
   const prontos = documentos.filter((d) => d.status === "PRONTO");
+  const abrem = useMemo(() => new Set(documentos.filter((d) => d.guardado).map((d) => d.id)), [documentos]);
   const enviando = Object.keys(envios).length > 0;
 
   async function enviarArquivo(file: File) {
@@ -206,7 +220,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso }: {
       {montado && aberto && createPortal(
         <div className={cn("fixed inset-0 flex justify-end", CAMADA.gaveta)} role="dialog" aria-modal="true" aria-label={`Elaborar com a IA, ${codigo}`} data-painel-elaborar-ia>
           <div className="absolute inset-0 bg-black/30 hidden sm:block" onClick={() => setAberto(false)} aria-hidden />
-          <section className="relative flex flex-col bg-white w-full sm:w-[480px] h-full sm:shadow-2xl">
+          <section className="relative flex flex-col bg-white w-full sm:w-[480px] h-full sm:shadow-2xl pb-[var(--area-segura-baixo)]" data-painel-ia-corpo>
             <header className="flex items-center justify-between gap-3 px-4 py-3 border-b border-surface-border">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="p-1.5 rounded-lg bg-acento-claro"><Bot className="w-4 h-4 text-acento" aria-hidden /></span>
@@ -250,7 +264,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso }: {
                           <li key={d.id} className="flex items-center gap-2 text-sm" data-documento-ia={d.status}>
                             <Icone className={cn("w-4 h-4 shrink-0", d.status === "ERRO" ? "text-atrasado" : "text-ink-muted")} aria-hidden />
                             <div className="min-w-0 flex-1">
-                              {d.status === "PRONTO" ? (
+                              {d.status === "PRONTO" && d.guardado ? (
                                 <a href={`/api/orcamentos/${orcamentoId}/ia/documentos/${d.id}`} target="_blank" rel="noreferrer" className="block truncate text-ink hover:underline" title={d.nome}>{d.nome}</a>
                               ) : <span className="block truncate text-ink" title={d.nome}>{d.nome}</span>}
                               <span className={cn("block text-xs", d.status === "ERRO" ? "text-atrasado" : "text-ink-muted")}>
@@ -277,6 +291,21 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso }: {
                   )}
                 </section>
 
+                <div className="flex gap-1 px-4 pt-2 border-b border-surface-border" role="tablist" aria-label="O que fazer com os documentos">
+                  {([["perguntas", "Perguntas"], ["lista", "Materiais e serviços"]] as const).map(([k, rotulo]) => (
+                    <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)} data-aba-ia={k}
+                      className={cn("px-3 py-2 -mb-px text-sm font-semibold border-b-2", aba === k ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink")}>
+                      {rotulo}
+                    </button>
+                  ))}
+                </div>
+
+                {aba === "lista" ? (
+                  <div className="flex-1 overflow-y-auto px-4 py-4" role="tabpanel" data-aba-lista-ia>
+                    <ListaDosDocumentos orcamentoId={orcamentoId} podeEditar={podeEditar} podeLevar={podeLevar} avisoLevar={avisoLevar}
+                      disponivel={estado.disponivel} temDocumento={prontos.length > 0} />
+                  </div>
+                ) : (<>
                 <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4" data-conversa-ia>
                   {aviso && <p className="text-sm text-ink-muted" role="status" data-aviso-somente-leitura-ia>{aviso}</p>}
                   {!estado.disponivel && (
@@ -301,7 +330,9 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso }: {
                     </div>
                   ) : (
                     <div key={m.id} className="max-w-full">
-                      <RespostaIA m={m} orcamentoId={orcamentoId} />
+                      <DocumentosQueAbrem.Provider value={abrem}>
+                        <RespostaIA m={m} orcamentoId={orcamentoId} />
+                      </DocumentosQueAbrem.Provider>
                     </div>
                   ))}
                   {pensando && (
@@ -341,6 +372,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso }: {
                     <p className="text-xs text-ink-muted">Confira na página citada antes de usar no orçamento.</p>
                   </form>
                 )}
+                </>)}
               </>
             )}
           </section>

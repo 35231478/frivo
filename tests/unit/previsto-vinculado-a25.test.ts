@@ -98,13 +98,12 @@ describe("relatório da OS", () => {
     expect(montarRelatorioOs(os(undefined), null).previstoVinculado).toBeNull();
     expect(montarRelatorioOs(os(2), null).previstoVinculado).toBeNull();
   });
-  it("seção configurável: padrão ligada e só na versão interna; a empresa desliga ou mostra ao cliente", () => {
+  it("seção configurável; relatório único (21/12): o padrão salvo continua o mesmo e, como era só interno, fica fora; a empresa liga para todos", () => {
     expect(CONFIG_RELATORIO_PADRAO.previstoVinculado).toEqual({ ativo: true, cliente: false });
-    expect(mostraSecao(CONFIG_RELATORIO_PADRAO, "previstoVinculado", "interna")).toBe(true);
-    expect(mostraSecao(CONFIG_RELATORIO_PADRAO, "previstoVinculado", "cliente")).toBe(false);
+    expect(mostraSecao(CONFIG_RELATORIO_PADRAO, "previstoVinculado")).toBe(false);
     const desligada = mesclarConfigRelatorio({ previstoVinculado: { ativo: false, cliente: false } });
-    expect(mostraSecao(desligada, "previstoVinculado", "interna")).toBe(false);
-    expect(mostraSecao(mesclarConfigRelatorio({ previstoVinculado: { ativo: true, cliente: true } }), "previstoVinculado", "cliente")).toBe(true);
+    expect(mostraSecao(desligada, "previstoVinculado")).toBe(false);
+    expect(mostraSecao(mesclarConfigRelatorio({ previstoVinculado: { ativo: true, cliente: true } }), "previstoVinculado")).toBe(true);
   });
   it("configuração salva antes do A25 (sem a seção) continua válida e fica com o padrão", () => {
     const { previstoVinculado: _p, ...antiga } = CONFIG_RELATORIO_PADRAO;

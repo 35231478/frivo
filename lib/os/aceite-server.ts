@@ -123,7 +123,7 @@ export async function registrarAceiteLocal(
       vistoEm: quem.vistoPeloEscritorio ? agora : null, ...avaliacao,
     },
   });
-  if (count) await prisma.osHistorico.create({ data: { ordemServicoId: os.id, usuarioId: quem.usuarioId, acao: ACAO_ACEITE, detalhes: `No local, por ${dados.nome} (assinatura colhida na tela)${notaNoHistorico(avaliacao.avaliacao)}`.slice(0, 500) } });
+  if (count) await prisma.osHistorico.create({ data: { ordemServicoId: os.id, usuarioId: quem.usuarioId, acao: ACAO_ACEITE, detalhes: `No local, por ${dados.nome} (assinatura colhida na tela${origem.ip ? `, IP ${origem.ip}` : ""})${notaNoHistorico(avaliacao.avaliacao)}`.slice(0, 500) } });
   // Com comentário ou nota baixa: o técnico da OS e o escritório recebem o push (menos quem colheu)
   if (count) agendarPush(() => notificarAceite(quem.empresaId, os.id));
   return { aceite: (await aceiteDaOs(os.id, quem.empresaId))!, jaEstava: !count };

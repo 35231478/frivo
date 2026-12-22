@@ -30,7 +30,7 @@ const AJUDA = "O custo de cada colaborador no mês: remuneração, adicionais e 
  */
 export default async function CustoPessoalPage({ searchParams }: { searchParams?: Promise<{ q?: string }> }) {
   const session = await exigirModuloNaPagina("folha");
-  const user = session!.user!;
+  const user = session.user;
   if (!pode(user.permissoes, "financeiro", "folha", user.role)) redirect("/sem-permissao");
   const empresaId = user.empresaId;
 

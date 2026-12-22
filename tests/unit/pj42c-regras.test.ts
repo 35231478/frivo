@@ -195,7 +195,8 @@ describe("PJ4.2 (decisão 8): as especialidades conforme a mesma configuração 
     const rel = ler("lib/relatorio-server.ts");
     expect(rel.match(/conformeEspecialidades\(/g)).toHaveLength(2); // o relatório da atividade e o relatório geral/medição
     expect(rel.match(/await mostrarEspecialidades\(/g)).toHaveLength(2);
-    expect(ler("app/(portal)/portal/(protegido)/agenda/page.tsx")).toMatch(/const mostrar = await mostrarEspecialidades\(user\.empresaId\)[\s\S]*textoTecnicosDaOs\(o\.atividades, mostrar\)/);
+    // Decisão 10 (jornada 20/12): a Agenda mostra só o nome; a especialidade fica no detalhe da visita
+    expect(ler("app/(portal)/portal/(protegido)/agenda/page.tsx")).toContain("textoTecnicosDaOs(o.atividades, false)");
     expect(ler("components/relatorio/secao-atividade.tsx")).toContain("textoTecnicosAtividade(atividade, { especialidades: true })");
     expect(ler("prisma/schema.prisma").match(/mostrarEspecialidades\w*\s/g)).toHaveLength(1);
   });

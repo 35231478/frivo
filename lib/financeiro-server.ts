@@ -178,7 +178,7 @@ async function repartirPorContrato(
       conta = await tx.contaReceber.create({
         data: {
           empresaId: m.empresaId, clienteId: m.clienteId, medicaoId: m.id, descricao, valor: parte, status: alvo.status,
-          dataVencimento: m.dataVencimento, categoria: "Contrato", clienteCnpj: m.cliente?.cpfCnpj ?? null,
+          dataVencimento: m.dataVencimento, clienteCnpj: m.cliente?.cpfCnpj ?? null,
           // PR2: a classificação e o pagamento do contrato (sem categoria no contrato, a padrão)
           ...camposDaCobranca(ct, ct.categoriaId ? null : await categoriaPadraoId(tx, m.empresaId, "CONTRATO")),
           ...(ocupada
@@ -526,7 +526,8 @@ export async function criarMedicaoDeRelatorio(relatorioId: string) {
       where: { ordemServicoId: relatorio.ordemServicoId, executado: true, tipo: "PRODUTO" }, orderBy: [{ ordem: "asc" }, { id: "asc" }],
       select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, produtoId: true },
     });
-    const linhas = linhasMedicaoCompleta(relatorio.numero, valor, relatorio.ordemServicoId, pecas);
+    // Relatório único (d): o número mostrado é o da OS (o REL-n fica só no banco)
+    const linhas = linhasMedicaoCompleta(relatorio.ordemServico.numero, valor, relatorio.ordemServicoId, pecas);
 
     const medicao = await tx.medicao.create({
       data: {
@@ -539,7 +540,7 @@ export async function criarMedicaoDeRelatorio(relatorioId: string) {
         tipo: relatorio.contratoId ? "MENSAL_FIXO" : "ADICIONAL",
         mes: relatorio.mesReferencia,
         ano: relatorio.anoReferencia,
-        descricao: `Relatório ${relatorio.numero}`,
+        descricao: `Relatório ${relatorio.ordemServico.numero}`,
         status: status as any,
         valorTotal: valor,
         valorLiquido: valor,
@@ -676,7 +677,6 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
         valor,
         status: "PREVISTO",
         dataVencimento: venc,
-        categoria: "Contrato",
         // PR2: a categoria do contrato (ou a padrão), centro de custo, conta, forma e observação de pagamento
         ...camposDaCobranca(contrato, catContrato),
         clienteCnpj: contrato.cliente?.cpfCnpj ?? null,
@@ -736,7 +736,7 @@ async function canceladaPeloContrato(c: { id: string; canceladaEm: Date | null }
 }
 
 /** As previsões do contrato que ainda são só previsão: nada faturado, nenhum boleto vivo, não excluída */
-const previsoesAbertasDoContrato = (contratoId: string): Prisma.ContaReceberWhereInput => ({
+export const previsoesAbertasDoContrato = (contratoId: string): Prisma.ContaReceberWhereInput => ({
   contratoId, status: "PREVISTO", medicaoId: null, lancamentoId: null, excluidaEm: null,
   OR: [{ boletoStatus: null }, { boletoStatus: { not: "EMITIDO" } }],
 });

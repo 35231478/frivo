@@ -8,7 +8,7 @@
  *    valor diferente não liga;
  *  - Novo lançamento (receita pede cliente; despesa sem fornecedor vale) e Nova transferência, já conciliados;
  *  - estornar o recebimento devolve a linha às pendentes (a ligação velha fica desfeita ao conciliar de novo);
- *  - Arquivar, Restaurar e Excluir (só arquivada); preferências; nada da outra empresa; a conta com extrato não se
+ *  - Arquivar e Restaurar (linha do banco não se exclui); preferências; nada da outra empresa; a conta com extrato não se
  *    exclui; a lista mostra as pendências.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/fluxo-extrato-f10-conciliacao-pg
  */
@@ -210,8 +210,8 @@ describe.skipIf(!URL_PG)("F10: Conciliação bancária (PostgreSQL real)", () =>
     expect((await srv.resumoConciliacaoDasContas("e2")).size).toBe(0);
   });
 
-  it("arquivar, restaurar e excluir (só a arquivada)", async () => {
-    expect((await itens("excluir", [item.A8])).status).toBe(409);
+  it("arquivar e restaurar; linha do banco não se exclui (nem arquivada)", async () => {
+    expect((await itens("excluir", [item.A8])).status).toBe(400);
     expect((await itens("arquivar", [item.A8])).json).toEqual({ feitos: 1 });
     expect((await srv.conciliacaoDaConta("e1", "c1", DEZ)).pares.map((p) => p.linha.descricao)).toEqual([]);
     expect((await srv.arquivadosDaConta("e1", "c1", DEZ)).linhas.map((l) => l.descricao)).toEqual(["LINHA REPETIDA"]);
@@ -219,8 +219,8 @@ describe.skipIf(!URL_PG)("F10: Conciliação bancária (PostgreSQL real)", () =>
     expect((await itens("restaurar", [item.A8])).json).toEqual({ feitos: 1 });
     expect((await srv.conciliacaoDaConta("e1", "c1", DEZ)).resumo.todos).toBe(1);
     await itens("arquivar", [item.A8]);
-    expect((await itens("excluir", [item.A8])).json).toEqual({ feitos: 1 });
-    expect(await prisma.extratoItem.count({ where: { id: item.A8 } })).toBe(0);
+    expect((await itens("excluir", [item.A8])).status).toBe(400);
+    expect(await prisma.extratoItem.count({ where: { id: item.A8 } })).toBe(1);
   });
 
   it("estornar o recebimento devolve a linha às pendentes; conciliar de novo desfaz a ligação velha", async () => {

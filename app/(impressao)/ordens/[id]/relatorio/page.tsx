@@ -16,13 +16,12 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Relatório da OS", robots: { index: false, follow: false } };
 
 /**
- * Relatório da OS para quem tem login (Ordens › visualizar), da empresa da sessão:
- *  - padrão: VERSÃO INTERNA (todas as seções ligadas, inclusive as "só interno");
- *  - ?versao=cliente: prévia exata do que o cliente vê no link público.
- * Fica fora do layout do painel para imprimir limpo (A4).
+ * Relatório da OS para quem tem login (Ordens › visualizar), da empresa da sessão. Relatório único (decisão do
+ * Edione, 21/12): é exatamente o que o cliente vê no link, no portal e no PDF; não há versão interna. O antigo
+ * "?versao=cliente" é ignorado (abre o mesmo). Fica fora do layout do painel para imprimir limpo (A4).
  */
 export default async function RelatorioOsInternoPage({ params, searchParams }: {
-  params: Promise<{ id: string }>; searchParams: Promise<{ versao?: string; imprimir?: string }>;
+  params: Promise<{ id: string }>; searchParams: Promise<{ imprimir?: string }>;
 }) {
   const [{ id }, sp, session] = await Promise.all([params, searchParams, auth()]);
   const u = session?.user;
@@ -31,9 +30,7 @@ export default async function RelatorioOsInternoPage({ params, searchParams }: {
   // PJ4.2 — "Ver só os próprios": a OS de outra pessoa não existe para quem tem a marca (o mesmo 404 da OS)
   if (!(await noEscopo(u, "ordem", id))) notFound();
   // DOC-23: as fotos não vão dentro do HTML; cada uma aponta para a rota de foto da OS, já no tamanho de impressão
-  const versao = sp.versao === "cliente" ? "cliente" : "interna";
-  // A prévia do cliente esconde os formulários privados, como o link dele (parte 6)
-  const r = await relatorioInterno(id, u.empresaId, { fotos: "referencia", cliente: versao === "cliente" });
+  const r = await relatorioInterno(id, u.empresaId, { fotos: "referencia" });
   if (!r) notFound();
   const dados = linkarDocumento(r.dados, { base: `/api/ordens/${encodeURIComponent(id)}/relatorio-foto` }, true);
   const [config, geral, executadoPor] = await Promise.all([
@@ -50,9 +47,9 @@ export default async function RelatorioOsInternoPage({ params, searchParams }: {
       `}</style>
       <div className="min-h-screen bg-surface-page py-4 sm:py-6 print:min-h-0 print:bg-white print:py-0">
         <FotosNaImpressao />
-        <BarraRelatorioOs osId={id} versao={versao} linkCliente={geral ? `/relatorio/os/${geral.tokenPublico}` : null} imprimir={sp.imprimir === "1"} />
+        <BarraRelatorioOs osId={id} linkCliente={geral ? `/relatorio/os/${geral.tokenPublico}` : null} imprimir={sp.imprimir === "1"} />
         <div className="max-w-4xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
-          <RelatorioOsDocumento dados={dados} config={config} versao={versao} executadoPor={executadoPor} />
+          <RelatorioOsDocumento dados={dados} config={config} executadoPor={executadoPor} />
         </div>
       </div>
     </>

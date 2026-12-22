@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle2, ChevronRight } from "lucide-react";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { escopoDoSino } from "@/lib/alertas/sino";
 import { contarSino } from "@/lib/alertas/sino-server";
 import { painelDePendencias, totalDoPainel } from "@/lib/alertas/pendencias";
@@ -21,9 +21,9 @@ const AJUDA = "O que precisa de ação hoje, por área, conforme o seu perfil. A
 
 /** Painel de pendências do escritório: o que precisa de ação hoje (lib/alertas/pendencias). */
 export default async function PendenciasPage() {
-  const session = await auth();
-  const u = session!.user!;
-  const escopoTecnico = escopoDaSessao(session!);
+  const session = await exigirSessao();
+  const u = session.user;
+  const escopoTecnico = escopoDaSessao(session);
   const escopo = escopoDoSino({ permissoes: u.permissoes, role: u.role, restrito: escopoTecnico.restrito });
   const contagem = await contarSino({ empresaId: u.empresaId, usuarioId: u.id!, escopo, filtroTecnico: filtroEscopo(escopoTecnico), quem: u, painel: true });
   const areas = painelDePendencias(contagem, escopo);

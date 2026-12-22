@@ -66,7 +66,8 @@ describe("rótulo do equipamento: o NOME, nunca marca + modelo repetido", () => 
     // Rodada 3 (PR 1): a lista de chamados lê as OS por lib/portal/inicio-server.ts (o mesmo do Início)
     expect(ler("app/(portal)/portal/(protegido)/chamados/page.tsx")).toContain("osDoPortal(");
     for (const f of ["lib/portal/inicio-server.ts", "app/(portal)/portal/(protegido)/chamados/[id]/page.tsx", "app/(portal)/portal/(protegido)/chamados/novo/page.tsx"]) {
-      expect(ler(f), f).toContain("nomeDoEquipamento(");
+      // Decisão 9 (jornada 20/12): no portal, nomeNoPortal (o cadastrado; sem ele, a sala; sem sala, nomeDoEquipamento)
+      expect(ler(f), f).toContain("nomeNoPortal(");
       expect(ler(f), f).not.toMatch(/marca.{0,40}modelo\]\.filter/);
     }
   });

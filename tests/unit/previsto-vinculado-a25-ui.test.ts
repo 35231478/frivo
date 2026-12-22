@@ -149,24 +149,25 @@ describe("relatório da OS", () => {
     unidade: null, contrato: null, equipamento: null,
     atividades: [{ id: "at1", titulo: "Limpeza", status: "CONCLUIDA", criadoEm: new Date("2026-11-01T12:00:00Z"), dataAgendada: null, duracaoMin: null, observacao: null, resumo: null, respostas: [], respostasEquipamento: [], equipamentos: [{ feito: true, equipamento: equip("a") }, { feito: true, equipamento: equip("b") }] }],
   });
-  const documento = async (q: number | null, versao: "cliente" | "interna", config = CONFIG_RELATORIO_PADRAO) => {
+  const documento = async (q: number | null, config = CONFIG_RELATORIO_PADRAO) => {
     const { RelatorioOsDocumento } = await import("@/components/relatorio/relatorio-os-documento");
-    return renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados: montarRelatorioOs(os(q), null), config, versao }));
+    return renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados: montarRelatorioOs(os(q), null), config }));
   };
+  const ligada = mesclarConfigRelatorio({ previstoVinculado: { ativo: true, cliente: true } });
 
-  it("versão interna: o aviso no topo, logo depois do Resultado", async () => {
-    const h = await documento(3, "interna");
+  it("ligada pela empresa: o aviso no topo, logo depois do Resultado", async () => {
+    const h = await documento(3, ligada);
     expect(h).toContain('data-secao="previstoVinculado"');
     expect(h.replace(/<[^>]+>/g, "")).toContain("Equipamentos: Previstos 3, vinculados 2");
     expect(h.indexOf('data-secao="previstoVinculado"')).toBeGreaterThan(h.indexOf('data-secao="resultado"'));
   });
 
-  it("versão do cliente: não sai por padrão; sai se a empresa marcar; desligada não sai em nenhuma; sem diferença não sai", async () => {
-    expect(await documento(3, "cliente")).not.toContain("previstoVinculado");
-    expect(await documento(3, "cliente", mesclarConfigRelatorio({ previstoVinculado: { ativo: true, cliente: true } }))).toContain('data-secao="previstoVinculado"');
-    expect(await documento(3, "interna", mesclarConfigRelatorio({ previstoVinculado: { ativo: false, cliente: true } }))).not.toContain("previstoVinculado");
-    expect(await documento(2, "interna")).not.toContain("previstoVinculado");
-    expect(await documento(null, "interna")).not.toContain("previstoVinculado");
+  it("relatório único (21/12): não sai por padrão (era só da versão interna); sai se a empresa marcar; desligada não sai; sem diferença não sai", async () => {
+    expect(await documento(3)).not.toContain("previstoVinculado");
+    expect(await documento(3, ligada)).toContain('data-secao="previstoVinculado"');
+    expect(await documento(3, mesclarConfigRelatorio({ previstoVinculado: { ativo: false, cliente: true } }))).not.toContain("previstoVinculado");
+    expect(await documento(2, ligada)).not.toContain("previstoVinculado");
+    expect(await documento(null, ligada)).not.toContain("previstoVinculado");
   });
 });
 

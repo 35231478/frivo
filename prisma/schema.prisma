@@ -533,12 +533,14 @@ model Empresa {
   contagensEstoque        ContagemEstoque[]
   notasCompra             NotaCompra[]
   notasCompraDescartes    NotaCompraDescarte[]
+  notasRecebidas          NotaRecebida[]
   pushEnvios              PushEnvio[]
   deParasProduto          DeParaProdutoFornecedor[]
   orcamentos              Orcamento[]
   orcamentoAnexos         OrcamentoAnexo[]
   orcamentoIaDocumentos   OrcamentoIaDocumento[]
   orcamentoIaMensagens    OrcamentoIaMensagem[]
+  orcamentoIaItens        OrcamentoIaItem[]
   orcamentoEventos        OrcamentoEvento[]
   pedidoCompraEventos     PedidoCompraEvento[]
   pedidoCompraVinculos    PedidoCompraVinculo[]
@@ -553,6 +555,9 @@ model Empresa {
   motivosUrgencia         MotivoUrgencia[]
   /// Motivos de pausa da atividade no app do técnico (Configurações › Motivos de pausa)
   motivosPausa            MotivoPausa[]
+  /// NF-e de produto: naturezas de operação e regras fiscais (Configurações › NF-e de produto)
+  naturezasOperacao       NaturezaOperacao[]
+  regrasFiscaisProduto    RegraFiscalProduto[]
   atividadePausas         AtividadePausa[]
   termoTemplates          TermoReferenciaTemplate[]
   qrcodes                 Qrcode[]
@@ -589,6 +594,7 @@ model Empresa {
   conciliacoes            Conciliacao[]
   conciliacaoPreferencia  ConciliacaoPreferencia?
   contaReceberEventos     ContaReceberEvento[]
+  cobrancaLembretes       CobrancaLembrete[]
   contaPagarEventos       ContaPagarEvento[]
   recebimentosReceber     ContaReceberRecebimento[]
   fornecedores            Fornecedor[]
@@ -968,6 +974,11 @@ model Configuracao {
   /// Na emissão, só quem tem Financeiro › "Mudar multa e juros do boleto" usa outros valores.
   boletoMultaPercentual   Decimal @default(2) @map("boleto_multa_percentual") @db.Decimal(5, 2)
   boletoJurosMesPercentual Decimal @default(1) @map("boleto_juros_mes_percentual") @db.Decimal(5, 2)
+  /// Pix (Configurações › Configurar cobranças): a multa por atraso (%) e os juros ao mês (%) que a empresa cobra de
+  /// quem paga por Pix depois do vencimento. Padrão de fábrica 2 e 1, como o boleto. Hoje o Frivo usa na sugestão do
+  /// "Informar recebimento" da parcela vencida (e na régua de cobrança, quando vier)
+  pixMultaPercentual      Decimal @default(2) @map("pix_multa_percentual") @db.Decimal(5, 2)
+  pixJurosMesPercentual   Decimal @default(1) @map("pix_juros_mes_percentual") @db.Decimal(5, 2)
   /// COM-1.2 — a renovação do contrato abre um ciclo novo de comissão (padrão: não — só o fechamento gera)
   comissaoRenovacaoGera   Boolean @default(false) @map("comissao_renovacao_gera")
 
@@ -995,6 +1006,17 @@ model Configuracao {
   /// Pedido do cliente (PC-2): lembretes por e-mail ao contato de compras, nos dias da régua (desde a conclusão)
   pedidoLembretesAtivo             Boolean           @default(true) @map("pedido_lembretes_ativo")
   pedidoLembretesDias              Int[]             @default([3, 7, 15]) @map("pedido_lembretes_dias")
+  /// Cobrança C2: régua de cobrança automática (lembretes antes e depois do vencimento da parcela). Desligada até a
+  /// empresa ligar; dias relativos ao vencimento (negativo = antes); limite de lembretes por parcela e por canal
+  reguaCobrancaAtiva               Boolean           @default(false) @map("regua_cobranca_ativa")
+  reguaCobrancaDias                Int[]             @default([-3, 0, 3, 7]) @map("regua_cobranca_dias")
+  reguaCobrancaMaxEnvios           Int               @default(4) @map("regua_cobranca_max_envios")
+  /// Cobrança C3: a régua também por WhatsApp (módulo Atendimento pelo WhatsApp, número conectado), com os modelos
+  /// aprovados na Meta cadastrados em Configurações › WhatsApp: um até o vencimento (D-x, D0) e um para o atraso (D+x).
+  /// Os ids são de WhatsappModelo (sem chave estrangeira: modelo excluído ou inativo = a etapa não sai por WhatsApp)
+  reguaWhatsappAtivo               Boolean           @default(false) @map("regua_whatsapp_ativo")
+  reguaWhatsappModeloAntesId       String?           @map("regua_whatsapp_modelo_antes_id")
+  reguaWhatsappModeloAtrasoId      String?           @map("regua_whatsapp_modelo_atraso_id")
   orcamentoGarantiaServico         String?           @default("90 dias") @map("orcamento_garantia_servico")
   orcamentoGarantiaPecas           String?           @default("Conforme garantia do fabricante") @map("orcamento_garantia_pecas")
   orcamentoNaoIncluso              String?           @map("orcamento_nao_incluso") @db.Text
@@ -1272,6 +1294,18 @@ model Usuario {
   /// acesso ao app dado ou redefinido na ficha do colaborador). Até a própria pessoa trocar, o sistema
   /// só abre a tela de troca (middleware + lib/acesso/troca-obrigatoria). Ela mesma trocando: volta a false.
   trocarSenha     Boolean   @default(false) @map("trocar_senha")
+  /// Verificação em duas etapas (aplicativo autenticador, TOTP; lib/acesso/dois-fatores). O segredo vai criptografado
+  /// (lib/crypto). Com `totpAtivadoEm` nulo é uma ativação começada e não confirmada: o login ainda não pede o código.
+  totpSegredo     String?   @map("totp_segredo")
+  totpAtivadoEm   DateTime? @map("totp_ativado_em")
+  /// O último passo de 30 s aceito: o mesmo código não entra duas vezes
+  totpUltimoPasso Int?      @map("totp_ultimo_passo")
+  /// Códigos de recuperação ainda não usados (SHA-256 de cada um); cada código entra uma vez
+  totpRecuperacao String[]  @default([]) @map("totp_recuperacao")
+  /// O administrador zerou o 2FA (perdeu o celular): quando e quem (o id do usuário que zerou). O registro fica depois
+  /// que a pessoa liga de novo; a próxima vez que zerarem, sobrescreve
+  doisFatoresZeradoEm    DateTime? @map("dois_fatores_zerado_em")
+  doisFatoresZeradoPorId String?   @map("dois_fatores_zerado_por_id")
   criadoEm        DateTime  @default(now()) @map("criado_em")
   atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
 
@@ -1738,6 +1772,8 @@ model Cliente {
   comprasTelefone      String?            @map("compras_telefone")
   /// Lembretes do pedido do cliente por e-mail ao contato de compras (PC-2); desligável por cliente
   pedidoLembretesAtivo Boolean            @default(true) @map("pedido_lembretes_ativo")
+  /// Cobrança C2: o cliente entra na régua de cobrança automática da empresa (desligável por cliente)
+  reguaCobrancaAtiva   Boolean            @default(true) @map("regua_cobranca_ativa")
   agrupaAdicionais     Boolean            @default(false) @map("agrupa_adicionais")
   /// Faturar o mês: uma fatura por contrato (as OS e orçamentos avulsos numa fatura à parte). Desligado = uma fatura só
   faturaPorContrato    Boolean            @default(false) @map("fatura_por_contrato")
@@ -2761,6 +2797,8 @@ model Produto {
   osMateriais        OsMaterial[]
   materiaisCampo     AtividadeMaterial[]
   contagemItens      ContagemEstoqueItem[]
+  /// NF-e de produto: regras fiscais só deste produto
+  regrasFiscais      RegraFiscalProduto[]
 
   @@unique([empresaId, codigo])
   @@index([categoriaProdutoId])
@@ -4741,6 +4779,8 @@ model Orcamento {
   /// Frivo IA, Fase 3: os documentos que a IA lê e a conversa do "Elaborar com a IA"
   iaDocumentos       OrcamentoIaDocumento[]
   iaMensagens        OrcamentoIaMensagem[]
+  /// Entrega B: a lista de materiais e serviços lida dos documentos
+  iaItens            OrcamentoIaItem[]
   eventos            OrcamentoEvento[]
   servicos           OrcamentoServico[]
   produtos           OrcamentoProduto[]
@@ -4851,6 +4891,7 @@ model OrcamentoIaDocumento {
   empresa   Empresa                     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   orcamento Orcamento                   @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
   partes    OrcamentoIaDocumentoParte[]
+  itens     OrcamentoIaItem[]
 
   @@index([orcamentoId, criadoEm])
   @@index([empresaId])
@@ -4889,6 +4930,43 @@ model OrcamentoIaMensagem {
   @@index([orcamentoId, criadoEm])
   @@index([empresaId])
   @@map("orcamento_ia_mensagens")
+}
+
+/// Entrega B: uma linha da lista de materiais e serviços lida dos documentos do orçamento, com a página de onde saiu
+/// e o produto ou serviço do cadastro que corresponde (nenhum: proposta de cadastro). Só texto e números.
+model OrcamentoIaItem {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  orcamentoId String   @map("orcamento_id")
+  /// Excluído o documento, a linha fica (sem o link da página)
+  documentoId String?  @map("documento_id")
+  pagina      Int?
+  trecho      String?
+  /// "MATERIAL" | "SERVICO"
+  tipo        String
+  descricao   String
+  unidade     String?
+  /// Vazia quando o documento não diz
+  quantidade  Decimal? @db.Decimal(12, 3)
+  /// Sem chave estrangeira: o id é conferido na empresa (e ativo) a cada uso
+  produtoId   String?  @map("produto_id")
+  servicoId   String?  @map("servico_id")
+  /// Os parecidos do cadastro, para a pessoa trocar: [{ id, nome, unidade, nota }]
+  candidatos  Json?
+  /// "SUGERIDO" | "DESCARTADO" | "LEVADO"
+  situacao    String   @default("SUGERIDO")
+  ordem       Int      @default(0)
+  criadoPorId String?  @map("criado_por_id")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  empresa   Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  orcamento Orcamento             @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+  documento OrcamentoIaDocumento? @relation(fields: [documentoId], references: [id], onDelete: SetNull)
+
+  @@index([orcamentoId, situacao])
+  @@index([empresaId])
+  @@index([documentoId])
+  @@map("orcamento_ia_itens")
 }
 
 /// Linha do tempo do orçamento: envio (e-mail, WhatsApp, link), visualização, aprovação, recusa,
@@ -5304,6 +5382,7 @@ model ContaReceber {
   centroCusto         CentroCusto?              @relation(fields: [centroCustoId], references: [id], onDelete: SetNull)
   contaBancaria       ContaBancaria?            @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
   eventos             ContaReceberEvento[]
+  lembretesCobranca   CobrancaLembrete[]
   medicao             Medicao?                  @relation(fields: [medicaoId], references: [id])
   orcamento           Orcamento?                @relation(fields: [orcamentoId], references: [id])
   contrato            Contrato?                 @relation(fields: [contratoId], references: [id], onDelete: SetNull)
@@ -5408,6 +5487,33 @@ model ContaReceberEvento {
   @@index([contaReceberId, criadoEm])
   @@index([empresaId])
   @@map("conta_receber_eventos")
+}
+
+/// Cobrança C2: cada lembrete da régua de cobrança, por parcela, canal e etapa (D-3, D0, D+3...). A chave única
+/// ("cr:<parcela>:<canal>:<etapa>") faz cada etapa sair uma vez só, mesmo com a rotina rodando de novo. Só ENVIADO conta
+/// para o limite; ERRO e SEM_DESTINATARIO tentam de novo no dia seguinte (dentro da janela da etapa).
+model CobrancaLembrete {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  contaReceberId String   @map("conta_receber_id")
+  /// EMAIL (C2) | WHATSAPP (C3)
+  canal          String
+  /// Dias em relação ao vencimento (negativo = antes)
+  etapa          Int
+  chave          String   @unique
+  /// ENVIANDO | ENVIADO | ERRO | SEM_DESTINATARIO
+  status         String
+  para           String?
+  erro           String?  @db.Text
+  criadoEm       DateTime @default(now()) @map("criado_em")
+  atualizadoEm   DateTime @updatedAt @map("atualizado_em")
+
+  empresa      Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contaReceber ContaReceber @relation(fields: [contaReceberId], references: [id], onDelete: Cascade)
+
+  @@index([contaReceberId, canal])
+  @@index([empresaId, criadoEm])
+  @@map("cobranca_lembretes")
 }
 
 /// Conta bancária da empresa (onde o dinheiro entra/sai). Cadastro padronizado (lib/cadastros).
@@ -5518,6 +5624,10 @@ model ExtratoImportacao {
   periodoFim      DateTime? @map("periodo_fim") @db.Date
   itensNovos      Int       @default(0) @map("itens_novos")
   itensRepetidos  Int       @default(0) @map("itens_repetidos")
+  /// Conciliação PR4: o saldo que o banco informa no arquivo (LEDGERBAL do OFX), no fim do dia `saldoBancoEm`.
+  /// Nulo quando o arquivo não traz (ou foi importado antes desta coluna). É a âncora do saldo do banco por dia.
+  saldoBanco      Decimal?  @map("saldo_banco") @db.Decimal(14, 2)
+  saldoBancoEm    DateTime? @map("saldo_banco_em") @db.Date
   criadoPorId     String?   @map("criado_por_id")
   criadoEm        DateTime  @default(now()) @map("criado_em")
 
@@ -6112,6 +6222,7 @@ model Fornecedor {
   contasPagar       ContaPagar[]
   recorrenciasPagar ContaPagarRecorrencia[]
   notasCompra       NotaCompra[]
+  notasRecebidas    NotaRecebida[]
   deParas           DeParaProdutoFornecedor[]
   pedidosCompra     PedidoCompraInterno[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
@@ -6236,6 +6347,7 @@ model ContaPagar {
   rateios             ContaPagarRateio[]
   /// Anexos (P5): PDF e imagem
   anexos              ContaPagarAnexo[]
+  notasRecebidas      NotaRecebida[]
   pagamentos          PagamentoContaPagar[]
   /// Reembolso de despesa de campo que gerou esta conta
   despesaCampo        DespesaCampo?
@@ -6892,6 +7004,9 @@ enum TipoPerfilAcesso {
   PERSONALIZADO
   /// Ficha da OS, parte 5b: quem confere e fatura a OS concluída (prisma/sql/2027-05-15_perfil_administrativo.sql)
   ADMINISTRATIVO
+  /// Acesso e contador, PR 3: o contador da empresa, SOMENTE LEITURA do financeiro e do fiscal
+  /// (prisma/sql/2027-06-25_perfil_contador.sql; lib/permissoes › PRESETS.CONTADOR e lib/acesso/somente-leitura)
+  CONTADOR
 }
 
 model PerfilAcesso {
@@ -6904,6 +7019,8 @@ model PerfilAcesso {
   ativo         Boolean          @default(true)
   padraoSistema Boolean          @default(false) @map("padrao_sistema")
   permissoes    Json
+  /// Quem tem este perfil só usa o sistema com a verificação em duas etapas ligada (lib/acesso/dois-fatores-obrigatorio)
+  exigirDoisFatores Boolean      @default(false) @map("exigir_dois_fatores")
   criadoEm      DateTime         @default(now()) @map("criado_em")
   atualizadoEm  DateTime         @updatedAt @map("atualizado_em")
 
@@ -7525,6 +7642,7 @@ model NotaCompra {
   itens          NotaCompraItem[]
   contasPagar    ContaPagar[]
   vinculosPedido PedidoCompraVinculo[]
+  notasRecebidas NotaRecebida[]
 
   @@unique([empresaId, chaveAcesso])
   @@index([empresaId, status, criadoEm])
@@ -7565,6 +7683,62 @@ model NotaCompraDescarte {
 
   @@index([empresaId, descartadoEm])
   @@map("notas_compra_descartes")
+}
+
+/// Nota RECEBIDA (emitida contra o CNPJ da empresa), trazida pela busca automática do PlugNotas: as NFS-e do
+/// Ambiente de Dados Nacional (tipo NFSE) e, no PR3, as NF-e destinadas (NFE). A chave é única por empresa: a
+/// mesma nota nunca entra duas vezes. SQL: prisma/sql/2027-06-24_notas_recebidas.sql
+model NotaRecebida {
+  id             String    @id @default(cuid())
+  empresaId      String    @map("empresa_id")
+  /// NFSE | NFE (texto + CHECK no banco)
+  tipo           String
+  /// NFS-e: os 50 dígitos do Id da nota (sem o "NFS"); NF-e: os 44 da chave de acesso
+  chave          String    @db.VarChar(50)
+  /// O id da nota no PlugNotas (para baixar o XML e o PDF pelo nosso servidor)
+  plugnotasId    String?   @map("plugnotas_id")
+  /// HOMOLOGACAO | PRODUCAO: o ambiente do emitente em que a busca rodou
+  ambiente       String
+  /// Quem emitiu (o fornecedor), como veio na nota
+  emitenteCnpj   String    @map("emitente_cnpj") @db.VarChar(14)
+  emitenteNome   String    @map("emitente_nome")
+  numero         String
+  serie          String?
+  dataEmissao    DateTime  @map("data_emissao")
+  competencia    DateTime? @db.Date
+  valor          Decimal   @db.Decimal(12, 2)
+  valorLiquido   Decimal?  @map("valor_liquido") @db.Decimal(12, 2)
+  /// O serviço (NFS-e) ou a natureza da operação (NF-e), como veio
+  descricao      String?
+  /// AUTORIZADA | CANCELADA (do PlugNotas)
+  situacaoFiscal String    @default("AUTORIZADA") @map("situacao_fiscal")
+  /// A_INFORMAR | IMPORTADA (gerou a conta a pagar) | VINCULADA (a uma conta que já existia)
+  situacao       String    @default("A_INFORMAR")
+  /// O XML como veio do PlugNotas
+  xml            String?   @db.Text
+  /// NF-e: false enquanto só há o resumo (o XML completo chega depois da ciência da operação)
+  xmlCompleto    Boolean   @default(true) @map("xml_completo")
+  /// PR2 e PR3: o vínculo (vazios até lá)
+  fornecedorId   String?   @map("fornecedor_id")
+  contaPagarId   String?   @map("conta_pagar_id")
+  notaCompraId   String?   @map("nota_compra_id")
+  /// Quando o Frivo trouxe a nota
+  recebidaEm     DateTime  @default(now()) @map("recebida_em")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+
+  empresa    Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor? @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
+  contaPagar ContaPagar? @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
+  notaCompra NotaCompra? @relation(fields: [notaCompraId], references: [id], onDelete: SetNull)
+
+  @@unique([empresaId, chave])
+  @@index([empresaId, tipo, dataEmissao])
+  @@index([empresaId, plugnotasId])
+  @@index([fornecedorId])
+  @@index([contaPagarId])
+  @@index([notaCompraId])
+  @@map("notas_recebidas")
 }
 
 /// Item da NF (det/prod). `produtoId` é preenchido na conciliação (de-para).
@@ -7708,6 +7882,13 @@ model EmpresaFiscal {
   /// Por que o cadastro automático no PlugNotas não deu certo (sem segredos)
   webhookErro            String?   @map("webhook_erro")
   webhookRecebidoEm      DateTime? @map("webhook_recebido_em")
+  /// NOTAS RECEBIDAS (prisma/sql/2027-06-24_notas_recebidas.sql): a busca automática ligada no PlugNotas, a última
+  /// busca que deu certo e o último erro (sem segredos; o certificado vencido ou recusado aparece aqui)
+  recebidasAtiva         Boolean   @default(false) @map("recebidas_ativa")
+  recebidasAtivadaEm     DateTime? @map("recebidas_ativada_em")
+  recebidasBuscaEm       DateTime? @map("recebidas_busca_em")
+  recebidasErro          String?   @map("recebidas_erro")
+  recebidasErroEm        DateTime? @map("recebidas_erro_em")
   atualizadoPorId        String?   @map("atualizado_por_id")
   criadoEm               DateTime  @default(now()) @map("criado_em")
   atualizadoEm           DateTime  @updatedAt @map("atualizado_em")
@@ -11098,4 +11279,70 @@ model ClassificacaoAtividade {
 
   @@unique([empresaId, nome])
   @@map("classificacoes_atividade")
+}
+
+/// NF-e de produto (PR1): a NATUREZA DE OPERAÇÃO da nota (venda, remessa, devolução), com o CFOP para dentro e para
+/// fora do estado. Cada empresa recebe as padrão na primeira leitura (lib/nfe/fiscal-produto › NATUREZAS_PADRAO).
+/// Inativa, sai das novas escolhas; não se apaga.
+model NaturezaOperacao {
+  id                        String   @id @default(cuid())
+  empresaId                 String   @map("empresa_id")
+  nome                      String
+  /// VENDA | REMESSA | DEVOLUCAO (a devolução sai com finalidade 4)
+  tipo                      String
+  /// CONTRIBUINTE | NAO_CONTRIBUINTE | ORGAO_PUBLICO; nulo = qualquer destinatário
+  destinatario              String?
+  cfopDentroEstado          String   @map("cfop_dentro_estado")
+  cfopForaEstado            String   @map("cfop_fora_estado")
+  /// A nota sai marcada como para consumidor final (indFinal = 1)
+  consumidorFinal           Boolean  @default(false) @map("consumidor_final")
+  /// Texto que entra nas informações complementares da nota
+  informacoesComplementares String?  @map("informacoes_complementares")
+  ordem                     Int      @default(0)
+  ativo                     Boolean  @default(true)
+  criadoEm                  DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  regras  RegraFiscalProduto[]
+
+  @@unique([empresaId, nome])
+  @@map("naturezas_operacao")
+}
+
+/// NF-e de produto (PR1): a REGRA FISCAL de saída. Vale para um produto, para um NCM (o começo dele: 84, 8415,
+/// 84151011) ou para todos; numa natureza ou em todas. Quando mais de uma serve, vale a de maior prioridade e, no
+/// empate, a mais específica (lib/nfe/fiscal-produto › regraQueVale). Tributação do Simples Nacional (CSOSN).
+model RegraFiscalProduto {
+  id                String    @id @default(cuid())
+  empresaId         String    @map("empresa_id")
+  nome              String
+  /// Nula = todas as naturezas
+  naturezaId        String?   @map("natureza_id")
+  /// Nulo = qualquer produto (ou o NCM abaixo)
+  produtoId         String?   @map("produto_id")
+  /// 2 a 8 dígitos, o começo do NCM; nulo = qualquer NCM
+  ncm               String?
+  prioridade        Int       @default(0)
+  /// Nulo = o CFOP da natureza; com 5 ou 6 na frente acompanha o destino (dentro ou fora do estado)
+  cfop              String?
+  csosn             String    @default("102")
+  /// Alíquota do crédito do ICMS (CSOSN 101), em %
+  aliquotaCreditoSn Decimal?  @map("aliquota_credito_sn") @db.Decimal(5, 2)
+  cstPis            String    @default("49") @map("cst_pis")
+  cstCofins         String    @default("49") @map("cst_cofins")
+  /// Reforma tributária: classificação do IBS/CBS; nula = o padrão da empresa (como no serviço da NFS-e)
+  ibscbsClassTrib   String?   @map("ibscbs_class_trib")
+  /// Texto que entra nas informações complementares quando a regra vale
+  observacao        String?
+  ativo             Boolean   @default(true)
+  criadoEm          DateTime  @default(now()) @map("criado_em")
+
+  empresa  Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  natureza NaturezaOperacao? @relation(fields: [naturezaId], references: [id], onDelete: Cascade)
+  produto  Produto?          @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@index([naturezaId])
+  @@index([produtoId])
+  @@map("regras_fiscais_produto")
 }

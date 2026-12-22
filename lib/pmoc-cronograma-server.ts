@@ -60,7 +60,7 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
     where: { id: pmocId, empresaId },
     select: {
       id: true, nome: true, empresaId: true, clienteId: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true,
-      tecnicoPadraoId: true, equipePadraoId: true, contratoId: true,
+      tecnicoPadraoId: true, equipePadraoId: true, contratoId: true, contrato: { select: { status: true } },
       equipamentos: { select: { equipamento: { select: { id: true, ativo: true, unidadeId: true, tipoEquipamentoId: true, tipo: true, unidade: { select: { clienteId: true } } } } } },
       cronograma: { select: { ...SELECT_ITEM_CRONOGRAMA }, orderBy: { criadoEm: "asc" } },
       execucoes: { select: { id: true, cronogramaId: true, equipamentoId: true, periodo: true, dataPrevista: true, ordemServicoId: true } },
@@ -84,7 +84,7 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
     id: pmoc.id, nome: pmoc.nome, empresaId: pmoc.empresaId, clienteId: pmoc.clienteId, contratoId: pmoc.contratoId,
     executorPlano: { tecnicoPadraoId: pmoc.tecnicoPadraoId, equipePadraoId: pmoc.equipePadraoId },
     estado: {
-      pmoc: { status: pmoc.status, ativo: pmoc.ativo, dataInicio: dataISO(pmoc.dataInicio)!, dataExpiracao: dataISO(pmoc.dataExpiracao)! },
+      pmoc: { status: pmoc.status, ativo: pmoc.ativo, dataInicio: dataISO(pmoc.dataInicio)!, dataExpiracao: dataISO(pmoc.dataExpiracao)!, contrato: pmoc.contrato },
       // Só conta o equipamento ativo e do MESMO cliente (lib/pmoc › cobertoPeloPlano): o que mudou de cliente
       // ou foi inativado fica fora das OS novas, como o inativo sempre ficou
       itens, tipos, execucoes,

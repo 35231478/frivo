@@ -13,6 +13,7 @@ import { confirmacaoNoRelatorio } from "@/lib/relatorio-os/confirmar-recebimento
 import { ConfirmarRecebimento } from "@/components/relatorio/confirmar-recebimento";
 import { atividadeVencidaNoLink } from "@/lib/publico/validade-server";
 import { LinkVencido } from "@/components/public/link-vencido";
+import { destinoDoLinkDaAtividade } from "@/lib/relatorio-os/destino-unico-server";
 
 export const dynamic = "force-dynamic";
 /** A prévia do link (R2): a empresa assinante, o serviço, o local e a data; sem o token certo, nada */
@@ -27,6 +28,9 @@ export default async function RelatorioAtividadePage({
   const pdf = `/relatorio/atividade/${encodeURIComponent(id)}/pdf?t=${encodeURIComponent(String(t))}`;
   // R1 (teste de campo 05/12): imprimir é o MESMO PDF do "Baixar PDF", aberto no leitor de PDF (a rota confere o token)
   if (imprimir === "1") redirect(`${pdf}&imprimir=1`);
+  // Relatório único (c): o link da atividade abre o relatório da OS, na seção dela (o cancelado e o vencido seguem abaixo)
+  const destino = await destinoDoLinkDaAtividade(id, t);
+  if (destino) redirect(destino);
   // As fotos não vão dentro do HTML: cada uma aponta para a rota de foto do link (o mesmo token), a miniatura na grade e
   // a foto cheia no toque (lib/relatorio-os/foto-link)
   const dados = await carregarAtividade(id, t, { fotos: "referencia" });
@@ -49,7 +53,7 @@ export default async function RelatorioAtividadePage({
     // 17/12: a foto da equipe ao lado do nome dela, também pela rota do link
     equipe ? fotosDasEquipes([equipe.id]) : null,
   ]);
-  const executadoPor = await executadoPorConforme(dados.atividade.empresaId, "cliente", async () => executores);
+  const executadoPor = await executadoPorConforme(dados.atividade.empresaId, async () => executores);
   const quem = {
     pessoas: quemAtendeu(executores, dados.atividade.tecnicoId),
     fotos: Object.fromEntries(executores.filter((e) => e.foto).map((e) => [e.tecnicoId, urlFoto(link, refFoto("tc", e.tecnicoId), "mini")])),
@@ -74,3 +78,4 @@ export default async function RelatorioAtividadePage({
     </>
   );
 }
+

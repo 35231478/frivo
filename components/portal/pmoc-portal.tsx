@@ -6,7 +6,7 @@ import { registroCompletoRt } from "@/lib/rt/registro";
 import { LABEL_SITUACAO_PORTAL, type LocalComLaudos, type PlanoPortal, type SituacaoPlanoPortal } from "@/lib/pmoc-portal-server";
 import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 
-const TOM: Record<SituacaoPlanoPortal, TomStatus> = { VIGENTE: "ok", A_INICIAR: "previsto", ENCERRADO: "atrasado" };
+const TOM: Record<SituacaoPlanoPortal, TomStatus> = { VIGENTE: "ok", A_INICIAR: "previsto", ENCERRADO: "atrasado", PAUSADO: "atencao", CONTRATO_ENCERRADO: "previsto" };
 const botao = "btn-secondary touch-target";
 
 /**
@@ -49,6 +49,11 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
             <StatusPill tom={TOM[p.situacao]} tamanho="sm" data-situacao-plano={p.situacao}>{LABEL_SITUACAO_PORTAL[p.situacao]}</StatusPill>
           </div>
           <p className="text-sm text-ink-muted">{p.unidadeNome} · vigência de {dataBR(p.dataInicio)} a {dataBR(p.dataExpiracao)}</p>
+          {(p.situacao === "PAUSADO" || p.situacao === "CONTRATO_ENCERRADO") && (
+            <p className="text-sm text-atencao-texto" data-plano-pelo-contrato={p.situacao}>
+              {p.situacao === "PAUSADO" ? "As manutenções estão pausadas enquanto o contrato estiver suspenso." : "O plano foi encerrado junto com o contrato."}
+            </p>
+          )}
           <p className="text-sm text-ink" data-rt-plano>
             {p.rtNome ? <>Responsável técnico: <strong className="font-semibold">{p.rtNome}</strong>{registro && <> · {registro}</>}</> : "Responsável técnico não informado"}
             {p.artNumero && <> · ART {p.artNumero}</>}

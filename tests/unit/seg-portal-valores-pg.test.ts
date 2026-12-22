@@ -81,22 +81,24 @@ describe.skipIf(!URL_PG)("SEG-11: o portal sem 'Ver valores' não vê valores (P
   };
 
   it("Documentos: o relatório de medição completa só com 'Ver valores'", async () => {
+    // Relatório único (d): as linhas mostram o número da OS (o REL-n fica só no banco); conta-se pelos links
     contato(false);
     const sem = await documentos();
-    expect(sem).toContain("REL-GERAL");
-    expect(sem).not.toContain("REL-MEDICAO");
+    expect(sem).toContain("tok-geral");
+    expect(sem).not.toContain("tok-med");
+    expect(sem).toContain('data-relatorio-portal="OS-301"');
 
     contato(true);
     const com = await documentos();
-    expect(com).toContain("REL-GERAL");
-    expect(com).toContain("REL-MEDICAO");
+    expect(com).toContain("tok-geral");
+    expect(com).toContain("tok-med");
   });
 
   it("/relatorio/<token>: o contato do mesmo cliente sem 'Ver valores' não vê o valor (tela e impressão)", async () => {
     contato(false);
     for (const imprimir of [false, true]) {
       const h = await relatorio("tok-med", imprimir);
-      expect(h).toContain("REL-MEDICAO");
+      expect(h).toContain("OS-301");
       expect(h).not.toContain(VALOR);
     }
   });

@@ -233,10 +233,12 @@ export function textoDoAceite(a: Pick<AceiteResumo, "nome" | "confirmadoEm">): s
  * app), não o do cliente; no que vai para o cliente (link e relatório) ele sai e fica a assinatura e quem colheu. O
  * escritório continua vendo o IP; no aceite pelo link, o IP é do cliente e fica nos dois.
  */
-export function provaDoAceite(a: Pick<AceiteResumo, "metodo" | "ip" | "colhidoPor">, opcoes: { paraCliente?: boolean } = {}): string {
+export function provaDoAceite(a: Pick<AceiteResumo, "metodo" | "ip" | "colhidoPor">): string {
   const noLocal = a.metodo === "LOCAL";
   const como = noLocal ? `no local, com assinatura${a.colhidoPor ? ` colhida por ${a.colhidoPor}` : ""}` : "pelo link de confirmação";
-  const ip = a.ip && !(noLocal && opcoes.paraCliente) ? `IP ${a.ip}` : "";
+  // Relatório único (decisão do Edione, 21/12): o IP do aceite no local é o do celular de quem colheu, não o do
+  // cliente; fica só no histórico da OS (lib/os/aceite-server). O do link, sim, é do cliente e continua.
+  const ip = a.ip && !noLocal ? `IP ${a.ip}` : "";
   return [como, ip].filter(Boolean).join(" · ");
 }
 

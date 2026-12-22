@@ -33,6 +33,7 @@ import { semMaterialParaRetrato } from "@/lib/execucao/sem-material";
 import { acompanhanteParaRetrato } from "@/lib/execucao/acompanhante";
 import { autoriaParaRetrato } from "@/lib/execucao/autoria";
 import { continuidadeParaRetrato } from "@/lib/os/continuidade-server";
+import { antesDeComecarParaRetrato } from "@/lib/tecnico/antes-de-comecar-server";
 import { fichasParaRetrato } from "@/lib/execucao/ficha-equipamento";
 import { correcaoParaRetrato } from "@/lib/equipamento/alteracoes-campo-server";
 import { cadastroEmCampo, modoCorrecaoEfetivo, permissaoEquipamento } from "@/lib/tecnico/permissao-equipamento";
@@ -145,6 +146,16 @@ export async function GET(_: NextRequest, { params }: Params) {
     fotosExternaParaRetrato(empresaId, idsExterna).catch(() => new Map()),
     sugestoesExternaParaRetrato(empresaId, idsExterna).catch(() => new Map()),
   ]);
+  // A26: a continuidade (a atividade anterior da OS: quem fez, o resumo e o "Recado para a próxima equipe") e a
+  // conversa da OS (ligada na empresa e se ainda aceita mensagem; a chave abre em /api/tecnico/conversas?c=). g2-59:
+  // `souEu` diz se a anterior (ou o recado) foi de quem está com o aparelho. P-08: sem anterior na OS, a de outra OS
+  // da mesma unidade (90 dias, mesmos equipamentos), se a empresa não desligou
+  const continuidade = await continuidadeParaRetrato(empresaId, cartao.osId, atividadeId, { usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId }, { outrasOs: config.anteriorOutrasOs });
+  // Frivo IA: o "Antes de começar" (até 3 linhas dos registros do local; módulo desligado ou nada a dizer = null). A
+  // linha da última visita aponta para o "Atendimento anterior" quando ele existe (não repete). Falhou: a OS abre sem ele
+  const antes = await antesDeComecarParaRetrato(empresaId, cartao.osId, atividadeId, {
+    anterior: continuidade.anterior, naoConcluidaAgora: !!naoConcluida, quem: { permissoes, role },
+  }).catch(() => null);
   const comFotosExterna = <T extends { id: string }>(e: T): T => ({
     ...e, ...(fotosExterna.has(e.id) && { fotosExterna: fotosExterna.get(e.id) }), ...(sugeridas.has(e.id) && { externaSugerida: sugeridas.get(e.id) }),
   });
@@ -211,11 +222,8 @@ export async function GET(_: NextRequest, { params }: Params) {
     // Leva campo (item 16): o material padrão por equipamento dos serviços da OS (sem preço nem custo) e a capacidade
     // de cada equipamento da OS e da unidade: o app monta a lista pronta ao concluir, sem sinal também
     materialPadrao: await materialPadraoParaRetrato(empresaId, cartao.osId, [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)]),
-    // A26: a continuidade (a atividade anterior da OS: quem fez, o resumo e o "Recado para a próxima equipe") e a
-    // conversa da OS (ligada na empresa e se ainda aceita mensagem; a chave abre em /api/tecnico/conversas?c=). g2-59:
-    // `souEu` diz se a anterior (ou o recado) foi de quem está com o aparelho. P-08: sem anterior na OS, a de outra OS
-    // da mesma unidade (90 dias, mesmos equipamentos), se a empresa não desligou
-    continuidade: await continuidadeParaRetrato(empresaId, cartao.osId, atividadeId, { usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId }, { outrasOs: config.anteriorOutrasOs }),
+    continuidade,
+    antes,
     // Item 7 (2ª rodada): a ficha de cada equipamento DA OS (cadastro, selos, histórico), guardada no aparelho. O
     // histórico só com Equipamentos › Visualizar; o valor das peças só sem "Esconder valores". Falhou: a OS abre sem ela
     fichas: await fichasParaRetrato(empresaId, atividadeId, execucao.equipamentos.map((q) => q.equipamento.id), config, { permissoes, role }).catch(() => null),

@@ -7,7 +7,7 @@
  * banco guarda é só o que JÁ foi avisado (para o histórico registrar uma vez) e quem deu ciência.
  */
 import { z } from "zod";
-import { DIAS_AVISO_VENCIMENTO, dataBR, situacaoPmoc } from "@/lib/pmoc";
+import { DIAS_AVISO_VENCIMENTO, dataBR, situacaoPmoc, type ContratoDoPmoc } from "@/lib/pmoc";
 import { rotuloCompetencia } from "@/lib/pmoc-relatorio-mensal";
 
 export type TipoAviso = "VENCENDO" | "EXPIRADO";
@@ -25,7 +25,7 @@ export interface AvisoDoPlano {
  * O aviso de vencimento do plano hoje (null = nenhum). Rascunho e plano inativo não avisam: rascunho
  * não está valendo, e inativar é o jeito de dizer que o plano saiu de uso.
  */
-export function avisoDoPlano(p: { status: string; ativo: boolean; dataInicio: Date | string; dataExpiracao: Date | string }, diasAviso: number = DIAS_AVISO_VENCIMENTO, agora = new Date()): AvisoDoPlano | null {
+export function avisoDoPlano(p: { status: string; ativo: boolean; dataInicio: Date | string; dataExpiracao: Date | string; contrato?: ContratoDoPmoc }, diasAviso: number = DIAS_AVISO_VENCIMENTO, agora = new Date()): AvisoDoPlano | null {
   if (!p.ativo) return null;
   const s = situacaoPmoc(p, agora, diasAviso);
   if (s.status === "EXPIRADO") return { tipo: "EXPIRADO", dias: -(s.diasParaExpirar ?? 0) };

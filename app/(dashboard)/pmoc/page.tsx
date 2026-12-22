@@ -31,7 +31,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const f = lerFiltrosPmoc(sp);
   const session = await exigirModuloNaPagina("pmoc"); // Loja de Módulos: desligado, redireciona e explica
-  const { empresaId, permissoes, role } = session!.user!;
+  const { empresaId, permissoes, role } = session.user;
   const podeCriar = pode(permissoes, "pmoc", "criar", role);
   const podeEditar = pode(permissoes, "pmoc", "editar", role);
 
@@ -49,6 +49,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
     where,
     select: {
       id: true, nome: true, status: true, dataInicio: true, dataExpiracao: true, ativo: true, clienteId: true,
+      contrato: { select: { status: true } }, // D4: pausado ou encerrado pelo contrato
       cliente: { select: { nome: true, nomeFantasia: true } },
       unidade: { select: { nome: true, cidade: true, estado: true } },
       equipamentos: { select: { equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } },

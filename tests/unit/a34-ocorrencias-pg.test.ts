@@ -288,8 +288,9 @@ describe.skipIf(!URL_PG)("A34: ocorrências (PostgreSQL real)", () => {
     await prisma.equipamento.update({ where: { id: "eqC" }, data: { nome: null, marca: "Gree", modelo: "G-Top", capacidade: "9000", setor: "Bloco 01", localizacao: "Sala 03" } });
     const semNome = (await atencao({ empresaId: "e1", clienteId: "c1" })).find((i) => i.equipamentoId === "eqC")!;
     expect(semNome.equipamento).not.toBe("Gree G-Top"); // marca e modelo nunca é o nome
-    expect(semNome.equipamento).toMatch(/Gree — 9\.000 BTU\/h$/);
-    expect(semNome.local).toBe("Bloco 01 › Sala 03");
+    // Decisão 9 (jornada 20/12): sem nome, a sala é o nome no portal, e ela não se repete no local
+    expect(semNome.equipamento).toBe("Sala 03");
+    expect(semNome.local).toBe("Bloco 01");
     await prisma.equipamento.update({ where: { id: "eqC" }, data: { nome: "Split sala 3", marca: "Marca", modelo: "M1", capacidade: null, setor: null, localizacao: null } });
     expect(await atencao({ empresaId: "e2", clienteId: "c1" })).toEqual([]);
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { ocorrenciasPortalAtencao: false } });

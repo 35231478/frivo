@@ -114,6 +114,52 @@ export function distribuirRateio(linhas: readonly LinhaRateio[], novoTotal: numb
   }));
 }
 
+/** BigInt sem literal (o alvo do TypeScript é anterior ao ES2020) */
+const ZERO = BigInt(0), UM = BigInt(1);
+
+/**
+ * Valores divididos entre parcelas (em reais): a linha `k` é a parcela `k`, a coluna `i` é o valor `i`. Cada parcela
+ * soma o valor dela, e cada coluna soma o valor de origem, no centavo. A sobra de centavos de cada parcela vai para o
+ * valor que está mais atrás da proporção até ali (no empate, o primeiro), em vez de ir sempre para o primeiro: assim
+ * os centavos não se acumulam numa coluna só ao longo das parcelas.
+ */
+export function repartirEntreParcelas(valores: readonly number[], parcelas: readonly number[]): number[][] {
+  const orig = valores.map((v) => BigInt(cent(v)));
+  const total = orig.reduce((s, v) => s + v, ZERO);
+  if (total <= ZERO) return parcelas.map((p) => reajustarValores(valores.map(() => 0), p));
+  const deficit = orig.map(() => ZERO);
+  const piso = (a: bigint, b: bigint) => (a >= ZERO ? a / b : -((-a + b - UM) / b));
+  return parcelas.map((p) => {
+    const v = BigInt(cent(p));
+    const quer = orig.map((o, i) => o * v + deficit[i]);
+    const aloc = quer.map((q) => { const f = piso(q, total); return f > ZERO ? f : ZERO; });
+    let sobra = v - aloc.reduce((s, a) => s + a, ZERO);
+    const resto = (i: number) => quer[i] - aloc[i] * total;
+    const ordem = quer.map((_, i) => i).sort((a, b) => (resto(b) > resto(a) ? 1 : resto(b) < resto(a) ? -1 : a - b));
+    for (let j = 0; sobra > ZERO; j = (j + 1) % ordem.length) { aloc[ordem[j]] += UM; sobra -= UM; }
+    for (let j = ordem.length - 1; sobra < ZERO; j = (j - 1 + ordem.length) % ordem.length) {
+      if (aloc[ordem[j]] > ZERO) { aloc[ordem[j]] -= UM; sobra += UM; }
+    }
+    aloc.forEach((a, i) => { deficit[i] = quer[i] - a * total; });
+    return aloc.map((a) => reais(Number(a)));
+  });
+}
+
+/**
+ * O rateio de cada parcela de um parcelado: as linhas (e os centros de cada linha) divididos pelos valores das parcelas
+ * com repartirEntreParcelas. Cada parcela fecha com o valor dela, e a soma das parcelas, por categoria e por centro,
+ * fecha com o rateio do lançamento (R$ 1.000 em 7x com 333,33 / 333,33 / 333,34 continua 333,33 / 333,33 / 333,34).
+ */
+export function rateioPorParcela(linhas: readonly LinhaRateio[], parcelas: readonly number[]): LinhaRateio[][] {
+  if (!linhas.length) return parcelas.map(() => []);
+  const m = repartirEntreParcelas(linhas.map((l) => l.valor), parcelas);
+  const centros = linhas.map((l, i) => (l.centros?.length ? repartirEntreParcelas(l.centros.map((c) => c.valor), m.map((linha) => linha[i])) : null));
+  return parcelas.map((p, k) => linhas.map((l, i) => ({
+    categoriaId: l.categoriaId, valor: m[k][i], percentual: percentualDoValor(m[k][i], p),
+    centros: (l.centros ?? []).map((c, j) => ({ centroCustoId: c.centroCustoId, valor: centros[i]![k][j], percentual: percentualDoValor(centros[i]![k][j], m[k][i]) })),
+  })));
+}
+
 /**
  * A categoria e o centro que a conta guarda nos campos de sempre (as telas e exportações que leem um só): os da MAIOR
  * linha; no empate, a primeira. O centro é o maior da linha (no empate, o primeiro); linha sem centro, nenhum.

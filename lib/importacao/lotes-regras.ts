@@ -100,11 +100,13 @@ export const NOMES_VINCULO: Record<string, string> = {
   // Atendimento WhatsApp: a conversa ligada ao cliente (ou ao contato) segura o desfazer
   whatsappConversas: "conversas do WhatsApp",
   desempenhoPenalidades: "penalidades de desempenho", contasPagar: "contas a pagar", recorrenciasPagar: "despesas recorrentes", recorrenciasReceber: "receitas recorrentes",
-  notasCompra: "notas de compra", deParas: "vínculos com fornecedor", pedidosCompra: "pedidos de compra",
+  notasCompra: "notas de compra", notasRecebidas: "notas recebidas", deParas: "vínculos com fornecedor", pedidosCompra: "pedidos de compra",
   orcamentoItens: "itens de orçamento", medicaoItens: "itens de medição", tabelaItens: "tabelas de preço", contratosPadrao: "contratos", contratoItens: "itens de contrato", itens: "itens",
   notasFiscaisItens: "notas fiscais", osItens: "itens de OS", materiais: "materiais do serviço", pedidoItens: "pedidos de compra",
   movimentacoes: "movimentações de estoque", notaItens: "notas de compra", kitItens: "kits de material",
   servicoMateriais: "materiais padrão de serviço", orcamentoMateriais: "materiais de orçamento", osMateriais: "materiais de OS",
+  // NF-e de produto (PR1): a regra fiscal feita só para o produto segura o desfazer
+  regrasFiscais: "regras fiscais",
   // Leva campo T4 (item 16): o material padrão por equipamento do serviço (sugestão do app ao concluir)
   materiaisEquipamento: "material padrão por equipamento", servicoMateriaisEquipamento: "material padrão por equipamento de serviço",
   colaboradores: "colaboradores", manutencoes: "manutenções", documentos: "documentos", checklists: "checklists",
@@ -155,6 +157,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   pedidosFotos: "pedidos de fotos do veículo", pedidosFotosVeiculo: "pedidos de fotos do veículo",
   // Contas a receber, PR 9: a receita importada que foi parcelada, renegociada, rateada ou recebeu outro recebimento
   parcelas: "parcelas", renegociadas: "contas renegociadas nesta", rateios: "rateio", recebimentos: "recebimentos", eventos: "linha do tempo",
+  // Régua de cobrança (C2): os lembretes automáticos já enviados desta conta
+  lembretesCobranca: "lembretes da régua de cobrança",
   // Contas a pagar (importação de despesas): o pagamento de fora, o reembolso e o fechamento de desempenho
   pagamentos: "pagamentos", despesaCampo: "despesa de campo", despesasReembolso: "despesas de campo reembolsadas",
   fechamentoLinhas: "fechamentos de desempenho",

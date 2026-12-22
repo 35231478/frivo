@@ -176,8 +176,10 @@ function ContasReceberCorpo({
   contas, clientes, categorias, centros = [], contasBancarias = [], contasEscolhidas = null, interAtivo, remetente, contaPadraoId, resumo, total, totalFiltrado, abertoFiltrado,
   pagina, porPagina, filtros, periodo,
 }: PropsReceber) {
-  const { pode } = usePermissoes();
+  const { pode, somenteLeitura } = usePermissoes();
   const podeCobrar = pode("financeiro", "contasReceber");
+  // Sincronizar boletos grava (a situação de cada um): fora do perfil somente leitura (Contador)
+  const sincroniza = interAtivo && !somenteLeitura;
   const podeFaturarMes = pode("financeiro", "medicoes");
   // ?conta= é o painel aberto, não filtro: não entra no filtro lembrado nem conta para a tela "abrir limpa"
   const { busca, setBusca, navegar, pendente } = useListagemUrl({
@@ -195,7 +197,7 @@ function ContasReceberCorpo({
   // tabela — "Renegociar" (quem tem Financeiro › Perdas) e "Ações em lote" (quem pode cobrar)
   const podeRenegociar = pode("financeiro", "perdas");
   const podeLote = podeCobrar;
-  const { selecionados, limpar } = useSelecaoLinhas();
+  const { selecionados, limpar , ativa: comSelecao } = useSelecaoLinhas();
   const [renegociando, setRenegociando] = useState(false);
   const selecionadas = useMemo(() => contas.filter((c) => selecionados.has(c.id)), [contas, selecionados]);
   const listaEscolhidas = podeRenegociar ? selecionadas : [];
@@ -404,7 +406,7 @@ function ContasReceberCorpo({
             )}
             <button type="button" onClick={exportar} className={BOTAO_TOPO} data-exportar><Download className="w-4 h-4" /> Exportar</button>
             <button type="button" onClick={imprimir} className={BOTAO_TOPO} data-imprimir><Printer className="w-4 h-4" /> Imprimir</button>
-            {interAtivo && <SincronizarBoletos />}
+            {sincroniza && <SincronizarBoletos />}
           </div>
           {/* Celular: os outros botões do topo num menu (a primeira conta cabe na primeira tela) */}
           <div className="md:hidden" data-menu-topo-celular>
@@ -417,7 +419,7 @@ function ContasReceberCorpo({
                   {podeCobrar && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_RECEITAS}>Importar por planilha</ItemMenu>}
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
                   <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }}>Imprimir</ItemMenu>
-                  {interAtivo && (
+                  {sincroniza && (
                     <ItemMenu id="sincronizar-boletos" icone={RefreshCw}
                       onClick={async () => { f(); const r = await sincronizarBoletos(); toast(r.msg, r.ok ? "sucesso" : "erro"); if (r.ok) router.refresh(); }}>
                       Sincronizar boletos
@@ -466,10 +468,11 @@ function ContasReceberCorpo({
             <TabelaPro
               tela={TELA_TABELA_RECEBER}
               preferenciaAntiga={{ tela: TELA_TABELA_RECEBER_ANTIGA, migrar: migrarPreferenciaReceber }}
-              barra={barraSelecao()}
+              barra={comSelecao ? barraSelecao() : null}
               ordenacao={{ ativa: ordemAtiva, dir: dirAtiva, onOrdenar: ordenar }}
               colunas={[
-                { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro,
+                // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
+                ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro] : []),
                 { id: "vencimento", titulo: "Vencimento", largura: 132, ordenar: "vencimento" },
                 { id: "recebimento", titulo: "Recebimento", largura: 140, ordenar: "recebimento" },
                 { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160 },
@@ -544,7 +547,7 @@ function ContasReceberCorpo({
             const origem = origemComLink(c);
             return (
               <li key={c.id} className={cn("flex items-start gap-3 px-4 py-3", sv.linhaVermelha && "bg-atrasado-claro", selecionados.has(c.id) && "bg-primary-50")} data-cartao-conta={c.id} data-selecionada={selecionados.has(c.id) ? "" : undefined}>
-                <div className="pt-1 w-4 shrink-0">{caixa(c)}</div>
+                {comSelecao && <div className="pt-1 w-4 shrink-0">{caixa(c)}</div>}
                 <button type="button" onClick={() => abrirDetalhe(c.id)} className="flex-1 min-w-0 text-left" aria-label={`Ver detalhes de ${c.numero}`}>
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-medium text-ink truncate">{c.clienteNome}</p>

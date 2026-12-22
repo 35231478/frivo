@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Editar conta financeira" };
 export default async function EditarContaFinanceiraPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await exigirModuloNaPagina("financeiro");
-  const u = session!.user!;
+  const u = session.user;
   const p = (m: string, a: Acao) => pode(u.permissoes, m, a, u.role);
   if (!p("financeiro", "fluxoCaixa") && !p("configuracoes", "gerenciar")) redirect("/sem-permissao");
   const agora = new Date();

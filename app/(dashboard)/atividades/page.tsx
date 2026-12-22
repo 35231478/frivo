@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { pode } from "@/lib/permissoes";
 import { carregarAtividades } from "@/lib/atividades/lista-server";
 import { AtividadesListaClient } from "@/components/atividades/atividades-lista-client";
@@ -18,8 +18,8 @@ type SP = Record<string, string | string[] | undefined>;
  */
 export default async function AtividadesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const session = await auth();
-  const u = session?.user;
+  const session = await exigirSessao();
+  const u = session.user;
   if (!u) redirect("/login");
   if (!pode(u.permissoes, "ordens", "visualizar", u.role)) redirect("/sem-permissao");
   const { linhas, total, pagina, porPagina, opcoes } = await carregarAtividades(u.empresaId, sp, new Date(), u);

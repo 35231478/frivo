@@ -232,16 +232,24 @@ export interface PmocDoInicio {
  *  - preventiva fora do prazo: "1 de 4 equipamentos em dia" (as palavras da tela Equipamentos, sem "atrasada":
  *    a preventiva pode estar reagendada ou aguardando o cliente; rodada 3, PR 3), leva aos equipamentos;
  *  - sem plano vigente: o plano a iniciar ou com a vigência encerrada;
+ *  - D4: todos os planos parados pelo contrato (suspenso pausa, cancelado/encerrado encerra): diz isso antes das
+ *    preventivas, que pararam junto com o contrato;
  *  - em dia: a validade do plano e a próxima preventiva.
  * Sem plano e sem equipamento no PMOC: null (o bloco não aparece).
  * `equipamentos` null = a pessoa não vê equipamentos: a linha fala só do plano.
  */
 export function pmocNumaLinha(p: {
-  planos: readonly { situacao: "VIGENTE" | "A_INICIAR" | "ENCERRADO"; dataInicio: string; dataExpiracao: string }[];
+  planos: readonly { situacao: "VIGENTE" | "A_INICIAR" | "ENCERRADO" | "PAUSADO" | "CONTRATO_ENCERRADO"; dataInicio: string; dataExpiracao: string }[];
   equipamentos: readonly { pmoc: { estado: EstadoConformidade; proxima: string | null } | null }[] | null;
 }): PmocDoInicio | null {
   const noPmoc = (p.equipamentos ?? []).flatMap((e) => (e.pmoc ? [e.pmoc] : []));
   if (!p.planos.length && !noPmoc.length) return null;
+
+  const valendo = p.planos.filter((x) => x.situacao === "VIGENTE" || x.situacao === "A_INICIAR");
+  if (p.planos.length && !valendo.length) {
+    if (p.planos.some((x) => x.situacao === "PAUSADO")) return { tom: "a-fazer", principal: "Plano pausado", apoio: ["Contrato suspenso"], destino: "documentos" };
+    if (p.planos.every((x) => x.situacao === "CONTRATO_ENCERRADO")) return { tom: "a-fazer", principal: "Plano encerrado", apoio: ["Contrato encerrado"], destino: "documentos" };
+  }
 
   const proxima = noPmoc.map((c) => c.proxima).filter((d): d is string => !!d).sort()[0];
   const emDia = noPmoc.filter((c) => c.estado === "EM_DIA").length;

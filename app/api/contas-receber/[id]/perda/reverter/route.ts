@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { z } from "zod";
+import { diaQueExiste } from "@/lib/validations";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
-import { ErroConta } from "@/lib/financeiro/parcelas-server";
+import { ErroConta, corpoErroConta } from "@/lib/financeiro/parcelas-server";
 import { reverterPerda } from "@/lib/financeiro/perda-estorno-server";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 
@@ -15,7 +16,7 @@ const schema = z.object({
   motivo: z.string().max(500).optional().nullable(),
   /** RECUPERAR: o que o cliente pagou (sem valor = o saldo inteiro) */
   valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().optional()),
-  data: z.string().regex(/^\d{4}-\d{2}-\d{2}/).optional().nullable(),
+  data: z.string().refine(diaQueExiste, "Data do recebimento inválida").optional().nullable(),
   formaPagamento: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).optional().nullable(),
   contaBancariaId: z.string().optional().nullable(),
 });
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     }), { timeout: 20_000 });
     return NextResponse.json({ ok: true, ...r });
   } catch (e) {
-    if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     throw e;
   }
 }

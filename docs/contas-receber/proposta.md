@@ -378,7 +378,8 @@ Categoria *                  Valor *        %         Centro de custo
 - Categoria não repete. São no mínimo duas linhas: com uma só, a chave desliga.
 - **Rateio de centro de custo** divide o valor da linha entre centros (centro, valor e %, somando o valor da
   linha), do jeito que o Conta Azul abre esse botão.
-- **Parcelado**: cada parcela recebe o rateio na proporção do valor dela, com a mesma regra de centavos.
+- **Parcelado**: cada parcela recebe o rateio na proporção do valor dela. A sobra de centavos de cada parcela vai para a
+  linha mais atrás da proporção, e as parcelas somadas fecham com o rateio da conta, por categoria e por centro (VF-25).
   **Repetir**: a regra guarda o rateio em %, e cada ocorrência recebe as linhas dela.
 - **Na lista**, a etiqueta de categoria mostra "2 categorias" no lugar do nome, como no Conta Azul, e a gaveta
   mostra o rateio inteiro.

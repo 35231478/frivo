@@ -13,7 +13,7 @@ describe("Jornada 20/12: equipamentos no portal", () => {
     const c = ler("components/portal/equipamentos-portal.tsx");
     expect(c).toContain('className="text-sm font-medium text-ink line-clamp-2 break-words" data-nome-equipamento');
     expect(c).toContain('className="text-xs break-words" data-local-tipo-cartao');
-    expect(c).toContain("{e.tipo && !e.nome.startsWith(e.tipo) && ");
+    expect(c).toContain(": e.tipo && !e.nome.startsWith(e.tipo) && ");
   });
 
   it("cartão de atenção: o nome e o local quebram (sem truncate)", () => {

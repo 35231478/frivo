@@ -8,12 +8,28 @@ import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/validations";
 import { authConfig } from "@/auth.config";
 import { permissoesDoUsuario } from "@/lib/permissoes";
+import { acessoAtual } from "@/lib/acesso/acesso-atual";
 import { conferirTokenAtivo } from "@/lib/sessao-ativa";
 import { apagarTentativas, conferirBloqueio, HASH_FICTICIO, ipDaRequisicao, limparTentativas, registrarTentativa } from "@/lib/acesso/limite";
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
 import { tecnicoDoUsuario } from "@/lib/tecnico/escopo";
 import { loginDoAppSemColaborador } from "@/lib/acesso/colaborador-da-sessao";
 import { aoSair, encerrarSessaoDoUsuario } from "@/lib/acesso/sair";
+import { conferirSegundoFator, exigeSegundoFator } from "@/lib/acesso/dois-fatores";
+import { precisaAtivarDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
+
+/**
+ * Verificação em duas etapas (lib/acesso/dois-fatores): a senha está certa e falta o código do aplicativo. O formulário
+ * mostra o campo do código e manda de novo, com ele. Não conta como tentativa errada.
+ */
+class DoisFatoresNecessario extends CredentialsSignin {
+  code = "2fa";
+}
+
+/** O código do aplicativo (ou de recuperação) não confere: conta como tentativa errada, como a senha errada. */
+class DoisFatoresInvalido extends CredentialsSignin {
+  code = "2fa-invalido";
+}
 
 /** Muitas senhas erradas: o formulário recebe o código (com os minutos que faltam), não o motivo. */
 class AcessoBloqueado extends CredentialsSignin {
@@ -58,7 +74,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           where: { email, ativo: true },
           include: {
             empresa: { select: { id: true, nomeFantasia: true, plano: true, ativo: true } },
-            perfilAcesso: { select: { nome: true, permissoes: true, ativo: true } },
+            perfilAcesso: { select: { nome: true, permissoes: true, ativo: true, tipo: true, exigirDoisFatores: true } },
           },
         });
 
@@ -71,6 +87,16 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         // SEG-01: o login do app de um colaborador demitido ou inativado não entra (mesma resposta da senha errada,
         // antes de mexer no cadastro: nem o último acesso nem o aparelho ativo mudam)
         if (loginDoAppSemColaborador(usuario.role, tecnico)) return null;
+        // 2FA ligado: a senha sozinha não entra. Sem o código, o formulário pede (e esta tentativa não conta);
+        // com o código errado, conta como a senha errada (o limite de tentativas vale para os dois).
+        if (exigeSegundoFator(usuario)) {
+          const codigo = String((credentials as Record<string, unknown>)?.codigo ?? "").trim();
+          if (!codigo) {
+            await apagarTentativas(registros);
+            throw new DoisFatoresNecessario();
+          }
+          if (!(await conferirSegundoFator(usuario, codigo))) throw new DoisFatoresInvalido();
+        }
         await limparTentativas("LOGIN", alvos);
         await apagarTentativas(registros);
 
@@ -101,6 +127,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           sessaoAtiva,
           // Senha definida por outra pessoa (1º admin, acesso ao app): só a tela de troca abre até trocar
           trocarSenha: usuario.trocarSenha === true,
+          // O perfil exige a verificação em duas etapas e ela não está ligada: só a tela de ativação abre até ligar
+          ativarDoisFatores: precisaAtivarDoisFatores(usuario),
+          // Perfil somente leitura (o Contador): o middleware recusa as gravações (lib/acesso/somente-leitura)
+          somenteLeitura: acessoAtual(usuario).somenteLeitura,
         };
       },
     }),

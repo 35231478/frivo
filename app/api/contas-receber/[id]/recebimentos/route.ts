@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { diaQueExiste } from "@/lib/validations";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
-import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
+import { ErroConta, corpoErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 import { motivoEncargosRecebimento } from "@/lib/financeiro/detalhe-lancamento";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -15,7 +16,7 @@ const encargo = z.preprocess((v) => (v === "" || v == null ? undefined : Number(
 const schema = z.object({
   /** Sem valor = o que falta receber (baixa total) */
   valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().optional()),
-  data: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Informe a data do recebimento"),
+  data: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Informe a data do recebimento").refine(diaQueExiste, "Data do recebimento inválida"),
   formaPagamento: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).optional().nullable(),
   contaBancariaId: z.string().optional().nullable(),
   comentario: z.string().max(500).optional().nullable(),
@@ -90,7 +91,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
     return NextResponse.json({ ok: true, ...r }, { status: 201 });
   } catch (e) {
-    if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     throw e;
   }
 }

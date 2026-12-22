@@ -13,6 +13,7 @@ import { Modal } from "@/components/ui/modal";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
 import { OQueLevarDaOs } from "@/components/tecnico/o-que-levar";
+import { BlocoAntesDeComecar } from "@/components/tecnico/antes-de-comecar";
 import { ChegadaNaOs } from "@/components/tecnico/aviso-cliente";
 import { BotaoComentarios } from "@/components/tecnico/comentarios";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
@@ -176,6 +177,8 @@ export function TopoOs({ r, x, agora, previa, acoes }: {
           <p className="text-base text-ink whitespace-pre-line break-words" data-descricao>{oQueFazer}</p>
         </section>
       )}
+      {/* Frivo IA: o que os registros do local dizem antes de começar (recolhido; sem nada a dizer, não aparece) */}
+      <BlocoAntesDeComecar r={r} x={x} />
       {/* O resto, recolhido: endereço, dado de escritório, chegada de hoje e o que levar */}
       <div className={cn(CARTAO_DETALHES, "overflow-hidden")}>
         <button type="button" onClick={() => setDetalhes((v) => !v)} aria-expanded={detalhes} aria-controls="detalhes-os" aria-label="Detalhes da OS" data-abrir-detalhes

@@ -24,8 +24,8 @@ export default async function ContasPagarPage({
 }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("financeiro");
-  if (!pode(session!.user!.permissoes, "financeiro", "visualizar", session!.user!.role)) redirect("/sem-permissao");
-  const u = session!.user!;
+  if (!pode(session.user.permissoes, "financeiro", "visualizar", session.user.role)) redirect("/sem-permissao");
+  const u = session.user;
   const empresaId = u.empresaId;
   // Atalho para a mesma importação de XML do Estoque (importar exige Estoque › gerenciar)
   const podeImportarNf = pode(u.permissoes, "estoque", "gerenciar", u.role);
