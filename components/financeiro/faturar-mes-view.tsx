@@ -44,8 +44,10 @@ function LinhaOrigem({ linha, marcada, habilitada, alternar }: { linha: LinhaAFa
       <td className={cn("py-2.5 pr-3 w-10", linha.dentroDe ? "pl-10" : "pl-4")}>
         <Caixa marcada={ativa} desabilitada={!habilitada} onChange={alternar} rotulo={`${linha.titulo}: cobrar nesta fatura`} />
       </td>
-      <td className="py-2.5 pr-3 w-28 text-xs text-ink-muted">{linha.dentroDe ? "OS do contrato" : ROTULO_TIPO[linha.tipo]}</td>
+      {/* Celular: sem a coluna do tipo (ele vai para baixo do título) e os valores sem largura fixa, para a linha caber */}
+      <td className="py-2.5 pr-3 w-28 text-xs text-ink-muted max-md:hidden">{linha.dentroDe ? "OS do contrato" : ROTULO_TIPO[linha.tipo]}</td>
       <td className="py-2.5 pr-3">
+        <span className="md:hidden block text-[11px] text-ink-muted" data-tipo-celular>{linha.dentroDe ? "OS do contrato" : ROTULO_TIPO[linha.tipo]}</span>
         <Link href={linha.href} className="font-medium text-ink hover:text-primary-600 hover:underline" target="_blank">{linha.titulo}</Link>
         {linha.detalhe && <span className="text-ink-muted"> · {linha.detalhe}</span>}
         {linha.bloqueio && (
@@ -55,8 +57,8 @@ function LinhaOrigem({ linha, marcada, habilitada, alternar }: { linha: LinhaAFa
           </span>
         )}
       </td>
-      <td className="py-2.5 pr-3 w-36 text-right tabular-nums">{linha.retencoes > 0 ? formatarMoeda(linha.retencoes) : "—"}</td>
-      <td className="py-2.5 pr-4 w-36 text-right tabular-nums font-medium">{formatarMoeda(linha.valor)}</td>
+      <td className="py-2.5 pr-3 md:w-36 text-right tabular-nums whitespace-nowrap">{linha.retencoes > 0 ? formatarMoeda(linha.retencoes) : "—"}</td>
+      <td className="py-2.5 pr-4 md:w-36 text-right tabular-nums font-medium whitespace-nowrap">{formatarMoeda(linha.valor)}</td>
     </tr>
   );
 }
@@ -69,6 +71,19 @@ function BlocoCliente({ cliente, marcadas, setMarcadas }: {
   const t = totaisDoCliente(cliente, marcadas);
   const todas = livres.length > 0 && livres.every((l) => marcadas.has(l.chave));
   const algumas = livres.some((l) => marcadas.has(l.chave));
+  const resumoTexto = validas.length ? `${plural(validas.length, "item", "itens")} nesta fatura` : "Nada marcado: fica para o próximo faturamento";
+  const nome = (
+    <span className="inline-flex items-center gap-2 flex-wrap">
+      {cliente.nome}
+      {cliente.comAprovacao && (
+        <span className="inline-flex items-center" data-com-aprovacao>
+          <StatusPill tom="acento" tamanho="sm">Com aprovação</StatusPill>
+          <Dica rotulo="Com aprovação" texto="A fatura vai antes para o cliente aprovar como boletim de medição, pelo link. Aprovada, a nota sai." />
+        </span>
+      )}
+      {cliente.porContrato && <StatusPill tom="previsto" tamanho="sm" data-por-contrato>Uma fatura por contrato</StatusPill>}
+    </span>
+  );
   function alternarCliente() {
     setMarcadas((s) => {
       const n = new Set(s);
@@ -91,20 +106,11 @@ function BlocoCliente({ cliente, marcadas, setMarcadas }: {
             <th className="py-3 pl-4 pr-3 w-10 text-left">
               <Caixa marcada={todas} parcial={!todas && algumas} desabilitada={!livres.length} onChange={alternarCliente} rotulo={`${cliente.nome}: marcar tudo`} data-marcar-cliente />
             </th>
-            <th className="py-3 pr-3 text-left font-semibold text-ink" colSpan={2}>
-              <span className="inline-flex items-center gap-2 flex-wrap">
-                {cliente.nome}
-                {cliente.comAprovacao && (
-                  <span className="inline-flex items-center" data-com-aprovacao>
-                    <StatusPill tom="acento" tamanho="sm">Com aprovação</StatusPill>
-                    <Dica rotulo="Com aprovação" texto="A fatura vai antes para o cliente aprovar como boletim de medição, pelo link. Aprovada, a nota sai." />
-                  </span>
-                )}
-                {cliente.porContrato && <StatusPill tom="previsto" tamanho="sm" data-por-contrato>Uma fatura por contrato</StatusPill>}
-              </span>
-            </th>
-            <th className="py-3 pr-3 w-36 text-right text-xs font-medium text-ink-muted">Retenções</th>
-            <th className="py-3 pr-4 w-36 text-right text-xs font-medium text-ink-muted">Valor</th>
+            {/* O nome do cliente ocupa o tipo e o título; no celular, sem a coluna do tipo, só o título */}
+            <th className="py-3 pr-3 text-left font-semibold text-ink max-md:hidden" colSpan={2}>{nome}</th>
+            <th className="py-3 pr-3 text-left font-semibold text-ink md:hidden">{nome}</th>
+            <th className="py-3 pr-3 md:w-36 text-right text-xs font-medium text-ink-muted">Retenções</th>
+            <th className="py-3 pr-4 md:w-36 text-right text-xs font-medium text-ink-muted">Valor</th>
           </tr>
         </thead>
         <tbody>
@@ -115,9 +121,8 @@ function BlocoCliente({ cliente, marcadas, setMarcadas }: {
         <tfoot>
           <tr className="border-t border-surface-border bg-surface-alt/50">
             <td />
-            <td colSpan={2} className="py-2.5 pr-3 text-xs text-ink-muted" data-resumo-cliente>
-              {validas.length ? `${plural(validas.length, "item", "itens")} nesta fatura` : "Nada marcado: fica para o próximo faturamento"}
-            </td>
+            <td colSpan={2} className="py-2.5 pr-3 text-xs text-ink-muted max-md:hidden" data-resumo-cliente>{resumoTexto}</td>
+            <td className="py-2.5 pr-3 text-xs text-ink-muted md:hidden">{resumoTexto}</td>
             <td className="py-2.5 pr-3 text-right tabular-nums text-ink-muted">{t.retencoes > 0 ? formatarMoeda(t.retencoes) : "—"}</td>
             <td className="py-2.5 pr-4 text-right tabular-nums font-semibold text-ink" data-total-cliente>{formatarMoeda(t.bruto)}</td>
           </tr>
@@ -249,15 +254,16 @@ export function FaturarMesView({ dados }: { dados: AFaturar }) {
 
       {dados.clientes.length > 0 && (
         <div className="sticky bottom-0 z-10 -mx-1 px-1" data-rodape-a-faturar>
-          <div className="card flex items-center justify-between gap-6 px-5 py-3 shadow-lg">
+          {/* Celular: quebra linha, e o Gerar faturas vai para baixo, na largura toda (antes ficava fora da tela) */}
+          <div className="card flex items-center justify-between gap-6 px-5 py-3 shadow-lg max-md:flex-wrap max-md:gap-3 max-md:px-4">
             <p className="text-sm text-ink-muted" data-contagem>
               {t.itens ? `${plural(t.clientes, "cliente", "clientes")} · ${plural(t.itens, "item marcado", "itens marcados")}` : "Nada marcado"}
             </p>
-            <div className="flex items-center gap-8">
+            <div className="flex items-center gap-8 max-md:w-full max-md:flex-wrap max-md:gap-x-4 max-md:gap-y-2 max-md:justify-between">
               <div className="text-right"><p className="text-xs text-ink-muted">Total bruto</p><p className="text-sm font-semibold tabular-nums" data-total-bruto>{formatarMoeda(t.bruto)}</p></div>
               <div className="text-right"><p className="text-xs text-ink-muted inline-flex items-center gap-1">Retenções previstas <Dica rotulo="Retenções previstas" texto="As retenções dos serviços de cada item (ISS retido e federais), pelo cadastro do serviço. O valor final sai na fatura." /></p><p className="text-sm font-semibold tabular-nums" data-total-retencoes>{formatarMoeda(t.retencoes)}</p></div>
               <div className="text-right"><p className="text-xs text-ink-muted">Total líquido</p><p className="text-base font-bold tabular-nums text-ink" data-total-liquido>{formatarMoeda(t.liquido)}</p></div>
-              <button type="button" className="btn-primary inline-flex items-center gap-2" onClick={gerar} disabled={!t.clientes || gerando} data-gerar-faturas>
+              <button type="button" className="btn-primary inline-flex items-center gap-2 max-md:w-full max-md:justify-center" onClick={gerar} disabled={!t.clientes || gerando} data-gerar-faturas>
                 <Receipt className="w-4 h-4" /> {gerando ? "Gerando…" : "Gerar faturas"}
               </button>
             </div>

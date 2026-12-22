@@ -128,3 +128,24 @@ describe("ícone de ajuda da faixa de totais no celular", () => {
     expect(ler("components/listagem/faixa-resumo.tsx")).toContain('<span className="absolute top-1.5 right-2 print:hidden"><Dica');
   });
 });
+
+describe("Faturar o mês no celular", () => {
+  const c = () => ler("components/financeiro/faturar-mes-view.tsx");
+  it("a tabela cabe: abaixo do md o tipo vai para baixo do título e os valores não têm largura fixa (antes o card cortava o Valor)", () => {
+    const s = c();
+    expect(s).toContain('<td className="py-2.5 pr-3 w-28 text-xs text-ink-muted max-md:hidden">');
+    expect(s).toMatch(/<span className="md:hidden block text-\[11px\] text-ink-muted" data-tipo-celular>/);
+    expect(s).toContain('<td className="py-2.5 pr-3 md:w-36 text-right tabular-nums whitespace-nowrap">');
+    expect(s).toContain('<td className="py-2.5 pr-4 md:w-36 text-right tabular-nums font-medium whitespace-nowrap">');
+    // sem a coluna do tipo, o nome do cliente e o resumo ocupam 1 coluna no celular e 2 no computador
+    expect(s).toMatch(/<th className="py-3 pr-3 text-left font-semibold text-ink max-md:hidden" colSpan=\{2\}>\{nome\}<\/th>\s*<th className="py-3 pr-3 text-left font-semibold text-ink md:hidden">\{nome\}<\/th>/);
+    expect(s).toMatch(/<td colSpan=\{2\} className="py-2\.5 pr-3 text-xs text-ink-muted max-md:hidden" data-resumo-cliente>\{resumoTexto\}<\/td>\s*<td className="py-2\.5 pr-3 text-xs text-ink-muted md:hidden">\{resumoTexto\}<\/td>/);
+  });
+
+  it("o rodapé quebra linha e o Gerar faturas fica à vista, na largura toda (antes ficava fora da tela)", () => {
+    const s = c();
+    expect(s).toContain('<div className="card flex items-center justify-between gap-6 px-5 py-3 shadow-lg max-md:flex-wrap max-md:gap-3 max-md:px-4">');
+    expect(s).toContain('<div className="flex items-center gap-8 max-md:w-full max-md:flex-wrap max-md:gap-x-4 max-md:gap-y-2 max-md:justify-between">');
+    expect(s).toMatch(/className="btn-primary inline-flex items-center gap-2 max-md:w-full max-md:justify-center" onClick=\{gerar\}/);
+  });
+});
