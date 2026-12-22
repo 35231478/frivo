@@ -4,7 +4,7 @@ import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { notFound } from "next/navigation";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
-import { PageHeader } from "@/components/ui/page-header";
+import { TelaCheia } from "@/components/ui/tela-cheia";
 import { EditarDespesa } from "@/components/financeiro/lancamento/editar-despesa";
 import { dadosDoEditarPagar } from "@/lib/financeiro/conta-pagar-editar-server";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
@@ -31,9 +31,9 @@ export default async function EditarContaPagarPage({ params }: { params: Promise
   }
 
   return (
-    <div>
-      <PageHeader title={`Editar ${r.conta.numero}`} description={r.subtitulo ?? undefined} dica={AJUDA} backHref="/financeiro/contas-pagar" />
+    // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o X, o Voltar e o Esc voltam para a lista
+    <TelaCheia titulo={`Editar ${r.conta.numero}`} dica={AJUDA} lista="/financeiro/contas-pagar" aoLadoDoTitulo={r.subtitulo ?? undefined}>
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><EditarDespesa conta={r.conta} /></ProtegerSaida>
-    </div>
+    </TelaCheia>
   );
 }

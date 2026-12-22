@@ -69,6 +69,10 @@ const TELAS = {
   cumprimento: { rota: "/ordens/cumprimento" },
   "custo-encargos": { rota: "/financeiro/custo-pessoal/encargos" },
   "importar-receber": { rota: "/financeiro/contas-receber/importar" },
+  // Tela cheia (22/12): criar, editar e detalhe do financeiro como no Conta Azul
+  "despesa-editar": { rota: "/financeiro/contas-pagar/cmxi7930c03oo7dwpm2nvcmhc/editar" },
+  "fatura-nova": { rota: "/financeiro/faturas/nova" },
+  "conta-editar": { rota: "/financeiro/contas-financeiras/cmxi792ry03h07dwpzrv0fgds/editar" },
   "receber-acoes": { rota: "/financeiro/contas-receber", antes: clicar('tbody [data-acao="menu"]') },
   "pagar-acoes": { rota: "/financeiro/contas-pagar", antes: clicar('tbody [data-acao="menu"]') },
   "extrato-acoes": { rota: "/financeiro/extrato", antes: clicar('tbody [data-acao="menu"]') },
@@ -114,7 +118,21 @@ try {
           }
           return Math.round(max);
         }).catch(() => 0);
-        console.log(`${arquivo} conteudo=${larg}`);
+        // Do topo da janela ao primeiro campo do formulário (fora do cabeçalho, do menu e da busca)
+        const campo = await page.evaluate(() => {
+          const els = [...document.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea, [role=combobox]")];
+          const tops = els.filter((el) => !el.closest("header:not([data-tela-cheia-barra]), nav, aside") && el.getClientRects().length)
+            .map((el) => el.getBoundingClientRect().top).filter((t) => t > 0);
+          return tops.length ? Math.round(Math.min(...tops)) : 0;
+        }).catch(() => 0);
+        // Do topo ao 1º cartão do conteúdo (as telas sem campo, como a conta financeira)
+        const bloco = await page.evaluate(() => {
+          const els = [...document.querySelectorAll('section, .card-padded, [class*="rounded-card"]')];
+          const tops = els.filter((el) => !el.closest("header, nav, aside, [role=menu]") && el.getClientRects().length)
+            .map((el) => el.getBoundingClientRect().top).filter((t) => t > 0);
+          return tops.length ? Math.round(Math.min(...tops)) : 0;
+        }).catch(() => 0);
+        console.log(`${arquivo} conteudo=${larg} campo=${campo} bloco=${bloco}`);
       } catch (e) {
         console.error(`${nome} ${w}: ${e.message.split("\n")[0]}`);
       } finally {

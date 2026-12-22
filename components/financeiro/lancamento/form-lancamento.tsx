@@ -19,6 +19,7 @@ import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/compon
 import { TabelaParcelas, mudarParcela } from "@/components/financeiro/editor-parcelas";
 import { chaveHojeBR } from "@/lib/fuso";
 import { escPodeSair, marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
+import { RodapeTelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import {
   CONFIG_LANCAMENTO, avisoParcelas, corpoDoLancamento, opcoesColaboradores, type DadosLancamento, type TipoLancamento,
 } from "@/lib/financeiro/lancamento";
@@ -277,7 +278,9 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   // Na página (Nova receita/despesa, Editar), o Esc é o Voltar, como no Conta Azul: com alteração, o aviso de sair da
   // página (ProtegerSaida) pergunta "Descartar edições?"; sem, sai. Com uma janela, menu ou lista aberta, o Esc é dela.
   // Empilhado no detalhe (noPainel), o Esc é da camada do painel
-  const naPagina = !edicao?.noPainel;
+  // Na tela cheia (components/ui/tela-cheia.tsx), o Esc, o X e o Voltar são dela: voltam para a tela de onde a pessoa veio
+  const telaCheia = useTelaCheia();
+  const naPagina = !edicao?.noPainel && !telaCheia;
   useEffect(() => {
     if (!naPagina || salvando) return;
     const tecla = (e: KeyboardEvent) => {
@@ -472,6 +475,12 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     marcarFormularioSalvo();
     // Empilhado no detalhe: volta para ele (ou abre o Informar), sem sair da lista
     if (e.noPainel) { (depois === "informar" && e.noPainel.informar ? e.noPainel.informar.onSalvo : e.noPainel.onSalvo)(); return; }
+    sairDepoisDeSalvar();
+  }
+
+  /** Salvo: a tela de onde a pessoa veio (na tela cheia) ou a lista, já com a conta nova */
+  function sairDepoisDeSalvar() {
+    if (telaCheia) return telaCheia.voltar({ salvo: true });
     router.push(cfg.lista);
     router.refresh();
   }
@@ -520,11 +529,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       else toast(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma);
       marcarFormularioSalvo();
       aoSalvar?.();
-      if (depois === "voltar") {
-        router.push(cfg.lista);
-        router.refresh();
-        return;
-      }
+      if (depois === "voltar") return sairDepoisDeSalvar();
       // Clonar: tudo continua preenchido, menos os anexos. Nova em branco: competência hoje e a conta padrão.
       setAnexos([]);
       setComDocumento(false);
@@ -534,6 +539,50 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     } catch { erros.definirGeral("Erro de conexão."); } finally { setSalvando(false); }
   }
 
+  const botoesDoRodape = (
+    <>
+            <Button type="button" variant="secondary" onClick={() => (edicao?.noPainel ? edicao.noPainel.onVoltar() : telaCheia ? telaCheia.voltar() : router.back())} disabled={salvando && !!edicao?.noPainel} data-voltar>Voltar</Button>
+            {edicao?.noPainel?.informar ? (
+              <div className="flex items-center justify-end gap-2 min-w-0">
+                <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-64" ocupado={false} dadosGatilho={{ "data-mais-salvar": "" }}
+                  gatilho={<>Mais <ChevronDown className="w-4 h-4" /></>}
+                  classeGatilho="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-lg text-sm font-semibold bg-white border border-surface-border text-ink hover:bg-surface-alt whitespace-nowrap">
+                  {(fechar) => (
+                    <ItemMenu id="salvar-informar" icone={CheckCircle2} desabilitado={!!edicao.noPainel!.informar!.motivo || salvando} motivo={edicao.noPainel!.informar!.motivo}
+                      onClick={() => { fechar(); void salvar("informar"); }}>
+                      {edicao.noPainel!.informar!.rotulo}
+                    </ItemMenu>
+                  )}
+                </MenuAcoes>
+                <Button type="button" loading={salvando} onClick={() => salvar("voltar")} data-salvar>Salvar</Button>
+              </div>
+            ) : edicao ? (
+              <Button type="button" loading={salvando} onClick={() => salvar("voltar")} data-salvar>Salvar</Button>
+            ) : (
+            <div className="inline-flex" data-salvar-dividido>
+              <Button type="button" loading={salvando} onClick={() => salvar("voltar")} className="rounded-r-none" data-salvar>Salvar</Button>
+              <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-56" ocupado={false}
+                gatilho={<ChevronDown className="w-4 h-4" />} dadosGatilho={{ "data-salvar-mais": "" }}
+                classeGatilho="inline-flex items-center px-2.5 rounded-r-lg rounded-l-none border-l border-white/30 bg-acento text-white hover:bg-acento-hover disabled:opacity-60">
+                {(fechar) => (
+                  <>
+                    <ItemMenu id="salvar-clonar" icone={Copy} onClick={() => { fechar(); void salvar("clonar"); }}>Salvar e clonar</ItemMenu>
+                    <ItemMenu id="salvar-nova" icone={FilePlus2} onClick={() => { fechar(); void salvar("nova"); }}>Salvar e nova em branco</ItemMenu>
+                  </>
+                )}
+              </MenuAcoes>
+            </div>
+            )}
+    </>
+  );
+  // O rodapé de antes: o cartão preso ao pé da página (e do detalhe, empilhado)
+  const rodapeDaPagina = (
+    <div className={cn("sticky z-20", edicao?.noPainel ? "bottom-0" : "bottom-0 lg:bottom-4")} data-rodape-lancamento>
+      <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
+        {botoesDoRodape}
+      </div>
+    </div>
+  );
   return (
     <ErrosDoFormulario valor={erros}>
       <div ref={erros.ref} className="space-y-5 pb-4" data-form-lancamento={tipo} key={versao}>
@@ -543,11 +592,11 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
         <section className={CARD} aria-labelledby="titulo-info-lancamento" data-bloco="informacoes">
           <h2 id="titulo-info-lancamento" className={TITULO}>Informações do lançamento</h2>
-          {/* Como no CA (a11): contraparte, competência, descrição e valor numa linha só. No celular: a contraparte em
-              cima, competência e valor lado a lado e a descrição embaixo (grid denso) */}
-          <div className="grid grid-cols-2 grid-flow-row-dense lg:grid-flow-row lg:grid-cols-[minmax(0,1.2fr)_210px_minmax(0,1.8fr)_170px] gap-4" data-linha-contraparte>
+          {/* Como no CA (Nova receita, 22/12): a contraparte sozinha na 1ª linha; na 2ª, competência, descrição e valor.
+              No celular, como antes: a contraparte em cima, competência e valor lado a lado e a descrição embaixo */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-linha-contraparte>
             <FormField label={cfg.contraparte} name={cfg.campoContraparte} valor={f.contraparteId} required={cfg.contraparteObrigatoria}
-              hint={edicao?.contraparteTravada ?? destaque("contraparte").hint} className={cn("col-span-2 lg:col-span-1", destaque("contraparte").className)}>
+              hint={edicao?.contraparteTravada ?? destaque("contraparte").hint} className={destaque("contraparte").className}>
               {tipo === "receita"
                 ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} />
                 : <SeletorCadastro entidade="fornecedores" valor={f.contraparteId} vazio="Opcional" editavel={!edicao?.contraparteTravada}
@@ -555,6 +604,8 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
                     onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte}
                     cadastroSugerido={!edicao && comDocumento ? cadastroContraparte : null} />}
             </FormField>
+          </div>
+          <div className="grid grid-cols-2 grid-flow-row-dense lg:grid-flow-row lg:grid-cols-[210px_minmax(0,1fr)_200px] gap-4" data-linha-descricao>
             <FormField label="Data de competência" name="dataCompetencia" valor={f.competencia} required={!legado.competencia} dica={cfg.ajudaCompetencia}
               {...destaque("dataCompetencia")}>
               <InputData value={f.competencia} onChange={(v) => upd("competencia", v)} aria-label="Data de competência" />
@@ -765,42 +816,12 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
         {/* PR E: empilhado no detalhe, o rodapé fica no pé do painel (bottom-0) e o Voltar volta um nível */}
         {/* No celular, bottom-0: o sticky conta a partir do padding do <main> (pb-24, que já passa da barra de baixo). Com
             bottom-20 ele subia mais 80px e, no fim da rolagem, cobria o fim do último cartão (a aba Anexo) */}
-        <div className={cn("sticky z-20", edicao?.noPainel ? "bottom-0" : "bottom-0 lg:bottom-4")} data-rodape-lancamento>
-          <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
-            <Button type="button" variant="secondary" onClick={() => (edicao?.noPainel ? edicao.noPainel.onVoltar() : router.back())} disabled={salvando && !!edicao?.noPainel} data-voltar>Voltar</Button>
-            {edicao?.noPainel?.informar ? (
-              <div className="flex items-center justify-end gap-2 min-w-0">
-                <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-64" ocupado={false} dadosGatilho={{ "data-mais-salvar": "" }}
-                  gatilho={<>Mais <ChevronDown className="w-4 h-4" /></>}
-                  classeGatilho="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-lg text-sm font-semibold bg-white border border-surface-border text-ink hover:bg-surface-alt whitespace-nowrap">
-                  {(fechar) => (
-                    <ItemMenu id="salvar-informar" icone={CheckCircle2} desabilitado={!!edicao.noPainel!.informar!.motivo || salvando} motivo={edicao.noPainel!.informar!.motivo}
-                      onClick={() => { fechar(); void salvar("informar"); }}>
-                      {edicao.noPainel!.informar!.rotulo}
-                    </ItemMenu>
-                  )}
-                </MenuAcoes>
-                <Button type="button" loading={salvando} onClick={() => salvar("voltar")} data-salvar>Salvar</Button>
-              </div>
-            ) : edicao ? (
-              <Button type="button" loading={salvando} onClick={() => salvar("voltar")} data-salvar>Salvar</Button>
-            ) : (
-            <div className="inline-flex" data-salvar-dividido>
-              <Button type="button" loading={salvando} onClick={() => salvar("voltar")} className="rounded-r-none" data-salvar>Salvar</Button>
-              <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-56" ocupado={false}
-                gatilho={<ChevronDown className="w-4 h-4" />} dadosGatilho={{ "data-salvar-mais": "" }}
-                classeGatilho="inline-flex items-center px-2.5 rounded-r-lg rounded-l-none border-l border-white/30 bg-acento text-white hover:bg-acento-hover disabled:opacity-60">
-                {(fechar) => (
-                  <>
-                    <ItemMenu id="salvar-clonar" icone={Copy} onClick={() => { fechar(); void salvar("clonar"); }}>Salvar e clonar</ItemMenu>
-                    <ItemMenu id="salvar-nova" icone={FilePlus2} onClick={() => { fechar(); void salvar("nova"); }}>Salvar e nova em branco</ItemMenu>
-                  </>
-                )}
-              </MenuAcoes>
-            </div>
-            )}
-          </div>
-        </div>
+                {/* Na tela cheia, o rodapé fixo dela (Voltar à esquerda e Salvar à direita, nas bordas do conteúdo) */}
+        {edicao?.noPainel ? rodapeDaPagina : (
+          <RodapeTelaCheia fora={rodapeDaPagina}>
+            <div className="flex items-center justify-between gap-3" data-rodape-lancamento="tela-cheia">{botoesDoRodape}</div>
+          </RodapeTelaCheia>
+        )}
       </div>
     </ErrosDoFormulario>
   );
