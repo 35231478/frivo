@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { ean13DoGtin } from "@/lib/produtos/ean";
@@ -15,8 +14,7 @@ export const metadata: Metadata = { title: "Etiquetas de produto" };
  * Só produtos da empresa da sessão; a ordem é a da seleção.
  */
 export default async function EtiquetasProdutoPage({ searchParams }: { searchParams: Promise<{ ids?: string }> }) {
-  const session = await auth();
-  if (!session?.user) redirect("/login");
+  const session = await exigirSessao();
   const empresaId = session.user.empresaId;
   const ids = [...new Set((await searchParams).ids?.split(",").map((s) => s.trim()).filter(Boolean) ?? [])].slice(0, MAX_ETIQUETAS_PRODUTO);
   const [empresa, produtos] = await Promise.all([
