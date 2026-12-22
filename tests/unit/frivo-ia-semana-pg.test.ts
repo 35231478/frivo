@@ -30,6 +30,8 @@ const DIA = 86_400_000;
 const diaDaqui = (n: number) => new Date(AGORA.getTime() + n * DIA).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 const meiaNoite = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
+/** A outra empresa: um id que não se forma por acaso ("e2" aparecia, por sorteio, no token assinado do botão) */
+const OUTRA = "empresa-outra";
 const entrar = (empresaId = "e1", id = "u1", role = "ADMIN", permissoes: Permissoes = permissoesTotais(), tecnicoId?: string) => {
   sessao.atual = { user: { id, name: "Ana", email: `${id}@x.com`, empresaId, role, permissoes, tecnicoId } };
 };
@@ -73,7 +75,7 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 6: Sua semana e níveis de autonomia (P
     await import("@/app/api/ia/acoes/route");
 
     const hoje = diaDaqui(0);
-    for (const e of ["e1", "e2"]) {
+    for (const e of ["e1", OUTRA]) {
       const sufixo = e === "e1" ? "" : " da Outra";
       await prisma.empresa.create({ data: { id: e, nome: `Empresa ${e}`, cnpj: `12.345.678/000${e === "e1" ? 1 : 2}-90`, email: `${e}@x.com` } });
       await prisma.usuario.create({ data: { id: e === "e1" ? "u1" : "u2", empresaId: e, nome: "Ana", email: `ana-${e}@x.com`, senha: "x", role: "ADMIN" } });
@@ -136,7 +138,7 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 6: Sua semana e níveis de autonomia (P
       expect(cartao(cs, "agenda")).toMatchObject({ numero: 1, itens: [expect.objectContaining({ rotulo: "Rafael Souza" })] });
       expect(cartao(cs, "repetido")).toMatchObject({ numero: 1, itens: [expect.objectContaining({ href: "/equipamentos/eq-e1", detalhe: expect.stringContaining("Atenção em 2 visitas") })] });
       const tudo = JSON.stringify(cs);
-      for (const x of ["da Outra", "CT-SIGILO", "-e2", "e2"]) expect(tudo).not.toContain(x);
+      for (const x of ["da Outra", "CT-SIGILO", OUTRA]) expect(tudo).not.toContain(x);
     });
 
     it("cada cartão traz a ação preparada (nível 2), assinada e sem nada gravado", async () => {
@@ -181,7 +183,7 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 6: Sua semana e níveis de autonomia (P
       expect(uso).toMatchObject({ empresaId: "e1", usuarioId: "u1", pergunta: "Autonomia: Abrir OS de Preparar e confirmar para Só mostrar" });
       expect(uso.ferramentas).toEqual(["autonomia:abrir_os", "nivel:2>1"]);
       // a outra empresa continua no padrão
-      entrar("e2", "u2");
+      entrar(OUTRA, "u2");
       expect((await autonomia("GET")).json.niveis.abrir_os).toBe(2);
       entrar();
       expect((await autonomia("PUT", { tipo: "abrir_os", nivel: 2 })).status).toBe(200);
@@ -274,7 +276,7 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 6: Sua semana e níveis de autonomia (P
       expect(r.status, JSON.stringify(r.json)).toBe(200);
       expect(r.json.feito.texto).toMatch(/fatura/i);
       expect(await prisma.medicao.count({ where: { empresaId: "e1" } })).toBe(antes + 1);
-      expect(await prisma.medicao.count({ where: { empresaId: "e2" } })).toBe(0);
+      expect(await prisma.medicao.count({ where: { empresaId: OUTRA } })).toBe(0);
       expect(cartao(await semana(), "faturamento")).toMatchObject({ numero: 0, acao: null });
     });
 
@@ -285,11 +287,11 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 6: Sua semana e níveis de autonomia (P
       expect(r.status, JSON.stringify(r.json)).toBe(200);
       expect(await prisma.pmocExecucao.count({ where: { pmocId: "p-e1", ordemServicoId: { not: null } } })).toBeGreaterThan(antes);
       expect(cartao(await semana(), "pmoc")).toMatchObject({ numero: 0, acao: null });
-      expect(await prisma.ordemServico.count({ where: { empresaId: "e2" } })).toBe(2);
+      expect(await prisma.ordemServico.count({ where: { empresaId: OUTRA } })).toBe(2);
     });
 
     it("selo de outra empresa: recusado", async () => {
-      entrar("e2", "u2");
+      entrar(OUTRA, "u2");
       const p = cartao(await semana(), "faturamento").acao;
       entrar();
       expect((await confirmar(p.token)).status).toBe(400);
@@ -325,22 +327,22 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 6: Sua semana e níveis de autonomia (P
     it("rotina do nível 3: só com o segredo; roda em nome de quem ligou e para se a pessoa perde a permissão", async () => {
       const cron = await import("@/app/api/cron/ia-autonomia/route");
       expect((await cron.GET(new NextRequest("http://localhost/api/cron/ia-autonomia"))).status).toBe(401);
-      // e2 no nível 3, com um item novo para gerar
-      entrar("e2", "u2");
+      // A outra empresa no nível 3, com um item novo para gerar
+      entrar(OUTRA, "u2");
       expect((await autonomia("PUT", { tipo: "gerar_os_pmoc", nivel: 3 })).status).toBe(200);
       const res = await cron.GET(new NextRequest("http://localhost/api/cron/ia-autonomia", { headers: { authorization: "Bearer segredo-do-cron" } }));
       const j = await res.json();
       expect(res.status).toBe(200);
       expect(j).toMatchObject({ ok: true, empresas: 1 });
       expect(j.criadas).toBeGreaterThan(0);
-      expect(await prisma.iaUso.findFirst({ where: { empresaId: "e2", origem: "ia_automatica" } })).toMatchObject({ usuarioId: "u2", modelo: "rotina" });
+      expect(await prisma.iaUso.findFirst({ where: { empresaId: OUTRA, origem: "ia_automatica" } })).toMatchObject({ usuarioId: "u2", modelo: "rotina" });
       expect(await prisma.pmocExecucao.count({ where: { pmocId: "p-e1", ordemServico: { criadoPorId: "u2" } } })).toBe(0);
       // Sua semana conta o que a rotina fez
       expect(cartao(await semana(), "pmoc").feito).toMatch(/pela rotina em/);
       // quem ligou virou técnico: a rotina para
       await prisma.usuario.update({ where: { id: "u2" }, data: { role: "TECNICO" } });
       const { rodarAutonomiaNivel3 } = await import("@/lib/ia/autonomia-rotina-server");
-      expect((await rodarAutonomiaNivel3()).puladas).toEqual([{ empresaId: "e2", motivo: "quem ligou não pode mais" }]);
+      expect((await rodarAutonomiaNivel3()).puladas).toEqual([{ empresaId: OUTRA, motivo: "quem ligou não pode mais" }]);
       await prisma.usuario.update({ where: { id: "u2" }, data: { role: "ADMIN" } });
     });
 
