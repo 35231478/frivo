@@ -1,13 +1,13 @@
 /**
  * Robô de varredura: rotinas automáticas (cron) com o relógio simulado (suíte própria, mesmo relatório, ROBO-xx).
  *
- * Para cada instante crítico (dia comum, 23:30 em Brasília com o UTC já no dia seguinte, 31/12 às 23:30 em Brasília com
- * o UTC já no ano novo, 1º/01 de manhã e 29/02), o robô sobe um servidor com o relógio naquele instante
+ * Para cada instante crítico (dia comum, 23:30 em Brasília com o UTC já no dia seguinte, 31/12 às 23:50 em Brasília com
+ * o UTC já no ano novo, 1º/01 às 00:10 e de manhã, 02/01 (sábado) e 29/02), o robô sobe um servidor com o relógio naquele instante
  * (tests/robo/relogio.cjs) e um segredo de cron local, e:
  *  - roda cada rotina do vercel.json (e a do push) DUAS vezes: as duas respondem 200, a primeira sem falha, e a
  *    segunda não cria nem envia nada de novo (as rotinas são idempotentes no mesmo dia);
  *  - confere a rotina sem o segredo (401);
- *  - "Faturar o mês sozinho" (ligado pelo robô no dia 1): em 31/12 às 23:30 de Brasília ainda não fatura; no dia 1º
+ *  - "Faturar o mês sozinho" (ligado pelo robô no dia 1): em 31/12 às 23:50 de Brasília ainda não fatura; no dia 1º
  *    fatura uma vez só;
  *  - o "Vencido há N dias" de contas a receber conta os dias pelo dia de Brasília;
  *  - as telas que dependem da data (painel, agenda, financeiro) abrem sem erro.
@@ -34,8 +34,10 @@ const SEGREDO_CRON = "robo-cron-local-nao-e-de-producao";
 export const CENARIOS = [
   { id: "dia-comum", nome: "Dia comum (21/12, 09:00 em Brasília)", agora: "2026-12-21T12:00:00Z", rapido: true },
   { id: "virada-dia", nome: "21/12 às 23:30 em Brasília (em UTC já é dia 22)", agora: "2026-12-22T02:30:00Z" },
-  { id: "virada-ano-br", nome: "31/12 às 23:30 em Brasília (em UTC já é 2027)", agora: "2027-01-01T02:30:00Z", faturarMes: "nao" },
+  { id: "virada-ano-br", nome: "31/12 às 23:50 em Brasília (em UTC já é 2027)", agora: "2027-01-01T02:50:00Z", faturarMes: "nao" },
+  { id: "meia-noite", nome: "1º/01/2027 às 00:10 em Brasília (20 minutos depois)", agora: "2027-01-01T03:10:00Z", faturarMes: "sim" },
   { id: "ano-novo", nome: "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)", agora: "2027-01-01T11:30:00Z", faturarMes: "sim", rapido: true },
+  { id: "sabado", nome: "02/01/2027, sábado, às 08:30 em Brasília", agora: "2027-01-02T11:30:00Z", faturarMes: "sim" },
   { id: "bissexto", nome: "29/02/2028 (ano bissexto)", agora: "2028-02-29T12:00:00Z" },
 ];
 
@@ -48,13 +50,19 @@ export const ROTINAS = [
   { url: "/api/cron/ocorrencias" },
   { url: "/api/cron/municipios" },
   { url: "/api/cron/push" },
+  { url: "/api/cron/compras-recorrentes" },
+  { url: "/api/cron/regua-cobranca" },
+  { url: "/api/cron/relatorios-agendados" },
+  { url: "/api/cron/resumo-financeiro" },
+  { url: "/api/cron/ia-autonomia" },
   { url: "/api/email/processar-lembretes" },
   { url: "/api/cron/conferir-boletos", fora: true },
   { url: "/api/fiscal/reconciliar", fora: true },
+  { url: "/api/cron/notas-recebidas", fora: true },
 ];
 
 /** Os contadores do que a rotina CRIA ou ENVIA: na segunda rodada do mesmo dia, todos têm de ser zero. */
-const CRIA = /^(novas|previsoes|contas|enviados|inseridos|escalonadas|lembretes|resumos|faturarMes|faturas|processadas|itens)$/;
+const CRIA = /^(novas|previsoes|contas|enviados|inseridos|escalonadas|lembretes|resumos|faturarMes|faturas|processadas|itens|geradas|pedidos|executadas)$/;
 /** Os contadores de falha: na primeira rodada, zero (menos nas rotinas que dependem de serviço de fora). */
 const FALHA = /^(falhas|erros)$/;
 
@@ -141,7 +149,7 @@ async function main() {
           }
           if (rot.url === "/api/cron/faturar-contratos" && c.faturarMes && r1.status === 200) {
             const n = r1.json?.faturarMes ?? 0;
-            if (c.faturarMes === "nao" && n > 0) problemas.push(`faturou o mês às 23:30 de 31/12 em Brasília (o mês ainda não acabou): faturarMes=${n}`);
+            if (c.faturarMes === "nao" && n > 0) problemas.push(`faturou o mês às 23:50 de 31/12 em Brasília (o mês ainda não acabou): faturarMes=${n}`);
             // a competência fica marcada na base: numa rodada local repetida, a rotina (certa) não fatura de novo
             const marca = path.join(o.saida, "rotinas", "faturar-mes-feito.json");
             const jaFeito = fs.existsSync(marca);
@@ -189,8 +197,8 @@ async function main() {
     }
     await ultimo?.parar();
     const descricao = [
-      "Cada rotina automática roda com o relógio do servidor simulado em instantes críticos: dia comum, 23:30 em Brasília com o UTC já no dia seguinte, 31/12 às 23:30 em Brasília com o UTC já no ano novo, 1º/01 de manhã e 29/02. O relógio simulado vale para o que o código calcula em JavaScript; o `now()` do banco continua o de verdade.",
-      "Em cada instante: cada rotina roda duas vezes (200 nas duas, a primeira sem falha, a segunda sem criar nem enviar nada de novo), a rotina sem o segredo dá 401, o Faturar o mês sozinho (ligado pelo robô no dia 1 e desligado no fim) não fatura em 31/12 às 23:30 de Brasília e fatura uma vez no dia 1º, o \"Vencido há N dias\" conta pelo dia de Brasília e as telas que dependem da data abrem. E-mail e rede de fora ficam bloqueados: nada sai.",
+      "Cada rotina automática roda com o relógio do servidor simulado em instantes críticos: dia comum, 23:30 em Brasília com o UTC já no dia seguinte, 31/12 às 23:50 em Brasília com o UTC já no ano novo, 1º/01 às 00:10 e de manhã, 02/01 (sábado) e 29/02. O relógio simulado vale para o que o código calcula em JavaScript; o `now()` do banco continua o de verdade.",
+      "Em cada instante: cada rotina roda duas vezes (200 nas duas, a primeira sem falha, a segunda sem criar nem enviar nada de novo), a rotina sem o segredo dá 401, o Faturar o mês sozinho (ligado pelo robô no dia 1 e desligado no fim) não fatura em 31/12 às 23:50 de Brasília e fatura uma vez no dia 1º, o \"Vencido há N dias\" conta pelo dia de Brasília e as telas que dependem da data abrem. E-mail e rede de fora ficam bloqueados: nada sai.",
     ].join("\n\n");
     const { json } = gravarSuite([o.relatorio, o.saida], "rotinas", { titulo: "rotinas automáticas com o relógio simulado", descricao, modo: o.modo, inicio, verificacoes });
     log(`fim: ${json.resumo.verificacoes} verificações, ${json.resumo.achados} achados`);
