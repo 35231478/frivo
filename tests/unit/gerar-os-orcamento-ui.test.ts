@@ -90,6 +90,18 @@ describe("orçamento aprovado sem OS", () => {
     expect(txt(caixa)).toBe("");
   });
 
+  it("com a OS cancelada: diz qual foi e oferece gerar outra; sem permissão de criar, só informa", async () => {
+    await montar({ osCancelada: { id: "os1", numero: "OS-0041" } });
+    expect(txt(caixa)).toContain("OS-0041");
+    expect(txt(caixa)).toContain("foi cancelada.");
+    expect($("[data-os-cancelada]")!.getAttribute("href")).toBe("/ordens/os1");
+    expect($("[data-gerar-os]")).not.toBeNull();
+    act(() => root.unmount()); caixa.remove();
+    await montar({ osCancelada: { id: "os1", numero: "OS-0041" }, podeCriar: false });
+    expect(txt(caixa)).toContain("OS-0041");
+    expect($("[data-gerar-os]")).toBeNull();
+  });
+
   it("o modal diz quantos itens vão (singular/plural) e carrega quem pode executar", async () => {
     await montar();
     await clicar($("[data-gerar-os]"));
