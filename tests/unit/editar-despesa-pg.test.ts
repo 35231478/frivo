@@ -133,6 +133,29 @@ describe.skipIf(!URL_PG)("Editar despesa e colaborador no seletor (PostgreSQL re
     expect(motivoContraparteTravada({ notaCompraId: null, reembolsoTipo: null, deDespesaCampo: false, deComissao: false })).toBeNull();
   });
 
+  it("aviso do caçador: a despesa de campo PAGA PELA EMPRESA não é reembolso: o fornecedor se escolhe; a do bolso segue travada", async () => {
+    const { dadosDoEditarPagar } = await import("@/lib/financeiro/conta-pagar-editar-server");
+    const ligada = async (pagamento: "EMPRESA" | "PROPRIO", n: number) => {
+      const c = await nova({ descricao: `Combustível ${n}`, valorTotal: 120 });
+      await prisma.contaPagar.update({ where: { id: c.json.id }, data: { fornecedorId: null, tecnicoId: null, fornecedor: "Despesa de campo — Rafael Lima" } });
+      await prisma.despesaCampo.create({ data: {
+        empresaId: "e1", tecnicoId: "t1", usuarioId: "uA", categoria: "COMBUSTIVEL", valor: 120, data: new Date("2026-12-10T00:00:00Z"),
+        pagamento, clientId: `campo-${n}`, criadoEm: new Date(), status: "APROVADA", contaPagarId: c.json.id,
+      } });
+      return c.json.id as string;
+    };
+    const daEmpresa = await ligada("EMPRESA", 1);
+    const r = await dadosDoEditarPagar("e1", daEmpresa, { role: "ADMIN" });
+    // Antes: "A conta de reembolso fica com o colaborador do reembolso." e o aviso "Sem cadastro: escolha o fornecedor"
+    expect(r).toMatchObject({ conta: { contraparteTravada: null, fornecedorTexto: null } });
+    expect((await editar(daEmpresa, { fornecedorId: "f1", tecnicoId: null })).status).toBe(200);
+    expect(await ler(daEmpresa)).toMatchObject({ fornecedorId: "f1", tecnicoId: null });
+
+    const doBolso = await ligada("PROPRIO", 2);
+    expect(await dadosDoEditarPagar("e1", doBolso, { role: "ADMIN" })).toMatchObject({ conta: { contraparteTravada: "A conta de reembolso fica com o colaborador do reembolso." } });
+    expect((await editar(doBolso, { fornecedorId: "f1", tecnicoId: null })).status).toBe(409);
+  });
+
   it("isolamento: na outra empresa o colaborador daqui não serve", async () => {
     como("e2");
     expect((await nova({ tecnicoId: "t1" })).status).toBe(400);

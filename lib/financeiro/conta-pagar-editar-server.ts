@@ -10,7 +10,7 @@ import type { ContaDoEditar } from "@/components/financeiro/lancamento/editar-de
 import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
 import { lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { regraSemFim } from "@/lib/financeiro/conta-pagar-recorrencia";
-import { aceitaObraNoEditar, contraparteDaConta, motivoContraparteTravada } from "@/lib/financeiro/lancamento";
+import { aceitaObraNoEditar, contraparteDaConta, motivoContraparteTravada, ehReembolsoDeCampo } from "@/lib/financeiro/lancamento";
 import { temModulo } from "@/lib/modulos/servidor";
 
 /** A data civil (AAAA-MM-DD) ou null */
@@ -29,7 +29,7 @@ export async function dadosDoEditarPagar(empresaId: string, id: string, quem: { 
     where: { id, empresaId },
     include: {
       tecnico: { select: { id: true, nome: true } },
-      despesaCampo: { select: { id: true } },
+      despesaCampo: { select: { id: true, pagamento: true } },
       _count: { select: { despesasReembolso: true, fechamentoLinhas: true } },
     },
   });
@@ -47,7 +47,7 @@ export async function dadosDoEditarPagar(empresaId: string, id: string, quem: { 
   ]);
   const travada = motivoContraparteTravada({
     notaCompraId: conta.notaCompraId, reembolsoTipo: conta.reembolsoTipo,
-    deDespesaCampo: !!conta.despesaCampo || conta._count.despesasReembolso > 0, deComissao: conta._count.fechamentoLinhas > 0,
+    deDespesaCampo: ehReembolsoDeCampo(conta), deComissao: conta._count.fechamentoLinhas > 0,
   });
 
   return {
@@ -56,7 +56,9 @@ export async function dadosDoEditarPagar(empresaId: string, id: string, quem: { 
     conta: {
       id: conta.id, numero: conta.numero,
       contraparteId: contraparteDaConta(conta),
-      fornecedorTexto: !conta.fornecedorId && !conta.tecnicoId && conta.fornecedor ? conta.fornecedor : null,
+      // A despesa de campo paga pela empresa nasce com "Despesa de campo — colaborador" no favorecido: não é um
+      // fornecedor antigo sem cadastro, então sem o aviso "Sem cadastro"
+      fornecedorTexto: !conta.fornecedorId && !conta.tecnicoId && conta.fornecedor && !conta.despesaCampo ? conta.fornecedor : null,
       fornecedorCnpj: conta.fornecedorCnpj,
       colaborador: conta.tecnico ? { id: conta.tecnico.id, nome: conta.tecnico.nome } : null,
       descricao: conta.descricao,
