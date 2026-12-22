@@ -14,12 +14,13 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { formatarMoeda } from "@/lib/utils";
 import { numeroFatura, rotuloMedicao, rotuloParcial, statusFaturamento, validarParcial, type FaturamentoOrigem } from "@/lib/faturamento/fatura";
 import { HistoricoFaturas, ResumoFaturamento } from "@/components/faturamento/faturas-da-venda";
+import { OPCOES_PARCELAS_FATURAR, useParcelasDaOrigem } from "@/components/faturamento/parcelas-da-origem";
 
 export interface FaturaExistente { id: string; numero: string; avulsa?: boolean | null }
 export type { FaturamentoOrigem };
 
-/** À vista ou em até 12 parcelas mensais (o servidor aceita até MAX_PARCELAS) */
-const OPCOES_PARCELAS = Array.from({ length: 12 }, (_, i) => i + 1);
+/** À vista ou em até 48 parcelas mensais, como o orçamento (o servidor aceita até MAX_PARCELAS) */
+const OPCOES_PARCELAS = OPCOES_PARCELAS_FATURAR;
 
 /** Onde a fatura (medição avulsa) abre: com a emissão da NFS-e já aberta */
 export const hrefEmitirFatura = (id: string) => `/financeiro/faturas/${id}?nfse=emitir`;
@@ -67,6 +68,7 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
   // À vista (1) ou em N parcelas mensais: o servidor divide o valor FINAL da conta (líquido − retenções)
   const [parcelas, setParcelas] = useState(parcelasIniciais && parcelasIniciais > 1 ? parcelasIniciais : 1);
   const [modalParcial, setModalParcial] = useState(false);
+  useParcelasDaOrigem({ url, origem, parcelasIniciais, aplicar: setParcelas });
 
   async function enviar(corpo: Record<string, unknown> | null, aoErro: (erro: string) => void = (e) => toast(e, "erro")) {
     setFaturando(true);

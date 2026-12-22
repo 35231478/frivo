@@ -57,10 +57,12 @@ export function FaturaSituacao({ status, rotuloSituacao, total, aReceber, vencim
 
 /** Os passos em linha: feito (marcado, com a data) e o que falta (apagado) */
 export function LinhaDoTempo({ passos }: { passos: PassoDoTempo[] }) {
+  // 390: seis etapas lado a lado não cabem (o rótulo e a data se sobrepunham); no celular a linha fica em pé,
+  // uma etapa por linha (bolinha, rótulo e data); do sm para cima, lado a lado como antes
   return (
-    <ol className="flex items-start" data-linha-do-tempo>
+    <ol className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-0" data-linha-do-tempo>
       {passos.map((p, i) => (
-        <li key={p.chave} className="flex-1 min-w-0" data-passo={p.chave} data-feito={p.feito ? "" : undefined}>
+        <li key={p.chave} className="flex items-center gap-2 sm:block sm:flex-1 sm:min-w-0" data-passo={p.chave} data-feito={p.feito ? "" : undefined}>
           <div className="flex items-center">
             <span className={cn(
               "w-6 h-6 rounded-full flex items-center justify-center shrink-0 border",
@@ -69,10 +71,10 @@ export function LinhaDoTempo({ passos }: { passos: PassoDoTempo[] }) {
             )} aria-hidden>
               {p.feito ? <Check className="w-3.5 h-3.5" /> : <span className="w-1.5 h-1.5 rounded-full bg-current" />}
             </span>
-            {i < passos.length - 1 && <span className={cn("h-px flex-1 mx-2", p.feito ? "bg-ok/40" : "bg-surface-border")} aria-hidden />}
+            {i < passos.length - 1 && <span className={cn("hidden sm:block h-px flex-1 mx-2", p.feito ? "bg-ok/40" : "bg-surface-border")} aria-hidden />}
           </div>
-          <p className={cn("mt-1.5 text-sm", p.feito ? "text-ink font-medium" : "text-ink-muted")}>{p.rotulo}</p>
-          <p className="text-xs text-ink-muted tabular-nums">{p.data ? formatarData(p.data) : p.feito ? "Sem data" : "—"}</p>
+          <p className={cn("text-sm sm:mt-1.5", p.feito ? "text-ink font-medium" : "text-ink-muted")}>{p.rotulo}</p>
+          <p className="ml-auto sm:ml-0 text-xs text-ink-muted tabular-nums">{p.data ? formatarData(p.data) : p.feito ? "Sem data" : "—"}</p>
         </li>
       ))}
     </ol>
