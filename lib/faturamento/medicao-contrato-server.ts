@@ -107,11 +107,16 @@ export function vencimentoDosContratos(
   return naoAntesDeHoje(vencimento, agora);
 }
 
-/** Vencimento da medição na aprovação: os contratos dela (o da medição, ou os das previsões ligadas) pela regra acima */
-export async function vencimentoDaMedicao(db: Db, m: { id: string; contratoId: string | null; mes: number | null; ano: number | null; cliente: { diaFaturamento: number } }) {
+/**
+ * Vencimento da medição na aprovação: os contratos dela (o da medição, ou os das previsões ligadas) pela regra acima.
+ * Caçada FA-1: sem contrato, o vencimento que a fatura já tem vale (a fatura só de OS e orçamentos do Faturar o mês
+ * nasce no próximo dia do cliente; a aprovação recalculava pelo dia da competência e a conta vencia hoje)
+ */
+export async function vencimentoDaMedicao(db: Db, m: { id: string; contratoId: string | null; mes: number | null; ano: number | null; dataVencimento?: Date | null; cliente: { diaFaturamento: number } }) {
   const ids = m.contratoId
     ? [m.contratoId]
     : [...new Set((await db.contaReceber.findMany({ where: { medicaoId: m.id, contratoId: { not: null } }, select: { contratoId: true } })).map((c) => c.contratoId!))];
+  if (!ids.length && m.dataVencimento) return naoAntesDeHoje(m.dataVencimento);
   const contratos = ids.length ? await db.contrato.findMany({ where: { id: { in: ids } } }) : [];
   return vencimentoDosContratos(contratos, m.ano, m.mes, m.cliente.diaFaturamento);
 }
