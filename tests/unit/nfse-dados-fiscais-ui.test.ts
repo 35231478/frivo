@@ -321,7 +321,7 @@ describe("formulário", () => {
     const guardada = { temLogin: true, temSenha: true, ilegivel: false, atualizadaEm: "2026-10-28T15:00:00.000Z" };
     respostas["POST /api/fiscal/emitente"] = { status: 200, corpo: { sincronizado: true, mensagem: "ok", emitente: { ...ATIVO, prefeitura: guardada } } };
     await montar(ATIVO);
-    expect(dica("Autenticação na prefeitura")).toBe("Login e senha da empresa no portal de NFS-e da prefeitura. Alguns municípios exigem apenas a senha.");
+    expect(dica("Autenticação na prefeitura")).toBe("Usuário e senha da empresa no portal de NFS-e da prefeitura. Alguns municípios exigem apenas a senha.");
     expect($('[name="prefeituraSenha"]')!.getAttribute("type")).toBe("password");
     expect($('[name="prefeituraSenha"]')!.getAttribute("autocomplete")).toBe("new-password");
     expect($("[data-prefeitura-guardada]")).toBeNull();
