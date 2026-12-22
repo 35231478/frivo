@@ -8,7 +8,7 @@ import { ConversaFrivoIA, type EstadoIA } from "@/components/ia/conversa-frivo-i
 
 /**
  * Painel de chat do Frivo IA (aberto pelo ícone no topo). Só pergunta e mostra respostas: a IA lê dados
- * do sistema conforme o perfil do usuário e não altera nada. A conversa é a mesma da página inteira
+ * do sistema conforme o perfil do usuário; só grava o que a pessoa confirma no cartão (Fase 5). A conversa é a mesma da página inteira
  * (/frivo-ia): components/ia/conversa-frivo-ia.
  */
 
@@ -63,7 +63,7 @@ export function FrivoIA() {
                 <span className="p-1.5 rounded-lg bg-acento-claro"><Bot className="w-4 h-4 text-acento" aria-hidden /></span>
                 <div className="min-w-0">
                   <h2 className="text-sm font-semibold text-ink">Frivo IA</h2>
-                  <p className="text-[11px] text-ink-subtle truncate">Consulta os dados do sistema · não altera nada</p>
+                  <p className="text-[11px] text-ink-subtle truncate">Consulta os dados do sistema · só grava com confirmação</p>
                 </div>
               </div>
               <button type="button" onClick={() => setAberto(false)} className="p-1.5 rounded-md text-ink-muted hover:bg-surface-alt" aria-label="Fechar">

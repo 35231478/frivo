@@ -33,7 +33,7 @@ export default async function FrivoIaPage() {
       <header className="px-4 py-3 border-b border-surface-border">
         <div className="max-w-3xl mx-auto">
           <h1 className="text-base font-semibold text-ink">Frivo IA</h1>
-          <p className="text-xs text-ink-muted">Consulta os dados do sistema · não altera nada</p>
+          <p className="text-xs text-ink-muted">Consulta os dados do sistema · só grava com confirmação</p>
         </div>
       </header>
       {!ligada ? (
