@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { numeroNoConjunto, recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { serieDaConta } from "@/lib/financeiro/serie";
-import { auth } from "@/lib/auth";
-import { pode } from "@/lib/permissoes";
+import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { paramsDe } from "@/lib/listagem";
 import { statusVisualReceber } from "@/lib/financeiro-status";
@@ -44,10 +43,10 @@ const DOCUMENTOS = {
  * GET /api/contas-receber/exportar?mes=|de=&ate=|periodo=todos&q=&status=&card=&…&ordem=&dir=
  */
 export async function GET(req: NextRequest) {
-  const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  if (!pode(session.user!.permissoes, "financeiro", "contasReceber", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  // Caçada do financeiro FI-2: a mesma guarda da tela, com o módulo (antes, com o Financeiro desligado o CSV saía)
+  const guard = await exigirPermissao("financeiro", "contasReceber");
+  if (guard.erro) return guard.resposta;
+  const session = guard.session;
   const empresaId = session.user!.empresaId;
 
   const sp = paramsDe(new URL(req.url).searchParams) as Record<string, string | undefined>;
