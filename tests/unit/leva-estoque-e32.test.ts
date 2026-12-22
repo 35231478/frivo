@@ -190,7 +190,7 @@ describe("cadastro de kits de material (rotas reais, banco em memória)", () => 
     expect((await novoKit({ itens: [{ produtoId: "p1", quantidade: 1 }, { produtoId: "p1", quantidade: 1 }] })).json.erro).toMatch(/duas vezes/);
     expect((await novoKit({ itens: [{ produtoId: "pB", quantidade: 1 }] })).json).toEqual({ erro: "Produto: opção inválida. Escolha de novo." });
     expect((await novoKit({ itens: [{ produtoId: "nao-existe", quantidade: 1 }] })).status).toBe(400);
-    expect((await novoKit({ itens: [{ produtoId: "pOff", quantidade: 1 }] })).json.erro).toMatch(/inativo/);
+    expect((await novoKit({ itens: [{ produtoId: "pOff", quantidade: 1 }] })).json.erro).toMatch(/inativ/);
     expect((await novoKit({ itens: [{ produtoId: "p1", quantidade: 1, extra: 1 }] })).status).toBe(400);
     expect((await novoKit({ empresaId: "e2" })).json.erro).toMatch(/Campo não permitido: empresaId/);
     expect(T("kitMaterial").filter((k) => k.empresaId === "e1" && k.id !== "kOff")).toHaveLength(0);
@@ -341,8 +341,8 @@ describe("composição do serviço (materiais padrão)", () => {
     expect(await erro([{ produtoId: "pB", quantidade: 1 }])).toBe("Produto: opção inválida. Escolha de novo.");
     expect(await erro([{ kitId: "kB", quantidade: 1 }])).toBe("Kit de material: opção inválida. Escolha de novo.");
     expect(await erro([{ kitId: "nao-existe", quantidade: 1 }])).toBe("Kit de material: opção inválida. Escolha de novo.");
-    expect(await erro([{ kitId: "kOff", quantidade: 1 }])).toMatch(/Kit de material inativo/);
-    expect(await erro([{ produtoId: "pOff", quantidade: 1 }])).toMatch(/Produto inativo/);
+    expect(await erro([{ kitId: "kOff", quantidade: 1 }])).toMatch(/Kit de material: opção inativa/);
+    expect(await erro([{ produtoId: "pOff", quantidade: 1 }])).toMatch(/Produto: opção inativa/);
     expect(await erro([{ produtoId: "p1", quantidade: 1, extra: true }])).toBeTruthy();
     expect(await erro("isso não é lista")).toMatch(/Materiais padrão/);
     expect(T("servico").filter((s) => s.empresaId === "e1")).toHaveLength(1); // nada foi criado

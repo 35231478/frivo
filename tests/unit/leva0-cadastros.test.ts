@@ -346,7 +346,7 @@ describe("4. isolamento entre empresas", () => {
       await expect(validarRefEmpresa("cargo", "", "e1", "Cargo")).resolves.toBeUndefined();
       await expect(validarRefEmpresa("cargo", "cargoA", "e1", "Cargo")).resolves.toBeUndefined();
       await expect(validarRefEmpresa("cargo", "cargoB", "e1", "Cargo")).rejects.toBeInstanceOf(ErroRefEmpresa);
-      await expect(validarRefEmpresa("cargo", "nao-existe", "e1", "Cargo")).rejects.toThrow("Cargo inválido");
+      await expect(validarRefEmpresa("cargo", "nao-existe", "e1", "Cargo")).rejects.toThrow("Cargo: opção inválida");
       await expect(validarRefsEmpresa("tipoOs", ["to1", "to1", null], "e1", "Tipo")).resolves.toBeUndefined();
       await expect(validarRefsEmpresa("tipoOs", ["to1", "toB"], "e1", "Tipo")).rejects.toBeInstanceOf(ErroRefEmpresa);
     });

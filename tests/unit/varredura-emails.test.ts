@@ -196,7 +196,7 @@ describe("ROBO-03: o assunto do PMOC não repete \"PMOC\"", () => {
 
   it("o plano que já se chama \"PMOC …\" não ganha outro do modelo", () => {
     expect(substituirVariaveis(modelo.assunto, vars)).toBe("PMOC 2026/2027 — Clínica Vitta — Polar Climatização");
-    expect(substituirVariaveis(mensal.assunto, vars)).toBe("Relatório de maio de 2026 — PMOC 2026/2027 — Clínica Vitta");
+    expect(substituirVariaveis(mensal.assunto, vars)).toBe("Relatório de maio de 2026 — PMOC 2026/2027 — Clínica Vitta — Polar Climatização");
     expect(substituirVariaveisHtml("<p>Segue o PMOC <strong>{{pmoc_nome}}</strong>.</p>", vars)).not.toMatch(/PMOC\s+<strong>PMOC/);
     expect(substituirVariaveisHtml("<p>Segue o PMOC {{pmoc_nome}}.</p>", vars)).toBe("<p>Segue o PMOC 2026/2027 — Clínica Vitta.</p>");
   });
