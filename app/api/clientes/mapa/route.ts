@@ -22,7 +22,6 @@ export async function GET(req: NextRequest) {
       id: true, nome: true, nomeFantasia: true,
       unidades: { where: { ativo: true }, select: { id: true, nome: true, principal: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true, latitude: true, longitude: true } },
     },
-    take: 2000,
   });
   return NextResponse.json(pontosDoMapaDeClientes(clientes));
 }

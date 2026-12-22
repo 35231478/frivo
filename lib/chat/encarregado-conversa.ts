@@ -31,15 +31,14 @@ export async function naoLidasEncarregado(empresaId: string, quemLe: string, don
     where: { usuarioId: quemLe, conversaUsuarioId: { in: [...donos] }, canal: "ENCARREGADO", setorId: "" }, select: { conversaUsuarioId: true, lidoEm: true },
   });
   const lido = new Map(leituras.map((l) => [l.conversaUsuarioId, l.lidoEm]));
-  const desde = donos.every((d) => lido.has(d)) ? new Date(Math.min(...donos.map((d) => lido.get(d)!.getTime()))) : null;
-  const msgs = await prisma.osComentario.findMany({
-    where: { AND: [{ empresaId }, encarregadoDe(donos), { usuarioId: { not: quemLe } }, ...(desde ? [{ criadoEm: { gt: desde } }] : [])] },
-    select: { usuarioId: true, paraUsuarioId: true, criadoEm: true }, take: 5_000,
+  // O banco conta, cada conversa depois da leitura dela: sem ler as mensagens e sem teto
+  const grupos = await prisma.osComentario.groupBy({
+    by: ["paraUsuarioId", "usuarioId"], _count: { _all: true },
+    where: { empresaId, usuarioId: { not: quemLe }, OR: donos.map((d) => ({ AND: [encarregadoDe([d]), ...(lido.has(d) ? [{ criadoEm: { gt: lido.get(d)! } }] : [])] })) },
   });
-  for (const m of msgs) {
-    const dono = m.paraUsuarioId ?? m.usuarioId;
-    const l = lido.get(dono);
-    if (conta.has(dono) && (!l || m.criadoEm > l)) conta.set(dono, conta.get(dono)! + 1);
+  for (const g of grupos) {
+    const dono = g.paraUsuarioId ?? g.usuarioId;
+    if (conta.has(dono)) conta.set(dono, conta.get(dono)! + g._count._all);
   }
   return conta;
 }

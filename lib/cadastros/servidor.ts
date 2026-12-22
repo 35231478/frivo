@@ -90,7 +90,7 @@ export async function sugestoesCadastro(def: DefCadastro, empresaId: string, f: 
   if (!q) return [];
   const det = def.detalheSugestao;
   const rs = await tabela(def).findMany({
-    where: whereCadastro(def, empresaId, f), select: { id: true, nome: true, ...(det && { [det]: true }) }, orderBy: [{ nome: "asc" }, { id: "asc" }], take: 50,
+    where: whereCadastro(def, empresaId, f), select: { id: true, nome: true, ...(det && { [det]: true }) }, orderBy: [{ nome: "asc" }, { id: "asc" }], take: 2000,
   });
   return ranquearSugestoes(rs.map((r) => ({ id: String(r.id), rotulo: String(r.nome), detalhe: det && r[det] != null ? String(r[det]) : null })), q);
 }

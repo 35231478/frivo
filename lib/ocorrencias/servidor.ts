@@ -454,7 +454,6 @@ export async function listarOcorrencias(empresaId: string, f: FiltroPainel, agor
       ] } : {}),
     },
     orderBy: [{ criadoEm: "asc" }],
-    take: 500,
     select: {
       id: true, tipo: true, origem: true, gravidade: true, descricao: true, criadoEm: true, etapa: true, etapaEm: true, resolvidaEm: true, dispensaMotivo: true,
       responsaveis: true, reincidenteDeId: true, clienteId: true, unidadeId: true, equipamentoId: true, atividadeId: true,

@@ -239,7 +239,7 @@ export async function carregarAditivo(empresaId: string, projetoId: string, adit
       ...SELECT_LISTA, observacao: true, prazoAnterior: true, enviadoEm: true, aprovadoEm: true, aprovacaoOrigem: true, aprovadoPorNome: true, aprovadoPorDocumento: true,
       recusadoEm: true, recusaMotivo: true, canceladoEm: true, cancelamentoMotivo: true, atualizadoEm: true, tokenPublico: true,
       itens: { orderBy: { ordem: "asc" }, select: { id: true, tipo: true, itemId: true, capitulo: true, codigo: true, descricao: true, unidade: true, quantidadeAnterior: true, quantidade: true, valorUnitario: true, custoUnitario: true, etapaId: true, valor: true, item: { select: { quantidade: true } } } },
-      eventos: { orderBy: { criadoEm: "desc" }, take: 100, select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
+      eventos: { orderBy: { criadoEm: "desc" }, select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
     },
   });
   if (!a) throw new ErroProjeto(null, MSG_ADITIVO_NAO_ENCONTRADO, 404);

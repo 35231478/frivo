@@ -52,8 +52,7 @@ async function candidatas(empresaId: string): Promise<ContaDuplicidade[]> {
                  OR (a.fornecedor_id IS NULL AND c.fornecedor_id IS NULL
                      AND ${nomeSql(Prisma.sql`a.fornecedor`)} = ${nomeSql(Prisma.sql`c.fornecedor`)} AND btrim(c.fornecedor) <> ''))
        )
-     ORDER BY c.data_vencimento ASC, c.numero ASC
-     LIMIT 500`;
+     ORDER BY c.data_vencimento ASC, c.numero ASC`;
   return linhas.map((l) => ({
     id: l.id, numero: l.numero, descricao: l.descricao, fornecedorId: l.fornecedor_id, fornecedor: l.fornecedor,
     valor: Number(l.valor), vencimento: l.vencimento, status: l.status, lancamentoId: l.lancamento_id, conferida: !!l.conferida,

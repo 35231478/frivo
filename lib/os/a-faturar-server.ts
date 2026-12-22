@@ -13,12 +13,12 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
-import { ALGO_A_COBRAR, LIMITE_LEITURA_FILA, configConferencia, osPendentesConferencia } from "@/lib/materiais/conferencia-server";
+import { ALGO_A_COBRAR, configConferencia, osPendentesConferencia } from "@/lib/materiais/conferencia-server";
 import { modoFilaFaturar, resumoDaFila, type FilaAFaturar } from "@/lib/os/a-faturar";
 
 const VIVA = { status: { not: "CANCELADA" as const } };
 
-/** As OS da fila, as concluídas há mais tempo primeiro (no máximo LIMITE_LEITURA_FILA) */
+/** As OS da fila, as concluídas há mais tempo primeiro: todas, porque o painel mostra a quantidade e o valor somado */
 export async function idsAFaturar(empresaId: string, quem: QuemVe): Promise<string[]> {
   const cfg = await configConferencia(empresaId);
   const modo = modoFilaFaturar(cfg);
@@ -34,7 +34,7 @@ export async function idsAFaturar(empresaId: string, quem: QuemVe): Promise<stri
     ],
   };
   const [lidas, aConferir] = await Promise.all([
-    prisma.ordemServico.findMany({ where, orderBy: [{ dataConclusao: "asc" }, { id: "asc" }], take: LIMITE_LEITURA_FILA, select: { id: true } }),
+    prisma.ordemServico.findMany({ where, orderBy: [{ dataConclusao: "asc" }, { id: "asc" }], select: { id: true } }),
     // modo DESTAQUE: a OS que ainda está na fila A conferir não fatura (o portão da parte 5a)
     modo === "SEM_AS_A_CONFERIR" ? osPendentesConferencia(empresaId, quem).then((l) => new Set(l ?? [])) : Promise.resolve(new Set<string>()),
   ]);

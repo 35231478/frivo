@@ -22,6 +22,7 @@ import {
 } from "@/lib/desempenho/regras";
 import type { ListaDePenalidades, PenalidadeNaLista } from "@/lib/desempenho/penalidades-server";
 import { CabecalhoDesempenho, Erro, JSON_HEADERS, type PodeDesempenho } from "./comum";
+import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 
 const TOM_SITUACAO: Record<SituacaoPenalidade, TomStatus> = { A_REVISAR: "atencao", CONTA: "atrasado", NAO_CONTA: "previsto" };
 const TOM_TIPO: Record<TipoPenalidade, TomStatus> = { RETORNO: "acento", RESSALVA: "atencao", RECLAMACAO: "previsto" };
@@ -81,6 +82,7 @@ export function RevisaoDesempenho({ pode }: { pode: PodeDesempenho }) {
       await carregar(filtro);
     } catch { setErro("Erro de conexão."); } finally { setOcupada(null); }
   }
+  const { visiveis, rodape } = useAosPoucos(dados?.itens ?? [], filtro);
   const aposMudar = () => { setDecidindo(null); setFormulario(null); void carregar(filtro); };
 
   return (
@@ -104,7 +106,7 @@ export function RevisaoDesempenho({ pode }: { pode: PodeDesempenho }) {
           : dados.itens.length === 0 ? <ListaVazia mensagem={filtro === "A_REVISAR" ? "Nada esperando revisão." : "Nenhum item nesta situação."} />
           : (
             <ul className="divide-y divide-surface-border" data-lista-revisao>
-              {dados.itens.map((p) => (
+              {visiveis.map((p) => (
                 <li key={p.id} className="px-4 py-3 flex flex-col lg:flex-row lg:items-start gap-2 lg:gap-4" data-penalidade={p.id} data-tipo={p.tipo} data-situacao={p.situacao}>
                   <div className="lg:w-28 shrink-0">
                     <p className="text-sm font-medium text-ink tabular-nums">{formatarData(p.dataFato)}</p>
@@ -152,6 +154,7 @@ export function RevisaoDesempenho({ pode }: { pode: PodeDesempenho }) {
               ))}
             </ul>
           )}
+        {dados?.ativo && rodape}
       </div>
 
       {decidindo && <Decisao key={`${decidindo.item.id}-${decidindo.situacao}`} {...decidindo} aoFechar={() => setDecidindo(null)} aoSalvar={aposMudar} />}

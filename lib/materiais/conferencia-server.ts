@@ -31,8 +31,6 @@ import {
 } from "@/lib/os/conferencia";
 
 export const POR_PAGINA_CONFERENCIA = 50;
-/** Quantas OS a fila lê de uma vez (a busca acha as outras) */
-export const LIMITE_LEITURA_FILA = 1000;
 export const ACAO_MATERIAIS_CONFERIDOS = "Materiais conferidos";
 
 export type SituacaoFila = "pendentes" | "conferidas";
@@ -117,12 +115,12 @@ const materialEsperado = (modos: ReturnType<typeof modoMateriais>[], temPrevisto
  * OS DA FILA, a regra única (a fila, o filtro "OS a conferir" da lista de OS, o aviso na OS e o contador do
  * painel de Pendências): o filtro do banco traz os candidatos; a OS sem material lançado só fica quando o material
  * era esperado (o previsto é lido só para essas). Pendentes: as mais antigas primeiro; conferidas: as mais recentes.
- * Teto de leitura por consulta.
+ * Sem teto: o total da fila e o número do painel contam todas.
  */
 async function idsNaFila(empresaId: string, quem: QuemVe, situacao: SituacaoFila, cfg: ConfigConferencia, busca?: string, osId?: string): Promise<string[]> {
   const ordem: Prisma.OrdemServicoOrderByWithRelationInput[] = [{ dataConclusao: situacao === "pendentes" ? "asc" : "desc" }, { id: "asc" }];
   const candidatos = await prisma.ordemServico.findMany({
-    where: { ...ondeDaFila(empresaId, quem, situacao, cfg, busca), ...(osId && { id: osId }) }, orderBy: ordem, take: LIMITE_LEITURA_FILA,
+    where: { ...ondeDaFila(empresaId, quem, situacao, cfg, busca), ...(osId && { id: osId }) }, orderBy: ordem,
     select: {
       id: true, dataConclusao: true,
       _count: { select: {

@@ -33,7 +33,7 @@ const SELECT_LISTA = {
 
 export type AnotacaoDaLista = Awaited<ReturnType<typeof listarAnotacoes>>[number];
 
-/** As anotações do dono, mais novas primeiro. Sem paginação na fase 1, com teto. */
+/** As anotações do dono, mais novas primeiro. Todas: a tela pagina. */
 export async function listarAnotacoes(quem: Quem, filtro?: { status?: StatusAnotacao; tela?: string }) {
   return prisma.anotacaoInterna.findMany({
     where: {
@@ -44,7 +44,6 @@ export async function listarAnotacoes(quem: Quem, filtro?: { status?: StatusAnot
     },
     select: SELECT_LISTA,
     orderBy: [{ tela: "asc" }, { criadoEm: "desc" }],
-    take: LIMITE_LISTA,
   });
 }
 

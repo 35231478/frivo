@@ -124,7 +124,7 @@ export async function processarLembretesPedido(agora: Date = new Date(), op: { e
       OR: [{ exigePcAntesNf: true }, { unidades: { some: { exigePedido: { in: ["FATURAR", "EXECUTAR"] } } } }],
     },
     select: { id: true, empresaId: true, nome: true, nomeFantasia: true, comprasNome: true, comprasEmail: true, pedidoLembretesAtivo: true, empresa: { select: { configuracao: { select: { pedidoLembretesAtivo: true, pedidoLembretesDias: true } } } } },
-    orderBy: { criadoEm: "asc" }, take: 5000,
+    orderBy: { criadoEm: "asc" },
   });
   const resumo: ResumoLembretes = { clientes: clientes.length, enviados: 0, itens: 0, erros: 0, pulados: 0 };
   for (const c of clientes) {

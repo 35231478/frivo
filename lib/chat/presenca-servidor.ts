@@ -84,8 +84,7 @@ export async function estadosDosTecnicos(u: QuemEscritorio, tecnicos: TecnicoDaC
           FROM atividade_avisos v WHERE v.atividade_id = a.id AND v.dia = ${dia}::date
       ) av ON true
      WHERE a.empresa_id = ${u.empresaId}
-       AND (a.status::text = 'EM_ANDAMENTO' OR (a.status::text = 'AGENDADA' AND av.caminho IS NOT NULL))
-     LIMIT 1000`;
+       AND (a.status::text = 'EM_ANDAMENTO' OR (a.status::text = 'AGENDADA' AND av.caminho IS NOT NULL))`;
   // "Ver só os próprios": o link só da OS que quem vê pode abrir (o número sem link não aparece na tela)
   const osIds = [...new Set(linhas.map((l) => l.osId))];
   const filtro = filtroOrdens(u);

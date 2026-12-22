@@ -289,9 +289,9 @@ function Reagendar({ projetoId, onFechar }: { projetoId: string; onFechar: () =>
           {erros.temErros && <ResumoDeErros />}
           {!plano ? <p className="text-sm text-ink-muted">Calculando…</p> : nada ? <p className="text-sm text-ink" data-reagendar-nada>A agenda já está igual às etapas.</p> : (
             <div className="space-y-3 text-sm">
-              {plano.mover.length > 0 && <div data-reagendar-mover><p className="font-semibold text-ink">{plano.mover.length} mudam de data</p><ul className="text-ink-muted">{plano.mover.slice(0, 30).map((m) => <li key={m.numero} className="tabular-nums">{m.numero}: {dataBR(m.de)} → {dataBR(m.para)}</li>)}</ul></div>}
+              {plano.mover.length > 0 && <div data-reagendar-mover><p className="font-semibold text-ink">{plano.mover.length} mudam de data</p><ul className="text-ink-muted">{plano.mover.slice(0, 30).map((m) => <li key={m.numero} className="tabular-nums">{m.numero}: {dataBR(m.de)} → {dataBR(m.para)}</li>)}{plano.mover.length > 30 && <li>e mais {plano.mover.length - 30}.</li>}</ul></div>}
               {plano.criar > 0 && <p className="font-semibold text-ink" data-reagendar-criar>{plano.criar} OS novas</p>}
-              {plano.cancelar.length > 0 && <div data-reagendar-cancelar><p className="font-semibold text-atrasado-texto">{plano.cancelar.length} canceladas</p><ul className="text-ink-muted">{plano.cancelar.slice(0, 30).map((c) => <li key={c.numero} className="tabular-nums">{c.numero} · {dataBR(c.dia)}</li>)}</ul></div>}
+              {plano.cancelar.length > 0 && <div data-reagendar-cancelar><p className="font-semibold text-atrasado-texto">{plano.cancelar.length} canceladas</p><ul className="text-ink-muted">{plano.cancelar.slice(0, 30).map((c) => <li key={c.numero} className="tabular-nums">{c.numero} · {dataBR(c.dia)}</li>)}{plano.cancelar.length > 30 && <li>e mais {plano.cancelar.length - 30}.</li>}</ul></div>}
               {plano.mantidas.length > 0 && <p className="text-xs text-ink-muted" data-reagendar-mantidas>Ficam como estão (data mudada à mão): {plano.mantidas.join(", ")}</p>}
             </div>
           )}

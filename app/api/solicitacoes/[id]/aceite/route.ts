@@ -46,11 +46,10 @@ export async function GET(_req: NextRequest, { params }: Params) {
       where: { empresaId, ativo: true, unidade: { clienteId: os.clienteId }, ...(os.unidadeId ? { unidadeId: os.unidadeId } : {}) },
       select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, setor: true, localizacao: true, tipoEquipamento: { select: { nome: true } } },
       orderBy: [{ nome: "asc" }, { marca: "asc" }],
-      take: 500,
     }),
     comContratos ? contratoDoChamado(empresaId, os.clienteId, os.unidadeId) : null,
   ]);
-  // O equipamento do cliente fica na lista mesmo se for de outro local ou estiver fora dos 500
+  // O equipamento do cliente fica na lista mesmo se for de outro local
   const vinculado = os.equipamentoId && !equipamentos.some((e) => e.id === os.equipamentoId)
     ? await prisma.equipamento.findFirst({ where: { id: os.equipamentoId, empresaId }, select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, setor: true, localizacao: true, tipoEquipamento: { select: { nome: true } } } })
     : null;

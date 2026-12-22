@@ -17,7 +17,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const linhas = await prisma.clienteAlteracao.findMany({
     where: { clienteId: id, empresaId: u.empresaId },
     orderBy: { criadoEm: "desc" },
-    take: 500,
     select: { id: true, acao: true, usuarioNome: true, alteracoes: true, criadoEm: true },
   });
   const registros = linhas.map((l) => ({

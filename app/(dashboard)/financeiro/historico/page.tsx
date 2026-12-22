@@ -5,7 +5,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { lerPaginacao, paginaValida, um } from "@/lib/listagem";
 import { filtrarHistorico, ordenarHistorico } from "@/lib/financeiro/historico";
-import { historicoDaEmpresa } from "@/lib/financeiro/historico-server";
+import { contarHistorico, historicoDaEmpresa } from "@/lib/financeiro/historico-server";
 import { HistoricoView } from "@/components/financeiro/historico-view";
 
 export const metadata: Metadata = { title: "Histórico" };
@@ -24,15 +24,18 @@ export default async function HistoricoFinanceiroPage({ searchParams }: { search
   const periodo = lerPeriodo(sp, new Date(), { padrao: "mes" });
   const dir = sp.dir === "asc" ? "asc" : "desc";
   const q = um(sp.q);
-  const todas = ordenarHistorico(filtrarHistorico(await historicoDaEmpresa(u.empresaId, periodo), q), dir);
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
-  const pagina = paginaValida(pedida, porPagina, todas.length);
+  // Com pesquisa, o texto da ação é montado aqui: lê o período inteiro. Sem pesquisa, só até a página pedida
+  const achadas = q.trim() ? filtrarHistorico(await historicoDaEmpresa(u.empresaId, periodo), q) : null;
+  const total = achadas ? achadas.length : await contarHistorico(u.empresaId, periodo);
+  const pagina = paginaValida(pedida, porPagina, total);
+  const linhas = achadas ? ordenarHistorico(achadas, dir) : await historicoDaEmpresa(u.empresaId, periodo, { ate: pagina * porPagina, dir });
 
   return (
     <HistoricoView
-      linhas={todas.slice((pagina - 1) * porPagina, pagina * porPagina)}
+      linhas={linhas.slice((pagina - 1) * porPagina, pagina * porPagina)}
       periodo={periodoTela(periodo)} q={q} dir={dir}
-      total={todas.length} pagina={pagina} porPagina={porPagina}
+      total={total} pagina={pagina} porPagina={porPagina}
       podeReceber={pode(u.permissoes, "financeiro", "contasReceber", u.role)}
       podeVerPagar={pode(u.permissoes, "financeiro", "visualizar", u.role)}
     />

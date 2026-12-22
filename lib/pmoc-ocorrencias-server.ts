@@ -117,7 +117,7 @@ export async function ocorrenciasDoPlano(pmocId: string, empresaId: string, comO
   const [linhas, ordens] = await Promise.all([
     prisma.pmocOcorrencia.findMany({ where: { pmocId: pmoc.id }, orderBy: [{ data: "desc" }, { criadoEm: "desc" }], select: SELECT_OCORRENCIA }),
     comOrdens
-      ? prisma.ordemServico.findMany({ where: { empresaId, clienteId: pmoc.clienteId }, orderBy: { criadoEm: "desc" }, take: 150, select: { id: true, numero: true, descricao: true } })
+      ? prisma.ordemServico.findMany({ where: { empresaId, clienteId: pmoc.clienteId }, orderBy: { criadoEm: "desc" }, select: { id: true, numero: true, descricao: true } })
       : Promise.resolve([]),
   ]);
   return { ocorrencias: linhas.map(serializarOcorrencia), ordens: ordens.map((o) => ({ id: o.id, numero: o.numero, descricao: o.descricao.replace(/\s+/g, " ").trim().slice(0, 80) })) };

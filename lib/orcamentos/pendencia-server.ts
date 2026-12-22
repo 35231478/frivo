@@ -220,7 +220,7 @@ export async function notasDaOsParaOrcamento(empresaId: string, osId: string) {
     equipamentosDaOs(empresaId, osId),
     prisma.checklistResposta.findMany({
       where: { empresaId, atividade: { ordemServicoId: osId, status: { not: "CANCELADA" } }, status: "ATENCAO" },
-      orderBy: { respondidoEm: "asc" }, take: 60,
+      orderBy: { respondidoEm: "asc" },
       select: { textoItem: true, observacao: true, equipamentoId: true },
     }).catch(() => [] as { textoItem: string; observacao: string | null; equipamentoId: string }[]),
     carregarGaleria(empresaId, osId),

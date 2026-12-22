@@ -234,7 +234,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // Não depende de permissão: quem pediu sempre vê o próprio pedido (lib/compras/pedido podeVerPedido).
     prisma.pedidoCompraInterno.findMany({
       where: { empresaId, solicitanteId: usuarioId, nfVinculadaEm: { not: null }, nfVistaEm: null },
-      select: { id: true }, orderBy: { nfVinculadaEm: "desc" }, take: 50,
+      select: { id: true }, orderBy: { nfVinculadaEm: "desc" },
     }),
     // NFS-e: autorizada/rejeitada que ninguém viu e nota parada há 30 min (Financeiro › Fiscal)
     e.fiscal && temFiscal ? avisosNfse(empresaId) : Promise.resolve(SEM_NFSE),

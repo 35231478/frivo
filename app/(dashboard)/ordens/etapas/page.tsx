@@ -42,40 +42,34 @@ export default async function EtapasComPrazoPage({
   else if (status) where.status = status;
   if (templateId) where.templateId = templateId;
 
-  // UX-4 (Y5): a ordenação é por URGÊNCIA (calculada): busca o filtro inteiro (com teto alto),
-  // ordena e PAGINA em memória — a página some só quando o filtro passar do teto, não aos 300
-  const TETO_PRAZOS = 2000;
+  // A ordem é por URGÊNCIA (calculada): lê só as chaves da ordem de todas as do filtro, ordena e busca a página pelos ids
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
-  const [total, prazos, templates] = await Promise.all([
-    prisma.osPrazo.count({ where }),
+  const [chaves, templates] = await Promise.all([
     prisma.osPrazo.findMany({
-      where,
-      include: {
-        etapas: { orderBy: { ordem: "asc" } },
-        template: { select: { cor: true } },
-        ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
-      },
-      orderBy: [{ criadoEm: "desc" }, { id: "asc" }],
-      take: TETO_PRAZOS,
+      where, orderBy: [{ criadoEm: "desc" }, { id: "asc" }],
+      select: { id: true, status: true, etapaAtual: true, etapas: { orderBy: { ordem: "asc" }, select: { ordem: true, prazoLimite: true } } },
     }),
     prisma.prazoTemplate.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
   ]);
-
-  // Ordena por urgência: atrasados primeiro, depois por limite da etapa atual
-  const enriquecidos = prazos.map((p) => {
-    const atual = p.etapas.find((e) => e.ordem === p.etapaAtual) ?? p.etapas[p.etapas.length - 1];
-    return { p, atual, limite: atual?.prazoLimite ? new Date(atual.prazoLimite).getTime() : Infinity };
-  });
-  enriquecidos.sort((a, b) => {
-    const sa = PESO_STATUS[a.p.status] ?? 9;
-    const sb = PESO_STATUS[b.p.status] ?? 9;
-    if (sa !== sb) return sa - sb;
-    return a.limite - b.limite;
-  });
-  const totalPaginavel = Math.min(total, TETO_PRAZOS);
-  const pagina = paginaValida(paginaPedida, porPagina, totalPaginavel);
+  const total = chaves.length;
+  // Atrasados primeiro, depois pelo limite da etapa atual
+  const atualDe = <E extends { ordem: number }>(p: { etapaAtual: number; etapas: E[] }) => p.etapas.find((e) => e.ordem === p.etapaAtual) ?? p.etapas[p.etapas.length - 1];
+  const emOrdem = chaves
+    .map((p) => { const limite = atualDe(p)?.prazoLimite; return { id: p.id, peso: PESO_STATUS[p.status] ?? 9, limite: limite ? limite.getTime() : Infinity }; })
+    .sort((a, b) => a.peso - b.peso || (a.limite === b.limite ? 0 : a.limite - b.limite));
+  const pagina = paginaValida(paginaPedida, porPagina, total);
   const { skip, take } = janela(pagina, porPagina);
-  const paginaDePrazos = enriquecidos.slice(skip, skip + take);
+  const idsDaPagina = emOrdem.slice(skip, skip + take).map((x) => x.id);
+  const prazos = await prisma.osPrazo.findMany({
+    where: { AND: [where, { id: { in: idsDaPagina } }] },
+    include: {
+      etapas: { orderBy: { ordem: "asc" } },
+      template: { select: { cor: true } },
+      ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
+    },
+  });
+  const porId = new Map(prazos.map((p) => [p.id, p]));
+  const paginaDePrazos = idsDaPagina.flatMap((id) => { const p = porId.get(id); return p ? [{ p, atual: atualDe(p) }] : []; });
   const opcoesStatus = [
     ...Object.entries(LABELS_STATUS_OS_PRAZO).map(([value, label]) => ({ value, label })),
     { value: STATUS_VENCE_HOJE, label: "Vence hoje" },
@@ -134,7 +128,7 @@ export default async function EtapasComPrazoPage({
         )}
         </ConteudoUrl>
         <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40">
-          <PaginacaoUrl total={totalPaginavel} pagina={pagina} porPagina={porPagina} rotulo="registros" />
+          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="registros" />
         </div>
       </div>
     </div>

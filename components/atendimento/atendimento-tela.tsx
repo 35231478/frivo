@@ -24,6 +24,8 @@ import { EnviarModeloModal } from "./enviar-modelo";
 import { DivisoriaLista, useLarguraLista } from "@/components/chat/largura-lista";
 
 const LISTA_MS = 15_000;
+/** Quantas conversas a lista traz de cada vez */
+const LISTA_PASSO = 200;
 const CONVERSA_MS = 5_000;
 const MOTIVO_MAX = 200;
 const LIMITE_ANEXO = 4 * 1024 * 1024;
@@ -58,18 +60,23 @@ export function AtendimentoTela({ conversaInicial, filtroInicial = "abertas" }: 
   const [erroConversa, setErroConversa] = useState<string | null>(null);
   const [painelAberto, setPainelAberto] = useState(false);
 
+  // As mais recentes primeiro, de 200 em 200
+  const [quantas, setQuantas] = useState(LISTA_PASSO);
+  const [temMais, setTemMais] = useState(false);
+  useEffect(() => { setQuantas(LISTA_PASSO); }, [filtro, busca]);
+
   const pedidoLista = useRef(0);
   const carregarLista = useCallback(async () => {
     const n = ++pedidoLista.current;
     try {
-      const q = new URLSearchParams({ filtro, ...(busca.trim() && { busca: busca.trim() }) });
+      const q = new URLSearchParams({ filtro, ...(busca.trim() && { busca: busca.trim() }), ...(quantas > LISTA_PASSO && { quantas: String(quantas) }) });
       const r = await fetch(`/api/atendimento/conversas?${q}`, { cache: "no-store" });
       const j = await r.json().catch(() => null);
       if (n !== pedidoLista.current) return;
       if (!r.ok) { setErroLista(j?.erro ?? "Não foi possível carregar as conversas."); return; }
-      setLista(j.conversas); setContagens(j.contagens); setErroLista(null);
+      setLista(j.conversas); setTemMais(!!j.temMais); setContagens(j.contagens); setErroLista(null);
     } catch { if (n === pedidoLista.current) setErroLista("Sem conexão. Tentando de novo…"); }
-  }, [filtro, busca]);
+  }, [filtro, busca, quantas]);
 
   // A lista: ao mudar o filtro ou a busca (com uma pausa na digitação) e a cada 15 s com a aba visível
   useEffect(() => {
@@ -198,6 +205,12 @@ export function AtendimentoTela({ conversaInicial, filtroInicial = "abertas" }: 
               </li>
             ))}
           </ul>
+          {temMais && (
+            <div className="flex flex-wrap items-center justify-center gap-x-3 px-3 py-2 text-xs text-ink-muted" data-mais-conversas>
+              <span role="status">Mostrando as {lista?.length} mais recentes.</span>
+              <button type="button" onClick={() => setQuantas((n) => n + LISTA_PASSO)} className="min-h-11 font-medium text-primary-600 hover:underline">Mostrar mais</button>
+            </div>
+          )}
         </div>
       </aside>
 

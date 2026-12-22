@@ -406,7 +406,7 @@ export async function contarPedidosAtrasados(empresaId: string, agora: Date = ne
     prisma.ordemServico.findMany({
       where: Object.keys(escopoOs).length ? { AND: [{ empresaId, ...whereOsAguardando() }, escopoOs] } : { empresaId, ...whereOsAguardando() },
       select: { id: true, criadoEm: true, dataConclusao: true, ...SELECT_MODO, orcamentoOrigem: { select: { assinadoEm: true } } },
-      orderBy: { criadoEm: "asc" }, take: 2000,
+      orderBy: { criadoEm: "asc" },
     }),
   ]);
   const dias = cfg?.pedidoClienteDiasAlerta ?? DIAS_ALERTA_PEDIDO_PADRAO;

@@ -324,7 +324,7 @@ export async function pendenciasDoCliente(
   const linhas = await prisma.osAceite.findMany({
     // Acessos por local (#607): o Usuário de local confirma só as do local dele (o escopo traz `unidade`)
     where: { empresaId, situacao: "PENDENTE", ordemServico: { clienteId, empresaId, status: "CONCLUIDA", ...escopo } },
-    orderBy: { ordemServico: { dataConclusao: "desc" } }, take: 50,
+    orderBy: { ordemServico: { dataConclusao: "desc" } },
     select: { token: true, ordemServico: { select: { id: true, numero: true, descricao: true, dataConclusao: true, atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } } } } } },
   });
   return linhas.map(({ token, ordemServico: os }) => ({

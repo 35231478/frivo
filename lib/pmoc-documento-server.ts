@@ -45,7 +45,7 @@ export interface LinhaHistorico {
 export async function historicoDoPlano(pmocId: string, empresaId: string): Promise<LinhaHistorico[] | null> {
   const p = await prisma.pmoc.findFirst({
     where: { id: pmocId, empresaId },
-    select: { historico: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 200, select: { id: true, acao: true, detalhes: true, criadoEm: true, usuario: { select: { nome: true } } } } },
+    select: { historico: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, acao: true, detalhes: true, criadoEm: true, usuario: { select: { nome: true } } } } },
   });
   if (!p) return null;
   // A linha que aponta para outro plano guarda o id dele nos detalhes: sai do texto e vira o link

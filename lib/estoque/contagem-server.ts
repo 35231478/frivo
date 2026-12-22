@@ -458,7 +458,7 @@ export async function listarContagens(ator: AtorContagem, filtro: { situacao?: s
   const situacao = ["ABERTA", "CONFERENCIA", "APROVADA", "CANCELADA"].includes(filtro.situacao ?? "") ? filtro.situacao : undefined;
   const cs = await prisma.contagemEstoque.findMany({
     where: { empresaId: ator.empresaId, ...(!gestor && { responsavelId: ator.usuarioId }), ...(situacao && { situacao }) },
-    orderBy: [{ numero: "desc" }], take: 200,
+    orderBy: [{ numero: "desc" }],
     select: {
       id: true, numero: true, localTipo: true, veiculoId: true, categoriaProdutoId: true, situacao: true, criadoEm: true, concluidaEm: true, aprovadaEm: true,
       responsavel: { select: { id: true, nome: true } },

@@ -18,7 +18,7 @@ export async function listarPremiacoes(empresaId: string, competencia?: string |
   const where = { empresaId, ...(competencia && { competencia }) };
   const [linhas, comImagem] = await Promise.all([
     prisma.desempenhoPremiacao.findMany({
-      where, orderBy: [{ competencia: "desc" }, { criadoEm: "asc" }, { id: "asc" }], take: 200,
+      where, orderBy: [{ competencia: "desc" }, { criadoEm: "asc" }, { id: "asc" }],
       select: { id: true, competencia: true, titulo: true, descricao: true, perfilId: true, perfil: { select: { nome: true } } },
     }),
     // Só QUAIS têm imagem

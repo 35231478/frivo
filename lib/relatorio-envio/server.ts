@@ -473,7 +473,7 @@ export async function contarRelatoriosSemContato(empresaId: string, agora: Date 
     cliente: { comunicacaoPreferencias: { none: { tipo: TipoComunicacao.ORDENS, contato: { ativo: true } } } },
   }, eo);
   const clientes = await prisma.ordemServico.findMany({
-    where, distinct: ["clienteId"], orderBy: [{ clienteId: "asc" }, { dataConclusao: "desc" }], take: 500,
+    where, distinct: ["clienteId"], orderBy: [{ clienteId: "asc" }, { dataConclusao: "desc" }],
     select: { clienteId: true, cliente: { select: { nome: true, nomeFantasia: true } } },
   });
   const um = clientes.length === 1 ? clientes[0] : null;

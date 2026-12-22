@@ -71,7 +71,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
   const filtroOrcamentos = modulos.orcamentos ? await orcamentosQueOContatoAprova(user, !!permissoes.verValores) : null;
   const [abertas, tiposDeVisita, medicoesPend, boletos, contratosVencendo, orcamentos, ultima, todosOsPlanos, todosOsEquipamentos, precisamAtencao] = await Promise.all([
     verChamados ? prisma.ordemServico.findMany({
-      where: { empresaId, clienteId, unidadeId: local, status: { in: [...ABERTOS] }, ...escopo }, select: SELECT_OS_PORTAL, orderBy: { criadoEm: "desc" }, take: 500,
+      where: { empresaId, clienteId, unidadeId: local, status: { in: [...ABERTOS] }, ...escopo }, select: SELECT_OS_PORTAL, orderBy: { criadoEm: "desc" },
     }) : Promise.resolve([]),
     verChamados ? tiposDeVisitaProgramada(empresaId) : Promise.resolve(new Set<string>()),
     permissoes.verFinanceiro ? prisma.medicao.findMany({ where: { empresaId, clienteId, status: "AGUARDANDO_APROVACAO" }, select: { id: true, mes: true, ano: true, valorLiquido: true, valorRetencoes: true } }) : Promise.resolve([]),
@@ -85,7 +85,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
     filtroOrcamentos ? prisma.orcamento.findMany({
       where: filtroOrcamentos,
       select: { id: true, codigo: true, nome: true, tipo: true, status: true, totalGeral: true, validadeEm: true, tokenPublico: true },
-      orderBy: { criadoEm: "asc" }, take: 20,
+      orderBy: { criadoEm: "asc" },
     }) : Promise.resolve([]),
     // Painel (#607): a última OS concluída, com o técnico e o relatório (o mesmo escopo das OS acima)
     verChamados ? ultimaVisitaDoCliente({ empresaId, clienteId, unidadeId: local, escopo }) : Promise.resolve(null),

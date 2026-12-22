@@ -470,7 +470,7 @@ const SELECT_NOTA = {
   medicao: { select: { id: true, numero: true, avulsa: true } },
   emitidaPor: { select: { nome: true } },
   itens: { select: { descricao: true, valorTotal: true } },
-  eventos: { orderBy: { criadoEm: "desc" as const }, take: 20, select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
+  eventos: { orderBy: { criadoEm: "desc" as const }, select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
 } as const;
 
 export async function listarNotas(empresaId: string, filtro: { medicaoId?: string; ordemServicoId?: string }) {
