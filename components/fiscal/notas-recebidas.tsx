@@ -176,7 +176,7 @@ function Situacao({ n }: { n: NotaRecebidaLinha }) {
         {n.cancelada && <StatusPill tom="atrasado" tamanho="sm" data-cancelada>Cancelada</StatusPill>}
       </span>
       {n.conta ? (
-        <Link href={`/financeiro/contas-pagar/${n.conta.id}`} className="text-[11px] text-acento hover:underline whitespace-nowrap" data-conta-ligada={n.conta.numero}>
+        <Link prefetch={false} href={`/financeiro/contas-pagar/${n.conta.id}`} className="text-[11px] text-acento hover:underline whitespace-nowrap" data-conta-ligada={n.conta.numero}>
           {n.conta.numero}{n.conta.cancelada ? " (cancelada)" : ""}
         </Link>
       ) : n.parecidas[0] ? (

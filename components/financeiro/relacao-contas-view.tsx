@@ -122,7 +122,7 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
               <span className="text-xs px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted">Financeiro</span>
             </div>
             <div className="flex items-center gap-4 text-sm mt-1">
-              <Link href={URL_RELATORIOS} className="inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
+              <Link prefetch={false} href={URL_RELATORIOS} className="inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
                 <ArrowLeft className="w-4 h-4" /> Relatórios
               </Link>
             </div>
@@ -207,7 +207,7 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
                               </button>
                             ) : <span className="w-3.5" aria-hidden />}
                             {n.href
-                              ? <Link href={n.href} className="truncate text-ink hover:text-primary-700 hover:underline" title="Abrir a conta" data-abrir-conta>{n.rotulo}</Link>
+                              ? <Link prefetch={false} href={n.href} className="truncate text-ink hover:text-primary-700 hover:underline" title="Abrir a conta" data-abrir-conta>{n.rotulo}</Link>
                               : <span className="truncate" title={n.rotulo}>{n.rotulo}</span>}
                           </div>
                         </td>

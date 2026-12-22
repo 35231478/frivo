@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { LinkMenu } from "@/components/layout/link-menu";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +18,7 @@ export function AbasDaTela({ abas }: { abas: AbaDaTela[] }) {
       {abas.map((a) => {
         const ativa = pathname === a.href || pathname.startsWith(a.href + "/");
         return (
-          <Link
+          <LinkMenu
             key={a.href}
             href={a.href}
             aria-current={ativa ? "page" : undefined}
@@ -28,7 +28,7 @@ export function AbasDaTela({ abas }: { abas: AbaDaTela[] }) {
             )}
           >
             {a.label}
-          </Link>
+          </LinkMenu>
         );
       })}
     </nav>

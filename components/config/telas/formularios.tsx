@@ -300,7 +300,7 @@ export function TelaFormularios() {
                 </FormField>
                 {/* CF-02: no lugar do "Tipo de OS vinculado" (que não decidia nada), o caminho para os vínculos que valem */}
                 <FormField label="Onde vale" dica="O formulário vale nos vínculos de cada tipo de equipamento, por tipo de OS.">
-                  <Link href={hrefSecaoConfig("tipos-equipamento")} data-link-vinculos-formulario
+                  <Link prefetch={false} href={hrefSecaoConfig("tipos-equipamento")} data-link-vinculos-formulario
                     className="inline-flex items-center gap-1.5 min-h-[42px] text-sm font-medium text-primary-600 hover:text-primary-700">
                     <Link2 className="w-4 h-4" aria-hidden /> Vínculos por tipo de equipamento
                   </Link>
@@ -436,7 +436,7 @@ function FormularioHistorico({ formId }: { formId: string }) {
       {sessoes.map((s, i) => (
         <li key={i} className="px-3 py-2 flex items-start justify-between gap-3 text-sm">
           <div className="min-w-0">
-            <Link href={`/ordens/${s.ordemId}`} className="inline-flex items-center gap-1 text-primary-600 hover:text-primary-700 font-medium">
+            <Link prefetch={false} href={`/ordens/${s.ordemId}`} className="inline-flex items-center gap-1 text-primary-600 hover:text-primary-700 font-medium">
               {s.ordemNumero} <ExternalLink className="w-3 h-3" aria-hidden />
             </Link>
             <p className="text-ink truncate">{s.equipamentoNome}</p>

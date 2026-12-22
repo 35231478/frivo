@@ -376,7 +376,7 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, barra, barraDireita
           celulas: {
             sel: massa ? <CheckboxLinha id={c.id} rotulo={c.nome} /> : null,
             colaborador: podeGerenciar
-              ? <Link href={`/colaboradores/${c.id}/editar`} className="flex items-center gap-2 min-w-0 hover:text-primary-600">{nome}</Link>
+              ? <Link prefetch={false} href={`/colaboradores/${c.id}/editar`} className="flex items-center gap-2 min-w-0 hover:text-primary-600">{nome}</Link>
               : <span className="flex items-center gap-2 min-w-0">{nome}</span>,
             cargo: <span data-cargo className="text-ink">{funcaoCargo(c)}</span>,
             equipe: <Equipes c={c} max={1} />,
@@ -393,7 +393,7 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, barra, barraDireita
             acoes: (
               <span className="inline-flex items-center justify-end gap-0.5" data-acoes-colaborador={c.id}>
                 {podeGerenciar && (
-                  <Link href={`/colaboradores/${c.id}/editar`} title="Editar" aria-label={`Editar ${c.nome}`} data-editar-colaborador
+                  <Link prefetch={false} href={`/colaboradores/${c.id}/editar`} title="Editar" aria-label={`Editar ${c.nome}`} data-editar-colaborador
                     className="p-1.5 rounded text-ink-muted hover:text-primary-600 hover:bg-primary-50"><Pencil className="w-4 h-4" aria-hidden /></Link>
                 )}
                 <InativarRegistro url={`/api/tecnicos/${c.id}`} modulo="equipes" acaoReativar="gerenciar" ativo={c.ativo} nome={c.nome} entidade="colaborador" {...readmitir(c)} />

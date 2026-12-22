@@ -756,7 +756,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
                 tag: <span className={cn(PLANILHA.codigo, "text-ink-muted")}>{e.patrimonio || "—"}</span>,
                 equipamento: (
                   <span className="flex items-center gap-1.5 min-w-0">
-                    <Link href={`/equipamentos/${e.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{rotuloEquip(e)}</Link>
+                    <Link prefetch={false} href={`/equipamentos/${e.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{rotuloEquip(e)}</Link>
                     <SeloNoPlano e={e} clienteId={pmoc.clienteId} />
                   </span>
                 ),
@@ -802,7 +802,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
           ) : candidatos.length === 0 ? (
             <p className="text-sm text-ink-muted text-center py-6 px-4 flex items-center justify-center gap-2">
               <Info className="w-4 h-4" /> {daUnidade.length === 0 && (disponiveis.length === 0 || !outrasUnidades)
-                ? <>Todos os equipamentos deste local já estão no PMOC — ou não há equipamentos cadastrados.{podeCriarEquipamento && <> <Link href={`/equipamentos/novo?unidadeId=${pmoc.unidadeId}&de=${encodeURIComponent(caminho)}`} data-cadastrar-equipamento className="text-primary-600 hover:underline">Cadastrar equipamento</Link></>}</>
+                ? <>Todos os equipamentos deste local já estão no PMOC — ou não há equipamentos cadastrados.{podeCriarEquipamento && <> <Link prefetch={false} href={`/equipamentos/novo?unidadeId=${pmoc.unidadeId}&de=${encodeURIComponent(caminho)}`} data-cadastrar-equipamento className="text-primary-600 hover:underline">Cadastrar equipamento</Link></>}</>
                 : "Nenhum outro equipamento disponível."}
             </p>
           ) : (
