@@ -1,7 +1,7 @@
 # Tudo que se cria no Frivo: abrir, editar, duplicar, inativar, excluir e desfazer (22/12/2026)
 
-A pergunta: depois de criado, dá para mexer? Cada linha da tabela responde para um tipo de registro. "Antes" é o Pacote E e
-"depois" é este ramo, em base local e com dados fictícios. Os prints estão em `docs/varredura/prints/criar-editar-excluir/` e os
+A pergunta: depois de criado, dá para mexer? Cada linha da tabela responde para um tipo de registro. "Antes" é o Pacote E
+([35231478/frivo#1364](https://github.com/35231478/frivo/pull/1364)) e "depois" é este ramo, em base local e com dados fictícios. Os prints estão em `docs/varredura/prints/criar-editar-excluir/` e os
 testes de banco em `tests/unit/criar-editar-excluir-pg.test.ts`. Clientes e Fornecedores ficam com outra sessão.
 
 **Como ler:** "sim" já existia; "**novo**" entrou nesta rodada; "regra" não se faz de propósito, e o motivo está em "Fica como está";
