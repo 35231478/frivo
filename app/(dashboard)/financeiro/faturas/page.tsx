@@ -52,7 +52,7 @@ export default async function MedicoesPage({
   // VF-13: ordenar pelas colunas (como Contas a receber); sem escolha, a mais nova primeiro
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_FATURAS), ORDEM_FATURAS, ORDEM_PADRAO_FATURAS) as Prisma.MedicaoOrderByWithRelationInput[];
   // Seleção para exportar (Relatórios › Exportar); sem a permissão, a lista não mostra os checkboxes
-  const massa = temAcaoMassa(session!.user!.permissoes, session!.user!.role, "faturas");
+  const massa = temAcaoMassa(session.user.permissoes, session.user.role, "faturas");
 
   // UX-4 (Y4): Medições no padrão das listas — paginação de servidor (sem o corte fixo de 100)
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
