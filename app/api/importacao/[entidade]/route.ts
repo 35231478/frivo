@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ErroPlanilha, lerPlanilha } from "@/lib/folha/planilha";
+import { ErroPlanilha, lerPlanilhaAbas } from "@/lib/folha/planilha";
 import { defPara } from "@/lib/importacao/entidades";
-import { analisar, colunasDaLeitura, ErroColunas, ErroImportacao, lerLigacoes, MAX_BYTES_IMPORTACAO } from "@/lib/importacao/motor";
-import { carregarContexto, conferirEmailsUnicos, conferirObrigatoriosCliente, gravarImportacao } from "@/lib/importacao/servidor";
+import { analisar, colunasDaLeitura, ErroColunas, ErroImportacao, escolherAba, lerLigacoes, MAX_BYTES_IMPORTACAO, type Analise } from "@/lib/importacao/motor";
+import { carregarContexto, conferirEmailsUnicos, conferirObrigatoriosCliente, ErroGravacao, gravarImportacao, textoComErros } from "@/lib/importacao/servidor";
 import { exigirImportacao, type Ctx } from "@/lib/importacao/rotas";
 import { ehArquivoXml, MAX_ARQUIVOS_XML, tabelaDosXml, type XmlRecusado } from "@/lib/importacao/xml-nfe";
 import type { Tabela } from "@/lib/folha/planilha";
@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 /**
  * Importação em massa por planilha (clientes, unidades, contatos, equipamentos, fornecedores, serviços, produtos, estoque, colaboradores, veículos) — motor único.
  * - etapa=previa: analisa e devolve o que vai acontecer (nada é gravado);
- * - etapa=confirmar: analisa o arquivo DE NOVO e grava as linhas válidas em lotes.
+ * - etapa=confirmar: analisa o arquivo DE NOVO e grava TUDO numa transação só. Uma linha com erro (na análise ou ao gravar): nada entra.
  * - ligacoes (opcional, JSON): o de-para escolhido na tela (coluna do modelo → coluna da planilha),
  *   para aceitar a planilha exportada de outro sistema sem renomear colunas. Faltando coluna
  *   obrigatória, o 400 traz o cabeçalho da planilha (`ligar`) para a tela ligar as colunas.
@@ -20,7 +20,10 @@ import { prisma } from "@/lib/prisma";
  * de cada nota vira uma linha da mesma planilha, e o resto é igual (prévia, chave CNPJ/CPF, lote com desfazer). Os XML
  * que não servem (nota de compra, de outra empresa, sem destinatário) ficam de fora com o motivo (`xmlRecusados`).
  */
-export const maxDuration = 60;
+export const maxDuration = 300;
+
+/** Sem os dados convertidos: só o que a tela mostra */
+const paraTela = (a: Analise) => ({ ...a, linhas: a.linhas.map(({ dados: _d, existenteId: _e, chave: _c, ...l }) => l) });
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   const inicio = Date.now();
@@ -42,7 +45,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   if (!xml && arquivos.length > 1) return NextResponse.json({ erro: "Envie uma planilha por vez." }, { status: 400 });
   let xmlRecusados: XmlRecusado[] = [];
 
-  let analise;
+  let analise: Analise;
   try {
     let tabela: Tabela;
     let ligacoes: ReturnType<typeof lerLigacoes>;
@@ -55,7 +58,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       tabela = r.tabela;
     } else {
       ligacoes = lerLigacoes(form.get("ligacoes"), colunasDaLeitura(def));
-      tabela = lerPlanilha(Buffer.from(await arquivo.arrayBuffer()), arquivo.name ?? "", MAX_BYTES_IMPORTACAO);
+      tabela = escolherAba(lerPlanilhaAbas(Buffer.from(await arquivo.arrayBuffer()), arquivo.name ?? "", MAX_BYTES_IMPORTACAO), def, ligacoes);
     }
     const contexto = await carregarContexto(g.entidade, g.empresaId, g.podeAtualizar, g.permitido);
     analise = analisar(tabela, def, contexto, ligacoes);
@@ -75,15 +78,23 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     return NextResponse.json({
       podeAtualizar: g.podeAtualizar,
       ...(xml && { xmlRecusados }),
-      analise: { ...analise, linhas: analise.linhas.map(({ dados: _d, existenteId: _e, chave: _c, ...l }) => l) },
+      analise: paraTela(analise),
     });
   }
+  // Tudo ou nada: com uma linha em erro, nenhuma entra (a prévia mostra quais e o que corrigir)
+  if (analise.resumo.erros > 0)
+    return NextResponse.json({ erro: textoComErros(analise.resumo.erros), analise: paraTela(analise) }, { status: 400 });
   if (analise.resumo.criar + analise.resumo.atualizar === 0)
-    return NextResponse.json({ erro: "Nenhuma linha válida para gravar: corrija a planilha e envie de novo." }, { status: 400 });
+    return NextResponse.json({ erro: "Nenhuma linha para gravar: confira a planilha e envie de novo." }, { status: 400 });
 
   // Toda importação confirmada vira um lote (Implantação › Importações), com o nome do arquivo
-  const analiseOk = analise;
   const nomeLote = xml ? (arquivos.length === 1 ? arquivo.name || "nota.xml" : `${arquivos.length} XML de NF-e`) : arquivo.name ?? "planilha";
-  const r = await gravarImportacao(g.entidade, analiseOk, g.empresaId, { usuarioId: g.usuarioId, arquivo: nomeLote, inicio });
-  return NextResponse.json({ ok: true, criados: r.criados, atualizados: r.atualizados, comErro: r.erros.length, erros: r.erros, fora: r.fora, pendentes: r.pendentes, observacoes: r.observacoes, avisos: r.avisos, loteId: r.loteId });
+  // comErro e erros: sempre vazios quando grava (o formato da resposta não muda)
+  try {
+    const r = await gravarImportacao(g.entidade, analise, g.empresaId, { usuarioId: g.usuarioId, arquivo: nomeLote, inicio });
+    return NextResponse.json({ ok: true, criados: r.criados, atualizados: r.atualizados, comErro: 0, erros: [], fora: r.fora, observacoes: r.observacoes, avisos: r.avisos, loteId: r.loteId });
+  } catch (e) {
+    if (e instanceof ErroGravacao) return NextResponse.json({ erro: e.message, linha: e.linha?.linha }, { status: 409 });
+    throw e;
+  }
 }
