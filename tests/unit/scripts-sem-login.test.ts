@@ -36,6 +36,6 @@ describe("scripts do banco do robô não dependem do login", () => {
     expect(caminhoAteOLogin(script)).toBeNull();
   });
   it("a conferência acha o caminho quando ele existe", () => {
-    expect(caminhoAteOLogin("lib/escopo/proprios-server.ts")?.at(-1)).toBe("next-auth");
+    expect(caminhoAteOLogin("lib/permissoes-server.ts")?.at(-1)).toBe("next-auth");
   });
 });
