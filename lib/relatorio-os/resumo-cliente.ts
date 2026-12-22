@@ -49,7 +49,16 @@ const limpo = (t: string | null | undefined) => (t ?? "").replace(/\s+/g, " ").t
 const semPonto = (t: string) => limpo(t).replace(/[.;:,\s]+$/, "");
 /** "Compressor não liga" → "compressor não liga" (a sigla fica: "CO2 alto") */
 const minuscula = (t: string) => (/^\p{Lu}\p{Ll}/u.test(t) ? t[0].toLocaleLowerCase("pt-BR") + t.slice(1) : t);
-const cortar = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
+/**
+ * Corta o texto longo no fim de uma palavra (varredura do app, 22/12: o cliente lia "na próxim…"); sem espaço na
+ * segunda metade (uma palavra enorme), corta no limite. Sem pontuação solta antes do "…".
+ */
+const cortar = (t: string, n: number) => {
+  if (t.length <= n) return t;
+  const corte = t.slice(0, n - 1);
+  const espaco = corte.lastIndexOf(" ");
+  return `${(espaco > n / 2 ? corte.slice(0, espaco) : corte).trimEnd().replace(/[\s;,:.-]+$/, "")}…`;
+};
 /** "A", "A e B", "A, B e C" */
 export function listaNatural(itens: readonly string[]): string {
   if (itens.length <= 1) return itens[0] ?? "";
