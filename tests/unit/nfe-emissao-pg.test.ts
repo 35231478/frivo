@@ -168,7 +168,7 @@ describe.skipIf(!URL_PG)("NF-e de produto: emissão pelo PlugNotas sandbox (Post
     logar("u1", "e1");
     expect((await pedirProposta({ origem: { tipo: "ORCAMENTO", id: "orc2" } })).status).toBe(422);
     const p = await pedirProposta({ origem: { tipo: "ORCAMENTO", id: "orc3" } });
-    expect(p.corpo.pendencias).toEqual([expect.objectContaining({ texto: expect.stringMatching(/sem NCM/), link: "/estoque/produtos?editar=pSemNcm", rotuloLink: "Abrir o produto" })]);
+    expect(p.corpo.pendencias).toEqual([expect.objectContaining({ texto: expect.stringMatching(/sem NCM/), link: expect.stringMatching(/^\/configuracoes\?aba=\w+&secao=produtos&q=/), rotuloLink: "Abrir o produto" })]);
     const e = await emitir({ origem: { tipo: "ORCAMENTO", id: "orc3" } });
     expect(e.status).toBe(422);
     expect(e.corpo.pendencias).toHaveLength(1);
