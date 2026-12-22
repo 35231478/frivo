@@ -1175,7 +1175,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const [pedindoIa, setPedindoIa] = useState(false);
   const pediuIa = useRef(false);
   const aberto = useRef(true);
-  useEffect(() => () => { aberto.current = false; }, []);
+  // (a montagem dupla do modo de desenvolvimento desmonta e monta de novo: a marca volta a valer na segunda)
+  useEffect(() => { aberto.current = true; return () => { aberto.current = false; }; }, []);
   useEffect(() => {
     if (naFolha || !pedirResumoIA || pediuIa.current || !textoBase || automatico !== textoBase || mexeu.current) return;
     if (!x.equipamentos.some((e) => e.feito)) return;
