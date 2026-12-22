@@ -161,3 +161,14 @@ describe("Novo contrato a 390: o cabeçalho fixo", () => {
   });
 });
 
+
+describe("OS › Cobrança a 390: os valores cabem nos cartões", () => {
+  it("o mesmo conserto do #1391: espaço menor e valor em text-base no celular", () => {
+    const f = ler("components/os/os-financeiro.tsx");
+    expect(f).toContain('<div className="grid grid-cols-3 gap-2 sm:gap-3">');
+    for (const k of ["orcamento", "executado", "faturado"]) {
+      expect(f).toMatch(new RegExp(`className="text-base sm:text-lg font-bold [^"]*tabular-nums break-words" data-total-${k}-os>`));
+    }
+    expect(f.match(/rounded-lg p-2 sm:p-3 text-center/g)).toHaveLength(3);
+  });
+});

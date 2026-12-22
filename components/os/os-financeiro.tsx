@@ -82,18 +82,18 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
       {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
 
       {/* Resumo */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="bg-surface-page rounded-lg p-3 text-center">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <div className="bg-surface-page rounded-lg p-2 sm:p-3 text-center">
           <p className="text-xs text-ink-muted">Orçamento total</p>
-          <p className="text-lg font-bold text-ink">{formatarMoeda(totalOrcamento)}</p>
+          <p className="text-base sm:text-lg font-bold text-ink tabular-nums break-words" data-total-orcamento-os>{formatarMoeda(totalOrcamento)}</p>
         </div>
-        <div className="bg-ok-claro rounded-lg p-3 text-center">
+        <div className="bg-ok-claro rounded-lg p-2 sm:p-3 text-center">
           <p className="text-xs text-ok">Executado</p>
-          <p className="text-lg font-bold text-ok-texto">{formatarMoeda(totalExecutado)}</p>
+          <p className="text-base sm:text-lg font-bold text-ok-texto tabular-nums break-words" data-total-executado-os>{formatarMoeda(totalExecutado)}</p>
         </div>
-        <div className="bg-acento-claro rounded-lg p-3 text-center">
+        <div className="bg-acento-claro rounded-lg p-2 sm:p-3 text-center">
           <p className="text-xs text-acento">{temContrato ? "Medido" : "Faturado"}</p>
-          <p className="text-lg font-bold text-acento">{formatarMoeda(totalMedido)}</p>
+          <p className="text-base sm:text-lg font-bold text-acento tabular-nums break-words" data-total-faturado-os>{formatarMoeda(totalMedido)}</p>
         </div>
       </div>
 
