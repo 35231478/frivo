@@ -514,13 +514,13 @@ describe("Formulários de OS: aba Inativos e Reativar", () => {
   it("as abas contam os ativos e os inativos; a lista de inativos vem da leitura com o filtro", async () => {
     await abrir(CONFIG);
     expect(chamadas.filter((c) => c.url.startsWith("/api/formularios")).map((c) => c.url).sort()).toEqual(["/api/formularios", "/api/formularios?inativos=1"]);
-    expect(abasTxt()).toEqual(["Ativos (1)", "Inativos (1)"]);
+    expect(abasTxt()).toEqual(["Ativos (1)", "Arquivados (1)"]);
     expect(linhas()).toEqual(["f1"]);
     expect($$("[data-reativar-formulario]")).toEqual([]);
     await aba("inativos");
     expect(linhas()).toEqual(["f2"]);
     expect($$("[data-inativar-formulario]")).toEqual([]);
-    expect($("[data-formulario='f2'] [data-reativar-formulario]")!.getAttribute("aria-label")).toBe("Reativar Formulário antigo");
+    expect($("[data-formulario='f2'] [data-reativar-formulario]")!.getAttribute("aria-label")).toBe("Desarquivar Formulário antigo");
   });
 
   it("quem só visualiza vê os inativos, sem Reativar", async () => {
@@ -536,13 +536,13 @@ describe("Formulários de OS: aba Inativos e Reativar", () => {
     await aba("inativos");
     await clicar($("[data-formulario='f2'] [data-reativar-formulario]"));
     // o botão padrão confirma antes (o mesmo modal de todo cadastro)
-    expect(txt($("h3", dialogo()))).toBe("Reativar Formulário antigo?"); // o nome já diz "Formulário"
-    await clicar(botao("Reativar", dialogo()));
+    expect(txt($("h3", dialogo()))).toBe("Desarquivar Formulário antigo?"); // o nome já diz "Formulário"
+    await clicar(botao("Desarquivar", dialogo()));
     expect(gravacoes()).toEqual([{ url: "/api/formularios/f2", metodo: "PUT", corpo: { ativo: true } }]);
-    expect(await toasts()).toEqual([["Formulário reativado.", "sucesso"]]);
+    expect(await toasts()).toEqual([["Formulário desarquivado.", "sucesso"]]);
     expect(linhas()).toEqual([]);
-    expect(txt($("[data-formularios]"))).toContain("Nenhum formulário inativo");
-    expect(abasTxt()).toEqual(["Ativos (2)", "Inativos (0)"]);
+    expect(txt($("[data-formularios]"))).toContain("Nenhum formulário arquivado");
+    expect(abasTxt()).toEqual(["Ativos (2)", "Arquivados (0)"]);
     await aba("ativos");
     expect(linhas()).toEqual(["f2", "f1"]);
   });
@@ -552,12 +552,12 @@ describe("Formulários de OS: aba Inativos e Reativar", () => {
     await abrir(CONFIG);
     await aba("inativos");
     await clicar($("[data-formulario='f2'] [data-reativar-formulario]"));
-    await clicar(botao("Reativar", dialogo()));
+    await clicar(botao("Desarquivar", dialogo()));
     // a recusa fica no modal, com o motivo (sem aviso de sucesso)
     expect(txt(dialogo())).toContain("Sem permissão para esta ação");
     expect(await toasts()).toEqual([]);
     expect(linhas()).toEqual(["f2"]);
-    expect(abasTxt()).toEqual(["Ativos (1)", "Inativos (1)"]);
+    expect(abasTxt()).toEqual(["Ativos (1)", "Arquivados (1)"]);
   });
 
   it("inativar leva o formulário para a aba Inativos (de onde volta)", async () => {
@@ -565,9 +565,9 @@ describe("Formulários de OS: aba Inativos e Reativar", () => {
     respostas["GET /api/formularios/f1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: [] } };
     await abrir(CONFIG);
     await clicar($("[data-formulario='f1'] [data-inativar-formulario]"));
-    await clicar(botao("Sim, inativar", dialogo()));
-    expect(await toasts()).toEqual([["Formulário inativado. Está na aba Inativos.", "sucesso"]]);
-    expect(abasTxt()).toEqual(["Ativos (0)", "Inativos (2)"]);
+    await clicar(botao("Sim, arquivar", dialogo()));
+    expect(await toasts()).toEqual([["Formulário arquivado. Está na aba Arquivados.", "sucesso"]]);
+    expect(abasTxt()).toEqual(["Ativos (0)", "Arquivados (2)"]);
     await aba("inativos");
     expect(linhas()).toEqual(["f2", "f1"]);
   });
