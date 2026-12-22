@@ -194,8 +194,11 @@ describe("folha e NFS-e são razão: nada se apaga", () => {
   it("nenhuma tela da leva oferece apagar foto do mês, lançamento de folha ou nota emitida", () => {
     for (const arq of [...TELAS, ...COMPONENTES]) {
       const src = ler(arq);
-      expect(src, arq).not.toMatch(/\bExcluir (foto|fechamento|folha|lançamento|nota)\b/i);
-      expect(src, arq).not.toMatch(/method: "DELETE"/);
+      // A nota com falha (rejeitada ou interrompida) nunca foi emitida: o "Excluir nota com falha" (#1317) é a exceção
+      expect(src, arq).not.toMatch(/\bExcluir (foto|fechamento|folha|lançamento|nota(?! com falha))\b/i);
+      // Na central, o único DELETE é o da nota com falha (a rota recusa a emitida; ver o teste abaixo)
+      const semExcluirComFalha = arq === CENTRAL ? src.replace('fetch(`/api/fiscal/notas/${id}`, { method: "DELETE" })', "") : src;
+      expect(semExcluirComFalha, arq).not.toMatch(/method: "DELETE"/);
     }
   });
 
@@ -205,11 +208,18 @@ describe("folha e NFS-e são razão: nada se apaga", () => {
       "app/api/folha/importar/route.ts",
       "app/api/folha/colaboradores/[id]/route.ts",
       "app/api/fiscal/notas/route.ts",
-      "app/api/fiscal/notas/[id]/route.ts",
       "app/api/fiscal/emitente/route.ts",
     ]) {
       expect(ler(rota), rota).not.toMatch(/export async function DELETE/);
     }
+  });
+
+  it("o DELETE da nota é só o da nota com falha: a emitida (autorizada ou cancelada) nunca se apaga", () => {
+    const rota = ler("app/api/fiscal/notas/[id]/route.ts");
+    expect(rota.match(/export async function DELETE[\s\S]*$/)?.[0]).toMatch(/excluirNotaComFalha\(/);
+    expect(ler("lib/nfse/central.ts")).toMatch(/STATUS_NOTA_EXCLUIVEL = \["REJEITADO", "INTERROMPIDO"\] as const/);
+    // a exclusão confere o status de novo no próprio delete
+    expect(ler("lib/nfse/excluir-nota-server.ts")).toMatch(/deleteMany\(\{ where: \{ id: nota\.id, empresaId, status: \{ in: \[\.\.\.STATUS_NOTA_EXCLUIVEL\] \} \} \}\)/);
   });
 
   it("refazer o fechamento é substituir a competência, não apagar o histórico", () => {

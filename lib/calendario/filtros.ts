@@ -48,6 +48,8 @@ export interface CardFiltravel {
   clienteId: string;
   tipoOsId: string | null;
   numero: string;
+  /** VO-37: o número do chamado (portal, QR, WhatsApp); o filtro "Número" acha por ele também, como a lista de OS */
+  chamadoNumero?: string | null;
   unidadeId: string | null;
   tecnicoId: string | null;
   tecnicoIds?: string[];
@@ -65,7 +67,7 @@ export function cardCasa(c: CardFiltravel, f: FiltrosCalendario): boolean {
   // O tipo é da ATIVIDADE: OS sem atividade no período não casa com tipo nenhum
   if (f.tipos.length && !(c.tipoOsId && f.tipos.includes(c.tipoOsId))) return false;
   const numero = texto(f.numero);
-  if (numero && !c.numero.toLowerCase().includes(numero)) return false;
+  if (numero && !c.numero.toLowerCase().includes(numero) && !(c.chamadoNumero ?? "").toLowerCase().includes(numero)) return false;
   if (f.unidadeId && c.unidadeId !== f.unidadeId) return false;
   // Por técnico: o responsável OU qualquer membro da equipe da atividade
   if (f.tecnicoId && c.tecnicoId !== f.tecnicoId && !(c.tecnicoIds ?? []).includes(f.tecnicoId)) return false;

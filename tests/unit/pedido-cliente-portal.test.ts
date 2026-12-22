@@ -94,8 +94,9 @@ describe("o e-mail", () => {
     const t = TEMPLATES_PADRAO.find((x) => x.tipo === TIPO_EMAIL_LEMBRETE)!;
     expect(t).toMatchObject({ botaoVar: "link_portal", botaoLabel: "Enviar o pedido de compra" });
     for (const v of ["{{contato_nome}}", "{{cliente_nome}}", "{{lista_pendencias}}", "{{total_pendente}}", "{{quantidade_pendente}}"]) expect(t.corpo).toContain(v);
-    expect(t.corpo).toMatch(/^<p>Prezado\(a\)/);
-    expect(t.corpo + t.assunto).not.toMatch(/Olá|você|!/);
+    // saudação única das mensagens ao cliente (Linguagem 4, decisão do Edione, 22/12/2026)
+    expect(t.corpo).toMatch(/^<p>Olá, <strong>\{\{contato_nome\}\}<\/strong>\.<\/p>/);
+    expect(t.corpo + t.assunto).not.toMatch(/você|!/);
     expect(t.assunto).toContain("Pedido de compra pendente");
     expect(t.corpo + t.assunto).not.toMatch(/pedido do cliente/i); // no lado do cliente, só "pedido de compra"
     for (const v of ["contato_nome", "quantidade_pendente", "total_pendente", "lista_pendencias", "link_portal"]) expect(VARIAVEIS_DISPONIVEIS).toContain(v);

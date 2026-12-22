@@ -154,6 +154,8 @@ describe("cancelar: pede o motivo e respeita a resposta do servidor", () => {
     expect(txt(doc("[data-cancelar-conta-avulsa]"))).toContain("Cancelar a conta CP-2026-0118?");
     const t = document.body.textContent ?? "";
     expect(t).toContain("fica no histórico como cancelada");
+    // #1319: conta com pagamento não cancela (estorna antes), então a (i) não fala mais do que foi pago
+    expect(t).not.toContain("O que já foi pago não é desfeito");
     expect(avisos.confirmar).not.toHaveBeenCalled();
   });
 });

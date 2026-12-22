@@ -464,7 +464,7 @@ function ExtratoTela(p: ExtratoViewProps) {
                   return (
                     <li key={l.id} data-cartao-linha={l.id} className={cn("flex items-start", selecionados.has(l.id) && "bg-primary-50")}>
                       <div className="pl-4 pt-3.5 w-8 shrink-0">{selecionavel(l.id) && <CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} />}</div>
-                      {href ? <Link href={href} className="flex-1 min-w-0 block pl-2 pr-1 py-3 space-y-1"
+                      {href ? <Link prefetch={false} href={href} className="flex-1 min-w-0 block pl-2 pr-1 py-3 space-y-1"
                           onClick={noPainel ? (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrirNoPainel(noPainel); } : undefined}>{corpo}</Link>
                         : idT && !somenteLeitura ? <button type="button" onClick={() => setTransferencia(idT)} className="flex-1 min-w-0 text-left pl-2 pr-1 py-3 space-y-1">{corpo}</button>
                         : <div className="flex-1 min-w-0 pl-2 pr-4 py-3 space-y-1">{corpo}</div>}

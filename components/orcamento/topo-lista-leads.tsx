@@ -19,8 +19,8 @@ export function TopoListaLeads({ total, ajuda, status }: { total: number; ajuda?
   const sp = useSearchParams();
   const filtros: FiltroDef[] = [
     {
-      id: "status", label: "Status", params: ["status"], etiqueta: () => `Status: ${status.find((o) => o.value === sp.get("status"))?.label ?? sp.get("status")}`,
-      render: () => <FiltroSelectUrl param="status" vazio="Todos" rotulo="Status" className="w-full" opcoes={status} />,
+      id: "status", label: "Situação", params: ["status"], etiqueta: () => `Situação: ${status.find((o) => o.value === sp.get("status"))?.label ?? sp.get("status")}`,
+      render: () => <FiltroSelectUrl param="status" vazio="Todos" rotulo="Situação" className="w-full" opcoes={status} />,
     },
   ];
   return (
