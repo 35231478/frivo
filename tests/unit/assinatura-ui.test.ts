@@ -1,0 +1,186 @@
+// @vitest-environment happy-dom
+/**
+ * Assinatura do Frivo, as telas num DOM de verdade (API simulada):
+ *  - Plano e assinatura: sem assinatura, "Começar teste grátis" (confirma) e "Assinar" escolhendo Cartão, Pix ou
+ *    boleto (o POST leva o plano e a forma; nada de dado de cartão na tela); a fatura em aberto com "Pagar" para o
+ *    link do Asaas; em atraso, a frase da carência; plano sem valor não é contratável; desligada não oferece nada;
+ *    a recusa da API aparece e a tela não muda;
+ *  - a faixa do topo: o administrador recebe o link; os outros, "Fale com o administrador";
+ *  - o painel do dono: salvar o plano (PUT com nome, valor e dias) e mostrar os erros de cada campo.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import type { TelaAssinatura } from "@/lib/assinatura/servidor";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  usePathname: () => "/configuracoes/assinatura", useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("next/link", () => ({ default: ({ href, children, ...p }: any) => createElement("a", { href, ...p }, children) }));
+const avisos = vi.hoisted(() => ({ toast: vi.fn(), confirmar: vi.fn(async () => true) }));
+vi.mock("@/components/ui/avisos", async (orig) => ({ ...(await orig<object>()), toast: avisos.toast, confirmar: avisos.confirmar }));
+
+let root: Root | undefined;
+let resposta: { status: number; corpo: unknown };
+let chamadas: { url: string; metodo: string; corpo: any }[] = [];
+
+beforeAll(async () => {
+  await Promise.all([import("@/components/assinatura/plano-e-assinatura"), import("@/components/assinatura/aviso-assinatura"), import("@/components/assinatura/painel-assinaturas")]);
+}, 120_000);
+beforeEach(() => {
+  chamadas = [];
+  avisos.toast.mockClear();
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+    chamadas.push({ url: String(url), metodo: String(init.method ?? "GET"), corpo: init.body ? JSON.parse(String(init.body)) : undefined });
+    return new Response(JSON.stringify(resposta.corpo), { status: resposta.status });
+  }));
+});
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+
+async function montar(el: any) {
+  const div = document.createElement("div");
+  document.body.appendChild(div);
+  root = createRoot(div);
+  await act(async () => { root!.render(el); });
+  return div;
+}
+async function clicar(el: Element | null) {
+  expect(el).not.toBeNull();
+  await act(async () => { (el as HTMLElement).click(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+}
+
+const P1 = { id: "p1", ordem: 1, nome: "Essencial", valorCentavos: 14990, diasTeste: 14, ativo: true };
+const P2 = { id: "p2", ordem: 2, nome: "Completo", valorCentavos: null, diasTeste: 0, ativo: true };
+const estado = (o: object = {}) => ({ fase: "SEM_ASSINATURA", pendenteDesde: null, diasAtraso: 0, diasDeTeste: 0, diasAteLeitura: 0, ...o });
+const tela = (o: Partial<TelaAssinatura> = {}): TelaAssinatura => ({
+  modo: "simulado", estado: estado() as any, rotulo: "Sem assinatura", assinatura: null, planos: [P1, P2], cobrancas: [], ...o,
+});
+
+describe("Plano e assinatura", () => {
+  it("sem assinatura: teste grátis (confirma) e Assinar com a forma escolhida; nenhum campo de cartão", async () => {
+    const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
+    const div = await montar(createElement(PlanoEAssinatura, { inicial: tela() }));
+    expect(div.querySelector("[data-simulacao]")?.textContent).toBe("Simulação");
+    expect(div.querySelector("[data-frase-situacao]")?.textContent).toBe("Escolha um plano para começar o teste grátis ou assinar.");
+    // Plano sem valor: aparece "A definir" e não tem botão
+    const p2 = div.querySelector('[data-plano="2"]')!;
+    expect(p2.querySelector("[data-valor-plano]")?.textContent).toBe("A definir");
+    expect(p2.querySelectorAll("button")).toHaveLength(0);
+
+    resposta = { status: 200, corpo: tela({ rotulo: "Teste grátis", estado: estado({ fase: "TESTE", diasDeTeste: 14 }) as any,
+      assinatura: { situacao: "TESTE", planoId: "p1", planoNome: "Essencial", valorCentavos: null, formaPagamento: null, testeAte: "2027-01-18", assinou: false } }) };
+    await clicar(div.querySelector('[data-plano="1"] [data-comecar-teste]'));
+    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Começar o teste grátis do plano Essencial?" }));
+    expect(chamadas).toEqual([{ url: "/api/assinatura", metodo: "POST", corpo: { acao: "teste", planoId: "p1" } }]);
+    expect(div.querySelector("[data-frase-situacao]")?.textContent).toBe("Teste grátis até 18/01/2027.");
+    expect(div.querySelector("[data-comecar-teste]")).toBeNull();
+
+    await clicar(div.querySelector('[data-plano="1"] [data-assinar]'));
+    expect(div.querySelectorAll("[data-forma]")).toHaveLength(3);
+    expect(div.querySelector("[data-escolher-forma]")?.textContent).toContain("O Frivo não recebe os dados do cartão.");
+    expect(div.querySelectorAll('input:not([type="radio"])')).toHaveLength(0);
+    await clicar(div.querySelector('[data-forma="BOLETO"]'));
+    resposta = { status: 200, corpo: tela({ rotulo: "Teste grátis", estado: estado({ fase: "TESTE" }) as any,
+      assinatura: { situacao: "ATIVA", planoId: "p1", planoNome: "Essencial", valorCentavos: 14990, formaPagamento: "BOLETO", testeAte: "2027-01-18", assinou: true },
+      cobrancas: [{ id: "c1", valorCentavos: 14990, vencimento: "2027-01-18", situacao: "PENDENTE", forma: "BOLETO", link: "https://sandbox.asaas.com/i/1", pagaEm: null }] }) };
+    await clicar(div.querySelector("[data-confirmar-assinatura]"));
+    expect(chamadas[1]).toEqual({ url: "/api/assinatura", metodo: "POST", corpo: { acao: "assinar", planoId: "p1", forma: "BOLETO" } });
+    expect(div.querySelector("[data-plano-atual]")?.textContent?.replace(/\u00a0/g, " ")).toBe("Plano Essencial · R$ 149,90 por mês · Boleto");
+    const pagar = div.querySelector("[data-pagar-agora]") as HTMLAnchorElement;
+    expect(pagar.textContent?.replace(/\u00a0/g, " ")).toContain("Pagar R$ 149,90");
+    expect(pagar.getAttribute("href")).toBe("https://sandbox.asaas.com/i/1");
+    expect(pagar.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(div.querySelector("[data-link-fatura]")?.textContent).toContain("Pagar");
+    expect(div.querySelector("[data-trocar-forma]")).not.toBeNull();
+  });
+
+  it("em atraso: a frase da carência; somente leitura diz que nada foi apagado", async () => {
+    const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
+    const div = await montar(createElement(PlanoEAssinatura, { inicial: tela({ rotulo: "Em atraso", estado: estado({ fase: "CARENCIA", pendenteDesde: "2027-01-05", diasAtraso: 3 }) as any }) }));
+    expect(div.querySelector("[data-frase-situacao]")?.textContent).toBe("Fatura em atraso desde 05/01/2027. Pague para não ficar em somente leitura.");
+    act(() => root!.unmount());
+    const div2 = await montar(createElement(PlanoEAssinatura, { inicial: tela({ rotulo: "Somente leitura", estado: estado({ fase: "LEITURA" }) as any }) }));
+    expect(div2.querySelector("[data-frase-situacao]")?.textContent).toMatch(/Nenhum dado foi apagado\.$/);
+  });
+
+  it("a recusa da API aparece e a tela não muda; desligada não oferece nada; isenta não mostra planos", async () => {
+    const { PlanoEAssinatura } = await import("@/components/assinatura/plano-e-assinatura");
+    const div = await montar(createElement(PlanoEAssinatura, { inicial: tela() }));
+    resposta = { status: 409, corpo: { erro: "A empresa já tem assinatura." } };
+    await clicar(div.querySelector("[data-comecar-teste]"));
+    expect(avisos.toast).toHaveBeenCalledWith("A empresa já tem assinatura.", "erro");
+    expect(div.querySelector("[data-comecar-teste]")).not.toBeNull();
+    act(() => root!.unmount());
+
+    const d2 = await montar(createElement(PlanoEAssinatura, { inicial: tela({ modo: "desligado" }) }));
+    expect(d2.querySelector("[data-desligada]")?.textContent).toBe("A assinatura pelo Frivo ainda não está disponível.");
+    expect(d2.querySelectorAll("[data-plano] button")).toHaveLength(0); // só a Dica do atraso fica
+    expect(d2.querySelector("[data-simulacao]")).toBeNull();
+    act(() => root!.unmount());
+
+    const d3 = await montar(createElement(PlanoEAssinatura, { inicial: tela({ rotulo: "Isenta", estado: estado({ fase: "ISENTA" }) as any }) }));
+    expect(d3.querySelector("[data-planos]")).toBeNull();
+    expect(d3.querySelector("[data-frase-situacao]")?.textContent).toBe("Esta empresa usa o Frivo sem cobrança.");
+  });
+});
+
+describe("a faixa do topo", () => {
+  it("administrador recebe o link; os outros, falar com o administrador", async () => {
+    const { AvisoAssinatura } = await import("@/components/assinatura/aviso-assinatura");
+    const texto = "Fatura em atraso: o sistema fica somente leitura em 5 dias.";
+    const div = await montar(createElement(AvisoAssinatura, { fase: "CARENCIA", texto, admin: true }));
+    expect(div.textContent).toContain(texto);
+    const link = div.querySelector("[data-aviso-assinatura-link]");
+    expect(link?.getAttribute("href")).toBe("/configuracoes/assinatura");
+    expect(link?.textContent).toBe("Pagar agora");
+    act(() => root!.unmount());
+    const d2 = await montar(createElement(AvisoAssinatura, { fase: "LEITURA", texto, admin: false }));
+    expect(d2.querySelector("a")).toBeNull();
+    expect(d2.textContent).toContain("Fale com o administrador.");
+    act(() => root!.unmount());
+    const d3 = await montar(createElement(AvisoAssinatura, { fase: "TESTE", texto: "O teste grátis vai até 17/01/2027.", admin: true }));
+    expect(d3.querySelector("[data-aviso-assinatura-link]")?.textContent).toBe("Escolher plano");
+  });
+});
+
+describe("o painel do dono", () => {
+  const painel = {
+    modo: "simulado" as const, planos: [P1],
+    linhas: [{ empresaId: "e1", nome: "Clima Total", cnpj: "12.345.678/0001-90", ativa: true, fase: "TESTE", rotulo: "Teste grátis", testeAte: "2027-01-18",
+      planoNome: "Essencial", valorCentavos: null, formaPagamento: null, proximoVencimento: null, diasAtraso: 0 }],
+    resumo: { mrrCentavos: 0, pagantes: 0, emTeste: 1, emAtraso: 0, somenteLeitura: 0, isentas: 0 },
+  };
+  const digitar = async (el: Element | null, valor: string) => {
+    const input = el as HTMLInputElement;
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => { set.call(input, valor); input.dispatchEvent(new Event("input", { bubbles: true })); });
+  };
+
+  it("salva o plano (nome, valor, dias) e mostra o erro de cada campo", async () => {
+    const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
+    const div = await montar(createElement(PainelAssinaturas, { inicial: painel as any }));
+    expect(div.querySelector("[data-modo-asaas]")?.textContent).toBe("Simulação");
+    const c2 = div.querySelector('[data-cartao-plano="2"]')!;
+    await digitar(c2.querySelector("[data-plano-nome]"), "C");
+    await digitar(c2.querySelector("[data-plano-dias]"), "200");
+    resposta = { status: 400, corpo: { erro: "Confira os campos.", erros: { nome: "Nome com 2 a 60 letras.", diasTeste: "De 0 a 90 dias." } } };
+    await clicar(c2.querySelector("[data-salvar-plano]"));
+    expect(chamadas[0]).toEqual({ url: "/api/admin/assinaturas/planos/2", metodo: "PUT", corpo: { nome: "C", valor: "", diasTeste: 200, ativo: true } });
+    expect(c2.textContent).toContain("Nome com 2 a 60 letras.");
+    expect(c2.textContent).toContain("De 0 a 90 dias.");
+
+    await digitar(c2.querySelector("[data-plano-nome]"), "Completo");
+    await digitar(c2.querySelector("[data-plano-valor]"), "299,00");
+    await digitar(c2.querySelector("[data-plano-dias]"), "0");
+    resposta = { status: 200, corpo: { plano: { id: "p2", ordem: 2, nome: "Completo", valorCentavos: 29900, diasTeste: 0, ativo: true } } };
+    await clicar(c2.querySelector("[data-salvar-plano]"));
+    expect(chamadas[1].corpo).toEqual({ nome: "Completo", valor: "299,00", diasTeste: 0, ativo: true });
+    expect(c2.textContent).not.toContain("Nome com 2 a 60 letras.");
+    expect(c2.textContent).toContain("Disponível");
+    expect(avisos.toast).toHaveBeenLastCalledWith("Plano salvo.");
+    expect(div.querySelector('[data-linha-empresa="e1"]')?.textContent).toContain("até 18/01/2027");
+  });
+});

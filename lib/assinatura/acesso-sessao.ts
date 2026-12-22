@@ -1,0 +1,28 @@
+/**
+ * Assinatura do Frivo na sessão: o pedaço da consulta da empresa que a sessão já faz a cada leitura (lib/sessao-ativa) e
+ * a conta de "em somente leitura por falta de pagamento". Sem consulta nova: vem junto com a empresa.
+ */
+import type { Prisma } from "@prisma/client";
+import { acessoBloqueado, estadoDoAcesso } from "@/lib/assinatura/regras";
+
+/** Só a fatura em aberto mais antiga importa: se ela não está atrasada, nenhuma está. */
+export const ASSINATURA_DA_SESSAO = {
+  select: {
+    situacao: true, testeAte: true, primeiroPagamentoEm: true,
+    cobrancas: { where: { situacao: { in: ["PENDENTE", "VENCIDA"] } }, orderBy: { vencimento: "asc" }, take: 1, select: { vencimento: true } },
+  },
+} satisfies Prisma.Empresa$assinaturaFrivoArgs;
+
+export interface AssinaturaDaSessao {
+  situacao: string;
+  testeAte: Date | null;
+  primeiroPagamentoEm: Date | null;
+  cobrancas: { vencimento: Date }[];
+}
+
+export function estadoDaSessao(a: AssinaturaDaSessao | null | undefined, agora: Date = new Date()) {
+  if (!a) return estadoDoAcesso(null, [], agora);
+  return estadoDoAcesso({ situacao: a.situacao, testeAte: a.testeAte, pagou: !!a.primeiroPagamentoEm }, a.cobrancas.map((c) => c.vencimento), agora);
+}
+
+export const assinaturaBloqueadaDe = (a: AssinaturaDaSessao | null | undefined, agora: Date = new Date()) => acessoBloqueado(estadoDaSessao(a, agora));

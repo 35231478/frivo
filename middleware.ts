@@ -11,6 +11,7 @@ import { CABECALHO_CAMINHO } from "@/lib/acesso/sem-sessao-pagina";
 import { MENSAGEM_TROCA_PENDENTE, decisaoDaTroca, trocaPendente } from "@/lib/acesso/troca-obrigatoria";
 import { MENSAGEM_DOIS_FATORES_PENDENTE, ativacaoPendente, decisaoDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
 import { MENSAGEM_SOMENTE_LEITURA, decisaoSomenteLeitura } from "@/lib/acesso/somente-leitura";
+import { MENSAGEM_ASSINATURA_BLOQUEADA, decisaoAssinatura } from "@/lib/assinatura/bloqueio";
 
 // Instância leve do Auth.js (sem provider/bcrypt/Prisma) — apenas lê e verifica o
 // JWT da sessão. Isso mantém o bundle do middleware bem abaixo do limite do Edge.
@@ -38,6 +39,7 @@ const rotasPublicas = [
   "/api/cron/municipios", // a tabela da lista nacional de municípios igual à do código (valida CRON_SECRET internamente)
   "/api/cron/ocorrencias", // A34: cron das ocorrências (etapas, escalonamento, lembretes e resumo; valida CRON_SECRET internamente)
   "/api/cron/notas-recebidas", // busca diária das notas recebidas no PlugNotas (valida CRON_SECRET internamente)
+  "/api/cron/assinaturas", // conferência diária das faturas da assinatura do Frivo no Asaas (valida CRON_SECRET internamente)
   "/portal",          // inclui /portal/login
   "/api/portal-auth",
   "/api/portal/",
@@ -145,6 +147,14 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
     }
     // Sem o `de`: o contador tem "Financeiro › Fiscal", e /sem-permissao o devolveria à tela de Dados fiscais (ciclo)
     if (leitura?.tipo === "configuracao") return redirecionar(new URL("/sem-permissao", req.url));
+    // Assinatura do Frivo em atraso depois da carência: somente leitura para a empresa toda, menos a própria conta e a
+    // assinatura (para pagar). As telas abrem; nada é apagado (lib/assinatura/bloqueio)
+    const assinatura = decisaoAssinatura(pathname, req.method, req.auth.user);
+    if (assinatura) {
+      return assinatura.api
+        ? NextResponse.json({ erro: MENSAGEM_ASSINATURA_BLOQUEADA }, { status: 403 })
+        : new NextResponse(MENSAGEM_ASSINATURA_BLOQUEADA, { status: 403 });
+    }
   }
 
   // Modo técnico: o técnico puro fica no app de campo (Meu dia · Agenda · Perfil); o resto do

@@ -605,6 +605,7 @@ model Empresa {
   formTypeMappings        FormTypeMapping[]
 
   configuracao    Configuracao?
+  assinaturaFrivo AssinaturaFrivo?
   integracaoInter IntegracaoInter?
   integracoesBancarias IntegracaoBancaria[]
   emailConfig     EmailConfig?
@@ -10072,6 +10073,84 @@ model EmpresaEvento {
 
   @@index([empresaId, criadoEm])
   @@map("empresa_eventos")
+}
+
+/// Assinatura do Frivo (o Frivo cobrando as empresas pelo Asaas): os planos que o dono do Frivo configura (no máximo 2;
+/// valor nulo = "a definir", ainda não contratável). Valor em centavos, por mês.
+model PlanoFrivo {
+  id            String   @id @default(cuid())
+  ordem         Int      @unique
+  nome          String
+  valorCentavos Int?     @map("valor_centavos")
+  diasTeste     Int      @default(0) @map("dias_teste")
+  ativo         Boolean  @default(true)
+  criadoEm      DateTime @default(now()) @map("criado_em")
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+
+  assinaturas AssinaturaFrivo[]
+
+  @@map("planos_frivo")
+}
+
+/// A assinatura de uma empresa (uma por empresa). Sem registro = sem assinatura (uso livre, como antes). Situação:
+/// TESTE, ATIVA ou ISENTA. O atraso não é gravado: sai das cobranças em aberto (lib/assinatura/regras › estadoDoAcesso).
+model AssinaturaFrivo {
+  id                String    @id @default(cuid())
+  empresaId         String    @unique @map("empresa_id")
+  planoId           String?   @map("plano_id")
+  situacao          String    @default("TESTE")
+  testeAte          DateTime? @map("teste_ate")
+  formaPagamento    String?   @map("forma_pagamento")
+  valorCentavos     Int?      @map("valor_centavos")
+  asaasClienteId    String?   @map("asaas_cliente_id")
+  asaasAssinaturaId String?   @unique @map("asaas_assinatura_id")
+  assinandoEm       DateTime? @map("assinando_em")
+  primeiroPagamentoEm DateTime? @map("primeiro_pagamento_em")
+  criadoEm          DateTime  @default(now()) @map("criado_em")
+  atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
+
+  empresa   Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  plano     PlanoFrivo?     @relation(fields: [planoId], references: [id], onDelete: SetNull)
+  cobrancas CobrancaFrivo[]
+
+  @@map("assinaturas_frivo")
+}
+
+/// Cada fatura da assinatura (uma cobrança do Asaas). O link é a página de pagamento do Asaas (cartão, Pix ou boleto):
+/// o Frivo nunca recebe nem guarda dado de cartão. Situação: PENDENTE, PAGA, VENCIDA, ESTORNADA ou CANCELADA.
+model CobrancaFrivo {
+  id              String    @id @default(cuid())
+  assinaturaId    String    @map("assinatura_id")
+  empresaId       String    @map("empresa_id")
+  asaasCobrancaId String    @unique @map("asaas_cobranca_id")
+  valorCentavos   Int       @map("valor_centavos")
+  vencimento      DateTime  @db.Date
+  situacao        String    @default("PENDENTE")
+  forma           String?
+  linkPagamento   String?   @map("link_pagamento")
+  pagaEm          DateTime? @map("paga_em")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
+
+  assinatura AssinaturaFrivo @relation(fields: [assinaturaId], references: [id], onDelete: Cascade)
+
+  @@index([assinaturaId, vencimento])
+  @@index([empresaId])
+  @@map("cobrancas_frivo")
+}
+
+/// Os avisos (webhooks) do Asaas já recebidos: o id do evento é único, então o aviso repetido não é aplicado duas vezes.
+/// Só o necessário fica gravado (nada do corpo, que pode trazer o final do cartão).
+model AvisoAsaas {
+  id              String    @id @default(cuid())
+  eventoId        String    @unique @map("evento_id")
+  tipo            String
+  asaasCobrancaId String?   @map("asaas_cobranca_id")
+  resultado       String?
+  recebidoEm      DateTime  @default(now()) @map("recebido_em")
+  processadoEm    DateTime? @map("processado_em")
+
+  @@map("avisos_asaas")
 }
 
 /// Leva I.2 — o reajuste em massa da tabela de preço: o lote (o antes e o depois de cada item) para "Desfazer"

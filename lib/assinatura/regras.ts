@@ -1,0 +1,286 @@
+/**
+ * Assinatura do Frivo (o Frivo cobrando as empresas pelo Asaas): as regras PURAS, sem banco e sem rede, que valem no
+ * servidor, no middleware (Edge) e na tela.
+ *
+ * O que decide o acesso da empresa (estadoDoAcesso):
+ *  - sem assinatura: uso livre, como sempre foi (nenhuma empresa que já existe muda por este PR);
+ *  - isenta (ex.: a Termofrio, empresa da casa): uso livre;
+ *  - teste grátis: uso normal até o último dia do teste (testeAte, um dia civil);
+ *  - em dia: nenhuma fatura vencida em aberto;
+ *  - em atraso, até CARENCIA_DIAS dias: uso normal com aviso no topo (carência);
+ *  - em atraso, depois da carência: SOMENTE LEITURA. Tudo continua visível e exportável; só gravar é recusado, menos o
+ *    que é da própria conta e a tela de assinatura, para pagar. Nada é apagado, de ninguém, em fase nenhuma.
+ *
+ * "Em atraso" conta do dia seguinte ao vencimento da fatura em aberto mais antiga. O teste que acabou sem assinatura
+ * conta igual, do dia seguinte ao último dia do teste. Pagou: volta ao normal no aviso do Asaas, sem esperar nada.
+ */
+import { diasAteDiaCivil } from "@/lib/fuso";
+
+/** No máximo 2 planos (decisão do Edione, 22/12). Nome, valor e dias de teste ficam com o dono do Frivo. */
+export const MAX_PLANOS = 2;
+
+/**
+ * Dias de carência depois do vencimento, com uso normal e aviso, antes do somente leitura. PROPOSTA (o Edione pode
+ * trocar): 7 dias. A fatura que vence dia 5 fica em aviso de 6 a 12 e o sistema fica somente leitura no dia 13.
+ */
+export const CARENCIA_DIAS = 7;
+
+/** Dias de teste aceitos no cadastro do plano (0 = o plano não tem teste grátis). */
+export const MAX_DIAS_TESTE = 90;
+
+/** Até quantos dias antes do fim do teste a faixa do topo lembra de escolher o plano. */
+export const AVISO_FIM_DO_TESTE_DIAS = 5;
+
+export const FORMAS_PAGAMENTO = ["CARTAO", "PIX", "BOLETO"] as const;
+export type FormaPagamento = (typeof FORMAS_PAGAMENTO)[number];
+
+export const ROTULO_FORMA: Record<FormaPagamento, string> = { CARTAO: "Cartão de crédito", PIX: "Pix", BOLETO: "Boleto" };
+
+/** A forma no Asaas (billingType da assinatura). */
+export const BILLING_TYPE: Record<FormaPagamento, "CREDIT_CARD" | "PIX" | "BOLETO"> = { CARTAO: "CREDIT_CARD", PIX: "PIX", BOLETO: "BOLETO" };
+
+export function formaDoBillingType(b: unknown): FormaPagamento | null {
+  if (b === "CREDIT_CARD") return "CARTAO";
+  if (b === "PIX") return "PIX";
+  if (b === "BOLETO") return "BOLETO";
+  return null;
+}
+
+export const SITUACOES_ASSINATURA = ["TESTE", "ATIVA", "ISENTA"] as const;
+export type SituacaoAssinatura = (typeof SITUACOES_ASSINATURA)[number];
+
+export const SITUACOES_COBRANCA = ["PENDENTE", "PAGA", "VENCIDA", "ESTORNADA", "CANCELADA"] as const;
+export type SituacaoCobranca = (typeof SITUACOES_COBRANCA)[number];
+
+export const ROTULO_COBRANCA: Record<SituacaoCobranca, string> = {
+  PENDENTE: "A vencer", PAGA: "Paga", VENCIDA: "Vencida", ESTORNADA: "Estornada", CANCELADA: "Cancelada",
+};
+
+/** Fatura em aberto: conta para o atraso. Estornada e cancelada não contam (não há o que pagar nelas). */
+export const emAberto = (s: string) => s === "PENDENTE" || s === "VENCIDA";
+
+/* ───────────────────────── O acesso da empresa ───────────────────────── */
+
+export type FaseAcesso = "SEM_ASSINATURA" | "ISENTA" | "TESTE" | "EM_DIA" | "CARENCIA" | "LEITURA";
+
+export interface AssinaturaParaAcesso {
+  situacao: string;
+  /** Último dia do teste grátis (dia civil). */
+  testeAte: Date | string | null;
+  /** Já pagou alguma fatura (o primeiro pagamento encerra o teste de vez). */
+  pagou: boolean;
+}
+
+export interface EstadoDoAcesso {
+  fase: FaseAcesso;
+  /** Dia civil a partir do qual conta o atraso (o vencimento em aberto mais antigo, ou o último dia do teste). */
+  pendenteDesde: string | null;
+  /** Dias de atraso (0 sem atraso). */
+  diasAtraso: number;
+  /** Dias que ainda restam de teste (hoje conta), só na fase TESTE. */
+  diasDeTeste: number | null;
+  /** Dias de carência que restam antes do somente leitura (hoje conta), só na fase CARENCIA. */
+  diasAteLeitura: number | null;
+}
+
+const chave = (d: Date | string) => (typeof d === "string" ? d.slice(0, 10) : d.toISOString().slice(0, 10));
+
+/**
+ * A fase do acesso agora. `vencimentosEmAberto` = os vencimentos (dia civil) das faturas em aberto (PENDENTE ou VENCIDA),
+ * em qualquer ordem. Não depende do que o Asaas disse ser "vencida": o atraso é contado aqui, pelo calendário de Brasília.
+ */
+export function estadoDoAcesso(a: AssinaturaParaAcesso | null, vencimentosEmAberto: (Date | string)[], agora: Date = new Date()): EstadoDoAcesso {
+  const base = { pendenteDesde: null, diasAtraso: 0, diasDeTeste: null, diasAteLeitura: null };
+  if (!a) return { fase: "SEM_ASSINATURA", ...base };
+  if (a.situacao === "ISENTA") return { fase: "ISENTA", ...base };
+
+  const datas: string[] = [];
+  for (const v of vencimentosEmAberto) {
+    const d = diasAteDiaCivil(v, agora);
+    if (d !== null && d < 0) datas.push(chave(v));
+  }
+  const diasTeste = a.testeAte ? diasAteDiaCivil(a.testeAte, agora) : null;
+  // O teste que acabou sem nenhum pagamento: o atraso conta do dia seguinte ao último dia do teste. Assinar sem pagar não
+  // zera o atraso (a 1ª fatura vence no último dia do teste, ou no dia em que assinou, se o teste já tinha acabado)
+  if (!a.pagou && a.testeAte && diasTeste !== null && diasTeste < 0) datas.push(chave(a.testeAte));
+  datas.sort();
+  const pendenteDesde = datas[0] ?? null;
+  if (!pendenteDesde) {
+    if (diasTeste !== null && diasTeste >= 0) return { ...base, fase: "TESTE", diasDeTeste: diasTeste + 1 };
+    return { fase: "EM_DIA", ...base };
+  }
+  const diasAtraso = -(diasAteDiaCivil(pendenteDesde, agora) ?? 0);
+  if (diasAtraso <= CARENCIA_DIAS) {
+    return { ...base, fase: "CARENCIA", pendenteDesde, diasAtraso, diasAteLeitura: CARENCIA_DIAS - diasAtraso + 1 };
+  }
+  return { ...base, fase: "LEITURA", pendenteDesde, diasAtraso };
+}
+
+/** A empresa está em somente leitura por falta de pagamento? */
+export const acessoBloqueado = (e: Pick<EstadoDoAcesso, "fase">) => e.fase === "LEITURA";
+
+/* ───────────────────────── O plano ───────────────────────── */
+
+export interface PlanoTela {
+  id: string;
+  ordem: number;
+  nome: string;
+  /** Centavos por mês; null = a definir (o plano ainda não pode ser contratado). */
+  valorCentavos: number | null;
+  diasTeste: number;
+  ativo: boolean;
+}
+
+/** O plano pode ser contratado (ou testado)? Ativo e com o valor definido. */
+export const planoContratavel = (p: Pick<PlanoTela, "ativo" | "valorCentavos">) => p.ativo && p.valorCentavos !== null && p.valorCentavos > 0;
+
+export type ErrosPlano = Partial<Record<"nome" | "valor" | "diasTeste", string>>;
+
+/** "149,90", "149.90", "1.149,90", "R$ 149" → centavos. Vazio → null (a definir). Inválido → NaN. */
+export function centavosDoTexto(t: unknown): number | null {
+  if (t === null || t === undefined) return null;
+  if (typeof t === "number") return Number.isFinite(t) ? Math.round(t * 100) : NaN;
+  const s = String(t).replace(/R\$\s?/i, "").trim();
+  if (!s) return null;
+  const normal = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
+  if (!/^\d+(\.\d{1,2})?$/.test(normal)) return NaN;
+  return Math.round(Number(normal) * 100);
+}
+
+/** Lê o cadastro do plano vindo da tela do dono do Frivo. */
+export function lerPlano(corpo: unknown): { ok: true; dados: { nome: string; valorCentavos: number | null; diasTeste: number; ativo: boolean } } | { ok: false; erros: ErrosPlano } {
+  const c = (corpo && typeof corpo === "object" ? corpo : {}) as Record<string, unknown>;
+  const erros: ErrosPlano = {};
+  const nome = String(c.nome ?? "").trim();
+  if (nome.length < 2) erros.nome = "Informe o nome do plano.";
+  else if (nome.length > 60) erros.nome = "Use até 60 caracteres.";
+  const valorCentavos = centavosDoTexto(c.valor);
+  if (valorCentavos !== null && (!Number.isFinite(valorCentavos) || valorCentavos <= 0)) erros.valor = "Informe o valor por mês, como 149,90, ou deixe vazio.";
+  else if (valorCentavos !== null && valorCentavos > 100_000_00) erros.valor = "Valor acima do permitido.";
+  const diasTeste = Number(c.diasTeste ?? 0);
+  if (!Number.isInteger(diasTeste) || diasTeste < 0 || diasTeste > MAX_DIAS_TESTE) erros.diasTeste = `De 0 a ${MAX_DIAS_TESTE} dias.`;
+  if (Object.keys(erros).length) return { ok: false, erros };
+  return { ok: true, dados: { nome, valorCentavos, diasTeste, ativo: c.ativo !== false } };
+}
+
+/* ───────────────────────── Os avisos do Asaas ───────────────────────── */
+
+/** A situação da fatura pelo status da cobrança no Asaas. */
+export function situacaoDoStatus(status: unknown): SituacaoCobranca | null {
+  switch (status) {
+    case "PENDING": case "AWAITING_RISK_ANALYSIS": return "PENDENTE";
+    case "CONFIRMED": case "RECEIVED": case "RECEIVED_IN_CASH": return "PAGA";
+    case "OVERDUE": case "DUNNING_REQUESTED": case "DUNNING_RECEIVED": return "VENCIDA";
+    case "REFUNDED": case "REFUND_REQUESTED": case "REFUND_IN_PROGRESS":
+    case "CHARGEBACK_REQUESTED": case "CHARGEBACK_DISPUTE": case "AWAITING_CHARGEBACK_REVERSAL": return "ESTORNADA";
+    default: return null;
+  }
+}
+
+/** A situação que o aviso traz: removida vira CANCELADA; o resto, pelo status da cobrança que vem junto. */
+export function situacaoDoAviso(evento: string, statusDaCobranca: unknown, removida = false): SituacaoCobranca | null {
+  if (evento === "PAYMENT_DELETED" || removida) return "CANCELADA";
+  return situacaoDoStatus(statusDaCobranca);
+}
+
+/**
+ * Aviso fora de ordem: o Asaas pode entregar "atualizada" (ainda PENDING) depois de "recebida". Fatura PAGA só sai de
+ * PAGA por estorno ou cancelamento; um status de "ainda não paga" que chega depois é antigo e não desfaz o pagamento.
+ */
+export function proximaSituacao(atual: string, nova: SituacaoCobranca): SituacaoCobranca {
+  if (atual === "PAGA" && (nova === "PENDENTE" || nova === "VENCIDA")) return "PAGA";
+  return nova;
+}
+
+/** Os eventos de cobrança que mudam a fatura. Os demais (visualizou o boleto, etc.) só ficam registrados. */
+export const EVENTOS_DE_COBRANCA = new Set([
+  "PAYMENT_CREATED", "PAYMENT_UPDATED", "PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_OVERDUE", "PAYMENT_DELETED",
+  "PAYMENT_RESTORED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS",
+  "PAYMENT_RECEIVED_IN_CASH_UNDONE", "PAYMENT_CHARGEBACK_REQUESTED", "PAYMENT_CHARGEBACK_DISPUTE",
+  "PAYMENT_AWAITING_CHARGEBACK_REVERSAL", "PAYMENT_AWAITING_RISK_ANALYSIS", "PAYMENT_APPROVED_BY_RISK_ANALYSIS",
+  "PAYMENT_REPROVED_BY_RISK_ANALYSIS", "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED",
+]);
+
+/** A cobrança como vem do Asaas (só os campos usados; o resto do corpo nem é lido). */
+export interface CobrancaAsaas {
+  id: string;
+  subscription?: string | null;
+  customer?: string | null;
+  value: number;
+  dueDate: string;
+  status: string;
+  billingType?: string | null;
+  invoiceUrl?: string | null;
+  paymentDate?: string | null;
+  confirmedDate?: string | null;
+  deleted?: boolean;
+}
+
+export interface AvisoAsaasLido {
+  id: string;
+  evento: string;
+  cobranca: CobrancaAsaas | null;
+}
+
+/** Lê o corpo do aviso. null = corpo que não é um aviso do Asaas (sem id do evento ou sem o nome do evento). */
+export function lerAviso(corpo: unknown): AvisoAsaasLido | null {
+  if (!corpo || typeof corpo !== "object") return null;
+  const c = corpo as Record<string, unknown>;
+  const id = typeof c.id === "string" ? c.id.trim() : "";
+  const evento = typeof c.event === "string" ? c.event.trim() : "";
+  if (!id || !evento || id.length > 200 || evento.length > 80) return null;
+  const p = c.payment && typeof c.payment === "object" ? (c.payment as Record<string, unknown>) : null;
+  let cobranca: CobrancaAsaas | null = null;
+  if (p && typeof p.id === "string" && p.id) {
+    cobranca = {
+      id: p.id,
+      subscription: typeof p.subscription === "string" ? p.subscription : null,
+      customer: typeof p.customer === "string" ? p.customer : null,
+      value: Number(p.value) || 0,
+      dueDate: typeof p.dueDate === "string" ? p.dueDate : "",
+      status: typeof p.status === "string" ? p.status : "",
+      billingType: typeof p.billingType === "string" ? p.billingType : null,
+      invoiceUrl: typeof p.invoiceUrl === "string" ? p.invoiceUrl : null,
+      paymentDate: typeof p.paymentDate === "string" ? p.paymentDate : null,
+      confirmedDate: typeof p.confirmedDate === "string" ? p.confirmedDate : null,
+      deleted: p.deleted === true,
+    };
+  }
+  return { id, evento, cobranca };
+}
+
+/* ───────────────────────── Textos ───────────────────────── */
+
+export const reais = (centavos: number | null | undefined) =>
+  centavos === null || centavos === undefined ? "A definir" : (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+const dataBR = (d: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
+
+export const MENSAGEM_ASSINATURA_BLOQUEADA = "Assinatura em atraso: o sistema está somente leitura até o pagamento.";
+
+/** O texto curto da faixa do topo (null = sem faixa). Curto de propósito: a faixa é uma linha. */
+export function textoDaFaixa(e: EstadoDoAcesso, testeAte: string | null): string | null {
+  if (e.fase === "TESTE" && e.diasDeTeste !== null && e.diasDeTeste <= AVISO_FIM_DO_TESTE_DIAS) {
+    return `O teste grátis vai até ${dataBR(testeAte)}.`;
+  }
+  if (e.fase === "CARENCIA") {
+    const dias = e.diasAteLeitura ?? 0;
+    return `Fatura do Frivo em atraso. Sem o pagamento, o sistema fica somente leitura em ${dias} ${dias === 1 ? "dia" : "dias"}.`;
+  }
+  if (e.fase === "LEITURA") return MENSAGEM_ASSINATURA_BLOQUEADA;
+  return null;
+}
+
+/** O que a tela de assinatura diz da situação (título curto). */
+export function rotuloDaFase(f: FaseAcesso): string {
+  switch (f) {
+    case "SEM_ASSINATURA": return "Sem assinatura";
+    case "ISENTA": return "Isenta";
+    case "TESTE": return "Teste grátis";
+    case "EM_DIA": return "Em dia";
+    case "CARENCIA": return "Em atraso";
+    case "LEITURA": return "Somente leitura";
+  }
+}
+
+export { dataBR };

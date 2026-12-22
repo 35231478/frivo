@@ -33,6 +33,9 @@ import { contarAbertas } from "@/lib/ocorrencias/servidor";
 import { avisoIbsCbsDaEmpresa } from "@/lib/nfse/ibscbs-server";
 import { AvisoIbsCbs } from "@/components/fiscal/aviso-ibscbs";
 import { iaNoTopo } from "@/lib/ia/ferramentas";
+import { estadoDaEmpresa } from "@/lib/assinatura/servidor";
+import { textoDaFaixa } from "@/lib/assinatura/regras";
+import { AvisoAssinatura } from "@/components/assinatura/aviso-assinatura";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   // Sem sessão válida (inclusive usuário inativado): limpa o cookie e vai para o login, que volta a este endereço
@@ -61,9 +64,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const confereCadastro = pode(session.user.permissoes, "equipamentos", "editar", session.user.role);
   // Reforma tributária: o aviso fino do topo, só para quem pode preencher os Dados fiscais
   // O contador (somente leitura) tem "Fiscal" para ver as notas, mas não preenche configuração nenhuma
-  const somenteLeitura = session.user.somenteLeitura === true;
+  // Assinatura do Frivo em atraso depois da carência: a empresa toda fica em somente leitura (o middleware recusa as
+  // gravações; aqui as telas escondem os botões de alterar, como no perfil Contador)
+  const assinaturaBloqueada = session.user.assinaturaBloqueada === true;
+  const somenteLeitura = session.user.somenteLeitura === true || assinaturaBloqueada;
   const cuidaDoFiscal = pode(session.user.permissoes, "financeiro", "fiscal", session.user.role) && !somenteLeitura;
-  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir, avisoIbsCbs] = await Promise.all([
+  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir, avisoIbsCbs, assinatura] = await Promise.all([
     fotoDoUsuarioPorEndereco(session.user.empresaId, session.user.id).catch(() => null),
     modulosDesligados(session.user.empresaId),
     nomeDaEmpresa(session.user.empresaId),
@@ -71,7 +77,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
     contarAbertas(session.user.empresaId, tiposOcorrencia).catch(() => 0),
     confereCadastro ? contarAlteracoesPendentes(session.user.empresaId).catch(() => 0) : Promise.resolve(0),
     cuidaDoFiscal ? avisoIbsCbsDaEmpresa(session.user.empresaId).catch(() => false) : Promise.resolve(false),
+    // A faixa da assinatura (fim do teste, atraso, somente leitura): falha de leitura não derruba a página
+    estadoDaEmpresa(session.user.empresaId).catch(() => null),
   ]);
+  const textoAssinatura = assinatura ? textoDaFaixa(assinatura.estado, assinatura.testeAte) : null;
+  const adminDaEmpresa = session.user.role === "ADMIN" || session.user.role === "SUPER_ADMIN";
   const contadores: Record<string, number> = rotasDesligadas.includes(ROTA_OCORRENCIAS) ? {} : { [ROTA_OCORRENCIAS]: ocorrenciasAbertas };
   if (alteracoesAConferir > 0) contadores[ROTA_CONFERIR_CADASTRO] = alteracoesAConferir;
   // O nome da empresa no menu e no cabeçalho vem do cadastro (lib/empresa/nome), não do token do login:
@@ -101,7 +111,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <MobileShell session={sessao} avatarUrl={avatarUrl} />
           <div className="flex flex-col flex-1 min-w-0 overflow-hidden print:block print:overflow-visible">
             <Header session={sessao} avatarUrl={avatarUrl} frivoIA={frivoIA} />
-            {somenteLeitura && <AvisoSomenteLeitura />}
+            {assinatura && textoAssinatura && <AvisoAssinatura fase={assinatura.estado.fase} texto={textoAssinatura} admin={adminDaEmpresa} />}
+            {session.user.somenteLeitura === true && <AvisoSomenteLeitura />}
             {avisoIbsCbs && <AvisoIbsCbs />}
             <InstallBanner />
             {/* lg:pb: o fim da página reserva o espaço do botão "Anotar" quando a ferramenta do dono está montada

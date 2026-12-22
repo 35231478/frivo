@@ -1,0 +1,210 @@
+"use client";
+
+import { useState } from "react";
+import { CreditCard, ExternalLink, FileText, QrCode, ShieldCheck } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
+import { Dica } from "@/components/ui/dica";
+import { confirmar, toast } from "@/components/ui/avisos";
+import {
+  CARENCIA_DIAS, FORMAS_PAGAMENTO, ROTULO_COBRANCA, ROTULO_FORMA, dataBR, emAberto, planoContratavel, reais,
+  type FaseAcesso, type FormaPagamento, type PlanoTela, type SituacaoCobranca,
+} from "@/lib/assinatura/regras";
+import type { TelaAssinatura } from "@/lib/assinatura/servidor";
+
+const TOM_FASE: Record<FaseAcesso, TomStatus> = {
+  SEM_ASSINATURA: "previsto", ISENTA: "acento", TESTE: "previsto", EM_DIA: "ok", CARENCIA: "atencao", LEITURA: "atrasado",
+};
+const TOM_COBRANCA: Record<SituacaoCobranca, TomStatus> = { PENDENTE: "previsto", PAGA: "ok", VENCIDA: "atrasado", ESTORNADA: "atencao", CANCELADA: "previsto" };
+const ICONE_FORMA: Record<FormaPagamento, typeof CreditCard> = { CARTAO: CreditCard, PIX: QrCode, BOLETO: FileText };
+
+/** A frase da situação, abaixo do título. */
+function fraseDaSituacao(t: TelaAssinatura): string {
+  const { estado, assinatura } = t;
+  switch (estado.fase) {
+    case "SEM_ASSINATURA": return "Escolha um plano para começar o teste grátis ou assinar.";
+    case "ISENTA": return "Esta empresa usa o Frivo sem cobrança.";
+    case "TESTE": return `Teste grátis até ${dataBR(assinatura?.testeAte ?? null)}.`;
+    case "EM_DIA": return "Tudo pago. As próximas faturas aparecem abaixo.";
+    case "CARENCIA": return `Fatura em atraso desde ${dataBR(estado.pendenteDesde)}. Pague para não ficar em somente leitura.`;
+    case "LEITURA": return "O sistema está somente leitura até o pagamento. Nenhum dado foi apagado.";
+  }
+}
+
+interface Props {
+  inicial: TelaAssinatura;
+}
+
+/**
+ * Configurações › Plano e assinatura (só o administrador da empresa): a situação, os planos (teste grátis, assinar,
+ * trocar), a forma de pagamento e as faturas com o link de pagamento do Asaas. O cartão é digitado na página do Asaas.
+ */
+export function PlanoEAssinatura({ inicial }: Props) {
+  const [tela, setTela] = useState(inicial);
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+  const [forma, setForma] = useState<FormaPagamento>(inicial.assinatura?.formaPagamento ?? "PIX");
+  const [enviando, setEnviando] = useState(false);
+  const { modo, estado, assinatura, planos, cobrancas } = tela;
+  const desligada = modo === "desligado";
+  const isenta = estado.fase === "ISENTA";
+  const aPagar = cobrancas.filter((c) => emAberto(c.situacao) && c.link);
+
+  async function pedir(corpo: Record<string, unknown>, sucesso: string) {
+    setEnviando(true);
+    try {
+      const r = await fetch("/api/assinatura", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir agora.", "erro"); return; }
+      setTela(d as TelaAssinatura);
+      setEscolhido(null);
+      toast(sucesso);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function comecarTeste(p: PlanoTela) {
+    const ok = await confirmar({
+      titulo: `Começar o teste grátis do plano ${p.nome}?`,
+      mensagem: `São ${p.diasTeste} dias sem cobrança e sem cartão. No fim, escolha a forma de pagamento para continuar.`,
+      confirmarTexto: "Começar teste",
+    });
+    if (ok) await pedir({ acao: "teste", planoId: p.id }, "Teste grátis começou.");
+  }
+
+  async function assinar(p: PlanoTela) {
+    const troca = assinatura?.assinou;
+    await pedir({ acao: "assinar", planoId: p.id, forma }, troca ? "Assinatura atualizada." : "Assinatura criada. Pague a fatura pelo link.");
+  }
+
+  return (
+    <div className="space-y-6" data-plano-assinatura>
+      <section className="bg-white border border-surface-border rounded-card shadow-card p-4 sm:p-5" data-situacao>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-display text-lg font-semibold text-ink">Situação</h2>
+          <StatusPill tom={TOM_FASE[estado.fase]} data-fase={estado.fase}>{tela.rotulo}</StatusPill>
+          {modo === "simulado" && <StatusPill tom="acento" tamanho="sm" data-simulacao>Simulação</StatusPill>}
+        </div>
+        <p className="mt-2 text-sm text-ink-muted" data-frase-situacao>{fraseDaSituacao(tela)}</p>
+        {assinatura?.planoNome && !isenta && (
+          <p className="mt-1 text-sm text-ink" data-plano-atual>
+            Plano {assinatura.planoNome} · {reais(assinatura.valorCentavos)} por mês
+            {assinatura.formaPagamento && <> · {ROTULO_FORMA[assinatura.formaPagamento]}</>}
+          </p>
+        )}
+        {aPagar.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {aPagar.slice(0, 1).map((c) => (
+              <a key={c.id} href={c.link!} target="_blank" rel="noopener noreferrer" className="btn-primary" data-pagar-agora>
+                <ExternalLink className="w-4 h-4" aria-hidden /> Pagar {reais(c.valorCentavos)}
+              </a>
+            ))}
+          </div>
+        )}
+        {desligada && (
+          <p className="mt-3 text-sm text-ink-muted" data-desligada>A assinatura pelo Frivo ainda não está disponível.</p>
+        )}
+      </section>
+
+      {!isenta && (
+        <section data-planos>
+          <div className="flex items-center gap-1.5 mb-3">
+            <h2 className="font-display text-lg font-semibold text-ink">Planos</h2>
+            <Dica rotulo="Atraso" texto={`Com uma fatura em atraso, o uso continua normal por ${CARENCIA_DIAS} dias, com aviso no topo. Depois, o sistema fica somente leitura até o pagamento: tudo continua visível e nada é apagado.`} />
+          </div>
+          {planos.length === 0 && <p className="text-sm text-ink-muted" data-sem-planos>Os planos ainda não foram definidos.</p>}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {planos.map((p) => {
+              const atual = assinatura?.planoId === p.id;
+              const contratavel = planoContratavel(p);
+              const podeTestar = !assinatura && contratavel && p.diasTeste > 0 && !desligada;
+              const aberto = escolhido === p.id;
+              return (
+                <article key={p.id} data-plano={p.ordem}
+                  className={cn("bg-white border rounded-card shadow-card p-4 sm:p-5 flex flex-col gap-3", atual ? "border-acento" : "border-surface-border")}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-display text-base font-semibold text-ink">{p.nome}</h3>
+                      <p className="text-sm text-ink-muted">{p.diasTeste > 0 ? `${p.diasTeste} dias de teste grátis` : "Sem teste grátis"}</p>
+                    </div>
+                    {atual && <StatusPill tom="acento" tamanho="sm">Plano atual</StatusPill>}
+                  </div>
+                  <p className="font-display text-2xl font-semibold tabular-nums text-ink" data-valor-plano>
+                    {reais(p.valorCentavos)}{p.valorCentavos !== null && <span className="text-sm font-normal text-ink-muted"> por mês</span>}
+                  </p>
+                  {!aberto && (
+                    <div className="mt-auto flex flex-wrap gap-2">
+                      {podeTestar && (
+                        <button type="button" className="btn-primary" disabled={enviando} onClick={() => comecarTeste(p)} data-comecar-teste>Começar teste grátis</button>
+                      )}
+                      {contratavel && !desligada && (!atual || !assinatura?.assinou) && (
+                        <button type="button" className={podeTestar ? "btn-secondary" : "btn-primary"} disabled={enviando} onClick={() => setEscolhido(p.id)} data-assinar>
+                          {assinatura?.assinou ? "Trocar para este plano" : "Assinar"}
+                        </button>
+                      )}
+                      {atual && assinatura?.assinou && !desligada && (
+                        <button type="button" className="btn-secondary" disabled={enviando} onClick={() => setEscolhido(p.id)} data-trocar-forma>Trocar a forma de pagamento</button>
+                      )}
+                    </div>
+                  )}
+                  {aberto && (
+                    <div className="mt-auto space-y-3 border-t border-surface-border pt-3" data-escolher-forma>
+                      <fieldset>
+                        <legend className="text-sm font-medium text-ink mb-2">Forma de pagamento</legend>
+                        <div className="grid gap-2 sm:grid-cols-3">
+                          {FORMAS_PAGAMENTO.map((f) => {
+                            const Icone = ICONE_FORMA[f];
+                            return (
+                              <label key={f} className={cn("flex items-center gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer",
+                                forma === f ? "border-acento bg-acento-claro text-ink" : "border-surface-border text-ink-muted")}>
+                                <input type="radio" name={`forma-${p.id}`} value={f} checked={forma === f} onChange={() => setForma(f)} className="sr-only" data-forma={f} />
+                                <Icone className="w-4 h-4" aria-hidden /> {ROTULO_FORMA[f]}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </fieldset>
+                      <p className="flex items-start gap-1.5 text-xs text-ink-muted">
+                        <ShieldCheck className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden />
+                        O pagamento é feito na página segura do Asaas. O Frivo não recebe os dados do cartão.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" className="btn-primary" disabled={enviando} onClick={() => assinar(p)} data-confirmar-assinatura>
+                          {enviando ? "Enviando..." : assinatura?.assinou ? "Salvar" : "Assinar"}
+                        </button>
+                        <button type="button" className="btn-secondary" disabled={enviando} onClick={() => setEscolhido(null)}>Cancelar</button>
+                      </div>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <section className="bg-white border border-surface-border rounded-card shadow-card" data-faturas>
+        <h2 className="font-display text-lg font-semibold text-ink px-4 sm:px-5 pt-4">Faturas</h2>
+        {cobrancas.length === 0 ? (
+          <p className="px-4 sm:px-5 py-4 text-sm text-ink-muted" data-sem-faturas>Nenhuma fatura ainda.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-surface-border">
+            {cobrancas.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 sm:px-5 py-3 text-sm" data-fatura={c.situacao}>
+                <span className="w-28 text-ink tabular-nums">{dataBR(c.vencimento)}</span>
+                <span className="w-28 font-medium text-ink tabular-nums">{reais(c.valorCentavos)}</span>
+                <span className="flex-1 min-w-[6rem] text-ink-muted">{c.forma ? ROTULO_FORMA[c.forma] : ""}</span>
+                <StatusPill tom={TOM_COBRANCA[c.situacao]} tamanho="sm">{ROTULO_COBRANCA[c.situacao]}</StatusPill>
+                {c.link && (
+                  <a href={c.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-acento hover:underline" data-link-fatura>
+                    {emAberto(c.situacao) ? "Pagar" : "Ver fatura"} <ExternalLink className="w-3.5 h-3.5" aria-hidden />
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

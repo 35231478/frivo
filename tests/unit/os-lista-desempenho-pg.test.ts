@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { instanteBR } from "@/lib/fuso";
+import { ASSINATURA_DA_SESSAO } from "@/lib/assinatura/acesso-sessao";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_lista_os_${process.pid}`;
@@ -215,7 +216,8 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
       select: {
         ativo: true, senha: true, sessaoAtiva: true, sessoesEncerradas: true, trocarSenha: true,
         role: true, perfilAcesso: { select: { nome: true, ativo: true, permissoes: true, tipo: true } },
-        empresa: { select: { ativo: true, configuracao: { select: { appUmDispositivo: true } } } },
+        // Assinatura do Frivo: a situação e a fatura em aberto mais antiga vêm na mesma consulta da empresa
+        empresa: { select: { ativo: true, configuracao: { select: { appUmDispositivo: true } }, assinaturaFrivo: ASSINATURA_DA_SESSAO } },
       },
     })) ?? "removido";
     for (const [id, empresaDoToken] of [["uA", "e1"], ["uB", "e1"], ["uC", "e2"], ["uB", "e2"], ["uA", null], ["naoExiste", "e1"]] as const) {
