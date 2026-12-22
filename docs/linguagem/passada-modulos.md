@@ -30,7 +30,7 @@ O teste de despoluição desceu: tom de 39 para 33 e frase longa de 24 para 20.
 
 ## Prints (dados de demonstração)
 
-Em `docs/linguagem/prints/`: obra-custo, obra-entrega, estoque-dados-fiscais e admin-empresas (a trilha), cada um com `-antes-` e `-depois-`, em 1440 e 390. De licitacao-nova há o antes em 1440 e o depois em 1440 e 390.
+Em `docs/linguagem/prints/`: obra-custo, obra-entrega e estoque-dados-fiscais, cada um com `-antes-` e `-depois-`, em 1440 e 390. De licitacao-nova há o antes em 1440 e o depois em 1440 e 390.
 
 ## Foram por comentário, com a frase pronta
 
