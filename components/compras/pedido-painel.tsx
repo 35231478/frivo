@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Ban, CheckCircle2, Download, FileText, History, Mail, MessageCircle, Pencil, Unlink } from "lucide-react";
+import { Ban, CheckCircle2, Copy, Download, FileText, History, Mail, MessageCircle, Pencil, RotateCcw, Unlink } from "lucide-react";
+import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
@@ -140,6 +141,20 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
     } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
   }
 
+  // CE-03: o encerrado por engano reabre na situação em que estava
+  async function reabrir() {
+    if (pedido.naoReabrir) { await confirmar({ titulo: "Não dá para reabrir o pedido", mensagem: pedido.naoReabrir, confirmarTexto: "Fechar", soAviso: true }); return; }
+    if (!(await confirmar({ titulo: `Reabrir ${pedido.numero}?`, mensagem: "O pedido volta a aceitar edição, envio e NF.", confirmarTexto: "Reabrir", cancelarTexto: "Voltar" }))) return;
+    setOcupado("REABRIR");
+    try {
+      const res = await fetch(`/api/pedidos-compra/${pedido.id}/reabrir`, { method: "POST" });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { toast(d.erro ?? "Não foi possível reabrir.", "erro"); return; }
+      toast("Pedido reaberto.");
+      await recarregar();
+    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
+  }
+
   // ES-08 (varredura 16/12): cancelar pede o motivo, como a contagem e a nota; vai para o histórico do pedido
   const [cancelando, setCancelando] = useState(false);
   const [motivoCancelar, setMotivoCancelar] = useState("");
@@ -199,6 +214,14 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
               <Button variant="ghost" size="sm" onClick={abrirCancelar} disabled={!!ocupado} data-cancelar-pedido><Ban className="w-4 h-4" /> Cancelar</Button>
             </>
           )}
+          {pedido.podeReabrir && (
+            <Button variant="secondary" size="sm" onClick={reabrir} disabled={!!ocupado} loading={ocupado === "REABRIR"} data-reabrir-pedido><RotateCcw className="w-4 h-4" /> Reabrir</Button>
+          )}
+          {pedido.podeDuplicar && !editando && (
+            <Link href={`/compras/pedidos/novo?duplicar=${pedido.id}`} data-duplicar-pedido
+              className="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-1.5 bg-white text-ink hover:bg-surface-alt"><Copy className="w-4 h-4" aria-hidden /> Duplicar</Link>
+          )}
+          {!editando && !compacto && <ExcluirRegistro tipo="pedido-compra" id={pedido.id} nome={pedido.numero} permitido={!!pedido.podeExcluir} variante="botao" voltarPara="/compras/pedidos" className="min-h-0 py-1.5" />}
         </div>
       </div>
       {pedido.podeEnviar && !encerrado && !pedido.fornecedor && (
@@ -325,7 +348,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
 
       <Modal aberto={cancelando} onFechar={() => setCancelando(false)} titulo={`Cancelar o pedido ${pedido.numero}`} tamanho="sm">
         <form onSubmit={cancelar} className="p-5 space-y-3" noValidate data-form-cancelar-pedido>
-          <p className="text-sm text-ink-muted">O pedido fica no histórico como cancelado e não pode mais ser editado nem enviado.</p>
+          <p className="text-sm text-ink-muted">O pedido fica no histórico como cancelado e sem edição nem envio. Reabrir desfaz.</p>
           <Input value={motivoCancelar} onChange={(e) => { setMotivoCancelar(e.target.value); setErroCancelar(""); }} placeholder="Motivo"
             maxLength={500} aria-label="Motivo" error={!!erroCancelar} data-motivo-cancelar-pedido />
           {erroCancelar && <p role="alert" className="text-sm text-atrasado">{erroCancelar}</p>}

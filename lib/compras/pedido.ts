@@ -215,6 +215,7 @@ export const ROTULO_EVENTO_PEDIDO: Record<string, string> = {
   ENVIADO_WHATSAPP: "Enviado ao fornecedor por WhatsApp",
   STATUS: "Status alterado",
   CANCELADO: "Pedido cancelado",
+  REABERTO: "Pedido reaberto",
   NF_VINCULADA: "NF vinculada",
   NF_DESVINCULADA: "NF desvinculada",
   CONCLUIDO_SEM_NF: "Concluído sem NF",
@@ -244,6 +245,15 @@ export function impedimentoConcluirSemNf(p: { status: string; temNf: boolean }):
   if (p.temNf) return "Este pedido tem NF vinculada. Ele conclui pela NF.";
   return null;
 }
+
+/** CE-03: por que o pedido não reabre (null = pode). O concluído pela NF volta a esperar desvinculando a NF */
+export function impedimentoReabrir(p: { status: string; temNf: boolean }): string | null {
+  if (!pedidoEncerrado(p.status)) return "O pedido já está em aberto.";
+  if (p.status !== "CANCELADO" && p.temNf) return "Concluído pela NF. Para reabrir, desvincule a NF.";
+  return null;
+}
+/** A situação do pedido reaberto: a que os fatos dizem (NF já casada, enviado ao fornecedor ou só solicitado) */
+export const situacaoAoReabrir = (p: { temNf: boolean; enviado: boolean }) => (p.temNf ? "PARCIAL" : p.enviado ? "COTANDO" : "SOLICITADO") as "PARCIAL" | "COTANDO" | "SOLICITADO";
 
 /** Vincular/desvincular NF ao pedido (confirmar a sugestão, desfazer): Compras › gerenciar */
 export const podeVincularNf = (user: Pick<UsuarioPedido, "role" | "permissoes">) =>
@@ -288,6 +298,13 @@ export interface PedidoTela {
   podeDesvincular: boolean;
   /** Decisão D20: quem edita o pedido, com ele em aberto e sem NF vinculada */
   podeConcluirSemNf?: boolean;
+  /** CE-03: quem edita, com o pedido encerrado; `naoReabrir` diz por que não */
+  podeReabrir?: boolean;
+  naoReabrir?: string | null;
+  /** Excluir de vez (o servidor confere o uso) */
+  podeExcluir?: boolean;
+  /** Pedido novo com os itens deste (Compras › Gerenciar) */
+  podeDuplicar?: boolean;
 }
 
 /** Total estimado (quantidade × valor estimado; itens sem estimativa não contam) */

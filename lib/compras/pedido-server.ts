@@ -10,7 +10,7 @@ import { permissoesDoUsuario } from "@/lib/permissoes";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { ORIGENS_ENTRADA_COM_PRECO } from "@/lib/estoque/regras";
 import {
-  impedimentoConcluirSemNf, origemDoPedido, pedidoEditavel, podeEditarPedido, podeEnviarPedido, podeVincularNf, temAcessoCompras,
+  impedimentoConcluirSemNf, impedimentoReabrir, origemDoPedido, pedidoEditavel, podeEditarPedido, podeEnviarPedido, podeVincularNf, temAcessoCompras,
   type NotaDoPedidoTela, type PedidoTela, type StatusPedido, type UltimaCompra, type UsuarioPedido,
 } from "@/lib/compras/pedido";
 
@@ -173,6 +173,10 @@ export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido): PedidoTela 
     podeEditar: podeEditarPedido(u, p) && pedidoEditavel(p.status),
     podeEnviar: podeEnviarPedido(u, p),
     podeDesvincular: podeVincularNf(u),
+    podeReabrir: podeEditarPedido(u, p) && !pedidoEditavel(p.status),
+    naoReabrir: impedimentoReabrir({ status: p.status, temNf: pedidoTemNf(p) }),
+    podeExcluir: podeEditarPedido(u, p),
+    podeDuplicar: podeVincularNf(u),
     podeConcluirSemNf: podeEditarPedido(u, p) && !impedimentoConcluirSemNf({ status: p.status, temNf: pedidoTemNf(p) }),
   };
 }
