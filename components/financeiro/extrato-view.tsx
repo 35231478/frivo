@@ -48,7 +48,10 @@ import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar
 /** Uma linha do extrato já pronta para a tela (sem o que a tela não usa) */
 export type LinhaExtratoTela = Pick<LinhaExtrato,
   "id" | "origem" | "tipo" | "dia" | "valor" | "saldo" | "realizada" | "situacao" | "numero" | "descricao" | "nome" | "parcela"
-  | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId" | "conciliada" | "comprovante" | "contaBancariaId" | "lancamento">;
+  | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId" | "conciliada" | "comprovante" | "contaBancariaId" | "lancamento"> & {
+  /** Obrigatório de propósito: sem ele a conta rateada mostraria só a primeira categoria */
+  rateio: LinhaExtrato["rateio"];
+};
 
 export interface FiltrosExtratoTela {
   q: string; card: string; categoria: string; centro: string; pessoa: string; situacao: string; tipo: string; conciliacao?: string;
