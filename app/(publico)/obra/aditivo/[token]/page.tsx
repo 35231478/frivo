@@ -7,6 +7,8 @@ import { reais, textoNumero } from "@/lib/projetos/planilha";
 import { prisma } from "@/lib/prisma";
 import { formatarData } from "@/lib/utils";
 import { AprovacaoMedicaoObra } from "@/components/projetos/aprovacao-medicao-obra";
+import { LinkVencido } from "@/components/public/link-vencido";
+import { aditivoVencidoNoLink } from "@/lib/publico/validade-server";
 import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +31,7 @@ export default async function AditivoObraPublicoPage({ params }: { params: Promi
   const { token } = await params;
   const a = await carregarDocumentoAditivo({ token });
   if (!a) notFound();
+  if (await aditivoVencidoNoLink(token)) return <LinkVencido />;
   return (
     <div className="min-h-screen flex flex-col bg-surface-alt">
       <header className="bg-white border-b border-surface-border py-4 px-4">

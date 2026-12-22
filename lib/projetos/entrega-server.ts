@@ -6,6 +6,8 @@
  * anexado pelo escritório). Tudo filtrado pela empresa e pelo cliente da obra. As regras puras estão em
  * lib/projetos/entrega.ts.
  */
+import { MSG_LINK_VENCIDO } from "@/lib/publico/validade";
+import { termoVencidoNoLink } from "@/lib/publico/validade-server";
 import { documentoDoCliente, empresaDaObra, SELECT_EMPRESA_OBRA } from "@/lib/projetos/cabecalho-documento";
 import { horaPadraoDaEmpresa } from "@/lib/calendario/hora-padrao-server";
 import { randomBytes } from "node:crypto";
@@ -455,6 +457,7 @@ export async function assinarTermoPeloLink(token: string, d: { nome: string; doc
   if (!tokenTermoValido(token)) throw new ErroProjeto(null, MSG_TERMO_INDISPONIVEL, 404);
   const t = await prisma.projetoTermoEntrega.findUnique({ where: { token }, select: { id: true, empresaId: true, projetoId: true, situacao: true, projeto: { select: { ativo: true, situacao: true } } } });
   if (!t || !t.projeto.ativo) throw new ErroProjeto(null, MSG_TERMO_INDISPONIVEL, 404);
+  if (await termoVencidoNoLink(token)) throw new ErroProjeto(null, MSG_LINK_VENCIDO, 410);
   if (t.situacao === "ASSINADO") throw new ErroProjeto(null, MSG_TERMO_JA_ASSINADO, 409);
   if (!jaEntregue(t.projeto.situacao) && !podeIrPara(t.projeto.situacao, "ENTREGUE")) throw new ErroProjeto(null, MSG_TERMO_INDISPONIVEL, 409);
   await prisma.$transaction(async (tx) => {
