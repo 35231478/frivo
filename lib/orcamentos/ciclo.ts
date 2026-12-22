@@ -261,4 +261,7 @@ export const ROTULO_EVENTO: Record<string, string> = {
   // Parte 18e: marcadores e contratante, com o antes e o depois no detalhe
   MARCADORES: "Marcadores alterados",
   CONTRATANTE: "Contratante alterado",
+  // Frente F, item 1: clonar orçamento (no novo, de onde veio; no original, para onde foi a cópia)
+  COPIA: "Criado como cópia",
+  COPIADO: "Copiado",
 };

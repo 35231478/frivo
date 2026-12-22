@@ -77,6 +77,17 @@ export const cacheDoServiceWorker: RuntimeCaching[] = [
   },
 ];
 
+/**
+ * O que NÃO entra no precache do service worker. Os três primeiros são o padrão do next-pwa (repetidos porque
+ * `exclude` substitui o padrão).
+ *
+ * VO-35 (varredura de 22/12): os pedaços das janelas por cima do escritório (rotas `@camada`, com `(.)` e `[id]`)
+ * vão para a lista com `%5B…%5D` e o servidor responde 404. Um 404 no precache derruba a instalação inteira do
+ * service worker (fica "redundant"), e aí o app do colaborador não reabre sem sinal. Esses pedaços são só do
+ * escritório e continuam vindo da rede quando a tela abre.
+ */
+const EXCLUIR_DO_PRECACHE = [/\/_next\/static\/.*(?<!\.p)\.woff2/, /\.map$/, /^manifest.*\.js$/, /\/@camada\//];
+
 const withPWA = withPWAInit({
   dest: "public",
   disable: process.env.NODE_ENV === "development",
@@ -91,6 +102,7 @@ const withPWA = withPWAInit({
   },
   workboxOptions: {
     runtimeCaching: cacheDoServiceWorker,
+    exclude: EXCLUIR_DO_PRECACHE,
   },
 });
 
@@ -103,6 +115,10 @@ const withPWA = withPWAInit({
 // - webpackMemoryOptimizations: um pouco menos de memória na compilação (medido: também um pouco mais rápido);
 // - na Vercel, sem o cache do webpack (16/12): com ele a compilação chegava a 5,5 GB de RSS e o deploy morria.
 const naVercel = !!process.env.VERCEL;
+// No CI, o job "Build de produção" também pula a checagem de tipos (FRIVO_BUILD_SEM_TIPOS=1): o job Typecheck do MESMO
+// CI roda `tsc --noEmit` no projeto inteiro (inclusive testes e scripts, mais do que o next build olha) e o portão
+// "Typecheck e testes" exige os dois. Eram 3,7 min repetidos por PR. O lint continua no build do CI.
+const semTiposNoBuild = naVercel || process.env.FRIVO_BUILD_SEM_TIPOS === "1";
 
 /**
  * Cache do webpack desligado só no build de produção da Vercel (16/12, docs/build-memoria.md). O cache em disco é
@@ -185,7 +201,7 @@ const nextConfig: NextConfig = {
   // Sem o "N" flutuante do Next no `next dev`: ele ficava por cima de painéis e folhas no celular (e nos prints).
   // Só existe em desenvolvimento; o build de produção nunca o teve
   devIndicators: false,
-  typescript: { ignoreBuildErrors: naVercel },
+  typescript: { ignoreBuildErrors: semTiposNoBuild },
   eslint: { ignoreDuringBuilds: naVercel },
   experimental: { webpackBuildWorker: true, webpackMemoryOptimizations: true },
   // Na Vercel (produção) sem o cache do webpack: era o que levava a compilação a 5,5 GB e estourava a máquina de 8 GB

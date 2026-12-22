@@ -42,6 +42,8 @@ vi.mock("@/lib/nfse/plugnotas", async (original) => {
       const pagina = todas.slice(ini, ini + 25);
       return { notas: pagina.map((n) => ({ id: n.id, situacao: n.situacao ?? "CONCLUIDO" })), proxima: ini + 25 < todas.length ? String(ini + 25) : null };
     }),
+    // PR3: as NF-e destinadas têm o próprio teste (notas-recebidas-nfe-pg); aqui o PlugNotas não tem nenhuma
+    listarNfeDestinadas: vi.fn(async () => ({ notas: [], proxima: null })),
     baixarNfse: vi.fn(async (_amb: string, tipo: string, id: string) => {
       pn.chamadas.push(`baixar ${tipo} ${id}`);
       const n = Object.values(pn.notas).flat().find((x) => x.id === id);
@@ -288,7 +290,10 @@ describe.skipIf(!URL_PG)("Notas recebidas: busca no PlugNotas, tela e arquivos (
     const e1 = await srv.carregarRecebidas("e1", { periodo: "todos" }, AGORA);
     expect(e1.total).toBe(31);
     expect(e1.notas.every((n) => n.emitenteNome.startsWith("Fornecedor"))).toBe(true);
-    expect(e1.resumo.A_INFORMAR).toEqual({ q: 31, v: 31 * 1850 });
+    // PR2: as autorizadas viram conta a pagar sozinhas quando são do mês da ativação em diante (aqui a ativação usa o
+    // relógio de verdade: o detalhe fica em notas-recebidas-lancar-pg); a cancelada fica sempre "A informar"
+    expect(e1.resumo.A_INFORMAR.q + e1.resumo.IMPORTADA.q).toBe(31);
+    expect(e1.resumo.A_INFORMAR.q).toBeGreaterThanOrEqual(1);
     expect((await srv.carregarRecebidas("e1", { periodo: "todos", q: "Fornecedor 200" }, AGORA)).notas[0]).toMatchObject({ cancelada: true, situacaoLabel: "A informar", serie: "900", temXml: true, temPdf: true });
     expect((await srv.carregarRecebidas("e1", { periodo: "todos", q: "Fornecedor 200" }, AGORA)).total).toBe(1);
     expect((await srv.carregarRecebidas("e1", { periodo: "todos", situacao: "VINCULADA" }, AGORA)).total).toBe(0);

@@ -132,3 +132,68 @@ describe("as faturas do cartão", () => {
     expect(faturasDoCartao([], D5_V12, "2027-01-20")).toMatchObject([{ mes: "2027-02", total: 0, situacao: "ABERTA", lancamentos: [] }]);
   });
 });
+
+describe("o pagamento sem a fatura escolhida vai para a fatura certa (aviso do caçador de defeitos)", () => {
+  // Fecha no dia 3 e vence no dia 10. A transferência comum para o cartão (feita fora do "Pagar fatura") não traz a fatura
+  const D3_V10 = { diaFechamento: 3, diaVencimento: 10 };
+  const pag = (id: string, dia: string, valor: number, faturaMes?: string) =>
+    mov(id, dia, valor, { origem: "TRANSFERENCIA", tipo: "ENTRADA", descricao: "Pagamento", faturaMes: faturaMes ?? null });
+  const por = (fs: ReturnType<typeof faturasDoCartao>) => Object.fromEntries(fs.map((f) => [f.mes, f]));
+
+  it("pago com atraso: o pagamento de 04/03 quita fevereiro (que vencia em 10/02), não março", () => {
+    const f = por(faturasDoCartao([
+      mov("fev", "2027-01-10", 100), // fatura de fev: fecha 03/02, vence 10/02
+      mov("mar", "2027-02-10", 50), // fatura de mar: fecha 03/03, vence 10/03
+      pag("p1", "2027-03-04", 100), // paga fevereiro com atraso, um dia depois de março fechar
+    ], D3_V10, "2027-03-20"));
+    expect(f["2027-02"]).toMatchObject({ pago: 100, aPagar: 0, situacao: "PAGA" });
+    expect(f["2027-03"]).toMatchObject({ pago: 0, aPagar: 50, situacao: "VENCIDA" });
+  });
+
+  it("com o crédito da fatura paga a mais (C7): a transferência paga só o que falta depois do crédito", () => {
+    const f = por(faturasDoCartao([
+      mov("jan", "2026-12-10", 100), pag("p0", "2027-01-08", 150, "2027-01"), // janeiro pago a mais: 50 de crédito
+      mov("fev", "2027-01-10", 100), // fevereiro: 100, com 50 de crédito falta 50
+      mov("mar", "2027-02-10", 80),
+      pag("p1", "2027-03-04", 100), // depois de março fechar: 50 em fevereiro, 50 em março
+    ], D3_V10, "2027-03-20"));
+    expect(f["2027-02"]).toMatchObject({ creditoAnterior: 50, pago: 50, aPagar: 0, situacao: "PAGA" });
+    expect(f["2027-03"]).toMatchObject({ pago: 50, aPagar: 30 });
+    expect(f["2027-03"].pagamentos[0]).toMatchObject({ valor: 50, valorTransferencia: 100 });
+  });
+
+  it("pago adiantado: antes do fechamento, com a anterior já paga, o pagamento vai para a fatura aberta", () => {
+    const f = por(faturasDoCartao([
+      mov("fev", "2027-01-10", 100), pag("p1", "2027-02-08", 100), // fevereiro paga em dia
+      mov("mar", "2027-02-10", 50), pag("p2", "2027-02-25", 50), // março pago antes de fechar (03/03)
+    ], D3_V10, "2027-03-05"));
+    expect(f["2027-02"]).toMatchObject({ pago: 100, aPagar: 0, situacao: "PAGA" });
+    expect(f["2027-03"]).toMatchObject({ pago: 50, aPagar: 0, situacao: "PAGA" });
+  });
+
+  it("um pagamento que cobre duas faturas atrasadas: quita a mais antiga e o resto vai para a seguinte", () => {
+    const f = por(faturasDoCartao([
+      mov("fev", "2027-01-10", 100), mov("mar", "2027-02-10", 50), pag("p1", "2027-03-04", 120),
+    ], D3_V10, "2027-03-20"));
+    expect(f["2027-02"]).toMatchObject({ pago: 100, aPagar: 0, situacao: "PAGA" });
+    expect(f["2027-03"]).toMatchObject({ pago: 20, aPagar: 30, situacao: "PAGA_PARCIAL" });
+    // O pagamento aparece nas duas, com a parte de cada uma e o valor inteiro da transferência
+    expect(f["2027-02"].pagamentos).toEqual([expect.objectContaining({ id: "p1", valor: 100, valorTransferencia: 120 })]);
+    expect(f["2027-03"].pagamentos).toEqual([expect.objectContaining({ id: "p1", valor: 20, valorTransferencia: 120 })]);
+  });
+
+  it("a fatura escolhida no Pagar fatura continua valendo e é contada antes dos pagamentos sem fatura", () => {
+    const f = por(faturasDoCartao([
+      mov("fev", "2027-01-10", 100), mov("mar", "2027-02-10", 50),
+      pag("p1", "2027-03-04", 50, "2027-03"), // Pagar fatura de março
+      pag("p2", "2027-03-05", 100), // transferência comum: vai para fevereiro, que ainda deve
+    ], D3_V10, "2027-03-20"));
+    expect(f["2027-03"]).toMatchObject({ pago: 50, situacao: "PAGA" });
+    expect(f["2027-02"]).toMatchObject({ pago: 100, situacao: "PAGA" });
+  });
+
+  it("pagamento em dia, com as anteriores pagas: igual a antes (a fatura que acabou de fechar)", () => {
+    const f = por(faturasDoCartao([mov("fev", "2027-01-10", 100), pag("p1", "2027-02-08", 100)], D3_V10, "2027-02-20"));
+    expect(f["2027-02"]).toMatchObject({ pago: 100, situacao: "PAGA" });
+  });
+});

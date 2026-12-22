@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { emailConfigAtiva } from "@/lib/email";
-import { MSG_REGUA, motivoNaoSalvarRegua, motivoNaoSalvarWhatsapp } from "@/lib/financeiro/regua-cobranca";
+import { MSG_REGUA, motivoNaoSalvarRegua, motivoNaoSalvarWhatsapp, semModelosSumidos } from "@/lib/financeiro/regua-cobranca";
 import { clientesForaDaRegua, configRegua, salvarConfigRegua } from "@/lib/financeiro/regua-cobranca-server";
 import { situacaoWhatsapp } from "@/lib/financeiro/regua-whatsapp-server";
 
@@ -34,14 +34,15 @@ export async function PUT(req: NextRequest) {
   const motivo = motivoNaoSalvarRegua(parsed.data);
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 400 });
   const empresaId = guard.session.user!.empresaId;
-  const w = parsed.data.whatsapp;
+  let w = parsed.data.whatsapp;
   if (w) {
     const situacao = await situacaoWhatsapp(empresaId);
+    w = semModelosSumidos(w, situacao.modelos); // desligado, o modelo que sumiu vira "Não mandar" (não trava a tela)
     // Ligar exige o módulo e o número; desligar (ou só guardar a escolha) sempre pode
     const motivoWa = (w.ativo && !situacao.modulo) ? "O Atendimento pelo WhatsApp não está contratado nesta empresa."
       : (w.ativo && !situacao.conectado) ? "Nenhum número de WhatsApp conectado: conecte em Configurações › WhatsApp."
       : motivoNaoSalvarWhatsapp(w, situacao.modelos);
     if (motivoWa) return NextResponse.json({ erro: motivoWa, campo: "whatsapp" }, { status: 400 });
   }
-  return NextResponse.json(await salvarConfigRegua(empresaId, parsed.data));
+  return NextResponse.json(await salvarConfigRegua(empresaId, { ...parsed.data, whatsapp: w }));
 }
