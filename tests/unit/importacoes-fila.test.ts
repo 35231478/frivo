@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  abaValida, agruparPorData, dadosIniciais, grupoDaData, motivoNaoLancar, regraQueCasa, situacaoDaAba, textoDuplicada, tituloDoDocumento,
+  abaValida, agruparPorData, mensagemVaiParaFila, dadosIniciais, grupoDaData, motivoNaoLancar, regraQueCasa, situacaoDaAba, textoDuplicada, tituloDoDocumento,
   type RegraFila,
 } from "@/lib/importacoes/fila";
 import type { LeituraDocumento } from "@/lib/financeiro/documento-despesa";
@@ -75,5 +75,19 @@ describe("Importações: as regras da fila", () => {
     expect(tituloDoDocumento("boleto.pdf", null)).toBe("boleto.pdf");
     expect(textoDuplicada({ tipo: "conta", numero: "CP-0042", valor: 10, vencimento: null, motivo: "boleto" })).toBe("A conta CP-0042 tem o mesmo boleto.");
     expect(textoDuplicada({ tipo: "nota", numero: "4800", valor: 10, vencimento: null, motivo: "chave" })).toBe("A NF-e 4800 de Notas de compra tem a mesma chave da NF-e.");
+  });
+
+  it("WhatsApp: só a foto ou o documento recebido, já baixado, de um tipo que a fila aceita", () => {
+    const m = (o: Partial<{ direcao: string; tipo: string; situacao: string | null; mime: string | null }> = {}) => ({
+      direcao: o.direcao ?? "ENTRADA", tipo: o.tipo ?? "documento", midia: { situacao: o.situacao === undefined ? "OK" : o.situacao, mime: o.mime === undefined ? "application/pdf" : o.mime },
+    });
+    expect(mensagemVaiParaFila(m())).toBe(true);
+    expect(mensagemVaiParaFila(m({ tipo: "imagem", mime: "image/jpeg" }))).toBe(true);
+    expect(mensagemVaiParaFila(m({ mime: "text/xml; charset=utf-8" }))).toBe(true);
+    expect(mensagemVaiParaFila(m({ direcao: "SAIDA" }))).toBe(false);
+    expect(mensagemVaiParaFila(m({ situacao: "PENDENTE" }))).toBe(false);
+    expect(mensagemVaiParaFila(m({ tipo: "audio", mime: "audio/ogg" }))).toBe(false);
+    expect(mensagemVaiParaFila(m({ mime: "application/vnd.ms-excel" }))).toBe(false);
+    expect(mensagemVaiParaFila({ direcao: "ENTRADA", tipo: "texto", midia: null })).toBe(false);
   });
 });

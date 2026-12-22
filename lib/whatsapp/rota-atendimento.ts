@@ -31,5 +31,7 @@ export async function exigirAtendimento() {
     criarOrcamentos: pode(u.permissoes, "orcamentos", "criar", r),
   };
   const escopo = { ordens: filtroOrdens(u), orcamentos: filtroOrcamentos(u) };
-  return { erro: false as const, papel, clientes, os, escopo, empresaId: u.empresaId as string, nome: u.name ?? "Alguém" };
+  // Importações (21/12): mandar a foto ou o PDF recebido para a fila de despesas = quem lança no Financeiro
+  const importacoes = !u.somenteLeitura && pode(u.permissoes, "financeiro", "fluxoCaixa", r);
+  return { erro: false as const, papel, clientes, os, escopo, importacoes, usuarioId: u.id as string, empresaId: u.empresaId as string, nome: u.name ?? "Alguém" };
 }

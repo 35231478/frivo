@@ -9,6 +9,7 @@
 import { chaveDiaCivil } from "@/lib/fuso";
 import { descricaoDaLeitura, type LeituraDocumento } from "@/lib/financeiro/documento-despesa";
 import type { Duplicidade } from "@/lib/financeiro/documento-despesa-server";
+import { mimeBase } from "@/lib/whatsapp/midia";
 
 export const SITUACOES_FILA = ["PENDENTE", "LANCADO", "DESCARTADO"] as const;
 export type SituacaoFila = (typeof SITUACOES_FILA)[number];
@@ -32,6 +33,16 @@ export const situacaoDaAba = (a: AbaFila): SituacaoFila => ABAS_FILA.find((x) =>
 export const MAX_ARQUIVOS_POR_ENVIO = 10;
 export const TAMANHO_MAX_DOCUMENTO = 10 * 1024 * 1024;
 export const MAX_LOTE = 50;
+
+/** Entrada pelo WhatsApp: os tipos de mensagem e os arquivos que podem ir para a fila (foto, PDF e XML da NF-e) */
+export const TIPOS_WHATSAPP_PARA_FILA = ["imagem", "documento"] as const;
+export const MIMES_PARA_FILA = ["application/pdf", "image/jpeg", "image/png", "image/webp", "application/xml", "text/xml"];
+
+/** A mensagem do Atendimento pode ir para a fila? Só a recebida, já baixada, de foto ou documento aceito */
+export function mensagemVaiParaFila(m: { direcao: string; tipo: string; midia: { situacao: string | null; mime: string | null } | null }): boolean {
+  return m.direcao === "ENTRADA" && (TIPOS_WHATSAPP_PARA_FILA as readonly string[]).includes(m.tipo) && m.midia?.situacao === "OK"
+    && MIMES_PARA_FILA.includes(mimeBase(m.midia.mime));
+}
 
 /* ───────── Os grupos da lista ───────── */
 
