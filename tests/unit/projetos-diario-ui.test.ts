@@ -136,7 +136,7 @@ describe("o diário de obra", () => {
     await digitar($("[data-campo-visita]"), "Síndico vistoriou");
     respostas["PUT /api/projetos/p1/diario"] = { status: 400, corpo: { erro: "Clima inválido.", campos: { clima: "Clima inválido." } } };
     await clicar($("[data-salvar-anotacao]"));
-    expect(pedidos.filter((p) => p.metodo === "PUT").map((p) => p.corpo)).toEqual([{ dia: "2026-12-29", clima: "CHUVOSO", visitaCliente: "Síndico vistoriou", observacao: "" }]);
+    expect(pedidos.filter((p) => p.metodo === "PUT").map((p) => p.corpo)).toEqual([{ dia: "2026-12-29", clima: "CHUVOSO", visitaCliente: "Síndico vistoriou", observacao: "", base: null }]);
     expect($("[data-modal-anotar] [aria-invalid='true']")).toBeTruthy();
     respostas["PUT /api/projetos/p1/diario"] = { status: 200, corpo: { mudou: true } };
     const antes = pedidos.filter((p) => p.url === URL_D).length;

@@ -128,7 +128,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
   async function alterarSituacao(e: EmpresaDaLista) {
     const nome = e.nomeFantasia || e.nome;
     const ok = await confirmar(e.ativo
-      ? { mensagem: `Inativar ${nome}? Ninguém da empresa consegue entrar até ser reativada. Nenhum dado é apagado.`, perigo: true, confirmarTexto: "Inativar empresa" }
+      ? { mensagem: `Inativar ${nome}? O acesso da empresa fica bloqueado até a reativação. Nenhum dado é excluído.`, perigo: true, confirmarTexto: "Inativar empresa" }
       : { mensagem: `Reativar ${nome}? Os usuários ativos dela voltam a entrar.`, confirmarTexto: "Reativar empresa" });
     if (!ok) return;
     setMudando(e.id);

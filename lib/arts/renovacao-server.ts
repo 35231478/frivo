@@ -25,6 +25,7 @@ import {
 } from "@/lib/arts/art";
 import { configArt, ErroArt, espelhar } from "@/lib/arts/art-server";
 import { plural } from "@/lib/texto/plural";
+import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 
 const DIA_MS = 86_400_000;
 const brData = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10).split("-").reverse().join("/") : null);
@@ -261,13 +262,17 @@ async function avisarEscritorio(empresaId: string, alvo: Pick<AlvoArt, "artId" |
 export async function processarRenovacoesArt(agora = new Date()): Promise<Resumo & { erros: number }> {
   const empresas = await prisma.configuracao.findMany({ where: { artRenovacaoAuto: true }, select: { empresaId: true } });
   const total = { empresas: 0, enviados: 0, falhas: 0, escritorio: 0, erros: 0 };
-  for (const { empresaId } of empresas) {
+  // Rotinas: empresa inativa fica de fora; a falha da empresa fica registrada (aviso ao administrador)
+  for (const empresaId of await soAtivas(empresas.map((e) => e.empresaId))) {
     try {
       const r = await processarRenovacoesDaEmpresa(empresaId, agora);
       total.empresas += r.empresas; total.enviados += r.enviados; total.falhas += r.falhas; total.escritorio += r.escritorio;
+      if (r.falhas > 0 && r.enviados === 0) await falhaNaRotina(empresaId, new Error(`${r.falhas} ${r.falhas === 1 ? "aviso de renovação não saiu" : "avisos de renovação não saíram"}.`));
+      else await acertoNaRotina(empresaId);
     } catch (e) {
       total.erros++;
       console.error("[arts] renovação da empresa falhou", empresaId, e);
+      await falhaNaRotina(empresaId, e);
     }
   }
   return total;
@@ -278,9 +283,9 @@ export async function processarRenovacoesArt(agora = new Date()): Promise<Resumo
 
 /** O link vale? Devolve o registro (só o desta ART/item). Recusado: 404 (não existe), 410 (venceu ou já usado). */
 async function linkValido(token: string, agora = new Date()) {
-  if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) throw new ErroArt("Link inválido.", 404);
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) throw new ErroArt("Este link não está mais disponível. Peça um novo à empresa que o enviou.", 404);
   const r = await prisma.artRenovacao.findUnique({ where: { tokenHash: hashToken(token) }, select: { id: true, empresaId: true, artId: true, artItemId: true, expiraEm: true, usadoEm: true, novaArtId: true } });
-  if (!r) throw new ErroArt("Link inválido.", 404);
+  if (!r) throw new ErroArt("Este link não está mais disponível. Peça um novo à empresa que o enviou.", 404);
   if (r.usadoEm) throw new ErroArt("Esta ART já foi renovada por este link.", 410);
   if (r.expiraEm.getTime() < agora.getTime()) throw new ErroArt("Este link venceu. Peça um novo a quem enviou.", 410);
   return r;
@@ -299,7 +304,7 @@ export async function abrirLinkRenovacao(token: string, agora = new Date()) {
  * O RT mandou a ART nova: grava a ART (cliente, RT e itens da anterior), encerra a anterior (ou o item da múltipla),
  * leva os PMOCs e os espelhos para a nova, marca o link como usado e avisa o escritório. Tudo ou nada.
  */
-export async function receberRenovacao(token: string, d: RenovacaoInput, arquivo: ArquivoValidado, agora = new Date()): Promise<{ numero: string }> {
+export async function receberRenovacao(token: string, d: RenovacaoInput, arquivo: ArquivoValidado, agora = new Date()): Promise<{ numero: string; avisado: boolean }> {
   const r = await linkValido(token, agora);
   const antiga = await prisma.art.findFirst({
     where: { id: r.artId, empresaId: r.empresaId },
@@ -339,7 +344,7 @@ export async function receberRenovacao(token: string, d: RenovacaoInput, arquivo
   const cfg = await configArt(r.empresaId);
   const empresaEmail = (await prisma.empresa.findUnique({ where: { id: r.empresaId }, select: { email: true } }))?.email ?? null;
   const c = await carregarAlvo(r.empresaId, { artId: nova.id, itemId: null }, agora);
-  if (c) await avisarEscritorio(r.empresaId, { artId: antiga.id, itemId: r.artItemId }, cfg.emailEscritorio || empresaEmail,
-    `ART nova recebida: ${nova.numero} (substitui a ${antiga.numero})`, c.dados, null, "RENOVADA_ESCRITORIO");
-  return { numero: nova.numero };
+  const avisado = !!c && await avisarEscritorio(r.empresaId, { artId: antiga.id, itemId: r.artItemId }, cfg.emailEscritorio || empresaEmail,
+    `ART nova recebida: ${numeroArt(nova.numero)} (substitui a ${numeroArt(antiga.numero)})`, c.dados, null, "RENOVADA_ESCRITORIO");
+  return { numero: nova.numero, avisado };
 }

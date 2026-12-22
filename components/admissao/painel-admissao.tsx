@@ -9,7 +9,7 @@ import { AJUDA_SITUACAO, FLUXO, ROTULO_SITUACAO, passoDoFluxo, type SituacaoAdmi
 import type { AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { AcoesAdmissao, SeloSituacao } from "@/components/admissao/acoes-admissao";
 import { NovaAdmissao, type OpcaoCargo } from "@/components/admissao/nova-admissao";
-import { AvisoJornadaContrato } from "@/components/admissao/aviso-jornada";
+import { AvisoJornadaContrato, AvisoSalarioContrato } from "@/components/admissao/aviso-jornada";
 
 /**
  * "Admissão digital" na ficha do colaborador: onde a admissão dele está, a prova da assinatura e as
@@ -128,6 +128,7 @@ export function PainelAdmissao({ colaborador, admissao, cargos, validadePadrao }
       )}
 
       {admissao.semJornadaNoContrato && <p><AvisoJornadaContrato /></p>}
+      {admissao.semSalarioNoContrato && <p><AvisoSalarioContrato /></p>}
 
       <AcoesAdmissao admissao={admissao} variante="botoes" />
 

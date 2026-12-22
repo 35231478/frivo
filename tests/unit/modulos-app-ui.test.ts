@@ -135,7 +135,8 @@ describe("a tela 'App do colaborador'", () => {
     montar(true, false);
     const secao = $("[data-secao-localizacao]")!;
     expect(secao.querySelector("[data-mapa-desligado-config]")?.textContent).toContain("o app não envia a localização");
-    const chave = secao.querySelector("button[role=switch], input[type=checkbox]") as HTMLButtonElement | HTMLInputElement;
-    expect(chave.disabled).toBe(true);
+    expect((secao.querySelector("[data-modo-localizacao=ACOMPANHAR]") as HTMLButtonElement).disabled).toBe(true);
+    // o app se comporta como "Só na chegada" enquanto o Mapa está desligado, e é isso que a tela mostra
+    expect(secao.querySelector("[data-modo-localizacao=SO_CHEGADA]")!.getAttribute("aria-checked")).toBe("true");
   });
 });

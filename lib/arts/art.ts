@@ -16,9 +16,10 @@ export const TIPOS_ART = ["INDIVIDUAL", "MULTIPLA"] as const;
 export type TipoArt = (typeof TIPOS_ART)[number];
 export const ROTULO_TIPO_ART: Record<TipoArt, string> = { INDIVIDUAL: "Individual", MULTIPLA: "Múltipla" };
 
-/** O arquivo da ART: PDF, JPG ou PNG, até 10 MB (o PDF da ART costuma ser pequeno; folga para o escaneado) */
+/** O arquivo da ART: PDF, JPG ou PNG, até 4 MB: o corpo de um envio na hospedagem para em ~4,5 MB, e o maior nem chegava à rota */
 export const TIPOS_ARQUIVO_ART = ["application/pdf", "image/jpeg", "image/png"] as const;
-export const TAMANHO_MAX_ARQUIVO_ART = 10 * 1024 * 1024;
+export const TAMANHO_MAX_ARQUIVO_ART = 4 * 1024 * 1024;
+export const MSG_ARQUIVO_ART_GRANDE = "Arquivo muito grande. Tamanho máximo: 4 MB.";
 export const MSG_TIPO_ARQUIVO_ART = "A ART deve ser PDF, JPG ou PNG.";
 
 export const DIAS_AVISO_PADRAO = 30;

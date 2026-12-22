@@ -3,6 +3,7 @@ import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { prisma } from "@/lib/prisma";
 import { verificarEsquecidas } from "@/lib/push/eventos";
 import { pushLigado } from "@/lib/push/config";
+import { responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * Rotina das notificações push: confere as ATIVIDADES ESQUECIDAS em andamento de cada empresa com aparelho
@@ -23,10 +24,14 @@ function autorizado(req: NextRequest): boolean {
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   if (!pushLigado()) return NextResponse.json({ ok: true, ligado: false, empresas: 0, esquecidas: 0 });
-  const empresas = await prisma.empresa.findMany({
-    where: { ativo: true, usuarios: { some: { ativo: true, pushSubscriptions: { some: {} } } } }, select: { id: true },
+  return responderRotina("push", async (ctx) => {
+    const empresas = await prisma.empresa.findMany({
+      where: { ativo: true, usuarios: { some: { ativo: true, pushSubscriptions: { some: {} } } } }, select: { id: true },
+    });
+    // Uma empresa que falha não para as outras; a falha fica registrada (rotina_estados) e tenta de novo na próxima rodada
+    const porEmpresa = await ctx.porEmpresa(empresas.map((e) => e.id), (id) => verificarEsquecidas(id));
+    let esquecidas = 0;
+    for (const n of porEmpresa.values()) esquecidas += n;
+    return { ligado: true, empresas: empresas.length, esquecidas };
   });
-  let esquecidas = 0;
-  for (const e of empresas) esquecidas += await verificarEsquecidas(e.id).catch((err) => { console.error("[push] cron", (err as Error)?.message); return 0; });
-  return NextResponse.json({ ok: true, ligado: true, empresas: empresas.length, esquecidas });
 }

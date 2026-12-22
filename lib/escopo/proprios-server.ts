@@ -4,7 +4,6 @@
  */
 import { NextResponse } from "next/server";
 import type { Session } from "next-auth";
-import { auth } from "@/lib/auth";
 import { MSG_OS_FORA_DO_ESCOPO_TECNICO, osDoTecnico } from "@/lib/tecnico/escopo";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { prisma } from "@/lib/prisma";
@@ -31,6 +30,9 @@ export async function escopoBarra(
 ): Promise<NextResponse | null> {
   // Fora de uma requisição (rotinas chamando o handler direto) não há sessão a limitar: quem responde é o guarda de
   // permissão da rota, que roda antes e já exige a sessão.
+  // A sessão entra só aqui: este arquivo também serve ao push e às rotinas, que rodam fora do Next (sementes, scripts).
+  // O import fica fora do try: se ele falhar, a rota responde erro, em vez de seguir como "sem sessão".
+  const { auth } = await import("@/lib/auth");
   let session: { user?: unknown } | null = null;
   try { session = (await auth()) as { user?: unknown } | null; } catch { session = null; }
   const u = session?.user as (QuemVe & { empresaId?: string }) | undefined;
