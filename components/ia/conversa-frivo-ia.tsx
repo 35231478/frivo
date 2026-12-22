@@ -175,6 +175,23 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
   }, [guardarEm, mensagens]);
   useEffect(() => { if (mensagens.length || enviando) fimRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [mensagens, enviando]);
   useEffect(() => { if (focar) setTimeout(() => inputRef.current?.focus(), 50); }, [focar]);
+  // A 390, com o clipe e o microfone, o campo é estreito: o texto de exemplo fica curto (a dica do Enter só com
+  // teclado, na tela larga) e a pergunta digitada faz o campo crescer até 128px em vez de cortar a 2ª linha
+  const [telaLarga, setTelaLarga] = useState(false);
+  useEffect(() => {
+    const mq = typeof window !== "undefined" ? window.matchMedia?.("(min-width: 640px)") : undefined;
+    if (!mq) return;
+    const ver = () => setTelaLarga(mq.matches);
+    ver();
+    mq.addEventListener?.("change", ver);
+    return () => mq.removeEventListener?.("change", ver);
+  }, []);
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    if (el.scrollHeight > 0) el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  }, [texto]);
   // Fase 9: a pergunta por voz (o ditado do aparelho, pt-BR). Ao parar de falar, a pergunta vai sozinha
   const [falando, setFalando] = useState(false);
   useEffect(() => () => pararDeFalar(), []);
@@ -337,7 +354,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
           )}
           <textarea ref={inputRef} value={texto} onChange={(e) => setTexto(e.target.value)} rows={1} maxLength={2000}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); perguntar(texto); } }}
-            placeholder={estado?.disponivel === false ? "Indisponível no momento" : "Pergunte algo… (Enter envia)"}
+            placeholder={estado?.disponivel === false ? "Indisponível no momento" : telaLarga ? "Pergunte algo… (Enter envia)" : "Pergunte algo…"}
             disabled={enviando || estado?.disponivel === false} aria-label="Pergunta para o Frivo IA"
             className="flex-1 resize-none max-h-32 rounded-card border border-surface-border px-3 py-2.5 text-sm focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 disabled:bg-surface-alt" />
           {falando ? (

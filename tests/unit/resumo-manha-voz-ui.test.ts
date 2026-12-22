@@ -75,6 +75,23 @@ async function conversa() {
 const perguntas = () => chamadas.filter((c) => c.url === "/api/ia/chat").map((c) => c.corpo.pergunta);
 
 describe("pergunta por voz na conversa da Frivo IA", () => {
+  it("o campo da pergunta não corta a 390: texto de exemplo curto; a dica do Enter só na tela larga", async () => {
+    const original = window.matchMedia;
+    const comLargura = (larga: boolean) => { (window as any).matchMedia = (q: string) => ({ matches: larga && q.includes("min-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() }); };
+    try {
+      comLargura(false);
+      await conversa();
+      expect(($("textarea") as HTMLTextAreaElement).placeholder).toBe("Pergunte algo…");
+      act(() => root.unmount());
+      caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+      comLargura(true);
+      await conversa();
+      expect(($("textarea") as HTMLTextAreaElement).placeholder).toBe("Pergunte algo… (Enter envia)");
+    } finally {
+      (window as any).matchMedia = original;
+    }
+  });
+
   it("sem o ditado do aparelho: nenhum microfone (o campo segue no teclado)", async () => {
     await conversa();
     expect($("[data-perguntar-voz]")).toBeNull();
