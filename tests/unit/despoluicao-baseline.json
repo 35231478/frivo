@@ -8,7 +8,7 @@
   "titleCase": 0,
   "textoLongo": 0,
   "termo": 28,
-  "tom": 39,
+  "tom": 31,
   "fraseLonga": 24,
   "orientacao": 14
  },
@@ -61,7 +61,6 @@
    "lib/acesso/recuperacao.ts": 1,
    "lib/acesso/sem-sessao.ts": 2,
    "lib/admissao/admissao-server.ts": 1,
-   "lib/arts/renovacao-server.ts": 2,
    "lib/comissoes/executor.ts": 1,
    "lib/comissoes/frase.ts": 1,
    "lib/desempenho/fechamento-server.ts": 1,
@@ -69,7 +68,6 @@
    "lib/financeiro/cobranca-encargos.ts": 1,
    "lib/financeiro/conciliacao-permissao.ts": 1,
    "lib/financeiro/parcelas-server.ts": 1,
-   "lib/financeiro/perda-estorno-server.ts": 2,
    "lib/financeiro/renegociacao-server.ts": 2,
    "lib/folha/importacao.ts": 2,
    "lib/importacao/despesas-server.ts": 1,
@@ -80,12 +78,10 @@
    "lib/orcamentos/aprovacao-equipe-server.ts": 1,
    "lib/os/aceite-rotas.ts": 1,
    "lib/os/ficha/os-grande.ts": 1,
-   "lib/push/tipos.ts": 3,
    "lib/relatorio-os/situacao.ts": 1,
    "lib/tecnico/escopo.ts": 2,
    "lib/tecnico/primeiro-acesso.ts": 1,
    "lib/tecnico/primeiros-dias.ts": 1,
-   "lib/tecnico/relatorio-cliente.ts": 1,
    "lib/ui/sair-sem-salvar.ts": 1
   },
   "fraseLonga": {

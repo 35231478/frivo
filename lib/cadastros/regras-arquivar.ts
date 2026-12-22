@@ -48,6 +48,15 @@ export const CANCELAVEL = { status: { notIn: ["PAGO_TOTAL", "PAGO_PARCIAL", "CAN
 export const MSG_CANCELAR_COM_PAGAMENTO = "Já tem pagamento lançado: estorne o pagamento antes de cancelar.";
 
 /**
+ * A conta que nasceu de despesa de campo aprovada (reembolso do colaborador ou paga pela empresa) segue a despesa: cancelada
+ * ou com outro valor aqui, a despesa ficaria "Aprovada" para o colaborador, sem conta para pagar ou com valor diferente.
+ */
+export const MSG_CANCELAR_DESPESA_CAMPO = "A conta vem de despesa de campo. Para cancelar, desaprove a despesa na OS.";
+export const MSG_VALOR_DESPESA_CAMPO = "O valor vem da despesa de campo. Para mudar, desaprove a despesa na OS.";
+/** Alguma despesa aprovada está nesta conta? (o select de quem lê: lib/financeiro/despesa-campo-conta-server) */
+export const temDespesaDeCampo = (c: { despesaCampo?: { id: string } | null; _count?: { despesasReembolso?: number } }) => !!c.despesaCampo || (c._count?.despesasReembolso ?? 0) > 0;
+
+/**
  * Cancelar UMA conta (pela tela dela). Paga não cancela: o dinheiro já saiu, e cancelar sumiria com a
  * saída do caixa. Paga em parte também não, pelo mesmo motivo (e como no contas a receber): os R$ 300 que
  * saíram do banco voltariam ao saldo e ao extrato. Estorna o pagamento, ou quita o resto com desconto.

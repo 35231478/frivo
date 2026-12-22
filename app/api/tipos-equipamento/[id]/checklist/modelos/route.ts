@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { espelharChecklistDoTipo } from "@/lib/formularios/checklist-novo";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { modeloSchema } from "@/lib/checklist/modelos";
 import { validarTiposDoModelo } from "@/lib/checklist/modelos-rotas";
@@ -36,6 +37,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       });
       if (geral.length) await tx.checklistTipoItem.createMany({ data: geral.map((i) => ({ ...i, empresaId, tipoEquipamentoId: id, modeloId: m.id })) });
     }
+    await espelharChecklistDoTipo(tx, empresaId, id);
     return m;
   });
   return NextResponse.json({ id: modelo.id }, { status: 201 });

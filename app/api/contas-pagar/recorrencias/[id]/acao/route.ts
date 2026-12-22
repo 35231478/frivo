@@ -4,6 +4,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import {
   ErroRecorrencia, encerrarRecorrencia, gerarContasDaRecorrencia, pausarRecorrencia, retomarRecorrencia,
 } from "@/lib/financeiro/conta-pagar-recorrencia-server";
+import { recusaRepeticaoDeFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
  * O que se faz com a REGRA sem mexer nas contas já geradas, uma a uma:
@@ -22,6 +23,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
+  const folha = await recusaRepeticaoDeFolha(guard.session.user!, id);
+  if (folha) return folha;
   const empresaId = guard.session.user.empresaId;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));

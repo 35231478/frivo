@@ -92,5 +92,9 @@ export async function motivoNaoExcluirConta(empresaId: string, id: string): Prom
     return `Excluir bloqueado: ${lista}. Inative para tirá-la dos lançamentos novos.`;
   }
   if (integ) return "Excluir bloqueado: o boleto cai nesta conta. Desligue “Emite boleto” antes.";
+  // O Itaú ligado com esta conta de recebimento (a conta do Inter segue a regra de cima, sem mudar)
+  if (await prisma.integracaoBancaria.count({ where: { empresaId, contaBancariaId: id, ativo: true } })) {
+    return "Excluir bloqueado: o boleto do Itaú cai nesta conta. Desligue o Itaú ou troque a conta de recebimento em Integrações bancárias antes.";
+  }
   return null;
 }

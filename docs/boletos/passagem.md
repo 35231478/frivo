@@ -85,6 +85,28 @@ Estado da sessão BOLETOS (virada da Termofrio). O retrato do código e o plano 
   - "Como gerar o certificado": 5 passos, com os comandos do guia para copiar.
 - Com o Inter e o Itaú ligados, a emissão nova continua pelo Inter, o primeiro do registro.
 
+### PR 5: Itaú de ponta a ponta com o banco simulado (`itau/passo-a-passo.md`)
+
+- **Banco simulado** (`lib/bancos/itau-simulado.ts`): com `ITAU_SIMULADO=1`, fora da produção da Vercel, o
+  Frivo responde no lugar do Itaú. Cobre token, certificado pelo token temporário, emissão com e sem Pix, consulta,
+  baixa, vencimento e registro do aviso. "Pagar" (`POST /api/integracoes/bancos/itau/simulado`) chama o OAuth2 e o
+  webhook de verdade do Frivo. Na produção (`VERCEL_ENV=production`) o simulado nunca liga.
+- **Certificado pelo Frivo:** o Edione cola o Client ID e o token temporário (7 dias). O servidor gera a chave e o
+  CSR (`lib/bancos/itau-certificado.ts`) e pede o certificado ao Itaú. Certificado, chave e Client Secret ficam
+  cifrados e nunca voltam; o token não é guardado. O envio à mão (.crt e .key) continua como alternativa.
+- **Pix no boleto (Bolecode):** liga na gaveta com a chave Pix, que é validada. A emissão vai para
+  `CAMINHO_BOLECODE` com `dados_qrcode.chave`.
+- **Escolha do banco pela conta de recebimento:** a conta do Itaú emite pelo Itaú. Sem conta, ou com a do Inter,
+  vale o primeiro ligado, que é o Inter de sempre.
+- **Tela:**
+  - "Gerar boleto" e a fatura liberam com o Itaú ligado.
+  - Cancelar, o detalhe e o histórico dizem o banco do boleto.
+  - A rotina dos contratos reconhece o Itaú desligado.
+  - A conta do Itaú não é excluída nem inativada com o Itaú ligado.
+- **Conferência diária:** a falha vai para o cartão de cada banco.
+- **Inter intocado:** `tests/unit/inter-intocado-itau.test.ts` trava os arquivos do Inter byte a byte, e a regressão
+  do Inter roda inteira.
+
 ## Falta
 
 ### Itaú: conferir no primeiro uso real
@@ -92,15 +114,17 @@ Estado da sessão BOLETOS (virada da Termofrio). O retrato do código e o plano 
 - **O formato das respostas.** A coleção não traz exemplos da resposta da emissão nem da consulta. O leitor aceita
   os nomes da v2 e da listagem (ver `itau/README.md`). O primeiro boleto em Teste (Validação) e o primeiro em
   Produção confirmam os nomes. Se divergirem, ajustar `codigosDaRespostaItau` e `situacaoDaRespostaItau`.
-- **Pix no boleto (bolecode).** É a "API PIX Bolecode", outro serviço do Itaú, que não veio na documentação. Sem ela,
-  o boleto do Itaú sai sem QR. A homologação do Itaú pede "1 boleto em PDF com QR code": pedir ao gerente a ativação
-  e a documentação do Bolecode. Sem o QR, a alternativa é homologar pelo Bankline (validar a linha digitável).
+- **O caminho e o corpo do Bolecode.** Foram seguidos pelo padrão do Itaú, mas a documentação do Bolecode não veio
+  (o portal do Itaú não abre daqui). Ao ativar, conferir `HOSTS_ITAU.pix` e `CAMINHO_BOLECODE`: o modo Teste
+  (Validação) aponta a diferença sem registrar nada.
+- **A resposta do certificado.** O guia diz "Client Secret na primeira linha e o certificado depois", e o leitor
+  aceita "Secret: x" ou só o segredo (`lerRespostaDoCertificado`).
+- **Os domínios novos de 2026** (`levantamento.md`): `HOSTS_ITAU` ainda usa os da coleção. Se o Itaú mandar os
+  novos na implantação, trocar ali.
 - **Os códigos de `desconto` e `recebimento_divergente`.** Não estão explicados na coleção: a Validação aponta se o
   banco discordar.
-- **A falha da conferência do Itaú** aparece no cartão pelo aviso e pelo teste de conexão. A rodada diária
-  (`conferirBoletosEmAberto`) ainda grava a falha só na linha do Inter, como sempre gravou.
-- **Escolha do banco de emissão.** Hoje vale o primeiro ligado na ordem do registro. Se a empresa quiser os dois
-  ligados e emitir pelo Itaú, falta a escolha na tela.
+- **Renovação do certificado** (1 ano): hoje é um token novo pedido ao gerente e "Gerar certificado" de novo. A
+  renovação pela API (`/certificado/renovacao`, com o certificado atual) ainda não está na tela.
 
 ## Como testar aqui
 

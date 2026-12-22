@@ -5,8 +5,10 @@ import { paramsDe } from "@/lib/listagem";
 import { formatarData } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { categoriasDaLinha, centrosDaLinha } from "@/lib/financeiro/rateio-filtro";
+import { dinheiro } from "@/lib/exportacao/arquivos";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { pessoaDaLinha, ROTULO_SITUACAO_EXTRATO, ROTULO_TIPO_EXTRATO, tipoDaLinha } from "@/lib/financeiro/extrato";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
  * Exportar do extrato: a lista da tela inteira (período, conta e filtros da URL), não só a página visível, com o saldo
@@ -19,13 +21,13 @@ export async function GET(req: NextRequest) {
   const sp = paramsDe(new URL(req.url).searchParams);
 
   const [e, categorias, centros] = await Promise.all([
-    extratoDaEmpresa(empresaId, sp),
+    extratoDaEmpresa(empresaId, sp, undefined, undefined, { semFolha: semFolhaPara(g.session.user!) }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
   ]);
   const conta = new Map(e.contas.map((c) => [c.id, c.nome]));
   const centro = new Map(centros.map((c) => [c.id, c.nome]));
-  const reais = (v: number) => String(v).replace(".", ",");
+  const reais = dinheiro;
 
   // As colunas do Conta Azul que o Frivo tem, na ordem dele, e a conta de cada linha
   const linhas = [["Data", "Descrição", "Situação", "Valor", "Saldo", "Cliente/Fornecedor", "Categoria", "Centro de custo", "Tipo", "Código de referência", "Conta"]];

@@ -300,3 +300,71 @@ desce 11px (de 69 para 80), porque a barra antiga do celular era mais baixa.
   de outra sessão. Fica para depois desse PR.
 - **Editar receita como página.** Não existe: a receita se edita empilhada no detalhe, que já está em tela cheia.
 - **Print do Editar fatura.** A base de demonstração não tem fatura. O código é o mesmo da Nova fatura (`MedicaoForm`).
+
+## Janelas, gavetas e teclado (22/12, pedido do Edione)
+
+Componentes únicos, sem remendo por tela. O `Modal` (janela) e o `Drawer` (gaveta) seguem o mesmo padrão em todas as
+248 janelas e 45 gavetas do sistema, e a confirmação (`confirmar()`) também.
+
+**Larguras fixas em 3 tamanhos** (`lib/ui/janela.ts`):
+
+| Tamanho | Largura | O que vira nele |
+| --- | --- | --- |
+| pequena | 480px | `tamanho` sm e md do Modal (o padrão), confirmação, lista de atalhos |
+| media | 760px | `tamanho` lg do Modal; gaveta sem largura (o padrão); `largura` até 800px |
+| grande | 1120px | `tamanho` xl e 2xl do Modal; `largura` acima de 800px |
+
+A gaveta antes ia de 460 a 780px conforme a tela (52% da largura). Agora tem 760px em qualquer tela. No celular,
+janela e gaveta ocupam a largura da tela, menos a margem.
+
+**Estrutura:** título com uma linha embaixo, fora da rolagem; só o meio rola; rodapé preso embaixo com uma linha em
+cima, o Cancelar (ou Voltar, Fechar) à esquerda e a ação à direita. O rodapé é a fileira de botões no fim do
+conteúdo: o `components/ui/padrao-janela.ts` acha e marca a fileira, sem mudar as telas. O `RodapeJanela` e o atributo
+`data-rodape-janela` servem para quem quiser dizer qual é o rodapé.
+
+**Fundo travado:** com uma janela ou gaveta aberta, nem a página nem a área que rola do painel (`#conteudo-scroll`)
+rolam.
+
+**Esc, clique fora e X:** sem texto digitado, fecham. Com texto digitado, perguntam "Sair sem salvar?" (Continuar
+editando / Sair sem salvar). Marcar uma caixa ou trocar uma opção não conta, e a busca dentro da janela também não.
+No app do técnico, quem pergunta é o rascunho do app, uma vez só.
+
+**Teclado:**
+
+- Ao abrir, o foco vai para o 1º campo (no computador; no celular, não, para o teclado não cobrir a janela).
+- Tab e Shift+Tab andam na ordem da tela e não saem da janela. O botão do calendário sai do Tab.
+- Enter num campo de uma linha confirma a janela; Ctrl+Enter (⌘+Enter no Mac) salva de qualquer campo, também na tela
+  cheia. Nos campos com Enter próprio (lista de opções, e-mails), o Enter fica com o campo.
+- Ao fechar, o foco volta para onde estava (o botão ou a linha que abriu).
+- Data sem mouse: H é hoje; ↑ e ↓ andam um dia; Alt+↓ ou F4 abre o calendário; "5" vira 05/mês/ano e "0503" vira
+  05/03/ano ao sair do campo.
+- Valor sem mouse: ao entrar no campo, o valor fica selecionado (é só digitar por cima); a rodinha do mouse não muda o
+  número. Vale para o `InputDinheiro` e para os 67 campos de número soltos, porque está no `Input`.
+- Novo registro: Alt+letra ou N e a letra (S OS, O orçamento, L cliente, B contrato, R receber, D pagar), sem mudança.
+  A lista do "?" ganhou as teclas das janelas e da data.
+
+**Medidas no navegador** (Renegociar, gaveta Novo modelo de checklist, lista de atalhos e a pergunta do Esc):
+
+| Largura da tela | Janela média | Gaveta | Janela pequena | Rodapé até a borda | Fundo travado |
+| --- | --- | --- | --- | --- | --- |
+| 1366 | 672 → 760 | 710 → 760 | 512 → 480 | rolava → 0 a 1px | não → sim |
+| 1440 | 672 → 760 | 749 → 760 | 512 → 480 | rolava → 0 a 1px | não → sim |
+| 1920 | 672 → 760 | 780 → 760 | 512 → 480 | rolava → 0 a 1px | não → sim |
+| 2508 | 672 → 760 | 780 → 760 | 512 → 480 | rolava → 0 a 1px | não → sim |
+| 390 | 358 → 358 | 390 → 390 | 358 → 358 | rolava → 0 a 1px | não → sim |
+
+Antes, o Esc no Renegociar com juros digitados fechava a janela e o valor se perdia; agora pergunta. Os prints estão em
+`docs/janelas/prints/` (antes e depois, nas 5 larguras), feitos por `docs/janelas/janelas-prints.mjs` com os dados
+fictícios da demonstração.
+
+**Ficou de fora, com o motivo:**
+
+- **Clientes e Fornecedores.** Nenhum arquivo dessas telas foi alterado. As janelas e gavetas delas usam os mesmos
+  componentes e ganham o padrão sozinhas (a visualização rápida do cliente, por exemplo, cai na gaveta média).
+- **Painéis sobre a lista** (`painel-detalhe`, `painel-os`, `painel-orcamento`, `painel-sobre-lista`). Ocupam a área
+  da lista, como no Field; não são janela.
+- **Telas cheias do app do técnico e do portal** (câmera, assinatura, leitor de QR, chegada, início do dia, execução).
+  São telas inteiras do celular, com o próprio voltar.
+- **Frivo IA, Elaborar com IA e Ler documento.** São conversas e prévias com rolagem própria; o rodapé fixo atrapalharia.
+- **Seletor de equipamento, lightbox, grade do calendário, solicitações, relação de contas e impressão de QR.** Já
+  seguem o modo deles (lista que abre no campo, foto em tela cheia, prévia de impressão); mudar fica para outro PR.

@@ -211,13 +211,13 @@ export function variaveisLembreteSemPortal(p: { contatoNome: string | null | und
   return { ...v, lista_pendencias: `<ul>${p.itens.map((i) => `<li>${escapar(linhaItem(i))}${link(i)}</li>`).join("")}</ul>` };
 }
 
-/** Leva I.2 — as variáveis do e-mail da recusa (o motivo vem do escritório: escapado) */
+/** Leva I.2 — as variáveis do e-mail da recusa (o motivo é escapado na montagem do e-mail) */
 export function variaveisRecusa(p: { contatoNome: string | null | undefined; clienteNome: string; numero: string; motivo: string; itens: string[]; link: string }): Record<string, string> {
   return {
     contato_nome: (p.contatoNome ?? "").trim() || "comprador(a)",
     cliente_nome: p.clienteNome,
     numero_pedido: p.numero,
-    motivo_recusa: escapar(p.motivo),
+    motivo_recusa: p.motivo,
     lista_pendencias: p.itens.length ? `<ul>${p.itens.map((i) => `<li>${escapar(i)}</li>`).join("")}</ul>` : "",
     link_portal: p.link,
   };

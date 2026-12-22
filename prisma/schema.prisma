@@ -541,11 +541,14 @@ model Empresa {
   orcamentoIaDocumentos   OrcamentoIaDocumento[]
   orcamentoIaMensagens    OrcamentoIaMensagem[]
   orcamentoIaItens        OrcamentoIaItem[]
+  orcamentoPrecoCusto     OrcamentoPrecoCusto?
   orcamentoEventos        OrcamentoEvento[]
   pedidoCompraEventos     PedidoCompraEvento[]
   pedidoCompraVinculos    PedidoCompraVinculo[]
   fiscal                  EmpresaFiscal?
   medicoes                Medicao[]
+  orcamentoIaAjustes      OrcamentoIaAjuste[]
+  orcamentoVersoes        OrcamentoVersao[]
   contasReceber           ContaReceber[]
   prazoTemplates          PrazoTemplate[]
   pedidosCompra           PedidoCompraInterno[]
@@ -674,6 +677,7 @@ model Empresa {
   agendamentosRelatorio AgendamentoRelatorio[]
   relatorioEnvios RelatorioEnvio[]
   pacotesContador PacoteContadorEnvio[]
+  relatoriosPersonalizados RelatorioPersonalizado[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados de OS com o que foi apagado (recuperável)
   osEquipamentosRemovidos OsEquipamentoRemovido[]
   /// A13 (segunda rodada, item 6): os registros do primeiro acesso guiado do app (dados conferidos, ciência da LGPD, Pix)
@@ -1184,6 +1188,11 @@ model IntegracaoBancaria {
   webhookRegistradoEm DateTime? @map("webhook_registrado_em")
   /// Carteira 109: o próximo nosso número da empresa (crescente, nunca repete; sobe sob trava na emissão)
   nossoNumeroProximo  BigInt    @default(1) @map("nosso_numero_proximo")
+  /// Itaú: Pix no boleto (API Pix Bolecode, ativada pelo gerente) e a chave Pix da empresa que vai no QR
+  pixNoBoleto         Boolean   @default(false) @map("pix_no_boleto")
+  pixChave            String?   @map("pix_chave") @db.VarChar(77)
+  /// Itaú: quando o certificado foi pedido pelo Frivo com o token temporário (sem ele: enviado à mão)
+  certificadoPedidoEm DateTime? @map("certificado_pedido_em")
   ultimoAvisoEm       DateTime? @map("ultimo_aviso_em")
   ultimoAvisoTexto    String?   @map("ultimo_aviso_texto")
   ultimoErro          String?   @map("ultimo_erro") @db.Text
@@ -1443,6 +1452,7 @@ model Usuario {
   relatorioLinksCriados    RelatorioLink[]  @relation("RelatorioLinkCriadoPor")
   relatorioLinksCancelados RelatorioLink[]  @relation("RelatorioLinkCanceladoPor")
   relatorioEnviosFeitos    RelatorioEnvio[] @relation("RelatorioEnvioEnviadoPor")
+  relatoriosPersonalizados RelatorioPersonalizado[] @relation("RelatorioPersonalizadoCriadoPor")
   /// A24/A30: dados de equipamento alterados em campo por este usuário e os que ele conferiu no escritório
   alteracoesCampoFeitas    EquipamentoAlteracaoCampo[] @relation("AlteracaoCampoPor")
   alteracoesCampoDecididas EquipamentoAlteracaoCampo[] @relation("AlteracaoCampoDecididaPor")
@@ -3276,6 +3286,10 @@ model FormularioResposta {
   arquivos        Json?
   observacao      String?   @db.Text
   foraDaFaixa     Boolean   @default(false) @map("fora_da_faixa")
+  /// Medição: a unidade e a faixa esperada no momento da resposta (a faixa da pergunta pode mudar depois)
+  unidade         String?
+  faixaMin        Decimal?  @map("faixa_min") @db.Decimal(12, 3)
+  faixaMax        Decimal?  @map("faixa_max") @db.Decimal(12, 3)
   /// O texto da pergunta quando foi respondida (a pergunta pode mudar depois)
   textoPergunta   String?   @map("texto_pergunta") @db.Text
   respondidoPorId String?   @map("respondido_por_id")
@@ -5012,6 +5026,9 @@ model Orcamento {
   iaMensagens        OrcamentoIaMensagem[]
   /// Entrega B: a lista de materiais e serviços lida dos documentos
   iaItens            OrcamentoIaItem[]
+  /// Itens 6 e 7: os ajustes pedidos na conversa e as versões do orçamento
+  iaAjustes          OrcamentoIaAjuste[]
+  versoes            OrcamentoVersao[]
   eventos            OrcamentoEvento[]
   servicos           OrcamentoServico[]
   produtos           OrcamentoProduto[]
@@ -5175,7 +5192,7 @@ model OrcamentoIaItem {
   documentoId String?  @map("documento_id")
   pagina      Int?
   trecho      String?
-  /// "MATERIAL" | "SERVICO"
+  /// "MATERIAL" | "SERVICO" | "DESLOCAMENTO" (Entrega C: a linha do deslocamento, criada pela pessoa)
   tipo        String
   descricao   String
   unidade     String?
@@ -5189,6 +5206,10 @@ model OrcamentoIaItem {
   /// "SUGERIDO" | "DESCARTADO" | "LEVADO"
   situacao    String   @default("SUGERIDO")
   ordem       Int      @default(0)
+  /// Entrega C: horas de mão de obra da linha de serviço (do documento, quando ele diz; senão a pessoa preenche)
+  horas       Decimal? @db.Decimal(10, 2)
+  /// Entrega C: km do deslocamento (ida e volta, somadas as visitas); as visitas vão em `quantidade`
+  km          Decimal? @db.Decimal(10, 2)
   criadoPorId String?  @map("criado_por_id")
   criadoEm    DateTime @default(now()) @map("criado_em")
 
@@ -5200,6 +5221,27 @@ model OrcamentoIaItem {
   @@index([empresaId])
   @@index([documentoId])
   @@map("orcamento_ia_itens")
+}
+
+/// FRIVO IA, FASE 3 (Entrega C): o preço pelo custo no "Elaborar com a IA", um por empresa (Configurações ›
+/// Orçamentos e propostas). Preço = custo ÷ (1 − margem − impostos); sem custo, o preço fica em branco.
+model OrcamentoPrecoCusto {
+  id            String   @id @default(cuid())
+  empresaId     String   @unique @map("empresa_id")
+  /// Margem padrão sobre o preço (%)
+  margemPct     Decimal  @default(0) @map("margem_pct") @db.Decimal(5, 2)
+  /// Impostos sobre a venda (%)
+  impostosPct   Decimal  @default(0) @map("impostos_pct") @db.Decimal(5, 2)
+  /// Custo por km rodado (R$); vazio = o deslocamento não entra pelo km
+  custoKm       Decimal? @map("custo_km") @db.Decimal(10, 2)
+  /// Custo fixo por visita (R$)
+  custoVisita   Decimal? @map("custo_visita") @db.Decimal(10, 2)
+  atualizadoEm  DateTime @default(now()) @updatedAt @map("atualizado_em")
+  atualizadoPor String?  @map("atualizado_por")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@map("orcamento_preco_custo")
 }
 
 /// Linha do tempo do orçamento: envio (e-mail, WhatsApp, link), visualização, aprovação, recusa,
@@ -5224,6 +5266,63 @@ model OrcamentoEvento {
   @@index([orcamentoId, criadoEm])
   @@index([empresaId])
   @@map("orcamento_eventos")
+}
+
+/// FRIVO IA, FASE 3 (itens 6 e 7): versões do orçamento. Cada versão é o retrato das linhas e dos descontos, do jeito
+/// que o formulário manda. Toda aplicação de ajuste guarda antes a versão anterior (é o desfazer); a pessoa também guarda
+/// uma versão quando quer e restaura qualquer uma (restaurar guarda a atual antes). Só acrescenta: nunca é editada.
+model OrcamentoVersao {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  orcamentoId String   @map("orcamento_id")
+  /// 1, 2, 3... por orçamento
+  numero      Int
+  nome        String
+  /// "AJUSTE" (antes de aplicar um ajuste) | "PEDIDO" (a versão nomeada no pedido) | "RESTAURAR" (antes de restaurar outra) | "MANUAL"
+  origem      String
+  /// O retrato: { servicos, produtos, descontos } (lib/ia/orcamento/ajuste.ts, RetratoOrcamento)
+  dados       Json
+  totalGeral  Decimal  @map("total_geral") @db.Decimal(12, 2)
+  /// Sem chave: apagar o usuário não apaga a versão
+  criadoPorId String?  @map("criado_por_id")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  empresa   Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  orcamento Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  @@unique([orcamentoId, numero])
+  @@index([empresaId])
+  @@map("orcamento_versoes")
+}
+
+/// FRIVO IA, FASE 3 (item 6): um pedido de ajuste feito na conversa ("margem 30%", "versão sem elétrica"). A IA só diz
+/// O QUE mudar; o servidor calcula a prévia (antes e depois de cada linha e do total). Nada muda no orçamento até a
+/// pessoa aplicar; aplicado, guarda a versão de antes para desfazer.
+model OrcamentoIaAjuste {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  orcamentoId     String    @map("orcamento_id")
+  usuarioId       String?   @map("usuario_id")
+  /// O texto que a pessoa digitou
+  pedido          String    @db.Text
+  /// A prévia calculada pelo servidor: { entendido, mudancas, mantidas, totalAntes, totalDepois, depois }
+  previa          Json
+  /// "PROPOSTO" | "APLICADO" | "DESCARTADO" | "DESFEITO"
+  status          String    @default("PROPOSTO")
+  /// A versão guardada antes de aplicar (o desfazer volta para ela)
+  versaoAntesId   String?   @map("versao_antes_id")
+  aplicadoEm      DateTime? @map("aplicado_em")
+  aplicadoPorId   String?   @map("aplicado_por_id")
+  /// O "atualizado em" do orçamento logo depois de aplicar: mudou depois disso, o desfazer pede a versão
+  orcamentoEmAplicado DateTime? @map("orcamento_em_aplicado")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+
+  empresa   Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  orcamento Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  @@index([orcamentoId, criadoEm])
+  @@index([empresaId])
+  @@map("orcamento_ia_ajustes")
 }
 
 model OrcamentoServico {
@@ -12108,4 +12207,27 @@ model NotaFiscalProdutoCce {
   @@unique([notaId, sequencia])
   @@index([empresaId])
   @@map("notas_fiscais_produto_cces")
+}
+
+/// Lacunas do Conta Azul (22/12): o relatório personalizado salvo (Relatórios › aba Personalizados). É um relatório do
+/// catálogo (`relatorio_id`, lib/financeiro/relatorios) aberto num endereço com os filtros escolhidos (`url`, só o
+/// caminho da própria tela e a consulta). `periodo_atual`: o período foi tirado do endereço, e o relatório abre sempre no
+/// período padrão da tela (o mês ou o ano de hoje). Da empresa: quem pode abrir o relatório de base vê o personalizado.
+/// SQL: prisma/sql/2027-06-30_relatorios_personalizados.sql
+model RelatorioPersonalizado {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  criadoPorId  String?  @map("criado_por_id")
+  nome         String   @db.VarChar(80)
+  relatorioId  String   @map("relatorio_id") @db.VarChar(60)
+  url          String   @db.Text
+  periodoAtual Boolean  @default(true) @map("periodo_atual")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  criadoPor Usuario? @relation("RelatorioPersonalizadoCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId])
+  @@map("relatorios_personalizados")
 }

@@ -26,6 +26,14 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const sessao = vi.hoisted(() => ({ atual: null as any, portal: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+const internos = vi.hoisted(() => ({ para: [] as string[], falhar: false }));
+vi.mock("@/lib/email", async (orig) => ({
+  ...(await orig<object>()),
+  enviarEmailInterno: vi.fn(async (_e: string, para: string) => {
+    if (internos.falhar) return { ok: false, erro: "Fora do ar" };
+    internos.para.push(para); return { ok: true };
+  }),
+}));
 vi.mock("@/lib/auth-portal", () => ({ getPortalSession: vi.fn(async () => sessao.portal) }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
 vi.mock("@/lib/push/eventos", async (orig) => ({ ...(await orig<object>()), agendarPush: () => {} }));
@@ -262,6 +270,28 @@ describe.skipIf(!URL_PG)("A34: ocorrências (PostgreSQL real)", () => {
     // de novo no mesmo dia: nada repete
     const r2 = await processarEmpresa("e1", daqui8);
     expect([r2.escalonadas, r2.lembretes]).toEqual([0, 0]);
+  });
+
+  it("resumo por e-mail: um por pessoa por dia, mesmo com rodadas juntas; a falha é tentada de novo", async () => {
+    const antes = await prisma.ocorrenciaRegra.findMany({ where: { empresaId: "e1" } });
+    await prisma.ocorrenciaRegra.upsert({
+      where: { empresaId_tipo: { empresaId: "e1", tipo: "PARADO" } },
+      create: { empresaId: "e1", tipo: "PARADO", responsavel: "PAPEL", papel: "GESTOR", avisoResumo: true }, update: { avisoResumo: true },
+    });
+    await prisma.pmocOcorrencia.create({ data: { id: "ocResumo", empresaId: "e1", data: new Date(), descricao: "Parado", gravidade: "ALTA", tipo: "PARADO", responsaveis: ["uG"], etapa: "A_ORCAR", etapaEm: new Date() } });
+    const agora = new Date();
+    internos.para = [];
+    internos.falhar = true;
+    expect((await processarEmpresa("e1", agora)).resumos).toBe(0);
+    internos.falhar = false;
+    await Promise.all([processarEmpresa("e1", agora), processarEmpresa("e1", agora)]);
+    await processarEmpresa("e1", agora);
+    expect(internos.para.filter((p) => p === "uG@ficticio.test")).toHaveLength(1);
+    expect(new Set(internos.para).size).toBe(internos.para.length);
+    await processarEmpresa("e1", new Date(agora.getTime() + DIA));
+    expect(internos.para.filter((p) => p === "uG@ficticio.test")).toHaveLength(2);
+    await prisma.pmocOcorrencia.delete({ where: { id: "ocResumo" } });
+    if (!antes.length) await prisma.ocorrenciaRegra.deleteMany({ where: { empresaId: "e1" } });
   });
 
   it("Configurações › Ocorrências: padrão de fábrica; grava a Reclamação para uma pessoa; pessoa de fora recusada; sem gerenciar 403", async () => {
