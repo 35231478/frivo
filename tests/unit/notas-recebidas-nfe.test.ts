@@ -116,7 +116,7 @@ const nfe = (o: Partial<NotaRecebidaLinha> = {}): NotaRecebidaLinha => ({
   id: "n1", dataEmissao: "2026-12-10T15:00:00.000Z", emitenteNome: "Refrigas Distribuidora", emitenteCnpj: "33444555000162",
   serie: "1", numero: "4800", valor: 1453, valorLiquido: null, situacao: "A_INFORMAR", situacaoLabel: "A informar",
   cancelada: false, descricao: "VENDA", tipo: "NFE", temXml: true, temPdf: true,
-  manifestacao: { atual: "CIENCIA", situacao: "REGISTRADA", resposta: null, bloqueio: null }, conta: null, parecidas: [], ...o,
+  manifestacao: { atual: "CIENCIA", situacao: "REGISTRADA", resposta: null, bloqueio: null }, conta: null, compra: null, bloqueioCompra: null, parecidas: [], ...o,
 });
 
 beforeAll(async () => { await import("@/components/fiscal/recebidas-acoes"); }, 60_000);
@@ -148,12 +148,12 @@ const itens = (menu: HTMLElement) => [...menu.querySelectorAll("[role=menuitem]"
 const esperar = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
 describe("o menu da NF-e recebida", () => {
-  it("quem cuida do fiscal: as três manifestações, XML e PDF; sem Gerar e Vincular (PR4); sem a permissão, só os arquivos", async () => {
-    await montar(nfe());
+  it("quem cuida só do fiscal: as três manifestações, XML e PDF; sem a permissão, só os arquivos (Gerar compra e Vincular: notas-recebidas-compra)", async () => {
+    await montar(nfe(), true, false);
     expect(itens(await abrirMenu())).toEqual(["Confirmar operação", "Desconhecer operação", "Operação não realizada", "Baixar XML", "Baixar PDF"]);
     act(() => root.unmount());
     root = createRoot(caixa);
-    await montar(nfe(), false);
+    await montar(nfe(), false, false);
     expect(itens(await abrirMenu())).toEqual(["Baixar XML", "Baixar PDF"]);
   });
 

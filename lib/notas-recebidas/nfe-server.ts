@@ -89,9 +89,12 @@ async function gravarNfe(empresaId: string, cnpj: string, ambiente: Ambiente, d:
     const conferido = xml ? conferirXml(xml, d.chave, cnpj) : "ok";
     if (conferido !== "ok") { c.ignoradas++; return; }
   }
+  // PR4: a NF-e que já foi importada à mão em Notas de compra chega ligada a ela
+  const compra = await prisma.notaCompra.findFirst({ where: { empresaId, chaveAcesso: d.chave }, select: { id: true, fornecedorId: true } });
   try {
     await prisma.notaRecebida.create({
       data: {
+        ...(compra ? { notaCompraId: compra.id, fornecedorId: compra.fornecedorId, situacao: "IMPORTADA" as const } : {}),
         empresaId, tipo: "NFE", chave: d.chave, ambiente,
         emitenteCnpj: d.emitenteCnpj, emitenteNome: d.emitenteNome, numero: d.numero, serie: d.serie,
         dataEmissao: d.dataEmissao, valor: d.valor, descricao: d.descricao,

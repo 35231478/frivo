@@ -184,6 +184,40 @@ export function motivoNaoManifestar(n: {
   return null;
 }
 
+/* ───────── PR4: Gerar compra e Reprocessar pela chave ───────── */
+
+/**
+ * Pode gerar a nota de compra da NF-e? null = pode; senão, o motivo (o item do menu fica desabilitado com ele). A
+ * compra nasce do XML completo (itens, impostos, duplicatas): o resumo ainda não serve.
+ */
+export function motivoNaoGerarCompra(n: { cancelada: boolean; temXml: boolean; temCompra: boolean; temConta: boolean }): string | null {
+  if (n.temCompra) return "Esta nota já tem nota de compra.";
+  if (n.temConta) return "Esta nota já está ligada a uma conta a pagar.";
+  if (n.cancelada) return "A nota foi cancelada pelo emitente.";
+  if (!n.temXml) return "O XML completo ainda não chegou da SEFAZ.";
+  return null;
+}
+
+/** O PlugNotas aceita até 18 chaves por pedido de reprocessamento */
+export const MAX_CHAVES_REPROCESSAR = 18;
+
+/**
+ * As chaves que a pessoa colou (uma por linha, com ou sem espaços e pontos): as válidas de NF-e (modelo 55, dígito
+ * certo), sem repetir, e as que não servem, como foram escritas.
+ */
+export function lerChaves(texto: string): { validas: string[]; invalidas: string[] } {
+  const validas: string[] = [];
+  const invalidas: string[] = [];
+  for (const bruta of texto.split(/[\n,;]+/)) {
+    const escrita = bruta.trim();
+    if (!escrita) continue;
+    const chave = escrita.replace(/\D/g, "");
+    if (chaveValida(chave) && chave.slice(20, 22) === "55") { if (!validas.includes(chave)) validas.push(chave); }
+    else invalidas.push(escrita);
+  }
+  return { validas, invalidas };
+}
+
 /** A justificativa da "Operação não realizada": null = válida; senão, a mensagem */
 export function erroJustificativa(texto: string | null | undefined): string | null {
   const t = (texto ?? "").trim();

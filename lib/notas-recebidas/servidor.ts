@@ -24,7 +24,8 @@ import {
   lerNfseNacional, lerResumoNfse, LABEL_SITUACAO_RECEBIDA, SITUACOES_RECEBIDA, TIPOS_NOTA_RECEBIDA,
   type SituacaoRecebida, type TipoNotaRecebida,
 } from "@/lib/notas-recebidas/regras";
-import { motivoNaoManifestar, type Manifestacao, type SituacaoManifestacao } from "@/lib/notas-recebidas/nfe";
+import { motivoNaoGerarCompra, motivoNaoManifestar, type Manifestacao, type SituacaoManifestacao } from "@/lib/notas-recebidas/nfe";
+import { LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
 import { temModulo } from "@/lib/modulos/servidor";
 import { situacaoNaTela, valorAPagar } from "@/lib/notas-recebidas/conta";
 import { contasParecidas, processarNova, type ContaParecida } from "@/lib/notas-recebidas/lancar-server";
@@ -326,12 +327,13 @@ export async function carregarRecebidas(empresaId: string, sp: ParamsUrl, agora 
       id: true, dataEmissao: true, emitenteNome: true, emitenteCnpj: true, serie: true, numero: true, valor: true,
       valorLiquido: true, situacao: true, situacaoFiscal: true, descricao: true, plugnotasId: true, xmlCompleto: true,
       fornecedorId: true, contaPagar: { select: { id: true, numero: true, status: true } },
+      notaCompra: { select: { id: true, numero: true, status: true } },
       tipo: true, manifestacao: true, manifestacaoSituacao: true, manifestacaoResposta: true,
     },
   });
   // PR2: as contas que parecem ser das notas ainda sem conta (o aviso e o Vincular sugerido), numa consulta só.
-  // A NF-e ganha Gerar e Vincular no PR4.
-  const parecidas = await contasParecidas(prisma, empresaId, linhas.filter((n) => n.tipo === "NFSE" && !n.contaPagar && n.situacaoFiscal !== "CANCELADA").map((n) => ({
+  // PR4: a NF-e também (sem compra), para o Vincular sugerido e a pergunta antes do Gerar compra.
+  const parecidas = await contasParecidas(prisma, empresaId, linhas.filter((n) => !n.contaPagar && !n.notaCompra && n.situacaoFiscal !== "CANCELADA").map((n) => ({
     id: n.id, fornecedorId: n.fornecedorId, emitenteCnpj: n.emitenteCnpj, valor: Number(n.valor),
     valorLiquido: n.valorLiquido == null ? null : Number(n.valorLiquido), dataEmissao: n.dataEmissao,
   })));
@@ -360,7 +362,8 @@ export async function carregarRecebidas(empresaId: string, sp: ParamsUrl, agora 
     total,
     resumo,
     notas: linhas.map((n) => {
-      const situacao = situacaoNaTela(n.situacao, !!n.contaPagar) as SituacaoRecebida;
+      // A NF-e "importada" é a que virou nota de compra (PR4); sem a compra (descartada) volta a "A informar"
+      const situacao = situacaoNaTela(n.situacao, !!n.contaPagar || !!n.notaCompra) as SituacaoRecebida;
       const valor = Number(n.valor);
       const aPagar = valorAPagar(valor, n.valorLiquido == null ? null : Number(n.valorLiquido));
       return {
@@ -392,6 +395,12 @@ export async function carregarRecebidas(empresaId: string, sp: ParamsUrl, agora 
           }, agora),
         } : null,
         conta: n.contaPagar ? { id: n.contaPagar.id, numero: n.contaPagar.numero, cancelada: n.contaPagar.status === "CANCELADO" } : null,
+        /** PR4: a nota de compra que a NF-e gerou (ou que já existia pela chave) */
+        compra: n.notaCompra ? { id: n.notaCompra.id, situacao: LABEL_STATUS_NOTA[n.notaCompra.status] } : null,
+        /** NF-e: null = pode gerar a nota de compra; senão, o motivo */
+        bloqueioCompra: n.tipo === "NFE" ? motivoNaoGerarCompra({
+          cancelada: n.situacaoFiscal === "CANCELADA", temXml: n.xmlCompleto, temCompra: !!n.notaCompra, temConta: !!n.contaPagar,
+        }) : null,
         parecidas: (parecidas.get(n.id) ?? []) as ContaParecida[],
       };
     }),

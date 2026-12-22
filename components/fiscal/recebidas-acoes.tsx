@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Download, ExternalLink, FilePlus2, HelpCircle, Link2, Loader2, Search, Unlink, XCircle } from "lucide-react";
-import { erroJustificativa, JUSTIFICATIVA_MAX, JUSTIFICATIVA_MIN } from "@/lib/notas-recebidas/nfe";
+import { CheckCircle2, Download, ExternalLink, FilePlus2, HelpCircle, Link2, Loader2, PackagePlus, Search, Unlink, XCircle } from "lucide-react";
+import { erroJustificativa, JUSTIFICATIVA_MAX, JUSTIFICATIVA_MIN, lerChaves, MAX_CHAVES_REPROCESSAR } from "@/lib/notas-recebidas/nfe";
 import { Modal } from "@/components/ui/modal";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -13,6 +13,7 @@ import type { ContaParecida } from "@/lib/notas-recebidas/lancar-server";
 import type { NotaRecebidaLinha } from "@/lib/notas-recebidas/servidor";
 
 const hrefConta = (id: string) => `/financeiro/contas-pagar/${id}`;
+const hrefCompra = (id: string) => `/estoque/notas/${id}`;
 const nomeNota = (n: NotaRecebidaLinha) => `${n.tipo === "NFE" ? "NF-e" : "NFS-e"} ${serieNumero(n.serie, n.numero)}`;
 
 async function enviar(url: string, init: RequestInit): Promise<{ ok: boolean; dados: Record<string, unknown> }> {
@@ -27,15 +28,35 @@ async function enviar(url: string, init: RequestInit): Promise<{ ok: boolean; da
 /**
  * O menu ⋮ da nota recebida. "A informar": Gerar conta a pagar e Vincular a uma conta (quem lança no financeiro).
  * Com conta: Abrir conta a pagar; a vinculada também Desfazer vínculo. Sempre: Baixar XML e Baixar PDF.
+ * A NF-e (PR3/PR4): Gerar compra (vira nota de compra, para conferir e lançar em Estoque › Notas de compra; quem
+ * gerencia o estoque), Vincular a uma conta e as manifestações; com a compra, Abrir nota de compra.
  */
-export function AcoesRecebida({ n, podeLancar, podeManifestar = false }: { n: NotaRecebidaLinha; podeLancar: boolean; podeManifestar?: boolean }) {
+export function AcoesRecebida({ n, podeLancar, podeManifestar = false, podeGerarCompra = false }: {
+  n: NotaRecebidaLinha; podeLancar: boolean; podeManifestar?: boolean; podeGerarCompra?: boolean;
+}) {
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false);
   const [vinculando, setVinculando] = useState(false);
   const [naoRealizada, setNaoRealizada] = useState(false);
-  const semConta = !n.conta;
-  // PR3: a NF-e tem a manifestação; Gerar e Vincular da NF-e chegam no PR4
+  const semConta = !n.conta && !n.compra;
   const nfse = n.tipo !== "NFE";
+
+  async function gerarCompra() {
+    if (n.parecidas.length) {
+      const ok = await confirmar({
+        titulo: "Gerar compra",
+        mensagem: `A conta ${n.parecidas[0].numero} tem o mesmo fornecedor e o mesmo valor. Gerar a compra mesmo assim?`,
+        confirmarTexto: "Gerar compra",
+      });
+      if (!ok) return;
+    }
+    setOcupado(true);
+    const { ok, dados } = await enviar(`/api/fiscal/recebidas/${n.id}/compra`, { method: "POST" });
+    setOcupado(false);
+    if (!ok) { toast(String(dados.erro ?? "Não foi possível gerar a compra."), "erro"); router.refresh(); return; }
+    toast(dados.nova ? "Nota de compra criada. Confira os itens e lance." : "Esta NF-e já estava em Notas de compra. As duas foram ligadas.");
+    router.push(hrefCompra(String(dados.notaCompraId)));
+  }
 
   async function manifestar(operacao: "CONFIRMACAO" | "DESCONHECIMENTO") {
     const ok = await confirmar(operacao === "CONFIRMACAO"
@@ -98,6 +119,19 @@ export function AcoesRecebida({ n, podeLancar, podeManifestar = false }: { n: No
       <MenuAcoes ocupado={ocupado}>
         {(fechar) => (
           <>
+            {!nfse && semConta && (podeGerarCompra || podeLancar) && (
+              <>
+                {podeGerarCompra && (
+                  <ItemMenu icone={PackagePlus} id="gerar-compra" desabilitado={!!n.bloqueioCompra} motivo={n.bloqueioCompra ?? undefined}
+                    onClick={() => { fechar(); void gerarCompra(); }} dados={{ "data-gerar-compra": true }}>Gerar compra</ItemMenu>
+                )}
+                {podeLancar && (
+                  <ItemMenu icone={Link2} id="vincular" desabilitado={n.cancelada} motivo="A nota foi cancelada pelo emitente."
+                    onClick={() => { fechar(); setVinculando(true); }} dados={{ "data-vincular-conta": true }}>Vincular a uma conta</ItemMenu>
+                )}
+              </>
+            )}
+            {n.compra && <ItemMenu icone={ExternalLink} id="abrir-compra" href={hrefCompra(n.compra.id)} dados={{ "data-abrir-compra": true }}>Abrir nota de compra</ItemMenu>}
             {podeManifestar && n.manifestacao && (
               <>
                 <ItemMenu icone={CheckCircle2} id="confirmar-operacao" desabilitado={!!n.manifestacao.bloqueio} motivo={n.manifestacao.bloqueio ?? undefined}
@@ -166,6 +200,52 @@ export function OperacaoNaoRealizada({ nota, onFechar }: { nota: NotaRecebidaLin
           <button type="button" className="btn-secondary" onClick={onFechar} disabled={salvando}>Cancelar</button>
           <button type="button" className="btn-primary" onClick={() => void enviarManifestacao()} disabled={salvando} data-enviar-manifestacao>
             {salvando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}Enviar à SEFAZ
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * "Reprocessar pela chave": a NF-e que não chegou sozinha (emitida há tempo, ou que o PlugNotas perdeu). Pede a busca
+ * de novo na SEFAZ; a nota entra na próxima atualização da lista.
+ */
+export function ReprocessarChaves({ onFechar }: { onFechar: () => void }) {
+  const [texto, setTexto] = useState("");
+  const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const { validas, invalidas } = lerChaves(texto);
+
+  async function reprocessar() {
+    if (invalidas.length) { setErro(`Confira esta chave: ${invalidas[0]}`); return; }
+    if (!validas.length) { setErro("Cole pelo menos uma chave de acesso de 44 números."); return; }
+    setEnviando(true);
+    setErro("");
+    const { ok, dados } = await enviar("/api/fiscal/recebidas/reprocessar", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chaves: texto }),
+    });
+    setEnviando(false);
+    if (!ok) { setErro(String(dados.erro ?? "Não foi possível pedir o reprocessamento.")); return; }
+    const n = Number(dados.enviadas ?? validas.length);
+    toast(`${n === 1 ? "Chave enviada" : `${n} chaves enviadas`} à SEFAZ. A nota entra na próxima atualização da lista.`);
+    onFechar();
+  }
+
+  return (
+    <Modal aberto onFechar={onFechar} titulo="Reprocessar pela chave" tamanho="md">
+      <div className="space-y-3" data-reprocessar>
+        <label className="block text-sm font-medium text-ink" htmlFor="chaves-reprocessar">Chaves de acesso da NF-e</label>
+        <textarea id="chaves-reprocessar" className="input-base min-h-[120px] w-full font-mono text-xs" value={texto}
+          onChange={(e) => { setTexto(e.target.value); setErro(""); }} placeholder="Uma por linha, com os 44 números" data-chaves autoFocus />
+        <p className="text-xs text-ink-muted" data-contagem-chaves>
+          {validas.length === 1 ? "1 chave válida" : `${validas.length} chaves válidas`}, até {MAX_CHAVES_REPROCESSAR} por vez.
+        </p>
+        {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className="btn-secondary" onClick={onFechar} disabled={enviando}>Cancelar</button>
+          <button type="button" className="btn-primary" onClick={() => void reprocessar()} disabled={enviando || validas.length > MAX_CHAVES_REPROCESSAR} data-enviar-reprocessar>
+            {enviando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}Reprocessar
           </button>
         </div>
       </div>

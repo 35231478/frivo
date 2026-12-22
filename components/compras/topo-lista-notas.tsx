@@ -9,6 +9,7 @@ import { BuscaUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/li
 import { Drawer } from "@/components/ui/drawer";
 import { ImportarNota } from "@/components/compras/importar-nota";
 import { LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
+import { Inbox } from "lucide-react";
 
 const SITUACOES = (["IMPORTADA", "CONCILIADA", "LANCADA"] as const).map((s) => ({ value: s, label: LABEL_STATUS_NOTA[s] }));
 const DATAS = [{ value: "entrada", label: "Entrada (lançamento)" }];
@@ -19,8 +20,10 @@ const DATAS = [{ value: "entrada", label: "Entrada (lançamento)" }];
  * gaveta com o campo do XML (arrastar ou escolher o arquivo). `?importar=1` (o botão de mesmo nome no Estoque) abre a
  * tela com a gaveta aberta; fechar tira o parâmetro. O atalho "Sem obra" (aviso das obras) vira etiqueta.
  */
-export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro }: {
+export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro, verRecebidas = false }: {
   total: number; ajuda?: ReactNode; podeImportar: boolean; doFinanceiro: boolean;
+  /** As NF-e que chegam sozinhas da SEFAZ (Financeiro › Notas recebidas): a seta do botão leva até elas */
+  verRecebidas?: boolean;
 }) {
   const { navegar, pendente } = useListaUrl();
   const sp = useSearchParams();
@@ -49,7 +52,10 @@ export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro }: {
         titulo="Notas de compra" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaUrl lista="notas-compra" placeholder="Pesquisar notas" rotulo="Pesquisar nº, fornecedor, CNPJ ou chave" />}
         filtros={<BotaoFiltros tela="notas-compra" filtros={filtros} navegar={navegar} paramsExtras={["semObra"]} />}
-        novo={podeImportar ? <BotaoNovo rotulo="Importar NF de compra" onClick={() => setImportando(true)} dados={{ "data-importar-xml": "" }} /> : null}
+        novo={podeImportar ? (
+          <BotaoNovo rotulo="Importar NF de compra" onClick={() => setImportando(true)} dados={{ "data-importar-xml": "" }}
+            opcoes={verRecebidas ? [{ id: "automatico", rotulo: "Importar automaticamente", icone: Inbox, href: "/financeiro/notas-recebidas?tipo=nfe", dados: { "data-importar-automatico": "" } }] : []} />
+        ) : null}
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} extras={extras} />
       {podeImportar && (
