@@ -83,6 +83,10 @@ const ROTULOS_ROTA: Record<string, string> = {
   notas: "Notas de compra",
   separacao: "A separar",
   devolucao: "A devolver",
+  // Frente E: os relatórios de compras e do estoque
+  "compras-categorias": "Compras por categoria e por mês",
+  "giro-abc": "Giro de estoque e curva ABC",
+  movimentacoes: "Movimentações de estoque",
   // A17: Operações › Conferir materiais
   "conferir-materiais": "Conferir materiais",
   "impressao-os": "Impressão da OS",

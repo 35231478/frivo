@@ -17,7 +17,7 @@ describe("O catálogo", () => {
   const cat = catalogoRelatorios(2026);
 
   it("os grupos na ordem do Conta Azul, só os que o Frivo tem (a DRE pela competência, no ano de hoje), e o Serviços do operacional no fim", () => {
-    expect(cat.map((g) => g.nome)).toEqual(["DRE", "Fluxo de caixa", "Visão de caixa", "Análise financeira", "Vendas", "Pessoal", "Estoque", "Serviços"]);
+    expect(cat.map((g) => g.nome)).toEqual(["DRE", "Fluxo de caixa", "Visão de caixa", "Análise financeira", "Vendas", "Pessoal", "Compras", "Estoque", "Serviços"]);
     expect(cat[0].relatorios.map((r) => [r.id, r.href, r.modo])).toEqual([
       ["dre", "/financeiro/relatorios/dre?ano=2026", "pagina"],
       // 21/12, item 1: a DRE por centro de custo (o resultado por obra), no mesmo grupo
@@ -76,19 +76,19 @@ describe("O catálogo", () => {
 
 describe("Quem vê o quê", () => {
   it("o administrador vê todos", () => {
-    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(17);
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(20);
   });
 
   it("cada relatório segue a permissão da tela de destino; grupo vazio some", () => {
     const so = (p: Permissoes) => ids(relatoriosVisiveis(2026, { permissoes: p, role: "USUARIO" }, ligado));
     // A Relação de contas abre com o receber OU o pagar (a tela mostra só o lado que a pessoa pode ver)
     expect(so({ financeiro: { contasReceber: true } })).toEqual(["inadimplentes", "baixas", "relacao-contas", "retencoes"]);
-    expect(so({ financeiro: { visualizar: true } })).toEqual(["baixas", "relacao-contas"]);
+    expect(so({ financeiro: { visualizar: true } })).toEqual(["baixas", "relacao-contas", "compras-categorias"]);
     expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "dre-centro-custo", "fluxo-diario", "fluxo-mensal", "visao-de-caixa", "analise-categorias", "margem", "relacao-lancamentos"]);
     expect(so({ financeiro: { medicoes: true } })).toEqual(["faturamento-contratos"]);
     // 16/12: o Custo de pessoal saiu do menu e abre daqui, com a mesma porta (Financeiro › Folha)
     expect(so({ financeiro: { folha: true } })).toEqual(["custo-pessoal"]);
-    expect(so({ estoque: { visualizar: true } })).toEqual(["posicao-estoque"]);
+    expect(so({ estoque: { visualizar: true } })).toEqual(["posicao-estoque", "giro-abc", "movimentacoes-estoque"]);
     expect(so({ contratos: { visualizar: true } })).toEqual(["manutencoes"]);
     // O Cumprimento de prazos fica em /ordens: precisa também entrar nas OS (a porta do middleware)
     expect(so({ relatorios: { visualizar: true }, ordens: { visualizar: true } })).toEqual(["cumprimento-prazos"]);
@@ -100,6 +100,9 @@ describe("Quem vê o quê", () => {
   it("módulo desligado na empresa tira o relatório dele", () => {
     const semEstoque = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "estoque");
     expect(semEstoque.map((g) => g.id)).not.toContain("estoque");
+    // Frente E, item 12: o giro e as movimentações saem junto; as compras são do Financeiro e ficam
+    expect(ids(semEstoque)).not.toContain("giro-abc");
+    expect(ids(semEstoque)).toContain("compras-categorias");
     const semRelatorios = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "relatorios");
     expect(ids(semRelatorios)).not.toContain("cumprimento-prazos");
     const semContratos = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "contratos");

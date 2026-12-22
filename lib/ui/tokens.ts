@@ -79,6 +79,14 @@ export const corDado = {
  */
 export const serieGrafico = { serie1: "#0E7FA0", serie2: "#C2410C" } as const;
 
+/**
+ * Séries de gráfico com mais de duas categorias (os gráficos mês a mês dos relatórios): no máximo seis, na ordem fixa
+ * (a cor segue a série, não a posição); o resto vai para "Outros", no cinza neutro. Validado com a skill de
+ * visualização (banda, croma, separação para daltonismo; três abaixo de 3:1 sobre o branco, por isso a tabela ao lado).
+ */
+export const seriesCategorias: readonly string[] = [serieGrafico.serie1, serieGrafico.serie2, "#6A4CE2", "#F2A600", "#EE7FAC", "#257DE0"];
+export const serieOutros = neutro.suave;
+
 /** As cores oferecidas no seletor (equipe, perfil…): a mesma lista em toda tela, na ordem de uso. */
 export const paletaSelecao: readonly string[] = [corDado.azul, corDado.verde, corDado.roxo, corDado.ambar, corDado.vermelho, corDado.rosa, corDado.ciano, corDado.indigo];
 
