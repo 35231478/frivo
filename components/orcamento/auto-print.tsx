@@ -22,7 +22,7 @@ export function AutoPrint() {
   }, []);
 
   return (
-    <p className="print-hide text-center text-xs text-ink-muted mt-4">
+    <p className="print-hide print:hidden text-center text-xs text-ink-muted mt-4">
       Não imprimiu automaticamente?{" "}
       <button
         type="button"

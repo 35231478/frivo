@@ -76,8 +76,9 @@ function capa(d: Desenho, m: ModeloDocumento, logo: PDFImage | null) {
   }
   const largura = d.largura - x - MARGEM - direita;
   d.escrever(d.caber(m.empresa.nome, largura, 13, d.negrito), x, topo, { tamanho: 13, fonte: d.negrito });
-  const linhas = m.empresa.linhas.slice(0, 3);
-  linhas.forEach((l, i) => d.escrever(d.caber(l, largura, 8), x, topo + 19 + i * 11, { tamanho: 8, cor: C.apoio }));
+  // O endereço completo pode passar de uma linha: quebra em vez de terminar em reticências
+  const linhas = m.empresa.linhas.slice(0, 3).flatMap((l) => d.linhas(l, largura, 8));
+  linhas.forEach((l, i) => d.escrever(l, x, topo + 19 + i * 11, { tamanho: 8, cor: C.apoio }));
   alturaTimbre = Math.max(alturaTimbre, 19 + linhas.length * 11);
   const aDireita = (texto: string, y: number, tamanho: number, op: { fonte?: PDFFont; cor?: RGB } = {}) =>
     d.escrever(texto, d.largura - MARGEM - (op.fonte ?? d.normal).widthOfTextAtSize(d.limpo(texto), tamanho), y, { tamanho, ...op });
@@ -387,6 +388,9 @@ function ambientes(d: Desenho, m: ModeloDocumento, numero: number) {
   if (a.estimada) d.paragrafo("* Área estimada.", { tamanho: 8, cor: C.apoio });
 }
 
+/** "ART nº 1020…"; quando o número já foi digitado com a sigla ("ART-2026-010"), ela não se repete */
+export const rotuloArt = (numero: string) => (/^art\b/i.test(numero.trim()) ? numero.trim() : `ART nº ${numero.trim()}`);
+
 /**
  * As linhas da assinatura do RT no documento do PMOC (pura, testável). A UF e o RNP vão numa linha só deles: a coluna
  * da assinatura é estreita e, junto do registro, o RNP era cortado.
@@ -398,7 +402,7 @@ export function linhasAssinaturaRt(m: Pick<ModeloDocumento, "rt" | "art">): stri
     m.rt.nome || "Responsável Técnico",
     ["Responsável Técnico", registro].filter(Boolean).join(" · "),
     ...(ufERnp ? [ufERnp] : []),
-    ...(m.art.numero ? [`ART nº ${m.art.numero}`] : []),
+    ...(m.art.numero ? [rotuloArt(m.art.numero)] : []),
   ];
 }
 
@@ -421,7 +425,7 @@ function assinaturas(d: Desenho, m: ModeloDocumento) {
 /** A ART numa página do documento, quando o arquivo é imagem */
 function paginaDaArt(d: Desenho, m: ModeloDocumento, imagem: PDFImage) {
   d.novaPagina();
-  d.escrever(m.art.numero ? `Anexo — ART nº ${m.art.numero}` : "Anexo — ART", MARGEM, d.y, { tamanho: 14, fonte: d.negrito });
+  d.escrever(m.art.numero ? `Anexo — ${rotuloArt(m.art.numero)}` : "Anexo — ART", MARGEM, d.y, { tamanho: 14, fonte: d.negrito });
   d.y += 28;
   const alturaLivre = d.fim - d.y;
   const escala = Math.min(d.util / imagem.width, alturaLivre / imagem.height, 1.5);
@@ -432,7 +436,7 @@ function paginaDaArt(d: Desenho, m: ModeloDocumento, imagem: PDFImage) {
 
 function avisoArtFora(d: Desenho, m: ModeloDocumento, motivo: "GRANDE" | "ILEGIVEL") {
   d.novaPagina();
-  d.escrever(m.art.numero ? `Anexo — ART nº ${m.art.numero}` : "Anexo — ART", MARGEM, d.y, { tamanho: 14, fonte: d.negrito });
+  d.escrever(m.art.numero ? `Anexo — ${rotuloArt(m.art.numero)}` : "Anexo — ART", MARGEM, d.y, { tamanho: 14, fonte: d.negrito });
   d.y += 30;
   d.paragrafo(motivo === "GRANDE"
     ? "O arquivo da Anotação de Responsabilidade Técnica é grande demais para ser incluído neste documento. Ele acompanha o plano em arquivo separado."

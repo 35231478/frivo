@@ -47,7 +47,7 @@ function dados(extra: Partial<Omit<DadosDocumento, "pmoc" | "estado">> & { pmoc?
     execucoes: [],
   };
   return {
-    empresa: { nome: "Clima Total", cnpj: "12345678000190", telefone: "(11) 4000-1000", email: "contato@climatotal.com.br", site: "climatotal.com.br", endereco: "Av. Paulista, 1000", cidade: "São Paulo", estado: "SP", logo: null },
+    empresa: { nome: "Clima Total", cnpj: "12345678000190", telefone: "(11) 4000-1000", email: "contato@climatotal.com.br", site: "climatotal.com.br", endereco: "Av. Paulista, 1000 — Bela Vista — São Paulo/SP", logo: null },
     cliente: { nome: "Hospital Santa Clara Ltda", nomeFantasia: "Hospital Santa Clara", cpfCnpj: "11222333000181" },
     unidade: { nome: "Matriz", logradouro: "Rua das Flores", numero: "250", complemento: "Bloco B", bairro: "Centro", cidade: "São Paulo", estado: "SP", cep: "01000-000" },
     itens: NOMES,
@@ -95,7 +95,7 @@ describe("documento do PMOC: identificação, RT, ART e texto", () => {
 
   it("multiempresa: a empresa que aparece é a do plano — nome, CNPJ, endereço e contato vêm do cadastro dela", () => {
     const m = montarDocumento(dados());
-    expect(m.empresa).toEqual({ nome: "Clima Total", linhas: ["CNPJ 12.345.678/0001-90", "Av. Paulista, 1000 — São Paulo/SP", "(11) 4000-1000 · contato@climatotal.com.br · climatotal.com.br"], logo: null });
+    expect(m.empresa).toEqual({ nome: "Clima Total", linhas: ["CNPJ 12.345.678/0001-90", "Av. Paulista, 1000 — Bela Vista — São Paulo/SP", "(11) 4000-1000 · contato@climatotal.com.br · climatotal.com.br"], logo: null });
     expect(campo(m, "Empresa responsável")).toBe("Clima Total");
     const outra = montarDocumento(dados({ empresa: { nome: "Ar Puro Climatização", cnpj: null, logo: null } }));
     expect(outra.empresa).toEqual({ nome: "Ar Puro Climatização", linhas: [], logo: null });

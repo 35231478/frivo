@@ -9,6 +9,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarData } from "@/lib/utils";
 import { montarEmailHtml } from "@/lib/email-templates";
+import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { LABEL_STATUS_PEDIDO, type StatusPedido } from "@/lib/compras/pedido";
 import { enviarEmailAoUsuario } from "@/lib/notificacoes-email/servidor";
@@ -261,7 +262,7 @@ export async function avisarSolicitanteNf(pedidoId: string, notaId: string) {
       select: {
         id: true, empresaId: true, numero: true, status: true,
         solicitante: { select: { id: true, email: true, nome: true, ativo: true } },
-        empresa: { select: { nome: true, nomeFantasia: true, telefone: true, email: true, site: true, logo: true, endereco: true, cidade: true, estado: true } },
+        empresa: { select: SELECT_EMPRESA_EMAIL },
         vinculos: { where: { notaId }, select: { quantidade: true, pedidoItem: { select: { descricao: true, unidade: true } } } },
       },
     });
@@ -273,7 +274,7 @@ export async function avisarSolicitanteNf(pedidoId: string, notaId: string) {
       + `<p>Chegou a NF <strong>${esc(n.numero)}/${esc(n.serie)}</strong> de ${esc(n.emitenteNome)} (emitida em ${formatarData(n.dataEmissao)}) para o seu pedido de compra <strong>${esc(p.numero)}</strong>:</p>`
       + `<ul>${itens}</ul><p>O pedido agora está <strong>${esc(status)}</strong>.</p>`;
     const html = montarEmailHtml({
-      empresa: { ...p.empresa, nome: p.empresa.nomeFantasia ?? p.empresa.nome },
+      empresa: empresaDoEmail(p.empresa),
       corpoHtml: corpo, botaoLabel: "Abrir o pedido", botaoUrl: `${baseUrl()}/compras/pedidos/${p.id}`,
     });
     return await enviarEmailAoUsuario(p.empresaId, { id: p.solicitante.id, email: p.solicitante.email }, "PEDIDO_NF", `Pedido ${p.numero}: chegou a NF ${n.numero} — ${status}`, html);

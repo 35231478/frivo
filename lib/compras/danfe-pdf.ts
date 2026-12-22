@@ -10,7 +10,7 @@ import { C, Desenho, MARGEM } from "@/lib/pdf/desenho";
 import type { DadosDanfe } from "@/lib/compras/danfe";
 import { enderecoEmLinha } from "@/lib/compras/danfe-texto";
 import { chaveEmBlocos } from "@/lib/compras/rotulos";
-import { formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
+import { formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda, formatarTelefone } from "@/lib/utils";
 
 export const AVISO_DANFE_SIMPLIFICADA = "DANFE simplificada para consulta, gerada a partir do XML importado. Não substitui a DANFE do emitente.";
 
@@ -46,7 +46,7 @@ export async function gerarDanfePdf(d: DadosDanfe, geradoEm: string): Promise<Ui
     { rotulo: "Razão social", valor: ou(d.emitente.nome) },
     { rotulo: "CNPJ / IE", valor: `${doc(d.emitente.documento)} · IE ${ou(d.emitente.ie)}` },
     { rotulo: "Endereço", valor: ou(enderecoEmLinha(d.emitente.endereco)) },
-    { rotulo: "Telefone", valor: ou(d.emitente.endereco?.fone) },
+    { rotulo: "Telefone", valor: ou(formatarTelefone(d.emitente.endereco?.fone ?? "")) },
   ]);
 
   t.secao(3, "Destinatário");
@@ -59,13 +59,13 @@ export async function gerarDanfePdf(d: DadosDanfe, geradoEm: string): Promise<Ui
   t.secao(4, "Itens");
   t.tabela(
     [
-      { titulo: "Código", largura: 56 }, { titulo: "Descrição", largura: 150 }, { titulo: "NCM", largura: 44 },
-      { titulo: "CFOP", largura: 30 }, { titulo: "Un", largura: 22 }, { titulo: "Qtd", largura: 38, direita: true },
-      { titulo: "Unit. (R$)", largura: 48, direita: true }, { titulo: "Total (R$)", largura: 52, direita: true },
-      { titulo: "ICMS (R$)", largura: 44, direita: true }, { titulo: "IPI (R$)", largura: 27, direita: true },
+      { titulo: "Código", largura: 54 }, { titulo: "Descrição", largura: 116 }, { titulo: "NCM", largura: 44 },
+      { titulo: "CFOP", largura: 30 }, { titulo: "Un", largura: 32 }, { titulo: "Qtd", largura: 42, direita: true },
+      { titulo: "Unit. (R$)", largura: 50, direita: true }, { titulo: "Total (R$)", largura: 54, direita: true },
+      { titulo: "ICMS (R$)", largura: 50, direita: true }, { titulo: "IPI (R$)", largura: 39, direita: true },
     ],
     d.itens.map((i) => [i.codigo, i.descricao, i.ncm, i.cfop, i.unidade, qtd(i.quantidade), formatarMoeda(i.valorUnitario).replace("R$", "").trim(),
-      formatarMoeda(i.valorTotal).replace("R$", "").trim(), i.valorIcms ? `${formatarMoeda(i.valorIcms).replace("R$", "").trim()} (${pct(i.aliquotaIcms)})` : "—",
+      formatarMoeda(i.valorTotal).replace("R$", "").trim(), i.valorIcms ? `${formatarMoeda(i.valorIcms).replace("R$", "").trim()}\n${pct(i.aliquotaIcms)}` : "—",
       i.valorIpi ? formatarMoeda(i.valorIpi).replace("R$", "").trim() : "—"]),
     { tamanho: 7.5 },
   );

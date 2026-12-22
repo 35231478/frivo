@@ -205,13 +205,14 @@ export function importarArquivo(buf: Buffer, nome: string, ligadas?: Record<stri
 export async function exportarPlanilha(empresaId: string, projetoId: string, planilha: Planilha): Promise<{ arquivo: Buffer; nome: string }> {
   const p = await projetoDaEmpresa(prisma, empresaId, projetoId, false);
   const t = await carregarPlanilha(empresaId, projetoId, planilha);
-  const n = (v: number) => String(Math.round(v * 10000) / 10000).replace(".", ",");
+  // Número como número: em texto, o Excel não soma a coluna
+  const n = (v: number) => Math.round(v * 10000) / 10000;
   const txt = (v: string | null) => String(protegerFormula(v ?? ""));
   const custo = planilha === "CUSTO";
   // Custo: a coluna do grupo do resultado no fim (a importação de volta ignora o que não liga)
   const g = (c: { grupo: string | null }) => (custo ? [LABEL_GRUPO[grupoDe(c.grupo)]] : []);
   const vazio = custo ? [""] : [];
-  const linhas: string[][] = [["Capítulo", "Código", "Descrição", "Unidade", "Quantidade", custo ? "Custo unitário" : "Preço unitário", "Total", ...(custo ? ["Grupo"] : [])]];
+  const linhas: (string | number)[][] = [["Capítulo", "Código", "Descrição", "Unidade", "Quantidade", custo ? "Custo unitário" : "Preço unitário", "Total", ...(custo ? ["Grupo"] : [])]];
   for (const c of t.capitulos) {
     linhas.push([txt(c.nome), txt(c.codigo), txt(c.nome), "", "", "", "", ...g(c)]);
     for (const i of c.itens) linhas.push([txt(c.nome), txt(i.codigo), txt(i.descricao), txt(i.unidade), n(i.quantidade), n(i.valorUnitario), n(totalItem(i)), ...g(c)]);

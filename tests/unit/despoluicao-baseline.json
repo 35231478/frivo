@@ -8,7 +8,7 @@
   "titleCase": 0,
   "textoLongo": 0,
   "termo": 28,
-  "tom": 39,
+  "tom": 38,
   "fraseLonga": 24,
   "orientacao": 14
  },
@@ -85,7 +85,6 @@
    "lib/tecnico/escopo.ts": 2,
    "lib/tecnico/primeiro-acesso.ts": 1,
    "lib/tecnico/primeiros-dias.ts": 1,
-   "lib/tecnico/relatorio-cliente.ts": 1,
    "lib/ui/sair-sem-salvar.ts": 1
   },
   "fraseLonga": {

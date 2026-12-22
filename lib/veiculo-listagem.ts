@@ -12,6 +12,7 @@ import { whereChecklistNoPeriodo } from "@/lib/veiculos/frequencia-checklist";
  */
 
 export const TIPOS_VEICULO: Record<string, string> = { CARRO: "Carro", VAN: "Van", MOTO: "Moto", CAMINHAO: "Caminhão", OUTRO: "Outro" };
+export const LABELS_STATUS_VEICULO: Record<string, string> = { ATIVO: "Ativo", INATIVO: "Inativo", MANUTENCAO: "Em manutenção" };
 
 export type OrdemVeiculos = "placa" | "modelo" | "ano" | "revisao";
 const ORDENS: OrdemVeiculos[] = ["placa", "modelo", "ano", "revisao"];
