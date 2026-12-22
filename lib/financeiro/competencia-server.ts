@@ -12,10 +12,11 @@ import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
 import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { faixaDaColuna, FORNECEDOR_DA_CONTA, type Db } from "@/lib/financeiro/movimentos-server";
-import { lerOrdem, montarCompetencia, type Competencia, type FiltrosCompetencia, type OrdemCompetencia } from "@/lib/financeiro/competencia";
+import { cardCompetencia, lerOrdem, montarCompetencia, type Competencia, type FiltrosCompetencia, type OrdemCompetencia } from "@/lib/financeiro/competencia";
 
 export const filtrosCompetenciaDaUrl = (sp: ParamsUrl): FiltrosCompetencia => ({
   busca: um(sp.q), categoria: um(sp.categoria), centro: um(sp.centro), pessoa: um(sp.pessoa), origem: um(sp.origem),
+  card: cardCompetencia(um(sp.card)),
 });
 
 export interface CompetenciaDaEmpresa extends Competencia {
