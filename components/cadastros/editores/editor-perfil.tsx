@@ -180,7 +180,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
             <p><span className="text-ink tabular-nums">{resumo.permissoes}</span> {resumo.permissoes === 1 ? "permissão" : "permissões"} em <span className="text-ink tabular-nums">{resumo.modulos.length}</span> {resumo.modulos.length === 1 ? "módulo" : "módulos"}.</p>
             <p>
               Módulos visíveis com este perfil:{" "}
-              <span className="text-ink">{visiveis.length > 0 ? visiveis.map((m) => m.label).join(", ") : "apenas o Dashboard"}</span>.
+              <span className="text-ink">{visiveis.length > 0 ? visiveis.map((m) => m.label).join(", ") : "apenas o Painel"}</span>.
             </p>
             {guardadas > 0 && (
               <p className="text-xs mt-1" data-guardadas-modulo-desligado={guardadas}>

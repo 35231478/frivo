@@ -464,7 +464,7 @@ function DocumentoItem({ doc, enviados, ocupado, onArquivo, onApagar, apagando }
           {enviados.map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-2 text-xs text-ink-muted bg-white border border-surface-border rounded px-2 py-1.5">
               <span className="truncate">{e.nome}</span>
-              <button type="button" onClick={() => onApagar(e.id)} aria-label={`Apagar ${e.nome}`} data-apagar-doc={e.id}
+              <button type="button" onClick={() => onApagar(e.id)} aria-label={`Excluir ${e.nome}`} data-apagar-doc={e.id}
                 className="p-1 rounded text-ink-muted hover:text-atrasado shrink-0">
                 {apagando === e.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden /> : <Trash2 className="w-3.5 h-3.5" aria-hidden />}
               </button>

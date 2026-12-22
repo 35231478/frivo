@@ -65,7 +65,7 @@ describe("vocabulário único nas telas de Ordens", () => {
   });
 
   it("o documento registra os termos aprovados e o que não muda", () => {
-    const doc = readFileSync(join(process.cwd(), "docs/vocabulario.md"), "utf8");
+    const doc = readFileSync(join(process.cwd(), "docs/glossario.md"), "utf8");
     for (const termo of ["| Local |", "| Obra |", "| Agenda |", "| Painel |", "| Fluido refrigerante |", "| Excluir |", "| Inativar |", "| Remover |", "| Cancelar |"]) {
       expect(doc).toContain(termo);
     }

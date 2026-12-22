@@ -440,13 +440,13 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
 
   it("Varredura g1-50: sem técnico ligado, a frase curta e o porquê no (i)", async () => {
     const { Agenda, PORQUE_SEM_TECNICO } = await import("@/components/tecnico/meu-dia");
-    agenda = { tecnico: null, aviso: "Seu usuário não está ligado a um técnico ativo. Fale com o escritório.", dias: [] };
+    agenda = { tecnico: null, aviso: "Seu usuário não está ligado a um colaborador ativo. Fale com o escritório.", dias: [] };
     await montar(createElement(Agenda));
     await esperarAte(() => !!$("[data-aviso-agenda]"), "o aviso");
-    expect($("[data-aviso-agenda]")!.textContent!.trim()).toBe("Seu usuário não está ligado a um técnico ativo. Fale com o escritório.");
+    expect($("[data-aviso-agenda]")!.textContent!.trim()).toBe("Seu usuário não está ligado a um colaborador ativo. Fale com o escritório.");
     const dica = $("[data-aviso-agenda] [data-dica]")!;
     expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toBe(PORQUE_SEM_TECNICO);
-    expect(PORQUE_SEM_TECNICO).toBe("O app liga o login ao técnico pelo mesmo e-mail no cadastro de Colaboradores. O escritório confere esse cadastro.");
+    expect(PORQUE_SEM_TECNICO).toBe("O app liga o login ao colaborador pelo mesmo e-mail do cadastro de Colaboradores. O escritório confere esse cadastro.");
     expect($("[data-agenda-vazia]")).toBeNull();
   });
 
