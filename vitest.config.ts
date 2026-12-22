@@ -10,6 +10,10 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/unit/**/*.test.ts"],
+    // O `prisma db push` de cada teste com Postgres vira o mesmo SQL, gerado uma vez por rodada e aplicado pelo psql
+    // (3 a 4 s → ~1 s por arquivo). Mesmo schema: conferido em tests/unit/schema-rapido-pg.test.ts.
+    globalSetup: ["tests/unit/helpers/schema-rapido-global.ts"],
+    setupFiles: ["tests/unit/helpers/schema-rapido-setup.ts"],
     // Muitos testes importam a tela (ou a página) a frio dentro do próprio teste: a árvore de componentes cresceu e,
     // num shard carregado do CI, só esse import passa dos 5 s padrão (tela do técnico, cadastro por foto). O prazo
     // maior é para o import, não para a regra: um teste travado ainda cai, em 30 s.

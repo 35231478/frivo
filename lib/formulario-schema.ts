@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { TipoCampo } from "@prisma/client";
+
+/**
+ * Os tipos que o preenchimento de hoje sabe mostrar. O enum do banco já tem os tipos do modelo único (22/12),
+ * mas eles só entram aqui junto com o editor e o preenchimento novos.
+ */
+export const TIPOS_CAMPO_ATUAIS = ["TEXTO_CURTO", "TEXTO_LONGO", "NUMERO", "SIM_NAO", "MULTIPLA_ESCOLHA", "DATA", "FOTO", "ASSINATURA"] as const;
 
 /** Formulários (templates de atividade). A empresa vem SEMPRE da sessão, nunca do corpo. */
 
@@ -7,7 +12,7 @@ export const campoFormularioSchema = z.object({
   /** Campo já existente (edição): atualiza no lugar. Sem id = campo novo. */
   id: z.string().min(1).nullable().optional(),
   label: z.string().min(1),
-  tipo: z.nativeEnum(TipoCampo),
+  tipo: z.enum(TIPOS_CAMPO_ATUAIS),
   obrigatorio: z.boolean().default(false),
   ordem: z.number().default(0),
   opcoes: z.any().optional(),
