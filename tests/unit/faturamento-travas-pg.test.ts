@@ -322,6 +322,18 @@ describe.skipIf(!URL_PG)("Faturamento — travas C6/C7 e retenções (PostgreSQL
     await prisma.contaReceber.update({ where: { id: conta.id }, data: { boletoStatus: "CANCELADO" } });
     expect((await put({ iss: 5 })).status).toBe(200);
 
+    // Caçada fiscal F-3: a NFS-e já saiu (ou está na prefeitura) com as retenções de agora — a fatura não muda sozinha
+    const nf = { id: "nfF3", empresaId: "e1", clienteId: "c1", medicaoId: m.id, origem: "MEDICAO", ambiente: "PRODUCAO", grupo: "g", valorServicos: 200, discriminacao: "Serviço", tomadorCpfCnpj: "60701190000104", tomadorNome: "Cliente" };
+    await prisma.notaFiscal.create({ data: { ...nf, status: "PROCESSANDO" } });
+    expect(await put({ iss: 2 })).toMatchObject({ status: 409, json: { erro: "NFS-e em transmissão: espere a resposta da prefeitura para mudar as retenções." } });
+    await prisma.notaFiscal.update({ where: { id: "nfF3" }, data: { status: "CONCLUIDO" } });
+    expect(await put({ iss: 2 })).toMatchObject({ status: 409, json: { erro: "NFS-e emitida: cancele a nota para mudar as retenções." } });
+    expect(Number((await prisma.medicao.findUnique({ where: { id: m.id } })).retIssAliquota)).toBe(5);
+    // nota cancelada ou rejeitada não segura: dá para corrigir e emitir de novo
+    await prisma.notaFiscal.update({ where: { id: "nfF3" }, data: { status: "CANCELADO" } });
+    expect((await put({ iss: 2 })).status).toBe(200);
+    await prisma.notaFiscal.delete({ where: { id: "nfF3" } });
+
     const paga = await novaMedicao(100, { status: "PAGO" });
     expect((await put({ iss: 5 }, paga.id)).status).toBe(409);
 

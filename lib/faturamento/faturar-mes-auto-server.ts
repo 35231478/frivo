@@ -14,16 +14,26 @@ import {
  * ligou (precisa continuar ativo e com Financeiro › Medições; a NFS-e só sai se tiver Financeiro › Fiscal). Grava o
  * resumo, que o sino mostra por alguns dias. Erro numa empresa não para as outras.
  */
-export async function faturarMesDaEmpresa(empresaId: string, usuarioId: string | null, comp: Competencia): Promise<ResumoAutomatico> {
-  const competencia = chaveCompetencia(comp);
+/**
+ * Quem responde pela geração automática, se ainda pode: ativo, da empresa e com Financeiro › Medições. Null = não pode
+ * mais (a rodada recusa; a tela avisa e o próximo Salvar passa para quem salvou — caçada de configurações C-2).
+ */
+export async function responsavelValido(empresaId: string, usuarioId: string | null) {
   const u = usuarioId
     ? await prisma.usuario.findFirst({
         where: { id: usuarioId, empresaId, ativo: true },
-        select: { id: true, role: true, perfilAcesso: { select: { permissoes: true, ativo: true } } },
+        select: { id: true, nome: true, role: true, perfilAcesso: { select: { permissoes: true, ativo: true } } },
       })
     : null;
   const permissoes = u ? permissoesDoUsuario(u) : null;
-  if (!u || !pode(permissoes, "financeiro", "medicoes", u.role)) {
+  return u && pode(permissoes, "financeiro", "medicoes", u.role) ? { ...u, permissoes } : null;
+}
+
+export async function faturarMesDaEmpresa(empresaId: string, usuarioId: string | null, comp: Competencia): Promise<ResumoAutomatico> {
+  const competencia = chaveCompetencia(comp);
+  const u = await responsavelValido(empresaId, usuarioId);
+  const permissoes = u?.permissoes ?? null;
+  if (!u) {
     return { competencia, faturas: 0, total: 0, fora: 0, erro: "Quem ligou a geração automática não está mais ativo ou perdeu a permissão de faturar. Ligue de novo em Configurações." };
   }
   const dados = await aFaturarDoMes(empresaId, comp);

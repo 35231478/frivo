@@ -109,6 +109,9 @@ const ROTULOS_ROTA: Record<string, string> = {
   "contas-receber": "Contas a receber",
   "fluxo-caixa": "Fluxo de caixa",
   extrato: "Extrato",
+  "notas-fiscais": "Notas fiscais",
+  "notas-recebidas": "Notas recebidas",
+  competencia: "Visão de competência",
   fornecedores: "Fornecedores",
   "centros-custo": "Centros de custo",
   categorias: "Categorias financeiras",
@@ -141,13 +144,20 @@ const ROTULOS_ROTA: Record<string, string> = {
   relatorio: "Relatório",
   relatorios: "Relatórios",
   baixas: "Análise de pagamentos e recebimentos",
+  "vendas-clientes": "Vendas por cliente",
+  "vendas-vendedores": "Vendas por vendedor",
   dre: "DRE",
   "dre-centro-custo": "DRE por centro de custo",
   "visao-de-caixa": "Visão de caixa",
   inadimplentes: "Análise de inadimplentes",
   "relacao-contas": "Relação de contas a receber/pagar",
+  "posicao-contas": "Posição de contas por cliente/fornecedor",
+  "situacao-contratos": "Situação dos contratos",
+  "situacao-orcamentos": "Situação dos orçamentos",
   retencoes: "Retenções",
   margem: "Margem por OS, obra e contrato",
+  "analise-centros": "Análise por centros de custo",
+  "categorias-mensal": "Receitas e despesas por categoria",
   imprimir: "Imprimir",
   executar: "Executar",
   foto: "Foto",
@@ -158,6 +168,20 @@ const ROTULOS_ROTA: Record<string, string> = {
   portal: "Portal",
   "sem-permissao": "Sem permissão",
   pendencias: "Pendências",
+  // Auditoria CA (22/12): as pastas que ainda viravam texto cru da URL (o teste auditoria-ca-trilha passa por todas)
+  "nfe-produto": "NF-e de produto",
+  "dados-fiscais": "Dados fiscais",
+  numeracao: "Numeração",
+  orcamento: "Orçamento",
+  admissao: "Admissão",
+  anotacoes: "Anotações",
+  "categorias-produto": "Categorias de produto",
+  classificacoes: "Classificações",
+  "horario-comercial": "Horário comercial",
+  "kits-material": "Kits de material",
+  "modelos-documento": "Modelos de documento",
+  "motivos-pausa": "Motivos de pausa",
+  whatsapp: "WhatsApp",
 };
 
 /** Segmento da URL que é o id de um registro (cuid ou hex), não uma palavra da rota */
@@ -289,6 +313,8 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
       {doPainel("osAFaturar")}
       {/* Faturar o mês PR4: o que a geração automática fez (ou a falha dela), fora do número vermelho */}
       {doPainel("faturasAuto")}
+      {doPainel("despesasDuplicadas")}
+      {doPainel("receitasSemNfse")}
       {podeVer("financeiro", "medicoes") && (alertas?.faturamentoContratos ?? 0) > 0 && <AlertaItem href="/financeiro/faturamento-contratos?atencao=1" icone={CalendarX2} cor="text-atrasado" label="Faturamento de contrato parado" valor={alertas?.faturamentoContratos ?? 0} {...toque("faturamentoContratos")} />}
       {podeVer("contratos", "editar") && (alertas?.reajustesContrato ?? 0) > 0 && <AlertaItem href="/contratos/reajustes" icone={TrendingUp} cor="text-atencao" label="Reajustes a aplicar" valor={alertas?.reajustesContrato ?? 0} {...toque("reajustesContrato")} />}
       {podeVer("pmoc") && (alertas?.pmocsExpirados ?? 0) > 0 && <AlertaItem href="/pmoc?status=EXPIRADO" icone={ShieldX} cor="text-atrasado" label="PMOC expirados" valor={alertas?.pmocsExpirados ?? 0} {...toque("pmocsExpirados")} />}
@@ -334,7 +360,9 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
   ).props.children).filter((el) => isValidElement<{ valor: number }>(el) && el.props.valor > 0);
 
   return (
-    <header className="bg-white border-b border-surface-border px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shrink-0 print:hidden">
+    <header data-cabecalho className="bg-white border-b border-surface-border px-4 sm:px-6 py-3 pt-[calc(0.75rem+var(--area-segura-topo))] flex items-center justify-between gap-4 shrink-0 print:hidden">
+      {/* pt com a área segura: no app instalado no iPhone (status bar translúcida + viewport-fit=cover) o cabeçalho
+          começa depois do relógio; no computador a área segura é 0 e nada muda */}
       {/* Hamburguer (mobile) */}
       <button
         type="button"
@@ -387,7 +415,7 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
         <div className="relative" ref={sinoRef}>
           <button
             onClick={() => setSinoAberto((v) => !v)}
-            className="relative p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt transition-colors"
+            className="relative p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt transition-colors max-lg:min-w-11 max-lg:min-h-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center"
             title="Alertas" aria-label={rotuloDoSino(total)} aria-haspopup="true" aria-expanded={sinoAberto} data-botao-sino
           >
             <Bell className="w-5 h-5" aria-hidden />
@@ -429,8 +457,8 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
           <AvatarTecnico nome={usuario.name} fotoUrl={avatarUrl} size={36} title="" />
           <button
             onClick={() => signOut({ callbackUrl: "/login" })}
-            className="text-ink-muted hover:text-atrasado hover:bg-atrasado-claro transition-colors p-2 rounded-lg"
-            title="Sair"
+            className="text-ink-muted hover:text-atrasado hover:bg-atrasado-claro transition-colors p-2 rounded-lg max-lg:min-w-11 max-lg:min-h-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center"
+            title="Sair" aria-label="Sair"
           >
             <LogOut className="w-4 h-4" />
           </button>

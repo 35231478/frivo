@@ -33,6 +33,8 @@ vi.mock("@/lib/nfse/plugnotas", async (original) => {
       const todas = (pn.notas[cnpj] ?? []).filter((n) => n.dia >= p.dataInicial && n.dia <= p.dataFinal);
       return { notas: todas.map((n) => ({ id: n.id, situacao: n.situacao ?? "CONCLUIDO" })), proxima: null };
     }),
+    // PR3: nenhuma NF-e destinada aqui (o teste delas é notas-recebidas-nfe-pg)
+    listarNfeDestinadas: vi.fn(async () => ({ notas: [], proxima: null })),
     baixarNfse: vi.fn(async (_amb: string, _tipo: string, id: string) => {
       const n = Object.values(pn.notas).flat().find((x) => x.id === id);
       if (!n) throw new mod.ErroPlugNotas("Nota não encontrada", 404);

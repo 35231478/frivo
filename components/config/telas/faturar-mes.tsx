@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui/page-header";
 import { DIA_CORTE_PADRAO, DIA_GERAR_PADRAO, limitarDia, type ResumoAutomatico } from "@/lib/faturamento/faturar-mes";
 import { FaturarMesConfigClient } from "@/components/config/faturar-mes-config-client";
+import { responsavelValido } from "@/lib/faturamento/faturar-mes-auto-server";
 
 /**
  * Configurações › Comercial e financeiro › Faturar o mês (PR4): o dia de corte e a geração automática (desligada por
@@ -19,9 +20,13 @@ export async function TelaFaturarMes() {
       faturarMesAutoPorId: true,
     },
   });
-  const por = c?.faturarMesAuto && c.faturarMesAutoPorId
+  const gravado = c?.faturarMesAuto && c.faturarMesAutoPorId
     ? await prisma.usuario.findFirst({ where: { id: c.faturarMesAutoPorId, empresaId: u.empresaId }, select: { nome: true } })
     : null;
+  // C-2: quem ligou e não pode mais (inativo ou sem Financeiro › Medições) não aparece como responsável: a tela avisa
+  // e o Salvar passa para quem salvou
+  const valido = gravado ? await responsavelValido(u.empresaId, c!.faturarMesAutoPorId) : null;
+  const por = valido ? gravado : null;
   return (
     <div className="max-w-3xl mx-auto">
       <PageHeader
@@ -37,6 +42,7 @@ export async function TelaFaturarMes() {
           dia: limitarDia(c?.faturarMesDia, DIA_GERAR_PADRAO),
         }}
         ligadoPor={por?.nome ?? null}
+        responsavelSemAcesso={gravado && !valido ? gravado.nome : null}
         ultima={c?.faturarMesUltimaEm && c.faturarMesUltimoResumo ? { em: c.faturarMesUltimaEm.toISOString(), resumo: c.faturarMesUltimoResumo as unknown as ResumoAutomatico } : null}
         podeEditar={pode(u.permissoes, "financeiro", "medicoes", u.role)}
       />

@@ -12,6 +12,7 @@
  */
 import { MAX_LOTE, resumoLote, type ResumoLote } from "@/lib/financeiro/acoes-lote";
 import { SEM_CONTA_NO_LOTE } from "@/lib/financeiro/conta-obrigatoria";
+import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 
 export { MAX_LOTE };
 
@@ -140,6 +141,8 @@ export function motivoPedidoExtratoInvalido(acao: AcaoLoteExtrato, d: { data?: s
   const dia = /^\d{4}-\d{2}-\d{2}$/;
   const valida = (x?: string | null) => !!x && dia.test(x) && !Number.isNaN(new Date(`${x}T00:00:00Z`).getTime());
   if (acao === "quitar" && !valida(d.data)) return "Informe a data.";
+  // D-14: a baixa não tem data futura (a mesma regra do Informar recebimento ou pagamento)
+  if (acao === "quitar" && baixaFutura(d.data)) return msgBaixaFutura("Data da baixa");
   if (acao === "data" && !valida(d.data)) return "Informe a nova data prevista.";
   if (acao === "conta" && !d.contaBancariaId) return "Escolha a conta.";
   if (acao === "abrir" && (d.motivo ?? "").trim().length < 3) return "Informe o motivo.";

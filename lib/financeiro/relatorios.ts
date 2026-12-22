@@ -1,6 +1,7 @@
 import { pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefDre } from "@/lib/financeiro/dre";
+import { TITULO_VENDAS_CLIENTES, TITULO_VENDAS_VENDEDORES, URL_VENDAS_CLIENTES, URL_VENDAS_VENDEDORES } from "@/lib/financeiro/vendas-relatorios";
 import { TITULO_DRE_CENTROS, URL_DRE_CENTROS } from "@/lib/financeiro/dre-centros";
 import { TITULO_MARGEM, URL_MARGEM } from "@/lib/financeiro/margem";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
@@ -9,7 +10,12 @@ import { TITULO_VISAO_COMPRAS } from "@/lib/financeiro/compras-detalhe";
 import { TITULO_GIRO, TITULO_MOVIMENTACOES, URL_GIRO, URL_MOVIMENTACOES } from "@/lib/estoque/relatorios-estoque";
 import { TITULO_BAIXAS, URL_BAIXAS } from "@/lib/financeiro/baixas";
 import { URL_RELACAO_CONTAS } from "@/lib/financeiro/relacao-contas";
+import { TITULO_CENTROS, URL_CENTROS } from "@/lib/financeiro/centros-analise";
+import { TITULO_CATEGORIAS_MES, URL_CATEGORIAS_MES } from "@/lib/financeiro/categorias-mensal";
 import { URL_RETENCOES } from "@/lib/financeiro/relatorio-retencoes";
+import { TITULO_POSICAO, URL_POSICAO } from "@/lib/financeiro/posicao-contas";
+import { TITULO_SITUACAO_CONTRATOS, URL_SITUACAO_CONTRATOS } from "@/lib/financeiro/situacao-contratos";
+import { TITULO_SITUACAO_ORCAMENTOS, URL_SITUACAO_ORCAMENTOS } from "@/lib/financeiro/situacao-orcamentos";
 
 /**
  * Relatórios (docs/financeiro/relatorios.md): a página única que reúne os relatórios, no desenho do Conta Azul
@@ -122,10 +128,20 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
           descricao: "Os recebimentos e os pagamentos do período pela data da baixa e pela conta, com juros, multa, desconto e tarifa." },
         { id: "analise-categorias", nome: "Análise por categorias", href: "/financeiro/fluxo-caixa/categorias", modo: "pagina", exige: FLUXO,
           descricao: "Quanto entrou e saiu em cada categoria no período, realizado ou previsto." },
+        // Frente E, item 13: cada categoria mês a mês, em barras
+        { id: "categorias-mensal", nome: TITULO_CATEGORIAS_MES, href: URL_CATEGORIAS_MES, modo: "pagina", exige: FLUXO,
+          descricao: "As receitas ou as despesas de cada categoria mês a mês, em gráfico e tabela, realizado ou previsto." },
+        // Frente E, item 5: as receitas, as despesas e o saldo de cada centro de custo, e o saldo mês a mês
+        { id: "analise-centros", nome: TITULO_CENTROS, href: URL_CENTROS, modo: "pagina", exige: FLUXO,
+          descricao: "As receitas, as despesas e o saldo de cada centro de custo no período, com o gráfico do saldo mensal de cada um." },
         // Um relatório só das duas listas, como o do CA (prints r01 a r06): abre para quem vê o receber ou o pagar
         { id: "relacao-contas", nome: ROTULO_RELACAO_MENU, href: URL_RELACAO_CONTAS, modo: "pagina",
           exige: { modulo: "financeiro", permissao: ["financeiro", "contasReceber"], ou: ["financeiro", "visualizar"] },
           descricao: "As contas a receber e a pagar do mês por data, descrição e cliente ou fornecedor: em aberto, a vencer, vencido, baixado e perda." },
+        // Frente E, item 6: o em aberto, o vencido e o baixado de cada cliente ou fornecedor (as mesmas parcelas da Relação)
+        { id: "posicao-contas", nome: TITULO_POSICAO, href: URL_POSICAO, modo: "pagina",
+          exige: { modulo: "financeiro", permissao: ["financeiro", "contasReceber"], ou: ["financeiro", "visualizar"] },
+          descricao: "Quanto cada cliente ou fornecedor tem em aberto, vencido e a vencer, e o que já foi recebido ou pago, com o maior atraso." },
         // 17/12, item 6: o que os clientes retiveram nas faturas (o contador confere as guias por aqui)
         { id: "retencoes", nome: "Retenções na fonte", href: URL_RETENCOES, modo: "pagina", exige: RECEBER,
           descricao: "O ISS, IR, PIS, COFINS, CSLL e INSS retidos pelos clientes nas faturas, por mês, imposto e cliente, com Excel." },
@@ -138,9 +154,21 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
     },
     {
       id: "vendas", nome: "Vendas", relatorios: [
+        // Frente E, itens 7 e 10: a venda é a receita da DRE (pela competência), com as retenções do cliente
+        { id: "vendas-clientes", nome: TITULO_VENDAS_CLIENTES, href: URL_VENDAS_CLIENTES, modo: "pagina", exige: RECEBER,
+          descricao: "Os maiores clientes do período, com a parte de cada um, e os clientes há mais tempo sem comprar." },
+        { id: "vendas-vendedores", nome: TITULO_VENDAS_VENDEDORES, href: URL_VENDAS_VENDEDORES, modo: "pagina", exige: RECEBER,
+          descricao: "O que cada vendedor vendeu no período: o valor, as vendas, os clientes e o ticket médio." },
         { id: "faturamento-contratos", nome: "Faturamento de contratos", href: "/financeiro/faturamento-contratos", modo: "pagina",
           exige: { modulo: "financeiro", permissao: ["financeiro", "medicoes"] },
           descricao: "Cada contrato com faturamento no mês: a medição, a nota fiscal, o boleto e o que falhou." },
+        // Frente E, item 9: as cobranças de cada contrato (em aberto, pago, vencido) e as etapas dos orçamentos
+        { id: "situacao-contratos", nome: TITULO_SITUACAO_CONTRATOS, href: URL_SITUACAO_CONTRATOS, modo: "pagina", exige: RECEBER,
+          descricao: "As cobranças de cada contrato no período: a faturar, a vencer, vencido e recebido, e a situação do contrato." },
+        // A tela fica em /financeiro (a porta do middleware é a do Financeiro); a permissão é a dos Orçamentos
+        { id: "situacao-orcamentos", nome: TITULO_SITUACAO_ORCAMENTOS, href: URL_SITUACAO_ORCAMENTOS, modo: "pagina",
+          exige: { modulo: "orcamentos", permissao: ["orcamentos", "visualizar"], entrar: "financeiro" },
+          descricao: "Os orçamentos criados no período em cada etapa (rascunho, enviado, aprovado, recusado, vencido), com o valor e a taxa de aprovação." },
       ],
     },
     {
@@ -200,21 +228,35 @@ export const URL_CUMPRIMENTO_DOS_RELATORIOS = "/ordens/cumprimento?voltar=relato
  * Os grupos que a pessoa vê: só o relatório cujo módulo está ligado e cuja tela ela pode abrir; grupo vazio sai.
  * `moduloLigado` vem do servidor (lib/modulos/servidor).
  */
+type QuemAbre = { permissoes: Permissoes | null | undefined; role?: string };
+
+/** A pessoa abre o relatório: o módulo ligado, a permissão da tela (ou a alternativa) e a porta do módulo da tela */
+function abre(exige: Exige, u: QuemAbre, moduloLigado: (modulo: string) => boolean): boolean {
+  return moduloLigado(exige.modulo)
+    && (pode(u.permissoes, exige.permissao[0], exige.permissao[1], u.role) || (!!exige.ou && pode(u.permissoes, exige.ou[0], exige.ou[1], u.role)))
+    && (!exige.entrar || podeEntrarNoModulo(u.permissoes, exige.entrar, u.role));
+}
+
 export function relatoriosVisiveis(
   ano: number,
-  u: { permissoes: Permissoes | null | undefined; role?: string },
+  u: QuemAbre,
   moduloLigado: (modulo: string) => boolean,
 ): GrupoRelatorios[] {
   return catalogoRelatorios(ano)
     .map((g) => ({
       id: g.id, nome: g.nome,
-      relatorios: g.relatorios
-        .filter((r) => moduloLigado(r.exige.modulo)
-          && (pode(u.permissoes, r.exige.permissao[0], r.exige.permissao[1], u.role) || (!!r.exige.ou && pode(u.permissoes, r.exige.ou[0], r.exige.ou[1], u.role)))
-          && (!r.exige.entrar || podeEntrarNoModulo(u.permissoes, r.exige.entrar, u.role)))
-        .map(({ exige: _exige, ...r }) => r),
+      relatorios: g.relatorios.filter((r) => abre(r.exige, u, moduloLigado)).map(({ exige: _exige, ...r }) => r),
     }))
     .filter((g) => g.relatorios.length > 0);
+}
+
+/**
+ * A pessoa abre o relatório `id` do catálogo (a mesma regra da página: o agendador de relatórios usa para saber o que
+ * cada um pode agendar e o que o responsável ainda pode enviar). Id fora do catálogo: não.
+ */
+export function podeAbrirRelatorio(id: string, u: QuemAbre, moduloLigado: (modulo: string) => boolean): boolean {
+  const r = catalogoRelatorios(2000).flatMap((g) => g.relatorios).find((x) => x.id === id);
+  return !!r && abre(r.exige, u, moduloLigado);
 }
 
 /** Os favoritos na ordem em que foram marcados, só os que a pessoa ainda vê (id que sumiu do catálogo é ignorado) */
