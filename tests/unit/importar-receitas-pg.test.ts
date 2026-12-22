@@ -75,6 +75,7 @@ async function informarRecebimento(id: string, corpo: Record<string, unknown>) {
 const motivosDe = (p: any, rotulo: RegExp) => p.ficam.find((f: any) => rotulo.test(f.rotulo))?.motivos.join(" | ");
 /** Erros por linha: da prévia (analise.linhas) ou do resultado da gravação (erros) */
 const errosDe = (r: any) => Object.fromEntries((r.json.analise ? r.json.analise.linhas.filter((l: any) => l.status === "erro") : r.json.erros ?? []).map((e: any) => [e.linha, e.erros.join(" | ")]));
+const foraDe = (r: any) => Object.fromEntries((r.json.analise ? r.json.analise.linhas.filter((l: any) => l.status === "fora") : r.json.fora ?? []).map((e: any) => [e.linha, e.erros.join(" | ")]));
 const dia = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
 
 describe.skipIf(!URL_PG)("Contas a receber, PR 9 — importar receitas por planilha (PostgreSQL real)", () => {
@@ -167,12 +168,13 @@ describe.skipIf(!URL_PG)("Contas a receber, PR 9 — importar receitas por plani
     await novaReceita({ clienteId: "cB", descricao: "Visita técnica", valor: 300, dataVencimento: "2027-03-05", categoriaId: "catS" });
     const planilha = csv([CAB, L({ codigo_de_referencia: "PED-1" }), L({ descricao: "Outra receita", valor: "99,90" }), L({ cnpj_cpf: CNPJ_B, descricao: "VISITA TÉCNICA", valor: "300", vencimento: "05/03/2027" })]);
     const r1 = await importar(planilha);
-    expect(r1.json).toMatchObject({ criados: 2, comErro: 1 });
-    expect(errosDe(r1)[4]).toMatch(/^Já lançada: CR-.* \(mesmo cliente, descrição, vencimento e valor\)/);
+    // A que já existia fica de fora (não é erro, nem vai para a planilha de erros)
+    expect(r1.json).toMatchObject({ criados: 2, comErro: 0 });
+    expect(foraDe(r1)[4]).toMatch(/^Já lançada: CR-.* \(mesmo cliente, descrição, vencimento e valor\)/);
 
     const pv = await importar(planilha, "previa");
-    expect(pv.json.analise.resumo).toMatchObject({ criar: 0, atualizar: 0, erros: 3 });
-    expect(errosDe(pv)[2]).toMatch(/^Já lançada: CR-.* \(mesmo cliente, código de referência e vencimento\)/);
+    expect(pv.json.analise.resumo).toMatchObject({ criar: 0, atualizar: 0, erros: 0, fora: 3 });
+    expect(foraDe(pv)[2]).toMatch(/^Já lançada: CR-.* \(mesmo cliente, código de referência e vencimento\)/);
     const r2 = await importar(planilha);
     expect(r2.status).toBeGreaterThanOrEqual(400);
     expect(r2.json.erro).toMatch(/Nenhuma linha válida para gravar/);

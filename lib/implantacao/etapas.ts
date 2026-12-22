@@ -45,6 +45,8 @@ export interface Contagens {
   pmocs: number;
   /** "Orçamento E2": como a empresa cobra os materiais (sem a configuração gravada, o padrão: Incluso) */
   cobrancaMateriais?: CobrancaMateriais | null;
+  /** Etapa opcional "Financeiro" (mudança de sistema) */
+  financeiro?: { contasFinanceiras: number; contasComSaldo: number; categorias: number; centrosCusto: number; fornecedores: number; contasReceber: number; contasPagar: number };
 }
 
 export interface ItemEtapa {
@@ -177,6 +179,23 @@ const DEFINICOES = [
     id: "contas", titulo: "Contas financeiras", descricao: "O banco ou a caixinha onde o dinheiro entra e sai.", modulos: ["financeiro"], opcional: true,
     feita: (c) => (c.contasFinanceiras ?? 0) > 0, itens: (c) => [{ rotulo: "Contas financeiras", valor: c.contasFinanceiras ?? 0 }],
     href: "/financeiro/contas-financeiras",
+  },
+  {
+    // Opcional: a MUDANÇA DE SISTEMA (Conta Azul e parecidos) — as planilhas nesta ordem, porque cada uma usa as anteriores:
+    // as contas com o saldo inicial, o plano de categorias, os centros, os fornecedores e só então as contas lançadas
+    id: "financeiro", titulo: "Financeiro do sistema anterior", descricao: "Contas com o saldo inicial, categorias, centros de custo, fornecedores e as contas a receber e a pagar.",
+    modulos: ["financeiro"], opcional: true,
+    feita: (c) => (c.financeiro?.contasComSaldo ?? 0) > 0,
+    itens: (c) => [
+      { rotulo: "Contas com saldo inicial", valor: c.financeiro?.contasComSaldo ?? 0 },
+      { rotulo: "Categorias", valor: c.financeiro?.categorias ?? 0 },
+      { rotulo: "Centros de custo", valor: c.financeiro?.centrosCusto ?? 0 },
+      { rotulo: "Fornecedores", valor: c.financeiro?.fornecedores ?? 0 },
+      { rotulo: "Contas a receber", valor: c.financeiro?.contasReceber ?? 0 },
+      { rotulo: "Contas a pagar", valor: c.financeiro?.contasPagar ?? 0 },
+    ],
+    importacoes: ["contas-bancarias", "categorias-financeiras", "centros-custo", "fornecedores", "receitas", "despesas"], href: "/financeiro/contas-financeiras",
+    nota: "Importe nesta ordem: cada planilha usa as anteriores. Os clientes vêm antes, na etapa de clientes. A planilha de pessoas do sistema anterior serve para clientes e para fornecedores: a coluna perfil decide quem entra em cada uma.",
   },
   {
     id: "primeiraOs", titulo: "Primeira OS", descricao: "Cliente, local e equipamento podem ser cadastrados na própria OS.", opcional: true,

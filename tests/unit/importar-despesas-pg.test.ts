@@ -67,6 +67,7 @@ async function informarPagamento(id: string, corpo: Record<string, unknown>) {
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
 const errosDe = (r: any) => Object.fromEntries((r.json.analise ? r.json.analise.linhas.filter((l: any) => l.status === "erro") : r.json.erros ?? []).map((e: any) => [e.linha, e.erros.join(" | ")]));
+const foraDe = (r: any) => Object.fromEntries((r.json.analise ? r.json.analise.linhas.filter((l: any) => l.status === "fora") : r.json.fora ?? []).map((e: any) => [e.linha, e.erros.join(" | ")]));
 const dia = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
 
 describe.skipIf(!URL_PG)("Contas a pagar — importar despesas por planilha (PostgreSQL real)", () => {
@@ -149,8 +150,8 @@ describe.skipIf(!URL_PG)("Contas a pagar — importar despesas por planilha (Pos
 
     // A 2ª rodada não duplica
     const pv2 = await importar(planilha, "previa");
-    expect(pv2.json.analise.resumo).toMatchObject({ criar: 0, erros: 3 });
-    expect(errosDe(pv2)[2]).toMatch(/^Já lançada: CP-.* \(mesmo fornecedor, código de referência e vencimento\)/);
+    expect(pv2.json.analise.resumo).toMatchObject({ criar: 0, erros: 0, fora: 3 });
+    expect(foraDe(pv2)[2]).toMatch(/^Já lançada: CP-.* \(mesmo fornecedor, código de referência e vencimento\)/);
   });
 
   it("fornecedor, categoria e conta de OUTRA empresa = erro na linha; a categoria de receita também", async () => {

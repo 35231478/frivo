@@ -412,7 +412,7 @@ describe.skipIf(!URL_PG)("Implantação, levas 3 e 4 (PostgreSQL real)", () => {
     expect((await carregarImplantacao("e2")).etapas.some((e) => e.dispensada)).toBe(false);
     // Etapa que não existe e sem permissão
     logar();
-    expect((await marcar({ etapa: "financeiro", dispensada: true })).status).toBe(400);
+    expect((await marcar({ etapa: "inexistente", dispensada: true })).status).toBe(400);
     expect((await marcar({ etapa: "contratos", dispensada: "sim" })).status).toBe(400);
     logar(montarPermissoes({ configuracoes: ["visualizar"] }));
     expect((await marcar({ etapa: "veiculos", dispensada: true })).status).toBe(403);
@@ -433,7 +433,7 @@ describe.skipIf(!URL_PG)("Implantação, levas 3 e 4 (PostgreSQL real)", () => {
     logar();
     // Valor desconhecido na coluna (dado velho, digitado à mão) é ignorado na leitura
     const { etapasDispensadas } = await import("@/lib/implantacao/servidor");
-    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { implantacaoDispensadas: ["contratos", "financeiro", "veiculos"] } });
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { implantacaoDispensadas: ["contratos", "faturamento", "veiculos"] } });
     expect(await etapasDispensadas("e1")).toEqual(["contratos", "veiculos"]);
   });
 
@@ -460,13 +460,13 @@ describe.skipIf(!URL_PG)("Implantação, levas 3 e 4 (PostgreSQL real)", () => {
     const c = await contarImplantacao("e1");
     expect(c).toMatchObject({ dadosEmpresa: false, logo: false, tiposOs: 0, usuarios: 1, clientes: 0, equipamentos: 0, produtosEstoque: 4, produtosComSaldo: 0, colaboradores: 3, veiculos: 1, contratos: 0, pmocs: 0, colaboradoresComApp: 0, servicos: 0, contasFinanceiras: 0, ordens: 0 });
     const a = await carregarImplantacao("e1");
-    expect(a.etapas.map((e) => e.id)).toEqual(["empresa", "clientes", "equipamentos", "fotosEquipamentos", "estoque", "colaboradores", "veiculos", "contratos", "servicos", "contas", "primeiraOs"]);
+    expect(a.etapas.map((e) => e.id)).toEqual(["empresa", "clientes", "equipamentos", "fotosEquipamentos", "estoque", "colaboradores", "veiculos", "contratos", "servicos", "contas", "financeiro", "primeiraOs"]);
     expect(a.progresso).toMatchObject({ feitas: 2, total: 7, pct: 28, completa: false });
     expect(a.progresso.proxima?.id).toBe("empresa");
     // Frota e Estoque desligados: as etapas somem e a conta muda
     await prisma.empresaModulo.createMany({ data: [{ empresaId: "e1", modulo: "veiculos", ativo: false }, { empresaId: "e1", modulo: "estoque", ativo: false }] }); esquecerModulos();
     const b = await carregarImplantacao("e1");
-    expect(b.etapas.map((e) => e.id)).toEqual(["empresa", "clientes", "equipamentos", "fotosEquipamentos", "colaboradores", "contratos", "servicos", "contas", "primeiraOs"]);
+    expect(b.etapas.map((e) => e.id)).toEqual(["empresa", "clientes", "equipamentos", "fotosEquipamentos", "colaboradores", "contratos", "servicos", "contas", "financeiro", "primeiraOs"]);
     expect(b.progresso).toMatchObject({ feitas: 1, total: 5, pct: 20 });
     // A outra empresa não entra na conta
     expect((await contarImplantacao("e2")).colaboradores).toBe(1);
