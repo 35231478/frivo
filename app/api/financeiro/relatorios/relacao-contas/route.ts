@@ -8,6 +8,7 @@ import { ladosDoPedido, ladosPermitidos, relacaoContasDaEmpresa } from "@/lib/fi
 import {
   desenharRelacaoContas, FORMATOS_EXPORTAR, geradoEmBR, linhasPlanilha, nomeDoArquivo, numeroCsv, titulosPlanilha, type FormatoExportar,
 } from "@/lib/financeiro/relacao-contas-exportar";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 const TIPOS: Record<FormatoExportar, string> = {
   pdf: "application/pdf",
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
     ...chipsDaUrl(Object.fromEntries(sp)),
     ...niveisDaUrl(Object.fromEntries([...new Set(sp.keys())].map((k) => [k, sp.getAll(k)]))),
   };
-  const relacao = await relacaoContasDaEmpresa(u.empresaId, params, agora);
+  const relacao = await relacaoContasDaEmpresa(u.empresaId, params, agora, semFolhaPara(u));
 
   let corpo: Buffer;
   if (formato === "pdf") {

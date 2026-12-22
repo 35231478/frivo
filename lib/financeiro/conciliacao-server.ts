@@ -35,6 +35,8 @@ import {
   paresSugeridos, PREFERENCIAS_PADRAO, resumoDasPendentes, somarDias, sugestaoDaLinha, DIAS_APROXIMADA, TIPOS_AUTOMACAO,
   type Automacao, type CandidatoFrivo, type LinhaBanco, type OrigemCandidato, type PreferenciasConciliacao, type SugestaoLancamento,
 } from "@/lib/financeiro/conciliacao";
+import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
+import { contasDeFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 type Tx = Prisma.TransactionClient;
 export type Resultado<T = object> = ({ ok: true } & T) | { ok: false; status: number; erro: string; campos?: Record<string, string> };
@@ -158,7 +160,7 @@ const nomeFornecedor = (c: Parameters<typeof fornecedorDaConta>[0]) => { const f
 /** A conta a receber com boleto que ainda vale no banco (só lê o status; o boleto não muda aqui) */
 const boletoValendo = (c: { id: string; boletoStatus: string | null }) => (c.boletoStatus === "EMITIDO" ? c.id : null);
 
-export async function candidatosDaConta(empresaId: string, contaId: string, de: string, ate: string, quantias: number[] = [], db: Db = prisma): Promise<CandidatoFrivo[]> {
+export async function candidatosDaConta(empresaId: string, contaId: string, de: string, ate: string, quantias: number[] = [], db: Db = prisma, semFolha = false): Promise<CandidatoFrivo[]> {
   const faixa = { gte: diaGravado(somarDias(de, -1)), lt: diaGravado(somarDias(ate, 2)) };
   const serve = (valor: number) => !quantias.length || quantias.includes(cent(valor));
   const noDia = (d: Date) => { const k = chaveDiaCivil(d); return k >= de && k <= ate; };
@@ -203,6 +205,9 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
       select: { id: true, numero: true, descricao: true, saldoRestante: true, dataVencimento: true, contaBancariaId: true, ...FORNECEDOR_DA_CONTA },
     }),
   ]);
+  // Sem a permissão Folha: o lançamento de folha entra sem nome, número nem link
+  const folha = semFolha ? await contasDeFolha(empresaId, [...pagamentos.map((p) => p.contaPagar.id), ...pagar.map((c) => c.id)], db) : new Set<string>();
+  const semNome = (id: string) => (folha.has(id) ? { descricao: ROTULO_FOLHA, nome: "", numero: "", href: "", folha: true } : {});
   const lista: CandidatoFrivo[] = [];
   for (const r of recebimentos) {
     const valor = reais(cent(dinheiroDoRecebimento(r)));
@@ -214,7 +219,7 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
     const valor = reais(cent(p.valor));
     if (!noDia(p.dataPagamento) || !serve(valor)) continue;
     const c = p.contaPagar;
-    lista.push({ chave: `p:${p.id}`, origem: "PAGAMENTO", tipo: "SAIDA", dia: chaveDiaCivil(p.dataPagamento), valor, descricao: c.descricao, nome: nomeFornecedor(c), numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: contaId });
+    lista.push({ chave: `p:${p.id}`, origem: "PAGAMENTO", tipo: "SAIDA", dia: chaveDiaCivil(p.dataPagamento), valor, descricao: c.descricao, nome: nomeFornecedor(c), numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: contaId, ...semNome(c.id) });
   }
   for (const t of transferencias) {
     const valor = reais(cent(t.valor));
@@ -233,7 +238,7 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
   for (const c of pagar) {
     const valor = reais(cent(c.saldoRestante));
     if (!c.dataVencimento || !noDia(c.dataVencimento) || !valor || !serve(valor)) continue;
-    lista.push({ chave: `cp:${c.id}`, origem: "PAGAR_ABERTA", tipo: "SAIDA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeFornecedor(c), numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: c.contaBancariaId });
+    lista.push({ chave: `cp:${c.id}`, origem: "PAGAR_ABERTA", tipo: "SAIDA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeFornecedor(c), numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: c.contaBancariaId, ...semNome(c.id) });
   }
   return lista;
 }
@@ -254,7 +259,7 @@ export interface TelaConciliacao {
 }
 
 /** As linhas pendentes do período da conta ({ de, ate } "AAAA-MM-DD"), cada uma com o par que o Frivo achou */
-export async function conciliacaoDaConta(empresaId: string, contaId: string, dias: { de: string; ate: string }, db: Db = prisma): Promise<TelaConciliacao> {
+export async function conciliacaoDaConta(empresaId: string, contaId: string, dias: { de: string; ate: string }, db: Db = prisma, semFolha = false): Promise<TelaConciliacao> {
   const faixa = { gte: diaGravado(dias.de), lte: diaGravado(dias.ate) };
   const [itens, antes, arquivadas, preferencias] = await Promise.all([
     db.extratoItem.findMany({
@@ -269,7 +274,7 @@ export async function conciliacaoDaConta(empresaId: string, contaId: string, dia
   const linhas = itens.map(linhaDaTela);
   const quantias = [...new Set(linhas.map((l) => Math.abs(cent(l.valor))))];
   const candidatos = linhas.length
-    ? await candidatosDaConta(empresaId, contaId, somarDias(dias.de, -DIAS_APROXIMADA), somarDias(dias.ate, DIAS_APROXIMADA), quantias, db)
+    ? await candidatosDaConta(empresaId, contaId, somarDias(dias.de, -DIAS_APROXIMADA), somarDias(dias.ate, DIAS_APROXIMADA), quantias, db, semFolha)
     : [];
   const pares = paresSugeridos(linhas, candidatos, preferencias);
   const sugestoes = await sugestoesDasLinhas(empresaId, linhas.filter((l) => !pares.has(l.id)), db);
@@ -653,16 +658,18 @@ export async function arquivadosDaConta(empresaId: string, contaId: string, dias
  * conta, "(Em branco)"), ainda sem conciliação, no período pedido ({ de, ate } "AAAA-MM-DD"), com a pesquisa na
  * descrição, no cliente ou fornecedor e no número.
  */
-export async function buscarLancamentos(empresaId: string, itemId: string, filtro: { de: string; ate: string; q?: string }, db: Db = prisma) {
+export async function buscarLancamentos(empresaId: string, itemId: string, filtro: { de: string; ate: string; q?: string }, db: Db = prisma, semFolha = false) {
   const item = await db.extratoItem.findFirst({ where: { id: itemId, empresaId }, select: { id: true, data: true, valor: true, descricao: true, documento: true, contaBancariaId: true } });
   if (!item) return null;
   const linha = linhaDaTela(item);
   const entrada = cent(item.valor) > 0;
-  const todos = await candidatosDaConta(empresaId, item.contaBancariaId, filtro.de, filtro.ate, [], db);
+  const todos = await candidatosDaConta(empresaId, item.contaBancariaId, filtro.de, filtro.ate, [], db, semFolha);
   const t = (filtro.q ?? "").trim().toLowerCase();
   const sem = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const candidatos = todos
     .filter((c) => (c.tipo === "ENTRADA") === entrada)
+    // O lançamento de folha oculto só aparece no valor da linha do banco: a lista não mostra o valor de cada pessoa
+    .filter((c) => !c.folha || cent(c.valor) === Math.abs(cent(item.valor)))
     .filter((c) => !t || sem(`${c.descricao} ${c.nome} ${c.numero}`).includes(sem(t)))
     .sort((a, b) => a.dia.localeCompare(b.dia) || a.descricao.localeCompare(b.descricao, "pt-BR"));
   return { linha, candidatos };

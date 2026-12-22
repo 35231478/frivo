@@ -557,3 +557,30 @@ html:has(.app-tecnico-rolagem) body {
   [data-form-secao] > [data-form-campo]:has(textarea) { max-width: 75%; }
   [data-form-secao] > [data-form-campo][data-campo-curto] { max-width: calc(18.75% - 0.75rem); min-width: 11rem; }
 }
+
+/*
+ * O rodapé das janelas e gavetas, como no Conta Azul (lib/ui/janela.ts e components/ui/padrao-janela.ts): a fileira de
+ * botões no fim do conteúdo, numa linha só, com o Cancelar à esquerda e a ação à direita. Dentro do conteúdo que rola,
+ * ela fica presa embaixo, com a linha em cima e o fundo branco: só o meio rola.
+ */
+[data-rodape-janela] {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+[data-rodape-janela] > [data-cancelar-janela] { order: -1; margin-right: auto; }
+[data-corpo-janela] [data-rodape-janela] {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-left: -1.25rem;
+  margin-right: -1.25rem;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid theme("colors.surface.border");
+  background: #fff;
+}
+/* Com o rodapé, o conteúdo não tem respiro embaixo: o rodapé encosta na borda da janela */
+[data-corpo-janela]:has([data-rodape-janela]) { padding-bottom: 0; }

@@ -18,6 +18,8 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { espelharRespostasDaAtividade } from "@/lib/formularios/modelo-novo";
+import { espelharChecklistDaAtividade } from "@/lib/formularios/checklist-novo";
 import { STATUS_BLOQUEADOS } from "@/lib/execucao/dados";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
@@ -160,6 +162,8 @@ export async function desvincularEquipamento(ctx: ContextoExecucao, d: Desvincul
       await tx.checklistResposta.updateMany({ where: onde, data: para });
       await tx.fotoAtendimento.updateMany({ where: onde, data: para });
       await tx.respostaFormularioEquipamento.updateMany({ where: onde, data: para });
+      await espelharRespostasDaAtividade(tx, empresaId, atividadeId);
+      await espelharChecklistDaAtividade(tx, empresaId, atividadeId);
       await tx.atividadeMaterial.updateMany({ where: { ...onde, empresaId }, data: para });
       await tx.osAnexo.updateMany({ where: { ...onde, ordemServicoId: osId }, data: para });
       // A ocorrência automática ainda não vista acompanha a resposta (o escritório vê o equipamento certo)
@@ -197,6 +201,8 @@ export async function desvincularEquipamento(ctx: ContextoExecucao, d: Desvincul
     await tx.checklistResposta.deleteMany({ where: onde });
     await tx.fotoAtendimento.deleteMany({ where: onde });
     await tx.respostaFormularioEquipamento.deleteMany({ where: onde });
+    await espelharRespostasDaAtividade(tx, empresaId, atividadeId);
+      await espelharChecklistDaAtividade(tx, empresaId, atividadeId);
     if (linhas.materiais.length) await tx.atividadeMaterial.updateMany({ where: { id: { in: linhas.materiais.map((m) => m.id) } }, data: { equipamentoId: null } });
     await tx.atividadeEquipamento.delete({ where: { id: vinculo.id } });
     return r.id;
@@ -317,6 +323,8 @@ export async function recuperarRemovido(ator: { empresaId: string; usuarioId: st
       if (d.respostas.length) await tx.checklistResposta.createMany({ data: d.respostas });
       if (d.fotos.length) await tx.fotoAtendimento.createMany({ data: d.fotos });
       if (d.formulario.length) await tx.respostaFormularioEquipamento.createMany({ data: d.formulario });
+      await espelharRespostasDaAtividade(tx, ator.empresaId, r.atividadeId);
+      await espelharChecklistDaAtividade(tx, ator.empresaId, r.atividadeId);
       if (d.materiais.length) await tx.atividadeMaterial.updateMany({ where: { id: { in: d.materiais }, atividadeId: r.atividadeId, empresaId: ator.empresaId, equipamentoId: null }, data: { equipamentoId: r.equipamentoId } });
       await tx.osEquipamentoRemovido.update({ where: { id: r.id }, data: { recuperadoEm: new Date(), recuperadoPorId: ator.usuarioId } });
     });

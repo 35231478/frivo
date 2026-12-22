@@ -8,6 +8,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { PRESETS, permissoesExcedentes, type Permissoes } from "@/lib/permissoes";
 import { ErroPacote, type AtorPacote } from "@/lib/contador/pacote-server";
 import { MSG_SEM_PERMISSAO, MSG_SEM_PERMISSAO_FECHAMENTO } from "@/lib/contador/pacote";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 export const SEM_CACHE = { "Cache-Control": "private, no-store" };
 
@@ -18,7 +19,7 @@ export async function guardaDoPacote(): Promise<{ ator: AtorPacote; resposta?: u
   if (permissoesExcedentes(u.permissoes as Permissoes, PRESETS.CONTADOR, u.role).length) {
     return { resposta: NextResponse.json({ erro: MSG_SEM_PERMISSAO }, { status: 403, headers: SEM_CACHE }) };
   }
-  return { ator: { id: u.id, nome: u.name ?? "", empresaId: u.empresaId } };
+  return { ator: { id: u.id, nome: u.name ?? "", empresaId: u.empresaId, semFolha: semFolhaPara(u) } };
 }
 
 /**
@@ -32,7 +33,7 @@ export async function guardaDoFechamento(): Promise<{ ator: AtorPacote; resposta
   if (permissoesExcedentes(u.permissoes as Permissoes, PRESETS.CONTADOR, u.role).length) {
     return { resposta: NextResponse.json({ erro: MSG_SEM_PERMISSAO_FECHAMENTO }, { status: 403, headers: SEM_CACHE }) };
   }
-  return { ator: { id: u.id, nome: u.name ?? "", empresaId: u.empresaId } };
+  return { ator: { id: u.id, nome: u.name ?? "", empresaId: u.empresaId, semFolha: semFolhaPara(u) } };
 }
 
 export async function responderPacote(fazer: () => Promise<Response>): Promise<Response> {

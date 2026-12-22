@@ -18,6 +18,7 @@ import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { pessoaDaLinha, ROTULO_SITUACAO_EXTRATO } from "@/lib/financeiro/extrato";
 import { categoriaDaConta } from "@/lib/financeiro/categoria";
 import { relacaoContasDaEmpresa } from "@/lib/financeiro/relacao-contas-server";
+import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { chipsDaUrl, diasDoMes, niveisDaUrl, rotuloMes, type ParamsRelacao } from "@/lib/financeiro/relacao-contas";
 import { desenharRelacaoContas, linhasPlanilha, titulosPlanilha } from "@/lib/financeiro/relacao-contas-exportar";
 import { desenharTabela, planilhaDaTabela } from "@/lib/relatorios/tabela-exportar";
@@ -31,6 +32,9 @@ export interface CtxFechamento { empresa: string; logo: string | null; geradoEm:
 /** A conta financeira que não é cartão de crédito (o tipo é opcional: nulo é conta comum) */
 const SEM_CARTAO = [{ tipo: null }, { tipo: { not: "CARTAO_CREDITO" } }];
 const STATUS_NFSE_SEM_FIM = ["ENVIANDO", "PROCESSANDO", "REJEITADO", "INTERROMPIDO"];
+
+/** Sem nome nem valor: quem baixou não tem a permissão Custo de pessoal */
+export const PENDENCIA_FOLHA = "Comprovantes da folha de pagamento: fora do pacote, pedem a permissão Custo de pessoal";
 
 const brl = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
@@ -51,9 +55,9 @@ async function contasDoMes(empresaId: string, instante: { gte?: Date; lt?: Date 
 }
 
 /** O extrato do mês de uma conta, como tabela (PDF e planilha): só o que aconteceu, do saldo inicial ao final */
-async function extratoDaConta(empresaId: string, conta: { id: string; nome: string }, mes: string, agora: Date) {
+async function extratoDaConta(empresaId: string, conta: { id: string; nome: string }, mes: string, agora: Date, semFolha = false) {
   const dias = diasDoMes(mes);
-  const e = await extratoDaEmpresa(empresaId, { de: dias.de, ate: dias.ate, ordem: "asc" }, agora, prisma, { contaTravada: conta.id });
+  const e = await extratoDaEmpresa(empresaId, { de: dias.de, ate: dias.ate, ordem: "asc" }, agora, prisma, { contaTravada: conta.id, semFolha });
   const categorias = await prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } });
   const linhas: LinhaTabela[] = [{ celulas: [brl(dias.de), "Saldo anterior", "", null, e.saldoAnterior], estilo: "secao" }];
   let saldo = e.saldoAnterior, movimentos = 0, naoConciliados = 0;
@@ -102,8 +106,12 @@ export interface ArquivosDoFechamento {
   comprovantes: number;
 }
 
-/** Os arquivos do fechamento (além das notas, da DRE e da relação pela competência, que o pacote já tinha) */
-export async function arquivosDoFechamento(empresaId: string, mes: string, agora: Date, ctx: CtxFechamento): Promise<ArquivosDoFechamento> {
+/**
+ * Os arquivos do fechamento (além das notas, da DRE e da relação pela competência, que o pacote já tinha).
+ * `semFolha` (o padrão, como em montarPacote): a relação e os extratos levam a linha "Folha de pagamento" com a soma, e os
+ * comprovantes e anexos da folha ficam fora (o arquivo tem o nome e o valor da pessoa), com o aviso no LEIA-ME.
+ */
+export async function arquivosDoFechamento(empresaId: string, mes: string, agora: Date, ctx: CtxFechamento, semFolha = true): Promise<ArquivosDoFechamento> {
   const dias = diasDoMes(mes);
   const instante = periodoInstanteBR(dias.de, dias.ate)!;
   const arquivos: ArquivoZip[] = [];
@@ -111,7 +119,7 @@ export async function arquivosDoFechamento(empresaId: string, mes: string, agora
 
   // As contas pagas e recebidas no mês, pela data da baixa
   const params: ParamsRelacao = { mes, filtro: "baixa", lados: ["receber", "pagar"], ...chipsDaUrl({}), ...niveisDaUrl({}) };
-  const relacao = await relacaoContasDaEmpresa(empresaId, params, agora);
+  const relacao = await relacaoContasDaEmpresa(empresaId, params, agora, semFolha);
   const { pdf } = await desenharRelacaoContas({ relacao, params, empresa: ctx.empresa, logo: ctx.logo, geradoEm: ctx.geradoEm });
   arquivos.push({ nome: `relatorios/contas-pagas-e-recebidas-${mes}.pdf`, bytes: pdf });
   const planilha = gerarXlsx([{ nome: "Pagas e recebidas", linhas: [titulosPlanilha(params), ...linhasPlanilha(relacao)], larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16] }]);
@@ -120,7 +128,7 @@ export async function arquivosDoFechamento(empresaId: string, mes: string, agora
   // O extrato de cada conta financeira
   const contas = await contasDoMes(empresaId, instante);
   for (const c of contas) {
-    const { relatorio } = await extratoDaConta(empresaId, c, mes, agora);
+    const { relatorio } = await extratoDaConta(empresaId, c, mes, agora, semFolha);
     const { pdf: p } = await desenharTabela({ relatorio, empresa: ctx.empresa, logo: ctx.logo, geradoEm: ctx.geradoEm });
     arquivos.push({ nome: `extratos/${relatorio.arquivo}.pdf`, bytes: p });
     arquivos.push({ nome: `extratos/${relatorio.arquivo}.xlsx`, bytes: new Uint8Array(planilhaDaTabela(relatorio, ctx.geradoEm)) });
@@ -128,14 +136,17 @@ export async function arquivosDoFechamento(empresaId: string, mes: string, agora
 
   // Comprovantes: o do pagamento da despesa e os anexos das contas pagas e recebidas no mês
   let comprovantes = 0;
-  const pagamentos = await prisma.pagamentoContaPagar.findMany({
+  const todosPagamentos = await prisma.pagamentoContaPagar.findMany({
     where: { contaPagar: { empresaId }, estornadoEm: null, dataPagamento: instante },
     select: {
       id: true, dataPagamento: true, comprovante: true, contaPagarId: true,
-      contaPagar: { select: { descricao: true, fornecedor: true } },
+      contaPagar: { select: { descricao: true, fornecedor: true, _count: { select: { anexos: true } } } },
     },
     orderBy: { dataPagamento: "asc" },
   });
+  const folha = await folhaOculta(empresaId, semFolha);
+  const pagamentos = todosPagamentos.filter((p) => !folha.has(p.contaPagarId));
+  if (todosPagamentos.some((p) => folha.has(p.contaPagarId) && (p.comprovante || p.contaPagar._count.anexos))) pendencias.push(PENDENCIA_FOLHA);
   for (const p of pagamentos) {
     if (!p.comprovante) continue;
     const a = arquivoDeDataUrl(p.comprovante);

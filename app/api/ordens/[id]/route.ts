@@ -19,6 +19,7 @@ import { liberarDevolvidosAoReabrir } from "@/lib/estoque/separacao-server";
 import { acertarVendaDaOs } from "@/lib/estoque/venda-server";
 import { motivoNaoReabrirCancelada } from "@/lib/os/substituida";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
+import { concluidaTravada, MSG_CONCLUIDA_PEDE_REABRIR } from "@/lib/os/reabrir";
 import { cancelarOs, statusHttp } from "@/lib/acoes-massa/regras";
 import { ehSolicitacaoPendente } from "@/lib/solicitacoes";
 import { prisma } from "@/lib/prisma";
@@ -229,6 +230,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (tipoOsId && (typeof tipoOsId !== "string" || !(await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true } }))))
     return erroNoCampo("tipoOsId", "Tipo de OS inválido.");
 
+  // Decisão de 22/12: a situação de uma OS concluída só muda com "Reabrir OS" (os campos seguem com Editar)
+  const mudaSituacao = (status !== undefined && status !== existente.status) || (body.voltarAutomatico === true && existente.statusManual);
+  if (mudaSituacao && concluidaTravada(existente.status, session.user!.permissoes, session.user!.role))
+    return NextResponse.json({ erro: MSG_CONCLUIDA_PEDE_REABRIR }, { status: 403 });
+
   // Central da OS: "Voltar ao automático" desliga o ajuste manual e recalcula pelos fatos
   if (body.voltarAutomatico === true) {
     if (existente.status === "CANCELADA")
@@ -416,7 +422,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa." }, { status: 409 });
 
   // Mesma regra da ação em massa (lib/acoes-massa/regras.ts)
-  const r = await cancelarOs(id, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", motivo }, { recusa });
+  const r = await cancelarOs(id, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", motivo, role: session.user!.role, permissoes: session.user!.permissoes }, { recusa });
   if (!r.ok) return NextResponse.json({ erro: r.motivo }, { status: statusHttp(r) });
   return NextResponse.json({ ok: true, status: "CANCELADA" });
 }

@@ -101,7 +101,7 @@ export function proximaOrdem(atual: Ordem, campo: string): Ordem {
 }
 
 /* ───────── Busca ───────── */
-const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+export const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
 /**
  * CNPJ/CPF gravados COM máscara: quem digita só os números ("11222333") também acha

@@ -20,6 +20,7 @@ import { NextRequest } from "next/server";
 import { PRESETS, montarPermissoes } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
+process.env.AUTH_SECRET ||= "segredo-de-teste";
 const SCHEMA = `teste_pacote_contador_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
 const XML_4800 = readFileSync(path.join(__dirname, "fixtures/nfe/nfe-4800-refrigas.xml"), "utf8");
@@ -223,10 +224,10 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
     expect(m.anexos).toBeUndefined();
     expect(m.variaveis.mensagem_pacote).toContain("vai pelo botão abaixo");
     const link: string = m.variaveis.link_pacote;
-    expect(link).toMatch(/\/api\/publico\/pacote-contador\/[\w-]{40,}$/);
+    expect(link).toMatch(/\/api\/publico\/pacote-contador\/[\w-]+\.[\w-]+\.[\w-]{43}$/);
+    expect(new Set(correio.enviados.map((e) => e.variaveis.link_pacote)).size).toBe(correio.enviados.length); // um link por contador
     const token = link.split("/").pop()!;
     const linha = await prisma.pacoteContadorEnvio.findUnique({ where: { id: r.d.envio.id } });
-    expect(linha.tokenHash).toBe(createHash("sha256").update(token).digest("hex"));
     expect(JSON.stringify(linha)).not.toContain(token);
 
     plug.grande = false;
@@ -243,6 +244,42 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
     expect((await rotaLink.GET(new NextRequest(`http://localhost/api/publico/pacote-contador/${falso}`, IP), { params: Promise.resolve({ token: falso }) })).status).toBe(404);
     expect(await prisma.tentativaAcesso.count({ where: { tipo: "PACOTE_CONTADOR_PUBLICO" } })).toBe(2);
   }, 60_000);
+
+  it("link: revogar um contador derruba o dele na hora e o do outro segue; e-mail trocado, empresa desativada e token mexido também recusam", async () => {
+    plug.grande = true;
+    await prisma.tentativaAcesso.deleteMany({ where: { tipo: "PACOTE_CONTADOR_PUBLICO" } });
+    const r = await enviar("2026-11");
+    plug.grande = false;
+    sessao.atual = null;
+    const tokenDe = (email: string) => correio.enviados.find((m) => m.para === email).variaveis.link_pacote.split("/").pop() as string;
+    let ip = 0;
+    const abrir = async (token: string) =>
+      (await rotaLink.GET(new NextRequest("http://localhost/x", { headers: { "x-forwarded-for": `203.0.113.${20 + ip++}` } }), { params: Promise.resolve({ token }) })).status;
+    const renata = tokenDe("renata@contabil.exemplo"), joao = tokenDe("joao@contabil.exemplo");
+    expect([await abrir(renata), await abrir(joao)]).toEqual([200, 200]);
+
+    await prisma.usuario.update({ where: { id: "uC1" }, data: { ativo: false } });
+    expect([await abrir(renata), await abrir(joao)]).toEqual([410, 200]);
+    // O link de um não vira o do outro trocando o id
+    expect(await abrir(renata.replace("uC1", "uC2"))).toBe(404);
+    // O perfil deixou de ser de contador, o login passou para outro e-mail ou a empresa foi desativada
+    for (const [modelo, id, dado, volta] of [
+      ["usuario", "uC2", { perfilAcessoId: null }, { perfilAcessoId: "pCont1" }],
+      ["usuario", "uC2", { email: "novo@contabil.exemplo" }, { email: "joao@contabil.exemplo" }],
+      ["empresa", "e1", { ativo: false }, { ativo: true }],
+    ] as const) {
+      await prisma[modelo].update({ where: { id }, data: dado });
+      expect(await abrir(joao), JSON.stringify(dado)).toBe(410);
+      await prisma[modelo].update({ where: { id }, data: volta });
+    }
+
+    // O link de antes, um só para todos: para quando um dos que receberam perde o acesso
+    const antigo = randomBytes(32).toString("base64url");
+    await prisma.pacoteContadorEnvio.update({ where: { id: r.d.envio.id }, data: { tokenHash: createHash("sha256").update(antigo).digest("hex") } });
+    expect(await abrir(antigo)).toBe(410);
+    await prisma.usuario.update({ where: { id: "uC1" }, data: { ativo: true } });
+    expect(await abrir(antigo)).toBe(200);
+  }, 120_000);
 
   it("e-mail da empresa não configurado, mês inválido ou futuro: recusa sem montar", async () => {
     correio.configurado = false;

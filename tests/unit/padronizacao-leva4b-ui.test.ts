@@ -1122,12 +1122,17 @@ describe("padrão da casa nas telas da leva", () => {
     // A resposta nunca traz foto (o map descarta os itens), então isto só se vê no código: a leitura
     // da lista pede apenas o `alerta` de cada item. Sem isso, uma página de 200 checklists traria
     // dezenas de MB de base64 do banco para contar alertas.
+    // Formulários, modelo único: os itens vêm de lib/formularios/veiculo-novo (modelo novo ou tabelas de hoje); a lista
+    // pede sem foto, e o leitor, com `semFoto`, não seleciona a foto em nenhum dos dois caminhos.
     const src = fonte("app/api/checklists/route.ts");
     const lista = src.slice(src.indexOf("export async function GET"), src.indexOf("export async function POST"));
-    expect(lista).toContain("itens: { select: { alerta: true } }");
+    expect(lista).toContain("{ semFoto: true }");
     expect(lista).not.toMatch(/\bfoto\b/);
+    const leitor = fonte("lib/formularios/veiculo-novo.ts");
+    expect(leitor).toContain("foto: !o.semFoto");
+    expect(leitor).toContain("arquivos: !o.semFoto");
     // o detalhe, sim, traz a foto (é o que ele mostra)
-    expect(fonte("app/api/checklists/[id]/route.ts")).toContain("itens: { include: { itemTemplate:");
+    expect(fonte("app/api/checklists/[id]/route.ts")).toContain("itensDosChecklistsVeiculo(empresaId, [id])");
   });
 
   it("as abas de situação são o mesmo componente no cadastro padrão, nos formulários, nos modelos e nos checklists", () => {
