@@ -84,13 +84,21 @@ No painel "Montar equipes" (Equipes) o robô ainda marca itens da lista interna 
 | O funil some: ao lado do período, a faixa dos contadores (Em aberto, Aprovados, Recusados, Total, Aguardando pedido) ficava com 19 px, sem nada à vista nem onde tocar | lista de Orçamentos | `components/orcamento/orcamentos-periodo.tsx`: no celular os contadores descem para a linha de baixo, com rolagem para o lado (como a lista de OS); no computador, igual. O robô passou a acusar "rolagem espremida" | idem |
 | X de remover (18 px) e "Tornar responsável" (20 px de altura) | quem executa: nova OS, gerar OS do orçamento, editar atividade | `components/os/seletor-tecnicos.tsx`: 44 px de toque abaixo do lg, sem mudar a altura do chip; mais folga entre as linhas | idem |
 
+## Corrigido na terceira rodada
+
+| Problema | Onde aparecia | Correção | Teste |
+|---|---|---|---|
+| Com o aparelho deitado (844 px) o título cortava ("Contas a…") ou sumia, e "Imprimir" passava da tela | Contas a pagar e Contas a receber | `components/financeiro/contas-pagar-view.tsx` e `contas-receber-view.tsx`: abaixo do lg o título fica inteiro e os botões descem para a linha de baixo; no computador, igual | `tests/unit/app-gestor-celular-2.test.ts` |
+| "Faturar o mês" não aparecia no celular (só do md para cima e fora do Mais opções) | Contas a receber | o item entra no Mais opções do celular, com a mesma permissão do botão | idem; `tests/unit/lista-receber-ui.test.ts` |
+| A coluna Descrição (260 px, sem quebrar linha) tomava a tela e os meses ficavam fora | DRE e Visão de caixa | `components/financeiro/dre-view.tsx`: abaixo do sm a coluna fica estreita e quebra linha, como no DRE por centro de custo | `tests/unit/app-gestor-celular-2.test.ts` |
+| Com a internet lenta o botão só desligava e girava o ícone; não dizia que estava salvando | botões de salvar (Salvar, Cadastrar, Criar, Registrar) | `components/ui/button.tsx`: abaixo do lg, "Salvando…" no lugar do rótulo enquanto espera, e `aria-busy`; outras ações e o computador, iguais | `tests/unit/botao-salvando.test.ts` |
+| A área de toque do ⓘ (44 px) era cortada pela faixa que rola: 9 de 16 pontos de toque caíam no botão | faixa de totais (Contas a pagar e a receber, Extrato, Competência) | `app/globals.css`: no celular a área desce para dentro do card; o ícone fica no mesmo lugar | `tests/unit/app-gestor-celular-2.test.ts` |
+
 ## Pendente
 
 | Problema | Onde | Motivo de ficar para depois |
 |---|---|---|
 | Leitor de QR (folha que sobe) sem a área segura | Nova OS › equipamento, execução da atividade | o componente é usado sobretudo pelo app do técnico (outra sessão) |
-| Título cortado com o aparelho deitado ("Contas a…") | Contas a pagar e a receber | os dois arquivos estão em 4 PRs abertos (1242, 1250, 1253, 1264) |
-| "Faturar o mês" some no celular (só `md:` para cima e fora do Mais opções) | Contas a receber | mesmo arquivo dos PRs acima |
 | Tabela larga no celular (rola para o lado dentro do quadro) | relatórios DRE, DRE por centro de custo, visão de caixa, baixas, relação de contas; itens do contrato | tabela por mês é larga por natureza; virar cartão é mudança de tela, não de componente |
 
 Conferido no aparelho depois da correção e retirado da lista: as telas de configurações abrem na gaveta comum e o Salvar fica acima da barra de início; o painel "Montar equipes" rola inteiro com o topo e o rodapé à vista; a ajuda do Horário comercial abre abaixo do relógio; o erro de hidratação não se repetiu (Chrome no fuso de São Paulo e em UTC); o salvar lento mostra o botão desligado com o ícone girando (o robô procurava o texto).

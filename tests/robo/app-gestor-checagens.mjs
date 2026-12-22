@@ -34,7 +34,16 @@ export function lerLayoutCelular({ topo, baixo, fase }) {
     if (r.width < 1 || r.height < 1) return false;
     const s = getComputedStyle(el);
     if (s.visibility === "hidden" || s.display === "none" || Number(s.opacity) === 0) return false;
-    return !el.closest("[aria-hidden=true], [inert], .sr-only");
+    if (el.closest("[aria-hidden=true], [inert], .sr-only")) return false;
+    // recortado por inteiro por um pai com overflow hidden/clip (a seção recolhida "Instalação, garantia e
+    // observações" guarda os campos com altura, mas fora do recorte): não está na tela
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const o = getComputedStyle(p);
+      if (!/hidden|clip/.test(o.overflowX + o.overflowY)) continue;
+      const q = p.getBoundingClientRect();
+      if (r.bottom <= q.top + 1 || r.top >= q.bottom - 1 || r.right <= q.left + 1 || r.left >= q.right - 1) return false;
+    }
+    return true;
   };
   const nome = (el) => (el.getAttribute("aria-label") || el.innerText || el.getAttribute("title") || el.getAttribute("placeholder") || el.value || "").trim().replace(/\s+/g, " ").slice(0, 60);
   const assinatura = (el) => {
