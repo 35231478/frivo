@@ -225,6 +225,9 @@ function relatorio(ms: Medida[]): string {
   const perfis: [QuemForm, string][] = [["dono", "Dono"], ["gestor", "Gestor"], ["tecnico", "Técnico (só as atividades dele)"], ["vendedor", "Vendedor (só as OS dele)"], ["sem_os", "Perfil sem OS"]];
   const tracos: [Traco, string][] = [["periodo", "período"], ["cliente", "cliente"], ["equipamento", "equipamento"], ["medida", "medida"], ["repeticao", "o que se repete"], ["escopo", "escopo"], ["permissao", "permissão"], ["erro", "erro de português"], ["nao_sabe", "fora do Frivo"]];
   const total = ms.reduce((s, m) => s + m.custoUsd, 0);
+  const ROTULO = { sem_acesso: "sem acesso", nao_encontrado: "não encontrado", escolher: "pergunta qual", nao_sabe: "fora do Frivo" } as Record<string, string>;
+  const naTela = (m: Medida) => m.caso.espera.tipo === "alertas" ? `${m.esperado} ${m.esperado === 1 ? "atendimento" : "atendimentos"}`
+    : m.caso.espera.tipo === "repeticoes" ? (m.esperado ? `${m.esperado} vezes` : "nada se repete") : ROTULO[m.caso.espera.tipo];
   const ferr = (c: CasoForm) => c.chamar.map((x) => x.ferramenta).join(", ") || "nenhuma";
   return [
     "# A prova da Frivo IA lendo os formulários",
@@ -245,7 +248,7 @@ function relatorio(ms: Medida[]): string {
     "",
     "| # | Quem | Pergunta | Ferramenta | Na tela | Custo | Resultado |",
     "| --- | --- | --- | --- | --- | --- | --- |",
-    ...ms.map((m) => `| ${m.caso.id} | ${m.caso.quem} | ${m.caso.pergunta.replace(/\|/g, "/")} | ${ferr(m.caso)} | ${m.caso.espera.tipo === "alertas" ? `${m.esperado} atendimentos` : m.caso.espera.tipo === "repeticoes" ? `${m.esperado} vezes` : m.caso.espera.tipo.replace("_", " ")} | ${usd(m.custoUsd)} | ${m.falhas.length ? `falhou: ${m.falhas.join("; ").replace(/\|/g, "/")}` : "certa"} |`),
+    ...ms.map((m) => `| ${m.caso.id} | ${m.caso.quem} | ${m.caso.pergunta.replace(/\|/g, "/")} | ${ferr(m.caso)} | ${naTela(m)} | ${usd(m.custoUsd)} | ${m.falhas.length ? `falhou: ${m.falhas.join("; ").replace(/\|/g, "/")}` : "certa"} |`),
     "",
   ].join("\n");
 }
