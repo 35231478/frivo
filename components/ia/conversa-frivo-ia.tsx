@@ -359,7 +359,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
           </button>
         </div>
         {(voz.ouvindo || voz.aviso) && (
-          <p className={cn("text-xs mt-1.5", pagina && "max-w-3xl mx-auto px-4", voz.aviso ? "text-atencao-texto" : "text-ink-muted")} data-voz-estado aria-live="polite">
+          <p /* largura-propria: conversa da Frivo IA: o aviso do microfone alinhado à caixa de pergunta (lib/layout/largura-conteudo.ts) */ className={cn("text-xs mt-1.5", pagina && "max-w-3xl mx-auto px-4", voz.aviso ? "text-atencao-texto" : "text-ink-muted")} data-voz-estado aria-live="polite">
             {voz.aviso ?? "Ouvindo. Ao parar de falar, a pergunta é enviada."}
           </p>
         )}
