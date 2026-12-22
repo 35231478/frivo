@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
 import { anoBR } from "@/lib/fuso";
 import { mapaDeModulos } from "@/lib/modulos/servidor";
-import { relatoriosVisiveis, type GrupoRelatorios } from "@/lib/financeiro/relatorios";
+import { modulosDoCatalogo, relatoriosVisiveis, type GrupoRelatorios } from "@/lib/financeiro/relatorios";
 import type { Permissoes } from "@/lib/permissoes";
 import {
   MSG_PERSONALIZADO, acharRelatorio, paramsDoCatalogo, podeAlterarPersonalizado, relatorioDoHref, relatoriosPersonalizaveis,
@@ -16,12 +16,10 @@ export interface QuemPersonaliza { id: string; empresaId: string; role?: string 
 
 type Resultado<T = object> = ({ ok: true } & T) | { ok: false; status: number; erro: string };
 
-/** Os módulos que o catálogo de relatórios consulta (os mesmos da página Relatórios, app/(dashboard)/financeiro/relatorios) */
-export const MODULOS_RELATORIOS = ["financeiro", "estoque", "contratos", "relatorios"] as const;
-
 /** Os relatórios que esta pessoa pode abrir e personalizar (as mesmas regras da página Relatórios) */
 export async function gruposPersonalizaveis(u: QuemPersonaliza): Promise<GrupoRelatorios[]> {
-  const modulos = await mapaDeModulos(u.empresaId, [...MODULOS_RELATORIOS]);
+  // Todos os módulos que o catálogo exige (os mesmos da página Relatórios)
+  const modulos = await mapaDeModulos(u.empresaId, modulosDoCatalogo());
   return relatoriosPersonalizaveis(relatoriosVisiveis(anoBR(), { permissoes: u.permissoes, role: u.role ?? undefined }, (m) => modulos[m] !== false));
 }
 
