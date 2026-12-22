@@ -208,13 +208,6 @@ export class Desenho {
   }
 
   /** Título de seção: numeração, nome e a linha do acento embaixo */
-  /** O título grande do documento: quebra em linhas em vez de sair pela margem. `depois`: da última linha ao que vem */
-  tituloGrande(texto: string, tamanho: number, depois: number) {
-    const linhas = this.linhas(texto, this.util, tamanho, this.negrito);
-    linhas.forEach((t, i) => { this.escrever(t, MARGEM, this.y + i * tamanho * 1.2, { tamanho, fonte: this.negrito }); });
-    this.y += (Math.max(1, linhas.length) - 1) * tamanho * 1.2 + depois;
-  }
-
   secao(numero: number, titulo: string) {
     // o título (36) e o começo do que vem embaixo: nunca o título sozinho no fim da folha
     this.garantir(96);
