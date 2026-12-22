@@ -1,4 +1,5 @@
 import { MarcaCancelado } from "@/components/orcamento/marca-cancelado";
+import { rotuloDiaCurto, textoVigencia } from "@/lib/orcamentos/recorrencia";
 import {
   formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone,
   aplicarVariaveis, LABELS_PERIODICIDADE, LABELS_PERFIL_FATURAMENTO,
@@ -93,7 +94,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
   const vars: Record<string, string> = {
     cliente_nome: cliente.nomeFantasia ?? cliente.nome,
     valor_mensal: formatarMoeda(n(o.valorMensal)),
-    vigencia: o.vigenciaMeses ? `${o.vigenciaMeses} meses` : "—",
+    vigencia: textoVigencia(o.vigenciaMeses),
     frequencia: freqLabel,
     data_inicio: o.dataInicioContrato ? formatarData(o.dataInicioContrato) : "—",
     responsavel_tecnico: responsavelTecnico?.nome ?? "—",
@@ -164,12 +165,12 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
           </div>
 
           <div className="grid grid-cols-2 gap-x-8 gap-y-3 text-sm">
-            <Linha rotulo="Vigência" valor={o.vigenciaMeses ? `${o.vigenciaMeses} meses` : "—"} />
+            <Linha rotulo="Vigência" valor={textoVigencia(o.vigenciaMeses)} />
             <Linha rotulo="Dia de execução" valor={o.diaExecucao ? `Dia ${o.diaExecucao}` : "—"} />
             <Linha rotulo="Início" valor={o.dataInicioContrato ? formatarData(o.dataInicioContrato) : "—"} />
             <Linha rotulo="Término" valor={o.dataFimContrato ? formatarData(o.dataFimContrato) : "—"} />
             <Linha rotulo="Condição de pagamento" valor={o.condicaoPagamento || "—"} />
-            <Linha rotulo="Dia de faturamento" valor={o.diaFaturamento ? `Dia ${o.diaFaturamento}` : "—"} />
+            <Linha rotulo="Dia de faturamento" valor={rotuloDiaCurto(o.diaFaturamento) ?? "—"} />
             <Linha rotulo="Perfil de faturamento" valor={o.perfilFaturamento ? LABELS_PERFIL_FATURAMENTO[o.perfilFaturamento] ?? o.perfilFaturamento : "—"} />
             <Linha rotulo="Exige PC antes da NF" valor={o.exigePcAntesNf ? "Sim" : "Não"} />
             {responsavelTecnico && <Linha rotulo="Responsável técnico" valor={rotuloRt(responsavelTecnico)} />}
