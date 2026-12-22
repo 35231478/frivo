@@ -20,17 +20,22 @@ As telas foram abertas de verdade na base de QA local, com os dados de demonstra
 | Estoque, ficha do produto | frase solta sob Dados fiscais | foi para a ⓘ de Dados fiscais |
 | Folha, planilha de importação | se você marcar… / antes de você conferir… | com "atualizar existentes" marcado / antes da conferência da prévia e da confirmação |
 | App do colaborador, OS de outro | Esta OS não está atribuída a você. / Esta OS não é sua. | Esta OS não está atribuída a este colaborador. / Esta OS é de outro colaborador. |
-| Configurações, cadastros | Não deu para… / Não dá para excluir… / Não dá para desfazer. | Não foi possível… / Exclusão bloqueada… / Esta ação não pode ser desfeita. |
 | Configurações, Módulos (ⓘ) | 28 palavras, "Nada é apagado" | duas frases; "Nada é excluído" |
 | Configurações, Comissões, Orçamento, Marcadores, Pendências técnicas, Inter (ⓘ) | "dá para…", "não consegue", frases acima de 25 palavras | voz impessoal, frases curtas |
 | Configurações, modelo de WhatsApp (exemplo) | Olá {{1}}, seu atendimento… | Olá, {{1}}. O atendimento… |
-| Dono do Frivo | "As empresas que usam o Frivo. Área só do dono do Frivo." / trilha "Admin" | "Área do dono do Frivo." / trilha "Administração" |
+| Dono do Frivo, trilha | Admin (tirado da URL) | Administração |
+| Dono do Frivo, inativar empresa | Ninguém da empresa consegue entrar até ser reativada. Nenhum dado é apagado. | O acesso da empresa fica bloqueado até a reativação. Nenhum dado é excluído. |
 
 O teste de despoluição desceu: tom de 39 para 33 e frase longa de 24 para 20.
 
 ## Prints (dados de demonstração)
 
-Em `docs/linguagem/prints/`: obra-custo, obra-entrega, estoque-dados-fiscais e admin-empresas, cada um com `-antes-` e `-depois-`, em 1440 e 390. De licitacao-nova há o antes em 1440 e o depois em 1440 e 390.
+Em `docs/linguagem/prints/`: obra-custo, obra-entrega, estoque-dados-fiscais e admin-empresas (a trilha), cada um com `-antes-` e `-depois-`, em 1440 e 390. De licitacao-nova há o antes em 1440 e o depois em 1440 e 390.
+
+## Foram por comentário, com a frase pronta
+
+- `components/cadastros/cadastro-padrao.tsx` ("Não deu para…", "Não dá para excluir…"): o #1333 reescreve esse trecho.
+- O subtítulo de /admin/empresas, "As empresas que usam o Frivo. Área só do dono do Frivo." → "Área do dono do Frivo.": o #1312 e o #1346 mexem nessa linha.
 
 ## Ficaram como estão
 
