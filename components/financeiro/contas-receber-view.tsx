@@ -146,7 +146,7 @@ interface PropsReceber {
   contasEscolhidas?: string[] | null;
   interAtivo: boolean; resumo: ResumoReceber; total: number; totalFiltrado: number;
   /** Quem cobra e a chave PIX: vão na mensagem de cobrança */
-  remetente?: { empresa: string; pix: string | null };
+  remetente?: { empresa: string; pix: string | null; emailAtivo?: boolean };
   /** A conta bancária padrão da empresa: vem marcada ao informar o recebimento de uma conta sem conta */
   contaPadraoId?: string | null;
   /** O que falta receber no filtro (abertas, pelo saldo) */

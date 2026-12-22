@@ -4,6 +4,7 @@
  * gerarContaReceberDaMedicao).
  */
 import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
+import { emailDaEmpresaPronto } from "@/lib/financeiro/cobranca-email-server";
 import { cobrancasPorAno, parcelaDoContrato, textoParcela, type ResumoAno } from "@/lib/contratos/parcela";
 import { serieDoContrato } from "@/lib/financeiro/serie";
 import type { Prisma } from "@prisma/client";
@@ -275,14 +276,16 @@ export async function detalhesDaConta(empresaId: string, id: string) {
  * padrão (vem marcada no Informar recebimento). A lista manda os mesmos pela página.
  */
 export async function contextoDasAcoes(empresaId: string) {
-  const [integracao, empresa, contaPadraoId] = await Promise.all([
+  const [integracao, empresa, contaPadraoId, emailAtivo] = await Promise.all([
     prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true } }),
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } }),
     contaPadraoDaEmpresa(empresaId),
+    // O "Enviar" da cobrança por e-mail (prova 22/12): só com o e-mail da empresa configurado
+    emailDaEmpresaPronto(empresaId),
   ]);
   return {
     interAtivo: !!integracao?.ativo,
-    remetente: empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave } : null,
+    remetente: empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave, emailAtivo } : null,
     contaPadraoId,
   };
 }
