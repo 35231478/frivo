@@ -36,6 +36,8 @@ import { SEM_OS } from "@/lib/tecnico/despesas";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { exigeNoAparelho, modoNoAparelho } from "@/lib/tecnico/localizacao-modo";
+import { baixarMeuDia } from "@/lib/tecnico/saiu-do-dia";
+import { chaveDiaBR } from "@/lib/fuso";
 import {
   AVISO_MIN, CHAVE_PRIMEIRO_ACESSO, PORQUE_PASSO, PRIMEIRO_ACESSO_VAZIO, REGRAS_PRIMEIRO_ACESSO_PADRAO, ROTULO_ITEM, ROTULO_SITUACAO, TITULO_PASSO,
   avisoDaPermissao, contadorDoGuia, linhasLgpd, listaPrimeiroAcesso, mensagemAoEscritorio, MSG_SEM_PIX, passosDoGuia, resumoDoPerfil, situacaoDaPermissao, situacaoDasNotificacoes, textoLgpd, versaoLgpd,
@@ -161,7 +163,7 @@ export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: Prim
       const temLista = async () => !!(await motor.banco.ler("meuDia").catch(() => null));
       const comSinal = typeof navigator === "undefined" || navigator.onLine !== false;
       if (!(await temLista()) && comSinal) {
-        baixando.current ??= motor.baixarLista("meuDia", "/api/tecnico/meu-dia").catch(() => null);
+        baixando.current ??= baixarMeuDia(motor, () => chaveDiaBR(new Date())).catch(() => null);
         await baixando.current;
       }
       const r = await leituraDoAparelho(motor).catch(() => null);
