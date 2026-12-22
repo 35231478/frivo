@@ -29,7 +29,11 @@ const ICONE: Record<AcaoLoteExtrato, React.ComponentType<{ className?: string }>
 };
 const unidade = (n: number) => (n === 1 ? "lançamento" : "lançamentos");
 
-export function ExtratoLote({ linhas, podeReceber, onConcluido }: { linhas: LinhaLote[]; podeReceber: boolean; onConcluido: () => void }) {
+/**
+ * `paraBaixo`: na barra do topo da tabela (como no Conta Azul) o menu abre para baixo; na barra que flutua embaixo
+ * (celular), para cima. Sem nada marcado o botão fica apagado, com o motivo.
+ */
+export function ExtratoLote({ linhas, podeReceber, onConcluido, paraBaixo }: { linhas: LinhaLote[]; podeReceber: boolean; onConcluido: () => void; paraBaixo?: boolean }) {
   const [aberto, setAberto] = useState(false);
   const [acao, setAcao] = useState<AcaoLoteExtrato | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
@@ -44,11 +48,13 @@ export function ExtratoLote({ linhas, podeReceber, onConcluido }: { linhas: Linh
   return (
     <div ref={caixa} className="relative">
       <button type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto} data-acoes-lote
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink bg-white border border-surface-border hover:bg-surface-page px-3 py-2 rounded-lg">
-        <Layers className="w-4 h-4" /> Ações em lote <ChevronUp className={cn("w-3.5 h-3.5 transition-transform", aberto && "rotate-180")} />
+        disabled={n === 0} title={n === 0 ? "Selecione os lançamentos" : undefined}
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink bg-white border border-surface-border hover:bg-surface-page px-3 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
+        <Layers className="w-4 h-4" /> Ações em lote <ChevronUp className={cn("w-3.5 h-3.5 transition-transform", aberto !== !!paraBaixo && "rotate-180")} />
       </button>
-      {aberto && (
-        <div role="menu" className="absolute bottom-full mb-2 right-0 w-60 bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left z-10" data-menu-lote>
+      {aberto && n > 0 && (
+        <div role="menu" data-menu-lote
+          className={cn("absolute w-60 bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left z-10", paraBaixo ? "top-full mt-2 left-0" : "bottom-full mb-2 right-0")}>
           {ACOES_LOTE_EXTRATO.map((a) => {
             const Icone = ICONE[a];
             return (

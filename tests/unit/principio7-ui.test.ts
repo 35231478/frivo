@@ -132,7 +132,7 @@ describe("Configurações › Dados da empresa e Preferências", () => {
     await montar(createElement(ConfiguracoesClient, { empresa: EMPRESA, config: CONFIG, parte: "preferencias" }));
     expect(txt(caixa.querySelector("h2"))).toBe("Preferências");
     expect(txt(caixa)).not.toContain("Alíquota de ISS");
-    expect(dica("Exigir prestação de contas de material para finalizar a OS")).toContain("a OS só conclui depois");
+    expect(dica("Exigir prestação de contas de material para concluir a OS")).toContain("a OS só conclui depois");
     expect(txt(caixa)).not.toContain("Defina quais campos devem ser preenchidos");
   });
 

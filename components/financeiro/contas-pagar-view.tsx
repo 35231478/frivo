@@ -17,7 +17,7 @@ import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
-import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { InputData } from "@/components/ui/input-data";
 import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, Layers, PieChart, Plus, Printer, Repeat, ShoppingCart, Upload, X } from "lucide-react";
@@ -132,7 +132,7 @@ const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
   { key: "VENCE_HOJE", rotulo: "Vencem hoje (R$)", cor: "text-atencao-texto" },
   { key: "A_VENCER", rotulo: "A vencer (R$)", cor: "text-acento" },
   { key: "PAGO", rotulo: "Pagos (R$)", cor: "text-ok-texto" },
-  { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta pagar; pagos, pelo valor pago." },
+  { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta pagar; pagos, pelo que já foi pago, no todo ou em parte." },
 ];
 
 /** Os parâmetros da tela que não são filtro: o painel aberto (PR C) */
@@ -421,7 +421,7 @@ function ContasPagarCorpo({
                 { id: "conta", titulo: "Conta", largura: 150, oculta: true, classe: "truncate" },
                 { id: "obra", titulo: "Obra", largura: 100, oculta: true, classe: "truncate" },
                 { id: "previsao", titulo: "Previsão", largura: 104, oculta: true, ordenar: "previsao", dica: "Previsão de pagamento: a data em que a empresa pretende pagar." },
-                { id: "acoes", titulo: "Ações", fixa: true, largura: 40, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
+                { id: "acoes", titulo: "Ações", fixa: true, largura: 96, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
               ]}
               linhas={comStatus.map(({ c, sv }) => {
                 const aPagar = valorAPagar(c);
@@ -469,10 +469,10 @@ function ContasPagarCorpo({
                     forma: <span className="text-ink" data-forma>{c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : "—"}</span>,
                     conta: <span className="text-ink" data-conta-bancaria>{c.contaBancariaNome ?? "—"}</span>,
                     obra: c.projetoId && c.projetoNumero
-                      ? <Link href={`/projetos/${c.projetoId}`} className="text-acento hover:underline" data-obra>{c.projetoNumero}</Link>
+                      ? <Link prefetch={false} href={`/projetos/${c.projetoId}`} className="text-acento hover:underline" data-obra>{c.projetoNumero}</Link>
                       : <span className="text-ink-subtle">—</span>,
                     previsao: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-previsao>{c.previsaoPagamento ? formatarData(c.previsaoPagamento) : "—"}</span>,
-                    acoes: acoes(c),
+                    acoes: <AcoesComBotao>{acoes(c)}</AcoesComBotao>,
                   },
                 };
               })}
@@ -566,7 +566,7 @@ function ResumoLancamento({ c, categorias, onAbrir }: { c: ContaPagarView; categ
           {c.fornecedor.nome}<MarcasFornecedor c={c} />
         </span>
         {c.notaCompra ? (
-          <Link href={`/estoque/notas/${c.notaCompra.id}`} title={`NF ${c.notaCompra.numero}`} className="ml-auto shrink-0 max-w-[30%] inline-flex items-center gap-1 text-[11px] text-acento hover:underline" data-origem-conta>
+          <Link prefetch={false} href={`/estoque/notas/${c.notaCompra.id}`} title={`NF ${c.notaCompra.numero}`} className="ml-auto shrink-0 max-w-[30%] inline-flex items-center gap-1 text-[11px] text-acento hover:underline" data-origem-conta>
             <FileText className="w-3 h-3 shrink-0" /><span className="truncate">NF {c.notaCompra.numero}</span>
           </Link>
         ) : c.pedidoCompra ? (

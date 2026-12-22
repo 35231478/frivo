@@ -232,3 +232,13 @@ describe("os sinais de atenção", () => {
     expect(Math.round(distanciaAteOs({ lat: -19.9, lng: -43.9 }, { lat: -19.91, lng: -43.9 })! * 1000)).toBe(1112);
   });
 });
+
+describe("comCentroConfigurado (Configurações › Despesas e reembolso; caçada C-6)", () => {
+  it("o centro configurado e inativado aparece, marcado; ativo ou nenhum: a lista dos ativos como está", async () => {
+    const { comCentroConfigurado } = await import("@/lib/reembolso/config");
+    const ativos = [{ id: "a", nome: "Campo" }];
+    expect(comCentroConfigurado(ativos, { id: "x", nome: "Obras" })).toEqual([{ id: "a", nome: "Campo" }, { id: "x", nome: "Obras (inativo)" }]);
+    expect(comCentroConfigurado(ativos, { id: "a", nome: "Campo" })).toEqual(ativos);
+    expect(comCentroConfigurado(ativos, null)).toEqual(ativos);
+  });
+});

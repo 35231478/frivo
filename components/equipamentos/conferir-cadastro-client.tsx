@@ -123,7 +123,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
   ];
 
   return (
-    <div className="max-w-5xl mx-auto space-y-4" data-conferir-cadastro>
+    <div className="space-y-4" data-conferir-cadastro>
       <CabecalhoLista
         titulo="Conferir cadastro" total={aba === "alterados" ? alteracoes.length : grupos.length}
         ajuda={<span className="inline-flex" data-modo-correcao={modo}><Dica rotulo="Conferir cadastro" lado="direita" texto={aba === "alterados" ? TEXTO_MODO[modo] : AJUDA_MODELOS} /></span>}

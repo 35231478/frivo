@@ -915,7 +915,7 @@ describe.skipIf(!URL_PG)("Documentação da equipe para o cliente (PostgreSQL re
     const outra = await paginaHistorico();
     expect(linhas(outra)).toEqual([]);
     expect(outra).not.toMatch(/Shopping|Hospital/);
-    expect(outra).toContain("Nenhum envio por aqui.");
+    expect(outra).toContain("Nenhum envio.");
   });
 
   it("a página do cliente abre SEM login, mostra só o pacote e registra o acesso", async () => {

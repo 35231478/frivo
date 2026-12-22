@@ -7,6 +7,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { osJaFaturada } from "@/lib/faturamento-os";
 import { emitirNotas, ErroEmissao, listarNotas, previaEmissao } from "@/lib/nfse/emissao-server";
 import { marcarAvisosVistos } from "@/lib/nfse/webhook-server";
+import { emSomenteLeitura } from "@/lib/acesso/somente-leitura";
 
 /**
  * NFS-e da medição (ou da OS concluída, pela medição dela).
@@ -48,7 +49,8 @@ export async function GET(req: NextRequest) {
   try {
     const notas = await listarNotas(empresaId, osId ? { ordemServicoId: osId } : { medicaoId: medicaoId! });
     // Quem cuida do fiscal viu o resultado das notas: sai do sino
-    if (podeEmitir) await marcarAvisosVistos(empresaId, notas.map((n) => n.id));
+    // (o somente leitura, como o Contador, só olha: o aviso fica para quem cuida do fiscal)
+    if (podeEmitir && !emSomenteLeitura(user)) await marcarAvisosVistos(empresaId, notas.map((n) => n.id));
     const previa = sp.get("previa") === "1" && medicaoId ? await previaEmissao(empresaId, medicaoId) : null;
     return NextResponse.json({ medicaoId, podeEmitir, medicaoCancelada, notas, previa });
   } catch (e) { return erro(e); }

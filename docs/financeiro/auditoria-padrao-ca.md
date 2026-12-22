@@ -1,0 +1,302 @@
+# Auditoria de padrão Conta Azul (22/12)
+
+O pedido do Edione: achar o que **já foi feito** diferente do Conta Azul (CA) e corrigir. A referência são os 20 prints do
+CA enviados no dia 22/12. Ficam só de referência, fora do repositório e do PR. O que o Frivo tem a mais e é útil continua,
+encaixado no desenho do CA, sem copiar cor, logo nem marca.
+
+## Como foi feita
+
+- Um print de cada tela pronta do Frivo em 1440, na demonstração (servidor local, dados fictícios):
+  `node docs/financeiro/auditoria-prints.mjs olhar 1440 todas <pasta fora do repositório>`.
+- Cada print foi comparado com o do CA, ponto a ponto: o topo e os botões, os filtros, os cartões de total, as colunas e a
+  ordem delas, as ações da linha e as em lote, o formulário, o detalhe, o rodapé e o que cada clique faz.
+- Os prints de antes e depois de cada correção estão em `docs/financeiro/prints/auditoria/`
+  (`node docs/financeiro/auditoria-prints.mjs <antes|depois> 1440,390 <telas>`).
+
+**Gravidade.** *Alta*: muda o que a pessoa faz ou acha, como um botão que falta ou um clique que leva a outro lugar.
+*Média*: o mesmo trabalho com outro desenho, como cartões em vez de faixa ou ⋮ em vez de "Ações ▾". *Baixa*: detalhe
+visual.
+
+**Proposital.** *Sim*: o Frivo decidiu diferente, e a decisão está escrita. *Não*: ficou diferente sem decisão e é para
+igualar. *Do Frivo*: algo que só o Frivo tem e fica.
+
+## Diferenças que valem para várias telas
+
+| # | Diferença | Gravidade | Proposital | Situação |
+|---|---|---|---|---|
+| G1 | **Botões do topo.** No CA ficam à esquerda, numa faixa embaixo do título. No Frivo ficam à direita, na linha do título | Baixa | Sim: é o topo padrão do Frivo, da sessão Padronizar topos | Fica. Enviado à Padronizar topos para registrar |
+| G2 | **"Filtros" ou "Mais filtros".** O CA usa sempre "Mais filtros". O financeiro do Frivo também, mas as listas do operacional (Orçamentos, Contratos, Clientes, Estoque) usam "Filtros" | Baixa | Não | Texto: enviado à Padronizar topos |
+| G3 | **Faixa de resumo.** O CA tem uma faixa só, sem ícones, com o rótulo em "(R$)" e o valor colorido, em todas as listas (Extrato, Competência, Notas, Orçamentos, Contratos, Clientes, Produtos, Estoque, Centros de custo). O Frivo tinha a faixa no Contas a receber, no Contas a pagar e em Contratos, e cartões com ícones no Extrato, na Competência e nas Notas fiscais. Clientes, Estoque e Centros de custo não têm faixa (Centros e Categorias usam abas Ativos, Inativos e Todos) | Média | Não | **Corrigido** no Extrato e na Competência (PR do financeiro). Notas, Clientes e Estoque: enviados às sessões donas |
+| G4 | **Ações da linha.** O CA usa um botão "Ações ▾" em toda linha de lista. O Frivo usa ⋮ nas listas do financeiro e nas Notas, e ícones na linha nos cadastros (Clientes, Centros de custo, Contas financeiras, Fornecedores) | Média | ⋮: não. As propostas do Extrato e do Contas a receber já pediam o menu do CA. Ícones nos cadastros: sim, é a regra "ícones na linha" (`docs/padronizacao-leva4a.md`) | **Corrigido** no Contas a receber, no Contas a pagar, no Extrato e na Competência. O `MenuAcoes` ganhou o `AcoesComBotao`: a lista que liga muda, e o resto segue com o ⋮. Nos cartões do celular fica o ⋮. Os ícones dos cadastros ficam |
+| G5 | **Barra da seleção.** No CA, "0 registro(s) selecionado(s)" e as ações em lote ficam sempre à vista no topo da tabela, apagadas sem nada marcado. O Frivo tinha isso no Contas a receber e no Contas a pagar. No Extrato e na Competência a barra só aparecia flutuando embaixo, depois de marcar | Média | Não | **Corrigido** no Extrato e na Competência. No celular a barra segue flutuando embaixo |
+| G6 | **Largura.** As listas do CA ocupam a tela até o limite dele (1606 px, a regra `lib/layout/largura-conteudo`). Categorias, Centros de custo, Contas financeiras, o Painel do financeiro e os formulários de receita e de despesa tinham um limite próprio, mais estreito (1024 a 1152 px) | Média | Não | **Corrigido**: seguem a regra do financeiro, sem esticar além do CA |
+| G7 | **Caminho no topo.** "Notas-fiscais" (com hífen) e "Competencia" (sem acento) | Baixa | Não | **Corrigido** em `components/layout/header.tsx`: Visão de competência e Notas fiscais (as mesmas linhas do #1260, da guardiã da linguagem) e mais 13 pastas que viravam texto cru (Notas recebidas, Numeração, Orçamento, Admissão, WhatsApp e outras). Um teste passa por todas as pastas do painel com hífen e falha se alguma aparecer crua |
+| G8 | **Vencido na linha.** O CA marca a conta vencida com uma barra vermelha na borda esquerda da linha e deixa a situação ("Em aberto", "Pago parcial"). O Frivo pinta a linha inteira de rosa e troca a situação por "Vencido N dias" | Média | A conferir: o "Vencido N dias" foi pedido (alertas do receber) | Enviado à Paridade financeira (alertas do receber) |
+
+## Por tela
+
+### Contas a receber (`/financeiro/contas-receber`)
+
+| Ponto | CA | Frivo | Gravidade | Proposital | Situação |
+|---|---|---|---|---|---|
+| Topo | Nova receita ▾, Relatórios ▾, Importar ▾, Exportar, Imprimir | Os mesmos, na mesma ordem, e Faturar o mês | — | Faturar o mês é do Frivo | Igual |
+| Filtros | Vencimento, Pesquisar, Conta, Mais filtros, Limpar filtros | Iguais | — | — | Igual |
+| Faixa | Vencidos, Vencem hoje, A vencer, Recebidos, Total do período | Igual | — | — | Igual |
+| Lote | "0 registro(s) selecionado(s)", Renegociar, Ações em lote ▾ | Igual | — | — | Igual |
+| Colunas | Vencimento, Recebimento, Resumo, Total, A receber, Situação, Forma de recebimento | Iguais, na mesma ordem | — | — | Igual |
+| Ações da linha | Ícones de anexo e "Ações ▾" | ⋮ | Média | Não | **Corrigido** (G4) |
+| Vencida | Barra vermelha à esquerda | Linha rosa e "Vencido N dias" | Média | A conferir | G8 |
+| Abas | — | Todas as contas e Faturas | — | Do Frivo | Fica |
+
+### Contas a pagar (`/financeiro/contas-pagar`)
+
+| Ponto | CA | Frivo | Gravidade | Proposital | Situação |
+|---|---|---|---|---|---|
+| Topo | Nova despesa ▾, Relatórios ▾, Importar ▾, Exportar, Imprimir | Os mesmos | — | — | Igual |
+| Lote | "0 registro(s)…", Pagar pelo CA de Bolso, Ações em lote ▾ | "0 registros…" e Ações em lote | — | O pagamento pelo banco do CA não se aplica | Igual |
+| Ações da linha | "Ações ▾" | ⋮ | Média | Não | **Corrigido** (G4) |
+| Vencida | Barra vermelha à esquerda, situação "Pago parcial" | Linha rosa e "Vencido N dias" | Média | A conferir | G8 |
+
+### Extrato de movimentações (`/financeiro/extrato`)
+
+| Ponto | CA | Frivo | Gravidade | Proposital | Situação |
+|---|---|---|---|---|---|
+| Topo | Nova ▾, Relatórios ▾, Exportar, Imprimir, Importar ▾ | Iguais, na mesma ordem | — | — | Igual |
+| Filtros | Período, Pesquisar, Conta, Mais filtros | Iguais | — | — | Igual |
+| Faixa | Receitas em aberto, Receitas realizadas, Despesas em aberto, Despesas realizadas, Total do período, numa faixa | Cinco cartões com ícone e "R$" no valor | Média | Não | **Corrigido** (G3). O Total do período fica marcado sem filtro e, clicado, tira o filtro |
+| Lote | "0 registro(s) selecionado(s)" e Ações em lote ▾ sempre à vista | Barra flutuante embaixo, só com algo marcado | Média | Não | **Corrigido** (G5) |
+| Colunas | Data, Resumo, Situação, Valor, Saldo | Iguais | — | — | Igual |
+| Ações da linha | "Ações ▾" | ⋮ | Média | Não | **Corrigido** (G4) |
+| O resto | — | — | — | — | Os cliques foram conferidos na varredura de 11/12 (`docs/financeiro/varredura-fluxo-extrato.md`) |
+
+### Fluxo de caixa diário (`/financeiro/fluxo-caixa`)
+
+| Ponto | CA | Frivo | Gravidade | Proposital | Situação |
+|---|---|---|---|---|---|
+| Topo | Acessar relatório avançado ▾, Exportar ▾ | Iguais | — | — | Igual |
+| Filtros | Mês, Diário e Mensal, Conta, numa linha | Diário e Mensal, Mês, Conta | Baixa | Não | Fica anotado. A ordem não muda o uso |
+| Gráfico | Barras de recebimentos, pagamentos e transferências, e a linha do saldo | Igual, nas cores do Frivo | — | Cores do Frivo | Igual |
+| Tabela | Data, Recebimentos, Pagamentos, Transferências (entrada), Transferências (saída), Saldo final, com 0,00 nos dias sem movimento | Iguais. O dia sem movimento fica em branco | Baixa | Sim: limpeza visual (despoluição) | Fica |
+| Cliques | — | — | — | — | Conferidos na varredura de 11/12 |
+
+### Visão de competência (`/financeiro/competencia`)
+
+| Ponto | CA | Frivo | Gravidade | Proposital | Situação |
+|---|---|---|---|---|---|
+| Topo | Nova ▾, Relatórios ▾, Importar ▾, Exportar, Imprimir | Iguais | — | — | Igual |
+| Faixa | Receitas, Despesas, Total do período, numa faixa e clicáveis | Três cartões com ícone, sem clique | Média | Não | **Corrigido** (G3): Receitas e Despesas filtram a lista (`?card=`), e a faixa segue somando tudo |
+| Lote | "0 registro(s)…", Editar lançamento(s), Excluir lançamento(s) | Barra flutuante com Excluir | Média | Não | **Corrigido** (G5): a barra no topo, com Excluir lançamento(s). O Editar em lote fica para depois do financeiro 100% (decisão de 11/12) |
+| Colunas | Competência, Origem, Resumo, Cond. pagto, Valor | Iguais | — | — | Igual |
+| Ações da linha | "Ações ▾" | ⋮ | Média | Não | **Corrigido** (G4) |
+
+### Contas financeiras (`/financeiro/contas-financeiras`)
+
+| Ponto | CA | Frivo | Gravidade | Proposital | Situação |
+|---|---|---|---|---|---|
+| Topo | Nova conta financeira, Configurar conciliação | Nova conta financeira | Baixa | A conciliação do Frivo fica dentro da conta | Fica |
+| Cartões | Nenhum | Todas as contas, Em bancos, Em caixinha, Cartões de crédito | — | Do Frivo | Fica |
+| Colunas | Banco, Nome da conta, Tipo, Conciliações, Extrato bancário (Importar ou Automatizar) | Banco, Nome, Tipo, Situação, Conciliações, Saldo atual; o Extrato bancário existia, escondido no "Colunas" | Média | Saldo é do Frivo. O Extrato bancário escondido: não | **Corrigido**: a coluna Extrato bancário (o Importar de cada conta) fica à vista |
+| Ações da linha | Botões Editar e Excluir | Lápis, lixeira e ⋮ | Baixa | Sim: a regra "ícones na linha" do Frivo (`docs/padronizacao-leva4a.md`) | Fica |
+| Largura | Até o limite do CA | 1152 px | Média | Não | **Corrigido** (G6) |
+
+### Categorias financeiras (`/financeiro/categorias`)
+
+| Ponto | CA | Frivo | Gravidade | Proposital | Situação |
+|---|---|---|---|---|---|
+| Topo | Cadastrar ▾, Configurar categorias padrão | Iguais | — | — | Igual |
+| Abas | Categorias de receita, Categorias de despesa | As mesmas, e A classificar | — | A classificar é do Frivo | Fica |
+| Situação | — | Ativas, Inativas, Todas | — | Do Frivo | Fica |
+| Linha | ⊕ e lápis no grupo | ⊕ e lápis no grupo; lápis e lixeira na categoria | — | — | Igual |
+| Largura | Até o limite do CA | 1024 px | Média | Não | **Corrigido** (G6) |
+
+### Centros de custo (`/financeiro/centros-custo`)
+
+| Ponto | CA | Frivo | Gravidade | Proposital | Situação |
+|---|---|---|---|---|---|
+| Situação | Faixa Ativos, Inativos e Todos, com os números | Abas Ativos, Inativos e Todos | Baixa | Não | Pendente: é o cadastro padrão, comum a várias telas de Configurações |
+| Colunas | Código, Nome, Situação | Centro de custo, Contas a pagar | Média | Contas a pagar é do Frivo | Pendente: Situação. Código pede coluna nova no banco |
+| Ações da linha | "Ações ▾": Editar, Excluir, Inativar | Lápis e Inativar | Média | Ícones: sim ("ícones na linha"). Falta o Excluir: não | Pendente: o Excluir, no cadastro padrão |
+| Largura | Até o limite do CA | 1024 px | Média | Não | **Corrigido** (G6) |
+
+### Nova receita e Nova despesa (`/financeiro/contas-receber/nova`, `/financeiro/contas-pagar/nova`)
+
+| Ponto | CA | Frivo | Gravidade | Proposital | Situação |
+|---|---|---|---|---|---|
+| Abertura | Janela de tela cheia por cima da lista, com × | Página, com o caminho no topo | Baixa | Sim: o Frivo abre o formulário em página | Fica |
+| Campos | Cliente, Competência, Descrição, Valor; Rateio, Categoria, Centro de custo, Código de referência | Os mesmos, na mesma ordem | — | — | Igual |
+| Cliente | Não obrigatório | Obrigatório na receita | Média | Sim: `docs/contas-receber/proposta.md`, item 1.8 (a despesa segue com o Fornecedor opcional) | Fica |
+| Retenções na fonte | — | Seção própria | — | Do Frivo | Fica |
+| Rodapé | Voltar à esquerda, Salvar ▾ à direita | Igual | — | — | Igual |
+| Largura | Até o limite do CA | 1152 px | Média | Não | **Corrigido** (G6) |
+
+### Detalhe do lançamento
+
+Do painel comum (`docs/financeiro/detalhe-do-lancamento.md`), com a sessão Paridade financeira. Os pontos do print do CA
+(Informações do lançamento, a tabela das parcelas com Ações ▾, o quadro Valor em aberto / Valor recebido, o rodapé Voltar,
+Editar, Informar recebimento) já estão nele. Nada novo aqui.
+
+### Telas de outras sessões (diferenças enviadas, sem editar)
+
+| Tela | Dona | Diferenças |
+|---|---|---|
+| Notas fiscais de serviço | Portal | Sem botões no topo (CA: Nova venda, Exportar, Imprimir, Mais ações ▾); cartões com ícone (G3: CA "Em aberto (0)", "Emitidas (30)", com a contagem no rótulo); sem barra "0 registro(s) selecionado(s)" com Emitir notas fiscais (G5); ⋮ em vez de "Ações ▾" (G4); caminho "Notas-fiscais" (G7, já corrigido) |
+| Orçamentos e vendas | Auditoria de padrão Field (#1261 mexe na lista) | CA: Nova venda de produto, Nova venda de serviço, Novo orçamento, Imprimir; filtro Tipo de negociação (Todos, Vendas, Orçamentos); faixa Cancelados, Previstos, Aprovados, Total; barra com Gerar notas fiscais de serviço, Imprimir, Excluir; colunas Data, Número, Cliente, Valor, Situação, Nota fiscal. O Frivo tem resumo em linha, ícones na linha e não tem a barra nem a coluna Número |
+| Contratos | Portal | Faixa igual (Encerrados, Vencidos, Vencendo, Ativos, Todos). Falta Imprimir no topo, a coluna Data de início e a barra "0 registro(s) selecionado(s)"; "Filtros" (G2) |
+| Clientes | Portal | CA: Cadastrar cliente, Importar ▾, Imprimir, Exportar ▾; faixa Ativo, Inativo, Todos; barra com Inativar e Excluir; colunas Nome, CPF/CNPJ, E-mail, Telefone, Situação; "Ações ▾". O Frivo tem visitas e avaliação (do Frivo, ficam) e ícones na linha |
+| Produtos | Linha do tempo | CA: Novo produto, Novo kit, Importar ▾, Exportar ▾, Imprimir; faixa Ativo, Inativo, Todos; Ações em lote ▾; colunas Produto, SKU, Formato, Valor, Estoque disponível, Situação. O print do Frivo não abriu no servidor local (tempo esgotado); conferir na sessão dona |
+| Situação de estoque | Linha do tempo | CA: Novo inventário, Nova movimentação ▾, Cadastro de produto, Exportar ▾; faixa Disponível, Reservado, Esgotado, Todos; colunas com SKU, Reservado, Disponível, Custo total, Preço de venda; "Ações ▾" com Adicionar entrada, Adicionar saída, Ajuste de custo médio, Ver histórico. O Frivo tem o botão "Lançar" na linha e não tem a faixa |
+| Relatórios | Contratos | CA: Novo relatório personalizado, Agendador de relatórios; abas Favoritos, Padrão, Personalizados, Antigos; largura até o limite (o Frivo usa 1024 px) |
+
+## O que foi corrigido
+
+### PR do financeiro (receber, pagar, extrato, competência, contas financeiras, categorias, centros, formulários)
+
+- **"Ações ▾" na linha** (G4) do Contas a receber, do Contas a pagar, do Extrato e da Competência. O menu é o mesmo de
+  antes, com os mesmos itens. Só o botão muda. No celular fica o ⋮ do cartão.
+- **Faixa de resumo** (G3) no Extrato e na Competência, a mesma peça do Contas a receber. Na Competência, Receitas e
+  Despesas passam a filtrar a lista, como no CA.
+- **Barra da seleção no topo da tabela** (G5) no Extrato (com as Ações em lote) e na Competência (com o Excluir
+  lançamento(s)), sempre à vista.
+- **Contas financeiras:** a coluna Extrato bancário, com o Importar de cada conta, fica à vista como no CA. Antes ela
+  ficava escondida no "Colunas".
+- **Largura** (G6) de Categorias, Centros de custo, Contas financeiras, Painel do financeiro, Nova receita, Nova despesa e
+  Editar despesa: seguem o limite do financeiro (1606 px, o do CA).
+
+| Tela | Antes | Depois |
+|---|---|---|
+| Contas a receber (1440) | ![](prints/auditoria/antes-receber-1440.png) | ![](prints/auditoria/depois-receber-1440.png) |
+| Contas a receber (390) | <img width="240" src="prints/auditoria/antes-receber-390.png"> | <img width="240" src="prints/auditoria/depois-receber-390.png"> |
+| Extrato (1440) | ![](prints/auditoria/antes-extrato-1440.png) | ![](prints/auditoria/depois-extrato-1440.png) |
+| Extrato (390) | <img width="240" src="prints/auditoria/antes-extrato-390.png"> | <img width="240" src="prints/auditoria/depois-extrato-390.png"> |
+| Extrato, Ações ▾ aberto | — | ![](prints/auditoria/depois-extrato-acoes-1440.png) |
+| Competência (1440) | ![](prints/auditoria/antes-competencia-1440.png) | ![](prints/auditoria/depois-competencia-1440.png) |
+| Competência (390) | <img width="240" src="prints/auditoria/antes-competencia-390.png"> | <img width="240" src="prints/auditoria/depois-competencia-390.png"> |
+| Contas financeiras | ![](prints/auditoria/antes-contas-1440.png) | ![](prints/auditoria/depois-contas-1440.png) |
+| Categorias | ![](prints/auditoria/antes-categorias-1440.png) | ![](prints/auditoria/depois-categorias-1440.png) |
+| Centros de custo | ![](prints/auditoria/antes-centros-1440.png) | ![](prints/auditoria/depois-centros-1440.png) |
+| Nova receita | ![](prints/auditoria/antes-nova-receita-1440.png) | ![](prints/auditoria/depois-nova-receita-1440.png) |
+
+A largura só muda no computador: as telas de Contas financeiras, Categorias, Centros e Nova receita ficam iguais em 390,
+por isso só têm o print de 1440.
+
+## Pendentes do financeiro
+
+1. Centros de custo: coluna Situação e Excluir no cadastro padrão (`components/cadastros/cadastro-padrao.tsx`, comum às
+   telas de Configurações e mexido agora pelos #1243 e #1257). A coluna Código pede SQL aditivo.
+2. Orçamentos e vendas: a faixa, a barra do lote, a coluna Número e o "Ações ▾". A lista está sendo mexida no PR da
+   auditoria de padrão Field (#1261); fica para depois dele, para não conflitar.
+
+### Observação sobre o print de Centros de custo
+
+O primeiro print "depois" mostrava "Erro de conexão ao carregar a lista". Não era defeito: a lista só mostra essa
+mensagem quando o pedido nem chega à API, e o servidor local estava compilando a rota (13 s na primeira vez). Com o
+servidor pronto, a lista carrega os 3 centros, e o print foi refeito.
+
+## Largura do conteúdo (22/12, pedido do Edione)
+
+Medido nos prints dele, numa janela de cerca de 2508 px: o Conta Azul usa 1606 px no Painel e na Nova receita; o Frivo
+usava 1152 px nas mesmas telas. A causa: `lib/layout/largura-conteudo.ts` estava certo, mas dezenas de telas tinham
+`max-w-*` próprio por cima.
+
+- **Uma largura só, decidida só em `lib/layout/largura-conteudo.ts`:** 1606 px no financeiro e também no operacional
+  (formulário, detalhe, Painel e Configurações passam de 1440 para 1606). As listas do operacional continuam na largura
+  toda, como no Field.
+- **Saiu o `max-w-3xl` a `7xl` e o `max-w-[1600px]` da raiz** de 29 telas de `app/(dashboard)` e de 43 views que elas
+  usam (Painel, projetos, retornos, veículos, checklist, compras, notas de estoque, contagens, PMOC, equipamentos,
+  colaboradores, equipes, nova OS, cumprimento, ARTs, perfil, anotações, contratos, clientes, faturas, custo de pessoal,
+  importar, relatórios, editar conta financeira e as 28 telas de Configurações).
+- **Exceções, com o motivo na própria linha (`largura-propria: ...`):** impressão (extrato, fluxo, competência e
+  relatório da OS: a largura da folha), diálogos (modal e foto ampliada), a conversa da Frivo IA, as páginas públicas e o
+  texto corrido (instalar o app e os comentários da OS). O histórico da OS também é texto corrido; como o arquivo está em
+  outro PR, o motivo ficou anotado no teste.
+- **Alargar não é esticar campo:** `FormSection`, `FormGrid` e o bloco do cadastro numerado viram contêiner. Acima de
+  60rem, como no formulário Nova receita do CA, as linhas de campos ocupam 75% do cartão numa grade de 12 colunas (antes
+  paravam na metade e a direita ficava vazia). Grade de 2: 6 colunas por campo; de 3: 4; o campo de dois terços
+  (logradouro, cidade): 8. Texto longo (descrição, observações) ocupa a linha toda. Campo curto (data, prazo, CEP, UF,
+  número, ano: `ehCampoCurto` em `components/ui/form-field.tsx`, ou a prop `curto`) fica com 3 colunas, sem esticar.
+  Em gaveta, modal e celular nada muda. O editor do pedido de compra usa a mesma regra. Teste:
+  `tests/unit/form-grade-12.test.ts`. Prints refeitos em 2508, 1920, 1440 e 390 de Nova OS, Novo cliente, Novo
+  colaborador, Novo equipamento, Novo veículo, Novo PMOC e Novo pedido; o 390 ficou igual.
+- **Teste:** `tests/unit/largura-raiz-telas.test.ts` reprova `max-w` de volta na raiz de qualquer tela de
+  `app/(dashboard)` ou view, e exceção sem motivo.
+- **390 px igual:** comparado imagem por imagem nas 17 telas; só mudam o ícone de carregamento e o contador de avisos.
+
+Ficou de fora, para um próximo passo:
+
+- **Meu perfil:** os campos ficaram largos (Nome e Telefone com cerca de 780 px cada). A tela está no #1256, de outra
+  sessão; aqui só saiu a classe da raiz.
+- **Grades feitas à mão** (`grid sm:grid-cols-2` sem `FormGrid`): ficaram como estavam. Nas telas fotografadas não
+  apareceu campo gigante; as que estão em PR de outra sessão (Dados fiscais, Contador, Despesas de reembolso, Faturar
+  no mês, editar veículo, fatura) só perderam a classe.
+
+## Tela cheia para criar, editar e ver o detalhe (22/12, pedido do Edione)
+
+No Conta Azul, criar, editar e ver o detalhe de um lançamento abre na tela toda. Em cima fica uma barra branca de 64px, só com o
+título, na mesma borda do conteúdo, e o X. O conteúdo começa a cerca de 80px do topo. Embaixo fica um rodapé fixo com
+Voltar à esquerda e Salvar à direita. Não aparecem o menu lateral, o caminho, a busca nem a faixa de aviso.
+
+No Frivo, um componente só faz isso: `components/ui/tela-cheia.tsx`. Ele tem a barra do título, com o (i) ao lado e o X. O corpo
+usa a largura de `lib/layout/largura-conteudo.ts`. O rodapé fixo recebe os botões do formulário por portal, então o
+estado deles continua no formulário.
+
+- **Voltar.** O X, o Voltar e o Esc voltam para a tela de onde a pessoa veio, com os filtros, a página e a rolagem. A tela
+  de origem fica guardada no clique, por `MemoriaDaOrigem`, em `components/ui/memoria-da-origem.tsx`. Com algo digitado,
+  aparece a pergunta "Descartar edições?". Aberta por um link ou recarregada, a tela volta para a lista.
+- **Foco e leitura de tela.** A tela é um diálogo rotulado pelo título. O foco entra no 1º campo: caixa de texto, lista
+  ou seletor. Ao entrar por esse foco, o seletor de cliente não abre a lista.
+- **Telas em tela cheia:**
+  - Nova receita e Nova despesa.
+  - Editar despesa.
+  - Detalhes da receita e da despesa, incluindo o editar e o informar empilhados neles.
+  - Nova fatura e Editar fatura.
+  - A página da conta financeira. A Nova conta financeira continua gaveta, como no CA.
+  - Novo pedido de compra avulso.
+  - Novo orçamento e Editar orçamento (depois do #1266). Embutido na OS, o formulário fica como era.
+  - Os cadastros do operacional: Nova OS, Novo cliente, Novo colaborador, Novo equipamento, Novo veículo e Novo PMOC.
+    Os mesmos formulários abertos no painel sobre a lista ou na ficha ficam como eram. O Cancelar que serve dentro e fora
+    da tela cheia é o `SairDaTela`.
+- **Ordem dos campos, como no CA.** A contraparte fica sozinha na 1ª linha. Na 2ª linha vêm competência, descrição e
+  valor. Na 3ª, rateio, categoria, centro de custo e código.
+
+Distância do topo da janela ao 1º campo (ou ao 1º bloco, quando a tela não tem campo), em px. Medida feita por
+`docs/financeiro/auditoria-prints.mjs`:
+
+| Tela | 2508 antes → depois | 1440 antes → depois | 390 antes → depois |
+| --- | --- | --- | --- |
+| Nova receita (1º campo) | 246 → 186 | 246 → 186 | 251 → 182 |
+| Nova despesa (1º campo) | 246 → 175 | 246 → 175 | 240 → 171 |
+| Editar despesa (1º campo) | 262 → 175 | 262 → 175 | 256 → 171 |
+| Nova fatura (1º campo) | 243 → 172 | 243 → 172 | 237 → 168 |
+| Conta financeira (1º bloco) | 155 → 80 | 155 → 80 | 199 → 80 |
+| Detalhes da receita (1º bloco) | 93 → 80 | 93 → 80 | 89 → 80 |
+| Detalhes da despesa (1º bloco) | 93 → 80 | 93 → 80 | 69 → 80 |
+| Novo pedido avulso (1º campo) | 281 → 194 | 291 → 204 | 417 → 312 |
+| Novo orçamento (1º campo) | 333 → 246 | 333 → 246 | 545 → 406 |
+| Editar orçamento (1º campo) | 319 → 246 | 319 → 246 | 529 → 406 |
+| Nova OS (1º campo) | 243 → 172 | 243 → 172 | 241 → 172 |
+| Novo cliente (1º campo) | 320 → 236 | 320 → 236 | 352 → 220 |
+| Novo colaborador (1º campo) | 460 → 389 | 460 → 389 | 513 → 444 |
+| Novo equipamento (1º campo) | 410 → 343 | 410 → 343 | 652 → 587 |
+| Novo veículo (1º campo) | 510 → 401 | 524 → 415 | 812 → 685 |
+| Novo PMOC (1º campo) | 301 → 254 | 301 → 254 | 291 → 246 |
+| Orçamento, OS, cliente, colaborador, equipamento e veículo (1º bloco) | 147 a 189 → 80 | 147 a 189 → 80 | 145 a 219 → 80 |
+
+O conteúdo começa a 80px do topo em todas as telas, como no CA: 64px da barra e 16px de respiro. Na Nova receita, a
+diferença até o 1º campo é o título do cartão "Informações do lançamento", que o CA também tem.
+
+No celular, as telas ganham a mesma barra no lugar do topo e da barra de baixo. O resto continua igual. A exceção é o
+detalhe: o número e a origem do lançamento passam para baixo do título, dentro da barra de 64px. Na despesa, o 1º bloco
+desce 11px (de 69 para 80), porque a barra antiga do celular era mais baixa.
+
+**Ficou de fora, com o motivo:**
+
+- **Novo contrato.** O `contrato-form.tsx` está em quatro PRs abertos de outras sessões (#1344, #1339, #1335 e #1294).
+  Fica para depois deles.
+- **Editar cliente, colaborador, equipamento, veículo e PMOC.** Abrem como ficha ou painel sobre a lista, como no
+  Field; mudar isso é outra decisão.
+- **Editar pedido de compra.** É a página `compras/pedidos/[id]`, que está no #1297. A sessão de Compras pediu para
+  esperar esse PR entrar.
+- **Transferência.** Hoje é uma gaveta (`components/financeiro/transferencia-gaveta.tsx`), e esse arquivo está no #1308
+  de outra sessão. Fica para depois desse PR.
+- **Editar receita como página.** Não existe: a receita se edita empilhada no detalhe, que já está em tela cheia.
+- **Print do Editar fatura.** A base de demonstração não tem fatura. O código é o mesmo da Nova fatura (`MedicaoForm`).

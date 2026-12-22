@@ -20,6 +20,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { diaMais } from "@/lib/periodo";
 import { ehTransferencia, hrefContaPagar, inicioDoEmBranco, noPeriodo, saldosNoDia, somaSaldos, type ContaParaSaldo, type Movimento, type OrigemMovimento } from "@/lib/financeiro/movimentos";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
+import { passaClassificacao, type ClassificacaoRateio } from "@/lib/financeiro/rateio-filtro";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
 import { serieDaConta, type ContaDaSerie } from "@/lib/financeiro/serie";
 import { ORIGENS_RECEBER, ROTULO_ORIGEM_FILTRO } from "@/lib/financeiro/lista-receber";
@@ -71,6 +72,8 @@ export const foraDosTotais = (l: Pick<LinhaExtrato, "origem">) => l.origem === "
 export type OrigemLinha = OrigemMovimento | "RECEBER" | "PAGAR" | "SALDO_INICIAL";
 
 export interface LinhaExtrato extends Omit<Movimento, "origem"> {
+  /** Todas as categorias e centros do rateio da conta */
+  rateio?: ClassificacaoRateio;
   origem: OrigemLinha;
   /** Já aconteceu (o dinheiro se mexeu); em aberto = projetado */
   realizada: boolean;
@@ -447,8 +450,7 @@ export function linhaPassa(l: LinhaExtrato, f: FiltrosExtrato): boolean {
   if (f.card && cardDaLinha(l) !== f.card) return false;
   if (f.tipo && tipoDaLinha(l) !== f.tipo) return false;
   if (f.situacao && l.situacao !== f.situacao) return false;
-  if (f.categoria && l.categoriaId !== f.categoria) return false;
-  if (f.centro && l.centroCustoId !== f.centro) return false;
+  if (!passaClassificacao(l, f)) return false;
   if (f.conciliacao && !!l.conciliada !== (f.conciliacao === "CONCILIADO")) return false;
   // Na transferência, o nome é o da outra conta, não um cliente ou fornecedor
   if (f.pessoa && (ehTransferencia(l) || l.nome !== f.pessoa)) return false;

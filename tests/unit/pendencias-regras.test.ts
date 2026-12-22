@@ -73,6 +73,8 @@ describe("catálogo do painel", () => {
     expect(h("atividadesEsquecidas", { atividadesEsquecidas: 1, atividadeEsquecidaOsId: null })).toBe("/ordens");
     expect(h("contasPagarHoje", {})).toBe(`/financeiro/contas-pagar?${CONTAS_HOJE}`);
     expect(h("contasReceberHoje", {})).toBe("/financeiro/contas-receber?card=VENCE_HOJE&periodo=hoje");
+    expect(h("contasPagarVencidas", {})).toBe("/financeiro/contas-pagar?card=VENCIDO&periodo=todos");
+    expect(h("contasReceberVencidas", {})).toBe("/financeiro/contas-receber?card=VENCIDO&periodo=todos");
   });
 
   it("número que não veio (resposta de versão anterior) conta como zero; as contas sem 'foraDoNumero' também", () => {
@@ -97,6 +99,8 @@ describe("catálogo do painel", () => {
       // R5: o orçamento a fazer (no prazo e vencido), para quem faz orçamento
       orcamentosAFazer: "orcamentosAFazer", orcamentosAFazerVencidos: "orcamentosAFazer",
       despesasCampo: "despesasCampo", contasPagarHoje: "contasPagarHoje",
+      // Lacunas do Conta Azul: as vencidas, para quem vê as contas do dia
+      contasPagarVencidas: "contasPagarHoje", contasReceberVencidas: "contasReceberHoje",
       contasReceberHoje: "contasReceberHoje", estoqueNegativoCampo: "estoqueNegativoCampo", pedidosCliente: "pedidosCliente",
       // PC-2: os pedidos do portal para conferir (quem vê OS, como o pedido do cliente)
       pedidosConferir: "pedidosCliente",
@@ -120,6 +124,8 @@ describe("catálogo do painel", () => {
       avisosChegada: "avisosChegada",
       // Boletos A5: o certificado do banco (quem configura o banco ou emite boleto)
       certificadoBancoVencido: "certificadoBanco", certificadoBancoVencendo: "certificadoBanco",
+      // O certificado digital A1 (quem cuida de Dados fiscais: Financeiro › Fiscal, fora do somente leitura)
+      certificadoDigitalVencido: "certificadoDigital", certificadoDigitalVencendo: "certificadoDigital",
       // Anotação do Edione: equipamento com dado alterado em campo, a conferir (quem confere o cadastro)
       cadastrosAConferir: "cadastrosAConferir",
       // Retorno programado: a manutenção a confirmar com o cliente (quem cuida dos retornos)

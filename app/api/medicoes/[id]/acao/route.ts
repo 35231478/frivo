@@ -7,13 +7,14 @@ import { acaoMedicaoSchema } from "@/lib/validations";
 import { buildMedicaoPublicUrl } from "@/lib/medicao-helpers";
 import { ErroCobrancaMedicao, desfazerContasDaMedicao } from "@/lib/financeiro-server";
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
-import { motivoNaoEnviar, motivoNaoRegistrarPagamento } from "@/lib/faturamento/fatura";
+import { motivoNaoEnviar, motivoNaoRegistrarPagamento, rotuloMedicao } from "@/lib/faturamento/fatura";
 import { z } from "zod";
 import { MEDICAO_APROVADA } from "@/lib/faturamento/rotina-contratos";
 import { whatsappLink } from "@/lib/utils";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
-import { cobrancasDaMedicao, cobrancasQueTravamMedicao, liberarCobrancasDaMedicao, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
+import { ErroConta, cobrancasDaMedicao, cobrancasQueTravamMedicao, liberarCobrancasDaMedicao, registrarRecebimento, travarMedicaoComCobrancas } from "@/lib/financeiro/parcelas-server";
 
+import { saudacao } from "@/lib/mensagens/saudacao";
 type Params = { params: Promise<{ id: string }> };
 
 const CANAL_ENVIO = z.enum(["email", "whatsapp", "copiar"]);
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       const publicUrl = buildMedicaoPublicUrl(medicao.tokenPublico, origin);
       const assunto = `Medição ${medicao.numero} — ${medicao.empresa.nomeFantasia ?? medicao.empresa.nome}`;
       const corpo =
-        `Prezados,\n\nSegue a medição ${medicao.numero} para avaliação e aprovação:\n\n${publicUrl}\n\n` +
+        `${saudacao()}\n\nSegue a medição ${medicao.numero} para avaliação e aprovação:\n\n${publicUrl}\n\n` +
         `Atenciosamente,\n${medicao.empresa.nomeFantasia ?? medicao.empresa.nome}`;
       return NextResponse.json({
         ok: true,
@@ -168,38 +169,68 @@ export async function POST(req: NextRequest, { params }: Params) {
         return NextResponse.json({ erro: "Esta medição não tem conta a receber: o recebimento não teria onde entrar. Cancele a medição e lance de novo." }, { status: 409 });
       }
       const dataPg = a.dataPagamento ? new Date(a.dataPagamento) : new Date();
-      // D7 atômico: só marca paga se, neste instante, a aprovação já passou (outra aba pode ter cancelado)
-      const paga = await prisma.medicao.updateMany({
-        where: { id, empresaId, status: { in: [...MEDICAO_APROVADA] } },
-        data: {
-          status: "PAGO",
-          dataPagamento: dataPg,
-          formaPagamento: a.formaPagamento || null,
-        },
-      });
-      if (paga.count !== 1) return NextResponse.json({ erro: "A medição mudou de status. Atualize a página." }, { status: 409 });
-      // Cada cobrança em aberto (conta ou parcela) recebe o que falta, pelo caminho único da baixa
-      const abertas = await prisma.contaReceber.findMany({
-        where: { ...cobrancasDaMedicao(id), excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PERDA", "RENEGOCIADO"] } },
-        select: { id: true }, orderBy: { criadoEm: "asc" },
-      });
-      for (const c of abertas) {
-        await prisma.$transaction((tx) => registrarRecebimento(tx, {
-          empresaId, contaId: c.id, data: dataPg, formaPagamento: a.formaPagamento || null,
-          origem: "MEDICAO", usuarioId: session.user!.id,
-        }), { timeout: 20_000 });
+      // A fatura paga e as baixas numa transação só: uma baixa recusada não deixa a fatura paga com a conta em aberto
+      try {
+        const pagou = await prisma.$transaction(async (tx) => {
+          await travarMedicaoComCobrancas(tx, id);
+          // D7 atômico: só marca paga se, neste instante, a aprovação já passou (outra aba pode ter cancelado)
+          const paga = await tx.medicao.updateMany({
+            where: { id, empresaId, status: { in: [...MEDICAO_APROVADA] } },
+            data: {
+              status: "PAGO",
+              dataPagamento: dataPg,
+              formaPagamento: a.formaPagamento || null,
+            },
+          });
+          if (paga.count !== 1) return false;
+          // Cada cobrança em aberto (conta ou parcela) recebe o que falta, pelo caminho único da baixa
+          const abertas = await tx.contaReceber.findMany({
+            where: { ...cobrancasDaMedicao(id), excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PERDA", "RENEGOCIADO"] } },
+            select: { id: true }, orderBy: { criadoEm: "asc" },
+          });
+          for (const c of abertas) {
+            await registrarRecebimento(tx, {
+              empresaId, contaId: c.id, data: dataPg, formaPagamento: a.formaPagamento || null,
+              origem: "MEDICAO", usuarioId: session.user!.id,
+            });
+          }
+          return true;
+        }, { timeout: 30_000 });
+        if (!pagou) return NextResponse.json({ erro: "A medição mudou de status. Atualize a página." }, { status: 409 });
+      } catch (e) {
+        if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
+        throw e;
       }
       return NextResponse.json({ ok: true, status: "PAGO" });
     }
 
     case "CANCELAR": {
       // O dinheiro já se mexeu numa parcela (ou parte da conta entrou): resolver no Contas a Receber antes
-      const travam = await cobrancasQueTravamMedicao(id);
-      if (travam.length) {
-        return NextResponse.json({ erro: `Há recebimento ou boleto emitido em ${travam.map((t) => t.numero).join(", ")}. Resolva no Contas a Receber antes de cancelar.` }, { status: 409 });
-      }
-      await prisma.medicao.update({ where: { id }, data: { status: "CANCELADA" } });
-      await desfazerContasDaMedicao({ id, numero: medicao.numero, empresaId }, session.user!.id);
+      // Tudo numa transação, com a fatura e as cobranças trancadas: a baixa ou o boleto que chega no mesmo instante
+      // espera, e uma falha no meio não deixa a fatura cancelada com as contas de pé
+      const recusa = await prisma.$transaction(async (tx) => {
+        await travarMedicaoComCobrancas(tx, id);
+        const agora = await tx.medicao.findUniqueOrThrow({ where: { id }, select: { status: true } });
+        if (agora.status === "CANCELADA") return { erro: "Esta fatura já está cancelada." };
+        const travam = await cobrancasQueTravamMedicao(id, tx);
+        if (travam.length) return { erro: `Há recebimento ou boleto emitido em ${travam.map((t) => t.numero).join(", ")}. Resolva no Contas a Receber antes de cancelar.` };
+        if (agora.status === "PAGO") return { erro: "Fatura paga não pode ser cancelada. Estorne o recebimento no Contas a Receber antes." };
+        // A NFS-e continua valendo na prefeitura depois que a fatura sai: a que está a caminho espera a resposta; a
+        // autorizada pede a confirmação de que foi cancelada lá (o cancelamento pelo Frivo ainda não existe)
+        const notas = await tx.notaFiscal.findMany({ where: { medicaoId: id, status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] } }, select: { id: true, numero: true, status: true } });
+        if (notas.some((n) => n.status !== "CONCLUIDO")) return { erro: "Há NFS-e em processamento na prefeitura. Aguarde a resposta antes de cancelar a fatura." };
+        if (notas.length && !a.notaCancelada) {
+          const quais = notas.map((n) => n.numero ?? "sem número").join(", ");
+          return { erro: `NFS-e autorizada nesta fatura: ${quais}. Cancele a nota na prefeitura antes de cancelar a fatura.`, codigo: "NOTA_AUTORIZADA" };
+        }
+        for (const n of notas) {
+          await tx.notaFiscalEvento.create({ data: { notaId: n.id, tipo: "FATURA_CANCELADA", status: n.status, mensagem: `${rotuloMedicao(medicao)} cancelada, com a confirmação de que a nota foi cancelada na prefeitura.`, usuarioId: session.user!.id } });
+        }
+        await tx.medicao.update({ where: { id }, data: { status: "CANCELADA" } });
+        await desfazerContasDaMedicao({ id, numero: medicao.numero, empresaId }, session.user!.id, tx);
+        return null;
+      }, { timeout: 20_000 });
+      if (recusa) return NextResponse.json(recusa, { status: 409 });
       return NextResponse.json({ ok: true, status: "CANCELADA" });
     }
 

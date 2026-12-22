@@ -172,7 +172,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
   ];
 
   return (
-    <div className="max-w-5xl mx-auto space-y-4">
+    <div className="space-y-4">
       {/* ── HERO ── */}
       <section className="bg-white rounded-card border border-surface-border overflow-hidden">
         <div className="flex flex-col md:flex-row">

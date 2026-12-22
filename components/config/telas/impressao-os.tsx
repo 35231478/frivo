@@ -18,7 +18,7 @@ export async function TelaImpressaoOs() {
     prisma.configuracao.findUnique({ where: { empresaId: u.empresaId }, select: { relatorioHigienizacao: true } }),
   ]);
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Impressão da OS"
         description="Seções do relatório da OS"

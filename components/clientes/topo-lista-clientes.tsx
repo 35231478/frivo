@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { FileUp, Map as IconeMapa, Sheet } from "lucide-react";
+import { FileCode, FileUp, Map as IconeMapa, Sheet } from "lucide-react";
 import { LABELS_SEGMENTO } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -35,6 +35,7 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total }: { podeCr
   const { pode } = usePermissoes();
   const [mapaAberto, setMapaAberto] = useState(false);
   const [importando, setImportando] = useState(false);
+  const [importandoNota, setImportandoNota] = useState(false);
   const podeExportar = (PERMISSOES_EXPORTACAO.clientes ?? [["clientes", "visualizar"]]).some(([m, a]) => pode(m, a));
 
   const opcao = (param: string, valor: string, rotulo: string) => (
@@ -77,6 +78,9 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total }: { podeCr
 
   const maisAcoes: AcaoLista[] = [
     ...(podeCriar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "clientes" } } satisfies AcaoLista] : []),
+    // Como o "Importar ▾ Por nota fiscal de venda" do Conta Azul: os destinatários das NF-e de venda viram clientes
+    // (a mesma importação, com prévia e desfazer)
+    ...(podeCriar ? [{ id: "importar-xml", rotulo: "Importar por nota fiscal de venda", icone: FileCode, onClick: () => setImportandoNota(true), dados: { "data-importar-xml": "clientes" } } satisfies AcaoLista] : []),
     ...(podeExportar ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/clientes/exportar", download: true, dados: { "data-exportar-clientes": "" } } satisfies AcaoLista] : []),
     { id: "mapa", rotulo: "Ver no mapa", icone: IconeMapa, onClick: () => setMapaAberto(true), separar: true, dados: { "data-mapa-clientes": "" } },
   ];
@@ -92,6 +96,7 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total }: { podeCr
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} onLimpar={limpar} />
       {podeCriar && <GavetaImportacao entidade="clientes" aberto={importando} onFechar={() => setImportando(false)} />}
+      {podeCriar && <GavetaImportacao entidade="clientes" pelaNota aberto={importandoNota} onFechar={() => setImportandoNota(false)} />}
       <MapaClientes aberto={mapaAberto} onFechar={() => setMapaAberto(false)} consulta={sp.toString()} />
     </>
   );

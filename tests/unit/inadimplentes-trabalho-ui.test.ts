@@ -11,6 +11,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { analisarInadimplentes, analisarResolvidas, type ContaInadimplencia } from "@/lib/financeiro/inadimplentes";
 import { permissoesTotais, montarPermissoes } from "@/lib/permissoes";
 
+/** A leitura dos favoritos (a estrela do título) não é ação da tela: fica fora da conta das chamadas */
+const semPreferencias = (c: any[]) => c.filter((x) => !String(x[0]).startsWith("/api/preferencias/"));
+
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh }), usePathname: () => "/financeiro/relatorios/inadimplentes", useSearchParams: () => new URLSearchParams() }));
@@ -130,9 +133,30 @@ describe("Inadimplentes: as ações", () => {
     await esperar();
     expect(abrir).toHaveBeenCalledTimes(1);
     expect(String(abrir.mock.calls[0][0])).toContain("5511988887777");
-    expect(chamadas).toEqual([["/api/financeiro/inadimplentes/lembrete", "POST", { clienteId: "a", contas: ["cr-2"], canal: "whatsapp" }]]);
+    expect(semPreferencias(chamadas)).toEqual([["/api/financeiro/inadimplentes/lembrete", "POST", { clienteId: "a", contas: ["cr-2"], canal: "whatsapp" }]]);
     expect(refresh).toHaveBeenCalled();
     expect($("[data-modal-lembrete]")).toBeNull();
+  });
+
+  it("caçada K-1: duplo clique no WhatsApp abre uma janela e registra uma vez; o erro destrava", async () => {
+    const abrir = vi.fn();
+    vi.stubGlobal("open", abrir);
+    let responder: (r: Response) => void = () => {};
+    const fetchMock = vi.fn(() => new Promise<Response>((r) => { responder = r; }));
+    vi.stubGlobal("fetch", fetchMock);
+    await montar();
+    await menuCliente("a");
+    await clicar($("[data-enviar-lembrete=a]"));
+    const wa = $<HTMLButtonElement>("[data-lembrete-whatsapp]")!;
+    await act(async () => { wa.click(); wa.click(); });
+    expect(abrir).toHaveBeenCalledTimes(1);
+    expect(semPreferencias(fetchMock.mock.calls as unknown as unknown[][])).toHaveLength(1);
+    expect($<HTMLButtonElement>("[data-lembrete-whatsapp]")!.disabled).toBe(true);
+    // o registro falhou: avisa e deixa tentar de novo
+    await act(async () => { responder(new Response(JSON.stringify({ erro: "Falhou." }), { status: 500 })); });
+    await esperar();
+    expect(txt($("[data-erro-lembrete]"))).toBe("Falhou.");
+    expect($<HTMLButtonElement>("[data-lembrete-whatsapp]")!.disabled).toBe(false);
   });
 
   it("Enviar lembrete sem nenhuma conta marcada avisa e não abre nada; cliente sem contato: o item apagado", async () => {
@@ -187,6 +211,25 @@ describe("Inadimplentes: as ações", () => {
     expect(txt($("[data-historico-falhou]"))).toBe("Não foi possível ler o histórico. Tente de novo.");
   });
 
+  it("caçada K-8: a linha de total diz de qual aba é (o cartão 'Total vencido' soma as duas)", async () => {
+    await montar();
+    expect(txt($("[data-numero=total]"))).toContain("3.500,00");
+    expect(document.body.textContent).toContain("Total das atrasadas · 1 cliente");
+    await clicar($("[data-aba=andamento]"));
+    expect(document.body.textContent).toContain("Total em andamento · 1 cliente");
+    expect(document.body.textContent).not.toMatch(/Total · 1 cliente/);
+  });
+
+  it("caçada K-9: Marcar como perda de uma parcela com parte recebida mostra o já recebido (não R$ 0,00)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));
+    await montar({ analise: analisarInadimplentes([conta("cr-5", { valorRecebido: 400 })], AGORA) });
+    await menuParcela("a", "cr-5");
+    await clicar($("[data-marcar-perda=cr-5]"));
+    const modal = txt($("[data-valor-perda-modal]")!.closest("dl") ?? document.body);
+    expect(txt($("[data-valor-perda-modal]"))).toBe("R$ 600,00");
+    expect(modal).toContain("Já recebido (continua)R$ 400,00");
+  });
+
   it("Informar recebimento leva ao painel da conta; Marcar como perda abre o modal e grava; com boleto emitido, apagado", async () => {
     const chamadas: any[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -200,7 +243,7 @@ describe("Inadimplentes: as ações", () => {
     expect($("[data-marcar-perda] [data-valor-perda-modal]") ?? $("[data-valor-perda-modal]")).toBeTruthy();
     await clicar($("[data-confirmar-perda]"));
     await esperar();
-    expect(chamadas).toEqual([["/api/contas-receber/cr-1/perda", "POST"]]);
+    expect(semPreferencias(chamadas)).toEqual([["/api/contas-receber/cr-1/perda", "POST"]]);
     expect(refresh).toHaveBeenCalled();
     await menuParcela("a", "cr-2");
     expect($("[data-marcar-perda=cr-2]")?.tagName).not.toBe("BUTTON");

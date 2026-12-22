@@ -27,6 +27,7 @@ import {
   whereAtividadePedeOrcamento, type IndicadorVistorias, type OrigemPendencia,
 } from "@/lib/orcamentos/pendencia";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { desligaramEmail } from "@/lib/notificacoes-email/servidor";
 
 const DIA_MS = 86_400_000;
 /** O aviso da pendência nova sai até estes dias depois de nascer (a rotina diária não manda aviso velho) */
@@ -116,6 +117,35 @@ export async function fecharPendenciasPeloOrcamento(empresaId: string, orcamento
     await prisma.osHistorico.create({ data: { ordemServicoId: p.ordemServicoId, usuarioId, acao: "Orçamento feito", detalhes: `Orçamento ${orcamento.codigo} criado a partir desta OS. A pendência foi fechada.` } });
   }
   return fechadas;
+}
+
+/**
+ * O orçamento que fechou a pendência foi cancelado: o pedido da OS continua sem resposta. Com outro orçamento válido
+ * nascido da mesma OS, a pendência passa para ele; sem nenhum, volta a "Orçamento a fazer" com prazo novo (o antigo já
+ * correu enquanto havia orçamento). OS cancelada não volta à fila.
+ */
+export async function reabrirPendenciasDoOrcamento(empresaId: string, orcamento: { id: string; codigo: string }, usuarioId: string, agora = new Date()) {
+  const presas = await prisma.osPendenciaOrcamento.findMany({
+    where: { empresaId, orcamentoId: orcamento.id, situacao: "ORCADA", ordemServico: { status: { not: "CANCELADA" } } },
+    select: { id: true, ordemServicoId: true },
+  });
+  if (!presas.length) return 0;
+  const [dias, jornada] = await Promise.all([diasDaPendencia(empresaId), jornadaDaEmpresa(prisma, empresaId)]);
+  let reabertas = 0;
+  for (const p of presas) {
+    const outro = await prisma.orcamento.findFirst({
+      where: { empresaId, id: { not: orcamento.id }, status: { not: "CANCELADO" }, OR: [{ osOrigemId: p.ordemServicoId }, { ordensServico: { some: { ordemServicoId: p.ordemServicoId } } }] },
+      orderBy: { criadoEm: "desc" }, select: { id: true },
+    });
+    const r = await prisma.osPendenciaOrcamento.updateMany({
+      where: { id: p.id, situacao: "ORCADA", orcamentoId: orcamento.id },
+      data: outro ? { orcamentoId: outro.id } : { situacao: "ABERTA", orcamentoId: null, resolvidaEm: null, prazoEm: fimDoDiaUtil(agora, dias, jornada), avisoVencidaEm: null },
+    });
+    if (!r.count || outro) continue;
+    reabertas++;
+    await prisma.osHistorico.create({ data: { ordemServicoId: p.ordemServicoId, usuarioId, acao: "Orçamento cancelado", detalhes: `Orçamento ${orcamento.codigo} cancelado. A OS volta a "Orçamento a fazer".` } });
+  }
+  return reabertas;
 }
 
 export class ErroPendencia extends Error { constructor(msg: string, public status = 400) { super(msg); } }
@@ -276,7 +306,12 @@ export async function avisarPendencia(pendenciaId: string, etapa: "NOVA" | "VENC
   });
   if (!p) return { enviados: 0 };
   const os = p.ordemServico;
-  const destinos = await quemFazOrcamento(p.empresaId);
+  const todos = await quemFazOrcamento(p.empresaId);
+  // Quem desligou "Orçamento a fazer" (Meu perfil › Preferências › E-mails) não recebe. Se TODOS desligaram, a etapa
+  // fica marcada como avisada: a rotina não insiste todo dia num aviso que ninguém quer por e-mail.
+  const desligados = await desligaramEmail(todos.map((d) => d.id), "ORCAMENTO_A_FAZER");
+  const destinos = todos.filter((d) => !desligados.has(d.id));
+  if (todos.length && !destinos.length) return { enviados: 0 };
   const numero = os.chamadoNumero ?? os.numero;
   const cliente = os.cliente.nomeFantasia ?? os.cliente.nome;
   const local = os.unidade?.nome ? ` · ${os.unidade.nome}` : "";

@@ -2,6 +2,7 @@ import { diasAteVencimento } from "@/lib/financeiro-status";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 
+import { saudacao } from "@/lib/mensagens/saudacao";
 /**
  * Análise de inadimplentes (decisão 2 da docs/financeiro/paridade-passagem.md; também a primeira do Relatórios ▾ do
  * Contas a receber, como no Conta Azul): as contas a receber VENCIDAS em aberto, por cliente, com os dias de atraso.
@@ -62,6 +63,9 @@ export interface ParcelaVencida {
   dias: number;
   faixa: FaixaAtraso;
   saldo: number;
+  /** Caçada da cobrança K-9: o valor e o já recebido da conta (o "Marcar como perda" mostra o que continua recebido) */
+  valor?: number;
+  valorRecebido?: number;
   /** C4: nulo = atrasada sem cobrança depois do vencimento; senão, o que já foi feito */
   andamento?: Andamento | null;
   boletoStatus?: string | null;
@@ -110,7 +114,7 @@ export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date 
     const g = porCliente.get(c.clienteId) ?? { nome: c.clienteNome, parcelas: [], centavos: 0, whatsapp: c.clienteWhatsapp ?? null, email: c.clienteEmail ?? null };
     const vencimento = venc.slice(0, 10);
     g.parcelas.push({
-      id: c.id, numero: c.numero, descricao: c.descricao, vencimento, dias, faixa: faixaDoAtraso(dias), saldo,
+      id: c.id, numero: c.numero, descricao: c.descricao, vencimento, dias, faixa: faixaDoAtraso(dias), saldo, valor: c.valor, valorRecebido: c.valorRecebido,
       andamento: andamentoDaParcela({ vencimento, ultimaCobrancaEm: c.ultimaCobrancaEm, previsaoRecebimento: c.previsaoRecebimento }, agora),
       boletoStatus: c.boletoStatus ?? null,
     });
@@ -307,7 +311,7 @@ export function mensagemLembreteCliente(d: {
   const total = d.parcelas.reduce((s, p) => s + cent(p.saldo), 0) / 100;
   const um = d.parcelas.length === 1;
   const linhas = [
-    "Prezados,",
+    saudacao(),
     "",
     um ? "Consta em aberto a cobrança abaixo, já vencida:" : `Constam em aberto as ${d.parcelas.length} cobranças abaixo, já vencidas:`,
     "",

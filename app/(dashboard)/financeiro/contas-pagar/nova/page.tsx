@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { TelaCheia } from "@/components/ui/tela-cheia";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { redirect } from "next/navigation";
@@ -25,12 +26,13 @@ export default async function NovaContaPagarPage({ searchParams }: { searchParam
   const copia = clonar ? await camposParaClonar(u.empresaId, "pagar", clonar) : null;
 
   return (
-    <div className="max-w-6xl mx-auto">
-      {/* O cabeçalho vai dentro da Nova despesa: o botão Ler documento (Frivo IA, Fase 2) fica ao lado do título */}
+    // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx). O botão Ler documento (Frivo IA, Fase 2) vai
+    // de dentro da Nova despesa para a barra do título
+    <TelaCheia titulo="Nova despesa" dica={AJUDA} lista="/financeiro/contas-pagar">
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}>
         <NovaDespesa contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} copia={copia ?? undefined} documentoId={documento ?? null}
           cabecalho={{ titulo: "Nova despesa", dica: AJUDA, voltar: "/financeiro/contas-pagar" }} />
       </ProtegerSaida>
-    </div>
+    </TelaCheia>
   );
 }

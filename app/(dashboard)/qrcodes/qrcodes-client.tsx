@@ -170,7 +170,7 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
   // Cancelada: nenhuma ação (não imprime, não vincula, não volta)
   const acoes = (x: QrItem) => x.status === "cancelado" ? null : (
     <span className={cn("inline-flex items-center justify-end", ENTRE_ALVOS)} data-acoes-qr>
-      <Link href={hrefImprimir([x.id])} aria-label={`Imprimir ${x.codigo}`} title="Imprimir" className={btn} data-imprimir-qr={x.id}><Printer className="w-4 h-4" aria-hidden /></Link>
+      <Link prefetch={false} href={hrefImprimir([x.id])} aria-label={`Imprimir ${x.codigo}`} title="Imprimir" className={btn} data-imprimir-qr={x.id}><Printer className="w-4 h-4" aria-hidden /></Link>
       {podeGerenciar && (x.equipamento ? (
         <button type="button" onClick={() => void desvincular(x)} disabled={ocupado === x.id} aria-label={`Desvincular ${x.codigo}`} title="Desvincular" className={btn} data-desvincular-qr={x.id}><Unlink className="w-4 h-4" aria-hidden /></button>
       ) : (

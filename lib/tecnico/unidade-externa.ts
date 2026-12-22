@@ -191,7 +191,7 @@ export function sugerirCondensadora<T extends Base>(evap: Base, candidatas: read
   const [primeiro, segundo] = pontos;
   if (primeiro.p > 0) return !segundo || segundo.p < primeiro.p ? { equipamento: primeiro.c, motivo: primeiro.motivo } : null;
   const possiveis = pontos.filter((x) => x.p === 0);
-  return possiveis.length === 1 && pontos.length === 1 ? { equipamento: possiveis[0].c, motivo: "Única condensadora desta unidade" } : null;
+  return possiveis.length === 1 && pontos.length === 1 ? { equipamento: possiveis[0].c, motivo: "Única condensadora deste local" } : null;
 }
 
 /** As evaporadoras que dá para ligar a uma condensadora: as da unidade que não são unidade externa, nunca ela mesma */

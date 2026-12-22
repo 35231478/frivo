@@ -40,7 +40,7 @@ export function AtividadesDoCliente({ clienteId, ativo }: { clienteId: string; a
     </p>
   );
   if (!dados) return <p className="text-sm text-ink-muted">Carregando o atendimento…</p>;
-  if (dados.semPermissao) return <p className="text-sm text-ink-muted">Seu perfil não vê as ordens de serviço.</p>;
+  if (dados.semPermissao) return <p className="text-sm text-ink-muted">Sem permissão para ver as ordens de serviço.</p>;
   const atividades = dados.atividades ?? [];
   if (!atividades.length) return <p className="text-sm text-ink-muted" data-atendimento-vazio>Nenhuma atividade para este cliente.</p>;
 
