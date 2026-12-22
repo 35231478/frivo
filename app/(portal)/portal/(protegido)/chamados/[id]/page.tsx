@@ -125,7 +125,7 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
   const estadoTopo = atual?.etapa === "a-caminho" && atual.tom ? { tom: atual.tom, rotulo: atual.rotulo } : estado;
 
   // O cliente cancela o chamado que abriu, enquanto ninguém saiu para atender (a rota confere de novo)
-  const podeCancelar = !!user.permissoes?.abrirChamados && !(await bloqueioDoChamado(user, os.id)).bloqueio;
+  const podeCancelar = !!user.permissoes?.abrirChamados && !(await bloqueioDoChamado({ ...user, escopo: escopoDasOs(user) }, os.id)).bloqueio;
 
   return (
     <div className="space-y-6">

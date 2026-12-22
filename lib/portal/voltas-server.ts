@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cancelarOs, statusHttp } from "@/lib/acoes-massa/regras";
 import { erroDoComentario, TEXTO_MAX_COMENTARIO } from "@/lib/os/ficha/comentarios-externos";
@@ -13,7 +14,11 @@ import {
  * permissão; aqui, o registro é sempre do cliente da sessão. O histórico pede um usuário: como no chamado novo, o gestor
  * mais antigo é só o dono técnico da linha (o texto diz que foi o cliente).
  */
-export interface ContatoDoPortal { id: string; nome: string; empresaId: string; clienteId: string }
+export interface ContatoDoPortal {
+  id: string; nome: string; empresaId: string; clienteId: string;
+  /** As OS que o contato vê (escopoDasOs): os locais dele e, sem "Ver OS", só os chamados que abriu */
+  escopo: Prisma.OrdemServicoWhereInput;
+}
 type Falha = { ok: false; status: number; erro: string };
 const falha = (status: number, erro: string): Falha => ({ ok: false, status, erro });
 const SEM_AUTOR = "Não foi possível registrar agora. Fale com a empresa.";
@@ -24,8 +29,8 @@ export const SELECT_PARA_CANCELAR = {
   atividades: { select: { status: true, iniciadaEm: true, _count: { select: { avisosCliente: true } } } },
 } as const;
 
-export async function bloqueioDoChamado(contato: Pick<ContatoDoPortal, "id" | "empresaId" | "clienteId">, osId: string): Promise<{ existe: boolean; bloqueio: string | null }> {
-  const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId: contato.empresaId, clienteId: contato.clienteId }, select: SELECT_PARA_CANCELAR });
+export async function bloqueioDoChamado(contato: Pick<ContatoDoPortal, "id" | "empresaId" | "clienteId" | "escopo">, osId: string): Promise<{ existe: boolean; bloqueio: string | null }> {
+  const os = await prisma.ordemServico.findFirst({ where: { AND: [{ id: osId, empresaId: contato.empresaId, clienteId: contato.clienteId }, contato.escopo] }, select: SELECT_PARA_CANCELAR });
   if (!os) return { existe: false, bloqueio: null };
   return { existe: true, bloqueio: bloqueioDoCancelamento({ ...os, atividades: os.atividades.map((a) => ({ status: a.status, iniciadaEm: a.iniciadaEm, avisos: a._count.avisosCliente })) }, contato.id) };
 }
@@ -58,7 +63,7 @@ export async function cancelarChamadoDoPortal(contato: ContatoDoPortal, osId: st
 /** O cliente corrige o texto do PRÓPRIO comentário em até 15 minutos. O de antes fica no histórico da OS. */
 export async function corrigirComentarioDoPortal(contato: ContatoDoPortal, osId: string, comentarioId: string, textoBruto: unknown, agora: Date = new Date()): Promise<Falha | { ok: true }> {
   const c = await prisma.osComentarioExterno.findFirst({
-    where: { id: comentarioId, ordemServicoId: osId, empresaId: contato.empresaId, ordemServico: { clienteId: contato.clienteId } },
+    where: { id: comentarioId, ordemServicoId: osId, empresaId: contato.empresaId, ordemServico: { AND: [{ clienteId: contato.clienteId }, contato.escopo] } },
     select: { id: true, texto: true, criadoEm: true, doCliente: true, contatoClienteId: true, ordemServico: { select: { status: true } }, anexos: { select: { tamanho: true } } },
   });
   if (!c) return falha(404, "Comentário não encontrado.");
@@ -85,7 +90,7 @@ export async function corrigirComentarioDoPortal(contato: ContatoDoPortal, osId:
 export const ACAO_PEDIDO_RETIRADO = "Pedido de compra do portal retirado pelo cliente";
 
 /** O cliente retira o pedido de compra que ainda está em conferência. Nada foi ligado: os serviços voltam a aguardar. */
-export async function retirarPedidoDoPortal(contato: ContatoDoPortal, pedidoId: string): Promise<Falha | { ok: true }> {
+export async function retirarPedidoDoPortal(contato: Omit<ContatoDoPortal, "escopo">, pedidoId: string): Promise<Falha | { ok: true }> {
   const p = await prisma.pedidoCliente.findFirst({
     where: { id: pedidoId, empresaId: contato.empresaId, clienteId: contato.clienteId, origem: "PORTAL" },
     select: { id: true, numero: true, situacao: true, osPropostas: true, orcamentosPropostos: true },

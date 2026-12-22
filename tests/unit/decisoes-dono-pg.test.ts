@@ -136,6 +136,16 @@ describe.skipIf(!URL_PG)("decisões de 22/12 (PostgreSQL real)", () => {
     expect((await prisma.ordemServico.findUnique({ where: { id: o.id } })).status).toBe("ABERTA");
   });
 
+  it("chamado e comentário: o contato de um local não alcança OS de outro local, mesmo a que ele abriu", async () => {
+    for (const id of ["l1", "l2"]) await prisma.unidade.create({ data: { id, empresaId: "e1", clienteId: "c1", nome: id } });
+    const o = await os({ unidadeId: "l2" }), minha = await os({ unidadeId: "l1" });
+    const c = await prisma.osComentarioExterno.create({ data: { empresaId: "e1", ordemServicoId: o.id, autorNome: "Paula Souza", texto: "Sala 12", doCliente: true, contatoClienteId: "k1" } });
+    Object.assign(estado.portal.user, { papel: "LOCAL", locais: ["l1"] });
+    expect((await chamar(R.cancelar, "POST", { id: o.id })).status).toBe(404);
+    expect((await chamar(R.comentario, "PATCH", { id: o.id, comentarioId: c.id }, { texto: "x" })).status).toBe(404);
+    expect((await chamar(R.cancelar, "POST", { id: minha.id })).status).toBe(200);
+  });
+
   it("comentário: o autor corrige em até 15 minutos; o texto anterior fica no histórico, a tela diz Corrigido e a empresa é avisada", async () => {
     const o = await os();
     const nova = (extra: object = {}) => prisma.osComentarioExterno.create({ data: { empresaId: "e1", ordemServicoId: o.id, autorNome: "Paula Souza", texto: "Sala 12", doCliente: true, contatoClienteId: "k1", criadoEm: haMin(14), ...extra } });
