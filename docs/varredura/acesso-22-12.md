@@ -55,7 +55,9 @@ Achados também aqui e corrigidos em outros PRs, por isso fora deste:
 - #1334: situação da conta a receber pela edição, exportar contas a receber e valores no status financeiro do cliente. Nessa última rota falta ainda ocultar o valor das perdas de 12 meses.
 - #1337: exportar contas a pagar com o módulo desligado.
 
-## 4. Para o Edione decidir (nada foi mudado)
+## 4. Para o Edione decidir
+
+Os números são os da primeira versão. Os pontos 10, 11, 12, 15, 16 e 18 foram corrigidos depois (seção 5); o 8 está no PR 1339. Nos outros, nada foi mudado.
 
 Permissões dos perfis prontos:
 
@@ -69,17 +71,29 @@ O que uma permissão alcança hoje:
 
 6. Ordens › editar muda a situação de OS concluída, sem pedir Reabrir.
 7. Quem só cria OS recebe nome e CPF/CNPJ na busca de clientes; quem só vê OS recebe a lista de equipamentos.
-8. Medições registra pagamento sem Contas a receber.
 9. Financeiro › visualizar mostra salários lançados em contas a pagar, no extrato e na Frivo IA, sem Folha; e a lista de pedidos de compra inteira.
-10. Financeiro › visualizar atualiza notas recebidas e gera cobrança em lote.
-11. Calendário › visualizar mostra as OS sem Ordens › visualizar.
-12. PMOC › editar oferece as OS do cliente na ocorrência, sem Ordens › visualizar.
 13. O selo Inadimplente aparece sem Financeiro.
 14. Projetos › visualizar mostra medido, faturado e recebido; Contratos › visualizar mostra os valores.
-15. Vincular OS à obra e as sugestões de orçamento não seguem Ver só os próprios.
-16. Equipes › editar troca o e-mail da ficha para o de um login do painel.
 17. Equipes › gerenciar bloqueia e reativa o acesso ao app de qualquer login, mesmo com mais permissão (hoje é regra, com teste).
-18. O aviso do certificado do banco vai a quem emite boleto, mas a tela dele pede Configurações.
+
+## 5. Corrigido depois da decisão de 22/12
+
+Só fecham acesso; os perfis prontos não mudaram.
+
+| Ponto | Agora |
+|---|---|
+| 8 | Receber pede Contas a receber: no PR 1339, sem repetir aqui |
+| 10 | Buscar notas recebidas pede Fiscal; a cobrança em lote pede Contas a receber |
+| 11 | Agenda e Linha do tempo pedem também Ordens › visualizar; sem ela, saem do menu, da barra do celular, da tela inicial e do painel |
+| 12 | A ocorrência do PMOC só oferece e aceita OS para quem tem Ordens › visualizar; a OS já ligada continua |
+| 15 | Ligar e desligar OS da obra, a lista de OS para ligar e as sugestões de item seguem Ver só os próprios |
+| 16 | O e-mail de um login do painel só entra na ficha (edição, cadastro e planilha) por quem gerencia Configurações e não tem menos acesso que o login |
+| 18 | O aviso do certificado do banco vai só a quem gerencia Configurações |
+
+Efeitos a conhecer:
+
+- Perfil pronto Financeiro: deixa de receber o aviso do certificado do banco (ponto 18).
+- Perfil criado pela empresa com Agenda e sem Ordens › visualizar: perde a Agenda (ponto 11). Nenhum perfil pronto está nesse caso.
 
 O código de emissão de boleto não foi tocado.
 
