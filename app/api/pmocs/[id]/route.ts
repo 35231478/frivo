@@ -58,6 +58,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   try {
     await validarVinculos(empresaId, d);
     await validarExecutorDoPlano(empresaId, id, d);
+    // VO-60: a troca de situação é de quem chegou primeiro. Dois "Publicar" ao mesmo tempo (duplo clique, duas abas)
+    // gravavam "Plano publicado" duas vezes no histórico; agora só quem mudou a situação registra
+    const mudouStatus = d.status !== existente.status
+      && (await prisma.pmoc.updateMany({ where: { id, empresaId, status: existente.status }, data: { status: d.status } })).count === 1;
     await prisma.pmoc.update({
       where: { id },
       data: {
@@ -73,7 +77,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (d.contratoId !== undefined && (d.contratoId || null) !== existente.contratoId) {
       await levarContratoParaAsOsDoPlano({ empresaId, pmocId: id, nomePlano: d.nome, de: existente.contratoId, para: d.contratoId || null, usuarioId });
     }
-    if (d.status !== existente.status) await registrarHistorico(prisma, { pmocId: id, usuarioId, acao: d.status === "PUBLICADO" ? "Plano publicado" : "Plano voltou para rascunho" });
+    if (mudouStatus) await registrarHistorico(prisma, { pmocId: id, usuarioId, acao: d.status === "PUBLICADO" ? "Plano publicado" : "Plano voltou para rascunho" });
     const art = mudancaDaArt(d, existente.artArquivoNome);
     if (art) await registrarHistorico(prisma, { pmocId: id, usuarioId, ...art });
     // Etapa 2: publicado, o cronograma gera as OS que faltam (só cria; mudar datas é "Reagendar atividades")
@@ -87,7 +91,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     }) : null;
     // PMOC B-1 (B3): outro plano vigente no mesmo local é permitido (um por sistema), mas a tela avisa
     const avisos = d.status === "PUBLICADO" ? await outrosPlanosNoLocal(empresaId, id, d.unidadeId, { dataInicio: paraData(d.dataInicio), dataExpiracao: paraData(d.dataExpiracao) }) : [];
-    if (avisos.length && existente.status !== "PUBLICADO") await registrarHistorico(prisma, { pmocId: id, usuarioId, acao: "Publicado com outro plano vigente no mesmo local", detalhes: avisos.join(" ") });
+    if (avisos.length && mudouStatus) await registrarHistorico(prisma, { pmocId: id, usuarioId, acao: "Publicado com outro plano vigente no mesmo local", detalhes: avisos.join(" ") });
     return NextResponse.json({ ...(await prisma.pmoc.findFirst({ where: { id }, select: SELECT_PMOC })), osGeradas: gerado?.criadas.length ?? 0, osAtribuidas: gerado?.atribuidas ?? 0, osExecutor: textoTroca(troca), avisos });
   } catch (e) {
     if (e instanceof ErroPmoc) return respostaErroPmoc(e);

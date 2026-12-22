@@ -1,8 +1,12 @@
+import { pode } from "@/lib/permissoes";
+import type { Session } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { exigirDadosPessoais } from "@/lib/permissoes-server";
 import { ErroDocumento, anexarDocumento, documentosDoColaborador } from "@/lib/colaborador/documentos-server";
 
 type Params = { params: Promise<{ id: string }> };
+
+const podeDisciplinar = ({ user: u }: Session) => pode(u.permissoes, "documentos", "disciplinar", u.role);
 
 /** O erro de regra vira resposta; o resto sobe (e vira 500 com log), como no resto da casa. */
 function responder(e: unknown): NextResponse {
@@ -21,7 +25,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   try {
-    return NextResponse.json({ documentos: await documentosDoColaborador(id, guard.session.user!.empresaId) });
+    return NextResponse.json({ documentos: await documentosDoColaborador(id, guard.session.user!.empresaId, podeDisciplinar(guard.session)) });
   } catch (e) { return responder(e); }
 }
 
@@ -35,7 +39,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const doc = await anexarDocumento(
       id, guard.session.user!.empresaId,
       { categoria: body?.categoria, nome: body?.nome, arquivoUrl: body?.arquivoUrl, dataVencimento: body?.dataVencimento },
-      { usuarioId: guard.session.user!.id },
+      { usuarioId: guard.session.user!.id, podeDisciplinar: podeDisciplinar(guard.session) },
     );
     return NextResponse.json({ documento: doc }, { status: 201 });
   } catch (e) { return responder(e); }

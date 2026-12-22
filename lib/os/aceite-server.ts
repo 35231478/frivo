@@ -17,6 +17,7 @@
  *
  * Tudo por empresa. Cada passo deixa uma linha no histórico da OS.
  */
+import { comEscopo } from "@/lib/escopo/proprios";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -284,12 +285,12 @@ export const SEM_AVISOS_DE_ACEITE: AvisosDeAceite = { aceitesRessalva: 0, aceite
 export async function avisosDeAceite(
   empresaId: string, daAtividade: Prisma.AtividadeOsWhereInput = {},
   /** Separar as de nota baixa num aviso próprio (o do escritório); sem separar, elas contam como confirmadas */
-  { separarNotaBaixa = false }: { separarNotaBaixa?: boolean } = {},
+  { separarNotaBaixa = false, escopo = {} }: { separarNotaBaixa?: boolean; /** COM-1: "Ver só os próprios" em OS */ escopo?: Prisma.OrdemServicoWhereInput } = {},
 ): Promise<AvisosDeAceite> {
   const restrito = Object.keys(daAtividade).length > 0;
   const naoVistos: Prisma.OsAceiteWhereInput = {
     empresaId, situacao: "CONFIRMADO", vistoEm: null,
-    ordemServico: { empresaId, status: { not: "CANCELADA" }, ...(restrito && { atividades: { some: daAtividade } }) },
+    ordemServico: comEscopo({ empresaId, status: { not: "CANCELADA" }, ...(restrito && { atividades: { some: daAtividade } }) }, escopo),
   };
   // Cada confirmação conta num aviso só: com ressalva › nota baixa (se separada) › confirmada
   const baixa: Prisma.OsAceiteWhereInput = { avaliacao: { gte: 1, lte: NOTA_BAIXA_ACEITE } };

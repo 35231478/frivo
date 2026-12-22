@@ -126,7 +126,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
               </li>
             ))}
           </ul>
-        ) : <p className="text-sm text-ink-muted">Nenhum equipamento na obra.</p>}
+        ) : <p className="text-sm text-ink-muted">Sem equipamentos para o start-up.</p>}
       </section>
 
       {/* ───── as pendências (punch list) ───── */}

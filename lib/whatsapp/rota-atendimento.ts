@@ -21,6 +21,7 @@ export async function exigirAtendimento() {
     criarClientes: pode(u.permissoes, "clientes", "criar", r),
     editarClientes: pode(u.permissoes, "clientes", "editar", r),
     verOrdens: pode(u.permissoes, "ordens", "visualizar", r),
+    escopoOrdens: filtroOrdens(u),
   };
   // E com as OS e os orçamentos (PR 4: lib/whatsapp/os.ts); o escopo "Ver só os próprios" vale aqui também
   const os: PermissoesOs = {

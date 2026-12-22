@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
 import { guardaDoAceite } from "@/lib/os/aceite-rotas";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { ErroCompartilhar, compartilharOs, linkDaOsNoServidor, urlDoLink } from "@/lib/os/compartilhar-server";
@@ -19,6 +20,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (foraDoEscopo) return foraDoEscopo;
   const { ator, resposta } = await guardaDoAceite(id, "visualizar");
   if (!ator) return resposta;
+  if (!(await prisma.ordemServico.findFirst({ where: { id, empresaId: ator.empresaId }, select: { id: true } }))) {
+    return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  }
   const link = await linkDaOsNoServidor(ator.empresaId, id);
   const corpo = link.tipo === "nenhum" ? { link: null, tipo: null, motivo: link.motivo } : { link: urlDoLink(new URL(req.url).origin, link), tipo: link.tipo, motivo: null };
   return NextResponse.json(corpo, { headers: SEM_CACHE });

@@ -9,6 +9,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { rotuloMes } from "@/lib/financeiro/relacao-contas";
 import { ROTULO_SITUACAO_PACOTE, tamanhoLegivel, type EnvioPacoteTela, type SituacaoPacote } from "@/lib/contador/pacote";
 import { formatarDataHora } from "@/lib/utils";
+import { ConferenciaFechamento } from "@/components/contador/fechamento-mes";
 
 const TOM: Record<SituacaoPacote, TomStatus> = { ENVIANDO: "previsto", ENVIADO: "ok", PARCIAL: "atencao", FALHOU: "atrasado" };
 
@@ -71,7 +72,7 @@ export function PacoteContador({ inicial, meses, padrao, contadores, emailConfig
     <section className="space-y-4" data-pacote-contador>
       <div>
         <h2 className="text-base font-semibold text-ink">Pacote mensal</h2>
-        <p className="text-sm text-ink-muted">O ZIP do mês: notas emitidas e recebidas (XML e PDF), DRE e contas a receber e a pagar.</p>
+        <p className="text-sm text-ink-muted">ZIP do mês: notas emitidas e recebidas (XML e PDF), contas pagas e recebidas, extratos, comprovantes e DRE.</p>
       </div>
 
       <div className="flex items-end gap-3 flex-wrap">
@@ -86,6 +87,10 @@ export function PacoteContador({ inicial, meses, padrao, contadores, emailConfig
         <a className={`btn-outline${enviando ? " pointer-events-none opacity-50" : ""}`} href={`/api/contador/pacote/baixar?mes=${mes}`} download data-baixar-pacote>
           <Download className="w-4 h-4" aria-hidden /> Baixar ZIP
         </a>
+      </div>
+      <div className="rounded-card border border-surface-border px-4 sm:px-5 py-3 space-y-2" data-pacote-conferencia>
+        <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">Antes de fechar</p>
+        <ConferenciaFechamento mes={mes} />
       </div>
       {aviso && <p className="text-sm text-ink-muted" data-pacote-aviso>{aviso}</p>}
       {enviando && <p className="text-sm text-ink-muted" role="status">As notas vêm do PlugNotas: pode levar alguns minutos.</p>}

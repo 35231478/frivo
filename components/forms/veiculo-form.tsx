@@ -578,7 +578,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
               </FormGrid>
             </FormSection>
             {isEditing && <ManutencoesPanel veiculoId={veiculoId!} manutencoes={manutencoes} setManutencoes={setManutencoes} somenteLeitura={somenteLeitura}
-              onRegistrada={(nova) => setForm((f) => ({ ...f, ...proximaRevisaoAposManutencao(f, nova) }))} />}
+              onRegistrada={(nova) => setForm((f) => ({ ...f, ...proximaRevisaoAposManutencao(f, nova) }))}
+              onRevisao={(r) => setForm((f) => ({ ...f, ...r }))} />}
           </div>
 
         </fieldset>
@@ -637,10 +638,12 @@ async function erroDa(res: Response, reserva: string): Promise<string> {
   return (j && typeof j.erro === "string" && j.erro) || reserva;
 }
 
-function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitura, onRegistrada }: {
+function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitura, onRegistrada, onRevisao }: {
   veiculoId: string; manutencoes: any[]; setManutencoes: (m: any[]) => void; somenteLeitura?: boolean;
   /** A manutenção registrada com próxima data ou km: o formulário do veículo passa a mostrar o que o servidor gravou */
   onRegistrada: (m: { proximaKm: string; proximaData: string }) => void;
+  /** VO-42: a próxima revisão que ficou gravada no veículo depois de registrar ou excluir (o servidor decide) */
+  onRevisao?: (r: { proximaRevisaoData: string; proximaRevisaoKm: string }) => void;
 }) {
   const [mostra, setMostra] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -660,9 +663,10 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
       });
       // Recusado: o formulário fica aberto com o que foi digitado e a tela diz por quê
       if (!res.ok) { toast(await erroDa(res, "Não foi possível registrar a manutenção."), "erro"); return; }
-      const nova = await res.json();
+      const { revisaoDoVeiculo, ...nova } = await res.json();
       setManutencoes([nova, ...manutencoes]);
-      onRegistrada({ proximaKm: m.proximaKm, proximaData: m.proximaData });
+      if (revisaoDoVeiculo && onRevisao) onRevisao(revisaoDoVeiculo);
+      else onRegistrada({ proximaKm: m.proximaKm, proximaData: m.proximaData });
       setM({ tipo: "PREVENTIVA", descricao: "", quilometragem: "", custo: "", dataRealizacao: "", proximaData: "", proximaKm: "" });
       setMostra(false);
       toast("Manutenção registrada.");
@@ -705,6 +709,9 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
       // Recusado (sem permissão…): a manutenção continua na lista
       if (!res.ok) { toast(await erroDa(res, "Não foi possível excluir a manutenção."), "erro"); return; }
       setManutencoes(manutencoes.filter((x) => x.id !== id));
+      // VO-42: a revisão que veio da manutenção excluída sai também do formulário (senão o Salvar a gravaria de volta)
+      const d = await res.json().catch(() => null);
+      if (d?.revisaoDoVeiculo && onRevisao) onRevisao(d.revisaoDoVeiculo);
       toast("Manutenção excluída.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
   }

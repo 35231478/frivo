@@ -78,7 +78,7 @@ const ADMISSAO = (situacao: SituacaoAdmissao, extra: Partial<AdmissaoDoRh> = {})
   assinaturaIp: null, emailVerificado: null, canceladaEm: null, cancelamentoMotivo: null, canceladaPor: null,
   enviadoContadorEm: null, admitidoEm: null, criadoEm: "2026-11-16T12:00:00.000Z", criadoPor: "Ana Souza",
   colaborador: { id: "t1", nome: "Marina Alves", cpf: "52998224725", email: "marina@exemplo.com", telefone: "11988887777", cargo: "Técnica" },
-  documentosEnviados: 0, documentosObrigatorios: 4, semJornadaNoContrato: false, semEmail: false, semEmailConfirmadoEm: null, semEmailConfirmadoPor: null,
+  documentosEnviados: 0, documentosObrigatorios: 4, semJornadaNoContrato: false, semSalarioNoContrato: false, semEmail: false, semEmailConfirmadoEm: null, semEmailConfirmadoPor: null,
   ...extra,
 });
 

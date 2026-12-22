@@ -1,0 +1,328 @@
+"use client";
+
+/**
+ * Lacunas de Compras e Estoque: RECEBER a compra sem NF (a "Compra" do Conta Azul) e DEVOLVER ao fornecedor.
+ *
+ *  - Receber: por item, total ou parte (o que falta vem preenchido) e o preço; frete,
+ *    seguro, impostos, outras despesas e desconto em R$ ou %; parcelas com o 1º vencimento e o intervalo. O resumo
+ *    mostra o total e o custo por unidade (com o rateio) antes de confirmar.
+ *  - Recebimentos: cada um com os itens, o total e as parcelas geradas; Devolver tira do estoque pelo custo e abate
+ *    nas parcelas em aberto.
+ */
+import { useMemo, useState } from "react";
+import { PackageCheck, Undo2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { FormField } from "@/components/ui/form-field";
+import { InputData } from "@/components/ui/input-data";
+import { Dica } from "@/components/ui/dica";
+import { toast } from "@/components/ui/avisos";
+import { cn, formatarData, formatarMoeda } from "@/lib/utils";
+import { hojeBR } from "@/lib/periodo";
+import { somarMeses } from "@/lib/compras/parcelas";
+import { MAX_PARCELAS_RECEBIMENTO, descontoEmReais, parcelasDoRecebimento, ratearRecebimento } from "@/lib/compras/recebimento";
+import type { PedidoTela, RecebimentoDoPedidoTela } from "@/lib/compras/pedido";
+
+const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
+/** "1.234,56" / "12,5" → número; vazio = 0 */
+const num = (s: string) => {
+  const t = s.trim();
+  if (!t) return 0;
+  const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
+  return Number.isFinite(n) ? n : NaN;
+};
+const txt = (n: number | null | undefined) => (n == null ? "" : String(Math.round(n * 10_000) / 10_000).replace(".", ","));
+
+interface LinhaForm { pedidoItemId: string; descricao: string; unidade: string; temProduto: boolean; falta: number; quantidade: string; preco: string }
+
+const DICA_RATEIO = "Frete, seguro, impostos e outras despesas, menos o desconto, entram no custo de cada item pelo valor dele.";
+
+export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: PedidoTela; aberto: boolean; onFechar: () => void; onFeito: () => void }) {
+  const inicial = (): LinhaForm[] => pedido.itens.map((i) => {
+    const falta = Math.max(0, Math.round((i.quantidade - i.recebido) * 10_000) / 10_000);
+    return {
+      pedidoItemId: i.id, descricao: i.descricao, unidade: i.unidade, temProduto: !!i.produtoId, falta,
+      quantidade: i.produtoId ? txt(falta) : "", preco: txt(i.valorReal ?? i.valorEstimado),
+    };
+  });
+  const [linhas, setLinhas] = useState<LinhaForm[]>(inicial);
+  const [frete, setFrete] = useState(""), [seguro, setSeguro] = useState(""), [impostos, setImpostos] = useState(""), [outras, setOutras] = useState("");
+  const [desconto, setDesconto] = useState(""), [descontoTipo, setDescontoTipo] = useState<"R$" | "%">("R$");
+  const [parcelas, setParcelas] = useState("1");
+  const [primeiro, setPrimeiro] = useState(() => somarMeses(hojeBR(), 1));
+  const [intervalo, setIntervalo] = useState("mensal");
+  const [observacao, setObservacao] = useState("");
+  const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
+
+  const mudar = (k: number, campo: "quantidade" | "preco", v: string) => { setLinhas((ls) => ls.map((l, j) => (j === k ? { ...l, [campo]: v } : l))); setErro(""); };
+
+  const calc = useMemo(() => {
+    const ativos = linhas.map((l, k) => ({ l, k, q: num(l.quantidade), p: num(l.preco) })).filter((x) => x.q > 0);
+    const bruto = ativos.reduce((s, x) => s + x.q * x.p, 0);
+    const desc = descontoTipo === "%" ? descontoEmReais(bruto, { percentual: num(desconto) }) : descontoEmReais(bruto, { valor: num(desconto) });
+    const r = ratearRecebimento(ativos.map((x) => ({ quantidade: x.q, valorUnitario: x.p })), {
+      frete: num(frete) || 0, seguro: num(seguro) || 0, impostos: num(impostos) || 0, outrasDespesas: num(outras) || 0, desconto: desc || 0,
+    });
+    const custos = new Map(ativos.map((x, j) => [x.k, r.itens[j]?.custoUnitario ?? 0]));
+    const n = Math.min(MAX_PARCELAS_RECEBIMENTO, Math.max(1, Math.trunc(num(parcelas)) || 1));
+    const ps = r.valorTotal > 0 && primeiro ? parcelasDoRecebimento(r.valorTotal, n, primeiro, intervalo === "mensal" ? "mensal" : Number(intervalo)) : [];
+    return { ativos, desc, r, custos, ps, n };
+  }, [linhas, frete, seguro, impostos, outras, desconto, descontoTipo, parcelas, primeiro, intervalo]);
+
+  function validar(): string {
+    if (!calc.ativos.length) return "Informe a quantidade recebida de ao menos um item.";
+    for (const x of calc.ativos) {
+      if (!x.l.temProduto) return `${x.l.descricao}: escolha o produto do item (Editar) para dar entrada no estoque.`;
+      if (!Number.isFinite(x.q) || x.q > x.l.falta + 1e-6) return `${x.l.descricao}: falta receber ${qtd(x.l.falta)} ${x.l.unidade}.`;
+      if (!Number.isFinite(x.p) || x.p < 0) return `${x.l.descricao}: preço inválido.`;
+    }
+    if ([frete, seguro, impostos, outras, desconto].some((v) => !Number.isFinite(num(v)) || num(v) < 0)) return "Valores de frete, seguro, impostos, despesas e desconto não podem ser negativos.";
+    if (descontoTipo === "%" && num(desconto) > 100) return "O desconto em % vai de 0 a 100.";
+    if (calc.r.valorTotal < 0) return "O desconto passou do valor da compra.";
+    if (!primeiro) return "Informe o vencimento da primeira parcela.";
+    return "";
+  }
+
+  async function confirmar() {
+    const falta = validar();
+    if (falta) { setErro(falta); return; }
+    setEnviando(true);
+    try {
+      const res = await fetch(`/api/pedidos-compra/${pedido.id}/recebimentos`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          itens: calc.ativos.map((x) => ({ pedidoItemId: x.l.pedidoItemId, quantidade: x.q, valorUnitario: x.p })),
+          frete: num(frete) || 0, seguro: num(seguro) || 0, impostos: num(impostos) || 0, outrasDespesas: num(outras) || 0,
+          ...(descontoTipo === "%" ? { descontoPercentual: num(desconto) || 0 } : { desconto: num(desconto) || 0 }),
+          parcelas: calc.n, primeiroVencimento: primeiro, intervalo: intervalo === "mensal" ? "mensal" : Number(intervalo),
+          ...(observacao.trim() && { observacao: observacao.trim() }),
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível receber."); return; }
+      const contas = (d.contas ?? []) as unknown[];
+      toast(`Compra recebida: ${formatarMoeda(d.valorTotal)}${contas.length ? ` em ${contas.length} ${contas.length === 1 ? "conta a pagar" : "contas a pagar"}` : ""}.`, "sucesso");
+      for (const a of (d.avisos ?? []) as string[]) toast(a, "info");
+      onFeito();
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
+  }
+
+  return (
+    <Modal aberto={aberto} onFechar={onFechar} titulo={`Receber ${pedido.numero}`} tamanho="xl">
+      <div className="p-4 sm:p-5 space-y-4" data-modal-receber-compra>
+        <p className="text-xs text-ink-muted">Entrada no estoque pelo custo com o rateio e as contas a pagar do total.</p>
+
+        {/* Celular: um cartão por item (Receber e Preço lado a lado); da tela média para cima, a tabela */}
+        <ul className="sm:hidden space-y-2" data-itens-receber-cartoes>
+          {linhas.map((l, k) => {
+            const custo = calc.custos.get(k);
+            return (
+              <li key={l.pedidoItemId} className="border border-surface-border rounded-lg p-3 space-y-2" data-cartao-receber={l.pedidoItemId}>
+                <div className="flex items-start justify-between gap-2 text-sm">
+                  <span className="text-ink font-medium">{l.descricao}</span>
+                  <span className="text-ink-muted tabular-nums whitespace-nowrap">falta {qtd(l.falta)} {l.unidade}</span>
+                </div>
+                {!l.temProduto && <p className="text-[11px] text-atencao-texto">Sem produto: não entra no estoque.</p>}
+                <div className="grid grid-cols-2 gap-2">
+                  <FormField label="Receber"><Input value={l.quantidade} onChange={(e) => mudar(k, "quantidade", e.target.value)} inputMode="decimal" className="text-right" disabled={!l.temProduto || l.falta <= 0} data-qtd-receber-cartao /></FormField>
+                  <FormField label="Preço (R$)"><Input value={l.preco} onChange={(e) => mudar(k, "preco", e.target.value)} inputMode="decimal" className="text-right" /></FormField>
+                </div>
+                {custo != null && <p className="text-xs text-ink-muted text-right tabular-nums">custo {formatarMoeda(custo)}/{l.unidade}</p>}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="hidden sm:block overflow-x-auto border border-surface-border rounded-lg">
+          <table className="w-full text-sm min-w-[560px]" data-itens-receber>
+            <thead className="bg-surface-alt border-b border-surface-border text-xs uppercase text-ink-muted">
+              <tr>
+                <th className="text-left px-3 py-2 font-semibold">Item</th>
+                <th className="text-right px-3 py-2 font-semibold">Falta</th>
+                <th className="text-right px-3 py-2 font-semibold w-28">Receber</th>
+                <th className="text-right px-3 py-2 font-semibold w-32">Preço (R$)</th>
+                <th className="text-right px-3 py-2 font-semibold">Custo por un</th>
+              </tr>
+            </thead>
+            <tbody>
+              {linhas.map((l, k) => {
+                const custo = calc.custos.get(k);
+                return (
+                  <tr key={l.pedidoItemId} className="border-b border-surface-border last:border-0" data-linha-receber={l.pedidoItemId}>
+                    <td className="px-3 py-2 text-ink">
+                      {l.descricao}
+                      {!l.temProduto && <span className="block text-[11px] text-atencao-texto">Sem produto: não entra no estoque.</span>}
+                    </td>
+                    <td className="px-3 py-2 text-right text-ink-muted tabular-nums whitespace-nowrap">{qtd(l.falta)} {l.unidade}</td>
+                    <td className="px-3 py-2"><Input value={l.quantidade} onChange={(e) => mudar(k, "quantidade", e.target.value)} inputMode="decimal" className="text-right" aria-label={`Receber ${l.descricao}`} disabled={!l.temProduto || l.falta <= 0} data-qtd-receber /></td>
+                    <td className="px-3 py-2"><Input value={l.preco} onChange={(e) => mudar(k, "preco", e.target.value)} inputMode="decimal" className="text-right" aria-label={`Preço de ${l.descricao}`} data-preco-receber /></td>
+                    <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap text-ink" data-custo-receber>
+                      {custo != null ? `${formatarMoeda(custo)}/${l.unidade}` : "—"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3" data-acrescimos>
+          <FormField label="Frete (R$)"><Input value={frete} onChange={(e) => { setFrete(e.target.value); setErro(""); }} inputMode="decimal" placeholder="0,00" data-frete /></FormField>
+          <FormField label="Seguro (R$)"><Input value={seguro} onChange={(e) => { setSeguro(e.target.value); setErro(""); }} inputMode="decimal" placeholder="0,00" data-seguro /></FormField>
+          <FormField label="Impostos (R$)"><Input value={impostos} onChange={(e) => { setImpostos(e.target.value); setErro(""); }} inputMode="decimal" placeholder="0,00" data-impostos /></FormField>
+          <FormField label="Outras despesas (R$)"><Input value={outras} onChange={(e) => { setOutras(e.target.value); setErro(""); }} inputMode="decimal" placeholder="0,00" data-outras /></FormField>
+          <FormField label="Desconto">
+            <div className="flex gap-1">
+              <Input value={desconto} onChange={(e) => { setDesconto(e.target.value); setErro(""); }} inputMode="decimal" placeholder="0" data-desconto />
+              <Select value={descontoTipo} onChange={(e) => setDescontoTipo(e.target.value as "R$" | "%")} className="w-20" aria-label="Desconto em" data-desconto-tipo>
+                <option value="R$">R$</option><option value="%">%</option>
+              </Select>
+            </div>
+          </FormField>
+          <FormField label="Parcelas"><Input value={parcelas} onChange={(e) => setParcelas(e.target.value.replace(/\D/g, ""))} inputMode="numeric" data-parcelas /></FormField>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <FormField label="1º vencimento"><InputData value={primeiro} onChange={setPrimeiro} aria-label="1º vencimento" /></FormField>
+          <FormField label="Intervalo">
+            <Select value={intervalo} onChange={(e) => setIntervalo(e.target.value)} data-intervalo>
+              <option value="mensal">Mensal</option><option value="7">A cada 7 dias</option><option value="14">A cada 14 dias</option>
+              <option value="15">A cada 15 dias</option><option value="28">A cada 28 dias</option><option value="30">A cada 30 dias</option>
+            </Select>
+          </FormField>
+          <FormField label="Observação"><Input value={observacao} onChange={(e) => setObservacao(e.target.value)} maxLength={500} placeholder="Ex.: retirado no balcão" data-observacao-receber /></FormField>
+        </div>
+
+        <div className="rounded-lg border border-surface-border bg-surface-alt/50 p-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm" data-resumo-receber>
+          <dl className="space-y-1">
+            <div className="flex justify-between"><dt className="text-ink-muted">Produtos</dt><dd className="tabular-nums">{formatarMoeda(calc.r.valorProdutos)}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-muted inline-flex items-center gap-1">Acréscimos e desconto <Dica texto={DICA_RATEIO} rotulo="Rateio" /></dt>
+              <dd className="tabular-nums">{calc.r.acrescimo >= 0 ? "+ " : "− "}{formatarMoeda(Math.abs(calc.r.acrescimo))}</dd></div>
+            <div className="flex justify-between font-semibold text-ink border-t border-surface-border pt-1"><dt>Total da compra</dt><dd className="tabular-nums" data-total-receber={calc.r.valorTotal}>{formatarMoeda(calc.r.valorTotal)}</dd></div>
+          </dl>
+          <ul className="space-y-0.5 text-xs text-ink-muted" data-parcelas-previa>
+            {calc.ps.map((p, k) => (
+              <li key={k} className="flex justify-between"><span>Parcela {k + 1}/{calc.ps.length} · {formatarData(p.vencimento)}</span><span className="tabular-nums text-ink">{formatarMoeda(p.valor)}</span></li>
+            ))}
+          </ul>
+        </div>
+
+        {erro && <p role="alert" className="text-sm text-atrasado" data-erro-receber>{erro}</p>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onFechar}>Voltar</Button>
+          <Button type="button" onClick={confirmar} loading={enviando} data-confirmar-receber><PackageCheck className="w-4 h-4" /> Receber</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+const ROTULO_CONTA: Record<string, string> = { PENDENTE: "A pagar", VENCIDO: "Vencida", PAGO_PARCIAL: "Paga em parte", PAGO_TOTAL: "Paga", CANCELADO: "Cancelada" };
+
+/** Os recebimentos sem NF do pedido: itens, total, parcelas e Devolver */
+export function RecebimentosDoPedido({ pedidoId, recebimentos, podeDevolver, onMudou }: {
+  pedidoId: string; recebimentos: RecebimentoDoPedidoTela[]; podeDevolver: boolean; onMudou: () => void;
+}) {
+  const [devolvendo, setDevolvendo] = useState<RecebimentoDoPedidoTela | null>(null);
+  if (!recebimentos.length) return null;
+  return (
+    <section data-recebimentos-pedido>
+      <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5 mb-2"><PackageCheck className="w-3.5 h-3.5" /> Recebimentos sem NF</h4>
+      <ul className="space-y-2">
+        {recebimentos.map((r) => {
+          const devolvivel = r.itens.some((i) => i.quantidade - i.devolvido > 1e-6);
+          return (
+            <li key={r.id} className="border border-surface-border rounded-lg px-3 py-2 space-y-1.5" data-recebimento={r.id}>
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                <p className="text-sm text-ink">
+                  <span className="font-semibold tabular-nums">{formatarMoeda(r.valorTotal)}</span>
+                  <span className="text-ink-muted"> · {formatarData(r.criadoEm)}{r.usuarioNome ? ` · ${r.usuarioNome}` : ""}</span>
+                </p>
+                {podeDevolver && devolvivel && (
+                  <Button variant="ghost" size="sm" onClick={() => setDevolvendo(r)} className="shrink-0 self-start" data-devolver-recebimento={r.id}><Undo2 className="w-4 h-4" /> Devolver</Button>
+                )}
+              </div>
+              <p className="text-xs text-ink-muted">
+                {r.itens.map((i) => `${i.descricao}: ${qtd(i.quantidade)} ${i.unidade}${i.devolvido > 0 ? ` (devolvido ${qtd(i.devolvido)})` : ""}`).join(" · ")}
+              </p>
+              {(r.frete > 0 || r.seguro > 0 || r.impostos > 0 || r.outrasDespesas > 0 || r.desconto > 0) && (
+                <p className="text-xs text-ink-muted" data-acrescimos-recebimento>
+                  {[r.frete > 0 && `frete ${formatarMoeda(r.frete)}`, r.seguro > 0 && `seguro ${formatarMoeda(r.seguro)}`, r.impostos > 0 && `impostos ${formatarMoeda(r.impostos)}`,
+                    r.outrasDespesas > 0 && `outras ${formatarMoeda(r.outrasDespesas)}`, r.desconto > 0 && `desconto ${formatarMoeda(r.desconto)}`].filter(Boolean).join(" · ")}
+                </p>
+              )}
+              {r.contas.length > 0 && (
+                <ul className="text-xs flex flex-wrap gap-x-4 gap-y-0.5" data-contas-recebimento>
+                  {r.contas.map((c) => (
+                    <li key={c.id} className={cn("tabular-nums", c.status === "CANCELADO" ? "text-ink-subtle line-through" : "text-ink")} data-conta-recebimento={c.numero}>
+                      {c.numero} · {c.dataVencimento ? formatarData(c.dataVencimento) : "—"} · {formatarMoeda(c.valorTotal)} <span className="text-ink-muted">({ROTULO_CONTA[c.status] ?? c.status})</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {devolvendo && (
+        <DevolverFornecedor pedidoId={pedidoId} recebimento={devolvendo} onFechar={() => setDevolvendo(null)} onFeito={() => { setDevolvendo(null); onMudou(); }} />
+      )}
+    </section>
+  );
+}
+
+function DevolverFornecedor({ pedidoId, recebimento, onFechar, onFeito }: { pedidoId: string; recebimento: RecebimentoDoPedidoTela; onFechar: () => void; onFeito: () => void }) {
+  const [qtds, setQtds] = useState<Record<string, string>>({});
+  const [motivo, setMotivo] = useState("");
+  const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const valor = recebimento.itens.reduce((s, i) => s + (num(qtds[i.id] ?? "") || 0) * i.custoUnitario, 0);
+
+  async function confirmar() {
+    const itens = recebimento.itens.map((i) => ({ itemId: i.id, quantidade: num(qtds[i.id] ?? "") })).filter((i) => i.quantidade !== 0);
+    if (!itens.length) { setErro("Informe a quantidade devolvida de ao menos um item."); return; }
+    if (itens.some((i) => !Number.isFinite(i.quantidade) || i.quantidade < 0)) { setErro("Quantidade inválida."); return; }
+    if (motivo.trim().length < 3) { setErro("Informe o motivo da devolução."); return; }
+    setEnviando(true);
+    try {
+      const res = await fetch(`/api/pedidos-compra/${pedidoId}/recebimentos/${recebimento.id}/devolver`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itens, motivo: motivo.trim() }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível devolver."); return; }
+      toast(`Devolvido ao fornecedor: ${formatarMoeda(d.valorDevolvido)}, abatido das parcelas em aberto.`, "sucesso");
+      onFeito();
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
+  }
+
+  return (
+    <Modal aberto onFechar={onFechar} titulo="Devolver ao fornecedor" tamanho="md">
+      <div className="p-5 space-y-3" data-modal-devolver-fornecedor>
+        <p className="text-xs text-ink-muted">Sai do estoque pelo custo da compra; o valor abate as parcelas em aberto.</p>
+        <ul className="space-y-2">
+          {recebimento.itens.map((i) => {
+            const pode = Math.round((i.quantidade - i.devolvido) * 10_000) / 10_000;
+            return (
+              <li key={i.id} className="flex items-center justify-between gap-3 text-sm" data-item-devolver={i.id}>
+                <span className="min-w-0"><span className="text-ink">{i.descricao}</span><span className="block text-[11px] text-ink-muted">até {qtd(pode)} {i.unidade}</span></span>
+                <Input value={qtds[i.id] ?? ""} onChange={(e) => { setQtds((q) => ({ ...q, [i.id]: e.target.value })); setErro(""); }} inputMode="decimal"
+                  className="w-28 text-right" aria-label={`Devolver ${i.descricao}`} disabled={pode <= 0} data-qtd-devolver />
+              </li>
+            );
+          })}
+        </ul>
+        <FormField label="Motivo" required>
+          <Input value={motivo} onChange={(e) => { setMotivo(e.target.value); setErro(""); }} maxLength={500} placeholder="Ex.: peça com defeito" data-motivo-devolver />
+        </FormField>
+        <p className="text-sm text-ink">Valor devolvido: <span className="font-semibold tabular-nums" data-valor-devolver>{formatarMoeda(Math.round(valor * 100) / 100)}</span></p>
+        {erro && <p role="alert" className="text-sm text-atrasado">{erro}</p>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onFechar}>Voltar</Button>
+          <Button type="button" onClick={confirmar} loading={enviando} data-confirmar-devolver><Undo2 className="w-4 h-4" /> Devolver</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

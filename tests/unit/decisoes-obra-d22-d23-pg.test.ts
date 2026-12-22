@@ -41,7 +41,8 @@ describe.skipIf(!URL_PG)("Decisões D-22 e D-23 (PostgreSQL real)", () => {
   let prisma: any;
   let obra: string;
   let etapa: string;
-  const atividades = async () => (await prisma.atividadeOs.findMany({
+  type Ativ = { os: string; status: string; tecnicoId: string | null; equipeId: string | null; outros: string[] };
+  const atividades = async (): Promise<Ativ[]> => (await prisma.atividadeOs.findMany({
     where: { ordemServico: { projetoVinculo: { is: { projetoId: obra } } } }, orderBy: { dataAgendada: "asc" },
     select: { ordemServicoId: true, status: true, tecnicoId: true, equipeId: true, ordemServico: { select: { status: true } }, tecnicosEquipe: { select: { tecnicoId: true }, orderBy: { tecnicoId: "asc" } } },
   })).map((a: any) => ({ os: a.ordemServicoId, status: a.ordemServico.status, tecnicoId: a.tecnicoId, equipeId: a.equipeId, outros: a.tecnicosEquipe.map((t: any) => t.tecnicoId) }));
