@@ -6,6 +6,7 @@
  * Segurança: o automático gera com a permissão do RESPONSÁVEL como ela está agora (login ativo, perfil atual). O
  * relatório que ele não vê mais fica de fora e o histórico diz por quê; responsável inativo ou removido: nada sai.
  */
+import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
@@ -310,7 +311,10 @@ export async function enviarAgendadosDoDia(agora = new Date()) {
     select: { id: true, empresaId: true, frequencia: true, diaSemana: true, diaMes: true, atualizadoEm: true },
     orderBy: { criadoEm: "asc" },
   });
-  const candidatos = ativos.flatMap((a) => diasDeEnvio(a, dia, hojeBR(a.atualizadoEm)).map((d) => ({ ...a, dia: d })));
+  // Rotinas: empresa inativa fica de fora
+  const ativas = new Set(await soAtivas(ativos.map((a) => a.empresaId)));
+  const candidatos = ativos.filter((a) => ativas.has(a.empresaId))
+    .flatMap((a) => diasDeEnvio(a, dia, hojeBR(a.atualizadoEm)).map((d) => ({ ...a, dia: d })));
   // O dia anterior que já saiu não conta como envio de hoje
   const saidos = new Set((await prisma.envioRelatorioAgendado.findMany({
     where: { chaveAutomatica: { in: candidatos.filter((a) => a.dia !== dia).map((a) => chaveAutomatica(a.id, a.dia)) } }, select: { chaveAutomatica: true },
@@ -321,12 +325,13 @@ export async function enviarAgendadosDoDia(agora = new Date()) {
     try {
       const r = await enviarAgendamento({ empresaId: a.empresaId, agendamentoId: a.id, agora, dia: a.dia });
       if (!r) resumo.jaSaiu++;
-      else if (r.situacao === "ENVIADO") resumo.enviados++;
-      else if (r.situacao === "PARCIAL") resumo.parciais++;
-      else resumo.falhas++;
+      else if (r.situacao === "ENVIADO") { resumo.enviados++; await acertoNaRotina(a.empresaId); }
+      else if (r.situacao === "PARCIAL") { resumo.parciais++; await acertoNaRotina(a.empresaId); }
+      else { resumo.falhas++; await falhaNaRotina(a.empresaId, new Error("O relatório agendado não saiu.")); }
     } catch (e) {
       console.error("[agendador] agendamento", a.id, e);
       resumo.falhas++;
+      await falhaNaRotina(a.empresaId, e);
     }
   }
   return resumo;

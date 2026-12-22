@@ -25,6 +25,7 @@ import {
 } from "@/lib/arts/art";
 import { configArt, ErroArt, espelhar } from "@/lib/arts/art-server";
 import { plural } from "@/lib/texto/plural";
+import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 
 const DIA_MS = 86_400_000;
 const brData = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10).split("-").reverse().join("/") : null);
@@ -261,13 +262,17 @@ async function avisarEscritorio(empresaId: string, alvo: Pick<AlvoArt, "artId" |
 export async function processarRenovacoesArt(agora = new Date()): Promise<Resumo & { erros: number }> {
   const empresas = await prisma.configuracao.findMany({ where: { artRenovacaoAuto: true }, select: { empresaId: true } });
   const total = { empresas: 0, enviados: 0, falhas: 0, escritorio: 0, erros: 0 };
-  for (const { empresaId } of empresas) {
+  // Rotinas: empresa inativa fica de fora; a falha da empresa fica registrada (aviso ao administrador)
+  for (const empresaId of await soAtivas(empresas.map((e) => e.empresaId))) {
     try {
       const r = await processarRenovacoesDaEmpresa(empresaId, agora);
       total.empresas += r.empresas; total.enviados += r.enviados; total.falhas += r.falhas; total.escritorio += r.escritorio;
+      if (r.falhas > 0 && r.enviados === 0) await falhaNaRotina(empresaId, new Error(`${r.falhas} ${r.falhas === 1 ? "aviso de renovação não saiu" : "avisos de renovação não saíram"}.`));
+      else await acertoNaRotina(empresaId);
     } catch (e) {
       total.erros++;
       console.error("[arts] renovação da empresa falhou", empresaId, e);
+      await falhaNaRotina(empresaId, e);
     }
   }
   return total;

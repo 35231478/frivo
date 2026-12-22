@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { enviarResumosFinanceiros } from "@/lib/notificacoes-email/avisos-financeiros-server";
+import { responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * Resumo financeiro do dia por e-mail (vercel.json, 1×/dia de manhã em Brasília), só para quem ligou o aviso em
@@ -16,5 +17,6 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  return NextResponse.json({ ok: true, ...(await enviarResumosFinanceiros()) });
+  // Rotinas: a rodada fica registrada na tela do dono do Frivo, como as demais rotinas agendadas
+  return responderRotina("resumo-financeiro", () => enviarResumosFinanceiros());
 }

@@ -8581,6 +8581,10 @@ model NotaFiscal {
   ambiente          String
   /// ENVIANDO | PROCESSANDO | CONCLUIDO | REJEITADO | CANCELADO | INTERROMPIDO
   status            String    @default("ENVIANDO")
+  /// Rotinas (docs/rotinas/README.md): autorizada, mas os efeitos na medição e nas cobranças ainda não foram
+  /// gravados. Liga junto com a mudança para CONCLUIDO e desliga no fim dos efeitos; a reconciliação retoma.
+  /// SQL: prisma/sql/2027-07-01_rotinas_execucoes.sql
+  efeitosPendentes  Boolean   @default(false) @map("efeitos_pendentes")
   /// Chave do agrupamento (código municipal + LC 116 + regra de ISS)
   grupo             String
   codigoLc116       String?   @map("codigo_lc116") @db.VarChar(5)
@@ -12470,4 +12474,65 @@ model RelatorioPersonalizado {
 
   @@index([empresaId])
   @@map("relatorios_personalizados")
+}
+
+/// Rotinas automáticas e avisos que chegam de fora (docs/rotinas/README.md): uma linha por rodada da rotina
+/// agendada (empresaId vazio) e uma por falha de aviso de fora. A tela do dono (/admin/rotinas) lê daqui.
+/// SQL: prisma/sql/2027-07-01_rotinas_execucoes.sql
+model RotinaExecucao {
+  id          String    @id @default(cuid())
+  /// O id do catálogo (lib/rotinas/catalogo.ts)
+  rotina      String    @db.VarChar(60)
+  empresaId   String?   @map("empresa_id")
+  /// AGENDADA | AVISO
+  origem      String    @default("AGENDADA") @db.VarChar(20)
+  /// RODANDO | OK | FALHOU | PULADA
+  situacao    String    @db.VarChar(20)
+  iniciadaEm  DateTime  @default(now()) @map("iniciada_em")
+  terminadaEm DateTime? @map("terminada_em")
+  duracaoMs   Int?      @map("duracao_ms")
+  /// O que a rotina devolveu e as falhas por empresa ({ empresaId, erro }[])
+  resumo      Json?
+  erro        String?   @db.Text
+
+  @@index([rotina, iniciadaEm])
+  @@index([empresaId, iniciadaEm])
+  @@map("rotina_execucoes")
+}
+
+/// A situação de cada rotina em cada empresa: a última vez que deu certo, a última falha e quantas seguidas.
+/// O aviso ao administrador (sino e Pendências) sai daqui: falha mais nova que o último acerto.
+model RotinaEstado {
+  rotina         String    @db.VarChar(60)
+  empresaId      String    @map("empresa_id")
+  ultimoOkEm     DateTime? @map("ultimo_ok_em")
+  ultimaFalhaEm  DateTime? @map("ultima_falha_em")
+  ultimoErro     String?   @map("ultimo_erro") @db.Text
+  falhasSeguidas Int       @default(0) @map("falhas_seguidas")
+  atualizadoEm   DateTime  @default(now()) @updatedAt @map("atualizado_em")
+
+  @@id([rotina, empresaId])
+  @@index([empresaId, ultimaFalhaEm])
+  @@map("rotina_estados")
+}
+
+/// Trava de uma rotina agendada: a segunda rodada que chega enquanto a primeira roda (dentro do prazo) pula
+model RotinaTrava {
+  rotina String   @id @db.VarChar(60)
+  dono   String   @db.VarChar(40)
+  ate    DateTime
+
+  @@map("rotina_travas")
+}
+
+/// Marca de "já feito" reservada ANTES de mandar (ex.: o resumo diário de ocorrências): repetir a rodada não repete o envio
+model RotinaMarca {
+  id        String   @id @default(cuid())
+  rotina    String   @db.VarChar(60)
+  empresaId String   @map("empresa_id")
+  chave     String   @db.VarChar(120)
+  criadaEm  DateTime @default(now()) @map("criada_em")
+
+  @@unique([rotina, empresaId, chave])
+  @@map("rotina_marcas")
 }

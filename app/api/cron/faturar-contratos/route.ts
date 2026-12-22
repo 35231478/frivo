@@ -5,6 +5,7 @@ import { rolarHorizonteDePrevisoes } from "@/lib/financeiro-server";
 import { rolarHorizonteDeRecorrentes } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { enviarDetalhesDoDia } from "@/lib/contratos/envio-detalhes-server";
 import { rodarFaturarMesAutomatico } from "@/lib/faturamento/faturar-mes-auto-server";
+import { mensagemDoErro, responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * Rotina diária do faturamento automático dos contratos (vercel.json, 1×/dia de manhã em Brasília).
@@ -28,16 +29,19 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  // FX-27: um passo que falha não derruba os seguintes; a rodada responde 500 no fim, com o nome do que falhou
-  const falharam: string[] = [];
-  const passo = async <T>(nome: string, fazer: () => Promise<T>): Promise<T | null> => {
-    try { return await fazer(); } catch (e) { console.error(`[cron faturar-contratos] ${nome}`, e); falharam.push(nome); return null; }
-  };
-  const horizonte = await passo("horizonte", () => rolarHorizonteDePrevisoes());
-  const recorrentes = await passo("recorrentes", () => rolarHorizonteDeRecorrentes());
-  const faturamento = await passo("faturamento", () => rodarFaturamentoContratos());
-  const detalhes = await passo("detalhes", () => enviarDetalhesDoDia());
-  const faturarMes = await passo("faturarMes", () => rodarFaturarMesAutomatico());
-  const corpo = { ok: !falharam.length, horizonte, recorrentes, ...faturamento, detalhes, ...faturarMes };
-  return NextResponse.json(falharam.length ? { ...corpo, falharam } : corpo, { status: falharam.length ? 500 : 200 });
+  return responderRotina("faturar-contratos", async () => {
+    // Cada passo roda mesmo que o anterior falhe (antes, um erro parava os seguintes); a falha de um passo
+    // derruba só ele, fica no resumo e faz a rodada sair como FALHOU no registro
+    const passos: string[] = [];
+    const passo = async <T,>(nome: string, fn: () => Promise<T>): Promise<T | { erro: string }> => {
+      try { return await fn(); } catch (e) { console.error(`[faturar-contratos] ${nome}`, mensagemDoErro(e)); passos.push(nome); return { erro: mensagemDoErro(e) }; }
+    };
+    const horizonte = await passo("horizonte", () => rolarHorizonteDePrevisoes());
+    const recorrentes = await passo("recorrentes", () => rolarHorizonteDeRecorrentes());
+    const faturamento = await passo("faturamento", () => rodarFaturamentoContratos());
+    const detalhes = await passo("detalhes", () => enviarDetalhesDoDia());
+    const faturarMes = await passo("faturarMes", () => rodarFaturarMesAutomatico());
+    if (passos.length) throw new Error(`Passos com erro: ${passos.join(", ")}. ${JSON.stringify({ horizonte, recorrentes, faturamento, detalhes, faturarMes }).slice(0, 1500)}`);
+    return { horizonte, recorrentes, ...(faturamento as object), detalhes, ...(faturarMes as object) };
+  });
 }

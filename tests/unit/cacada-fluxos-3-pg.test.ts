@@ -122,7 +122,9 @@ describe.skipIf(!URL_PG)("Caça aos fluxos 3: rotina que falhou um dia e rodou d
     quebra.horizonte = true;
     const r = await rotina();
     quebra.horizonte = false;
-    expect([r.status, r.json.ok, r.json.falharam]).toEqual([500, false, ["recorrentes"]]);
+    // Com as Rotinas (#1361), a rodada que falha sai como FALHOU no registro e o nome do passo vem no erro
+    expect([r.status, r.json.ok]).toEqual([500, false]);
+    expect(r.json.erro).toMatch(/Passos com erro: recorrentes\b/);
     expect(await mesesFaturados(ct)).toEqual(["2027-4"]);
     expect((await rotina()).status).toBe(200);
   });
