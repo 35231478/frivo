@@ -25,6 +25,10 @@ Os outros pontos da mesma ação foram passados àquela sessão: a permissão de
   - O item novo entra sem vínculo.
   - Um `id` de item de outra fatura não empresta nada.
 - **Teste:** `decisoes-medicao-pg` › "caçada FA-1…". Falha no master, porque o vínculo vinha nulo.
+- **Prints (QA, OS-1247 → Gerar medição → Editar → Salvar):** `prints/cacada-faturas/{antes,depois}-a-faturar-os-{1440,390}.png`.
+  - Antes: a OS volta ao "A faturar" de dezembro.
+  - Depois: ela não aparece.
+  - O detalhe da fatura editada está em `{antes,depois}-fatura-editada-detalhe-{1440,390}.png`.
 
 ### FA-4. Fatura manual "Mensal fixo" do mesmo mês do contrato podia nascer duas vezes
 - **Reproduzir:**
@@ -66,6 +70,9 @@ Os outros pontos da mesma ação foram passados àquela sessão: a permissão de
   2. Pesquise por ele: "Nenhuma fatura encontrada".
 - **Correção:** a busca cobre também o nome fantasia, na lista e em `GET /api/medicoes`.
 - **Teste:** `cadastros-pontas2-regras` › "medições".
+- **Prints (QA, busca "Cond. Bosque"):** `prints/cacada-faturas/{antes,depois}-busca-nome-fantasia-{1440,390}.png`.
+  - Antes: "Nenhuma fatura encontrada".
+  - Depois: a QA-CENT do Cond. Bosque dos Ipês.
 
 ### FA-9. `GET /api/medicoes?status=XYZ` dava erro 500
 - **Reproduzir:** mande um status ou tipo que não existe. O Prisma recusa e a rota devolve 500.
