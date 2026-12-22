@@ -19,7 +19,7 @@ export default async function PlanoEAssinaturaPage({ searchParams }: { searchPar
   const { cupom } = await searchParams;
   const cupomInicial = (Array.isArray(cupom) ? cupom[0] : cupom)?.replace(/\s+/g, "").toUpperCase().slice(0, 30) || undefined;
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader title="Plano e assinatura" description="O plano do Frivo, a forma de pagamento e as faturas" backHref="/configuracoes" />
       <PlanoEAssinatura inicial={tela} cupomInicial={cupomInicial} />
     </div>
