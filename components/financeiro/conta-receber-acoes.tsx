@@ -16,6 +16,7 @@ import { Select } from "@/components/ui/select";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
+import { reabrirCancelada } from "@/components/financeiro/reabrir-cancelada";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
@@ -211,6 +212,8 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
     podeDesfazer: !!conta.renegociacao && conta.status !== "CANCELADO",
     podePerdas,
   };
+  // CE-05: cancelada por engano volta a valer; a que veio de fatura, contrato, orçamento ou obra diz por onde volta
+  const reabrir = () => reabrirCancelada(`/api/contas-receber/${conta.id}/reabrir`, conta.numero, pronto);
   const saldo = saldoDaConta(conta);
   const venc = conta.dataVencimento ? formatarData(conta.dataVencimento) : "—";
   // A cobrança é do que falta (a parte já paga não se cobra de novo)
@@ -352,7 +355,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
     </>
   );
 
-  return { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais, modal, painel: ctlPainel.atual };
+  return { abrir, reabrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais, modal, painel: ctlPainel.atual };
 }
 
 /**
@@ -373,7 +376,7 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
   /** "Informar recebimento" e "Editar" abrem o painel da conta (?conta=ID&painel=receber|editar); sem ele, abrem aqui */
   onPainel?: (p: PainelEmpilhado) => void;
 }) {
-  const { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada, onPainel });
+  const { abrir, reabrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada, onPainel });
   const { ehParcela, quitada, boletoEmitido, naoReceber, naoCancelar, naoExcluir, naoRecibo, naoParcelar, naoPerda, temEstorno, naoEstornar, naoRenegociar, podeDesfazer, podePerdas } = regras;
   // O perfil somente leitura (Contador): só o que consulta (o PDF do boleto já emitido, os detalhes e o recibo)
   const { somenteLeitura, pode } = usePermissoes();
@@ -421,6 +424,8 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
               )}
               {/* Os que só o Frivo tem, depois */}
               <SeparadorMenu />
+              {!ehParcela && <ItemMenu icone={Copy} href={`/financeiro/contas-receber/nova?clonar=${conta.id}`} onClick={f} id="clonar">Clonar lançamento</ItemMenu>}
+              {conta.status === "CANCELADO" && <ItemMenu icone={RotateCcw} onClick={() => { f(); void reabrir(); }} id="reabrir">Reabrir lançamento</ItemMenu>}
               {!quitada && <ItemMenu icone={Split} onClick={() => { f(); abrir("parcelar"); }} desabilitado={!!naoParcelar} motivo={naoParcelar} id="parcelar">Parcelar</ItemMenu>}
               {temEstorno && <ItemMenu icone={Undo2} onClick={() => { f(); abrir("estornar"); }} desabilitado={!!naoEstornar} motivo={naoEstornar} id="estornar">Estornar recebimento</ItemMenu>}
               {podeDesfazer && (

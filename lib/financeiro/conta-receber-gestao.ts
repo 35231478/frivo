@@ -197,7 +197,7 @@ export function descreverAlteracoes(antes: AlteracaoConta, depois: AlteracaoCont
 }
 
 export const ROTULO_EVENTO_CR: Record<string, string> = {
-  CRIADA: "Criada", EDITADA: "Editada", RECEBIDA: "Recebimento informado", CANCELADA: "Cancelada", EXCLUIDA: "Excluída",
+  CRIADA: "Criada", EDITADA: "Editada", RECEBIDA: "Recebimento informado", CANCELADA: "Cancelada", DESCANCELADA: "Reaberta", EXCLUIDA: "Excluída",
   BOLETO_EMITIDO: "Boleto emitido", BOLETO_CANCELADO: "Boleto cancelado", BOLETO_VENCIMENTO: "Vencimento do boleto alterado", COBRANCA_ENVIADA: "Cobrança enviada",
   FATURADA: "Faturada", REABERTA: "Voltou a ser previsão", RETENCOES: "Retenções",
   PARCELADA: "Parcelada", RECEBIMENTO_PARCIAL: "Recebimento parcial", REAJUSTADA: "Parcelas reajustadas",

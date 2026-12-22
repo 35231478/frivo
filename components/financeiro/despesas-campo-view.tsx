@@ -22,7 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { InputData } from "@/components/ui/input-data";
 import { Lightbox } from "@/components/ui/lightbox";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { atualizarSino } from "@/lib/ui/sino";
 import { chaveHojeBR } from "@/lib/fuso";
 import {
@@ -128,6 +128,14 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
     fetch("/api/tecnicos").then((r) => (r.ok ? r.json() : [])).then((d) => setColaboradores(Array.isArray(d) ? d.map((t: { id: string; nome: string }) => ({ id: t.id, nome: t.nome })) : [])).catch(() => {});
   }, []);
   const decidiu = () => { setAberta(null); void carregar(); atualizarSino(); };
+
+  // CE-20: a recusada por engano volta para "A aprovar"
+  async function reabrir(d: DespesaEscritorio) {
+    if (!(await confirmar({ titulo: "Reabrir a despesa?", mensagem: `${d.colaborador} · ${d.categoriaNome} · ${formatarMoeda(d.valor)}. Volta para "A aprovar".`, confirmarTexto: "Reabrir" }))) return;
+    const erro = await enviar(`/api/despesas-campo/${d.id}/reabrir`, {});
+    if (erro) { toast(erro, "erro"); return; }
+    toast("Despesa reaberta."); decidiu();
+  }
 
   const elegiveis = (lista ?? []).filter((d) => d.status === "PENDENTE" && !comSinal(d));
   const marcar = (id: string, v: boolean) => setMarcadas((m) => { const n = new Set(m); if (v) n.add(id); else n.delete(id); return n; });
@@ -330,6 +338,9 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
                       <Button size="sm" className="min-h-[44px]" onClick={() => setAprovando(d)} data-aprovar><Check className="w-4 h-4" /> Aprovar</Button>
                     </>
                   )}
+                  {podeDecidir && d.status === "RECUSADA" && (
+                    <Button variant="secondary" size="sm" className="min-h-[44px]" onClick={() => void reabrir(d)} data-reabrir-despesa><Undo2 className="w-4 h-4" /> Reabrir</Button>
+                  )}
                   {podeAnteciparReembolso && podeAntecipar(d) && d.reembolso?.tipo !== "ANTECIPADO" && (
                     <Button variant="secondary" size="sm" className="min-h-[44px]" onClick={() => setAntecipando(d)} data-antecipar><FastForward className="w-4 h-4" /> Antecipar</Button>
                   )}
@@ -349,7 +360,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
         <DetalhesDespesa d={aberta} onFechar={() => setAberta(null)} onCupom={() => setCupom(aberta)} podeDecidir={podeDecidir}
           podeAntecipar={podeAnteciparReembolso && podeAntecipar(aberta) && aberta.reembolso?.tipo !== "ANTECIPADO"}
           onAprovar={() => setAprovando(aberta)} onRecusar={() => setRecusando(aberta)} onAntecipar={() => setAntecipando(aberta)}
-          onDesaprovar={() => setDesaprovando(aberta)} onExcluir={() => setExcluindo(aberta)} />
+          onDesaprovar={() => setDesaprovando(aberta)} onReabrir={() => void reabrir(aberta)} onExcluir={() => setExcluindo(aberta)} />
       )}
       {cupom && (
         <Lightbox indice={0} onIndice={() => {}} onFechar={() => setCupom(null)}
@@ -371,9 +382,9 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
 
 /** A gaveta da despesa: tudo para decidir sem abrir outras telas — a foto grande, a OS, a atividade naquele dia, onde
  *  o colaborador estava, os sinais, as correções (D7), a antecipação e para onde vai o reembolso. */
-function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onAprovar, onRecusar, onAntecipar, onDesaprovar, onExcluir }: {
+function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onAprovar, onRecusar, onAntecipar, onDesaprovar, onReabrir, onExcluir }: {
   d: DespesaEscritorio; onFechar: () => void; onCupom: () => void; podeDecidir: boolean; podeAntecipar: boolean;
-  onAprovar: () => void; onRecusar: () => void; onAntecipar: () => void; onDesaprovar: () => void; onExcluir: () => void;
+  onAprovar: () => void; onRecusar: () => void; onAntecipar: () => void; onDesaprovar: () => void; onReabrir: () => void; onExcluir: () => void;
 }) {
   const podeDesaprovar = podeDecidir && d.status === "APROVADA";
   const c = d.contexto;
@@ -392,6 +403,7 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onA
               <Button onClick={onAprovar} data-gaveta-aprovar><Check className="w-4 h-4" /> Aprovar</Button>
             </>
           )}
+          {podeDecidir && d.status === "RECUSADA" && <Button variant="secondary" onClick={onReabrir} data-gaveta-reabrir><Undo2 className="w-4 h-4" /> Reabrir</Button>}
           {podeDesaprovar && <Button variant="secondary" onClick={onDesaprovar} data-gaveta-desaprovar><Undo2 className="w-4 h-4" /> Desaprovar</Button>}
           {podeAntecipar && <Button variant="secondary" onClick={onAntecipar} data-gaveta-antecipar><FastForward className="w-4 h-4" /> Antecipar este reembolso</Button>}
         </div>
