@@ -77,13 +77,17 @@ No painel "Montar equipes" (Equipes) o robô ainda marca itens da lista interna 
 | Problema | Onde aparecia | Correção | Teste |
 |---|---|---|---|
 | A barra fixa de Cancelar e Cadastrar ficava 176 px acima do fim da tela e cobria o fim do formulário mesmo rolado até o fim | Novo veículo ("Documentos e observações"), Novo equipamento | `app/globals.css`: abaixo do lg a barra (`data-barra-acoes`) encosta no fim da área rolável, que já reserva a barra de baixo | `tests/unit/app-gestor-celular-2.test.ts` |
-| O X e o número da ficha sob o relógio; "Salvar e continuar" sob a barra de início no fim | ficha sobre a lista: OS, orçamento, equipamento | `components/listagem/painel-sobre-lista.tsx`: área segura no topo e no fim do painel (no computador vale 0; na impressão, sem espaço) | idem |
+| O X e o número da ficha sob o relógio; "Salvar e continuar" sob a barra de início no fim | ficha da OS (todas as abas e o Editar atividade), ficha do orçamento, fichas sobre a lista (cliente, colaborador, equipamento) | `components/os/ficha/painel-os.tsx`, `components/orcamento/painel-orcamento.tsx` e `components/listagem/painel-sobre-lista.tsx`: área segura no topo e no fim (no computador vale 0; na impressão, sem espaço) | idem |
+| Baixar e Fechar da foto ampliada sob o relógio | fotos da OS, do relatório, das despesas, das conversas | `components/ui/lightbox.tsx` | idem |
+| "Cancelar" da folha de ações em massa sob a barra de início | Inativar, Reativar e as outras ações em massa de clientes, OS, orçamentos, equipamentos, veículos, colaboradores e QR Codes | `components/acoes-massa/barra.tsx` (no sm+, a janela no meio, igual) | idem |
+| Fim das Solicitações sob a barra de início; em tela cheia, topo sob o relógio; X com 28 px | Agenda › Solicitações | `components/calendario/solicitacoes-gaveta.tsx` | idem |
 | X de remover (18 px) e "Tornar responsável" (20 px de altura) | quem executa: nova OS, gerar OS do orçamento, editar atividade | `components/os/seletor-tecnicos.tsx`: 44 px de toque abaixo do lg, sem mudar a altura do chip; mais folga entre as linhas | idem |
 
 ## Pendente
 
 | Problema | Onde | Motivo de ficar para depois |
 |---|---|---|
+| Leitor de QR (folha que sobe) sem a área segura | Nova OS › equipamento, execução da atividade | o componente é usado sobretudo pelo app do técnico (outra sessão) |
 | Título cortado com o aparelho deitado ("Contas a…") | Contas a pagar e a receber | os dois arquivos estão em 4 PRs abertos (1242, 1250, 1253, 1264) |
 | "Faturar o mês" some no celular (só `md:` para cima e fora do Mais opções) | Contas a receber | mesmo arquivo dos PRs acima |
 | Tabela larga no celular (rola para o lado dentro do quadro) | relatórios DRE, DRE por centro de custo, visão de caixa, baixas, relação de contas; itens do contrato | tabela por mês é larga por natureza; virar cartão é mudança de tela, não de componente |
