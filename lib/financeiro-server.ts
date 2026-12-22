@@ -410,63 +410,65 @@ export async function gerarContaReceberDoOrcamento(orcamentoId: string) {
  * - previsões de orçamento que ela absorveu: revivem;
  * - conta criada só para esta medição: cancelada.
  */
-export async function desfazerContasDaMedicao(m: { id: string; numero: string; empresaId: string }, usuarioId?: string | null) {
+export async function desfazerContasDaMedicao(m: { id: string; numero: string; empresaId: string }, usuarioId?: string | null, db: Db = prisma) {
   const evento = (contaReceberId: string, tipo: string, detalhe: string) =>
-    prisma.contaReceberEvento.create({ data: { empresaId: m.empresaId, contaReceberId, tipo, detalhe, usuarioId: usuarioId ?? null } });
-  const vinculadas = await prisma.contaReceber.findMany({
+    db.contaReceberEvento.create({ data: { empresaId: m.empresaId, contaReceberId, tipo, detalhe, usuarioId: usuarioId ?? null } });
+  const vinculadas = await db.contaReceber.findMany({
     where: { medicaoId: m.id, status: { notIn: ["RECEBIDO", "CANCELADO"] } },
     include: { contrato: { select: { valorMensal: true } }, orcamento: { select: { totalGeral: true } } },
   });
   // P5: a previsão que volta vale o SALDO a faturar do orçamento (o que as outras faturas vivas, parciais, ainda
   // não cobrem) — nunca o total cheio por cima de uma parte já faturada
   const saldoDoOrcamento = async (orcamentoId: string, total: unknown) =>
-    (await faturamentoDaOrigem(prisma, { orcamentoId }, Number(total), m.id)).saldo;
+    (await faturamentoDaOrigem(db, { orcamentoId }, Number(total), m.id)).saldo;
   for (const c of vinculadas) {
     // Conta parcelada (quem chama já recusou se alguma parcela teve dinheiro/boleto): as parcelas são
     // canceladas e o lançamento segue a regra da origem, como uma conta comum
-    if (c.status === "PARCELADO") await cancelarParcelas(prisma, { lancamentoId: c.id, empresaId: m.empresaId, motivo: `Medição ${m.numero} cancelada`, usuarioId });
+    if (c.status === "PARCELADO") await cancelarParcelas(db, { lancamentoId: c.id, empresaId: m.empresaId, motivo: `Medição ${m.numero} cancelada`, usuarioId });
     if (c.contratoId) {
-      await prisma.contaReceber.update({
+      await db.contaReceber.update({
         where: { id: c.id },
         data: { medicaoId: null, status: "PREVISTO", valor: c.contrato?.valorMensal ?? c.valor },
       });
     } else if (c.orcamentoId) {
       const saldo = await saldoDoOrcamento(c.orcamentoId, c.orcamento?.totalGeral ?? c.valor);
       if (saldo > 0) {
-        await prisma.contaReceber.update({
+        await db.contaReceber.update({
           where: { id: c.id },
           data: { medicaoId: null, status: "PREVISTO", valor: saldo },
         });
         await evento(c.id, "REABERTA", `Medição ${m.numero} cancelada: volta a ser a previsão do orçamento.`);
       } else {
         // Outra medição viva já cobre o orçamento inteiro: nada a prever
-        await prisma.contaReceber.update({
+        await db.contaReceber.update({
           where: { id: c.id },
           data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: `Medição ${m.numero} cancelada` },
         });
         await evento(c.id, "CANCELADA", `Medição ${m.numero} cancelada.`);
       }
     } else {
-      await prisma.contaReceber.update({
+      await db.contaReceber.update({
         where: { id: c.id },
         data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: `Medição ${m.numero} cancelada` },
       });
       await evento(c.id, "CANCELADA", `Medição ${m.numero} cancelada.`);
     }
   }
-  const absorvidas = await prisma.contaReceber.findMany({
+  const absorvidas = await db.contaReceber.findMany({
     where: { empresaId: m.empresaId, status: "CANCELADO", excluidaEm: null, motivoCancelamento: motivoFaturadaNaMedicao(m.numero) },
     select: { id: true, orcamentoId: true, valor: true, orcamento: { select: { totalGeral: true } } },
   });
   for (const a of absorvidas) {
     const saldo = a.orcamentoId ? await saldoDoOrcamento(a.orcamentoId, a.orcamento?.totalGeral ?? a.valor) : Number(a.valor);
     if (saldo <= 0) continue; // outra medição viva já cobre o orçamento: a previsão fica cancelada
-    try {
-      await prisma.contaReceber.update({ where: { id: a.id }, data: { status: "PREVISTO", canceladaEm: null, motivoCancelamento: null, valor: saldo } });
-      await evento(a.id, "REABERTA", `Medição ${m.numero} cancelada: volta a ser a previsão do orçamento.`);
-    } catch (e) {
-      if (!ehDuplicada(e)) throw e; // o orçamento já tem outra conta viva: esta fica cancelada
-    }
+    // O orçamento já tem outra conta viva: esta fica cancelada. Conferido antes de gravar: dentro da transação do
+    // cancelamento, a trava única do banco (P2002) derrubaria tudo o que já foi desfeito
+    const outraViva = a.orcamentoId
+      ? await db.contaReceber.count({ where: { orcamentoId: a.orcamentoId, id: { not: a.id }, status: { not: "CANCELADO" }, excluidaEm: null } })
+      : 0;
+    if (outraViva) continue;
+    await db.contaReceber.update({ where: { id: a.id }, data: { status: "PREVISTO", canceladaEm: null, motivoCancelamento: null, valor: saldo } });
+    await evento(a.id, "REABERTA", `Medição ${m.numero} cancelada: volta a ser a previsão do orçamento.`);
   }
 }
 

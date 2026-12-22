@@ -134,7 +134,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
     }
   }
 
-  async function executar(acao: string, extra: Record<string, unknown> = {}, viaAposta?: "mailto" | "whatsapp" | "copiar") {
+  async function executar(acao: string, extra: Record<string, unknown> = {}, viaAposta?: "mailto" | "whatsapp" | "copiar"): Promise<boolean> {
     setCarregando(viaAposta ?? acao);
     setFeedback(null);
     try {
@@ -145,6 +145,16 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        // A nota autorizada continua valendo na prefeitura: só segue com a confirmação de que foi cancelada lá
+        if (acao === "CANCELAR" && err.codigo === "NOTA_AUTORIZADA" && !extra.notaCancelada) {
+          setCarregando(null);
+          if (await confirmar({
+            titulo: "Nota fiscal ainda autorizada",
+            mensagem: `${err.erro} O cancelamento da fatura não cancela a nota.`,
+            perigo: true, confirmarTexto: "Nota já cancelada na prefeitura", cancelarTexto: "Voltar",
+          })) return executar("CANCELAR", { notaCancelada: true });
+          return false;
+        }
         setFeedback({ tipo: "erro", msg: err.erro ?? "Erro ao processar ação." });
         return false;
       }

@@ -48,6 +48,15 @@ export const cobrancasDaMedicao = (medicaoId: string): Prisma.ContaReceberWhereI
   OR: [{ medicaoId, status: { not: "PARCELADO" } }, { lancamento: { medicaoId } }],
 });
 
+/**
+ * Tranca a medição e tudo o que ela cobra, antes de cancelar ou marcar paga. As contas primeiro e a medição depois: é a
+ * ordem da baixa (`registrarRecebimento` tranca a conta e só então mexe na medição), para as duas nunca se cruzarem.
+ */
+export async function travarMedicaoComCobrancas(tx: Prisma.TransactionClient, medicaoId: string) {
+  await tx.$queryRaw`SELECT id FROM contas_receber WHERE medicao_id = ${medicaoId} OR lancamento_id IN (SELECT id FROM contas_receber WHERE medicao_id = ${medicaoId}) ORDER BY id FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM medicoes WHERE id = ${medicaoId} FOR UPDATE`;
+}
+
 export interface NovoRecebimento {
   empresaId: string;
   contaId: string;
@@ -348,7 +357,8 @@ export async function reajustarParcelas(tx: Prisma.TransactionClient, p: { empre
 
 /**
  * Cobranças de uma medição que impedem cancelá-la (o dinheiro já se mexeu): parcela recebida (total ou
- * parte), com boleto emitido, em perda ou renegociada, ou conta direta com recebimento parcial, em perda ou renegociada.
+ * parte), com boleto emitido, em perda ou renegociada. A conta direta segue a mesma regra das parcelas: o boleto emitido
+ * continua pagável no banco, e a conta recebida ficaria sem a fatura dela.
  */
 export function cobrancasQueTravamMedicao(medicaoId: string, db: Db = prisma) {
   return db.contaReceber.findMany({
@@ -356,7 +366,7 @@ export function cobrancasQueTravamMedicao(medicaoId: string, db: Db = prisma) {
       excluidaEm: null,
       OR: [
         { lancamento: { medicaoId }, OR: [{ status: "RECEBIDO" }, { status: "PERDA" }, { status: "RENEGOCIADO" }, { valorRecebido: { gt: 0 } }, { boletoStatus: "EMITIDO" }] },
-        { medicaoId, status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO"] }, OR: [{ valorRecebido: { gt: 0 } }, { status: "PERDA" }, { status: "RENEGOCIADO" }] },
+        { medicaoId, status: { notIn: ["CANCELADO", "PARCELADO"] }, OR: [{ status: "RECEBIDO" }, { status: "PERDA" }, { status: "RENEGOCIADO" }, { valorRecebido: { gt: 0 } }, { boletoStatus: "EMITIDO" }] },
       ],
     },
     select: { numero: true },
