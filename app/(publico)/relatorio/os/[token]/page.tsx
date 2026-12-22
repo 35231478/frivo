@@ -75,7 +75,7 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
               <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
               <div className="flex items-center gap-2 flex-wrap">
                 <SeletorIdioma base={base} atual={idioma} />
-                <RelatorioEnvio token={token} numero={dados.numeroRelatorio ?? dados.numeroOs} empresaNome={empresaNome} emailDestino={dados.envio.email} whatsappDestino={dados.envio.whatsapp} publicPath={base} consulta={linkNoIdioma("", idioma)} rotulos={{ imprimir: textosRelatorio(idioma).imprimirPdf, email: textosRelatorio(idioma).enviarEmail }} />
+                <RelatorioEnvio token={token} numero={dados.numeroOs} empresaNome={empresaNome} emailDestino={dados.envio.email} whatsappDestino={dados.envio.whatsapp} publicPath={base} consulta={linkNoIdioma("", idioma)} rotulos={{ imprimir: textosRelatorio(idioma).imprimirPdf, email: textosRelatorio(idioma).enviarEmail }} />
               </div>
             </>
           )}

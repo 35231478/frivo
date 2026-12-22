@@ -276,7 +276,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
     const r = await item("GET", c.id);
     expect(r.status).toBe(200);
     expect(r.json).toMatchObject({
-      numero: c.numero, origem: "MEDICAO", medicao: { id: "medD", numero: "MED-2026-0003", relatorios: [{ numero: "REL-2026-0001" }] },
+      numero: c.numero, origem: "MEDICAO", medicao: { id: "medD", numero: "MED-2026-0003", relatorios: [{ numero: "OS-2026-0102" }] }, // relatório único (d): o número da OS
       ordens: [{ id: "osD1", numero: "OS-2026-0101" }, { id: "osD2", numero: "OS-2026-0102" }],
       itens: [{ descricao: "Troca de compressor", quantidade: 1, valorTotal: 1234.56 }],
       boleto: { status: "EMITIDO", linhaDigitavel: "07790001", temPdf: true },
