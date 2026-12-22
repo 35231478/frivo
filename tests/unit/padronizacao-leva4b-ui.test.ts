@@ -693,7 +693,7 @@ describe("lista de veículos", () => {
     expect($$('a[href="/veiculos/novo"]')).toEqual([]);
   });
 
-  it("cada permissão libera a sua ação: checklist preenche, gerenciar edita e reativa, excluir inativa", async () => {
+  it("cada permissão libera a sua ação: checklist preenche, gerenciar edita; Inativar e Reativar ficam no topo do veículo aberto (como no Field)", async () => {
     await abrir(V(["visualizar", "checklist"]));
     expect(acoes("1")).toEqual(["Preencher checklist", "Ver ficha"]);
     expect(acoes("2")).toEqual(["Ver ficha"]); // veículo inativo não recebe checklist
@@ -701,13 +701,14 @@ describe("lista de veículos", () => {
 
     await abrir(V(["visualizar", "gerenciar"]));
     expect(acoes("1")).toEqual(["Editar"]);
-    expect(acoes("2")).toEqual(["Editar", "Reativar veículo"]);
+    expect(acoes("2")).toEqual(["Editar"]);
     expect($$('a[href="/veiculos/novo"]')).toHaveLength(1);
     act(() => root.unmount()); caixa.remove();
 
     await abrir(V(["visualizar", "excluir"]));
-    expect(acoes("1")).toEqual(["Ver ficha", "Inativar veículo"]);
+    expect(acoes("1")).toEqual(["Ver ficha"]);
     expect(acoes("2")).toEqual(["Ver ficha"]);
+    expect(fonte("components/veiculos/cabecalho-veiculo.tsx")).toContain("<InativarRegistro");
   });
 });
 
@@ -757,8 +758,8 @@ describe("Inativar / Reativar (o botão compartilhado dos cadastros)", () => {
   });
 });
 
-describe("visão de cartões: o mesmo Inativar/Reativar da lista (leva 5 de cadastros)", () => {
-  it("veículos e colaboradores: cada cartão tem o botão padrão, fora do link; sem a permissão, não", async () => {
+describe("visão de cartões: sem Inativar no cartão (como no Field, fica no topo da ficha)", () => {
+  it("veículos e colaboradores: o cartão só abre a ficha; Inativar, Reativar e Readmitir ficam no topo dela", async () => {
     localStorage.setItem("frivo:veiculos:visao", "cards");
     localStorage.setItem("frivo:colaboradores:visao", "cards");
     try {
@@ -772,31 +773,22 @@ describe("visão de cartões: o mesmo Inativar/Reativar da lista (leva 5 de cada
       await montar(createElement(SelecaoMassaProvider, { entidade: "veiculos", idsPagina: ["1", "2"], total: 2, children: createElement(VeiculosListaClient, { itens: [veic("1"), veic("2", { status: "INATIVO" })] as any, total: 2, filtros: FV as any, tipos: [], resumo: RV }) }),
         V(["visualizar", "gerenciar", "excluir"]));
       expect($('[data-visao="cards"]')).toBeTruthy();
-      expect($('[data-acoes-cartao="1"] [data-inativar-registro]')!.getAttribute("data-inativar-registro")).toBe("inativar");
-      expect($('[data-acoes-cartao="2"] [data-inativar-registro]')!.getAttribute("data-inativar-registro")).toBe("reativar");
-      // fora do link do cartão: fechar o modal não abre a ficha
-      expect($('[data-acoes-cartao="1"]')!.closest("a")).toBeNull();
-      respostas["GET /api/veiculos/1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: [] } };
-      respostas["DELETE /api/veiculos/1"] = { status: 200, corpo: { ok: true } };
-      await clicar($('[data-acoes-cartao="1"] [data-inativar-registro]'));
-      await clicar(botao("Sim, inativar", dialogo()));
-      expect(gravacoes()).toEqual([{ url: "/api/veiculos/1", metodo: "DELETE", corpo: { motivo: "" } }]);
+      expect($("[data-acoes-cartao]")).toBeNull();
+      expect($("[data-inativar-registro]")).toBeNull();
+      expect($$('a[href="/veiculos/1/editar"]').length).toBeGreaterThan(0);
       act(() => root.unmount()); caixa.remove();
 
       const colab = (id: string, extra: object = {}) => ({ id, nome: `Colab ${id}`, funcao: "TECNICO_CAMPO", funcaoLabel: "Técnico de campo", cargo: "Eletricista", telefone: "11911111111", email: null, ativo: true, status: "ATIVO",
         especialidades: [], foto: null, equipes: [], lider: false, semEquipe: true, atividades: 0, documento: null, ...extra });
       const FC = { q: "", status: "todos", funcoes: [], cargo: "", equipe: "", aviso: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50 };
       const RC = { ativos: 1, inativos: 1, semEquipe: 0, ausentes: 0, docVencido: 0, docVencendo: 0 };
-      const abrirColab = (permissoes: Permissoes) => montar(createElement(SelecaoMassaProvider, { entidade: "colaboradores", idsPagina: ["1", "2"], total: 2, children: createElement(ColaboradoresListaClient, {
+      await montar(createElement(SelecaoMassaProvider, { entidade: "colaboradores", idsPagina: ["1", "2"], total: 2, children: createElement(ColaboradoresListaClient, {
         itens: [colab("1"), colab("2", { ativo: false, status: "INATIVO" })] as any, total: 2, filtros: FC as any, opcoes: { funcoes: [], cargos: [], equipes: [] }, resumo: RC,
-      }) }), permissoes);
-      await abrirColab(E(["visualizar", "gerenciar", "excluir"]));
+      }) }), E(["visualizar", "gerenciar", "excluir"]));
       expect($('[data-visao="cards"]')).toBeTruthy();
-      expect($('[data-acoes-cartao="1"] [data-inativar-registro]')!.getAttribute("data-inativar-registro")).toBe("inativar");
-      expect($('[data-acoes-cartao="2"] [data-inativar-registro]')!.getAttribute("data-inativar-registro")).toBe("reativar");
-      act(() => root.unmount()); caixa.remove();
-      await abrirColab(E(["visualizar"]));
-      expect($('[data-acoes-cartao] [data-inativar-registro]')).toBeNull();
+      expect($("[data-acoes-cartao]")).toBeNull();
+      expect($("[data-inativar-registro]")).toBeNull();
+      expect(fonte("components/colaborador/cabecalho-colaborador.tsx")).toContain("<InativarRegistro");
     } finally {
       localStorage.removeItem("frivo:veiculos:visao");
       localStorage.removeItem("frivo:colaboradores:visao");
@@ -838,15 +830,15 @@ describe("lista de colaboradores", () => {
     expect(txt($('tr[data-colaborador-id="1"] [data-nome]'))).toBe("Colab 1");
   });
 
-  it("quem gerencia abre a ficha pelo nome e pelo lápis, e reativa; inativar pede a permissão de excluir", async () => {
+  it("quem gerencia abre a ficha pelo nome e pelo lápis; Inativar e Reativar ficam no topo da ficha (como no Field)", async () => {
     await abrir(E(["visualizar", "gerenciar"]));
     expect($('tr[data-colaborador-id="1"] a[href="/colaboradores/1/editar"] [data-nome]')).toBeTruthy();
     expect(acoes("1")).toEqual(["Editar"]);
-    expect(acoes("2")).toEqual(["Editar", "Reativar colaborador"]);
+    expect(acoes("2")).toEqual(["Editar"]);
     expect($$('[data-visao="mobile"] a[href^="/colaboradores/"]')).toHaveLength(2);
     act(() => root.unmount()); caixa.remove();
     await abrir(E(["visualizar", "gerenciar", "excluir"]));
-    expect(acoes("1")).toEqual(["Editar", "Inativar colaborador"]);
+    expect(acoes("1")).toEqual(["Editar"]);
   });
 
   it("Novo colaborador (cadastro rápido): grava e avisa com toast", async () => {

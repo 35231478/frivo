@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro, type Opcao } from "@/components/listagem/listagem-ui";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
@@ -236,7 +235,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "avisos", titulo: "Avisos", largura: 190 },
   { id: "status", titulo: "Status", largura: 124 },
   // 3 ícones de 28px + respiro
-  { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 108, alinhar: "direita", classe: "py-0.5" },
+  { id: "acoes", titulo: "Editar", fixa: true, largura: 84, alinhar: "direita", classe: "py-0.5" },
 ];
 
 function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, podeChecklist, barra, barraDireita }: {
@@ -289,7 +288,6 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, podeChecklist, barr
                 <Link href={`/veiculos/${v.id}/editar`} title={podeGerenciar ? "Editar" : "Ver ficha"} aria-label={`${podeGerenciar ? "Editar" : "Ver a ficha de"} ${v.placa}`} className={btn} data-abrir-veiculo>
                   {podeGerenciar ? <Pencil className="w-4 h-4" aria-hidden /> : <Eye className="w-4 h-4" aria-hidden />}
                 </Link>
-                <InativarRegistro url={`/api/veiculos/${v.id}`} modulo="veiculos" acaoReativar="gerenciar" ativo={v.status !== "INATIVO"} nome={v.placa} entidade="veículo" />
               </span>
             ),
           },
@@ -352,10 +350,6 @@ function Cards({ massa, itens }: { massa: boolean; itens: VeiculoLinha[] }) {
             </p>
           </div>
         </Link>
-        {/* Fora do link (o modal não navega ao fechar): o mesmo Inativar/Reativar da lista */}
-        <span className="absolute bottom-2 right-2" data-acoes-cartao={v.id}>
-          <InativarRegistro url={`/api/veiculos/${v.id}`} modulo="veiculos" acaoReativar="gerenciar" ativo={v.status !== "INATIVO"} nome={v.placa} entidade="veículo" />
-        </span>
         </div>
       ))}
     </div>
