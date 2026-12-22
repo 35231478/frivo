@@ -47,6 +47,10 @@
     {
       "path": "/api/cron/notas-recebidas",
       "schedule": "7 10 * * *"
+    },
+    {
+      "path": "/api/cron/ia-autonomia",
+      "schedule": "19 10 * * *"
     }
   ]
 }

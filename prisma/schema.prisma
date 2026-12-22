@@ -605,6 +605,8 @@ model Empresa {
   formTypeMappings        FormTypeMapping[]
 
   configuracao    Configuracao?
+  /// Frivo IA, Fase 6: os níveis de autonomia por tipo de ação (lib/ia/autonomia)
+  iaAutonomias    IaAutonomia[]
   integracaoInter IntegracaoInter?
   integracoesBancarias IntegracaoBancaria[]
   emailConfig     EmailConfig?
@@ -7798,6 +7800,26 @@ model IaUso {
   @@index([empresaId, criadoEm])
   @@index([usuarioId, criadoEm])
   @@map("ia_uso")
+}
+
+/// Frivo IA, Fase 6: o NÍVEL DE AUTONOMIA de cada tipo de ação, por empresa (lib/ia/autonomia). Sem linha = o padrão
+/// (2, preparar e confirmar). O teto (2 para dinheiro, nota, boleto e mensagem ao cliente) vale no código e no CHECK.
+/// SQL: prisma/sql/2027-06-30_ia_autonomia.sql (aditivo; sem ele aplicado, a leitura cai no padrão).
+model IaAutonomia {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  tipo          String
+  /// 0 desligado, 1 só mostrar, 2 preparar e confirmar, 3 fazer e avisar
+  nivel         Int
+  /// Quem mudou por último (a rotina do nível 3 roda em nome desta pessoa, se ela ainda puder)
+  atualizadoPor String?  @map("atualizado_por")
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+  criadoEm      DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, tipo])
+  @@map("ia_autonomia")
 }
 
 /// Item 9 (métricas do app): o que o app do técnico mediu do próprio uso, uma linha por envio (lib/metricas-app/uso.ts).

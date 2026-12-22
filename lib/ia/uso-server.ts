@@ -7,6 +7,10 @@ const MESES_NA_TELA = 6;
 /** Últimas perguntas listadas */
 const ULTIMAS = 20;
 
+/** O que não é pergunta: a leitura de Sua semana e as mudanças de autonomia (Fase 6) ficam no registro, fora da conta */
+export const ORIGENS_SEM_PERGUNTA = ["sua_semana", "ia_autonomia", "ia_automatica"];
+const soPerguntas = { origem: { notIn: ORIGENS_SEM_PERGUNTA } };
+
 /**
  * O uso do Frivo IA de UMA empresa no mês corrente (Brasília), lido de `ia_uso`: perguntas, erros, custo, quem
  * perguntou, os últimos meses e as últimas perguntas. Tudo filtrado por `empresaId`; o nome de quem perguntou vem
@@ -15,7 +19,7 @@ const ULTIMAS = 20;
 export async function usoIADoMes(empresaId: string, agora: Date = new Date()): Promise<UsoIAMes> {
   const inicio = inicioMesBR(agora);
   const fim = inicioMesBR(agora, 1);
-  const doMes = { empresaId, criadoEm: { gte: inicio, lt: fim } };
+  const doMes = { empresaId, criadoEm: { gte: inicio, lt: fim }, ...soPerguntas };
 
   const [total, comErro, porUsuario, ultimas, meses] = await Promise.all([
     prisma.iaUso.aggregate({ where: doMes, _count: { _all: true }, _sum: { custoUsd: true } }),
@@ -28,7 +32,7 @@ export async function usoIADoMes(empresaId: string, agora: Date = new Date()): P
     Promise.all(Array.from({ length: MESES_NA_TELA }, (_, i) => {
       const de = inicioMesBR(agora, -i);
       return prisma.iaUso
-        .aggregate({ where: { empresaId, criadoEm: { gte: de, lt: inicioMesBR(agora, 1 - i) } }, _count: { _all: true }, _sum: { custoUsd: true } })
+        .aggregate({ where: { empresaId, criadoEm: { gte: de, lt: inicioMesBR(agora, 1 - i) }, ...soPerguntas }, _count: { _all: true }, _sum: { custoUsd: true } })
         .then((a) => ({ inicio: de, rotulo: rotuloMes(de), perguntas: a._count._all, custoUsd: Number(a._sum.custoUsd ?? 0) }));
     })),
   ]);
@@ -52,4 +56,15 @@ export async function usoIADoMes(empresaId: string, agora: Date = new Date()): P
     meses,
     ultimas: ultimas.map((u) => ({ pergunta: u.pergunta, nome: nomeDe(u.usuarioId), criadoEm: u.criadoEm, sucesso: u.sucesso })),
   };
+}
+
+/** Fase 6: as últimas mudanças dos níveis de autonomia (quem, quando, de qual para qual), lidas do registro */
+export async function mudancasDeAutonomia(empresaId: string, limite = 8) {
+  const linhas = await prisma.iaUso.findMany({
+    where: { empresaId, origem: "ia_autonomia" }, orderBy: { criadoEm: "desc" }, take: limite,
+    select: { pergunta: true, usuarioId: true, criadoEm: true },
+  });
+  const ids = [...new Set(linhas.map((l) => l.usuarioId))];
+  const nomes = ids.length ? new Map((await prisma.usuario.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true } })).map((u) => [u.id, u.nome])) : new Map<string, string>();
+  return linhas.map((l) => ({ texto: l.pergunta.replace(/^Autonomia: /, ""), nome: nomes.get(l.usuarioId) ?? "Usuário removido", criadoEm: l.criadoEm }));
 }
