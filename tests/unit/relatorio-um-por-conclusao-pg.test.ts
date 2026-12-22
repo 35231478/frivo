@@ -1,7 +1,7 @@
 /**
  * G4 (teste de campo de 18/12, OS-4479): um relatório só por conclusão. PostgreSQL real.
  *  - a OS de UMA atividade gera só o relatório geral (antes: o da atividade e o geral, no mesmo instante);
- *  - o relatório da atividade dessa OS mostra o número do geral;
+ *  - o documento da atividade dessa OS mostra o número da OS (relatório único, passo d);
  *  - duas conclusões ao mesmo tempo (trava por OS) não duplicam; chamar de novo não cria nada.
  * Relatório único, passo (b) (decisão do Edione de 21/12, uma OS = um relatório):
  *  - com duas atividades também é um só (o da OS), e cada atividade mostra o número dele;
@@ -60,26 +60,31 @@ describe.skipIf(!URL_PG)("um relatório só por conclusão (PostgreSQL real)", (
   });
 
   const relatorios = (osId: string) => prisma.relatorioOs.findMany({ where: { ordemServicoId: osId }, orderBy: { criadoEm: "asc" }, select: { escopo: true, atividadeId: true, numero: true } });
+  // Relatório único (d): o documento da atividade (o PDF até o passo e) leva o número da OS, nunca o REL-n
+  const numeroDaAtividade = async (atividadeId: string) => {
+    const { carregarAtividade } = await import("@/lib/relatorio-server");
+    const { tokenRelatorio } = await prisma.atividadeOs.findUnique({ where: { id: atividadeId }, select: { tokenRelatorio: true } });
+    return (await carregarAtividade(atividadeId, tokenRelatorio, { fotos: "referencia" }))?.numero;
+  };
 
-  it("OS de uma atividade: só o relatório geral; o relatório da atividade mostra o número dele", async () => {
-    const { gerarRelatoriosDaOs, numeroDoRelatorioDaAtividade } = await import("@/lib/relatorio-server");
+  it("OS de uma atividade: só o relatório geral; o documento da atividade mostra o número da OS", async () => {
+    const { gerarRelatoriosDaOs } = await import("@/lib/relatorio-server");
     expect(await gerarRelatoriosDaOs("osUma", "e1")).toEqual({ criados: 1 });
     const rels = await relatorios("osUma");
     expect(rels.map((r: { escopo: string }) => r.escopo)).toEqual(["GERAL"]);
-    const daAtividade = await numeroDoRelatorioDaAtividade("e1", "osUma", "atUma");
-    expect(daAtividade?.numero).toBe(rels[0].numero);
+    expect(await numeroDaAtividade("atUma")).toBe("OS-4479");
     // chamar de novo (a OS reabre e conclui) não cria outro
     expect(await gerarRelatoriosDaOs("osUma", "e1")).toEqual({ criados: 0 });
     expect(await relatorios("osUma")).toHaveLength(1);
   });
 
-  it("OS de duas atividades: um relatório só (o da OS); cada atividade mostra o número dele", async () => {
-    const { gerarRelatoriosDaOs, numeroDoRelatorioDaAtividade } = await import("@/lib/relatorio-server");
+  it("OS de duas atividades: um relatório só (o da OS); cada atividade mostra o número da OS", async () => {
+    const { gerarRelatoriosDaOs } = await import("@/lib/relatorio-server");
     expect(await gerarRelatoriosDaOs("osDuas", "e1")).toEqual({ criados: 1 });
     const rels = await relatorios("osDuas");
     expect(rels.map((r: { escopo: string }) => r.escopo)).toEqual(["GERAL"]);
-    expect((await numeroDoRelatorioDaAtividade("e1", "osDuas", "atD1"))?.numero).toBe(rels[0].numero);
-    expect((await numeroDoRelatorioDaAtividade("e1", "osDuas", "atD2"))?.numero).toBe(rels[0].numero);
+    expect(await numeroDaAtividade("atD1")).toBe("OS-4480");
+    expect(await numeroDaAtividade("atD2")).toBe("OS-4480");
   });
 
   it("duas conclusões ao mesmo tempo não duplicam (trava por OS)", async () => {
@@ -106,13 +111,14 @@ describe.skipIf(!URL_PG)("um relatório só por conclusão (PostgreSQL real)", (
     expect(await relatorios("osAberta")).toHaveLength(1);
   });
 
-  it("o relatório antigo de uma atividade (ATIVIDADE, já no banco) não se apaga e segue com o número dele", async () => {
-    const { gerarRelatoriosDaOs, numeroDoRelatorioDaAtividade } = await import("@/lib/relatorio-server");
+  it("o relatório antigo de uma atividade (ATIVIDADE, já no banco) não se apaga; o documento mostra o número da OS", async () => {
+    const { gerarRelatoriosDaOs } = await import("@/lib/relatorio-server");
     await prisma.relatorioOs.create({ data: { empresaId: "e1", ordemServicoId: "osLegado", atividadeId: "atL1", numero: "REL-ANTIGO", tipo: "MANUTENCAO", escopo: "ATIVIDADE", mesReferencia: 12, anoReferencia: 2026, tokenPublico: crypto.randomUUID() } });
     expect(await gerarRelatoriosDaOs("osLegado", "e1")).toEqual({ criados: 1 }); // o da OS (só ele)
     const rels = await relatorios("osLegado");
     expect(rels.map((r: { escopo: string }) => r.escopo).sort()).toEqual(["ATIVIDADE", "GERAL"]);
-    expect((await numeroDoRelatorioDaAtividade("e1", "osLegado", "atL1"))?.numero).toBe("REL-ANTIGO");
-    expect((await numeroDoRelatorioDaAtividade("e1", "osLegado", "atL2"))?.numero).toBe(rels.find((r: { escopo: string }) => r.escopo === "GERAL").numero);
+    expect(rels.find((r: { escopo: string }) => r.escopo === "ATIVIDADE").numero).toBe("REL-ANTIGO"); // o registro fica como está
+    expect(await numeroDaAtividade("atL1")).toBe("OS-4483");
+    expect(await numeroDaAtividade("atL2")).toBe("OS-4483");
   });
 });

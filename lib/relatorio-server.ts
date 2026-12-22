@@ -96,24 +96,6 @@ export async function gerarRelatoriosDaOs(osId: string, empresaId: string) {
 }
 
 /**
- * O número do relatório da atividade: o registro dela (escopo ATIVIDADE, só os antigos) ou o do relatório da OS
- * (relatório único: a atividade não ganha registro próprio). null = nenhum ainda (o documento usa o número da OS).
- */
-export async function numeroDoRelatorioDaAtividade(empresaId: string, osId: string, atividadeId: string) {
-  return prisma.relatorioOs.findFirst({
-    where: {
-      empresaId,
-      OR: [
-        { atividadeId, escopo: "ATIVIDADE" },
-        { ordemServicoId: osId, escopo: "GERAL" },
-      ],
-    },
-    orderBy: [{ escopo: "asc" }, { criadoEm: "desc" }], // ATIVIDADE vem antes de GERAL (ordem do enum)
-    select: { numero: true },
-  });
-}
-
-/**
  * Carrega um relatório pelo token público com todos os dados para o documento. `fotos: "referencia"`: as fotos vêm sem
  * o arquivo (a página do link aponta para /relatorio/<token>/foto/<ref>); o padrão é a carga completa.
  */
@@ -234,8 +216,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
   const empresaId = atividade.empresaId;
   // R4: a foto do cadastro na miniatura do cabeçalho de cada equipamento (sem ela, o ícone do tipo)
   const equipamentos = await comFotoCadastro(empresaId, atendidos, carga);
-  const [rel, materiais, aceite, config, cfgHigienizacao, totalDaLocalizacao, portal] = await Promise.all([
-    numeroDoRelatorioDaAtividade(atividade.empresaId, os.id, atividadeId),
+  const [materiais, aceite, config, cfgHigienizacao, totalDaLocalizacao, portal] = await Promise.all([
     // Materiais usados em campo nesta atividade (sem valores: o relatório vai para o cliente)
     prisma.atividadeMaterial.findMany({
       where: { atividadeId, removidoEm: null }, orderBy: { criadoEm: "asc" },
@@ -266,7 +247,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
   });
 
   return {
-    empresa: os.empresa, os, atividade, equipamentos: blocos, adicionais, fotosServico, numero: rel?.numero ?? os.numero, // DOC-70: sem relatório registrado, o número da OS (nunca a palavra "RELATÓRIO")
+    empresa: os.empresa, os, atividade, equipamentos: blocos, adicionais, fotosServico, numero: os.numero, // relatório único (d): o número é sempre o da OS (o REL-n fica só no banco)
     conteudo,
     /** O código impresso no PDF e no rodapé do link: confere que o papel é o mesmo documento do link */
     verificacao: { codigo: codigoVerificacao(atividade.tokenRelatorio) },
