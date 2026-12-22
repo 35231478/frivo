@@ -68,6 +68,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
   const [cor, setCor] = useState<string>(COR_PADRAO);
   const [descricao, setDescricao] = useState("");
   const [permissoes, setPermissoes] = useState<Permissoes>(permissoesVazias());
+  const [exigirDoisFatores, setExigirDoisFatores] = useState(false);
   const [busca, setBusca] = useState("");
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const [erro, setErro] = useState("");
@@ -78,6 +79,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
     setErro(""); setBusca(""); setAbertos(new Set());
     setNome(item?.nome ?? ""); setTipo(item?.tipo ?? "PERSONALIZADO"); setCor(item?.cor ?? COR_PADRAO); setDescricao(item?.descricao ?? "");
     setPermissoes({ ...permissoesVazias(), ...(item?.permissoes ?? {}) });
+    setExigirDoisFatores(item?.exigirDoisFatores === true);
   }, [aberto, item]);
 
   async function aplicarPreset(novo: string) {
@@ -95,7 +97,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
   async function salvar() {
     if (!nome.trim()) { setErro("Nome do perfil é obrigatório."); return; }
     setSalvando(true); setErro("");
-    const r = await salvarCadastro("perfis-acesso", item?.id ?? null, { nome, tipo, cor, descricao, permissoes });
+    const r = await salvarCadastro("perfis-acesso", item?.id ?? null, { nome, tipo, cor, descricao, permissoes, exigirDoisFatores });
     setSalvando(false);
     if (!r.ok) { setErro(r.erro); return; }
     onSalvo(r.item);
@@ -152,6 +154,16 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
           </FormField>
           <FormField label="Descrição"><Input value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Resumo do perfil" /></FormField>
         </FormGrid>
+
+        {/* Acesso e contador, PR 2: o perfil pode exigir o código do celular no login (lib/acesso/dois-fatores-obrigatorio) */}
+        <label className="flex items-start gap-2.5 text-sm text-ink cursor-pointer" data-exigir-2fa>
+          <input type="checkbox" className={cn(CAIXA, "mt-0.5")} checked={exigirDoisFatores} onChange={(e) => setExigirDoisFatores(e.target.checked)} />
+          <span>
+            Exigir verificação em duas etapas{" "}
+            <Dica rotulo="Sobre exigir a verificação em duas etapas"
+              texto="Quem tem este perfil e ainda não ligou o código do celular é levado para ligar antes de usar o sistema. Quem perder o celular: o administrador zera em Configurações › Usuários › Acesso." />
+          </span>
+        </label>
 
         {/* Resumo do que o perfil pode */}
         <div className="flex items-start gap-2 bg-surface-alt border border-surface-border rounded-lg px-3 py-2.5" data-resumo-visibilidade data-resumo-permissoes={resumo.permissoes}>

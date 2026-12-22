@@ -3,6 +3,7 @@ import type { JWT } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
 import { acessoAtual, acessoMudou } from "@/lib/acesso/acesso-atual";
+import { precisaAtivarDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
 import { emModoTecnico } from "@/lib/tecnico/modo";
 import { colaboradorDaSessaoEncerrado } from "@/lib/acesso/colaborador-da-sessao";
 import { codigoDaSessao, sessaoFoiEncerrada } from "@/lib/acesso/sessoes-encerradas";
@@ -34,7 +35,10 @@ export const lerUsuario = cache(async (usuarioId: string, empresaIdDoToken: stri
     const [u, empresaDoToken, tecnico] = await Promise.all([
       prisma.usuario.findUnique({
         where: { id: usuarioId },
-        select: { ativo: true, senha: true, sessaoAtiva: true, sessoesEncerradas: true, trocarSenha: true, role: true, empresaId: true, perfilAcessoId: true },
+        select: {
+          ativo: true, senha: true, sessaoAtiva: true, sessoesEncerradas: true, trocarSenha: true, role: true, empresaId: true, perfilAcessoId: true,
+          totpSegredo: true, totpAtivadoEm: true,
+        },
       }),
       empresaIdDoToken ? lerEmpresa(empresaIdDoToken) : Promise.resolve(null),
       // SEG-01: o colaborador que o token traz (o do app do técnico) segue ativo? Na mesma ida ao banco, em paralelo
@@ -44,13 +48,17 @@ export const lerUsuario = cache(async (usuarioId: string, empresaIdDoToken: stri
     const [empresa, perfilAcesso] = await Promise.all([
       u.empresaId === empresaIdDoToken && empresaDoToken ? empresaDoToken : lerEmpresa(u.empresaId),
       // O ACESSO de agora (lib/acesso/acesso-atual): papel e perfil
-      u.perfilAcessoId ? prisma.perfilAcesso.findUnique({ where: { id: u.perfilAcessoId }, select: { nome: true, ativo: true, tipo: true, permissoes: true } }) : null,
+      u.perfilAcessoId ? prisma.perfilAcesso.findUnique({ where: { id: u.perfilAcessoId }, select: { nome: true, ativo: true, tipo: true, permissoes: true, exigirDoisFatores: true } }) : null,
     ]);
     if (!empresa) return "removido" as const;
-    const { empresaId: _e, perfilAcessoId: _p, ...cadastro } = u;
+    const { empresaId: _e, perfilAcessoId: _p, totpSegredo: _s, totpAtivadoEm: _a, ...cadastro } = u;
     // null = o token não traz colaborador; false = inativo, demitido, apagado ou de outra empresa
     const tecnicoAtivo = tecnicoIdDoToken ? !!tecnico && tecnico.ativo && tecnico.empresaId === u.empresaId : null;
-    return { ...cadastro, perfilAcesso, empresa, tecnicoAtivo };
+    // O perfil exige o 2FA e a pessoa não ligou (lib/acesso/dois-fatores-obrigatorio). Só o booleano sai daqui: o segredo
+    // (cifrado) e a marca do perfil não entram no objeto da sessão
+    const ativarDoisFatores = precisaAtivarDoisFatores({ ...u, perfilAcesso });
+    const perfil = perfilAcesso ? { nome: perfilAcesso.nome, ativo: perfilAcesso.ativo, tipo: perfilAcesso.tipo, permissoes: perfilAcesso.permissoes } : null;
+    return { ...cadastro, perfilAcesso: perfil, empresa, tecnicoAtivo, ativarDoisFatores };
   } catch (e) {
     console.error("[sessao] não foi possível conferir o usuário", e);
     return null;
@@ -76,15 +84,20 @@ export async function conferirTokenAtivo(token: JWT | null, acabouDeEntrar: bool
   // CHEGOU (o cookie) estava diferente — o navegador então pede /api/auth/session, que regrava o
   // cookie com o acesso novo, e o portão do middleware (que só lê o cookie) passa a concordar.
   const acesso = acessoAtual(u);
+  // O 2FA exigido pelo perfil (lib/acesso/dois-fatores-obrigatorio) é o do cadastro de agora. Cookie SEM a marca com a
+  // exigência ligada já encerrou a sessão (motivoDoEncerramento); aqui sobra o caso contrário: a exigência saiu do
+  // perfil (ou a pessoa ligou o 2FA em outro aparelho) e a marca sai do cookie, que o navegador regrava
+  const ativarDoisFatores = u.ativarDoisFatores;
+  const mudou = acessoMudou(token, acesso) || (token.ativarDoisFatores === true) !== ativarDoisFatores;
   // A troca pendente também é a do cadastro de agora (a troca pela própria pessoa limpa; o cookie
   // desta sessão é regravado na hora pela rota da troca, e as outras sessões caem pela senha nova)
-  return { ...token, fs: atual, ...acesso, acessoMudou: acessoMudou(token, acesso), trocarSenha: u.trocarSenha === true };
+  return { ...token, fs: atual, ...acesso, acessoMudou: mudou, trocarSenha: u.trocarSenha === true, ativarDoisFatores };
 }
 
 type Cadastro = Exclude<Awaited<ReturnType<typeof lerUsuario>>, null>;
 
 /** Por que esta sessão acabou (null = segue valendo). `outro-aparelho` vira a mensagem do login. */
-export type MotivoDoEncerramento = "inativo" | "outro-aparelho" | "senha" | "saiu" | "somente-leitura";
+export type MotivoDoEncerramento = "inativo" | "outro-aparelho" | "senha" | "saiu" | "somente-leitura" | "dois-fatores";
 
 /**
  * A regra de encerrar, num lugar só: o callback `jwt` (conferirTokenAtivo) e /sessao-encerrada (que
@@ -110,6 +123,10 @@ export function motivoDoEncerramento(u: Cadastro, token: JWT): MotivoDoEncerrame
   // o cookie, e o cookie velho não traz a marca: se valesse, deixaria gravar. A sessão acaba e a pessoa entra de novo,
   // já com a marca (lib/acesso/somente-leitura). O contrário (deixou de ser contador) não encerra: o cookie é regravado.
   if (acesso.somenteLeitura && token.somenteLeitura !== true) return "somente-leitura";
+  // O perfil passou a exigir a verificação em duas etapas (ou o administrador a zerou) e o cookie desta sessão não traz
+  // a marca: o middleware, que só lê o cookie, deixaria a API passar. A sessão acaba; o login seguinte já traz a marca
+  // e leva à ativação (lib/acesso/dois-fatores-obrigatorio). Quem já liga o 2FA nunca cai por aqui.
+  if (u.ativarDoisFatores && token.ativarDoisFatores !== true) return "dois-fatores";
   return null;
 }
 
