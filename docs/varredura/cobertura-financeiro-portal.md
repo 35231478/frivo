@@ -333,7 +333,7 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
   3. A lista mostra 2 contas (2.480,00), mas o card Total e os "Totais do período" seguem em 5.680,50.
 
 ### VF-02: os cards do receber não fecham com o Total quando há recebimento parcial
-- **Gravidade:** Média. **Situação:** Decisão D-02.
+- **Gravidade:** Média. **Situação:** corrigido, pela recomendação da D-02 (`docs/financeiro/conferencia-numeros.md`).
 - **Problema:** o card "Recebidos" soma só a conta recebida por inteiro. O que já entrou na parcial não aparece em card nenhum.
 - **Como reproduzir:**
   1. Informar recebimento de 1.000 numa conta de 3.200,50.
@@ -489,7 +489,7 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
 - **Recomendação:** os cards e os "Totais do período" seguem busca e filtros, como no extrato e no CA, e o rodapé "Total do
   filtro" sai.
 
-### D-02: o que o card "Recebidos" soma? (VF-02)
+### D-02: o que o card "Recebidos" soma? (VF-02): feita pela recomendação
 - **Hoje:** soma o valor das contas recebidas por inteiro.
 - **Recomendação:** somar o que foi recebido nas contas do período, a parcial também. Assim Vencidos + Vencem hoje + A vencer
   + Recebidos dá o Total, como no CA. O mesmo vale para o "Pagos" do pagar.
