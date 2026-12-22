@@ -216,10 +216,10 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       await prisma.medicaoItem.update({ where: { id: "i2" }, data: { servicoId: "sSem" } });
       const p = (await previa()).json.previa;
       expect(p.pendencias.map((x: any) => [x.area, x.texto, x.link ?? null])).toEqual([
-        ["emitente", "A empresa ainda não está ativa como emitente no PlugNotas.", "/configuracoes/dados-fiscais"],
+        ["emitente", "A empresa ainda não está ativa como emitente no PlugNotas.", "/configuracoes?aba=comercial&secao=dados-fiscais"],
         ["medicao", "A medição MED-2026-0012 precisa estar aprovada (e com o pedido de compra, se o cliente exige) antes da nota. Hoje está “Rascunho”.", "/financeiro/faturas/m1"],
         ["tomador", "Endereço do cliente: número, CEP.", "/clientes/c1/editar"],
-        ["servico", "Serviço “Sem LC”: falta Código do serviço (LC 116).", "/configuracoes/servicos"],
+        ["servico", "Serviço “Sem LC”: falta Código do serviço (LC 116).", "/configuracoes?aba=operacao&secao=servicos"],
         ["item", "Item “Manutenção corretiva”: escolha o serviço do catálogo (de onde vêm os dados fiscais).", null],
       ]);
       expect(p.itensSemServico).toEqual([{ id: "i3", descricao: "Manutenção corretiva", valorTotal: 100 }]);

@@ -14,13 +14,14 @@
  * cuida das notas (Financeiro › Fiscal) sempre abre; o somente leitura (contador) não recebe atalho nenhum.
  */
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
-import { ANCORA_IBSCBS_PADRAO } from "@/lib/navegacao/configuracoes";
+import { ANCORA_IBSCBS_PADRAO, hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 
 export type AreaMotivo = "emitente" | "iss" | "ibscbs" | "servico" | "tomador";
 export interface AtalhoMotivo { area: AreaMotivo; rotulo: string; href: string }
 
 export const HREF_DADOS_FISCAIS = "/financeiro/fiscal";
-export const HREF_SERVICOS = "/configuracoes/servicos";
+/** Direto na gaveta de Serviços ("/configuracoes/servicos" só redireciona, e no meio do caminho a tela ficava em branco) */
+export const HREF_SERVICOS = hrefSecaoConfig("servicos");
 
 const PALAVRAS: Record<AreaMotivo, RegExp> = {
   emitente: /certificad|senha|token|prestador|emitente|inscri[cç][aã]o municipal|inscricaomunicipal|regime|configura[cç]|credenci|habilitad|login|autoriza[cç][aã]o da prefeitura/i,
