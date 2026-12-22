@@ -15,7 +15,9 @@ import { PERIODICIDADES_COBRANCA, passoCobranca, textoFrequencia } from "@/lib/f
 import { cn, formatarData, formatarMoeda, LABELS_PERIODICIDADE } from "@/lib/utils";
 import type { OpcaoBusca } from "@/components/ui/busca-select";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
-import { BarChart3, TrendingUp } from "lucide-react";
+import { BarChart3, FileCheck, Pencil, RefreshCw, TrendingUp } from "lucide-react";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { acoesDaLinhaContrato, type IdAcaoContrato } from "@/lib/contratos/acoes-linha";
 import { InputData } from "@/components/ui/input-data";
 import { FiltroBusca, FiltroCanceladosUrl, FiltroTextoUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
@@ -72,6 +74,8 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
   const { pode } = usePermissoes();
   // Prioridade 1: o formulário recusa quem não pode criar — o botão não oferece o caminho
   const podeCriar = pode("contratos", "criar");
+  // Frente F, item 4: Renovar, Atualizar e Encerrar na linha (como no CA), para quem edita contrato
+  const podeEditar = pode("contratos", "editar");
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
@@ -181,6 +185,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
                   <span className="ml-auto text-sm font-semibold text-ink">{formatarMoeda(ct.valorMensal)}<span className="text-xs font-normal text-ink-muted">{passoCobranca(ct.periodicidade) > 1 ? ` · ${textoFrequencia(passoCobranca(ct.periodicidade))}` : "/mês"}</span></span>
                 </div>
               </Link>
+              <AcoesDaLinha ct={ct} podeEditar={podeEditar} />
             </li>
           ))}
         </ul>
@@ -211,6 +216,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, do início ao término.", largura: 120 },
             { id: "status", titulo: "Status", ordenar: "status", largura: 140 },
             { id: "proximaOs", titulo: "Próxima OS", largura: 160, classe: "truncate", oculta: true },
+            ...(podeEditar ? [{ id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 56, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" }] : []),
           ]}
           linhas={contratos.map((ct) => ({
             id: ct.id, atributos: { "data-contrato": ct.id }, href: `/contratos/${ct.id}`,
@@ -245,6 +251,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
               proximaOs: ct.proximaOs
                 ? <Link href={`/ordens/${ct.proximaOs.id}`} className="text-xs text-primary-600 hover:underline">{ct.proximaOs.numero}{ct.proximaOs.previsaoConclusao ? ` · ${formatarData(ct.proximaOs.previsaoConclusao)}` : ""}</Link>
                 : <span className="text-xs text-ink-subtle">—</span>,
+              acoes: podeEditar ? <AcoesDaLinha ct={ct} podeEditar /> : null,
             },
           }))}
         />
@@ -255,6 +262,21 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
         </div>
       </div>
     </div>
+  );
+}
+
+const ICONE_ACAO: Record<IdAcaoContrato, typeof RefreshCw> = { renovar: RefreshCw, atualizar: Pencil, encerrar: FileCheck };
+
+/** O menu da linha: cada ação abre a ficha já no diálogo dela (lib/contratos/acoes-linha) */
+function AcoesDaLinha({ ct, podeEditar }: { ct: ContratoView; podeEditar: boolean }) {
+  const acoes = acoesDaLinhaContrato(ct, { podeEditar });
+  if (!acoes.length) return null;
+  return (
+    <MenuAcoes rotulo={`Ações do contrato ${ct.numero}`} dadosGatilho={{ "data-acoes-contrato-linha": ct.id }}>
+      {(fechar) => acoes.map((a) => (
+        <ItemMenu key={a.id} id={a.id} icone={ICONE_ACAO[a.id]} href={a.href} onClick={fechar} dados={{ "data-acao-contrato": a.id }}>{a.rotulo}</ItemMenu>
+      ))}
+    </MenuAcoes>
   );
 }
 

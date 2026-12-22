@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarClock, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
 import { formatarMoeda, cn } from "@/lib/utils";
+import { limparAcaoDaUrl } from "@/lib/contratos/acoes-linha";
 import { RENOVAR_MESES_MAX, dataDaChave, erroDoFimNovo, maisMeses, mesesAteOFimNovo, numeracaoNaRenovacao, textoNumeracaoNaRenovacao } from "@/lib/contratos/renovacao";
 
 /** O reajuste que a renovação mostra: o que já chegou (pode ir junto) ou o próximo (só informação) */
@@ -39,9 +40,18 @@ export interface DadosRenovacao {
  * vigência está nos dias de aviso da empresa (ou já passou). O diálogo pede o fim novo e, se o aniversário do reajuste
  * já chegou, oferece aplicá-lo junto. Só aparece para quem tem Contratos › Editar (a rota confere de novo).
  */
-export function RenovarContrato({ dados, variante }: { dados: DadosRenovacao; variante: "botao" | "faixa" }) {
+export function RenovarContrato({ dados, variante, abrirAoCarregar = false }: {
+  dados: DadosRenovacao; variante: "botao" | "faixa";
+  /** Frente F, item 4: o "Renovar" da linha da lista abre a ficha com o diálogo já aberto (`?acao=renovar`) */
+  abrirAoCarregar?: boolean;
+}) {
   const [aberto, setAberto] = useState(false);
   const abrir = () => setAberto(true);
+  useEffect(() => {
+    if (!abrirAoCarregar) return;
+    setAberto(true);
+    limparAcaoDaUrl();
+  }, [abrirAoCarregar]);
 
   const dialogo = <DialogoRenovacao dados={dados} aberto={aberto} onFechar={() => setAberto(false)} />;
 

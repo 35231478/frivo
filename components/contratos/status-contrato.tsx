@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ChevronDown, FileCheck, Loader2, PauseCircle, PenLine, PlayCircle, RefreshCw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { AvisosImpacto } from "@/components/ui/inativar-registro";
+import { limparAcaoDaUrl } from "@/lib/contratos/acoes-linha";
 import { COR_STATUS_CONTRATO, LABELS_STATUS_CONTRATO, cn } from "@/lib/utils";
 
 /** Uma linha do histórico de status do contrato (a troca de vendedor também mora aqui, com o status igual) */
@@ -40,7 +41,7 @@ export function PilulaStatusContrato({ status }: { status: string }) {
  * Quem não pode editar vê só a pílula. O PATCH /api/contratos/[id]/status confere as mesmas permissões. Mudou: a
  * página recarrega do servidor (o histórico de status e o que a troca cancelou).
  */
-export function MudarStatusContrato({ contratoId, status: statusInicial, podeMudar, podeCancelar, atalhoPausar = false }: {
+export function MudarStatusContrato({ contratoId, status: statusInicial, podeMudar, podeCancelar, atalhoPausar = false, abrirConfirmacaoDe = null }: {
   contratoId: string;
   status: string;
   /** Contratos › editar */
@@ -49,6 +50,8 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
   podeCancelar: boolean;
   /** Item 5 (como no Field): o atalho Pausar no ativo e Retomar no suspenso (a mesma confirmação, com o motivo) */
   atalhoPausar?: boolean;
+  /** Frente F, item 4: o "Encerrar" da linha da lista abre a ficha já na confirmação deste status (`?acao=encerrar`) */
+  abrirConfirmacaoDe?: string | null;
 }) {
   const router = useRouter();
   const [status, setStatus] = useState(statusInicial);
@@ -58,6 +61,13 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
   // O que a troca faria agora (saída de Ativo: OS agendadas e previsões canceladas), antes de confirmar
   const [impacto, setImpacto] = useState<{ avisos: string[] } | "carregando" | null>(null);
   const [salvando, setSalvando] = useState(false);
+  // Aberta pela lista: a mesma confirmação do menu (com o impacto e o motivo); o status atual não se confirma de novo
+  useEffect(() => {
+    if (!abrirConfirmacaoDe) return;
+    limparAcaoDaUrl();
+    if (podeMudar && abrirConfirmacaoDe !== statusInicial) abrirConfirmacao(abrirConfirmacaoDe);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abrirConfirmacaoDe]);
 
   if (!podeMudar) return <PilulaStatusContrato status={status} />;
 
