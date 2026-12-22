@@ -1,3 +1,4 @@
+import "@/lib/forms/zod-ptbr";
 import { z } from "zod";
 import { DIAS_SEMANA, ESCALA_MAX, FAIXAS_MAX, problemasDaJornada } from "@/lib/colaborador/jornada";
 import { MAX_FOTOS_CHAMADO } from "@/lib/anexos";
