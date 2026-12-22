@@ -10,6 +10,7 @@ import { MSG_SESSAO_EXPIRADA_API, semSessao } from "@/lib/acesso/sem-sessao";
 import { CABECALHO_CAMINHO } from "@/lib/acesso/sem-sessao-pagina";
 import { MENSAGEM_TROCA_PENDENTE, decisaoDaTroca, trocaPendente } from "@/lib/acesso/troca-obrigatoria";
 import { MENSAGEM_DOIS_FATORES_PENDENTE, ativacaoPendente, decisaoDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
+import { MENSAGEM_SOMENTE_LEITURA, decisaoSomenteLeitura } from "@/lib/acesso/somente-leitura";
 
 // Instância leve do Auth.js (sem provider/bcrypt/Prisma) — apenas lê e verifica o
 // JWT da sessão. Isso mantém o bundle do middleware bem abaixo do limite do Edge.
@@ -129,6 +130,20 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
     if (doisFatores?.tipo === "api") return NextResponse.json({ erro: MENSAGEM_DOIS_FATORES_PENDENTE }, { status: 403 });
     if (doisFatores) return redirecionar(new URL(doisFatores.destino, req.url));
     if (ativacaoPendente(req.auth.user)) return seguir(req);
+  }
+
+  // Acesso e contador, PR 3: SOMENTE LEITURA (o perfil Contador). Todo pedido que grava é recusado aqui, para todas as
+  // rotas, menos o que é da própria conta; as telas de configuração não abrem (lib/acesso/somente-leitura). O cookie
+  // que não traz a marca de quem AGORA é contador não vale no servidor (lib/sessao-ativa › motivoDoEncerramento).
+  if (req.auth && !ehRotaPublica) {
+    const leitura = decisaoSomenteLeitura(pathname, req.method, req.auth.user);
+    if (leitura?.tipo === "grava") {
+      return leitura.api
+        ? NextResponse.json({ erro: MENSAGEM_SOMENTE_LEITURA }, { status: 403 })
+        : new NextResponse(MENSAGEM_SOMENTE_LEITURA, { status: 403 });
+    }
+    // Sem o `de`: o contador tem "Financeiro › Fiscal", e /sem-permissao o devolveria à tela de Dados fiscais (ciclo)
+    if (leitura?.tipo === "configuracao") return redirecionar(new URL("/sem-permissao", req.url));
   }
 
   // Modo técnico: o técnico puro fica no app de campo (Meu dia · Agenda · Perfil); o resto do

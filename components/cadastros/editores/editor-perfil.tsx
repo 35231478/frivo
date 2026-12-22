@@ -6,23 +6,23 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Dica } from "@/components/ui/dica";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { Drawer } from "@/components/ui/drawer";
 import { confirmar } from "@/components/ui/avisos";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
-import { ACOES_LABEL, PRESETS, ehRestritiva, TIPOS_PERFIL_LABEL, permissoesVazias, podeEntrarNoModulo, type Permissoes, type Acao, type IconeModulo, type ModuloDef } from "@/lib/permissoes";
+import { ACOES_LABEL, PRESETS, ehRestritiva, TIPOS_PERFIL_LABEL, perfilSomenteLeitura, permissoesVazias, podeEntrarNoModulo, type Permissoes, type Acao, type IconeModulo, type ModuloDef } from "@/lib/permissoes";
 import { COLUNAS_MATRIZ, especiais, estadoColuna, estadoLinha, filtrarMatriz, guardadasEmModuloDesligado, marcarAcao, marcarColuna, marcarLinha, resumoDoPerfil, secoesVisiveis, type Estado } from "@/lib/perfis/matriz";
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { corDado } from "@/lib/ui/tokens";
-import { Dica } from "@/components/ui/dica";
 
 /** Ícone de cada módulo (lib/permissoes.ts guarda só o nome: é um arquivo puro, sem a biblioteca). */
 const ICONES: Record<IconeModulo, LucideIcon> = {
   ClipboardList, Trophy, Users, Thermometer, CalendarDays, QrCode, Package, ShoppingCart, Calculator, FileText, Wallet, UsersRound, Truck, Settings, BarChart3, LayoutDashboard, FileBadge, UserPlus, FileSignature, MessageCircle, Building2, AlertTriangle, Gavel,
 };
 
-const TIPOS = ["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "ADMINISTRATIVO", "TECNICO", "AUXILIAR", "PERSONALIZADO"];
+const TIPOS = ["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "ADMINISTRATIVO", "CONTADOR", "TECNICO", "AUXILIAR", "PERSONALIZADO"];
 
 // Cor que um registro novo recebe (dado salvo no cadastro; o usuário troca no seletor)
 const COR_PADRAO = corDado.roxo;
@@ -181,6 +181,14 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
             )}
           </div>
         </div>
+
+        {/* Acesso e contador, PR 3: o tipo somente leitura (o Contador) */}
+        {perfilSomenteLeitura(tipo) && (
+          <p className="flex items-center gap-1.5 text-sm text-ink-muted bg-surface-alt border border-surface-border rounded-lg px-3 py-2.5" data-aviso-perfil-somente-leitura>
+            Somente leitura: consulta o financeiro e o fiscal, sem alterar nada.
+            <Dica rotulo="Sobre o perfil somente leitura" texto="Marcar mais permissões na matriz não libera nada além do modelo Contador. O servidor recusa qualquer alteração de quem tem este perfil, menos os dados da própria conta." />
+          </p>
+        )}
 
         {/* Matriz */}
         <div className="space-y-2" data-matriz-permissoes>

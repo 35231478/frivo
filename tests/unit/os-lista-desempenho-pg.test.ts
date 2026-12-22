@@ -214,7 +214,7 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
       where: { id },
       select: {
         ativo: true, senha: true, sessaoAtiva: true, sessoesEncerradas: true, trocarSenha: true,
-        role: true, perfilAcesso: { select: { nome: true, ativo: true, permissoes: true } },
+        role: true, perfilAcesso: { select: { nome: true, ativo: true, permissoes: true, tipo: true } },
         empresa: { select: { ativo: true, configuracao: { select: { appUmDispositivo: true } } } },
       },
     })) ?? "removido";

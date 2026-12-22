@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/validations";
 import { authConfig } from "@/auth.config";
 import { permissoesDoUsuario } from "@/lib/permissoes";
+import { acessoAtual } from "@/lib/acesso/acesso-atual";
 import { conferirTokenAtivo } from "@/lib/sessao-ativa";
 import { apagarTentativas, conferirBloqueio, HASH_FICTICIO, ipDaRequisicao, limparTentativas, registrarTentativa } from "@/lib/acesso/limite";
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
@@ -73,7 +74,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           where: { email, ativo: true },
           include: {
             empresa: { select: { id: true, nomeFantasia: true, plano: true, ativo: true } },
-            perfilAcesso: { select: { nome: true, permissoes: true, ativo: true, exigirDoisFatores: true } },
+            perfilAcesso: { select: { nome: true, permissoes: true, ativo: true, tipo: true, exigirDoisFatores: true } },
           },
         });
 
@@ -128,6 +129,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           trocarSenha: usuario.trocarSenha === true,
           // O perfil exige a verificação em duas etapas e ela não está ligada: só a tela de ativação abre até ligar
           ativarDoisFatores: precisaAtivarDoisFatores(usuario),
+          // Perfil somente leitura (o Contador): o middleware recusa as gravações (lib/acesso/somente-leitura)
+          somenteLeitura: acessoAtual(usuario).somenteLeitura,
         };
       },
     }),
