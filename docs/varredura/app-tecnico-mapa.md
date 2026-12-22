@@ -13,6 +13,9 @@ com o servidor do robô (`next start`, rede de fora bloqueada). Nunca produção
   de equipamentos.
   - Quantidade de equipamentos: nenhum, 1, 20 ou 45.
   - Estados: agendada, atrasada, em andamento, pausada e concluída.
+- **Dia inteiro (segunda rodada):** `ROBO_CENARIO=dia` no mesmo seed troca as OS de hoje da Carla por 6 OS ainda por
+  começar, das 7h às 17h: higienização de 45 (com o Paulo), corretiva urgente, preventiva de 20 e instalação com
+  material previsto (o "O que levar"), PMOC de 20 e o cadastro do bloco novo.
 
 Resultado: **ok** = funcionou e gravou certo; **corrigido** = defeito achado e corrigido nesta varredura (com teste
 que falha antes e passa depois); **pendente** = anotado, não corrigido; **decisão** = depende de regra de produto;
@@ -37,7 +40,8 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Primeiro acesso | guia no Perfil (técnico só de consulta, empresa com o guia ligado): Meus dados, LGPD, assinatura | corrigido | "Está tudo certo" mostrava "Conferido", mas o servidor recusava o envio inteiro (403): a ciência da LGPD e a assinatura nunca chegavam ao escritório. Agora o que é da própria pessoa grava; gravação em OS continua recusada, item a item |
 | Primeiro acesso | o guia não abre sozinho com OS em andamento | ok | de propósito: não interrompe o serviço; fica no Perfil ("Faltam 4") |
 | Primeiro acesso | botão "?" de ajuda (desenho de 18 px) | ok | a área de toque já é de 44 px (borda invisível em volta) |
-| Perfil (só consulta) | Comissões, Despesas e Dados de pagamento aparecem para quem só consulta OS | pendente | a despesa sem OS desse técnico é recusada pelo servidor (precisa de editar ou concluir OS); decidir se ele lança despesa |
+| Perfil (só consulta) | linha Despesas para quem só consulta OS | corrigido | decisão do Edione (22/12): o que o servidor recusa não aparece. A linha some; a lista, se aberta por outro caminho, fica só para leitura (sem Corrigir, Excluir nem Reenviar). Com o lançamento desligado pela empresa, a linha fica (N2) |
+| Meu dia | nome do "+" para o leitor de tela | corrigido | dizia "lançar despesa" também para quem não tem o lançamento; agora diz só o que a gaveta oferece |
 | Chat | ler, enviar texto longo | ok | chegou em os_comentarios |
 | OS | A caminho (toque duplo) | ok | um registro só |
 | OS | Cheguei, longe do endereço (11,9 km) | ok | pergunta e grava no histórico |
