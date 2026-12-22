@@ -192,14 +192,16 @@ describe.skipIf(!URL_PG)("Leva 8B — faturar e medições (PostgreSQL real)", (
     expect(await retrato()).toEqual(antes);
   });
 
-  it("conta já RECEBIDA não é desfeita: a medição cancela e o recebimento fica como está", async () => {
+  it("conta já RECEBIDA: cancelar é recusado (409) e o recebimento fica como está", async () => {
     await prisma.contaReceber.update({ where: { id: "cr1" }, data: { status: "RECEBIDO", dataRecebimento: new Date(), valorRecebido: 8400 } });
+    const antes = await retrato();
     const r = await acao("m1", { acao: "CANCELAR" });
-    expect(r.status).toBe(200);
+    expect(r.status).toBe(409);
+    expect(r.json.erro).toContain("Contas a Receber");
+    // o dinheiro que entrou continua entrado, e a fatura que ele pagou continua valendo (o estorno vem antes)
     const c = await conta();
-    // o dinheiro que entrou continua entrado, ligado à medição cancelada (não vira previsão de novo)
     expect([c.status, c.medicaoId, Number(c.valorRecebido)]).toEqual(["RECEBIDO", "m1", 8400]);
-    expect((await medicao()).status).toBe("CANCELADA");
+    expect(await retrato()).toEqual(antes);
   });
 
   it("a rota de ação não tem verbo de exclusão", async () => {

@@ -109,7 +109,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
             <h1 className="page-title flex flex-wrap items-center gap-2">
               {/* auditoria 05/12, E6: o almoxarife (só Estoque › separar) vê o número sem link para a OS */}
               {tituloTelaMaterial("Separar")} {podeVerOs
-                ? <Link href={`/ordens/${os.id}?aba=materiais`} className="text-primary-600 hover:underline" data-link-os>{os.chamadoNumero ?? os.numero}</Link>
+                ? <Link prefetch={false} href={`/ordens/${os.id}?aba=materiais`} className="text-primary-600 hover:underline" data-link-os>{os.chamadoNumero ?? os.numero}</Link>
                 : <span data-os-sem-link>{os.chamadoNumero ?? os.numero}</span>}
             </h1>
             <p className="text-sm text-ink-muted truncate">{os.cliente}{os.unidade ? ` · ${os.unidade}` : ""} — {os.descricao}</p>

@@ -11,7 +11,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
-  chaveLembrete, decidirLembrete, detalheDoLembrete, etapaDoDia, faixaDeVencimentos, lerMaxEnvios, lerRegua, modeloDaEtapa,
+  chaveLembrete, decidirLembrete, detalheDoLembrete, etapaDoDia, lembreteDoVencimento, faixaDeVencimentos, lerMaxEnvios, lerRegua, modeloDaEtapa,
   motivoNaoSalvarRegua, MSG_REGUA, REGUA_PADRAO, rotuloEtapa, textoEtapa,
 } from "@/lib/financeiro/regua-cobranca";
 import { permissoesTotais } from "@/lib/permissoes";
@@ -71,7 +71,11 @@ describe("regras puras da régua de cobrança", () => {
   });
 
   it("a chave, o modelo do e-mail, o histórico e a faixa de vencimentos", () => {
-    expect(chaveLembrete("cr1", "EMAIL", -3)).toBe("cr:cr1:EMAIL:-3");
+    expect(chaveLembrete("cr1", "EMAIL", -3, "2026-12-10")).toBe("cr:cr1:EMAIL:-3:2026-12-10");
+    // K-6: o lembrete vale para o vencimento dele; a chave antiga (sem a data) conta como do vencimento atual
+    expect(lembreteDoVencimento("cr:cr1:EMAIL:-3:2026-12-10", "2026-12-10")).toBe(true);
+    expect(lembreteDoVencimento("cr:cr1:EMAIL:-3:2026-12-10", "2027-01-10")).toBe(false);
+    expect(lembreteDoVencimento("cr:cr1:EMAIL:-3", "2027-01-10")).toBe(true);
     expect([modeloDaEtapa(-3), modeloDaEtapa(0), modeloDaEtapa(3)]).toEqual(["LEMBRETE_VENCIMENTO", "LEMBRETE_VENCIMENTO", "COBRANCA_ATRASO"]);
     expect(detalheDoLembrete(0, "EMAIL", "a@x.com")).toBe("Lembrete automático D0 (no dia do vencimento) por e-mail para a@x.com");
     expect(faixaDeVencimentos([-3, 0, 3, 7])).toEqual({ de: -10, ate: 3 });

@@ -200,7 +200,7 @@ describe("telas: onde a pausa aparece", () => {
     // A moldura da OS (topo, faixa única, rodapé e menu) e as regras do botão e da faixa
     const mo = lerArq("components/tecnico/os-moldura.tsx");
     expect(mo).toContain("<FaixaPausa x={x} registrar={registrar} semRetomar />");
-    expect(mo).toContain("{podePausar(x) && <BotaoPausar r={r} x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}");
+    expect(mo).toContain("{pausar && podePausar(x) && <BotaoPausar r={r} x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}");
     // PR C: o estado do topo vem da regra única da linha (estadoDaLinha → "Pausada"), com o ponto de cor e o rótulo
     // g2-34: o motivo fica só na faixa (o topo diz "Pausada"); o ponto só pulsa com o cronômetro correndo (est.pulsa)
     // g2-36: a visita encerrada sem concluir diz "Não concluída" no topo (antes, "A fazer")

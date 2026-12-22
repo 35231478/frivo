@@ -26,7 +26,7 @@ export async function TelaFrivoIa() {
   const erros = uso.comErro === 1 ? "1 sem resposta" : `${uso.comErro} sem resposta`;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-4" data-uso-ia>
+    <div className="space-y-4" data-uso-ia>
       <PageHeader
         title="Frivo IA"
         description={`Uso em ${uso.rotulo}`}

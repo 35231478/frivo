@@ -4,7 +4,7 @@ import { requirePortalSession, exigePermissao, locaisDoPortal } from "@/lib/port
 import { escopoDoLocal } from "@/lib/portal/escopo-local";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { formatarData, formatarDataHora } from "@/lib/utils";
-import { hojeDiaCivil } from "@/lib/fuso";
+import { filtrosDaAgenda } from "@/lib/portal/agenda-filtros";
 import { textoTecnicosDaOs, type TecnicosAtividadeInfo } from "@/lib/atividade-equipe";
 import { CalendarDays, CheckCircle2 } from "lucide-react";
 import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
@@ -38,17 +38,18 @@ export default async function PortalAgenda(props: { searchParams?: Promise<Recor
   const local = typeof pedido === "string" && locais.some((l) => l.id === pedido) ? pedido : undefined;
   // A previsão é um dia civil: a visita de hoje é de hoje até o fim do dia (comparar com o instante atual a jogava
   // para "a reagendar" logo de manhã; lib/fuso)
-  const hoje = hojeDiaCivil();
+  // Caçada do portal P-7: dia civil OU instante, no dia de Brasília (lib/portal/agenda-filtros)
+  const filtros = filtrosDaAgenda();
 
   const [proximas, atrasadas, historico] = await Promise.all([
     prisma.ordemServico.findMany({
-      where: { empresaId: user.empresaId, clienteId: user.clienteId, unidadeId: local, ...escopoDoLocal(user), status: { in: ["AGENDADA", "AGUARDANDO_ATENDIMENTO"] }, previsaoConclusao: { gte: hoje } },
+      where: { empresaId: user.empresaId, clienteId: user.clienteId, unidadeId: local, ...escopoDoLocal(user), status: { in: ["AGENDADA", "AGUARDANDO_ATENDIMENTO"] }, ...filtros.proximas },
       select: { id: true, numero: true, chamadoNumero: true, tipoProblema: { select: { nome: true } }, descricao: true, previsaoConclusao: true, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } }, atividades: ATIVIDADES_TECNICOS },
       orderBy: { previsaoConclusao: "asc" }, take: LIMITE_PROXIMAS,
     }),
     // UX-8 (Y16): visita agendada que ficou no passado não some do radar — vira "a reagendar"
     prisma.ordemServico.findMany({
-      where: { empresaId: user.empresaId, clienteId: user.clienteId, unidadeId: local, ...escopoDoLocal(user), status: { in: ["AGENDADA", "AGUARDANDO_ATENDIMENTO"] }, previsaoConclusao: { lt: hoje } },
+      where: { empresaId: user.empresaId, clienteId: user.clienteId, unidadeId: local, ...escopoDoLocal(user), status: { in: ["AGENDADA", "AGUARDANDO_ATENDIMENTO"] }, ...filtros.atrasadas },
       select: { id: true, numero: true, chamadoNumero: true, tipoProblema: { select: { nome: true } }, descricao: true, previsaoConclusao: true, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } }, atividades: ATIVIDADES_TECNICOS },
       orderBy: { previsaoConclusao: "asc" }, take: LIMITE_PROXIMAS,
     }),

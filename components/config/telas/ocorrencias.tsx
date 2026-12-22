@@ -10,7 +10,7 @@ export async function TelaOcorrencias() {
   const u = session!.user!;
   const inicial = await dadosConfigOcorrencias(u.empresaId);
   return (
-    <div className="max-w-5xl mx-auto">
+    <div >
       <PageHeader
         title="Pendências técnicas"
         description="Quem trata equipamento parado, em atenção, reclamação e impedimento, e os lembretes"

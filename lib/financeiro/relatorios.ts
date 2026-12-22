@@ -1,10 +1,13 @@
 import { pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
+import { TITULO_IMPOSTOS_NOTAS, URL_IMPOSTOS_NOTAS } from "@/lib/financeiro/impostos-notas";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefDre } from "@/lib/financeiro/dre";
 import { TITULO_VENDAS_CLIENTES, TITULO_VENDAS_VENDEDORES, URL_VENDAS_CLIENTES, URL_VENDAS_VENDEDORES } from "@/lib/financeiro/vendas-relatorios";
 import { TITULO_DRE_CENTROS, URL_DRE_CENTROS } from "@/lib/financeiro/dre-centros";
 import { TITULO_MARGEM, URL_MARGEM } from "@/lib/financeiro/margem";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
+import { TITULO_COMPRAS, URL_COMPRAS } from "@/lib/financeiro/compras-relatorio";
+import { TITULO_GIRO, TITULO_MOVIMENTACOES, URL_GIRO, URL_MOVIMENTACOES } from "@/lib/estoque/relatorios-estoque";
 import { TITULO_BAIXAS, URL_BAIXAS } from "@/lib/financeiro/baixas";
 import { URL_RELACAO_CONTAS } from "@/lib/financeiro/relacao-contas";
 import { TITULO_CENTROS, URL_CENTROS } from "@/lib/financeiro/centros-analise";
@@ -142,6 +145,9 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
         // 17/12, item 6: o que os clientes retiveram nas faturas (o contador confere as guias por aqui)
         { id: "retencoes", nome: "Retenções na fonte", href: URL_RETENCOES, modo: "pagina", exige: RECEBER,
           descricao: "O ISS, IR, PIS, COFINS, CSLL e INSS retidos pelos clientes nas faturas, por mês, imposto e cliente, com Excel." },
+        // Frente E, item 8: cada NFS-e autorizada com o ISS e as retenções federais que levou (as regras da emissão)
+        { id: "impostos-notas", nome: TITULO_IMPOSTOS_NOTAS, href: URL_IMPOSTOS_NOTAS, modo: "pagina", exige: { modulo: "fiscal", permissao: ["financeiro", "fiscal"] },
+          descricao: "Cada NFS-e autorizada no período com o ISS (a recolher ou retido) e o PIS, COFINS, IRRF, CSLL e INSS retidos." },
         // 21/12, item 2: o lucro bruto de cada OS, obra e contrato (receita menos material, mão de obra e despesa de campo)
         { id: "margem", nome: TITULO_MARGEM, href: URL_MARGEM, modo: "pagina", exige: FLUXO,
           descricao: "A receita menos o material, a mão de obra e a despesa de campo de cada OS, obra ou contrato: o lucro bruto e a margem, no total e mês a mês." },
@@ -177,10 +183,22 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
       ],
     },
     {
+      // Frente E, item 11: a compra é a nota de compra lançada (a NF-e do fornecedor que deu entrada e virou conta a pagar)
+      id: "compras", nome: "Compras", relatorios: [
+        { id: "compras-categorias", nome: TITULO_COMPRAS, href: URL_COMPRAS, modo: "pagina", exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
+          descricao: "O que a empresa comprou em cada categoria mês a mês, pelas notas de compra lançadas, em gráfico e tabela." },
+      ],
+    },
+    {
       id: "estoque", nome: "Estoque", relatorios: [
         { id: "posicao-estoque", nome: "Posição de estoque", href: "/estoque", modo: "pagina",
           exige: { modulo: "estoque", permissao: ["estoque", "visualizar"] },
           descricao: "O saldo de cada produto, com o custo médio e o que está no mínimo, zerado ou negativo." },
+        // Frente E, item 12: o razão do estoque no período (o custo é o médio de hoje)
+        { id: "giro-abc", nome: TITULO_GIRO, href: URL_GIRO, modo: "pagina", exige: { modulo: "estoque", permissao: ["estoque", "visualizar"] },
+          descricao: "O consumo de cada produto no período, o giro, em quantos dias o saldo acaba e a classe na curva ABC." },
+        { id: "movimentacoes-estoque", nome: TITULO_MOVIMENTACOES, href: URL_MOVIMENTACOES, modo: "pagina", exige: { modulo: "estoque", permissao: ["estoque", "visualizar"] },
+          descricao: "Cada entrada, saída, separação, devolução e ajuste do período, de todos os produtos, com o saldo depois." },
       ],
     },
     {

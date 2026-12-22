@@ -178,6 +178,25 @@ describe("Antes de começar na tela da OS", () => {
     expect(texto($("[data-linha-antes='visita']"))).toBe("Última visita em 01/10: Troca do capacitor");
   });
 
+  it("Fase 4: a linha com o registro de origem mostra 'Onde ver' embaixo (vem no retrato, sem sinal); sem ele, nada", async () => {
+    antes = { linhas: [
+      { assunto: "cliente", texto: "Reclamação aberta em 04/12: Ar da recepção não gela", conferir: "Ocorrências do local, OS-4401" },
+      { assunto: "medicao", texto: "Split Recepção, 05/12: Pressão de sucção 45 psi fora da faixa", conferir: "OS-4390, checklist de 05/12" },
+      { assunto: "visita", texto: "Última visita em 05/12: Preventiva de novembro", atividadeId: "aZ", conferir: "OS-4390" },
+    ] };
+    await abrir();
+    await clicar($("[data-abrir-antes]"));
+    expect([...document.querySelectorAll("[data-onde-ver]")].map((e) => e.textContent)).toEqual([
+      "Onde ver: Ocorrências do local, OS-4401", "Onde ver: OS-4390, checklist de 05/12", "Onde ver: OS-4390",
+    ]);
+    // a linha da visita continua abrindo o "Atendimento anterior"
+    expect($("[data-abrir-anterior-pelo-antes] [data-onde-ver]")).not.toBeNull();
+    antes = LINHAS;
+    await abrir();
+    await clicar($("[data-abrir-antes]"));
+    expect(document.querySelectorAll("[data-onde-ver]")).toHaveLength(0);
+  });
+
   it("PR2: com sinal e texto cortado, ao abrir pede o curto UMA vez; entra no lugar e fica guardado no aparelho (vale sem sinal)", async () => {
     antes = LONGAS;
     const marca = marcaDasLinhas(LONGAS.linhas);

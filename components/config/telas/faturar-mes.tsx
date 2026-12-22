@@ -28,7 +28,7 @@ export async function TelaFaturarMes() {
   const valido = gravado ? await responsavelValido(u.empresaId, c!.faturarMesAutoPorId) : null;
   const por = valido ? gravado : null;
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Faturar o mês"
         description="Dia de corte e a geração automática das faturas"

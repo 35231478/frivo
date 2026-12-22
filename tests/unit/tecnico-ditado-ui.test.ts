@@ -142,6 +142,30 @@ describe("ObservacaoVoz (o mesmo ditado)", () => {
     expect(onSalvar).toHaveBeenCalledWith("dreno entupido");
   });
 
+  it("varredura do app (22/12): fechar o app no meio da digitação salva o texto (o celular sai da tela antes do campo)", async () => {
+    const { ObservacaoVoz } = await import("@/components/tecnico/captura");
+    const onSalvar = vi.fn();
+    await act(async () => { root.render(createElement(ObservacaoVoz, { valor: "", onSalvar, rotulo: "Observação" })); });
+    const ta = $<HTMLTextAreaElement>("[data-observacao-voz] textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(ta, "serpentina com sujeira pesada");
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(onSalvar).not.toHaveBeenCalled();
+    // o app sai da tela (bloqueio, troca de app, fechar): sem o "sair do campo"
+    const vis = Object.getOwnPropertyDescriptor(Document.prototype, "visibilityState") ?? Object.getOwnPropertyDescriptor(document, "visibilityState");
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    try {
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    } finally {
+      if (vis) Object.defineProperty(document, "visibilityState", vis); else delete (document as any).visibilityState;
+    }
+    expect(onSalvar).toHaveBeenCalledWith("serpentina com sujeira pesada");
+    // e no pagehide (fechar a aba), sem gravar de novo o mesmo texto
+    await act(async () => { window.dispatchEvent(new Event("pagehide")); });
+    expect(onSalvar).toHaveBeenCalledTimes(1);
+  });
+
   it("com gravação de áudio, o aviso de sem sinal oferece o áudio", async () => {
     const { ObservacaoVoz } = await import("@/components/tecnico/captura");
     (window as any).MediaRecorder = function () {};

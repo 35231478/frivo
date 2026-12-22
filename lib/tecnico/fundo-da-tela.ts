@@ -42,3 +42,11 @@ export function faltaNoFundoAgora(): number {
 export function areaSeguraBaixo(falta: number): string | null {
   return falta > 0 ? `max(0px, calc(env(safe-area-inset-bottom, 0px) - ${falta}px))` : null;
 }
+
+/**
+ * O espaço no fim da página do app. Com a barra de baixo: a altura dela (que já inclui a área segura) + folga. Sem a
+ * barra (checklist do veículo, travas, teclado aberto): a área segura + folga — antes ficava só a folga e o fim da
+ * página caía embaixo da barra de gestos do iPhone (varredura do app, 22/12).
+ */
+export const espacoNoFimDaTela = (semBarra: boolean) =>
+  semBarra ? "calc(var(--area-segura-baixo, 0px) + 1rem)" : "calc(var(--tec-barra, 6rem) + 1rem)";

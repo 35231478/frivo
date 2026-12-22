@@ -29,6 +29,8 @@ export interface CardOs {
   chave: string;
   id: string;
   numero: string;
+  /** VO-37: o número do chamado (o filtro "Número" acha por ele também) */
+  chamadoNumero?: string | null;
   origem: string;
   atividadeId: string | null;
   clienteId: string;

@@ -60,7 +60,7 @@ export function ComboboxCodigo({ id, value, onChange, opcoes, placeholder, disab
         role="combobox" aria-expanded={aberto} aria-controls={listaId} aria-autocomplete="list"
         aria-activedescendant={aberto && ativo >= 0 ? `${listaId}-${ativo}` : undefined}
         onChange={(e) => { onChange(e.target.value); setAberto(true); setAtivo(-1); }}
-        onFocus={() => setAberto(true)}
+        onFocus={(e) => { if (!e.currentTarget.hasAttribute("data-foco-inicial")) setAberto(true); }}
         onBlur={() => setAberto(false)}
         onKeyDown={teclado}
         className="pr-9"

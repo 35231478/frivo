@@ -211,7 +211,8 @@ export async function GET(_: NextRequest, { params }: Params) {
     whatsapp,
     // O relatório da visita (link com token): o técnico manda ao cliente pelo WhatsApp ao concluir
     relatorio: await relatorioParaRetrato(empresaId, atividadeId),
-    modulos: { equipamentos: await temModulo(empresaId, "equipamentos"), qrcodes: await temModulo(empresaId, "qrcodes") },
+    // Fase 4: frivoIa = o Concluir pede o rascunho à IA (desligado: só o texto de base, sem pedido)
+    modulos: { equipamentos: await temModulo(empresaId, "equipamentos"), qrcodes: await temModulo(empresaId, "qrcodes"), frivoIa: await temModulo(empresaId, "frivoIa") },
     // COM-2B: a comissão de quem está com o aparelho, por equipamento (só o valor dele; a conta é do servidor).
     // Antes, a conta desta OS é refeita: o que o app acabou de enviar já volta "Prevista" (confirmada) no retrato.
     // Com o Desempenho desligado (Loja de Módulos) a conta continua — é fato da OS, como o material consumido

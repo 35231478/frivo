@@ -15,7 +15,8 @@ vi.mock("@/components/ui/avisos", () => ({ toast: avisos.toast, confirmar: aviso
 const cat = vi.hoisted(() => ({ produtos: [] as any[] }));
 vi.mock("@/components/tecnico/contexto", () => ({
   // T1 (19): o equipamento ganhou o chat da OS na barra do topo (o contador lê o "visto" no banco do aparelho)
-  useTecnico: () => ({ motor: { baixarLista: async () => ({ dados: { produtos: cat.produtos } }), banco: { ler: async () => null } } }),
+  // (o equipamento lê se quem está no app pode gravar: o acesso só de consulta fica só leitura)
+  useTecnico: () => ({ usuario: { podeGravar: true }, motor: { baixarLista: async () => ({ dados: { produtos: cat.produtos } }), banco: { ler: async () => null } } }),
   irPara: vi.fn(),
   voltarPara: vi.fn(),
 }));
