@@ -35,6 +35,8 @@ beforeEach(() => {
   chamadas.length = 0; avisos.toasts = []; respostas = {};
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const metodo = String(init.method ?? "GET");
+    // a consulta (só leitura) do passo a passo da cidade não entra na contagem das ações da tela
+    if (String(url).startsWith("/api/fiscal/cidade?")) return new Response(JSON.stringify({ erro: "fora deste teste" }), { status: 503 });
     chamadas.push({ url, metodo, corpo: init.body instanceof FormData ? init.body : null });
     const r = respostas[`${metodo} ${url}`] ?? { status: 200, corpo: {} };
     return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
@@ -155,9 +157,9 @@ describe("formulário", () => {
     await clicar($("[data-buscar-municipio]"));
     expect([$<HTMLInputElement>('[name="codigoMunicipio"]')!.value, $<HTMLInputElement>('[name="municipioNome"]')!.value, $<HTMLInputElement>('[name="municipioUf"]')!.value])
       .toEqual(["3550308", "São Paulo", "SP"]);
-    respostas["GET /api/fiscal/municipio"] = { status: 404, corpo: { erro: "Não achei o código IBGE" } };
+    respostas["GET /api/fiscal/municipio"] = { status: 404, corpo: { erro: "Código IBGE não encontrado" } };
     await clicar($("[data-buscar-municipio]"));
-    expect(txt($('[data-mensagem="erro"]'))).toBe("Não achei o código IBGE");
+    expect(txt($('[data-mensagem="erro"]'))).toBe("Código IBGE não encontrado");
   });
 
   it("MEI esconde o regime especial; produção bloqueada quando o servidor não liberou; IBGE e UF só aceitam o formato", async () => {
@@ -321,7 +323,7 @@ describe("formulário", () => {
     const guardada = { temLogin: true, temSenha: true, ilegivel: false, atualizadaEm: "2026-10-28T15:00:00.000Z" };
     respostas["POST /api/fiscal/emitente"] = { status: 200, corpo: { sincronizado: true, mensagem: "ok", emitente: { ...ATIVO, prefeitura: guardada } } };
     await montar(ATIVO);
-    expect(dica("Autenticação na prefeitura")).toBe("Login e senha da empresa no portal de NFS-e da prefeitura. Alguns municípios exigem apenas a senha.");
+    expect(dica("Autenticação na prefeitura")).toBe("Usuário e senha da empresa no portal de NFS-e da prefeitura. Alguns municípios exigem apenas a senha.");
     expect($('[name="prefeituraSenha"]')!.getAttribute("type")).toBe("password");
     expect($('[name="prefeituraSenha"]')!.getAttribute("autocomplete")).toBe("new-password");
     expect($("[data-prefeitura-guardada]")).toBeNull();

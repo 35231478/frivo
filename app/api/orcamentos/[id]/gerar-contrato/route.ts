@@ -8,6 +8,9 @@ import { regrasDaProposta } from "@/lib/atendimento/prazo";
 import { salvarRegrasDoContrato } from "@/lib/atendimento/prazo-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { definirArtDoContrato } from "@/lib/arts/art-server";
+import { vencimentoDoContrato } from "@/lib/orcamentos/recorrencia";
+import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
+import { chaveDiaCivil } from "@/lib/fuso";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -67,10 +70,20 @@ export async function POST(_req: NextRequest, { params }: Params) {
         status: "ATIVO",
         periodicidade: orcamento.frequenciaContrato ?? "MENSAL",
         valorMensal: orcamento.valorMensal,
-        valorTotal: orcamento.totalGeral,
+        // O total da vigência é o mesmo do cadastro de contrato: valor da cobrança × cobranças na vigência (indeterminado =
+        // sem total). Antes ia o total dos itens da proposta, que não é o valor do contrato.
+        valorTotal: valorTotalDaVigencia(
+          orcamento.valorMensal != null ? Number(orcamento.valorMensal) : null,
+          chaveDiaCivil(orcamento.dataInicioContrato ?? new Date()),
+          orcamento.dataFimContrato ? chaveDiaCivil(orcamento.dataFimContrato) : null,
+          orcamento.frequenciaContrato ?? "MENSAL",
+        ),
         dataInicio: orcamento.dataInicioContrato ?? new Date(),
         dataFim: orcamento.dataFimContrato,
-        diaVencimento: orcamento.diaFaturamento,
+        // Venda recorrente (como no CA): o dia da geração vira o do contrato; "vencer sempre no dia" vira dia fixo do mês
+        // (sem ele, vence no dia da geração, como antes)
+        diaFaturamento: orcamento.diaFaturamento,
+        ...vencimentoDoContrato({ diaFaturamento: orcamento.diaFaturamento, diaVencimentoContrato: orcamento.diaVencimentoContrato }),
         artNumero: orcamento.artNumero,
         responsavelTecnicoId: orcamento.responsavelTecnicoId,
         observacoes: orcamento.descricao,
@@ -101,7 +114,8 @@ export async function POST(_req: NextRequest, { params }: Params) {
       where: { id: orcamento.clienteId },
       data: {
         ...(orcamento.perfilFaturamento ? { tipoFaturamento: orcamento.perfilFaturamento } : {}),
-        ...(orcamento.diaFaturamento ? { diaFaturamento: orcamento.diaFaturamento } : {}),
+        // O dia do cliente vai de 1 a 28; o 29, 30 e o último dia do mês ficam só no contrato
+        ...(orcamento.diaFaturamento && orcamento.diaFaturamento <= 28 ? { diaFaturamento: orcamento.diaFaturamento } : {}),
         ...(orcamento.condicaoPagamento ? { condicaoPagamento: orcamento.condicaoPagamento } : {}),
         exigePcAntesNf: orcamento.exigePcAntesNf,
       },

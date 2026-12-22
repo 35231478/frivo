@@ -3,6 +3,7 @@ import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { CartaoNumero, Painel, TituloSecao, Vazio } from "@/components/dashboard/ui";
 import { Rs } from "@/components/dashboard/valores";
 import { Dica } from "@/components/ui/dica";
+import { StatusPill } from "@/components/ui/status-pill";
 import { HREF_A_FATURAR } from "@/lib/orcamentos/ciclo";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import {
@@ -95,7 +96,7 @@ export function SecaoAtencao({ d, verSolicitacoes }: { d: DadosBloco["atencao"];
 
 export function SecaoSaldo({ d, verExtrato }: { d: DadosBloco["saldo"]; verExtrato: boolean }) {
   return (
-    <Painel id="saldo" titulo="Saldo em contas">
+    <Painel id="saldo" titulo="Contas financeiras">
       <Link href="/financeiro/contas-financeiras" className="block text-center hover:opacity-80" data-numero-painel="saldo-total">
         <Rs valor={d.total} className="block font-display text-[22px] font-medium text-ink" />
         <span className="block text-xs text-ink-muted mt-1">Valor total</span>
@@ -113,11 +114,23 @@ export function SecaoSaldo({ d, verExtrato }: { d: DadosBloco["saldo"]; verExtra
                 <Rs valor={c.saldo} className="text-sm text-ink" />
               </>
             );
+            // Conciliações pendentes (como a coluna de Contas financeiras): só com extrato importado; abre as pendentes da conta
+            const selo = c.pendencias == null ? null : (
+              <StatusPill tom={c.pendencias > 0 ? "atencao" : "ok"} tamanho="sm" data-pendencias-painel={c.pendencias}>
+                {c.pendencias > 0 ? `${c.pendencias} ${c.pendencias === 1 ? "conciliação pendente" : "conciliações pendentes"}` : "Conciliação em dia"}
+              </StatusPill>
+            );
+            const hrefConta = `/financeiro/contas-financeiras/${encodeURIComponent(c.id)}`;
             return (
-              <li key={c.id} data-conta-painel={c.id}>
+              <li key={c.id} data-conta-painel={c.id} className="py-2.5">
                 {verExtrato
-                  ? <Link href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}`} className="flex items-center gap-3 py-2.5 hover:bg-surface-alt -mx-2 px-2 rounded-md">{corpo}</Link>
-                  : <div className="flex items-center gap-3 py-2.5">{corpo}</div>}
+                  ? <Link href={hrefConta} className="flex items-center gap-3 hover:bg-surface-alt -mx-2 px-2 rounded-md">{corpo}</Link>
+                  : <div className="flex items-center gap-3">{corpo}</div>}
+                {selo && (
+                  <div className="pl-11 mt-1">
+                    {verExtrato ? <Link href={`${hrefConta}?aba=pendentes`} className="inline-flex hover:opacity-80" data-abrir-pendencias-painel={c.id}>{selo}</Link> : selo}
+                  </div>
+                )}
               </li>
             );
           })}
@@ -147,7 +160,7 @@ export function SecaoFluxo({ d }: { d: DadosBloco["fluxo"] }) {
 }
 
 export function SecaoFaturamento({ d }: { d: DadosBloco["faturamento"] }) {
-  return <Painel id="faturamento" titulo={`Faturamento ${d.ano}`}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} /></Painel>;
+  return <Painel id="faturamento" titulo={`Gráfico de vendas ${d.ano}`}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} /></Painel>;
 }
 
 export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; className?: string }) {

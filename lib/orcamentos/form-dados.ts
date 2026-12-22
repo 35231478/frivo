@@ -9,6 +9,7 @@ import { orcamentoDasOcorrencias } from "@/lib/ocorrencias/orcamento-server";
 import type { TipoOcorrencia } from "@/lib/ocorrencias/regras";
 import { responsaveisTecnicos } from "@/lib/rt/responsaveis-server";
 import { regraIssOrcamento } from "@/lib/orcamentos/iss-orcamento-server";
+import { emailConfigAtiva } from "@/lib/email";
 
 /**
  * Tudo o que o construtor de orçamento (components/forms/orcamento-form.tsx) precisa para abrir em
@@ -110,6 +111,8 @@ export async function dadosNovoOrcamento(empresaId: string, { clienteId, osId, o
     destinatarioInicial,
     /** Botão "Gerar descrição (IA)" ativo? (sem a chave fica desabilitado com aviso) */
     iaDisponivel: !!process.env.ANTHROPIC_API_KEY,
+    // "Enviar por e-mail ao salvar" só liga com o e-mail da empresa ativo (Configurações › E-mail)
+    emailAtivo: await emailConfigAtiva(empresaId),
   };
 }
 

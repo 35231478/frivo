@@ -85,7 +85,7 @@ export function lerTela() {
   const temMidia = !!corpo?.querySelector("img, svg, canvas, video, iframe");
   const cabecalhos = [...document.querySelectorAll("h1, h2")].filter(visivel);
   const textoCab = cabecalhos.map((h) => h.innerText.trim()).join(" | ");
-  const erroNaTela = /Algo deu errado/.test(textoCab) && /Não foi possível (abrir|carregar)/.test(texto)
+  const erroNaTela = /Algo deu errado|Página indisponível|Frivo indisponível/.test(textoCab) && /Não foi possível (abrir|carregar)/.test(texto)
     ? "tela de erro do sistema (error.tsx)"
     : /Application error: a (client|server)-side exception has occurred/i.test(texto)
       ? "exceção sem tratamento (Application error)"

@@ -3,6 +3,7 @@
  *
  * Roda DEPOIS do seed da demonstração (scripts/vendas/seed-demo.ts), no mesmo banco local, e só acrescenta:
  *  - um usuário do perfil Financeiro (permissões do preset FINANCEIRO);
+ *  - um gestor só do operacional (preset SUPERVISOR) e um usuário com o mínimo (só ver o painel), para o app do gestor;
  *  - no primeiro cliente, o portal ligado e dois contatos: o Administrador do portal (todos os locais) e um
  *    Usuário de local (só o primeiro local do cliente);
  *  - o guia de primeiro acesso do app do técnico DESLIGADO: os passos dele gravam (o robô bloqueia toda escrita na
@@ -16,12 +17,12 @@
 import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { CORES_PERFIL, PRESETS } from "@/lib/permissoes";
+import { CORES_PERFIL, PRESETS, montarPermissoes } from "@/lib/permissoes";
 import { REGRAS_PRIMEIRO_ACESSO_PADRAO } from "@/lib/tecnico/primeiro-acesso";
 import { PERMISSOES_PORTAL } from "@/lib/utils";
 import { exigirBancoLocal } from "@/scripts/vendas/banco-local";
 import { LOGIN_GESTORA, SENHA_DEMO } from "@/scripts/vendas/demo-dados";
-import { ROBO_FINANCEIRO, ROBO_PORTAL_ADMIN, ROBO_PORTAL_LOCAL, exigirBancoDeTeste } from "./seguranca.mjs";
+import { ROBO_FINANCEIRO, ROBO_GESTOR, ROBO_MINIMO, ROBO_PORTAL_ADMIN, ROBO_PORTAL_LOCAL, exigirBancoDeTeste } from "./seguranca.mjs";
 
 async function main() {
   exigirBancoLocal();
@@ -44,6 +45,25 @@ async function main() {
     update: { senha, ativo: true, perfilAcessoId: perfil.id, role: "OPERADOR" },
     create: { empresaId, nome: ROBO_FINANCEIRO.nome, email: ROBO_FINANCEIRO.email, senha, role: "OPERADOR", perfilAcessoId: perfil.id },
   });
+
+  // Gestor do operacional e usuário mínimo: perfis próprios do robô (o mínimo só vê o painel)
+  for (const [def, nomePerfil, tipo, permissoes] of [
+    [ROBO_GESTOR, "Supervisor (robô)", "SUPERVISOR", PRESETS.SUPERVISOR],
+    [ROBO_MINIMO, "Mínimo (robô)", "PERSONALIZADO", montarPermissoes({ dashboard: ["visualizar"] })],
+  ] as const) {
+    const p =
+      (await prisma.perfilAcesso.findFirst({ where: { empresaId, nome: nomePerfil }, select: { id: true } })) ??
+      (await prisma.perfilAcesso.create({
+        data: { empresaId, nome: nomePerfil, tipo, permissoes: permissoes as unknown as Prisma.InputJsonValue, cor: CORES_PERFIL[tipo] ?? CORES_PERFIL.PERSONALIZADO },
+        select: { id: true },
+      }));
+    await prisma.perfilAcesso.update({ where: { id: p.id }, data: { permissoes: permissoes as unknown as Prisma.InputJsonValue } });
+    await prisma.usuario.upsert({
+      where: { email_empresaId: { email: def.email, empresaId } },
+      update: { senha, ativo: true, perfilAcessoId: p.id, role: "OPERADOR" },
+      create: { empresaId, nome: def.nome, email: def.email, senha, role: "OPERADOR", perfilAcessoId: p.id },
+    });
+  }
 
   // Portal: o primeiro cliente com local (unidade) ganha o portal e os dois contatos
   const cliente = await prisma.cliente.findFirst({
@@ -75,7 +95,7 @@ async function main() {
     data: { appPrimeiroAcesso: { ...REGRAS_PRIMEIRO_ACESSO_PADRAO, ativo: false } as unknown as Prisma.InputJsonValue },
   });
 
-  console.log(`Robô: financeiro ${ROBO_FINANCEIRO.email}; portal ${ROBO_PORTAL_ADMIN.email} (administrador) e ${ROBO_PORTAL_LOCAL.email} (um local).`);
+  console.log(`Robô: financeiro ${ROBO_FINANCEIRO.email}; gestor ${ROBO_GESTOR.email}; mínimo ${ROBO_MINIMO.email}; portal ${ROBO_PORTAL_ADMIN.email} (administrador) e ${ROBO_PORTAL_LOCAL.email} (um local).`);
 }
 
 main()

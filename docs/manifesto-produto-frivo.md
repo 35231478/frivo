@@ -28,7 +28,7 @@ Rápido e simples como o Conta Azul; sem a burocracia lenta do OMIE; especializa
 - "Pronto! Seu orçamento foi criado!" → toast discreto "Orçamento criado."
 - Parágrafos explicando impostos → os campos + um ⓘ.
 - Emoji e tom de assistente → tom de software sério e neutro.
-- Mesmo conceito com nomes diferentes → um termo só (glossário).
+- Mesmo conceito com nomes diferentes → um termo só (guia de linguagem, `docs/vocabulario.md`).
 - Fluxo burocrático obrigatório → caminho curto por padrão; rigor como opção.
 - Botão/tela reinventado por módulo → componente da casa.
 
@@ -40,6 +40,7 @@ Rápido e simples como o Conta Azul; sem a burocracia lenta do OMIE; especializa
 |---|---|
 | Identidade visual (`identidade-visual-frivo.md`) | **`docs/design-system.md`** — é o mesmo documento; a referência é mapeada, não duplicada |
 | Princípios de UX (Princípio 7: rótulo curto + ⓘ, tom formal, caixa de frase) | `docs/principios-ux-frivo.md` |
+| Glossário, vocabulário e tom (um guia só desde 22/12/2026) | `docs/vocabulario.md` |
 | Diagnóstico da despoluição (lista por tela, glossário proposto, plano de ondas) | `docs/auditoria-despoluicao-2026-11-08.md` |
 | Componentes e padrões oficiais que as ondas reusam (ⓘ, toast, mensagem de permissão) | `docs/componentes-base-despoluicao.md` |
 | Guarda automática dos princípios 3 e 10 (ratchet com baseline) | `tests/unit/despoluicao-ratchet.test.ts` + `tests/unit/despoluicao-baseline.json` |

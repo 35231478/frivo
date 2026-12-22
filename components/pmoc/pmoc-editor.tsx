@@ -819,7 +819,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
               <div className="px-4 py-3 border-t border-surface-border flex items-center justify-between gap-2 flex-wrap bg-surface-alt/40">
                 {daUnidade.length > 0 ? (
                   <button type="button" disabled={ocupado} onClick={() => adicionar(daUnidade.map((e) => e.id))} className="text-sm font-medium text-primary-600 hover:underline disabled:opacity-50">
-                    Adicionar todos desta unidade ({daUnidade.length})
+                    Adicionar todos deste local ({daUnidade.length})
                   </button>
                 ) : <span />}
                 <button type="button" disabled={ocupado || selecionados.size === 0} onClick={() => adicionar([...selecionados])}

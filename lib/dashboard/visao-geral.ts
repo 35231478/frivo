@@ -46,15 +46,17 @@ export function textoOrigens(o: { portal: number; whatsapp: number }): string {
 }
 
 /** O que o "Novo" de cada painel cria (o perfil vê só o que pode criar) e as telas de cadastro */
-export type ItemNovo = "os" | "orcamento" | "receber" | "pagar";
+export type ItemNovo = "os" | "orcamento" | "cliente" | "contrato" | "receber" | "pagar";
 export const HREF_NOVO: Record<ItemNovo, string> = {
   os: "/ordens/nova",
   orcamento: "/orcamentos/novo",
+  cliente: "/clientes/novo",
+  contrato: "/contratos/novo",
   receber: "/financeiro/contas-receber/nova",
   pagar: "/financeiro/contas-pagar/nova",
 };
-/** O operacional cria OS e orçamento; o financeiro, receita e despesa */
-export const NOVO_DO_PAINEL = { operacional: ["os", "orcamento"], financeiro: ["receber", "pagar"] } as const satisfies Record<string, readonly ItemNovo[]>;
+/** O operacional cria OS, orçamento, cliente e contrato (como o "Novo registro" do Conta Azul); o financeiro, receita e despesa */
+export const NOVO_DO_PAINEL = { operacional: ["os", "orcamento", "cliente", "contrato"], financeiro: ["receber", "pagar"] } as const satisfies Record<string, readonly ItemNovo[]>;
 
 /**
  * O extrato só dos lançamentos sem conta financeira (o "(Em branco)" do extrato, `contas=branco`, CONTA_EM_BRANCO de

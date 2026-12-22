@@ -277,3 +277,20 @@ describe("respostas do PlugNotas", () => {
     expect(lerConsulta({ situacao: "PROCESSANDO" })!.id).toBeNull();
   });
 });
+
+describe("lerData: sem fuso é hora de Brasília (caçada fiscal F-5)", () => {
+  it("ISO sem fuso, só o dia e com espaço: Brasília; com Z ou offset: como veio; brasileiro segue igual", async () => {
+    const { lerData } = await import("@/lib/nfse/nota");
+    // autorizada às 22:30 do dia 31 em Brasília: continua em outubro (antes virava 22:30 UTC = 19:30 em Brasília)
+    expect(lerData("2026-10-31T22:30:00")!.toISOString()).toBe("2026-11-01T01:30:00.000Z");
+    expect(lerData("2026-10-31 22:30:00")!.toISOString()).toBe("2026-11-01T01:30:00.000Z");
+    expect(lerData("2026-10-31T22:30:00.123")!.toISOString()).toBe("2026-11-01T01:30:00.123Z");
+    // só o dia: meia-noite em Brasília (antes: 21:00 do dia 30, no dia anterior)
+    expect(lerData("2026-10-31")!.toISOString()).toBe("2026-10-31T03:00:00.000Z");
+    expect(lerData("2026-10-31T22:30:00Z")!.toISOString()).toBe("2026-10-31T22:30:00.000Z");
+    expect(lerData("2026-10-31T22:30:00-03:00")!.toISOString()).toBe("2026-11-01T01:30:00.000Z");
+    expect(lerData("31/10/2026 22:30:00")!.toISOString()).toBe("2026-11-01T01:30:00.000Z");
+    expect(lerData("2026-13-45")).toBeNull();
+    expect(lerData("ontem")).toBeNull();
+  });
+});
