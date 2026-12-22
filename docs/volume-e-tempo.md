@@ -36,6 +36,9 @@ Saíram mais de 130 limites de leitura. Os que davam número errado ou escondiam
 | Atividade esquecida em andamento (aviso) | 50 | todas: a 51ª nunca era avisada |
 | Contagens de estoque | 200 | paginado |
 | Local do cliente na Frivo IA | 30: o 31º virava "não tem local ativo" | todos |
+| Planilha das respostas do formulário | 50.000 respostas | todas |
+| Histórico de alterações do formulário | 300 | todas |
+| Locais do cliente na OS aberta pelo técnico | 100 | todos |
 | Pesquisa sem acento | acima de 5.000 achados, ignorava o acento | 10.000 |
 | Orçamentos e chamados do portal | 300 e 500 | todos |
 | Históricos (equipamento, projeto, conta, PMOC, comissão, chat) | 12 a 500 | tudo; lista longa com "Mostrar mais" |

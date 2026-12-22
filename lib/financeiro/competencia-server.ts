@@ -21,6 +21,7 @@ import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 import type { LinhaRateio } from "@/lib/financeiro/rateio";
 import { faixaDaColuna, FORNECEDOR_DA_CONTA, type Db } from "@/lib/financeiro/movimentos-server";
 import { cardCompetencia, lerOrdem, montarCompetencia, type Competencia, type EncargoCompetencia, type FiltrosCompetencia, type OrdemCompetencia } from "@/lib/financeiro/competencia";
+import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 
 const somaCentavos = (valores: readonly unknown[]) => valores.reduce<number>((t, v) => t + Math.round(Number(v) * 100), 0) / 100;
 
@@ -87,7 +88,7 @@ export interface CompetenciaDaEmpresa extends Competencia {
   dir: "asc" | "desc";
 }
 
-export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<CompetenciaDaEmpresa> {
+export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, opts: { semFolha?: boolean } = {}): Promise<CompetenciaDaEmpresa> {
   const periodo = lerPeriodo(sp, agora);
   const faixa = faixaDaColuna(periodo);
   const dias = periodo.dias;
@@ -169,7 +170,8 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
       valorLancamento: parcelas.length ? somaCentavos(parcelas.map(valorDoLancamentoPagar)) : null,
     })),
     encargos: encargos.itens,
-    dias, filtros, ordem, dir,
+    dias, filtros, ordem, dir, folha: await folhaOculta(empresaId, opts.semFolha, db),
+    rateioDaLinha: (l) => rateioDe.get(`${l.lista}:${l.contaId}`),
     parte: (l) => parteFiltrada(l.valor, rateioDe.get(`${l.lista}:${l.contaId}`), filtros, !!l.encargo),
   });
   return { ...c, periodo, filtros, ordem, dir };

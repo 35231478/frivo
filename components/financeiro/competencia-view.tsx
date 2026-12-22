@@ -59,8 +59,9 @@ export interface CompetenciaViewProps {
   hoje: string;
 }
 
-const podeAbrir = (l: Pick<LinhaCompetenciaTela, "tipo">, p: Pick<CompetenciaViewProps, "podeReceber" | "podeVerPagar">) =>
-  l.tipo === "ENTRADA" ? p.podeReceber : p.podeVerPagar;
+/** Sem link (a linha "Folha de pagamento" de quem não tem a permissão), a linha não abre */
+const podeAbrir = (l: Pick<LinhaCompetenciaTela, "tipo" | "href">, p: Pick<CompetenciaViewProps, "podeReceber" | "podeVerPagar">) =>
+  !!l.href && (l.tipo === "ENTRADA" ? p.podeReceber : p.podeVerPagar);
 
 /** A seleção é da página, como nas listas */
 export function CompetenciaView(p: CompetenciaViewProps) {

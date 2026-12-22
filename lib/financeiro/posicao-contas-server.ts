@@ -15,11 +15,11 @@ export function ladosDaPosicao(u: { permissoes: Permissoes | null | undefined; r
 }
 
 export async function posicaoDaEmpresa(
-  empresaId: string, sp: Record<string, string | undefined>, lados: readonly LadoPosicao[], agora = new Date(),
+  empresaId: string, sp: Record<string, string | undefined>, lados: readonly LadoPosicao[], agora = new Date(), semFolha = false,
 ) {
   const periodo = lerPeriodo(sp, agora, { permitirTodos: true, padrao: "todos" });
   const lado = ladoPosicaoDaUrl(sp.lado, lados);
   const busca = sp.busca?.trim() || null;
-  const parcelas = await parcelasDaPosicao(empresaId, periodo.dias, lado);
+  const parcelas = await parcelasDaPosicao(empresaId, periodo.dias, lado, semFolha);
   return { ...montarPosicao({ parcelas, lado, hoje: hojeBR(agora), busca }), periodo: periodoTela(periodo), busca };
 }

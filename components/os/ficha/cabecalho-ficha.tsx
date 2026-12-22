@@ -126,17 +126,19 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
   const podeFaturar = !os.contrato && !os.nadaACobrar && temFinanceiro && pode("financeiro", "medicoes") && os.status === "CONCLUIDA"
     && !os.fatura && !(os.faturamento?.faturas?.length);
   const atividadesDaOs: { id: string; titulo: string; status: string; arquivadaEm?: string | null }[] = os.atividades ?? [];
+  const concluidaTravada = os.status === "CONCLUIDA" && !pode("ordens", "reabrir");
   const itensMais = {
     faturar: podeFaturar,
     arquivar: podeEditar && !cancelada && atividadesDaOs.length > 0,
-    ajustar: podeEditar && !cancelada,
+    // Decisão de 22/12: a situação da OS concluída só muda com "Reabrir OS" (o servidor confere)
+    ajustar: podeEditar && !cancelada && !concluidaTravada,
     // REABRIR OS (19/12): a OS concluída volta, com motivo (lib/os/reabrir.ts); só quem tem "Reabrir OS"
     reabrir: os.status === "CONCLUIDA" && pode("ordens", "reabrir"),
     gerarMedicao: gerarMedicao.pode && acao?.tipo !== "gerar-medicao",
     nfse: nfse.pode,
     saldo: !!saldoAFaturar,
     fatura: !!(ultimaFatura && podeVerFatura),
-    cancelar: !cancelada && pode("ordens", "excluir"),
+    cancelar: !cancelada && !concluidaTravada && pode("ordens", "excluir"),
   };
   const atualizadoEm = os.atualizadoEm ? formatarDataHora(os.atualizadoEm) : null;
   // No painel por cima da lista (parte 1b), o X fecha: no celular no lugar da seta de voltar, no computador no canto
@@ -222,7 +224,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
       </header>
 
       <div data-cabecalho-os-andamento className="space-y-3 empty:hidden">
-        {status.divergente && <AvisoStatusManual os={os} automatico={status.automatico} onAtualizado={onAtualizado} podeEditar={podeEditar} />}
+        {status.divergente && <AvisoStatusManual os={os} automatico={status.automatico} onAtualizado={onAtualizado} podeEditar={podeEditar && !concluidaTravada} />}
         {ajustando && <PainelAjusteStatus os={os} manual={status.manual} onAtualizado={onAtualizado} onFechar={() => setAjustando(false)} />}
       </div>
       <EditarOs os={os} aberto={editando} onFechar={() => setEditando(false)} onAtualizado={onAtualizado} />

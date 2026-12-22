@@ -11,6 +11,8 @@ import { whereListaPagar, type ExtrasPagar } from "@/lib/listas/filtros";
 import { parteDaContaPagar, SELECT_RATEIO_PARTE, somaDasPartesPagar, temFiltroDeClassificacao, type FiltroClassificacao } from "@/lib/financeiro/rateio-parte";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
 import { ORDEM_NA_REGRA_PAGAR, lerOrdemPagar, ordemNoBancoPagar, ordenarNaRegraPagar, type Direcao, type OrdemPagar } from "@/lib/financeiro/lista-pagar";
+import { filtroIdentificaPessoa } from "@/lib/financeiro/sigilo-folha";
+import { condicoesDaFolha } from "@/lib/financeiro/sigilo-folha-server";
 export { naOrdemDaConsulta } from "@/lib/financeiro/lista-receber-server";
 
 export async function extrasDoFiltroPagar(empresaId: string, sp: { origem?: string }): Promise<ExtrasPagar> {
@@ -37,15 +39,34 @@ type SP = Record<string, string | undefined>;
 export interface FiltroListaPagar {
   periodo: Periodo;
   where: Prisma.ContaPagarWhereInput;
+  /** Só a folha do mesmo filtro, para quem não pode ver os lançamentos dela; null = nada a juntar */
+  folha: Prisma.ContaPagarWhereInput | null;
   ordem: { chave: OrdemPagar; dir: Direcao };
   /** A categoria e o centro do filtro: a conta com rateio mostra e soma só a parte deles (rateio-parte) */
   parte: FiltroClassificacao;
 }
 
-export async function filtroListaPagar(empresaId: string, sp: SP, agora = new Date()): Promise<FiltroListaPagar> {
+export async function filtroListaPagar(empresaId: string, sp: SP, agora = new Date(), semFolha = false): Promise<FiltroListaPagar> {
   const periodo = lerPeriodo(sp, agora, { permitirTodos: true });
   const where = whereListaPagar(empresaId, sp, periodo, agora, await extrasDoFiltroPagar(empresaId, sp)) as Prisma.ContaPagarWhereInput;
-  return { periodo, where, ordem: lerOrdemPagar(sp), parte: { categoria: sp.categoria, centro: sp.centro } };
+  const ordem = lerOrdemPagar(sp);
+  const parte = { categoria: sp.categoria, centro: sp.centro };
+  if (!semFolha) return { periodo, where, folha: null, ordem, parte };
+  const c = await condicoesDaFolha(empresaId);
+  // Com um filtro que aponta a pessoa ou o valor dela, a folha não entra nem somada
+  return { periodo, where: { AND: [where, c.semFolha] }, folha: filtroIdentificaPessoa(sp) ? null : { AND: [where, c.folha] }, ordem, parte };
+}
+
+export interface ResumoDaFolha { quantidade: number; total: number; pago: number; aberto: number }
+
+/**
+ * A linha "Folha de pagamento" da lista: quantos lançamentos e a soma deles, no mesmo filtro; null = nenhum. Com filtro
+ * de categoria ou centro, só a parte dele na conta com rateio, como na lista de quem vê a folha.
+ */
+export async function resumoDaFolha(f: Pick<FiltroListaPagar, "folha" | "parte">): Promise<ResumoDaFolha | null> {
+  if (!f.folha) return null;
+  const [quantidade, soma] = await Promise.all([prisma.contaPagar.count({ where: f.folha }), somaDoFiltroPagar({ where: f.folha, parte: f.parte })]);
+  return quantidade ? { quantidade, ...soma } : null;
 }
 
 export interface ConsultaNaOrdemPagar {
@@ -76,18 +97,19 @@ export async function consultaNaOrdemPagar(
 }
 
 /** O total e o que falta pagar das contas do filtro (com categoria ou centro, só a parte filtrada da conta com rateio) */
-export async function somaDoFiltroPagar(f: Pick<FiltroListaPagar, "where" | "parte">): Promise<{ total: number; aberto: number }> {
+export async function somaDoFiltroPagar(f: Pick<FiltroListaPagar, "where" | "parte">): Promise<{ total: number; pago: number; aberto: number }> {
   const comParte = temFiltroDeClassificacao(f.parte);
   const [grupos, comRateio] = await Promise.all([
-    prisma.contaPagar.groupBy({ by: ["status"], where: comParte ? { AND: [f.where, { rateios: { none: {} } }] } : f.where, _sum: { valorTotal: true, saldoRestante: true } }),
+    prisma.contaPagar.groupBy({ by: ["status"], where: comParte ? { AND: [f.where, { rateios: { none: {} } }] } : f.where, _sum: { valorTotal: true, valorPago: true, saldoRestante: true } }),
     comParte ? prisma.contaPagar.findMany({ where: { AND: [f.where, { rateios: { some: {} } }] }, select: { status: true, valorTotal: true, valorPago: true, saldoRestante: true, rateios: SELECT_RATEIO_PARTE } }) : [],
   ]);
   const partes = somaDasPartesPagar(comRateio, f.parte);
   const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
-  let total = cent(partes.total), aberto = cent(partes.aberto);
+  let total = cent(partes.total), pago = cent(partes.pago), aberto = cent(partes.aberto);
   for (const g of grupos) {
     total += cent(g._sum.valorTotal);
+    pago += cent(g._sum.valorPago);
     if (g.status === "PENDENTE" || g.status === "PAGO_PARCIAL" || g.status === "VENCIDO") aberto += cent(g._sum.saldoRestante);
   }
-  return { total: total / 100, aberto: aberto / 100 };
+  return { total: total / 100, pago: pago / 100, aberto: aberto / 100 };
 }

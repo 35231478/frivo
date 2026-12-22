@@ -110,10 +110,10 @@ describe.skipIf(!URL_PG)("5 anos de dados: totais certos com página, filtro e o
     const tudo = await historicoDaEmpresa("ev", {});
     expect(tudo.length).toBe(total);
     // A página 41 de 50 (linhas 2.001 a 2.050) é a mesma, lendo tudo ou só até ela, nas duas ordens
-    const pagina = await historicoDaEmpresa("ev", {}, { ate: 2050, dir: "desc" });
+    const pagina = await historicoDaEmpresa("ev", {}, false, { ate: 2050, dir: "desc" });
     expect(pagina.slice(2000).map((x) => x.id)).toEqual(tudo.slice(2000, 2050).map((x) => x.id));
     const { ordenarHistorico } = await import("@/lib/financeiro/historico");
-    const asc = await historicoDaEmpresa("ev", {}, { ate: 100, dir: "asc" });
+    const asc = await historicoDaEmpresa("ev", {}, false, { ate: 100, dir: "asc" });
     expect(asc.map((x) => x.id)).toEqual(ordenarHistorico(tudo, "asc").slice(0, 100).map((x) => x.id));
   });
 

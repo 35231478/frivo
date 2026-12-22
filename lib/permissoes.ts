@@ -10,7 +10,7 @@ export type Acao =
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
   | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto" | "conciliar" | "emitirNfe"
   | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos" | "reabrir"
-  | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
+  | "ocultarDadosPessoais" | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
 
 export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
 
@@ -47,6 +47,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   liberarSemPedido: "Liberar sem pedido do cliente",
   trocarVendedor: "Trocar vendedor",
   verSoProprios: "Ver só os próprios",
+  ocultarDadosPessoais: "Ocultar CPF, RG e documentos",
   anteciparReembolso: "Antecipar reembolso",
   encargosBoleto: "Mudar multa e juros do boleto",
   conciliar: "Conciliar extrato",
@@ -69,7 +70,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
  * COM-1 — marcas que RESTRINGEM em vez de liberar: ligadas, a pessoa vê menos. Ficam fora de "todas as permissões"
  * (o perfil Administrador, o "Selecionar tudo" do editor de perfil): acesso total nunca nasce limitado.
  */
-export const ACOES_RESTRITIVAS: readonly Acao[] = ["verSoProprios"];
+export const ACOES_RESTRITIVAS: readonly Acao[] = ["verSoProprios", "ocultarDadosPessoais"];
 export const ehRestritiva = (a: Acao) => ACOES_RESTRITIVAS.includes(a);
 
 /** Matriz de permissões agrupada por seção (fonte da verdade da UI e dos defaults). */
@@ -183,7 +184,10 @@ export const SECOES: SecaoDef[] = [
   },
   {
     id: "equipe", label: "Equipe", modulos: [
-      { id: "equipes", label: "Equipes / Colaboradores", icone: "UsersRound", acoes: ["visualizar", "gerenciar", "excluir"] },
+      // ocultarDadosPessoais (restritiva; decisão de 22/12): quem gerencia a equipe sem ver o CPF, o RG e os documentos do
+      // colaborador (`veDadosPessoais`). Ligada só no Supervisor pronto; perfil gravado antes não a tem (nenhum UPDATE em
+      // perfis) e continua vendo; o administrador vê sempre.
+      { id: "equipes", label: "Equipes / Colaboradores", icone: "UsersRound", acoes: ["visualizar", "gerenciar", "excluir", "ocultarDadosPessoais"] },
       { id: "veiculos", label: "Veículos", icone: "Truck", acoes: ["visualizar", "checklist", "gerenciar", "excluir"] },
       // Desempenho (manutenção): ver = painel, ranking e fichas; revisar = decidir "conta / não conta" na
       // lista de penalidades e registrar reclamação; gerenciar = configurar perfis, pesos, faixas, valores,
@@ -274,6 +278,18 @@ export function pode(
   return permissoes[modulo]?.[acao] === true;
 }
 
+/** O perfil tem a marca "Ocultar CPF, RG e documentos"? (o administrador nunca é limitado) */
+export const ocultaDadosPessoais = (permissoes: Permissoes | null | undefined, role?: string): boolean =>
+  role !== "ADMIN" && role !== "SUPER_ADMIN" && pode(permissoes, "equipes", "ocultarDadosPessoais", role);
+
+/**
+ * CPF, RG e documentos do colaborador: quem gerencia colaboradores vê, a não ser que o perfil tenha a marca "Ocultar CPF,
+ * RG e documentos" (o Supervisor pronto). O administrador vê sempre.
+ */
+export function veDadosPessoais(permissoes: Permissoes | null | undefined, role?: string): boolean {
+  return pode(permissoes, "equipes", "gerenciar", role) && !ocultaDadosPessoais(permissoes, role);
+}
+
 /**
  * Pode ENTRAR na área do módulo? É a pergunta do portão do middleware e do menu.
  *  - módulo com a ação "visualizar" (quase todos): é ela que abre a área;
@@ -331,9 +347,13 @@ export function permissoesExcedentes(
     // varrido), mas não pode travar quem edita o perfil por uma permissão invisível (ver soModulosConhecidos)
     if (!MODULOS_POR_ID.has(modulo)) continue;
     for (const [acao, ligado] of Object.entries(acoes ?? {})) {
+      if (acao === "ocultarDadosPessoais") continue; // esconder dado não é acesso a mais (conferido ao contrário, abaixo)
       if (ligado === true && base?.[modulo]?.[acao as Acao] !== true) faltando.push(`${modulo}.${acao}`);
     }
   }
+  // Quem não vê os dados pessoais não dá (nem alcança) um acesso que os vê
+  const e = alvo?.equipes;
+  if (base?.equipes?.ocultarDadosPessoais === true && e?.gerenciar === true && e.ocultarDadosPessoais !== true) faltando.push("equipes.ocultarDadosPessoais");
   return faltando;
 }
 
@@ -495,7 +515,7 @@ export const PRESETS: Record<string, Permissoes> = {
     retornos: ["visualizar", "gerenciar"],
     calendario: ["visualizar"],
     qrcodes: ["visualizar", "gerenciar"],
-    equipes: ["visualizar", "gerenciar"],
+    equipes: ["visualizar", "gerenciar", "ocultarDadosPessoais"], // decisão de 22/12: sem CPF, RG nem documentos
     veiculos: ["visualizar", "checklist", "gerenciar"],
     desempenho: ["visualizar"], // revisar penalidades concede-se explicitamente
     estoque: ["visualizar", "gerenciar", "separar"],

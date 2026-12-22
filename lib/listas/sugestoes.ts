@@ -14,7 +14,7 @@ import { MIN_LETRAS_BUSCA, ranquearSugestoes, type Sugestao } from "@/lib/listag
 import { whereEstoque } from "@/lib/estoque/servidor";
 import { dataBR, lerFiltrosPmoc, wherePmoc } from "@/lib/pmoc";
 import { formatarQtd } from "@/lib/estoque/regras";
-import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
+import { ocultaDadosPessoais, pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { enderecoDaGaveta } from "@/lib/equipes/endereco";
@@ -88,8 +88,8 @@ export const SUGESTOES: Record<string, DefSugestao> = {
   colaboradores: {
     modulo: "equipes",
     abrir: { modulo: "equipes", acao: "gerenciar" },
-    buscar: async (empresaId, q) => (await p.tecnico.findMany({
-      where: montarWhereColaboradores(empresaId, lerFiltrosColaboradores({ q }), {}, [], await BUSCA_SEM_ACENTO.colaboradores(empresaId, q)), select: { id: true, nome: true, cargo: { select: { nome: true } } },
+    buscar: async (empresaId, q, ctx) => (await p.tecnico.findMany({
+      where: montarWhereColaboradores(empresaId, { ...lerFiltrosColaboradores({ q }), semDadosPessoais: ocultaDadosPessoais(ctx?.quem?.permissoes, ctx?.quem?.role ?? undefined) }, {}, [], await BUSCA_SEM_ACENTO.colaboradores(empresaId, q)), select: { id: true, nome: true, cargo: { select: { nome: true } } },
       orderBy: [{ nome: "asc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((t: any) => ({ id: t.id, rotulo: t.nome, detalhe: t.cargo?.nome ?? null, href: `/colaboradores/${t.id}/editar` })),
   },

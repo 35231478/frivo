@@ -26,6 +26,8 @@ import {
   acaoDoEvento, entreAspas, ordenarHistorico, TIPOS_EVENTO_DESPESA, TIPOS_EVENTO_RECEITA,
   type LinhaHistorico,
 } from "@/lib/financeiro/historico";
+import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
+import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 
 const nome = { select: { nome: true } } as const;
 const num = (v: unknown) => Math.round(Number(v ?? 0) * 100) / 100;
@@ -75,7 +77,7 @@ export async function contarHistorico(empresaId: string, faixa: Faixa): Promise<
 
 /** As linhas do período, da mais recente para a mais antiga */
 export async function historicoDaEmpresa(
-  empresaId: string, faixa: Faixa, janela?: { ate: number; dir: "asc" | "desc" },
+  empresaId: string, faixa: Faixa, semFolha = false, janela?: { ate: number; dir: "asc" | "desc" },
 ): Promise<LinhaHistorico[]> {
   const f = filtros(empresaId, faixa);
   const take = janela?.ate;
@@ -138,6 +140,15 @@ export async function historicoDaEmpresa(
       select: { id: true, descricao: true, valor: true, excluidaEm: true, excluidaPor: nome, contaOrigem: nome, contaDestino: nome },
     }),
   ]);
+
+  // Sem a permissão Folha: o lançamento de folha fica sem o nome, o detalhe, o valor e o link
+  const folha = await folhaOculta(empresaId, semFolha);
+  const daFolha = new Set<string>();
+  for (const x of [...eventosDespesa, ...pagamentos, ...estornosPag, ...conciliacoes, ...desfeitas]) {
+    const conta = "contaPagar" in x ? x.contaPagar : x.pagamento?.contaPagar;
+    if (conta && folha.has(conta.id)) { conta.descricao = ROTULO_FOLHA; daFolha.add(hrefContaPagar(conta.id)); }
+  }
+  for (const d of despesas) if (folha.has(d.id)) { d.descricao = ROTULO_FOLHA; daFolha.add(hrefContaPagar(d.id)); }
 
   const linhas: LinhaHistorico[] = [];
   const receber = (id: string) => ({ href: hrefContaReceber(id), lado: "receber" as const });
@@ -207,7 +218,8 @@ export async function historicoDaEmpresa(
     acao: `Excluiu a transferência ${entreAspas(t.descricao)}`, detalhe: `De ${t.contaOrigem.nome} para ${t.contaDestino.nome}`,
     valor: num(t.valor), sentido: null, href: null, lado: null,
   });
-  const emOrdem = ordenarHistorico(linhas, dir);
+  // A folha escondida perde o nome, o valor e o link só depois de montada: a ordem e a página são as mesmas
+  const emOrdem = ordenarHistorico(linhas.map((l) => (l.href && daFolha.has(l.href) ? { ...l, detalhe: null, valor: null, href: null } : l)), dir);
   return take === undefined ? emOrdem : emOrdem.slice(0, take);
 }
 

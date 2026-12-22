@@ -7,6 +7,7 @@ import { lerPaginacao, paginaValida, um } from "@/lib/listagem";
 import { filtrarHistorico, ordenarHistorico } from "@/lib/financeiro/historico";
 import { contarHistorico, historicoDaEmpresa } from "@/lib/financeiro/historico-server";
 import { HistoricoView } from "@/components/financeiro/historico-view";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: "Histórico" };
 
@@ -26,10 +27,10 @@ export default async function HistoricoFinanceiroPage({ searchParams }: { search
   const q = um(sp.q);
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   // Com pesquisa, o texto da ação é montado aqui: lê o período inteiro. Sem pesquisa, só até a página pedida
-  const achadas = q.trim() ? filtrarHistorico(await historicoDaEmpresa(u.empresaId, periodo), q) : null;
+  const achadas = q.trim() ? filtrarHistorico(await historicoDaEmpresa(u.empresaId, periodo, semFolhaPara(u)), q) : null;
   const total = achadas ? achadas.length : await contarHistorico(u.empresaId, periodo);
   const pagina = paginaValida(pedida, porPagina, total);
-  const linhas = achadas ? ordenarHistorico(achadas, dir) : await historicoDaEmpresa(u.empresaId, periodo, { ate: pagina * porPagina, dir });
+  const linhas = achadas ? ordenarHistorico(achadas, dir) : await historicoDaEmpresa(u.empresaId, periodo, semFolhaPara(u), { ate: pagina * porPagina, dir });
 
   return (
     <HistoricoView

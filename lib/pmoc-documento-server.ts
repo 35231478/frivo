@@ -6,6 +6,7 @@
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { comFormularios, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
 import { cobertoPeloPlano, dataISO } from "@/lib/pmoc";
 import { carregarCronograma } from "@/lib/pmoc-cronograma-server";
 import { descricaoEquipamento, linkRelatorioCliente, montarDocumento, type AtividadesDoTipo, type DadosDocumento } from "@/lib/pmoc-documento";
@@ -147,10 +148,11 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   const locais = [...new Map([[p.unidadeId, p.unidade?.nome ?? ""], ...ativos.map((e) => [e.unidadeId, e.unidadeNome ?? ""] as [string, string])]).entries()];
   const [checklist, formularios, config, ocorrencias, laudos, diasLaudo, ambientes] = await Promise.all([
     prisma.checklistTipoItem.findMany({ where: { empresaId: p.empresaId, tipoEquipamentoId: { in: idsTipos }, ativo: true, modeloId: null }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], select: { tipoEquipamentoId: true, texto: true } }),
-    prisma.formTypeMapping.findMany({
-      where: { empresaId: p.empresaId, tipoEquipamentoId: { in: idsTipos }, tipoOsId: { in: servicos }, formularioTemplate: { ativo: true } },
-      select: { tipoEquipamentoId: true, tipoOsId: true, formularioTemplate: { select: { nome: true, campos: { where: { ativo: true }, orderBy: { ordem: "asc" }, select: { label: true } } } } },
-    }),
+    // Formulários, modelo único: os vínculos do modelo novo; sem a cópia feita, os de form_type_mappings
+    vinculosDosTipos(p.empresaId, servicos, idsTipos).then((v) => comFormularios(v, (ids) => prisma.formularioTemplate.findMany({
+      where: { empresaId: p.empresaId, id: { in: ids }, ativo: true },
+      select: { id: true, nome: true, campos: { where: { ativo: true }, orderBy: { ordem: "asc" }, select: { label: true } } },
+    }))),
     configPmoc(p.empresaId),
     // O livro de ocorrências: só as que estão valendo (a excluída não entra no documento)
     prisma.pmocOcorrencia.findMany({

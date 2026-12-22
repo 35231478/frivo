@@ -18,17 +18,21 @@ import {
   ROTULO_SEM_CONTA, SEM_CONTA, baixaDePagamento, baixaDeRecebimento, ladoBaixasDaUrl, montarBaixas,
   type AnaliseBaixas, type BaixaAnalise, type LadoBaixas,
 } from "@/lib/financeiro/baixas";
+import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
+import { juntarFolhaDasBaixas } from "@/lib/financeiro/sigilo-folha";
 
 const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null) => (c ? c.nomeFantasia ?? c.nome : "");
 
 /** As baixas do lado no período (antes do filtro de conta) */
 export async function baixasDoPeriodo(
-  empresaId: string, lado: LadoBaixas, periodo: Periodo, db: Db = prisma,
+  empresaId: string, lado: LadoBaixas, periodo: Periodo, db: Db = prisma, semFolha = false,
 ): Promise<BaixaAnalise[]> {
   const naFaixa = faixaDaColuna(periodo);
   const contas = new Map((await db.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true } })).map((c) => [c.id, c.nome]));
   const nomeConta = (id: string | null) => (id ? contas.get(id) ?? ROTULO_SEM_CONTA : ROTULO_SEM_CONTA);
   const out: BaixaAnalise[] = [];
+  /** Os pagamentos de folha que a pessoa não pode ver: viram uma linha por dia e conta */
+  const pagosDaFolha = new Set<string>();
   if (lado === "receber") {
     const [recebimentos, antigas] = await Promise.all([
       db.contaReceberRecebimento.findMany({
@@ -66,7 +70,9 @@ export async function baixasDoPeriodo(
         contaPagar: { select: { id: true, descricao: true, ...FORNECEDOR_DA_CONTA } },
       },
     });
+    const folha = await folhaOculta(empresaId, semFolha, db);
     for (const p of pagamentos) {
+      if (folha.has(p.contaPagar.id)) pagosDaFolha.add(p.id);
       out.push({
         id: p.id, dia: chaveDiaCivil(p.dataPagamento), contaBancariaId: p.contaBancariaId,
         // O pagamento antigo sem conta guarda o nome do banco que foi digitado
@@ -76,7 +82,7 @@ export async function baixasDoPeriodo(
       });
     }
   }
-  return out.filter((b) => noPeriodo(b.dia, periodo.dias));
+  return juntarFolhaDasBaixas(out.filter((b) => noPeriodo(b.dia, periodo.dias)), pagosDaFolha);
 }
 
 export interface BaixasDaEmpresa extends AnaliseBaixas {
@@ -89,12 +95,12 @@ export interface BaixasDaEmpresa extends AnaliseBaixas {
 
 /** A análise do lado pedido (só entre os que a pessoa vê), no período da URL (o mês atual sem ele) e na conta da URL */
 export async function baixasDaEmpresa(
-  empresaId: string, sp: ParamsUrl, permitidos: readonly LadoBaixas[], agora: Date = new Date(), db: Db = prisma,
+  empresaId: string, sp: ParamsUrl, permitidos: readonly LadoBaixas[], agora: Date = new Date(), db: Db = prisma, semFolha = false,
 ): Promise<BaixasDaEmpresa> {
   const periodo = lerPeriodo(sp, agora);
   const lado = ladoBaixasDaUrl(um(sp.lado), permitidos);
   const [baixas, todas] = await Promise.all([
-    baixasDoPeriodo(empresaId, lado, periodo, db),
+    baixasDoPeriodo(empresaId, lado, periodo, db, semFolha),
     db.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
   ]);
   const comBaixa = new Set(baixas.map((b) => b.contaBancariaId ?? SEM_CONTA));
