@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
 import { TELAS, novoContexto, entrar } from "./navegador.mjs";
 import { monitorar } from "./checagens.mjs";
 import { subirServidor } from "./servidor.mjs";
@@ -372,13 +373,21 @@ const FLUXOS = {
     };
     let aviso1 = "";
     let entrouComNova = false;
+    let recusouFraca = "";
     try {
       aviso1 = await trocar(SENHA_DEMO, nova);
       entrouComNova = !!(await entrar(browsers.iphone, base, { login: "/login", email: ROBO_MINIMO.email }, nova).catch(() => null));
+      // a regra da senha (letra e número) recusa voltar para a de demonstração, que não tem número: o aviso tem de aparecer
+      if (entrouComNova) recusouFraca = await trocar(nova, SENHA_DEMO).catch(() => "");
     } finally {
-      if (entrouComNova) await trocar(nova, SENHA_DEMO).catch(() => {});
+      // devolve a senha de demonstração pelo seed do robô (só banco local de teste), para os outros fluxos e a varredura
+      if (entrouComNova) execFileSync("npx", ["vite-node", "--config", "vitest.config.ts", "tests/robo/seed-robo.ts"], { cwd: RAIZ, stdio: "ignore", timeout: 180_000 });
     }
-    return { ok: entrouComNova, detalhe: `aviso: ${aviso1.slice(0, 100) || "nenhum"}; entrou com a nova: ${entrouComNova ? "sim" : "não"}` };
+    const voltou = !!(await entrar(browsers.iphone, base, { login: "/login", email: ROBO_MINIMO.email }, SENHA_DEMO).catch(() => null));
+    return {
+      ok: entrouComNova && /número/i.test(recusouFraca) && voltou,
+      detalhe: `aviso: ${aviso1.slice(0, 100) || "nenhum"}; entrou com a nova: ${entrouComNova ? "sim" : "não"}; senha sem número: ${recusouFraca.slice(0, 80) || "aceita"}; senha de demonstração devolvida: ${voltou ? "sim" : "não"}`,
+    };
   },
 
   async "duas-etapas"({ base, browsers, sessoes }) {
