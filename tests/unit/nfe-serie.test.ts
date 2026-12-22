@@ -1,15 +1,14 @@
 /**
  * NF-e de produto (PR2) — a parte pura da série e numeração e a permissão "Emitir NF-e":
  *  - só a homologação emite; o número e a série no formato do DANFE; qual série a emissão usa;
- *  - "Emitir NF-e" é ação própria do Financeiro, do módulo fiscal da loja; o administrador e o perfil Financeiro
- *    novo nascem com ela; o Fiscal (configurar) não a concede.
+ *  - "Emitir NF-e" é ação própria do Financeiro; o administrador e o perfil Financeiro novo nascem com ela;
+ *    o Fiscal (configurar) não a concede. O vínculo com o módulo fiscal da loja entra no PR3, com a emissão.
  */
 import { describe, expect, it } from "vitest";
 import {
   AMBIENTE_NFE_LIBERADO, SERIE_MAXIMA, ambienteNfeLiberado, formatarNumeroNfe, formatarSerieNfe, serieDaEmissao, serieNumera,
 } from "@/lib/nfe/serie-nfe";
 import { ACOES_LABEL, MODULOS, PRESETS, montarPermissoes, pode, permissoesTotais } from "@/lib/permissoes";
-import { moduloDaPermissao } from "@/lib/modulos/catalogo";
 
 describe("série e numeração (puro)", () => {
   it("só a homologação está liberada", () => {
@@ -46,10 +45,9 @@ describe("série e numeração (puro)", () => {
 });
 
 describe("permissão Emitir NF-e", () => {
-  it("é ação própria do Financeiro, do módulo fiscal da loja", () => {
+  it("é ação própria do Financeiro", () => {
     expect(ACOES_LABEL.emitirNfe).toBe("Emitir NF-e");
     expect(MODULOS.find((m) => m.id === "financeiro")!.acoes).toContain("emitirNfe");
-    expect(moduloDaPermissao("financeiro", "emitirNfe")).toBe("fiscal");
   });
 
   it("o administrador e o Financeiro novo têm; o Fiscal (configurar) não concede; o Administrativo não tem", () => {
