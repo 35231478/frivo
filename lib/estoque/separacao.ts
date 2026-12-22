@@ -145,12 +145,12 @@ export type PlanoSeparacao =
 
 /** Como levar a quantidade separada do material ao alvo (0 = desfazer; no máximo o necessário). */
 export function planoSeparacao(m: MaterialSeparavel, alvo: number): PlanoSeparacao {
-  if (!m.produtoId) return { ok: false, erro: "Material sem produto no cadastro: não dá para separar." };
+  if (!m.produtoId) return { ok: false, erro: "Material sem produto no cadastro não pode ser separado." };
   if (fechado(m)) return { ok: false, erro: `Material já ${LABEL_ESTADO_SEPARACAO[m.estadoSeparacao!].toLowerCase()}: a separação não muda mais.` };
   if (!Number.isFinite(alvo) || alvo < 0) return { ok: false, erro: "A quantidade separada não pode ser negativa." };
   if (!temAteTresCasas(alvo)) return { ok: false, erro: "Use no máximo 3 casas decimais." };
   const a = arred(alvo);
-  if (a > arred(m.quantidade)) return { ok: false, erro: `Não dá para separar mais do que o necessário (${formatarQtd(m.quantidade)} ${m.unidade}).` };
+  if (a > arred(m.quantidade)) return { ok: false, erro: `A separação não pode passar do necessário (${formatarQtd(m.quantidade)} ${m.unidade}).` };
   const delta = arred(a - m.quantidadeSeparada);
   return { ok: true, delta: delta === 0 ? 0 : -delta, quantidadeSeparada: a, estado: a > 0 ? "SEPARADO" : null };
 }
@@ -165,7 +165,7 @@ export type PlanoConsumo =
  * (líquido zero no saldo); o que passou do separado é SAIDA a mais. O que sobrou fica reservado (pendente de devolução).
  */
 export function planoConsumo(m: MaterialSeparavel, consumido: number): PlanoConsumo {
-  if (!m.produtoId) return { ok: false, erro: "Material sem produto no cadastro: não dá para baixar." };
+  if (!m.produtoId) return { ok: false, erro: "Material sem produto no cadastro não pode ser baixado." };
   if (m.estadoSeparacao === "CONSUMIDO") return { ok: false, erro: "Consumo já informado: desfaça para informar de novo." };
   if (m.estadoSeparacao === "DEVOLVIDO") return { ok: false, erro: "Material já devolvido." };
   if (!Number.isFinite(consumido) || consumido < 0) return { ok: false, erro: "A quantidade consumida não pode ser negativa." };
@@ -194,7 +194,7 @@ export type PlanoDevolucao =
 
 /** Devolve TUDO o que há a devolver do material (a sobra, ou o reservado da OS cancelada). */
 export function planoDevolucao(m: MaterialSeparavel, osCancelada: boolean): PlanoDevolucao {
-  if (!m.produtoId) return { ok: false, erro: "Material sem produto no cadastro: não dá para devolver." };
+  if (!m.produtoId) return { ok: false, erro: "Material sem produto no cadastro não pode ser devolvido." };
   if (m.estadoSeparacao === "DEVOLVIDO") return { ok: false, erro: "Devolução já feita: desfaça para devolver de novo." };
   if (m.estadoSeparacao === "SEPARADO" && !osCancelada) return { ok: false, erro: "Informe o consumo antes: a sobra é o que ficou depois do consumo." };
   const q = aDevolver(m, osCancelada);

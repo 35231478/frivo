@@ -49,10 +49,10 @@ export function filtroEscopo(escopo: EscopoTecnico): Prisma.AtividadeOsWhereInpu
   return atividadesDoTecnico(escopo.tecnicoId);
 }
 
-export const MSG_FORA_DO_ESCOPO = "Esta atividade não está atribuída a você. Fale com o escritório.";
+export const MSG_FORA_DO_ESCOPO = "Esta atividade não está atribuída a este colaborador. Fale com o escritório.";
 
 /** O mesmo texto do aceite (lib/os/aceite-rotas MSG_OS_FORA_DO_ESCOPO): o app mostra um aviso só */
-export const MSG_OS_FORA_DO_ESCOPO_TECNICO = "Esta OS não está atribuída a você. Fale com o escritório.";
+export const MSG_OS_FORA_DO_ESCOPO_TECNICO = "Esta OS não está atribuída a este colaborador. Fale com o escritório.";
 
 /**
  * SEG-03 (varredura de segurança 18/12): no modo técnico, uma OS só existe para ele se tem atividade DELE

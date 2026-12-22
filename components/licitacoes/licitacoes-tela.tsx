@@ -142,7 +142,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
   const abrirEncerrar = (l: LicitacaoLinha) => { setErros({}); setEncerrar({ l, resultado: "", posicao: "", valorProposta: valorParaCampo(l.valorProposta), valorVencedor: "", vencedor: "", motivo: "", resultadoObs: "" }); };
 
   async function excluir(l: LicitacaoLinha) {
-    const ok = await confirmar({ titulo: "Excluir licitação", mensagem: `Excluir "${l.numero}" e o edital anexado? Não dá para desfazer.`, confirmarTexto: "Excluir", perigo: true });
+    const ok = await confirmar({ titulo: "Excluir licitação", mensagem: `Excluir "${l.numero}" e o edital anexado? Esta ação não pode ser desfeita.`, confirmarTexto: "Excluir", perigo: true });
     if (!ok) return;
     const r = await fetch(`/api/licitacoes/${l.id}`, { method: "DELETE" }).catch(() => null);
     if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível excluir.", "erro"); return; }
@@ -375,7 +375,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
                     <Campo rotulo="Nossa posição" erro={erros.posicao}>
                       <Input value={encerrar.posicao} onChange={(e) => setEncerrar({ ...encerrar, posicao: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="Opcional" data-campo-posicao />
                     </Campo>
-                    <Campo rotulo="Nossa proposta" erro={erros.valorProposta}>
+                    <Campo rotulo="Valor da proposta" erro={erros.valorProposta}>
                       <Input value={encerrar.valorProposta} onChange={(e) => setEncerrar({ ...encerrar, valorProposta: e.target.value.replace(/[^\d.,]/g, "") })} inputMode="decimal" placeholder="0,00" />
                     </Campo>
                   </>

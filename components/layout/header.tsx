@@ -43,6 +43,7 @@ interface HeaderProps {
 
 const ROTULOS_ROTA: Record<string, string> = {
   dashboard: "Painel",
+  admin: "Administração",
   projetos: "Obras",
   clientes: "Clientes",
   equipamentos: "Equipamentos",

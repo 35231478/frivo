@@ -97,13 +97,12 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
             />
           </div>
           <div className="card p-4" data-dados-fiscais>
-            <p className="text-sm font-semibold text-ink flex items-center gap-2 mb-2"><FileText className="w-4 h-4 text-primary-600" /> Dados fiscais</p>
+            <p className="text-sm font-semibold text-ink flex items-center gap-2 mb-2"><FileText className="w-4 h-4 text-primary-600" /> Dados fiscais <Dica texto="Vêm do XML da nota de compra quando o produto é criado ou vinculado por ela." rotulo="Dados fiscais" /></p>
             <dl className="text-sm space-y-1">
               {fiscais.map(([rotulo, valor]) => (
                 <div key={rotulo} className="flex justify-between gap-3"><dt className="text-ink-muted">{rotulo}</dt><dd className="text-ink text-right font-medium">{valor || "—"}</dd></div>
               ))}
             </dl>
-            <p className="text-[11px] text-ink-subtle mt-2">Vêm do XML da nota de compra quando o produto é criado ou vinculado por ela.</p>
           </div>
         </div>
 

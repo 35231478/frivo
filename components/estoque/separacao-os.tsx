@@ -75,7 +75,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
     for (const m of pendentes) {
       const q = valorAgora(m);
       if (!Number.isFinite(q) || q < 0) { setErro(`${m.descricao}: informe quanto foi separado (0 para pular).`); return; }
-      if (q > m.falta) { setErro(`${m.descricao}: dá para separar no máximo o que falta (${texto(m.falta)} ${m.unidade}).`); return; }
+      if (q > m.falta) { setErro(`${m.descricao}: o máximo a separar é o que falta (${texto(m.falta)} ${m.unidade}).`); return; }
       if (q > 0) alvos.push({ id: m.id, quantidade: arred(m.quantidadeSeparada + q) });
     }
     if (!alvos.length) { setErro("Informe a quantidade separada de ao menos um material."); return; }
