@@ -159,7 +159,7 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
         )}
       </div>
 
-      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} />
+      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} estilo="field" />
     </div>
   );
 }
