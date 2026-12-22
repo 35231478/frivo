@@ -6987,6 +6987,9 @@ enum TipoPerfilAcesso {
   PERSONALIZADO
   /// Ficha da OS, parte 5b: quem confere e fatura a OS concluída (prisma/sql/2027-05-15_perfil_administrativo.sql)
   ADMINISTRATIVO
+  /// Acesso e contador, PR 3: o contador da empresa, SOMENTE LEITURA do financeiro e do fiscal
+  /// (prisma/sql/2027-06-25_perfil_contador.sql; lib/permissoes › PRESETS.CONTADOR e lib/acesso/somente-leitura)
+  CONTADOR
 }
 
 model PerfilAcesso {

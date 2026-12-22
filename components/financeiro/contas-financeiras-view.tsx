@@ -23,6 +23,7 @@ import { LogoBanco } from "@/components/financeiro/logo-banco";
 import type { ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import type { SituacaoBoletoConta } from "@/lib/financeiro/contas-bancarias-server";
 import { EditorContaFinanceira } from "@/components/cadastros/editores/editor-conta-financeira";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 
 /** Uma conta da lista (lib/financeiro/contas-financeiras-server › ContaFinanceiraTela) */
 export type ContaDaLista = ItemCadastroTela & {
@@ -79,6 +80,8 @@ const simples = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowe
  * Excluir, ou Reativar na inativa). A linha abre a conta. No rodapé, os lançamentos sem conta e o saldo de todas.
  */
 export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, podeVerDetalhe, hoje }: ContasFinanceirasViewProps) {
+  // Importar o extrato do banco grava (a conciliação): fora do perfil somente leitura (Contador)
+  const podeImportar = podeVerDetalhe && !usePermissoes().somenteLeitura;
   const router = useRouter();
   const [busca, setBusca] = useState("");
   const [aba, setAba] = useState<Aba>("ativas");
@@ -131,7 +134,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
             {podeVerDetalhe && (
               <ItemMenu id={`extrato-${c.id}`} icone={ReceiptText} href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}`} dados={{ "data-ver-extrato": c.id }}>Ver extrato</ItemMenu>
             )}
-            {podeVerDetalhe && c.ativo && (
+            {podeImportar && c.ativo && (
               <ItemMenu id={`importar-${c.id}`} icone={FileUp} href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}?aba=pendentes&importar=1`} dados={{ "data-importar-menu": c.id }}>Importar extrato</ItemMenu>
             )}
             {podePadrao && (
@@ -212,7 +215,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
       : selo;
   };
   /** Extrato bancário: "Importar" abre o detalhe da conta já com a janela de importar */
-  const Importar = ({ c }: { c: ContaDaLista }) => !podeVerDetalhe || !c.ativo ? null : (
+  const Importar = ({ c }: { c: ContaDaLista }) => !podeImportar || !c.ativo ? null : (
     <Link href={`/financeiro/contas-financeiras/${c.id}?aba=pendentes&importar=1`} onClick={(e) => e.stopPropagation()} data-importar-extrato={c.id}
       className="text-sm font-medium text-primary-600 hover:underline">Importar</Link>
   );
