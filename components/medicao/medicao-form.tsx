@@ -100,7 +100,7 @@ export function MedicaoForm({
   const [contratos, setContratos] = useState<ContratoOpt[]>([]);
   // A tabela de preço do cliente (hooks/use-tabela-preco-cliente): o preço dos itens dela e o que a busca oferece
   // (Anotações 03/12: sem tabela, só o catálogo geral; com tabela, os dela primeiro; exclusivo de outra, nunca)
-  const { tabela: tabelaPreco, inativa: tabelaInativa, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteId);
+  const { tabela: tabelaPreco, inativa: tabelaInativa, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteId, contratoId || null);
   // Preço da tabela do cliente: travado, como no orçamento; "Alterar preço de tabela" libera (lib/precos/trava-tabela)
   const podeAlterarPrecoTabela = usePermissoes().pode("orcamentos", "alterarPrecoTabela");
   const [erro, setErro] = useState("");
@@ -249,7 +249,7 @@ export function MedicaoForm({
 
       {tabelaPreco && <SeloTabelaCliente nome={tabelaPreco.nome} podeAlterar={podeAlterarPrecoTabela} />}
       {tabelaInativa && (
-        <p className="text-xs text-atencao-texto" data-aviso-tabela-inativa>A tabela do cliente (“{tabelaInativa.nome}”) está inativa: valem os preços padrão do catálogo.</p>
+        <p className="text-xs text-atencao-texto" data-aviso-tabela-inativa>{tabelaInativa.aviso ?? `A tabela do cliente (“${tabelaInativa.nome}”) está inativa: valem os preços padrão do catálogo.`}</p>
       )}
 
       <div className="card-padded space-y-6">

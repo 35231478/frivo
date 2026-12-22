@@ -17,6 +17,7 @@ import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { motivoNaoRegistrarPagamento, numeroFatura } from "@/lib/faturamento/fatura";
 import { EVENTO_EMITIR_NOTA, type ChavePasso } from "@/lib/faturamento/fatura-detalhe";
 import { chaveHojeBR } from "@/lib/fuso";
+import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { InputData } from "@/components/ui/input-data";
 import { GavetaPedido } from "@/components/pedido-cliente/gaveta-pedido";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -397,7 +398,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
         <div className="border border-surface-border bg-surface-alt/60 rounded-lg p-4 space-y-3">
           <h4 className="text-sm font-semibold text-ink">Informar recebimento</h4>
           <FormGrid cols={2}>
-            <FormField label="Data do recebimento" required>
+            <FormField label="Data do recebimento" required error={baixaFutura(dataPagamento) ? msgBaixaFutura("Data do recebimento") : undefined}>
               <InputData value={dataPagamento} onChange={(v) => setDataPagamento(v)} />
             </FormField>
             <FormField label="Forma de pagamento">
@@ -410,7 +411,8 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
           </FormGrid>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setPainel(null)}>Cancelar</Button>
-            <Button variant="success" onClick={() => executar("REGISTRAR_PAGAMENTO", { dataPagamento, formaPagamento })} loading={carregando === "REGISTRAR_PAGAMENTO"}>
+            <Button variant="success" onClick={() => executar("REGISTRAR_PAGAMENTO", { dataPagamento, formaPagamento })} loading={carregando === "REGISTRAR_PAGAMENTO"}
+              disabled={baixaFutura(dataPagamento)} data-confirmar-pagamento-fatura>
               <Check className="w-4 h-4" /> Confirmar recebimento
             </Button>
           </div>

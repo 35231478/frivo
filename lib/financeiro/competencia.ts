@@ -142,7 +142,16 @@ export function linhaDaDespesa(c: DespesaCompetencia): LinhaCompetencia {
   };
 }
 
-export interface FiltrosCompetencia { busca?: string; categoria?: string; centro?: string; pessoa?: string; origem?: string }
+export interface FiltrosCompetencia {
+  busca?: string; categoria?: string; centro?: string; pessoa?: string; origem?: string;
+  /** A parte da faixa de resumo escolhida (como no Conta Azul): só as receitas ou só as despesas. Não muda a faixa */
+  card?: CardCompetencia;
+}
+
+export const CARDS_COMPETENCIA = ["RECEITAS", "DESPESAS"] as const;
+export type CardCompetencia = (typeof CARDS_COMPETENCIA)[number];
+export const cardCompetencia = (v: string | undefined): CardCompetencia | undefined =>
+  (CARDS_COMPETENCIA as readonly string[]).includes(v ?? "") ? (v as CardCompetencia) : undefined;
 
 const normalizar = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -207,9 +216,12 @@ export function montarCompetencia(p: {
   filtros: FiltrosCompetencia; ordem?: OrdemCompetencia; dir?: "asc" | "desc";
 }): Competencia {
   const todas = [...p.receitas.map(linhaDaReceita), ...p.despesas.filter((d) => !ehParcelaDeOutroLancamento(d)).map(linhaDaDespesa)].filter((l) => noPeriodo(l.dia, p.dias));
-  const visiveis = ordenarCompetencia(todas.filter((l) => linhaPassaCompetencia(l, p.filtros)), p.ordem ?? "competencia", p.dir ?? "asc");
+  // A faixa soma o que passa nos filtros; a parte escolhida nela (card) só filtra a lista, como no Contas a receber
+  const filtradas = todas.filter((l) => linhaPassaCompetencia(l, p.filtros));
+  const lado = p.filtros.card === "RECEITAS" ? "ENTRADA" : p.filtros.card === "DESPESAS" ? "SAIDA" : null;
+  const visiveis = ordenarCompetencia(lado ? filtradas.filter((l) => l.tipo === lado) : filtradas, p.ordem ?? "competencia", p.dir ?? "asc");
   const pessoas = [...new Set(todas.map((l) => l.nome).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
-  return { todas, visiveis, totais: totaisCompetencia(visiveis), pessoas };
+  return { todas, visiveis, totais: totaisCompetencia(filtradas), pessoas };
 }
 
 /** O id da conta e a lista dela, de um id de linha ("cr-…", "cp-…") */

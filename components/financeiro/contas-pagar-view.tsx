@@ -17,7 +17,7 @@ import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
-import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { InputData } from "@/components/ui/input-data";
 import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, Layers, PieChart, Plus, Printer, Repeat, ShoppingCart, Upload, X } from "lucide-react";
@@ -421,7 +421,7 @@ function ContasPagarCorpo({
                 { id: "conta", titulo: "Conta", largura: 150, oculta: true, classe: "truncate" },
                 { id: "obra", titulo: "Obra", largura: 100, oculta: true, classe: "truncate" },
                 { id: "previsao", titulo: "Previsão", largura: 104, oculta: true, ordenar: "previsao", dica: "Previsão de pagamento: a data em que a empresa pretende pagar." },
-                { id: "acoes", titulo: "Ações", fixa: true, largura: 40, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
+                { id: "acoes", titulo: "Ações", fixa: true, largura: 96, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
               ]}
               linhas={comStatus.map(({ c, sv }) => {
                 const aPagar = valorAPagar(c);
@@ -472,7 +472,7 @@ function ContasPagarCorpo({
                       ? <Link prefetch={false} href={`/projetos/${c.projetoId}`} className="text-acento hover:underline" data-obra>{c.projetoNumero}</Link>
                       : <span className="text-ink-subtle">—</span>,
                     previsao: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-previsao>{c.previsaoPagamento ? formatarData(c.previsaoPagamento) : "—"}</span>,
-                    acoes: acoes(c),
+                    acoes: <AcoesComBotao>{acoes(c)}</AcoesComBotao>,
                   },
                 };
               })}

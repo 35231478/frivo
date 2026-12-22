@@ -98,7 +98,7 @@ export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFec
   return createPortal(
     <>
       {n > 0 && (
-        <div className="fixed z-40 inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 bottom-20 lg:bottom-6 sm:max-w-[min(960px,calc(100vw-2rem))]"
+        <div className="fixed z-40 inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 bottom-20 lg:bottom-6 sm:w-max sm:max-w-[min(960px,calc(100%-2rem))]"
           role="region" aria-label="Ações em massa" data-barra-massa>
           <div className="rounded-card bg-white text-ink border border-surface-border shadow-elevated px-3 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
             <div className="flex items-center gap-2 min-w-0">
@@ -122,7 +122,7 @@ export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFec
                 {(sel.erroFiltro || erro) && <p className="text-[11px] text-atrasado">{sel.erroFiltro || erro}</p>}
               </div>
             </div>
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:ml-auto">
+            <div className="flex flex-wrap items-center sm:justify-end gap-1.5 sm:ml-auto">
               {exportar && (
                 <button type="button" onClick={baixar} disabled={exportando} data-acao-massa="exportar"
                   className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-white hover:bg-surface-page px-3 py-1.5 text-sm font-medium disabled:opacity-60">

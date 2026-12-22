@@ -4,7 +4,7 @@ import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { corDado } from "@/lib/ui/tokens";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Check, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { AlertCircle, Check, Copy, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -82,6 +82,8 @@ export interface CadastroPadraoProps {
    * gravam sozinhos, cada um na hora). `modo` diz onde ela está: na visualização, só consulta.
    */
   secaoRegistro?: (item: Item, modo: "visualizar" | "editar") => ReactNode;
+  /** Frente F (item 4): ações próprias na barra do lote, ao lado das outras (ex.: Etiqueta, Atualizar preço de venda) */
+  extraMassa?: (recarregar: () => void) => ReactNode;
 }
 
 /** O que uma seção de desenho próprio recebe: os campos do grupo e o estado do formulário genérico. */
@@ -144,7 +146,7 @@ function ComSelecao({ ativo, entidade, ids, total, children }: { ativo: boolean;
 interface PaginaLista { itens: Item[]; total: number; pagina: number; porPagina: number; contagens: Record<Aba, number> }
 const FILTRO_ABA: Record<Aba, string> = { ativos: "sim", inativos: "nao", todos: "todos" };
 
-function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, secaoRegistro }: CadastroPadraoProps) {
+function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, secaoRegistro, extraMassa }: CadastroPadraoProps) {
   const def = CADASTROS[entidade];
   const podeCad = usePodeCadastro(def);
   const massa = useMassa(def);
@@ -161,6 +163,8 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   const [carregando, setCarregando] = useState(true);
   const [erroLista, setErroLista] = useState("");
   const [editando, setEditando] = useState<Item | "novo" | null>(null);
+  // Frente F (item 4): o registro de onde vem o "Clonar" (o formulário abre como novo, com os campos dele)
+  const [origemClone, setOrigemClone] = useState<Item | null>(null);
   // Anotações 02/12: o registro aberto em VISUALIZAÇÃO (só nos cadastros com `visualizarAoAbrir`)
   const [vendo, setVendo] = useState<Item | null>(null);
   const [busca, setBusca] = useState(qUrl);
@@ -217,6 +221,9 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   const vazio = qUrl.trim()
     ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} encontrad${def.feminino ? "a" : "o"}`
     : aba === "inativos" ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} inativ${def.feminino ? "a" : "o"}.` : `Nenhum${def.feminino ? "a" : ""} ${def.singular} cadastrad${def.feminino ? "a" : "o"}.`;
+  // Mais de três ícones na linha (ex.: produtos: Etiqueta, Editar, Clonar, Inativar): a coluna cresce, senão o último sumia
+  const nIcones = 2 + (def.excluivel ? 1 : 0) + (def.clonavel ? 1 : 0) + (acoesLinha ? 1 : 0);
+  const larguraAcoes = nIcones > 3 ? 16 + nIcones * 32 : 96;
   // QA-62: no celular as ações viram um ⋮ só (AcoesLinha), com 44 px por ação
   const acoes = (item: Item) => (
     <AcoesLinha rotulo={item.nome}>
@@ -224,6 +231,12 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
       {podeCad("editar") && (
         <button type="button" onClick={() => setEditando(item)} className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded" title={`Editar ${item.nome}`} aria-label={`Editar ${item.nome}`}>
           <Pencil className="w-4 h-4" />
+        </button>
+      )}
+      {def.clonavel && podeCad("criar") && (
+        <button type="button" onClick={() => { setOrigemClone(item); setEditando("novo"); }} data-clonar-cadastro={item.id}
+          className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded" title="Clonar" aria-label={`Clonar ${item.nome}`}>
+          <Copy className="w-4 h-4" />
         </button>
       )}
       {podeCad(item.ativo ? "inativar" : "reativar") && (
@@ -390,12 +403,13 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                   // A 1ª coluna (ou código + nome) identifica o registro: fica sempre; valores em R$ à direita
                   obrigatoria: i < nTitulo, alinhar: col.formato === "moeda" ? "direita" as const : undefined,
                   // CNPJ / CPF formatado (18 caracteres) cabe inteiro: em 140 saía "11.222.333/000…"
-                  largura: col.formato === "codigo" ? 80 : col.formato === "moeda" ? 120 : col.key === "documento" ? 168 : i >= nTitulo && !col.larga ? 140 : undefined,
+                  largura: col.largura ?? (col.formato === "codigo" ? 80 : col.formato === "moeda" ? 120 : col.key === "documento" ? 168 : i >= nTitulo && !col.larga ? 140 : undefined),
                   classe: "truncate",
                 })),
-                ...(aba === "todos" ? [{ id: "situacao", titulo: "Situação", largura: 96 }] : []),
+                // Cadastro com a própria coluna Situação (ex.: tabela de preços, que já diz "Inativa") não ganha a segunda
+                ...(aba === "todos" && !def.colunas.some((c) => c.label === "Situação") ? [{ id: "situacao", titulo: "Situação", largura: 96 }] : []),
                 // Presa à direita: numa gaveta estreita (Configurações › Produtos) a tabela rola e as ações sumiam depois da última coluna
-                { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 96, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" },
+                { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: larguraAcoes, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" },
               ]}
               linhas={itens.map((item) => ({
                 id: item.id,
@@ -427,8 +441,10 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
         />
       ) : (
         <FormularioCadastro
-          def={def} titulo={Titulo} editando={editando} onFechar={() => setEditando(null)} grupos={grupos} secaoRegistro={secaoRegistro}
-          onSalvo={() => { avisarSalvo(); setEditando(null); void carregar(); }}
+          def={def} titulo={Titulo} editando={editando} origem={origemClone} onFechar={() => { setEditando(null); setOrigemClone(null); }} grupos={grupos} secaoRegistro={secaoRegistro}
+          onSalvo={() => { avisarSalvo(); setEditando(null); setOrigemClone(null); void carregar(); }}
+          // "Salvar e criar outro": grava, avisa, recarrega a lista e o formulário fica aberto e limpo
+          onSalvoContinuar={def.criarOutro ? () => { toast(`${Titulo} criad${def.feminino ? "a" : "o"}.`); setOrigemClone(null); void carregar(); } : undefined}
         />
       )}
       {visualiza && (
@@ -437,7 +453,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
           onEditar={podeCad("editar") ? (item) => { setVendo(null); setEditando(item); } : null}
         />
       )}
-      {def.massa && <BarraAcoesMassa aoConcluir={() => void carregar()} />}
+      {def.massa && <BarraAcoesMassa aoConcluir={() => void carregar()} extra={extraMassa?.(() => void carregar())} />}
     </ComSelecao>
   );
 }
@@ -606,10 +622,14 @@ function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar, s
 
 /* ───────── Painel de criar/editar ───────── */
 function FormularioCadastro({
-  def, titulo, editando, onFechar, onSalvo, grupos = {}, secaoRegistro,
+  def, titulo, editando, onFechar, onSalvo, grupos = {}, secaoRegistro, origem = null, onSalvoContinuar,
 }: {
   def: DefCadastro; titulo: string; editando: Item | "novo" | null; onFechar: () => void; onSalvo: (i: Item) => void;
   grupos?: CadastroPadraoProps["grupos"]; secaoRegistro?: CadastroPadraoProps["secaoRegistro"];
+  /** Clonar: o registro de onde vêm os valores do novo */
+  origem?: Item | null;
+  /** "Salvar e criar outro" (só no novo) */
+  onSalvoContinuar?: (i: Item) => void;
 }) {
   const [form, setForm] = useState<Record<string, string>>({});
   // Cada abertura remonta as seções próprias (estado local delas começa do registro aberto)
@@ -624,11 +644,19 @@ function FormularioCadastro({
     if (!editando) return;
     erros.limparTudo();
     setAbertura((n) => n + 1);
-    setForm(Object.fromEntries(def.campos.map((c) => [c.key, item ? valorParaForm(c, item[c.key]) : vazioParaForm(def, c)])));
+    setForm(Object.fromEntries(def.campos.map((c) => [c.key, item ? valorParaForm(c, item[c.key]) : origem ? valorDoClone(c) : vazioParaForm(def, c)])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editando]);
 
-  async function salvar() {
+  // Clonar: os campos do registro de origem, menos os que identificam um só (`naoClonar`) e os que a pessoa não pode
+  // gravar (permissão própria: ficariam travados e a criação recusaria); o nome ganha "(cópia)"
+  function valorDoClone(c: CampoCadastro) {
+    if (def.naoClonar?.includes(c.key) || (c.permissao && !pode(...c.permissao))) return vazioParaForm(def, c);
+    const v = valorParaForm(c, origem![c.key]);
+    return c.key === "nome" && v ? `${v} (cópia)` : v;
+  }
+
+  async function salvar(continuar = false) {
     // Todos os obrigatórios vazios de uma vez, cada um no seu campo
     const faltando = Object.fromEntries(def.campos.filter((c) => c.obrigatorio && !bloqueado(c) && !form[c.key]?.trim()).map((c) => [c.key, `${c.label} é obrigatório.`]));
     if (!erros.validar(faltando)) return;
@@ -645,6 +673,14 @@ function FormularioCadastro({
       const d = await res.json().catch(() => null);
       // O erro do servidor cai no campo certo ({ erro, campos }: nome/código repetido, validação…)
       if (!res.ok || !d?.id) { erros.erroDaApi(d ?? {}, "Não foi possível salvar."); return; }
+      if (continuar && onSalvoContinuar) {
+        onSalvoContinuar(d);
+        erros.limparTudo();
+        setAbertura((n) => n + 1);
+        setForm(Object.fromEntries(def.campos.map((c) => [c.key, vazioParaForm(def, c)])));
+        document.querySelector("[data-form-cadastro]")?.scrollIntoView?.({ block: "start" });
+        return;
+      }
       onSalvo(d);
     } catch { erros.definirGeral("Erro de conexão: nada foi salvo."); erros.focar(); } finally { setSalvando(false); }
   }
@@ -660,10 +696,14 @@ function FormularioCadastro({
   return (
     <Drawer
       aberto={!!editando} onFechar={onFechar} alteracoesNaoSalvas={def.perguntarAoFechar ? mudou : undefined}
-      titulo={item ? `Editar ${item.nome}` : `Nov${def.feminino ? "a" : "o"} ${def.singular}`}
+      titulo={item ? `Editar ${item.nome}` : origem ? `Clonar ${origem.nome}` : `Nov${def.feminino ? "a" : "o"} ${def.singular}`}
       rodape={<>
-        <Button type="button" variant="secondary" onClick={() => void fechar()} data-cancelar-gaveta>Cancelar</Button>
-        <Button type="button" loading={salvando} onClick={salvar}><Check className="w-4 h-4" /> Salvar</Button>
+        {/* Com o "Salvar e criar outro", no celular o Cancelar fica no X do topo (os três não cabem numa linha) */}
+        <Button type="button" variant="secondary" onClick={() => void fechar()} className={!item && onSalvoContinuar ? "hidden sm:inline-flex" : undefined} data-cancelar-gaveta>Cancelar</Button>
+        {!item && onSalvoContinuar && (
+          <Button type="button" variant="secondary" loading={salvando} onClick={() => void salvar(true)} className="whitespace-nowrap" data-salvar-criar-outro>Salvar e criar outro</Button>
+        )}
+        <Button type="button" loading={salvando} onClick={() => void salvar()}><Check className="w-4 h-4" /> Salvar</Button>
       </>}
     >
       <ErrosDoFormulario valor={erros}>
