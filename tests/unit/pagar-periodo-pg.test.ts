@@ -183,9 +183,9 @@ describe.skipIf(!URL_PG)("Contas a Pagar — período e cards (PostgreSQL real)"
     expect(await linhas("?fornecedorId=f2")).toBe(1);
     expect(await linhas("?periodo=todos")).toBe(10); // a de outra empresa nunca entra
     const parcial = todas.find((l) => l.includes('"Conta 1000"'))!;
-    expect(parcial).toContain('"Elétrica Central";"33444555000166"');
-    expect(parcial).toContain('"12/11/2026";"1000"');
-    expect(parcial.split(";").slice(9, 11)).toEqual(['"600"', '"400"']); // pago e o que falta
+    expect(parcial).toContain('"Elétrica Central";"33.444.555/0001-66"');
+    expect(parcial).toContain('"12/11/2026";"1000,00"');
+    expect(parcial.split(";").slice(9, 11)).toEqual(['"600,00"', '"400,00"']); // pago e o que falta
     expect(todas.join("\n")).not.toContain("Alheio");
   });
 

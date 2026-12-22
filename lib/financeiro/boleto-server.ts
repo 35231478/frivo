@@ -50,8 +50,10 @@ export async function encargosDaEmpresa(empresaId: string): Promise<Encargos> {
  * função do e-mail confere a chave da empresa e a preferência do cliente). Erros: ErroBoleto.
  */
 export async function emitirBoletoDaConta(empresaId: string, contaId: string, o: OpcoesBoleto) {
-  // O banco ligado da empresa (interface única, lib/bancos); desligado ou com certificado vencido: a causa de sempre
-  const banco = await bancoDeEmissao(empresaId);
+  // O banco ligado da empresa (interface única, lib/bancos), pela conta de recebimento da conta (a do Itaú emite pelo
+  // Itaú; sem conta ou outra: o primeiro ligado, o Inter de sempre); desligado ou com certificado vencido: a causa
+  const daConta = await prisma.contaReceber.findFirst({ where: { id: contaId, empresaId }, select: { contaBancariaId: true } });
+  const banco = await bancoDeEmissao(empresaId, daConta?.contaBancariaId);
   const bloqueio = await banco.bloqueioDeEmissao(empresaId);
   if (bloqueio) throw new ErroBoleto(bloqueio);
   // Multa e juros: os da empresa; outros valores só para quem pode mudar

@@ -308,7 +308,7 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
           <div className="border border-surface-border rounded-card px-4" data-emite-boleto>
             <ToggleSwitch
               checked={!!boleto} onChange={mudarBoleto} label="Emite boleto"
-              description={codigoBanco !== CODIGO_INTER ? "Por ora só Banco Inter (077)." : !podeConfigurarBanco ? "Só quem configura o banco liga ou desliga." : "O boleto do banco cai nesta conta."}
+              description={codigoBanco === "341" ? "O boleto sai pelo Itaú quando esta é a conta de recebimento em Integrações bancárias › Itaú." : codigoBanco !== CODIGO_INTER ? "Por ora só Banco Inter (077) e Itaú (341)." : !podeConfigurarBanco ? "Só quem configura o banco liga ou desliga." : "O boleto do banco cai nesta conta."}
               disabled={ligando || !podeConfigurarBanco || (codigoBanco !== CODIGO_INTER && !boleto) || item.ativo === false}
             />
             {boleto && (

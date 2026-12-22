@@ -317,7 +317,7 @@ function AvisoDoConvite({ convite, quemConvida, clienteNome, onFechar }: { convi
   const { pessoa, link } = convite;
   const mensagem = link ? mensagemDoConvite({ nome: pessoa.nome, quemConvidou: quemConvida, clienteNome, link, validadeHoras: convite.validadeConviteHoras }) : null;
   const validade = `vale ${convite.validadeConviteHoras} h`;
-  const apoio = convite.conviteEnviado ? `O link ${validade}. Dá para mandar também pelo WhatsApp.` : `${convite.conviteErro ?? "Erro no envio."} Mande o link pelo WhatsApp (${validade}).`;
+  const apoio = convite.conviteEnviado ? `O link ${validade}. Também pode ir pelo WhatsApp.` : `${convite.conviteErro ?? "Erro no envio."} Mande o link pelo WhatsApp (${validade}).`;
   const zap = mensagem ? (pessoa.whatsapp ? whatsappLink(pessoa.whatsapp, mensagem) : `https://wa.me/?text=${encodeURIComponent(mensagem)}`) : null;
   return (
     <div className="bg-white rounded-card border border-surface-border shadow-card p-5 space-y-3" role="status" data-aviso-convite={convite.conviteEnviado ? "enviado" : "nao-enviado"}>

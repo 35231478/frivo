@@ -156,7 +156,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
       const res = await fetch("/api/empresa/logo", { method: "PUT", body: fd });
       if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível enviar a logo."), "erro"); return; }
       const d = await res.json(); setLogo(d.logo);
-      toast("Logo atualizada.");
+      toast(d.aviso ?? "Logo atualizada.", d.aviso ? "info" : undefined);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally {
       setUploadingLogo(false);
       if (logoInputRef.current) logoInputRef.current.value = "";

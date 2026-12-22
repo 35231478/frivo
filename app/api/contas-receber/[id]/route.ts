@@ -29,6 +29,7 @@ import { aplicarNasProximas, cancelarProximas, type MudancasDaOcorrencia } from 
  * regra; editar leva a mesma mudança, menos as datas, e cancelar cancela as próximas).
  */
 const schemaEdicao = contaReceberUpdateSchema.extend({ rateio: rateioSchema.optional().nullable(), alcance: z.enum(ALCANCES).optional() });
+const MSG_STATUS_PELA_ACAO = "Para marcar como perda, reabrir, renegociar ou parcelar, use a ação da conta.";
 const textoRateio = (ls: readonly LinhaRateio[]) => (temRateio(ls) ? rotuloCategorias(ls.length) : "sem rateio");
 
 type Params = { params: Promise<{ id: string }> };
@@ -83,6 +84,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (travadaConciliada) return NextResponse.json({ erro: travadaConciliada }, { status: 409 });
   const regra = { ...existente, notas: existente.notasFiscais, renegociacao: await ehRenegociacao(prisma, existente) };
   const mudaStatus = d.status !== undefined && d.status !== existente.status;
+  // Caçada do financeiro FI-1: pela edição o status só muda para Recebido (a baixa) e Cancelado. Perda, reabrir,
+  // renegociar e parcelar têm rota própria (com a permissão, o estorno e os campos de cada uma); antes, um PUT com
+  // {"status":"PERDA"} ou {"status":"A_RECEBER"} numa recebida passava direto
+  if (mudaStatus && d.status !== "RECEBIDO" && d.status !== "CANCELADO") {
+    return NextResponse.json({ erro: MSG_STATUS_PELA_ACAO }, { status: 400 });
+  }
 
   // Baixa e cancelamento repetidos (duplo clique, outra aba) são recusados com o motivo
   if (d.status === "RECEBIDO") {

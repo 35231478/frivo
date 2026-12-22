@@ -126,8 +126,8 @@ describe.skipIf(!URL_PG)("F8: a Visão de competência (PostgreSQL real)", () =>
     const res = await GET(new NextRequest("http://x/api/financeiro/competencia/exportar?mes=2026-12"));
     expect(res.status).toBe(200);
     const csv = await res.text();
-    expect(csv).toContain('"05/12/2026";"Lançamento financeiro";"Conta lp";"Hospital Santa Clara";"";"";"3x";"900";"CR-lp";""');
-    expect(csv).toContain('"1x (repetição)";"-250"');
+    expect(csv).toContain('"05/12/2026";"Lançamento financeiro";"Conta lp";"Hospital Santa Clara";"";"";"3x";"900,00";"CR-lp";""');
+    expect(csv).toContain('"1x (repetição)";"-250,00"');
     expect(csv).not.toContain("7777");
     const { default: Imprimir } = await import("@/app/(dashboard)/financeiro/competencia/imprimir/page");
     const papel = sp(renderToStaticMarkup(await Imprimir({ searchParams: Promise.resolve({ mes: "2026-12" }) })));

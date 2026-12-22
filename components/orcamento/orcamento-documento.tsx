@@ -260,7 +260,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
           {/* Hierarquia: razão social em destaque; documentos numa linha; A/C e local alinhados */}
           <p className="text-[15px] print:text-[13px] font-bold text-ink leading-snug" data-para-razao>{para.razaoSocial}</p>
           {para.nomeFantasia && <p className="text-xs text-ink-muted leading-snug">{para.nomeFantasia}</p>}
-          <p className="text-xs text-ink-muted tabular-nums mt-0.5" data-para-documentos>{para.documentos}</p>
+          {para.documentos && <p className="text-xs text-ink-muted tabular-nums mt-0.5" data-para-documentos>{para.documentos}</p>}
           {(para.aosCuidados || para.contato || para.unidade || para.endereco) && (
             <dl className="mt-2.5 grid grid-cols-[4.25rem_1fr] gap-x-2 gap-y-1.5 text-xs leading-snug">
               {(para.aosCuidados || para.contato) && (
