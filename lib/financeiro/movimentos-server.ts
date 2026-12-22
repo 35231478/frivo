@@ -39,7 +39,10 @@ export const CLASSIFICACAO_RECEBER = { categoriaId: true, categoria: true, centr
 /** As fontes do dinheiro que se mexeu no período, só da empresa (o filtro fino do dia é o das regras puras) */
 export async function fontesDoRealizado(
   empresaId: string, periodo: PeriodoDias, db: Db = prisma,
-  /** Só os movimentos desta conta (C6, a fatura do cartão): a recebida antiga não tem conta e fica fora */
+  /**
+   * Só os recebimentos e pagamentos desta conta (C6, a fatura do cartão); a recebida antiga não tem conta e fica fora.
+   * As transferências vêm todas (são poucas): quem chama fica com o lado da conta (Movimento.contaBancariaId)
+   */
   opcoes: { contaBancariaId?: string } = {},
 ): Promise<FontesRealizado> {
   const naFaixa = faixaDaColuna(periodo);
@@ -68,7 +71,8 @@ export async function fontesDoRealizado(
     }),
     // Transferência excluída sai de todas as somas
     db.transferenciaConta.findMany({
-      where: { empresaId, excluidaEm: null, ...naFaixa("data"), ...(conta ? { AND: [{ OR: [{ contaOrigemId: conta }, { contaDestinoId: conta }] }] } : {}) },
+      // Com o filtro da conta, as transferências vêm todas: o lado da conta sai nas regras puras (contaBancariaId)
+      where: { empresaId, excluidaEm: null, ...naFaixa("data") },
       select: {
         id: true, valor: true, data: true, descricao: true, excluidaEm: true, contaOrigemId: true, contaDestinoId: true,
         contaOrigem: { select: { nome: true } }, contaDestino: { select: { nome: true } },

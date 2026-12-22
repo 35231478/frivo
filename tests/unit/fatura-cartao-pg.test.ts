@@ -104,7 +104,8 @@ describe.skipIf(!URL_PG)("Cobrança C6: faturas do cartão (PostgreSQL real)", (
     expect(todas.transferencias!.map((t) => t.id).sort()).toEqual(["outra", "pag1"]);
     const doCartao = await fontesDoRealizado("e1", periodo, undefined, { contaBancariaId: "cartao" });
     expect(doCartao.pagamentos.every((p) => p.contaBancariaId === "cartao")).toBe(true);
-    expect(doCartao.transferencias!.map((t) => t.id)).toEqual(["pag1"]);
+    // As transferências vêm todas: o lado do cartão sai nas regras puras (a fatura filtra pelo contaBancariaId)
+    expect(doCartao.transferencias!.map((t) => t.id).sort()).toEqual(["outra", "pag1"]);
     expect(doCartao.antigas).toEqual([]);
   });
 });
