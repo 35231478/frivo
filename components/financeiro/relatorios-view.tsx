@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Download, ExternalLink, Star } from "lucide-react";
+import { CalendarClock, ChevronDown, Download, ExternalLink, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tabs } from "@/components/ui/tabs";
 import { useFiltrosFavoritos } from "@/components/listagem/gaveta-filtros";
+import { TELA_FAVORITOS_RELATORIOS } from "@/components/financeiro/estrela-relatorio";
 import { relatoriosFavoritos, type GrupoRelatorios, type Relatorio } from "@/lib/financeiro/relatorios";
 
-/** A chave dos favoritos desta página (a mesma rota das preferências: "filtros:relatorios", uma lista de ids) */
-const TELA_FAVORITOS = "relatorios";
+/** A chave dos favoritos desta página (a mesma da estrela dentro de cada relatório) */
+const TELA_FAVORITOS = TELA_FAVORITOS_RELATORIOS;
 
 /** O nome do relatório como link: a tela no lugar, a impressão numa aba nova ou o PDF baixado */
 function LinkRelatorio({ r }: { r: Relatorio }) {
@@ -69,13 +70,21 @@ function Grupo({ g, favoritos, alternar }: { g: GrupoRelatorios; favoritos: stri
  * Relatórios (docs/financeiro/relatorios.md): as abas Favoritos e Padrão do Conta Azul. Padrão tem os grupos que
  * abrem e fecham; a estrela guarda o relatório na aba Favoritos (para a pessoa, no navegador e no servidor).
  */
-export function RelatoriosView({ grupos }: { grupos: GrupoRelatorios[] }) {
+export function RelatoriosView({ grupos, agendador = false }: { grupos: GrupoRelatorios[]; agendador?: boolean }) {
   const { favoritos, alternar } = useFiltrosFavoritos(TELA_FAVORITOS);
   const [aba, setAba] = useState("padrao");
   const lista = relatoriosFavoritos(grupos, favoritos);
   return (
     <div className="space-y-4" data-pagina-relatorios>
-      <h1 className="page-title">Relatórios</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="page-title">Relatórios</h1>
+        {/* Como o do Conta Azul: o agendador manda os relatórios por e-mail numa frequência */}
+        {agendador && (
+          <Link href="/financeiro/agendador" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-abrir-agendador>
+            <CalendarClock className="w-4 h-4" aria-hidden /> Agendador de relatórios
+          </Link>
+        )}
+      </div>
       <div className="bg-white rounded-card border border-surface-border px-2 sm:px-4 pb-4">
         <Tabs tabs={[{ id: "favoritos", label: "Favoritos", badge: lista.length }, { id: "padrao", label: "Padrão" }]} active={aba} onChange={setAba}>
           {(ativa) => ativa === "favoritos" ? (

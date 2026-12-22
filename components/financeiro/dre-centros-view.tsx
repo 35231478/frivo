@@ -16,6 +16,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
+import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 
 export interface DreCentrosViewProps {
   periodo: PeriodoTela;
@@ -72,7 +73,9 @@ export function DreCentrosView(p: DreCentrosViewProps) {
         <div className="flex items-center gap-3">
           <div className="p-2 bg-surface-alt rounded-lg"><Scale className="w-5 h-5 text-ink-muted" /></div>
           <div>
-            <h1 className="page-title">{TITULO_DRE_CENTROS}</h1>
+            <TituloComEstrela id="dre-centro-custo" nome={TITULO_DRE_CENTROS}>
+              <h1 className="page-title">{TITULO_DRE_CENTROS}</h1>
+            </TituloComEstrela>
             <p className="text-sm text-ink-muted">{SUB_DRE_CENTROS}</p>
           </div>
         </div>
