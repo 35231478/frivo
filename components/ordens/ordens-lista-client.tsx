@@ -10,7 +10,6 @@ import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
 import { ROTA_LISTA_OS } from "@/lib/os/painel";
 import Link from "next/link";
-import { OsInativarBotao } from "@/components/os/os-inativar";
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
@@ -41,6 +40,7 @@ import { FILTRO_AGUARDANDO_PEDIDO, FILTRO_CONFERIR_PEDIDO } from "@/lib/pedido-c
 import { DICA_FILTRO_AGUARDANDO, DICA_FILTRO_CONFERIR } from "@/lib/pedido-cliente/regra";
 import { PLANILHA } from "@/lib/planilha";
 import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
+import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 
 interface TecnicoView { id: string; nome: string; avatar: string | null }
 interface OrdemView {
@@ -477,7 +477,6 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                 <p className="text-[11px] text-ink-muted mt-2 tabular-nums">Aberta {formatarData(os.criadoEm)}{os.previsaoConclusao ? ` · Prevista ${formatarDiaCivil(os.previsaoConclusao)}` : ""}</p>
                 {os.prazoProprio && <p className="text-[11px] mt-1"><PrazoDaOs os={os} compacto /></p>}
               </Link>
-              <div className="absolute bottom-2 right-2"><OsInativarBotao osId={os.id} numero={os.chamadoNumero ?? os.numero} status={os.status} variante="icone" /></div>
               </div>
             ))}
           </div>
@@ -512,8 +511,8 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               { id: "prioridade", titulo: "Prioridade", largura: 104, ordenar: "prioridade" },
               { id: "equipe", titulo: "Equipe", largura: 168, alinhar: "direita" },
               { id: "marcadores", titulo: "Marcadores", largura: 180, oculta: true },
-              // Editar (o lápis do Field) e, só no Frivo, Cancelar
-              { id: "acoes", titulo: "Editar", fixa: true, largura: 76, alinhar: "direita", classe: "py-0.5" },
+              // Só o Editar (o lápis do Field). Cancelar fica no Mais opções da OS aberta, como no Field.
+              { id: "acoes", titulo: "Editar", fixa: true, largura: 52, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={ordens.map((os) => ({
               id: os.id,
@@ -562,7 +561,6 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                         <Eye className="w-3.5 h-3.5" aria-hidden />
                       </Link>
                     )}
-                    <OsInativarBotao osId={os.id} numero={os.chamadoNumero ?? os.numero} status={os.status} variante="icone" />
                   </span>
                 ),
               },
@@ -571,7 +569,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
         </>)}
         </div>
         <div className="px-4 sm:px-5 py-3 border-t border-surface-border">
-          <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo={total === 1 ? "ordem de serviço" : "ordens de serviço"} onNavegar={setParams} />
+          <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo={total === 1 ? "ordem de serviço" : "ordens de serviço"} onNavegar={setParams} estilo="field" padrao={TAMANHO_OPERACIONAL} />
         </div>
       </div>
     </div>

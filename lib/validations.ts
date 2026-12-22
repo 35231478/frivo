@@ -352,7 +352,8 @@ export const contratoSchema = z.object({
 
   // Faturamento (a NFS-e saiu do contrato: serviços da nota, período de referência, nº do contrato
   // e vencimento na descrição não são mais gravados — o que já existia no banco fica como está)
-  diaFaturamento: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(1).max(28).nullable()).default(null),
+  // Dia da geração: 1 a 30 ou 31 = último dia do mês (a rotina e o vencimento limitam ao fim do mês)
+  diaFaturamento: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(1).max(31).nullable()).default(null),
   // Serviço padrão da mensalidade (NFS-e e retenções). Ausente = não mexe; vazio = sem serviço
   servicoId: z.preprocess((v) => (v === "" ? null : v), z.string().min(1).nullable().optional()),
   // Contratos (itens, 15/12): os itens de serviço e o desconto. O valor da cobrança (valorMensal) e o serviço da nota
@@ -713,6 +714,8 @@ export const orcamentoSchema = z.object({
   tipo: z.nativeEnum(TipoOrcamento).default(TipoOrcamento.COMUM),
   prazoExecucao: z.string().trim().max(200, "Prazo de execução muito longo").optional().nullable(),
   formaPagamento: z.string().trim().max(200, "Forma de pagamento muito longa").optional().nullable(),
+  /** Venda avulsa: em quantas parcelas mensais a cobrança sai na aprovação (2 a 48); vazio ou 1 = à vista. Não veio = mantém */
+  parcelas: z.preprocess((v) => (v === "" || v === 1 || v === "1" ? null : v), z.coerce.number().int("Parcelas: número inteiro").min(2, "De 2 a 48 parcelas").max(48, "De 2 a 48 parcelas").nullable()).optional(),
   // Proposta corporativa: ausente (undefined) = padrão de Configurações no novo / mantém na edição
   garantiaServico: z.string().trim().max(200, "Garantia dos serviços muito longa").optional().nullable(),
   garantiaPecas: z.string().trim().max(200, "Garantia das peças muito longa").optional().nullable(),
@@ -748,6 +751,8 @@ export const orcamentoSchema = z.object({
   ocorrenciaIds: z.array(z.string().max(40)).max(50).optional(),
   /** Retorno programado: o "Cliente confirmou" de Pendências (só no POST; mesmo cliente). O retorno fica Confirmado */
   retornoId: z.string().max(40).optional().nullable(),
+  /** Frente F, item 1: o orçamento de onde este foi clonado (só no POST; da empresa). Fica na trilha dos dois */
+  copiaDeId: z.string().max(40).optional().nullable(),
 
   // Proposta de contrato
   valorMensal: decimalOpcional,
@@ -759,7 +764,9 @@ export const orcamentoSchema = z.object({
   dataInicioContrato: z.string().optional().nullable(),
   vigenciaMeses: intOpcional(1, 120),
   condicaoPagamento: z.string().optional().nullable(),
-  diaFaturamento: intOpcional(1, 28),
+  // Venda recorrente (como no CA): dia da geração 1 a 30 ou 31 = último dia do mês; vencer sempre no dia (vazio = no da geração)
+  diaFaturamento: intOpcional(1, 31),
+  diaVencimentoContrato: intOpcional(1, 31),
   perfilFaturamento: z.preprocess(
     (v) => (v === "" || v == null ? null : v),
     z.nativeEnum(PerfilFaturamento).nullable()

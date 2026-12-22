@@ -36,6 +36,7 @@ import { iaNoTopo } from "@/lib/ia/ferramentas";
 import { estadoDaEmpresa } from "@/lib/assinatura/servidor";
 import { textoDaFaixa } from "@/lib/assinatura/regras";
 import { AvisoAssinatura } from "@/components/assinatura/aviso-assinatura";
+import { AtalhosTeclado } from "@/components/layout/atalhos-teclado";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   // Sem sessão válida (inclusive usuário inativado): limpa o cookie e vai para o login, que volta a este endereço
@@ -105,6 +106,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
               do middleware lê) igual a eles — conceder ou retirar acesso vale sem sair e entrar */}
           <SincronizarAcesso mudou={session.user.acessoMudou === true} />
           <SincronizarPush />
+          {/* N + letra cria (o menu Novo) e "?" lista os atalhos: só no painel, não no app do técnico */}
+          <AtalhosTeclado />
           <SplashScreen />
           <RecarregarAoVoltar />
           <Sidebar session={sessao} avatarUrl={avatarUrl} fixacaoInicial={fixacaoDoCookie((await cookies()).get(COOKIE_MENU_LATERAL)?.value, session.user.id)} />

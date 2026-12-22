@@ -11,7 +11,7 @@ import { BotaoTentarDeNovo, DicaCodigoErro, useRegistrarErro } from "@/component
 export default function ErroNoPortal({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useRegistrarErro(error);
   return (
-    <TelaErro icone={TriangleAlert} titulo="Algo deu errado" texto="Não foi possível abrir esta página."
+    <TelaErro icone={TriangleAlert} titulo="Página indisponível" texto="Não foi possível abrir esta página."
       dica={<DicaCodigoErro digest={error.digest} />} data-pagina-erro="erro-portal">
       <LinkErro href="/portal/dashboard" simples secundario data-acao-erro="portal">Ir para o início</LinkErro>
       <BotaoTentarDeNovo reset={reset} />

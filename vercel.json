@@ -51,6 +51,10 @@
     {
       "path": "/api/cron/assinaturas",
       "schedule": "43 10 * * *"
+    },
+    {
+      "path": "/api/cron/relatorios-agendados",
+      "schedule": "51 9 * * *"
     }
   ]
 }

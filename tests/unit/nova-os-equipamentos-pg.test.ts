@@ -4,7 +4,7 @@
  *  - GET /api/equipamentos?clienteId=…&resumo=1: só os ativos DO cliente, de todos os locais dele,
  *    com unidade e tipo, SEM as fotos (base64 pesado); nada de outra empresa; lê com ordens › visualizar;
  *    a resposta padrão (sem resumo) não muda;
- *  - POST /api/ordens: "Prazo para finalizar" grava prazoExecucao (o prazo que a central usa para
+ *  - POST /api/ordens: "Prazo para concluir" grava prazoExecucao (o prazo que a central usa para
  *    no prazo/atrasada) — e não mais a data prevista; "Agendar para" grava a dataAgendada da 1ª atividade; equipamentos de dois
  *    endereços do cliente entram na 1ª atividade; de outro cliente, recusa.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/nova-os-equipamentos-pg

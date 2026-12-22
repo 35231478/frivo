@@ -29,7 +29,7 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
     const { periodoOrdens } = await import("@/lib/listas/filtros");
     const { whereOrdensDaLista } = await import("@/lib/listas/filtros-server");
     const { periodoTela } = await import("@/lib/periodo");
-    const { janela, lerPaginacao, paginaValida } = await import("@/lib/listagem");
+    const { janela, lerPaginacao, paginaValida, TAMANHO_OPERACIONAL } = await import("@/lib/listagem");
     const { comparaNatural } = await import("@/lib/utils");
     const pe = await import("@/lib/os/prazo-execucao");
     const { textoPrazo } = await import("@/lib/os/prazos");
@@ -38,7 +38,8 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
     const dir: "asc" | "desc" = sp.dir === "asc" ? "asc" : "desc";
     const where = await whereOrdensDaLista(empresaId, sp, AGORA);
     const periodo = periodoTela(periodoOrdens(sp, AGORA));
-    const { pagina: pedida, porPagina } = lerPaginacao(sp);
+    // A lista de OS abre com o tamanho do operacional (auditoria de padrão Field): o mesmo da consulta nova
+    const { pagina: pedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
     const total = await prisma.ordemServico.count({ where });
     const pagina = paginaValida(pedida, porPagina, total);
     const ordens = await prisma.ordemServico.findMany({

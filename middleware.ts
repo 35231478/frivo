@@ -40,6 +40,7 @@ const rotasPublicas = [
   "/api/cron/ocorrencias", // A34: cron das ocorrências (etapas, escalonamento, lembretes e resumo; valida CRON_SECRET internamente)
   "/api/cron/notas-recebidas", // busca diária das notas recebidas no PlugNotas (valida CRON_SECRET internamente)
   "/api/cron/assinaturas", // conferência diária das faturas da assinatura do Frivo no Asaas (valida CRON_SECRET internamente)
+  "/api/cron/relatorios-agendados", // agendador de relatórios por e-mail (valida CRON_SECRET internamente)
   "/portal",          // inclui /portal/login
   "/api/portal-auth",
   "/api/portal/",
@@ -102,8 +103,8 @@ const portao = auth(async function middleware(req: NextRequest & { auth: any }) 
 
   if (!req.auth && !ehRotaPublica) {
     // App do técnico: a API responde 401 (o app avisa "Entre de novo" e guarda a fila); a página explica o porquê
-    const sem = semSessao(pathname);
-    if (sem.tipo === "api") return NextResponse.json({ erro: MSG_SESSAO_EXPIRADA_API }, { status: 401 });
+    const sem = semSessao(pathname, { metodo: req.method, aceita: req.headers.get("accept") });
+    if (sem.tipo === "api") return NextResponse.json({ erro: sem.mensagem ?? MSG_SESSAO_EXPIRADA_API }, { status: 401 });
     const loginUrl = new URL("/login", req.url);
     loginUrl.searchParams.set("callbackUrl", pathname);
     if (sem.motivo) loginUrl.searchParams.set("motivo", sem.motivo);
@@ -146,7 +147,7 @@ const portao = auth(async function middleware(req: NextRequest & { auth: any }) 
         : new NextResponse(MENSAGEM_SOMENTE_LEITURA, { status: 403 });
     }
     // Sem o `de`: o contador tem "Financeiro › Fiscal", e /sem-permissao o devolveria à tela de Dados fiscais (ciclo)
-    if (leitura?.tipo === "configuracao") return redirecionar(new URL("/sem-permissao", req.url));
+    if (leitura?.tipo === "configuracao" || leitura?.tipo === "formulario") return redirecionar(new URL("/sem-permissao", req.url));
     // Assinatura do Frivo em atraso depois da carência: somente leitura para a empresa toda, menos a própria conta e a
     // assinatura (para pagar). As telas abrem; nada é apagado (lib/assinatura/bloqueio)
     // (exportar em massa sai por POST: a ação vem no corpo, lido só neste caso)

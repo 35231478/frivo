@@ -39,7 +39,7 @@ export function PagamentoSimulado({ cobranca }: { cobranca: { asaasCobrancaId: s
         <h1 className="font-display text-lg font-semibold text-ink">Pagamento da fatura</h1>
         <StatusPill tom="acento" tamanho="sm">Simulação</StatusPill>
       </div>
-      <p className="text-sm text-ink-muted">Esta página faz o papel da página de pagamento do Asaas. Nenhum pagamento é real.</p>
+      <p className="text-sm text-ink-muted">No lugar da página de pagamento do Asaas. Nenhum pagamento é real.</p>
       <dl className="grid grid-cols-2 gap-2 text-sm">
         <dt className="text-ink-muted">Valor</dt><dd className="font-medium text-ink tabular-nums">{reais(cobranca.valorCentavos)}</dd>
         <dt className="text-ink-muted">Vencimento</dt><dd className="text-ink tabular-nums">{dataBR(cobranca.vencimento)}</dd>
