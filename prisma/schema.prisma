@@ -546,6 +546,8 @@ model Empresa {
   pedidoCompraVinculos    PedidoCompraVinculo[]
   fiscal                  EmpresaFiscal?
   medicoes                Medicao[]
+  orcamentoIaAjustes      OrcamentoIaAjuste[]
+  orcamentoVersoes        OrcamentoVersao[]
   contasReceber           ContaReceber[]
   prazoTemplates          PrazoTemplate[]
   pedidosCompra           PedidoCompraInterno[]
@@ -4997,6 +4999,9 @@ model Orcamento {
   iaMensagens        OrcamentoIaMensagem[]
   /// Entrega B: a lista de materiais e serviços lida dos documentos
   iaItens            OrcamentoIaItem[]
+  /// Itens 6 e 7: os ajustes pedidos na conversa e as versões do orçamento
+  iaAjustes          OrcamentoIaAjuste[]
+  versoes            OrcamentoVersao[]
   eventos            OrcamentoEvento[]
   servicos           OrcamentoServico[]
   produtos           OrcamentoProduto[]
@@ -5207,6 +5212,63 @@ model OrcamentoEvento {
   @@index([orcamentoId, criadoEm])
   @@index([empresaId])
   @@map("orcamento_eventos")
+}
+
+/// FRIVO IA, FASE 3 (itens 6 e 7): versões do orçamento. Cada versão é o retrato das linhas e dos descontos, do jeito
+/// que o formulário manda. Toda aplicação de ajuste guarda antes a versão anterior (é o desfazer); a pessoa também guarda
+/// uma versão quando quer e restaura qualquer uma (restaurar guarda a atual antes). Só acrescenta: nunca é editada.
+model OrcamentoVersao {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  orcamentoId String   @map("orcamento_id")
+  /// 1, 2, 3... por orçamento
+  numero      Int
+  nome        String
+  /// "AJUSTE" (antes de aplicar um ajuste) | "PEDIDO" (a versão nomeada no pedido) | "RESTAURAR" (antes de restaurar outra) | "MANUAL"
+  origem      String
+  /// O retrato: { servicos, produtos, descontos } (lib/ia/orcamento/ajuste.ts, RetratoOrcamento)
+  dados       Json
+  totalGeral  Decimal  @map("total_geral") @db.Decimal(12, 2)
+  /// Sem chave: apagar o usuário não apaga a versão
+  criadoPorId String?  @map("criado_por_id")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  empresa   Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  orcamento Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  @@unique([orcamentoId, numero])
+  @@index([empresaId])
+  @@map("orcamento_versoes")
+}
+
+/// FRIVO IA, FASE 3 (item 6): um pedido de ajuste feito na conversa ("margem 30%", "versão sem elétrica"). A IA só diz
+/// O QUE mudar; o servidor calcula a prévia (antes e depois de cada linha e do total). Nada muda no orçamento até a
+/// pessoa aplicar; aplicado, guarda a versão de antes para desfazer.
+model OrcamentoIaAjuste {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  orcamentoId     String    @map("orcamento_id")
+  usuarioId       String?   @map("usuario_id")
+  /// O texto que a pessoa digitou
+  pedido          String    @db.Text
+  /// A prévia calculada pelo servidor: { entendido, mudancas, mantidas, totalAntes, totalDepois, depois }
+  previa          Json
+  /// "PROPOSTO" | "APLICADO" | "DESCARTADO" | "DESFEITO"
+  status          String    @default("PROPOSTO")
+  /// A versão guardada antes de aplicar (o desfazer volta para ela)
+  versaoAntesId   String?   @map("versao_antes_id")
+  aplicadoEm      DateTime? @map("aplicado_em")
+  aplicadoPorId   String?   @map("aplicado_por_id")
+  /// O "atualizado em" do orçamento logo depois de aplicar: mudou depois disso, o desfazer pede a versão
+  orcamentoEmAplicado DateTime? @map("orcamento_em_aplicado")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+
+  empresa   Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  orcamento Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  @@index([orcamentoId, criadoEm])
+  @@index([empresaId])
+  @@map("orcamento_ia_ajustes")
 }
 
 model OrcamentoServico {
