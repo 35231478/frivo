@@ -2,7 +2,7 @@
  * Posição de contas por cliente/fornecedor (Relatórios › Análise financeira; Frente E, item 6): quanto cada cliente
  * deve e já pagou, ou quanto a empresa deve e já pagou a cada fornecedor, nas contas com vencimento no período.
  *
- * As parcelas são as mesmas da Relação de contas a receber/pagar (relacao-contas-server, parcelasPorData): fora a
+ * As parcelas são as mesmas da Relação de contas a receber/pagar (relacao-contas-server, parcelasDaPosicao): fora a
  * conta cancelada, a excluída e o lançamento parcelado do receber. O em aberto se divide pelo vencimento e por hoje
  * (valoresDaParcela da Relação): vencido antes de hoje, a vencer de hoje em diante (e a conta sem vencimento).
  * Regras puras; o servidor em posicao-contas-server.ts.
@@ -69,7 +69,7 @@ const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00
  * Agrupa as parcelas de um lado por cliente ou fornecedor (centavos inteiros na soma; reais na saída). Quem mais tem em
  * aberto primeiro, depois o nome; "Sem cliente"/"Sem fornecedor" no fim. `busca` filtra pelo nome, sem acento.
  */
-export function montarPosicao(o: { parcelas: readonly ParcelaRelacao[]; lado: LadoPosicao; hoje: string; busca?: string | null }): PosicaoContas {
+export function montarPosicao(o: { parcelas: readonly Pick<ParcelaRelacao, "lado" | "nome" | "pessoa" | "vencimento" | "aberto" | "baixado" | "perda">[]; lado: LadoPosicao; hoje: string; busca?: string | null }): PosicaoContas {
   const grupos = new Map<string, { nome: string; v: ValoresPosicao; maisAntigo: string | null; proximo: string | null }>();
   const busca = semAcento(o.busca?.trim() ?? "");
   for (const p of o.parcelas) {

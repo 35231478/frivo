@@ -260,7 +260,7 @@ export const zerados = (): ValoresRelacao => ({ emAberto: 0, aVencer: 0, vencend
  * Os valores da parcela, com o sinal do lado (pagar negativo). O em aberto se divide pelo vencimento em relação a
  * `hoje`: depois de hoje, a vencer; hoje, vencendo hoje; antes, vencido. Sem vencimento, fica só no em aberto (a vencer).
  */
-export function valoresDaParcela(p: ParcelaRelacao, hoje: string): ValoresRelacao {
+export function valoresDaParcela(p: Pick<ParcelaRelacao, "lado" | "vencimento" | "aberto" | "baixado" | "perda">, hoje: string): ValoresRelacao {
   const s = p.lado === "pagar" ? -1 : 1;
   const v = zerados();
   const aberto = Math.max(0, p.aberto);

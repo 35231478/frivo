@@ -10,6 +10,7 @@ import {
 } from "@/lib/estoque/relatorios-estoque";
 import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
+import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
@@ -32,6 +33,7 @@ export function GiroAbcView(p: GiroAbcViewProps) {
   const navegar = useNavegarRelatorio(URL_GIRO);
   const params = { ...paramsDoPeriodo(p.periodo), classe: p.classe };
   const linhas = p.classe ? p.linhas.filter((l) => l.classe === p.classe) : p.linhas;
+  const { visiveis, rodape } = useAosPoucos(linhas, `${p.classe ?? ""}|${p.periodo.rotulo}`);
   const filtrar = (c: ClasseAbc) => navegar({ classe: p.classe === c ? null : c });
 
   return (
@@ -90,7 +92,7 @@ export function GiroAbcView(p: GiroAbcViewProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
-                {linhas.map((l) => (
+                {visiveis.map((l) => (
                   <tr key={l.produtoId} className="hover:bg-surface-alt/40" data-produto-giro={l.produtoId}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal">
                       <Link href={`/estoque/${l.produtoId}`} className="block font-medium text-ink hover:underline truncate max-w-[9rem] sm:max-w-[18rem] max-sm:text-xs">
@@ -118,6 +120,7 @@ export function GiroAbcView(p: GiroAbcViewProps) {
               </tbody>
             </table>
           </div>
+          {rodape}
         </section>
       )}
     </div>
