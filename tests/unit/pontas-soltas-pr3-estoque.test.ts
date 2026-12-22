@@ -44,6 +44,8 @@ vi.mock("@/lib/prisma", () => {
       tecnico: tabela("tecnico", () => [{ id: "t1", nome: "Ana Lima" }]),
       cliente: tabela("cliente", () => null),
       contrato: tabela("contrato", () => null),
+      fornecedor: tabela("fornecedor", () => []),
+      empresa: { findUnique: async () => ({ nome: "Empresa", nomeFantasia: null }) },
       movimentacaoEstoque: tabela("movimentacaoEstoque", () => [{ id: "m1", quantidade: 2, custoUnitario: 10, saldoApos: 5, produto: { id: "p1", nome: "Filtro secador", unidade: "un" } }]),
       // a edição da equipe lê se ela tem foto (lib/equipes/foto.ts): aqui, nenhuma
       $queryRaw: async () => [],
@@ -55,6 +57,9 @@ vi.mock("@/lib/compras/pedido-server", () => ({
   pedidoParaTela: (p: any) => p,
   registrarEventoPedido: async () => {},
 }));
+// Frente F, item 3: as cotações na tela do pedido (aqui, nenhuma)
+vi.mock("@/lib/compras/cotacao-server", () => ({ cotacoesDoPedido: async () => ({ itens: [], cotacoes: [], menorPorItem: {}, melhor: null }) }));
+vi.mock("@/components/compras/cotacoes-pedido", () => ({ CotacoesPedido: () => null }));
 vi.mock("@/lib/compras/conciliacao-server", () => ({ marcarNfVista: async () => {}, sugestoesDaNota: async () => null, vinculosDaNota: async () => est.vinculos }));
 vi.mock("@/lib/compras/notas", () => ({ carregarNota: async () => est.nota, ErroNota: class extends Error {}, parcelasDoRascunho: () => null }));
 vi.mock("@/lib/estoque/custo", () => ({ custosMedios: async () => new Map() }));

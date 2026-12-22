@@ -38,11 +38,13 @@ const rotasPublicas = [
   "/api/cron/municipios", // a tabela da lista nacional de municípios igual à do código (valida CRON_SECRET internamente)
   "/api/cron/ocorrencias", // A34: cron das ocorrências (etapas, escalonamento, lembretes e resumo; valida CRON_SECRET internamente)
   "/api/cron/notas-recebidas", // busca diária das notas recebidas no PlugNotas (valida CRON_SECRET internamente)
+  "/api/cron/compras-recorrentes", // Frente F, item 3: gera os pedidos de compra recorrentes do dia (valida CRON_SECRET internamente)
   "/portal",          // inclui /portal/login
   "/api/portal-auth",
   "/api/portal/",
   "/orcamento/",
   "/pedido-compra/",  // PC para o fornecedor (link com token, sem preço)
+  "/cotacao/",        // Frente F, item 3: a cotação para o fornecedor responder (link com token, só os preços dele)
   "/medicao/",
   "/obra/",          // boletim de medição da obra que o cliente abre e aprova (não libera "/projetos")
   "/relatorio/",

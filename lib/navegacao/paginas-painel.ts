@@ -11,7 +11,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/admin/empresas", "/admissoes", "/anotacoes", "/arts", "/atendimento", "/atividades", "/calendario",
   "/clientes", "/clientes/[id]", "/clientes/[id]/editar", "/clientes/novo",
   "/colaboradores", "/colaboradores/[id]/editar", "/colaboradores/novo",
-  "/compras/pedidos", "/compras/pedidos/[id]", "/compras/pedidos/novo",
+  "/compras/pedidos", "/compras/pedidos/[id]", "/compras/pedidos/novo", "/compras/recorrentes",
   "/configuracoes", "/configuracoes/admissao", "/configuracoes/cargos", "/configuracoes/categorias-produto",
   "/configuracoes/checklists-veiculo", "/configuracoes/conta", "/configuracoes/contador", "/configuracoes/dados-fiscais", "/configuracoes/email",
   "/configuracoes/email/templates", "/configuracoes/financeiras", "/configuracoes/financeiro/categorias",
