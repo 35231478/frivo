@@ -150,7 +150,7 @@ export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, a
     const valorRuim = validos.findIndex((i) => i.valorEstimado.trim() !== "" && !((lerNumeroCampo(i.valorEstimado) ?? -1) >= 0));
     if (valorRuim >= 0) return setErro(`Item ${valorRuim + 1}: o valor estimado não é um número válido.`);
     const corpo = {
-      ...(editando ? {} : { ordemServicoId: ordemServicoId ?? null, orcamentoId: orcamentoId ?? null, projetoId: projetoId ?? null }),
+      ...(editando ? { versao: pedido.versao } : { ordemServicoId: ordemServicoId ?? null, orcamentoId: orcamentoId ?? null, projetoId: projetoId ?? null }),
       compradorId: compradorId || null,
       fornecedorId: fornecedorId || null,
       prazoNecessario: prazo || null,

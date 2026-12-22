@@ -1108,6 +1108,8 @@ export const pedidoCompraSchema = z.object({
 
 /** Edição inline (a origem não muda) */
 export const pedidoCompraEdicaoSchema = z.object({
+  /** A versão que a tela abriu (outra pessoa pode ter mudado o pedido depois) */
+  versao: z.string().optional().nullable(),
   motivo: z.string().trim().max(200).optional().nullable(),
   ...pedidoCompraCampos,
 });
