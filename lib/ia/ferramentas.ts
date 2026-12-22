@@ -18,8 +18,10 @@ import { chaveDiaBR, hojeDiaCivil, inicioHojeBR, inicioMesBR } from "@/lib/fuso"
 import { dadosFinanceiro } from "@/lib/dashboard/dados";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import {
-  dataBR, diaBR, ehTecnico, escopoOs, filtroNumero, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
+  dataBR, diaBR, diaOuDataBR, ehTecnico, escopoOs, filtroNumero, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
 } from "@/lib/ia/base";
+import { acharClientesIA, acharTecnicosIA } from "@/lib/ia/nomes-server";
+import { normalizarFala, palavrasDaFala } from "@/lib/ia/entender";
 import { contratoVencido } from "@/lib/contratos/vigencia";
 import { equivalenteEmMeses, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -36,6 +38,25 @@ const ABERTAS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO",
 /** O equivalente do contrato em `meses` meses, com a conta da lista de Contratos */
 const equivalente = (c: { periodicidade: string | null; valorMensal: unknown }, meses: number) =>
   equivalenteEmMeses([{ periodicidade: c.periodicidade, _sum: { valorMensal: c.valorMensal } }], meses);
+
+type MedicaoDaOs = { id: string; numero: string; status: string; valorTotal: unknown; valorLiquido: unknown; dataVencimento: Date | null; criadoEm: Date };
+/**
+ * As medições (faturas) da OS, uma por medição: `valor` é o da lista de faturas (já com o desconto), `valorDestaOs` a
+ * soma dos itens desta OS nela e `valorDaMedicao` o total da medição (os dois lados do Pacote G)
+ */
+function medicoesDaOs(itens: { valorTotal: unknown; medicao: MedicaoDaOs }[]) {
+  const por = new Map<string, { numero: string; status: string; valor: number; data: string | null; valorDestaOs: number; valorDaMedicao: number; vencimento: string | null }>();
+  for (const i of itens) {
+    const m = i.medicao;
+    const atual = por.get(m.id) ?? {
+      numero: m.numero, status: m.status, valor: Number(m.valorLiquido), data: dataBR(m.criadoEm),
+      valorDestaOs: 0, valorDaMedicao: Number(m.valorTotal), vencimento: m.dataVencimento ? diaBR(m.dataVencimento) : null,
+    };
+    atual.valorDestaOs = Math.round((atual.valorDestaOs + Number(i.valorTotal)) * 100) / 100;
+    por.set(m.id, atual);
+  }
+  return [...por.values()];
+}
 
 async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
   const os = await prisma.ordemServico.findFirst({
@@ -77,7 +98,8 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
       },
       itensOrcamento: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, executado: true } },
       anexos: { select: { nome: true, tipo: true, criadoEm: true } },
-      ...(verFinanceiro(ctx) ? { medicaoItens: { select: { medicao: { select: { numero: true, valorLiquido: true, status: true, criadoEm: true } } } } } : {}),
+      // A medição chega à OS pelos itens (MedicaoItem.ordemServicoId); a relação direta "medicoes" não existe mais
+      ...(verFinanceiro(ctx) ? { medicaoItens: { select: { valorTotal: true, medicao: { select: { id: true, numero: true, status: true, valorTotal: true, valorLiquido: true, dataVencimento: true, criadoEm: true } } } } } : {}),
     },
   });
   if (!os) return { encontrada: false, mensagem: `Nenhuma OS com o número "${numero}" nesta empresa.` };
@@ -86,9 +108,6 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
   const eqp = (e: { marca: string; modelo: string; numeroSerie: string | null; setor?: string | null; localizacao?: string | null } | null) =>
     e ? [e.marca, e.modelo, e.numeroSerie && `série ${e.numeroSerie}`, e.setor, e.localizacao].filter(Boolean).join(" · ") : null;
   const u = os.unidade;
-  // As faturas com item desta OS, pelo valor da lista de faturas (já com o desconto)
-  const itensFaturados = (os as unknown as { medicaoItens?: { medicao: { numero: string; valorLiquido: unknown; status: string; criadoEm: Date } }[] }).medicaoItens ?? [];
-  const faturas = [...new Map(itensFaturados.map((x) => [x.medicao.numero, x.medicao])).values()];
   return {
     encontrada: true,
     numero: os.numero, chamado: os.chamadoNumero, status: os.status, prioridade: os.prioridade, origem: os.origem,
@@ -98,7 +117,7 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
     contrato: os.contrato ? `${os.contrato.numero} (${os.contrato.tipo})` : null,
     responsavel: os.responsavel?.nome ?? null,
     equipamentoPrincipal: eqp(os.equipamento),
-    datas: { abertura: dataBR(os.criadoEm), inicio: dataBR(os.dataInicio), previsao: dataBR(os.previsaoConclusao), conclusao: dataBR(os.dataConclusao) },
+    datas: { abertura: dataBR(os.criadoEm), inicio: dataBR(os.dataInicio), previsao: diaOuDataBR(os.previsaoConclusao), conclusao: dataBR(os.dataConclusao) },
     atividades: os.atividades.map((a: any) => ({
       titulo: t(a.titulo, 150), tipo: a.tipoOs?.nome ?? null, status: a.status, agendada: dataBR(a.dataAgendada), duracaoMin: a.duracaoMin,
       tecnico: a.tecnico?.nome ?? null, equipe: a.equipe?.nome ?? null,
@@ -120,7 +139,8 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
       ...(fin ? { valorUnitario: num(i.valorUnitario), valorTotal: num(i.valorTotal) } : {}),
     })),
     fotosEAnexos: { quantidade: os.anexos.length, arquivos: os.anexos.slice(0, 15).map((a) => ({ nome: t(a.nome, 100), tipo: a.tipo, enviadoEm: dataBR(a.criadoEm) })) },
-    ...(fin ? { medicoes: faturas.map((m) => ({ numero: m.numero, valor: num(m.valorLiquido), status: m.status, data: dataBR(m.criadoEm) })) } : {}),
+    // As faturas com item desta OS (medicoesDaOs)
+    ...(fin && "medicaoItens" in os ? { medicoes: medicoesDaOs((os as unknown as { medicaoItens: { valorTotal: unknown; medicao: MedicaoDaOs }[] }).medicaoItens) } : {}),
     observacaoPermissao: fin ? undefined : "Valores financeiros omitidos: o perfil do usuário não tem acesso ao financeiro.",
   };
 }
@@ -183,9 +203,22 @@ export const FERRAMENTAS: Ferramenta[] = [
         const [aa, ma, da] = (i.ate ?? "2999-12-31").split("-").map(Number);
         atividade.dataAgendada = { gte: inicioHojeBR(new Date(Date.UTC(ad, md - 1, dd, 12))), lt: inicioHojeBR(new Date(Date.UTC(aa, ma - 1, da, 12)), 1) };
       }
-      if (i.tecnico) atividade.tecnico = { nome: { contains: i.tecnico, mode: "insensitive" } };
+      // Fase 7: técnico e cliente pela busca tolerante; parecidos demais → a IA pergunta qual
+      if (i.tecnico) {
+        const tecs = await acharTecnicosIA(i.tecnico, ctx.empresaId);
+        if (!tecs.length) return { total: 0, mostrando: 0, os: [], mensagem: `Nenhum técnico com "${t(i.tecnico, 80)}" nesta empresa.` };
+        if (tecs.length > 1 && !tecs.some((x) => x.nome.toLowerCase() === i.tecnico!.trim().toLowerCase())) {
+          return { total: 0, mostrando: 0, os: [], escolher: "técnico", opcoes: tecs.map((x) => x.nome), mensagem: "Há mais de um técnico com esse nome. Pergunte qual." };
+        }
+        const exato = tecs.find((x) => x.nome.toLowerCase() === i.tecnico!.trim().toLowerCase());
+        atividade.tecnicoId = exato ? exato.id : tecs[0].id;
+      }
       if (Object.keys(atividade).length) where.atividades = { some: atividade };
-      if (i.cliente) where.cliente = { OR: [{ nome: { contains: i.cliente, mode: "insensitive" } }, { nomeFantasia: { contains: i.cliente, mode: "insensitive" } }] };
+      if (i.cliente) {
+        const achados = await acharClientesIA(i.cliente, ctx.empresaId);
+        if (!achados.length) return { total: 0, mostrando: 0, os: [], mensagem: `Nenhum cliente com "${t(i.cliente, 80)}" nesta empresa.` };
+        where.clienteId = { in: achados.map((c) => c.id) };
+      }
       const [total, lista] = await Promise.all([
         prisma.ordemServico.count({ where: comEscopo(where, escopoOs(ctx)) }),
         prisma.ordemServico.findMany({
@@ -201,21 +234,26 @@ export const FERRAMENTAS: Ferramenta[] = [
         total, mostrando: lista.length,
         os: lista.map((o) => ({
           numero: o.numero, cliente: nomeCli(o.cliente), status: o.status, prioridade: o.prioridade, descricao: t(o.descricao, 120),
-          agendada: dataBR(o.atividades[0]?.dataAgendada), tecnico: o.atividades[0]?.tecnico?.nome ?? null, previsao: dataBR(o.previsaoConclusao),
+          agendada: dataBR(o.atividades[0]?.dataAgendada), tecnico: o.atividades[0]?.tecnico?.nome ?? null, previsao: diaOuDataBR(o.previsaoConclusao),
         })),
       };
     },
   },
   {
     nome: "resumo_periodo",
-    descricao: "Resumo operacional de hoje, da semana (próximos 7 dias) ou do mês: OS abertas, atrasadas, agendadas e concluídas no período, e atividades por técnico.",
+    descricao: "Resumo operacional de hoje, da semana (segunda a domingo, a mesma semana da Agenda e das contas) ou do mês: OS abertas, atrasadas, agendadas e concluídas no período, e atividades por técnico.",
     entrada: z.object({ periodo: z.enum(["hoje", "semana", "mes"]) }).strict(),
     schema: { type: "object", properties: { periodo: { type: "string", enum: ["hoje", "semana", "mes"] } }, required: ["periodo"], additionalProperties: false },
     exige: [["ordens", "visualizar"]],
     executar: async (i, ctx) => {
       const agora = ctx.agora ?? new Date();
-      const ini = i.periodo === "mes" ? inicioMesBR(agora) : inicioHojeBR(agora);
-      const fim = i.periodo === "hoje" ? inicioHojeBR(agora, 1) : i.periodo === "semana" ? inicioHojeBR(agora, 7) : inicioMesBR(agora, 1);
+      // Fase 7: "semana" é a de segunda a domingo (a mesma da Agenda e da lista de contas), não os próximos 7 dias:
+      // "quantas visitas tem essa semana" dava um número aqui e outro na Agenda
+      const [ah, mh, dh] = chaveDiaBR(agora).split("-").map(Number);
+      const desdeSegunda = (new Date(Date.UTC(ah, mh - 1, dh)).getUTCDay() + 6) % 7;
+      const segunda = inicioHojeBR(agora, -desdeSegunda);
+      const ini = i.periodo === "mes" ? inicioMesBR(agora) : i.periodo === "semana" ? segunda : inicioHojeBR(agora);
+      const fim = i.periodo === "hoje" ? inicioHojeBR(agora, 1) : i.periodo === "semana" ? inicioHojeBR(agora, 7 - desdeSegunda) : inicioMesBR(agora, 1);
       const E = ctx.empresaId;
       const [abertas, atrasadas, concluidas, agendadas, porTecnico] = await Promise.all([
         prisma.ordemServico.count({ where: comEscopo({ empresaId: E, status: { in: [...ABERTAS] } }, escopoOs(ctx)) }),
@@ -274,11 +312,11 @@ export const FERRAMENTAS: Ferramenta[] = [
     schema: { type: "object", properties: { termo: { type: "string" } }, required: ["termo"], additionalProperties: false },
     exige: [["clientes", "visualizar"]],
     executar: async (i, ctx) => {
+      // Fase 7: sem acento, com erro de digitação, CNPJ com ou sem pontos (lib/ia/nomes-server)
+      const achados = await acharClientesIA(i.termo, ctx.empresaId, { take: 5 });
+      if (!achados.length) return { encontrados: 0, clientes: [], mensagem: `Nenhum cliente com "${t(i.termo, 80)}" nesta empresa.` };
       const lista = await prisma.cliente.findMany({
-        where: {
-          empresaId: ctx.empresaId,
-          OR: [{ nome: { contains: i.termo, mode: "insensitive" } }, { nomeFantasia: { contains: i.termo, mode: "insensitive" } }, { cpfCnpj: { contains: i.termo } }],
-        },
+        where: { empresaId: ctx.empresaId, id: { in: achados.map((c) => c.id) } },
         take: 5, orderBy: { nome: "asc" },
         // select explícito: nunca dados de acesso ao portal (senhas)
         select: {
@@ -306,8 +344,26 @@ export const FERRAMENTAS: Ferramenta[] = [
     exige: [["equipamentos", "visualizar"]],
     executar: async (i, ctx) => {
       const c = { contains: i.termo, mode: "insensitive" as const };
+      let where: any = { empresaId: ctx.empresaId, OR: [{ numeroSerie: c }, { patrimonio: c }, { marca: c }, { modelo: c }, { nome: c }] };
+      if (!(await prisma.equipamento.count({ where }))) {
+        // Fase 7: "split da UTI", "camara fria" (sem acento), "do hospital": cada palavra em algum campo, sem acento
+        const palavras = palavrasDaFala(normalizarFala(i.termo)).filter((p) => p.length >= 2);
+        const candidatos = palavras.length ? await prisma.equipamento.findMany({
+          where: { empresaId: ctx.empresaId }, take: 5000, orderBy: { atualizadoEm: "desc" },
+          select: {
+            id: true, numeroSerie: true, patrimonio: true, marca: true, modelo: true, nome: true, setor: true, localizacao: true,
+            unidade: { select: { nome: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
+          },
+        }) : [];
+        const ids = candidatos.filter((e) => {
+          // o local e o cliente também contam: "os equipamentos do hospital", "o split da loja centro"
+          const texto = ` ${normalizarFala([e.numeroSerie, e.patrimonio, e.marca, e.modelo, e.nome, e.setor, e.localizacao, e.unidade?.nome, e.unidade?.cliente?.nome, e.unidade?.cliente?.nomeFantasia].filter(Boolean).join(" "))} `;
+          return palavras.every((p) => texto.includes(` ${p}`));
+        }).map((e) => e.id);
+        where = { empresaId: ctx.empresaId, id: { in: ids } };
+      }
       const lista = await prisma.equipamento.findMany({
-        where: { empresaId: ctx.empresaId, OR: [{ numeroSerie: c }, { patrimonio: c }, { marca: c }, { modelo: c }, { nome: c }] },
+        where,
         take: 8, orderBy: { atualizadoEm: "desc" },
         select: {
           marca: true, modelo: true, nome: true, numeroSerie: true, patrimonio: true, tipo: true, capacidade: true, fluido: true,
@@ -335,7 +391,11 @@ export const FERRAMENTAS: Ferramenta[] = [
     executar: async (i, ctx) => {
       const where: any = { empresaId: ctx.empresaId };
       if (i.numero) where.numero = { contains: i.numero.trim().toUpperCase() };
-      if (i.cliente) where.cliente = { OR: [{ nome: { contains: i.cliente, mode: "insensitive" } }, { nomeFantasia: { contains: i.cliente, mode: "insensitive" } }] };
+      if (i.cliente) {
+        const achados = await acharClientesIA(i.cliente, ctx.empresaId);
+        if (!achados.length) return { encontrados: 0, contratos: [], mensagem: `Nenhum cliente com "${t(i.cliente, 80)}" nesta empresa.` };
+        where.clienteId = { in: achados.map((c) => c.id) };
+      }
       const lista = await prisma.contrato.findMany({
         where, take: 5, orderBy: { dataInicio: "desc" },
         select: {
