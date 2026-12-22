@@ -12,7 +12,8 @@ import path from "node:path";
 
 const URL = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
-const ARQUIVOS = ["2027-05-21_conciliacao_bancaria.sql", "2027-05-21_conciliacao_preferencias.sql"].map((f) => path.join(RAIZ, "prisma/sql", f));
+// PR4 da conciliação: o saldo do banco na importação (2 colunas a mais em extrato_importacoes)
+const ARQUIVOS = ["2027-05-21_conciliacao_bancaria.sql", "2027-05-21_conciliacao_preferencias.sql", "2027-06-24_conciliacao_saldo_banco.sql"].map((f) => path.join(RAIZ, "prisma/sql", f));
 const SCHEMA = `teste_conc_sql_${process.pid}`;
 const PRISMA = `teste_conc_sql_prisma_${process.pid}`;
 const TABELAS = ["extrato_importacoes", "extrato_itens", "conciliacoes", "conciliacao_preferencias"];
