@@ -7,7 +7,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { faixaDiaCivil, lerPeriodo, hojeBR, diaMais } from "@/lib/periodo";
 import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil, hojeDiaCivil, horaBR, inicioHojeBR } from "@/lib/fuso";
-import { CARD_SO_COBRANCAS, condCardPeriodoPagar, condCardPeriodoReceber, condPeriodoVencimento } from "@/lib/listas/filtros";
+import { CARD_SO_COBRANCAS, condCardPeriodoPagar, condCardPeriodoReceber, condPeriodoVencimento, NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
 import { whereAtividades } from "@/lib/atividades/lista";
 import { atividadesDoDia } from "@/lib/operacao/atividades-do-dia-server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
@@ -169,7 +169,7 @@ export async function dadosFluxo(empresaId: string, agora = new Date()): Promise
 /**
  * As VENDAS de cada mês do ano corrente (o "Gráfico de vendas" da Visão geral do Conta Azul; o "vendas por mês" do
  * Edione): as contas a receber pela data da venda, a competência (a mesma data da DRE); a conta sem competência vale
- * pelo vencimento. As mesmas contas do card "Total do período": só cobranças (sem o lançamento parcelado, que é o total
+ * pelo vencimento. As vendas da Visão de competência: só cobranças (sem o lançamento parcelado, que é o total
  * dividido), sem as canceladas e sem a renegociação (vale a cobrança original: o mesmo dinheiro não conta duas vezes).
  * Antes o gráfico somava pelo mês do VENCIMENTO, que é a cobrança, não a venda.
  */
@@ -181,7 +181,7 @@ export async function dadosFaturamento(empresaId: string, agora = new Date()) {
     return prisma.contaReceber.aggregate({
       where: {
         empresaId, excluidaEm: null,
-        AND: [CARD_SO_COBRANCAS, condCardPeriodoReceber("TOTAL", agora) ?? {}, { OR: [{ dataCompetencia: faixa }, { dataCompetencia: null, dataVencimento: faixa }] }] as object[],
+        AND: [CARD_SO_COBRANCAS, { status: { not: "CANCELADO" } }, NAO_E_RENEGOCIACAO, { OR: [{ dataCompetencia: faixa }, { dataCompetencia: null, dataVencimento: faixa }] }] as object[],
       },
       _sum: { valor: true },
     }).then((a) => Number(a._sum.valor ?? 0));
@@ -287,8 +287,8 @@ export async function dadosVencimentos(empresaId: string, ver: ReadonlySet<Fonte
       return [
         ...docs.map((d): ItemVencimento => ({ fonte: "veiculos", data: chaveDiaCivil(d.dataVencimento!), titulo: `${d.nome} · ${d.veiculo.placa}`, detalhe: "Frota", href: `/veiculos/${d.veiculo.id}/editar?aba=documentos` })),
         ...veiculos.flatMap((v) => [
-          ...(dentro(v.seguroVencimento) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.seguroVencimento!), titulo: `Seguro · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}/editar` }] : []),
-          ...(dentro(v.proximaRevisaoData) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.proximaRevisaoData!), titulo: `Revisão · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}/editar` }] : []),
+          ...(dentro(v.seguroVencimento) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.seguroVencimento!), titulo: `Seguro · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}/editar?aba=documentos` }] : []),
+          ...(dentro(v.proximaRevisaoData) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.proximaRevisaoData!), titulo: `Revisão · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}/editar?aba=manutencoes` }] : []),
         ]),
       ];
     }) : [],

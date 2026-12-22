@@ -180,7 +180,7 @@ function ordensServico(empresaId: string, conta: Contagem) {
       const sv = soma(o.id, "SERVICO"), pr = soma(o.id, "PRODUTO");
       return [o.numero, o.cliente?.cpfCnpj ?? "", o.cliente?.nome ?? "", o.unidade?.nome ?? "", o.contrato?.numero ?? "", o.orcamentoOrigem?.codigo ?? "",
         o.descricao, rotulo(LABELS_PRIORIDADE, o.prioridade), rotulo(LABELS_STATUS_OS, o.status), rotulo(LABELS_ORIGEM_OS, o.origem), o.responsavel?.nome ?? "",
-        dia(o.previsaoConclusao), instante(o.prazoExecucao), instante(o.dataInicio), instante(o.dataConclusao),
+        dia(o.previsaoConclusao), dia(o.prazoExecucao), instante(o.dataInicio), instante(o.dataConclusao),
         dinheiro(sv), dinheiro(pr), dinheiro(sv + pr), o.observacoes ?? "", instante(o.criadoEm), o.id];
     });
   }), conta);
@@ -206,7 +206,7 @@ function atividadesOs(empresaId: string, conta: Contagem) {
     },
   }));
   return csvEmPedacos(COLUNAS.os_atividades, mapear(lotes, (as) => as.map((a) => [
-    a.ordemServico.numero, a.titulo, rotulo(STATUS_ATIVIDADE, a.status), a.tecnico?.nome ?? "", instante(a.dataAgendada), instante(a.prazo),
+    a.ordemServico.numero, a.titulo, rotulo(STATUS_ATIVIDADE, a.status), a.tecnico?.nome ?? "", instante(a.dataAgendada), dia(a.prazo),
     instante(a.iniciadaEm), instante(a.concluidaEm), a.duracaoMin ?? "", a.observacao ?? "", a.resumo ?? "", a.id,
   ])), conta);
 }
@@ -218,7 +218,7 @@ function orcamentos(empresaId: string, conta: Contagem) {
   const lotes = emLotes((depoisDe, take) => prisma.orcamento.findMany({
     where: { empresaId, ...depois(depoisDe) }, orderBy: porId, take,
     select: {
-      id: true, codigo: true, nome: true, tipo: true, status: true, validadeEm: true, totalServicos: true, totalProdutos: true, desconto: true, tipoDesconto: true,
+      id: true, codigo: true, nome: true, tipo: true, status: true, validadeEm: true, totalServicos: true, totalProdutos: true, totalDespesas: true, desconto: true, tipoDesconto: true,
       valorIss: true, totalGeral: true, formaPagamento: true, condicaoPagamento: true, garantiaServico: true, garantiaPecas: true, enviadoEm: true,
       assinadoEm: true, assinadoPor: true, criadoEm: true,
       cliente: { select: { cpfCnpj: true, nome: true } }, unidade: { select: { nome: true } },
@@ -226,7 +226,7 @@ function orcamentos(empresaId: string, conta: Contagem) {
   }));
   return csvEmPedacos(COLUNAS.orcamentos, mapear(lotes, (os) => os.map((o) => [
     o.codigo, o.nome, o.cliente?.cpfCnpj ?? "", o.cliente?.nome ?? "", o.unidade?.nome ?? "", rotulo(LABELS_TIPO_ORCAMENTO, o.tipo), rotulo(LABELS_STATUS_ORCAMENTO, o.status),
-    dia(o.validadeEm), dinheiro(n(o.totalServicos)), dinheiro(n(o.totalProdutos)), desconto(o.desconto, o.tipoDesconto), dinheiro(n(o.valorIss)), dinheiro(n(o.totalGeral)),
+    dia(o.validadeEm), dinheiro(n(o.totalServicos)), dinheiro(n(o.totalProdutos)), dinheiro(n(o.totalDespesas)), desconto(o.desconto, o.tipoDesconto), dinheiro(n(o.valorIss)), dinheiro(n(o.totalGeral)),
     o.formaPagamento ?? "", o.condicaoPagamento ?? "", o.garantiaServico ?? "", o.garantiaPecas ?? "", instante(o.enviadoEm), instante(o.assinadoEm), o.assinadoPor ?? "",
     instante(o.criadoEm), o.id,
   ])), conta);

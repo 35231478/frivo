@@ -10,8 +10,10 @@ import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status"
 import {
   etiquetaDaLinha, ORIGENS_EXTRATO, pessoaDaLinha, ROTULO_AGENDAMENTO_EXTRATO, ROTULO_ORIGEM_EXTRATO, ROTULO_RECORRENCIA_EXTRATO, ROTULO_SITUACAO_EXTRATO,
   ROTULO_TIPO_EXTRATO, tipoDaLinha, type CardExtrato, type LinhaExtrato, type SituacaoExtrato, type TotaisExtrato,
+  valorNaLista,
 } from "@/lib/financeiro/extrato";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import { dicaDaParte } from "@/lib/financeiro/rateio-parte";
 import { categoriasDaLinha, centrosDaLinha, etiquetaDoRateio } from "@/lib/financeiro/rateio-filtro";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
@@ -52,6 +54,8 @@ export type LinhaExtratoTela = Pick<LinhaExtrato,
   | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId" | "conciliada" | "comprovante" | "contaBancariaId" | "lancamento"> & {
   /** Obrigatório de propósito: sem ele a conta rateada mostraria só a primeira categoria */
   rateio: LinhaExtrato["rateio"];
+  /** Obrigatório pelo mesmo motivo: sem ele a linha filtrada mostraria o valor cheio, e o total, a parte */
+  parte: LinhaExtrato["parte"];
 };
 
 export interface FiltrosExtratoTela {
@@ -180,7 +184,7 @@ function ExtratoTela(p: ExtratoViewProps) {
     className: inputFiltro(filtros[k]), "data-filtro": k,
   });
   const valorCls = (l: LinhaExtratoTela) => (l.tipo === "SAIDA" ? "text-atrasado" : "text-ink");
-  const valorTexto = (l: LinhaExtratoTela) => (l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(l.valor);
+  const valorTexto = (l: LinhaExtratoTela) => (l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(valorNaLista(l));
   const saldoCls = (l: LinhaExtratoTela) => (l.realizada ? (l.saldo < 0 ? "text-atrasado" : "text-ink") : "text-ink-subtle");
   const tipoTexto = (l: LinhaExtratoTela) => (l.origem === "SALDO_INICIAL" ? "" : ROTULO_TIPO_EXTRATO[tipoDaLinha(l)]);
   const idTransferencia = (l: LinhaExtratoTela) => (l.origem === "TRANSFERENCIA" ? transferenciaDaLinha(l.id) : null);
@@ -452,7 +456,7 @@ function ExtratoTela(p: ExtratoViewProps) {
                       </div>
                       <Resumo l={l} />
                       <div className="flex items-center justify-between gap-2 text-sm">
-                        <span className={cn("font-semibold tabular-nums", valorCls(l))} data-valor>{valorTexto(l)}</span>
+                        <span className={cn("font-semibold tabular-nums", valorCls(l))} data-valor title={dicaDaParte(l.parte, l.valor)}>{valorTexto(l)}</span>
                         <span className={cn("tabular-nums", saldoCls(l))} data-saldo>Saldo {valorSemMoeda(l.saldo)}</span>
                       </div>
                     </>
@@ -482,7 +486,7 @@ function ExtratoTela(p: ExtratoViewProps) {
                 data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.dia)}</span>,
                 resumo: <Resumo l={l} />,
                 situacao: <Situacao l={l} />,
-                valor: <span className={cn(PLANILHA.numero, "font-semibold", valorCls(l))} data-valor>{valorTexto(l)}</span>,
+                valor: <span className={cn(PLANILHA.numero, "font-semibold", valorCls(l))} data-valor title={dicaDaParte(l.parte, l.valor)}>{valorTexto(l)}</span>,
                 saldo: <span className={cn(PLANILHA.numero, saldoCls(l))} data-saldo>{valorSemMoeda(l.saldo)}</span>,
                 origem: <span className={PLANILHA.apagado} data-origem-lancamento>{l.lancamento ? ROTULO_ORIGEM_EXTRATO[l.lancamento.origem] : ""}</span>,
                 descricao: <span title={l.descricao}>{l.descricao}</span>,

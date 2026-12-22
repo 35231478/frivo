@@ -227,10 +227,20 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   });
   if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
 
-  // Cancelar (não excluir) para preservar histórico; paga, no todo ou em parte, não cancela (sumiria com a saída do caixa);
-  // a despesa de campo (reembolso) também não
-  const motivo = motivoNaoCancelarContaPagar(existente) ?? (temDespesaDeCampo(existente) ? MSG_CANCELAR_DESPESA_CAMPO : null);
-  if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
+  // Cancelar (não excluir) para preservar histórico; paga, no todo ou em parte, não cancela (sumiria com a saída do caixa)
+  const motivo = motivoNaoCancelarContaPagar(existente);
+  if (motivo) {
+    // Conciliado com o banco: o aviso é o da conciliação, que leva à linha do extrato (desfazer vem antes de estornar)
+    try {
+      await prisma.$transaction((tx) => exigirSemConciliacao(tx, { empresaId, alvo: { contasPagar: [id] }, acao: "cancelar" }));
+    } catch (e) {
+      if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
+      throw e;
+    }
+    return NextResponse.json({ erro: motivo }, { status: 409 });
+  }
+  // A despesa de campo (reembolso) também não se cancela por aqui
+  if (temDespesaDeCampo(existente)) return NextResponse.json({ erro: MSG_CANCELAR_DESPESA_CAMPO }, { status: 409 });
   // D12 (05/12): o motivo é pedido e fica na conta, com a mesma regra do cancelamento em lote
   const lido = lerMotivoCancelamento(await req.json().catch(() => null));
   if (lido.erro !== undefined) return NextResponse.json({ erro: lido.erro, campo: "motivo" }, { status: 400 });

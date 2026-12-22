@@ -12,7 +12,8 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { contasDoFiltro } from "@/lib/listas/filtros";
-import { consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta } from "@/lib/financeiro/lista-pagar-server";
+import { consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta, somaDoFiltroPagar } from "@/lib/financeiro/lista-pagar-server";
+import { parteDaContaPagar } from "@/lib/financeiro/rateio-parte";
 import { abasContasPagar } from "@/lib/financeiro/abas-contas-pagar";
 
 export const metadata: Metadata = { title: "Contas a pagar" };
@@ -38,7 +39,7 @@ export default async function ContasPagarPage({
   // P8: o filtro e a ordem num lugar só (a mesma do Exportar e da Relação). A origem "Despesa de veículo" busca antes os
   // ids das contas (o documento do veículo não tem FK na conta)
   const filtro = await filtroListaPagar(empresaId, sp, agora);
-  const { periodo, where, ordem } = filtro;
+  const { periodo, where, ordem, parte } = filtro;
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
 
   // Cards do período: só o período (busca e filtros do painel mexem só na lista). Abertos pelo
@@ -59,11 +60,11 @@ export default async function ContasPagarPage({
   });
   const statusGravado = sp.status === "VENCIDO" || sp.status === "PENDENTE";
   if (statusGravado) await marcarVencidas();
-  const [, total, agFiltrado, agAberto, aggCards, categorias, fornecedores, centros, contaPadraoId, contasBancarias] = await Promise.all([
+  const [, total, somaFiltrada, aggCards, categorias, fornecedores, centros, contaPadraoId, contasBancarias] = await Promise.all([
     statusGravado ? null : marcarVencidas(),
     prisma.contaPagar.count({ where }),
-    prisma.contaPagar.aggregate({ where, _sum: { valorTotal: true } }),
-    prisma.contaPagar.aggregate({ where: { AND: [where, { status: { in: ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] } }] }, _sum: { saldoRestante: true } }),
+    // O total e o que falta pagar no filtro (com categoria ou centro, só a parte filtrada da conta com rateio)
+    somaDoFiltroPagar(filtro),
     Promise.all(CARDS_PERIODO_PAGAR.map(soma)),
     // Todas (ativas e inativas): cor/nome das contas que já usam uma categoria inativa não somem
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true, tipo: true, grupo: true, grupoId: true, codigo: true }, orderBy: { nome: "asc" } }),
@@ -111,6 +112,7 @@ export default async function ContasPagarPage({
       contas={contas.map((c) => ({
         id: c.id, numero: c.numero, descricao: c.descricao,
         valorTotal: Number(c.valorTotal), valorPago: Number(c.valorPago), saldoRestante: Number(c.saldoRestante),
+        parte: parteDaContaPagar(c, c.rateios, parte),
         dataVencimento: c.dataVencimento ? new Date(c.dataVencimento).toISOString() : null, status: c.status,
         categoriaId: c.categoriaId ?? null, categoria: null,
         centroCusto: c.centroCusto ?? null,
@@ -153,7 +155,7 @@ export default async function ContasPagarPage({
       contasBancarias={contasBancarias} contasEscolhidas={contasDoFiltro(sp.contas)}
       categorias={categorias} centros={centros} fornecedores={fornecedores}
       total={total} pagina={pagina} porPagina={porPagina}
-      totalFiltrado={Number(agFiltrado._sum.valorTotal ?? 0)} totalAberto={Number(agAberto._sum.saldoRestante ?? 0)}
+      totalFiltrado={somaFiltrada.total} totalAberto={somaFiltrada.aberto}
       podeImportarNf={podeImportarNf}
       contaPadraoId={contaPadraoId}
       abas={abasContasPagar(u.permissoes, u.role)}

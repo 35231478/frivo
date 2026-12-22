@@ -94,10 +94,8 @@ function n(v: unknown): number {
 export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: MedicaoDocumentoProps) {
   // PC2-12: aberta pelo portal, a medição é a fatura do cliente ("Fatura 9001", sem o prefixo do escritório)
   const comoFatura = !!medicao.avulsa || fatura;
-  const desconto = Math.min(
-    n(medicao.valorTotal),
-    n(medicao.descontoValor) + n(medicao.valorTotal) * (n(medicao.descontoPercent) / 100),
-  );
+  // O que o total tem a menos que a soma dos itens (o desconto em % já arredondado no centavo)
+  const desconto = Math.max(0, Math.round((n(medicao.valorTotal) - n(medicao.valorLiquido)) * 100) / 100);
 
   // As retenções na fonte saem no documento: o boleto e a conta a receber vêm pelo valor já descontado delas
   const ret = calcularRetencoes(baseRetencoes(medicao), retencoesDaMedicao(medicao));

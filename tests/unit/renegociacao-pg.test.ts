@@ -8,8 +8,8 @@
  *    desfaz (sem dinheiro mexido), e desfazer devolve tudo;
  *  - a medição de origem: não fica paga pela fatura, não cancela, não muda retenções; fica PAGA quando a
  *    renegociação é quitada — inclusive renegociação de renegociação;
- *  - MESMO NÚMERO: a receber depois = saldos + juros + multa − desconto; recebido, faturado e Total do
- *    período iguais; desfazer volta tudo ao que era.
+ *  - MESMO NÚMERO: a receber depois = saldos + juros + multa − desconto; recebido e faturado iguais; o Total do
+ *    período troca a original pelas parcelas; desfazer volta tudo ao que era.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/renegociacao-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -350,7 +350,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     expect((await prisma.medicao.findUnique({ where: { id: med } })).status).toBe("PAGO");
   });
 
-  it("MESMO NÚMERO: a receber depois = saldos + juros + multa − desconto; recebido, faturado e Total do período iguais; desfazer volta tudo", async () => {
+  it("MESMO NÚMERO: a receber depois = saldos + juros + multa − desconto; recebido e faturado iguais; o Total do período troca a original pelas parcelas; desfazer volta tudo", async () => {
     logar("e2");
     const fin = await import("@/lib/financeiro-server");
     const dash = await import("@/lib/dashboard/dados");
@@ -383,8 +383,8 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     expect(depois.dash).toEqual({ recebido: 400, aReceber: 1160, vencidos: 0, faturado: 1500 });
     expect(depois.dash.aReceber).toBe(antes.dash.aReceber + 50 + 20 - 10);
     expect(depois.recebidoMes).toBe(antes.recebidoMes);
-    // Total do período (todo): a renegociação não soma de novo
-    expect(depois.total).toEqual(antes.total);
+    // Total do período (todo): a renegociada sai e as parcelas novas entram: 400 que já tinham entrado + 580 + 580
+    expect(depois.total).toEqual({ v: 1560, q: 3 });
     // A lista mostra as parcelas novas e as originais como "Renegociada"; o total do filtro não soma em dobro
     const lista: any = await PaginaCR({ searchParams: Promise.resolve({ periodo: "todos" }) });
     expect(lista.props.contas.map((c: any) => [c.numero, c.status, c.renegociacao, c.renegociadaEmNumero]).sort()).toEqual([

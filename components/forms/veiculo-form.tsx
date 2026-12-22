@@ -33,7 +33,7 @@ import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { mostrarOpcaoInativo } from "@/lib/cadastros/regras-arquivar";
 import { proximaRevisaoAposManutencao } from "@/lib/veiculos/revisao";
 import { DICA_RESPONSAVEL_DO_VEICULO } from "@/lib/veiculos/responsavel-padrao";
-import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, rotuloVencendo, tipoTemDespesa } from "@/lib/veiculos/despesas";
+import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, diasParaVencer, rotuloVencendo, tipoTemDespesa } from "@/lib/veiculos/despesas";
 import { chaveHojeBR } from "@/lib/fuso";
 import { equipesDoMotorista, type EquipeResumo } from "@/lib/veiculos/equipe-do-motorista";
 
@@ -318,7 +318,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                       </button>
                     )}
                     {vencido && <span className="text-xs font-semibold bg-atrasado-claro text-atrasado-texto px-2 py-0.5 rounded-full">Vencido</span>}
-                    {alerta && <span className="text-xs font-semibold bg-atencao-claro text-atencao-texto px-2 py-0.5 rounded-full">{rotuloVencendo(diasAviso)}</span>}
+                    {alerta && <span className="text-xs font-semibold bg-atencao-claro text-atencao-texto px-2 py-0.5 rounded-full">{rotuloVencendo(diasParaVencer(doc.dataVencimento!, chaveHojeBR()))}</span>}
                     {conta && (
                       <Link href={`/financeiro/contas-pagar/${doc.contaPagarId}`} target="_blank" className="text-xs text-acento hover:underline inline-flex items-center gap-1" data-conta-despesa>
                         Conta a pagar {conta.numero} <ExternalLink className="w-3 h-3" />

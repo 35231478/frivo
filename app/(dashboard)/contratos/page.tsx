@@ -7,7 +7,7 @@ import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
-import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
+import { equivalenteEmMeses } from "@/lib/financeiro/contrato-previsao";
 import { whereContratos } from "@/lib/listas/filtros";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ContratosListaClient } from "@/components/contratos/contratos-lista-client";
@@ -91,9 +91,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
     prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
   ]);
 
-  // D1: o valor é o de cada cobrança; no total, o equivalente por mês (trimestral R$ 900 = R$ 300/mês)
-  const porMes = (grupos: { periodicidade: string; _sum: { valorMensal: unknown } }[]) =>
-    Math.round(grupos.reduce((a, g) => a + Number(g._sum.valorMensal ?? 0) / passoCobranca(g.periodicidade), 0) * 100) / 100;
+  const porMes = (grupos: Parameters<typeof equivalenteEmMeses>[0]) => equivalenteEmMeses(grupos, 1);
   const qtd = (grupos: { _count: { _all: number } }[]) => grupos.reduce((a, g) => a + g._count._all, 0);
   const valorMensalAtivos = porMes(gAtivos);
   const cartoes = {
@@ -136,8 +134,9 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       pagina={pagina}
       porPagina={porPagina}
       somaMensalFiltrada={porMes(agregadoFiltrado)}
+      somaAnualFiltrada={equivalenteEmMeses(agregadoFiltrado, 12)}
       resumo={{
-        ativos: cartoes.ativos.q, valorMensalTotal: valorMensalAtivos, valorAnualTotal: valorMensalAtivos * 12,
+        ativos: cartoes.ativos.q, valorMensalTotal: valorMensalAtivos, valorAnualTotal: equivalenteEmMeses(gAtivos, 12),
         vencendo: cartoes.vencendo.q, vencidos: cartoes.vencidos.q, diasAviso, cartoes,
       }}
       hoje={hojeChave}

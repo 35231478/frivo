@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { inicioDiaBR } from "@/lib/fuso";
 
 /**
  * D1 — Relatório mensal consolidado do contrato: a medição mensal leva junto, para o
@@ -43,8 +44,9 @@ export async function dadosRelatorioMensalContrato(medicaoId: string): Promise<R
   });
   if (!med?.contratoId || !med.mes || !med.ano) return null;
 
-  const inicioMes = new Date(med.ano, med.mes - 1, 1);
-  const fimMes = new Date(med.ano, med.mes, 0, 23, 59, 59, 999);
+  // O mês é o de Brasília: a OS concluída às 23h30 do último dia é dele
+  const inicioMes = inicioDiaBR(med.ano, med.mes - 1, 1);
+  const fimMes = inicioDiaBR(med.ano, med.mes, 1);
 
   // DOC-44: o contrato, as OS do mês e a próxima manutenção não dependem uma da outra: em paralelo
   const [contrato, oss, proxima] = await Promise.all([
@@ -53,7 +55,7 @@ export async function dadosRelatorioMensalContrato(medicaoId: string): Promise<R
       select: { numero: true, valorMensal: true },
     }),
     prisma.ordemServico.findMany({
-      where: { empresaId: med.empresaId, contratoId: med.contratoId, status: "CONCLUIDA", dataConclusao: { gte: inicioMes, lte: fimMes } },
+      where: { empresaId: med.empresaId, contratoId: med.contratoId, status: "CONCLUIDA", dataConclusao: { gte: inicioMes, lt: fimMes } },
       orderBy: { dataConclusao: "asc" },
       include: {
         itensOrcamento: { where: { executado: true }, orderBy: { id: "asc" } },

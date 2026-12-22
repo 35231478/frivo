@@ -7,7 +7,7 @@ import { protegerFormula } from "@/lib/exportacao/formula";
 import { categoriasDaLinha, centrosDaLinha } from "@/lib/financeiro/rateio-filtro";
 import { dinheiro } from "@/lib/exportacao/arquivos";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
-import { pessoaDaLinha, ROTULO_SITUACAO_EXTRATO, ROTULO_TIPO_EXTRATO, tipoDaLinha } from "@/lib/financeiro/extrato";
+import { pessoaDaLinha, ROTULO_SITUACAO_EXTRATO, ROTULO_TIPO_EXTRATO, tipoDaLinha, valorNaLista } from "@/lib/financeiro/extrato";
 
 /**
  * Exportar do extrato: a lista da tela inteira (período, conta e filtros da URL), não só a página visível, com o saldo
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
   for (const l of e.visiveis) {
     linhas.push([
       formatarData(l.dia), l.parcela ? `${l.parcela} - ${l.descricao}` : l.descricao, ROTULO_SITUACAO_EXTRATO[l.situacao],
-      reais(l.tipo === "SAIDA" ? -l.valor : l.valor), reais(l.saldo), pessoaDaLinha(l),
+      reais(l.tipo === "SAIDA" ? -valorNaLista(l) : valorNaLista(l)), reais(l.saldo), pessoaDaLinha(l),
       categoriasDaLinha(l, categorias), centrosDaLinha(l, (id) => centro.get(id)),
       l.origem === "SALDO_INICIAL" ? "" : ROTULO_TIPO_EXTRATO[tipoDaLinha(l)], l.numero,
       l.contaBancariaId ? conta.get(l.contaBancariaId) ?? "" : "(Em branco)",

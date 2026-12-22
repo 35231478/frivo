@@ -30,6 +30,8 @@ import {
 } from "@/lib/ia/base";
 import { LABELS_STATUS_CONTRATO, LABELS_STATUS_OS, LABELS_TIPO_CONTRATO } from "@/lib/utils";
 import { whereContratos } from "@/lib/listas/filtros";
+import { SEM_AVALIACAO } from "@/lib/clientes/satisfacao";
+import { satisfacaoDosClientes } from "@/lib/clientes/satisfacao-server";
 
 const CONTAS: Unidade = ["conta", "contas"];
 
@@ -286,7 +288,7 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
   const osDaLista = { AND: [osDoCliente, { status: { not: "CANCELADA" as const } }] };
   const contratosDaLista = whereContratos(ctx.empresaId, { clienteId: id });
 
-  const [cli, os, osTotal, osAbertas, equipamentos, equipTotal, avaliacoes, contratos, contratosTotal, faturas] = await Promise.all([
+  const [cli, os, osTotal, osAbertas, equipamentos, equipTotal, avaliacoes, contratos, contratosTotal, faturas, satisfacao] = await Promise.all([
     prisma.cliente.findFirst({
       where: { id, empresaId: ctx.empresaId },
       select: {
@@ -305,8 +307,9 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
       select: { id: true, nome: true, marca: true, modelo: true, setor: true, localizacao: true, garantiaAte: true },
     }) : [],
     verEquip ? prisma.equipamento.count({ where: { empresaId: ctx.empresaId, unidade: { clienteId: id }, ativo: true } }) : 0,
+    // as últimas para citar; a média e a quantidade são as da ficha do cliente (satisfacaoDosClientes)
     verOs ? prisma.osAceite.findMany({
-      where: { empresaId: ctx.empresaId, avaliacao: { not: null }, ordemServico: osDoCliente }, orderBy: { confirmadoEm: "desc" }, take: 5,
+      where: { empresaId: ctx.empresaId, situacao: "CONFIRMADO", avaliacao: { not: null }, ordemServico: osDaLista }, orderBy: { confirmadoEm: "desc" }, take: 5,
       select: { avaliacao: true, avaliacaoComentario: true, confirmadoEm: true, ordemServico: { select: { id: true, numero: true } } },
     }) : [],
     verContratos ? prisma.contrato.findMany({
@@ -319,6 +322,7 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
       where: { empresaId: ctx.empresaId, clienteId: id }, orderBy: { criadoEm: "desc" }, take: 5,
       select: { id: true, numero: true, status: true, valorTotal: true, criadoEm: true },
     }) : [],
+    verOs ? satisfacaoDosClientes(ctx.empresaId, [id], { id: ctx.usuarioId, role: ctx.role, permissoes: ctx.permissoes }) : null,
   ]);
   if (!cli) return { encontrado: false, mensagem: "Cliente não encontrado nesta empresa." };
 
@@ -329,7 +333,7 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
     ])
     : [null, null];
 
-  const notas = avaliacoes.map((a) => a.avaliacao!).filter((n) => n > 0);
+  const notas = satisfacao?.get(id) ?? SEM_AVALIACAO;
   const listas = [
     verOs ? lista("Ordens de serviço", `/ordens?clienteId=${cli.id}`, osTotal, os.map((o) => ({
       rotulo: o.numero, detalhe: [LABELS_STATUS_OS[o.status] ?? o.status, dataBR(o.criadoEm), t(o.descricao, 80)].filter(Boolean).join(" · "), href: `/ordens/${o.id}`,
@@ -356,8 +360,8 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
     },
     os: verOs ? { total: osTotal, abertas: osAbertas } : undefined,
     avaliacoes: verOs ? {
-      quantidade: notas.length,
-      media: notas.length ? Math.round((notas.reduce((s, n) => s + n, 0) / notas.length) * 10) / 10 : null,
+      quantidade: notas.avaliacoes,
+      media: notas.media,
       ultimas: avaliacoes.map((a) => ({ nota: a.avaliacao, comentario: t(a.avaliacaoComentario, 200), os: a.ordemServico.numero, data: dataBR(a.confirmadoEm), href: `/ordens/${a.ordemServico.id}` })),
     } : undefined,
     faturas: valores ? faturas.map((m) => ({ numero: m.numero, status: m.status, valor: num(m.valorTotal), data: dataBR(m.criadoEm), href: `/financeiro/faturas/${m.id}` })) : undefined,

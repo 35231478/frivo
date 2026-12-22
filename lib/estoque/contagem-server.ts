@@ -48,9 +48,39 @@ export async function saldoEm(db: Tx | typeof prisma, empresaId: string, produto
  * veículo naquele momento (lib/estoque/veiculo). Sem contagem aprovada anterior (a PRIMEIRA contagem do veículo):
  * a própria quantidade contada, sem diferença; a contagem vira a base e o saldo da empresa não muda.
  */
-async function saldoSistemaDoVeiculo(db: Tx, empresaId: string, veiculoId: string, produtoId: string, contado: number, quando: Date): Promise<number> {
+async function saldoSistemaDoVeiculo(db: Tx | typeof prisma, empresaId: string, veiculoId: string, produtoId: string, contado: number, quando: Date): Promise<number> {
   const s = (await saldosDoVeiculo(empresaId, veiculoId, [produtoId], db, quando)).get(produtoId);
   return s ?? arred(contado);
+}
+
+/**
+ * O saldo do sistema de cada item (id → saldo), com o que OUTRAS contagens do mesmo local corrigiram depois que ele foi
+ * contado: o produto contado em duas contagens não é ajustado duas vezes. No veículo com estoque ligado, o saldo dele
+ * naquele momento, relido (a base pode ser de outra contagem); no resto, o da hora da contagem mais esses ajustes.
+ */
+async function saldosCorrigidos(
+  db: Tx | typeof prisma, c: { id: string; empresaId: string; localTipo: string; veiculoId: string | null; situacao: string },
+  itens: { id: string; produtoId: string; quantidade: unknown; saldoSistema: unknown; contadoEm: Date | null; situacao: string }[],
+): Promise<Map<string, number | null>> {
+  const saldos = new Map(itens.map((i) => [i.id, i.saldoSistema == null ? null : arred(Number(i.saldoSistema))] as [string, number | null]));
+  const pendentes = c.situacao === "CONFERENCIA" ? itens.filter((i) => i.situacao === "PENDENTE" && i.quantidade != null && i.contadoEm) : [];
+  if (!pendentes.length) return saldos;
+  const outros = await db.contagemEstoqueItem.findMany({
+    where: { empresaId: c.empresaId, produtoId: { in: pendentes.map((i) => i.produtoId) }, situacao: "APROVADO", contagemId: { not: c.id }, contagem: { localTipo: c.localTipo, veiculoId: c.veiculoId } },
+    select: { produtoId: true, aprovadoEm: true, movimentacaoId: true },
+  });
+  const mexidos = pendentes.filter((i) => outros.some((o) => o.produtoId === i.produtoId && o.aprovadoEm && o.aprovadoEm > i.contadoEm!));
+  if (!mexidos.length) return saldos;
+  if (c.localTipo === "VEICULO" && c.veiculoId && await controlaEstoqueVeiculo(c.empresaId, db)) {
+    for (const i of mexidos) saldos.set(i.id, await saldoSistemaDoVeiculo(db, c.empresaId, c.veiculoId, i.produtoId, Number(i.quantidade), i.contadoEm!));
+    return saldos;
+  }
+  const ajustes = await db.movimentacaoEstoque.findMany({
+    where: { empresaId: c.empresaId, id: { in: outros.map((o) => o.movimentacaoId).filter((x): x is string => !!x) } }, select: { produtoId: true, quantidade: true, data: true },
+  });
+  for (const i of mexidos)
+    saldos.set(i.id, arred((saldos.get(i.id) ?? 0) + ajustes.filter((a) => a.produtoId === i.produtoId && a.data > i.contadoEm!).reduce((s, a) => s + Number(a.quantidade), 0)));
+  return saldos;
 }
 
 /* ───────── Quem pode contar (o seletor do "Nova contagem") ───────── */
@@ -239,13 +269,14 @@ export async function conferenciaDaContagem(ator: AtorContagem, id: string) {
   const itens = await prisma.contagemEstoqueItem.findMany({
     where: { contagemId: id }, orderBy: { produto: { nome: "asc" } },
     select: {
-      id: true, quantidade: true, saldoSistema: true, custoUnitario: true, situacao: true, incluido: true, recontagens: true,
+      id: true, produtoId: true, quantidade: true, saldoSistema: true, custoUnitario: true, situacao: true, incluido: true, recontagens: true,
       contadoEm: true, contadoPorId: true, aprovadoEm: true, aprovadoPorId: true, movimentacaoId: true,
       produto: { select: { id: true, nome: true, codigo: true, unidade: true } },
     },
   });
+  const saldos = await saldosCorrigidos(prisma, c, itens);
   const linhas = itens.map((i) => {
-    const base = { quantidade: i.quantidade == null ? null : arred(Number(i.quantidade)), saldoSistema: i.saldoSistema == null ? null : arred(Number(i.saldoSistema)), custoUnitario: i.custoUnitario == null ? null : Number(i.custoUnitario) };
+    const base = { quantidade: i.quantidade == null ? null : arred(Number(i.quantidade)), saldoSistema: saldos.get(i.id) ?? null, custoUnitario: i.custoUnitario == null ? null : Number(i.custoUnitario) };
     return {
       id: i.id, produtoId: i.produto.id, nome: i.produto.nome, codigo: i.produto.codigo, unidade: i.produto.unidade, ...base,
       diferenca: diferencaDoItem(base), valor: valorDaDiferenca(base), situacao: i.situacao as SituacaoItem, incluido: i.incluido,
@@ -275,13 +306,20 @@ export async function conferenciaDaContagem(ator: AtorContagem, id: string) {
 export async function decidirContagem(ator: AtorContagem, id: string, d: DecidirContagem, agora = new Date()) {
   if (!podeAprovarContagem(ator)) throw new ErroContagem("Contagem não encontrada.", 404);
   return prisma.$transaction(async (tx) => {
+    // Uma decisão por vez na empresa: duas contagens do mesmo produto não lançam a mesma diferença juntas
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contagem-estoque:${ator.empresaId}`}))`;
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contagem-estoque-item:${id}`}))`;
     const c = await contagemDaEmpresa(tx, ator.empresaId, id);
     if (c.situacao !== "CONFERENCIA") throw new ErroContagem(c.situacao === "ABERTA" ? "A contagem ainda está sendo feita." : "A contagem já foi encerrada.", 409);
-    const itens = await tx.contagemEstoqueItem.findMany({
+    const gravados = await tx.contagemEstoqueItem.findMany({
       where: { contagemId: id },
-      select: { id: true, produtoId: true, quantidade: true, saldoSistema: true, situacao: true, contadoPorId: true, produto: { select: { nome: true } } },
+      select: { id: true, produtoId: true, quantidade: true, saldoSistema: true, contadoEm: true, situacao: true, contadoPorId: true, produto: { select: { nome: true } } },
     });
+    const saldos = await saldosCorrigidos(tx, c, gravados);
+    const itens = gravados.map((i) => ({ ...i, saldoSistema: saldos.get(i.id) ?? null }));
+    // O saldo corrigido fica no item: a conferência de depois mostra a diferença que foi mesmo lançada
+    for (const [n, i] of itens.entries())
+      if (i.saldoSistema != null && i.saldoSistema !== Number(gravados[n].saldoSistema)) await tx.contagemEstoqueItem.update({ where: { id: i.id }, data: { saldoSistema: i.saldoSistema } });
     const porId = new Map(itens.map((i) => [i.id, i]));
     const pendentesComDiferenca = itens.filter((i) => i.situacao === "PENDENTE" && i.quantidade != null && arred(Number(i.quantidade) - Number(i.saldoSistema ?? 0)) !== 0);
     const recontar = [...new Set(d.recontar ?? [])];

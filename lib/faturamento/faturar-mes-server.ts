@@ -18,9 +18,8 @@ import type { Cliente, Contrato } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { inicioDiaBR } from "@/lib/fuso";
 import { enviarMedicao } from "@/lib/email";
-import { valoresPrevistos } from "@/lib/contratos/valor-parcela-server";
 import { contratoCobraNaCompetencia, passoCobranca, rotuloReferencia, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
-import { cobrancaDoContrato, contaLancadaDoContrato, gerarMedicaoDeContratos, montarFatura, type ResultadoMedicaoContrato } from "@/lib/faturamento/medicao-contrato-server";
+import { cobrancaDoContrato, contaLancadaDoContrato, gerarMedicaoDeContratos, montarFatura, valoresPrevistos, type ResultadoMedicaoContrato } from "@/lib/faturamento/medicao-contrato-server";
 import { faturaDaOs, faturaDoOrcamento, numeroFatura, SELECT_ORC } from "@/lib/faturamento/fatura";
 import { itensFaturaveisDaOs, orcamentoJaFaturado, osJaFaturada } from "@/lib/faturamento-os";
 import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
@@ -75,7 +74,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
       select: { clienteId: true },
     })).map((m) => m.clienteId),
   );
-  const previstos = await valoresPrevistos(prisma, devidos.map((c) => c.id), ano, mes);
+  const previstos = await valoresPrevistos(devidos.map((c) => c.id), ano, mes);
   for (const ct of devidos) {
     if (ct.faturamentoAutomatico && ct.faturamentoAdicionais === "CONSOLIDADO") consolidadoAuto.add(ct.id);
     if (clientesComConsolidada.has(ct.clienteId)) continue;

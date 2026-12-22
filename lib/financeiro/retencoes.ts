@@ -1,4 +1,5 @@
 import { ratearDesconto } from "@/lib/nfse/nota";
+import { round2 } from "@/lib/orcamentos/calculo";
 
 /**
  * Retenções na fonte do faturamento (medição): ISS retido + IR, PIS, COFINS, CSLL e INSS opcionais.
@@ -32,10 +33,23 @@ export function calcularRetencoes(base: number, r: Retencoes): Detalhamento {
   for (const def of RETENCOES) {
     const a = r[def.chave];
     if (a == null) continue;
-    linhas.push({ chave: def.chave, rotulo: def.rotulo, aliquota: a, valor: Math.round((b * a) / 100) / 100 });
+    linhas.push({ chave: def.chave, rotulo: def.rotulo, aliquota: a, valor: round2((b * a) / 10_000) });
   }
   const total = linhas.reduce((s, l) => s + centavos(l.valor), 0);
   return { bruto: b / 100, linhas, total: total / 100, liquido: (b - total) / 100 };
+}
+
+/** Quanto de um lançamento vale (22/12: a parcela cancelada leva a parte dela do imposto retido), em centavos */
+export interface Proporcao { parte: number; todo: number }
+export const naProporcao = (valor: number, p: Proporcao) =>
+  (p.parte >= p.todo || p.todo <= 0 ? valor : Math.round((centavos(valor) * p.parte) / p.todo) / 100);
+/** A nota e cada imposto na proporção do que vale (as alíquotas não mudam); inteira, volta como veio */
+export function retencoesNaProporcao(d: Detalhamento, p: Proporcao): Detalhamento {
+  if (p.parte >= p.todo || p.todo <= 0) return d;
+  const bruto = naProporcao(d.bruto, p);
+  const linhas = d.linhas.map((l) => ({ ...l, valor: naProporcao(l.valor, p) }));
+  const total = linhas.reduce((s, l) => s + centavos(l.valor), 0);
+  return { bruto, linhas, total: total / 100, liquido: (centavos(bruto) - total) / 100 };
 }
 
 /** O que está gravado na medição (Decimal/number/null) → alíquotas por chave */

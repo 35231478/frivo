@@ -450,6 +450,8 @@ export async function conciliar({ empresaId, notaId, escolhas, financeiro, ...po
   empresaId: string; notaId: string; escolhas: Escolha[]; financeiro?: FinanceiroRascunho;
 } & Poderes) {
   return prisma.$transaction(async (tx) => {
+    // Trava a nota: um lançamento em curso termina antes, e o rascunho não a devolve para "Conciliada" (lançaria de novo)
+    await tx.$queryRaw`SELECT id FROM notas_compra WHERE id = ${notaId} AND empresa_id = ${empresaId} FOR UPDATE`;
     const nota = await tx.notaCompra.findFirst({ where: { id: notaId, empresaId }, select: { id: true, status: true, categoriaId: true, centroCustoId: true } });
     if (!nota) throw new ErroNota("Nota não encontrada.", 404);
     if (nota.status === "LANCADA") throw new ErroNota("Nota já lançada: os vínculos não mudam mais.", 409);

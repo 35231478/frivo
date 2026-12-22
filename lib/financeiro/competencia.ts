@@ -7,7 +7,9 @@
  *  - RECEITA: a conta a receber avulsa ou o lançamento parcelado uma vez só ("3x", com a soma das parcelas
  *    não canceladas; as parcelas não entram). Ficam fora a cancelada, a excluída e a renegociação (vale a cobrança original, como no total do receber);
  *  - DESPESA: a conta a pagar não cancelada; a da repetição, cada ocorrência; a parcelada (P1 do pagar) uma vez só,
- *    pela 1ª parcela, que é o lançamento ("3x", com a soma das parcelas não canceladas, mesmo com a 1ª cancelada).
+ *    pela 1ª parcela, que é o lançamento ("3x", com a soma das parcelas não canceladas, mesmo com a 1ª cancelada);
+ *  - ENCARGO DA BAIXA (22/12, como no Conta Azul): o lançamento vale pelo valor dele; juros, multa, desconto e tarifa são
+ *    linhas à parte, na data da baixa e na categoria padrão de cada um (lib/financeiro/encargos-baixa).
  *
  * A data (nada é gravado nas contas antigas):
  *  - receita: a data de competência; sem ela, o vencimento (a regra do receber); sem os dois, o dia em que foi criada;
@@ -18,6 +20,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { passaClassificacao, type ClassificacaoRateio } from "@/lib/financeiro/rateio-filtro";
 import { hrefContaPagar, noPeriodo, type DiasPeriodo } from "@/lib/financeiro/movimentos";
+import { ladoDoEncargo, rotuloEncargo, type OperacaoEncargo } from "@/lib/financeiro/encargos-baixa";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 const reais = (c: number) => c / 100;
@@ -62,16 +65,36 @@ export interface DespesaCompetencia {
   nome: string;
 }
 
+/** Um encargo de uma baixa (juros, multa, desconto, tarifa), com a conta dele */
+export interface EncargoCompetencia {
+  /** O recebimento, o pagamento ou a renegociação de onde o encargo veio */
+  baixaId: string;
+  operacao: OperacaoEncargo;
+  lista: "receber" | "pagar";
+  contaId: string;
+  /** A data da baixa ("AAAA-MM-DD") */
+  dia: string;
+  valor: number;
+  numero: string; descricao: string; nome: string;
+  categoriaId: string;
+  centroCustoId: string | null;
+  rateio?: ClassificacaoRateio;
+}
+
 export interface LinhaCompetencia {
-  /** "cr-<id>" (receita) ou "cp-<id>" (despesa) */
+  /** "cr-<id>" (receita) ou "cp-<id>" (despesa); no encargo da baixa, "cr-<id>~<operação>~<baixa>" */
   id: string;
   contaId: string;
   lista: "receber" | "pagar";
   tipo: "ENTRADA" | "SAIDA";
   /** A competência ("AAAA-MM-DD") */
   dia: string;
-  /** Sempre positivo; a despesa sai com sinal na tela */
+  /** Sempre positivo; a despesa sai com sinal na tela. Com filtro de categoria ou centro, a parte filtrada do rateio */
   valor: number;
+  /** O valor inteiro do lançamento, quando `valor` é só a parte filtrada */
+  valorCheio?: number;
+  /** Juros, multa, desconto ou tarifa de uma baixa (a conta é a do lançamento) */
+  encargo?: OperacaoEncargo;
   origem: OrigemCompetencia;
   numero: string; descricao: string; nome: string;
   /** "1x", "3x" (o lançamento parcelado) */
@@ -139,6 +162,18 @@ export function linhaDaDespesa(c: DespesaCompetencia): LinhaCompetencia {
     repeticao: !!c.recorrenciaId,
     categoriaId: c.categoriaId ?? null, categoria: null, centroCustoId: c.centroCustoId ?? null, ...(c.rateio && { rateio: c.rateio }),
     href: hrefContaPagar(c.id), origemFrivo: null,
+  };
+}
+
+/** O encargo como linha: abre a mesma conta, na data da baixa e com a categoria dele (do rateio, só os centros) */
+export function linhaDoEncargo(e: EncargoCompetencia): LinhaCompetencia {
+  return {
+    id: `${e.lista === "receber" ? "cr" : "cp"}-${e.contaId}~${e.operacao}~${e.baixaId}`, contaId: e.contaId, lista: e.lista, tipo: ladoDoEncargo(e.operacao),
+    dia: e.dia, valor: reais(cent(e.valor)), encargo: e.operacao, origem: "LANCAMENTO", numero: e.numero,
+    descricao: `${rotuloEncargo(e.operacao)}: ${e.descricao}`, nome: e.nome, condicao: "1x", repeticao: false,
+    categoriaId: e.categoriaId, categoria: rotuloEncargo(e.operacao), centroCustoId: e.centroCustoId,
+    ...(e.rateio?.centros.length && { rateio: { categorias: [], centros: e.rateio.centros } }),
+    href: e.lista === "receber" ? hrefContaReceber(e.contaId) : hrefContaPagar(e.contaId), origemFrivo: null,
   };
 }
 
@@ -212,12 +247,19 @@ export interface Competencia {
 }
 
 export function montarCompetencia(p: {
-  receitas: ReceitaCompetencia[]; despesas: DespesaCompetencia[]; dias: DiasPeriodo;
+  receitas: ReceitaCompetencia[]; despesas: DespesaCompetencia[]; encargos?: EncargoCompetencia[]; dias: DiasPeriodo;
+  /** A parte da linha no filtro de categoria e centro (a conta com rateio); sem ela, o valor inteiro */
+  parte?: (l: LinhaCompetencia) => number;
   filtros: FiltrosCompetencia; ordem?: OrdemCompetencia; dir?: "asc" | "desc";
 }): Competencia {
-  const todas = [...p.receitas.map(linhaDaReceita), ...p.despesas.filter((d) => !ehParcelaDeOutroLancamento(d)).map(linhaDaDespesa)].filter((l) => noPeriodo(l.dia, p.dias));
+  const todas = [...p.receitas.map(linhaDaReceita), ...p.despesas.filter((d) => !ehParcelaDeOutroLancamento(d)).map(linhaDaDespesa),
+    ...(p.encargos ?? []).map(linhaDoEncargo)].filter((l) => noPeriodo(l.dia, p.dias));
   // A faixa soma o que passa nos filtros; a parte escolhida nela (card) só filtra a lista, como no Contas a receber
-  const filtradas = todas.filter((l) => linhaPassaCompetencia(l, p.filtros));
+  const filtradas = todas.filter((l) => linhaPassaCompetencia(l, p.filtros)).flatMap((l) => {
+    const valor = p.parte?.(l) ?? l.valor;
+    // A categoria e o centro pedidos podem estar em linhas diferentes do rateio: aí nada da conta é dos dois
+    return valor === l.valor ? [l] : valor > 0 ? [{ ...l, valor, valorCheio: l.valor }] : [];
+  });
   const lado = p.filtros.card === "RECEITAS" ? "ENTRADA" : p.filtros.card === "DESPESAS" ? "SAIDA" : null;
   const visiveis = ordenarCompetencia(lado ? filtradas.filter((l) => l.tipo === lado) : filtradas, p.ordem ?? "competencia", p.dir ?? "asc");
   const pessoas = [...new Set(todas.map((l) => l.nome).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
@@ -226,7 +268,8 @@ export function montarCompetencia(p: {
 
 /** O id da conta e a lista dela, de um id de linha ("cr-…", "cp-…") */
 export function contaDaLinhaCompetencia(id: string): { lista: "receber" | "pagar"; id: string } | null {
-  if (id.startsWith("cr-")) return { lista: "receber", id: id.slice(3) };
-  if (id.startsWith("cp-")) return { lista: "pagar", id: id.slice(3) };
+  const conta = id.slice(3).split("~")[0];
+  if (id.startsWith("cr-")) return { lista: "receber", id: conta };
+  if (id.startsWith("cp-")) return { lista: "pagar", id: conta };
   return null;
 }
