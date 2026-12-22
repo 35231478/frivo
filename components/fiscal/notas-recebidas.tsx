@@ -3,34 +3,40 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, Download, FileBadge, Loader2, Power, RefreshCw } from "lucide-react";
+import { AlertTriangle, FileBadge, KeyRound, Loader2, Power, RefreshCw } from "lucide-react";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
-import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
+import { CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { BuscaUrl, ConteudoUrl, FiltroSelectUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import type { ColunaPro } from "@/components/listagem/tabela-pro";
-import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { StatusPill } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/avisos";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import type { PeriodoTela } from "@/lib/periodo";
-import { LABEL_SITUACAO_RECEBIDA, serieNumero, SITUACOES_RECEBIDA, TOM_SITUACAO_RECEBIDA } from "@/lib/notas-recebidas/regras";
+import { LABEL_SITUACAO_RECEBIDA, serieNumero, SITUACOES_RECEBIDA, TOM_SITUACAO_RECEBIDA, type TipoNotaRecebida } from "@/lib/notas-recebidas/regras";
+import { LABEL_MANIFESTACAO } from "@/lib/notas-recebidas/nfe";
+import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import type { DadosRecebidas, NotaRecebidaLinha } from "@/lib/notas-recebidas/servidor";
+import { AcoesRecebida, ReprocessarChaves } from "@/components/fiscal/recebidas-acoes";
 
 const SITUACOES = SITUACOES_RECEBIDA.map((s) => ({ value: s, label: LABEL_SITUACAO_RECEBIDA[s] }));
 const TOM_PILL = { atencao: "atencao", ok: "ok", info: "acento" } as const;
 
 /**
  * O ALTO DE NOTAS RECEBIDAS (o cabeçalho padrão das listas): título com o ⓘ, total, busca e Filtros (Situação); à
- * direita "Atualizar lista", que busca agora no PlugNotas (só com a busca ligada).
+ * direita "Atualizar lista", que busca agora no PlugNotas (só com a busca ligada), e em Mais ações o "Reprocessar
+ * pela chave" das NF-e (PR4, quem cuida do fiscal, com a busca das NF-e ligada).
  */
-export function TopoRecebidas({ total, ajuda, podeAtualizar }: { total: number; ajuda?: ReactNode; podeAtualizar: boolean }) {
+export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = false }: {
+  total: number; ajuda?: ReactNode; podeAtualizar: boolean; podeReprocessar?: boolean;
+}) {
   const { navegar, pendente } = useListaUrl();
   const sp = useSearchParams();
   const router = useRouter();
   const [atualizando, setAtualizando] = useState(false);
+  const [reprocessando, setReprocessando] = useState(false);
   const filtros: FiltroDef[] = [{
     id: "situacao", label: "Situação", params: ["situacao"],
     etiqueta: () => `Situação: ${SITUACOES.find((o) => o.value === sp.get("situacao"))?.label ?? ""}`,
@@ -43,7 +49,7 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar }: { total: number; 
       const r = await fetch("/api/fiscal/recebidas/atualizar", { method: "POST" });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível buscar as notas agora.", "erro"); router.refresh(); return; }
-      toast(d.motivo === "cedo" ? "A lista acabou de ser atualizada." : mensagemDaBusca(d.novas ?? 0, !!d.incompleta));
+      toast(d.motivo === "cedo" ? "A lista acabou de ser atualizada." : mensagemDaBusca(d.novas ?? 0, !!d.incompleta, d.importadas ?? 0));
       router.refresh();
     } catch {
       toast("Sem conexão. Tente novamente.", "erro");
@@ -58,6 +64,9 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar }: { total: number; 
         titulo="Notas recebidas" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaUrl lista="notas-recebidas" placeholder="Pesquisar notas" rotulo="Pesquisar fornecedor, CNPJ ou número" />}
         filtros={<BotaoFiltros tela="notas-recebidas" filtros={filtros} navegar={navegar} />}
+        maisAcoes={podeReprocessar ? (
+          <MaisAcoes acoes={[{ id: "reprocessar", rotulo: "Reprocessar pela chave", icone: KeyRound, onClick: () => setReprocessando(true), dados: { "data-reprocessar-chave": "" } }]} />
+        ) : null}
         novo={podeAtualizar ? (
           <button type="button" onClick={atualizar} disabled={atualizando} className="btn-primary shrink-0 h-9 py-0" data-atualizar-recebidas>
             {atualizando ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <RefreshCw className="w-4 h-4" aria-hidden />}
@@ -66,13 +75,15 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar }: { total: number; 
         ) : null}
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} />
+      {reprocessando && <ReprocessarChaves onFechar={() => setReprocessando(false)} />}
     </>
   );
 }
 
-export function mensagemDaBusca(novas: number, incompleta: boolean) {
+export function mensagemDaBusca(novas: number, incompleta: boolean, importadas = 0) {
   const base = novas === 0 ? "Nenhuma nota nova." : novas === 1 ? "1 nota nova." : `${novas} notas novas.`;
-  return incompleta ? `${base} As demais entram na próxima atualização.` : base;
+  const contas = importadas === 0 ? "" : importadas === 1 ? " 1 conta a pagar gerada." : ` ${importadas} contas a pagar geradas.`;
+  return `${base}${contas}${incompleta ? " As demais entram na próxima atualização." : ""}`;
 }
 
 /**
@@ -90,7 +101,7 @@ export function PainelBusca({ busca, podeAtivar }: { busca: DadosRecebidas["busc
       const r = await fetch("/api/fiscal/recebidas/ativar", { method: "POST" });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível ligar a busca.", "erro"); return; }
-      toast(d.ok ? `Busca ligada. ${mensagemDaBusca(d.novas ?? 0, !!d.incompleta)}` : `Busca ligada. ${d.erro ?? ""}`.trim(), d.ok ? "sucesso" : "info");
+      toast(d.ok ? `Busca ligada. ${mensagemDaBusca(d.novas ?? 0, !!d.incompleta, d.importadas ?? 0)}` : `Busca ligada. ${d.erro ?? ""}`.trim(), d.ok ? "sucesso" : "info");
       router.refresh();
     } catch {
       toast("Sem conexão. Tente novamente.", "erro");
@@ -124,7 +135,7 @@ export function PainelBusca({ busca, podeAtivar }: { busca: DadosRecebidas["busc
             <p className="text-sm font-semibold text-ink">Busca automática desligada</p>
             <p className="text-sm text-ink-muted">
               {busca.temEmitente
-                ? "Ligada, as NFS-e emitidas contra a empresa chegam todo dia, sem importar XML."
+                ? "Ligada, as NFS-e e as NF-e emitidas contra a empresa chegam todo dia, sem importar XML."
                 : "Cadastre a empresa como emitente em Dados fiscais para ligar a busca."}
             </p>
           </div>
@@ -163,33 +174,83 @@ export const COLUNAS_RECEBIDAS: ColunaPro[] = [
   { id: "acoes", titulo: "Ações", fixa: true, largura: 56, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
 ];
 
+/**
+ * A situação (as do Conta Azul) e, embaixo, o que ajuda a decidir: a conta a pagar ligada (com o link) ou, na nota
+ * "A informar", a conta que parece ser a mesma (mesmo fornecedor e valor).
+ */
 function Situacao({ n }: { n: NotaRecebidaLinha }) {
   return (
-    <span className="inline-flex flex-wrap items-center gap-1">
-      <StatusPill tom={TOM_PILL[TOM_SITUACAO_RECEBIDA[n.situacao]]} tamanho="sm" data-situacao={n.situacao}>{n.situacaoLabel}</StatusPill>
-      {n.cancelada && <StatusPill tom="atrasado" tamanho="sm" data-cancelada>Cancelada</StatusPill>}
+    <span className="inline-flex flex-col items-start gap-0.5">
+      <span className="inline-flex flex-wrap items-center gap-1">
+        <StatusPill tom={TOM_PILL[TOM_SITUACAO_RECEBIDA[n.situacao]]} tamanho="sm" data-situacao={n.situacao}>{n.situacaoLabel}</StatusPill>
+        {n.cancelada && <StatusPill tom="atrasado" tamanho="sm" data-cancelada>Cancelada</StatusPill>}
+      </span>
+      {n.conta ? (
+        <Link href={`/financeiro/contas-pagar/${n.conta.id}`} className="text-[11px] text-acento hover:underline whitespace-nowrap" data-conta-ligada={n.conta.numero}>
+          {n.conta.numero}{n.conta.cancelada ? " (cancelada)" : ""}
+        </Link>
+      ) : n.compra ? (
+        <Link href={`/estoque/notas/${n.compra.id}`} className="text-[11px] text-acento hover:underline whitespace-nowrap" data-compra-ligada={n.compra.situacao}>
+          Nota de compra · {n.compra.situacao.toLowerCase()}
+        </Link>
+      ) : n.parecidas[0] ? (
+        <span className="text-[11px] text-atencao-texto whitespace-nowrap" data-parecida-com={n.parecidas[0].numero}>Parece com {n.parecidas[0].numero}</span>
+      ) : null}
+      {n.manifestacao && <Manifestacao n={n} />}
     </span>
   );
 }
 
-function Acoes({ n }: { n: NotaRecebidaLinha }) {
+/** NF-e: a manifestação (a ciência é do PlugNotas; a conclusiva, da empresa) e o XML completo que ainda não chegou */
+function Manifestacao({ n }: { n: NotaRecebidaLinha }) {
+  const m = n.manifestacao!;
+  const nome = m.atual ? LABEL_MANIFESTACAO[m.atual] : "Sem manifestação";
+  const sufixo = m.situacao === "PROCESSANDO" && m.atual !== "CIENCIA" ? " · enviada" : m.situacao === "REJEITADA" ? " · recusada pela SEFAZ" : "";
   return (
-    <MenuAcoes>
-      {() => (
-        <>
-          <ItemMenu icone={Download} href={`/api/fiscal/recebidas/${n.id}/arquivo?tipo=xml`} download desabilitado={!n.temXml} motivo="O XML desta nota não está guardado." id="xml">Baixar XML</ItemMenu>
-          <ItemMenu icone={Download} href={`/api/fiscal/recebidas/${n.id}/arquivo?tipo=pdf`} novaAba desabilitado={!n.temPdf} motivo="O PDF desta nota não está disponível." id="pdf">Baixar PDF</ItemMenu>
-        </>
-      )}
-    </MenuAcoes>
+    <>
+      <span className={cn("text-[11px] whitespace-nowrap", m.situacao === "REJEITADA" ? "text-atrasado-texto" : "text-ink-muted")}
+        title={m.resposta ?? undefined} data-manifestacao={m.atual ?? "NENHUMA"} data-manifestacao-situacao={m.situacao ?? ""}>
+        {nome}{sufixo}
+      </span>
+      {!n.temXml && !n.cancelada && <span className="text-[11px] text-ink-subtle whitespace-nowrap" data-so-resumo>XML completo a caminho</span>}
+    </>
   );
 }
 
-export function RecebidasLista({ notas, periodo, vazio, paginacao }: {
+/** O valor da nota e, quando há retenção, o que a conta paga (o líquido) */
+function Valor({ n, celula }: { n: NotaRecebidaLinha; celula?: boolean }) {
+  return (
+    <span className={cn("inline-flex flex-col", celula ? "items-end" : "items-start")}>
+      <span className={cn(celula ? PLANILHA.numero : "text-sm tabular-nums", "font-semibold text-ink")} data-valor>
+        {celula ? formatarMoeda(n.valor).replace("R$", "").trim() : formatarMoeda(n.valor)}
+      </span>
+      {n.valorLiquido != null && <span className="text-[11px] text-ink-subtle whitespace-nowrap tabular-nums" data-valor-liquido>líquido {formatarMoeda(n.valorLiquido)}</span>}
+    </span>
+  );
+}
+
+const ABAS_TIPO = [{ id: "NFSE", label: "NFS-e" }, { id: "NFE", label: "NF-e" }] as const;
+
+export function RecebidasLista({ notas, periodo, vazio, paginacao, podeLancar, podeManifestar = false, podeGerarCompra = false, tipo = "NFSE", porTipo }: {
   notas: NotaRecebidaLinha[]; periodo: PeriodoTela; vazio: ReactNode; paginacao: ReactNode;
+  /** Gerar, Vincular e Desfazer vínculo: Financeiro › fluxo de caixa, fora do perfil somente leitura */
+  podeLancar: boolean;
+  /** A manifestação da NF-e: Financeiro › Fiscal, fora do perfil somente leitura */
+  podeManifestar?: boolean;
+  /** PR4: a NF-e vira nota de compra (Estoque › gerenciar e o módulo Estoque, fora do perfil somente leitura) */
+  podeGerarCompra?: boolean;
+  /** A aba (NFS-e ou NF-e) e o número de cada uma */
+  tipo?: TipoNotaRecebida;
+  porTipo?: Record<TipoNotaRecebida, number>;
 }) {
   const { navegar } = useListaUrl();
-  const periodoUi = <BarraPeriodo rotulo="Emissão" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de emissão da nota." />;
+  const periodoUi = (
+    <div className="flex flex-wrap items-end gap-3">
+      <AbasSituacao abas={ABAS_TIPO} valor={tipo} contagem={porTipo} rotulo="Tipo de nota" className="sm:self-end"
+        onChange={(t) => navegar({ tipo: t === "NFE" ? "nfe" : null, situacao: null })} />
+      <BarraPeriodo rotulo="Emissão" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de emissão da nota." />
+    </div>
+  );
   return (
     <div className="card overflow-hidden">
       <ConteudoUrl>
@@ -205,12 +266,12 @@ export function RecebidasLista({ notas, periodo, vazio, paginacao }: {
                     <div className="min-w-0 flex-1 space-y-1">
                       <p className="font-semibold text-ink truncate">{n.emitenteNome}</p>
                       <p className="text-xs text-ink-muted">{formatarData(n.dataEmissao)} · {serieNumero(n.serie, n.numero)}</p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold tabular-nums">{formatarMoeda(n.valor)}</span>
+                      <div className="flex flex-wrap items-start gap-2">
+                        <Valor n={n} />
                         <Situacao n={n} />
                       </div>
                     </div>
-                    <Acoes n={n} />
+                    <AcoesRecebida n={n} podeLancar={podeLancar} podeManifestar={podeManifestar} podeGerarCompra={podeGerarCompra} />
                   </li>
                 ))}
               </ul>
@@ -231,9 +292,9 @@ export function RecebidasLista({ notas, periodo, vazio, paginacao }: {
                 cnpj: <span className="tabular-nums text-ink-muted">{formatarCpfCnpj(n.emitenteCnpj)}</span>,
                 numero: <span className={cn(PLANILHA.codigo, "text-ink")}>{serieNumero(n.serie, n.numero)}</span>,
                 servico: <span className="text-ink-muted">{n.descricao ?? "—"}</span>,
-                valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{formatarMoeda(n.valor).replace("R$", "").trim()}</span>,
+                valor: <Valor n={n} celula />,
                 situacao: <Situacao n={n} />,
-                acoes: <span data-celula-acoes><Acoes n={n} /></span>,
+                acoes: <span data-celula-acoes><AcoesRecebida n={n} podeLancar={podeLancar} podeManifestar={podeManifestar} podeGerarCompra={podeGerarCompra} /></span>,
               },
             }))}
           />
