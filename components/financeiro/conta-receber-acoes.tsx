@@ -950,18 +950,18 @@ function ReverterPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onP
       <Erro texto={erro} />
       <p className="text-sm text-ink-muted"><strong className="text-ink">{conta.clienteNome}</strong> · perda de <strong className="text-ink">{formatarMoeda(perdido)}</strong></p>
       <div className="grid gap-2 sm:grid-cols-2">
-        {opcao("RECUPERAR", "O cliente pagou", "Volta e já registra o recebimento.")}
+        {opcao("RECUPERAR", "O cliente pagou", "Registra o recebimento; o que faltar continua como perda.")}
         {opcao("REABRIR", "Voltar a cobrar", "Volta para o a receber, sem recebimento.")}
       </div>
       {modo === "RECUPERAR" && (
         <>
           <FormGrid>
-            <FormField label="Valor recebido" required dica="Menos que o perdido = o restante volta a ficar em aberto.">
+            <FormField label="Valor recebido" required dica="Menos que o perdido: o restante continua como perda.">
               <InputDinheiro valor={valor} onChange={setValor} aria-label="Valor recebido" data-valor-recuperado />
             </FormField>
             <FormField label="Data do recebimento" required><InputData value={data} onChange={setData} aria-label="Data do recebimento" /></FormField>
           </FormGrid>
-          {parcial && !invalido && <p className="text-sm text-atencao-texto" data-aviso-parcial>Continuam em aberto <strong>{formatarMoeda(Math.round((perdido - v) * 100) / 100)}</strong>.</p>}
+          {parcial && !invalido && <p className="text-sm text-atencao-texto" data-aviso-parcial>Continuam como perda <strong>{formatarMoeda(Math.round((perdido - v) * 100) / 100)}</strong>.</p>}
           {invalido && valor != null && <p role="alert" className="text-sm text-atrasado-texto" data-invalido-recuperacao>{invalido}</p>}
           <FormGrid>
             <FormField label="Forma de pagamento">

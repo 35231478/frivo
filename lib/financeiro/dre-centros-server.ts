@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { lerPeriodo, periodoTela, type Periodo, type PeriodoTela } from "@/lib/periodo";
 import type { ParamsUrl } from "@/lib/listagem";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
+import { categoriasDePerda, movimentosDePerda } from "@/lib/financeiro/perdas-dre";
+import { perdasDoPeriodo } from "@/lib/financeiro/perdas-dre-server";
 import { categoriasDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
@@ -80,13 +82,17 @@ export async function dividirPelosRateios(empresaId: string, itens: readonly Mov
 
 /** Os valores da DRE de competência dos dias (as linhas da Visão de competência e as retenções), divididos pelo rateio */
 export async function movimentosCompetencia(empresaId: string, dias: { de: string; ate: string }, agora: Date, db: Db = prisma) {
-  const [c, retencoes] = await Promise.all([competenciaDaEmpresa(empresaId, dias, agora, db), retencoesDoPeriodo(empresaId, dias, agora, db)]);
+  const [c, retencoes, perdas] = await Promise.all([
+    competenciaDaEmpresa(empresaId, dias, agora, db), retencoesDoPeriodo(empresaId, dias, agora, db), perdasDoPeriodo(empresaId, dias, db),
+  ]);
   const itens: MovimentoDaConta[] = [
     ...c.todas.map((l) => ({
       m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId },
       conta: { lista: l.lista, id: l.contaId },
     })),
     ...retencoes.flatMap((r) => movimentosDeRetencao([r]).map((m) => ({ m, conta: { lista: "receber" as const, id: r.contaId }, soCentros: true }))),
+    // D-13: a perda, como despesa em linha própria, dividida pelos centros da conta (a categoria é a da perda)
+    ...perdas.flatMap((p) => movimentosDePerda([p]).map((m) => ({ m, conta: { lista: "receber" as const, id: p.contaId }, soCentros: true }))),
   ];
   return dividirPelosRateios(empresaId, itens, db);
 }
@@ -104,6 +110,6 @@ export async function dreCentrosDaEmpresa(empresaId: string, sp: ParamsUrl, agor
     categoriasDaEmpresa(empresaId, db),
     db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
   ]);
-  const dre = montarDreCentros({ movimentos, categorias: [...categorias, ...categoriasDeRetencao()], centros });
+  const dre = montarDreCentros({ movimentos, categorias: [...categorias, ...categoriasDeRetencao(), ...categoriasDePerda()], centros });
   return { ...dre, periodo: periodoTela(periodo), comRateio };
 }
