@@ -89,6 +89,23 @@ export const estaLido = (lidos: LidosDoSino, d: DadosDoSino, campo: AvisoDoNumer
   return !!e && e.dia === hoje && lidoCobre(e.assinatura, assinaturaDoAviso(d, campo));
 };
 
+/**
+ * A contagem de um aviso lido CAIU (parte foi resolvida): a assinatura lida desce junto. Sem isto, leu 3, resolveu os 3 e
+ * chegaram 2 novos: 2 < 3 parecia "resolveu parte", e o sino calava sobre dois avisos que ninguém viu.
+ * null = nada a regravar.
+ */
+export function acompanharQueda(lidos: LidosDoSino, d: DadosDoSino, hoje: string): LidosDoSino | null {
+  const novo = { ...lidos };
+  let mudou = false;
+  for (const campo of Object.keys(lidos) as AvisoDoNumero[]) {
+    const agora = assinaturaDoAviso(d, campo);
+    if (lidos[campo]!.assinatura === agora || !estaLido(lidos, d, campo, hoje)) continue;
+    novo[campo] = { assinatura: agora, dia: hoje };
+    mudou = true;
+  }
+  return mudou ? novo : null;
+}
+
 /** Marca o aviso como lido hoje (devolve o novo guardado, já sem o de outros dias) */
 export function marcarLido(lidos: LidosDoSino, campo: AvisoDoNumero, assinatura: string, hoje: string): LidosDoSino {
   return { ...lerLidos(lidos, hoje), [campo]: { assinatura, dia: hoje } };
