@@ -199,7 +199,7 @@ export function DoisFatores({ aoConcluir }: { aoConcluir?: () => void } = {}) {
               </div>
               <div className="text-xs text-ink-muted text-center">
                 Não consegue ler? Digite esta chave no aplicativo:
-                <p className="font-mono text-sm text-ink mt-1 break-all select-all" data-chave-2fa>{etapa.segredo}</p>
+                <p className="font-mono text-sm text-ink mt-1 break-normal select-all" data-chave-2fa>{etapa.segredo}</p>
               </div>
               <FormField label="Código do aplicativo" required name="codigo">
                 <Input value={codigo} onChange={(e) => setCodigo(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={7} placeholder="000000" className="font-mono tracking-widest text-base" />
