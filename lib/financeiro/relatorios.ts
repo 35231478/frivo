@@ -5,6 +5,7 @@ import { TITULO_DRE_CENTROS, URL_DRE_CENTROS } from "@/lib/financeiro/dre-centro
 import { TITULO_MARGEM, URL_MARGEM } from "@/lib/financeiro/margem";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
 import { TITULO_COMPRAS, URL_COMPRAS } from "@/lib/financeiro/compras-relatorio";
+import { TITULO_VISAO_COMPRAS } from "@/lib/financeiro/compras-detalhe";
 import { TITULO_GIRO, TITULO_MOVIMENTACOES, URL_GIRO, URL_MOVIMENTACOES } from "@/lib/estoque/relatorios-estoque";
 import { TITULO_BAIXAS, URL_BAIXAS } from "@/lib/financeiro/baixas";
 import { URL_RELACAO_CONTAS } from "@/lib/financeiro/relacao-contas";
@@ -155,6 +156,12 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
       id: "compras", nome: "Compras", relatorios: [
         { id: "compras-categorias", nome: TITULO_COMPRAS, href: URL_COMPRAS, modo: "pagina", exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
           descricao: "O que a empresa comprou em cada categoria mês a mês, pelas notas de compra lançadas, em gráfico e tabela." },
+        { id: "compras-produtos", nome: TITULO_VISAO_COMPRAS.produtos, href: `${URL_COMPRAS}?visao=produtos`, modo: "pagina", exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
+          descricao: "Cada produto comprado no período: a quantidade, o valor, as notas, os fornecedores e o custo médio." },
+        { id: "compras-notas", nome: TITULO_VISAO_COMPRAS.notas, href: `${URL_COMPRAS}?visao=notas`, modo: "pagina", exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
+          descricao: "Cada nota de compra lançada no período, com o fornecedor, a categoria e o valor." },
+        { id: "compras-itens", nome: TITULO_VISAO_COMPRAS.itens, href: `${URL_COMPRAS}?visao=itens`, modo: "pagina", exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
+          descricao: "Cada item das notas de compra lançadas no período, com o fornecedor, a quantidade e o valor." },
       ],
     },
     {
