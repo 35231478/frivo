@@ -872,7 +872,7 @@ function ListaUnidade({ r, x, feitos = new Map(), onFechar, onVincular, onCadast
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Sala, TAG, QR ou bloco" aria-label="Pesquisar equipamento"
             className="w-full rounded-card border border-surface-border pl-9 pr-3 py-3 text-base" />
         </div>
-        {!lista.length && <p className="text-sm text-ink-muted">Nenhum outro equipamento ativo nesta unidade.</p>}
+        {!lista.length && <p className="text-sm text-ink-muted">Nenhum outro equipamento ativo neste local.</p>}
         {lista.length > 1 && (
           <label className="flex items-center gap-3 py-1 text-sm font-semibold text-ink touch-target" data-selecionar-todos>
             <input type="checkbox" className="w-5 h-5" checked={todosMarcados} onChange={() => setMarcados((m) => alternarTodos(m, visiveis))} />

@@ -68,13 +68,13 @@ export function ProximaManutencao({ clienteId, podeGerenciar }: { clienteId: str
   const podeCriar = podeGerenciar && !!dados && !dados.comContrato;
 
   return (
-    <FormSection title="Próxima manutenção" icon={<CalendarClock className="w-3.5 h-3.5" />}>
+    <FormSection title="Próxima manutenção" icon={<CalendarClock className="w-3.5 h-3.5" />} dica="Avisa em Pendências antes da data. Não entra na agenda nem na lista de OS.">
       <div className="space-y-3" data-proxima-manutencao>
         {erroCarga && <p className="text-sm text-atrasado" role="alert">Não foi possível carregar. <button type="button" className="underline" onClick={() => void carregar()}>Tentar de novo</button></p>}
         {!dados && !erroCarga && <p className="text-sm text-ink-muted">Carregando…</p>}
         {dados?.comContrato && <p className="text-sm text-ink-muted" data-retorno-com-contrato>{MSG_CLIENTE_COM_CONTRATO}</p>}
         {dados && abertos.length === 0 && !dados.comContrato && (
-          <p className="text-sm text-ink-muted" data-retorno-vazio>Nenhuma manutenção combinada. É um aviso em Pendências, não uma OS.</p>
+          <p className="text-sm text-ink-muted" data-retorno-vazio>Nenhuma manutenção combinada.</p>
         )}
         {abertos.length > 0 && (
           <ul className="divide-y divide-surface-border" data-retornos-abertos>
@@ -236,7 +236,6 @@ function FormularioRetorno({ clienteId, opcoes, atual, onFechar, onSalvo }: {
           <Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={2} maxLength={500} aria-label="Observação" />
         </label>
 
-        <p className="text-xs text-ink-muted">Não entra na agenda nem na lista de OS. Avisa em Pendências antes da data.</p>
         {erro && <p className="text-sm font-medium text-atrasado" role="alert" data-erro-retorno>{erro}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onFechar}>Voltar</Button>
