@@ -182,8 +182,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
 /**
  * CF-03 (varredura 16/12): tipos que nenhuma rotina envia. "Carregar modelos padrão" não os cria (o modelo ficaria
  * na lista sem nunca sair); o modelo que a empresa já tem gravado continua, e a definição fica para a prévia dele.
+ * Cobrança C2: "Cobrança em atraso" saiu desta lista — a régua de cobrança o envia depois do vencimento.
  */
-export const TIPOS_SEM_ENVIO: ReadonlySet<string> = new Set(["COBRANCA_ATRASO", "CONTRATO_ASSINATURA"]);
+export const TIPOS_SEM_ENVIO: ReadonlySet<string> = new Set(["CONTRATO_ASSINATURA"]);
 
 /** Os modelos que "Carregar modelos padrão" cria: os padrões menos os que nada envia */
 export const TEMPLATES_PARA_CARREGAR: DefTemplate[] = TEMPLATES_PADRAO.filter((t) => !TIPOS_SEM_ENVIO.has(t.tipo));

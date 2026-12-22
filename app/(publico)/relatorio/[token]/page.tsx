@@ -56,7 +56,7 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 flex-wrap">
           {/* Jornada 20/12: o link vai para o cliente: o topo é o da empresa da OS, nunca o do Frivo */}
           <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
-          <RelatorioEnvio token={token} numero={relatorio.numero} empresaNome={empresa.nomeFantasia ?? empresa.nome} emailDestino={emailDestino} whatsappDestino={whatsappDestino} />
+          <RelatorioEnvio token={token} numero={os.numero} empresaNome={empresa.nomeFantasia ?? empresa.nome} emailDestino={emailDestino} whatsappDestino={whatsappDestino} />
         </div>
       </header>
 

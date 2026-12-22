@@ -60,7 +60,7 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
       {/* DOC-09: o cabeçalho único dos documentos */}
       <header className="pb-4 border-b border-surface-border" data-secao="cabecalho">
         <CabecalhoDocumento empresa={d.empresa} rotulo={t.ordemServico} numero={d.numeroOs} titulo={d.tipos.length ? d.tipos.join(", ") : t.relatorioAtendimento} textoEmitido={idioma === "pt" ? undefined : (q) => emitidoNoIdioma(q, idioma)} atributosNumero={{ "data-numero-os": true }}>
-          {d.numeroRelatorio && <p className="text-xs text-ink-muted">{t.relatorio} {d.numeroRelatorio}</p>}
+          {/* Relatório único (d): o número do relatório é o da OS (logo acima); o REL-n fica só no banco */}
           {/* G8: o local atendido junto do número (a unidade: "Colégio Estadual ..."), não só lá embaixo */}
           {d.local && <p className="mt-1 text-sm font-semibold text-ink break-words max-w-[18rem] sm:ml-auto" data-local-topo>{d.local.nome}</p>}
         </CabecalhoDocumento>
