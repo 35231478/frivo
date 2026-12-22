@@ -76,12 +76,20 @@ const JOAO: ContadorTela = {
   convite: { enviadoEm: "2027-06-26T13:00:00.000Z", enviadoPor: "Marina", expiraEm: "2027-06-29T13:00:00.000Z", emailEnviado: true },
 };
 
-async function tela(contadores: ContadorTela[]) {
+async function tela(contadores: ContadorTela[], exigeDoisFatores = true) {
   const { AcessosContador } = await import("@/components/contador/acessos-contador");
-  await montar(createElement(AcessosContador, { inicial: contadores, limiteInicial: situacaoDoLimite(contadores.length), empresaNome: "Clima Total" }));
+  await montar(createElement(AcessosContador, { inicial: contadores, limiteInicial: situacaoDoLimite(contadores.length), empresaNome: "Clima Total", exigeDoisFatores }));
 }
 
 describe("Configurações › Contador", () => {
+  it("diz que o contador liga a verificação em duas etapas só quando o perfil exige", async () => {
+    await tela([]);
+    expect($("[data-contador-2fa]")?.textContent).toBe("No primeiro acesso, ele também liga a verificação em duas etapas (código do celular).");
+    await act(async () => root?.unmount()); caixa?.remove();
+    await tela([], false);
+    expect($("[data-contador-2fa]")).toBeNull();
+  });
+
   it("vazia: o convite à mão e 0 de 2", async () => {
     await tela([]);
     expect($("[data-contadores-vazio]")?.textContent).toContain("Nenhum contador com acesso");

@@ -111,6 +111,29 @@ describe.skipIf(!URL_PG)("Relatório de retenções e DRE (PostgreSQL real)", ()
     expect((await relatorioRetencoesDaEmpresa("e2", { ano: "2026" }, AGORA)).itens.map((i: any) => i.cliente)).toEqual(["Cliente da outra"]);
   });
 
+  it("fatura com contas em meses diferentes entra uma vez, no mês da primeira conta (caçada fiscal F-4)", async () => {
+    const { relatorioRetencoesDaEmpresa } = await import("@/lib/financeiro/relatorio-retencoes-server");
+    const m = await fatura({ servico: 2000, ret: { iss: 5 }, competencia: "2026-05-10" });
+    // a segunda conta da mesma fatura (fatura única de contratos) com competência em junho
+    await prisma.contaReceber.create({ data: {
+      empresaId: "e1", clienteId: "c1", medicaoId: m.id, numero: `CR-F4b`, descricao: "Fatura F4 (junho)", valor: 950, status: "A_RECEBER",
+      categoriaId: "catServ", dataCompetencia: new Date("2026-06-10T00:00:00.000Z"),
+    } });
+    try {
+      const maio = await relatorioRetencoesDaEmpresa("e1", { ano: "2026", mes: "5" }, AGORA);
+      const junho = await relatorioRetencoesDaEmpresa("e1", { ano: "2026", mes: "6" }, AGORA);
+      expect(maio.itens.map((i: any) => [i.numero, i.total])).toEqual([[m.numero, 100]]);
+      expect(junho.itens).toHaveLength(0); // antes: 100 de novo em junho
+      // no ano, uma vez só
+      const ano = await relatorioRetencoesDaEmpresa("e1", { ano: "2026" }, AGORA);
+      expect(ano.itens.filter((i: any) => i.numero === m.numero)).toHaveLength(1);
+    } finally {
+      await prisma.contaReceber.deleteMany({ where: { medicaoId: m.id } });
+      await prisma.medicaoItem.deleteMany({ where: { medicaoId: m.id } });
+      await prisma.medicao.delete({ where: { id: m.id } });
+    }
+  });
+
   it("formato do Conta Azul: a NFS-e de cada fatura (só da empresa), o filtro de situação e o de cliente", async () => {
     const { relatorioRetencoesDaEmpresa } = await import("@/lib/financeiro/relatorio-retencoes-server");
     const faturas = await prisma.medicao.findMany({ where: { empresaId: "e1", numero: { in: ["MED-1", "MED-2"] } }, select: { id: true, numero: true, clienteId: true } });

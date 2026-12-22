@@ -7,6 +7,11 @@ import { marcarNfVista } from "@/lib/compras/conciliacao-server";
 import { carregarPedido, pedidoParaTela } from "@/lib/compras/pedido-server";
 import { PageHeader } from "@/components/ui/page-header";
 import { PedidoPainel } from "@/components/compras/pedido-painel";
+import { prisma } from "@/lib/prisma";
+import { pedidoEncerrado } from "@/lib/compras/pedido";
+import { podeCotarPedido } from "@/lib/compras/cotacao";
+import { cotacoesDoPedido } from "@/lib/compras/cotacao-server";
+import { CotacoesPedido } from "@/components/compras/cotacoes-pedido";
 
 export const metadata: Metadata = { title: "Pedido de compra" };
 
@@ -25,13 +30,26 @@ export default async function PedidoCompraDetalhe({ params }: { params: Promise<
   if (!podeVerPedido(u, pedido)) redirect("/sem-permissao");
   // Quem pediu abriu o pedido depois que a NF chegou: apaga o aviso do sino
   await marcarNfVista(pedido, u.id, u.empresaId);
+  // Frente F, item 3: as cotações (quem vê o pedido vê a comparação; pedir e escolher, quem cota)
+  const podeCotar = podeCotarPedido(u, pedido);
+  const [cotacoes, fornecedores, empresa] = await Promise.all([
+    cotacoesDoPedido(u.empresaId, pedido.id),
+    podeCotar ? prisma.fornecedor.findMany({ where: { empresaId: u.empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, telefone: true, email: true } }) : [],
+    prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, nomeFantasia: true } }),
+  ]);
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="space-y-6">
       <PageHeader title={`Pedido ${pedido.numero}`} description={`Solicitado por ${pedido.solicitante.nome}`} dica={AJUDA} backHref={pode(u.permissoes, "compras", "visualizar", u.role) ? "/compras/pedidos" : "/dashboard"} />
       <div className="card-padded">
-        <PedidoPainel inicial={pedidoParaTela(pedido, u)} semNumero />
+        {/* A cotação escolhida troca o fornecedor e os preços do pedido: a chave muda e o painel recarrega com eles */}
+        <PedidoPainel key={cotacoes.cotacoes.find((c) => c.situacao === "ESCOLHIDA")?.id ?? "sem-escolha"} inicial={pedidoParaTela(pedido, u)} semNumero />
       </div>
+      <CotacoesPedido
+        pedidoId={pedido.id} numero={pedido.numero} empresa={empresa?.nomeFantasia || empresa?.nome || ""}
+        prazo={pedido.prazoNecessario?.toISOString() ?? null} inicial={cotacoes} podeCotar={podeCotar}
+        encerrado={pedidoEncerrado(pedido.status)} fornecedores={fornecedores}
+      />
     </div>
   );
 }

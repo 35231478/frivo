@@ -83,6 +83,8 @@ export interface DadosPendencias {
   receitasSemNfse?: number; receitasSemNfseTotal?: number; receitaSemNfseMedicaoId?: string | null;
   foraDoNumero?: {
     contasPagarHoje: number; contasReceberHoje: number; pedidosAguardando?: number; pedidosAguardandoTotal?: number;
+    /** Lacunas do Conta Azul: as contas a pagar e a receber vencidas (de qualquer data) */
+    contasPagarVencidas?: number; contasReceberVencidas?: number;
     /** Colaboradores com aviso obrigatório e sem notificações no celular (um só: a ficha dele) */
     semNotificacoes?: number; semNotificacaoTecnicoId?: string | null;
     /** PMOC B-2: OS de PMOC com manutenção atrasada (um plano só: ele) */
@@ -116,6 +118,8 @@ export interface DadosPendencias {
     avisosChegada?: number; avisoChegadaOsId?: string | null;
     /** Boletos A5: dias até o certificado da integração bancária vencer (negativo = venceu; null = sem certificado) */
     certificadoBancoDias?: number | null;
+    /** Certificado digital A1 (o da nota fiscal, em Dados fiscais): dias até vencer (negativo = venceu; null = sem certificado) */
+    certificadoDigitalDias?: number | null;
     /** Proposta 5.4: contrato ativo com o fim da vigência nos dias de aviso da empresa (um só: ele) */
     contratosVencendo?: number; contratoVencendoId?: string | null;
     /** Anotação do Edione: equipamentos com dado alterado em campo, a conferir (um só: ele) */
@@ -177,11 +181,15 @@ const umOuLista = (valor: number, id: string | null, registro: (id: string) => s
 
 /** Boletos A5: a integração bancária (Configurações) e os dias do certificado ao lado do item */
 const URL_INTEGRACAO_BANCO = "/configuracoes/integracoes/inter";
+/** O certificado digital A1 (o da nota fiscal) fica em Dados fiscais (Financeiro › Fiscal) */
+const URL_DADOS_FISCAIS = "/financeiro/fiscal";
 const textoDiasCertificado = (n: number | null | undefined) =>
   n == null ? null : n < 0 ? `há ${-n} ${n === -1 ? "dia" : "dias"}` : n === 0 ? "hoje" : `em ${n} ${n === 1 ? "dia" : "dias"}`;
 
 /** A URL das contas que vencem hoje (o cartão "Vence hoje" com o período "Hoje"; o mesmo de SP_CONTAS_HOJE) */
 export const CONTAS_HOJE = "card=VENCE_HOJE&periodo=hoje";
+/** A URL das contas vencidas de qualquer data (o cartão "Vencidos" com o período "Todos"; o mesmo de SP_CONTAS_VENCIDAS) */
+export const CONTAS_VENCIDAS = "card=VENCIDO&periodo=todos";
 
 interface DefPendencia {
   area: AreaPendencia;
@@ -464,6 +472,16 @@ export const PENDENCIAS = {
     valor: (d) => d.receitasSemNfse ?? 0, href: (d) => hrefReceitasSemNfse(d.receitasSemNfse ?? 0, d.receitaSemNfseMedicaoId),
     detalhe: (d) => (d.receitasSemNfseTotal ? reais(d.receitasSemNfseTotal) : null),
   },
+  contasPagarVencidas: {
+    // Lacunas do Conta Azul ("Painel da IA": pagamentos em atraso). Quem vê as contas do dia vê as vencidas
+    area: "financeiro", rotulo: "Contas a pagar vencidas", tom: "atrasado", icone: "pagar", escopo: "contasPagarHoje",
+    valor: (d) => d.foraDoNumero?.contasPagarVencidas ?? 0, href: () => `/financeiro/contas-pagar?${CONTAS_VENCIDAS}`,
+  },
+  contasReceberVencidas: {
+    // Lacunas do Conta Azul ("Painel da IA": recebimentos em atraso); a cobrança de cada cliente fica em Inadimplentes
+    area: "financeiro", rotulo: "Contas a receber vencidas", tom: "atrasado", icone: "receber", escopo: "contasReceberHoje",
+    valor: (d) => d.foraDoNumero?.contasReceberVencidas ?? 0, href: () => `/financeiro/contas-receber?${CONTAS_VENCIDAS}`,
+  },
   contasPagarHoje: {
     area: "financeiro", rotulo: "Contas a pagar vencendo hoje", tom: "acento", icone: "pagar", escopo: "contasPagarHoje",
     valor: (d) => d.foraDoNumero?.contasPagarHoje ?? 0, href: () => `/financeiro/contas-pagar?${CONTAS_HOJE}`,
@@ -478,6 +496,17 @@ export const PENDENCIAS = {
     area: "financeiro", rotulo: "Certificado do banco vencendo", tom: "atencao", icone: "receber", escopo: "certificadoBanco",
     valor: (d) => { const n = d.foraDoNumero?.certificadoBancoDias; return n != null && n >= 0 && n <= DIAS_AVISO_CERTIFICADO ? 1 : 0; },
     href: () => URL_INTEGRACAO_BANCO, detalhe: (d) => textoDiasCertificado(d.foraDoNumero?.certificadoBancoDias),
+  },
+  certificadoDigitalVencido: {
+    // O certificado digital A1 (o da nota fiscal) venceu: a NFS-e não sai e a busca das notas recebidas para; o toque abre Dados fiscais
+    area: "financeiro", rotulo: "Certificado digital vencido", tom: "atrasado", icone: "documento", escopo: "certificadoDigital",
+    valor: (d) => ((d.foraDoNumero?.certificadoDigitalDias ?? 0) < 0 ? 1 : 0), href: () => URL_DADOS_FISCAIS,
+    detalhe: (d) => textoDiasCertificado(d.foraDoNumero?.certificadoDigitalDias),
+  },
+  certificadoDigitalVencendo: {
+    area: "financeiro", rotulo: "Certificado digital vencendo", tom: "atencao", icone: "documento", escopo: "certificadoDigital",
+    valor: (d) => { const n = d.foraDoNumero?.certificadoDigitalDias; return n != null && n >= 0 && n <= DIAS_AVISO_CERTIFICADO ? 1 : 0; },
+    href: () => URL_DADOS_FISCAIS, detalhe: (d) => textoDiasCertificado(d.foraDoNumero?.certificadoDigitalDias),
   },
   contasReceberHoje: {
     area: "financeiro", rotulo: "Contas a receber vencendo hoje", tom: "acento", icone: "receber", escopo: "contasReceberHoje",

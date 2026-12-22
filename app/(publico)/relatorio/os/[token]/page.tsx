@@ -21,7 +21,7 @@ import { confirmacaoNoRelatorio } from "@/lib/relatorio-os/confirmar-recebimento
 import { ConfirmarRecebimento } from "@/components/relatorio/confirmar-recebimento";
 import { ManterAncora } from "@/components/relatorio/manter-ancora";
 import { entradaDoPortalNoLink } from "@/lib/relatorio-os/destino-unico-server";
-import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
+import { escritorioLogado, relatorioVencidoNoLink } from "@/lib/publico/validade-server";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { metadataDoRelatorioPorToken } from "@/lib/publico/previa-server";
 
@@ -50,18 +50,19 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
   // SEG-12: OS cancelada, a versão do cliente mostra só "cancelado"
   if (osCancelada(r.dados.status)) return <DocumentoCancelado />;
   const dados = linkarDocumento(r.dados, { base: `/relatorio/os/${encodeURIComponent(token)}/foto` });
-  const [config, executadoPor, marca, confirmacao, portal] = await Promise.all([
+  const [config, executadoPor, marca, confirmacao, portal, comEnvio] = await Promise.all([
     getConfigRelatorio(r.empresaId), executadoPorDoToken(token), getPortalBranding(r.empresaId),
     // Relatório único (c): o link da atividade leva para cá, então o que ele tinha embaixo do relatório vem junto:
     // R14 "Confirmar recebimento" (o mesmo aceite da OS) e R4 a entrada para o portal (aberto pelo portal, já está nele)
     confirmacaoNoRelatorio(r.osId, r.empresaId),
     peloPortal ? null : entradaDoPortalNoLink(r.osId, r.empresaId),
+    peloPortal ? false : escritorioLogado(r.empresaId),
   ]);
   const empresaNome = dados.empresa.nomeFantasia ?? dados.empresa.nome;
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="bg-white border-b border-surface-border py-4 px-6">
+    <div className="min-h-screen flex flex-col print:block print:min-h-0">
+      <header className="bg-white border-b border-surface-border py-4 px-6 print:hidden">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 flex-wrap">
           {peloPortal ? (
             <>
@@ -74,28 +75,28 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
           ) : (
             <>
               {/* Jornada 20/12: este é o link que o cliente recebe (Compartilhar › Link do relatório): o topo é o da empresa
-                  da OS, como no aceite, nunca o do Frivo. O idioma e o envio continuam ao lado */}
+                  da OS, como no aceite, nunca o do Frivo. O idioma continua ao lado; o envio, só para o escritório */}
               <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
               <div className="flex items-center gap-2 flex-wrap">
                 <SeletorIdioma base={base} atual={idioma} />
-                <RelatorioEnvio token={token} numero={dados.numeroOs} empresaNome={empresaNome} emailDestino={dados.envio.email} whatsappDestino={dados.envio.whatsapp} publicPath={base} consulta={linkNoIdioma("", idioma)} rotulos={{ imprimir: textosRelatorio(idioma).imprimirPdf, email: textosRelatorio(idioma).enviarEmail }} />
+                <RelatorioEnvio token={token} numero={dados.numeroOs} empresaNome={empresaNome} comEnvio={comEnvio} emailDestino={comEnvio ? dados.envio.email : null} whatsappDestino={comEnvio ? dados.envio.whatsapp : null} publicPath={base} consulta={linkNoIdioma("", idioma)} rotulos={{ imprimir: textosRelatorio(idioma).imprimirPdf, email: textosRelatorio(idioma).enviarEmail }} />
               </div>
             </>
           )}
         </div>
       </header>
 
-      <main className="flex-1 py-6 px-3 sm:px-4">
-        <div className="max-w-4xl mx-auto bg-white rounded-card shadow-card p-4 sm:p-6 md:p-10" lang={idioma === "pt" ? "pt-BR" : idioma}>
+      <main className="flex-1 py-6 px-3 sm:px-4 print:p-0">
+        <div className="max-w-4xl mx-auto bg-white rounded-card shadow-card p-4 sm:p-6 md:p-10 print:p-0 print:shadow-none" lang={idioma === "pt" ? "pt-BR" : idioma}>
           <RelatorioOsDocumento dados={dados} config={config} executadoPor={executadoPor} idioma={idioma} recolher />
           {/* O link antigo da atividade chega com #atividade-<id>: a seção fica no topo enquanto as fotos acomodam a página */}
           <ManterAncora />
         </div>
-        {confirmacao && <ConfirmarRecebimento {...confirmacao} />}
+        {confirmacao && <div className="print:hidden"><ConfirmarRecebimento {...confirmacao} /></div>}
         {/* Relatório único (e): o PDF do servidor é o da OS, um só (todas as atividades concluídas), com o código que o
             PDF imprime ao lado do QR. Em português, como o PDF; em outro idioma, o "Imprimir / PDF" do topo */}
         {idioma === "pt" ? (
-          <AcoesRelatorioAtividade pdf={linkPdfDoRelatorioOs(token)} portal={portal} imprimir={false} codigo={codigoVerificacao(token)} />
+          <div className="print:hidden"><AcoesRelatorioAtividade pdf={linkPdfDoRelatorioOs(token)} portal={portal} imprimir={false} codigo={codigoVerificacao(token)} /></div>
         ) : portal && (
           <div className="max-w-4xl mx-auto mt-4 flex justify-center print:hidden">
             <a href={portal} target="_blank" rel="noopener noreferrer" data-entrar-portal

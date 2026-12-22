@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Session } from "next-auth";
 import { cn } from "@/lib/utils";
 import { Sidebar } from "./sidebar";
+import { ligarVoltar } from "@/components/ui/camadas";
 
 /**
  * Drawer lateral do mobile (lg:hidden). Abre/fecha por:
@@ -27,6 +28,17 @@ export function MobileShell({ session, avatarUrl }: { session: Session; avatarUr
       window.removeEventListener("frivo:open-menu", abrir);
       window.removeEventListener("frivo:close-menu", fechar);
     };
+  }, []);
+
+  // App do gestor (o escritório no celular): o voltar do aparelho fecha só a camada de cima (Filtros, gavetas, modais),
+  // como no app do técnico (D15, components/ui/camadas). Antes, com os Filtros abertos, o voltar do Android saía da
+  // tela. Só em tela de toque estreita: no computador o voltar do navegador continua como sempre.
+  useEffect(() => {
+    const mq = window.matchMedia("(pointer: coarse) and (max-width: 1023px)");
+    const aplicar = () => ligarVoltar(mq.matches);
+    aplicar();
+    mq.addEventListener("change", aplicar);
+    return () => { mq.removeEventListener("change", aplicar); ligarVoltar(false); };
   }, []);
 
   // Bloqueia o scroll do body enquanto o drawer está aberto

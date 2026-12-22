@@ -156,14 +156,14 @@ describe("Kits de material", () => {
     expect(gravacoes("kits-material")).toHaveLength(0);
     await digitar($$("[data-quantidade-item]")[1], "2");
     await clicar(botao("Criar"));
-    expect(gravacoes("kits-material").map((c) => [c.metodo, c.corpo])).toEqual([["POST", { nome: "Kit teste", descricao: null, itens: [{ produtoId: "p1", quantidade: "0,5" }, { produtoId: "p2", quantidade: "2" }] }]]);
+    expect(gravacoes("kits-material").map((c) => [c.metodo, c.corpo])).toEqual([["POST", { nome: "Kit teste", descricao: null, itens: [{ produtoId: "p1", quantidade: 0.5 }, { produtoId: "p2", quantidade: 2 }] }]]);
     // Editar um kit existente: carrega os itens do registro único e manda só o que está na tela
     await clicar($$('button[aria-label^="Editar"]')[0]);
     expect(chamadas.some((c) => c.url === "/api/cadastros/kits-material/k1")).toBe(true);
     expect($$("[data-item-kit]")).toHaveLength(2);
     await clicar($$('[data-item-kit] button[aria-label^="Tirar"]')[1]);
     await clicar(botao("Salvar"));
-    expect(gravacoes("kits-material").at(-1)).toMatchObject({ metodo: "PATCH", url: "/api/cadastros/kits-material/k1", corpo: { nome: "Kit instalação", itens: [{ produtoId: "p1", quantidade: "0.5" }] } });
+    expect(gravacoes("kits-material").at(-1)).toMatchObject({ metodo: "PATCH", url: "/api/cadastros/kits-material/k1", corpo: { nome: "Kit instalação", itens: [{ produtoId: "p1", quantidade: 0.5 }] } });
   });
 });
 
@@ -227,8 +227,8 @@ describe("Serviço › Materiais padrão", () => {
     const corpo = gravacoes("servicos").at(-1)!.corpo;
     expect(Object.keys(corpo)).toEqual(["materiais"]);
     expect(JSON.parse(corpo.materiais)).toEqual([
-      { produtoId: "p1", kitId: null, quantidade: "1,5", comportamento: "VENDA_A_PARTE" },
-      { produtoId: null, kitId: "k1", quantidade: "1", comportamento: null },
+      { produtoId: "p1", kitId: null, quantidade: 1.5, comportamento: "VENDA_A_PARTE" },
+      { produtoId: null, kitId: "k1", quantidade: 1, comportamento: null },
     ]);
     // Tirar as duas linhas e salvar manda [] (limpa a composição)
     await clicar($$('button[aria-label^="Editar"]')[1]);

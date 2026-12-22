@@ -1,5 +1,6 @@
 "use client";
 
+import { celulaCsv } from "@/lib/exportacao/arquivos";
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,6 +18,7 @@ import { Dica } from "@/components/ui/dica";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { TITULO_LINHAS_DRE } from "@/lib/financeiro/linhas-dre";
 import { LinhasDreModal } from "@/components/financeiro/linhas-dre-modal";
+import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 
 export interface DreViewProps {
   base: BaseDre;
@@ -83,7 +85,7 @@ export function DreView(p: DreViewProps) {
         for (const c of g.categorias) linhas.push([`    ${c.rotulo}`, ...c.valores.map(num)]);
       }
     }
-    const csv = "﻿" + [cab, ...linhas].map((r) => r.map((x) => (/[";\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x)).join(sep)).join("\r\n");
+    const csv = "﻿" + [cab, ...linhas].map((r) => r.map(celulaCsv).join(sep)).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url; a.download = `${p.base === "competencia" ? "dre" : "visao-de-caixa"}-${p.ano}.csv`;
@@ -97,7 +99,9 @@ export function DreView(p: DreViewProps) {
         <div className="flex items-center gap-3">
           <div className="p-2 bg-surface-alt rounded-lg"><Scale className="w-5 h-5 text-ink-muted" /></div>
           <div>
-            <h1 className="page-title">{t.titulo}</h1>
+            <TituloComEstrela id={p.base === "competencia" ? "dre" : "visao-de-caixa"} nome={t.titulo}>
+              <h1 className="page-title">{t.titulo}</h1>
+            </TituloComEstrela>
             <p className="text-sm text-ink-muted">{t.sub}</p>
           </div>
         </div>

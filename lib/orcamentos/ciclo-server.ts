@@ -4,11 +4,12 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { enviarEmailInterno } from "@/lib/email";
 import { montarEmailHtml } from "@/lib/email-templates";
+import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { numeroFormalOrcamento } from "@/lib/orcamentos/proposta";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, ehRobo } from "@/lib/orcamentos/ciclo";
+import { enviarEmailAoUsuario } from "@/lib/notificacoes-email/servidor";
 
 type Cliente = Prisma.TransactionClient | typeof prisma;
 
@@ -82,9 +83,9 @@ export async function avisarResponsavel(orcamentoId: string, resposta: "APROVADO
       where: { id: orcamentoId },
       select: {
         id: true, empresaId: true, codigo: true, nome: true, totalGeral: true, assinadoPor: true, recusadoPor: true, recusaMotivo: true,
-        criadoPor: { select: { email: true, nome: true, ativo: true } },
+        criadoPor: { select: { id: true, email: true, nome: true, ativo: true } },
         cliente: { select: { nome: true, nomeFantasia: true } },
-        empresa: { select: { nome: true, nomeFantasia: true, telefone: true, email: true, site: true, logo: true, endereco: true, cidade: true, estado: true } },
+        empresa: { select: SELECT_EMPRESA_EMAIL },
       },
     });
     if (!o?.criadoPor?.email || o.criadoPor.ativo === false) return { ok: false, erro: "Sem responsável com e-mail." };
@@ -92,18 +93,18 @@ export async function avisarResponsavel(orcamentoId: string, resposta: "APROVADO
     const cliente = o.cliente.nomeFantasia ?? o.cliente.nome;
     const aprovou = resposta === "APROVADO";
     const botao = { botaoLabel: "Abrir o orçamento", botaoUrl: `${baseUrl()}/orcamentos/${o.id}` };
-    const empresa = { ...o.empresa, nome: o.empresa.nomeFantasia ?? o.empresa.nome };
+    const empresa = empresaDoEmail(o.empresa);
     if (resposta === "AJUSTE") {
       const quemPediu = ajuste?.quem;
       const corpoAjuste = `<p>Olá, <strong>${esc(o.criadoPor.nome)}</strong>.</p><p><strong>${esc(cliente)}</strong> pediu ajuste no orçamento <strong>Nº ${esc(numero)}</strong> (${esc(o.nome)})${quemPediu ? `, por ${esc(quemPediu)}` : ""}.</p>${ajuste?.comentario ? `<p>Comentário: “${esc(ajuste.comentario)}”</p>` : ""}<p>O orçamento voltou para rascunho: ajuste e envie de novo.</p>`;
-      return await enviarEmailInterno(o.empresaId, o.criadoPor.email, `Ajuste pedido no orçamento Nº ${numero} — ${cliente}`, montarEmailHtml({ empresa, corpoHtml: corpoAjuste, ...botao }));
+      return await enviarEmailAoUsuario(o.empresaId, { id: o.criadoPor.id, email: o.criadoPor.email }, "ORCAMENTO_RESPOSTA", `Ajuste pedido no orçamento Nº ${numero} — ${cliente}`, montarEmailHtml({ empresa, corpoHtml: corpoAjuste, ...botao }));
     }
     const quem = aprovou ? o.assinadoPor : o.recusadoPor;
     const corpo = aprovou
       ? `<p>Olá, <strong>${esc(o.criadoPor.nome)}</strong>.</p><p><strong>${esc(cliente)}</strong> aprovou o orçamento <strong>Nº ${esc(numero)}</strong> (${esc(o.nome)}) no valor de <strong>${formatarMoeda(Number(o.totalGeral))}</strong>${quem ? `, por ${esc(quem)}` : ""}, em ${formatarData(new Date(), "dd/MM/yyyy 'às' HH:mm")}.</p>`
       : `<p>Olá, <strong>${esc(o.criadoPor.nome)}</strong>.</p><p><strong>${esc(cliente)}</strong> recusou o orçamento <strong>Nº ${esc(numero)}</strong> (${esc(o.nome)})${quem ? `, por ${esc(quem)}` : ""}.</p>${o.recusaMotivo ? `<p>Motivo: “${esc(o.recusaMotivo)}”</p>` : ""}`;
     const html = montarEmailHtml({ empresa, corpoHtml: corpo, ...botao });
-    return await enviarEmailInterno(o.empresaId, o.criadoPor.email, `Orçamento Nº ${numero} ${aprovou ? "aprovado" : "recusado"} — ${cliente}`, html);
+    return await enviarEmailAoUsuario(o.empresaId, { id: o.criadoPor.id, email: o.criadoPor.email }, "ORCAMENTO_RESPOSTA", `Orçamento Nº ${numero} ${aprovou ? "aprovado" : "recusado"} — ${cliente}`, html);
   } catch {
     return { ok: false, erro: "Falha ao avisar o responsável." };
   }

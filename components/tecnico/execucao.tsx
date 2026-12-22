@@ -35,6 +35,7 @@ const CameraRapida = dynamic(() => import("@/components/tecnico/camera-rapida").
 const ConferenciaRapida = dynamic(() => import("@/components/tecnico/conferencia-rapida").then((m) => m.ConferenciaRapida), { ssr: false });
 const LeitorEtiqueta = dynamic(() => import("@/components/tecnico/leitor-etiqueta").then((m) => m.LeitorEtiqueta), { ssr: false });
 import { MateriaisUsados } from "@/components/tecnico/materiais";
+import { ContarOQueFoiFeito } from "@/components/tecnico/contar";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { MSG_SEM_UNIDADE } from "@/lib/tecnico/cadastro-equipamento";
@@ -216,8 +217,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const atividadeId = x.atividade.id;
   const { motor, config, usuario } = useTecnico();
   const agora = useAgora(); // o selo de prazo é calculado na hora (o retrato fica guardado no aparelho)
-  // Antes do "Cheguei", tudo é só leitura (a execução abre com ele)
-  const so = x.bloqueada || previa;
+  // Antes do "Cheguei", tudo é só leitura (a execução abre com ele). Sem permissão de registrar (só OS › Visualizar),
+  // também: nada vai para a fila que o servidor recusaria (varredura do app, 22/12)
+  const so = x.bloqueada || previa || !usuario.podeGravar;
   // T3 (11): o leitor único "Ler etiqueta ou QR" (QR da Frivo, código de barras/nº de série, foto da etiqueta)
   const [scan, setScan] = useState(false);
   const [lista, setLista] = useState(false);
@@ -298,6 +300,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
     aba: previa ? undefined : aba,
     // N4 (decisão do Edione): OS de dia futuro, sem "Cheguei" nem "A caminho" — a data no lugar do botão
     diaFuturo: chegada.futuro ? c.dia : null,
+    somenteConsulta: !usuario.podeGravar,
   });
   const adicionalAberto = adicional && adicional !== "novo" ? adicionalAtual(x.adicionais, adicional) : null;
   // B7 (auditoria 05/12): o que o servidor não aceitou desta OS e SEGURA as próximas (o chat, o QR e a despesa recusados
@@ -337,7 +340,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // Item 23: "Precisa de orçamento" (ou o aviso do tipo de OS) com a OS aberta, depois de chegar
   const orcamentoNoMenu = !so;
   // g2-28: com a despesa como único item (agendada, concluída, cancelada), sem o "⋯": ela vira um link no fim da tela
-  const soDespesa = !concluirNoMenu && !podePausar(x) && !orcamentoNoMenu;
+  const pausarNoMenu = !so && podePausar(x);
+  const soDespesa = !concluirNoMenu && !pausarNoMenu && !orcamentoNoMenu;
   const temMenu = !soDespesa;
   // Item 17: o QR da etiqueta (o aparelho tem o da unidade) — na linha do cartão, no Próximo, no Concluir e na pesquisa
   const qrDe = (id: string) => r.equipamentosUnidade.find((u) => u.id === id)?.qr?.codigo ?? null;
@@ -432,7 +436,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       {/* A18: a câmera rápida e o "Mais ações" na barra fina, ao lado do chat (o rodapé é só o botão principal) */}
       <TopoOs r={r} x={x} agora={agora} registrar={registrar} previa={previa}
         acoes={<AcoesDaBarraOs
-          menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} orcamento={orcamentoNoMenu} /> : null}
+          menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} orcamento={orcamentoNoMenu} pausar={pausarNoMenu} /> : null}
           camera={so ? undefined : naAbaFotos ? gerais.tirar : () => { void pedirMovimento(); setCameraAberta(true); }}
           cameraGerais={naAbaFotos && !so ? { desligada: gerais.lendo || !gerais.vagas, aviso: gerais.vagas ? null : gerais.aviso } : undefined} />} />
       {concluida && <AtividadeConcluida x={x} agora={agora} aEnviar={aEnviar} />}
@@ -485,6 +489,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
             {progresso}
             {x.equipamentos.length >= MIN_BUSCA_EQUIPAMENTOS && <BuscaEquipamentos valor={busca} onMudar={setBusca} />}
             {listaEquipamentos}
+            {/* Frivo IA: "Contar o que foi feito" no fim da OS (a fala diz de qual equipamento; some sem o módulo ou a permissão) */}
+            {!so && <ContarOQueFoiFeito x={x} r={r} equipamentoId={null} registrar={registrar} />}
             {/* app-06: um botão só "+ Adicionar equipamento"; as opções (escanear, escolher do local, cadastrar novo) na folha.
                 "Escanear" é do módulo QR Codes; "Escolher", do Equipamentos; "Cadastrar", da permissão de cadastro em campo */}
             {!so && (temQr || temEquipamentos || podeCadastrar) && (
@@ -873,7 +879,7 @@ function ListaUnidade({ r, x, feitos = new Map(), onFechar, onVincular, onCadast
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Sala, TAG, QR ou bloco" aria-label="Pesquisar equipamento"
             className="w-full rounded-card border border-surface-border pl-9 pr-3 py-3 text-base" />
         </div>
-        {!lista.length && <p className="text-sm text-ink-muted">Nenhum outro equipamento ativo nesta unidade.</p>}
+        {!lista.length && <p className="text-sm text-ink-muted">Nenhum outro equipamento ativo neste local.</p>}
         {lista.length > 1 && (
           <label className="flex items-center gap-3 py-1 text-sm font-semibold text-ink touch-target" data-selecionar-todos>
             <input type="checkbox" className="w-5 h-5" checked={todosMarcados} onChange={() => setMarcados((m) => alternarTodos(m, visiveis))} />

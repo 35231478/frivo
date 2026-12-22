@@ -27,7 +27,9 @@ export const hrefEmitirFatura = (id: string) => `/financeiro/faturas/${id}?nfse=
 const CLASSE_SELECT = "bg-white border border-surface-border rounded-lg px-2.5 py-2 text-sm text-ink focus:outline-none focus:border-primary-500";
 
 /** Mensagem única dos toasts depois de faturar (cheio ou parcial; também o "Aprovar e faturar" do painel Conferir) */
-export function avisarFaturado(d: { rotulo: string; jaExistia?: boolean; parcelas?: number; avisoParcelas?: string }) {
+export function avisarFaturado(d: { rotulo: string; jaExistia?: boolean; parcelas?: number; avisoParcelas?: string; avisoEstoque?: string }) {
+  // QA-38: a venda sem OS baixou o estoque e o saldo ficou negativo
+  if (d.avisoEstoque) toast(d.avisoEstoque, "info");
   if (d.avisoParcelas) { toast(d.avisoParcelas, "info"); return; }
   toast(d.jaExistia ? `Já faturado: ${d.rotulo}.` : d.parcelas ? `${d.rotulo} criada em ${d.parcelas} parcelas.` : `${d.rotulo} criada.`, d.jaExistia ? "info" : "sucesso");
 }
@@ -41,7 +43,7 @@ export function avisarFaturado(d: { rotulo: string; jaExistia?: boolean; parcela
  * Parcialmente faturado / Faturado), quanto já foi e quanto resta, o histórico das faturas (cada uma com
  * valor, parte, status e nota) e as ações "Faturar" (o saldo) e "Faturar parcial" (modal por valor ou %).
  */
-export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, podeFaturar, podeVer, compacto }: {
+export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, podeFaturar, podeVer, compacto, parcelasIniciais }: {
   /** POST que fatura (ex.: /api/orcamentos/{id}/faturar) */
   url: string;
   /** "orçamento" | "OS": entra nos textos */
@@ -57,11 +59,13 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
   podeVer: boolean;
   /** Só o botão (cabeçalho da OS), sem a frase */
   compacto?: boolean;
+  /** Venda avulsa parcelada (22/12): a condição de pagamento do orçamento já vem escolhida (2 a 48); vazio = à vista */
+  parcelasIniciais?: number | null;
 }) {
   const router = useRouter();
   const [faturando, setFaturando] = useState(false);
   // À vista (1) ou em N parcelas mensais: o servidor divide o valor FINAL da conta (líquido − retenções)
-  const [parcelas, setParcelas] = useState(1);
+  const [parcelas, setParcelas] = useState(parcelasIniciais && parcelasIniciais > 1 ? parcelasIniciais : 1);
   const [modalParcial, setModalParcial] = useState(false);
 
   async function enviar(corpo: Record<string, unknown> | null, aoErro: (erro: string) => void = (e) => toast(e, "erro")) {

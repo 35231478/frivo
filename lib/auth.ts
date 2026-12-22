@@ -1,3 +1,4 @@
+import "@/lib/forms/zod-ptbr";
 import NextAuth, { CredentialsSignin } from "next-auth";
 import { lembrarNoLogin } from "@/lib/acesso/sessao";
 import { emModoTecnico } from "@/lib/tecnico/modo";
@@ -64,11 +65,15 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const lembrar = (credentials as Record<string, unknown>)?.lembrar !== "false";
         const alvos = { email, ip: ipDaRequisicao(request?.headers) };
 
-        const bloqueio = await conferirBloqueio("LOGIN", alvos);
-        if (bloqueio.bloqueado) throw new AcessoBloqueado(bloqueio.minutos);
-        // Conta a tentativa ANTES do bcrypt: N requisições em paralelo não furam o limite (S6).
+        // Conta a tentativa ANTES de conferir o limite e o bcrypt: N requisições em paralelo não furam o limite (S6).
+        // (Conferir antes de contar deixava as N passarem pela conferência ao mesmo tempo.)
         // Senha certa apaga os registros desta requisição (sucesso não conta contra o IP).
         const registros = await registrarTentativa("LOGIN", alvos);
+        const bloqueio = await conferirBloqueio("LOGIN", alvos, new Date(), { contandoEsta: true });
+        if (bloqueio.bloqueado) {
+          await apagarTentativas(registros);
+          throw new AcessoBloqueado(bloqueio.minutos);
+        }
 
         const usuario = await prisma.usuario.findFirst({
           where: { email, ativo: true },

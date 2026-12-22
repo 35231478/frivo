@@ -3,7 +3,8 @@
  *
  * Correção do Edione (18/12, depois do #1027): o Frivo tem dois painéis, e cada um segue um modelo.
  *  - PAINEL FINANCEIRO (/financeiro) = a Visão geral do Conta Azul: A receber e A pagar (números grandes, verde e
- *    vermelho) e os três painéis do mesmo tamanho, Saldo em contas, Fluxo de caixa diário e Faturamento.
+ *    vermelho) e os três painéis do mesmo tamanho, Contas financeiras, Fluxo de caixa diário e Gráfico de vendas (os
+ *    nomes do Conta Azul; os ids continuam saldo e faturamento, que o painel guarda na escolha de cada pessoa).
  *  - PAINEL OPERACIONAL (/dashboard) = o Início do Field, sem nenhum R$: "Precisa da sua atenção" (atividades
  *    atrasadas e solicitações aguardando triagem), "Operação do dia", e embaixo Equipe hoje e Vence nos próximos dias.
  * Os dois no mesmo padrão visual (o do #1027). Cada seção declara a permissão necessária: quem não a tem nem vê a
@@ -72,7 +73,7 @@ export const BLOCOS: BlocoDef[] = [
     visivel: (p, r) => pode(p, "financeiro", "visualizar", r),
   },
   {
-    id: "saldo", painel: "financeiro", titulo: "Saldo em contas", grupo: "paineis", modulo: "financeiro",
+    id: "saldo", painel: "financeiro", titulo: "Contas financeiras", grupo: "paineis", modulo: "financeiro",
     descricao: "O saldo de hoje de cada conta",
     visivel: (p, r) => pode(p, "financeiro", "visualizar", r),
   },
@@ -82,8 +83,8 @@ export const BLOCOS: BlocoDef[] = [
     visivel: (p, r) => fin(p, r, "fluxoCaixa"),
   },
   {
-    id: "faturamento", painel: "financeiro", titulo: "Faturamento", grupo: "paineis", modulo: "financeiro",
-    descricao: "O faturado de cada mês do ano",
+    id: "faturamento", painel: "financeiro", titulo: "Gráfico de vendas", grupo: "paineis", modulo: "financeiro",
+    descricao: "As vendas de cada mês do ano, pela data da venda",
     visivel: (p, r) => fin(p, r, "contasReceber"),
   },
 ];

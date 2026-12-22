@@ -113,6 +113,19 @@ describe("a regra do servidor (lib/acesso/somente-leitura)", () => {
     expect(decisaoSomenteLeitura("/financeiro/fiscalizacao", "GET", contador)).toBeNull();
   });
 
+  it("as telas que só gravam (Nova, Novo, Importar, Editar) não abrem; as de consulta, sim", () => {
+    // Varredura 22/12: pelo endereço direto o formulário abria inteiro e só o Salvar dava 403
+    for (const r of ["/financeiro/contas-receber/nova", "/financeiro/contas-receber/importar", "/financeiro/contas-pagar/nova",
+      "/financeiro/contas-pagar/importar", "/financeiro/contas-pagar/cp1/editar", "/financeiro/contas-financeiras/c1/editar",
+      "/financeiro/custo-pessoal/importar", "/clientes/novo", "/equipamentos/novo/foto"]) {
+      expect(decisaoSomenteLeitura(r, "GET", contador), r).toEqual({ tipo: "formulario" });
+    }
+    for (const r of ["/financeiro/contas-receber", "/financeiro/contas-pagar/cp1", "/financeiro/novidades", "/financeiro/relatorios/editaveis", "/api/contas-receber/nova"]) {
+      expect(decisaoSomenteLeitura(r, "GET", contador), r).toBeNull();
+    }
+    expect(decisaoSomenteLeitura("/financeiro/contas-receber/nova", "GET", { somenteLeitura: false })).toBeNull();
+  });
+
   it("quem não está em somente leitura não é tocado", () => {
     for (const u of [null, undefined, {}, { somenteLeitura: false }, { somenteLeitura: "true" }]) {
       expect(emSomenteLeitura(u)).toBe(false);
@@ -145,7 +158,7 @@ describe("as ações da tela em somente leitura", () => {
   });
   it("a nota de serviço fica com o PDF e o XML; sem reconsultar, reemitir, cancelar nem a origem", () => {
     const base = { status: "CONCLUIDO", temPdf: true, temXml: true, medicaoId: "m1", ordemServicoId: "os1" } as never;
-    expect(acoesDeLeitura(acoesDaNota(base))).toEqual({ origem: null, pdf: true, xml: true, reconsultar: false, cancelar: null, reemitir: null });
+    expect(acoesDeLeitura(acoesDaNota(base))).toEqual({ origem: null, pdf: true, xml: true, reconsultar: false, cancelar: null, reemitir: null, excluir: false });
   });
 });
 

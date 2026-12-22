@@ -6,8 +6,10 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { hojeBR, periodoTela } from "@/lib/periodo";
 import { lerPaginacao, paginaValida, um } from "@/lib/listagem";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
+import { cardCompetencia } from "@/lib/financeiro/competencia";
 import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
 import { CompetenciaView } from "@/components/financeiro/competencia-view";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: "Competência" };
 
@@ -24,7 +26,7 @@ export default async function CompetenciaPage({ searchParams }: { searchParams: 
 
   const agora = new Date();
   const [c, saldos, contas, categorias, centros] = await Promise.all([
-    competenciaDaEmpresa(empresaId, sp, agora),
+    competenciaDaEmpresa(empresaId, sp, agora, undefined, { semFolha: semFolhaPara(u) }),
     saldosDaEmpresa(empresaId, agora),
     prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: [{ ativo: "desc" }, { padrao: "desc" }, { nome: "asc" }] }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
@@ -40,7 +42,7 @@ export default async function CompetenciaPage({ searchParams }: { searchParams: 
       linhas={linhas.map(({ contaId: _contaId, ...l }) => l)}
       totais={c.totais}
       periodo={periodoTela(c.periodo)}
-      filtros={{ q: um(sp.q), categoria: um(sp.categoria), centro: um(sp.centro), pessoa: um(sp.pessoa), origem: um(sp.origem) }}
+      filtros={{ q: um(sp.q), categoria: um(sp.categoria), centro: um(sp.centro), pessoa: um(sp.pessoa), origem: um(sp.origem), card: cardCompetencia(um(sp.card)) ?? "" }}
       categorias={categorias} centros={centros} pessoas={c.pessoas}
       total={total} pagina={pagina} porPagina={porPagina} ordem={c.ordem} dir={c.dir}
       podeReceber={pode(u.permissoes, "financeiro", "contasReceber", u.role)}

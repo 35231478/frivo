@@ -156,12 +156,12 @@ describe("E4.2 — a amarra em Configurações", () => {
     estado: "SP", cep: null, latitude: null, longitude: null, bancoNome: null, bancoAgencia: null, bancoConta: null, bancoTipoConta: null,
     bancoTitular: null, pixChave: null, inscricaoEstadual: null, inscricaoMunicipal: null, cnaePrincipal: "4322302", responsavelTecnicoId: null,
   };
-  it("a opção 'Exigir prestação de contas de material para finalizar a OS' nasce desligada, tem ⓘ curta e vai no PUT ao ligar", async () => {
+  it("a opção 'Exigir prestação de contas de material para concluir a OS' nasce desligada, tem ⓘ curta e vai no PUT ao ligar", async () => {
     const { ConfiguracoesClient } = await import("@/components/forms/configuracoes-client");
     await montar(createElement(ConfiguracoesClient, { empresa: EMPRESA, config: { issAliquota: 2, osExigirPrestacaoMaterial: false } as any, parte: "preferencias" }));
-    const rotulo = [...document.querySelectorAll("label")].find((l) => txt(l).startsWith("Exigir prestação de contas de material para finalizar a OS"));
+    const rotulo = [...document.querySelectorAll("label")].find((l) => txt(l).startsWith("Exigir prestação de contas de material para concluir a OS"));
     expect(rotulo).toBeTruthy();
-    const dica = document.querySelector('[data-dica][aria-label="Ajuda: Exigir prestação de contas de material para finalizar a OS"]');
+    const dica = document.querySelector('[data-dica][aria-label="Ajuda: Exigir prestação de contas de material para concluir a OS"]');
     expect(dica).toBeTruthy();
     const balao = document.getElementById(dica!.getAttribute("aria-describedby")!);
     expect(txt(balao)).toBe("Ligado: a OS só conclui depois que o consumo de todo material separado foi informado (aba Movimentações). Desligado: a OS mostra o que falta, mas não trava.");

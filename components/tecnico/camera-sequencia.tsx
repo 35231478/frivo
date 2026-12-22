@@ -8,6 +8,7 @@ import { toqueLeve } from "@/lib/haptico";
 import { toast } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { BotaoFoto, processarFoto, type MarcaFoto, type OrigemFoto } from "@/components/tecnico/captura";
+import { dataOriginalDaFoto } from "@/lib/tecnico/foto-app";
 import { fotoTiradaAgora, MSG_SO_CAMERA, podeGaleria, type OndeFoto } from "@/lib/tecnico/camera";
 import {
   atalhoAtivo, atalhosDeZoom, DICA_MINIATURA, faixaDeZoom, limitarZoom, MSG_FOTO_APAGADA, recorteDoZoom, ROTULO_APAGAR_FOTO,
@@ -240,7 +241,6 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite, onde,
     if (!lote.length) return;
     setSalvando(true);
     try {
-      const { dataOriginalDaFoto } = await import("@/lib/tecnico/foto-app");
       for (const f of lote) {
         const quando = await dataOriginalDaFoto(f);
         await guardar(await processarFoto(f, config, marca, quando), { galeria: { tiradaEm: quando ? quando.toISOString() : null } });

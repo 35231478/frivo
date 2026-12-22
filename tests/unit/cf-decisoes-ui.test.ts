@@ -127,14 +127,22 @@ describe("CF-02: Formulários sem o 'Tipo de OS vinculado'", () => {
     await clicar($("[data-formulario='f1'] [data-abrir-formulario]"));
     const g = gaveta()!;
     expect(txt(g)).not.toContain("Tipo de OS vinculado");
-    const link = $<HTMLAnchorElement>("[data-link-vinculos-formulario]", g)!;
-    expect(txt(link)).toBe("Vínculos por tipo de equipamento");
-    expect(link.getAttribute("href")).toBe(hrefSecaoConfig("tipos-equipamento"));
+    // Modelo único (22/12): o caminho para os vínculos saiu das Definições gerais e fica na aba Vínculos
+    expect($("[data-link-vinculos-formulario]", g)).toBeNull();
     respostas["PUT /api/formularios/f1"] = { status: 200, corpo: { ...F1 } };
     await clicar($("[data-salvar-formulario]", g));
     const put = gravacoes().find((c) => c.metodo === "PUT")!;
     expect(put.url).toBe("/api/formularios/f1");
     expect("tipoOsId" in put.corpo).toBe(false);
+    // sem vínculo ainda: o vínculo por tipo de equipamento é feito na própria aba Vínculos (Formulários, passo 4)
+    respostas["GET /api/formularios/f1/vinculos"] = { status: 200, corpo: [] };
+    respostas["GET /api/tipos-equipamento"] = { status: 200, corpo: [] };
+    respostas["GET /api/tipos-os"] = { status: 200, corpo: [] };
+    await clicar($("[data-formulario='f1'] [data-abrir-formulario]"));
+    const g2 = gaveta()!;
+    await clicar([...g2.querySelectorAll("nav button")].find((b) => txt(b) === "Vínculos") as HTMLElement);
+    expect(txt($("[data-sem-vinculos]", g2))).toBe("Nenhum tipo de equipamento vinculado.");
+    expect(txt($("[data-vincular-tipo]", g2))).toBe("Vincular tipo");
   });
 });
 

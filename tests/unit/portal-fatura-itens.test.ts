@@ -81,13 +81,22 @@ describe("o cartão da fatura para aprovar", () => {
     expect(caixa.querySelector("form, [data-aprovacao-medicao], button")).not.toBeNull();
   });
 
-  it("sem ver valores: os itens sem valor e sem o total; sem aprovar: o aviso, e o Ver a fatura continua", async () => {
+  it("sem ver valores: os itens sem valor e sem o total; sem aprovar: o aviso e nenhum link (o documento tem os valores e a aprovação) — caçada P-1", async () => {
     const { FaturaParaAprovar } = await import("@/components/portal/fatura-para-aprovar");
     montar(createElement(FaturaParaAprovar, props({ valor: null, podeAprovar: false })));
     expect([...caixa.querySelectorAll("[data-fatura-item]")].map(txt)).toEqual(["Limpeza do split", "2 × Gás R410"]);
     expect(txt(caixa)).not.toContain("R$");
     expect(txt(caixa)).toContain("Sem permissão para aprovar faturas.");
-    expect(caixa.querySelector("[data-ver-fatura]")).not.toBeNull();
+    expect(caixa.querySelector("[data-ver-fatura]")).toBeNull();
+    expect(caixa.innerHTML).not.toContain("tk1");
+  });
+
+  it("vê valores mas não aprova: Ver a fatura abre a impressão (sem o quadro Aprovar fatura) — caçada P-1", async () => {
+    const { FaturaParaAprovar } = await import("@/components/portal/fatura-para-aprovar");
+    montar(createElement(FaturaParaAprovar, props({ podeAprovar: false })));
+    expect(caixa.querySelector("[data-ver-fatura]")!.getAttribute("href")).toBe("/medicao/tk1/imprimir?origem=portal");
+    expect(caixa.querySelector("form, [data-aprovacao-medicao], button")).toBeNull();
+    expect(txt(caixa)).toContain("Sem permissão para aprovar faturas.");
   });
 
   it("muitas OS: \"OS cobradas\"; itens além do cartão: \"Mais N itens na fatura\"", async () => {

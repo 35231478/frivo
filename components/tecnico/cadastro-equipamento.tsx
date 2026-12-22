@@ -5,6 +5,8 @@ import { AlertTriangle, CheckCircle2, ChevronDown, Copy, Loader2, RefreshCw, Sca
 import { Dica } from "@/components/ui/dica";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
+// Junto do app: sem sinal, o import na hora da foto não chegava e a etiqueta guardada para ler depois se perdia
+import { FOTO_ETIQUETA, reduzirImagem } from "@/lib/imagem-cliente";
 import { ScannerQR } from "@/components/os/scanner-qr";
 import { BotaoFoto, Miniatura } from "@/components/tecnico/captura";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
@@ -67,7 +69,6 @@ export interface LeituraDaEtiqueta { campos: Record<string, unknown>; unidade: L
 /** A foto reduzida no aparelho para a leitura (1600 px, orientação da câmera respeitada); null se não deu */
 export async function imagemParaLeitura(arquivo: Blob): Promise<string | null> {
   try {
-    const { reduzirImagem, FOTO_ETIQUETA } = await import("@/lib/imagem-cliente");
     return (await reduzirImagem(arquivo, FOTO_ETIQUETA.ladoMax, FOTO_ETIQUETA.qualidade)).imagem.dataUrl;
   } catch { return null; }
 }
@@ -92,7 +93,6 @@ export async function lerEtiquetaNoServidor(atividadeId: string, arquivo: File):
  */
 export async function lerTipoDaFotoNoServidor(atividadeId: string, arquivo: File): Promise<{ tipo: string | null; duvidoso: boolean } | null> {
   try {
-    const { reduzirImagem, FOTO_ETIQUETA } = await import("@/lib/imagem-cliente");
     const imagem = (await reduzirImagem(arquivo, FOTO_ETIQUETA.ladoMax, FOTO_ETIQUETA.qualidade)).imagem.dataUrl;
     const res = await fetch(`/api/tecnico/atividades/${atividadeId}/tipo-pela-foto`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagem }) });
     const d = await res.json().catch(() => null);
@@ -593,7 +593,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
             <label htmlFor={`tipo-${id}`} className={rotulo}>Tipo de equipamento <span className="text-atrasado">*</span></label>
             {/* g3-21: um (i) só, ao lado do primeiro rótulo (antes havia outro sozinho numa linha no topo) */}
             <Dica rotulo="Tipo de equipamento" lado="esquerda"
-              texto={`Fica nesta unidade, já vinculado a esta OS.${conhecimento ? " O tipo vem preenchido quando o modelo já está cadastrado na empresa, a etiqueta ou a foto deixam claro e a capacidade combina com o tipo. Na dúvida, fica vazio com as sugestões. Trocar o tipo ensina o modelo para os próximos cadastros desta empresa." : ""}`} />
+              texto={`Fica neste local, já vinculado a esta OS.${conhecimento ? " O tipo vem preenchido quando o modelo já está cadastrado na empresa, a etiqueta ou a foto deixam claro e a capacidade combina com o tipo. Na dúvida, fica vazio com as sugestões. Trocar o tipo ensina o modelo para os próximos cadastros desta empresa." : ""}`} />
           </div>
           <select id={`tipo-${id}`} value={tipo} onChange={(e) => { setTipoManual(e.target.value); setErro(""); }} aria-label="Tipo de equipamento" data-tipo className={campo}>
             <option value="">Escolha…</option>

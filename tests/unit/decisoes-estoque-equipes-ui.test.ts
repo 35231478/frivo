@@ -134,7 +134,7 @@ describe("D19 — equipes só na gaveta de Colaboradores", () => {
 
 const PEDIDO: PedidoTela = {
   id: "pc1", numero: "PCI-2026-0009", status: "COTANDO", statusEm: "2026-11-27T12:00:00Z", criadoEm: "2026-11-27T12:00:00Z",
-  prazoNecessario: null, observacao: null, motivo: "Reposição de estoque", tokenPublico: "tok1",
+  prazoNecessario: null, observacao: null, motivo: "Reposição de estoque", tokenPublico: "tok1", versao: "v1",
   solicitante: { id: "u1", nome: "Ana" }, comprador: null, fornecedor: null,
   origem: { tipo: "AVULSO", os: null, orcamento: null },
   itens: [{ id: "i1", produtoId: null, produtoNome: null, descricao: "Fita isolante", quantidade: 2, unidade: "un", valorEstimado: 9.9, valorReal: null, recebido: 0 }],

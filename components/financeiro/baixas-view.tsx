@@ -14,6 +14,7 @@ import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 
 export interface BaixasViewProps {
   periodo: PeriodoTela;
@@ -74,7 +75,9 @@ export function BaixasView(p: BaixasViewProps) {
         <div className="flex items-center gap-3">
           <div className="p-2 bg-surface-alt rounded-lg"><HandCoins className="w-5 h-5 text-ink-muted" /></div>
           <div>
-            <h1 className="page-title">{TITULO_BAIXAS}</h1>
+            <TituloComEstrela id="baixas" nome={TITULO_BAIXAS}>
+              <h1 className="page-title">{TITULO_BAIXAS}</h1>
+            </TituloComEstrela>
             <p className="text-sm text-ink-muted">{SUB_BAIXAS}</p>
           </div>
         </div>
@@ -173,7 +176,9 @@ export function BaixasView(p: BaixasViewProps) {
                     <tr key={b.id} className="hover:bg-surface-alt/40" data-baixa={b.id}>
                       <td className="sticky left-0 z-10 bg-white px-3 py-2 tabular-nums whitespace-nowrap text-ink max-sm:text-xs">{dataBaixa(b.dia)}</td>
                       <td className="px-3 py-2">
-                        <Link href={b.href} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-baixa>{b.nome || "Sem nome"}</Link>
+                        {b.href
+                          ? <Link href={b.href} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-baixa>{b.nome || "Sem nome"}</Link>
+                          : <span className="font-medium text-ink">{b.nome}</span>}
                         <span className="block text-xs text-ink-muted truncate max-w-[18rem]">{b.descricao}</span>
                       </td>
                       <td className="px-3 py-2 text-ink-muted whitespace-nowrap">{b.contaNome}</td>

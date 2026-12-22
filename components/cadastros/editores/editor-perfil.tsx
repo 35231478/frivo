@@ -16,6 +16,7 @@ import { COLUNAS_MATRIZ, especiais, estadoColuna, estadoLinha, filtrarMatriz, gu
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { corDado } from "@/lib/ui/tokens";
+import { PERFIL_CONTADOR_PADRAO } from "@/lib/contador/acessos";
 
 /** Ícone de cada módulo (lib/permissoes.ts guarda só o nome: é um arquivo puro, sem a biblioteca). */
 const ICONES: Record<IconeModulo, LucideIcon> = {
@@ -29,6 +30,11 @@ const COR_PADRAO = corDado.roxo;
 
 /** COM-1: "Ver só os próprios" LIMITA (ao contrário das outras marcas): fica de fora do marcar em massa */
 const DICA_SO_PROPRIOS = "Limita: vê só os orçamentos em que é o vendedor e as OS ligadas a eles (ou criadas pela pessoa).";
+/** As marcas que limitam: a explicação e o selo da linha */
+const LIMITES: Partial<Record<Acao, { dica: string; selo: string }>> = {
+  verSoProprios: { dica: DICA_SO_PROPRIOS, selo: "Só os próprios" },
+  ocultarDadosPessoais: { dica: "Limita: gerencia colaboradores sem ver CPF, RG e documentos.", selo: "Sem CPF" },
+};
 
 /** As permissões concedidas ("modulo.acao" marcadas), para comparar matrizes sem ligar para chave ausente x false */
 const marcadas = (p: Permissoes) => Object.entries(p ?? {}).flatMap(([m, acoes]) => Object.entries(acoes ?? {}).filter(([, v]) => v === true).map(([a]) => `${m}.${a}`)).sort().join(",");
@@ -91,6 +97,8 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
     }))) return;
     setTipo(novo);
     if (PRESETS[novo]) setPermissoes(JSON.parse(JSON.stringify(PRESETS[novo])));
+    // Perfil Contador novo nasce exigindo a verificação em duas etapas (dá para desmarcar); o que já existe fica como está
+    if (!item?.id && novo === "CONTADOR") setExigirDoisFatores(PERFIL_CONTADOR_PADRAO.exigirDoisFatores);
   }
   const alternarAberto = (id: string) => setAbertos((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
@@ -231,7 +239,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
                       const Icone = ICONES[m.icone];
                       const extras = especiais(m);
                       const nExtras = extras.filter((a) => !ehRestritiva(a) && permissoes[m.id]?.[a] === true).length;
-                      const limitado = extras.some((a) => ehRestritiva(a) && permissoes[m.id]?.[a] === true);
+                      const limite = LIMITES[extras.find((a) => ehRestritiva(a) && permissoes[m.id]?.[a] === true) ?? "visualizar"];
                       const expandido = abertos.has(m.id) || (buscando && abrir);
                       return (
                         <Fragment key={m.id}>
@@ -240,8 +248,11 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
                               <span className="flex items-center gap-2 min-w-0">
                                 <CaixaTres estado={estadoLinha(permissoes, m)} rotulo={`Marcar tudo em ${m.label}`} onChange={(v) => setPermissoes((p) => marcarLinha(p, m, v))} dados={{ "data-linha": m.id }} />
                                 <Icone className="w-4 h-4 text-ink-subtle shrink-0 hidden sm:block" aria-hidden />
-                                <span className="text-ink truncate" title={m.label}>{m.label}</span>
-                                {limitado && <span className="text-[10px] text-atencao-texto bg-atencao-claro rounded px-1.5 py-0.5 shrink-0" title={DICA_SO_PROPRIOS} data-limitado>Só os próprios</span>}
+                                {/* No celular o selo vai embaixo: ao lado, cobria o nome do módulo */}
+                                <span className="min-w-0 sm:flex sm:items-center sm:gap-2">
+                                <span className="block text-ink truncate" title={m.label}>{m.label}</span>
+                                {limite && <span className="inline-block text-[10px] text-atencao-texto bg-atencao-claro rounded px-1.5 py-0.5 shrink-0" title={limite.dica} data-limitado>{limite.selo}</span>}
+                                </span>
                               </span>
                             </th>
                             {COLUNAS_MATRIZ.map((c) => (
@@ -267,7 +278,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
                                 <div className="flex flex-wrap gap-x-5 gap-y-2">
                                   {extras.map((a) => (
                                     <label key={a} className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer"
-                                      title={ehRestritiva(a) ? DICA_SO_PROPRIOS : undefined} data-acao-restritiva={ehRestritiva(a) ? "" : undefined}>
+                                      title={LIMITES[a]?.dica} data-acao-restritiva={ehRestritiva(a) ? "" : undefined}>
                                       {caixaAcao(m, a)}
                                       {ACOES_LABEL[a]}
                                     </label>

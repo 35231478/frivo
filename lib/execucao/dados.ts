@@ -5,8 +5,13 @@
  * tipo (tipo de OS × tipo de equipamento), com o que falta para concluir.
  * A empresa SEMPRE vem da sessão de quem chama.
  */
-import { filtroItensDosModelos, modelosDaAtividade } from "@/lib/checklist/modelos-server";
+import type { Prisma } from "@prisma/client";
+import { SELECT_CONDICOES } from "@/lib/formularios/condicoes-server";
+import { condicaoDoCampo, type CondicaoPergunta } from "@/lib/formularios/perguntas";
+import { modelosDaAtividade } from "@/lib/checklist/modelos-server";
+import { itensDoChecklist, respostasComAudio, respostasDoChecklist } from "@/lib/formularios/checklist-novo";
 import { prisma } from "@/lib/prisma";
+import { comFormularios, respostasEquipamentoDaAtividade, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
 import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
 import { itensDoPerfil, perfilDoTipoOs, type PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
 import { SELECT_FOTOS_MINIMAS, fotosMinimasDoTipo, type FotosMinimas } from "@/lib/tecnico/fotos-minimas";
@@ -109,7 +114,11 @@ export interface FotoServicoTela {
   criadoPorId?: string | null; criadoPor?: string | null;
 }
 
-export type CampoFormularioTela = { id: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes: unknown; ativo: boolean };
+export type CampoFormularioTela = {
+  id: string; label: string; descricao?: string | null; tipo: string; obrigatorio: boolean; ordem: number; opcoes: unknown; ativo: boolean;
+  /** Só aparece quando a resposta de outra pergunta atende (modelo único) */
+  condicao?: CondicaoPergunta | null;
+};
 export interface EquipamentoExecucao {
   vinculoId: string;
   feito: boolean;
@@ -214,42 +223,14 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
   const perfil = perfilDoTipoOs(atividade.tipoOs);
 
   const [itensDosModelos, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico, fotosGeraisOutras] = await Promise.all([
-    tipoIds.length ? prisma.checklistTipoItem.findMany({
-      where: filtroItensDosModelos(empresaId, modelos),
-      orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
-      select: { id: true, tipoEquipamentoId: true, texto: true, pedirFoto: true, pedirObservacao: true, ativo: true, ordem: true, tipoResposta: true, formatoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true },
-    }) : Promise.resolve([]),
-    prisma.checklistResposta.findMany({
-      where: { atividadeId },
-      select: {
-        id: true, equipamentoId: true, itemId: true, status: true, observacao: true, textoItem: true, valor: true, unidade: true,
-        item: { select: { id: true, tipoEquipamentoId: true, pedirFoto: true, pedirObservacao: true, ativo: true, ordem: true, tipoResposta: true, formatoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true } },
-      },
-    }),
+    // Formulários, modelo único: itens e respostas do modelo novo quando a cópia foi feita; senão, das tabelas de hoje
+    tipoIds.length ? itensDoChecklist(empresaId, modelos) : Promise.resolve([]),
+    respostasDoChecklist(empresaId, { atividadeId }),
     // Só QUAIS têm áudio (o áudio em si é servido à parte)
-    prisma.checklistResposta.findMany({ where: { atividadeId, audioUrl: { not: null } }, select: { id: true } }),
+    respostasComAudio(empresaId, [atividadeId]),
     prisma.fotoAtendimento.findMany({ where: { atividadeId }, orderBy: { criadoEm: "asc" }, select: { id: true, equipamentoId: true, itemId: true, momento: true, clientId: true, criadoEm: true, legenda: true, criadoPorId: true, problema: true } }),
-    atividade.tipoOsId && tipoIds.length ? prisma.formTypeMapping.findMany({
-      where: { empresaId, tipoOsId: atividade.tipoOsId, tipoEquipamentoId: { in: tipoIds } },
-      select: {
-        tipoEquipamentoId: true, obrigatorioConcluir: true,
-        formularioTemplate: {
-          select: {
-            id: true, nome: true, ativo: true,
-            // Campos ativos + os removidos que JÁ têm resposta nesta atividade (o registro não some)
-            campos: {
-              where: { OR: [{ ativo: true }, { respostasEquipamento: { some: { atividadeId } } }] },
-              orderBy: { ordem: "asc" },
-              select: { id: true, label: true, tipo: true, obrigatorio: true, ordem: true, opcoes: true, ativo: true },
-            },
-          },
-        },
-      },
-    }) : Promise.resolve([]),
-    prisma.respostaFormularioEquipamento.findMany({
-      where: { atividadeId },
-      select: { equipamentoId: true, formularioId: true, campoId: true, resposta: true, arquivoUrl: true },
-    }),
+    formulariosDosTipos(empresaId, atividadeId, atividade.tipoOsId, tipoIds),
+    respostasEquipamentoDaAtividade(empresaId, atividadeId),
     prisma.servicoAdicional.findMany({
       where: { atividadeId, empresaId },
       orderBy: { criadoEm: "asc" },
@@ -265,7 +246,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     }),
     contarFotosGerais(osId, atividadeId),
   ]);
-  const audios = new Set(comAudio.map((r) => r.id));
+  const audios = new Set(comAudio);
   const audiosSituacao = new Set((await prisma.atividadeEquipamento.findMany({ where: { atividadeId, situacaoAudioUrl: { not: null } }, select: { id: true } })).map((v) => v.id));
   // T2 (8): com as abas Antes/Depois, o checklist não pede "Foto antes"/"Foto depois" (as abas já pedem). Sem resposta,
   // esses itens também não vão para o relatório (ele lê as respostas). O que já foi respondido fica, como histórico.
@@ -302,7 +283,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
       id: m.formularioTemplate.id,
       nome: m.formularioTemplate.nome,
       obrigatorioConcluir: m.obrigatorioConcluir && m.formularioTemplate.ativo,
-      campos: m.formularioTemplate.campos.map((c) => (c.ativo ? c : { ...c, obrigatorio: false })),
+      campos: m.formularioTemplate.campos.map(({ condicoes, ...c }) => ({ ...c, ...(c.ativo ? {} : { obrigatorio: false }), condicao: condicaoDoCampo({ condicoes }) })),
       respostas: Object.fromEntries(respForm.filter((r) => r.equipamentoId === e.id && r.formularioId === m.formularioTemplate.id)
         .map((r) => [r.campoId, { resposta: r.resposta, arquivoUrl: r.arquivoUrl }])),
     } : null;
@@ -392,3 +373,23 @@ export async function portaoConsumoMaterial(empresaId: string, osId: string): Pr
   });
   return textoPortaoConsumo(separados.map(paraSeparavel));
 }
+
+/**
+ * Formulários, modelo único: o formulário de cada tipo de equipamento neste tipo de OS. Os vínculos vêm do modelo
+ * novo (formulario_vinculos) quando a cópia já foi feita para a empresa; senão, de form_type_mappings, como antes.
+ */
+async function formulariosDosTipos(empresaId: string, atividadeId: string, tipoOsId: string | null, tipoIds: string[]) {
+  if (!tipoOsId) return [];
+  return comFormularios(await vinculosDosTipos(empresaId, [tipoOsId], tipoIds), (ids) =>
+    prisma.formularioTemplate.findMany({ where: { empresaId, id: { in: ids } }, select: selecaoForm(atividadeId) }));
+}
+
+/** A mesma seleção de antes (campos ativos + os removidos que já têm resposta nesta atividade) */
+const selecaoForm = (atividadeId: string) => ({
+  id: true, nome: true, ativo: true,
+  campos: {
+    where: { OR: [{ ativo: true }, { respostasEquipamento: { some: { atividadeId } } }] },
+    orderBy: { ordem: "asc" },
+    select: { id: true, label: true, descricao: true, tipo: true, obrigatorio: true, ordem: true, opcoes: true, ativo: true, condicoes: SELECT_CONDICOES },
+  },
+}) satisfies Prisma.FormularioTemplateSelect;

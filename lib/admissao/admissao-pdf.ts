@@ -60,14 +60,13 @@ function capaDaFicha(d: Desenho, dados: DadosFicha) {
   d.novaPagina();
   // Faixa do topo, por cima do cabeçalho corrido
   d.caixa(0, 0, d.largura, 92, C.acentoClaro);
-  d.escrever(dados.empresa.nome, MARGEM, 22, { tamanho: 9, fonte: d.negrito, cor: C.acento });
+  d.escrever(d.caber(dados.empresa.nome, d.util, 9, d.negrito), MARGEM, 22, { tamanho: 9, fonte: d.negrito, cor: C.acento });
   d.escrever("Ficha de Admissão", MARGEM, 40, { tamanho: 20, fonte: d.negrito });
   d.escrever("Dados para o eSocial — evento S-2200", MARGEM, 66, { tamanho: 9, cor: C.apoio });
   d.y = 112;
 
-  d.escrever(dados.colaborador.nome, MARGEM, d.y, { tamanho: 15, fonte: d.negrito });
-  d.y += 22;
-  d.escrever(`CPF ${dados.colaborador.cpf}`, MARGEM, d.y, { tamanho: 10, cor: C.apoio });
+  d.tituloGrande(dados.colaborador.nome, 15, 22);
+  d.escrever(`CPF ${ou(dados.colaborador.cpf)}`, MARGEM, d.y, { tamanho: 10, cor: C.apoio });
   d.y += 26;
 }
 
@@ -194,7 +193,7 @@ export async function gerarContratoPdf(dados: DadosContratoPdf): Promise<Arquivo
   d.novaPagina();
   d.escrever("Contrato de trabalho", MARGEM, d.y, { tamanho: 18, fonte: d.negrito });
   d.y += 26;
-  d.escrever(`${dados.colaborador.nome} · CPF ${dados.colaborador.cpf}`, MARGEM, d.y, { tamanho: 10, cor: C.apoio });
+  d.escrever(`${d.caber(dados.colaborador.nome, d.util - 110, 10)} · CPF ${ou(dados.colaborador.cpf)}`, MARGEM, d.y, { tamanho: 10, cor: C.apoio });
   d.y += 28;
 
   // O texto congelado, como foi aceito. Parágrafo a parágrafo, preservando as linhas em branco.

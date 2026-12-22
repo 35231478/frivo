@@ -5,6 +5,7 @@ import { validarRegra } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { ErroRecorrencia, tornarContaRecorrente } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { recorrenciaUpdateSchema } from "@/lib/validations";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
  * TORNAR RECORRENTE uma conta a pagar que já existe: a conta NÃO é recriada — continua com o
@@ -15,6 +16,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
+  const folha = await recusaFolha(guard.session.user!, id);
+  if (folha) return folha;
   const empresaId = guard.session.user.empresaId;
 
   const parsed = recorrenciaUpdateSchema.safeParse(await req.json().catch(() => null));

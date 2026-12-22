@@ -48,10 +48,12 @@ export function FaixaOrcamentos({ periodo, resumo, resumoPedido = null }: {
     }] : []),
   ];
   return (
-    <div className="flex items-center gap-2 min-w-0" data-faixa-orcamentos>
+    // Celular: os contadores descem para a linha de baixo, com a largura toda e rolagem para o lado (ao lado do período
+    // sobravam 19 px e o funil sumia); no computador, na mesma linha, como antes
+    <div className="flex items-center gap-2 min-w-0 max-md:flex-wrap" data-faixa-orcamentos>
       <BarraPeriodo rotulo="Criação" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de criação do orçamento."
         className="shrink-0 [&>[data-periodo-rotulo-tela]]:sr-only" />
-      <ContadoresLista contadores={contadores} />
+      <ContadoresLista contadores={contadores} className="max-md:basis-full" />
     </div>
   );
 }

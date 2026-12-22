@@ -47,7 +47,7 @@ describe("Leads do site: o alto da lista", () => {
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toBe("Leads do site");
     expect(txt(topo.querySelector("[data-total-lista]"))).toBe("4");
-    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Status: Descartados"]);
+    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Situação: Descartados"]);
     await clicar($("[data-tirar-etiqueta='status']"));
     expect(ultimaUrl()).not.toContain("status");
     await clicar($("[data-abrir-filtros]"));

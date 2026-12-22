@@ -4,8 +4,15 @@
 
 /** Os perfis que o tests/robo/seed-robo.ts acrescenta à empresa de demonstração (senha: a de demonstração). */
 export const ROBO_FINANCEIRO = { nome: "Fernanda Financeiro (robô)", email: "financeiro.robo@polarclima.exemplo" };
+/** Gestor só do operacional (perfil Supervisor) e o usuário com o mínimo (só o painel): app do gestor (tests/robo/app-gestor.mjs). */
+export const ROBO_GESTOR = { nome: "Gustavo Gestor Operacional (robô)", email: "gestor.robo@polarclima.exemplo" };
+export const ROBO_MINIMO = { nome: "Mirela Mínimo (robô)", email: "minimo.robo@polarclima.exemplo" };
 export const ROBO_PORTAL_ADMIN = { nome: "Paulo Portal (robô)", email: "portal.admin.robo@cliente-demo.exemplo" };
 export const ROBO_PORTAL_LOCAL = { nome: "Lúcia Local (robô)", email: "portal.local.robo@cliente-demo.exemplo" };
+// App do técnico (tests/robo/seed-tecnico.ts): o perfil completo, o parceiro da mesma equipe e o perfil mínimo
+export const ROBO_TECNICO_COMPLETO = { nome: "Carla Completa (robô)", email: "tecnico.completo.robo@polarclima.exemplo" };
+export const ROBO_TECNICO_PARCEIRO = { nome: "Paulo Parceiro (robô)", email: "tecnico.parceiro.robo@polarclima.exemplo" };
+export const ROBO_TECNICO_MINIMO = { nome: "Marcos Mínimo (robô)", email: "tecnico.minimo.robo@polarclima.exemplo" };
 
 const HOSTS_LOCAIS = ["localhost", "127.0.0.1", "::1", "[::1]"];
 

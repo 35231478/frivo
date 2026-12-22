@@ -23,6 +23,27 @@ export function brParaIso(br: string): string | null {
   return `${m[3]}-${m[2]}-${m[1]}`;
 }
 
+/**
+ * Completa a data digitada pela metade, ao sair do campo (como no Conta Azul): "5" vira o dia 5 deste mês, "0503" o
+ * 5 de março deste ano, "050326" o ano 2026. `hojeIso` é o dia de hoje (aaaa-mm-dd). Devolve "dd/mm/aaaa" ou null
+ * (nada a completar, ou a data não existe).
+ */
+export function completarData(digitado: string, hojeIso: string): string | null {
+  const n = digitado.replace(/\D/g, "");
+  const [ano, mes] = [hojeIso.slice(0, 4), hojeIso.slice(5, 7)];
+  let br: string | null = null;
+  if (n.length === 1 || n.length === 2) br = `${n.padStart(2, "0")}/${mes}/${ano}`;
+  else if (n.length === 4) br = `${n.slice(0, 2)}/${n.slice(2, 4)}/${ano}`;
+  else if (n.length === 6) br = `${n.slice(0, 2)}/${n.slice(2, 4)}/20${n.slice(4, 6)}`;
+  return br && brParaIso(br) ? br : null;
+}
+
+/** O dia `iso` mais `dias` (aaaa-mm-dd) */
+export function somarDias(iso: string, dias: number): string {
+  const [a, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10);
+}
+
 /** Máscara enquanto digita: só números, barras automáticas, até 8 dígitos. */
 export function mascararData(digitado: string): string {
   const n = digitado.replace(/\D/g, "").slice(0, 8);
@@ -39,6 +60,10 @@ export function mascararData(digitado: string): string {
  * em vez do nativo: o nativo não deixa escolher o mês em que abre nem marcar um dia. Abre no mês da
  * data do campo ou, vazio, no da `referencia` (o dia da visita); o `destaque` aparece marcado e
  * anunciado ("dia da visita"). Sem essas props, nada muda: o calendário do aparelho, como sempre.
+ *
+ * Sem mouse: digita-se a data (as barras entram sozinhas; "5", "0503" e "050326" se completam ao sair do campo), H põe
+ * a data de hoje, ↑ e ↓ andam um dia, e Alt+↓ (ou F4) abre o calendário. O botão do calendário fica fora do Tab: o Tab
+ * vai de campo em campo.
  */
 export function InputData({ value, defaultValue, onChange, name, id, className, placeholder = "dd/mm/aaaa", title, disabled, "aria-label": ariaLabel, referencia, destaque, rotuloDestaque = "dia da visita" }: {
   value?: string;
@@ -80,6 +105,13 @@ export function InputData({ value, defaultValue, onChange, name, id, className, 
     onChange?.(novoIso);
   }
 
+  // O calendário: o da casa, ou o do aparelho
+  function abrirCalendario() {
+    if (disabled) return;
+    if (daCasa) { setAberto(true); return; }
+    const el = nativo.current; if (!el) return; try { el.showPicker(); } catch { el.click(); }
+  }
+
   const campo = useCampo();
   // Data que não existe, ou o FormField de fora diz que o campo está com erro
   const invalida = (texto.length === 10 && !brParaIso(texto)) || !!campo?.invalido;
@@ -89,6 +121,21 @@ export function InputData({ value, defaultValue, onChange, name, id, className, 
       <input
         ref={texto$} id={id} type="text" inputMode="numeric" autoComplete="off" placeholder={placeholder} title={title} disabled={disabled}
         aria-label={ariaLabel} aria-invalid={invalida || undefined} aria-describedby={campo?.descricaoId} data-input-data value={texto}
+        aria-keyshortcuts="H ArrowUp ArrowDown Alt+ArrowDown"
+        onKeyDown={(e) => {
+          if (e.ctrlKey || e.metaKey) return;
+          const hoje = chaveDiaBR(new Date());
+          const por = (novo: string) => { e.preventDefault(); setTexto(isoParaBr(novo)); aplicar(novo); };
+          if ((e.key === "ArrowDown" && e.altKey) || e.key === "F4") { e.preventDefault(); abrirCalendario(); return; }
+          if (e.altKey) return;
+          if (e.key === "h" || e.key === "H") { por(hoje); return; }
+          if (e.key === "ArrowUp" || e.key === "ArrowDown") por(somarDias(brParaIso(texto) ?? hoje, brParaIso(texto) ? (e.key === "ArrowUp" ? 1 : -1) : 0));
+        }}
+        onBlur={() => {
+          if (texto.length === 10) return;
+          const completo = completarData(texto, chaveDiaBR(new Date()));
+          if (completo) { setTexto(completo); aplicar(brParaIso(completo)!); }
+        }}
         onChange={(e) => {
           const t = mascararData(e.target.value);
           setTexto(t);
@@ -101,11 +148,11 @@ export function InputData({ value, defaultValue, onChange, name, id, className, 
         )}
       />
       <button
-        ref={botao} type="button" disabled={disabled} aria-label="Abrir calendário" data-abrir-calendario
+        ref={botao} type="button" disabled={disabled} aria-label="Abrir calendário" data-abrir-calendario tabIndex={-1}
         aria-haspopup={daCasa ? "dialog" : undefined} aria-expanded={daCasa ? aberto : undefined}
         onClick={() => {
           if (daCasa) { setAberto((a) => !a); return; }
-          const el = nativo.current; if (!el) return; try { el.showPicker(); } catch { el.click(); }
+          abrirCalendario();
         }}
         // No celular o botão ocupa a ponta direita do campo inteira (44 px de largura × a altura do campo)
         className="absolute right-1 top-1/2 -translate-y-1/2 p-1.5 rounded text-ink-subtle hover:text-primary-600 disabled:opacity-50 max-md:right-0 max-md:top-0 max-md:bottom-0 max-md:translate-y-0 max-md:w-11 max-md:flex max-md:items-center max-md:justify-center"

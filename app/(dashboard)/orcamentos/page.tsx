@@ -26,7 +26,7 @@ import { Dica } from "@/components/ui/dica";
 import { MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import type { Prisma } from "@prisma/client";
-import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
+import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } from "@/lib/listas/ordenacao";
 import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { pedidoDosOrcamentos, resumoOrcamentosAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
@@ -53,7 +53,7 @@ export default async function OrcamentosPage({
   const podeCriar = pode(session.user.permissoes, "orcamentos", "criar", session.user.role);
   // Enviar (e-mail/WhatsApp) exige editar orçamentos, como a rota de envio; baixar o PDF basta ver
   const podeEnviar = pode(session.user.permissoes, "orcamentos", "editar", session.user.role);
-  const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
+  const { pagina: paginaPedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_ORCAMENTOS), ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS) as Prisma.OrcamentoOrderByWithRelationInput[];
 
   const agora = new Date();
@@ -155,7 +155,7 @@ export default async function OrcamentosPage({
           {orcamentos.map((o) => (
             <li key={o.id} data-cartao={o.id} className="flex items-start gap-3 px-4 py-3">
               {massa && <span className="pt-0.5"><CheckboxLinha id={o.id} rotulo={o.codigo} /></span>}
-              <Link href={`/orcamentos/${o.id}`} className="min-w-0 flex-1">
+              <Link prefetch={false} href={`/orcamentos/${o.id}`} className="min-w-0 flex-1">
                 <p className="text-sm font-mono font-semibold text-primary-600">{o.codigo}</p>
                 <p className="text-sm text-ink font-medium truncate" title={o.nome} data-nome-orcamento>{o.nome}</p>
                 <p className="text-xs text-ink-muted truncate">{o.cliente.nomeFantasia ?? o.cliente.nome} · {formatarData(o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
@@ -198,7 +198,7 @@ export default async function OrcamentosPage({
                 titulos: { nome: o.nome, cliente },
                 celulas: {
                   sel: massa ? <CheckboxLinha id={o.id} rotulo={o.codigo} /> : null,
-                  codigo: <Link href={`/orcamentos/${o.id}`} title={o.codigo} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{o.codigo}</Link>,
+                  codigo: <Link prefetch={false} href={`/orcamentos/${o.id}`} title={o.codigo} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{o.codigo}</Link>,
                   // Uma linha só: o texto inteiro aparece no hover
                   nome: <span className={PLANILHA.nome} data-nome-orcamento>{o.nome}</span>,
                   cliente: <span className="text-ink" data-cliente-orcamento>{cliente}</span>,
@@ -235,7 +235,7 @@ export default async function OrcamentosPage({
             itens={orcamentos.map((o) => ({ id: o.id, status: o.status, validadeEm: o.validadeEm ? new Date(o.validadeEm).toISOString() : null, totalGeral: Number(o.totalGeral) }))} />
         )}
         <div className="px-4 py-3 border-t border-surface-border">
-          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="orçamentos" />
+          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="orçamentos" estilo="field" padrao={TAMANHO_OPERACIONAL} />
         </div>
       </div>
 

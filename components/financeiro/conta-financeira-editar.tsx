@@ -19,6 +19,7 @@ import { EditorContaFinanceira, type ContaParaCartao } from "@/components/cadast
 import type { ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import { excluirContaFinanceira, mudarAtivoConta } from "@/components/financeiro/excluir-conta-financeira";
 import { LogoBanco } from "@/components/financeiro/logo-banco";
+import { RodapeTelaCheia, TelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 
 /** A conta (lib/financeiro/contas-financeiras-server › ContaFinanceiraTela, como item do cadastro) */
 export type ContaParaEditar = ItemCadastroTela & {
@@ -78,32 +79,32 @@ export function ContaFinanceiraEditar({ conta, contas, podeVerDetalhe, hoje }: C
       ] as [string, ReactNode][]),
   ];
 
+  // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o nome na barra do título, com o tipo e o banco
+  // ao lado e Ações ▾ à direita; o X, o Voltar (no rodapé fixo) e o Esc voltam para onde a pessoa estava
   return (
-    <div className="max-w-5xl mx-auto space-y-4" data-pagina-conta={conta.id}>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3 min-w-0">
-          <LogoBanco codigoBanco={conta.codigoBanco} banco={conta.bancoNome} semBanco={tipo === "CAIXINHA" ? "Caixinha, sem banco" : "Sem banco"} tamanho="lg" />
-          <div className="min-w-0">
-            <p className="text-sm text-ink-muted">{tipo ? ROTULO_TIPO[tipo] : "Conta financeira"}{conta.ativo ? "" : " · inativa"}</p>
-            <h1 className="page-title truncate" data-nome-conta>{conta.nome}</h1>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <MenuAcoes rotulo="Ações" largura="w-60" dadosGatilho={{ "data-acoes-conta": "pagina" }}
-            classeGatilho="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink hover:bg-surface-alt transition-colors"
-            gatilho={<>Ações <ChevronDown className="w-4 h-4" /></>}>
-            {(fechar) => (
-              <>
-                <ItemMenu id="editar-saldo-conta" icone={Scale} onClick={() => { fechar(); setAcertando(true); }}>Editar saldo da conta</ItemMenu>
-                {conta.ativo
-                  ? <ItemMenu id="excluir-conta" icone={Trash2} perigo onClick={() => { fechar(); void excluir(); }}>Excluir conta</ItemMenu>
-                  : <ItemMenu id="reativar-conta" icone={CheckCircle2} onClick={() => { fechar(); void reativar(); }}>Reativar conta</ItemMenu>}
-              </>
-            )}
-          </MenuAcoes>
-          <Link href={LISTA} className="inline-flex items-center px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink hover:bg-surface-alt transition-colors" data-voltar-lista>Voltar</Link>
-        </div>
-      </div>
+    <TelaCheia titulo={conta.nome} lista={LISTA} dados={{ "data-pagina-conta": conta.id }}
+      aoLadoDoTitulo={<>
+        <LogoBanco codigoBanco={conta.codigoBanco} banco={conta.bancoNome} semBanco={tipo === "CAIXINHA" ? "Caixinha, sem banco" : "Sem banco"} />
+        <span data-tipo-conta>{tipo ? ROTULO_TIPO[tipo] : "Conta financeira"}{conta.ativo ? "" : " · inativa"}</span>
+      </>}
+      acoes={
+        <MenuAcoes rotulo="Ações" largura="w-60" dadosGatilho={{ "data-acoes-conta": "pagina" }}
+          classeGatilho="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink hover:bg-surface-alt transition-colors"
+          gatilho={<>Ações <ChevronDown className="w-4 h-4" /></>}>
+          {(fechar) => (
+            <>
+              <ItemMenu id="editar-saldo-conta" icone={Scale} onClick={() => { fechar(); setAcertando(true); }}>Editar saldo da conta</ItemMenu>
+              {conta.ativo
+                ? <ItemMenu id="excluir-conta" icone={Trash2} perigo onClick={() => { fechar(); void excluir(); }}>Excluir conta</ItemMenu>
+                : <ItemMenu id="reativar-conta" icone={CheckCircle2} onClick={() => { fechar(); void reativar(); }}>Reativar conta</ItemMenu>}
+            </>
+          )}
+        </MenuAcoes>
+      }>
+    <div className="space-y-4">
+      <RodapeTelaCheia>
+        <VoltarDaTela />
+      </RodapeTelaCheia>
 
       <div className="grid gap-4 md:grid-cols-2 items-start">
         <Cartao titulo="Informações da conta" completo={!!tipo} botao="Editar informações" aoEditar={() => setEditando("dados")} dados="informacoes">
@@ -154,7 +155,14 @@ export function ContaFinanceiraEditar({ conta, contas, podeVerDetalhe, hoje }: C
         aoInformarInicial={() => { setAcertando(false); setEditando("saldo"); }}
         onSalvo={() => { setAcertando(false); router.refresh(); }} />
     </div>
+    </TelaCheia>
   );
+}
+
+/** O Voltar do rodapé fixo: o mesmo que o X */
+function VoltarDaTela() {
+  const telaCheia = useTelaCheia();
+  return <Button type="button" variant="secondary" onClick={() => telaCheia?.voltar()} data-voltar-lista>Voltar</Button>;
 }
 
 function Cartao({ titulo, completo, botao, aoEditar, dados, children }: {

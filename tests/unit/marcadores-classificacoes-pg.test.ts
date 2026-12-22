@@ -121,7 +121,7 @@ describe.skipIf(!URL_PG)("marcadores e classificações em Configurações (Post
     expect(await prisma.osMarcador.count({ where: { empresaId: "e1" } })).toBe(1);
   });
 
-  it("classificação: cria, repetida = 409, em uso numa atividade não exclui; sem uso, exclui; outro cadastro não se exclui (405)", async () => {
+  it("classificação: cria, repetida = 409, em uso numa atividade não exclui; sem uso, exclui; conta financeira não se exclui por aqui (405)", async () => {
     como();
     const r = await rota(COL, "POST", { nome: "Preventiva mensal" }, { entidade: "classificacoes-atividade" });
     expect(r.status).toBe(201);
@@ -133,7 +133,6 @@ describe.skipIf(!URL_PG)("marcadores e classificações em Configurações (Post
     await prisma.atividadeOs.update({ where: { id: "a1" }, data: { classificacaoId: null } });
     expect((await rota(`${ITEM}/excluir`, "POST", undefined, { entidade: "classificacoes-atividade", id: c.id })).status).toBe(200);
     expect(await prisma.classificacaoAtividade.count({ where: { id: c.id } })).toBe(0);
-    const cargo = await prisma.cargo.create({ data: { empresaId: "e1", nome: "Técnico" } });
-    expect((await rota(`${ITEM}/excluir`, "POST", undefined, { entidade: "cargos", id: cargo.id })).status).toBe(405);
+    expect((await rota(`${ITEM}/excluir`, "POST", undefined, { entidade: "contas-bancarias", id: "qualquer" })).status).toBe(405);
   });
 });

@@ -6,6 +6,7 @@ import { toast } from "@/components/ui/avisos";
 import { CheckCircle2, RotateCcw, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
 import { formatarPct, lerNumero, margemSobreVenda, markupSobreCusto, precoPorMargem } from "@/lib/estoque/preco";
 
@@ -190,7 +191,7 @@ export function PrecoVenda({ produtoId, unidade, custo, rotuloCusto = "Custo mé
         <p className="text-[11px] text-ink-subtle" data-preco-salvo>
           {rascunho ? "Preço do produto hoje" : "Preço salvo"}: <strong className="text-ink-muted">{moeda(salvo.preco)}</strong>
           {salvo.margemVenda != null ? ` · definido por margem de ${formatarPct(salvo.margemVenda)} sobre a venda` : salvo.preco != null ? " · preço fixo" : ""}
-          {!compacto && <>{" · "}Margem = (preço − custo) ÷ preço · Markup = (preço − custo) ÷ custo</>}
+          {!compacto && <>{" "}<Dica rotulo="Margem e markup" texto="Margem = (preço − custo) ÷ preço. Markup = (preço − custo) ÷ custo." /></>}
         </p>
       )}
       {msg && (

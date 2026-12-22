@@ -7,7 +7,15 @@ import { confirmar } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
 import type { ConfigApp } from "@/lib/tecnico/config-app";
 import { dataHoraMarca } from "@/lib/fuso";
+import { rotuloDaOs } from "@/lib/os/rotulo";
+import { useAoSairDaTela } from "@/lib/tecnico/ao-sair-da-tela";
 import { fotoTiradaAgora, MSG_SO_CAMERA, podeGaleria, type OndeFoto } from "@/lib/tecnico/camera";
+// Varredura do app (22/12): o caminho da foto é importado junto do app, nunca na hora do clique. Sem sinal (e sem o
+// service worker com os arquivos guardados), o import tardio esperava o código até o prazo do navegador: o botão da
+// câmera ficava parado e a foto se perdia, sem aviso
+import { dataOriginalDaFoto, reduzirFotoApp } from "@/lib/tecnico/foto-app";
+import { aplicarMarcaDagua } from "@/lib/imagem-cliente";
+import { formatarCoord, posicaoAtual } from "@/lib/tecnico/geo";
 
 /* ───────── Foto: câmera do celular, comprimida no aparelho (~200–400 KB) ───────── */
 
@@ -17,10 +25,10 @@ export interface MarcaFoto { osNumero?: string | null; endereco?: string | null 
 /** Monta as linhas da marca d'água: data/hora sempre; OS/endereço/coordenadas conforme a config. */
 async function montarLinhasMarca(config: ConfigApp, marca: MarcaFoto | undefined, quando = new Date()): Promise<string[]> {
   const linhas: string[] = [dataHoraMarca(quando)];
-  if (config.marcaDaguaOs && marca?.osNumero) linhas.push(`OS ${marca.osNumero}`);
+  // O número já pode trazer o "OS" (OS-1285): a foto dizia "OS OS-1285" (varredura do app, 22/12)
+  if (config.marcaDaguaOs && marca?.osNumero) linhas.push(rotuloDaOs(marca.osNumero));
   if (config.marcaDaguaEndereco && marca?.endereco) linhas.push(marca.endereco);
   if (config.marcaDaguaCoordenadas) {
-    const { posicaoAtual, formatarCoord } = await import("@/lib/tecnico/geo");
     const pos = await posicaoAtual();
     if (pos) linhas.push(formatarCoord(pos));
   }
@@ -34,10 +42,8 @@ async function montarLinhasMarca(config: ConfigApp, marca: MarcaFoto | undefined
  * permissões. `quando`: a data da marca (a foto da galeria leva a data em que foi tirada).
  */
 export async function processarFoto(arquivo: Blob, config: ConfigApp, marca: MarcaFoto | undefined, quando?: Date | null): Promise<string> {
-  const { reduzirFotoApp } = await import("@/lib/tecnico/foto-app");
   const { dataUrl, qualidade } = await reduzirFotoApp(arquivo);
   if (!config.marcaDagua) return dataUrl;
-  const { aplicarMarcaDagua } = await import("@/lib/imagem-cliente");
   return aplicarMarcaDagua(dataUrl, await montarLinhasMarca(config, marca, quando ?? undefined), qualidade);
 }
 
@@ -87,7 +93,6 @@ export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, d
           // P-06: da galeria (arquivo antigo, onde a galeria vale), a marca d'água leva a data em que a foto foi tirada
           if (fotoTiradaAgora(f)) await onFoto(await processarFoto(f, config, marca));
           else {
-            const { dataOriginalDaFoto } = await import("@/lib/tecnico/foto-app");
             const quando = await dataOriginalDaFoto(f);
             await onFoto(await processarFoto(f, config, marca, quando), { galeria: { tiradaEm: quando ? quando.toISOString() : null } });
           }
@@ -132,11 +137,11 @@ export function Miniatura({ src, alt, pendente, onRemover, jaConfirma }: {
 type Reconhecedor = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; onresult: ((e: any) => void) | null; onend: (() => void) | null; onerror: ((e: any) => void) | null };
 const ctorReconhecedor = (): (new () => Reconhecedor) | null =>
   typeof window === "undefined" ? null : ((window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition ?? null);
-const podeGravar = () => typeof window !== "undefined" && typeof (window as any).MediaRecorder === "function" && !!navigator.mediaDevices?.getUserMedia;
+export const podeGravar = () => typeof window !== "undefined" && typeof (window as any).MediaRecorder === "function" && !!navigator.mediaDevices?.getUserMedia;
 
-const MAX_AUDIO_S = 120;
+export const MAX_AUDIO_S = 120;
 
-function blobParaDataUrl(b: Blob): Promise<string> {
+export function blobParaDataUrl(b: Blob): Promise<string> {
   return new Promise((ok, falha) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => falha(r.error); r.readAsDataURL(b); });
 }
 
@@ -145,9 +150,10 @@ function blobParaDataUrl(b: Blob): Promise<string> {
  * somando o que foi falado ao que já estava escrito. Sem sinal (o reconhecimento do navegador precisa de internet)
  * ou sem suporte, `pode` é falso e o botão não aparece: o campo segue no teclado.
  */
-export function useDitado({ texto, aoMudar, aoFim, desabilitado, semSinal = "Sem sinal para ditar: digite." }: {
+export function useDitado({ texto, aoMudar, aoFim, desabilitado, semSinal = "Sem sinal para ditar: digite.", continuo }: {
   texto: string; aoMudar: (t: string) => void; aoFim?: (t: string) => void; desabilitado?: boolean;
   /** O aviso quando o sinal cai no meio do ditado (o campo com gravação oferece o áudio) */ semSinal?: string;
+  /** Ouve até tocar de novo (o relato longo do "Contar o que foi feito"); ausente = para na primeira pausa */ continuo?: boolean;
 }) {
   const [ouvindo, setOuvindo] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -166,7 +172,7 @@ export function useDitado({ texto, aoMudar, aoFim, desabilitado, semSinal = "Sem
     if (!Ctor) return;
     setAviso(null);
     const r = new Ctor();
-    r.lang = "pt-BR"; r.interimResults = true; r.continuous = false;
+    r.lang = "pt-BR"; r.interimResults = true; r.continuous = !!continuo;
     const antes = texto.trim();
     let ultimo = texto;
     r.onresult = (e: any) => {
@@ -252,6 +258,9 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
   const [entregue, setEntregue] = useState<string | null>(null);
   const salvar = (t: string) => { if (t.trim() !== (valor ?? "").trim()) { setEntregue(t.trim()); onSalvar(t.trim()); } };
   const rascunho = !desabilitado && texto.trim() !== (valor ?? "").trim() && texto.trim() !== entregue;
+  // Varredura do app (22/12): o app sai da tela no meio da digitação (bloqueio, troca de app, fechar) sem o "sair do
+  // campo" — o texto se perdia. Ao sair da tela, o que foi digitado grava como no sair do campo.
+  useAoSairDaTela(() => { if (rascunho) salvar(campo.current?.value ?? texto); });
   const gravar = onAudio && podeGravar() && !desabilitado;
   const voz = useDitado({ texto, aoMudar: (t) => { setTexto(t); aoDigitar?.(t); }, aoFim: salvar, desabilitado,
     semSinal: gravar ? "Sem sinal para ditar: grave um áudio ou digite." : undefined });

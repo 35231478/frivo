@@ -211,12 +211,12 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
       : <StatusPill tom="ok" tamanho="sm" data-pendencias={0}>Sem pendências</StatusPill>;
     // "N pendências" abre as Conciliações pendentes da conta, como no Conta Azul
     return podeVerDetalhe
-      ? <Link href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}?aba=pendentes`} onClick={(e) => e.stopPropagation()} className="hover:opacity-80" data-abrir-pendencias={c.id}>{selo}</Link>
+      ? <Link prefetch={false} href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}?aba=pendentes`} onClick={(e) => e.stopPropagation()} className="hover:opacity-80" data-abrir-pendencias={c.id}>{selo}</Link>
       : selo;
   };
   /** Extrato bancário: "Importar" abre o detalhe da conta já com a janela de importar */
   const Importar = ({ c }: { c: ContaDaLista }) => !podeImportar || !c.ativo ? null : (
-    <Link href={`/financeiro/contas-financeiras/${c.id}?aba=pendentes&importar=1`} onClick={(e) => e.stopPropagation()} data-importar-extrato={c.id}
+    <Link prefetch={false} href={`/financeiro/contas-financeiras/${c.id}?aba=pendentes&importar=1`} onClick={(e) => e.stopPropagation()} data-importar-extrato={c.id}
       className="text-sm font-medium text-primary-600 hover:underline">Importar</Link>
   );
   const saldoCls = (v: number) => (v < 0 ? "text-atrasado" : "text-ink");
@@ -269,7 +269,8 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
               { id: "tipo", titulo: "Tipo de conta", largura: 130 },
               { id: "situacao", titulo: "Situação", largura: 160 },
               { id: "conciliacoes", titulo: "Conciliações", largura: 130 },
-              { id: "extrato", titulo: "Extrato bancário", largura: 120, oculta: true },
+              // À vista, como no Conta Azul (docs/financeiro/auditoria-padrao-ca.md): o Importar do extrato em cada conta
+              { id: "extrato", titulo: "Extrato bancário", largura: 130 },
               { id: "saldo", titulo: "Saldo atual", alinhar: "direita", largura: 150, dica: "O saldo de hoje: o saldo inicial mais o que entrou, menos o que saiu." },
               { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, grudada: true, largura: 112, alinhar: "direita", classe: "py-0.5" },
             ]}
@@ -290,7 +291,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
                   const href = hrefDetalhe(c);
                   return (
                     <li key={c.id} data-cartao-conta={c.id} className="px-4 py-3 space-y-2">
-                      {href ? <Link href={href} className="block space-y-1">{corpo}</Link> : <div className="space-y-1">{corpo}</div>}
+                      {href ? <Link prefetch={false} href={href} className="block space-y-1">{corpo}</Link> : <div className="space-y-1">{corpo}</div>}
                       <div className="flex items-center justify-between gap-2">
                         <span className="flex items-center gap-3">{c.conciliacao && <Conciliacoes c={c} />}<Importar c={c} /></span>
                         <Acoes c={c} />

@@ -25,7 +25,8 @@ import { gravarSuite } from "./suites.mjs";
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, "../..");
-const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=" + "A".repeat(120);
+// Assinatura: sem "=" no meio (o app recusa base64 quebrado) e maior que o mínimo aceito
+const PNG = "data:image/png;base64,iVBORw0KGgo" + "A".repeat(200);
 
 /** Foto de verdade (PNG 1×1): o app guarda a foto como veio. */
 const FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";

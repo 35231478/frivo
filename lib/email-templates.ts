@@ -25,6 +25,8 @@ export const VARIAVEIS_DISPONIVEIS = [
   "fornecedor_nome", "numero_pedido", "prazo_necessario", "link_pedido",
   "colaborador_nome", "cargo_nome", "link_admissao", "codigo",
   "quantidade_colaboradores",
+  // Agendador de relatórios: o nome do agendamento (a lista dos arquivos vai em mensagem_relatorio, já em HTML)
+  "agendamento_nome",
   "contato_nome", "quantidade_pendente", "total_pendente", "lista_pendencias", "link_portal",
   "motivo_recusa",
   "rt_nome", "art_numero", "art_termino", "art_situacao", "dados_art", "link_renovacao", "mensagem_escritorio",
@@ -33,16 +35,18 @@ export const VARIAVEIS_DISPONIVEIS = [
   "pmoc_nome", "vigencia", "obra", "medicao", "periodo", "aditivo",
   // OS igual ao Field (parte 5): o comentário da comunicação externa
   "autor_comentario", "mensagem_comentario", "anexos_comentario",
+  // Acesso e contador, PR 5: o pacote mensal do contador
+  "mensagem_pacote", "link_pacote",
 ] as const;
 
 /** Cores dos modelos (os tokens do sistema; nada de hex solto no texto) */
 const APOIO = `color:${neutro.secundario};font-size:13px`;
 const SAUDACAO = (v: string) => `<p>Olá, <strong>{{${v}}}</strong>.</p>`;
-/** Os avisos de pedido de compra ao contato de compras são formais (decisão da leva I.2) */
-const FORMAL = (v: string) => `<p>Prezado(a) <strong>{{${v}}}</strong>,</p>`;
+/** Avisos de pedido de compra: a mesma saudação das mensagens ao cliente (decisão do Edione, 22/12/2026) */
+const FORMAL = SAUDACAO;
 
 /*
- * Os modelos de fábrica falam como documento: saudação "Olá, {nome}." (os de pedido de compra, "Prezado(a)"), frase declarativa, sem exclamação, sem pergunta
+ * Os modelos de fábrica falam como documento: saudação "Olá, {nome}." (todos, inclusive os de pedido de compra), frase declarativa, sem exclamação, sem pergunta
  * retórica, sem "(a)" ou "(s)" e sem artigo antes do nome da empresa ("de {{empresa_nome}}", nunca "da" ou "pela"):
  * o nome pode ser "Grupo X" ou "Clima Ltda". A empresa que editou o modelo continua com o texto dela.
  */
@@ -94,6 +98,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     botaoLabel: "Abrir o relatório", botaoVar: "link_documento" },
   // Documentação da equipe (ASO, NRs, ficha de EPI…): o e-mail leva o LINK, nunca os anexos — a
   // documentação pesa, e o link tem prazo, pode ser revogado e registra quem abriu.
+  // Acesso e contador, PR 5: o pacote mensal ao contador (anexo; ZIP grande vai pelo botão, com validade)
+  { tipo: "PACOTE_CONTADOR", nome: "Pacote mensal do contador", assunto: "Pacote do contador de {{mes_referencia}} — {{empresa_nome}}",
+    corpo: `${SAUDACAO("usuario_nome")}<p>Segue o pacote de <strong>{{mes_referencia}}</strong> de <strong>{{empresa_nome}}</strong>.</p><p>Ele traz o XML e o PDF das notas emitidas e recebidas, a DRE e a relação de contas a receber e a pagar do mês.</p>{{mensagem_pacote}}<p style="${APOIO}">O LEIA-ME do pacote diz o que há em cada pasta.</p>`,
+    botaoLabel: "Baixar o pacote", botaoVar: "link_pacote" },
   { tipo: "DOCUMENTACAO_EQUIPE", nome: "Documentação da equipe", assunto: "Documentação da equipe — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue a documentação da equipe de <strong>{{empresa_nome}}</strong> que atende a sua empresa.</p><p>Os arquivos estão organizados em pastas e podem ser baixados um a um ou todos de uma vez, pelo botão abaixo.</p><p style="${APOIO}">O link vale até {{validade_link}}. Depois disso, peça um novo respondendo a este e-mail.</p>`,
     botaoLabel: "Abrir a documentação", botaoVar: "link_documento" },
@@ -116,7 +124,7 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue o link para acompanhar a ordem de serviço <strong>{{numero_os}}</strong>.</p>`,
     botaoLabel: "Ver a OS", botaoVar: "link_documento" },
   { tipo: "OS_CONCLUIDA", nome: "OS Concluída", assunto: "Ordem de serviço {{numero_os}} concluída — {{empresa_nome}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>A ordem de serviço <strong>{{numero_os}}</strong> foi concluída. O relatório do serviço está no botão abaixo; se você ainda não confirmou o recebimento, a confirmação fica no fim da página.</p>`,
+    corpo: `${SAUDACAO("cliente_nome")}<p>A ordem de serviço <strong>{{numero_os}}</strong> foi concluída. O relatório do serviço está no botão abaixo; a confirmação do recebimento fica no fim da página.</p>`,
     botaoLabel: "Ver o relatório", botaoVar: "link_documento" },
   // Leva 05/12 (R2): o relatório da atividade ao cliente. O corpo é a MENSAGEM da empresa (Configurações › Envio do
   // relatório), a mesma do WhatsApp, com os campos já preenchidos; aqui ficam o assunto e o botão
@@ -134,9 +142,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   // App do técnico: aviso curto ao cliente quando o técnico sai ("A caminho") e quando chega ("Cheguei"). A mesma frase
   // do WhatsApp (lib/tecnico/aviso-cliente), com o nome da empresa na frente
   { tipo: "TECNICO_A_CAMINHO", nome: "Técnico a caminho", assunto: "Técnico a caminho — {{empresa_nome}}",
-    corpo: `<p><strong>{{empresa_nome}}</strong>: nosso técnico está a caminho do seu atendimento.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
+    corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico está a caminho do atendimento.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
   { tipo: "TECNICO_CHEGOU", nome: "Técnico no local", assunto: "Técnico no local — {{empresa_nome}}",
-    corpo: `<p><strong>{{empresa_nome}}</strong>: nosso técnico chegou ao local.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
+    corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico chegou ao local.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
   { tipo: "CONTRATO_ASSINATURA", nome: "Contrato para Assinatura", assunto: "Proposta de contrato {{numero_contrato}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A proposta de contrato <strong>{{numero_contrato}}</strong> está pronta para a sua assinatura digital.</p>`,
     botaoLabel: "Assinar contrato", botaoVar: "link_documento" },
@@ -146,11 +154,11 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     botaoLabel: "Definir minha senha", botaoVar: "link_definir_senha" },
   // "Esqueci minha senha" na tela de login: link assinado, curto e de uso único
   { tipo: "RECUPERACAO_SENHA", nome: "Recuperação de senha", assunto: "Criar nova senha — {{empresa_nome}}",
-    corpo: `${SAUDACAO("usuario_nome")}<p>Recebemos um pedido para criar uma nova senha de acesso ao sistema de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Se não foi você quem pediu, ignore este e-mail: a sua senha atual continua valendo.</p>`,
+    corpo: `${SAUDACAO("usuario_nome")}<p>Houve um pedido de nova senha de acesso ao sistema de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Quem não fez o pedido pode ignorar este e-mail: a senha atual continua valendo.</p>`,
     botaoLabel: "Criar nova senha", botaoVar: "link_definir_senha" },
   // Varredura EML-06: "Esqueci a senha" do PORTAL DO CLIENTE (o contato do cliente não usa "o sistema")
   { tipo: "PORTAL_RECUPERACAO_SENHA", nome: "Nova senha do portal do cliente", assunto: "Nova senha do portal do cliente — {{empresa_nome}}",
-    corpo: `${SAUDACAO("usuario_nome")}<p>Recebemos um pedido para criar uma nova senha do portal do cliente de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Se não foi você quem pediu, ignore este e-mail: a sua senha atual continua valendo.</p>`,
+    corpo: `${SAUDACAO("usuario_nome")}<p>Houve um pedido de nova senha do portal do cliente de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Quem não fez o pedido pode ignorar este e-mail: a senha atual continua valendo.</p>`,
     botaoLabel: "Criar nova senha", botaoVar: "link_definir_senha" },
   // CLI-07: o convite do PORTAL DO CLIENTE, mandado pela equipe ao liberar o acesso de um contato (lib/portal/recuperacao)
   { tipo: "PORTAL_CONVITE", nome: "Convite do portal do cliente", assunto: "Acesso ao portal do cliente — {{empresa_nome}}",
@@ -177,6 +185,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     botaoLabel: "Enviar novo pedido de compra", botaoVar: "link_portal" },
   { tipo: "ADMISSAO_CODIGO", nome: "Código de verificação da admissão", assunto: "Código de verificação: {{codigo}}",
     corpo: `${SAUDACAO("colaborador_nome")}<p>O código para confirmar este e-mail na admissão em <strong>{{empresa_nome}}</strong> é:</p><p style="font-size:28px;font-weight:700;letter-spacing:6px;text-align:center;margin:20px 0">{{codigo}}</p><p style="${APOIO}">O código vale por {{validade_link}}. Se não foi pedido por quem está lendo, basta ignorar este e-mail.</p>` },
+  // Agendador de relatórios (Relatórios › Agendador): os relatórios do período em anexo
+  { tipo: "RELATORIO_AGENDADO", nome: "Relatórios agendados", assunto: "{{agendamento_nome}} — {{periodo}} — {{empresa_nome}}",
+    corpo: `<p>Seguem em anexo os relatórios de <strong>{{empresa_nome}}</strong> do agendamento <strong>{{agendamento_nome}}</strong>, referentes a <strong>{{periodo}}</strong>:</p>{{mensagem_relatorio}}<p style="${APOIO}">Envio automático do agendador de relatórios. Para mudar os relatórios, a frequência ou quem recebe, acesse Relatórios › Agendador de relatórios no sistema.</p>` },
 ];
 
 /**
@@ -190,7 +201,7 @@ export const TIPOS_SEM_ENVIO: ReadonlySet<string> = new Set(["CONTRATO_ASSINATUR
 export const TEMPLATES_PARA_CARREGAR: DefTemplate[] = TEMPLATES_PADRAO.filter((t) => !TIPOS_SEM_ENVIO.has(t.tipo));
 
 /** Os campos que já chegam em HTML (montados pelo sistema); todo o resto é texto e entra escapado no corpo */
-export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio", "pix_boleto"]);
+export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio", "pix_boleto", "mensagem_pacote"]);
 
 export const escaparHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 

@@ -6,7 +6,7 @@ import { erroDoLocalDaOs } from "@/lib/os/vinculos-os";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
-import { confirmarRetorno } from "@/lib/retornos/pendencia-server";
+import { confirmarRetorno, ErroRetornoFechado, travarRetornoAberto } from "@/lib/retornos/pendencia-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
@@ -24,7 +24,7 @@ const osCreateSchema = z.object({
   descricao: z.string().min(5),
   /** DATA PREVISTA (agenda). A tela "Nova OS" não manda mais: quem marca o dia é a 1ª atividade. */
   previsaoConclusao: z.string().optional(),
-  /** PRAZO DE EXECUÇÃO — o "Prazo para finalizar" (um dia). Vazio = o padrão do tipo de OS, se houver. */
+  /** PRAZO DE EXECUÇÃO — o "Prazo para concluir" (um dia). Vazio = o padrão do tipo de OS, se houver. */
   prazoExecucao: z.string().optional().nullable(),
   /**
    * false = a pessoa viu a sugestão do tipo de OS na tela e a apagou: a OS nasce SEM prazo próprio.
@@ -100,6 +100,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("ordens", "criar");
   if (guard.erro) return guard.resposta;
+  const bloqueio = bloqueioPainelTecnico(guard.session);
+  if (bloqueio) return bloqueio;
   const { session } = guard;
   const empresaId = session.user!.empresaId;
   const usuarioId = session.user!.id;
@@ -110,7 +112,7 @@ export async function POST(req: NextRequest) {
   const prazoDigitado = lerPrazoDigitado(parsed.data.prazoExecucao);
   // Chamado do cliente: a abertura é AGORA, pelo relógio do servidor (não se digita nem se edita)
   const chamadoAbertoEm = parsed.data.chamadoDoCliente ? new Date() : null;
-  if (prazoDigitado === undefined) return erroNoCampo("prazoExecucao", "Prazo para finalizar inválido.");
+  if (prazoDigitado === undefined) return erroNoCampo("prazoExecucao", "Prazo para concluir inválido.");
 
   // Quem executa é obrigatório ao abrir a OS: equipe OU colaboradores (+ veículo puxado/escolhido)
   const prep = await prepararExecucao(empresaId, body?.execucao);
@@ -131,7 +133,15 @@ export async function POST(req: NextRequest) {
     equipamentoIds = r.validos;
   }
 
-  const os = await prisma.$transaction(async (tx) => {
+  // Retorno programado: a OS nasceu do "Cliente confirmou" (o retorno fica Confirmado e ligado a ela). Sem a permissão
+  // ou com o módulo desligado, a OS é criada e o retorno fica como estava
+  const retornoId = parsed.data.retornoId && pode(session.user!.permissoes as Permissoes, "retornos", "gerenciar", session.user!.role)
+    && !(await exigirModuloNaApi(empresaId, "retornos")) ? parsed.data.retornoId : null;
+
+  let os;
+  try {
+  os = await prisma.$transaction(async (tx) => {
+   if (retornoId) await travarRetornoAberto(tx, empresaId, retornoId, parsed.data.clienteId);
    // Número pelo contador da empresa, sob trava, na mesma transação do INSERT
    const numero = await proximoNumeroOs(tx, empresaId);
    const criada = await tx.ordemServico.create({
@@ -162,15 +172,15 @@ export async function POST(req: NextRequest) {
    await tx.osHistorico.create({
     data: { ordemServicoId: criada.id, usuarioId, acao: "OS criada", detalhes: `Ordem de serviço ${numero} criada.` },
    });
+   if (retornoId) await confirmarRetorno(empresaId, retornoId, { osId: criada.id, clienteId: criada.clienteId }, session.user!.name ?? "Usuário", tx);
    return criada;
   });
+  } catch (e) {
+    if (e instanceof ErroRetornoFechado) return NextResponse.json({ erro: e.message }, { status: 409 });
+    throw e;
+  }
 
   // Central da OS: a 1ª atividade agendada com data já põe a OS em "Agendada"
   await sincronizarStatusOs(os.id, empresaId, usuarioId);
-  // Retorno programado: a OS nasceu do "Cliente confirmou" (o retorno fica Confirmado e ligado a ela). Sem a permissão
-  // ou com o módulo desligado, a OS é criada e o retorno fica como estava
-  const retornoId = parsed.data.retornoId;
-  if (retornoId && pode(session.user!.permissoes as Permissoes, "retornos", "gerenciar", session.user!.role) && !(await exigirModuloNaApi(empresaId, "retornos")))
-    await confirmarRetorno(empresaId, retornoId, { osId: os.id, clienteId: os.clienteId }, session.user!.name ?? "Usuário");
   return NextResponse.json(os, { status: 201 });
 }

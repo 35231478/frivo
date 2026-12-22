@@ -297,7 +297,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     const r = await renegociar({ contaIds: [cr.id], juros: 30, parcelas: [{ vencimento: "2026-12-10", valor: 765 }, { vencimento: "2027-01-10", valor: 765 }] });
     expect(r.status).toBe(201);
 
-    const pg = await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15" });
+    const pg = await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15", contaBancariaId: "cb1" });
     expect([pg.status, pg.json.erro]).toEqual([409, `${cr.numero} foi renegociada: informe o recebimento na renegociação (${r.json.numero}). Quitada ela, a fatura fica paga.`]);
     const canc = await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "CANCELAR" });
     expect(canc.status).toBe(409);
@@ -306,11 +306,11 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
 
     // Recebe a 1ª: a fatura ainda não; recebe a 2ª: renegociação quitada → fatura PAGA
     const [p1, p2] = await parcelasDe(r.json.id);
-    await receber(p1.id, { data: "2026-12-10" });
+    await receber(p1.id, { data: "2026-11-12" });
     expect((await prisma.medicao.findUnique({ where: { id: med } })).status).toBe("NF_EMITIDA");
-    await receber(p2.id, { data: "2027-01-08", formaPagamento: "PIX" });
+    await receber(p2.id, { data: "2026-11-13", formaPagamento: "PIX" });
     const m = await prisma.medicao.findUnique({ where: { id: med } });
-    expect([m.status, chave(m.dataPagamento)]).toEqual(["PAGO", "2027-01-08"]);
+    expect([m.status, chave(m.dataPagamento)]).toEqual(["PAGO", "2026-11-13"]);
     // E aí a renegociação não se desfaz mais (já entrou dinheiro)
     expect((await desfazer(p1.id)).status).toBe(409);
   });
@@ -344,9 +344,9 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     // Desfazer a 1ª renegociação: não (uma parcela dela foi renegociada)
     expect(await desfazer(a1.id)).toMatchObject({ status: 409, json: { erro: `${a2.numero} foi renegociada de novo: desfaça aquela renegociação antes.` } });
 
-    await receber(r2.json.id, { data: "2027-02-10" });
+    await receber(r2.json.id, { data: "2026-11-14" });
     expect((await prisma.medicao.findUnique({ where: { id: med } })).status).toBe("NF_EMITIDA");
-    await receber(a1.id, { data: "2027-02-11" });
+    await receber(a1.id, { data: "2026-11-15" });
     expect((await prisma.medicao.findUnique({ where: { id: med } })).status).toBe("PAGO");
   });
 

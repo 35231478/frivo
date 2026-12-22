@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
+import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { prisma } from "@/lib/prisma";
 import { pagamentoContaPagarSchema } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -7,6 +8,7 @@ import { ErroConta, corpoErroConta } from "@/lib/financeiro/parcelas-server";
 import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
+import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -15,6 +17,8 @@ export async function GET(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "visualizar");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
+  const folha = await recusaFolha(guard.session.user!, id);
+  if (folha) return folha;
 
   const conta = await prisma.contaPagar.findFirst({ where: { id, empresaId: guard.session.user.empresaId } });
   if (!conta) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
@@ -36,6 +40,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
+  const folha = await recusaFolha(guard.session.user!, id);
+  if (folha) return folha;
   const empresaId = guard.session.user.empresaId;
 
   const conta = await prisma.contaPagar.findFirst({ where: { id, empresaId }, select: { status: true, contaBancariaId: true } });
@@ -45,6 +51,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   const parsed = pagamentoContaPagarSchema.safeParse(await req.json());
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const d = parsed.data;
+  // D-14: a baixa não tem data futura (como na importação e no Conta Azul)
+  if (baixaFutura(d.dataPagamento)) return erroNoCampo("dataPagamento", msgBaixaFutura("Data do pagamento"));
 
   // De qual conta bancária saiu: sem o campo, a conta de pagamento da conta. Obrigatória (pergunta 7): sem nenhuma, 400.
   // Escolha nova precisa ser ativa e da empresa; o nome vai para `banco` (histórico)
