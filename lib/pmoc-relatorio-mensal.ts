@@ -160,7 +160,6 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
 
   const vigenciaTexto = `${dataBR(d.pmoc.dataInicio)} a ${dataBR(d.pmoc.dataExpiracao)}`;
   const cliente = txt(d.cliente.nomeFantasia) && txt(d.cliente.nomeFantasia) !== txt(d.cliente.nome) ? `${txt(d.cliente.nomeFantasia)} (${txt(d.cliente.nome)})` : txt(d.cliente.nome);
-  const empresaCidade = [txt(d.empresa.cidade), txt(d.empresa.estado)].filter(Boolean).join("/");
   const expirou = d.pmoc.status === "PUBLICADO" && d.pmoc.dataExpiracao < hoje;
 
   return {
@@ -169,7 +168,7 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
       nome: d.empresa.nome,
       linhas: [
         txt(d.empresa.cnpj) ? `CNPJ ${formatarCpfCnpj(txt(d.empresa.cnpj))}` : "",
-        [txt(d.empresa.endereco), empresaCidade].filter(Boolean).join(" — "),
+        txt(d.empresa.endereco),
         [txt(d.empresa.telefone), txt(d.empresa.email), txt(d.empresa.site)].filter(Boolean).join(" · "),
       ].filter(Boolean),
       logo: d.empresa.logo ?? null,

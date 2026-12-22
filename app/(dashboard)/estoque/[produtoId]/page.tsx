@@ -8,10 +8,11 @@ import { cn, formatarData } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { PLANILHA } from "@/lib/planilha";
 import { periodoTela } from "@/lib/periodo";
-import { extratoProduto } from "@/lib/estoque/servidor";
+import { extratoProduto, reservadosDe } from "@/lib/estoque/servidor";
+import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { custosMedios } from "@/lib/estoque/custo";
 import { formatarNcm, rotuloOrigem } from "@/lib/compras/rotulos";
-import { formatarDelta, formatarQtd, LABEL_ORIGEM, LABEL_TIPO } from "@/lib/estoque/regras";
+import { formatarDelta, formatarQtd, LABEL_ORIGEM_EXTRATO, LABEL_TIPO } from "@/lib/estoque/regras";
 import { LancarEstoque } from "@/components/estoque/lancar-estoque";
 import { BarraExtrato } from "@/components/estoque/estoque-barra";
 import { RecalcularSaldo } from "@/components/estoque/recalcular-saldo";
@@ -40,13 +41,16 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
   if (!extrato) notFound();
   const { produto: p, movimentacoes, total, pagina, porPagina, somaRazao, periodo, busca } = extrato;
   const podeLancar = pode(u.permissoes, "estoque", "gerenciar", u.role);
-  const [extra, custos] = await Promise.all([
+  const veCusto = usuarioVeCustoDeCompra(u);
+  const [extra, custos, reservados] = await Promise.all([
     prisma.produto.findFirst({
       where: { id: p.id, empresaId: u.empresaId },
       select: { valorPadrao: true, margemVenda: true, ncm: true, cest: true, gtin: true, origemMercadoria: true, unidadeTributavel: true },
     }),
     custosMedios(u.empresaId, [p.id]),
+    reservadosDe(u.empresaId, [p.id]),
   ]);
+  const reservado = reservados.get(p.id) ?? 0;
   const fiscais = [
     ["NCM", formatarNcm(extra?.ncm)], ["CEST", extra?.cest], ["GTIN/EAN", extra?.gtin],
     ["Origem", rotuloOrigem(extra?.origemMercadoria)], ["Unidade tributável", extra?.unidadeTributavel],
@@ -68,19 +72,23 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
               <p className="text-xs text-ink-muted">Extrato do estoque{!p.ativo && " · produto inativo"}{!p.controlaEstoque && " · não controla estoque"}</p>
             </div>
           </div>
-          {podeLancar && <LancarEstoque produto={{ id: p.id, nome: p.nome, unidade: p.unidade, saldo: p.saldo }} />}
+          {podeLancar && <LancarEstoque produto={{ id: p.id, nome: p.nome, unidade: p.unidade, saldo: p.saldo, ...(veCusto && { custoMedio: custos.get(p.id) ?? null }) }} />}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="card p-4">
-            <p className="text-xs text-ink-muted">Saldo atual</p>
+            <p className="text-xs text-ink-muted">Disponível</p>
             <SaldoQtd saldo={p.saldo} unidade={p.unidade} situacao={p.situacao} className="text-xl" />
+          </div>
+          <div className="card p-4" data-card-reservado>
+            <p className="text-xs text-ink-muted">Reservado</p>
+            <p className="text-xl font-semibold text-ink tabular-nums" data-reservado={reservado}>{formatarQtd(reservado)} <span className="text-xs font-normal text-ink-muted">{p.unidade}</span></p>
           </div>
           <div className="card p-4">
             <p className="text-xs text-ink-muted">Estoque mínimo</p>
             <p className="text-xl font-semibold text-ink tabular-nums">{p.estoqueMinimo != null ? `${formatarQtd(p.estoqueMinimo)} ${p.unidade}` : "—"}</p>
           </div>
-          <div className="card p-4 col-span-2 sm:col-span-1">
+          <div className="card p-4">
             <p className="text-xs text-ink-muted">Situação</p>
             <div className="mt-1.5"><SeloSituacao situacao={p.situacao} /></div>
           </div>
@@ -97,13 +105,12 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
             />
           </div>
           <div className="card p-4" data-dados-fiscais>
-            <p className="text-sm font-semibold text-ink flex items-center gap-2 mb-2"><FileText className="w-4 h-4 text-primary-600" /> Dados fiscais</p>
+            <p className="text-sm font-semibold text-ink flex items-center gap-2 mb-2"><FileText className="w-4 h-4 text-primary-600" /> Dados fiscais <Dica texto="Vêm do XML da nota de compra quando o produto é criado ou vinculado por ela." rotulo="Dados fiscais" /></p>
             <dl className="text-sm space-y-1">
               {fiscais.map(([rotulo, valor]) => (
                 <div key={rotulo} className="flex justify-between gap-3"><dt className="text-ink-muted">{rotulo}</dt><dd className="text-ink text-right font-medium">{valor || "—"}</dd></div>
               ))}
             </dl>
-            <p className="text-[11px] text-ink-subtle mt-2">Vêm do XML da nota de compra quando o produto é criado ou vinculado por ela.</p>
           </div>
         </div>
 
@@ -124,7 +131,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
         <BarraExtrato
           periodo={periodoTela(periodo)}
           tipos={Object.entries(LABEL_TIPO).map(([value, label]) => ({ value, label }))}
-          origens={Object.entries(LABEL_ORIGEM).map(([value, label]) => ({ value, label }))}
+          origens={Object.entries(LABEL_ORIGEM_EXTRATO).map(([value, label]) => ({ value, label }))}
         />
 
         <div className="card overflow-hidden">
@@ -141,7 +148,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
                 {movimentacoes.map((m) => (
                   <li key={m.id} data-mov={m.id} className="px-4 py-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-ink">{LABEL_TIPO[m.tipo]} <span className="text-xs font-normal text-ink-muted">· {LABEL_ORIGEM[m.origem]}</span></span>
+                      <span className="text-sm font-semibold text-ink">{LABEL_TIPO[m.tipo]} <span className="text-xs font-normal text-ink-muted">· {LABEL_ORIGEM_EXTRATO[m.origem]}</span></span>
                       <span className={cn("font-semibold tabular-nums", m.quantidade < 0 ? "text-atrasado" : "text-success-700")}>{formatarDelta(m.quantidade)}</span>
                     </div>
                     <p className="text-xs text-ink-muted mt-0.5">{dataHora(m.data)} · {m.usuario ?? "—"} · saldo <strong className={cn(m.saldoApos < 0 && "text-atrasado")}>{formatarQtd(m.saldoApos)}</strong></p>
@@ -169,7 +176,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
                     celulas: {
                       data: <span className={cn(PLANILHA.data, "text-ink-muted")}>{dataHora(m.data)}</span>,
                       tipo: <span className="font-medium text-ink">{LABEL_TIPO[m.tipo]}</span>,
-                      origem: <span className="text-ink-muted">{LABEL_ORIGEM[m.origem]}</span>,
+                      origem: <span className="text-ink-muted">{LABEL_ORIGEM_EXTRATO[m.origem]}</span>,
                       quantidade: <span className={cn(PLANILHA.numero, "font-semibold", m.quantidade < 0 ? "text-atrasado" : "text-success-700")} data-quantidade>{formatarDelta(m.quantidade)}</span>,
                       saldo: <span className={cn(PLANILHA.numero, m.saldoApos < 0 ? "text-atrasado font-semibold" : "text-ink")} data-saldo-apos>{formatarQtd(m.saldoApos)}</span>,
                       custo: <span className={cn(PLANILHA.numero, "text-ink-muted")}>{m.custoUnitario != null ? moeda(m.custoUnitario) : "—"}</span>,

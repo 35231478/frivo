@@ -204,7 +204,7 @@ describe.skipIf(!URL_PG)("Separação + reserva de material (PostgreSQL real)", 
 
   it("regras: acima do necessário, material de outra OS, repetido e corpo estranho = 400 (nada muda); OS de outra empresa = 404; item com material separado não se edita nem apaga; depois de desfazer tudo, apaga", async () => {
     const saldoTubo = await saldo("tubo"), movs = await prisma.movimentacaoEstoque.count();
-    expect((await separar(ids.os, [{ id: ids.mTubo, quantidade: 6 }])).json).toMatchObject({ erro: expect.stringMatching(/mais do que o necessário \(5 m\)/) });
+    expect((await separar(ids.os, [{ id: ids.mTubo, quantidade: 6 }])).json).toMatchObject({ erro: expect.stringMatching(/passar do necessário \(5 m\)/) });
     expect((await separar(ids.os, [{ id: ids.mOutra, quantidade: 1 }])).json).toMatchObject({ erro: "Material não pertence a esta OS." });
     expect((await separar(ids.os, [{ id: ids.mTubo, quantidade: 3 }, { id: ids.mOutra, quantidade: 1 }])).status).toBe(400); // tudo ou nada
     expect((await separar(ids.os, [{ id: ids.mTubo, quantidade: 3 }, { id: ids.mTubo, quantidade: 4 }])).json).toMatchObject({ erro: "Material repetido no pedido." });

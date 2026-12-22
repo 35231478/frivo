@@ -140,6 +140,21 @@ export function saiNoDia(a: Quando, dia: string): boolean {
   return a.frequencia === "DIARIA";
 }
 
+/** FX-26: até quantos dias depois o envio que a rotina não fez ainda sai */
+export const DIAS_ATRASO_ENVIO = 3;
+/**
+ * FX-26: os dias de envio que a rotina de hoje atende: os que passaram sem ela rodar (até 3 dias) e o de hoje, do mais antigo
+ * para o mais novo. `salvoEm`: o dia em que o agendamento foi salvo; antes dele, inclusive, nada é recuperado.
+ */
+export function diasDeEnvio(a: Quando, hoje: string, salvoEm: string): string[] {
+  const dias: string[] = [];
+  for (let i = DIAS_ATRASO_ENVIO; i >= 0; i--) {
+    const dia = diaMais(hoje, -i);
+    if (saiNoDia(a, dia) && (i === 0 || dia > salvoEm)) dias.push(dia);
+  }
+  return dias;
+}
+
 /** O próximo dia de envio a partir de `hoje` (hoje mesmo, se ainda não saiu) */
 export function proximoEnvio(a: Quando, hoje: string, jaSaiuHoje: boolean): string {
   let dia = jaSaiuHoje ? diaMais(hoje, 1) : hoje;

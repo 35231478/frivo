@@ -32,6 +32,7 @@ export const MSG_SEM_EMAIL = "O e-mail da empresa não está configurado. Config
 export const MSG_MES_INVALIDO = "Escolha um mês válido.";
 export const MSG_MES_FUTURO = "O pacote é de um mês que já começou.";
 export const MSG_SEM_PERMISSAO = "Para enviar o pacote é preciso ver tudo o que o contador vê (financeiro e fiscal).";
+export const MSG_SEM_PERMISSAO_FECHAMENTO = "Para baixar o fechamento é preciso ver o financeiro e o fiscal.";
 export const MSG_LINK_INDISPONIVEL = "Este link não está mais disponível. Peça um novo à empresa.";
 
 /** "2026-11" → o mês anterior ao de `hoje` ("AAAA-MM-DD") é o padrão: o mês que acabou de fechar */
@@ -79,6 +80,12 @@ export interface ResumoPacote {
   arquivos: number;
   /** O que não entrou: "NFS-e 123 (PDF): o PlugNotas não respondeu" */
   pendencias: string[];
+  /** Fechamento: quantas contas financeiras têm extrato no pacote */
+  extratos?: number;
+  /** Fechamento: comprovantes dos pagamentos e anexos das contas baixadas no mês */
+  comprovantes?: number;
+  /** Fechamento: o que conferir antes de fechar (lib/contador/fechamento, avisosDoFechamento) */
+  avisos?: string[];
 }
 
 /** O LEIA-ME.txt do ZIP: o que tem em cada pasta e o que ficou de fora */
@@ -92,10 +99,16 @@ export function leiaMe(r: ResumoPacote, o: { empresa: string; geradoEm: string }
     `  notas-emitidas/nfse     XML e PDF das NFS-e emitidas no mês (${r.nfseEmitidas}), canceladas com "-cancelada" no nome`,
     `  notas-recebidas/nfse    XML e PDF das NFS-e recebidas no mês (${r.nfseRecebidas})`,
     `  notas-recebidas/nfe     XML (e DANFE simplificada, quando importada em Compras) das NF-e recebidas no mês (${r.nfeRecebidas})`,
-    "  relatorios              DRE do mês (pela competência) e relação de contas a receber e a pagar (pela competência), em PDF e planilha",
+    "  relatorios              DRE do mês (pela competência), relação de contas a receber e a pagar (pela competência) e das contas",
+    "                          pagas e recebidas no mês (pela data da baixa), em PDF e planilha",
+    `  extratos                o extrato do mês de cada conta financeira, com o saldo inicial e o final, em PDF e planilha (${r.extratos ?? 0})`,
+    `  comprovantes            comprovantes dos pagamentos e anexos das contas pagas e recebidas no mês (${r.comprovantes ?? 0})`,
     "",
     "A NF-e de produto emitida ainda não é feita pelo Frivo; quando for, entra em notas-emitidas/nfe.",
   ];
+  if (r.avisos?.length) {
+    linhas.push("", "Confira antes de fechar:", ...r.avisos.map((a) => `  - ${a}`));
+  }
   if (r.pendencias.length) {
     linhas.push("", "Ficou de fora (peça à empresa, ou baixe de novo mais tarde):", ...r.pendencias.map((p) => `  - ${p}`));
   }
@@ -111,6 +124,9 @@ export function mensagemDoPacote(r: ResumoPacote, o: { comoLink: boolean; valida
       ? `<p>O arquivo tem ${o.tamanho} e por isso vai pelo botão abaixo, que vale até ${o.validade}.</p>`
       : `<p>O arquivo segue em anexo (${o.tamanho}).</p>`,
   ];
+  if (r.avisos?.length) {
+    partes.push(`<p>${r.avisos.length === 1 ? "Um ponto" : `${r.avisos.length} pontos`} a conferir antes de fechar; a lista está no LEIA-ME do pacote.</p>`);
+  }
   if (r.pendencias.length) {
     partes.push(`<p>${r.pendencias.length === 1 ? "Um arquivo ficou" : `${r.pendencias.length} arquivos ficaram`} de fora; a lista está no LEIA-ME do pacote.</p>`);
   }

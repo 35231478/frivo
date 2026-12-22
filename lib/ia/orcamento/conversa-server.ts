@@ -188,7 +188,7 @@ export async function perguntarNoOrcamento(op: {
  */
 export async function registrarUsoOrcamento(d: {
   empresaId: string; usuarioId: string; orcamentoId: string; pergunta: string; erro?: string; duracaoMs: number;
-  resultado?: Pick<RespostaOrcamentoIA, "uso" | "modelo" | "custoUsd">; origem?: "orcamento" | "orcamento-itens";
+  resultado?: Pick<RespostaOrcamentoIA, "uso" | "modelo" | "custoUsd">; origem?: "orcamento" | "orcamento-itens" | "orcamento-ajuste";
 }) {
   const uso = d.resultado?.uso ?? { entrada: 0, saida: 0, cacheLeitura: 0, cacheEscrita: 0 };
   try {

@@ -56,7 +56,7 @@ describe("Colaboradores: o alto da lista e as colunas como no Field", () => {
   });
   it("o CPF só sai do servidor para quem gerencia a equipe (a regra da ficha)", () => {
     const pagina = fonte("app/(dashboard)/colaboradores/page.tsx");
-    expect(pagina).toMatch(/const verCpf = pode\(session\.user\.permissoes, "equipes", "gerenciar", session\.user\.role\)/);
+    expect(pagina).toMatch(/const verCpf = veDadosPessoais\(session\.user\.permissoes, session\.user\.role\)/);
     expect(pagina).toMatch(/cpf: verCpf \? c\.cpf \|\| null : null/);
   });
 });

@@ -264,4 +264,8 @@ export const ROTULO_EVENTO: Record<string, string> = {
   // Frente F, item 1: clonar orçamento (no novo, de onde veio; no original, para onde foi a cópia)
   COPIA: "Criado como cópia",
   COPIADO: "Copiado",
+  // Frivo IA, Fase 3 (item 6): ajuste pedido na conversa e aplicado pela pessoa; desfeito; versão restaurada
+  AJUSTE_IA: "Ajuste aplicado",
+  AJUSTE_IA_DESFEITO: "Ajuste desfeito",
+  VERSAO_RESTAURADA: "Versão restaurada",
 };

@@ -8,6 +8,7 @@ import { carregarCentralNfe } from "@/lib/nfe/central-nfe-server";
 import { NotasCentralView } from "@/components/fiscal/notas-central";
 import { NfeCentralView } from "@/components/fiscal/nfe-central";
 import { AbasNotas } from "@/components/fiscal/abas-notas";
+import { situacaoEmissaoDaEmpresa } from "@/lib/nfse/situacao-emissao-server";
 
 export const metadata: Metadata = { title: "Notas fiscais" };
 
@@ -29,10 +30,14 @@ export default async function NotasFiscaisPage({ searchParams }: { searchParams:
       </div>
     );
   }
+  const [dados, emissao] = await Promise.all([
+    carregarCentral(u.empresaId, sp, new Date(), { marcarVistos: !emSomenteLeitura(u) }),
+    situacaoEmissaoDaEmpresa(u.empresaId),
+  ]);
   return (
     <div className="space-y-3">
       <AbasNotas atual="nfse" />
-      <NotasCentralView dados={await carregarCentral(u.empresaId, sp, new Date(), { marcarVistos: !emSomenteLeitura(u) })} />
+      <NotasCentralView dados={dados} emissao={emissao} />
     </div>
   );
 }

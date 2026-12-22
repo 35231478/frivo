@@ -4,8 +4,7 @@
  * citava a aba antiga.
  *  - Material separado sem consumo ou sobra a devolver: o que falta aponta Movimentações.
  *  - Cobrança, "Nada a faturar" e "Nada a cobrar": o atalho abre Serviços, e o texto diz Serviços.
- *  - Aviso de produto fora da separação: o atalho abre Produtos, e o botão diz Produtos; a mensagem manda lançar
- *    como material de um serviço, na aba Serviços.
+ *  - Aviso de produto fora da separação: o atalho abre Produtos, e o botão e a mensagem dizem Produtos.
  *  - Histórico "itens marcados ao concluir": desmarca-se em Serviços.
  */
 import { readFileSync } from "node:fs";
@@ -39,7 +38,7 @@ describe("VO-16 — nenhum texto de tela cita a aba Comercial", () => {
     const aviso = ler("components/estoque/produtos-fora-separacao.tsx");
     expect(aviso).toContain(">Abrir a aba Produtos</button>");
     expect(aviso).toContain(">Abrir a aba Produtos da OS</Link>");
-    expect(avisoProdutosFora(1)).toMatch(/material de um serviço na aba Serviços da OS\.$/);
+    expect(avisoProdutosFora(1)).toMatch(/na aba Produtos da OS\.$/);
   });
 
   it("o que falta de material (consumo e devolução) aponta a aba Movimentações, para onde o link antigo 'materiais' leva", () => {
@@ -51,6 +50,6 @@ describe("VO-16 — nenhum texto de tela cita a aba Comercial", () => {
   });
 
   it("histórico dos itens marcados ao concluir: desmarca-se em Serviços", () => {
-    expect(detalheItensAoConcluir(2)).toBe("2 itens marcados como executados ao concluir a última atividade (dá para desmarcar na aba Serviços).");
+    expect(detalheItensAoConcluir(2)).toBe("2 itens marcados como executados ao concluir a última atividade (pode ser desmarcado na aba Serviços).");
   });
 });

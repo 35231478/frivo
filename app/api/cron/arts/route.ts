@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { processarRenovacoesArt } from "@/lib/arts/renovacao-server";
+import { responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * Anotações 01/12 (D3) — rotina diária da RENOVAÇÃO DA ART (vercel.json, 1×/dia de manhã em Brasília): o e-mail ao
@@ -18,6 +19,5 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  const resumo = await processarRenovacoesArt();
-  return NextResponse.json({ ok: true, ...resumo });
+  return responderRotina("arts", () => processarRenovacoesArt());
 }

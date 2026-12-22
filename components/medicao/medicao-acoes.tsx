@@ -18,6 +18,7 @@ import { motivoNaoRegistrarPagamento, numeroFatura } from "@/lib/faturamento/fat
 import { EVENTO_EMITIR_NOTA, type ChavePasso } from "@/lib/faturamento/fatura-detalhe";
 import { chaveHojeBR } from "@/lib/fuso";
 import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
+import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
 import { InputData } from "@/components/ui/input-data";
 import { GavetaPedido } from "@/components/pedido-cliente/gaveta-pedido";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -35,6 +36,8 @@ interface MedicaoAcoesProps {
   bancoAtivo?: boolean;
   /** QA-65: a forma que o "Informar recebimento" já traz (a da conta, senão a do orçamento aprovado); null = Boleto */
   formaSugerida?: string | null;
+  /** FX-20: a conta de recebimento que o painel já traz (a das cobranças, senão a padrão da empresa) */
+  contaSugerida?: string | null;
   /**
    * Faturar o mês (PR2): o próximo passo da fatura (lib/faturamento/fatura-detalhe). Ajustes (ponto 4): só ele é botão;
    * as outras ações ficam no "Mais ações". null = nada a fazer agora (tudo no menu); undefined = o passo do status.
@@ -89,15 +92,15 @@ const FEITO = (acao: string, doc: string): string => ({
   CANCELAR: `${doc} cancelada.`,
 }[acao] ?? "Pronto.");
 
-export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, proximo, emiteNota }: MedicaoAcoesProps) {
+export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, contaSugerida, proximo, emiteNota }: MedicaoAcoesProps) {
   const router = useRouter();
   // Enviar, aprovar, registrar PC/NF/boleto/pagamento e cancelar mexem no faturamento: só para quem
   // tem Financeiro › medições (a mesma permissão que a rota da ação exige). Ver a página do cliente
   // é leitura e continua para quem só consulta.
   const podeMexer = usePermissoes().pode("financeiro", "medicoes");
-  // Emitir no banco: a permissão do "Emitir boleto" da conta a receber
-  const podeEmitirBoleto = usePermissoes().pode("financeiro", "contasReceber");
-  const emiteNoBanco = !!bancoAtivo && podeMexer && podeEmitirBoleto;
+  // Emitir no banco e informar recebimento: a permissão do Contas a Receber
+  const podeReceber = usePermissoes().pode("financeiro", "contasReceber");
+  const emiteNoBanco = !!bancoAtivo && podeMexer && podeReceber;
   // Faturar o mês (PR3): na gestão é sempre a fatura; "medição" fica só no boletim que o cliente aprova
   const doc = "Fatura";
   const [carregando, setCarregando] = useState<string | null>(null);
@@ -112,13 +115,15 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
   const [dataPagamento, setDataPagamento] = useState(chaveHojeBR());
   const [formaPagamento, setFormaPagamento] = useState(formaSugerida && formaSugerida in LABELS_FORMA_PAGAMENTO ? formaSugerida : "BOLETO");
 
+  const [contaBancariaId, setContaBancariaId] = useState(contaSugerida ?? "");
+
   // O caminho no link (igual no servidor e no navegador, sem erro de hidratação); o endereço completo só ao copiar
   const caminhoPublico = `/medicao/${tokenPublico}`;
   const publicUrl = () => `${window.location.origin}${caminhoPublico}`;
 
   /** Emite no banco o boleto de cada cobrança em aberto da fatura (e o e-mail ao cliente, como na conta a receber) */
   async function emitirBoleto() {
-    if (!(await confirmar({ mensagem: "Emitir no Banco Inter o boleto das cobranças em aberto desta fatura? O cliente recebe por e-mail.", confirmarTexto: "Emitir boleto", cancelarTexto: "Voltar" }))) return;
+    if (!(await confirmar({ mensagem: "Emitir no banco ligado o boleto das cobranças em aberto desta fatura? O cliente recebe por e-mail.", confirmarTexto: "Emitir boleto", cancelarTexto: "Voltar" }))) return;
     setCarregando("EMITIR_BOLETO");
     setFeedback(null);
     try {
@@ -274,7 +279,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
     acoes.push({ id: "registrar-boleto", passo: emiteNoBanco ? undefined : "BOLETO", rotulo: "Registrar boleto gerado", icone: Receipt, dados: { "data-registrar-boleto": "" }, onClick: () => setPainel(painel === "BOLETO" ? null : "BOLETO") });
   }
   // Informar recebimento: só depois da aprovação do cliente (D7). Aguardando aprovação, fica indisponível com o motivo
-  if (podeMexer && status !== "RASCUNHO" && status !== "PAGO" && status !== "CANCELADA") {
+  if (podeMexer && podeReceber && status !== "RASCUNHO" && status !== "PAGO" && status !== "CANCELADA") {
     acoes.push({ id: "pagamento", passo: "RECEBIMENTO", rotulo: "Informar recebimento", icone: DollarSign, motivo: motivoPagamento,
       dados: motivoPagamento ? { "data-pagamento-indisponivel": "" } : { "data-registrar-pagamento": "" }, onClick: () => setPainel(painel === "PAGAMENTO" ? null : "PAGAMENTO") });
   }
@@ -340,7 +345,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
       </div>
 
       {/* Por que um botão está indisponível: visível também no celular (o title só aparece no mouse) */}
-      {podeMexer && status === "AGUARDANDO_APROVACAO" && motivoPagamento && (
+      {podeMexer && podeReceber && status === "AGUARDANDO_APROVACAO" && motivoPagamento && (
         <p className="text-xs text-ink-muted" data-motivo-pagamento>{motivoPagamento}</p>
       )}
       {podeMexer && status === "RASCUNHO" && motivoNaoExcluir && (
@@ -408,10 +413,11 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
                 ))}
               </Select>
             </FormField>
+            <CampoContaBancaria lado="receber" valor={contaBancariaId} onChange={setContaBancariaId} />
           </FormGrid>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setPainel(null)}>Cancelar</Button>
-            <Button variant="success" onClick={() => executar("REGISTRAR_PAGAMENTO", { dataPagamento, formaPagamento })} loading={carregando === "REGISTRAR_PAGAMENTO"}
+            <Button variant="success" onClick={() => executar("REGISTRAR_PAGAMENTO", { dataPagamento, formaPagamento, contaBancariaId: contaBancariaId || null })} loading={carregando === "REGISTRAR_PAGAMENTO"}
               disabled={baixaFutura(dataPagamento)} data-confirmar-pagamento-fatura>
               <Check className="w-4 h-4" /> Confirmar recebimento
             </Button>

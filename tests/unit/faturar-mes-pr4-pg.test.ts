@@ -20,7 +20,8 @@ const RAIZ = path.resolve(__dirname, "../..");
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
-vi.mock("@/lib/email", () => ({ enviarMedicao: vi.fn(async () => ({ ok: true })), enviarBoleto: vi.fn(async () => ({ ok: true })), enviarConfirmacaoPagamento: vi.fn(async () => {}) }));
+// getEmailsCobranca: a prévia da NFS-e sugere os e-mails do cliente (#1338, lib/nfse/emails-server)
+vi.mock("@/lib/email", () => ({ getEmailsCobranca: vi.fn(async () => []), enviarMedicao: vi.fn(async () => ({ ok: true })), enviarBoleto: vi.fn(async () => ({ ok: true })), enviarConfirmacaoPagamento: vi.fn(async () => {}) }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
 
 const logar = (permissoes = permissoesTotais(), id = "uA") => {
@@ -106,7 +107,9 @@ describe.skipIf(!URL_PG)("Faturar o mês PR4: dia de corte e geração automáti
   });
 
   it("ligado: só no dia escolhido, o mês que acabou, uma vez; em nome de quem ligou; a outra empresa não", async () => {
+    vi.setSystemTime(new Date("2026-12-03T15:00:00.000Z")); // ligado antes do dia 5: a rotina de dezembro ainda vai rodar
     expect((await configurar({ corte: 10, auto: true, dia: 5 })).status).toBe(200);
+    vi.setSystemTime(new Date("2026-12-12T15:00:00.000Z"));
     expect((await prisma.configuracao.findUnique({ where: { empresaId: "e1" } })).faturarMesAutoPorId).toBe("uA");
     // outro usuário salva com a geração ligada: continua em nome de quem ligou
     logar(permissoesTotais(), "uC");
@@ -159,5 +162,47 @@ describe.skipIf(!URL_PG)("Faturar o mês PR4: dia de corte e geração automáti
     await configurar({ corte: 10, auto: true, dia: 5 });
     expect((await prisma.configuracao.findUnique({ where: { empresaId: "e1" } })).faturarMesAutoPorId).toBe("uC");
     logar();
+  });
+
+  it("FX-22: rotina parada no dia 5 gera no dia 7; interrompida no meio, termina na rodada seguinte; ligada depois do dia, não gera o mês", async () => {
+    const os = async (valor: number, em: string) => {
+      await novaOs("e1", "c1", valor);
+      await prisma.ordemServico.updateMany({ where: { empresaId: "e1", numero: `OS-2026-${String(n).padStart(4, "0")}` }, data: { dataConclusao: new Date(em) } });
+    };
+    const antes = (await faturasDe("e1")).length;
+    await os(90, "2027-01-20T15:00:00Z");
+    expect((await prisma.configuracao.findUnique({ where: { empresaId: "e1" } })).faturarMesUltima).toBe("2026-12");
+    // 05 e 06/02 sem rotina; no dia 7 três rodadas ao mesmo tempo
+    const sete = new Date("2027-02-07T12:00:00Z");
+    const rs = await Promise.all([1, 2, 3].map(() => auto.rodarFaturarMesAutomatico(sete)));
+    expect(rs.reduce((s, r) => s + r.faturarMes, 0)).toBe(1);
+    expect(await faturasDe("e1")).toHaveLength(antes + 1);
+
+    // Março: a rodada marcou a competência e o processo caiu antes de gerar (sem resumo)
+    await os(70, "2027-02-10T15:00:00Z");
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { faturarMesUltima: "2027-02", faturarMesUltimaEm: new Date("2027-03-05T11:23:00Z") } });
+    expect(await auto.rodarFaturarMesAutomatico(new Date("2027-03-05T11:30:00Z"))).toEqual({ faturarMes: 0 }); // pode ainda estar gerando
+    expect(await auto.rodarFaturarMesAutomatico(new Date("2027-03-06T11:23:00Z"))).toEqual({ faturarMes: 1 });
+    expect(await faturasDe("e1")).toHaveLength(antes + 2);
+    expect(await auto.rodarFaturarMesAutomatico(new Date("2027-03-07T11:23:00Z"))).toEqual({ faturarMes: 0 });
+
+    // Desligada em abril e religada no dia 12: abril não gera sozinho; maio, no dia
+    await os(60, "2027-03-10T15:00:00Z");
+    vi.setSystemTime(new Date("2027-04-12T15:00:00.000Z"));
+    await configurar({ corte: 10, auto: false, dia: 5 });
+    await configurar({ corte: 10, auto: true, dia: 5 });
+    expect(await auto.rodarFaturarMesAutomatico(new Date("2027-04-13T11:23:00Z"))).toEqual({ faturarMes: 0 });
+    expect(await auto.rodarFaturarMesAutomatico(new Date("2027-05-05T11:23:00Z"))).toEqual({ faturarMes: 1 });
+    vi.setSystemTime(new Date("2026-12-12T15:00:00.000Z"));
+  });
+
+  // Depois do FX-22: a OS de novembro deste teste fica sem faturar e entraria nas rodadas automáticas dele
+  it("caçada FA-7: a OS concluída em 30/11 às 23h30 de Brasília (já 1º/12 em UTC) é de novembro, não de dezembro", async () => {
+    const { aFaturarDoMes } = await import("@/lib/faturamento/faturar-mes-server");
+    await prisma.cliente.create({ data: { id: "cFuso", empresaId: "e1", nome: "Clínica do Fuso", cpfCnpj: "11222333000343", diaFaturamento: 10 } });
+    const os = await novaOs("e1", "cFuso", 450);
+    await prisma.ordemServico.update({ where: { id: os.id }, data: { dataConclusao: new Date("2026-12-01T02:30:00Z") } });
+    const chaves = async (mes: number) => ((await aFaturarDoMes("e1", { ano: 2026, mes })).clientes.find((c) => c.id === "cFuso")?.linhas ?? []).map((l) => l.chave);
+    expect(await chaves(11)).toContain(`os:${os.id}`);
   });
 });

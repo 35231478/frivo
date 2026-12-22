@@ -1,3 +1,4 @@
+import { daOs, filtroOrdens, soProprios } from "@/lib/escopo/proprios";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   // SEG-03: no modo técnico, só as fotos das atividades dele (como a foto de serviço adicional)
   const escopo = escopoDaSessao(guard.session);
   const foto = await prisma.fotoAtendimento.findFirst({
-    where: { id, empresaId, ...(escopo.restrito && { atividade: filtroEscopo(escopo) }) },
+    where: { id, empresaId, ...(escopo.restrito ? { atividade: filtroEscopo(escopo) } : soProprios(guard.session.user, "ordens") && { atividade: daOs(filtroOrdens(guard.session.user)) }) },
     select: SELECT_LEITURA_FOTO_ATENDIMENTO,
   });
   if (!foto) return NextResponse.json({ erro: "Foto não encontrada" }, { status: 404 });

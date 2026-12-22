@@ -89,6 +89,7 @@ describe.skipIf(!URL_PG)("Caçada de fluxos (PostgreSQL real)", () => {
     ({ prisma } = await import("@/lib/prisma"));
     await prisma.empresa.create({ data: { id: "e1", nome: "Clima Total", cnpj: "12345678000190", email: "e@x.com" } });
     await prisma.usuario.create({ data: { id: "uA", empresaId: "e1", nome: "Ana", email: "ana@x.com", senha: "x" } });
+    await prisma.contaBancaria.create({ data: { id: "cb1", empresaId: "e1", nome: "Banco Exemplo" } });
     await prisma.cliente.create({ data: { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11222333000181" } });
     await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "Rafael", cpf: "12345678909", telefone: "11999990000" } });
     sessao.atual = { user: { id: "uA", name: "Ana", email: "ana@x.com", empresaId: "e1", role: "OPERADOR", permissoes: permissoesTotais(), tecnicoId: null } };
@@ -143,7 +144,7 @@ describe.skipIf(!URL_PG)("Caçada de fluxos (PostgreSQL real)", () => {
   it("FX-03: receber e cancelar ao mesmo tempo: um dos dois vale, nunca fatura cancelada com dinheiro", async () => {
     for (let i = 0; i < 4; i++) {
       const x = await faturada();
-      const [a, b] = await Promise.all([cancelar(x.m.id), chamar("medicoes/[id]/acao", "POST", { id: x.m.id }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-12-20" })]);
+      const [a, b] = await Promise.all([cancelar(x.m.id), chamar("medicoes/[id]/acao", "POST", { id: x.m.id }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-12-20", contaBancariaId: "cb1" })]);
       expect([a.status, b.status].filter((s) => s === 200)).toHaveLength(1);
       expect(await situacao(x)).toEqual(a.status === 200 ? ["CANCELADA", "CANCELADO"] : ["PAGO", "RECEBIDO"]);
     }
@@ -181,7 +182,7 @@ describe.skipIf(!URL_PG)("Caçada de fluxos (PostgreSQL real)", () => {
 
   it("FX-07: estornar com o boleto ainda vivo volta a Boleto gerado, e não a NF emitida", async () => {
     const x = await faturada(null, { status: "BOLETO_GERADO", nfNumero: "80" }, { boletoStatus: "EMITIDO", boletoId: "b4" });
-    expect((await chamar("medicoes/[id]/acao", "POST", { id: x.m.id }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-12-20" })).status).toBe(200);
+    expect((await chamar("medicoes/[id]/acao", "POST", { id: x.m.id }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-12-20", contaBancariaId: "cb1" })).status).toBe(200);
     expect(await situacao(x)).toEqual(["PAGO", "RECEBIDO"]);
     const rec = await prisma.contaReceberRecebimento.findFirst({ where: { contaReceberId: x.c.id } });
     const { estornarRecebimento } = await import("@/lib/financeiro/perda-estorno-server");

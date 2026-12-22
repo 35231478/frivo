@@ -28,7 +28,15 @@ export async function contarImplantacao(empresaId: string): Promise<Contagens> {
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { orcamentoCobrancaMateriais: true } });
   // Etapa opcional "Fotos dos equipamentos": conta sem ler as fotos (só se a lista tem alguma)
   const equipamentosComFoto = await prisma.equipamento.count({ where: { empresaId, ativo: true, NOT: { fotos: { isEmpty: true } } } });
+  // O login do app é um usuário com o papel de técnico (o cadastro do colaborador se liga a ele pelo e-mail)
+  const [colaboradoresComApp, servicos, contasFinanceiras, ordens] = await Promise.all([
+    prisma.usuario.count({ where: { empresaId, ativo: true, role: "TECNICO" } }),
+    prisma.servico.count({ where: { empresaId, ativo: true } }),
+    prisma.contaBancaria.count({ where: { empresaId, ativo: true } }),
+    prisma.ordemServico.count({ where: { empresaId } }),
+  ]);
   return {
+    colaboradoresComApp, servicos, contasFinanceiras, ordens,
     dadosEmpresa: !!empresa && preenchido(empresa.nome) && preenchido(empresa.cnpj) && preenchido(empresa.endereco) && preenchido(empresa.cidade),
     logo: preenchido(empresa?.logo),
     tiposOs, usuarios, clientes, unidades, contatos, equipamentos, equipamentosComFoto, produtosEstoque, produtosComSaldo, colaboradores, veiculos, contratos, pmocs,

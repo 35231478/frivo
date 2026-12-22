@@ -3,6 +3,7 @@
 import { Tabs } from "@/components/ui/tabs";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
@@ -63,6 +64,8 @@ export interface ContaView {
   whatsapp: string | null; email: string | null; notificacaoEnviadaEm: string | null;
   boletoStatus: string | null; boletoEmitidoEm: string | null; boletoVencimento: string | null;
   boletoLinhaDigitavel: string | null; boletoCodigoBarras: string | null; boletoPixCopiaECola?: string | null;
+  /** O banco que emitiu o boleto (vazio = Inter) */
+  boletoBanco?: string | null;
   /** Gestão (CR robusto) */
   observacao?: string | null; centroCustoId?: string | null; contaBancariaId?: string | null;
   /** Competência, código de referência e NSU; a previsão de recebimento (PR 6) */
@@ -268,6 +271,7 @@ function ContasReceberCorpo({
       ) : periodo.tipo !== "todos" && (
         <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button>
       )}
+      {!card && podeCobrar && <AcaoVazio rotulo="Nova receita" href="/financeiro/contas-receber/nova" />}
     </div>
   );
 

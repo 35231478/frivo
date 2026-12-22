@@ -5,10 +5,12 @@
  * (volta o status e o valor real) e avisar o solicitante (sino + e-mail).
  * Empresa SEMPRE a da sessão (quem chama passa); pedido e NF de outra empresa = não encontrado.
  */
+import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarData } from "@/lib/utils";
 import { montarEmailHtml } from "@/lib/email-templates";
+import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { LABEL_STATUS_PEDIDO, type StatusPedido } from "@/lib/compras/pedido";
 import { enviarEmailAoUsuario } from "@/lib/notificacoes-email/servidor";
@@ -59,7 +61,13 @@ export async function notaParaConciliar(db: Db, empresaId: string, notaId: strin
 
 const SELECT_PEDIDO_CONC = {
   id: true, numero: true, status: true, criadoEm: true, fornecedorId: true, projetoId: true,
-  itens: { orderBy: { id: "asc" }, select: { id: true, produtoId: true, descricao: true, quantidade: true, unidade: true, valorEstimado: true, vinculos: { select: { quantidade: true } } } },
+  itens: {
+    orderBy: { id: "asc" },
+    select: {
+      id: true, produtoId: true, descricao: true, quantidade: true, unidade: true, valorEstimado: true, vinculos: { select: { quantidade: true } },
+      recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } },
+    },
+  },
 } satisfies Prisma.PedidoCompraInternoSelect;
 type PedidoSel = Prisma.PedidoCompraInternoGetPayload<{ select: typeof SELECT_PEDIDO_CONC }>;
 
@@ -68,7 +76,7 @@ const paraConc = (p: PedidoSel): PedidoConc => ({
   itens: p.itens.map((i) => ({
     id: i.id, produtoId: i.produtoId, descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade,
     valorEstimado: i.valorEstimado == null ? null : Number(i.valorEstimado),
-    recebido: arred4((i.vinculos ?? []).reduce((s, v) => s + Number(v.quantidade), 0)),
+    recebido: arred4(recebidoDoItem(i)),
   })),
 });
 
@@ -127,7 +135,7 @@ async function travar(tx: Tx, empresaId: string, notaId: string, pedidoId: strin
 }
 
 /** Recalcula o valor real dos itens tocados e o status do pedido pela cobertura; devolve o status */
-async function recalcularPedido(tx: Tx, pedidoId: string, itensTocados: Iterable<string>, anteriores: Map<string, number | null>) {
+export async function recalcularPedido(tx: Tx, pedidoId: string, itensTocados: Iterable<string>, anteriores: Map<string, number | null>) {
   for (const itemId of itensTocados) {
     const vs = await tx.pedidoCompraVinculo.findMany({ where: { pedidoItemId: itemId }, select: { quantidade: true, valorUnitario: true } });
     const valor = valorRealDoItem(vs.map((v) => ({ quantidade: Number(v.quantidade), valorUnitario: Number(v.valorUnitario) })), anteriores.get(itemId) ?? null);
@@ -135,12 +143,16 @@ async function recalcularPedido(tx: Tx, pedidoId: string, itensTocados: Iterable
   }
   const pedido = await tx.pedidoCompraInterno.findUniqueOrThrow({
     where: { id: pedidoId },
-    select: { status: true, itens: { select: { quantidade: true, vinculos: { select: { quantidade: true } } } }, eventos: { select: { tipo: true } } },
+    select: {
+      status: true, eventos: { select: { tipo: true } },
+      itens: { select: { quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
+    },
   });
   // Cancelado fica cancelado (desvincular uma NF de um pedido cancelado não o reabre)
   if (pedido.status === "CANCELADO") return pedido.status;
   const novo = statusPorCobertura(
-    pedido.itens.map((i) => ({ quantidade: Number(i.quantidade), recebido: i.vinculos.reduce((s, v) => s + Number(v.quantidade), 0) })),
+    // Lacunas de Compras e Estoque: o recebido sem NF (menos o devolvido) também cobre o item
+    pedido.itens.map((i) => ({ quantidade: Number(i.quantidade), recebido: recebidoDoItem(i) })),
     statusSemNota(pedido.eventos.map((e) => e.tipo)),
   );
   if (novo !== pedido.status) await tx.pedidoCompraInterno.update({ where: { id: pedidoId }, data: { status: novo as StatusPedido, statusEm: new Date() } });
@@ -261,7 +273,7 @@ export async function avisarSolicitanteNf(pedidoId: string, notaId: string) {
       select: {
         id: true, empresaId: true, numero: true, status: true,
         solicitante: { select: { id: true, email: true, nome: true, ativo: true } },
-        empresa: { select: { nome: true, nomeFantasia: true, telefone: true, email: true, site: true, logo: true, endereco: true, cidade: true, estado: true } },
+        empresa: { select: SELECT_EMPRESA_EMAIL },
         vinculos: { where: { notaId }, select: { quantidade: true, pedidoItem: { select: { descricao: true, unidade: true } } } },
       },
     });
@@ -273,7 +285,7 @@ export async function avisarSolicitanteNf(pedidoId: string, notaId: string) {
       + `<p>Chegou a NF <strong>${esc(n.numero)}/${esc(n.serie)}</strong> de ${esc(n.emitenteNome)} (emitida em ${formatarData(n.dataEmissao)}) para o seu pedido de compra <strong>${esc(p.numero)}</strong>:</p>`
       + `<ul>${itens}</ul><p>O pedido agora está <strong>${esc(status)}</strong>.</p>`;
     const html = montarEmailHtml({
-      empresa: { ...p.empresa, nome: p.empresa.nomeFantasia ?? p.empresa.nome },
+      empresa: empresaDoEmail(p.empresa),
       corpoHtml: corpo, botaoLabel: "Abrir o pedido", botaoUrl: `${baseUrl()}/compras/pedidos/${p.id}`,
     });
     return await enviarEmailAoUsuario(p.empresaId, { id: p.solicitante.id, email: p.solicitante.email }, "PEDIDO_NF", `Pedido ${p.numero}: chegou a NF ${n.numero} — ${status}`, html);
@@ -282,9 +294,9 @@ export async function avisarSolicitanteNf(pedidoId: string, notaId: string) {
   }
 }
 
-/** O solicitante abriu o pedido: o aviso da NF sai do sino dele */
-export async function marcarNfVista(pedido: { id: string; solicitanteId: string; nfVinculadaEm: Date | null; nfVistaEm: Date | null }, usuarioId: string, empresaId: string) {
+/** O solicitante abriu o pedido: o aviso da NF sai do sino dele. Abrir não é alterar: a versão da tela (FX-13) não muda */
+export async function marcarNfVista(pedido: { id: string; solicitanteId: string; nfVinculadaEm: Date | null; nfVistaEm: Date | null; atualizadoEm: Date }, usuarioId: string, empresaId: string) {
   if (pedido.solicitanteId !== usuarioId || !pedido.nfVinculadaEm || pedido.nfVistaEm) return false;
-  const r = await prisma.pedidoCompraInterno.updateMany({ where: { id: pedido.id, empresaId, nfVistaEm: null }, data: { nfVistaEm: new Date() } });
+  const r = await prisma.pedidoCompraInterno.updateMany({ where: { id: pedido.id, empresaId, nfVistaEm: null }, data: { nfVistaEm: new Date(), atualizadoEm: pedido.atualizadoEm } });
   return r.count === 1;
 }

@@ -157,7 +157,7 @@ describe("As telas", () => {
   it("o detalhe: Fluxo de caixa, a conta da empresa (senão 404) e a aba Movimentações com o extrato travado na conta", () => {
     const pg = ler("app/(dashboard)/financeiro/contas-financeiras/[id]/page.tsx");
     expect(pg).toMatch(/if \(!p\("financeiro", "fluxoCaixa"\)\) redirect\("\/sem-permissao"\)/);
-    expect(pg).toMatch(/extratoDaEmpresa\(empresaId, sp, agora, undefined, \{ contaTravada: id \}\)/);
+    expect(pg).toMatch(/extratoDaEmpresa\(empresaId, sp, agora, undefined, \{ contaTravada: id, semFolha: semFolhaPara\(u\) \}\)/);
     expect(pg).toMatch(/if \(!conta\) notFound\(\);/);
     expect(pg).toMatch(/<ExtratoView\s+contaTravada=\{\{ id \}\}/);
     expect(pg).toMatch(/Movimentações/);

@@ -1,3 +1,4 @@
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { NextRequest, NextResponse } from "next/server";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { prisma } from "@/lib/prisma";
@@ -8,6 +9,8 @@ type Params = { params: Promise<{ id: string }> };
 export async function DELETE(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "editar");
   if (guard.erro) return guard.resposta;
+  const bloqueio = bloqueioPainelTecnico(guard.session);
+  if (bloqueio) return bloqueio;
   const { session } = guard;
   const { id } = await params;
   const empresaId = session.user!.empresaId;

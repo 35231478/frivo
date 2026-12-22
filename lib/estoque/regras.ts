@@ -17,7 +17,11 @@ export type OrigemMov = "COMPRA" | "OS" | "AJUSTE" | "INVENTARIO" | "ENTRADA_MAN
  * desfeito) idem para a SAIDA: fica no razão como SAIDA com sinal +. DEVOLUCAO (E4.3, a sobra separada que volta ao
  * estoque) soma; ESTORNO_DEVOLUCAO (devolução desfeita) é DEVOLUCAO com sinal −.
  */
-export type Operacao = "ENTRADA" | "SAIDA" | "ESTORNO_SAIDA" | "DEVOLUCAO" | "ESTORNO_DEVOLUCAO" | "RESERVA" | "ESTORNO_RESERVA" | "AJUSTE" | "INVENTARIO" | "DIFERENCA_CONTAGEM";
+export type Operacao = "ENTRADA" | "SAIDA" | "ESTORNO_SAIDA" | "DEVOLUCAO" | "ESTORNO_DEVOLUCAO" | "RESERVA" | "ESTORNO_RESERVA" | "AJUSTE" | "INVENTARIO" | "DIFERENCA_CONTAGEM"
+  /** Lacunas de Compras e Estoque: o custo médio passa a ser o informado (quantidade não muda; lançamento com 0) */
+  | "CUSTO_MEDIO"
+  /** Lacunas de Compras e Estoque: devolução ao fornecedor do que entrou pela compra (saída pelo custo da compra) */
+  | "DEVOLUCAO_COMPRA";
 
 export const CASAS = 3;
 export const arred = (n: number) => Math.round(n * 10 ** CASAS) / 10 ** CASAS;
@@ -25,6 +29,15 @@ export const arred = (n: number) => Math.round(n * 10 ** CASAS) / 10 ** CASAS;
 /** Rótulo de tela do tipo (o extrato). RESERVA é o movimento da separação para a OS: na tela, "Separação" (o dado gravado segue RESERVA) */
 export const LABEL_TIPO: Record<TipoMov, string> = { ENTRADA: "Entrada", SAIDA: "Saída", AJUSTE: "Ajuste", DEVOLUCAO: "Devolução", RESERVA: "Separação" };
 export const LABEL_ORIGEM: Record<OrigemMov, string> = { COMPRA: "Compra", ENTRADA_MANUAL: "Entrada manual", OS: "Ordem de serviço", AJUSTE: "Ajuste manual", INVENTARIO: "Contagem" };
+
+/**
+ * QA-38: a venda de produto sem OS (lib/estoque/venda-server) é uma SAIDA reconhecida pelo ref_id com este prefixo, sem
+ * valor novo no enum do banco. No extrato ela aparece e se filtra como "Venda".
+ */
+export const PREFIXO_VENDA = "venda:";
+export type OrigemExtrato = OrigemMov | "VENDA";
+export const LABEL_ORIGEM_EXTRATO: Record<OrigemExtrato, string> = { ...LABEL_ORIGEM, VENDA: "Venda" };
+export const origemNoExtrato = (m: { origem: OrigemMov; refId?: string | null }): OrigemExtrato => (m.refId?.startsWith(PREFIXO_VENDA) ? "VENDA" : m.origem);
 
 /**
  * As entradas que servem de referência de preço ("Última compra" do pedido e o histórico da sugestão de compra): a
@@ -54,6 +67,10 @@ export function calcularMovimento(op: Operacao, saldoAtual: number, valor: numbe
     // Contagem de estoque aprovada (lib/estoque/contagem): a DIFERENÇA contado − sistema (com sinal), lançada sobre o
     // saldo de agora — o que entrou e saiu depois da contagem continua valendo
     case "DIFERENCA_CONTAGEM": return { tipo: "AJUSTE", origem: "INVENTARIO", delta: v };
+    // O custo médio passa a ser o informado: fica no razão como um ajuste de quantidade 0, com o custo novo
+    case "CUSTO_MEDIO": return { tipo: "AJUSTE", origem: "AJUSTE", delta: 0 };
+    // Devolução ao fornecedor: sai do saldo pela origem Compra (o custo da compra desfaz a média; ver custoMedioMovel)
+    case "DEVOLUCAO_COMPRA": return { tipo: "SAIDA", origem: "COMPRA", delta: -v };
   }
 }
 
@@ -102,7 +119,11 @@ export function avisoSaldo(saldo: number, unidade = "") {
 
 /* ───────── Custo médio (ANOTAÇÕES 02/12) ───────── */
 /** Uma ENTRADA do razão que tem custo, na ordem em que entrou: quantidade (> 0), custo por unidade e o saldo logo depois. */
-export interface EntradaComCusto { quantidade: number; custoUnitario: number; saldoApos: number }
+export interface EntradaComCusto {
+  quantidade: number; custoUnitario: number; saldoApos: number;
+  /** Ajuste de custo médio: o médio passa a ser `custoUnitario`, sem mexer na quantidade */
+  redefine?: boolean;
+}
 
 /**
  * CUSTO MÉDIO PONDERADO MÓVEL (o do estoque nas empresas e no ERP), por unidade do produto, a partir das ENTRADAS com
@@ -113,13 +134,27 @@ export interface EntradaComCusto { quantidade: number; custoUnitario: number; sa
  *  - saída, reserva, devolução, ajuste e inventário NÃO mudam o custo médio (saem/voltam pelo próprio médio);
  *  - saldo de antes zero ou negativo: o médio recomeça no custo da entrada (não há o que ponderar);
  *  - o que estava no estoque antes da PRIMEIRA entrada com custo não tem custo conhecido: não entra na média;
- *  - nenhuma entrada com custo: null (a tela mostra "—").
+ *  - nenhuma entrada com custo: null (a tela mostra "—");
+ *  - AJUSTE DE CUSTO MÉDIO (`redefine`): o médio passa a ser o informado, sem mexer na quantidade;
+ *  - DEVOLUÇÃO AO FORNECEDOR (quantidade negativa, pelo custo da compra): desfaz a entrada na média,
+ *        novo = (saldo antes × médio antes − devolvido × custo) ÷ saldo depois
+ *    (saldo depois zero ou negativo, ou médio novo negativo: o médio fica como estava).
  * O saldo de antes vem do próprio razão (saldo depois − quantidade). Arredondado a 4 casas (a do custo unitário).
  */
 export function custoMedioMovel(entradas: readonly EntradaComCusto[]): number | null {
   let medio: number | null = null;
   for (const e of entradas) {
-    if (!(e.quantidade > 0) || !(e.custoUnitario >= 0) || !Number.isFinite(e.custoUnitario)) continue;
+    if (!(e.custoUnitario >= 0) || !Number.isFinite(e.custoUnitario)) continue;
+    if (e.redefine) { medio = e.custoUnitario; continue; }
+    if (e.quantidade < 0) {
+      if (medio == null) continue;
+      const antes = arred(e.saldoApos - e.quantidade), depois = arred(e.saldoApos);
+      if (!(antes > 0) || !(depois > 0)) continue;
+      const novo: number = (antes * medio + e.quantidade * e.custoUnitario) / depois;
+      if (novo >= 0) medio = novo;
+      continue;
+    }
+    if (!(e.quantidade > 0)) continue;
     const antes: number = medio == null ? 0 : Math.max(0, arred(e.saldoApos - e.quantidade));
     medio = (antes * (medio ?? 0) + e.quantidade * e.custoUnitario) / (antes + e.quantidade);
   }
@@ -162,6 +197,12 @@ export const lancamentoManualSchema = z.discriminatedUnion("operacao", [
     novoSaldo: numero("Informe o saldo correto.").refine((n) => n >= 0, "O saldo correto não pode ser negativo.").refine((n) => n < MAX, "Valor grande demais.").refine(casas, "Use no máximo 3 casas decimais."),
     observacao: z.string({ required_error: "Ajuste exige o motivo (observação)." }).trim().max(500, "Observação: no máximo 500 caracteres.").min(3, "Ajuste exige o motivo (observação)."),
   }).strict(),
+  // Ajuste de custo médio: o custo médio passa a ser o informado (quem pode ver custo de compra; a rota confere)
+  z.object({
+    operacao: z.literal("CUSTO_MEDIO"),
+    custoMedio: numero("Informe o custo médio.").refine((n) => n >= 0, "O custo médio não pode ser negativo.").refine((n) => n < MAX, "Valor grande demais."),
+    observacao: z.string({ required_error: "Ajuste de custo médio exige o motivo." }).trim().max(500, "Observação: no máximo 500 caracteres.").min(3, "Ajuste de custo médio exige o motivo."),
+  }).strict(),
 ]);
 export type LancamentoManual = z.infer<typeof lancamentoManualSchema>;
 
@@ -171,13 +212,13 @@ export type LancamentoManual = z.infer<typeof lancamentoManualSchema>;
  * INVENTARIO continua no razão para as Contagens e o saldo inicial da implantação.
  */
 export const valorDoLancamento = (l: LancamentoManual) =>
-  l.operacao === "ENTRADA" || l.operacao === "SAIDA" ? l.quantidade : l.novoSaldo;
+  l.operacao === "ENTRADA" || l.operacao === "SAIDA" ? l.quantidade : l.operacao === "AJUSTE" ? l.novoSaldo : 0;
 
 export function mensagemLancamento(e: z.ZodError) {
   const i = e.issues[0];
   if (!i) return "Dados inválidos.";
   if (i.code === "unrecognized_keys") return `Campo não permitido: ${i.keys.join(", ")}.`;
-  if (i.code === "invalid_union_discriminator") return "Escolha entrada, saída ou ajuste.";
+  if (i.code === "invalid_union_discriminator") return "Escolha entrada, saída, ajuste ou custo médio.";
   if (i.path.length === 0) return "Dados inválidos.";
   return i.message;
 }

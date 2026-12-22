@@ -1,3 +1,4 @@
+import { grafiasDoCpf } from "@/lib/documento";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { z } from "zod";
@@ -9,12 +10,12 @@ import { tecnicoSchema } from "@/lib/validations";
 import { Prisma } from "@prisma/client";
 import { jornadaDoCorpo } from "@/lib/colaborador/jornada";
 import { PAPEL_LOGIN_DO_APP, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
-import { conferirPerfilNaFicha, conferirTrocaEmailDoLogin, gravarPerfilNoLogin } from "@/lib/colaborador/perfil-do-login";
+import { conferirPerfilNaFicha, conferirTrocaEmailDoLogin, recusaEmailDoPainelNaFicha, gravarPerfilNoLogin } from "@/lib/colaborador/perfil-do-login";
 import { MSG_EMAIL_COM_LOGIN, MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo, gravarFuncao } from "@/lib/colaborador/funcao";
 import { MSG_RT_PRINCIPAL_SAIR, registroUfSchema, rnpSchema } from "@/lib/rt/registro";
 import { caixaEmail, caixaNome } from "@/lib/texto/zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { pode, type Permissoes } from "@/lib/permissoes";
+import { pode, veDadosPessoais, type Permissoes } from "@/lib/permissoes";
 import { impactoColaborador, lerMotivo } from "@/lib/inativacao-server";
 import { definirAtivoCadastro, inativarColaborador, reativarColaborador, statusHttp, verificarAtivoCadastro } from "@/lib/acoes-massa/regras";
 
@@ -38,14 +39,15 @@ export async function GET(_: NextRequest, { params }: Params) {
     },
   });
   if (!tecnico) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-  return NextResponse.json(semSalario(tecnico, session));
+  return NextResponse.json(semSigilo(tecnico, session));
 }
 
-/** Remove o salário da resposta para quem não tem a permissão de folha. */
-function semSalario<T extends { salario?: unknown }>(t: T, session: { user?: { permissoes?: any; role?: string } | null }) {
-  if (pode(session.user?.permissoes, "financeiro", "folha", session.user?.role)) return t;
-  const { salario: _, ...resto } = t;
-  return resto;
+/** Tira da resposta o salário (sem a permissão de folha) e o CPF e o RG (perfil com "Ocultar CPF, RG e documentos"). */
+function semSigilo<T extends { salario?: unknown; cpf?: unknown; rg?: unknown }>(t: T, session: { user?: { permissoes?: any; role?: string } | null }) {
+  const r: Partial<T> = { ...t };
+  if (!pode(session.user?.permissoes, "financeiro", "folha", session.user?.role)) delete r.salario;
+  if (!veDadosPessoais(session.user?.permissoes, session.user?.role)) { delete r.cpf; delete r.rg; }
+  return r;
 }
 
 export async function PUT(req: NextRequest, { params }: Params) {
@@ -60,14 +62,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
 
   const body = await req.json();
+  // Quem não vê o CPF e o RG também não os troca: valem os do cadastro
+  if (body && typeof body === "object" && !veDadosPessoais(session.user!.permissoes as Permissoes, session.user!.role))
+    Object.assign(body, { cpf: existente.cpf, rg: existente.rg ?? undefined });
   const parsed = tecnicoSchema.safeParse(body);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error, erroDoCadastro(parsed.error));
   }
 
   if (parsed.data.cpf !== existente.cpf) {
-    const dup = await prisma.tecnico.findUnique({
-      where: { cpf_empresaId: { cpf: parsed.data.cpf, empresaId } },
+    const dup = await prisma.tecnico.findFirst({
+      where: { empresaId, id: { not: id }, cpf: { in: grafiasDoCpf(parsed.data.cpf) } },
     });
     if (dup) return erroNoCampo("cpf", "CPF já cadastrado", 409);
   }
@@ -103,6 +108,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // (lib/colaborador/login-vinculado). O e-mail novo não pode ser login de outro usuário do Frivo (de qualquer
   // empresa: lib/acesso/email-unico). Confere ANTES de gravar: nada muda se não der.
   const emailNovo = (email ?? "").trim();
+  // Varredura 22/12: o e-mail de um login do painel também não entra na ficha por quem só gerencia colaboradores
+  const doPainel = await recusaEmailDoPainelNaFicha(empresaId, { role: session.user!.role, permissoes: session.user!.permissoes as Permissoes }, { emailAntigo: existente.email, emailNovo });
+  if (doPainel) return erroNoCampo("email", doPainel, 403);
   const troca = await trocaDeEmailDoColaborador(prisma, { empresaId, tecnicoId: id, emailAntigo: existente.email, emailNovo });
   const login = emailNovo ? troca.login : null;
   if (login && await emailDeLoginEmUso(emailNovo, login.id)) return erroNoCampo("email", MSG_EMAIL_LOGIN_EM_USO, 409);
@@ -168,9 +176,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (virandoInativo) {
     const r = await inativarColaborador(id, ctxStatus);
     if (!r.ok) return NextResponse.json({ erro: r.motivo }, { status: statusHttp(r) });
-    return NextResponse.json({ ...semSalario({ ...atualizado, ativo: false, statusColaborador: "INATIVO" as const }, session), ...avisos });
+    return NextResponse.json({ ...semSigilo({ ...atualizado, ativo: false, statusColaborador: "INATIVO" as const }, session), ...avisos });
   }
-  return NextResponse.json({ ...semSalario(atualizado, session), ...avisos });
+  return NextResponse.json({ ...semSigilo(atualizado, session), ...avisos });
 }
 
 /**
@@ -276,6 +284,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       const u = guard.session.user!;
       const recusa = await conferirTrocaEmailDoLogin(empresaId, { role: u.role, permissoes: u.permissoes as Permissoes }, loginEmail.id);
       if (recusa) return erroNoCampo("email", recusa, 403);
+    }
+    if (trocaEmail) {
+      const u = guard.session.user!;
+      const doPainel = await recusaEmailDoPainelNaFicha(empresaId, { role: u.role, permissoes: u.permissoes as Permissoes }, { emailAntigo: atual.email, emailNovo: email });
+      if (doPainel) return erroNoCampo("email", doPainel, 403);
     }
     if (trocaEmail && !email && trocaEmail.login) return erroNoCampo("email", MSG_EMAIL_COM_LOGIN);
     const t = await prisma.tecnico.update({
