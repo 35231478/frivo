@@ -36,6 +36,11 @@ describe.skipIf(!URL)("SQL de produção: contagem de estoque (PostgreSQL real)"
       INSERT INTO "empresas" VALUES ('e1'); INSERT INTO "usuarios" VALUES ('u1'); INSERT INTO "produtos" VALUES ('p1'), ('p2');`);
     psql(["-f", ARQUIVO]);
     psql(["-f", ARQUIVO]); // 2ª vez: idempotente
+    // A coluna que veio depois (Frente F, 2027-06-29: de onde veio a contagem), a mesma linha do SQL dela
+    const frenteF = fs.readFileSync(path.join(RAIZ, "prisma/sql/2027-06-29_compras_estoque_frente_f.sql"), "utf8")
+      .split("\n").filter((l) => l.startsWith('ALTER TABLE "contagens_estoque" ADD COLUMN IF NOT EXISTS'));
+    expect(frenteF).toEqual(['ALTER TABLE "contagens_estoque" ADD COLUMN IF NOT EXISTS "origem" TEXT;']);
+    sql(frenteF.join("\n"));
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);
@@ -47,7 +52,7 @@ describe.skipIf(!URL)("SQL de produção: contagem de estoque (PostgreSQL real)"
       expect(indices(SCHEMA, t), t).toBe(indices(PRISMA, t));
       expect(chaves(SCHEMA, t), t).toBe(chaves(PRISMA, t));
     }
-    expect(colunas(SCHEMA, "contagens_estoque").split("\n")).toHaveLength(19);
+    expect(colunas(SCHEMA, "contagens_estoque").split("\n")).toHaveLength(20);
     expect(colunas(SCHEMA, "contagem_estoque_itens").split("\n")).toHaveLength(17);
   });
 

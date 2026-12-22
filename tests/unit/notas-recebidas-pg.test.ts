@@ -42,6 +42,8 @@ vi.mock("@/lib/nfse/plugnotas", async (original) => {
       const pagina = todas.slice(ini, ini + 25);
       return { notas: pagina.map((n) => ({ id: n.id, situacao: n.situacao ?? "CONCLUIDO" })), proxima: ini + 25 < todas.length ? String(ini + 25) : null };
     }),
+    // PR3: as NF-e destinadas têm o próprio teste (notas-recebidas-nfe-pg); aqui o PlugNotas não tem nenhuma
+    listarNfeDestinadas: vi.fn(async () => ({ notas: [], proxima: null })),
     baixarNfse: vi.fn(async (_amb: string, tipo: string, id: string) => {
       pn.chamadas.push(`baixar ${tipo} ${id}`);
       const n = Object.values(pn.notas).flat().find((x) => x.id === id);
