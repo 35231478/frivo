@@ -144,6 +144,19 @@ export async function consultarEmpresa(ambiente: Ambiente, cnpj: string): Promis
   return ((r.corpo as { data?: unknown })?.data ?? r.corpo) as Record<string, unknown>;
 }
 
+/**
+ * O que a prefeitura pede (GET /nfse/cidades/{ibge}, só leitura): padrão nacional, login, senha, token, certificado,
+ * integração por arquivo. 404 = o emissor não atende o município (null). Usada no passo a passo de Dados fiscais.
+ */
+export async function consultarCidade(ambiente: Ambiente, codigoIbge: string): Promise<Record<string, unknown> | null> {
+  if (!/^\d{7}$/.test(codigoIbge)) throw new ErroPlugNotas("Código IBGE inválido: são 7 dígitos.", 400);
+  const r = await chamar(ambiente, `/nfse/cidades/${codigoIbge}`, { method: "GET" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw falha(r);
+  const corpo = (r.corpo as { data?: unknown })?.data ?? r.corpo;
+  return (Array.isArray(corpo) ? corpo[0] ?? null : corpo) as Record<string, unknown> | null;
+}
+
 /** O emitente (GET /empresa) emite pelo Padrão Nacional? `nfse.config.nfseNacional` (o painel do PlugNotas decide) */
 export function emiteNoPadraoNacional(empresa: Record<string, unknown> | null): boolean {
   const nfse = empresa?.nfse as { config?: { nfseNacional?: unknown } } | undefined;
