@@ -619,6 +619,7 @@ model Empresa {
   emailConfig     EmailConfig?
 
   notasFiscais NotaFiscal[]
+  nfseRascunhos NfseRascunho[]
   numeracoes   Numeracao[]
 
   pmocs            Pmoc[]
@@ -5543,6 +5544,7 @@ model Medicao {
   vendedor      Usuario?       @relation("MedicaoVendedor", fields: [vendedorId], references: [id], onDelete: SetNull)
 
   notasFiscais NotaFiscal[]
+  nfseRascunho NfseRascunho?
 
   execucoesFaturamento FaturamentoContratoExecucao[]
 
@@ -8530,6 +8532,29 @@ model EmpresaFiscal {
 
 /// Uma NFS-e enviada ao PlugNotas. Sai da medição (o documento de cobrança); a OS concluída emite pela
 /// medição dela. Uma nota por código de serviço/regra de ISS (lib/nfse/nota.ts). Nada de token aqui.
+/// EDITOR DA NOTA (Frente F, item 3b): o rascunho da emissão da NFS-e de uma medição. Guarda o que a pessoa ajustou
+/// na tela antes de emitir (a descrição de cada nota, pela chave do grupo, e os e-mails). Só guarda: nada vai à prefeitura
+/// até o "Emitir". Um por medição.
+model NfseRascunho {
+  id               String   @id @default(cuid())
+  empresaId        String   @map("empresa_id")
+  medicaoId        String   @unique @map("medicao_id")
+  /// { [chave do grupo]: descrição da nota }
+  discriminacoes   Json     @default("{}")
+  /// Os e-mails que vão receber a nota (editados na tela); vazio = os de cobrança do cliente
+  emails           String[] @default([])
+  /// Quem salvou por último (só o id: o nome é lido na hora)
+  atualizadoPorId  String?  @map("atualizado_por_id")
+  criadoEm         DateTime @default(now()) @map("criado_em")
+  atualizadoEm     DateTime @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  medicao Medicao @relation(fields: [medicaoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@map("nfse_rascunhos")
+}
+
 model NotaFiscal {
   id                String    @id @default(cuid())
   empresaId         String    @map("empresa_id")
@@ -8574,6 +8599,9 @@ model NotaFiscal {
   /// Resultado (autorizada/rejeitada) já visto na tela; NULL = o sino avisa
   avisoVistoEm      DateTime? @map("aviso_visto_em")
   emitidaPorId      String?   @map("emitida_por_id")
+  /// Frente F, item 3b: os e-mails escolhidos na emissão para receber o PDF e o XML ("Enviar por e-mail"). Não vão ao
+  /// PlugNotas: o tomador continua com um e-mail só (o de cobrança). Vazio = notas de antes (vale o de cobrança).
+  emailsEnvio       String[]  @default([]) @map("emails_envio")
   criadoEm          DateTime  @default(now()) @map("criado_em")
   atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
 
