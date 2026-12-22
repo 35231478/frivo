@@ -144,7 +144,7 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
         : new NextResponse(MENSAGEM_SOMENTE_LEITURA, { status: 403 });
     }
     // Sem o `de`: o contador tem "Financeiro › Fiscal", e /sem-permissao o devolveria à tela de Dados fiscais (ciclo)
-    if (leitura?.tipo === "configuracao") return redirecionar(new URL("/sem-permissao", req.url));
+    if (leitura?.tipo === "configuracao" || leitura?.tipo === "formulario") return redirecionar(new URL("/sem-permissao", req.url));
   }
 
   // Modo técnico: o técnico puro fica no app de campo (Meu dia · Agenda · Perfil); o resto do

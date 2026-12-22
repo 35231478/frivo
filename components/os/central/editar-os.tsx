@@ -337,9 +337,9 @@ export function EditarOs({
 
         {/* 6. Prazo: o calendário abre no mês do dia agendado, com ele marcado */}
         <div data-prazo-os>
-          <FormField label="Prazo para finalizar" name="prazoExecucao" valor={form.prazoExecucao} dica={DICA_PRAZO}>
+          <FormField label="Prazo para concluir" name="prazoExecucao" valor={form.prazoExecucao} dica={DICA_PRAZO}>
             <InputData
-              aria-label="Prazo para finalizar" value={form.prazoExecucao} onChange={(v) => upd("prazoExecucao", v)} disabled={travado}
+              aria-label="Prazo para concluir" value={form.prazoExecucao} onChange={(v) => upd("prazoExecucao", v)} disabled={travado}
               referencia={dia || undefined} destaque={dia || undefined} rotuloDestaque={visita ? "dia da visita" : "dia agendado"}
             />
           </FormField>

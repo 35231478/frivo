@@ -12,6 +12,8 @@ export const campoFormularioSchema = z.object({
   /** Campo já existente (edição): atualiza no lugar. Sem id = campo novo. */
   id: z.string().min(1).nullable().optional(),
   label: z.string().min(1),
+  /** Modelo único (22/12): texto de ajuda da pergunta (vazio = sem) */
+  descricao: z.preprocess((v) => (typeof v === "string" && !v.trim() ? null : v), z.string().trim().max(500).nullable().optional()),
   tipo: z.enum(TIPOS_CAMPO_ATUAIS),
   obrigatorio: z.boolean().default(false),
   ordem: z.number().default(0),
@@ -22,9 +24,14 @@ export const campoFormularioSchema = z.object({
 
 const tipoOsId = z.preprocess((v) => (v === "" ? null : v), z.string().nullable().optional());
 
+/** Modelo único (22/12): Público sai no relatório do cliente; Interno fica só na gestão */
+const visibilidade = z.enum(["PUBLICO", "INTERNO"]);
+
 export const formularioCriarSchema = z.object({
   nome: z.string().trim().min(1),
   descricao: z.string().optional(),
+  visibilidade: visibilidade.optional(),
+  avaliado: z.boolean().optional(),
   tipoOsId,
   campos: z.array(campoFormularioSchema).optional(),
 });
@@ -36,6 +43,8 @@ export const formularioCriarSchema = z.object({
 export const formularioEditarSchema = z.object({
   nome: z.string().trim().min(1),
   descricao: z.string().nullable(),
+  visibilidade,
+  avaliado: z.boolean(),
   tipoOsId,
   ativo: z.boolean(),
   campos: z.array(campoFormularioSchema),

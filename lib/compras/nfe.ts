@@ -46,7 +46,11 @@ export interface NotaNfe {
   serie: string;
   dataEmissao: Date;
   emitente: { cnpj: string; nome: string; fantasia: string | null; telefone: string | null; email: string | null; endereco: EnderecoNfe | null };
-  destinatario: { documento: string | null; nome: string | null };
+  /**
+   * dest: na nota de compra é a própria empresa; na nota de VENDA é o cliente (importar clientes pelo XML lê o resto:
+   * IE, e-mail, telefone e endereço)
+   */
+  destinatario: { documento: string | null; nome: string | null; ie?: string | null; email?: string | null; telefone?: string | null; endereco?: EnderecoNfe | null };
   itens: ItemNfe[];
   totais: { produtos: number; frete: number; desconto: number; outros: number; ipi: number; st: number; nota: number };
   duplicatas: DuplicataNfe[];
@@ -175,7 +179,14 @@ export function lerNfe(xml: string): NotaNfe {
         bairro: opc(emit.enderEmit.xBairro), cidade: opc(emit.enderEmit.xMun), uf: opc(emit.enderEmit.UF), cep: opc(emit.enderEmit.CEP),
       } : null,
     },
-    destinatario: { documento: so(txt(inf.dest?.CNPJ) || txt(inf.dest?.CPF)) || null, nome: opc(inf.dest?.xNome) },
+    destinatario: {
+      documento: so(txt(inf.dest?.CNPJ) || txt(inf.dest?.CPF)) || null, nome: opc(inf.dest?.xNome),
+      ie: opc(inf.dest?.IE), email: opc(inf.dest?.email), telefone: opc(inf.dest?.enderDest?.fone),
+      endereco: inf.dest?.enderDest ? {
+        logradouro: opc(inf.dest.enderDest.xLgr), numero: opc(inf.dest.enderDest.nro), complemento: opc(inf.dest.enderDest.xCpl),
+        bairro: opc(inf.dest.enderDest.xBairro), cidade: opc(inf.dest.enderDest.xMun), uf: opc(inf.dest.enderDest.UF), cep: opc(inf.dest.enderDest.CEP),
+      } : null,
+    },
     itens,
     totais: {
       produtos: num(tot.vProd, "vProd (total)", false),

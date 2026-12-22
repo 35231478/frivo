@@ -585,6 +585,7 @@ model Empresa {
   rateiosPagarCentros     ContaPagarRateioCentro[]
   anexosReceber           ContaReceberAnexo[]
   anexosPagar             ContaPagarAnexo[]
+  anexosFornecedor        FornecedorAnexo[]
   centrosCusto            CentroCusto[]
   categoriasProduto       CategoriaProduto[]
   contasBancarias         ContaBancaria[]
@@ -1342,6 +1343,7 @@ model Usuario {
   orcamentoAnexos        OrcamentoAnexo[]            @relation("OrcamentoAnexoAutor")
   contaReceberAnexos     ContaReceberAnexo[]         @relation("ContaReceberAnexoAutor")
   contaPagarAnexos       ContaPagarAnexo[]           @relation("ContaPagarAnexoAutor")
+  fornecedorAnexos       FornecedorAnexo[]           @relation("FornecedorAnexoAutor")
   orcamentoEventos       OrcamentoEvento[]           @relation("OrcamentoEventoAutor")
   contaReceberEventos    ContaReceberEvento[]        @relation("ContaReceberEventoUsuario")
   recebimentosReceber    ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoUsuario")
@@ -6457,12 +6459,41 @@ model Fornecedor {
   cotacoesCompra     CotacaoCompra[]
   recorrenciasCompra PedidoCompraRecorrencia[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
+  anexos            FornecedorAnexo[]
 
   @@unique([empresaId, documento])
   @@index([empresaId, ativo])
   @@index([categoriaPadraoId])
   @@index([centroCustoPadraoId])
   @@map("fornecedores")
+}
+
+/// Anexos do fornecedor (paridade com o Conta Azul: contrato, tabela de preços, certidões): o mesmo desenho dos anexos
+/// da conta a pagar — o arquivo fora do banco (chave_arquivo + sha256), e no banco só quando o armazenamento falhou ou
+/// está desligado (arquivoPendente). SQL: prisma/sql/2027-06-29_fornecedor_anexos.sql
+model FornecedorAnexo {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  fornecedorId    String   @map("fornecedor_id")
+  nome            String
+  /// MIME decidido pelos BYTES
+  tipo            String
+  tamanho         Int
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor @relation(fields: [fornecedorId], references: [id], onDelete: Cascade)
+  criadoPor  Usuario?   @relation("FornecedorAnexoAutor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([fornecedorId])
+  @@index([empresaId])
+  @@index([chaveArquivo])
+  @@map("fornecedor_anexos")
 }
 
 model ContaPagar {

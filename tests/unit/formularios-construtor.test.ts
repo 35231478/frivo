@@ -36,7 +36,7 @@ vi.mock("@/components/ui/avisos", async (original) => {
 
 describe("perguntas (puro)", () => {
   it("os essenciais da paleta, na ordem pedida", () => {
-    expect(TIPOS_ESSENCIAIS.map((t) => t.rotulo)).toEqual(["Sim / Não / Atenção", "Texto", "Número", "Escolha", "Foto", "Assinatura"]);
+    expect(TIPOS_ESSENCIAIS.map((t) => t.rotulo)).toEqual(["Sim / Não / Atenção", "Resposta curta", "Numérica", "Seleção única", "Imagem", "Assinatura"]);
   });
 
   it("Sim / Não / Atenção é SIM_NAO + { atencao: true }; sem a chave, o Sim / Não de sempre", () => {
@@ -245,7 +245,7 @@ describe("Configurações › Formulários: o construtor", () => {
     await digitar($("[data-texto-pergunta]", g), "Gás");
     await digitar($$("[data-opcao-escolha]", g)[1], "");
     await clicar($("[data-salvar-formulario]", g));
-    expect(txt($("[data-erro-formulario]", g))).toBe("“Gás”: A escolha precisa de pelo menos duas opções.");
+    expect(txt($("[data-erro-formulario]", g))).toBe("“Gás”: A seleção precisa de pelo menos duas opções.");
     expect(gravacoes()).toEqual([]);
   });
 

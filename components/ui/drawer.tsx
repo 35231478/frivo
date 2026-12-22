@@ -48,6 +48,8 @@ interface DrawerProps {
    * (o voltar pergunta pelo que foi digitado; o Esc e o clique fora fecham).
    */
   alteracoesNaoSalvas?: boolean;
+  /** Ações do registro no cabeçalho, ao lado do fechar (ex.: Duplicar, Arquivar). */
+  acoes?: React.ReactNode;
 }
 
 /**
@@ -57,7 +59,7 @@ interface DrawerProps {
  * Acessível: foco vai para o painel ao abrir, fica preso nele (Tab) e volta para quem abriu;
  * com camadas uma dentro da outra, Esc fecha só a de cima.
  */
-export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, abas, abaAtiva, onAbaChange, alteracoesNaoSalvas }: DrawerProps) {
+export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, abas, abaAtiva, onAbaChange, alteracoesNaoSalvas, acoes }: DrawerProps) {
   const [montado, setMontado] = useState(false);
   const [entrando, setEntrando] = useState(false);
   const idTitulo = useId();
@@ -146,6 +148,7 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
         {/* Header: superfície branca com divisória (sistema de design) */}
         <div className="flex items-center justify-between gap-3 px-5 py-4 bg-white border-b border-surface-border shrink-0">
           <h3 id={idTitulo} className="font-display text-base font-semibold text-ink truncate">{titulo}</h3>
+          {acoes && <div className="ml-auto flex items-center gap-1 shrink-0" data-acoes-gaveta>{acoes}</div>}
           <button
             type="button"
             onClick={() => void fecharPerguntando()}
