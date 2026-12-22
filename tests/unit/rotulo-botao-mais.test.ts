@@ -13,6 +13,8 @@ describe("rótulo do + do Meu dia", () => {
     expect(rotuloBotaoMais({ qr: true, despesa: false, comissoes: false })).toBe("Escanear etiqueta");
     expect(rotuloBotaoMais({ qr: false, despesa: true, comissoes: true })).toBe("Lançar despesa ou ver comissões");
     expect(rotuloBotaoMais({ qr: true, despesa: true, comissoes: true })).toBe("Escanear etiqueta, lançar despesa ou ver comissões");
+    expect(rotuloBotaoMais({ novaOs: true, qr: true, despesa: true, comissoes: false })).toBe("Nova OS, escanear etiqueta ou lançar despesa");
+    expect(rotuloBotaoMais({ novaOs: true, qr: false, despesa: false, comissoes: false })).toBe("Nova OS");
   });
 
   it("o botão usa a regra (nada de rótulo fixo)", () => {
