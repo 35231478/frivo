@@ -45,6 +45,18 @@ export function lerLayoutCelular({ topo, baixo, fase }) {
     }
     return true;
   };
+  // o retângulo do elemento recortado pelos pais que rolam ou escondem o que passa (null: nada aparece)
+  const parteVisivel = (el, r) => {
+    let { top, bottom, left, right } = r;
+    for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      const o = getComputedStyle(p);
+      if (o.overflowX === "visible" && o.overflowY === "visible") continue;
+      const q = p.getBoundingClientRect();
+      top = Math.max(top, q.top); bottom = Math.min(bottom, q.bottom); left = Math.max(left, q.left); right = Math.min(right, q.right);
+      if (bottom - top < 1 || right - left < 1) return null;
+    }
+    return { top, bottom, left, right };
+  };
   const nome = (el) => (el.getAttribute("aria-label") || el.innerText || el.getAttribute("title") || el.getAttribute("placeholder") || el.value || "").trim().replace(/\s+/g, " ").slice(0, 60);
   const assinatura = (el) => {
     const partes = [];
@@ -109,16 +121,19 @@ export function lerLayoutCelular({ topo, baixo, fase }) {
       if (atual.nomes.length < 4) atual.nomes.push(nome(el));
       pequenos.set(chave, atual);
     }
-    // por baixo do relógio e da barra do iPhone
+    // por baixo do relógio e da barra do iPhone: conta só a parte que aparece. Um item de lista interna que a rolagem
+    // dela esconde (Filtros, Montar equipes, pódio do Desempenho) não está sob o relógio nem sob a barra
+    const v = parteVisivel(el, r);
+    if (!v) continue;
     const f = fixo(el);
-    if (r.top < topo && r.bottom > 0 && (fase === "topo" || f)) {
-      achados.push({ tipo: "sob-relogio", nome: nome(el), detalhe: `topo em ${Math.round(r.top)}px (área segura ${topo}px)`, alvo: assinatura(el) });
+    if (v.top < topo && v.bottom > 0 && (fase === "topo" || f)) {
+      achados.push({ tipo: "sob-relogio", nome: nome(el), detalhe: `topo em ${Math.round(v.top)}px (área segura ${topo}px)`, alvo: assinatura(el) });
     }
-    if (r.bottom > vh - baixo && r.bottom <= vh + 2 && r.top < vh - 4 && (f || fase === "fim") && !(barra && barra.contains(el))) {
-      achados.push({ tipo: "sob-barra-iphone", nome: nome(el), detalhe: `base em ${Math.round(r.bottom)}px (tela ${vh}, área segura ${baixo}px)`, alvo: assinatura(el) });
+    if (v.bottom > vh - baixo && v.bottom <= vh + 2 && v.top < vh - 4 && (f || fase === "fim") && !(barra && barra.contains(el))) {
+      achados.push({ tipo: "sob-barra-iphone", nome: nome(el), detalhe: `base em ${Math.round(v.bottom)}px (tela ${vh}, área segura ${baixo}px)`, alvo: assinatura(el) });
     }
-    if (rBarra && fase === "fim" && !f && !dialogo && main.contains(el) && r.bottom > rBarra.top + 2 && r.top < rBarra.bottom) {
-      achados.push({ tipo: "coberto-pela-barra", nome: nome(el), detalhe: `base em ${Math.round(r.bottom)}px, barra de baixo em ${Math.round(rBarra.top)}px`, alvo: assinatura(el) });
+    if (rBarra && fase === "fim" && !f && !dialogo && main.contains(el) && v.bottom > rBarra.top + 2 && v.top < rBarra.bottom) {
+      achados.push({ tipo: "coberto-pela-barra", nome: nome(el), detalhe: `base em ${Math.round(v.bottom)}px, barra de baixo em ${Math.round(rBarra.top)}px`, alvo: assinatura(el) });
     }
   }
   for (const p of pequenos.values()) achados.push({ ...p, nome: p.nomes.join(" · ") });
