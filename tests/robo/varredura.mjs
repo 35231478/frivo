@@ -9,16 +9,18 @@
 //         --limite-rotas N (para testar o próprio robô)  --rotas /a,/b (só estas, pelo padrão: refazer achados)  --sem-servidor (usa ROBO_BASE_URL já no ar; ver README)
 //         --paralelo N (trilhas ao mesmo tempo; padrão 4 no completo, 2 no rápido)
 //         --prazo M (minutos: passado o prazo, só checa as telas, sem cliques nem links; o relatório sai sempre)
+//         --cenario normal|vazia|modulos|rede-lenta (os quatro perfis numa empresa vazia, numa empresa com os módulos
+//           opcionais desligados ou com a internet lenta; relatório em relatorio-<cenario>.md; ver README)
 import fs from "node:fs";
 import path from "node:path";
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { carregarPlaywright } from "../e2e/ambiente.mjs";
-import { exigirBancoDeTeste, exigirEnderecoDeTeste } from "./seguranca.mjs";
+import { CENARIOS_EMPRESA, exigirBancoDeTeste, exigirEnderecoDeTeste } from "./seguranca.mjs";
 import { subirServidor } from "./servidor.mjs";
 import { descobrirRotas, resolverDinamicas, caminhoComTokenInexistente, regexDoPadrao } from "./rotas.mjs";
-import { lerTela, monitorar, LINK_PROIBIDO } from "./checagens.mjs";
-import { novoContexto, entrar } from "./navegador.mjs";
+import { contarGiros, lerTela, monitorar, LINK_PROIBIDO } from "./checagens.mjs";
+import { aplicarRedeLenta, novoContexto, entrar, REDE_LENTA } from "./navegador.mjs";
 import { explorarTela, esperarHidratacao } from "./explorar.mjs";
 import { exercitarCadastro } from "./formularios.mjs";
 import { PERFIS, SENHA_DEMO } from "./perfis.mjs";
@@ -29,7 +31,7 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, "../..");
 
 function opcoes(argv) {
-  const o = { modo: "completo", prazo: null, paralelo: null, porta: 3399, dev: false, semServidor: false, perfis: null, limiteRotas: Infinity, saida: path.join(RAIZ, "tests/robo/saida"), relatorio: path.join(RAIZ, "docs/varredura/robo") };
+  const o = { modo: "completo", cenario: "normal", prazo: null, paralelo: null, porta: 3399, dev: false, semServidor: false, perfis: null, limiteRotas: Infinity, saida: path.join(RAIZ, "tests/robo/saida"), relatorio: path.join(RAIZ, "docs/varredura/robo") };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const v = () => argv[++i];
@@ -42,14 +44,32 @@ function opcoes(argv) {
     else if (a === "--rotas") o.rotas = v().split(",");
     else if (a === "--prazo") o.prazo = Number(v());
     else if (a === "--paralelo") o.paralelo = Number(v());
+    else if (a === "--cenario") o.cenario = v();
     else if (a === "--saida") o.saida = path.resolve(v());
     else if (a === "--relatorio") o.relatorio = path.resolve(v());
     else throw new Error(`Opção desconhecida: ${a}`);
   }
   if (!["completo", "rapido"].includes(o.modo)) throw new Error("--modo completo | rapido");
+  if (!CENARIOS[o.cenario]) throw new Error(`--cenario ${Object.keys(CENARIOS).join(" | ")}`);
+  // cada cenário tem a sua pasta de prints (um não apaga o do outro)
+  if (o.cenario !== "normal" && !argv.includes("--saida")) o.saida = path.join(o.saida, o.cenario);
   o.paralelo ??= o.modo === "completo" ? 4 : 2; // completo: 4 perfis do escritório clicando em 1440 e 390
   return o;
 }
+
+/**
+ * Os cenários difíceis: os quatro perfis do dia a dia (administrador, financeiro, supervisor e técnico) numa empresa sem
+ * nenhum dado, numa empresa com os módulos opcionais desligados (tests/robo/seed-cenarios.ts) ou com a internet lenta
+ * (cada pedido espera 400 ms e a banda é a de um 3G fraco). Neles, o robô espera mais pela resposta do clique e pelo
+ * fim do "carregando", e não roda os cadastros (a empresa vazia continua vazia).
+ */
+const QUATRO_PERFIS = ["admin", "financeiro", "supervisor", "tecnico"];
+const CENARIOS = {
+  normal: { esperaMs: 1200, giroMs: 12_000, navegarMs: 60_000 },
+  vazia: { empresa: "vazia", perfis: QUATRO_PERFIS, esperaMs: 1200, giroMs: 12_000, navegarMs: 60_000 },
+  modulos: { empresa: "modulos", perfis: QUATRO_PERFIS, esperaMs: 1200, giroMs: 12_000, navegarMs: 60_000 },
+  "rede-lenta": { rede: REDE_LENTA, perfis: QUATRO_PERFIS, esperaMs: 6000, giroMs: 30_000, navegarMs: 120_000 },
+};
 
 const MODO = {
   completo: { cliquesPorTela: 30, cliquesMoldura: 40, linksPorPerfil: 800, prints: 600, cadastros: true, prazo: 190 },
@@ -62,6 +82,7 @@ const commitAtual = () => { try { return execSync("git rev-parse --short HEAD", 
 async function main() {
   const o = opcoes(process.argv.slice(2));
   const cfg = MODO[o.modo];
+  const cen = CENARIOS[o.cenario];
   const t0 = Date.now();
   const prazoMs = (o.prazo ?? cfg.prazo) * 60_000;
   let avisouPrazo = false;
@@ -111,7 +132,9 @@ async function main() {
   const resumoPerfis = [];
 
   const browser = await pw.chromium.launch();
-  const perfis = PERFIS.filter((p) => !o.perfis || o.perfis.includes(p.id));
+  const perfis = PERFIS
+    .filter((p) => (!o.perfis || o.perfis.includes(p.id)) && (!cen.perfis || cen.perfis.includes(p.id)))
+    .map((p) => (cen.empresa ? { ...p, email: CENARIOS_EMPRESA[cen.empresa].usuarios[p.id] } : p));
   const porPerfil = new Map(); // estado compartilhado entre as trilhas de um perfil
   const trilhas = [];
   try {
@@ -148,7 +171,7 @@ async function main() {
         fila.forEach((c) => fatias[modulos.indexOf(c.split("/")[1]) % fatias.length].push(c));
         fatias.forEach((f, i) => trilhas.push({ estado, tela, fila: f, nome: `${perfil.id} ${tela}${fatias.length > 1 ? ` (${i + 1}/${fatias.length})` : ""}` }));
       }
-      if (perfil.cadastros && cfg.cadastros && !o.rotas) trilhas.push({ estado, tela: "1440", cadastros: true, fila: [], nome: `${perfil.id} cadastros` });
+      if (perfil.cadastros && cfg.cadastros && !o.rotas && o.cenario === "normal") trilhas.push({ estado, tela: "1440", cadastros: true, fila: [], nome: `${perfil.id} cadastros` });
     }
     // as telas largas primeiro: são elas que acham os registros que as trilhas de 390 também abrem
     trilhas.sort((a, b) => (a.tela === "1440" ? 0 : 1) - (b.tela === "1440" ? 0 : 1));
@@ -158,9 +181,10 @@ async function main() {
       const { perfil, resumo, storageState, doPerfil, fila, linksChecados, linksPorPadrao } = estado;
       const feitas = estado.feitas[tela];
       const molduraVista = estado.moldura[tela];
-      const controle = { escrita: "bloqueada", foraBloqueadas: foraNavegador };
+      const controle = { escrita: "bloqueada", foraBloqueadas: foraNavegador, rede: cen.rede };
       const ctx = await novoContexto(browser, { tela, storageState, base, controle });
       const page = await ctx.newPage();
+      if (cen.rede) await aplicarRedeLenta(page, cen.rede);
       const monitor = monitorar(page, base);
       controle.aoAbortar = (acao) => { escritasBloqueadas++; monitor.marcarAborto(acao); };
       const fazPrint = async (nome) => {
@@ -197,11 +221,11 @@ async function main() {
           const tokenFalso = caminho.includes("robo-token-inexistente") || caminho.includes("robo-nao-existe");
           monitor.colher();
           const tRota = Date.now();
-          let resp = await page.goto(base + caminho, { waitUntil: "load", timeout: 60_000 }).catch((e) => ({ erro: e }));
+          let resp = await page.goto(base + caminho, { waitUntil: "load", timeout: cen.navegarMs }).catch((e) => ({ erro: e }));
           // o redirecionamento atrasado da tela anterior (ex.: /sem-permissao) interrompe esta navegação: tenta de novo
           if (resp?.erro && /interrupted by another navigation/.test(String(resp.erro.message))) {
             await page.waitForLoadState("load").catch(() => {});
-            resp = await page.goto(base + caminho, { waitUntil: "load", timeout: 60_000 }).catch((e) => ({ erro: e }));
+            resp = await page.goto(base + caminho, { waitUntil: "load", timeout: cen.navegarMs }).catch((e) => ({ erro: e }));
           }
           telasAbertas++;
           resumo.telas[tela] = (resumo.telas[tela] ?? 0) + 1;
@@ -231,6 +255,13 @@ async function main() {
           // rolagem para o lado: no celular e no computador (a tabela larga tem a rolagem própria e não conta)
           if (leitura.rolagem) daTela.push({ tipo: "rolagem-horizontal", detalhe: `${tela} px: ${leitura.rolagem}` });
           if (leitura.cortado) daTela.push({ tipo: "texto-cortado-topo", detalhe: leitura.cortado });
+          // a tela que fica carregando: o "girando" que não acaba depois do prazo
+          if (status < 400 && !leitura.erroNaTela && (await page.evaluate(contarGiros).catch(() => 0)) > 0) {
+            const tg = Date.now();
+            let gira = true;
+            while (gira && Date.now() - tg < cen.giroMs) { await page.waitForTimeout(500); gira = (await page.evaluate(contarGiros).catch(() => 0)) > 0; }
+            if (gira) daTela.push({ tipo: "tela-girando", detalhe: `segue carregando depois de ${Math.round((Date.now() - tRota) / 1000)} s` });
+          }
           for (const c of leitura.cortes ?? []) daTela.push({ tipo: "texto-cortado", detalhe: c });
           for (const src of leitura.imagens ?? []) daTela.push({ tipo: "imagem-quebrada", detalhe: src.replace(base, "") });
           // link público com token inexistente: o 404 da própria tela é o previsto (e o navegador repete no console)
@@ -276,8 +307,14 @@ async function main() {
               const arq = await fazPrint(`${caminho}-${item.nome}-janela`);
               achados.push({ perfil: perfil.id, tela, padrao, caminho, modulo, print: arq, tipo: "janela-nao-fecha", detalhe: `${item.nome}: ${item.problema}` });
             };
-            const r1 = await explorarTela(page, { urlDaRota, monitor, limite: o.modo === "rapido" ? cfg.cliquesPorTela * (perfil.limiteCliques ? 2 : 1) : perfil.limiteCliques ?? cfg.cliquesPorTela, aoSemAcao, aoNaoFecha });
-            const r2 = await explorarTela(page, { urlDaRota, monitor, limite: cfg.cliquesMoldura, escopo: "moldura", jaVistos: molduraVista, aoSemAcao, aoNaoFecha });
+            const aoGirando = async (item, loc) => {
+              let arq = null;
+              if (loc && nPrints < cfg.prints) arq = await fazPrint(`${caminho}-${item.nome}-girando`);
+              achados.push({ perfil: perfil.id, tela, padrao, caminho, modulo, print: arq, tipo: "botao-girando", detalhe: `${item.nome} [${item.papel}]: segue girando depois de ${item.segundos} s` });
+            };
+            const espera = { aoSemAcao, aoNaoFecha, aoGirando, esperaMs: cen.esperaMs, giroMs: cen.giroMs, tetoMs: cen.rede ? 180_000 : 90_000 };
+            const r1 = await explorarTela(page, { urlDaRota, monitor, limite: o.modo === "rapido" ? cfg.cliquesPorTela * (perfil.limiteCliques ? 2 : 1) : perfil.limiteCliques ?? cfg.cliquesPorTela, ...espera });
+            const r2 = await explorarTela(page, { urlDaRota, monitor, limite: cfg.cliquesMoldura, escopo: "moldura", jaVistos: molduraVista, ...espera });
             foraPorRegra += r1.foraPorRegra + r2.foraPorRegra;
             for (const u of [...r1.navegou, ...r2.navegou]) { try { const p = new URL(u); if (p.origin === base) hrefsVistos.add(p.pathname + p.search); } catch { /* fora */ } }
             cliques += r1.cliques + r2.cliques;
@@ -324,6 +361,7 @@ async function main() {
     }));
   const resultado = {
     modo: o.modo,
+    cenario: o.cenario,
     geradoEm: new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC",
     commit: commitAtual(),
     duracaoMin: Math.round((Date.now() - t0) / 60000),
@@ -335,14 +373,15 @@ async function main() {
   };
   const { md, json, grupos } = montarRelatorio(resultado, { excecoes: EXCECOES });
   fs.mkdirSync(o.relatorio, { recursive: true });
-  fs.writeFileSync(path.join(o.relatorio, "relatorio.md"), md + "\n");
-  fs.writeFileSync(path.join(o.relatorio, "relatorio.json"), JSON.stringify(json, null, 2) + "\n");
+  const nomeRel = o.cenario === "normal" ? "relatorio" : `relatorio-${o.cenario}`;
+  fs.writeFileSync(path.join(o.relatorio, `${nomeRel}.md`), md + "\n");
+  fs.writeFileSync(path.join(o.relatorio, `${nomeRel}.json`), JSON.stringify(json, null, 2) + "\n");
   // cópia na pasta de saída (vai junto com os prints no artefato do CI)
-  fs.writeFileSync(path.join(o.saida, "relatorio.md"), md + "\n");
-  fs.writeFileSync(path.join(o.saida, "relatorio.json"), JSON.stringify(json, null, 2) + "\n");
+  fs.writeFileSync(path.join(o.saida, `${nomeRel}.md`), md + "\n");
+  fs.writeFileSync(path.join(o.saida, `${nomeRel}.json`), JSON.stringify(json, null, 2) + "\n");
   const graves = grupos.filter((g) => g.gravidade === "grave").length;
   console.log(`\n[robô] fim: ${telasAbertas} telas, ${cliques} cliques, ${grupos.length} achados (${graves} graves) em ${resultado.duracaoMin} min.`);
-  console.log(`[robô] relatório: ${path.relative(RAIZ, o.relatorio)}/relatorio.md; prints: ${path.relative(RAIZ, o.saida)}/prints`);
+  console.log(`[robô] relatório: ${path.relative(RAIZ, o.relatorio)}/${nomeRel}.md; prints: ${path.relative(RAIZ, o.saida)}/prints`);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md.split("## Achados por módulo")[0]);
   if (process.env.ROBO_FALHAR_COM_GRAVE === "1" && graves > 0) process.exitCode = 1;
 }

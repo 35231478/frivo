@@ -61,6 +61,37 @@ Opções: `--perfis admin,tecnico`, `--limite-rotas 10`, `--paralelo 3` (trilhas
 
 No GitHub Actions (`.github/workflows/robo-varredura.yml`): a varredura completa roda toda madrugada (05h UTC) e pode ser disparada à mão (Actions › Robô de varredura › Run workflow). Em todo PR roda o subconjunto rápido, com limite de 8 minutos. O relatório e os prints ficam no artefato `robo-varredura-<modo>`. O resumo também aparece na página da execução.
 
+## Cenários difíceis: empresa vazia, módulos desligados e internet lenta
+
+A mesma varredura (todas as telas, todos os cliques), com os quatro perfis do dia a dia (administrador, financeiro,
+supervisor e técnico), no computador e no celular:
+
+- `--cenario vazia`: a empresa "Robô Empresa Vazia", sem cliente, OS, conta nem cadastro;
+- `--cenario modulos`: a empresa "Robô Sem Módulos", com todos os módulos opcionais desligados (só o app do colaborador
+  fica ligado, para o técnico entrar);
+- `--cenario rede-lenta`: a empresa de demonstração com a internet lenta (cada pedido espera 400 ms; a banda é a de um
+  3G fraco). O robô espera até 6 s pela resposta do clique e até 30 s pelo fim do "carregando".
+
+As duas empresas vêm do `tests/robo/seed-cenarios.ts` (já no `npm run robo:seed`). Nos cenários, os cadastros não rodam
+(a empresa vazia continua vazia). O relatório sai em `docs/varredura/robo/relatorio-<cenario>.md` e os prints em
+`tests/robo/saida/<cenario>/`.
+
+Além das checagens de sempre, em todos os cenários (no normal também):
+
+- **Botão que fica girando:** o clique deixou um ícone girando (`.animate-spin`) ou uma região ocupada
+  (`aria-busy`) que não acaba no prazo (12 s; 30 s com a internet lenta). Isso inclui a gravação que o robô bloqueia: a
+  tela tem de parar de girar e avisar quando o pedido falha.
+- **Tela que fica carregando:** a tela abriu e o "carregando" não acaba no prazo. O esqueleto cinza (`animate-pulse`)
+  não conta.
+- **Botão que não responde:** antes de acusar, o robô espera mais um pouco pela resposta (1,2 s; 6 s com a internet
+  lenta), porque a tela pode trocar só quando os dados chegam.
+
+```
+node tests/robo/varredura.mjs --modo completo --cenario vazia
+node tests/robo/varredura.mjs --modo completo --cenario modulos
+node tests/robo/varredura.mjs --modo completo --cenario rede-lenta
+```
+
 ## Permissões (suíte própria, mesmo relatório)
 
 `tests/robo/permissoes.mjs` gera `docs/varredura/robo/permissoes.md` e `permissoes.json`: a matriz permissão × verificação, com `ok` ou o código do achado (PERM-01…). O achado que já é um SEG de `docs/varredura/seguranca-18-12.md` aponta o SEG (lista `SEG_CONHECIDOS` em `permissoes-relatorio.mjs`) e não ganha código próprio.

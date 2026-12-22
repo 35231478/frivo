@@ -5,6 +5,7 @@
 // faz nada". Depois de cada clique, desfaz: Esc, "Cancelar"/"Fechar" no diálogo (NUNCA o "Confirmar"), volta à rota.
 // Toda escrita está bloqueada nesta fase (navegador.mjs): um "Enviar", "Emitir", "Pagar" só faz a requisição ser abortada.
 
+import { contarGiros } from "./checagens.mjs";
 const DEBUG = !!process.env.ROBO_DEBUG;
 
 const CLICAVEIS = [
@@ -209,7 +210,7 @@ export async function conferirFechamento(page) {
  * Explora a tela aberta em `page` (já na rota `urlDaRota`). Devolve { cliques, semAcao: [{nome, papel, seletor}],
  * navegou: [urls], naoClicaveis }. `jaVistos` (Set de chaves) evita repetir a moldura entre as telas.
  */
-export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = "conteudo", jaVistos = new Set(), aoSemAcao, aoNaoFecha, tetoMs = 90_000 }) {
+export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = "conteudo", jaVistos = new Set(), aoSemAcao, aoNaoFecha, aoGirando, tetoMs = 90_000, esperaMs = 1200, giroMs = 12_000 }) {
   const inicio = Date.now();
   const dentroDoTeto = () => Date.now() - inicio < tetoMs; // uma tela pesada não segura a trilha inteira
   const sinais = { janela: 0, dialogoNativo: 0, download: 0, arquivo: 0 };
@@ -221,7 +222,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
   page.on("dialog", aoDialogo);
   page.on("download", aoDownload);
   page.on("filechooser", aoArquivo);
-  const resultado = { cliques: 0, semAcao: [], naoFecha: [], navegou: new Set(), naoClicaveis: 0, foraPorRegra: 0 };
+  const resultado = { cliques: 0, semAcao: [], naoFecha: [], girando: [], navegou: new Set(), naoClicaveis: 0, foraPorRegra: 0 };
   try {
     await esperarHidratacao(page);
     await page.evaluate(SCRIPT_ACOES);
@@ -263,6 +264,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
       const tClique = Date.now();
       const antes = await page.evaluate(estadoDaTela, alvo).catch(() => null);
       if (!antes) continue;
+      const giros0 = await page.evaluate(contarGiros).catch(() => 0);
       const req0 = monitor.estado.requisicoes;
       const ab0 = monitor.estado.abortadas;
       const s0 = { ...sinais };
@@ -279,16 +281,36 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
       resultado.cliques++;
       await page.waitForTimeout(450);
       await page.waitForLoadState("load", { timeout: 8000 }).catch(() => {});
-      const depois = await page.evaluate(estadoDaTela, alvo).catch(() => null);
+      let depois = await page.evaluate(estadoDaTela, alvo).catch(() => null);
+      const teveEfeito = (d) =>
+        !d || d.url !== antes.url || d.mut - antes.mut > (ruido > 0 ? ruido * 3 + 5 : 0) || antes.validacaoNativa ||
+        monitor.estado.requisicoes > req0 || monitor.estado.abortadas > ab0 ||
+        d.camadas !== antes.camadas || d.acoes > antes.acoes || d.foco !== antes.foco || d.rolagem !== antes.rolagem ||
+        d.alvo !== antes.alvo || d.campos !== antes.campos ||
+        sinais.janela > s0.janela || sinais.dialogoNativo > s0.dialogoNativo || sinais.download > s0.download || sinais.arquivo > s0.arquivo;
+      let efeito = teveEfeito(depois);
+      // a resposta pode demorar (internet lenta, a tela que troca só quando os dados chegam): espera mais um pouco
+      for (let espera = 0; !efeito && espera < esperaMs; espera += 300) {
+        await page.waitForTimeout(300);
+        depois = await page.evaluate(estadoDaTela, alvo).catch(() => null);
+        efeito = teveEfeito(depois);
+      }
       await page.evaluate(() => document.querySelectorAll("[data-robo-clicando]").forEach((e) => e.removeAttribute("data-robo-clicando"))).catch(() => {});
       const urlMudou = !depois || depois.url !== antes.url;
-      const mudouDom = depois && depois.mut - antes.mut > (ruido > 0 ? ruido * 3 + 5 : 0);
-      const efeito =
-        urlMudou || mudouDom || antes.validacaoNativa ||
-        monitor.estado.requisicoes > req0 || monitor.estado.abortadas > ab0 ||
-        (depois && (depois.camadas !== antes.camadas || depois.acoes > antes.acoes || depois.foco !== antes.foco || depois.rolagem !== antes.rolagem)) ||
-        (depois && (depois.alvo !== antes.alvo || depois.campos !== antes.campos)) ||
-        sinais.janela > s0.janela || sinais.dialogoNativo > s0.dialogoNativo || sinais.download > s0.download || sinais.arquivo > s0.arquivo;
+      // o clique deixou algo girando: espera terminar; se passa do prazo, o botão "fica girando"
+      if (!urlMudou && (await page.evaluate(contarGiros).catch(() => 0)) > giros0) {
+        const t0 = Date.now();
+        let gira = true;
+        while (gira && Date.now() - t0 < giroMs) {
+          await page.waitForTimeout(500);
+          gira = (await page.evaluate(contarGiros).catch(() => 0)) > giros0;
+        }
+        if (gira) {
+          const item = { nome: c.nome || "(sem nome)", papel: c.papel, alvo, segundos: Math.round((Date.now() - tClique) / 1000) };
+          resultado.girando.push(item);
+          await aoGirando?.(item, loc);
+        }
+      }
       if (!efeito) {
         const item = { nome: c.nome || "(sem nome)", papel: c.papel, alvo };
         resultado.semAcao.push(item);

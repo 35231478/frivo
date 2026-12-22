@@ -14,6 +14,8 @@ export const TIPOS = {
   "link-quebrado": { titulo: "Link interno quebrado", gravidade: "media" },
   "salvou-vazio": { titulo: "Formulário salvou vazio (sem validação)", gravidade: "media" },
   "janela-nao-fecha": { titulo: "Janela que não fecha", gravidade: "media" },
+  "botao-girando": { titulo: "Botão que fica girando", gravidade: "media" },
+  "tela-girando": { titulo: "Tela que fica carregando", gravidade: "media" },
   "botao-sem-acao": { titulo: "Botão que não faz nada", gravidade: "leve" },
   "rolagem-horizontal": { titulo: "Rolagem para o lado", gravidade: "leve" },
   "texto-cortado-topo": { titulo: "Texto cortado no topo", gravidade: "leve" },
@@ -240,4 +242,16 @@ export function monitorar(page, base) {
       return a.filter((x) => { const k = x.tipo + x.detalhe; if (vistos.has(k)) return false; vistos.add(k); return true; });
     },
   };
+}
+
+/**
+ * Roda no navegador: quantos indicadores de "carregando" estão à vista (o ícone girando, a região ocupada). O esqueleto
+ * (animate-pulse) não conta: ele é a tela vazia esperando os dados, e some sozinho.
+ */
+export function contarGiros() {
+  return [...document.querySelectorAll(".animate-spin, [aria-busy=true]")].filter((el) => {
+    const r = el.getBoundingClientRect();
+    const st = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none" && st.opacity !== "0";
+  }).length;
 }
