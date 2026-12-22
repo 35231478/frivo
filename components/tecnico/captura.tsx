@@ -8,6 +8,7 @@ import { useTecnico } from "@/components/tecnico/contexto";
 import type { ConfigApp } from "@/lib/tecnico/config-app";
 import { dataHoraMarca } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { useAoSairDaTela } from "@/lib/tecnico/ao-sair-da-tela";
 import { fotoTiradaAgora, MSG_SO_CAMERA, podeGaleria, type OndeFoto } from "@/lib/tecnico/camera";
 // Varredura do app (22/12): o caminho da foto é importado junto do app, nunca na hora do clique. Sem sinal (e sem o
 // service worker com os arquivos guardados), o import tardio esperava o código até o prazo do navegador: o botão da
@@ -256,6 +257,9 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
   const [entregue, setEntregue] = useState<string | null>(null);
   const salvar = (t: string) => { if (t.trim() !== (valor ?? "").trim()) { setEntregue(t.trim()); onSalvar(t.trim()); } };
   const rascunho = !desabilitado && texto.trim() !== (valor ?? "").trim() && texto.trim() !== entregue;
+  // Varredura do app (22/12): o app sai da tela no meio da digitação (bloqueio, troca de app, fechar) sem o "sair do
+  // campo" — o texto se perdia. Ao sair da tela, o que foi digitado grava como no sair do campo.
+  useAoSairDaTela(() => { if (rascunho) salvar(campo.current?.value ?? texto); });
   const gravar = onAudio && podeGravar() && !desabilitado;
   const voz = useDitado({ texto, aoMudar: (t) => { setTexto(t); aoDigitar?.(t); }, aoFim: salvar, desabilitado,
     semSinal: gravar ? "Sem sinal para ditar: grave um áudio ou digite." : undefined });

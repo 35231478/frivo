@@ -61,6 +61,7 @@ import { listaCurta, progressoDoChecklist, ROTULO_STATUS, type StatusItem } from
 import { secaoAbertaAoAbrir, secaoDoItem, secoesDoChecklist, type ChaveSecaoChecklist } from "@/lib/tecnico/secoes-checklist";
 import { ROTULO_ESTADO_EQUIPAMENTO, estadoDoEquipamento, type EstadoEquipamento } from "@/lib/tecnico/estado-do-equipamento";
 import { contagemDoEquipamento, progressoComFotos, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
+import { useAoSairDaTela } from "@/lib/tecnico/ao-sair-da-tela";
 import type { EquipamentoInfo, EquipamentoTela, ExecucaoTela, FotoTela, ItemTela, NovaOperacao, OperacaoFila, RespostaTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 /** O que o "N de M" do topo conta (o mesmo número do "Faltam N" do rodapé) */
@@ -991,6 +992,8 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto, anter
   const [focado, setFocado] = useState(false);
   const [abrirObs, setAbrirObs] = useState(false);
   const atual = mostrarNumero(r?.valor ?? null);
+  // Varredura do app (22/12): a medição digitada grava também quando o app sai da tela sem sair do campo
+  useAoSairDaTela(() => { if (focado && texto.trim() !== atual) gravar(); });
   const unidade = r?.unidade ?? item.unidade ?? "";
   const na = r?.status === "NAO_SE_APLICA";
   const grandeza = grandezaDoItem(item);

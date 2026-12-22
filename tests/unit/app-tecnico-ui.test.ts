@@ -591,6 +591,24 @@ describe("acesso só de consulta (OS › Visualizar; varredura do app, 22/12)", 
   });
 });
 
+describe("fechar o app no meio da medição (varredura do app, 22/12)", () => {
+  it("o número digitado grava quando o app sai da tela sem sair do campo", async () => {
+    await motor.baixarRetrato("aA");
+    online = false;
+    await abrirOs("aA", "eqA");
+    const campo = $<HTMLInputElement>("[data-item=m1] input")!;
+    await act(async () => { campo.dispatchEvent(new FocusEvent("focusin", { bubbles: true })); campo.focus(); });
+    await digitar(campo, "118,5");
+    expect((await fila()).some((o) => o.tipo === "resposta")).toBe(false);
+    const vis = Object.getOwnPropertyDescriptor(document, "visibilityState");
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    try { await act(async () => { document.dispatchEvent(new Event("visibilitychange")); }); }
+    finally { if (vis) Object.defineProperty(document, "visibilityState", vis); else delete (document as any).visibilityState; }
+    await esperar();
+    expect((await fila()).find((o) => o.tipo === "resposta")).toMatchObject({ equipamentoId: "eqA", itemId: "m1", dados: { valor: 118.5 } });
+  });
+});
+
 describe("execução guiada", () => {
   it("TUDO OK marca só os sem resposta (medição fica); medição grava número + unidade; tudo SEM SINAL fica na fila; o sinal volta e sobe", async () => {
     await motor.baixarRetrato("aA");
