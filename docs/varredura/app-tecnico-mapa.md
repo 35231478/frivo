@@ -1,0 +1,122 @@
+# App do técnico (/tecnico) — mapa da varredura
+
+Varredura como técnico de verdade, na base local de QA (empresa Polar, seed de demonstração + `npm run robo:seed`),
+com o servidor do robô (`next start`, rede de fora bloqueada). Nunca produção, nunca dado real.
+
+- **Aparelhos:** Playwright WebKit (iPhone 390×844, área segura simulada) e Chromium (Android 360×800, câmera e
+  microfone simulados).
+- **Perfis do seed** (`tests/robo/seed-tecnico.ts`):
+  - Carla: todas as permissões do app, na Equipe Robô com Paulo. Tem veículo RBO1A23 com estoque carregado,
+    checklist diário, comissão, documentos, conversas e despesas.
+  - Marcos: só OS › Visualizar.
+- **OS de teste:** OS-1285 a OS-1298. São PMOC, preventiva, higienização, corretiva, instalação, vistoria e cadastro
+  de equipamentos.
+  - Quantidade de equipamentos: nenhum, 1, 20 ou 45.
+  - Estados: agendada, atrasada, em andamento, pausada e concluída.
+
+Resultado: **ok** = funcionou e gravou certo; **corrigido** = defeito achado e corrigido nesta varredura (com teste
+que falha antes e passa depois); **pendente** = anotado, não corrigido; **decisão** = depende de regra de produto;
+**fora** = fora deste trabalho (outra sessão).
+
+## Telas e botões
+
+| Tela | Botão / ação | Resultado | Nota |
+| --- | --- | --- | --- |
+| Entrada | e-mail, senha, Entrar (os dois aparelhos) | ok | |
+| Entrada | sessão encerrada por outro aparelho | ok | "Sua sessão foi encerrada porque esta conta entrou em outro aparelho." |
+| Checklist do veículo | OK/NOK, Enviar checklist | ok | gravou o checklist do dia |
+| Checklist do veículo | Enviar com item obrigatório vazio | corrigido | o aviso ficava no topo; agora fica junto do botão |
+| Checklist do veículo | fim da página no iPhone | corrigido | ficava embaixo da barra de gestos |
+| Meu dia | direção A, OS do momento em destaque | ok | |
+| Meu dia | Continuar, Retomar, Como chegar | ok | |
+| Meu dia | "Próximo" do cartão × "Próximo equipamento" da OS | pendente | o cartão diz Sala A01 (começada, falta 3); a OS diz Sala A05 (a primeira a fazer) |
+| Meu dia | OS atrasada de dias anteriores, não iniciada | decisão | não aparece no Meu dia nem nos dias da Agenda; só em "Dias anteriores" (Atrasada 3 dias) |
+| Agenda | semana, próximos 14 dias, Dias anteriores, Começadas antes | ok | |
+| Chat | ler, enviar texto longo | ok | chegou em os_comentarios |
+| OS | A caminho (toque duplo) | ok | um registro só |
+| OS | Cheguei, longe do endereço (11,9 km) | ok | pergunta e grava no histórico |
+| OS | botões da pergunta "Longe do endereço" | corrigido | 42 px → 44 px |
+| OS | Cheguei com 1 equipamento abre o equipamento | ok | |
+| OS | pergunta "Chegou em…?" do GPS com outra OS em andamento | corrigido | cobria a OS e o chat enquanto o técnico trabalhava |
+| OS | Mais ações › Pausar (motivo, observação) | ok | atividade_pausas com motivo e observação |
+| OS | Retomar | ok | a pausa anterior ganhou fim |
+| OS | voltar do Android com folha aberta | ok | fecha a folha e fica na OS |
+| Equipamento | câmera do app, várias fotos, Pronto (N) | ok | |
+| Equipamento | câmera sem sinal (sem o modo offline guardado) | corrigido | "Fotografar" não fazia nada; a foto se perdia |
+| Equipamento | "Usar câmera do celular", foto de 12 MP | ok | reduzida para cerca de 240 KB |
+| Equipamento | marca d'água da foto | corrigido | não saía desde a CSP de 18/12; depois saía "OS OS-1285" |
+| Equipamento | Iniciar limpeza / atendimento | corrigido | dizia "limpeza" também na corretiva e na instalação |
+| Equipamento | linha do equipamento | corrigido | "Split Sala B01 · Split 12.000" repetia a sala e o tipo |
+| Equipamento | checklist: Atenção (foto e texto), Tudo normal, fotos pedidas | ok | |
+| Equipamento | medições com vírgula (118,5) | ok | |
+| Equipamento | fechar o app no meio da observação ou da medição | corrigido | o texto digitado se perdia |
+| Equipamento | voltar do Android com a câmera aberta | ok | fecha a câmera e fica no equipamento |
+| Equipamento | rodapé "Voltar para a atividade" (sem Concluir dentro) | ok | |
+| Concluir | materiais, acompanhante, Precisa de orçamento, resumo | ok | |
+| Concluir | resumo ao cliente com texto longo | corrigido | cortava no meio da palavra ("próxim…") |
+| Concluir | "Concluir com menos equipamentos? 44 sem registro" numa corretiva de 1 equipamento | decisão | ver abaixo |
+| Concluir | "Não usei material" ao lado de "Lançar material (1)" | ok | regra: o previsto pode não ter sido usado |
+| Assinatura | traçar, 5 estrelas, aceite | ok | |
+| Relatório do cliente | resumo, equipamentos, Atenção, fotos antes/depois, aceite | ok | |
+| Relatório do cliente | prévia do link (WhatsApp) | ok | título e site com o nome da empresa, sem a marca Frivo |
+| Concluída | "Concluída às 09:10", Reabrir, Próxima parada | ok | |
+| Sem sinal | Cheguei e fotos ficam no aparelho; o sinal volta e sobe | ok | "Sem sinal (1)" → "Sincronizado" |
+| Sessão vencida | gravação no aparelho, entrar de novo | ok | "Entre de novo. Sessão expirada. Nada foi perdido."; a foto subiu depois de entrar |
+| Acesso só de consulta (Marcos) | abrir a OS | corrigido | ficava "Não enviado (1)" para sempre; oferecia Cheguei e execução |
+| Acesso só de consulta (Marcos) | rodapé da OS | corrigido | diz "Somente consulta…" e a permissão que falta |
+| Perfil | Comissões, Despesas, Dados de pagamento, Meus dados, Assinatura, Avisos, App de rota, Localização, Sincronização | ok | |
+| Perfil | Contagem de estoque | fora | abre a tela do escritório (/estoque/contagens), fora do app, com o "Voltar" de 20 px de altura |
+| Despesas | Lançar (Pedágio, meu dinheiro, foto do cupom pela câmera) | ok | despesas_campo PENDENTE com posição |
+| Desempenho | escore, faixas, bônus | ok | |
+
+## Defeitos do teste de campo de 19/12, conferidos na master
+
+| Defeito | Resultado |
+| --- | --- |
+| Concluir dentro do equipamento | ok: dentro do equipamento o rodapé é "Próximo" ou "Voltar para a atividade" |
+| WhatsApp | ok: o link sai sem telefone (wa.me/?text=…) |
+| Câmera de uma foto só | ok: a câmera do app junta várias fotos (Pronto (N)) |
+| Resumo técnico demais | ok: texto ao cliente, sem tipo, BTU nem marca |
+| Prévia do link com a marca Frivo | ok: título e site com o nome da empresa, sem ícone da Frivo |
+| Horário repetido | ok: "Concluída às 09:10" uma vez |
+| Cadastrar equipamento escondido | a conferir |
+| Sugestões de sala por cima do botão | a conferir |
+| Barra inferior cortada | a conferir no iPhone com a barra |
+| Resumo do relatório desatualizado | a conferir (reabrir e concluir de novo) |
+| Lista cortada depois de concluir | a conferir |
+
+## Decisões registradas
+
+- **Equipamentos do local "sem registro" ao concluir:** uma corretiva de 1 equipamento num colégio de 45 pergunta
+  "Concluir com menos equipamentos? 44 equipamentos deste local estão sem registro". A regra veio do caso OS-4479:
+  preventiva com 2 de 8 aparelhos feitos.
+  - O tipo de OS não diz se a visita é do local inteiro.
+  - Proposta: uma opção no tipo de OS, "Conferir os demais equipamentos do local ao concluir", ligada nos tipos de
+    local inteiro (preventiva, PMOC, higienização).
+  - Fica como está até a decisão.
+- **OS atrasada de dias anteriores:** não iniciada, só aparece em "Dias anteriores".
+  - Proposta mais simples para o técnico: mostrar no Meu dia, junto das "Começadas antes", com "Atrasada N dias".
+  - Fica como está até a decisão, porque muda o que o aparelho baixa para o dia.
+- **Materiais da demonstração:** os tipos sem "materiais ao concluir" gravado valem como Opcional (regra de
+  propósito). A regra "material obrigatório antes de concluir" depende do SQL de preenchimento dos tipos. Conferir em
+  produção.
+
+## Anotado fora deste trabalho
+
+- `fetch(dataUrl)` que a CSP (connect-src sem data:) também bloqueia:
+  - `components/financeiro/lancamento/ler-documento.tsx`;
+  - `components/financeiro/conta-receber-acoes.tsx`.
+  - São telas do escritório.
+- Estoque por veículo:
+  - o capacitor saiu do veículo que não o tinha, e o saldo do veículo pode ficar negativo sem aviso;
+  - o seed de demonstração tem uma SAIDA com quantidade positiva.
+- Servidor local (`next start`): o service worker não instala.
+  - A lista do modo offline tem 1440 arquivos.
+  - Os de rota com `[id]` e `(.)` vêm codificados (`%5B`) e dão 404 no `next start`.
+  - Na Vercel não dá para conferir daqui.
+
+## Ainda não testado
+
+QR e etiqueta (ler), cadastrar equipamento e unidade externa, extras, materiais e carregado, saiu do dia, primeiro
+acesso, dois técnicos gravando no mesmo equipamento, tela pequena (320×568), tema escuro, e a conferência de cada dado
+na OS do escritório.
