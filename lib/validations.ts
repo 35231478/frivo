@@ -759,6 +759,8 @@ export const orcamentoSchema = z.object({
   ocorrenciaIds: z.array(z.string().max(40)).max(50).optional(),
   /** Retorno programado: o "Cliente confirmou" de Pendências (só no POST; mesmo cliente). O retorno fica Confirmado */
   retornoId: z.string().max(40).optional().nullable(),
+  /** Frente F, item 1: o orçamento de onde este foi clonado (só no POST; da empresa). Fica na trilha dos dois */
+  copiaDeId: z.string().max(40).optional().nullable(),
 
   // Proposta de contrato
   valorMensal: decimalOpcional,

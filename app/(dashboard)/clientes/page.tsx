@@ -159,7 +159,7 @@ export default async function ClientesPage({
             { id: "etiquetas", titulo: "Etiquetas", largura: 180, classe: "truncate", oculta: true },
             { id: "unidades", titulo: "Locais", largura: 96, alinhar: "centro", ordenar: "unidades", oculta: true },
             { id: "os", titulo: "OS", largura: 60, alinhar: "centro", ordenar: "os", oculta: true },
-            { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 112, alinhar: "direita", classe: "py-0.5" },
+            { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 152, alinhar: "direita", classe: "py-0.5" },
           ]}
           linhas={clientes.map((c) => {
             const nome = c.nomeFantasia ?? c.nome;
