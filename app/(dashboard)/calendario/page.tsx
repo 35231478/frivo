@@ -95,7 +95,7 @@ export default async function CalendarioPage({
     prisma.ordemServico.findMany({
       where: comEscopo(where, filtroOrdens(session.user)), // COM-1: "Ver só os próprios"
       select: {
-        id: true, numero: true, status: true, prioridade: true, origem: true, previsaoConclusao: true, prazoExecucao: true,
+        id: true, numero: true, chamadoNumero: true, status: true, prioridade: true, origem: true, previsaoConclusao: true, prazoExecucao: true,
         cliente: { select: { id: true, nome: true, nomeFantasia: true } },
         unidade: { select: { id: true, nome: true } },
         // Projetos (O-1, PR B): a obra da OS (o selo no cartão e o filtro "Obra")
@@ -176,6 +176,7 @@ export default async function CalendarioPage({
         chave: `${os.id}:${k}`,
         id: os.id,
         numero: os.numero,
+        chamadoNumero: os.chamadoNumero,
         origem: os.origem,
         atividadeId: ativ?.id ?? null,
         clienteId: os.cliente.id,
