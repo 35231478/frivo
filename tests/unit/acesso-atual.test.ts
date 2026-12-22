@@ -26,7 +26,7 @@ const RH = montarPermissoes({ admissao: ["gerenciar"] });
 describe("acessoAtual: o acesso é o do cadastro de agora", () => {
   it("perfil ativo: as permissões do perfil, e o nome dele", () => {
     const a = acessoAtual({ role: "OPERADOR", perfilAcesso: { nome: "RH", ativo: true, permissoes: RH } });
-    expect(a).toEqual({ role: "OPERADOR", permissoes: RH, perfilNome: "RH" });
+    expect(a).toEqual({ role: "OPERADOR", permissoes: RH, perfilNome: "RH", somenteLeitura: false });
   });
 
   it("perfil inativado ou retirado: só o Dashboard — tirar o perfil restringe, não libera", () => {

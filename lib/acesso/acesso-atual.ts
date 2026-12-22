@@ -11,17 +11,19 @@
  * Aqui fica a regra pura (sem banco): o que o cadastro diz hoje e se isso difere do token. Quem lê
  * o banco é lib/sessao-ativa.ts (uma consulta por requisição, a mesma que já conferia "ativo").
  */
-import { permissoesDoUsuario, type Permissoes } from "@/lib/permissoes";
+import { perfilSomenteLeitura, permissoesDoUsuario, type Permissoes } from "@/lib/permissoes";
 
 export interface CadastroDeAcesso<R extends string = string> {
   role: R;
-  perfilAcesso?: { nome?: string | null; ativo?: boolean | null; permissoes: unknown } | null;
+  perfilAcesso?: { nome?: string | null; ativo?: boolean | null; tipo?: string | null; permissoes: unknown } | null;
 }
 
 export interface AcessoAtual<R extends string = string> {
   role: R;
   permissoes: Permissoes;
   perfilNome: string | null;
+  /** Perfil somente leitura (o Contador): o servidor recusa toda gravação (lib/acesso/somente-leitura) */
+  somenteLeitura: boolean;
 }
 
 /** Papel, permissões e nome do perfil como o cadastro está agora (mesma regra do login). */
@@ -31,6 +33,8 @@ export function acessoAtual<R extends string>(u: CadastroDeAcesso<R>): AcessoAtu
     role: u.role,
     permissoes: permissoesDoUsuario({ role: u.role, perfilAcesso: perfil ?? null }),
     perfilNome: perfil && perfil.ativo !== false ? perfil.nome ?? null : null,
+    // Perfil inativo não dá permissão nenhuma (só o painel): não precisa da trava, mas também não a solta
+    somenteLeitura: !!perfil && perfilSomenteLeitura(perfil.tipo),
   };
 }
 
@@ -49,6 +53,7 @@ function ligadas(p: unknown): string {
  * O acesso do token é diferente do acesso de agora? (papel ou alguma ação ligada/desligada.)
  * O nome do perfil não conta: trocar o nome não muda o que a pessoa pode fazer.
  */
-export function acessoMudou(token: { role?: unknown; permissoes?: unknown }, atual: AcessoAtual): boolean {
-  return token.role !== atual.role || ligadas(token.permissoes) !== ligadas(atual.permissoes);
+export function acessoMudou(token: { role?: unknown; permissoes?: unknown; somenteLeitura?: unknown }, atual: AcessoAtual): boolean {
+  return token.role !== atual.role || ligadas(token.permissoes) !== ligadas(atual.permissoes)
+    || (token.somenteLeitura === true) !== atual.somenteLeitura;
 }

@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/validations";
 import { authConfig } from "@/auth.config";
 import { permissoesDoUsuario } from "@/lib/permissoes";
+import { acessoAtual } from "@/lib/acesso/acesso-atual";
 import { conferirTokenAtivo } from "@/lib/sessao-ativa";
 import { apagarTentativas, conferirBloqueio, HASH_FICTICIO, ipDaRequisicao, limparTentativas, registrarTentativa } from "@/lib/acesso/limite";
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
@@ -72,7 +73,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           where: { email, ativo: true },
           include: {
             empresa: { select: { id: true, nomeFantasia: true, plano: true, ativo: true } },
-            perfilAcesso: { select: { nome: true, permissoes: true, ativo: true } },
+            perfilAcesso: { select: { nome: true, permissoes: true, ativo: true, tipo: true } },
           },
         });
 
@@ -125,6 +126,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           sessaoAtiva,
           // Senha definida por outra pessoa (1º admin, acesso ao app): só a tela de troca abre até trocar
           trocarSenha: usuario.trocarSenha === true,
+          // Perfil somente leitura (o Contador): o middleware recusa as gravações (lib/acesso/somente-leitura)
+          somenteLeitura: acessoAtual(usuario).somenteLeitura,
         };
       },
     }),
