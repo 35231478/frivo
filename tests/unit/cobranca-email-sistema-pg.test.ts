@@ -3,7 +3,9 @@
  * real (schema próprio), com o envio do e-mail simulado:
  *  - sem Financeiro › Contas a receber: 403; conta de outra empresa: 404; conta recebida: 400;
  *  - sem o e-mail da empresa configurado: 409 (a tela usa o "Abrir e-mail");
- *  - enviado: grava a data da notificação e o evento "E-mail para …" no histórico; a falha do envio não grava nada.
+ *  - enviado: grava a data da notificação e o evento "E-mail para …" no histórico; a falha do envio não grava nada;
+ *  - venda avulsa (linha 20): a cobrança da fatura vai para a parcela em aberto que vence primeiro; fatura de outra
+ *    empresa: 404; sem conta em aberto: 400.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
@@ -91,5 +93,29 @@ describe.skipIf(!URL_PG)("Enviar cobrança por e-mail pelo sistema (PostgreSQL r
     expect(email.enviadas).toEqual([c.id]);
     expect((await prisma.contaReceber.findUnique({ where: { id: c.id } })).notificacaoEnviadaEm).toBeNull();
     expect(await prisma.contaReceberEvento.count({ where: { contaReceberId: c.id } })).toBe(0);
+  });
+
+  it("venda avulsa: cobra a parcela em aberto da fatura que vence primeiro", async () => {
+    const { POST } = await import("@/app/api/medicoes/[id]/cobrar-email/route");
+    const cobrar = async (id: string) => {
+      const res = await POST(new Request(`http://localhost/api/medicoes/${id}/cobrar-email`, { method: "POST" }), { params: Promise.resolve({ id }) });
+      return { status: res.status, json: await res.json() };
+    };
+    await prisma.medicao.createMany({ data: [
+      { id: "m1", empresaId: "e1", clienteId: "c1", numero: "211", tokenPublico: "tk-m1" },
+      { id: "m2", empresaId: "e1", clienteId: "c1", numero: "212", tokenPublico: "tk-m2" },
+      { id: "mX", empresaId: "e2", clienteId: "c2", numero: "9", tokenPublico: "tk-mx" },
+    ] });
+    await conta({ id: "p3", numero: "CR-P3", medicaoId: "m1", status: "PREVISTO", dataVencimento: new Date("2027-03-01T00:00:00Z") });
+    await conta({ id: "p1", numero: "CR-P1", medicaoId: "m1", status: "RECEBIDO", dataVencimento: new Date("2027-01-01T00:00:00Z") });
+    await conta({ id: "p2", numero: "CR-P2", medicaoId: "m1", status: "PREVISTO", dataVencimento: new Date("2027-02-01T00:00:00Z") });
+    expect(await cobrar("m1")).toEqual({ status: 200, json: { ok: true, para: "financeiro@cliente.com", cc: [], numero: "CR-P2" } });
+    expect(email.enviadas).toEqual(["p2"]);
+    expect((await prisma.contaReceberEvento.findMany({ where: { contaReceberId: "p2" } })).map((e: any) => e.tipo)).toEqual(["COBRANCA_ENVIADA"]);
+    expect((await cobrar("mX")).status).toBe(404);
+    expect(await cobrar("m2")).toEqual({ status: 400, json: { erro: "A fatura não tem conta em aberto para cobrar." } });
+    logar(montarPermissoes({ financeiro: ["visualizar"] }));
+    expect((await cobrar("m1")).status).toBe(403);
+    expect(email.enviadas).toEqual(["p2"]);
   });
 });
