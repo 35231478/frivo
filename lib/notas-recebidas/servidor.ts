@@ -115,7 +115,8 @@ export async function buscarRecebidas(empresaId: string, o: { agora?: Date; manu
   if (!ambienteDisponivel(ambiente)) return vazio({ motivo: "ambiente", erro: "A busca no PlugNotas ainda não está liberada neste ambiente." });
 
   const cnpj = f.emitenteCnpj;
-  let novas = 0, atualizadas = 0, ignoradas = 0, incompleta = false;
+  let novas = 0, atualizadas = 0, ignoradas = 0, incompleta = false, falhas = 0;
+  let ultimoErro: ErroPlugNotas | null = null;
   try {
     for (const janela of janelasDeBusca(inicioDaBusca(f.recebidasBuscaEm, agora), agora)) {
       let hash: string | null = null;
@@ -138,7 +139,16 @@ export async function buscarRecebidas(empresaId: string, o: { agora?: Date; manu
             continue;
           }
           if (novas >= LIMITE_NOVAS_POR_BUSCA) { incompleta = true; continue; }
-          const entrou = await gravarNova(empresaId, cnpj, ambiente, r.id, r.cancelada);
+          let entrou: Awaited<ReturnType<typeof gravarNova>>;
+          try {
+            entrou = await gravarNova(empresaId, cnpj, ambiente, r.id, r.cancelada);
+          } catch (e) {
+            // O XML DESTA nota não veio: as outras seguem, e a data da busca não avança (a próxima tenta esta de novo).
+            // Antes o erro saía do laço: a busca parava na mesma nota toda vez e nenhuma depois dela entrava.
+            if (!(e instanceof ErroPlugNotas)) throw e;
+            falhas++; ultimoErro = e; incompleta = true;
+            continue;
+          }
           if (entrou === "nova") novas++;
           else if (entrou === "atualizada") atualizadas++;
           else ignoradas++;
@@ -154,10 +164,16 @@ export async function buscarRecebidas(empresaId: string, o: { agora?: Date; manu
     }
     throw e;
   }
+  // Nenhuma nota baixou e todas falharam: é a busca (token, certificado, PlugNotas fora), não uma nota. Como antes
+  if (ultimoErro && !novas && !atualizadas) {
+    await gravarErro(empresaId, ultimoErro.message);
+    return vazio({ novas, atualizadas, ignoradas, motivo: ehErroDeCertificado(ultimoErro.message) ? "certificado" : "plugnotas", erro: ultimoErro.message });
+  }
   // Com nota deixada para depois, a próxima busca refaz o mesmo período (as que já entraram não são baixadas de novo)
+  const avisoFalhas = ultimoErro ? `${falhas === 1 ? "1 nota não baixou" : `${falhas} notas não baixaram`} (${ultimoErro.message.replace(/\.+$/, "")}). A próxima busca tenta de novo.` : null;
   await prisma.empresaFiscal.update({
     where: { empresaId },
-    data: { ...(incompleta ? {} : { recebidasBuscaEm: agora }), recebidasErro: null, recebidasErroEm: null },
+    data: { ...(incompleta ? {} : { recebidasBuscaEm: agora }), recebidasErro: avisoFalhas, recebidasErroEm: avisoFalhas ? agora : null },
   });
   return { ok: true, novas, atualizadas, ignoradas, incompleta };
 }

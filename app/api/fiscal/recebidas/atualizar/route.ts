@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { buscarRecebidas } from "@/lib/notas-recebidas/servidor";
 
 /** Algumas páginas do PlugNotas e o XML de cada nota nova */
@@ -13,6 +13,9 @@ export const maxDuration = 120;
 export async function POST() {
   const guard = await exigirPermissao("financeiro", "visualizar");
   if (guard.erro) return guard.resposta;
+  // A tela pede o módulo Fiscal (NFS-e); a rota também: com ele desligado, não chama o PlugNotas (varredura 22/12)
+  const semFiscal = await exigirModuloNaApi(guard.session.user!.empresaId, "fiscal");
+  if (semFiscal) return semFiscal;
   const r = await buscarRecebidas(guard.session.user!.empresaId, { manual: true });
   const status = r.ok ? 200 : r.motivo === "inativa" || r.motivo === "sem_emitente" || r.motivo === "certificado" ? 409 : r.motivo === "ambiente" ? 503 : 502;
   return NextResponse.json(r.ok ? r : { ...r, erro: r.erro ?? "Não foi possível buscar as notas agora." }, { status });
