@@ -43,7 +43,7 @@ Nenhuma tela fora da permissão abriu para o gestor (nada do financeiro) nem par
 | Trocar a equipe da atividade | Android | ok | OS agendada › Editar atividade › Quem executa: toca na equipe escolhida (sai) e na nova (entra) › Salvar e continuar; relida do servidor, só a nova. Escolher outra equipe sem tirar a antiga soma as duas (várias equipes por atividade, A9) |
 | Acompanhar e encerrar OS | iPhone | ok | OS em andamento › Acompanhar leva às atividades; Mais opções › Ajustar a situação à mão › Concluída › Aplicar; a OS fica Concluída |
 | Aprovar e recusar despesa de campo | Android | ok | Financeiro › Despesas de campo: a paga pela empresa pede a conta ou o cartão (o Aprovar fica desligado até escolher) e gera a conta paga; a do bolso entra no reembolso; a recusa grava o motivo |
-| Aprovar orçamento (Cliente aprovou) | iPhone | ok | orçamento enviado › Mais ações › Cliente aprovou › quem aprovou e por onde › Registrar aprovação; a situação vira Aprovado |
+| Aprovar orçamento (Cliente aprovou) | iPhone | corrigido | o card "Em aberto" não aparecia no celular (ver abaixo). Agora: Em aberto › orçamento › Mais ações › Cliente aprovou › quem aprovou e por onde › Registrar aprovação; a situação vira Aprovado |
 | Enviar orçamento por e-mail pela linha | iPhone | ok | o ícone de e-mail da linha chama o envio (serviço de fora bloqueado pelo servidor do robô) |
 | Busca do topo | iPhone | ok | a lupa abre o campo; "Clínica Vitta" leva à ficha do cliente |
 | Sino (abrir por notificação) | Android | ok | a lista abre dentro da tela (16 a 344 px de 360) e o alerta leva à tela dele |
@@ -81,6 +81,7 @@ No painel "Montar equipes" (Equipes) o robô ainda marca itens da lista interna 
 | Baixar e Fechar da foto ampliada sob o relógio | fotos da OS, do relatório, das despesas, das conversas | `components/ui/lightbox.tsx` | idem |
 | "Cancelar" da folha de ações em massa sob a barra de início | Inativar, Reativar e as outras ações em massa de clientes, OS, orçamentos, equipamentos, veículos, colaboradores e QR Codes | `components/acoes-massa/barra.tsx` (no sm+, a janela no meio, igual) | idem |
 | Fim das Solicitações sob a barra de início; em tela cheia, topo sob o relógio; X com 28 px | Agenda › Solicitações | `components/calendario/solicitacoes-gaveta.tsx` | idem |
+| O funil some: ao lado do período, a faixa dos contadores (Em aberto, Aprovados, Recusados, Total, Aguardando pedido) ficava com 19 px, sem nada à vista nem onde tocar | lista de Orçamentos | `components/orcamento/orcamentos-periodo.tsx`: no celular os contadores descem para a linha de baixo, com rolagem para o lado (como a lista de OS); no computador, igual. O robô passou a acusar "rolagem espremida" | idem |
 | X de remover (18 px) e "Tornar responsável" (20 px de altura) | quem executa: nova OS, gerar OS do orçamento, editar atividade | `components/os/seletor-tecnicos.tsx`: 44 px de toque abaixo do lg, sem mudar a altura do chip; mais folga entre as linhas | idem |
 
 ## Pendente
