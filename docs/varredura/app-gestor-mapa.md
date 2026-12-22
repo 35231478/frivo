@@ -29,7 +29,7 @@ Nenhuma tela fora da permissão abriu para o gestor (nada do financeiro) nem par
 | Toque duplo no salvar | iPhone | ok | grava um registro só |
 | Internet lenta no salvar | iPhone | ok | o botão fica desligado até a resposta; grava um registro |
 | Internet caindo no salvar | iPhone | ok | "Erro de conexão." e o formulário fica com os dados |
-| Sessão vencida no meio do formulário | iPhone | corrigido | antes: o salvar ia para a lista, caía no login e o que foi digitado se perdia sem aviso. Agora: "Sua sessão expirou e nada foi salvo. Entre de novo para continuar." e os dados ficam na tela |
+| Sessão vencida no meio do formulário | iPhone | corrigido | antes: o salvar ia para a lista, caía no login e o que foi digitado se perdia sem aviso. Agora: "Sessão expirada: nada foi salvo. Entre de novo para continuar." e os dados ficam na tela |
 | Teclado aberto | iPhone | ok | campo e botão à vista com o teclado |
 | Girar o aparelho (844x390) | iPhone | pendente | "Contas a pagar" e "Contas a receber" cortam o título ("Contas a…") ao lado dos botões |
 | Voltar do Android com gaveta aberta | Android | corrigido | antes: com os Filtros abertos, o voltar fechava a gaveta e saía da tela. Agora fecha só a gaveta |

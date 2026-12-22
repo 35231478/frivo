@@ -15,7 +15,7 @@ export type SemSessao = { tipo: "api"; mensagem?: string } | { tipo: "login"; mo
 
 export const MSG_SESSAO_EXPIRADA_API = "Sua sessão expirou. Entre de novo: o que está no aparelho continua guardado.";
 /** A API do escritório sem sessão: nada foi gravado (o formulário continua na tela com o que foi digitado) */
-export const MSG_SESSAO_EXPIRADA_ESCRITORIO = "Sua sessão expirou e nada foi salvo. Entre de novo para continuar.";
+export const MSG_SESSAO_EXPIRADA_ESCRITORIO = "Sessão expirada: nada foi salvo. Entre de novo para continuar.";
 /** O aviso do login quando o app do técnico perdeu a sessão */
 export const MSG_SESSAO_EXPIRADA = "Sua sessão expirou. Entre de novo: o que você fez sem sinal continua guardado no aparelho e sobe depois.";
 
