@@ -247,7 +247,7 @@ export interface PaginaExportacao { depoisDe?: string | null; take: number }
  * (o download de um cadastro). Com `pagina`: um lote em ordem de id, depois de `depoisDe` (o backup da empresa,
  * lib/exportacao) — os mesmos campos, então a mesma planilha.
  */
-export async function carregarExportacao(entidade: EntidadeImportacao, empresaId: string, o: { verCusto?: boolean; pagina?: PaginaExportacao } = {}): Promise<Record<string, unknown>[]> {
+export async function carregarExportacao(entidade: EntidadeImportacao, empresaId: string, o: { verCusto?: boolean; semCpf?: boolean; pagina?: PaginaExportacao } = {}): Promise<Record<string, unknown>[]> {
   const pg = o.pagina;
   /** O filtro da empresa (sempre) + o "depois de" da página */
   const onde = <T extends Record<string, unknown>>(extra?: T) => ({ empresaId, ...(extra ?? {}), ...(pg?.depoisDe ? { id: { gt: pg.depoisDe } } : {}) });
@@ -293,7 +293,7 @@ export async function carregarExportacao(entidade: EntidadeImportacao, empresaId
     case "despesas": return [];
     case "veiculos": return prisma.veiculo.findMany({
       where: onde(), orderBy: pg ? porId : [{ placa: "asc" }, { id: "asc" }], take,
-      select: { id: true, placa: true, modelo: true, marca: true, ano: true, anoModelo: true, tipo: true, combustivel: true, cor: true, chassi: true, renavam: true, quilometragemAtual: true, observacoes: true, responsavel: { select: { cpf: true } } },
+      select: { id: true, placa: true, modelo: true, marca: true, ano: true, anoModelo: true, tipo: true, combustivel: true, cor: true, chassi: true, renavam: true, quilometragemAtual: true, observacoes: true, ...(!o.semCpf && { responsavel: { select: { cpf: true } } }) },
     }) as unknown as Promise<Record<string, unknown>[]>;
   }
 }

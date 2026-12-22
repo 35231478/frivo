@@ -209,6 +209,18 @@ describe("a marca de somente leitura nas permissões da sessão", () => {
     expect(pode(comMarcaSomenteLeitura(null), "ordens", "visualizar", "ADMIN")).toBe(true);
   });
 
+  it("CPF, RG e documentos: a marca não esconde do administrador nem libera para o perfil que oculta", async () => {
+    const { comMarcaSomenteLeitura, veDadosPessoais, ocultaDadosPessoais, semMarcaSomenteLeitura } = await import("@/lib/permissoes");
+    const supervisor = { equipes: { visualizar: true, gerenciar: true, ocultarDadosPessoais: true } };
+    const rh = { equipes: { visualizar: true, gerenciar: true } };
+    expect(ocultaDadosPessoais(comMarcaSomenteLeitura(supervisor), "OPERADOR")).toBe(true);
+    expect(veDadosPessoais(comMarcaSomenteLeitura(supervisor), "OPERADOR")).toBe(false);
+    expect(veDadosPessoais(comMarcaSomenteLeitura(rh), "OPERADOR")).toBe(true);
+    expect(veDadosPessoais(comMarcaSomenteLeitura({}), "ADMIN")).toBe(true);
+    expect(semMarcaSomenteLeitura(comMarcaSomenteLeitura(rh))).toEqual(rh);
+    expect(semMarcaSomenteLeitura(rh)).toBe(rh);
+  });
+
   it("a sessão só ganha a marca com a assinatura bloqueada", async () => {
     const { authConfig } = await import("@/auth.config");
     const sessao = (token: object) => (authConfig.callbacks!.session as any)({ session: { user: {} }, token: { id: "u", role: "ADMIN", permissoes: {}, ...token } });

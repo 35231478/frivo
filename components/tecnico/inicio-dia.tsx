@@ -10,12 +10,12 @@
  *    (ou "Cheguei" antes de chegar) e a rota;
  *  - PARADO: as pausadas e as de dias anteriores, com o motivo e desde quando, e "Retomar";
  *  - DEPOIS: as outras OS do dia, em cartões compactos (sem mais nada: "Nada mais agendado hoje");
- *  - o "+" acima da barra de baixo abre a gaveta com "Escanear etiqueta" e "Lançar despesa".
+ *  - o "+" acima da barra de baixo abre a gaveta com "Nova OS", "Escanear etiqueta" e "Lançar despesa".
  * Movimento só com função e curto (150 a 250 ms), desligado com prefers-reduced-motion (app/globals.css, "inicio").
  * Sem gradiente, sem borda colorida na esquerda dos cartões, toques de 44 px ou mais.
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, ChevronRight, CloudOff, Clock3, Pause, Plus, QrCode, Receipt, RefreshCw } from "lucide-react";
+import { AlertTriangle, ChevronRight, ClipboardPlus, CloudOff, Clock3, Pause, Plus, QrCode, Receipt, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CAMADA } from "@/lib/ui/camadas";
 import { toqueLeve } from "@/lib/haptico";
@@ -28,6 +28,8 @@ import { RegistroAviso, useAcoesDeChegada, useAgora } from "@/components/tecnico
 import { andamentoDoCartao, type DadosAndamento } from "@/components/tecnico/andamento";
 import { useLiberarParaIniciar } from "@/components/tecnico/simultaneas";
 import { LeitorQrDoDia, ROTULO_ESCANEAR } from "@/components/tecnico/qr-equipamento";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { NovaOs } from "@/components/tecnico/nova-os";
 import { ModalDespesa, podeLancarDespesa } from "@/components/tecnico/despesas";
 import { ComissoesDoDia, useTotaisComissao } from "@/components/tecnico/comissoes-do-dia";
 import { DETALHE_GAVETA, ICONE_GAVETA, ITEM_GAVETA, ROTULO_GAVETA } from "@/components/tecnico/atalho-dia";
@@ -489,7 +491,7 @@ export function EsqueletoInicio() {
 
 /* ───────── o "+" e a gaveta ───────── */
 
-type Atalho = "qr" | "despesa";
+type Atalho = "nova-os" | "qr" | "despesa";
 
 /**
  * O botão "+" acima da barra de baixo (no lugar da fileira "Ler QR / Lançar despesa" do topo): abre a gaveta com
@@ -498,28 +500,33 @@ type Atalho = "qr" | "despesa";
  */
 export function BotaoMais({ atividadeIds }: { atividadeIds: string[] }) {
   const { config, usuario } = useTecnico();
+  const { pode } = usePermissoes();
   const comissao = useTotaisComissao();
   const [aberta, setAberta] = useState(false);
   const [atalho, setAtalho] = useState<Atalho | null>(null);
   const qr = usuario.qrcodes !== false;
   const despesa = podeLancarDespesa(config, usuario, false);
+  // Decisão de 22/12: o técnico cria OS pelo app (Ordens › Criar). A busca é pelo nome do cliente: empresa que não mostra
+  // os dados do cliente no app não oferece
+  const novaOs = pode("ordens", "criar") && config.exibirDadosCliente;
   const fechar = useCallback(() => setAberta(false), []);
-  if (!qr && !despesa && !comissao?.ativo) return null;
+  if (!novaOs && !qr && !despesa && !comissao?.ativo) return null;
   return (
     <>
-      <button type="button" onClick={() => { toqueLeve(); setAberta(true); }} aria-label="Escanear etiqueta ou lançar despesa" aria-haspopup="dialog" aria-expanded={aberta} data-botao-mais
+      <button type="button" onClick={() => { toqueLeve(); setAberta(true); }} aria-label={novaOs ? "Nova OS, escanear etiqueta ou lançar despesa" : "Escanear etiqueta ou lançar despesa"} aria-haspopup="dialog" aria-expanded={aberta} data-botao-mais
         className="toque-inicio fixed z-20 w-14 h-14 rounded-full bg-primary-800 text-white shadow-elevated inline-flex items-center justify-center active:bg-primary-900"
         style={{ right: "max(1rem, calc((100vw - 42rem) / 2 + 1rem))", bottom: "calc(var(--tec-barra, 6rem) + 0.75rem)" }}>
         <Plus className="w-7 h-7" aria-hidden />
       </button>
-      {aberta && <GavetaMais qr={qr} despesa={despesa} onFechar={fechar} onEscolher={(a) => { setAberta(false); setAtalho(a); }} />}
+      {aberta && <GavetaMais novaOs={novaOs} qr={qr} despesa={despesa} onFechar={fechar} onEscolher={(a) => { setAberta(false); setAtalho(a); }} />}
+      {atalho === "nova-os" && <NovaOs onFechar={() => setAtalho(null)} />}
       {atalho === "qr" && <LeitorQrDoDia atividadeIds={atividadeIds} onFechar={() => setAtalho(null)} />}
       {atalho === "despesa" && <ModalDespesa onFechar={() => setAtalho(null)} />}
     </>
   );
 }
 
-function GavetaMais({ qr, despesa, onFechar, onEscolher }: { qr: boolean; despesa: boolean; onFechar: () => void; onEscolher: (a: Atalho) => void }) {
+function GavetaMais({ novaOs, qr, despesa, onFechar, onEscolher }: { novaOs: boolean; qr: boolean; despesa: boolean; onFechar: () => void; onEscolher: (a: Atalho) => void }) {
   const painel = useRef<HTMLDivElement>(null);
   // A camada do modal: o voltar do aparelho e o Esc fecham só a gaveta, e o foco fica nela
   useCamadaModal(true, onFechar, painel);
@@ -529,6 +536,12 @@ function GavetaMais({ qr, despesa, onFechar, onEscolher }: { qr: boolean; despes
       <div ref={painel} tabIndex={-1} className="anim-inicio-sobe relative w-full max-w-md rounded-t-2xl bg-white px-3 pt-2 shadow-elevated focus:outline-none"
         style={{ paddingBottom: "calc(var(--area-segura-baixo, 0px) + 1rem)" }}>
         <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-surface-border" aria-hidden />
+        {novaOs && (
+          <button type="button" onClick={() => onEscolher("nova-os")} className={ITEM_GAVETA} data-nova-os>
+            <span className={ICONE_GAVETA}><ClipboardPlus className="w-5 h-5" aria-hidden /></span>
+            <span className="min-w-0 flex-1"><span className={ROTULO_GAVETA}>Nova OS</span><span className={DETALHE_GAVETA}>Abre um atendimento agora</span></span>
+          </button>
+        )}
         {qr && (
           <button type="button" onClick={() => onEscolher("qr")} className={ITEM_GAVETA} data-ler-qr-dia>
             <span className={ICONE_GAVETA}><QrCode className="w-5 h-5" aria-hidden /></span>

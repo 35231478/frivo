@@ -3289,6 +3289,10 @@ model FormularioResposta {
   arquivos        Json?
   observacao      String?   @db.Text
   foraDaFaixa     Boolean   @default(false) @map("fora_da_faixa")
+  /// Medição: a unidade e a faixa esperada no momento da resposta (a faixa da pergunta pode mudar depois)
+  unidade         String?
+  faixaMin        Decimal?  @map("faixa_min") @db.Decimal(12, 3)
+  faixaMax        Decimal?  @map("faixa_max") @db.Decimal(12, 3)
   /// O texto da pergunta quando foi respondida (a pergunta pode mudar depois)
   textoPergunta   String?   @map("texto_pergunta") @db.Text
   respondidoPorId String?   @map("respondido_por_id")
