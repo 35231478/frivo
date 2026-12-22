@@ -1,5 +1,6 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -95,7 +96,7 @@ export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigE
       {!erro && !lido.success && <p className="text-sm text-atrasado">{lido.error.issues[0]?.message ?? MSG_SEM_LINK}</p>}
       {podeEditar ? (
         <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={() => { setMensagem(MENSAGEM_PADRAO); setErro(null); }}>Restaurar mensagem padrão</Button>
+          <VoltarAoPadrao aplicar={() => { setModo("CONFERIR"); setMensagem(MENSAGEM_PADRAO); setErro(null); }} />
           <Button type="button" onClick={salvar} loading={salvando} data-salvar-envio-relatorio>Salvar</Button>
         </div>
       ) : (

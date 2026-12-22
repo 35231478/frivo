@@ -35,19 +35,24 @@ const SEM_EFEITO_PREFERENCIAS = [
 ];
 
 describe("D4: Preferências sem as opções que nada lê", () => {
-  it("as 11 opções saem; as que funcionam ficam; salvar devolve os valores gravados", async () => {
+  it("as 11 opções saem; as que funcionam ficam; salvar manda só o que a tela mostra", async () => {
     const corpo: any[] = [];
     vi.stubGlobal("fetch", vi.fn(async (_u: string, init?: RequestInit) => { corpo.push(JSON.parse(String(init?.body ?? "{}"))); return new Response("{}", { status: 200 }); }));
     const { ConfiguracoesClient } = await import("@/components/forms/configuracoes-client");
     const config: any = {
       issAliquota: 0, osExigirFoto: true, osPermitirSemContrato: false, notifEmailAbrirOs: true, mostrarMapa: true,
-      osExigirPrestacaoMaterial: false, osAndamentoAoVivo: true,
+      osExigirPrestacaoMaterial: false, osAndamentoAoVivo: true, aceitePedirAvaliacao: true, osPrevistoDoOrcamento: true,
     };
-    const c = await montar(createElement(ConfiguracoesClient as any, { empresa: { nome: "X" }, config, parte: "preferencias" }));
-    for (const t of SEM_EFEITO_PREFERENCIAS) expect(c.textContent, t).not.toContain(t);
-    expect(c.textContent).toContain("Exigir prestação de contas de material para concluir a OS");
-    await act(async () => { (c.querySelector("[data-salvar-preferencias]") as HTMLButtonElement).click(); });
-    expect(corpo[0]).toMatchObject({ osExigirFoto: true, osPermitirSemContrato: false, notifEmailAbrirOs: true, mostrarMapa: true });
+    // 22/12: as Preferências viraram três telas; nenhuma mostra opção sem efeito
+    for (const parte of ["clientes", "materiais", "os"]) {
+      const c = await montar(createElement(ConfiguracoesClient as any, { empresa: { nome: "X" }, config, parte }));
+      for (const t of SEM_EFEITO_PREFERENCIAS) expect(c.textContent, t).not.toContain(t);
+      if (parte !== "os") continue;
+      expect(c.textContent).toContain("Exigir prestação de contas de material para concluir a OS");
+      await act(async () => { (c.querySelector("[data-salvar-preferencias]") as HTMLButtonElement).click(); });
+    }
+    // Cada tela manda só o que mostra: o resto da configuração fica como está no banco
+    expect(Object.keys(corpo[0]).sort()).toEqual(["aceitePedirAvaliacao", "osAndamentoAoVivo", "osExigirPrestacaoMaterial", "osPrevistoDoOrcamento"]);
   });
 });
 

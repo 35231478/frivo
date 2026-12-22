@@ -192,7 +192,7 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
                 <p className="text-xs text-atencao-texto" data-cliente-sem-email>O cliente está marcado para não receber relatório por e-mail.</p>
               )}
               {!dados.emailAtivo && porEmail.length > 0 && (
-                <p className="text-xs text-atencao-texto" data-email-inativo>O e-mail da empresa não está configurado (Configurações › E-mail transacional).</p>
+                <p className="text-xs text-atencao-texto" data-email-inativo>O e-mail da empresa não está configurado (Configurações › E-mails automáticos).</p>
               )}
             </div>
 

@@ -551,3 +551,8 @@ html:has(.app-tecnico-rolagem) body {
   [data-form-secao] > [data-form-campo]:has(textarea) { max-width: 75%; }
   [data-form-secao] > [data-form-campo][data-campo-curto] { max-width: calc(18.75% - 0.75rem); min-width: 11rem; }
 }
+
+/* Configurações: a opção achada na busca fica marcada por um instante ao abrir a tela */
+@layer components {
+  [data-opcao-achada] { @apply rounded-lg bg-acento-claro ring-2 ring-acento/40 transition-colors; }
+}

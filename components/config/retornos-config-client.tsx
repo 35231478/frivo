@@ -1,5 +1,6 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -105,7 +106,7 @@ export function RetornosConfigClient({ inicial, podeEditar }: { inicial: Config;
       {erro && <p role="alert" className="text-sm font-medium text-atrasado" data-erro-retorno-config>{erro}</p>}
       {podeEditar ? (
         <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={() => { setMensagem(MENSAGEM_RETORNO_PADRAO); setErro(null); }}>Restaurar mensagem padrão</Button>
+          <VoltarAoPadrao aplicar={() => { setDias(String(RETORNO_AVISO_DIAS_PADRAO)); setMensagem(MENSAGEM_RETORNO_PADRAO); setErro(null); }} />
           <Button type="button" onClick={salvar} loading={salvando} data-salvar-retornos>Salvar</Button>
         </div>
       ) : (

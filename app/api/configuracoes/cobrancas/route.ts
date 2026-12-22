@@ -5,7 +5,7 @@ import { ENCARGO_MAXIMO } from "@/lib/financeiro/boleto-encargos";
 import { encargosPorMeio, salvarEncargosPorMeio } from "@/lib/financeiro/cobranca-encargos-server";
 
 /**
- * Configurar cobranças: a multa e os juros padrão do boleto e do Pix da empresa da sessão. GET: quem recebe
+ * Multa e juros: a multa e os juros padrão do boleto e do Pix da empresa da sessão. GET: quem recebe
  * (Contas a receber, para a sugestão do "Informar recebimento") ou quem vê as Configurações. PUT: Configurações ›
  * gerenciar (a mesma permissão de antes para o boleto).
  */

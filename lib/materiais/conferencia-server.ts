@@ -237,7 +237,7 @@ export class ErroConferencia extends Error { constructor(readonly status: number
  */
 export async function aprovarConferencia(empresaId: string, quem: QuemVe & { id: string }, osIds: readonly string[], agora = new Date()) {
   const cfg = await configConferencia(empresaId);
-  if (!cfg.ligada) throw new ErroConferencia(409, "A conferência de materiais está desligada (Configurações › Preferências).");
+  if (!cfg.ligada) throw new ErroConferencia(409, "A conferência de materiais está desligada (Configurações › Conferência e estoque do veículo).");
   const ids = [...new Set(osIds)];
   if (!ids.length) throw new ErroConferencia(400, "Escolha ao menos uma OS.");
   return prisma.$transaction(async (tx) => {

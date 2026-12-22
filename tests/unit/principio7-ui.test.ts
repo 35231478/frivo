@@ -127,10 +127,10 @@ describe("Configurações › Dados da empresa e Preferências", () => {
     expect(dica("CNAE principal")).toBe("Usado na NFS-e dos serviços que não têm CNAE próprio. Formato: 0000-0/00.");
   });
 
-  it("Preferências: toggles explicados nos ⓘ; o ISS saiu (CF-07)", async () => {
+  it("Regras da OS (antes, Preferências): toggles explicados nos ⓘ; o ISS saiu (CF-07)", async () => {
     const { ConfiguracoesClient } = await import("@/components/forms/configuracoes-client");
-    await montar(createElement(ConfiguracoesClient, { empresa: EMPRESA, config: CONFIG, parte: "preferencias" }));
-    expect(txt(caixa.querySelector("h2"))).toBe("Preferências");
+    await montar(createElement(ConfiguracoesClient, { empresa: EMPRESA, config: CONFIG, parte: "os" }));
+    expect(txt(caixa.querySelector("h2"))).toBe("Regras da OS");
     expect(txt(caixa)).not.toContain("Alíquota de ISS");
     expect(dica("Exigir prestação de contas de material para concluir a OS")).toContain("a OS só conclui depois");
     expect(txt(caixa)).not.toContain("Defina quais campos devem ser preenchidos");

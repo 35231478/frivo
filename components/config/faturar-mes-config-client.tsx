@@ -1,5 +1,7 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
+import { PADRAO_FATURAR_MES } from "@/lib/config/padroes";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -85,7 +87,8 @@ export function FaturarMesConfigClient({ inicial, ligadoPor, responsavelSemAcess
       </section>
 
       {podeEditar && (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
+          <VoltarAoPadrao aplicar={() => mudar({ corte: PADRAO_FATURAR_MES.faturarMesCorte, auto: PADRAO_FATURAR_MES.faturarMesAuto, dia: PADRAO_FATURAR_MES.faturarMesDia })} />
           <Button onClick={salvar} loading={salvando} data-salvar-faturar-mes>Salvar</Button>
         </div>
       )}

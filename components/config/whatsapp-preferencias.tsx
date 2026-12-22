@@ -1,5 +1,6 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useEffect, useState } from "react";
 import { BellRing, MoonStar } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
@@ -9,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Dica } from "@/components/ui/dica";
-import { ALARME_MAX, ALARME_MIN, TEXTO_AUTOMATICO_MAX, type PreferenciasAtendimento } from "@/lib/whatsapp/preferencias";
+import { ALARME_MAX, ALARME_MIN, PREFERENCIAS_PADRAO, TEXTO_AUTOMATICO_MAX, type PreferenciasAtendimento } from "@/lib/whatsapp/preferencias";
 
 const minutosDe = (v: string) => (v.trim() === "" ? null : Number(v));
 
@@ -89,7 +90,11 @@ export function WhatsappPreferencias() {
       </section>
 
       {erros.geral && <p className="text-sm text-atrasado" role="alert">{erros.geral}</p>}
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <VoltarAoPadrao aplicar={() => {
+          setSemResposta(String(PREFERENCIAS_PADRAO.alarmes.semRespostaMin ?? "")); setSemOs(String(PREFERENCIAS_PADRAO.alarmes.semOsMin ?? ""));
+          setAtiva(PREFERENCIAS_PADRAO.respostaAutomatica.ativa); setTexto(""); setErros({});
+        }} />
         <Button onClick={salvar} disabled={salvando} data-salvar-preferencias>{salvando ? "Salvando…" : "Salvar alarmes e resposta"}</Button>
       </div>
     </div>

@@ -168,13 +168,13 @@ describe("CF-07 e CF-08: Dados da empresa e Preferências", () => {
     inscricaoEstadual: "Isento", inscricaoMunicipal: "1234567", cnaePrincipal: null, responsavelTecnicoId: null,
   };
   const CONFIG: any = { issAliquota: 2, aprovacaoGeraOs: true, aprovacaoGeraCobranca: false, exigirPrestacaoContasMaterial: false };
-  async function abrir(permissoes: Permissoes, parte: "empresa" | "preferencias") {
+  async function abrir(permissoes: Permissoes, parte: "empresa" | "os") {
     const { ConfiguracoesClient } = await import("@/components/forms/configuracoes-client");
     await montar(createElement(ConfiguracoesClient, { empresa: EMPRESA, config: CONFIG, parte }), permissoes);
   }
 
   it("CF-07: as Preferências não mostram o ISS nem 'Quando o orçamento é aprovado', e salvar não os manda", async () => {
-    await abrir(GERENCIA, "preferencias");
+    await abrir(GERENCIA, "os");
     expect(txt(document.body)).not.toContain("Alíquota de ISS");
     expect(txt(document.body)).not.toContain("Quando o orçamento é aprovado");
     expect($("[data-cfg-aprovacao-gera-os]")).toBeNull();

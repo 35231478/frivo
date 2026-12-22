@@ -1,5 +1,7 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
+import { PADRAO_PORTAL } from "@/lib/config/padroes";
 import { useEffect, useState } from "react";
 import { acento } from "@/lib/ui/tokens";
 import { Button } from "@/components/ui/button";
@@ -112,7 +114,11 @@ export function PortalConfigClient() {
       </div>
       </fieldset>
       {podeEditar ? (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <VoltarAoPadrao disabled={!carregado} aplicar={() => {
+            setCor(acento.DEFAULT); setBoasVindas(""); setLogo(null); setErro(null);
+            setAceiteObrigatorio(PADRAO_PORTAL.portalAceiteObrigatorio); setTolerancia(String(PADRAO_PORTAL.preventivaToleranciaDias));
+          }} />
           <Button onClick={salvar} loading={salvando} disabled={!carregado} data-salvar-portal><Check className="w-4 h-4" /> Salvar</Button>
         </div>
       ) : (

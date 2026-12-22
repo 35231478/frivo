@@ -63,7 +63,7 @@ export const MSG_REGUA = {
   diasInvalidos: `Escolha de 1 a ${MAX_ETAPAS} dias, entre ${-DIA_MIN} dias antes e ${DIA_MAX} dias depois do vencimento, sem repetir.`,
   maxInvalido: `O limite de lembretes por parcela vai de 1 a ${MAX_ENVIOS_LIMITE}.`,
   limiteMenorQueEtapas: "O limite é menor que o número de dias da régua: as últimas etapas não vão sair.",
-  semEmail: "O e-mail transacional da empresa não está configurado: a régua não manda nada até ele estar ativo.",
+  semEmail: "O e-mail da empresa não está configurado: a régua não manda nada até ele estar ativo.",
   salvo: "Régua de cobrança salva.",
   clienteFora: "Cliente fora da régua: não recebe os lembretes automáticos.",
   clienteVolta: "Cliente de volta na régua.",

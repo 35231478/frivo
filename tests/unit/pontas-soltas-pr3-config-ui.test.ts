@@ -248,26 +248,19 @@ describe("C11: Duplicar perfil", () => {
   });
 });
 
-describe("C13: volta para E-mail transacional na gaveta", () => {
-  const TODOS = ["email", "email-templates", "usuarios"];
-  it("Modelos de e-mail na gaveta: link para E-mail transacional, que troca a gaveta", async () => {
+describe("C13: Modelos de e-mail no mesmo cartão dos E-mails automáticos (22/12)", () => {
+  it("na gaveta, a troca entre as duas telas; sem a outra, sem a troca", async () => {
     const { PainelConfiguracoes } = await import("@/components/config/painel-configuracoes");
-    await montar(createElement(PainelConfiguracoes as any, { visiveis: TODOS, abaInicial: "conta", secaoAberta: "email-templates", children: createElement("p", null, "tela") }));
-    const link = $("[data-gaveta-config='email-templates'] [data-voltar-origem='email']")!;
-    expect(link.textContent).toContain("E-mail transacional");
+    const tela = (visiveis: string[], secaoAberta: string) => createElement(PainelConfiguracoes as any, { visiveis, abaInicial: "conta", secaoAberta, children: createElement("p", null, "tela") });
+    await montar(tela(["email", "email-templates", "usuarios"], "email-templates"));
+    const link = $("[data-gaveta-config='email-templates'] [data-tela-do-cartao='email']")!;
+    expect(link.textContent).toContain("E-mails automáticos");
     expect(link.getAttribute("href")).toBe("/configuracoes?aba=clientes&secao=email");
     await clicar(link);
     expect(nav.push).toHaveBeenCalledWith("/configuracoes?aba=clientes&secao=email", { scroll: false });
-    expect($("[data-voltar-origem]")).toBeNull(); // já na tela de E-mail (carregando)
-  });
-
-  it("perfil sem E-mail transacional: sem o link; cartões comuns: sem o link", async () => {
-    const { PainelConfiguracoes } = await import("@/components/config/painel-configuracoes");
-    await montar(createElement(PainelConfiguracoes as any, { visiveis: ["email-templates", "usuarios"], abaInicial: "conta", secaoAberta: "email-templates", children: createElement("p", null, "tela") }));
-    expect($("[data-voltar-origem]")).toBeNull();
     await act(async () => root!.unmount()); root = undefined;
-    await montar(createElement(PainelConfiguracoes as any, { visiveis: TODOS, abaInicial: "conta", secaoAberta: "usuarios", children: createElement("p", null, "tela") }));
-    expect($("[data-voltar-origem]")).toBeNull();
+    await montar(tela(["email-templates", "usuarios"], "email-templates"));
+    expect($("[data-telas-do-cartao]")).toBeNull();
   });
 });
 

@@ -158,7 +158,7 @@ describe("E4.2 — a amarra em Configurações", () => {
   };
   it("a opção 'Exigir prestação de contas de material para concluir a OS' nasce desligada, tem ⓘ curta e vai no PUT ao ligar", async () => {
     const { ConfiguracoesClient } = await import("@/components/forms/configuracoes-client");
-    await montar(createElement(ConfiguracoesClient, { empresa: EMPRESA, config: { issAliquota: 2, osExigirPrestacaoMaterial: false } as any, parte: "preferencias" }));
+    await montar(createElement(ConfiguracoesClient, { empresa: EMPRESA, config: { issAliquota: 2, osExigirPrestacaoMaterial: false } as any, parte: "os" }));
     const rotulo = [...document.querySelectorAll("label")].find((l) => txt(l).startsWith("Exigir prestação de contas de material para concluir a OS"));
     expect(rotulo).toBeTruthy();
     const dica = document.querySelector('[data-dica][aria-label="Ajuda: Exigir prestação de contas de material para concluir a OS"]');
