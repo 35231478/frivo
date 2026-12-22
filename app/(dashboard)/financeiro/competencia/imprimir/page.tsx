@@ -8,9 +8,9 @@ import { valorSemMoeda } from "@/lib/planilha";
 import { categoriaDaConta } from "@/lib/financeiro/categoria";
 import { ROTULO_ORIGEM_COMPETENCIA } from "@/lib/financeiro/competencia";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
-import { AutoPrint } from "@/components/orcamento/auto-print";
+import { FolhaImpressao } from "@/components/financeiro/folha-impressao";
 
-export const metadata: Metadata = { title: "Imprimir competência" };
+export const metadata: Metadata = { title: { absolute: "Competência" } };
 
 /** Imprimir da Visão de competência: a lista inteira da tela (período e filtros da URL), pronta para o papel ou PDF */
 export default async function ImprimirCompetenciaPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -22,7 +22,7 @@ export default async function ImprimirCompetenciaPage({ searchParams }: { search
 
   const [c, empresa, categorias] = await Promise.all([
     competenciaDaEmpresa(empresaId, sp),
-    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, cnpj: true } }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
   ]);
   const t = c.totais;
@@ -31,14 +31,7 @@ export default async function ImprimirCompetenciaPage({ searchParams }: { search
   const td = "px-2 py-1 align-top border-b border-surface-border";
 
   return (
-    <div className="bg-white p-6 text-[12px] text-ink max-w-5xl mx-auto" data-imprimir-competencia>
-      <header className="flex items-start justify-between gap-4 mb-4">
-        <div>
-          <h1 className="text-lg font-bold">Competência</h1>
-          <p className="text-ink-muted">{empresa?.nomeFantasia ?? empresa?.nome}</p>
-        </div>
-        <p className="text-right text-ink-muted">Período: <strong className="text-ink">{c.periodo.rotulo}</strong></p>
-      </header>
+    <FolhaImpressao titulo="Competência" empresa={empresa} dados={[["Período", c.periodo.rotulo]]} data-imprimir-competencia>
       <div className="grid grid-cols-3 gap-2 mb-4">
         {totais.map(([r, v]) => (
           <div key={r} className="border border-surface-border rounded px-2 py-1.5">
@@ -51,7 +44,7 @@ export default async function ImprimirCompetenciaPage({ searchParams }: { search
         <thead>
           <tr>
             <th className={th}>Competência</th><th className={th}>Origem do lançamento</th><th className={th}>Resumo do lançamento</th>
-            <th className={th}>Cond. pagto</th><th className={cn(th, "text-right")}>Valor (R$)</th>
+            <th className={th}>Condição de pagamento</th><th className={cn(th, "text-right")}>Valor (R$)</th>
           </tr>
         </thead>
         <tbody>
@@ -74,7 +67,6 @@ export default async function ImprimirCompetenciaPage({ searchParams }: { search
         <p className="font-semibold">Totais do período</p>
         <p className="text-right"><span className="block text-[10px] text-ink-muted">Valor total do período (R$)</span><strong>{formatarMoeda(t.total.v)}</strong></p>
       </div>
-      <AutoPrint />
-    </div>
+    </FolhaImpressao>
   );
 }
