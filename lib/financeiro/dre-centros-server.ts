@@ -8,6 +8,8 @@ import { lerPeriodo, periodoTela, type Periodo, type PeriodoTela } from "@/lib/p
 import type { ParamsUrl } from "@/lib/listagem";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { categoriasDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
+import { gruposDreDaEmpresa } from "@/lib/financeiro/grupos-dre-server";
+import { categoriasDosGruposDre } from "@/lib/financeiro/grupos-dre";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
 import { categoriasDeRetencao, movimentosDeRetencao } from "@/lib/financeiro/relatorio-retencoes";
@@ -99,11 +101,12 @@ export async function movimentosPorCentro(empresaId: string, periodo: Periodo, a
 
 export async function dreCentrosDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<DreCentrosDaEmpresa> {
   const periodo = lerPeriodo(sp, agora);
-  const [{ movimentos, comRateio }, categorias, centros] = await Promise.all([
+  const [{ movimentos, comRateio }, categorias, centros, gruposDre] = await Promise.all([
     movimentosPorCentro(empresaId, periodo, agora, db),
     categoriasDaEmpresa(empresaId, db),
     db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    gruposDreDaEmpresa(empresaId, db),
   ]);
-  const dre = montarDreCentros({ movimentos, categorias: [...categorias, ...categoriasDeRetencao()], centros });
+  const dre = montarDreCentros({ movimentos, categorias: [...categorias, ...categoriasDosGruposDre(gruposDre), ...categoriasDeRetencao()], centros });
   return { ...dre, periodo: periodoTela(periodo), comRateio };
 }
