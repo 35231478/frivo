@@ -1,17 +1,20 @@
 /** A trilha dos cadastros padronizados (lib/cadastros): o grupo de cada um e o que mudou, campo a campo. */
 import type { DefCadastro, EntidadeCadastro } from "@/lib/cadastros/registro";
 import {
-  diferencaDeItensDaTabela, diferencaDePermissoes, mudou, type FormatoTrilha, type GrupoTrilha,
+  diferencaDePermissoes, mudou, precosDaTabela, type FormatoTrilha, type GrupoTrilha,
 } from "@/lib/auditoria/trilha";
 
 const GRUPO: Partial<Record<EntidadeCadastro, GrupoTrilha>> = {
-  "perfis-acesso": "ACESSO", usuarios: "ACESSO", "modelos-encargos": "FOLHA", "tabelas-preco": "PRECO",
+  "perfis-acesso": "ACESSO", usuarios: "ACESSO", "modelos-encargos": "FOLHA",
+  "categorias-financeiras": "CADASTRO_FINANCEIRO", "centros-custo": "CADASTRO_FINANCEIRO",
 };
-/** Mudança de preço tem grupo próprio; o resto é do cadastro */
-export function grupoDoCadastro(entidade: EntidadeCadastro, mudancas: readonly string[] = []): GrupoTrilha {
-  return GRUPO[entidade] ?? (mudancas.some((m) => m.startsWith(PRECO)) ? "PRECO" : "CADASTRO");
+export const grupoDoCadastro = (entidade: EntidadeCadastro): GrupoTrilha => GRUPO[entidade] ?? "CADASTRO";
+
+/** O preço do produto e do serviço vai para a ficha dele; o resto, para o histórico do cadastro */
+export function separarPreco(entidade: EntidadeCadastro, mudancas: readonly string[]): { preco: string[]; resto: string[] } {
+  const ehPreco = (m: string) => (entidade === "produtos" || entidade === "servicos") && m.startsWith("Valor padrão:");
+  return { preco: mudancas.filter(ehPreco), resto: mudancas.filter((m) => !ehPreco(m)) };
 }
-const PRECO = "Valor padrão";
 
 /** Campos que gravam mas não estão nos `campos` do registro (o editor é próprio) */
 const EXTRAS: { key: string; label: string; formato?: FormatoTrilha; relacao?: string }[] = [
@@ -67,7 +70,11 @@ export function mudancasDoCadastro(def: DefCadastro, antes: Record<string, unkno
     por(mudou(c.label, v(antes), v(depois), c.formato));
   }
   if (def.entidade === "perfis-acesso") { vistos.add("permissoes"); saida.push(...diferencaDePermissoes(antes.permissoes, depois.permissoes)); }
-  if (def.entidade === "tabelas-preco") { vistos.add("itens"); saida.push(...diferencaDeItensDaTabela(antes.itens, depois.itens)); }
+  if (def.entidade === "tabelas-preco") { vistos.add("itens");
+    // O preço de cada item vai para a ficha dele (registrarPrecos); aqui, só quantos
+    const n = precosDaTabela(antes.itens, depois.itens).length;
+    if (n) saida.push(`Preços: ${n} ${n === 1 ? "item alterado" : "itens alterados"}`);
+  }
   if (enviados.some((k) => !vistos.has(k) && !igual(antes[k], depois[k]))) saida.push("Outros dados alterados");
   return saida;
 }

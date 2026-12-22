@@ -67,5 +67,5 @@ export async function excluirGrupoDre(empresaId: string, id: string, usuarioId: 
     return tx.dreGrupo.deleteMany({ where: { id, empresaId } });
   });
   if (!r.count) throw new ErroPlano(MSG_GRUPOS_DRE.naoEncontrado, 404);
-  await registrarTrilha({ empresaId, usuarioId, grupo: "CADASTRO", acao: "Excluiu o grupo do DRE", nome: era?.nome });
+  await registrarTrilha({ empresaId, usuarioId, grupo: "CADASTRO_FINANCEIRO", acao: "Excluiu o grupo do DRE", nome: era?.nome });
 }

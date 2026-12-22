@@ -27,7 +27,7 @@ import { camposExigidos, faltandoNoCliente, SELECT_PREFERENCIAS_CLIENTE } from "
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { carregarContextoReceitas, gravarReceita } from "@/lib/importacao/receitas-server";
 import { carregarContextoDespesas, gravarDespesa } from "@/lib/importacao/despesas-server";
-import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { registrarPrecos } from "@/lib/auditoria/trilha-server";
 import { mudou } from "@/lib/auditoria/trilha";
 
 export { PERMISSOES_IMPORTACAO };
@@ -784,7 +784,7 @@ async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empr
   await atualizar(tabela(entidade), { id: l.existenteId, empresaId }, dados);
   // O lote guarda quem e quando; o preço de antes só fica aqui
   const m = antes && mudou("Valor padrão", antes.valorPadrao, dados.valorPadrao, "moeda");
-  if (m) await registrarTrilha({ empresaId, usuarioId, grupo: "PRECO", acao: `Alterou o ${entidade === "produtos" ? "produto" : "serviço"}`, nome: antes!.nome, mudancas: [m, "Pela importação de planilha"] });
+  if (m) await registrarPrecos({ empresaId, usuarioId, acao: "Alterou o preço", itens: [{ itemId: l.existenteId!, mudancas: [m, "Pela importação de planilha"] }] });
   return { r: "atualizado", id: l.existenteId };
 }
 

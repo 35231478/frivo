@@ -1,7 +1,6 @@
 /**
  * A trilha das ações sensíveis que não têm histórico próprio (perfil, usuário, preço, comissão, folha, fatura, nota,
- * exportação…): quem, quando, antes e depois. Mora em empresa_eventos, a trilha da empresa que já existe, e aparece no
- * Financeiro › Histórico (lib/financeiro/historico). O que já tem histórico próprio (OS, orçamento, contrato, cliente,
+ * exportação…): quem, quando, antes e depois. Mora em empresa_eventos, a trilha da empresa que já existe. O que já tem histórico próprio (OS, orçamento, contrato, cliente,
  * equipamento, receita, despesa) continua nele.
  *
  * Aqui ficam as regras puras: os grupos (com a permissão de quem lê cada um), o texto gravado e a diferença de campos.
@@ -10,27 +9,34 @@
 import { formatarMoeda } from "@/lib/utils";
 import { SECOES, rotuloPermissao, type Acao, type Permissoes } from "@/lib/permissoes";
 
-/** Cada grupo e a permissão que a tela pede para mostrar: a mesma de quem vê o assunto na tela dele */
+/**
+ * Onde cada grupo aparece (Edione, 22/12/2026), sempre no mesmo componente (components/historico/historico-view):
+ *  - "configuracoes": Configurações › Histórico, só para o administrador, com o rótulo do filtro Tipo;
+ *  - "financeiro": Financeiro › Histórico, com a permissão da tela do assunto (`ler`).
+ * O preço não é grupo de página: fica na ficha do produto ou serviço (`tipoDoPreco`).
+ */
 export const GRUPOS_TRILHA = {
-  ACESSO: ["configuracoes", "gerenciar"],
-  PRECO: ["configuracoes", "gerenciar"],
-  CADASTRO: ["configuracoes", "gerenciar"],
-  EXPORTACAO: ["configuracoes", "gerenciar"],
-  COMISSAO: ["desempenho", "gerenciar"],
-  FOLHA: ["financeiro", "folha"],
-  FATURA: ["financeiro", "medicoes"],
-  NOTA: ["financeiro", "fiscal"],
-  DESPESA: ["financeiro", "visualizar"],
-  EQUIPE: ["equipes", "gerenciar"],
-  VEICULO: ["veiculos", "gerenciar"],
-  CLIENTE: ["clientes", "visualizar"],
-  CONTRATO: ["contratos", "visualizar"],
-  ORCAMENTO: ["orcamentos", "visualizar"],
-  LICITACAO: ["licitacao", "visualizar"],
-  DOCUMENTO: ["documentosEmpresa", "visualizar"],
-  PMOC: ["pmoc", "visualizar"],
-} as const satisfies Record<string, readonly [string, Acao]>;
+  ACESSO: { lugar: "configuracoes", rotulo: "Usuários e acesso" },
+  EXPORTACAO: { lugar: "configuracoes", rotulo: "Exportações" },
+  CADASTRO: { lugar: "configuracoes", rotulo: "Cadastros" },
+  EQUIPE: { lugar: "configuracoes", rotulo: "Colaboradores e equipes" },
+  VEICULO: { lugar: "configuracoes", rotulo: "Veículos" },
+  CLIENTE: { lugar: "configuracoes", rotulo: "Clientes" },
+  CONTRATO: { lugar: "configuracoes", rotulo: "Contratos" },
+  ORCAMENTO: { lugar: "configuracoes", rotulo: "Orçamentos" },
+  LICITACAO: { lugar: "configuracoes", rotulo: "Licitações" },
+  DOCUMENTO: { lugar: "configuracoes", rotulo: "Documentos da empresa" },
+  PMOC: { lugar: "configuracoes", rotulo: "PMOC" },
+  // Conta bancária, categoria, centro de custo e grupo do DRE: a permissão é a da própria página (Fluxo de caixa)
+  CADASTRO_FINANCEIRO: { lugar: "financeiro", ler: ["financeiro", "fluxoCaixa"] },
+  COMISSAO: { lugar: "financeiro", ler: ["desempenho", "gerenciar"] },
+  FOLHA: { lugar: "financeiro", ler: ["financeiro", "folha"] },
+  FATURA: { lugar: "financeiro", ler: ["financeiro", "medicoes"] },
+  NOTA: { lugar: "financeiro", ler: ["financeiro", "fiscal"] },
+  DESPESA: { lugar: "financeiro", ler: ["financeiro", "visualizar"] },
+} as const satisfies Record<string, { lugar: "configuracoes"; rotulo: string } | { lugar: "financeiro"; ler: readonly [string, Acao] }>;
 export type GrupoTrilha = keyof typeof GRUPOS_TRILHA;
+const GRUPOS = Object.keys(GRUPOS_TRILHA) as GrupoTrilha[];
 
 const PREFIXO = "TRILHA_";
 export const tipoDoGrupo = (g: GrupoTrilha) => `${PREFIXO}${g}`;
@@ -44,11 +50,20 @@ export function grupoDoTipo(tipo: string): GrupoTrilha | null {
   return g in GRUPOS_TRILHA ? (g as GrupoTrilha) : null;
 }
 
-/** Os tipos que a pessoa pode ler: os dos grupos com a permissão dela */
-export function tiposVisiveis(tem: (modulo: string, acao: Acao) => boolean): string[] {
-  const grupos = (Object.keys(GRUPOS_TRILHA) as GrupoTrilha[]).filter((g) => tem(GRUPOS_TRILHA[g][0], GRUPOS_TRILHA[g][1]));
+/** Financeiro › Histórico: os tipos dos grupos financeiros que a pessoa pode ler */
+export function tiposDoFinanceiro(tem: (modulo: string, acao: Acao) => boolean): string[] {
+  const grupos = GRUPOS.filter((g) => { const d = GRUPOS_TRILHA[g]; return d.lugar === "financeiro" && tem(d.ler[0], d.ler[1]); });
   return [...grupos.map(tipoDoGrupo), ...(grupos.includes("FATURA") ? [TIPO_PRECO_NA_FATURA] : [])];
 }
+
+/** Configurações › Histórico: os tipos da página (o filtro Tipo), com o rótulo de cada um */
+export const TIPOS_CONFIGURACOES: { value: string; label: string }[] = GRUPOS.flatMap((g) => {
+  const d = GRUPOS_TRILHA[g];
+  return d.lugar === "configuracoes" ? [{ value: tipoDoGrupo(g), label: d.rotulo }] : [];
+});
+
+/** O preço de um produto ou serviço: o id do item vai no tipo, e a ficha dele lê só o que é dele */
+export const tipoDoPreco = (itemId: string) => `${PREFIXO}PRECO:${itemId}`;
 
 const MAX_MUDANCAS = 60;
 const MAX_VALOR = 80;
@@ -112,22 +127,20 @@ export function diferencaDePermissoes(antes: unknown, depois: unknown): string[]
 
 interface ItemDeTabela {
   servicoId?: unknown; produtoId?: unknown; tipoPreco?: unknown; valorFixo?: unknown; descontoPercent?: unknown; bloqueado?: unknown;
-  servico?: { nome?: string } | null; produto?: { nome?: string } | null;
 }
 const precoDoItem = (i: ItemDeTabela) =>
   (i.tipoPreco === "DESCONTO_PERCENTUAL" ? `desconto de ${valorDaTrilha(i.descontoPercent ?? 0, "percentual")}` : valorDaTrilha(i.valorFixo, "moeda")) + (i.bloqueado ? " (bloqueado)" : "");
 
-/** Os itens da tabela de preços: preço de cada um, o que entrou e o que saiu */
-export function diferencaDeItensDaTabela(antes: unknown, depois: unknown): string[] {
+/** Cada item da tabela de preços que mudou: o preço, o que entrou e o que saiu */
+export function precosDaTabela(antes: unknown, depois: unknown): { id: string; mudanca: string }[] {
   const mapa = (l: unknown) => new Map(((l ?? []) as ItemDeTabela[]).map((i) => [String(i.servicoId ?? i.produtoId), i]));
   const a = mapa(antes), d = mapa(depois);
-  const nome = (i: ItemDeTabela) => i.servico?.nome ?? i.produto?.nome ?? "Item";
-  const saida: string[] = [];
+  const saida: { id: string; mudanca: string }[] = [];
   for (const [id, i] of d) {
     const era = a.get(id);
-    if (!era) saida.push(`${nome(i)}: incluído, ${precoDoItem(i)}`);
-    else if (precoDoItem(era) !== precoDoItem(i)) saida.push(`${nome(i)}: ${precoDoItem(era)} → ${precoDoItem(i)}`);
+    if (!era) saida.push({ id, mudanca: `Incluído na tabela: ${precoDoItem(i)}` });
+    else if (precoDoItem(era) !== precoDoItem(i)) saida.push({ id, mudanca: `Preço: ${precoDoItem(era)} → ${precoDoItem(i)}` });
   }
-  for (const [id, i] of a) if (!d.has(id)) saida.push(`${nome(i)}: retirado, era ${precoDoItem(i)}`);
+  for (const [id, i] of a) if (!d.has(id)) saida.push({ id, mudanca: `Retirado da tabela, era ${precoDoItem(i)}` });
   return saida;
 }

@@ -1,7 +1,7 @@
 /** Grava a trilha das ações sensíveis (lib/auditoria/trilha). Sempre com a empresa e a pessoa da SESSÃO. */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { textoDaTrilha, tipoDoGrupo, type GrupoTrilha } from "@/lib/auditoria/trilha";
+import { textoDaTrilha, tipoDoGrupo, tipoDoPreco, type GrupoTrilha } from "@/lib/auditoria/trilha";
 
 export interface EventoTrilha {
   empresaId: string;
@@ -22,6 +22,20 @@ export async function registrarTrilha(e: EventoTrilha, tx?: Prisma.TransactionCl
   if (tx) { await tx.empresaEvento.create({ data }); return; }
   try { await prisma.empresaEvento.create({ data }); }
   catch (erro) { console.error("[trilha] não gravou", data.tipo, data.empresaId, erro); }
+}
+
+export interface PrecoMudado { itemId: string; mudancas: readonly string[] }
+/** O preço de produtos e serviços: um registro por item, lido na ficha dele. Com `tx`, como em `registrarTrilha`. */
+export async function registrarPrecos(
+  e: { empresaId: string; usuarioId: string | null | undefined; acao: string; nome?: string | null; itens: readonly PrecoMudado[] }, tx?: Prisma.TransactionClient,
+): Promise<void> {
+  if (!e.itens.length) return;
+  const data = e.itens.map((i) => ({
+    empresaId: e.empresaId, usuarioId: e.usuarioId ?? null, tipo: tipoDoPreco(i.itemId), detalhe: textoDaTrilha(e.acao, e.nome, i.mudancas),
+  }));
+  if (tx) { await tx.empresaEvento.createMany({ data }); return; }
+  try { await prisma.empresaEvento.createMany({ data }); }
+  catch (erro) { console.error("[trilha] não gravou o preço", e.empresaId, erro); }
 }
 
 /** A exportação: o que saiu, quantas linhas e em que formato (o arquivo já traz só o que a pessoa pode ver) */

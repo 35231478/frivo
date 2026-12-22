@@ -22,6 +22,6 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
 
   await prisma.contaBancaria.delete({ where: { id } });
-  await registrarTrilha({ empresaId, usuarioId: g.sessao.user.id, grupo: "CADASTRO", acao: "Excluiu a conta bancária", nome: conta.nome });
+  await registrarTrilha({ empresaId, usuarioId: g.sessao.user.id, grupo: "CADASTRO_FINANCEIRO", acao: "Excluiu a conta bancária", nome: conta.nome });
   return NextResponse.json({ ok: true });
 }

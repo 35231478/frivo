@@ -46,7 +46,7 @@ import { lerDanfe, valoresDaNota, type ValoresNota } from "@/lib/compras/danfe";
 import { motivoNaoDescartarNota, motivoNaoRestaurarNota, msgNotaJaImportadaDeNovo } from "@/lib/cadastros/regras-arquivar";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
-import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { registrarPrecos } from "@/lib/auditoria/trilha-server";
 import { mudou } from "@/lib/auditoria/trilha";
 
 /** Recusa com status HTTP e dados extras (ex.: a nota que já existe). */
@@ -633,7 +633,7 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
       }
       await tx.produto.update({ where: { id: it.produtoId!, empresaId }, data: { valorPadrao: preco, margemVenda: margem } });
       const m = mudou("Valor padrão", it.produto!.valorPadrao, preco, "moeda");
-      if (m) await registrarTrilha({ empresaId, usuarioId, grupo: "PRECO", acao: "Alterou o produto", nome: it.produto!.nome, mudancas: [m, "Preço definido na nota de compra"] }, tx);
+      if (m) await registrarPrecos({ empresaId, usuarioId, acao: "Alterou o preço", itens: [{ itemId: it.produtoId!, mudancas: [m, "Pela nota de compra"] }] }, tx);
       precosAplicados.push({ produtoId: it.produtoId!, produto: it.produto!.nome, precoAnterior: it.produto!.valorPadrao == null ? null : Number(it.produto!.valorPadrao), preco, margem });
     }
 

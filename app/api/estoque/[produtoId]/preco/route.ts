@@ -5,7 +5,7 @@ import { custosMedios } from "@/lib/estoque/custo";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { arred2, margemSobreVenda, markupSobreCusto, precoPorMargem, precoVendaSchema } from "@/lib/estoque/preco";
-import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { registrarPrecos } from "@/lib/auditoria/trilha-server";
 import { mudou } from "@/lib/auditoria/trilha";
 
 type Params = { params: Promise<{ produtoId: string }> };
@@ -35,7 +35,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const margemVenda = d.modo === "margem" ? arred2(d.margem) : null;
   await prisma.produto.update({ where: { id: produtoId, empresaId }, data: { valorPadrao: preco, margemVenda } });
   const m = mudou("Valor padrão", produto.valorPadrao, preco, "moeda");
-  if (m) await registrarTrilha({ empresaId, usuarioId: guard.session.user!.id, grupo: "PRECO", acao: "Alterou o produto", nome: produto.nome, mudancas: [m] });
+  if (m) await registrarPrecos({ empresaId, usuarioId: guard.session.user!.id, acao: "Alterou o preço", itens: [{ itemId: produtoId, mudancas: [m, "Pelo estoque"] }] });
 
   // Custo, margem e markup voltam só para quem pode ver custo de compra (lib/estoque/custo-acesso); a tela usa só o preço
   const u = guard.session.user!;

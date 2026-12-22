@@ -26,7 +26,7 @@ import {
 } from "@/lib/financeiro/historico";
 import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
-import { lerTrilha } from "@/lib/auditoria/trilha";
+import { linhaDaTrilha, nomesDaEmpresa } from "@/lib/auditoria/historico-server";
 
 export const LIMITE_POR_FONTE = 1000;
 
@@ -103,8 +103,7 @@ export async function historicoDaEmpresa(empresaId: string, faixa: { gte?: Date 
     }) : [],
   ]);
   // empresa_eventos guarda só o id da pessoa: o nome sai da mesma empresa
-  const ids = [...new Set(trilha.flatMap((t) => (t.usuarioId ? [t.usuarioId] : [])))];
-  const pessoas = new Map(ids.length ? (await prisma.usuario.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true } })).map((u) => [u.id, u.nome]) : []);
+  const pessoas = await nomesDaEmpresa(empresaId, trilha.map((t) => t.usuarioId));
 
   // Sem a permissão Folha: o lançamento de folha fica sem o nome, o detalhe, o valor e o link
   const folha = await folhaOculta(empresaId, semFolha);
@@ -183,13 +182,7 @@ export async function historicoDaEmpresa(empresaId: string, faixa: { gte?: Date 
     acao: `Excluiu a transferência ${entreAspas(t.descricao)}`, detalhe: `De ${t.contaOrigem.nome} para ${t.contaDestino.nome}`,
     valor: num(t.valor), sentido: null, href: null, lado: null,
   });
-  for (const t of trilha) {
-    const { acao, mudancas } = lerTrilha(t.tipo, t.detalhe);
-    linhas.push({
-      id: `trilha:${t.id}`, fonte: "trilha", quando: iso(t.criadoEm), usuario: t.usuarioId ? pessoas.get(t.usuarioId) ?? "Suporte do Frivo" : null,
-      acao, detalhe: mudancas.join("; ") || null, mudancas, valor: null, sentido: null, href: null, lado: null,
-    });
-  }
+  for (const t of trilha) linhas.push(linhaDaTrilha(t, pessoas));
   return ordenarHistorico(linhas.map((l) => (l.href && daFolha.has(l.href) ? { ...l, detalhe: null, valor: null, href: null } : l)));
 }
 

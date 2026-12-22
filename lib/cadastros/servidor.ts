@@ -10,8 +10,9 @@ import { AVISO_SEM_USO } from "@/lib/cadastros/impacto-textos";
 import { erroNomeRepetido } from "@/lib/cadastros/nome-repetido";
 import { vinculosDoRegistro } from "@/lib/cadastros/vinculos";
 import { idsSemAcento } from "@/lib/busca-sem-acento";
-import { registrarTrilha } from "@/lib/auditoria/trilha-server";
-import { grupoDoCadastro, mudancasDoCadastro, oCadastro } from "@/lib/auditoria/cadastro";
+import { registrarPrecos, registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { grupoDoCadastro, mudancasDoCadastro, oCadastro, separarPreco } from "@/lib/auditoria/cadastro";
+import { precosDaTabela } from "@/lib/auditoria/trilha";
 
 /**
  * Cadastros padronizados — lado do servidor (Prisma). Toda operação recebe o empresaId da SESSÃO;
@@ -142,12 +143,26 @@ export async function criarCadastro(def: DefCadastro, ator: Ator, corpo: unknown
   if (!r.ok) return r;
   const criado = (await obterBruto(def, ator.empresaId, String(r.item.id))) ?? r.item;
   await naTrilha(def, ator, `Criou ${oCadastro(def)}`, criado, mudancasDoCadastro(def, {}, criado).map((m) => m.replace(": — → ", ": ")));
+  await precosNaTrilha(def, ator, {}, criado);
   return { ok: true, item: limpar(def, r.item) };
 }
 
 /** Quem criou, mudou ou excluiu o cadastro, com o antes e o depois (lib/auditoria/trilha) */
-function naTrilha(def: DefCadastro, ator: Pick<Ator, "id" | "empresaId">, acao: string, registro: Record<string, unknown>, mudancas: string[] = []) {
-  return registrarTrilha({ empresaId: ator.empresaId, usuarioId: ator.id, grupo: grupoDoCadastro(def.entidade, mudancas), acao, nome: String(registro.nome ?? ""), mudancas });
+async function naTrilha(def: DefCadastro, ator: Pick<Ator, "id" | "empresaId">, acao: string, registro: Record<string, unknown>, mudancas: string[]) {
+  const quem = { empresaId: ator.empresaId, usuarioId: ator.id };
+  const { preco, resto } = separarPreco(def.entidade, mudancas);
+  if (preco.length) await registrarPrecos({ ...quem, acao: acao.startsWith("Criou") ? acao : "Alterou o preço", itens: [{ itemId: String(registro.id), mudancas: preco }] });
+  // Criar sempre fica no histórico do cadastro; na edição, só se mudou algo além do preço
+  if (resto.length || !preco.length || acao.startsWith("Criou")) await registrarTrilha({ ...quem, grupo: grupoDoCadastro(def.entidade), acao, nome: String(registro.nome ?? ""), mudancas: resto });
+}
+
+/** A tabela de preços: o preço de cada item vai para a ficha do produto ou serviço */
+async function precosNaTrilha(def: DefCadastro, ator: Pick<Ator, "id" | "empresaId">, antes: Record<string, unknown>, depois: Record<string, unknown>) {
+  if (def.entidade !== "tabelas-preco") return;
+  await registrarPrecos({
+    empresaId: ator.empresaId, usuarioId: ator.id, acao: "Alterou o preço na tabela", nome: String(depois.nome ?? antes.nome ?? ""),
+    itens: precosDaTabela(antes.itens, depois.itens).map((p) => ({ itemId: p.id, mudancas: [p.mudanca] })),
+  });
 }
 
 /** Edição PARCIAL: só os campos enviados mudam (nunca zera o que não veio). Campo desconhecido = 400. */
@@ -170,6 +185,7 @@ export async function editarCadastro(def: DefCadastro, ator: Ator, id: string, c
   const depois = (await obterBruto(def, ator.empresaId, id)) ?? r.item;
   const mudancas = mudancasDoCadastro(def, existente, depois, Object.keys(data));
   if (mudancas.length) await naTrilha(def, ator, `Alterou ${oCadastro(def)}`, existente, mudancas);
+  await precosNaTrilha(def, ator, existente, depois);
   return { ok: true, item: limpar(def, r.item) };
 }
 

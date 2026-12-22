@@ -1,7 +1,8 @@
 /**
  * Auditoria (histórico): toda ação sensível fica com quem, quando, antes e depois. PostgreSQL real e as rotas de verdade.
  *  - O que não tinha registro (perfil, usuário, preço, comissão, folha, fatura, repetição, exclusão, exportação) agora
- *    aparece no Financeiro › Histórico; sem mudança, nada é gravado.
+ *    aparece; sem mudança, nada é gravado. Acesso e cadastros em Configurações › Histórico (só o administrador), preço na
+ *    ficha do produto ou serviço, e no Financeiro só o que é financeiro.
  *  - Cada assunto só para quem tem a permissão dele; nada de uma empresa aparece na outra; senha e custo nunca entram.
  *  - O orçamento guarda na linha do tempo dele o cancelar, o reabrir (também em massa, sem repetir) e o valor.
  *
@@ -11,7 +12,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { NextRequest } from "next/server";
 import { PRESETS, pode, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import {
-  diferencaDeItensDaTabela, diferencaDePermissoes, diferencas, grupoDoTipo, lerTrilha, mudou, textoDaTrilha, tiposVisiveis,
+  diferencaDePermissoes, diferencas, grupoDoTipo, lerTrilha, mudou, precosDaTabela, textoDaTrilha, tiposDoFinanceiro, TIPOS_CONFIGURACOES,
 } from "@/lib/auditoria/trilha";
 import { URL_PG, bancoDeTeste } from "../util/modulos-pg";
 
@@ -31,22 +32,28 @@ describe("o texto da trilha", () => {
   });
   it("grava e lê de volta; a lista grande tem limite", () => {
     const t = textoDaTrilha("Alterou o produto", "Gás\nR410A", ["a: 1 → 2", "", "b: 1 → 2"]);
-    expect(lerTrilha("TRILHA_PRECO", t)).toEqual({ acao: "Alterou o produto “Gás R410A”", mudancas: ["a: 1 → 2", "b: 1 → 2"] });
+    expect(lerTrilha("TRILHA_CADASTRO", t)).toEqual({ acao: "Alterou o produto “Gás R410A”", mudancas: ["a: 1 → 2", "b: 1 → 2"] });
     expect(textoDaTrilha("X", null, Array.from({ length: 70 }, (_, i) => `c${i}`)).split("\n").at(-1)).toBe("e mais 10");
   });
   it("permissões com o nome da tela e itens da tabela de preços", () => {
     const m = diferencaDePermissoes({ ordens: { excluir: true } }, { ordens: { excluir: false }, financeiro: { folha: true } });
     expect(m).toHaveLength(2);
     expect(m.some((x) => x.endsWith("ligada → desligada")) && m.some((x) => x.endsWith("desligada → ligada"))).toBe(true);
-    const item = (id: string, valorFixo: number) => ({ produtoId: id, tipoPreco: "VALOR_FIXO", valorFixo, produto: { nome: id } });
-    expect(diferencaDeItensDaTabela([item("A", 10), item("B", 5)], [item("A", 12), item("C", 7)]).map(plano)).toEqual([
-      "A: R$ 10,00 → R$ 12,00", "C: incluído, R$ 7,00", "B: retirado, era R$ 5,00",
+    const item = (id: string, valorFixo: number) => ({ produtoId: id, tipoPreco: "VALOR_FIXO", valorFixo });
+    expect(precosDaTabela([item("A", 10), item("B", 5)], [item("A", 12), item("C", 7)]).map((p) => [p.id, plano(p.mudanca)])).toEqual([
+      ["A", "Preço: R$ 10,00 → R$ 12,00"], ["C", "Incluído na tabela: R$ 7,00"], ["B", "Retirado da tabela, era R$ 5,00"],
     ]);
   });
-  it("cada grupo pede a permissão dele; evento de fora da trilha não entra", () => {
-    const de = (p: Permissoes, role = "OPERADOR") => tiposVisiveis((m, a) => pode(p, m, a, role));
-    expect(de(permissoesTotais())).toEqual(expect.arrayContaining(["TRILHA_ACESSO", "TRILHA_FOLHA", "PRECO_TABELA_FATURA"]));
-    expect(de({ financeiro: { visualizar: true, fluxoCaixa: true } } as Permissoes)).toEqual(["TRILHA_DESPESA"]);
+  it("no Financeiro só o financeiro, com a permissão de cada assunto; evento de fora da trilha não entra", () => {
+    const de = (p: Permissoes, role = "OPERADOR") => tiposDoFinanceiro((m, a) => pode(p, m, a, role)).sort();
+    expect(de(permissoesTotais(), "ADMIN")).toEqual([
+      "PRECO_TABELA_FATURA", "TRILHA_CADASTRO_FINANCEIRO", "TRILHA_COMISSAO", "TRILHA_DESPESA", "TRILHA_FATURA", "TRILHA_FOLHA", "TRILHA_NOTA",
+    ]);
+    expect(de({ financeiro: { visualizar: true, fluxoCaixa: true } } as Permissoes)).toEqual(["TRILHA_CADASTRO_FINANCEIRO", "TRILHA_DESPESA"]);
+    // Nenhum tipo nas duas páginas; acesso, cadastro e exportação só em Configurações
+    const config = TIPOS_CONFIGURACOES.map((t) => t.value);
+    expect(config).toEqual(expect.arrayContaining(["TRILHA_ACESSO", "TRILHA_CADASTRO", "TRILHA_EXPORTACAO"]));
+    expect(config.filter((t) => de(permissoesTotais(), "ADMIN").includes(t))).toEqual([]);
     expect(grupoDoTipo("DADOS_ALTERADOS")).toBeNull();
     expect(grupoDoTipo("TRILHA_INVENTADO")).toBeNull();
   });
@@ -68,9 +75,14 @@ async function chamar(rota: string, metodo: string, corpo?: unknown, params: Rec
 describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", () => {
   let prisma: any;
   let historicoDaEmpresa: typeof import("@/lib/financeiro/historico-server").historicoDaEmpresa;
-  const TODOS = tiposVisiveis(() => true);
-  const trilha = async (empresaId = "e1", tipos = TODOS) =>
-    (await historicoDaEmpresa(empresaId, {}, false, tipos)).filter((l) => l.fonte === "trilha").map((l) => ({ usuario: l.usuario, quando: l.quando, acao: l.acao, mudancas: (l.mudancas ?? []).map(plano) }));
+  let H: typeof import("@/lib/auditoria/historico-server");
+  const FINANCEIRO = tiposDoFinanceiro(() => true);
+  const FILTRO = { q: "", pessoa: "", tipo: "", dir: "desc" as const, pagina: 1, porPagina: 50 };
+  /** Tudo o que as páginas mostram; com `tipos`, só o Financeiro com esses tipos */
+  const trilha = async (empresaId = "e1", tipos?: string[]) => [
+    ...(tipos ? [] : (await H.historicoDeConfiguracoes(empresaId, FILTRO)).linhas),
+    ...(await historicoDaEmpresa(empresaId, {}, false, tipos ?? FINANCEIRO)).filter((l) => l.fonte === "trilha"),
+  ].map((l) => ({ usuario: l.usuario, quando: l.quando, acao: l.acao, mudancas: (l.mudancas ?? []).map(plano) }));
   /** A única linha gravada desde a limpeza, já conferida em quem e quando */
   const unica = async () => {
     const ls = await trilha();
@@ -80,8 +92,16 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
     return ls[0];
   };
 
+  /** O histórico de preço, pela rota que a ficha chama */
+  const precos = async (entidade: string, id: string) => {
+    const r = await chamar("cadastros/[entidade]/[id]/precos", "GET", undefined, { entidade, id });
+    expect(r.status, r.texto).toBe(200);
+    return r.json.linhas.map((l: any) => ({ acao: l.acao, usuario: l.usuario, mudancas: l.mudancas.map(plano) }));
+  };
+
   beforeAll(async () => {
     prisma = await banco.subir();
+    H = await import("@/lib/auditoria/historico-server");
     ({ historicoDaEmpresa } = await import("@/lib/financeiro/historico-server"));
     await prisma.empresa.createMany({ data: [
       { id: "e1", nome: "Clima Fictícia", cnpj: "1", email: "e@x.com" }, { id: "e2", nome: "Outra Fictícia", cnpj: "2", email: "o@x.com" },
@@ -97,6 +117,8 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
     ] });
     await prisma.cliente.createMany({ data: [{ id: "c1", empresaId: "e1", nome: "Colégio Fictício", cpfCnpj: "11.111.111/0001-11" }] });
     await prisma.produto.createMany({ data: [{ id: "p1", empresaId: "e1", nome: "Gás R410A", codigo: 1, valorPadrao: 100, margemVenda: 41 }] });
+    await prisma.servico.createMany({ data: [{ id: "s1", empresaId: "e1", nome: "Higienização", valorPadrao: 200 }] });
+    await prisma.produto.createMany({ data: [{ id: "p2", empresaId: "e2", nome: "Da outra", codigo: 1, valorPadrao: 5 }] });
     await prisma.tecnico.createMany({ data: [{ id: "t1", empresaId: "e1", nome: "Téo Fictício", cpf: "000.000.000-00", telefone: "1", salario: 2000 }] });
   }, 240_000);
   afterAll(() => banco.descer());
@@ -125,17 +147,87 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
     expect(await unica()).toMatchObject({ acao: "Inativou o usuário “Caio Fictício”", mudancas: ["Situação: Ativo → Inativo"] });
   });
 
-  it("preço: pelo cadastro e pelo estoque; o custo nunca vai com o valor", async () => {
+  it("preço: fica na ficha do produto, por qualquer caminho, e não nas páginas; o custo nunca vai com o valor", async () => {
     expect((await chamar("cadastros/[entidade]/[id]", "PATCH", { valorPadrao: 120 }, { entidade: "produtos", id: "p1" })).status).toBe(200);
-    const l = await unica();
-    expect(l.acao).toBe("Alterou o produto “Gás R410A”");
-    expect(l.mudancas).toContain("Valor padrão: R$ 100,00 → R$ 120,00");
-    expect(JSON.stringify(l)).not.toMatch(/argem/);
-    expect((await prisma.empresaEvento.findMany())[0].tipo).toBe("TRILHA_PRECO");
-    await prisma.empresaEvento.deleteMany({});
     const r = await chamar("estoque/[produtoId]/preco", "PUT", { modo: "preco", preco: 150 }, { produtoId: "p1" });
-    if (r.status === 200) expect((await unica()).mudancas).toEqual(["Valor padrão: R$ 120,00 → R$ 150,00"]);
-    else throw new Error(`${r.status} ${r.texto}`);
+    expect(r.status, r.texto).toBe(200);
+    const { aplicarReajuste, desfazerReajuste } = await import("@/lib/produtos/reajuste-server");
+    const lote = await aplicarReajuste("e1", "uA", { ids: ["p1"], tipo: "PERCENTUAL", valor: 10, motivo: "Fornecedor" } as any);
+    await desfazerReajuste("e1", "uA", lote.reajusteId!);
+    const ls = await precos("produtos", "p1");
+    expect(ls.map((l: any) => [l.acao, l.mudancas[0], l.usuario])).toEqual([
+      ["Desfez o reajuste de preço", "Valor padrão: R$ 165,00 → R$ 150,00", "Ana Fictícia"],
+      ["Reajustou o preço em lote", "Valor padrão: R$ 150,00 → R$ 165,00", "Ana Fictícia"],
+      ["Alterou o preço", "Valor padrão: R$ 120,00 → R$ 150,00", "Ana Fictícia"],
+      ["Alterou o preço", "Valor padrão: R$ 100,00 → R$ 120,00", "Ana Fictícia"],
+    ]);
+    expect(ls[1].mudancas).toEqual(expect.arrayContaining(["Motivo: Fornecedor", expect.stringMatching(/^Reajuste desfeito em /)]));
+    expect(JSON.stringify(ls)).not.toMatch(/argem/);
+    expect(await trilha()).toEqual([]);
+  });
+
+  it("preço na tabela: cada item na ficha dele (editar, reajustar e desfazer); em Configurações, só quantos mudaram", async () => {
+    const itens = (p: number, s: number) => [{ produtoId: "p1", tipoPreco: "VALOR_FIXO", valorFixo: p }, { servicoId: "s1", tipoPreco: "VALOR_FIXO", valorFixo: s }];
+    const c = await chamar("cadastros/[entidade]", "POST", { nome: "Atacado", itens: itens(90, 180) }, { entidade: "tabelas-preco" });
+    expect(c.status, c.texto).toBe(201);
+    await prisma.empresaEvento.deleteMany({});
+    const e = await chamar("cadastros/[entidade]/[id]", "PATCH", { itens: itens(95, 180) }, { entidade: "tabelas-preco", id: c.json.id });
+    expect(e.status, e.texto).toBe(200);
+    expect(await unica()).toMatchObject({ acao: "Alterou a tabela de preços “Atacado”", mudancas: ["Preços: 1 item alterado"] });
+    expect(await precos("servicos", "s1")).toEqual([]);
+    const { reajustarTabela, desfazerReajuste } = await import("@/lib/precos/reajuste-tabela-server");
+    const o = { empresaId: "e1", usuarioId: "uA", tabelaId: c.json.id };
+    expect((await reajustarTabela({ ...o, corpo: { tipo: "PERCENTUAL", valor: 10, motivo: "Reajuste anual", previa: false } })).ok).toBe(true);
+    expect((await desfazerReajuste({ ...o, previa: false })).ok).toBe(true);
+    expect((await precos("servicos", "s1")).map((l: any) => [l.acao, ...l.mudancas])).toEqual([
+      ["Desfez o reajuste na tabela “Atacado”", "Preço: R$ 198,00 → R$ 180,00"],
+      ["Reajustou o preço na tabela “Atacado”", "Preço: R$ 180,00 → R$ 198,00", "Motivo: Reajuste anual"],
+    ]);
+    expect((await prisma.empresaEvento.findMany({ where: { tipo: "TRILHA_PRECO:p1" } }))).toHaveLength(3);
+  });
+
+  it("a ficha: outra empresa recebe 404; quem não vê o cadastro, 403; outro cadastro não tem preço", async () => {
+    const status = async (entidade: string, id: string) => (await chamar("cadastros/[entidade]/[id]/precos", "GET", undefined, { entidade, id })).status;
+    expect(await status("produtos", "p2")).toBe(404);
+    expect(await status("cargos", "x")).toBe(404);
+    como("e2");
+    expect(await status("produtos", "p1")).toBe(404);
+    como("e1", { ordens: { visualizar: true } }, "OPERADOR");
+    expect(await status("produtos", "p1")).toBe(403);
+  });
+
+  it("Configurações › Histórico: filtro por pessoa, tipo e período, pesquisa sem acento e páginas", async () => {
+    const { registrarTrilha } = await import("@/lib/auditoria/trilha-server");
+    const g = (usuarioId: string, grupo: any, acao: string, nome: string) => registrarTrilha({ empresaId: "e1", usuarioId, grupo, acao, nome });
+    await g("uA", "ACESSO", "Alterou o usuário", "Caio"); await g("uC", "CADASTRO", "Excluiu o cargo", "Instalação"); await g("uB", "EXPORTACAO", "Exportou", "Clientes");
+    await g("uA", "FATURA", "Excluiu a fatura", "21");
+    await prisma.empresaEvento.create({ data: { empresaId: "e1", usuarioId: "uA", tipo: "TRILHA_ACESSO", detalhe: "Antigo", criadoEm: new Date("2020-01-01") } });
+    const ver = async (f: object) => (await H.historicoDeConfiguracoes("e1", { ...FILTRO, ...f })).linhas.map((l) => l.acao);
+    expect(await ver({})).toEqual(["Exportou “Clientes”", "Excluiu o cargo “Instalação”", "Alterou o usuário “Caio”", "Antigo"]);
+    expect(await ver({ pessoa: "uC" })).toEqual(["Excluiu o cargo “Instalação”"]);
+    expect(await ver({ pessoa: "suporte" })).toEqual(["Exportou “Clientes”"]);
+    expect(await ver({ tipo: "TRILHA_ACESSO", gte: new Date("2021-01-01") })).toEqual(["Alterou o usuário “Caio”"]);
+    // Tipo de fora da página pedido no endereço não abre o financeiro
+    expect(await ver({ tipo: "TRILHA_FATURA" })).toHaveLength(4);
+    expect(await ver({ q: "instalacao" })).toEqual(["Excluiu o cargo “Instalação”"]);
+    expect(await ver({ q: "caio fict" })).toEqual(["Excluiu o cargo “Instalação”"]);
+    expect(await ver({ dir: "asc", porPagina: 3, pagina: 9 })).toEqual(["Exportou “Clientes”"]);
+    const { pessoas } = await H.historicoDeConfiguracoes("e1", FILTRO);
+    expect(pessoas.map((p) => p.label)).toEqual(["Ana Fictícia", expect.stringMatching(/^Caio Fictício/), "Suporte do Frivo"]);
+  });
+
+  it("Configurações › Histórico: só o administrador ativo da empresa, conferido no banco", async () => {
+    const ve = (id: string, empresaId: string) => H.podeVerHistoricoDeConfiguracoes({ id, empresaId });
+    expect(await ve("uA", "e1")).toBe(true);
+    expect(await ve("uC", "e1")).toBe(false);
+    expect(await ve("uA", "e2")).toBe(false);
+    await prisma.usuario.update({ where: { id: "uA" }, data: { ativo: false } });
+    expect(await ve("uA", "e1")).toBe(false);
+    await prisma.usuario.update({ where: { id: "uA" }, data: { ativo: true } });
+    // A página recusa de verdade, mesmo com todas as permissões e o cookie dizendo administrador
+    sessao.atual = { user: { id: "uC", name: "Caio", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais() } };
+    const { default: Pagina } = await import("@/app/(dashboard)/configuracoes/historico/page");
+    await expect(Pagina({ searchParams: Promise.resolve({}) })).rejects.toThrow(/NEXT_REDIRECT/);
   });
 
   it("cadastro criado e excluído ficam com o nome, mesmo depois de sumir", async () => {
@@ -144,6 +236,7 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
     const { excluirSemUso } = await import("@/lib/cadastros/excluir-sem-uso");
     expect((await excluirSemUso("produtos", c.json.id, "e1", "uA")).ok).toBe(true);
     expect((await trilha()).map((l) => l.acao)).toEqual(["Excluiu o produto “Produto passageiro”", "Criou o produto “Produto passageiro”"]);
+    expect((await prisma.empresaEvento.findFirst({ where: { tipo: `TRILHA_PRECO:${c.json.id}` } })).detalhe.split("\n").map(plano)).toEqual(["Criou o produto", "Valor padrão: R$ 9,00"]);
   });
 
   it("comissão: a regra e o teto", async () => {
@@ -170,7 +263,7 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
     expect(l.acao).toBe("Alterou os dados de folha de “Téo Fictício”");
     expect(l.mudancas).toContain("Salário: R$ 2.000,00 → R$ 2.500,00");
     const semFolha = { financeiro: { visualizar: true, fluxoCaixa: true, medicoes: true } } as Permissoes;
-    expect(await trilha("e1", tiposVisiveis((m, a) => pode(semFolha, m, a, "OPERADOR")))).toEqual([]);
+    expect(await trilha("e1", tiposDoFinanceiro((m, a) => pode(semFolha, m, a, "OPERADOR")))).toEqual([]);
   });
 
   it("fatura em rascunho excluída: quem, qual e quanto", async () => {
@@ -256,8 +349,8 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
 
   it("uma empresa não vê a trilha da outra, nem pelo id do usuário", async () => {
     const { registrarTrilha } = await import("@/lib/auditoria/trilha-server");
-    await registrarTrilha({ empresaId: "e2", usuarioId: "uB", grupo: "PRECO", acao: "Alterou o produto", nome: "Da outra" });
-    await registrarTrilha({ empresaId: "e1", usuarioId: "uB", grupo: "PRECO", acao: "Alterou o produto", nome: "Daqui" });
+    await registrarTrilha({ empresaId: "e2", usuarioId: "uB", grupo: "CADASTRO", acao: "Alterou o produto", nome: "Da outra" });
+    await registrarTrilha({ empresaId: "e1", usuarioId: "uB", grupo: "CADASTRO", acao: "Alterou o produto", nome: "Daqui" });
     expect((await trilha("e1")).map((l) => [l.acao, l.usuario])).toEqual([["Alterou o produto “Daqui”", "Suporte do Frivo"]]);
     expect((await trilha("e2")).map((l) => l.usuario)).toEqual(["Beto Fictício"]);
   });
@@ -265,7 +358,7 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
   it("a trilha que falha fora da transação não derruba a ação já feita", async () => {
     const { registrarTrilha } = await import("@/lib/auditoria/trilha-server");
     const erro = vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(registrarTrilha({ empresaId: "nao-existe", usuarioId: null, grupo: "PRECO", acao: "X" })).resolves.toBeUndefined();
+    await expect(registrarTrilha({ empresaId: "nao-existe", usuarioId: null, grupo: "CADASTRO", acao: "X" })).resolves.toBeUndefined();
     expect(erro).toHaveBeenCalled();
     erro.mockRestore();
   });

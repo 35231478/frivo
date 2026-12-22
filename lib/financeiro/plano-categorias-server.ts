@@ -141,7 +141,7 @@ export async function editarCategoria(empresaId: string, id: string, d: Partial<
  */
 export async function excluirCategoria(empresaId: string, id: string, usuarioId?: string | null): Promise<"excluida" | "inativada"> {
   const atual = await prisma.categoriaFinanceira.findFirst({ where: { id, empresaId }, select: { nome: true, grupo: true } });
-  const trilha = (acao: string, mudancas: string[] = []) => registrarTrilha({ empresaId, usuarioId, grupo: "CADASTRO", acao, nome: atual?.nome, mudancas });
+  const trilha = (acao: string, mudancas: string[] = []) => registrarTrilha({ empresaId, usuarioId, grupo: "CADASTRO_FINANCEIRO", acao, nome: atual?.nome, mudancas });
   if (!atual) throw new ErroPlano("Categoria não encontrada.", 404);
   if (atual.grupo) {
     const dentro = await prisma.categoriaFinanceira.count({ where: { empresaId, grupoId: id } });
