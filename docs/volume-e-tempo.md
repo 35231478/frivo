@@ -75,7 +75,7 @@ As telas acima de 1 segundo, antes ou depois:
 | `/financeiro/custo-pessoal/colaborador` | 1,0 s | 1,0 s |
 | `/ordens/[id]` | 1,0 s | 1,1 s |
 
-Clientes que mais compram ficou igual: na repetição lado a lado, 1,6 s nas duas versões.
+Vendas por cliente ficou igual: na repetição lado a lado, 1,6 s nas duas versões.
 
 `/financeiro/faturar` foi medido sem nada a faturar no mês. Com 227 clientes a faturar, só o cálculo da lista foi de 22,1 s para 2,2 s.
 
