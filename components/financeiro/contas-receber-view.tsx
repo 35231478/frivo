@@ -160,7 +160,7 @@ const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
   { key: "A_VENCER", rotulo: "A vencer (R$)", cor: "text-acento" },
   { key: "RECEBIDO", rotulo: "Recebidos (R$)", cor: "text-ok-texto" },
   // "Perdas" fica fora da faixa (o total segue no painel de totais): 5, como no Conta Azul
-  { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta receber. A renegociação não soma de novo: entra a conta original." },
+  { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta receber; recebidos, pelo que já entrou, no todo ou em parte. A renegociação não soma de novo: entra a conta original." },
 ];
 
 /** O painel aberto (?conta= e o nível de cima, &painel=) não é filtro */

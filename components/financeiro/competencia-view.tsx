@@ -10,6 +10,7 @@ import {
   contaDaLinhaCompetencia, ROTULO_ORIGEM_COMPETENCIA, ORIGENS_COMPETENCIA, somaCompetencia,
   type LinhaCompetencia, type OrdemCompetencia, type TotaisCompetencia,
 } from "@/lib/financeiro/competencia";
+import { etiquetaDoRateio } from "@/lib/financeiro/rateio-filtro";
 import { type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { hrefImportarReceitas } from "@/lib/importacao/receitas";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
@@ -123,7 +124,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
     );
   };
   const Resumo = ({ l }: { l: LinhaCompetenciaTela }) => (
-    <ResumoLancamento descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome}
+    <ResumoLancamento descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome} etiqueta={etiquetaDoRateio(l)}
       extra={l.origemFrivo && <Link href={l.origemFrivo.href} className="shrink-0 text-primary-600 hover:underline pointer-events-auto" data-origem-frivo>{l.origemFrivo.rotulo}</Link>} />
   );
   const Condicao = ({ l }: { l: LinhaCompetenciaTela }) => (

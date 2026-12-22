@@ -11,6 +11,8 @@
 import type { FormaPagamento, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { chaveDiaCivil } from "@/lib/fuso";
+import { faixasDiaOuInstante, lerPeriodo } from "@/lib/periodo";
 import { formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { motivoNaoReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
@@ -221,15 +223,26 @@ async function quitarMedicaoDaObra(tx: Prisma.TransactionClient, projetoMedicaoI
 type Faixa = { gte: Date; lte?: Date; lt?: Date };
 
 /**
+ * A faixa de dias civis (meia-noite UTC) numa coluna que também guarda data com hora: o recebimento gravado às 22h de
+ * 31/10 em Brasília (01h de 01/11 em UTC) é de outubro, como no extrato e no saldo (lib/financeiro/movimentos).
+ */
+export function faixasDeDias(f: Faixa) {
+  const fim = f.lt ?? new Date(f.lte!.getTime() + 1);
+  const dias = { de: chaveDiaCivil(f.gte), ate: chaveDiaCivil(new Date(fim.getTime() - 86_400_000)) };
+  return faixasDiaOuInstante(lerPeriodo(dias)) ?? [];
+}
+
+/**
  * Recebido no período (painel, dashboard): cada recebimento pela data dele + as contas RECEBIDAS
  * antigas (sem recebimento gravado, valorRecebido 0) pelo valor e pela data de recebimento.
  */
 export async function recebidoNoPeriodo(empresaId: string, faixa: Faixa, db: Db = prisma) {
+  const OR = (coluna: string) => faixasDeDias(faixa).map((f) => ({ [coluna]: f }));
   const [rec, antigas] = await Promise.all([
-    // Estornado não entrou (baixa errada desfeita)
+    // Estornado não entrou (baixa errada desfeita); conta cancelada ou excluída fica fora, como no extrato e no saldo
     // O dinheiro que entrou: o valor que abateu a conta, mais juros e multa, menos desconto e tarifa
-    db.contaReceberRecebimento.aggregate({ where: { empresaId, data: faixa, estornadoEm: null }, _sum: { valor: true, jurosMulta: true, desconto: true, tarifa: true }, _count: true }),
-    db.contaReceber.aggregate({ where: { empresaId, status: "RECEBIDO", valorRecebido: 0, dataRecebimento: faixa }, _sum: { valor: true }, _count: true }),
+    db.contaReceberRecebimento.aggregate({ where: { empresaId, OR: OR("data"), estornadoEm: null, contaReceber: { excluidaEm: null, status: { not: "CANCELADO" } } }, _sum: { valor: true, jurosMulta: true, desconto: true, tarifa: true }, _count: true }),
+    db.contaReceber.aggregate({ where: { empresaId, status: "RECEBIDO", valorRecebido: 0, excluidaEm: null, OR: OR("dataRecebimento") }, _sum: { valor: true }, _count: true }),
   ]);
   return {
     valor: Math.round((dinheiroDoRecebimento(rec._sum) + Number(antigas._sum.valor ?? 0)) * 100) / 100,

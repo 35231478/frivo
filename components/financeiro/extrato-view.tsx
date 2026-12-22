@@ -11,7 +11,8 @@ import {
   etiquetaDaLinha, ORIGENS_EXTRATO, pessoaDaLinha, ROTULO_AGENDAMENTO_EXTRATO, ROTULO_ORIGEM_EXTRATO, ROTULO_RECORRENCIA_EXTRATO, ROTULO_SITUACAO_EXTRATO,
   ROTULO_TIPO_EXTRATO, tipoDaLinha, type CardExtrato, type LinhaExtrato, type SituacaoExtrato, type TotaisExtrato,
 } from "@/lib/financeiro/extrato";
-import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import { categoriasDaLinha, centrosDaLinha, etiquetaDoRateio } from "@/lib/financeiro/rateio-filtro";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { BarraPeriodo, CardResumo, GradeCards, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro } from "@/components/listagem/barra-filtros";
@@ -47,7 +48,10 @@ import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar
 /** Uma linha do extrato já pronta para a tela (sem o que a tela não usa) */
 export type LinhaExtratoTela = Pick<LinhaExtrato,
   "id" | "origem" | "tipo" | "dia" | "valor" | "saldo" | "realizada" | "situacao" | "numero" | "descricao" | "nome" | "parcela"
-  | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId" | "conciliada" | "comprovante" | "contaBancariaId" | "lancamento">;
+  | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId" | "conciliada" | "comprovante" | "contaBancariaId" | "lancamento"> & {
+  /** Obrigatório de propósito: sem ele a conta rateada mostraria só a primeira categoria */
+  rateio: LinhaExtrato["rateio"];
+};
 
 export interface FiltrosExtratoTela {
   q: string; card: string; categoria: string; centro: string; pessoa: string; situacao: string; tipo: string; conciliacao?: string;
@@ -249,7 +253,7 @@ function ExtratoTela(p: ExtratoViewProps) {
   };
   const Resumo = ({ l }: { l: LinhaExtratoTela }) => (
     <ResumoLancamento descricao={l.descricao} parcela={l.parcela} conta={l} categorias={categorias} nome={l.nome}
-      etiqueta={etiquetaDaLinha(l)} />
+      etiqueta={etiquetaDaLinha(l) ?? etiquetaDoRateio(l)} />
   );
 
   const comFiltro = Object.values(filtros).some((v) => !!v);
@@ -471,8 +475,8 @@ function ExtratoTela(p: ExtratoViewProps) {
                 recorrencia: <span className={PLANILHA.apagado}>{l.lancamento ? (l.lancamento.recorrente ? "Sim" : "Não") : ""}</span>,
                 forma: <span className={PLANILHA.apagado}>{l.lancamento?.forma ? LABELS_FORMA_PAGAMENTO[l.lancamento.forma] ?? l.lancamento.forma : ""}</span>,
                 pessoa: <span className={PLANILHA.apagado} title={pessoaDaLinha(l)}>{pessoaDaLinha(l)}</span>,
-                categoria: <span className={PLANILHA.apagado}>{categoriaDaConta(l, categorias)?.nome ?? ""}</span>,
-                centro: <span className={PLANILHA.apagado}>{nomeCentro(l.centroCustoId)}</span>,
+                categoria: <span className={PLANILHA.apagado}>{categoriasDaLinha(l, categorias)}</span>,
+                centro: <span className={PLANILHA.apagado}>{centrosDaLinha(l, nomeCentro)}</span>,
                 tipo: <span className={PLANILHA.apagado}>{tipoTexto(l)}</span>,
                 codigo: <span className={PLANILHA.codigo}>{l.numero}</span>,
                 acoes: <Acoes l={l} />,
