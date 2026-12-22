@@ -153,6 +153,23 @@ describe.skipIf(!URL_PG)("Contas a Receber — período e cards (PostgreSQL real
     expect(await linhas("?card=VENCIDO")).toBe(1);
   });
 
+  it("caçada FI-3: status financeiro do cliente: valores só para quem vê o financeiro; quem só vê Clientes recebe o status", async () => {
+    const { GET } = await import("@/app/api/clientes/[id]/status-financeiro/route");
+    const { montarPermissoes } = await import("@/lib/permissoes");
+    const ler = async () => (await GET(new NextRequest("http://localhost/api/clientes/c1/status-financeiro"), { params: Promise.resolve({ id: "c1" }) })).json();
+    const comTudo = await ler();
+    expect(comTudo).toMatchObject({ status: "INADIMPLENTE", valorEmAtraso: 500 });
+    expect(comTudo).toHaveProperty("totalProximos30Dias");
+    const antes = sessao.atual;
+    sessao.atual = { user: { ...antes.user, permissoes: montarPermissoes({ clientes: ["visualizar"] }) } };
+    try {
+      const soClientes = await ler();
+      expect(soClientes.status).toBe("INADIMPLENTE");
+      expect(soClientes).not.toHaveProperty("valorEmAtraso");
+      expect(soClientes).not.toHaveProperty("totalProximos30Dias");
+    } finally { sessao.atual = antes; }
+  });
+
   it("caçada FI-2: com o módulo Financeiro desligado, exportar é recusado como a tela", async () => {
     const { GET } = await import("@/app/api/contas-receber/exportar/route");
     const { esquecerModulos } = await import("@/lib/modulos/servidor");

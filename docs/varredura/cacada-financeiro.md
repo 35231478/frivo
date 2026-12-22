@@ -4,7 +4,7 @@ Varredura de Contas a receber, Extrato, Conciliação, Fluxo de caixa, Painel fi
 financeiras, Renegociação e Perda. Contas a pagar ficou de fora, porque a outra sessão está nela (D-09, D-13, D-14,
 D-15).
 
-Os dois defeitos corrigidos são da API: não aparecem em nenhuma tela, então não há print antes e depois. A prova é o
+Os três defeitos corrigidos são da API: não aparecem em nenhuma tela, então não há print antes e depois. A prova é o
 teste em PostgreSQL real (`frivo_teste`), que falha no master e passa neste ramo.
 
 ## Corrigidos
@@ -33,7 +33,20 @@ teste em PostgreSQL real (`frivo_teste`), que falha no master e passa neste ramo
 - **Teste:** `receber-periodo-pg` › "caçada FI-2…" (403 com o módulo desligado). Falha sem a correção (200).
 - **Prints:** sem tela (a rota da API).
 
+### FI-3. O status financeiro do cliente mostrava os valores a quem só vê Clientes
+- **Reproduzir:**
+  1. Entre com um perfil que tem Clientes, mas não Contas a receber nem Faturas.
+  2. Na ficha do cliente, o cabeçalho mostra só "Inadimplente", sem valor, como manda a regra da ficha.
+  3. Abra `/api/clientes/<id>/status-financeiro` (a Nova OS chama essa rota). Ela devolve `valorEmAtraso` e `totalProximos30Dias`.
+- **Correção:**
+  - A rota usa a mesma regra da ficha (`veFinanceiroDoCliente` + módulo Financeiro ligado).
+  - Sem essa permissão, devolve só o status e o alerta de perdas, que é o mesmo da ficha.
+- **Teste:** `receber-periodo-pg` › "caçada FI-3…". Falha sem a correção (o valor vinha).
+- **Prints:** sem tela (a rota da API; a ficha já escondia).
+
 ## Registrado, sem correção
+
+- **Contas a pagar › Exportar** tem o mesmo buraco do FI-2. É da sessão de Contas a pagar; avisei a sessão.
 
 - **D-xx: o recebimento com data antes do saldo inicial da conta some da DRE de caixa e do fluxo mensal.**
   - A DRE (`dre-server`), o fluxo mensal e a análise por categorias filtram `realizada && movimentaSaldo`, e `movimentaSaldo` é falso antes do `saldoInicialEm` da conta (`lib/financeiro/extrato.ts`).
