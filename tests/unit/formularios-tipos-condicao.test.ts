@@ -342,7 +342,7 @@ describe("app do técnico: os tipos novos", () => {
     expect(email).toEqual([]);
     act(() => root.unmount()); caixa.remove();
     const hora = await campo({ tipo: "HORA" });
-    await sair($("[data-resposta-hora]"), "14:30");
+    await digitar($("[data-resposta-hora] input"), "14:30");
     expect(hora).toEqual([{ resposta: "14:30" }]);
   });
 
