@@ -63,7 +63,8 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
       ["Avançado", true, ["Numeração de documentos", "Exportar dados"]],
     ]);
     // Usuário é quem administra o sistema; a equipe de campo (colaborador) tem a configuração dela
-    expect(sub("pessoas")).toEqual([["", false, ["Usuários", "Perfis de acesso"]]]);
+    // Acesso e contador, PR 4: o convite do contador fica junto de Usuários e Perfis
+    expect(sub("pessoas")).toEqual([["", false, ["Usuários", "Perfis de acesso", "Contador"]]]);
     expect(sub("equipe")).toEqual([["", false, ["App do colaborador", "Cargos", "Admissão digital", "Modelos de documento"]]]);
     expect(sub("operacao")).toEqual([
       ["Ordens de serviço", false, ["Tipos de OS", "Formulários", "Preferências", "Impressão da OS", "Envio do relatório", "Marcadores", "Classificações da atividade", "Motivos de pausa", "Etapas com prazo", "Pendências técnicas", "Retorno programado"]],

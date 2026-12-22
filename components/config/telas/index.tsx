@@ -25,6 +25,7 @@ import { TelaReguaCobranca } from "./regua-cobranca";
 import { TelaEmpresa } from "./empresa";
 import { TelaUsuarios } from "./usuarios";
 import { TelaPerfis } from "./perfis";
+import { TelaContador } from "./contador";
 import { TelaCargos } from "./cargos";
 import { TelaMotivosPausa } from "./motivos-pausa";
 import { TelaClassificacoes, TelaMarcadores } from "./marcadores";
@@ -82,6 +83,7 @@ const TELAS: Record<string, () => ReactNode> = {
   "frivo-ia": () => <TelaFrivoIa />,
   usuarios: () => <TelaUsuarios />,
   perfis: () => <TelaPerfis />,
+  contador: () => <TelaContador />,
   cargos: () => <TelaCargos />,
   "app-colaborador": () => <TelaAppColaborador />,
   "motivos-pausa": () => <TelaMotivosPausa />,
