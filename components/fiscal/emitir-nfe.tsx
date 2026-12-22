@@ -24,6 +24,8 @@ import { formatarNumeroNfe, formatarSerieNfe } from "@/lib/nfe/serie-nfe";
 import { aguardandoNfe, LABEL_STATUS_NFE, MODALIDADES_FRETE, rotuloNumeroNfe, type StatusNfe } from "@/lib/nfe/nota-nfe";
 import type { Pendencia } from "@/lib/nfse/nota";
 import { CancelarNfe, CartaCorrecaoNfe, SituacaoEventosNfe } from "@/components/fiscal/eventos-nfe";
+import { BotoesArquivosNfe } from "@/components/fiscal/arquivos-nfe-ui";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 
 export type OrigemNfeTela = { tipo: "RECEITA" | "ORCAMENTO"; id: string };
 
@@ -49,6 +51,8 @@ export interface CceTela { id: string; sequencia: number; correcao: string; stat
 export interface NotaNfeTela {
   id: string; status: string; serie: number; numero: number; chave: string | null; protocolo: string | null; motivo: string | null;
   autorizadaEm: string | null; valorTotal: number | string; destNome: string; tentativa: number;
+  /** PR5: os arquivos só existem com o id do PlugNotas */
+  plugnotasId?: string | null;
   /** PR4: o cancelamento (PENDENTE, CONCLUIDO, REJEITADO) e as cartas de correção, a última primeiro */
   cancelamentoStatus?: string | null; cancelamentoJustificativa?: string | null; cancelamentoMotivo?: string | null; canceladaEm?: string | null;
   correcoes?: CceTela[];
@@ -136,6 +140,8 @@ export function useNotaNfe(inicial: NotaNfeTela | null, aoMudar?: (n: NotaNfeTel
 /** O resultado de uma nota: situação, número, chave ou motivo da falha, e as ações que cabem */
 export function ResultadoNfe({ nota, consultando, reenviando, pendencias, consultar, reenviar, trocar }: ReturnType<typeof useNotaNfe> & { nota: NotaNfeTela }) {
   const [evento, setEvento] = useState<"cancelar" | "corrigir" | null>(null);
+  const { pode, somenteLeitura } = usePermissoes();
+  const podeEnviar = pode("financeiro", "emitirNfe") && !somenteLeitura;
   return (
     <div className="space-y-3" data-resultado-nfe={nota.status}>
       <div className="flex flex-wrap items-center gap-2">
@@ -153,6 +159,7 @@ export function ResultadoNfe({ nota, consultando, reenviando, pendencias, consul
         <div role="alert" className="bg-atrasado-claro text-atrasado-texto text-sm rounded-lg px-3 py-2" data-motivo-nfe>{nota.motivo}</div>
       )}
       <SituacaoEventosNfe nota={nota} />
+      <BotoesArquivosNfe nota={nota} podeEnviar={podeEnviar} />
       <ListaPendencias pendencias={pendencias} />
       <div className="flex flex-wrap gap-2">
         {notaEmAndamento(nota) && (
@@ -460,6 +467,7 @@ export function NfeDaOrigem({ origem }: { origem: OrigemNfeTela }) {
             <li key={n.id} className="space-y-0.5">
               <div className="flex flex-wrap items-center gap-2"><SituacaoNfe status={n.status} /><span className="text-sm text-ink">{rotuloNumeroNfe(n.serie, n.numero)}</span></div>
               <SituacaoEventosNfe nota={n} />
+              <BotoesArquivosNfe nota={n} podeEnviar={false} />
             </li>
           ))}
         </ul>

@@ -9,6 +9,10 @@
  *   POST  /nfe                           emite (array; mandamos uma por vez) → { documents: [{ id, idIntegracao }], protocol }
  *   GET   /nfe/{id}/resumo               situação (array com a nota: status, numero, serie, chave, protocolo, mensagem)
  *   GET   /nfe/{cnpj}/{idIntegracao}/resumo   a mesma consulta pelo NOSSO id (quando o envio ficou sem resposta)
+ *   POST  /nfe/{id}/cancelamento, GET /nfe/{id}/cancelamento/status   cancelamento (PR4)
+ *   POST  /nfe/{id}/cce, GET /nfe/{id}/cce/status                    carta de correção (PR4)
+ *   GET   /nfe/{id}/pdf|xml, /cancelamento/xml, /cce/pdf|xml          arquivos (PR5)
+ *   POST  /nfe/{id}/email                                             DANFE e XML por e-mail (PR5)
  *
  * Segurança (a mesma do cliente da NFS-e, lib/nfse/plugnotas): https obrigatório (http só no próprio computador),
  * redirecionamento recusado, mensagens sem o token.
@@ -185,4 +189,52 @@ export async function situacaoCorrecaoNfe(id: string): Promise<SituacaoEvento | 
   if (r.status === 404) return null;
   if (!r.ok) throw falha(r);
   return situacaoDoEvento(r.corpo);
+}
+
+/* ───────── Arquivos e e-mail (PR5) ───────── */
+
+/** Limite do arquivo baixado (um DANFE tem dezenas de KB) */
+export const MAX_ARQUIVO_NFE = 10 * 1024 * 1024;
+const CAMINHO_ARQUIVO: Record<"pdf" | "xml" | "cancelamento-xml" | "cce-pdf" | "cce-xml", (id: string) => string> = {
+  pdf: (id) => `/nfe/${id}/pdf`,
+  xml: (id) => `/nfe/${id}/xml`,
+  "cancelamento-xml": (id) => `/nfe/${id}/cancelamento/xml`,
+  "cce-pdf": (id) => `/nfe/${id}/cce/pdf`,
+  "cce-xml": (id) => `/nfe/${id}/cce/xml`,
+};
+
+/**
+ * O arquivo da nota em bytes, para a tela baixar pelo nosso servidor (o endereço do PlugNotas exige o token).
+ * 202 = o PlugNotas ainda está gerando: erro que pede para tentar de novo.
+ */
+export async function baixarArquivoNfe(id: string, tipo: keyof typeof CAMINHO_ARQUIVO): Promise<{ bytes: Uint8Array; contentType: string }> {
+  const { base, token } = conexao();
+  const pdf = tipo.endsWith("pdf");
+  let res: Response;
+  try {
+    res = await fetch(`${base}${CAMINHO_ARQUIVO[tipo](encodeURIComponent(id))}`, {
+      method: "GET", headers: { "x-api-key": token, Accept: pdf ? "application/pdf" : "application/xml" },
+      signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store", redirect: "error",
+    });
+  } catch (e) {
+    const tempo = (e as Error)?.name === "TimeoutError";
+    throw new ErroPlugNotas(tempo ? "O PlugNotas não respondeu a tempo. Tente de novo." : "Não foi possível falar com o PlugNotas (rede). Tente de novo.", 504);
+  }
+  const contentType = res.headers.get("content-type") ?? "";
+  if (res.status === 202) throw new ErroPlugNotas("O PlugNotas ainda está gerando o arquivo. Tente de novo em alguns segundos.", 503);
+  const certo = pdf ? /^application\/pdf/i.test(contentType) : /(\/|\+)xml/i.test(contentType);
+  if (!res.ok || !certo) {
+    const corpo = await res.json().catch(() => null);
+    throw falha({ status: res.ok ? 502 : res.status, corpo, token });
+  }
+  if (Number(res.headers.get("content-length") ?? 0) > MAX_ARQUIVO_NFE) throw new ErroPlugNotas("O arquivo da nota veio grande demais.", 502);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.byteLength > MAX_ARQUIVO_NFE) throw new ErroPlugNotas("O arquivo da nota veio grande demais.", 502);
+  return { bytes, contentType: pdf ? "application/pdf" : "application/xml" };
+}
+
+/** Envia o DANFE e o XML da nota aos e-mails pelo PlugNotas */
+export async function enviarEmailNfe(id: string, destinatarios: string[]): Promise<void> {
+  const r = await chamar(`/nfe/${encodeURIComponent(id)}/email`, { method: "POST", json: { destinatarios } });
+  if (!r.ok) throw falha(r);
 }
