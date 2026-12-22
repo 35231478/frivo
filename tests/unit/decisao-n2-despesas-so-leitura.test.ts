@@ -44,7 +44,7 @@ const DESPESAS = [
   despesa({ id: "s3", clientId: "recus", situacao: "RECUSADA", motivoRecusa: "Sem cupom legível" }),
 ];
 
-async function abrir(vista: "perfil" | "despesas", lancarDespesas: boolean) {
+async function abrir(vista: "perfil" | "despesas", lancarDespesas: boolean, podeGravar = true) {
   window.history.replaceState(null, "", `/tecnico?ver=${vista}`);
   const { ProvedorTecnico } = await import("@/components/tecnico/contexto");
   const { PerfilTecnico } = await import("@/components/tecnico/perfil");
@@ -56,7 +56,7 @@ async function abrir(vista: "perfil" | "despesas", lancarDespesas: boolean) {
     root!.render(createElement(PermissoesProvider, {
       role: "OPERADOR", permissoes: permissoesTotais(),
       children: createElement(ProvedorTecnico, {
-        usuario: { id: "uT", nome: "Ana Lima", email: "ana@ficticia.test", empresaNome: "Clima Fictícia", podeGravar: true } as any,
+        usuario: { id: "uT", nome: "Ana Lima", email: "ana@ficticia.test", empresaNome: "Clima Fictícia", podeGravar } as any,
         config: { ...CONFIG_APP_PADRAO, lancarDespesas }, motorPronto: motorFalso(DESPESAS),
         children: vista === "perfil" ? createElement(PerfilTecnico, { perfilInicial }) : createElement(VistaDespesas),
       }),
@@ -98,5 +98,19 @@ describe("N2 — despesas com o lançamento desligado: só leitura", () => {
     expect($("[data-corrigir-despesa='pend']")).toBeTruthy();
     expect($("[data-excluir-despesa='pend']")).toBeTruthy();
     expect($("[data-despesas-so-leitura]")).toBeNull();
+  });
+
+  // Segunda rodada da varredura (decisão do Edione, 22/12): "o que o servidor recusa não aparece". Quem só consulta OS
+  // (sem Editar nem Concluir) não lança despesa (a fila recusa): a linha some do Perfil. E, se abrir a lista por outro
+  // caminho, nada de Corrigir, Excluir ou Reenviar (o servidor recusaria do mesmo jeito)
+  it("só consulta OS: sem a linha Despesas no Perfil; a lista, se aberta, fica só para leitura", async () => {
+    await abrir("perfil", true, false);
+    expect($("[data-linha-perfil='despesas']")).toBeNull();
+    if (root) act(() => root!.unmount()); root = undefined; caixa.remove();
+    await abrir("despesas", true, false);
+    expect($("[data-lancar-despesa]")).toBeNull();
+    expect($("[data-corrigir-despesa]")).toBeNull();
+    expect($("[data-excluir-despesa]")).toBeNull();
+    expect($("[data-reenviar-despesa]")).toBeNull();
   });
 });

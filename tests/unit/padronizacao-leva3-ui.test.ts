@@ -496,7 +496,7 @@ describe("Banco Inter (gaveta de Integrações bancárias)", () => {
     await abrir(GERENCIA);
     expect($("[data-testar-inter]")).not.toBeNull();
     expect(txt($("[data-gerar-webhook]"))).toBe("Gerar novo");
-    expect(dica("Client ID")).toContain("crie uma aplicação com os escopos de Cobrança");
+    expect(dica("Client ID")).toContain("crie uma aplicação com Cobrança (boleto e Pix) e Webhook");
     expect($$("[data-gaveta-inter] ol")).toEqual([]);
     // nada mudou: Salvar travado
     expect($<HTMLButtonElement>("[data-salvar-inter]")!.disabled).toBe(true);

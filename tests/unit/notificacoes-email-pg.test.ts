@@ -97,8 +97,11 @@ describe.skipIf(!URL_PG)("rota de Meu perfil e envio (PostgreSQL real)", () => {
     // outro usuário (mesma empresa ou outra) segue com tudo ligado
     logar("u2", "e1", comPermissao("orcamentos", "criar"));
     expect((await rota("GET")).json.every((t: any) => t.ligado)).toBe(true);
+    // quem tem acesso a tudo: os avisos de antes ligados; os dois novos (22/12) desligados até a pessoa ligar
     logar("u3", "e2", permissoesTotais(), "ADMIN");
-    expect((await rota("GET")).json.every((t: any) => t.ligado)).toBe(true);
+    const todos = (await rota("GET")).json;
+    expect(todos.filter((t: any) => !t.ligado).map((t: any) => t.id)).toEqual(["RESUMO_FINANCEIRO", "NFSE_REJEITADA"]);
+    expect(todos.filter((t: any) => t.ligado).map((t: any) => t.id)).toEqual(["ORCAMENTO_RESPOSTA", "ORCAMENTO_A_FAZER", "PEDIDO_NF", "OCORRENCIAS", "ADMISSAO"]);
   });
 
   it("o envio pula quem desligou (sem contar como falha) e manda a quem não desligou", async () => {

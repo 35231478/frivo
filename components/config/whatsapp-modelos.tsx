@@ -119,7 +119,7 @@ export function WhatsappModelos() {
             </FormField>
             <FormField label="Corpo" error={erros.corpo} hint={`Como foi aprovado, com {{1}}, {{2}}… nas variáveis. Até ${CORPO_MAX} caracteres.`}>
               <Textarea rows={4} maxLength={CORPO_MAX} value={form.corpo} onChange={(e) => campo("corpo", e.target.value)} data-campo="corpo"
-                placeholder="Olá {{1}}, seu atendimento {{2}} foi registrado." />
+                placeholder="Olá, {{1}}. O atendimento {{2}} foi registrado." />
             </FormField>
             <ToggleSwitch checked={form.ativo} onChange={(v) => campo("ativo", v)} label="Ativo" description="Inativo, não aparece para quem atende." />
             {erros.geral && <p className="text-sm text-atrasado" role="alert">{erros.geral}</p>}

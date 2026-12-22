@@ -22,6 +22,7 @@ import { excluirContaFinanceira, mudarAtivoConta } from "@/components/financeiro
 import { LogoBanco } from "@/components/financeiro/logo-banco";
 import type { ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import type { SituacaoBoletoConta } from "@/lib/financeiro/contas-bancarias-server";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { EditorContaFinanceira } from "@/components/cadastros/editores/editor-conta-financeira";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 
@@ -253,7 +254,8 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
 
         {linhas.length === 0 ? (
           <div className="border border-surface-border rounded-lg">
-            <ListaVazia mensagem={vazio} busca={busca.trim() || undefined} onLimpar={() => setBusca("")} />
+            <ListaVazia mensagem={vazio} busca={busca.trim() || undefined} onLimpar={() => setBusca("")}
+              acao={podeEditar && aba === "ativas" ? <AcaoVazio rotulo="Nova conta financeira" onClick={() => setEditando("nova")} /> : undefined} />
           </div>
         ) : (
           <TabelaPro

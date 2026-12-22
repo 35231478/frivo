@@ -22,6 +22,7 @@ import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import Link from "next/link";
 import { TopoListaOrcamentos } from "@/components/orcamento/topo-lista-orcamentos";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { Dica } from "@/components/ui/dica";
 import { MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
@@ -145,6 +146,7 @@ export default async function OrcamentosPage({
             {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
             <LimparBuscaUrl />
             {periodo.tipo !== "todos" && <VerTodoPeriodo />}
+            {!busca && podeCriar && <AcaoVazio rotulo="Novo orçamento" href="/orcamentos/novo" />}
           </div>
           </>
         ) : (

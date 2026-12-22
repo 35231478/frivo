@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Ban, CheckCircle2, Download, FileText, History, Mail, MessageCircle, Pencil, Unlink } from "lucide-react";
+import { Ban, CheckCircle2, Download, FileText, History, Mail, MessageCircle, PackageCheck, Pencil, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,6 +11,7 @@ import { FormField } from "@/components/ui/form-field";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { EditorPedido } from "@/components/compras/editor-pedido";
+import { ReceberCompra, RecebimentosDoPedido } from "@/components/compras/receber-compra";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
@@ -68,6 +69,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
   const [pedido, setPedido] = useState(inicial);
   const [editando, setEditando] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const [recebendo, setRecebendo] = useState(false);
   const encerrado = pedidoEncerrado(pedido.status);
   // A NF vira link só para quem abre a nota (Estoque › Visualizar, com o Estoque ligado); os outros veem o número
   // em texto (varredura 16/12, ES-06)
@@ -181,6 +183,12 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
           {!compacto && <p className="text-sm text-ink"><span className="text-ink-muted">Origem:</span> <OrigemPedido pedido={pedido} /></p>}
         </div>
         <div className="flex flex-wrap gap-2" data-acoes-pedido>
+          {pedido.podeReceber && !editando && (
+            <Button size="sm" onClick={() => setRecebendo(true)} disabled={!!ocupado || !pedido.fornecedor}
+              title={pedido.fornecedor ? undefined : "Escolha o fornecedor (Editar) antes de receber."} data-receber-pedido>
+              <PackageCheck className="w-4 h-4" /> Receber
+            </Button>
+          )}
           {pedido.podeEnviar && (
             <>
               {botaoEnvio("BAIXAR", "Baixar PDF", Download, "data-baixar-pc")}
@@ -279,6 +287,8 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
         </>
       )}
 
+      <RecebimentosDoPedido pedidoId={pedido.id} recebimentos={pedido.recebimentos ?? []} podeDevolver={!!pedido.podeDevolver} onMudou={recarregar} />
+
       {pedido.notas.length > 0 && (
         <section data-notas-pedido>
           <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5 mb-2"><FileText className="w-3.5 h-3.5" /> Notas de compra</h4>
@@ -322,6 +332,10 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
           </ol>
         )}
       </section>
+
+      {recebendo && (
+        <ReceberCompra pedido={pedido} aberto onFechar={() => setRecebendo(false)} onFeito={() => { setRecebendo(false); void recarregar(); }} />
+      )}
 
       <Modal aberto={cancelando} onFechar={() => setCancelando(false)} titulo={`Cancelar o pedido ${pedido.numero}`} tamanho="sm">
         <form onSubmit={cancelar} className="p-5 space-y-3" noValidate data-form-cancelar-pedido>

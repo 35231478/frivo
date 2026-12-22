@@ -1,5 +1,6 @@
 "use client";
 
+import { prepararArquivoArt } from "@/lib/arts/arquivo-cliente";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { FileText, Loader2, MessageCircle, Pencil, Plus, Trash2 } from "lucide-react";
@@ -71,9 +72,11 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
   async function salvarItem() {
     if (!item) return;
     setOcupado(true); setErrosItem({});
+    const anexo = await prepararArquivoArt(arquivoItem);
+    if (anexo.erro !== undefined) { setOcupado(false); setErrosItem({ geral: anexo.erro, arquivo: anexo.erro }); return; }
     const f = new FormData();
     for (const k of ["contratoId", "unidadeId", "contratante", "inicio", "termino"] as const) f.set(k, item[k]);
-    if (arquivoItem) f.set("arquivo", arquivoItem);
+    if (anexo.arquivo) f.set("arquivo", anexo.arquivo);
     const r = await fetch(item.id ? `/api/arts/${artId}/itens/${item.id}` : `/api/arts/${artId}/itens`, { method: item.id ? "PUT" : "POST", body: f }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setOcupado(false);

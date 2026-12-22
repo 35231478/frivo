@@ -8,7 +8,7 @@
 import { PDFDocument, StandardFonts, type PDFImage } from "pdf-lib";
 import { C, Desenho, MARGEM } from "@/lib/pdf/desenho";
 import { embutirFoto } from "@/lib/pdf/imagem";
-import { linhasDaEmpresa } from "@/lib/projetos/cabecalho-documento";
+import { escreverEmpresa } from "@/lib/projetos/cabecalho-documento";
 import { embutirLogo } from "@/lib/pmoc-documento-pdf";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
 import type { Boletim, LinhaBoletim, TotaisBoletim } from "@/lib/projetos/medicao-aprovacao-server";
@@ -32,9 +32,7 @@ function topo(d: Desenho, b: Boletim, logo: PDFImage | null) {
     x = MARGEM + w + 28;
   }
   const larguraEmpresa = d.largura / 2 - x;
-  d.escrever(d.caber(b.empresa.nome, larguraEmpresa, 12, d.negrito), x, 30, { tamanho: 12, fonte: d.negrito, cor: C.branco });
-  linhasDaEmpresa(d, b.empresa, larguraEmpresa, 8)
-    .forEach((l, i) => d.escrever(l, x, 47 + i * 11, { tamanho: 8, cor: C.branco }));
+  escreverEmpresa(d, b.empresa, { x, y: 30, largura: larguraEmpresa, tamanho: 12, apoio: 8, cor: C.branco, faixa: 118 });
   const titulo = `Boletim de medição · ${b.medicao.titulo}`;
   const tw = d.negrito.widthOfTextAtSize(titulo, 18);
   d.escrever(titulo, d.largura - MARGEM - tw, 30, { tamanho: 18, fonte: d.negrito, cor: C.branco });

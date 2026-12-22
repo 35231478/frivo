@@ -1,3 +1,4 @@
+import { noEscopo } from "@/lib/escopo/proprios-server";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
   const { osId, ...entrada } = parsed.data;
 
-  const os = osId ? await contextoDaOs(osId, ctx.empresaId) : null;
+  const os = osId && (await noEscopo(u, "ordem", osId)) ? await contextoDaOs(osId, ctx.empresaId) : null; // COM-1
   if (osId && !os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
   if (!temBaseParaDescricao(entrada, os)) {
     return NextResponse.json({ erro: "Adicione ao menos um item (ou abra o orçamento a partir de uma OS) para a IA ter o que descrever." }, { status: 400 });

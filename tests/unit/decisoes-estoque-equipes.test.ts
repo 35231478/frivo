@@ -103,7 +103,7 @@ describe("D20 — concluir pedido de compra sem NF", () => {
     const { ROTULO_EVENTO_PEDIDO } = await import("@/lib/compras/pedido");
     expect(ROTULO_EVENTO_PEDIDO.CONCLUIDO_SEM_NF).toBe("Concluído sem NF");
     const rota = fonte("app/api/pedidos-compra/[id]/concluir-sem-nf/route.ts");
-    expect(rota).toContain("podeEditarPedido(u, pedido)");
+    expect(rota).toContain("podeEditarPedido(u, await pedidoNoEscopo(u, pedido))");
     expect(rota).toContain('exigirModuloNaApi(u.empresaId, "compras")');
     expect(rota).toContain("carregarPedido(id, u.empresaId)");
   });

@@ -7,12 +7,16 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { osJaFaturada } from "@/lib/faturamento-os";
 import { emitirNotas, ErroEmissao, listarNotas, previaEmissao } from "@/lib/nfse/emissao-server";
 import { marcarAvisosVistos } from "@/lib/nfse/webhook-server";
+import { lerRascunho } from "@/lib/nfse/rascunho-server";
+import { limparDiscriminacoes } from "@/lib/nfse/rascunho";
+import { MAX_EMAILS_NOTA } from "@/lib/nfse/emails";
 import { emSomenteLeitura } from "@/lib/acesso/somente-leitura";
 
 /**
  * NFS-e da medição (ou da OS concluída, pela medição dela).
  *   GET  ?medicaoId=… | ?osId=…  [&previa=1]  as notas (e, com previa, o que falta e as notas que vão sair)
- *   POST { medicaoId, origem, ordemServicoId?, discriminacoes? }  emite (Financeiro › Fiscal)
+ *   POST { medicaoId, origem, ordemServicoId?, discriminacoes?, emails? }  emite (Financeiro › Fiscal)
+ *   Com previa, quem emite recebe também o rascunho salvo (rascunho/route.ts).
  * Ver: Fiscal ou Medições. Empresa sempre a da sessão; id de outra empresa = 404. Quem tem Fiscal e
  * abre as notas tira do sino o resultado delas (autorizada/rejeitada).
  */
@@ -52,7 +56,10 @@ export async function GET(req: NextRequest) {
     // (o somente leitura, como o Contador, só olha: o aviso fica para quem cuida do fiscal)
     if (podeEmitir && !emSomenteLeitura(user)) await marcarAvisosVistos(empresaId, notas.map((n) => n.id));
     const previa = sp.get("previa") === "1" && medicaoId ? await previaEmissao(empresaId, medicaoId) : null;
-    return NextResponse.json({ medicaoId, podeEmitir, medicaoCancelada, notas, previa });
+    // Frente F, item 3b: o rascunho salvo da emissão (só as descrições das notas que a medição ainda tem)
+    const salvo = previa && podeEmitir ? await lerRascunho(empresaId, medicaoId!) : null;
+    const rascunho = salvo ? { ...salvo, discriminacoes: limparDiscriminacoes(salvo.discriminacoes, previa!.grupos) } : null;
+    return NextResponse.json({ medicaoId, podeEmitir, medicaoCancelada, notas, previa, rascunho });
   } catch (e) { return erro(e); }
 }
 
@@ -61,6 +68,8 @@ const schema = z.object({
   origem: z.enum(["OS", "MEDICAO"]),
   ordemServicoId: z.string().max(40).nullish(),
   discriminacoes: z.record(z.string().max(500), z.string().max(4000)).optional(),
+  // Frente F, item 3b: os e-mails que recebem a nota (guardados nela; não vão ao PlugNotas)
+  emails: z.array(z.string().max(254)).max(MAX_EMAILS_NOTA).optional(),
 }).strict();
 
 export async function POST(req: NextRequest) {

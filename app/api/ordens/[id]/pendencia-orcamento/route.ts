@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { escopoBarra, idsNoEscopo } from "@/lib/escopo/proprios-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { dispensaSchema, MSG_MOTIVO } from "@/lib/orcamentos/pendencia";
 import { dispensarPendencia, ErroPendencia, notasDaOsParaOrcamento, pendenciaDaOs } from "@/lib/orcamentos/pendencia-server";
@@ -31,7 +31,11 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (!fazOrcamento) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
     return NextResponse.json(await notasDaOsParaOrcamento(empresaId, id));
   }
-  return NextResponse.json({ ...(await pendenciaDaOs(empresaId, id)), podeAgir: fazOrcamento });
+  // O orçamento que nasceu da OS (com o valor) só para quem vê Orçamentos, no escopo dele; os demais veem só a pendência
+  const p = await pendenciaDaOs(empresaId, id);
+  const visiveis = pode(user.permissoes as Permissoes, "orcamentos", "visualizar", user.role)
+    ? new Set(await idsNoEscopo(user, "orcamentos", p.orcamentos.map((o) => o.id))) : new Set<string>();
+  return NextResponse.json({ ...p, orcamentos: p.orcamentos.filter((o) => visiveis.has(o.id)), podeAgir: fazOrcamento });
 }
 
 /** Dispensar com motivo (Orçamentos › Criar). Não mexe na OS nem no faturamento. */

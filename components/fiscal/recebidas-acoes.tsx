@@ -38,7 +38,8 @@ export function AcoesRecebida({ n, podeLancar, podeManifestar = false, podeGerar
   const [ocupado, setOcupado] = useState(false);
   const [vinculando, setVinculando] = useState(false);
   const [naoRealizada, setNaoRealizada] = useState(false);
-  const semConta = !n.conta && !n.compra;
+  // Caçada FC-2: a conta cancelada (o Excluir só cancela) não vale; a nota volta a poder gerar ou vincular
+  const semConta = (!n.conta || n.conta.cancelada) && !n.compra;
   const nfse = n.tipo !== "NFE";
 
   async function gerarCompra() {

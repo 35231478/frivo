@@ -149,7 +149,7 @@ function AnotarDia({ projetoId, dia: diaInicial, nota, escolherDia, onFechar, on
     if (!erros.validar(dia ? {} : { dia: "Informe o dia." })) return;
     setSalvando(true);
     try {
-      const res = await fetch(`/api/projetos/${projetoId}/diario`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dia, clima, visitaCliente: visita, observacao }) });
+      const res = await fetch(`/api/projetos/${projetoId}/diario`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dia, clima, visitaCliente: visita, observacao, ...(escolherDia ? {} : { base: nota?.atualizadoEm ?? null }) }) });
       const d = await res.json().catch(() => null);
       if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       if (d?.mudou) toast("Diário anotado.");

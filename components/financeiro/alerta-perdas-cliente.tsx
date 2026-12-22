@@ -7,7 +7,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { Dica } from "@/components/ui/dica";
 
-export interface PerdasCliente { qtd: number; valor: number; ultimaEm: string | Date | null }
+export interface PerdasCliente { qtd: number; /** só para quem vê o financeiro */ valor?: number; ultimaEm: string | Date | null }
 
 /**
  * Inadimplência: o cliente teve cobrança dada como perda nos últimos 12 meses. Só INFORMA (não bloqueia
@@ -24,7 +24,7 @@ export function AlertaPerdasCliente({ clienteId, perdas, className }: { clienteI
       <TrendingDown className="w-4 h-4 shrink-0" />
       <span>
         <strong className="font-semibold">Cliente com perda nos últimos 12 meses:</strong>{" "}
-        {perdas.qtd} {perdas.qtd === 1 ? "conta" : "contas"} · {formatarMoeda(perdas.valor)}
+        {perdas.qtd} {perdas.qtd === 1 ? "conta" : "contas"}{perdas.valor != null ? ` · ${formatarMoeda(perdas.valor)}` : ""}
         {perdas.ultimaEm ? ` · última em ${formatarData(perdas.ultimaEm)}` : ""}
       </span>
       <Dica rotulo="Perdas do cliente" texto="Contas a receber que a empresa deu como perdidas (o cliente não pagou). Serve de aviso: o atendimento e a cobrança seguem normais." />

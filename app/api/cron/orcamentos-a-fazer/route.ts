@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { processarAvisosPendencias } from "@/lib/orcamentos/pendencia-server";
+import { responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * R5 — rotina diária do "ORÇAMENTO A FAZER" (vercel.json, 1×/dia de manhã em Brasília): o e-mail de prazo vencido a
@@ -17,6 +18,5 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  const resumo = await processarAvisosPendencias();
-  return NextResponse.json({ ok: true, ...resumo });
+  return responderRotina("orcamentos-a-fazer", () => processarAvisosPendencias());
 }

@@ -18,6 +18,8 @@ import { REGRAS, ROTULO_NA_GESTAO, ROTULO_REGRA, TIPOS_DO_APP, type RegraAviso, 
 import { ConversaConfigSecao, type ConversaConfig } from "@/components/equipes/conversa-config";
 import { SetoresConfigSecao } from "@/components/equipes/setores-config";
 import { paraEdicao, paraSalvar, type SetoresConfig } from "@/lib/chat/setores";
+import { MODOS_LOCALIZACAO, ROTULO_MODO_LOCALIZACAO, TITULO_MODO_LOCALIZACAO, chavesDoModo, modoLocalizacao, type ModoLocalizacao } from "@/lib/tecnico/localizacao-modo";
+import { RAIO_CHEGADA_MAX, RAIO_CHEGADA_MIN, RAIO_CHEGADA_PADRAO, raioChegadaSchema } from "@/lib/tecnico/chegada-gps";
 import { DIAS_LEITURA_MAX, DIAS_LEITURA_PADRAO } from "@/lib/os/continuidade";
 
 /**
@@ -51,6 +53,22 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
   const [setoresSalvos, setSetoresSalvos] = useState(() => JSON.stringify(paraSalvar(setoresIniciais ?? { setores: [], pessoas: [] })));
 
   const set = (k: keyof ConfigApp) => (v: boolean) => setCfg((c) => ({ ...c, [k]: v }));
+  /*
+   * A localização é UMA escolha (lib/tecnico/localizacao-modo). Só mexe nas chaves quando a pessoa escolhe: com o Mapa
+   * desligado em Módulos, abrir e salvar mantém o que estava gravado. O raio fica como texto para poder apagar e redigitar.
+   */
+  const [modoLocal, setModoLocal] = useState<ModoLocalizacao>(() => modoLocalizacao(inicial, mapaLigado));
+  const [raio, setRaio] = useState(() => String(modoLocal === "NAO_USAR" ? RAIO_CHEGADA_PADRAO : inicial.raioChegadaM));
+  const raioValido = modoLocal === "NAO_USAR"
+    || (raio.trim() !== "" && raioChegadaSchema.safeParse(Number(raio)).success && (modoLocal === "ACOMPANHAR" || Number(raio) > 0));
+  const escolherLocalizacao = (m: ModoLocalizacao) => {
+    if (m === modoLocal) return;
+    const chaves = chavesDoModo(m, Number(raio) || RAIO_CHEGADA_PADRAO);
+    setModoLocal(m);
+    if (m !== "NAO_USAR") setRaio(String(chaves.raioChegadaM));
+    // "Exigir" é a chave de dentro do Acompanhar: escolher o modo não trava o app sozinho
+    setCfg((c) => ({ ...c, ...chaves, exigirLocalizacao: m === "ACOMPANHAR" && c.exigirLocalizacao }));
+  };
   const setRegra = (t: TipoApp, r: RegraAviso) => setCfg((c) => ({ ...c, pushRegras: { ...c.pushRegras, [t]: r } }));
 
   async function salvar() {
@@ -154,11 +172,6 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
               />
             </div>
           )}
-          <ToggleSwitch
-            label="Exigir localização ativa para usar o app"
-            dica="Ligado: sem a localização (GPS) ligada e permitida, o app fica bloqueado."
-            checked={cfg.exigirLocalizacao} onChange={set("exigirLocalizacao")}
-          />
           <ToggleSwitch
             label="Foto somente pela câmera"
             dica="Ligado: bloqueia enviar foto da galeria — só a câmera do aparelho (no celular)."
@@ -279,15 +292,45 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
       <section className="bg-white rounded-card border border-surface-border p-6" data-secao-localizacao>
         <div className="flex items-center gap-2 mb-4">
           <MapPinned className="w-5 h-5 text-frivo-600" />
-          <h2 className="text-lg font-semibold text-ink">Localização</h2>
+          <h2 className="text-lg font-semibold text-ink flex items-center gap-1.5">{TITULO_MODO_LOCALIZACAO}
+            <Dica rotulo={TITULO_MODO_LOCALIZACAO} lado="direita" texto="Não usar: o app não lê a localização. Só na chegada: perto do local da OS, o app pergunta se o técnico chegou. Acompanhar no mapa: além da pergunta, a posição do aparelho, com o app aberto, aparece em Operações › Mapa." />
+          </h2>
         </div>
-        <ToggleGroup title="Mapa dos técnicos">
+        <span className="grid grid-cols-1 sm:grid-cols-3 gap-1 rounded-lg bg-surface-alt p-1" role="radiogroup" aria-label={TITULO_MODO_LOCALIZACAO}>
+          {MODOS_LOCALIZACAO.map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={modoLocal === m} data-modo-localizacao={m}
+              disabled={m === "ACOMPANHAR" && !mapaLigado} onClick={() => escolherLocalizacao(m)}
+              className={cn("min-h-[44px] rounded-md px-2 text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
+                modoLocal === m ? "bg-white text-ink shadow-sm" : "text-ink-muted hover:text-ink")}>
+              {ROTULO_MODO_LOCALIZACAO[m]}
+            </button>
+          ))}
+        </span>
+        {modoLocal !== "NAO_USAR" && (
+          <div className="mt-4">
+            <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink">
+              <span className="font-medium inline-flex items-center gap-1.5">Distância da chegada
+                <Dica texto="A quantos metros do local da OS o app pergunta se o técnico chegou. No Acompanhar no mapa, 0 tira a pergunta." rotulo="Distância da chegada" />
+              </span>
+              <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                <input type="number" min={modoLocal === "ACOMPANHAR" ? 0 : RAIO_CHEGADA_MIN} max={RAIO_CHEGADA_MAX} step={1} inputMode="numeric" value={raio} data-input-raio-chegada
+                  onChange={(e) => { const v = e.target.value; setRaio(v); setCfg((c) => ({ ...c, raioChegadaM: Number(v) })); }}
+                  aria-label="Distância da chegada em metros" className="w-24 rounded-lg border border-surface-border px-3 py-2 text-sm tabular-nums" />
+                metros
+              </span>
+            </label>
+            {!raioValido && (
+              <p className="text-xs text-atrasado-texto mt-1" data-raio-invalido>Use de {RAIO_CHEGADA_MIN} a {RAIO_CHEGADA_MAX} metros.</p>
+            )}
+          </div>
+        )}
+        {modoLocal === "ACOMPANHAR" && (
           <ToggleSwitch
-            label="Rastrear localização dos técnicos"
-            dica="Ligado: o app envia a posição do aparelho, com o app aberto, e ela aparece em Operações › Mapa. Desligado: nada é capturado."
-            checked={cfg.rastrearLocalizacao} onChange={set("rastrearLocalizacao")} disabled={!mapaLigado}
+            label="Exigir localização ativa para usar o app"
+            dica="Ligado: sem a localização (GPS) ligada e permitida, o app fica bloqueado."
+            checked={cfg.exigirLocalizacao} onChange={set("exigirLocalizacao")}
           />
-        </ToggleGroup>
+        )}
         {!mapaLigado && (
           <p className="text-xs text-ink-muted mt-2" data-mapa-desligado-config>
             O Mapa da equipe está desligado em Módulos: o app não envia a localização.
@@ -295,7 +338,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
         )}
         <p className="text-xs text-ink-muted mt-3" data-aviso-lgpd>
           Localização é dado pessoal (LGPD). Ligue só depois de informar os colaboradores e ter o consentimento deles.
-          {cfg.rastrearLocalizacao ? " Com isto ligado, o app mostra ao técnico que a localização está sendo compartilhada." : ""}
+          {modoLocal === "ACOMPANHAR" ? " Com o acompanhamento ligado, o app mostra ao técnico que a localização está sendo compartilhada." : ""}
         </p>
       </section>
 
@@ -394,7 +437,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
 
       <div className="flex justify-end">
         <Button onClick={salvar} loading={salvando} data-salvar
-          disabled={!(Number.isInteger(cfg.alertaAndamentoHoras) && cfg.alertaAndamentoHoras >= 1 && cfg.alertaAndamentoHoras <= 24) || !limiteFotosGeraisValido(cfg.fotosGeraisLimite) || !diasValidos}>
+          disabled={!(Number.isInteger(cfg.alertaAndamentoHoras) && cfg.alertaAndamentoHoras >= 1 && cfg.alertaAndamentoHoras <= 24) || !limiteFotosGeraisValido(cfg.fotosGeraisLimite) || !raioValido || !diasValidos}>
           Salvar preferências
         </Button>
       </div>

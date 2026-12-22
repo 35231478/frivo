@@ -13,11 +13,14 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
+import { TITULO_GRUPOS_DRE, type GrupoDreProprio } from "@/lib/financeiro/grupos-dre";
 
 export interface LinhasDreModalProps {
   aberto: boolean;
   onFechar: () => void;
   categorias: CategoriaFinanceiraOpcao[];
+  /** DRE gerencial: a categoria num grupo próprio segue a linha do grupo (o seletor dela dá lugar ao nome do grupo) */
+  gruposDre?: GrupoDreProprio[];
 }
 
 /**
@@ -33,6 +36,10 @@ export function LinhasDreModal(p: LinhasDreModalProps) {
   const lados = useMemo(() => planoDasLinhas(p.categorias, rascunho), [p.categorias, rascunho]);
   const mudancas = alteracoes(p.categorias, rascunho);
   const fechar = () => { setRascunho(new Map()); setErro(null); p.onFechar(); };
+  const grupoDreDe = useMemo(() => {
+    const nomes = new Map((p.gruposDre ?? []).map((g) => [g.id, g]));
+    return new Map(p.categorias.flatMap((c) => (c.dreGrupoId && nomes.has(c.dreGrupoId) ? [[c.id, nomes.get(c.dreGrupoId)!] as const] : [])));
+  }, [p.categorias, p.gruposDre]);
   const escolher = (id: string, v: string) => setRascunho((r) => new Map(r).set(id, v ? (v as SecaoDre) : null));
 
   async function salvar() {
@@ -67,7 +74,11 @@ export function LinhasDreModal(p: LinhasDreModalProps) {
         <span className={cn("flex-1 min-w-0 text-sm", grupo ? "text-ink" : "text-ink-muted", !i.ativo && "opacity-60")}>
           {grupo && i.codigo ? `${i.codigo} ` : ""}{i.nome}{!i.ativo && <span className="ml-1.5 text-xs font-normal">(inativa)</span>}
         </span>
-        {seletor(i, grupo)}
+        {!grupo && grupoDreDe.has(i.id) ? (
+          <span className="h-9 w-full sm:w-[26rem] inline-flex items-center px-2 text-sm text-ink-muted" data-no-grupo-dre={i.id}>
+            {`No grupo "${grupoDreDe.get(i.id)!.nome}" (${TITULO_GRUPOS_DRE}): ${rotuloLinha(grupoDreDe.get(i.id)!.secao)}`}
+          </span>
+        ) : seletor(i, grupo)}
       </div>
     );
   };

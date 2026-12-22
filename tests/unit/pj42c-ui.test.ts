@@ -189,7 +189,7 @@ describe("PJ4.2 (decisões 9 e 6): o painel do RH", () => {
     enviadoContadorEm: null, admitidoEm: null, criadoEm: "2026-11-16T12:00:00.000Z", criadoPor: "Ana Souza",
     colaborador: { id: "t1", nome: "Marina Alves", cpf: "52998224725", email: null, telefone: "11988887777", cargo: "Ajudante" },
     documentosEnviados: 0, documentosObrigatorios: 4, semEmail: false, semEmailConfirmadoEm: null, semEmailConfirmadoPor: null,
-    semJornadaNoContrato: false, ...extra,
+    semJornadaNoContrato: false, semSalarioNoContrato: false, ...extra,
   });
   const props = (admissao: AdmissaoDoRh) => ({ colaborador: { id: "t1", nome: "Marina Alves", cargoId: "g1" }, admissao, cargos: [], validadePadrao: 7 });
 

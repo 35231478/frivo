@@ -254,6 +254,28 @@ describe.skipIf(!URL_PG)("CF-06: uma escolha só para o relatório na conclusão
     expect((await prisma.emailConfig.findUnique({ where: { empresaId: "e1" } })).notifOsConcluida).toBe(true);
   });
 
+  it("o modelo OS concluída carregado e ativo é o do automático, com a mensagem da empresa; inativo, volta o Relatório de serviço; o Conferir segue sem mandar", async () => {
+    const { CORPO_ANTIGO_OS_CONCLUIDA } = await import("@/lib/relatorio-envio/modelo");
+    const gravar = (d: object) => prisma.emailTemplate.upsert({ where: { empresaId_tipo: { empresaId: "e1", tipo: "OS_CONCLUIDA" } }, create: { empresaId: "e1", tipo: "OS_CONCLUIDA", nome: "OS concluída", assunto: "Ordem de serviço {{numero_os}} concluída — {{empresa_nome}}", corpo: CORPO_ANTIGO_OS_CONCLUIDA, ativo: true, ...d }, update: d });
+    try {
+      await gravar({});
+      await concluida();
+      expect(resend.enviados).toHaveLength(0); // modo Conferir
+      await modo("AUTOMATICO");
+      await concluida();
+      expect(resend.enviados).toHaveLength(1);
+      expect(resend.enviados[0].subject).toMatch(/^Ordem de serviço .+ concluída — Clima Total$/);
+      expect(resend.enviados[0].html).toContain("Seu Jorge"); // a mensagem do Envio do relatório, não o texto antigo
+      expect(resend.enviados[0].html).toMatch(/\/r\/[A-Za-z0-9]{12}/);
+      await gravar({ corpo: "<p>{{contato_nome}}, a {{numero_os}} terminou.</p>" });
+      await concluida();
+      expect(resend.enviados[1].html).toMatch(/Seu Jorge, a OS-\d+ terminou\./);
+      await gravar({ ativo: false });
+      await concluida();
+      expect(resend.enviados[2].subject).toBe("Relatório de serviço — Clima Total");
+    } finally { await prisma.emailTemplate.deleteMany({ where: { empresaId: "e1", tipo: "OS_CONCLUIDA" } }); }
+  });
+
   it("o e-mail antigo 'OS concluída' não existe mais: nenhuma função o manda", async () => {
     const mod: Record<string, unknown> = await import("@/lib/os/aceite-server");
     expect(mod.relatorioAutomaticoAoCliente).toBeUndefined();

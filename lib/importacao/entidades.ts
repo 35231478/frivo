@@ -12,7 +12,7 @@ import { normalizarCodigoProduto, normalizarCodigoServico } from "@/lib/cadastro
 import { formatarNcm, ORIGEM_MERCADORIA } from "@/lib/compras/rotulos";
 import { formatarCest } from "@/lib/nfe/fiscal-produto";
 import {
-  chaveNome, numero, opcao, texto, tipoChave, type ColunaImportacao, type ContextoImportacao, type DefImportacao, type LinhaAnalisada, type OpcaoRef, type ResultadoLinha,
+  chaveNome, mesmoValor, numero, opcao, texto, tipoChave, type ColunaImportacao, type ContextoImportacao, type DefImportacao, type LinhaAnalisada, type OpcaoRef, type ResultadoLinha,
 } from "@/lib/importacao/motor";
 import { padronizarNome, padronizarEndereco, padronizarEmail, apararTextoLivre } from "@/lib/texto/normalizar";
 import { cpfValido } from "@/lib/documento";
@@ -140,6 +140,8 @@ const num = (v: unknown, casas?: number) => {
   const n = Number(v);
   return Number.isFinite(n) ? (casas === undefined ? String(n) : n.toFixed(casas)).replace(".", ",") : "";
 };
+/** O nome do cadastro ligado (tabela de preços, cargo, tipo): vem do registro, porque o inativo não está nas opções */
+const nomeLigado = (v: unknown) => txt((v as { nome?: string } | null | undefined)?.nome);
 const rotuloDe = (opcoes: OpcaoRef[], valor: unknown) => opcoes.find((o) => o.valor === valor)?.rotulo ?? txt(valor);
 
 /* ───────── Clientes (dedup por id_sistema, depois CNPJ/CPF) ───────── */
@@ -177,15 +179,17 @@ const clientes: DefImportacao = {
     cep: txt(c.cep), endereco: txt(c.endereco), numero: txt(c.numero), complemento: txt(c.complemento), bairro: txt(c.bairro),
     cidade: txt(c.cidade), estado: txt(c.estado),
     segmento: c.segmento ? LABELS_SEGMENTO[c.segmento as string] ?? txt(c.segmento) : "", origem: c.origem ? LABELS_ORIGEM[c.origem as string] ?? txt(c.origem) : "",
-    tabela_preco: c.tabelaPrecoId ? rotuloDe(refs.tabela_preco ?? [], c.tabelaPrecoId) : "",
+    tabela_preco: nomeLigado(c.tabelaPreco) || (c.tabelaPrecoId ? rotuloDe(refs.tabela_preco ?? [], c.tabelaPrecoId) : ""),
     observacoes: txt(c.observacoes), id_sistema: txt(c.id),
   }),
-  validar(v, ctx) {
+  validar(v, ctx, atual) {
     const erros: string[] = [];
     const rotulo = texto(v.nome) ?? "";
     if (!rotulo) erros.push("nome: obrigatório.");
     const id = lerId(v.id_sistema, erros);
-    const doc = lerDocumento(v.cnpj_cpf, erros, true);
+    // O documento que já é o do cadastro não é conferido de novo (cadastro antigo com documento inválido também volta)
+    const docIgual = mesmoValor(v.cnpj_cpf, atual?.cnpj_cpf);
+    const doc = docIgual ? undefined : lerDocumento(v.cnpj_cpf, erros, true);
     const tipoDoc = doc ? (doc.length === 11 ? "FISICA" : "JURIDICA") : undefined;
     const tipo = opcao(v.tipo_pessoa, [{ valor: "FISICA", rotulo: "Física", aceitos: ["pf", "fisica", "pessoa fisica"] }, { valor: "JURIDICA", rotulo: "Jurídica", aceitos: ["pj", "juridica", "pessoa juridica"] }], "tipo_pessoa");
     if (tipo.erro) erros.push(tipo.erro);
@@ -201,9 +205,9 @@ const clientes: DefImportacao = {
     for (const r of [uf, seg, ori, tab]) if (r.erro) erros.push(r.erro);
     if (erros.length) return { ok: false, erros, rotulo };
     return {
-      ok: true, rotulo, chaves: [...(id ? [`id:${id}`] : []), `doc:${doc}`],
+      ok: true, rotulo, chaves: [...(id ? [`id:${id}`] : []), ...(doc ? [`doc:${doc}`] : [])],
       dados: {
-        nome: padronizarNome(rotulo), cpfCnpj: formatarDocumento(doc!), tipoPessoa: tipo.valor ?? tipoDoc,
+        nome: padronizarNome(rotulo), cpfCnpj: doc ? formatarDocumento(doc) : undefined, tipoPessoa: tipo.valor ?? tipoDoc,
         nomeFantasia: pNome(texto(v.nome_fantasia)), inscricaoEstadual: texto(v.inscricao_estadual),
         email: email ? padronizarEmail(email) : undefined, telefone: texto(v.telefone), celular: texto(v.celular), contato: pNome(texto(v.contato)),
         cep: cep ? digitos(cep).replace(/(\d{5})(\d{3})/, "$1-$2") : undefined,
@@ -223,6 +227,9 @@ const COLUNA_CLIENTE: ColunaImportacao = {
 };
 /** O cliente da linha, pelo documento (só da empresa da sessão). */
 function lerCliente(v: Celula, erros: string[], ctx: ContextoImportacao) {
+  // O documento de um cliente cadastrado vale como está gravado (também o antigo, com dígito que não confere)
+  const cadastrado = ctx.mapas?.clientes?.get(digitos(texto(v) ?? "") || "-");
+  if (cadastrado) return cadastrado;
   const doc = lerDocumento(v, erros, true);
   if (!doc) return undefined;
   const id = ctx.mapas?.clientes?.get(doc);
@@ -275,7 +282,7 @@ const unidades: DefImportacao = {
     cep: txt(u.cep), endereco: txt(u.logradouro), numero: txt(u.numero), complemento: txt(u.complemento), bairro: txt(u.bairro),
     cidade: txt(u.cidade), estado: txt(u.estado), telefone: txt(u.telefone), observacoes: txt(u.observacoes), id_sistema: txt(u.id),
   }),
-  validar(v, ctx) {
+  validar(v, ctx, atual) {
     const erros: string[] = [];
     const rotulo = texto(v.nome) ?? "";
     if (!rotulo) erros.push("nome: obrigatório.");
@@ -291,7 +298,8 @@ const unidades: DefImportacao = {
     if (uf.erro) erros.push(uf.erro);
     if (erros.length) return { ok: false, erros, rotulo };
     return {
-      ok: true, rotulo, chaves: [...(id ? [`id:${id}`] : []), `un:${clienteId}|${chaveNome(rotulo)}`],
+      ok: true, rotulo, // Com o id_sistema e o nome de sempre, quem decide é o id (duas unidades podem ter o mesmo nome)
+      chaves: [...(id ? [`id:${id}`] : []), ...(mesmoValor(v.nome, atual?.nome) ? [] : [`un:${clienteId}|${chaveNome(rotulo)}`])],
       dados: {
         clienteId, nome: padronizarEndereco(rotulo), principal,
         cep: cep ? digitos(cep).replace(/(\d{5})(\d{3})/, "$1-$2") : undefined,
@@ -344,7 +352,7 @@ const contatos: DefImportacao = {
     const emailP = email ? padronizarEmail(email) : undefined;
     return {
       ok: true, rotulo,
-      chaves: [...(id ? [`id:${id}`] : []), ...(emailP ? [`ctmail:${clienteId}|${emailP}`] : []), `ctnome:${clienteId}|${chaveNome(rotulo)}`],
+      chaves: [...(id ? [`id:${id}`] : []), ...(emailP ? [`ctmail:${clienteId}|${emailP}`] : []), ...(id ? [] : [`ctnome:${clienteId}|${chaveNome(rotulo)}`])],
       dados: {
         clienteId, nome: padronizarNome(rotulo), cargo: pNome(texto(v.cargo)), tipo: tipo.valor, email: emailP,
         telefone: texto(v.telefone), whatsapp: texto(v.whatsapp), principal,
@@ -418,7 +426,7 @@ const equipamentos: DefImportacao = {
   avisoPrevia: "Sem nº de série nem patrimônio/TAG, a linha entra com aviso: reimportar a mesma planilha criaria de novo. Os possíveis duplicados (mesmo cliente, unidade, marca, modelo e capacidade) aparecem para revisão.",
   colunas: [
     COLUNA_CLIENTE,
-    { chave: "unidade", titulo: "unidade", ajuda: "Nome da unidade do cliente. Vazio = a unidade principal. Precisa já existir (importe as unidades antes).", exemplo: "", apelidos: ["nome_unidade", "local_de_atendimento", "filial"] },
+    { chave: "unidade", titulo: "unidade", ajuda: "Nome da unidade do cliente. Vazio = a unidade principal no equipamento novo; no que já existe, não muda. Precisa já existir (importe as unidades antes).", exemplo: "", apelidos: ["nome_unidade", "local_de_atendimento", "filial"] },
     { chave: "tipo", titulo: "tipo", ajuda: "Tipo do equipamento (split, cassete, piso-teto, VRF…). Vazio = Outro, ao criar.", exemplo: "Split Hi-Wall (parede)", apelidos: ["tipo_equipamento", "categoria"] },
     { chave: "marca", titulo: "marca", obrig: true, ajuda: "Marca / fabricante", exemplo: "LG", apelidos: ["fabricante"] },
     { chave: "modelo", titulo: "modelo", obrig: true, ajuda: "Modelo", exemplo: "S4-Q12JA3WF" },
@@ -451,7 +459,7 @@ const equipamentos: DefImportacao = {
     const u = e.unidade as { nome?: string; principal?: boolean; cliente?: { cpfCnpj?: string } } | undefined;
     return {
       cnpj_cpf: txt(u?.cliente?.cpfCnpj), unidade: u?.principal ? "" : txt(u?.nome),
-      tipo: e.tipoEquipamentoId ? rotuloDe(refs.tipo ?? [], `c:${e.tipoEquipamentoId}`) : (LABELS_TIPO_EQUIPAMENTO[e.tipo as string] ?? txt(e.tipo)),
+      tipo: nomeLigado(e.tipoEquipamento) || (e.tipoEquipamentoId ? rotuloDe(refs.tipo ?? [], `c:${e.tipoEquipamentoId}`) : undefined) || (LABELS_TIPO_EQUIPAMENTO[e.tipo as string] ?? txt(e.tipo)),
       marca: txt(e.marca), modelo: txt(e.modelo), capacidade: txt(e.capacidade), fluido: txt(e.fluido), tensao: txt(e.tensao),
       ambiente: txt(e.localizacao), setor: txt(e.setor), numero_serie: txt(e.numeroSerie), patrimonio: txt(e.patrimonio),
       nome: txt(e.nome), observacoes: txt(e.observacoes), id_sistema: txt(e.id),
@@ -468,10 +476,14 @@ const equipamentos: DefImportacao = {
     if (!modelo) erros.push("modelo: obrigatório.");
     const id = lerId(v.id_sistema, erros);
     const clienteId = lerCliente(v.cnpj_cpf, erros, ctx);
-    // Unidade pelo nome no cliente; vazia = a principal
+    const serie = texto(v.numero_serie);
+    const patrimonio = texto(v.patrimonio);
+    const jaCadastrado = [id && `id:${id}`, serie && `serie:${chaveCodigo(serie)}`, patrimonio && `pat:${chaveCodigo(patrimonio)}`]
+      .map((k) => (k ? ctx.existentes.get(k) : undefined)).find(Boolean);
+    // Unidade pelo nome no cliente; vazia = a principal no equipamento novo, e a unidade dele no que já existe (vazio não muda)
     const nomeUnidade = texto(v.unidade);
-    let unidadeId: string | undefined;
-    if (clienteId) {
+    let unidadeId = !nomeUnidade && jaCadastrado && ctx.mapas?.equipamentoDoCliente?.get(jaCadastrado) === clienteId ? ctx.mapas?.unidadeDoEquipamento?.get(jaCadastrado) : undefined;
+    if (clienteId && !unidadeId) {
       unidadeId = ctx.mapas?.unidades?.get(nomeUnidade ? `${clienteId}|${chaveNome(nomeUnidade)}` : `${clienteId}|*principal`);
       if (!unidadeId)
         erros.push(nomeUnidade
@@ -482,8 +494,6 @@ const equipamentos: DefImportacao = {
     if (tipo.erro) erros.push(tipo.erro);
     const cap = lerCapacidade(v.capacidade);
     if (cap.erro) erros.push(cap.erro);
-    const serie = texto(v.numero_serie);
-    const patrimonio = texto(v.patrimonio);
     // Cada chave com o que a pessoa DIGITOU (as mensagens mostram o valor dela, não o normalizado)
     const digitado: [string, string][] = [...(id ? [[`id:${id}`, id] as [string, string]] : []), ...(serie ? [[`serie:${chaveCodigo(serie)}`, serie] as [string, string]] : []), ...(patrimonio ? [[`pat:${chaveCodigo(patrimonio)}`, patrimonio] as [string, string]] : [])];
     // Série/patrimônio que já está em MAIS de um equipamento: não dá para saber qual atualizar
@@ -507,7 +517,7 @@ const equipamentos: DefImportacao = {
     // Com o id_sistema, série/TAG que já é repetida no cadastro não serve de chave (nem para "repete a linha")
     const chaves = digitado.filter(([k]) => !(id && ctx.mapas?.ambiguas?.has(k))).map(([k]) => k);
     const semChave = chaves.length === 0;
-    if (!texto(v.tipo)) avisos.push("tipo vazio: se o equipamento for novo, entra como “Outro”.");
+    if (!texto(v.tipo) && !jaCadastrado) avisos.push("tipo vazio: se o equipamento for novo, entra como “Outro”.");
     if (semChave) {
       avisos.push("Sem nº de série nem patrimônio/TAG: reimportar esta linha cria outro equipamento.");
       const parecidos = ctx.mapas?.parecidos?.get(chaveParecido(clienteId!, unidadeId!, marca!, modelo!, cap.valor));
@@ -786,9 +796,14 @@ export function lerEspecialidades(v: Celula, erros: string[]): string[] | undefi
  * PJ4.2 (item 15) — o mesmo e-mail em duas linhas da planilha: a 2ª (e as seguintes) viram erro. O e-mail é login
  * (colaborador com acesso ao app; contato com acesso ao portal), e o login procura um só.
  */
-export function emailRepetidoNaPlanilha(linhas: LinhaAnalisada[]): Map<number, string> {
+export function emailRepetidoNaPlanilha(linhas: LinhaAnalisada[], ctx?: ContextoImportacao): Map<number, string> {
   const vistos = new Map<string, number>();
   const erros = new Map<number, string>();
+  // O e-mail que já é o do cadastro não veio como mudança: ele não é erro, mas o de outra linha não pode repetir
+  for (const l of linhas) {
+    const e = !l.dados?.email && l.existenteId ? ctx?.atuais?.get(l.existenteId)?.email?.trim().toLowerCase() : "";
+    if (e && !vistos.has(e)) vistos.set(e, l.linha);
+  }
   for (const l of linhas) {
     const e = typeof l.dados?.email === "string" ? l.dados.email.trim().toLowerCase() : "";
     if (!e) continue;
@@ -798,10 +813,10 @@ export function emailRepetidoNaPlanilha(linhas: LinhaAnalisada[]): Map<number, s
   return erros;
 }
 /** Várias conferências entre linhas numa só (o 1º erro de cada linha vale) */
-function juntarConferencias(...fs: ((l: LinhaAnalisada[]) => Map<number, string>)[]) {
-  return (linhas: LinhaAnalisada[]) => {
+function juntarConferencias(...fs: ((l: LinhaAnalisada[], ctx?: ContextoImportacao) => Map<number, string>)[]) {
+  return (linhas: LinhaAnalisada[], ctx?: ContextoImportacao) => {
     const erros = new Map<number, string>();
-    for (const f of fs) for (const [k, v] of f(linhas)) if (!erros.has(k)) erros.set(k, v);
+    for (const f of fs) for (const [k, v] of f(linhas, ctx)) if (!erros.has(k)) erros.set(k, v);
     return erros;
   };
 }
@@ -836,12 +851,12 @@ const colaboradores: DefImportacao = {
   conferirPlanilha: emailRepetidoNaPlanilha,
   exportar: (t, refs) => ({
     nome: txt(t.nome), cpf: txt(t.cpf), telefone: txt(t.telefone), email: txt(t.email), funcao: LABELS_FUNCAO[t.tipo as string] ?? txt(t.tipo),
-    equipe: rotuloDe(OPCOES_TIPO_EQUIPE, t.tipoEquipe), cargo: t.cargoId ? rotuloDe(refs.cargo ?? [], t.cargoId) : "", crea: txt(t.crea),
+    equipe: rotuloDe(OPCOES_TIPO_EQUIPE, t.tipoEquipe), cargo: nomeLigado(t.cargo) || (t.cargoId ? rotuloDe(refs.cargo ?? [], t.cargoId) : ""), crea: txt(t.crea),
     especialidades: Array.isArray(t.especialidades) ? (t.especialidades as string[]).join("; ") : "",
     endereco: txt(t.endereco), numero: txt(t.numero), complemento: txt(t.complemento), bairro: txt(t.bairro), cidade: txt(t.cidade),
     estado: txt(t.estado), cep: txt(t.cep), observacoes: txt(t.observacoes), id_sistema: txt(t.id),
   }),
-  validar(v, ctx) {
+  validar(v, ctx, atualExportado) {
     const erros: string[] = [];
     const nome = texto(v.nome);
     const rotulo = nome ?? "";
@@ -850,7 +865,7 @@ const colaboradores: DefImportacao = {
     const cpfTxt = texto(v.cpf);
     const cpf = cpfTxt ? digitos(cpfTxt) : undefined;
     if (!cpfTxt) erros.push("cpf: obrigatório.");
-    else if (cpf!.length !== 11) erros.push(`cpf: “${cpfTxt}” não tem 11 dígitos.`);
+    else if (cpf!.length !== 11 && !mesmoValor(v.cpf, atualExportado?.cpf)) erros.push(`cpf: “${cpfTxt}” não tem 11 dígitos.`);
     const kCpf = cpf?.length === 11 ? `cpf:${cpf}` : undefined;
     const doCpf = kCpf ? ctx.existentes.get(kCpf) : undefined;
     const doId = id ? ctx.existentes.get(`id:${id}`) : undefined;
@@ -959,14 +974,14 @@ const veiculos: DefImportacao = {
       quilometragem: num(x.quilometragemAtual), responsavel_cpf: txt(r?.cpf), observacoes: txt(x.observacoes), id_sistema: txt(x.id),
     };
   },
-  validar(v, ctx) {
+  validar(v, ctx, atual) {
     const erros: string[] = [];
     const placaTxt = texto(v.placa);
     const placa = placaTxt ? chavePlaca(placaTxt) : undefined;
     const modelo = livre(v.modelo);
     const rotulo = [placa, modelo].filter(Boolean).join(" — ");
     if (!placaTxt) erros.push("placa: obrigatória.");
-    else if (!placaValida(placa!)) erros.push(`placa: “${placaTxt}” não é uma placa (ex.: ABC-1234 ou ABC1D23).`);
+    else if (!placaValida(placa!) && !mesmoValor(v.placa, atual?.placa)) erros.push(`placa: “${placaTxt}” não é uma placa (ex.: ABC-1234 ou ABC1D23).`);
     if (!modelo) erros.push("modelo: obrigatório.");
     const id = lerId(v.id_sistema, erros);
     const kPlaca = placa && placaValida(placa) ? `placa:${placa}` : undefined;
@@ -997,7 +1012,7 @@ const veiculos: DefImportacao = {
     if (erros.length) return { ok: false, erros, rotulo };
     const novo = !doId && !doPlaca;
     return {
-      ok: true, rotulo, chaves: [...(id ? [`id:${id}`] : []), ...(placaAmbigua ? [] : [kPlaca!])],
+      ok: true, rotulo, chaves: [...(id ? [`id:${id}`] : []), ...(placaAmbigua || !kPlaca ? [] : [kPlaca])],
       dados: {
         placa, modelo, marca: livre(v.marca), ano, anoModelo, tipo: tipo.valor ?? (novo ? "CARRO" : undefined), combustivel, cor: livre(v.cor),
         chassi: texto(v.chassi)?.toUpperCase(), renavam: texto(v.renavam), quilometragemAtual: km, responsavelId, observacoes: pLivre(texto(v.observacoes)),
@@ -1135,8 +1150,11 @@ const contratos: DefImportacao = {
     const descricao = livre(v.descricao_servicos);
     if (descricao && descricao.length > 2000) erros.push("descricao_servicos: no máximo 2000 caracteres.");
     if (erros.length) return { ok: false, erros, rotulo };
+    // Sem número não há chave: a mesma planilha enviada de novo cadastraria o contrato outra vez
+    const parecido = numeroTxt ? undefined : ctx.mapas?.contratosParecidos?.get(`${clienteId}|${tipo.valor}|${inicio}`);
     return {
       ok: true, rotulo, chaves: numeroTxt ? [chaveNumeroContrato(numeroTxt)] : [],
+      ...(parecido && { avisos: [`Possível duplicado: o contrato ${parecido} tem o mesmo cliente, tipo e início. Informe o número para não repetir.`] }),
       dados: {
         numero: numeroTxt, clienteId, tipo: tipo.valor, situacao: situacao.valor ?? "ATIVO", dataInicio: inicio, dataFim: fim,
         valorMensal: valor, periodicidade: periodicidade.valor ?? "MENSAL", diaVencimento: dia, unidadeIds,

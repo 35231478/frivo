@@ -185,7 +185,7 @@ export function OcorrenciasConfigClient({ inicial, podeEditar }: { inicial: Dado
             </label>
             <div data-comissao-indicacao>
               <ToggleSwitch checked={config.comissaoIndicacao} onChange={(v) => setConfig({ ...config, comissaoIndicacao: v })} label="Comissão por indicação do técnico"
-                dica="Ligada, o orçamento gerado das pendências que um técnico indicou nasce com ele como vendedor, e a comissão de vendedor segue a regra de Configurações › Comissões." />
+                dica="Ligada, o orçamento gerado das pendências indicadas por um técnico nasce com ele como vendedor. A comissão segue Configurações › Comissões." />
             </div>
           </div>
         </section>

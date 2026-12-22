@@ -459,10 +459,10 @@ describe("Aceite no app do técnico (depois de concluir)", () => {
     expect(ditos).toEqual([[semCanal, "info"]]);
     expect(texto($("[data-aceite-pedido]"))).toBe(semCanal);
     expect(aba.close).toHaveBeenCalledTimes(1);
-    respostas[ENVIAR] = { status: 403, corpo: { erro: "Esta OS não está atribuída a você. Fale com o escritório." } };
+    respostas[ENVIAR] = { status: 403, corpo: { erro: "Esta OS não está atribuída a este colaborador. Fale com o escritório." } };
     await abrir(); ditos.length = 0;
     await clicar($("[data-aceite-enviar]"));
-    expect(ditos).toEqual([["Esta OS não está atribuída a você. Fale com o escritório.", "erro"]]);
+    expect(ditos).toEqual([["Esta OS não está atribuída a este colaborador. Fale com o escritório.", "erro"]]);
     expect($("[data-aceite-pedido]")).toBeNull();
   });
 

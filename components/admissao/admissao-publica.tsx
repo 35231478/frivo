@@ -11,7 +11,7 @@ import { CapturaFoto } from "@/components/ui/captura-foto";
 import { Stepper } from "@/components/ui/stepper";
 import { cn } from "@/lib/utils";
 import {
-  ETAPAS, MSG_EMAIL_NAO_VERIFICADO, MSG_SEM_EMAIL_AGUARDANDO_RH, ROTULO_ETAPA_CURTO, faltaNaEtapa, formVazio, obrigatoriosDa,
+  ETAPAS, MSG_EMAIL_NAO_VERIFICADO, MSG_SEM_EMAIL_AGUARDANDO_RH, ROTULO_ETAPA_CURTO, cpfBateComConvite, faltaNaEtapa, MSG_CPF_CONVITE, rotulosDosDocs, formVazio, obrigatoriosDa,
   type Etapa, type FormAdmissao,
 } from "@/lib/admissao/admissao";
 import type { AdmissaoPublica } from "@/lib/admissao/admissao-server";
@@ -50,12 +50,12 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
 
   const set = useCallback(<K extends keyof FormAdmissao>(campo: K, valor: FormAdmissao[K]) => {
     setForm((f) => ({ ...f, [campo]: valor }));
-    setFalta([]);
+    setFalta([]); setErro("");
   }, []);
 
   const obrigatorios = obrigatoriosDa(dados.documentos);
   const enviados = dados.enviados.map((e) => e.docId);
-  const docs = { enviados, obrigatorios };
+  const docs = { enviados, obrigatorios, rotulos: rotulosDosDocs(dados.documentos) };
   const indice = PASSOS.findIndex((p) => p.id === etapa);
   const assinado = !!dados.assinaturaEm;
 
@@ -89,6 +89,8 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
     setErro("");
     const pendencias = faltaNaEtapa(etapa, form, docs);
     if (pendencias.length) { setFalta(pendencias); subir(); return; }
+    // CPF de outra pessoa: avisa já aqui, e não depois de tudo preenchido
+    if (etapa === "DADOS" && !cpfBateComConvite(form.cpf, dados.colaborador.cpfMascarado)) { setErro(MSG_CPF_CONVITE); subir(); return; }
     setSalvando(true);
     try {
       const d = (await chamar("/rascunho", { form, etapa: proxima ?? etapa }, "PUT")) as AdmissaoPublica;
@@ -112,8 +114,8 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
       subir();
     } catch (e) {
       setErro((e as Error).message);
-      // O e-mail sem confirmar é cobrado só aqui, no fim: volta à etapa Dados, onde está o código
-      if ((e as Error).message === MSG_EMAIL_NAO_VERIFICADO || (e as Error).message === MSG_SEM_EMAIL_AGUARDANDO_RH) { setEtapa("DADOS"); subir(); }
+      // O e-mail sem confirmar e o CPF são conferidos aqui, no fim: volta à etapa Dados, onde se corrige
+      if ((e as Error).message === MSG_CPF_CONVITE || (e as Error).message === MSG_EMAIL_NAO_VERIFICADO || (e as Error).message === MSG_SEM_EMAIL_AGUARDANDO_RH) { setEtapa("DADOS"); subir(); }
     } finally { setSalvando(false); }
   }
 
@@ -124,7 +126,7 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
       const d = (await res.json()) as AdmissaoPublica;
       // Só troca o estado por uma resposta com a cara certa: a tela é pública e não pode quebrar
       // na mão de quem está preenchendo por causa de uma resposta estranha
-      if (d && Array.isArray(d.documentos)) setDados(d);
+      if (d && Array.isArray(d.documentos)) { setDados(d); setFalta([]); }
     } catch { /* sem rede: a tela segue com o que tem */ }
   }
 

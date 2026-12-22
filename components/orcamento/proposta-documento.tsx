@@ -1,3 +1,4 @@
+import { quebraDaLinha, TextoCorrido } from "@/components/documento/texto-corrido";
 import { MarcaCancelado } from "@/components/orcamento/marca-cancelado";
 import { rotuloDiaCurto, textoVigencia } from "@/lib/orcamentos/recorrencia";
 import {
@@ -141,7 +142,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
       <section className={SECAO}>
         <h2 className={TITULO}>Objeto da proposta</h2>
         <p className="text-base print:text-[13px] font-semibold text-ink">{o.nome}</p>
-        {o.descricao?.trim() && o.descricao.trim() !== o.nome.trim() && <p className="text-sm print:text-xs whitespace-pre-wrap mt-2">{o.descricao}</p>}
+        {o.descricao?.trim() && o.descricao.trim() !== o.nome.trim() && <TextoCorrido texto={o.descricao} className="text-sm print:text-xs mt-2" />}
         <div className="mt-4 flex justify-between items-center gap-3 rounded-md bg-primary-50 px-3 py-2 break-inside-avoid print:[print-color-adjust:exact]">
           <span className="text-xs font-bold uppercase tracking-wider text-primary-700">Valor mensal</span>
           <span className="text-lg print:text-base font-bold text-primary-700 tabular-nums" data-valor-mensal>{formatarMoeda(n(o.valorMensal))}</span>
@@ -167,8 +168,8 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
             </thead>
             <tbody>
               {o.servicos.map((s, i) => (
-                <tr key={i} className="border-b border-surface-border break-inside-avoid">
-                  <td className="px-2 py-2 print:py-1 text-ink"><TextoItemDocumento item={s} /></td>
+                <tr key={i} className={`border-b border-surface-border ${quebraDaLinha(s.descricao, s.observacao)}`}>
+                  <td className="px-2 py-2 print:py-1 text-ink [overflow-wrap:anywhere]"><TextoItemDocumento item={s} /></td>
                   <td className="px-2 py-2 print:py-1 text-right text-ink-muted tabular-nums whitespace-nowrap">{qtds[i]}</td>
                 </tr>
               ))}
@@ -196,7 +197,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
       {termo && (
         <section className={SECAO} data-termo-proposta>
           <h2 className={TITULO}>Termo de referência</h2>
-          <div className="text-sm print:text-xs text-ink whitespace-pre-wrap leading-relaxed [orphans:3] [widows:3]">{termo}</div>
+          <TextoCorrido texto={termo} className="text-sm print:text-xs text-ink leading-relaxed" />
         </section>
       )}
 

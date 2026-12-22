@@ -2,9 +2,11 @@
 
 import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { Plus } from "lucide-react";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { cn } from "@/lib/utils";
+import { chaveHojeBR } from "@/lib/fuso";
 import { CADASTROS, type DefCadastro, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { opcoesCadastro, type ItemCadastro } from "@/lib/cadastros/opcoes";
 import { BotaoEditarNoContexto, CadastroRapidoModal, EdicaoNoContextoModal, usePodeCriar, type CampoRapido, type PermissaoCriar } from "@/components/ui/select-cadastro-rapido";
@@ -57,6 +59,9 @@ export function permissaoEditarCadastro(def: DefCadastro): PermissaoCriar | unde
 
 /** De quem é o cadastro, para o rótulo "Editando o cadastro …": "do cargo", "da categoria de produto". */
 export const alvoDoCadastro = (def: DefCadastro) => `d${def.feminino ? "a" : "o"} ${def.singular}`;
+
+/** Carregado só ao abrir: o editor usa o cadastro padrão, que usa este seletor */
+const EditorContaFinanceira = dynamic(() => import("@/components/cadastros/editores/editor-conta-financeira").then((m) => m.EditorContaFinanceira), { ssr: false });
 
 /** Os valores atuais do item nos campos do cadastro rápido (como o formulário mostra). */
 export function valoresDoItem(def: DefCadastro, item: ItemCadastro): Record<string, string> {
@@ -155,6 +160,8 @@ export function SeletorCadastro({
   // "+ Novo …": só com a permissão de criar e para cadastros de formulário simples (sem editor próprio)
   const podeCriar = usePodeCriar(permissaoCriarCadastro(def));
   const comCriar = !semCriar && !def.editorProprio && podeCriar;
+  // A conta financeira tem editor próprio (os três passos): o "+ Nova…" abre ele aqui mesmo, sem perder o lançamento
+  const comConta = !semCriar && podeCriar && entidade === "contas-bancarias";
 
   const ultimoCriado = useRef<ItemCadastro | null>(null);
   const criar = useCallback(async (valores: Record<string, string>) => {
@@ -202,7 +209,7 @@ export function SeletorCadastro({
           ...opcoes.map((o) => ({ value: o.valor, label: o.rotulo, inativo: o.inativo, icone: iconeDoItem(entidade, o.item), atributos: { "data-inativo": o.inativo ? "" : undefined } })),
           ...(carregando ? [] : adicionais ?? []),
         ]}
-        acao={comCriar && !carregando ? { rotulo: `${def.feminino ? "Nova" : "Novo"} ${def.singular}…`, onClick: () => { setComSugestao(false); setModal(true); } } : undefined}
+        acao={(comCriar || comConta) && !carregando ? { rotulo: `${def.feminino ? "Nova" : "Novo"} ${def.singular}…`, onClick: () => { setComSugestao(false); setModal(true); } } : undefined}
         onChange={(v) => onChange(v, opcoes.find((o) => o.valor === v)?.item ?? null)}
       />
       {comEditar && (
@@ -223,6 +230,18 @@ export function SeletorCadastro({
           onClick={() => { setComSugestao(true); setModal(true); }}>
           <Plus className="w-4 h-4" aria-hidden />{cadastroSugerido.rotulo}
         </button>
+      )}
+      {comConta && modal && (
+        <EditorContaFinanceira
+          aberto item={null} onFechar={() => setModal(false)} hoje={chaveHojeBR()}
+          contas={itens.map((i) => ({ id: i.id, nome: i.nome, tipo: typeof i.tipo === "string" ? i.tipo : null, ativo: i.ativo !== false }))}
+          onSalvo={(novo) => {
+            const item = novo as unknown as ItemCadastro;
+            if (itensProp) setExtras((s) => [...s, item]); else proprio.setItens((s) => [...s, item]);
+            setModal(false);
+            onChange(item.id, item);
+          }}
+        />
       )}
       {comCriar && (
         <CadastroRapidoModal

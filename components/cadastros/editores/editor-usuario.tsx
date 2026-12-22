@@ -138,6 +138,8 @@ export function criarEditorUsuario(usuarioAtualId: string) {
       const faltando: Record<string, string> = {};
       if (!nome.trim()) faltando.nome = "Informe o nome.";
       if (!item && !email.trim()) faltando.email = "Informe o e-mail (é o login).";
+      // Usuário novo sem perfil entraria sem ver nada: o perfil é escolhido já no convite (depois dá para tirar)
+      if (!item && perfis.length && !perfilAcessoId) faltando.perfilAcessoId = "Escolha o perfil de acesso.";
       if (!erros.validar(faltando)) return;
       const corpo: Record<string, unknown> = item
         ? { nome, ...(!proprio && !admin && { perfilAcessoId: perfilAcessoId || null }) }
@@ -172,13 +174,15 @@ export function criarEditorUsuario(usuarioAtualId: string) {
             <FormField label="E-mail (login)" required name="email" formato="email" hint={item ? "O e-mail é o login: não muda depois de criado." : "Vai receber o convite para definir a própria senha."}>
               <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={!!item} placeholder="nome@empresa.com.br" />
             </FormField>
-            <FormField label="Perfil de acesso" name="perfilAcessoId" valor={perfilAcessoId} hint="Define o que a pessoa vê e faz. Sem perfil = sem acesso (só o início).">
+            <FormField label="Perfil de acesso" name="perfilAcessoId" valor={perfilAcessoId} required={!item && perfis.length > 0}
+              hint={item ? "Define o que a pessoa vê e faz. Sem perfil = sem acesso (só o início)." : "Define o que a pessoa vê e faz."}>
               {admin ? (
                 <p className="inline-flex items-center gap-1 text-xs font-semibold bg-atrasado-claro text-atrasado px-2 py-1 rounded-full"><ShieldCheck className="w-3.5 h-3.5" /> Administrador: acesso total</p>
               ) : proprio ? (
                 <p className="text-sm text-ink-muted">{item?.perfilAcesso?.nome ?? "Sem perfil"} · ninguém altera o próprio perfil de acesso</p>
               ) : (
-                <SeletorCadastro entidade="perfis-acesso" itens={perfis} valor={perfilAcessoId} vazio="Sem perfil (sem acesso)" onChange={setPerfilAcessoId} />
+                <SeletorCadastro entidade="perfis-acesso" itens={perfis} valor={perfilAcessoId} onChange={setPerfilAcessoId}
+                  {...(item ? { vazio: "Sem perfil (sem acesso)" } : { placeholder: "Escolha o perfil" })} />
               )}
             </FormField>
             {!item && <p className="text-xs text-ink-muted bg-surface-alt rounded-lg px-3 py-2">A senha não é definida aqui: a pessoa recebe um link (72 h, uso único) para criar a dela.</p>}

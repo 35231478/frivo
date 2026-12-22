@@ -13,6 +13,9 @@ com o servidor do robô (`next start`, rede de fora bloqueada). Nunca produção
   de equipamentos.
   - Quantidade de equipamentos: nenhum, 1, 20 ou 45.
   - Estados: agendada, atrasada, em andamento, pausada e concluída.
+- **Dia inteiro (segunda rodada):** `ROBO_CENARIO=dia` no mesmo seed troca as OS de hoje da Carla por 6 OS ainda por
+  começar, das 7h às 17h: higienização de 45 (com o Paulo), corretiva urgente, preventiva de 20 e instalação com
+  material previsto (o "O que levar"), PMOC de 20 e o cadastro do bloco novo.
 
 Resultado: **ok** = funcionou e gravou certo; **corrigido** = defeito achado e corrigido nesta varredura (com teste
 que falha antes e passa depois); **pendente** = anotado, não corrigido; **decisão** = depende de regra de produto;
@@ -37,7 +40,8 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Primeiro acesso | guia no Perfil (técnico só de consulta, empresa com o guia ligado): Meus dados, LGPD, assinatura | corrigido | "Está tudo certo" mostrava "Conferido", mas o servidor recusava o envio inteiro (403): a ciência da LGPD e a assinatura nunca chegavam ao escritório. Agora o que é da própria pessoa grava; gravação em OS continua recusada, item a item |
 | Primeiro acesso | o guia não abre sozinho com OS em andamento | ok | de propósito: não interrompe o serviço; fica no Perfil ("Faltam 4") |
 | Primeiro acesso | botão "?" de ajuda (desenho de 18 px) | ok | a área de toque já é de 44 px (borda invisível em volta) |
-| Perfil (só consulta) | Comissões, Despesas e Dados de pagamento aparecem para quem só consulta OS | pendente | a despesa sem OS desse técnico é recusada pelo servidor (precisa de editar ou concluir OS); decidir se ele lança despesa |
+| Perfil (só consulta) | linha Despesas para quem só consulta OS | corrigido | decisão do Edione (22/12): o que o servidor recusa não aparece. A linha some; a lista, se aberta por outro caminho, fica só para leitura (sem Corrigir, Excluir nem Reenviar). Com o lançamento desligado pela empresa, a linha fica (N2) |
+| Meu dia | nome do "+" para o leitor de tela | corrigido | dizia "lançar despesa" também para quem não tem o lançamento; agora diz só o que a gaveta oferece |
 | Chat | ler, enviar texto longo | ok | chegou em os_comentarios |
 | OS | A caminho (toque duplo) | ok | um registro só |
 | OS | Cheguei, longe do endereço (11,9 km) | ok | pergunta e grava no histórico |
@@ -76,7 +80,7 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Acesso só de consulta (Marcos) | abrir a OS | corrigido | ficava "Não enviado (1)" para sempre; oferecia Cheguei e execução |
 | Acesso só de consulta (Marcos) | rodapé da OS | corrigido | diz "Somente consulta…" e a permissão que falta |
 | Acesso só de consulta (Marcos) | Mais ações › Pausar; Retomar e Encerrar sem concluir na OS pausada por outro | corrigido | o servidor recusava (403) e ficava "1 Recusado" para sempre |
-| Acesso só de consulta (Marcos) | botão "+" | pendente | o nome para leitor de tela diz "Escanear etiqueta ou lançar despesa", mas a folha não tem despesa (só Escanear e Comissões) |
+| Acesso só de consulta (Marcos) | botão "+" | corrigido | o nome para leitor de tela dizia "Escanear etiqueta ou lançar despesa", mas a folha não tem despesa; agora diz só o que a folha oferece |
 | OS de cadastro (0 equipamentos) | Adicionar equipamento › Escanear, Escolher do local (45), Cadastrar novo | ok | |
 | Cadastrar equipamento | tipo, marca, capacidade, sala (sugestões), setor, foto | ok | gravou em equipamentos com a foto e já vinculado à OS |
 | Cadastrar equipamento | Unidade externa (marca, série, local Telhado) | ok | externa_marca, externa_numero_serie e externa_local gravados |
@@ -89,9 +93,87 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Escanear etiqueta | código digitado inexistente (QR-9999) | pendente (fluxo) | a tela "QR Code não reconhecido." só tem "← Meu dia"; falta "Ler de novo" |
 | Escanear etiqueta | código digitado em minúsculas (qr-2153) | pendente | não reconhece; o campo já pede maiúsculas no teclado do celular |
 | Tela pequena (320×568) | Meu dia, OS, sem rolagem para o lado | ok | nada passa da largura |
-| Tela pequena (320×568) | botão "+" do Meu dia | pendente (visual) | cobre o canto do "Como chegar" do cartão em destaque; o toque no meio do botão funciona |
-| Tela pequena (320×568) | título da barra da OS | pendente (visual) | com os 5 ícones com nome, o título vira "O…" |
-| Celular no tema escuro | Meu dia, OS, campos | ok | o app não tem tema escuro e continua claro e legível (campos brancos com texto escuro) |
+| Tela pequena (320×568) | botão "+" do Meu dia | pendente (visual) | cobre o canto do "Como chegar" do cartão em destaque e, na 2ª rodada, a beirada do cartão concluído; o toque no meio do botão funciona |
+| Tela pequena (320×568) | título da barra da OS | ok (2ª rodada) | o tipo é cortado e o número da OS fica à vista: "Cad… · OS-1290" |
+| Celular no tema escuro | Meu dia, OS, campos | ok | o app não tem tema escuro e continua claro e legível (campos brancos com texto escuro); conferido de novo a 320 px na 2ª rodada |
+
+## Dia inteiro simulado (2ª rodada, 22/12)
+
+Um dia de trabalho das 7h às 18h na base local, com `ROBO_CENARIO=dia`, em dois celulares ao mesmo tempo:
+
+- **Carla:** iPhone 390×844 (WebKit), responsável pela Equipe Robô.
+- **Paulo:** Android 360×800 (Chromium), da mesma equipe, com o relógio do aparelho adiantado 3h17.
+
+As 6 OS do dia e, depois das correções, a OS-1294 e a OS-1297 (trazidas para hoje para conferir no aparelho):
+
+| OS | Serviço | Quem | O que aconteceu no meio |
+| --- | --- | --- | --- |
+| OS-1285 | Higienização de 45 equipamentos | Carla (1 a 34) e Paulo (35 a 45) | sinal caindo e voltando (Carla com 83 gravações no aparelho); bateria do Paulo acabou no meio do envio; app fechado pelo celular no meio da observação; foto de 11,8 MB; Carla saiu no equipamento A20 para a OS urgente e voltou |
+| OS-1286 | Corretiva urgente, 1 equipamento | Carla | troca de OS no meio da 1285; material lançado; cliente assinou no celular (5 estrelas) |
+| OS-1287 | Preventiva de 20 | Paulo (para a frente) e Carla (de trás para a frente) | os dois no mesmo local; Paulo concluiu com capacitor e gás |
+| OS-1288 | PMOC de 20 | Paulo e Carla | Paulo sem sinal (39 gravações no aparelho) e bateria acabando de novo, com a fila cheia |
+| OS-1289 | Instalação, com material previsto (R-32 e R-410A) | Carla | o material do "O que levar" na conclusão |
+| OS-1290 | Cadastro do bloco novo (0 equipamentos) | Carla | servidor fora do ar no começo; 2 equipamentos cadastrados, um deles sem sinal, com unidade externa |
+| OS-1294 | Instalação | Carla, com o relógio adiantado | conferência da correção do relógio |
+| OS-1297 | Preventiva, com o material da instalação | Carla, com o relógio adiantado | conferência do nome do material na conclusão |
+
+### Resultado: nada faltou nem duplicou no escritório
+
+Conferido no banco ao fim do dia, OS por OS:
+
+- **Fotos:** 359 fotos nas 8 OS, 359 códigos de envio diferentes. Nas higienizações, preventivas,
+  PMOC e corretiva, cada equipamento tem 1 foto de antes, 1 de depois e as 2 pedidas pelo checklist; no cadastro, a de
+  depois. Nenhuma repetida, nenhuma faltando, mesmo com a bateria acabando no meio do envio.
+- **Checklist:** 17 respostas por equipamento (preventivas e higienização), nenhuma repetida.
+- **Avisos:** um "Cheguei" por OS e um "A caminho" onde foi tocado (OS-1285).
+- **Material:** cada linha de material com exatamente uma baixa no estoque do veículo: R-410A 1 cil (1286),
+  capacitor 4 un e R-22 2 cil (1287), R-32 2 cil e R-410A 1 cil (1289 e 1297).
+- **Relatório:** um por OS. Histórico sem evento repetido.
+- **Horas:** início e fim gravados com a hora do servidor, também os do celular com o relógio errado; nenhuma no futuro.
+
+### O que foi testado e o resultado
+
+| Situação | Resultado | Nota |
+| --- | --- | --- |
+| Primeiro acesso nos dois celulares (dados, LGPD, Pix, assinatura) | ok | Carla em 7 passos e Paulo em 6, no Android; as horas gravadas são as do servidor |
+| Celular novo (320 px) da mesma técnica | ok | o guia pede só "Instale o app" (o resto já foi feito no outro celular) |
+| O que levar hoje | ok | "4 materiais · 3 OS"; o R-410A de duas OS somado (1 + 1 = 2); linhas de 64 px; a OS concluída sai da conta |
+| Material previsto da OS na conclusão | corrigido | o passo Materiais vinha "Opcional" e vazio: o técnico concluía sem lançar o gás que levou. Agora o material da OS já vem na lista, com "Confirmar o previsto (2)"; o que o material padrão do tipo já prevê não repete; OS dividida em visitas fica de fora |
+| Nome do material na conclusão (390 px) | corrigido | "Gás refrigerante R-32…" e "Gás refrigerante R-410A…" viravam os dois "Gás refrigerant…"; o nome agora fica inteiro numa linha própria |
+| Relógio do aparelho errado (+3h17) | corrigido | o servidor gravava certo, mas a foto saía carimbada "17:03" (era 13:46) e o Concluir mostrava "13:38–17:04 · 3h26" num serviço de 9 minutos. Agora o app acerta o relógio pela hora do servidor (vale sem sinal e depois de fechar o app): foto "14:19" e "14:17–14:18 · 1 min" com o aparelho marcando 17:36 |
+| Pergunta "Chegou em Principal?" do GPS com a tela de uma OS aberta | corrigido | cobria o "Cheguei" da própria OS e, com várias OS no mesmo local, podia registrar a chegada em outra. Na tela da OS vale o "Cheguei" dela; no Meu dia a pergunta continua |
+| 45 equipamentos, dois técnicos | ok | 180 fotos, todas no escritório |
+| "Próximo" no fim do bloco do Paulo | pendente (proposta) | voltou ao B05, onde a Carla estava; o aviso "Carla também mexeu neste equipamento" apareceu e nada duplicou. Proposta: o "Próximo" pular o equipamento que um colega mexeu nos últimos minutos |
+| Sinal caindo e voltando (iPhone) | ok | "Sem sinal (83)"; com o sinal de volta, tudo subiu em 29 s |
+| Sem sinal no Android, com fotos | ok | "Sem sinal (39)"; as fotos ficam no aparelho |
+| Bateria acabando durante o envio | ok | Paulo desligado em "Enviando 1 gravação": a foto que estava subindo chegou uma vez só; nada se perdeu |
+| Bateria acabando sem sinal, com 39 gravações | ok | ao religar com sinal, "Sincronizado" em menos de 1 min; os 20 equipamentos completos no banco |
+| App fechado pelo celular (segundo plano e fim do processo) | ok | a observação digitada ("Dreno com lodo, limpo e testado") voltou; a fila continuou |
+| Foto grande (11,8 MB) | ok | reduzida no aparelho |
+| Troca de OS no meio (1285 → 1286 urgente) | ok | entrar na 1286 não pede para pausar a 1285, que o Paulo seguia fazendo |
+| Servidor fora do ar | ok | "Sem internet. Lista guardada às 13:59."; a OS abre e o "Cheguei" fica no aparelho |
+| Cadastro de equipamento sem sinal | ok | "No aparelho, sem envio"; subiu com o sinal, com sala, setor e série |
+| "Cadastrar outro igual" | ok | repete tipo, marca, modelo, capacidade e setor; série, sala e unidade externa ficam em branco |
+| OS de cadastro ao concluir | ok | sem a pergunta "equipamentos do local sem registro" |
+| Contato do cliente no app | ok | só o nome; "Enviar link ao cliente" sem WhatsApp nem e-mail diz "Cliente sem WhatsApp ou e-mail. Fica pendente no portal." |
+| Assinatura do cliente | ok | "Confirmado por Teresa Almeida em 22/12/2026 às 13:33", 5 estrelas, no app e no escritório |
+| Saiu do dia | ok | OS reagendada pelo escritório: "OS-1294 reagendada para 24/12 · Entendi"; depois do Entendi não volta |
+| Reabrir OS com comissão liberada | ok | não reabre e diz por quê ("Fale com quem faz o fechamento") |
+| Parceiro (Paulo) na OS concluída | ok | não vê "Reabrir" |
+| "Próxima parada" depois de concluir | pendente | sugere a OS-1292 (pausada desde 20/12) em vez da OS de hoje ainda por fazer |
+| Corretiva: checklist antes de "Iniciar atendimento" | pendente | o checklist já pode ser respondido antes de iniciar |
+| Equipamento "Feito" com o botão "Continuar: checklist" | pendente (visual) | o botão continua no equipamento já feito |
+| OS de cadastro sem foto de antes | ok | o equipamento fica "Feito" com o aviso "Sem foto de antes" (o tipo não pede) |
+| Botões "Fechar" de 28 px | ok | a área de toque é de 44 px (borda invisível) |
+
+### Limites do simulador (não são defeitos do app)
+
+- No WebKit do Playwright, o modo "offline" do navegador impede ler a foto ("Não foi possível ler a foto"). No iPhone
+  de verdade isso não acontece. Para "sem sinal" no iPhone, o teste corta só as chamadas ao servidor.
+- O resumo automático por IA responde 503 no servidor local (sem chave); o texto do resumo é preenchido mesmo assim.
+- `arquivo_pendente` em todas as fotos: o servidor local não tem armazenamento de arquivos; a foto fica no banco.
+- No iPhone simulado a câmera do app fica bloqueada e o teste usa uma foto antiga da pasta. O app trata como foto da
+  galeria e carimba a data original dela, como deve. A correção do relógio foi conferida na câmera do app, no Android.
 
 ## Defeitos do teste de campo de 19/12, conferidos na master
 
@@ -117,6 +199,10 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Serviço extra com foto | "Decidir 1 adicional" no alto da OS e na atividade (Sala A03) | ok |
 | Andamento | "Em execução há 3h37 · Carla", "0 de 45 feitos" | ok |
 | Material na aba Produtos | "Nenhum produto adicionado. As peças e os produtos usados nesta OS aparecem aqui." | fora (tela do escritório): o texto promete o material usado, que fica em Movimentações |
+| Dia inteiro: as 6 OS | "1 de 1 concluída"; 45 de 45, 20 de 20, 20 de 20, 1 de 1 e 2 de 2 feitos | ok |
+| Dia inteiro: fotos da OS-1285 (180) | aba Anexos "99+"; a lista tem as 180 | ok; fora (tela do escritório): o título diz "Lista de anexos (180/20)" e "Até 20 anexos por OS" |
+| Dia inteiro: confirmação do cliente na OS-1286 | "Confirmado por Teresa Almeida em 22/12/2026 às 13:33 · 5 de 5 estrelas" | ok |
+| Dia inteiro: aviso de chegada ao cliente | "Cliente não avisado da chegada do técnico" (o e-mail da empresa não está configurado na base local) | ok |
 
 ## Decisões registradas
 
@@ -130,6 +216,11 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 - **OS atrasada de dias anteriores:** não iniciada, só aparece em "Dias anteriores".
   - Proposta mais simples para o técnico: mostrar no Meu dia, junto das "Começadas antes", com "Atrasada N dias".
   - Fica como está até a decisão, porque muda o que o aparelho baixa para o dia.
+- **"Concluir com menos equipamentos?" numa corretiva de 1 equipamento:** o dia simulado confirmou o toque a mais
+  ("44 equipamentos do local sem registro", depois "46" na instalação). Segue como a decisão acima.
+- **Material previsto da OS e material padrão do tipo:** os dois entram na lista ao concluir; o que o padrão já prevê
+  não repete. A trava ("Obrigatório") continua só a do tipo de OS: o previsto não obriga, porque pode não ter sido
+  usado (decisão mais simples para o técnico: um toque em "Confirmar o previsto" ou "Não usei material").
 - **Materiais da demonstração:** os tipos sem "materiais ao concluir" gravado valem como Opcional (regra de
   propósito). A regra "material obrigatório antes de concluir" depende do SQL de preenchimento dos tipos. Conferir em
   produção.
@@ -150,4 +241,6 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 
 ## Ainda não testado
 
-Etiqueta por foto (OCR), "O que levar" (o seed não tem material previsto), a conferência no relatório do cliente depois de concluir.
+Etiqueta por foto (OCR); o relatório do cliente aberto pelo link depois de concluir (na base local o envio fica
+pendente, sem e-mail nem WhatsApp configurados); "Resumo do relatório desatualizado" e "Lista cortada depois de concluir"
+(reabrir e concluir de novo: no dia simulado a OS não reabriu porque já tinha comissão liberada, como manda a regra).
