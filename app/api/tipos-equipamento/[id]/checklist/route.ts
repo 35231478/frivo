@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { espelharChecklistDoTipo } from "@/lib/formularios/checklist-novo";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { checklistSugerido } from "@/lib/checklist/padrao";
 import { checklistSchema, planejarChecklist, tipoDoItem } from "@/lib/checklist/tipo";
@@ -103,6 +104,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
     for (const { id: itemId, ...dados } of plano.atualizar) await tx.checklistTipoItem.update({ where: { id: itemId }, data: dados });
     if (plano.criar.length) await tx.checklistTipoItem.createMany({ data: plano.criar.map((c) => ({ ...c, empresaId, tipoEquipamentoId: id, modeloId })) });
     if (plano.inativar.length) await tx.checklistTipoItem.updateMany({ where: { id: { in: plano.inativar }, tipoEquipamentoId: id, modeloId }, data: { ativo: false } });
+    // Formulários, modelo único: com a cópia feita, as perguntas do tipo se refazem no modelo novo
+    await espelharChecklistDoTipo(tx, empresaId, id);
   });
   return NextResponse.json(await carregar(empresaId, id, modeloId));
 }
