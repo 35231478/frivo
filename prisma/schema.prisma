@@ -5623,6 +5623,10 @@ model ExtratoImportacao {
   periodoFim      DateTime? @map("periodo_fim") @db.Date
   itensNovos      Int       @default(0) @map("itens_novos")
   itensRepetidos  Int       @default(0) @map("itens_repetidos")
+  /// Conciliação PR4: o saldo que o banco informa no arquivo (LEDGERBAL do OFX), no fim do dia `saldoBancoEm`.
+  /// Nulo quando o arquivo não traz (ou foi importado antes desta coluna). É a âncora do saldo do banco por dia.
+  saldoBanco      Decimal?  @map("saldo_banco") @db.Decimal(14, 2)
+  saldoBancoEm    DateTime? @map("saldo_banco_em") @db.Date
   criadoPorId     String?   @map("criado_por_id")
   criadoEm        DateTime  @default(now()) @map("criado_em")
 
