@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { useAgoraNoNavegador } from "@/lib/ui/use-agora";
 import { nomeComEspecialidades, textoEspecialidades } from "@/lib/atividade-equipe";
 import Link from "next/link";
@@ -147,13 +147,33 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
 
   function abrirEdicao(a: any) {
     setErroModal("");
-    setFormEdicao({
+    const form = {
       titulo: a.titulo ?? "", tipoOsId: a.tipoOs?.id ?? a.tipoOsId ?? "",
       dataAgendada: a.dataAgendada ? new Date(a.dataAgendada).toISOString() : "", prazo: a.prazo ? chaveDiaCivil(a.prazo) : "", duracaoMin: a.duracaoMin ? String(a.duracaoMin) : "", observacao: a.observacao ?? "",
-    });
+    };
+    setFormEdicao(form);
     setTecnicosEdicao(valorExecucaoDaAtividade(a));
+    inicialEdicao.current = { form, execucao: JSON.stringify(corpoExecucao(valorExecucaoDaAtividade(a))) };
     setFaltaExecutor(false);
     setEditando(a);
+  }
+
+  // VO-40: o que o modal abriu, para mandar só o que mudou (a troca de equipe ou de data feita por outra pessoa
+  // enquanto o modal estava aberto não é desfeita). A equipe vai também quando o tipo de OS muda.
+  const inicialEdicao = useRef<{ form: typeof formEdicao; execucao: string } | null>(null);
+  function corpoDaEdicao(): Record<string, unknown> {
+    const ini = inicialEdicao.current;
+    const mudou = (k: keyof typeof formEdicao) => !ini || formEdicao[k] !== ini.form[k];
+    const corpo: Record<string, unknown> = {};
+    if (mudou("titulo")) corpo.titulo = formEdicao.titulo.trim();
+    if (mudou("tipoOsId")) corpo.tipoOsId = formEdicao.tipoOsId;
+    const exec = corpoExecucao(tecnicosEdicao);
+    if (mudou("tipoOsId") || JSON.stringify(exec) !== ini?.execucao) Object.assign(corpo, exec);
+    if (mudou("dataAgendada")) corpo.dataAgendada = formEdicao.dataAgendada; // instante (ISO) — hora de Brasília escolhida na tela
+    if (mudou("prazo")) corpo.prazo = formEdicao.prazo;
+    if (mudou("duracaoMin")) corpo.duracaoMin = formEdicao.duracaoMin ? Number(formEdicao.duracaoMin) : null;
+    if (mudou("observacao")) corpo.observacao = formEdicao.observacao;
+    return corpo;
   }
 
   async function salvarEdicao() {
@@ -165,15 +185,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     try {
       const res = await fetch(`/api/ordens/${osId}/atividades/${editando.id}`, {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          titulo: formEdicao.titulo.trim(),
-          tipoOsId: formEdicao.tipoOsId,
-          ...corpoExecucao(tecnicosEdicao),
-          dataAgendada: formEdicao.dataAgendada, // instante (ISO) — hora de Brasília escolhida na tela
-          prazo: formEdicao.prazo,
-          duracaoMin: formEdicao.duracaoMin ? Number(formEdicao.duracaoMin) : null,
-          observacao: formEdicao.observacao,
-        }),
+        body: JSON.stringify(corpoDaEdicao()),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setErroModal(data.erro ?? "Não foi possível salvar."); return; }
