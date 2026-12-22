@@ -78,6 +78,8 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
     ? (sp.aba === "faturas" && cartao ? "faturas" : "movimentacoes")
     : sp.aba && abasValidas.includes(sp.aba) ? sp.aba : cartao ? "faturas" : resumoConc ? "pendentes" : "movimentacoes";
   const fat = cartao && aba === "faturas" ? await faturasDaConta(empresaId, id, agora) : null;
+  // C7: o "Pagar fatura" sai de uma conta ativa que não é cartão (a de pagamento do cadastro já vem escolhida); o
+  // somente leitura (Contador) não paga: sem o botão (e o middleware recusa a gravação)
   const hrefAba = (a: string) => {
     const q = new URLSearchParams(Object.entries(sp).filter(([k, v]) => v != null && !["aba", "pagina", "importar"].includes(k)) as [string, string][]);
     q.set("aba", a);
@@ -112,6 +114,10 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
           mes={typeof sp.fatura === "string" && /^\d{4}-\d{2}$/.test(sp.fatura) ? sp.fatura : null}
           hrefFatura={hrefFatura}
           hrefEditar={leitura ? null : `/financeiro/contas-financeiras/${encodeURIComponent(id)}/editar`}
+          pagar={conta.ativo && !leitura ? {
+            cartaoId: id, hoje, contaPadraoId: conta.contaPagamentoId,
+            contas: d.contas.filter((c) => c.ativo && c.tipo !== "CARTAO_CREDITO" && c.id !== id).map((c) => ({ id: c.id, nome: c.nome })),
+          } : null}
         />
       ) : aba === "pendentes" ? (
         <AbaPendentes

@@ -1,14 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { carregarAtividade } from "@/lib/relatorio-server";
 import { atividadeDoRelatorioCancelada, MSG_DOCUMENTO_CANCELADO } from "@/lib/publico/cancelado";
-import { assinaturaDasCapas, entradaDoPdf, pdfDaAtividade, pdfJaGuardado, prepararPdf, versaoDoPdf, type PedidoPdf } from "@/lib/relatorio-atividade-pdf-server";
+import { montagemDaAtividade, pdfDaAtividade, pdfJaGuardado, prepararPdf, versaoDoPdf, type PedidoPdf } from "@/lib/relatorio-atividade-pdf-server";
 import { nomeArquivoRelatorio } from "@/lib/relatorio-atividade-pdf";
-import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
 import { urlBasePublica } from "@/lib/acesso/recuperacao";
-import { quemAtendeu } from "@/lib/relatorio-os/quem-atendeu";
-import { fotoDaEquipeParaPdf, fotosDePerfilParaPdf } from "@/lib/relatorio-os/quem-atendeu-server";
-import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { atividadeVencidaNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
+import { destinoDoLinkDaAtividade } from "@/lib/relatorio-os/destino-unico-server";
 
 export const dynamic = "force-dynamic";
 /** Reduzir as fotos de uma visita grande (99 fotos) leva alguns segundos na primeira vez; depois o PDF é o guardado */
@@ -31,6 +28,15 @@ const CABECALHOS = { "Cache-Control": "private, no-store", "Referrer-Policy": "n
 export async function GET(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const q = req.nextUrl.searchParams;
+  // Relatório único (e): o PDF é o do relatório da OS, um só (com as mesmas etapas e o "imprimir"). Fica aqui só o que
+  // não tem para onde ir (cancelado, vencido, token errado: as respostas de sempre)
+  const destino = await destinoDoLinkDaAtividade(id, q.get("t"), { pdf: true });
+  if (destino) {
+    const resto = new URLSearchParams(q);
+    resto.delete("t");
+    const busca = resto.toString();
+    return NextResponse.redirect(new URL(`${destino}${busca ? `?${busca}` : ""}`, req.nextUrl.origin), { status: 307, headers: CABECALHOS });
+  }
   // FOTOS FORA DO BANCO (b): primeiro SEM as fotos (por referência), só para a versão; as fotos só são lidas quando o
   // PDF desta versão precisa ser gerado (o guardado sai sem ler nenhuma foto)
   const dados = await carregarAtividade(id, q.get("t"), { fotos: "referencia" });
@@ -38,27 +44,11 @@ export async function GET(req: NextRequest, { params }: Params) {
   // SEG-12: cancelado, nem o PDF sai
   if (atividadeDoRelatorioCancelada(dados.os.status, dados.atividade.status)) return NextResponse.json({ erro: MSG_DOCUMENTO_CANCELADO }, { status: 410 });
   if (await atividadeVencidaNoLink(dados.atividade)) return respostaLinkVencido(); // SEG-12: 180 dias desde o último envio
-  // R1 "Executado por" (versão do cliente; vazio quando a empresa desligou): entra também na versão do PDF guardado.
-  // Anotação 07/12: os mesmos executores dão o "Quem atendeu" (com a foto de perfil, que também entra na versão)
-  const { empresaId: emp, id: ativId, tecnicoId, equipe } = dados.atividade;
-  const executores = await executadoPorDaAtividade(ativId, emp);
-  const executadoPor = await executadoPorConforme(emp, async () => executores);
-  const comFoto = dados.conteudo.fotoQuemAtendeu;
-  const quem = {
-    pessoas: quemAtendeu(executores, tecnicoId),
-    fotos: comFoto ? await fotosDePerfilParaPdf(emp, executores.filter((e) => e.foto).map((e) => e.tecnicoId)) : {},
-    equipe: equipe?.nome ? rotuloEquipe(equipe.nome) : null,
-    // 17/12: a foto da equipe ao lado do nome dela (entra na versão: trocar a foto gera um PDF novo)
-    fotoEquipe: comFoto && equipe ? await fotoDaEquipeParaPdf(emp, equipe.id) : null,
-  };
   // R4: o QR e o endereço de verificação levam ao original (o mesmo link do relatório, com a base pública)
-  const agora = new Date();
-  const base = urlBasePublica(req.nextUrl.origin);
-  const montar = (d: NonNullable<typeof dados>) => ({ ...entradaDoPdf(d, agora, base), executadoPor, quemAtendeu: quem });
-  const semFotos = montar(dados);
+  const { semFotos, montar, capas } = await montagemDaAtividade(dados, new Date(), urlBasePublica(req.nextUrl.origin));
   const { empresaId, id: atividadeId } = dados.atividade;
   const pedido: PedidoPdf = {
-    versao: versaoDoPdf(semFotos, await assinaturaDasCapas(empresaId, dados.equipamentos)),
+    versao: versaoDoPdf(semFotos, capas),
     entrada: async () => {
       const completa = await carregarAtividade(id, q.get("t"));
       if (!completa) throw new Error("O relatório deixou de existir durante o pedido.");
