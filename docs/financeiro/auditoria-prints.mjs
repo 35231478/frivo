@@ -58,6 +58,8 @@ const TELAS = {
   "pmoc-novo": { rota: "/pmoc/novo" },
   "veiculo-novo": { rota: "/veiculos/novo" },
   "pedido-novo": { rota: "/compras/pedidos/novo" },
+  "orcamento-novo": { rota: "/orcamentos/novo" },
+  "orcamento-editar": { rota: "/orcamentos/cmxi792q803fg7dwppp34jk6r/editar" },
   configuracoes: { rota: "/configuracoes" },
   "config-numeracao": { rota: "/configuracoes/numeracao" },
   perfil: { rota: "/perfil" },
