@@ -11,6 +11,7 @@ import { categoriasDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
 import { categoriasDeRetencao, movimentosDeRetencao } from "@/lib/financeiro/relatorio-retencoes";
+import { categoriasDeEncargo } from "@/lib/financeiro/encargos-baixa";
 import type { LinhaRateio } from "@/lib/financeiro/rateio";
 import type { MovimentoDre } from "@/lib/financeiro/dre";
 import { dividirPeloRateio, montarDreCentros, type DreCentros } from "@/lib/financeiro/dre-centros";
@@ -85,6 +86,8 @@ export async function movimentosCompetencia(empresaId: string, dias: { de: strin
     ...c.todas.map((l) => ({
       m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId },
       conta: { lista: l.lista, id: l.contaId },
+      // O encargo da baixa tem a categoria padrão dele: do rateio da conta, só os centros
+      soCentros: !!l.encargo,
     })),
     ...retencoes.flatMap((r) => movimentosDeRetencao([r]).map((m) => ({ m, conta: { lista: "receber" as const, id: r.contaId }, soCentros: true }))),
   ];
@@ -104,6 +107,6 @@ export async function dreCentrosDaEmpresa(empresaId: string, sp: ParamsUrl, agor
     categoriasDaEmpresa(empresaId, db),
     db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
   ]);
-  const dre = montarDreCentros({ movimentos, categorias: [...categorias, ...categoriasDeRetencao()], centros });
+  const dre = montarDreCentros({ movimentos, categorias: [...categorias, ...categoriasDeRetencao(), ...categoriasDeEncargo()], centros });
   return { ...dre, periodo: periodoTela(periodo), comRateio };
 }

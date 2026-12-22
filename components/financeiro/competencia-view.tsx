@@ -10,6 +10,7 @@ import {
   contaDaLinhaCompetencia, ROTULO_ORIGEM_COMPETENCIA, ORIGENS_COMPETENCIA, somaCompetencia,
   type LinhaCompetencia, type OrdemCompetencia, type TotaisCompetencia,
 } from "@/lib/financeiro/competencia";
+import { dicaDaParte } from "@/lib/financeiro/rateio-parte";
 import { etiquetaDoRateio } from "@/lib/financeiro/rateio-filtro";
 import { type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { hrefImportarReceitas } from "@/lib/importacao/receitas";
@@ -85,7 +86,8 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const ordenar = (k: string) => navegar({ ordenar: k === "competencia" ? null : k, dir: k === p.ordem && p.dir === "asc" ? "desc" : null });
 
   const itemExclusao = (l: LinhaCompetenciaTela): ItemExclusao | null => {
-    const c = contaDaLinhaCompetencia(l.id);
+    // O encargo da baixa (juros, desconto, tarifa) não se exclui: sai com o estorno da baixa, no detalhe da conta
+    const c = l.encargo ? null : contaDaLinhaCompetencia(l.id);
     return c && podeAbrir(l, p) ? { ...c, numero: l.numero } : null;
   };
   // O painel comum "Detalhes da receita" (docs/financeiro/detalhe-do-lancamento.md) por cima da lista, no endereço
@@ -238,7 +240,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
                       <Resumo l={l} />
                       <div className="flex items-center justify-between gap-2 text-sm">
                         <Condicao l={l} />
-                        <span className={cn("font-semibold tabular-nums", valorCls(l))} data-valor>{valorTexto(l)}</span>
+                        <span className={cn("font-semibold tabular-nums", valorCls(l))} data-valor title={dicaDaParte(l.valorCheio, l.valorCheio)}>{valorTexto(l)}</span>
                       </div>
                     </>
                   );
@@ -272,7 +274,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
                 origem: <span className={PLANILHA.apagado} data-origem={l.origem}>{ROTULO_ORIGEM_COMPETENCIA[l.origem]}</span>,
                 resumo: <Resumo l={l} />,
                 condicao: <Condicao l={l} />,
-                valor: <span className={cn(PLANILHA.numero, "font-semibold", valorCls(l))} data-valor>{valorTexto(l)}</span>,
+                valor: <span className={cn(PLANILHA.numero, "font-semibold", valorCls(l))} data-valor title={dicaDaParte(l.valorCheio, l.valorCheio)}>{valorTexto(l)}</span>,
                 acoes: <Acoes l={l} />,
               },
             }))}

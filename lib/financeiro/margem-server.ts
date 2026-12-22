@@ -45,7 +45,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
     competenciaDaEmpresa(empresaId, { de, ate }, agora, db),
     retencoesDoPeriodo(empresaId, { de, ate }, agora, db),
   ]);
-  const receitas = competencia.todas.filter((l) => l.lista === "receber");
+  const receitas = competencia.todas.filter((l) => l.lista === "receber" && !l.encargo); // juros, multa, desconto e tarifa da baixa não são receita do serviço
   const retido = new Map<string, number>();
   for (const r of retencoes) retido.set(r.contaId, r2((retido.get(r.contaId) ?? 0) + r.total));
   const contas = receitas.length ? await db.contaReceber.findMany({
