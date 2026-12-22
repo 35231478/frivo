@@ -12,7 +12,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (guard.erro) return guard.resposta;
   return tratar(async () => {
     const { arquivo, nome } = await exportarPlanilha(guard.session.user!.empresaId, id, guard.planilha);
-    await registrarExportacao(guard.session.user!, `Planilha do projeto (${nome.replace(/\.xlsx$/, "")})`, { formato: "xlsx" });
+    await registrarExportacao(guard.session.user!, `Planilha da obra (${nome.replace(/\.xlsx$/, "")})`, { formato: "xlsx" });
     return anexo(new Uint8Array(arquivo), XLSX, nome);
   });
 }
