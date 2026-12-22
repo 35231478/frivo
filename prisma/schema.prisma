@@ -670,6 +670,7 @@ model Empresa {
   /// Leva 05/12 (R2): os links curtos e os envios do relatório ao cliente
   relatorioLinks  RelatorioLink[]
   relatorioEnvios RelatorioEnvio[]
+  pacotesContador PacoteContadorEnvio[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados de OS com o que foi apagado (recuperável)
   osEquipamentosRemovidos OsEquipamentoRemovido[]
   /// A13 (segunda rodada, item 6): os registros do primeiro acesso guiado do app (dados conferidos, ciência da LGPD, Pix)
@@ -11827,4 +11828,41 @@ model NfeSerie {
 
   @@unique([empresaId, ambiente, serie])
   @@map("nfe_series")
+}
+
+/// Acesso e contador, PR 5: o pacote mensal do contador (Configurações › Contador › Pacote mensal). Cada linha é um
+/// envio: o mês, para quem foi, quantas notas, se foi anexo ou link com validade (ZIP grande) e se deu certo.
+model PacoteContadorEnvio {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  /// O mês do pacote, "AAAA-MM"
+  competencia     String    @db.VarChar(7)
+  /// ENVIANDO | ENVIADO | PARCIAL (saiu para parte dos contadores) | FALHOU
+  situacao        String    @default("ENVIANDO")
+  /// Os e-mails dos contadores na hora do envio
+  destinatarios   String[]
+  notasEmitidas   Int       @default(0) @map("notas_emitidas")
+  notasRecebidas  Int       @default(0) @map("notas_recebidas")
+  arquivos        Int       @default(0)
+  tamanhoBytes    Int       @default(0) @map("tamanho_bytes")
+  /// ZIP acima do limite do anexo: foi como link com validade
+  comoLink        Boolean   @default(false) @map("como_link")
+  /// Só o hash do token do link (o token vai no e-mail e não fica no banco)
+  tokenHash       String?   @unique @map("token_hash")
+  expiraEm        DateTime? @map("expira_em")
+  /// O que não entrou no ZIP (ex.: o PDF de uma nota que o PlugNotas não devolveu)
+  pendencias      String[]  @default([])
+  erro            String?
+  /// O envio automático do dia escolhido (PR 6): a chave impede repetir o mesmo mês
+  automatico      Boolean   @default(false)
+  chaveAutomatica String?   @unique @map("chave_automatica")
+  enviadoPorId    String?   @map("enviado_por_id")
+  enviadoPorNome  String?   @map("enviado_por_nome")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  concluidoEm     DateTime? @map("concluido_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, criadoEm])
+  @@map("pacotes_contador_envios")
 }

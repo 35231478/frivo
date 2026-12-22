@@ -33,6 +33,8 @@ export const VARIAVEIS_DISPONIVEIS = [
   "pmoc_nome", "vigencia", "obra", "medicao", "periodo", "aditivo",
   // OS igual ao Field (parte 5): o comentário da comunicação externa
   "autor_comentario", "mensagem_comentario", "anexos_comentario",
+  // Acesso e contador, PR 5: o pacote mensal do contador
+  "mensagem_pacote", "link_pacote",
 ] as const;
 
 /** Cores dos modelos (os tokens do sistema; nada de hex solto no texto) */
@@ -94,6 +96,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     botaoLabel: "Abrir o relatório", botaoVar: "link_documento" },
   // Documentação da equipe (ASO, NRs, ficha de EPI…): o e-mail leva o LINK, nunca os anexos — a
   // documentação pesa, e o link tem prazo, pode ser revogado e registra quem abriu.
+  // Acesso e contador, PR 5: o pacote mensal ao contador (anexo; ZIP grande vai pelo botão, com validade)
+  { tipo: "PACOTE_CONTADOR", nome: "Pacote mensal do contador", assunto: "Pacote do contador de {{mes_referencia}} — {{empresa_nome}}",
+    corpo: `${SAUDACAO("usuario_nome")}<p>Segue o pacote de <strong>{{mes_referencia}}</strong> de <strong>{{empresa_nome}}</strong>.</p><p>Ele traz o XML e o PDF das notas emitidas e recebidas, a DRE e a relação de contas a receber e a pagar do mês.</p>{{mensagem_pacote}}<p style="${APOIO}">O LEIA-ME do pacote diz o que há em cada pasta.</p>`,
+    botaoLabel: "Baixar o pacote", botaoVar: "link_pacote" },
   { tipo: "DOCUMENTACAO_EQUIPE", nome: "Documentação da equipe", assunto: "Documentação da equipe — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue a documentação da equipe de <strong>{{empresa_nome}}</strong> que atende a sua empresa.</p><p>Os arquivos estão organizados em pastas e podem ser baixados um a um ou todos de uma vez, pelo botão abaixo.</p><p style="${APOIO}">O link vale até {{validade_link}}. Depois disso, peça um novo respondendo a este e-mail.</p>`,
     botaoLabel: "Abrir a documentação", botaoVar: "link_documento" },
@@ -190,7 +196,7 @@ export const TIPOS_SEM_ENVIO: ReadonlySet<string> = new Set(["CONTRATO_ASSINATUR
 export const TEMPLATES_PARA_CARREGAR: DefTemplate[] = TEMPLATES_PADRAO.filter((t) => !TIPOS_SEM_ENVIO.has(t.tipo));
 
 /** Os campos que já chegam em HTML (montados pelo sistema); todo o resto é texto e entra escapado no corpo */
-export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio", "pix_boleto"]);
+export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio", "pix_boleto", "mensagem_pacote"]);
 
 export const escaparHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
