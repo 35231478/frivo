@@ -146,7 +146,14 @@ export function prefeituraPlugNotas(c: CredencialPrefeitura | null | undefined):
  * campos do exemplo oficial da coleção do sandbox (nada além: campo desconhecido reprova o JSON),
  * mais `nfse.config.prefeitura` quando há credencial da prefeitura.
  */
-export function corpoEmpresaPlugNotas(e: EmpresaEmitente, f: DadosFiscais, certificadoId: string, credencialPrefeitura?: CredencialPrefeitura | null) {
+/**
+ * A busca das NFS-e RECEBIDAS no Ambiente Nacional (lib/notas-recebidas): o PlugNotas consulta o ADN sozinho e guarda
+ * as notas em que a empresa é tomadora. Vai junto em todo cadastro/atualização do emitente com a busca ligada, para
+ * salvar os dados fiscais (ex.: o certificado novo) não desligar a busca.
+ */
+export const CONFIG_BUSCA_RECEBIDAS = { consultaNfseNacional: true, consultaDfe: { prestador: false, tomador: true, intermediario: false } } as const;
+
+export function corpoEmpresaPlugNotas(e: EmpresaEmitente, f: DadosFiscais, certificadoId: string, credencialPrefeitura?: CredencialPrefeitura | null, o: { buscaRecebidas?: boolean } = {}) {
   const prefeitura = prefeituraPlugNotas(credencialPrefeitura);
   const regime = f.regimeTributario!;
   const simples = regime === "SIMPLES_NACIONAL" || regime === "MEI";
@@ -179,7 +186,10 @@ export function corpoEmpresaPlugNotas(e: EmpresaEmitente, f: DadosFiscais, certi
     // Só NFS-e por enquanto; producao=false = homologação. O Frivo envia a nota por conta própria.
     nfse: {
       ativo: true, tipoContrato: 0,
-      config: { producao: f.ambiente === "PRODUCAO", email: { envio: false }, ...(prefeitura ? { prefeitura } : {}) },
+      config: {
+        producao: f.ambiente === "PRODUCAO", email: { envio: false }, ...(prefeitura ? { prefeitura } : {}),
+        ...(o.buscaRecebidas ? CONFIG_BUSCA_RECEBIDAS : {}),
+      },
     },
   };
 }

@@ -208,6 +208,26 @@ export async function baixarNfse(ambiente: Ambiente, tipo: keyof typeof TIPOS_AR
   return { bytes, contentType: tipo === "pdf" ? "application/pdf" : "application/xml" };
 }
 
+/* ───────── Notas recebidas (emitidas contra o CNPJ da empresa) ───────── */
+
+/**
+ * Uma página (até 25) das NFS-e recebidas pela empresa como tomadora, num período de até 31 dias (a data é a de
+ * chegada no PlugNotas). `proxima` = o hash da página seguinte; null = acabou.
+ */
+export async function listarNfseRecebidas(
+  ambiente: Ambiente, cnpj: string, p: { dataInicial: string; dataFinal: string; hashProximaPagina?: string | null },
+): Promise<{ notas: unknown[]; proxima: string | null }> {
+  const q = new URLSearchParams({ dataInicial: p.dataInicial, dataFinal: p.dataFinal, ator: "2" });
+  if (p.hashProximaPagina) q.set("hashProximaPagina", p.hashProximaPagina);
+  const r = await chamar(ambiente, `/nfse/nacional/${encodeURIComponent(cnpj)}/consultar/periodo?${q.toString()}`, { method: "GET" });
+  if (r.status === 404) return { notas: [], proxima: null };
+  if (!r.ok) throw falha(r);
+  const c = (((r.corpo as { data?: unknown })?.data ?? r.corpo) ?? {}) as { notas?: unknown; hashProximaPagina?: unknown };
+  const notas = Array.isArray(c.notas) ? c.notas : [];
+  const proxima = typeof c.hashProximaPagina === "string" && c.hashProximaPagina && notas.length ? c.hashProximaPagina : null;
+  return { notas, proxima };
+}
+
 /**
  * Cadastra no PlugNotas o aviso automático (webhook) da empresa: a nossa URL (com o segredo da
  * empresa na query) e, de reforço, o mesmo segredo no cabeçalho Authorization. Já cadastrado (409)

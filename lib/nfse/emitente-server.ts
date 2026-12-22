@@ -192,11 +192,15 @@ export async function salvarEmitente(p: {
       // já guarda a referência: se o cadastro do emitente falhar, não precisa reenviar o arquivo
       await prisma.empresaFiscal.update({
         where: { empresaId: p.empresaId },
-        data: { certificadoId, certificadoTitular: lido.titular, certificadoCnpj: lido.cnpj, certificadoValidoAte: lido.validoAte, certificadoEnviadoEm: new Date() },
+        // O erro da busca das notas recebidas (certificado vencido/recusado) sai: a próxima busca usa o novo
+        data: {
+          certificadoId, certificadoTitular: lido.titular, certificadoCnpj: lido.cnpj, certificadoValidoAte: lido.validoAte, certificadoEnviadoEm: new Date(),
+          recebidasErro: null, recebidasErroEm: null,
+        },
       });
     }
     const existe = !!(await consultarEmpresa(ambiente, cnpj));
-    const acao = await salvarEmpresa(ambiente, corpoEmpresaPlugNotas(empresaAtual, dados, certificadoId!, credencialPrefeitura), existe);
+    const acao = await salvarEmpresa(ambiente, corpoEmpresaPlugNotas(empresaAtual, dados, certificadoId!, credencialPrefeitura, { buscaRecebidas: !!fiscal?.recebidasAtiva }), existe);
     await prisma.empresaFiscal.update({
       where: { empresaId: p.empresaId },
       data: { emitenteCnpj: cnpj, emitenteAmbiente: ambiente, emitenteSincronizadoEm: new Date(), status: "ATIVO", ultimoErro: null },
@@ -210,6 +214,23 @@ export async function salvarEmitente(p: {
     await prisma.empresaFiscal.update({ where: { empresaId: p.empresaId }, data: { status: "ERRO", ultimoErro: e.message } });
     return { sincronizado: false as const, pendencias: [], erro: e.message, mensagem: e.message };
   }
+}
+
+/**
+ * Liga no emitente do PlugNotas a busca das NFS-e recebidas (lib/notas-recebidas). Reenvia o cadastro COMPLETO do
+ * emitente (com a credencial da prefeitura guardada), como o salvar faz, mais as opções da busca: um PATCH só com elas
+ * poderia apagar o que já está lá. Erro do PlugNotas = ErroPlugNotas (quem chama grava e mostra).
+ */
+export async function ligarBuscaRecebidasNoEmitente(empresaId: string) {
+  const { empresa, fiscal } = await carregarTudo(empresaId);
+  if (!fiscal?.emitenteCnpj || !fiscal.emitenteAmbiente || !fiscal.certificadoId) {
+    throw new ErroFiscal("Cadastre a empresa como emitente em Dados fiscais antes de ligar a busca.", 409);
+  }
+  const dados = dadosDe(fiscal);
+  const pendencias = pendenciasEmitente(empresa, dados, true);
+  if (pendencias.length) throw new ErroFiscal(`Complete os dados fiscais antes de ligar a busca: ${pendencias.join(", ")}.`, 409);
+  const corpo = corpoEmpresaPlugNotas(empresa, dados, fiscal.certificadoId, lerPrefeitura(fiscal.prefeituraCripto), { buscaRecebidas: true });
+  await salvarEmpresa(fiscal.emitenteAmbiente as Ambiente, corpo, true);
 }
 
 /** "Testar conexão": o emitente existe no PlugNotas e o certificado lá está válido? */
