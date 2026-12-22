@@ -213,9 +213,11 @@ describe.skipIf(!URL_PG)("Notas recebidas: busca no PlugNotas, tela e arquivos (
     expect(await prisma.notaRecebida.count({ where: { empresaId: "e1" } })).toBe(31);
   });
 
-  it("botão: não repete antes de 1 minuto; só Financeiro › visualizar; erro do PlugNotas gravado e devolvido (502)", async () => {
+  it("botão: não repete antes de 1 minuto; pede Financeiro › Fiscal; erro do PlugNotas gravado e devolvido (502)", async () => {
     await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { recebidasBuscaEm: new Date() } });
     logar(SO_VER);
+    expect((await chamar("fiscal/recebidas/atualizar", "POST")).status).toBe(403); // acesso 22/12, ponto 10
+    logar();
     let r = await chamar("fiscal/recebidas/atualizar", "POST");
     expect([r.status, r.json.motivo]).toEqual([200, "cedo"]);
     expect(pn.chamadas).toEqual([]);
@@ -240,6 +242,7 @@ describe.skipIf(!URL_PG)("Notas recebidas: busca no PlugNotas, tela e arquivos (
     expect(await fiscal()).toMatchObject({ recebidasErro: null });
 
     // ligar a busca exige Financeiro › Fiscal; técnico não chega em nenhuma rota
+    logar(SO_VER);
     expect((await chamar("fiscal/recebidas/ativar", "POST")).status).toBe(403);
     logar(PRESETS.TECNICO, "e1", "TECNICO");
     const id = (await doBanco())[0].id;
