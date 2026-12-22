@@ -268,7 +268,7 @@ export function AgendadorRelatorios({ inicial, agendaveis, somenteLeitura, email
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-4" data-pagina-agendador>
+    <div className="space-y-4" data-pagina-agendador>
       <Link href="/financeiro/relatorios" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar-relatorios>
         <ChevronLeft className="w-4 h-4" aria-hidden /> Relatórios
       </Link>

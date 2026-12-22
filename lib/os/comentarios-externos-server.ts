@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { baseUrl, enviarEmail } from "@/lib/email";
-import { temModulo } from "@/lib/modulos/servidor";
+import { clienteDaOsEntraNoPortal } from "@/lib/portal/entrada-server";
 import { linkDoPortal } from "@/lib/portal/senha-provisoria";
 import { destinatariosDoCliente, linhaDosAnexos, type ComentarioExterno, type OpcaoDestinatario } from "@/lib/os/ficha/comentarios-externos";
 
@@ -37,13 +37,13 @@ export async function destinatariosDaOs(empresaId: string, osId: string): Promis
   return destinatariosDoCliente({ cliente: { nome: os.cliente.nomeFantasia || os.cliente.nome, email: os.cliente.email }, contatos: os.cliente.contatosCliente, contatoOrigemId: os.contatoOrigemId });
 }
 
-/** O e-mail do comentário ao cliente, com os anexos e o botão do portal (quando a empresa usa o portal) */
+/** O e-mail do comentário ao cliente, com os anexos e o botão do portal (quando o cliente tem acesso a ele) */
 export async function enviarComentarioAoCliente(empresaId: string, p: {
   osId: string; numeroOs: string; clienteNome: string; autor: string; texto: string; para: string[];
   anexos: { nome: string; conteudo: Uint8Array }[];
 }): Promise<{ ok: boolean; erro?: string }> {
   if (!p.para.length) return { ok: false, erro: "Sem e-mail do cliente." };
-  const portal = await temModulo(empresaId, "portal").catch(() => false);
+  const portal = await clienteDaOsEntraNoPortal(empresaId, p.osId).catch(() => false);
   return enviarEmail(empresaId, {
     tipo: "OS_COMENTARIO", para: p.para, referenciaId: p.osId, referenciaTipo: "OS",
     variaveis: {

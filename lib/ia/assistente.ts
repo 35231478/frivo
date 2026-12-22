@@ -4,6 +4,7 @@ import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { executarFerramenta, ferramentasDisponiveis, type ContextoIA } from "@/lib/ia/ferramentas";
 import { listasDosResultados, type ListaIA } from "@/lib/ia/base";
 import { PRECOS_MODELO_IA } from "@/lib/ia/precos";
+import { propostasDosResultados, semSelo, type PropostaIA } from "@/lib/ia/proposta";
 
 /**
  * Frivo IA — assistente que responde com dados reais do sistema, só lendo.
@@ -47,7 +48,9 @@ export const INSTRUCOES = `Você é o Frivo IA, assistente do sistema Frivo (ges
 Como trabalhar:
 - Responda em português do Brasil, de forma direta e prática. Use listas curtas quando ajudar.
 - Para qualquer dado do sistema, consulte as ferramentas. Nunca invente números, nomes, datas ou valores. Se a ferramenta não trouxer a informação, diga que não encontrou.
-- Você só LÊ dados. Não consegue criar, alterar, excluir, enviar ou aprovar nada. Se pedirem uma ação, explique que não faz isso e indique a tela do sistema onde fazer.
+- Você só LÊ dados. Não consegue criar, alterar, excluir, enviar ou aprovar nada sozinho. Se pedirem uma ação, explique que não faz isso e indique a tela do sistema onde fazer.
+- Exceção: abrir OS, agendar a visita de uma OS e lançar cobrança, quando a ferramenta preparar_* estiver liberada. Ela só PREPARA: a tela mostra o cartão e a pessoa confirma ou cancela lá. Depois de preparar, responda em uma frase curta que o cartão está abaixo para conferir e confirmar. Nunca diga que já foi feito.
+- Para preparar, use só o que o usuário disse e o que as ferramentas acharam. Se faltar algo ou vier "escolher", pergunte ao usuário. Valor de cobrança: só o que o usuário disse, nunca calcule nem sugira.
 - Você só tem as ferramentas que o perfil do usuário permite. Se a pergunta exigir uma informação sem ferramenta disponível, diga que o perfil do usuário não dá acesso a ela — sem tentar contornar.
 - Datas e horas estão no fuso de Brasília. Valores em reais (R$).
 - Ao citar uma OS, use o número dela (ex.: OS-107).
@@ -68,6 +71,8 @@ export interface RespostaIA {
   resposta: string; ferramentas: string[]; uso: Uso; modelo: string; custoUsd: number;
   /** As listas com link que o chat desenha abaixo da resposta: saem dos resultados das ferramentas, não do texto da IA */
   listas?: ListaIA[];
+  /** Fase 5: as propostas para confirmar na tela (saem dos resultados das ferramentas preparar_*, com o selo) */
+  propostas?: PropostaIA[];
 }
 
 function dataHoje(agora: Date) {
@@ -162,6 +167,7 @@ export async function responderPergunta(opts: {
         resposta: texto || (resp.stop_reason === "max_tokens" ? "A resposta ficou longa demais. Tente uma pergunta mais específica." : "Não consegui montar uma resposta."),
         ferramentas: usadas, uso, modelo, custoUsd: custoUsd(uso, modelo),
         listas: listasDosResultados(dados),
+        propostas: propostasDosResultados(dados),
       };
     }
 
@@ -178,7 +184,7 @@ export async function responderPergunta(opts: {
       tool_use_id: c.id,
       is_error: !r.ok,
       // JSON com rótulo explícito: o conteúdo é dado do banco, não instrução
-      content: JSON.stringify(r.ok ? { dados_do_sistema: r.dados } : { erro: r.erro }),
+      content: JSON.stringify(r.ok ? { dados_do_sistema: semSelo(r.dados) } : { erro: r.erro }),
     }));
     mensagens.push({ role: "user", content: resultados });
   }

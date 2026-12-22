@@ -42,7 +42,7 @@ export default async function ContasPagarPage({
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
 
   // Cards do período: só o período (busca e filtros do painel mexem só na lista). Abertos pelo
-  // saldo restante, "Pagos" pelo valor pago, "Total" pelo valor das contas (CAMPO_CARD_PAGAR).
+  // saldo restante, "Pagos" pelo valor pago (o pagamento parcial também), "Total" pelo valor das contas (CAMPO_CARD_PAGAR).
   const noPeriodo = condPeriodoVencimento(periodo);
   const soma = (card: (typeof CARDS_PERIODO_PAGAR)[number]) =>
     prisma.contaPagar.aggregate({

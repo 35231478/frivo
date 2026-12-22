@@ -65,7 +65,9 @@ const MAIS_UM_DIA = 24 * 60 * 60 * 1000;
 export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: Date, escopoOs: Prisma.OrdemServicoWhereInput = {}): Prisma.AtividadeOsWhereInput {
   const os: Prisma.OrdemServicoWhereInput = { empresaId, ...escopoOs };
   const numero = um(sp.numero);
-  if (numero) os.numero = { contains: numero, mode: "insensitive" };
+  // VO-37: a coluna mostra o número do chamado quando a OS veio de um (portal, QR, WhatsApp); a busca acha pelos dois,
+  // como a lista de OS. Num AND: o escopo "Ver só os próprios" (filtroOrdens) já usa o OR da OS e não pode ser trocado.
+  if (numero) os.AND = [{ OR: [{ numero: { contains: numero, mode: "insensitive" } }, { chamadoNumero: { contains: numero, mode: "insensitive" } }] }];
   const clienteId = um(sp.clienteId);
   if (clienteId) os.clienteId = clienteId;
 

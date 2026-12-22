@@ -1,3 +1,4 @@
+import { grafiasDoCpf } from "@/lib/documento";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
@@ -75,8 +76,8 @@ export async function POST(req: NextRequest) {
     return erroDeValidacao(parsed.error, erroDoCadastro(parsed.error));
   }
 
-  const existente = await prisma.tecnico.findUnique({
-    where: { cpf_empresaId: { cpf: parsed.data.cpf, empresaId } },
+  const existente = await prisma.tecnico.findFirst({
+    where: { empresaId, cpf: { in: grafiasDoCpf(parsed.data.cpf) } },
   });
   if (existente) return erroNoCampo("cpf", "CPF já cadastrado", 409);
 

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { SincronizarPush } from "@/components/push/sincronizar-push";
 import { cookies } from "next/headers";
@@ -21,6 +22,7 @@ import { emModoTecnico } from "@/lib/tecnico/modo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { ehDonoDoFrivo } from "@/lib/anotacoes/dono";
 import { AnotacoesCarregador } from "@/components/anotacoes/carregador";
+import { BarraRelatorioPersonalizado } from "@/components/financeiro/barra-relatorio-personalizado";
 import { SincronizarAcesso } from "@/components/acesso/sincronizar-acesso";
 import { nomeDaEmpresa } from "@/lib/empresa/nome";
 import { fotoDoUsuarioPorEndereco } from "@/lib/usuario/foto-server";
@@ -131,6 +133,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </main>
           </div>
           <MobileBottomNav />
+          {/* Lacunas do Conta Azul: a barra "Salvar relatório" do relatório personalizado (só com ?personalizar=) */}
+          <Suspense fallback={null}><BarraRelatorioPersonalizado /></Suspense>
           {/* ANOTAÇÕES INTERNAS — ferramenta de construção do DONO do Frivo (role SUPER_ADMIN), não
               recurso do cliente. Esta é a 1ª das três travas: quem não é o dono não recebe nem a
               tag no HTML, e por isso nem chega a baixar o chunk da ferramenta (a 2ª trava está em

@@ -5,7 +5,7 @@ import { MotivosUrgenciaTela } from "@/components/cadastros/telas/motivos-urgenc
 
 export function TelaPortal() {
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="space-y-6">
       <PageHeader title="Portal do cliente" description="Tipos de problema, motivos de urgência, aparência e mensagem" backHref="/configuracoes" />
 
       <div className="bg-white rounded-card border border-surface-border p-6">

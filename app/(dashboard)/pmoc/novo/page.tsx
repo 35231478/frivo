@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
+import { TelaCheia } from "@/components/ui/tela-cheia";
 import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
@@ -28,5 +29,6 @@ export default async function NovoPmocPage({ searchParams }: { searchParams?: Pr
   const contrato = clienteId && contratoId ? await prisma.contrato.findFirst({ where: { id: contratoId, empresaId: session.user.empresaId }, select: { dataInicio: true, dataFim: true } }) : null;
   const vigencia = contrato ? vigenciaDoRascunho({ dataInicio: dataISO(contrato.dataInicio)!, dataFim: dataISO(contrato.dataFim) }, hojeISO()) : null;
   const daObra = clienteId ? { clienteId, unidadeId: unidadeId ?? "", equipamentoIds: idsDaUrl(sp.equipamentoIds), numero: origemObraDaUrl(sp.origemObra), contratoId: contratoId ?? "", vigencia } : null;
-  return <div className="max-w-5xl mx-auto"><ProtegerSaida><PmocEditor config={config} daObra={daObra} /></ProtegerSaida></div>;
+  // Em tela cheia, como no Conta Azul: o título na barra; o X, o Cancelar e o Esc voltam para onde a pessoa estava
+  return <TelaCheia titulo="Novo PMOC" lista="/pmoc"><ProtegerSaida><PmocEditor config={config} daObra={daObra} /></ProtegerSaida></TelaCheia>;
 }

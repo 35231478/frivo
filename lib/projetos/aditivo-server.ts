@@ -11,6 +11,7 @@
  * Cancelar o aprovado desfaz tudo isso, só se nada dele foi medido e nenhum aditivo aprovado depois mexe no mesmo item
  * ou no prazo. Tudo filtrado pela empresa, em transação com trava por obra; a trilha do aditivo e a da obra registram.
  */
+import { documentoDoCliente, empresaDaObra, SELECT_EMPRESA_OBRA } from "@/lib/projetos/cabecalho-documento";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -672,7 +673,7 @@ export async function carregarDocumentoAditivo(ref: ReferenciaAditivo, agora = n
           ativo: true, numero: true, titulo: true, valorFechado: true, dataFim: true,
           cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
           unidade: { select: { nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true } },
-          empresa: { select: { nome: true, nomeFantasia: true, cnpj: true, telefone: true, celular: true, email: true, endereco: true, cidade: true, estado: true, logo: true } },
+          empresa: { select: SELECT_EMPRESA_OBRA },
         },
       },
     },
@@ -697,9 +698,9 @@ export async function carregarDocumentoAditivo(ref: ReferenciaAditivo, agora = n
   return {
     id: a.id, empresaId: a.empresaId, projetoId: a.projetoId, situacao: a.situacao as SituacaoAditivo, situacaoRotulo: LABEL_SITUACAO_ADITIVO[a.situacao as SituacaoAditivo] ?? a.situacao,
     tokenPublico: a.tokenPublico, podeResponder: a.projeto.ativo && a.situacao === "ENVIADO",
-    empresa: { nome: e.nomeFantasia || e.nome, cnpj: e.cnpj, telefone: e.telefone ?? e.celular, email: e.email, endereco: [e.endereco, [e.cidade, e.estado].filter(Boolean).join("/")].filter(Boolean).join(" — "), logo: e.logo },
+    empresa: empresaDaObra(e),
     obra: {
-      numero: a.projeto.numero, titulo: a.projeto.titulo, cliente: a.projeto.cliente.nomeFantasia || a.projeto.cliente.nome, cpfCnpj: a.projeto.cliente.cpfCnpj,
+      numero: a.projeto.numero, titulo: a.projeto.titulo, cliente: a.projeto.cliente.nomeFantasia || a.projeto.cliente.nome, cpfCnpj: documentoDoCliente(a.projeto.cliente.cpfCnpj),
       local: u ? [u.nome, [[u.logradouro, u.numero].filter(Boolean).join(", "), u.bairro, [u.cidade, u.estado].filter(Boolean).join("/")].filter(Boolean).join(" — ")].filter(Boolean).join(" · ") : null,
     },
     aditivo: { numero: a.numero, titulo: tituloAditivo(a.numero), data: dataISO(a.data)!, motivo: a.motivo, tipos: tiposDe(a.tipos) as TipoAditivo[], observacao: a.observacao },

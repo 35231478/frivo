@@ -106,6 +106,11 @@ export interface Acoes {
   cancelar: "em-breve" | null;
   /** Rejeitada/interrompida: abre a emissão da medição (onde a tela mostra o que corrigir) */
   reemitir: string | null;
+  /**
+   * Rejeitada/interrompida: "Excluir nota com falha", como no Conta Azul. A nota não existe na prefeitura (não foi
+   * autorizada), então sai da lista; os serviços dela já estão livres para uma nota nova (lib/nfse/excluir-nota-server)
+   */
+  excluir: boolean;
 }
 
 export const hrefMedicao = (id: string) => `/financeiro/faturas/${id}`;
@@ -127,15 +132,16 @@ export function acoesDaNota(n: NotaAcoes & { origem?: string }): Acoes {
     reconsultar: aguardandoResposta(n.status),
     cancelar: autorizada ? "em-breve" : null,
     reemitir: falhou && n.medicaoId ? `${hrefMedicao(n.medicaoId)}?nfse=emitir#nfse` : null,
+    excluir: falhou,
   };
 }
 
 /**
  * O perfil somente leitura (Contador): o PDF e o XML continuam; somem o que grava (Reconsultar, Corrigir e reemitir,
- * Cancelar) e a origem (a OS e a medição, que esse perfil não abre)
+ * Cancelar, Excluir) e a origem (a OS e a medição, que esse perfil não abre)
  */
 export function acoesDeLeitura(a: Acoes): Acoes {
-  return { ...a, origem: null, reconsultar: false, cancelar: null, reemitir: null };
+  return { ...a, origem: null, reconsultar: false, cancelar: null, reemitir: null, excluir: false };
 }
 
 /** Por que o PDF/XML não está disponível (dica do botão desabilitado) */
@@ -148,3 +154,17 @@ export function motivoSemArquivo(status: string, tipo: "pdf" | "xml") {
 export const TOM_STATUS_NOTA: Record<string, "ok" | "atencao" | "atrasado" | "previsto"> = {
   ENVIANDO: "atencao", PROCESSANDO: "atencao", CONCLUIDO: "ok", REJEITADO: "atrasado", INTERROMPIDO: "atrasado", CANCELADO: "previsto",
 };
+
+/** Os status em que a nota pode ser excluída: não foi autorizada pela prefeitura (a falha da central) */
+export const STATUS_NOTA_EXCLUIVEL = ["REJEITADO", "INTERROMPIDO"] as const;
+
+/** Os textos do "Excluir nota com falha" (fora do JSX: a régua de despoluição pede textos longos em constantes) */
+export const MSG_EXCLUIR_NOTA = {
+  item: "Excluir nota com falha",
+  titulo: "Excluir nota com falha",
+  pergunta: "A nota não foi autorizada pela prefeitura e sai da lista. Os serviços dela continuam livres para emitir uma nota nova. Excluir?",
+  confirmar: "Excluir",
+  feito: "Nota com falha excluída.",
+  soComFalha: "Só a nota com falha (rejeitada ou interrompida) pode ser excluída.",
+  historico: "NFS-e com falha excluída",
+} as const;

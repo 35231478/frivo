@@ -21,10 +21,15 @@ import { linkVencido, MSG_LINK_VENCIDO } from "@/lib/publico/validade";
 
 type Doc = { empresaId: string; clienteId?: string | null };
 
+/** Quem abre o link é o escritório (logado na empresa do documento)? Só ele vê os botões de enviar e o contato do cliente */
+export async function escritorioLogado(empresaId: string): Promise<boolean> {
+  const sessao = await auth().catch(() => null);
+  return !!sessao?.user?.empresaId && sessao.user.empresaId === empresaId;
+}
+
 /** A pessoa logada no sistema (da empresa do documento) ou no portal (do cliente do documento) abre sem validade */
 export async function abreSemValidade(doc: Doc): Promise<boolean> {
-  const sessao = await auth().catch(() => null);
-  if (sessao?.user?.empresaId && sessao.user.empresaId === doc.empresaId) return true;
+  if (await escritorioLogado(doc.empresaId)) return true;
   if (!doc.clienteId) return false;
   const portal = await getPortalSession().catch(() => null);
   return !!portal?.user && portal.user.empresaId === doc.empresaId && portal.user.clienteId === doc.clienteId;

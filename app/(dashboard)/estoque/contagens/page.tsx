@@ -41,7 +41,7 @@ export default async function ContagensPage() {
   const destino = (c: (typeof contagens)[number]) => (c.minha && c.situacao === "ABERTA" ? `/estoque/contagens/${c.id}/contar` : gestor ? `/estoque/contagens/${c.id}` : null);
 
   return (
-    <div className="space-y-3 max-w-3xl" data-contagens>
+    <div className="space-y-3" data-contagens>
       {voltar && <Link href={voltar} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Voltar</Link>}
       <CabecalhoLista
         titulo="Contagens" total={contagens.length}
@@ -63,7 +63,7 @@ export default async function ContagensPage() {
                     <StatusPill tom={TOM[c.situacao]} tamanho="sm" data-situacao={c.situacao}>{c.recontar ? `Recontar ${c.recontar}` : ROTULO_SITUACAO_CONTAGEM[c.situacao]}</StatusPill>
                   </div>
                   <p className="text-sm text-ink truncate">{c.local}{c.categoria ? ` · ${c.categoria}` : ""}</p>
-                  <p className="text-xs text-ink-muted">{c.responsavel} · {c.contados}/{c.itens} contados · {formatarData(c.criadoEm)}</p>
+                  <p className="text-xs text-ink-muted">{c.planilha ? `Planilha de ${c.responsavel}` : c.responsavel} · {c.contados}/{c.itens} contados · {formatarData(c.criadoEm)}</p>
                 </div>
                 {href && <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" />}
               </>

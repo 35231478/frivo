@@ -11,6 +11,7 @@ import { Dica } from "@/components/ui/dica";
 import { lerBoleto } from "@/lib/financeiro/boleto";
 import { contraparteDaDespesa } from "@/lib/financeiro/lancamento";
 import { PageHeader } from "@/components/ui/page-header";
+import { AcoesTelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { AvisoLeitura, BotaoLerDocumento, CampoChaveNfe, cadastroDoFornecedor, perguntaDuplicidade, preenchimentoDaLeitura } from "@/components/financeiro/lancamento/ler-documento";
 import { confirmar } from "@/components/ui/avisos";
 import { documentoPendente } from "@/components/financeiro/lancamento/documento-pendente";
@@ -109,6 +110,7 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId }: {
   // A linha digitável é de UMA conta: com parcelas ou repetindo, cada conta recebe a dela depois
   const comBoleto = (e: EstadoDoLancamento) => e.forma === "BOLETO" && !e.parcelado && !e.repetindo;
 
+  const telaCheia = useTelaCheia();
   const formulario = (
     // A leitura troca a tela inteira pelo que foi lido (key): os campos entram preenchidos e marcados
     <FormLancamento key={versaoLeitura} tipo="despesa" contaPadraoId={contaPadraoId} copia={copia}
@@ -161,6 +163,8 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId }: {
     />
   );
   if (!cabecalho) return formulario;
+  // Na tela cheia, o título é da barra dela; o Ler documento vai para a direita da barra
+  if (telaCheia) return <>{comLeitura && <AcoesTelaCheia><BotaoLerDocumento onLido={aoLer} /></AcoesTelaCheia>}{formulario}</>;
   return (
     <>
       <PageHeader title={cabecalho.titulo} dica={cabecalho.dica} backHref={cabecalho.voltar}

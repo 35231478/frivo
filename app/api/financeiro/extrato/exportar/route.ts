@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { paramsDe } from "@/lib/listagem";
 import { formatarData } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
-import { categoriaDaConta } from "@/lib/financeiro/categoria";
+import { categoriasDaLinha, centrosDaLinha } from "@/lib/financeiro/rateio-filtro";
+import { dinheiro } from "@/lib/exportacao/arquivos";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { pessoaDaLinha, ROTULO_SITUACAO_EXTRATO, ROTULO_TIPO_EXTRATO, tipoDaLinha } from "@/lib/financeiro/extrato";
 
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest) {
   ]);
   const conta = new Map(e.contas.map((c) => [c.id, c.nome]));
   const centro = new Map(centros.map((c) => [c.id, c.nome]));
-  const reais = (v: number) => String(v).replace(".", ",");
+  const reais = dinheiro;
 
   // As colunas do Conta Azul que o Frivo tem, na ordem dele, e a conta de cada linha
   const linhas = [["Data", "Descrição", "Situação", "Valor", "Saldo", "Cliente/Fornecedor", "Categoria", "Centro de custo", "Tipo", "Código de referência", "Conta"]];
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
     linhas.push([
       formatarData(l.dia), l.parcela ? `${l.parcela} - ${l.descricao}` : l.descricao, ROTULO_SITUACAO_EXTRATO[l.situacao],
       reais(l.tipo === "SAIDA" ? -l.valor : l.valor), reais(l.saldo), pessoaDaLinha(l),
-      categoriaDaConta(l, categorias)?.nome ?? "", l.centroCustoId ? centro.get(l.centroCustoId) ?? "" : "",
+      categoriasDaLinha(l, categorias), centrosDaLinha(l, (id) => centro.get(id)),
       l.origem === "SALDO_INICIAL" ? "" : ROTULO_TIPO_EXTRATO[tipoDaLinha(l)], l.numero,
       l.contaBancariaId ? conta.get(l.contaBancariaId) ?? "" : "(Em branco)",
     ]);
