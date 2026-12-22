@@ -5,6 +5,7 @@ import { AlertTriangle, Copy, MailCheck, Send, UserPlus, UserX, Users } from "lu
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
+import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { mensagemDoConvite } from "@/lib/acesso/convite-estado";
 import {
@@ -73,14 +74,14 @@ export function AcessosContador({ inicial, limiteInicial, empresaNome, exigeDois
   return (
     <div className="space-y-5" data-contadores>
       <p className="text-sm text-ink-muted">
-        Somente leitura no financeiro e no fiscal. O contador cria a própria senha pelo link do convite.
+        O contador cria a própria senha pelo link do convite.
         {exigeDoisFatores && <span className="block mt-1" data-contador-2fa>No primeiro acesso, ele também liga a verificação em duas etapas (código do celular).</span>}
       </p>
 
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <p className="text-sm text-ink-muted" data-contadores-uso>
           <span className="font-medium text-ink tabular-nums">{limite.usados} de {limite.limite}</span> contadores com acesso
-          <span className="block text-xs">{REGRA_DO_LIMITE}</span>
+          {" "}<Dica texto={REGRA_DO_LIMITE} rotulo="Quem conta no limite" className="align-middle" />
         </p>
         {!convidando && (
           <button type="button" className="btn-primary" onClick={() => { setConvidando(true); setConvite(null); }} disabled={limite.cheio} data-convidar-contador>
