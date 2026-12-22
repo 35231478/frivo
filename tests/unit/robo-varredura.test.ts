@@ -28,7 +28,7 @@ import { descreverElemento, agruparOcorrencias, hrefGenerico, ABRE_DIALOGO, agru
 import { problemasDaTela, soNoWebkit, PERFIS_CELULAR } from "../robo/webkit.mjs";
 import { cookiesSegurosDaResposta } from "../robo/navegador.mjs";
 import { ehRuidoExcecao } from "../robo/checagens.mjs";
-import { CENARIOS, contadores, criadosDeNovo, falhasDe, diasDesde } from "../robo/rotinas.mjs";
+import { CENARIOS, contadores, criadosDeNovo, falhasDe, diasDesde, vencidosErrados } from "../robo/rotinas.mjs";
 import fs from "node:fs";
 import os from "node:os";
 
@@ -320,6 +320,12 @@ describe("robô: rotinas com o relógio simulado", () => {
     const virada = CENARIOS.find((c) => c.id === "virada-ano-br")!;
     expect(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(virada.agora))).toBe("2026-12-31");
     expect(virada.agora.startsWith("2027-01-01")).toBe(true);
+  });
+  it("a conta vencida é lida da coluna Situação e conta os dias por Brasília", () => {
+    const l = (situacao: string, vencimento: string) => ({ "Número": "CR-1", "Situação": situacao, Vencimento: vencimento });
+    expect(vencidosErrados([l("Vencido 7 dias", "24/12/2026"), l("Recebido", "01/12/2026"), l("A receber", "31/12/2026")], "2026-12-31")).toMatchObject({ linhas: [{}], erradas: [] });
+    expect(vencidosErrados([l("Vencido 8 dias", "24/12/2026")], "2026-12-31").erradas).toHaveLength(1);
+    expect(vencidosErrados([l("A receber", "31/12/2026")], "2027-01-01").erradas).toHaveLength(1);
   });
   it("a segunda rodada não pode criar nada; falha é falha", () => {
     const r = { ok: true, horizonte: { contratos: 5, previsoes: 2, falhas: 0 }, enviados: 0, empresas: 3, faturarMes: 1 };

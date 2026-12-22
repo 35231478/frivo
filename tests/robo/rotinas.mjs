@@ -85,6 +85,17 @@ export function diasDesde(vencimentoBr, hojeIso) {
   return Math.round((Date.parse(`${hojeIso}T00:00:00Z`) - Date.UTC(a, m - 1, d)) / 86_400_000);
 }
 
+/**
+ * As contas vencidas da planilha de contas a receber ("Vencido 7 dias" na coluna Situação) e as erradas: as que contam
+ * outro número de dias e as que venceram antes de `hojeIso` e ainda não aparecem vencidas.
+ */
+export function vencidosErrados(todas, hojeIso) {
+  const dias = (l) => /^Vencid[ao] (?:há )?(\d+) dias?$/i.exec(l["Situação"] ?? "")?.[1];
+  const linhas = todas.filter((l) => dias(l) !== undefined);
+  const esquecidas = todas.filter((l) => /^(A receber|Em aberto|Vence)/i.test(l["Situação"] ?? "") && diasDesde(l.Vencimento, hojeIso) > 0);
+  return { linhas, erradas: [...linhas.filter((l) => Number(dias(l)) !== diasDesde(l.Vencimento, hojeIso)), ...esquecidas] };
+}
+
 function opcoes(argv) {
   const o = { porta: 3398, saida: path.join(AQUI, "saida"), relatorio: path.join(RAIZ, "docs/varredura/robo"), modo: "completo" };
   for (let i = 0; i < argv.length; i++) {
@@ -166,17 +177,20 @@ async function main() {
         const csv = await chamar(admin, "GET", "/api/contas-receber/exportar?periodo=todos");
         if (csv.status !== 200) falha(c.nome, "vencidos pelo dia de Brasília", `GET /api/contas-receber/exportar → HTTP ${csv.status}`, csv.status >= 500 ? "Alta" : "Média");
         else {
-          const linhas = lerCsv(csv.corpo).filter((l) => /^Vencid[ao] (há )?\d+ dias?$/i.test(l.Status ?? ""));
-          const erradas = linhas.filter((l) => Number(/\d+/.exec(l.Status)[0]) !== diasDesde(l.Vencimento, hoje));
-          if (erradas.length) falha(c.nome, "vencidos pelo dia de Brasília", `${erradas.length} de ${linhas.length}: ${erradas.slice(0, 3).map((l) => `${l["Número"]} vence ${l.Vencimento} e mostra "${l.Status}" (em Brasília é dia ${hoje.split("-").reverse().join("/")}: ${diasDesde(l.Vencimento, hoje)} dias)`).join("; ")}`);
+          const todas = lerCsv(csv.corpo);
+          const { linhas, erradas } = vencidosErrados(todas, hoje);
+          // coluna com outro nome: antes a conferência passava sem olhar linha nenhuma
+          if (todas.length && !("Situação" in todas[0])) falha(c.nome, "vencidos pelo dia de Brasília", "a planilha de contas a receber não tem a coluna Situação");
+          else if (erradas.length) falha(c.nome, "vencidos pelo dia de Brasília", `${erradas.length} de ${linhas.length}: ${erradas.slice(0, 3).map((l) => `${l["Número"]} vence ${l.Vencimento} e mostra "${l["Situação"]}" (em Brasília é dia ${hoje.split("-").reverse().join("/")}: ${diasDesde(l.Vencimento, hoje)} dias)`).join("; ")}`);
           else ok(c.nome, "vencidos pelo dia de Brasília", `${linhas.length} conta(s) vencida(s), os dias contados pelo dia de Brasília`);
         }
 
         // as telas que dependem da data
-        for (const tela of ["/dashboard", "/agenda", "/calendario", "/financeiro", "/financeiro/fluxo-caixa", "/financeiro/faturar"]) {
+        for (const tela of ["/dashboard", "/linha-do-tempo", "/calendario", "/financeiro", "/financeiro/fluxo-caixa", "/financeiro/faturar"]) {
           const r = await admin.get(tela, { failOnStatusCode: false, maxRedirects: 0, timeout: 60_000 }).catch((e) => ({ status: () => 0, text: async () => String(e.message) }));
           const corpo = r.status() === 200 ? await r.text() : "";
           if (r.status() >= 500 || r.status() === 0 || /Application error|Erro inesperado|Internal Server Error/.test(corpo)) falha(c.nome, `tela ${tela}`, `HTTP ${r.status()}${corpo ? ": erro na tela" : ""}`, "Alta");
+          else if (r.status() !== 200) falha(c.nome, `tela ${tela}`, `HTTP ${r.status()}: a tela não abriu`);
           else ok(c.nome, `tela ${tela}`, `HTTP ${r.status()}`);
         }
       } finally {
