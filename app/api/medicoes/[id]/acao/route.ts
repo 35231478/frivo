@@ -151,6 +151,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     case "REGISTRAR_PAGAMENTO": {
+      // A baixa é do Contas a Receber: pede também a permissão de lá (a mesma de contas-receber/[id]/recebimentos)
+      const podeReceber = await exigirPermissao("financeiro", "contasReceber");
+      if (podeReceber.erro) return podeReceber.resposta;
       // D7: cancelada não recebe; rascunho e "aguardando aprovação" também não (a conta a receber nasce na aprovação)
       const naoPaga = motivoNaoRegistrarPagamento(medicao);
       if (naoPaga) return NextResponse.json({ erro: naoPaga }, { status: 400 });

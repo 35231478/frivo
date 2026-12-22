@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
-import { permissoesTotais } from "@/lib/permissoes";
+import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
 import { chaveHojeBR, diaCivilDeChave } from "@/lib/fuso";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -107,6 +107,11 @@ describe.skipIf(!URL_PG)("Caça aos fluxos, rodada 2 (PostgreSQL real)", () => {
     await faturar(id);
     const fatura = await prisma.medicao.findFirst({ where: { contratoId: id } });
     const receber = (extra: Record<string, unknown>) => chamar("medicoes/[id]/acao", "POST", { id: fatura.id }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: HOJE, formaPagamento: "PIX", ...extra });
+    // Só com a permissão de faturas, a baixa não entra
+    const dona = sessao.atual;
+    sessao.atual = { user: { ...dona.user, role: "OPERADOR", permissoes: montarPermissoes({ financeiro: ["visualizar", "medicoes"] }) } };
+    expect((await receber({ contaBancariaId: "cb1" })).status).toBe(403);
+    sessao.atual = dona;
     const sem = await receber({});
     expect([sem.status, sem.json.erro]).toEqual([400, "Informe a conta de recebimento."]);
     expect((await receber({ contaBancariaId: "cbX" })).status).toBe(400);

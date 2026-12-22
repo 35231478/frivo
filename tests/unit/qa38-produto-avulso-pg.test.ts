@@ -226,15 +226,19 @@ describe.skipIf(!URL_PG)("QA-38 produto avulso (PostgreSQL real)", () => {
     }
   });
 
-  it("o SQL dos itens antigos cria o material que falta, uma vez, só nas OS abertas", async () => {
-    const abrir = async (status: string) => prisma.ordemServico.create({ data: {
-      empresaId: "e1", numero: `OS-${seq()}`, clienteId: "c1", responsavelId: "uA", criadoPorId: "uA", status, descricao: "Antiga",
+  it("OS de antes, sem material e sem SQL nenhum: a tela lista o produto fora, alterar o item o põe na separação, e o saldo não muda", async () => {
+    const os = await prisma.ordemServico.create({ data: {
+      empresaId: "e1", numero: `OS-${seq()}`, clienteId: "c1", responsavelId: "uA", criadoPorId: "uA", status: "ABERTA", descricao: "Antiga",
       itensOrcamento: { create: [{ tipo: "PRODUTO", ...VALVULA }, { tipo: "PRODUTO", ...FITA }] },
-    } });
-    const [aberta, concluida] = [await abrir("ABERTA"), await abrir("CONCLUIDA")];
-    psql("2027-06-30_os_produto_avulso_na_separacao.sql");
-    psql("2027-06-30_os_produto_avulso_na_separacao.sql");
-    expect((await materiais(aberta.id)).map((m: any) => [m.produtoId, Number(m.quantidade), Number(m.valorVendaUnit)])).toEqual([["pV", 4, 50]]);
-    expect(await materiais(concluida.id)).toEqual([]);
+    }, include: { itensOrcamento: true } });
+    const antes = await saldo();
+    const sep = await chamar("ordens/[id]/separacao", "GET", { id: os.id });
+    expect([sep.status, sep.json.materiais.length, sep.json.produtosFora.length]).toEqual([200, 0, 1]);
+    const item = os.itensOrcamento.find((i: any) => i.produtoId === "pV");
+    expect((await chamar("ordens/[id]/orcamento/[itemId]", "PATCH", { id: os.id, itemId: item.id }, { quantidade: 5 })).status).toBe(200);
+    expect((await materiais(os.id)).map((m: any) => [m.produtoId, Number(m.quantidade)])).toEqual([["pV", 5]]);
+    expect((await chamar("ordens/[id]/separacao", "GET", { id: os.id })).json.produtosFora).toEqual([]);
+    expect(await saldo()).toBe(antes);
+    await razaoBate();
   });
 });

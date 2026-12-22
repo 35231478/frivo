@@ -116,7 +116,7 @@ mesmo registro, voltar e recarregar. "Antes" é o ramo da rodada 1. Testes: `qa3
   - Faturamento em partes baixa o produto inteiro na primeira parte, e só devolve com todas canceladas.
   - Onde a empresa exige o consumo para concluir a OS, o produto avulso também conta.
   - A medição de contrato não baixa produto avulso.
-- **SQL opcional:** `prisma/sql/2027-06-30_os_produto_avulso_na_separacao.sql` põe na separação o produto das OS já abertas. Rodar depois do deploy. Não foi aplicado.
+- **Sem SQL:** na OS que já existia, o produto sem material aparece como "fora da separação". Alterar o item na OS cria o material.
 - **Prints:** `antes|depois-produto-avulso-separacao-{1440,390}.png` e `antes|depois-venda-sem-os-estoque-{1440,390}.png`.
 
 ## Corrigidos
@@ -181,6 +181,7 @@ mesmo registro, voltar e recarregar. "Antes" é o ramo da rodada 1. Testes: `qa3
 - **Correção:**
   - A tela pede a "Conta de recebimento", já preenchida com a da cobrança ou a padrão da empresa. Sem conta, não recebe. É a regra de Contas a Receber.
   - A data inválida ou futura é recusada também no servidor.
+  - Receber pela fatura exige também a permissão de Contas a Receber. Sem ela, o botão não aparece (decisão do dono).
 - **Prints:** `antes|depois-fatura-conta-recebimento-{1440,390}.png`.
 
 ## Conferidos, sem defeito
@@ -195,4 +196,3 @@ mesmo registro, voltar e recarregar. "Antes" é o ramo da rodada 1. Testes: `qa3
 ## Registrados, sem correção aqui
 - Cancelar a mesma OS duas vezes no mesmo instante grava a linha do histórico em dobro. A situação fica certa.
 - O item da planilha já medido pode ter a quantidade reduzida, e a tela mostra o saldo negativo. É a regra atual da medição.
-- Informar recebimento pela fatura exige só a permissão de faturas (Medições). Em Contas a Receber, a mesma baixa exige a permissão de lá. Unificar tira o acesso de quem hoje só tem a primeira, e pede decisão.
