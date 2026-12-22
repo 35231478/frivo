@@ -71,3 +71,8 @@ documento abre sempre.
 3. **Medição da obra recusada.** Volta a rascunho e o link mostra o rascunho com "Medição em revisão". Recomendação:
    mostrar só o aviso, sem os valores em edição.
 4. **PMOC e painel de TV não vencem.** Recomendação: manter; os dois têm como desligar.
+
+## Prints
+
+`docs/varredura/prints/links/`, base fictícia, em 390 e 1440. O "antes" é o mesmo documento com o link dentro do prazo, que é o que
+a página vencida mostrava.
