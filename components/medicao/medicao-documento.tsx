@@ -239,7 +239,7 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
       )}
 
       {/* DOC-09: o rodapé único */}
-      <RodapeDocumento empresa={empresa}>Documento eletrônico</RodapeDocumento>
+      <RodapeDocumento empresa={empresa}>Documento eletrônico · Frivo</RodapeDocumento>
     </div>
   );
 }

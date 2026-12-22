@@ -86,7 +86,7 @@ export async function enviarEmail(empresaId: string, p: {
 
   const def = TEMPLATES_PADRAO.find((t) => t.tipo === p.tipo);
   const tpl = await prisma.emailTemplate.findUnique({ where: { empresaId_tipo: { empresaId, tipo: p.tipo } } });
-  if (tpl && !tpl.ativo) return { ok: false, erro: "Modelo de e-mail inativo em Configurações › E-mail." };
+  if (tpl && !tpl.ativo) return { ok: false, erro: "Template inativo." };
 
   const assuntoBase = tpl?.assunto ?? def?.assunto ?? "{{empresa_nome}}";
   const corpoBase = tpl?.corpo ?? def?.corpo ?? "";

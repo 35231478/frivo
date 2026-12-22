@@ -407,7 +407,7 @@ describe.skipIf(!URL_PG)("Pedido de Compra completo (PostgreSQL real)", () => {
     const t = texto(h);
     expect(h).toContain("data-timbre");
     expect(t).toContain("Clima Total Refrigeração Ltda");
-    expect(t).toContain(`pedido de compra Nº ${r.json.numero}`);
+    expect(t).toContain(`Pedido de Compra Nº ${r.json.numero}`);
     expect(t).toContain("Necessário até: 05/11/2026");
     expect(t).toContain("Origem: OS-2026-0012"); // QA-17: sem o "OS" dobrado
     expect(t).toContain("Frigelar");

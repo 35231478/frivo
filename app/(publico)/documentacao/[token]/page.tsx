@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { AlertCircle, CalendarClock, FolderOpen } from "lucide-react";
 import { FrivoLogo } from "@/components/layout/frivo-logo";
-import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { conferirBloqueio, ipDaRequisicao, registrarTentativa } from "@/lib/acesso/limite";
 import { ErroDocumentacao, MSG_LINK_INDISPONIVEL, abrirDocumentacao, type DocumentacaoPublica } from "@/lib/documentacao/pacote-server";
 import { DocumentacaoPublicaLista } from "@/components/documentacao/documentacao-publica";
@@ -50,8 +49,8 @@ export default async function DocumentacaoPublicaPage({ params }: { params: Prom
     <div className="min-h-screen flex flex-col" data-pagina-documentacao={dados ? "ATIVO" : motivo}>
       <header className="bg-white border-b border-surface-border py-4 px-4">
         <div className="max-w-2xl mx-auto flex items-center justify-between gap-4">
-          {/* O link vai para o cliente: o topo é o da empresa que atende (logo e nome), não o do Frivo */}
-          {dados ? <TopoDaEmpresa empresaNome={dados.empresa.nome} logo={dados.empresa.logo} /> : <FrivoLogo size="sm" showSubtitle={false} variant="dark" />}
+          <FrivoLogo size="sm" showSubtitle={false} variant="dark" />
+          {dados && <span className="text-xs text-ink-muted truncate" data-documentacao-empresa>{dados.empresa.nome}</span>}
         </div>
       </header>
 

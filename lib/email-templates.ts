@@ -145,7 +145,7 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     corpo: `<p><strong>{{empresa_nome}}</strong>: nosso técnico está a caminho do seu atendimento.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
   { tipo: "TECNICO_CHEGOU", nome: "Técnico no local", assunto: "Técnico no local — {{empresa_nome}}",
     corpo: `<p><strong>{{empresa_nome}}</strong>: nosso técnico chegou ao local.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
-  { tipo: "CONTRATO_ASSINATURA", nome: "Contrato para assinatura", assunto: "Proposta de contrato {{numero_contrato}} — {{empresa_nome}}",
+  { tipo: "CONTRATO_ASSINATURA", nome: "Contrato para Assinatura", assunto: "Proposta de contrato {{numero_contrato}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A proposta de contrato <strong>{{numero_contrato}}</strong> está pronta para a sua assinatura digital.</p>`,
     botaoLabel: "Assinar contrato", botaoVar: "link_documento" },
   // Usuário novo do sistema (Configurações › Usuários): a senha é definida por ele, pelo link

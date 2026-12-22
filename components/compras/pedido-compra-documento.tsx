@@ -42,7 +42,7 @@ export function PedidoCompraDocumento({ pedido, empresa }: { pedido: DadosDocume
     <div className="bg-white text-ink print:text-[12px]" data-documento-pedido-compra>
       <TimbreEmpresa empresa={empresa}>
         <div className="sm:text-right shrink-0" data-numero-pedido>
-          <p className="text-xs uppercase tracking-wider text-ink-muted">Pedido de compra Nº</p>
+          <p className="text-xs uppercase tracking-wider text-ink-muted">Pedido de Compra Nº</p>
           <p className="font-mono text-2xl font-bold text-primary-600 tabular-nums">{pedido.numero}</p>
         </div>
       </TimbreEmpresa>
