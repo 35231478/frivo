@@ -251,6 +251,8 @@ export async function PUT(req: NextRequest) {
     boletoMultaPercentual: _bolMulta, boletoJurosMesPercentual: _bolJuros, pixMultaPercentual: _pixMulta, pixJurosMesPercentual: _pixJuros,
     // Cobrança C2 — régua de cobrança: rota própria (/api/configuracoes/regua-cobranca); a tela geral não sobrescreve
     reguaCobrancaAtiva: _reguaAtiva, reguaCobrancaDias: _reguaDias, reguaCobrancaMaxEnvios: _reguaMax,
+    // Cobrança C3 — o WhatsApp da régua: também só pela rota própria
+    reguaWhatsappAtivo: _reguaWa, reguaWhatsappModeloAntesId: _reguaWaAntes, reguaWhatsappModeloAtrasoId: _reguaWaAtraso,
     // Leva J — "Mostrar especialidades do técnico": rota própria (/api/configuracoes/impressao-os); a tela geral não sobrescreve
     mostrarEspecialidadesTecnico: _espTec,
     // R4: o padrão da higienização no relatório da atividade: rota própria (/api/configuracoes/impressao-os); a tela geral não sobrescreve
