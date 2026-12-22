@@ -7,11 +7,14 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { osJaFaturada } from "@/lib/faturamento-os";
 import { emitirNotas, ErroEmissao, listarNotas, previaEmissao } from "@/lib/nfse/emissao-server";
 import { marcarAvisosVistos } from "@/lib/nfse/webhook-server";
+import { lerRascunho } from "@/lib/nfse/rascunho-server";
+import { limparDiscriminacoes } from "@/lib/nfse/rascunho";
 
 /**
  * NFS-e da medição (ou da OS concluída, pela medição dela).
  *   GET  ?medicaoId=… | ?osId=…  [&previa=1]  as notas (e, com previa, o que falta e as notas que vão sair)
  *   POST { medicaoId, origem, ordemServicoId?, discriminacoes? }  emite (Financeiro › Fiscal)
+ *   Com previa, quem emite recebe também o rascunho salvo (rascunho/route.ts).
  * Ver: Fiscal ou Medições. Empresa sempre a da sessão; id de outra empresa = 404. Quem tem Fiscal e
  * abre as notas tira do sino o resultado delas (autorizada/rejeitada).
  */
@@ -50,7 +53,10 @@ export async function GET(req: NextRequest) {
     // Quem cuida do fiscal viu o resultado das notas: sai do sino
     if (podeEmitir) await marcarAvisosVistos(empresaId, notas.map((n) => n.id));
     const previa = sp.get("previa") === "1" && medicaoId ? await previaEmissao(empresaId, medicaoId) : null;
-    return NextResponse.json({ medicaoId, podeEmitir, medicaoCancelada, notas, previa });
+    // Frente F, item 3b: o rascunho salvo da emissão (só as descrições das notas que a medição ainda tem)
+    const salvo = previa && podeEmitir ? await lerRascunho(empresaId, medicaoId!) : null;
+    const rascunho = salvo ? { ...salvo, discriminacoes: limparDiscriminacoes(salvo.discriminacoes, previa!.grupos) } : null;
+    return NextResponse.json({ medicaoId, podeEmitir, medicaoCancelada, notas, previa, rascunho });
   } catch (e) { return erro(e); }
 }
 

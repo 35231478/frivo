@@ -610,6 +610,7 @@ model Empresa {
   emailConfig     EmailConfig?
 
   notasFiscais NotaFiscal[]
+  nfseRascunhos NfseRascunho[]
   numeracoes   Numeracao[]
 
   pmocs            Pmoc[]
@@ -5419,6 +5420,7 @@ model Medicao {
   vendedor      Usuario?       @relation("MedicaoVendedor", fields: [vendedorId], references: [id], onDelete: SetNull)
 
   notasFiscais NotaFiscal[]
+  nfseRascunho NfseRascunho?
 
   execucoesFaturamento FaturamentoContratoExecucao[]
 
@@ -8310,6 +8312,27 @@ model EmpresaFiscal {
 
 /// Uma NFS-e enviada ao PlugNotas. Sai da medição (o documento de cobrança); a OS concluída emite pela
 /// medição dela. Uma nota por código de serviço/regra de ISS (lib/nfse/nota.ts). Nada de token aqui.
+/// EDITOR DA NOTA (Frente F, item 3b): o rascunho da emissão da NFS-e de uma medição. Guarda o que a pessoa ajustou
+/// na tela antes de emitir (hoje, a descrição de cada nota, pela chave do grupo). Só guarda: nada vai à prefeitura
+/// até o "Emitir". Um por medição.
+model NfseRascunho {
+  id               String   @id @default(cuid())
+  empresaId        String   @map("empresa_id")
+  medicaoId        String   @unique @map("medicao_id")
+  /// { [chave do grupo]: descrição da nota }
+  discriminacoes   Json     @default("{}")
+  /// Quem salvou por último (só o id: o nome é lido na hora)
+  atualizadoPorId  String?  @map("atualizado_por_id")
+  criadoEm         DateTime @default(now()) @map("criado_em")
+  atualizadoEm     DateTime @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  medicao Medicao @relation(fields: [medicaoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@map("nfse_rascunhos")
+}
+
 model NotaFiscal {
   id                String    @id @default(cuid())
   empresaId         String    @map("empresa_id")

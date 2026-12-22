@@ -2,7 +2,7 @@
 
 import { MotivoFalha } from "@/components/fiscal/motivo-falha";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, ChevronDown, Download, ExternalLink, FileText, Info, Loader2, RefreshCw, Send } from "lucide-react";
+import { AlertTriangle, ChevronDown, Download, ExternalLink, FileText, Info, Loader2, RefreshCw, Save, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
@@ -15,6 +15,8 @@ import { fraseIncidencia } from "@/lib/fiscal/iss-municipio";
 import { descricaoLc116 } from "@/lib/nfse/lc116";
 import { rotuloLc116 } from "@/lib/nfse/servico";
 import { tipoDePessoa, totaisDaNota } from "@/lib/nfse/totais-nota";
+import { toast } from "@/components/ui/avisos";
+import { fraseRascunho, MAX_TEXTO_RASCUNHO, type Rascunho } from "@/lib/nfse/rascunho";
 import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TotaisDaNota } from "@/components/fiscal/nota-layout";
 
 /**
@@ -265,6 +267,10 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
   const [disc, setDisc] = useState<Record<string, string>>({});
   const discRef = useRef(disc);
   discRef.current = disc;
+  // Frente F, item 3b: o rascunho salvo (só guarda; nada vai à prefeitura até o "Emitir")
+  const [rascunho, setRascunho] = useState<Rascunho | null>(null);
+  const [salvandoRascunho, setSalvandoRascunho] = useState(false);
+  const semeado = useRef(false);
 
   const carregar = useCallback(async () => {
     try {
@@ -272,6 +278,9 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
       const d = await r.json().catch(() => null);
       if (!r.ok || !d?.previa) { setErro(d?.erro ?? "Não foi possível preparar a emissão."); return; }
       setPrevia(d.previa); setErro("");
+      setRascunho(d.rascunho ?? null);
+      // Ao abrir, o texto do rascunho entra no lugar do sugerido (uma vez: recarregar não apaga o que foi digitado)
+      if (!semeado.current) { semeado.current = true; if (d.rascunho?.discriminacoes) setDisc(d.rascunho.discriminacoes); }
     } catch { setErro("Erro de conexão."); }
   }, [medicaoId]);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -286,6 +295,31 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
       if (!r.ok) setErro((await r.json().catch(() => null))?.erro ?? "Não foi possível ligar o serviço.");
       await carregar();
     } catch { setErro("Erro de conexão."); } finally { setVinculando(null); }
+  }
+
+  async function salvarRascunho() {
+    if (!previa) return;
+    setSalvandoRascunho(true); setErro("");
+    try {
+      const discriminacoes = Object.fromEntries(previa.grupos.map((g) => [g.chave, discRef.current[g.chave] ?? g.discriminacao]));
+      const r = await fetch("/api/fiscal/notas/rascunho", {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ medicaoId, discriminacoes }),
+      });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar o rascunho."); return; }
+      setRascunho(d.rascunho ?? null);
+      toast("Rascunho salvo. A nota só vai à prefeitura no Emitir.");
+    } catch { setErro("Erro de conexão: o rascunho não foi salvo."); } finally { setSalvandoRascunho(false); }
+  }
+
+  async function descartarRascunho() {
+    setSalvandoRascunho(true); setErro("");
+    try {
+      const r = await fetch(`/api/fiscal/notas/rascunho?medicaoId=${encodeURIComponent(medicaoId)}`, { method: "DELETE" });
+      if (!r.ok) { setErro((await r.json().catch(() => null))?.erro ?? "Não foi possível descartar o rascunho."); return; }
+      setRascunho(null); setDisc({});
+      toast("Rascunho descartado: voltou o texto sugerido.");
+    } catch { setErro("Erro de conexão."); } finally { setSalvandoRascunho(false); }
   }
 
   async function emitir() {
@@ -308,6 +342,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
   const textoDe = (g: Grupo) => disc[g.chave] ?? g.discriminacao;
   const discInvalida = previa?.grupos.some((g) => { const t = textoDe(g).trim(); return !t || t.length > MAX_DISCRIMINACAO; }) ?? false;
   const bloqueado = !previa || previa.pendencias.length > 0 || n === 0 || discInvalida;
+  const rascunhoInvalido = previa?.grupos.some((g) => textoDe(g).length > MAX_TEXTO_RASCUNHO) ?? false;
 
   const ref = previa ? (previa.medicao.rotulo ?? `Medição ${previa.medicao.numero}`) : "";
   const t = previa?.tomador;
@@ -476,8 +511,21 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
               </aside>
             )}
           </div>
+          {rascunho && (
+            <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-2" data-rascunho-salvo>
+              <span>{fraseRascunho(rascunho)}</span>
+              <button type="button" onClick={descartarRascunho} disabled={salvandoRascunho} className="text-acento hover:underline disabled:opacity-50" data-acao="descartar-rascunho">
+                Descartar rascunho
+              </button>
+            </p>
+          )}
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
+            {n > 0 && (
+              <Button variant="secondary" onClick={salvarRascunho} loading={salvandoRascunho} disabled={rascunhoInvalido} data-acao="salvar-rascunho">
+                <Save className="w-4 h-4" /> Salvar rascunho
+              </Button>
+            )}
             <Button onClick={emitir} loading={enviando} disabled={bloqueado} data-acao="confirmar-emissao">
               <Send className="w-4 h-4" /> {n > 1 ? `Emitir ${n} notas` : "Emitir a nota"}{previa.ambiente === "HOMOLOGACAO" ? " (homologação)" : ""}
             </Button>
