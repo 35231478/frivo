@@ -533,6 +533,7 @@ model Empresa {
   contagensEstoque        ContagemEstoque[]
   notasCompra             NotaCompra[]
   notasCompraDescartes    NotaCompraDescarte[]
+  notasRecebidas          NotaRecebida[]
   pushEnvios              PushEnvio[]
   deParasProduto          DeParaProdutoFornecedor[]
   orcamentos              Orcamento[]
@@ -6221,6 +6222,7 @@ model Fornecedor {
   contasPagar       ContaPagar[]
   recorrenciasPagar ContaPagarRecorrencia[]
   notasCompra       NotaCompra[]
+  notasRecebidas    NotaRecebida[]
   deParas           DeParaProdutoFornecedor[]
   pedidosCompra     PedidoCompraInterno[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
@@ -6345,6 +6347,7 @@ model ContaPagar {
   rateios             ContaPagarRateio[]
   /// Anexos (P5): PDF e imagem
   anexos              ContaPagarAnexo[]
+  notasRecebidas      NotaRecebida[]
   pagamentos          PagamentoContaPagar[]
   /// Reembolso de despesa de campo que gerou esta conta
   despesaCampo        DespesaCampo?
@@ -7639,6 +7642,7 @@ model NotaCompra {
   itens          NotaCompraItem[]
   contasPagar    ContaPagar[]
   vinculosPedido PedidoCompraVinculo[]
+  notasRecebidas NotaRecebida[]
 
   @@unique([empresaId, chaveAcesso])
   @@index([empresaId, status, criadoEm])
@@ -7679,6 +7683,62 @@ model NotaCompraDescarte {
 
   @@index([empresaId, descartadoEm])
   @@map("notas_compra_descartes")
+}
+
+/// Nota RECEBIDA (emitida contra o CNPJ da empresa), trazida pela busca automática do PlugNotas: as NFS-e do
+/// Ambiente de Dados Nacional (tipo NFSE) e, no PR3, as NF-e destinadas (NFE). A chave é única por empresa: a
+/// mesma nota nunca entra duas vezes. SQL: prisma/sql/2027-06-24_notas_recebidas.sql
+model NotaRecebida {
+  id             String    @id @default(cuid())
+  empresaId      String    @map("empresa_id")
+  /// NFSE | NFE (texto + CHECK no banco)
+  tipo           String
+  /// NFS-e: os 50 dígitos do Id da nota (sem o "NFS"); NF-e: os 44 da chave de acesso
+  chave          String    @db.VarChar(50)
+  /// O id da nota no PlugNotas (para baixar o XML e o PDF pelo nosso servidor)
+  plugnotasId    String?   @map("plugnotas_id")
+  /// HOMOLOGACAO | PRODUCAO: o ambiente do emitente em que a busca rodou
+  ambiente       String
+  /// Quem emitiu (o fornecedor), como veio na nota
+  emitenteCnpj   String    @map("emitente_cnpj") @db.VarChar(14)
+  emitenteNome   String    @map("emitente_nome")
+  numero         String
+  serie          String?
+  dataEmissao    DateTime  @map("data_emissao")
+  competencia    DateTime? @db.Date
+  valor          Decimal   @db.Decimal(12, 2)
+  valorLiquido   Decimal?  @map("valor_liquido") @db.Decimal(12, 2)
+  /// O serviço (NFS-e) ou a natureza da operação (NF-e), como veio
+  descricao      String?
+  /// AUTORIZADA | CANCELADA (do PlugNotas)
+  situacaoFiscal String    @default("AUTORIZADA") @map("situacao_fiscal")
+  /// A_INFORMAR | IMPORTADA (gerou a conta a pagar) | VINCULADA (a uma conta que já existia)
+  situacao       String    @default("A_INFORMAR")
+  /// O XML como veio do PlugNotas
+  xml            String?   @db.Text
+  /// NF-e: false enquanto só há o resumo (o XML completo chega depois da ciência da operação)
+  xmlCompleto    Boolean   @default(true) @map("xml_completo")
+  /// PR2 e PR3: o vínculo (vazios até lá)
+  fornecedorId   String?   @map("fornecedor_id")
+  contaPagarId   String?   @map("conta_pagar_id")
+  notaCompraId   String?   @map("nota_compra_id")
+  /// Quando o Frivo trouxe a nota
+  recebidaEm     DateTime  @default(now()) @map("recebida_em")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+
+  empresa    Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor? @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
+  contaPagar ContaPagar? @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
+  notaCompra NotaCompra? @relation(fields: [notaCompraId], references: [id], onDelete: SetNull)
+
+  @@unique([empresaId, chave])
+  @@index([empresaId, tipo, dataEmissao])
+  @@index([empresaId, plugnotasId])
+  @@index([fornecedorId])
+  @@index([contaPagarId])
+  @@index([notaCompraId])
+  @@map("notas_recebidas")
 }
 
 /// Item da NF (det/prod). `produtoId` é preenchido na conciliação (de-para).
@@ -7822,6 +7882,13 @@ model EmpresaFiscal {
   /// Por que o cadastro automático no PlugNotas não deu certo (sem segredos)
   webhookErro            String?   @map("webhook_erro")
   webhookRecebidoEm      DateTime? @map("webhook_recebido_em")
+  /// NOTAS RECEBIDAS (prisma/sql/2027-06-24_notas_recebidas.sql): a busca automática ligada no PlugNotas, a última
+  /// busca que deu certo e o último erro (sem segredos; o certificado vencido ou recusado aparece aqui)
+  recebidasAtiva         Boolean   @default(false) @map("recebidas_ativa")
+  recebidasAtivadaEm     DateTime? @map("recebidas_ativada_em")
+  recebidasBuscaEm       DateTime? @map("recebidas_busca_em")
+  recebidasErro          String?   @map("recebidas_erro")
+  recebidasErroEm        DateTime? @map("recebidas_erro_em")
   atualizadoPorId        String?   @map("atualizado_por_id")
   criadoEm               DateTime  @default(now()) @map("criado_em")
   atualizadoEm           DateTime  @updatedAt @map("atualizado_em")
