@@ -164,7 +164,7 @@ describe("As telas", () => {
     const v = ler("components/financeiro/extrato-view.tsx");
     expect(v).toMatch(/periodo=\{travada \? undefined : <BarraPeriodo/);
     expect(v).toMatch(/campos=\{travada \? undefined : <SeletorContas/);
-    expect(v).toMatch(/sp\.set\("contas", travada\);/);
+    expect(v).toMatch(/sp\.set\("travada", travada\);/);
   });
 
   it("o topo do detalhe: seletor de conta, Ações da conta com as duas do F9, o mês e o Saldo atual no Frivo", () => {
