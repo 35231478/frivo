@@ -57,7 +57,7 @@ async function montar(modo: "app" | "escritorio") {
 }
 
 const TIPOS = [
-  { id: "OS_NOVA", rotulo: "Nova OS para você", dica: "…", ligado: true, previsto: false },
+  { id: "OS_NOVA", rotulo: "Nova OS atribuída", dica: "…", ligado: true, previsto: false },
   { id: "OS_COMENTARIO", rotulo: "Comentário novo na OS", dica: "Alguém comentou.", ligado: false, previsto: true },
 ];
 const APARELHOS = [
@@ -228,7 +228,7 @@ describe("definidas pela gestão (app do técnico)", () => {
     nav.inscricao = { endpoint: "https://push.exemplo/este-aparelho-123456789", options: { applicationServerKey: Uint8Array.from(atob("BChaveFicticiaAB"), (c) => c.charCodeAt(0)).buffer }, toJSON: () => ({}), unsubscribe: async () => { nav.cancelar(); return true; } };
   };
   const COM_REGRA = [
-    { id: "OS_NOVA", rotulo: "Nova OS para você", dica: "…", ligado: true, previsto: false, travado: true },
+    { id: "OS_NOVA", rotulo: "Nova OS atribuída", dica: "…", ligado: true, previsto: false, travado: true },
     { id: "OS_COMENTARIO", rotulo: "Mensagem nova no chat", dica: "…", ligado: true, previsto: false, travado: true },
     { id: "ACEITE", rotulo: "Ressalva, comentário ou nota baixa no aceite", dica: "…", ligado: false, previsto: false, travado: false },
   ];

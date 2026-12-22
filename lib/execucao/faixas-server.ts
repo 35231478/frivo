@@ -5,6 +5,7 @@
 import { filtroItensDosModelos, modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { espelharChecklistDaAtividade } from "@/lib/formularios/checklist-novo";
 import {
   calcularGrandeza, ehCalculada, faixaNaUnidade, foraDaFaixa, GRANDEZA, grandezaDoItem, type Grandeza, type LeituraGrandeza,
 } from "@/lib/checklist/faixas";
@@ -68,5 +69,6 @@ export async function recalcularCalculadas(p: { empresaId: string; atividadeId: 
     });
     feitas.push({ itemId: it.id, valor: dados.valor, unidade: dados.unidade, status: dados.status });
   }
+  if (feitas.length) await espelharChecklistDaAtividade(prisma, p.empresaId, p.atividadeId);
   return feitas;
 }

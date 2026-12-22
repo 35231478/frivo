@@ -28,7 +28,7 @@ export default async function ChecklistsVeiculoPage() {
   const podeUsarResponsavel = pode(u.permissoes, "equipes", "gerenciar", u.role);
 
   return (
-    <div className="max-w-5xl mx-auto">
+    <div >
       <TelaCadastroApoio titulo="Checklists de veículo" descricao="Modelos de checklist preenchidos pelos colaboradores" voltar="/veiculos">
         <ChecklistDiarioConfig inicial={config} modelos={modelos} podeGerenciar={podeGerenciar}
           sugestaoPadrao={sugestaoPadrao} podeUsarResponsavel={podeUsarResponsavel}

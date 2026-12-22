@@ -3,7 +3,7 @@ import { estadoDoConvite } from "@/lib/acesso/convite-acesso";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { notFound, redirect } from "next/navigation";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
-import { pode } from "@/lib/permissoes";
+import { pode, veDadosPessoais } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { colaboradoresSemNotificacao } from "@/lib/push/sem-notificacoes-server";
 import { textoSemNotificacoes } from "@/lib/push/regras-app";
@@ -40,6 +40,8 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
     modulosDesligados(empresaId),
   ]);
   if (!colaborador) notFound();
+  // Decisão de 22/12: o perfil com "Ocultar CPF, RG e documentos" gerencia a ficha sem receber esses dados
+  const verDadosPessoais = veDadosPessoais(user.permissoes, user.role);
 
   // Loja de Módulos: Custo de pessoal desligado = a aba Folha some (a API dela responde 403 com o módulo)
   const podeFolha = pode(user.permissoes, "financeiro", "folha", user.role) && empresaTemModulo(desligados, "folha");
@@ -62,12 +64,12 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
   // Loja de Módulos: com Documentos do colaborador DESLIGADO some o "Gerar documento" e as ações
   // sobre o que foi gerado (assinar, cancelar: a API delas é do módulo). O que já foi assinado
   // continua na lista como qualquer anexo da ficha; o que aguardava assinatura volta ao religar.
-  const podeGerarDocumento = pode(user.permissoes, "documentos", "criar", user.role) && empresaTemModulo(desligados, "documentos");
+  const podeGerarDocumento = verDadosPessoais && pode(user.permissoes, "documentos", "criar", user.role) && empresaTemModulo(desligados, "documentos");
   const podeDisciplinar = pode(user.permissoes, "documentos", "disciplinar", user.role);
 
   // Tudo o que depende só do colaborador, de uma vez
   const [documentos, loginUsuario, admissaoDados, docsGerados, semNotificacao, assinatura] = await Promise.all([
-    documentosDoColaborador(colaborador.id, empresaId),
+    verDadosPessoais ? documentosDoColaborador(colaborador.id, empresaId) : [],
     podeAcesso && loginEmail
       ? prisma.usuario.findFirst({ where: { empresaId, email: { equals: loginEmail, mode: "insensitive" } }, select: { id: true, ativo: true, role: true, ultimoAcesso: true } })
       : null,
@@ -116,6 +118,7 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
   // Serializa para o client (Date → texto)
   const initialData = {
     ...colaborador,
+    ...(!verDadosPessoais && { cpf: "", rg: null }),
     dataNascimento: colaborador.dataNascimento ? colaborador.dataNascimento.toISOString() : null,
     dataAdmissao: colaborador.dataAdmissao ? colaborador.dataAdmissao.toISOString() : null,
     dataDemissao: colaborador.dataDemissao ? colaborador.dataDemissao.toISOString() : null,
@@ -125,7 +128,7 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
   // por um link direto, o mesmo painel, com a lista por baixo (@camada/[id]/editar)
   return (
     <PainelSobreLista titulo={colaborador.nome} rotaLista="/colaboradores">
-    <div className="max-w-4xl mx-auto">
+    <div >
       <CabecalhoColaborador id={colaborador.id} nome={colaborador.nome} ativo={colaborador.ativo}
         dataDemissao={initialData.dataDemissao} motivoDemissao={colaborador.motivoDemissao ?? null} />
       {semNotificacao && (
@@ -136,7 +139,7 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
       )}
       <ProtegerSaida><ColaboradorForm
         key={`${colaborador.ativo}-${colaborador.statusColaborador}`} initialData={initialData}
-        podeFolha={podeFolha}
+        podeFolha={podeFolha} verDadosPessoais={verDadosPessoais}
         podeAcesso={podeAcesso}
         acessoInicial={acessoInicial}
         podeAdmissao={podeAdmissao}

@@ -17,6 +17,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { CancelarComAlcance, TornarRecorrente } from "@/components/financeiro/recorrencia-da-conta";
 import { CampoMotivoCancelamento } from "@/components/financeiro/campo-motivo-cancelamento";
 import { motivoPedidoInvalido } from "@/lib/financeiro/acoes-lote";
+import { motivoNaoCancelarContaPagar } from "@/lib/cadastros/regras-arquivar";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
 import { PainelDetalhe } from "@/components/financeiro/detalhe/painel-detalhe";
 import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
@@ -73,6 +74,7 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
   const [estornarId, setEstornarId] = useState<string | null>(null);
   const fechar = () => { setModal(null); setEstornarId(null); };
   const finalizada = conta.status === "PAGO_TOTAL" || conta.status === "CANCELADO";
+  const naoCancelar = motivoNaoCancelarContaPagar(conta) ?? undefined;
   // D10: estorno de pagamento, com a mesma permissão de pagar; também na conta quitada (é o caso mais comum)
   const podeEstornar = podeMexer && conta.valorPago > 0 && !motivoNaoEstornarPagamento(conta, {});
   const [painelLocal, setPainelLocal] = useState<PainelEmpilhado | null>(null);
@@ -134,11 +136,11 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
       {podeMexer && !conta.recorrenciaId && conta.status !== "CANCELADO" && (
         <ItemMenu icone={Repeat} onClick={() => { f(); abrir("recorrente"); }} id="tornar-recorrente">Repetir lançamento</ItemMenu>
       )}
-      {/* Paga não cancela (o servidor também recusa): o dinheiro já saiu */}
+      {/* Paga não cancela (o servidor também recusa): o dinheiro já saiu. Paga em parte: estorna antes */}
       {podeMexer && !finalizada && (
         <>
           <SeparadorMenu />
-          <ItemMenu icone={Ban} onClick={() => { f(); abrir("cancelar"); }} perigo id="cancelar">Cancelar lançamento</ItemMenu>
+          <ItemMenu icone={Ban} onClick={() => { f(); abrir("cancelar"); }} desabilitado={!!naoCancelar} motivo={naoCancelar} perigo id="cancelar">Cancelar lançamento</ItemMenu>
         </>
       )}
     </>
@@ -231,7 +233,7 @@ function CancelarConta({ conta, onPronto, onCancelar }: { conta: ContaPagarAcao;
       {/* FIN-09b: só a pergunta; o que acontece fica na (i) */}
       <p className="text-sm text-ink">
         Cancelar a conta {conta.numero}?{" "}
-        <Dica rotulo="Cancelar a conta" texto="A conta fica no histórico como cancelada. O que já foi pago não é desfeito." />
+        <Dica rotulo="Cancelar a conta" texto="A conta fica no histórico como cancelada." />
       </p>
       <CampoMotivoCancelamento valor={motivo} onChange={setMotivo} />
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">

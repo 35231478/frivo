@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { abrirFichaCriada, usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { Button } from "@/components/ui/button";
+import { RodapeTelaCheia, SairDaTela, useTelaCheia } from "@/components/ui/tela-cheia";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -126,6 +127,7 @@ const ABAS_VALIDAS: Aba[] = ["identificacao", "localizacao", "tecnicos"];
 export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, abaInicial, voltar }: EquipamentoFormProps) {
   const router = useRouter();
   const painel = usePainelSobreLista();
+  const telaCheia = useTelaCheia();
   const isEditing = !!initialData;
   // Salvar (e a seta de voltar) leva de volta à origem; sem origem, a ficha na edição. No cadastro, sem origem, a seta
   // volta para a lista e salvar abre a ficha do equipamento criado.
@@ -421,13 +423,15 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
     const linkFoto = "/equipamentos/novo/foto";
     return (
       <div className="space-y-6" data-cadastro-novo>
-        {/* Título */}
-        <div className="flex items-start gap-3">
-          <Link href={destino} title="Voltar" className="mt-1 p-1.5 -ml-1 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt"><ChevronLeft className="w-5 h-5" /></Link>
-          <div>
-            <h1 className="text-2xl font-bold text-ink tracking-tight">Novo equipamento</h1>
+        {/* Título (na tela cheia, o título fica na barra dela) */}
+        {!telaCheia && (
+          <div className="flex items-start gap-3">
+            <Link href={destino} title="Voltar" className="mt-1 p-1.5 -ml-1 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt"><ChevronLeft className="w-5 h-5" /></Link>
+            <div>
+              <h1 className="text-2xl font-bold text-ink tracking-tight">Novo equipamento</h1>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Caminho principal: IA */}
         <Link href={linkFoto} data-atalho-foto
@@ -586,9 +590,9 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           </details>
         </Bloco>
 
-        {/* Barra de ações fixa */}
-        <div className="sticky bottom-20 lg:bottom-4 z-20" data-barra-acoes>
-          <div>
+        {/* Barra de ações: na tela cheia, o rodapé fixo dela; fora (painel sobre a lista), a barra fixa de sempre */}
+        <RodapeTelaCheia fora={
+          <div className="sticky bottom-20 lg:bottom-4 z-20" data-barra-acoes>
             <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
               <span className="text-xs text-ink-muted hidden sm:inline">{feitos === obrigatorios.length ? "Campos obrigatórios preenchidos." : `${obrigatorios.length - feitos === 1 ? "Falta" : "Faltam"} ${plural(obrigatorios.length - feitos, "campo obrigatório", "campos obrigatórios")}.`}</span>
               <div className="flex items-center gap-2 ml-auto">
@@ -597,7 +601,15 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
               </div>
             </div>
           </div>
-        </div>
+        }>
+          <div className="flex items-center justify-between gap-3" data-barra-acoes="tela-cheia">
+            <span className="text-xs text-ink-muted hidden sm:inline">{feitos === obrigatorios.length ? "Campos obrigatórios preenchidos." : `${obrigatorios.length - feitos === 1 ? "Falta" : "Faltam"} ${plural(obrigatorios.length - feitos, "campo obrigatório", "campos obrigatórios")}.`}</span>
+            <div className="flex items-center gap-2 ml-auto">
+              <SairDaTela aoSairFora={() => router.back()} />
+              <Button type="button" onClick={salvar} loading={salvando}>Cadastrar equipamento</Button>
+            </div>
+          </div>
+        </RodapeTelaCheia>
       </div>
     );
   }

@@ -1,3 +1,4 @@
+import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
@@ -50,7 +51,7 @@ export default async function ClientesPage({
 
   // "Só inadimplentes" (e o status financeiro dos links antigos) filtra no banco: a lista não lê todos os clientes
   // para calcular um por um. "Mostrar inativos" mostra só os inativos.
-  const { where } = whereClientes(empresaId, { busca, status, segmento, inativos, inadimplentes, etiqueta });
+  const { where } = whereClientes(empresaId, { busca, status, segmento, inativos, inadimplentes, etiqueta }, busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, busca) : []);
 
   const incluir = {
     // COM-1.1: com "Ver só os próprios", a contagem de OS é só a das OS da pessoa (nada que revele o volume dos outros)
@@ -60,40 +61,50 @@ export default async function ClientesPage({
     contatosCliente: { where: { ativo: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }], take: 1, select: { nome: true, telefone: true, whatsapp: true } },
   } satisfies Prisma.ClienteInclude;
 
-  const [total, etiquetas] = await Promise.all([prisma.cliente.count({ where }), etiquetasEmUso(empresaId)]);
-  const pagina = paginaValida(paginaPedida, porPagina, total);
   // Primeira visita, Última visita e Total de visitas (como no Field): atividades concluídas das OS do cliente. Para
   // ordenar por elas, conta de todos os clientes do filtro e corta a página depois; senão, só da página.
   // VO-04: a coluna "Nome" mostra o fantasia; a ordem por nome (e o padrão) é pelo nome exibido, feita aqui pelo mesmo
   // caminho (ler id e nomes de todos do filtro, ordenar, cortar a página). O banco só ordenaria pela razão social.
-  let clientes;
-  let visitas;
+  // Abertura da tela em duas ondas (docs/performance-abertura-telas.md): eram até 7 leituras uma depois da outra.
+  // 1ª: a contagem, as etiquetas e (na ordem por nome ou por visita) os nomes de todos do filtro;
+  // 2ª: o que depende só dos clientes da página (as linhas, as visitas, o status financeiro e a satisfação).
   const porNome = !ordem.campo || ordem.campo === "nome";
-  if (total && (porNome || ehOrdemDeVisita(ordem.campo))) {
-    const todos = await prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true } });
+  const ordenaAqui = porNome || ehOrdemDeVisita(ordem.campo);
+  const [total, etiquetas, todos] = await Promise.all([
+    prisma.cliente.count({ where }),
+    etiquetasEmUso(empresaId),
+    ordenaAqui ? prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true } }) : null,
+  ]);
+  const pagina = paginaValida(paginaPedida, porPagina, total);
+  let idsPagina: string[] | null = null;
+  let visitasDeTodos: Awaited<ReturnType<typeof visitasDosClientes>> | undefined;
+  if (total && todos) {
     let ids = ordenarPorNomeExibido(todos, ordem.campo === "nome" ? ordem.dir : "asc").map((c) => c.id);
     if (ehOrdemDeVisita(ordem.campo)) {
-      visitas = await visitasDosClientes(empresaId, ids, session.user);
-      ids = ordenarPorVisita(ids, visitas, ordem.campo, ordem.dir);
+      visitasDeTodos = await visitasDosClientes(empresaId, ids, session.user);
+      ids = ordenarPorVisita(ids, visitasDeTodos, ordem.campo, ordem.dir);
     }
     const { skip, take } = janela(pagina, porPagina);
-    ids = ids.slice(skip, skip + take);
-    const linhas = await prisma.cliente.findMany({ where: { ...where, id: { in: ids } }, include: incluir });
-    const porId = new Map(linhas.map((c) => [c.id, c]));
-    clientes = ids.map((id) => porId.get(id)).filter((c): c is NonNullable<typeof c> => !!c);
-    visitas ??= await visitasDosClientes(empresaId, ids, session.user);
-  } else {
-    clientes = total ? await prisma.cliente.findMany({ where, include: incluir, orderBy, ...janela(pagina, porPagina) }) : [];
-    visitas = await visitasDosClientes(empresaId, clientes.map((c) => c.id), session.user);
+    idsPagina = ids.slice(skip, skip + take);
   }
+  const ids = idsPagina;
+  const clientes = !total ? []
+    : ids
+      ? await prisma.cliente.findMany({ where: { ...where, id: { in: ids } }, include: incluir })
+        .then((linhas) => { const porId = new Map(linhas.map((c) => [c.id, c])); return ids.map((id) => porId.get(id)).filter((c): c is NonNullable<typeof c> => !!c); })
+      : await prisma.cliente.findMany({ where, include: incluir, orderBy, ...janela(pagina, porPagina) });
+  const idsDaPagina = clientes.map((c) => c.id);
+  const [visitas, statusFinanceiroMap, satisfacao] = await Promise.all([
+    visitasDeTodos ?? visitasDosClientes(empresaId, idsDaPagina, session.user),
+    // O status financeiro vira só o aviso de inadimplente ao lado do nome (calculado só para a página)
+    calcularStatusFinanceiroEmLote(empresaId, idsDaPagina),
+    // Satisfação = média das notas do aceite das OS de cada cliente (lib/clientes/satisfacao), só da página
+    // PJ4.2 (decisão 14): com "Ver só os próprios" em OS, só as OS da pessoa
+    satisfacaoDosClientes(empresaId, idsDaPagina, session.user),
+  ]);
   const visitasDe = (id: string) => visitas.get(id) ?? SEM_VISITAS;
-  // O status financeiro vira só o aviso de inadimplente ao lado do nome (calculado só para a página)
-  const statusFinanceiroMap = await calcularStatusFinanceiroEmLote(empresaId, clientes.map((c) => c.id));
   const inadimplente = (id: string) => statusFinanceiroMap[id] === "INADIMPLENTE";
   const telefones = new Map(clientes.map((c) => [c.id, telefoneDaLista(c.contatosCliente[0], c)]));
-  // Satisfação = média das notas do aceite das OS de cada cliente (lib/clientes/satisfacao), só da página
-  // PJ4.2 (decisão 14): com "Ver só os próprios" em OS, só as OS da pessoa
-  const satisfacao = await satisfacaoDosClientes(empresaId, clientes.map((c) => c.id), session.user);
 
 
   return (
@@ -125,13 +136,13 @@ export default async function ClientesPage({
               <li key={c.id} data-cartao={c.id} className={cn("flex items-start gap-3 px-4 py-3", !c.ativo && "opacity-60")}>
                 {massa && <span className="pt-0.5"><CheckboxLinha id={c.id} rotulo={c.nomeFantasia ?? c.nome} /></span>}
                 <div className="min-w-0 flex-1">
-                  <Link href={`/clientes/${c.id}`} className="font-semibold text-ink hover:text-primary-600 block truncate" title={c.nomeFantasia ?? c.nome}>{c.nomeFantasia ?? c.nome}</Link>
+                  <Link prefetch={false} href={`/clientes/${c.id}`} className="font-semibold text-ink hover:text-primary-600 block truncate" title={c.nomeFantasia ?? c.nome}>{c.nomeFantasia ?? c.nome}</Link>
                   <p className="text-xs text-ink-muted truncate">{formatarCpfCnpj(c.cpfCnpj)}{c.segmento ? ` · ${LABELS_SEGMENTO[c.segmento] ?? c.segmento}` : ""}</p>
                   {fone && <p className="mt-0.5 text-xs"><LinkTelefone fone={fone} /></p>}
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
                     {inadimplente(c.id) && <SeloInadimplente />}
                     <span className="text-ink-subtle">
-                      {c._count.unidades} {c._count.unidades === 1 ? "local" : "locais"} · <Link href={hrefOsDoCliente(c.id)} className="hover:text-primary-600 hover:underline" data-os-cliente>{c._count.ordensServico} OS</Link>
+                      {c._count.unidades} {c._count.unidades === 1 ? "local" : "locais"} · <Link prefetch={false} href={hrefOsDoCliente(c.id)} className="hover:text-primary-600 hover:underline" data-os-cliente>{c._count.ordensServico} OS</Link>
                     </span>
                     {!c.ativo && <span className="font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>}
                   </div>
@@ -171,7 +182,7 @@ export default async function ClientesPage({
                 sel: massa ? <CheckboxLinha id={c.id} rotulo={nome} /> : null,
                 nome: (
                   <span className="flex items-center gap-2 min-w-0">
-                    <Link href={`/clientes/${c.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{nome}</Link>
+                    <Link prefetch={false} href={`/clientes/${c.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{nome}</Link>
                     {!c.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
                     {inadimplente(c.id) && <SeloInadimplente />}
                     {c._count.contratos > 0 && (
@@ -191,7 +202,7 @@ export default async function ClientesPage({
                 satisfacao: <SatisfacaoCelula resumo={satisfacao.get(c.id)} />,
                 unidades: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{c._count.unidades}</span>,
                 // O número abre as OS do cliente (a lista de OS já filtrada)
-                os: <Link href={hrefOsDoCliente(c.id)} className={cn(PLANILHA.apagado, "tabular-nums hover:text-primary-600 hover:underline")} title={`Ver as OS de ${nome}`} data-os-cliente>{c._count.ordensServico}</Link>,
+                os: <Link prefetch={false} href={hrefOsDoCliente(c.id)} className={cn(PLANILHA.apagado, "tabular-nums hover:text-primary-600 hover:underline")} title={`Ver as OS de ${nome}`} data-os-cliente>{c._count.ordensServico}</Link>,
                 acoes: <ClienteAcoes id={c.id} nome={nome} ativo={c.ativo} />,
               },
             };

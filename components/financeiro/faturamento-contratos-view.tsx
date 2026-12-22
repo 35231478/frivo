@@ -31,7 +31,7 @@ function Nf({ e }: { e: Exec }) {
   if (!e.nf || !e.medicao) return <span className="text-ink-subtle">—</span>;
   const texto = e.nf.situacao === "AUTORIZADA" || e.nf.situacao === "MANUAL" ? `nº ${e.nf.numero ?? "—"}` : e.nf.situacao === "PREFEITURA" ? "Na prefeitura" : "Não aceita";
   return (
-    <Link href={`/financeiro/faturas/${e.medicao.id}`} data-nf-situacao={e.nf.situacao}
+    <Link prefetch={false} href={`/financeiro/faturas/${e.medicao.id}`} data-nf-situacao={e.nf.situacao}
       className={cn("hover:underline whitespace-nowrap", e.nf.situacao === "NAO_ACEITA" ? "text-atrasado-texto" : e.nf.situacao === "PREFEITURA" ? "text-atencao-texto" : "text-acento")}>
       {texto}
     </Link>
@@ -45,7 +45,7 @@ function Boletos({ e }: { e: Exec }) {
   return (
     <span className="flex flex-col">
       {e.cobrancas.map((c) => (
-        <Link key={c.id} href={hrefConta(c.id)} data-boleto-conta={c.id} className={cn("hover:underline whitespace-nowrap", c.boleto ? "text-acento" : "text-ink-muted")}>
+        <Link prefetch={false} key={c.id} href={hrefConta(c.id)} data-boleto-conta={c.id} className={cn("hover:underline whitespace-nowrap", c.boleto ? "text-acento" : "text-ink-muted")}>
           {varias ? `${c.numero.split("/").pop()}: ` : ""}{c.boleto ? BOLETO[c.boleto] ?? c.boleto : "Sem boleto"}
         </Link>
       ))}
@@ -113,16 +113,16 @@ function ContratosManuais({ manuais }: { manuais: ContratoManualDoMes[] }) {
           <li key={m.contratoId} className="px-4 py-2.5 flex items-center justify-between gap-3 text-sm" data-contrato-manual={m.contratoId}>
             <span className="min-w-0">
               <span className="block font-medium text-ink truncate">{m.cliente}</span>
-              <Link href={`/contratos/${m.contratoId}`} className="text-[11px] text-ink-subtle hover:underline">{m.contratoNumero}</Link>
+              <Link prefetch={false} href={`/contratos/${m.contratoId}`} className="text-[11px] text-ink-subtle hover:underline">{m.contratoNumero}</Link>
             </span>
             <span className="flex items-center gap-3 shrink-0">
               <span className="font-semibold text-ink tabular-nums">{formatarMoeda(m.valor)}</span>
               {m.medicao ? (
-                <Link href={`/financeiro/faturas/${m.medicao.id}`} className="text-xs text-acento hover:underline" data-manual-medicao={m.medicao.id}>
+                <Link prefetch={false} href={`/financeiro/faturas/${m.medicao.id}`} className="text-xs text-acento hover:underline" data-manual-medicao={m.medicao.id}>
                   {rotuloFatura(m.medicao.numero)} · {m.medicao.situacao}
                 </Link>
               ) : m.conta ? (
-                <Link href={hrefConta(m.conta.id)} className="text-xs text-acento hover:underline" data-manual-conta={m.conta.id}>{m.conta.numero} · {m.conta.situacao}</Link>
+                <Link prefetch={false} href={hrefConta(m.conta.id)} className="text-xs text-acento hover:underline" data-manual-conta={m.conta.id}>{m.conta.numero} · {m.conta.situacao}</Link>
               ) : (
                 <StatusPill tom="atencao" tamanho="sm" data-falta-gerar>Falta gerar</StatusPill>
               )}
@@ -168,7 +168,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
         <div className="flex items-center gap-2">
           <Link href="/financeiro/contas-receber?fatura=1" className="btn-secondary" data-ver-medicoes>Ver faturas</Link>
           {/* Faturar o mês (docs/faturar-o-mes.md): na competência desta tela */}
-          <Link href={competencia ? `/financeiro/faturar?competencia=${chaveCompetencia(competencia)}` : "/financeiro/faturar"} className="btn-primary" data-faturar-mes>Faturar o mês</Link>
+          <Link prefetch={false} href={competencia ? `/financeiro/faturar?competencia=${chaveCompetencia(competencia)}` : "/financeiro/faturar"} className="btn-primary" data-faturar-mes>Faturar o mês</Link>
         </div>
       </div>
 
@@ -213,11 +213,11 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
                       </div>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                         <Situacao l={l} />
-                        {e?.medicao && <Link href={`/financeiro/faturas/${e.medicao.id}`} className="text-acento hover:underline">{rotuloFatura(e.medicao.numero)}</Link>}
+                        {e?.medicao && <Link prefetch={false} href={`/financeiro/faturas/${e.medicao.id}`} className="text-acento hover:underline">{rotuloFatura(e.medicao.numero)}</Link>}
                         {e?.nf && <span className="text-ink-muted" data-nf-cartao>NF <Nf e={e} /></span>}
                         {e && e.cobrancas.some((c) => c.boleto) && (
                           <span className="inline-flex flex-wrap gap-x-1 text-ink-muted" data-boleto-cartao>Boleto {e.cobrancas.filter((c) => c.boleto).map((c) => (
-                            <Link key={c.id} href={hrefConta(c.id)} className="text-acento hover:underline">{BOLETO[c.boleto!] ?? c.boleto}</Link>
+                            <Link prefetch={false} key={c.id} href={hrefConta(c.id)} className="text-acento hover:underline">{BOLETO[c.boleto!] ?? c.boleto}</Link>
                           ))}</span>
                         )}
                       </div>
@@ -237,7 +237,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
                     <span className="block min-w-0">
                       <span className="block font-medium text-ink truncate">{l.cliente}</span>
                       <span className="block text-[11px] text-ink-subtle truncate">
-                        <Link href={`/contratos/${l.contratoId}`} className="hover:underline">{l.contratoNumero}</Link> · {l.frequencia}{l.aprovacaoAutomatica ? " · aprova sozinho" : ""}
+                        <Link prefetch={false} href={`/contratos/${l.contratoId}`} className="hover:underline">{l.contratoNumero}</Link> · {l.frequencia}{l.aprovacaoAutomatica ? " · aprova sozinho" : ""}
                       </span>
                     </span>
                   ),
@@ -245,7 +245,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
                   situacao: <Situacao l={l} />,
                   medicao: e?.medicao ? (
                     <span className="block min-w-0">
-                      <Link href={`/financeiro/faturas/${e.medicao.id}`} className="font-mono text-[11px] text-acento hover:underline" data-medicao={e.medicao.id}>{numeroFatura(e.medicao.numero)}</Link>
+                      <Link prefetch={false} href={`/financeiro/faturas/${e.medicao.id}`} className="font-mono text-[11px] text-acento hover:underline" data-medicao={e.medicao.id}>{numeroFatura(e.medicao.numero)}</Link>
                       <span className="block text-[11px] text-ink-subtle truncate">{e.medicao.situacao}</span>
                     </span>
                   ) : "—",

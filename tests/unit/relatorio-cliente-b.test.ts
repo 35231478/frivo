@@ -100,7 +100,7 @@ describe("R18: o Responsável técnico", () => {
   it("com RT no contrato: o RT, com o registro e a ART; a assinatura só se ele executou e tem a capturada", () => {
     const contrato = { numero: "CT-1", artNumero: "ART-5", responsavelTecnico: { nome: "Lúcia Engenheira", crea: "CREA-PE 1234" } };
     expect(responsavelTecnico({ contrato, executores: [exec({ assinatura: "data:image/png;base64,AA" })] })).toEqual({
-      nome: "Lúcia Engenheira", detalhe: "CREA-PE 1234 · ART ART-5", conclusao: "Concluído em 04/12/2026 às 15:31", assinatura: null,
+      nome: "Lúcia Engenheira", detalhe: "CREA-PE 1234 · ART 5", conclusao: "Concluído em 04/12/2026 às 15:31", assinatura: null,
     });
     expect(responsavelTecnico({ contrato, executores: [exec(), exec({ nome: "lucia engenheira", assinatura: "data:image/png;base64,BB" })] })!.assinatura).toBe("data:image/png;base64,BB");
   });

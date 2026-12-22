@@ -5,7 +5,7 @@ import { RelatorioContratosClient } from "@/components/contratos/relatorio-contr
 import { anoBR, mesBR } from "@/lib/fuso";
 import { manutencoesDoMes } from "@/lib/contratos/relatorio-manutencoes-server";
 
-export const metadata: Metadata = { title: "Relatório de contratos" };
+export const metadata: Metadata = { title: "Relatório de manutenções" };
 
 /**
  * Contratos › Relatório de manutenções. As contas ficam em lib/contratos/relatorio-manutencoes-server: a manutenção do

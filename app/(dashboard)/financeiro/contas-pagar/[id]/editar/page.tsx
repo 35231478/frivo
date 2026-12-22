@@ -4,10 +4,11 @@ import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { notFound } from "next/navigation";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
-import { PageHeader } from "@/components/ui/page-header";
+import { TelaCheia } from "@/components/ui/tela-cheia";
 import { EditarDespesa } from "@/components/financeiro/lancamento/editar-despesa";
 import { dadosDoEditarPagar } from "@/lib/financeiro/conta-pagar-editar-server";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: "Editar despesa" };
 
@@ -22,6 +23,7 @@ export default async function EditarContaPagarPage({ params }: { params: Promise
   const { id } = await params;
   const u = (await exigirModuloNaPagina("financeiro"))!.user!;
   if (!pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)) redirect("/sem-permissao");
+  if (await recusaFolha(u, id)) redirect("/sem-permissao");
 
   const r = await dadosDoEditarPagar(u.empresaId, id, u);
   if ("erro" in r) {
@@ -31,9 +33,9 @@ export default async function EditarContaPagarPage({ params }: { params: Promise
   }
 
   return (
-    <div>
-      <PageHeader title={`Editar ${r.conta.numero}`} description={r.subtitulo ?? undefined} dica={AJUDA} backHref="/financeiro/contas-pagar" />
+    // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o X, o Voltar e o Esc voltam para a lista
+    <TelaCheia titulo={`Editar ${r.conta.numero}`} dica={AJUDA} lista="/financeiro/contas-pagar" aoLadoDoTitulo={r.subtitulo ?? undefined}>
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><EditarDespesa conta={r.conta} /></ProtegerSaida>
-    </div>
+    </TelaCheia>
   );
 }

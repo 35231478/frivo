@@ -7,6 +7,7 @@ import type { FormaPagamento, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
+import { faturaTemBoletoVivo } from "@/lib/financeiro/fatura-boleto-server";
 import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import {
@@ -43,7 +44,7 @@ export async function marcarPerda(tx: Tx, p: { empresaId: string; contaId: strin
     where: { id: c.id, status: c.status, valorRecebido: c.valorRecebido, OR: [{ boletoStatus: null }, { boletoStatus: { not: "EMITIDO" } }] },
     data: { status: "PERDA", perdaEm: new Date(), motivoPerda: motivo, valorPerda, perdaPorId: p.usuarioId ?? null },
   });
-  if (r.count !== 1) throw new ErroConta(409, "A conta mudou enquanto você marcava. Atualize a tela.");
+  if (r.count !== 1) throw new ErroConta(409, "A conta mudou enquanto a tela estava aberta. Atualize a tela.");
   await tx.contaReceberEvento.create({
     data: {
       empresaId: p.empresaId, contaReceberId: c.id, tipo: "PERDA", usuarioId: p.usuarioId ?? null,
@@ -61,19 +62,26 @@ export interface ReversaoPerda {
   recebimento?: { valor?: number; data: Date; formaPagamento?: FormaPagamento | null; contaBancariaId?: string | null } | null;
 }
 
-/** Reverter perda: a cobrança volta a receber (o vencido volta a ser vencido); recuperar = + recebimento */
+/**
+ * Reverter perda: a cobrança volta a receber (o vencido volta a ser vencido); recuperar = + recebimento.
+ * D-13 (aprovada pelo Edione): recuperar MENOS que o perdido registra o recebimento e o resto continua como perda (a
+ * conta não volta a "em aberto"); a DRE passa a mostrar só o resto na linha de perdas.
+ */
 export async function reverterPerda(tx: Tx, p: ReversaoPerda) {
   const c = await contaDaEmpresa(tx, p.empresaId, p.contaId);
   const m = motivoNaoReverterPerda(c);
   if (m) throw new ErroConta(409, m);
   if (p.modo === "RECUPERAR" && !p.recebimento?.data) throw new ErroConta(400, "Informe a data do recebimento.");
   const valorPerda = Number(c.valorPerda ?? 0);
+  const pago = p.modo === "RECUPERAR" && p.recebimento?.valor != null ? reais(p.recebimento.valor) : null;
+  if (pago != null && !(pago > 0)) throw new ErroConta(400, "Informe o valor recebido.");
+  if (pago != null && pago < reais(valorPerda)) return recuperarParte(tx, c, p, valorPerda, pago);
   const r = await tx.contaReceber.updateMany({
     where: { id: c.id, status: "PERDA" },
     // A_RECEBER: a regra única de vencidos (marcarContasReceberVencidas) faz voltar a ATRASADO se já venceu
     data: { status: "A_RECEBER", perdaEm: null, motivoPerda: null, valorPerda: null, perdaPorId: null },
   });
-  if (r.count !== 1) throw new ErroConta(409, "A conta mudou enquanto você revertia. Atualize a tela.");
+  if (r.count !== 1) throw new ErroConta(409, "A conta mudou enquanto a tela estava aberta. Atualize a tela.");
   await tx.contaReceberEvento.create({
     data: {
       empresaId: p.empresaId, contaReceberId: c.id, tipo: "PERDA_REVERTIDA", usuarioId: p.usuarioId ?? null,
@@ -93,6 +101,36 @@ export async function reverterPerda(tx: Tx, p: ReversaoPerda) {
     return { valorPerda, recebimento: rec };
   }
   return { valorPerda, recebimento: null };
+}
+
+/** D-13: o cliente pagou parte da perda. Registra o recebimento (origem RECUPERACAO) e a conta fica em perda pelo resto. */
+async function recuperarParte(tx: Tx, c: Awaited<ReturnType<typeof contaDaEmpresa>>, p: ReversaoPerda, valorPerda: number, pago: number) {
+  const resto = reais(valorPerda - pago);
+  const r = await tx.contaReceber.updateMany({
+    where: { id: c.id, status: "PERDA", valorPerda: c.valorPerda },
+    data: { valorPerda: resto, valorRecebido: reais(Number(c.valorRecebido) + pago) },
+  });
+  if (r.count !== 1) throw new ErroConta(409, "A conta mudou enquanto a tela estava aberta. Atualize a tela.");
+  const rec = p.recebimento!;
+  const recebimento = await tx.contaReceberRecebimento.create({
+    data: {
+      empresaId: p.empresaId, contaReceberId: c.id, valor: pago, data: rec.data, formaPagamento: rec.formaPagamento ?? null,
+      contaBancariaId: rec.contaBancariaId ?? c.contaBancariaId ?? null, origem: "RECUPERACAO",
+      observacao: (p.motivo ?? "").trim() || null, usuarioId: p.usuarioId ?? null,
+    },
+    include: { contaBancaria: { select: { nome: true } } },
+  });
+  await tx.contaReceberEvento.create({
+    data: {
+      empresaId: p.empresaId, contaReceberId: c.id, tipo: "RECEBIMENTO_PARCIAL", usuarioId: p.usuarioId ?? null,
+      detalhe: [
+        `Recuperação de perda: recebidos ${formatarMoeda(pago)} em ${formatarData(rec.data)}`,
+        `${formatarMoeda(resto)} continuam como perda`,
+        (p.motivo ?? "").trim() || null,
+      ].filter(Boolean).join(" · "),
+    },
+  });
+  return { valorPerda, recebimento, continuaPerda: resto };
 }
 
 /** A medição de onde a cobrança veio (direto ou pelo lançamento da parcela) */
@@ -168,7 +206,7 @@ export async function estornarRecebimento(tx: Tx, p: { empresaId: string; contaI
   if (medicaoId) {
     const med = await tx.medicao.findUnique({ where: { id: medicaoId }, select: { status: true, nfNumero: true, boletoUrl: true, avulsa: true } });
     if (med?.status === "PAGO") {
-      const anterior = med.boletoUrl ? "BOLETO_GERADO" : med.nfNumero ? "NF_EMITIDA" : med.avulsa ? "PC_RECEBIDO" : "APROVADA";
+      const anterior = (await faturaTemBoletoVivo(tx, { id: medicaoId, boletoUrl: med.boletoUrl })) ? "BOLETO_GERADO" : med.nfNumero ? "NF_EMITIDA" : med.avulsa ? "PC_RECEBIDO" : "APROVADA";
       await tx.medicao.update({ where: { id: medicaoId }, data: { status: anterior, dataPagamento: null } });
       medicaoReaberta = true;
     }

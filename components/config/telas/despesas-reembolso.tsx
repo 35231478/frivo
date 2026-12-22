@@ -25,7 +25,7 @@ export async function TelaDespesasReembolso() {
     : null;
   const centros = comCentroConfigurado(ativos, configurado);
   return (
-    <div className="max-w-3xl mx-auto">
+    <div >
       <PageHeader
         title="Despesas de campo e reembolso"
         description="Limites, o que é obrigatório e quando o colaborador recebe"

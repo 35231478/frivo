@@ -13,6 +13,7 @@
  *  - o código de verificação (o mesmo do PDF e do QR que abre o link).
  * Quem mais executou está na "Execução técnica" (Equipe).
  */
+import { numeroArt } from "@/lib/arts/rotulo";
 import { rtDoRelatorio, type PmocDaOs } from "@/lib/pmoc-rt-relatorio";
 import { textoConclusaoExecutor, textoFuncaoRegistro, type ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 
@@ -56,7 +57,7 @@ export function responsavelTecnico(x: {
   if (rt?.nome) {
     // A assinatura só se o RT também executou e tem a dele capturada
     const mesmo = x.executores.find((e) => chave(e.nome) === chave(rt.nome));
-    return { nome: rt.nome, detalhe: [rt.registro, rt.art && `ART ${rt.art}`].filter(Boolean).join(" · ") || null, conclusao, assinatura: mesmo?.assinatura ?? null };
+    return { nome: rt.nome, detalhe: [rt.registro, rt.art && `ART ${numeroArt(rt.art)}`].filter(Boolean).join(" · ") || null, conclusao, assinatura: mesmo?.assinatura ?? null };
   }
   if (executor) return { nome: executor.nome, detalhe: textoFuncaoRegistro(executor) || null, conclusao, assinatura: executor.assinatura };
   const nome = x.tecnico?.nome?.trim();

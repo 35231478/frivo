@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { validarArquivoUpload } from "@/lib/anexos-server";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
+import { prepararLogo } from "@/lib/logo-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 
 export async function PUT(req: NextRequest) {
@@ -18,10 +19,10 @@ export async function PUT(req: NextRequest) {
     mensagemTipo: "Envie apenas imagens (JPG, PNG ou WEBP).",
   });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: 400 });
-  const logo = r.arquivo.conteudo;
+  const { logo, aviso } = await prepararLogo(r.arquivo.conteudo);
 
   await prisma.empresa.update({ where: { id: session.user!.empresaId }, data: { logo } });
-  return NextResponse.json({ logo });
+  return NextResponse.json({ logo, aviso });
 }
 
 export async function DELETE() {

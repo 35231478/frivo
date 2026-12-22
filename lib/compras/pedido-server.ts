@@ -157,7 +157,7 @@ export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido): PedidoTela 
     notas.set(v.nota.id, n);
   }
   return {
-    id: p.id, numero: p.numero, status: p.status as StatusPedido, statusEm: p.statusEm.toISOString(), criadoEm: p.criadoEm.toISOString(),
+    id: p.id, versao: p.atualizadoEm.toISOString(), numero: p.numero, status: p.status as StatusPedido, statusEm: p.statusEm.toISOString(), criadoEm: p.criadoEm.toISOString(),
     prazoNecessario: p.prazoNecessario ? chaveDiaCivil(p.prazoNecessario) : null,
     observacao: p.observacao, motivo: p.motivo, tokenPublico: p.tokenPublico,
     solicitante: p.solicitante, comprador: p.comprador ? { id: p.comprador.id, nome: p.comprador.nome } : null,

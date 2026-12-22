@@ -1,0 +1,258 @@
+/**
+ * Boletos do Itaú de ponta a ponta com o BANCO SIMULADO (ITAU_SIMULADO=1): PostgreSQL real, rotas reais e o código
+ * real do Frivo; quem responde no lugar do Itaú é lib/bancos/itau-simulado.ts. O módulo `https` vira uma armadilha:
+ * qualquer chamada para fora falha o teste. Nenhum boleto de verdade, nenhuma credencial de verdade.
+ *  - desligado até a credencial: o cartão diz o que espera e o "Gerar boleto" não oferece o Itaú;
+ *  - certificado pedido pelo Frivo com o token temporário: chave, certificado e Client Secret cifrados, nunca de volta;
+ *  - Pix no boleto (Bolecode) com a chave validada; ligar em Produção registra o aviso de pagamento;
+ *  - escolha do banco pela conta de recebimento (a do Itaú → Itaú; sem conta ou a do Inter → Inter, o de sempre);
+ *  - registrar, consultar, alterar vencimento, cancelar (baixa), PDF com o Pix, pagamento avisado = baixa automática;
+ *  - erros do banco em português, com o campo; multiempresa; o simulado nunca liga na produção da Vercel.
+ *   PG_TESTE_URL=postgresql://ci:ci@localhost:5432/ci npx vitest run tests/unit/itau-simulado-pg
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { NextRequest } from "next/server";
+import { permissoesTotais } from "@/lib/permissoes";
+import { chaveHojeBR } from "@/lib/fuso";
+
+const URL_PG = process.env.PG_TESTE_URL;
+const SCHEMA = `teste_itau_sim_${process.pid}`;
+const RAIZ = path.resolve(__dirname, "../..");
+
+const sessao = vi.hoisted(() => ({ atual: null as any }));
+const saida = vi.hoisted(() => ({ https: [] as string[] }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+// Nada sai da máquina: o simulado responde antes de qualquer conexão
+vi.mock("https", () => {
+  const request = (opts: any) => { saida.https.push(String(opts?.hostname)); throw new Error(`chamada de rede inesperada: ${opts?.hostname}`); };
+  return { default: { request }, request };
+});
+
+const logar = (empresaId = "e1") => {
+  sessao.atual = { user: { id: empresaId === "e1" ? "u1" : "u2", name: "Ana", email: "ana@x.com", empresaId, role: "OPERADOR", permissoes: permissoesTotais(), tecnicoId: null } };
+};
+async function chamar(rota: string, metodo: string, params: Record<string, string> = {}, corpo?: unknown, headers: Record<string, string> = {}, cru?: string) {
+  const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
+  const req = new NextRequest("http://localhost/api/x", {
+    method: metodo, headers: { "Content-Type": cru !== undefined ? "application/x-www-form-urlencoded" : "application/json", ...headers },
+    body: cru !== undefined ? cru : corpo === undefined ? undefined : JSON.stringify(corpo),
+  });
+  const res: Response = await mod[metodo](req, { params: Promise.resolve(params) });
+  const tipo = res.headers.get("Content-Type") ?? "";
+  return { status: res.status, json: tipo.includes("json") ? await res.json() : null };
+}
+
+vi.setConfig({ testTimeout: 120_000 });
+const em = (dias: number) => chaveHojeBR(dias);
+
+describe.skipIf(!URL_PG)("Itaú de ponta a ponta com o banco simulado (PostgreSQL real, nada sai da máquina)", () => {
+  let prisma: any;
+  let n = 0;
+  const erros: string[] = [];
+  const novaConta = async (dados: Record<string, unknown> = {}, empresaId = "e1") => {
+    const id = `cr-${++n}`;
+    await prisma.contaReceber.create({ data: { id, empresaId, clienteId: empresaId === "e1" ? "c1" : "c2", numero: `CR-${900 + n}`, descricao: "Manutenção", valor: 450, dataVencimento: new Date(`${em(15)}T00:00:00Z`), status: "A_RECEBER", ...dados } });
+    return id;
+  };
+  const conta = (id: string) => prisma.contaReceber.findUnique({ where: { id }, include: { recebimentos: true, eventos: true } });
+  const integ = () => prisma.integracaoBancaria.findUnique({ where: { empresaId_banco: { empresaId: "e1", banco: "ITAU" } } });
+
+  beforeAll(async () => {
+    const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=12`;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
+      cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe",
+    });
+    for (const sql of ["2026-11-14_faturamento_travas_retencoes.sql", "2026-11-16_faturar_avulso.sql", "2026-11-18_contas_receber_parcelas.sql", "2027-05-09_recebimento_juros_desconto.sql", "2027-06-09_itau_nosso_numero.sql", "2027-06-30_itau_pix_certificado.sql"]) {
+      execFileSync("psql", [URL_PG!, "-v", "ON_ERROR_STOP=1", "-q", "--single-transaction", "-f", path.join(RAIZ, "prisma/sql", sql)], {
+        env: { ...process.env, PGOPTIONS: `--search_path=${SCHEMA} --client_min_messages=warning` }, stdio: "pipe",
+      });
+    }
+    process.env.DATABASE_URL = url;
+    process.env.NEXTAUTH_SECRET ||= "segredo-de-teste-0123456789abcdef";
+    process.env.NEXTAUTH_URL = "http://localhost:3123";
+    process.env.ITAU_SIMULADO = "1";
+    delete process.env.VERCEL_ENV;
+    (globalThis as any).prisma = undefined;
+    ({ prisma } = await import("@/lib/prisma"));
+    const rotas = ["integracoes/bancos/[banco]", "integracoes/bancos/itau/certificado", "integracoes/bancos/itau/simulado", "integracoes/bancos",
+      "contas-receber/[id]/boleto", "contas-receber/[id]/boleto/pdf", "webhooks/itau", "webhooks/itau/token"];
+    await Promise.all(rotas.map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
+    // O simulado avisa o pagamento por HTTP: aqui o "servidor" são as próprias rotas
+    vi.stubGlobal("fetch", async (url: string, init: any) => {
+      const caminho = new URL(url).pathname;
+      const rota = caminho === "/api/webhooks/itau/token" ? "webhooks/itau/token" : caminho === "/api/webhooks/itau" ? "webhooks/itau" : null;
+      if (!rota) throw new Error(`fetch inesperado: ${url}`);
+      const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
+      return mod.POST(new NextRequest(`http://localhost:3123${caminho}`, { method: "POST", headers: init?.headers, body: init?.body }));
+    });
+    await prisma.empresa.createMany({ data: [
+      { id: "e1", nome: "Termofrio de teste", cnpj: "12345678000190", email: "e@x.com", cidade: "Goiânia", estado: "GO" },
+      { id: "e2", nome: "Outra", cnpj: "98765432000110", email: "o@x.com" },
+    ] });
+    await prisma.usuario.createMany({ data: [{ id: "u1", empresaId: "e1", nome: "Ana", email: "ana@x.com", senha: "x" }, { id: "u2", empresaId: "e2", nome: "Bia", email: "bia@x.com", senha: "x" }] });
+    await prisma.cliente.createMany({ data: [
+      { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11222333000181", cep: "74000000", endereco: "Rua 1", numero: "10", bairro: "Centro", cidade: "Goiânia", estado: "GO" },
+      { id: "c2", empresaId: "e2", nome: "Da outra", cpfCnpj: "11444777000161", cep: "01000000", endereco: "Rua 2", numero: "2", bairro: "Sé", cidade: "São Paulo", estado: "SP" },
+    ] });
+    await prisma.contaBancaria.createMany({ data: [
+      { id: "kItau", empresaId: "e1", nome: "Itaú PJ", codigoBanco: "341" },
+      { id: "kInter", empresaId: "e1", nome: "Inter PJ", codigoBanco: "077" },
+    ] });
+    vi.spyOn(console, "error").mockImplementation((...a: unknown[]) => { erros.push(a.map(String).join(" ")); });
+  }, 240_000);
+
+  beforeEach(async () => {
+    logar();
+    (await import("@/lib/bancos/itau-api")).esquecerTokensItau();
+  });
+
+  afterAll(async () => {
+    vi.unstubAllGlobals();
+    delete process.env.ITAU_SIMULADO;
+    await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
+    await prisma?.$disconnect();
+  });
+
+  it("desligado até a credencial: o cartão diz o que espera, não liga e a conta a receber não oferece boleto", async () => {
+    const g = (await chamar("integracoes/bancos/[banco]", "GET", { banco: "itau" })).json;
+    expect([g.ativo, g.situacaoBanco.motivo, g.simulado]).toEqual([false, "Desligado até a credencial do Itaú ser informada", expect.stringContaining("Banco simulado")]);
+    const r = await chamar("integracoes/bancos/[banco]", "PUT", { banco: "itau" }, { ativo: true });
+    expect([r.status, r.json.erro]).toEqual([400, expect.stringMatching(/^Para ligar, falta /)]);
+    const { contextoDasAcoes } = await import("@/lib/financeiro/conta-receber-server");
+    expect((await contextoDasAcoes("e1")).interAtivo).toBe(false);
+  });
+
+  it("certificado pelo token temporário: o Frivo gera a chave e o pedido; tudo fica cifrado e nada volta para a tela", async () => {
+    // Token recusado: a causa em português, nada gravado
+    const ruim = await chamar("integracoes/bancos/itau/certificado", "POST", {}, { clientId: "cid-sim", tokenTemporario: "curto" });
+    expect([ruim.status, ruim.json.erro]).toEqual([400, "Cole o token temporário que veio no e-mail do Itaú."]);
+    const r = await chamar("integracoes/bancos/itau/certificado", "POST", {}, { clientId: "cid-sim", tokenTemporario: "TOKEN-TEMPORARIO-7-DIAS" });
+    expect(r.status).toBe(200);
+    expect(Object.keys(r.json).sort()).toEqual(["ok", "validoAte"]);
+    const i = await integ();
+    // Cifrados no banco (não é PEM em claro) e abertos só no servidor
+    expect([i.clientId, i.certificado.includes("BEGIN"), i.chavePrivada.includes("BEGIN"), i.clientSecret.startsWith("sim-")]).toEqual(["cid-sim", false, false, false]);
+    const { descriptografar } = await import("@/lib/crypto");
+    expect(descriptografar(i.certificado)).toContain("BEGIN CERTIFICATE");
+    expect(descriptografar(i.chavePrivada)).toContain("BEGIN PRIVATE KEY");
+    expect(descriptografar(i.clientSecret)).toMatch(/^sim-/);
+    const g = JSON.stringify((await chamar("integracoes/bancos/[banco]", "GET", { banco: "itau" })).json);
+    for (const s of ["BEGIN", descriptografar(i.clientSecret), "TOKEN-TEMPORARIO"]) expect(g).not.toContain(s);
+    expect(g).toContain('"temClientSecret":true');
+  });
+
+  it("beneficiário, Pix no boleto com a chave validada e ligar em Produção: o aviso de pagamento é registrado", async () => {
+    const put = (b: unknown) => chamar("integracoes/bancos/[banco]", "PUT", { banco: "itau" }, b);
+    expect((await put({ pixNoBoleto: true })).json.erro).toBe("Para o Pix no boleto, informe a chave Pix da empresa no Itaú.");
+    expect((await put({ pixNoBoleto: true, pixChave: "não é chave" })).json.erro).toMatch(/^Chave Pix inválida/);
+    expect((await put({ agencia: "1500", conta: "572639", carteira: "109", contaBancariaId: "kItau", ambiente: "PRODUCAO", pixNoBoleto: true, pixChave: "11.222.333/0001-81" })).status).toBe(200);
+    expect((await integ()).pixChave).toBe("11222333000181");
+    // Testar conexão com a credencial que veio no certificado
+    expect((await chamar("integracoes/bancos/[banco]", "POST", { banco: "itau" })).json).toEqual({ ok: true });
+    const r = await put({ ativo: true });
+    expect([r.status, r.json.avisoRegistrado]).toEqual([200, true]);
+    const i = await integ();
+    expect([i.ativo, !!i.webhookSecret, !!i.webhookRegistradoEm]).toEqual([true, true, true]);
+    const g = (await chamar("integracoes/bancos/[banco]", "GET", { banco: "itau" })).json;
+    expect([g.situacaoBanco.texto, g.pixNoBoleto, g.pixChave]).toEqual(["Conectado", true, "11222333000181"]);
+    const { contextoDasAcoes } = await import("@/lib/financeiro/conta-receber-server");
+    expect((await contextoDasAcoes("e1")).interAtivo).toBe(true);
+  });
+
+  it("registrar: boleto do Itaú com Pix (Bolecode), linha 341 válida, id de 23 números e o evento com o banco", async () => {
+    const id = await novaConta({ contaBancariaId: "kItau" });
+    const r = await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: em(10) });
+    expect(r.status).toBe(201);
+    const c = await conta(id);
+    expect([c.boletoBanco, c.boletoStatus, c.boletoId.length, c.boletoLinhaDigitavel.slice(0, 3), c.boletoLinhaDigitavel.length, c.boletoCodigoBarras.length]).toEqual(["ITAU", "EMITIDO", 23, "341", 47, 44]);
+    const { codigoBarrasDaLinha } = await import("@/lib/bancos/itau-regras");
+    expect(codigoBarrasDaLinha(c.boletoLinhaDigitavel)).toBe(c.boletoCodigoBarras);
+    expect(c.boletoPixCopiaECola).toMatch(/^000201.*br\.gov\.bcb\.pix.*6304[0-9A-F]{4}$/);
+    expect(c.eventos.find((e: any) => e.tipo === "BOLETO_EMITIDO").detalhe).toMatch(/^Itaú · vence /);
+    // PDF montado pelo Frivo, com o QR do Pix
+    const pdf = (await chamar("contas-receber/[id]/boleto/pdf", "GET", { id })).json.pdf as string;
+    expect(pdf.startsWith("data:application/pdf;base64,")).toBe(true);
+    // Consultar: em aberto no banco, nada muda
+    const { conferirBoletoDaConta } = await import("@/lib/financeiro/boleto-conferir-server");
+    expect((await conferirBoletoDaConta("e1", id)).conferencia).toBe("EM_ABERTO");
+  });
+
+  it("escolha do banco pela conta: a do Itaú → Itaú; sem conta ou a do Inter → o Inter de sempre (com os dois ligados)", async () => {
+    const { criptografar } = await import("@/lib/crypto");
+    await prisma.integracaoInter.create({ data: { empresaId: "e1", ativo: true, ambiente: "PRODUCAO", clientId: "cid", clientSecret: criptografar("S"), certificado: criptografar("C"), chavePrivada: criptografar("K"), contaBancariaId: "kInter" } });
+    const { bancoDeEmissao } = await import("@/lib/bancos");
+    expect([(await bancoDeEmissao("e1")).id, (await bancoDeEmissao("e1", null)).id, (await bancoDeEmissao("e1", "kInter")).id, (await bancoDeEmissao("e1", "kItau")).id, (await bancoDeEmissao("e1", "outra")).id])
+      .toEqual(["INTER", "INTER", "INTER", "ITAU", "INTER"]);
+    // Com o Itaú desligado, a conta do Itaú volta para o Inter (nada sai por banco desligado)
+    await prisma.integracaoBancaria.update({ where: { empresaId_banco: { empresaId: "e1", banco: "ITAU" } }, data: { ativo: false } });
+    expect((await bancoDeEmissao("e1", "kItau")).id).toBe("INTER");
+    await prisma.integracaoBancaria.update({ where: { empresaId_banco: { empresaId: "e1", banco: "ITAU" } }, data: { ativo: true } });
+    await prisma.integracaoInter.delete({ where: { empresaId: "e1" } });
+  });
+
+  it("alterar vencimento (a linha muda com o fator) e cancelar com baixa no banco; erro do banco em português com o campo", async () => {
+    const id = await novaConta({ contaBancariaId: "kItau" });
+    await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: em(10) });
+    const antes = (await conta(id)).boletoLinhaDigitavel;
+    expect((await chamar("contas-receber/[id]/boleto", "PATCH", { id }, { vencimento: em(20) })).status).toBe(200);
+    const { conferirBoletoDaConta } = await import("@/lib/financeiro/boleto-conferir-server");
+    await conferirBoletoDaConta("e1", id);
+    const depois = await conta(id);
+    expect([chaveHojeBR(0, depois.boletoVencimento).length, depois.boletoLinhaDigitavel !== antes]).toEqual([10, true]);
+    expect((await chamar("contas-receber/[id]/boleto", "DELETE", { id })).json).toEqual({ ok: true, boletoStatus: "CANCELADO" });
+    expect((await conferirBoletoDaConta("e1", id)).conferencia).toBe("CANCELADO");
+    // Vencimento no passado: o banco recusa e a pessoa lê o campo e o motivo
+    const id2 = await novaConta({ contaBancariaId: "kItau" });
+    const r = await chamar("contas-receber/[id]/boleto", "POST", { id: id2 }, { vencimento: em(-3) });
+    expect(r.json.erro).toBe("O Itaú recusou o boleto (400): Requisição inválida — data_vencimento: Data de vencimento não pode ser anterior à data atual.");
+    expect((await conta(id2)).boletoStatus).toBeNull();
+  });
+
+  it("aviso de pagamento com baixa automática: o banco simulado avisa pelo OAuth2 e o webhook; a conta fica recebida no caixa do Itaú", async () => {
+    const id = await novaConta({ contaBancariaId: "kItau" });
+    await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: em(10) });
+    const r = await chamar("integracoes/bancos/itau/simulado", "POST", {}, { contaId: id });
+    expect(r.json).toEqual({ ok: true, avisado: true });
+    const c = await conta(id);
+    expect([c.status, c.boletoStatus, c.recebimentos.length, c.recebimentos[0].contaBancariaId, Number(c.recebimentos[0].valor)]).toEqual(["RECEBIDO", "PAGO", 1, "kItau", 450]);
+    expect(c.eventos.some((e: any) => /Boleto pago no Itaú/.test(e.detalhe ?? ""))).toBe(true);
+    expect((await integ()).ultimoAvisoTexto).toMatch(/^boleto pago/);
+    // Pagar de novo: o banco diz que já está pago, nada duplica
+    expect((await chamar("integracoes/bancos/itau/simulado", "POST", {}, { contaId: id })).status).toBe(409);
+    expect((await conta(id)).recebimentos).toHaveLength(1);
+  });
+
+  it("multiempresa: a outra empresa não paga, não lê nem mexe no boleto do Itaú desta", async () => {
+    const id = await novaConta({ contaBancariaId: "kItau" });
+    await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: em(10) });
+    logar("e2");
+    expect((await chamar("integracoes/bancos/itau/simulado", "POST", {}, { contaId: id })).status).toBe(404);
+    // A rota não acha a conta na empresa da sessão (responde como "sem boleto"): nada é baixado no banco
+    expect((await chamar("contas-receber/[id]/boleto", "DELETE", { id })).status).toBeGreaterThanOrEqual(400);
+    const g = (await chamar("integracoes/bancos/[banco]", "GET", { banco: "itau" })).json;
+    expect([g.ativo, g.clientId]).toEqual([false, ""]);
+    logar();
+    expect((await conta(id)).boletoStatus).toBe("EMITIDO");
+  });
+
+  it("o simulado nunca liga na produção da Vercel: lá a rota de pagar some e as chamadas iriam ao Itaú de verdade", async () => {
+    const { itauSimulado } = await import("@/lib/bancos/itau-simulado");
+    process.env.VERCEL_ENV = "production";
+    try {
+      expect(itauSimulado()).toBe(false);
+      expect((await chamar("integracoes/bancos/itau/simulado", "POST", {}, { contaId: "x" })).status).toBe(404);
+      expect((await chamar("integracoes/bancos/[banco]", "GET", { banco: "itau" })).json.simulado).toBeNull();
+    } finally { delete process.env.VERCEL_ENV; }
+    expect(itauSimulado()).toBe(true);
+  });
+
+  it("nada saiu da máquina e nenhum segredo, certificado, chave ou token foi para o log", async () => {
+    expect(saida.https).toEqual([]);
+    const { descriptografar } = await import("@/lib/crypto");
+    const i = await integ();
+    const log = erros.join("\n");
+    for (const s of [descriptografar(i.clientSecret)!, "BEGIN PRIVATE KEY", "BEGIN CERTIFICATE", "TOKEN-TEMPORARIO"]) expect(log).not.toContain(s);
+  });
+});

@@ -5,6 +5,7 @@ import { pode } from "@/lib/permissoes";
 import { PERMISSOES_EXPORTACAO, temRequisito } from "@/lib/importacao/servidor";
 import { hrefSecaoConfig, itemConfig, podeVerItemConfig } from "@/lib/navegacao/configuracoes";
 import { cn } from "@/lib/utils";
+import { CADASTROS } from "@/lib/cadastros/registro";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { contarAlertas, FILTROS_SITUACAO, listarEstoque } from "@/lib/estoque/servidor";
 import { formatarQtd } from "@/lib/estoque/regras";
@@ -17,6 +18,8 @@ import { LABEL_USO, USOS } from "@/lib/estoque/categoria";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import type { ColunaPro } from "@/components/listagem/tabela-pro";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
+import { AbasDaTela } from "@/components/layout/abas-da-tela";
+import { controlaEstoqueVeiculo } from "@/lib/estoque/veiculo";
 
 export const metadata: Metadata = { title: "Estoque" };
 
@@ -41,7 +44,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
   const podeLancar = pode(u.permissoes, "estoque", "gerenciar", u.role);
   // Custo médio: só para quem pode ver custo de compra (para os outros a coluna nem existe e o dado nem é calculado)
   const veCusto = usuarioVeCustoDeCompra(u);
-  const [lista, alertas] = await Promise.all([listarEstoque(u.empresaId, sp, { comCusto: veCusto }), contarAlertas(u.empresaId)]);
+  const [lista, alertas, comVeiculos] = await Promise.all([listarEstoque(u.empresaId, sp, { comCusto: veCusto }), contarAlertas(u.empresaId), controlaEstoqueVeiculo(u.empresaId)]);
   const { itens, total, pagina, porPagina, busca } = lista;
   /**
    * ANOTAÇÕES 02/12: uma informação por coluna. Visíveis por padrão: Cód., Produto, Categoria, Un., Saldo, Custo médio,
@@ -72,10 +75,12 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
     <ListaUrl chave="estoque" paramBusca="busca" qAtual={busca}>
       <div className="space-y-3">
         <TopoListaEstoque
-          total={total} podeLancar={podeLancar} podeExportar={temRequisito(PERMISSOES_EXPORTACAO.estoque, u.permissoes, u.role)} ajuda={<Dica texto={AJUDA} rotulo="Estoque" lado="direita" />}
+          total={total} podeLancar={podeLancar} podeInventario={pode(u.permissoes, "estoque", "aprovarContagem", u.role)} podeExportar={temRequisito(PERMISSOES_EXPORTACAO.estoque, u.permissoes, u.role)} ajuda={<Dica texto={AJUDA} rotulo="Estoque" lado="direita" />}
           situacoes={Object.entries(FILTROS_SITUACAO).map(([value, label]) => ({ value, label }))}
           usos={USOS.map((value) => ({ value, label: LABEL_USO[value] }))}
         />
+        {/* Frente F, item 2: com o estoque do veículo ligado, a outra aba é o estoque de cada veículo */}
+        {comVeiculos && <AbasDaTela abas={[{ href: "/estoque", label: "Almoxarifado", exata: true }, { href: "/estoque/veiculos", label: "Veículos" }]} />}
 
         <div className="card overflow-hidden">
           <ConteudoUrl>
@@ -86,8 +91,14 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
                 <p className="text-sm font-medium text-ink">Nenhum produto encontrado</p>
                 {busca ? <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>
                   : <p className="text-xs text-ink-muted">Os produtos vêm do cadastro em {podeVerItemConfig(itemConfig("produtos")!, u.permissoes, u.role)
-                    ? <Link href={hrefSecaoConfig("produtos")} className="font-semibold text-primary-600 hover:underline" data-link-cadastro-produtos>Configurações › Produtos</Link>
+                    ? <Link prefetch={false} href={hrefSecaoConfig("produtos")} className="font-semibold text-primary-600 hover:underline" data-link-cadastro-produtos>Configurações › Produtos</Link>
                     : "Configurações › Produtos"} (os que controlam estoque).</p>}
+                {/* Teste de usuário novo (22/12): a empresa sem produto ganha o caminho direto para o primeiro cadastro */}
+                {!busca && total === 0 && !sp.situacao && !sp.uso && !sp.categoria && !sp.inativos && temRequisito(CADASTROS.produtos.permissoes.criar, u.permissoes, u.role) && (
+                  <Link href={`${hrefSecaoConfig("produtos")}&novo=1`} className="btn-secondary inline-flex items-center justify-center gap-1.5 min-h-[44px] mt-2" data-cadastrar-produto>
+                    Cadastrar produto
+                  </Link>
+                )}
                 <LimparBuscaUrl />
               </div>
             ) : (
@@ -99,7 +110,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline gap-2 min-w-0">
                           {p.codigo != null && <span className={cn(PLANILHA.codigo, "shrink-0 text-ink-muted")} data-codigo-cartao>{p.codigo}</span>}
-                          <Link href={`/estoque/${p.id}`} className="font-semibold text-ink hover:text-primary-600 truncate" title={p.nome}>{p.nome}</Link>
+                          <Link prefetch={false} href={`/estoque/${p.id}`} className="font-semibold text-ink hover:text-primary-600 truncate" title={p.nome}>{p.nome}</Link>
                           {!p.ativo && <span className="shrink-0 text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>}
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
@@ -134,7 +145,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
                       celulas: {
                         codigo: <span className={cn(PLANILHA.codigo, "text-ink-muted")} data-codigo>{p.codigo ?? "—"}</span>,
                         origem: p.codigoOrigem ? <span className="text-ink-muted" data-codigo-origem>{p.codigoOrigem}</span> : vazio,
-                        nome: <Link href={`/estoque/${p.id}`} className={cn(PLANILHA.nome, "text-ink hover:text-primary-600")} data-nome-produto>{p.nome}</Link>,
+                        nome: <Link prefetch={false} href={`/estoque/${p.id}`} className={cn(PLANILHA.nome, "text-ink hover:text-primary-600")} data-nome-produto>{p.nome}</Link>,
                         descricao: p.descricao ? <span className="text-ink-muted">{p.descricao}</span> : vazio,
                         categoria: p.categoria ? <span className="text-ink-muted" data-categoria>{p.categoria}</span> : vazio,
                         uso: <span className="text-ink-muted" data-uso-produto={p.uso}>{LABEL_USO[p.uso]}</span>,

@@ -107,7 +107,7 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
           </FormField>
           <FormField label="Local" name="unidadeId">
             <Select value={f.unidadeId ?? ""} onChange={(e) => mudar("unidadeId", e.target.value || null)} disabled={!f.clienteId} aria-label="Local da obra" data-campo-local>
-              <option value="">{f.clienteId ? (unidades.length ? "Escolha o local" : "Cliente sem locais cadastrados") : "Escolha o cliente antes"}</option>
+              <option value="">{f.clienteId ? (unidades.length ? "Escolha o local" : "Cliente sem locais cadastrados") : "Selecione um cliente primeiro"}</option>
               {unidades.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
             </Select>
           </FormField>

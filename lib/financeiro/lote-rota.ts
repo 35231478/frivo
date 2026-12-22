@@ -6,6 +6,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { ACOES_DA_LISTA, ACOES_LOTE, CAMPOS_DA_LISTA, CAMPOS_DATA, MAX_DIAS, MAX_LOTE, MAX_VALOR, motivoPedidoInvalido, type TipoLista } from "@/lib/financeiro/acoes-lote";
 import { executarLotePagar, executarLoteReceber, type PedidoLote, type ResultadoLote } from "@/lib/financeiro/lote-server";
+import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
  * Rota das ações em lote (POST /api/contas-receber/lote e /api/contas-pagar/lote): a MESMA permissão
@@ -44,6 +45,8 @@ export async function rotaLote(req: NextRequest, tipo: TipoLista) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Requisição inválida", detalhes: parsed.error.flatten() }, { status: 400 });
   const d = parsed.data;
+  const folha = tipo === "pagar" ? await recusaFolha(guard.session.user!, d.ids) : null;
+  if (folha) return folha;
   // A ação que a lista não tem e o campo de data que ela não tem ("os dois" só no pagar): pedido inválido
   if (d.acao === "cobranca" || d.acao === "boletos" || !ACOES_DA_LISTA[tipo].includes(d.acao)) return NextResponse.json({ erro: "Ação inválida para esta lista." }, { status: 400 });
   if (d.vencimento?.campo && !CAMPOS_DA_LISTA[tipo].includes(d.vencimento.campo)) return NextResponse.json({ erro: "Ação inválida para esta lista." }, { status: 400 });

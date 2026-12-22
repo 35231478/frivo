@@ -164,6 +164,38 @@ describe.skipIf(!URL_PG)("Análise por centros de custo e gráfico por categoria
     expect(ano.total).toEqual({ receitas: 24000, despesas: 6200, saldo: 17800, margem: 74.2 });
   });
 
+  it("lançamentos por categoria e centro: os mesmos valores da Análise, a conta com rateio em partes, os filtros", async () => {
+    const { analiseCentrosDaEmpresa, lancamentosCentrosDaEmpresa } = await import("@/lib/financeiro/centros-analise-server");
+    const a = await analiseCentrosDaEmpresa("e1", MAR_ABR, AGORA);
+    const l = await lancamentosCentrosDaEmpresa("e1", MAR_ABR, { exportar: true }, AGORA);
+    expect(l.total).toEqual({ lancamentos: 11, rateados: 3, receitas: 24000, despesas: 6200, saldo: 17800 });
+    // A soma de cada centro é o saldo dele na Análise (e na DRE por centro de custo)
+    const porCentro = new Map<string, number>();
+    for (const g of l.grupos) porCentro.set(g.centro, Math.round(((porCentro.get(g.centro) ?? 0) + g.saldo) * 100) / 100);
+    expect([...porCentro.entries()]).toEqual(a.linhas.map((x) => [x.nome, x.saldo]));
+    // A conta de 3.000 com rateio: três partes, com o valor inteiro ao lado
+    expect(l.linhas.filter((x) => x.rateado).map((x) => [x.centro, x.categoria, x.valor, x.valorConta])).toEqual([
+      ["Obra Alfa", "Manutenção", 1200, 3000], ["Obra Beta", "Instalação", 1200, 3000], ["Obra Beta", "Manutenção", 600, 3000],
+    ]);
+    expect(l.grupos.map((g) => [g.centro, g.categoria, g.lancamentos, g.saldo])).toEqual([
+      ["Obra Alfa", "Manutenção", 3, 15200], ["Obra Alfa", "Materiais aplicados", 1, -4000],
+      ["Obra Beta", "Instalação", 2, 7200], ["Obra Beta", "Manutenção", 1, 600], ["Obra Beta", "Mão de obra terceirizada", 1, -1000],
+      ["Obra Gama", "Materiais aplicados", 1, -700],
+      ["Sem centro de custo", "Aluguel", 1, -500], ["Sem centro de custo", "Manutenção", 1, 1000],
+    ]);
+    expect(l.linhas.every((x) => x.href && x.descricao)).toBe(true);
+    // Os filtros: o centro (e "sem"), a categoria dentro dele, o tipo; o centro de outra empresa vale como todos
+    const beta = await lancamentosCentrosDaEmpresa("e1", { ...MAR_ABR, centro: "ccB" }, {}, AGORA);
+    expect([beta.filtros.centro?.nome, beta.total.saldo, beta.categorias.map((c) => c.nome)]).toEqual(["Obra Beta", 6800, ["Instalação", "Manutenção", "Mão de obra terceirizada"]]);
+    expect((await lancamentosCentrosDaEmpresa("e1", { ...MAR_ABR, centro: "ccB", categoria: "catInst" }, {}, AGORA)).total.receitas).toBe(7200);
+    expect((await lancamentosCentrosDaEmpresa("e1", { ...MAR_ABR, centro: "sem" }, {}, AGORA)).total).toMatchObject({ receitas: 1000, despesas: 500 });
+    expect((await lancamentosCentrosDaEmpresa("e1", { ...MAR_ABR, tipo: "despesas" }, {}, AGORA)).total).toMatchObject({ lancamentos: 4, receitas: 0, despesas: 6200 });
+    expect((await lancamentosCentrosDaEmpresa("e1", { ...MAR_ABR, centro: "nao-existe" }, {}, AGORA)).total.saldo).toBe(17800);
+    // A paginação: a página que não existe volta para a última com linhas; o total fica
+    const p2 = await lancamentosCentrosDaEmpresa("e1", { ...MAR_ABR, por: "25", pagina: "2" }, {}, AGORA);
+    expect([p2.linhas.length, p2.linhasTotal, p2.pagina, p2.porPagina]).toEqual([11, 11, 1, 25]);
+  });
+
   it("categorias: o realizado mês a mês por categoria; o total de cada uma é o da Análise por categorias", async () => {
     const { categoriasMensalDaEmpresa } = await import("@/lib/financeiro/categorias-mensal-server");
     const { analiseCategoriasDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
@@ -204,6 +236,16 @@ describe.skipIf(!URL_PG)("Análise por centros de custo e gráfico por categoria
     expect(texto).toContain("Obra Beta");
     expect(texto).toMatch(/11\.?200,00/);
     expect(csv.headers.get("content-disposition")).toContain("centros-de-custo-2026-03-01-a-2026-04-30");
+    // A visão dos lançamentos: a página e o Exportar
+    const hl = renderToStaticMarkup(await PaginaCentros({ searchParams: Promise.resolve({ ...MAR_ABR, visao: "lancamentos" }) }));
+    expect(hl).toContain("data-relatorio-centros-lancamentos");
+    expect(hl).toContain("Mão de obra terceirizada");
+    const csvL = await getCentros(new NextRequest("http://localhost/api/financeiro/relatorios/analise-centros?formato=csv&visao=lancamentos&de=2026-03-01&ate=2026-04-30&centro=ccB"));
+    expect(csvL.headers.get("content-disposition")).toContain("lancamentos-por-centro-de-custo-2026-03-01-a-2026-04-30");
+    const tl = await csvL.text();
+    expect(tl).toContain("Valor da conta");
+    expect(tl).not.toContain("Obra Alfa");
+    expect((await getCentros(new NextRequest("http://localhost/api/financeiro/relatorios/analise-centros?formato=pdf&visao=lancamentos"))).status).toBe(200);
     const csvCat = await getCat(new NextRequest("http://localhost/api/financeiro/relatorios/categorias-mensal?formato=csv&periodo=ano&tipo=despesas"));
     expect(await csvCat.text()).toContain("Materiais aplicados");
     expect(csvCat.headers.get("content-disposition")).toContain("despesas-por-categoria-2026");

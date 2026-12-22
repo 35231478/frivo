@@ -199,6 +199,10 @@ export async function mudarSituacaoTx(tx: Tx, empresaId: string, id: string, par
     },
   });
   await registrar(tx, empresaId, id, quem, "SITUACAO", `${labelSituacao(p.situacao)} → ${labelSituacao(para)}${motivo ? ` — Motivo: ${motivo}` : ""}`);
+  if (para === "EM_EXECUCAO" && p.situacao === "ENTREGUE") {
+    const n = await retirarGarantiaDaObra(tx, empresaId, id, dataISO(p.dataEntrega), p.garantiaMeses);
+    if (n > 0) await registrar(tx, empresaId, id, quem, "GARANTIA", `Garantia da obra retirada de ${n} ${n === 1 ? "equipamento" : "equipamentos"}: a obra voltou para a execução.`);
+  }
   if (para === "ENTREGUE") {
     const entrega = efeitos.dataEntrega !== undefined ? efeitos.dataEntrega : dataISO(p.dataEntrega);
     const n = await aplicarGarantiaDaObra(tx, empresaId, id, entrega, p.garantiaMeses);
@@ -220,6 +224,21 @@ export async function aplicarGarantiaDaObra(db: Db, empresaId: string, projetoId
   const r = await db.equipamento.updateMany({
     where: { empresaId, projetoId, garantiaInicio: null, garantiaAte: null, ...(ids ? { id: { in: [...ids] } } : {}) },
     data: { garantiaInicio: paraData(g.inicio), garantiaAte: paraData(g.ate) },
+  });
+  return r.count;
+}
+
+/**
+ * FX-19: reabrir a execução desfaz a entrega, e com ela a garantia que a obra deu aos equipamentos. Sem isto, a nova
+ * entrega não a renovava (o equipamento "já tinha garantia") e a data ficava a da entrega desfeita. Só sai a garantia
+ * com o início e o fim da obra; a do fabricante fica.
+ */
+async function retirarGarantiaDaObra(db: Db, empresaId: string, projetoId: string, dataEntrega: string | null, meses: number | null): Promise<number> {
+  const g = garantiaDaObra(dataEntrega, meses);
+  if (!g) return 0;
+  const r = await db.equipamento.updateMany({
+    where: { empresaId, projetoId, garantiaInicio: paraData(g.inicio), garantiaAte: paraData(g.ate) },
+    data: { garantiaInicio: null, garantiaAte: null },
   });
   return r.count;
 }
@@ -458,6 +477,7 @@ export async function editarEtapa(empresaId: string, projetoId: string, etapaId:
   const nomes = await nomesParaTrilha(empresaId, { tecnicos: [antes.tecnicoId, depois.tecnicoId], equipes: [antes.equipeId, depois.equipeId], tipos: [antes.tipoOsId, depois.tipoOsId] });
   const detalhes = diferencasDaEtapa(antes, depois, nomes);
   if (!detalhes.length) return { mudou: false };
+  if ((antes.valor ?? 0) !== (depois.valor ?? 0) && (await medicoesDaEtapa(etapaId))) throw new ErroProjeto("valor", MSG_VALOR_ETAPA_MEDIDA, 409);
   await prisma.$transaction(async (tx) => {
     await tx.projetoEtapa.update({ where: { id: etapaId }, data: dadosDaEtapa(d) });
     await registrar(tx, empresaId, projetoId, quem, "ETAPA_EDITADA", `${e.nome}: ${detalhes.join("; ")}`);
@@ -471,12 +491,19 @@ export async function osDaEtapa(etapaId: string): Promise<number> {
 }
 export const MSG_ETAPA_COM_OS = (n: number) => `A etapa tem ${n} OS e não pode ser excluída. Cancele ou desligue as OS antes.`;
 
+/** As medições que contam (não canceladas) com quantidade medida desta etapa */
+export const medicoesDaEtapa = (etapaId: string) =>
+  prisma.projetoMedicaoItem.count({ where: { etapaId, quantidadePeriodo: { gt: 0 }, medicao: { situacao: { not: "CANCELADA" } } } });
+export const MSG_ETAPA_MEDIDA = "A etapa já tem medição e não pode ser excluída. Cancele a medição antes.";
+export const MSG_VALOR_ETAPA_MEDIDA = "A etapa já tem medição: o valor não muda. Cancele a medição antes.";
+
 export async function excluirEtapa(empresaId: string, projetoId: string, etapaId: string, quem: QuemFez) {
   await projetoDaEmpresa(prisma, empresaId, projetoId);
   const e = await prisma.projetoEtapa.findFirst({ where: { id: etapaId, projetoId, empresaId }, select: { nome: true } });
   if (!e) throw new ErroProjeto(null, MSG_ETAPA_NAO_ENCONTRADA, 404);
   const n = await osDaEtapa(etapaId);
   if (n > 0) throw new ErroProjeto(null, MSG_ETAPA_COM_OS(n), 409);
+  if (await medicoesDaEtapa(etapaId)) throw new ErroProjeto(null, MSG_ETAPA_MEDIDA, 409);
   await prisma.$transaction(async (tx) => {
     await tx.projetoEtapa.delete({ where: { id: etapaId } });
     // As que ficam são renumeradas (1, 2, 3…), na ordem em que estavam

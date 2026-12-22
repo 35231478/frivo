@@ -66,6 +66,23 @@ async function montar(extra: Record<string, unknown> = {}) {
   await act(async () => {});
 }
 
+describe("a etiqueta da conta com rateio", () => {
+  it("duas categorias: \"2 categorias\", e não só a maior", async () => {
+    await montar({
+      linhas: [linha("ap-c3", { categoriaId: "mat", categoria: "Material", rateio: { categorias: ["mat", "esc"], centros: [] } })],
+      categorias: [{ id: "mat", nome: "Material" }, { id: "esc", nome: "Escritório" }],
+    });
+    expect(txt($("[data-etiqueta]"))).toBe("2 categorias");
+  });
+
+  it("toda página que monta a lista do extrato leva o rateio da linha", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const p of ["extrato/page.tsx", "contas-financeiras/[id]/page.tsx"]) {
+      expect(readFileSync(`app/(dashboard)/financeiro/${p}`, "utf8"), p).toMatch(/rateio: l\.rateio/);
+    }
+  });
+});
+
 describe("F5: marcar e o lote do extrato", () => {
   it("o saldo inicial não se marca; marcados, a barra conta e mostra as seis ações na ordem do Conta Azul", async () => {
     await montar();
