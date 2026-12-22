@@ -24,7 +24,7 @@ import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { plural } from "@/lib/texto/plural";
 import {
   descricaoDaOs, equipamentoNoItem, equipamentosSemCronograma, execucaoPendente, execucoesDesejadas, periodoDaOs, planejarCronograma,
-  nomeComPmoc, resumirPlano, soCriar, type EstadoCronograma, type ExecucaoExistente, type ItemCronograma, type MotivoSemGerar, type OsDaExecucao,
+  nomeComPmoc, resumirPlano, soCriar, soDoEquipamento, type EstadoCronograma, type ExecucaoExistente, type ItemCronograma, type MotivoSemGerar, type OsDaExecucao,
   type PlanoCronograma, type ResumoPlano,
 } from "@/lib/pmoc-cronograma";
 
@@ -153,13 +153,14 @@ const brDe = (d: Date | string) => dataBR(chaveDiaBR(d));
  *  - "reagendar": o plano completo (cria, muda datas, retira equipamentos e cancela OS vazias).
  * null = plano não existe nesta empresa.
  */
-export async function executarCronograma(pmocId: string, ator: AtorCronograma, modo: "criar" | "reagendar", agora: Date = new Date()): Promise<ResultadoCronograma | null> {
+export async function executarCronograma(pmocId: string, ator: AtorCronograma, modo: "criar" | "reagendar", agora: Date = new Date(), soEquipamento?: string): Promise<ResultadoCronograma | null> {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pmoc-cronograma:${pmocId}`}))`;
     const c = await carregarCronograma(tx, pmocId, ator.empresaId);
     if (!c) return null;
     const completo = planejarCronograma(c.estado, agora);
-    const plano: PlanoCronograma = modo === "criar" ? soCriar(completo) : completo;
+    // D-18: `soEquipamento` = só o que falta para esse equipamento (o reativado volta às OS futuras), nada mais do plano
+    const plano: PlanoCronograma = soEquipamento ? soDoEquipamento(soCriar(completo), soEquipamento) : modo === "criar" ? soCriar(completo) : completo;
     // 17/12 ("não pode haver OS sem horário"): a visita gerada ou remarcada fica na hora padrão da agenda da empresa
     const horaPadrao = await horaPadraoDaEmpresa(c.empresaId, tx);
     const r: ResultadoCronograma = { motivo: plano.motivo, criadas: [], incluidos: 0, movidas: 0, retirados: 0, canceladas: 0, mantidas: plano.mantidas.length, aCancelar: 0, atribuidas: 0 };
@@ -269,6 +270,7 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
     }
     // 6. PMOC B-1: OS futuras do plano, ainda não iniciadas e SEM ninguém (nem técnico nem equipe), recebem o executor
     //    do item. Nunca troca quem alguém já escolheu à mão, nem mexe em OS iniciada, passada ou fechada.
+    if (soEquipamento) return r;
     const hoje = inicioHojeBR(agora);
     const execPorAtividade = new Map<string, string>();
     for (const x of c.estado.execucoes) if (x.os?.atividadeId) execPorAtividade.set(x.os.atividadeId, x.cronogramaId);
