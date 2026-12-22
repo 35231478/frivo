@@ -54,9 +54,6 @@ Rio Branco, UTC−5). Tudo rodou em base local, com dados fictícios.
 - **Correção:** o robô lê a coluna "Situação", acusa a falta dela, acusa a conta vencida que ainda aparece em aberto e só aceita tela que abre.
 - **Produto:** estava certo. A conta que vence em 24/12 mostra 7 dias às 23h50 e 8 dias às 00h10.
 
-### Teste da `master` que falhava por sorteio
-- `frivo-ia-semana-pg` procurava "e2" (a outra empresa) no texto inteiro, e a assinatura sorteada do botão às vezes continha "e2". O teste agora abre o token e confere os dados dele, sem a parte sorteada.
-
 ## Ensaio da virada (servidor de produção local, relógio simulado)
 
 Resultado em `docs/varredura/robo/rotinas.md`: 168 verificações, nenhum achado. À base de demonstração foram somados um
