@@ -224,3 +224,61 @@ Ficou de fora, para um próximo passo:
 - **Grades feitas à mão** (`grid sm:grid-cols-2` sem `FormGrid`): ficaram como estavam. Nas telas fotografadas não
   apareceu campo gigante; as que estão em PR de outra sessão (Dados fiscais, Contador, Despesas de reembolso, Faturar
   no mês, editar veículo, fatura) só perderam a classe.
+
+## Tela cheia para criar, editar e ver o detalhe (22/12, pedido do Edione)
+
+No Conta Azul, criar, editar e ver o detalhe de um lançamento abre na tela toda. Em cima fica uma barra branca de 64px, só com o
+título, na mesma borda do conteúdo, e o X. O conteúdo começa a cerca de 80px do topo. Embaixo fica um rodapé fixo com
+Voltar à esquerda e Salvar à direita. Não aparecem o menu lateral, o caminho, a busca nem a faixa de aviso.
+
+No Frivo, um componente só faz isso: `components/ui/tela-cheia.tsx`. Ele tem a barra do título, com o (i) ao lado e o X. O corpo
+usa a largura de `lib/layout/largura-conteudo.ts`. O rodapé fixo recebe os botões do formulário por portal, então o
+estado deles continua no formulário.
+
+- **Voltar.** O X, o Voltar e o Esc voltam para a tela de onde a pessoa veio, com os filtros, a página e a rolagem. A tela
+  de origem fica guardada no clique, por `MemoriaDaOrigem`, em `components/ui/memoria-da-origem.tsx`. Com algo digitado,
+  aparece a pergunta "Descartar edições?". Aberta por um link ou recarregada, a tela volta para a lista.
+- **Foco e leitura de tela.** A tela é um diálogo rotulado pelo título. O foco entra no 1º campo: caixa de texto, lista
+  ou seletor. Ao entrar por esse foco, o seletor de cliente não abre a lista.
+- **Telas em tela cheia:**
+  - Nova receita e Nova despesa.
+  - Editar despesa.
+  - Detalhes da receita e da despesa, incluindo o editar e o informar empilhados neles.
+  - Nova fatura e Editar fatura.
+  - A página da conta financeira. A Nova conta financeira continua gaveta, como no CA.
+  - Novo pedido de compra avulso.
+- **Ordem dos campos, como no CA.** A contraparte fica sozinha na 1ª linha. Na 2ª linha vêm competência, descrição e
+  valor. Na 3ª, rateio, categoria, centro de custo e código.
+
+Distância do topo da janela ao 1º campo (ou ao 1º bloco, quando a tela não tem campo), em px. Medida feita por
+`docs/financeiro/auditoria-prints.mjs`:
+
+| Tela | 2508 antes → depois | 1440 antes → depois | 390 antes → depois |
+| --- | --- | --- | --- |
+| Nova receita (1º campo) | 246 → 186 | 246 → 186 | 251 → 182 |
+| Nova despesa (1º campo) | 246 → 175 | 246 → 175 | 240 → 171 |
+| Editar despesa (1º campo) | 262 → 175 | 262 → 175 | 256 → 171 |
+| Nova fatura (1º campo) | 243 → 172 | 243 → 172 | 237 → 168 |
+| Conta financeira (1º bloco) | 155 → 80 | 155 → 80 | 199 → 80 |
+| Detalhes da receita (1º bloco) | 93 → 80 | 93 → 80 | 89 → 80 |
+| Detalhes da despesa (1º bloco) | 93 → 80 | 93 → 80 | 69 → 80 |
+| Novo pedido avulso (1º campo) | 281 → 194 | 291 → 204 | 417 → 312 |
+
+O conteúdo começa a 80px do topo em todas as telas, como no CA: 64px da barra e 16px de respiro. Na Nova receita, a
+diferença até o 1º campo é o título do cartão "Informações do lançamento", que o CA também tem.
+
+No celular, as telas ganham a mesma barra no lugar do topo e da barra de baixo. O resto continua igual. A exceção é o
+detalhe: o número e a origem do lançamento passam para baixo do título, dentro da barra de 64px. Na despesa, o 1º bloco
+desce 11px (de 69 para 80), porque a barra antiga do celular era mais baixa.
+
+**Ficou de fora, com o motivo:**
+
+- **Orçamento/venda novo e editar.** A sessão Boletos (dona dos PRs #1266 e #1253) concordou que embrulhemos só as
+  páginas, sem tocar no `orcamento-form.tsx`, e com o rodapé usando o mesmo envio do formulário. A sessão Portal ainda
+  não respondeu. Fica para quando ela responder.
+- **Editar pedido de compra.** É a página `compras/pedidos/[id]`, que está no #1297. A sessão de Compras pediu para
+  esperar esse PR entrar.
+- **Transferência.** Hoje é uma gaveta (`components/financeiro/transferencia-gaveta.tsx`), e esse arquivo está no #1308
+  de outra sessão. Fica para depois desse PR.
+- **Editar receita como página.** Não existe: a receita se edita empilhada no detalhe, que já está em tela cheia.
+- **Print do Editar fatura.** A base de demonstração não tem fatura. O código é o mesmo da Nova fatura (`MedicaoForm`).
