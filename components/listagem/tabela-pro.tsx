@@ -464,6 +464,13 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
             {menu && posMenu && createPortal(
               <div ref={listaMenuRef} role="menu" aria-label="Colunas" style={posMenu}
                 className={cn("fixed w-64 overflow-y-auto overscroll-contain bg-white border border-surface-border rounded-lg shadow-elevated py-1", CAMADA.flutuante)} data-menu-colunas>
+                {/* Título e contador (como o "Personalizar colunas" do Conta Azul: "7/15 colunas selecionadas") */}
+                <div className="px-3 pt-1.5 pb-1">
+                  <p className="text-sm font-semibold text-ink">Personalizar colunas</p>
+                  <p className="text-xs text-ink-muted" data-contador-colunas aria-live="polite">
+                    <strong className="text-ink">{noMenu.filter((c) => !ocultas.has(c.id)).length}/{noMenu.length}</strong> colunas selecionadas
+                  </p>
+                </div>
                 {/* Pesquisar e "Todas as colunas" (como no Field): achar a coluna numa lista longa e ligar ou desligar todas */}
                 <div className="px-2 pt-1 pb-1.5">
                   <input
@@ -517,7 +524,8 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                     </div>
                   );
                 })}
-                <div className="border-t border-surface-border mt-1 pt-1">
+                {/* Fixo no rodapé do menu: à mão mesmo com a lista de colunas rolada */}
+                <div className="sticky -bottom-1 bg-white border-t border-surface-border mt-1 pt-1 pb-1">
                   <button type="button" role="menuitem" onClick={restaurar} disabled={!personalizada} data-restaurar-colunas
                     title={personalizada ? undefined : "As colunas já estão no padrão"}
                     className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left text-primary-700 font-medium hover:bg-surface-alt disabled:opacity-40 disabled:hover:bg-transparent">
