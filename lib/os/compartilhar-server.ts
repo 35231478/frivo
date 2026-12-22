@@ -9,7 +9,7 @@ import { destinatariosDaOs, whatsappParaAviso } from "@/lib/execucao/aviso-clien
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { linkDoPortal } from "@/lib/portal/senha-provisoria";
-import { ACAO_COMPARTILHADA, linkDaOs, mensagemLinkDaOs, type CanalCompartilhar, type LinkDaOs } from "@/lib/os/ficha/compartilhar";
+import { ACAO_COMPARTILHADA, linkDaOs, mensagemLinkDaOs, textoVisitaAoCliente, type CanalCompartilhar, type LinkDaOs } from "@/lib/os/ficha/compartilhar";
 
 export const TEMPLATE_LINK_OS = "OS_LINK";
 
@@ -19,6 +19,15 @@ const SELECT_OS = {
   contatoOrigem: { select: { nome: true, email: true, whatsapp: true, ativo: true } },
   empresa: { select: { nome: true, nomeFantasia: true } },
 } as const;
+
+/** Lote 7 (auditoria Field): a próxima visita agendada da OS (não arquivada, de agora em diante), para a mensagem */
+async function proximaVisita(empresaId: string, osId: string): Promise<string | null> {
+  const a = await prisma.atividadeOs.findFirst({
+    where: { empresaId, ordemServicoId: osId, status: "AGENDADA", arquivadaEm: null, dataAgendada: { gte: new Date() } },
+    orderBy: { dataAgendada: "asc" }, select: { dataAgendada: true, semHorario: true },
+  });
+  return a?.dataAgendada ? textoVisitaAoCliente(a.dataAgendada, a.semHorario) : null;
+}
 
 const limpo = (s: string | null | undefined) => (s ?? "").trim();
 
@@ -53,7 +62,8 @@ export async function compartilharOs(
   const url = urlDoLink(origem, link);
   const empresa = limpo(os.empresa.nomeFantasia) || os.empresa.nome;
   const numeroOs = os.chamadoNumero ?? os.numero;
-  const mensagem = mensagemLinkDaOs({ contato: os.contatoOrigem?.ativo ? os.contatoOrigem.nome : null, numeroOs, empresa, url, tipo: link.tipo });
+  const visita = await proximaVisita(ator.empresaId, os.id);
+  const mensagem = mensagemLinkDaOs({ contato: os.contatoOrigem?.ativo ? os.contatoOrigem.nome : null, numeroOs, empresa, url, tipo: link.tipo, visita });
   const r: ResultadoCompartilhar = { url, mensagem, whatsappUrl: null, emailEnviado: false, emailPara: null, erroEmail: null };
 
   if (canal === "whatsapp") {

@@ -9,6 +9,7 @@
  * Do Frivo, no fim: "Colher a assinatura na hora".
  */
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { horaBR, partesBR } from "@/lib/fuso";
 
 export type CanalCompartilhar = "email" | "whatsapp";
 export const CANAIS_COMPARTILHAR: readonly CanalCompartilhar[] = ["email", "whatsapp"];
@@ -29,10 +30,19 @@ export function linkDaOs(p: { tokenRelatorio: string | null; portal: boolean; os
 }
 
 /** O texto do WhatsApp (e o resumo do e-mail) do Link da OS */
-export function mensagemLinkDaOs(d: { contato?: string | null; numeroOs: string; empresa: string; url: string; tipo: "relatorio" | "portal" }): string {
+export function mensagemLinkDaOs(d: { contato?: string | null; numeroOs: string; empresa: string; url: string; tipo: "relatorio" | "portal"; visita?: string | null }): string {
   const ola = d.contato?.trim() ? `Olá, ${d.contato.trim().split(/\s+/)[0]}!` : "Olá!";
   const o = d.tipo === "relatorio" ? "o relatório" : "o andamento";
-  return `${ola} Segue o link para ver ${o} da ${rotuloDaOs(d.numeroOs)}:\n${d.url}\n\n${d.empresa}`;
+  // Lote 7 (auditoria Field): avisar o cliente da visita num clique, sem digitar o dia e a hora
+  const visita = d.visita ? ` Visita agendada para ${d.visita}.` : "";
+  return `${ola}${visita} Segue o link para ver ${o} da ${rotuloDaOs(d.numeroOs)}:\n${d.url}\n\n${d.empresa}`;
+}
+
+/** A próxima visita na mensagem ao cliente: "31/12 às 08:00"; sem horário, só o dia ("31/12") */
+export function textoVisitaAoCliente(dataAgendada: Date | string, semHorario = false): string {
+  const { dia, mes } = partesBR(dataAgendada);
+  const data = `${String(dia).padStart(2, "0")}/${String(mes + 1).padStart(2, "0")}`;
+  return semHorario ? data : `${data} às ${horaBR(dataAgendada)}`;
 }
 
 /** O recado depois de compartilhar (o toast) */

@@ -9,7 +9,7 @@
  * (vale com a OS fechada), e o lápis do topo abre "Editar a OS" (descrição, prazo, identificador).
  */
 import { useEffect, useState, type ReactNode } from "react";
-import { CalendarDays, ChevronDown, ChevronUp, Copy, Check, Map as MapaIcone, MapPin } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronUp, Copy, Check, Map as MapaIcone, MapPin, Users } from "lucide-react";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { EditarNoContexto } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, UNIDADE } from "@/components/cadastro-rapido/definicoes";
@@ -22,6 +22,8 @@ import type { CentralOs } from "@/lib/os/central";
 import { enderecoPorExtenso, linkDoMapa } from "@/lib/os/ficha/geral-field";
 import { tipoNaOs } from "@/lib/os/ficha/dados-novos-field";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
+import { linkTecnicosMaisPerto } from "@/lib/operacao/mais-perto";
 import { MarcadoresOs } from "@/components/os/ficha/marcadores-os";
 import { ReescreverDescricao } from "@/components/os/ficha/reescrever-descricao";
 
@@ -83,6 +85,9 @@ export function DadosDoCliente({ os, onAtualizado }: { os: any; onAtualizado?: (
   const un = os.unidade;
   const endOs = enderecoPorExtenso(un);
   const mapa = un ? linkDoMapa(un) : null;
+  // Lote 7 (auditoria Field): do endereço da OS ao Mapa com os técnicos do mais perto ao mais longe (quem vê o Mapa)
+  const { pode } = usePermissoes();
+  const verMapa = useModulos().tem("mapa") && pode("equipes", "gerenciar");
   const [detalhes, setDetalhes] = useState(false);
   return (
     <CartaoField titulo="Dados do cliente" dados={{ "data-ficha-cliente": "" }}>
@@ -139,6 +144,7 @@ export function DadosDoCliente({ os, onAtualizado }: { os: any; onAtualizado?: (
               <p className="text-sm text-ink-muted">Endereço da ordem de serviço</p>
               <p className="text-sm font-semibold text-ink truncate" title={endOs ?? undefined}>{endOs ?? [un.cidade, un.estado].filter(Boolean).join(" - ") ?? "—"}</p>
             </div>
+            {verMapa && os.id && <BotaoQuadrado titulo="Técnicos mais perto" href={linkTecnicosMaisPerto(os.id)} dados={{ "data-tecnicos-mais-perto": "" }}><Users className="w-4 h-4" aria-hidden /></BotaoQuadrado>}
             {mapa && <BotaoQuadrado titulo="Abrir no mapa" href={mapa} dados={{ "data-abrir-mapa": "" }}><MapaIcone className="w-4 h-4" aria-hidden /></BotaoQuadrado>}
           </div>
         </>

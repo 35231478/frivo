@@ -31,6 +31,8 @@ import { ehRegraContrato, type RegraContratoTela as RegraContrato } from "@/lib/
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 
 type Item = { id: string; nome: string; nomeFantasia?: string | null };
+/** Lote 7: o cliente com o telefone, para achar pelo número */
+type ClienteItem = Item & { telefone?: string | null; celular?: string | null };
 type UnidadeItem = { id: string; nome: string; cidade?: string | null };
 type ContratoItem = { id: string; numero: string };
 
@@ -47,7 +49,7 @@ export default function NovaOrdemPage() {
   const temEquipamentos = useModulos().tem("equipamentos");
   // Loja de Módulos: com Contratos desligado não há contrato a vincular (o servidor também ignora o campo)
   const temContratos = useModulos().tem("contratos");
-  const [clientes, setClientes] = useState<Item[]>([]);
+  const [clientes, setClientes] = useState<ClienteItem[]>([]);
   const [unidades, setUnidades] = useState<UnidadeItem[]>([]);
   const [contratos, setContratos] = useState<ContratoItem[]>([]);
   // Portal rodada 2 (D): a regra única do contrato do atendimento (lib/contratos/contrato-do-chamado) para o cliente e o
@@ -260,7 +262,7 @@ export default function NovaOrdemPage() {
             <SelectCadastroRapido
               value={clienteId}
               onChange={(v) => { setClienteId(v); setAtendidos([]); setAvisoSemCliente(false); setForm((f) => ({ ...f, unidadeId: "", contratoId: "" })); }}
-              opcoes={clientes.map(CLIENTE.opcao)}
+              opcoes={clientes.map(CLIENTE.opcaoComTelefone)}
               entidade={CLIENTE.entidade}
               placeholder="Selecione o cliente"
               carregando={carregandoClientes}
