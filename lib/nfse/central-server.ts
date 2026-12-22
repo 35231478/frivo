@@ -133,6 +133,8 @@ export async function detalheNota(empresaId: string, id: string, agora = new Dat
     emitidaPor: n.emitidaPor?.nome ?? null,
     contaReceber: n.contaReceber,
     tomador: n.cliente,
+    /** Frente F, item 3a: o atalho "Corrigir o cadastro do cliente" do motivo da falha */
+    clienteId: n.clienteId,
     itens: n.itens.map((i) => ({ descricao: i.descricao, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal), valorDesconto: Number(i.valorDesconto) })),
     eventos: n.eventos.map((e) => ({ tipo: e.tipo, status: e.status, mensagem: e.mensagem, criadoEm: e.criadoEm.toISOString(), usuario: e.usuario?.nome ?? null })),
   };

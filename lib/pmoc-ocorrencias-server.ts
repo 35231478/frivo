@@ -3,6 +3,7 @@
  * lib/pmoc-ocorrencias; aqui ficam o banco, a conferência dos vínculos (equipamento do PRÓPRIO plano,
  * OS do mesmo cliente e da mesma empresa), o anexo e a linha no histórico do plano.
  */
+import { comEscopo } from "@/lib/escopo/proprios";
 import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -20,7 +21,11 @@ import {
 export class ErroOcorrencia extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
-export interface AtorOcorrencia { empresaId: string; usuarioId: string }
+export interface AtorOcorrencia {
+  empresaId: string; usuarioId: string;
+  /** COM-1: "Ver só os próprios" em OS; vazio = todas */
+  escopoOrdens?: Prisma.OrdemServicoWhereInput;
+}
 
 /** Para as rotas: o erro de regra vira a resposta com a mensagem; o resto sobe */
 export async function responder<T>(fazer: () => Promise<T>, status = 200): Promise<NextResponse> {
@@ -75,13 +80,13 @@ async function ocorrenciaDoPlano(pmocId: string, id: string, op: { aceitaExcluid
 }
 
 /** Equipamento que está NESTE plano e OS do mesmo cliente; o que já estava gravado não é conferido de novo */
-async function conferirVinculos(pmoc: { id: string; clienteId: string }, empresaId: string, d: { equipamentoId: string | null; ordemServicoId: string | null }, atual?: { equipamentoId: string | null; ordemServicoId: string | null }) {
+async function conferirVinculos(pmoc: { id: string; clienteId: string }, { empresaId, escopoOrdens = {} }: AtorOcorrencia, d: { equipamentoId: string | null; ordemServicoId: string | null }, atual?: { equipamentoId: string | null; ordemServicoId: string | null }) {
   if (d.equipamentoId && d.equipamentoId !== atual?.equipamentoId) {
     const noPlano = await prisma.pmocEquipamento.findFirst({ where: { pmocId: pmoc.id, equipamentoId: d.equipamentoId }, select: { id: true } });
     if (!noPlano) throw new ErroOcorrencia("Este equipamento não está no PMOC. Inclua-o na aba Equipamentos AVAC.");
   }
   if (d.ordemServicoId && d.ordemServicoId !== atual?.ordemServicoId) {
-    const os = await prisma.ordemServico.findFirst({ where: { id: d.ordemServicoId, empresaId }, select: { clienteId: true } });
+    const os = await prisma.ordemServico.findFirst({ where: comEscopo({ id: d.ordemServicoId, empresaId }, escopoOrdens), select: { clienteId: true } });
     if (!os) throw new ErroOcorrencia("OS inválida.");
     if (os.clienteId !== pmoc.clienteId) throw new ErroOcorrencia("Esta OS é de outro cliente.");
   }
@@ -111,13 +116,13 @@ export interface OcorrenciasDoPlano { ocorrencias: OcorrenciaPmoc[]; ordens: Ord
  * As ocorrências do plano, com as excluídas (a tela separa). `comOrdens`: as OS do cliente que o
  * formulário oferece para ligar — só vão para quem pode editar. null = plano não existe nesta empresa.
  */
-export async function ocorrenciasDoPlano(pmocId: string, empresaId: string, comOrdens: boolean): Promise<OcorrenciasDoPlano | null> {
+export async function ocorrenciasDoPlano(pmocId: string, empresaId: string, comOrdens: boolean, escopo: Prisma.OrdemServicoWhereInput = {}): Promise<OcorrenciasDoPlano | null> {
   const pmoc = await prisma.pmoc.findFirst({ where: { id: pmocId, empresaId }, select: { id: true, clienteId: true } });
   if (!pmoc) return null;
   const [linhas, ordens] = await Promise.all([
     prisma.pmocOcorrencia.findMany({ where: { pmocId: pmoc.id }, orderBy: [{ data: "desc" }, { criadoEm: "desc" }], select: SELECT_OCORRENCIA }),
     comOrdens
-      ? prisma.ordemServico.findMany({ where: { empresaId, clienteId: pmoc.clienteId }, orderBy: { criadoEm: "desc" }, select: { id: true, numero: true, descricao: true } })
+      ? prisma.ordemServico.findMany({ where: comEscopo({ empresaId, clienteId: pmoc.clienteId }, escopo), orderBy: { criadoEm: "desc" }, select: { id: true, numero: true, descricao: true } })
       : Promise.resolve([]),
   ]);
   return { ocorrencias: linhas.map(serializarOcorrencia), ordens: ordens.map((o) => ({ id: o.id, numero: o.numero, descricao: o.descricao.replace(/\s+/g, " ").trim().slice(0, 80) })) };
@@ -140,7 +145,7 @@ export async function criarOcorrencia(pmocId: string, ator: AtorOcorrencia, d: O
   const pmoc = await planoDaOcorrencia(pmocId, ator.empresaId);
   const erro = erroDaOcorrencia(d, hoje);
   if (erro) throw new ErroOcorrencia(erro);
-  await conferirVinculos(pmoc, ator.empresaId, d);
+  await conferirVinculos(pmoc, ator, d);
   const fim = resolucaoGravada(d, hoje);
   return prisma.$transaction(async (tx) => {
     const o = await tx.pmocOcorrencia.create({
@@ -162,7 +167,7 @@ export async function atualizarOcorrencia(pmocId: string, id: string, ator: Ator
   const atual = await ocorrenciaDoPlano(pmoc.id, id);
   const erro = erroDaOcorrencia(d, hoje);
   if (erro) throw new ErroOcorrencia(erro);
-  await conferirVinculos(pmoc, ator.empresaId, d, atual);
+  await conferirVinculos(pmoc, ator, d, atual);
   const fim = resolucaoGravada(d, hoje);
   return prisma.$transaction(async (tx) => {
     const o = await tx.pmocOcorrencia.update({

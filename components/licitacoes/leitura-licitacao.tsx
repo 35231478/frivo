@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ExternalLink, FileText, Pencil } from "lucide-react";
+import Link from "next/link";
+import { ExternalLink, FileText, FolderOpen, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
@@ -24,8 +25,10 @@ function Linha({ titulo, children, largo, dado }: { titulo: string; children: Re
  * CO-05 (decisão do Edione): clicar na licitação abre em LEITURA, para quem vê Licitações. Alterar é só pelo Editar
  * (aqui no rodapé ou no menu do cartão), com a permissão de editar de sempre.
  */
-export function LeituraLicitacao({ l, podeEditar, onEditar, onFechar }: {
+export function LeituraLicitacao({ l, podeEditar, onEditar, onFechar, semRodape = false }: {
   l: LicitacaoLinha; podeEditar: boolean; onEditar: () => void; onFechar: () => void;
+  /** Na ficha: só os dados (o Editar fica no cabeçalho da ficha) */
+  semRodape?: boolean;
 }) {
   const encerrada = l.encerradaEm != null;
   return (
@@ -40,7 +43,7 @@ export function LeituraLicitacao({ l, podeEditar, onEditar, onFechar }: {
         <Linha titulo="Sessão" dado="sessao">{l.sessaoEm ? `${formatarData(chaveDiaBR(l.sessaoEm))} às ${horaBR(l.sessaoEm)}` : null}</Linha>
         <Linha titulo="Responsável" dado="responsavel">{l.responsavelNome}</Linha>
         <Linha titulo="Valor estimado" dado="valor-estimado">{l.valorEstimado != null ? formatarMoeda(l.valorEstimado) : null}</Linha>
-        <Linha titulo="Nossa proposta" dado="valor-proposta">{l.valorProposta != null ? formatarMoeda(l.valorProposta) : null}</Linha>
+        <Linha titulo="Valor da proposta" dado="valor-proposta">{l.valorProposta != null ? formatarMoeda(l.valorProposta) : null}</Linha>
         <Linha titulo="Portal" dado="portal">{l.portal}</Linha>
         <Linha titulo="Observação" dado="observacao" largo>{l.observacao}</Linha>
         {encerrada && (
@@ -68,14 +71,17 @@ export function LeituraLicitacao({ l, podeEditar, onEditar, onFechar }: {
           )}
         </div>
       )}
-      <div className="flex justify-end gap-2">
+      {!semRodape && <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onFechar}>Fechar</Button>
+        <Link href={`/licitacoes/${l.id}`} className="inline-flex items-center gap-1.5 rounded-md border border-surface-border bg-white px-3 py-1.5 text-xs font-medium text-acento hover:bg-acento-claro" data-abrir-ficha>
+          <FolderOpen className="w-4 h-4" aria-hidden /> Abrir ficha
+        </Link>
         {podeEditar && (
           <Button size="sm" onClick={onEditar} data-editar-da-leitura>
             <Pencil className="w-4 h-4" aria-hidden /> Editar
           </Button>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

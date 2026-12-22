@@ -13,7 +13,7 @@ export const DICA_RESPONSAVEL_DO_VEICULO =
   "Quem responde pelo veículo e recebe o pedido de fotos no app. O veículo que o colaborador usa no dia (OS e checklist obrigatório) é o veículo padrão, no cadastro do colaborador.";
 /** No cadastro do colaborador, campo "Veículo padrão" */
 export const DICA_VEICULO_PADRAO =
-  "O veículo que o colaborador usa no dia: vem preenchido na OS que ele executa (dá para trocar na OS) e é o do checklist obrigatório no app. Não é o mesmo que o responsável do veículo, escolhido no cadastro do veículo.";
+  "Veículo do dia do colaborador. Vem preenchido nas OS dele (pode ser trocado na OS) e vale para o checklist obrigatório do app. Não é o responsável do cadastro do veículo.";
 /** Em Configurações › Checklists de veículo */
 export const DICA_RESPONSAVEL_X_PADRAO =
   "O checklist obrigatório usa o veículo padrão do colaborador (cadastro do colaborador). O responsável do veículo (cadastro do veículo) é outro vínculo: quem responde pelo veículo e recebe o pedido de fotos.";

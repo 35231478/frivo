@@ -1,3 +1,7 @@
+import { veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
+import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
+import { temModulo } from "@/lib/modulos/servidor";
+import { pode } from "@/lib/permissoes";
 import { SelecaoMassaProvider } from "@/components/acoes-massa/selecao";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import type { Metadata } from "next";
@@ -45,6 +49,11 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
   const sort = sp.sort && SORT_MAP[sp.sort] ? sp.sort : "dataInicio";
   const dir: "asc" | "desc" = sp.dir === "asc" ? "asc" : "desc";
 
+  // A lista é dos contratos: a cobrança e a OS de cada um, só para quem vê o financeiro e a OS (como na ficha)
+  const u = session.user;
+  const veCobrancas = veFinanceiroDoCliente((m, a) => pode(u.permissoes, m, a, u.role)) && (await temModulo(empresaId, "financeiro"));
+  const veOs = pode(u.permissoes, "ordens", "visualizar", u.role);
+
   const where = whereContratos(empresaId, sp, agora, diasAviso);
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
   const total = await prisma.contrato.count({ where });
@@ -61,7 +70,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       where,
       include: {
         cliente: { select: { id: true, nome: true, nomeFantasia: true, logo: true } },
-        ordensServico: { where: { previsaoConclusao: { gte: hoje } }, orderBy: { previsaoConclusao: "asc" }, take: 1, select: { id: true, numero: true, status: true, previsaoConclusao: true } },
+        ordensServico: { where: comEscopo({ previsaoConclusao: { gte: hoje } }, filtroOrdens(u)), orderBy: { previsaoConclusao: "asc" }, take: 1, select: { id: true, numero: true, status: true, previsaoConclusao: true } },
         // Próximo vencimento: a cobrança em aberto mais antiga (a previsão do contrato ou a conta já liberada)
         contasReceber: {
           where: { status: { in: [...ABERTAS] }, dataVencimento: { not: null }, excluidaEm: null },
@@ -109,10 +118,10 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       dataFim: fim ? fim.toISOString() : null,
       status: c.status,
       vencido, vencendo,
-      proximoVencimento: c.contasReceber[0]?.dataVencimento
+      proximoVencimento: veCobrancas && c.contasReceber[0]?.dataVencimento
         ? { id: c.contasReceber[0].id, data: c.contasReceber[0].dataVencimento.toISOString(), valor: saldoDaConta(c.contasReceber[0]), status: c.contasReceber[0].status }
         : null,
-      proximaOs: c.ordensServico[0]
+      proximaOs: veOs && c.ordensServico[0]
         ? { id: c.ordensServico[0].id, numero: c.ordensServico[0].numero, status: c.ordensServico[0].status, previsaoConclusao: c.ordensServico[0].previsaoConclusao?.toISOString() ?? null }
         : null,
     };
@@ -132,6 +141,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
         vencendo: cartoes.vencendo.q, vencidos: cartoes.vencidos.q, diasAviso, cartoes,
       }}
       hoje={hojeChave}
+      veCobrancas={veCobrancas}
       opcoesClientes={opcoesDeClientes(clientes)}
     />
     <BarraAcoesMassa />

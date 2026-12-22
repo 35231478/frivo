@@ -122,7 +122,7 @@ export async function verificarEsquecidas(empresaId: string, agora: Date = new D
     const tecnicos = await usuariosDosTecnicos(empresaId, tecnicosDaAtividade(a));
     await enviarPush({ empresaId, tipo: "ATIVIDADE_ESQUECIDA", alcance: "pessoal", usuarios: tecnicos, chave,
       mensagem: (q) => paraQuem(q, msgEsquecida(base, true, urlAppAtividade(a.id)), a.ordemServico.id) });
-    await enviarPush({ empresaId, tipo: "ATIVIDADE_ESQUECIDA", alcance: "escritorio", usuarios: escritorio.filter((u) => !tecnicos.includes(u)), chave,
+    await enviarPush({ empresaId, tipo: "ATIVIDADE_ESQUECIDA", alcance: "escritorio", registro: { tipo: "ordem", id: a.ordemServico.id }, usuarios: escritorio.filter((u) => !tecnicos.includes(u)), chave,
       mensagem: msgEsquecida(base, false, urlOs(a.ordemServico.id)) });
     n++;
   }
@@ -201,7 +201,7 @@ export async function notificarAceite(empresaId: string, osId: string) {
   const tecnicos = sem(daOs.usuarios);
   const chave = `aceite:${osId}`;
   await enviarPush({ empresaId, tipo: "ACEITE", alcance: "pessoal", usuarios: tecnicos, chave, mensagem: (q) => msgAceite(resumo, urlPara(q, daOs.urlApp, osId)) });
-  return enviarPush({ empresaId, tipo: "ACEITE", alcance: "escritorio", usuarios: sem(await usuariosComAparelho(empresaId)).filter((u) => !tecnicos.includes(u)), chave, mensagem: msgAceite(resumo, urlOs(osId)) });
+  return enviarPush({ empresaId, tipo: "ACEITE", alcance: "escritorio", registro: { tipo: "ordem", id: osId }, usuarios: sem(await usuariosComAparelho(empresaId)).filter((u) => !tecnicos.includes(u)), chave, mensagem: msgAceite(resumo, urlOs(osId)) });
 }
 
 /**
@@ -447,7 +447,7 @@ export async function notificarDespesa(e: EventoDespesa) {
 export async function notificarSolicitacaoPortal(empresaId: string, osId: string) {
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, numero: true, chamadoNumero: true, descricao: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
   if (!os) return null;
-  return enviarPush({ empresaId, tipo: "SOLICITACAO_PORTAL", alcance: "escritorio", usuarios: await usuariosComAparelho(empresaId), chave: `portal:${os.id}`,
+  return enviarPush({ empresaId, tipo: "SOLICITACAO_PORTAL", alcance: "escritorio", registro: { tipo: "ordem", id: os.id }, usuarios: await usuariosComAparelho(empresaId), chave: `portal:${os.id}`,
     mensagem: msgSolicitacaoPortal({ osId: os.id, osNumero: os.chamadoNumero ?? os.numero, cliente: nomeCliente(os.cliente), descricao: os.descricao }) });
 }
 
@@ -455,14 +455,14 @@ export async function notificarSolicitacaoPortal(empresaId: string, osId: string
 export async function notificarRespostaPortal(empresaId: string, osId: string, comentarioId: string, texto: string) {
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, numero: true, chamadoNumero: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
   if (!os) return null;
-  return enviarPush({ empresaId, tipo: "SOLICITACAO_PORTAL", alcance: "escritorio", usuarios: await usuariosComAparelho(empresaId), chave: `portal-resposta:${comentarioId}`,
+  return enviarPush({ empresaId, tipo: "SOLICITACAO_PORTAL", alcance: "escritorio", registro: { tipo: "ordem", id: os.id }, usuarios: await usuariosComAparelho(empresaId), chave: `portal-resposta:${comentarioId}`,
     mensagem: msgRespostaPortal({ osId: os.id, osNumero: os.chamadoNumero ?? os.numero, cliente: nomeCliente(os.cliente), texto }) });
 }
 
 export async function notificarRespostaOrcamento(empresaId: string, orcamentoId: string) {
   const o = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { id: true, codigo: true, status: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
   if (!o || (o.status !== "APROVADO" && o.status !== "REPROVADO")) return null;
-  return enviarPush({ empresaId, tipo: "ORCAMENTO_RESPOSTA", alcance: "escritorio", usuarios: await usuariosComAparelho(empresaId), chave: `orcamento:${o.id}:${o.status}`,
+  return enviarPush({ empresaId, tipo: "ORCAMENTO_RESPOSTA", alcance: "escritorio", registro: { tipo: "orcamento", id: o.id }, usuarios: await usuariosComAparelho(empresaId), chave: `orcamento:${o.id}:${o.status}`,
     mensagem: msgRespostaOrcamento({ id: o.id, codigo: o.codigo, cliente: nomeCliente(o.cliente), aprovado: o.status === "APROVADO" }) });
 }
 
@@ -470,7 +470,7 @@ export async function notificarRespostaOrcamento(empresaId: string, orcamentoId:
 export async function notificarAjusteOrcamento(empresaId: string, orcamentoId: string, quem: string | null, eventoId: string) {
   const o = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { id: true, codigo: true, status: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
   if (!o || o.status !== "RASCUNHO") return null;
-  return enviarPush({ empresaId, tipo: "ORCAMENTO_RESPOSTA", alcance: "escritorio", usuarios: await usuariosComAparelho(empresaId), chave: `orcamento:${o.id}:AJUSTE:${eventoId}`,
+  return enviarPush({ empresaId, tipo: "ORCAMENTO_RESPOSTA", alcance: "escritorio", registro: { tipo: "orcamento", id: o.id }, usuarios: await usuariosComAparelho(empresaId), chave: `orcamento:${o.id}:AJUSTE:${eventoId}`,
     mensagem: msgAjusteOrcamento({ id: o.id, codigo: o.codigo, cliente: nomeCliente(o.cliente), quem }) });
 }
 
@@ -483,7 +483,7 @@ export async function notificarPedidoRecebido(empresaId: string, pedidoId: strin
   const url = p.osPropostas.length === 1 && !p.orcamentosPropostos.length ? urlOs(p.osPropostas[0])
     : !p.osPropostas.length && p.orcamentosPropostos.length === 1 ? `/orcamentos/${p.orcamentosPropostos[0]}`
     : "/ordens?pedido=conferir&periodo=todos";
-  return enviarPush({ empresaId, tipo: "PEDIDO_CLIENTE", alcance: "escritorio", usuarios: await usuariosComAparelho(empresaId), chave: `pedido-cliente:${p.id}`,
+  return enviarPush({ empresaId, tipo: "PEDIDO_CLIENTE", alcance: "escritorio", registro: { tipo: "pedido", id: p.id }, usuarios: await usuariosComAparelho(empresaId), chave: `pedido-cliente:${p.id}`,
     mensagem: msgPedidoRecebido({ pedidoId: p.id, numero: p.numero, cliente: nomeCliente(p.cliente), itens, url }) });
 }
 
@@ -495,7 +495,7 @@ export function notificarImpedimento(pausaId: string) {
       atividade: { select: { ordemServicoId: true, ordemServico: { select: { numero: true } }, tecnico: { select: { nome: true } } } },
     } });
     if (!p || !p.impedimento) return;
-    await enviarPush({ empresaId: p.empresaId, tipo: "IMPEDIMENTO", alcance: "escritorio", usuarios: await usuariosComAparelho(p.empresaId), chave: `impedimento:${pausaId}`,
+    await enviarPush({ empresaId: p.empresaId, tipo: "IMPEDIMENTO", alcance: "escritorio", registro: { tipo: "ordem", id: p.atividade.ordemServicoId }, usuarios: await usuariosComAparelho(p.empresaId), chave: `impedimento:${pausaId}`,
       mensagem: msgImpedimento({ osNumero: p.atividade.ordemServico.numero, tecnico: p.atividade.tecnico?.nome, motivo: p.motivo, observacao: p.observacao, osId: p.atividade.ordemServicoId }) });
   });
 }

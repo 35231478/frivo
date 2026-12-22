@@ -13,6 +13,7 @@ import { lerPeriodo } from "@/lib/periodo";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import { saldoPrevisto } from "@/lib/financeiro/fluxo-caixa";
 import { linhasMedicaoCompleta, rotuloMedicao } from "@/lib/faturamento/fatura";
+import { contratoDasLinhas } from "@/lib/faturamento/partes-por-contrato";
 import { cancelarParcelas, faixasDeDias, reajustarParcelas, recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
 import { proximoNumero } from "@/lib/numeracao-server";
@@ -159,8 +160,16 @@ async function repartirPorContrato(
 
   const bruto = new Map(daMedicao.map((id) => [id, 0]));
   let semContrato = 0;
-  for (const it of itens) {
-    const id = daLinha(it) ?? it.ordemServico?.contratoId ?? it.osItem?.ordemServico.contratoId ?? null;
+  // FX-21: a linha que ainda ficou sem contrato (a OS, o item com outro valor) pela regra de partes-por-contrato
+  const donos = contratoDasLinhas(
+    itens.map((it) => ({
+      descricao: it.descricao, valorTotal: Number(it.valorTotal), contratoDaOsId: it.ordemServico?.contratoId ?? it.osItem?.ordemServico.contratoId ?? null,
+      deOs: !!(it.ordemServicoId || it.osItemId), deOrcamento: !!it.orcamentoId,
+    })),
+    contratos.filter((c) => bruto.has(c.id)), ano, mes,
+  );
+  for (const [i, it] of itens.entries()) {
+    const id = daLinha(it) ?? donos[i];
     if (id && bruto.has(id)) bruto.set(id, bruto.get(id)! + Number(it.valorTotal));
     else semContrato += Number(it.valorTotal);
   }

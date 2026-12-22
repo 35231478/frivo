@@ -26,6 +26,7 @@ import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { FERRAMENTAS_FASE1 } from "@/lib/ia/ferramentas-fase1";
 import { LABELS_STATUS_CONTRATO, LABELS_TIPO_CONTRATO } from "@/lib/utils";
 import { FERRAMENTAS_ACOES } from "@/lib/ia/ferramentas-acoes";
+import { FERRAMENTAS_SEMANA } from "@/lib/ia/ferramentas-semana";
 
 export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base";
 
@@ -220,8 +221,8 @@ export const FERRAMENTAS: Ferramenta[] = [
         prisma.ordemServico.count({ where: comEscopo({ empresaId: E, status: { in: [...ABERTAS] } }, escopoOs(ctx)) }),
         prisma.ordemServico.count({ where: comEscopo({ empresaId: E, status: { in: [...ABERTAS] }, OR: whereOsAtrasada(agora).OR }, escopoOs(ctx)) }),
         prisma.ordemServico.count({ where: comEscopo({ empresaId: E, status: "CONCLUIDA", dataConclusao: { gte: ini, lt: fim } }, escopoOs(ctx)) }),
-        prisma.atividadeOs.count({ where: { empresaId: E, dataAgendada: { gte: ini, lt: fim }, status: { not: "CANCELADA" } } }),
-        prisma.atividadeOs.groupBy({ by: ["tecnicoId", "status"], where: { empresaId: E, dataAgendada: { gte: ini, lt: fim }, status: { not: "CANCELADA" } }, _count: { _all: true } }),
+        prisma.atividadeOs.count({ where: { empresaId: E, ordemServico: escopoOs(ctx), dataAgendada: { gte: ini, lt: fim }, status: { not: "CANCELADA" } } }),
+        prisma.atividadeOs.groupBy({ by: ["tecnicoId", "status"], where: { empresaId: E, ordemServico: escopoOs(ctx), dataAgendada: { gte: ini, lt: fim }, status: { not: "CANCELADA" } }, _count: { _all: true } }),
       ]);
       const ids = [...new Set(porTecnico.map((g) => g.tecnicoId).filter((x): x is string => !!x))];
       const tecs = ids.length ? await prisma.tecnico.findMany({ where: { empresaId: E, id: { in: ids } }, select: { id: true, nome: true } }) : [];
@@ -283,7 +284,7 @@ export const FERRAMENTAS: Ferramenta[] = [
         select: {
           id: true, nome: true, nomeFantasia: true, cpfCnpj: true, email: true, telefone: true, ativo: true,
           unidades: { where: { ativo: true }, take: 3, select: { nome: true, cidade: true, estado: true } },
-          _count: { select: { contratos: { where: { status: "ATIVO" } }, ordensServico: { where: { status: { in: [...ABERTAS] } } } } },
+          _count: { select: { contratos: { where: { status: "ATIVO" } }, ordensServico: { where: comEscopo({ status: { in: [...ABERTAS] } }, escopoOs(ctx)) } } },
         },
       });
       return {
@@ -291,7 +292,8 @@ export const FERRAMENTAS: Ferramenta[] = [
         clientes: lista.map((c) => ({
           nome: c.nome, nomeFantasia: c.nomeFantasia, documento: c.cpfCnpj, email: c.email, telefone: c.telefone, ativo: c.ativo,
           locais: c.unidades.map((u) => [u.nome, u.cidade, u.estado].filter(Boolean).join(" - ")),
-          contratosAtivos: c._count.contratos, osAbertas: c._count.ordensServico,
+          ...(podeCtx(ctx, "contratos", "visualizar") && { contratosAtivos: c._count.contratos }),
+          ...(podeCtx(ctx, "ordens", "visualizar") && { osAbertas: c._count.ordensServico }),
         })),
       };
     },
@@ -358,6 +360,8 @@ export const FERRAMENTAS: Ferramenta[] = [
   ...FERRAMENTAS_FASE1,
   // Fase 5: só preparam (nível 2); gravar é o Confirmar da tela
   ...FERRAMENTAS_ACOES,
+  // Fase 6: Sua semana (consulta e regra; as ações vêm preparadas como as da Fase 5)
+  ...FERRAMENTAS_SEMANA,
 ];
 
 const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
@@ -371,7 +375,9 @@ export function podeUsar(f: Pick<Ferramenta, "exige" | "mostraValores">, ctx: Co
 
 /** Ferramentas que este usuário pode usar (só elas são oferecidas à IA). */
 export function ferramentasDisponiveis(ctx: ContextoIA) {
-  return FERRAMENTAS.filter((f) => podeUsar(f, ctx));
+  const fs = FERRAMENTAS.filter((f) => podeUsar(f, ctx));
+  // Sua semana (Fase 6) serve vários assuntos e não pede permissão própria: sozinha, não abre o Frivo IA para o perfil
+  return fs.some((f) => f.nome !== "sua_semana") ? fs : [];
 }
 
 /** O id do módulo Frivo IA no catálogo (lib/modulos/catalogo): vendido à parte, nasce desligado. */

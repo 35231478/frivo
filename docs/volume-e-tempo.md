@@ -39,6 +39,8 @@ Saíram mais de 130 limites de leitura. Os que davam número errado ou escondiam
 | Planilha das respostas do formulário | 50.000 respostas | todas |
 | Histórico de alterações do formulário | 300 | todas |
 | Locais do cliente na OS aberta pelo técnico | 100 | todos |
+| Rotina que gera as OS do PMOC | 200 planos: o 201º nunca era gerado | todos |
+| Sua semana: PMOC, técnicos, visitas e equipamentos | 100, 200, 5.000 e 50 | todos |
 | Pesquisa sem acento | acima de 5.000 achados, ignorava o acento | 10.000 |
 | Orçamentos e chamados do portal | 300 e 500 | todos |
 | Históricos (equipamento, projeto, conta, PMOC, comissão, chat) | 12 a 500 | tudo; lista longa com "Mostrar mais" |

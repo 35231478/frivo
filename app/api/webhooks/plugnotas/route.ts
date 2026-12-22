@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { receberAviso } from "@/lib/nfse/webhook-server";
 import { segredoDaChamada } from "@/lib/nfse/webhook";
+import { registrarAviso } from "@/lib/rotinas/servidor";
 
 /**
  * Aviso automático (webhook) de NFS-e do PlugNotas. A URL cadastrada lá leva ?token=<segredo da
@@ -25,9 +26,22 @@ export async function POST(req: NextRequest) {
   let corpo: unknown = null;
   try { corpo = bruto ? JSON.parse(bruto) : null; } catch { corpo = null; }
 
-  const r = await receberAviso(segredo, corpo);
+  // Rotinas: cada aviso deixa o estado da empresa (o último que deu certo, a falha e quantas seguidas). Erro
+  // inesperado responde 500, e o PlugNotas manda de novo; a reconciliação diária cobre o que não voltar
+  let r: Awaited<ReturnType<typeof receberAviso>>;
+  try {
+    r = await receberAviso(segredo, corpo);
+  } catch (e) {
+    console.error("[plugnotas] aviso", e instanceof Error ? e.message : e);
+    await registrarAviso("aviso-plugnotas", null, { ok: false, erro: e });
+    return NextResponse.json({ ok: false }, { status: 500 });
+  }
   if (!r) return NextResponse.json({ erro: "token inválido" }, { status: 401 });
-  if (r.falhas > 0) return NextResponse.json({ ok: false, consultadas: r.consultadas }, { status: 503 });
+  if (r.falhas > 0) {
+    await registrarAviso("aviso-plugnotas", r.empresaId, { ok: false, erro: new Error("O PlugNotas não respondeu à consulta (fora do ar ou lento).") });
+    return NextResponse.json({ ok: false, consultadas: r.consultadas }, { status: 503 });
+  }
+  await registrarAviso("aviso-plugnotas", r.empresaId, { ok: true });
   return NextResponse.json({ ok: true, consultadas: r.consultadas });
 }
 

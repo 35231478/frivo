@@ -23,7 +23,8 @@ const ITENS = [
 export function MobileBottomNav() {
   const pathname = usePathname();
   const { pode } = usePermissoes();
-  const itens = ITENS.filter((i) => pode(i.modulo));
+  // A Agenda mostra as OS: pede também OS › Visualizar
+  const itens = ITENS.filter((i) => pode(i.modulo) && (i.modulo !== "calendario" || pode("ordens")));
 
   return (
     <nav aria-label="Navegação principal" className="lg:hidden print:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-surface-border safe-bottom">

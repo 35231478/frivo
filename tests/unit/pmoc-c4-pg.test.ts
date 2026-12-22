@@ -40,7 +40,7 @@ async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: strin
     status: res.status, tipo, headers: res.headers,
     json: tipo.includes("json") ? await res.json() : null,
     bytes: tipo.includes("pdf") ? new Uint8Array(await res.arrayBuffer()) : null,
-    texto: tipo.includes("text/plain") ? await res.text() : null,
+    texto: tipo.includes("text/") ? await res.text() : null,
   };
 }
 const RT = { rtNome: "Eng. Paula Rezende (fictícia)", rtCrea: "CREA-GO 000000", artNumero: "ART-0000-FICT" };
@@ -173,7 +173,7 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
     expect(await textoDoPdf(publico.bytes!)).toContain("Rita Campos (fictícia)");
     // mês que ainda não começou, mês fora da vigência e token errado: indisponível
     for (const [token, mes] of [[tokenPublico, "2027-04"], [tokenPublico, "2026-10"], [tokenPublico, "abc"], ["x".repeat(32), "2027-02"], ["curto", "2027-02"]])
-      expect(await chamar("publico", "GET", { token, mes }), `${token} ${mes}`).toMatchObject({ status: 404, texto: "Relatório indisponível. Peça um novo link a quem enviou." });
+      expect(await chamar("publico", "GET", { token, mes }), `${token} ${mes}`).toMatchObject({ status: 404, texto: expect.stringMatching(/Relatório indisponível[\s\S]*Peça um novo link a quem enviou\./) });
     // o plano voltou para rascunho ou foi inativado: o link para de abrir
     await prisma.pmoc.update({ where: { id }, data: { ativo: false } });
     expect((await chamar("publico", "GET", { token: tokenPublico, mes: "2027-02" })).status).toBe(404);

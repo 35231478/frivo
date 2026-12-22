@@ -29,11 +29,12 @@ import {
   mensagemParaHtml, modoEfetivo, montarMensagem, textoQuantidade, tituloPrevia,
   type CanalEnvio, type ConfigEnvio, type DadosMensagem, type SituacaoEnvio,
 } from "@/lib/relatorio-envio/regras";
+import { TEMPLATE_AUTOMATICO, TEMPLATE_RELATORIO, modeloDoAutomatico } from "@/lib/relatorio-envio/modelo";
 
 export class ErroEnvio extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
-export const TEMPLATE_RELATORIO = "RELATORIO_SERVICO";
+export { TEMPLATE_RELATORIO };
 export const ACAO_ENVIADO = "Relatório enviado ao cliente";
 export const ACAO_NAO_ENVIADO = "Relatório ao cliente não enviado";
 export const ACAO_WHATSAPP = "Relatório preparado no WhatsApp";
@@ -272,6 +273,12 @@ const trilha = (a: Atividade, usuarioId: string | null, acao: string, detalhes: 
   });
 const quemRecebe = (alvo: Alvo) => (alvo.nome ? `${alvo.nome} (${alvo.destino})` : alvo.destino);
 
+/** Automático: o modelo OS concluída da empresa, quando vale (lib/relatorio-envio/modelo); o resto, o Relatório de serviço */
+async function modeloDoEmail(empresaId: string, automatico: boolean): Promise<string> {
+  if (!automatico) return TEMPLATE_RELATORIO;
+  return modeloDoAutomatico(await prisma.emailTemplate.findMany({ where: { empresaId, tipo: { in: [TEMPLATE_RELATORIO, TEMPLATE_AUTOMATICO] } }, select: { tipo: true, assunto: true, corpo: true, ativo: true } }));
+}
+
 async function enviarUmEmail(a: Atividade, alvo: Alvo, quem: { usuarioId: string | null; automatico: boolean }, origem: string, modelo: string | null): Promise<ResultadoEnvio | null> {
   const r = await reservar(a, "EMAIL", alvo, quem);
   if (!r) return null;
@@ -281,7 +288,7 @@ async function enviarUmEmail(a: Atividade, alvo: Alvo, quem: { usuarioId: string
   let envio: { ok: boolean; erro?: string };
   try {
     envio = await enviarEmail(a.empresaId, {
-      tipo: TEMPLATE_RELATORIO, para: alvo.destino, referenciaId: a.ordemServico.id, referenciaTipo: "OrdemServico",
+      tipo: await modeloDoEmail(a.empresaId, quem.automatico), para: alvo.destino, referenciaId: a.ordemServico.id, referenciaTipo: "OrdemServico",
       variaveis: { cliente_nome: limpo(cliente.nomeFantasia) || cliente.nome, contato_nome: limpo(alvo.nome), numero_os: limpo(a.ordemServico.chamadoNumero) || a.ordemServico.numero, link_documento: url, mensagem_relatorio: mensagemParaHtml(texto, url) },
     });
   } catch (e) {

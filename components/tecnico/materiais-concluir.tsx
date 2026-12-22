@@ -28,6 +28,7 @@ import {
   type LinhaPrevista,
 } from "@/lib/tecnico/materiais-concluir";
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
+import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
 import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
 
 type Registrar = (ops: NovaOperacao[]) => Promise<void>;
@@ -41,10 +42,20 @@ const lerQtd = (v: string) => lerNumero(v) ?? Number.NaN;
 const qtdOk = (n: number) => Number.isFinite(n) && n > 0 && n <= QTD_MAX;
 const ACAO_BARRA = "flex-1 min-w-0 min-h-[48px] px-2 py-2.5 text-base font-semibold text-ink inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target";
 
-/** A lista inicial do passo: o previsto, com o nome de cada equipamento atendido */
-export function linhasIniciais(x: ExecucaoTela, mp: MaterialPadraoRetrato | null | undefined): LinhaPasso[] {
+/**
+ * A lista inicial do passo: o previsto, com o nome de cada equipamento atendido. `planejado`: o material planejado da
+ * OS (o mesmo do "O que levar"); o produto do catálogo que o previsto não traz entra como geral da atividade.
+ * Dia inteiro simulado (22/12): a OS urgente tinha o gás no "O que levar" e o passo abria vazio; quem não lembrasse de
+ * procurar concluía sem lançar. A TRAVA não conta o planejado (a conta é a do servidor: previstosQueTravam).
+ */
+export function linhasIniciais(x: ExecucaoTela, mp: MaterialPadraoRetrato | null | undefined, planejado?: readonly MaterialPrevisto[] | null): LinhaPasso[] {
   const equips = (x.equipamentos ?? []).map((e) => ({ id: e.equipamento.id, titulo: e.equipamento.titulo, feito: e.feito }));
-  return previstoAoConcluir(mp, equips).map((l) => ({ ...l, texto: mostrarQtd(l.quantidade), doCliente: false }));
+  const previsto = previstoAoConcluir(mp, equips);
+  const ja = new Set(previsto.map((l) => l.produtoId));
+  const daOs: LinhaPrevista[] = (planejado ?? [])
+    .filter((m): m is MaterialPrevisto & { produtoId: string } => !!m.produtoId && m.quantidade > 0 && !ja.has(m.produtoId))
+    .map((m) => ({ chave: `geral|${m.produtoId}`, equipamentoId: null, equipamento: null, produtoId: m.produtoId, nome: m.descricao, unidade: m.unidade, quantidade: arred(m.quantidade) }));
+  return [...previsto, ...daOs].map((l) => ({ ...l, texto: mostrarQtd(l.quantidade), doCliente: false }));
 }
 
 /**
@@ -87,15 +98,17 @@ function porEquipamento<T extends { equipamentoId: string | null }>(linhas: read
   return [...grupos.filter((g) => g.id !== null), ...grupos.filter((g) => g.id === null)];
 }
 
-export function PassoMateriais({ x, mp, registrar, onPendente }: {
+export function PassoMateriais({ x, mp, registrar, onPendente, planejado }: {
   x: ExecucaoTela; mp: MaterialPadraoRetrato | null | undefined; registrar: Registrar;
+  /** O material planejado da OS ("O que levar"), já sem a OS dividida em visitas (quem chama decide) */
+  planejado?: readonly MaterialPrevisto[] | null;
   /** QA-64: o que está na lista e ainda não foi lançado (o Concluir grava antes de concluir) */
   onPendente?: (p: MaterialPendente) => void;
 }) {
   const modo = modoMateriais(x.atividade.tipoOs);
   const lancados = x.materiais ?? [];
   const estado = estadoDoPasso({ materiais: lancados.length, semMaterial: !!x.semMaterial });
-  const [iniciais] = useState<LinhaPasso[]>(() => linhasIniciais(x, mp));
+  const [iniciais] = useState<LinhaPasso[]>(() => linhasIniciais(x, mp, planejado));
   const [linhas, setLinhas] = useState<LinhaPasso[]>(iniciais);
   // QA-64: avisa o Concluir do que ficou na lista sem lançar (só no "a confirmar": lançado ou "Não usei" não deixa nada)
   const tocadas = mostraPassoMateriais(modo) && estado === "a-confirmar" ? linhasTocadas(linhas, iniciais) : [];
@@ -261,8 +274,10 @@ function LinhaDoPasso({ l, x, catalogo, onMudar }: { l: LinhaPasso; x: ExecucaoT
   const falta = saldo && arred(n) > saldo.disponivel;
   return (
     <li className="px-3 py-2 space-y-1.5" data-linha-material-padrao={l.chave}>
+      {/* Dia inteiro simulado (2ª rodada, 22/12): ao lado dos botões, a 390 px, "Gás refrigerante R-32 (cilindro 9 kg)" e
+          "Gás refrigerante R-410A…" viravam os dois "Gás refrigerant…": o nome inteiro fica numa linha própria */}
+      <p className="text-base text-ink leading-snug break-words" data-nome-material-padrao>{l.nome}</p>
       <div className="flex items-center gap-1.5">
-        <span className="min-w-0 flex-1 text-base text-ink line-clamp-2 leading-snug" title={l.nome} data-nome-material-padrao>{l.nome}</span>
         <button type="button" onClick={() => onMudar((a) => ({ ...a, texto: mostrarQtd(maisMenos(lerQtd(a.texto), a.unidade, -1)) }))} aria-label={`Menos ${rotulo} de ${l.nome}`} data-menos-material
           className="w-11 h-11 shrink-0 rounded-card border border-surface-border bg-white inline-flex items-center justify-center active:bg-surface-alt touch-target"><Minus className="w-5 h-5" aria-hidden /></button>
         <input inputMode="decimal" autoComplete="off" value={l.texto} onChange={(e) => onMudar((a) => ({ ...a, texto: e.target.value }))}
@@ -270,11 +285,11 @@ function LinhaDoPasso({ l, x, catalogo, onMudar }: { l: LinhaPasso; x: ExecucaoT
           className={cn("w-14 shrink-0 rounded-card border bg-white px-1 py-2 text-base font-semibold text-center tabular-nums", ruim ? "border-atrasado ring-1 ring-atrasado" : "border-surface-border")} />
         <button type="button" onClick={() => onMudar((a) => ({ ...a, texto: mostrarQtd(maisMenos(lerQtd(a.texto), a.unidade, 1)) }))} aria-label={`Mais ${rotulo} de ${l.nome}`} data-mais-material
           className="w-11 h-11 shrink-0 rounded-card border border-surface-border bg-white inline-flex items-center justify-center active:bg-surface-alt touch-target"><Plus className="w-5 h-5" aria-hidden /></button>
+        <span className="min-w-0 truncate text-sm text-ink-muted tabular-nums" data-unidade-material-padrao>{l.unidade}</span>
         <button type="button" onClick={() => onMudar(() => null)} aria-label={`Tirar ${l.nome}${l.equipamento ? ` de ${l.equipamento}` : ""}`} data-tirar-material-padrao
-          className="w-10 h-11 shrink-0 inline-flex items-center justify-center rounded-card text-ink-muted active:bg-surface-alt touch-target"><X className="w-5 h-5" aria-hidden /></button>
+          className="ml-auto w-10 h-11 shrink-0 inline-flex items-center justify-center rounded-card text-ink-muted active:bg-surface-alt touch-target"><X className="w-5 h-5" aria-hidden /></button>
       </div>
       <div className="flex items-center gap-3">
-        <span className="text-sm text-ink-muted tabular-nums" data-unidade-material-padrao>{l.unidade}</span>
         <BotaoDoCliente ativo={l.doCliente} onTrocar={() => onMudar((a) => ({ ...a, doCliente: !a.doCliente }))} chave={l.chave} compacto />
         {/* A18 (varredura): âmbar é só do prazo; o saldo curto é aviso neutro, como no lançamento de material */}
         {falta && <span className="text-sm font-semibold text-ink" data-saldo-insuficiente>Saldo {textoQuantidade(Math.max(0, saldo.disponivel), l.unidade)}</span>}

@@ -1,3 +1,4 @@
+import { quebraDaLinha } from "@/components/documento/texto-corrido";
 import {
   formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone,
   LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, LABELS_TIPO_MEDICAO, nomeMes, cn,
@@ -160,26 +161,27 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
       {/* Itens */}
       <div className="py-5">
         <p className="text-xs uppercase tracking-wider text-ink-muted mb-3 break-after-avoid">Itens</p>
-        {/* A tabela rola dentro do bloco no celular, sem alargar a página */}
+        {/* Celular: Qtd e Unitário vão para baixo da descrição e o Total fica à vista (antes a tabela rolava e o escondia) */}
         <div className="overflow-x-auto print:overflow-visible" data-itens-rolagem>
-        <table className="w-full min-w-[30rem] text-sm print:text-[11px]">
+        <table className="w-full text-sm print:text-[11px]">
           <thead className="[display:table-header-group]">
             <tr className="bg-surface-alt border-b border-surface-border print:[print-color-adjust:exact]">
               <th className="text-left px-3 py-2 font-semibold text-ink-muted text-xs uppercase">Descrição</th>
-              <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase w-16">Qtd</th>
-              <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase w-28">Unitário</th>
-              <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase w-32">Total</th>
+              <th className="hidden sm:table-cell text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase w-16">Qtd</th>
+              <th className="hidden sm:table-cell text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase w-28">Unitário</th>
+              <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase w-24 sm:w-32">Total</th>
             </tr>
           </thead>
           <tbody>
             {medicao.itens.map((it, i) => (
-              <tr key={i} className="border-b border-surface-border break-inside-avoid" data-linha-item>
-                <td className="px-3 py-2.5 print:py-1.5 text-ink">
+              <tr key={i} className={`border-b border-surface-border ${quebraDaLinha(it.descricao)}`} data-linha-item>
+                <td className="px-3 py-2.5 print:py-1.5 text-ink [overflow-wrap:anywhere]">
                   {it.descricao}
+                  <p className="sm:hidden text-xs text-ink-muted tabular-nums" data-qtd-unitario-celular>{qtds[i]} × {formatarMoeda(n(it.valorUnitario))}</p>
                   {it.observacao && <p className="text-xs text-ink-muted italic">{it.observacao}</p>}
                 </td>
-                <td className="px-3 py-2.5 print:py-1.5 text-right tabular-nums text-ink-muted whitespace-nowrap" data-qtd>{qtds[i]}</td>
-                <td className="px-3 py-2.5 print:py-1.5 text-right tabular-nums text-ink-muted whitespace-nowrap">{formatarMoeda(n(it.valorUnitario))}</td>
+                <td className="hidden sm:table-cell px-3 py-2.5 print:py-1.5 text-right tabular-nums text-ink-muted whitespace-nowrap" data-qtd>{qtds[i]}</td>
+                <td className="hidden sm:table-cell px-3 py-2.5 print:py-1.5 text-right tabular-nums text-ink-muted whitespace-nowrap">{formatarMoeda(n(it.valorUnitario))}</td>
                 <td className="px-3 py-2.5 print:py-1.5 text-right tabular-nums font-semibold text-ink whitespace-nowrap">{formatarMoeda(n(it.valorTotal))}</td>
               </tr>
             ))}
