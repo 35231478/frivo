@@ -17,10 +17,10 @@ testes de banco em `tests/unit/criar-editar-excluir-pg.test.ts`. Clientes e Forn
 | Atividade da OS | sim | sim | sim | arquiva | sim | sim | sim | sim |
 | Etapa com prazo da OS | sim | sim | — | cancela | — | **novo**, volta e retoma | **novo** | sim |
 | Serviço adicional | sim | **novo** | — | — | **novo** | sim, volta a avaliar | **novo** | sim |
-| Comentário externo da OS | sim | regra | — | — | **novo** | — | **novo** | sim |
+| Comentário externo da OS | sim | regra; o cliente corrige o dele em 15 min | — | — | **novo** | — | **novo** | sim |
 | Anotação interna | sim | **novo** | — | descarta | regra | **novo**, reabre a descartada | sim | sim |
 | Foto e anexo da OS | sim | sim, legenda | — | — | sim | — | sim | sim |
-| Mensagem do chat | sim | decisão | — | — | decisão | — | — | sim |
+| Mensagem do chat | sim | regra | — | — | **novo**, em 15 min | — | — | sim |
 | Equipamento | sim | sim | sim | sim | **novo** | — | **novo** | sim |
 | Etiqueta QR | sim | sim | — | cancela | regra | regra | sim | sim |
 | Veículo | sim | sim | — | sim | **novo** | — | **novo** | sim |
@@ -70,8 +70,8 @@ testes de banco em `tests/unit/criar-editar-excluir-pg.test.ts`. Clientes e Forn
 | Conta financeira e transferência | sim | sim | — | sim | sim | sim | sim | sim |
 | Conciliação e regra automática | sim | sim | — | — | sim | sim | sim | sim |
 | Importação de extrato | falta | — | — | — | falta | falta | — | — |
-| Despesa de campo | sim | decisão | — | — | sim | **novo**, reabre a recusada | sim | sim |
-| Comissão estornada na revisão | sim | — | — | — | — | regra | falta | sim |
+| Despesa de campo | sim | **novo**, valor e categoria | — | — | sim | **novo**, reabre a recusada | sim | sim |
+| Comissão estornada na revisão | sim | — | — | — | — | **novo**, até o mês fechar | sim | sim |
 | Regra de comissão | sim | sim | falta | sim | **novo** | — | **novo** | sim |
 
 ### Compras e estoque
@@ -174,7 +174,7 @@ testes de banco em `tests/unit/criar-editar-excluir-pg.test.ts`. Clientes e Forn
 - Movimento manual de estoque e nota autorizada se corrigem com o lançamento contrário.
 - Contrato gerado por orçamento, PMOC já publicado e orçamento já enviado não se excluem.
 - Série da NF-e não se exclui: o número já usado não pode voltar.
-- A decisão da revisão de comissão não muda depois de tomada.
+- A mensagem do chat não se edita: exclui-se em até 15 minutos.
 - Etiqueta QR e admissão canceladas não voltam: cria-se outra.
 
 ## O que ficou de fora
@@ -190,10 +190,16 @@ Por ordem do que mais atrapalha:
 9. Motivo que falta: ART encerrada, pendência da obra, nota de compra lançada, contagem já contada, grupo de categoria.
 
 ## Decisões do dono
-- Portal: o cliente pode cancelar o próprio chamado, corrigir o comentário e retirar o pedido em conferência?
-- Chat da OS: editar ou apagar mensagem? Hoje não, por decisão registrada em `docs/chat-1.md`.
-- Despesa de campo: o escritório pode corrigir valor e categoria? Hoje só aprova, recusa ou exclui.
-- Revisão de comissão: rever a decisão antes do fechamento do mês?
+Tomadas em 22/12/2026 e feitas em seguida:
+- **Portal:** o cliente cancela o chamado que abriu enquanto ninguém saiu para atender, corrige o próprio comentário em até 15 minutos e retira o pedido em conferência. A empresa é avisada nos três casos.
+- **Chat:** sem editar. O autor exclui a própria mensagem em até 15 minutos e fica "Mensagem apagada".
+- **Despesa de campo:** o escritório corrige valor e categoria antes de pagar, com o motivo. O valor original fica no histórico e o técnico é avisado.
+- **Comissão:** a decisão da revisão pode ser trocada até o mês fechar, com o registro de quem trocou.
+
+Como cada uma foi lida:
+- "Saiu para atender" é o toque em "A caminho" ou "Cheguei", ou o serviço iniciado. Só quem abriu o chamado cancela.
+- Despesa do bolso já aprovada: a conta do reembolso acompanha o valor novo, até ser paga. Paga pela empresa: a conta nasce paga, então primeiro se desaprova.
+- O mês da comissão é o da decisão. Também trava se o acerto dela já entrou num fechamento. Com o mês reaberto, volta a trocar.
 
 ## Em outros PRs abertos
 Filtro salvo ([35231478/frivo#1326](https://github.com/35231478/frivo/pull/1326)), linha da lista de contratos ([35231478/frivo#1285](https://github.com/35231478/frivo/pull/1285)), versões do orçamento ([35231478/frivo#1329](https://github.com/35231478/frivo/pull/1329) e [35231478/frivo#1304](https://github.com/35231478/frivo/pull/1304)) e licitações ([35231478/frivo#1351](https://github.com/35231478/frivo/pull/1351)).

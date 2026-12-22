@@ -246,6 +246,11 @@ export function msgDespesa(a: { situacao: SituacaoDespesa; descricao?: string | 
   };
 }
 
+/** O escritório corrigiu o valor ou a categoria antes de pagar: o colaborador vê o valor novo e o motivo */
+export function msgDespesaCorrigida(a: { despesaId: string; descricao?: string | null; valor: number; motivo: string }, url: string): MensagemPush {
+  return { titulo: "Despesa corrigida pelo escritório", corpo: juntar(curto(a.descricao, 60), new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(a.valor), `Motivo: ${curto(a.motivo, 60)}`), url, tag: `despesa-corrigida-${a.despesaId}`, acao: "Ver" };
+}
+
 export function msgSolicitacaoPortal(a: { osId: string; osNumero: string; cliente?: string | null; descricao?: string | null }): MensagemPush {
   return { titulo: `Chamado novo do portal: ${a.osNumero}`, corpo: juntar(a.cliente, curto(a.descricao, 100)), url: urlOs(a.osId), tag: `os-${a.osId}`, acao: "Abrir" };
 }
@@ -253,6 +258,14 @@ export function msgSolicitacaoPortal(a: { osId: string; osNumero: string; client
 /** Parte 16: o cliente respondeu no portal, na comunicação externa da OS (mesmo público do chamado novo do portal) */
 export function msgRespostaPortal(a: { osId: string; osNumero: string; cliente?: string | null; texto?: string | null }): MensagemPush {
   return { titulo: `Resposta do cliente no portal: ${a.osNumero}`, corpo: juntar(a.cliente, curto(a.texto, 100)), url: `${urlOs(a.osId)}?aba=comentarios`, tag: `os-${a.osId}-portal`, acao: "Abrir" };
+}
+
+/** O cliente desfez no portal o que ele mesmo fez (lib/portal/voltas): o mesmo público do chamado novo */
+export function msgCancelamentoPortal(a: { osId: string; osNumero: string; cliente?: string | null; motivo?: string | null }): MensagemPush {
+  return { titulo: `Chamado cancelado pelo cliente: ${a.osNumero}`, corpo: juntar(a.cliente, curto(a.motivo, 100)), url: urlOs(a.osId), tag: `os-${a.osId}`, acao: "Abrir" };
+}
+export function msgComentarioCorrigido(a: { osId: string; osNumero: string; cliente?: string | null; texto?: string | null }): MensagemPush {
+  return { titulo: `Resposta corrigida pelo cliente: ${a.osNumero}`, corpo: juntar(a.cliente, curto(a.texto, 100)), url: `${urlOs(a.osId)}?aba=comentarios`, tag: `os-${a.osId}-portal`, acao: "Abrir" };
 }
 
 /** ATENDIMENTO WHATSAPP (PR 5): a conversa passou do tempo da empresa sem resposta, ou sem virar OS */
@@ -302,6 +315,11 @@ export function msgPedidoRecebido(a: { pedidoId: string; numero: string; cliente
     corpo: juntar(a.cliente, `${a.itens} ${a.itens === 1 ? "serviço" : "serviços"} para conferir`),
     url: a.url, tag: `pedido-cliente-${a.pedidoId}`, acao: "Conferir",
   };
+}
+
+/** O cliente retirou o pedido antes da conferência: o aviso toma o lugar do "recebido" (a mesma tag) */
+export function msgPedidoRetirado(a: { pedidoId: string; numero: string; cliente?: string | null; url: string }): MensagemPush {
+  return { titulo: `Pedido retirado pelo cliente: nº ${curto(a.numero, 40)}`, corpo: juntar(a.cliente, "Não há mais o que conferir"), url: a.url, tag: `pedido-cliente-${a.pedidoId}`, acao: "Abrir" };
 }
 
 export const MSG_TESTE: MensagemPush = { titulo: "Notificações ligadas", corpo: "Este aparelho vai receber os avisos do Frivo, mesmo com o app fechado.", url: "/", tag: "teste" };

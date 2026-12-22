@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useFiltroUrl, useListagemUrl } from "@/components/listagem/use-listagem-url";
 import Link from "next/link";
-import { AlertTriangle, Ban, Check, CheckCircle2, Clock3, FastForward, FileSpreadsheet, Hourglass, Image as ImageIcon, Info, ListChecks, Loader2, MapPin, ScrollText, Tags, Trash2, Undo2, X } from "lucide-react";
+import { AlertTriangle, Ban, Check, CheckCircle2, Clock3, FastForward, FileSpreadsheet, Hourglass, Image as ImageIcon, Info, ListChecks, Loader2, MapPin, Pencil, ScrollText, Tags, Trash2, Undo2, X } from "lucide-react";
 import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
@@ -17,6 +17,7 @@ import { lerPaginacao, paramsDe } from "@/lib/listagem";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Drawer } from "@/components/ui/drawer";
+import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { InputData } from "@/components/ui/input-data";
@@ -26,7 +27,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { atualizarSino } from "@/lib/ui/sino";
 import { chaveHojeBR } from "@/lib/fuso";
 import {
-  CATEGORIAS_DESPESA, PAGAMENTO_ESCRITORIO,
+  CATEGORIAS_DESPESA, PAGAMENTO_ESCRITORIO, lerValor,
   type CategoriaDespesa, type MapaCategorias, type StatusDespesa,
 } from "@/lib/tecnico/despesas";
 import { semSinalDeAtencao } from "@/lib/reembolso/sinais";
@@ -86,6 +87,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
   const [aberta, setAberta] = useState<DespesaEscritorio | null>(null);
   const [aprovando, setAprovando] = useState<DespesaEscritorio | null>(null);
   const [recusando, setRecusando] = useState<DespesaEscritorio | null>(null);
+  const [corrigindo, setCorrigindo] = useState<DespesaEscritorio | null>(null);
   const [antecipando, setAntecipando] = useState<DespesaEscritorio | null>(null);
   const [desaprovando, setDesaprovando] = useState<DespesaEscritorio | null>(null);
   const [excluindo, setExcluindo] = useState<DespesaEscritorio | null>(null);
@@ -284,6 +286,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
                     <span className="text-ink">{d.categoriaNome}</span>
                     <StatusPill tom={TOM[d.status]} tamanho="sm">{ROTULO[d.status]}</StatusPill>
                     {(d.correcoes ?? []).length > 0 && <StatusPill tom="atencao" tamanho="sm" data-corrigida>Corrigida pelo colaborador</StatusPill>}
+                    {(d.correcoesEscritorio ?? []).length > 0 && <StatusPill tom="acento" tamanho="sm" data-corrigida-escritorio>Corrigida pelo escritório</StatusPill>}
                   </div>
                   <p className="text-sm text-ink-muted">
                     {dataBR(d.data)} · {PAGAMENTO_ESCRITORIO[d.pagamento]}
@@ -360,7 +363,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
         <DetalhesDespesa d={aberta} onFechar={() => setAberta(null)} onCupom={() => setCupom(aberta)} podeDecidir={podeDecidir}
           podeAntecipar={podeAnteciparReembolso && podeAntecipar(aberta) && aberta.reembolso?.tipo !== "ANTECIPADO"}
           onAprovar={() => setAprovando(aberta)} onRecusar={() => setRecusando(aberta)} onAntecipar={() => setAntecipando(aberta)}
-          onDesaprovar={() => setDesaprovando(aberta)} onReabrir={() => void reabrir(aberta)} onExcluir={() => setExcluindo(aberta)} />
+          onDesaprovar={() => setDesaprovando(aberta)} onReabrir={() => void reabrir(aberta)} onExcluir={() => setExcluindo(aberta)} onCorrigir={() => setCorrigindo(aberta)} />
       )}
       {cupom && (
         <Lightbox indice={0} onIndice={() => {}} onFechar={() => setCupom(null)}
@@ -370,6 +373,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
           }]} />
       )}
       {aprovando && <ModalAprovar d={aprovando} cats={cats} podeAntecipar={podeAnteciparReembolso} onFechar={() => setAprovando(null)} onFeito={() => { setAprovando(null); decidiu(); }} />}
+      {corrigindo && <ModalCorrigir d={corrigindo} onFechar={() => setCorrigindo(null)} onFeito={() => { setCorrigindo(null); decidiu(); }} />}
       {recusando && <ModalRecusar d={recusando} onFechar={() => setRecusando(null)} onFeito={() => { setRecusando(null); decidiu(); }} />}
       {antecipando && <ModalAntecipar d={antecipando} onFechar={() => setAntecipando(null)} onFeito={() => { setAntecipando(null); decidiu(); }} />}
       {desaprovando && <ModalDesfazer acao="desaprovar" d={desaprovando} onFechar={() => setDesaprovando(null)} onFeito={() => { setDesaprovando(null); setAberta(null); decidiu(); }} />}
@@ -382,9 +386,9 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
 
 /** A gaveta da despesa: tudo para decidir sem abrir outras telas — a foto grande, a OS, a atividade naquele dia, onde
  *  o colaborador estava, os sinais, as correções (D7), a antecipação e para onde vai o reembolso. */
-function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onAprovar, onRecusar, onAntecipar, onDesaprovar, onReabrir, onExcluir }: {
+function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onAprovar, onRecusar, onAntecipar, onDesaprovar, onReabrir, onExcluir, onCorrigir }: {
   d: DespesaEscritorio; onFechar: () => void; onCupom: () => void; podeDecidir: boolean; podeAntecipar: boolean;
-  onAprovar: () => void; onRecusar: () => void; onAntecipar: () => void; onDesaprovar: () => void; onReabrir: () => void; onExcluir: () => void;
+  onAprovar: () => void; onRecusar: () => void; onAntecipar: () => void; onDesaprovar: () => void; onReabrir: () => void; onExcluir: () => void; onCorrigir: () => void;
 }) {
   const podeDesaprovar = podeDecidir && d.status === "APROVADA";
   const c = d.contexto;
@@ -397,6 +401,7 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onA
         <div className="flex w-full flex-wrap justify-end gap-2">
           {/* O escritório exclui (qualquer situação, com motivo); aprovada, a conta gerada é desfeita */}
           {podeDecidir && <Button variant="secondary" className="mr-auto" onClick={onExcluir} data-gaveta-excluir><Trash2 className="w-4 h-4" /> Excluir</Button>}
+          {podeDecidir && d.podeCorrigir && <Button variant="secondary" onClick={onCorrigir} data-gaveta-corrigir><Pencil className="w-4 h-4" /> Corrigir</Button>}
           {podeDecidir && d.status === "PENDENTE" && (
             <>
               <Button variant="secondary" onClick={onRecusar} data-gaveta-recusar><X className="w-4 h-4" /> Recusar</Button>
@@ -448,6 +453,14 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onA
             <h3 className="text-sm font-semibold text-ink mb-1">Corrigida pelo colaborador</h3>
             <ul className="text-sm text-ink-muted space-y-1">
               {d.correcoes.map((x) => <li key={x.em}>{formatarDataHora(x.em)}: {x.detalhes}</li>)}
+            </ul>
+          </section>
+        )}
+        {(d.correcoesEscritorio ?? []).length > 0 && (
+          <section data-correcoes-escritorio>
+            <h3 className="text-sm font-semibold text-ink mb-1">Corrigida pelo escritório</h3>
+            <ul className="text-sm text-ink-muted space-y-1">
+              {d.correcoesEscritorio.map((x) => <li key={x.em}>{formatarDataHora(x.em)}{x.quem ? `, ${x.quem}` : ""}: {x.detalhes}</li>)}
             </ul>
           </section>
         )}
@@ -723,6 +736,51 @@ function ModalDesfazer({ acao, d, onFechar, onFeito }: { acao: "desaprovar" | "e
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
           <Button variant="danger" onClick={confirmar} loading={salvando} disabled={!ok} {...alvo("confirmar-@")}>{excluir ? "Excluir" : "Desaprovar"}</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** O escritório corrige valor e categoria antes de pagar, com o motivo (o que o colaborador lançou fica no histórico) */
+function ModalCorrigir({ d, onFechar, onFeito }: { d: DespesaEscritorio; onFechar: () => void; onFeito: () => void }) {
+  const [valor, setValor] = useState(d.valor.toFixed(2).replace(".", ","));
+  const [categoria, setCategoria] = useState<CategoriaDespesa>(d.categoria);
+  const [motivo, setMotivo] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const novo = lerValor(valor);
+  const mudou = categoria !== d.categoria || Math.round(novo * 100) !== Math.round(d.valor * 100);
+  const ok = novo > 0 && mudou && motivo.trim().length >= 3;
+  async function corrigir() {
+    setSalvando(true);
+    const erro = await enviar(`/api/despesas-campo/${d.id}/corrigir`, { valor: novo, categoria, motivo: motivo.trim() });
+    setSalvando(false);
+    if (erro) { toast(erro, "erro"); return; }
+    toast("Despesa corrigida. O colaborador foi avisado.");
+    onFeito();
+  }
+  return (
+    <Modal aberto titulo="Corrigir despesa" onFechar={onFechar} tamanho="sm">
+      <div className="space-y-4" data-modal-corrigir>
+        <p className="text-sm text-ink">{d.colaborador} · {dataBR(d.data)} · lançada com {formatarMoeda(d.valor)}</p>
+        {d.status === "APROVADA" && d.reembolso && <p className="text-sm rounded-lg border border-surface-border px-3 py-2 text-ink" data-corrige-conta>A conta {d.reembolso.numero} acompanha o valor novo.</p>}
+        <label className="block space-y-1">
+          <span className="text-sm font-semibold text-ink">Valor (R$)</span>
+          <Input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value.replace(/[^\d.,]/g, ""))} aria-label="Valor" data-valor-corrigido />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-sm font-semibold text-ink">Categoria</span>
+          <Select value={categoria} onChange={(e) => setCategoria(e.target.value as CategoriaDespesa)} aria-label="Categoria" data-categoria-corrigida>
+            {CATEGORIAS_DESPESA.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          </Select>
+        </label>
+        <label className="block space-y-1">
+          <span className="text-sm font-semibold text-ink">Motivo</span>
+          <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} rows={2} aria-label="Motivo da correção" data-motivo-correcao />
+        </label>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
+          <Button onClick={corrigir} loading={salvando} disabled={!ok} data-confirmar-corrigir>Salvar</Button>
         </div>
       </div>
     </Modal>

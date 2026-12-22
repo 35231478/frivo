@@ -97,7 +97,7 @@ export function ComunicacaoExterna({ osId, podeResponder, inicial = null }: {
                 <span className="font-semibold text-ink">{c.autor}</span>
                 {/* Parte 16: a resposta que o cliente escreveu no portal */}
                 {c.doCliente && <span className="ml-1.5 rounded bg-atencao-claro px-1.5 py-0.5 text-[11px] font-semibold text-atencao-texto" data-resposta-portal>Cliente, pelo portal</span>}
-                {" "}· {formatarDataHora(c.criadoEm)}
+                {" "}· {formatarDataHora(c.criadoEm)}{c.editadoEm && <span title={`Corrigido em ${formatarDataHora(c.editadoEm)}. O texto anterior está no histórico da OS.`} data-comentario-corrigido> · Corrigido</span>}
               </p>
               {c.texto && <p className="mt-1 text-sm text-ink whitespace-pre-wrap break-words">{c.texto}</p>}
               {c.anexos.length > 0 && (
