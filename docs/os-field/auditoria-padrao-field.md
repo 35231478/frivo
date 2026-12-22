@@ -46,12 +46,12 @@ visivelmente diferente; **baixa** quando é detalhe.
 | A3 | Todas as listas | Tamanho de página: o Field abre com 25, o Frivo com 50 (25 e 100 na escolha) | Baixa | Não | Pendente: o padrão é comum com o financeiro; mudar só no operacional pede um padrão por lista no servidor |
 | A4 | Todas as listas | Topo: o Field mostra Colunas, Filtrar, Atualizar e Exportar soltos. O Frivo tem Filtros, Mais ações (Exportar, Importar, QR) e o Colunas na barra da tabela; sem Atualizar, porque a lista se relê sozinha | Média | **Sim**: decisão do Edione de 12/12 (`passagem-listas.md`) | Mantido |
 | A5 | Orçamentos | O Field mostra a faixa "Filtrar por:" com os chips à vista. No Frivo os mesmos filtros estão na gaveta Filtros | Média | **Sim**: mesma decisão de 12/12 (filtros escondidos) | Mantido |
-| A6 | Equipamentos | Na linha, o Field só tem o Editar. O Frivo tem Ver, QR, Editar e Inativar | Média | Em parte: o QR é do Frivo | A fazer no módulo Equipamentos: tirar Ver e Inativar da linha (o Inativar já está no topo do painel) |
-| A7 | Veículos | Na linha: Checklist, Editar e Inativar. E o Editar abre a página inteira (`/veiculos/<id>/editar`), não um painel por cima da lista | Média | Não | A fazer no módulo Veículos |
-| A8 | Colaboradores | Na linha: Editar e Inativar (o Inativar e o Demitir já estão no topo da ficha) | Baixa | Não | A fazer no módulo Colaboradores |
+| A6 | Equipamentos | Na linha, o Field só tem o Editar. O Frivo tem Ver, QR, Editar e Inativar | Média | Em parte: o QR é do Frivo | **Corrigido** no 35231478/frivo#1262: a linha tem o Editar e o QR; Ver ficha é o nome, Inativar e Reativar no topo do painel (`auditoria/equipamentos.md`) |
+| A7 | Veículos | Na linha: Checklist, Editar e Inativar. E o Editar abre a página inteira (`/veiculos/<id>/editar`), não um painel por cima da lista | Média | Não | **Corrigido** no 35231478/frivo#1267: o veículo abre por cima da lista; a linha tem o Checklist (do Frivo) e o Editar (`auditoria/veiculos-colaboradores.md`) |
+| A8 | Colaboradores | Na linha: Editar e Inativar (o Inativar e o Demitir já estão no topo da ficha) | Baixa | Não | **Corrigido** no 35231478/frivo#1267: a linha só tem o Editar |
 | A9 | Equipamentos aberto | O Field abre a gaveta "Editar equipamento" já com o formulário e a aba Campos personalizados. O Frivo abre a leitura (com Editar), com números do equipamento e as abas Visão geral e Formulários a mais | Média | Em parte: a leitura e as abas a mais são do Frivo (decisão do #778) | Campos personalizados: pendente, depende de tabela nova (avisar o Edione antes) |
 | A10 | Orçamentos | Abaixo da lista, o Frivo tem o painel "Totais do período" e o cartão "Vistorias e orçamentos". O Field não tem | Baixa | Frivo a mais | A conferir com o Edione |
-| A11 | Ocorrências (Pendências técnicas) | Duas fileiras de abas (Pendências/Pendências técnicas acima do título e os tipos abaixo). No Field, o topo é uma linha só | Baixa | Não | A fazer no módulo Ocorrências |
+| A11 | Ocorrências (Pendências técnicas) | Duas fileiras de abas (Pendências/Pendências técnicas acima do título e os tipos abaixo). No Field, o topo é uma linha só | Baixa | **Sim**: decisão de 16/12 (Pendências e Pendências técnicas na mesma tela, em abas; o mesmo desenho de outras 7 telas) | Mantido |
 | A12 | Clientes | Rodapé (A1) e, na linha, Ficha, Editar e Arquivar além do lápis | Média | Não | Da sessão Portal: diferença enviada, sem edição aqui |
 
 ## Para outras sessões
@@ -74,6 +74,8 @@ visivelmente diferente; **baixa** quando é detalhe.
 
 ## Ordem dos próximos módulos
 
-1. OS e lista de OS (este PR).
-2. Atividades, Equipamentos (A6), Veículos (A7), Colaboradores e Equipes (A8), Ocorrências (A11), Obras.
-3. Orçamentos (A10, depois da resposta do Edione).
+1. OS e lista de OS: 35231478/frivo#1261 (este documento e o rodapé de todas as listas).
+2. Equipamentos (A6): 35231478/frivo#1262. Veículos e Colaboradores (A7, A8): 35231478/frivo#1267.
+3. Atividades, Equipes, Ocorrências e Obras: conferidos, sem diferença de padrão além do rodapé (A1) e do A11, que é proposital.
+4. Esperam o Edione: A3 (abrir com 25 por página), A9 (Campos personalizados no equipamento, pede tabela nova) e A10
+   (painéis abaixo da lista de orçamentos).
