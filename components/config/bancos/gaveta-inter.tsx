@@ -17,7 +17,7 @@ import { CODIGO_INTER } from "@/lib/financeiro/bancos";
 import { formatarData } from "@/lib/utils";
 import type { SituacaoBanco } from "@/lib/bancos/registro";
 
-const DICA_CREDENCIAIS = "No Internet Banking PJ do Inter, em Soluções para sua empresa › Nova integração, crie uma aplicação com os escopos de Cobrança (boleto e Pix) e Webhook. Copie o Client ID e o Client Secret e baixe o certificado (.crt) e a chave (.key). Teste em Sandbox antes de Produção.";
+const DICA_CREDENCIAIS = "No Internet Banking PJ do Inter, em Soluções para sua empresa › Nova integração, crie uma aplicação com Cobrança (boleto e Pix) e Webhook. Copie o Client ID e o Client Secret e baixe o certificado (.crt) e a chave (.key). Teste em Sandbox antes de Produção.";
 const DICA_CONTA_CORRENTE = "O número da conta PJ no Inter, só os dígitos. Vai em toda chamada ao banco.";
 const DICA_CONTA_FRIVO = "A conta de Contas financeiras em que o dinheiro do boleto entra quando o banco confirma o pagamento.";
 const DICA_AVISO = "O endereço para o banco avisar os pagamentos na hora. Fica registrado no banco ao salvar com a integração ligada. Se um aviso não chegar, a conferência diária dá a baixa.";

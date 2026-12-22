@@ -22,11 +22,11 @@ import type { ComentarioTela } from "@/lib/tecnico/comentarios";
 
 describe("a recusa: o porquê e o que fazer", () => {
   it("o motivo em português, sem \"você\"; com OS, diz para enviar sem OS ou trocar; o resto, o texto do servidor", () => {
-    expect(motivoDaRecusa(403, "Esta atividade não está atribuída a você.", true)).toBe("Esta OS não é sua.");
+    expect(motivoDaRecusa(403, "Esta atividade não está atribuída a você.", true)).toBe("Esta OS é de outro colaborador.");
     expect(motivoDaRecusa(404, null, true)).toBe("OS não encontrada. Envie sem OS ou troque a OS.");
     expect(motivoDaRecusa(409, "OS cancelada: a conversa fica só para leitura.", true)).toBe("OS cancelada: não recebe mais mensagens. Envie sem OS ou troque a OS.");
     expect(motivoDaRecusa(400, "A foto passa de 1,5 MB mesmo reduzida.", true)).toBe("A foto passa de 1,5 MB mesmo reduzida.");
-    expect(motivoDaRecusa(403, null, false)).toBe("Esta OS não é sua.");
+    expect(motivoDaRecusa(403, null, false)).toBe("Esta OS é de outro colaborador.");
     expect(motivoDaRecusa(null, null, true)).toBe("Recusada pelo servidor.");
     for (const s of [400, 403, 404, 409, 422]) expect(motivoDaRecusa(s, "x", true).toLowerCase()).not.toMatch(/\bvocê\b/);
   });
@@ -35,9 +35,9 @@ describe("a recusa: o porquê e o que fazer", () => {
     const op = { id: "o1", seq: 7, tipo: "comentario", atividadeId: "aA", criadoEm: "2026-11-12T12:00:00.000Z", estado: "erro", status: 403, erro: "Esta atividade não está atribuída a você.", tentativas: 1,
       dados: { clientId: "c1", texto: "Opa" } } as unknown as OperacaoFila;
     const [m] = mensagensDaFila([op], new Map([["aA", { id: "osA", numero: "OS-4440", cliente: "" }]]), "João");
-    expect(m).toMatchObject({ falhou: "Esta OS não é sua.", recusa: { seq: 7, status: 403, comOs: true }, pendente: false });
+    expect(m).toMatchObject({ falhou: "Esta OS é de outro colaborador.", recusa: { seq: 7, status: 403, comOs: true }, pendente: false });
     const [semOs] = mensagensDaFila([{ ...op, atividadeId: SEM_OS } as OperacaoFila], new Map(), "João");
-    expect(semOs.falhou).toBe("Esta OS não é sua.");
+    expect(semOs.falhou).toBe("Esta OS é de outro colaborador.");
     const [pendente] = mensagensDaFila([{ ...op, estado: "pendente" } as OperacaoFila], new Map(), "João");
     expect(pendente.recusa).toBeUndefined();
   });
@@ -81,7 +81,7 @@ describe("a recusa: o porquê e o que fazer", () => {
     // P-25 (g4-35): "Minha assinatura" (do cadastro do colaborador, sempre sem OS) recusada também não segura nada
     // P-23: o reenvio da despesa recusada, recusado (ex.: o escritório aprovou antes), também não
     // OS igual ao Field (parte 14): a 1ª abertura da atividade ("visualizada") recusada também não segura nada
-    expect([...NAO_TRAVAM].sort()).toEqual(["audioSituacao", "comentario", "corrigirEquipamento", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "despesaReenviar", "desvincularEquipamento", "etiquetaLida", "fotoCadastroEquipamento", "fotoChatEquipamento", "fotoExterna", "fotoMomento", "fotosVeiculo", "gravarSerie", "iniciarLimpeza", "ligarExterna", "minhaAssinatura", "primeiroAcesso", "recado", "scan", "situacaoEquipamento", "visualizada"]);
+    expect([...NAO_TRAVAM].sort()).toEqual(["audioSituacao", "comentario", "corrigirEquipamento", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "despesaReenviar", "desvincularEquipamento", "etiquetaLida", "fotoCadastroEquipamento", "fotoChatEquipamento", "fotoExterna", "fotoMomento", "fotosVeiculo", "gravarSerie", "iniciarLimpeza", "ligarExterna", "minhaAssinatura", "presentes", "primeiroAcesso", "recado", "scan", "situacaoEquipamento", "visualizada"]);
     expect(travaAtividade({ estado: "erro", tipo: "minhaAssinatura" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "primeiroAcesso" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "fotosVeiculo" })).toBe(false);
@@ -152,7 +152,7 @@ describe("o ponto do seletor", () => {
 describe("o balão recusado", () => {
   const recusada = (over: Partial<ComentarioTela> = {}): ComentarioTela => ({
     id: null, clientId: "c1", texto: "Opa", autor: "João", origem: "APP", criadoEm: "2026-11-12T12:00:00.000Z", meu: true, pendente: false,
-    falhou: "Esta OS não é sua.", recusa: { seq: 3, status: 403, comOs: true }, os: { id: "osA", numero: "OS-4440", cliente: "" }, ...over,
+    falhou: "Esta OS é de outro colaborador.", recusa: { seq: 3, status: 403, comOs: true }, os: { id: "osA", numero: "OS-4440", cliente: "" }, ...over,
   });
   const OPCOES = [{ osId: "osA", numero: "OS-4440", cliente: "", emAndamento: false }, { osId: "osB", numero: "OS-4442", cliente: "", emAndamento: true }];
 
@@ -160,7 +160,7 @@ describe("o balão recusado", () => {
     const { Balao } = await import("@/components/chat/balao");
     const reenviar = vi.fn(), descartar = vi.fn(), tentar = vi.fn();
     await montar(createElement("ul", null, createElement(Balao, { m: recusada(), mostrarAutor: false, onTentarDeNovo: tentar, recusa: { opcoesOs: OPCOES, reenviar, descartar } })));
-    expect(txt($("[data-motivo-recusa]"))).toBe("Esta OS não é sua.");
+    expect(txt($("[data-motivo-recusa]"))).toBe("Esta OS é de outro colaborador.");
     expect($("[data-tentar-de-novo]")).toBeNull();
     await act(async () => { $("[data-enviar-sem-os]")!.click(); });
     expect(reenviar).toHaveBeenLastCalledWith(expect.objectContaining({ clientId: "c1" }), null);

@@ -100,6 +100,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("ordens", "criar");
   if (guard.erro) return guard.resposta;
+  const bloqueio = bloqueioPainelTecnico(guard.session);
+  if (bloqueio) return bloqueio;
   const { session } = guard;
   const empresaId = session.user!.empresaId;
   const usuarioId = session.user!.id;

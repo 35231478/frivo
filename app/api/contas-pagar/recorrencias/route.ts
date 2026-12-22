@@ -10,6 +10,7 @@ import { erroNoCampo } from "@/lib/forms/erros-server";
 import { temRateio } from "@/lib/financeiro/rateio";
 import { ErroRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro/rateio-receber-server";
 import { conferirRateioDespesa } from "@/lib/financeiro/rateio-pagar-server";
+import { ehRepeticaoDeFolha, recusaVirarFolha, semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 /** A regra com o rateio que cada ocorrência repete (P4) */
 const schema = recorrenciaSchema.extend({ rateio: rateioSchema.optional().nullable() });
@@ -37,7 +38,9 @@ export async function GET(req: NextRequest) {
     orderBy: [{ situacao: "asc" }, { descricao: "asc" }],
     take: 300,
   });
-  return NextResponse.json(regras);
+  if (!semFolhaPara(guard.session.user)) return NextResponse.json(regras);
+  const deFolha = await ehRepeticaoDeFolha(guard.session.user.empresaId);
+  return NextResponse.json(regras.filter((r) => !deFolha(r)));
 }
 
 export async function POST(req: NextRequest) {
@@ -48,6 +51,8 @@ export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
   const d = parsed.data;
+  const folha = await recusaVirarFolha(guard.session.user, d);
+  if (folha) return folha;
 
   // Sempre com fim (P4): a regra nova termina após N ocorrências. O fornecedor é opcional, como na Nova despesa
   const erro = validarRegra(d, { comFim: true });

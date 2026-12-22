@@ -35,7 +35,7 @@ nem arquivo (fora o PMOC).
   - `?art=<id>` abre a gaveta direto. É o toque da Pendência. `?cliente=<id>` filtra.
 - Permissões: ver é Clientes › Visualizar; cadastrar, Criar; alterar, itens, WhatsApp e configuração, Editar; excluir,
   Excluir. Tudo filtrado pela empresa da sessão.
-- O número é único por empresa. O arquivo (PDF, JPG ou PNG até 10 MB) é conferido pelos bytes e guardado no
+- O número é único por empresa. O arquivo (PDF, JPG ou PNG até 4 MB) é conferido pelos bytes e guardado no
   armazenamento de arquivos (`lib/arquivos`), como os outros anexos.
 - **Excluir** só vale para a ART que ninguém usa. A que está em uso se **encerra** e fica no histórico. Não dá para
   trocar o cliente de uma ART em uso.

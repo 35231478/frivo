@@ -609,3 +609,30 @@ html:has(.app-tecnico-rolagem) body {
 /* A ⓘ (components/ui/dica.tsx): alvo de toque de 44 px em volta do ícone, só na tela de toque. Com mouse os 13 px a
    mais não servem e, perto da borda direita de uma faixa ou tabela, faziam a área rolar para o lado. */
 @media (pointer: coarse) { .alvo-dica::before { inset: -13px; } }
+
+/*
+ * O rodapé das janelas e gavetas, como no Conta Azul (lib/ui/janela.ts e components/ui/padrao-janela.ts): a fileira de
+ * botões no fim do conteúdo, numa linha só, com o Cancelar à esquerda e a ação à direita. Dentro do conteúdo que rola,
+ * ela fica presa embaixo, com a linha em cima e o fundo branco: só o meio rola.
+ */
+[data-rodape-janela] {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+[data-rodape-janela] > [data-cancelar-janela] { order: -1; margin-right: auto; }
+[data-corpo-janela] [data-rodape-janela] {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-left: -1.25rem;
+  margin-right: -1.25rem;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid theme("colors.surface.border");
+  background: #fff;
+}
+/* Com o rodapé, o conteúdo não tem respiro embaixo: o rodapé encosta na borda da janela */
+[data-corpo-janela]:has([data-rodape-janela]) { padding-bottom: 0; }

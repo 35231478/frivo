@@ -11,20 +11,26 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
 import { arred, calcularMovimento, formatarDelta, formatarQtd, lancamentoManualSchema, mensagemLancamento } from "@/lib/estoque/regras";
 
-type Op = "ENTRADA" | "SAIDA" | "AJUSTE";
+type Op = "ENTRADA" | "SAIDA" | "AJUSTE" | "CUSTO_MEDIO";
 const OPS: { id: Op; label: string; dica: string }[] = [
   { id: "ENTRADA", label: "Entrada", dica: "Chegou material: soma ao saldo." },
   { id: "SAIDA", label: "Saída", dica: "Perda ou uso avulso: subtrai do saldo (motivo obrigatório)." },
   { id: "AJUSTE", label: "Ajuste", dica: "O saldo passa a ser o informado, como o contado na prateleira (motivo obrigatório)." },
+  { id: "CUSTO_MEDIO", label: "Custo médio", dica: "O custo médio passa a ser o informado; o saldo não muda (motivo obrigatório)." },
 ];
 
-export interface ProdutoLancamento { id: string; nome: string; unidade: string; saldo: number }
+export interface ProdutoLancamento {
+  id: string; nome: string; unidade: string; saldo: number;
+  /** Quem vê custo de compra: a aba Custo médio aparece, com o médio de agora (null = sem custo) */
+  custoMedio?: number | null;
+}
 
 /** O que o toast diz: "Entrada lançada", "Ajuste lançado"… */
 const FEITO: Record<Op, string> = {
   ENTRADA: "Entrada lançada",
   SAIDA: "Saída lançada",
   AJUSTE: "Ajuste lançado",
+  CUSTO_MEDIO: "Custo médio ajustado",
 };
 
 /** Número digitado ("1.234,5" ou "2,5") → number; vazio/ inválido = null */
@@ -54,7 +60,9 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
   const fechar = () => setAberto(false);
 
   const n = lerNumero(valor);
-  const previa = n != null && n >= 0 ? calcularMovimento(op, produto.saldo, n) : null;
+  const previa = op !== "CUSTO_MEDIO" && n != null && n >= 0 ? calcularMovimento(op, produto.saldo, n) : null;
+  // A aba Custo médio só para quem vê custo (a chave custoMedio vem; a rota confere de novo)
+  const ops = OPS.filter((o) => o.id !== "CUSTO_MEDIO" || produto.custoMedio !== undefined);
   const un = produto.unidade;
 
   async function enviar(e: React.FormEvent) {
@@ -62,6 +70,7 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
     const corpo = op === "ENTRADA"
       ? { operacao: op, quantidade: valor, ...(custo.trim() && { custoUnitario: custo }), ...(obs.trim() && { observacao: obs }) }
       : op === "SAIDA" ? { operacao: op, quantidade: valor, observacao: obs }
+      : op === "CUSTO_MEDIO" ? { operacao: op, custoMedio: valor, observacao: obs }
       : { operacao: op, novoSaldo: valor, observacao: obs };
     const v = lancamentoManualSchema.safeParse(corpo);
     if (!v.success) { setErro(mensagemLancamento(v.error)); return; }
@@ -76,7 +85,7 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
       setFeito({ saldo: j.saldo, aviso: j.aviso ?? null });
       // Confirmação no lugar de sempre (toast da casa); o aviso de saldo negativo fica no modal,
       // que não some sozinho e ainda oferece "Lançar outro".
-      toast(`${FEITO[op]}. Saldo agora: ${formatarQtd(j.saldo)} ${un}.`);
+      toast(op === "CUSTO_MEDIO" ? `${FEITO[op]}: R$ ${valor.trim()} por ${un}.` : `${FEITO[op]}. Saldo agora: ${formatarQtd(j.saldo)} ${un}.`);
       router.refresh();
     } catch {
       setErro("Sem conexão. Tente de novo.");
@@ -108,18 +117,21 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
           </div>
         ) : (
           <form onSubmit={enviar} className="space-y-4" noValidate>
-            <div role="tablist" aria-label="Tipo de lançamento" className="grid grid-cols-3 gap-1 p-1 bg-surface-alt rounded-lg">
-              {OPS.map((o) => (
+            <div role="tablist" aria-label="Tipo de lançamento" className={cn("grid gap-1 p-1 bg-surface-alt rounded-lg", ops.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}>
+              {ops.map((o) => (
+                // data-op: o teste e o print escolhem a aba
                 <button
-                  key={o.id} type="button" role="tab" aria-selected={op === o.id}
+                  key={o.id} type="button" role="tab" aria-selected={op === o.id} data-op={o.id}
                   onClick={() => { setOp(o.id); setErro(null); }}
-                  className={cn("px-2 py-1.5 rounded-md text-sm font-semibold transition-colors", op === o.id ? "bg-white text-primary-700 shadow-sm" : "text-ink-muted hover:text-ink")}
+                  className={cn("px-2 py-1.5 rounded-md text-sm font-semibold whitespace-nowrap transition-colors", op === o.id ? "bg-white text-primary-700 shadow-sm" : "text-ink-muted hover:text-ink")}
                 >{o.label}</button>
               ))}
             </div>
-            <p className="text-xs text-ink-muted">{OPS.find((o) => o.id === op)!.dica} Saldo atual: <strong className={cn(produto.saldo < 0 && "text-atrasado")}>{formatarQtd(produto.saldo)} {un}</strong></p>
+            <p className="text-xs text-ink-muted">{OPS.find((o) => o.id === op)!.dica} {op === "CUSTO_MEDIO"
+              ? <>Custo médio atual: <strong data-custo-atual>{produto.custoMedio != null ? `R$ ${produto.custoMedio.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}` : "sem custo"}</strong></>
+              : <>Saldo atual: <strong className={cn(produto.saldo < 0 && "text-atrasado")}>{formatarQtd(produto.saldo)} {un}</strong></>}</p>
 
-            <FormField label={op === "AJUSTE" ? `Saldo correto (${un})` : `Quantidade (${un})`} required>
+            <FormField label={op === "AJUSTE" ? `Saldo correto (${un})` : op === "CUSTO_MEDIO" ? `Custo médio novo (R$ por ${un})` : `Quantidade (${un})`} required>
               <Input inputMode="decimal" autoFocus value={valor} onChange={(e) => setValor(e.target.value)} name="valor" placeholder="0" />
             </FormField>
             {op === "ENTRADA" && (
@@ -129,7 +141,7 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
             )}
             <FormField label={op === "ENTRADA" ? "Observação" : "Motivo"} required={op !== "ENTRADA"}>
               <Input value={obs} onChange={(e) => setObs(e.target.value)} name="observacao" maxLength={500}
-                placeholder={op === "AJUSTE" ? "Ex.: contagem física, avaria, erro de lançamento" : op === "SAIDA" ? "Ex.: uso no almoxarifado, avaria, perda" : "Opcional"} />
+                placeholder={op === "AJUSTE" ? "Ex.: contagem física, avaria, erro de lançamento" : op === "SAIDA" ? "Ex.: uso no almoxarifado, avaria, perda" : op === "CUSTO_MEDIO" ? "Ex.: custo da implantação, nota lançada sem custo" : "Opcional"} />
             </FormField>
 
             {previa && (op === "AJUSTE" || Math.abs(previa.delta) > 0) && (

@@ -26,6 +26,7 @@ import { ENTIDADE, podeAcao, podeExportar, type AcaoItem, type Entidade } from "
 import { rotuloPermissao } from "@/lib/permissoes";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { lerTamanho, proximaOrdem, type Ordem } from "@/lib/listagem";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { CampoBusca, ListaVazia, Paginacao, SkeletonLista, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
@@ -369,7 +370,8 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
           <div className="border border-surface-border rounded-lg"><SkeletonLista /></div>
         ) : itens.length === 0 ? (
           <div className="border border-surface-border rounded-lg">
-            <ListaVazia mensagem={vazio} busca={qUrl.trim() || undefined} onLimpar={() => setBusca("")} />
+            <ListaVazia mensagem={vazio} busca={qUrl.trim() || undefined} onLimpar={() => setBusca("")}
+              acao={podeCad("criar") && aba !== "inativos" ? <AcaoVazio rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => setEditando("novo")} /> : undefined} />
           </div>
         ) : (
           <div className={cn("space-y-3 transition-opacity", carregando && "opacity-60")} aria-busy={carregando}>

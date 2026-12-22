@@ -13,6 +13,7 @@ import { lerPeriodo } from "@/lib/periodo";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import { saldoPrevisto } from "@/lib/financeiro/fluxo-caixa";
 import { linhasMedicaoCompleta, rotuloMedicao } from "@/lib/faturamento/fatura";
+import { contratoDasLinhas } from "@/lib/faturamento/partes-por-contrato";
 import { cancelarParcelas, faixasDeDias, reajustarParcelas, recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
 import { proximoNumero } from "@/lib/numeracao-server";
@@ -132,29 +133,39 @@ async function repartirPorContrato(
   const { mes, ano } = m;
   const itens = await tx.medicaoItem.findMany({
     where: { medicaoId: m.id },
-    select: { descricao: true, valorTotal: true, ordemServico: { select: { contratoId: true } }, osItem: { select: { ordemServico: { select: { contratoId: true } } } } },
+    select: { descricao: true, valorTotal: true, ordemServicoId: true, osItemId: true, orcamentoId: true, ordemServico: { select: { contratoId: true } }, osItem: { select: { ordemServico: { select: { contratoId: true } } } } },
     orderBy: { ordem: "asc" },
   });
   const contratos = await tx.contrato.findMany({
     where: { empresaId: m.empresaId, clienteId: m.clienteId },
     select: {
-      id: true, numero: true, periodicidade: true, nfseReferencia: true, descricaoNFSe: true,
+      id: true, numero: true, periodicidade: true, nfseReferencia: true, descricaoNFSe: true, valorMensal: true, servicoId: true,
+      itens: { select: { servicoId: true, descricao: true, quantidade: true, valorUnitario: true }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] },
       categoriaId: true, centroCustoId: true, contaBancariaId: true, formaPagamento: true, observacoesPagamento: true,
     },
   });
   const ligadas = await tx.contaReceber.findMany({ where: { medicaoId: m.id, excluidaEm: null }, orderBy: { criadoEm: "asc" } });
   const porNumero = new Map(contratos.map((c) => [c.numero, c]));
   const doTexto = (descricao: string) => porNumero.get(/^Contrato (.+?) — /.exec(descricao)?.[1] ?? "")?.id ?? null;
+  const ligados = ligadas.map((c) => c.contratoId);
 
   // Os contratos da medição: os das contas ligadas a ela e os das linhas de mensalidade, nessa ordem
   const daMedicao: string[] = [];
-  for (const id of [...ligadas.map((c) => c.contratoId), ...itens.map((i) => doTexto(i.descricao))]) if (id && !daMedicao.includes(id)) daMedicao.push(id);
+  for (const id of [...ligados, ...itens.map((i) => doTexto(i.descricao))]) if (id && !daMedicao.includes(id)) daMedicao.push(id);
   if (daMedicao.length < 2) return null;
 
   const bruto = new Map(daMedicao.map((id) => [id, 0]));
   let semContrato = 0;
-  for (const it of itens) {
-    const id = doTexto(it.descricao) ?? it.ordemServico?.contratoId ?? it.osItem?.ordemServico.contratoId ?? null;
+  // FX-21: a linha do contrato com itens leva a descrição do item, sem o número do contrato
+  const donos = contratoDasLinhas(
+    itens.map((it) => ({
+      descricao: it.descricao, valorTotal: Number(it.valorTotal), contratoDaOsId: it.ordemServico?.contratoId ?? it.osItem?.ordemServico.contratoId ?? null,
+      deOs: !!(it.ordemServicoId || it.osItemId), deOrcamento: !!it.orcamentoId,
+    })),
+    contratos.filter((c) => bruto.has(c.id)), ano, mes,
+  );
+  for (const [i, it] of itens.entries()) {
+    const id = donos[i];
     if (id && bruto.has(id)) bruto.set(id, bruto.get(id)! + Number(it.valorTotal));
     else semContrato += Number(it.valorTotal);
   }

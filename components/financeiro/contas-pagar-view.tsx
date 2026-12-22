@@ -2,6 +2,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import Link from "next/link";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AcoesLote } from "@/components/financeiro/acoes-lote";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -109,6 +110,8 @@ interface PropsPagar {
   /** As contas bancárias da Conta da barra (ativas e inativas) e as escolhidas na URL (null = todas) */
   contasBancarias?: Opcao[]; contasEscolhidas?: string[] | null;
   total: number; pagina: number; porPagina: number; totalFiltrado: number; totalAberto: number; podeImportarNf: boolean;
+  /** A folha do filtro, junta, para quem não tem a permissão Folha (já somada nos totais) */
+  folha?: { quantidade: number; total: number; aberto: number } | null;
   /** A conta padrão da empresa: vem marcada no pagamento das contas sem conta de pagamento */
   contaPadraoId?: string | null;
   /** Junção de 16/12: as abas da tela (Contas a pagar e Despesas de campo) que a pessoa pode abrir */
@@ -143,7 +146,7 @@ const CHAVES_FILTRO = ["fornecedor", "card", "status", "fornecedorId", "categori
 
 function ContasPagarCorpo({
   contas, resumo, periodo, filtros, categorias, centros, fornecedores, contasBancarias = [], contasEscolhidas = null,
-  total, pagina, porPagina, totalFiltrado, totalAberto, podeImportarNf, contaPadraoId, abas = [],
+  total, pagina, porPagina, totalFiltrado, totalAberto, folha = null, podeImportarNf, contaPadraoId, abas = [],
 }: PropsPagar) {
   const { selecionados, limpar , ativa: comSelecao } = useSelecaoLinhas();
   // ?conta= e &painel= são o painel aberto, não filtro: não entram no filtro lembrado nem contam para "abrir limpa"
@@ -212,6 +215,7 @@ function ContasPagarCorpo({
       ) : periodo.tipo !== "todos" && (
         <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button>
       )}
+      {!card && podeLote && <AcaoVazio rotulo="Nova despesa" href="/financeiro/contas-pagar/nova" />}
     </div>
   );
 
@@ -512,6 +516,12 @@ function ContasPagarCorpo({
           ))}
         </ul>
 
+        {folha && (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-3 border-t border-surface-border" data-linha-folha>
+            <p className="font-medium text-ink">Folha de pagamento <span className="text-xs font-normal text-ink-muted">{folha.quantidade} {folha.quantidade === 1 ? "conta" : "contas"}</span></p>
+            <p className="text-sm text-ink-muted tabular-nums"><strong className="text-ink">{formatarMoeda(folha.total)}</strong>{" · "}em aberto {formatarMoeda(folha.aberto)}</p>
+          </div>
+        )}
         {comStatus.length > 0 && <div className="print:hidden"><PainelTotais unidade={["conta", "contas"]} abertoInicial={false} lembrarComo="totais-pagar"
           periodo={{
             rotulo: periodo.rotulo, subtitulo: periodo.tipo === "todos" ? "Todo o período" : periodo.rotulo,
@@ -522,7 +532,7 @@ function ContasPagarCorpo({
         /></div>}
         <div className="px-3 py-2 border-t border-surface-border bg-surface-alt/40 rounded-b-card space-y-1.5">
           <div className="print:hidden"><Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="contas" /></div>
-          {comFiltro && comStatus.length > 0 && (
+          {comFiltro && (comStatus.length > 0 || folha) && (
             <p className="text-[13px] text-ink-muted" data-total-filtrado>
               Total do filtro: <strong className="text-ink">{formatarMoeda(totalFiltrado)}</strong>
               {" · "}em aberto: <strong className="text-ink" data-total-aberto>{formatarMoeda(totalAberto)}</strong>

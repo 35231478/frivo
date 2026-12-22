@@ -24,7 +24,7 @@ import { detalheEquipamento, rotuloEquipamento, type EquipamentoResumo } from "@
 import { InputData } from "@/components/ui/input-data";
 import { InputDataHora } from "@/components/ui/input-data-hora";
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
-import { chaveDiaCivil } from "@/lib/fuso";
+import { chaveDiaCivil, chaveHojeBR, deLocalBR } from "@/lib/fuso";
 import { useAgora } from "@/lib/ui/use-agora";
 import { prazoPadrao } from "@/lib/os/prazo-execucao";
 import { ehRegraContrato, type RegraContratoTela as RegraContrato } from "@/lib/contratos/contrato-do-chamado";
@@ -326,9 +326,16 @@ export default function NovaOrdemPage() {
               </Select>
             </FormField>
             {/* Data e hora da 1ª atividade (é ela que aparece no calendário) */}
-            <FormField label="Agendar para" name="agendarPara" valor={agendarPara} dica="Opcional. Data e hora da primeira atividade, exibidas na agenda. A hora já vem com a padrão da empresa.">
+            <FormField label="Agendar para" name="agendarPara" valor={agendarPara} dica="Opcional. Data e hora da primeira atividade, exibidas na agenda. A hora já vem com a padrão da empresa."
+              hint={agendarPara ? undefined : "Sem data, a OS não aparece no app do colaborador."}>
                 <InputDataHora aria-label="Agendar para" value={agendarPara} horaPadrao={horaPadrao}
                   onChange={setAgendarPara} onProblema={aoProblemaHora} />
+                {!agendarPara && (
+                  <button type="button" onClick={() => { const d = deLocalBR(`${chaveHojeBR()}T${horaPadrao}`); if (d) setAgendarPara(d.toISOString()); }}
+                    className="text-xs font-medium text-acento hover:underline text-left" data-agendar-hoje>
+                    Agendar para hoje
+                  </button>
+                )}
               </FormField>
           </FormGrid>
           {/* Só com contrato (é ele que promete prazo de atendimento) */}
@@ -405,6 +412,12 @@ export default function NovaOrdemPage() {
                 aberto={gavetaAberta} onFechar={() => setGavetaAberta(false)}
                 clienteId={clienteId} unidadeId={form.unidadeId || null} unidades={unidades.map(UNIDADE.opcao)}
                 selecionados={atendidos} onConfirmar={setAtendidos}
+                criarLocal={async (v) => {
+                  const u = await UNIDADE.criar(clienteId, v, unidades.length === 0);
+                  setUnidades((l) => [...l, u]);
+                  setForm((f) => ({ ...f, unidadeId: u.id }));
+                  return UNIDADE.opcao(u);
+                }}
               />
             )}
           </FormSection>

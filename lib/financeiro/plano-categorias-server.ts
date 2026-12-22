@@ -69,9 +69,9 @@ function conferirCodigo(d: Pick<DadosCategoria, "grupo" | "codigo">) {
  * Nome repetido no mesmo lado e no mesmo grupo (sem caixa e sem espaço sobrando) = 409, como os centros de custo.
  * Antes o Enter repetido no formulário gravava várias "Aluguel" no mesmo grupo, em linhas separadas na DRE (caçada C-4).
  */
-async function conferirNomeRepetido(db: Db, empresaId: string, d: { nome: string; tipo: string | null; grupo: boolean; grupoId: string | null }) {
+async function conferirNomeRepetido(db: Db, empresaId: string, d: { nome: string; tipo: string | null; grupo: boolean; grupoId: string | null }, menosId?: string) {
   const igual = await db.categoriaFinanceira.findFirst({
-    where: { empresaId, tipo: d.tipo, grupo: d.grupo, ...(d.grupo ? {} : { grupoId: d.grupoId }), nome: { equals: d.nome.trim(), mode: "insensitive" } },
+    where: { empresaId, tipo: d.tipo, grupo: d.grupo, ...(d.grupo ? {} : { grupoId: d.grupoId }), nome: { equals: d.nome.trim(), mode: "insensitive" }, ...(menosId ? { id: { not: menosId } } : {}) },
     select: { ativo: true },
   });
   if (igual) throw new ErroPlano(`Já existe ${d.grupo ? "um grupo" : "uma categoria"} "${d.nome.trim()}" aqui${igual.ativo ? "" : " (inativa: reative em vez de criar outra)"}.`, 409);
@@ -97,7 +97,7 @@ export async function criarCategoria(empresaId: string, d: DadosCategoria) {
  * junto sem ninguém ver).
  */
 export async function editarCategoria(empresaId: string, id: string, d: Partial<DadosCategoria>) {
-  const atual = await prisma.categoriaFinanceira.findFirst({ where: { id, empresaId }, select: { grupo: true, tipo: true, grupoId: true } });
+  const atual = await prisma.categoriaFinanceira.findFirst({ where: { id, empresaId }, select: { nome: true, grupo: true, tipo: true, grupoId: true } });
   if (!atual) throw new ErroPlano("Categoria não encontrada.", 404);
   const tipo = d.tipo ?? (atual.tipo as TipoCategoria | null);
   if (atual.grupo && d.tipo && d.tipo !== atual.tipo) throw new ErroPlano("Um grupo não muda de tipo. Crie o grupo no outro lado e mova as categorias.");
@@ -109,7 +109,17 @@ export async function editarCategoria(empresaId: string, id: string, d: Partial<
   }
   // Mudou de lado e o grupo antigo é do outro lado: sai do grupo
   const saiDoGrupo = !atual.grupo && grupoId === undefined && d.tipo && d.tipo !== atual.tipo && atual.grupoId;
-  return prisma.categoriaFinanceira.update({
+  // Caçada FI2-4: renomear, mover de grupo ou mudar de lado passa pela mesma conferência de nome repetido do criar
+  // (antes, editar "Aluguel 2" para "Aluguel" deixava duas "Aluguel" no grupo, em linhas separadas na DRE)
+  const mudaOndeFica = d.nome !== undefined || grupoId !== undefined || (d.tipo !== undefined && !atual.grupo);
+  return prisma.$transaction(async (tx) => {
+    if (mudaOndeFica) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`categoria-nova:${empresaId}`}))`;
+      const grupoFinal = atual.grupo ? null : grupoId !== undefined ? grupoId : saiDoGrupo ? null : atual.grupoId;
+      const tipoFinal = atual.grupo ? atual.tipo : (d.tipo ?? atual.tipo);
+      await conferirNomeRepetido(tx, empresaId, { nome: d.nome ?? atual.nome, tipo: tipoFinal, grupo: atual.grupo, grupoId: grupoFinal }, id);
+    }
+    return tx.categoriaFinanceira.update({
     where: { id },
     data: {
       ...(d.nome !== undefined && { nome: d.nome }),
@@ -120,6 +130,7 @@ export async function editarCategoria(empresaId: string, id: string, d: Partial<
       ...(saiDoGrupo && { grupoId: null }),
     },
     select: CAMPOS_CATEGORIA,
+    });
   });
 }
 

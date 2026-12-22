@@ -2,6 +2,7 @@
  * ATENDIMENTO WHATSAPP — o cliente da conversa (o painel direito): quem é, os cadastros com o mesmo telefone, as OS
  * dele, e vincular / trocar / desvincular. As regras estão em cliente.ts; a busca pelo telefone, em identificar-server.
  */
+import { comEscopo } from "@/lib/escopo/proprios";
 import { prisma } from "@/lib/prisma";
 import { podeVer, type PapelAtendimento } from "./atendimento";
 import { evento } from "./atendimento-server";
@@ -53,9 +54,9 @@ export async function painelDoCliente(empresaId: string, p: PapelAtendimento, pe
   let ordens: PainelCliente["ordens"] = null;
   if (cl && acoes.verOrdens) {
     const [emAberto, recentes] = await Promise.all([
-      prisma.ordemServico.count({ where: { empresaId, clienteId: cl.id, status: { in: [...OS_EM_ABERTO] } } }),
+      prisma.ordemServico.count({ where: comEscopo({ empresaId, clienteId: cl.id, status: { in: [...OS_EM_ABERTO] } }, perm.escopoOrdens ?? {}) }),
       prisma.ordemServico.findMany({
-        where: { empresaId, clienteId: cl.id }, orderBy: { criadoEm: "desc" }, take: OS_RECENTES,
+        where: comEscopo({ empresaId, clienteId: cl.id }, perm.escopoOrdens ?? {}), orderBy: { criadoEm: "desc" }, take: OS_RECENTES,
         select: { id: true, numero: true, status: true, descricao: true, previsaoConclusao: true },
       }),
     ]);
