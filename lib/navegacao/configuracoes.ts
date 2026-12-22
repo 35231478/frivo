@@ -87,7 +87,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         itens: [
           { id: "numeracao", href: "/configuracoes/numeracao", icone: Hash, label: "Numeração de documentos", dica: "Próximo número de orçamento, OS, contrato, fatura, pedido e contas", termos: ["número", "sequência", "prefixo"] },
           // Backup portátil: só o administrador (a rota confere o papel no banco antes de gerar)
-          { id: "exportar-dados", href: "/configuracoes", soAdmin: true, icone: DatabaseBackup, label: "Exportar dados", dica: "Cópia dos dados da empresa em planilhas (.zip), para guardar ou levar", termos: ["backup", "cópia", "zip"] },
+          { id: "exportar-dados", href: "/configuracoes", soAdmin: true, icone: DatabaseBackup, label: "Exportar dados", dica: "Todos os dados da empresa, com as fotos, num arquivo para guardar ou levar", termos: ["backup", "cópia", "zip", "fotos", "sair do sistema"] },
         ],
       },
     ],

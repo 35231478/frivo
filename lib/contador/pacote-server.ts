@@ -30,6 +30,8 @@ import { gerarXlsx } from "@/lib/folha/planilha";
 import { chaveHojeBR, dataHoraMarca, periodoInstanteBR } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
 import { listarContadores } from "@/lib/contador/acessos-server";
+import { arquivosDoFechamento, conferenciaDoMes } from "@/lib/contador/fechamento-server";
+import { avisosDoFechamento } from "@/lib/contador/fechamento";
 import {
   HISTORICO_MAX, MSG_LINK_INDISPONIVEL, MSG_SEM_CONTADOR, MSG_SEM_EMAIL, VALIDADE_LINK_DIAS, conferirMes, leiaMe,
   mensagemDoPacote, nomeDoZip, situacaoDosEnvios, tamanhoLegivel, vaiComoLink,
@@ -163,9 +165,17 @@ export async function montarPacote(empresaId: string, mes: string, agora: Date =
   const planilha = gerarXlsx([{ nome: "Relação", linhas: [titulosPlanilha(params), ...linhasPlanilha(relacao)], larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16] }]);
   arquivos.push({ nome: `relatorios/contas-a-receber-e-a-pagar-${mes}.xlsx`, bytes: new Uint8Array(planilha) });
 
+  // O fechamento: contas pagas e recebidas no mês, o extrato de cada conta, os comprovantes e o que falta conferir
+  const fechamento = await arquivosDoFechamento(empresaId, mes, agora, { empresa: empresa?.nome ?? nomeEmpresa, logo: empresa?.logo ?? null, geradoEm });
+  arquivos.push(...fechamento.arquivos);
+  pendencias.push(...fechamento.pendencias);
+  const avisos = avisosDoFechamento(await conferenciaDoMes(empresaId, mes, agora), mes).map((a) => a.texto);
+
   // A ordem das pastas fica estável (os downloads em paralelo chegam fora de ordem)
   arquivos.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
-  const resumo: ResumoPacote = { mes, nfseEmitidas: emitidas.length, nfseRecebidas, nfeRecebidas, arquivos: arquivos.length + 1, pendencias: pendencias.sort() };
+  const resumo: ResumoPacote = { mes, nfseEmitidas: emitidas.length, nfseRecebidas, nfeRecebidas, arquivos: arquivos.length + 1, pendencias: pendencias.sort(),
+    extratos: fechamento.extratos, comprovantes: fechamento.comprovantes, avisos,
+  };
   const nomes = semRepetir(["LEIA-ME.txt", ...arquivos.map((a) => a.nome)]);
   const zip = montarZip([
     { nome: nomes[0], bytes: texto(leiaMe(resumo, { empresa: nomeEmpresa, geradoEm })), data: agora },

@@ -17,7 +17,7 @@ import { Stamp,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
-  PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags,
+  PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags, FolderArchive,
   CalendarClock, PackageOpen, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
   History, ShieldCheck, FileInput,
   Target,
@@ -209,6 +209,9 @@ const FINANCEIRO: Secao[] = [
       // Relatórios (docs/financeiro/relatorios.md): a página única dos relatórios, como no Conta Azul. Entra quem entra no
       // financeiro; a página mostra só os relatórios que a pessoa pode abrir (o Custo de pessoal também, desde 16/12)
       { href: "/financeiro/relatorios", icone: BarChart3, label: "Relatórios", modulo: "financeiro" },
+      // Fechamento do mês: o arquivo do mês para o contador (notas, contas pagas e recebidas, extratos, comprovantes e
+      // DRE). A página exige ver o que o contador vê; o item segue o Fiscal, que o contador tem
+      { href: "/financeiro/fechamento", icone: FolderArchive, label: "Fechamento do mês", modulo: "financeiro", acao: "fiscal" },
       // Histórico (docs/financeiro/paridade-demais-telas.md, Parte 5)
       { href: "/financeiro/historico", icone: History, label: "Histórico", modulo: "financeiro", acao: "fluxoCaixa" },
       {

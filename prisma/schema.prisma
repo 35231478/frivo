@@ -643,6 +643,8 @@ model Empresa {
   anotacoesInternas      AnotacaoInterna[]
   importacaoLotes        ImportacaoLote[]
   exportacoesDados       ExportacaoDados[]
+  exportacoesDadosPartes    ExportacaoDadosParte[]
+  exportacoesDadosDownloads ExportacaoDadosDownload[]
   eventosEmpresa         EmpresaEvento[]
   reajustesTabela        TabelaPrecoReajuste[]
   /// Compras e estoque (Frente F): cotação, pedido recorrente e o reajuste de preço em lote dos produtos
@@ -10104,11 +10106,63 @@ model ExportacaoDados {
   arquivos    Int?
   linhas      Int?
   erro        String?
+  /// Saída dos dados (22/12): a exportação EM SEGUNDO PLANO. NA_FILA, GERANDO, PRONTA ou FALHOU; nula = a antiga,
+  /// baixada na hora pelo navegador (lib/exportacao/segundo-plano)
+  situacao     String?
+  /// Com as fotos das OS e dos equipamentos (pasta fotos/ do ZIP)
+  comFotos     Boolean   @default(false) @map("com_fotos")
+  iniciadaEm   DateTime? @map("iniciada_em")
+  /// O link para baixar vale até aqui; depois as partes do arquivo são apagadas
+  expiraEm     DateTime? @map("expira_em")
+  tamanhoBytes BigInt?   @map("tamanho_bytes")
+  /// O que não entrou (foto indisponível no armazenamento agora)
+  avisos       String[]  @default([])
 
-  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  empresa   Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  partes    ExportacaoDadosParte[]
+  downloads ExportacaoDadosDownload[]
 
   @@index([empresaId, criadoEm])
   @@map("exportacoes_dados")
+}
+
+/// Saída dos dados (22/12): o ZIP da exportação em segundo plano, em PARTES de até 8 MB na ordem. Com o armazenamento
+/// ligado, cada parte vai para ele (chaveArquivo); desligado, fica aqui (conteudo). Apagadas quando o link vence.
+model ExportacaoDadosParte {
+  id           String   @id @default(cuid())
+  exportacaoId String   @map("exportacao_id")
+  empresaId    String   @map("empresa_id")
+  ordem        Int
+  tamanho      Int
+  chaveArquivo String?  @map("chave_arquivo")
+  conteudo     Bytes?
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  exportacao ExportacaoDados @relation(fields: [exportacaoId], references: [id], onDelete: Cascade)
+  empresa    Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([exportacaoId, ordem])
+  @@index([empresaId])
+  @@map("exportacoes_dados_partes")
+}
+
+/// Saída dos dados (22/12): cada vez que alguém baixou o arquivo de uma exportação (quem, quando, de onde)
+model ExportacaoDadosDownload {
+  id           String   @id @default(cuid())
+  exportacaoId String   @map("exportacao_id")
+  empresaId    String   @map("empresa_id")
+  usuarioId    String   @map("usuario_id")
+  usuarioNome  String   @map("usuario_nome")
+  ip           String?
+  navegador    String?
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  exportacao ExportacaoDados @relation(fields: [exportacaoId], references: [id], onDelete: Cascade)
+  empresa    Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([exportacaoId, criadoEm])
+  @@index([empresaId])
+  @@map("exportacoes_dados_downloads")
 }
 
 /// PEDIDO DO CLIENTE (o pedido que o cliente emite para pagar; não é o pedido de compra do fornecedor).
