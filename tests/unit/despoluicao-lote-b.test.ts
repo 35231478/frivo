@@ -36,12 +36,11 @@ describe("entrada, portal e público", () => {
     // saudação com nome interpolado ("Olá, {nome}!") escapa da extração acima: nenhuma no arquivo
     expect(src, f).not.toMatch(/Olá|Bem-vind/);
   });
-  it("mensagens ao cliente/fornecedor começam formais", () => {
-    expect(ler("lib/compras/pedido.ts")).toMatch(/Prezado\(a\) \$\{[^}]+\},` : "Prezados,"/);
-    expect(ler("app/api/orcamentos/[id]/enviar/route.ts")).toMatch(/Prezado\(a\)/);
-    for (const f of ["lib/orcamento-helpers.ts", "components/relatorio/relatorio-envio.tsx", "app/api/medicoes/[id]/acao/route.ts"]) {
-      expect(ler(f), f).not.toMatch(/Olá/);
-      expect(ler(f), f).toMatch(/Prezad/);
+  it("mensagens ao cliente/fornecedor começam com a saudação padrão (\"Olá, Nome.\"; sem nome, \"Olá.\"), decisão do Edione em 22/12/2026", () => {
+    expect(ler("lib/compras/pedido.ts")).toMatch(/\$\{saudacao\(p\.contato\)\}/);
+    expect(ler("app/api/orcamentos/[id]/enviar/route.ts")).toMatch(/saudacao\(contato\?\.nome\)/);
+    for (const f of ["components/relatorio/relatorio-envio.tsx", "app/api/medicoes/[id]/acao/route.ts", "components/medicao/medicao-envio.tsx", "lib/pmoc-avisos.ts", "lib/projetos/aditivo.ts", "lib/projetos/medicao.ts", "lib/projetos/entrega.ts", "lib/projetos/relatorio.ts", "lib/financeiro/inadimplentes.ts", "lib/financeiro/mensagem-cobranca.ts"]) {
+      expect(ler(f).replace(/^\s*(\/\/|\*|\/\*\*).*$/gm, ""), f).not.toMatch(/Prezad/);
     }
     // PC-22: a mensagem do acesso ao portal passou para a saudação padrão das mensagens ao cliente (lib/mensagens/saudacao)
     expect(ler("lib/portal/senha-provisoria.ts")).toMatch(/\$\{saudacao\(d\.contatoNome\)\}/);

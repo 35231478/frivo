@@ -585,6 +585,7 @@ model Empresa {
   rateiosPagarCentros     ContaPagarRateioCentro[]
   anexosReceber           ContaReceberAnexo[]
   anexosPagar             ContaPagarAnexo[]
+  anexosFornecedor        FornecedorAnexo[]
   centrosCusto            CentroCusto[]
   categoriasProduto       CategoriaProduto[]
   contasBancarias         ContaBancaria[]
@@ -1342,6 +1343,7 @@ model Usuario {
   orcamentoAnexos        OrcamentoAnexo[]            @relation("OrcamentoAnexoAutor")
   contaReceberAnexos     ContaReceberAnexo[]         @relation("ContaReceberAnexoAutor")
   contaPagarAnexos       ContaPagarAnexo[]           @relation("ContaPagarAnexoAutor")
+  fornecedorAnexos       FornecedorAnexo[]           @relation("FornecedorAnexoAutor")
   orcamentoEventos       OrcamentoEvento[]           @relation("OrcamentoEventoAutor")
   contaReceberEventos    ContaReceberEvento[]        @relation("ContaReceberEventoUsuario")
   recebimentosReceber    ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoUsuario")
@@ -6457,12 +6459,41 @@ model Fornecedor {
   cotacoesCompra     CotacaoCompra[]
   recorrenciasCompra PedidoCompraRecorrencia[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
+  anexos            FornecedorAnexo[]
 
   @@unique([empresaId, documento])
   @@index([empresaId, ativo])
   @@index([categoriaPadraoId])
   @@index([centroCustoPadraoId])
   @@map("fornecedores")
+}
+
+/// Anexos do fornecedor (paridade com o Conta Azul: contrato, tabela de preços, certidões): o mesmo desenho dos anexos
+/// da conta a pagar — o arquivo fora do banco (chave_arquivo + sha256), e no banco só quando o armazenamento falhou ou
+/// está desligado (arquivoPendente). SQL: prisma/sql/2027-06-29_fornecedor_anexos.sql
+model FornecedorAnexo {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  fornecedorId    String   @map("fornecedor_id")
+  nome            String
+  /// MIME decidido pelos BYTES
+  tipo            String
+  tamanho         Int
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor @relation(fields: [fornecedorId], references: [id], onDelete: Cascade)
+  criadoPor  Usuario?   @relation("FornecedorAnexoAutor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([fornecedorId])
+  @@index([empresaId])
+  @@index([chaveArquivo])
+  @@map("fornecedor_anexos")
 }
 
 model ContaPagar {
@@ -8115,6 +8146,16 @@ model NotaRecebida {
   fornecedorId   String?   @map("fornecedor_id")
   contaPagarId   String?   @map("conta_pagar_id")
   notaCompraId   String?   @map("nota_compra_id")
+  /// PR3 (prisma/sql/2027-06-29_notas_recebidas_nfe.sql), só NF-e: a última manifestação do destinatário
+  /// CIENCIA (o PlugNotas faz sozinho) | CONFIRMACAO | DESCONHECIMENTO | NAO_REALIZADA
+  manifestacao              String?
+  /// PROCESSANDO (enviada, a SEFAZ ainda não respondeu) | REGISTRADA | REJEITADA
+  manifestacaoSituacao      String?   @map("manifestacao_situacao")
+  manifestacaoEm            DateTime? @map("manifestacao_em")
+  /// A resposta da SEFAZ (ou o erro do PlugNotas, já sem segredos)
+  manifestacaoResposta      String?   @map("manifestacao_resposta")
+  /// A justificativa da "Operação não realizada" (15 a 255 caracteres, regra da SEFAZ)
+  manifestacaoJustificativa String?   @map("manifestacao_justificativa")
   /// Quando o Frivo trouxe a nota
   recebidaEm     DateTime  @default(now()) @map("recebida_em")
   criadoEm       DateTime  @default(now()) @map("criado_em")
@@ -8282,6 +8323,8 @@ model EmpresaFiscal {
   recebidasBuscaEm       DateTime? @map("recebidas_busca_em")
   recebidasErro          String?   @map("recebidas_erro")
   recebidasErroEm        DateTime? @map("recebidas_erro_em")
+  /// PR3 (prisma/sql/2027-06-29_notas_recebidas_nfe.sql): quando a Distribuição DF-e (NF-e) foi ligada no PlugNotas
+  recebidasNfeEm         DateTime? @map("recebidas_nfe_em")
   atualizadoPorId        String?   @map("atualizado_por_id")
   criadoEm               DateTime  @default(now()) @map("criado_em")
   atualizadoEm           DateTime  @updatedAt @map("atualizado_em")

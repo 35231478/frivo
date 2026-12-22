@@ -76,15 +76,18 @@ describe("O catálogo", () => {
 
 describe("Quem vê o quê", () => {
   it("o administrador vê todos", () => {
-    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(22);
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(27);
   });
 
   it("cada relatório segue a permissão da tela de destino; grupo vazio some", () => {
     const so = (p: Permissoes) => ids(relatoriosVisiveis(2026, { permissoes: p, role: "USUARIO" }, ligado));
     // A Relação de contas abre com o receber OU o pagar (a tela mostra só o lado que a pessoa pode ver)
-    expect(so({ financeiro: { contasReceber: true } })).toEqual(["inadimplentes", "baixas", "relacao-contas", "retencoes", "vendas-clientes", "vendas-vendedores", "vendas-relacao", "servicos-prestados", "produtos-vendidos"]);
-    expect(so({ financeiro: { visualizar: true } })).toEqual(["baixas", "relacao-contas"]);
-    expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "dre-centro-custo", "fluxo-diario", "fluxo-mensal", "visao-de-caixa", "analise-categorias", "margem", "relacao-lancamentos"]);
+    expect(so({ financeiro: { contasReceber: true } })).toEqual(["inadimplentes", "baixas", "relacao-contas", "posicao-contas", "retencoes", "vendas-clientes", "vendas-vendedores", "vendas-relacao", "servicos-prestados", "produtos-vendidos", "situacao-contratos"]);
+    expect(so({ financeiro: { visualizar: true } })).toEqual(["baixas", "relacao-contas", "posicao-contas"]);
+    // A Situação dos orçamentos: Orçamentos › Visualizar e a porta do Financeiro (a tela fica em /financeiro)
+    expect(so({ orcamentos: { visualizar: true }, financeiro: { visualizar: true } })).toEqual(["baixas", "relacao-contas", "posicao-contas", "situacao-orcamentos"]);
+    expect(so({ orcamentos: { visualizar: true } })).toEqual([]);
+    expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "dre-centro-custo", "fluxo-diario", "fluxo-mensal", "visao-de-caixa", "analise-categorias", "categorias-mensal", "analise-centros", "margem", "relacao-lancamentos"]);
     expect(so({ financeiro: { medicoes: true } })).toEqual(["faturamento-contratos"]);
     // 16/12: o Custo de pessoal saiu do menu e abre daqui, com a mesma porta (Financeiro › Folha)
     expect(so({ financeiro: { folha: true } })).toEqual(["custo-pessoal"]);

@@ -36,6 +36,7 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
       }}
       notificacoes={pushLigado()}
       telaInicial
+      emails
       abaNaUrl
       cabecalhoCompacto
       abaPedida={(await searchParams).aba ?? null}

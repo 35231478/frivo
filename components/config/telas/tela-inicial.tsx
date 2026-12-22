@@ -22,7 +22,7 @@ export async function TelaTelaInicial() {
       <PageHeader
         title="Tela inicial"
         description="O que abre primeiro quando alguém entra no Frivo"
-        dica="Vale para toda a empresa: no escritório (o sistema completo) e no app de campo (os técnicos). Cada pessoa pode escolher outra em Meu perfil › Preferências, e quem não tem acesso à tela escolhida abre a tela de sempre."
+        dica="Vale para toda a empresa: no escritório (o sistema completo) e no app do colaborador. Cada pessoa pode escolher outra em Meu perfil › Preferências, e quem não tem acesso à tela escolhida abre a tela de sempre."
         backHref="/configuracoes?aba=empresa"
       />
       <TelaInicialClient inicial={inicial} ocultas={ocultas} podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />

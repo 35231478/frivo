@@ -8,7 +8,12 @@ import { TITULO_MARGEM, URL_MARGEM } from "@/lib/financeiro/margem";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
 import { TITULO_BAIXAS, URL_BAIXAS } from "@/lib/financeiro/baixas";
 import { URL_RELACAO_CONTAS } from "@/lib/financeiro/relacao-contas";
+import { TITULO_CENTROS, URL_CENTROS } from "@/lib/financeiro/centros-analise";
+import { TITULO_CATEGORIAS_MES, URL_CATEGORIAS_MES } from "@/lib/financeiro/categorias-mensal";
 import { URL_RETENCOES } from "@/lib/financeiro/relatorio-retencoes";
+import { TITULO_POSICAO, URL_POSICAO } from "@/lib/financeiro/posicao-contas";
+import { TITULO_SITUACAO_CONTRATOS, URL_SITUACAO_CONTRATOS } from "@/lib/financeiro/situacao-contratos";
+import { TITULO_SITUACAO_ORCAMENTOS, URL_SITUACAO_ORCAMENTOS } from "@/lib/financeiro/situacao-orcamentos";
 
 /**
  * Relatórios (docs/financeiro/relatorios.md): a página única que reúne os relatórios, no desenho do Conta Azul
@@ -121,10 +126,20 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
           descricao: "Os recebimentos e os pagamentos do período pela data da baixa e pela conta, com juros, multa, desconto e tarifa." },
         { id: "analise-categorias", nome: "Análise por categorias", href: "/financeiro/fluxo-caixa/categorias", modo: "pagina", exige: FLUXO,
           descricao: "Quanto entrou e saiu em cada categoria no período, realizado ou previsto." },
+        // Frente E, item 13: cada categoria mês a mês, em barras
+        { id: "categorias-mensal", nome: TITULO_CATEGORIAS_MES, href: URL_CATEGORIAS_MES, modo: "pagina", exige: FLUXO,
+          descricao: "As receitas ou as despesas de cada categoria mês a mês, em gráfico e tabela, realizado ou previsto." },
+        // Frente E, item 5: as receitas, as despesas e o saldo de cada centro de custo, e o saldo mês a mês
+        { id: "analise-centros", nome: TITULO_CENTROS, href: URL_CENTROS, modo: "pagina", exige: FLUXO,
+          descricao: "As receitas, as despesas e o saldo de cada centro de custo no período, com o gráfico do saldo mensal de cada um." },
         // Um relatório só das duas listas, como o do CA (prints r01 a r06): abre para quem vê o receber ou o pagar
         { id: "relacao-contas", nome: ROTULO_RELACAO_MENU, href: URL_RELACAO_CONTAS, modo: "pagina",
           exige: { modulo: "financeiro", permissao: ["financeiro", "contasReceber"], ou: ["financeiro", "visualizar"] },
           descricao: "As contas a receber e a pagar do mês por data, descrição e cliente ou fornecedor: em aberto, a vencer, vencido, baixado e perda." },
+        // Frente E, item 6: o em aberto, o vencido e o baixado de cada cliente ou fornecedor (as mesmas parcelas da Relação)
+        { id: "posicao-contas", nome: TITULO_POSICAO, href: URL_POSICAO, modo: "pagina",
+          exige: { modulo: "financeiro", permissao: ["financeiro", "contasReceber"], ou: ["financeiro", "visualizar"] },
+          descricao: "Quanto cada cliente ou fornecedor tem em aberto, vencido e a vencer, e o que já foi recebido ou pago, com o maior atraso." },
         // 17/12, item 6: o que os clientes retiveram nas faturas (o contador confere as guias por aqui)
         { id: "retencoes", nome: "Retenções na fonte", href: URL_RETENCOES, modo: "pagina", exige: RECEBER,
           descricao: "O ISS, IR, PIS, COFINS, CSLL e INSS retidos pelos clientes nas faturas, por mês, imposto e cliente, com Excel." },
@@ -151,6 +166,13 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
         { id: "faturamento-contratos", nome: "Faturamento de contratos", href: "/financeiro/faturamento-contratos", modo: "pagina",
           exige: { modulo: "financeiro", permissao: ["financeiro", "medicoes"] },
           descricao: "Cada contrato com faturamento no mês: a medição, a nota fiscal, o boleto e o que falhou." },
+        // Frente E, item 9: as cobranças de cada contrato (em aberto, pago, vencido) e as etapas dos orçamentos
+        { id: "situacao-contratos", nome: TITULO_SITUACAO_CONTRATOS, href: URL_SITUACAO_CONTRATOS, modo: "pagina", exige: RECEBER,
+          descricao: "As cobranças de cada contrato no período: a faturar, a vencer, vencido e recebido, e a situação do contrato." },
+        // A tela fica em /financeiro (a porta do middleware é a do Financeiro); a permissão é a dos Orçamentos
+        { id: "situacao-orcamentos", nome: TITULO_SITUACAO_ORCAMENTOS, href: URL_SITUACAO_ORCAMENTOS, modo: "pagina",
+          exige: { modulo: "orcamentos", permissao: ["orcamentos", "visualizar"], entrar: "financeiro" },
+          descricao: "Os orçamentos criados no período em cada etapa (rascunho, enviado, aprovado, recusado, vencido), com o valor e a taxa de aprovação." },
       ],
     },
     {

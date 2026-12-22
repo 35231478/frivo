@@ -144,6 +144,19 @@ export async function consultarEmpresa(ambiente: Ambiente, cnpj: string): Promis
   return ((r.corpo as { data?: unknown })?.data ?? r.corpo) as Record<string, unknown>;
 }
 
+/**
+ * O que a prefeitura pede (GET /nfse/cidades/{ibge}, só leitura): padrão nacional, login, senha, token, certificado,
+ * integração por arquivo. 404 = o emissor não atende o município (null). Usada no passo a passo de Dados fiscais.
+ */
+export async function consultarCidade(ambiente: Ambiente, codigoIbge: string): Promise<Record<string, unknown> | null> {
+  if (!/^\d{7}$/.test(codigoIbge)) throw new ErroPlugNotas("Código IBGE inválido: são 7 dígitos.", 400);
+  const r = await chamar(ambiente, `/nfse/cidades/${codigoIbge}`, { method: "GET" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw falha(r);
+  const corpo = (r.corpo as { data?: unknown })?.data ?? r.corpo;
+  return (Array.isArray(corpo) ? corpo[0] ?? null : corpo) as Record<string, unknown> | null;
+}
+
 /** O emitente (GET /empresa) emite pelo Padrão Nacional? `nfse.config.nfseNacional` (o painel do PlugNotas decide) */
 export function emiteNoPadraoNacional(empresa: Record<string, unknown> | null): boolean {
   const nfse = empresa?.nfse as { config?: { nfseNacional?: unknown } } | undefined;
@@ -195,7 +208,11 @@ export const MAX_ARQUIVO_NFSE = 10 * 1024 * 1024;
 
 /** O PDF (DANFSE) ou o XML da nota, em bytes, para a tela baixar pelo nosso servidor */
 export async function baixarNfse(ambiente: Ambiente, tipo: keyof typeof TIPOS_ARQUIVO, id: string): Promise<{ bytes: Uint8Array; contentType: string }> {
-  const { res, token } = await requisitar(ambiente, `/nfse/${tipo}/${encodeURIComponent(id)}`, { method: "GET", accept: tipo === "pdf" ? "application/pdf" : "application/xml" });
+  return baixarArquivo(ambiente, `/nfse/${tipo}/${encodeURIComponent(id)}`, tipo);
+}
+
+async function baixarArquivo(ambiente: Ambiente, caminho: string, tipo: keyof typeof TIPOS_ARQUIVO): Promise<{ bytes: Uint8Array; contentType: string }> {
+  const { res, token } = await requisitar(ambiente, caminho, { method: "GET", accept: tipo === "pdf" ? "application/pdf" : "application/xml" });
   const contentType = res.headers.get("content-type") ?? "";
   if (!res.ok || !TIPOS_ARQUIVO[tipo].test(contentType)) {
     const corpo = await res.json().catch(() => null);
@@ -239,4 +256,55 @@ export async function cadastrarWebhookNfse(ambiente: Ambiente, cnpj: string, url
   let r = await chamar(ambiente, caminho, { method: "POST", json: corpo });
   if (r.status === 409) r = await chamar(ambiente, caminho, { method: "PUT", json: corpo });
   if (!r.ok) throw falha(r, url, segredo);
+}
+
+/* ───────── NF-e recebidas (Distribuição DF-e) ───────── */
+
+/**
+ * Uma página (até 25) das NF-e destinadas à empresa, num período de até 31 dias (a data é a de chegada no PlugNotas),
+ * com os resumos (resume=true: as notas ainda sem o XML completo vêm com xmlCompleto=false). Só o ambiente da busca.
+ */
+export async function listarNfeDestinadas(
+  ambiente: Ambiente, cnpj: string, p: { dataInicial: string; dataFinal: string; hashProximaPagina?: string | null },
+): Promise<{ notas: unknown[]; proxima: string | null }> {
+  const q = new URLSearchParams({
+    cpfCnpj: cnpj, dataInicial: p.dataInicial, dataFinal: p.dataFinal, resume: "true", producao: String(ambiente === "PRODUCAO"),
+  });
+  if (p.hashProximaPagina) q.set("hashProximaPagina", p.hashProximaPagina);
+  const r = await chamar(ambiente, `/nfe/destinada?${q.toString()}`, { method: "GET" });
+  if (r.status === 404) return { notas: [], proxima: null };
+  if (!r.ok) throw falha(r);
+  const c = (((r.corpo as { data?: unknown })?.data ?? r.corpo) ?? {}) as { notas?: unknown; hashProximaPagina?: unknown };
+  const notas = Array.isArray(c.notas) ? c.notas : [];
+  const proxima = typeof c.hashProximaPagina === "string" && c.hashProximaPagina && notas.length ? c.hashProximaPagina : null;
+  return { notas, proxima };
+}
+
+/** O XML completo (depois da ciência) ou o PDF (DANFE) de uma NF-e recebida, pela chave */
+export async function baixarNfeRecebida(ambiente: Ambiente, tipo: keyof typeof TIPOS_ARQUIVO, chave: string) {
+  return baixarArquivo(ambiente, `/nfe/${encodeURIComponent(chave)}/${tipo}`, tipo);
+}
+
+/** Envia a manifestação conclusiva (assíncrona: a resposta da SEFAZ vem em consultarManifestacaoNfe) */
+export async function manifestarNfe(ambiente: Ambiente, chave: string, operacao: string, justificativa?: string | null): Promise<void> {
+  const r = await chamar(ambiente, `/nfe/${encodeURIComponent(chave)}/manifestacao`, {
+    method: "POST", json: { operacao, ...(justificativa ? { justificativa } : {}) },
+  });
+  if (!r.ok) throw falha(r);
+}
+
+/** A situação da última manifestação da nota: o objeto `data` ({ operacao, status, respostaSefaz, data }) ou null */
+export async function consultarManifestacaoNfe(ambiente: Ambiente, chave: string): Promise<unknown | null> {
+  const r = await chamar(ambiente, `/nfe/${encodeURIComponent(chave)}/manifestacao/status`, { method: "GET" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw falha(r);
+  return (r.corpo as { data?: unknown })?.data ?? null;
+}
+
+/** Pede ao PlugNotas para buscar de novo na SEFAZ as NF-e destas chaves (até 18); devolve o protocolo */
+export async function sincronizarNfeDestinadas(ambiente: Ambiente, cnpj: string, chaves: string[]): Promise<string | null> {
+  const r = await chamar(ambiente, `/nfe/sincronizarDestinada/${encodeURIComponent(cnpj)}`, { method: "POST", json: { chave: chaves.slice(0, 18) } });
+  if (!r.ok) throw falha(r);
+  const p = (r.corpo as { protocol?: unknown })?.protocol;
+  return typeof p === "string" ? p : null;
 }

@@ -1,3 +1,4 @@
+import { saudacao } from "@/lib/mensagens/saudacao";
 /**
  * A cobrança que vai pelo WhatsApp (e pelo e-mail aberto à mão), formal como as outras mensagens ao cliente
  * ("Prezados,": quem recebe é a empresa cliente). Leva o que está sendo cobrado, o valor, o vencimento, como pagar (a
@@ -12,7 +13,7 @@ export function mensagemCobranca(d: {
 }): string {
   const situacao = d.vencida ? `venceu em ${d.vencimento} e está em aberto` : `vence em ${d.vencimento}`;
   const linhas = [
-    "Prezados,",
+    saudacao(),
     "",
     `A cobrança de ${d.descricao.trim()}, no valor de ${d.valor}, ${situacao}.`,
   ];

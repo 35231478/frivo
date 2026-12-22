@@ -115,12 +115,12 @@ describe("404 dentro do painel (app/(dashboard)/not-found.tsx)", () => {
 });
 
 describe("erro inesperado", () => {
-  it("dentro do painel: \"Algo deu errado\", \"Tentar de novo\" busca no servidor e remonta; nada técnico na tela", async () => {
+  it("dentro do painel: \"Página indisponível\", \"Tentar de novo\" busca no servidor e remonta; nada técnico na tela", async () => {
     const { default: P } = await import("@/app/(dashboard)/error");
     const reset = vi.fn();
     await montar(createElement(P, { error: ERRO, reset }));
     const html = caixa!.innerHTML;
-    expect($("[data-titulo-erro]")!.textContent).toBe("Algo deu errado");
+    expect($("[data-titulo-erro]")!.textContent).toBe("Página indisponível");
     expect($("[data-texto-erro]")!.textContent).toContain("Não foi possível carregar esta página.");
     expect($('[data-acao-erro="painel"]')!.getAttribute("href")).toBe("/");
     semTecnico(html);
@@ -156,7 +156,7 @@ describe("erro inesperado", () => {
     const { default: P } = await import("@/app/global-error");
     const html = renderToStaticMarkup(createElement(P, { error: ERRO, reset: () => {} }));
     expect(html).toMatch(/^<html lang="pt-BR"/);
-    expect(html).toContain("<title>Algo deu errado | Frivo</title>");
+    expect(html).toContain("<title>Frivo indisponível</title>");
     expect(html).toContain("Não foi possível abrir o Frivo agora.");
     expect(html).toContain("Tentar de novo");
     semTecnico(html);
