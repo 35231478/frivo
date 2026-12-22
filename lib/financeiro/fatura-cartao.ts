@@ -127,8 +127,15 @@ export interface Fatura extends CicloFatura {
   /** O que se deve: débitos − créditos */
   total: number;
   pago: number;
-  /** total − pago (nunca abaixo de zero) */
+  /**
+   * Respostas do Edione (padrão Conta Azul): o que se pagou a mais vira crédito no cartão. O crédito que veio da fatura
+   * anterior (pagamento acima do que faltava, ou estornos acima das compras) abate esta fatura
+   */
+  creditoAnterior: number;
+  /** total − crédito anterior − pago (nunca abaixo de zero) */
   aPagar: number;
+  /** O que sobra a favor da empresa e passa para a próxima fatura (crédito anterior + pago − total, nunca abaixo de zero) */
+  credito: number;
   situacao: SituacaoFatura;
 }
 
@@ -155,15 +162,25 @@ export function faturasDoCartao(movimentos: readonly MovimentoCartao[], d: { dia
   // Do primeiro mês ao último, sem buracos (a fatura sem lançamento também aparece)
   const todos: string[] = [];
   for (let m = ordenados[0]; m <= ordenados[ordenados.length - 1]; m = somarMeses(m, 1)) todos.push(m);
-  return todos.reverse().slice(0, limite).map((mes) => {
+  // Da mais antiga para a mais nova, levando o crédito (o que sobrou a favor) de uma fatura para a seguinte
+  let creditoCent = 0;
+  const montadas = todos.map((mes): Fatura => {
     const ciclo = cicloDaFatura(mes, d);
     const lancamentos = (lanc.get(mes) ?? []).sort((a, b) => a.dia.localeCompare(b.dia) || a.numero.localeCompare(b.numero));
     const pagamentos = (pags.get(mes) ?? []).sort((a, b) => a.dia.localeCompare(b.dia));
     const total = lancamentos.reduce((s, l) => s + l.sinal * cent(l.valor), 0);
     const pago = pagamentos.reduce((s, p) => s + cent(p.valor), 0);
+    const anterior = creditoCent;
+    const sobra = anterior + pago - total;
+    creditoCent = Math.max(0, sobra);
     const base = { total: reais(total), pago: reais(pago), fechamento: ciclo.fechamento, vencimento: ciclo.vencimento };
-    return { ...ciclo, lancamentos, pagamentos, ...base, aPagar: reais(Math.max(0, total - pago)), situacao: situacaoDaFatura(base, hoje) };
+    return {
+      ...ciclo, lancamentos, pagamentos, ...base, creditoAnterior: reais(anterior), aPagar: reais(Math.max(0, -sobra)), credito: reais(creditoCent),
+      // A situação olha o que já cobre a fatura: o pago e o crédito que veio da anterior
+      situacao: situacaoDaFatura({ ...base, pago: reais(pago + anterior) }, hoje),
+    };
   });
+  return montadas.reverse().slice(0, limite);
 }
 
 /** "fev/2027" */
@@ -191,7 +208,8 @@ export const MSG_PAGAR_FATURA = {
   data: "Informe a data do pagamento.",
   valor: "Informe um valor maior que zero.",
   jaPaga: "Esta fatura já está paga.",
-  passaDoValor: (falta: string) => `O valor passa do que falta pagar nesta fatura (${falta}).`,
+  /** Pagamento acima do que falta: o excedente fica de crédito no cartão (abate a próxima fatura) */
+  credito: (valor: string) => `${valor} a mais ficam de crédito no cartão e abatem a próxima fatura.`,
   pago: (mes: string) => `Pagamento da fatura de ${mes} registrado.`,
 } as const;
 
@@ -208,12 +226,16 @@ export type PagarFaturaDados = z.infer<typeof pagarFaturaSchema>;
 /** A descrição da transferência: "Pagamento da fatura fev/2027 — Visa Empresarial" */
 export const descricaoPagamentoFatura = (mes: string, cartao: string) => `Pagamento da fatura ${rotuloMesFatura(mes)} — ${cartao}`.slice(0, 200);
 
-/** O valor cabe na fatura? Nada a pagar = já paga; acima do que falta = recusa (o que falta vem no texto) */
-export function erroDoValorDaFatura(f: Pick<Fatura, "aPagar">, valor: number, moeda: (v: number) => string): string | null {
-  if (cent(f.aPagar) <= 0) return MSG_PAGAR_FATURA.jaPaga;
-  if (cent(valor) > cent(f.aPagar)) return MSG_PAGAR_FATURA.passaDoValor(moeda(f.aPagar));
-  return null;
+/**
+ * O valor pode ser pago? Nada a pagar = já paga. Acima do que falta pode (respostas do Edione, padrão Conta Azul): o
+ * excedente vira crédito no cartão (creditoDoPagamento)
+ */
+export function erroDoValorDaFatura(f: Pick<Fatura, "aPagar">): string | null {
+  return cent(f.aPagar) <= 0 ? MSG_PAGAR_FATURA.jaPaga : null;
 }
+
+/** O que passa do que falta e fica de crédito no cartão (0 = nada) */
+export const creditoDoPagamento = (f: Pick<Fatura, "aPagar">, valor: number | null | undefined) => reais(Math.max(0, cent(valor) - cent(f.aPagar)));
 
 /** O "Pagar fatura" aparece: há o que pagar (a fatura aberta também pode ser paga antes do fechamento) */
 export const podePagarFatura = (f: Pick<Fatura, "aPagar">) => cent(f.aPagar) > 0;

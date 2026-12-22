@@ -25,7 +25,7 @@ export function AvisoBoletoConciliar({ contaReceberId, aoMudar }: { contaReceber
 
   async function cancelar() {
     if (ocupado || !pode) return;
-    if (!(await confirmar({ mensagem: "Cancelar este boleto no banco? O cliente não consegue mais pagá-lo.", perigo: true, confirmarTexto: "Cancelar boleto", cancelarTexto: "Voltar" }))) return;
+    if (!(await confirmar({ titulo: MSG.confirmarTitulo, mensagem: MSG.confirmarMensagem, perigo: true, confirmarTexto: "Cancelar boleto", cancelarTexto: "Voltar" }))) return;
     setOcupado("cancelar");
     try {
       const res = await fetch(`/api/contas-receber/${encodeURIComponent(contaReceberId)}/boleto`, { method: "DELETE" });
