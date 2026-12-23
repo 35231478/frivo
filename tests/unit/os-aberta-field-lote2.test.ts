@@ -45,7 +45,7 @@ describe("OS aberta igual ao Field, lote 2", () => {
     expect(CONFIG_RELATORIO_PADRAO.tempos.cliente).toBe(false);
     expect(mesclarConfigRelatorio(null).tempos.cliente).toBe(false);
     expect(mesclarConfigRelatorio(CONFIG_RELATORIO_EMPRESA_NOVA).tempos).toEqual({ ativo: true, cliente: true });
-    expect(ler("lib/empresa/criar-empresa.ts")).toContain("relatorioOsConfig: CONFIG_RELATORIO_EMPRESA_NOVA");
+    expect(ler("lib/empresa/criar-empresa.ts")).toContain("relatorioOsConfig: { tempos: { ...CONFIG_RELATORIO_EMPRESA_NOVA.tempos } }");
   });
   it("120: as cinco listas mostram o esqueleto pelo layout", () => {
     for (const r of ["atividades", "orcamentos", "equipamentos", "colaboradores", "clientes"]) {
