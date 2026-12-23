@@ -3,6 +3,7 @@
  * da competência de contrato que já foi automático). Mostra a etapa, a medição, a NF, o boleto e o erro.
  * Sempre da empresa da sessão.
  */
+import { pedidoNaTela } from "@/lib/financeiro/boleto-pedido";
 import { prisma } from "@/lib/prisma";
 import { contratoCobraNaCompetencia, passoCobranca, textoFrequencia, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
 import { diaDeFaturar } from "@/lib/faturamento/rotina-contratos";
@@ -31,7 +32,7 @@ export type LinhaFaturamentoContrato = {
     /** A NFS-e da medição: a mais recente (nº quando autorizada; na prefeitura; não aceita) ou a NF registrada à mão */
     nf: NfTela;
     /** As cobranças da medição (conta ou parcelas) com o boleto de cada uma */
-    cobrancas: { id: string; numero: string; boleto: string | null }[];
+    cobrancas: { id: string; numero: string; boleto: string | null; /** O pedido que o banco ainda não resolveu ("Nova tentativa às 09:15") */ pedido?: string | null }[];
   };
 };
 
@@ -84,12 +85,12 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
       empresaId, excluidaEm: null, status: { notIn: ["PREVISTO", "CANCELADO", "PARCELADO"] }, // previsão ainda não se cobra
       OR: [{ medicaoId: { in: medicaoIds } }, { lancamento: { medicaoId: { in: medicaoIds } } }],
     },
-    select: { id: true, numero: true, boletoStatus: true, medicaoId: true, lancamento: { select: { medicaoId: true } } },
+    select: { id: true, numero: true, boletoStatus: true, boletoPedidoSituacao: true, boletoPedidoEm: true, boletoPedidoAte: true, boletoPedidoProxima: true, boletoPedidoAviso: true, medicaoId: true, lancamento: { select: { medicaoId: true } } },
     orderBy: [{ parcelaNumero: "asc" }, { criadoEm: "asc" }],
   }) : [];
   const cobrancasDe = (medicaoId: string | null) => contas
     .filter((c) => medicaoId && (c.medicaoId === medicaoId || c.lancamento?.medicaoId === medicaoId))
-    .map((c) => ({ id: c.id, numero: c.numero, boleto: c.boletoStatus ?? null }));
+    .map((c) => ({ id: c.id, numero: c.numero, boleto: c.boletoStatus ?? null, pedido: pedidoNaTela(c)?.rotulo ?? null }));
 
   const porContrato = new Map(execucoes.map((e) => [e.contratoId, e]));
   const linhas: LinhaFaturamentoContrato[] = [];

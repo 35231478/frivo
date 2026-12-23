@@ -3,6 +3,7 @@
  * com ela em cada situação (receber, cancelar, excluir, recibo) e quais campos ficam travados.
  * A tela usa estas regras para habilitar o menu ⋮ e o servidor usa as MESMAS para recusar.
  */
+import { emDuvida } from "@/lib/financeiro/boleto-pedido";
 import { numeroFatura, rotuloMedicao } from "@/lib/faturamento/fatura";
 
 export type OrigemConta = "MANUAL" | "MEDICAO" | "ORCAMENTO" | "CONTRATO" | "OBRA";
@@ -15,6 +16,8 @@ export interface ContaGestao {
   /** O-4: a obra (o plano de recebimento da obra; a conta da medição da obra é "Medição") */
   projetoId?: string | null;
   boletoStatus?: string | null;
+  /** O pedido de boleto que o banco ainda não resolveu (lib/financeiro/boleto-pedido) */
+  boletoPedidoSituacao?: string | null;
   excluidaEm?: Date | string | null;
   /** Notas fiscais ligadas à conta (só o status importa; na parcela, as do lançamento) */
   notas?: { status: string }[];
@@ -70,6 +73,7 @@ export const MSG_RENEGOCIADA = "Conta renegociada: desfaça a renegociação ant
 export const MSG_RENEGOCIACAO = "Renegociação: use “Desfazer renegociação”.";
 const boletoAtivo = (b?: string | null) => b === "EMITIDO";
 
+export const MSG_EXCLUIR_PEDIDO = "O banco ainda não confirmou o boleto desta conta. Procure no banco antes de excluir.";
 export const MSG_EXCLUIR_NOTA = "Conta com nota fiscal: use Cancelar.";
 
 /**
@@ -90,6 +94,7 @@ export function motivoNaoExcluir(c: ContaGestao): string | null {
   if (origem === "ORCAMENTO") return "Conta de orçamento aprovado: use Cancelar.";
   if (origem === "CONTRATO") return "Conta de contrato: use Cancelar.";
   if (boletoAtivo(c.boletoStatus)) return "Cancele o boleto antes de excluir.";
+  if (emDuvida(c.boletoPedidoSituacao)) return MSG_EXCLUIR_PEDIDO;
   return null;
 }
 

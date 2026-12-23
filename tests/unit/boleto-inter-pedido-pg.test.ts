@@ -369,6 +369,36 @@ describe.skipIf(!URL_PG)("Inter: pedido confirmado (PostgreSQL real, Inter falso
       expect(await conta(id)).toMatchObject({ boletoId: "cs-outro", boletoStatus: "EMITIDO", boletoPedidoSituacao: null });
     });
 
+    it("Procurar no banco só procura: nunca emite, nem depois das 3 h, nem com a chave desligada", async () => {
+      const id = await criar(), limpa = await criar();
+      banco.jeitos = ["cala"];
+      await clicar(id);
+      const antes = pedidos().length;
+      hora("08:32"); expect((await clicar(id, { soProcurar: true })).status).toBe(202);
+      hora("14:00"); expect((await clicar(id, { soProcurar: true })).status).toBe(202);
+      expect(buscas()).toHaveLength(2);
+      expect((await clicar(limpa, { soProcurar: true })).status).toBe(400);
+      await chaves(false);
+      expect((await clicar(id, { soProcurar: true })).status).toBe(400);
+      expect(pedidos()).toHaveLength(antes);
+    });
+
+    it("conta com boleto em dúvida não pode ser excluída; recebida em dinheiro, o aviso de recusa some", async () => {
+      const { DELETE } = await import("@/app/api/contas-receber/[id]/route");
+      const { pedidoNaTela } = await import("@/lib/financeiro/boleto-pedido");
+      const id = await criar();
+      banco.jeitos = ["cria e cala"];
+      await clicar(id);
+      const r = await DELETE(new NextRequest("http://localhost/api/x", { method: "DELETE", body: "{}" }), { params: Promise.resolve({ id }) });
+      expect(r.status).toBeGreaterThanOrEqual(400);
+      expect((await conta(id)).excluidaEm).toBeNull();
+      const b = await criar({ boletoPedidoSituacao: "RECUSADO", boletoPedidoAviso: "CEP inexistente" });
+      expect(await sino()).toBe(1);
+      await prisma.contaReceber.update({ where: { id: b }, data: { status: "RECEBIDO", valorRecebido: 700 } });
+      expect(await sino()).toBe(0);
+      expect(pedidoNaTela(await conta(b))).toBeNull();
+    });
+
     it("duas rotinas e o clique ao mesmo tempo: um pedido só", async () => {
       const id = await criar();
       banco.atraso = 80;
@@ -505,7 +535,7 @@ describe.skipIf(!URL_PG)("Inter: pedido confirmado (PostgreSQL real, Inter falso
       const { processarExecucao } = await import("@/lib/faturamento/rotina-contratos-server");
       const montar = async (k: string) => {
         await prisma.contrato.create({ data: { id: `ct-${k}`, empresaId: "e1", clienteId: "c1", numero: `CT-${k}`, tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2027-01-01"), status: "ATIVO", faturamentoAutomatico: true, emitirBoletoAuto: true, valorMensal: 700 } });
-        await prisma.medicao.create({ data: { id: `m-${k}`, empresaId: "e1", clienteId: "c1", contratoId: `ct-${k}`, numero: `M-${k}`, status: "NF_EMITIDA", refAno: 2027, refMes: 2, tokenPublico: `tok-${k}`, valorLiquido: 700 } });
+        await prisma.medicao.create({ data: { id: `m-${k}`, empresaId: "e1", clienteId: "c1", contratoId: `ct-${k}`, numero: `M-${k}`, status: "NF_EMITIDA", ano: 2027, mes: 2, tokenPublico: `tok-${k}`, valorLiquido: 700 } });
         const id = await criar({ medicaoId: `m-${k}` });
         const ex = await prisma.faturamentoContratoExecucao.create({ data: { empresaId: "e1", contratoId: `ct-${k}`, refAno: 2027, refMes: 2, medicaoId: `m-${k}`, etapa: "BOLETO", situacao: "PENDENTE" } });
         return { id, ex: ex.id as string };
@@ -563,6 +593,15 @@ describe.skipIf(!URL_PG)("Inter: pedido confirmado (PostgreSQL real, Inter falso
       for (const h of ["08:30", "08:45", "09:00", "09:30", "09:45", "10:00"]) { hora(h); await rodarPedidos("e1", Date.now() + 600_000, dormir); }
       expect(await prisma.contaReceber.count({ where: { boletoStatus: "EMITIDO" } })).toBe(37);
       expect([noBanco().length, pedidos().length]).toEqual([37, 37]);
+    });
+
+    it("sai da fila e o banco falha, sem a chave 2: a conta mostra que não saiu", async () => {
+      await chaves(true, false, true);
+      const id = await criar({ boletoPedidoSituacao: "FILA", boletoPedidoProxima: new Date(), boletoPedidoDados: { envio: {}, opcoes: { usuarioId: "u1" } } });
+      banco.jeitos = [{ status: 429 }];
+      expect(await passada()).toMatchObject({ erros: 1 });
+      expect(await conta(id)).toMatchObject({ boletoPedidoSituacao: "FALHOU", boletoPedidoAviso: "O banco respondeu com erro (429): Erro" });
+      expect(await sino()).toBe(1);
     });
 
     it("o banco devolve 429: o minuto fecha para a empresa e a conta volta na nova tentativa", async () => {

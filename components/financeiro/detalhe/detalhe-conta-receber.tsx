@@ -35,6 +35,8 @@ import { LABEL_STATUS_NOTA, type StatusNota } from "@/lib/nfse/nota";
 import {
   hrefContrato, hrefFatura, hrefObra, hrefOrcamento, hrefOs, ROTULO_EVENTO_CR, ROTULO_ORIGEM, type OrigemConta,
 } from "@/lib/financeiro/conta-receber-gestao";
+import { ProcurarBoleto, SeloPedido } from "@/components/financeiro/pedido-boleto";
+import type { PedidoNaTela } from "@/lib/financeiro/boleto-pedido";
 import { ROTULO_BOLETO } from "@/lib/financeiro/boleto-situacao";
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
 import { ORIGEM_RECEBIMENTO, motivoNaoEstornar } from "@/lib/financeiro/perda-estorno";
@@ -73,6 +75,8 @@ export interface DetalheConta {
   ordens: { id: string; numero: string }[];
   itens: { descricao: string; quantidade: number; valorUnitario: number; valorTotal: number }[];
   boleto: { status: string; emitidoEm: string | null; vencimento: string | null; linhaDigitavel: string | null; temPdf: boolean; banco?: string | null } | null;
+  /** O pedido de boleto que o banco ainda não resolveu */
+  pedidoBoleto?: PedidoNaTela | null;
   notas: { id: string; numero: string | null; status: string }[];
   eventos: { id: string; tipo: string; detalhe: string | null; criadoEm: string; usuario: string | null }[];
   valorRecebido?: number; saldo?: number;
@@ -122,6 +126,7 @@ export function acoesDoDetalhe(d: DetalheConta): ContaAcoes {
     projetoMedicaoId: d.projetoMedicaoId ?? null, projetoMedicaoNumero: d.projetoMedicaoNumero ?? null, projetoRetencao: d.projetoRetencao ?? null,
     notas: d.notas.map((n) => ({ status: n.status })),
     interAtivo: d.contexto?.interAtivo ?? false, remetente: d.contexto?.remetente ?? undefined, contaPadraoId: d.contexto?.contaPadraoId ?? null,
+    pedidoBoleto: d.pedidoBoleto ?? null,
     boletoStatus: d.boleto?.status ?? null, boletoEmitidoEm: d.boletoEmitidoEm ?? d.boleto?.emitidoEm ?? null, boletoVencimento: d.boletoVencimento ?? d.boleto?.vencimento ?? null,
     boletoLinhaDigitavel: d.boletoLinhaDigitavel ?? d.boleto?.linhaDigitavel ?? null, boletoCodigoBarras: d.boletoCodigoBarras ?? null, boletoPixCopiaECola: d.boletoPixCopiaECola ?? null,
     boletoBanco: d.boletoBanco ?? d.boleto?.banco ?? null, descontoAntecipado: d.descontoAntecipado ?? null,
@@ -569,6 +574,7 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
           </ul>
         </Recolhivel>
       )}
+      {d.pedidoBoleto && <PedidoDoBoleto d={d} podeEditar={podeEditar} abrirBoleto={acoes.abrirBoleto} onAlterada={recarregar} />}
       {(d.boleto || d.notas.length > 0) && (
         <Recolhivel titulo="Boleto e notas fiscais" aberto={abertas.has("documentos")} onAlternar={() => alternar("documentos")} dados={{ "data-secao": "documentos" }}>
           <Documentos d={d} temNfse={temNfse} onAlterada={recarregar} />
@@ -863,6 +869,21 @@ function Renegociacao({ d, onAbrirConta }: { d: DetalheConta; onAbrirConta: (id:
         </p>
       )}
       {r.status === "CANCELADO" && <p className="text-xs text-atrasado-texto">Renegociação desfeita.</p>}
+    </div>
+  );
+}
+
+/** O pedido que o banco não confirmou, recusou ou tem em dobro: a situação e o botão que resolve */
+function PedidoDoBoleto({ d, podeEditar, abrirBoleto, onAlterada }: { d: DetalheConta; podeEditar: boolean; abrirBoleto: () => void; onAlterada: () => void }) {
+  const p = d.pedidoBoleto!;
+  return (
+    <div className="card p-4 flex flex-wrap items-center justify-between gap-3 text-sm" data-detalhe-pedido={p.situacao}>
+      <div className="min-w-0 flex-1 basis-64 space-y-1">
+        <p className="flex flex-wrap items-center gap-2 text-ink font-medium">Boleto <SeloPedido pedido={p} /></p>
+        <p className="text-ink-muted break-words">{p.texto}</p>
+      </div>
+      {podeEditar && p.botao === "PROCURAR" && <ProcurarBoleto contaId={d.id} onFim={onAlterada} />}
+      {podeEditar && p.botao === "EMITIR" && <Button onClick={abrirBoleto} data-emitir-de-novo><FileText className="w-4 h-4" /> Emitir de novo</Button>}
     </div>
   );
 }

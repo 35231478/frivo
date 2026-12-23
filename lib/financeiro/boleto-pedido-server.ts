@@ -27,7 +27,7 @@ import {
   type CobrancaAchada, type Quem, type SituacaoPedido,
 } from "@/lib/financeiro/boleto-pedido";
 import {
-  BoletoEmEspera, BoletoRecusado, dadosDoBoletoEmitido, emitirBoletoDaConta, ErroBoleto, SELECAO_EMITIDA, type ChavesInter, type OpcoesBoleto,
+  BoletoEmEspera, BoletoRecusado, dadosDoBoletoEmitido, emitirBoletoDaConta, ErroBoleto, SELECAO_EMITIDA, SEM_PROCURA, type ChavesInter, type OpcoesBoleto,
 } from "@/lib/financeiro/boleto-server";
 import { codigosDaConsulta, conferenciaDaSituacao, faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
 import { codigosAposEmissao, problemasDaCobrancaInter, textoProblemasDaCobranca } from "@/lib/financeiro/inter-cobranca";
@@ -71,7 +71,7 @@ const igual = (a: unknown, b: unknown): boolean => {
   const arrumar = (v: any): any => (v && typeof v === "object" ? Object.fromEntries(Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => [k, arrumar(v[k])])) : v);
   return JSON.stringify(arrumar(a)) === JSON.stringify(arrumar(b));
 };
-const guardarOpcoes = ({ daRotina: _r, insistir: _i, ...o }: OpcoesBoleto): OpcoesBoleto => o;
+const guardarOpcoes = ({ daRotina: _r, insistir: _i, soProcurar: _s, ...o }: OpcoesBoleto): OpcoesBoleto => o;
 
 /** Reserva `n` chamadas ao banco no minuto em curso; false = o minuto está cheio */
 async function reservarChamadas(db: Db, empresaId: string, n: number): Promise<boolean> {
@@ -151,6 +151,7 @@ async function reservar(x: Contexto, modo: Modo, minhaPosse?: Date): Promise<Res
     if (conta.excluidaEm) throw new ErroBoleto("Conta não encontrada", 404);
     const motivo = motivoSemBoleto(conta);
     if (motivo) throw new ErroBoleto(motivo);
+    if (o.soProcurar) throw new ErroBoleto(SEM_PROCURA);
 
     const antes = anotadoDe(conta);
     const pessoa = !!(o.usuarioId && !o.daRotina) || !!o.insistir;
@@ -320,7 +321,7 @@ async function procurar(x: Contexto, r: Extract<Reserva, { acao: "PROCURAR" }>):
     await soltar(x, posse, SEM_PEDIDO);
     throw new ErroBoleto(fora);
   }
-  if (passo === "ESPERAR" || fora) {
+  if (passo === "ESPERAR" || fora || x.o.soProcurar) {
     const proxima = proximaProcura(pedidoEm, agora);
     throw await esperar(`${TEXTO_PEDIDO.procurando} Próxima busca ${quando(proxima, agora)}.`, { boletoPedidoSituacao: "A_CONFIRMAR", boletoPedidoProxima: proxima });
   }
@@ -390,6 +391,11 @@ export async function rodarPedidos(empresaId: string, prazo: number, dormir: (ms
         if (medicaoId) await seguirFatura(empresaId, medicaoId, opcoes, null);
       } else {
         resumo.erros++;
+        // Ninguém está olhando a tela: o que saiu da fila sem boleto aparece na conta e no sino, nunca some em silêncio
+        if (e instanceof ErroBoleto) await prisma.contaReceber.updateMany({
+          where: { id: c.id, empresaId, excluidaEm: null, OR: [{ boletoPedidoSituacao: null }, { boletoPedidoSituacao: { in: ["FILA", "NOVA_TENTATIVA"] } }] },
+          data: { ...SEM_PEDIDO, boletoPedidoSituacao: "FALHOU", boletoPedidoAviso: e.message },
+        });
         console.error("[boleto-pedido]", c.id, (e as Error)?.message);
       }
     }

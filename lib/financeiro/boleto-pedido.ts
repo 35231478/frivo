@@ -182,17 +182,17 @@ export const ROTULO_PEDIDO: Record<SituacaoPedido, string> = {
   DIVERGE: "Boleto a conferir",
   FILA: "Na fila do banco",
   NOVA_TENTATIVA: "Nova tentativa",
-  FALHOU: "Banco sem resposta",
+  FALHOU: "Boleto não saiu",
   RECUSADO: "Boleto recusado",
 };
 export const TEXTO_PEDIDO = {
   enviando: "O boleto está sendo enviado ao banco.",
   procurando: "O banco não confirmou o boleto. A busca no banco continua.",
-  naoAchou: "O banco não confirmou o boleto e a busca não encontrou nenhum. Emita de novo ou aguarde a busca da manhã.",
+  naoAchou: "O banco não confirmou o boleto até agora. Emitir de novo procura no banco antes de pedir. Sem isso, a busca segue pela manhã.",
   fila: "O boleto está na fila do banco e sai sozinho.",
   adotado: "Boleto encontrado no banco.",
   recusado: "O banco recusou os dados. Corrija e emita de novo.",
-  falhou: "O banco não respondeu nas tentativas de hoje. Emita de novo.",
+  falhou: "O boleto não saiu. Emita de novo.",
 } as const;
 export const textoDois = (codigos: readonly string[]) =>
   `O banco tem ${codigos.length} boletos desta conta: ${codigos.join(" e ")}. Cancele o que sobra no Internet Banking do Inter.`;
@@ -208,6 +208,7 @@ export function quando(d: Date, agora: Date): string {
 }
 
 export interface ContaComPedido {
+  status?: string | null;
   boletoPedidoSituacao?: string | null;
   boletoPedidoEm?: Date | string | null;
   boletoPedidoAte?: Date | string | null;
@@ -227,12 +228,21 @@ export interface PedidoNaTela {
   botao: "PROCURAR" | "EMITIR" | null;
 }
 
+/**
+ * Sem boleto no banco (com certeza), o pedido só interessa à conta em aberto e sem boleto: recebida em dinheiro,
+ * cancelada ou emitida pelo caminho de sempre, o selo e o aviso somem. Os em dúvida continuam: o boleto pode existir.
+ */
+const SEM_BOLETO_NO_BANCO: readonly SituacaoPedido[] = ["FILA", "NOVA_TENTATIVA", "FALHOU", "RECUSADO"];
+const EM_ABERTO = ["A_RECEBER", "ATRASADO"] as const;
+
 /** O pedido como a tela mostra; null = nenhum (toda conta de quem está com a chave desligada) */
 export function pedidoNaTela(c: ContaComPedido, agora = new Date()): PedidoNaTela | null {
   let s = c.boletoPedidoSituacao as SituacaoPedido | null | undefined;
   if (!s || !SITUACOES_PEDIDO.includes(s)) return null;
   // O aviso do boleto já gravado só vale enquanto ele está em aberto no banco
   if (s === "DIVERGE" && c.boletoStatus !== "EMITIDO") return null;
+  const aberta = !c.status || (EM_ABERTO as readonly string[]).includes(c.status);
+  if (SEM_BOLETO_NO_BANCO.includes(s) && (!aberta || c.boletoStatus === "EMITIDO" || c.boletoStatus === "PAGO")) return null;
   // Quem segurava o pedido caiu no meio: ninguém sabe se o banco criou
   if (s === "ENVIANDO" && c.boletoPedidoAte && new Date(c.boletoPedidoAte) <= agora) s = "A_CONFIRMAR";
   const proxima = c.boletoPedidoProxima ? new Date(c.boletoPedidoProxima) : null;
@@ -244,7 +254,7 @@ export function pedidoNaTela(c: ContaComPedido, agora = new Date()): PedidoNaTel
   switch (s) {
     case "ENVIANDO": return { ...base, texto: TEXTO_PEDIDO.enviando, atencao: false, botao: null };
     case "A_CONFIRMAR": return passou
-      ? { ...base, texto: junta(TEXTO_PEDIDO.naoAchou, aviso), atencao: true, botao: "EMITIR" }
+      ? { ...base, texto: junta(TEXTO_PEDIDO.naoAchou, aviso), atencao: true, botao: aberta ? "EMITIR" : "PROCURAR" }
       : { ...base, texto: junta(TEXTO_PEDIDO.procurando, futura && `Próxima busca ${quando(futura, agora)}.`, aviso), atencao: false, botao: "PROCURAR" };
     case "DOIS": return { ...base, texto: aviso ?? ROTULO_PEDIDO.DOIS, atencao: true, botao: "PROCURAR" };
     case "DIVERGE": return { ...base, texto: aviso ?? ROTULO_PEDIDO.DIVERGE, atencao: true, botao: null };
@@ -259,7 +269,8 @@ export function pedidoNaTela(c: ContaComPedido, agora = new Date()): PedidoNaTel
 export function condPedidoComAtencao(agora = new Date()) {
   return {
     OR: [
-      { boletoPedidoSituacao: { in: ["DOIS", "FALHOU", "RECUSADO"] } },
+      { boletoPedidoSituacao: "DOIS" },
+      { boletoPedidoSituacao: { in: ["FALHOU", "RECUSADO"] }, status: { in: [...EM_ABERTO] }, OR: [{ boletoStatus: null }, { boletoStatus: { notIn: ["EMITIDO" as const, "PAGO" as const] } }] },
       { boletoPedidoSituacao: "DIVERGE", boletoStatus: "EMITIDO" as const },
       { boletoPedidoSituacao: { in: ["ENVIANDO", "A_CONFIRMAR"] }, boletoPedidoEm: { lte: new Date(agora.getTime() - PRAZO_AVISO_MS) } },
     ],

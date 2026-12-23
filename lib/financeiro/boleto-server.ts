@@ -52,9 +52,13 @@ export interface OpcoesBoleto {
    * contrato; e a fatura que passa a "Boleto gerado" quando o boleto sair */
   daRotina?: boolean;
   insistir?: boolean;
+  /** "Procurar no banco": só procura, nunca pede outro */
+  soProcurar?: boolean;
   medicaoId?: string;
 }
 
+/** "Procurar no banco" numa conta que já não tem pedido em dúvida */
+export const SEM_PROCURA = "Não há boleto desta conta para procurar. Atualize a página.";
 /** As chaves da correção da emissão do Inter; a 2 e a 3 só valem com a 1 */
 export interface ChavesInter { novaTentativa: boolean; fila: boolean }
 /**
@@ -102,6 +106,7 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
     const { emitirComPedido } = await import("@/lib/financeiro/boleto-pedido-server");
     return emitirComPedido({ empresaId, contaId, o, banco: adaptadorDoBoleto("INTER"), encargos: enc.encargos, chaves });
   }
+  if (o.soProcurar) throw new ErroBoleto(SEM_PROCURA);
   // [/pedido-confirmado]
 
   // O boleto que o banco já emitiu nesta chamada (se a gravação daqui falhar depois, ele não pode ficar órfão)

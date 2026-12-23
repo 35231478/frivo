@@ -20,6 +20,8 @@ const emitirSchema = z.object({
   descontoValor: z.number().optional(),
   multaPercentual: z.number().optional(),
   jurosPercentualMes: z.number().optional(),
+  /** "Procurar no banco": só procura o boleto sem resposta, nunca emite */
+  soProcurar: z.boolean().optional(),
 });
 
 export async function POST(req: NextRequest, { params }: Params) {

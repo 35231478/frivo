@@ -3,6 +3,7 @@
  * onde/quando a conta nasce fica em lib/financeiro-server.ts (gerarContaReceberDoOrcamento /
  * gerarContaReceberDaMedicao).
  */
+import { pedidoNaTela } from "@/lib/financeiro/boleto-pedido";
 import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
 import { emailDaEmpresaPronto } from "@/lib/financeiro/cobranca-email-server";
 import { adaptadorItau } from "@/lib/bancos/itau";
@@ -277,6 +278,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
       status: c.boletoStatus, emitidoEm: c.boletoEmitidoEm, vencimento: c.boletoVencimento,
       linhaDigitavel: c.boletoLinhaDigitavel ?? c.boletoCodigoBarras, temPdf: !!c.boletoId, banco: c.boletoBanco,
     } : null,
+    pedidoBoleto: pedidoNaTela(c),
     notas: c.notasFiscais,
     notificacaoEnviadaEm: c.notificacaoEnviadaEm,
     eventos: conta.eventos.map((e) => ({ id: e.id, tipo: e.tipo, detalhe: e.detalhe, criadoEm: e.criadoEm, usuario: e.usuario?.nome ?? null })),

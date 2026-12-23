@@ -21,6 +21,7 @@ import { dicaDaParte, type ParteReceber } from "@/lib/financeiro/rateio-parte";
 import { motivoSelecaoInvalida } from "@/lib/financeiro/renegociacao";
 import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { AVISO_PENDENTE, CARDS_EM_ABERTO, DIAS_SEM_AVISO, situacaoNaTela, statusVisualReceber, textoVencida } from "@/lib/financeiro-status";
+import type { PedidoNaTela } from "@/lib/financeiro/boleto-pedido";
 import { BOLETO_PAGO, BOLETO_PROBLEMA, problemaDoBoleto, TEXTO_PROBLEMA } from "@/lib/financeiro/boleto-problema";
 import { ContaReceberAcoes } from "@/components/financeiro/conta-receber-acoes";
 import { venceuOuVenceHoje } from "@/lib/financeiro/vencimento-hoje";
@@ -31,6 +32,7 @@ import { Dica } from "@/components/ui/dica";
 import { linhasDaDicaDoResumo, PARAM_DETALHE, PARAM_PAINEL } from "@/lib/financeiro/detalhe-lancamento";
 import { hrefContaReceber, numeroNotaDaLista, numerosDasNotas, origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { useModulos } from "@/components/providers/modulos-provider";
+import { SeloPedido } from "@/components/financeiro/pedido-boleto";
 import { SincronizarBoletos, sincronizarBoletos } from "@/components/financeiro/sincronizar-boletos";
 import { CategoriaBadge, contaTemCategoria } from "@/components/financeiro/categoria-badge";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
@@ -75,6 +77,8 @@ export interface ContaView {
   whatsapp: string | null; email: string | null; notificacaoEnviadaEm: string | null;
   descontoAntecipado?: number | null; boletoStatus: string | null; boletoEmitidoEm: string | null; boletoVencimento: string | null;
   boletoLinhaDigitavel: string | null; boletoCodigoBarras: string | null; boletoPixCopiaECola?: string | null;
+  /** O pedido de boleto que o banco ainda não resolveu (o selo ao lado da situação) */
+  pedidoBoleto?: PedidoNaTela | null;
   /** O banco que emitiu o boleto (vazio = Inter) */
   boletoBanco?: string | null;
   /** Gestão (CR robusto) */
@@ -603,6 +607,7 @@ function ContasReceberCorpo({
                         </span>
                         {c.status === "PERDA" && <MarcaPerda valor={v.valorPerda ?? 0} />}
                         {recebidaEmParte(c) && <SeloParcial />}
+                        <SeloPedido pedido={c.pedidoBoleto} />
                       </span>
                     ),
                     forma: <span className="text-ink" data-forma>{c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : "—"}</span>,
@@ -671,6 +676,7 @@ function ContasReceberCorpo({
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
                     <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}{sv.chave === "PAGO" && <Check className="w-3 h-3" aria-hidden data-quitada />}</span>
                     {recebidaEmParte(c) && <SeloParcial />}
+                    <SeloPedido pedido={c.pedidoBoleto} />
                     <span className="text-xs text-ink-muted">{c.dataVencimento ? `Vence ${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
                     {textoVencida(sv) && <span className="text-xs text-atrasado-texto" data-venceu-ha={sv.diasAtraso}>{textoVencida(sv)}</span>}
                     {origem && <span className="text-xs text-acento">{origem.rotulo}</span>}

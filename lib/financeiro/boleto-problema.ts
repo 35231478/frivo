@@ -5,9 +5,11 @@
  *  - PAGO_SEM_BAIXA: pago no banco e a conta continua em aberto (a baixa não entrou);
  *  - PAGO_EM_DOBRO: pago no banco e a conta já tinha sido baixada à mão (o cliente pode ter pago duas vezes);
  *  - VENCIDO: o banco deu o boleto por vencido e a conta continua em aberto (falta a segunda via).
+ *  - o pedido que o banco não confirmou, recusou ou tem em dobro (lib/financeiro/boleto-pedido; na linha, o selo).
  * A falha da rotina dos contratos vira pendência no contrato, e o erro de conversa com o banco aparece no cartão do
  * banco: não entram aqui.
  */
+import { condPedidoComAtencao } from "@/lib/financeiro/boleto-pedido";
 import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 
 export const BOLETO_PROBLEMA = "problema";
@@ -74,6 +76,7 @@ export function condBoletoComProblema(agora = new Date()) {
         AND: [{ recebimentos: { some: { estornadoEm: null } } }, { recebimentos: { none: { estornadoEm: null, origem: "BOLETO" } } }],
       },
       { boletoStatus: "VENCIDO" as const, status: { in: [...EM_ABERTO] } },
+      ...condPedidoComAtencao(agora).OR,
     ],
   };
 }

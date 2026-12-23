@@ -117,9 +117,17 @@ describe("na tela", () => {
     expect(pedidoNaTela({ boletoPedidoSituacao: "ENVIANDO", boletoPedidoAte: h("08:59") }, agora)?.situacao).toBe("A_CONFIRMAR");
     expect(pedidoNaTela({ boletoPedidoSituacao: "ENVIANDO", boletoPedidoAte: h("09:01") }, agora)?.situacao).toBe("ENVIANDO");
   });
+  it("sem boleto no banco, o selo some na conta recebida ou já com boleto; em dúvida, continua", () => {
+    for (const s of ["FILA", "NOVA_TENTATIVA", "FALHOU", "RECUSADO"]) {
+      expect(pedidoNaTela({ boletoPedidoSituacao: s, status: "ATRASADO" }, agora)).not.toBeNull();
+      expect(pedidoNaTela({ boletoPedidoSituacao: s, status: "RECEBIDO" }, agora)).toBeNull();
+      expect(pedidoNaTela({ boletoPedidoSituacao: s, status: "A_RECEBER", boletoStatus: "EMITIDO" }, agora)).toBeNull();
+    }
+    expect(pedidoNaTela({ boletoPedidoSituacao: "A_CONFIRMAR", status: "RECEBIDO", boletoPedidoEm: h("05:00") }, agora)).toMatchObject({ atencao: true, botao: "PROCURAR" });
+  });
   it("frases impessoais e curtas", () => {
     for (const s of ["ENVIANDO", "A_CONFIRMAR", "DOIS", "DIVERGE", "FILA", "NOVA_TENTATIVA", "FALHOU", "RECUSADO"]) {
-      const p = pedidoNaTela({ boletoPedidoSituacao: s, boletoStatus: "EMITIDO", boletoPedidoEm: h("05:00") }, agora)!;
+      const p = pedidoNaTela({ boletoPedidoSituacao: s, boletoStatus: s === "DIVERGE" ? "EMITIDO" : null, boletoPedidoEm: h("05:00") }, agora)!;
       expect(`${p.rotulo} ${p.texto}`).not.toMatch(/você|!|por favor|com sucesso/i);
       for (const f of p.texto.split(/(?<=\.)\s/)) expect(f.split(/\s+/).length, f).toBeLessThanOrEqual(25);
     }
