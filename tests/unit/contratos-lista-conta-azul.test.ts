@@ -180,12 +180,12 @@ describe("a lista", () => {
       }),
     }));
   }
-  it("Valor (R$) só o número, ao lado da Situação; botão Ações na linha; o vencido fica em linha branca com a etiqueta", async () => {
+  it("Valor (R$) sem repetir o R$, ao lado da Situação, com a frequência de quem não cobra todo mês; botão Ações na linha; o vencido fica em linha branca com a etiqueta", async () => {
     await lista([linha("1", { vencido: true, periodicidade: "TRIMESTRAL" })]);
     const cols = [...document.querySelectorAll("th[data-coluna]")].map((t) => t.getAttribute("data-coluna"));
     expect(cols).toEqual(["sel", "inicio", "numero", "cliente", "proximoVencimento", "fim", "valor", "status", "acoes"]);
     const tr = $("[data-contrato='1']")!;
-    expect(txt(tr.children[cols.indexOf("valor")])).toBe("1.250,50");
+    expect(txt(tr.children[cols.indexOf("valor")])).toBe("1.250,50a cada 3 meses");
     expect(tr.className).not.toContain("atrasado");
     expect(txt(tr)).toContain("Vencido");
     expect(txt(tr.querySelector("[data-acoes-contrato-linha]"))).toBe("Ações");
