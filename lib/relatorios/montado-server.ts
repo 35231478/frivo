@@ -4,7 +4,7 @@
  */
 import { hojeBR } from "@/lib/periodo";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
-import { camposDaFonte, CAMPOS_DE_CUSTO } from "@/lib/relatorios/fontes";
+import { camposDaFonte, CAMPOS_DE_CUSTO, juntarCaixa } from "@/lib/relatorios/fontes";
 import { registrosDaFonte, type QuemPede } from "@/lib/relatorios/fontes-server";
 import { baseDaUrl, ROTULO_BASE, type ModeloRelatorio } from "@/lib/relatorios/modelos";
 import {
@@ -20,7 +20,8 @@ export async function relatorioMontado(empresaId: string, modelo: ModeloRelatori
   // O recorte do próprio relatório (só serviços, só produtos) não vira pílula
   const fixos = Object.entries(modelo.fixos ?? {});
   const doModelo = fixos.length ? f.registros.filter((r) => fixos.every(([campo, valores]) => { const c = campos.find((x) => x.id === campo); return ehGrupo(c) && valores.includes(chaveDoGrupo(r, c)); })) : f.registros;
-  const { registros, filtros } = filtrar(campos.filter((c) => !modelo.fixos?.[c.id]), doModelo, marcadosDaUrl(sp));
+  const { registros: passam, filtros } = filtrar(campos.filter((c) => !modelo.fixos?.[c.id]), doModelo, marcadosDaUrl(sp));
+  const registros = modelo.fonte === "caixa" ? juntarCaixa(passam, receita) : passam;
   const mostraCusto = receita.colunas.some((c) => CAMPOS_DE_CUSTO.includes(c));
   return {
     modelo, base, campos, receita, periodo: f.periodo, filtros, quadro: montarQuadro(campos, registros, receita),

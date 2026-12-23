@@ -88,12 +88,16 @@ export function relatorioDoHref(grupos: readonly GrupoRelatorios[], href: string
 
 /**
  * O endereço que fica salvo, a partir do endereço aberto na tela: sem a página nem o formato e, com `periodoAtual`,
- * sem os parâmetros de período. A ordem dos parâmetros é a da tela.
+ * sem a data escolhida: o atalho fica ("Últimos 12 meses", "Todo o período", e o mês aberto vira "este mês") e anda com
+ * o calendário. A ordem dos parâmetros é a da tela.
  */
 export function urlParaSalvar(caminho: string, consulta: string, periodoAtual: boolean): string {
   const q = new URLSearchParams(consulta.startsWith("?") ? consulta.slice(1) : consulta);
   for (const k of PARAMS_FORA_DO_FILTRO) q.delete(k);
-  if (periodoAtual) for (const k of PARAMS_PERIODO_RELATORIO) q.delete(k);
+  if (periodoAtual) {
+    if (!q.get("periodo") && /^\d{4}-\d{2}$/.test(q.get("mes") ?? "")) q.set("periodo", "mes");
+    for (const k of PARAMS_PERIODO_RELATORIO) if (k !== "periodo" || !(q.get(k)! in ROTULO_PERIODO)) q.delete(k);
+  }
   const s = q.toString();
   return `${caminho}${s ? `?${s}` : ""}`;
 }
@@ -148,7 +152,7 @@ const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "o
 const dataBr = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d);
 /** Os atalhos de período (lib/periodo): sem "ref" andam com o calendário */
 const ROTULO_PERIODO: Record<string, string> = {
-  hoje: "hoje", semana: "esta semana", mes: "este mês", ano: "este ano", "30d": "os últimos 30 dias", "12m": "os últimos 12 meses", todos: "todo o período",
+  hoje: "hoje", semana: "esta semana", mes: "este mês", ano: "este ano", "7d": "os últimos 7 dias", "30d": "os últimos 30 dias", "12m": "os últimos 12 meses", todos: "todo o período",
 };
 
 /**
@@ -159,7 +163,7 @@ export function resumoDosFiltros(href: string, periodoAtual: boolean, doRelatori
   const { q } = partes(href);
   const mes = q.get("mes"), de = q.get("de"), ate = q.get("ate"), periodo = q.get("periodo"), ref = q.get("ref"), ano = q.get("ano");
   let per: string | null = null;
-  if (periodoAtual) per = "o atual";
+  if (periodoAtual) per = ROTULO_PERIODO[periodo ?? ""] ?? "o atual";
   else if (mes && /^\d{4}-\d{2}$/.test(mes)) per = `${MESES[Number(mes.slice(5, 7)) - 1]}/${mes.slice(0, 4)}`;
   else if (de || ate) per = `${de ? dataBr(de) : "início"} a ${ate ? dataBr(ate) : "hoje"}`;
   else if (periodo === "ano" && ref) per = ref.slice(0, 4);

@@ -13,6 +13,9 @@ import { hrefDaCompra, itensDaNota, repartirCompra } from "@/lib/financeiro/comp
 import { dividirPeloRateio } from "@/lib/financeiro/dre-centros";
 import { ROTULO_ORIGEM_EXTRATO, ROTULO_SITUACAO_EXTRATO, ROTULO_TIPO_EXTRATO, pessoaDaLinha, tipoDaLinha, type OrigemLancamento } from "@/lib/financeiro/extrato";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
+import { temRateio } from "@/lib/financeiro/rateio";
+import { rateiosPorConta } from "@/lib/financeiro/rateio-categorias-server";
+import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
 import { categoriasDaLinha, centrosDaLinha } from "@/lib/financeiro/rateio-filtro";
 import { parcelasDaRelacao, parcelasPorData, ladosPermitidos } from "@/lib/financeiro/relacao-contas-server";
 import type { ParcelaRelacao } from "@/lib/financeiro/relacao-contas";
@@ -149,7 +152,7 @@ async function fonteItensCompra(p: PedidoFonte): Promise<RegistrosDaFonte> {
 
 /** A parcela em partes, uma por categoria e centro do rateio; a soma das partes é a parcela, em centavos */
 function partesDaParcela(l: ParcelaRelacao): { categoria: string | null; centro: string | null; aberto: number; baixado: number; perda: number }[] {
-  if (!l.rateio?.length) return [{ categoria: l.categorias?.[0] ?? null, centro: l.centros?.[0] ?? null, aberto: l.aberto, baixado: l.baixado, perda: l.perda }];
+  if (!temRateio(l.rateio)) return [{ categoria: l.categorias?.[0] ?? null, centro: l.centros?.[0] ?? null, aberto: l.aberto, baixado: l.baixado, perda: l.perda }];
   const partes = new Map<string, { categoria: string | null; centro: string | null; aberto: number; baixado: number; perda: number }>();
   for (const k of ["aberto", "baixado", "perda"] as const) {
     if (!(l[k] > 0)) continue;
@@ -211,18 +214,27 @@ async function fonteCaixa(p: PedidoFonte): Promise<RegistrosDaFonte> {
     prisma.categoriaFinanceira.findMany({ where: { empresaId: p.empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
     prisma.centroCusto.findMany({ where: { empresaId: p.empresaId }, select: { id: true, nome: true } }),
   ]);
-  const conta = new Map(e.contas.map((c) => [c.id, c.nome])), centro = new Map(centros.map((c) => [c.id, c.nome]));
+  const conta = new Map(e.contas.map((c) => [c.id, c.nome])), centro = new Map(centros.map((c) => [c.id, c.nome])), categoria = new Map(categorias.map((c) => [c.id, c.nome]));
+  const contas = e.linhas.map((l) => contaDaLinha(l));
+  const rateios = await rateiosPorConta(p.empresaId, contas.filter((c) => !!c), prisma);
   return {
     periodo: periodoTela(e.periodo), avisos: [`Saldo antes do período: ${brl(e.saldoAnterior)}.`],
-    registros: e.linhas.map((l) => ({
-      chave: l.id, href: l.href || null, ids: { conta: l.contaBancariaId },
-      v: {
-        dia: l.dia, situacao: ROTULO_SITUACAO_EXTRATO[l.situacao], tipo: l.origem === "SALDO_INICIAL" ? "Saldo inicial" : ROTULO_TIPO_EXTRATO[tipoDaLinha(l)],
-        descricao: l.descricao, pessoa: pessoaDaLinha(l) || null, categoria: categoriasDaLinha(l, categorias) || null, centro: centrosDaLinha(l, (id) => centro.get(id)) || null,
-        conta: l.contaBancariaId ? conta.get(l.contaBancariaId) ?? null : null,
-        entradas: l.tipo === "ENTRADA" ? l.valor : 0, saidas: l.tipo === "SAIDA" ? l.valor : 0, valor: comSinal(l.valor, l.tipo === "SAIDA" ? -1 : 1), saldo: l.saldo,
-      },
-    })),
+    // Uma parte por categoria e centro do rateio, como na DRE: a categoria soma só o que é dela (juntarCaixa refaz a linha)
+    registros: e.linhas.flatMap((l, i) => {
+      const c = contas[i], r = c && rateios.get(`${c.lista}:${c.id}`);
+      const partes = temRateio(r) && l.valor > 0
+        ? dividirPeloRateio({ tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId }, r).map((m) => ({ valor: Number(m.valor), categoria: categoria.get(m.categoriaId ?? "") ?? null, centro: centro.get(m.centroCustoId ?? "") ?? null }))
+        : [{ valor: l.valor, categoria: categoriasDaLinha(l, categorias) || null, centro: centrosDaLinha(l, (id) => centro.get(id)) || null }];
+      return partes.map((x, k): Registro => ({
+        chave: k ? `${l.id}|${k}` : l.id, href: l.href || null, ids: { conta: l.contaBancariaId, lancamento: l.id },
+        v: {
+          dia: l.dia, situacao: ROTULO_SITUACAO_EXTRATO[l.situacao], tipo: l.origem === "SALDO_INICIAL" ? "Saldo inicial" : ROTULO_TIPO_EXTRATO[tipoDaLinha(l)],
+          descricao: l.descricao, pessoa: pessoaDaLinha(l) || null, categoria: x.categoria, centro: x.centro,
+          conta: l.contaBancariaId ? conta.get(l.contaBancariaId) ?? null : null,
+          entradas: l.tipo === "ENTRADA" ? x.valor : 0, saidas: l.tipo === "SAIDA" ? x.valor : 0, valor: comSinal(x.valor, l.tipo === "SAIDA" ? -1 : 1), saldo: l.saldo,
+        },
+      }));
+    }),
   };
 }
 

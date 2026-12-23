@@ -68,7 +68,7 @@ describe("a edição", () => {
     await abrir({ linhas: ["vendedor"], colunas: ["liquido"] }, { id: "p1", nome: "Por vendedor", periodoAtual: true, podeAlterar: true });
     expect($("[data-excluir-aberto]")).toBeTruthy();
     await clicar($("[data-salvar-aberto]"));
-    expect(pedidos.map(([u, o]) => [u, o.method, JSON.parse(o.body)])).toEqual([["/api/financeiro/relatorios/personalizados/p1", "PATCH", { url: "/financeiro/relatorios/consulta?modelo=livre-vendas&linhas=vendedor", periodoAtual: true }]]);
+    expect(pedidos.map(([u, o]) => [u, o.method, JSON.parse(o.body)])).toEqual([["/api/financeiro/relatorios/personalizados/p1", "PATCH", { url: "/financeiro/relatorios/consulta?modelo=livre-vendas&linhas=vendedor&periodo=mes", periodoAtual: true }]]);
     expect(ultimo().editar).toBeUndefined();
     await abrir({ linhas: ["vendedor"], colunas: ["liquido"] }, { id: "p1", nome: "Por vendedor", periodoAtual: true, podeAlterar: false });
     expect([$("[data-salvar-aberto]"), $("[data-excluir-aberto]")]).toEqual([null, null]);

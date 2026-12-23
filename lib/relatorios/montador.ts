@@ -22,6 +22,7 @@ export interface CampoGrupo {
 /** Como a medida se calcula sobre os registros de uma linha */
 export type Conta =
   | { soma: string }
+  /** Quantos valores diferentes: de um campo ou, sem campo com esse nome, do id que o registro guarda (o lançamento) */
   | { distintos: string }
   /** soma(a) ÷ soma(b); com a base zerada, vazio */
   | { razao: [string, string] }
@@ -67,7 +68,7 @@ export const MAX_COLUNAS_POR = 24;
 /** Até quantas barras o gráfico mostra */
 export const MAX_PONTOS = 31;
 
-export interface ColunaMontada { id: string; titulo: string; tipo: "texto" | "data" | "valor" | "numero" | "percentual"; ajuda?: string; largura?: number }
+export interface ColunaMontada { id: string; titulo: string; tipo: "texto" | "data" | "mes" | "valor" | "numero" | "percentual"; ajuda?: string; largura?: number }
 export interface LinhaMontada {
   chave: string; rotulo: string; nivel: number; href?: string | null;
   celulas: (string | number | null)[];
@@ -119,26 +120,26 @@ class Acumulado {
   distintos = new Map<string, Set<string>>();
   somar(r: Registro, precisa: Necessario) {
     for (const k of precisa.somas) this.somas.set(k, (this.somas.get(k) ?? 0) + (k === "" ? ESCALA : inteiro(r.v[k])));
-    for (const c of precisa.distintos) {
-      const s = this.distintos.get(c.id) ?? new Set<string>();
-      const k = chaveDoGrupo(r, c);
+    for (const [id, c] of precisa.distintos) {
+      const s = this.distintos.get(id) ?? new Set<string>();
+      const k = c ? chaveDoGrupo(r, c) : r.ids?.[id];
       if (k) s.add(k);
-      this.distintos.set(c.id, s);
+      this.distintos.set(id, s);
     }
   }
   soma(k: string) { return (this.somas.get(k) ?? 0) / ESCALA; }
 }
-interface Necessario { somas: Set<string>; distintos: Set<CampoGrupo> }
+interface Necessario { somas: Set<string>; distintos: Map<string, CampoGrupo | null> }
 const doisDecimais = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 
 function necessario(medidas: readonly CampoMedida[], porId: Map<string, Campo>): Necessario {
-  const n: Necessario = { somas: new Set(), distintos: new Set() };
+  const n: Necessario = { somas: new Set(), distintos: new Map() };
   for (const m of medidas) {
     const c = m.conta;
     if ("soma" in c) n.somas.add(c.soma);
     else if ("doRegistro" in c) continue;
     else if ("parte" in c) n.somas.add(c.parte);
-    else if ("distintos" in c) { const g = porId.get(c.distintos); if (ehGrupo(g)) n.distintos.add(g); }
+    else if ("distintos" in c) { const g = porId.get(c.distintos); n.distintos.set(c.distintos, ehGrupo(g) ? g : null); }
     else for (const k of "razao" in c ? c.razao : c.percentual) n.somas.add(k);
   }
   return n;
@@ -185,6 +186,10 @@ export function ajustarReceita(campos: readonly Campo[], r: Receita, padrao: Rec
 const comparar = (a: string | number | null, b: string | number | null) =>
   a === null || a === "" ? (b === null || b === "" ? 0 : 1) : b === null || b === "" ? -1
     : typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "pt-BR", { numeric: true });
+
+/** Na ordem pedida, com o vazio sempre no fim: de cima para baixo ou de baixo para cima, "Sem vendedor" não abre a lista */
+const naOrdem = (dir: Direcao, a: string | number | null, b: string | number | null) =>
+  a === null || a === "" || b === null || b === "" ? comparar(a, b) : (dir === "asc" ? 1 : -1) * comparar(a, b);
 
 export function montarQuadro(campos: readonly Campo[], registros: readonly Registro[], pedida: Receita): QuadroMontado {
   const porId = new Map(campos.map((c) => [c.id, c]));
@@ -241,7 +246,7 @@ export function montarQuadro(campos: readonly Campo[], registros: readonly Regis
   const ordenarRegistros = (rs: LinhaMontada[]) => {
     const o = receita.ordem, i = o ? receita.colunas.indexOf(o.campo) : -1;
     if (i < 0) return rs;
-    return [...rs].sort((x, y) => (o!.dir === "asc" ? 1 : -1) * comparar(x.celulas[i], y.celulas[i]));
+    return [...rs].sort((x, y) => naOrdem(o!.dir, x.celulas[i], y.celulas[i]));
   };
 
   const agrupar = (rs: readonly Registro[], nivel: number, prefixo: string): LinhaMontada[] => {
@@ -264,8 +269,8 @@ export function montarQuadro(campos: readonly Campo[], registros: readonly Regis
     const natural = (x: (typeof linhas)[number], y: (typeof linhas)[number]) => comparar(x.b, y.b) || x.l.chave.localeCompare(y.l.chave);
     // Pela coluna (a de valor); pela própria linha; ou a data em ordem e o texto de A a Z, com o "Sem…" no fim
     return linhas.sort((x, y) => {
-      if (o && iCol >= 0 && ehMedida(cols[iCol])) return (o.dir === "asc" ? 1 : -1) * comparar(x.l.celulas[iCol], y.l.celulas[iCol]) || natural(x, y);
-      if (o && o.campo === campo.id) return (o.dir === "asc" ? 1 : -1) * comparar(x.b, y.b);
+      if (o && iCol >= 0 && ehMedida(cols[iCol])) return naOrdem(o.dir, x.l.celulas[iCol], y.l.celulas[iCol]) || natural(x, y);
+      if (o && o.campo === campo.id) return naOrdem(o.dir, x.b, y.b);
       return natural(x, y);
     }).map((x) => x.l);
   };
@@ -274,7 +279,7 @@ export function montarQuadro(campos: readonly Campo[], registros: readonly Regis
   const colunas: ColunaMontada[] = por
     ? [...valoresPor.map((v) => ({ id: `por:${v.chave}`, titulo: v.rotulo, tipo: medidas[0].tipo })), ...(sobra ? [{ id: "por:outros", titulo: "Outros", tipo: medidas[0].tipo }] : []),
       { id: "total", titulo: "Total", tipo: medidas[0].tipo }]
-    : cols.map((c) => (ehMedida(c) ? { id: c.id, titulo: c.titulo, tipo: c.tipo, ...(c.ajuda && { ajuda: c.ajuda }) } : { id: c.id, titulo: c.titulo, tipo: c.tipo === "data" ? "data" as const : "texto" as const, largura: c.largura }));
+    : cols.map((c) => (ehMedida(c) ? { id: c.id, titulo: c.titulo, tipo: c.tipo, ...(c.ajuda && { ajuda: c.ajuda }) } : { id: c.id, titulo: c.titulo, tipo: c.tipo, largura: c.largura }));
   const totalCelulas = !receita.totais || !registros.length || !medidas.length ? null
     : por ? [...chavesPor.map((k) => (totalPor.get(k) ? medir(totalPor.get(k)!, medidas[0], totalPor.get(k)!) : 0)), medir(total, medidas[0], total)]
       : cols.map((c) => (ehMedida(c) ? medir(total, c, total) : null));
@@ -400,8 +405,9 @@ export function achatar(linhas: readonly LinhaMontada[]): LinhaMontada[] {
 }
 
 export function tabelaDoQuadro(q: QuadroMontado, o: { titulo: string; filtros: string[]; arquivo: string; vazio?: string }): RelatorioTabela {
-  const tipo = (t: ColunaMontada["tipo"]): ColunaTabela["tipo"] => (t === "texto" || t === "data" ? "texto" : t);
-  const cel = (v: string | number | null, c: ColunaMontada) => (typeof v === "string" && c.tipo === "data" ? dataCurta(v) : typeof v === "string" && /^\d{4}-\d{2}$/.test(v) ? mesCurto(v) : v);
+  const tipo = (t: ColunaMontada["tipo"]): ColunaTabela["tipo"] => (t === "texto" || t === "data" || t === "mes" ? "texto" : t);
+  // Pelo tipo da coluna: a nota "2026-12" é texto, não dezembro
+  const cel = (v: string | number | null, c: ColunaMontada) => (typeof v !== "string" ? v : c.tipo === "data" ? dataCurta(v) : c.tipo === "mes" ? mesCurto(v) : v);
   const agrupado = q.titulos.length > 0;
   const colunas: ColunaTabela[] = [
     ...(agrupado ? [{ titulo: q.titulos.join(" › "), largura: 34 }] : []),
