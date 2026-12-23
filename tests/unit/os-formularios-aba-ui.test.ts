@@ -262,10 +262,10 @@ describe("aba Anexos (igual ao Field)", () => {
     expect($("[data-secao-fotos]")?.closest("[hidden]")).not.toBeNull();
   });
 
-  it("Adicionar anexo: foto do serviço (com o equipamento e a legenda) ou documento", async () => {
+  it("Adicionar anexo: foto do serviço (com o equipamento e a legenda), documento ou vídeo", async () => {
     await montarAnexos();
     await clicar($("[data-adicionar-anexo]"));
-    expect($$("[data-menu-adicionar-anexo] [role='menuitem']").map(txt)).toEqual(["Foto do serviço", "Documento (PDF, DOC, XLS)"]);
+    expect($$("[data-menu-adicionar-anexo] [role='menuitem']").map(txt)).toEqual(["Foto do serviço", "Documento (PDF, DOC, XLS)", "Vídeo"]);
     await clicar($("[data-menu-adicionar-anexo] [data-adicionar-foto]"));
     expect(document.body.textContent).toContain("Adicionar foto do serviço");
   });

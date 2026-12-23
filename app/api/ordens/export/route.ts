@@ -8,7 +8,8 @@ import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
 import { atrasoJustificado, prazoEfetivo, rotuloMotivoAtraso, rotuloResponsabilidadeAtraso, situacaoPrazoExecucao } from "@/lib/os/prazo-execucao";
 import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
 import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
-import { SORT_ORDENS } from "@/lib/os/lista-server";
+import { SORT_ORDENS, SORT_TIPO } from "@/lib/os/lista-server";
+import { compararPorTipo, tiposDaOs } from "@/lib/os/ordem-por-tipo";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
@@ -46,6 +47,12 @@ export async function GET(req: NextRequest) {
     orderBy: [SORT_ORDENS[sort](dir), { id: "asc" }],
     ...janela,
   }));
+  // Pela coluna Tipo de OS, a ordem é feita aqui, como na lista (lib/os/ordem-por-tipo)
+  if (sp.get("sort") === SORT_TIPO) {
+    const compara = compararPorTipo(dir);
+    const chave = new Map(ordens.map((o) => [o.id, { id: o.id, criadoEm: o.criadoEm, tipos: tiposDaOs(o.atividades.map((a) => a.tipoOs?.nome)) }]));
+    ordens.sort((a, b) => compara(chave.get(a.id)!, chave.get(b.id)!));
+  }
 
   const cabecalho = ["Número", "Cliente", "Tipo de OS", "Status", "Prioridade", "Responsável", "Data de abertura", "Data prevista", "Prazo", "Situação do prazo", "Atraso justificado", "Causa do atraso", "Data de conclusão"];
   const linhas = ordens.map((o) => {

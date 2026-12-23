@@ -353,7 +353,7 @@ describe("Editar atividade: Classificação e Visualizado em", () => {
     respostas["GET /api/classificacoes-atividade"] = { status: 200, corpo: [{ id: "c1", nome: "Instalação" }, { id: "c2", nome: "Manutenção" }] };
     respostas["PUT /api/ordens/os1/atividades/at1"] = { status: 200, corpo: {} };
     const { EditarAtividadePagina } = await import("@/components/os/ficha/editar-atividade");
-    await montar(createElement(EditarAtividadePagina, { osId: "os1", atividade: ATIVIDADE, onFechar: () => {}, onSalvo: () => {} }));
+    await montar(createElement(EditarAtividadePagina, { osId: "os1", atividade: ATIVIDADE, onSalvo: () => {} }));
     const sel = $<HTMLSelectElement>("[data-classificacao-atividade]")!;
     expect(sel.value).toBe("c1");
     expect([...sel.options].map((o) => o.textContent)).toEqual(["Sem classificação", "Instalação", "Manutenção", "+ Nova classificação"]);
@@ -367,12 +367,55 @@ describe("Editar atividade: Classificação e Visualizado em", () => {
   it("+ Nova classificação cria e já escolhe", async () => {
     respostas["POST /api/classificacoes-atividade"] = { status: 201, corpo: { classificacao: { id: "c9", nome: "Vistoria" } } };
     const { EditarAtividadePagina } = await import("@/components/os/ficha/editar-atividade");
-    await montar(createElement(EditarAtividadePagina, { osId: "os1", atividade: { ...ATIVIDADE, classificacao: null, visualizadaEm: null }, onFechar: () => {}, onSalvo: () => {} }));
+    await montar(createElement(EditarAtividadePagina, { osId: "os1", atividade: { ...ATIVIDADE, classificacao: null, visualizadaEm: null }, onSalvo: () => {} }));
     expect(texto("[data-visualizado-em]")).toBe("Ainda não visualizado no app");
     await digitar($("[data-classificacao-atividade]"), "__nova__");
     await digitar($("[data-nova-classificacao] input"), "Vistoria");
     await clicar($("[data-criar-classificacao]"));
     expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toEqual({ nome: "Vistoria" });
     expect($<HTMLSelectElement>("[data-classificacao-atividade]")!.value).toBe("c9");
+  });
+
+  it("linhas 64 a 69: o cartão do responsável com Trocar, os outros na lista, a competência atrás do link, a cor da situação e o rodapé sem Cancelar", async () => {
+    const colab = (id: string, nome: string, tipo = true) => ({ id, nome, telefone: "(62) 90000-0000", competencias: tipo ? [{ id: "tp1" }] : [], avatar: null });
+    respostas["GET /api/tecnicos"] = { status: 200, corpo: [colab("t1", "Rui"), colab("t2", "Bia"), colab("t3", "Leo"), colab("t4", "Nei", false)] };
+    respostas["PUT /api/ordens/os1/atividades/at1"] = { status: 200, corpo: {} };
+    const { EditarAtividadePagina } = await import("@/components/os/ficha/editar-atividade");
+    await montar(createElement(EditarAtividadePagina, { osId: "os1", onSalvo: () => {}, atividade: {
+      ...ATIVIDADE, status: "EM_ANDAMENTO", tipoOs: { id: "tp1", nome: "Preventiva" }, tecnicosEquipe: [{ tecnicoId: "t2", tecnico: { nome: "Bia" } }],
+    } }));
+    expect(texto("[data-cartao-responsavel]")).toContain("Rui");
+    expect(texto("[data-cartao-responsavel]")).toContain("(62) 90000-0000");
+    expect(texto("[data-titulo-outros]")).toBe("Outros colaboradores (1)");
+    expect(texto("[data-outros-colaboradores]")).toContain("Bia");
+    // a competência não ocupa a tela enquanto ninguém trava o salvar
+    expect($("[data-ocultos-competencia]")).toBeNull();
+    await clicar($("[data-ver-competencias]"));
+    expect($("[data-ocultos-competencia]")).toBeTruthy();
+    // situação com a cor e o nome certo; Salvar no rodapé, sem Cancelar
+    expect($("[data-cor-situacao='EM_ANDAMENTO']")).toBeTruthy();
+    expect($<HTMLSelectElement>("[data-situacao-atividade]")!.selectedOptions[0].textContent).toBe("Em andamento");
+    expect($("[data-rodape-editar-atividade] [data-salvar-atividade]")).toBeTruthy();
+    expect(texto("[data-rodape-editar-atividade]")).toBe("Salvar e continuar");
+    // Trocar: o escolhido entra no lugar, e o de antes sai
+    await clicar($("[data-trocar-responsavel]"));
+    await clicar($("[data-opcao-colaborador='t3']"));
+    expect(texto("[data-cartao-responsavel]")).toContain("Leo");
+    await clicar($("[data-salvar-atividade]"));
+    const put = chamadas.find((c) => c.metodo === "PUT")!;
+    expect(put.corpo).toMatchObject({ tecnicoIds: ["t3", "t2"], responsavelId: "t3" });
+  });
+
+  it("linha 67: enquanto a lista não chega, o nome que a atividade trouxe (nunca um provisório)", async () => {
+    const { SeletorExecucao, useOpcoesExecucao: _u, valorExecucaoDaAtividade } = await import("@/components/os/seletor-execucao");
+    const { conhecidosDaAtividade } = await import("@/components/os/seletor-tecnicos");
+    const opcoes: any = { tecnicos: [], equipes: [], veiculos: [], carregando: true, adicionarTecnico: () => {}, marcarCompetencia: () => {} };
+    const props = { opcoes, tipoOsId: "tp1", valor: valorExecucaoDaAtividade(ATIVIDADE), onChange: () => {} };
+    await montar(createElement(SeletorExecucao, { ...props, conhecidos: conhecidosDaAtividade(ATIVIDADE) }));
+    expect(texto("[data-tecnico-chip='t1']")).toContain("Rui");
+    expect($("[data-sem-competencia]")).toBeNull();
+    await montar(createElement(SeletorExecucao, props));
+    expect($("[data-tecnico-chip='t1'] [data-esqueleto-pessoa]")).toBeTruthy();
+    expect(texto("[data-tecnico-chip='t1']")).not.toContain("Técnico");
   });
 });

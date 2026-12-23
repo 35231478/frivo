@@ -395,7 +395,6 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         /* Parte 2: Editar atividade toma o lugar da Geral, como no Field ("‹ Geral › Editar atividade" no lugar das abas) */
         <div className="os-central">
           <EditarAtividadePagina key={editandoAtividade.id} osId={os.id} atividade={editandoAtividade}
-            onFechar={() => setEditandoAtividade(null)}
             onSalvo={() => { setEditandoAtividade(null); toast("Atividade salva."); router.refresh(); }} />
         </div>
       ) : aba === "geral" ? (

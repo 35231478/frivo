@@ -10,7 +10,7 @@ import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import {
-  categoriaDaLinha, categoriaDoEvento, contarPorFiltro, filtrar, FILTROS_HISTORICO, resumirHistorico,
+  categoriaDaLinha, categoriaDoEvento, contarPorFiltro, filtrar, FILTROS_HISTORICO, resumirHistorico, semCodigoDeStatus,
   type EventoHistorico, type FiltroHistorico,
 } from "@/lib/os/historico";
 import { ALVO_OS, atividadesComRegistro, filtrarPorAlvo, lerAlteracoes, porDia } from "@/lib/os/ficha/historico-field";
@@ -107,7 +107,7 @@ export function HistoricoOs({ historico: tudo, numero, atividades = [] }: {
                     <ul className="mt-1 space-y-1 border-l border-surface-linha pl-3" data-historico-registros={l.id}>
                       {l.itens.map((r: any) => (
                         <li key={r.id} className="text-xs text-ink-muted">
-                          <span className="tabular-nums">{formatarDataHora(r.criadoEm)}</span> — <span className="text-ink">{r.acao}</span>{r.detalhes ? `: ${r.detalhes}` : ""}
+                          <span className="tabular-nums">{formatarDataHora(r.criadoEm)}</span> — <span className="text-ink">{r.acao}</span>{r.detalhes ? `: ${semCodigoDeStatus(r.detalhes)}` : ""}
                         </li>
                       ))}
                     </ul>
@@ -136,7 +136,7 @@ export function HistoricoOs({ historico: tudo, numero, atividades = [] }: {
                         <span className="shrink-0 text-[11px] text-ink-muted tabular-nums">{hora(h.criadoEm)}</span>
                       </div>
                       {/* O texto que só repete os campos da tabela do antes e depois não aparece duas vezes */}
-                      {h.detalhes && h.detalhes !== alt.mudancas.map((m) => m.campo).join(", ") && <p className="text-xs text-ink-muted break-words">{h.detalhes}</p>}
+                      {h.detalhes && h.detalhes !== alt.mudancas.map((m) => m.campo).join(", ") && <p className="text-xs text-ink-muted break-words">{semCodigoDeStatus(h.detalhes)}</p>}
                       {alt.mudancas.length > 0 && (
                         <div className="mt-1.5 grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-0.5 text-xs" data-historico-mudancas>
                           <span className="text-ink-muted" />

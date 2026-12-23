@@ -9,7 +9,8 @@
  *   - `de=AAAA-MM-DD` / `ate=AAAA-MM-DD`  → período personalizado (vence os outros);
  *   - `periodo=hoje|semana|ano|30d|12m`   → o atalho, com `ref=AAAA-MM-DD` quando navegado
  *                                           (sem `ref` = o de hoje; para 30d/12m, `ref` é o último dia);
- *   - `periodo=todos`                     → sem limite de data (só onde a tela permite).
+ *   - `periodo=todos`                     → sem limite de data (só onde a tela permite);
+ *   - `periodo=criadas`                   → pela data de CRIAÇÃO, os últimos 3 meses (só a lista de OS, onde é o padrão).
  * Dias são os de Brasília; `gte`/`lt` são os instantes [início, fim) para colunas de instante e
  * `dias` os dias civis inclusivos para colunas de DIA (vencimento).
  */
@@ -17,7 +18,7 @@ import { inicioDiaBR, partesBR } from "@/lib/fuso";
 import { MESES_PT } from "@/lib/utils";
 import { um, type ParamsUrl } from "@/lib/listagem";
 
-export type TipoPeriodo = "hoje" | "semana" | "mes" | "ano" | "30d" | "12m" | "todos" | "intervalo";
+export type TipoPeriodo = "criadas" | "hoje" | "semana" | "mes" | "ano" | "30d" | "12m" | "todos" | "intervalo";
 /** Os atalhos do seletor, na ordem do menu */
 export const ATALHOS: { tipo: TipoPeriodo; nome: string }[] = [
   { tipo: "hoje", nome: "Hoje" },
@@ -29,7 +30,9 @@ export const ATALHOS: { tipo: TipoPeriodo; nome: string }[] = [
   { tipo: "todos", nome: "Todo o período" },
   { tipo: "intervalo", nome: "Período personalizado" },
 ];
-export const nomeAtalho = (tipo: TipoPeriodo) => ATALHOS.find((a) => a.tipo === tipo)!.nome;
+/** O recorte com que a lista de OS abre, como no Field: criadas nos últimos 3 meses. Os outros olham a data da agenda */
+export const ATALHO_CRIADAS: { tipo: TipoPeriodo; nome: string } = { tipo: "criadas", nome: "Criadas nos últimos 3 meses" };
+export const nomeAtalho = (tipo: TipoPeriodo) => (tipo === "criadas" ? ATALHO_CRIADAS : ATALHOS.find((a) => a.tipo === tipo)!).nome;
 
 export interface Periodo {
   tipo: TipoPeriodo;
@@ -47,7 +50,7 @@ export interface Periodo {
   lt: Date | null;
   rotulo: string;
 }
-export type PadraoPeriodo = "mes" | "todos";
+export type PadraoPeriodo = "mes" | "todos" | "criadas";
 /** O período lido da URL no servidor (lerPeriodo), sem os instantes (os Date não passam para o cliente) */
 export type PeriodoTela = Omit<Periodo, "gte" | "lt" | "ref" | "dias"> & Partial<Pick<Periodo, "ref" | "dias">>;
 /** O que a página manda para a tela (tira os Date) */
@@ -123,9 +126,9 @@ function montar(tipo: TipoPeriodo, campos: Partial<Periodo>, dias: Periodo["dias
 /**
  * Período da URL. Ordem: `de`/`ate` (personalizado; datas inválidas ignoradas; `ate` antes de `de` =
  * trocados) › `periodo` (atalho; "todos" só onde a tela permite) › `mes` › o padrão da tela
- * (`padrao`: "mes" = o mês corrente, "todos" = sem limite).
+ * (`padrao`: "mes" = o mês corrente, "todos" = sem limite, "criadas" = as criadas nos últimos 3 meses).
  */
-export function lerPeriodo(sp: ParamsUrl, agora = new Date(), o: { permitirTodos?: boolean; padrao?: PadraoPeriodo } = {}): Periodo {
+export function lerPeriodo(sp: ParamsUrl, agora = new Date(), o: { permitirTodos?: boolean; permitirCriadas?: boolean; padrao?: PadraoPeriodo } = {}): Periodo {
   const hoje = hojeBR(agora);
   let de = diaValido(um(sp.de)) ? um(sp.de) : null;
   let ate = diaValido(um(sp.ate)) ? um(sp.ate) : null;
@@ -138,6 +141,9 @@ export function lerPeriodo(sp: ParamsUrl, agora = new Date(), o: { permitirTodos
   const refUrl = diaValido(um(sp.ref)) ? um(sp.ref) : null;
   const todos = () => montar("todos", {}, null, "Todo o período");
   if (atalho === "todos" && o.permitirTodos) return todos();
+  // Sem dia final: a OS criada hoje, a qualquer hora, está sempre dentro
+  const criadas = () => montar("criadas", {}, { de: mesMais(hoje, -3), ate: null }, ATALHO_CRIADAS.nome);
+  if (atalho === "criadas" && o.permitirCriadas) return criadas();
   if (atalho === "hoje") {
     const dia = refUrl ?? hoje;
     const y = diaValido(dia)!;
@@ -158,6 +164,7 @@ export function lerPeriodo(sp: ParamsUrl, agora = new Date(), o: { permitirTodos
   }
   const mesUrl = RE_MES.test(um(sp.mes)) ? um(sp.mes) : null;
   if (!mesUrl && o.padrao === "todos") return todos();
+  if (!mesUrl && o.padrao === "criadas") return criadas();
   const mes = mesUrl ?? mesAtual(agora);
   const [ano, m] = mes.split("-").map(Number);
   const ultimo = new Date(Date.UTC(ano, m, 0)).getUTCDate();
@@ -220,7 +227,7 @@ export function urlVizinho(p: Periodo, delta: number, agora = new Date()): Recor
 
 /** O período é "o de hoje" do atalho (sem navegação)? Decide se o menu mostra "Este mês" ou só o rótulo. */
 export const ehAtual = (p: Periodo, agora = new Date()) =>
-  p.tipo === "todos" || p.tipo === "intervalo" ? false : p.tipo === "mes" ? (p.mes === mesAtual(agora)) : p.ref === null;
+  p.tipo === "todos" || p.tipo === "criadas" || p.tipo === "intervalo" ? false : p.tipo === "mes" ? (p.mes === mesAtual(agora)) : p.ref === null;
 
 /**
  * O mesmo período sobre uma coluna de DIA CIVIL (vencimento: meia-noite UTC do dia): [gte, lt).
