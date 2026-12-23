@@ -1364,11 +1364,12 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
 /**
  * Excluir de vez, como no Conta Azul (Ações: Editar, Excluir, Inativar): o cadastro digitado errado, que nada usa, sai
  * da lista. Em uso, a rota recusa e diz onde (lib/cadastros/vinculos). Fora: usuários e contas financeiras (têm
- * histórico próprio), naturezas e séries da NF-e, categorias financeiras e centros de custo (o plano deles decide).
+ * histórico próprio), naturezas e séries da NF-e e categorias financeiras (o plano delas decide). Fornecedores, centros
+ * de custo e modelos de encargos também se excluem, pelo ExcluirSemUso da tela: aqui, a lixeira sairia repetida na linha.
  */
 const EXCLUIVEIS: EntidadeCadastro[] = [
-  "produtos", "servicos", "cargos", "perfis-acesso", "modelos-encargos", "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo",
-  "fornecedores", "categorias-produto", "kits-material", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento",
+  "produtos", "servicos", "cargos", "perfis-acesso", "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo",
+  "categorias-produto", "kits-material", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento",
 ];
 for (const e of EXCLUIVEIS) CADASTROS[e].excluivel = true;
 

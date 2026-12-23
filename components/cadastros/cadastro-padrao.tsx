@@ -240,7 +240,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   // Mais de três ícones na linha (ex.: produtos: Etiqueta, Editar, Clonar, Inativar): a coluna cresce, senão o último sumia
   const nIcones = 2 + (def.excluivel ? 1 : 0) + (def.clonavel ? 1 : 0) + (acoesLinha ? 1 : 0);
   // Com o Excluir, a coluna tem pelo menos 128 (caçada de cadastros)
-  const larguraAcoes = Math.max(nIcones > 3 ? 16 + nIcones * 32 : 96, def.excluivel ? 128 : 96);
+  const larguraAcoes = Math.max(nIcones > 3 ? 16 + nIcones * 32 : 96, def.excluivel || acoesLinha ? 128 : 96);
   // QA-62: no celular as ações viram um ⋮ só (AcoesLinha), com 44 px por ação
   // Clonar, Inativar / Reativar e Excluir: na linha (cadastros de apoio) ou, no cabeçalho de lista (titulo), no Mais
   // ações do registro aberto, como no Field (a linha fica só com o Editar)

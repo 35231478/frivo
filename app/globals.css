@@ -572,6 +572,8 @@ html:has(.app-tecnico-rolagem) body {
   gap: 0.5rem;
 }
 [data-rodape-janela] > [data-cancelar-janela] { order: -1; margin-right: auto; }
+/* Na gaveta com os botões num bloco próprio, o bloco ocupa a largura do rodapé: sem isso o Cancelar fica colado ao Salvar */
+[data-rodape-acoes] > [data-rodape-janela] { flex: 1 1 auto; }
 [data-corpo-janela] [data-rodape-janela] {
   position: sticky;
   bottom: 0;
