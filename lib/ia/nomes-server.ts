@@ -12,9 +12,9 @@ const MAX_NOMES = 5000;
 
 export interface ClienteAchado { id: string; nome: string; nomeFantasia: string | null; cpfCnpj?: string | null }
 
-export async function acharClientesIA(termo: string, empresaId: string, o: { take?: number; ativos?: boolean } = {}): Promise<ClienteAchado[]> {
+export async function acharClientesIA(termo: string, empresaId: string, o: { take?: number; ativos?: boolean; /** Só quem já tem o tipo Cliente */ soClientes?: boolean } = {}): Promise<ClienteAchado[]> {
   const take = o.take ?? 6;
-  const base = { empresaId, ...(o.ativos && { ativo: true }) };
+  const base = { empresaId, ...(o.ativos && { ativo: true }), ...(o.soClientes && { perfilCliente: true }) };
   const digitos = termo.replace(/\D/g, "");
   const select = { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } as const;
   const diretos = await prisma.cliente.findMany({

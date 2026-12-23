@@ -102,7 +102,7 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
             <Input value={f.titulo} onChange={(e) => mudar("titulo", e.target.value)} maxLength={160} placeholder="Ex.: Climatização do edifício-sede" data-campo-titulo />
           </FormField>
           <FormField label="Cliente" required name="clienteId" valor={f.clienteId}>
-            <ClienteCombobox value={f.clienteId} initialLabel={inicial?.clienteNome ?? undefined}
+            <ClienteCombobox soDoTipo value={f.clienteId} initialLabel={inicial?.clienteNome ?? undefined}
               onChange={(id) => { setF((a) => ({ ...a, clienteId: id, unidadeId: a.clienteId === id ? a.unidadeId : null })); setAlterado(true); }} />
           </FormField>
           <FormField label="Local" name="unidadeId">

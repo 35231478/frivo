@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { marcarSemCampo } from "@/lib/clientes/escolha-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { ErroNota, importarNota } from "@/lib/compras/notas";
 import { TAMANHO_MAX_XML } from "@/lib/compras/nfe";
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ erro: "Não foi possível ler o arquivo. Tente de novo." }, { status: 400 });
   }
   try {
-    const r = await importarNota({ empresaId: user.empresaId, usuarioId: user.id, xml });
+    const r = await importarNota({ empresaId: user.empresaId, usuarioId: user.id, xml, marcar: marcarSemCampo(user) });
     return NextResponse.json(r, { status: 201 });
   } catch (e) {
     if (e instanceof ErroNota) return NextResponse.json({ erro: e.message, ...e.extra }, { status: e.status });

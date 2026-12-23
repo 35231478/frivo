@@ -8,6 +8,8 @@ import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { alterarVencimentoDoBoleto, emitirBoletoDaConta, ErroBoleto } from "@/lib/financeiro/boleto-server";
 import { voltarFaturaSemBoleto } from "@/lib/financeiro/fatura-boleto-server";
 import { conferirBoletoDaConta } from "@/lib/financeiro/boleto-conferir-server";
+import { digitos } from "@/lib/documento";
+import { MSG_BOLETO_SEM_DOCUMENTO } from "@/lib/clientes/perfis";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -27,6 +29,10 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const parsed = emitirSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
+
+  // CPF/CNPJ não é obrigatório no cadastro (tela única, 22/12): o boleto pede na hora de emitir, antes de chamar o banco
+  const doc = await prisma.contaReceber.findFirst({ where: { id, empresaId }, select: { clienteCnpj: true, cliente: { select: { cpfCnpj: true } } } });
+  if (doc && !digitos(doc.clienteCnpj ?? doc.cliente?.cpfCnpj)) return NextResponse.json({ erro: MSG_BOLETO_SEM_DOCUMENTO }, { status: 422 });
 
   // Núcleo único (o mesmo da rotina dos contratos): conta trancada, regras de quem pode receber
   // boleto, Inter, evento e o e-mail ao cliente (D6)

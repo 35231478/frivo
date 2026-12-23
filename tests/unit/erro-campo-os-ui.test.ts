@@ -36,7 +36,11 @@ beforeAll(async () => {
 beforeEach(() => {
   chamadas.length = 0;
   nav.push.mockReset();
-  respostas = { "GET /api/clientes": { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Clara Ltda", nomeFantasia: "Hospital Santa Clara", ativo: true }] } };
+  respostas = {
+    "GET /api/clientes": { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Clara Ltda", nomeFantasia: "Hospital Santa Clara", ativo: true }] },
+    // Fase 2 do cadastro único: o campo de cliente lê /api/escolha-cadastro
+    "GET /api/escolha-cadastro": { status: 200, corpo: [{ valor: "c1", nome: "Hospital Santa Clara Ltda", nomeFantasia: "Hospital Santa Clara", tipo: "Cliente", falta: false }] },
+  };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const corpo = init.body ? JSON.parse(String(init.body)) : null;
     const metodo = String(init.method ?? "GET");
@@ -80,7 +84,7 @@ describe("Nova OS: cada erro no seu campo", () => {
     expect(erroDoCampo("execucao")).toBe("Escolha quem executa: uma equipe ou um ou mais colaboradores.");
     expect(erroDoCampo("descricao")).toBe("Descreva o serviço ou problema.");
     expect($("[data-resumo-erros]")!.textContent).toContain("3 campos para corrigir");
-    const gatilho = $<HTMLButtonElement>('[data-campo-nome="clienteId"] button[aria-invalid="true"]')!;
+    const gatilho = $<HTMLElement>('[data-campo-nome="clienteId"] [aria-invalid="true"]')!;
     expect(gatilho).toBeTruthy();
     expect(document.activeElement).toBe(gatilho);
     // a descrição: borda vermelha + aria-describedby apontando a mensagem logo abaixo

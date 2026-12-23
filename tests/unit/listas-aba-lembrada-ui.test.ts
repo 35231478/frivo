@@ -138,7 +138,8 @@ describe("lista de Orçamentos: a aba do orçamento não vira filtro lembrado", 
 /* ───────── O mesmo código nas outras listas com o registro por cima ───────── */
 describe("as outras listas do mesmo código continuam lembrando e respeitando a URL", () => {
   it("Clientes, Equipamentos e Colaboradores dizem a rota da lista", () => {
-    expect(fonte("app/(dashboard)/clientes/page.tsx")).toContain('<ListaUrl chave="clientes" paramBusca="busca" qAtual={busca} rota="/clientes">');
+    // (tela única: a aba ?perfil= é navegação, não filtro lembrado)
+    expect(fonte("app/(dashboard)/clientes/page.tsx")).toContain('<ListaUrl chave="clientes" paramBusca="busca" qAtual={busca} rota="/clientes" navegacao={NAVEGACAO_CLIENTES}>');
     expect(fonte("app/(dashboard)/equipamentos/equipamentos-lista-client.tsx")).toContain('useListagemUrl({ chave: "equipamentos", qAtual: f.q, rota: "/equipamentos" })');
     expect(fonte("app/(dashboard)/colaboradores/colaboradores-lista-client.tsx")).toContain('useListagemUrl({ chave: "colaboradores", qAtual: f.q, rota: "/colaboradores" })');
   });

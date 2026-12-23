@@ -1,5 +1,7 @@
 "use client";
 
+import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { useState, useEffect, useRef } from "react";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { useRouter } from "next/navigation";
@@ -47,14 +49,15 @@ export default function NovaOrdemPage() {
   const temEquipamentos = useModulos().tem("equipamentos");
   // Loja de Módulos: com Contratos desligado não há contrato a vincular (o servidor também ignora o campo)
   const temContratos = useModulos().tem("contratos");
-  const [clientes, setClientes] = useState<Item[]>([]);
   const [unidades, setUnidades] = useState<UnidadeItem[]>([]);
   const [contratos, setContratos] = useState<ContratoItem[]>([]);
   // Portal rodada 2 (D): a regra única do contrato do atendimento (lib/contratos/contrato-do-chamado) para o cliente e o
   // local escolhidos — travado com um só vigente, escolher com sugestão, sem contrato. null = sem a regra (a lista de antes)
   const [regraContrato, setRegraContrato] = useState<RegraContrato | null>(null);
-  const [clienteId, setClienteId] = useState("");
-  const [carregandoClientes, setCarregandoClientes] = useState(true);
+  // Cadastro único, fase 2: o valor do campo (com prefixo para quem ainda não é Cliente) e o cliente que já existe
+  // por trás dele, para buscar locais, contratos e equipamentos
+  const [escolhaCliente, setClienteId] = useState("");
+  const clienteId = clienteDaEscolha(escolhaCliente);
   const [carregandoUnidades, setCarregandoUnidades] = useState(false);
   // ERRO NO CAMPO: cada erro no campo dele (cliente, data/hora, quem executa, descrição); a faixa é o resumo
   const erros = useErrosDoFormulario();
@@ -102,8 +105,6 @@ export default function NovaOrdemPage() {
   const execSugerido = sugestoes.executor ? aplicarExecutor(sugestoes.executor, opcoesExecucao, tipoDoFiltro) : null;
 
   useEffect(() => {
-    fetch("/api/clientes").then((r) => r.json()).then((d) => setClientes(Array.isArray(d) ? d : [])).catch(() => {})
-      .finally(() => setCarregandoClientes(false));
     fetch("/api/tipos-os").then((r) => (r.ok ? r.json() : [])).then((d) => setTiposOs(Array.isArray(d) ? d : [])).catch(() => {});
   }, []);
 
@@ -201,7 +202,7 @@ export default function NovaOrdemPage() {
 
   async function salvar() {
     const faltando: ErrosDeCampo = {};
-    if (!clienteId) faltando.clienteId = "Selecione o cliente.";
+    if (!escolhaCliente) faltando.clienteId = "Selecione o cliente.";
     if (horaRuim) faltando.agendarPara = horaRuim;
     if (!temExecutor(execucao)) { setFaltaExecutor(true); faltando.execucao = MSG_SEM_EXECUTOR_TELA; }
     // QA-36: quem está na atividade sem a competência no tipo trava aqui mesmo (antes ia ao servidor e voltava 400)
@@ -220,7 +221,7 @@ export default function NovaOrdemPage() {
       const res = await fetch("/api/ordens", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...form, clienteId,
+          ...form, clienteId: escolhaCliente,
           // a pessoa apagou o prazo sugerido: a OS nasce sem prazo próprio (o servidor não reaplica o padrão)
           ...(prazoMexido ? { usarPrazoPadrao: false } : {}),
           // chamado do cliente em contrato: o servidor grava a hora da abertura (não vai daqui)
@@ -256,26 +257,19 @@ export default function NovaOrdemPage() {
         )}
 
         <FormSection title="Informações gerais">
-          <FormField label="Cliente" required name="clienteId" valor={clienteId}>
-            <SelectCadastroRapido
-              value={clienteId}
-              onChange={(v) => { setClienteId(v); setAtendidos([]); setAvisoSemCliente(false); setForm((f) => ({ ...f, unidadeId: "", contratoId: "" })); }}
-              opcoes={clientes.map(CLIENTE.opcao)}
-              entidade={CLIENTE.entidade}
-              placeholder="Selecione o cliente"
-              carregando={carregandoClientes}
-              campos={CLIENTE.campos}
-              valoresIniciais={CLIENTE.valoresIniciais}
-              campoBusca="nome"
-              permissao={CLIENTE.permissao}
-              linkCadastroCompleto={CLIENTE.link}
-              criar={async (v) => {
-                const c = await CLIENTE.criar(v);
-                setClientes((l) => [...l, c]);
-                return CLIENTE.opcao(c);
-              }}
-              edicao={CLIENTE.edicao()}
-            />
+          <FormField label="Cliente" required name="clienteId" valor={escolhaCliente}>
+            {/* Cadastro único, fase 2: o campo único busca em todos os cadastros e mostra o tipo ao lado do nome */}
+            <div className="flex gap-2">
+              <div className="flex-1 min-w-0">
+                <ClienteCombobox
+                  value={escolhaCliente}
+                  onChange={(v) => { setClienteId(v); setAtendidos([]); setAvisoSemCliente(false); setForm((f) => ({ ...f, unidadeId: "", contratoId: "" })); }}
+                  placeholder="Selecione o cliente"
+                  nome="clienteId"
+                />
+              </div>
+              {clienteId && clienteId === escolhaCliente && <EditarNoContexto comMoldura id={clienteId} rotulo="Editar o cliente selecionado" edicao={CLIENTE.edicao()} />}
+            </div>
             {clienteId && <AlertaPerdasCliente clienteId={clienteId} perdas={perdas12m} className="mt-2" />}
           </FormField>
           <FormGrid>
@@ -288,7 +282,8 @@ export default function NovaOrdemPage() {
                 contexto="para este cliente"
                 placeholder="Selecione"
                 disabled={!clienteId}
-                textoDesabilitado="Selecione um cliente primeiro"
+                // Quem ainda é só Fornecedor não tem locais: eles vêm depois que a OS marca a etiqueta Cliente
+                textoDesabilitado={escolhaCliente ? "Sem local cadastrado" : "Selecione um cliente primeiro"}
                 carregando={carregandoUnidades}
                 campos={UNIDADE.campos}
                 campoBusca="nome"
@@ -403,7 +398,8 @@ export default function NovaOrdemPage() {
               </Button>
               {avisoSemCliente && !clienteId && (
                 <p id="aviso-sem-cliente" role="alert" data-aviso-sem-cliente className="mt-2 text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">
-                  Selecione o <strong>cliente</strong> antes: os equipamentos vêm dos locais dele.
+                  {escolhaCliente ? "Cadastro ainda sem equipamentos. O vínculo é feito na OS, depois de salvar."
+                    : <>Selecione o <strong>cliente</strong> antes: os equipamentos vêm dos locais dele.</>}
                 </p>
               )}
             </div>

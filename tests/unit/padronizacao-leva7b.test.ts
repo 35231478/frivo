@@ -292,9 +292,11 @@ describe("cadastro inline e editar no contexto nos seletores", () => {
   it("produto e fornecedor do pedido abrem o cadastro rápido e o lápis de editar", () => {
     const src = ler(EDITOR);
     expect(src).toContain('from "@/components/cadastros/seletor-cadastro"');
-    const seletores = [...src.matchAll(/<SeletorCadastro entidade="(produtos|fornecedores)"[^>]*>/g)];
-    expect(seletores).toHaveLength(2);
-    for (const [tag, entidade] of seletores) expect(tag, entidade).toContain(" editavel ");
+    // O produto segue no SeletorCadastro; o fornecedor é o campo único (cadastro único, fase 2), com o mesmo lápis
+    const produto = src.match(/<SeletorCadastro entidade="produtos"[^>]*>/)?.[0] ?? "";
+    expect(produto).toContain(" editavel ");
+    const fornecedor = src.match(/<CampoCadastro papel="fornecedor"[^>]*>/)?.[0] ?? "";
+    expect(fornecedor).toContain(" editavel ");
   });
 
   it("a conciliação cria o produto na hora, no contexto da linha da nota", () => {

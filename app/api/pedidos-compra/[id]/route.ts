@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -58,7 +59,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
   const d = parsed.data;
   const compradorId = d.compradorId || null;
-  const fornecedorId = d.fornecedorId || null;
+  // Cadastro único, fase 2: quem é só Cliente vem com prefixo; confere sem gravar e marca a etiqueta Fornecedor
+  // depois das conferências abaixo
+  const escolha = await prepararEscolha(u, "fornecedor", d.fornecedorId, "fornecedorId");
+  if (!escolha.ok) return escolha.resposta;
+  let fornecedorId = escolha.marca ? null : d.fornecedorId || null;
 
   // Produto/fornecedor: da empresa; novo precisa estar ativo (o que já estava no pedido pode ficar)
   try {
@@ -67,6 +72,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   if (compradorId !== pedido.compradorId && !(await compradorValido(empresaId, compradorId))) {
     return NextResponse.json({ erro: "O comprador precisa ser um usuário ativo com acesso a Compras." }, { status: 400 });
+  }
+
+  if (escolha.marca) {
+    const g = await escolha.gravar();
+    if (!g.ok) return g.resposta;
+    fornecedorId = g.id;
   }
 
   const idsAtuais = new Set(pedido.itens.map((i) => i.id));

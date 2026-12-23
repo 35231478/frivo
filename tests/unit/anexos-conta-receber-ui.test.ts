@@ -40,6 +40,7 @@ const PADRAO: typeof respostas = {
   "GET /api/cadastros/contas-bancarias": () => ({ status: 200, corpo: [{ id: "cb1", nome: "Conta principal", ativo: true }] }),
   "GET /api/cadastros/centros-custo": () => ({ status: 200, corpo: [] }),
   "GET /api/cadastros/categorias-financeiras": () => ({ status: 200, corpo: CATEGORIAS }),
+  "GET /api/escolha-cadastro?papel=cliente": () => ({ status: 200, corpo: [{ valor: "c1", nome: "Hospital Santa Luzia", tipo: "Cliente", falta: false }] }),
   "GET /api/clientes": () => ({ status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Luzia" }] }),
   "POST /api/contas-receber": () => ({ status: 201, corpo: { id: "cr9", numero: "CR-2026-0099" } }),
   "POST /api/contas-pagar": () => ({ status: 201, corpo: { id: "cp1" } }),

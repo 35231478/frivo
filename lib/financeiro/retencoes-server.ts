@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { lembrar, type MemoLeituras } from "@/lib/memo-leituras";
 import { pendenciasServicoNfse } from "@/lib/nfse/servico";
 import { localDePrestacao, localUnico, servicoNaIncidencia, SEM_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
-import { municipioDoPrestador, municipiosDasLinhas, municipiosDosLocais, regrasIss, type OrigemLinha } from "@/lib/fiscal/iss-municipio-server";
+import { municipioDoPrestador, municipiosDasLinhas, municipiosDosLocais, regrasIssSeHouver, type OrigemLinha } from "@/lib/fiscal/iss-municipio-server";
 import { lerRegra, regimeDoCliente, sugestaoComRegra } from "@/lib/financeiro/regra-retencao";
 import { baseRetencoes, calcularRetencoes, camposDaMedicao, motivoRetencaoInvalida, retencoesDosServicos, SELECT_RETENCOES_SERVICO } from "@/lib/financeiro/retencoes";
 
@@ -85,8 +85,8 @@ export async function previaCobrancaContrato(
 /** Os municípios do contrato que está sendo montado: o local único dos locais escolhidos, senão a cidade do cliente */
 async function regraDoContratoNovo(empresaId: string, local: { clienteId?: string | null; unidadeIds?: string[] }) {
   if (!local.clienteId) return SEM_MUNICIPIOS;
-  const regras = await regrasIss(empresaId);
-  if (!regras.size) return SEM_MUNICIPIOS;
+  const regras = await regrasIssSeHouver(empresaId);
+  if (!regras) return SEM_MUNICIPIOS;
   const [cliente, unidades] = await Promise.all([
     prisma.cliente.findFirst({ where: { id: local.clienteId, empresaId }, select: { id: true, cidade: true, estado: true } }),
     local.unidadeIds?.length

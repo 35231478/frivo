@@ -311,7 +311,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
               <>
                 <FormField label="Cliente" required>
                   <div data-cliente>
-                    <ClienteCombobox value={unico?.clienteId ?? ""} initialLabel={unico?.clienteNome} onChange={(id, c) => escolherCliente(id, c ? c.nomeFantasia ?? c.nome : "")} />
+                    <ClienteCombobox soDoTipo value={unico?.clienteId ?? ""} initialLabel={unico?.clienteNome} onChange={(id, c) => escolherCliente(id, c ? c.nomeFantasia ?? c.nome : "")} />
                   </div>
                 </FormField>
                 {unico && blocoQuem(unico)}
@@ -320,7 +320,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
               <>
                 <FormField label="Clientes do lote" required hint={`Até ${CLIENTES_NO_LOTE_MAX} por vez. Cada cliente recebe o próprio link.`}>
                   <div data-cliente-lote>
-                    <ClienteCombobox key={chaveCombo} value="" onChange={(id, c) => escolherCliente(id, c ? c.nomeFantasia ?? c.nome : "")} />
+                    <ClienteCombobox soDoTipo key={chaveCombo} value="" onChange={(id, c) => escolherCliente(id, c ? c.nomeFantasia ?? c.nome : "")} />
                   </div>
                 </FormField>
                 {destinos.length > 0 && (
