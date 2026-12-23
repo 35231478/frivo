@@ -45,12 +45,12 @@ export const origemDaContaReceber = (c: DocumentosDoBanco & { recorrenciaId: str
 
 /** O que a conta a pagar precisa trazer do banco para a origem (origemDaContaPagar) */
 export const SELECT_ORIGEM_PAGAR = {
-  recorrenciaId: true, notaCompraId: true, pedidoCompraId: true, reembolsoTipo: true, despesaCampo: { select: { id: true } },
+  recorrenciaId: true, notaCompraId: true, pedidoCompraId: true, recebimentoCompraId: true, reembolsoTipo: true, despesaCampo: { select: { id: true } },
   _count: { select: { despesasReembolso: true, fechamentoLinhas: true } },
 } as const;
 /** A origem da conta a pagar vinda do banco (SELECT_ORIGEM_PAGAR), pelas regras do filtro da lista */
 export const origemDaContaPagar = (c: {
-  recorrenciaId: string | null; notaCompraId: string | null; pedidoCompraId: string | null; reembolsoTipo: string | null;
+  recorrenciaId: string | null; notaCompraId: string | null; pedidoCompraId: string | null; recebimentoCompraId: string | null; reembolsoTipo: string | null;
   despesaCampo: { id: string } | null; _count: { despesasReembolso: number; fechamentoLinhas: number };
 }, deVeiculo: boolean) => origemPagarDaConta({
   ...c, deVeiculo, deComissao: c._count.fechamentoLinhas > 0,

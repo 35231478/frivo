@@ -261,7 +261,7 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   const frivo = <CamposDoFrivo d={d} />;
   return (
     <>
-      {d.reembolso && <Reembolso r={d.reembolso} />}
+      {d.reembolso && <Reembolso r={d.reembolso} aberta={ABERTAS.has(d.status)} />}
       {ehParcela ? (
         <>
           <Bloco titulo="Informações sobre a competência" dados={{ "data-bloco": "competencia" }}>
@@ -429,7 +429,7 @@ function CamposDoFrivo({ d }: { d: DetalhePagar }) {
 }
 
 /** Reembolso de colaborador: o favorecido de verdade e para onde pagar (mascarado para quem não pode ver) */
-function Reembolso({ r }: { r: NonNullable<DetalhePagar["reembolso"]> }) {
+function Reembolso({ r, aberta }: { r: NonNullable<DetalhePagar["reembolso"]>; /** Paga ou cancelada: não há o que cadastrar para pagar */ aberta: boolean }) {
   return (
     <Bloco dados={{ "data-reembolso-conta": "" }}>
       <p className="text-sm text-ink flex flex-wrap items-center gap-1.5">
@@ -438,7 +438,7 @@ function Reembolso({ r }: { r: NonNullable<DetalhePagar["reembolso"]> }) {
         <Link href={`/colaboradores/${r.tecnico.id}/editar`} className="text-acento hover:underline">{r.tecnico.nome}</Link>
         <span className="text-ink-muted">· colaborador</span>
       </p>
-      {r.tipo && (r.pendentes || !r.destino ? (
+      {r.tipo && (r.pendentes || !r.destino ? aberta && (
         <p className="text-sm rounded-lg bg-atencao-claro px-3 py-2 text-atencao-texto" data-dados-pendentes>
           Dados de pagamento pendentes: cadastre o PIX ou a conta na <Link href={`/colaboradores/${r.tecnico.id}/editar?secao=pagamento`} className="underline font-medium">ficha do colaborador</Link>.
         </p>
