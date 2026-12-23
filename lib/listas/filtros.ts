@@ -24,6 +24,7 @@ import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
 import { condFaturaReceber, condOrigemReceber, contasDoFiltro } from "@/lib/financeiro/lista-receber";
 import { condOrigemPagar } from "@/lib/financeiro/lista-pagar";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
+import { valorPesquisado } from "@/lib/financeiro/valor-pesquisado";
 
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
@@ -362,9 +363,12 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   const where: any = { empresaId, excluidaEm: null };
   const and: any[] = [{ status: { not: "PARCELADO" } }];
   const q = literalNaBusca((sp.q ?? "").trim());
+  const valorQ = valorPesquisado(sp.q);
   if (q) {
     and.push({
       OR: [
+        // Como no Conta Azul: "1.234,56" também acha pelo valor
+        ...(valorQ !== null ? [{ valor: valorQ }] : []),
         { numero: { contains: q, mode: "insensitive" } },
         { descricao: { contains: q, mode: "insensitive" } },
         // Nova receita: o código que o cliente usa (pedido de compra) também acha a conta
@@ -657,7 +661,10 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   else if (!mostrarCancelados(sp)) where.status = { not: "CANCELADO" };
   // Busca por texto: no nome do cadastro ligado, no texto antigo, na descrição e no número
   const buscaFornecedor = sp.fornecedor ? literalNaBusca(sp.fornecedor) : "";
+  const valorBusca = valorPesquisado(sp.fornecedor);
   if (buscaFornecedor) where.OR = [
+    // Como no Conta Azul: "1.234,56" também acha pelo valor
+    ...(valorBusca !== null ? [{ valorTotal: valorBusca }] : []),
     { fornecedorCadastro: { nome: { contains: buscaFornecedor, mode: "insensitive" } } },
     { fornecedor: { contains: buscaFornecedor, mode: "insensitive" } },
     { descricao: { contains: buscaFornecedor, mode: "insensitive" } },
