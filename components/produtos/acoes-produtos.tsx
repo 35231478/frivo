@@ -275,7 +275,7 @@ export function HistoricoReajustes({ recarregar }: { recarregar: () => void }) {
         <div data-lista-reajustes>
           {erro && <p className="text-sm text-atrasado">{erro}</p>}
           {!erro && !lista && <p className="text-sm text-ink-muted">Carregando…</p>}
-          {lista && !lista.length && <p className="text-sm text-ink-muted">Nenhum reajuste feito.</p>}
+          {lista && !lista.length && <p className="text-sm text-ink-muted">Nenhum reajuste ainda. Atualizar preço de venda fica em Ações em lote.</p>}
           {lista && lista.length > 0 && (
             <ul className="divide-y divide-surface-linha">
               {lista.map((r) => (

@@ -21,7 +21,7 @@ export async function montarItensKit(itens: { produtoId: string; quantidade: unk
   const erro = erroDosItensDoKit(itens);
   if (erro) throw new ErroRefEmpresa(erro);
   await validarRefsEmpresa("produto", itens.map((i) => i.produtoId), empresaId, "Produto", { novoAtivo: true, manter: jaTinha.map((i) => i.produtoId as string) });
-  if (itens.length && await prisma.kitMaterial.count({ where: { empresaId, produtoId: { in: itens.map((i) => i.produtoId) } } })) throw new ErroRefEmpresa("Um kit não entra em outro kit. Escolha os produtos dele.");
+  if (itens.length && await prisma.kitMaterial.count({ where: { empresaId, produtoId: { in: itens.map((i) => i.produtoId) } } })) throw new ErroRefEmpresa("Um kit não entra em outro kit. Escolher os produtos dele.");
   // Parte 3 (metros de linha): acompanha os metros e arredonda para cima (só quem acompanha arredonda)
   return itens.map((i, ordem) => ({ produtoId: i.produtoId, quantidade: qtd(i.quantidade), escalaComprimento: !!i.escalaComprimento, arredondaCima: !!i.escalaComprimento && !!i.arredondaCima, ...(i.valorUnitario != null && { valorUnitario: Number(i.valorUnitario) }), ordem }));
 }

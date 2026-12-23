@@ -11,7 +11,7 @@ export const configEtiquetaSchema = z.object({
   quantidades: z.record(id, z.number().int().min(0).max(MAX_COPIAS_ETIQUETA)),
 });
 export const impressaoSchema = z.object({
-  nome: z.string({ required_error: "Informe o nome da impressão." }).trim().min(1, "Informe o nome da impressão.").max(80, "Nome: até 80 caracteres."),
+  nome: z.string({ required_error: "Informar o nome da impressão." }).trim().min(1, "Informar o nome da impressão.").max(80, "Nome: até 80 caracteres."),
   config: configEtiquetaSchema,
 });
 /** A configuração gravada; null = não serve mais */
