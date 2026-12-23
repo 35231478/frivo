@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Copy, ExternalLink, Mail, MessageCircle, Send, ShieldX } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { BadgeCheck, Copy, ExternalLink, Mail, MessageCircle, Send, ShieldX } from "lucide-react";
+import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
@@ -97,6 +98,7 @@ export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar, encerradaEm, o
                   </Select>
                 </FormField>
               )}
+              {oQue && <AprovacaoDoMes pmocId={pmocId} mes={oQue} />}
               <p className="text-sm text-ink-muted">
                 O cliente recebe um link para abrir {oQue ? "o relatório" : "o documento"} em PDF. Cada envio fica no histórico do plano.{" "}
                 <a href={verPdf} target="_blank" rel="noopener noreferrer" data-ver-pdf className="inline-flex items-center gap-1 text-primary-600 hover:underline font-medium">
@@ -125,5 +127,59 @@ export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar, encerradaEm, o
         </div>
       </Modal>
     </>
+  );
+}
+
+interface EstadoAprovacao { souRt: boolean; aprovaveis: string[]; aprovacoes: { mes: string; texto: string }[] }
+
+/**
+ * D-28: a aprovação do registro do mês pelo RT, no sistema (opcional). Só o usuário ligado ao técnico que é o RT do
+ * plano aprova ou desfaz, e só o mês já encerrado. O PDF do mês passa a dizer quem aprovou e quando.
+ */
+export function AprovacaoDoMes({ pmocId, mes }: { pmocId: string; mes: string }) {
+  const [estado, setEstado] = useState<EstadoAprovacao | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState("");
+  const carregar = useCallback(async () => {
+    const r = await fetch(`/api/pmocs/${pmocId}/aprovacao`, { cache: "no-store" }).catch(() => null);
+    const d = r?.ok ? await r.json().catch(() => null) : null;
+    setEstado(d && Array.isArray(d.aprovacoes) && Array.isArray(d.aprovaveis) ? d : null);
+  }, [pmocId]);
+  useEffect(() => { void carregar(); }, [carregar]);
+
+  async function mudar(metodo: "POST" | "DELETE") {
+    setErro(""); setSalvando(true);
+    try {
+      const r = await fetch(`/api/pmocs/${pmocId}/aprovacao`, { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mes }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a aprovação."); return; }
+      toast(metodo === "POST" ? `Registro de ${tituloCompetencia(mes)} aprovado.` : `Aprovação de ${tituloCompetencia(mes)} desfeita.`);
+      await carregar();
+    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+  }
+
+  if (!estado) return null;
+  const aprovacao = estado.aprovacoes.find((a) => a.mes === mes);
+  return (
+    <div className="rounded-lg border border-surface-border px-3 py-2.5 space-y-2" data-aprovacao-mes={mes}>
+      <p className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">
+        Aprovação do RT
+        <Dica texto="Opcional. O responsável técnico do plano aprova o registro do mês com o próprio usuário; o PDF mostra o nome, o registro e a data. As linhas de assinatura continuam no PDF." />
+      </p>
+      {aprovacao ? (
+        <p className="text-sm text-ok-texto inline-flex items-start gap-1.5" data-aprovacao-texto><BadgeCheck className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> {aprovacao.texto}</p>
+      ) : (
+        <p className="text-sm text-ink-muted" data-sem-aprovacao>
+          {!estado.souRt ? "Sem aprovação do RT no sistema." : estado.aprovaveis.includes(mes) ? "Mês ainda não aprovado." : "O mês ainda não terminou."}
+        </p>
+      )}
+      {estado.souRt && (aprovacao || estado.aprovaveis.includes(mes)) && (
+        <Button type="button" variant="secondary" loading={salvando} disabled={salvando} onClick={() => void mudar(aprovacao ? "DELETE" : "POST")}
+          data-aprovar-mes={aprovacao ? undefined : mes} data-desfazer-aprovacao={aprovacao ? mes : undefined}>
+          {aprovacao ? "Desfazer aprovação" : "Aprovar o mês"}
+        </Button>
+      )}
+      {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-aprovacao>{erro}</p>}
+    </div>
   );
 }

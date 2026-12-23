@@ -45,9 +45,12 @@ export interface PlanoPortal {
   soDocumento?: boolean;
 }
 
-/** Decisão 5 do PR C: o plano com a vigência encerrada fica no portal (com o selo) por 12 meses e depois some */
-export const MESES_ENCERRADO_NO_PORTAL = 12;
-/** O primeiro dia de expiração que ainda aparece: hoje − 12 meses (29/02 vira 28/02) */
+/**
+ * Decisão 5 do PR C, revista pela D-27 (fiscalização): o plano com a vigência encerrada fica no portal (com o selo)
+ * por 5 anos, o prazo conservador de guarda dos registros, e depois some.
+ */
+export const MESES_ENCERRADO_NO_PORTAL = 60;
+/** O primeiro dia de expiração que ainda aparece: hoje − 5 anos (29/02 vira 28/02) */
 export function limiteEncerradoNoPortal(agora = new Date()): string {
   const [a, m, d] = hojeISO(agora).split("-").map(Number);
   const alvo = new Date(Date.UTC(a, m - 1 - MESES_ENCERRADO_NO_PORTAL, 1));
@@ -58,7 +61,7 @@ export function limiteEncerradoNoPortal(agora = new Date()): string {
 
 /**
  * O plano que o cliente pode abrir no portal (a lista, o documento e a ART): publicado, ativo, do cliente e da empresa,
- * e não encerrado há mais de 12 meses (decisão 5).
+ * e não encerrado há mais de 5 anos (decisão 5, D-27).
  */
 export const ondePlanoDoPortal = (empresaId: string, clienteId: string, agora: Date, locais: readonly string[] | null) =>
   ({ empresaId, clienteId, ativo: true, status: "PUBLICADO" as const,

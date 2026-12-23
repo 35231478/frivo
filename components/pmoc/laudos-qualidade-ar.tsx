@@ -15,13 +15,15 @@ import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/compon
 import { dataBR } from "@/lib/pmoc";
 import {
   errosDoLaudo, LABEL_RESULTADO, LABEL_SITUACAO_LAUDO, laudoSchema, LABORATORIO_MAX, MSG_ARQUIVO_OBRIGATORIO, OBSERVACAO_MAX, RESULTADOS_LAUDO,
-  LABEL_ACAO_LAUDO, TAMANHO_MAX_ARQUIVO_LAUDO, textoSituacaoLaudo, validadeSugerida, type AcaoLaudo, type ResultadoLaudo, type SituacaoLaudo,
+  LABEL_ACAO_LAUDO, TAMANHO_MAX_ARQUIVO_LAUDO, textoSituacaoLaudo, PARAMETROS_RE9, linhasDosParametros, type ParametrosLaudo, validadeSugerida, type AcaoLaudo, type ResultadoLaudo, type SituacaoLaudo,
 } from "@/lib/pmoc-laudos";
 
 /** O laudo como a rota devolve (lib/pmoc-laudos-server › LaudoTela) */
 export interface LaudoDaLista {
   id: string; dataColeta: string; laboratorio: string; validade: string; resultado: ResultadoLaudo; observacao: string | null;
   arquivoNome: string; situacao: SituacaoLaudo; dias: number; atual: boolean;
+  /** D-25: os valores medidos (opcionais) */
+  parametros?: ParametrosLaudo | null;
   /** Decisão 6: a trilha (só no escritório), a mais nova primeiro — as 20 primeiras; decisão B: o total, para o "Carregar mais" */
   historico?: ItemDaTrilha[];
   historicoTotal?: number;
@@ -54,6 +56,17 @@ export function LinhaLaudo({ l, urlArquivo, acoes }: { l: LaudoDaLista; urlArqui
           {l.atual && <> · <span data-texto-situacao>{textoSituacaoLaudo(l)}</span></>}
           {!l.atual && " · substituído por um laudo mais recente"}
         </p>
+        {linhasDosParametros(l.parametros).length > 0 && (
+          // D-25: o valor medido com o limite da RE 9/2003 ao lado; o que passa do limite fica marcado
+          <ul className="text-sm text-ink flex flex-wrap gap-x-4 gap-y-0.5" data-parametros-laudo>
+            {linhasDosParametros(l.parametros).map((p) => (
+              <li key={p.chave} data-parametro={p.chave} data-fora={p.fora ? "1" : undefined} title={`Limite da RE 9/2003: ${p.limite}`}>
+                {p.rotulo}: <span className={p.fora ? "font-semibold text-atrasado-texto" : "font-medium"}>{p.valor}</span>
+                <span className="text-ink-muted"> ({p.fora ? "fora do limite: " : ""}{p.limite})</span>
+              </li>
+            ))}
+          </ul>
+        )}
         {l.observacao && <p className="text-sm text-ink whitespace-pre-line break-words" data-observacao-laudo>{l.observacao}</p>}
         {!!l.historico?.length && <TrilhaDoLaudo laudoId={l.id} inicial={l.historico} total={l.historicoTotal ?? l.historico.length} />}
       </div>
@@ -220,6 +233,8 @@ function FormLaudo({ aberto, unidadeId, laudo = null, onFechar, aoSalvar }: { ab
   const [laboratorio, setLaboratorio] = useState("");
   const [resultado, setResultado] = useState<ResultadoLaudo | "">("");
   const [observacao, setObservacao] = useState("");
+  /** D-25: os valores medidos como digitados ("" = não informado) */
+  const [parametros, setParametros] = useState<Record<string, string>>({});
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -227,6 +242,7 @@ function FormLaudo({ aberto, unidadeId, laudo = null, onFechar, aoSalvar }: { ab
     if (!aberto) return;
     setDataColeta(laudo?.dataColeta ?? ""); setValidade(laudo?.validade ?? ""); validadeManual.current = editar; setLaboratorio(laudo?.laboratorio ?? "");
     setResultado(laudo?.resultado ?? ""); setObservacao(laudo?.observacao ?? ""); setArquivo(null); f.limparTudo();
+    setParametros(Object.fromEntries(PARAMETROS_RE9.map((p) => [p.chave, typeof laudo?.parametros?.[p.chave] === "number" ? String(laudo.parametros[p.chave]).replace(".", ",") : ""])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto]);
 
@@ -237,7 +253,7 @@ function FormLaudo({ aberto, unidadeId, laudo = null, onFechar, aoSalvar }: { ab
   }
 
   async function salvar() {
-    const dados = { dataColeta, laboratorio, validade, resultado: resultado || undefined, observacao };
+    const dados = { dataColeta, laboratorio, validade, resultado: resultado || undefined, observacao, parametros };
     const v = laudoSchema().safeParse(dados);
     const campos = v.success ? {} : errosDoLaudo(v.error.issues).campos;
     // o arquivo é obrigatório: no registro, escolher; ao alterar, o atual fica se nenhum novo for escolhido
@@ -261,7 +277,8 @@ function FormLaudo({ aberto, unidadeId, laudo = null, onFechar, aoSalvar }: { ab
       } else {
         const form = new FormData();
         form.set("unidadeId", unidadeId);
-        for (const [k, val] of Object.entries(dados)) if (val) form.set(k, String(val));
+        for (const [k, val] of Object.entries(dados)) if (val && k !== "parametros") form.set(k, String(val));
+        for (const [k, val] of Object.entries(parametros)) if (val.trim()) form.set(`parametro_${k}`, val);
         form.set("arquivo", arquivo!);
         const r = await fetch("/api/pmocs/laudos", { method: "POST", body: form });
         const j = await r.json().catch(() => null);
@@ -300,6 +317,21 @@ function FormLaudo({ aberto, unidadeId, laudo = null, onFechar, aoSalvar }: { ab
           </FormField>
           <FormField name="observacao" label="Observação" hint={`Opcional, até ${OBSERVACAO_MAX} caracteres.`}>
             <Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} maxLength={OBSERVACAO_MAX} rows={3} aria-label="Observação" />
+          </FormField>
+          <FormField name="parametros" label="Valores medidos" hint="Opcionais. O limite da RE 9/2003 fica ao lado."
+            dica="Copiar do laudo do laboratório. O resultado continua o que o laboratório concluiu; o valor fora do limite fica marcado.">
+            <div className="grid gap-2.5" data-campos-parametros>
+              {PARAMETROS_RE9.map((p) => (
+                <label key={p.chave} className="block text-sm">
+                  <span className="text-ink">{p.rotulo}{p.unidade && ` (${p.unidade})`}</span>
+                  <span className="mt-0.5 flex flex-col sm:flex-row sm:items-center gap-x-3 gap-y-0.5">
+                    <Input inputMode="decimal" value={parametros[p.chave] ?? ""} aria-label={p.rotulo} data-parametro-campo={p.chave} className="sm:w-32 shrink-0"
+                      onChange={(e) => { const v = e.target.value; setParametros((x) => ({ ...x, [p.chave]: v })); f.limpar("parametros"); }} />
+                    <span className="text-xs text-ink-muted" data-limite-re9={p.chave}>Limite: {p.limite}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
           </FormField>
           <FormField name="arquivo" label={editar ? "Trocar o arquivo" : "Arquivo do laudo"} required={!editar}
             hint={editar ? `Opcional. Sem escolher, fica o atual (${laudo!.arquivoNome}). PDF, JPG ou PNG, até 4 MB.` : "PDF, JPG ou PNG, até 4 MB."}>
