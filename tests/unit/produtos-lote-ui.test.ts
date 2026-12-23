@@ -47,9 +47,10 @@ beforeEach(async () => {
     if (u.searchParams.get("sugestoes") === "1") r = { sugestoes: [] };
     else if (metodo === "GET" && u.pathname === "/api/cadastros/produtos" && u.searchParams.get("pagina")) r = { itens: PRODUTOS, total: 2, pagina: 1, porPagina: 50, contagens: { ativos: 2, inativos: 0, todos: 2 } };
     else if (metodo === "GET" && u.pathname.startsWith("/api/cadastros/")) r = [];
+    else if (metodo === "PATCH") { if (corpo.sku === "REPETIDO") { r = { erro: "Código já usado." }; status = 409; } else r = { id: "p1", ...corpo }; }
     else if (metodo === "POST" && u.pathname === "/api/cadastros/produtos") r = { id: "novo", ...corpo, ativo: true };
     else if (metodo === "POST" && u.pathname === "/api/produtos/reajustes-preco") {
-      const mudam = (corpo.ids as string[]).map((id) => { const p = PRODUTOS.find((x) => x.id === id)!; return { produtoId: id, nome: p.nome, codigo: p.codigo, antes: p.valorPadrao, depois: 90 }; });
+      const mudam = (corpo.ids as string[]).map((id) => { const p = PRODUTOS.find((x) => x.id === id)!; return { produtoId: id, nome: p.nome, codigo: p.codigo, antes: p.valorPadrao, depois: corpo.tipo === "INDIVIDUAL" ? p.valorPadrao : 90, custo: 60 }; });
       r = corpo.previa ? { mudam, ficam: [], naoEncontrados: 0 } : { mudam, ficam: [], naoEncontrados: 0, reajusteId: "r1" };
       status = corpo.previa ? 200 : 201;
     } else if (metodo === "POST" && u.pathname === "/api/produtos/reajustes-preco/r1/desfazer") r = { voltaram: 1, mantidos: 0 };
@@ -159,7 +160,8 @@ describe("Etiqueta e preço em lote", () => {
     await pausa(450); await esperar();
     const previa = gravacoes().filter((c) => c.url === "/api/produtos/reajustes-preco" && c.corpo.previa);
     expect(previa.at(-1)?.corpo).toEqual({ ids: ["p1"], tipo: "PERCENTUAL", valor: -10, previa: true });
-    expect(txt($('[data-previa-linha="p1"]'))).toMatch(/Gás R410A.*100,00.*90,00/);
+    expect(txt($('[data-previa-linha="p1"]'))).toMatch(/Gás R410A.*100,00/);
+    expect(($('[data-novo-preco="p1"]') as HTMLInputElement).value).toBe("90,00");
     await clicar($("[data-aplicar-reajuste]"));
     const aplicar = gravacoes().filter((c) => c.url === "/api/produtos/reajustes-preco" && !c.corpo.previa);
     expect(aplicar).toHaveLength(1);
@@ -241,5 +243,36 @@ describe("Lista e cadastro como no Conta Azul", () => {
     await act(async () => { root!.render(createElement(SelecaoMassaProvider, { entidade: "produtos", idsPagina: [], total: 9, filtroFixo: { formato: "KIT" }, children: createElement(Le) })); });
     await clicar($("#todos"));
     expect(chamadas.find((c) => c.url === "/api/acoes-massa")!.corpo).toMatchObject({ acao: "ids-do-filtro", filtro: "formato=KIT" });
+  });
+
+  it("Editar na lista: abre as células, grava só o que mudou e a linha recusada continua com o motivo", async () => {
+    await tela();
+    await clicar($("[data-editar-na-lista]"));
+    expect(($("[data-salvar-edicao]") as HTMLButtonElement).disabled).toBe(true);
+    await digitar($('[data-editar-celula="p1:valorPadrao"]'), "120,00");
+    await digitar($('[data-editar-celula="p2:sku"]'), "REPETIDO");
+    expect(txt($("[data-barra-edicao]"))).toContain("2 registros alterados");
+    await clicar($("[data-salvar-edicao]"));
+    expect(gravacoes().filter((c) => c.metodo === "PATCH").map((c) => [c.url, c.corpo])).toEqual([
+      ["/api/cadastros/produtos/p1", { valorPadrao: "120,00" }], ["/api/cadastros/produtos/p2", { sku: "REPETIDO" }],
+    ]);
+    expect(txt($('[data-erro-linha="p2"]'))).toBe("Código já usado.");
+    expect($('[data-erro-linha="p1"]')).toBeNull();
+    await clicar($("[data-cancelar-edicao]"));
+    expect($("[data-editar-celula]")).toBeNull();
+  });
+
+  it("Atualizar preço: a margem e o preço de cada linha se acompanham, e o digitado vai na gravação", async () => {
+    await tela();
+    await clicar($('[data-selecao-linha="p1"]'));
+    await clicar($("[data-acoes-lote]"));
+    await clicar($('[data-acao-massa="atualizar-preco"]'));
+    await pausa(20);
+    await digitar($('[data-nova-margem="p1"]'), "50");
+    expect(($('[data-novo-preco="p1"]') as HTMLInputElement).value).toBe("120,00");
+    await digitar($('[data-novo-preco="p1"]'), "80,00");
+    expect(($('[data-nova-margem="p1"]') as HTMLInputElement).value).toBe("25,0");
+    await clicar($("[data-aplicar-reajuste]"));
+    expect(gravacoes().filter((c) => c.url === "/api/produtos/reajustes-preco").at(-1)!.corpo).toMatchObject({ ids: ["p1"], tipo: "INDIVIDUAL", precos: { p1: 80 } });
   });
 });
