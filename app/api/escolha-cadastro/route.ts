@@ -11,6 +11,8 @@ import { opcoesDeEscolha, permiteDoUsuario } from "@/lib/clientes/escolha-server
 
 /** As mesmas de GET /api/clientes (a lista completa ou a mínima de quem abre OS) */
 export const LER_PAPEL_CLIENTE: [string, Acao][] = [["clientes", "visualizar"], ["pmoc", "criar"], ["pmoc", "editar"], ["projetos", "criar"], ["projetos", "editar"], ["ordens", "criar"]];
+/** D16: quem só abre OS recebe a lista mínima, sem telefone */
+const lerTelefone = LER_PAPEL_CLIENTE.filter(([m]) => m !== "ordens");
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -20,5 +22,6 @@ export async function GET(req: NextRequest) {
   const papel = sp.get("papel") === "fornecedor" ? "fornecedor" : "cliente";
   const ler = papel === "cliente" ? LER_PAPEL_CLIENTE : (CADASTROS.fornecedores.permissoes.listar ?? []);
   if (!ler.some(([m, a]) => pode(u.permissoes, m, a as Acao, u.role))) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
-  return NextResponse.json(await opcoesDeEscolha(u.empresaId, papel, permiteDoUsuario(u), sp.get("atual")));
+  const comTelefone = papel === "cliente" && lerTelefone.some(([m, a]) => pode(u.permissoes, m, a, u.role));
+  return NextResponse.json(await opcoesDeEscolha(u.empresaId, papel, permiteDoUsuario(u), sp.get("atual"), comTelefone));
 }

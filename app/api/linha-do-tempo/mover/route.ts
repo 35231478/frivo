@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
     if (conflitos.length && !confirmarConflito) return { conflitos };
     await tx.atividadeOs.update({ where: { id: ativ.id }, data: { dataAgendada: quando, semHorario: false } });
     const novos = tecnicos ? await gravarTecnicos(tx, ativ.id, tecnicos) : [];
-    return { conflitos, gravou: true as const, novos };
+    return { conflitos, novos, gravou: true as const };
   });
   if ("mudou" in res) return NextResponse.json({ erro: MSG_LINHA_MUDOU, codigo: "MUDOU" }, { status: 409 });
   const { conflitos } = res;

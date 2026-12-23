@@ -11,7 +11,7 @@ import { cliqueAbreLinha, destinoDoClique, teclaAbreLinha } from "@/lib/listagem
 import { PLANILHA } from "@/lib/planilha";
 import { useLinhasSelecionadas } from "@/components/listagem/selecao-linhas";
 import { ALTURA_BARRA, colunasPresas, deslocamentoBarra, fundoVisivel } from "@/lib/listagem/rolagem-horizontal";
-import { colunasQueSaem } from "@/lib/listagem/caber";
+import { colunasQueSaem, largurasQueCabem, pisoDaColuna } from "@/lib/listagem/caber";
 import { deslocamentoCabecalho, ID_ROLAGEM } from "@/lib/listagem/barra-presa";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
@@ -90,6 +90,11 @@ export interface ColunaPro {
    * quem não escolheu as colunas: a coluna continua no menu "Colunas", desmarcada, e quem a liga passa a vê-la sempre.
    */
   saiSemEspaco?: number;
+  /**
+   * false: a coluna não encolhe quando falta espaço (lib/listagem/caber, largurasQueCabem). Por padrão encolhem todas,
+   * cada uma até o seu piso (pisoDaColuna: o valor fica inteiro); coluna sem título e coluna fixa nunca encolhem.
+   */
+  encolhe?: boolean;
   /** Coluna de serviço (checkbox, ações): não redimensiona, não entra no menu e é sempre visível */
   fixa?: boolean;
   /**
@@ -326,25 +331,40 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   // A ordem do usuário (as fixas não se movem); durante o arraste no menu, a ordem prevista
   const [arrasteColuna, setArrasteColuna] = useState<{ id: string; ordem: string[] } | null>(null);
   const ordenadas = useMemo(() => ordenarColunas(colunas, arrasteColuna?.ordem ?? pref.ordem), [colunas, pref.ordem, arrasteColuna]);
-  const largura = (c: ColunaPro): number | undefined => {
-    if (arrastando?.id === c.id) return arrastando.px;
-    return pref.larguras[c.id] ?? c.largura;
-  };
-  // A largura da área da tabela (medida na rolagem, abaixo): para tirar as colunas que não cabem (lib/listagem/caber)
+  // A largura da área da tabela (medida na rolagem, abaixo): para a tabela caber sem rolar (lib/listagem/caber)
   const [larguraCaixa, setLarguraCaixa] = useState(0);
+  // A largura gravada (não a do arraste em curso): a coluna que se arrasta não faz outra sumir nem encolher no meio do gesto
+  const larguraDesenho = (c: ColunaPro): number | undefined => pref.larguras[c.id] ?? c.largura;
+  // O piso de cada coluna de texto que encolhe (undefined: não encolhe)
+  const pisoDe = (c: ColunaPro): number | undefined => {
+    const l = larguraDesenho(c);
+    if (c.fixa || c.semTitulo || c.encolhe === false || typeof l !== "number") return undefined;
+    return pisoDaColuna(c.titulo, l, { ordenavel: !!(c.ordenar && ordenacao), minimo: c.minimo, valor: c.alinhar === "direita" });
+  };
   const ocultas = useMemo(() => {
     const base = ocultasEfetivas(pref, colunas);
-    // Quem escolheu as colunas no menu vê exatamente o que escolheu
+    // Quem escolheu as colunas no menu vê exatamente o que escolheu (as de texto ainda encolhem, abaixo)
     if (pref.ocultas) return base;
     const candidatas = ordenadas.filter((c) => c.fixa || !base.has(c.id));
-    // A largura gravada (não a do arraste em curso): a coluna que se arrasta não faz outra sumir no meio do gesto
+    // Sai coluna só se nem encolhidas as colunas de texto couberem
     const saem = colunasQueSaem(
-      candidatas.map((c) => ({ id: c.id, largura: pref.larguras[c.id] ?? c.largura, sai: c.fixa || c.obrigatoria ? undefined : c.saiSemEspaco })),
+      candidatas.map((c) => ({ id: c.id, largura: pisoDe(c) ?? larguraDesenho(c), sai: c.fixa || c.obrigatoria ? undefined : c.saiSemEspaco })),
       larguraCaixa,
     );
     return saem.size ? new Set([...base, ...saem]) : base;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pref, colunas, ordenadas, larguraCaixa]);
   const visiveis = useMemo(() => ordenadas.filter((c) => c.fixa || !ocultas.has(c.id)), [ordenadas, ocultas]);
+  // As de texto encolhem até a soma caber
+  const encolhidas = useMemo(
+    () => largurasQueCabem(visiveis.map((c) => ({ id: c.id, largura: larguraDesenho(c), piso: pisoDe(c) })), larguraCaixa),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visiveis, pref.larguras, larguraCaixa],
+  );
+  const largura = (c: ColunaPro): number | undefined => {
+    if (arrastando?.id === c.id) return arrastando.px;
+    return encolhidas.get(c.id) ?? larguraDesenho(c);
+  };
   const minimo = (c: ColunaPro) => c.minimo ?? LARGURA_MIN;
   // Soma das larguras fixas (+ um respiro para a elástica): abaixo disso a tabela rola na horizontal
   const minWidth = visiveis.reduce((s, c) => s + (largura(c) ?? 160), 0);
@@ -595,9 +615,10 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                   return (
                     <th
                       key={c.id} scope="col" data-coluna={c.id}
-                      className={cn(PLANILHA.th, al, "relative whitespace-nowrap overflow-hidden", c.semTitulo && "py-0.5", grudaNoAlto && TH_NO_ALTO, cabecalhoPreso && transborda && "bg-surface-alt", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH), naoImprime(c))}
+                      // O título que não cabe quebra em até duas linhas (antes saía cortado com reticências)
+                      className={cn(PLANILHA.th, al, "relative overflow-hidden", c.semTitulo && "py-0.5", grudaNoAlto && TH_NO_ALTO, cabecalhoPreso && transborda && "bg-surface-alt", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH), naoImprime(c))}
                       style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined}
-                      // o título inteiro no passar do mouse: a coluna estreita corta o título com reticências
+                      // o título inteiro no passar do mouse: a coluna muito estreita ainda corta a segunda linha
                       title={c.dica ?? (c.cabecalho !== undefined || c.semTitulo ? undefined : c.titulo)}
                       aria-sort={ativa ? (ordenacao!.dir === "asc" ? "ascending" : "descending") : undefined}
                     >
@@ -609,11 +630,11 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                         // a célula inteira ordena (não só o título): clicar no meio do cabeçalho não pode ficar sem efeito
                         <button type="button" onClick={() => ordenacao!.onOrdenar(c.ordenar!)} data-ordenar={c.ordenar}
                           className={cn("flex w-full items-center gap-1 uppercase hover:text-ink transition-colors", ativa && "text-ink", c.alinhar === "direita" && "flex-row-reverse", c.alinhar === "centro" && "justify-center")}>
-                          <span className="truncate">{c.titulo}</span>
+                          <span className="line-clamp-2 break-words text-balance">{c.titulo}</span>
                           {ativa ? (ordenacao!.dir === "asc" ? <ArrowUp className="w-3 h-3 shrink-0" /> : <ArrowDown className="w-3 h-3 shrink-0" />) : <ArrowUpDown className="w-3 h-3 opacity-40 shrink-0 print:hidden" />}
                         </button>
                       ) : (
-                        <span className="block truncate">{c.titulo}</span>
+                        <span className="block line-clamp-2 break-words text-balance">{c.titulo}</span>
                       )}
                       {!c.fixa && (
                         <span

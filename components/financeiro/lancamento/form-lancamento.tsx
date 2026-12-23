@@ -125,6 +125,8 @@ export interface PreenchimentoDocumento {
   dicas?: Partial<Record<CampoDestacavel, string>>;
   /** O arquivo lido (XML, foto ou PDF): já entra na aba Anexo e sobe com a conta, no Salvar */
   arquivo?: File;
+  /** O nome do cliente achado (a Nova receita mostra na hora, sem esperar a lista de clientes carregar) */
+  rotuloContraparte?: string;
 }
 const DICA_DESTAQUE: Record<DestaqueCampo, string> = {
   lido: "Lido do documento", conferir: "Lido do documento: confira", naoLido: "Não encontrado no documento",
@@ -252,6 +254,8 @@ export interface FormLancamentoProps {
   documento?: PreenchimentoDocumento;
   /** Depois de gravar (antes de sair ou de abrir a próxima): quem abriu pela leitura limpa o que leu */
   aoSalvar?: () => void;
+  /** Para onde o Salvar leva (padrão: a lista). O Importar com ajuda da IA volta para a fila de documentos */
+  voltarPara?: string;
   /** Despesa: o fornecedor lido e não cadastrado, num botão "Cadastrar fornecedor" no próprio campo (já preenchido) */
   cadastroContraparte?: { rotulo: string; valores: Record<string, string>; contexto?: string } | null;
   /** Os erros dos campos dos encaixes (campo → mensagem), conferidos junto com os da tela antes de gravar */
@@ -271,7 +275,7 @@ export interface FormLancamentoProps {
  * com Voltar e Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
  * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
  */
-export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, aoSalvar, cadastroContraparte, validarEncaixes, confirmarAntesDeSalvar, retencao }: FormLancamentoProps) {
+export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, aoSalvar, voltarPara, cadastroContraparte, validarEncaixes, confirmarAntesDeSalvar, retencao }: FormLancamentoProps) {
   const cfg = CONFIG_LANCAMENTO[tipo];
   const router = useRouter();
   const erros = useErrosDoFormulario();
@@ -482,6 +486,9 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
   /** Salvo: a tela de onde a pessoa veio (na tela cheia) ou a lista, já com a conta nova */
   function sairDepoisDeSalvar() {
+    // A fila do Importar com ajuda da IA vive na memória da aba: só o push (o refresh logo depois venceria o push
+    // para uma página que não estava pré-carregada, e a tela ficava na Nova)
+    if (voltarPara) { router.push(voltarPara); return; }
     if (telaCheia) return telaCheia.voltar({ salvo: true });
     router.push(cfg.lista);
     router.refresh();
@@ -600,7 +607,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             <FormField label={cfg.contraparte} name={cfg.campoContraparte} valor={f.contraparteId} required={cfg.contraparteObrigatoria}
               hint={edicao?.contraparteTravada ?? destaque("contraparte").hint} className={destaque("contraparte").className}>
               {tipo === "receita"
-                ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} />
+                ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} initialLabel={comDocumento ? documento?.rotuloContraparte : undefined} />
                 // Cadastro único, fase 2: o campo único busca em todos os cadastros; quem é só Cliente ganha a etiqueta
                 // Fornecedor ao salvar (o aviso aparece ao escolher). Os colaboradores ficam num grupo no fim
                 : <CampoCadastro papel="fornecedor" value={f.contraparteId} placeholder="Opcional" disabled={!!edicao?.contraparteTravada}

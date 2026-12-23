@@ -270,14 +270,17 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR1 — previsões acompanham o co
 
   it("encerrar pelo status: data, motivo e evento (sem sujar a observação); reativar revive com evento; a cancelada à mão não volta", async () => {
     const ct = await criar();
-    const [nov, dez] = await previsoes(ct.id);
-    await prisma.contaReceber.update({ where: { id: nov.id }, data: { observacao: "Nota" } });
+    const [nov, dez, jan] = await previsoes(ct.id);
+    await prisma.contaReceber.update({ where: { id: jan.id }, data: { observacao: "Nota" } });
     expect((await chamar("contas-receber/[id]", "PUT", { id: dez.id }, { status: "CANCELADO", motivoCancelamento: "Cortesia de dezembro" })).status).toBe(200);
 
     expect((await chamar("contratos/[id]/status", "PATCH", { id: ct.id }, { status: "SUSPENSO", motivo: "Obra no prédio" })).status).toBe(200);
-    const n1 = await prisma.contaReceber.findUnique({ where: { id: nov.id } });
+    // A parcela do mês corrente (novembro) fica, como no Conta Azul: só as dos meses seguintes saem
+    const n0 = await prisma.contaReceber.findUnique({ where: { id: nov.id } });
+    expect([n0.status, n0.canceladaEm]).toEqual(["PREVISTO", null]);
+    const n1 = await prisma.contaReceber.findUnique({ where: { id: jan.id } });
     expect([n1.status, n1.motivoCancelamento, n1.observacao, !!n1.canceladaEm]).toEqual(["CANCELADO", "Contrato suspenso — Obra no prédio", "Nota", true]);
-    expect((await eventos(nov.id)).map((e: any) => [e.tipo, e.detalhe])).toEqual([["CANCELADA", "Pelo contrato: Contrato suspenso — Obra no prédio. A previsão sai do Contas a Receber."]]);
+    expect((await eventos(jan.id)).map((e: any) => [e.tipo, e.detalhe])).toEqual([["CANCELADA", "Pelo contrato: Contrato suspenso — Obra no prédio. A previsão sai do Contas a Receber."]]);
 
     expect((await chamar("contratos/[id]/status", "PATCH", { id: ct.id }, { status: "ATIVO" })).status).toBe(200);
     const volta = await previsoes(ct.id);
@@ -285,7 +288,8 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR1 — previsões acompanham o co
       ["11/2026", "PREVISTO"], ["12/2026", "CANCELADO"], ["1/2027", "PREVISTO"], ["2/2027", "PREVISTO"], ["3/2027", "PREVISTO"], ["4/2027", "PREVISTO"],
     ]);
     expect(volta[1].motivoCancelamento).toBe("Cortesia de dezembro");
-    expect((await eventos(nov.id)).map((e: any) => [e.tipo, e.usuarioId])).toEqual([["CANCELADA", "uA"], ["REABERTA", "uA"]]);
+    expect((await eventos(jan.id)).map((e: any) => [e.tipo, e.usuarioId])).toEqual([["CANCELADA", "uA"], ["REABERTA", "uA"]]);
+    expect(await eventos(nov.id)).toEqual([]);
 
     // Encerramento ANTIGO (só observação, sem data): continua revivendo como sempre
     const antiga = await daCompetencia(ct.id, 2027, 4);

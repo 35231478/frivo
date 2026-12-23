@@ -24,13 +24,14 @@ export function permiteDoUsuario(u: { permissoes: unknown; role: string }): Perm
 
 /**
  * As opções do campo: todo cadastro ativo da empresa, com o tipo ao lado do nome. Quem não tem o tipo do campo só
- * aparece se a pessoa pode marcá-lo (senão não conseguiria salvar).
+ * aparece se a pessoa pode marcá-lo (senão não conseguiria salvar). `comTelefone`: o celular e o telefone vão junto,
+ * para a pesquisa pelo número (só para quem lê a lista completa de clientes; D16).
  */
-export async function opcoesDeEscolha(empresaId: string, papel: PapelEscolha, permite: Permite, atual?: string | null): Promise<OpcaoEscolha[]> {
+export async function opcoesDeEscolha(empresaId: string, papel: PapelEscolha, permite: Permite, atual?: string | null, comTelefone = false): Promise<OpcaoEscolha[]> {
   const [clientes, avulsos] = await Promise.all([
     prisma.cliente.findMany({
       where: { empresaId, ativo: true },
-      select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, perfilCliente: true, fornecedor: { select: { id: true, perfilFornecedor: true, ativo: true } } },
+      select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, telefone: comTelefone, celular: comTelefone, perfilCliente: true, fornecedor: { select: { id: true, perfilFornecedor: true, ativo: true } } },
       orderBy: { nome: "asc" },
       take: LIMITE,
     }),
@@ -47,7 +48,8 @@ export async function opcoesDeEscolha(empresaId: string, papel: PapelEscolha, pe
     const eFornecedor = !!c.fornecedor && c.fornecedor.perfilFornecedor !== false && c.fornecedor.ativo;
     if (!eCliente && !eFornecedor) continue;
     const tipo = textoDoTipo({ cliente: eCliente, fornecedor: eFornecedor });
-    const base = { nome: c.nome, nomeFantasia: c.nomeFantasia, cpfCnpj: c.cpfCnpj, tipo };
+    const fones = [...new Set([c.celular, c.telefone].map((f) => f?.trim()).filter((f): f is string => !!f))];
+    const base = { nome: c.nome, nomeFantasia: c.nomeFantasia, cpfCnpj: c.cpfCnpj, tipo, ...(fones.length && { fones }) };
     if (papel === "cliente") {
       if (eCliente) opcoes.push({ ...base, valor: c.id, falta: false });
       else if (permite.clienteEditar) opcoes.push({ ...base, valor: `${PREFIXO_CADASTRO_CLIENTE}${c.id}`, falta: true });

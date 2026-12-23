@@ -47,8 +47,20 @@ describe("lote 7: cliente ao telefone na Nova OS", () => {
     expect(CLIENTE.opcaoComTelefone({ id: "c3", nome: "Mesmo", telefone: "1", celular: "1" }).descricao).toBe("1");
   });
 
-  it("a Nova OS usa a opção com telefone e a lista de clientes traz o celular", () => {
-    expect(ler("app/(dashboard)/ordens/nova/page.tsx")).toContain("clientes.map(CLIENTE.opcaoComTelefone)");
+  it("o campo único de cliente, o da Nova OS, acha pelo telefone e mostra o número que bateu", async () => {
+    expect(ler("app/(dashboard)/ordens/nova/page.tsx")).toContain("<ClienteCombobox");
+    const { filtrarClientes, foneAchado } = await import("@/components/cadastros/campo-cadastro");
+    const lista = [{ nome: "Clínica Fictícia", cpfCnpj: "11222333000181", fones: ["(62) 98888-0001", "(62) 90000-1040"] }, { nome: "Hotel 1040", cpfCnpj: null }];
+    const nomes = (b: string) => filtrarClientes(lista, b).lista.map((c) => c.nome);
+    expect(nomes("1040").sort()).toEqual(["Clínica Fictícia", "Hotel 1040"]);
+    expect(nomes("(62) 90000-1040")).toEqual(["Clínica Fictícia"]);
+    expect(foneAchado(lista[0], "1040")).toBe("(62) 90000-1040");
+    expect(foneAchado(lista[0], "10")).toBeNull(); // número curto demais acharia quase todos
+    expect(nomes("clinica 1040")).toEqual([]);
+  });
+  it("o telefone só vai para quem lê a lista completa de clientes (D16: quem só abre OS recebe a mínima)", () => {
+    const rota = ler("app/api/escolha-cadastro/route.ts");
+    expect(rota).toContain('LER_PAPEL_CLIENTE.filter(([m]) => m !== "ordens")');
     expect(ler("app/api/clientes/route.ts")).toMatch(/CAMPOS_LISTA = \{[^}]*celular: true/);
   });
 });

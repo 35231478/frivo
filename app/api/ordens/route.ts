@@ -1,7 +1,7 @@
 import { whereOrigemOs } from "@/lib/solicitacoes";
-import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { servicoAnterior } from "@/lib/garantia/servidor";
 import { motivoNaoMarcarGarantia, rotuloDaOsDe } from "@/lib/garantia/regras";
+import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { contratoDaOs } from "@/lib/os/contrato-da-os-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
@@ -148,12 +148,6 @@ export async function POST(req: NextRequest) {
   const retornoId = parsed.data.retornoId && pode(session.user!.permissoes as Permissoes, "retornos", "gerenciar", session.user!.role)
     && !(await exigirModuloNaApi(empresaId, "retornos")) ? parsed.data.retornoId : null;
 
-  if (escolha.marca) {
-    const g = await escolha.gravar();
-    if (!g.ok) return g.resposta;
-    parsed.data.clienteId = g.id ?? "";
-  }
-
   // Lote 8: OS de garantia — só com o último serviço no mesmo equipamento (ou local) ainda em garantia, hoje
   let garantiaDeOsId: string | null = null;
   if (parsed.data.emGarantia) {
@@ -161,6 +155,11 @@ export async function POST(req: NextRequest) {
     const motivo = motivoNaoMarcarGarantia({ servico, temFatura: false, cancelada: false });
     if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
     garantiaDeOsId = servico!.osId;
+  }
+  if (escolha.marca) {
+    const g = await escolha.gravar();
+    if (!g.ok) return g.resposta;
+    parsed.data.clienteId = g.id ?? "";
   }
 
   let os;

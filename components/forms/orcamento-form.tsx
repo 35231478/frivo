@@ -525,7 +525,6 @@ export function OrcamentoForm({
   // O servidor decide o que vem (lib/orcamentos/estoque-margem-server): sem a permissão, o custo nem chega aqui.
   // Enviar ao salvar: a API do envio pede "Orçamentos › editar" e o e-mail da empresa ligado (sem ele, o envio abriria o
   // e-mail do usuário, o que não combina com salvar e sair da tela: aí fica o Compartilhar). Dentro da OS não aparece
-  const podeEnviarAoSalvar = !embutido && emailAtivo && pode("orcamentos", "editar");
   const produtoIds = useMemo(() => [
     ...produtos.map((p) => p.catalogoId), ...pecasDerivadas.map((p) => p.catalogoId),
     ...servicos.flatMap((s) => (s.materiais ?? []).map((m) => m.produtoId)),
@@ -561,6 +560,10 @@ export function OrcamentoForm({
 
   // Nova venda (23/12, como no Conta Azul): situação, data, classificação, vencimentos e observações
   const venda = useVenda({ inicial, dados: dadosVenda, podeAprovar: podeAprovarVenda, retomar: mode !== "novo" || !!copiaDe, total: totais.totalGeral, parcelas, diaFaturamento: destinos.cliente?.diaFaturamento });
+  // Venda avulsa (prova de 22/12, como no Conta Azul): o envio ao salvar vai DEPOIS de registrar a venda e leva a
+  // cobrança da fatura gerada (Financeiro › Contas a receber), não a proposta, que o cliente já aprovou
+  const avulsaDireta = !embutido && modoVenda === "AVULSA" && podeAprovarVenda && venda.situacao === "APROVADA";
+  const podeEnviarAoSalvar = !embutido && emailAtivo && (avulsaDireta ? pode("financeiro", "contasReceber") : pode("orcamentos", "editar"));
 
   // Serviço do catálogo com composição (E3.2): materializa os materiais/peças com os preços deste cliente
   async function materializarServico(item: ItemTabela, c: CatalogoItem) {
@@ -792,7 +795,7 @@ export function OrcamentoForm({
       }
       // "Enviar por e-mail ao salvar": o mesmo envio do Compartilhar (o servidor confere a permissão, marca Enviado e
       // registra na linha do tempo). Falhar no envio não desfaz o salvar: o aviso diz o que houve na tela do orçamento
-      if (podeEnviarAoSalvar && enviarAoSalvar && saved?.id) {
+      if (podeEnviarAoSalvar && enviarAoSalvar && saved?.id && !avulsaDireta) {
         try {
           const { ok, dados } = await pedirEnvio(saved.id, "EMAIL");
           const r = ok ? resultadoEmail(dados) : { tipo: "erro" as const, msg: dados.erro ?? "Não foi possível enviar o e-mail." };
@@ -810,6 +813,7 @@ export function OrcamentoForm({
       if (direta) {
         const destino = await registrarVendaDireta(saved.id, modoVenda, clienteSel ? (clienteSel.nomeFantasia || clienteSel.nome) : "Cliente");
         if (destino.aviso) guardarAvisoDoEnvio(saved.id, { tipo: "erro", msg: destino.aviso });
+        else if (avulsaDireta && podeEnviarAoSalvar && enviarAoSalvar) guardarAvisoDoEnvio(saved.id, await enviarCobrancaDaVenda(destino.faturaId));
         const ir = destino.contratoId ? `/contratos/${destino.contratoId}` : `/orcamentos/${saved.id}`;
         if (mode === "novo") abrirFichaCriada(ir, { substituir: true });
         else { router.replace(ir); router.refresh(); }
@@ -863,10 +867,11 @@ export function OrcamentoForm({
     : rotuloSalvar(mode, modoVenda, aguardarCliente || !podeCriarContrato || !podeAprovarVenda);
   const enviarPorEmail = !embutido && (
     <label className={cn("mr-auto flex items-center gap-2 text-sm", podeEnviarAoSalvar ? "text-ink cursor-pointer" : "text-ink-muted cursor-not-allowed")}
-      title={podeEnviarAoSalvar ? undefined : motivoSemEnviarAoSalvar(emailAtivo, pode("orcamentos", "editar"))} data-enviar-ao-salvar-rotulo>
+      title={podeEnviarAoSalvar ? undefined : avulsaDireta ? motivoSemCobrarAoSalvar(emailAtivo, pode("financeiro", "contasReceber")) : motivoSemEnviarAoSalvar(emailAtivo, pode("orcamentos", "editar"))}
+      data-enviar-ao-salvar-rotulo>
       <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={podeEnviarAoSalvar && enviarAoSalvar}
         disabled={!podeEnviarAoSalvar} onChange={(e) => setEnviarAoSalvar(e.target.checked)} data-enviar-ao-salvar />
-      Enviar ao cliente por e-mail ao salvar
+      {avulsaDireta ? ROTULO_COBRAR_AO_SALVAR : "Enviar ao cliente por e-mail ao salvar"}
     </label>
   );
   // Condições do documento: no orçamento, um cartão; na venda avulsa, recolhidas (o pagamento tem o bloco dele)
@@ -1245,19 +1250,41 @@ export function rotuloSalvar(mode: "novo" | "editar", modo: ModoVenda, aguardarC
   return mode === "novo" ? "Criar orçamento" : "Salvar alterações";
 }
 
+export const ROTULO_COBRAR_AO_SALVAR = "Enviar a cobrança ao cliente por e-mail ao salvar";
+
+export function motivoSemCobrarAoSalvar(emailAtivo: boolean, podeCobrar: boolean): string {
+  if (!podeCobrar) return "Enviar a cobrança pede a permissão Financeiro › Contas a receber.";
+  if (!emailAtivo) return "Ligue o e-mail da empresa em Configurações › E-mail. Sem ele, use Enviar cobrança na conta a receber.";
+  return "";
+}
+
+/** Venda avulsa: a cobrança da parcela que vence primeiro, pelo e-mail da empresa (as outras parcelas seguem a régua) */
+async function enviarCobrancaDaVenda(faturaId: string | undefined): Promise<{ tipo: "sucesso" | "erro"; msg: string }> {
+  if (!faturaId) return { tipo: "erro", msg: "Venda registrada, mas a cobrança não foi enviada: a fatura não foi gerada. Use Faturar." };
+  try {
+    const r = await fetch(`/api/medicoes/${encodeURIComponent(faturaId)}/cobrar-email`, { method: "POST" });
+    const d = (await r.json().catch(() => ({}))) as { erro?: string; para?: string; numero?: string | null };
+    if (!r.ok) return { tipo: "erro", msg: `Venda registrada, mas a cobrança não foi enviada: ${d.erro ?? "tente Enviar cobrança na conta."}` };
+    return { tipo: "sucesso", msg: `Venda registrada. Cobrança${d.numero ? ` ${d.numero}` : ""} enviada para ${d.para}.` };
+  } catch {
+    return { tipo: "erro", msg: "Venda registrada, mas a cobrança não foi enviada: erro de conexão." };
+  }
+}
+
 /**
  * Depois de salvar: "Cliente aprovou" (canal Outro, registrado pela equipe) e, na recorrente, o contrato a partir da
  * proposta (o mesmo Gerar contrato da tela do orçamento; nunca cria um segundo). Devolve para onde ir e o aviso.
  */
-async function registrarVendaDireta(id: string, modo: ModoVenda, cliente: string): Promise<{ contratoId?: string; aviso?: string }> {
-  const ler = async (r: Response) => (await r.json().catch(() => ({}))) as { erro?: string; contratoId?: string };
+async function registrarVendaDireta(id: string, modo: ModoVenda, cliente: string): Promise<{ contratoId?: string; faturaId?: string; aviso?: string }> {
+  const ler = async (r: Response) => (await r.json().catch(() => ({}))) as { erro?: string; contratoId?: string; gerado?: { cobranca?: { id?: string } } };
   try {
     const a = await fetch(`/api/orcamentos/${id}/aprovacao-equipe`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ nome: cliente.slice(0, 120).padEnd(2, "."), canal: "OUTRO", observacao: modo === "AVULSA" ? "Venda avulsa registrada no formulário" : "Venda recorrente registrada no formulário" }),
     });
-    if (!a.ok) return { aviso: `Orçamento salvo, mas a venda não foi registrada: ${(await ler(a)).erro ?? "tente Cliente aprovou."}` };
-    if (modo !== "RECORRENTE") return {};
+    const aprovacao = await ler(a);
+    if (!a.ok) return { aviso: `Orçamento salvo, mas a venda não foi registrada: ${aprovacao.erro ?? "tente Cliente aprovou."}` };
+    if (modo !== "RECORRENTE") return { faturaId: aprovacao.gerado?.cobranca?.id };
     const c = await fetch(`/api/orcamentos/${id}/gerar-contrato`, { method: "POST" });
     const d = await ler(c);
     if (!c.ok || !d.contratoId) return { aviso: `Venda aprovada, mas o contrato não foi criado: ${d.erro ?? "use Gerar contrato."}` };

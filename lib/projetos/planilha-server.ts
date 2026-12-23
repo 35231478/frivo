@@ -224,7 +224,7 @@ export async function exportarPlanilha(empresaId: string, projetoId: string, pla
     linhas.push(["", "", `Subtotal ${txt(c.nome)}`, "", "", "", n(c.subtotal), ...vazio]);
   }
   linhas.push(["", "", "Total", "", "", "", n(t.total), ...vazio]);
-  const arquivo = gerarXlsx([{ nome: planilha === "CONTRATO" ? "Contrato" : "Custo", linhas, larguras: [24, 10, 60, 8, 12, 16, 16, ...(custo ? [18] : [])] }]);
+  const arquivo = gerarXlsx([{ nome: planilha === "CONTRATO" ? "Contrato" : "Custo", linhas, larguras: [24, 10, 60, 8, 12, 16, 16, ...(custo ? [18] : [])], formatos: [undefined, undefined, undefined, undefined, undefined, "valor", "valor"] }]);
   return { arquivo, nome: `${p.numero}-${planilha === "CONTRATO" ? "planilha-contrato" : "planilha-custo"}.xlsx` };
 }
 

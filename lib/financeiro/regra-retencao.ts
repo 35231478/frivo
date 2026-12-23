@@ -116,7 +116,8 @@ export interface Automatica {
 export function retencoesAutomaticas(base: number, regime: RegimeCliente, regra: RegraRetencao, aliquotasServico: Retencoes = {}): Automatica {
   const out: Automatica = { retencoes: {}, motivos: [] };
   if (!regra.ativa || !(base > 0)) return out;
-  const reais = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
+  // R$ 5.000,00: com o ponto de milhar, como na tela
+  const reais = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const al = (k: "pis" | "cofins" | "csll" | "ir") => (aliquotasServico[k] != null && aliquotasServico[k]! > 0 ? aliquotasServico[k]! : regra.aliquotas[k]);
 
   // PIS, COFINS e CSLL (juntos)
