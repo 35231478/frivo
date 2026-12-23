@@ -26,7 +26,7 @@ import { acoesDaLinhaContrato, type IdAcaoContrato } from "@/lib/contratos/acoes
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { AtualizarSelecionados } from "@/components/contratos/atualizar-contratos";
 import { InputData } from "@/components/ui/input-data";
-import { FiltroCanceladosUrl, FiltroTextoUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { FiltroBusca, FiltroCanceladosUrl, FiltroTextoUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";

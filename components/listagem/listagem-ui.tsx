@@ -288,8 +288,6 @@ export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo,
   onNavegar: (mudancas: Record<string, string | null>, manterPagina?: boolean) => void;
   /** "field": o rodapé das listas do operacional, como no Field (o financeiro segue o Conta Azul). */
   estilo?: "field";
-  /** O campo "Ir para página", como no Conta Azul (só com mais de uma página) */
-  irPara?: boolean;
 }) {
   if (total <= 0) return null;
   if (estilo === "field") return <PaginacaoField total={total} pagina={pagina} porPagina={porPagina} onNavegar={onNavegar} padrao={padrao} />;
