@@ -158,10 +158,10 @@ describe("CadastroPadrao — clique na linha abre a visualização (fornecedores
     expect(dialogo()!.textContent).toContain("Editar Frota");
   });
 
-  it("o registro liga a visualização só em produtos e fornecedores", async () => {
+  it("o registro liga a visualização só em produtos, serviços e fornecedores", async () => {
     const { CADASTROS } = await import("@/lib/cadastros/registro");
     const ligados = Object.values(CADASTROS).filter((d) => d.visualizarAoAbrir).map((d) => d.entidade).sort();
-    expect(ligados).toEqual(["fornecedores", "produtos"]);
+    expect(ligados).toEqual(["fornecedores", "produtos", "servicos"]);
   });
 });
 
