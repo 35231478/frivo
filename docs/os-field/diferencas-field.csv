@@ -35,30 +35,30 @@
 34,"Ordens de serviço, filtros",Marcador vazio,Filtro sem opções não ocupa espaço com instrução,Três linhas explicando onde criar o marcador,detalhe,em PR #1509
 35,"Ordens de serviço, 390",Cartão da OS,Falta print do celular,A caixa de marcar corta a borda do cartão,detalhe,em PR #1509
 36,OS aberta,Faixa da situação,Não tem; a situação está no cartão da atividade,"Faixa com situação, trilha e próxima ação repetida em todas as abas",incomoda,fica por decisão do Edione: extras da OS de 10/12
-37,OS aberta,Mais opções,Tem Imprimir,Não tem; imprimir só pelo PDF ou pelo relatório,incomoda,corrigir
+37,OS aberta,Mais opções,Tem Imprimir,Não tem; imprimir só pelo PDF ou pelo relatório,incomoda,em PR #1514
 38,OS aberta,Mais opções,Quatro itens,"Oito itens: também Faturar, Emitir NFS-e, Reabrir, Ajustar a situação e Cancelar a OS",detalhe,fica por decisão do Edione: extras da OS de 10/12
 39,OS aberta,Abas,"Onze abas, de Geral a Histórico","A mais: Cobrança, no fim",detalhe,fica por decisão do Edione: extras da OS de 10/12
-40,OS aberta,Movimentações,A aba não tem contagem nem sinal,Um ponto laranja sem explicação ao lado do nome,detalhe,corrigir
-41,"OS aberta, 390",Topo,Falta print do celular,O selo de garantia passa por baixo dos botões e fica cortado,incomoda,corrigir
-42,"OS aberta, Geral",Avisos no alto,Os dados do cliente vêm logo depois do Resumo,"Garantia, situação e resumo ocupam a primeira tela; no celular, o cliente só aparece rolando",incomoda,corrigir
-43,"OS aberta, Geral",Alto da coluna Atividades,As atividades começam no alto da direita,"O aviso ""Cliente não avisado da chegada"" empurra as atividades para baixo",incomoda,corrigir
-44,"OS aberta, Geral",Filtrar por (atividades),Situações com o mesmo nome do cartão,"Diz ""Em execução""; a lista, o painel e o mapa dizem ""Em andamento""",incomoda,corrigir
-45,"OS aberta, Geral",Cartão da atividade,Estrela no técnico responsável,"Só o nome do primeiro técnico, sem estrela; os outros da visita não aparecem no cartão",incomoda,corrigir
+40,OS aberta,Movimentações,A aba não tem contagem nem sinal,Um ponto laranja sem explicação ao lado do nome,detalhe,em PR #1514
+41,"OS aberta, 390",Topo,Falta print do celular,O selo de garantia passa por baixo dos botões e fica cortado,incomoda,em PR #1514
+42,"OS aberta, Geral",Avisos no alto,Os dados do cliente vêm logo depois do Resumo,"Garantia, situação e resumo ocupam a primeira tela; no celular, o cliente só aparece rolando",incomoda,em PR #1514
+43,"OS aberta, Geral",Alto da coluna Atividades,As atividades começam no alto da direita,"O aviso ""Cliente não avisado da chegada"" empurra as atividades para baixo",incomoda,em PR #1514
+44,"OS aberta, Geral",Filtrar por (atividades),Situações com o mesmo nome do cartão,"Diz ""Em execução""; a lista, o painel e o mapa dizem ""Em andamento""",incomoda,em PR #1514
+45,"OS aberta, Geral",Cartão da atividade,Estrela no técnico responsável,"Só o nome do primeiro técnico, sem estrela; os outros da visita não aparecem no cartão",incomoda,em PR #1514
 46,"OS aberta, Geral",Mais informações e Valores,Não tem,Dois blocos recolhidos entre os dados da OS e as atividades,detalhe,fica por decisão do Edione: extras da OS de 10/12
-47,"OS aberta, Vínculos",Vazio,"Ícone, título e uma frase, com o botão no meio","Só ""Nenhum vínculo."", sem frase nem botão no meio",detalhe,corrigir
-48,"OS aberta, Vínculos",Adicionar vínculo,A conferir (falta print),"Só liga outra OS; contrato, obra e orçamento aparecem sozinhos e não se ligam por aqui",detalhe,corrigir
-49,"OS aberta, Despesas",Adicionar despesa,"Atividade, Tipo, Colaborador, Valor e Observação","A mais e obrigatórios: Dia, Quem pagou e Comprovante",incomoda,"corrigir: no escritório o comprovante é opcional, com a etiqueta Sem comprovante; no app continua como está"
-50,"OS aberta, Despesas",Observação da despesa,"Até 5000 letras, com contador","Até 200 letras, sem contador",incomoda,corrigir
+47,"OS aberta, Vínculos",Vazio,"Ícone, título e uma frase, com o botão no meio","Só ""Nenhum vínculo."", sem frase nem botão no meio",detalhe,em PR #1514
+48,"OS aberta, Vínculos",Adicionar vínculo,A conferir (falta print),"Só liga outra OS; contrato, obra e orçamento aparecem sozinhos e não se ligam por aqui",detalhe,em PR #1514
+49,"OS aberta, Despesas",Adicionar despesa,"Atividade, Tipo, Colaborador, Valor e Observação","A mais e obrigatórios: Dia, Quem pagou e Comprovante",incomoda,em PR #1514
+50,"OS aberta, Despesas",Observação da despesa,"Até 5000 letras, com contador","Até 200 letras, sem contador",incomoda,em PR #1514
 51,"OS aberta, Movimentações",Blocos a mais,Só a lista e a paginação,"A mais: Materiais da OS, Compras, Conferir materiais e Solicitar compra",detalhe,fica por decisão do Edione: extras da OS de 10/12
-52,"OS aberta, Movimentações",Vazio,Título e uma frase,Só o título,detalhe,corrigir
+52,"OS aberta, Movimentações",Vazio,Título e uma frase,Só o título,detalhe,em PR #1514
 53,"OS aberta, Anexos",Tamanho,Documentos até 10 MB; imagens e vídeos até 50 MB,Fotos até 3 MB e documentos até 5 MB; o escritório não tem opção de enviar vídeo,muda o trabalho,em PR #1509
-54,"OS aberta, Anexos",Blocos a mais,Só a lista de anexos,"A mais: ""Fotos por equipamento e documentos"" e ""Relatórios do cliente""; as mesmas fotos em dois lugares",incomoda,"corrigir: uma lista só, com filtro Fotos, Documentos e Relatórios e agrupar por equipamento"
-55,"OS aberta, Comentários",Comunicação interna,"Mesmo campo da externa: ""Digite aqui"", ""Comentar para"", ""Adicionar anexo"" e ""Responder""","Conversa em balões, com câmera e avião; sem escolher para quem",incomoda,corrigir
+54,"OS aberta, Anexos",Blocos a mais,Só a lista de anexos,"A mais: ""Fotos por equipamento e documentos"" e ""Relatórios do cliente""; as mesmas fotos em dois lugares",incomoda,em PR #1514
+55,"OS aberta, Comentários",Comunicação interna,"Mesmo campo da externa: ""Digite aqui"", ""Comentar para"", ""Adicionar anexo"" e ""Responder""","Conversa em balões, com câmera e avião; sem escolher para quem",incomoda,em PR #1514
 56,"OS aberta, Comentários",Terceira conversa,Só interna e externa,"A mais: ""Entre as equipes""",detalhe,fica por decisão do Edione: extras da OS de 10/12
-57,"OS aberta, Comentários",Largura,Ocupa a largura da janela,Ocupa dois terços; a direita fica vazia,detalhe,corrigir
+57,"OS aberta, Comentários",Largura,Ocupa a largura da janela,Ocupa dois terços; a direita fica vazia,detalhe,em PR #1514
 58,"OS aberta, Histórico",Texto da linha,Frase pronta: quem fez e o que mudou,"Mostrava códigos internos, como ""EM_ANDAMENTO → CONCLUIDA""",muda o trabalho,"aprovado no #1450, entra pelo pacote"
-59,"OS aberta, Histórico",Quem fez,Foto da pessoa e ícone da ação,"Só o nome, sem foto nem ícone",incomoda,corrigir
-60,"OS aberta, Histórico",Dados técnicos,"Botão ""<>"" em cada linha",Não tem,detalhe,corrigir
+59,"OS aberta, Histórico",Quem fez,Foto da pessoa e ícone da ação,"Só o nome, sem foto nem ícone",incomoda,em PR #1514
+60,"OS aberta, Histórico",Dados técnicos,"Botão ""<>"" em cada linha",Não tem,detalhe,em PR #1514
 61,"OS aberta, Histórico",Filtros,Só a escolha do registro,"A mais: Por dia, Resumo e Tudo, Atendimento, Valores, Sistema",detalhe,"fica por decisão do Edione: a mais que o Field e ajuda, de 23/12"
 62,"OS aberta, Compartilhar",Enquanto carrega,Abre com os botões prontos,"Dizia por um instante ""O pedido de assinatura sai quando a OS é concluída"", mesmo na OS concluída",incomoda,"aprovado no #1450, entra pelo pacote"
 63,"OS aberta, Compartilhar",Opções a mais,Dois blocos: OS e assinatura,"A mais: ""Colher a assinatura na hora"" e ""Relatórios de cada atividade""",detalhe,"fica por decisão do Edione: a mais que o Field e ajuda, de 23/12"
@@ -116,10 +116,10 @@
 115,Cliente aberto,Modelos e Campos customizados,Duas abas,Não tem,incomoda,com o Edione: a recomendação é deixar para depois da virada
 116,Ocorrências,Topo,Uma linha só,Duas fileiras de abas,detalhe,fica por decisão do Edione: 16/12
 117,Mapa,Iniciais no marcador,Foto ou iniciais certas,"Nome com apelido entre parênteses virava ""C(""; no resto do sistema sai certo",detalhe,"aprovado no #1450, entra pelo pacote"
-118,Mapa,Tempo parado,A conferir (falta print),"Mostra ""há 303h"" em vez de dias",detalhe,corrigir
-119,Relatório da OS para o cliente,Informações de atendimento,"O cliente vê Data, Início, Fim e Duração de cada visita","Os quadros existem, mas vêm desligados para o cliente em Configurações do relatório",incomoda,corrigir: ligado por padrão só para empresa nova
+118,Mapa,Tempo parado,A conferir (falta print),"Mostra ""há 303h"" em vez de dias",detalhe,em PR #1514
+119,Relatório da OS para o cliente,Informações de atendimento,"O cliente vê Data, Início, Fim e Duração de cada visita","Os quadros existem, mas vêm desligados para o cliente em Configurações do relatório",incomoda,em PR #1514
 120,Telas carregando,Todas,A conferir (falta print),"Só OS, Veículos, Pendências e Mapa mostram o esqueleto da tela; Atividades, Orçamentos, Equipamentos, Colaboradores e Clientes ficam parados na tela anterior",incomoda,"volta seguinte: com o esqueleto, parte dos cliques de ordenar se perdia"
-121,Telas com erro,Registro que não existe,A conferir (falta print),"""Página não encontrada""; o caminho no alto mostra o código do endereço como nome",detalhe,corrigir
+121,Telas com erro,Registro que não existe,A conferir (falta print),"""Página não encontrada""; o caminho no alto mostra o código do endereço como nome",detalhe,em PR #1514
 122,Nova OS,Anexos,"A gaveta tem a aba Anexos, com a contagem","Só depois de criar, na aba Anexos da OS",muda o trabalho,em PR #YYYY
 123,Nova OS,Primeira atividade,Já nasce uma atividade Agendada para hoje,O dia nascia vazio; sem ele a OS não ia para o app,muda o trabalho,em PR #YYYY
 124,Nova OS,Outras atividades,Até 20 atividades na mesma abertura (1/20),"Só uma; as outras, depois de criar",muda o trabalho,em PR #YYYY
