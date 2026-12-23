@@ -38,7 +38,8 @@ import type { ResumoPorteiro } from "@/lib/checklist-diario/regras";
 import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
 import { SaidasDaTrava } from "@/components/tecnico/sair";
 import { areaSeguraBaixo, espacoNoFimDaTela, faltaNoFundoAgora } from "@/lib/tecnico/fundo-da-tela";
-import { GuiaPrimeiroAcesso, ProvedorPrimeiroAcesso, usePrimeiroAcesso } from "@/components/tecnico/primeiro-acesso";
+import { ProvedorPrimeiroAcesso, usePrimeiroAcesso } from "@/components/tecnico/primeiro-acesso";
+import { FalhaAoCarregar } from "@/components/ui/falha-ao-carregar";
 import { guiaAbre, type PrimeiroAcessoServidor } from "@/lib/tecnico/primeiro-acesso";
 import { exigeNoAparelho, raioNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import { baixarMeuDia } from "@/lib/tecnico/saiu-do-dia";
@@ -58,6 +59,9 @@ const VistaOs = dynamic(() => import("@/components/tecnico/execucao").then((m) =
 const VistaChat = dynamic(() => import("@/components/tecnico/chat").then((m) => m.VistaChat), { ssr: false, loading: CarregandoVista });
 const PerfilTecnico = dynamic(() => import("@/components/tecnico/perfil").then((m) => m.PerfilTecnico), { ssr: false, loading: CarregandoVista });
 const DesempenhoTecnico = dynamic(() => import("@/components/tecnico/desempenho").then((m) => m.DesempenhoTecnico), { ssr: false, loading: CarregandoVista });
+/** O guia do primeiro acesso não baixou: avisa, e as saídas da trava (Sincronização e Sair) continuam na tela */
+const GuiaNaoBaixou = ({ rodape }: { rodape?: React.ReactNode }) => <><FalhaAoCarregar />{rodape}</>;
+const GuiaPrimeiroAcesso = dynamic<{ rodape?: React.ReactNode }>(() => import("@/components/tecnico/primeiro-acesso-telas").then((m) => m.GuiaPrimeiroAcesso, () => GuiaNaoBaixou), { ssr: false, loading: CarregandoVista });
 
 const NAV = [
   { ver: "dia" as const, rotulo: "Meu dia", Icone: Sun },

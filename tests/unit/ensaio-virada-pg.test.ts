@@ -82,19 +82,25 @@ describe.skipIf(!URL_PG)("ensaio da virada (PostgreSQL real)", () => {
   });
 
   it("a mensalidade já cobrada entra ligada ao contrato e a rotina não cobra o mês de novo; o outro contrato segue cobrando", async () => {
-    const arq = csv([CAB_RECEITAS,
+    const planilha = (comErradas: boolean) => csv([CAB_RECEITAS,
       ["01/12/2026", "10/12/2026", "10/12/2026", "800,00", "Contrato CT-101 - mensalidade 12/2026", CNPJ_A, "Contratos de manutenção", "Banco Fictício Sul", "CT-101"],
       ["01/01/2027", "10/01/2027", "", "800,00", "Contrato CT-101 - mensalidade 01/2027", CNPJ_A, "Contratos de manutenção", "", "101"],
-      ["01/12/2026", "10/12/2026", "", "500,00", "Mensalidade errada", CNPJ_B, "Contratos de manutenção", "", "CT-101"],
-      ["01/12/2026", "10/12/2026", "", "500,00", "Contrato que não existe", CNPJ_B, "Contratos de manutenção", "", "CT-999"],
+      ...(comErradas ? [
+        ["01/12/2026", "10/12/2026", "", "500,00", "Mensalidade errada", CNPJ_B, "Contratos de manutenção", "", "CT-101"],
+        ["01/12/2026", "10/12/2026", "", "500,00", "Contrato que não existe", CNPJ_B, "Contratos de manutenção", "", "CT-999"],
+      ] : []),
     ]);
+    const arq = planilha(true);
     const previa = await importar("receitas", arq, "previa");
     const erros = previa.json.analise.linhas.filter((l: any) => l.status === "erro");
     expect(erros.map((l: any) => l.linha)).toEqual([4, 5]);
     expect(erros[0].erros[0]).toBe("contrato: o CT-101 é de outro cliente. Confira o CNPJ/CPF da linha ou o número do contrato.");
     expect(erros[1].erros[0]).toBe("contrato: nenhum contrato “CT-999” nesta empresa. Importe os contratos antes das receitas.");
 
-    const r = await importar("receitas", arq);
+    // Tudo ou nada (#1418): com as duas erradas, nada entra; sem elas, a planilha inteira grava
+    expect((await importar("receitas", arq)).status).toBe(400);
+    expect(await prisma.contaReceber.count({ where: { empresaId: "e1" } })).toBe(0);
+    const r = await importar("receitas", planilha(false));
     expect(r.json.criados).toBe(2);
     expect(r.json.observacoes).toContain("2 receitas ficaram ligadas a contrato (12/2026: 1, 01/2027: 1): o Frivo não cobra esses meses de novo ao ativar os contratos.");
     const c101 = await prisma.contrato.findFirst({ where: { numero: "CT-101" } });
@@ -218,15 +224,16 @@ describe.skipIf(!URL_PG)("ensaio da virada (PostgreSQL real)", () => {
     await prisma.$executeRawUnsafe(`UPDATE clientes SET atualizado_em = now() - interval '30 days'`);
     await prisma.cliente.updateMany({ where: { nome: { startsWith: "Hotel" } }, data: { email: "certo@hotel.exemplo" } });
 
-    const fev = csv([CAB_CLI,
+    const cabeEm = (repetida: boolean) => csv([CAB_CLI,
       linha("Clínica Fictícia A", CNPJ_A, "contas@x.com", "10"), // 2: e-mail novo no sistema anterior
       linha("Hotel Fictício B", CNPJ_B, "b@x.com", "20"),      // 3: o e-mail antigo trocaria a correção do Frivo
       linha("Escola Fictícia C", CNPJ_C, "c@x.com"),           // 4: igual
-      linha("Clínica Fictícia A - Filial", CNPJ_A, "f@x.com"), // 5: o mesmo CNPJ da linha 2
+      ...(repetida ? [linha("Clínica Fictícia A - Filial", CNPJ_A, "f@x.com")] : []), // 5: o mesmo CNPJ da linha 2
       linha("Padaria Sem Documento", "", "p@x.com"),           // 6: sem CNPJ/CPF
       linha("Escola Fictícia C", CNPJ_D, "c@x.com"),           // 7: o CNPJ corrigido no sistema anterior
       linha("Academia Fictícia E", CNPJ_E, "e@x.com"),         // 8: nova
     ], "ca_pessoas.csv");
+    const fev = cabeEm(true);
     const previa = (await importar("clientes", fev, "previa")).json.analise;
     const por = (n: number) => previa.linhas.find((l: any) => l.linha === n);
     expect(previa.resumo).toMatchObject({ criar: 3, atualizar: 2, erros: 1, fora: 1 });
@@ -246,7 +253,9 @@ describe.skipIf(!URL_PG)("ensaio da virada (PostgreSQL real)", () => {
 
     // Gravar: a igual não é tocada (não conta como atualizada nem muda a data do cadastro)
     const escolaAntes = await prisma.cliente.findFirst({ where: { cpfCnpj: CNPJ_C }, select: { atualizadoEm: true } });
-    const r = await importar("clientes", fev);
+    // Tudo ou nada (#1418): com a linha repetida, nada entra; sem ela, a planilha inteira grava
+    expect((await importar("clientes", fev)).status).toBe(400);
+    const r = await importar("clientes", cabeEm(false));
     expect(r.json).toMatchObject({ criados: 3, atualizados: 2 });
     expect((await prisma.cliente.findFirst({ where: { cpfCnpj: CNPJ_C }, select: { atualizadoEm: true } })).atualizadoEm).toEqual(escolaAntes.atualizadoEm);
     // Depois de gravar, a mesma planilha não muda mais nada
@@ -263,6 +272,8 @@ describe.skipIf(!URL_PG)("ensaio da virada (PostgreSQL real)", () => {
     expect(pct.resumo).toMatchObject({ criar: 1, erros: 1, fora: 1 });
     expect(pct.linhas[0]).toMatchObject({ status: "fora", erros: ["Já está no Frivo, igual (CT-101): nada a fazer."] });
     expect(pct.linhas[1].erros[0]).toBe("numero: o CT-102 já está no Frivo e mudou: valor mensal: 500,00 no Frivo, 522,50 na planilha. A planilha não altera contrato: ajuste na tela do contrato antes de ativar.");
+    expect((await importar("contratos", ct)).status).toBe(400); // tudo ou nada: o reajustado se ajusta na tela do contrato
+    await prisma.contrato.updateMany({ where: { empresaId: "e1", numero: "CT-102" }, data: { valorMensal: 522.5 } });
     expect((await importar("contratos", ct)).json.criados).toBe(1);
     expect(await prisma.contrato.count({ where: { empresaId: "e1", status: "SUSPENSO" } })).toBe(3);
 

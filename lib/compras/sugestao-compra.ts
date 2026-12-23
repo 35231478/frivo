@@ -27,6 +27,8 @@ export interface ProdutoEmFalta {
   unidade: string;
   saldo: number;
   estoqueMinimo: number;
+  /** Com máximo no cadastro, a compra completa até ele; sem máximo, até o mínimo */
+  estoqueMaximo?: number | null;
 }
 
 /** Uma compra daquele produto (entrada por NF/compra), da mais nova para a mais antiga. */
@@ -45,7 +47,7 @@ export interface SugestaoCompra {
   unidade: string;
   saldo: number;
   estoqueMinimo: number;
-  /** Quanto falta para voltar ao mínimo (nunca negativo) */
+  /** Quanto comprar para completar o estoque: até o máximo do cadastro ou, sem ele, até o mínimo (nunca negativo) */
   faltam: number;
   /** Último fornecedor e preço — só com histórico suficiente */
   fornecedor: string | null;
@@ -61,9 +63,9 @@ export function inicioDaJanela(agora: Date = new Date()): Date {
   return d;
 }
 
-/** Quanto falta para o produto voltar ao mínimo (saldo negativo conta a dívida inteira). */
-export function faltaParaOMinimo(p: Pick<ProdutoEmFalta, "saldo" | "estoqueMinimo">): number {
-  const falta = p.estoqueMinimo - p.saldo;
+/** Quanto falta para completar o estoque: até o máximo, se houver; senão, até o mínimo (saldo negativo conta a dívida inteira). */
+export function faltaParaOMinimo(p: Pick<ProdutoEmFalta, "saldo" | "estoqueMinimo" | "estoqueMaximo">): number {
+  const falta = Math.max(p.estoqueMinimo, p.estoqueMaximo ?? 0) - p.saldo;
   return falta > 0 ? Math.round(falta * 1000) / 1000 : 0;
 }
 

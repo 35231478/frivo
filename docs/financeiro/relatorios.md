@@ -130,7 +130,12 @@ Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro
 | Inadimplentes › faixa de atraso (card) | Mostra só as contas da faixa (o total vira "Total do filtro"); de novo, tira o filtro | ✅ |
 | Inadimplentes › Pesquisar | Filtra pelo cliente, número ou descrição da conta (sem acento) | ✅ |
 | Inadimplentes › Limpar filtro | Tira a faixa e a busca | ✅ |
-| Inadimplentes › seta do cliente / Expandir tudo | Abre as contas do cliente (a mais antiga primeiro); Recolher tudo fecha | ✅ |
+| Inadimplentes › seta do cliente / Recolher tudo | Os clientes já vêm abertos (a conta mais antiga primeiro); a seta fecha um, Recolher tudo fecha todos e Expandir tudo reabre | ✅ |
+| Inadimplentes › caixas e Renegociar | Conta as marcadas do cliente e abre a renegociação só com elas | ✅ |
+| Inadimplentes › ícone Histórico da conta | Mostra só as cobranças daquela conta | ✅ |
+| Inadimplentes › Ações da conta | Enviar lembrete, Renegociar, Informar recebimento e Marcar como perda | ✅ |
+| Inadimplentes › Extrato, Relatórios ▾ | Abrem o extrato (com Fluxo de caixa), a relação de contas e os relatórios | ✅ |
+| Inadimplentes › Configurar cobranças | Abre a gaveta da multa e dos juros, com Cancelar e Salvar | ✅ |
 | Inadimplentes › nome do cliente | Abre o Contas a receber nas vencidas dele, em todo o período | ✅ |
 | Inadimplentes › conta | Abre o detalhe da conta no Contas a receber | ✅ |
 | Inadimplentes › Exportar | Baixa `inadimplentes-<hoje>.csv`, uma linha por conta do que está na tela | ✅ |

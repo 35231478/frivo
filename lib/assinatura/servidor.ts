@@ -127,7 +127,7 @@ export interface TelaAssinatura {
   cobrancas: CobrancaTela[];
   /** As vagas do plano em uso (técnicos e usuários de escritório) e o uso da IA no teste (null = sem limite agora). */
   vagas: { tecnicos: { usados: number; limite: number | null }; usuarios: { usados: number; limite: number | null } };
-  iaNoTeste: { usados: number; limite: number } | null;
+  iaNoTeste: Awaited<ReturnType<typeof iaNoTeste>>;
 }
 
 const periodoDe = (vencimento: string): PeriodoTela => ({ de: vencimento, ate: somarDias(somarMeses(vencimento, 1), -1) });

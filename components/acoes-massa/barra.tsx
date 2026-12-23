@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Ban, CheckCircle2, Download, FileText, Loader2, Printer, QrCode, Receipt, RotateCcw, Tags, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -15,9 +16,19 @@ import { useSelecaoMassa } from "@/components/acoes-massa/selecao";
 import {
   ENTIDADE, LIMITE_CONFIRMACAO_REFORCADA, MAX_SELECAO, TAMANHO_PARTE, podeAcao, podeExportar, type AcaoItem,
 } from "@/lib/acoes-massa/acoes";
-import { FormAplicarFiscalMassa } from "@/components/servicos/aplicar-fiscal-massa";
-import { FORM_CATEGORIA_VAZIO, FormDefinirCategoriaMassa, type FormDefinirCategoria } from "@/components/produtos/definir-categoria-massa";
-import { dadosDoForm, FORM_VAZIO, totalCampos, type FormAplicarFiscal } from "@/lib/nfse/aplicar-fiscal";
+import { FalhaAoCarregar } from "@/components/ui/falha-ao-carregar";
+import { FORM_CATEGORIA_VAZIO, type FormDefinirCategoria } from "@/lib/estoque/definir-categoria-form";
+import { dadosDoForm, FORM_VAZIO, totalCampos, type FormAplicarFiscal } from "@/lib/nfse/aplicar-fiscal-form";
+
+/*
+ * Os formulários do "Aplicar dados fiscais" (serviços) e do "Definir categoria" (produtos) só baixam na lista que tem a
+ * ação, quando alguém seleciona algo (ver `preCarregar`). Antes vinham em toda lista com seleção (OS, clientes...),
+ * com a importação de planilha, as tabelas da NFS-e e a lista de bancos junto: ~80 KB com gzip na lista de OS.
+ */
+const carregarFiscal = () => import("@/components/servicos/aplicar-fiscal-massa");
+const carregarCategoria = () => import("@/components/produtos/definir-categoria-massa");
+const FormAplicarFiscalMassa = dynamic<ComponentProps<Awaited<ReturnType<typeof carregarFiscal>>["FormAplicarFiscalMassa"]>>(() => carregarFiscal().then((m) => m.FormAplicarFiscalMassa, () => FalhaAoCarregar), { ssr: false, loading: () => null });
+const FormDefinirCategoriaMassa = dynamic<ComponentProps<Awaited<ReturnType<typeof carregarCategoria>>["FormDefinirCategoriaMassa"]>>(() => carregarCategoria().then((m) => m.FormDefinirCategoriaMassa, () => FalhaAoCarregar), { ssr: false, loading: () => null });
 
 /**
  * Barra de ação em massa: aparece quando há seleção, mostra "N selecionados", as ações que o
@@ -72,6 +83,14 @@ export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFec
     .filter((a) => a !== "gerar-qr" || temQr);
   const exportar = podeExportar(permissoes, role, sel.entidade);
   const n = sel.selecionados.size;
+  // Com algo selecionado na lista que tem a ação, o formulário já desce (abre sem espera quando a pessoa escolher)
+  const temFiscal = acoes.includes("aplicar-fiscal"), temCategoria = acoes.includes("definir-categoria");
+  const algoSelecionado = n > 0;
+  useEffect(() => {
+    if (!algoSelecionado) return;
+    if (temFiscal) carregarFiscal().catch(() => {});
+    if (temCategoria) carregarCategoria().catch(() => {});
+  }, [algoSelecionado, temFiscal, temCategoria]);
 
   async function baixar() {
     setExportando(true); setErro("");

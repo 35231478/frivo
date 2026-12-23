@@ -12,6 +12,7 @@
 import { cobrancaLigada } from "@/lib/assinatura/ligada";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { IA_AUTOMATICA_NO_TESTE, ORIGENS_AUTOMATICAS_NO_TESTE, faseIaNoTeste, msgIaTesteAcabou, msgIaTesteAviso, type FaseIaNoTeste } from "@/lib/assinatura/regras";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -114,20 +115,37 @@ export async function vagasDaEmpresa(empresaId: string) {
 
 /* ───────────────────────── A IA no teste ───────────────────────── */
 
-/** No teste (ainda sem pagar) com limite de uso da IA: quantos usos já foram e o limite. null = sem limite agora. */
-export async function iaNoTeste(empresaId: string): Promise<{ usados: number; limite: number } | null> {
+/**
+ * No teste (ainda sem pagar) com limite de uso da IA: quantos pedidos a empresa já fez, o limite e a fase (livre, aviso
+ * a partir de 80% ou acabou). null = sem limite agora. Só contam os pedidos feitos pela pessoa que deram certo: o que a
+ * IA faz sozinha (IA_AUTOMATICA_NO_TESTE, como o resumo da OS ao concluir) e as falhas não gastam o limite.
+ */
+export async function iaNoTeste(empresaId: string): Promise<{ usados: number; limite: number; fase: FaseIaNoTeste } | null> {
   const p = await planoDaEmpresa(empresaId);
   if (!p || p.primeiroPagamentoEm || p.plano.limiteIaTeste === null || !p.testeAte) return null;
   // Vale do começo da assinatura (o teste) até o último dia do teste; pagou, acabou o limite
-  // (só o uso que deu certo: uma falha da IA não gasta o limite)
-  const usados = await prisma.iaUso.count({ where: { empresaId, sucesso: true, criadoEm: { gte: p.criadoEm } } });
-  return { usados, limite: p.plano.limiteIaTeste };
+  const usados = await prisma.iaUso.count({
+    where: {
+      empresaId, sucesso: true, criadoEm: { gte: p.criadoEm },
+      NOT: { OR: [
+        ...IA_AUTOMATICA_NO_TESTE.map((inicio) => ({ pergunta: { startsWith: inicio } })),
+        { origem: { in: [...ORIGENS_AUTOMATICAS_NO_TESTE] } },
+      ] },
+    },
+  });
+  const limite = p.plano.limiteIaTeste;
+  return { usados, limite, fase: faseIaNoTeste(usados, limite) };
 }
 
-export const MSG_IA_LIMITE_TESTE = "O limite de uso da Frivo IA no teste grátis acabou. Assine para continuar usando.";
-
-/** null = pode usar a IA agora; senão, a mensagem do limite do teste. */
+/** null = pode usar a IA agora; senão, o texto de que os pedidos do teste acabaram. */
 export async function conferirIaNoTeste(empresaId: string): Promise<string | null> {
   const t = await iaNoTeste(empresaId);
-  return t && t.usados >= t.limite ? MSG_IA_LIMITE_TESTE : null;
+  return t?.fase === "acabou" ? msgIaTesteAcabou(t.limite) : null;
+}
+
+/** O aviso a partir de 80% dos pedidos do teste (para ir junto da resposta da IA); null = nada a avisar. */
+export async function avisoIaNoTeste(empresaId: string): Promise<string | null> {
+  const t = await iaNoTeste(empresaId).catch(() => null);
+  if (!t || t.fase === "livre") return null;
+  return t.fase === "acabou" ? msgIaTesteAcabou(t.limite) : msgIaTesteAviso(t.usados, t.limite);
 }
