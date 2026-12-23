@@ -328,7 +328,7 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     expect($$("a[href^='tel:']")).toEqual([]);
     // Na próxima OS (o destaque): "Cheguei", a rota e o "A caminho" discreto embaixo; as de depois, compactas, sem
     // ações (tocar abre). Sem Câmera (a foto é no local)
-    expect(acoes($("[data-cartao=aB]")!)).toEqual(["Cheguei", "Como chegar", "Avisar que estou a caminho"]);
+    expect(acoes($("[data-cartao=aB]")!)).toEqual(["Como chegar", "Cheguei", "Avisar que estou a caminho"]);
     expect(acoes(c)).toEqual([]);
     expect(c.textContent).toContain("Hospital Santa Luzia");
     act(() => root.unmount()); caixa.remove();
@@ -676,7 +676,7 @@ describe("execução guiada", () => {
     expect(alvoPulo.some((el) => (el as HTMLElement).getAttribute("data-item") === "i1")).toBe(true);
     await foto($("[data-item=i1] input[data-foto-input]"));
     await esperarAte(() => !!$("[data-item=i1] [data-miniatura]"), "miniatura da foto");
-    expect($("[data-item=i1] [data-miniatura]")!.textContent).toContain("no aparelho");
+    expect($("[data-item=i1] [data-miniatura]")!.textContent).toContain("no celular");
     // UX-7 (Y9): depois de anexar, o botão confirma — e (G11) o progresso tem legenda
     expect($$("[data-item=i1] button").some((b) => b.textContent!.includes("Foto registrada (1)"))).toBe(true);
     // App-campo 3 (PR C): a legenda do progresso foi para a dica ao lado do número (tela curta: o TUDO OK sobe)
@@ -781,7 +781,7 @@ describe("execução guiada", () => {
     expect($("[data-foto-servico]")!.textContent).toContain("Placa da condensadora");
     // g2-14: o rótulo único do equipamento (sem "TAG", sem repetir a sala)
     expect($("[data-foto-servico] [data-referencia-foto]")!.textContent).toBe("Split Sala 1 · AC-01");
-    expect($("[data-foto-servico]")!.textContent).toContain("no aparelho");
+    expect($("[data-foto-servico]")!.textContent).toContain("no celular");
 
     await tirar();
     await esperarAte(() => !!$("[data-modal-foto-servico]"), "classificar a 2ª");

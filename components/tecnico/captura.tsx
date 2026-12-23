@@ -120,7 +120,7 @@ export function Miniatura({ src, alt, pendente, onRemover, jaConfirma }: {
     <div className="relative w-20 h-20 shrink-0" data-miniatura>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt={alt} width={80} height={80} loading="lazy" decoding="async" className="w-20 h-20 rounded-lg object-cover border border-surface-border bg-surface-alt" />
-      {pendente && <span className="absolute bottom-1 left-1 rounded bg-black/80 px-1 text-[10px] font-semibold text-white">no aparelho</span>}
+      {pendente && <span className="absolute bottom-1 left-1 rounded bg-black/80 px-1 text-xs font-semibold text-white">no celular</span>}
       {onRemover && (
         // Y10: "Excluir" (não "Tirar", que soa como fotografar) e alvo de toque ≥44px (hitbox invisível)
         <button type="button" aria-label={`Excluir ${alt}`} data-excluir-foto
@@ -334,7 +334,7 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
         <div className="flex items-center gap-2 rounded-card bg-surface-alt border border-surface-border p-2" data-audio>
           <audio controls src={audio} className="h-9 flex-1 min-w-0" preload="none" />
           {onAudio && !desabilitado && (
-            <button type="button" onClick={() => onAudio(null)} aria-label="Apagar áudio" className="p-2 text-ink-muted hover:text-atrasado"><Trash2 className="w-4 h-4" /></button>
+            <button type="button" onClick={() => onAudio(null)} aria-label="Excluir áudio" className="p-2 text-ink-muted hover:text-atrasado"><Trash2 className="w-4 h-4" /></button>
           )}
         </div>
       )}

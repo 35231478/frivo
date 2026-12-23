@@ -49,6 +49,6 @@ export function recorteDoZoom(largura: number, altura: number, zoom: number): { 
 /** Rótulos da câmera (fora do JSX: a régua de textos longos) */
 export const ROTULO_CAMERA_DO_CELULAR = "Usar câmera do celular";
 export const ROTULO_PRONTO = (n: number) => `Pronto (${n})`;
-export const ROTULO_APAGAR_FOTO = "Apagar foto";
-export const MSG_FOTO_APAGADA = "Foto apagada.";
-export const DICA_MINIATURA = "Toque numa foto para apagar.";
+export const ROTULO_APAGAR_FOTO = "Excluir foto";
+export const MSG_FOTO_APAGADA = "Foto excluída.";
+export const DICA_MINIATURA = "Toque numa foto para excluir.";

@@ -259,7 +259,7 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
           {serie && <p className="text-sm text-ink" data-leitor-serie-lida>{msgSemSerie(serie)}</p>}
           {fase.naOs ? (
             <>
-              <button type="button" onClick={() => gravarEAbrir(e, serie!)} data-leitor-gravar-serie className={PRIMARIO}>Gravar a série no cadastro</button>
+              <button type="button" onClick={() => gravarEAbrir(e, serie!)} data-leitor-gravar-serie className={PRIMARIO}>Salvar a série no cadastro</button>
               <button type="button" onClick={() => abrirNaOs(e)} data-leitor-abrir className={SECUNDARIO}>Abrir sem gravar a série</button>
             </>
           ) : (

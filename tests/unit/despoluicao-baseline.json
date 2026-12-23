@@ -1,5 +1,5 @@
 {
- "geradoEm": "2026-12-22",
+ "geradoEm": "2026-12-23",
  "totais": {
   "emoji": 0,
   "hex": 0,
@@ -7,8 +7,8 @@
   "exclamacao": 0,
   "titleCase": 0,
   "textoLongo": 0,
-  "termo": 28,
-  "tom": 25,
+  "termo": 25,
+  "tom": 23,
   "fraseLonga": 20,
   "orientacao": 14
  },
@@ -43,8 +43,6 @@
    "components/os/os-financeiro.tsx": 1,
    "components/perfil/dois-fatores.tsx": 1,
    "components/projetos/obra-da-nota.tsx": 1,
-   "components/tecnico/captura.tsx": 1,
-   "components/tecnico/leitor-etiqueta.tsx": 1,
    "lib/cadastros/registro.ts": 1,
    "lib/checklist/padrao.ts": 1,
    "lib/empresa/padroes.ts": 1,
@@ -53,7 +51,6 @@
    "lib/orcamentos/ciclo.ts": 1,
    "lib/os/ficha/vinculos-field.ts": 1,
    "lib/tecnico/painel.ts": 1,
-   "lib/tecnico/zoom-camera.ts": 1,
    "lib/utils.ts": 1
   },
   "tom": {
@@ -76,8 +73,6 @@
    "lib/orcamentos/aprovacao-equipe-server.ts": 1,
    "lib/os/ficha/os-grande.ts": 1,
    "lib/relatorio-os/situacao.ts": 1,
-   "lib/tecnico/primeiro-acesso.ts": 1,
-   "lib/tecnico/primeiros-dias.ts": 1,
    "lib/ui/sair-sem-salvar.ts": 1
   },
   "fraseLonga": {

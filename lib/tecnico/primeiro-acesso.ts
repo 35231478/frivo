@@ -94,12 +94,12 @@ export const TITULO_PASSO: Record<ItemPrimeiroAcesso, string> = {
 
 /** O porquê de cada passo (vai na ajuda ⓘ, nunca no meio da tela) */
 export const PORQUE_PASSO: Record<ItemPrimeiroAcesso, string> = {
-  dados: "São os dados do seu cadastro na empresa. Você não muda por aqui: se algo estiver errado, avise o escritório, que corrige.",
-  senha: "A senha recebida do escritório é trocada pela sua no primeiro login.",
+  dados: "Dados do cadastro na empresa. A correção é feita pelo escritório.",
+  senha: "A senha recebida do escritório é trocada no primeiro login.",
   assinatura: "Desenhada uma vez, vai no relatório ao cliente, em “Executado por”. Dá para refazer em Minha assinatura, no Perfil.",
   localizacao: "Usada para registrar a chegada no local e, se a empresa usar, no mapa da equipe e nas fotos. O que é guardado está em Privacidade.",
   camera: "As fotos dos equipamentos, o leitor de QR Code e a leitura da etiqueta usam a câmera dentro do app.",
-  lgpd: "A empresa informa quais dados seus o app usa e para quê. A ciência fica registrada com a data e o texto lido.",
+  lgpd: "A empresa informa quais dados pessoais o app usa e para quê. A ciência fica registrada com a data e o texto lido.",
   pix: "É para onde vai o reembolso das despesas e a comissão. Quem cadastra e muda é o escritório.",
   notificacoes: "Avisa na hora de OS nova, reagendada ou cancelada e de mensagem do escritório, mesmo com o app fechado.",
   instalar: "Instalado, o app abre mais rápido, funciona melhor sem sinal e, no iPhone, só assim recebe notificação.",

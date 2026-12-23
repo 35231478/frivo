@@ -100,7 +100,7 @@ export function motivoSegundaConfirmacao(e: EntradaConferencia): string | null {
   if (pedeTodosOsAparelhos(...(e.textos ?? []))) {
     const naUnidade = e.naUnidade != null && e.naUnidade > 0 ? e.naUnidade : null;
     if (naUnidade === null || registrados < naUnidade) {
-      const unidade = naUnidade !== null ? ` (a unidade tem ${equip(naUnidade)})` : "";
+      const unidade = naUnidade !== null ? ` (o local tem ${equip(naUnidade)})` : "";
       return `A OS pede todos os aparelhos${unidade} e ${registrados === 1 ? "1 foi registrado" : registrados === 0 ? "nenhum foi registrado" : `${registrados} foram registrados`} nesta visita.`;
     }
   }

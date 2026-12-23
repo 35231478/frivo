@@ -131,7 +131,7 @@ describe("T5: o ⋯ do equipamento", () => {
   it("\"Desvincular desta OS\" (continua no local) e \"Desfazer cadastro\" lado a lado; sem nada lançado, sai na hora e volta à OS com o Desfazer", async () => {
     await abrirEquipamento(retrato([equipTela("q1", "Split novo", { desvinculo: MEU, cadastradoPorMim: true }), equipTela("q2", "Split antigo", { desvinculo: PREVISTO })]), "q1");
     await clicar($("[data-mais-acoes-equipamento]"));
-    expect(texto($("[data-desvincular-equipamento]"))).toBe("Desvincular desta OSContinua cadastrado na unidade");
+    expect(texto($("[data-desvincular-equipamento]"))).toBe("Remover desta OSContinua cadastrado no local");
     expect(texto($("[data-desfazer-cadastro]"))).toBe("Desfazer cadastro");
     await clicar($("[data-desvincular-equipamento]"));
     await esperarAte(async () => (await naFila()).length === 1, "na fila");
@@ -157,7 +157,7 @@ describe("T5: o arrasto da linha", () => {
   it("revela o botão sem desvincular; tocar fora fecha; tocar na linha aberta só fecha (não abre o equipamento)", async () => {
     await abrirLista(retrato([equipTela("q1", "Split sala", { desvinculo: MEU }), equipTela("q2", "Split hall", { desvinculo: PREVISTO })]));
     await arrastar("q1", -150);
-    expect(texto($('[data-acao-arraste="q1"]'))).toBe("Desvincular");
+    expect(texto($('[data-acao-arraste="q1"]'))).toBe("Remover");
     expect($('[data-linha-arrastavel="q1"]')!.hasAttribute("data-aberta")).toBe(true);
     expect(await naFila()).toEqual([]);
     // Tocar fora fecha
@@ -223,7 +223,7 @@ describe("T5: a pergunta com o que existe", () => {
     await clicar($('[data-acao-arraste="q1"]'));
     expect(texto($("[data-o-que-existe]"))).toBe("7 fotos e 3 respostas neste equipamento");
     expect([$("[data-mover-equipamento]"), $("[data-desvincular-apagar]"), $("[data-voltar-desvincular]")].map((b) => texto(b)))
-      .toEqual(["Mover para outro equipamento", "Desvincular e apagar", "Voltar"]);
+      .toEqual(["Mover para outro equipamento", "Remover e excluir os registros", "Voltar"]);
     await clicar($("[data-voltar-desvincular]"));
     expect($("[data-pergunta-desvincular]")).toBeNull();
     expect(await naFila()).toEqual([]);

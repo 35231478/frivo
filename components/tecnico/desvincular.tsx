@@ -105,7 +105,7 @@ export function useDesvincular({ r, x, registrar }: { r?: RetratoAtividade; x: E
       onEscolher={async (d) => {
         await gravar(d);
         const destino = d.destinoId ? x.equipamentos.find((q) => q.equipamento.id === d.destinoId) : null;
-        toast(destino ? `Movido para ${semTravessao(destino.equipamento.titulo)}` : "Desvinculado e apagado");
+        toast(destino ? `Movido para ${semTravessao(destino.equipamento.titulo)}` : "Equipamento removido. Registros excluídos.");
         const depois = pergunta.depois;
         setPergunta(null);
         depois?.();
@@ -125,7 +125,7 @@ export function ModalDesvincular({ x, e, colegas, onFechar, onEscolher }: {
   const destinos = destinosParaMover(x, e.equipamento.id);
   const escolher = async (d: Desvincular) => { setGravando(true); try { await onEscolher(d); } finally { setGravando(false); } };
   return (
-    <Modal aberto folha titulo={mover ? "Mover para" : "Desvincular desta OS?"} onFechar={onFechar}>
+    <Modal aberto folha titulo={mover ? "Mover para" : "Remover desta OS?"} onFechar={onFechar}>
       {!mover ? (
         <div className="space-y-2" data-pergunta-desvincular={e.equipamento.id}>
           <p className="text-base font-semibold text-ink" data-o-que-existe>{textoOQueExiste(existe)}</p>
@@ -135,7 +135,7 @@ export function ModalDesvincular({ x, e, colegas, onFechar, onEscolher }: {
           </button>
           <button type="button" disabled={gravando} onClick={() => void escolher({ equipamentoId: e.equipamento.id, modo: "apagar" })} data-desvincular-apagar
             className={cn(ITEM_MENU_OS, "text-atrasado")}>
-            <Trash2 className="w-5 h-5" aria-hidden /> Desvincular e apagar
+            <Trash2 className="w-5 h-5" aria-hidden /> Remover e excluir os registros
           </button>
           <button type="button" onClick={onFechar} data-voltar-desvincular className={ITEM_MENU_OS}>
             <ChevronLeft className="w-5 h-5 text-ink-muted" aria-hidden /> Voltar

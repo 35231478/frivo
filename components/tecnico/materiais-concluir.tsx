@@ -170,7 +170,7 @@ export function PassoMateriais({ x, mp, registrar, onPendente, planejado }: {
         <div className={cn(CARTAO, "flex items-center gap-3 px-3 py-2.5")} data-sem-material>
           <span className="min-w-0 flex-1 leading-snug">
             <span className="block text-base font-semibold text-ink">Não usei material</span>
-            <span className="block text-sm text-ink-muted" data-sem-material-quem>{x.semMaterial.pendente ? `${textoSemMaterial(x.semMaterial)} no aparelho` : textoSemMaterial(x.semMaterial)}</span>
+            <span className="block text-sm text-ink-muted" data-sem-material-quem>{x.semMaterial.pendente ? `${textoSemMaterial(x.semMaterial)} no celular` : textoSemMaterial(x.semMaterial)}</span>
           </span>
           {!x.bloqueada && (
             <button type="button" onClick={() => void semMaterial(false)} data-desfazer-sem-material
@@ -193,7 +193,7 @@ export function PassoMateriais({ x, mp, registrar, onPendente, planejado }: {
                         className="w-full text-left px-3 py-2 min-h-[48px] flex items-center gap-3 disabled:cursor-default active:bg-surface-alt touch-target">
                         <span className="min-w-0 flex-1 leading-snug">
                           <span className="block text-base text-ink truncate">{m.descricao}</span>
-                          {(m.doCliente || m.pendente) && <span className="block text-sm text-ink-muted">{[m.doCliente && "Do cliente", m.pendente && "no aparelho"].filter(Boolean).join(" ")}</span>}
+                          {(m.doCliente || m.pendente) && <span className="block text-sm text-ink-muted">{[m.doCliente && "Do cliente", m.pendente && "no celular"].filter(Boolean).join(" ")}</span>}
                         </span>
                         <span className="shrink-0 text-base font-semibold text-ink tabular-nums">{textoQuantidade(m.quantidade, m.unidade)}</span>
                         {pode && <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" aria-hidden />}
@@ -311,7 +311,7 @@ function BuscaCatalogo({ catalogo, onEscolher, onFechar }: { catalogo: ProdutoCa
             className="w-full rounded-card border border-surface-border pl-10 pr-3 py-3.5 text-base" />
         </div>
         {catalogo === null && <p className="text-sm text-ink-muted">Carregando o catálogo</p>}
-        {catalogo !== null && !catalogo.length && <p className="text-sm text-ink-muted" data-catalogo-vazio>Catálogo indisponível no aparelho</p>}
+        {catalogo !== null && !catalogo.length && <p className="text-sm text-ink-muted" data-catalogo-vazio>Catálogo indisponível no celular</p>}
         {termo.trim() && catalogo !== null && !achados.length && <p className="text-sm text-ink-muted">Nada encontrado</p>}
         <ul className="divide-y divide-surface-border max-h-[45vh] overflow-y-auto" data-resultados-material>
           {achados.map((p) => (

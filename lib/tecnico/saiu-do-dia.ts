@@ -133,10 +133,10 @@ export function pendenciaNoOutro(mapa: FilaPorAparelho | null | undefined, apare
  */
 export function textoOutroAparelho(o: { pendentes: number; umAparelho: boolean }): string {
   const qtd = o.pendentes === 1 ? "1 gravação ficou" : `${o.pendentes} gravações ficaram`;
-  return `${qtd} no outro aparelho. ${o.umAparelho ? "Entre no app nele com sinal." : "Abra o app nele com sinal."}`;
+  return `${qtd} no outro celular. ${o.umAparelho ? "Entre no app nele com sinal." : "Abra o app nele com sinal."}`;
 }
 
 /** O (i) do aviso: quando o outro aparelho deu notícia, que ele envia sozinho e, com um aparelho por conta, que este sai */
 export function dicaOutroAparelho(o: { em: string; umAparelho: boolean }, horaBR: (iso: string) => string): string {
-  return `Última notícia dele: ${horaBR(o.em)}. Com sinal, ele envia sozinho.${o.umAparelho ? " Ao entrar lá, este aparelho sai." : ""}`;
+  return `Última notícia dele: ${horaBR(o.em)}. Com sinal, ele envia sozinho.${o.umAparelho ? " Ao entrar lá, este celular sai." : ""}`;
 }

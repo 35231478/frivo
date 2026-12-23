@@ -72,7 +72,7 @@ describe("login depois de a sessão do app vencer", () => {
     nav.sp = new URLSearchParams("callbackUrl=%2Ftecnico&motivo=expirou");
     const { LoginForm } = await import("@/components/auth/login-form");
     await montar(createElement(LoginForm));
-    expect($("[data-sessao-expirou]")?.textContent).toBe("Sua sessão expirou. Entre de novo: o que você fez sem sinal continua guardado no aparelho e sobe depois.");
+    expect($("[data-sessao-expirou]")?.textContent).toBe("Sua sessão expirou. Entre de novo: o que você fez sem sinal continua guardado no celular e sobe depois.");
   });
 
   it("sem motivo, nada; 'outro aparelho' continua com a própria mensagem (e não a de sessão vencida)", async () => {

@@ -130,7 +130,7 @@ describe("item 4: regras puras da segunda confirmação", () => {
     expect(motivoSegundaConfirmacao({ registrados: 0, previsto: 2 })).toBe("A OS prevê 2 equipamentos e nenhum foi registrado nesta visita.");
     expect(motivoSegundaConfirmacao({ registrados: 6, previsto: 6 })).toBeNull();
     expect(motivoSegundaConfirmacao({ registrados: 7, previsto: 6 })).toBeNull();
-    expect(motivoSegundaConfirmacao({ registrados: 1, textos: ["todos os aparelhos"], naUnidade: 3 })).toBe("A OS pede todos os aparelhos (a unidade tem 3 equipamentos) e 1 foi registrado nesta visita.");
+    expect(motivoSegundaConfirmacao({ registrados: 1, textos: ["todos os aparelhos"], naUnidade: 3 })).toBe("A OS pede todos os aparelhos (o local tem 3 equipamentos) e 1 foi registrado nesta visita.");
     expect(motivoSegundaConfirmacao({ registrados: 3, textos: ["todos os aparelhos"], naUnidade: 3 })).toBeNull();
     expect(motivoSegundaConfirmacao({ registrados: 2, textos: ["todos os aparelhos"], naUnidade: null })).toBe("A OS pede todos os aparelhos e 2 foram registrados nesta visita.");
     expect(motivoSegundaConfirmacao({ registrados: 1, textos: ["Preventiva"], naUnidade: 3 })).toBeNull();
@@ -173,7 +173,7 @@ describe("item 4: o Concluir do app confere a quantidade (sem sinal)", () => {
     await abrir(UM, { descricao: "Preventiva em todos os aparelhos" }, SEIS);
     await clicar(botao());
     expect(await concluidas()).toEqual([]);
-    expect(texto($("[data-motivo-segunda-confirmacao]"))).toBe("A OS pede todos os aparelhos (a unidade tem 6 equipamentos) e 1 foi registrado nesta visita.");
+    expect(texto($("[data-motivo-segunda-confirmacao]"))).toBe("A OS pede todos os aparelhos (o local tem 6 equipamentos) e 1 foi registrado nesta visita.");
     desmontar(); banco.fechar();
     (globalThis as any).indexedDB = new IDBFactory();
     banco = await BancoTecnico.abrir("uT");

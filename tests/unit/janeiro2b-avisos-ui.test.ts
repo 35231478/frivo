@@ -93,11 +93,11 @@ describe("D11: o outro aparelho tem gravação sem enviar", () => {
     const o1 = { pendentes: 3, em: "2027-01-10T13:42:00.000Z", umAparelho: true };
     await montar(createElement(AvisoOutroAparelho, { outro: o1 }));
     // Varredura g1-57: aviso neutro e curto; quando e "este aparelho sai" no (i)
-    expect($("[data-texto-outro-aparelho]")!.textContent!.trim()).toBe("3 gravações ficaram no outro aparelho. Entre no app nele com sinal.");
+    expect($("[data-texto-outro-aparelho]")!.textContent!.trim()).toBe("3 gravações ficaram no outro celular. Entre no app nele com sinal.");
     const dica = $("[data-outro-aparelho] [data-dica]")!;
-    expect(dica.getAttribute("aria-label")).toBe("Ajuda: Outro aparelho");
+    expect(dica.getAttribute("aria-label")).toBe("Ajuda: Outro celular");
     expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent)
-      .toMatch(/^Última notícia dele: (hoje|10\/01) às 10:42\. Com sinal, ele envia sozinho\. Ao entrar lá, este aparelho sai\.$/);
+      .toMatch(/^Última notícia dele: (hoje|10\/01) às 10:42\. Com sinal, ele envia sozinho\. Ao entrar lá, este celular sai\.$/);
     expect($("[data-outro-aparelho]")!.getAttribute("role")).toBe("alert");
     expect($("[data-outro-aparelho]")!.className).toContain("bg-surface-alt");
     expect($("[data-outro-aparelho] svg.lucide-smartphone")).toBeNull();
@@ -108,7 +108,7 @@ describe("D11: o outro aparelho tem gravação sem enviar", () => {
     expect($("[data-outro-aparelho]")).toBeNull();
     await desmontar();
     await montar(createElement(AvisoOutroAparelho, { outro: { ...o1, pendentes: 1, em: "2027-01-10T15:00:00.000Z" } }));
-    expect($("[data-texto-outro-aparelho]")!.textContent!.trim()).toBe("1 gravação ficou no outro aparelho. Entre no app nele com sinal.");
+    expect($("[data-texto-outro-aparelho]")!.textContent!.trim()).toBe("1 gravação ficou no outro celular. Entre no app nele com sinal.");
     await desmontar();
     await montar(createElement(AvisoOutroAparelho, { outro: null }));
     expect($("[data-outro-aparelho]")).toBeNull();

@@ -215,7 +215,7 @@ describe("técnico: lançar despesa", () => {
     fechar();
     await abrirApp("/tecnico?ver=despesas");
     await esperarAte(() => !!$("[data-despesa][data-pendente]"), "no aparelho");
-    expect(texto($("[data-despesa][data-pendente] [data-situacao-despesa]"))).toBe("No aparelho");
+    expect(texto($("[data-despesa][data-pendente] [data-situacao-despesa]"))).toBe("No celular");
     expect(texto($("[data-despesa] [data-valor-despesa]"))).toBe("R$ 12,50");
     online = true;
     await act(async () => { await motor.sincronizar(true); });

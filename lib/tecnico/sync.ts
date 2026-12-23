@@ -231,7 +231,7 @@ export const OPS_CADASTRO_EM_CAMPO: ReadonlySet<string> = new Set(["cadastrarEqu
 
 export const MSG_SEM_PERMISSAO_ACEITE = "Sem permissão para registrar o aceite do cliente.";
 export const MSG_SEM_PERMISSAO_JUSTIFICAR = "Sem permissão para concluir sem equipamento: fale com o escritório.";
-export const MSG_ASSINATURA_NAO_E_DE_OS = "A sua assinatura não é de uma OS.";
+export const MSG_ASSINATURA_NAO_E_DE_OS = "A assinatura do colaborador não é de uma OS.";
 
 /**
  * N9: o que a gravação atrasada era, na recusa ("Atividade concluída por Ana às 14:32: o serviço extra não entra

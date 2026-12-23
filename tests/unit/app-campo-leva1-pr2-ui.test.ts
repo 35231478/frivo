@@ -357,7 +357,7 @@ describe("topo da OS: o que fazer", () => {
     await abrirOs();
     await abrirDetalhes();
     const pares = Object.fromEntries($$("[data-detalhes-os] [data-detalhe]").map((e) => [texto(e.querySelector("dt")), texto(e.querySelector("dd"))]));
-    expect(pares).toMatchObject({ "Aberta por": "Ana Escritório", Origem: "Chamado do cliente", "Orientação do escritório": "Levar bomba de dreno.", Horário: "09:00 · 60 min", Prioridade: "Urgente" });
+    expect(pares).toMatchObject({ "Aberta por": "Ana Escritório", Origem: "Chamado do cliente", "Orientação do escritório": "Levar bomba de dreno.", Horário: "09:00 · 1 h", Prioridade: "Urgente" });
   });
   it("OS do escritório: 'O que fazer'; sem contatos: sem ligar e sem WhatsApp; sem dados do cliente: sem rota nem endereço", async () => {
     chamado = false; contatos = false;

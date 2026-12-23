@@ -110,7 +110,7 @@ describe("contar e conferir", () => {
     await digitar("[data-texto-contar]", "limpei os filtros, o dreno tava entupidu");
     await tocar("[data-conferir-relato]");
     expect(f).not.toHaveBeenCalled();
-    expect(q("[data-sem-ia]")!.textContent).toBe("Conferido pela regra do aparelho, sem a IA.");
+    expect(q("[data-sem-ia]")!.textContent).toBe("Conferido pela regra do celular, sem a IA.");
     expect(qs("[data-proposta-contar]").map((p) => p.getAttribute("data-proposta-contar"))).toEqual(["item:filtros", "item:dreno"]);
   });
 
@@ -126,7 +126,7 @@ describe("contar e conferir", () => {
     expect(g).toMatchObject({ atividadeId: "at1", equipamentoId: "e3", texto: "a da sala 3 ficou parada", resultado: null });
     expect(estadoDoRelato(g)).toBe("aguardando");
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
-    expect(q("[data-relato-guardado]")!.textContent).toMatch(/Guardado no aparelho. Processa quando o sinal voltar./);
+    expect(q("[data-relato-guardado]")!.textContent).toMatch(/Guardado no celular. Processa quando o sinal voltar./);
     await apagarRelato(g.id);
     expect(await relatosDaAtividade("at1")).toEqual([]);
   });

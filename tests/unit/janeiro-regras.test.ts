@@ -26,8 +26,8 @@ describe("sessão vencida (middleware)", () => {
   });
 
   it("as mensagens dizem o que fazer e que nada se perdeu", () => {
-    expect(MSG_SESSAO_EXPIRADA_API).toBe("Sua sessão expirou. Entre de novo: o que está no aparelho continua guardado.");
-    expect(MSG_SESSAO_EXPIRADA).toBe("Sua sessão expirou. Entre de novo: o que você fez sem sinal continua guardado no aparelho e sobe depois.");
+    expect(MSG_SESSAO_EXPIRADA_API).toBe("Sua sessão expirou. Entre de novo: o que está no celular continua guardado.");
+    expect(MSG_SESSAO_EXPIRADA).toBe("Sua sessão expirou. Entre de novo: o que você fez sem sinal continua guardado no celular e sobe depois.");
   });
 
   it("o middleware usa a regra: 401 para a API do app e o motivo no login", () => {
