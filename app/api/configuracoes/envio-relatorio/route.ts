@@ -17,6 +17,6 @@ export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("configuracoes", "gerenciar");
   if (guard.erro) return guard.resposta;
   const parsed = configEnvioSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Configuração inválida." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Configuração inválida. Revise os campos e tente de novo." }, { status: 400 });
   return NextResponse.json(await salvarConfigEnvio(guard.session.user!.empresaId, parsed.data));
 }

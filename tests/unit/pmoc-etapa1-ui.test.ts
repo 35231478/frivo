@@ -270,10 +270,10 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
   });
 
   it("o servidor recusou sem campo: a mensagem dele fica na faixa", async () => {
-    respostas["POST /api/pmocs"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["POST /api/pmocs"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await preencherNovo();
     await clicar(botao("Criar PMOC"));
-    expect(texto($("[data-erro-pmoc]"))).toBe("Sem permissão para esta ação");
+    expect(texto($("[data-erro-pmoc]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(comErro()).toEqual([]);
   });
 

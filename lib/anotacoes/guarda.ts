@@ -15,7 +15,7 @@ export async function guardaDoDono(): Promise<
   { erro: true; resposta: NextResponse } | { erro: false; quem: Quem }
 > {
   const session = await auth();
-  if (!session) return { erro: true, resposta: NextResponse.json({ erro: "Não autorizado" }, { status: 401 }) };
+  if (!session) return { erro: true, resposta: NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 }) };
   if (!ehDonoDoFrivo(session.user)) {
     return { erro: true, resposta: NextResponse.json({ erro: MSG_SO_O_DONO }, { status: 403 }) };
   }

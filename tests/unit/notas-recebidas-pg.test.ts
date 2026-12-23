@@ -47,7 +47,7 @@ vi.mock("@/lib/nfse/plugnotas", async (original) => {
     baixarNfse: vi.fn(async (_amb: string, tipo: string, id: string) => {
       pn.chamadas.push(`baixar ${tipo} ${id}`);
       const n = Object.values(pn.notas).flat().find((x) => x.id === id);
-      if (!n) throw new mod.ErroPlugNotas("Nota não encontrada", 404);
+      if (!n) throw new mod.ErroPlugNotas("Nota não encontrada. Atualize a página.", 404);
       return tipo === "pdf"
         ? { bytes: new TextEncoder().encode(`%PDF-falso ${id}`), contentType: "application/pdf" }
         : { bytes: new TextEncoder().encode(n.xml), contentType: "application/xml" };
@@ -337,7 +337,7 @@ describe.skipIf(!URL_PG)("Notas recebidas: busca no PlugNotas, tela e arquivos (
     logar(FISCAL, "e2");
     for (const tipo of ["xml", "pdf"]) {
       r = await chamar("fiscal/recebidas/[id]/arquivo", "GET", { params: { id: daE1.id }, query: `?tipo=${tipo}` });
-      expect([r.status, r.json.erro]).toEqual([404, "Nota não encontrada."]);
+      expect([r.status, r.json.erro]).toEqual([404, "Nota não encontrada. Atualize a página."]);
     }
   });
 });

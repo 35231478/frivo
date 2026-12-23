@@ -115,7 +115,7 @@ describe("vencimento novo", () => {
 describe("validação do pedido (antes de tocar em qualquer conta)", () => {
   it("baixar exige a data; vencimento exige data válida ou dias ≠ 0 até ±730; cancelar exige motivo (3+)", () => {
     expect(motivoPedidoInvalido("baixar", {})).toBe("Informe a data.");
-    expect(motivoPedidoInvalido("baixar", { data: "2026-13-40" })).toBe("Data inválida.");
+    expect(motivoPedidoInvalido("baixar", { data: "2026-13-40" })).toBe("Data inválida. Confira o campo.");
     expect(motivoPedidoInvalido("baixar", { data: "2026-11-05" })).toBeNull();
     expect(motivoPedidoInvalido("vencimento", {})).toBe("Escolha como alterar o vencimento.");
     expect(motivoPedidoInvalido("vencimento", { vencimento: { modo: "data", data: "" } })).toBe("Informe a nova data de vencimento.");

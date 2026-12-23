@@ -15,7 +15,7 @@ async function enviar(id: string, corpo: Record<string, unknown>): Promise<Recor
   const r = await fetch(`/api/licitacoes/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }).catch(() => null);
   const d = await r?.json().catch(() => null);
   if (!r) return { geral: "Erro de conexão: nada foi salvo." };
-  if (!r.ok) return { geral: d?.erro ?? "Não foi possível salvar.", ...(d?.campos ?? {}) };
+  if (!r.ok) return { geral: d?.erro ?? "Não foi possível salvar. Tente de novo.", ...(d?.campos ?? {}) };
   return null;
 }
 

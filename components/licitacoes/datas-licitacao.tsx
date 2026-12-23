@@ -136,7 +136,7 @@ export function DatasDoCartao({ licitacaoId, podeEditar, onMudou }: { licitacaoI
     setErro(null);
     const r = await fetch(`/api/licitacoes/${licitacaoId}/datas`).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
-    if (!r?.ok || !Array.isArray(d?.datas)) { setErro(d?.erro ?? "Não foi possível carregar as datas."); return; }
+    if (!r?.ok || !Array.isArray(d?.datas)) { setErro(d?.erro ?? "Não foi possível carregar as datas. Tente de novo."); return; }
     setDados(d);
   }, [licitacaoId]);
   useEffect(() => { void carregar(); }, [carregar]);

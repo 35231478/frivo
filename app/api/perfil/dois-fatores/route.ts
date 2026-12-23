@@ -32,17 +32,17 @@ const schema = z.discriminatedUnion("acao", [
 
 export async function GET() {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   return NextResponse.json(await estadoDoisFatores(session.user.id));
 }
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   const usuarioId = session.user.id;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
   const corpo = parsed.data;
 
   // Conta a tentativa ANTES de conferir a senha ou o código, e só então olha o limite: N pedidos em paralelo não
@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
   const usuario = await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { senha: true, email: true } });
   if (!usuario) {
     await apagarTentativas(registros);
-    return NextResponse.json({ erro: "Usuário não encontrado" }, { status: 404 });
+    return NextResponse.json({ erro: "Usuário não encontrado. Atualize a página." }, { status: 404 });
   }
   if (!(await bcrypt.compare(corpo.senha, usuario.senha))) return erroNoCampo("senha", "Senha incorreta.");
   await apagarTentativas(registros);

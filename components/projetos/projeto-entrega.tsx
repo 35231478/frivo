@@ -61,7 +61,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
     setErro("");
     const r = await fetch(base, { cache: "no-store" }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
-    if (!r?.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar a entrega."); return; }
+    if (!r?.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar a entrega. Tente de novo."); return; }
     setDados(d);
   }, [base]);
   useEffect(() => { void carregar(); }, [carregar]);

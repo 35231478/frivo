@@ -78,7 +78,7 @@ export function ProjetoMedicoes({ projeto, medicaoInicial = null }: { projeto: P
 
   const carregar = useCallback(async () => {
     const r = await fetch(base, { cache: "no-store" }).catch(() => null);
-    if (r?.ok) { setDados(await r.json()); setErroCarga(""); } else setErroCarga("Não foi possível carregar as medições.");
+    if (r?.ok) { setDados(await r.json()); setErroCarga(""); } else setErroCarga("Não foi possível carregar as medições. Tente de novo.");
   }, [base]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -289,7 +289,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
   }, []);
   const carregar = useCallback(async (modoAtual?: Modo) => {
     const r = await fetch(url, { cache: "no-store" }).catch(() => null);
-    if (r?.ok) { aplicar(await r.json(), modoAtual); setErroCarga(""); } else setErroCarga("Não foi possível abrir a medição.");
+    if (r?.ok) { aplicar(await r.json(), modoAtual); setErroCarga(""); } else setErroCarga("Não foi possível abrir a medição. Tente de novo.");
   }, [url, aplicar]);
   useEffect(() => { void carregar(); }, [carregar]);
 

@@ -46,7 +46,7 @@ export async function listarPlanos(): Promise<PlanoTela[]> {
 
 /** O dono do Frivo grava o plano da posição `ordem` (1 ou 2). */
 export async function salvarPlano(ordem: number, corpo: unknown): Promise<{ ok: true; plano: PlanoTela } | { ok: false; erros: Record<string, string> }> {
-  if (!Number.isInteger(ordem) || ordem < 1 || ordem > MAX_PLANOS) throw new ErroAssinatura("Plano não encontrado.", 404);
+  if (!Number.isInteger(ordem) || ordem < 1 || ordem > MAX_PLANOS) throw new ErroAssinatura("Plano não encontrado. Atualize a página.", 404);
   const lido = lerPlano(corpo);
   if (!lido.ok) return { ok: false, erros: lido.erros };
   const p = await prisma.planoFrivo.upsert({ where: { ordem }, create: { ordem, ...lido.dados }, update: lido.dados });
@@ -238,7 +238,7 @@ export async function assinar(
   if (!(FORMAS_PAGAMENTO as readonly string[]).includes(forma)) throw new ErroAssinatura("Escolha a forma de pagamento.", 400);
 
   const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, cnpj: true, email: true } });
-  if (!empresa) throw new ErroAssinatura("Empresa não encontrada.", 404);
+  if (!empresa) throw new ErroAssinatura("Empresa não encontrada. Atualize a página.", 404);
 
   // A trava: cria a linha já travada, ou trava a que existe (se ninguém travou nos últimos 2 minutos)
   let a = await prisma.assinaturaFrivo.findUnique({ where: { empresaId } });
@@ -459,9 +459,9 @@ export async function processarAviso(
 
 /** Só na simulação: o "pagamento" (ou o vencimento) da fatura, pelo mesmo caminho do aviso do Asaas. */
 export async function simularAviso(empresaId: string, cobrancaId: string, resultado: "PAGA" | "VENCIDA", agora: Date = new Date()) {
-  if (modoAsaas() !== "simulado") throw new ErroAssinatura("Não encontrada.", 404);
+  if (modoAsaas() !== "simulado") throw new ErroAssinatura("Registro não encontrado. Atualize a página.", 404);
   const c = await prisma.cobrancaFrivo.findFirst({ where: { asaasCobrancaId: cobrancaId, empresaId }, include: { assinatura: { select: { asaasAssinaturaId: true } } } });
-  if (!c) throw new ErroAssinatura("Fatura não encontrada.", 404);
+  if (!c) throw new ErroAssinatura("Fatura não encontrada. Atualize a página.", 404);
   const forma = (c.forma as FormaPagamento | null) ?? "PIX";
   return processarAviso({
     id: `sim_evt_${randomUUID()}`,
@@ -662,7 +662,7 @@ export async function acaoDoDono(
   enviar: EnviarEmail = enviarEmailDoFrivo,
 ) {
   const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { id: true } });
-  if (!empresa) throw new ErroAssinatura("Empresa não encontrada.", 404);
+  if (!empresa) throw new ErroAssinatura("Empresa não encontrada. Atualize a página.", 404);
   const a = await prisma.assinaturaFrivo.findUnique({ where: { empresaId }, include: { plano: { select: { nome: true } } } });
   const acao = corpo.acao;
   if (acao === "isentar") {
@@ -718,7 +718,7 @@ export async function acaoDoDono(
   } else if (acao === "cancelar-reajuste") {
     await cancelarReajuste(empresaId, autorNome, enviar);
   } else {
-    throw new ErroAssinatura("Ação inválida.", 400);
+    throw new ErroAssinatura("Ação inválida. Atualize a página e tente de novo.", 400);
   }
   return painelDoDono(agora);
 }

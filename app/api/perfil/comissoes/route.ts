@@ -13,7 +13,7 @@ import { CABECALHO_APP, extratoSemCliente } from "@/lib/tecnico/comissao";
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user?.id) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   const { empresaId, id } = session.user;
   // Comissões andam com o Desempenho (Loja de Módulos): desligado, o perfil e o app não mostram a aba —
   // o "não" é a mesma resposta de quem não usa comissão, nunca 403 (o Perfil é do núcleo)

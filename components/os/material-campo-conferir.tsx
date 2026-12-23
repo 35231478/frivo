@@ -65,7 +65,7 @@ function Linha({ osId, item, podeConferir, onConferido }: { osId: string; item: 
     setEnviando(null);
     if (!res?.ok) {
       if (d?.precoTabela && res?.status === 400) setPedeMotivo(true);
-      setErro(d?.erro ?? "Não foi possível concluir a conferência.");
+      setErro(d?.erro ?? "Não foi possível concluir a conferência. Tente de novo.");
       return;
     }
     onConferido(item.id, acao === "confirmar" ? d?.item ?? null : null);

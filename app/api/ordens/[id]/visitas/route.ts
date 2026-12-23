@@ -22,7 +22,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const estado = await estadoDasVisitas(id, guard.session.user!.empresaId);
-  if (!estado) return NextResponse.json({ erro: "Ordem de serviço não encontrada" }, { status: 404 });
+  if (!estado) return NextResponse.json({ erro: "Ordem de serviço não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json(estado);
 }
 
@@ -42,12 +42,12 @@ export async function POST(req: NextRequest, { params }: Params) {
   const parsed = pedidoVisitasSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
     const e = parsed.error.issues[0];
-    return NextResponse.json({ erro: e?.code === "invalid_union_discriminator" ? "Operação inválida." : e?.message ?? "Dados inválidos" }, { status: 400 });
+    return NextResponse.json({ erro: e?.code === "invalid_union_discriminator" ? "Operação inválida." : e?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   }
   const ator = { empresaId: session.user!.empresaId, usuarioId: session.user!.id };
   try {
     const resultado = await executarVisitas(id, ator, parsed.data);
-    if (!resultado) return NextResponse.json({ erro: "Ordem de serviço não encontrada" }, { status: 404 });
+    if (!resultado) return NextResponse.json({ erro: "Ordem de serviço não encontrada. Atualize a página." }, { status: 404 });
     return NextResponse.json({ resultado, estado: await estadoDasVisitas(id, ator.empresaId) });
   } catch (e) {
     if (e instanceof ErroVisitas) return NextResponse.json({ erro: e.message }, { status: e.status });

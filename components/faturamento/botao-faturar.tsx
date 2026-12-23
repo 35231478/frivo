@@ -73,7 +73,7 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
     try {
       const r = await fetch(url, corpo ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : { method: "POST" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.id) { aoErro(d.erro ?? "Não foi possível faturar."); return false; }
+      if (!r.ok || !d.id) { aoErro(d.erro ?? "Não foi possível faturar. Tente de novo."); return false; }
       avisarFaturado(d);
       router.push(hrefEmitirFatura(d.id));
       return true;

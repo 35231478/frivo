@@ -173,7 +173,7 @@ describe.skipIf(!URL_PG)("Projetos O-5, PR B — as obras no portal do cliente (
     const { substituirDocumento } = await import("@/lib/projetos/servidor");
     const novo = await substituirDocumento("e1", obra, docOculto, { nome: "v2.pdf", tipo: "application/pdf", tamanho: 10, conteudo: "data:application/pdf;base64,JVBERi0xLjQK" }, { usuarioId: "uA", usuarioNome: "Gabriela (fictícia)" });
     expect((await prisma.projetoDocumento.findUnique({ where: { id: novo.id } })).visivelCliente).toBe(true);
-    expect((await chamar(DOC_ESC, "PATCH", { id: obra, documentoId: novo.id }, { visivelCliente: "sim" })).json.campos).toEqual({ visivelCliente: "Valor inválido." });
+    expect((await chamar(DOC_ESC, "PATCH", { id: obra, documentoId: novo.id }, { visivelCliente: "sim" })).json.campos).toEqual({ visivelCliente: "Valor inválido. Confira o campo." });
     escritorio(montarPermissoes({ projetos: ["visualizar"] }));
     expect((await chamar(DOC_ESC, "PATCH", { id: obra, documentoId: novo.id }, { visivelCliente: false })).status).toBe(403);
   });

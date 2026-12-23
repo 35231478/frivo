@@ -39,7 +39,7 @@ export class ErroEntrega extends Error {
   }
 }
 
-const MSG_NAO_ENCONTRADA = "Admissão não encontrada";
+const MSG_NAO_ENCONTRADA = "Admissão não encontrada. Atualize a página.";
 export const MSG_AINDA_NAO = "A ficha e os documentos ficam prontos quando o colaborador assinar o contrato.";
 
 

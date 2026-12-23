@@ -99,7 +99,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const empresaId = guard.session.user!.empresaId;
   const a = await daEmpresa(empresaId, id, atividadeId);
-  if (!a) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!a) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(await resposta(empresaId, a));
 }
 
@@ -112,11 +112,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
 
   const lido = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!lido.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const { equipamentos, relatorioTexto, ...campos } = lido.data;
 
   const atual = await daEmpresa(empresaId, id, atividadeId);
-  if (!atual) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!atual) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   // Só os equipamentos ATENDIDOS nesta atividade (outro id: recusa, nada grava)
   const atendidos = new Set(atual.equipamentos.map((e) => e.equipamentoId));
   if (equipamentos?.some((e) => !atendidos.has(e.equipamentoId)))

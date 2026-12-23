@@ -47,7 +47,7 @@ export function ProjetoEtapas({ projeto, opcoes, podeEditar }: { projeto: Projet
     try {
       const res = await fetch(`/api/projetos/${projeto.id}/etapas`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ordem }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { toast(d?.erro ?? "Não foi possível reordenar.", "erro"); return; }
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível reordenar. Tente de novo.", "erro"); return; }
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setMovendo(false); }
   }
@@ -58,7 +58,7 @@ export function ProjetoEtapas({ projeto, opcoes, podeEditar }: { projeto: Projet
     try {
       const res = await fetch(`/api/projetos/${projeto.id}/etapas/${e.id}`, { method: "DELETE" });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { toast(d?.erro ?? "Não foi possível excluir a etapa.", "erro"); return; }
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível excluir a etapa. Tente de novo.", "erro"); return; }
       toast("Etapa excluída."); router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
   }
@@ -281,7 +281,7 @@ function AplicarModelo({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: 
     try {
       const res = await fetch(`/api/projetos/${projeto.id}/modelo`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ modeloId: escolhido }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { setErro(d?.erro ?? "Não foi possível aplicar o modelo."); return; }
+      if (!res.ok) { setErro(d?.erro ?? "Não foi possível aplicar o modelo. Tente de novo."); return; }
       toast(`${d.criadas} ${d.criadas === 1 ? "etapa criada" : "etapas criadas"}.`);
       onFechar(); router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setAplicando(false); }

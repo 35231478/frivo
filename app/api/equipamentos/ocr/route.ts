@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const tipo = body?.tipo;
   if (tipo !== "etiqueta" && tipo !== "placa")
-    return NextResponse.json({ erro: "Tipo de leitura inválido.", fallback: true }, { status: 400 });
+    return NextResponse.json({ erro: "Tipo de leitura inválido. Atualize a página e tente de novo.", fallback: true }, { status: 400 });
 
   try {
     const leitura = tipo === "etiqueta" ? await lerEtiqueta(body.imagem) : await lerPlaca(body.imagem);

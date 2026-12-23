@@ -17,7 +17,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   try {
     if (acao === "pausar" || acao === "retomar") { await ativarRecorrencia(u.empresaId, id, acao === "retomar"); return NextResponse.json({ ok: true }); }
     if (acao === "gerar") return NextResponse.json(await gerarAgora(u.empresaId, u.id, id), { status: 201 });
-    return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+    return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   } catch (e) {
     if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;

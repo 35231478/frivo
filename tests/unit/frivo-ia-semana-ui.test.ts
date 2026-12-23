@@ -194,11 +194,11 @@ describe("Níveis de autonomia", () => {
   });
 
   it("erro do servidor: volta ao nível anterior e mostra o motivo", async () => {
-    autonomia = () => new Response(JSON.stringify({ erro: "Sem permissão." }), { status: 403 });
+    autonomia = () => new Response(JSON.stringify({ erro: "Sem permissão para esta ação. Fale com o administrador." }), { status: 403 });
     act(() => root.render(createElement(NiveisAutonomia, { inicial: MAPA_PADRAO, semTabela: false })));
     await escolher("agendar_visita", 0);
     expect(seletor("agendar_visita").value).toBe("2");
-    expect(q('[data-tipo-autonomia="agendar_visita"] [role="alert"]')!.textContent).toBe("Sem permissão.");
+    expect(q('[data-tipo-autonomia="agendar_visita"] [role="alert"]')!.textContent).toBe("Sem permissão para esta ação. Fale com o administrador.");
   });
 
   it("sem o SQL: mostra os padrões, avisa e não grava", async () => {

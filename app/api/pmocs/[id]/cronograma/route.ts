@@ -14,7 +14,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const cronograma = await lerCronograma(id, guard.session.user!.empresaId);
-  if (!cronograma) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!cronograma) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(cronograma);
 }
 
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (erro) return erro;
 
   const parsed = itemCronogramaSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
   const invalido = await validarItem(pmoc!, empresaId, parsed.data);
   if (invalido) return NextResponse.json({ erro: invalido }, { status: 400 });
   const executorInvalido = await validarExecutorDoItem(empresaId, parsed.data, pmoc);

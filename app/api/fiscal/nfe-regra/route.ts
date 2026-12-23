@@ -11,7 +11,7 @@ import { conferirRegra } from "@/lib/nfe/fiscal-produto-server";
  */
 export async function GET(req: Request) {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   const sp = new URL(req.url).searchParams;
   const produtoId = sp.get("produtoId")?.trim();
   const naturezaId = sp.get("naturezaId")?.trim();

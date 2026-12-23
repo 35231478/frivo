@@ -129,7 +129,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
     try {
       const res = await fetch(`/api/medicoes/${medicaoId}/boleto`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setFeedback({ tipo: "erro", msg: d.erro ?? "Não foi possível emitir o boleto." }); return; }
+      if (!res.ok) { setFeedback({ tipo: "erro", msg: d.erro ?? "Não foi possível emitir o boleto. Tente de novo." }); return; }
       toast(textoBoletosDaFatura(d), d.emailNaoSaiu?.length ? "info" : "sucesso");
       setPainel(null);
       router.refresh();

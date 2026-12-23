@@ -92,7 +92,7 @@ function RespostaIA({ m, orcamentoId }: { m: MensagemIA; orcamentoId: string }) 
 
 async function lerJson(r: Response) {
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof d?.erro === "string" ? d.erro : "Não foi possível concluir agora.");
+  if (!r.ok) throw new Error(typeof d?.erro === "string" ? d.erro : "Não foi possível concluir agora. Tente de novo.");
   return d;
 }
 

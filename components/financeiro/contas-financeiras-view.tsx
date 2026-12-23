@@ -117,7 +117,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
     const res = await fetch(`/api/cadastros/contas-bancarias/${encodeURIComponent(c.id)}`, {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ padrao: true }),
     }).catch(() => null);
-    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível mudar a conta padrão.", "erro"); return; }
+    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível mudar a conta padrão. Tente de novo.", "erro"); return; }
     toast(`${c.nome} é a conta padrão.`);
     atualizar();
   }

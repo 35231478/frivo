@@ -139,9 +139,9 @@ describe("Quadro de assinatura do cliente (aceite no local)", () => {
     await clicar($("[data-confirmar-aceite]"));
     expect(confirmados).toEqual([{ nome: "João Pereira da Silva", assinatura: ASSINATURA, avaliacao: null, avaliacaoComentario: null }]);
     expect($("[data-erro-aceite]")).toBeNull();
-    falha = "Sem permissão para registrar o aceite do cliente.";
+    falha = "Sem permissão para registrar o aceite do cliente. Fale com o administrador.";
     await clicar($("[data-confirmar-aceite]"));
-    expect(texto($("[data-erro-aceite]"))).toBe("Sem permissão para registrar o aceite do cliente.");
+    expect(texto($("[data-erro-aceite]"))).toBe("Sem permissão para registrar o aceite do cliente. Fale com o administrador.");
     expect(confirmados).toHaveLength(2);
   });
 
@@ -205,7 +205,7 @@ describe("Aceite na OS (escritório)", () => {
     respostas[G] = { status: 200, corpo: { estado: "NAO_SE_APLICA", statusOs: "EM_ANDAMENTO", aceite: null, caminhoPublico: null } };
     await abrir(permissoesTotais(), "EM_ANDAMENTO");
     expect($("[data-aceite-os]")).toBeNull();
-    respostas[G] = { status: 403, corpo: { erro: "Sem permissão" } };
+    respostas[G] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrir();
     expect($("[data-aceite-os]")).toBeNull();
   });
@@ -327,7 +327,7 @@ describe("Aceite na OS (escritório)", () => {
       expect(releituras).toBe(0);
       // O servidor recusou: o sino não é relido à toa
       respostas[G] = { status: 200, corpo: confirmado() };
-      respostas[VISTO] = { status: 403, corpo: { erro: "Sem permissão" } };
+      respostas[VISTO] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
       await abrir();
       expect(escritas()).toHaveLength(1);
       expect(releituras).toBe(0);
@@ -565,9 +565,9 @@ describe("Confirmação pelo link público", () => {
     expect(texto($("[data-erro-aceite-publico]"))).toBe("Este serviço já foi confirmado.");
     expect(navegacao.refresh).toHaveBeenCalledTimes(1);
     navegacao.refresh.mockClear();
-    respostas[CONFIRMAR] = { status: 404, corpo: { erro: "Link de confirmação não encontrado" } };
+    respostas[CONFIRMAR] = { status: 404, corpo: { erro: "Link de confirmação não encontrado. Atualize a página." } };
     await clicar($("[data-confirmar-aceite-publico]"));
-    expect(texto($("[data-erro-aceite-publico]"))).toBe("Link de confirmação não encontrado");
+    expect(texto($("[data-erro-aceite-publico]"))).toBe("Link de confirmação não encontrado. Atualize a página.");
     expect(navegacao.refresh).not.toHaveBeenCalled();
   });
 });

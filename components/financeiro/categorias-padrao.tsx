@@ -33,7 +33,7 @@ export function ConfigurarCategoriasPadrao({ aberto, onFechar, itens, podeEditar
     void (async () => {
       const r = await fetch("/api/categorias-financeiras/padrao", { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível carregar as categorias padrão.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível carregar as categorias padrão. Tente de novo.", "erro"); return; }
       const g = (d?.padroes ?? {}) as Record<string, string>;
       setGravados(g);
       setValores(Object.fromEntries(OPERACOES_PADRAO.map((o) => [o.id, g[o.id] ?? categoriaSugerida(o, itens)?.id ?? ""])));

@@ -16,7 +16,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const u = guard.session.user!;
   const { id } = await params;
   const t = await prisma.tecnico.findFirst({ where: { id, empresaId: u.empresaId }, select: { id: true, ativo: true, dataAdmissao: true } });
-  if (!t) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!t) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const lido = lerDemissao(await req.json().catch(() => null), t.dataAdmissao);
   if (!lido.ok) return NextResponse.json({ erro: lido.erro, campo: lido.campo }, { status: 400 });

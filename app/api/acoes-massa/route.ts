@@ -54,7 +54,7 @@ function registrar(dados: Record<string, unknown>) {
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   const user = session.user;
   const permissoes = user.permissoes as Permissoes;
 
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
 
   // ── Ids do filtro atual ──
   if (acao === "ids-do-filtro") {
-    if (!podeVerLista(permissoes, user.role, entidade)) return NextResponse.json({ erro: "Sem permissão para esta lista" }, { status: 403 });
+    if (!podeVerLista(permissoes, user.role, entidade)) return NextResponse.json({ erro: "Sem permissão para esta lista. Fale com o administrador." }, { status: 403 });
     return NextResponse.json(await idsDoFiltro(entidade, parsed.data.filtro ?? "", empresaId, user));
   }
 
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ erro: `No máximo ${MAX_POR_REQUISICAO} registros por vez (a tela envia em partes).` }, { status: 413 });
   if (!podeAcao(permissoes, user.role, entidade, acao)) {
     registrar({ ...quem, entidade, acao, total: ids.length, recusado: "sem_permissao", lote });
-    return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   }
   // Loja de Módulos: alterar em massa registros de um módulo desligado (cancelar orçamentos, suspender contratos…)
   // = 403 com o módulo, como na tela de cada um. Basta UMA permissão aceita QUE A PESSOA TEM fora de módulo

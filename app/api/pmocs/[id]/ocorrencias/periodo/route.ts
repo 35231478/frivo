@@ -14,7 +14,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const previa = await previaDoPeriodo(id, guard.session.user!.empresaId);
-  if (!previa) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!previa) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(previa);
 }
 

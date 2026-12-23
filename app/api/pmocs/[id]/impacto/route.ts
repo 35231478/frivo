@@ -13,7 +13,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
     where: { id, empresaId: guard.session.user!.empresaId },
     select: { status: true, dataInicio: true, dataExpiracao: true, cliente: { select: { nome: true, nomeFantasia: true } }, _count: { select: { equipamentos: true } } },
   });
-  if (!p) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!p) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   const avisos: string[] = [];
   if (situacaoPmoc(p).status === "VIGENTE") {
     avisos.push(`Este PMOC está vigente até ${dataBR(p.dataExpiracao)}.`);

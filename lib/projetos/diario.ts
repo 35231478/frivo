@@ -20,7 +20,7 @@ export const dataBR = (dia: string) => dia.split("-").reverse().join("/");
 export const DIAS_PADRAO_DIARIO = 30;
 /** O período mais longo que o diário mostra de uma vez */
 export const DIAS_MAXIMO_DIARIO = 93;
-export const MSG_PERIODO_INVALIDO = "Período inválido.";
+export const MSG_PERIODO_INVALIDO = "Período inválido. Confira o campo.";
 export const MSG_PERIODO_LONGO = `Escolha um período de até ${DIAS_MAXIMO_DIARIO} dias.`;
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;

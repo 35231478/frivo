@@ -181,7 +181,7 @@ describe.skipIf(!URL_PG)("Projetos O-2, PR B — a planilha de custo (PostgreSQL
     });
     it("erro no campo: produto ou função de outra empresa; sem dias numa obra sem prazo", async () => {
       const r1 = await salvar([{ nome: "Equipamentos", itens: [item("Split", 1, 1), item("Da outra", 1, 1, { produtoId: "pOutra" })] }]);
-      expect([r1.status, r1.json.campos]).toEqual([404, { "capitulos.0.itens.1.descricao": "Produto não encontrado." }]);
+      expect([r1.status, r1.json.campos]).toEqual([404, { "capitulos.0.itens.1.descricao": "Produto não encontrado. Atualize a página." }]);
       const r2 = await salvar([{ nome: "Mão de obra", grupo: "MAO_DE_OBRA", itens: [mo("cgOutra", 1, 2, 100)] }]);
       expect([r2.status, r2.json.campos]).toEqual([404, { "capitulos.0.itens.0.cargoId": "Função não encontrada." }]);
       await prisma.projeto.update({ where: { id: obra }, data: { dataInicio: null, dataFim: null } });
@@ -220,7 +220,7 @@ describe.skipIf(!URL_PG)("Projetos O-2, PR B — a planilha de custo (PostgreSQL
       expect(c.status, JSON.stringify(c.json)).toBe(201);
       expect(c.json).toMatchObject({ nome: "Ponto de split 12.000", unidade: "ponto", custoUnidade: 690 }); // 6,5 × 90 + 70 + 35
       expect((await chamar("composicoes", "POST", { corpo: { ...novo, nome: "ponto de SPLIT 12.000" } })).json).toMatchObject({ campos: { nome: "Já existe um modelo com este nome." } });
-      expect((await chamar("composicoes", "POST", { corpo: { ...novo, nome: "Outro", itens: [{ descricao: "X", quantidade: 1, custoUnitario: 1, produtoId: "pOutra" }] } })).json.campos).toEqual({ "itens.0.descricao": "Produto não encontrado." });
+      expect((await chamar("composicoes", "POST", { corpo: { ...novo, nome: "Outro", itens: [{ descricao: "X", quantidade: 1, custoUnitario: 1, produtoId: "pOutra" }] } })).json.campos).toEqual({ "itens.0.descricao": "Produto não encontrado. Atualize a página." });
       const ed = await chamar("composicao", "PUT", { composicaoId: c.json.id, corpo: { ...novo, nome: "Ponto de split 12.000 BTU/h", itens: novo.itens.slice(0, 2), ativo: false } });
       expect(ed.json).toMatchObject({ nome: "Ponto de split 12.000 BTU/h", ativo: false, custoUnidade: 655 });
       expect((await chamar("composicoes", "GET")).json.composicoes.map((x: any) => x.itens.length)).toEqual([2]);
@@ -298,7 +298,7 @@ describe.skipIf(!URL_PG)("Projetos O-2, PR B — a planilha de custo (PostgreSQL
           await chamar("deCapitulo", "POST", { corpo: {} }), await chamar("padrao", "GET"), await chamar("padrao", "PUT", { corpo: {} }),
         ];
         expect(proibidas.map((r) => r.status)).toEqual(Array(proibidas.length).fill(403));
-        expect(proibidas[0].json.erro).toBe("Sem permissão para ver o custo da obra.");
+        expect(proibidas[0].json.erro).toBe("Sem permissão para ver o custo da obra. Fale com o administrador.");
         const semCusto = (await chamar("projeto", "GET", { id: obra })).json.historico.map((h: any) => h.acao);
         expect(semCusto).not.toContain("PLANILHA_CUSTO");
         expect(semCusto).toContain("CRIOU");

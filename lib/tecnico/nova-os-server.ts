@@ -59,7 +59,7 @@ type Resultado = { ok: true; os: { id: string; numero: string; atividadeId: stri
 
 export async function criarOsPeloApp(d: NovaOsApp, quem: { empresaId: string; usuarioId: string; tecnicoId: string }, agora = new Date()): Promise<Resultado> {
   const { empresaId, usuarioId, tecnicoId } = quem;
-  if (!(await prisma.cliente.count({ where: { id: d.clienteId, empresaId, ativo: true } }))) return { ok: false, campo: "clienteId", erro: "Cliente inválido." };
+  if (!(await prisma.cliente.count({ where: { id: d.clienteId, empresaId, ativo: true } }))) return { ok: false, campo: "clienteId", erro: "Cliente inválido. Escolha outro." };
   const erroLocal = await erroDoLocalDaOs(empresaId, d.clienteId, d.unidadeId);
   if (erroLocal) return { ok: false, campo: "unidadeId", erro: erroLocal };
   const prep = await prepararExecucao(empresaId, { tipoOsId: d.tipoOsId || null, dataAgendada: agora.toISOString(), tecnicoIds: [tecnicoId], responsavelId: tecnicoId });

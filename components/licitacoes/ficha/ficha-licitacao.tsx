@@ -101,7 +101,7 @@ export function FichaLicitacaoTela({ id, abaInicial, podeEditar, temIA, podeCria
     const r = await fetch(`/api/licitacoes/${id}/ficha`, { cache: "no-store" }).catch(() => null);
     const d = await r?.json().catch(() => null);
     if (!r) { setErro("Erro de conexão: a licitação não foi carregada."); return; }
-    if (!r.ok || !d?.licitacao) { setErro(d?.erro ?? "Não foi possível carregar a licitação."); return; }
+    if (!r.ok || !d?.licitacao) { setErro(d?.erro ?? "Não foi possível carregar a licitação. Tente de novo."); return; }
     setErro(null); setF(d as Ficha);
   }, [id]);
   useEffect(() => { void recarregar(); }, [recarregar]);

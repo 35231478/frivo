@@ -172,7 +172,7 @@ function FormConvite({ onCancelar, onConvidado }: { onCancelar: () => void; onCo
     try {
       const res = await fetch("/api/contadores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome, email }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErros(d.campos ?? {}); setErro(d.campos ? null : d.erro ?? "Não foi possível convidar."); return; }
+      if (!res.ok) { setErros(d.campos ?? {}); setErro(d.campos ? null : d.erro ?? "Não foi possível convidar. Tente de novo."); return; }
       onConvidado(d);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
   }

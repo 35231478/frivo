@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const p = await portaIaOrcamento(id, "editar");
   if (p.erro) return p.erro;
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const u = (await auth())?.user;
   const quem = { id: p.usuarioId, permissoes: u?.permissoes, role: u?.role };
   try {

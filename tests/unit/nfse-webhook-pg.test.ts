@@ -72,7 +72,7 @@ async function fetchFalso(entrada: string | URL, init?: RequestInit) {
   if ((m = caminho.match(/^\/nfse\/consultar\/([^/]+)$/))) {
     if (pn.consulta === "erro500") return resposta(500, { error: { message: "Erro interno" } });
     const n = pn.notas.get(decodeURIComponent(m[1]));
-    return n ? resposta(200, [{ ...n, numeroNfse: n.numeroNfse, emissao: "29/10/2026" }]) : resposta(404, { error: { message: "Nota não encontrada" } });
+    return n ? resposta(200, [{ ...n, numeroNfse: n.numeroNfse, emissao: "29/10/2026" }]) : resposta(404, { error: { message: "Nota não encontrada. Atualize a página." } });
   }
   return resposta(404, { error: { message: "rota desconhecida" } });
 }

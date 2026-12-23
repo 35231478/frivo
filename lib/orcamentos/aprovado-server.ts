@@ -58,7 +58,7 @@ export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string,
         await sincronizarStatusOs(r.os.id, empresaId, usuarioId);
         os = { feito: "criada", numero: r.os.numero, id: r.os.id };
       } else if (r.tipo === "existente") os = { feito: "existente", numero: r.os.numero, id: r.os.id };
-      else os = { feito: "nao", motivo: r.tipo === "bloqueado" ? r.erro : "Orçamento não encontrado." };
+      else os = { feito: "nao", motivo: r.tipo === "bloqueado" ? r.erro : "Orçamento não encontrado. Atualize a página." };
     }
   } catch (e) {
     console.error("[orcamento aprovado] OS automática", orcamentoId, e);

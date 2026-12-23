@@ -68,12 +68,12 @@ const CAMPOS_LISTA_MINIMA = { id: true, nome: true, nomeFantasia: true, cpfCnpj:
 
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   const { permissoes, role } = session.user!;
   // PMOC: o editor do plano escolhe o cliente (a lista é só o básico: nome, documento, telefone e cidade)
   const listaBasica = LEITURA_CLIENTES.some(([m, a]) => pode(permissoes, m, a, role));
   const listaMinima = !listaBasica && pode(permissoes, LEITURA_MINIMA_OS[0], LEITURA_MINIMA_OS[1], role);
-  if (!listaBasica && !listaMinima) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  if (!listaBasica && !listaMinima) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
   const empresaId = session.user!.empresaId;
   const { searchParams } = new URL(req.url);
@@ -102,9 +102,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "criar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
   const empresaId = session.user!.empresaId;
   const body = await req.json();

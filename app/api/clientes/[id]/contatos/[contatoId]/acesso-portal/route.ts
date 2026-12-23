@@ -24,7 +24,7 @@ type Params = { params: Promise<{ id: string; contatoId: string }> };
 // Concede/atualiza acesso ao portal para um contato do cliente.
 export async function PUT(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const { id, contatoId } = await params;
@@ -34,12 +34,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (semPortal) return semPortal;
 
   const contato = await prisma.contatoCliente.findFirst({ where: { id: contatoId, clienteId: id, empresaId } });
-  if (!contato) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
+  if (!contato) return NextResponse.json({ erro: "Contato não encontrado. Atualize a página." }, { status: 404 });
 
   const parsed = acessoPortalSchema.safeParse(await req.json());
   if (!parsed.success) {
     // A mensagem do campo (ex.: "E-mail inválido"), não um "Dados inválidos" genérico
-    return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos", detalhes: parsed.error.flatten() }, { status: 400 });
+    return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   }
   const d = parsed.data;
 
@@ -129,7 +129,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 // vai só nesta resposta. As sessões abertas do contato caem (a senha mudou).
 export async function POST(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const { id, contatoId } = await params;
@@ -139,7 +139,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   if (semPortal) return semPortal;
 
   const contato = await prisma.contatoCliente.findFirst({ where: { id: contatoId, clienteId: id, empresaId } });
-  if (!contato) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
+  if (!contato) return NextResponse.json({ erro: "Contato não encontrado. Atualize a página." }, { status: 404 });
   if (!contato.email) return NextResponse.json({ erro: "Contato sem e-mail de acesso" }, { status: 400 });
   // Bloqueado (#607, item e): uma senha nova não desbloqueia; primeiro "Desbloquear"
   if (contato.acessoBloqueadoEm) return NextResponse.json({ erro: "Este acesso está bloqueado. Desbloqueie antes de gerar uma senha." }, { status: 409 });
@@ -179,7 +179,7 @@ export async function POST(_: NextRequest, { params }: Params) {
 // Revoga o acesso ao portal (apaga hash e qualquer senha em texto antiga). Revogar também tira o bloqueio: a vaga volta.
 export async function DELETE(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const { id, contatoId } = await params;
@@ -189,7 +189,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (semPortal) return semPortal;
 
   const contato = await prisma.contatoCliente.findFirst({ where: { id: contatoId, clienteId: id, empresaId } });
-  if (!contato) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
+  if (!contato) return NextResponse.json({ erro: "Contato não encontrado. Atualize a página." }, { status: 404 });
 
   await prisma.contatoCliente.update({ where: { id: contatoId }, data: { senha: null, senhaProvisoria: null, trocarSenha: false, acessoBloqueadoEm: null } });
   return NextResponse.json({ ok: true });

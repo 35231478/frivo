@@ -28,7 +28,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: MSG_MODULO_DESLIGADO(MODULO_IA), modulo: MODULO_IA }, { status: 403 });
   }
   const l = await prisma.licitacao.findFirst({ where: { id, empresaId: u.empresaId }, select: { numero: true } });
-  if (!l) return NextResponse.json({ erro: "Licitação não encontrada." }, { status: 404 });
+  if (!l) return NextResponse.json({ erro: "Licitação não encontrada. Atualize a página." }, { status: 404 });
   const limite = await conferirLimites(u.empresaId, u.id);
   if (limite) return NextResponse.json({ erro: limite.erro }, { status: limite.status });
 

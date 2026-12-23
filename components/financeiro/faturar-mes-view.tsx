@@ -213,7 +213,7 @@ export function FaturarMesView({ dados }: { dados: AFaturar }) {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ competencia: chaveCompetencia(comp), clientes }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível gerar as faturas.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível gerar as faturas. Tente de novo.", "erro"); return; }
       setResumo(d as ResumoFaturamento);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setGerando(false); }
   }

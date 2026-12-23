@@ -35,6 +35,6 @@ export async function POST(req: NextRequest) {
   if (!quem.success) return erroDeValidacao(quem.error);
   const { colaboradorId, ...resto } = quem.data;
   const parsed = lancamentoSchema.safeParse(resto);
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
   return tratar(async () => NextResponse.json(await criarLancamento(user.empresaId, colaboradorId, parsed.data, autorDa(user)), { status: 201 }));
 }

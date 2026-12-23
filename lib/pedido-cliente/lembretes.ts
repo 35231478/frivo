@@ -56,7 +56,7 @@ export const limparMotivoRecusa = limparMotivo;
 /* ───────── quem vê "Pedido de compra" no portal ───────── */
 
 export const PERMISSAO_PEDIDO_PORTAL = "enviarPedidoCompra";
-export const MSG_SEM_PERMISSAO_PEDIDO_PORTAL = "Sem permissão para enviar o pedido de compra.";
+export const MSG_SEM_PERMISSAO_PEDIDO_PORTAL = "Sem permissão para enviar o pedido de compra. Fale com o administrador.";
 const mesmoEmail = (a: string | null | undefined, b: string | null | undefined) =>
   !!a?.trim() && !!b?.trim() && a.trim().toLowerCase() === b.trim().toLowerCase();
 

@@ -28,7 +28,7 @@ export async function PUT(req: NextRequest) {
   const desligado = await exigirModuloNaApi(u.empresaId, MODULO_IA);
   if (desligado) return desligado;
   const d = corpo.safeParse(await req.json().catch(() => null));
-  if (!d.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!d.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const r = await mudarAutonomia({ empresaId: u.empresaId, usuarioId: u.id }, d.data.tipo, d.data.nivel);
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json({ niveis: r.niveis });

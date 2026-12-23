@@ -15,7 +15,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const corpo = await req.json().catch(() => ({}));
   // Só o impacto não precisa do motivo ainda
   const parsed = cancelarFuturasSchema.safeParse(corpo?.confirmar ? corpo : { motivo: "---", ...corpo });
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
   const { id } = await params;
   return tratar(async () => NextResponse.json(await cancelarFuturas(id, atorDa(guard.session), parsed.data)));
 }

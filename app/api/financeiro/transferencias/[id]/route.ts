@@ -14,7 +14,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   const g = await exigirPermissao("financeiro", "fluxoCaixa");
   if (g.erro) return g.resposta;
   const t = await transferenciaParaEditar(g.session.user!.empresaId, (await ctx.params).id);
-  if (!t) return NextResponse.json({ erro: "Transferência não encontrada." }, { status: 404 });
+  if (!t) return NextResponse.json({ erro: "Transferência não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json(t);
 }
 
@@ -22,7 +22,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   const g = await exigirPermissao("financeiro", "fluxoCaixa");
   if (g.erro) return g.resposta;
   const parsed = transferenciaSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
   const r = await editarTransferencia(g.session.user!.empresaId, (await ctx.params).id, parsed.data);
   if (!r.ok) return NextResponse.json({ erro: r.erro, campos: r.campos }, { status: r.status });
   return NextResponse.json({ id: r.id });

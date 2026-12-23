@@ -95,7 +95,7 @@ export async function registrarRecebimento(tx: Prisma.TransactionClient, p: Novo
     where: { id: p.contaId, empresaId: p.empresaId, excluidaEm: null },
     include: { contaBancaria: { select: { nome: true } } },
   });
-  if (!conta) throw new ErroConta(404, "Conta não encontrada.");
+  if (!conta) throw new ErroConta(404, "Conta não encontrada. Atualize a página.");
   const m = motivoNaoReceber(conta);
   if (m) throw new ErroConta(409, m);
 
@@ -275,7 +275,7 @@ export interface PedidoParcelar { empresaId: string; contaId: string; parcelas: 
 export async function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParcelar) {
   await travarConta(tx, p.contaId);
   const conta = await tx.contaReceber.findFirst({ where: { id: p.contaId, empresaId: p.empresaId } });
-  if (!conta) throw new ErroConta(404, "Conta não encontrada.");
+  if (!conta) throw new ErroConta(404, "Conta não encontrada. Atualize a página.");
   const m = motivoNaoParcelar(conta);
   if (m) throw new ErroConta(409, m);
   const total = Number(conta.valor);

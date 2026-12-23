@@ -191,7 +191,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   const [consultandoCnpj, setConsultandoCnpj] = useState(false);
   const cnpjConsultado = useRef("");
   async function consultarCnpj(digitos = form.cnpj.replace(/\D/g, "")) {
-    if (!cnpjValido(digitos)) { setErro("CNPJ inválido."); return; }
+    if (!cnpjValido(digitos)) { setErro("CNPJ inválido. Confira o campo."); return; }
     cnpjConsultado.current = digitos;
     setConsultandoCnpj(true); setErro("");
     try {
@@ -282,7 +282,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ _marcarPrincipal: true }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este local o principal."); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este local o principal. Tente de novo."); return; }
       setUnidades((prev) => prev.map((u) => ({ ...u, principal: u.id === id })));
     } catch { setErro("Sem conexão. Tente de novo."); }
   }

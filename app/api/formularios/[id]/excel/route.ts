@@ -23,7 +23,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     where: { id, empresaId },
     select: { nome: true, campos: { orderBy: [{ ordem: "asc" }, { id: "asc" }], select: { id: true, label: true, tipo: true, ativo: true } } },
   });
-  if (!form) return NextResponse.json({ erro: "Formulário não encontrado" }, { status: 404 });
+  if (!form) return NextResponse.json({ erro: "Formulário não encontrado. Atualize a página." }, { status: 404 });
 
   const respostas = await prisma.respostaFormularioEquipamento.findMany({
     where: { empresaId, formularioId: id },

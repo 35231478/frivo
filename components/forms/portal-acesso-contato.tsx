@@ -160,7 +160,7 @@ export function PortalAcessoContato({
         onChange?.({ temAcesso: false, senhaProvisoria: null, acessoConcedidoEm: null, acessoBloqueadoEm: null });
       } else {
         const e = await res.json().catch(() => ({}));
-        setFb({ t: "erro", m: e.erro ?? "Não foi possível revogar o acesso." });
+        setFb({ t: "erro", m: e.erro ?? "Não foi possível revogar o acesso. Tente de novo." });
       }
     } catch { setFb({ t: "erro", m: "Sem conexão. Tente de novo." }); } finally { setSalvando(false); setAcao(null); }
   }

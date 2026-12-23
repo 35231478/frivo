@@ -14,7 +14,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const g = await exigirDonoDoFrivo();
   if (g.erro) return g.erro;
   const d = await detalheDaEmpresa((await params).id);
-  if (!d) return NextResponse.json({ erro: "Empresa não encontrada." }, { status: 404 });
+  if (!d) return NextResponse.json({ erro: "Empresa não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json(d);
 }
 
@@ -24,7 +24,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const parsed = editarEmpresaSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     const primeira = parsed.error.issues[0];
-    return NextResponse.json({ erro: primeira?.message ?? "Dados inválidos.", campo: primeira?.path.join(".") ?? null }, { status: 400 });
+    return NextResponse.json({ erro: primeira?.message ?? "Dados inválidos. Revise os campos e tente de novo.", campo: primeira?.path.join(".") ?? null }, { status: 400 });
   }
   const r = await editarEmpresa({ id: (await params).id, dados: parsed.data, autorId: g.session.user.id });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });

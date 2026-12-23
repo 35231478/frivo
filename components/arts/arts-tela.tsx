@@ -67,7 +67,7 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
     const r = await fetch(`/api/arts?${q}`).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
     if (!r) { setLista(null); setErroLista("Sem conexão: as ARTs não foram carregadas. Tente de novo."); return; }
-    if (!r.ok || !Array.isArray(d)) { setLista(null); setErroLista(d?.erro ?? "Não foi possível carregar as ARTs."); return; }
+    if (!r.ok || !Array.isArray(d)) { setLista(null); setErroLista(d?.erro ?? "Não foi possível carregar as ARTs. Tente de novo."); return; }
     setLista(d);
   }, [clienteId, encerradas]);
   useEffect(() => { void carregar(); }, [carregar]);

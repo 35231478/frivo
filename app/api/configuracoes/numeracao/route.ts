@@ -19,7 +19,7 @@ export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("configuracoes", "gerenciar");
   if (guard.erro) return guard.resposta;
   const parsed = proximoNumeroSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos", detalhes: parsed.error.flatten() }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
 
   const r = await definirProximo(guard.session.user!.empresaId, parsed.data.tipo, parsed.data.proximo);
   if (!r.ok) return NextResponse.json({ erro: r.erro, minimo: r.minimo }, { status: 409 });

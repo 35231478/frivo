@@ -33,7 +33,7 @@ export async function PUT(req: NextRequest) {
   const parsed = preferenciasSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    return NextResponse.json({ erro: issue?.message ?? "Dados inválidos", campo: issue?.path.join(".") }, { status: 400 });
+    return NextResponse.json({ erro: issue?.message ?? "Dados inválidos. Revise os campos e tente de novo.", campo: issue?.path.join(".") }, { status: 400 });
   }
   const config = gravarPreferencias(conta.config, parsed.data);
   await prisma.whatsappConta.update({ where: { id: conta.id }, data: { config: config as object } });

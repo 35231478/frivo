@@ -44,7 +44,7 @@ export function ImportarPlanilha() {
     try {
       const r = await fetch("/api/folha/importar", { method: "POST", body: fd });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível ler a planilha."); setEtapa(confirmar ? "previa" : "escolher"); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível ler a planilha. Tente de novo."); setEtapa(confirmar ? "previa" : "escolher"); return; }
       if (confirmar) { setResultado(d); setEtapa("feito"); } else { setAnalise(d.analise); setFiltro("todos"); setEtapa("previa"); }
     } catch {
       setErro("Sem conexão. Tente de novo.");

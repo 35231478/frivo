@@ -174,7 +174,7 @@ export async function resolverVeiculo(
 ): Promise<string | null> {
   if (pedido) {
     const v = await prisma.veiculo.findFirst({ where: { id: pedido, empresaId }, select: { id: true } });
-    if (!v) throw new ErroTecnicos("Veículo inválido.");
+    if (!v) throw new ErroTecnicos("Veículo inválido. Escolha outro.");
     return v.id;
   }
   if (pedido === null) return null;

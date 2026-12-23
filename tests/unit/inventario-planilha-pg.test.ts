@@ -172,7 +172,7 @@ describe.skipIf(!URL_PG)("Inventário por planilha (PostgreSQL real)", () => {
     expect(r.status, JSON.stringify(r.json)).toBe(201);
     expect(await prisma.contagemEstoque.findUnique({ where: { id: r.json.id } })).toMatchObject({ localTipo: "VEICULO", veiculoId: "v1", categoriaProdutoId: "cat-gas" });
     const outra = await enviar("codigo;quantidade_contada\n3;2", { etapa: "confirmar", local: "VEICULO", veiculoId: "v-e2" });
-    expect(outra).toMatchObject({ status: 400, json: { campos: { veiculoId: "Veículo inválido." } } });
+    expect(outra).toMatchObject({ status: 400, json: { campos: { veiculoId: "Veículo inválido. Escolha outro." } } });
   });
 
   it("outra empresa: os produtos da e1 não casam", async () => {

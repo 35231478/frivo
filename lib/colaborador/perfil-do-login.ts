@@ -63,7 +63,7 @@ export async function conferirPerfilNaFicha(p: {
   const perfil = p.perfilNovo
     ? await prisma.perfilAcesso.findFirst({ where: { id: p.perfilNovo, empresaId: p.empresaId }, select: { permissoes: true } })
     : null;
-  if (p.perfilNovo && !perfil) return { ok: false, status: 400, erro: "Perfil de acesso inválido." };
+  if (p.perfilNovo && !perfil) return { ok: false, status: 400, erro: "Perfil de acesso inválido. Escolha outro." };
   if (mudou && perfil && excede(p.ator, perfil.permissoes)) return { ok: false, status: 403, erro: MSG_PERFIL_ALEM_DO_SEU };
 
   // Ficha "Sem perfil" que já era assim: não tira o perfil de ninguém

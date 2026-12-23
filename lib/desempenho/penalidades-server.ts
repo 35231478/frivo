@@ -30,7 +30,7 @@ export const JANELA_DETECCAO_DIAS = 92;
 const DIA_MS = 86_400_000;
 
 export const MSG_PROPRIA = "Não é possível revisar a própria penalidade. Peça a outra pessoa da gestão.";
-export const MSG_PENALIDADE_NAO_ENCONTRADA = "Item não encontrado.";
+export const MSG_PENALIDADE_NAO_ENCONTRADA = "Item não encontrado. Atualize a página.";
 export const MSG_SO_MANUAL = "Só a reclamação registrada à mão pode ser editada ou excluída.";
 export const MSG_FORA_DO_DESEMPENHO = "Este colaborador não participa do Desempenho.";
 export const MSG_DATA_FUTURA = "A data da reclamação não pode ser no futuro.";

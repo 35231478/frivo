@@ -45,14 +45,14 @@ export async function POST(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true, clienteId: true, status: true, statusManual: true } });
-  if (!os) return NextResponse.json({ erro: "Ordem de serviço não encontrada" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "Ordem de serviço não encontrada. Atualize a página." }, { status: 404 });
   // Atividade nova tira a OS de Concluída: pede "Reabrir OS" (na OS ajustada à mão a situação não anda sozinha)
   if (!os.statusManual && concluidaTravada(os.status, session.user!.permissoes, session.user!.role))
     return NextResponse.json({ erro: MSG_CONCLUIDA_PEDE_REABRIR }, { status: 403 });
 
   const body = await req.json();
   const parsed = atividadeSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   // A26: a anterior é da mesma OS; os equipamentos, do cliente da OS e ativos, cada um contando para uma atividade só
   const { atividadeAnteriorId } = parsed.data;
   if (atividadeAnteriorId && !(await prisma.atividadeOs.findFirst({ where: { id: atividadeAnteriorId, ordemServicoId: id, empresaId }, select: { id: true } }))) {

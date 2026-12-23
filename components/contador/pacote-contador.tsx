@@ -52,7 +52,7 @@ export function PacoteContador({ inicial, meses, padrao, contadores, emailConfig
     try {
       const res = await fetch("/api/contador/pacote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mes }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar o pacote."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar o pacote. Tente de novo."); return; }
       const e = d.envio as EnvioPacoteTela;
       setEnvios((lista) => [e, ...lista.filter((x) => x.id !== e.id)]);
       if (e.situacao === "ENVIADO") toast(`Pacote de ${rotuloMes(e.mes)} enviado.`);

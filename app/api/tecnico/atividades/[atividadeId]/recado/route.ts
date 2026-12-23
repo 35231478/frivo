@@ -23,7 +23,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const ctx = await carregarContexto(atorDaSessao(guard.session), atividadeId, { permitirBloqueada: true });
   if (!ctx.ok) return ctx.resposta;
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const r = await gravarRecado({ empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, atividadeId, texto: corpo.data.texto });
   return r.ok ? NextResponse.json(r.dados) : NextResponse.json({ erro: r.erro }, { status: r.status });
 }

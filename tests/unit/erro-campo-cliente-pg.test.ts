@@ -67,7 +67,7 @@ describe.skipIf(!URL_PG)("erro no campo — API de clientes (PostgreSQL real)", 
   it("o zod recusa: o mesmo { erro, detalhes } de antes + campos (quem lê só o `erro` não quebra)", async () => {
     const r = await pedir("POST", { ...base, nome: "P", cpfCnpj: "123" });
     expect(r.status).toBe(400);
-    expect(r.json.erro).toBe("Dados inválidos");
+    expect(r.json.erro).toBe("Dados inválidos. Revise os campos e tente de novo.");
     expect(r.json.detalhes.fieldErrors.nome).toEqual(["Nome deve ter pelo menos 2 caracteres"]);
     expect(r.json.campos).toEqual({ nome: "Nome deve ter pelo menos 2 caracteres", cpfCnpj: "CPF/CNPJ inválido" });
     expect(lerErroDaApi(r.json)).toEqual({ geral: null, campos: r.json.campos });

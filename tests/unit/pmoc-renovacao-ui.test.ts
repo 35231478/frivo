@@ -252,7 +252,7 @@ describe("PMOC › Renovar: confirmar", () => {
 
   it("erro do servidor (400, 403, 404): a mensagem aparece no diálogo, que continua aberto, e nada navega", async () => {
     await abrirDialogo();
-    for (const [status, erro] of [[400, "A data de expiração deve ser depois da data de início."], [403, "Sem permissão para esta ação."], [404, "PMOC não encontrado"]] as const) {
+    for (const [status, erro] of [[400, "A data de expiração deve ser depois da data de início."], [403, "Sem permissão para esta ação."], [404, "PMOC não encontrado. Atualize a página."]] as const) {
       respostas[`POST ${URL_R}`] = { status, corpo: { erro } };
       await clicar($("[data-confirmar-renovacao]"));
       expect(texto($("[data-erro-renovacao]"))).toBe(erro);

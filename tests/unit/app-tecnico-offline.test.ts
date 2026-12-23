@@ -60,7 +60,7 @@ function servidor() {
     retratos: 0,
     fetch: (async (url: string, init?: RequestInit) => {
       if (!s.online) throw new TypeError("Failed to fetch");
-      if (s.sessaoExpirada) return new Response(JSON.stringify({ erro: "Não autorizado" }), { status: 401 });
+      if (s.sessaoExpirada) return new Response(JSON.stringify({ erro: "Acesso não autorizado. Entre de novo." }), { status: 401 });
       if (url.startsWith("/api/tecnico/atividades/")) {
         s.retratos += 1;
         const id = decodeURIComponent(url.split("/").pop()!);

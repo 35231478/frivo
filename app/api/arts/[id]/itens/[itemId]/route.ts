@@ -12,7 +12,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id, itemId } = await params;
   const form = await req.formData().catch(() => null);
-  if (!form) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!form) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const parsed = itemArtSchema.safeParse(textosDoForm(form));
   if (!parsed.success) return NextResponse.json(errosDoZod(parsed.error.issues), { status: 400 });
   return responderArt(async () => { await editarItem(guard.session.user!.empresaId, id, itemId, parsed.data, await arquivoDoForm(form)); return { ok: true }; });

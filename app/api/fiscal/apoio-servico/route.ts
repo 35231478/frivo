@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
  */
 export async function GET() {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   const empresaId = session.user.empresaId;
   const [empresa, config, servicos, fiscal] = await Promise.all([
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { cnaePrincipal: true } }),

@@ -16,7 +16,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const corpo = await req.json().catch(() => ({}));
   const parsed = etapaSchema.safeParse(corpo);
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
   const { id, etapaId } = await params;
   const empresaId = guard.session.user!.empresaId;
   // D-23: "Aplicar às N OS futuras não iniciadas" (a caixa da tela). Mexer na OS pede também Ordens de serviço › Editar.

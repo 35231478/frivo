@@ -39,7 +39,7 @@ export async function gerarCompra(empresaId: string, notaId: string, usuarioId: 
     where: { id: notaId, empresaId },
     select: { id: true, tipo: true, chave: true, xml: true, xmlCompleto: true, situacaoFiscal: true, notaCompraId: true, contaPagarId: true },
   });
-  if (!n) throw new ErroRecebidas("Nota não encontrada.", 404);
+  if (!n) throw new ErroRecebidas("Nota não encontrada. Atualize a página.", 404);
   if (n.tipo !== "NFE") throw new ErroRecebidas("Só a NF-e vira nota de compra. A NFS-e gera a conta a pagar.", 409);
   const motivo = motivoNaoGerarCompra({
     cancelada: n.situacaoFiscal === "CANCELADA", temXml: n.xmlCompleto && !!n.xml, temCompra: !!n.notaCompraId, temConta: !!n.contaPagarId,

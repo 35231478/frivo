@@ -41,11 +41,11 @@ const json = (corpo: unknown, status = 200) => NextResponse.json(corpo, { status
 /** Sessão + permissão da ação (requisito null = basta estar logado). */
 export async function exigirCadastro(def: DefCadastro, acao: AcaoCadastro): Promise<{ sessao: Sessao } | { resposta: NextResponse }> {
   const session = (await auth()) as Sessao | null;
-  if (!session?.user) return { resposta: json({ erro: "Não autorizado" }, 401) };
+  if (!session?.user) return { resposta: json({ erro: "Acesso não autorizado. Entre de novo." }, 401) };
   const req = def.permissoes[acao];
   const u = session.user;
   if (req && !req.some(([m, a]) => pode(u.permissoes as Permissoes, m, a, u.role)))
-    return { resposta: json({ erro: "Sem permissão para esta ação" }, 403) };
+    return { resposta: json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, 403) };
   // Loja de Módulos: GRAVAR um cadastro que só existe para um módulo desligado (ex.: modelos de documento
   // com Documentos do colaborador desligado) é criar coisa nova nele → 403 com o módulo. Ler continua
   // (o histórico aparece), e cadastro que também serve ao núcleo (fornecedor: "Configurações › Gerenciar")
@@ -127,7 +127,7 @@ export function rotasColecao(fixa?: EntidadeCadastro, opts: { ativoPadrao?: Filt
       const g = await exigirCadastro(def, "criar");
       if ("resposta" in g) return g.resposta;
       const corpo = await lerCorpo(req);
-      if (!corpo) return json({ erro: "Dados inválidos." }, 400);
+      if (!corpo) return json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, 400);
       const ator = atorDe(g.sessao, req);
       const r = await criarCadastro(def, ator, corpo);
       return r.ok ? json(conformeCusto(def, g.sessao.user, r.item), 201) : recusa(r);
@@ -141,7 +141,7 @@ export function rotasItem(fixa?: EntidadeCadastro) {
     const { def, id } = await resolver(ctx, fixa);
     if (!def || !id) return naoExiste();
     const corpo = await lerCorpo(req);
-    if (!corpo) return json({ erro: "Dados inválidos." }, 400);
+    if (!corpo) return json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, 400);
     const { ativo, ...campos } = corpo;
     if (ativo !== undefined && typeof ativo !== "boolean") return json({ erro: "ativo deve ser true ou false." }, 400);
     const temCampos = Object.keys(campos).length > 0;
@@ -160,7 +160,7 @@ export function rotasItem(fixa?: EntidadeCadastro) {
     // Inativar/reativar junto com edição: a trava é conferida ANTES de gravar qualquer campo
     if (typeof ativo === "boolean" && temCampos) {
       const bruto = await obterBruto(def, ator.empresaId, id);
-      if (!bruto) return json({ erro: "Não encontrado" }, 404);
+      if (!bruto) return json({ erro: "Registro não encontrado. Atualize a página." }, 404);
       if (bruto.ativo !== ativo) {
         const bloqueio = await verificarAtivoCadastro(def.entidade, bruto as Registro, ativo, ctxDe(ator));
         if (bloqueio) return json({ erro: bloqueio }, 409);
@@ -185,7 +185,7 @@ export function rotasItem(fixa?: EntidadeCadastro) {
       const g = await exigirCadastro(def, "listar");
       if ("resposta" in g) return g.resposta;
       const item = await obterCadastro(def, g.sessao.user.empresaId, id);
-      return item ? json(conformeCusto(def, g.sessao.user, item)) : json({ erro: "Não encontrado" }, 404);
+      return item ? json(conformeCusto(def, g.sessao.user, item)) : json({ erro: "Registro não encontrado. Atualize a página." }, 404);
     },
     PATCH: editar,
     PUT: editar,
@@ -212,7 +212,7 @@ export function rotaExcluir(fixa?: EntidadeCadastro) {
       const g = await exigirCadastro(def, "inativar");
       if ("resposta" in g) return g.resposta;
       const p = await previaExcluir(def.entidade, id, g.sessao.user.empresaId);
-      return p ? json(p) : json({ erro: "Não encontrado" }, 404);
+      return p ? json(p) : json({ erro: "Registro não encontrado. Atualize a página." }, 404);
     },
     async POST(_req: NextRequest, ctx: Ctx) {
       const { def, id } = await resolver(ctx, fixa);
@@ -238,7 +238,7 @@ export function rotaImpacto(fixa?: EntidadeCadastro) {
       const g = await exigirCadastro(def, "inativar");
       if ("resposta" in g) return g.resposta;
       const impacto = await impactoCadastro(def.entidade, id, g.sessao.user.empresaId, atorDe(g.sessao));
-      return impacto ? json(impacto) : json({ erro: "Não encontrado" }, 404);
+      return impacto ? json(impacto) : json({ erro: "Registro não encontrado. Atualize a página." }, 404);
     },
   };
 }

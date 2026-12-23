@@ -213,7 +213,7 @@ function LimiteDeAcessos({ clienteId, acessos, onSalvo }: { clienteId: string; a
     setSalvando(true);
     try {
       const r = await fetch(`/api/clientes/${clienteId}/portal-acessos`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limite }) });
-      if (!r.ok) { const e = await r.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar o limite."); return; }
+      if (!r.ok) { const e = await r.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar o limite. Tente de novo."); return; }
       onSalvo();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }

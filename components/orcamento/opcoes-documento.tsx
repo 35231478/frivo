@@ -39,7 +39,7 @@ export function OpcoesDocumento({ orcamentoId, inicial, podeEditar, travado }: {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(efetiva),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setOp(antes); toast(d.erro ?? "Não foi possível salvar a opção.", "erro"); return; }
+      if (!r.ok) { setOp(antes); toast(d.erro ?? "Não foi possível salvar a opção. Tente de novo.", "erro"); return; }
       toast("Documento do cliente atualizado.");
       router.refresh();
     } catch {

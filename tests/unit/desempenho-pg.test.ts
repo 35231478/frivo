@@ -612,7 +612,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     const doEdu = lista.find((p) => p.tecnico.nome === "Edu Prado");
     expect((await decidir(doEdu.id, "NAO_CONTA", "Cliente retirou a reclamação")).status).toBe(200);
     com(["visualizar"]);
-    expect((await decidir(daBia.id, "CONTA", "Sem permissão")).status).toBe(403);
+    expect((await decidir(daBia.id, "CONTA", "Sem permissão para esta ação. Fale com o administrador.")).status).toBe(403);
     gestao({ empresaId: "e2" });
     expect(await erro(decidir(daBia.id, "CONTA", "Outra empresa"))).toBe("404 Item não encontrado.");
     expect(await itens()).toEqual([]);

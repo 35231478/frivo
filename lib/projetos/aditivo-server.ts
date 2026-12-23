@@ -40,7 +40,7 @@ const paraData = (s: string) => new Date(`${s}T00:00:00.000Z`);
 const dataBR = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
 const novoToken = () => randomBytes(24).toString("base64url");
 
-export const MSG_ADITIVO_NAO_ENCONTRADO = "Aditivo não encontrado.";
+export const MSG_ADITIVO_NAO_ENCONTRADO = "Aditivo não encontrado. Atualize a página.";
 export const MSG_SO_RASCUNHO_ADITIVO = "Só o aditivo em rascunho pode ser alterado.";
 export const MSG_SO_RASCUNHO_EXCLUI_ADITIVO = "Só o aditivo em rascunho pode ser excluído. Cancele o aditivo.";
 export const MSG_ADITIVO_MUDOU = "O aditivo foi alterado enquanto estava aberto. Recarregue para ver a versão atual.";
@@ -508,7 +508,7 @@ export async function enviarAditivo(empresaId: string, projetoId: string, aditiv
         variaveis: { cliente_nome: obra.cliente.nomeFantasia ?? obra.cliente.nome, aditivo: tituloAditivo(a.numero), obra: nomeObra, valor: reais(Number(a.valor)), link_documento: publicUrl },
       }).catch(() => ({ ok: false, erro: "Erro no envio." }));
       emailEnviado = r.ok;
-      if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail.";
+      if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail. Tente de novo.";
       detalhe = email;
     } else detalhe = email ? `pelo e-mail de quem enviou, para ${email}` : "pelo e-mail de quem enviou";
   }

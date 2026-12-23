@@ -40,7 +40,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const bruto = await req.json().catch(() => null);
   const parsed = comentarioSchema.safeParse(bruto && typeof bruto === "object" ? { clientId: randomUUID().replace(/-/g, ""), ...bruto, canal: "OS" } : bruto);
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const r = await escreverNaConversaOs({ empresaId: guard.session.user.empresaId, usuarioId: guard.session.user.id, origem: "ESCRITORIO", osId: id, d: parsed.data });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   // `mensagem`: o mesmo nome da conversa da tela Conversas (o componente do escritório é um só)

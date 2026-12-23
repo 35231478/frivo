@@ -142,10 +142,10 @@ describe("Lançar estoque", () => {
     await enviar();
     expect($('[role="alert"]')!.textContent).toBe("A quantidade precisa ser maior que zero.");
     expect(enviados).toEqual([]);
-    resposta = { status: 404, corpo: { erro: "Produto não encontrado" } };
+    resposta = { status: 404, corpo: { erro: "Produto não encontrado. Atualize a página." } };
     await digitar("valor", "1");
     await enviar();
-    expect($('[role="alert"]')!.textContent).toBe("Produto não encontrado");
+    expect($('[role="alert"]')!.textContent).toBe("Produto não encontrado. Atualize a página.");
     expect(refresh).not.toHaveBeenCalled();
     resposta = { status: 201, corpo: { saldo: -0.5, aviso: "Atenção: o saldo ficou negativo (-0,5 kg). O lançamento foi feito; confira as entradas." } };
     await digitar("valor", "0,5");

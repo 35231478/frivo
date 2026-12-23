@@ -137,7 +137,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
         body: JSON.stringify({ pares: comPar.map((p) => ({ itemId: p.linha.id, chave: parDe(p)!.chave })) }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível conciliar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível conciliar. Tente de novo.", "erro"); return; }
       const n = d.feitos.length, f = d.falhas.length;
       if (n) toast(n === 1 ? "1 lançamento conciliado." : `${n} lançamentos conciliados.`);
       if (f) toast(`${f === 1 ? "1 lançamento não foi conciliado" : `${f} lançamentos não foram conciliados`}: ${d.falhas[0].erro}`, "erro");
@@ -297,7 +297,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
       : aba === "novo" ? await enviar(`${base}/novo-lancamento`, { descricao, categoriaId, contraparteId: contraparteId || null, centroCustoId: centroCustoId || null })
       : await enviar(`${base}/transferencia`, { outraContaId, descricao });
     setOcupado("");
-    if (!r.ok) { setErros(r.campos ?? {}); toast(r.erro ?? "Não foi possível conciliar.", "erro"); return; }
+    if (!r.ok) { setErros(r.campos ?? {}); toast(r.erro ?? "Não foi possível conciliar. Tente de novo.", "erro"); return; }
     // A conta do par ainda tem boleto valendo: o lembrete vai junto (o aviso do par some com a linha)
     toast(achado && temBoletoEmitido(achado) ? `Lançamento conciliado. ${MSG_BOLETO_AO_CONCILIAR.depois}` : "Lançamento conciliado.", achado && temBoletoEmitido(achado) ? "info" : "sucesso");
     aoMudar();

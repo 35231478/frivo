@@ -44,7 +44,7 @@ export function OsPrazos({ osId }: { osId: string }) {
       const res = await fetch(`/api/ordens/${osId}/prazos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ templateId }) });
       if (res.ok) { setAdicionando(false); setTemplateId(""); carregar(); return; }
       const d = await res.json().catch(() => null);
-      setErro(d?.erro ?? "Não foi possível adicionar as etapas.");
+      setErro(d?.erro ?? "Não foi possível adicionar as etapas. Tente de novo.");
     } catch { setErro("Sem conexão: as etapas não foram adicionadas. Tente de novo."); } finally { setAcao(null); }
   }
 
@@ -60,7 +60,7 @@ export function OsPrazos({ osId }: { osId: string }) {
         return;
       }
       const d = await res.json().catch(() => null);
-      toast(d?.erro ?? "Não foi possível avançar a etapa.", "erro");
+      toast(d?.erro ?? "Não foi possível avançar a etapa. Tente de novo.", "erro");
     } catch { toast("Sem conexão: a etapa não foi avançada. Tente de novo.", "erro"); } finally { setAcao(null); }
   }
 
@@ -71,7 +71,7 @@ export function OsPrazos({ osId }: { osId: string }) {
       const res = await fetch(`/api/os-prazos/${prazoId}`, { method: "DELETE" });
       if (res.ok) { carregar(); return; }
       const d = await res.json().catch(() => null);
-      toast(d?.erro ?? "Não foi possível cancelar as etapas.", "erro");
+      toast(d?.erro ?? "Não foi possível cancelar as etapas. Tente de novo.", "erro");
     } catch { toast("Sem conexão: as etapas não foram canceladas. Tente de novo.", "erro"); } finally { setAcao(null); }
   }
 

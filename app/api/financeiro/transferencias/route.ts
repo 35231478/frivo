@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   const g = await exigirPermissao("financeiro", "fluxoCaixa");
   if (g.erro) return g.resposta;
   const parsed = transferenciaSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
   const u = g.session.user!;
   const r = await criarTransferencia(u.empresaId, u.id ?? null, parsed.data);
   if (!r.ok) return NextResponse.json({ erro: r.erro, campos: r.campos }, { status: r.status });

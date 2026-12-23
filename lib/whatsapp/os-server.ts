@@ -127,7 +127,7 @@ export async function registrarReclamacao(
   ctx: ContextoOs, id: string, pedido: { descricao: string; unidadeId?: string | null; equipamentoId?: string | null }, agora: Date = new Date(),
 ): Promise<ResultadoOs> {
   const c = await conversaDe(ctx.empresaId, id);
-  if (!c || !podeVer(ctx.papel, c)) return falha(404, "Conversa não encontrada.");
+  if (!c || !podeVer(ctx.papel, c)) return falha(404, "Conversa não encontrada. Atualize a página.");
   if (!c.clienteId) return falha(409, MSG_SEM_CLIENTE);
   if (!(await podeReclamar(ctx, c))) return falha(403, "Sem permissão para registrar reclamação (precisa atender, e as Pendências técnicas ligadas).");
   const equipamentoId = pedido.equipamentoId && (await temModulo(ctx.empresaId, "equipamentos")) ? pedido.equipamentoId : null;
@@ -142,7 +142,7 @@ export async function registrarReclamacao(
   }
   await evento(ctx.empresaId, c.id, ctx.papel.usuarioId, textoEvento.registrouReclamacao(ctx.nome), agora);
   const painel = await painelOs(ctx, id);
-  return painel ? { ok: true, painel } : falha(404, "Conversa não encontrada.");
+  return painel ? { ok: true, painel } : falha(404, "Conversa não encontrada. Atualize a página.");
 }
 
 /* ───────── o que os formulários precisam ───────── */
@@ -249,7 +249,7 @@ export type ResultadoOs = { ok: true; painel: PainelOs; os?: { id: string; numer
 
 export async function abrirOs(ctx: ContextoOs, id: string, pedido: PedidoAbrir, agora: Date = new Date()): Promise<ResultadoOs> {
   const c = await conversaDe(ctx.empresaId, id);
-  if (!c || !podeVer(ctx.papel, c)) return falha(404, "Conversa não encontrada.");
+  if (!c || !podeVer(ctx.papel, c)) return falha(404, "Conversa não encontrada. Atualize a página.");
   const acoes = await acoesPara(ctx, c);
   if (!c.clienteId) return falha(409, MSG_SEM_CLIENTE);
   if (!acoes.abrir) return falha(403, "Sem permissão para abrir OS (precisa atender e criar OS).");
@@ -309,7 +309,7 @@ export async function abrirOs(ctx: ContextoOs, id: string, pedido: PedidoAbrir, 
 
 export async function vincularOs(ctx: ContextoOs, id: string, pedido: { ordemServicoId: string; midias: string[] }, agora: Date = new Date()): Promise<ResultadoOs> {
   const c = await conversaDe(ctx.empresaId, id);
-  if (!c || !podeVer(ctx.papel, c)) return falha(404, "Conversa não encontrada.");
+  if (!c || !podeVer(ctx.papel, c)) return falha(404, "Conversa não encontrada. Atualize a página.");
   const acoes = await acoesPara(ctx, c);
   if (!c.clienteId) return falha(409, MSG_SEM_CLIENTE);
   if (!acoes.vincular) return falha(403, "Sem permissão para vincular OS (precisa atender e ver OS).");
@@ -338,7 +338,7 @@ export async function vincularOs(ctx: ContextoOs, id: string, pedido: { ordemSer
 /** Anexar arquivos da conversa numa OS já vinculada a ela */
 export async function anexarNaOs(ctx: ContextoOs, id: string, pedido: { vinculoId: string; midias: string[] }, agora: Date = new Date()): Promise<ResultadoOs> {
   const c = await conversaDe(ctx.empresaId, id);
-  if (!c || !podeVer(ctx.papel, c)) return falha(404, "Conversa não encontrada.");
+  if (!c || !podeVer(ctx.papel, c)) return falha(404, "Conversa não encontrada. Atualize a página.");
   const acoes = await acoesPara(ctx, c);
   if (!acoes.anexar) return falha(403, "Sem permissão para anexar arquivos na OS (precisa editar OS).");
   if (!pedido.midias.length) return falha(400, "Escolha ao menos um arquivo.");
@@ -362,14 +362,14 @@ export async function anexarNaOs(ctx: ContextoOs, id: string, pedido: { vinculoI
 /** Tira a ligação (a OS e o orçamento continuam como estão) */
 export async function desvincular(ctx: ContextoOs, id: string, vinculoId: string, agora: Date = new Date()): Promise<ResultadoOs> {
   const c = await conversaDe(ctx.empresaId, id);
-  if (!c || !podeVer(ctx.papel, c)) return falha(404, "Conversa não encontrada.");
+  if (!c || !podeVer(ctx.papel, c)) return falha(404, "Conversa não encontrada. Atualize a página.");
   const acoes = await acoesPara(ctx, c);
   const v = await prisma.whatsappVinculo.findFirst({
     where: { id: vinculoId, conversaId: c.id, empresaId: ctx.empresaId },
     select: { id: true, ordemServico: { select: { numero: true } }, orcamento: { select: { codigo: true } } },
   });
-  if (!v) return falha(404, "Vínculo não encontrado.");
-  if (v.ordemServico ? !acoes.desvincularOs : !acoes.desvincularOrcamento) return falha(403, "Sem permissão para desvincular.");
+  if (!v) return falha(404, "Vínculo não encontrado. Atualize a página.");
+  if (v.ordemServico ? !acoes.desvincularOs : !acoes.desvincularOrcamento) return falha(403, "Sem permissão para desvincular. Fale com o administrador.");
   const r = await prisma.whatsappVinculo.deleteMany({ where: { id: v.id } });
   if (r.count === 0) return falha(409, "Já foi desvinculado.");
   const texto = v.ordemServico ? textoEvento.desvinculouOs(ctx.nome, v.ordemServico.numero) : textoEvento.desvinculouOrcamento(ctx.nome, v.orcamento?.codigo ?? "");

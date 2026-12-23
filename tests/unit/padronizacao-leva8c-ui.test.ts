@@ -120,10 +120,10 @@ describe("fechar o mês", () => {
   });
 
   it("403 do servidor: o erro fica na tela, sem toast e sem atualizar", async () => {
-    respostas["POST /api/folha/fechar-mes"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["POST /api/folha/fechar-mes"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await montarFechar();
     await clicar($('[data-acao="fechar-mes"]'));
-    expect(txt($("[data-erro-fechar]"))).toBe("Sem permissão para esta ação");
+    expect(txt($("[data-erro-fechar]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(avisos.lista).toEqual([]);
     expect(nav.refresh).not.toHaveBeenCalled();
   });
@@ -155,9 +155,9 @@ describe("folha do colaborador", () => {
 
   it("403 do servidor: o erro fica na tela e não vira toast", async () => {
     await montarFolha();
-    respostas["PUT /api/folha/colaboradores/c1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["PUT /api/folha/colaboradores/c1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await clicar($('[data-acao="salvar-folha"]'));
-    expect(tela()).toContain("Sem permissão para esta ação");
+    expect(tela()).toContain("Sem permissão para esta ação. Fale com o administrador.");
     expect(avisos.lista).toEqual([]);
   });
 

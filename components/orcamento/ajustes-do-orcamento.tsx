@@ -35,7 +35,7 @@ const ROTULO_GRUPO: Record<GrupoMargem["grupo"], string> = { cliente: "Cliente",
 async function lerJson(r: Response) {
   const d = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const e = new Error(typeof d?.erro === "string" ? d.erro : "Não foi possível concluir agora.") as Error & { precoTabela?: boolean };
+    const e = new Error(typeof d?.erro === "string" ? d.erro : "Não foi possível concluir agora. Tente de novo.") as Error & { precoTabela?: boolean };
     e.precoTabela = !!d?.precoTabela;
     throw e;
   }

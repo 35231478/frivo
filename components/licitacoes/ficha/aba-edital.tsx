@@ -54,7 +54,7 @@ export function AbaEdital({ f, podeEditar, acao, recarregar, temIA }: PropsAba &
     const d = await r?.json().catch(() => null);
     setLendo(false);
     if (!r) { toast("Erro de conexão: o edital não foi lido.", "erro"); return; }
-    if (!r.ok) { toast(d?.erro ?? "Não foi possível ler o edital.", "erro"); return; }
+    if (!r.ok) { toast(d?.erro ?? "Não foi possível ler o edital. Tente de novo.", "erro"); return; }
     toast(d.achados ? `${d.achados} achados para revisar.` : "Nenhum achado no edital.");
     if (d.cortada) toast("Parte do edital ficou de fora. Confira as páginas finais.", "info");
     await recarregar();

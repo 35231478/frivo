@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   const g = await exigirConciliar();
   if (g.erro) return g.resposta;
   const parsed = schemaAutomacao.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const u = g.session.user!;
   const r = await salvarAutomacao({ empresaId: u.empresaId, usuarioId: u.id ?? null, dados: parsed.data });
   if (!r.ok) return NextResponse.json({ erro: r.erro, campos: r.campos }, { status: r.status });

@@ -129,9 +129,9 @@ export async function vinculosDaNota(empresaId: string, notaId: string, db: Db =
 /** Trava a NF e o pedido (nessa ordem) até o fim da transação: dois "vincular" ao mesmo tempo não dividem a mesma quantidade */
 async function travar(tx: Tx, empresaId: string, notaId: string, pedidoId: string) {
   const [n] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM notas_compra WHERE id = ${notaId} AND empresa_id = ${empresaId} FOR UPDATE`;
-  if (!n) throw new ErroConciliacao("Nota não encontrada.", 404);
+  if (!n) throw new ErroConciliacao("Nota não encontrada. Atualize a página.", 404);
   const [p] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM pedidos_compra_interno WHERE id = ${pedidoId} AND empresa_id = ${empresaId} FOR UPDATE`;
-  if (!p) throw new ErroConciliacao("Pedido de compra não encontrado.", 404);
+  if (!p) throw new ErroConciliacao("Pedido de compra não encontrado. Atualize a página.", 404);
 }
 
 /** Recalcula o valor real dos itens tocados e o status do pedido pela cobertura; devolve o status */

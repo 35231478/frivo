@@ -671,7 +671,7 @@ function ModalDesfazer({ acao, d, onFechar, onFeito }: { acao: "desaprovar" | "e
   useEffect(() => {
     let vivo = true;
     fetch(`/api/despesas-campo/${d.id}/${acao}`)
-      .then(async (r) => { const j = await r.json().catch(() => null); if (!vivo) return; if (r.ok && j) setInfo({ aviso: j.aviso, efeito: j.efeito }); else setFalhou(j?.erro ?? "Não foi possível ver a conta desta despesa."); })
+      .then(async (r) => { const j = await r.json().catch(() => null); if (!vivo) return; if (r.ok && j) setInfo({ aviso: j.aviso, efeito: j.efeito }); else setFalhou(j?.erro ?? "Não foi possível ver a conta desta despesa. Tente de novo."); })
       .catch(() => { if (vivo) setFalhou("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [d.id, acao]);

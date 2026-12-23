@@ -640,7 +640,7 @@ function PassoFoto({ aoFalhar }: { aoFalhar?: () => void }) {
     try {
       const r = await fetch("/api/perfil/avatar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagem }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setMsg(d?.erro ?? "Não foi possível enviar a foto."); return; }
+      if (!r.ok) { setMsg(d?.erro ?? "Não foi possível enviar a foto. Tente de novo."); return; }
       definirAvatar(d.avatar);
       toast("Foto salva.");
     } catch {

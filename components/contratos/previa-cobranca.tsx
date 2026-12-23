@@ -40,10 +40,10 @@ export function PreviaCobrancaContrato({ servicoId, valor, clienteId, unidadeIds
         .then(async (r) => {
           const d = await r.json().catch(() => ({}));
           if (!vivo) return;
-          if (!r.ok) { setPrevia(null); setErro(d.erro ?? "Não foi possível calcular a prévia."); return; }
+          if (!r.ok) { setPrevia(null); setErro(d.erro ?? "Não foi possível calcular a prévia. Tente de novo."); return; }
           setPrevia(d);
         })
-        .catch(() => { if (vivo) { setPrevia(null); setErro("Não foi possível calcular a prévia."); } });
+        .catch(() => { if (vivo) { setPrevia(null); setErro("Não foi possível calcular a prévia. Tente de novo."); } });
     }, 250);
     return () => { vivo = false; clearTimeout(t); };
   }, [servicoId, valor, temValor, clienteId, locais]);

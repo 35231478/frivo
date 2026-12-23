@@ -518,7 +518,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       const contaDosAnexos: string | undefined = repetir ? criada?.contas?.[0]?.id : criada?.id;
       const falhas = !cfg.temAnexo || !anexos.length ? []
         : contaDosAnexos ? (await enviarAnexos(contaDosAnexos, anexos, cfg.rota)).falhas
-          : anexos.map((a) => ({ nome: a.name, erro: "Não foi possível anexar" }));
+          : anexos.map((a) => ({ nome: a.name, erro: "Não foi possível anexar. Tente de novo." }));
       if (repetir) {
         const aviso = avisoRepeticao(f.repeticao.ocorrencias, cfg.plural);
         if (falhas.length) toast(avisoAnexosNaoEnviados(aviso, falhas), "erro");

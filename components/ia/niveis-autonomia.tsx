@@ -28,7 +28,7 @@ export function NiveisAutonomia({ inicial, semTabela, mudancas = [] }: {
     try {
       const r = await fetch("/api/ia/autonomia", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ tipo, nivel }) });
       const j = await r.json().catch(() => null) as { niveis?: MapaAutonomia; erro?: string } | null;
-      if (!r.ok || !j?.niveis) throw new Error(j?.erro ?? "Não foi possível gravar agora.");
+      if (!r.ok || !j?.niveis) throw new Error(j?.erro ?? "Não foi possível gravar agora. Tente de novo.");
       setNiveis(j.niveis);
     } catch (e) {
       setNiveis(antes);

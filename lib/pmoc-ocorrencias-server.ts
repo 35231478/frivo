@@ -66,7 +66,7 @@ export function serializarOcorrencia(o: Linha): OcorrenciaPmoc {
 /** O plano desta empresa (404) que aceita mudança (inativo: 409) */
 async function planoDaOcorrencia(pmocId: string, empresaId: string) {
   const pmoc = await prisma.pmoc.findFirst({ where: { id: pmocId, empresaId }, select: { id: true, clienteId: true, ativo: true } });
-  if (!pmoc) throw new ErroOcorrencia("PMOC não encontrado", 404);
+  if (!pmoc) throw new ErroOcorrencia("PMOC não encontrado. Atualize a página.", 404);
   if (!pmoc.ativo) throw new ErroOcorrencia("PMOC inativo: reative antes de editar.", 409);
   return pmoc;
 }
@@ -74,7 +74,7 @@ async function planoDaOcorrencia(pmocId: string, empresaId: string) {
 /** A ocorrência DESTE plano (404); a excluída só aceita ser restaurada (409) */
 async function ocorrenciaDoPlano(pmocId: string, id: string, op: { aceitaExcluida?: boolean } = {}) {
   const atual = await prisma.pmocOcorrencia.findFirst({ where: { id, pmocId }, select: { ...SELECT_OCORRENCIA, resolvidaPorId: true, situacaoManual: true } });
-  if (!atual) throw new ErroOcorrencia("Ocorrência não encontrada", 404);
+  if (!atual) throw new ErroOcorrencia("Ocorrência não encontrada. Atualize a página.", 404);
   if (!atual.ativo && !op.aceitaExcluida) throw new ErroOcorrencia("Ocorrência excluída: restaure antes de editar.", 409);
   return atual;
 }
@@ -87,7 +87,7 @@ async function conferirVinculos(pmoc: { id: string; clienteId: string }, { empre
   }
   if (d.ordemServicoId && d.ordemServicoId !== atual?.ordemServicoId) {
     const os = await prisma.ordemServico.findFirst({ where: comEscopo({ id: d.ordemServicoId, empresaId }, escopoOrdens), select: { clienteId: true } });
-    if (!os) throw new ErroOcorrencia("OS inválida.");
+    if (!os) throw new ErroOcorrencia("OS inválida. Atualize a página e tente de novo.");
     if (os.clienteId !== pmoc.clienteId) throw new ErroOcorrencia("Esta OS é de outro cliente.");
   }
 }

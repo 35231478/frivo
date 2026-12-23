@@ -213,7 +213,7 @@ function CancelarConta({ conta, onPronto, onCancelar }: { conta: ContaPagarAcao;
         method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo.trim() }),
       });
       // Servidor recusou (403, conta travada…): a tela NÃO muda, e o motivo aparece
-      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível cancelar a conta."); return; }
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível cancelar a conta. Tente de novo."); return; }
       toast(`Conta ${conta.numero} cancelada.`);
       onPronto();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -253,7 +253,7 @@ function EditarLancamentoPagar({ id, numero, onCancelar, onPronto, onSalvoInform
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (!vivo) return;
-        if (r.ok) setDados(j); else setErro(j.erro === "Não encontrada" ? "Conta não encontrada." : j.erro ?? "Não foi possível abrir a edição.");
+        if (r.ok) setDados(j); else setErro(r.status === 404 ? "Conta não encontrada. Atualize a página." : j.erro ?? "Não foi possível abrir a edição. Tente de novo.");
       })
       .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
@@ -302,7 +302,7 @@ function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto 
           contaBancariaId: d.contaBancariaId || null, comprovante: comprovante?.dados ?? null, observacao: d.comentario,
         }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); return e.erro ?? "Não foi possível registrar o pagamento."; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); return e.erro ?? "Não foi possível registrar o pagamento. Tente de novo."; }
       const falta = Math.max(0, Math.round((conta.saldoRestante - d.valor) * 100) / 100);
       const comJuros = [
         corpo.jurosMulta ? `${formatarMoeda(corpo.jurosMulta)} de juros ou multa` : null,
@@ -377,7 +377,7 @@ export async function baixarComprovante(contaId: string, pagamentoId: string): P
   try {
     const r = await fetch(`/api/contas-pagar/${contaId}/pagamentos`);
     const d = await r.json().catch(() => null);
-    if (!r.ok || !Array.isArray(d)) return d?.erro ?? "Não foi possível carregar o comprovante.";
+    if (!r.ok || !Array.isArray(d)) return d?.erro ?? "Não foi possível carregar o comprovante. Tente de novo.";
     const p = (d as { id: string; comprovante?: string | null }[]).find((x) => x.id === pagamentoId);
     if (!p?.comprovante) return "Este pagamento não tem comprovante.";
     const a = document.createElement("a");
@@ -397,7 +397,7 @@ function Historico({ contaId }: { contaId: string }) {
     try {
       const r = await fetch(`/api/contas-pagar/${contaId}/pagamentos`);
       const d = await r.json().catch(() => null);
-      if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os pagamentos."); return; }
+      if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os pagamentos. Tente de novo."); return; }
       setPagamentos(d);
     } catch { setErro("Sem conexão: os pagamentos não foram carregados. Tente de novo."); }
   }, [contaId]);
@@ -462,7 +462,7 @@ function EstornarPagamento({ conta, inicial, onPronto, onCancelar }: { conta: Co
         const r = await fetch(`/api/contas-pagar/${conta.id}/pagamentos`);
         const d = await r.json().catch(() => null);
         if (!vivo) return;
-        if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os pagamentos."); setLista([]); return; }
+        if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os pagamentos. Tente de novo."); setLista([]); return; }
         const valendo = (d as PagamentoLista[]).filter((p) => !p.estornadoEm);
         setLista(valendo);
         // Um só, ou o da linha do painel: já vem escolhido
@@ -490,7 +490,7 @@ function EstornarPagamento({ conta, inicial, onPronto, onCancelar }: { conta: Co
         const e = await res.json().catch(() => ({}));
         const bloqueio = lerBloqueioConciliado(e);
         if (bloqueio) { setConciliado(bloqueio); return; }
-        setErro(e.erro ?? "Não foi possível estornar o pagamento."); return;
+        setErro(e.erro ?? "Não foi possível estornar o pagamento. Tente de novo."); return;
       }
       const voltou = desfazerConciliacao ? MSG_LINHA_VOLTOU : "";
       toast(`Estorno de ${formatarMoeda(sel.valor)} em ${conta.numero}.${voltou} O valor volta a faltar.`);

@@ -29,6 +29,6 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ regras: await salvarRegrasTipo(empresaId, null) });
   }
   const parsed = regrasTipoSchema.safeParse(body);
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Regras inválidas.");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Regras inválidas. Revise os campos e tente de novo.");
   return NextResponse.json({ regras: await salvarRegrasTipo(empresaId, parsed.data) });
 }

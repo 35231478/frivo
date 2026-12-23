@@ -34,7 +34,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const body = await req.json();
 
   const existente = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ordemServicoId: id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   // Modo técnico: só as atividades dele
   const escopo = escopoDaSessao(session);
   if (escopo.restrito && !(await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ...filtroEscopo(escopo) }, select: { id: true } })))
@@ -52,7 +52,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       return NextResponse.json({ erro: MSG_CONCLUIDA_PEDE_REABRIR }, { status: 403 });
   }
   if (prazo !== undefined && prazo !== null && prazo !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(String(prazo)))
-    return NextResponse.json({ erro: "Prazo inválido." }, { status: 400 });
+    return NextResponse.json({ erro: "Prazo inválido. Confira o campo." }, { status: 400 });
 
   // Editar os dados da atividade exige "editar"; quem só pode "concluir" (execução em campo)
   // continua podendo mudar o status e o resumo.
@@ -66,16 +66,16 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const editandoDados = [titulo, tipoOsId, tecnicoId, dataAgendada, duracaoMin, observacao, def, veiculoPedido, prazo, iniciadaEm, concluidaEm, relatorioConclusao, classificacaoId].some((v) => v !== undefined);
   if (editandoDados) {
     if (!pode(session.user!.permissoes, "ordens", "editar", session.user!.role))
-      return NextResponse.json({ erro: "Sem permissão para editar a atividade" }, { status: 403 });
+      return NextResponse.json({ erro: "Sem permissão para editar a atividade. Fale com o administrador." }, { status: 403 });
     if (relatorioConclusao !== undefined && relatorioConclusao !== null && (typeof relatorioConclusao !== "string" || relatorioConclusao.length > CONCLUSAO_MAX))
       return NextResponse.json({ erro: `A descrição da conclusão tem no máximo ${CONCLUSAO_MAX} caracteres.` }, { status: 400 });
     if (titulo !== undefined && !String(titulo).trim())
       return NextResponse.json({ erro: "O título da atividade é obrigatório." }, { status: 400 });
     // Tipo de OS e técnico precisam ser da mesma empresa
     if (tipoOsId && !(await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true } })))
-      return NextResponse.json({ erro: "Tipo de OS inválido." }, { status: 400 });
+      return NextResponse.json({ erro: "Tipo de OS inválido. Escolha outro." }, { status: 400 });
     if (classificacaoId && (typeof classificacaoId !== "string" || !(await prisma.classificacaoAtividade.findFirst({ where: { id: classificacaoId, empresaId }, select: { id: true } }))))
-      return NextResponse.json({ erro: "Classificação inválida." }, { status: 400 });
+      return NextResponse.json({ erro: "Classificação inválida. Atualize a página e tente de novo." }, { status: 400 });
   }
   // Quem executa (o responsável vira o tecnico_id; os demais, atividade_tecnicos). Ao salvar a
   // composição ela é OBRIGATÓRIA — mudar só o status (execução em campo) segue sem exigir nada,
@@ -113,9 +113,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const desligado = await exigirModuloNaApi(empresaId, "retornos");
     if (desligado) return desligado;
     if (!pode(session.user!.permissoes, "retornos", "gerenciar", session.user!.role))
-      return NextResponse.json({ erro: "Sem permissão para combinar a próxima manutenção." }, { status: 403 });
+      return NextResponse.json({ erro: "Sem permissão para combinar a próxima manutenção. Fale com o administrador." }, { status: 403 });
     const lida = proximaManutencaoSchema.safeParse(body.proximaManutencao);
-    if (!lida.success) return NextResponse.json({ erro: lida.error.issues[0]?.message ?? "Próxima manutenção inválida." }, { status: 400 });
+    if (!lida.success) return NextResponse.json({ erro: lida.error.issues[0]?.message ?? "Próxima manutenção inválida. Confira o campo." }, { status: 400 });
     const conferida = await conferirAoConcluir(empresaId, id, lida.data);
     if (!conferida.ok) return NextResponse.json({ erro: conferida.erro }, { status: conferida.status });
     proxima = lida.data;
@@ -250,7 +250,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     .catch((e) => { console.error("[retornos] combinar ao concluir", e); return null; });
   const retornoProgramado = combinado?.ok
     ? { dataPrevista: combinado.dataPrevista }
-    : { erro: `${combinado?.erro ?? "Não foi possível combinar a próxima manutenção."} A atividade foi concluída.` };
+    : { erro: `${combinado?.erro ?? "Não foi possível combinar a próxima manutenção. Tente de novo."} A atividade foi concluída.` };
   return NextResponse.json({ ...resposta, retornoProgramado });
 }
 
@@ -276,7 +276,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
       equipamentos: { where: { feito: true }, select: { id: true }, take: 1 },
     },
   });
-  if (!atividade) return NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
+  if (!atividade) return NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
 
   const c = atividade._count;
   if (atividade.status === "CONCLUIDA" || c.respostas || c.respostasEquipamento || c.relatorios || c.checklistRespostas || c.fotosAtendimento || atividade.equipamentos.length) {

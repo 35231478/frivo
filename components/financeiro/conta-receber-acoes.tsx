@@ -450,7 +450,7 @@ export async function conferirBoletoNoBanco(id: string): Promise<boolean> {
   try {
     const res = await fetch(`/api/contas-receber/${id}/boleto/situacao`, { method: "POST" });
     const d = await res.json().catch(() => ({}));
-    if (!res.ok) { toast(d.erro ?? "Não foi possível consultar o banco.", "erro"); return false; }
+    if (!res.ok) { toast(d.erro ?? "Não foi possível consultar o banco. Tente de novo.", "erro"); return false; }
     toast(TEXTO_CONFERENCIA[d.conferencia as keyof typeof TEXTO_CONFERENCIA] ?? `Situação no banco: ${d.situacaoBanco ?? "sem informação"}.`, d.conferencia === "PAGO" ? "sucesso" : "info");
     return !!d.mudou;
   } catch { toast("Sem conexão. Tente de novo.", "erro"); return false; }
@@ -1099,7 +1099,7 @@ function DesfazerRenegociacao({ conta, onPronto, onCancelar }: { conta: ContaAco
     try {
       const res = await fetch(`/api/contas-receber/${conta.id}/renegociacao/desfazer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo.trim() }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível desfazer."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível desfazer. Tente de novo."); return; }
       toast(`Renegociação ${d.numero} desfeita: ${(d.originais as string[]).join(", ")} voltaram a receber.`, "sucesso");
       onPronto();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -1279,7 +1279,7 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
       const d = await res.json().catch(() => ({}));
       if (res.ok) toast(`Boleto enviado para ${conta.email}.`, "sucesso");
       else if (d.semConfiguracao) abrirMailto();
-      else toast(d.erro ?? "Não foi possível enviar o boleto.", "erro");
+      else toast(d.erro ?? "Não foi possível enviar o boleto. Tente de novo.", "erro");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }
   function abrirMailto() {

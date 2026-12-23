@@ -132,7 +132,7 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
       const res = await fetch(`/api/clientes/${clienteId}/contatos/${id}`, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ _marcarPrincipal: true }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este contato o principal."); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este contato o principal. Tente de novo."); return; }
       setContatos((prev) => prev.map((c) => ({ ...c, principal: c.id === id })));
     } catch { setErro("Sem conexão. Tente de novo."); }
   }

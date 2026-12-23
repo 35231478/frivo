@@ -46,7 +46,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       relatorios: { orderBy: { criadoEm: "desc" } },
     },
   });
-  if (!os) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   // Equipamentos ATENDIDOS nesta OS — a mesma regra do relatório (antes contava todos os ativos da
   // unidade do cliente, atendidos ou não: o card dizia 30 numa OS que atendeu 2)
@@ -120,11 +120,11 @@ export async function POST(req: NextRequest, { params }: Params) {
     where: { id, empresaId },
     select: { id: true, contratoId: true },
   });
-  if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
 
   const parsed = relatorioSchema.safeParse(await req.json());
   if (!parsed.success) {
-    return NextResponse.json({ erro: "Dados inválidos", detalhes: parsed.error.flatten() }, { status: 400 });
+    return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   }
   const data = parsed.data;
 

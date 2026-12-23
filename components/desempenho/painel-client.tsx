@@ -28,7 +28,7 @@ export function PainelDesempenho({ mesAtual, pode }: { mesAtual: string; pode: P
     fetch(`/api/desempenho?mes=${mes}`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar o painel."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar o painel. Tente de novo."); return; }
       setDados(d);
     }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };

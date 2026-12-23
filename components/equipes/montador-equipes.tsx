@@ -169,7 +169,7 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar,
       });
       const d = await res.json().catch(() => ({}));
       // Recusado: a composição montada fica na tela (nada se perde) e a barra diz por quê
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar a composição."); toast(d.erro ?? "Não foi possível salvar a composição.", "erro"); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar a composição. Tente de novo."); toast(d.erro ?? "Não foi possível salvar a composição. Tente de novo.", "erro"); return; }
       const salvas = equipes.map((e) => (d.criadas?.[e.chave] ? { ...e, id: d.criadas[e.chave], chave: d.criadas[e.chave] } : e));
       setEquipes(salvas); setBase(salvas);
       setOk("Composição salva.");

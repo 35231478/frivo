@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "contasReceber");
   if (guard.erro) return guard.resposta;
   const d = corpo.safeParse(await req.json().catch(() => null));
-  if (!d.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!d.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   if (!d.data.contas.length) return NextResponse.json({ erro: MSG_INADIMPLENTES.nadaEscolhido }, { status: 400 });
   const registradas = await registrarLembreteCliente({
     empresaId: guard.session.user.empresaId, usuarioId: guard.session.user.id, ...d.data,

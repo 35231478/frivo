@@ -39,11 +39,11 @@ export async function GET(req: NextRequest) {
 
   if (osId) {
     const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, status: true } });
-    if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+    if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
     medicaoId = (await osJaFaturada(os.id))?.id ?? null;
   } else {
     const existe = await prisma.medicao.count({ where: { id: medicaoId!, empresaId } });
-    if (!existe) return NextResponse.json({ erro: "Medição não encontrada" }, { status: 404 });
+    if (!existe) return NextResponse.json({ erro: "Medição não encontrada. Atualize a página." }, { status: 404 });
   }
   // Medição cancelada: a emissão recusa ("A medição … está cancelada."); a tela nem oferece o "Emitir NFS-e"
   const medicaoCancelada = !!medicaoId && (await prisma.medicao.count({ where: { id: medicaoId, empresaId, status: "CANCELADA" } })) > 0;

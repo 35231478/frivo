@@ -81,7 +81,7 @@ export function WhatsappConfigClient() {
     try {
       const res = await fetch("/api/configuracoes/whatsapp/testar", { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setMsg(d.erro ?? "Não foi possível testar."); return; }
+      if (!res.ok) { setMsg(d.erro ?? "Não foi possível testar. Tente de novo."); return; }
       setPassos(d.passos); aplicar(d.conta);
     } catch { setMsg("Sem conexão. Tente de novo."); } finally { setTestando(false); }
   }

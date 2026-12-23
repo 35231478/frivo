@@ -50,7 +50,7 @@ export function ConfiguracaoDesempenho({ pode }: { pode: PodeDesempenho }) {
     try {
       const r = await fetch("/api/desempenho/configuracao");
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar a configuração."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar a configuração. Tente de novo."); return; }
       setCfg(d); setErro("");
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, []);

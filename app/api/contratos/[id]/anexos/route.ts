@@ -13,7 +13,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const contrato = await prisma.contrato.findFirst({ where: { id, empresaId } });
-  if (!contrato) return NextResponse.json({ erro: "Contrato não encontrado" }, { status: 404 });
+  if (!contrato) return NextResponse.json({ erro: "Contrato não encontrado. Atualize a página." }, { status: 404 });
 
   const anexos = await prisma.anexoContrato.findMany({
     where: { contratoId: id, empresaId },
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const contrato = await prisma.contrato.findFirst({ where: { id, empresaId } });
-  if (!contrato) return NextResponse.json({ erro: "Contrato não encontrado" }, { status: 404 });
+  if (!contrato) return NextResponse.json({ erro: "Contrato não encontrado. Atualize a página." }, { status: 404 });
 
   const formData = await req.formData();
   const file = formData.get("arquivo") as File | null;

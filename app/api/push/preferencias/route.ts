@@ -46,7 +46,7 @@ async function lerPref(usuarioId: string) {
  */
 export async function GET() {
   const s = await quem();
-  if (!s) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!s) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   const [pref, regras, tipos] = await Promise.all([lerPref(s.usuarioId), regrasDa(s.empresaId), tiposDa(s)]);
   return NextResponse.json(tipos.flatMap((t) => {
     const regra = regraPara(s.q.restrito, regras, t.id);
@@ -58,7 +58,7 @@ export async function GET() {
 /** PUT { tipo: boolean, … } — liga/desliga; só tipos que a pessoa pode receber e escolher (o resto é ignorado). */
 export async function PUT(req: NextRequest) {
   const s = await quem();
-  if (!s) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!s) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   const pedido = lerPreferenciaPush(await req.json().catch(() => null));
   // No app do técnico, só o OPCIONAL é escolha dele (o obrigatório e o desligado são da empresa)
   const regras = await regrasDa(s.empresaId);

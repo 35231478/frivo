@@ -21,7 +21,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (folha) return folha;
 
   const conta = await prisma.contaPagar.findFirst({ where: { id, empresaId: guard.session.user.empresaId } });
-  if (!conta) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+  if (!conta) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const pagamentos = await prisma.pagamentoContaPagar.findMany({
     where: { contaPagarId: id }, orderBy: { dataPagamento: "desc" },
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user.empresaId;
 
   const conta = await prisma.contaPagar.findFirst({ where: { id, empresaId }, select: { status: true, contaBancariaId: true } });
-  if (!conta) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+  if (!conta) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   if (conta.status === "CANCELADO") return NextResponse.json({ erro: "Conta cancelada" }, { status: 400 });
 
   const parsed = pagamentoContaPagarSchema.safeParse(await req.json());

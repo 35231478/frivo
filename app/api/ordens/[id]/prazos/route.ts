@@ -18,7 +18,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
 
   const prazos = await prisma.osPrazo.findMany({
     where: { ordemServicoId: id },
@@ -38,11 +38,11 @@ export async function POST(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
 
   const parsed = osPrazoSchema.safeParse(await req.json());
   if (!parsed.success) {
-    return NextResponse.json({ erro: "Dados inválidos", detalhes: parsed.error.flatten() }, { status: 400 });
+    return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   }
 
   // Cada prazo novo é uma escolha NOVA: o modelo precisa ser da empresa e estar ativo. Prazos já

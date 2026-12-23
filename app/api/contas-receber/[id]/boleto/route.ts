@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user.empresaId;
 
   const parsed = emitirSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
 
   // Núcleo único (o mesmo da rotina dos contratos): conta trancada, regras de quem pode receber
   // boleto, Inter, evento e o e-mail ao cliente (D6)
@@ -49,7 +49,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const parsed = vencimentoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: "Vencimento inválido." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Vencimento inválido. Confira o campo." }, { status: 400 });
   try {
     const conta = await alterarVencimentoDoBoleto(guard.session.user.empresaId, id, parsed.data.vencimento, guard.session.user.id);
     return NextResponse.json(conta);

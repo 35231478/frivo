@@ -67,9 +67,9 @@ export async function GET(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = guard.session.user!.empresaId;
   const modelo = await modeloDaTela(empresaId, id, req);
-  if (!modelo) return NextResponse.json({ erro: "Modelo de checklist não encontrado" }, { status: 404 });
+  if (!modelo) return NextResponse.json({ erro: "Modelo de checklist não encontrado. Atualize a página." }, { status: 404 });
   const dados = await carregar(empresaId, id, modelo.id);
-  if (!dados) return NextResponse.json({ erro: "Tipo de equipamento não encontrado" }, { status: 404 });
+  if (!dados) return NextResponse.json({ erro: "Tipo de equipamento não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(dados);
 }
 
@@ -84,13 +84,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
 
   const tipo = await prisma.tipoEquipamentoCustom.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!tipo) return NextResponse.json({ erro: "Tipo de equipamento não encontrado" }, { status: 404 });
+  if (!tipo) return NextResponse.json({ erro: "Tipo de equipamento não encontrado. Atualize a página." }, { status: 404 });
   const modelo = await modeloDaTela(empresaId, id, req);
-  if (!modelo) return NextResponse.json({ erro: "Modelo de checklist não encontrado" }, { status: 404 });
+  if (!modelo) return NextResponse.json({ erro: "Modelo de checklist não encontrado. Atualize a página." }, { status: 404 });
   const modeloId = modelo.id;
 
   const parsed = checklistSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
 
   const atuais = await prisma.checklistTipoItem.findMany({
     where: { tipoEquipamentoId: id, ativo: true, modeloId },

@@ -43,7 +43,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const equip = await prisma.tipoEquipamentoCustom.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!equip) return NextResponse.json({ erro: "Tipo de equipamento não encontrado" }, { status: 404 });
+  if (!equip) return NextResponse.json({ erro: "Tipo de equipamento não encontrado. Atualize a página." }, { status: 404 });
 
   const mappings = await prisma.formTypeMapping.findMany({
     where: { empresaId, tipoEquipamentoId: id },
@@ -62,11 +62,11 @@ export async function POST(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const equip = await prisma.tipoEquipamentoCustom.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!equip) return NextResponse.json({ erro: "Tipo de equipamento não encontrado" }, { status: 404 });
+  if (!equip) return NextResponse.json({ erro: "Tipo de equipamento não encontrado. Atualize a página." }, { status: 404 });
 
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) {
-    return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos" }, { status: 400 });
+    return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   }
   const d = parsed.data;
 

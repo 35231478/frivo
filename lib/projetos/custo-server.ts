@@ -101,7 +101,7 @@ const daComposicao = (c: ComposicaoBanco) => {
 export type ComposicaoTela = ReturnType<typeof daComposicao>;
 
 export const MSG_MODELO_DUPLICADO = "Já existe um modelo com este nome.";
-const MSG_MODELO_NAO_ENCONTRADO = "Modelo não encontrado.";
+const MSG_MODELO_NAO_ENCONTRADO = "Modelo não encontrado. Atualize a página.";
 
 export async function listarComposicoes(empresaId: string): Promise<ComposicaoTela[]> {
   const l = await prisma.projetoComposicao.findMany({ where: { empresaId }, orderBy: { nome: "asc" }, select: SELECT_COMPOSICAO });

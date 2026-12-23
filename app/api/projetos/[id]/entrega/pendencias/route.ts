@@ -12,7 +12,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const semModulo = await exigirModuloNaApi(guard.session.user!.empresaId, "projetos");
   if (semModulo) return semModulo;
   const parsed = pendenciaSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
   const { id } = await params;
   return tratar(async () => NextResponse.json(await criarPendencia(guard.session.user!.empresaId, id, parsed.data, quemDa(guard.session)), { status: 201 }));
 }

@@ -9,10 +9,10 @@ import { ufDaBusca } from "@/lib/municipios/municipios";
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   const ufPedida = req.nextUrl.searchParams.get("uf");
   const uf = ufDaBusca(ufPedida);
-  if (ufPedida && !uf) return NextResponse.json({ erro: "UF inválida." }, { status: 400 });
+  if (ufPedida && !uf) return NextResponse.json({ erro: "UF inválida. Confira o campo." }, { status: 400 });
   // A tabela no banco acompanha a lista do código (uma vez por processo; a rotina diária garante também)
   await garantirTabelaUmaVez();
   const lista = uf ? await municipiosDaUf(uf) : await todosOsMunicipios();

@@ -22,7 +22,7 @@ interface PlanoDoItem { id: string; dataExpiracao: Date; tecnicoPadraoId?: strin
 /** O plano existe nesta empresa e aceita edição (inativo não aceita). */
 export async function planoEditavel(id: string, empresaId: string): Promise<{ pmoc?: PlanoDoItem; erro?: NextResponse }> {
   const pmoc = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, dataExpiracao: true, tecnicoPadraoId: true, equipePadraoId: true } });
-  if (!pmoc) return { erro: NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 }) };
+  if (!pmoc) return { erro: NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 }) };
   if (!pmoc.ativo) return { erro: NextResponse.json({ erro: "PMOC inativo: reative antes de editar." }, { status: 409 }) };
   return { pmoc };
 }

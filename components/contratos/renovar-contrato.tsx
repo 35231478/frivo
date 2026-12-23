@@ -111,7 +111,7 @@ function DialogoRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; 
         }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d?.erro ?? "Não foi possível renovar o contrato.", "erro"); return; }
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível renovar o contrato. Tente de novo.", "erro"); return; }
       toast(`Contrato renovado até ${dataDaChave(fimNovo)}.`);
       if (d?.reajuste?.texto) toast(d.reajuste.texto);
       if (d?.reajuste?.erro) toast(`Renovado, mas o reajuste não foi aplicado: ${d.reajuste.erro}`, "erro");

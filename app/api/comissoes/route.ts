@@ -25,7 +25,7 @@ export async function PUT(req: NextRequest) {
   const guard = await exigirPermissao("desempenho", "gerenciar");
   if (guard.erro) return guard.resposta;
   const parsed = configComissaoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const empresaId = guard.session.user!.empresaId;
   const d = parsed.data;
   if (d.tiposRetorno?.length && (await prisma.tipoOs.count({ where: { empresaId, id: { in: d.tiposRetorno } } })) !== new Set(d.tiposRetorno).size) {

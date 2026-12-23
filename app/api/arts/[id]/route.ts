@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const { id } = await params;
   return responderArt(async () => {
     const a = await obterArt(guard.session.user!.empresaId, id);
-    if (!a) throw new ErroArt("ART não encontrada.", 404);
+    if (!a) throw new ErroArt("ART não encontrada. Atualize a página.", 404);
     return a;
   });
 }
@@ -25,7 +25,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
   const form = await req.formData().catch(() => null);
-  if (!form) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!form) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   if (form.get("acao") === "encerrar") return responderArt(async () => { await encerrarArt(empresaId, id); return { ok: true }; });
   if (form.get("acao") === "reabrir") return responderArt(async () => { await reabrirArt(empresaId, id); return { ok: true }; });
   const parsed = artSchema.safeParse(textosDoForm(form));

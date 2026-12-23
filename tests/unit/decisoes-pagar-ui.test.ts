@@ -201,9 +201,9 @@ describe("D10: o modal de estorno", () => {
     await abrir();
     await clicar($("[data-opcao-estorno=p3] input"));
     await digitar($<HTMLTextAreaElement>("textarea[aria-label='Motivo do estorno']")!, "Multa cobrada por engano");
-    respostas["POST /api/contas-pagar/cp1/pagamentos/estornar"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["POST /api/contas-pagar/cp1/pagamentos/estornar"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await clicar($("[data-confirmar-estorno]"));
-    expect(txt($("[role='dialog']"))).toContain("Sem permissão para esta ação");
+    expect(txt($("[role='dialog']"))).toContain("Sem permissão para esta ação. Fale com o administrador.");
     expect(avisos.lista).toEqual([]);
     expect(nav.refresh).not.toHaveBeenCalled();
   });

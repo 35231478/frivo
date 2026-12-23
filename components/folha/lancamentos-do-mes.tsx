@@ -63,7 +63,7 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
     try {
       const res = await fetch(`/api/folha/lancamentos?colaboradorId=${encodeURIComponent(colaboradorId)}`, { cache: "no-store" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroCarga(d.erro ?? "Não foi possível carregar os lançamentos."); return; }
+      if (!res.ok) { setErroCarga(d.erro ?? "Não foi possível carregar os lançamentos. Tente de novo."); return; }
       setEstado(d); setErroCarga("");
     } catch { setErroCarga("Sem conexão. Tente de novo."); }
   }, [colaboradorId]);

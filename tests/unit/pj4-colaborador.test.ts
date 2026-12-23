@@ -54,8 +54,8 @@ describe("J13: a recusa diz o que está errado", () => {
     expect(erro({ ...BASE, email: "nao-e-email" })).toBe("E-mail inválido");
   });
   it("campo ausente, tipo errado ou valor fora da lista (mensagem do zod em inglês) ficam no genérico", () => {
-    expect(erro({ nome: "Carlos Oliveira", cpf: BASE.cpf })).toBe("Dados inválidos");
-    expect(erro({ ...BASE, tipo: "CHEFE" })).toBe("Dados inválidos");
+    expect(erro({ nome: "Carlos Oliveira", cpf: BASE.cpf })).toBe("Dados inválidos. Revise os campos e tente de novo.");
+    expect(erro({ ...BASE, tipo: "CHEFE" })).toBe("Dados inválidos. Revise os campos e tente de novo.");
   });
 });
 

@@ -96,7 +96,7 @@ describe("modelos de composição", () => {
     expect(ok).toEqual({ nome: "Ponto de split 12.000", unidade: "ponto", grupo: "MATERIAL", itens: [{ descricao: "Tubulação de cobre", unidade: "m", quantidade: 6.5, custoUnitario: 96.8, produtoId: null }] });
     const r = composicaoSchema.safeParse({ nome: "", itens: [{ descricao: "", quantidade: "-1", custoUnitario: "abc" }] });
     expect(Object.fromEntries(r.error!.issues.map((i) => [i.path.join("."), i.message]))).toEqual({
-      nome: "Informe o nome do modelo.", "itens.0.descricao": "Informe a descrição.", "itens.0.quantidade": "Quantidade inválida.", "itens.0.custoUnitario": "Custo inválido.",
+      nome: "Informe o nome do modelo.", "itens.0.descricao": "Informe a descrição.", "itens.0.quantidade": "Quantidade inválida. Confira o campo.", "itens.0.custoUnitario": "Custo inválido. Confira o campo.",
     });
     expect(composicaoSchema.safeParse({ nome: "X", itens: [] }).error!.issues[0].message).toBe("Inclua ao menos um item.");
   });

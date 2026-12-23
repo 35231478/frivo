@@ -91,10 +91,10 @@ describe("C4 — erro de leitura separado do vazio", () => {
   });
 
   it("Modelos de e-mail: GET 403 mostra o erro, não 'Nenhum modelo próprio'; lista vazia de verdade mostra o vazio", async () => {
-    respostas["GET /api/email/templates"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["GET /api/email/templates"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     const { EmailTemplatesClient } = await import("@/components/config/email-templates-client");
     await montar(createElement(EmailTemplatesClient));
-    expect(texto($("[data-erro-lista]"))).toContain("Sem permissão para esta ação");
+    expect(texto($("[data-erro-lista]"))).toContain("Sem permissão para esta ação. Fale com o administrador.");
     expect($("[data-sem-modelos]")).toBeNull();
     respostas["GET /api/email/templates"] = { status: 200, corpo: [] };
     await clicar($("[data-tentar-de-novo]"));
@@ -208,10 +208,10 @@ describe("C7 — Tipos de equipamento › aba Formulários", () => {
 
   it("confirmado e a API recusa: a mensagem aparece e o vínculo continua na lista", async () => {
     await abrirVinculos();
-    respostas["DELETE /api/tipos-equipamento/te1/formularios/v1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas["DELETE /api/tipos-equipamento/te1/formularios/v1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await clicar($("[data-remover-vinculo]"));
     expect(chamadas.some((c) => c.metodo === "DELETE" && c.url === "/api/tipos-equipamento/te1/formularios/v1")).toBe(true);
-    expect(texto($("[data-erro-vinculos]"))).toBe("Sem permissão para esta ação");
+    expect(texto($("[data-erro-vinculos]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect($("[data-remover-vinculo]")).toBeTruthy();
   });
 

@@ -156,9 +156,9 @@ describe("aba Cronograma: o que mostra", () => {
   });
 
   it("falha ao carregar: mostra o erro do servidor, sem tela em branco", async () => {
-    respostas[`GET ${URL_CRON}`] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    respostas[`GET ${URL_CRON}`] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrirAba();
-    expect(texto($("[data-erro-cronograma]"))).toBe("Sem permissão para esta ação");
+    expect(texto($("[data-erro-cronograma]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
   });
 });
 

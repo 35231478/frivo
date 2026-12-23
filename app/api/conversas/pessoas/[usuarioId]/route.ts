@@ -40,15 +40,15 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!pessoa) return NextResponse.json({ erro: MSG_SEM_CONVERSA }, { status: 404 });
   const bruto = await req.json().catch(() => null);
   const { osId, setorId, ...resto } = bruto && typeof bruto === "object" ? bruto as Record<string, unknown> : {} as Record<string, unknown>;
-  if (setorId !== undefined && setorId !== null && typeof setorId !== "string") return NextResponse.json({ erro: "Setor inválido" }, { status: 400 });
-  if (osId !== undefined && osId !== null && typeof osId !== "string") return NextResponse.json({ erro: "OS inválida" }, { status: 400 });
+  if (setorId !== undefined && setorId !== null && typeof setorId !== "string") return NextResponse.json({ erro: "Setor inválido. Atualize a página e tente de novo." }, { status: 400 });
+  if (osId !== undefined && osId !== null && typeof osId !== "string") return NextResponse.json({ erro: "OS inválida. Atualize a página e tente de novo." }, { status: 400 });
   if (osId) {
     const ve = pode(g.quem.permissoes ?? null, "ordens", "visualizar", g.quem.role ?? undefined)
       && !!(await prisma.ordemServico.findFirst({ where: { id: osId, empresaId: g.quem.empresaId, ...filtroOrdens(g.quem) }, select: { id: true } }));
-    if (!ve) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+    if (!ve) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   }
   const parsed = comentarioSchema.safeParse({ clientId: randomUUID().replace(/-/g, ""), ...resto });
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   // CHAT-2 (PR B): na conversa de um setor (quem atende; setor inativo: só leitura)
   if (setorId) {
     const s = await escreverNoSetor({ empresaId: g.quem.empresaId, usuarioId: g.quem.id, origem: "ESCRITORIO", setorId: setorId as string, paraUsuarioId: usuarioId,

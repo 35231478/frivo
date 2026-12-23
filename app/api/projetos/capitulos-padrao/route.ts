@@ -17,6 +17,6 @@ export async function PUT(req: NextRequest) {
   const guard = await exigirCusto("editar");
   if (guard.erro) return guard.resposta;
   const parsed = capitulosPadraoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
   return NextResponse.json(await salvarCapitulosPadrao(guard.session.user!.empresaId, parsed.data.capitulos));
 }

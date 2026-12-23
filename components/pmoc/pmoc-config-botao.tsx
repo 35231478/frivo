@@ -46,7 +46,7 @@ export function PmocConfigModal({ aberto, onFechar }: { aberto: boolean; onFecha
     try {
       const res = await fetch("/api/pmocs/configuracao");
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível carregar."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível carregar. Tente de novo."); return; }
       setDias(String(d.diasAviso)); setDiasLaudo(String(d.diasAvisoLaudo ?? 30)); setTextoDoSistema(d.textoDoSistema ?? ""); setTexto(d.textoPadrao ?? d.textoDoSistema ?? "");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
   }

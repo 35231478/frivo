@@ -32,9 +32,9 @@ export function PassoAPassoCidade({ codigo, versao, nomeInicial }: { codigo: str
       const r = await fetch(`/api/fiscal/cidade?codigo=${cod}`, { signal: sinal, cache: "no-store" });
       const d = await r.json().catch(() => ({}));
       if (sinal?.aborted) return;
-      if (!r.ok) { setDados(null); setErro(d.erro ?? "Não foi possível consultar a cidade."); return; }
+      if (!r.ok) { setDados(null); setErro(d.erro ?? "Não foi possível consultar a cidade. Tente de novo."); return; }
       // resposta fora do formato (não deveria acontecer): não quebra a tela
-      if (!Array.isArray(d?.passos)) { setDados(null); setErro("Não foi possível consultar a cidade."); return; }
+      if (!Array.isArray(d?.passos)) { setDados(null); setErro("Não foi possível consultar a cidade. Tente de novo."); return; }
       setDados(d as Resposta);
     } catch {
       if (!sinal?.aborted) { setDados(null); setErro("Sem conexão. Tente de novo."); }

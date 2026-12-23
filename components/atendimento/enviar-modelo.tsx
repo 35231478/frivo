@@ -47,7 +47,7 @@ export function EnviarModeloModal({ aberto, onFechar, conversaId, aoEnviar }: {
         body: JSON.stringify({ modeloId: modelo.id, variaveis: Array.from({ length: qtd }, (_, i) => valores[i] ?? "") }),
       });
       const j = await r.json().catch(() => null);
-      if (!r.ok) { setErro(j?.erro ?? "Não foi possível enviar o modelo."); await aoEnviar(); return; }
+      if (!r.ok) { setErro(j?.erro ?? "Não foi possível enviar o modelo. Tente de novo."); await aoEnviar(); return; }
       toast("Modelo enviado."); onFechar(); await aoEnviar();
     } catch { setErro("Sem conexão: o modelo não saiu."); } finally { setEnviando(false); }
   }

@@ -121,7 +121,7 @@ describe.skipIf(!URL_PG)("Leva 8B — faturar e medições (PostgreSQL real)", (
       { acao: "CANCELAR" },
     ]) {
       const r = await acao("m1", corpo);
-      expect([corpo.acao, r.status, r.json.erro]).toEqual([corpo.acao, 403, "Sem permissão para esta ação"]);
+      expect([corpo.acao, r.status, r.json.erro]).toEqual([corpo.acao, 403, "Sem permissão para esta ação. Fale com o administrador."]);
     }
     expect(await retrato()).toEqual(antes);
   });
@@ -130,7 +130,7 @@ describe.skipIf(!URL_PG)("Leva 8B — faturar e medições (PostgreSQL real)", (
     const antes = await retrato();
     sessao.atual = null;
     const r = await acao("m1", { acao: "CANCELAR" });
-    expect([r.status, r.json.erro]).toEqual([401, "Não autorizado"]);
+    expect([r.status, r.json.erro]).toEqual([401, "Acesso não autorizado. Entre de novo."]);
     expect(await retrato()).toEqual(antes);
   });
 

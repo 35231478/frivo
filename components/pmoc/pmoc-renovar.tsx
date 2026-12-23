@@ -53,7 +53,7 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/renovacao`);
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível carregar a renovação."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível carregar a renovação. Tente de novo."); return; }
       setPrevia(d); setForm(d.proposta);
     } catch { setErro("Sem conexão. Tente de novo."); }
   }
@@ -62,7 +62,7 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
     try {
       const res = await fetch(`/api/pmocs/${pmocId}/renovacao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível renovar o PMOC."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível renovar o PMOC. Tente de novo."); return; }
       setAberto(false);
       router.push(`/pmoc/${d.id}?renovado=1`);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setRenovando(false); }

@@ -13,7 +13,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
   const form = await req.formData().catch(() => null);
-  if (!form) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!form) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const parsed = documentoSchema.safeParse(textosDoForm(form));
   if (!parsed.success) return NextResponse.json(errosDoZod(parsed.error.issues), { status: 400 });
   return responderDocumento(async () => { await editarDocumento(empresaId, id, parsed.data, await arquivoDoForm(form)); return { ok: true }; });

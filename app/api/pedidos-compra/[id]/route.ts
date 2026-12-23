@@ -13,17 +13,17 @@ import { exigirModuloNaApi } from "@/lib/permissoes-server";
 
 type Params = { params: Promise<{ id: string }> };
 
-const semPermissao = () => NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+const semPermissao = () => NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
 
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   const barrado = bloqueioPainelTecnico(session);
   if (barrado) return barrado;
   const { id } = await params;
   const u = session.user!;
   const pedido = await carregarPedido(id, u.empresaId);
-  if (!pedido) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!pedido) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const acesso = await pedidoNoEscopo(u, pedido);
   if (!podeVerPedido(u, acesso)) return semPermissao();
   return NextResponse.json(pedidoParaTela(pedido, u, acesso));
@@ -36,7 +36,7 @@ export async function GET(_: NextRequest, { params }: Params) {
  */
 export async function PUT(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   const barrado = bloqueioPainelTecnico(session);
   if (barrado) return barrado;
   const { id } = await params;
@@ -44,7 +44,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = u.empresaId;
 
   const pedido = await carregarPedido(id, empresaId);
-  if (!pedido) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!pedido) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   if (!podeEditarPedido(u, await pedidoNoEscopo(u, pedido))) return semPermissao();
   const semModulo = await exigirModuloNaApi(empresaId, "compras");
   if (semModulo) return semModulo;

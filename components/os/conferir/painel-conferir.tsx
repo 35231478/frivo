@@ -76,7 +76,7 @@ export const PainelConferir = forwardRef<HTMLElement, {
   async function aprovarConferencia(): Promise<boolean> {
     const r = await fetch("/api/materiais/conferencia", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ osIds: [os.id] }) }).catch(() => null);
     const j = await r?.json().catch(() => ({}));
-    if (!r?.ok) { toast(j?.erro ?? "Não foi possível aprovar a conferência.", "erro"); return false; }
+    if (!r?.ok) { toast(j?.erro ?? "Não foi possível aprovar a conferência. Tente de novo.", "erro"); return false; }
     return true;
   }
 
@@ -224,7 +224,7 @@ function LinhaPainel({ osId, linha: l, verValores, podeEditar, editando, onEdita
     setSalvando(false);
     if (!r?.ok) {
       if (d?.precoTabela && r?.status === 400) { setPedeMotivo(true); onEditar(true); }
-      setErro(d?.erro ?? "Não foi possível conferir a linha.");
+      setErro(d?.erro ?? "Não foi possível conferir a linha. Tente de novo.");
       return;
     }
     await onMudou();
@@ -234,7 +234,7 @@ function LinhaPainel({ osId, linha: l, verValores, podeEditar, editando, onEdita
     const r = await fetch(`/api/ordens/${osId}/materiais-campo/${l.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quantidade }) }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setSalvando(false);
-    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível corrigir."); return; }
+    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível corrigir. Tente de novo."); return; }
     if (d?.avisos?.length) toast(d.avisos.join(" "), "info");
     await onMudou();
   }

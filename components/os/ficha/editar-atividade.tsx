@@ -104,7 +104,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
     try {
       const r = await fetch("/api/classificacoes-atividade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.classificacao) { setErro(d.erro ?? "Não foi possível criar a classificação."); return; }
+      if (!r.ok || !d.classificacao) { setErro(d.erro ?? "Não foi possível criar a classificação. Tente de novo."); return; }
       setClassificacoes((l) => [...l, d.classificacao].sort((x, y) => x.nome.localeCompare(y.nome)));
       mudar({ classificacaoId: d.classificacao.id });
       setNovaClassificacao(null);

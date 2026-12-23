@@ -45,7 +45,7 @@ export async function contarContratosVencendo(empresaId: string, agora = new Dat
 export async function renovarContrato(empresaId: string, contratoId: string, e: EntradaRenovacao, usuarioId: string, agora = new Date()) {
   const feito = await prisma.$transaction(async (tx) => {
     const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contratos WHERE id = ${contratoId} AND empresa_id = ${empresaId} FOR UPDATE`;
-    if (!trava) throw new ErroRenovacao("Contrato não encontrado.", 404);
+    if (!trava) throw new ErroRenovacao("Contrato não encontrado. Atualize a página.", 404);
     const antes = await tx.contrato.findUniqueOrThrow({ where: { id: contratoId } });
     if (!podeRenovar(antes)) {
       throw new ErroRenovacao(antes.dataFim ? "Só o contrato Ativo ou Em renovação se renova." : "Contrato de prazo indeterminado não tem renovação.");

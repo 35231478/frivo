@@ -32,7 +32,7 @@ export function MateriaisCampo({ osId, podeCorrigir, onMudou }: { osId: string; 
     if (!ok) return;
     const r = await fetch(`/api/ordens/${osId}/materiais-campo/${l.id}`, { method: "DELETE" });
     const j = await r.json().catch(() => null);
-    if (!r.ok) { toast(j?.erro ?? "Não foi possível estornar.", "erro"); return; }
+    if (!r.ok) { toast(j?.erro ?? "Não foi possível estornar. Tente de novo.", "erro"); return; }
     toast("Material estornado.");
     await carregar(); onMudou?.();
   }
@@ -79,7 +79,7 @@ function ModalCorrigir({ osId, l, onFechar, onSalvo }: { osId: string; l: LinhaE
     const r = await fetch(`/api/ordens/${osId}/materiais-campo/${l.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quantidade: n }) });
     const j = await r.json().catch(() => null);
     setSalvando(false);
-    if (!r.ok) { toast(j?.erro ?? "Não foi possível corrigir.", "erro"); return; }
+    if (!r.ok) { toast(j?.erro ?? "Não foi possível corrigir. Tente de novo.", "erro"); return; }
     if (j?.avisos?.length) toast(j.avisos.join(" "), "info"); else toast("Quantidade corrigida.");
     onSalvo();
   }

@@ -104,7 +104,7 @@ describe("portal: Pedido de compra", () => {
     await digitar($("[data-pc-numero]"), "4500123");
     await digitar($("[data-pc-valor]"), "abc");
     await enviar();
-    expect(txt($("[data-form-pedido-compra]"))).toContain("Valor inválido.");
+    expect(txt($("[data-form-pedido-compra]"))).toContain("Valor inválido. Confira o campo.");
     await digitar($("[data-pc-valor]"), "1.800,00");
     await enviar();
     expect(txt($("[data-erro-pc]"))).toBe("Anexe o pedido de compra (PDF ou foto).");

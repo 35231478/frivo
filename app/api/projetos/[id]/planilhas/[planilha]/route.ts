@@ -23,6 +23,6 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const guard = await exigirPlanilha(p, "editar");
   if (guard.erro) return guard.resposta;
   const parsed = planilhaGradeSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
   return tratar(async () => NextResponse.json(await salvarPlanilha(guard.session.user!.empresaId, id, guard.planilha, parsed.data, quemDa(guard.session))));
 }

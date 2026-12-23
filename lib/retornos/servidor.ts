@@ -129,7 +129,7 @@ export async function valorDaUltimaVisita(empresaId: string, clienteId: string, 
 export async function criarRetorno(autor: Autor, clienteId: string, e: RetornoEntrada, hoje = hojeISO()): Promise<Falha | { ok: true; retorno: RetornoDaTela }> {
   const { empresaId } = autor;
   const cliente = await prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { id: true } });
-  if (!cliente) return falha(404, "Cliente não encontrado.");
+  if (!cliente) return falha(404, "Cliente não encontrado. Atualize a página.");
   if (await clienteTemContratoAtivo(empresaId, clienteId)) return falha(409, MSG_CLIENTE_COM_CONTRATO);
   const c = await conferir(empresaId, clienteId, e, hoje);
   if (!c.ok) return c;

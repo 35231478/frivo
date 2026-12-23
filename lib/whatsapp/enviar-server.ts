@@ -46,7 +46,7 @@ export async function enviarNaConversa(p: PedidoEnvio): Promise<ResultadoEnvio> 
     where: { id: p.conversaId, empresaId: p.empresaId },
     select: { id: true, telefone: true, ultimaEntradaEm: true, conta: { select: { id: true, ativo: true, phoneNumberId: true, wabaId: true, tokenCifrado: true } } },
   });
-  if (!conversa) return { ok: false, codigo: "NAO_ENCONTRADA", erro: "Conversa não encontrada." };
+  if (!conversa) return { ok: false, codigo: "NAO_ENCONTRADA", erro: "Conversa não encontrada. Atualize a página." };
   if (!conversa.conta.ativo) return { ok: false, codigo: "DESCONECTADA", erro: "O WhatsApp da empresa está desconectado (Configurações › WhatsApp)." };
 
   const c = p.conteudo;
@@ -68,7 +68,7 @@ export async function enviarNaConversa(p: PedidoEnvio): Promise<ResultadoEnvio> 
     metaTipo = REGRAS_ENVIO[conf.tipo].metaTipo;
     texto = c.legenda?.trim().slice(0, 1024) || null;
   } else {
-    if (!/^[a-z0-9_]{1,512}$/.test(c.nome) || !/^[a-z]{2,3}(_[A-Z]{2})?$/.test(c.idioma)) return { ok: false, codigo: "INVALIDO", erro: "Modelo inválido." };
+    if (!/^[a-z0-9_]{1,512}$/.test(c.nome) || !/^[a-z]{2,3}(_[A-Z]{2})?$/.test(c.idioma)) return { ok: false, codigo: "INVALIDO", erro: "Modelo inválido. Escolha outro." };
     tipo = "modelo";
     texto = c.textoExibido.slice(0, LIMITE_TEXTO);
   }

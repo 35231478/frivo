@@ -17,7 +17,7 @@ export function PmocHistorico({ pmocId }: { pmocId: string }) {
     fetch(`/api/pmocs/${pmocId}/historico`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) setErro(d.erro ?? "Não foi possível carregar o histórico.");
+      if (!r.ok) setErro(d.erro ?? "Não foi possível carregar o histórico. Tente de novo.");
       else setLinhas(Array.isArray(d.historico) ? d.historico : []);
     }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };

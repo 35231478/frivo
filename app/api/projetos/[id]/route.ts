@@ -23,7 +23,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("projetos", "editar");
   if (guard.erro) return guard.resposta;
   const parsed = projetoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
   const { id } = await params;
   return tratar(async () => NextResponse.json(await editarProjeto(guard.session.user!.empresaId, id, parsed.data, quemDa(guard.session))));
 }
@@ -47,7 +47,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("projetos", "editar");
   if (guard.erro) return guard.resposta;
   const corpo = await req.json().catch(() => ({}));
-  if (corpo?.ativo !== true) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (corpo?.ativo !== true) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const { id } = await params;
   return tratar(async () => {
     await definirAtivo(guard.session.user!.empresaId, id, true, null, quemDa(guard.session));

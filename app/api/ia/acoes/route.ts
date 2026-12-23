@@ -124,7 +124,7 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string): Pro
   }
   if (c.tipo === "agendar_visita") {
     const os = await prisma.ordemServico.findFirst({ where: { id: String(d.ordemServicoId), empresaId: ctx.empresaId }, select: { id: true, numero: true } });
-    if (!os) return { ok: false, erro: "OS não encontrada.", status: 404 };
+    if (!os) return { ok: false, erro: "OS não encontrada. Atualize a página.", status: 404 };
     const corpo = { dataAgendada: d.dataAgendada, ...(d.tecnicoId && { tecnicoId: d.tecnicoId }) };
     const r = await salvarAtividade(pedido(base, `/api/ordens/${os.id}/atividades/${d.atividadeId}`, "PUT", corpo), {
       params: Promise.resolve({ id: os.id, atividadeId: String(d.atividadeId) }),
@@ -152,11 +152,11 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string): Pro
 
 export async function POST(req: NextRequest) {
   const ctx = await contextoDaSessao();
-  if (!ctx) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!ctx) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   if (!iaLigada(ctx)) return NextResponse.json({ erro: MSG_MODULO_DESLIGADO(MODULO_IA), modulo: MODULO_IA }, { status: 403 });
 
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: "Proposta inválida." }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Proposta inválida. Atualize a página e tente de novo." }, { status: 400 });
   const lida = lerProposta(corpo.data.token);
   if (!lida.ok) return NextResponse.json({ erro: lida.erro, ...(lida.vencida && { vencida: true }) }, { status: lida.vencida ? 410 : 400 });
   const c = lida.conteudo;

@@ -37,8 +37,8 @@ describe("a linha da medição", () => {
     expect(erroDaLinha({ ...L(120, 250, 48, 72), unidade: "m" })).toBeNull();
     expect(sp(erroDaLinha({ ...L(120, 250, 48, 72.01), unidade: "m" })!)).toBe("Passa de 100% do item: o saldo é 72 m.");
     expect(sp(msgPassaDe100({ quantidadeContratada: 3, quantidadeAnterior: 3 }, "un"))).toBe("Passa de 100% do item: o saldo é 0 un.");
-    expect(erroDaLinha(L(10, 1, 0, -1))).toBe("Quantidade inválida.");
-    expect(erroDaLinha(L(10, 1, 0, Number.NaN))).toBe("Quantidade inválida.");
+    expect(erroDaLinha(L(10, 1, 0, -1))).toBe("Quantidade inválida. Confira o campo.");
+    expect(erroDaLinha(L(10, 1, 0, Number.NaN))).toBe("Quantidade inválida. Confira o campo.");
   });
 });
 
@@ -133,7 +133,7 @@ describe("o que a tela manda", () => {
     const r = salvarMedicaoSchema.safeParse({ periodoInicio: "2027-02-01", periodoFim: "2027-02-28", linhas: [{ id: "a", quantidadePeriodo: "1,5" }, { id: "b", quantidadePeriodo: "" }] });
     expect(r.success && r.data.linhas).toEqual([{ id: "a", quantidadePeriodo: 1.5 }, { id: "b", quantidadePeriodo: 0 }]);
     const neg = salvarMedicaoSchema.safeParse({ periodoInicio: "2027-02-01", periodoFim: "2027-02-28", linhas: [{ id: "a", quantidadePeriodo: "-1" }] });
-    expect(!neg.success && neg.error.issues[0]).toMatchObject({ path: ["linhas", 0, "quantidadePeriodo"], message: "Quantidade inválida." });
+    expect(!neg.success && neg.error.issues[0]).toMatchObject({ path: ["linhas", 0, "quantidadePeriodo"], message: "Quantidade inválida. Confira o campo." });
     const fim = salvarMedicaoSchema.safeParse({ periodoInicio: "2027-02-01", periodoFim: "2027-01-31", linhas: [] });
     expect(!fim.success && fim.error.issues[0]).toMatchObject({ path: ["periodoFim"], message: "O fim não pode ser antes do início." });
   });

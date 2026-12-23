@@ -274,7 +274,7 @@ async function gravar(a: {
   }
   if (osId) {
     const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { status: true } });
-    if (!os) return { ok: false, status: 404, erro: "OS não encontrada" };
+    if (!os) return { ok: false, status: 404, erro: "OS não encontrada. Atualize a página." };
     if (somenteLeitura(os.status)) return { ok: false, status: 409, erro: MSG_OS_CANCELADA };
   }
   const foto = validarFoto(d);

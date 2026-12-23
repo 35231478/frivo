@@ -49,7 +49,7 @@ export function ClassificacaoIbsCbsPadrao() {
     }).catch(() => null);
     setOcupado(false);
     const j = await r?.json().catch(() => null);
-    if (!r?.ok) { setErro(j?.erro ?? "Não foi possível salvar."); return; }
+    if (!r?.ok) { setErro(j?.erro ?? "Não foi possível salvar. Tente de novo."); return; }
     setClassTrib(j.classTrib ?? ""); setCst(cstDe(j.classTrib) ?? ""); setIndOp(j.indOp ?? "");
     toast("Classificação padrão do IBS/CBS salva.");
   }

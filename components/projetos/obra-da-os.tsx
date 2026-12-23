@@ -33,7 +33,7 @@ export function ObraDaOsInfo({ osId, obra, fechada }: { osId: string; obra: Obra
     try {
       const res = await fetch(`/api/projetos/os/${osId}/quantidade`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quantidadeExecutada: n }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { toast(d?.erro ?? "Não foi possível salvar a quantidade.", "erro"); return; }
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível salvar a quantidade. Tente de novo.", "erro"); return; }
       toast("Quantidade salva."); router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }

@@ -36,7 +36,7 @@ const num = (v: Prisma.Decimal | number | null) => (v == null ? null : Number(v)
 
 async function notaDaEmpresa(db: Db, empresaId: string, id: string): Promise<Nota> {
   const n = await db.notaRecebida.findFirst({ where: { id, empresaId }, select: SELECT_NOTA });
-  if (!n) throw new ErroRecebidas("Nota não encontrada.", 404);
+  if (!n) throw new ErroRecebidas("Nota não encontrada. Atualize a página.", 404);
   return n;
 }
 
@@ -223,7 +223,7 @@ export async function vincularConta(empresaId: string, notaId: string, contaPaga
     // PR4: a NF-e que virou nota de compra tem as contas dela (uma por duplicata, ao lançar a compra)
     if (n.notaCompraId) throw new ErroRecebidas("Esta nota já tem nota de compra.", 409);
     const c = await tx.contaPagar.findFirst({ where: { id: contaPagarId, empresaId }, select: { id: true, numero: true, status: true, fornecedorId: true } });
-    if (!c) throw new ErroRecebidas("Conta a pagar não encontrada.", 404);
+    if (!c) throw new ErroRecebidas("Conta a pagar não encontrada. Atualize a página.", 404);
     if (c.status === "CANCELADO") throw new ErroRecebidas("Esta conta foi cancelada. Escolha outra.", 409);
     const outra = await tx.notaRecebida.findFirst({ where: { empresaId, contaPagarId: c.id, id: { not: n.id } }, select: { numero: true, serie: true } });
     if (outra) throw new ErroRecebidas(`Esta conta já está ligada à nota ${outra.serie ? `${outra.serie}-` : ""}${outra.numero}.`, 409);

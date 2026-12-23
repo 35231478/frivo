@@ -21,7 +21,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const apos = req.nextUrl.searchParams.get("apos");
   const ordens = await listarFuturas(id, guard.session.user!.empresaId, apos && /^\d{4}-\d{2}-\d{2}$/.test(apos) ? apos : null);
-  if (!ordens) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!ordens) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   const s = guard.session.user!;
   return NextResponse.json({ ordens, podeCancelar: pode(s.permissoes as Permissoes, "pmoc", "editar", s.role) && podeCancelar(s) });
 }
@@ -33,8 +33,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!podeCancelar(s)) return NextResponse.json({ erro: MSG_SEM_PERMISSAO }, { status: 403 });
   const { id } = await params;
   const parsed = cancelarFuturasSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
   const r = await cancelarFuturas(id, { empresaId: s.empresaId, usuarioId: s.id, podeCancelarOs: true }, parsed.data);
-  if (!r) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!r) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(r);
 }

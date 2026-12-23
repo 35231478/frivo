@@ -52,7 +52,7 @@ export function VinculosAba({ osId, os, ligadasIniciais = null, podeEditar, onCo
   async function ligar(outra: OsAchada) {
     const r = await fetch(`/api/ordens/${osId}/vinculos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vinculadaId: outra.id }) });
     const d = await r.json().catch(() => null);
-    if (!r.ok) { toast(d?.erro ?? "Não foi possível vincular.", "erro"); return; }
+    if (!r.ok) { toast(d?.erro ?? "Não foi possível vincular. Tente de novo.", "erro"); return; }
     setLigadas((l) => [...l, d.ligada]);
     setAdicionando(false);
     toast(`OS ${outra.numero} vinculada.`);

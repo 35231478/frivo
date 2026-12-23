@@ -31,7 +31,7 @@ export function NotasDaOsParaOrcamento({ osId, numeroOs }: { osId: string; numer
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!vivo) return;
-        if (r.ok) setNotas(d); else setErro(d.erro ?? "Não foi possível ler a OS.");
+        if (r.ok) setNotas(d); else setErro(d.erro ?? "Não foi possível ler a OS. Tente de novo.");
       })
       .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };

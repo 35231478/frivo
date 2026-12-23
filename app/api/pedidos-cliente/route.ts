@@ -13,11 +13,11 @@ import { barreiraPedidos } from "@/lib/pedido-cliente/guarda";
  */
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   const barreira = barreiraPedidos(session); // SEG-18
   if (barreira) return barreira;
   const corpo = await req.json().catch(() => null);
-  if (!corpo || typeof corpo !== "object") return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!corpo || typeof corpo !== "object") return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const osIds = ids(corpo.osIds), orcamentoIds = ids(corpo.orcamentoIds);
   // A fatura (medição): o "Registrar PC" dela é este mesmo registro — exige lançar faturas (Financeiro › Medições)
   const medicaoId = typeof corpo.medicaoId === "string" && corpo.medicaoId.length <= 64 ? corpo.medicaoId : null;

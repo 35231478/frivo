@@ -70,7 +70,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
       .then(async (r) => {
         const d = await r.json().catch(() => null);
         if (!vivo) return;
-        if (!r.ok || !d?.id) { setFalhaCarga(d?.erro ?? "Não foi possível abrir a solicitação."); return; }
+        if (!r.ok || !d?.id) { setFalhaCarga(d?.erro ?? "Não foi possível abrir a solicitação. Tente de novo."); return; }
         setDados(d);
         setPrioridade(d.prioridade ?? "NORMAL");
         setTipoOsId(d.tipoOsSugeridoId ?? "");

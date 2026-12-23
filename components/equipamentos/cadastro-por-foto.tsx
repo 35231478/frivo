@@ -290,7 +290,7 @@ export function CadastroPorFoto() {
       };
       const res = await fetch("/api/equipamentos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroEtapa(d.erro ?? "Não foi possível salvar o equipamento."); return; }
+      if (!res.ok) { setErroEtapa(d.erro ?? "Não foi possível salvar o equipamento. Tente de novo."); return; }
       setSalvo({ id: d.id, qr: d.qrcode?.codigo ?? null, avisoQr: d.avisoQr });
       toast("Equipamento cadastrado.");
       const serie = valores.numero_serie.trim();

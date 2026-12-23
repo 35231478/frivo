@@ -38,7 +38,7 @@ export function VendedorTravado({ url, vendedor, podeTrocar, opcoes, dica }: {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vendedorId: novo, motivo: motivo.trim() }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível trocar o vendedor."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível trocar o vendedor. Tente de novo."); return; }
       toast(`Vendedor trocado para ${d.vendedor?.nome ?? "a pessoa escolhida"}.`);
       setAberto(false); setNovo(""); setMotivo("");
       router.refresh();

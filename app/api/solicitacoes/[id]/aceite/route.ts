@@ -38,7 +38,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
       tipoProblema: { select: { nome: true, tipoOs: { select: { id: true, ativo: true } } } },
     },
   });
-  if (!os || !ehOrigemSolicitacao(os.origem)) return NextResponse.json({ erro: "Solicitação não encontrada" }, { status: 404 });
+  if (!os || !ehOrigemSolicitacao(os.origem)) return NextResponse.json({ erro: "Solicitação não encontrada. Atualize a página." }, { status: 404 });
   if (os.status !== SOLICITACAO_PENDENTE.status)
     return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa." }, { status: 409 });
 

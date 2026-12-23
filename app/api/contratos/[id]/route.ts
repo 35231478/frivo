@@ -37,7 +37,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       reajustes: { orderBy: { data: "desc" }, include: { usuario: { select: { nome: true } } } },
     },
   });
-  if (!contrato) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!contrato) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(contrato);
 }
 
@@ -49,7 +49,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
 
   const existente = await prisma.contrato.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json();
   const parsed = contratoSchema.safeParse(body);

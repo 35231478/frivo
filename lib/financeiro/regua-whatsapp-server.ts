@@ -96,7 +96,7 @@ export async function enviarLembreteWhatsapp(empresaId: string, contaReceberId: 
       recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } },
     },
   });
-  if (!c) return { ok: false, erro: "Conta não encontrada." };
+  if (!c) return { ok: false, erro: "Conta não encontrada. Atualize a página." };
   const numeros = await destinatariosWhatsapp(c.cliente);
   if (!numeros.length) return { ok: false, erro: "O cliente não tem WhatsApp de cobrança nem contato com o Financeiro por WhatsApp.", semDestinatario: true };
   const conta = await contaDaEmpresa(empresaId);

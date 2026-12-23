@@ -24,7 +24,7 @@ import { locaisDoContato } from "@/lib/portal/escopo-local";
 
 export async function POST(req: NextRequest) {
   const sessao = await getPortalSession({ comTroca: true });
-  if (!sessao?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!sessao?.user) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   // Senha provisória ainda não trocada: nada é feito até o contato criar a própria
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
   // Loja de Módulos: portal desligado pela empresa = 403 com o módulo

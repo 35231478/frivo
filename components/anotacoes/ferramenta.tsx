@@ -302,7 +302,7 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar a anotação.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar a anotação. Tente de novo.", "erro"); return; }
       // As imagens sobem depois: a anotação já está salva e nunca se perde por causa de uma imagem
       let falhou: string | null = null;
       let falhas = 0;

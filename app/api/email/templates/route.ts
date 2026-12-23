@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
   }
 
   const parsed = schema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const tpl = await prisma.emailTemplate.upsert({
     where: { empresaId_tipo: { empresaId, tipo: parsed.data.tipo } },
     create: { empresaId, ...parsed.data },

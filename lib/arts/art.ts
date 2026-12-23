@@ -154,7 +154,7 @@ export type RenovacaoInput = z.infer<typeof renovacaoSchema>;
 export function errosDoZod(issues: readonly z.ZodIssue[]): { erro: string; campos: Record<string, string> } {
   const campos: Record<string, string> = {};
   for (const i of issues) { const k = String(i.path[0] ?? "geral"); if (!campos[k]) campos[k] = i.message; }
-  return { erro: Object.values(campos)[0] ?? "Dados inválidos.", campos };
+  return { erro: Object.values(campos)[0] ?? "Dados inválidos. Revise os campos e tente de novo.", campos };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

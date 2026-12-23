@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
 
   const parsed = pmocSchema.safeParse(await req.json().catch(() => ({})));
   // Erro no campo: `campos` diz qual; o `erro` segue a 1ª mensagem de sempre
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo.");
   const d = parsed.data;
   try {
     await validarVinculos(empresaId, d);

@@ -301,7 +301,7 @@ export function ConversaChat({
     return () => clearTimeout(t);
   }, [destaque]);
 
-  const bloqueio = somenteLeitura ?? (!podeEscrever ? semPermissao ?? "Sem permissão para escrever nesta conversa." : null);
+  const bloqueio = somenteLeitura ?? (!podeEscrever ? semPermissao ?? "Sem permissão para escrever nesta conversa. Fale com o administrador." : null);
   // Responder só onde se escreve (OS cancelada ou sem permissão: só leitura)
   const aoResponder = bloqueio ? undefined : responder;
 

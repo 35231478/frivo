@@ -79,7 +79,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
     try {
       const r = await fetch(`/api/fiscal/nfe/${encodeURIComponent(n.id)}`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível atualizar a situação.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível atualizar a situação. Tente de novo.", "erro"); return; }
       toast("Situação atualizada.");
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setAtualizando(null); }

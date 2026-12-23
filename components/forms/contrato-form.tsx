@@ -487,7 +487,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     // Prazo de atendimento: confere antes de enviar (a mesma regra que o servidor aplica)
     const prazos = regrasAtendimentoSchema.safeParse(prazosDoFormulario(prazosAtendimento));
     if (!prazos.success) {
-      const msg = prazos.error.issues[0]?.message ?? "Prazo de atendimento inválido.";
+      const msg = prazos.error.issues[0]?.message ?? "Prazo de atendimento inválido. Confira o campo.";
       setErroPrazos(msg);
       erros.validar({ prazosAtendimento: msg });
       return;

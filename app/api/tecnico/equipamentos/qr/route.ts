@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
   });
   // Sem Equipamentos › Visualizar: só o caminho para a OS dele de hoje (o id do equipamento e a atividade), sem a ficha
   if (!veFicha) {
-    if (!hoje) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+    if (!hoje) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
     return NextResponse.json({ equipamento: { id: eq.id }, atividadeHoje: { atividadeId: hoje.id, vinculado: true } }, { headers: { "Cache-Control": "private, no-store" } });
   }
 

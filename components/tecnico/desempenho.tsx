@@ -39,7 +39,7 @@ export function DesempenhoTecnico() {
     buscarComPrazo(`/api/tecnico/desempenho?mes=${mes}`).then(async (r) => {
       const d = await r.json().catch(() => null);
       if (!vivo) return;
-      if (!r.ok || !d) { setErro("Não foi possível carregar o desempenho."); return; }
+      if (!r.ok || !d) { setErro("Não foi possível carregar o desempenho. Tente de novo."); return; }
       setDados(d);
     }).catch(() => { if (vivo) setErro("Sem sinal. O desempenho aparece quando o sinal voltar."); });
     return () => { vivo = false; };

@@ -100,7 +100,7 @@ export function ReajustePrecoDoLote({ recarregar }: { recarregar: () => void }) 
     const t = setTimeout(async () => {
       const r = await fetch("/api/produtos/reajustes-preco", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, ...tv, previa: true }) }).catch(() => null);
       const d = await r?.json().catch(() => null);
-      if (!r?.ok) { setErro(d?.erro ?? "Não foi possível calcular a prévia."); return; }
+      if (!r?.ok) { setErro(d?.erro ?? "Não foi possível calcular a prévia. Tente de novo."); return; }
       setPrevia(d);
     }, 350);
     return () => clearTimeout(t);
@@ -118,7 +118,7 @@ export function ReajustePrecoDoLote({ recarregar }: { recarregar: () => void }) 
     try {
       const r = await fetch("/api/produtos/reajustes-preco", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, ...tv, motivo }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível atualizar os preços."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível atualizar os preços. Tente de novo."); return; }
       setFeito({ id: d.reajusteId, n: d.mudam.length });
       recarregar();
     } catch { setErro("Sem conexão: nada foi alterado. Tente de novo."); } finally { setOcupado(false); }
@@ -203,7 +203,7 @@ export function ReajustePrecoDoLote({ recarregar }: { recarregar: () => void }) 
 async function desfazerReajuste(id: string): Promise<string | null> {
   const r = await fetch(`/api/produtos/reajustes-preco/${id}/desfazer`, { method: "POST" }).catch(() => null);
   const d = await r?.json().catch(() => null);
-  if (!r?.ok) { toast(d?.erro ?? "Não foi possível desfazer.", "erro"); return null; }
+  if (!r?.ok) { toast(d?.erro ?? "Não foi possível desfazer. Tente de novo.", "erro"); return null; }
   const base = `Reajuste desfeito: ${d.voltaram} ${d.voltaram === 1 ? "preço voltou" : "preços voltaram"}.`;
   return d.mantidos ? `${base} ${d.mantidos} ${d.mantidos === 1 ? "ficou" : "ficaram"} como está (mudou depois do reajuste).` : base;
 }
@@ -221,7 +221,7 @@ export function HistoricoReajustes({ recarregar }: { recarregar: () => void }) {
     setErro("");
     const r = await fetch("/api/produtos/reajustes-preco", { cache: "no-store" }).catch(() => null);
     const d = await r?.json().catch(() => null);
-    if (!r?.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os reajustes."); return; }
+    if (!r?.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os reajustes. Tente de novo."); return; }
     setLista(d);
   }
   useEffect(() => { if (aberto) void carregar(); }, [aberto]);

@@ -12,7 +12,7 @@ async function editor() {
   if (guard.erro) return { resposta: guard.resposta };
   return { ator: { empresaId: guard.session.user!.empresaId, usuarioId: guard.session.user!.id, escopoOrdens: filtroOrdensQueVe(guard.session.user!) } };
 }
-const invalido = (mensagem: string | undefined) => NextResponse.json({ erro: mensagem ?? "Dados inválidos" }, { status: 400 });
+const invalido = (mensagem: string | undefined) => NextResponse.json({ erro: mensagem ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
 
 /** Edita a ocorrência inteira (o formulário). */
 export async function PUT(req: NextRequest, { params }: Params) {

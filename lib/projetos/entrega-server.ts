@@ -39,8 +39,8 @@ import {
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
 
-export const MSG_PENDENCIA_NAO_ENCONTRADA = "Pendência não encontrada.";
-export const MSG_EQUIPAMENTO_NAO_ENCONTRADO = "Equipamento não encontrado.";
+export const MSG_PENDENCIA_NAO_ENCONTRADA = "Pendência não encontrada. Atualize a página.";
+export const MSG_EQUIPAMENTO_NAO_ENCONTRADO = "Equipamento não encontrado. Atualize a página.";
 export const MSG_PENDENCIA_SITUACAO = "A pendência não está numa situação que permita esta ação.";
 export const MSG_SERIE_REPETIDA = "Já existe um equipamento com este número de série neste cliente.";
 export const MSG_OBRA_NAO_ENTREGA = (s: string) => `A obra ${labelSituacao(s).toLowerCase()} não pode ser entregue.`;
@@ -417,7 +417,7 @@ export async function enviarTermo(empresaId: string, projetoId: string, canal: C
         variaveis: { cliente_nome: p.cliente.nomeFantasia ?? p.cliente.nome, obra: nomeObra, link_documento: publicUrl },
       }).catch(() => ({ ok: false, erro: "Erro no envio." }));
       emailEnviado = r.ok;
-      if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail.";
+      if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail. Tente de novo.";
     }
   }
   if (!erroEmail) {

@@ -80,7 +80,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
         body: JSON.stringify({ ...configAppParaPayload(cfg), ...(mudouConversaOs && { conversaOsAtiva: conversaOs.ativa, conversaOsDiasLeitura: conversaOs.diasLeitura }) }),
       });
       // Recusado: as chaves ficam como a pessoa deixou e a tela diz por quê
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar as preferências."); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar as preferências. Tente de novo."); return; }
       setConversaOsSalva(conversaOs);
       if (conversa.nome !== conversaSalva.nome || conversa.imagem !== conversaSalva.imagem) {
         const rc = await fetch("/api/configuracoes/conversa", {
@@ -89,14 +89,14 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
           body: JSON.stringify({ nome: conversa.nome, ...(conversa.imagem !== conversaSalva.imagem && { imagem: conversa.imagem }) }),
         });
         const j = await rc.json().catch(() => ({}));
-        if (!rc.ok) { setErro(j.erro ?? "Não foi possível salvar o nome e a imagem da conversa."); return; }
+        if (!rc.ok) { setErro(j.erro ?? "Não foi possível salvar o nome e a imagem da conversa. Tente de novo."); return; }
         setConversa(j); setConversaSalva(j);
       }
       const corpoSetores = JSON.stringify(paraSalvar(setores));
       if (corpoSetores !== setoresSalvos) {
         const rs = await fetch("/api/configuracoes/conversa/setores", { method: "PUT", headers: { "Content-Type": "application/json" }, body: corpoSetores });
         const j = await rs.json().catch(() => ({}));
-        if (!rs.ok) { setErro(j.erro ?? "Não foi possível salvar os setores."); return; }
+        if (!rs.ok) { setErro(j.erro ?? "Não foi possível salvar os setores. Tente de novo."); return; }
         const novo = paraEdicao(j);
         setSetores(novo); setSetoresSalvos(JSON.stringify(paraSalvar(novo)));
       }

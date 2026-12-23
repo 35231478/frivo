@@ -27,10 +27,10 @@ export class ErroProjeto extends Error {
   constructor(public campo: string | null, mensagem: string, public status = 400) { super(mensagem); }
 }
 
-export const MSG_PROJETO_NAO_ENCONTRADO = "Obra não encontrada.";
-export const MSG_ETAPA_NAO_ENCONTRADA = "Etapa não encontrada.";
-export const MSG_DOCUMENTO_NAO_ENCONTRADO = "Documento não encontrado.";
-export const MSG_MODELO_NAO_ENCONTRADO = "Modelo não encontrado.";
+export const MSG_PROJETO_NAO_ENCONTRADO = "Obra não encontrada. Atualize a página.";
+export const MSG_ETAPA_NAO_ENCONTRADA = "Etapa não encontrada. Atualize a página.";
+export const MSG_DOCUMENTO_NAO_ENCONTRADO = "Documento não encontrado. Atualize a página.";
+export const MSG_MODELO_NAO_ENCONTRADO = "Modelo não encontrado. Atualize a página.";
 export const MSG_PROJETO_INATIVO = "A obra está inativa. Reative para alterar.";
 
 const num = (d: Prisma.Decimal | number | null | undefined): number | null => (d === null || d === undefined ? null : Number(d));

@@ -77,7 +77,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("ordem", id);
   if (foraDoEscopo) return foraDoEscopo;
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const { vinculadaId } = corpo.data;
   if (vinculadaId === id) return NextResponse.json({ erro: "Escolha outra OS." }, { status: 400 });
   const { empresaId, id: usuarioId } = guard.session.user;
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { numero: true } }),
     prisma.ordemServico.findFirst({ where: comEscopo({ id: vinculadaId, empresaId }, escopo), select: SELECT_OS }),
   ]);
-  if (!esta || !outra) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!esta || !outra) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   const existe = await prisma.osVinculo.findFirst({
     where: { empresaId, OR: [{ ordemServicoId: id, vinculadaId }, { ordemServicoId: vinculadaId, vinculadaId: id }] }, select: { id: true },
   });
@@ -118,7 +118,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     where: { id: vinculoId, empresaId, OR: [{ ordemServicoId: id }, { vinculadaId: id }] },
     select: { id: true, ordemServico: { select: { id: true, numero: true } }, vinculada: { select: { id: true, numero: true } } },
   });
-  if (!v) return NextResponse.json({ erro: "Vínculo não encontrado" }, { status: 404 });
+  if (!v) return NextResponse.json({ erro: "Vínculo não encontrado. Atualize a página." }, { status: 404 });
   await prisma.$transaction([
     prisma.osVinculo.delete({ where: { id: v.id } }),
     prisma.osHistorico.createMany({ data: [

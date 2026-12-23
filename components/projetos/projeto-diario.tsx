@@ -43,7 +43,7 @@ export function ProjetoDiario({ projeto, podeEditar }: { projeto: ProjetoTela; p
     const r = await fetch(`/api/projetos/${projeto.id}/diario?de=${de}&ate=${ate}`, { cache: "no-store" }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
     if (r?.status === 400 && d?.campos) { errosRef.current.erroDaApi(d, "Período inválido."); setDias([]); return; }
-    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível carregar o diário."); setDias([]); return; }
+    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível carregar o diário. Tente de novo."); setDias([]); return; }
     setDias(d.dias);
   }, [projeto.id, de, ate]);
   useEffect(() => { if (de && ate) void carregar(); }, [carregar, de, ate]);

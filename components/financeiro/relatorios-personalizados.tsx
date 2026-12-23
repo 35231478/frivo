@@ -77,7 +77,7 @@ function RenomearModal({ linha, onFechar }: { linha: LinhaPersonalizado; onFecha
     try {
       const r = await fetch(`/api/financeiro/relatorios/personalizados/${linha.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível renomear."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível renomear. Tente de novo."); return; }
       toast(MSG_PERSONALIZADO.renomeado);
       onFechar();
       router.refresh();

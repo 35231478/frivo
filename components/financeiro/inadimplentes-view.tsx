@@ -383,7 +383,7 @@ function EnviarLembrete({ cliente, remetente, onPronto, onCancelar }: {
       body: JSON.stringify({ clienteId: cliente.clienteId, contas: escolhidas.map((p) => p.id), canal }),
     }).then(async (r) => {
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { destravar(); setErro(d.erro ?? "Não foi possível registrar o lembrete."); return; }
+      if (!r.ok) { destravar(); setErro(d.erro ?? "Não foi possível registrar o lembrete. Tente de novo."); return; }
       toast(MSG_INADIMPLENTES.lembreteRegistrado(d.registradas ?? escolhidas.length), "sucesso");
       onPronto();
     }).catch(() => { destravar(); setErro("Sem conexão: o lembrete não ficou no histórico. Tente de novo."); });

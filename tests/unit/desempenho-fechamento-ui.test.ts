@@ -233,10 +233,10 @@ describe("Fechamento do mês e folha de bônus", () => {
   it("troca de mês pede a folha daquele mês; não avança além do mês corrente; erro do servidor aparece", async () => {
     await abrir();
     expect(($("[data-mes-seguinte]") as HTMLButtonElement).disabled).toBe(false);
-    responder(`GET /api/desempenho/fechamentos?mes=${ATUAL}`, { erro: "Sem permissão para esta ação" }, 403);
+    responder(`GET /api/desempenho/fechamentos?mes=${ATUAL}`, { erro: "Sem permissão para esta ação. Fale com o administrador." }, 403);
     await clicar("[data-mes-seguinte]");
     expect(enviados("GET", "/fechamentos?mes=").map((p) => p.url)).toEqual([`/api/desempenho/fechamentos?mes=${MES}`, `/api/desempenho/fechamentos?mes=${ATUAL}`]);
-    expect(texto($("[data-erro-fechamento]"))).toBe("Sem permissão para esta ação");
+    expect(texto($("[data-erro-fechamento]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(($("[data-mes-seguinte]") as HTMLButtonElement).disabled).toBe(true);
     expect($("[data-folha]")).toBeNull();
   });
@@ -395,8 +395,8 @@ describe("App do técnico: a vista Desempenho", () => {
     await abrir({ participa: true, ficha: ficha({ regra: null }) });
     expect(texto($("[data-sem-regra]"))).toBe("O perfil Preventiva ainda não tem regra neste mês: não há escore.");
     act(() => root.unmount()); caixa.remove();
-    await abrir({ erro: "Não autorizado" }, 401);
-    expect(texto($("[data-erro-desempenho]"))).toBe("Não foi possível carregar o desempenho.");
+    await abrir({ erro: "Acesso não autorizado. Entre de novo." }, 401);
+    expect(texto($("[data-erro-desempenho]"))).toBe("Não foi possível carregar o desempenho. Tente de novo.");
     act(() => root.unmount()); caixa.remove();
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
     const { DesempenhoTecnico } = await import("@/components/tecnico/desempenho");

@@ -117,7 +117,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
     try {
       const res = await fetch(`/api/compras/notas/${nota.notaId}/vinculos?pedidoId=${encodeURIComponent(pedido.id)}`, { method: "DELETE" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível desvincular.", "erro"); return; }
+      if (!res.ok) { toast(d.erro ?? "Não foi possível desvincular. Tente de novo.", "erro"); return; }
       toast(`NF ${nota.numero} desvinculada.`);
       await recarregar();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
@@ -156,7 +156,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivoCancelar.trim() }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroCancelar(d.erro ?? "Não foi possível cancelar."); return; }
+      if (!res.ok) { setErroCancelar(d.erro ?? "Não foi possível cancelar. Tente de novo."); return; }
       setCancelando(false);
       toast("Pedido cancelado.");
       await recarregar();

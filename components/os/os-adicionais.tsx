@@ -69,7 +69,7 @@ export function OsAdicionais({ osId, adicionais, embutido }: {
     const r = await fetch(`/api/ordens/${osId}/servicos-adicionais/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ statusCobranca, ...(valor !== undefined ? { valor } : {}) }) }).catch(() => null);
     if (!r?.ok) {
       setLista((l) => l.map((x) => (x.id === a.id ? { ...x, ...antes } : x)));
-      setErro((await r?.json().catch(() => null))?.erro ?? "Não foi possível gravar a cobrança.");
+      setErro((await r?.json().catch(() => null))?.erro ?? "Não foi possível gravar a cobrança. Tente de novo.");
     }
   }
 

@@ -55,7 +55,7 @@ export function ProjetoAditivos({ projeto, verCusto, novo = false }: { projeto: 
   const [aberto, setAberto] = useState<string | null>(novo && podeEditar ? "novo" : null);
   const carregar = useCallback(async () => {
     const r = await fetch(base, { cache: "no-store" }).catch(() => null);
-    if (r?.ok) { setDados(await r.json()); setErroCarga(""); } else setErroCarga("Não foi possível carregar os aditivos.");
+    if (r?.ok) { setDados(await r.json()); setErroCarga(""); } else setErroCarga("Não foi possível carregar os aditivos. Tente de novo.");
   }, [base]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -138,7 +138,7 @@ function AditivoAberto({ base, dados, aditivoId, etapas, podeEditar, verCusto, o
   const carregar = useCallback(async () => {
     if (!url) return;
     const r = await fetch(url, { cache: "no-store" }).catch(() => null);
-    if (!r?.ok) { setErroCarga("Não foi possível carregar o aditivo."); return; }
+    if (!r?.ok) { setErroCarga("Não foi possível carregar o aditivo. Tente de novo."); return; }
     const d: AditivoTela = await r.json();
     setA(d); setData(d.data); setTipos(d.tipos); setPrazoNovo(d.prazoNovo ?? ""); setMotivo(d.motivo); setObservacao(d.observacao ?? "");
     setLinhas(d.linhas.map((l) => ({

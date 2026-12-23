@@ -122,7 +122,7 @@ describe.skipIf(!URL_PG)("Leva 7B — Comprar (PostgreSQL real)", () => {
     como(montarPermissoes({ estoque: ["visualizar"], compras: ["visualizar", "gerenciar"] }));
     const r = await importar(XML);
     expect(r.status).toBe(403);
-    expect(r.json.erro).toBe("Sem permissão para esta ação");
+    expect(r.json.erro).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(await prisma.notaCompra.count()).toBe(0);
   });
 
@@ -133,7 +133,7 @@ describe.skipIf(!URL_PG)("Leva 7B — Comprar (PostgreSQL real)", () => {
 
     como(montarPermissoes({ estoque: ["visualizar"], financeiro: ["visualizar", "fluxoCaixa"] }));
     const r = await lancar(notaId);
-    expect([r.status, r.json.erro]).toEqual([403, "Sem permissão para esta ação"]);
+    expect([r.status, r.json.erro]).toEqual([403, "Sem permissão para esta ação. Fale com o administrador."]);
     expect(await contagens()).toEqual(antes);
     expect((await prisma.notaCompra.findUnique({ where: { id: notaId } })).status).toBe("IMPORTADA");
   });
@@ -153,7 +153,7 @@ describe.skipIf(!URL_PG)("Leva 7B — Comprar (PostgreSQL real)", () => {
     const { json } = await importar(XML);
     como(montarPermissoes({ estoque: ["visualizar", "gerenciar"], compras: ["visualizar"] }));
     const r = await vincularPedido(json.nota.id, "qualquer");
-    expect([r.status, r.json.erro]).toEqual([403, "Sem permissão para esta ação"]);
+    expect([r.status, r.json.erro]).toEqual([403, "Sem permissão para esta ação. Fale com o administrador."]);
   });
 
   it("a sugestão do pedido avulso sem Compras › gerenciar é 403 (e sem sessão, 401)", async () => {
@@ -161,7 +161,7 @@ describe.skipIf(!URL_PG)("Leva 7B — Comprar (PostgreSQL real)", () => {
     expect((await pedirSugestoes()).status).toBe(403);
     sessao.atual = null;
     const semSessao = await pedirSugestoes();
-    expect([semSessao.status, semSessao.json.erro]).toEqual([401, "Não autorizado"]);
+    expect([semSessao.status, semSessao.json.erro]).toEqual([401, "Acesso não autorizado. Entre de novo."]);
   });
 
   it("nada atravessa de outra empresa: a nota da e1 não é vista pela e2", async () => {

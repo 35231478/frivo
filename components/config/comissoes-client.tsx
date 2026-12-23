@@ -114,7 +114,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       setConfig((c) => ({ ...c, vencimento }));
       setDados((x) => ({ ...x, config: { ...config, vencimento } }));
       toast("Pagamento das comissões salvo.");
@@ -138,7 +138,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
       method: f.id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
     });
     const d = await r.json().catch(() => ({}));
-    return r.ok ? null : (d.erro ?? "Não foi possível salvar a regra.");
+    return r.ok ? null : (d.erro ?? "Não foi possível salvar a regra. Tente de novo.");
   }
 
   async function salvarRegra() {
@@ -181,7 +181,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErroTeto(d.erro ?? "Não foi possível salvar o teto."); return; }
+      if (!r.ok) { setErroTeto(d.erro ?? "Não foi possível salvar o teto. Tente de novo."); return; }
       toast(teto.id ? "Teto atualizado." : "Teto criado.");
       setTeto(null);
       await recarregar().catch(() => {});
@@ -197,7 +197,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
     try {
       const r = await fetch(`/api/comissoes/tetos/${t.id}`, { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir o teto.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir o teto. Tente de novo.", "erro"); return; }
       toast("Teto excluído.");
       if (teto?.id === t.id) setTeto(null);
       await recarregar().catch(() => {});

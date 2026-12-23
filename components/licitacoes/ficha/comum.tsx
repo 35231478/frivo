@@ -23,8 +23,8 @@ export async function enviarAcao(id: string, corpo: Record<string, unknown>, msg
   const d = await r?.json().catch(() => null);
   if (!r) { toast("Erro de conexão: nada foi salvo.", "erro"); return null; }
   if (!r.ok) {
-    if (campos && d?.campos) campos({ geral: d.erro ?? "Não foi possível salvar.", ...d.campos });
-    else toast(d?.erro ?? "Não foi possível salvar.", "erro");
+    if (campos && d?.campos) campos({ geral: d.erro ?? "Não foi possível salvar. Tente de novo.", ...d.campos });
+    else toast(d?.erro ?? "Não foi possível salvar. Tente de novo.", "erro");
     return null;
   }
   if (msg) toast(msg);

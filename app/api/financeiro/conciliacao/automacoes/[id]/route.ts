@@ -7,7 +7,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const g = await exigirConciliar();
   if (g.erro) return g.resposta;
   const parsed = schemaAutomacao.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const { id } = await params;
   const u = g.session.user!;
   const r = await salvarAutomacao({ empresaId: u.empresaId, usuarioId: u.id ?? null, id, dados: parsed.data });
@@ -19,6 +19,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const g = await exigirConciliar();
   if (g.erro) return g.resposta;
   const { id } = await params;
-  if (!(await excluirAutomacao(g.session.user!.empresaId, id))) return NextResponse.json({ erro: "Automação não encontrada." }, { status: 404 });
+  if (!(await excluirAutomacao(g.session.user!.empresaId, id))) return NextResponse.json({ erro: "Automação não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

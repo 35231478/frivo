@@ -105,13 +105,13 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
       const j = await r.json().catch(() => null);
       const a = abertaRef.current;
       if (v === "pessoas") {
-        if (!r.ok || !Array.isArray(j?.pessoas)) { setErro(j?.erro ?? "Não foi possível carregar as conversas."); setPessoas((c) => c ?? []); return; }
+        if (!r.ok || !Array.isArray(j?.pessoas)) { setErro(j?.erro ?? "Não foi possível carregar as conversas. Tente de novo."); setPessoas((c) => c ?? []); return; }
         setPessoas((j.pessoas as PessoaResumo[]).map((p) => (a?.tipo === "pessoa" && a.usuarioId === p.usuarioId && (a.setorId ?? null) === s ? { ...p, naoLidas: 0 } : p)));
         setSetores(Array.isArray(j.setores) ? j.setores : []);
         setDestinos(Array.isArray(j.destinos) ? j.destinos : []);
         if (typeof j.principal === "string" && j.principal.trim()) setNomePrincipal(j.principal);
       } else {
-        if (!r.ok || !Array.isArray(j?.conversas)) { setErro(j?.erro ?? "Não foi possível carregar as conversas."); setConversas((c) => c ?? []); return; }
+        if (!r.ok || !Array.isArray(j?.conversas)) { setErro(j?.erro ?? "Não foi possível carregar as conversas. Tente de novo."); setConversas((c) => c ?? []); return; }
         setConversas((j.conversas as ConversaResumo[]).map((c) => (a?.tipo === "os" && a.osId === c.osId ? { ...c, naoLidas: 0 } : c)));
         setSemConversa(j.semConversa ?? []);
       }
@@ -419,7 +419,7 @@ function TransferirConversa({ aberto, onFechar, usuarioId, deSetorId, opcoes, ao
         body: JSON.stringify({ deSetorId, paraSetorId: destino || null, ...(motivo.trim() && { motivo: motivo.trim() }) }),
       });
       const j = await r.json().catch(() => null);
-      if (!r.ok) { setErro(j?.erro ?? "Não foi possível transferir."); return; }
+      if (!r.ok) { setErro(j?.erro ?? "Não foi possível transferir. Tente de novo."); return; }
       aoTransferir();
     } catch {
       setErro("Sem conexão: a conversa não foi transferida.");

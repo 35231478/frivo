@@ -12,7 +12,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const parsed = decisaoRevisaoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const u = guard.session.user!;
   const r = await decidirRevisao(u.empresaId, id, parsed.data, { usuarioId: u.id, nome: u.name ?? "usuário" });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });

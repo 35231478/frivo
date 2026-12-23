@@ -35,7 +35,7 @@ export function GavetaNota({ notaId, hrefNota, onFechar }: { notaId: string | nu
       .then(async (r) => {
         const j = await r.json().catch(() => null);
         if (!vivo) return;
-        if (!r.ok || !j) setErro(j?.erro ?? "Não foi possível abrir a nota.");
+        if (!r.ok || !j) setErro(j?.erro ?? "Não foi possível abrir a nota. Tente de novo.");
         else setDados(j as Dados);
       })
       .catch(() => { if (vivo) setErro("Sem conexão: não foi possível abrir a nota."); });

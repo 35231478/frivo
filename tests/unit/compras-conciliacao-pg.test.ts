@@ -320,10 +320,10 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     logar();
     // outra empresa: a NF daqui não existe para ela; o pedido de lá não existe para cá
     logar(permissoesTotais(), "uOutra", "e2");
-    expect(await vincular(n1, "pcE2")).toMatchObject({ status: 404, json: { erro: "Nota não encontrada." } });
+    expect(await vincular(n1, "pcE2")).toMatchObject({ status: 404, json: { erro: "Nota não encontrada. Atualize a página." } });
     expect((await desvincular(n1, "pcA")).status).toBe(404);
     logar();
-    expect(await vincular(n1, "pcE2")).toMatchObject({ status: 404, json: { erro: "Pedido de compra não encontrado." } });
+    expect(await vincular(n1, "pcE2")).toMatchObject({ status: 404, json: { erro: "Pedido de compra não encontrado. Atualize a página." } });
     expect(await vincular(n1, "pcFechado")).toMatchObject({ status: 409, json: { erro: "O pedido PCI-2026-0003 está Concluído: não recebe NF." } });
     // nada casa: recusa explicando (a NF 1 e o B não têm o que casar — o gás e o filtro dela já foram para o A)
     expect(await vincular(n1, "pcB")).toMatchObject({ status: 409, json: { erro: "Nenhum item desta NF casa com o que falta no pedido PCI-2026-0002." } });

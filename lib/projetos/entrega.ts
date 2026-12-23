@@ -55,7 +55,7 @@ export const labelSituacaoPendencia = (s: string) => LABEL_SITUACAO_PENDENCIA[s 
 
 export const MSG_DESCRICAO_PENDENCIA = "Descreva a pendência.";
 export const MSG_JUSTIFICATIVA = "Informe a justificativa.";
-export const MSG_PRAZO_PENDENCIA = "Data inválida.";
+export const MSG_PRAZO_PENDENCIA = "Data inválida. Confira o campo.";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const diaValido = (s: string) => ISO.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;

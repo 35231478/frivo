@@ -42,7 +42,7 @@ export function CompartilharOs({ osId, aberto, onFechar, podeEnviar, pedidoAceit
     try {
       const r = await fetch(`/api/ordens/${osId}/compartilhar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { aba?.fechar(); toast(d.erro ?? "Não foi possível compartilhar.", "erro"); return; }
+      if (!r.ok) { aba?.fechar(); toast(d.erro ?? "Não foi possível compartilhar. Tente de novo.", "erro"); return; }
       if (d.whatsappUrl) aba?.ir(d.whatsappUrl); else aba?.fechar();
       const recado = recadoDoCompartilhar(canal, d);
       toast(recado.texto, recado.tipo);

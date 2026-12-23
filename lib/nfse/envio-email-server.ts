@@ -16,7 +16,7 @@ export async function destinosDaNota(empresaId: string, notaId: string) {
     where: { id: notaId, empresaId },
     select: { id: true, status: true, emailsEnvio: true, cliente: { select: { id: true, email: true, emailsFaturamento: true, emailsCopia: true } } },
   });
-  if (!n) throw new ErroEmissao("Nota não encontrada", 404);
+  if (!n) throw new ErroEmissao("Nota não encontrada. Atualize a página.", 404);
   const escolhidos = normalizarEmails(n.emailsEnvio);
   return { nota: n, emails: escolhidos.length ? escolhidos : await emailsSugeridos(n.cliente) };
 }
@@ -47,7 +47,7 @@ export async function enviarNotaPorEmail(empresaId: string, notaId: string, emai
     },
     anexos: [{ nome: pdf.nome, conteudo: pdf.bytes }, { nome: xml.nome, conteudo: xml.bytes }],
   });
-  if (!r.ok) throw new ErroEmissao(r.erro ?? "Não foi possível enviar o e-mail.", 409);
+  if (!r.ok) throw new ErroEmissao(r.erro ?? "Não foi possível enviar o e-mail. Tente de novo.", 409);
   // Os e-mails da tela passam a ser os da nota (só depois que o e-mail saiu)
   if (emails) await prisma.notaFiscal.update({ where: { id: nota.id }, data: { emailsEnvio: destinos } });
   return { emails: destinos };

@@ -39,7 +39,7 @@ export function EtiquetasCliente({ clienteId, iniciais, podeEditar }: { clienteI
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ etiquetas: nova }),
       });
       const d = await r.json().catch(() => null);
-      if (!r.ok || !Array.isArray(d?.etiquetas)) { toast(d?.erro ?? "Não foi possível gravar as etiquetas.", "erro"); return false; }
+      if (!r.ok || !Array.isArray(d?.etiquetas)) { toast(d?.erro ?? "Não foi possível gravar as etiquetas. Tente de novo.", "erro"); return false; }
       setEtiquetas(d.etiquetas);
       router.refresh();
       return true;

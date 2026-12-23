@@ -73,7 +73,7 @@ export async function ofertaAoConcluir(empresaId: string, osId: string, atividad
 /** Confere a escolha antes de gravar a conclusão: data não passada, cliente sem contrato, OS sem retorno combinado */
 export async function conferirAoConcluir(empresaId: string, osId: string, p: ProximaManutencao, hoje = hojeISO()): Promise<Falha | { ok: true; dataPrevista: string }> {
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { clienteId: true } });
-  if (!os) return falha(404, "OS não encontrada.");
+  if (!os) return falha(404, "OS não encontrada. Atualize a página.");
   const dataPrevista = dataDaEscolha(p, hoje);
   if (dataPrevista < hoje) return falha(400, MSG_DATA_PASSADA);
   if (await clienteTemContratoAtivo(empresaId, os.clienteId)) return falha(409, MSG_CLIENTE_COM_CONTRATO);
@@ -89,7 +89,7 @@ export async function combinarAoConcluir(
   const c = await conferirAoConcluir(empresaId, osId, p, hoje);
   if (!c.ok) return c;
   const os = await daOs(empresaId, osId);
-  if (!os) return falha(404, "OS não encontrada.");
+  if (!os) return falha(404, "OS não encontrada. Atualize a página.");
   const atividade = os.atividades.find((a) => a.id === atividadeId);
   const equipamentos = await atendidos(empresaId, os);
   const valor = (await valoresDasOs([osId])).get(osId) ?? 0;

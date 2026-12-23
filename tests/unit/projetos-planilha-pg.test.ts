@@ -159,12 +159,12 @@ describe.skipIf(!URL_PG)("Projetos O-2, PR A — a planilha do contrato (Postgre
       expect(ruim.status).toBe(400);
       expect(ruim.json.campos).toMatchObject({
         "capitulos.0.nome": "Informe o nome do capítulo.", "capitulos.0.itens.0.descricao": "Informe a descrição.",
-        "capitulos.0.itens.1.quantidade": "Quantidade inválida.", "capitulos.0.itens.1.valorUnitario": "Valor inválido.",
+        "capitulos.0.itens.1.quantidade": "Quantidade inválida. Confira o campo.", "capitulos.0.itens.1.valorUnitario": "Valor inválido. Confira o campo.",
       });
       const outra = await novaObra("Galpão (fictício)");
       const eOutra = await etapa(outra, "Instalação");
       const r = await salvar([{ nome: "Equipamentos", itens: [item("Split", 1, 1), item("Suporte", 1, 1, { etapaId: eOutra })] }], null);
-      expect([r.status, r.json.campos]).toEqual([404, { "capitulos.0.itens.1.etapaId": "Etapa não encontrada." }]);
+      expect([r.status, r.json.campos]).toEqual([404, { "capitulos.0.itens.1.etapaId": "Etapa não encontrada. Atualize a página." }]);
       expect(await prisma.projetoItem.count({ where: { projetoId: obra } })).toBe(0); // nada gravado pela metade
       await prisma.projeto.update({ where: { id: outra }, data: { ativo: false } });
       expect((await salvar([], null, outra)).status).toBe(409);
@@ -309,7 +309,7 @@ describe.skipIf(!URL_PG)("Projetos O-2, PR A — a planilha do contrato (Postgre
       expect((await chamar("etapa", "PUT", { id: obra, etapaId: e, corpo })).status).toBe(200);
       const h = await prisma.projetoHistorico.findFirst({ where: { projetoId: obra, acao: "ETAPA_EDITADA" }, orderBy: { criadoEm: "desc" } });
       expect(sp(h.detalhes)).toContain("Valor: R$ 150.000,00 → R$ 175.000,50");
-      expect((await chamar("etapa", "PUT", { id: obra, etapaId: e, corpo: { ...corpo, valor: -1 } })).json.campos).toEqual({ valor: "Valor inválido." });
+      expect((await chamar("etapa", "PUT", { id: obra, etapaId: e, corpo: { ...corpo, valor: -1 } })).json.campos).toEqual({ valor: "Valor inválido. Confira o campo." });
       await salvar([{ nome: "Equipamentos", itens: [item("Split", 40, 2890, { etapaId: e })] }], null);
       expect((await chamar("etapa", "DELETE", { id: obra, etapaId: e })).status).toBe(200);
       expect((await ler()).capitulos[0].itens[0]).toMatchObject({ descricao: "Split", etapaId: null });

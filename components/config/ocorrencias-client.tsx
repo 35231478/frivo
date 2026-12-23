@@ -52,7 +52,7 @@ export function OcorrenciasConfigClient({ inicial, podeEditar }: { inicial: Dado
   async function salvar() {
     const corpo = { ...config, regras };
     const lido = configOcorrenciasSchema.safeParse(corpo);
-    if (!lido.success) { setErro(lido.error.issues[0]?.message ?? "Configuração inválida."); return; }
+    if (!lido.success) { setErro(lido.error.issues[0]?.message ?? "Configuração inválida. Revise os campos e tente de novo."); return; }
     setSalvando(true); setErro(null);
     try {
       const r = await fetch("/api/configuracoes/ocorrencias", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });

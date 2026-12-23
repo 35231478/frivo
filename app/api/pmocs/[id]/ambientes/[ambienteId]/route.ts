@@ -18,7 +18,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!ator) return resposta;
   const { id, ambienteId } = await params;
   const parsed = ambienteSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   return responderAmbiente(() => atualizarAmbiente(id, ambienteId, ator, parsed.data));
 }
 

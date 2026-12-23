@@ -72,7 +72,7 @@ export function NotificacoesAparelho({ modo }: { modo: "app" | "escritorio" }) {
     setOcupado(true); setErro("");
     const r = await fetch("/api/push/teste", { method: "POST" }).catch(() => null);
     setOcupado(false);
-    if (!r?.ok) { setErro((await r?.json().catch(() => null))?.erro ?? "Não foi possível enviar o teste."); return; }
+    if (!r?.ok) { setErro((await r?.json().catch(() => null))?.erro ?? "Não foi possível enviar o teste. Tente de novo."); return; }
     toast("Teste enviado. Deve chegar em alguns segundos.");
   }
   async function trocarTipo(id: string, ligado: boolean) {

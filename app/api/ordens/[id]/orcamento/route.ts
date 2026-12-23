@@ -29,13 +29,13 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
-  if (!(await osDaEmpresa(id, empresaId))) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!(await osDaEmpresa(id, empresaId))) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   // Registro fechado (OS assinada pelo cliente, faturada ou com nota): não entra linha nova
   const fechada = await travaDasLinhasDaOs(id);
   if (fechada) return NextResponse.json({ erro: fechada }, { status: 400 });
   const body = await req.json();
   const parsed = itemOsSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
 
   // Custo na OS: o custo dos materiais é decidido aqui (custo médio), nunca o que veio do navegador
   await fixarCustosDosMateriaisOs(empresaId, null, parsed.data.materiais);

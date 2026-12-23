@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
   const texto = (k: string) => { const v = form.get(k); return typeof v === "string" ? v : ""; };
   // Os campos do IBS/CBS que não vieram no formulário ficam como estão (quem chama sem eles não apaga nada)
   const parsed = camposSchema.safeParse(Object.fromEntries(Object.keys(camposSchema.shape).map((k) => [k, !form.has(k) && MANTER_SE_AUSENTE.has(k) ? "manter" : texto(k)])));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const { inscricaoMunicipal, ...dados } = parsed.data;
 
   const arquivo = form.get("certificado");

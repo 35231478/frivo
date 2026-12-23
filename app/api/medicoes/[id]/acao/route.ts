@@ -44,7 +44,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     where: { id, empresaId },
     include: { cliente: true, empresa: true, _count: { select: { itens: true } } },
   });
-  if (!medicao) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!medicao) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const cliente = medicao.cliente;
   const origin = req.nextUrl.origin;

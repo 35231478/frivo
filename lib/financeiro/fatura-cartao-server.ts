@@ -18,7 +18,7 @@ export type FaturasDaConta =
 
 export async function faturasDaConta(empresaId: string, contaId: string, agora = new Date(), db: Db = prisma): Promise<FaturasDaConta> {
   const c = await db.contaBancaria.findFirst({ where: { id: contaId, empresaId }, select: { tipo: true, diaFechamento: true, diaVencimento: true } });
-  if (!c) return { ok: false, motivo: "NAO_ENCONTRADA", erro: "Conta não encontrada." };
+  if (!c) return { ok: false, motivo: "NAO_ENCONTRADA", erro: "Conta não encontrada. Atualize a página." };
   if (c.tipo !== "CARTAO_CREDITO") return { ok: false, motivo: "NAO_E_CARTAO", erro: MSG_FATURA.naoECartao };
   if (!cartaoComDias(c)) return { ok: false, motivo: "SEM_DIAS", erro: MSG_FATURA.semDias };
   const hoje = hojeBR(agora);

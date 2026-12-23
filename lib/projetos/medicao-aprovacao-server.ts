@@ -83,7 +83,7 @@ export async function enviarMedicao(empresaId: string, projetoId: string, medica
         variaveis: { cliente_nome: m.projeto.cliente.nomeFantasia ?? m.projeto.cliente.nome, medicao: tituloMedicao(m.numero), obra, periodo, valor: reais(Number(m.valorLiquido)), link_documento: publicUrl },
       }).catch(() => ({ ok: false, erro: "Erro no envio." }));
       emailEnviado = r.ok;
-      if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail.";
+      if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail. Tente de novo.";
       detalhe = email;
     } else detalhe = email ? `pelo e-mail de quem enviou, para ${email}` : "pelo e-mail de quem enviou";
   }

@@ -8,6 +8,6 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const impacto = await impactoDescarteNota(guard.session.user!.empresaId, id);
-  if (!impacto) return NextResponse.json({ erro: "Nota não encontrada" }, { status: 404 });
+  if (!impacto) return NextResponse.json({ erro: "Nota não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json(impacto);
 }

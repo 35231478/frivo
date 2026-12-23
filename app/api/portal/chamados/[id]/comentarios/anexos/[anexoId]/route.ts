@@ -15,14 +15,14 @@ type Params = { params: Promise<{ id: string; anexoId: string }> };
  */
 export async function GET(req: NextRequest, { params }: Params) {
   const sessao = await getPortalSession({ comTroca: true });
-  if (!sessao?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!sessao?.user) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return semModulo;
   const p = sessao.user.permissoes;
   if (!p?.verOS && !p?.abrirChamados) return NextResponse.json({ erro: "Sem permissão para ver os chamados." }, { status: 403 });
   const { empresaId, clienteId } = sessao.user;
-  const naoAchou = NextResponse.json({ erro: "Anexo não encontrado." }, { status: 404 });
+  const naoAchou = NextResponse.json({ erro: "Anexo não encontrado. Atualize a página." }, { status: 404 });
   const { id, anexoId } = await params;
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId, clienteId, ...escopoDasOs(sessao.user) }, select: { id: true } });
   if (!os) return naoAchou;

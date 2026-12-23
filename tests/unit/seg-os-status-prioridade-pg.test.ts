@@ -53,7 +53,7 @@ describe.skipIf(!URL_PG)("SEG-21: status e prioridade da OS conferidos (PostgreS
   it("status fora da lista: 400 no campo, a OS não muda", async () => {
     for (const status of ["X", "concluida", 3, null]) {
       const r = await editar(JSON.stringify({ status }));
-      expect([r.status, r.json?.campos?.status]).toEqual([400, "Status inválido."]);
+      expect([r.status, r.json?.campos?.status]).toEqual([400, "Status inválido. Atualize a página e tente de novo."]);
     }
     expect(await os()).toEqual({ status: "ABERTA", prioridade: "NORMAL" });
   });

@@ -21,13 +21,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const foraDoEscopo = await escopoBarra("ordem", id);
   if (foraDoEscopo) return foraDoEscopo;
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const { empresaId, id: usuarioId } = guard.session.user;
   const os = await prisma.ordemServico.findFirst({
     where: { id, empresaId },
     select: { marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } } },
   });
-  if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   const ids = [...new Set(corpo.data.ids)];
   // Só os da empresa; o que já estava marcado continua aceito mesmo desativado depois
   const antes = os.marcadores.map((m) => m.marcador);
@@ -35,7 +35,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     where: { empresaId, id: { in: ids }, OR: [{ ativo: true }, { id: { in: antes.map((m) => m.id) } }] },
     select: { id: true, nome: true, cor: true },
   });
-  if (validos.length !== ids.length) return NextResponse.json({ erro: "Marcador inválido." }, { status: 400 });
+  if (validos.length !== ids.length) return NextResponse.json({ erro: "Marcador inválido. Escolha outro." }, { status: 400 });
   const depois = ids.map((m) => validos.find((v) => v.id === m)!);
   const sai = antes.filter((m) => !ids.includes(m.id)).map((m) => m.id);
   const entra = ids.filter((m) => !antes.some((a) => a.id === m));

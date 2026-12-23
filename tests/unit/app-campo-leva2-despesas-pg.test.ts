@@ -222,7 +222,7 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       expect((await chamar("alertas", "GET")).json.despesasCampo).toBe(0);
       expect((await chamar("despesas-campo", "GET")).status).toBe(200);
       expect((await aprovar(await idDe("d3"))).status).toBe(403);
-      expect((await recusar(await idDe("d3"), { motivo: "Sem permissão" })).status).toBe(403);
+      expect((await recusar(await idDe("d3"), { motivo: "Sem permissão para esta ação. Fale com o administrador." })).status).toBe(403);
       comoEscritorio(permissoesTotais(), "uE2", "e2");
       expect((await chamar("despesas-campo", "GET")).json.despesas).toEqual([]);
       expect((await aprovar(await idDe("d3"))).status).toBe(404);

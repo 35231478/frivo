@@ -60,7 +60,7 @@ describe("a grade ao salvar", () => {
     const erros = Object.fromEntries(r.error!.issues.map((i) => [i.path.join("."), i.message]));
     expect(erros).toEqual({
       "capitulos.0.nome": MSG_NOME_CAPITULO, "capitulos.0.itens.0.descricao": MSG_DESCRICAO,
-      "capitulos.0.itens.1.quantidade": "Quantidade inválida.", "capitulos.0.itens.2.valorUnitario": "Valor inválido.",
+      "capitulos.0.itens.1.quantidade": "Quantidade inválida. Confira o campo.", "capitulos.0.itens.2.valorUnitario": "Valor inválido. Confira o campo.",
     });
   });
   it(`até ${MAX_ITENS_PLANILHA} itens na planilha inteira (somando os capítulos)`, () => {

@@ -267,7 +267,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErroForm(d.erro ?? "Não foi possível adicionar a atividade.");
+        setErroForm(d.erro ?? "Não foi possível adicionar a atividade. Tente de novo.");
         if (res.status === 409 && Array.isArray(d.conflitos)) setConflitosNova(d.conflitos.map((c: { equipamentoId: string }) => c.equipamentoId));
         return;
       }
@@ -306,7 +306,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       onMudou?.();
     } else {
       const e = await res.json().catch(() => ({}));
-      setErroStatus(e?.erro ?? "Não foi possível mudar a situação da atividade.");
+      setErroStatus(e?.erro ?? "Não foi possível mudar a situação da atividade. Tente de novo.");
       if (e?.semEquipamento) setTravadaSemEquip(atividadeId);
     }
   }

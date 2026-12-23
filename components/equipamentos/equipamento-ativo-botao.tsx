@@ -71,7 +71,7 @@ export function EquipamentoAtivoBotao({
           });
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
-        toast(e.erro ?? "Não foi possível alterar o equipamento.", "erro");
+        toast(e.erro ?? "Não foi possível alterar o equipamento. Tente de novo.", "erro");
         return;
       }
       const d = await res.json().catch(() => ({}));

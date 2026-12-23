@@ -102,7 +102,7 @@ export function InativarRegistro({
       const res = await fetch(`${url}/impacto`, { cache: "no-store" });
       const d = await res.json().catch(() => null);
       if (res.ok && d) setImpacto(d);
-      else setErro(d?.erro ?? "Não foi possível verificar os vínculos.");
+      else setErro(d?.erro ?? "Não foi possível verificar os vínculos. Tente de novo.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setChecando(false); }
   }
 
@@ -113,7 +113,7 @@ export function InativarRegistro({
         ? await fetch(url, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...corpoInativar, motivo, ...(inativarUsuario && { inativarUsuario: true }) }) })
         : await fetch(url, { method: reativarCom.metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(reativarCom.corpo) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível concluir a ação."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível concluir a ação. Tente de novo."); return; }
       if (d.aviso) { setErro(d.aviso); return; } // concluiu em parte: mostra o que faltou
       fechar();
       // "Veículo inativado." / "Equipe reativada." — toda gravação avisa

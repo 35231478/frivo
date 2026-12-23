@@ -59,10 +59,10 @@ describe("OS › Conversa no escritório (CHAT-1: a mesma conversa da tela Conve
   });
 
   it("o erro da leitura aparece como erro (não como 'Nenhuma mensagem')", async () => {
-    respostas["GET /api/conversas/os1"] = { status: 403, corpo: { erro: "Sem permissão" } };
+    respostas["GET /api/conversas/os1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     const { ComentariosOs } = await import("@/components/os/comentarios-os");
     await montar(createElement(ComentariosOs, { osId: "os1", podeResponder: false }));
-    expect(txt($("[data-mensagens] [role='alert']"))).toBe("Sem permissão");
+    expect(txt($("[data-mensagens] [role='alert']"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect($("[data-sem-mensagens]")).toBeNull();
   });
 

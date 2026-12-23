@@ -19,7 +19,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const user = guard.session.user!;
   const edita = pode(user.permissoes as Permissoes, "pmoc", "editar", user.role);
   const dados = await ocorrenciasDoPlano(id, user.empresaId, edita && pode(user.permissoes as Permissoes, "ordens", "visualizar", user.role), filtroOrdens(user));
-  if (!dados) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
+  if (!dados) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   // Item 3: gerar o orçamento pede também "Orçamentos › Criar"; a OS corretiva, "OS › Criar"
   const permissoes = user.permissoes as Permissoes;
   const gerar = { orcamento: edita && pode(permissoes, "orcamentos", "criar", user.role) && (await temModulo(user.empresaId, "orcamentos")), os: edita && pode(permissoes, "ordens", "criar", user.role) };
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const parsed = ocorrenciaSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Revise os campos e tente de novo." }, { status: 400 });
   const user = guard.session.user!;
   return responder(() => criarOcorrencia(id, { empresaId: user.empresaId, usuarioId: user.id, escopoOrdens: filtroOrdensQueVe(user) }, parsed.data), 201);
 }

@@ -73,7 +73,7 @@ export function ComprasSecao({ ordemServicoId, orcamentoId, projetoId, versaoExt
     setAberto(id);
     const r = await fetch(`/api/pedidos-compra/${id}`, { cache: "no-store" }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
-    if (!r?.ok || !d) { setErroAbrir(d?.erro ?? "Não foi possível abrir o pedido."); return; }
+    if (!r?.ok || !d) { setErroAbrir(d?.erro ?? "Não foi possível abrir o pedido. Tente de novo."); return; }
     setDetalhe((m) => ({ ...m, [id]: d }));
   }
 

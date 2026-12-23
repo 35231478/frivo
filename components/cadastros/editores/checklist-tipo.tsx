@@ -128,7 +128,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
         }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível salvar o checklist." }); return; }
+      if (!res.ok) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível salvar o checklist. Tente de novo." }); return; }
       setItens(d.itens.map(daApi)); setSujo(false);
       if (Array.isArray(d.modelos)) setModelos(d.modelos);
       setMsg({ tipo: "ok", texto: "Checklist salvo. Vale para as próximas respostas das OS." });
@@ -359,7 +359,7 @@ function ModalModelo({ tipoId, tiposOs, modelo, temGeral, modelos, onFechar, onS
     try {
       const r = await fetch(url, { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar o modelo."); return null; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar o modelo. Tente de novo."); return null; }
       return d as { id?: string };
     } catch { setErro("Sem conexão. Tente de novo."); return null; } finally { setSalvando(false); }
   }

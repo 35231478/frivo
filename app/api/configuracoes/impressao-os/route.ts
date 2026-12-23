@@ -41,21 +41,21 @@ export async function PUT(req: NextRequest) {
   const corpo = await req.json().catch(() => null);
   // Leva J: "Mostrar especialidades do técnico" vai junto das seções (opcional; sem ele, fica como está)
   const { mostrarEspecialidadesTecnico: esp, modelosPorTipo: modelosBrutos, fotosPorTipo: fotosBrutas, higienizacao: higBruta, ...secoes } = corpo && typeof corpo === "object" ? corpo as Record<string, unknown> : {} as Record<string, unknown>;
-  if (esp !== undefined && typeof esp !== "boolean") return NextResponse.json({ erro: "Configuração inválida." }, { status: 400 });
+  if (esp !== undefined && typeof esp !== "boolean") return NextResponse.json({ erro: "Configuração inválida. Revise os campos e tente de novo." }, { status: 400 });
   const parsed = configRelatorioSchema.safeParse(secoes);
-  if (!parsed.success) return NextResponse.json({ erro: "Configuração inválida." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Configuração inválida. Revise os campos e tente de novo." }, { status: 400 });
   // R4 (opcionais): o modelo do relatório de cada tipo de OS e o padrão da higienização
   const modelos = modelosBrutos === undefined ? null : modelosSchema.safeParse(modelosBrutos);
-  if (modelos && !modelos.success) return NextResponse.json({ erro: "Configuração inválida." }, { status: 400 });
+  if (modelos && !modelos.success) return NextResponse.json({ erro: "Configuração inválida. Revise os campos e tente de novo." }, { status: 400 });
   const fotos = fotosBrutas === undefined ? null : fotosSchema.safeParse(fotosBrutas);
-  if (fotos && !fotos.success) return NextResponse.json({ erro: "Configuração inválida." }, { status: 400 });
+  if (fotos && !fotos.success) return NextResponse.json({ erro: "Configuração inválida. Revise os campos e tente de novo." }, { status: 400 });
   const hig = higBruta === undefined ? null : higienizacaoSchema.safeParse(higBruta);
-  if (hig && !hig.success) return NextResponse.json({ erro: "Configuração inválida." }, { status: 400 });
+  if (hig && !hig.success) return NextResponse.json({ erro: "Configuração inválida. Revise os campos e tente de novo." }, { status: 400 });
   const modelosPorTipo = modelos?.data ?? null, fotosPorTipo = fotos?.data ?? null, higienizacao = hig?.data ?? null;
   // O tipo de OS precisa ser desta empresa (o de outra: recusa inteira, nada grava)
   const idsTipos = [...new Set([...Object.keys(modelosPorTipo ?? {}), ...Object.keys(fotosPorTipo ?? {})])];
   if (idsTipos.length && (await prisma.tipoOs.count({ where: { id: { in: idsTipos }, empresaId } })) !== idsTipos.length)
-    return NextResponse.json({ erro: "Tipo de OS inválido." }, { status: 400 });
+    return NextResponse.json({ erro: "Tipo de OS inválido. Escolha outro." }, { status: 400 });
 
   const extra = esp === undefined ? {} : { mostrarEspecialidadesTecnico: esp };
   const gravar = { relatorioOsConfig: parsed.data, ...extra, ...(higienizacao ? { relatorioHigienizacao: higienizacao } : {}) };

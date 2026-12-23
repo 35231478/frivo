@@ -34,7 +34,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
     where: { id, empresaId },
     include: { contratoGerado: { select: { id: true, numero: true } } },
   });
-  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
 
   // Idempotência
   if (orcamento.contratoGerado) {

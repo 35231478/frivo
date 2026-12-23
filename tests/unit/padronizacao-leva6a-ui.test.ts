@@ -63,7 +63,7 @@ const dica = (rotulo: string) => {
   const b = $(`[data-dica][aria-label="Ajuda: ${rotulo}"]`);
   return b ? txt(document.getElementById(b.getAttribute("aria-describedby") ?? "")) : null;
 };
-const RECUSA = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+const RECUSA = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
 
 beforeAll(async () => {
   // Avisos primeiro e sozinho: importar em paralelo cria duas cópias do módulo simulado
@@ -307,7 +307,7 @@ describe("Leva 6A — /contratos/reajustes: a decisão é de quem edita contrato
     respostas["POST /api/contratos/ct1/reajuste"] = RECUSA;
     await abrirReajustes(montarPermissoes({ contratos: ["editar"] }));
     await clicar($("[data-adiar='ct1']"));
-    expect(await toasts()).toEqual([["Sem permissão para esta ação", "erro"]]);
+    expect(await toasts()).toEqual([["Sem permissão para esta ação. Fale com o administrador.", "erro"]]);
     expect(txt($("[data-situacao]"))).toBe("Para aplicar");
     expect(nav.refresh).not.toHaveBeenCalled();
   });

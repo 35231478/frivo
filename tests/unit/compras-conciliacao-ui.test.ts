@@ -200,10 +200,10 @@ describe("painel da NF lançada", () => {
   });
 
   it("Desvincular com erro: aviso de erro e não recarrega", async () => {
-    respostas["DELETE /api/compras/notas/n1/vinculos?pedidoId=pcA"] = { status: 403, corpo: { erro: "Sem permissão" } };
+    respostas["DELETE /api/compras/notas/n1/vinculos?pedidoId=pcA"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await painel();
     await clicar($('[data-desvincular-pedido="pcA"]'));
-    expect(avisos.toasts.at(-1)).toEqual(["Sem permissão", "erro"]);
+    expect(avisos.toasts.at(-1)).toEqual(["Sem permissão para esta ação. Fale com o administrador.", "erro"]);
     expect(nav.refresh).not.toHaveBeenCalled();
   });
 

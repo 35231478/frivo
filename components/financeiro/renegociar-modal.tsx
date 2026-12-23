@@ -81,7 +81,7 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
         }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível renegociar."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível renegociar. Tente de novo."); return; }
       toast(`Renegociação ${d.numero} criada: ${formatarMoeda(d.total)}${planoFinal.length > 1 ? ` em ${planoFinal.length} parcelas` : ""}.`, "sucesso");
       onPronto();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

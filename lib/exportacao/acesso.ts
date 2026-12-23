@@ -14,7 +14,7 @@ export async function exigirAdminExportacao(): Promise<
   | { ok: false; resposta: NextResponse }
 > {
   const session = await auth();
-  if (!session?.user?.id || !session.user.empresaId) return { ok: false, resposta: NextResponse.json({ erro: "Não autorizado" }, { status: 401 }) };
+  if (!session?.user?.id || !session.user.empresaId) return { ok: false, resposta: NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 }) };
   const u = await prisma.usuario.findFirst({
     where: { id: session.user.id, empresaId: session.user.empresaId, ativo: true },
     select: { id: true, nome: true, role: true },

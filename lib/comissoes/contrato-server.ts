@@ -326,7 +326,7 @@ export const MSG_MESMO_VENDEDOR_CONTRATO = "Este já é o vendedor do contrato."
 export async function trocarVendedorDoContrato(o: { empresaId: string; contratoId: string; vendedorId: string; motivo: string; quem: { id: string; nome: string } }):
   Promise<{ ok: true; vendedor: { id: string; nome: string } } | { ok: false; status: number; erro: string }> {
   const ct = await prisma.contrato.findFirst({ where: { id: o.contratoId, empresaId: o.empresaId }, select: { id: true, status: true, vendedorId: true, vendedor: { select: { nome: true } } } });
-  if (!ct) return { ok: false, status: 404, erro: "Contrato não encontrado" };
+  if (!ct) return { ok: false, status: 404, erro: "Contrato não encontrado. Atualize a página." };
   const novo = await prisma.usuario.findFirst({ where: { id: o.vendedorId, empresaId: o.empresaId, ativo: true }, select: { id: true, nome: true } });
   if (!novo) return { ok: false, status: 400, erro: MSG_VENDEDOR_INVALIDO };
   if (ct.vendedorId === novo.id) return { ok: false, status: 400, erro: MSG_MESMO_VENDEDOR_CONTRATO };

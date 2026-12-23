@@ -353,7 +353,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
       ["editar a conta com escopo", () => chamar(R.conta, "PUT", { id: conta.id }, { valorTotal: 1, escopo: "ESTA_E_PROXIMAS" })],
     ] as const) {
       const r = await chamada();
-      expect([nome, r.status, r.json?.erro]).toEqual([nome, 403, "Sem permissão para esta ação"]);
+      expect([nome, r.status, r.json?.erro]).toEqual([nome, 403, "Sem permissão para esta ação. Fale com o administrador."]);
     }
     expect(await retrato()).toEqual(antes);
   });

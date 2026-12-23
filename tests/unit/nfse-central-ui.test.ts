@@ -40,7 +40,7 @@ beforeEach(() => {
     // A preferência da tabela (larguras/colunas) não entra na conta: ninguém tem uma guardada
     if (url.startsWith("/api/preferencias/")) return new Response(JSON.stringify({ valor: null }), { status: 200, headers: { "Content-Type": "application/json" } });
     chamadas.push({ url, metodo });
-    const r = respostas[`${metodo} ${url}`] ?? { status: 404, corpo: { erro: "Nota não encontrada." } };
+    const r = respostas[`${metodo} ${url}`] ?? { status: 404, corpo: { erro: "Nota não encontrada. Atualize a página." } };
     return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
   }));
 });
@@ -409,7 +409,7 @@ describe("gaveta de detalhes", () => {
     await act(async () => root.unmount()); caixa.remove();
     await tela();
     await clicar($('[data-acao="detalhes"]', linhaTabela("nC")));
-    expect(txt($("[data-gaveta-erro]", document.body))).toBe("Nota não encontrada.");
+    expect(txt($("[data-gaveta-erro]", document.body))).toBe("Nota não encontrada. Atualize a página.");
   });
 
   it("enviando com aviso do envio (sem resposta ainda): não aparece como 'motivo da rejeição'; reconsultar no rodapé", async () => {

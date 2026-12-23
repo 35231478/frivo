@@ -13,7 +13,7 @@ import { temModulo } from "@/lib/modulos/servidor";
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   const semApp = await exigirModuloNaApi(session.user.empresaId, "app-tecnico");
   if (semApp) return semApp;
   const semCache = { headers: { "Cache-Control": "private, no-store" } };

@@ -186,7 +186,7 @@ export function validarRegraIss(e: Record<string, unknown>): { ok: true; dados: 
   if (!ufValida(uf)) return { ok: false, erro: "Informe a UF (sigla do estado)." };
   const bruta = e.aliquotaISS;
   const aliquotaISS = bruta == null || bruta === "" ? null : Number(String(bruta).replace(",", "."));
-  if (aliquotaISS != null && !Number.isFinite(aliquotaISS)) return { ok: false, erro: "Alíquota de ISS inválida." };
+  if (aliquotaISS != null && !Number.isFinite(aliquotaISS)) return { ok: false, erro: "Alíquota de ISS inválida. Confira o campo." };
   const erroIss = erroAliquota(aliquotaISS);
   if (erroIss) return { ok: false, erro: erroIss };
   const ibge = texto(e.codigoIbge).replace(/\D/g, "");

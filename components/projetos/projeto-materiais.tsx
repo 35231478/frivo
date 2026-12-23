@@ -41,7 +41,7 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
     setErro("");
     const r = await fetch(`/api/projetos/${projeto.id}/materiais?horizonte=${h}`, { cache: "no-store" }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
-    if (!r?.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar os materiais."); return; }
+    if (!r?.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar os materiais. Tente de novo."); return; }
     setDados(d);
   }, [projeto.id]);
   useEffect(() => { void carregar(horizonte); }, [carregar, horizonte]);
@@ -63,7 +63,7 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
     try {
       const r = await fetch(`/api/projetos/${projeto.id}/materiais/compra`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ horizonte }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível solicitar a compra.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível solicitar a compra. Tente de novo.", "erro"); return; }
       const n = d.pedido?.numero ?? "";
       toast(d.acao === "criado" ? `Pedido ${n} solicitado.` : d.acao === "acrescentado" ? `Faltantes acrescentados ao pedido ${n}.` : `Já está tudo pedido${n ? ` (${n})` : ""}.`, d.acao === "nada" ? "info" : undefined);
       setVersaoPedidos((v) => v + 1);

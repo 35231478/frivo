@@ -203,9 +203,9 @@ describe("PMOC › Ocorrências: a lista", () => {
     expect($("[data-resumo-ocorrencias]"), "sem ocorrência, o vazio da lista já diz isso: sem a frase repetida no topo").toBeNull();
     expect($("[data-limpar-filtros]")).toBeNull();
     expect(($("[data-nova-ocorrencia]") as HTMLButtonElement).disabled).toBe(false);
-    responder(`GET ${URL_L}`, { erro: "Sem permissão para esta ação" }, 403);
+    responder(`GET ${URL_L}`, { erro: "Sem permissão para esta ação. Fale com o administrador." }, 403);
     await abrir();
-    expect(texto($("[data-erro-ocorrencias]"))).toBe("Sem permissão para esta ação");
+    expect(texto($("[data-erro-ocorrencias]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(naLista()).toEqual([]);
     expect(($("[data-nova-ocorrencia]") as HTMLButtonElement).disabled).toBe(true); // sem a lista não dá para registrar
   });
@@ -336,7 +336,7 @@ describe("PMOC › Ocorrências: registrar", () => {
     expect(naLista()).toHaveLength(4);
     responder(`POST ${URL_L}`, {}, 500);
     await clicar($("[data-salvar-ocorrencia]"));
-    expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("Não foi possível salvar a ocorrência.");
+    expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("Não foi possível salvar a ocorrência. Tente de novo.");
     await clicar($$(`${M} button`).find((b) => texto(b) === "Cancelar"));
     expect($(M)).toBeNull();
     expect(mudancas).toEqual([3]);
@@ -376,7 +376,7 @@ describe("PMOC › Ocorrências: foto ou anexo", () => {
     await abrir();
     await clicar($("[data-nova-ocorrencia]"));
     await escolher(arquivo("laudo.pdf", "application/pdf", 3 * 1024 * 1024 + 1));
-    expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("Anexo acima de 3 MB.");
+    expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("Anexo acima de 3 MB. Envie um arquivo menor.");
     expect($(`${M} [data-anexo-formulario]`)).toBeNull();
     await escolher(arquivo("laudo.pdf", "application/pdf", 3 * 1024 * 1024));
     expect(texto($(`${M} [data-anexo-formulario]`))).toBe("laudo.pdfa salvar");
@@ -389,7 +389,7 @@ describe("PMOC › Ocorrências: foto ou anexo", () => {
     await clicar($("[data-nova-ocorrencia]"));
     reducao.fn.mockResolvedValueOnce({ imagem: { dataUrl: "data:image/jpeg;base64,AAAA", largura: 1, altura: 1, bytes: 3 * 1024 * 1024 + 1 }, qualidade: {} });
     await escolher(arquivo("enorme.jpg", "image/jpeg"));
-    expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("Anexo acima de 3 MB.");
+    expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("Anexo acima de 3 MB. Envie um arquivo menor.");
     expect($(`${M} [data-anexo-formulario]`)).toBeNull();
   });
 
@@ -404,7 +404,7 @@ describe("PMOC › Ocorrências: foto ou anexo", () => {
     expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("O anexo deve ser foto (JPG ou PNG) ou PDF.");
     expect($(`${M} [data-anexo-formulario]`)).toBeNull();
     await escolher(arquivo("foto.png", "image/png", 3 * 1024 * 1024 + 1));
-    expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("Anexo acima de 3 MB.");
+    expect(texto($(`${M} [data-erro-ocorrencia]`))).toBe("Anexo acima de 3 MB. Envie um arquivo menor.");
     await escolher(arquivo("foto.png", "image/png"));
     expect(texto($(`${M} [data-anexo-formulario]`))).toBe("foto.pnga salvar");
     expect($(`${M} [data-erro-ocorrencia]`)).toBeNull();
@@ -566,9 +566,9 @@ describe("PMOC › Ocorrências: excluir e restaurar", () => {
   it("erro ao excluir fica no diálogo e a ocorrência continua na lista", async () => {
     await abrir();
     await clicar(linha("ruido")!.querySelector("[data-excluir]"));
-    responder(`DELETE ${url("ruido")}`, { erro: "Sem permissão para esta ação" }, 403);
+    responder(`DELETE ${url("ruido")}`, { erro: "Sem permissão para esta ação. Fale com o administrador." }, 403);
     await clicar($("[data-confirmar-excluir]"));
-    expect(texto($(`${X} [data-erro-ocorrencia]`))).toBe("Sem permissão para esta ação");
+    expect(texto($(`${X} [data-erro-ocorrencia]`))).toBe("Sem permissão para esta ação. Fale com o administrador.");
     expect(naLista()).toContain("ruido");
   });
 

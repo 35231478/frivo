@@ -115,7 +115,7 @@ export default function NovaOrdemPage() {
     if (retornoId) {
       fetch(`/api/retornos/${encodeURIComponent(retornoId)}/preenchimento`).then(async (r) => {
         const d = await r.json().catch(() => null);
-        if (!r.ok || !d) { erros.definirGeral(d?.erro ?? "Retorno não encontrado."); return; }
+        if (!r.ok || !d) { erros.definirGeral(d?.erro ?? "Retorno não encontrado. Atualize a página."); return; }
         setRetorno({ id: d.id, rotulo: d.rotulo });
         setClienteId(d.clienteId);
         if (d.tipoOsId) setTipoOsId(d.tipoOsId);

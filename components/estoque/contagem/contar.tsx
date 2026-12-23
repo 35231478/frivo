@@ -51,7 +51,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
     fetch(`/api/estoque/contagens/${contagemId}?para=contar`, { cache: "no-store" })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) { if (r.status !== 0) setFalhaCarga(j.erro ?? "Não foi possível abrir a contagem."); return; }
+        if (!r.ok) { if (r.status !== 0) setFalhaCarga(j.erro ?? "Não foi possível abrir a contagem. Tente de novo."); return; }
         setDados(j); gravar(chaveDados(contagemId), j);
       })
       .catch(() => { if (!copia) setFalhaCarga("Sem sinal e sem cópia desta contagem no aparelho."); });
@@ -113,7 +113,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
     e.preventDefault();
     if (!atual) return;
     const q = lerQuantidade(valor);
-    if (q == null) { setErro("Quantidade inválida."); return; }
+    if (q == null) { setErro("Quantidade inválida. Confira o campo."); return; }
     const f = enfileirar(fila, { produtoId: atual.produtoId, quantidade: q, contadoEm: new Date().toISOString() });
     mudarFila(f);
     if (!itens.some((i) => i.produtoId === atual.produtoId)) setDados((d) => (d ? { ...d, itens: [...d.itens, atual] } : d));

@@ -79,7 +79,7 @@ export function ConteudoRelatorioAtividade({ osId, atividadeId }: { osId: string
     setAberto(true); setErro(""); setSalvo(false); setCarregando(true);
     try {
       const r = await fetch(url);
-      if (!r.ok) { setErro("Não foi possível abrir o relatório desta atividade."); return; }
+      if (!r.ok) { setErro("Não foi possível abrir o relatório desta atividade. Tente de novo."); return; }
       carregar(await r.json());
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
   }

@@ -44,7 +44,7 @@ export function EmailTemplatesClient() {
       const r = await fetch("/api/email/templates");
       if (!r.ok) { setErroCarga(await erroDaResposta(r, "Não foi possível carregar os modelos de e-mail.")); return; }
       const d = await r.json().catch(() => null);
-      if (!Array.isArray(d)) { setErroCarga("Não foi possível carregar os modelos de e-mail."); return; }
+      if (!Array.isArray(d)) { setErroCarga("Não foi possível carregar os modelos de e-mail. Tente de novo."); return; }
       setTemplates(d);
     } catch { setErroCarga("Sem conexão: os modelos de e-mail não foram carregados. Tente de novo."); } finally { setCarregando(false); }
   }

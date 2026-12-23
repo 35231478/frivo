@@ -292,7 +292,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     try {
       const res = await fetch(`/api/pmocs/${pmoc.id}/aviso`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar a ciência."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível registrar a ciência. Tente de novo."); return; }
       setCiente(d.tipo); setHistoricoVersao((v) => v + 1);
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setDandoCiencia(false); }
@@ -710,7 +710,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
     try {
       const res = await fetch(`/api/pmocs/${pmoc.id}/equipamentos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ equipamentoIds: ids }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { onErro(d.erro ?? "Não foi possível adicionar."); return; }
+      if (!res.ok) { onErro(d.erro ?? "Não foi possível adicionar. Tente de novo."); return; }
       onAtualizar(d); setSelecionados(new Set());
     } catch { onErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }
@@ -726,7 +726,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
     try {
       const res = await fetch(`/api/pmocs/${pmoc.id}/equipamentos?equipamentoId=${e.id}`, { method: "DELETE" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { onErro(d.erro ?? "Não foi possível remover."); return; }
+      if (!res.ok) { onErro(d.erro ?? "Não foi possível remover. Tente de novo."); return; }
       onAtualizar(d);
     } catch { onErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }

@@ -17,7 +17,7 @@ const centavos = (n: number) => Math.round(n * 100) / 100;
 async function contaTravada(tx: Tx, empresaId: string, contaId: string) {
   await tx.$queryRaw`SELECT id FROM contas_pagar WHERE id = ${contaId} AND empresa_id = ${empresaId} FOR UPDATE`;
   const conta = await tx.contaPagar.findFirst({ where: { id: contaId, empresaId } });
-  if (!conta) throw new ErroConta(404, "Não encontrada");
+  if (!conta) throw new ErroConta(404, "Registro não encontrado. Atualize a página.");
   return conta;
 }
 

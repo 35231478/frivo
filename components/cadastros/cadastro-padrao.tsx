@@ -108,7 +108,7 @@ export async function salvarCadastro(entidade: EntidadeCadastro, id: string | nu
     });
     const d = await res.json().catch(() => null);
     // `campos` (ERRO NO CAMPO): o editor próprio marca o campo certo (e-mail de login em uso, nome repetido…)
-    if (!res.ok || !d?.id) return { ok: false, erro: d?.erro ?? "Não foi possível salvar.", ...(d?.campos ? { campos: d.campos } : {}) };
+    if (!res.ok || !d?.id) return { ok: false, erro: d?.erro ?? "Não foi possível salvar. Tente de novo.", ...(d?.campos ? { campos: d.campos } : {}) };
     return { ok: true, item: d };
   } catch { return { ok: false, erro: "Erro de conexão: nada foi salvo." }; }
 }

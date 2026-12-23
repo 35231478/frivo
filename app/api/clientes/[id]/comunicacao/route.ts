@@ -10,14 +10,14 @@ type Params = { params: Promise<{ id: string }> };
 // Lista as preferências de comunicação do cliente (contato × tipo × canal).
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "visualizar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id } = await params;
   const empresaId = session.user!.empresaId;
 
   const cliente = await prisma.cliente.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
 
   const preferencias = await prisma.comunicacaoPreferencia.findMany({
     where: { clienteId: id, empresaId },
@@ -30,14 +30,14 @@ export async function GET(_: NextRequest, { params }: Params) {
 // Substitui todas as preferências de comunicação do cliente (bulk replace).
 export async function PUT(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Acesso não autorizado. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id } = await params;
   const empresaId = session.user!.empresaId;
 
   const cliente = await prisma.cliente.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
 
   const parsed = comunicacaoPreferenciasSchema.safeParse(await req.json());
   if (!parsed.success) {
