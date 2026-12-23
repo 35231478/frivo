@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/ui/avisos";
 import { useEffect, useRef, useState } from "react";
 import { Camera, Loader2, Mic, Square, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -78,6 +79,8 @@ export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, d
   const ref = useRef<HTMLInputElement>(null);
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // No rodapé (rótulo curto) não há linha para o aviso: ele espremia os botões ao lado (23/12)
+  const avisar = (m: string) => { if (rotuloAcessivel) toast(m, "erro"); else setErro(m); };
   return (
     <>
       <button type="button" disabled={desabilitado || lendo} onClick={() => ref.current?.click()} aria-label={rotuloAcessivel}
@@ -93,7 +96,7 @@ export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, d
         e.target.value = "";
         if (!f) return;
         // Só pela câmera: arquivo antigo (galeria/pasta) é recusado — nada é gravado
-        if (soCamera && !fotoTiradaAgora(f)) { setErro(MSG_SO_CAMERA); return; }
+        if (soCamera && !fotoTiradaAgora(f)) { avisar(MSG_SO_CAMERA); return; }
         setErro(null);
         aoEscolher?.(f);
         if (!onFoto) return;
@@ -106,7 +109,7 @@ export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, d
             await onFoto(await processarFoto(f, config, marca, quando), { galeria: { tiradaEm: quando ? quando.toISOString() : null } });
           }
         } catch {
-          setErro("Não foi possível ler a foto. Tente de novo.");
+          avisar("Não foi possível ler a foto. Tente de novo.");
         } finally { setLendo(false); }
       }} />
     </>

@@ -53,7 +53,15 @@ export async function ligarCelular({ base, pessoa, email, pasta, tamanho = 390, 
   page.on("pageerror", (e) => cel.erros.push(`${hhmm()} ${String(e).slice(0, 200)}`));
   page.on("response", (r) => { if (r.status() >= 400 && r.status() !== 401) cel.respostas.push(`${hhmm()} ${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`); });
   cel.relogio = () => page.evaluate((d) => window.__acertar?.(d), deslocamento()).catch(() => {});
-  cel.internet = async (tem) => { cel.semSinal = !tem; await ctx.setOffline(!tem); };
+  // Sem internet. No WebKit do Playwright, setOffline também derruba as imagens do próprio aparelho (blob:), o que o iPhone
+  // de verdade não faz: lá a rede cai por aqui e o navegador é avisado
+  const semRede = (r) => r.abort("internetdisconnected");
+  cel.internet = async (tem) => {
+    cel.semSinal = !tem;
+    if (chromium) return ctx.setOffline(!tem);
+    if (tem) await ctx.unroute("http://**", semRede); else await ctx.route("http://**", semRede);
+    await page.evaluate((t) => { Object.defineProperty(navigator, "onLine", { configurable: true, get: () => t }); dispatchEvent(new Event(t ? "online" : "offline")); }, tem);
+  };
   cel.esperar = (ms) => page.waitForTimeout(ms);
   cel.print = async (nome) => { const d = path.join(pasta, "prints"); fs.mkdirSync(d, { recursive: true }); await page.screenshot({ path: path.join(d, `${tamanho}-${nome}.png`) }).catch(() => {}); };
   cel.texto = () => page.evaluate(() => document.body.innerText);

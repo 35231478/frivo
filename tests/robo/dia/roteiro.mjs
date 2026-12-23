@@ -161,10 +161,11 @@ as(15.75, "escritório", 17, "troca o técnico: sai a Elisa, entra o Fábio", as
 as(16, "Elisa", 17, "a internet volta depois da troca", async () => {
   await cel.Elisa.internet(true); await cel.Elisa.esperar(8000);
   nota(17, `fila da Elisa depois de voltar: ${JSON.stringify(await filaDoCelular(cel.Elisa))}; tela: ${(await cel.Elisa.texto()).replace(/\s+/g, " ").slice(0, 220)}`, "Elisa");
-  await cel.Elisa.print("trocado-elisa");
+  await cel.Elisa.print("trocado-elisa"); await P.irAoDia(cel.Elisa); await cel.Elisa.esperar(3000); await cel.Elisa.print("trocado-elisa-dia");
 });
-as(16.5, "Fábio", 18, "preventiva simples", inteira("Fábio", 18));
-as(17, "Fábio", 17, "termina a OS que era da Elisa", async () => { await cel["Fábio"].page.reload(); await cel["Fábio"].esperar(1500); await chegarEm("Fábio", 17); await cel["Fábio"].print("trocado-fabio"); await lote("Fábio", 17, 1, 1); await fechar("Fábio", 17); });
+// (a 17 chegou ao Fábio já em andamento: ele termina primeiro; com ela aberta, a 18 pediria para pausar)
+as(17.25, "Fábio", 18, "preventiva simples", inteira("Fábio", 18));
+as(16.5, "Fábio", 17, "termina a OS que era da Elisa", async () => { await cel["Fábio"].page.reload(); await cel["Fábio"].esperar(1500); await chegarEm("Fábio", 17); await cel["Fábio"].print("trocado-fabio"); await lote("Fábio", 17, 1, 1); await fechar("Fábio", 17); });
 
 // Equipe 4: cliente ausente e técnico trocado antes de chegar
 as(8, "Gustavo", 19, "corretiva", inteira("Gustavo", 19));
