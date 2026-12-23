@@ -46,6 +46,8 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { BotoesTopoNotas, LoteNotas } from "@/components/fiscal/lote-notas";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { SituacaoEmissao } from "@/components/fiscal/situacao-emissao";
+import { abrirCancelamentoNfse, CancelarNfse } from "@/components/fiscal/cancelar-nfse";
+import { MSG_CANCELAR, pedidoEmAndamento, rotuloDoPedido } from "@/lib/nfse/cancelamento";
 import type { SituacaoEmissaoTela } from "@/lib/nfse/situacao-emissao-server";
 
 /**
@@ -115,7 +117,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       const r = await fetch(`/api/fiscal/notas/${id}/consultar`, { method: "POST" });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível consultar o PlugNotas.", "erro"); return; }
-      toast(d.status === "CONCLUIDO" ? "Nota autorizada." : d.status === "REJEITADO" ? "A prefeitura rejeitou a nota." : "Status consultado no PlugNotas.", d.status === "REJEITADO" ? "erro" : "sucesso");
+      toast(d.status === "CONCLUIDO" ? "Nota emitida." : d.status === "REJEITADO" ? "A prefeitura rejeitou a nota." : "Situação consultada no PlugNotas.", d.status === "REJEITADO" ? "erro" : "sucesso");
       setVersaoDetalhe((v) => v + 1);
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setConsultando(null); }
@@ -192,7 +194,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       <div className="print:hidden">
       <BarraFiltros
         periodo={<BarraPeriodo rotulo="Data da nota" periodo={filtros.periodo} navegar={navegar} permitirTodos dica="Pela data de autorização da nota (ou de envio, se ainda não autorizada)." />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar notas" carregando={pendente} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         paramBusca="q" navegar={navegar}
         filtros={[
           { id: "situacao", label: "Situação", params: ["situacao"], render: () => (
@@ -325,6 +327,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
         <BarraAcoesMassa pedido={emitirFaturas ? { acao: "emitir-nfse", ids: emitirFaturas } : null} onPedidoFechado={() => { setEmitirFaturas(null); limpar(); }}
           previa={() => <>{plural(selecionados.size, "nota selecionada", "notas selecionadas")}, {comFalha} com falha. As outras ficam como estão.</>} />
       </SelecaoMassaProvider>
+      <CancelarNfse onMudou={() => setVersaoDetalhe((v) => v + 1)} />
     </div>
   );
 }
@@ -344,6 +347,7 @@ function Situacao({ n }: { n: NotaLinha }) {
       {falhou && n.motivo && (
         <p className="text-xs text-atrasado-texto line-clamp-2 flex gap-1" title={n.motivo} data-motivo><AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />{n.motivo}</p>
       )}
+      {rotuloDoPedido(n.status, n.cancelamentoStatus) && <p className="text-xs text-atencao-texto" data-pedido-cancelamento={n.cancelamentoStatus}>{rotuloDoPedido(n.status, n.cancelamentoStatus)}</p>}
     </div>
   );
 }
@@ -384,6 +388,7 @@ function AcoesNota({ n, onDetalhes, onReconsultar, onExcluir, consultando }: { n
   const modulos = useModulos();
   const a = somenteLeitura ? acoesDeLeitura(acoesDaNota(n)) : acoesDaNota(n);
   const comFalha = notaComFalha(n.status);
+  const podeCancelar = pode("financeiro", "cancelarNfse");
   return (
     <div className="inline-flex items-center gap-1">
       <MenuAcoes ocupado={consultando}>
@@ -395,10 +400,10 @@ function AcoesNota({ n, onDetalhes, onReconsultar, onExcluir, consultando }: { n
             {/* A nota com falha não tem arquivo (a prefeitura não autorizou): os itens saem, como no Conta Azul */}
             {!comFalha && <ItemMenu icone={Download} href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} novaAba desabilitado={!a.pdf} motivo={motivoSemArquivo(n.status, "pdf")} id="pdf">Baixar DANFSE (PDF)</ItemMenu>}
             {!comFalha && <ItemMenu icone={Download} href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} desabilitado={!a.xml} motivo={motivoSemArquivo(n.status, "xml")} id="xml">Baixar XML</ItemMenu>}
-            {a.reconsultar && <ItemMenu icone={RefreshCw} onClick={() => { fechar(); onReconsultar(); }} id="reconsultar">Reconsultar status</ItemMenu>}
+            {a.reconsultar && <ItemMenu icone={RefreshCw} onClick={() => { fechar(); onReconsultar(); }} id="reconsultar">Reconsultar situação</ItemMenu>}
             {a.reemitir && <ItemMenu icone={RotateCcw} href={a.reemitir} id="reemitir">Corrigir e reemitir</ItemMenu>}
             {(a.cancelar || a.excluir) && <SeparadorMenu />}
-            {a.cancelar && <ItemMenu icone={Ban} desabilitado motivo="Em breve: o cancelamento pelo PlugNotas ainda não está disponível." perigo id="cancelar">Cancelar nota</ItemMenu>}
+            {a.cancelar && <ItemMenu icone={Ban} onClick={() => { fechar(); abrirCancelamentoNfse(n.id); }} desabilitado={!podeCancelar} motivo={MSG_CANCELAR.semPermissao} perigo={!pedidoEmAndamento(n.cancelamentoStatus)} id="cancelar">{pedidoEmAndamento(n.cancelamentoStatus) ? MSG_CANCELAR.ver : MSG_CANCELAR.menu}</ItemMenu>}
             {a.excluir && <ItemMenu icone={Trash2} onClick={() => { fechar(); onExcluir(); }} perigo id="excluir">{MSG_EXCLUIR_NOTA.item}</ItemMenu>}
           </>
         )}
@@ -424,7 +429,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
   }, [id, versao]);
 
   const n = nota && nota.id === id ? nota : null;
-  const { somenteLeitura } = usePermissoes();
+  const { somenteLeitura, pode } = usePermissoes();
   const a = n ? (somenteLeitura ? acoesDeLeitura(acoesDaNota(n)) : acoesDaNota(n)) : null;
   const t = n?.tomador ?? null;
   const desc = n ? descricaoLc116(n.codigoLc116) : null;
@@ -437,6 +442,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
             <div className="flex flex-wrap items-center gap-2">
               <StatusPill tom={TOM_STATUS_NOTA[n.status] ?? "previsto"} data-gaveta-situacao={n.status}>{n.statusLabel}</StatusPill>
               <Ambiente a={n.ambiente} />
+              {rotuloDoPedido(n.status, n.cancelamentoStatus) && <span className="text-xs text-atencao-texto" data-gaveta-pedido-cancelamento>{rotuloDoPedido(n.status, n.cancelamentoStatus)}</span>}
             </div>
             {(n.status === "REJEITADO" || n.status === "INTERROMPIDO") && n.motivo && (
               <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} dados={{ "data-gaveta-motivo": "" }}
@@ -532,12 +538,13 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
 
             {a && (
               <div className="sticky bottom-0 -mx-5 -mb-5 px-5 py-3 border-t border-surface-border bg-white flex flex-wrap justify-end gap-2" data-gaveta-acoes>
-                {a.reconsultar && <button type="button" onClick={() => onReconsultar(n.id)} disabled={consultando} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reconsultar"><RefreshCw className={cn("w-4 h-4", consultando && "animate-spin")} /> Reconsultar status</button>}
+                {a.reconsultar && <button type="button" onClick={() => onReconsultar(n.id)} disabled={consultando} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reconsultar"><RefreshCw className={cn("w-4 h-4", consultando && "animate-spin")} /> Reconsultar situação</button>}
                 {a.reemitir && <Link prefetch={false} href={a.reemitir} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reemitir"><RotateCcw className="w-4 h-4" /> Corrigir e reemitir</Link>}
                 {a.pdf && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} target="_blank" rel="noreferrer" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="pdf"><Download className="w-4 h-4" /> PDF</a>}
                 {a.xml && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="xml"><Download className="w-4 h-4" /> XML</a>}
                 {a.origem && <Link prefetch={false} href={a.origem} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="origem"><ExternalLink className="w-4 h-4" /> Abrir origem</Link>}
                 {a.excluir && <button type="button" onClick={() => onExcluir(n.id)} disabled={consultando} className="btn-danger inline-flex items-center gap-1.5 text-sm" data-gaveta="excluir"><Trash2 className="w-4 h-4" /> Excluir</button>}
+                {a.cancelar && pode("financeiro", "cancelarNfse") && <button type="button" onClick={() => abrirCancelamentoNfse(n.id)} className={cn(pedidoEmAndamento(n.cancelamentoStatus) ? "btn-secondary" : "btn-danger", "inline-flex items-center gap-1.5 text-sm")} data-gaveta="cancelar"><Ban className="w-4 h-4" /> {pedidoEmAndamento(n.cancelamentoStatus) ? MSG_CANCELAR.ver : MSG_CANCELAR.menu}</button>}
               </div>
             )}
           </div>

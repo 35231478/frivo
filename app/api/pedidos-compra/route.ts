@@ -65,7 +65,6 @@ export async function GET(req: NextRequest) {
       where: { ...where, fornecedorId, ...(status ? {} : { status: { not: "CANCELADO" } }) },
       select: { id: true, numero: true },
       orderBy: { criadoEm: "desc" },
-      take: 50,
     });
     return NextResponse.json(resumo);
   }
@@ -82,7 +81,8 @@ export async function GET(req: NextRequest) {
       projeto: { select: { id: true, numero: true, titulo: true } },
     },
     orderBy: { criadoEm: "desc" },
-    take: 200,
+    // Dentro de uma OS, orçamento, obra ou situação: todos. Sem filtro, os 200 mais recentes (nenhuma tela pede a lista solta)
+    ...(ordemServicoId || orcamentoId || projetoId || status ? {} : { take: 200 }),
   });
   return NextResponse.json(pedidos);
 }

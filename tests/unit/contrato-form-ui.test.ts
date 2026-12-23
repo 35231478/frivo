@@ -749,7 +749,7 @@ describe("troca de status (visualização): cancelar pede Contratos › Excluir;
     return opcoesMenu().map((b) => b.querySelector("span span")?.textContent?.trim());
   };
   // A confirmação usa o Modal da casa (pontas soltas PR 3, N11): o título fica no cabeçalho do [data-modal]
-  const modal = () => [...document.querySelectorAll("h3")].find((h) => h.textContent?.startsWith("Mudar status para"))?.closest<HTMLElement>("[data-modal]") ?? null;
+  const modal = () => [...document.querySelectorAll("h3")].find((h) => h.textContent?.startsWith("Mudar a situação para"))?.closest<HTMLElement>("[data-modal]") ?? null;
   const confirmarBtn = () => [...modal()!.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Confirmar") as HTMLButtonElement;
 
   it("sem Contratos › Excluir, a opção Cancelado não aparece (as outras sim)", async () => {

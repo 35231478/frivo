@@ -81,7 +81,7 @@ export async function dadosDoColaborador(empresaId: string, tecnicoId: string, d
 export async function dadosPagamentoParaFicha(empresaId: string, tecnicoId: string) {
   const [c, trilha] = await Promise.all([
     dadosDoColaborador(empresaId, tecnicoId),
-    prisma.colaboradorPagamentoEvento.findMany({ where: { empresaId, tecnicoId }, orderBy: { criadoEm: "desc" }, take: 30, select: { id: true, criadoEm: true, detalhes: true, pixTrocado: true, usuarioId: true } }),
+    prisma.colaboradorPagamentoEvento.findMany({ where: { empresaId, tecnicoId }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, criadoEm: true, detalhes: true, pixTrocado: true, usuarioId: true } }),
   ]);
   if (!c) return null;
   const ids = [...new Set(trilha.map((t) => t.usuarioId).filter((x): x is string => !!x))];
@@ -169,7 +169,7 @@ async function categoriaDoGrupo(tx: Prisma.TransactionClient, empresaId: string)
 async function refazerConta(tx: Prisma.TransactionClient, empresaId: string, contaId: string, nome: string, semDespesas = "Sem despesas: todas foram antecipadas para contas próprias.") {
   const conta = await tx.contaPagar.findUniqueOrThrow({ where: { id: contaId }, select: { reembolsoTipo: true, categoriaId: true } });
   const ds = await tx.despesaCampo.findMany({
-    where: { reembolsoContaId: contaId, empresaId, status: "APROVADA" }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
+    where: { reembolsoContaId: contaId, empresaId, status: "APROVADA" }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
     select: { categoria: true, valor: true, data: true, descricao: true, ordemServico: { select: { numero: true, chamadoNumero: true } } },
   });
   if (!ds.length) {

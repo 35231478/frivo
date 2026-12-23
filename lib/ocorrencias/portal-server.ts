@@ -42,8 +42,6 @@ export interface EquipamentoAtencao {
 /** A situação nas palavras do cliente (a linha já é de um equipamento) */
 const SITUACAO_CLIENTE: Partial<Record<TipoOcorrencia, string>> = { PARADO: "Parado", ATENCAO: "Em atenção" };
 
-/** Quantas aparecem, no máximo (as mais antigas primeiro: são as que esperam há mais tempo) */
-export const LIMITE_ATENCAO_PORTAL = 50;
 
 /** A rota da foto do problema no portal (confere o contato, a ocorrência e a foto) */
 export const rotaFotoOcorrenciaPortal = (ocorrenciaId: string, fotoId: string) =>
@@ -80,7 +78,6 @@ export async function equipamentosQuePrecisamDeAtencao(c: ClienteDaOcorrencia, a
   const linhas = await prisma.pmocOcorrencia.findMany({
     where: ondeAtencaoDoCliente(c),
     orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
-    take: LIMITE_ATENCAO_PORTAL,
     select: {
       id: true, tipo: true, criadoEm: true, etapa: true, atividadeId: true, equipamentoId: true,
       eventos: { select: { atividadeId: true } },

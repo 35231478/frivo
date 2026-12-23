@@ -135,12 +135,12 @@ describe("o alto da lista (cabeçalho padrão das listas)", () => {
 
   it("filtros aplicados viram etiquetas com X (o endereço antigo ?inativos=1 também)", async () => {
     await abrirLista("status=demitido&cargo=c1&aviso=doc_vencido", { status: "demitido", cargo: "c1", aviso: "doc_vencido" });
-    expect([...document.querySelectorAll("[data-etiqueta-filtro]")].map((e) => txt(e))).toEqual(["Status: Demitidos", "Cargo: Eletricista", "Situação: Documento vencido"]);
+    expect([...document.querySelectorAll("[data-etiqueta-filtro]")].map((e) => txt(e))).toEqual(["Situação: Demitidos", "Cargo: Eletricista", "Avisos: Documento vencido"]);
     await clicar($('[data-tirar-etiqueta="cargo"]'));
     expect(nav.replace).toHaveBeenLastCalledWith("/colaboradores?status=demitido&aviso=doc_vencido", expect.anything());
     act(() => root?.unmount()); caixa?.remove();
     await abrirLista("inativos=1", { status: "todos" });
-    expect(txt($('[data-etiqueta-filtro="status"]'))).toBe("Status: Todos");
+    expect(txt($('[data-etiqueta-filtro="status"]'))).toBe("Situação: Todos");
     await clicar($('[data-tirar-etiqueta="status"]'));
     expect(nav.replace).toHaveBeenLastCalledWith("/colaboradores", expect.anything());
   });
