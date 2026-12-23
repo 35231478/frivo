@@ -1,3 +1,5 @@
+import { NOME_CAIXA } from "@/lib/empresa/padroes-financeiros";
+import { PRIMEIROS_PASSOS_DESDE } from "@/lib/implantacao/primeiros-passos";
 import { erroVigencia } from "@/lib/precos/tabela-vigente";
 import { prisma } from "@/lib/prisma";
 import { espelharChecklistDaEmpresa, espelharChecklistDoTipo } from "@/lib/formularios/checklist-novo";
@@ -687,9 +689,17 @@ function dadosContaBancaria(dados: Record<string, unknown>): Record<string, unkn
   return d;
 }
 
-/** Uma conta padrão por empresa: marcar esta desmarca as outras (na mesma transação) */
+/**
+ * Uma conta padrão por empresa: marcar esta desmarca as outras (na mesma transação). A empresa nova nasce com a caixinha
+ * "Caixa" como padrão (lib/empresa/padroes-financeiros); a primeira conta corrente toma o lugar dela.
+ */
 async function gravarContaBancaria(empresaId: string, id: string | null, data: Record<string, unknown>) {
   return prisma.$transaction(async (tx) => {
+    if (!id && data.tipo === "CORRENTE" && !data.padrao
+      && await tx.contaBancaria.findFirst({
+        // Só a "Caixa" que nasceu com a empresa: quem já usava o Frivo e escolheu uma caixinha como padrão continua com ela
+        where: { empresaId, padrao: true, ativo: true, tipo: "CAIXINHA", nome: NOME_CAIXA, empresa: { criadoEm: { gte: PRIMEIROS_PASSOS_DESDE } } }, select: { id: true },
+      })) data = { ...data, padrao: true };
     const item = id
       ? await tx.contaBancaria.update({ where: { id }, data })
       : await tx.contaBancaria.create({ data: { ...(data as { nome: string }), empresaId, ativo: true } });

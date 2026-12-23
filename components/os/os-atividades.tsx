@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { cn, formatarData, formatarInstante } from "@/lib/utils";
 import { AtividadeEquipamentos } from "@/components/os/atividade-equipamentos";
-import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA, atividadeSemExecutor } from "@/lib/atividade-equipe";
 import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, Loader2, AlertTriangle, Car, Share2, Archive, ArchiveRestore, MoreHorizontal, RotateCcw } from "lucide-react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
@@ -137,6 +137,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   // Editar / excluir atividade
   const [editando, setEditando] = useState<any | null>(null);
   const [formEdicao, setFormEdicao] = useState({ titulo: "", tipoOsId: "", dataAgendada: "", prazo: "", duracaoMin: "", observacao: "" });
+  useExecutorUnico(!!editando, opcoesExecucao, formEdicao.tipoOsId, tecnicosEdicao, setTecnicosEdicao);
+  useExecutorUnico(mostraForm, opcoesExecucao, form.tipoOsId, tecnicosNova, setTecnicosNova);
   const [excluindo, setExcluindo] = useState<any | null>(null);
   const [processando, setProcessando] = useState(false);
   const [erroModal, setErroModal] = useState("");

@@ -9,7 +9,7 @@
 import { numeroDigitado } from "@/lib/forms/erros";
 import { createElement } from "react";
 import { formatarCpfCnpj, LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
-import { cnpjCompleto, digitosDoDocumento, sugestaoDoCnpj } from "@/lib/cadastros/autofill-cnpj";
+import { cnpjCompleto, digitosDoDocumento, sugestaoComEndereco } from "@/lib/cadastros/autofill-cnpj";
 import { ContatosNoContexto } from "@/components/cadastro-rapido/contatos-no-contexto";
 import type { CampoRapido, EdicaoDoSelecionado, OpcaoCadastro, PermissaoCriar } from "@/components/ui/select-cadastro-rapido";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
@@ -52,20 +52,27 @@ export const CLIENTE = {
   campos: [
     { nome: "tipoPessoa", label: "Tipo", tipo: "select", obrigatorio: true, colunas: 2,
       opcoes: [{ value: "JURIDICA", label: "Empresa (PJ)" }, { value: "FISICA", label: "Pessoa (PF)" }] },
-    // Empresa: "Consultar" puxa razão social, fantasia, telefone e e-mail da Receita, como no cadastro completo.
+    // Empresa: "Consultar" puxa razão social, fantasia, telefone, e-mail e endereço da Receita, como no cadastro completo.
     // Sugere só no que está vazio; tudo continua editável.
     { nome: "cpfCnpj", label: "CPF / CNPJ", obrigatorio: true, colunas: 4, inputMode: "numeric", placeholder: "Somente números",
       consulta: {
         origem: "Dados da Receita Federal",
         disponivel: (v) => (v.tipoPessoa || "JURIDICA") !== "FISICA",
         pronto: cnpjCompleto,
-        buscar: async (valor) => sugestaoDoCnpj(await ler(`/api/cnpj/${digitosDoDocumento(valor)}`, "Não foi possível consultar o CNPJ. Preencha à mão.")),
+        buscar: async (valor) => sugestaoComEndereco(await ler(`/api/cnpj/${digitosDoDocumento(valor)}`, "Não foi possível consultar o CNPJ. Preencha à mão.")),
       } },
     { nome: "nome", label: "Nome / Razão social", obrigatorio: true, placeholder: "Ex: Supermercado Bom Preço Ltda" },
     { nome: "nomeFantasia", label: "Nome fantasia", colunas: 3 },
     { nome: "telefone", label: "Telefone", colunas: 3, inputMode: "tel" },
     // Opcional. A consulta do CNPJ também sugere o e-mail (só se o campo estiver vazio)
     { nome: "email", label: "E-mail", inputMode: "email", placeholder: "contato@empresa.com.br" },
+    // O endereço (opcional) vira o local principal do cliente: sem ele, a OS nasce "Sem local" e o app não traça rota
+    { nome: "cep", label: "CEP", tipo: "cep", placeholder: "00000-000", colunas: 2 },
+    { nome: "logradouro", label: "Endereço", placeholder: "Rua / Avenida", colunas: 4 },
+    { nome: "numero", label: "Número", placeholder: "Nº", colunas: 2 },
+    { nome: "bairro", label: "Bairro", colunas: 4 },
+    { nome: "cidade", label: "Cidade", colunas: 4 },
+    { nome: "estado", label: "UF", tipo: "uf", colunas: 2 },
   ] as CampoRapido[],
   /** Cria o cliente (POST /api/clientes). Devolve o registro bruto. */
   async criar(v: Record<string, string>) {
@@ -79,6 +86,8 @@ export const CLIENTE = {
       cpfCnpj: formatarCpfCnpj(digitos),
       telefone: v.telefone || undefined,
       email: v.email || undefined,
+      cep: v.cep || undefined, endereco: v.logradouro || undefined, numero: v.numero || undefined,
+      bairro: v.bairro || undefined, cidade: v.cidade || undefined, estado: v.estado || undefined,
     }, "Não foi possível cadastrar o cliente. Tente de novo.");
   },
   opcao(c: { id: string; nome: string; nomeFantasia?: string | null }): OpcaoCadastro {

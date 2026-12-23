@@ -234,6 +234,9 @@ export function statusFaturamento(f: { total: number; faturado: number }): Statu
   return saldoAFaturar(f.total, f.faturado) <= 0 ? "FATURADO" : "PARCIAL";
 }
 
+/** O valor inteiro da origem já está em fatura (ex.: a aprovação do orçamento já gerou a fatura e a conta a receber) */
+export const tudoFaturado = (f: { total: number; faturado: number } | null | undefined): boolean => !!f && statusFaturamento(f) === "FATURADO";
+
 /** O pedido do modal: por valor OU por percentual do total da origem */
 export interface PedidoParcial { valor?: number | null; percentual?: number | null }
 

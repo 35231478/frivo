@@ -61,6 +61,20 @@ export function sugestaoDoCnpj(resposta: unknown): Record<string, string> {
 }
 
 /**
+ * A mesma sugestão com o endereço, para o cadastro rápido do cliente (empresa nova: sem endereço, a OS nascia "Sem
+ * local" e o app não traçava rota). A rua sai em `logradouro`, o nome do campo que o CEP também preenche.
+ */
+export function sugestaoComEndereco(resposta: unknown): Record<string, string> {
+  const r = (resposta && typeof resposta === "object" ? resposta : {}) as Record<string, unknown>;
+  const saida = sugestaoDoCnpj(resposta);
+  for (const [de, para] of [["cep", "cep"], ["endereco", "logradouro"], ["numero", "numero"], ["bairro", "bairro"], ["cidade", "cidade"], ["estado", "estado"]]) {
+    const v = typeof r[de] === "string" ? (r[de] as string).trim() : "";
+    if (v) saida[para] = v;
+  }
+  return saida;
+}
+
+/**
  * Aplica a sugestão SÓ nos campos que existem no formulário e ainda estão vazios: o que o usuário já
  * digitou fica como está. Devolve os valores novos e a lista do que foi preenchido (para a tela dizer).
  */
@@ -75,6 +89,17 @@ export function aplicarSugestao(
     preenchidos.push(campo);
   }
   return { valores: novo, preenchidos };
+}
+
+/** Só os campos vazios em `atual` que a consulta trouxe com texto: o que já estava preenchido fica. */
+export function completarVazios(atual: object, consulta: unknown, campos: readonly string[]): Record<string, string> {
+  const r = (consulta && typeof consulta === "object" ? consulta : {}) as Record<string, unknown>;
+  const saida: Record<string, string> = {};
+  for (const c of campos) {
+    const v = typeof r[c] === "string" ? (r[c] as string).trim() : "";
+    if (v && vazio((atual as Record<string, unknown>)[c])) saida[c] = v;
+  }
+  return saida;
 }
 
 /** A frase que acompanha o preenchimento: de onde veio e o que entrou. Vazia a lista, diz que nada mudou. */

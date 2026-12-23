@@ -5,6 +5,8 @@ import type { SemDecimal } from "@/lib/decimal";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { enderecoDoCep } from "@/lib/cep";
+import { cnpjCompleto, completarVazios } from "@/lib/cadastros/autofill-cnpj";
+import { enderecoDaConsulta, temEndereco } from "@/lib/clientes/endereco-principal";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { useState, useRef, useCallback } from "react";
@@ -76,6 +78,8 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   const errosEmpresa = useErrosDoFormulario();
   const errosConfig = useErrosDoFormulario();
   const [logo, setLogo] = useState<string | null>(initialEmpresa.logo);
+  const [consultandoCnpj, setConsultandoCnpj] = useState(false);
+  const [notaCnpj, setNotaCnpj] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
   // Sair sem salvar (lib/ui/sair-sem-salvar): o aviso de toda tela de edição
@@ -162,6 +166,19 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
       setLogo(null);
       toast("Logo excluída.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
+  }
+
+  /** CNPJ da empresa na Receita: completa só o que está vazio (o endereço, tudo ou nada). Nada é gravado antes do Salvar */
+  async function consultarCnpj() {
+    setConsultandoCnpj(true); setNotaCnpj(null);
+    try {
+      const r = await fetch(`/api/cnpj/${digitos(emp.cnpj ?? "")}`);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setNotaCnpj(d.erro ?? "Não foi possível consultar o CNPJ. Preencha manualmente."); return; }
+      const novo = { ...completarVazios(emp, d, ["nome", "nomeFantasia", "telefone", "email"]), ...enderecoDaConsulta(d, emp) };
+      setEmp((e) => ({ ...e, ...novo }));
+      setNotaCnpj(Object.keys(novo).length ? "Campos vazios preenchidos com os dados da Receita. Confira antes de salvar." : "Nada a preencher: os campos já têm dados.");
+    } catch { setNotaCnpj("Sem conexão. Tente de novo."); } finally { setConsultandoCnpj(false); }
   }
 
   /** O que a tela já sabe antes de mandar: razão social, e-mail e o formato do que foi trocado */
@@ -267,6 +284,13 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
               <Input value={emp.email} onChange={(e) => updateEmp("email", e.target.value)} type="email" />
             </FormField>
           </FormGrid>
+          {/* Sem endereço (empresa nova, pelo cadastro público): a Receita preenche o que falta */}
+          {cnpjCompleto(emp.cnpj) && !temEndereco(emp) && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="button" variant="secondary" onClick={() => void consultarCnpj()} loading={consultandoCnpj} data-consultar-cnpj-empresa>Consultar CNPJ</Button>
+            </div>
+          )}
+          {notaCnpj && <p role="status" className="text-sm text-ink-muted" data-nota-cnpj-empresa>{notaCnpj}</p>}
           <div data-campos-timbre>
             <FormGrid>
               <FormField label="Inscrição estadual" name="inscricaoEstadual" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida. Informe “Isento” quando for o caso.">

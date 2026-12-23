@@ -63,7 +63,10 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
 
   const totalOrcamento = itensOrcamento.reduce((acc: number, i: any) => acc + Number(i.valorTotal), 0);
   const totalExecutado = itensOrcamento.filter((i: any) => i.executado).reduce((acc: number, i: any) => acc + Number(i.valorTotal), 0);
-  const totalMedido = medicoes.filter((m) => m.status !== "CANCELADA").reduce((acc, m) => acc + Number(m.valorTotal), 0);
+  // A fatura que nasceu da aprovação do orçamento também conta (está em `faturamento`, e não nas medições da OS)
+  const faturasDaOrigem = temContrato ? 0 : faturamento?.faturas.length ?? 0;
+  const totalMedido = Math.max(temContrato ? 0 : faturamento?.faturado ?? 0,
+    medicoes.filter((m) => m.status !== "CANCELADA").reduce((acc, m) => acc + Number(m.valorTotal), 0));
   // OS avulsa concluída sem nada a faturar (nenhum item executado): o "Faturar" não aparece — diz o porquê e
   // onde resolver, em vez de deixar só "ainda não foi faturada" sem saída
   const nadaAFaturar = !temContrato && !!concluida && !fatura && !!faturamento && faturamento.saldo <= 0
@@ -118,7 +121,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
             </button>
           )}
         </p>
-      ) : medicoes.length === 0 ? (
+      ) : medicoes.length === 0 ? faturasDaOrigem > 0 ? null : (
         <p className="text-sm text-ink-muted text-center py-6">{temContrato ? "Esta OS ainda não entrou em nenhuma medição." : "Esta OS ainda não foi faturada."}</p>
       ) : (
         <div className="space-y-3">

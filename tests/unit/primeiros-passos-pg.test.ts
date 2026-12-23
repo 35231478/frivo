@@ -1,0 +1,102 @@
+/**
+ * EMPRESA NOVA, PostgreSQL real e código real: a empresa criada já nasce com a conta "Caixa" padrão e com a categoria de
+ * cada operação; os Primeiros passos contam do cadastro, somem quando a pessoa fecha e NUNCA aparecem para a empresa que
+ * já usava o Frivo.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { NextRequest } from "next/server";
+import { permissoesTotais } from "@/lib/permissoes";
+
+const URL_PG = process.env.PG_TESTE_URL;
+const SCHEMA = `teste_primeiros_passos_${process.pid}`;
+const RAIZ = path.resolve(__dirname, "../..");
+const sessao = vi.hoisted(() => ({ atual: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+vi.setConfig({ testTimeout: 90_000 });
+
+describe.skipIf(!URL_PG)("Empresa nova (PostgreSQL real)", () => {
+  let prisma: any, criarEmpresa: any, carregar: any, fichaDoLogin: any, rotaCadastro: any, rotaPref: any;
+  beforeAll(async () => {
+    const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+    process.env.DATABASE_URL = url;
+    (globalThis as any).prisma = undefined;
+    ({ prisma } = await import("@/lib/prisma"));
+    ({ criarEmpresa } = await import("@/lib/empresa/criar-empresa"));
+    ({ carregarPrimeirosPassos: carregar } = await import("@/lib/implantacao/primeiros-passos-servidor"));
+    ({ fichaDoLogin } = await import("@/lib/tecnico/ficha-do-login"));
+    rotaCadastro = await import("@/app/api/cadastros/[entidade]/route");
+    rotaPref = await import("@/app/api/preferencias/[chave]/route");
+  }, 180_000);
+  afterAll(async () => {
+    await prisma?.$disconnect();
+    execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
+  });
+
+  let empresaId: string, u: any;
+  beforeEach(async () => {
+    await prisma.empresa.deleteMany({});
+    const r = await criarEmpresa({ razaoSocial: "Brisa Teste Ltda", cnpj: "11222333000181", email: "dono@brisa.exemplo", admin: { nome: "Rafael Lima", email: "dono@brisa.exemplo", senha: "Senha-forte-1" } });
+    expect(r.ok).toBe(true);
+    const dono = await prisma.usuario.findFirst({ where: { email: "dono@brisa.exemplo" } });
+    empresaId = dono.empresaId;
+    u = { id: dono.id, empresaId, email: dono.email, name: dono.nome, role: "ADMIN", permissoes: permissoesTotais() };
+    sessao.atual = { user: u };
+  });
+  const corte = (criadoEm: Date) => prisma.empresa.update({ where: { id: empresaId }, data: { criadoEm } });
+  const DEPOIS = new Date("2026-12-24T12:00:00Z"), ANTES = new Date("2026-06-01T12:00:00Z");
+
+  it("nasce com o Caixa como conta padrão e com a categoria das operações", async () => {
+    const contas = await prisma.contaBancaria.findMany({ where: { empresaId } });
+    expect(contas).toHaveLength(1);
+    expect(contas[0]).toMatchObject({ nome: "Caixa", tipo: "CAIXINHA", padrao: true, ativo: true });
+    const padroes = await prisma.categoriaPadrao.findMany({ where: { empresaId }, include: { categoria: { select: { nome: true, tipo: true } } } });
+    const da = (op: string) => padroes.find((p: any) => p.operacao === op)?.categoria;
+    expect(da("ORCAMENTO")).toEqual({ nome: "Receitas de Serviços", tipo: "RECEITA" });
+    expect(da("CONTRATO")?.nome).toBe("Receitas de Serviços");
+    expect(da("COMISSAO")?.tipo).toBe("DESPESA");
+  });
+
+  it("a primeira conta corrente vira a padrão na empresa nova; na que já existia, a escolha fica", async () => {
+    const criar = async (nome: string) => {
+      const r = await rotaCadastro.POST(new NextRequest("http://localhost/api/cadastros/contas-bancarias", { method: "POST", body: JSON.stringify({ nome, tipo: "CORRENTE", codigoBanco: "077", agencia: "0001", conta: "12345-6", modalidade: "PJ", saldoInicial: 0, saldoInicialEm: "2026-12-01" }) }), { params: Promise.resolve({ entidade: "contas-bancarias" }) });
+      expect(r.status, JSON.stringify(await r.clone().json())).toBeLessThan(300);
+    };
+    const padrao = async () => (await prisma.contaBancaria.findMany({ where: { empresaId, padrao: true } })).map((c: any) => c.nome);
+    await corte(ANTES);
+    await criar("Banco antigo");
+    expect(await padrao()).toEqual(["Caixa"]);
+    await corte(DEPOIS);
+    await criar("Banco novo");
+    expect(await padrao()).toEqual(["Banco novo"]);
+  });
+
+  it("a empresa que já usava o Frivo nunca vê os Primeiros passos", async () => {
+    await corte(ANTES);
+    expect(await carregar(u)).toBeNull();
+  });
+
+  it("conta do cadastro e some quando a pessoa fecha (só para ela)", async () => {
+    await corte(DEPOIS);
+    expect(await carregar(u)).toMatchObject({ feitos: 0, total: 6, proximo: { id: "empresa" } });
+    await prisma.empresa.update({ where: { id: empresaId }, data: { endereco: "Rua 10", cidade: "Goiânia" } });
+    await prisma.tecnico.create({ data: { empresaId, nome: "Rafael Lima", cpf: "52998224725", telefone: "62999990001", email: "DONO@brisa.exemplo", especialidades: [] } });
+    expect(await carregar(u)).toMatchObject({ feitos: 2, proximo: { id: "orcamento" } });
+
+    const put = (corpo: unknown) => rotaPref.PUT(new NextRequest("http://localhost/api/preferencias/primeirosPassos", { method: "PUT", body: JSON.stringify(corpo) }), { params: Promise.resolve({ chave: "primeirosPassos" }) });
+    expect((await put({ fechado: false })).status).toBe(400);
+    expect((await put({ fechado: true })).status).toBe(200);
+    expect(await carregar(u)).toBeNull();
+    expect(await carregar({ ...u, id: "outra-pessoa" })).not.toBeNull();
+  });
+
+  it("a ficha de quem está logado: pelo e-mail, ou pelo nome quando ela ainda está sem e-mail", async () => {
+    expect(await fichaDoLogin(empresaId, u)).toBeNull();
+    const t = await prisma.tecnico.create({ data: { empresaId, nome: "rafael lima", cpf: "52998224725", telefone: "62999990001", especialidades: [] } });
+    expect(await fichaDoLogin(empresaId, u)).toEqual({ id: t.id });
+    await prisma.tecnico.update({ where: { id: t.id }, data: { email: "outro@brisa.exemplo" } });
+    expect(await fichaDoLogin(empresaId, u)).toBeNull();
+  });
+});

@@ -141,6 +141,8 @@ export function ContasReceberView(props: PropsReceber) {
 }
 
 interface PropsReceber {
+  /** Lista vazia no período: quantas contas o mesmo filtro tem em todo o período */
+  noutroPeriodo?: number;
   contas: ContaView[]; clientes: Opcao[]; categorias: CategoriaFinanceiraOpcao[];
   /** Os centros de custo do filtro (ativos e inativos) */
   centros?: { id: string; nome: string; ativo: boolean }[];
@@ -177,7 +179,7 @@ const BOTAO_TOPO = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-s
 export const rotuloSelecao = (n: number) => plural(n, "registro selecionado", "registros selecionados");
 
 function ContasReceberCorpo({
-  contas, clientes, categorias, centros = [], contasBancarias = [], contasEscolhidas = null, interAtivo, remetente, contaPadraoId, resumo, total, totalFiltrado, abertoFiltrado,
+  contas, clientes, categorias, centros = [], contasBancarias = [], contasEscolhidas = null, interAtivo, remetente, contaPadraoId, resumo, total, totalFiltrado, abertoFiltrado, noutroPeriodo = 0,
   pagina, porPagina, filtros, periodo,
 }: PropsReceber) {
   const { pode, somenteLeitura } = usePermissoes();
@@ -266,6 +268,7 @@ function ContasReceberCorpo({
   const Vazio = () => (
     <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
       <p className="text-sm font-medium text-ink">{card && VAZIO_CARD[card] ? `${VAZIO_CARD[card]}${noPeriodo}` : periodo.tipo === "todos" ? "Nenhuma conta encontrada" : `Nenhuma conta${noPeriodo}`}</p>
+      {!!noutroPeriodo && <p className="text-sm text-ink-muted" data-noutro-periodo={noutroPeriodo}>{noutroPeriodo === 1 ? "Há 1 conta" : `Há ${noutroPeriodo} contas`} fora do período.</p>}
       {card ? (
         <button type="button" onClick={() => navegar({ card: null })} className="text-sm text-primary-600 hover:underline" data-tirar-card>Tirar filtro</button>
       ) : periodo.tipo !== "todos" && (
