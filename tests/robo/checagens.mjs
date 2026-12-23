@@ -249,7 +249,10 @@ export function monitorar(page, base) {
  * (animate-pulse) não conta: ele é a tela vazia esperando os dados, e some sozinho.
  */
 export function contarGiros() {
-  return [...document.querySelectorAll(".animate-spin, [aria-busy=true]")].filter((el) => {
+  // com uma janela aberta, só vale o que gira dentro dela: o botão que a abriu espera a resposta da pessoa
+  const janelas = [...document.querySelectorAll("[role=dialog], [role=alertdialog], dialog[open]")].filter((d) => d.getBoundingClientRect().width > 2);
+  const lugar = janelas.at(-1) ?? document;
+  return [...lugar.querySelectorAll(".animate-spin, [aria-busy=true]")].filter((el) => {
     const r = el.getBoundingClientRect();
     const st = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none" && st.opacity !== "0";

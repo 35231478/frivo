@@ -99,7 +99,7 @@ export async function esperarHidratacao(page, tetoMs = 10_000) {
 export const focoMudou = (antes, depois) => !!depois && depois !== antes;
 
 /** Roda no navegador: a "foto" do estado, para comparar antes e depois do clique. */
-function estadoDaTela(alvo) {
+export function estadoDaTela(alvo) {
   const camadas = document.querySelectorAll("[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [role=tooltip], dialog[open], [data-radix-popper-content-wrapper], [data-sonner-toast], [role=status]:not(:empty)").length;
   const el = alvo ? document.querySelector(`[data-robo-alvo="${alvo}"]`) : null;
   const ativo = document.activeElement;
@@ -115,7 +115,9 @@ function estadoDaTela(alvo) {
     validacaoNativa: !!(el && el.form && (el.type === "submit" || el.getAttribute("type") === "submit") && !el.form.checkValidity()),
     // o próprio botão mudou (marcou, desligou, trocou o texto ou sumiu) ou um campo mudou de valor (o valor de um
     // campo controlado não aparece no DOM): efeitos que a contagem de mudanças perde numa tela com ruído de fundo
-    alvo: el ? [el.className, el.disabled, ...["aria-pressed", "aria-checked", "aria-expanded", "aria-selected", "data-state"].map((a) => el.getAttribute(a)), el.innerText].join("|") : "(sumiu)",
+    alvo: el ? [el.className, el.disabled, ...["aria-pressed", "aria-checked", "aria-expanded", "aria-selected", "data-state"].map((a) => el.getAttribute(a)), el.innerText,
+      // a seção que abre e fecha (<details>): o estado fica no elemento de fora, e não no título clicado
+      el.closest("summary")?.parentElement?.open].join("|") : "(sumiu)",
     campos: [...document.querySelectorAll("input, textarea, select")].reduce((acc, c) => {
       const v = c.type === "checkbox" || c.type === "radio" ? (c.checked ? "1" : "0") : String(c.value ?? "");
       let h = acc;
