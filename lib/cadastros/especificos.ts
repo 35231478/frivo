@@ -618,8 +618,8 @@ async function linhasDeConversao(cs: ConversaoCompra[], unidade: string, empresa
 function erroDoFormato(x: ExtrasProduto, d: Record<string, unknown>, ator: Ator): Gravacao | null {
   if (x.formato !== "KIT" && x.itensKit?.length) return falha(400, "Itens de kit exigem o formato Kit de produtos.", "formato");
   if (x.formato !== "COM_VARIACAO" && x.variacoes?.atributos.length) return falha(400, "Variações exigem o formato Com variação.", "formato");
-  if (x.formato === "KIT" && !x.itensKit?.length) return falha(400, "Informar ao menos um produto no kit.", "itensKit");
-  if (x.formato === "COM_VARIACAO" && !x.variacoes?.atributos.length) return falha(400, "Informar ao menos um atributo com um valor (ex.: Cor: Branco).", "variacaoAtributos");
+  if (x.formato === "KIT" && !x.itensKit?.length) return falha(400, "Informe ao menos um produto no kit.", "itensKit");
+  if (x.formato === "COM_VARIACAO" && !x.variacoes?.atributos.length) return falha(400, "Informe ao menos um atributo com um valor (ex.: Cor: Branco).", "variacaoAtributos");
   if (!((x.quantidadeInicial ?? 0) > 0)) return null;
   if (x.formato === "KIT") return falha(400, "O estoque de um kit é o dos produtos dele.", "quantidadeInicial");
   if (x.formato === "COM_VARIACAO") return falha(400, "Com variação, a quantidade é informada em cada variação.", "quantidadeInicial");
@@ -634,7 +634,7 @@ async function comErrosDoProduto(fazer: () => Promise<Gravacao>): Promise<Gravac
   catch (e) {
     if (e instanceof ErroVariacao) return falha(e.status, e.message, "variacaoAtributos");
     if (e instanceof ErroEstoque) return falha(400, e.message, "quantidadeInicial");
-    if (colisaoDeSku(e)) return falha(409, "Este código acabou de ser usado em outro produto. Informar outro.", "sku");
+    if (colisaoDeSku(e)) return falha(409, "Código (SKU) já usado em outro produto. Informe outro.", "sku");
     throw e;
   }
 }
@@ -734,7 +734,7 @@ const produtos: RegrasCadastro = {
       const dup = await kitMaterialComNome(ator.empresaId, d.nome, kit.id);
       if (dup) return falha(409, msgKit(dup), "nome");
     }
-    if (x.itensKit && !x.itensKit.length) return falha(400, "Informar ao menos um produto no kit.", "itensKit");
+    if (x.itensKit && !x.itensKit.length) return falha(400, "Informe ao menos um produto no kit.", "itensKit");
     const metros = { ...(x.comprimentoPadrao !== undefined && { comprimentoPadrao: x.comprimentoPadrao }), ...(x.valorMetroAdicional !== undefined && { valorMetroAdicional: x.valorMetroAdicional }) };
     const erroMetros = erroDosMetrosDoKit({ comprimentoPadrao: kit.comprimentoPadrao, valorMetroAdicional: kit.valorMetroAdicional, ...metros }, x.itensKit ?? kit.itens);
     if (erroMetros) return falha(400, erroMetros, campoDoErroDeMetros(erroMetros) ?? "itensKit");

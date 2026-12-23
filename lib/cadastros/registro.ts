@@ -5,7 +5,7 @@ import { GARANTIA_PECA_MESES_MAX } from "@/lib/garantia/regras";
 import { z } from "zod";
 import { diaIsoExiste } from "@/lib/datas/dia-existe";
 import { corDado } from "@/lib/ui/tokens";
-import { COMPORTAMENTOS, LABEL_USO, OPCOES_USO, USO_PADRAO, USOS } from "@/lib/estoque/categoria";
+import { AJUDA_USO, COMPORTAMENTOS, LABEL_USO, OPCOES_USO, USO_PADRAO, USOS } from "@/lib/estoque/categoria";
 import { erroDasLinhas, erroDosItensDoKit } from "@/lib/estoque/composicao";
 import { AJUDA_MATERIAL_EQUIPAMENTO, MAX_LINHAS_MATERIAL_EQUIPAMENTO, MSG_FAIXA_INVALIDA, faixaValida } from "@/lib/tecnico/material-padrao";
 import { TIPOS_PERFIL_LABEL, type Acao } from "@/lib/permissoes";
@@ -573,9 +573,9 @@ export const itemKitSchema = z.object({
 export const itensKitSchema = z.preprocess(listaOuJson, z.array(itemKitSchema, { invalid_type_error: "Itens do kit inválidos." }).max(500, "Um kit vai até 500 itens.").superRefine(comRegra(erroDosItensDoKit)));
 export const conversoesCompraSchema = z.preprocess(listaOuJson, z.array(z.object({
   fornecedorId: z.preprocess((v) => (vazio(v) ? null : v), z.string().max(40).nullable()).optional().default(null),
-  unidade: z.string({ required_error: "Informar a unidade da compra." }).trim().min(1, "Informar a unidade da compra.").max(20, "Unidade: até 20 caracteres."),
+  unidade: z.string({ required_error: "Informe a unidade da compra." }).trim().min(1, "Informe a unidade da compra.").max(20, "Unidade: até 20 caracteres."),
   fator: z.preprocess((v) => (typeof v === "string" ? numeroDigitado(v) ?? v : v),
-    z.number({ invalid_type_error: "Informar a quantidade da conversão.", required_error: "Informar a quantidade da conversão." }).positive("A quantidade da conversão precisa ser maior que zero.").max(99_999_999, "Quantidade muito alta.")),
+    z.number({ invalid_type_error: "Informe a quantidade da conversão.", required_error: "Informe a quantidade da conversão." }).positive("A quantidade da conversão precisa ser maior que zero.").max(99_999_999, "Quantidade muito alta.")),
 }).strict(), { invalid_type_error: "Conversões inválidas." }).max(MAX_CONVERSOES, `Até ${MAX_CONVERSOES} conversões por produto.`));
 export const linhaComposicaoSchema = z.object({
   produtoId: idOpcional.optional(),
@@ -654,7 +654,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       {
         // D3 (05/12): a categoria não sugere mais o Uso; o produto novo começa em Material (padrão do schema)
         key: "uso", secao: SECAO_PRODUTO, label: "Uso", tipo: "select", opcoes: OPCOES_USO,
-        ajuda: "Material é consumo do serviço: entra no valor do serviço ou é cobrado à parte, conforme Configurações › Orçamento. Peça é vendida à parte, em linha própria. No orçamento, a troca vale só para aquele orçamento.",
+        ajuda: AJUDA_USO,
       },
       // Anotações 03/12: "Disponível para" — vazio = todos os clientes; uma tabela = só os clientes dela (lib/precos/catalogo-cliente)
       {
@@ -718,8 +718,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "custoMedio", label: "Custo médio (R$)", formato: "moeda", largura: 120, aDireita: true },
       { key: "valorPadrao", label: "Valor (R$)", formato: "moeda", ordenar: "valorPadrao" },
       { key: "unidade", label: "Unidade", ordenar: "unidade", oculta: true },
-      { key: "estoqueMinimo", label: "Est. mín.", ordenar: "estoqueMinimo", oculta: true, aDireita: true },
-      { key: "estoqueMaximo", label: "Est. máx.", ordenar: "estoqueMaximo", oculta: true, aDireita: true },
+      { key: "estoqueMinimo", label: "Estoque mínimo", ordenar: "estoqueMinimo", oculta: true, aDireita: true },
+      { key: "estoqueMaximo", label: "Estoque máximo", ordenar: "estoqueMaximo", oculta: true, aDireita: true },
     ],
     // A categoria vem junto (nome + comportamento) para a lista, a planilha e o orçamento (E3.3)
     incluir: { categoriaProduto: { select: { id: true, nome: true, comportamento: true, ativo: true } }, tabelaExclusiva: { select: { id: true, nome: true, ativo: true } }, marca: { select: { id: true, nome: true, ativo: true } }, centroCusto: { select: { id: true, nome: true, ativo: true } }, conversoesCompra: { select: { fornecedorId: true, unidade: true, fator: true, fornecedor: { select: { id: true, nome: true } } }, orderBy: { criadoEm: "asc" } }, produtoPai: { select: { id: true, nome: true } }, _count: { select: { variacoes: { where: { ativo: true } } } }, kit: { select: { id: true, comprimentoPadrao: true, valorMetroAdicional: true, itens: ITENS_DO_KIT } } },

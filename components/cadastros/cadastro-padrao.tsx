@@ -506,9 +506,10 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
             atualizar={atualizar ? () => void carregar() : undefined}
             // Baixar e Importar planilha ficam no Mais ações (o topo cabe numa linha, como nas listas do operacional)
             planilhas={podeCad("criar") && ehEntidadeImportacao(entidade) ? { entidade, onConcluido: () => void carregar() } : undefined}
+            editarEmPlanilha={podeEditarNaLista && itens.length > 0 && !edicao ? () => setEdicao({}) : undefined}
             novo={podeCad("criar") && (
               <>
-                {outrosNovos?.map((o) => <BotaoNovo key={o.id} rotulo={o.rotulo} curto={filtroFixo ? undefined : o.curto} onClick={() => abrirNovo(o.valores)} dados={{ "data-acao": `novo-${o.id}` }} />)}
+                {outrosNovos?.map((o) => <BotaoNovo key={o.id} rotulo={o.rotulo} curto={filtroFixo ? undefined : o.curto} secundario={!filtroFixo} onClick={() => abrirNovo(o.valores)} dados={{ "data-acao": `novo-${o.id}` }} />)}
                 {!filtroFixo && <BotaoNovo rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo()} dados={{ "data-acao": "novo-cadastro" }} />}
               </>
             )}
@@ -561,14 +562,8 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
             <Button type="button" size="sm" onClick={() => void salvarEdicao()} loading={salvandoEdicao} disabled={!mudadas.length} data-salvar-edicao>Salvar</Button>
           </div>
         ) : (
-          <div className="flex items-start justify-between gap-3 print:hidden">
-            {def.massa && massa ? <BarraAcoesMassa fixa itensLote={itensLote} aoConcluir={() => void carregar()} /> : <span />}
-            {podeEditarNaLista && itens.length > 0 && (
-              <button type="button" onClick={() => setEdicao({})} data-editar-na-lista title="Editar na lista" aria-label="Editar na lista"
-                className="hidden sm:inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:bg-surface-page">
-                <TableProperties className="w-4 h-4" aria-hidden />
-              </button>
-            )}
+          <div className="print:hidden">
+            {def.massa && massa && <BarraAcoesMassa fixa itensLote={itensLote} aoConcluir={() => void carregar()} />}
           </div>
         ))}
         {erroLista ? (
@@ -750,18 +745,19 @@ function Celula({ col, item, primeira }: { col: ColunaCadastro; item: Item; prim
   return <span className={cn(primeira && "font-medium")}>{texto}</span>;
 }
 
-const BOTAO_TOPO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt";
 
 /**
  * O alto do cadastro em página inteira, no cabeçalho padrão das listas: os filtros por vínculo vão para o painel
  * Filtros (com etiqueta), o Atualizar para o Mais ações e as abas Ativos / Inativos / Todos logo abaixo.
  */
-function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, busca, navegar, sp, atualizar, novo, abas, planilhas, semFiltro }: {
+function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, busca, navegar, sp, atualizar, novo, abas, planilhas, semFiltro, editarEmPlanilha }: {
   titulo: string; def: DefCadastro; entidade: EntidadeCadastro; ajuda?: ReactNode; total?: number; carregando: boolean;
   busca: ReactNode; navegar: (m: Record<string, string | null>) => void; sp: URLSearchParams | { get: (k: string) => string | null };
   atualizar?: () => void; novo: ReactNode; abas: ReactNode;
   /** Filtros que a tela já aplica sozinha */
   semFiltro?: Record<string, string>;
+  /** Padrão Conta Azul: troca a tabela pelas células editáveis (só na tabela do computador) */
+  editarEmPlanilha?: () => void;
   /** Baixar e Importar planilha, no Mais ações */
   planilhas?: { entidade: EntidadeImportacao; onConcluido: () => void };
 }) {
@@ -789,19 +785,26 @@ function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, b
       separar: !!atualizar && !podeBaixar, dados: { "data-acao": "importar-planilha", "data-importar": planilhas.entidade },
     } as AcaoLista] : []),
   ];
+  const opcoes: AcaoLista[] = [
+    ...(planilhas ? [{ id: "importar-planilha", rotulo: "Importar", icone: FileUp, onClick: () => setImportando(true), dados: { "data-acao": "importar-planilha", "data-importar": planilhas.entidade } } as AcaoLista] : []),
+    ...(planilhas && podeBaixar ? [{ id: "baixar-planilha", rotulo: "Exportar", icone: Download, href: `/api/importacao/${planilhas.entidade}/exportar`, download: true, dados: { "data-acao": "baixar-planilha" } } as AcaoLista] : []),
+    ...(editarEmPlanilha ? [{ id: "editar-planilha", rotulo: "Editar em planilha", icone: TableProperties, onClick: editarEmPlanilha, dados: { "data-editar-na-lista": "" } } as AcaoLista] : []),
+    // O menu fecha antes de a janela de impressão abrir
+    { id: "imprimir-lista", rotulo: "Imprimir", icone: Printer, separar: true, onClick: () => setTimeout(() => window.print(), 0), dados: { "data-acao": "imprimir-lista" } },
+  ];
   if (def.padraoContaAzul) return (
     <div className="space-y-3" data-topo-conta-azul>
       <CabecalhoLista
         titulo={titulo} total={total} carregando={carregando} atualizarSozinha={false}
         ajuda={ajuda && <Dica texto={ajuda} rotulo={`Sobre ${def.plural}`} lado="direita" />}
-        // Importar, Exportar e Imprimir à vista; no celular, no Mais ações
-        maisAcoes={<>
-          <span className="hidden sm:flex items-center gap-2 print:hidden">
-            {planilhas && <button type="button" onClick={() => setImportando(true)} className={BOTAO_TOPO} data-acao="importar-planilha" data-importar={planilhas.entidade}><FileUp className="w-4 h-4" aria-hidden /> Importar</button>}
-            {planilhas && podeBaixar && <a href={`/api/importacao/${planilhas.entidade}/exportar`} download className={BOTAO_TOPO} data-acao="baixar-planilha"><Download className="w-4 h-4" aria-hidden /> Exportar</a>}
-            <button type="button" onClick={() => window.print()} className={BOTAO_TOPO} data-acao="imprimir-lista"><Printer className="w-4 h-4" aria-hidden /> Imprimir</button>
-          </span>
-          <span className="sm:hidden print:hidden"><MaisAcoes acoes={[...acoes, { id: "imprimir-lista", rotulo: "Imprimir", icone: Printer, onClick: () => setTimeout(() => window.print(), 0) }]} /></span>
+        // Só o Novo é botão cheio; Importar, Exportar, Editar em planilha e Imprimir ficam em Mais opções
+        maisAcoes={opcoes.length === 1 ? (
+          // Só Imprimir (cadastro sem planilha): sem menu para um item
+          <Button type="button" variant="secondary" onClick={() => window.print()} className="h-9 print:hidden" data-acao="imprimir-lista"><Printer className="w-4 h-4" aria-hidden /> <span className="max-sm:sr-only">Imprimir</span></Button>
+        ) : <>
+          <span className="hidden sm:inline-flex print:hidden"><MaisAcoes rotulo="Mais opções" acoes={opcoes} /></span>
+          {/* O celular mostra cartões, sem células para editar */}
+          <span className="sm:hidden print:hidden"><MaisAcoes rotulo="Mais opções" acoes={opcoes.filter((o) => o.id !== "editar-planilha")} /></span>
         </>}
         novo={<span className="flex items-center gap-2 print:hidden">{novo}</span>}
       />
