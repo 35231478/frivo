@@ -48,6 +48,10 @@ export const ROTULO_ORIGEM: Record<OrigemConta, string> = {
 const STATUS_NOTA_VALIDA = new Set(["ENVIANDO", "PROCESSANDO", "CONCLUIDO"]);
 export const temDocumentoFiscal = (notas: { status: string }[] = []) => notas.some((n) => STATUS_NOTA_VALIDA.has(n.status));
 
+/** Os números das notas fiscais da conta ("1024, 1025"), só das que valem; null = sem nota */
+export const numerosDasNotas = (notas: { status: string; numero?: string | null }[] = []): string | null =>
+  notas.filter((n) => STATUS_NOTA_VALIDA.has(n.status) && n.numero).map((n) => n.numero).join(", ") || null;
+
 /**
  * O "NF N" da linha da lista, como o "Venda N / NF" das parcelas do Conta Azul: o número da nota que vale (emitindo ou
  * autorizada). Sem nota válida com número: null (a rejeitada e a cancelada não aparecem na linha; ficam no detalhe).

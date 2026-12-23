@@ -23,6 +23,9 @@ Fase 1 entregue: fundação (tokens, fontes, componentes-base), o shell global e
     (A fazer neutro, Em andamento azul, Feito verde com ✓, Atenção âmbar, Parado vermelho, Não atendido
     cinza). A antiga `BarraEstado` de `components/tecnico/estado-linha.tsx` saiu; o teste trava que a barra
     de estado ficou só no calendário.
+  - **Exceção registrada: a conta vencida** nas listas de Contas a receber e a pagar (decisão do Edione, como no
+    Conta Azul): barra vermelha de 3 px à esquerda, linha branca, situação "Em aberto" e "venceu há N dias" embaixo
+    do vencimento. Uma definição só (`components/financeiro/linha-conta.tsx`).
   - **Exceção registrada: a linha da OS no Meu dia** (A18, pedido do Edione). Na `LinhaOs` de
     `components/tecnico/meu-dia.tsx` (Meu dia e Agenda) a barra fina à esquerda é a COR DO TIPO DE OS
     (Cadastros › Tipos de OS, a mesma cor do calendário), e não mais o estado: o estado vai no ponto com o

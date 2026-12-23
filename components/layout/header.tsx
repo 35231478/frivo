@@ -26,6 +26,7 @@ import type { GrupoSituacao } from "@/lib/nfse/central";
 import { temPaginaNoPainel } from "@/lib/navegacao/paginas-painel";
 import { gruposDaBusca } from "@/lib/busca/global";
 import { BuscaGlobal } from "@/components/layout/busca-global";
+import { NovoDoTopo } from "@/components/dashboard/novo-registro";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { hrefBoletosPagosHoje } from "@/lib/financeiro/boleto-problema";
 
@@ -413,9 +414,12 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
         })}
       </nav>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1 sm:gap-3">
         {/* Busca do topo (auditoria 05/12, D1): só para quem vê ao menos um dos grupos (permissão e módulo ligado) */}
         {gruposDaBusca(usuario, new Set(desligados)).length > 0 && <BuscaGlobal />}
+
+        {/* O "Novo" em todas as telas, como no Conta Azul */}
+        <NovoDoTopo />
 
         {/* Frivo IA: um ícone discreto, como o assistente no topo do CA; abre o mesmo painel */}
         {frivoIA && <FrivoIA />}
@@ -458,7 +462,7 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
           )}
         </div>
 
-        <div className="w-px h-8 bg-surface-border" />
+        <div className="hidden sm:block w-px h-8 bg-surface-border" />
 
         {/* Avatar / usuário */}
         <div className="flex items-center gap-2.5">

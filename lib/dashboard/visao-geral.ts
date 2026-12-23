@@ -61,8 +61,6 @@ export const HREF_NOVO: Record<ItemNovo, string> = {
   receber: "/financeiro/contas-receber/nova",
   pagar: "/financeiro/contas-pagar/nova",
 };
-/** O operacional cria OS, orçamento, cliente e contrato (como o "Novo registro" do Conta Azul); o financeiro, receita e despesa */
-export const NOVO_DO_PAINEL = { operacional: ["os", "orcamento", "cliente", "contrato"], financeiro: ["receber", "pagar"] } as const satisfies Record<string, readonly ItemNovo[]>;
 
 /**
  * O extrato só dos lançamentos sem conta financeira (o "(Em branco)" do extrato, `contas=branco`, CONTA_EM_BRANCO de

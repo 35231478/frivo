@@ -6,9 +6,11 @@ import Link from "next/link";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AcoesLote } from "@/components/financeiro/acoes-lote";
+import { CARTAO_VENCIDO, ClipeDoAnexo, LINHA_VENCIDA, TextoOuLink, Vencimento, type AnexoDaLinha } from "@/components/financeiro/linha-conta";
+import { BarraPresa, PaginacaoTopo } from "@/components/listagem/barra-presa";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
-import { CARDS_EM_ABERTO, situacaoPagar, LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-status";
+import { CARDS_EM_ABERTO, situacaoNaTela, situacaoPagar, textoVencida, LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-status";
 import { ContaPagarAcoes } from "@/components/financeiro/conta-pagar-acoes";
 import { DetalheContaPagar } from "@/components/financeiro/detalhe/detalhe-conta-pagar";
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
@@ -22,7 +24,7 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { InputData } from "@/components/ui/input-data";
-import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, Layers, PieChart, Plus, Printer, Repeat, ScanLine, ShoppingCart, Upload, X } from "lucide-react";
+import { Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, Layers, Paperclip, PieChart, Plus, Printer, Repeat, ScanLine, ShoppingCart, Upload, X } from "lucide-react";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { ROTULO_IMPORTAR_IA, URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 import { URL_IMPORTAR_DESPESAS } from "@/lib/importacao/despesas";
@@ -45,7 +47,7 @@ import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCentros, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import {
   DICA_COLUNA_PAGAMENTO, ORIGENS_PAGAR, ROTULO_ORIGEM_PAGAR, TELA_TABELA_PAGAR, TELA_TABELA_PAGAR_ANTIGA, dataDaColunaPagamento,
-  migrarPreferenciaPagar, valorAPagar,
+  migrarPreferenciaPagar, valorAPagar, type OrigemPagar,
 } from "@/lib/financeiro/lista-pagar";
 
 /** Rateio (P3): os nomes dos centros de custo das linhas, sem repetir (dois ou mais: a coluna mostra "2 centros") */
@@ -83,6 +85,8 @@ export interface ContaPagarView {
   contaBancariaNome?: string | null; projetoId?: string | null; projetoNumero?: string | null;
   /** P7: marcada como agendada (quando); a situação mostra "Agendado" até ser paga */
   agendadoEm?: string | null;
+  /** As colunas do Conta Azul e o clipe da linha */
+  codigoReferencia?: string | null; origem?: OrigemPagar; anexos?: AnexoDaLinha[];
 }
 interface Opcao { id: string; nome: string; ativo: boolean }
 
@@ -174,7 +178,7 @@ function ContasPagarCorpo({
   // O gráfico só lê: o perfil somente leitura (Contador) também o abre
   const veGrafico = podeVer("financeiro", "fluxoCaixa");
   const card = filtros.card as CardKey | "";
-  const comStatus = useMemo(() => contas.map((c) => ({ c, sv: situacaoPagar(c.status, c.dataVencimento, c.agendadoEm) })), [contas]);
+  const comStatus = useMemo(() => contas.map((c) => ({ c, sv: situacaoNaTela(situacaoPagar(c.status, c.dataVencimento, c.agendadoEm)) })), [contas]);
   // Painel do rodapé: totais do período (a faixa) ou só das marcadas (lib/listagem/totais-selecao)
   const selecionadas = useMemo(() => contas.filter((c) => selecionados.has(c.id)), [contas, selecionados]);
   const totaisSelecao = useMemo(() => totaisPagar(selecionadas.map(naLista)), [selecionadas]);
@@ -307,6 +311,11 @@ function ContasPagarCorpo({
 
   const faixa: ItemFaixa[] = CARDS.map((c) => ({ id: c.key, rotulo: c.rotulo, cor: c.cor, dica: c.dica, v: resumo[c.key].v, q: resumo[c.key].q }));
 
+  // O período, a pesquisa e as páginas: na barra de filtros e, ao rolar, na barra presa no alto (como no Conta Azul)
+  const barraPeriodo = (dica?: string) => <BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica={dica} />;
+  const campoBusca = (atalho = true) => <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} atalho={atalho} />;
+  const paginas = (alta = false) => <PaginacaoTopo total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} alta={alta} />;
+
   // A faixa da seleção, em cima da tabela (como no Conta Azul): sem barra flutuante
   const n = selecionados.size;
   const barraSelecao = (celular = false): ReactNode => (
@@ -402,13 +411,14 @@ function ContasPagarCorpo({
       <div className="print:hidden" data-barra-filtros-pagar>
       <BarraFiltros
         compacto
-        periodo={<BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de vencimento." />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
+        periodo={barraPeriodo("Pela data de vencimento.")}
+        busca={campoBusca()}
         campos={<SeletorContas contas={opcoesConta} escolhidas={escolhidasConta} navegar={navegar} />}
         paramBusca="fornecedor" navegar={navegar}
         filtros={maisFiltros}
       />
       </div>
+      <BarraPresa filtros="[data-barra-filtros-pagar]" busca={campoBusca(false)} periodo={barraPeriodo()} paginas={paginas(true)} />
       {/* "Em aberto" (o link do Painel financeiro): a soma de Vencidos, Vencem hoje e A vencer, os três marcados */}
       <FaixaResumo itens={faixa} ativo={filtros.card === "EM_ABERTO" ? CARDS_EM_ABERTO : card} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: card === k ? null : k })} />
 
@@ -420,6 +430,8 @@ function ContasPagarCorpo({
               tela={TELA_TABELA_PAGAR}
               preferenciaAntiga={{ tela: TELA_TABELA_PAGAR_ANTIGA, migrar: migrarPreferenciaPagar }}
               barra={comSelecao ? barraSelecao() : null}
+              barraDireita={paginas()}
+              cabecalhoPreso
               ordenacao={{ ativa: ordemAtiva, dir: dirAtiva, onOrdenar: ordenar }}
               colunas={[
                 // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
@@ -441,7 +453,13 @@ function ContasPagarCorpo({
                 { id: "conta", titulo: "Conta", largura: 150, oculta: true, classe: "truncate" },
                 { id: "obra", titulo: "Obra", largura: 100, oculta: true, classe: "truncate" },
                 { id: "previsao", titulo: "Previsão", largura: 104, oculta: true, ordenar: "previsao", dica: "Previsão de pagamento: a data em que a empresa pretende pagar." },
-                { id: "acoes", titulo: "Ações", fixa: true, largura: 96, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
+                { id: "nota", titulo: "Nota fiscal", largura: 120, oculta: true, nova: true, classe: "truncate" },
+                { id: "fornecedor", titulo: "Fornecedor", largura: 200, oculta: true, nova: true, classe: "truncate" },
+                { id: "descricao", titulo: "Descrição", largura: 220, oculta: true, nova: true, classe: "truncate" },
+                { id: "origem", titulo: "Origem do lançamento", largura: 170, oculta: true, nova: true, classe: "truncate" },
+                { id: "recorrencia", titulo: "Recorrência", largura: 104, oculta: true, nova: true },
+                { id: "codigo", titulo: "Código de referência", largura: 160, oculta: true, nova: true, classe: "truncate" },
+                { id: "acoes", titulo: "Ações", fixa: true, largura: 160, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
               ]}
               linhas={comStatus.map(({ c, sv }) => {
                 const v = naLista(c);
@@ -451,11 +469,11 @@ function ContasPagarCorpo({
                   id: c.id,
                   // Clicar na conta abre os detalhes ali mesmo (Ctrl/⌘ + clique: a conta numa aba nova, pelo ?conta=)
                   atributos: { "data-linha-conta": c.id }, href: hrefDetalhePagar(c.id), aoAbrir: () => abrirDetalhe(c.id),
-                  classe: sv.linhaVermelha ? "even:bg-atrasado-claro bg-atrasado-claro hover:bg-atrasado-claro/70" : undefined,
+                  classe: sv.linhaVermelha ? LINHA_VENCIDA : undefined,
                   titulos: { numero: c.numero },
                   celulas: {
                     sel: caixa(c),
-                    vencimento: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{c.dataVencimento ? formatarData(c.dataVencimento) : "—"}</span>,
+                    vencimento: <span className={cn(PLANILHA.data, PLANILHA.apagado, "block")}><Vencimento data={c.dataVencimento} sv={sv} /></span>,
                     pagamento: (
                       <span className={cn(PLANILHA.data, pag.prevista ? "text-ink-subtle" : PLANILHA.apagado)} data-pagamento={pag.prevista ? "previsto" : "pago"}
                         title={pag.prevista && pag.data ? (c.previsaoPagamento ? "Previsão de pagamento" : "Sem previsão: o vencimento") : undefined}>
@@ -475,9 +493,8 @@ function ContasPagarCorpo({
                     situacao: (
                       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                         <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)} data-situacao>
-                          {sv.linhaVermelha && <AlertTriangle className="w-3 h-3" />}{sv.label}
+                          {sv.label}
                         </span>
-                        {c.temBoleto && <span className="inline-flex text-primary-600" title="Boleto colado: veja no detalhe da conta" data-tem-boleto><Barcode className="w-3.5 h-3.5" /></span>}
                       </span>
                     ),
                     numero: <button type="button" onClick={() => abrirDetalhe(c.id)} title={c.numero} className={cn(PLANILHA.codigo, "font-normal text-primary-600 hover:underline")} data-detalhe-conta={c.numero}>{c.numero}</button>,
@@ -494,7 +511,20 @@ function ContasPagarCorpo({
                       ? <Link prefetch={false} href={`/projetos/${c.projetoId}`} className="text-acento hover:underline" data-obra>{c.projetoNumero}</Link>
                       : <span className="text-ink-subtle">—</span>,
                     previsao: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-previsao>{c.previsaoPagamento ? formatarData(c.previsaoPagamento) : "—"}</span>,
-                    acoes: <AcoesComBotao>{acoes(c)}</AcoesComBotao>,
+                    nota: <TextoOuLink texto={c.notaCompra?.numero ?? null} href={c.notaCompra && `/estoque/notas/${c.notaCompra.id}`} />,
+                    fornecedor: <TextoOuLink texto={c.fornecedor.nome} />,
+                    descricao: <TextoOuLink texto={c.descricao} />,
+                    origem: <TextoOuLink texto={c.origem ? ROTULO_ORIGEM_PAGAR[c.origem] : null} />,
+                    recorrencia: <span className="text-ink">{c.recorrenciaId ? "Sim" : "Não"}</span>,
+                    codigo: <TextoOuLink texto={c.codigoReferencia ?? null} />,
+                    // Ao lado de Ações, no máximo dois ícones: o anexo e o boleto
+                    acoes: (
+                      <div className="flex items-center justify-end gap-0.5" data-icones-linha>
+                        <ClipeDoAnexo anexos={c.anexos ?? []} onDetalhes={() => abrirDetalhe(c.id)} />
+                        {c.temBoleto && <span className="inline-flex items-center justify-center w-7 h-7 text-primary-600" title="Boleto colado: veja no detalhe da conta" data-tem-boleto><Barcode className="w-3.5 h-3.5" /></span>}
+                        <AcoesComBotao>{acoes(c)}</AcoesComBotao>
+                      </div>
+                    ),
                   },
                 };
               })}
@@ -508,7 +538,7 @@ function ContasPagarCorpo({
           {comStatus.length === 0 ? (
             <li><Vazio /></li>
           ) : comStatus.map(({ c, sv }) => (
-            <li key={c.id} className={cn("flex items-start gap-3 px-4 py-3", sv.linhaVermelha && "bg-atrasado-claro", selecionados.has(c.id) && "bg-primary-50")} data-cartao-conta={c.id} data-selecionada={selecionados.has(c.id) ? "" : undefined}>
+            <li key={c.id} className={cn("flex items-start gap-3 px-4 py-3", sv.linhaVermelha && CARTAO_VENCIDO, selecionados.has(c.id) && "bg-primary-50")} data-cartao-conta={c.id} data-selecionada={selecionados.has(c.id) ? "" : undefined}>
               {comSelecao && <div className="pt-1 w-4 shrink-0">{caixa(c)}</div>}
               <button type="button" onClick={() => abrirDetalhe(c.id)} className="flex-1 min-w-0 text-left" aria-label={`Ver detalhes de ${c.numero}`}>
                 <div className="flex items-start justify-between gap-2">
@@ -522,9 +552,11 @@ function ContasPagarCorpo({
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
                   <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}</span>
                   <span className="text-xs text-ink-subtle">{c.dataVencimento ? `Vence ${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
+                  {textoVencida(sv) && <span className="text-xs text-atrasado-texto" data-venceu-ha={sv.diasAtraso}>{textoVencida(sv)}</span>}
                   {c.status === "PAGO_PARCIAL" && <span className="text-xs text-ink-muted">Falta {formatarMoeda(naLista(c).saldoRestante)}</span>}
                   {c.notaCompra && <span className="text-xs text-acento">NF {c.notaCompra.numero}</span>}
                   {c.temBoleto && <Barcode className="w-3.5 h-3.5 text-primary-600" aria-label="Boleto colado" />}
+                  {!!c.anexos?.length && <Paperclip className="w-3.5 h-3.5 text-ink-muted" aria-label="Com anexo" />}
                 </div>
               </button>
               <div className="shrink-0 -mr-1">{acoes(c)}</div>

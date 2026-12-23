@@ -19,14 +19,16 @@ import { CopiarCodigo } from "@/components/financeiro/copiar-codigo";
 import { baixarComprovante, useAcoesContaPagar, type ContaPagarAcao } from "@/components/financeiro/conta-pagar-acoes";
 import { Bloco, Campo, PainelDetalhe, QuadroValores, Recolhivel, Subtitulo, TabelaMovimentos, ValorGrande, type LinhaMovimento } from "@/components/financeiro/detalhe/painel-detalhe";
 import { EditorInline } from "@/components/financeiro/detalhe/editor-inline";
+import { TabelaCategorias } from "@/components/financeiro/detalhe/tabela-categorias";
+import { InformacoesDoLancamento, RateioDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
-import { statusVisualPagar } from "@/lib/financeiro-status";
+import { situacaoNaTela, statusVisualPagar, textoVencida } from "@/lib/financeiro-status";
 import { ROTULO_ORIGEM_PAGAR } from "@/lib/financeiro/lista-pagar";
 import { formatarLinhaDigitavel, lerBoleto } from "@/lib/financeiro/boleto";
 import { hrefAnexoPagar } from "@/lib/financeiro/anexos-receber";
-import { rotuloNoConjunto } from "@/lib/financeiro/parcelas";
-import { rotuloCategorias, temRateio } from "@/lib/financeiro/rateio";
+import { numeroNoConjunto, rotuloNoConjunto } from "@/lib/financeiro/parcelas";
+import { temRateio } from "@/lib/financeiro/rateio";
 import { ROTULO_EVENTO_CP, textoDoEstorno } from "@/lib/financeiro/pagamento-pagar";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import type { DetalhePagar } from "@/lib/financeiro/conta-pagar-detalhe-server";
@@ -51,6 +53,17 @@ export function acoesDoDetalhePagar(d: DetalhePagar): ContaPagarAcao {
     id: d.id, numero: d.numero, fornecedor: d.fornecedor.nome, valorTotal: d.valorTotal, valorPago: d.valorPago, saldoRestante: d.saldo,
     status: d.status, recorrenciaId: d.recorrenciaId, descricao: d.descricao, dataVencimento: d.dataVencimento,
     semBoleto: !d.linhaDigitavel && !d.naoEditar, contaBancariaId: d.contaBancariaId, agendadoEm: d.agendadoEm, formaPagamento: d.formaPagamento,
+  };
+}
+
+/** Os blocos do "Informar pagamento" */
+function dadosDoLancamento(d: DetalhePagar, podeEditar: boolean): DadosDoLancamento {
+  return {
+    tipo: "despesa", id: d.id, pessoa: d.reembolso?.tecnico.nome ?? d.fornecedor.nome, codigoReferencia: d.codigoReferencia, competencia: d.dataCompetencia,
+    categoriaId: d.categoriaId, categoria: d.categoria ? `${d.categoria.nome}${d.categoria.ativo ? "" : " (inativa)"}` : "—",
+    centroCustoId: d.centroCustoId, centroCusto: d.centroCusto ? `${d.centroCusto.nome}${d.centroCusto.ativo ? "" : " (inativo)"}` : null,
+    recorrente: !!d.recorrenciaId, vencimento: d.dataVencimento, parcela: numeroNoConjunto(d),
+    descricao: d.descricao, valor: d.valorTotal, rateio: d.rateio, podeLapis: podeEditar && !d.naoEditar,
   };
 }
 
@@ -102,7 +115,14 @@ export function DetalheContaPagar({ id, onFechar, onAbrirConta, onAlterada, fund
   const conta = d ? acoesDoDetalhePagar(d) : null;
   const alterada = useCallback(() => { recarregar(); onAlterada?.(); }, [recarregar, onAlterada]);
   const controle = painel !== undefined && onAbrirPainel && onFecharPainel ? { atual: painel, abrir: onAbrirPainel, fechar: onFecharPainel } : undefined;
-  const acoes = useAcoesContaPagar({ conta: conta ?? CONTA_VAZIA, contaPadraoId: d?.contaPadraoId, painel: controle, onAlterada: alterada });
+  const lancamento = d ? dadosDoLancamento(d, podeEditar) : null;
+  const acoes = useAcoesContaPagar({
+    conta: conta ?? CONTA_VAZIA, contaPadraoId: d?.contaPadraoId, painel: controle, onAlterada: alterada,
+    blocosInformar: lancamento ? {
+      antes: <InformacoesDoLancamento d={lancamento} onGravado={() => { alterada(); router.refresh(); }} />,
+      depois: <RateioDoLancamento d={lancamento} />,
+    } : undefined,
+  });
 
   const titulo = d ? tituloDoDetalhe("despesa", d) : ROT.titulo;
   return (
@@ -356,7 +376,7 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
 
       <div ref={(el) => { refs.current.categorias = el; }}>
         <Recolhivel titulo="Informações de categoria e centro de custo" aberto={abertas.has("categorias")} onAlternar={() => alternar("categorias")} dados={{ "data-secao": "categorias" }}>
-          <TabelaCategorias d={d} nomeCategoria={nomeCategoria} />
+          <TabelaCategorias rateio={d.rateio} nomeCategoria={nomeCategoria} nomeCentro={d.centroCusto?.nome ?? null} valor={d.valorTotal} />
         </Recolhivel>
       </div>
 
@@ -496,7 +516,7 @@ function Avisos({ d }: { d: DetalhePagar }) {
 /* ───────── A tabela do pagamento e o "Ações ▾" de cada linha ───────── */
 
 function useLinhas(d: DetalhePagar, acoes: Acoes): LinhaMovimento[] {
-  const sv = statusVisualPagar(d.status, d.dataVencimento);
+  const sv = situacaoNaTela(statusVisualPagar(d.status, d.dataVencimento));
   const nomeConta = d.contaBancaria ? `${d.contaBancaria.nome}${d.contaBancaria.ativo ? "" : " (inativa)"}` : "—";
   const menu = (linha: string, itens: (f: () => void) => ReactNode) => (
     <MenuAcoes rotulo="Ações" largura="min-w-72" classeGatilho={GATILHO} dadosGatilho={{ "data-acoes-linha": linha }} gatilho={<>Ações <ChevronDown className="w-3.5 h-3.5" /></>}>
@@ -533,7 +553,7 @@ function useLinhas(d: DetalhePagar, acoes: Acoes): LinhaMovimento[] {
       id: "em-aberto", vencimento: data(d.dataVencimento), forma: forma(d.formaPagamento), conta: nomeConta, valor: d.saldo, juros: 0, desconto: 0,
       situacao: {
         rotulo: sv.label, classe: sv.classe,
-        detalhe: d.agendadoEm ? `agendado em ${formatarData(d.agendadoEm)}` : d.valorPago > 0 ? "o que falta pagar" : undefined,
+        detalhe: [textoVencida(sv), d.agendadoEm ? `agendado em ${formatarData(d.agendadoEm)}` : d.valorPago > 0 && "o que falta pagar"].filter(Boolean).join(" · ") || undefined,
         icone: d.agendadoEm ? <Clock className="w-3.5 h-3.5 text-acento" aria-label="Agendado" data-relogio-agendado /> : undefined,
       },
       dados: { "data-linha-aberta": "" },
@@ -578,38 +598,6 @@ function FormObservacao({ inicial, onSalvar, onCancelar }: { inicial: string; on
   );
 }
 
-/** "Informações de categoria e centro de custo": o rateio (ou a categoria e o centro únicos) */
-function TabelaCategorias({ d, nomeCategoria }: { d: DetalhePagar; nomeCategoria: string }) {
-  const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`;
-  const linhas = temRateio(d.rateio)
-    ? d.rateio.flatMap((l) => (l.centros.length ? l.centros.map((c, i) => ({
-      chave: `${l.categoriaId}-${c.centroCustoId}`, categoria: i === 0 ? l.categoriaNome ?? "—" : "", centro: c.nome ?? "—",
-      percentual: l.centros.length > 1 ? c.percentual : l.percentual, valor: c.valor, categoriaId: l.categoriaId,
-    })) : [{ chave: l.categoriaId, categoria: l.categoriaNome ?? "—", centro: "—", percentual: l.percentual, valor: l.valor, categoriaId: l.categoriaId }]))
-    : [{ chave: "unica", categoria: nomeCategoria, centro: d.centroCusto?.nome ?? "—", percentual: 100, valor: d.valorTotal, categoriaId: "unica" }];
-  return (
-    <div className="overflow-x-auto" data-detalhe-rateio>
-      <table className="w-full text-sm">
-        <thead><tr className="text-left text-xs text-ink-muted">
-          <th className="py-1.5 pr-3 font-semibold">Categoria</th><th className="py-1.5 pr-3 font-semibold">Centro de custo</th>
-          <th className="py-1.5 pr-3 font-semibold text-right">%</th><th className="py-1.5 font-semibold text-right">Valor</th>
-        </tr></thead>
-        <tbody className="divide-y divide-surface-linha">
-          {linhas.map((l) => (
-            <tr key={l.chave} data-linha-rateio-detalhe={l.categoriaId}>
-              <td className="py-2 pr-3 text-ink">{l.categoria}</td>
-              <td className="py-2 pr-3 text-ink-muted">{l.centro}</td>
-              <td className="py-2 pr-3 text-right tabular-nums text-ink-muted">{pct(l.percentual)}</td>
-              <td className="py-2 text-right tabular-nums text-ink">{formatarMoeda(l.valor)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {temRateio(d.rateio) && <p className="text-xs text-ink-muted mt-2">{rotuloCategorias(d.rateio.length)} no rateio. Mude no Editar.</p>}
-    </div>
-  );
-}
-
 /** O que a linha digitável diz (emissor, valor e vencimento do boleto), como na ficha antiga */
 function InfoBoleto({ linha, vencimento }: { linha: string; vencimento: string | null }) {
   const leitura = lerBoleto(linha, vencimento ? new Date(vencimento) : new Date());
@@ -628,7 +616,7 @@ function ListaParcelas({ d, onAbrirConta }: { d: DetalhePagar; onAbrirConta: (id
   return (
     <ul className="divide-y divide-surface-border text-sm border border-surface-border rounded-lg" data-detalhe-parcelas>
       {d.parcelas.map((p) => {
-        const svp = statusVisualPagar(p.status, p.dataVencimento);
+        const svp = situacaoNaTela(statusVisualPagar(p.status, p.dataVencimento));
         const atual = p.id === d.id;
         const linha = (
           <>

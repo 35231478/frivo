@@ -1,3 +1,5 @@
+import { origemDaContaReceber } from "@/lib/financeiro/extrato-lancamento-server";
+import { hrefAnexoReceber } from "@/lib/financeiro/anexos-receber";
 import type { Metadata } from "next";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { adaptadorItau } from "@/lib/bancos/itau";
@@ -100,6 +102,8 @@ export default async function ContasReceberPage({
           projeto: { select: { numero: true } },
           projetoMedicao: { select: { numero: true } },
           notasFiscais: { select: { status: true, numero: true } },
+          // O clipe da linha: o anexo da conta (o arquivo não vem)
+          anexos: { select: { id: true, nome: true }, orderBy: { criadoEm: "asc" } },
           // Rateio (PR 3): as categorias da conta, com nome e cor, e os centros de cada linha
           rateios: {
             orderBy: [{ ordem: "asc" }, { id: "asc" }],
@@ -183,6 +187,8 @@ export default async function ContasReceberPage({
     aguardandoPedido: o.medicao?.status === "AGUARDANDO_PC",
     medicaoNumero: o.medicao?.numero ?? null, medicaoAvulsa: o.medicao?.avulsa ?? false, orcamentoCodigo: o.orcamento?.codigo ?? null, contratoNumero: o.contrato?.numero ?? null,
     notas: o.notasFiscais,
+    origemFiltro: origemDaContaReceber(c),
+    anexos: c.anexos.map((a) => ({ nome: a.nome, href: hrefAnexoReceber(c.id, a.id) })),
     rateio: c.rateios.length ? c.rateios.map((r) => ({
       categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome, categoriaCor: r.categoria.cor,
       centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: Number(x.valor), percentual: Number(x.percentual), nome: x.centroCusto.nome })),
