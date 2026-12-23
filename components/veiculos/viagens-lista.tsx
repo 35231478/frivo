@@ -1,5 +1,6 @@
 "use client";
 
+import { Dica } from "@/components/ui/dica";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { cn, formatarData } from "@/lib/utils";
@@ -31,7 +32,7 @@ function Topo({ total, periodo, veiculos }: { total: number; periodo: PeriodoTel
   return (
     <>
       <CabecalhoLista titulo="Histórico de viagens" total={total} carregando={pendente} filtros={<BotaoFiltros tela="viagens" filtros={filtros} navegar={navegar} />}
-        ajuda="Os deslocamentos registrados no app: a saída é o toque em A caminho; a chegada, o Cheguei ou o início do serviço." />
+        ajuda={<Dica rotulo="Histórico de viagens" lado="direita" texto="Os deslocamentos registrados no app: a saída é o toque em A caminho; a chegada, o Cheguei ou o início do serviço." />} />
       <BarraPeriodo periodo={periodo} navegar={navegar} rotulo="Saída" />
       <FiltrosAplicados filtros={filtros} navegar={navegar} onLimpar={limpar} />
     </>
