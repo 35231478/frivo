@@ -3,7 +3,7 @@
  * dos contratos escolhidos, numa janela só. Regras puras: o que muda em cada um e por que os outros ficam como estão.
  */
 import { textoCompetencia, type SugestaoReajuste } from "@/lib/contratos/reajuste";
-import { maisMeses } from "@/lib/contratos/renovacao";
+import { fimMaisMeses } from "@/lib/contratos/renovacao";
 
 export interface ContratoEscolhido { id: string; numero: string; cliente: string }
 export type ReajusteAberto = SugestaoReajuste & { contratoId: string; numero?: string; cliente?: string };
@@ -65,7 +65,7 @@ export function planoDeAtualizacao(escolhidos: readonly ContratoEscolhido[], o: 
     if (!renova && !reajusta) { fora.push({ contrato, motivo: semReajuste ?? semRenovar ?? "Nada a atualizar" }); continue; }
     linhas.push({
       contrato, reajuste: reajusta ? r! : null,
-      renovacao: renova ? { fim: v!.fim!, fimNovo: maisMeses(v!.fim!, o.renovarMeses!) } : null,
+      renovacao: renova ? { fim: v!.fim!, fimNovo: fimMaisMeses(v!.fim!, o.renovarMeses!) } : null,
       // "Sem reajuste" num contrato que renova é o normal: só o que falta fazer vira aviso
       aviso: semRenovar ?? (semReajuste && semReajuste !== MOTIVO_SEM_REAJUSTE ? semReajuste : null),
     });
