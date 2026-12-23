@@ -88,6 +88,12 @@ verão e 20 a 22 °C no inverno; umidade 40 a 65% no verão e 35 a 65% no invern
 aerodispersoides até 80 µg/m³; fungos até 750 ufc/m³; relação interno/externo até 1,5. Temperatura e umidade marcam
 fora só quando passam das duas faixas.
 
+### Em aberto
+
+- **D-29 Registro que muda depois da aprovação do RT.** O PDF do mês é gerado na hora. Se uma OS do mês mudar depois da
+  aprovação, o PDF novo ainda mostra "Aprovado no sistema". Recomendação: guardar a versão aprovada e, quando o conteúdo
+  mudar, trocar o texto por "Alterado depois da aprovação de dd/mm/aaaa", até o RT aprovar de novo.
+
 ## Perguntas para o responsável técnico
 
 Quadro para o Edione levar ao RT. Uma pergunta por linha.
@@ -127,6 +133,7 @@ Dados do QA usados: o laudo vencido da Matriz (cadastrado pela API do escritóri
 "PMOC 2026/2027" (gravada no QA). O plano de QA do D-20 foi desativado para não poluir o portal.
 
 Prints:
+- `d25-laudo-form`, `d25-laudo-lista` e `d25-portal-laudo` (1440 e 390), `d28-aprovar-antes-1440`, `d28-aprovar-depois` (1440 e 390) e `d28-pdf-aprovacao`
 - `fiscal-portal-plano` (1440 e 390): o cartão do plano completo;
 - `fiscal-portal-avisos` (1440 e 390): ART sem arquivo e local sem laudo;
 - `fiscal-pdf-registro-assinaturas`: a seção 4 do registro do mês;
