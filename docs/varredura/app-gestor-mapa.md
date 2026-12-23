@@ -404,3 +404,26 @@ A comparação com o aplicativo do Conta Azul, item a item, está em `docs/finan
 | Criar algo pedia entrar na lista antes | menu Mais | Novo, com o que a pessoa pode criar | `tests/unit/novo-celular.test.ts` |
 
 Prints em 390 e 360: `docs/prints/app-gestor-celular/40-` a `50-`.
+
+## Corrigido na sétima rodada (um dia do dono)
+
+Onze tarefas de um dia, com internet lenta, em toques e segundos: `docs/app-gestor/um-dia-do-dono.md`.
+
+| Problema | Onde aparecia | Correção | Resultado |
+|---|---|---|---|
+| Saldo abaixo de A receber e A pagar | Painel financeiro | o saldo é o primeiro quadro no celular | corrigido |
+| Equipe hoje seis rolagens abaixo | Painel | vem logo depois de Precisa da sua atenção; Sua semana fica no fim | corrigido |
+| Resumo do dia escondido em Preferências | Painel | botão Resumo de hoje, com as mesmas linhas | corrigido |
+| Cliente aprovou só em Mais ações | Orçamento enviado | botão no rodapé, com os contatos do cliente | corrigido |
+| Linhas vazias em volta dos três pontos e da caixa de marcar | Despesas de campo | os dois na linha do texto | corrigido |
+| Painel do Ler documento cortado à esquerda | Nova despesa e Nova receita | o painel ocupa a largura da tela | corrigido |
+| Conta por foto pedia abrir a Nova despesa antes | menu Mais › Novo | Conta por foto, com a Frivo IA ligada | corrigido |
+| Receber e cobrar só pelos três pontos | Contas a receber | botões no cartão da conta vencida ou que vence hoje | corrigido |
+| Título espremido e botões desiguais | OS › Conferir o que foi lançado em campo | título e botões na largura toda | corrigido |
+| Trocar a visita para amanhã pedia o calendário | Agenda › Editar a OS | Hoje e Amanhã abaixo da data | corrigido |
+| Borda do cartão cortada pela caixa de marcar | Ordens de serviço | a caixa não cobre mais a borda | corrigido |
+| Selo de garantia atrás dos botões | topo da OS | o selo quebra a linha | corrigido |
+| Aviso Status ajustado à mão espremido | topo da OS | o texto ocupa a largura, e o botão desce | corrigido |
+| Nota de uma OS em seis toques | sino › OS a conferir | pendente: tirar a confirmação da fatura é decisão do dono | pendente |
+
+Prints em 390: `docs/prints/app-gestor-celular/51-` a `59-`.

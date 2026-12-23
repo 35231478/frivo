@@ -9,7 +9,7 @@ import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descart
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { whatsappLink, formatarMoeda, formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
+import { cn, whatsappLink, formatarMoeda, formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -411,7 +411,11 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
  * detalhes do lançamento, Excluir parcela, Renegociar), cada um levando à ação que o Frivo já tinha. Depois deles, os
  * que só o Frivo tem. Os modais são os do useAcoesContaReceber (os mesmos do painel "Detalhe do lançamento").
  */
-export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirConta, onAlterada, onPainel }: {
+const ATALHO_CARTAO = "flex-1 inline-flex items-center justify-center gap-2 min-h-11 rounded-lg border border-surface-border bg-white text-sm font-medium text-ink";
+
+export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirConta, onAlterada, onPainel, noCartao = false }: {
+  /** No cartão do celular da conta que venceu ou vence hoje: Receber e Cobrar à vista, embaixo do cartão */
+  noCartao?: boolean;
   conta: ContaAcoes; categorias?: Categoria[]; onDetalhes: () => void;
   /** Abre outra conta nos detalhes ("Ver detalhes do lançamento", na parcela) */
   onAbrirConta?: (id: string) => void;
@@ -430,7 +434,13 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
 
   return (
     <>
-      <div className="flex items-center justify-end gap-1">
+      {noCartao && !somenteLeitura && !quitada && !naoReceber && (
+        <div className="order-last w-full flex gap-2" data-atalhos-cartao>
+          <button type="button" className={ATALHO_CARTAO} onClick={() => abrir("receber")} data-atalho-receber><CheckCircle2 className="w-4 h-4" aria-hidden /> Receber</button>
+          {conta.whatsapp && <button type="button" className={ATALHO_CARTAO} onClick={() => abrir("whatsapp")} data-atalho-cobrar><MessageSquare className="w-4 h-4" aria-hidden /> Cobrar</button>}
+        </div>
+      )}
+      <div className={cn("flex items-center justify-end gap-1", noCartao && "shrink-0 -mr-1")}>
         <MenuAcoes ocupado={baixando} largura="min-w-72">
           {(f) => somenteLeitura ? (
             <>

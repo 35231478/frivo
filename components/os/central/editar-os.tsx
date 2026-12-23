@@ -19,10 +19,10 @@ import { MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { toast } from "@/components/ui/avisos";
 import { camposAlterados } from "@/lib/edicao-contexto";
-import { chaveDiaCivil, ehDiaCivil, horaBR } from "@/lib/fuso";
+import { chaveDiaCivil, chaveHojeBR, ehDiaCivil, horaBR } from "@/lib/fuso";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { somarDiasIso } from "@/lib/os/sugestao-prazo";
-import { LABELS_PRIORIDADE } from "@/lib/utils";
+import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 
 /** Os campos PRÓPRIOS da OS que vão pelo PUT (o dia e a hora vão pelo PATCH do reagendar). */
@@ -343,6 +343,18 @@ export function EditarOs({
           nomeDia="visitaData" nomeHora="visitaHora" placeholderHora="sem horário"
           dicaDia={motivoAgendaFixa ?? (visita ? DICA_DIA_VISITA : DICA_DIA_OS)} dicaHora={DICA_HORA}
           atributos={{ "data-visita-gaveta": visita ? "" : undefined }}
+          abaixoDoDia={!agendaTravada && (
+            // No celular, trocar para amanhã sem abrir o calendário
+            <div className="sm:hidden mt-2 flex gap-2" data-atalhos-dia>
+              {([["Hoje", 0], ["Amanhã", 1]] as const).map(([rotulo, n]) => {
+                const chave = chaveHojeBR(n);
+                return (
+                  <button key={rotulo} type="button" onClick={() => setDia(chave)} aria-pressed={dia === chave} data-atalho-dia={rotulo}
+                    className={cn("flex-1 min-h-11 rounded-lg border text-sm font-medium", dia === chave ? "border-acento bg-acento-claro text-acento" : "border-surface-border bg-white text-ink")}>{rotulo}</button>
+                );
+              })}
+            </div>
+          )}
           abaixoDaHora={mostrarSugestaoHora && (
             <button type="button" onClick={() => setHora(sugestoes.hora!.hora)} title={sugestoes.hora!.motivo} data-sugestao-hora
               className="mt-1 text-left text-xs font-medium text-acento hover:text-acento-hover">

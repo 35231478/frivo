@@ -1,39 +1,30 @@
 # Padrão do celular (telas do gestor)
 
-Vale para toda tela do escritório no celular. O app do colaborador (`/tecnico`) tem o próprio padrão
-(`docs/padrao-visual-app-tecnico.md`). Textos seguem `docs/vocabulario.md`.
+Vale para toda tela do escritório em 390 px. O app do colaborador (`/tecnico`) segue `docs/padrao-visual-app-tecnico.md`.
+Menu e tela cheia mudam abaixo de 1024 px (`max-lg:`). Lista vira cartão abaixo de 768 px (`max-md:`). O computador não muda.
 
-**Quando vale.** Menu, barra de baixo e tela cheia mudam abaixo de `lg` (1024 px). Lista vira cartão abaixo de `md`
-(768 px). O computador não muda: toda classe nova leva `max-lg:`, `max-md:` ou `max-sm:`.
+| # | Assunto | Regra | Componente | Print certo |
+|---|---|---|---|---|
+| 1 | **Topo** | Título, dica e total numa linha. A pesquisa desce para a linha de baixo, na largura toda. Tela com volta tem a seta à esquerda | `components/listagem/cabecalho-lista.tsx`, `components/ui/page-header.tsx` | [ver](prints/padrao-celular/1-topo.png) |
+| 2 | **Botão principal** | Um só, cheio, à direita: Novo ou Nova. O resto fica nos três pontos. Exportar e Importar nunca ficam soltos | `BotaoNovo` e `MaisAcoes`, em `components/listagem/cabecalho-lista.tsx` | [ver](prints/padrao-celular/2-botao-principal.png) |
+| 3 | **Filtros** | Período e pesquisa à vista. Os outros em Filtros ou Mais filtros, com a contagem dos ligados. O filtro ligado aparece com um × | `components/listagem/barra-filtros.tsx`, `components/listagem/gaveta-filtros.tsx` | [ver](prints/padrao-celular/3-filtros.png) |
+| 4 | **Quadros** | Até quatro: dois por linha. Os que filtram a lista: uma faixa que rola para o lado. O valor nunca quebra nem corta, a letra diminui | `components/listagem/periodo-cards.tsx`, `components/listagem/faixa-resumo.tsx`, `components/ui/valor-que-cabe.tsx` | [ver](prints/padrao-celular/4-quadros.png) |
+| 5 | **Lista em cartão** | Nome e valor em cima, data e situação embaixo, em texto. Selecionar a página à esquerda e Ordenar à direita. O toque abre o registro. Relatório com muitas colunas fica em tabela, com a primeira coluna presa e Tela cheia | `components/listagem/tabela-pro.tsx`, `components/listagem/barra-cartoes.tsx`, `components/relatorios/quadro-relatorio.tsx` | [ver](prints/padrao-celular/5-lista.png) |
+| 6 | **Ações da linha** | Três pontos à direita do cartão, 44 × 44 px, na ordem do computador. A ação do dia fica também à vista, embaixo do cartão, só onde se usa: Receber e Cobrar na conta vencida. Item sem permissão não aparece. Item que a situação impede fica cinza, com o motivo no ⓘ | `components/ui/menu-acoes.tsx`, `components/ui/acoes-linha.tsx` | [ver](prints/padrao-celular/6-acoes.png) |
+| 7 | **Janela de baixo** | Ações com o nome do registro e perguntas curtas sobem do pé da tela, com título e ×. Fecha no fundo, no × e no voltar do aparelho. O menu dos três pontos e o Ordenar abrem ao lado do botão. Criar e editar usam a tela toda | `components/ui/acoes-linha.tsx`, `components/ui/modal.tsx` (`folha`), `components/ui/tela-cheia.tsx` | [ver](prints/padrao-celular/7-janela.png) |
+| 8 | **Rodapé com total** | Lista: total do período no fim, e só do que está marcado quando há seleção. Formulário: rodapé preso, com Voltar à esquerda e Salvar à direita, acima da barra do iPhone | `components/listagem/painel-totais.tsx`, `components/financeiro/lancamento/form-lancamento.tsx` | [ver](prints/padrao-celular/8-rodape.png) |
+| 9 | **Teclado aberto** | O campo tocado e o Salvar continuam à vista. `inputMode="decimal"` em valor, `numeric` em documento, `tel` e `email` nos seus campos. Abrir uma janela não abre o teclado | `components/ui/input-dinheiro.tsx`, `components/ui/phone-input.tsx`, `components/ui/modal.tsx` | [ver](prints/padrao-celular/9-teclado.png) |
+| 10 | **Foto** | Câmera e galeria no mesmo lugar. A foto vai reduzida (1600 px para ler documento, 1280 px para guardar), porque a hospedagem recusa envio acima de 4,5 MB. Nunca `fetch` de data URL: a segurança do site recusa e a original sobe calada | `lib/imagem-cliente.ts` (`reduzirImagem`, `dataUrlParaArquivo`), `components/ui/slot-foto.tsx` | [ver](prints/padrao-celular/10-foto.png) |
 
-| Assunto | Regra | Peça pronta |
-|---|---|---|
-| Lista ou tabela | Cadastro, conta, nota e OS: **cartão**. Relatório com vários meses ou várias colunas de valor: **uma tabela só**, que rola dentro do quadro, com cabeçalho e primeira coluna presos | `TabelaPro` (`cartoes`); `useQuadroRelatorio` |
-| Cartão | Nome e valor na primeira linha; data e situação na segunda. A situação aparece em texto, nunca só na cor. O toque no cartão abre o registro | `cartoes` da `TabelaPro` |
-| Primeira coluna presa | Até 160 px. Texto à esquerda, no máximo duas linhas, recuo de 16 px por nível | `max-sm:line-clamp-2` |
-| Texto e valor | Nome quebra a linha e não é cortado. Valor nunca quebra nem corta: a letra diminui | `ValorQueCabe` |
-| Largura | A página nunca rola para o lado. Só rolam a tabela, a faixa de totais e as abas, dentro delas | |
-| Ordenar | Botão **Ordenar** acima dos cartões, à direita, com as mesmas colunas do computador. Tocar na escolhida inverte a ordem | `TabelaPro` (`ordenacao`) |
-| Selecionar a página | Caixa **Selecionar a página** acima dos cartões, à esquerda. Com itens marcados, a barra da seleção fica acima da barra de baixo | `TabelaPro` (coluna `sel`) |
-| Topo da tela | À vista, só o botão principal (Nova, Novo). O resto vai no menu de três pontos **Mais opções** | `MenuAcoes`, `ItemMenu` |
-| Menu do cartão | Três pontos à direita do cartão, na mesma ordem do computador. Excluir por último, em vermelho. Item sem permissão não aparece | `MenuAcoes` |
-| Baixar arquivo | Dentro do menu, sempre por link com `download`. `window.location` não funciona: fechar o menu cancela o arquivo | `baixarPeloLink` |
-| Filtros | Pesquisa à vista. O resto em **Mais filtros**, com a contagem dos aplicados | `BarraFiltros` |
-| Rodapé fixo | Formulário e janela têm o rodapé sempre à vista: Voltar ou Cancelar à esquerda, Salvar à direita. Ele fica acima da barra de início do iPhone e nunca cobre o último campo | `TelaCheia`, `RodapeJanela`, `Drawer` |
-| Área segura | Nada fica embaixo do relógio nem da barra de início. O que é fixo soma a variável, nunca `env()` direto | `--area-segura-topo`, `--area-segura-baixo` |
-| Toque | Mínimo de 44 × 44 px, mesmo com o ícone menor. Nada depende de passar o mouse: a dica abre no toque | `ALVO_TOQUE`, `AREA_CAIXA_MARCAR`, `Dica` |
-| Tela cheia | Criar e editar abrem na tela toda. Relatório tem o botão **Tela cheia**, que é uma camada da página. `requestFullscreen` não existe no iPhone | `TelaCheia`, `useQuadroRelatorio` |
-| Voltar do aparelho | Fecha só a camada de cima (menu, filtro, janela, tela cheia). Com algo digitado, pergunta antes | `registrarVoltar`, `proteger-saida` |
-| Teclado aberto | O zoom do iPhone ao tocar no campo já está travado em `app/layout.tsx`. Teclado certo: `inputMode="decimal"` em valor, `numeric` em documento, `type="tel"` e `type="email"`. O campo tocado e o botão Salvar continuam alcançáveis. Abrir uma janela não abre o teclado | `InputDinheiro`, `PhoneInput`, `Modal` |
-| Salvando | O botão mostra "Salvando…" e desliga até a resposta | `Button` (`loading`; o texto chega com o #1400) |
+**Em todas**
 
-**Botões do quadro de relatório.** Na ordem: Recolher (ou Expandir), só quando há níveis, e Tela cheia. Em tela cheia,
-o segundo vira Sair. Filtros não aparecem em tela cheia.
+- A página nunca rola para o lado. Só rolam, dentro delas, a tabela, a faixa de quadros e as abas.
+- Todo toque tem 44 × 44 px (`lib/listas/alvo-toque.ts`). Nada depende de passar o mouse.
+- Nada embaixo do relógio nem da barra de início: somar `--area-segura-topo` e `--area-segura-baixo`, e não `env()` direto em peça nova.
+- O voltar do aparelho fecha só a camada de cima. Com algo digitado, pergunta antes (`components/ui/camadas.ts`).
+- Arquivo baixa por link com `download` (`lib/baixar-cliente.ts`). `window.location` é cancelado quando o menu fecha.
+- Primeira coluna presa: até 160 px, texto à esquerda, duas linhas no máximo, recuo de 16 px por nível.
+- Cartões fora da `TabelaPro`: pôr `<LugarBarraCartoes tela="…" />` acima deles, com o mesmo nome de `tela`.
 
-**Antes de abrir o PR.** Prints em 390 e 1440 (e 360, se a tela tiver tabela ou rodapé fixo), só com a base de
-demonstração. Conferir quatro pontos: a página não rola para o lado, nenhum texto cortado, o último campo aparece com o
-rodapé, e o voltar do aparelho fecha a camada de cima. O que ficar diferente do computador entra em
-`docs/financeiro/diferencas-celular.md`.
-
-**Ordenar** e **Selecionar a página** vêm da `TabelaPro`, sem mudar a tela. Se os cartões ficam fora dela, pôr
-`<LugarBarraCartoes tela="…" />` acima dos cartões, com o mesmo nome de `tela` da tabela.
+**Antes do PR:** prints em 390 e 1440 (e 360, se houver tabela ou rodapé preso), só com a base de demonstração. Conferir
+largura, texto cortado, último campo acima do rodapé e voltar do aparelho.
