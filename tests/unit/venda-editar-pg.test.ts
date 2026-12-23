@@ -193,7 +193,7 @@ describe.skipIf(!URL_PG)("Editar a venda aprovada (PostgreSQL real)", () => {
     sessao.atual.user.empresaId = "e2";
     expect((await editar(velha, {})).status).toBeGreaterThanOrEqual(400);
     logar();
-    expect(Number((await orc(velha)).totalGeral)).toBe(1000);
+    expect(Number((await orc(velha)).totalGeral)).toBe(2000); // o valor da edição confirmada
   });
 
   it("a lista filtra e ordena pela data; com ela vazia (registro antigo) vale a da criação, e só o arquivo à parte preenche", async () => {

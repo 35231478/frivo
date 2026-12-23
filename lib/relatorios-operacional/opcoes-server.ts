@@ -31,7 +31,7 @@ export async function opcoesDoRelatorio(ctx: ContextoRelatorio, aba?: AbaRelator
     prisma.tipoOs.findMany({ where: { empresaId }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     orcamentos && !doOrcamento ? prisma.usuario.findMany({ where: { empresaId, orcamentosVendidos: { some: filtroOrcamentos(ctx.quem) } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }) : [],
     aba === "prazos" ? prisma.contrato.findMany({
-      where: { empresaId, ...(limitado && { ordensServico: { some: { AND: [escopo, whereOsDoColaborador(soTecnicoId)] } } }) }, select: { id: true, numero: true }, orderBy: { numero: "desc" }, take: 300,
+      where: { empresaId, ...(limitado && { ordensServico: { some: { AND: [escopo, whereOsDoColaborador(soTecnicoId)] } } }) }, select: { id: true, numero: true }, orderBy: { numero: "desc" },
     }) : [],
   ]);
   return {

@@ -59,7 +59,7 @@ const dre = (c: Caso): RelatorioTabela => {
 const ESTADOS = ["CUMPRIDO", "DESCUMPRIDO", "CUMPRIDO", "CAUSA_CLIENTE", "SEM_REGISTRO"] as const;
 const chamados = (c: Caso): LinhaCumprimento[] => itensDo(c).map((_, n) => ({
   id: `l${n}`, numero: `CH-2026-${String(n + 1).padStart(4, "0")}`, clienteNome: clienteDo(c).nome, contratoNumero: "CTR-0012", abertura: new Date(Date.UTC(2026, 11, 1 + (n % 28), 12)), status: "CONCLUIDA",
-  comparecer: ESTADOS[n % 5], resolver: ESTADOS[(n + 1) % 5], execucao: n % 3 ? null : ESTADOS[(n + 2) % 5], justificativa: null, motivo: n % 5 === 3 ? "Acesso ao local negado" : "",
+  comparecer: ESTADOS[n % 5], resolver: ESTADOS[(n + 1) % 5], execucao: n % 3 ? null : ESTADOS[(n + 2) % 5], situacoes: { comparecer: null, resolver: null, execucao: null }, justificativa: null, motivo: n % 5 === 3 ? "Acesso ao local negado" : "",
 }));
 
 const obraDo = (c: Caso) => ({

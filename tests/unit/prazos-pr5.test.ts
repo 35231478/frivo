@@ -488,7 +488,7 @@ describe("Uma conta só: ninguém refaz o cumprimento nem o percentual por fora"
 
   it("o percentual sai de uma função só — a tela e o PDF não dividem nada por conta própria", () => {
     expect(quemTem("percentualCumprimento(")).toEqual([REGRAS, PLANILHA].sort()); // a planilha chama a função, não divide
-    expect(quemTem("medidos(")).toEqual([LISTA, PDF, PLANILHA, REGRAS, TELA].sort()); // só para dizer "nada medido", nunca para contar
+    expect(quemTem("medidos(")).toEqual([LISTA, PLANILHA, REGRAS, TELA].sort()); // só para dizer "nada medido", nunca para contar
     for (const arq of [TELA, TABELA, DA_ABA, PDF, SERVIDOR, PAGINA, ROTA]) {
       // nenhuma divisão, nenhum arredondamento de percentual e nenhuma soma de parcelas fora das regras
       expect(ler(arq), arq).not.toMatch(/Math\.round|\/\s*(total|base|medidos|linhas)\b|\*\s*100\b/);
