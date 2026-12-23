@@ -31,7 +31,9 @@ const PREVIA = {
   tomador: { nome: "Rede Exemplo", cpfCnpj: "11222333000181", email: "nf@rede.com", emails: ["nf@rede.com", "copia@rede.com"] }, pendencias: [], itensSemServico: [], jaEmNota: 0, produtos: { quantidade: 0, valor: 0 },
   grupos: [grupo("g1", "Manutenção preventiva"), grupo("g2", "Instalação")],
 };
-const RASCUNHO = { discriminacoes: { g1: "Manutenção de dezembro | Bloco A" }, emails: ["dir@rede.com"], atualizadoEm: instanteBR(2026, 11, 22, 14, 50).toISOString(), por: "Marina Souza" };
+/** O ano corrente: a frase só esconde o ano quando é o de hoje, e um ano fixo aqui falharia a partir de janeiro */
+const ANO = new Date().getFullYear();
+const RASCUNHO = { discriminacoes: { g1: "Manutenção de dezembro | Bloco A" }, emails: ["dir@rede.com"], atualizadoEm: instanteBR(ANO, 11, 22, 14, 50).toISOString(), por: "Marina Souza" };
 
 let previa: any; let rascunho: any; let chamadas: { url: string; metodo: string; corpo: any }[];
 let root: Root; let caixa: HTMLDivElement;
@@ -44,7 +46,7 @@ beforeEach(() => {
     const json = (corpo: unknown) => new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
     if (u.pathname === "/api/fiscal/notas") return json({ medicaoId: "m1", podeEmitir: true, notas: [], previa, rascunho });
     if (u.pathname === "/api/fiscal/notas/rascunho" && metodo === "PUT") {
-      return json({ rascunho: { discriminacoes: JSON.parse(String(init!.body)).discriminacoes, atualizadoEm: instanteBR(2026, 11, 22, 15, 5).toISOString(), por: "Marina Souza" } });
+      return json({ rascunho: { discriminacoes: JSON.parse(String(init!.body)).discriminacoes, atualizadoEm: instanteBR(ANO, 11, 22, 15, 5).toISOString(), por: "Marina Souza" } });
     }
     if (u.pathname === "/api/fiscal/notas/rascunho" && metodo === "DELETE") return json({ ok: true });
     return json([]);

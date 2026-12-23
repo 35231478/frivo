@@ -5,7 +5,7 @@ import { anexo, XLSX } from "@/lib/importacao/rotas";
 import { defLancamentos } from "@/lib/importacao/lancamentos";
 import { exigirImportarLancamentos } from "@/lib/importacao/lancamentos-rotas";
 
-/** A planilha das linhas que ficaram de fora, com o motivo na última coluna: corrigir e enviar de novo */
+/** A planilha inteira, com o motivo na última coluna das linhas com erro: corrigir e enviar de novo */
 export async function POST(req: NextRequest) {
   const g = await exigirImportarLancamentos();
   if (!g.ok) return g.resposta;

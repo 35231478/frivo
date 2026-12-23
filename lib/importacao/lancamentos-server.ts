@@ -1,12 +1,12 @@
 /**
  * Importar receitas e despesas numa planilha só — o servidor: os contextos dos dois lados (só o que a pessoa pode
- * lançar), a conferência, os cadastros que nascem junto (categoria, centro, cliente, fornecedor) e a gravação, linha a
- * linha, pelo caminho da Nova receita e da Nova despesa. Tudo da empresa da sessão, e um lote só (com desfazer).
+ * lançar), a conferência, os cadastros que nascem junto (categoria, centro, cliente, fornecedor) e a gravação, tudo ou
+ * nada, pelo caminho da Nova receita e da Nova despesa. Tudo da empresa da sessão, e um lote só (com desfazer).
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { Tabela } from "@/lib/folha/planilha";
-import { pode, type Permissoes } from "@/lib/permissoes";
+import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { CADASTROS, type Requisito } from "@/lib/cadastros/registro";
 import { REGRAS, type Ator } from "@/lib/cadastros/especificos";
 import { formatarDocumento, tipoDocumento } from "@/lib/documento";
@@ -15,17 +15,20 @@ import { faltandoNoCliente, SELECT_PREFERENCIAS_CLIENTE, CAMPOS_OBRIGATORIOS_CLI
 import { clienteComMesmoDocumento } from "@/lib/clientes/documento-server";
 import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
 import { criarCategoria } from "@/lib/financeiro/plano-categorias-server";
-import { ErroRefEmpresa } from "@/lib/ref-empresa";
 import { analisar, mapearCabecalho, type Analise, type ContextoImportacao, type Ligacoes, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
-import { ErroLinha } from "@/lib/importacao/erro-linha";
-import { carregarContextoReceitas, gravarReceita } from "@/lib/importacao/receitas-server";
-import { carregarContextoDespesas, gravarDespesa } from "@/lib/importacao/despesas-server";
+import { MSG_NADA_GRAVADO, textoComErros } from "@/lib/importacao/erro-linha";
+import { ErroGravacao, motivoDaFalha, TEMPO_GRAVACAO_MS, transacaoEncerrada } from "@/lib/importacao/servidor";
+import { reservarNumeros } from "@/lib/numeracao-server";
+import { podePerfilFornecedor } from "@/lib/clientes/perfis";
+import { carregarContextoReceitas, gravarReceita, prepararReceitas } from "@/lib/importacao/receitas-server";
+import { carregarContextoDespesas, gravarDespesa, prepararDespesas } from "@/lib/importacao/despesas-server";
 import {
   COLUNAS_LANCAMENTOS, comNovos, defLancamentos, ehVirtual, ENTIDADE_LANCAMENTOS, escolhidos, inexistentesDaPlanilha, leituraSugerida, tipoDaLinhaLida, totaisDaPlanilha,
   type CadastrosNovos, type ContextosLancamentos, type Criar, type Leitura, type PreviaLancamentos, type SemCriar, type TipoLancamento,
 } from "@/lib/importacao/lancamentos";
 
 export interface QuemImporta extends Ator { role?: string; permissoes: Permissoes }
+const permiteA = (q: QuemImporta) => (m: string, a: Acao) => pode(q.permissoes, m, a, q.role);
 const tem = (q: QuemImporta, r: Requisito) => !r || r.some(([m, a]) => pode(q.permissoes, m, a, q.role));
 export const podeLancar = (q: QuemImporta, t: TipoLancamento) => tem(q, [["financeiro", t === "RECEITA" ? "contasReceber" : "fluxoCaixa"]]);
 
@@ -33,7 +36,7 @@ export const podeLancar = (q: QuemImporta, t: TipoLancamento) => tem(q, [["finan
 async function contextos(q: QuemImporta): Promise<ContextosLancamentos> {
   const lado = async (carregar: typeof carregarContextoReceitas): Promise<ContextoImportacao> => {
     const existentes = new Map<string, string>(), refs: Record<string, OpcaoRef[]> = {}, mapas: Record<string, Map<string, string>> = {};
-    await carregar(q.empresaId, existentes, refs, mapas);
+    await carregar(q.empresaId, existentes, refs, mapas, permiteA(q));
     return { existentes, refs, mapas, podeAtualizar: false };
   };
   const [receitas, despesas] = await Promise.all([
@@ -93,92 +96,120 @@ export async function conferirLancamentos(q: QuemImporta, p: PedidoImportacao): 
 }
 
 /** Cria o cliente com o que a planilha traz (nome e documento); o resto se completa na ficha */
-async function criarCliente(q: QuemImporta, nome: string, documento: string): Promise<string> {
+async function criarCliente(q: QuemImporta, nome: string, documento: string): Promise<{ id: string; novo: boolean }> {
   const ja = await clienteComMesmoDocumento(q.empresaId, documento);
-  if (ja) return ja.id;
+  if (ja) return { id: ja.id, novo: false };
   const c = await prisma.cliente.create({
     data: { empresaId: q.empresaId, nome: padronizarNome(nome), cpfCnpj: formatarDocumento(documento), tipoPessoa: tipoDocumento(documento) === "cpf" ? "FISICA" : "JURIDICA" },
   });
   await registrarAlteracaoClienteFora(c.id, "CRIADO", { empresaId: q.empresaId, usuarioId: q.id, usuarioNome: q.nome }, null, c);
-  return c.id;
+  return { id: c.id, novo: true };
 }
 
-/** Os cadastros que as linhas válidas usam nascem agora: id de mentira → id de verdade, ou o motivo de não ter nascido */
+/** Os cadastros que a planilha usa nascem antes da gravação: id de mentira → id de verdade. `desfazer` tira os que nasceram agora */
 async function criarCadastros(q: QuemImporta, novos: CadastrosNovos, usados: Set<string>) {
-  const ids = new Map<string, string>(), falhas = new Map<string, string>(), feitos = { categorias: 0, centros: 0, clientes: 0, fornecedores: 0 };
-  const um = async (idVirtual: string, o: keyof typeof feitos, criar: () => Promise<string>) => {
+  const ids = new Map<string, string>(), feitos = { categorias: 0, centros: 0, clientes: 0, fornecedores: 0 };
+  const nascidos: { o: keyof typeof feitos; id: string }[] = [];
+  const desfazer = async () => {
+    const de = (o: keyof typeof feitos) => ({ where: { empresaId: q.empresaId, id: { in: nascidos.filter((x) => x.o === o).map((x) => x.id) } } });
+    await prisma.$transaction([prisma.categoriaFinanceira.deleteMany(de("categorias")), prisma.centroCusto.deleteMany(de("centros")), prisma.cliente.deleteMany(de("clientes")), prisma.fornecedor.deleteMany(de("fornecedores"))])
+      .catch((e) => console.error("[importacao] cadastros novos não desfeitos", e));
+  };
+  const um = async (idVirtual: string, nome: string | null, o: keyof typeof feitos, criar: () => Promise<{ id: string; novo?: boolean }>) => {
     if (!usados.has(idVirtual)) return;
-    try { ids.set(idVirtual, await criar()); feitos[o]++; } catch (e) { falhas.set(idVirtual, e instanceof Error && !(e instanceof Prisma.PrismaClientKnownRequestError) ? e.message : "Não foi possível criar o cadastro."); }
+    try {
+      const r = await criar();
+      ids.set(idVirtual, r.id);
+      if (r.novo !== false) { feitos[o]++; nascidos.push({ o, id: r.id }); }
+    } catch (e) {
+      await desfazer();
+      const dito = e instanceof Error && !(e instanceof Prisma.PrismaClientKnownRequestError);
+      if (!dito) console.error("[importacao] cadastro novo não criado", { o }, e);
+      throw new ErroGravacao(`${nome ? `${nome}: ` : ""}${dito ? (e as Error).message : "não foi possível criar o cadastro."} ${MSG_NADA_GRAVADO}`);
+    }
   };
   const pelaRegra = async (cadastro: "centros-custo" | "fornecedores", dados: Record<string, unknown>) => {
     const r = await REGRAS[cadastro]!.criar!(dados, q);
     if (!r.ok) throw new Error(r.erro);
-    return String(r.item.id);
+    return { id: String(r.item.id) };
   };
-  for (const c of novos.categorias) await um(c.idVirtual, "categorias", async () => (await criarCategoria(q.empresaId, { nome: c.nome, tipo: c.tipo, grupo: false, grupoId: null, codigo: null } as Parameters<typeof criarCategoria>[1])).id);
-  for (const c of novos.centros) await um(c.idVirtual, "centros", () => pelaRegra("centros-custo", { nome: c.nome }));
+  for (const c of novos.categorias) await um(c.idVirtual, c.nome, "categorias", () => criarCategoria(q.empresaId, { nome: c.nome, tipo: c.tipo, grupo: false, grupoId: null, codigo: null } as Parameters<typeof criarCategoria>[1]));
+  for (const c of novos.centros) await um(c.idVirtual, c.nome, "centros", () => pelaRegra("centros-custo", { nome: c.nome }));
   for (const p of novos.pessoas)
-    await um(p.idVirtual, p.tipo === "RECEITA" ? "clientes" : "fornecedores", () => (p.tipo === "RECEITA" ? criarCliente(q, p.nome, p.documento!)
+    await um(p.idVirtual, p.nome, p.tipo === "RECEITA" ? "clientes" : "fornecedores", () => (p.tipo === "RECEITA" ? criarCliente(q, p.nome, p.documento!)
       : pelaRegra("fornecedores", { nome: padronizarNome(p.nome), documento: p.documento ? formatarDocumento(p.documento) : null })));
-  return { ids, falhas, feitos };
+  return { ids, feitos, desfazer };
 }
 
 export interface ResultadoLancamentos {
-  receitas: number; despesas: number; baixados: number; comErro: number;
-  erros: Pick<LinhaAnalisada, "linha" | "rotulo" | "erros" | "valores">[];
+  receitas: number; despesas: number; baixados: number;
   criados: { categorias: number; centros: number; clientes: number; fornecedores: number };
-  loteId: string | null;
+  loteId: string;
 }
 
 /**
- * Grava as linhas válidas, uma por vez (cada uma espera a numeração da empresa). A linha que falhar vira erro e as
- * outras seguem; os cadastros novos nascem antes, só os que alguma linha válida usa.
+ * Grava a planilha inteira ou nada, como as outras (lib/importacao/servidor): com uma linha em erro, recusa antes de
+ * começar; se uma falhar ao gravar, a transação volta, os cadastros novos saem e o erro diz qual linha foi. O lote
+ * (com o desfazer) nasce na mesma transação. `inicio`: quando o pedido chegou (a leitura e a conferência contam).
  */
-export async function gravarLancamentos(q: QuemImporta, c: Conferencia, arquivo: string): Promise<ResultadoLancamentos> {
+export async function gravarLancamentos(q: QuemImporta, c: Conferencia, arquivo: string, inicio = Date.now()): Promise<ResultadoLancamentos> {
+  if (c.analise.resumo.erros > 0) throw new ErroGravacao(textoComErros(c.analise.resumo.erros));
   const gravar = c.analise.linhas.filter((l) => l.status === "criar");
   const usados = new Set(gravar.flatMap((l) => Object.values(l.dados ?? {}).filter(ehVirtual)));
-  const { ids, falhas, feitos } = await criarCadastros(q, c.novos, usados);
-  const res: ResultadoLancamentos = { receitas: 0, despesas: 0, baixados: 0, comErro: 0, criados: feitos, loteId: null,
-    erros: c.analise.linhas.filter((l) => l.status === "erro").map(({ linha, rotulo, erros, valores }) => ({ linha, rotulo, erros, valores })) };
-  const itens: { entidade: string; registroId: string; acao: "CRIADO"; linha: number }[] = [];
-  for (const l of gravar) {
-    try {
-      const dados = Object.fromEntries(Object.entries(l.dados ?? {}).map(([k, v]) => {
-        if (!ehVirtual(v)) return [k, v];
-        const falha = falhas.get(v);
-        if (falha) throw new ErroLinha(falha);
-        return [k, ids.get(v)];
-      }));
-      if (dados.tipo === "RECEITA") {
-        const r = await gravarReceita(l, dados, q.empresaId, q.id, arquivo);
-        res.receitas++; if (r.recebida) res.baixados++;
-        itens.push({ entidade: "receitas", registroId: r.id, acao: "CRIADO", linha: l.linha });
-      } else {
-        const r = await gravarDespesa(l, dados, q.empresaId, q.id);
-        res.despesas++; if (r.paga) res.baixados++;
-        itens.push({ entidade: "despesas", registroId: r.id, acao: "CRIADO", linha: l.linha });
-      }
-    } catch (e) {
-      const dito = e instanceof ErroLinha || e instanceof ErroRefEmpresa || (e instanceof Error && e.name === "ErroConta");
-      if (!dito) console.error("[importacao] linha não gravada", l.linha, e);
-      res.erros.push({ linha: l.linha, rotulo: l.rotulo, valores: l.valores, erros: [dito ? (e as Error).message : "Não foi possível gravar esta linha."] });
-    }
-  }
-  res.erros.sort((a, b) => a.linha - b.linha);
-  res.comErro = res.erros.length;
-  // O lançamento já está gravado: registrar o lote nunca derruba a importação
+  const { ids, feitos, desfazer } = await criarCadastros(q, c.novos, usados);
+  const linhas = gravar.map((l) => ({ l, dados: Object.fromEntries(Object.entries(l.dados ?? {}).map(([k, v]) => [k, ehVirtual(v) ? ids.get(v) : v])) as Record<string, unknown> }));
+  const nReceitas = linhas.filter((x) => x.dados.tipo === "RECEITA").length;
+  const permitido = permiteA(q);
+  const marcar = { usuarioId: q.id, usuarioNome: q.nome, podeFornecedor: podePerfilFornecedor(permitido), podeCliente: permitido("clientes", "criar") };
   try {
-    const lote = await prisma.importacaoLote.create({
-      data: {
-        empresaId: q.empresaId, usuarioId: (await prisma.usuario.count({ where: { id: q.id, empresaId: q.empresaId } })) ? q.id : null, entidade: ENTIDADE_LANCAMENTOS,
-        arquivo: arquivo.slice(0, 200) || "planilha", criados: itens.length, comErro: res.comErro,
-        itens: { createMany: { data: itens.map((x) => ({ ...x, empresaId: q.empresaId })) } },
-      },
-      select: { id: true },
-    });
-    res.loteId = lote.id;
-  } catch (e) { console.error("[importacao] lote não registrado", e); }
-  return res;
+    // CR- e CP- são reservados antes, numa transação curta: segurar a numeração até o fim travaria quem lança conta na tela
+    const numeros = await prisma.$transaction(async (tx) => ({
+      receitas: await reservarNumeros(tx, q.empresaId, "conta_receber", nReceitas), despesas: await reservarNumeros(tx, q.empresaId, "conta_pagar", linhas.length - nReceitas),
+    }), { timeout: 20_000 });
+    return await prisma.$transaction(async (tx) => {
+      // Duas importações da mesma empresa ao mesmo tempo: a segunda espera e enxerga o que a primeira gravou
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`importacao:${q.empresaId}`}))`;
+      const base = { empresaId: q.empresaId, usuarioId: q.id, marcar };
+      const receitas = nReceitas ? await prepararReceitas(tx, { ...base, numeros: numeros.receitas, arquivo }) : null;
+      const despesas = nReceitas < linhas.length ? await prepararDespesas(tx, { ...base, numeros: numeros.despesas }) : null;
+      const res = { receitas: 0, despesas: 0, baixados: 0, criados: feitos };
+      const itens: { entidade: string; registroId: string; acao: "CRIADO"; linha: number }[] = [];
+      for (const { l, dados } of linhas) {
+        try {
+          if (dados.tipo === "RECEITA") {
+            const r = await gravarReceita(tx, l, dados, receitas!);
+            res.receitas++; if (r.recebida) res.baixados++;
+            itens.push({ entidade: "receitas", registroId: r.id, acao: "CRIADO", linha: l.linha });
+          } else {
+            const r = await gravarDespesa(tx, l, dados, despesas!);
+            res.despesas++; if (r.paga) res.baixados++;
+            itens.push({ entidade: "despesas", registroId: r.id, acao: "CRIADO", linha: l.linha });
+          }
+        } catch (e) {
+          if (transacaoEncerrada(e)) throw e;
+          const motivo = motivoDaFalha(e, dados.tipo === "RECEITA" ? "receitas" : "despesas");
+          console.error("[importacao] linha não gravada", { linha: l.linha }, e);
+          throw new ErroGravacao(`Linha ${l.linha}${l.rotulo ? ` (${l.rotulo})` : ""}: ${motivo} ${MSG_NADA_GRAVADO}`, l, motivo);
+        }
+      }
+      const lote = await tx.importacaoLote.create({
+        data: {
+          empresaId: q.empresaId, usuarioId: (await tx.usuario.count({ where: { id: q.id, empresaId: q.empresaId } })) ? q.id : null, entidade: ENTIDADE_LANCAMENTOS,
+          arquivo: arquivo.slice(0, 200) || "planilha", criados: itens.length, comErro: 0, criadoEm: new Date(),
+          itens: { createMany: { data: itens.map((x) => ({ ...x, empresaId: q.empresaId })) } },
+        },
+        select: { id: true },
+      });
+      return { ...res, loteId: lote.id };
+    }, { timeout: Math.max(1_000, TEMPO_GRAVACAO_MS - (Date.now() - inicio)), maxWait: 15_000 });
+  } catch (e) {
+    await desfazer();
+    if (e instanceof ErroGravacao) throw e;
+    console.error("[importacao] nada gravado", { entidade: ENTIDADE_LANCAMENTOS, linhas: linhas.length }, e);
+    throw new ErroGravacao(transacaoEncerrada(e)
+      ? `A gravação não terminou a tempo. ${MSG_NADA_GRAVADO} Tente de novo ou divida a planilha em arquivos menores.`
+      : `Não foi possível gravar a planilha. ${MSG_NADA_GRAVADO} Tente de novo.`);
+  }
 }
 
 /** O modelo da planilha com os nomes da empresa na aba de instruções (só o que a pessoa pode lançar) */

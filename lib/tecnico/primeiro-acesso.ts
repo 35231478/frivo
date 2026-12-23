@@ -99,7 +99,7 @@ export const PORQUE_PASSO: Record<ItemPrimeiroAcesso, string> = {
   assinatura: "Desenhada uma vez, vai no relatório ao cliente, em “Executado por”. Pode ser refeita em Minha assinatura, no Perfil.",
   localizacao: "Usada para registrar a chegada no local e, se a empresa usar, no mapa da equipe e nas fotos. O que é guardado está em Privacidade.",
   camera: "As fotos dos equipamentos, o leitor de QR Code e a leitura da etiqueta usam a câmera dentro do app.",
-  lgpd: "A empresa informa quais dados seus o app usa e para quê. A ciência fica registrada com a data e o texto lido.",
+  lgpd: "A empresa informa quais dados pessoais o app usa e para quê. A ciência fica registrada com a data e o texto lido.",
   pix: "É para onde vai o reembolso das despesas e a comissão. Quem cadastra e muda é o escritório.",
   notificacoes: "Avisa na hora de OS nova, reagendada ou cancelada e de mensagem do escritório, mesmo com o app fechado.",
   instalar: "Instalado, o app abre mais rápido, funciona melhor sem sinal e, no iPhone, só assim recebe notificação.",

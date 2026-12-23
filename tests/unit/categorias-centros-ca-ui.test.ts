@@ -146,7 +146,9 @@ describe("Centros de custo", () => {
     expect($("[data-tela-cheia]")).not.toBeNull();
     expect($("[data-tela-cheia]")!.textContent).toContain("Informações gerais");
     expect($$("[data-tela-cheia] label").map((l) => l.textContent?.replace("*", "").trim())).toEqual(["Código", "Nome"]);
-    expect($$("[data-rodape-janela] button").map((b) => b.textContent?.trim())).toEqual(["Cancelar", "Salvar"]);
+    expect($$("[data-rodape-janela] button").map((b) => b.textContent?.trim())).toEqual(["Cancelar", "Salvar", ""]);
+    // A seta do Salvar tem "Salvar e criar outro"
+    expect($("[data-rodape-janela] [data-salvar-mais]")).not.toBeNull();
   }, 60_000);
 
   it("o texto do uso", () => {

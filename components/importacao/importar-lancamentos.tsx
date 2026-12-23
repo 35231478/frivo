@@ -10,7 +10,7 @@ import { plural } from "@/lib/texto/plural";
 import { Button } from "@/components/ui/button";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Modal, RodapeJanela } from "@/components/ui/modal";
-import { LigarColunas } from "@/components/importacao/importar-planilha";
+import { LigarColunas, textoErros } from "@/components/importacao/importar-planilha";
 import type { LigacaoColunas, Ligacoes } from "@/lib/importacao/motor";
 import {
   COLUNAS_LANCAMENTOS, erroDaPessoa, LEITURAS, ROTULO_LEITURA, type Criar, type Leitura, type LinhaPreviaLancamento, type NovaPessoa, type PreviaLancamentos, type TipoLancamento,
@@ -126,6 +126,7 @@ function Assistente({ voltar, onFechar }: { voltar: { href: string; rotulo: stri
       setResultado(d); setEtapa("feito");
     } catch { setErro("Sem conexão. Veja nos arquivos importados se ela entrou antes de tentar de novo."); } finally { setOcupado(""); }
   }
+  /** A planilha inteira, com o motivo nas linhas erradas: só com elas, a pessoa corrigiria e perderia as outras */
   async function baixarErros(erros: Pick<LinhaPreviaLancamento, "linha" | "erros" | "valores">[]) {
     setOcupado("baixando"); setErro("");
     try {
@@ -150,7 +151,6 @@ function Assistente({ voltar, onFechar }: { voltar: { href: string; rotulo: stri
       {avisoErro}
       <RodapeJanela className="flex-wrap">
         <Button type="button" variant="outline" onClick={onFechar} data-cancelar-janela="" data-acao="fechar-importacao">Fechar</Button>
-        {resultado.comErro > 0 && <Button type="button" variant="outline" onClick={() => baixarErros(resultado.erros)} loading={ocupado === "baixando"} data-acao="baixar-erros"><Download className="w-4 h-4" /> Planilha de erros</Button>}
         <Button type="button" variant="outline" onClick={recomecar} data-acao="recomecar">Importar outra</Button>
         <Link href={voltar.href} className="btn-primary inline-flex items-center text-sm" data-acao={voltar.acao}>{voltar.rotulo}</Link>
       </RodapeJanela>
@@ -217,7 +217,7 @@ function Assistente({ voltar, onFechar }: { voltar: { href: string; rotulo: stri
           })}
           {previa.faltam.centros.length > 0 && <Lista titulo="Centros de custo novos" id="centros" motivo={previa.semCriar.centros}
             itens={previa.faltam.centros.map((c) => ({ chave: `cen:${c.chave}`, nome: c.nome, linhas: c.linhas }))} marcados={marcados} alternar={alternar} />}
-          <p className="text-xs text-ink-muted">O que ficar desmarcado não é criado, e as linhas que usam ficam de fora.</p>
+          <p className="text-xs text-ink-muted">O que ficar desmarcado não é criado, e as linhas que usam ficam com erro.</p>
         </div>
       )}
       {etapa === "pessoas" && previa && (
@@ -233,7 +233,7 @@ function Assistente({ voltar, onFechar }: { voltar: { href: string; rotulo: stri
       )}
       {etapa === "conferencia" && previa && (
         <Conferencia p={previa} conta={conta} ocupado={!!ocupado} onConta={(v) => { setConta(v); void conferir({ conta: v }); }}
-          onErros={() => baixarErros(previa.linhas.filter((l) => l.status === "erro"))} baixando={ocupado === "baixando"} />
+          onErros={() => baixarErros(previa.linhas)} baixando={ocupado === "baixando"} />
       )}
       {avisoErro}
       {pendencia && <p className="text-sm text-atrasado text-right" data-pendencia>{erroDaPessoa(pendencia.tipo, pendencia.nome ?? digitados[pendencia.chave]?.nome, pendencia.documento ?? digitados[pendencia.chave]?.documento)}</p>}
@@ -241,7 +241,7 @@ function Assistente({ voltar, onFechar }: { voltar: { href: string; rotulo: stri
         <Button type="button" variant="outline" onClick={onFechar} disabled={ocupado === "gravando"} data-cancelar-janela="" data-acao="fechar-importacao">Fechar</Button>
         {indice > 0 && <Button type="button" variant="outline" onClick={() => { setErro(""); setEtapa(etapas[indice - 1]); }} disabled={!!ocupado} data-acao="voltar-etapa">Voltar</Button>}
         {etapa === "conferencia"
-          ? <Button type="button" onClick={importar} disabled={!previa?.resumo.criar || ocupado === "lendo" || (previa.precisaDeConta && previa.contas.length > 0 && !conta)} loading={ocupado === "gravando"} data-acao="confirmar-importacao">Importar {previa?.resumo.criar ? plural(previa.resumo.criar, "lançamento", "lançamentos") : ""}</Button>
+          ? <Button type="button" onClick={importar} disabled={!previa?.resumo.criar || previa.resumo.erros > 0 || ocupado === "lendo" || (previa.precisaDeConta && previa.contas.length > 0 && !conta)} loading={ocupado === "gravando"} data-acao="confirmar-importacao">Importar {previa?.resumo.criar ? plural(previa.resumo.criar, "lançamento", "lançamentos") : ""}</Button>
           : <Button type="button" onClick={continuar} disabled={!previa || !!ligar || !!pendencia} loading={ocupado === "lendo" && !!previa} data-acao="continuar">Continuar</Button>}
       </RodapeJanela>
     </div>
@@ -329,11 +329,12 @@ function Conferencia({ p, conta, ocupado, onConta, onErros, baixando }: { p: Pre
         <Total rotulo="Receitas" t={p.totais.RECEITA} baixa="recebidas" dado="receitas" cls="text-success-700" />
         <Total rotulo="Despesas" t={p.totais.DESPESA} baixa="pagas" dado="despesas" cls="text-atrasado-texto" />
         <div className="rounded-lg border border-surface-border px-3 py-2" data-total="erro">
-          <p className="text-xs text-ink-muted">Ficam de fora</p>
+          <p className="text-xs text-ink-muted">Com erro</p>
           <p className="text-lg font-semibold tabular-nums text-ink">{plural(p.resumo.erros, "linha", "linhas")}</p>
-          {p.resumo.erros > 0 && <button type="button" onClick={onErros} disabled={baixando} className="text-xs font-medium text-primary-700 hover:underline inline-flex items-center gap-1" data-acao="baixar-erros"><Download className="w-3.5 h-3.5" /> Planilha de erros</button>}
+          {p.resumo.erros > 0 && <button type="button" onClick={onErros} disabled={baixando} className="text-xs font-medium text-primary-700 hover:underline inline-flex items-center gap-1" data-acao="baixar-erros"><Download className="w-3.5 h-3.5" /> Planilha com os erros</button>}
         </div>
       </div>
+      {p.resumo.erros > 0 && <p className="text-sm text-atrasado-texto" data-bloqueada>{textoErros(p.resumo.erros)}</p>}
       <section className="rounded-card border border-surface-border" data-previa>
         <div className="flex flex-wrap gap-2 px-4 py-3 border-b border-surface-border">
           {abas.filter(([, , n]) => n > 0).map(([k, r]) => (
@@ -380,15 +381,6 @@ function Resultado({ r }: { r: ResultadoLancamentos }) {
       <p className="flex items-center gap-2 text-base font-semibold text-ink"><CheckCircle2 className="w-5 h-5 text-success-600" /> Importação concluída</p>
       <p className="text-sm text-ink" data-resumo-final>{lancadas(r)}{r.baixados > 0 && <>, {r.baixados} já {r.baixados === 1 ? "baixada" : "baixadas"}</>}.</p>
       {nascidos.length > 0 && <p className="text-sm text-ink-muted" data-nascidos>Criados junto: {nascidos.join(", ")}.</p>}
-      {r.comErro > 0 && (
-        <div className="space-y-1" data-fora>
-          <p className="text-sm font-medium text-atrasado">{r.comErro === 1 ? "1 linha ficou de fora" : `${r.comErro} linhas ficaram de fora`}</p>
-          <ul className="text-xs text-ink-muted space-y-0.5 max-h-60 overflow-y-auto">
-            {r.erros.slice(0, 50).map((e) => <li key={e.linha}>linha {e.linha}{e.rotulo ? ` (${e.rotulo})` : ""}: {e.erros.join(" ")}</li>)}
-            {r.erros.length > 50 && <li>e mais {r.erros.length - 50}, na planilha de erros.</li>}
-          </ul>
-        </div>
-      )}
     </section>
   );
 }

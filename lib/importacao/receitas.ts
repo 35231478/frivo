@@ -55,7 +55,7 @@ export { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 export function lerValorReceita(v: Celula, erros: string[], op: { saida?: boolean } = {}): number | undefined {
   let n = numero(v);
   if (n === undefined) { erros.push("valor: obrigatório."); return undefined; }
-  if (Number.isNaN(n)) { erros.push(`valor: “${String(v).trim()}” não é um número.`); return undefined; }
+  if (Number.isNaN(n)) { erros.push(`valor: “${String(v).trim()}” não é um número. Escreva como 1250,00.`); return undefined; }
   // A planilha do Conta Azul marca a saída com o sinal de menos ("-154,00"): nas despesas o sinal é aceito e some; nas
   // receitas, a linha negativa é uma despesa que veio no arquivo errado
   if (n < 0) {

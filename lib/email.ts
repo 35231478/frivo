@@ -19,6 +19,8 @@ import { pdfDoDataUrl } from "@/lib/financeiro/boleto-situacao";
 import { linkDoBoleto } from "@/lib/financeiro/boleto-link";
 import { recebeAvisoDoLocal, type AlvoDoAviso } from "@/lib/portal/avisos-local";
 import { modeloDaEtapa } from "@/lib/financeiro/regua-cobranca";
+import { motivoNaoUsarRemetente } from "@/lib/email-remetente";
+import { amostraParaLer } from "@/lib/email-variaveis";
 
 export interface ResultadoEmail { ok: boolean; erro?: string; para?: string; cc?: string[] }
 
@@ -58,6 +60,48 @@ export async function logoEmLinha(logo: string | null | undefined): Promise<Buff
   }
 }
 
+/** A empresa como sai no e-mail: os dados do cadastro, a cor e o logo (os do portal quando houver; Varredura POR-12) */
+async function visualDaEmpresa(empresaId: string) {
+  const [empresa, visual] = await Promise.all([
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_EMAIL }),
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { portalCorPrimaria: true, portalLogo: true } }),
+  ]);
+  return empresa && { empresa, dados: empresaDoEmail(empresa), cor: visual?.portalCorPrimaria, logoDoCadastro: visual?.portalLogo || empresa.logo };
+}
+type VisualDaEmpresa = NonNullable<Awaited<ReturnType<typeof visualDaEmpresa>>>;
+
+/** O assunto e o corpo com as variáveis trocadas, no layout da empresa, com o botão do modelo e o logo em linha */
+async function montarMensagem(v: VisualDaEmpresa, tipo: string, assuntoBase: string, corpoBase: string, p: { variaveis: Record<string, string>; valores?: { rotulo: string; valor: string }[] }) {
+  const def = TEMPLATES_PADRAO.find((t) => t.tipo === tipo);
+  const vars: Record<string, string> = {
+    empresa_nome: v.dados.nome,
+    empresa_telefone: v.dados.telefone ?? "",
+    empresa_email: v.empresa.email ?? "",
+    empresa_site: v.empresa.site ?? "",
+    ...p.variaveis,
+  };
+  const botaoUrl = def?.botaoVar ? vars[def.botaoVar] : undefined;
+  const corpoHtml = substituirVariaveisHtml(corpoBase, vars) + quadroDeValores(p.valores);
+  const logo = await logoEmLinha(v.logoDoCadastro);
+  const html = montarEmailHtml({
+    empresa: v.dados, corpoHtml, botaoLabel: botaoUrl ? def?.botaoLabel : undefined, botaoUrl: botaoUrl || undefined,
+    cor: v.cor, logoSrc: logo ? `cid:${CID_LOGO}` : null,
+  });
+  return { assunto: substituirVariaveis(assuntoBase, vars), html, logo };
+}
+
+const anexoDoLogo = (logo: Buffer | null) => (logo ? [{ filename: "logo.png", content: logo, contentType: "image/png", contentId: CID_LOGO }] : []);
+
+/**
+ * De quem sai: o e-mail fixo do modelo, quando o domínio dele ainda é o verificado da empresa; senão, o de
+ * Configurações › E-mail (o domínio pode ter mudado depois: o e-mail não deixa de sair por isso).
+ */
+function remetenteDoEnvio(cfg: { remetente: string | null; nomeRemetente: string | null }, fixo: string | null | undefined) {
+  const usaFixo = !!fixo && !motivoNaoUsarRemetente(fixo, cfg.remetente);
+  const endereco = usaFixo ? fixo : cfg.remetente!;
+  return { from: cfg.nomeRemetente ? `${cfg.nomeRemetente} <${endereco}>` : endereco, fixo: usaFixo ? fixo : null };
+}
+
 /** Envia um e-mail usando um template (tipo) e registra no email_log. */
 export async function enviarEmail(empresaId: string, p: {
   tipo: string;
@@ -89,49 +133,28 @@ export async function enviarEmail(empresaId: string, p: {
   const destinos = (Array.isArray(p.para) ? p.para : [p.para]).map((e) => (e ?? "").trim()).filter(Boolean);
   if (!destinos.length) return { ok: false, erro: "Destinatário sem e-mail." };
 
-  const [empresa, visual] = await Promise.all([
-    prisma.empresa.findUnique({
-      where: { id: empresaId },
-      select: SELECT_EMPRESA_EMAIL,
-    }),
-    // A cor da empresa (a do portal) no cabeçalho e no botão, e o logo do portal quando houver (Varredura POR-12)
-    prisma.configuracao.findUnique({ where: { empresaId }, select: { portalCorPrimaria: true, portalLogo: true } }),
-  ]);
-  if (!empresa) return { ok: false, erro: "Empresa não encontrada." };
+  const visual = await visualDaEmpresa(empresaId);
+  if (!visual) return { ok: false, erro: "Empresa não encontrada." };
+  const { empresa } = visual;
 
   const def = TEMPLATES_PADRAO.find((t) => t.tipo === p.tipo);
   const salvo = await prisma.emailTemplate.findUnique({ where: { empresaId_tipo: { empresaId, tipo: p.tipo } } });
   const tpl = salvo && modeloAtual(salvo);
   if (tpl && !tpl.ativo) return { ok: false, erro: "Template inativo." };
 
-  const assuntoBase = tpl?.assunto ?? def?.assunto ?? "{{empresa_nome}}";
-  const corpoBase = tpl?.corpo ?? def?.corpo ?? "";
-
-  const dadosEmpresa = empresaDoEmail(empresa);
-  const vars: Record<string, string> = {
-    empresa_nome: dadosEmpresa.nome,
-    empresa_telefone: dadosEmpresa.telefone ?? "",
-    empresa_email: empresa.email ?? "",
-    empresa_site: empresa.site ?? "",
-    ...p.variaveis,
-  };
-
-  const assunto = substituirVariaveis(assuntoBase, vars);
-  const corpoHtml = substituirVariaveisHtml(corpoBase, vars) + quadroDeValores(p.valores);
-  const botaoUrl = def?.botaoVar ? vars[def.botaoVar] : undefined;
-  const logo = await logoEmLinha(visual?.portalLogo || empresa.logo);
-  const html = montarEmailHtml({ empresa: dadosEmpresa, corpoHtml, botaoLabel: botaoUrl ? def?.botaoLabel : undefined, botaoUrl: botaoUrl || undefined, cor: visual?.portalCorPrimaria, logoSrc: logo ? `cid:${CID_LOGO}` : null });
+  const { assunto, html, logo } = await montarMensagem(visual, p.tipo, tpl?.assunto ?? def?.assunto ?? "{{empresa_nome}}", tpl?.corpo ?? def?.corpo ?? "", p);
 
   let ok = true, erro: string | undefined;
   try {
     const resend = new Resend(cfg.apiKeyDecrypted!);
-    const from = cfg.nomeRemetente ? `${cfg.nomeRemetente} <${cfg.remetente}>` : cfg.remetente!;
-    // A resposta do cliente vai para a empresa: o "Responder para" configurado; sem ele, o de quem chama (ex.: o
-    // comprador); sem os dois, o e-mail do cadastro da empresa. Nunca o remetente do sistema (Varredura EML-02)
-    const replyTo = cfg.replyTo ?? (p.responderPara?.trim() || empresa.email?.trim() || undefined);
+    const { from, fixo } = remetenteDoEnvio(cfg, tpl?.remetenteEmail);
+    // A resposta do cliente vai para a empresa: o e-mail fixo do modelo; sem ele, o "Responder para" configurado; sem
+    // ele, o de quem chama (ex.: o comprador); sem os dois, o e-mail do cadastro da empresa. Nunca o remetente do
+    // sistema (Varredura EML-02)
+    const replyTo = fixo ?? cfg.replyTo ?? (p.responderPara?.trim() || empresa.email?.trim() || undefined);
     const anexos = [
       ...(p.anexos ?? []).map((a) => ({ filename: a.nome, content: Buffer.from(a.conteudo) })),
-      ...(logo ? [{ filename: "logo.png", content: logo, contentType: "image/png", contentId: CID_LOGO }] : []),
+      ...anexoDoLogo(logo),
     ];
     const attachments = anexos.length ? anexos : undefined;
     const mensagem = { from, to: destinos.length === 1 ? destinos[0] : destinos, cc: p.cc?.length ? p.cc : undefined, replyTo, subject: assunto, html, attachments } as any;
@@ -186,6 +209,29 @@ export async function enviarEmailTeste(empresaId: string, para: string): Promise
     const res = await resend.emails.send({ from, to: para, replyTo: cfg.replyTo ?? undefined, subject: "Teste de configuração — Frivo", html } as any);
     if ((res as any)?.error) return { ok: false, erro: (res as any).error.message };
     return { ok: true };
+  } catch (e: any) { return { ok: false, erro: e?.message ?? "Erro no envio." }; }
+}
+
+/**
+ * "Enviar um teste para mim" do editor de modelos: o que está na tela (salvo ou não), com os dados de exemplo no lugar
+ * das variáveis, no layout e com o remetente de verdade. Não grava no histórico de envios: nenhum cliente recebeu nada.
+ */
+export async function enviarTesteDoModelo(empresaId: string, para: string, m: { tipo: string; assunto: string; corpo: string; remetenteEmail?: string | null }): Promise<ResultadoEmail> {
+  const cfg = await carregarConfig(empresaId);
+  if (!cfg?.completo) return { ok: false, erro: "E-mail não configurado ou inativo. Preencha a chave e o remetente em Configurações › E-mail." };
+  const visual = await visualDaEmpresa(empresaId);
+  if (!visual) return { ok: false, erro: "Empresa não encontrada." };
+  // Os dados da empresa são os dela; do exemplo, só os do cliente e do documento
+  const exemplo = Object.fromEntries(Object.entries(amostraParaLer(m.tipo)).filter(([v]) => !v.startsWith("empresa_")));
+  const { assunto, html, logo } = await montarMensagem(visual, m.tipo, m.assunto, m.corpo, { variaveis: exemplo });
+  const { from, fixo } = remetenteDoEnvio(cfg, m.remetenteEmail);
+  try {
+    const anexos = anexoDoLogo(logo);
+    const res = await new Resend(cfg.apiKeyDecrypted!).emails.send({
+      from, to: para, replyTo: fixo ?? cfg.replyTo ?? undefined, subject: `[Teste] ${assunto}`, html, attachments: anexos.length ? anexos : undefined,
+    } as any);
+    if ((res as any)?.error) return { ok: false, erro: (res as any).error.message ?? "Erro no envio." };
+    return { ok: true, para };
   } catch (e: any) { return { ok: false, erro: e?.message ?? "Erro no envio." }; }
 }
 

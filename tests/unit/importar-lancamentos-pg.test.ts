@@ -96,7 +96,7 @@ describe.skipIf(!URL_PG)("importar receitas e despesas numa planilha só (Postgr
     expect(p.json.contas.map((c: any) => c.id)).toEqual(["b1", "b2", "b3"]);
 
     const r = await enviar({ arquivo: arquivo(), etapa: "confirmar", criar: tudo(p.json), conta: "b3" });
-    expect(r.json).toMatchObject({ ok: true, receitas: 2, despesas: 2, baixados: 1, comErro: 0, criados: { categorias: 2, centros: 1, clientes: 1, fornecedores: 1 } });
+    expect(r.json).toMatchObject({ ok: true, receitas: 2, despesas: 2, baixados: 1, criados: { categorias: 2, centros: 1, clientes: 1, fornecedores: 1 } });
     const receitas = await prisma.contaReceber.findMany({ where: { empresaId: "e1" }, orderBy: { numero: "asc" }, include: { cliente: true, categoriaFinanceira: true, centroCusto: true } });
     expect(receitas.map((c: any) => [c.descricao, Number(c.valor), c.cliente.nome, c.contaBancariaId, c.categoriaFinanceira?.nome, c.centroCusto?.nome ?? null])).toEqual([
       ["Manutenção", 1250.37, "Clínica Alfa", "b3", "Receitas de Serviços", null], ["Split", 830.19, "Mercado Novo", "b2", "Instalações", "Obra Sul"]]);
@@ -113,22 +113,38 @@ describe.skipIf(!URL_PG)("importar receitas e despesas numa planilha só (Postgr
     expect((await enviar({ arquivo: arquivo(), etapa: "confirmar" })).status).toBe(400);
   });
 
-  it("só o marcado nasce, e só se uma linha que entra usa; a linha do desmarcado fica de fora", async () => {
+  it("tudo ou nada: a linha do desmarcado dá erro, nenhuma entra e nenhum cadastro nasce", async () => {
     const p = await enviar({ arquivo: arquivo(), etapa: "previa" });
     const criar = JSON.parse(tudo(p.json));
-    // Sem o centro, a linha do Split e a do pedágio não entram: a categoria e o cliente delas não nascem à toa
+    const antes = await contar();
     const r = await enviar({ arquivo: arquivo(), etapa: "confirmar", criar: JSON.stringify({ ...criar, centros: [] }) });
-    expect(r.json).toMatchObject({ receitas: 1, despesas: 1, comErro: 2, criados: { categorias: 0, centros: 0, clientes: 0, fornecedores: 1 } });
-    expect(await prisma.cliente.count({ where: { empresaId: "e1" } })).toBe(1);
+    expect([r.status, r.json.erro, r.json.previa.resumo.erros]).toEqual([400, "2 linhas estão com erro. Nada foi gravado. Corrija a planilha e envie de novo.", 2]);
+    expect(await contar()).toEqual(antes);
   });
 
-  it("quem lança só despesas: a receita fica de fora e nem aparece no que falta; sem cadastrar, marcar não cria", async () => {
+  it("a linha que falha na hora de gravar desfaz a planilha inteira, com os cadastros que nasceram para ela", async () => {
+    const p = await enviar({ arquivo: arquivo(), etapa: "previa" });
+    const antes = await contar();
+    // A conta da 2ª linha é inativada depois da conferência e antes da gravação
+    const servidor = await import("@/lib/importacao/lancamentos-server");
+    const { lerCriar } = await import("@/lib/importacao/lancamentos");
+    const quem = { id: "u1", nome: "Zé", empresaId: "e1", role: "OPERADOR", permissoes: permissoesTotais() } as any;
+    const conferencia = await servidor.conferirLancamentos(quem, { tabela: lerPlanilha(gerarCsv([CAB, ...LINHAS]) as any, "janeiro.csv", 5e6), leitura: null, criar: lerCriar(tudo(p.json)), contaId: null });
+    await prisma.contaBancaria.delete({ where: { id: "b2" } });
+    await expect(servidor.gravarLancamentos(quem, conferencia, "janeiro.csv")).rejects.toThrow(/^Linha 3 .*Nada foi gravado\.$/);
+    expect(await contar()).toEqual(antes);
+  });
+
+  it("quem lança só despesas: a receita dá erro e nem aparece no que falta; sem cadastrar, marcar não cria", async () => {
     logar(montarPermissoes({ financeiro: ["visualizar", "fluxoCaixa"] }));
     const p = await enviar({ arquivo: arquivo(), etapa: "previa" });
     expect(p.json.faltam.pessoas.map((x: any) => x.tipo)).toEqual(["DESPESA"]);
     expect(p.json.semCriar).toMatchObject({ categorias: expect.stringMatching(/não cadastra categorias/), centros: expect.any(String), clientes: expect.any(String), fornecedores: null });
     const r = await enviar({ arquivo: arquivo(), etapa: "confirmar", criar: tudo(p.json) });
-    expect(r.json).toMatchObject({ receitas: 0, despesas: 1, comErro: 3, criados: { categorias: 0, centros: 0, clientes: 0, fornecedores: 1 } });
+    expect([r.status, r.json.previa.resumo.erros]).toEqual([400, 3]);
+    // Só com a despesa que não depende de cadastro que falta, entra
+    const so = await enviar({ arquivo: arquivo([LINHAS[2]]), etapa: "confirmar", criar: tudo(p.json) });
+    expect(so.json).toMatchObject({ receitas: 0, despesas: 1, criados: { categorias: 0, centros: 0, clientes: 0, fornecedores: 1 } });
     expect(await prisma.contaReceber.count()).toBe(0);
     logar(montarPermissoes({ financeiro: ["visualizar"] }));
     expect((await enviar({ arquivo: arquivo(), etapa: "previa" })).status).toBe(403);
@@ -141,9 +157,10 @@ describe.skipIf(!URL_PG)("importar receitas e despesas numa planilha só (Postgr
     const p = await enviar({ arquivo: arquivo(), etapa: "previa", conta: "bX" });
     expect(p.json.semCriar.clientes).toMatch(/exige e-mail/);
     await prisma.contaBancaria.updateMany({ where: { empresaId: "e1" }, data: { padrao: false } });
-    expect(await enviar({ arquivo: arquivo(), etapa: "confirmar", criar: tudo(p.json), conta: "bX" })).toMatchObject({ status: 400, json: { erro: "Escolha a conta financeira." } });
+    expect(await enviar({ arquivo: arquivo([LINHAS[0], LINHAS[2]]), etapa: "confirmar", criar: tudo(p.json), conta: "bX" })).toMatchObject({ status: 400, json: { erro: "Escolha a conta financeira." } });
     await prisma.contaBancaria.update({ where: { id: "b1" }, data: { padrao: true } });
-    const r = await enviar({ arquivo: arquivo(), etapa: "confirmar", criar: tudo(p.json), conta: "bX" });
+    expect((await enviar({ arquivo: arquivo(), etapa: "confirmar", criar: tudo(p.json), conta: "bX" })).status).toBe(400);
+    const r = await enviar({ arquivo: arquivo([LINHAS[0], LINHAS[2]]), etapa: "confirmar", criar: tudo(p.json), conta: "bX" });
     expect(r.json.criados.clientes).toBe(0);
     expect((await prisma.contaReceber.findFirst({ where: { empresaId: "e1" } })).contaBancariaId).toBe("b1");
   });

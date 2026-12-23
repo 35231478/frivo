@@ -144,7 +144,7 @@ const FALTAM = {
   categorias: [{ chave: "DESPESA|combustivel", tipo: "DESPESA", nome: "Combustível", linhas: 1 }], centros: [{ chave: "obra sul", nome: "Obra Sul", linhas: 2 }],
   pessoas: [{ chave: "RECEITA|clinica alfa", tipo: "RECEITA", nome: "Clínica Alfa", documento: null, linhas: 1 }, { chave: "DESPESA|posto beta", tipo: "DESPESA", nome: "Posto Beta", documento: null, linhas: 1 }],
 };
-const FEITO = { ok: true, receitas: 1, despesas: 1, baixados: 1, comErro: 1, erros: [{ linha: 4, rotulo: "Tarifa", erros: ["vencimento: obrigatório."], valores: {} }], criados: { categorias: 1, centros: 1, clientes: 1, fornecedores: 1 }, loteId: "l1" };
+const FEITO = { ok: true, receitas: 1, despesas: 1, baixados: 1, criados: { categorias: 1, centros: 1, clientes: 1, fornecedores: 1 }, loteId: "l1" };
 const etapa = () => $("[data-importar-lancamentos]")?.getAttribute("data-importar-lancamentos");
 async function digitar(el: HTMLInputElement | HTMLSelectElement, v: string) {
   const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
@@ -161,12 +161,10 @@ describe("tela: Importar receitas e despesas", () => {
     expect(txt($("h1"))).toMatch(/^Importar receitas e despesas/);
   });
 
-  it("nada falta: vai do arquivo direto à conferência, com os totais dos dois lados e a conta para a planilha inteira", async () => {
-    const enviados = rede([{ status: 200, json: previa() }, { status: 200, json: previa() }, { status: 200, json: previa() }, { status: 200, json: FEITO }]);
+  it("nada falta: vai do arquivo direto à conferência; com erro nada entra, e sem erro a conta vale para a planilha inteira", async () => {
+    const certa = previa({ linhas: [linha(2, "RECEITA", "Manutenção preventiva"), linha(3, "DESPESA", "Combustível da equipe")], resumo: { total: 2, criar: 2, atualizar: 0, erros: 0, avisos: 0 } });
+    const enviados = rede([{ status: 200, json: previa() }, { status: 200, json: previa() }, { status: 200, json: {} }, { status: 200, json: certa }, { status: 200, json: FEITO }]);
     await pagina();
-    expect(etapa()).toBe("arquivo");
-    expect($("[data-tela-cheia]")).not.toBeNull();
-    expect(($("[data-acao=continuar]") as HTMLButtonElement).disabled).toBe(true);
     await escolherArquivo();
     expect(txt($("[data-contagem-lida]"))).toBe("1 receita e 2 despesas");
     expect($$("[data-passo]").map((p) => p.getAttribute("data-passo"))).toEqual(["arquivo", "conferencia"]);
@@ -175,14 +173,18 @@ describe("tela: Importar receitas e despesas", () => {
     expect(txt($("[data-total=receitas]"))).toMatch(/1\.250,37/);
     expect(txt($("[data-total=despesas]"))).toMatch(/154,19.*1 já pagas/);
     expect($$("[data-linha-status]").map((l) => l.getAttribute("data-linha-status"))).toEqual(["criar", "criar", "erro"]);
+    // Tudo ou nada: a confirmação fica fechada, e a planilha com os erros traz TODAS as linhas
+    expect(($("[data-acao=confirmar-importacao]") as HTMLButtonElement).disabled).toBe(true);
+    expect(txt($("[data-bloqueada]"))).toBe("Nenhuma linha entra enquanto houver erro. Corrija a linha marcada e envie a planilha de novo.");
+    await clicar($("[data-acao=baixar-erros]"));
+    expect(JSON.parse(String(enviados[2].body)).erros.map((e: any) => e.linha)).toEqual([2, 3, 4]);
     await digitar($("[data-campo=conta]") as HTMLSelectElement, "cb2");
-    expect(enviados[2].body.get("conta")).toBe("cb2");
-    await clicar($("[data-acao=confirmar-importacao]"));
-    expect(enviados.map((e) => [e.url, e.body.get("etapa")])).toEqual([["/api/importacao/lancamentos", "previa"], ["/api/importacao/lancamentos", "previa"], ["/api/importacao/lancamentos", "previa"], ["/api/importacao/lancamentos", "confirmar"]]);
     expect(enviados[3].body.get("conta")).toBe("cb2");
+    await clicar($("[data-acao=confirmar-importacao]"));
+    expect(enviados.filter((e) => e.body instanceof FormData).map((e) => [e.url, e.body.get("etapa")])).toEqual([["/api/importacao/lancamentos", "previa"], ["/api/importacao/lancamentos", "previa"], ["/api/importacao/lancamentos", "previa"], ["/api/importacao/lancamentos", "confirmar"]]);
+    expect(enviados[4].body.get("conta")).toBe("cb2");
     expect(txt($("[data-resumo-final]"))).toBe("1 receita e 1 despesa lançadas, 1 já baixada.");
     expect(txt($("[data-nascidos]"))).toBe("Criados junto: 1 categoria, 1 centro de custo, 1 cliente, 1 fornecedor.");
-    expect($("[data-acao=baixar-erros]")).not.toBeNull();
     expect($("[data-acao=ver-contas-receber]")!.getAttribute("href")).toBe("/financeiro/contas-receber");
   });
 

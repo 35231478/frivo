@@ -168,6 +168,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   retornosProgramados: "retornos programados",
   // ARTs (anotações 01/12): o cliente com ART, o RT da ART, o contrato e o local de um item de ART Múltipla
   arts: "ARTs", artsRt: "ARTs (responsável técnico)", artItens: "itens de ART Múltipla",
+  // PMOC do zero: a assinatura do cliente nos planos (Contrato.pmocAssinaturas, Pmoc.assinaturasCliente)
+  pmocAssinaturas: "assinaturas dos planos de manutenção", assinaturasCliente: "assinaturas do cliente no plano",
   // REEMBOLSO: o colaborador com trilha dos dados de pagamento (PIX/conta) não é apagado pelo desfazer
   pagamentoEventos: "trilha dos dados de pagamento",
   // R1 (teste de campo 05/12): o colaborador com assinatura gravada não é apagado pelo desfazer (relatório antigo usa o histórico)

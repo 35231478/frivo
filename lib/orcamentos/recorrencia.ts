@@ -64,3 +64,18 @@ export function vencimentoDoContrato(p: { diaFaturamento: number | null; diaVenc
     ? { diaVencimento: p.diaVencimentoContrato, tipoVencimento: "DIA_FIXO_MES" as const, diaFixoMes: p.diaVencimentoContrato }
     : { diaVencimento: p.diaFaturamento };
 }
+
+/* ───────── Término personalizado (23/12, como o "Personalizar…" do Conta Azul: após N ocorrências) ───────── */
+
+const MESES_DA_FREQUENCIA: Record<string, number> = { MENSAL: 1, BIMESTRAL: 2, TRIMESTRAL: 3, SEMESTRAL: 6, ANUAL: 12 };
+/** O contrato vai até 120 meses */
+export const MAX_VIGENCIA_MESES = 120;
+
+const mesesDe = (frequencia: string) => MESES_DA_FREQUENCIA[frequencia] ?? 1;
+/** Quantas vezes a venda se repete no máximo, na frequência escolhida */
+export const maxOcorrencias = (frequencia: string) => Math.floor(MAX_VIGENCIA_MESES / mesesDe(frequencia));
+/** N ocorrências na frequência = a vigência do contrato em meses */
+export const mesesDasOcorrencias = (n: number, frequencia: string) =>
+  Math.min(maxOcorrencias(frequencia), Math.max(1, Math.trunc(n) || 1)) * mesesDe(frequencia);
+/** A vigência gravada em ocorrências (18 meses a cada 2 = 9) */
+export const ocorrenciasDosMeses = (meses: number, frequencia: string) => Math.max(1, Math.ceil(meses / mesesDe(frequencia)));

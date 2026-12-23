@@ -74,7 +74,7 @@ export function AvisoOutroAparelho({ outro }: { outro: { pendentes: number; em: 
     <div role="alert" className="rounded-card bg-surface-alt border border-surface-border pl-4 pr-1 py-1 flex items-center gap-2" data-outro-aparelho={outro.pendentes}>
       <p className="flex-1 min-w-0 text-sm font-semibold text-ink" data-texto-outro-aparelho>
         {textoOutroAparelho(outro)}{" "}
-        <Dica rotulo="Outro aparelho" lado="esquerda" texto={dicaOutroAparelho(outro, quando)} className="align-middle" />
+        <Dica rotulo="Outro celular" lado="esquerda" texto={dicaOutroAparelho(outro, quando)} className="align-middle" />
       </p>
       <button type="button" onClick={() => void entendi()} data-entendi-outro-aparelho className="shrink-0 min-h-[44px] px-3 text-sm font-semibold text-ink inline-flex items-center gap-1"><X className="w-4 h-4" aria-hidden /> Entendi</button>
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { CadastroPadrao, CampoCadastroForm, type GrupoFormProps } from "@/components/cadastros/cadastro-padrao";
+import { StatusPill } from "@/components/ui/status-pill";
 import { plural } from "@/lib/texto/plural";
 
 /** Código e Nome lado a lado, como no Conta Azul */
@@ -33,7 +34,7 @@ export function CentrosCustoTela() {
         if (col === "uso") return textoDoUso(c.uso);
         if (col === "codigo") return c.codigo ? <span className="tabular-nums">{c.codigo}</span> : <span className="text-ink-subtle max-sm:hidden">—</span>;
         if (col === "nome") return <span className="font-medium">{c.nome}</span>;
-        if (col === "situacao") return <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${c.ativo ? "bg-ok-claro text-ok-texto" : "bg-surface-alt text-ink-muted"}`}>{c.ativo ? "Ativo" : "Inativo"}</span>;
+        if (col === "situacao") return <StatusPill tom={c.ativo ? "ok" : "previsto"} tamanho="sm">{c.ativo ? "Ativo" : "Inativo"}</StatusPill>;
         return undefined;
       }}
     />
