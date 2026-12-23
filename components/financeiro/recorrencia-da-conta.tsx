@@ -100,23 +100,16 @@ export function CancelarComAlcance({ conta, onPronto, onCancelar }: {
     if (invalido) { setErro(invalido); return; }
     setErro(""); setSalvando(true);
     try {
-      // "esta e as próximas" encerra a regra (o servidor cancela as futuras em aberto)…
-      if (escopo === "ESTA_E_PROXIMAS") {
-        const r = await fetch(`/api/contas-pagar/recorrencias/${conta.recorrenciaId}/acao`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ acao: "ENCERRAR", motivo: `Encerrada ao cancelar a conta ${conta.numero}.` }),
-        });
-        if (!r.ok) { const d = await r.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível encerrar a repetição."); return; }
-      }
-      // …e em qualquer um dos dois esta conta sai do caminho (cancelada, nunca apagada)
-      const res = await fetch(`/api/contas-pagar/${conta.id}/pular`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo.trim() }),
+      // "esta e as próximas" encerra a regra, e o servidor cancela esta conta e as seguintes num pedido só; "só esta"
+      // cancela a ocorrência pela rota de pular. Cancelada, nunca apagada
+      const [url, corpo] = escopo === "ESTA_E_PROXIMAS"
+        ? [`/api/contas-pagar/recorrencias/${conta.recorrenciaId}/acao`,
+          { acao: "ENCERRAR", contaId: conta.id, motivoCancelamento: motivo.trim(), motivo: `Encerrada ao cancelar a conta ${conta.numero}.` }]
+        : [`/api/contas-pagar/${conta.id}/pular`, { motivo: motivo.trim() }];
+      const res = await fetch(url as string, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        // a regra já foi encerrada: o caso comum aqui é a conta já estar paga
-        setErro(d.erro ?? "Não foi possível cancelar a conta."); return;
-      }
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível cancelar a conta."); return; }
       toast(escopo === "ESTA_E_PROXIMAS"
         ? `Conta ${conta.numero} cancelada e repetição encerrada.`
         : `Conta ${conta.numero} cancelada. A repetição continua.`);

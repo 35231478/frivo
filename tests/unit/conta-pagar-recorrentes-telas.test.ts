@@ -167,9 +167,10 @@ describe("guardas das telas da despesa recorrente", () => {
   it("cancelar uma conta repetida pergunta o alcance, e 'esta e as próximas' encerra a regra", () => {
     const src = ler("components/financeiro/recorrencia-da-conta.tsx");
     // não é a confirmação de sempre: é uma escolha de até onde vai
-    expect(src).toContain('if (escopo === "ESTA_E_PROXIMAS")');
+    expect(src).toContain('escopo === "ESTA_E_PROXIMAS"');
     expect(src).toContain('acao: "ENCERRAR"');
-    // e em qualquer um dos dois a conta é CANCELADA pela rota de pular, nunca apagada
+    // a partir da conta escolhida; "só esta" vai pela rota de pular. Cancelada, nunca apagada
+    expect(src).toContain("contaId: conta.id");
     expect(src).toContain("/pular");
     expect(src).not.toMatch(/method: "DELETE"/);
     // D12 (05/12): o modal de cancelar pede o motivo nas duas; a que se repete pergunta também o alcance
