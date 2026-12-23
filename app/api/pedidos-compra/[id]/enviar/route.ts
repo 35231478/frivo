@@ -7,7 +7,9 @@ import { formatarData, whatsappLink } from "@/lib/utils";
 import { emailConfigAtiva, enviarPedidoCompra } from "@/lib/email";
 import { LABEL_STATUS_PEDIDO, mensagemFornecedor, pedidoEncerrado, podeEnviarPedido, statusAposEnvio, type StatusPedido } from "@/lib/compras/pedido";
 import { carregarPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
+import { saudacao } from "@/lib/mensagens/saudacao";
 
 /**
  * Baixar o PDF ou enviar o PC ao fornecedor do cadastro (e-mail pelo Resend da empresa, ou WhatsApp).
@@ -17,6 +19,8 @@ import { exigirModuloNaApi } from "@/lib/permissoes-server";
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const barrado = bloqueioPainelTecnico(session);
+  if (barrado) return barrado;
   const { id } = await params;
   const u = session.user!;
   const empresaId = u.empresaId;
@@ -29,7 +33,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!corpo.success) return NextResponse.json({ erro: "Canal de envio inválido." }, { status: 400 });
   const { canal } = corpo.data;
   if (canal !== "BAIXAR" && pedidoEncerrado(pedido.status)) {
-    return NextResponse.json({ erro: `Pedido ${LABEL_STATUS_PEDIDO[pedido.status as StatusPedido].toLowerCase()}: não dá mais para enviar ao fornecedor.` }, { status: 409 });
+    return NextResponse.json({ erro: `Pedido ${LABEL_STATUS_PEDIDO[pedido.status as StatusPedido].toLowerCase()}: o envio ao fornecedor não é mais possível.` }, { status: 409 });
   }
 
   const origem = req.nextUrl.origin;
@@ -56,7 +60,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     } else {
       // Sem o Resend configurado: abre o e-mail do usuário, já com o link do PC
       const assunto = `Pedido de Compra ${pedido.numero} — ${await nomeDaEmpresa(empresaId)}`.trim();
-      const texto = `Olá, ${f.nome}!\n\nSegue o Pedido de Compra ${pedido.numero} para cotação${pedido.prazoNecessario ? ` (necessário até ${formatarData(pedido.prazoNecessario)})` : ""}:\n${publicUrl}\n\nPor favor, informe preço, validade e prazo de entrega de cada item.`;
+      const texto = `${saudacao(f.nome)}\n\nSegue o Pedido de Compra ${pedido.numero} para cotação${pedido.prazoNecessario ? ` (necessário até ${formatarData(pedido.prazoNecessario)})` : ""}:\n${publicUrl}\n\nInforme preço, validade e prazo de entrega de cada item.`;
       mailtoUrl = `mailto:${encodeURIComponent(f.email.trim())}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto)}`;
       detalhe = `pelo e-mail do usuário, para ${f.email}`;
     }

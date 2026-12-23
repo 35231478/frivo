@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { travarParaFaturar } from "@/lib/faturamento-os";
-import { calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
+import { retencoesDaFatura } from "@/lib/financeiro/retencoes";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { medicaoSchema } from "@/lib/validations";
 import { calcularTotaisMedicao } from "@/lib/medicao-helpers";
+import { totalDoUnitario } from "@/lib/orcamentos/calculo";
 import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } from "@/lib/cadastros/regras-arquivar";
 import { precosAnterioresDaMedicao, registrarPrecoDeTabelaNaFatura, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { itensDaMedicaoParaTrava } from "@/lib/precos/trava-tabela";
@@ -67,30 +68,51 @@ export async function PUT(req: NextRequest, { params }: Params) {
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   // QA-50: a edição também não leva a medição para um mês do contrato que já está cobrado (a própria não conta)
   if (data.contratoId) {
-    const ct = await prisma.contrato.findFirst({ where: { id: data.contratoId, empresaId }, select: { id: true } });
-    if (!ct) return NextResponse.json({ erro: "Contrato inválido" }, { status: 400 });
+    // Caçada FA-5: o contrato é do cliente da fatura (antes, o de outro cliente da empresa ocupava o mês dele)
+    const ct = await prisma.contrato.findFirst({ where: { id: data.contratoId, empresaId, clienteId: data.clienteId }, select: { id: true } });
+    if (!ct) return NextResponse.json({ erro: "Contrato inválido: escolha um contrato deste cliente." }, { status: 400 });
   }
   const jaCobrada = await competenciaJaCobrada(prisma, data, id);
   if (jaCobrada) return NextResponse.json({ erro: jaCobrada.erro, competenciaJaCobrada: true }, { status: 409 });
   // Preço de tabela travado (a mesma regra do orçamento e da OS): o preço já gravado na medição não pede de novo
   const trava = await verificarPrecoDeTabela({
-    user: session.user!, empresaId, clienteId: data.clienteId, itens: itensDaMedicaoParaTrava(data.itens),
+    user: session.user!, empresaId, clienteId: data.clienteId, contratoId: data.contratoId || null, itens: itensDaMedicaoParaTrava(data.itens),
     anteriores: await precosAnterioresDaMedicao(id), motivo: data.motivoPrecoTabela,
   });
   if (!trava.veredito.ok) return NextResponse.json({ erro: trava.veredito.erro, precoTabela: true }, { status: trava.veredito.status });
   const motivoPrecoTabela = trava.veredito.motivo;
   const totais = calcularTotaisMedicao(data.itens, data.descontoValor, data.descontoPercent);
-  // Retenções marcadas continuam as mesmas; o valor delas acompanha o novo valor da nota
-  const retencoes = calcularRetencoes(totais.valorLiquido, retencoesDaMedicao(existente));
+  // Retenções marcadas continuam as mesmas; o valor delas acompanha os serviços da nota (produto não entra na base)
+  const retencoes = retencoesDaFatura({ ...existente, ...totais, itens: data.itens.map((i) => ({ tipo: i.tipo, valorTotal: totalDoUnitario(i.quantidade, i.valorUnitario) })) });
   if (retencoes.liquido < 0) return NextResponse.json({ erro: "As retenções passam do novo valor. Ajuste as retenções antes." }, { status: 400 });
+
+  // Caçada FA-1: o item que já estava na fatura guarda o vínculo com a OS, o orçamento e o material de campo (a tela não
+  // manda esses campos). Antes, salvar o rascunho sem mudar nada os apagava: a OS e o material voltavam ao "A faturar"
+  // e podiam ser cobrados de novo
+  const antigos = new Map((await prisma.medicaoItem.findMany({ where: { medicaoId: id }, select: { id: true, ordemServicoId: true, orcamentoId: true, osItemId: true } })).map((a) => [a.id, a]));
+  const itensComVinculo = data.itens.map((it) => {
+    const antigo = it.id ? antigos.get(it.id) : undefined;
+    return antigo
+      ? { ...it, ordemServicoId: antigo.ordemServicoId, orcamentoId: antigo.orcamentoId, osItemId: antigo.osItemId }
+      : { ...it, ordemServicoId: it.ordemServicoId || null, orcamentoId: it.orcamentoId || null, osItemId: null };
+  });
 
   // Trava (a/c): a edição não pode trazer OS/orçamento já faturado em OUTRA medição viva
   const r = await prisma.$transaction(async (tx) => {
+    // Caçada FA-6: ainda é rascunho AGORA (outra aba pode ter enviado ao cliente); a linha fica trancada até o fim
+    const ainda = await tx.medicao.updateMany({ where: { id, empresaId, status: "RASCUNHO" }, data: { status: "RASCUNHO" } });
+    if (ainda.count !== 1) return { conflito: "Esta fatura já saiu do rascunho (outra aba). Atualize a página." };
     const travadas = await travarParaFaturar(tx, {
-      osIds: data.itens.map((i) => i.ordemServicoId), orcamentoIds: data.itens.map((i) => i.orcamentoId), ignorarMedicaoId: id,
+      osIds: itensComVinculo.map((i) => i.ordemServicoId), orcamentoIds: itensComVinculo.map((i) => i.orcamentoId), ignorarMedicaoId: id,
     });
     const ja = [...travadas.os, ...travadas.orcamentos][0];
     if (ja) return { conflito: `Um item já está faturado na medição ${ja.medicao.numero}. Cancele-a antes de faturar de novo.` };
+    // Caçada FA-4: o contrato trancado e a competência conferida de novo (a própria fatura não conta)
+    if (data.contratoId) {
+      await tx.$queryRaw`SELECT id FROM contratos WHERE id = ${data.contratoId} FOR UPDATE`;
+      const cobrada = await competenciaJaCobrada(tx, data, id);
+      if (cobrada) return { conflito: cobrada.erro };
+    }
     if (motivoPrecoTabela) {
       await registrarPrecoDeTabelaNaFatura(tx, { empresaId, usuarioId: session.user!.id, numero: existente.numero, avulsa: existente.avulsa, alteracoes: trava.alteracoes, motivo: motivoPrecoTabela });
     }
@@ -111,12 +133,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
       valorRetencoes: retencoes.total,
       itens: {
         deleteMany: {},
-        create: data.itens.map((it, idx) => ({
+        create: itensComVinculo.map((it, idx) => ({
           tipo: it.tipo,
           servicoId: it.servicoId || null,
           produtoId: it.produtoId || null,
-          ordemServicoId: it.ordemServicoId || null,
-          orcamentoId: it.orcamentoId || null,
+          ordemServicoId: it.ordemServicoId,
+          orcamentoId: it.orcamentoId,
+          osItemId: it.osItemId,
           descricao: it.descricao,
           quantidade: it.quantidade,
           valorUnitario: it.valorUnitario,

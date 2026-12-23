@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { CadastroRapidoModal, usePodeCriar, type OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
-import { EQUIPAMENTO } from "@/components/cadastro-rapido/definicoes";
+import { EQUIPAMENTO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { cn } from "@/lib/utils";
 import {
   alternarTodos, detalheEquipamento, filtrarEquipamentos, locaisComEquipamento, rotuloEquipamento, type EquipamentoResumo,
@@ -21,7 +21,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  * escolhidos — a OS os vincula à 1ª atividade (o mesmo vínculo da execução por equipamento).
  * No celular ocupa a tela toda (o Drawer já é w-full abaixo de `sm`).
  */
-export function GavetaEquipamentos({ aberto, onFechar, clienteId, unidadeId, unidades, selecionados, onConfirmar }: {
+export function GavetaEquipamentos({ aberto, onFechar, clienteId, unidadeId, unidades, selecionados, onConfirmar, criarLocal }: {
   aberto: boolean;
   onFechar: () => void;
   clienteId: string;
@@ -31,6 +31,8 @@ export function GavetaEquipamentos({ aberto, onFechar, clienteId, unidadeId, uni
   unidades: OpcaoCadastro[];
   selecionados: EquipamentoResumo[];
   onConfirmar: (escolhidos: EquipamentoResumo[]) => void;
+  /** Cliente sem local: cria o local daqui (o formulário já fica com ele) e segue para o equipamento */
+  criarLocal?: (v: Record<string, string>) => Promise<OpcaoCadastro>;
 }) {
   const [lista, setLista] = useState<EquipamentoResumo[] | null>(null);
   const [rascunho, setRascunho] = useState<Set<string>>(new Set());
@@ -41,6 +43,8 @@ export function GavetaEquipamentos({ aberto, onFechar, clienteId, unidadeId, uni
   const [iniciais, setIniciais] = useState<Set<string>>(new Set());
   const todosRef = useRef<HTMLInputElement>(null);
   const podeCadastrar = usePodeCriar(EQUIPAMENTO.permissao);
+  const podeCriarLocal = usePodeCriar(UNIDADE.permissao) && podeCadastrar && !!criarLocal;
+  const [cadastrandoLocal, setCadastrandoLocal] = useState(false);
 
   // A cada abertura: parte do que já está escolhido, filtrada pelo endereço do formulário
   useEffect(() => {
@@ -130,13 +134,18 @@ export function GavetaEquipamentos({ aberto, onFechar, clienteId, unidadeId, uni
             {semEndereco ? (
               // Equipamento fica num endereço: sem endereço, o cadastro rápido não teria onde pôr
               <p className="mt-1 text-sm text-ink-muted" data-sem-endereco>
-                Ele também não tem local: cadastre o local no campo <strong>Local</strong> e depois o equipamento,
-                ou abra a OS sem equipamento e vincule depois, na execução.
+                {podeCriarLocal ? "O equipamento fica num local do cliente: primeiro o local, depois o equipamento."
+                  : <>Cliente sem local. Cadastre o local no campo <strong>Local</strong> e depois o equipamento.</>}
               </p>
             ) : (
               <p className="mt-1 text-sm text-ink-muted">
-                Cadastre agora e ele já entra selecionado — ou abra a OS sem equipamento e vincule depois, na execução.
+                Cadastre agora ou vincule depois, na execução.
               </p>
+            )}
+            {podeCriarLocal && semEndereco && (
+              <div className="mt-4 flex justify-center">
+                <Button onClick={() => setCadastrandoLocal(true)} data-cadastrar-local><Plus className="w-4 h-4" /> Cadastrar local</Button>
+              </div>
             )}
             {podeCadastrar && !semEndereco && (
               <div className="mt-4 flex flex-col sm:flex-row items-center justify-center gap-2">
@@ -251,6 +260,14 @@ export function GavetaEquipamentos({ aberto, onFechar, clienteId, unidadeId, uni
         )}
       </div>
 
+      {criarLocal && (
+        <CadastroRapidoModal
+          aberto={cadastrandoLocal} onFechar={() => setCadastrandoLocal(false)} titulo="Novo local"
+          contexto="para este cliente" campos={UNIDADE.campos} linkCadastroCompleto={UNIDADE.link(clienteId)}
+          criar={criarLocal} rotuloSalvar="Salvar e cadastrar equipamento"
+          onCriado={(o) => { setCadastrandoLocal(false); setLocal(o.value); setCadastrando(true); }}
+        />
+      )}
       <CadastroRapidoModal
         aberto={cadastrando} onFechar={() => setCadastrando(false)} titulo="Novo equipamento"
         contexto="para este cliente" campos={EQUIPAMENTO.campos(local || unidadeId ? undefined : unidades)}

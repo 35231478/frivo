@@ -56,8 +56,9 @@ export async function sincronizarItemCampo(tx: Tx, uso: UsoCampo, cobranca: Cobr
   if (!cobranca || uso.removido || !(uso.quantidade > 0)) return;
   // Consome a separação de um material que já é cobrado na OS (a peça/material derivado do serviço): não cobra 2×
   if (uso.osMaterialId) {
-    const m = await tx.osMaterial.findUnique({ where: { id: uso.osMaterialId }, select: { linhaProduto: { select: { id: true } } } });
-    if (m?.linhaProduto) return;
+    const m = await tx.osMaterial.findUnique({ where: { id: uso.osMaterialId }, select: { linhaProduto: { select: { id: true } }, item: { select: { tipo: true } } } });
+    // QA-38: o material do produto avulso também já é cobrado, no próprio item
+    if (m?.linhaProduto || m?.item.tipo === "PRODUTO") return;
   }
   const quantidade = quantidadeDoItem(uso.quantidade);
   const ultimo = await tx.osItemOrcamento.findFirst({ where: { ordemServicoId: uso.ordemServicoId }, orderBy: { ordem: "desc" }, select: { ordem: true } });
@@ -75,6 +76,17 @@ export async function sincronizarItemCampo(tx: Tx, uso: UsoCampo, cobranca: Cobr
 /** O faturamento da OS: bloqueado enquanto houver material de campo a conferir */
 export async function travaFaturarCampoDaOs(osId: string): Promise<string | null> {
   return travaFaturarCampo(await prisma.osItemOrcamento.count({ where: { ordemServicoId: osId, conferirCampo: true } }));
+}
+
+/** O mesmo de `travaFaturarCampoDaOs` para muitas OS: uma contagem agrupada no lugar de uma por OS */
+export async function travasFaturarCampoDasOs(osIds: string[]): Promise<Map<string, string | null>> {
+  const unicos = [...new Set(osIds)];
+  const saida = new Map<string, string | null>(unicos.map((id) => [id, travaFaturarCampo(0)]));
+  for (let i = 0; i < unicos.length; i += 5000) {
+    const g = await prisma.osItemOrcamento.groupBy({ by: ["ordemServicoId"], where: { ordemServicoId: { in: unicos.slice(i, i + 5000) }, conferirCampo: true }, _count: { _all: true } });
+    for (const x of g) saida.set(x.ordemServicoId, travaFaturarCampo(x._count._all));
+  }
+  return saida;
 }
 
 type Resultado = { ok: true; item: unknown | null } | { ok: false; status: number; erro: string; precoTabela?: true };

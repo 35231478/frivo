@@ -22,7 +22,7 @@ export const MENSAGEM_ESQUECI_PORTAL =
 
 function segredo(): string {
   const s = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
-  if (!s) throw new Error("AUTH_SECRET não configurado: não dá para gerar o link de nova senha.");
+  if (!s) throw new Error("AUTH_SECRET não configurado: não é possível gerar o link de nova senha.");
   return s;
 }
 const b64 = (b: Buffer | string) => Buffer.from(b).toString("base64url");
@@ -74,8 +74,9 @@ export async function verificarTokenPortal(token: string, agora = Date.now()): P
   if (!dados?.u || !dados.e || !dados.f || dados.p !== "pc") return erro("invalido");
   if (agora > dados.e) return erro(dados.c === 1 ? "convite_expirado" : "expirado");
   const c = await prisma.contatoCliente.findFirst({
-    // Bloqueado pela empresa (#607, item e): o link não serve (só a empresa desbloqueia)
-    where: { id: dados.u, ativo: true, senha: { not: null }, acessoBloqueadoEm: null, cliente: { ativo: true, portalAtivo: true } },
+    // Bloqueado pela empresa (#607, item e): o link não serve (só a empresa desbloqueia). Caçada PC3-2: nem com a
+    // empresa desativada (o envio do link já pedia; o link emitido antes da desativação ainda gravava a senha)
+    where: { id: dados.u, ativo: true, senha: { not: null }, acessoBloqueadoEm: null, cliente: { ativo: true, portalAtivo: true, empresa: { ativo: true } } },
     select: { id: true, nome: true, email: true, senha: true },
   });
   if (!c?.email) return erro("invalido");

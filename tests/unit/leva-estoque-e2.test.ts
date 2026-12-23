@@ -129,7 +129,10 @@ describe("leitura da NF-e (layout 4.00)", () => {
       cnpj: "11222333000181", nome: "FRIGELAR COMERCIO E DISTRIBUICAO S.A.", fantasia: "FRIGELAR", telefone: "1130051000", email: null,
       endereco: { logradouro: "AV DAS NACOES UNIDAS", numero: "4777", complemento: null, bairro: "PINHEIROS", cidade: "SAO PAULO", uf: "SP", cep: "05477000" },
     });
-    expect(n.destinatario).toEqual({ documento: "12345678000190", nome: "CLIMA TOTAL LTDA" });
+    expect(n.destinatario).toEqual({
+      documento: "12345678000190", nome: "CLIMA TOTAL LTDA", ie: "123456789110", email: "compras@climatotal.com.br", telefone: null,
+      endereco: { logradouro: "RUA A", numero: "10", complemento: null, bairro: "CENTRO", cidade: "SAO PAULO", uf: "SP", cep: null },
+    });
     expect(n.itens.map((i) => [i.numeroItem, i.codigo, i.descricao, i.ncm, i.cfop, i.unidade, i.quantidade, i.valorUnitario, i.valorTotal, i.ean])).toEqual([
       [1, "R410A-11", "GAS REFRIGERANTE R410A CILINDRO 11,35KG", "29037990", "5102", "UN", 2, 689.9, 1379.8, "7891234567895"],
       [2, "CAP-35UF", "CAPACITOR 35UF 440V", "85322590", "5102", "PC", 10, 18.45, 184.5, null],
@@ -309,7 +312,7 @@ describe("conciliação", () => {
     const [gas] = itensDa(id);
     const [deOutra] = itensDa(outro);
     const casos: [unknown, string][] = [
-      [[{ itemId: gas.id, produtoId: "pB" }], "Produto inválido(a)."],
+      [[{ itemId: gas.id, produtoId: "pB" }], "Produto: opção inválida. Escolha de novo."],
       [[{ itemId: deOutra.id, produtoId: "pGas" }], "Item não é desta nota."],
       [[{ itemId: gas.id, produtoId: "pGas" }, { itemId: gas.id, produtoId: "pCap" }], "Item escolhido duas vezes."],
       [[{ itemId: gas.id, novo: { nome: "x" } }], "Dê um nome ao produto novo."],
@@ -447,7 +450,7 @@ describe("lançar a nota", () => {
     semear(); logar();
     const id2 = (await importar(XML1)).json.nota.id;
     const r2 = await lancarApi(id2, { itens: itensDa(id2).map((i) => ({ itemId: i.id, produtoId: "pB" })) });
-    expect([r2.status, r2.json.erro]).toEqual([400, "Produto inválido(a)."]);
+    expect([r2.status, r2.json.erro]).toEqual([400, "Produto: opção inválida. Escolha de novo."]);
   });
 });
 
@@ -552,11 +555,11 @@ describe("telas", () => {
 });
 
 describe("função de entrada da E1 dentro da transação da nota", () => {
-  it("com a transação de quem chama: produto de outra empresa é recusado como 'Produto inválido(a).'", async () => {
+  it("com a transação de quem chama: produto de outra empresa é recusado como 'Produto: opção inválida. Escolha de novo.'", async () => {
     const { movimentar } = await import("@/lib/estoque/servidor");
     const { prisma } = await import("@/lib/prisma");
-    await expect(movimentar({ empresaId: "e1", produtoId: "pB", operacao: "ENTRADA", valor: 1 }, prisma as any)).rejects.toThrow("Produto inválido(a).");
-    await expect(movimentar({ empresaId: "e1", produtoId: "nao-existe", operacao: "ENTRADA", valor: 1 }, prisma as any)).rejects.toThrow("Produto inválido(a).");
+    await expect(movimentar({ empresaId: "e1", produtoId: "pB", operacao: "ENTRADA", valor: 1 }, prisma as any)).rejects.toThrow("Produto: opção inválida. Escolha de novo.");
+    await expect(movimentar({ empresaId: "e1", produtoId: "nao-existe", operacao: "ENTRADA", valor: 1 }, prisma as any)).rejects.toThrow("Produto: opção inválida. Escolha de novo.");
     expect(T("movimentacaoEstoque")).toEqual([]);
     const ok = await movimentar({ empresaId: "e1", produtoId: "pGas", operacao: "ENTRADA", valor: 2, custoUnitario: 0.0345, origem: "COMPRA", refId: "n1" }, prisma as any);
     expect(ok.saldo).toBe(3);

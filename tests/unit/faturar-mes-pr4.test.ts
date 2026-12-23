@@ -67,7 +67,7 @@ describe("aviso no sino", () => {
 
 describe("rotina, SQL e Configurações", () => {
   it("a rotina diária roda a geração automática; o SQL só acrescenta colunas", () => {
-    expect(ler("app/api/cron/faturar-contratos/route.ts")).toContain("await rodarFaturarMesAutomatico()");
+    expect(ler("app/api/cron/faturar-contratos/route.ts")).toContain("() => rodarFaturarMesAutomatico()");
     const sql = ler("prisma/sql/2027-06-10_configuracao_faturar_mes.sql");
     expect(sql).not.toMatch(/DROP|ALTER COLUMN|UPDATE |DELETE /i);
     expect(sql.match(/^ALTER TABLE "configuracoes" ADD COLUMN IF NOT EXISTS/gm)).toHaveLength(7);
@@ -92,6 +92,26 @@ describe("rotina, SQL e Configurações", () => {
     expect(el.querySelector("[data-dia-gerar]")).not.toBeNull();
     await act(async () => (el.querySelector("[data-salvar-faturar-mes]") as HTMLElement).click());
     expect(chamadas).toEqual([{ corte: 10, auto: true, dia: 5 }]);
+    await act(async () => raiz.unmount());
+    vi.unstubAllGlobals();
+  });
+
+  it("C-2: quem ligou não pode mais — a tela avisa, e depois de Salvar as faturas saem em nome de quem salvou", async () => {
+    vi.doMock("@/components/ui/avisos", () => ({ toast: vi.fn() }));
+    const { FaturarMesConfigClient } = await import("@/components/config/faturar-mes-config-client");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const raiz = createRoot(el);
+    await act(async () => raiz.render(createElement(FaturarMesConfigClient, {
+      inicial: { corte: 10, auto: true, dia: 5 }, ligadoPor: null, responsavelSemAcesso: "Ana", ultima: null, podeEditar: true,
+    })));
+    expect(el.querySelector("[data-responsavel-sem-acesso]")?.textContent).toBe(
+      "Ana não pode mais responder pela geração (inativo ou sem Financeiro › Medições) e as faturas não saem. Salve para elas saírem em seu nome.");
+    expect(el.querySelector("[data-ligado-por]")).toBeNull();
+    await act(async () => (el.querySelector("[data-salvar-faturar-mes]") as HTMLElement).click());
+    expect(el.querySelector("[data-responsavel-sem-acesso]")).toBeNull();
+    expect(el.querySelector("[data-ligado-por]")?.textContent).toBe("As faturas saem em seu nome.");
     await act(async () => raiz.unmount());
     vi.unstubAllGlobals();
   });

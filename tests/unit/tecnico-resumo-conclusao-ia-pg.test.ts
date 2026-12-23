@@ -91,6 +91,8 @@ describe.skipIf(!URL_PG)("G1: resumo da conclusão pela IA (PostgreSQL real)", (
       { atividadeId: "aZ", equipamentoId: "eqX", feito: true, feitoEm: new Date(), situacao: "FUNCIONANDO" },
     ] });
     await prisma.servicoAdicional.create({ data: { empresaId: "e1", ordemServicoId: "os-e1", atividadeId: "aA", descricao: "Limpeza da caixa de dreno" } });
+    // Fase 4: a rota só chama a IA com o módulo Frivo IA ligado
+    await prisma.empresaModulo.createMany({ data: [{ empresaId: "e1", modulo: "frivoIa", ativo: true }, { empresaId: "e2", modulo: "frivoIa", ativo: true }] });
   }, 180_000);
   afterAll(async () => {
     if (chaveAntes === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = chaveAntes;
@@ -137,6 +139,56 @@ describe.skipIf(!URL_PG)("G1: resumo da conclusão pela IA (PostgreSQL real)", (
     tecnico();
     ia.resposta = "- Higienização química de 3 equipamentos.\n\n* Um parado na Coordenacao.";
     expect((await pedir("aA")).json).toEqual({ texto: "Higienização química de 3 equipamentos.\nUm parado na Coordenacao." });
+  });
+
+  it("Fase 4: módulo Frivo IA desligado: { fallback: true } com 403, a IA nem é chamada e nada vai ao registro", async () => {
+    tecnico();
+    await prisma.empresaModulo.updateMany({ where: { empresaId: "e1", modulo: "frivoIa" }, data: { ativo: false } });
+    const { esquecerModulos } = await import("@/lib/modulos/servidor");
+    esquecerModulos("e1");
+    const antes = await prisma.iaUso.count();
+    try {
+      const r = await pedir("aA");
+      expect(r.status).toBe(403);
+      expect(r.json).toEqual({ erro: "A Frivo IA está desligada nesta empresa.", fallback: true });
+      expect(ia.pedidos).toHaveLength(0);
+      expect(await prisma.iaUso.count()).toBe(antes);
+    } finally {
+      await prisma.empresaModulo.updateMany({ where: { empresaId: "e1", modulo: "frivoIa" }, data: { ativo: true } });
+      (await import("@/lib/modulos/servidor")).esquecerModulos("e1");
+    }
+  });
+
+  it("Fase 4: os dados levam as medições (fora da faixa com valor e faixa; as outras, a contagem) e as fotos desta visita, pela empresa", async () => {
+    const { dadosDaConclusao } = await import("@/lib/ia/resumo-conclusao");
+    await prisma.tipoEquipamentoCustom.create({ data: { id: "te1", empresaId: "e1", nome: "Split" } });
+    await prisma.checklistTipoItem.createMany({ data: [
+      { id: "it1", empresaId: "e1", tipoEquipamentoId: "te1", texto: "Temperatura de insuflamento", tipoResposta: "MEDICAO", unidade: "°C" },
+      { id: "it2", empresaId: "e1", tipoEquipamentoId: "te1", texto: "Corrente", tipoResposta: "MEDICAO", unidade: "A" },
+    ] });
+    await prisma.checklistResposta.createMany({ data: [
+      { empresaId: "e1", atividadeId: "aA", equipamentoId: "eq3", itemId: "it1", textoItem: "Temperatura de insuflamento", valor: 18.5, unidade: "°C", faixaMin: 7, faixaMax: 12, foraDaFaixa: true },
+      { empresaId: "e1", atividadeId: "aA", equipamentoId: "eq1", itemId: "it2", textoItem: "Corrente", valor: 6.2, unidade: "A", faixaMin: 2, faixaMax: 9 },
+    ] });
+    await prisma.fotoAtendimento.createMany({ data: [
+      { empresaId: "e1", atividadeId: "aA", equipamentoId: "eq1", url: "x", momento: "ANTES", legenda: "Serpentina suja" },
+      { empresaId: "e1", atividadeId: "aA", equipamentoId: "eq1", url: "x", momento: "DEPOIS", legenda: "Serpentina limpa" },
+      // a que o escritório tirou do relatório não conta
+      { empresaId: "e1", atividadeId: "aA", equipamentoId: "eq1", url: "x", momento: "DEPOIS", legenda: "Foto errada", noRelatorio: false },
+      { empresaId: "e2", atividadeId: "aZ", equipamentoId: "eqX", url: "x", momento: "ANTES", legenda: "Outra empresa" },
+    ] });
+    try {
+      const dados = (await dadosDaConclusao("aA", "e1"))!;
+      expect(dados).toContain("Medições fora da faixa:\n- Coordenacao, Administrativo: Temperatura de insuflamento 18,5 °C (faixa de 7 a 12 °C)");
+      expect(dados).toContain("Medições dentro da faixa: 1");
+      expect(dados).toContain("Fotos registradas: 2 (1 do antes, 1 do depois)\nLegendas das fotos:\n- Serpentina suja\n- Serpentina limpa\n</dados>");
+      expect(dados).not.toMatch(/Foto errada|Outra empresa|6,2/);
+      // a outra empresa só vê a dela
+      expect(await dadosDaConclusao("aZ", "e2")).toContain("Fotos registradas: 1 (1 do antes)");
+    } finally {
+      await prisma.fotoAtendimento.deleteMany({});
+      await prisma.checklistResposta.deleteMany({});
+    }
   });
 
   it("multiempresa e escopo: outra empresa não acha a atividade; outro técnico da empresa não a pede; a IA nem é chamada", async () => {

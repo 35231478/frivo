@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { garantirTabelaMunicipios } from "@/lib/municipios/municipios-server";
+import { responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * Rotina diária da lista nacional de municípios (vercel.json): deixa a tabela "municipios" igual à lista do código
@@ -17,6 +18,5 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  const r = await garantirTabelaMunicipios();
-  return NextResponse.json({ ok: true, ...r });
+  return responderRotina("municipios", () => garantirTabelaMunicipios());
 }

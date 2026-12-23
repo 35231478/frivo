@@ -21,13 +21,14 @@ import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { criarDespesa } from "@/lib/financeiro/nova-despesa-server";
 import { dadosDaConta, geraSozinha, janelaDuplicidade, motivoNaoGerar, pareceMesmaConta } from "@/lib/notas-recebidas/conta";
 import { ErroRecebidas } from "@/lib/notas-recebidas/servidor";
+import { condicoesDaFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
 const SELECT_NOTA = {
   id: true, empresaId: true, tipo: true, chave: true, serie: true, numero: true, dataEmissao: true, competencia: true,
   valor: true, valorLiquido: true, descricao: true, situacao: true, situacaoFiscal: true, emitenteCnpj: true,
-  emitenteNome: true, fornecedorId: true, contaPagarId: true,
+  emitenteNome: true, fornecedorId: true, contaPagarId: true, notaCompraId: true,
 } as const;
 type Nota = Prisma.NotaRecebidaGetPayload<{ select: typeof SELECT_NOTA }>;
 
@@ -143,6 +144,7 @@ export interface ResultadoGerar { contaId: string; numero: string; fornecedorCri
  * nota é "pega" (A informar → Importada) na mesma transação que cria a conta: ou as duas coisas, ou nenhuma.
  */
 export async function gerarConta(empresaId: string, notaId: string, usuarioId: string | null): Promise<ResultadoGerar> {
+  await soltarContaCancelada(prisma, empresaId, notaId);
   const n = await notaDaEmpresa(prisma, empresaId, notaId);
   if (n.tipo !== "NFSE") throw new ErroRecebidas("Por enquanto só a NFS-e gera a conta por aqui.", 409);
   const motivo = motivoNaoGerar({ cancelada: n.situacaoFiscal === "CANCELADA", temConta: !!n.contaPagarId });
@@ -199,19 +201,34 @@ export async function processarNova(
   }
 }
 
+/**
+ * Caçada FC-2: o Excluir da conta a pagar só a cancela, e o `contaPagarId` ficava gravado. A nota mostrava "CP-x
+ * (cancelada)" sem Gerar, sem Vincular e sem Desfazer, travada para sempre. A conta cancelada não vale como a conta
+ * da nota: solta a ligação e a nota volta a "A informar" (só se a conta ainda estiver cancelada no momento).
+ */
+async function soltarContaCancelada(db: Db, empresaId: string, notaId: string) {
+  await db.notaRecebida.updateMany({
+    where: { id: notaId, empresaId, contaPagar: { status: "CANCELADO" } },
+    data: { contaPagarId: null, situacao: "A_INFORMAR" },
+  });
+}
+
 /* ───────── Vincular ───────── */
 
 export async function vincularConta(empresaId: string, notaId: string, contaPagarId: string) {
   return prisma.$transaction(async (tx) => {
+    await soltarContaCancelada(tx, empresaId, notaId);
     const n = await notaDaEmpresa(tx, empresaId, notaId);
     if (n.contaPagarId) throw new ErroRecebidas("Esta nota já tem conta a pagar.", 409);
+    // PR4: a NF-e que virou nota de compra tem as contas dela (uma por duplicata, ao lançar a compra)
+    if (n.notaCompraId) throw new ErroRecebidas("Esta nota já tem nota de compra.", 409);
     const c = await tx.contaPagar.findFirst({ where: { id: contaPagarId, empresaId }, select: { id: true, numero: true, status: true, fornecedorId: true } });
     if (!c) throw new ErroRecebidas("Conta a pagar não encontrada.", 404);
     if (c.status === "CANCELADO") throw new ErroRecebidas("Esta conta foi cancelada. Escolha outra.", 409);
     const outra = await tx.notaRecebida.findFirst({ where: { empresaId, contaPagarId: c.id, id: { not: n.id } }, select: { numero: true, serie: true } });
     if (outra) throw new ErroRecebidas(`Esta conta já está ligada à nota ${outra.serie ? `${outra.serie}-` : ""}${outra.numero}.`, 409);
     const pegou = await tx.notaRecebida.updateMany({
-      where: { id: n.id, empresaId, contaPagarId: null },
+      where: { id: n.id, empresaId, contaPagarId: null, notaCompraId: null },
       data: { situacao: "VINCULADA", contaPagarId: c.id, fornecedorId: c.fornecedorId ?? n.fornecedorId },
     });
     if (pegou.count !== 1) throw new ErroRecebidas("Esta nota já tem conta a pagar.", 409);
@@ -230,7 +247,7 @@ export async function desfazerVinculo(empresaId: string, notaId: string) {
  * As contas para o Vincular. Sem texto: as parecidas com a nota primeiro, depois as do mesmo fornecedor (as mais
  * recentes). Com texto: número, descrição ou fornecedor. Nunca as canceladas nem as já ligadas a outra nota.
  */
-export async function contasParaVincular(empresaId: string, notaId: string, q: string) {
+export async function contasParaVincular(empresaId: string, notaId: string, q: string, semFolha = false) {
   const n = await notaDaEmpresa(prisma, empresaId, notaId);
   const cnpjs = [n.emitenteCnpj, formatarCpfCnpj(n.emitenteCnpj)];
   const texto = literalNaBusca(q.trim().slice(0, 100));
@@ -240,6 +257,7 @@ export async function contasParaVincular(empresaId: string, notaId: string, q: s
   const contas = await prisma.contaPagar.findMany({
     where: {
       empresaId, status: { not: "CANCELADO" },
+      ...(semFolha && { AND: [(await condicoesDaFolha(empresaId)).semFolha] }),
       ...(texto
         ? { OR: [{ numero: { contains: texto, mode: "insensitive" } }, { descricao: { contains: texto, mode: "insensitive" } }, { fornecedor: { contains: texto, mode: "insensitive" } }] }
         : doFornecedor),

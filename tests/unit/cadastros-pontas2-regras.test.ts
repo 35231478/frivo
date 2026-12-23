@@ -145,7 +145,9 @@ describe("listas: cancelados fora do padrão; busca das notas", () => {
     expect(whereMedicoes("e1", { status: "CANCELADA", clienteId: "c1", tipo: "MENSAL_FIXO" })).toEqual({ empresaId: "e1", status: "CANCELADA", clienteId: "c1", tipo: "MENSAL_FIXO" });
     const comBusca = whereMedicoes("e1", { busca: "MED-1" }, { gte: new Date("2026-01-01T03:00:00Z") });
     expect(comBusca.criadoEm).toEqual({ gte: new Date("2026-01-01T03:00:00Z") });
-    expect(comBusca.OR).toHaveLength(3);
+    // caçada FA-8: número, descrição, nome e nome fantasia do cliente (a lista mostra o fantasia)
+    expect(comBusca.OR).toHaveLength(4);
+    expect(comBusca.OR).toContainEqual({ cliente: { nomeFantasia: { contains: "MED-1", mode: "insensitive" } } });
   });
 
   it("notas de compra: situação válida filtra; a busca cobre número, fornecedor e, com dígitos, CNPJ e chave", () => {

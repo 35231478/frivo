@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { centavos as r2 } from "./calculo";
 
 /**
  * Lançamentos do mês — as regras puras (tela e servidor). Anotação do dono, 30/11.
@@ -18,8 +19,6 @@ export const TIPO_LANCAMENTO_LABEL: Record<TipoLancamento, string> = { HORA_EXTR
 
 /** O adicional de hora extra que a tela SUGERE sobre o valor da hora normal (o mínimo da CLT); a pessoa pode trocar */
 export const ADICIONAL_HE_SUGERIDO = 0.5;
-
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /** O valor da hora normal do colaborador: (base + adicional) ÷ horas do mês, como o custo-hora usa as mesmas horas */
 export function valorHoraNormal(c: { base: number; adicional: number; horasMes: number }) {

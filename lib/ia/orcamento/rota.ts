@@ -6,6 +6,7 @@
  *  4. o orçamento da empresa da sessão (de outra empresa: 404).
  * Empresa, usuário e orçamento saem daqui, nunca do corpo da requisição.
  */
+import { conferirIaNoTeste } from "@/lib/assinatura/plano-da-empresa";
 import { NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
@@ -15,6 +16,7 @@ import { MSG_MODULO_DESLIGADO, empresaTemModulo } from "@/lib/modulos/catalogo";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { ErroIA } from "@/lib/ia/assistente";
 import { ErroDocumentoIA } from "@/lib/ia/orcamento/documentos-server";
+import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 
 export const MSG_CANCELADO = "Orçamento cancelado. Reabra para enviar documentos ou perguntar.";
 
@@ -22,7 +24,7 @@ export interface OrcamentoDaIA { id: string; codigo: string; nome: string; statu
 
 export type PortaIA =
   | { erro: NextResponse }
-  | { erro?: undefined; empresaId: string; usuarioId: string; orcamento: OrcamentoDaIA };
+  | { erro?: undefined; empresaId: string; usuarioId: string; orcamento: OrcamentoDaIA; veCusto: boolean };
 
 export async function portaIaOrcamento(id: string, acao: "visualizar" | "editar"): Promise<PortaIA> {
   const guard = await exigirPermissao("orcamentos", acao);
@@ -34,6 +36,11 @@ export async function portaIaOrcamento(id: string, acao: "visualizar" | "editar"
   if (fora) return { erro: fora };
   if (!empresaTemModulo(await modulosDesligados(empresaId), MODULO_IA)) {
     return { erro: NextResponse.json({ erro: MSG_MODULO_DESLIGADO(MODULO_IA), modulo: MODULO_IA }, { status: 403 }) };
+  }
+  // Teste grátis da assinatura do Frivo: o limite de uso da IA do plano (ler a conversa continua)
+  if (acao === "editar") {
+    const limiteDoTeste = await conferirIaNoTeste(empresaId);
+    if (limiteDoTeste) return { erro: NextResponse.json({ erro: limiteDoTeste }, { status: 429 }) };
   }
   const o = await prisma.orcamento.findFirst({
     where: { id, empresaId },
@@ -49,6 +56,8 @@ export async function portaIaOrcamento(id: string, acao: "visualizar" | "editar"
   const local = o.unidade ? [o.unidade.nome, o.unidade.cidade && `${o.unidade.cidade}${o.unidade.estado ? `/${o.unidade.estado}` : ""}`].filter(Boolean).join(", ") : null;
   return {
     empresaId, usuarioId: u.id,
+    // Entrega C: o custo e o preço pelo custo só para quem pode ver custo de compra (lib/estoque/custo-acesso)
+    veCusto: usuarioVeCustoDeCompra(u),
     orcamento: { id: o.id, codigo: o.codigo, nome: o.nome, status: o.status, cliente: o.cliente ? o.cliente.nomeFantasia || o.cliente.nome : null, local },
   };
 }

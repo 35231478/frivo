@@ -15,7 +15,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarData } from "@/lib/utils";
 import {
-  AJUDA_PRAZO, ESTADOS, LEGENDA_ESTADO, NOTA_CAUSA_CLIENTE, NOTA_SEM_REGISTRO, PRAZOS, ROTULO_ESTADO, ROTULO_PRAZO,
+  AJUDA_PRAZO, ESTADOS, LEGENDA_ESTADO, NOTA_CAUSA_CLIENTE, PRAZOS, ROTULO_ESTADO, ROTULO_PRAZO,
   ehPausa, linhaPausada, medidos, textoDaContagem, textoPercentual,
   type Contagem, type EstadoCumprimento, type LinhaCumprimento, type PrazoRelatado, type ResumoCumprimento,
 } from "@/lib/prazos/cumprimento";
@@ -164,7 +164,7 @@ export function CumprimentoClient({ periodo, resumo, linhas, semPrazo, opcoes, p
               id: l.id,
               atributos: { "data-linha-cumprimento": l.numero },
               celulas: {
-                numero: <Link href={`/ordens/${l.id}`} className={cn(PLANILHA.codigo, "text-acento hover:underline")}>{l.numero}</Link>,
+                numero: <Link prefetch={false} href={`/ordens/${l.id}`} className={cn(PLANILHA.codigo, "text-acento hover:underline")}>{l.numero}</Link>,
                 cliente: <span className={PLANILHA.nome}>{l.clienteNome}</span>,
                 contrato: l.contratoNumero ? <span className={PLANILHA.apagado}>{l.contratoNumero}</span> : <span className={PLANILHA.apagado}>—</span>,
                 abertura: <span className={PLANILHA.data}>{formatarData(l.abertura)}</span>,
@@ -185,7 +185,7 @@ export function CumprimentoClient({ periodo, resumo, linhas, semPrazo, opcoes, p
                 {linhas.map((l) => (
                   <div key={l.id} className="card p-3" data-cartao-cumprimento={l.numero}>
                     <div className="flex items-center justify-between gap-2">
-                      <Link href={`/ordens/${l.id}`} className={cn(PLANILHA.codigo, "text-acento hover:underline")}>{l.numero}</Link>
+                      <Link prefetch={false} href={`/ordens/${l.id}`} className={cn(PLANILHA.codigo, "text-acento hover:underline")}>{l.numero}</Link>
                       <span className={cn(PLANILHA.data, "text-xs")}>{formatarData(l.abertura)}</span>
                     </div>
                     <p className="text-sm text-ink mt-0.5 truncate">{l.clienteNome}</p>
@@ -214,7 +214,6 @@ export function CumprimentoClient({ periodo, resumo, linhas, semPrazo, opcoes, p
         </div>
       )}
 
-      <p className="text-xs text-ink-muted mt-3" data-nota-sem-registro>{NOTA_SEM_REGISTRO}</p>
       {resumo.geral.causaCliente > 0 && (
         <p className="text-xs text-ink-muted mt-1" data-nota-causa-cliente>{NOTA_CAUSA_CLIENTE}</p>
       )}

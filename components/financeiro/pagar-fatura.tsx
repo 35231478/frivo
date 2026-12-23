@@ -11,7 +11,7 @@ import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { InputData } from "@/components/ui/input-data";
 import { FormField } from "@/components/ui/form-field";
 import { toast } from "@/components/ui/avisos";
-import { MSG_PAGAR_FATURA, rotuloMesFatura } from "@/lib/financeiro/fatura-cartao";
+import { creditoDoPagamento, MSG_PAGAR_FATURA, rotuloMesFatura } from "@/lib/financeiro/fatura-cartao";
 
 export interface PagarFaturaProps {
   cartaoId: string;
@@ -27,7 +27,8 @@ export interface PagarFaturaProps {
 
 /**
  * Cobrança C7 — "Pagar fatura": grava a transferência da conta escolhida para o cartão, ligada à fatura. Valor = o
- * que falta (pode ser menos: pagamento em parte); data = hoje (até hoje, como toda transferência). Na conta corrente,
+ * que falta (pode ser menos: pagamento em parte; ou mais: o excedente fica de crédito no cartão e abate a próxima
+ * fatura, padrão Conta Azul); data = hoje (até hoje, como toda transferência). Na conta corrente,
  * o pagamento é conciliado como qualquer transferência.
  */
 export function PagarFatura({ cartaoId, mes, aPagar, contas, contaPadraoId, hoje }: PagarFaturaProps) {
@@ -84,6 +85,11 @@ export function PagarFatura({ cartaoId, mes, aPagar, contas, contaPadraoId, hoje
                   <InputDinheiro valor={f.valor} onChange={(v) => setF({ ...f, valor: v })} aria-label="Valor" data-campo-pagar="valor" />
                 </FormField>
               </div>
+              {creditoDoPagamento({ aPagar }, f.valor) > 0 && (
+                <p className="text-sm text-ink bg-surface-alt rounded-lg px-3 py-2" role="status" data-credito-pagamento>
+                  {MSG_PAGAR_FATURA.credito(formatarMoeda(creditoDoPagamento({ aPagar }, f.valor)))}
+                </p>
+              )}
             </>
           )}
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">

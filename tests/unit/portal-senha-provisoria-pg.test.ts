@@ -182,6 +182,20 @@ describe.skipIf(!URL_PG)("portal: senha provisória segura e troca no 1º acesso
     expect(semSessao.status).toBe(401);
   });
 
+  it("caçada A-7: senha recebida errada em paralelo não fura o limite (de 12 pedidos ao mesmo tempo, no máximo 5 conferem); a certa não conta", async () => {
+    await prisma.tentativaAcesso.deleteMany({});
+    navegador.cookie = cookieProvisorio;
+    const rs = await Promise.all(Array.from({ length: 12 }, () => chamar("portal/senha", "PATCH", {}, { senhaAtual: "errada-123", novaSenha: NOVA, confirmar: NOVA })));
+    const conferidos = rs.filter((r) => r.status === 400).length;
+    expect(conferidos).toBeLessThanOrEqual(5);
+    expect(rs.filter((r) => r.status === 429).length).toBe(12 - conferidos);
+    expect(await prisma.tentativaAcesso.count({ where: { tipo: "PORTAL_TROCA_SENHA" } })).toBe(conferidos);
+    await prisma.tentativaAcesso.deleteMany({});
+    // a recebida certa (com a nova igual a ela, recusada pela regra) não deixa marca
+    for (let i = 0; i < 6; i++) expect((await trocar(cookieProvisorio, { senhaAtual: senhaProvisoria, novaSenha: senhaProvisoria, confirmar: senhaProvisoria })).status).toBe(400);
+    expect(await prisma.tentativaAcesso.count({ where: { tipo: "PORTAL_TROCA_SENHA" } })).toBe(0);
+  });
+
   it("trocou: a marca sai, o cookie volta regravado (atributos certos) e o portal abre; a sessão da provisória cai no login, sem ciclo", async () => {
     const r = await trocar(cookieProvisorio, { senhaAtual: senhaProvisoria, novaSenha: NOVA, confirmar: NOVA });
     expect(r.status).toBe(200);
@@ -230,6 +244,24 @@ describe.skipIf(!URL_PG)("portal: senha provisória segura e troca no 1º acesso
     expect(depois.trocarSenha).toBe(false);
     const login = await entrar("paula@clinica.test", "PeloLink2027");
     expect(await abrir(pagina("(protegido)/dashboard"), login.cookie)).toBeNull();
+  });
+
+  it("caçada PC3-2: empresa desativada não entra no portal nem grava senha por link emitido antes", async () => {
+    const { gerarTokenSenhaPortal, definirSenhaPortal } = await import("@/lib/portal/recuperacao");
+    const c = await contato();
+    const link = gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email });
+    const acessoAntes = c.ultimoAcesso?.getTime() ?? null;
+    await prisma.empresa.update({ where: { id: "e1" }, data: { ativo: false } });
+    try {
+      const login = await entrar("paula@clinica.test", "PeloLink2027", "200.9.9.9");
+      expect(login.ok).toBe(false);
+      expect((await contato()).ultimoAcesso?.getTime() ?? null).toBe(acessoAntes);
+      expect(await definirSenhaPortal(link, "OutraSenha2027")).toEqual({ ok: false, erro: "invalido" });
+      expect((await contato()).senha).toBe(c.senha);
+    } finally {
+      await prisma.empresa.update({ where: { id: "e1" }, data: { ativo: true } });
+    }
+    expect((await entrar("paula@clinica.test", "PeloLink2027", "200.9.9.9")).ok).toBe(true);
   });
 
   it("acesso antigo (hash atual, sem a marca): continua entrando direto; revogar zera tudo", async () => {

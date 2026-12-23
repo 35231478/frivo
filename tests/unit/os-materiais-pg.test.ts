@@ -149,13 +149,15 @@ describe.skipIf(!URL_PG)("Materiais e peças na OS sem orçamento (PostgreSQL re
     expect(antigo).toMatchObject({ tipo: "SERVICO", valorBase: null, materialId: null, ordem: 0 });
     const prod = await itens(ids.os).criar({ tipo: "PRODUTO", produtoId: "fita", descricao: "Fita", quantidade: 3, valorUnitario: 15, materiais: [{ produtoId: "tubo", descricao: "x", comportamento: "INCLUSO_NO_SERVICO", quantidade: 1, quantidadePadrao: 0, valorVendaUnit: 1, custoUnit: null, origem: "AVULSO" }] });
     expect(prod.status).toBe(201);
-    expect(prod.json).toMatchObject({ tipo: "PRODUTO", produtoId: "fita", valorTotal: "45", materiais: [], pecas: [] }); // produto nunca leva materiais
+    expect(prod.json).toMatchObject({ tipo: "PRODUTO", produtoId: "fita", valorTotal: "45", pecas: [] });
+    // O material mandado junto é ignorado; o item leva só o próprio produto, que a separação enxerga (QA-38)
+    expect(prod.json.materiais.map((m: any) => [m.produtoId, m.comportamento, Number(m.quantidade)])).toEqual([["fita", "VENDA_A_PARTE", 3]]);
     expect((await itens(ids.os).editar(livre.json.id, { executado: true })).json).toMatchObject({ executado: true });
     expect((await itens(ids.os).editar(livre.json.id, { quantidade: 3 })).status).toBe(400); // executado não muda
     // Multiempresa
-    expect((await itens(ids.os).criar({ tipo: "SERVICO", servicoId: "sOutra", descricao: "x", quantidade: 1, valorUnitario: 1 })).json).toEqual({ erro: "Serviço do catálogo inválido(a)." });
-    expect((await itens(ids.os).criar({ tipo: "PRODUTO", produtoId: "outro", descricao: "x", quantidade: 1, valorUnitario: 1 })).json).toEqual({ erro: "Produto do catálogo inválido(a)." });
-    expect((await itens(ids.os).criar({ descricao: "x", quantidade: 1, valorUnitario: 1, materiais: [{ produtoId: "outro", descricao: "x", comportamento: "INCLUSO_NO_SERVICO", quantidade: 1, quantidadePadrao: 0, valorVendaUnit: 1, origem: "AVULSO" }] })).json).toEqual({ erro: "Produto do material inválido(a)." });
+    expect((await itens(ids.os).criar({ tipo: "SERVICO", servicoId: "sOutra", descricao: "x", quantidade: 1, valorUnitario: 1 })).json).toEqual({ erro: "Serviço do catálogo: opção inválida. Escolha de novo." });
+    expect((await itens(ids.os).criar({ tipo: "PRODUTO", produtoId: "outro", descricao: "x", quantidade: 1, valorUnitario: 1 })).json).toEqual({ erro: "Produto do catálogo: opção inválida. Escolha de novo." });
+    expect((await itens(ids.os).criar({ descricao: "x", quantidade: 1, valorUnitario: 1, materiais: [{ produtoId: "outro", descricao: "x", comportamento: "INCLUSO_NO_SERVICO", quantidade: 1, quantidadePadrao: 0, valorVendaUnit: 1, origem: "AVULSO" }] })).json).toEqual({ erro: "Produto do material: opção inválida. Escolha de novo." });
     expect((await itens(ids.os).criar({ descricao: "x", quantidade: 1, valorUnitario: 1, materiais: [{ produtoId: "tubo", descricao: "x", comportamento: "GRATIS", quantidade: 1, quantidadePadrao: 0, valorVendaUnit: 1, origem: "AVULSO" }] })).status).toBe(400);
     expect((await itens(ids.os).criar({ descricao: "x", quantidade: 1, valorUnitario: 1, empresaId: "e2" })).status).toBe(400);
     expect((await itens(ids.osOutra).criar({ descricao: "x", quantidade: 1, valorUnitario: 1 })).status).toBe(404);
@@ -189,7 +191,7 @@ describe.skipIf(!URL_PG)("Materiais e peças na OS sem orçamento (PostgreSQL re
     const os = await prisma.ordemServico.findFirst({ where: { orcamentoOrigemId: orc.json.id }, include: { itensOrcamento: { orderBy: { ordem: "asc" }, include: { materiais: { orderBy: { ordem: "asc" } }, material: true } } } });
     // Valores idênticos aos de antes da leva: serviço 840 (ajustado), produtos como vieram
     expect(os.itensOrcamento.map((i: any) => [i.tipo, i.descricao, Number(i.valorTotal), !!i.orcamentoServicoId, i.servicoId, i.produtoId, i.materiais.length, !!i.materialId]))
-      .toEqual([["SERVICO", "Instalação split", 840, true, "sInst", null, 4, false], ["PRODUTO", "Fita", 15, false, null, "fita", 0, false], ["PRODUTO", "Capacitor 35uF", 80, false, null, "cap", 0, true]]);
+      .toEqual([["SERVICO", "Instalação split", 840, true, "sInst", null, 4, false], ["PRODUTO", "Fita", 15, false, null, "fita", 1, false], ["PRODUTO", "Capacitor 35uF", 80, false, null, "cap", 0, true]]);
     expect([Number(os.itensOrcamento[0].valorBase), Number(os.itensOrcamento[0].ajusteMateriais), os.itensOrcamento[0].valorManual]).toEqual([800, 40, false]);
     expect(os.itensOrcamento[2].material.osItemId).toBe(os.itensOrcamento[0].id); // a peça aponta para o material copiado na OS
     // Item do orçamento é só leitura na OS

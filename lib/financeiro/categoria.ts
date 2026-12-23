@@ -8,6 +8,8 @@ export interface CategoriaFinanceiraOpcao {
   tipo?: string | null; grupo?: boolean; grupoId?: string | null; codigo?: string | null;
   /** DRE configurável: a linha da DRE escolhida (vazio = automático, pelo código do grupo) */
   linhaDre?: string | null;
+  /** DRE gerencial: o grupo próprio da DRE em que a categoria aparece (vazio = o grupo do plano) */
+  dreGrupoId?: string | null;
 }
 
 export const COR_SEM_CATEGORIA = "#64748B";

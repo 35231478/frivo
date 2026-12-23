@@ -61,6 +61,13 @@ export function valoresDoCabecalho(f: { valorEmAtraso: number; totalProximos30Di
   return veFinanceiro ? { valorEmAtraso: f.valorEmAtraso, totalProximos30Dias: f.totalProximos30Dias, emAtraso } : { emAtraso };
 }
 
+/** As perdas do cliente (12 meses): o aviso vale para todos; o valor, só para quem vê o financeiro */
+export function perdasParaTela<P extends { valor?: number }>(perdas: P, veFinanceiro: boolean): P {
+  if (veFinanceiro) return perdas;
+  const { valor: _v, ...resto } = perdas;
+  return resto as P;
+}
+
 export interface ItemNovo { id: "os" | "orcamento" | "contrato" | "documentacao"; rotulo: string; href: string }
 
 /** O "Novo ▾" da ficha: o que se cria a partir do cliente, já com o cliente escolhido. Vazio = sem botão. */
@@ -72,6 +79,23 @@ export function itensDoNovo(clienteId: string, ativo: boolean, pode: (modulo: st
     { id: "orcamento", rotulo: "Orçamento", href: `/orcamentos/novo?${q}`, ok: pode("orcamentos", "criar") },
     { id: "contrato", rotulo: "Contrato", href: `/contratos/novo?${q}`, ok: pode("contratos", "criar") },
     { id: "documentacao", rotulo: "Envio de documentação da equipe", href: `/documentacao-equipe/novo?${q}`, ok: pode("documentos", "enviar") },
+  ];
+  return itens.filter((i) => i.ok).map(({ ok: _ok, ...i }) => i);
+}
+
+/**
+ * Frente F, item 6: os atalhos da LINHA do cliente na lista: "Orçar" e "Vender", já com o cliente escolhido.
+ *  - Orçar → orçamento novo (Orçamentos › Criar, módulo Orçamentos);
+ *  - Vender → fatura avulsa nova (Financeiro › Faturas, módulo Financeiro): é a venda direta que o Frivo cobra hoje.
+ * Só para cliente ativo (o inativo não recebe orçamento nem fatura nova); sem permissão ou sem módulo, o atalho some.
+ */
+export interface AtalhoDaLinha { id: "orcar" | "vender"; rotulo: string; titulo: string; href: string }
+export function atalhosDaLinha(clienteId: string, ativo: boolean, pode: (modulo: string, acao: Acao) => boolean, tem: (modulo: string) => boolean): AtalhoDaLinha[] {
+  if (!ativo) return [];
+  const q = `clienteId=${encodeURIComponent(clienteId)}`;
+  const itens: (AtalhoDaLinha & { ok: boolean })[] = [
+    { id: "orcar", rotulo: "Orçar", titulo: "Novo orçamento para este cliente", href: `/orcamentos/novo?${q}`, ok: tem("orcamentos") && pode("orcamentos", "criar") },
+    { id: "vender", rotulo: "Vender", titulo: "Nova fatura avulsa para este cliente", href: `/financeiro/faturas/nova?${q}`, ok: tem("financeiro") && pode("financeiro", "medicoes") },
   ];
   return itens.filter((i) => i.ok).map(({ ok: _ok, ...i }) => i);
 }

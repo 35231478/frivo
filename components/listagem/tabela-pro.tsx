@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PointerEventReact, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PointerEventReact, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, GripVertical, RotateCcw, Settings2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -118,7 +118,14 @@ export interface LinhaPro {
    * numa gaveta), a linha abre só pelo `aoAbrir`, nesta aba.
    */
   aoAbrir?: () => void;
+  /**
+   * O grupo da linha (ex.: o mês dos Retornos). Quando ele muda de uma linha para a seguinte, a tabela põe antes uma linha
+   * de título na largura inteira, com o `titulo` à esquerda e o `resumo` à direita. As linhas chegam já na ordem dos grupos.
+   */
+  grupo?: GrupoLinhaPro;
 }
+
+export interface GrupoLinhaPro { chave: string; titulo: ReactNode; resumo?: ReactNode }
 
 export interface OrdenacaoPro { ativa: string | null; dir: "asc" | "desc"; onOrdenar: (k: string) => void }
 
@@ -464,6 +471,13 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
             {menu && posMenu && createPortal(
               <div ref={listaMenuRef} role="menu" aria-label="Colunas" style={posMenu}
                 className={cn("fixed w-64 overflow-y-auto overscroll-contain bg-white border border-surface-border rounded-lg shadow-elevated py-1", CAMADA.flutuante)} data-menu-colunas>
+                {/* Título e contador (como o "Personalizar colunas" do Conta Azul: "7/15 colunas selecionadas") */}
+                <div className="px-3 pt-1.5 pb-1">
+                  <p className="text-sm font-semibold text-ink">Personalizar colunas</p>
+                  <p className="text-xs text-ink-muted" data-contador-colunas aria-live="polite">
+                    <strong className="text-ink">{noMenu.filter((c) => !ocultas.has(c.id)).length}/{noMenu.length}</strong> colunas selecionadas
+                  </p>
+                </div>
                 {/* Pesquisar e "Todas as colunas" (como no Field): achar a coluna numa lista longa e ligar ou desligar todas */}
                 <div className="px-2 pt-1 pb-1.5">
                   <input
@@ -517,7 +531,8 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                     </div>
                   );
                 })}
-                <div className="border-t border-surface-border mt-1 pt-1">
+                {/* Fixo no rodapé do menu: à mão mesmo com a lista de colunas rolada */}
+                <div className="sticky -bottom-1 bg-white border-t border-surface-border mt-1 pt-1 pb-1">
                   <button type="button" role="menuitem" onClick={restaurar} disabled={!personalizada} data-restaurar-colunas
                     title={personalizada ? undefined : "As colunas já estão no padrão"}
                     className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left text-primary-700 font-medium hover:bg-surface-alt disabled:opacity-40 disabled:hover:bg-transparent">
@@ -598,10 +613,22 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
               </tr>
             </thead>
             <tbody>
-              {linhas.map((l) => {
+              {linhas.map((l, i) => {
                 const abre = !!(l.href || l.aoAbrir);
+                const abreGrupo = l.grupo && l.grupo.chave !== linhas[i - 1]?.grupo?.chave;
                 return (
-                <tr key={l.id} data-linha={l.id} data-abrir={l.href ?? (l.aoAbrir ? "" : undefined)}
+                <Fragment key={l.id}>
+                {abreGrupo && (
+                  <tr data-grupo={l.grupo!.chave} className="bg-surface-alt/60">
+                    <th scope="colgroup" colSpan={visiveis.length} className="px-3 py-2 text-left font-normal">
+                      <span className="flex flex-wrap items-baseline justify-between gap-2">
+                        <span className="section-title">{l.grupo!.titulo}</span>
+                        {l.grupo!.resumo !== undefined && <span className="text-sm text-ink-muted tabular-nums">{l.grupo!.resumo}</span>}
+                      </span>
+                    </th>
+                  </tr>
+                )}
+                <tr data-linha={l.id} data-abrir={l.href ?? (l.aoAbrir ? "" : undefined)}
                   className={cn("group/linha", PLANILHA.linha, PLANILHA.linhaHover, abre && PLANILHA.linhaAbre, l.classe, selecionados?.has(l.id) && PLANILHA.linhaSelecionada)}
                   aria-selected={selecionados ? selecionados.has(l.id) : undefined} data-selecionada={selecionados?.has(l.id) ? "" : undefined}
                   tabIndex={abre ? 0 : undefined}
@@ -632,6 +659,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                     </td>
                   ))}
                 </tr>
+                </Fragment>
                 );
               })}
             </tbody>

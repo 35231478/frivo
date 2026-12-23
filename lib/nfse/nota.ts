@@ -26,7 +26,7 @@ import { rotuloDaOs } from "@/lib/os/aceite";
 import { retencaoPlugNotas, retencoesPorItem, somarRetencoes, type RetencaoNota } from "@/lib/nfse/retencoes-nota";
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
 import { classificacaoDoServico, pendenciasClassificacao, type ClassificacaoIbsCbs } from "@/lib/nfse/classificacao-ibscbs";
-import { hrefIbsCbsPadrao } from "@/lib/navegacao/configuracoes";
+import { hrefIbsCbsPadrao, hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 
 /* ───────── Status ───────── */
 export const STATUS_NOTA = ["ENVIANDO", "PROCESSANDO", "CONCLUIDO", "REJEITADO", "CANCELADO", "INTERROMPIDO"] as const;
@@ -74,8 +74,10 @@ export function statusDaSituacao(situacao: unknown): StatusNota | null {
 export type AreaPendencia = "emitente" | "medicao" | "tomador" | "servico" | "item" | "nota";
 export interface Pendencia { area: AreaPendencia; texto: string; link?: string; rotuloLink?: string; itemId?: string; chave?: string }
 
-const LINK_FISCAL = "/configuracoes/dados-fiscais";
-const LINK_SERVICOS = "/configuracoes/servicos";
+// Direto na gaveta de Configurações: "/configuracoes/servicos" e "/configuracoes/dados-fiscais" só redirecionam, e no
+// meio do caminho a tela ficava em branco.
+const LINK_FISCAL = hrefSecaoConfig("dados-fiscais");
+const LINK_SERVICOS = hrefSecaoConfig("servicos");
 
 export interface EmitenteEmissao {
   /** status do emitente no Frivo (PR1): ATIVO = cadastrado no PlugNotas */
@@ -450,12 +452,22 @@ export function lerEmissao(corpo: unknown, idIntegracao: string): { id: string; 
   return { id, protocolo };
 }
 
-/** Data "2026-10-29T10:00:00Z" ou "29/10/2026 10:00:00" → Date (inválida = null) */
+/**
+ * Data "2026-10-29T10:00:00Z" ou "29/10/2026 10:00:00" → Date (inválida = null). Sem fuso ("2026-10-29T22:30:00",
+ * "2026-10-29") é hora de Brasília, como a data no formato brasileiro: antes o `new Date` lia como hora do servidor
+ * (UTC na Vercel) e a nota autorizada às 22:30 do dia 31 caía às 19:30, e a só com o dia caía no dia anterior — no
+ * mês errado da central e do relatório (caçada fiscal F-5).
+ */
 export function lerData(v: unknown): Date | null {
   const s = typeof v === "string" ? v.trim() : "";
   const br = /^(\d{2})\/(\d{2})\/(\d{4})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(s);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?)?$/.exec(s);
   if (!br && !/^\d{4}-\d{2}-\d{2}/.test(s)) return null;
-  const d = br ? new Date(Date.UTC(+br[3], +br[2] - 1, +br[1], +(br[4] ?? 0) + 3, +(br[5] ?? 0), +(br[6] ?? 0))) : new Date(s);
+  // Date.UTC rola o dia/mês inexistente (13/45 vira fevereiro): recusa como o `new Date` recusava
+  if (iso && new Date(Date.UTC(+iso[1], +iso[2] - 1, +iso[3])).getUTCDate() !== +iso[3] || iso && +iso[2] > 12) return null;
+  const d = br ? new Date(Date.UTC(+br[3], +br[2] - 1, +br[1], +(br[4] ?? 0) + 3, +(br[5] ?? 0), +(br[6] ?? 0)))
+    : iso ? new Date(Date.UTC(+iso[1], +iso[2] - 1, +iso[3], +(iso[4] ?? 0) + 3, +(iso[5] ?? 0), +(iso[6] ?? 0), +(iso[7] ?? "0").padEnd(3, "0")))
+    : new Date(s.replace(" ", "T"));
   return Number.isNaN(d.getTime()) ? null : d;
 }
 

@@ -39,9 +39,9 @@ describe("período", () => {
   });
   it("cards de Contas a Receber: A_RECEBER antigo = A vencer; Total tira canceladas; desconhecido = sem filtro", () => {
     expect(condCardPeriodoReceber("A_RECEBER", AGORA)).toEqual(condCardPeriodoReceber("A_VENCER", AGORA));
-    // Total: tudo menos as canceladas, sem contar a renegociação de novo (vale a cobrança original)
-    expect(condCardPeriodoReceber("TOTAL", AGORA)).toEqual({ status: { not: "CANCELADO" }, renegociadas: { none: {} }, OR: [{ lancamentoId: null }, { lancamento: { renegociadas: { none: {} } } }] });
-    expect(condCardPeriodoReceber("RECEBIDO", AGORA)).toEqual({ status: "RECEBIDO" });
+    // Total: tudo menos as canceladas; da renegociada, só o que já tinha entrado (valem as parcelas novas)
+    expect(condCardPeriodoReceber("TOTAL", AGORA)).toEqual({ OR: [{ status: { notIn: ["CANCELADO", "RENEGOCIADO"] } }, { status: "RENEGOCIADO", valorRecebido: { gt: 0 } }] });
+    expect(condCardPeriodoReceber("RECEBIDO", AGORA)).toEqual({ OR: [{ status: "RECEBIDO" }, { status: { notIn: ["CANCELADO", "PARCELADO", "RECEBIDO"] }, valorRecebido: { gt: 0 } }] });
     expect(condCardPeriodoReceber("xyz", AGORA)).toBeNull();
   });
 });

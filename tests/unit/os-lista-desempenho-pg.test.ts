@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { instanteBR } from "@/lib/fuso";
+import { ASSINATURA_DA_SESSAO } from "@/lib/assinatura/acesso-sessao";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_lista_os_${process.pid}`;
@@ -28,7 +29,7 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
     const { periodoOrdens } = await import("@/lib/listas/filtros");
     const { whereOrdensDaLista } = await import("@/lib/listas/filtros-server");
     const { periodoTela } = await import("@/lib/periodo");
-    const { janela, lerPaginacao, paginaValida } = await import("@/lib/listagem");
+    const { janela, lerPaginacao, paginaValida, TAMANHO_OPERACIONAL } = await import("@/lib/listagem");
     const { comparaNatural } = await import("@/lib/utils");
     const pe = await import("@/lib/os/prazo-execucao");
     const { textoPrazo } = await import("@/lib/os/prazos");
@@ -37,7 +38,8 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
     const dir: "asc" | "desc" = sp.dir === "asc" ? "asc" : "desc";
     const where = await whereOrdensDaLista(empresaId, sp, AGORA);
     const periodo = periodoTela(periodoOrdens(sp, AGORA));
-    const { pagina: pedida, porPagina } = lerPaginacao(sp);
+    // A lista de OS abre com o tamanho do operacional (auditoria de padrão Field): o mesmo da consulta nova
+    const { pagina: pedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
     const total = await prisma.ordemServico.count({ where });
     const pagina = paginaValida(pedida, porPagina, total);
     const ordens = await prisma.ordemServico.findMany({
@@ -215,7 +217,8 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
       select: {
         ativo: true, senha: true, sessaoAtiva: true, sessoesEncerradas: true, trocarSenha: true,
         role: true, perfilAcesso: { select: { nome: true, ativo: true, permissoes: true, tipo: true } },
-        empresa: { select: { ativo: true, configuracao: { select: { appUmDispositivo: true } } } },
+        // Assinatura do Frivo: a situação e a fatura em aberto mais antiga vêm na mesma consulta da empresa
+        empresa: { select: { ativo: true, configuracao: { select: { appUmDispositivo: true } }, assinaturaFrivo: ASSINATURA_DA_SESSAO } },
       },
     })) ?? "removido";
     for (const [id, empresaDoToken] of [["uA", "e1"], ["uB", "e1"], ["uC", "e2"], ["uB", "e2"], ["uA", null], ["naoExiste", "e1"]] as const) {

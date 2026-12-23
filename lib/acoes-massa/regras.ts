@@ -4,6 +4,9 @@ import { registrarAlteracaoEquipamento } from "@/lib/equipamento/historico-cadas
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 import { retirarEquipamentoDasFuturas, textoRetirada } from "@/lib/pmoc-futuras-server";
 import { prisma } from "@/lib/prisma";
+import { acertarVendaDaOs } from "@/lib/estoque/venda-server";
+import { confirmarRetornosDe, reabrirRetornosDe } from "@/lib/retornos/pendencia-server";
+import { fecharPendenciasPeloOrcamento, reabrirPendenciasDoOrcamento, semDerrubarPendencia } from "@/lib/orcamentos/pendencia-server";
 import { contratoGeraFinanceiro, encerrarFinanceiroDoContrato, gerarPrevisaoContratoContasReceber, reabrirOsDoContrato } from "@/lib/financeiro-server";
 import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
@@ -13,8 +16,10 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { CADASTROS, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { REGRAS, type Registro } from "@/lib/cadastros/especificos";
+import { concluidaTravada, MSG_CONCLUIDA_PEDE_REABRIR } from "@/lib/os/reabrir";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { ENCERRADAS, ROTULO_SITUACAO, type SituacaoAdmissao } from "@/lib/admissao/admissao";
+import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
 
 /**
  * Regras de inativar/reativar POR REGISTRO — a mesma função atende a ação individual (rotas
@@ -62,9 +67,14 @@ export async function cancelarOs(id: string, ctx: ContextoItem, opts: { recusa?:
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { id: true, status: true } });
   if (!os) return NAO_ENCONTRADO;
   if (os.status === "CANCELADA") return ok("Já estava cancelada");
+  if (concluidaTravada(os.status, ctx.permissoes, ctx.role)) return falha("sem_permissao", MSG_CONCLUIDA_PEDE_REABRIR);
   const bloqueio = await motivoBloqueioInativacao(id);
   if (bloqueio) return falha("bloqueado", bloqueio);
-  await prisma.ordemServico.update({ where: { id }, data: { status: "CANCELADA" } });
+  await prisma.$transaction(async (tx) => {
+    await tx.ordemServico.update({ where: { id }, data: { status: "CANCELADA" } });
+    await acertarVendaDaOs(tx, { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId }, id);
+    await reabrirRetornosDe(tx, ctx.empresaId, { osId: id });
+  });
   // Os técnicos das atividades em aberto recebem o push "OS cancelada" (depois da resposta)
   agendarPush(() => notificarOsCancelada(ctx.empresaId, id, ctx.motivo));
   await prisma.osHistorico.create({
@@ -131,8 +141,14 @@ export async function definirAtivoCadastro(entidade: EntidadeCadastro, id: strin
 /** O que impede mudar o `ativo` deste registro (null = pode). Sem acessos no contexto, trava (seguro). */
 export async function verificarAtivoCadastro(entidade: EntidadeCadastro, registro: Registro, ativo: boolean, ctx: ContextoItem) {
   const regra = REGRAS[entidade]?.bloqueioAtivo;
-  if (!regra) return null;
-  return regra(registro, ativo, { id: ctx.usuarioId, empresaId: ctx.empresaId, role: ctx.role, permissoes: ctx.permissoes ?? {} });
+  const bloqueio = regra ? await regra(registro, ativo, { id: ctx.usuarioId, empresaId: ctx.empresaId, role: ctx.role, permissoes: ctx.permissoes ?? {} }) : null;
+  if (bloqueio) return bloqueio;
+  // D-15: conta financeira com saldo não se inativa (também em massa e pela API); antes, transferir o saldo
+  if (entidade === "contas-bancarias" && !ativo) {
+    const { bloqueioSaldoAoInativar } = await import("@/lib/financeiro/inativar-conta-server");
+    return bloqueioSaldoAoInativar(ctx.empresaId, String(registro.id));
+  }
+  return null;
 }
 
 /* ───────── Cliente: ativo true/false ───────── */
@@ -157,7 +173,10 @@ export async function cancelarOrcamento(id: string, ctx: ContextoItem): Promise<
   await prisma.$transaction(async (tx) => {
     await tx.orcamento.update({ where: { id }, data: { status: "CANCELADO", lembretesAtivos: false } });
     await cancelarPrevistasDoOrcamento(tx, { id, codigo: o.codigo, empresaId: ctx.empresaId }, ctx.usuarioId);
+    await reabrirRetornosDe(tx, ctx.empresaId, { orcamentoId: id });
   });
+  // A vistoria que pediu este orçamento volta à fila "Orçamento a fazer"
+  await semDerrubarPendencia(() => reabrirPendenciasDoOrcamento(ctx.empresaId, { id, codigo: o.codigo }, ctx.usuarioId));
   // Frivo IA, Fase 3: os documentos do "Elaborar com a IA" saem da Anthropic (no Frivo ficam, como os anexos)
   const { apagarCopiasIaDoOrcamento } = await import("@/lib/ia/orcamento/documentos-server");
   await apagarCopiasIaDoOrcamento(ctx.empresaId, id);
@@ -165,16 +184,28 @@ export async function cancelarOrcamento(id: string, ctx: ContextoItem): Promise<
 }
 
 export async function reativarOrcamento(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
-  const o = await prisma.orcamento.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { status: true } });
+  const o = await prisma.orcamento.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { status: true, codigo: true, osOrigemId: true, ordensServico: { select: { ordemServicoId: true } } } });
   if (!o) return NAO_ENCONTRADO;
   if (o.status !== "CANCELADO") return ok("Não estava cancelado", { status: o.status });
   // PJ4.2b (decisão 2): as comissões da aprovação anterior ficam "substituídas" (histórico); a nova aprovação gera
   // com o valor e as regras do dia. Na mesma transação: ou reativa e substitui, ou nada muda.
   const { substituirComissoesNaReativacao } = await import("@/lib/comissoes/servidor");
   await prisma.$transaction(async (tx) => {
-    await tx.orcamento.update({ where: { id }, data: { status: "RASCUNHO" } });
+    // O ciclo recomeça, como no "Voltar para rascunho": o envio, a visualização e a data da aprovação eram da versão
+    // cancelada (a linha do tempo guarda quem aprovou, quando e o IP), e os lembretes que o cancelamento desligou
+    // voltam. O CPF e a imagem da assinatura ficam no registro até a próxima aprovação: são a prova do aceite antigo
+    await tx.orcamento.update({
+      where: { id },
+      data: {
+        status: "RASCUNHO", lembretesAtivos: true, enviadoEm: null, visualizadoEm: null, visualizacoes: 0,
+        assinadoEm: null, respostaVistaEm: null,
+      },
+    });
     await substituirComissoesNaReativacao(tx, ctx.empresaId, id);
+    await confirmarRetornosDe(tx, ctx.empresaId, { orcamentoId: id }, ctx.usuarioNome);
   }, { timeout: 60_000 });
+  // O orçamento vale de novo: a pendência que o cancelamento devolveu à fila fecha com ele
+  await semDerrubarPendencia(() => fecharPendenciasPeloOrcamento(ctx.empresaId, { id, codigo: o.codigo }, [o.osOrigemId, ...o.ordensServico.map((v) => v.ordemServicoId)], ctx.usuarioId));
   return ok(undefined, { status: "RASCUNHO" });
 }
 
@@ -271,9 +302,14 @@ export const msgAdmissaoAberta = (situacao: string) =>
   `Tem admissão digital aberta (${ROTULO_SITUACAO[situacao as SituacaoAdmissao] ?? situacao}): conclua ou cancele pela Admissão.`;
 
 export async function reativarColaborador(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
-  const t = await prisma.tecnico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { ativo: true } });
+  const t = await prisma.tecnico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { ativo: true, tipoEquipe: true } });
   if (!t) return NAO_ENCONTRADO;
   if (t.ativo) return ok("Já estava ativo");
+  // Assinatura do Frivo: reativar um técnico de campo ocupa vaga do plano
+  if (t.tipoEquipe === "CAMPO") {
+    const semVaga = await conferirVaga(ctx.empresaId, "tecnicos");
+    if (semVaga) return falha("bloqueado", semVaga);
+  }
   // EQ-02: a admissão digital cria o colaborador inativo e só "Admitir" o ativa; reativar por fora deixaria
   // a admissão aberta. Vale para o botão, o status do formulário e a ação em massa (todos passam por aqui).
   const aberta = await prisma.admissao.findFirst({

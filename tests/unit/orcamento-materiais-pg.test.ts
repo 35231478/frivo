@@ -153,7 +153,7 @@ describe.skipIf(!URL_PG)("Materiais e peças no orçamento (PostgreSQL real)", (
     const antes = await prisma.orcamento.count({ where: { empresaId: "e1" } });
     const outra = await chamar("orcamentos", "POST", { ...base, servicos: [linha({ materiais: [{ produtoId: "outro", descricao: "X", comportamento: "INCLUSO_NO_SERVICO", quantidade: 1, quantidadePadrao: 0, valorVendaUnit: 1, custoUnit: null, origem: "AVULSO" }] })] });
     expect(outra.status).toBe(400);
-    expect(outra.json.erro).toMatch(/Produto do material inválido/);
+    expect(outra.json.erro).toMatch(/Produto do material: opção inválida/);
     expect((await chamar("orcamentos", "POST", { ...base, servicos: [linha({ materiais: [{ produtoId: "tubo", descricao: "X", comportamento: "GRATIS", quantidade: 1, quantidadePadrao: 0, valorVendaUnit: 1, origem: "AVULSO" }] })] })).status).toBe(400);
     expect(await prisma.orcamento.count({ where: { empresaId: "e1" } })).toBe(antes);
     const simples = await chamar("orcamentos", "POST", { ...base, servicos: [{ descricao: "Antigo", quantidade: 3, valorUnitario: 33.33, valorTotal: 100 }] });

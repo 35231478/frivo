@@ -89,11 +89,11 @@ describe("a sugestão: um botão, nunca liga sozinha", () => {
     expect(sugerirCondensadora(e, [cond("c3", { setor: "bloco a" }), cond("c4", { marca: "Outra" })])?.motivo).toBe("Mesmo setor");
     expect(sugerirCondensadora(e, [cond("c5"), cond("c6", { marca: "Outra" })])?.motivo).toBe("Mesma marca, capacidade compatível");
   });
-  it("empate no topo, só marca diferente ou capacidade menor: nenhuma; a única sem pista: 'Única condensadora desta unidade'", () => {
+  it("empate no topo, só marca diferente ou capacidade menor: nenhuma; a única sem pista: 'Única condensadora deste local'", () => {
     expect(sugerirCondensadora(e, [cond("c5"), cond("c6")])).toBeNull();
     expect(sugerirCondensadora(e, [cond("c7", { marca: "Outra" })])).toBeNull();
     expect(sugerirCondensadora(e, [cond("c8", { capacidade: "9000 BTU/h" }), cond("c9", { capacidade: "7000 BTU/h" })])).toBeNull();
-    expect(sugerirCondensadora(e, [cond("c8", { capacidade: null })])).toEqual({ equipamento: expect.objectContaining({ id: "c8" }), motivo: "Única condensadora desta unidade" });
+    expect(sugerirCondensadora(e, [cond("c8", { capacidade: null })])).toEqual({ equipamento: expect.objectContaining({ id: "c8" }), motivo: "Única condensadora deste local" });
     expect(sugerirCondensadora(e, [])).toBeNull();
     // a atual não é sugerida de novo
     expect(sugerirCondensadora({ ...e, ligadaAId: "c5" }, [cond("c5")])).toBeNull();

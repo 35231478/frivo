@@ -40,14 +40,14 @@ async function montar(inicial = CONFIG_APP_PADRAO) {
 }
 
 describe("Página App do colaborador", () => {
-  it("as 3 seções e os 7 toggles principais estão na tela; os contatos do cliente, fixos fora do app", async () => {
+  it("as 3 seções e os 6 toggles principais estão na tela; os contatos do cliente, fixos fora do app", async () => {
     await montar();
     expect(caixa.textContent).toContain("Privacidade e comercial");
     expect(caixa.textContent).toContain("Execução e prova");
     expect(caixa.textContent).toContain("Dispositivo");
     for (const rotulo of [
       "Exibir dados do cliente no app", "Esconder valor de produtos e serviços",
-      "Marca d'água nas fotos", "Exigir localização ativa para usar o app", "Foto somente pela câmera",
+      "Marca d'água nas fotos", "Foto somente pela câmera",
       "Campo de conclusão obrigatório", "Apenas um dispositivo ativo por colaborador",
     ]) expect(switchDe(rotulo), rotulo).toBeTruthy();
     // App de campo, item 2 (19/12): a chave saiu; fica a linha fixa

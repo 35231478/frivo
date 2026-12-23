@@ -152,7 +152,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
                     </li>
                   ) : (
                     <li key={b.d.dia} data-cartao-dia={b.d.dia}>
-                      <Link href={hrefDiaNoExtrato(b.d.dia, p.contasParam)} className="block px-4 py-3 space-y-1.5">
+                      <Link prefetch={false} href={hrefDiaNoExtrato(b.d.dia, p.contasParam)} className="block px-4 py-3 space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className={cn("text-sm tabular-nums", corDia(b.d))}>{formatarData(b.d.dia)}{b.d.ehHoje && " · hoje"}</span>
                           <span className={cn("text-base font-bold tabular-nums", corSaldo(b.d))}>{formatarMoeda(b.d.saldoFinal)}</span>

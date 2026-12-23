@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ErroPlanilha, lerPlanilha } from "@/lib/folha/planilha";
 import { defPara } from "@/lib/importacao/entidades";
-import { analisar, ErroColunas, ErroImportacao, lerLigacoes, MAX_BYTES_IMPORTACAO } from "@/lib/importacao/motor";
+import { analisar, colunasDaLeitura, ErroColunas, ErroImportacao, lerLigacoes, MAX_BYTES_IMPORTACAO } from "@/lib/importacao/motor";
 import { carregarContexto, conferirEmailsUnicos, conferirObrigatoriosCliente, gravarImportacao } from "@/lib/importacao/servidor";
 import { exigirImportacao, type Ctx } from "@/lib/importacao/rotas";
+import { ehArquivoXml, MAX_ARQUIVOS_XML, tabelaDosXml, type XmlRecusado } from "@/lib/importacao/xml-nfe";
+import type { Tabela } from "@/lib/folha/planilha";
+import { prisma } from "@/lib/prisma";
 
 /**
  * Importação em massa por planilha (clientes, unidades, contatos, equipamentos, fornecedores, serviços, produtos, estoque, colaboradores, veículos) — motor único.
@@ -13,24 +16,47 @@ import { exigirImportacao, type Ctx } from "@/lib/importacao/rotas";
  *   para aceitar a planilha exportada de outro sistema sem renomear colunas. Faltando coluna
  *   obrigatória, o 400 traz o cabeçalho da planilha (`ligar`) para a tela ligar as colunas.
  * Empresa sempre da sessão; criar exige a permissão de criar; atualizar duplicados, a de editar.
+ * Clientes também pelos XML das NF-e de venda (`arquivo` repetido, um por nota; lib/importacao/xml-nfe): o destinatário
+ * de cada nota vira uma linha da mesma planilha, e o resto é igual (prévia, chave CNPJ/CPF, lote com desfazer). Os XML
+ * que não servem (nota de compra, de outra empresa, sem destinatário) ficam de fora com o motivo (`xmlRecusados`).
  */
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest, ctx: Ctx) {
+  const inicio = Date.now();
   const g = await exigirImportacao(ctx);
   if (!g.ok) return g.resposta;
   const def = defPara(g.entidade, g.permitido, g.papel);
 
   const form = await req.formData().catch(() => null);
-  const arquivo = form?.get("arquivo");
-  if (!form || !(arquivo instanceof Blob)) return NextResponse.json({ erro: "Envie o arquivo da planilha (.xlsx ou .csv)." }, { status: 400 });
-  if (arquivo.size > MAX_BYTES_IMPORTACAO) return NextResponse.json({ erro: "Arquivo maior que 5 MB." }, { status: 400 });
+  const arquivos = (form?.getAll("arquivo") ?? []).filter((a): a is File => a instanceof Blob);
+  const arquivo = arquivos[0];
+  if (!form || !arquivo) return NextResponse.json({ erro: "Envie o arquivo da planilha (.xlsx ou .csv)." }, { status: 400 });
+  const total = arquivos.reduce((s, a) => s + a.size, 0);
+  if (total > MAX_BYTES_IMPORTACAO) return NextResponse.json({ erro: arquivos.length > 1 ? "Os arquivos passam de 5 MB juntos: envie em partes." : "Arquivo maior que 5 MB." }, { status: 400 });
   const confirmar = form.get("etapa") === "confirmar";
+  // Clientes pelos XML das notas: todos os arquivos XML (misturar com planilha não vale)
+  const xml = g.entidade === "clientes" && arquivos.some((a) => ehArquivoXml(a.name ?? "", a.type));
+  if (xml && !arquivos.every((a) => ehArquivoXml(a.name ?? "", a.type))) return NextResponse.json({ erro: "Envie só os XML das notas, ou só a planilha." }, { status: 400 });
+  if (xml && arquivos.length > MAX_ARQUIVOS_XML) return NextResponse.json({ erro: `No máximo ${MAX_ARQUIVOS_XML} XML por vez: envie em partes.` }, { status: 400 });
+  if (!xml && arquivos.length > 1) return NextResponse.json({ erro: "Envie uma planilha por vez." }, { status: 400 });
+  let xmlRecusados: XmlRecusado[] = [];
 
   let analise;
   try {
-    const ligacoes = lerLigacoes(form.get("ligacoes"), def.colunas);
-    const tabela = lerPlanilha(Buffer.from(await arquivo.arrayBuffer()), (arquivo as File).name ?? "", MAX_BYTES_IMPORTACAO);
+    let tabela: Tabela;
+    let ligacoes: ReturnType<typeof lerLigacoes>;
+    if (xml) {
+      const empresa = await prisma.empresa.findUnique({ where: { id: g.empresaId }, select: { cnpj: true } });
+      const lidos = await Promise.all(arquivos.map(async (a) => ({ nome: a.name || "nota.xml", texto: await a.text() })));
+      const r = tabelaDosXml(lidos, empresa?.cnpj);
+      xmlRecusados = r.recusados;
+      if (r.tabela.length < 2) return NextResponse.json({ erro: "Nenhum XML trouxe cliente para importar.", xmlRecusados }, { status: 400 });
+      tabela = r.tabela;
+    } else {
+      ligacoes = lerLigacoes(form.get("ligacoes"), colunasDaLeitura(def));
+      tabela = lerPlanilha(Buffer.from(await arquivo.arrayBuffer()), arquivo.name ?? "", MAX_BYTES_IMPORTACAO);
+    }
     const contexto = await carregarContexto(g.entidade, g.empresaId, g.podeAtualizar, g.permitido);
     analise = analisar(tabela, def, contexto, ligacoes);
     // E-mail que é login (colaborador com acesso ao app, contato com portal): a mesma checagem da ficha, já na prévia
@@ -48,6 +74,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   if (!confirmar) {
     return NextResponse.json({
       podeAtualizar: g.podeAtualizar,
+      ...(xml && { xmlRecusados }),
       analise: { ...analise, linhas: analise.linhas.map(({ dados: _d, existenteId: _e, chave: _c, ...l }) => l) },
     });
   }
@@ -56,6 +83,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
   // Toda importação confirmada vira um lote (Implantação › Importações), com o nome do arquivo
   const analiseOk = analise;
-  const r = await gravarImportacao(g.entidade, analiseOk, g.empresaId, { usuarioId: g.usuarioId, arquivo: (arquivo as File).name ?? "planilha" });
-  return NextResponse.json({ ok: true, criados: r.criados, atualizados: r.atualizados, comErro: r.erros.length, erros: r.erros, observacoes: r.observacoes, avisos: r.avisos, loteId: r.loteId });
+  const nomeLote = xml ? (arquivos.length === 1 ? arquivo.name || "nota.xml" : `${arquivos.length} XML de NF-e`) : arquivo.name ?? "planilha";
+  const r = await gravarImportacao(g.entidade, analiseOk, g.empresaId, { usuarioId: g.usuarioId, arquivo: nomeLote, inicio });
+  return NextResponse.json({ ok: true, criados: r.criados, atualizados: r.atualizados, comErro: r.erros.length, erros: r.erros, fora: r.fora, pendentes: r.pendentes, observacoes: r.observacoes, avisos: r.avisos, loteId: r.loteId });
 }

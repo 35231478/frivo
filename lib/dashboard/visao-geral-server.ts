@@ -14,6 +14,8 @@ import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import type { AtividadePainel } from "@/lib/dashboard/operacao-dia";
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
+import { vendasNoPeriodo } from "@/lib/financeiro/vendas-periodo-server";
+import { resumoConciliacaoDasContas } from "@/lib/financeiro/conciliacao-server";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { montarFluxoDiario, type DiaFluxo } from "@/lib/financeiro/fluxo-diario";
 import { bancoDaConta, bancoDoCodigo } from "@/lib/financeiro/bancos";
@@ -120,15 +122,21 @@ export async function dadosOperacao(empresaId: string, quem: QuemVe | undefined,
 
 /* ───────── Saldo em contas ───────── */
 
-/** O saldo de hoje de cada conta ativa (a regra única de lib/financeiro/movimentos) e o total, como em Contas financeiras */
+/**
+ * O saldo de hoje de cada conta ativa (a regra única de lib/financeiro/movimentos) e o total, como em Contas financeiras.
+ * Com as conciliações pendentes de cada conta (a mesma contagem da coluna Conciliações de Contas financeiras): null
+ * enquanto a conta nunca importou extrato (não há o que conciliar).
+ */
 export async function dadosSaldo(empresaId: string, agora = new Date()) {
-  const [contas, saldos] = await Promise.all([
+  const [contas, saldos, conciliacao] = await Promise.all([
     prisma.contaBancaria.findMany({
       where: { empresaId, ativo: true }, take: 50,
       orderBy: [{ padrao: "desc" }, { nome: "asc" }],
       select: { id: true, nome: true, codigoBanco: true, banco: true, tipo: true },
     }),
     saldosDaEmpresa(empresaId, agora),
+    // nunca derruba o painel: sem o resumo, as contas aparecem sem o selo
+    resumoConciliacaoDasContas(empresaId).catch((err) => { console.error("[painel] conciliações pendentes", err); return new Map<string, { pendencias: number }>(); }),
   ]);
   return {
     total: saldos.total,
@@ -138,6 +146,7 @@ export async function dadosSaldo(empresaId: string, agora = new Date()) {
       id: c.id, nome: c.nome, codigoBanco: c.codigoBanco, banco: c.banco,
       bancoNome: bancoDoCodigo(c.codigoBanco)?.nome ?? bancoDaConta(c),
       saldo: saldos.porConta.get(c.id) ?? 0,
+      pendencias: conciliacao.get(c.id)?.pendencias ?? null,
     })),
   };
 }
@@ -156,16 +165,19 @@ export async function dadosFluxo(empresaId: string, agora = new Date()): Promise
   return { dias: montarFluxoDiario(e, { de, ate }, hoje).dias };
 }
 
-/* ───────── Faturamento ───────── */
+/* ───────── Gráfico de vendas ───────── */
 
-/** O faturado de cada mês do ano corrente: o card "Total do período" da lista de contas a receber em cada mês */
+/**
+ * As VENDAS de cada mês do ano corrente (o "Gráfico de vendas" da Visão geral do Conta Azul; o "vendas por mês" do
+ * Edione): as contas a receber pela data da venda, a competência (a mesma data da DRE); a conta sem competência vale
+ * pelo vencimento. A conta é a da Visão de competência (lib/financeiro/vendas-periodo-server): o parcelado inteiro no
+ * dia do lançamento, sem as canceladas e sem a renegociação (vale a cobrança original).
+ * Antes o gráfico somava pelo mês do VENCIMENTO, que é a cobrança, não a venda.
+ */
 export async function dadosFaturamento(empresaId: string, agora = new Date()) {
   const ano = hojeBR(agora).slice(0, 4);
   const meses = Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, "0")}`);
-  const valores = await Promise.all(meses.map((mes) => prisma.contaReceber.aggregate({
-    where: { empresaId, excluidaEm: null, AND: [CARD_SO_COBRANCAS, condPeriodoVencimento(lerPeriodo({ mes }, agora)) ?? {}, condCardPeriodoReceber("TOTAL", agora) ?? {}] as object[] },
-    _sum: { valor: true },
-  }).then((a) => Number(a._sum.valor ?? 0))));
+  const valores = await Promise.all(meses.map((mes) => vendasNoPeriodo(empresaId, lerPeriodo({ mes }, agora))));
   return { ano: Number(ano), mesAtual: hojeBR(agora).slice(0, 7), meses: meses.map((mes, i) => ({ mes, valor: valores[i] })) };
 }
 
@@ -267,8 +279,8 @@ export async function dadosVencimentos(empresaId: string, ver: ReadonlySet<Fonte
       return [
         ...docs.map((d): ItemVencimento => ({ fonte: "veiculos", data: chaveDiaCivil(d.dataVencimento!), titulo: `${d.nome} · ${d.veiculo.placa}`, detalhe: "Frota", href: `/veiculos/${d.veiculo.id}/editar?aba=documentos` })),
         ...veiculos.flatMap((v) => [
-          ...(dentro(v.seguroVencimento) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.seguroVencimento!), titulo: `Seguro · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}` }] : []),
-          ...(dentro(v.proximaRevisaoData) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.proximaRevisaoData!), titulo: `Revisão · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}` }] : []),
+          ...(dentro(v.seguroVencimento) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.seguroVencimento!), titulo: `Seguro · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}/editar?aba=documentos` }] : []),
+          ...(dentro(v.proximaRevisaoData) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.proximaRevisaoData!), titulo: `Revisão · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}/editar?aba=manutencoes` }] : []),
         ]),
       ];
     }) : [],

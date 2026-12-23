@@ -14,6 +14,7 @@ import { Bloco, PainelDetalhe, Recolhivel } from "@/components/financeiro/detalh
 import { chaveHojeBR } from "@/lib/fuso";
 import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
+import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { motivoEncargosRecebimento, totalDoRecebimento, type Encargos, type TipoLancamento } from "@/lib/financeiro/detalhe-lancamento";
 import { ROTULO_MEIO_COBRANCA, sugestaoEncargos, type EncargosPorMeio } from "@/lib/financeiro/cobranca-encargos";
 
@@ -100,6 +101,8 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
   const total = totalDoRecebimento(v, enc);
   const quita = Math.round(v * 100) >= Math.round(saldo * 100);
   const motivo = valor == null || v <= 0 ? `Informe o ${R.valor.toLowerCase()}.` : motivoValor(v, enc) ?? motivoEncargosRecebimento(v, enc);
+  // D-14: a baixa não tem data futura (a mesma mensagem da importação; o servidor confere igual)
+  const dataFutura = baixaFutura(data) ? msgBaixaFutura(R.data) : null;
   const campos = encargos ?? ENCARGOS_PADRAO[tipo];
   const naoRecibo = motivoRecibo ? motivoRecibo(quita) : null;
   const sugestao = tipo === "receita" && campos.includes("multa") && campos.includes("juros")
@@ -109,6 +112,7 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
 
   async function confirmar(emitirRecibo: boolean) {
     if (!data) { setErro(`Informe a ${R.data.toLowerCase()}.`); return; }
+    if (dataFutura) return;
     if (motivo) { setErro(motivo); return; }
     const semConta = motivoSemConta(tipo === "receita" ? "receber" : "pagar", contaId);
     if (semConta) { setErro(semConta); return; }
@@ -136,26 +140,26 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
               <MenuAcoes rotulo="Outras ações" largura="min-w-64" classeGatilho={GATILHO_RODAPE} dadosGatilho={{ "data-outras-acoes-informar": "" }}
                 gatilho={<><span className="sm:hidden">Mais</span><span className="hidden sm:inline">Outras ações</span> <ChevronDown className="w-4 h-4" /></>}>
                 {(f) => (
-                  <ItemMenu icone={Receipt} onClick={() => { f(); void confirmar(true); }} desabilitado={!!naoRecibo || !!motivo || salvando} motivo={naoRecibo ?? motivo} id="confirmar-recibo">
+                  <ItemMenu icone={Receipt} onClick={() => { f(); void confirmar(true); }} desabilitado={!!naoRecibo || !!motivo || !!dataFutura || salvando} motivo={naoRecibo ?? motivo ?? dataFutura} id="confirmar-recibo">
                     Confirmar e emitir recibo
                   </ItemMenu>
                 )}
               </MenuAcoes>
             )}
-            <Button loading={salvando} onClick={() => void confirmar(false)} disabled={!!motivo} aria-label={R.confirmar} data-confirmar-informar>
+            <Button loading={salvando} onClick={() => void confirmar(false)} disabled={!!motivo || !!dataFutura} aria-label={R.confirmar} data-confirmar-informar>
               <CheckCircle2 className="w-4 h-4" /> <span className="sm:hidden">Confirmar</span><span className="hidden sm:inline">{R.confirmar}</span>
             </Button>
           </div>
         </>
       )}>
       <Bloco titulo={R.secao} dados={{ "data-bloco": "informar" }}>
-        <p className="text-sm text-ink-muted -mt-1">Você pode fazer o {R.movimento} total ou parcial do saldo da parcela. O valor restante ficará em aberto.</p>
+        <p className="text-sm text-ink-muted -mt-1">O {R.movimento} pode ser total ou parcial. O saldo restante fica em aberto.</p>
         {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-informar>{erro}</p>}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-3">
           <FormField label="Valor da parcela">
             <InputDinheiro valor={valorParcela} onChange={() => {}} disabled aria-label="Valor da parcela" data-valor-parcela />
           </FormField>
-          <FormField label={R.data} required><InputData value={data} onChange={setData} aria-label={R.data} /></FormField>
+          <FormField label={R.data} required error={dataFutura ?? undefined}><InputData value={data} onChange={setData} aria-label={R.data} /></FormField>
           <FormField label={R.forma}>
             <Select value={forma} onChange={(e) => setForma(e.target.value)} aria-label={R.forma} data-forma-informar>
               <option value="">Não informada</option>

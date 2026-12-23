@@ -20,6 +20,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { diaMais } from "@/lib/periodo";
 import { ehTransferencia, hrefContaPagar, inicioDoEmBranco, noPeriodo, saldosNoDia, somaSaldos, type ContaParaSaldo, type Movimento, type OrigemMovimento } from "@/lib/financeiro/movimentos";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
+import { passaClassificacao, type ClassificacaoRateio } from "@/lib/financeiro/rateio-filtro";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
 import { serieDaConta, type ContaDaSerie } from "@/lib/financeiro/serie";
 import { ORIGENS_RECEBER, ROTULO_ORIGEM_FILTRO } from "@/lib/financeiro/lista-receber";
@@ -71,6 +72,10 @@ export const foraDosTotais = (l: Pick<LinhaExtrato, "origem">) => l.origem === "
 export type OrigemLinha = OrigemMovimento | "RECEBER" | "PAGAR" | "SALDO_INICIAL";
 
 export interface LinhaExtrato extends Omit<Movimento, "origem"> {
+  /** Todas as categorias e centros do rateio da conta */
+  rateio?: ClassificacaoRateio;
+  /** Com filtro de categoria ou centro: a parte do valor que é do filtro (a lista mostra e soma só ela; o saldo é o da conta) */
+  parte?: number;
   origem: OrigemLinha;
   /** Já aconteceu (o dinheiro se mexeu); em aberto = projetado */
   realizada: boolean;
@@ -160,6 +165,41 @@ export function linhasEmAberto(e: { receber: ReceberEmAberto[]; pagar: PagarEmAb
   return lista;
 }
 
+/** Uma fatura fechada do cartão, ainda com o que pagar (lib/financeiro/fatura-cartao) */
+export interface FaturaPrevista {
+  cartaoId: string; cartaoNome: string;
+  /** A conta de pagamento do cadastro do cartão; null = "(Em branco)" */
+  contaPagamentoId: string | null; contaPagamentoNome: string | null;
+  /** "AAAA-MM", o rótulo ("fev/2027"), o vencimento ("AAAA-MM-DD") e o que falta pagar */
+  mes: string; rotulo: string; vencimento: string; aPagar: number;
+}
+
+/**
+ * Respostas do Edione (padrão Conta Azul): a fatura fechada entra no fluxo previsto, no vencimento, sem contar em dobro
+ * os lançamentos dela. As compras já saíram do cartão (são movimentos realizados da conta do cartão); o que falta é o
+ * dinheiro sair da conta de pagamento para o cartão. Por isso a fatura entra como a transferência prevista (o mesmo
+ * que o "Pagar fatura" vai gravar): sai da conta de pagamento e entra no cartão, pelo que falta pagar. Com todas as
+ * contas, o par se anula (as compras não contam de novo); só na conta de pagamento, a fatura aparece no vencimento.
+ * Sem ações de linha (o prefixo "fs-"/"fe-" não é de transferência gravada): o toque abre a fatura.
+ */
+export function linhasDeFaturas(faturas: readonly FaturaPrevista[], hoje: string): LinhaExtrato[] {
+  const lista: LinhaExtrato[] = [];
+  for (const f of faturas) {
+    if (cent(f.aPagar) <= 0) continue;
+    const base = {
+      origem: "TRANSFERENCIA" as const, dia: f.vencimento, valor: reais(cent(f.aPagar)), parcial: false, realizada: false,
+      situacao: situacaoEmAberto(f.vencimento, hoje), status: "FATURA", parcela: null, contaId: f.cartaoId, numero: "",
+      descricao: `Fatura ${f.rotulo} — ${f.cartaoNome}`.slice(0, 200), categoriaId: null, categoria: null, centroCustoId: null, saldo: 0,
+      href: `/financeiro/contas-financeiras/${encodeURIComponent(f.cartaoId)}?aba=faturas&fatura=${f.mes}`,
+    };
+    lista.push(
+      { ...base, id: `fs-${f.cartaoId}-${f.mes}`, tipo: "SAIDA", contaBancariaId: f.contaPagamentoId, nome: f.cartaoNome },
+      { ...base, id: `fe-${f.cartaoId}-${f.mes}`, tipo: "ENTRADA", contaBancariaId: f.cartaoId, nome: f.contaPagamentoNome ?? "(Em branco)" },
+    );
+  }
+  return lista;
+}
+
 /** "2/3" da conta na série: parcelado, repetição ou contrato (sem fim, só "7"); fora de série, null */
 export const parcelaDe = (c: ContaDaSerie) => numeroNoConjunto(serieDaConta(c));
 
@@ -211,11 +251,19 @@ const ordemLinha = (a: LinhaExtrato, b: LinhaExtrato) =>
 export function montarExtrato(p: {
   contas: ContaDoExtrato[]; realizados: Movimento[]; abertos: LinhaExtrato[];
   dias: { de: string | null; ate: string | null }; escolhidas: ReadonlySet<string>;
+  /**
+   * Os realizados de ANTES do período já somados por conta e dia (lib/financeiro/movimentos-server ›
+   * movimentosSomadosPorDia): só entram no saldo anterior, então não precisam vir um a um
+   */
+  anteriores?: Pick<Movimento, "tipo" | "valor" | "dia" | "contaBancariaId">[];
 }): Extrato {
   const { contas, dias, escolhidas } = p;
   const escolhida = (contaBancariaId: string | null) => escolhidas.has(contaBancariaId ?? CONTA_EM_BRANCO);
   const todas = [...p.realizados.map(linhaRealizada), ...p.abertos];
-  const doSaldo = todas.filter(entraNoSaldo).map((l) => ({ tipo: l.tipo, valor: l.valor, dia: l.dia, contaBancariaId: l.contaBancariaId }));
+  const doSaldo = [
+    ...(p.anteriores ?? []),
+    ...todas.filter(entraNoSaldo).map((l) => ({ tipo: l.tipo, valor: l.valor, dia: l.dia, contaBancariaId: l.contaBancariaId })),
+  ];
   const somaEscolhidas = (dia: string) => {
     const s = saldosNoDia(contas, doSaldo, dia);
     return somaSaldos([...contas.filter((c) => escolhidas.has(c.id)).map((c) => s.porConta.get(c.id) ?? 0), escolhidas.has(CONTA_EM_BRANCO) ? s.emBranco : 0]);
@@ -258,14 +306,17 @@ export function montarExtrato(p: {
   return { saldoAnterior, linhas, saldoFinal: reais(corrido), totais: totaisDasLinhas(linhas) };
 }
 
+/** O que a linha mostra e soma na lista: o valor ou, no filtro de categoria ou centro, a parte dele (a conta com rateio) */
+export const valorNaLista = (l: Pick<LinhaExtrato, "valor" | "parte">) => l.parte ?? l.valor;
+
 /** Os cards do Extrato: receitas e despesas, em aberto e realizadas, das linhas dadas (saldo inicial e transferência fora) */
-export function totaisDasLinhas(linhas: readonly Pick<LinhaExtrato, "origem" | "tipo" | "realizada" | "valor">[]): TotaisExtrato {
+export function totaisDasLinhas(linhas: readonly Pick<LinhaExtrato, "origem" | "tipo" | "realizada" | "valor" | "parte" | "agrupadas">[]): TotaisExtrato {
   const soma = { ra: [0, 0], rr: [0, 0], da: [0, 0], dr: [0, 0] };
   for (const l of linhas) {
     if (foraDosTotais(l)) continue;
     const k = l.tipo === "ENTRADA" ? (l.realizada ? "rr" : "ra") : (l.realizada ? "dr" : "da");
-    soma[k][0] += cent(l.valor);
-    soma[k][1] += 1;
+    soma[k][0] += cent(valorNaLista(l));
+    soma[k][1] += l.agrupadas ?? 1;
   }
   const t = (k: keyof typeof soma) => ({ v: reais(soma[k][0]), q: soma[k][1] });
   const q = soma.ra[1] + soma.rr[1] + soma.da[1] + soma.dr[1];
@@ -404,8 +455,8 @@ export function linhaPassa(l: LinhaExtrato, f: FiltrosExtrato): boolean {
   if (f.card && cardDaLinha(l) !== f.card) return false;
   if (f.tipo && tipoDaLinha(l) !== f.tipo) return false;
   if (f.situacao && l.situacao !== f.situacao) return false;
-  if (f.categoria && l.categoriaId !== f.categoria) return false;
-  if (f.centro && l.centroCustoId !== f.centro) return false;
+  // A categoria e o centro pedidos em linhas diferentes do rateio: nada da conta é dos dois
+  if (!passaClassificacao(l, f) || l.parte === 0) return false;
   if (f.conciliacao && !!l.conciliada !== (f.conciliacao === "CONCILIADO")) return false;
   // Na transferência, o nome é o da outra conta, não um cliente ou fornecedor
   if (f.pessoa && (ehTransferencia(l) || l.nome !== f.pessoa)) return false;

@@ -17,7 +17,8 @@ import { AbaPendentes } from "@/components/financeiro/conciliacao/aba-pendentes"
 import { JanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
 import { ROTULO_TIPO, ehTipoConta } from "@/lib/financeiro/contas-financeiras";
 import { faturasDaConta } from "@/lib/financeiro/fatura-cartao-server";
-import { FaturasCartao } from "@/components/financeiro/faturas-cartao";
+import { FaturasCartaoCliente } from "@/components/financeiro/faturas-cartao-cliente";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: "Conta financeira" };
 
@@ -41,7 +42,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
 
   const [d, e, categorias, centros, conc] = await Promise.all([
     contasFinanceirasDaEmpresa(empresaId, agora),
-    extratoDaEmpresa(empresaId, sp, agora, undefined, { contaTravada: id }),
+    extratoDaEmpresa(empresaId, sp, agora, undefined, { contaTravada: id, semFolha: semFolhaPara(u) }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
     resumoConciliacaoDasContas(empresaId),
@@ -65,7 +66,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
     ? { de: e.periodo.dias.de, ate: e.periodo.dias.ate }
     : { de: `${mes}-01`, ate: new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10) };
   const [tela, saldoBanco] = resumoConc
-    ? await Promise.all([conciliacaoDaConta(empresaId, id, dias), saldoDoBancoDaConta(empresaId, id, dias, agora)])
+    ? await Promise.all([conciliacaoDaConta(empresaId, id, dias, undefined, semFolhaPara(u)), saldoDoBancoDaConta(empresaId, id, dias, agora)])
     : [null, null];
   const preferencias = tela?.preferencias ?? { exata: true, aproximada: true };
   // O perfil somente leitura (Contador) vê as Movimentações (e as Faturas do cartão); as Conciliações pendentes são
@@ -86,7 +87,6 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
     if (a !== "faturas") q.delete("fatura");
     return `/financeiro/contas-financeiras/${encodeURIComponent(id)}?${q}`;
   };
-  const hrefFatura = (mes: string) => `/financeiro/contas-financeiras/${encodeURIComponent(id)}?aba=faturas&fatura=${mes}`;
   const quando = resumoConc?.ultimaImportacao
     ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
       .format(resumoConc.ultimaImportacao).replace(", ", " às ").replace(/(\d{2}):(\d{2})$/, "$1h$2")
@@ -108,11 +108,11 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
         { id: "movimentacoes", label: "Movimentações", href: hrefAba("movimentacoes") },
       ]} />
       {aba === "faturas" ? (
-        <FaturasCartao
+        <FaturasCartaoCliente
           faturas={fat?.ok ? fat.faturas : null}
           aviso={fat && !fat.ok ? fat.erro : null}
           mes={typeof sp.fatura === "string" && /^\d{4}-\d{2}$/.test(sp.fatura) ? sp.fatura : null}
-          hrefFatura={hrefFatura}
+          cartaoId={id}
           hrefEditar={leitura ? null : `/financeiro/contas-financeiras/${encodeURIComponent(id)}/editar`}
           pagar={conta.ativo && !leitura ? {
             cartaoId: id, hoje, contaPadraoId: conta.contaPagamentoId,
@@ -137,7 +137,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
           id: l.id, origem: l.origem, tipo: l.tipo, dia: l.dia, valor: l.valor, saldo: l.saldo, realizada: l.realizada,
           situacao: l.situacao, numero: l.numero, descricao: l.descricao, nome: l.nome, parcela: l.parcela, href: l.href,
           categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, contaId: l.contaId, conciliada: l.conciliada, comprovante: l.comprovante, contaBancariaId: l.contaBancariaId,
-          lancamento: l.lancamento,
+          lancamento: l.lancamento, rateio: l.rateio, parte: l.parte,
         }))}
         totais={e.totais}
         periodo={periodo}

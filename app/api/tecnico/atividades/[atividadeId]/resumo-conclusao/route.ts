@@ -3,6 +3,8 @@ import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-serve
 import { atorDaSessao, carregarContexto } from "@/lib/execucao/contexto";
 import { ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
 import { dadosDaConclusao, gerarResumoConclusao } from "@/lib/ia/resumo-conclusao";
+import { mapaDeModulos } from "@/lib/modulos/servidor";
+import { MODULO_IA } from "@/lib/ia/ferramentas";
 import type { Permissoes } from "@/lib/permissoes";
 
 export const maxDuration = 60;
@@ -27,6 +29,9 @@ export async function POST(_: NextRequest, { params }: Params) {
   const ctx = await carregarContexto(atorDaSessao(guard.session), atividadeId);
   if (!ctx.ok) return ctx.resposta;
 
+  // Fase 4: com o módulo Frivo IA desligado, nada vai ao modelo (o app fica com o texto de base)
+  const { [MODULO_IA]: comIa } = await mapaDeModulos(ctx.empresaId, [MODULO_IA]);
+  if (!comIa) return NextResponse.json({ erro: "A Frivo IA está desligada nesta empresa.", fallback: true }, { status: 403, headers: SEM_CACHE });
   const dados = await dadosDaConclusao(atividadeId, ctx.empresaId);
   if (dados === null) return NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
   if (!dados) return NextResponse.json({ texto: null }, { headers: SEM_CACHE });

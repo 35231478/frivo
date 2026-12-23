@@ -15,12 +15,15 @@ import { z } from "zod";
 import { momentoDaConclusao, type RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
 import { historicoTermino, inicioDaAtividade, MSG_TERMINO_FORA, terminoValido } from "@/lib/tecnico/andamento";
 import { prisma } from "@/lib/prisma";
+import { espelharResposta, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
+import { espelharChecklistDaAtividade } from "@/lib/formularios/checklist-novo";
 import { WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
 import { marcarComparecimento } from "@/lib/atendimento/prazo-server";
 import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { decodificarDataUrl, validarDataUrl } from "@/lib/anexos-server";
+import { MAX_DOCUMENTO_PERGUNTA, MAX_IMAGENS_PERGUNTA, imagensDaResposta, normalizarResposta } from "@/lib/formularios/perguntas";
 import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
 import { guardarFotoAtendimento } from "@/lib/arquivos/foto-atendimento";
 import { carregarExecucao } from "@/lib/execucao/dados";
@@ -75,6 +78,11 @@ export const respostaSchema = z.object({
   observacao: z.string().max(2000, "Observação com no máximo 2.000 caracteres.").nullable().optional(),
   valor: z.number({ invalid_type_error: "Informe um número." }).finite("Informe um número.").nullable().optional(),
   unidade: z.string().trim().max(20, "Unidade com no máximo 20 caracteres.").nullable().optional(),
+  /**
+   * Varredura do app (22/12): o desmarcar (status null) diz o que desmarca. Com dois técnicos no mesmo equipamento,
+   * o toque de quem via a resposta antiga não apaga a que o outro marcou depois.
+   */
+  de: z.enum(["OK", "ATENCAO", "NAO_SE_APLICA"]).optional(),
 }).strict().refine((d) => d.status !== undefined || d.observacao !== undefined || d.valor !== undefined || d.unidade !== undefined, "Nada para gravar.");
 export type RespostaEntrada = z.infer<typeof respostaSchema>;
 
@@ -116,8 +124,17 @@ export async function responderItem(ctx: ContextoExecucao, itemId: string, d: Re
   const observacao = d.observacao === undefined ? undefined : (d.observacao ?? "").trim() || null;
   const atual = await prisma.checklistResposta.findUnique({
     where: { atividadeId_equipamentoId_itemId: { atividadeId, equipamentoId, itemId } },
-    select: { unidade: true, valor: true },
+    select: { unidade: true, valor: true, status: true },
   });
+  // Desmarcar o que já não está lá (outro técnico mudou a resposta depois): não apaga a resposta dele
+  if (status === null && d.de && atual && atual.status !== d.de) status = undefined;
+  if (status === undefined && observacao === undefined && valor === undefined && unidade === undefined && d.de) {
+    const r = await prisma.checklistResposta.findUnique({
+      where: { atividadeId_equipamentoId_itemId: { atividadeId, equipamentoId, itemId } },
+      select: { itemId: true, status: true, observacao: true, valor: true, unidade: true, foraDaFaixa: true },
+    });
+    return ok({ ...r!, valor: r!.valor === null ? null : r!.valor.toNumber(), feito: vinculo.feito });
+  }
   // Mediu sem dizer a unidade: fica a que já estava, senão a padrão do item
   if (medicao && valor !== undefined && valor !== null && unidade === undefined) unidade = atual?.unidade ?? item.unidade ?? null;
   // A faixa do momento, na unidade da resposta (o relatório continua fiel se a faixa mudar depois)
@@ -152,6 +169,8 @@ export async function responderItem(ctx: ContextoExecucao, itemId: string, d: Re
   // resposta corrigida desfaz a que o escritório ainda não viu (o mesmo para o ΔT que se refez)
   for (const id of [itemId, ...calculadas.map((c) => c.itemId)])
     await semDerrubar("resposta", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId: id, usuarioId: ctx.usuarioId, canal: ctx.canal }));
+  // Formulários, modelo único: com a cópia feita, o checklist da atividade se refaz no modelo novo
+  await espelharChecklistDaAtividade(prisma, ctx.empresaId, atividadeId);
   return ok({ ...r, valor: r.valor === null ? null : r.valor.toNumber(), feito: vinculo.feito, ...(calculadas.length && { calculadas }) });
 }
 
@@ -178,6 +197,7 @@ export async function gravarAudio(ctx: ContextoExecucao, itemId: string, dataUrl
     select: { id: true, itemId: true },
   });
   if (audioUrl) await marcarAtendido(vinculo);
+  await espelharChecklistDaAtividade(prisma, ctx.empresaId, atividadeId);
   return ok({ itemId: r.itemId, audioId: audioUrl ? r.id : null, feito: vinculo.feito });
 }
 
@@ -211,6 +231,7 @@ export async function tudoOk(ctx: ContextoExecucao) {
     update: { status: "OK", textoItem: i.texto, respondidoPorId: ctx.usuarioId, respondidoEm: agora },
   })));
   if (marcar.length) await marcarAtendido(vinculo);
+  if (marcar.length) await espelharChecklistDaAtividade(prisma, ctx.empresaId, atividadeId);
   return ok({ marcados: marcar.map((i) => i.id), feito: vinculo.feito });
 }
 
@@ -239,20 +260,39 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
   const vinculo = ctx.vinculo!;
   const atividadeId = ctx.atividade.id;
   const equipamentoId = vinculo.equipamento.id;
-  const { formularioId, campoId, resposta } = d;
+  const { formularioId, campoId } = d;
   // O formulário precisa ser o deste tipo de equipamento neste tipo de OS (ou já ter resposta aqui)
+  // Formulários, modelo único: o vínculo do modelo novo; sem a cópia feita, o de form_type_mappings
   const mapeado = ctx.atividade.tipoOsId && vinculo.equipamento.tipoEquipamentoId
-    ? await prisma.formTypeMapping.findFirst({
-      where: { empresaId: ctx.empresaId, tipoOsId: ctx.atividade.tipoOsId, tipoEquipamentoId: vinculo.equipamento.tipoEquipamentoId, formularioTemplateId: formularioId },
-      select: { id: true },
-    })
-    : null;
+    ? (await vinculosDosTipos(ctx.empresaId, [ctx.atividade.tipoOsId], [vinculo.equipamento.tipoEquipamentoId])).some((v) => v.formularioId === formularioId)
+    : false;
   const campo = await prisma.formularioCampo.findFirst({ where: { id: campoId, formularioId, formulario: { empresaId: ctx.empresaId } }, select: { id: true, tipo: true, ativo: true } });
   const ja = await prisma.respostaFormularioEquipamento.findFirst({ where: { atividadeId, equipamentoId, campoId }, select: { id: true } });
   if (!campo || (!mapeado && !ja) || (!campo.ativo && !ja)) return erro(400, "Este campo não é do formulário deste equipamento.");
 
   let arquivoUrl = d.arquivoUrl;
-  if (arquivoUrl && campo.tipo === "FOTO") {
+  let resposta = d.resposta;
+  // Tipos novos (modelo único): texto conferido e formatado; imagens e documento conferidos como arquivo
+  if (resposta && ["TELEFONE", "EMAIL", "HORA", "MOEDA"].includes(campo.tipo)) {
+    const n = normalizarResposta(campo.tipo, resposta);
+    if (!n.ok) return erro(400, n.erro);
+    resposta = n.valor;
+  }
+  if (arquivoUrl && campo.tipo === "MULTIPLAS_IMAGENS") {
+    const imagens = imagensDaResposta(arquivoUrl);
+    if (!arquivoUrl.trim().startsWith("[") || !imagens.length || imagens.length > MAX_IMAGENS_PERGUNTA) return erro(400, `Envie de 1 a ${MAX_IMAGENS_PERGUNTA} imagens.`);
+    const conferidas: string[] = [];
+    for (const img of imagens) {
+      const v = validarDataUrl(img, "foto.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_FOTO, mensagemTipo: MSG_FOTO });
+      if (!v.ok) return erro(400, v.erro);
+      conferidas.push(v.arquivo.conteudo);
+    }
+    arquivoUrl = JSON.stringify(conferidas);
+  } else if (arquivoUrl && campo.tipo === "DOCUMENTO") {
+    const v = validarDataUrl(arquivoUrl, resposta || "documento.pdf", { tipos: ["application/pdf", ...TIPOS_IMAGEM], tamanhoMax: MAX_DOCUMENTO_PERGUNTA, mensagemTipo: "Envie um PDF ou uma imagem." });
+    if (!v.ok) return erro(400, v.erro);
+    arquivoUrl = v.arquivo.conteudo;
+  } else if (arquivoUrl && campo.tipo === "FOTO") {
     const v = validarDataUrl(arquivoUrl, "foto.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_FOTO, mensagemTipo: MSG_FOTO });
     if (!v.ok) return erro(400, v.erro);
     arquivoUrl = v.arquivo.conteudo;
@@ -263,7 +303,9 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
   }
 
   const agora = new Date();
-  const r = await prisma.respostaFormularioEquipamento.upsert({
+  // Grava na tabela de hoje (o relatório, o PMOC e o desempenho leem dela) e, com a cópia feita, no modelo novo
+  const r = await prisma.$transaction(async (tx) => {
+    const gravada = await tx.respostaFormularioEquipamento.upsert({
     where: { atividadeId_equipamentoId_campoId: { atividadeId, equipamentoId, campoId } },
     create: {
       empresaId: ctx.empresaId, atividadeId, equipamentoId, formularioId, campoId,
@@ -274,7 +316,10 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
       ...(arquivoUrl !== undefined && { arquivoUrl }),
       respondidoPorId: ctx.atividade.tecnicoId, respondidoEm: agora,
     },
-    select: { campoId: true, resposta: true, arquivoUrl: true },
+    select: { id: true, campoId: true, resposta: true, arquivoUrl: true, respondidoEm: true },
+    });
+    await espelharResposta(tx, ctx.empresaId, { ...gravada, atividadeId, equipamentoId, formularioId });
+    return { campoId: gravada.campoId, resposta: gravada.resposta, arquivoUrl: gravada.arquivoUrl };
   });
   if ((r.resposta ?? "").trim() || r.arquivoUrl) await marcarAtendido(vinculo);
   return ok({ ...r, feito: vinculo.feito });
@@ -331,6 +376,8 @@ export async function adicionarFoto(ctx: ContextoExecucao, d: FotoEntrada) {
     if (!d.problema) await marcarAtendido(vinculo);
     // PMOC: a foto do item vai junto para a ocorrência automática (enquanto o escritório não mexeu nela)
     if (itemId) await semDerrubar("foto", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId, usuarioId: ctx.usuarioId, canal: ctx.canal }));
+    // a foto do item vai para "arquivos" da resposta no modelo novo
+    if (itemId) await espelharChecklistDaAtividade(prisma, ctx.empresaId, atividadeId);
     return ok({ ...foto, feito: vinculo.feito }, 201);
   } catch (e) {
     if (ehDuplicado(e) && d.clientId) return adicionarFoto(ctx, d); // enviada em paralelo: devolve a que ficou
@@ -352,6 +399,7 @@ export async function removerFoto(ctx: ContextoExecucao, ref: { fotoId?: string;
   // PMOC: a ocorrência automática do item acompanha (a foto que sobrou, ou nenhuma)
   for (const f of deItem)
     await semDerrubar("foto", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId: ctx.atividade.id, equipamentoId: f.equipamentoId, itemId: f.itemId!, usuarioId: ctx.usuarioId, canal: ctx.canal }));
+  if (deItem.length) await espelharChecklistDaAtividade(prisma, ctx.empresaId, ctx.atividade.id);
   // Pelo id do aparelho, "não achei" = já foi tirada (repetir não é erro)
   if (!count && ref.fotoId) return erro(404, "Foto não encontrada");
   return ok({ removidas: count });

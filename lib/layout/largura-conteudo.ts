@@ -1,39 +1,45 @@
 /**
- * Largura máxima do conteúdo (16/12), decidida num lugar só, pelo módulo da rota e não tela por tela
- * (components/layout/largura-conteudo.tsx, no <main> do layout comum):
+ * Largura máxima do conteúdo, decidida SÓ aqui, pelo módulo da rota e não tela por tela
+ * (components/layout/largura-conteudo.tsx, no <main> do layout comum; o CSS está em app/globals.css):
  *  - FINANCEIRO, como no Conta Azul: o conteúdo não passa de 1606px (o `ds-container` do CA), centralizado;
- *  - OPERACIONAL, como no Field: listas e tabelas usam a largura toda; formulários, detalhes, o Painel e as
- *    configurações ficam com no máximo 1440px, centralizados.
- * Cabeçalho, barra do topo e menu lateral ficam fora (de ponta a ponta). Gavetas, painéis por cima da lista e modais
- * são fixos e têm largura própria: não mudam.
+ *  - OPERACIONAL: listas e tabelas usam a largura toda, como no Field; formulários, detalhes, o Painel e as
+ *    configurações ficam com os mesmos 1606px do financeiro (22/12: o sistema inteiro com uma largura só).
+ * Nenhuma tela põe `max-w-*` próprio na raiz por cima disto (o teste largura-raiz-telas reprova). As exceções, com o
+ * motivo escrito na própria linha (`largura-propria: ...`): impressão (a largura da folha), diálogos, a conversa da
+ * Frivo IA, as páginas públicas e o texto corrido. Gavetas, painéis por cima da lista e modais têm largura própria, e o
+ * conteúdo deles ocupa a largura da gaveta.
+ * Alargar não é esticar campo: como no Conta Azul, cada campo tem a largura do seu conteúdo (data, valor e código
+ * curtos; descrição larga), alinhado à esquerda, em grade.
  */
 export type LarguraConteudo = "financeiro" | "limitada" | "total";
 
-export const LARGURA_MAXIMA: Record<Exclude<LarguraConteudo, "total">, number> = { financeiro: 1606, limitada: 1440 };
+export const LARGURA_MAXIMA: Record<Exclude<LarguraConteudo, "total">, number> = { financeiro: 1606, limitada: 1606 };
 
 /** Telas de um segmento só que não são lista: o Painel, o perfil, as configurações e as de aviso */
 const UM_SEGMENTO_LIMITADO = new Set(["dashboard", "perfil", "configuracoes", "instalar", "sem-permissao"]);
 
 /**
  * Sub-rotas fixas que são lista ou tabela (largura toda). Qualquer outra rota com mais de um segmento é formulário
- * (novo, editar) ou detalhe de um registro (o id): 1440px. O teste confere que toda sub-rota fixa do app está aqui ou
+ * (novo, editar) ou detalhe de um registro (o id): 1606px. O teste confere que toda sub-rota fixa do app está aqui ou
  * em SUBROTAS_LIMITADAS, para uma tela nova não cair no lado errado sem ninguém decidir.
  */
 export const SUBROTAS_LISTA = new Set([
-  "admin/empresas",
-  "compras/pedidos",
+  "admin/assinaturas", "admin/empresas", "admin/rotinas",
+  "compras/pedidos", "compras/recorrentes",
   "contratos/reajustes", "contratos/relatorio",
   "desempenho/fechamento", "desempenho/premiacoes", "desempenho/revisao",
   "equipamentos/conferir",
   "equipes/app-colaborador", "equipes/app-colaborador/metricas", "equipes/montador",
-  "estoque/contagens", "estoque/devolucao", "estoque/notas", "estoque/separacao",
+  "estoque/contagens", "estoque/devolucao", "estoque/notas", "estoque/separacao", "estoque/veiculos",
+  // Frente E, item 12: os relatórios do estoque (tabelas largas, como as listas)
+  "estoque/relatorios/giro-abc", "estoque/relatorios/movimentacoes",
   "ordens/conferir-materiais", "ordens/cumprimento", "ordens/etapas",
   "qrcodes/imprimir",
   "retornos/confirmar",
   "veiculos/checklist",
 ]);
 
-/** Sub-rotas fixas que são formulário ou configuração (1440px), além das que acabam em novo, nova ou editar */
+/** Sub-rotas fixas que são formulário ou configuração (1606px), além das que acabam em novo, nova ou editar */
 export const SUBROTAS_LIMITADAS = new Set(["desempenho/configuracao", "equipamentos/novo/foto"]);
 export const FORMULARIO = new Set(["novo", "nova", "editar"]);
 

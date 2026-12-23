@@ -129,7 +129,7 @@ describe("Perda (dentro de Editar) e Estorno (⋮)", () => {
 
   it("em perda: Editar mostra 'Desmarcar perda' (apagado sem permissão); o ⋮ não tem mais perda nem reverter", async () => {
     await menu({ status: "PERDA", valorRecebido: 400, valorPerda: 600, whatsapp: "11999990000", email: "a@b.com" });
-    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "excluir", "estornar", "recibo"]); // PR 6: a ordem do Conta Azul, depois os extras
+    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "excluir", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
     await clicar(itemMenu("editar"));
     expect(txt($("[data-perda-edicao]"))).toMatch(/Conta em perda · R\$\s?600,00/);
     expect($<HTMLButtonElement>("[data-reverter-perda-edicao]")!.disabled).toBe(false);
@@ -165,7 +165,7 @@ describe("Perda (dentro de Editar) e Estorno (⋮)", () => {
     expect(txt($("[data-invalido-recuperacao]"))).toMatch(/^O valor passa do que estava perdido \(R\$\s?600,00\)\.$/);
     expect($<HTMLButtonElement>("[data-confirmar-reverter]")!.disabled).toBe(true);
     await digitar($("[data-valor-recuperado]"), "250");
-    expect(txt($("[data-aviso-parcial]"))).toMatch(/^Continuam em aberto R\$\s?350,00\.$/);
+    expect(txt($("[data-aviso-parcial]"))).toMatch(/^Continuam como perda R\$\s?350,00\.$/);
     await clicar($("[data-confirmar-reverter]"));
     expect(enviados("POST")).toEqual([{ url: "/api/contas-receber/cr1/perda/reverter", metodo: "POST", corpo: { modo: "RECUPERAR", motivo: null, valor: 250, data: "2026-11-15", formaPagamento: "PIX", contaBancariaId: "cbPadrao" } }]); // pergunta 7: a padrão da empresa vem marcada
 

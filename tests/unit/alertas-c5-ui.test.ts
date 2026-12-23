@@ -85,8 +85,8 @@ describe("Despesas possivelmente duplicadas: a tela", () => {
     expect(b.title).toContain("Fluxo de caixa");
   });
 
-  it("nada parecido: a explicação de quando aparece", async () => {
+  it("nada parecido: o vazio curto (a regra já está no subtítulo, sem repetir)", async () => {
     await montar([]);
-    expect(txt($("[data-duplicadas-vazio]"))).toContain("mesmo fornecedor tiverem o mesmo valor e o mesmo vencimento");
+    expect(txt($("[data-duplicadas-vazio]"))).toBe("Nenhuma conta duplicada.");
   });
 });

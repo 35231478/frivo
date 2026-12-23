@@ -2,25 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { OsOrcamento } from "@/components/os/os-orcamento";
-import { OsFinanceiro } from "@/components/os/os-financeiro";
-import { DespesasCampoOs } from "@/components/os/despesas-campo-os";
-import { OsOrcamentosVinculados } from "@/components/os/os-orcamentos-vinculados";
-import { OsRelatorios } from "@/components/os/os-relatorios";
-import { FormulariosAba } from "@/components/os/ficha/formularios-aba";
-import { VinculosAba } from "@/components/os/ficha/vinculos-aba";
-import { MovimentacoesAba } from "@/components/os/ficha/movimentacoes-aba";
+import dynamic from "next/dynamic";
 import { vinculosDaOs } from "@/lib/os/ficha/vinculos-field";
 import { totalDeAnexos } from "@/lib/os/ficha/anexos-field";
-import { ComprasSecao } from "@/components/compras/compras-secao";
 import { OsSeparacao, materiaisDaOs } from "@/components/os/os-separacao";
-import { MateriaisCampo } from "@/components/os/materiais-campo";
-import { ConferenciaMateriaisOs } from "@/components/os/conferencia-materiais-os";
 import { PainelConferir } from "@/components/os/conferir/painel-conferir";
 import { conferirEFaturar } from "@/lib/os/painel-conferir";
 import { produtosForaDaSeparacao, resumoSeparacao } from "@/lib/estoque/separacao";
 import { useModulos } from "@/components/providers/modulos-provider";
-import { OsFotosAnexos } from "@/components/os/os-fotos-anexos";
 import { OsAdicionais } from "@/components/os/os-adicionais";
 import { AceiteNaOs, useAceiteOs } from "@/components/os/os-aceite";
 import { OsPendenciaOrcamento } from "@/components/os/os-pendencia-orcamento";
@@ -28,18 +17,17 @@ import { CabecalhoFicha, FaixaSituacao } from "@/components/os/ficha/cabecalho-f
 import { DadosDaOs, DadosDoCliente, RecolhidoFrivo, ResumoDaOs } from "@/components/os/ficha/geral-field";
 import { EditarAtividadePagina, TrilhaEditarAtividade } from "@/components/os/ficha/editar-atividade";
 import { toast } from "@/components/ui/avisos";
+import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import type { DestinoAcao } from "@/lib/os/ficha/proxima-acao";
 import { AtendimentoOs, visitaComAtendimento } from "@/components/os/ficha/atendimento";
 import { FichaOs } from "@/components/os/ficha/ficha-os";
 import { ValoresOs } from "@/components/os/ficha/valores-os";
 import { PrazosOs } from "@/components/os/ficha/prazos-os";
 import { ComentariosAba, useNaoLidasDaOs } from "@/components/os/ficha/comentarios-aba";
-import { HistoricoOs } from "@/components/os/ficha/historico-os";
 import { SecaoOsRecolhida } from "@/components/os/ficha/secoes-os";
 import { PainelOs } from "@/components/os/ficha/painel-os";
 import { AvisoChegadaOs } from "@/components/os/central/aviso-chegada";
 import { ForaDoPlanoOs } from "@/components/pmoc/fora-do-plano-os";
-import { PrevistoExecutado } from "@/components/os/central/previsto-executado";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { centralDaOs } from "@/lib/os/central";
@@ -52,6 +40,30 @@ import { resumoDosPrazos } from "@/lib/os/ficha/secoes";
 import { autorDoRegistro } from "@/lib/os/quem-abriu";
 import { AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+/**
+ * As abas fora da Geral (e o "Previsto e executado", recolhido) vêm em arquivos à parte, baixados quando a aba abre
+ * (docs/performance-abertura-telas.md): a OS abre na Geral, e o navegador não precisa ler o código de Formulários,
+ * Despesas, Relatórios, Financeiro, Histórico, Produtos e Serviços... para mostrar a tela. Aberta direto numa aba
+ * (?aba=...), o servidor já manda a aba montada, como antes.
+ */
+function CarregandoAba() {
+  return <div className="py-8 text-center text-sm text-ink-muted" aria-busy="true" data-carregando-aba>Carregando…</div>;
+}
+const OsOrcamento = dynamic(() => import("@/components/os/os-orcamento").then((m) => m.OsOrcamento), { loading: CarregandoAba });
+const OsFinanceiro = dynamic(() => import("@/components/os/os-financeiro").then((m) => m.OsFinanceiro), { loading: CarregandoAba });
+const DespesasCampoOs = dynamic(() => import("@/components/os/despesas-campo-os").then((m) => m.DespesasCampoOs), { loading: CarregandoAba });
+const OsOrcamentosVinculados = dynamic(() => import("@/components/os/os-orcamentos-vinculados").then((m) => m.OsOrcamentosVinculados), { loading: CarregandoAba });
+const OsRelatorios = dynamic(() => import("@/components/os/os-relatorios").then((m) => m.OsRelatorios), { loading: CarregandoAba });
+const FormulariosAba = dynamic(() => import("@/components/os/ficha/formularios-aba").then((m) => m.FormulariosAba), { loading: CarregandoAba });
+const VinculosAba = dynamic(() => import("@/components/os/ficha/vinculos-aba").then((m) => m.VinculosAba), { loading: CarregandoAba });
+const MovimentacoesAba = dynamic(() => import("@/components/os/ficha/movimentacoes-aba").then((m) => m.MovimentacoesAba), { loading: CarregandoAba });
+const ComprasSecao = dynamic(() => import("@/components/compras/compras-secao").then((m) => m.ComprasSecao), { loading: CarregandoAba });
+const MateriaisCampo = dynamic(() => import("@/components/os/materiais-campo").then((m) => m.MateriaisCampo), { loading: CarregandoAba });
+const ConferenciaMateriaisOs = dynamic(() => import("@/components/os/conferencia-materiais-os").then((m) => m.ConferenciaMateriaisOs), { loading: CarregandoAba });
+const OsFotosAnexos = dynamic(() => import("@/components/os/os-fotos-anexos").then((m) => m.OsFotosAnexos), { loading: CarregandoAba });
+const HistoricoOs = dynamic(() => import("@/components/os/ficha/historico-os").then((m) => m.HistoricoOs), { loading: CarregandoAba });
+const PrevistoExecutado = dynamic(() => import("@/components/os/central/previsto-executado").then((m) => m.PrevistoExecutado), { loading: CarregandoAba });
 
 /** O painel Conferir só abre pelo link na OS concluída (a cancelada ou em execução não tem o que conferir) */
 const osConcluida = (os: { status?: string }) => os.status === "CONCLUIDA";
@@ -80,6 +92,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const visiveis = abasVisiveis({ verFinanceiro: pode("financeiro", "visualizar"), temFinanceiro });
   const destinoInicial = destinoPermitido(destinoDoLink(abaInicial), visiveis);
   const [aba, setAba] = useState<AbaOs>(destinoInicial.aba);
+  const faixaDeAbas = useFaixaDeAbas<HTMLElement>(aba);
   const [conversa, setConversa] = useState<ConversaOs | null>(destinoInicial.conversa);
   // "Prazos e etapas" (na Geral, embaixo da ficha): o link ?aba=prazos já abre
   const [prazosAberto, setPrazosAberto] = useState(destinoInicial.foco === "prazos");
@@ -115,7 +128,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   // E4.1/E4.2: a separação e o consumo de material (estado por material do snapshot) — a seção conta o que falta
   const materiaisOs = useMemo(() => materiaisDaOs(os.itensOrcamento ?? []), [os.itensOrcamento]);
   const separacao = useMemo(() => resumoSeparacao(materiaisOs, os.status === "CANCELADA"), [materiaisOs, os.status]);
-  // QA-38: produto do catálogo como item (fora de serviço) não entra na separação; a seção Materiais diz isso
+  // QA-38: o produto avulso antigo, ainda sem material, fica fora da separação; a seção Materiais diz isso
   const produtosFora = useMemo(() => produtosForaDaSeparacao(os.itensOrcamento ?? []), [os.itensOrcamento]);
   // Loja de Módulos: a OS é do núcleo e continua inteira; o que é do Estoque (separar, reservar,
   // devolver) some quando a empresa não usa o módulo. O material consumido FICA: é custo da OS.
@@ -212,7 +225,12 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
     if (d.tipo === "aba") { irPara(d.aba); return; }
     if (d.tipo === "botao") return;
     if (aba !== "geral") trocarAba("geral");
-    if (d.tipo === "painel") { setTimeout(irAoPainel, 0); return; }
+    if (d.tipo === "painel") {
+      // "Agendar visita" com a atividade já criada e sem data: abre a atividade, onde a data se escolhe
+      const semData = d.agendar ? (os.atividades ?? []).find((a: any) => a.status === "AGENDADA" && !a.dataAgendada) : null;
+      if (semData) { setEditandoAtividade(semData); return; }
+      setTimeout(irAoPainel, 0); return;
+    }
     if (d.tipo === "conferir") { abrirConferir(); return; }
     // Os cartões vêm fechados (como no Field): o adicional a decidir de uma visita começada abre a visita antes
     const daVisita = d.bloco === "adicionais"
@@ -238,7 +256,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const resumoPrazos = resumoDosPrazos(central.prazoOs, central.falta);
 
   const itensDaOs = (tipo: "SERVICO" | "PRODUTO") => (
-    <OsOrcamento key={tipo} soTipo={tipo} onMudou={() => router.refresh()} osId={os.id} itens={os.itensOrcamento} clienteId={os.cliente.id} verCusto={verCusto} regraMateriais={os.regraMateriais}
+    <OsOrcamento key={tipo} soTipo={tipo} onMudou={() => router.refresh()} osId={os.id} itens={os.itensOrcamento} clienteId={os.cliente.id} contratoId={os.contrato?.id ?? null} verCusto={verCusto} regraMateriais={os.regraMateriais}
       modoMateriaisCampo={os.modoMateriaisCampo ?? null} podeFaturarMateriais={!!os.podeFaturarMateriais} materiaisAFaturar={os.materiaisAFaturar ?? 0}
       situacao={situacaoDaOs({ aceite: os.aceite, faturada: !!os.fatura, notaEmitida: !!os.notaEmitida })} />
   );
@@ -332,7 +350,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   };
 
   const barraDeAbas = (
-    <nav className="flex gap-0.5 overflow-x-auto [scrollbar-width:none] sm:pl-10" role="tablist" aria-label="Abas da OS" data-abas-os>
+    <nav ref={faixaDeAbas} className="flex gap-0.5 overflow-x-auto [scrollbar-width:none] sm:pl-10" role="tablist" aria-label="Abas da OS" data-abas-os>
       {visiveis.map((a) => {
         const n = numeroDaAba(a, contagem);
         return (

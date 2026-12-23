@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, Loader2, Rows3, Search, SearchX, X,
+  ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LayoutGrid, Loader2, Rows3, Search, SearchX, X,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -259,11 +259,16 @@ export function lerTamanhoPreferido(): number | null {
  * Rodapé da lista: "Mostrando 26–50 de 312 clientes" + itens por página (25/50/100, lembrado) +
  * anterior / números / próxima. A página fica na URL (ou no estado, para quem passa `onNavegar` próprio).
  */
-export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo }: {
+export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo, padrao = TAMANHO_PADRAO }: {
   total: number; pagina: number; porPagina: number; rotulo?: string;
+  /** O tamanho com que a lista abre (sem ?por= na URL): 25 no operacional, 50 no resto. */
+  padrao?: number;
   onNavegar: (mudancas: Record<string, string | null>, manterPagina?: boolean) => void;
+  /** "field": o rodapé das listas do operacional, como no Field (o financeiro segue o Conta Azul). */
+  estilo?: "field";
 }) {
   if (total <= 0) return null;
+  if (estilo === "field") return <PaginacaoField total={total} pagina={pagina} porPagina={porPagina} onNavegar={onNavegar} padrao={padrao} />;
   const { de, ate } = faixa(pagina, porPagina, total);
   const totalPaginas = Math.max(1, Math.ceil(total / porPagina));
   const ir = (p: number) => onNavegar({ pagina: p <= 1 ? null : String(p) }, true);
@@ -277,7 +282,7 @@ export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo }: {
       <div className="flex items-center gap-1.5 flex-wrap">
         <select
           value={porPagina} aria-label="Itens por página" data-por-pagina
-          onChange={(e) => { const n = Number(e.target.value); gravarTamanhoPreferido(n); onNavegar({ por: n === TAMANHO_PADRAO ? null : String(n) }); }}
+          onChange={(e) => { const n = Number(e.target.value); gravarTamanhoPreferido(n); onNavegar({ por: n === padrao ? null : String(n) }); }}
           className="bg-white border border-surface-border rounded-lg px-2 h-9 text-sm text-ink focus:outline-none focus:border-primary-500 mr-1"
         >
           {TAMANHOS_PAGINA.map((n) => <option key={n} value={n}>{n} por página</option>)}
@@ -303,14 +308,63 @@ export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo }: {
   );
 }
 
+/**
+ * Rodapé no padrão do Field: "Itens por página [25]" e "1 - 25 de 312", com primeira, anterior, próxima e última.
+ * Sem números de página: quem quer ir longe usa a última ou a busca.
+ */
+function PaginacaoField({ total, pagina, porPagina, onNavegar, padrao }: {
+  total: number; pagina: number; porPagina: number; padrao: number;
+  onNavegar: (mudancas: Record<string, string | null>, manterPagina?: boolean) => void;
+}) {
+  const { de, ate } = faixa(pagina, porPagina, total);
+  const totalPaginas = Math.max(1, Math.ceil(total / porPagina));
+  const ir = (p: number) => onNavegar({ pagina: p <= 1 ? null : String(p) }, true);
+  const btn = "w-9 h-9 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-primary-600 hover:border-primary-300 disabled:opacity-40 disabled:pointer-events-none";
+  const botoes = [
+    { rotulo: "Primeira página", icone: ChevronsLeft, alvo: 1, desligado: pagina <= 1, dado: "primeira" },
+    { rotulo: "Página anterior", icone: ChevronLeft, alvo: pagina - 1, desligado: pagina <= 1, dado: "anterior" },
+    { rotulo: "Próxima página", icone: ChevronRight, alvo: pagina + 1, desligado: pagina >= totalPaginas, dado: "proxima" },
+    { rotulo: "Última página", icone: ChevronsRight, alvo: totalPaginas, desligado: pagina >= totalPaginas, dado: "ultima" },
+  ];
+  return (
+    <div className="flex items-center justify-end gap-x-6 gap-y-2 flex-wrap text-sm" data-paginacao data-paginacao-field>
+      <label className="flex items-center gap-2 text-ink-muted">
+        Itens por página
+        <select
+          value={porPagina} data-por-pagina
+          onChange={(e) => { const n = Number(e.target.value); gravarTamanhoPreferido(n); onNavegar({ por: n === padrao ? null : String(n) }); }}
+          className="bg-white border border-surface-border rounded-lg px-2 h-9 text-sm text-ink focus:outline-none focus:border-primary-500"
+        >
+          {TAMANHOS_PAGINA.map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+      <p className="text-ink-muted tabular-nums" data-faixa>
+        {de.toLocaleString("pt-BR")} - {ate.toLocaleString("pt-BR")} de {total.toLocaleString("pt-BR")}
+      </p>
+      <div className="flex items-center gap-1.5">
+        {botoes.map((b) => (
+          <button
+            key={b.dado} type="button" disabled={b.desligado} onClick={() => ir(b.alvo)}
+            className={btn} title={b.rotulo} aria-label={b.rotulo} data-pagina-ir={b.dado}
+          >
+            <b.icone className="w-4 h-4 mx-auto" />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Estado vazio claro: "Nenhum cliente encontrado" (com a busca) ou a mensagem da tela. */
-export function ListaVazia({ mensagem, busca, onLimpar }: { mensagem: string; busca?: string; onLimpar?: () => void }) {
+/** `acao`: o primeiro passo (AcaoVazio), só sem busca. */
+export function ListaVazia({ mensagem, busca, onLimpar, acao }: { mensagem: string; busca?: string; onLimpar?: () => void; acao?: React.ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
       <SearchX className="w-8 h-8 text-ink-subtle" />
       <p className="text-sm font-medium text-ink">{mensagem}</p>
       {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
       {busca && onLimpar && <button type="button" onClick={onLimpar} className="text-sm text-primary-600 hover:underline">Limpar busca</button>}
+      {!busca && acao}
     </div>
   );
 }

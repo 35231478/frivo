@@ -314,7 +314,7 @@ describe("tabelas de preço", () => {
     expect(db.t.tabelaPrecoItem.filter((i) => i.tabelaId === ok.json.id).map((i) => i.valorFinal).sort()).toEqual([18.5, 90]);
     const inativo = await chamar(col, "POST", P, { nome: "Com inativo", itens: [{ servicoId: "s-velho", valorFixo: 10 }] });
     expect(inativo.status).toBe(400);
-    expect(inativo.json.erro).toBe("Serviço inativo(a): escolha um(a) ativo(a).");
+    expect(inativo.json.erro).toBe("Serviço: opção inativa. Escolha uma ativa.");
     expect((await chamar(col, "POST", P, { nome: "Outra empresa", itens: [{ servicoId: "sB", valorFixo: 10 }] })).status).toBe(400);
     expect((await chamar(col, "POST", P, { nome: "Duplicado", itens: [{ servicoId: "s1", valorFixo: 1 }, { servicoId: "s1", valorFixo: 2 }] })).status).toBe(400);
     // A tabela do contrato já tinha o serviço inativo: editar mantendo-o funciona
@@ -332,7 +332,7 @@ describe("tabelas de preço", () => {
   it("cliente ligado a tabela inativa: catálogo padrão (sem tabela) e a resposta diz qual estava ligada; cliente sem tabela NÃO cai na “Padrão” de ninguém", async () => {
     const efetiva = () => import("@/app/api/clientes/[id]/tabela-preco/route");
     const r = (await chamar(efetiva, "GET", { id: "c1" })).json;
-    expect(r).toEqual({ id: null, nome: null, tipo: null, precosBloqueados: false, itens: null, vinculadaInativa: { id: "tp-velha", nome: "Tabela 2023" } });
+    expect(r).toMatchObject({ id: null, nome: null, tipo: null, precosBloqueados: false, itens: null, vinculadaInativa: { id: "tp-velha", nome: "Tabela 2023", motivo: "INATIVA" } });
     expect((await chamar(efetiva, "GET", { id: "c2" })).json).toMatchObject({ id: "tp-contrato", vinculadaInativa: null });
     // Sem tabela: null = catálogo padrão. Antes vinha a tabela de tipo "Padrão" (tp-padrao), com o s1 a 90
     expect((await chamar(efetiva, "GET", { id: "c3" })).json).toBeNull();
@@ -346,14 +346,14 @@ describe("tabelas de preço", () => {
     const base = { tipoPessoa: "JURIDICA" };
     const troca = await chamar(cli, "PUT", { id: "c2" }, { ...base, nome: "Belma", cpfCnpj: "98765432000188", tabelaPrecoId: "tp-velha" });
     expect(troca.status).toBe(400);
-    expect(troca.json.erro).toBe("Tabela de preço inativo(a): escolha um(a) ativo(a).");
+    expect(troca.json.erro).toBe("Tabela de preço: opção inativa. Escolha uma ativa.");
     expect(linha("cliente", "c2").tabelaPrecoId).toBe("tp-contrato");
     expect((await chamar(cli, "PUT", { id: "c1" }, { ...base, nome: "Cliente Velho Ltda", cpfCnpj: "12345678000199", tabelaPrecoId: "tp-velha" })).status).toBe(200);
     expect(linha("cliente", "c1")).toMatchObject({ nome: "Cliente Velho Ltda", tabelaPrecoId: "tp-velha" });
     // pj4 (H03): o CNPJ de teste passa a ser válido (o POST agora confere os dígitos) — o 400 continua sendo o da tabela
     const novo = await chamar(() => import("@/app/api/clientes/route"), "POST", {}, { ...base, nome: "Novo", cpfCnpj: "55666777000181", tabelaPrecoId: "tp-velha" });
     expect(novo.status).toBe(400);
-    expect(novo.json.erro).toBe("Tabela de preço inativo(a): escolha um(a) ativo(a).");
+    expect(novo.json.erro).toBe("Tabela de preço: opção inativa. Escolha uma ativa.");
   });
 
   it("seletor do cliente mostra a tabela real “(inativa)”, não “Padrão (automático)”; escolha nova não a oferece", async () => {
@@ -393,7 +393,7 @@ describe("modelos de prazo", () => {
   it("OS: prazo NOVO com modelo inativo = 400 (antes aceitava); com modelo ativo = 201", async () => {
     const r = await chamar(prazos, "POST", { id: "os1" }, { templateId: "pz-velho" });
     expect(r.status).toBe(400);
-    expect(r.json.erro).toBe("Modelo de etapas inativo(a): escolha um(a) ativo(a).");
+    expect(r.json.erro).toBe("Modelo de etapas: opção inativa. Escolha uma ativa.");
     expect(db.t.osPrazo).toHaveLength(1);
     expect((await chamar(prazos, "POST", { id: "os1" }, { templateId: "pzB" })).status).toBe(400); // de outra empresa
     const ok = await chamar(prazos, "POST", { id: "os1" }, { templateId: "pz1" });

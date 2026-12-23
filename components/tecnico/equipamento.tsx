@@ -18,6 +18,7 @@ import { ToqueNaCamada, useFecharComRascunho } from "@/components/tecnico/fechar
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { Dica } from "@/components/ui/dica";
 import { CampoFormulario } from "@/components/os/execucao-equipamento";
+import { camposVisiveis } from "@/lib/formularios/perguntas";
 import { BotaoFoto, ObservacaoVoz, type MarcaFoto } from "@/components/tecnico/captura";
 import { FotosDoEquipamento, MiniaturaFotoEquip } from "@/components/tecnico/fotos-equipamento";
 import { SituacaoDoEquipamento, useGravarSituacao, type CaixaProblema } from "@/components/tecnico/situacao-equipamento";
@@ -46,6 +47,7 @@ import {
   MSG_DESFAZER_GRAVACOES_SUBINDO, MSG_DESFAZER_SUBINDO, MSG_DESFEITO_APARELHO, MSG_DESFEITO_SERVIDOR, planoDesfazer, podeDesfazerCadastro, textoConfirmarDesfazer,
 } from "@/lib/tecnico/desfazer-cadastro";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
+import { ContarOQueFoiFeito } from "@/components/tecnico/contar";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { TelaFichaEquipamento } from "@/components/tecnico/ficha-equipamento";
 import { TelaUnidadeExterna, equipamentoEhExterno } from "@/components/tecnico/unidade-externa";
@@ -54,6 +56,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { medicaoAnteriorDoItem, textoMedicaoAnterior } from "@/lib/tecnico/ficha-equipamento";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { naoAtendido as ehNaoAtendido, proximoEquipamento, tudoNormalNoEquipamento } from "@/lib/tecnico/offline/estado";
+import { MOTIVOS_NAO_ATENDIDO } from "@/lib/tecnico/motivos-nao-atendido";
 import { avisoColega } from "@/lib/tecnico/autoria";
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_LIMITE_FOTOS_EQUIPAMENTO, MSG_MEDICAO_GRANDE, UNIDADES_SUGERIDAS, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
@@ -61,6 +64,7 @@ import { listaCurta, progressoDoChecklist, ROTULO_STATUS, type StatusItem } from
 import { secaoAbertaAoAbrir, secaoDoItem, secoesDoChecklist, type ChaveSecaoChecklist } from "@/lib/tecnico/secoes-checklist";
 import { ROTULO_ESTADO_EQUIPAMENTO, estadoDoEquipamento, type EstadoEquipamento } from "@/lib/tecnico/estado-do-equipamento";
 import { contagemDoEquipamento, progressoComFotos, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
+import { useAoSairDaTela } from "@/lib/tecnico/ao-sair-da-tela";
 import type { EquipamentoInfo, EquipamentoTela, ExecucaoTela, FotoTela, ItemTela, NovaOperacao, OperacaoFila, RespostaTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 /** O que o "N de M" do topo conta (o mesmo número do "Faltam N" do rodapé) */
@@ -74,6 +78,8 @@ export const srcAudioSituacao = (e: Pick<EquipamentoTela, "situacaoAudio" | "sit
   e.situacaoAudioLocal !== undefined ? e.situacaoAudioLocal : e.situacaoAudio && e.vinculoId ? `/api/atividade-equipamentos/${e.vinculoId}/audio-situacao` : null;
 
 /** O texto da faixa do "Desfazer" do "Tudo normal" (rótulo e número) */
+/** O nome do "Tudo normal" para o leitor de tela (varredura do app, 22/12: dizia "os 1 itens") */
+export const rotuloTudoNormal = (n: number) => `Tudo normal: marca OK ${n === 1 ? "o item" : `os ${n} itens`} ainda sem resposta`;
 export const textoTudoNormal = (n: number, normal: boolean) => `${n === 1 ? "1 item OK" : `${n} itens OK`}${normal ? ", situação Normal" : ""}`;
 
 /** Item 9 (A33): o lembrete da foto do problema é ÚNICO por equipamento (nesta sessão do app) */
@@ -139,7 +145,7 @@ interface Props {
 export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeLegenda: podeLegendaDaOs, daUnidade, ultimoToque = null, r, fila, abrirNasFotos = false }: Props) {
   const atividadeId = x.atividade.id;
   const equipamentoId = e.equipamento.id;
-  const { motor, config } = useTecnico();
+  const { motor, config, usuario } = useTecnico();
   // N6: o equipamento que ELE cadastrou em campo nesta OS se desfaz pelo ⋯, antes de concluir
   const desfazivel = !!r && !!fila && podeDesfazerCadastro(x, fila, equipamentoId);
   async function desfazerCadastro() {
@@ -159,7 +165,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   // T5: tirar da OS o equipamento vinculado em campo (por ele, ou ele é o responsável)
   const desvincular = useDesvincular({ r, x, registrar });
   const desvinculavel = desvincular.regra(e).pode;
-  const so = x.bloqueada;
+  // Sem permissão de registrar (só OS › Visualizar): só leitura, como a OS encerrada (varredura do app, 22/12)
+  const so = x.bloqueada || !usuario.podeGravar;
   const marca = { osNumero: x.os.numero, endereco };
   const [atencao, setAtencao] = useState<ItemTela | null>(null);
   const [mostrarFaltas, setMostrarFaltas] = useState(false);
@@ -348,7 +355,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     if (normal) await mudarSituacao({ situacao: normal });
     if (marcados.length) {
       mostrarDesfazer(textoTudoNormal(marcados.length, !!normal), async () => {
-        await registrar(marcados.map((itemId) => op({ tipo: "resposta", itemId, dados: { status: null } })));
+        await registrar(marcados.map((itemId) => op({ tipo: "resposta", itemId, dados: { status: null, de: "OK" } })));
         if (normal) await mudarSituacao({ situacao: null });
       });
     }
@@ -376,7 +383,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   function tocarStatus(item: ItemTela, s: StatusItem) {
     if (so) return;
     // Item 9 (A22): tocar de novo na escolhida desmarca (Atenção também: a foto e a observação ficam guardadas no item)
-    if (e.respostas[item.id]?.status === s) { void responder(item.id, { status: null }); return; }
+    // `de`: com outro técnico no mesmo equipamento, desmarcar o que a tela mostrava não apaga o que ele marcou depois
+    if (e.respostas[item.id]?.status === s) { void responder(item.id, { status: null, de: s }); return; }
     if (s === "ATENCAO") { setAtencao(item); return; }
     void responder(item.id, { status: s });
   }
@@ -610,11 +618,14 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       )}
 
       <div role="tabpanel" id="painel-etapa-checklist" aria-labelledby="etapa-checklist" hidden={etapa !== "checklist"} className="space-y-4" data-painel-etapa="checklist">
+        {/* Frivo IA: "Contar o que foi feito" (some com o módulo desligado ou sem permissão); o checklist abaixo continua
+            igual para quem prefere tocar */}
+        {!so && <ContarOQueFoiFeito x={x} r={r} equipamentoId={equipamentoId} registrar={registrar} />}
         {/* T1: "Tudo respondido" só quando não falta nada (com foto ou observação faltando, o botão sai: o "Faltam N"
             do rodapé diz o que é) */}
         {ativos.length > 0 && !so && (semResposta > 0 || contagem.faltam === 0) && (
           <button type="button" onClick={tudoOk} disabled={!semResposta} data-tudo-ok
-            aria-label={semResposta ? `Tudo normal: marca OK os ${semResposta} itens ainda sem resposta` : undefined}
+            aria-label={semResposta ? rotuloTudoNormal(semResposta) : undefined}
             className="w-full rounded-card border border-surface-border bg-white text-ink min-h-[56px] py-3 text-base font-bold active:bg-surface-alt disabled:bg-surface-alt disabled:text-ink-muted inline-flex items-center justify-center gap-2 touch-target">
             <CheckCheck className="w-5 h-5" aria-hidden /> {semResposta ? "Tudo normal" : "Tudo respondido"}
           </button>
@@ -675,7 +686,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         {e.formulario && (
           <Secao titulo={`Formulário: ${e.formulario.nome}${e.formulario.obrigatorioConcluir ? " (obrigatório)" : ""}`}>
             <div className="space-y-3" data-form-equipamento>
-              {e.formulario.campos.map((c) => (
+              {camposVisiveis(e.formulario.campos, e.formulario.respostas).map((c) => (
                 <CampoFormulario key={c.id} campo={c} valor={e.formulario!.respostas[c.id]} somenteLeitura={so}
                   onSalvar={(v) => registrar([op({ tipo: "formulario", dados: { formularioId: e.formulario!.id, campoId: c.id, ...v } })])} />
               ))}
@@ -872,6 +883,16 @@ export function ModalNaoAtendido({ motivoAtual, onFechar, onMarcar }: { motivoAt
         {/* A18 (varredura): a explicação vai para o (i); g3-21: ao lado do rótulo Motivo, não numa linha só para ele */}
         <ObservacaoVoz rotulo="Motivo" obrigatoria valor={motivo} onSalvar={setMotivo} aoDigitar={setMotivo}
           dica={<Dica rotulo="Não atendido" texto="O registrado fica guardado; o equipamento sai como “não atendido” no relatório." lado="esquerda" />} />
+        {/* Lote 6 (auditoria Field): os motivos comuns num toque, como na pausa; digitar continua valendo */}
+        <div className="grid gap-2" data-motivos-nao-atendido>
+          {MOTIVOS_NAO_ATENDIDO.map((m) => (
+            <button key={m} type="button" onClick={() => setMotivo(m)} aria-pressed={motivo.trim() === m} data-motivo-rapido={m}
+              className={cn("w-full text-left rounded-card border px-4 py-3 min-h-[48px] text-base font-medium touch-target",
+                motivo.trim() === m ? "border-primary-500 bg-primary-50 text-ink ring-2 ring-primary-500/30" : "border-surface-border bg-white text-ink")}>
+              {m}
+            </button>
+          ))}
+        </div>
         <button type="button" disabled={!pronto || gravando} data-confirmar-nao-atendido className="w-full rounded-card bg-ink text-white py-3 font-semibold disabled:opacity-40 touch-target"
           onClick={async () => { setGravando(true); try { await onMarcar(motivo.trim()); } finally { setGravando(false); } }}>Marcar como não atendido</button>
         {/* g3-20: sem "Informe o motivo para marcar." (o asterisco do Motivo já diz) */}
@@ -958,7 +979,7 @@ function ItemTextoLongo({ item, r, so, onResponder }: { item: ItemTela; r?: Resp
           <ObservacaoVoz rotulo="Resposta" linhas={4} valor={r?.observacao ?? ""} desabilitado={so}
             onSalvar={(t) => onResponder({ observacao: t, ...(r?.status && { status: null }) })} />
         )}
-        <button type="button" disabled={so} aria-pressed={na} data-chip="NAO_SE_APLICA" onClick={() => onResponder({ status: na ? null : "NAO_SE_APLICA" })}
+        <button type="button" disabled={so} aria-pressed={na} data-chip="NAO_SE_APLICA" onClick={() => onResponder(na ? { status: null, de: "NAO_SE_APLICA" } : { status: "NAO_SE_APLICA" })}
           className={cn("w-full min-h-[48px] rounded-card border border-surface-border text-sm inline-flex items-center justify-center gap-1 touch-target", na ? cn(CHIP_ATIVO, "font-bold") : "bg-white text-ink-muted font-semibold active:bg-surface-alt")}>
           {ROTULO_STATUS.NAO_SE_APLICA}
         </button>
@@ -990,6 +1011,8 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto, anter
   const [focado, setFocado] = useState(false);
   const [abrirObs, setAbrirObs] = useState(false);
   const atual = mostrarNumero(r?.valor ?? null);
+  // Varredura do app (22/12): a medição digitada grava também quando o app sai da tela sem sair do campo
+  useAoSairDaTela(() => { if (focado && texto.trim() !== atual) gravar(); });
   const unidade = r?.unidade ?? item.unidade ?? "";
   const na = r?.status === "NAO_SE_APLICA";
   const grandeza = grandezaDoItem(item);

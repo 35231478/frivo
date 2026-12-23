@@ -39,6 +39,8 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
   const [previa, setPrevia] = useState<PreviaDesfazer | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [desfazendo, setDesfazendo] = useState(false);
+  // Importação grande: o desfazer vai em partes; aqui, quantos faltam enquanto a tela chama de novo
+  const [faltam, setFaltam] = useState<number | null>(null);
   const [erro, setErro] = useState("");
 
   async function abrir(l: LoteLista) {
@@ -58,23 +60,33 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
 
   async function desfazer() {
     if (!aberto) return;
-    setDesfazendo(true); setErro("");
+    setDesfazendo(true); setErro(""); setFaltam(null);
+    let feitos = 0;
+    let terminou = false;
     try {
-      const r = await fetch(`/api/importacao/lotes/${aberto.id}/desfazer`, { method: "POST" });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.erro || "Não foi possível desfazer. Tente de novo.");
+      let j: { apagados?: number; restantes?: number; ficam?: unknown[]; erro?: string } = {};
+      // Cada chamada grava a parte que fez; enquanto faltar, chama de novo (fechar no meio deixa o resto para depois)
+      for (;;) {
+        const r = await fetch(`/api/importacao/lotes/${aberto.id}/desfazer`, { method: "POST" });
+        j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(`${feitos ? `${feitos} já desfeitos. ` : ""}${j.erro || "Não foi possível desfazer. Tente de novo."}`);
+        feitos += j.apagados ?? 0;
+        if (!j.restantes || !j.apagados) break;
+        setFaltam(j.restantes);
+      }
+      j = { ...j, apagados: feitos };
       const fotos = aberto.entidade === ENTIDADE_FOTOS;
       // Receitas (conta lançada não se apaga): saem como no Excluir da linha
       const logica = excluiLogico(aberto.entidade);
       toast(j.apagados
         ? `${j.apagados} ${fotos ? (j.apagados === 1 ? "foto tirada" : "fotos tiradas") : logica ? (j.apagados === 1 ? "registro excluído" : "registros excluídos") : j.apagados === 1 ? "registro apagado" : "registros apagados"}${j.ficam?.length ? ` · ${j.ficam.length} ficaram` : ""}`
         : logica ? "Nada foi excluído" : "Nada foi apagado");
-      setAberto(null); setPrevia(null);
-      roteador.refresh();
+      setAberto(null); setPrevia(null); terminou = true;
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível desfazer. Tente de novo.");
     } finally {
-      setDesfazendo(false);
+      setDesfazendo(false); setFaltam(null);
+      if (terminou || feitos) roteador.refresh();
     }
   }
 
@@ -149,6 +161,7 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
                 )}
               </>
             )}
+            {faltam !== null && <p className="text-sm text-ink-muted" role="status" data-desfazer-faltam={faltam}>Desfazendo em partes: faltam {faltam}…</p>}
             {erro && <p className="text-sm text-atrasado" role="alert">{erro}</p>}
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
               <Button variant="secondary" onClick={fechar} disabled={desfazendo}>{previa?.apagar.length && !previa.bloqueio ? "Cancelar" : "Fechar"}</Button>

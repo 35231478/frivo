@@ -1,3 +1,4 @@
+import { numeroArt } from "@/lib/arts/rotulo";
 import { CalendarClock, CheckCircle2, Download, FileText, ScrollText } from "lucide-react";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { LinhaLaudo } from "@/components/pmoc/laudos-qualidade-ar";
@@ -49,6 +50,8 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
             <StatusPill tom={TOM[p.situacao]} tamanho="sm" data-situacao-plano={p.situacao}>{LABEL_SITUACAO_PORTAL[p.situacao]}</StatusPill>
           </div>
           <p className="text-sm text-ink-muted">{p.unidadeNome} · vigência de {dataBR(p.dataInicio)} a {dataBR(p.dataExpiracao)}</p>
+          {/* D-21: plano gravado em outro local que cobre equipamentos deste: só o documento */}
+          {p.soDocumento && <p className="text-sm text-ink-muted" data-plano-so-documento>Plano de outro local que cobre equipamentos deste.</p>}
           {(p.situacao === "PAUSADO" || p.situacao === "CONTRATO_ENCERRADO") && (
             <p className="text-sm text-atencao-texto" data-plano-pelo-contrato={p.situacao}>
               {p.situacao === "PAUSADO" ? "As manutenções estão pausadas enquanto o contrato estiver suspenso." : "O plano foi encerrado junto com o contrato."}
@@ -56,7 +59,7 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
           )}
           <p className="text-sm text-ink" data-rt-plano>
             {p.rtNome ? <>Responsável técnico: <strong className="font-semibold">{p.rtNome}</strong>{registro && <> · {registro}</>}</> : "Responsável técnico não informado"}
-            {p.artNumero && <> · ART {p.artNumero}</>}
+            {p.artNumero && <> · ART {numeroArt(p.artNumero)}</>}
           </p>
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">

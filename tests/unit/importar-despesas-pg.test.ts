@@ -67,6 +67,7 @@ async function informarPagamento(id: string, corpo: Record<string, unknown>) {
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
 const errosDe = (r: any) => Object.fromEntries((r.json.analise ? r.json.analise.linhas.filter((l: any) => l.status === "erro") : r.json.erros ?? []).map((e: any) => [e.linha, e.erros.join(" | ")]));
+const foraDe = (r: any) => Object.fromEntries((r.json.analise ? r.json.analise.linhas.filter((l: any) => l.status === "fora") : r.json.fora ?? []).map((e: any) => [e.linha, e.erros.join(" | ")]));
 const dia = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
 
 describe.skipIf(!URL_PG)("Contas a pagar — importar despesas por planilha (PostgreSQL real)", () => {
@@ -149,8 +150,8 @@ describe.skipIf(!URL_PG)("Contas a pagar — importar despesas por planilha (Pos
 
     // A 2ª rodada não duplica
     const pv2 = await importar(planilha, "previa");
-    expect(pv2.json.analise.resumo).toMatchObject({ criar: 0, erros: 3 });
-    expect(errosDe(pv2)[2]).toMatch(/^Já lançada: CP-.* \(mesmo fornecedor, código de referência e vencimento\)/);
+    expect(pv2.json.analise.resumo).toMatchObject({ criar: 0, erros: 0, fora: 3 });
+    expect(foraDe(pv2)[2]).toMatch(/^Já lançada: CP-.* \(mesmo fornecedor, código de referência e vencimento\)/);
   });
 
   it("fornecedor, categoria e conta de OUTRA empresa = erro na linha; a categoria de receita também", async () => {
@@ -186,7 +187,7 @@ describe.skipIf(!URL_PG)("Contas a pagar — importar despesas por planilha (Pos
     expect(r.json.criados).toBe(4);
     const lote = await prisma.importacaoLote.findFirst({ where: { entidade: "despesas" } });
     const por = (d: string) => prisma.contaPagar.findFirst({ where: { descricao: d }, include: { pagamentos: true } });
-    expect((await informarPagamento((await por("Paga depois")).id, { valor: 100, dataPagamento: "2027-01-15" })).status).toBe(201);
+    expect((await informarPagamento((await por("Paga depois")).id, { valor: 100, dataPagamento: "2026-12-15" })).status).toBe(201);
     await prisma.contaPagar.updateMany({ where: { descricao: "Agendada" }, data: { agendadoEm: new Date() } });
 
     const p = (await previaDesfazer(lote.id)).json;

@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { chaveDiaBR, hojeDiaCivil, inicioHojeBR } from "@/lib/fuso";
 import { prisma } from "@/lib/prisma";
-import { lerPaginacao, um, type ParamsUrl } from "@/lib/listagem";
+import { lerPaginacao, um, type ParamsUrl, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
 import { whereChecklistNoPeriodo } from "@/lib/veiculos/frequencia-checklist";
 
@@ -12,6 +12,7 @@ import { whereChecklistNoPeriodo } from "@/lib/veiculos/frequencia-checklist";
  */
 
 export const TIPOS_VEICULO: Record<string, string> = { CARRO: "Carro", VAN: "Van", MOTO: "Moto", CAMINHAO: "Caminhão", OUTRO: "Outro" };
+export const LABELS_STATUS_VEICULO: Record<string, string> = { ATIVO: "Ativo", INATIVO: "Inativo", MANUTENCAO: "Em manutenção" };
 
 export type OrdemVeiculos = "placa" | "modelo" | "ano" | "revisao";
 const ORDENS: OrdemVeiculos[] = ["placa", "modelo", "ano", "revisao"];
@@ -47,7 +48,7 @@ export function lerFiltrosVeiculos(sp: ParamsUrl): FiltrosVeiculos {
     aviso: AVISOS.includes(aviso) ? aviso : "",
     ordem: ORDENS.includes(ordem) ? ordem : "placa",
     dir: um(sp.dir) === "desc" ? "desc" : "asc",
-    ...lerPaginacao(sp),
+    ...lerPaginacao(sp, TAMANHO_OPERACIONAL),
   };
 }
 
@@ -77,7 +78,10 @@ export function whereAviso(aviso: AvisoVeiculo, agora = new Date(), dias = VEICU
       // Pela data OU pela quilometragem já alcançada
       return { OR: [{ proximaRevisaoData: { lt: inicioHoje } }, { quilometragemAtual: { gte: prisma.veiculo.fields.proximaRevisaoKm } }] };
     case "revisao_proxima":
-      return { proximaRevisaoData: { gte: inicioHoje, lt: limite } };
+      // A que já venceu pela quilometragem é "vencida" (o selo da linha), não "próxima"; sem um dos dois km, vale a data
+      return { proximaRevisaoData: { gte: inicioHoje, lt: limite }, OR: [
+        { quilometragemAtual: null }, { proximaRevisaoKm: null }, { quilometragemAtual: { lt: prisma.veiculo.fields.proximaRevisaoKm } },
+      ] };
     case "sem_checklist":
       // Mesma regra do alerta "Checklists pendentes": veículo em uso sem checklist que valha no período (FR 4: a
       // frequência do modelo; o diário vale hoje, o semanal a semana…). Checklist inativado não conta.
@@ -95,7 +99,7 @@ export function whereStatus(status: FiltrosVeiculos["status"]): Prisma.VeiculoWh
 }
 
 /** Busca: placa com/sem hífen, modelo, marca, renavam, chassi, responsável, equipe. */
-function whereBusca(q: string): Prisma.VeiculoWhereInput | null {
+function whereBusca(q: string, semAcento: Prisma.VeiculoWhereInput[] = []): Prisma.VeiculoWhereInput | null {
   if (!q) return null;
   const contem = (v: string) => ({ contains: v, mode: "insensitive" as const });
   const placa = q.replace(/[^a-z0-9]/gi, "");
@@ -105,6 +109,7 @@ function whereBusca(q: string): Prisma.VeiculoWhereInput | null {
       ...variantesPlaca.map((v) => ({ placa: contem(v) })),
       { modelo: contem(q) }, { marca: contem(q) }, { renavam: contem(q) }, { chassi: contem(q) },
       { responsavel: { nome: contem(q) } }, { equipe: { nome: contem(q) } },
+      ...semAcento,
     ],
   };
 }
@@ -112,6 +117,7 @@ function whereBusca(q: string): Prisma.VeiculoWhereInput | null {
 /** Monta o `where`. `ignorar` reaproveita o escopo sem um filtro (contadores dos chips). */
 export function montarWhereVeiculos(
   empresaId: string, f: FiltrosVeiculos, ignorar: Partial<Record<"status" | "aviso", boolean>> = {}, dias = VEICULO_AVISO_DIAS_PADRAO,
+  semAcento: Prisma.VeiculoWhereInput[] = [],
 ): Prisma.VeiculoWhereInput {
   const and: Prisma.VeiculoWhereInput[] = [{ empresaId }];
   const st = ignorar.status ? null : whereStatus(f.status);
@@ -119,7 +125,7 @@ export function montarWhereVeiculos(
   if (f.tipos.length) and.push({ tipo: { in: f.tipos as any } });
   const av = ignorar.aviso ? null : whereAviso(f.aviso, new Date(), dias);
   if (av) and.push(av);
-  const b = whereBusca(f.q);
+  const b = whereBusca(f.q, semAcento);
   if (b) and.push(b);
   return { AND: and };
 }

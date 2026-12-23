@@ -69,6 +69,20 @@ export const CADASTROS_DO_LOTE: Record<string, CadastroDoLote> = {
     delegate: "contaPagar", model: "ContaPagar", singular: "despesa", plural: "despesas", ordem: 1, permissao: [["financeiro", "fluxoCaixa"]],
     modulo: "financeiro", falta: "lançar contas a pagar", ignorar: ["eventos", "pagamentos"], exclusaoLogica: true,
   },
+  // Mudança de sistema: o plano de categorias, os centros de custo e as contas financeiras. Saem depois das contas (que
+  // apontam para eles); com qualquer lançamento, extrato ou regra ligada, ficam (o motivo diz qual)
+  "categorias-financeiras": {
+    delegate: "categoriaFinanceira", model: "CategoriaFinanceira", singular: "categoria", plural: "categorias", ordem: 4,
+    permissao: CADASTROS["categorias-financeiras"].permissoes.inativar, falta: "gerenciar as configurações",
+  },
+  "centros-custo": {
+    delegate: "centroCusto", model: "CentroCusto", singular: "centro de custo", plural: "centros de custo", ordem: 4,
+    permissao: CADASTROS["centros-custo"].permissoes.inativar, falta: "gerenciar as configurações",
+  },
+  "contas-bancarias": {
+    delegate: "contaBancaria", model: "ContaBancaria", singular: "conta financeira", plural: "contas financeiras", ordem: 4,
+    permissao: CADASTROS["contas-bancarias"].permissoes.inativar, modulo: "financeiro", falta: "inativar contas financeiras",
+  },
 };
 
 /** Tolerância entre o fim da gravação e o registro do lote (o lote é criado logo depois de gravar tudo) */
@@ -84,6 +98,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   // COM-1: regra de comissão por serviço ou por cargo
   comissaoRegras: "regras de comissão",
   comissaoTetos: "tetos de comissão",
+  // NF-e de produto (PR3): a nota emitida para o cliente, o orçamento, a receita ou o usuário segura o desfazer
+  notasProduto: "NF-e de produto",
   unidades: "unidades", contratos: "contratos", documentacaoEnvios: "envios de documentação", ordensServico: "ordens de serviço",
   anexos: "anexos", contatosCliente: "contatos", comunicacaoPreferencias: "preferências de comunicação", interacoes: "interações",
   orcamentos: "orçamentos", orcamentosContratados: "orçamentos como contratante", pedidosCliente: "pedidos do cliente", medicoes: "medições", contasReceber: "contas a receber", notasFiscais: "notas fiscais", pmocs: "PMOC",
@@ -107,6 +123,9 @@ export const NOMES_VINCULO: Record<string, string> = {
   servicoMateriais: "materiais padrão de serviço", orcamentoMateriais: "materiais de orçamento", osMateriais: "materiais de OS",
   // NF-e de produto (PR1): a regra fiscal feita só para o produto segura o desfazer
   regrasFiscais: "regras fiscais",
+  // Frente F (compras e estoque): variações do produto, cotações e pedidos de compra recorrentes
+  variacoes: "variações do produto", recorrenciaCompraItens: "pedidos de compra recorrentes",
+  cotacoesCompra: "cotações de compra", recorrenciasCompra: "pedidos de compra recorrentes",
   // Leva campo T4 (item 16): o material padrão por equipamento do serviço (sugestão do app ao concluir)
   materiaisEquipamento: "material padrão por equipamento", servicoMateriaisEquipamento: "material padrão por equipamento de serviço",
   colaboradores: "colaboradores", manutencoes: "manutenções", documentos: "documentos", checklists: "checklists",
@@ -164,6 +183,20 @@ export const NOMES_VINCULO: Record<string, string> = {
   // Contas a pagar (importação de despesas): o pagamento de fora, o reembolso e o fechamento de desempenho
   pagamentos: "pagamentos", despesaCampo: "despesa de campo", despesasReembolso: "despesas de campo reembolsadas",
   fechamentoLinhas: "fechamentos de desempenho",
+  // Mudança de sistema: categorias, centros de custo e contas financeiras importados (o desfazer só apaga o que não tem uso)
+  categoriasDoGrupo: "categorias do grupo",
+  padroes: "padrões de lançamento",
+  rateiosReceber: "rateios de contas a receber",
+  rateiosPagar: "rateios de contas a pagar",
+  fornecedoresPadrao: "fornecedores com esse padrão",
+  pagamentosPagar: "pagamentos de contas a pagar",
+  integracaoInter: "integração com o Inter",
+  integracaoBancaria: "integração bancária",
+  transferenciasSaida: "transferências de saída",
+  transferenciasEntrada: "transferências de entrada",
+  cartoesPagos: "cartões pagos por ela",
+  extratoImportacoes: "extratos importados",
+  extratoItens: "linhas de extrato",
 };
 
 export const nomeVinculo = (campo: string) =>

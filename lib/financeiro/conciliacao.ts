@@ -60,6 +60,8 @@ export interface CandidatoFrivo {
   href: string;
   /** A conta bancária gravada (null = "(Em branco)", só na conta em aberto) */
   contaBancariaId: string | null;
+  /** Lançamento de folha para quem não tem a permissão Folha: sem nome, número nem link */
+  folha?: boolean;
   /**
    * A conta a receber deste par ainda tem boleto valendo no banco (boletoStatus EMITIDO): o id dela, para conferir ou
    * cancelar o boleto pelas rotas que já existem. Só em "r:" e "cr:"; ausente nos outros.
@@ -188,6 +190,9 @@ export const MSG_BOLETO_AO_CONCILIAR = {
   explicacao: "Se este crédito é o pagamento do boleto, confira no banco. Se o cliente pagou por outro meio, cancele o boleto para ele não pagar duas vezes.",
   depois: "A conta ainda tem boleto emitido: se o cliente pagou por outro meio, cancele o boleto na conta.",
   semPermissao: "Sem permissão em Contas a receber para mexer no boleto.",
+  /** A confirmação antes de cancelar (respostas do Edione: o Cancelar boleto fica na conciliação, sempre confirmado) */
+  confirmarTitulo: "Cancelar o boleto no banco?",
+  confirmarMensagem: "O cliente não consegue mais pagar este boleto. A conta a receber continua em aberto até a baixa.",
 } as const;
 
 export const temBoletoEmitido = (c: Pick<CandidatoFrivo, "origem" | "boletoEmitidoContaId">) =>

@@ -41,7 +41,7 @@ export function CabecalhoCliente({ titulo, subtitulo, voltarHref, voltarRotulo, 
   const painel = usePainelSobreLista();
   return (
     <header data-cabecalho-cliente className="md:sticky md:-top-6 z-30 -mx-4 sm:-mx-6 -mt-4 sm:-mt-6 px-4 sm:px-6 pt-5 pb-4 bg-surface-page border-b border-surface-border">
-      <div className="max-w-[1600px] mx-auto flex items-start justify-between gap-3 flex-wrap">
+      <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-start gap-2 min-w-0 w-full sm:w-auto sm:flex-1">
           {!painel && (
             <Link href={voltarHref} aria-label={voltarRotulo} title={voltarRotulo} data-voltar-cliente
@@ -54,9 +54,12 @@ export function CabecalhoCliente({ titulo, subtitulo, voltarHref, voltarRotulo, 
               {titulo}
               {atualizadoEm && <span className="text-xs font-normal italic text-ink-muted" data-atualizado-cliente>Atualizado {formatarData(atualizadoEm, "dd/MM/yyyy HH:mm")}</span>}
             </h1>
-            {sub.length > 0 && <p className="text-sm text-ink-muted mt-0.5 break-words" data-subtitulo-cliente>{sub.join(" · ")}</p>}
+            {/* Subtítulo e sinais na mesma linha: o topo fica mais baixo, perto do Field (nome numa linha, o resto em outra) */}
+            {(sub.length > 0 || sinais.length > 0) && (
+            <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap mt-1" data-linha-subtitulo-cliente>
+            {sub.length > 0 && <p className="text-sm text-ink-muted break-words" data-subtitulo-cliente>{sub.join(" · ")}</p>}
             {sinais.length > 0 && (
-              <div className="flex items-center gap-1.5 flex-wrap mt-2" data-sinais-cliente>
+              <div className="flex items-center gap-1.5 flex-wrap" data-sinais-cliente>
                 {sinais.map((s) => s.href ? (
                   <Link key={s.id} href={s.href} data-sinal={s.id} title={s.titulo} className="hover:brightness-95">
                     <StatusPill tom={s.tom} className="font-semibold">{s.icone === "estrela" && <IconeEstrela />}{s.rotulo}</StatusPill>
@@ -65,6 +68,8 @@ export function CabecalhoCliente({ titulo, subtitulo, voltarHref, voltarRotulo, 
                   <span key={s.id} title={s.titulo}><StatusPill tom={s.tom} data-sinal={s.id}>{s.icone === "estrela" && <IconeEstrela />}{s.rotulo}</StatusPill></span>
                 ))}
               </div>
+            )}
+            </div>
             )}
           </div>
         </div>

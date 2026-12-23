@@ -1,13 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { Pencil, Eye } from "lucide-react";
+import { Pencil, Eye, Calculator, Receipt, Plus } from "lucide-react";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { VisualizacaoRapidaCliente } from "@/components/clientes/visualizacao-rapida";
 import { cn } from "@/lib/utils";
 import { ALVO_TOQUE, ENTRE_ALVOS } from "@/lib/listas/alvo-toque";
-import { TEXTO_INATIVAR_CLIENTE, TEXTO_REATIVAR_CLIENTE } from "@/lib/clientes/cabecalho";
+import { TEXTO_INATIVAR_CLIENTE, TEXTO_REATIVAR_CLIENTE, atalhosDaLinha } from "@/lib/clientes/cabecalho";
+
+const ICONE_ATALHO = { orcar: Calculator, vender: Receipt } as const;
 
 /**
  * Ações da linha de cliente na lista, no padrão das outras listas: ícones discretos na própria linha
@@ -23,9 +27,14 @@ import { TEXTO_INATIVAR_CLIENTE, TEXTO_REATIVAR_CLIENTE } from "@/lib/clientes/c
  * - excluir → "Inativar" (reversível; DELETE /api/clientes/[id] só marca como inativo; volta pelo filtro Inativos);
  * - editar  → "Reativar" no cliente inativo (PATCH { ativo: true }), a mesma regra da ficha.
  * Recusado pelo servidor, a lista fica como está e o motivo aparece no modal.
+ *
+ * Frente F, item 6: antes do lápis, o "+" abre os atalhos "Orçar" e "Vender" (lib/clientes/cabecalho, atalhosDaLinha),
+ * só no cliente ativo e só para quem pode criar orçamento ou fatura. Um ícone só: a linha não perde espaço no celular.
  */
 export function ClienteAcoes({ id, nome, ativo = true }: { id: string; nome?: string; ativo?: boolean }) {
   const { pode } = usePermissoes();
+  const { tem } = useModulos();
+  const atalhos = atalhosDaLinha(id, ativo, pode, tem);
   const podeEditar = pode("clientes", "editar");
   // O lápis vai direto para a edição; sem permissão de editar, o olho abre a ficha em consulta
   const fichaHref = podeEditar ? `/clientes/${id}/editar` : `/clientes/${id}`;
@@ -36,7 +45,17 @@ export function ClienteAcoes({ id, nome, ativo = true }: { id: string; nome?: st
   return (
     <span className={cn("inline-flex items-center justify-end", ENTRE_ALVOS)} data-acoes-cliente={id}>
       <VisualizacaoRapidaCliente id={id} nome={alvo} />
-      <Link href={fichaHref} aria-label={`${podeEditar ? "Editar" : "Ver"} ${alvo}`} title={podeEditar ? "Editar" : "Ver"} className={btn} data-abrir-cliente>
+      {atalhos.length > 0 && (
+        <MenuAcoes rotulo={`Orçar ou vender para ${alvo}`} largura="min-w-48" gatilho={<Plus className="w-4 h-4" aria-hidden />}
+          classeGatilho={btn} dadosGatilho={{ "data-atalhos-cliente": id }}>
+          {(fechar) => atalhos.map((a) => (
+            <ItemMenu key={a.id} id={a.id} icone={ICONE_ATALHO[a.id]} href={a.href} onClick={fechar} dados={{ "data-atalho-cliente": a.id }}>
+              {a.rotulo}
+            </ItemMenu>
+          ))}
+        </MenuAcoes>
+      )}
+      <Link prefetch={false} href={fichaHref} aria-label={`${podeEditar ? "Editar" : "Ver"} ${alvo}`} title={podeEditar ? "Editar" : "Ver"} className={btn} data-abrir-cliente>
         {podeEditar ? <Pencil className="w-4 h-4" aria-hidden /> : <Eye className="w-4 h-4" aria-hidden />}
       </Link>
       <InativarRegistro url={`/api/clientes/${id}`} modulo="clientes" acaoReativar="editar" ativo={ativo} nome={nome ?? ""} entidade="cliente" comMotivo={false}

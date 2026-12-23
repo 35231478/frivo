@@ -14,7 +14,6 @@ import { PARAMS_GAVETA, inicioDaGaveta } from "@/lib/equipes/endereco";
 import { cn, formatarCpfCnpj, formatarData, formatarTelefone } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
-import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { textoDemitido } from "@/lib/colaborador/demissao";
 import { CadastroRapidoModal, type CampoRapido } from "@/components/ui/select-cadastro-rapido";
 import { TECNICO } from "@/components/cadastro-rapido/definicoes";
@@ -31,6 +30,7 @@ import type { FiltrosColaboradores, OrdemColaboradores } from "@/lib/colaborador
 import { GavetaImportacao } from "@/components/importacao/importar-planilha";
 import { Button } from "@/components/ui/button";
 import { MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, gravarFuncao } from "@/lib/colaborador/funcao";
+import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 
 
 export type ColaboradorLinha = {
@@ -69,11 +69,6 @@ function StatusColaboradorSelo({ status, demitidoEm, className }: { status: stri
     </span>
   );
 }
-
-/** Reativar um demitido é readmitir (a data e o motivo da demissão saem) */
-const readmitir = (c: ColaboradorLinha) => c.status === "DEMITIDO"
-  ? { rotuloReativar: "Readmitir", textoReativar: "Reativar um demitido é readmitir: a data e o motivo da demissão saem, e ele volta às listas e aos seletores.", avisoConcluido: "Colaborador readmitido." }
-  : {};
 
 /** "Técnico de campo · Eletricista" — função e cargo (o que houver). */
 const funcaoCargo = (c: ColaboradorLinha) => [c.cargo, c.funcaoLabel].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" · ");
@@ -122,7 +117,8 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
     { id: "doc_vencendo", rotulo: "Documento vencendo", valor: resumo.docVencendo, icone: FileWarning, cor: "text-atencao-texto", ativo: f.aviso === "doc_vencendo", onClick: () => alternarAviso("doc_vencendo") },
     { id: "sem_notificacoes", rotulo: "Sem notificações no celular", valor: resumo.semNotificacoes ?? 0, icone: BellOff, cor: "text-atencao-texto", ativo: f.aviso === "sem_notificacoes", onClick: () => alternarAviso("sem_notificacoes") },
   ];
-  const contadoresUi = <ContadoresLista contadores={contadores} />;
+  // Perfil com "Ocultar CPF, RG e documentos": sem os contadores de documento
+  const contadoresUi = <ContadoresLista contadores={f.semDadosPessoais ? contadores.filter((c) => !c.id.startsWith("doc_")) : contadores} />;
   const alternar = <AlternarVisao visao={visao} onTrocar={trocarVisao} />;
 
   // Mais ações: o que antes eram botões soltos no alto (Importar planilha, Exportar para o Excel, Equipes).
@@ -204,7 +200,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
         )}
       </div>
 
-      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} />
+      <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} estilo="field" padrao={TAMANHO_OPERACIONAL} />
 
       <GavetaEquipes aberto={equipesAberta} onFechar={fecharEquipes} podeGerenciar={podeGerenciar} inicio={inicioEquipes} />
       {podeGerenciar && (
@@ -285,7 +281,7 @@ function filtrosColaboradores({ f, opcoes, navegar }: {
       // Os atalhos dos contadores (Sem equipe, Férias / afastados, documentos, notificações)
       id: "aviso", label: "Situação", params: ["aviso"], etiqueta: () => `Situação: ${AVISOS.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
       render: () => (
-        <SelectFiltro rotulo="Situação" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={AVISOS} />
+        <SelectFiltro rotulo="Situação" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={AVISOS.filter((a) => !f.semDadosPessoais || !a.value.startsWith("doc_"))} />
       ),
     },
   ];
@@ -346,7 +342,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "email", titulo: "E-mail", largura: 190, classe: "truncate", oculta: true },
   { id: "admissao", titulo: "Admissão", largura: 96, oculta: true },
   { id: "demissao", titulo: "Demissão", largura: 96, oculta: true },
-  { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 76, alinhar: "direita", classe: "py-0.5" },
+  { id: "acoes", titulo: "Editar", fixa: true, largura: 60, alinhar: "direita", classe: "py-0.5" },
 ];
 
 /**
@@ -376,7 +372,7 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, barra, barraDireita
           celulas: {
             sel: massa ? <CheckboxLinha id={c.id} rotulo={c.nome} /> : null,
             colaborador: podeGerenciar
-              ? <Link href={`/colaboradores/${c.id}/editar`} className="flex items-center gap-2 min-w-0 hover:text-primary-600">{nome}</Link>
+              ? <Link prefetch={false} href={`/colaboradores/${c.id}/editar`} className="flex items-center gap-2 min-w-0 hover:text-primary-600">{nome}</Link>
               : <span className="flex items-center gap-2 min-w-0">{nome}</span>,
             cargo: <span data-cargo className="text-ink">{funcaoCargo(c)}</span>,
             equipe: <Equipes c={c} max={1} />,
@@ -392,11 +388,12 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, barra, barraDireita
             demissao: c.demitidoEm ? <span className={PLANILHA.data}>{formatarData(c.demitidoEm)}</span> : <span className="text-ink-subtle">—</span>,
             acoes: (
               <span className="inline-flex items-center justify-end gap-0.5" data-acoes-colaborador={c.id}>
+                {/* Como no Field, a linha só tem o Editar; Inativar, Demitir e Readmitir ficam no topo da ficha.
+                    Quem só visualiza não abre a ficha (o servidor recusaria): a linha fica sem botão */}
                 {podeGerenciar && (
-                  <Link href={`/colaboradores/${c.id}/editar`} title="Editar" aria-label={`Editar ${c.nome}`} data-editar-colaborador
+                  <Link prefetch={false} href={`/colaboradores/${c.id}/editar`} title="Editar" aria-label={`Editar ${c.nome}`} data-editar-colaborador
                     className="p-1.5 rounded text-ink-muted hover:text-primary-600 hover:bg-primary-50"><Pencil className="w-4 h-4" aria-hidden /></Link>
                 )}
-                <InativarRegistro url={`/api/tecnicos/${c.id}`} modulo="equipes" acaoReativar="gerenciar" ativo={c.ativo} nome={c.nome} entidade="colaborador" {...readmitir(c)} />
               </span>
             ),
           },
@@ -460,10 +457,6 @@ function Cards({ massa, itens, podeGerenciar }: { massa: boolean; itens: Colabor
             <span className="ml-auto inline-flex items-center gap-1 text-ink-subtle"><Users className="w-3.5 h-3.5" />{c.atividades} ativ.</span>
           </p>
         </Caixa>
-        {/* Fora do link (o modal não navega ao fechar): o mesmo Inativar/Reativar da lista */}
-        <span className="absolute bottom-2 right-2" data-acoes-cartao={c.id}>
-          <InativarRegistro url={`/api/tecnicos/${c.id}`} modulo="equipes" acaoReativar="gerenciar" ativo={c.ativo} nome={c.nome} entidade="colaborador" {...readmitir(c)} />
-        </span>
         </div>
       ))}
     </div>

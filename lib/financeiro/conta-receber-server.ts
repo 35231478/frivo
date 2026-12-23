@@ -4,12 +4,13 @@
  * gerarContaReceberDaMedicao).
  */
 import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
+import { adaptadorItau } from "@/lib/bancos/itau";
 import { cobrancasPorAno, parcelaDoContrato, textoParcela, type ResumoAno } from "@/lib/contratos/parcela";
 import { serieDoContrato } from "@/lib/financeiro/serie";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { origemDaConta } from "@/lib/financeiro/conta-receber-gestao";
-import { calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
+import { calcularRetencoes, retencoesDaFatura, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -77,9 +78,9 @@ export function relatoriosDaOs(rs: { id: string; ordemServicoId: string; ordemSe
 const INCLUDE_ORIGEM = {
       medicao: {
         select: {
-          id: true, numero: true, status: true, avulsa: true, valorLiquido: true, valorRetencoes: true,
+          id: true, numero: true, status: true, avulsa: true, valorTotal: true, valorLiquido: true, valorRetencoes: true,
           retIssAliquota: true, retIrAliquota: true, retPisAliquota: true, retCofinsAliquota: true, retCsllAliquota: true, retInssAliquota: true,
-          itens: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordemServicoId: true, orcamentoId: true }, orderBy: { ordem: "asc" } },
+          itens: { select: { tipo: true, descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordemServicoId: true, orcamentoId: true }, orderBy: { ordem: "asc" } },
           relatorios: { select: { id: true, numero: true, ordemServicoId: true, ordemServico: { select: { numero: true } } } },
         },
       },
@@ -196,7 +197,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     email: c.cliente.emailsFaturamento?.[0] ?? c.cliente.email ?? null,
     centroCustoId: c.centroCustoId, contaBancariaId: c.contaBancariaId,
     boletoEmitidoEm: c.boletoEmitidoEm, boletoVencimento: c.boletoVencimento, boletoLinhaDigitavel: c.boletoLinhaDigitavel,
-    boletoCodigoBarras: c.boletoCodigoBarras, boletoPixCopiaECola: c.boletoPixCopiaECola,
+    boletoCodigoBarras: c.boletoCodigoBarras, boletoPixCopiaECola: c.boletoPixCopiaECola, boletoBanco: c.boletoBanco,
     valorPerda: c.valorPerda == null ? null : num(c.valorPerda),
     recorrenciaId: conta.recorrenciaId, recorrenciaProximas: proximas,
     /** "Recorrente" (Sim/Não) do Conta Azul: a conta (ou o lançamento da parcela) nasceu de uma repetição */
@@ -250,7 +251,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     faturamento,
     // Bruto, cada retenção e o líquido — quando a medição tem retenção marcada ou a receita avulsa (o lançamento, na
     // parcela) nasceu com retenção na fonte
-    retencoes: c.medicao && num(c.medicao.valorRetencoes) > 0 ? calcularRetencoes(num(c.medicao.valorLiquido), retencoesDaMedicao(c.medicao))
+    retencoes: c.medicao && num(c.medicao.valorRetencoes) > 0 ? retencoesDaFatura(c.medicao)
       : num((lanc ?? conta).valorRetencoes) > 0 && (lanc ?? conta).valorBruto != null ? calcularRetencoes(num((lanc ?? conta).valorBruto), retencoesDaMedicao(lanc ?? conta)) : null,
     orcamento: c.orcamento ? { id: c.orcamento.id, codigo: c.orcamento.codigo, nome: c.orcamento.nome } : null,
     contrato: c.contrato,
@@ -259,7 +260,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     itens,
     boleto: c.boletoStatus ? {
       status: c.boletoStatus, emitidoEm: c.boletoEmitidoEm, vencimento: c.boletoVencimento,
-      linhaDigitavel: c.boletoLinhaDigitavel ?? c.boletoCodigoBarras, temPdf: !!c.boletoId,
+      linhaDigitavel: c.boletoLinhaDigitavel ?? c.boletoCodigoBarras, temPdf: !!c.boletoId, banco: c.boletoBanco,
     } : null,
     notas: c.notasFiscais,
     notificacaoEnviadaEm: c.notificacaoEnviadaEm,
@@ -281,7 +282,8 @@ export async function contextoDasAcoes(empresaId: string) {
     contaPadraoDaEmpresa(empresaId),
   ]);
   return {
-    interAtivo: !!integracao?.ativo,
+    // O nome ficou do Inter: é "há banco de boleto ligado" (o Inter, como sempre, ou o Itaú)
+    interAtivo: !!integracao?.ativo || await adaptadorItau.ativo(empresaId),
     remetente: empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave } : null,
     contaPadraoId,
   };

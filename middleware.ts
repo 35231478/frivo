@@ -11,6 +11,7 @@ import { CABECALHO_CAMINHO } from "@/lib/acesso/sem-sessao-pagina";
 import { MENSAGEM_TROCA_PENDENTE, decisaoDaTroca, trocaPendente } from "@/lib/acesso/troca-obrigatoria";
 import { MENSAGEM_DOIS_FATORES_PENDENTE, ativacaoPendente, decisaoDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
 import { MENSAGEM_SOMENTE_LEITURA, decisaoSomenteLeitura } from "@/lib/acesso/somente-leitura";
+import { MENSAGEM_ASSINATURA_BLOQUEADA, decisaoAssinatura, precisaDaAcaoDoCorpo } from "@/lib/assinatura/bloqueio";
 
 // Instância leve do Auth.js (sem provider/bcrypt/Prisma) — apenas lê e verifica o
 // JWT da sessão. Isso mantém o bundle do middleware bem abaixo do limite do Edge.
@@ -31,6 +32,7 @@ const rotasPublicas = [
   "/api/cron/faturar-contratos", // cron do faturamento automático dos contratos (valida CRON_SECRET internamente)
   "/api/cron/lembretes-pedido", // cron dos lembretes do pedido do cliente (valida CRON_SECRET internamente)
   "/api/cron/regua-cobranca", // Cobrança C2: cron da régua de cobrança por e-mail (valida CRON_SECRET internamente)
+  "/api/cron/resumo-financeiro", // lacunas 22/12: resumo financeiro do dia por e-mail (valida CRON_SECRET internamente)
   "/api/cron/push",  // agendador externo das notificações push (valida CRON_SECRET internamente)
   "/api/cron/arts",  // cron da renovação da ART (valida CRON_SECRET internamente)
   "/api/cron/orcamentos-a-fazer", // R5: cron do aviso de orçamento a fazer vencido (valida CRON_SECRET internamente)
@@ -38,11 +40,16 @@ const rotasPublicas = [
   "/api/cron/municipios", // a tabela da lista nacional de municípios igual à do código (valida CRON_SECRET internamente)
   "/api/cron/ocorrencias", // A34: cron das ocorrências (etapas, escalonamento, lembretes e resumo; valida CRON_SECRET internamente)
   "/api/cron/notas-recebidas", // busca diária das notas recebidas no PlugNotas (valida CRON_SECRET internamente)
+  "/api/cron/assinaturas", // conferência diária das faturas da assinatura do Frivo no Asaas (valida CRON_SECRET internamente)
+  "/api/cron/relatorios-agendados", // agendador de relatórios por e-mail (valida CRON_SECRET internamente)
+  "/api/cron/compras-recorrentes", // Frente F, item 3: gera os pedidos de compra recorrentes do dia (valida CRON_SECRET internamente)
+  "/api/cron/ia-autonomia", // Frivo IA, Fase 6: a rotina do nível 3 de autonomia (valida CRON_SECRET internamente)
   "/portal",          // inclui /portal/login
   "/api/portal-auth",
   "/api/portal/",
   "/orcamento/",
   "/pedido-compra/",  // PC para o fornecedor (link com token, sem preço)
+  "/cotacao/",        // Frente F, item 3: a cotação para o fornecedor responder (link com token, só os preços dele)
   "/medicao/",
   "/obra/",          // boletim de medição da obra que o cliente abre e aprova (não libera "/projetos")
   "/relatorio/",
@@ -93,15 +100,15 @@ function seguir(req: NextRequest): NextResponse {
   return NextResponse.next({ request: { headers: cabecalhos } });
 }
 
-const portao = auth(function middleware(req: NextRequest & { auth: any }) {
+const portao = auth(async function middleware(req: NextRequest & { auth: any }) {
   const { pathname } = req.nextUrl;
 
   const ehRotaPublica = rotasPublicasExatas.includes(pathname) || rotasPublicas.some((rota) => pathname.startsWith(rota));
 
   if (!req.auth && !ehRotaPublica) {
     // App do técnico: a API responde 401 (o app avisa "Entre de novo" e guarda a fila); a página explica o porquê
-    const sem = semSessao(pathname);
-    if (sem.tipo === "api") return NextResponse.json({ erro: MSG_SESSAO_EXPIRADA_API }, { status: 401 });
+    const sem = semSessao(pathname, { metodo: req.method, aceita: req.headers.get("accept") });
+    if (sem.tipo === "api") return NextResponse.json({ erro: sem.mensagem ?? MSG_SESSAO_EXPIRADA_API }, { status: 401 });
     const loginUrl = new URL("/login", req.url);
     loginUrl.searchParams.set("callbackUrl", pathname);
     if (sem.motivo) loginUrl.searchParams.set("motivo", sem.motivo);
@@ -144,7 +151,19 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
         : new NextResponse(MENSAGEM_SOMENTE_LEITURA, { status: 403 });
     }
     // Sem o `de`: o contador tem "Financeiro › Fiscal", e /sem-permissao o devolveria à tela de Dados fiscais (ciclo)
-    if (leitura?.tipo === "configuracao") return redirecionar(new URL("/sem-permissao", req.url));
+    if (leitura?.tipo === "configuracao" || leitura?.tipo === "formulario") return redirecionar(new URL("/sem-permissao", req.url));
+    // Assinatura do Frivo em atraso depois da carência: somente leitura para a empresa toda, menos a própria conta e a
+    // assinatura (para pagar). As telas abrem; nada é apagado (lib/assinatura/bloqueio)
+    // (exportar em massa sai por POST: a ação vem no corpo, lido só neste caso)
+    const acaoDoCorpo = precisaDaAcaoDoCorpo(pathname, req.method, req.auth.user)
+      ? await req.clone().json().then((b: { acao?: unknown } | null) => b?.acao, () => undefined)
+      : undefined;
+    const assinatura = decisaoAssinatura(pathname, req.method, req.auth.user, acaoDoCorpo);
+    if (assinatura) {
+      return assinatura.api
+        ? NextResponse.json({ erro: MENSAGEM_ASSINATURA_BLOQUEADA }, { status: 403 })
+        : new NextResponse(MENSAGEM_ASSINATURA_BLOQUEADA, { status: 403 });
+    }
   }
 
   // Modo técnico: o técnico puro fica no app de campo (Meu dia · Agenda · Perfil); o resto do

@@ -62,6 +62,8 @@ import Link from "next/link";
 import { DICA_MODO, DICA_SEM_MODO, MODOS_MATERIAIS_CAMPO, ROTULO_CAMPO_CONTRATO, ROTULO_MODO, ROTULO_SEM_MODO, modoPadraoDoContrato, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { CONTRATO_OPCOES_ATIVAS, semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
 import { STATUS_CONTRATO_NOVO } from "@/lib/contratos/vigencia";
+import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
+import { OPCOES_DIA_DO_MES } from "@/lib/orcamentos/recorrencia";
 
 // Endereço novo no contrato: campos do cadastro rápido de unidade + bairro/complemento (o painel antigo os tinha)
 const CAMPOS_UNIDADE_CONTRATO: CampoRapido[] = [
@@ -98,6 +100,8 @@ export interface ContratoComRelacoes extends SemDecimal<Contrato> {
 
 interface ContratoFormProps {
   initialData?: ContratoComRelacoes;
+  /** A versão que a tela abriu: o servidor recusa gravar por cima do que outra pessoa mudou (lib/contratos/versao-server) */
+  versao?: string;
   /** Contratos (itens, 15/12): o catálogo de serviços ativos da empresa (lib/contratos/itens-server) */
   catalogoServicos?: CatalogoItem[];
   /** COM-1.2: o vendedor do contrato (travado, com o "Trocar" para quem pode), mostrado no cabeçalho */
@@ -162,10 +166,11 @@ const CAMPOS_MAIS_OPCOES = ["tipo", "ajusteFinsDeSemana", "nfseReferencia", "fat
  * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
  * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null }: ContratoFormProps) {
+export function ContratoForm({ initialData, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isEditing = !!initialData;
+  const versaoAberta = useRef(versao);
   const doOrcamento = isEditing ? null : doOrcamentoProp ?? null;
   // Duplicar: o modelo preenche o novo como a edição preenche o gravado (sem o que é só do contrato de origem)
   const modelo = isEditing || doOrcamento ? null : modeloProp ?? null;
@@ -188,8 +193,9 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
   const [responsaveis, setResponsaveis] = useState<ResponsavelItem[]>([]);
   const [clienteIdSelecionado, setClienteIdSelecionado] = useState(base?.clienteId ?? clienteIdParam);
   // Anotações 03/12: os itens oferecem só o que o cliente pode ver (sem tabela, o catálogo geral; com tabela, os dela
-  // primeiro; exclusivo de outra tabela, nunca — o já gravado fica). lib/precos/catalogo-cliente
-  const { tabela: tabelaDoCliente, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteIdSelecionado || null);
+  // primeiro; exclusivo de outra tabela, nunca — o já gravado fica). lib/precos/catalogo-cliente. Frente F: na edição, a
+  // tabela do próprio contrato (se tiver) vale no lugar da do cliente
+  const { tabela: tabelaDoCliente, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteIdSelecionado || null, initialData?.id ?? null);
   // Anotações 01/12 (D): a ART vem do cadastro único (o número digitado antes fica como "sem cadastro" até escolher)
   const [artSel, setArtSel] = useState<{ id: string | null; numero: string | null }>({ id: initialData?.artItens?.[0]?.artId ?? null, numero: initialData?.artNumero ?? null });
   // Trocou o cliente: a ART escolhida era do outro cliente
@@ -526,6 +532,7 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
       origemOrcamentoId: doOrcamento?.orcamentoId ?? null,
       // D2: onde vale o valor novo (só quando a pergunta apareceu)
       ...(aplicarValor ? { aplicarValor } : {}),
+      ...(isEditing && versaoAberta.current ? { versao: versaoAberta.current } : {}),
     };
     try {
       const url = isEditing ? `/api/contratos/${initialData!.id}` : "/api/contratos";
@@ -539,9 +546,13 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
         const e = erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao salvar contrato.");
         const doPrazo = Object.entries(e.campos).find(([k]) => k === "prazosAtendimento" || k.startsWith("prazosAtendimento."));
         if (doPrazo) setErroPrazos(doPrazo[1]);
+        setPerguntaValor(null);
         return;
       }
       const saved = await res.json().catch(() => ({}));
+      if (saved?.versao) versaoAberta.current = saved.versao;
+      // FX-17: o botão Salvar não é o envio do formulário; sem isto, "Sair sem salvar?" perguntava depois de salvar
+      marcarFormularioSalvo();
       // Anotações 02/12: "Salvar" volta para a VISUALIZAÇÃO do contrato (o criado também); "Salvar e continuar"
       // segue no formulário (o criado abre na edição dele)
       const id = isEditing ? initialData!.id : saved?.id;
@@ -628,10 +639,10 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
   return (
     <ErrosDoFormulario valor={erros}>
     <form ref={erros.ref} onSubmit={salvar} className="min-h-full -m-6 bg-surface-page p-4 sm:p-6" noValidate>
-      <div className="max-w-7xl mx-auto space-y-5">
+      <div className="space-y-5">
         {/* Cabeçalho fixo */}
         <div className="sticky top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-surface-page/90 backdrop-blur border-b border-surface-border">
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3 flex-wrap min-w-0">
               <h1 className="text-xl font-bold text-ink truncate">{titulo}</h1>
               {/* O status muda pela visualização do contrato (ação, como o inativar do cliente); aqui é informação */}
@@ -768,8 +779,10 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
                 {PERIODICIDADES_COBRANCA.map((v) => (<option key={v} value={v}>{LABELS_PERIODICIDADE[v] ?? v}</option>))}
               </Select>
             </FormField>
-            <FormField label="Dia da geração das cobranças" hint="1 a 28" dica="Dia do mês em que a cobrança é gerada (a medição). Em branco, vale o dia de faturamento do cliente." name="diaFaturamento">
-              <Input {...register("diaFaturamento")} type="number" min={1} max={28} placeholder="1" />
+            <FormField label="Dia da geração das cobranças" dica="Dia do mês em que a cobrança é gerada (a medição), de 1 a 30 ou o último dia do mês. Em branco, vale o dia de faturamento do cliente." name="diaFaturamento">
+              <Select {...register("diaFaturamento")} placeholder="Dia de faturamento do cliente" data-dia-geracao>
+                {OPCOES_DIA_DO_MES.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+              </Select>
             </FormField>
             <FormField
               label={passo > 1 ? "Valor da cobrança (R$)" : "Valor mensal (R$)"}
@@ -928,7 +941,7 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
             )}
             <ToggleSwitch
               label="Emitir e enviar o boleto sozinho"
-              dica="Com a NF autorizada (automática ou manual), o boleto do Banco Inter de cada cobrança da medição é emitido e enviado por e-mail ao cliente. Cobrança com boleto não ganha outro. Pede também a permissão Financeiro › Contas a receber."
+              dica="Com a NF autorizada (automática ou manual), o boleto de cada cobrança da medição é emitido no banco ligado e enviado por e-mail ao cliente. Cobrança com boleto não ganha outro. Pede também a permissão Financeiro › Contas a receber."
               checked={emitirBoletoAutoVal}
               onChange={(v) => setValue("emitirBoletoAuto", v, { shouldDirty: true })}
               disabled={!podeBoletoAuto || !faturamentoAutomaticoVal}

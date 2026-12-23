@@ -11,12 +11,12 @@ import { PainelBusca, RecebidasLista, TopoRecebidas } from "@/components/fiscal/
 
 export const metadata: Metadata = { title: "Notas recebidas" };
 
-const AJUDA = "As NFS-e emitidas contra o CNPJ da empresa, trazidas todo dia. Cada nota vira uma conta a pagar.";
+const AJUDA = "As NFS-e e as NF-e emitidas contra o CNPJ da empresa, trazidas todo dia. A NF-e pede a manifestação.";
 
 /**
  * Financeiro › Notas recebidas (paridade com o Conta Azul): as notas de serviço que os fornecedores emitiram contra a
  * empresa, buscadas no PlugNotas (rotina diária e "Atualizar lista"), por período de emissão, com o XML e o PDF.
- * Módulo NFS-e (o certificado e o emitente moram lá); ver = Financeiro › visualizar; ligar a busca = Financeiro › Fiscal.
+ * Módulo NFS-e (o certificado e o emitente moram lá); ver = Financeiro › visualizar; ligar e atualizar a busca = Financeiro › Fiscal.
  */
 export default async function NotasRecebidasPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -27,23 +27,27 @@ export default async function NotasRecebidasPage({ searchParams }: { searchParam
   const podeAtivar = grava && pode(u.permissoes, "financeiro", "fiscal", u.role);
   // PR2: Gerar e Vincular criam ou ligam conta a pagar (o mesmo da Nova despesa) e pedem o módulo Financeiro
   const podeLancar = grava && pode(u.permissoes, "financeiro", "fluxoCaixa", u.role) && await temModulo(u.empresaId, "financeiro");
+  // PR4: a NF-e vira nota de compra (o mesmo do Importar NF de compra: Estoque › gerenciar e o módulo Estoque)
+  const podeGerarCompra = grava && pode(u.permissoes, "estoque", "gerenciar", u.role) && await temModulo(u.empresaId, "estoque");
   const dados = await carregarRecebidas(u.empresaId, sp);
   const filtrando = !!(dados.filtros.q || dados.filtros.situacao);
 
   return (
     <ListaUrl chave="notas-recebidas" paramBusca="q" qAtual={dados.filtros.q}>
       <div className="space-y-3" data-notas-recebidas>
-        <TopoRecebidas total={dados.total} podeAtualizar={grava && dados.busca.ativa} ajuda={<Dica texto={AJUDA} rotulo="Notas recebidas" lado="direita" />} />
+        <TopoRecebidas total={dados.total} podeAtualizar={podeAtivar && dados.busca.ativa} ajuda={<Dica texto={AJUDA} rotulo="Notas recebidas" lado="direita" />}
+          podeReprocessar={podeAtivar && dados.busca.ativa && dados.nfeLigada} />
         <PainelBusca busca={dados.busca} podeAtivar={podeAtivar} />
         <RecebidasLista
-          notas={dados.notas} periodo={dados.filtros.periodo} podeLancar={podeLancar}
+          notas={dados.notas} periodo={dados.filtros.periodo} podeLancar={podeLancar} podeManifestar={podeAtivar} podeGerarCompra={podeGerarCompra}
+          tipo={dados.filtros.tipo} porTipo={dados.porTipo}
           vazio={filtrando
             ? <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
                 <p className="text-sm font-medium text-ink">Nenhuma nota encontrada</p>
                 {dados.filtros.q && <p className="text-xs text-ink-muted">Nada combina com “{dados.filtros.q}”.</p>}
                 <LimparBuscaUrl />
               </div>
-            : <ListaVazia mensagem={dados.busca.ativa ? "Nenhuma nota recebida neste período." : "Nenhuma nota recebida ainda."} />}
+            : <ListaVazia mensagem={dados.busca.ativa ? `Nenhuma ${dados.filtros.tipo === "NFE" ? "NF-e" : "NFS-e"} recebida neste período.` : "Nenhuma nota recebida ainda."} />}
           paginacao={<PaginacaoUrl total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} rotulo="notas" />}
         />
       </div>

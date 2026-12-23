@@ -294,7 +294,7 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — PR 5: alarmes, resposta autom
       const r = await chamar(rota, "GET");
       expect(r.json).toEqual({
         preferencias: { alarmes: { semRespostaMin: 30, semOsMin: 120 }, respostaAutomatica: { ativa: false, texto: null } },
-        textoSugerido: "Recebemos sua mensagem. Nosso atendimento retorna a partir das 7h30.",
+        textoSugerido: "Mensagem recebida. O atendimento retorna a partir das 7h30.",
         horario: "segunda a sexta, das 7h30 às 17h30",
       });
       await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { horarioComercial: null } });
@@ -333,8 +333,8 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — PR 5: alarmes, resposta autom
       await prefs("e1", { respostaAutomatica: { ativa: true, texto: null } });
       await receber("wamid.AUTO1", br("2027-04-07T21:10:00"));
       let s = await saidas();
-      expect(s.map((m: any) => [m.texto, m.autorId, m.status])).toEqual([["Recebemos sua mensagem. Nosso atendimento retorna a partir das 8h.", null, "ENVIADA"]]);
-      expect(enviosMeta().at(-1)).toMatchObject({ auth: `Bearer ${T1}`, corpo: { to: CLI, type: "text", text: { body: "Recebemos sua mensagem. Nosso atendimento retorna a partir das 8h." } } });
+      expect(s.map((m: any) => [m.texto, m.autorId, m.status])).toEqual([["Mensagem recebida. O atendimento retorna a partir das 8h.", null, "ENVIADA"]]);
+      expect(enviosMeta().at(-1)).toMatchObject({ auth: `Bearer ${T1}`, corpo: { to: CLI, type: "text", text: { body: "Mensagem recebida. O atendimento retorna a partir das 8h." } } });
       await receber("wamid.AUTO2", br("2027-04-08T06:30:00")); // madrugada: a mesma noite
       expect(await saidas()).toHaveLength(1);
       await receber("wamid.AUTO3", br("2027-04-08T10:00:00")); // de dia
@@ -346,7 +346,7 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — PR 5: alarmes, resposta autom
       await prefs("e1", { respostaAutomatica: { ativa: true, texto: "Volto amanhã cedo." } });
       await receber("wamid.AUTO4", br("2027-04-08T19:00:00"));
       s = await saidas();
-      expect(s.map((m: any) => m.texto)).toEqual(["Recebemos sua mensagem. Nosso atendimento retorna a partir das 8h.", "Volto amanhã cedo."]);
+      expect(s.map((m: any) => m.texto)).toEqual(["Mensagem recebida. O atendimento retorna a partir das 8h.", "Volto amanhã cedo."]);
     });
 
     it("não sai se uma pessoa da equipe já respondeu nesta noite", async () => {

@@ -94,7 +94,9 @@ describe("b) satisfação = média do aceite das OS", () => {
     const lista = fonte("app/(dashboard)/clientes/page.tsx");
     expect(lista).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150 }');
     // PJ4.2 (decisão 14): com o usuário (o "Ver só os próprios" em OS conta só as OS dele)
-    expect(lista).toContain("const satisfacao = await satisfacaoDosClientes(empresaId, clientes.map((c) => c.id), session.user);");
+    // (na 2ª onda da abertura, junto com as visitas e o status financeiro: docs/performance-abertura-telas.md)
+    expect(lista).toContain("const idsDaPagina = clientes.map((c) => c.id);");
+    expect(lista).toContain("satisfacaoDosClientes(empresaId, idsDaPagina, session.user),");
     expect(lista).toContain("satisfacao: <SatisfacaoCelula resumo={satisfacao.get(c.id)} />,");
     expect(lista).not.toContain("c.satisfacao");
   });
@@ -147,7 +149,7 @@ describe("c) sino: cada um recebe o que é dele", () => {
     expect(rota).toContain("const e = escopoDoSino({ permissoes, role, restrito: escopoTecnico.restrito });");
     expect(rota).toContain("contarSino({ empresaId, usuarioId, escopo: e,");
     expect(rota + contagem).not.toMatch(/\bpode\(/);
-    expect(contagem).toContain("{ separarNotaBaixa: e.notaBaixa }");
+    expect(contagem).toContain("{ separarNotaBaixa: e.notaBaixa, escopo: eo }");
     // o total soma os avisos do número (lib/alertas/lidos), a nota baixa entre eles
     expect(contagem).toContain("total: totalDoSino(contagem)");
     expect(fonte("lib/alertas/lidos.ts")).toContain('avaliacoesBaixas: "avaliacaoBaixaOsId"');

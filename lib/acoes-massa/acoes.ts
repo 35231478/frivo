@@ -22,10 +22,12 @@ export const ENTIDADES = [
   "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo", "fornecedores", "centros-custo", "categorias-produto", "kits-material",
   // Etiquetas QR (lib/qrcodes/regras.ts)
   "qrcodes",
+  // Faturas: só seleção e exportar (cancelar segue pelo detalhe, um a um)
+  "faturas",
 ] as const;
 export type Entidade = (typeof ENTIDADES)[number];
 
-export const ACOES_ITEM = ["inativar", "reativar", "gerar-qr", "aplicar-fiscal", "definir-categoria", "cancelar"] as const;
+export const ACOES_ITEM = ["inativar", "reativar", "gerar-qr", "aplicar-fiscal", "definir-categoria", "cancelar", "emitir-nfse"] as const;
 export type AcaoItem = (typeof ACOES_ITEM)[number];
 
 /** Por requisição: acima disso o servidor recusa (evita timeout). A tela manda em partes menores. */
@@ -60,6 +62,10 @@ export interface DefAcao {
   formulario?: "fiscal-servico" | "categoria-produto";
   /** Resultado: "12 aplicados" (padrão: "12 feitas") */
   resultado?: [singular: string, plural: string];
+  /** O título do modal e o botão de confirmar, antes do número (padrão: o rótulo): "Emitir NFS-e de" 2 faturas */
+  titulo?: string;
+  /** Quantos registros a tela manda por requisição (padrão TAMANHO_PARTE). Menor na ação que fala com outro sistema */
+  tamanhoParte?: number;
 }
 
 export interface DefEntidade {
@@ -67,6 +73,8 @@ export interface DefEntidade {
   singular: string;
   plural: string;
   acoes: Partial<Record<AcaoItem, DefAcao>>;
+  /** A permissão que abre a lista, quando não é "<modulo> › visualizar" (faturas: "Financeiro › Faturas") */
+  verLista?: Requisito;
 }
 
 export const ENTIDADE: Record<Entidade, DefEntidade> = {
@@ -188,6 +196,18 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
       },
     },
   },
+  faturas: {
+    modulo: "financeiro", verLista: ["financeiro", "medicoes"], singular: "fatura", plural: "faturas",
+    acoes: {
+      // Lacuna do Conta Azul ("Gerar notas fiscais" na lista de vendas de serviço): a emissão de sempre, fatura a fatura
+      // (lib/nfse/emitir-lote-server). De 10 em 10, porque cada nota passa pelo PlugNotas
+      "emitir-nfse": {
+        rotulo: "Emitir NFS-e", feito: "enviadas", permissao: [["financeiro", "fiscal"]], resultado: ["fatura com nota enviada", "faturas com nota enviada"],
+        tamanhoParte: 10, titulo: "Emitir NFS-e de",
+        impacto: "Cada fatura passa pela mesma emissão do botão \"Emitir NFS-e\" dela, no ambiente do emitente (homologação ou produção, como está em Dados fiscais). A fatura que ainda não foi aprovada, que já tem nota ou em que falta algum dado não emite: ela aparece no resultado com o motivo, e as outras seguem.",
+      },
+    },
+  },
 };
 
 /** Ações em massa de um cadastro padronizado: inativar/reativar com a permissão do registro. */
@@ -209,7 +229,7 @@ function acoesCadastro(singular: string, plural: string, feminino = false, requi
 
 /** Exportar: ver a lista + "Relatórios › Exportar". */
 export function requisitosExportar(entidade: Entidade): Requisito[][] {
-  return [[[ENTIDADE[entidade].modulo, "visualizar"]], [["relatorios", "exportar"]]];
+  return [[verLista(entidade)], [["relatorios", "exportar"]]];
 }
 
 /**
@@ -227,7 +247,12 @@ export function podeExportar(permissoes: Permissoes | null | undefined, role: st
 }
 
 export function podeVerLista(permissoes: Permissoes | null | undefined, role: string | undefined, entidade: Entidade) {
-  return pode(permissoes, ENTIDADE[entidade].modulo, "visualizar", role);
+  const [m, a] = verLista(entidade);
+  return pode(permissoes, m, a, role);
+}
+
+function verLista(entidade: Entidade): Requisito {
+  return ENTIDADE[entidade].verLista ?? [ENTIDADE[entidade].modulo, "visualizar"];
 }
 
 /** O perfil tem alguma ação em massa nesta lista? (sem nenhuma, a lista não mostra checkboxes) */

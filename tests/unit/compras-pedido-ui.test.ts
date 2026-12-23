@@ -85,7 +85,7 @@ const campo = (nome: string, i = 0) => $$<HTMLInputElement>(`[data-campo="${nome
 
 const PEDIDO: PedidoTela = {
   id: "pc1", numero: "PCI-2026-0002", status: "SOLICITADO", statusEm: "2026-10-27T12:00:00Z", criadoEm: "2026-10-27T12:00:00Z",
-  prazoNecessario: "2026-11-05", observacao: "Urgente", motivo: null, tokenPublico: "tok1",
+  prazoNecessario: "2026-11-05", observacao: "Urgente", motivo: null, tokenPublico: "tok1", versao: "v1",
   solicitante: { id: "u1", nome: "Ana" }, comprador: { id: "uComp", nome: "Paulo Compras" },
   fornecedor: { id: "fFrig", nome: "Frigelar", email: "vendas@frigelar.com.br", telefone: "1133334444", ativo: true },
   origem: { tipo: "OS", os: { id: "os1", numero: "OS-2026-0012" }, orcamento: { id: "o1", codigo: "ORC-2026-0003" } },
@@ -269,12 +269,12 @@ describe("painel do pedido", () => {
   it("WhatsApp recusado: a aba aberta fecha e o erro aparece", async () => {
     const aba = { closed: false, opener: {}, location: { href: "" }, close: vi.fn() };
     vi.stubGlobal("open", vi.fn(() => aba));
-    respostas["POST /api/pedidos-compra/pc1/enviar"] = { status: 409, corpo: { erro: "Pedido cancelado: não dá mais para enviar ao fornecedor." } };
+    respostas["POST /api/pedidos-compra/pc1/enviar"] = { status: 409, corpo: { erro: "Pedido cancelado: o envio ao fornecedor não é mais possível." } };
     const { PedidoPainel } = await import("@/components/compras/pedido-painel");
     await renderizar(createElement(PedidoPainel, { inicial: PEDIDO }));
     await clicar($("[data-enviar-whatsapp-pc]"));
     expect(aba.close).toHaveBeenCalled();
-    expect(avisos.toasts).toEqual([["Pedido cancelado: não dá mais para enviar ao fornecedor.", "erro"]]);
+    expect(avisos.toasts).toEqual([["Pedido cancelado: o envio ao fornecedor não é mais possível.", "erro"]]);
   });
 
   it("Baixar PDF abre o PC público para imprimir e registra; e-mail enviado avisa", async () => {

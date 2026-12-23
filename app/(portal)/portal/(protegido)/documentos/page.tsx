@@ -1,3 +1,4 @@
+import { numeroArt } from "@/lib/arts/rotulo";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession, exigePermissao, locaisDoPortal } from "@/lib/portal-server";
@@ -66,7 +67,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
       orderBy: { criadoEm: "desc" },
     }),
     // PMOC PR C (C1): os planos publicados dos locais do cliente (as OS do plano só com "Ver OS")
-    modulos.pmoc ? planosDoPortal(user.empresaId, user.clienteId, { verOS: exigePermissao(sessao, "verOS"), locais: meusLocais }, agora) : Promise.resolve([]),
+    modulos.pmoc ? planosDoPortal(user.empresaId, user.clienteId, { verOS: exigePermissao(sessao, "verOS"), locais: meusLocais, comDocumentoDeOutroLocal: true }, agora) : Promise.resolve([]),
   ]);
 
   const arts = contratos.filter((c) => c.artNumero);
@@ -126,7 +127,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
         {arts.length > 0 && (
           <PortalSecao titulo="ARTs" corpo="lista" data-documentos-arts>
             {arts.map((c) => (
-              <PortalLinha key={c.id} principal={`ART ${c.artNumero}`} apoio={`Contrato ${c.numero}${c.responsavelTecnico ? ` · ${c.responsavelTecnico.nome}${registroCompletoRt(c.responsavelTecnico) ? ` (${registroCompletoRt(c.responsavelTecnico)})` : ""}` : ""}`} />
+              <PortalLinha key={c.id} principal={`ART ${numeroArt(c.artNumero!)}`} apoio={`Contrato ${c.numero}${c.responsavelTecnico ? ` · ${c.responsavelTecnico.nome}${registroCompletoRt(c.responsavelTecnico) ? ` (${registroCompletoRt(c.responsavelTecnico)})` : ""}` : ""}`} />
             ))}
           </PortalSecao>
         )}

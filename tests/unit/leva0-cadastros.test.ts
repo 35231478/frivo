@@ -107,7 +107,7 @@ async function chamar(carregar: () => Promise<any>, metodo: string, params: Para
 const linha = (m: string, id: string) => db.t[m].find((r) => r.id === id)!;
 const criou = (m: string) => db.escritas.some((e) => e.startsWith(`${m}.create`));
 
-const REF = /inválido\(a\)\./; // mensagem do validarRefEmpresa (não confundir com "Dados inválidos" do schema)
+const REF = /: opção inválida\. Escolha de novo\./; // mensagem do validarRefEmpresa (não confundir com "Dados inválidos" do schema)
 const atividade = () => import("@/app/api/ordens/[id]/atividades/[atividadeId]/route");
 const atividades = () => import("@/app/api/ordens/[id]/atividades/route");
 const execucao = () => import("@/app/api/ordens/[id]/atividades/[atividadeId]/execucao/route");
@@ -202,9 +202,9 @@ describe("3. formulários", () => {
   });
 
   it("tipo de OS de outra empresa é recusado (PUT e POST)", async () => {
-    expect((await chamar(formulario, "PUT", { id: "f1" }, { tipoOsId: "toB" })).json.erro).toBe("Tipo de OS inválido(a).");
+    expect((await chamar(formulario, "PUT", { id: "f1" }, { tipoOsId: "toB" })).json.erro).toBe("Tipo de OS: opção inválida. Escolha de novo.");
     expect(linha("formularioTemplate", "f1").tipoOsId).toBe("to1");
-    expect((await chamar(formularios, "POST", {}, { nome: "Novo", tipoOsId: "toB" })).json.erro).toBe("Tipo de OS inválido(a).");
+    expect((await chamar(formularios, "POST", {}, { nome: "Novo", tipoOsId: "toB" })).json.erro).toBe("Tipo de OS: opção inválida. Escolha de novo.");
     expect(criou("formularioTemplate")).toBe(false);
   });
 
@@ -228,7 +228,7 @@ describe("3. formulários", () => {
   it("execução: formulário inativo some se a atividade não o usou; se já tem respostas, aparece sem ser obrigatório", async () => {
     let r = await chamar(execucao, "GET", { id: "os1", atividadeId: "a2" });
     expect(r.json.equipamentos[0].formulario).toBeNull();
-    db.t.respostaFormularioEquipamento.push({ id: "r1", atividadeId: "a2", equipamentoId: "eqp1", formularioId: "f1", campoId: "c1", resposta: "x" });
+    db.t.respostaFormularioEquipamento.push({ id: "r1", empresaId: "e1", atividadeId: "a2", equipamentoId: "eqp1", formularioId: "f1", campoId: "c1", resposta: "x" });
     r = await chamar(execucao, "GET", { id: "os1", atividadeId: "a2" });
     expect(r.json.equipamentos[0].formulario).toMatchObject({ id: "f1", obrigatorioConcluir: false });
   });
@@ -286,7 +286,7 @@ describe("4. isolamento entre empresas", () => {
       const base = { tipoPessoa: "JURIDICA", nome: "Cliente A", cpfCnpj: "12345678000199" };
       const r = await chamar(clientes, "PUT", { id: "c1" }, { ...base, tabelaPrecoId: "tabB" });
       expect(r.status).toBe(400);
-      expect(r.json.erro).toBe("Tabela de preço inválido(a).");
+      expect(r.json.erro).toBe("Tabela de preço: opção inválida. Escolha de novo.");
       expect(linha("cliente", "c1").tabelaPrecoId).toBeNull();
       expect((await chamar(clientes, "PUT", { id: "c1" }, { ...base, tabelaPrecoId: "tabA" })).status).toBe(200);
       expect(linha("cliente", "c1").tabelaPrecoId).toBe("tabA");
@@ -298,16 +298,16 @@ describe("4. isolamento entre empresas", () => {
     it("orçamento: catalogoId e cliente", async () => {
       const orcamentos = () => import("@/app/api/orcamentos/route");
       const item = (catalogoId: string) => ({ catalogoId, descricao: "Limpeza", quantidade: 1, valorUnitario: 100 });
-      expect((await chamar(orcamentos, "POST", {}, { nome: "Orç. teste", clienteId: "c1", servicos: [item("sB")] })).json.erro).toBe("Serviço do catálogo inválido(a).");
-      expect((await chamar(orcamentos, "POST", {}, { nome: "Orç. teste", clienteId: "c1", produtos: [item("pB")] })).json.erro).toBe("Produto do catálogo inválido(a).");
-      expect((await chamar(orcamentos, "POST", {}, { nome: "Orç. teste", clienteId: "cB", servicos: [item("sA")] })).json.erro).toBe("Cliente inválido(a).");
+      expect((await chamar(orcamentos, "POST", {}, { nome: "Orç. teste", clienteId: "c1", servicos: [item("sB")] })).json.erro).toBe("Serviço do catálogo: opção inválida. Escolha de novo.");
+      expect((await chamar(orcamentos, "POST", {}, { nome: "Orç. teste", clienteId: "c1", produtos: [item("pB")] })).json.erro).toBe("Produto do catálogo: opção inválida. Escolha de novo.");
+      expect((await chamar(orcamentos, "POST", {}, { nome: "Orç. teste", clienteId: "cB", servicos: [item("sA")] })).json.erro).toBe("Cliente: opção inválida. Escolha de novo.");
       expect(criou("orcamento")).toBe(false);
     });
 
     it("atividade: tipoOsId (criar e editar)", async () => {
       const r = await chamar(atividades, "POST", { id: "os1" }, { titulo: "Nova", tipoOsId: "toB", tecnicoIds: ["t2"] });
       expect(r.status).toBe(400);
-      expect(r.json.erro).toBe("Tipo de OS inválido(a).");
+      expect(r.json.erro).toBe("Tipo de OS: opção inválida. Escolha de novo.");
       expect(criou("atividadeOs")).toBe(false);
       expect((await chamar(atividade, "PUT", { id: "os1", atividadeId: "a2" }, { tipoOsId: "toB" })).status).toBe(400);
       expect(linha("atividadeOs", "a2").tipoOsId).toBe("to1");
@@ -332,7 +332,7 @@ describe("4. isolamento entre empresas", () => {
 
     it("checklist de veículo: modelo de outra empresa e item de outro modelo", async () => {
       const checklists = () => import("@/app/api/checklists/route");
-      expect((await chamar(checklists, "POST", {}, { veiculoId: "v1", templateId: "ckB", itens: [] })).json.erro).toBe("Modelo de checklist inválido(a).");
+      expect((await chamar(checklists, "POST", {}, { veiculoId: "v1", templateId: "ckB", itens: [] })).json.erro).toBe("Modelo de checklist: opção inválida. Escolha de novo.");
       expect((await chamar(checklists, "POST", {}, { veiculoId: "v1", templateId: "ckA", itens: [{ itemTemplateId: "iB" }] })).json.erro).toBe("Item de checklist inválido.");
       expect(criou("checklistPreenchido")).toBe(false);
       expect((await chamar(checklists, "POST", {}, { veiculoId: "v1", templateId: "ckA", itens: [{ itemTemplateId: "iA", valor: "OK" }] })).status).toBe(201);
@@ -346,7 +346,7 @@ describe("4. isolamento entre empresas", () => {
       await expect(validarRefEmpresa("cargo", "", "e1", "Cargo")).resolves.toBeUndefined();
       await expect(validarRefEmpresa("cargo", "cargoA", "e1", "Cargo")).resolves.toBeUndefined();
       await expect(validarRefEmpresa("cargo", "cargoB", "e1", "Cargo")).rejects.toBeInstanceOf(ErroRefEmpresa);
-      await expect(validarRefEmpresa("cargo", "nao-existe", "e1", "Cargo")).rejects.toThrow("Cargo inválido");
+      await expect(validarRefEmpresa("cargo", "nao-existe", "e1", "Cargo")).rejects.toThrow("Cargo: opção inválida");
       await expect(validarRefsEmpresa("tipoOs", ["to1", "to1", null], "e1", "Tipo")).resolves.toBeUndefined();
       await expect(validarRefsEmpresa("tipoOs", ["to1", "toB"], "e1", "Tipo")).rejects.toBeInstanceOf(ErroRefEmpresa);
     });

@@ -137,7 +137,7 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
   return (
     <div className="space-y-2" data-sem-aviso>
       <p className="text-xs text-ink-muted mb-1">
-        Acesso de cada contato ao portal. Ao liberar, o convite segue por e-mail; a senha provisória aparece uma vez.
+        Ao liberar, o convite segue por e-mail. A senha provisória aparece uma vez.
       </p>
       {acessos && <LimiteDeAcessos clienteId={clienteId} acessos={acessos} onSalvo={() => setRecarga((r) => ({ ...r, limite: r.limite + 1 }))} />}
       {acessos && <Autogestao clienteId={clienteId} ligada={acessos.autogestao === true} onSalvo={(v) => setAcessos((a) => (a ? { ...a, autogestao: v } : a))} />}

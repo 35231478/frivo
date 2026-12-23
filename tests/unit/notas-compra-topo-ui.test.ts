@@ -57,6 +57,18 @@ describe("Notas de compra: o alto da lista", () => {
     expect($("[data-gaveta-importar-xml] [data-upload-xml]")).toBeTruthy();
   });
 
+  it("Notas recebidas (PR4): a seta do botão leva às NF-e que chegam sozinhas; sem a busca, o botão fica simples", async () => {
+    await montar({ verRecebidas: true });
+    await clicar($("[data-novo-opcoes]"));
+    const opcao = $("[data-importar-automatico]");
+    expect(txt(opcao)).toBe("Importar automaticamente");
+    expect(opcao?.getAttribute("href")).toBe("/financeiro/notas-recebidas?tipo=nfe");
+    act(() => root.unmount()); caixa.remove();
+    await montar();
+    expect($("[data-botao-novo-dividido]")).toBeNull();
+    expect($("[data-importar-xml]")).toBeTruthy();
+  });
+
   it("ES-07: vindo do Estoque (?importar=1), a gaveta já abre; fechar tira o parâmetro e mantém os filtros", async () => {
     nav.qs = "importar=1&status=IMPORTADA";
     await montar();

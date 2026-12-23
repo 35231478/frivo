@@ -73,6 +73,8 @@ describe("catálogo do painel", () => {
     expect(h("atividadesEsquecidas", { atividadesEsquecidas: 1, atividadeEsquecidaOsId: null })).toBe("/ordens");
     expect(h("contasPagarHoje", {})).toBe(`/financeiro/contas-pagar?${CONTAS_HOJE}`);
     expect(h("contasReceberHoje", {})).toBe("/financeiro/contas-receber?card=VENCE_HOJE&periodo=hoje");
+    expect(h("contasPagarVencidas", {})).toBe("/financeiro/contas-pagar?card=VENCIDO&periodo=todos");
+    expect(h("contasReceberVencidas", {})).toBe("/financeiro/contas-receber?card=VENCIDO&periodo=todos");
   });
 
   it("número que não veio (resposta de versão anterior) conta como zero; as contas sem 'foraDoNumero' também", () => {
@@ -92,11 +94,15 @@ describe("catálogo do painel", () => {
       documentosVencendo: "veiculos",
       pmocsVencendo: "pmoc", pmocOsAtrasadas: "pmoc", ocorrenciasNovas: "pmoc", obrasAtrasadas: "projetos", medicoesAEmitir: "medicoesObra", medicoesAguardando: "medicoesObra",
       // Projetos O-3 (PR C): os avisos de custo da obra, para quem vê o custo
-      osObraSemMaterial: "custoObra", notasSemObra: "custoObra", obrasCustoAcima: "custoObra",
+      osObraSemMaterial: "custoObra", notasSemObra: "notasSemObra", obrasCustoAcima: "custoObra",
       laudosVencidos: "pmoc", laudosAusentes: "pmoc", laudosVencendo: "pmoc", orcamentosVencendo: "orcamentosVencendo", osAFaturar: "osAFaturar", faturasAuto: "osAFaturar",
       // R5: o orçamento a fazer (no prazo e vencido), para quem faz orçamento
       orcamentosAFazer: "orcamentosAFazer", orcamentosAFazerVencidos: "orcamentosAFazer",
+      // Rotinas: rotina automática com falha, para o administrador (Configurações › Gerenciar)
+      rotinasComFalha: "rotinas",
       despesasCampo: "despesasCampo", contasPagarHoje: "contasPagarHoje",
+      // Lacunas do Conta Azul: as vencidas, para quem vê as contas do dia
+      contasPagarVencidas: "contasPagarHoje", contasReceberVencidas: "contasReceberHoje",
       contasReceberHoje: "contasReceberHoje", estoqueNegativoCampo: "estoqueNegativoCampo", pedidosCliente: "pedidosCliente",
       // PC-2: os pedidos do portal para conferir (quem vê OS, como o pedido do cliente)
       pedidosConferir: "pedidosCliente",
@@ -118,8 +124,10 @@ describe("catálogo do painel", () => {
       conferenciaMateriais: "conferenciaMateriais",
       // Pedido da sessão App: o "Cheguei" que não avisou o cliente (quem vê OS)
       avisosChegada: "avisosChegada",
-      // Boletos A5: o certificado do banco (quem configura o banco ou emite boleto)
+      // Boletos A5: o certificado do banco (quem configura o banco)
       certificadoBancoVencido: "certificadoBanco", certificadoBancoVencendo: "certificadoBanco",
+      // O certificado digital A1 (quem cuida de Dados fiscais: Financeiro › Fiscal, fora do somente leitura)
+      certificadoDigitalVencido: "certificadoDigital", certificadoDigitalVencendo: "certificadoDigital",
       // Anotação do Edione: equipamento com dado alterado em campo, a conferir (quem confere o cadastro)
       cadastrosAConferir: "cadastrosAConferir",
       // Retorno programado: a manutenção a confirmar com o cliente (quem cuida dos retornos)
@@ -134,8 +142,10 @@ describe("as regras novas como where", () => {
   it("OS sem técnico: em aberto, com atividade em aberto sem técnico ou sem atividade (a cancelada não conta)", () => {
     expect(ATIVIDADE_EM_ABERTO).toEqual(["AGENDADA", "EM_ANDAMENTO"]);
     // 20/11/2026, 12:00 em Brasília: o mês corrente vai até 01/12/2026 00:00 de Brasília (03:00 UTC)
+    // Empresa grande (12/2026): a lista dos status em aberto no lugar de "fora dos finais" (o banco usa o índice); as
+    // duas formas são a mesma enquanto em aberto + finais cobrirem o enum (tests/unit/os-em-aberto-status)
     expect(whereOsSemTecnico(new Date("2026-11-20T15:00:00.000Z"))).toEqual({
-      status: { notIn: ["CONCLUIDA", "CANCELADA"] },
+      status: { in: ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA"] },
       OR: [
         { atividades: { some: { status: { in: ["AGENDADA", "EM_ANDAMENTO"] }, tecnicoId: null } } },
         { atividades: { none: { status: { not: "CANCELADA" } } } },

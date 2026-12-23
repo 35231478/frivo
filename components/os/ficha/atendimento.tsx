@@ -1,5 +1,6 @@
 "use client";
 
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { forwardRef, useMemo, useState, type ReactNode } from "react";
 import { ATIVIDADES_MAX, OsAtividades } from "@/components/os/os-atividades";
 import { tituloAtividades } from "@/lib/os/ficha/geral-field";
@@ -38,6 +39,7 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
   /** Parte 2: o lápis do cartão abre a página "Editar atividade" */
   onEditarAtividade?: (a: any) => void;
 }>(function AtendimentoOs({ os, destacado, onMudou, onVerRelatorio, rodape, abrirVisita, onEditarAtividade }, ref) {
+  const { pode } = usePermissoes();
   const resumo = resumoDoPainel(os.atividades ?? []);
   const { dados: envios, recarregar } = useEnviosRelatorio(os.id);
   const adicionais: AdicionalOs[] = os.servicosAdicionais ?? [];
@@ -73,6 +75,7 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
         key={(os.atividades ?? []).map((a: any) => `${a.id}:${a.planoVisitasId ?? ""}:${a.dataAgendada ?? ""}`).join("|")}
         osId={os.id} atividades={os.atividades ?? []} clienteId={os.cliente?.id} unidadeId={os.unidadeId} onMudou={onMudou}
         tipoOsPadrao={os.tipoOsId ?? ""}
+        semNova={os.status === "CONCLUIDA" && !os.statusManual && !pode("ordens", "reabrir")}
         novaNoTopo
         field
         onCompartilhar={() => onVerRelatorio()}
@@ -83,7 +86,10 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
               <h2 id="titulo-atendimento-os" className="text-base font-semibold text-ink" data-titulo-atividades>
                 {tituloAtividades(atividades.length, ATIVIDADES_MAX)}
               </h2>
-              <p className="text-xs font-medium text-ink-muted mt-0.5 truncate" data-resumo-painel>{resumo.texto}</p>
+              {/* Como no Field, só "Atividades (n/20)": a linha de baixo aparece quando diz algo a mais (concluídas ou canceladas) */}
+              {(resumo.concluidas > 0 || resumo.total !== atividades.length) && (
+                <p className="text-xs font-medium text-ink-muted mt-0.5 truncate" data-resumo-painel>{resumo.texto}</p>
+              )}
             </div>
             {botaoNova}
           </div>

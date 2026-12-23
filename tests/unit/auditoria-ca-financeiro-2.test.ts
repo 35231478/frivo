@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { CADASTROS } from "@/lib/cadastros/registro";
+import { EXCLUIR_SEM_USO } from "@/lib/cadastros/excluir-sem-uso";
 
 const ler = (f: string) => readFileSync(f, "utf8");
 
@@ -12,14 +13,11 @@ describe("auditoria padrão CA, parte 2", () => {
   it("Centros de custo: coluna Situação e Excluir (só sem uso), como no CA", () => {
     const def = CADASTROS["centros-custo"];
     expect(def.colunas.map((c) => c.label)).toEqual(["Centro de custo", "Situação", "Contas a pagar"]);
-    expect(def.excluivel).toBe(true);
+    // o Excluir é o botão da tela (D-09, excluir-sem-uso.ts); com o do cadastro padrão, a linha teria duas lixeiras
+    expect(EXCLUIR_SEM_USO.has("centros-custo")).toBe(true);
+    expect(def.excluivel).toBeFalsy();
     // a aba Todos não ganha uma segunda Situação
-    expect(ler("components/cadastros/cadastro-padrao.tsx")).toMatch(/aba === "todos" && !def\.colunas\.some\(\(c\) => c\.key === "situacao"\)/);
-    // o excluir conta todos os vínculos do centro antes de apagar
-    const srv = ler("lib/cadastros/servidor.ts");
-    for (const rel of ["contasPagar", "contasReceber", "rateiosPagar", "rateiosReceber", "recorrenciasPagar", "recorrenciasReceber", "contratos", "fornecedoresPadrao", "notasCompra", "conciliacaoAutomacoes"]) {
-      expect(srv).toContain(`${rel}: true`);
-    }
+    expect(ler("components/cadastros/cadastro-padrao.tsx")).toMatch(/aba === "todos" && !def\.colunas\.some\(\(c\) => c\.label === "Situação"\)/);
   });
 
   it("Contas financeiras: Configurar conciliação no topo, a mesma janela de dentro da conta", () => {

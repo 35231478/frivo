@@ -176,13 +176,13 @@ describe("regras", () => {
     expect(msg({ operacao: "AJUSTE", novoSaldo: -1, observacao: "perda" })).toBe("O saldo correto não pode ser negativo.");
     expect(ok({ operacao: "AJUSTE", novoSaldo: 0, observacao: "perda" }).success).toBe(true);
     // ES-5: o Inventário manual virou o Ajuste; a API não aceita mais a operação solta
-    expect(msg({ operacao: "INVENTARIO", contagem: 0 })).toBe("Escolha entrada, saída ou ajuste.");
+    expect(msg({ operacao: "INVENTARIO", contagem: 0 })).toBe("Escolha entrada, saída, ajuste ou custo médio.");
     // Saída manual (perda/uso avulso): quantidade > 0 e motivo obrigatório
     expect(msg({ operacao: "SAIDA", quantidade: 1 })).toBe("Saída exige o motivo (observação).");
     expect(msg({ operacao: "SAIDA", quantidade: 0, observacao: "perda" })).toBe("A quantidade precisa ser maior que zero.");
     expect(ok({ operacao: "SAIDA", quantidade: "1,5", observacao: "uso no almoxarifado" }).data).toEqual({ operacao: "SAIDA", quantidade: 1.5, observacao: "uso no almoxarifado" });
-    expect(msg({ operacao: "DEVOLUCAO", quantidade: 1 })).toBe("Escolha entrada, saída ou ajuste.");
-    expect(msg({ operacao: "RESERVA", quantidade: 1 })).toBe("Escolha entrada, saída ou ajuste.");
+    expect(msg({ operacao: "DEVOLUCAO", quantidade: 1 })).toBe("Escolha entrada, saída, ajuste ou custo médio.");
+    expect(msg({ operacao: "RESERVA", quantidade: 1 })).toBe("Escolha entrada, saída, ajuste ou custo médio.");
     expect(valorDoLancamento({ operacao: "SAIDA", quantidade: 2, observacao: "x" })).toBe(2);
     expect(msg({ operacao: "ENTRADA", quantidade: 1, empresaId: "e2" })).toBe("Campo não permitido: empresaId.");
     expect(msg({ operacao: "AJUSTE", novoSaldo: 1, observacao: "contagem", saldo: 99 })).toBe("Campo não permitido: saldo.");
@@ -257,8 +257,8 @@ describe("movimentar: lançamento + saldo juntos", () => {
   });
 
   it("produto de outra empresa (ou inexistente): recusado, nada gravado", async () => {
-    await expect(mov("pB", "ENTRADA", 5)).rejects.toThrow("Produto inválido(a).");
-    await expect(mov("nao-existe", "ENTRADA", 5)).rejects.toThrow("Produto inválido(a).");
+    await expect(mov("pB", "ENTRADA", 5)).rejects.toThrow("Produto: opção inválida. Escolha de novo.");
+    await expect(mov("nao-existe", "ENTRADA", 5)).rejects.toThrow("Produto: opção inválida. Escolha de novo.");
     expect(db.escritas).toEqual([]);
     expect(prod("pB").saldo).toBe(0);
   });
@@ -294,7 +294,7 @@ describe("POST /api/estoque/:produtoId/movimentacoes", () => {
     expect(a.json.movimentacao).toMatchObject({ tipo: "AJUSTE", origem: "AJUSTE", quantidade: -2.5, saldoApos: 8 });
     // ES-5: o contado na prateleira entra pelo Ajuste; a operação Inventário solta é recusada e nada grava
     const recusado = await lancarApi("p1", { operacao: "INVENTARIO", contagem: "9" });
-    expect(recusado).toMatchObject({ status: 400, json: { erro: "Escolha entrada, saída ou ajuste." } });
+    expect(recusado).toMatchObject({ status: 400, json: { erro: "Escolha entrada, saída, ajuste ou custo médio." } });
     const i = await lancarApi("p1", { operacao: "AJUSTE", novoSaldo: "9", observacao: "contagem física" });
     expect(i.json.movimentacao).toMatchObject({ origem: "AJUSTE", quantidade: 1, saldoApos: 9 });
     expect(prod("p1").saldo).toBe(9);
@@ -307,7 +307,7 @@ describe("POST /api/estoque/:produtoId/movimentacoes", () => {
       [{ operacao: "AJUSTE", novoSaldo: 1 }, "Ajuste exige o motivo (observação)."],
       [{ operacao: "AJUSTE", novoSaldo: 0, observacao: "zerado" }, "O saldo já é esse — não há o que ajustar."],
       [{ operacao: "SAIDA", quantidade: 1 }, "Saída exige o motivo (observação)."],
-      [{ operacao: "RESERVA", quantidade: 1 }, "Escolha entrada, saída ou ajuste."],
+      [{ operacao: "RESERVA", quantidade: 1 }, "Escolha entrada, saída, ajuste ou custo médio."],
       [{ operacao: "ENTRADA", quantidade: 1, empresaId: "e2" }, "Campo não permitido: empresaId."],
       [{ operacao: "ENTRADA", quantidade: 1, usuarioId: "uB" }, "Campo não permitido: usuarioId."],
       [null, "Dados inválidos."],

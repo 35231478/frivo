@@ -3,6 +3,7 @@ import { motivoEdicaoConciliada } from "@/lib/financeiro/lancamento-conciliado";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
+import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { ehRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
@@ -28,6 +29,7 @@ import { aplicarNasProximas, cancelarProximas, type MudancasDaOcorrencia } from 
  * regra; editar leva a mesma mudança, menos as datas, e cancelar cancela as próximas).
  */
 const schemaEdicao = contaReceberUpdateSchema.extend({ rateio: rateioSchema.optional().nullable(), alcance: z.enum(ALCANCES).optional() });
+const MSG_STATUS_PELA_ACAO = "Para marcar como perda, reabrir, renegociar ou parcelar, use a ação da conta.";
 const textoRateio = (ls: readonly LinhaRateio[]) => (temRateio(ls) ? rotuloCategorias(ls.length) : "sem rateio");
 
 type Params = { params: Promise<{ id: string }> };
@@ -75,11 +77,19 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return erroDeValidacao(parsed.error);
   }
   const d = parsed.data;
+  // D-14: a baixa não tem data futura (como no Informar recebimento)
+  if (d.status === "RECEBIDO" && baixaFutura(d.dataRecebimento)) return erroNoCampo("dataRecebimento", msgBaixaFutura("Data do recebimento"));
   // Conciliada com o extrato do banco: só a descrição (e os anexos, pela rota deles), como no Conta Azul
   const travadaConciliada = motivoEdicaoConciliada(await contaConciliada(empresaId, "receber", id), d);
   if (travadaConciliada) return NextResponse.json({ erro: travadaConciliada }, { status: 409 });
   const regra = { ...existente, notas: existente.notasFiscais, renegociacao: await ehRenegociacao(prisma, existente) };
   const mudaStatus = d.status !== undefined && d.status !== existente.status;
+  // Caçada do financeiro FI-1: pela edição o status só muda para Recebido (a baixa) e Cancelado. Perda, reabrir,
+  // renegociar e parcelar têm rota própria (com a permissão, o estorno e os campos de cada uma); antes, um PUT com
+  // {"status":"PERDA"} ou {"status":"A_RECEBER"} numa recebida passava direto
+  if (mudaStatus && d.status !== "RECEBIDO" && d.status !== "CANCELADO") {
+    return NextResponse.json({ erro: MSG_STATUS_PELA_ACAO }, { status: 400 });
+  }
 
   // Baixa e cancelamento repetidos (duplo clique, outra aba) são recusados com o motivo
   if (d.status === "RECEBIDO") {
@@ -103,7 +113,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const m = motivoNaoTrocarCliente(regra);
     if (m) return NextResponse.json({ erro: m }, { status: 409 });
     novoCliente = await prisma.cliente.findFirst({ where: { id: d.clienteId, empresaId }, select: { id: true, cpfCnpj: true } });
-    if (!novoCliente) return NextResponse.json({ erro: "Cliente inválido(a)." }, { status: 400 });
+    if (!novoCliente) return NextResponse.json({ erro: "Cliente: opção inválida. Escolha de novo." }, { status: 400 });
   }
 
   // Vínculos por ID, da empresa; escolha NOVA precisa estar ativa (manter a atual é aceito)

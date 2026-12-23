@@ -10,7 +10,7 @@ import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-r
 import { hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
 import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
-import { BOLETO_PROBLEMA, condBoletoComProblema } from "@/lib/financeiro/boleto-problema";
+import { BOLETO_PAGO, BOLETO_PROBLEMA, condBoletoComProblema, condBoletoPago } from "@/lib/financeiro/boleto-problema";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
 import { condicoesChips, lerLista } from "@/lib/orcamentos/filtros-chips";
 import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
@@ -173,7 +173,7 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
  * "Só inadimplentes" (anotação do Edione: o status aparece só como aviso de inadimplente); ?status= dos links antigos
  * continua valendo.
  */
-export function whereClientes(empresaId: string, sp: SP) {
+export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = []) {
   const statusFiltro = sp.inadimplentes === "1" ? "INADIMPLENTE" as const
     : (["SEM_HISTORICO", "ADIMPLENTE", "INADIMPLENTE"] as const).find((s) => s === sp.status);
   // Por padrão lista só os ativos; "Mostrar inativos" mostra só os inativos (anotação do Edione)
@@ -186,6 +186,8 @@ export function whereClientes(empresaId: string, sp: SP) {
       { cpfCnpj: { contains: sp.busca } },
       // CNPJ/CPF são gravados com máscara: "11222333" também acha "11.222.333/0001-81"
       ...variantesDocumento(sp.busca).map((v) => ({ cpfCnpj: { contains: v } })),
+      // "clinica" também acha "Clínica" (lib/busca-sem-acento)
+      ...semAcento,
     ];
   }
   if (sp.segmento) where.segmento = sp.segmento;
@@ -306,6 +308,13 @@ export function condCardReceber(card: string, agora = new Date()) {
  */
 export const literalNaBusca = (texto: string) => texto.replace(/[\\%_]/g, (c) => `\\${c}`);
 
+/**
+ * Categoria e centro de custo juntos na conta com rateio: os dois na MESMA linha do rateio. A lista mostra só a parte
+ * filtrada da conta (lib/financeiro/rateio-parte), e em linhas diferentes não há parte que seja dos dois.
+ */
+export const condMesmaLinhaDoRateio = (categoriaId: string, centroCustoId: string) =>
+  ({ OR: [{ rateios: { none: {} } }, { rateios: { some: { categoriaId, centros: { some: { centroCustoId } } } } }] });
+
 /** where de Contas a Receber a partir da URL (busca, painel de filtros, chips de status e cartão). */
 export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()) {
   // Excluída (exclusão lógica) não aparece em lugar nenhum da lista/exportação; a conta PARCELADA
@@ -331,6 +340,7 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   // categoria (e pelo centro) da maior linha, que é o que a conta guarda nos campos de sempre
   if (sp.categoria) and.push({ OR: [{ categoriaId: sp.categoria }, { rateios: { some: { categoriaId: sp.categoria } } }] });
   if (sp.centro) and.push({ OR: [{ centroCustoId: sp.centro }, { rateios: { some: { centros: { some: { centroCustoId: sp.centro } } } } }] });
+  if (sp.categoria && sp.centro) and.push(condMesmaLinhaDoRateio(sp.categoria, sp.centro));
   const forma = doEnum(sp.forma, ENUMS_DA_URL.formaPagamento);
   if (forma) where.formaPagamento = forma;
   // PR 6: a Conta (de recebimento), pelo cadastro: "contas=id1,id2,branco" ("branco" = sem conta; sem o parâmetro =
@@ -353,7 +363,8 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   if (cadastro) and.push({ criadoEm: cadastro });
   const previsao = periodoDiaCivil(sp.prevDe, sp.prevAte);
   if (previsao) and.push({ previsaoRecebimento: previsao });
-  const recebimento = periodoDiaCivil(sp.recDe, sp.recAte);
+  // Como o "Recebido este mês" do painel: o recebimento gravado com hora vale pelo dia de Brasília
+  const recebimento = faixasDiaOuInstante(lerPeriodo({ de: sp.recDe, ate: sp.recAte }, agora, { padrao: "todos" }));
   if (recebimento) and.push(condRecebidaNoPeriodo(recebimento));
   if (sp.recorrencia === "SIM") and.push({ recorrenciaId: { not: null } });
   else if (sp.recorrencia === "NAO") and.push({ recorrenciaId: null });
@@ -373,6 +384,7 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   if (sp.aviso === AVISO_PENDENTE) and.push(condVencidaSemAviso(agora));
   // Boletos com problema (lib/financeiro/boleto-problema): o que o escritório precisa resolver
   if (sp.boleto === BOLETO_PROBLEMA) and.push(condBoletoComProblema(agora));
+  else if (sp.boleto === BOLETO_PAGO) and.push(condBoletoPago());
   if (and.length) where.AND = and;
   return where;
 }
@@ -381,12 +393,12 @@ export { AVISO_PENDENTE, DIAS_SEM_AVISO };
 
 /**
  * Filtro "Recebimento" (recDe/recAte): a conta que recebeu dinheiro no período, pela data de cada recebimento (o
- * parcial também; o estornado não) ou, na recebida antiga sem recebimento gravado, pela data de recebimento. É o que o
+ * parcial também; o estornado não; a data com hora vale pelo dia de Brasília) ou, na recebida antiga sem recebimento gravado, pela data de recebimento. É o que o
  * "Recebido este mês" do Painel conta (lib/financeiro/parcelas-server › recebidoNoPeriodo), e o link dele abre este
  * filtro (varredura 16/12, item 7).
  */
-export function condRecebidaNoPeriodo(faixa: { gte?: Date; lt?: Date }) {
-  return { OR: [{ dataRecebimento: faixa }, { recebimentos: { some: { data: faixa, estornadoEm: null } } }] };
+export function condRecebidaNoPeriodo(faixas: readonly { gte?: Date; lt?: Date; gt?: Date; equals?: Date }[]) {
+  return { OR: faixas.flatMap((faixa) => [{ dataRecebimento: faixa }, { recebimentos: { some: { data: faixa, estornadoEm: null } } }]) };
 }
 
 /** As contas do filtro "Conta": a regra mora em lib/financeiro/lista-receber (a tela e o texto do filtro também a usam) */
@@ -407,8 +419,9 @@ export type CardPeriodoReceber = (typeof CARDS_PERIODO_RECEBER)[number];
 
 /**
  * Condição de cada card (o período já limita o vencimento): Vencidos · Vencem hoje · A vencer
- * (previsões + a vencer, como o antigo "A receber") · Recebidos · Total (tudo menos as canceladas e
- * sem contar duas vezes a renegociação).
+ * (previsões + a vencer, como o antigo "A receber") · Recebidos · Total (tudo menos as canceladas e as
+ * renegociadas: no lugar delas entram as cobranças da renegociação; o que já tinha entrado antes de renegociar continua
+ * em Recebidos e no Total).
  * "A_RECEBER" (links antigos) = A vencer. Parcela é uma cobrança como outra: a vencida conta em
  * "Vencidos"; o lançamento parcelado fica de fora (CARD_SO_COBRANCAS).
  * Varredura 16/12 (itens 6 e 8): a regra de lib/financeiro-status › cardEmAbertoReceber, no banco. Cada conta em aberto
@@ -427,17 +440,31 @@ export function condCardPeriodoReceber(card: string, agora = new Date()) {
       { status: "A_RECEBER", OR: [{ dataVencimento: null }, { dataVencimento: { gte: amanha } }] },
     ] };
     case "EM_ABERTO": return { status: { in: [...STATUS_RECEBER_EM_ABERTO] } };
-    case "RECEBIDO": return { status: "RECEBIDO" };
+    case "RECEBIDO": return RECEBIDA_OU_PARCIAL;
     case "PERDA": return { status: "PERDA" };
-    // A renegociação não soma de novo: no total vale a cobrança original (RENEGOCIADO), não a nova
-    case "TOTAL": return { status: { not: "CANCELADO" }, ...NAO_E_RENEGOCIACAO };
+    // A renegociada sai e as cobranças novas entram (22/12, como no Conta Azul); dela fica só o que já tinha entrado
+    case "TOTAL": return { OR: [{ status: { notIn: ["CANCELADO", "RENEGOCIADO"] } }, { status: "RENEGOCIADO", valorRecebido: { gt: 0 } }] };
     default: return null;
   }
 }
 
 /**
+ * "Recebidos" como no Conta Azul: o que já entrou nas contas do período, a recebida em parte também (o que falta dela
+ * continua em Vencidos, Vencem hoje ou A vencer). Assim os cards somam o Total do período.
+ */
+const COM_PARTE_RECEBIDA = { status: { notIn: ["CANCELADO", "PARCELADO", "RECEBIDO"] }, valorRecebido: { gt: 0 } };
+const RECEBIDA_OU_PARCIAL = { OR: [{ status: "RECEBIDO" }, COM_PARTE_RECEBIDA] };
+/** O valor do card "Recebidos": a recebida pelo valor da conta; a recebida em parte, pelo que entrou */
+export const valorCardRecebidos = (porStatus: readonly { status: string; _sum: { valor: unknown; valorRecebido: unknown } }[]) =>
+  porStatus.reduce((c, g) => c + Math.round(Number((g.status === "RECEBIDO" ? g._sum.valor : g._sum.valorRecebido) ?? 0) * 100), 0) / 100;
+
+/** O valor do card "Total": as contas pelo valor; da renegociada, só o que já tinha entrado (o saldo foi para as novas) */
+export const valorCardTotal = (porStatus: readonly { status: string; _sum: { valor: unknown; valorRecebido: unknown } }[]) =>
+  porStatus.reduce((c, g) => c + Math.round(Number((g.status === "RENEGOCIADO" ? g._sum.valorRecebido : g._sum.valor) ?? 0) * 100), 0) / 100;
+
+/**
  * As cobranças que NÃO são renegociação (nem a conta nova à vista, nem parcela do lançamento dela). No
- * faturamento e no "Total do período" vale a cobrança original: o mesmo dinheiro não conta duas vezes,
+ * faturamento e na competência vale a cobrança original: o mesmo dinheiro não conta duas vezes,
  * e juros/multa da renegociação (receita financeira) não inflam o faturamento.
  */
 export const NAO_E_RENEGOCIACAO = {
@@ -450,11 +477,11 @@ export const CARD_SO_COBRANCAS = { status: { not: "PARCELADO" } } as const;
 
 /**
  * O que cada card soma: os abertos pelo SALDO (a baixa parcial conta pelo que falta: valor −
- * valorRecebido); "Perdas" pelo valor perdido (o saldo na hora da marcação); "Recebidos" e "Total" pelo
- * valor das contas.
+ * valorRecebido); "Perdas" pelo valor perdido (o saldo na hora da marcação); "Recebidos" pelo que
+ * entrou (valorCardRecebidos); "Total" pelo valor das contas (valorCardTotal).
  */
-export const CAMPO_CARD_RECEBER: Record<CardPeriodoReceber, "saldo" | "valorPerda" | "valor"> = {
-  VENCIDO: "saldo", VENCE_HOJE: "saldo", A_VENCER: "saldo", RECEBIDO: "valor", PERDA: "valorPerda", TOTAL: "valor",
+export const CAMPO_CARD_RECEBER: Record<CardPeriodoReceber, "saldo" | "valorPerda" | "recebido" | "total"> = {
+  VENCIDO: "saldo", VENCE_HOJE: "saldo", A_VENCER: "saldo", RECEBIDO: "recebido", PERDA: "valorPerda", TOTAL: "total",
 };
 
 /** Condição do período sobre o VENCIMENTO (dia civil); todo o período = sem condição */
@@ -549,7 +576,8 @@ export function condCardPeriodoPagar(card: string, agora = new Date()) {
     case "A_VENCER": return { status: { in: PAGAR_ABERTA }, OR: [{ dataVencimento: { gte: amanha } }, { dataVencimento: null }] };
     // Os três de cima juntos: o link do "A pagar este mês" do Painel (varredura 16/12, item 8)
     case "EM_ABERTO": return { status: { in: PAGAR_ABERTA } };
-    case "PAGO": return { status: "PAGO_TOTAL" };
+    // A paga em parte também: o que falta dela está nos cards de cima, e os cards somam o Total (como no Conta Azul)
+    case "PAGO": return { status: { in: ["PAGO_TOTAL", "PAGO_PARCIAL"] } };
     case "TOTAL": return { status: { not: "CANCELADO" } };
     default: return null;
   }
@@ -600,6 +628,7 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   const porRateio: any[] = [];
   if (sp.categoria) porRateio.push({ OR: [{ categoriaId: sp.categoria }, { rateios: { some: { categoriaId: sp.categoria } } }] });
   if (sp.centro) porRateio.push({ OR: [{ centroCustoId: sp.centro }, { rateios: { some: { centros: { some: { centroCustoId: sp.centro } } } } }] });
+  if (sp.categoria && sp.centro) porRateio.push(condMesmaLinhaDoRateio(sp.categoria, sp.centro));
   // P6: a Conta da barra ("contas=id1,id2,branco"; sem o parâmetro = todas): pela conta da despesa e, nas pagas, pela
   // conta do pagamento. "branco" = sem conta
   const contas = contasDoFiltro(sp.contas);
@@ -625,8 +654,9 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   if (cadastro) porRateio.push({ criadoEm: cadastro });
   const previsao = periodoDiaCivil(sp.prevDe, sp.prevAte);
   if (previsao) porRateio.push({ previsaoPagamento: previsao });
+  // Como no "Recebimento" do receber: a conta que teve pagamento no período, o parcial também; o estornado não
   const pagamento = periodoDiaCivil(sp.pagDe, sp.pagAte);
-  if (pagamento) porRateio.push({ dataPagamento: pagamento });
+  if (pagamento) porRateio.push({ OR: [{ dataPagamento: pagamento }, { pagamentos: { some: { dataPagamento: pagamento, estornadoEm: null } } }] });
   if (sp.recorrencia === "SIM") porRateio.push({ recorrenciaId: { not: null } });
   else if (sp.recorrencia === "NAO") porRateio.push({ recorrenciaId: null });
   if (sp.boleto === "SIM") porRateio.push({ linhaDigitavel: { not: null } });
@@ -744,6 +774,8 @@ export function whereMedicoes(empresaId: string, sp: SP, periodo: { gte?: Date |
       { numero: { contains: busca, mode: "insensitive" } },
       { descricao: { contains: busca, mode: "insensitive" } },
       { cliente: { nome: { contains: busca, mode: "insensitive" } } },
+      // Caçada FA-8: a lista mostra o nome fantasia; buscar por ele acha a fatura
+      { cliente: { nomeFantasia: { contains: busca, mode: "insensitive" } } },
     ];
   }
   return where;

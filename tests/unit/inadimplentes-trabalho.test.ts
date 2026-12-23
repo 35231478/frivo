@@ -89,7 +89,7 @@ describe("Lembrete do cliente", () => {
 
   it("uma conta: o que, quanto e quando venceu; a chave PIX e quem cobra", () => {
     expect(mensagemLembreteCliente({ parcelas: [p("CR-1", 1500, "2026-12-01")], formatar: brl, pix: "12.345.678/0001-90", empresa: "Polar" })).toBe([
-      "Prezados,", "", "Consta em aberto a cobrança abaixo, já vencida:", "", "- Manutenção (CR-1): R$ 1500,00, venceu em 01/12/2026",
+      "Olá.", "", "Consta em aberto a cobrança abaixo, já vencida:", "", "- Manutenção (CR-1): R$ 1500,00, venceu em 01/12/2026",
       "", "Chave PIX: 12.345.678/0001-90", "", "Se o pagamento já foi feito, desconsidere esta mensagem.", "", "Polar",
     ].join("\n"));
   });

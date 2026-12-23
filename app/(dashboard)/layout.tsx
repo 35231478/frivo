@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { SincronizarPush } from "@/components/push/sincronizar-push";
 import { cookies } from "next/headers";
@@ -21,6 +22,7 @@ import { emModoTecnico } from "@/lib/tecnico/modo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { ehDonoDoFrivo } from "@/lib/anotacoes/dono";
 import { AnotacoesCarregador } from "@/components/anotacoes/carregador";
+import { BarraRelatorioPersonalizado } from "@/components/financeiro/barra-relatorio-personalizado";
 import { SincronizarAcesso } from "@/components/acesso/sincronizar-acesso";
 import { nomeDaEmpresa } from "@/lib/empresa/nome";
 import { fotoDoUsuarioPorEndereco } from "@/lib/usuario/foto-server";
@@ -33,6 +35,14 @@ import { contarAbertas } from "@/lib/ocorrencias/servidor";
 import { avisoIbsCbsDaEmpresa } from "@/lib/nfse/ibscbs-server";
 import { AvisoIbsCbs } from "@/components/fiscal/aviso-ibscbs";
 import { iaNoTopo } from "@/lib/ia/ferramentas";
+import { estadoDaEmpresa } from "@/lib/assinatura/servidor";
+import { textoDaFaixa } from "@/lib/assinatura/regras";
+import { textoDoFimDoDesconto } from "@/lib/assinatura/fim-do-desconto";
+import { textoDoReajuste } from "@/lib/assinatura/reajuste";
+import { cobrancaLigada } from "@/lib/assinatura/ligada";
+import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
+import { AvisoAssinatura } from "@/components/assinatura/aviso-assinatura";
+import { AtalhosTeclado } from "@/components/layout/atalhos-teclado";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   // Sem sessão válida (inclusive usuário inativado): limpa o cookie e vai para o login, que volta a este endereço
@@ -61,9 +71,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const confereCadastro = pode(session.user.permissoes, "equipamentos", "editar", session.user.role);
   // Reforma tributária: o aviso fino do topo, só para quem pode preencher os Dados fiscais
   // O contador (somente leitura) tem "Fiscal" para ver as notas, mas não preenche configuração nenhuma
-  const somenteLeitura = session.user.somenteLeitura === true;
+  // Assinatura do Frivo em atraso depois da carência: a empresa toda fica em somente leitura (o middleware recusa as
+  // gravações; aqui as telas escondem os botões de alterar, como no perfil Contador)
+  const assinaturaBloqueada = session.user.assinaturaBloqueada === true;
+  const somenteLeitura = session.user.somenteLeitura === true || assinaturaBloqueada;
   const cuidaDoFiscal = pode(session.user.permissoes, "financeiro", "fiscal", session.user.role) && !somenteLeitura;
-  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir, avisoIbsCbs] = await Promise.all([
+  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir, avisoIbsCbs, assinatura] = await Promise.all([
     fotoDoUsuarioPorEndereco(session.user.empresaId, session.user.id).catch(() => null),
     modulosDesligados(session.user.empresaId),
     nomeDaEmpresa(session.user.empresaId),
@@ -71,7 +84,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
     contarAbertas(session.user.empresaId, tiposOcorrencia).catch(() => 0),
     confereCadastro ? contarAlteracoesPendentes(session.user.empresaId).catch(() => 0) : Promise.resolve(0),
     cuidaDoFiscal ? avisoIbsCbsDaEmpresa(session.user.empresaId).catch(() => false) : Promise.resolve(false),
+    // A faixa da assinatura (fim do teste, atraso, somente leitura): falha de leitura não derruba a página
+    // Sem a cobrança ligada (sem a chave do Asaas em produção), nenhuma faixa de assinatura
+    cobrancaLigada() ? estadoDaEmpresa(session.user.empresaId).catch(() => null) : Promise.resolve(null),
   ]);
+  const textoAssinatura = assinatura
+    ? textoDaFaixa(assinatura.estado, assinatura.testeAte) ?? (assinatura.estado.fase === "EM_DIA"
+      ? textoDoFimDoDesconto(assinatura.fimDoDesconto) ?? textoDoReajuste(assinatura.reajuste, chaveDiaCivil(hojeDiaCivil()))
+      : null)
+    : null;
+  const adminDaEmpresa = session.user.role === "ADMIN" || session.user.role === "SUPER_ADMIN";
   const contadores: Record<string, number> = rotasDesligadas.includes(ROTA_OCORRENCIAS) ? {} : { [ROTA_OCORRENCIAS]: ocorrenciasAbertas };
   if (alteracoesAConferir > 0) contadores[ROTA_CONFERIR_CADASTRO] = alteracoesAConferir;
   // O nome da empresa no menu e no cabeçalho vem do cadastro (lib/empresa/nome), não do token do login:
@@ -95,13 +117,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
               do middleware lê) igual a eles — conceder ou retirar acesso vale sem sair e entrar */}
           <SincronizarAcesso mudou={session.user.acessoMudou === true} />
           <SincronizarPush />
+          {/* N + letra cria (o menu Novo) e "?" lista os atalhos: só no painel, não no app do técnico */}
+          <AtalhosTeclado />
           <SplashScreen />
           <RecarregarAoVoltar />
           <Sidebar session={sessao} avatarUrl={avatarUrl} fixacaoInicial={fixacaoDoCookie((await cookies()).get(COOKIE_MENU_LATERAL)?.value, session.user.id)} />
           <MobileShell session={sessao} avatarUrl={avatarUrl} />
           <div className="flex flex-col flex-1 min-w-0 overflow-hidden print:block print:overflow-visible">
             <Header session={sessao} avatarUrl={avatarUrl} frivoIA={frivoIA} />
-            {somenteLeitura && <AvisoSomenteLeitura />}
+            {assinatura && textoAssinatura && <AvisoAssinatura fase={assinatura.estado.fase} texto={textoAssinatura} admin={adminDaEmpresa} cancelada={assinatura.estado.cancelada === true} />}
+            {session.user.somenteLeitura === true && <AvisoSomenteLeitura />}
             {avisoIbsCbs && <AvisoIbsCbs />}
             <InstallBanner />
             {/* lg:pb: o fim da página reserva o espaço do botão "Anotar" quando a ferramenta do dono está montada
@@ -114,6 +139,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </main>
           </div>
           <MobileBottomNav />
+          {/* Lacunas do Conta Azul: a barra "Salvar relatório" do relatório personalizado (só com ?personalizar=) */}
+          <Suspense fallback={null}><BarraRelatorioPersonalizado /></Suspense>
           {/* ANOTAÇÕES INTERNAS — ferramenta de construção do DONO do Frivo (role SUPER_ADMIN), não
               recurso do cliente. Esta é a 1ª das três travas: quem não é o dono não recebe nem a
               tag no HTML, e por isso nem chega a baixar o chunk da ferramenta (a 2ª trava está em

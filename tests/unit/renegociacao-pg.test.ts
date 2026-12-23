@@ -8,8 +8,8 @@
  *    desfaz (sem dinheiro mexido), e desfazer devolve tudo;
  *  - a medição de origem: não fica paga pela fatura, não cancela, não muda retenções; fica PAGA quando a
  *    renegociação é quitada — inclusive renegociação de renegociação;
- *  - MESMO NÚMERO: a receber depois = saldos + juros + multa − desconto; recebido, faturado e Total do
- *    período iguais; desfazer volta tudo ao que era.
+ *  - MESMO NÚMERO: a receber depois = saldos + juros + multa − desconto; recebido e faturado iguais; o Total do
+ *    período troca a original pelas parcelas; desfazer volta tudo ao que era.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/renegociacao-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -297,7 +297,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     const r = await renegociar({ contaIds: [cr.id], juros: 30, parcelas: [{ vencimento: "2026-12-10", valor: 765 }, { vencimento: "2027-01-10", valor: 765 }] });
     expect(r.status).toBe(201);
 
-    const pg = await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15" });
+    const pg = await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "REGISTRAR_PAGAMENTO", dataPagamento: "2026-11-15", contaBancariaId: "cb1" });
     expect([pg.status, pg.json.erro]).toEqual([409, `${cr.numero} foi renegociada: informe o recebimento na renegociação (${r.json.numero}). Quitada ela, a fatura fica paga.`]);
     const canc = await chamar("medicoes/[id]/acao", "POST", { id: med }, { acao: "CANCELAR" });
     expect(canc.status).toBe(409);
@@ -306,11 +306,11 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
 
     // Recebe a 1ª: a fatura ainda não; recebe a 2ª: renegociação quitada → fatura PAGA
     const [p1, p2] = await parcelasDe(r.json.id);
-    await receber(p1.id, { data: "2026-12-10" });
+    await receber(p1.id, { data: "2026-11-12" });
     expect((await prisma.medicao.findUnique({ where: { id: med } })).status).toBe("NF_EMITIDA");
-    await receber(p2.id, { data: "2027-01-08", formaPagamento: "PIX" });
+    await receber(p2.id, { data: "2026-11-13", formaPagamento: "PIX" });
     const m = await prisma.medicao.findUnique({ where: { id: med } });
-    expect([m.status, chave(m.dataPagamento)]).toEqual(["PAGO", "2027-01-08"]);
+    expect([m.status, chave(m.dataPagamento)]).toEqual(["PAGO", "2026-11-13"]);
     // E aí a renegociação não se desfaz mais (já entrou dinheiro)
     expect((await desfazer(p1.id)).status).toBe(409);
   });
@@ -344,13 +344,13 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     // Desfazer a 1ª renegociação: não (uma parcela dela foi renegociada)
     expect(await desfazer(a1.id)).toMatchObject({ status: 409, json: { erro: `${a2.numero} foi renegociada de novo: desfaça aquela renegociação antes.` } });
 
-    await receber(r2.json.id, { data: "2027-02-10" });
+    await receber(r2.json.id, { data: "2026-11-14" });
     expect((await prisma.medicao.findUnique({ where: { id: med } })).status).toBe("NF_EMITIDA");
-    await receber(a1.id, { data: "2027-02-11" });
+    await receber(a1.id, { data: "2026-11-15" });
     expect((await prisma.medicao.findUnique({ where: { id: med } })).status).toBe("PAGO");
   });
 
-  it("MESMO NÚMERO: a receber depois = saldos + juros + multa − desconto; recebido, faturado e Total do período iguais; desfazer volta tudo", async () => {
+  it("MESMO NÚMERO: a receber depois = saldos + juros + multa − desconto; recebido e faturado iguais; o Total do período troca a original pelas parcelas; desfazer volta tudo", async () => {
     logar("e2");
     const fin = await import("@/lib/financeiro-server");
     const dash = await import("@/lib/dashboard/dados");
@@ -383,15 +383,16 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     expect(depois.dash).toEqual({ recebido: 400, aReceber: 1160, vencidos: 0, faturado: 1500 });
     expect(depois.dash.aReceber).toBe(antes.dash.aReceber + 50 + 20 - 10);
     expect(depois.recebidoMes).toBe(antes.recebidoMes);
-    // Total do período (todo): a renegociação não soma de novo
-    expect(depois.total).toEqual(antes.total);
+    // Total do período (todo): a renegociada sai e as parcelas novas entram: 400 que já tinham entrado + 580 + 580
+    expect(depois.total).toEqual({ v: 1560, q: 3 });
     // A lista mostra as parcelas novas e as originais como "Renegociada"; o total do filtro não soma em dobro
     const lista: any = await PaginaCR({ searchParams: Promise.resolve({ periodo: "todos" }) });
     expect(lista.props.contas.map((c: any) => [c.numero, c.status, c.renegociacao, c.renegociadaEmNumero]).sort()).toEqual([
       ["CR-2026-0001", "RENEGOCIADO", false, r.json.numero], ["CR-2026-0002", "RENEGOCIADO", false, r.json.numero],
       [`${r.json.numero}/1`, "A_RECEBER", true, null], [`${r.json.numero}/2`, "A_RECEBER", true, null],
     ].sort());
-    expect(lista.props.totalFiltrado).toBe(1160);
+    // O total do filtro é o do card Total: o que já tinha entrado das renegociadas (400) + as parcelas novas (1160)
+    expect(lista.props.totalFiltrado).toBe(1560);
     const soReneg: any = await PaginaCR({ searchParams: Promise.resolve({ periodo: "todos", status: "RENEGOCIADO" }) });
     expect(soReneg.props.contas.map((c: any) => c.numero).sort()).toEqual(["CR-2026-0001", "CR-2026-0002"]);
 

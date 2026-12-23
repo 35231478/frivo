@@ -176,7 +176,7 @@ describe("A regra inegociável — o 'sem registro' nunca é descumprido e nunca
 
   it("a frase que explica a exclusão existe e aparece na tela e no PDF (uma só, não duas versões)", () => {
     expect(NOTA_SEM_REGISTRO).toContain("fora do percentual");
-    expect(NOTA_SEM_REGISTRO).toContain("não afirmamos um atraso que ninguém mediu");
+    expect(NOTA_SEM_REGISTRO).toContain("atraso sem medição não conta");
   });
 });
 

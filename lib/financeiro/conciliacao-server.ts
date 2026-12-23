@@ -13,6 +13,7 @@
  * Uma linha CONCILIADO cujo lançamento do Frivo deixou de valer (recebimento ou pagamento estornado, conta cancelada
  * ou excluída, transferência excluída) volta a contar como pendente: nada fica preso a um movimento que não existe.
  */
+import { SEM_PERMISSAO_DESPESA_CONCILIACAO, SEM_PERMISSAO_RECEITA_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -34,6 +35,8 @@ import {
   paresSugeridos, PREFERENCIAS_PADRAO, resumoDasPendentes, somarDias, sugestaoDaLinha, DIAS_APROXIMADA, TIPOS_AUTOMACAO,
   type Automacao, type CandidatoFrivo, type LinhaBanco, type OrigemCandidato, type PreferenciasConciliacao, type SugestaoLancamento,
 } from "@/lib/financeiro/conciliacao";
+import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
+import { contasDeFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 type Tx = Prisma.TransactionClient;
 export type Resultado<T = object> = ({ ok: true } & T) | { ok: false; status: number; erro: string; campos?: Record<string, string> };
@@ -147,7 +150,7 @@ const STATUS_RECEBER_ABERTA = ["PREVISTO", "A_RECEBER", "ATRASADO"] as const;
 const STATUS_PAGAR_ABERTA = ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] as const;
 const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nomeFantasia ?? c.nome;
 /** A despesa sem fornecedor (opcional, como no CA) fica sem nome: o "—" da lista saía como "— · Banco do Brasil" */
-const nomeFornecedor = (c: Parameters<typeof fornecedorDaConta>[0]) => { const f = fornecedorDaConta(c); return f.id || f.semCadastro ? f.nome : ""; };
+const nomeFornecedor = (c: Parameters<typeof fornecedorDaConta>[0]) => { const f = fornecedorDaConta(c); return f.id || c.fornecedor ? f.nome : ""; };
 
 /**
  * Os lançamentos do Frivo da conta que ainda podem ser par, com data entre `de` e `ate` ("AAAA-MM-DD", inclusivos) e
@@ -157,7 +160,7 @@ const nomeFornecedor = (c: Parameters<typeof fornecedorDaConta>[0]) => { const f
 /** A conta a receber com boleto que ainda vale no banco (só lê o status; o boleto não muda aqui) */
 const boletoValendo = (c: { id: string; boletoStatus: string | null }) => (c.boletoStatus === "EMITIDO" ? c.id : null);
 
-export async function candidatosDaConta(empresaId: string, contaId: string, de: string, ate: string, quantias: number[] = [], db: Db = prisma): Promise<CandidatoFrivo[]> {
+export async function candidatosDaConta(empresaId: string, contaId: string, de: string, ate: string, quantias: number[] = [], db: Db = prisma, semFolha = false): Promise<CandidatoFrivo[]> {
   const faixa = { gte: diaGravado(somarDias(de, -1)), lt: diaGravado(somarDias(ate, 2)) };
   const serve = (valor: number) => !quantias.length || quantias.includes(cent(valor));
   const noDia = (d: Date) => { const k = chaveDiaCivil(d); return k >= de && k <= ate; };
@@ -202,6 +205,9 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
       select: { id: true, numero: true, descricao: true, saldoRestante: true, dataVencimento: true, contaBancariaId: true, ...FORNECEDOR_DA_CONTA },
     }),
   ]);
+  // Sem a permissão Folha: o lançamento de folha entra sem nome, número nem link
+  const folha = semFolha ? await contasDeFolha(empresaId, [...pagamentos.map((p) => p.contaPagar.id), ...pagar.map((c) => c.id)], db) : new Set<string>();
+  const semNome = (id: string) => (folha.has(id) ? { descricao: ROTULO_FOLHA, nome: "", numero: "", href: "", folha: true } : {});
   const lista: CandidatoFrivo[] = [];
   for (const r of recebimentos) {
     const valor = reais(cent(dinheiroDoRecebimento(r)));
@@ -213,7 +219,7 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
     const valor = reais(cent(p.valor));
     if (!noDia(p.dataPagamento) || !serve(valor)) continue;
     const c = p.contaPagar;
-    lista.push({ chave: `p:${p.id}`, origem: "PAGAMENTO", tipo: "SAIDA", dia: chaveDiaCivil(p.dataPagamento), valor, descricao: c.descricao, nome: nomeFornecedor(c), numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: contaId });
+    lista.push({ chave: `p:${p.id}`, origem: "PAGAMENTO", tipo: "SAIDA", dia: chaveDiaCivil(p.dataPagamento), valor, descricao: c.descricao, nome: nomeFornecedor(c), numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: contaId, ...semNome(c.id) });
   }
   for (const t of transferencias) {
     const valor = reais(cent(t.valor));
@@ -232,7 +238,7 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
   for (const c of pagar) {
     const valor = reais(cent(c.saldoRestante));
     if (!c.dataVencimento || !noDia(c.dataVencimento) || !valor || !serve(valor)) continue;
-    lista.push({ chave: `cp:${c.id}`, origem: "PAGAR_ABERTA", tipo: "SAIDA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeFornecedor(c), numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: c.contaBancariaId });
+    lista.push({ chave: `cp:${c.id}`, origem: "PAGAR_ABERTA", tipo: "SAIDA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeFornecedor(c), numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: c.contaBancariaId, ...semNome(c.id) });
   }
   return lista;
 }
@@ -253,7 +259,7 @@ export interface TelaConciliacao {
 }
 
 /** As linhas pendentes do período da conta ({ de, ate } "AAAA-MM-DD"), cada uma com o par que o Frivo achou */
-export async function conciliacaoDaConta(empresaId: string, contaId: string, dias: { de: string; ate: string }, db: Db = prisma): Promise<TelaConciliacao> {
+export async function conciliacaoDaConta(empresaId: string, contaId: string, dias: { de: string; ate: string }, db: Db = prisma, semFolha = false): Promise<TelaConciliacao> {
   const faixa = { gte: diaGravado(dias.de), lte: diaGravado(dias.ate) };
   const [itens, antes, arquivadas, preferencias] = await Promise.all([
     db.extratoItem.findMany({
@@ -268,7 +274,7 @@ export async function conciliacaoDaConta(empresaId: string, contaId: string, dia
   const linhas = itens.map(linhaDaTela);
   const quantias = [...new Set(linhas.map((l) => Math.abs(cent(l.valor))))];
   const candidatos = linhas.length
-    ? await candidatosDaConta(empresaId, contaId, somarDias(dias.de, -DIAS_APROXIMADA), somarDias(dias.ate, DIAS_APROXIMADA), quantias, db)
+    ? await candidatosDaConta(empresaId, contaId, somarDias(dias.de, -DIAS_APROXIMADA), somarDias(dias.ate, DIAS_APROXIMADA), quantias, db, semFolha)
     : [];
   const pares = paresSugeridos(linhas, candidatos, preferencias);
   const sugestoes = await sugestoesDasLinhas(empresaId, linhas.filter((l) => !pares.has(l.id)), db);
@@ -458,7 +464,11 @@ async function ligarChave(
  * fecha, nada fica.
  */
 export async function conciliar(
-  p: { empresaId: string; usuarioId: string | null; itemId: string; chave?: string; chaves?: string[]; ajuste?: AjusteConciliacao | null },
+  p: {
+    empresaId: string; usuarioId: string | null; itemId: string; chave?: string; chaves?: string[]; ajuste?: AjusteConciliacao | null;
+    /** Caçada CO-1: as rotas passam o que a pessoa pode lançar; false recusa a conta em aberto daquele lado */
+    podeReceber?: boolean; podePagar?: boolean;
+  },
   agora = new Date(), db: typeof prisma = prisma,
 ): Promise<Resultado<{ itemId: string }>> {
   const chaves = p.chaves ?? (p.chave ? [p.chave] : []);
@@ -466,6 +476,9 @@ export async function conciliar(
   if (new Set(chaves).size !== chaves.length) return falha(400, MSG_F11.repetido);
   const alvos = chaves.map(lerChave);
   if (alvos.some((a) => !a)) return falha(400, MSG.parNaoEncontrado);
+  // Caçada CO-1: a conta em aberto ganha a baixa aqui; sem o poder de lançar daquele lado, só o lançamento já baixado
+  if (p.podeReceber === false && alvos.some((a) => a!.origem === "RECEBER_ABERTA")) return falha(403, SEM_PERMISSAO_RECEITA_CONCILIACAO);
+  if (p.podePagar === false && alvos.some((a) => a!.origem === "PAGAR_ABERTA")) return falha(403, SEM_PERMISSAO_DESPESA_CONCILIACAO);
   // Revisar valores: a diferença vai para a (única) conta em aberto escolhida, ligada por último
   const abertas = alvos.filter((a) => a!.origem === "RECEBER_ABERTA" || a!.origem === "PAGAR_ABERTA");
   if (p.ajuste && abertas.length !== 1) return falha(409, MSG_REVISAR.umaAberta);
@@ -489,11 +502,11 @@ export async function conciliar(
  * Lote do Conciliar (a barra de seleção): cada par na sua transação; o que não der, volta com o motivo e não segura
  * os outros.
  */
-export async function conciliarLote(p: { empresaId: string; usuarioId: string | null; pares: { itemId: string; chave: string }[] }, agora = new Date(), db: typeof prisma = prisma) {
+export async function conciliarLote(p: { empresaId: string; usuarioId: string | null; pares: { itemId: string; chave: string }[]; podeReceber?: boolean; podePagar?: boolean }, agora = new Date(), db: typeof prisma = prisma) {
   const feitos: string[] = [];
   const falhas: { itemId: string; erro: string }[] = [];
   for (const par of p.pares) {
-    const r = await conciliar({ empresaId: p.empresaId, usuarioId: p.usuarioId, itemId: par.itemId, chave: par.chave }, agora, db);
+    const r = await conciliar({ empresaId: p.empresaId, usuarioId: p.usuarioId, itemId: par.itemId, chave: par.chave, podeReceber: p.podeReceber, podePagar: p.podePagar }, agora, db);
     if (r.ok) feitos.push(par.itemId); else falhas.push({ itemId: par.itemId, erro: r.erro });
   }
   return { feitos, falhas };
@@ -513,11 +526,14 @@ export interface DadosNovoLancamento {
  * Novo lançamento a partir da linha do banco: a receita (com o cliente) ou a despesa, já recebida ou paga na data,
  * no valor e na conta da linha, e já conciliada. Valor, data e conta nunca são digitados: vêm do banco.
  */
-export async function novoLancamento(p: { empresaId: string; usuarioId: string | null; itemId: string; dados: DadosNovoLancamento }, agora = new Date(), db: typeof prisma = prisma): Promise<Resultado<{ itemId: string; contaId: string }>> {
+export async function novoLancamento(p: { empresaId: string; usuarioId: string | null; itemId: string; dados: DadosNovoLancamento; podeReceber?: boolean; podePagar?: boolean }, agora = new Date(), db: typeof prisma = prisma): Promise<Resultado<{ itemId: string; contaId: string }>> {
   const d = p.dados;
   const previa = await db.extratoItem.findFirst({ where: { id: p.itemId, empresaId: p.empresaId }, select: { valor: true } });
   if (!previa) return falha(404, MSG.itemNaoEncontrado);
   const entrada = cent(previa.valor) > 0;
+  // Caçada CO-1: o Novo lançamento cria a conta e a baixa; conciliar sozinho não dá esse poder
+  if (entrada && p.podeReceber === false) return falha(403, SEM_PERMISSAO_RECEITA_CONCILIACAO);
+  if (!entrada && p.podePagar === false) return falha(403, SEM_PERMISSAO_DESPESA_CONCILIACAO);
   const campos: Record<string, string> = {};
   if (!d.descricao?.trim()) campos.descricao = MSG.descricao;
   if (!d.categoriaId) campos.categoriaId = MSG.categoria;
@@ -563,7 +579,8 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
       data: {
         empresaId: p.empresaId, numero: await proximoNumeroContaPagar(p.empresaId, tx), descricao,
         fornecedorId: fornecedor.fornecedorId ?? null, fornecedor: fornecedor.nome ?? "", fornecedorCnpj: fornecedor.documento ?? null,
-        valorTotal: valor, valorPago: 0, saldoRestante: valor, status: "PENDENTE", dataVencimento: item.data,
+        // A competência é a data do banco, como na receita acima (sem ela, o Clonar abria com a competência vazia)
+        valorTotal: valor, valorPago: 0, saldoRestante: valor, status: "PENDENTE", dataVencimento: item.data, dataCompetencia: item.data,
         contaBancariaId: item.contaBancariaId, categoriaId: categoria.categoriaId ?? null, centroCustoId: centro.centroCustoId ?? null,
         criadoPorId: p.usuarioId ?? null,
       },
@@ -641,16 +658,18 @@ export async function arquivadosDaConta(empresaId: string, contaId: string, dias
  * conta, "(Em branco)"), ainda sem conciliação, no período pedido ({ de, ate } "AAAA-MM-DD"), com a pesquisa na
  * descrição, no cliente ou fornecedor e no número.
  */
-export async function buscarLancamentos(empresaId: string, itemId: string, filtro: { de: string; ate: string; q?: string }, db: Db = prisma) {
+export async function buscarLancamentos(empresaId: string, itemId: string, filtro: { de: string; ate: string; q?: string }, db: Db = prisma, semFolha = false) {
   const item = await db.extratoItem.findFirst({ where: { id: itemId, empresaId }, select: { id: true, data: true, valor: true, descricao: true, documento: true, contaBancariaId: true } });
   if (!item) return null;
   const linha = linhaDaTela(item);
   const entrada = cent(item.valor) > 0;
-  const todos = await candidatosDaConta(empresaId, item.contaBancariaId, filtro.de, filtro.ate, [], db);
+  const todos = await candidatosDaConta(empresaId, item.contaBancariaId, filtro.de, filtro.ate, [], db, semFolha);
   const t = (filtro.q ?? "").trim().toLowerCase();
   const sem = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const candidatos = todos
     .filter((c) => (c.tipo === "ENTRADA") === entrada)
+    // O lançamento de folha oculto só aparece no valor da linha do banco: a lista não mostra o valor de cada pessoa
+    .filter((c) => !c.folha || cent(c.valor) === Math.abs(cent(item.valor)))
     .filter((c) => !t || sem(`${c.descricao} ${c.nome} ${c.numero}`).includes(sem(t)))
     .sort((a, b) => a.dia.localeCompare(b.dia) || a.descricao.localeCompare(b.descricao, "pt-BR"));
   return { linha, candidatos };

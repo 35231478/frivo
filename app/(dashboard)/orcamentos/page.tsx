@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
 import { comEscopo, filtroOrcamentos, filtroOrdens } from "@/lib/escopo/proprios";
 import { indicadorVistorias } from "@/lib/orcamentos/pendencia-server";
@@ -14,19 +15,18 @@ import { FaixaOrcamentos, VerTodoPeriodo, type ResumoOrcamentos } from "@/compon
 import { PainelTotaisOrcamentos } from "@/components/orcamento/painel-totais-orcamentos";
 import { cn, formatarData, formatarMoeda, LABELS_TIPO_ORCAMENTO, CLASSE_TIPO_ORCAMENTO } from "@/lib/utils";
 import { tiposDaListaOrcamentos } from "@/lib/orcamentos/tipos-lista-server";
-import { FILTRO_VENCENDO, bloqueioEnvio, dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo";
+import { FILTRO_VENCENDO, dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
-import { AcoesLinhaOrcamento } from "@/components/orcamento/acoes-linha-orcamento";
 import { pode } from "@/lib/permissoes";
 import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import Link from "next/link";
 import { TopoListaOrcamentos } from "@/components/orcamento/topo-lista-orcamentos";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { Dica } from "@/components/ui/dica";
 import { MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
-import { InativarRegistro } from "@/components/ui/inativar-registro";
 import type { Prisma } from "@prisma/client";
-import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
+import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } from "@/lib/listas/ordenacao";
 import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { pedidoDosOrcamentos, resumoOrcamentosAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
@@ -51,9 +51,7 @@ export default async function OrcamentosPage({
   const massa = temAcaoMassa(session.user.permissoes, session.user.role, "orcamentos");
   // "Novo orçamento" só para quem pode criar — a mesma regra do POST /api/orcamentos
   const podeCriar = pode(session.user.permissoes, "orcamentos", "criar", session.user.role);
-  // Enviar (e-mail/WhatsApp) exige editar orçamentos, como a rota de envio; baixar o PDF basta ver
-  const podeEnviar = pode(session.user.permissoes, "orcamentos", "editar", session.user.role);
-  const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
+  const { pagina: paginaPedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_ORCAMENTOS), ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS) as Prisma.OrcamentoOrderByWithRelationInput[];
 
   const agora = new Date();
@@ -145,6 +143,7 @@ export default async function OrcamentosPage({
             {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
             <LimparBuscaUrl />
             {periodo.tipo !== "todos" && <VerTodoPeriodo />}
+            {!busca && podeCriar && <AcaoVazio rotulo="Novo orçamento" href="/orcamentos/novo" />}
           </div>
           </>
         ) : (
@@ -155,7 +154,7 @@ export default async function OrcamentosPage({
           {orcamentos.map((o) => (
             <li key={o.id} data-cartao={o.id} className="flex items-start gap-3 px-4 py-3">
               {massa && <span className="pt-0.5"><CheckboxLinha id={o.id} rotulo={o.codigo} /></span>}
-              <Link href={`/orcamentos/${o.id}`} className="min-w-0 flex-1">
+              <Link prefetch={false} href={`/orcamentos/${o.id}`} className="min-w-0 flex-1">
                 <p className="text-sm font-mono font-semibold text-primary-600">{o.codigo}</p>
                 <p className="text-sm text-ink font-medium truncate" title={o.nome} data-nome-orcamento>{o.nome}</p>
                 <p className="text-xs text-ink-muted truncate">{o.cliente.nomeFantasia ?? o.cliente.nome} · {formatarData(o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
@@ -165,9 +164,6 @@ export default async function OrcamentosPage({
                   <span className="text-sm font-semibold text-ink ml-auto tabular-nums">{formatarMoeda(Number(o.totalGeral))}</span>
                 </div>
               </Link>
-              <div className="shrink-0 -mr-2">
-                <AcoesLinhaOrcamento orcamentoId={o.id} codigo={o.codigo} tokenPublico={o.tokenPublico} podeEnviar={podeEnviar} bloqueio={bloqueioEnvio(o, agora)} />
-              </div>
             </li>
           ))}
         </ul>
@@ -188,7 +184,7 @@ export default async function OrcamentosPage({
               { id: "validade", titulo: "Validade", largura: 92 },
               { id: "os", titulo: "OS", alinhar: "centro", largura: 48, oculta: true },
               { id: "criado", titulo: "Criado", largura: 92, ordenar: "criado" },
-              { id: "acoes", titulo: "Ações", fixa: true, largura: 136, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
+              { id: "acoes", titulo: "Editar", fixa: true, largura: 52, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={orcamentos.map((o) => {
               const cliente = o.cliente.nomeFantasia ?? o.cliente.nome;
@@ -198,7 +194,7 @@ export default async function OrcamentosPage({
                 titulos: { nome: o.nome, cliente },
                 celulas: {
                   sel: massa ? <CheckboxLinha id={o.id} rotulo={o.codigo} /> : null,
-                  codigo: <Link href={`/orcamentos/${o.id}`} title={o.codigo} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{o.codigo}</Link>,
+                  codigo: <Link prefetch={false} href={`/orcamentos/${o.id}`} title={o.codigo} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{o.codigo}</Link>,
                   // Uma linha só: o texto inteiro aparece no hover
                   nome: <span className={PLANILHA.nome} data-nome-orcamento>{o.nome}</span>,
                   cliente: <span className="text-ink" data-cliente-orcamento>{cliente}</span>,
@@ -209,18 +205,12 @@ export default async function OrcamentosPage({
                   validade: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-validade>{o.validadeEm ? formatarData(o.validadeEm) : "—"}</span>,
                   os: <span className="tabular-nums text-ink-muted">{o._count.ordensServico}</span>,
                   criado: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(o.criadoEm)}</span>,
+                  // Como no Field, só o Editar na linha: PDF e Cancelar ficam no Mais ações do orçamento aberto, e-mail e WhatsApp no Compartilhar
                   acoes: (
-                    <div className="flex items-center justify-end gap-0.5">
-                      <AcoesLinhaOrcamento orcamentoId={o.id} codigo={o.codigo} tokenPublico={o.tokenPublico} podeEnviar={podeEnviar} bloqueio={bloqueioEnvio(o, agora)} />
-                      <InativarRegistro
-                        url={`/api/orcamentos/${o.id}`} modulo="orcamentos" acaoReativar="editar"
-                        ativo={o.status !== "CANCELADO"} nome={o.codigo} entidade="orçamento"
-                        rotuloInativar="Cancelar" rotuloReativar="Reabrir" comMotivo={false}
-                        avisoConcluido={o.status !== "CANCELADO" ? "Orçamento cancelado." : "Orçamento reaberto."}
-                        textoInativar="O orçamento passa para Cancelado e sai da lista padrão. Nada é apagado e ele pode ser reaberto."
-                        textoReativar="O orçamento volta para Rascunho e reaparece na lista."
-                      />
-                    </div>
+                    <Link href={`/orcamentos/${o.id}`} title="Editar" aria-label={`Editar ${o.codigo}`} data-editar-orcamento={o.id}
+                      className="inline-flex p-1.5 rounded-md text-ink-muted hover:text-primary-600 hover:bg-primary-50">
+                      <Pencil className="w-4 h-4" aria-hidden />
+                    </Link>
                   ),
                 },
               };
@@ -235,7 +225,7 @@ export default async function OrcamentosPage({
             itens={orcamentos.map((o) => ({ id: o.id, status: o.status, validadeEm: o.validadeEm ? new Date(o.validadeEm).toISOString() : null, totalGeral: Number(o.totalGeral) }))} />
         )}
         <div className="px-4 py-3 border-t border-surface-border">
-          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="orçamentos" />
+          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="orçamentos" estilo="field" padrao={TAMANHO_OPERACIONAL} />
         </div>
       </div>
 

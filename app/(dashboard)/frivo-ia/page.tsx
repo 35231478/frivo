@@ -6,6 +6,7 @@ import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { ferramentasDisponiveis, iaLigada, MODULO_IA, type ContextoIA } from "@/lib/ia/ferramentas";
 import { perguntasProntas } from "@/lib/ia/perguntas-prontas";
 import { ConversaFrivoIA } from "@/components/ia/conversa-frivo-ia";
+import { SuaSemana } from "@/components/ia/sua-semana";
 
 export const metadata: Metadata = { title: "Frivo IA" };
 
@@ -31,18 +32,23 @@ export default async function FrivoIaPage() {
   return (
     <div className="card p-0 overflow-hidden flex flex-col h-[calc(100dvh-11rem)] min-h-[28rem]" data-pagina-frivo-ia>
       <header className="px-4 py-3 border-b border-surface-border">
-        <div className="max-w-3xl mx-auto">
+        <div /* largura-propria: conversa da Frivo IA: linha de leitura curta (lib/layout/largura-conteudo.ts) */ className="max-w-3xl mx-auto">
           <h1 className="text-base font-semibold text-ink">Frivo IA</h1>
-          <p className="text-xs text-ink-muted">Consulta os dados do sistema · não altera nada</p>
+          <p className="text-xs text-ink-muted">Consulta os dados do sistema · só grava com confirmação</p>
         </div>
       </header>
       {!ligada ? (
-        <p className="p-6 text-sm text-ink-muted max-w-3xl mx-auto w-full">{MSG_MODULO_DESLIGADO(MODULO_IA)}</p>
+        <p /* largura-propria: conversa da Frivo IA: linha de leitura curta (lib/layout/largura-conteudo.ts) */ className="p-6 text-sm text-ink-muted max-w-3xl mx-auto w-full">{MSG_MODULO_DESLIGADO(MODULO_IA)}</p>
       ) : ferramentas.length === 0 ? (
-        <p className="p-6 text-sm text-ink-muted max-w-3xl mx-auto w-full">O seu perfil não tem acesso a nenhum assunto que o Frivo IA consulta.</p>
+        <p /* largura-propria: conversa da Frivo IA: linha de leitura curta (lib/layout/largura-conteudo.ts) */ className="p-6 text-sm text-ink-muted max-w-3xl mx-auto w-full">O perfil de acesso não inclui nenhum assunto que o Frivo IA consulta.</p>
       ) : (
-        <ConversaFrivoIA pagina focar guardarEm={`frivo-ia:${u.id}`} estado={{ disponivel, ferramentas }}
-          sugestoes={prontas.map((p) => ({ texto: p.pergunta, detalhe: p.detalhe }))} />
+        <>
+          {/* Fase 6: Sua semana não depende do modelo; sem a IA configurada, aparece acima do aviso */}
+          {!disponivel && <div /* largura-propria: conversa da Frivo IA: linha de leitura curta (lib/layout/largura-conteudo.ts) */ className="px-4 pt-4 max-w-3xl mx-auto w-full"><SuaSemana compacto /></div>}
+          <ConversaFrivoIA pagina focar guardarEm={`frivo-ia:${u.id}`} estado={{ disponivel, ferramentas }}
+            introducao={disponivel ? <SuaSemana compacto className="mb-2" /> : undefined}
+            sugestoes={prontas.map((p) => ({ texto: p.pergunta, detalhe: p.detalhe }))} />
+        </>
       )}
     </div>
   );

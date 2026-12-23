@@ -12,10 +12,14 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { MODELO_IA, custoUsd, type Uso } from "@/lib/ia/assistente";
 import { itemDisponivelParaCliente } from "@/lib/precos/catalogo-cliente";
+import { quantidadeDaLinha } from "@/lib/orcamentos/calculo";
 import { contextoDoOrcamento, type DocParaPergunta } from "@/lib/ia/orcamento/conversa";
 import { ErroConversa, MSG_INDISPONIVEL, erroDaApi, type ClienteIAOrcamento } from "@/lib/ia/orcamento/conversa-server";
 import { MIME_PDF } from "@/lib/ia/orcamento/documentos";
-import type { LinhaDosDocumentos } from "@/lib/ia/orcamento/itens";
+import { TIPO_DESLOCAMENTO, type LinhaDosDocumentos, type TipoLinha } from "@/lib/ia/orcamento/itens";
+import { descricaoDeslocamento } from "@/lib/ia/orcamento/preco";
+import { chaveDaLinha, chavesDaTabelaDoCliente, comPreco } from "@/lib/ia/orcamento/preco-server";
+import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 export type { LinhaDosDocumentos };
 import { ErroDocumentoIA, garantirArquivoIa, textoDaPlanilha } from "@/lib/ia/orcamento/documentos-server";
 import {
@@ -54,7 +58,7 @@ export async function cadastroDoOrcamento(empresaId: string, orcamentoId: string
   return { produtos: paraCasar(produtos), servicos: paraCasar(servicos) };
 }
 
-const doTipo = (cad: CadastroDoOrcamento, tipo: TipoItem) => (tipo === "MATERIAL" ? cad.produtos : cad.servicos);
+const doTipo = (cad: CadastroDoOrcamento, tipo: TipoLinha) => (tipo === "MATERIAL" ? cad.produtos : tipo === "SERVICO" ? cad.servicos : []);
 
 /** Os documentos prontos para a leitura: o PDF pelo file_id (enviado agora se faltar), a planilha em texto */
 async function documentosParaLista(empresaId: string, orcamentoId: string, cliente: ClienteIAOrcamento) {
@@ -137,19 +141,20 @@ export async function lerItensDoOrcamento(op: {
   const { itens, cortada } = conferirItens(dados, docs.map((d) => ({ id: d.id, tipo: d.tipo, paginas: d.paginas })));
 
   // Casa com o cadastro (sem chamada: código, nome e unidade) e guarda; a leitura nova troca a lista não levada
+  // (a linha do deslocamento, criada pela pessoa, fica)
   const cad = await cadastroDoOrcamento(empresaId, orcamento.id);
   const linhas: Prisma.OrcamentoIaItemCreateManyInput[] = itens.map((it, ordem) => {
     const { escolhido, candidatos } = casarComCadastro(it, doTipo(cad, it.tipo));
     return {
       empresaId, orcamentoId: orcamento.id, criadoPorId: op.usuarioId, ordem,
-      tipo: it.tipo, descricao: it.descricao, unidade: it.unidade, quantidade: it.quantidade,
+      tipo: it.tipo, descricao: it.descricao, unidade: it.unidade, quantidade: it.quantidade, horas: it.horas,
       documentoId: it.documentoId, pagina: it.pagina, trecho: it.trecho,
       produtoId: it.tipo === "MATERIAL" ? escolhido : null, servicoId: it.tipo === "SERVICO" ? escolhido : null,
       candidatos: candidatos as unknown as Prisma.InputJsonValue,
     };
   });
   await prisma.$transaction([
-    prisma.orcamentoIaItem.deleteMany({ where: { empresaId, orcamentoId: orcamento.id, situacao: { in: ["SUGERIDO", "DESCARTADO"] } } }),
+    prisma.orcamentoIaItem.deleteMany({ where: { empresaId, orcamentoId: orcamento.id, situacao: { in: ["SUGERIDO", "DESCARTADO"] }, tipo: { not: TIPO_DESLOCAMENTO } } }),
     prisma.orcamentoIaItem.createMany({ data: linhas }),
   ]);
   return { itens: await listarItens(empresaId, orcamento.id), cortada, uso, modelo, custoUsd: custo };
@@ -169,7 +174,7 @@ export async function listarItens(empresaId: string, orcamentoId: string): Promi
     orderBy: [{ criadoEm: "desc" }, { ordem: "asc" }],
     select: {
       id: true, tipo: true, descricao: true, unidade: true, quantidade: true, situacao: true, documentoId: true, pagina: true, trecho: true,
-      produtoId: true, servicoId: true, candidatos: true, criadoEm: true, documento: { select: { nome: true } },
+      produtoId: true, servicoId: true, candidatos: true, horas: true, km: true, criadoEm: true, documento: { select: { nome: true } },
     },
   });
   // Os nomes do cadastro, sempre da empresa (um id que não é dela não aparece)
@@ -186,12 +191,13 @@ export async function listarItens(empresaId: string, orcamentoId: string): Promi
     .map((l): ItemDaTela => {
       const c = porId.get((l.tipo === "MATERIAL" ? l.produtoId : l.servicoId) ?? "");
       return {
-        id: l.id, tipo: l.tipo as TipoItem, descricao: l.descricao, unidade: l.unidade,
+        id: l.id, tipo: l.tipo as TipoLinha, descricao: l.descricao, unidade: l.unidade,
         quantidade: l.quantidade == null ? null : Number(l.quantidade), situacao: l.situacao as SituacaoItem,
         documentoId: l.documentoId, documentoNome: l.documento?.nome ?? null, pagina: l.pagina, trecho: l.trecho,
         origem: origemDaLinha(l.documento?.nome ?? null, l.pagina, l.trecho),
         cadastro: c && c.ativo ? { id: c.id, nome: c.nome, unidade: c.unidade, valorPadrao: c.valorPadrao == null ? null : Number(c.valorPadrao) } : null,
         candidatos: Array.isArray(l.candidatos) ? (l.candidatos as unknown as Candidato[]) : [],
+        horas: l.horas == null ? null : Number(l.horas), km: l.km == null ? null : Number(l.km),
       };
     })
     .sort((a, b) => ordemSituacao[a.situacao] - ordemSituacao[b.situacao]);
@@ -204,13 +210,20 @@ export async function listarItens(empresaId: string, orcamentoId: string): Promi
 export async function ajustarItem(op: {
   empresaId: string; orcamentoId: string; itemId: string;
   situacao?: "SUGERIDO" | "DESCARTADO"; cadastroId?: string | null; quantidade?: number | null;
+  /** Entrega C: horas (só serviço) e km (só deslocamento); null limpa */
+  horas?: number | null; km?: number | null;
 }): Promise<ItemDaTela> {
   const l = await prisma.orcamentoIaItem.findFirst({ where: { id: op.itemId, empresaId: op.empresaId, orcamentoId: op.orcamentoId } });
   if (!l) throw new ErroDocumentoIA(MSG_ITEM_NAO_ENCONTRADO, 404);
   if (l.situacao === "LEVADO") throw new ErroDocumentoIA("Esta linha já entrou no orçamento.", 409);
+  if (op.horas !== undefined && l.tipo !== "SERVICO") throw new ErroDocumentoIA(MSG_HORAS_SO_SERVICO, 400);
+  if (op.km !== undefined && l.tipo !== TIPO_DESLOCAMENTO) throw new ErroDocumentoIA(MSG_KM_SO_DESLOCAMENTO, 400);
+  if (op.cadastroId !== undefined && l.tipo === TIPO_DESLOCAMENTO) throw new ErroDocumentoIA(MSG_CADASTRO_INVALIDO, 400);
   const data: Prisma.OrcamentoIaItemUpdateInput = {};
   if (op.situacao) data.situacao = op.situacao;
-  if (op.quantidade !== undefined) data.quantidade = op.quantidade;
+  if (op.quantidade !== undefined) data.quantidade = l.tipo === TIPO_DESLOCAMENTO && op.quantidade != null ? Math.max(1, Math.round(op.quantidade)) : op.quantidade;
+  if (op.horas !== undefined) data.horas = op.horas;
+  if (op.km !== undefined) data.km = op.km;
   if (op.cadastroId !== undefined) {
     if (op.cadastroId) {
       const cad = await cadastroDoOrcamento(op.empresaId, op.orcamentoId);
@@ -218,21 +231,52 @@ export async function ajustarItem(op: {
     }
     if (l.tipo === "MATERIAL") data.produtoId = op.cadastroId; else data.servicoId = op.cadastroId;
   }
+  if (l.tipo === TIPO_DESLOCAMENTO) data.descricao = descricaoDeslocamento(
+    op.km !== undefined ? op.km : l.km == null ? null : Number(l.km),
+    data.quantidade !== undefined ? (data.quantidade as number | null) : l.quantidade == null ? null : Number(l.quantidade));
   await prisma.orcamentoIaItem.update({ where: { id: l.id }, data });
   const item = (await listarItens(op.empresaId, op.orcamentoId)).find((i) => i.id === l.id);
   return item!;
 }
 
-/** As linhas sugeridas (não descartadas) do orçamento, prontas para o editor; o cadastro é conferido de novo aqui */
-export async function linhasParaOEditor(empresaId: string, orcamentoId: string): Promise<LinhaDosDocumentos[]> {
+export const MSG_HORAS_SO_SERVICO = "Horas só na linha de serviço.";
+export const MSG_KM_SO_DESLOCAMENTO = "Km só na linha do deslocamento.";
+
+/**
+ * Entrega C: a linha do deslocamento (km × custo por km + visitas × custo por visita). Uma por orçamento: se já há
+ * uma ainda não levada, volta a mesma. Entra com 1 visita e sem km; a pessoa preenche.
+ */
+export async function criarDeslocamento(empresaId: string, orcamentoId: string, usuarioId: string): Promise<ItemDaTela> {
+  const ja = await prisma.orcamentoIaItem.findFirst({ where: { empresaId, orcamentoId, tipo: TIPO_DESLOCAMENTO, situacao: { not: "LEVADO" } }, select: { id: true } });
+  const id = ja?.id ?? (await prisma.orcamentoIaItem.create({
+    data: { empresaId, orcamentoId, criadoPorId: usuarioId, tipo: TIPO_DESLOCAMENTO, descricao: descricaoDeslocamento(null, 1), quantidade: 1, ordem: 9999 },
+    select: { id: true },
+  })).id;
+  if (ja) await prisma.orcamentoIaItem.update({ where: { id }, data: { situacao: "SUGERIDO" } });
+  return (await listarItens(empresaId, orcamentoId)).find((i) => i.id === id)!;
+}
+
+/**
+ * As linhas sugeridas (não descartadas) do orçamento, prontas para o editor; o cadastro é conferido de novo aqui.
+ * Entrega C: para quem pode ver custo de compra, cada linha leva o custo e o preço pelo custo (o item que está na
+ * tabela de preço do cliente fica com o preço do contrato). `veCusto` ausente: lido da sessão.
+ */
+export async function linhasParaOEditor(empresaId: string, orcamentoId: string, opcoes: { veCusto?: boolean } = {}): Promise<LinhaDosDocumentos[]> {
   const itens = (await listarItens(empresaId, orcamentoId)).filter((i) => i.situacao === "SUGERIDO");
   if (!itens.length) return [];
+  const veCusto = opcoes.veCusto ?? usuarioVeCustoDeCompra((await (await import("@/lib/auth")).auth())?.user);
   const cad = await cadastroDoOrcamento(empresaId, orcamentoId);
-  return itens.map((i) => {
-    const valido = i.cadastro && doTipo(cad, i.tipo).some((c) => c.id === i.cadastro!.id) ? i.cadastro.id : null;
+  const validos = itens.map((i) => ({ ...i, cadastro: i.cadastro && doTipo(cad, i.tipo).some((c) => c.id === i.cadastro!.id) ? i.cadastro : null }));
+  const [precos, tabela] = veCusto
+    ? await Promise.all([comPreco(empresaId, validos).then((r) => r.itens), chavesDaTabelaDoCliente(empresaId, orcamentoId)])
+    : [null, null];
+  return validos.map((i, n) => {
+    const p = precos?.[n].preco;
+    const chave = chaveDaLinha(i.tipo, i.cadastro?.id ?? null);
     return {
-      iaItemId: i.id, tabela: i.tipo === "MATERIAL" ? "PRODUTO" : "SERVICO", catalogoId: valido,
-      descricao: i.descricao, quantidade: i.quantidade && i.quantidade > 0 ? i.quantidade : 1, origem: i.origem,
+      iaItemId: i.id, tabela: i.tipo === "MATERIAL" ? "PRODUTO" : "SERVICO", catalogoId: i.cadastro?.id ?? null,
+      descricao: i.descricao, quantidade: quantidadeDaLinha(i.quantidade ?? 0) || 1, origem: i.tipo === TIPO_DESLOCAMENTO ? "Deslocamento" : i.origem,
+      ...(p && { custo: { ...p, ...(chave && tabela?.has(chave) && { tabelaDoCliente: true }) } }),
     };
   });
 }

@@ -85,7 +85,7 @@ describe("prioridade 1: faturar só para quem pode", () => {
     // aprovação; D9: rascunho que não se exclui). O "Emitir boleto" vai pelo emiteNoBanco, que já inclui o podeMexer
     expect(src.match(/if \(podeMexer &&/g) ?? []).toHaveLength(7);
     expect(src.match(/\{podeMexer &&/g) ?? []).toHaveLength(2);
-    expect(src).toContain("const emiteNoBanco = !!bancoAtivo && podeMexer && podeEmitirBoleto;");
+    expect(src).toContain("const emiteNoBanco = !!bancoAtivo && podeMexer && podeReceber;");
     // leitura: a página do cliente fica fora da trava
     const linhaPublica = src.split("\n").find((l) => l.includes("data-pagina-cliente"))!;
     expect(linhaPublica).not.toContain("podeMexer");

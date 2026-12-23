@@ -68,7 +68,15 @@ async function montar(os: any, abaInicial?: string, permissoes: Permissoes = per
   await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(OsDetalhe, { os, abaInicial }) })); });
   await esperar();
 }
-const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); await new Promise((r) => setTimeout(r, 0)); });
+const esperarTique = () => act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); await new Promise((r) => setTimeout(r, 0)); });
+/** Um tique e, se uma aba da OS ainda está chegando (as abas fora da Geral vêm em arquivo à parte: next/dynamic), espera
+ *  ela montar. O que cada teste confere não muda: só não confere antes de a aba existir */
+const esperar = async () => {
+  await esperarTique();
+  for (let i = 0; i < 200 && caixa?.querySelector("[data-carregando-aba]"); i++) await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+  if (caixa?.querySelector("[data-carregando-aba]")) throw new Error("a aba da OS não carregou em 2 s");
+  await esperarTique();
+};
 const $ = <T extends Element = HTMLElement>(sel: string) => caixa.querySelector(sel) as T | null;
 const $$ = (sel: string) => [...caixa.querySelectorAll(sel)] as HTMLElement[];
 const texto = (sel: string) => ($(sel)?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -555,8 +563,10 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
     expect([selo("chegou").textContent, selo("chegou").getAttribute("data-tom")]).toEqual(["Agendada", "acento"]);
     expect([selo("ontem").textContent, selo("andamento").textContent, selo("sem-avisos").textContent]).toEqual(["Agendada", "Em andamento", "Agendada"]);
     expect(selo("andamento").getAttribute("data-tom")).toBe("atencao");
-    // o resumo do título não muda: deslocamento não é concluída
-    expect(texto("[data-resumo-painel]")).toBe("5 atividades");
+    // o resumo do título não muda: deslocamento não é concluída, então a segunda linha (que só repetiria "5 atividades")
+    // nem aparece, como no Field (só "Atividades (n/20)")
+    expect($("[data-resumo-painel]")).toBeNull();
+    expect(texto("[data-titulo-atividades]")).toContain("5");
     // ao abrir a atividade, o seletor de status do escritório continua com os quatro status gravados (deslocamento não é opção)
     await clicar($("[data-atividade='desloc'] [data-abrir-atividade]"));
     const opcoes = [...$("[data-atividade='desloc'] select")!.querySelectorAll("option")].map((o) => o.textContent);

@@ -1,4 +1,7 @@
+import { erroVigencia } from "@/lib/precos/tabela-vigente";
 import { prisma } from "@/lib/prisma";
+import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
+import { espelharChecklistDaEmpresa, espelharChecklistDoTipo } from "@/lib/formularios/checklist-novo";
 import { erroDosMetrosDoKit } from "@/lib/orcamentos/metros-linha";
 import { erroUnidadeUso, type ProdutoComUso } from "@/lib/estoque/unidade-uso";
 import { permissoesDoUsuario, permissoesExcedentes, soModulosConhecidos, type Permissoes } from "@/lib/permissoes";
@@ -12,8 +15,12 @@ import { senhaInicialAleatoria } from "@/lib/usuarios/convite";
 import { criarConvite, estadoDoConvite } from "@/lib/acesso/convite-acesso";
 import { situacaoDoAcesso } from "@/lib/acesso/convite-estado";
 import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-unico";
-import { MSG_LIMITE_CONTADORES } from "@/lib/contador/acessos";
-import { haVagaDeContador } from "@/lib/contador/acessos-server";
+import { LIMITE_CONTADORES, MSG_LIMITE_CONTADORES } from "@/lib/contador/acessos";
+import { contadoresComVaga, haVagaDeContador, travarVagasDeContador } from "@/lib/contador/acessos-server";
+
+/** Trocar o tipo do perfil para Contador quando os usuários dele passariam do limite */
+export const msgPerfilPassaDoLimite = (usam: number) =>
+  `${usam === 1 ? "1 usuário ativo usa" : `${usam} usuários ativos usam`} este perfil. Como Contador, a empresa passaria do limite de ${LIMITE_CONTADORES} contadores com acesso. Troque o perfil desses usuários antes.`;
 import { CADASTROS, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { normalizarCodigoServico } from "@/lib/cadastros/codigos";
 import { colisaoDeCodigo, criarProdutoComCodigo, criarServicoComCodigo, servicoComCodigo } from "@/lib/cadastros/codigos-server";
@@ -93,8 +100,19 @@ const perfis: RegrasCadastro = {
       if (excede(ator, existente.permissoes)) return falha(403, "Este perfil tem acessos além dos do usuário atual; só um administrador pode alterá-lo.");
       if (dados.permissoes !== undefined && excede(ator, dados.permissoes)) return falha(403, "Não é possível conceder acessos além dos do próprio usuário.");
     }
-    const item = await prisma.perfilAcesso.update({ where: { id: existente.id }, data: semModuloFantasma(dados) as any });
-    return { ok: true, item };
+    // Acesso e contador: virar Contador transforma em contador quem já usa o perfil. O limite (2 com acesso) vale
+    // também por aqui, com a mesma trava do convite (dois pedidos ao mesmo tempo não passam juntos do limite)
+    const viraContador = dados.tipo === "CONTADOR" && existente.tipo !== "CONTADOR";
+    const r = await prisma.$transaction(async (tx) => {
+      if (viraContador) {
+        await travarVagasDeContador(tx, ator.empresaId);
+        const usam = await tx.usuario.count({ where: { empresaId: ator.empresaId, perfilAcessoId: String(existente.id), ativo: true } });
+        if (usam && (await contadoresComVaga(ator.empresaId, tx)) + usam > LIMITE_CONTADORES) return { usam };
+      }
+      return { item: await tx.perfilAcesso.update({ where: { id: existente.id }, data: semModuloFantasma(dados) as any }) };
+    });
+    if (!r.item) return falha(409, msgPerfilPassaDoLimite(r.usam ?? 0), "tipo");
+    return { ok: true, item: r.item };
   },
   async bloqueioAtivo(p, ativo, ator) {
     if (!ativo && p.padraoSistema) return "É um perfil padrão do sistema: não pode ser inativado.";
@@ -147,7 +165,7 @@ const modelos: RegrasCadastro = {
       && await prisma.modeloEncargos.findFirst({ where: { empresaId, nome: d.nome, id: { not: existente.id } }, select: { id: true } }))
       return falha(409, "Já existe um modelo com esse nome.", "nome");
     if (d.regime !== undefined && d.regime !== existente.regime && await prisma.colaboradorFolha.count({ where: { empresaId, modeloEncargosId: existente.id } }))
-      return falha(409, "Há colaboradores usando este modelo: não dá para mudar o tipo de contrato dele.");
+      return falha(409, "Modelo em uso por colaboradores: o tipo de contrato não pode mudar.");
     if (d.padrao && !existente.ativo) return falha(400, "Reative o modelo antes de torná-lo o padrão.");
     const regime = (d.regime ?? existente.regime) as Regime;
     const item = await prisma.$transaction(async (tx) => {
@@ -222,6 +240,12 @@ const usuarios: RegrasCadastro = {
     if (await emailDeLoginEmUso(d.email)) return falha(409, MSG_EMAIL_LOGIN_EM_USO, "email");
     const erroPerfil = await conferirPerfil(d.perfilAcessoId, ator);
     if (erroPerfil) return erroPerfil;
+    // Assinatura do Frivo: o usuário de escritório novo precisa de vaga no plano (o contador tem as vagas próprias)
+    const tipoPerfil = d.perfilAcessoId ? (await prisma.perfilAcesso.findUnique({ where: { id: d.perfilAcessoId }, select: { tipo: true } }))?.tipo : null;
+    if (tipoPerfil !== "CONTADOR") {
+      const semVaga = await conferirVaga(ator.empresaId, "usuarios");
+      if (semVaga) return falha(409, semVaga);
+    }
     // Nunca ADMIN por aqui: o acesso vem do perfil. Senha aleatória até o convidado definir a dele.
     const criado = await prisma.usuario.create({
       data: { empresaId: ator.empresaId, nome: d.nome, email: d.email, perfilAcessoId: d.perfilAcessoId, role: "OPERADOR", ativo: true, senha: await senhaInicialAleatoria() },
@@ -257,6 +281,11 @@ const usuarios: RegrasCadastro = {
     // Acesso e contador, PR 4: reativar um contador só com vaga (no máximo 2 com acesso)
     if (ativo && !u.ativo && await ehContador(String(u.id)) && !(await haVagaDeContador(ator.empresaId, prisma, String(u.id))))
       return MSG_LIMITE_CONTADORES;
+    // Assinatura do Frivo: reativar um usuário de escritório ocupa vaga do plano
+    if (ativo && !u.ativo && !["TECNICO", "SUPER_ADMIN"].includes(String(u.role)) && !(await ehContador(String(u.id)))) {
+      const semVaga = await conferirVaga(ator.empresaId, "usuarios", 1, prisma, String(u.id));
+      if (semVaga) return semVaga;
+    }
     return null;
   },
   async impacto(u, empresaId) {
@@ -291,6 +320,8 @@ const tiposEquipamento: RegrasCadastro = {
     if (d.nome !== undefined && d.nome.toLowerCase() !== String(existente.nome).toLowerCase() && await nomeTipoEmUso(ator.empresaId, d.nome, existente.id))
       return falha(409, "Já existe um tipo de equipamento com esse nome.", "nome");
     const item = await prisma.tipoEquipamentoCustom.update({ where: { id: existente.id }, data: d });
+    // Formulários, modelo único: o nome do tipo vai no nome do checklist copiado
+    if (d.nome !== undefined) await espelharChecklistDoTipo(prisma, ator.empresaId, existente.id);
     return { ok: true, item };
   },
   async bloqueioAtivo(t, ativo, ator) {
@@ -357,9 +388,29 @@ const comRef = async (fn: () => Promise<Gravacao>): Promise<Gravacao> => {
   try { return await fn(); } catch (e) { if (e instanceof ErroRefEmpresa) return falha(400, e.message); throw e; }
 };
 
+/**
+ * Frente F (item 1): a regra, a vigência e o rascunho da tabela antes de gravar. Datas AAAA-MM-DD viram dia (meia-noite
+ * UTC, coluna DATE); o fim não pode vir antes do início (olhando também o que já está gravado, na edição parcial);
+ * sem percentual, o "vale para" fica vazio.
+ */
+function camposDaRegraEVigencia(d: Record<string, unknown>, existente?: Record<string, unknown>): string | null {
+  const dia = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : typeof v === "string" ? v.slice(0, 10) : null);
+  const ini = "vigenciaInicio" in d ? dia(d.vigenciaInicio) : dia(existente?.vigenciaInicio);
+  const fim = "vigenciaFim" in d ? dia(d.vigenciaFim) : dia(existente?.vigenciaFim);
+  const erro = erroVigencia(ini, fim);
+  if (erro) return erro;
+  for (const k of ["vigenciaInicio", "vigenciaFim"] as const)
+    if (typeof d[k] === "string") d[k] = new Date(`${d[k]}T00:00:00.000Z`);
+  if ("regraPercentual" in d && (d.regraPercentual == null || d.regraPercentual === 0)) { d.regraPercentual = null; d.regraAplicaEm = null; }
+  else if ("regraPercentual" in d && !d.regraAplicaEm) d.regraAplicaEm = "TODOS";
+  return null;
+}
+
 const tabelasPreco: RegrasCadastro = {
   criar: (dados, ator) => comRef(async () => {
     const { itens, ...d } = dados as { itens: ItemTabela[] } & Record<string, unknown>;
+    const erroRegra = camposDaRegraEVigencia(d);
+    if (erroRegra) return { ok: false, status: 400, erro: erroRegra };
     const linhas = await montarItensTabela(itens, ator.empresaId);
     const item = await prisma.tabelaPreco.create({ data: { ...(d as any), empresaId: ator.empresaId, ativo: true, itens: { create: linhas } } });
     return { ok: true, item };
@@ -367,6 +418,8 @@ const tabelasPreco: RegrasCadastro = {
   // Parcial: sem `itens` no corpo, os itens não mudam (renomear nunca apaga preço)
   editar: (existente, dados, ator) => comRef(async () => {
     const { itens, ...d } = dados as { itens?: ItemTabela[] } & Record<string, unknown>;
+    const erroRegra = camposDaRegraEVigencia(d, existente as Record<string, unknown>);
+    if (erroRegra) return { ok: false, status: 400, erro: erroRegra };
     const linhas = itens && await montarItensTabela(itens, ator.empresaId, (existente.itens ?? []) as { servicoId?: unknown; produtoId?: unknown }[]);
     const item = await prisma.tabelaPreco.update({
       where: { id: existente.id }, data: { ...(d as any), ...(linhas && { itens: { deleteMany: {}, create: linhas } }) },
@@ -374,12 +427,17 @@ const tabelasPreco: RegrasCadastro = {
     return { ok: true, item };
   }),
   async impacto(t, empresaId) {
-    const clientes = await prisma.cliente.count({ where: { empresaId, tabelaPrecoId: t.id, ativo: true } });
+    const [clientes, contratos] = await Promise.all([
+      prisma.cliente.count({ where: { empresaId, tabelaPrecoId: t.id, ativo: true } }),
+      prisma.contrato.count({ where: { empresaId, tabelaPrecoId: t.id, status: "ATIVO" } }),
+    ]);
     const avisos: string[] = [];
     // Uma tabela só vale para os clientes ligados a ela: inativar não empurra ninguém para outra tabela
     const cl = pl(clientes, "cliente ativo usa", "clientes ativos usam");
     if (clientes) avisos.push(`${cl} esta tabela: segue${clientes === 1 ? "" : "m"} ligado${clientes === 1 ? "" : "s"} a ela (como “inativa”), com os preços padrão do catálogo até a troca ou reativação.`);
-    return { usos: [{ rotulo: pl(clientes, "cliente ativo", "clientes ativos"), total: clientes }], avisos };
+    const ct = pl(contratos, "contrato ativo usa", "contratos ativos usam");
+    if (contratos) avisos.push(`${ct} esta tabela: as OS e medições voltam ao catálogo até a troca ou reativação.`);
+    return { usos: [{ rotulo: pl(clientes, "cliente ativo", "clientes ativos"), total: clientes }, { rotulo: pl(contratos, "contrato ativo", "contratos ativos"), total: contratos }], avisos };
   },
 };
 
@@ -658,22 +716,35 @@ async function gravarContaBancaria(empresaId: string, id: string | null, data: R
  * API), passa como antes. No cartão, a conta que paga a fatura é outra conta da empresa, não um cartão; escolha nova
  * precisa estar ativa.
  */
-async function conferirContaFinanceira(dados: Record<string, unknown>, empresaId: string, existente?: { id: string; contaPagamentoId?: unknown }):
+async function conferirContaFinanceira(dados: Record<string, unknown>, empresaId: string, existente?: { id: string; tipo?: unknown; contaPagamentoId?: unknown }):
   Promise<{ dados: Record<string, unknown> } | Gravacao> {
-  if (!ehTipoConta(dados.tipo)) return { dados };
+  if (!ehTipoConta(dados.tipo)) {
+    // Caçada FI2-2: sem o tipo, a conta que paga a fatura passava sem conferência (até a conta de OUTRA empresa, que
+    // depois trava a exclusão dela com erro 500). Agora: só no cartão, e com a mesma conferência do cadastro em passos.
+    if (dados.contaPagamentoId === undefined || dados.contaPagamentoId === null || dados.contaPagamentoId === "") return { dados };
+    if (existente?.tipo !== "CARTAO_CREDITO") return falha(400, "Só o cartão de crédito tem a conta que paga a fatura.", "contaPagamentoId");
+    const erro = await conferirContaPagamento(String(dados.contaPagamentoId), empresaId, existente);
+    return erro ?? { dados };
+  }
   const d = limparParaTipo(dados.tipo, dados);
   const erros = errosDaConta(d as DadosConta, hojeBR());
   if (Object.keys(erros).length) return { ok: false, status: 400, erro: Object.values(erros)[0], campos: erros };
   if (d.tipo === "CARTAO_CREDITO") {
-    const id = String(d.contaPagamentoId);
-    const msg = (erro: string): Gravacao => falha(400, erro, "contaPagamentoId");
-    if (existente && id === existente.id) return msg("A fatura é paga por outra conta, não pelo próprio cartão.");
-    const c = await prisma.contaBancaria.findFirst({ where: { id, empresaId }, select: { tipo: true, ativo: true } });
-    if (!c) return msg("Conta não encontrada.");
-    if (c.tipo === "CARTAO_CREDITO") return msg("A fatura é paga por uma conta, não por outro cartão.");
-    if (!c.ativo && id !== existente?.contaPagamentoId) return msg("Conta inativa: escolha uma conta ativa.");
+    const erro = await conferirContaPagamento(String(d.contaPagamentoId), empresaId, existente);
+    if (erro) return erro;
   }
   return { dados: d };
+}
+
+/** A conta que paga a fatura do cartão: outra conta da empresa, que não é cartão; escolha nova precisa estar ativa. */
+async function conferirContaPagamento(id: string, empresaId: string, existente?: { id: string; contaPagamentoId?: unknown }): Promise<Gravacao | null> {
+  const msg = (erro: string): Gravacao => falha(400, erro, "contaPagamentoId");
+  if (existente && id === existente.id) return msg("A fatura é paga por outra conta, não pelo próprio cartão.");
+  const c = await prisma.contaBancaria.findFirst({ where: { id, empresaId }, select: { tipo: true, ativo: true } });
+  if (!c) return msg("Conta não encontrada.");
+  if (c.tipo === "CARTAO_CREDITO") return msg("A fatura é paga por uma conta, não por outro cartão.");
+  if (!c.ativo && id !== existente?.contaPagamentoId) return msg("Conta inativa: escolha uma conta ativa.");
+  return null;
 }
 
 const contasBancarias: RegrasCadastro = {
@@ -691,7 +762,7 @@ const contasBancarias: RegrasCadastro = {
       if (dup) return falha(409, msgContaBancaria(dup), "nome");
     }
     if (dados.padrao === true && existente.ativo === false) return falha(400, "Conta inativa não pode ser a padrão: reative antes.", "padrao");
-    const conf = await conferirContaFinanceira(dados, ator.empresaId, existente as { id: string; contaPagamentoId?: unknown });
+    const conf = await conferirContaFinanceira(dados, ator.empresaId, existente as { id: string; tipo?: unknown; contaPagamentoId?: unknown });
     if (!("dados" in conf)) return conf;
     const item = await gravarContaBancaria(ator.empresaId, existente.id, dadosContaBancaria(conf.dados));
     return { ok: true, item };
@@ -705,7 +776,9 @@ const contasBancarias: RegrasCadastro = {
   async bloqueioAtivo(c, ativo, ator) {
     if (ativo) return null;
     const integ = await prisma.integracaoInter.count({ where: { empresaId: ator.empresaId, contaBancariaId: c.id } });
-    return integ ? "O boleto cai nesta conta: desligue “Emite boleto” antes de inativar." : null;
+    if (integ) return "O boleto cai nesta conta: desligue “Emite boleto” antes de inativar.";
+    const itau = await prisma.integracaoBancaria.count({ where: { empresaId: ator.empresaId, contaBancariaId: c.id, ativo: true } });
+    return itau ? "O boleto do Itaú cai nesta conta: desligue o Itaú ou troque a conta de recebimento antes de inativar." : null;
   },
   async impacto(c, empresaId) {
     const [abertas, despesas] = await Promise.all([
@@ -811,7 +884,7 @@ const centrosCusto: RegrasCadastro = {
     if (automacoes) avisos.push(`Está em ${pl(automacoes, "regra da conciliação", "regras da conciliação")}.`);
     if (fornecedores) avisos.push(`É o padrão de ${pl(fornecedores, "fornecedor", "fornecedores")}: as próximas notas deles vêm sem centro.`);
     const nt = pl(notas, "nota de compra ainda não lançada", "notas de compra ainda não lançadas");
-    if (notas) avisos.push(`Está em ${nt}: dá para lançar assim mesmo ou trocar antes.`);
+    if (notas) avisos.push(`Está em ${nt}: o lançamento pode seguir assim ou o centro pode ser trocado antes.`);
     return {
       usos: [
         { rotulo: pl(contas, "conta a pagar", "contas a pagar"), total: contas },
@@ -962,14 +1035,17 @@ const tiposOs: RegrasCadastro = {
       ...(dados as any), empresaId: ator.empresaId, ativo: true,
       materiaisAoConcluir: (dados.materiaisAoConcluir as string | null | undefined) ?? materiaisAoConcluirPadrao(abaMateriais),
     } });
+    // Formulários, modelo único: o tipo de OS novo que usa o checklist geral ganha os vínculos dele
+    if (item.checklistGeral) await espelharChecklistDaEmpresa(prisma, ator.empresaId);
     return { ok: true, item };
   },
-  editar: async (existente, dados, _ator) => {
+  editar: async (existente, dados, ator) => {
     const data = { ...dados };
     if ("materiaisAoConcluir" in data && data.materiaisAoConcluir == null) {
       data.materiaisAoConcluir = materiaisAoConcluirPadrao((data.abaMateriais ?? existente.abaMateriais) !== false);
     }
     const item = await prisma.tipoOs.update({ where: { id: existente.id as string }, data: data as any });
+    if ("checklistGeral" in data) await espelharChecklistDaEmpresa(prisma, ator.empresaId);
     return { ok: true, item };
   },
 };

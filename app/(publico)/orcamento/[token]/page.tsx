@@ -8,7 +8,6 @@ import { anexosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, metadataDocumentoOrcame
 import { metadataDoOrcamento } from "@/lib/publico/previa-server";
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { RespostaPublica } from "@/components/orcamento/resposta-publica";
-import { FrivoLogo } from "@/components/layout/frivo-logo";
 import { LABELS_STATUS_ORCAMENTO, CLASSE_STATUS_ORCAMENTO, formatarData, cn } from "@/lib/utils";
 import { AlertTriangle, CheckCircle2, MessageSquareText, Printer, XCircle } from "lucide-react";
 import { headers } from "next/headers";
@@ -78,7 +77,7 @@ export default async function OrcamentoPublicoPage({
   const aprovado = etapa === "APROVADO" || etapa === "CONVERTIDO";
   const recusado = etapa === "RECUSADO";
   const podeAprovar = etapa === "ENVIADO" || etapa === "VISUALIZADO";
-  const marca = peloPortal ? await getPortalBranding(orcamento.empresaId) : null;
+  const marca = await getPortalBranding(orcamento.empresaId);
   // PC2-13: o cliente pediu ajuste e o orçamento voltou para a revisão da empresa
   const ajuste = orcamento.status === "RASCUNHO"
     ? ajusteEmAberto(orcamento.status, await prisma.orcamentoEvento.findMany({
@@ -88,11 +87,12 @@ export default async function OrcamentoPublicoPage({
     : null;
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col print:block print:min-h-0">
       {/* Topo */}
-      <header className="bg-white border-b border-surface-border py-4 px-6">
+      <header className="bg-white border-b border-surface-border py-4 px-6 print:hidden">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
-          {marca ? <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} /> : <FrivoLogo size="sm" showSubtitle={false} variant="dark" />}
+          {/* O link vai para o cliente: o topo é o da empresa, nunca o do Frivo */}
+          <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
           <Link
             href={`/orcamento/${token}/imprimir`}
             target="_blank"
@@ -103,7 +103,7 @@ export default async function OrcamentoPublicoPage({
         </div>
       </header>
 
-      <main className="flex-1 py-8 px-4">
+      <main className="flex-1 py-8 px-4 print:p-0">
         <div className="max-w-4xl mx-auto space-y-6">
           {/* Aviso de status */}
           {cancelado && (
@@ -142,7 +142,7 @@ export default async function OrcamentoPublicoPage({
           )}
 
           {/* Documento */}
-          <div className="bg-white rounded-card shadow-card p-6 md:p-10">
+          <div className="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none">
             {proposta ? (
               <PropostaDocumento
                 orcamento={orcamento}
@@ -162,7 +162,7 @@ export default async function OrcamentoPublicoPage({
           </div>
 
           {/* Aprovação */}
-          {podeAprovar && <RespostaPublica token={token} />}
+          {podeAprovar && <div className="print:hidden"><RespostaPublica token={token} /></div>}
           {ajuste && (
             <div className="bg-white border border-surface-border rounded-card px-5 py-4 flex items-start gap-3" data-aviso-ajuste>
               <MessageSquareText className="w-6 h-6 shrink-0 text-acento" aria-hidden />
@@ -186,12 +186,12 @@ export default async function OrcamentoPublicoPage({
         </div>
       </main>
 
-      <footer className="bg-white border-t border-surface-border py-6 text-center text-xs text-ink-subtle">
+      <footer className="bg-white border-t border-surface-border py-6 text-center text-xs text-ink-subtle print:hidden">
         <p>
           {orcamento.empresa.nomeFantasia ?? orcamento.empresa.nome}
           {orcamento.empresa.email && ` · ${orcamento.empresa.email}`}
         </p>
-        <p className="mt-1">Documento eletrônico — Frivo</p>
+        <p className="mt-1">Documento eletrônico</p>
       </footer>
     </div>
   );

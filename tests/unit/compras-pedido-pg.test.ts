@@ -297,12 +297,12 @@ describe.skipIf(!URL_PG)("Pedido de Compra completo (PostgreSQL real)", () => {
     expect(p.statusEm.getTime()).toBeGreaterThan(new Date("2026-01-02").getTime());
     expect((await prisma.pedidoCompraEvento.findFirst({ where: { pedidoId: id, tipo: "STATUS" } })).detalhe).toBe("Solicitado → Em cotação");
     expect(w.json.whatsappUrl).toMatch(/^https:\/\/wa\.me\/551133334444\?text=/);
-    expect(decodeURIComponent(w.json.whatsappUrl)).toContain(`Pedido de Compra Nº ${r.json.numero} de Clima Total para cotação (necessário até 05/11/2026):\nhttp://localhost/pedido-compra/${r.json.tokenPublico}`);
+    expect(decodeURIComponent(w.json.whatsappUrl)).toContain(`pedido de compra Nº ${r.json.numero} de Clima Total para cotação (necessário até 05/11/2026):\nhttp://localhost/pedido-compra/${r.json.tokenPublico}`);
     // E-mail pelo Resend da empresa, ao e-mail do fornecedor, com o link público
     const em = await chamar("pedidos-compra/[id]/enviar", "POST", { canal: "EMAIL" }, { id });
     expect(em.json).toMatchObject({ ok: true, emailEnviado: true, status: "COTANDO" });
     expect(resend.enviados).toHaveLength(1);
-    expect(resend.enviados[0]).toMatchObject({ to: "vendas@frigelar.com.br", from: "Clima Total <compras@ct.com.br>", subject: `Pedido de Compra ${r.json.numero} — Clima Total` });
+    expect(resend.enviados[0]).toMatchObject({ to: "vendas@frigelar.com.br", from: "Clima Total <compras@ct.com.br>", subject: `Pedido de compra ${r.json.numero} — Clima Total` });
     expect(resend.enviados[0].html).toContain(`https://app.frivo.com.br/pedido-compra/${r.json.tokenPublico}`);
     expect(texto(resend.enviados[0].html)).toContain("para cotação (necessário até 05/11/2026)");
     // Já em cotação: não registra STATUS de novo
@@ -407,13 +407,13 @@ describe.skipIf(!URL_PG)("Pedido de Compra completo (PostgreSQL real)", () => {
     const t = texto(h);
     expect(h).toContain("data-timbre");
     expect(t).toContain("Clima Total Refrigeração Ltda");
-    expect(t).toContain(`Pedido de Compra Nº ${r.json.numero}`);
+    expect(t).toContain(`Pedido de compra Nº ${r.json.numero}`);
     expect(t).toContain("Necessário até: 05/11/2026");
-    expect(t).toContain("Origem: OS-2026-0012"); // QA-17: sem o "OS" dobrado
+    expect(t).toContain("Referente a: OS-2026-0012"); // QA-17: sem o "OS" dobrado
     expect(t).toContain("Frigelar");
     expect(t).toContain("1 Filtro secador 4,00 un");
     expect(t).toContain("2 Gás R410A 11,35 kg");
-    expect(t).toContain("Preço unit. (R$)");
+    expect(t).toContain("Preço unitário (R$)");
     expect(t).toContain("Validade da proposta");
     expect(t).toContain("aos cuidados de Paulo Compras");
     expect(t).not.toMatch(/987|432|R\$ \d/);

@@ -1,7 +1,9 @@
 import { FileText } from "lucide-react";
 import { AprovacaoMedicao } from "@/components/medicao/aprovacao-medicao";
+import { ValoresDaFatura } from "@/components/portal/valores-da-fatura";
+import type { APagarDaFatura } from "@/lib/financeiro/retencoes";
 import { formatarMoeda, nomeMes } from "@/lib/utils";
-import { linkDaFaturaNoPortal, tituloDaFaturaNoPortal, type ResumoDaFatura } from "@/lib/portal/fatura-portal";
+import { linkDoCartaoDaFatura, tituloDaFaturaNoPortal, type ResumoDaFatura } from "@/lib/portal/fatura-portal";
 
 const SEM_PERMISSAO = "Sem permissão para aprovar faturas.";
 
@@ -10,16 +12,19 @@ const SEM_PERMISSAO = "Sem permissão para aprovar faturas.";
  * e o "Ver a fatura", que abre o documento. O número vai sem o prefixo do escritório ("Fatura 9001").
  * `valor` nulo: o acesso não vê valores (permissão verValores), e os itens aparecem sem o valor.
  */
-export function FaturaParaAprovar({ numero, mes, ano, valor, token, resumo, podeAprovar }: {
+export function FaturaParaAprovar({ numero, mes, ano, valor, pagar = null, token, resumo, podeAprovar }: {
   numero: string;
   mes: number | null;
   ano: number | null;
   valor: number | null;
+  /** Com impostos retidos: o destaque é o que o cliente paga, igual ao boleto */
+  pagar?: APagarDaFatura | null;
   token: string;
   resumo: ResumoDaFatura;
   podeAprovar: boolean;
 }) {
   const verValores = valor !== null;
+  const link = linkDoCartaoDaFatura(token, { podeAprovar, verValores });
   return (
     <div className="px-5 py-4 space-y-3" data-fatura-para-aprovar>
       <div className="flex items-start justify-between gap-3">
@@ -28,10 +33,13 @@ export function FaturaParaAprovar({ numero, mes, ano, valor, token, resumo, pode
           <p className="text-xs text-ink-muted tabular-nums" data-fatura-numero>{tituloDaFaturaNoPortal(numero)}</p>
         </div>
         <div className="flex flex-col items-end gap-2 shrink-0">
-          {verValores && <p className="text-base font-semibold text-ink tabular-nums">{formatarMoeda(valor)}</p>}
-          <a href={linkDaFaturaNoPortal(token)} target="_blank" rel="noopener noreferrer" className="btn-secondary touch-target" data-ver-fatura>
-            <FileText className="w-4 h-4" aria-hidden /> Ver a fatura
-          </a>
+          {verValores && !pagar && <p className="text-base font-semibold text-ink tabular-nums">{formatarMoeda(valor)}</p>}
+          {verValores && pagar && <ValoresDaFatura pagar={pagar} />}
+          {link && (
+            <a href={link} target="_blank" rel="noopener noreferrer" className="btn-secondary touch-target" data-ver-fatura>
+              <FileText className="w-4 h-4" aria-hidden /> Ver a fatura
+            </a>
+          )}
         </div>
       </div>
 

@@ -3,6 +3,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { paramsDe } from "@/lib/listagem";
 import { formatarData } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
+import { dinheiro } from "@/lib/exportacao/arquivos";
 import { analiseCategoriasDaEmpresa, fluxoDiarioDaEmpresa, fluxoMensalDaEmpresa, visaoDoFluxo } from "@/lib/financeiro/fluxo-caixa-server";
 import { ROTULO_LADO } from "@/lib/financeiro/analise-categorias";
 import { um } from "@/lib/listagem";
@@ -18,7 +19,7 @@ import { nomesDasContas } from "@/lib/financeiro/fluxo-diario";
  *  - análise por categorias (Exportar): o período, as contas e o lado da tela, receitas e despesas por categoria.
  *    GET /api/financeiro/fluxo-caixa/exportar?visao=categorias&mes=AAAA-MM&contas=…&lado=…
  */
-const reais = (v: number) => String(v).replace(".", ",");
+const reais = dinheiro;
 // O nome da conta e da categoria são digitados: texto que começa com = + - @ sai com apóstrofo (lib/exportacao/formula)
 const paraCsv = (linhas: string[][]) => "\uFEFF" + linhas.map((l) => l.map((x) => `"${String(protegerFormula(x)).replace(/"/g, '""')}"`).join(";")).join("\n");
 const resposta = (csv: string, nome: string) => new NextResponse(csv, {
@@ -80,9 +81,9 @@ async function categorias(empresaId: string, sp: ReturnType<typeof paramsDe>) {
     ["Tipo", "Categoria", "Valor", "% do total", "Lançamentos"],
   ];
   for (const i of a.receitas) linhas.push(["Receita", i.nome, reais(i.valor), reais(i.percentual), String(i.quantidade)]);
-  linhas.push(["Total de receitas", "", reais(a.totalReceitas), a.receitas.length ? "100" : "0", String(a.receitas.reduce((s, i) => s + i.quantidade, 0))]);
+  linhas.push(["Total de receitas", "", reais(a.totalReceitas), reais(a.receitas.length ? 100 : 0), String(a.receitas.reduce((s, i) => s + i.quantidade, 0))]);
   for (const i of a.despesas) linhas.push(["Despesa", i.nome, reais(-i.valor), reais(i.percentual), String(i.quantidade)]);
-  linhas.push(["Total de despesas", "", reais(-a.totalDespesas), a.despesas.length ? "100" : "0", String(a.despesas.reduce((s, i) => s + i.quantidade, 0))]);
+  linhas.push(["Total de despesas", "", reais(-a.totalDespesas), reais(a.despesas.length ? 100 : 0), String(a.despesas.reduce((s, i) => s + i.quantidade, 0))]);
   linhas.push(["Resultado", "", reais(a.resultado), "", ""]);
   return resposta(paraCsv(linhas), `analise-por-categorias-${a.dias.de}-a-${a.dias.ate}.csv`);
 }

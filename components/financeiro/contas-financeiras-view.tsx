@@ -22,6 +22,7 @@ import { excluirContaFinanceira, mudarAtivoConta } from "@/components/financeiro
 import { LogoBanco } from "@/components/financeiro/logo-banco";
 import type { ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import type { SituacaoBoletoConta } from "@/lib/financeiro/contas-bancarias-server";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { EditorContaFinanceira } from "@/components/cadastros/editores/editor-conta-financeira";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ConfigurarConciliacao } from "@/components/financeiro/conciliacao/janelas";
@@ -216,12 +217,12 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
       : <StatusPill tom="ok" tamanho="sm" data-pendencias={0}>Sem pendências</StatusPill>;
     // "N pendências" abre as Conciliações pendentes da conta, como no Conta Azul
     return podeVerDetalhe
-      ? <Link href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}?aba=pendentes`} onClick={(e) => e.stopPropagation()} className="hover:opacity-80" data-abrir-pendencias={c.id}>{selo}</Link>
+      ? <Link prefetch={false} href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}?aba=pendentes`} onClick={(e) => e.stopPropagation()} className="hover:opacity-80" data-abrir-pendencias={c.id}>{selo}</Link>
       : selo;
   };
   /** Extrato bancário: "Importar" abre o detalhe da conta já com a janela de importar */
   const Importar = ({ c }: { c: ContaDaLista }) => !podeImportar || !c.ativo ? null : (
-    <Link href={`/financeiro/contas-financeiras/${c.id}?aba=pendentes&importar=1`} onClick={(e) => e.stopPropagation()} data-importar-extrato={c.id}
+    <Link prefetch={false} href={`/financeiro/contas-financeiras/${c.id}?aba=pendentes&importar=1`} onClick={(e) => e.stopPropagation()} data-importar-extrato={c.id}
       className="text-sm font-medium text-primary-600 hover:underline">Importar</Link>
   );
   const saldoCls = (v: number) => (v < 0 ? "text-atrasado" : "text-ink");
@@ -269,7 +270,8 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
 
         {linhas.length === 0 ? (
           <div className="border border-surface-border rounded-lg">
-            <ListaVazia mensagem={vazio} busca={busca.trim() || undefined} onLimpar={() => setBusca("")} />
+            <ListaVazia mensagem={vazio} busca={busca.trim() || undefined} onLimpar={() => setBusca("")}
+              acao={podeEditar && aba === "ativas" ? <AcaoVazio rotulo="Nova conta financeira" onClick={() => setEditando("nova")} /> : undefined} />
           </div>
         ) : (
           <TabelaPro
@@ -307,7 +309,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
                   const href = hrefDetalhe(c);
                   return (
                     <li key={c.id} data-cartao-conta={c.id} className="px-4 py-3 space-y-2">
-                      {href ? <Link href={href} className="block space-y-1">{corpo}</Link> : <div className="space-y-1">{corpo}</div>}
+                      {href ? <Link prefetch={false} href={href} className="block space-y-1">{corpo}</Link> : <div className="space-y-1">{corpo}</div>}
                       <div className="flex items-center justify-between gap-2">
                         <span className="flex items-center gap-3">{c.conciliacao && <Conciliacoes c={c} />}<Importar c={c} /></span>
                         <Acoes c={c} />

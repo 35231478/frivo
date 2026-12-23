@@ -7,6 +7,18 @@ import withPWAInit from "@ducanh2912/next-pwa";
  * Os urlPattern viram texto dentro do sw.js gerado: cada função só pode usar o que está nela mesma (nada de
  * constante de fora).
  */
+/**
+ * VO-36 (varredura de 22/12): sem internet, a tela que não estava guardada no aparelho tem de abrir a página
+ * "Sem internet" (`fallbacks.document`). O next-pwa põe nas regras um `handlerDidError` próprio, mas ele chega ao
+ * sw.js transpilado e chama `_async_to_generator`/`_ts_generator`, que não existem lá: dava ReferenceError e a
+ * navegação terminava em ERR_FAILED. Com o nosso plugin na regra, o next-pwa não põe o dele. Sem `async` e sem
+ * nada de fora da função: ela vira texto dentro do sw.js. `fallback` é o do worker de fallback do next-pwa
+ * (`/offline` para documento; erro de rede para o resto).
+ */
+export const paginaSemInternet = {
+  handlerDidError: ({ request }: { request: Request }) => (globalThis as any).fallback(request),
+};
+
 export const cacheDoServiceWorker: RuntimeCaching[] = [
   {
     // QA-61: a exportação de dados nunca passa por cache — o .zip é a cópia dos dados da empresa (não fica no
@@ -29,6 +41,7 @@ export const cacheDoServiceWorker: RuntimeCaching[] = [
     urlPattern: ({ request, url }: { request: Request; url: URL }) => request.mode === "navigate" && url.pathname === "/tecnico",
     handler: "NetworkFirst",
     options: {
+      plugins: [paginaSemInternet],
       cacheName: "frivo-tecnico",
       networkTimeoutSeconds: 4,
       matchOptions: { ignoreSearch: true },
@@ -40,6 +53,7 @@ export const cacheDoServiceWorker: RuntimeCaching[] = [
     urlPattern: ({ request }: { request: Request }) => request.mode === "navigate",
     handler: "NetworkFirst",
     options: {
+      plugins: [paginaSemInternet],
       cacheName: "frivo-paginas",
       networkTimeoutSeconds: 3,
       expiration: { maxEntries: 60, maxAgeSeconds: 7 * 24 * 60 * 60 },
@@ -51,6 +65,7 @@ export const cacheDoServiceWorker: RuntimeCaching[] = [
     urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/tecnico/"),
     handler: "NetworkFirst",
     options: {
+      plugins: [paginaSemInternet],
       cacheName: "frivo-api",
       networkTimeoutSeconds: 3,
       expiration: { maxEntries: 100, maxAgeSeconds: 24 * 60 * 60 },
@@ -61,6 +76,7 @@ export const cacheDoServiceWorker: RuntimeCaching[] = [
     urlPattern: ({ request }: { request: Request }) => request.destination === "image",
     handler: "StaleWhileRevalidate",
     options: {
+      plugins: [paginaSemInternet],
       cacheName: "frivo-imagens",
       expiration: { maxEntries: 120, maxAgeSeconds: 30 * 24 * 60 * 60 },
     },
@@ -71,11 +87,23 @@ export const cacheDoServiceWorker: RuntimeCaching[] = [
       ["style", "script", "worker", "font"].includes(request.destination),
     handler: "StaleWhileRevalidate",
     options: {
+      plugins: [paginaSemInternet],
       cacheName: "frivo-assets",
       expiration: { maxEntries: 100, maxAgeSeconds: 30 * 24 * 60 * 60 },
     },
   },
 ];
+
+/**
+ * O que NÃO entra no precache do service worker. Os três primeiros são o padrão do next-pwa (repetidos porque
+ * `exclude` substitui o padrão).
+ *
+ * VO-35 (varredura de 22/12): os pedaços das janelas por cima do escritório (rotas `@camada`, com `(.)` e `[id]`)
+ * vão para a lista com `%5B…%5D` e o servidor responde 404. Um 404 no precache derruba a instalação inteira do
+ * service worker (fica "redundant"), e aí o app do colaborador não reabre sem sinal. Esses pedaços são só do
+ * escritório e continuam vindo da rede quando a tela abre.
+ */
+const EXCLUIR_DO_PRECACHE = [/\/_next\/static\/.*(?<!\.p)\.woff2/, /\.map$/, /^manifest.*\.js$/, /\/@camada\//];
 
 const withPWA = withPWAInit({
   dest: "public",
@@ -84,13 +112,24 @@ const withPWA = withPWAInit({
   // Recarregar quando a conexão volta: só no sistema do escritório (components/pwa/recarregar-ao-voltar);
   // no app do técnico a volta do sinal só sincroniza (não interrompe uma foto ou observação)
   reloadOnOnline: false,
-  cacheOnFrontEndNav: true,
-  aggressiveFrontEndNavCaching: true,
+  // Desligados (docs/performance-abertura-telas.md): a cada troca de endereço, um worker baixava de novo o HTML inteiro
+  // da página (o servidor montava a tela duas vezes; toda OS aberta pela primeira vez) e todos os scripts dela, para
+  // guardar nos caches "pages", "static-js-assets" e "static-style-assets". Nenhuma regra do service worker lê esses
+  // caches (as nossas usam os frivo-*): era só trabalho a mais no servidor e dados a mais no celular. O modo offline
+  // continua pelas regras de cacheDoServiceWorker (o app do técnico em frivo-tecnico, as páginas em frivo-paginas).
+  cacheOnFrontEndNav: false,
+  aggressiveFrontEndNavCaching: false,
+  // VO-36: a regra própria do next-pwa para "/" (start-url) chega ao sw.js com um cacheWillUpdate transpilado que
+  // chama helpers inexistentes: "/" nunca era guardado e, sem internet, não tinha a página "Sem internet". Sem ela,
+  // "/" cai na regra das páginas (frivo-paginas), que guarda e tem o fallback.
+  cacheStartUrl: false,
+  dynamicStartUrl: false,
   fallbacks: {
     document: "/offline",
   },
   workboxOptions: {
     runtimeCaching: cacheDoServiceWorker,
+    exclude: EXCLUIR_DO_PRECACHE,
   },
 });
 

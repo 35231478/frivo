@@ -53,13 +53,9 @@ export function ConcluirSemEquipamento({ osId, atividadeId, onConcluido, classNa
       </button>
       <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Concluir sem equipamento">
         <div className="space-y-4" data-modal-sem-equipamento>
-          <p className="text-sm text-ink-muted">
-            Só para exceções (serviço sem equipamento). O motivo fica na OS e no histórico, com nome e hora.
-          </p>
-          <p className="text-sm text-ink-muted">
-            Equipamentos já atendidos continuam exigindo o checklist completo.
-          </p>
-          <FormField label="Motivo" required hint={`Mínimo de ${MOTIVO_MINIMO} caracteres`}>
+          <p className="text-sm text-ink-muted">O motivo fica no histórico da OS, com nome e hora.</p>
+          <FormField label="Motivo" required hint={`Mínimo de ${MOTIVO_MINIMO} caracteres`}
+            dica="Só para serviço sem equipamento. Equipamentos já atendidos continuam exigindo o checklist completo.">
             <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={500} aria-label="Motivo"
               placeholder="Ex.: visita de avaliação do local, sem intervenção em equipamento" />
           </FormField>

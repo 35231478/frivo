@@ -13,7 +13,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
-import { ALGO_A_COBRAR, LIMITE_LEITURA_FILA, configConferencia, osPendentesConferencia } from "@/lib/materiais/conferencia-server";
+import { ALGO_A_COBRAR, LIMITE_LEITURA_FILA, configConferencia, idsAteOTeto, osPendentesConferencia } from "@/lib/materiais/conferencia-server";
 import { modoFilaFaturar, resumoDaFila, type FilaAFaturar } from "@/lib/os/a-faturar";
 
 const VIVA = { status: { not: "CANCELADA" as const } };
@@ -22,19 +22,21 @@ const VIVA = { status: { not: "CANCELADA" as const } };
 export async function idsAFaturar(empresaId: string, quem: QuemVe): Promise<string[]> {
   const cfg = await configConferencia(empresaId);
   const modo = modoFilaFaturar(cfg);
-  const where: Prisma.OrdemServicoWhereInput = {
+  // Com algo a cobrar (ALGO_A_COBRAR, basta um) — um ramo por "algo", que o banco resolve como junção (idsAteOTeto)
+  const base: Prisma.OrdemServicoWhereInput = {
     empresaId, status: "CONCLUIDA", ...filtroOrdens(quem),
     dataConclusao: { gte: cfg.desde },
     ...(modo === "CONFERIDAS" && { materiaisConferidosEm: { not: null } }),
     medicaoItens: { none: { medicao: VIVA } },
     relatorios: { none: { escopo: "MEDICAO_COMPLETA", medicao: { is: VIVA } } },
-    AND: [
-      { OR: ALGO_A_COBRAR },
-      { NOT: { orcamentoOrigem: { is: { medicaoItens: { some: { medicao: VIVA } } } } } },
-    ],
+    NOT: { orcamentoOrigem: { is: { medicaoItens: { some: { medicao: VIVA } } } } },
+  };
+  const lerFila = async () => {
+    const ids = await idsAteOTeto(base, ALGO_A_COBRAR, "asc");
+    return ids.length ? prisma.ordemServico.findMany({ where: { id: { in: ids } }, orderBy: [{ dataConclusao: "asc" }, { id: "asc" }], take: LIMITE_LEITURA_FILA, select: { id: true } }) : [];
   };
   const [lidas, aConferir] = await Promise.all([
-    prisma.ordemServico.findMany({ where, orderBy: [{ dataConclusao: "asc" }, { id: "asc" }], take: LIMITE_LEITURA_FILA, select: { id: true } }),
+    lerFila(),
     // modo DESTAQUE: a OS que ainda está na fila A conferir não fatura (o portão da parte 5a)
     modo === "SEM_AS_A_CONFERIR" ? osPendentesConferencia(empresaId, quem).then((l) => new Set(l ?? [])) : Promise.resolve(new Set<string>()),
   ]);

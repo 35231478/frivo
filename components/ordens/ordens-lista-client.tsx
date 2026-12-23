@@ -10,7 +10,6 @@ import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
 import { ROTA_LISTA_OS } from "@/lib/os/painel";
 import Link from "next/link";
-import { OsInativarBotao } from "@/components/os/os-inativar";
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
@@ -41,6 +40,7 @@ import { FILTRO_AGUARDANDO_PEDIDO, FILTRO_CONFERIR_PEDIDO } from "@/lib/pedido-c
 import { DICA_FILTRO_AGUARDANDO, DICA_FILTRO_CONFERIR } from "@/lib/pedido-cliente/regra";
 import { PLANILHA } from "@/lib/planilha";
 import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
+import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 
 interface TecnicoView { id: string; nome: string; avatar: string | null }
 interface OrdemView {
@@ -170,6 +170,12 @@ function PrazoDaOs({ os, compacto }: { os: OrdemView; compacto?: boolean }) {
   return os.prazoProprio
     ? <span className={cn(PLANILHA.data, "whitespace-nowrap")} data-prazo-proprio>{data}</span>
     : <span className={cn(PLANILHA.data, PLANILHA.apagado, "whitespace-nowrap")} data-prazo-herdado title={TITULO_PRAZO_HERDADO}>{data}</span>;
+}
+
+
+/** A etiqueta do filtro Origem: o nome de cada origem, também quando vêm várias (o link das Solicitações traz duas) */
+export function rotuloDasOrigens(valor: string): string {
+  return valor.split(",").filter(Boolean).map((o) => LABELS_ORIGEM_OS[o] ?? o).join(", ");
 }
 
 export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, periodo, resumoPedido = null, semAgendamento = 0, materialConferir = 0, orcamentoAFazer = 0, materiaisAConferir = null, osAFaturar = null }: {
@@ -360,7 +366,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               <option value={FILTRO_SEM_TECNICO}>Sem técnico</option>
             </select>
           ) },
-          { id: "origem", label: "Origem", params: ["origem"], etiqueta: () => `Origem: ${LABELS_ORIGEM_OS[get("origem")] ?? get("origem")}`, render: () => (
+          { id: "origem", label: "Origem", params: ["origem"], etiqueta: () => `Origem: ${rotuloDasOrigens(get("origem"))}`, render: () => (
             <select value={get("origem")} onChange={(e) => setParams({ origem: e.target.value || null })} className={inputFiltro(get("origem"))} aria-label="Origem">
               <option value="">Todas</option>
               {Object.entries(LABELS_ORIGEM_OS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -442,6 +448,12 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               <button type="button" onClick={() => limparFiltros(true)} className="text-sm font-medium text-acento hover:underline" data-limpar-vazio>Limpar filtros</button>
             </>) : (<>
               <p className="text-xs text-ink-muted">{semAgenda ? "Toda OS tem data agendada ou prevista." : periodo.tipo === "todos" ? "Nenhuma OS cadastrada." : `Nenhuma OS no período (${periodo.rotulo}).`}</p>
+              {/* A OS aberta sem data não está em período nenhum: a lista vazia diz onde ela está */}
+              {!semAgenda && semAgendamento > 0 && (
+                <button type="button" onClick={() => setParams({ agenda: FILTRO_SEM_AGENDAMENTO })} className="text-sm font-medium text-acento hover:underline" data-ver-sem-agendamento>
+                  Ver {semAgendamento} OS sem agendamento
+                </button>
+              )}
               {pode("ordens", "criar") && <Link href="/ordens/nova" className="btn-primary mt-1" data-nova-os-vazio><Plus className="w-4 h-4" /> Nova OS</Link>}
             </>)}
           </div>
@@ -477,7 +489,6 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                 <p className="text-[11px] text-ink-muted mt-2 tabular-nums">Aberta {formatarData(os.criadoEm)}{os.previsaoConclusao ? ` · Prevista ${formatarDiaCivil(os.previsaoConclusao)}` : ""}</p>
                 {os.prazoProprio && <p className="text-[11px] mt-1"><PrazoDaOs os={os} compacto /></p>}
               </Link>
-              <div className="absolute bottom-2 right-2"><OsInativarBotao osId={os.id} numero={os.chamadoNumero ?? os.numero} status={os.status} variante="icone" /></div>
               </div>
             ))}
           </div>
@@ -512,8 +523,8 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               { id: "prioridade", titulo: "Prioridade", largura: 104, ordenar: "prioridade" },
               { id: "equipe", titulo: "Equipe", largura: 168, alinhar: "direita" },
               { id: "marcadores", titulo: "Marcadores", largura: 180, oculta: true },
-              // Editar (o lápis do Field) e, só no Frivo, Cancelar
-              { id: "acoes", titulo: "Editar", fixa: true, largura: 76, alinhar: "direita", classe: "py-0.5" },
+              // Só o Editar (o lápis do Field). Cancelar fica no Mais opções da OS aberta, como no Field.
+              { id: "acoes", titulo: "Editar", fixa: true, largura: 52, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={ordens.map((os) => ({
               id: os.id,
@@ -562,7 +573,6 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                         <Eye className="w-3.5 h-3.5" aria-hidden />
                       </Link>
                     )}
-                    <OsInativarBotao osId={os.id} numero={os.chamadoNumero ?? os.numero} status={os.status} variante="icone" />
                   </span>
                 ),
               },
@@ -571,7 +581,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
         </>)}
         </div>
         <div className="px-4 sm:px-5 py-3 border-t border-surface-border">
-          <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo={total === 1 ? "ordem de serviço" : "ordens de serviço"} onNavegar={setParams} />
+          <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo={total === 1 ? "ordem de serviço" : "ordens de serviço"} onNavegar={setParams} estilo="field" padrao={TAMANHO_OPERACIONAL} />
         </div>
       </div>
     </div>

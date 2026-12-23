@@ -38,7 +38,7 @@ describe("pré-validação", () => {
 
   it("emitente: ativo, mesmo ambiente, produção fechada nesta fase, certificado, token", () => {
     expect(pendenciasEmitente(ok, AGORA)).toEqual([]);
-    expect(pendenciasEmitente({ ...ok, status: "PENDENTE" }, AGORA)).toEqual([{ area: "emitente", texto: "A empresa ainda não está ativa como emitente no PlugNotas.", link: "/configuracoes/dados-fiscais", rotuloLink: "Abrir Dados fiscais" }]);
+    expect(pendenciasEmitente({ ...ok, status: "PENDENTE" }, AGORA)).toEqual([{ area: "emitente", texto: "A empresa ainda não está ativa como emitente no PlugNotas.", link: "/configuracoes?aba=comercial&secao=dados-fiscais", rotuloLink: "Abrir Dados fiscais" }]);
     expect(textos(pendenciasEmitente({ ...ok, cnpj: null }, AGORA))).toEqual(["A empresa ainda não está ativa como emitente no PlugNotas."]);
     expect(textos(pendenciasEmitente({ ...ok, emitenteAmbiente: "PRODUCAO" }, AGORA))).toEqual(["O emitente foi cadastrado em Produção, mas a empresa está em Homologação (testes): salve os Dados fiscais de novo."]);
     expect(textos(pendenciasEmitente({ ...ok, emitenteAmbiente: null }, AGORA))).toEqual(["O emitente foi cadastrado em outro ambiente, mas a empresa está em Homologação (testes): salve os Dados fiscais de novo."]);
@@ -93,7 +93,7 @@ describe("pré-validação", () => {
     expect(pendenciasItens([it1], o)).toEqual([]);
     expect(pendenciasItens([{ ...it1, servico: null }], o)).toEqual([{ area: "item", itemId: "i1", texto: "Item “Higienização”: escolha o serviço do catálogo (de onde vêm os dados fiscais)." }]);
     const semLc = { ...it1, servico: { ...hig, codigoLc116: null, aliquotaISS: null } };
-    expect(pendenciasItens([semLc], o)).toEqual([{ area: "servico", texto: "Serviço “Higienização”: falta Código do serviço (LC 116) e Alíquota de ISS.", link: "/configuracoes/servicos", rotuloLink: "Abrir Serviços" }]);
+    expect(pendenciasItens([semLc], o)).toEqual([{ area: "servico", texto: "Serviço “Higienização”: falta Código do serviço (LC 116) e Alíquota de ISS.", link: "/configuracoes?aba=operacao&secao=servicos", rotuloLink: "Abrir Serviços" }]);
     expect(textos(pendenciasItens([semLc], { ...o, aliquotaPadrao: 3 }))).toEqual(["Serviço “Higienização”: falta Código do serviço (LC 116)."]);
     // o mesmo serviço em 2 itens: avisa uma vez; produto, item já em nota e item zerado não contam
     expect(pendenciasItens([semLc, { ...semLc, id: "i2" }], o)).toHaveLength(1);
@@ -275,5 +275,22 @@ describe("respostas do PlugNotas", () => {
     expect(lerConsulta({ id: "a", situacao: "CONCLUIDO", autorizacao: "2026-10-31T10:00:00Z" })!.autorizadaEm).toEqual(new Date("2026-10-31T10:00:00Z"));
     expect(lerConsulta({ id: "a", situacao: "CONCLUIDO", dataEmissao: "2026-11-01T10:00:00Z" })!.autorizadaEm).toEqual(new Date("2026-11-01T10:00:00Z"));
     expect(lerConsulta({ situacao: "PROCESSANDO" })!.id).toBeNull();
+  });
+});
+
+describe("lerData: sem fuso é hora de Brasília (caçada fiscal F-5)", () => {
+  it("ISO sem fuso, só o dia e com espaço: Brasília; com Z ou offset: como veio; brasileiro segue igual", async () => {
+    const { lerData } = await import("@/lib/nfse/nota");
+    // autorizada às 22:30 do dia 31 em Brasília: continua em outubro (antes virava 22:30 UTC = 19:30 em Brasília)
+    expect(lerData("2026-10-31T22:30:00")!.toISOString()).toBe("2026-11-01T01:30:00.000Z");
+    expect(lerData("2026-10-31 22:30:00")!.toISOString()).toBe("2026-11-01T01:30:00.000Z");
+    expect(lerData("2026-10-31T22:30:00.123")!.toISOString()).toBe("2026-11-01T01:30:00.123Z");
+    // só o dia: meia-noite em Brasília (antes: 21:00 do dia 30, no dia anterior)
+    expect(lerData("2026-10-31")!.toISOString()).toBe("2026-10-31T03:00:00.000Z");
+    expect(lerData("2026-10-31T22:30:00Z")!.toISOString()).toBe("2026-10-31T22:30:00.000Z");
+    expect(lerData("2026-10-31T22:30:00-03:00")!.toISOString()).toBe("2026-11-01T01:30:00.000Z");
+    expect(lerData("31/10/2026 22:30:00")!.toISOString()).toBe("2026-11-01T01:30:00.000Z");
+    expect(lerData("2026-13-45")).toBeNull();
+    expect(lerData("ontem")).toBeNull();
   });
 });

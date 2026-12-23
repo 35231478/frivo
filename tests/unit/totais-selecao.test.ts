@@ -14,7 +14,7 @@ const D = (d: string) => `${d}T00:00:00.000Z`;
 const so = (t: Record<string, { v: number; q: number }>) => Object.fromEntries(Object.entries(t).map(([k, s]) => [k, [s.v, s.q]]));
 
 describe("contas a receber — Vencidos · Vencem hoje · A vencer · Recebidos · Perdas · Total", () => {
-  it("abertas pelo SALDO (vencida/hoje/a vencer, previsão em 'a vencer'); recebidas pelo valor; perdas pelo valor perdido", () => {
+  it("abertas pelo SALDO (vencida/hoje/a vencer, previsão em 'a vencer'); recebidas pelo valor, em parte pelo que entrou; perdas pelo valor perdido", () => {
     const t = totaisReceber([
       { status: "ATRASADO", dataVencimento: D("2026-11-02"), valor: 1000, valorRecebido: 250 },       // vencida: saldo 750
       { status: "A_RECEBER", dataVencimento: D("2026-11-15"), valor: 500 },                           // vence hoje
@@ -24,19 +24,20 @@ describe("contas a receber — Vencidos · Vencem hoje · A vencer · Recebidos 
       { status: "PERDA", dataVencimento: D("2026-09-01"), valor: 400, valorRecebido: 100, valorPerda: 300 }, // perda pelo valor perdido
     ], AGORA);
     expect(so(t)).toEqual({
-      VENCIDO: [750, 1], VENCE_HOJE: [500, 1], A_VENCER: [1534.56, 2], RECEBIDO: [800, 1], PERDA: [300, 1], TOTAL: [4234.56, 6],
+      VENCIDO: [750, 1], VENCE_HOJE: [500, 1], A_VENCER: [1534.56, 2], RECEBIDO: [1150, 3], PERDA: [300, 1], TOTAL: [4234.56, 6],
     });
     expect(Object.keys(t)).toEqual([...CHAVES_RECEBER]);
   });
 
-  it("total = tudo menos canceladas, a renegociação (vale a original) e o lançamento parcelado; a renegociada original fica só no total", () => {
+  it("total = tudo menos canceladas e o lançamento parcelado; da renegociada, só o que já tinha entrado (valem as parcelas novas)", () => {
     const t = totaisReceber([
       { status: "CANCELADO", dataVencimento: D("2026-11-20"), valor: 999 },
       { status: "PARCELADO", dataVencimento: D("2026-11-20"), valor: 3000 },
-      { status: "A_RECEBER", dataVencimento: D("2026-11-20"), valor: 1000, renegociacao: true },
+      { status: "A_RECEBER", dataVencimento: D("2026-11-20"), valor: 1100 },
       { status: "RENEGOCIADO", dataVencimento: D("2026-10-20"), valor: 1000 },
+      { status: "RENEGOCIADO", dataVencimento: D("2026-10-20"), valor: 500, valorRecebido: 120 },
     ], AGORA);
-    expect(so(t)).toEqual({ VENCIDO: [0, 0], VENCE_HOJE: [0, 0], A_VENCER: [1000, 1], RECEBIDO: [0, 0], PERDA: [0, 0], TOTAL: [1000, 1] });
+    expect(so(t)).toEqual({ VENCIDO: [0, 0], VENCE_HOJE: [0, 0], A_VENCER: [1100, 1], RECEBIDO: [120, 1], PERDA: [0, 0], TOTAL: [1220, 2] });
   });
 
   it("soma em centavos sem erro de ponto flutuante e lista vazia zera tudo", () => {
@@ -49,7 +50,7 @@ describe("contas a receber — Vencidos · Vencem hoje · A vencer · Recebidos 
 });
 
 describe("contas a pagar — Vencidos · Vencem hoje · A vencer · Pagos · Total", () => {
-  it("abertas pelo saldo restante (pago em parte conta o que falta; sem vencimento = a vencer); pagas pelo valor pago; total pelo valor da conta", () => {
+  it("abertas pelo saldo restante (pago em parte conta o que falta; sem vencimento = a vencer); pagas, no todo ou em parte, pelo valor pago; total pelo valor da conta", () => {
     const t = totaisPagar([
       { status: "PENDENTE", dataVencimento: D("2026-11-02"), valorTotal: 1200, valorPago: 0, saldoRestante: 1200 },         // vencida
       { status: "PAGO_PARCIAL", dataVencimento: D("2026-11-02"), valorTotal: 98765.4, valorPago: 765.4, saldoRestante: 98000 }, // vencida, pelo saldo
@@ -59,7 +60,7 @@ describe("contas a pagar — Vencidos · Vencem hoje · A vencer · Pagos · Tot
       { status: "PAGO_TOTAL", dataVencimento: D("2026-11-01"), valorTotal: 80, valorPago: 80, saldoRestante: 0 },           // paga
       { status: "CANCELADO", dataVencimento: D("2026-11-01"), valorTotal: 9999, valorPago: 0, saldoRestante: 0 },           // fora de tudo
     ], AGORA);
-    expect(so(t)).toEqual({ VENCIDO: [99200, 2], VENCE_HOJE: [500, 1], A_VENCER: [350, 2], PAGO: [80, 1], TOTAL: [100895.4, 6] });
+    expect(so(t)).toEqual({ VENCIDO: [99200, 2], VENCE_HOJE: [500, 1], A_VENCER: [350, 2], PAGO: [845.4, 2], TOTAL: [100895.4, 6] });
     expect(Object.keys(t)).toEqual([...CHAVES_PAGAR]);
   });
 });

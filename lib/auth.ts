@@ -1,3 +1,4 @@
+import "@/lib/forms/zod-ptbr";
 import NextAuth, { CredentialsSignin } from "next-auth";
 import { lembrarNoLogin } from "@/lib/acesso/sessao";
 import { emModoTecnico } from "@/lib/tecnico/modo";
@@ -17,6 +18,7 @@ import { loginDoAppSemColaborador } from "@/lib/acesso/colaborador-da-sessao";
 import { aoSair, encerrarSessaoDoUsuario } from "@/lib/acesso/sair";
 import { conferirSegundoFator, exigeSegundoFator } from "@/lib/acesso/dois-fatores";
 import { precisaAtivarDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
+import { ASSINATURA_DA_SESSAO, assinaturaBloqueadaDe } from "@/lib/assinatura/acesso-sessao";
 
 /**
  * Verificação em duas etapas (lib/acesso/dois-fatores): a senha está certa e falta o código do aplicativo. O formulário
@@ -64,16 +66,20 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const lembrar = (credentials as Record<string, unknown>)?.lembrar !== "false";
         const alvos = { email, ip: ipDaRequisicao(request?.headers) };
 
-        const bloqueio = await conferirBloqueio("LOGIN", alvos);
-        if (bloqueio.bloqueado) throw new AcessoBloqueado(bloqueio.minutos);
-        // Conta a tentativa ANTES do bcrypt: N requisições em paralelo não furam o limite (S6).
+        // Conta a tentativa ANTES de conferir o limite e o bcrypt: N requisições em paralelo não furam o limite (S6).
+        // (Conferir antes de contar deixava as N passarem pela conferência ao mesmo tempo.)
         // Senha certa apaga os registros desta requisição (sucesso não conta contra o IP).
         const registros = await registrarTentativa("LOGIN", alvos);
+        const bloqueio = await conferirBloqueio("LOGIN", alvos, new Date(), { contandoEsta: true });
+        if (bloqueio.bloqueado) {
+          await apagarTentativas(registros);
+          throw new AcessoBloqueado(bloqueio.minutos);
+        }
 
         const usuario = await prisma.usuario.findFirst({
           where: { email, ativo: true },
           include: {
-            empresa: { select: { id: true, nomeFantasia: true, plano: true, ativo: true } },
+            empresa: { select: { id: true, nomeFantasia: true, plano: true, ativo: true, assinaturaFrivo: ASSINATURA_DA_SESSAO } },
             perfilAcesso: { select: { nome: true, permissoes: true, ativo: true, tipo: true, exigirDoisFatores: true } },
           },
         });
@@ -131,6 +137,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           ativarDoisFatores: precisaAtivarDoisFatores(usuario),
           // Perfil somente leitura (o Contador): o middleware recusa as gravações (lib/acesso/somente-leitura)
           somenteLeitura: acessoAtual(usuario).somenteLeitura,
+          // Assinatura do Frivo em atraso depois da carência: entra, mas só consulta (lib/assinatura/bloqueio)
+          assinaturaBloqueada: assinaturaBloqueadaDe(usuario.empresa.assinaturaFrivo),
         };
       },
     }),

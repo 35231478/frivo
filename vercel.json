@@ -21,6 +21,10 @@
       "schedule": "41 11 * * *"
     },
     {
+      "path": "/api/cron/compras-recorrentes",
+      "schedule": "17 9 * * *"
+    },
+    {
       "path": "/api/cron/arts",
       "schedule": "53 11 * * *"
     },
@@ -47,6 +51,22 @@
     {
       "path": "/api/cron/notas-recebidas",
       "schedule": "7 10 * * *"
+    },
+    {
+      "path": "/api/cron/assinaturas",
+      "schedule": "43 10 * * *"
+    },
+    {
+      "path": "/api/cron/relatorios-agendados",
+      "schedule": "51 9 * * *"
+    },
+    {
+      "path": "/api/cron/resumo-financeiro",
+      "schedule": "43 10 * * *"
+    },
+    {
+      "path": "/api/cron/ia-autonomia",
+      "schedule": "19 10 * * *"
     }
   ]
 }

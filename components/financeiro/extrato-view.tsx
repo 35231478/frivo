@@ -10,8 +10,11 @@ import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status"
 import {
   etiquetaDaLinha, ORIGENS_EXTRATO, pessoaDaLinha, ROTULO_AGENDAMENTO_EXTRATO, ROTULO_ORIGEM_EXTRATO, ROTULO_RECORRENCIA_EXTRATO, ROTULO_SITUACAO_EXTRATO,
   ROTULO_TIPO_EXTRATO, tipoDaLinha, type CardExtrato, type LinhaExtrato, type SituacaoExtrato, type TotaisExtrato,
+  valorNaLista,
 } from "@/lib/financeiro/extrato";
-import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import { dicaDaParte } from "@/lib/financeiro/rateio-parte";
+import { categoriasDaLinha, centrosDaLinha, etiquetaDoRateio } from "@/lib/financeiro/rateio-filtro";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { FaixaResumo } from "@/components/listagem/faixa-resumo";
@@ -48,7 +51,12 @@ import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar
 /** Uma linha do extrato já pronta para a tela (sem o que a tela não usa) */
 export type LinhaExtratoTela = Pick<LinhaExtrato,
   "id" | "origem" | "tipo" | "dia" | "valor" | "saldo" | "realizada" | "situacao" | "numero" | "descricao" | "nome" | "parcela"
-  | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId" | "conciliada" | "comprovante" | "contaBancariaId" | "lancamento">;
+  | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId" | "conciliada" | "comprovante" | "contaBancariaId" | "lancamento"> & {
+  /** Obrigatório de propósito: sem ele a conta rateada mostraria só a primeira categoria */
+  rateio: LinhaExtrato["rateio"];
+  /** Obrigatório pelo mesmo motivo: sem ele a linha filtrada mostraria o valor cheio, e o total, a parte */
+  parte: LinhaExtrato["parte"];
+};
 
 export interface FiltrosExtratoTela {
   q: string; card: string; categoria: string; centro: string; pessoa: string; situacao: string; tipo: string; conciliacao?: string;
@@ -162,7 +170,8 @@ function ExtratoTela(p: ExtratoViewProps) {
     if (typeof window === "undefined") return "";
     if (!travada) return window.location.search;
     const sp = new URLSearchParams(window.location.search);
-    sp.set("contas", travada);
+    sp.delete("contas");
+    sp.set("travada", travada);
     return `?${sp.toString()}`;
   };
   const exportar = () => { window.location.href = `/api/financeiro/extrato/exportar${query()}`; };
@@ -176,7 +185,7 @@ function ExtratoTela(p: ExtratoViewProps) {
     className: inputFiltro(filtros[k]), "data-filtro": k,
   });
   const valorCls = (l: LinhaExtratoTela) => (l.tipo === "SAIDA" ? "text-atrasado" : "text-ink");
-  const valorTexto = (l: LinhaExtratoTela) => (l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(l.valor);
+  const valorTexto = (l: LinhaExtratoTela) => (l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(valorNaLista(l));
   const saldoCls = (l: LinhaExtratoTela) => (l.realizada ? (l.saldo < 0 ? "text-atrasado" : "text-ink") : "text-ink-subtle");
   const tipoTexto = (l: LinhaExtratoTela) => (l.origem === "SALDO_INICIAL" ? "" : ROTULO_TIPO_EXTRATO[tipoDaLinha(l)]);
   const idTransferencia = (l: LinhaExtratoTela) => (l.origem === "TRANSFERENCIA" ? transferenciaDaLinha(l.id) : null);
@@ -264,7 +273,7 @@ function ExtratoTela(p: ExtratoViewProps) {
   };
   const Resumo = ({ l }: { l: LinhaExtratoTela }) => (
     <ResumoLancamento descricao={l.descricao} parcela={l.parcela} conta={l} categorias={categorias} nome={l.nome}
-      etiqueta={etiquetaDaLinha(l)} />
+      etiqueta={etiquetaDaLinha(l) ?? etiquetaDoRateio(l)} />
   );
 
   const comFiltro = Object.values(filtros).some((v) => !!v);
@@ -448,7 +457,7 @@ function ExtratoTela(p: ExtratoViewProps) {
                       </div>
                       <Resumo l={l} />
                       <div className="flex items-center justify-between gap-2 text-sm">
-                        <span className={cn("font-semibold tabular-nums", valorCls(l))} data-valor>{valorTexto(l)}</span>
+                        <span className={cn("font-semibold tabular-nums", valorCls(l))} data-valor title={dicaDaParte(l.parte, l.valor)}>{valorTexto(l)}</span>
                         <span className={cn("tabular-nums", saldoCls(l))} data-saldo>Saldo {valorSemMoeda(l.saldo)}</span>
                       </div>
                     </>
@@ -456,7 +465,7 @@ function ExtratoTela(p: ExtratoViewProps) {
                   return (
                     <li key={l.id} data-cartao-linha={l.id} className={cn("flex items-start", selecionados.has(l.id) && "bg-primary-50")}>
                       <div className="pl-4 pt-3.5 w-8 shrink-0">{selecionavel(l.id) && <CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} />}</div>
-                      {href ? <Link href={href} className="flex-1 min-w-0 block pl-2 pr-1 py-3 space-y-1"
+                      {href ? <Link prefetch={false} href={href} className="flex-1 min-w-0 block pl-2 pr-1 py-3 space-y-1"
                           onClick={noPainel ? (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrirNoPainel(noPainel); } : undefined}>{corpo}</Link>
                         : idT && !somenteLeitura ? <button type="button" onClick={() => setTransferencia(idT)} className="flex-1 min-w-0 text-left pl-2 pr-1 py-3 space-y-1">{corpo}</button>
                         : <div className="flex-1 min-w-0 pl-2 pr-4 py-3 space-y-1">{corpo}</div>}
@@ -478,15 +487,15 @@ function ExtratoTela(p: ExtratoViewProps) {
                 data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.dia)}</span>,
                 resumo: <Resumo l={l} />,
                 situacao: <Situacao l={l} />,
-                valor: <span className={cn(PLANILHA.numero, "font-semibold", valorCls(l))} data-valor>{valorTexto(l)}</span>,
+                valor: <span className={cn(PLANILHA.numero, "font-semibold", valorCls(l))} data-valor title={dicaDaParte(l.parte, l.valor)}>{valorTexto(l)}</span>,
                 saldo: <span className={cn(PLANILHA.numero, saldoCls(l))} data-saldo>{valorSemMoeda(l.saldo)}</span>,
                 origem: <span className={PLANILHA.apagado} data-origem-lancamento>{l.lancamento ? ROTULO_ORIGEM_EXTRATO[l.lancamento.origem] : ""}</span>,
                 descricao: <span title={l.descricao}>{l.descricao}</span>,
                 recorrencia: <span className={PLANILHA.apagado}>{l.lancamento ? (l.lancamento.recorrente ? "Sim" : "Não") : ""}</span>,
                 forma: <span className={PLANILHA.apagado}>{l.lancamento?.forma ? LABELS_FORMA_PAGAMENTO[l.lancamento.forma] ?? l.lancamento.forma : ""}</span>,
                 pessoa: <span className={PLANILHA.apagado} title={pessoaDaLinha(l)}>{pessoaDaLinha(l)}</span>,
-                categoria: <span className={PLANILHA.apagado}>{categoriaDaConta(l, categorias)?.nome ?? ""}</span>,
-                centro: <span className={PLANILHA.apagado}>{nomeCentro(l.centroCustoId)}</span>,
+                categoria: <span className={PLANILHA.apagado}>{categoriasDaLinha(l, categorias)}</span>,
+                centro: <span className={PLANILHA.apagado}>{centrosDaLinha(l, nomeCentro)}</span>,
                 tipo: <span className={PLANILHA.apagado}>{tipoTexto(l)}</span>,
                 codigo: <span className={PLANILHA.codigo}>{l.numero}</span>,
                 acoes: <AcoesComBotao><Acoes l={l} /></AcoesComBotao>,

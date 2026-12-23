@@ -122,6 +122,11 @@ export async function importarNota({ empresaId, usuarioId, xml }: { empresaId: s
       },
       select: { id: true, status: true, categoriaId: true, centroCustoId: true, formaPagamento: true },
     });
+    // Notas recebidas (PR4): a mesma NF-e que chegou da SEFAZ deixa de ser "A informar" (ligada a esta compra)
+    await prisma.notaRecebida.updateMany({
+      where: { empresaId, chave: nfe.chave, notaCompraId: null, contaPagarId: null },
+      data: { notaCompraId: nota.id, situacao: "IMPORTADA" },
+    });
     return { nota, fornecedor: { id: fornecedor.id, nome: fornecedor.nome }, preVinculados: itens.filter((i) => i.produtoId).length, totalItens: itens.length, avisos };
   } catch (e) {
     // Duas importações simultâneas da mesma nota: a segunda bate na chave única
@@ -399,7 +404,7 @@ async function aplicarEscolhas(tx: Prisma.TransactionClient, empresaId: string, 
   }
   const existentes = [...new Set(escolhas.flatMap((e) => ("produtoId" in e ? [e.produtoId] : [])))];
   if (existentes.length && (await tx.produto.count({ where: { id: { in: existentes }, empresaId } })) !== existentes.length)
-    throw new ErroNota("Produto inválido(a).");
+    throw new ErroNota("Produto: opção inválida. Escolha de novo.");
 
   for (const e of escolhas) {
     const item = doItem.get(e.itemId)!;
@@ -445,6 +450,8 @@ export async function conciliar({ empresaId, notaId, escolhas, financeiro, ...po
   empresaId: string; notaId: string; escolhas: Escolha[]; financeiro?: FinanceiroRascunho;
 } & Poderes) {
   return prisma.$transaction(async (tx) => {
+    // Trava a nota: um lançamento em curso termina antes, e o rascunho não a devolve para "Conciliada" (lançaria de novo)
+    await tx.$queryRaw`SELECT id FROM notas_compra WHERE id = ${notaId} AND empresa_id = ${empresaId} FOR UPDATE`;
     const nota = await tx.notaCompra.findFirst({ where: { id: notaId, empresaId }, select: { id: true, status: true, categoriaId: true, centroCustoId: true } });
     if (!nota) throw new ErroNota("Nota não encontrada.", 404);
     if (nota.status === "LANCADA") throw new ErroNota("Nota já lançada: os vínculos não mudam mais.", 409);

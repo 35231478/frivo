@@ -11,6 +11,8 @@
  *   equipamento a fazer .... "Próximo equipamento"
  *   nada a fazer ........... "Concluir"
  * Atividade encerrada (concluída/cancelada) ou visita encerrada como não concluída: sem botão.
+ * Sem permissão de registrar (só OS › Visualizar): nenhum botão de execução, só a linha que diz o porquê
+ * (varredura do app, 22/12: o "Cheguei" ia para a fila, o servidor recusava e o app ficava em "Não enviado").
  *
  * Faixa (só uma, pela prioridade): gravação recusada > visita não concluída > esquecida em andamento > pausa >
  * somente leitura > gravações a enviar. Antes de chegar, a faixa diz o que libera a execução (ou que falta o pedido do cliente).
@@ -28,7 +30,12 @@ export type AcaoOs =
   | { tipo: "conferir"; fotos: number }
   | { tipo: "proximo"; equipamentoId: string }
   | { tipo: "concluir"; pronto: boolean }
-  | { tipo: "nenhuma" };
+  | { tipo: "nenhuma" }
+  /** Só consulta: o acesso não registra a execução (sem OS › Editar nem OS › Concluir) */
+  | { tipo: "consulta" };
+
+/** A linha no lugar do botão para quem só consulta (a mesma regra do chat e das despesas: o `podeGravar` do app) */
+export const MSG_EXECUCAO_SEM_PERMISSAO = "Somente consulta. Para registrar a execução é preciso a permissão OS › Editar ou OS › Concluir.";
 
 export interface EntradaAcaoOs {
   /** A OS foi aberta antes do "Cheguei" de hoje (só leitura até chegar) */
@@ -57,10 +64,13 @@ export interface EntradaAcaoOs {
   aba?: AbaOs;
   /** N4: o dia agendado ("AAAA-MM-DD") quando é depois de hoje em Brasília (lib/tecnico/aviso-cliente › ehDiaFuturo) */
   diaFuturo?: string | null;
+  /** O acesso não grava (sem OS › Editar nem OS › Concluir): `usuario.podeGravar` falso */
+  somenteConsulta?: boolean;
 }
 
 export function acaoPrincipalDaOs(e: EntradaAcaoOs): AcaoOs {
   if (e.encerrada || e.naoConcluida) return { tipo: "nenhuma" };
+  if (e.somenteConsulta) return { tipo: "consulta" };
   if (e.previa) {
     // N4 (decisão do Edione): dia futuro não tem "Cheguei" nem "A caminho" — só a data, discreta
     if (e.diaFuturo) return { tipo: "agendada", dia: e.diaFuturo };
@@ -106,7 +116,7 @@ export const rotuloConferir = (n: number) => (n === 1 ? "Conferir 1 foto" : `Con
 export function textoRecusada(n: number, motivo: string | null | undefined, conclusao: boolean): string {
   const oQue = conclusao ? "A conclusão não foi aceita" : n === 1 ? "1 gravação desta OS não foi aceita" : `${n} gravações desta OS não foram aceitas`;
   const porque = motivo?.trim().replace(/\.$/, "");
-  return `${oQue}${porque ? `: ${porque}` : ""}. As próximas gravações desta OS esperam você resolver.`;
+  return `${oQue}${porque ? `: ${porque}` : ""}. As próximas gravações desta OS aguardam a solução.`;
 }
 
 /** "1 gravação desta OS no aparelho" — a faixa de envio pendente. */

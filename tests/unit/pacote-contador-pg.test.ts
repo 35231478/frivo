@@ -1,0 +1,313 @@
+/**
+ * Acesso e contador, PR 5 — o pacote mensal do contador em PostgreSQL real, pelas rotas de verdade (o PlugNotas e o
+ * e-mail simulados: nada sai daqui).
+ *
+ *  - o ZIP do mês: NFS-e emitidas (XML e PDF; cancelada com "-cancelada"), recebidas (NFS-e com XML e PDF; NF-e com o
+ *    XML, e a importada em Compras com a DANFE, sem repetir a mesma chave), DRE e relação de contas, LEIA-ME; nada de
+ *    outro mês nem da outra empresa; o arquivo que o PlugNotas não devolve fica na lista do que ficou de fora;
+ *  - enviar: um e-mail por contador, com o ZIP anexo; o histórico guarda o envio; um e-mail que falha deixa "em parte";
+ *  - ZIP grande: vai como link com validade (só o hash do token no banco); o link baixa sem login enquanto vale;
+ *  - recusas: sem contador, sem e-mail configurado, mês inválido ou futuro, sem a permissão (e sem ver o financeiro).
+ * Pula sem PG_TESTE_URL.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { inflateRawSync } from "node:zlib";
+import path from "node:path";
+import { NextRequest } from "next/server";
+import { PRESETS, montarPermissoes } from "@/lib/permissoes";
+
+const URL_PG = process.env.PG_TESTE_URL;
+process.env.AUTH_SECRET ||= "segredo-de-teste";
+const SCHEMA = `teste_pacote_contador_${process.pid}`;
+const RAIZ = path.resolve(__dirname, "../..");
+const XML_4800 = readFileSync(path.join(__dirname, "fixtures/nfe/nfe-4800-refrigas.xml"), "utf8");
+const CHAVE_4800 = "35261133444555000162550010000048001000336004";
+
+const sessao = vi.hoisted(() => ({ atual: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+const correio = vi.hoisted(() => ({ configurado: true, enviados: [] as any[], falhaPara: null as string | null }));
+vi.mock("@/lib/email", async (orig) => ({
+  ...(await orig<typeof import("@/lib/email")>()),
+  emailConfigAtiva: vi.fn(async () => correio.configurado),
+  enviarEmail: vi.fn(async (empresaId: string, m: any) => {
+    correio.enviados.push({ empresaId, ...m });
+    return m.para === correio.falhaPara ? { ok: false, erro: "caixa cheia" } : { ok: true };
+  }),
+}));
+const plug = vi.hoisted(() => ({ falhar: new Set<string>(), grande: false, pedidos: [] as string[] }));
+vi.mock("@/lib/nfse/plugnotas", async (orig) => {
+  const real = await orig<typeof import("@/lib/nfse/plugnotas")>();
+  return {
+    ...real,
+    baixarNfse: vi.fn(async (_amb: string, tipo: string, id: string) => {
+      plug.pedidos.push(`${id}.${tipo}`);
+      if (plug.falhar.has(`${id}.${tipo}`)) throw new real.ErroPlugNotas("o PlugNotas não respondeu", 502);
+      // o "grande": bytes aleatórios não comprimem, então o ZIP passa do limite do anexo
+      const bytes = plug.grande && tipo === "pdf" ? new Uint8Array(randomBytes(11 * 1024 * 1024)) : new TextEncoder().encode(`${tipo} de ${id}`);
+      return { bytes, contentType: tipo === "pdf" ? "application/pdf" : "application/xml" };
+    }),
+  };
+});
+
+const GERENTE = { ...PRESETS.ADMINISTRADOR };
+const como = (id: string, empresaId: string, permissoes: unknown, role = "OPERADOR") => {
+  sessao.atual = { user: { id, name: "Marina Duarte", email: `${id}@ficticio.test`, empresaId, role, permissoes } };
+};
+
+function lerZip(bytes: Uint8Array): Record<string, Buffer> {
+  const b = Buffer.from(bytes);
+  const saida: Record<string, Buffer> = {};
+  let p = 0;
+  while (b.readUInt32LE(p) === 0x04034b50) {
+    const metodo = b.readUInt16LE(p + 8), comprimido = b.readUInt32LE(p + 18);
+    const nomeTam = b.readUInt16LE(p + 26), extraTam = b.readUInt16LE(p + 28);
+    const nome = b.subarray(p + 30, p + 30 + nomeTam).toString("utf8");
+    const dados = b.subarray(p + 30 + nomeTam + extraTam, p + 30 + nomeTam + extraTam + comprimido);
+    saida[nome] = metodo === 8 ? inflateRawSync(dados) : Buffer.from(dados);
+    p += 30 + nomeTam + extraTam + comprimido;
+  }
+  return saida;
+}
+
+describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
+  let prisma: any;
+  let rota: typeof import("@/app/api/contador/pacote/route");
+  let rotaBaixar: typeof import("@/app/api/contador/pacote/baixar/route");
+  let rotaLink: typeof import("@/app/api/publico/pacote-contador/[token]/route");
+
+  beforeAll(async () => {
+    const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=8`;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+    process.env.DATABASE_URL = url;
+    (globalThis as any).prisma = undefined;
+    ({ prisma } = await import("@/lib/prisma"));
+    rota = await import("@/app/api/contador/pacote/route");
+    rotaBaixar = await import("@/app/api/contador/pacote/baixar/route");
+    rotaLink = await import("@/app/api/publico/pacote-contador/[token]/route");
+
+    await prisma.empresa.createMany({ data: [
+      { id: "e1", nome: "Clima Total Ltda (fictícia)", nomeFantasia: "Clima Total", cnpj: "12.345.678/0001-90", email: "c@climatotal.exemplo" },
+      { id: "e2", nome: "Outra (fictícia)", cnpj: "98.765.432/0001-10", email: "o@outra.exemplo" },
+    ] });
+    await prisma.perfilAcesso.createMany({ data: [
+      { id: "pCont1", empresaId: "e1", nome: "Contador", tipo: "CONTADOR", cor: "#8B5CF6", permissoes: PRESETS.CONTADOR },
+      { id: "pCont2", empresaId: "e2", nome: "Contador", tipo: "CONTADOR", cor: "#8B5CF6", permissoes: PRESETS.CONTADOR },
+    ] });
+    await prisma.usuario.createMany({ data: [
+      { id: "uAdm", empresaId: "e1", nome: "Marina", email: "marina@climatotal.exemplo", senha: "x", role: "ADMIN" },
+      { id: "uAdm2", empresaId: "e2", nome: "Otávio", email: "otavio@outra.exemplo", senha: "x", role: "ADMIN" },
+      { id: "uCont2", empresaId: "e2", nome: "Contador da outra", email: "contador@outra.exemplo", senha: "x", role: "OPERADOR", perfilAcessoId: "pCont2" },
+    ] });
+    await prisma.cliente.createMany({ data: [{ id: "c1", empresaId: "e1", nome: "Cliente A", cpfCnpj: "1" }, { id: "c2", empresaId: "e2", nome: "Cliente B", cpfCnpj: "2" }] });
+    const nota = (id: string, empresaId: string, clienteId: string, numero: string, status: string, autorizadaEm: string) =>
+      ({ id, empresaId, clienteId, numero, status, autorizadaEm: new Date(autorizadaEm), plugnotasId: `pn-${id}`, origem: "AVULSA", ambiente: "HOMOLOGACAO", grupo: "g", discriminacao: "Serviço",
+        valorServicos: 100, tomadorCpfCnpj: "12345678000190", tomadorNome: "Cliente A" });
+    await prisma.notaFiscal.createMany({ data: [
+      nota("n101", "e1", "c1", "101", "CONCLUIDO", "2026-11-03T13:00:00Z"),
+      nota("n102", "e1", "c1", "102", "CANCELADO", "2026-11-30T23:30:00Z"), // 30/11 20h30 em Brasília: ainda novembro
+      nota("n103", "e1", "c1", "103", "CONCLUIDO", "2026-12-01T02:30:00Z"), // 30/11 23h30 em Brasília: novembro
+      nota("n104", "e1", "c1", "104", "CONCLUIDO", "2026-12-01T03:30:00Z"), // 01/12 00h30 em Brasília: dezembro
+      nota("n900", "e2", "c2", "900", "CONCLUIDO", "2026-11-10T13:00:00Z"), // da outra empresa
+    ] });
+    await prisma.fornecedor.create({ data: { id: "f1", empresaId: "e1", nome: "Refrigás" } });
+    await prisma.notaCompra.create({ data: {
+      empresaId: "e1", fornecedorId: "f1", chaveAcesso: CHAVE_4800, numero: "4800", serie: "1", dataEmissao: new Date("2026-11-05T12:30:00Z"),
+      valorTotal: 100, xml: XML_4800, emitenteNome: "Refrigás", emitenteCnpj: "33444555000162",
+    } });
+    const recebida = (id: string, empresaId: string, tipo: string, numero: string, chave: string, extra: object = {}) =>
+      ({ id, empresaId, tipo, numero, chave, emitenteCnpj: "11222333000181", emitenteNome: "Prestador", dataEmissao: new Date("2026-11-12T15:00:00Z"), valor: 50, ambiente: "HOMOLOGACAO", ...extra });
+    await prisma.notaRecebida.createMany({ data: [
+      recebida("r1", "e1", "NFSE", "77", "1".repeat(50), { xml: "<CompNfse>77</CompNfse>", plugnotasId: "pn-r1" }),
+      recebida("r2", "e1", "NFE", "4800", CHAVE_4800, { xml: XML_4800 }), // a mesma NF-e importada em Compras: não repete
+      recebida("r3", "e1", "NFE", "5100", "2".repeat(44), { xml: "<nfeProc>5100</nfeProc>" }),
+      recebida("r9", "e2", "NFSE", "88", "3".repeat(50), { xml: "<CompNfse>88</CompNfse>" }),
+    ] });
+  }, 180_000);
+
+  afterAll(async () => {
+    await prisma?.$disconnect();
+    execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
+  });
+
+  beforeEach(() => { correio.enviados = []; correio.configurado = true; correio.falhaPara = null; plug.falhar = new Set(); plug.grande = false; plug.pedidos = []; como("uAdm", "e1", GERENTE, "ADMIN"); });
+
+  const enviar = async (mes: unknown) => {
+    const res = await rota.POST(new NextRequest("http://localhost/api/contador/pacote", { method: "POST", body: JSON.stringify({ mes }) }));
+    return { status: res.status, d: await res.json() };
+  };
+  const baixar = async (mes: string) => rotaBaixar.GET(new NextRequest(`http://localhost/api/contador/pacote/baixar?mes=${mes}`));
+
+  it("sem contador com acesso: recusa antes de montar (nada vai ao PlugNotas, nada no histórico)", async () => {
+    const r = await enviar("2026-11");
+    expect(r).toMatchObject({ status: 409, d: { erro: expect.stringContaining("Nenhum contador") } });
+    expect(plug.pedidos).toEqual([]);
+    expect(await prisma.pacoteContadorEnvio.count()).toBe(0);
+  });
+
+  it("o ZIP do mês (Baixar): as pastas certas, o fuso de Brasília, nada de outro mês nem da outra empresa", async () => {
+    const res = await baixar("2026-11");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-disposition")).toContain("pacote-contador-2026-11.zip");
+    const z = lerZip(new Uint8Array(await res.arrayBuffer()));
+    expect(Object.keys(z).sort()).toEqual([
+      "LEIA-ME.txt",
+      "notas-emitidas/nfse/nfse-101.pdf", "notas-emitidas/nfse/nfse-101.xml",
+      "notas-emitidas/nfse/nfse-102-cancelada.pdf", "notas-emitidas/nfse/nfse-102-cancelada.xml",
+      "notas-emitidas/nfse/nfse-103.pdf", "notas-emitidas/nfse/nfse-103.xml",
+      "notas-recebidas/nfe/nfe-1-4800.pdf", "notas-recebidas/nfe/nfe-1-4800.xml", "notas-recebidas/nfe/nfe-5100.xml",
+      "notas-recebidas/nfse/nfse-77.pdf", "notas-recebidas/nfse/nfse-77.xml",
+      "relatorios/contas-a-receber-e-a-pagar-2026-11.pdf", "relatorios/contas-a-receber-e-a-pagar-2026-11.xlsx",
+      // Fechamento do mês (22/12): as contas pagas e recebidas pela baixa (sem conta financeira aqui, sem extrato)
+      "relatorios/contas-pagas-e-recebidas-2026-11.pdf", "relatorios/contas-pagas-e-recebidas-2026-11.xlsx",
+      "relatorios/dre-2026-11.pdf", "relatorios/dre-2026-11.xlsx",
+    ].sort());
+    expect(z["notas-recebidas/nfe/nfe-1-4800.xml"].toString()).toBe(XML_4800);
+    expect(z["notas-recebidas/nfe/nfe-1-4800.pdf"].subarray(0, 5).toString()).toBe("%PDF-");
+    expect(z["relatorios/dre-2026-11.pdf"].subarray(0, 5).toString()).toBe("%PDF-");
+    const leia = z["LEIA-ME.txt"].toString();
+    expect(leia).toContain("Mês: Novembro de 2026");
+    expect(leia).toContain("NFS-e emitidas no mês (3)");
+    expect(leia).toContain("NF-e recebidas no mês (2)");
+    expect(leia).not.toContain("Ficou de fora");
+    expect(plug.pedidos.some((p) => p.startsWith("pn-n900") || p.startsWith("pn-n104"))).toBe(false);
+  });
+
+  it("o PlugNotas não devolve um arquivo: o pacote sai assim mesmo e diz o que ficou de fora", async () => {
+    plug.falhar.add("pn-n101.pdf");
+    const z = lerZip(new Uint8Array(await (await baixar("2026-11")).arrayBuffer()));
+    expect(z["notas-emitidas/nfse/nfse-101.pdf"]).toBeUndefined();
+    expect(z["notas-emitidas/nfse/nfse-101.xml"]).toBeDefined();
+    expect(z["LEIA-ME.txt"].toString()).toContain("NFS-e emitida 101 (PDF): o PlugNotas não respondeu");
+  });
+
+  it("enviar: um e-mail por contador, com o ZIP anexo; o histórico guarda o envio e a tela recebe a linha", async () => {
+    await prisma.usuario.createMany({ data: [
+      { id: "uC1", empresaId: "e1", nome: "Renata Lima", email: "renata@contabil.exemplo", senha: "x", role: "OPERADOR", perfilAcessoId: "pCont1" },
+      { id: "uC2", empresaId: "e1", nome: "João Souza", email: "joao@contabil.exemplo", senha: "x", role: "OPERADOR", perfilAcessoId: "pCont1" },
+      { id: "uC3", empresaId: "e1", nome: "Revogado", email: "revogado@contabil.exemplo", senha: "x", role: "OPERADOR", perfilAcessoId: "pCont1", ativo: false },
+    ] });
+    const r = await enviar("2026-11");
+    expect(r.status).toBe(201);
+    expect(r.d.envio).toMatchObject({ mes: "2026-11", situacao: "ENVIADO", notas: 6, comoLink: false, pendencias: 0, erro: null, enviadoPor: "Marina Duarte", automatico: false });
+    expect(r.d.envio.destinatarios.sort()).toEqual(["joao@contabil.exemplo", "renata@contabil.exemplo"]);
+    expect(correio.enviados.map((m) => m.para).sort()).toEqual(["joao@contabil.exemplo", "renata@contabil.exemplo"]);
+    for (const m of correio.enviados) {
+      expect(m).toMatchObject({ empresaId: "e1", tipo: "PACOTE_CONTADOR", referenciaTipo: "PACOTE_CONTADOR", referenciaId: r.d.envio.id });
+      expect(m.variaveis).toMatchObject({ mes_referencia: "Novembro de 2026" });
+      expect(m.variaveis.link_pacote).toBeUndefined();
+      expect(m.variaveis.mensagem_pacote).toContain("segue em anexo");
+      expect(m.anexos).toHaveLength(1);
+      expect(m.anexos[0].nome).toBe("pacote-contador-2026-11.zip");
+      expect(Object.keys(lerZip(m.anexos[0].conteudo))).toContain("LEIA-ME.txt");
+    }
+    expect(correio.enviados.find((m) => m.para === "renata@contabil.exemplo").variaveis.usuario_nome).toBe("Renata Lima");
+    const g = await (await rota.GET()).json();
+    expect(g.envios.map((e: any) => e.id)).toEqual([r.d.envio.id]);
+  });
+
+  it("um e-mail falha: fica 'enviado em parte', com o motivo de quem não recebeu", async () => {
+    correio.falhaPara = "joao@contabil.exemplo";
+    const r = await enviar("2026-11");
+    expect(r.d.envio).toMatchObject({ situacao: "PARCIAL", erro: "joao@contabil.exemplo: caixa cheia" });
+  });
+
+  it("ZIP grande: vai como link com validade de 7 dias; só o hash do token fica no banco; o link baixa sem login", async () => {
+    plug.grande = true;
+    const agora = Date.now();
+    const r = await enviar("2026-11");
+    expect(r.d.envio).toMatchObject({ situacao: "ENVIADO", comoLink: true });
+    expect(new Date(r.d.envio.expiraEm).getTime() - agora).toBeGreaterThan(6.9 * 24 * 3600_000);
+    const m = correio.enviados[0];
+    expect(m.anexos).toBeUndefined();
+    expect(m.variaveis.mensagem_pacote).toContain("vai pelo botão abaixo");
+    const link: string = m.variaveis.link_pacote;
+    expect(link).toMatch(/\/api\/publico\/pacote-contador\/[\w-]+\.[\w-]+\.[\w-]{43}$/);
+    expect(new Set(correio.enviados.map((e) => e.variaveis.link_pacote)).size).toBe(correio.enviados.length); // um link por contador
+    const token = link.split("/").pop()!;
+    const linha = await prisma.pacoteContadorEnvio.findUnique({ where: { id: r.d.envio.id } });
+    expect(JSON.stringify(linha)).not.toContain(token);
+
+    plug.grande = false;
+    sessao.atual = null; // o link é sem login
+    const IP = { headers: { "x-forwarded-for": "203.0.113.9" } };
+    const res = await rotaLink.GET(new NextRequest(link, IP), { params: Promise.resolve({ token }) });
+    expect(res.status).toBe(200);
+    expect(Object.keys(lerZip(new Uint8Array(await res.arrayBuffer())))).toContain("notas-emitidas/nfse/nfse-101.xml");
+
+    // vencido: 410; token que não existe: 404 (e conta no limite por IP)
+    await prisma.pacoteContadorEnvio.update({ where: { id: r.d.envio.id }, data: { expiraEm: new Date(Date.now() - 1000) } });
+    expect((await rotaLink.GET(new NextRequest(link, IP), { params: Promise.resolve({ token }) })).status).toBe(410);
+    const falso = "x".repeat(43);
+    expect((await rotaLink.GET(new NextRequest(`http://localhost/api/publico/pacote-contador/${falso}`, IP), { params: Promise.resolve({ token: falso }) })).status).toBe(404);
+    expect(await prisma.tentativaAcesso.count({ where: { tipo: "PACOTE_CONTADOR_PUBLICO" } })).toBe(2);
+  }, 60_000);
+
+  it("link: revogar um contador derruba o dele na hora e o do outro segue; e-mail trocado, empresa desativada e token mexido também recusam", async () => {
+    plug.grande = true;
+    await prisma.tentativaAcesso.deleteMany({ where: { tipo: "PACOTE_CONTADOR_PUBLICO" } });
+    const r = await enviar("2026-11");
+    plug.grande = false;
+    sessao.atual = null;
+    const tokenDe = (email: string) => correio.enviados.find((m) => m.para === email).variaveis.link_pacote.split("/").pop() as string;
+    let ip = 0;
+    const abrir = async (token: string) =>
+      (await rotaLink.GET(new NextRequest("http://localhost/x", { headers: { "x-forwarded-for": `203.0.113.${20 + ip++}` } }), { params: Promise.resolve({ token }) })).status;
+    const renata = tokenDe("renata@contabil.exemplo"), joao = tokenDe("joao@contabil.exemplo");
+    expect([await abrir(renata), await abrir(joao)]).toEqual([200, 200]);
+
+    await prisma.usuario.update({ where: { id: "uC1" }, data: { ativo: false } });
+    expect([await abrir(renata), await abrir(joao)]).toEqual([410, 200]);
+    // O link de um não vira o do outro trocando o id
+    expect(await abrir(renata.replace("uC1", "uC2"))).toBe(404);
+    // O perfil deixou de ser de contador, o login passou para outro e-mail ou a empresa foi desativada
+    for (const [modelo, id, dado, volta] of [
+      ["usuario", "uC2", { perfilAcessoId: null }, { perfilAcessoId: "pCont1" }],
+      ["usuario", "uC2", { email: "novo@contabil.exemplo" }, { email: "joao@contabil.exemplo" }],
+      ["empresa", "e1", { ativo: false }, { ativo: true }],
+    ] as const) {
+      await prisma[modelo].update({ where: { id }, data: dado });
+      expect(await abrir(joao), JSON.stringify(dado)).toBe(410);
+      await prisma[modelo].update({ where: { id }, data: volta });
+    }
+
+    // O link de antes, um só para todos: para quando um dos que receberam perde o acesso
+    const antigo = randomBytes(32).toString("base64url");
+    await prisma.pacoteContadorEnvio.update({ where: { id: r.d.envio.id }, data: { tokenHash: createHash("sha256").update(antigo).digest("hex") } });
+    expect(await abrir(antigo)).toBe(410);
+    await prisma.usuario.update({ where: { id: "uC1" }, data: { ativo: true } });
+    expect(await abrir(antigo)).toBe(200);
+  }, 120_000);
+
+  it("e-mail da empresa não configurado, mês inválido ou futuro: recusa sem montar", async () => {
+    correio.configurado = false;
+    expect(await enviar("2026-11")).toMatchObject({ status: 409, d: { erro: expect.stringContaining("e-mail da empresa") } });
+    correio.configurado = true;
+    expect((await enviar("2026-13")).status).toBe(400);
+    expect((await enviar("abc")).status).toBe(400);
+    expect(await enviar("2099-01")).toMatchObject({ status: 400, d: { erro: expect.stringContaining("já começou") } });
+    expect((await baixar("2099-01")).status).toBe(400);
+    expect(correio.enviados).toEqual([]);
+  });
+
+  it("permissão: sem Configurações › Gerenciar, 403; com ela mas sem ver o financeiro e o fiscal, 403; o contador, 403", async () => {
+    como("uX", "e1", montarPermissoes({ financeiro: ["visualizar"] }));
+    expect((await enviar("2026-11")).status).toBe(403);
+    como("uY", "e1", montarPermissoes({ configuracoes: ["visualizar", "gerenciar"] }));
+    const r = await enviar("2026-11");
+    expect(r).toMatchObject({ status: 403, d: { erro: expect.stringContaining("financeiro e fiscal") } });
+    expect((await baixar("2026-11")).status).toBe(403);
+    como("uC1", "e1", PRESETS.CONTADOR);
+    expect((await rota.GET()).status).toBe(403);
+  });
+
+  it("multiempresa: a outra empresa vê só o histórico dela e o pacote dela só tem as notas dela", async () => {
+    como("uAdm2", "e2", GERENTE, "ADMIN");
+    expect((await (await rota.GET()).json()).envios).toEqual([]);
+    const z = lerZip(new Uint8Array(await (await baixar("2026-11")).arrayBuffer()));
+    expect(Object.keys(z).filter((n) => n.startsWith("notas-")).sort()).toEqual(["notas-emitidas/nfse/nfse-900.pdf", "notas-emitidas/nfse/nfse-900.xml", "notas-recebidas/nfse/nfse-88.xml"]);
+    expect(z["LEIA-ME.txt"].toString()).toContain("NFS-e recebida 88 (PDF): não disponível");
+  });
+});

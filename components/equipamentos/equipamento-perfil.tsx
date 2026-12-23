@@ -29,6 +29,7 @@ import { UnidadeExternaLigacao } from "@/components/equipamentos/unidade-externa
 import { ehUnidadeExterna } from "@/lib/equipamento-externa";
 import { ehUnidadeInterna } from "@/lib/equipamento/alteracoes-campo";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
+import { miniaturaDaFoto } from "@/lib/arquivos/miniatura-url";
 
 interface Indicadores {
   ultimoAtendimento: string | null;
@@ -171,7 +172,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
   ];
 
   return (
-    <div className="max-w-5xl mx-auto space-y-4">
+    <div className="space-y-4">
       {/* ── HERO ── */}
       <section className="bg-white rounded-card border border-surface-border overflow-hidden">
         <div className="flex flex-col md:flex-row">
@@ -601,7 +602,7 @@ function LinhaDoTempo({ eventos, onVerRespostas }: { eventos: EventoHistorico[];
                             {ev.fotos.slice(0, 8).map((url) => (
                               <a key={url} href={url} target="_blank" rel="noreferrer" className="shrink-0">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={url} alt="Foto do atendimento" loading="lazy" className="w-14 h-14 rounded-lg object-cover border border-surface-border" />
+                                <img src={miniaturaDaFoto(url)} alt="Foto do atendimento" loading="lazy" className="w-14 h-14 rounded-lg object-cover border border-surface-border" />
                               </a>
                             ))}
                             {ev.fotos.length > 8 && <span className="shrink-0 w-14 h-14 rounded-lg bg-surface-alt text-xs text-ink-muted flex items-center justify-center">+{ev.fotos.length - 8}</span>}

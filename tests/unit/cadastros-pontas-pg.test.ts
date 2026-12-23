@@ -111,7 +111,7 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro (PostgreSQL real)", () => {
   });
 
   /* ───────── Conta a pagar ───────── */
-  it("conta a pagar: paga não cancela nem edita (409); em aberto e com pagamento parcial cancelam", async () => {
+  it("conta a pagar: paga não cancela nem edita (409); em aberto cancela; com pagamento parcial não (409)", async () => {
     const cp = (id: string, status: string, valorPago = 0) => ({ id, empresaId: "e1", numero: id.toUpperCase(), fornecedor: "Refrigeração Sul", descricao: "Gás", valorTotal: 1000, valorPago, saldoRestante: 1000 - valorPago, status });
     await prisma.contaPagar.createMany({ data: [cp("cpPaga", "PAGO_TOTAL", 1000), cp("cpAberta", "PENDENTE"), cp("cpParcial", "PAGO_PARCIAL", 300), cp("cpCanc", "CANCELADO")] });
     como();
@@ -125,20 +125,20 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro (PostgreSQL real)", () => {
     const paga = await prisma.contaPagar.findUnique({ where: { id: "cpPaga" } });
     expect([paga.descricao, Number(paga.valorTotal)]).toEqual(["Gás", 1000]);
 
-    // a conta em aberto continua editável e cancelável; a parcial cancela pela tela dela (o lote é mais rígido)
+    // a conta em aberto continua editável e cancelável; a parcial pede o estorno antes
     expect((await rota("api/contas-pagar/[id]", "PUT", { descricao: "Gás R410A" }, { id: "cpAberta" })).status).toBe(200);
     // D12 (05/12): cancelar pede o motivo
     expect((await rota("api/contas-pagar/[id]", "DELETE", { motivo: "Lançada em duplicidade" }, { id: "cpAberta" })).status).toBe(200);
-    expect((await rota("api/contas-pagar/[id]", "DELETE", { motivo: "Lançada em duplicidade" }, { id: "cpParcial" })).status).toBe(200);
-    expect((await prisma.contaPagar.findMany({ where: { id: { in: ["cpAberta", "cpParcial"] } }, select: { status: true } })).map((c: any) => c.status)).toEqual(["CANCELADO", "CANCELADO"]);
+    expect((await rota("api/contas-pagar/[id]", "DELETE", { motivo: "Lançada em duplicidade" }, { id: "cpParcial" })).status).toBe(409); // os 300 pagos sairiam do extrato e do saldo
+    expect((await prisma.contaPagar.findMany({ where: { id: { in: ["cpAberta", "cpParcial"] } }, orderBy: { id: "asc" }, select: { status: true } })).map((c: any) => c.status)).toEqual(["CANCELADO", "PAGO_PARCIAL"]);
   });
 
   /* ───────── Veículo ───────── */
   it("veículo: responsável ou equipe de outra empresa → 400, nada gravado; os da empresa passam (criar e editar)", async () => {
     como();
     const base = { placa: "ABC1D23", modelo: "Fiorino", documentos: [] };
-    expect(await rota("api/veiculos", "POST", { ...base, responsavelId: "tE2" })).toEqual({ status: 400, json: { erro: "Responsável inválido(a)." } });
-    expect(await rota("api/veiculos", "POST", { ...base, equipeId: "eqE2" })).toEqual({ status: 400, json: { erro: "Equipe inválido(a)." } });
+    expect(await rota("api/veiculos", "POST", { ...base, responsavelId: "tE2" })).toEqual({ status: 400, json: { erro: "Responsável: opção inválida. Escolha de novo." } });
+    expect(await rota("api/veiculos", "POST", { ...base, equipeId: "eqE2" })).toEqual({ status: 400, json: { erro: "Equipe: opção inválida. Escolha de novo." } });
     expect(await prisma.veiculo.count({ where: { empresaId: "e1" } })).toBe(0);
 
     const ok = await rota("api/veiculos", "POST", { ...base, responsavelId: "t1", equipeId: "eq1" });

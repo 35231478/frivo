@@ -192,7 +192,7 @@ describe("produto: vínculo com a categoria", () => {
     expect(r.json).toMatchObject({ categoriaProdutoId: pecas.id, categoriaProduto: { id: pecas.id, nome: "Peças de reposição", comportamento: "VENDA_A_PARTE" } });
     // D3 (05/12): a categoria só agrupa; sem Uso escolhido, o produto novo é Material mesmo em "Peças de reposição"
     expect([r.json.uso, comportamentoDoProduto(r.json)]).toEqual(["MATERIAL", "INCLUSO_NO_SERVICO"]);
-    expect((await produtos("POST", { nome: "Fita", unidade: "un", categoriaProdutoId: daOutra.id })).json.erro).toBe("Categoria de produto inválido(a).");
+    expect((await produtos("POST", { nome: "Fita", unidade: "un", categoriaProdutoId: daOutra.id })).json.erro).toBe("Categoria de produto: opção inválida. Escolha de novo.");
     expect((await produtos("POST", { nome: "Fita", unidade: "un", categoriaProdutoId: "nao-existe" })).status).toBe(400);
     expect(T("produto").filter((p) => p.nome === "Fita")).toHaveLength(0);
     const sem = await produtos("POST", { nome: "Fita", unidade: "un" });
@@ -202,7 +202,7 @@ describe("produto: vínculo com a categoria", () => {
     expect((await produtos("PATCH", { categoriaProdutoId: materiais.id }, r.json.id)).json.categoriaProduto.nome).toBe("Materiais de instalação/consumo");
     expect((await produtos("PATCH", { categoriaProdutoId: "" }, r.json.id)).json).toMatchObject({ categoriaProdutoId: null, categoriaProduto: null });
     await categorias("DELETE", undefined, pecas.id); // inativa
-    expect((await produtos("PATCH", { categoriaProdutoId: pecas.id }, r.json.id)).json.erro).toBe("Categoria de produto inativo(a): escolha um(a) ativo(a).");
+    expect((await produtos("PATCH", { categoriaProdutoId: pecas.id }, r.json.id)).json.erro).toBe("Categoria de produto: opção inativa. Escolha uma ativa.");
     T("produto").find((p) => p.id === "p1").categoriaProdutoId = pecas.id;
     expect((await produtos("PATCH", { categoriaProdutoId: pecas.id, nome: "Gás R410A 11 kg" }, "p1")).status).toBe(200); // manteve a inativa que já tinha
     expect((await produtos("PATCH", { categoriaProdutoId: daOutra.id }, "p1")).status).toBe(400);
@@ -236,7 +236,7 @@ describe("produto: vínculo com a categoria", () => {
     const res = await mod.POST(new NextRequest("http://localhost/api/acoes-massa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entidade: "produtos", acao: "exportar", ids: ["p1", "p2"] }) }));
     const csv = await res.text();
     expect(csv).toContain("Categoria;Controla estoque");
-    expect(csv).toMatch(/Gás R410A;.*Peças de reposição;true/);
-    expect(csv).toMatch(/Capacitor 35uF;.*;;true/);
+    expect(csv).toMatch(/Gás R410A;.*Peças de reposição;Sim/);
+    expect(csv).toMatch(/Capacitor 35uF;.*;;Sim/);
   });
 });

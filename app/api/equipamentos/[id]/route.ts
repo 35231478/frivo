@@ -1,3 +1,4 @@
+import { MSG_EQUIPAMENTO_ALTERADO, versaoVencida } from "@/lib/equipamento/versao";
 import { prepararFotosEquipamento } from "@/lib/arquivos/foto-equipamento-gravar";
 import { criarComArquivo } from "@/lib/arquivos/servidor";
 import { NextRequest, NextResponse } from "next/server";
@@ -45,6 +46,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
 
   const body = await req.json();
+  // VO-41: a tela manda a versão que abriu (`versao`, o atualizadoEm de então). Se outra pessoa salvou depois (trocou o
+  // local, a garantia, as fotos), o cadastro inteiro desta tela desfaria a mudança dela sem aviso: recusa e pede recarregar
+  if (versaoVencida(body?.versao, existente.atualizadoEm)) {
+    return NextResponse.json({ erro: MSG_EQUIPAMENTO_ALTERADO, codigo: "VERSAO_VENCIDA" }, { status: 409 });
+  }
   const parsed = equipamentoSchema.safeParse(body);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
@@ -131,7 +137,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return NextResponse.json(atualizado);
   }
   if (typeof body.ativo !== "boolean") {
-    return NextResponse.json({ erro: "Campo 'ativo' (boolean) é obrigatório." }, { status: 400 });
+    return NextResponse.json({ erro: "Informe se o cadastro fica ativo." }, { status: 400 });
   }
   if (body.ativo === false && !pode(session.user!.permissoes, "equipamentos", "excluir", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });

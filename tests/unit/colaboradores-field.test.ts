@@ -49,7 +49,8 @@ describe("Colaboradores como no Field: Demitir", () => {
     expect(lista).toMatch(/id: "demitidos", rotulo: "Demitidos"/);
     expect(lista).toMatch(/\{ value: "demitido", label: "Demitidos" \}/);
     expect(lista).toMatch(/DEMITIDO: \{ txt: "Demitido"/);
-    expect(lista).toMatch(/rotuloReativar: "Readmitir"/);
+    // Readmitir fica no topo da ficha (a linha só tem o Editar, como no Field)
+    expect(fonte("components/colaborador/cabecalho-colaborador.tsx")).toMatch(/rotuloReativar: "Readmitir"/);
   });
 
   it("o SQL é só aditivo e idempotente", () => {

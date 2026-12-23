@@ -14,9 +14,11 @@
  */
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { acharClientesIA } from "@/lib/ia/nomes-server";
+import { semAcento } from "@/lib/ia/entender";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { filtroListaReceber } from "@/lib/financeiro/lista-receber-server";
-import { filtroListaPagar } from "@/lib/financeiro/lista-pagar-server";
+import { filtroListaPagar, resumoDaFolha } from "@/lib/financeiro/lista-pagar-server";
 import { LISTA_PAGAR, LISTA_RECEBER, hrefLista, type ParamsLista } from "@/lib/financeiro/painel-links";
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { fluxoDiarioDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
@@ -30,6 +32,12 @@ import {
 } from "@/lib/ia/base";
 import { LABELS_STATUS_CONTRATO, LABELS_STATUS_OS, LABELS_TIPO_CONTRATO } from "@/lib/utils";
 import { whereContratos } from "@/lib/listas/filtros";
+import { contratoVencido } from "@/lib/contratos/vigencia";
+import { passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
+import { SEM_AVALIACAO } from "@/lib/clientes/satisfacao";
+import { satisfacaoDosClientes } from "@/lib/clientes/satisfacao-server";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 
 const CONTAS: Unidade = ["conta", "contas"];
 
@@ -155,8 +163,9 @@ export const FERRAMENTAS_FASE1: Ferramenta[] = [
     executar: async (i: z.infer<typeof entradaPagar>, ctx) => {
       const agora = ctx.agora ?? new Date();
       const sp = paramsFinanceiros(i.situacao, i);
-      const f = await filtroListaPagar(ctx.empresaId, sp, agora);
-      const [total, contas] = await Promise.all([
+      const f = await filtroListaPagar(ctx.empresaId, sp, agora, semFolhaPara(ctx));
+      const [folha, total, contas] = await Promise.all([
+        resumoDaFolha(f),
         prisma.contaPagar.aggregate({ where: f.where, _sum: { saldoRestante: true }, _count: { _all: true } }),
         prisma.contaPagar.findMany({
           where: f.where, orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }], take: MAX_ITENS,
@@ -169,9 +178,15 @@ export const FERRAMENTAS_FASE1: Ferramenta[] = [
         valor: Number(c.saldoRestante),
         href: `${LISTA_PAGAR}/${c.id}`,
       }));
+      // Sem a permissão Folha: a folha numa linha só, dentro do limite de itens e no total
+      if (folha) {
+        itens.splice(MAX_ITENS - 1);
+        itens.push({ rotulo: ROTULO_FOLHA, detalhe: `${folha.quantidade} ${folha.quantidade === 1 ? "lançamento" : "lançamentos"}`, valor: folha.aberto, href: hrefLista(LISTA_PAGAR, sp) });
+      }
+      const falta = (Math.round(Number(total._sum.saldoRestante ?? 0) * 100) + Math.round((folha?.aberto ?? 0) * 100)) / 100;
       return {
         periodo: f.periodo.rotulo,
-        ...lista(TITULO_PAGAR[i.situacao], hrefLista(LISTA_PAGAR, sp), total._count._all, itens, MAX_ITENS, Number(total._sum.saldoRestante ?? 0), CONTAS),
+        ...lista(TITULO_PAGAR[i.situacao], hrefLista(LISTA_PAGAR, sp), total._count._all + (folha?.quantidade ?? 0), itens, MAX_ITENS, falta, CONTAS),
         observacao: "Valores em reais, pelo saldo que falta pagar. É o mesmo número da lista que o link abre.",
       };
     },
@@ -255,16 +270,11 @@ export const FERRAMENTAS_FASE1: Ferramenta[] = [
 const ABERTAS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA"] as const;
 
 async function historicoCliente(termo: string, ctx: ContextoIA) {
-  const candidatos = await prisma.cliente.findMany({
-    where: {
-      empresaId: ctx.empresaId,
-      OR: [{ nome: { contains: termo, mode: "insensitive" } }, { nomeFantasia: { contains: termo, mode: "insensitive" } }, { cpfCnpj: { contains: termo } }],
-    },
-    take: 6, orderBy: { nome: "asc" },
-    select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true },
-  });
-  if (candidatos.length === 0) return { encontrado: false, mensagem: `Nenhum cliente com "${termo}" nesta empresa.` };
-  const exato = candidatos.filter((c) => [c.nome, c.nomeFantasia].some((n) => n?.toLowerCase() === termo.toLowerCase()));
+  // Fase 7: sem acento, com erro de digitação, CNPJ com ou sem pontos; parecidos voltam para escolher
+  const candidatos = await acharClientesIA(termo, ctx.empresaId, { take: 6 });
+  if (candidatos.length === 0) return { encontrado: false, mensagem: `Nenhum cliente com "${t(termo, 80)}" nesta empresa.` };
+  const igual = (n: string | null) => !!n && semAcento(n.trim().toLowerCase()) === semAcento(termo.trim().toLowerCase());
+  const exato = candidatos.filter((c) => igual(c.nome) || igual(c.nomeFantasia));
   if (candidatos.length > 1 && exato.length !== 1) {
     return {
       encontrado: false,
@@ -286,7 +296,7 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
   const osDaLista = { AND: [osDoCliente, { status: { not: "CANCELADA" as const } }] };
   const contratosDaLista = whereContratos(ctx.empresaId, { clienteId: id });
 
-  const [cli, os, osTotal, osAbertas, equipamentos, equipTotal, avaliacoes, contratos, contratosTotal, faturas] = await Promise.all([
+  const [cli, os, osTotal, osAbertas, equipamentos, equipTotal, avaliacoes, contratos, contratosTotal, faturas, satisfacao] = await Promise.all([
     prisma.cliente.findFirst({
       where: { id, empresaId: ctx.empresaId },
       select: {
@@ -305,20 +315,22 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
       select: { id: true, nome: true, marca: true, modelo: true, setor: true, localizacao: true, garantiaAte: true },
     }) : [],
     verEquip ? prisma.equipamento.count({ where: { empresaId: ctx.empresaId, unidade: { clienteId: id }, ativo: true } }) : 0,
+    // as últimas para citar; a média e a quantidade são as da ficha do cliente (satisfacaoDosClientes)
     verOs ? prisma.osAceite.findMany({
-      where: { empresaId: ctx.empresaId, avaliacao: { not: null }, ordemServico: osDoCliente }, orderBy: { confirmadoEm: "desc" }, take: 5,
+      where: { empresaId: ctx.empresaId, situacao: "CONFIRMADO", avaliacao: { not: null }, ordemServico: osDaLista }, orderBy: { confirmadoEm: "desc" }, take: 5,
       select: { avaliacao: true, avaliacaoComentario: true, confirmadoEm: true, ordemServico: { select: { id: true, numero: true } } },
     }) : [],
     verContratos ? prisma.contrato.findMany({
       where: contratosDaLista, orderBy: { dataInicio: "desc" }, take: 5,
-      select: { id: true, numero: true, status: true, tipo: true, dataInicio: true, dataFim: true, valorMensal: true },
+      select: { id: true, numero: true, status: true, tipo: true, dataInicio: true, dataFim: true, periodicidade: true, valorMensal: true },
     }) : [],
     // o mesmo filtro da lista de Contratos com ?clienteId= (lib/listas/filtros › whereContratos)
     verContratos ? prisma.contrato.count({ where: contratosDaLista }) : 0,
     valores ? prisma.medicao.findMany({
       where: { empresaId: ctx.empresaId, clienteId: id }, orderBy: { criadoEm: "desc" }, take: 5,
-      select: { id: true, numero: true, status: true, valorTotal: true, criadoEm: true },
+      select: { id: true, numero: true, status: true, valorLiquido: true, criadoEm: true },
     }) : [],
+    verOs ? satisfacaoDosClientes(ctx.empresaId, [id], { id: ctx.usuarioId, role: ctx.role, permissoes: ctx.permissoes }) : null,
   ]);
   if (!cli) return { encontrado: false, mensagem: "Cliente não encontrado nesta empresa." };
 
@@ -329,7 +341,7 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
     ])
     : [null, null];
 
-  const notas = avaliacoes.map((a) => a.avaliacao!).filter((n) => n > 0);
+  const notas = satisfacao?.get(id) ?? SEM_AVALIACAO;
   const listas = [
     verOs ? lista("Ordens de serviço", `/ordens?clienteId=${cli.id}`, osTotal, os.map((o) => ({
       rotulo: o.numero, detalhe: [LABELS_STATUS_OS[o.status] ?? o.status, dataBR(o.criadoEm), t(o.descricao, 80)].filter(Boolean).join(" · "), href: `/ordens/${o.id}`,
@@ -342,7 +354,8 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
     })), 10, undefined, ["equipamento", "equipamentos"]) : null,
     verContratos ? lista("Contratos", `/contratos?clienteId=${cli.id}`, contratosTotal, contratos.map((c) => ({
       rotulo: c.numero,
-      detalhe: [LABELS_STATUS_CONTRATO[c.status] ?? c.status, LABELS_TIPO_CONTRATO[c.tipo] ?? c.tipo, `${diaBR(c.dataInicio) ?? "?"} a ${diaBR(c.dataFim) ?? "sem fim"}`].join(" · "),
+      detalhe: [contratoVencido(c, ctx.agora) ? "Vencido" : LABELS_STATUS_CONTRATO[c.status] ?? c.status, LABELS_TIPO_CONTRATO[c.tipo] ?? c.tipo, `${diaBR(c.dataInicio) ?? "?"} a ${diaBR(c.dataFim) ?? "sem fim"}`,
+        ...(passoCobranca(c.periodicidade) > 1 ? [`cobrança ${textoFrequencia(passoCobranca(c.periodicidade))}`] : [])].join(" · "),
       ...(valores && c.valorMensal != null ? { valor: Number(c.valorMensal) } : {}), href: `/contratos/${c.id}`,
     })), 5, undefined, ["contrato", "contratos"]) : null,
   ].filter(Boolean);
@@ -356,11 +369,11 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
     },
     os: verOs ? { total: osTotal, abertas: osAbertas } : undefined,
     avaliacoes: verOs ? {
-      quantidade: notas.length,
-      media: notas.length ? Math.round((notas.reduce((s, n) => s + n, 0) / notas.length) * 10) / 10 : null,
+      quantidade: notas.avaliacoes,
+      media: notas.media,
       ultimas: avaliacoes.map((a) => ({ nota: a.avaliacao, comentario: t(a.avaliacaoComentario, 200), os: a.ordemServico.numero, data: dataBR(a.confirmadoEm), href: `/ordens/${a.ordemServico.id}` })),
     } : undefined,
-    faturas: valores ? faturas.map((m) => ({ numero: m.numero, status: m.status, valor: num(m.valorTotal), data: dataBR(m.criadoEm), href: `/financeiro/faturas/${m.id}` })) : undefined,
+    faturas: valores ? faturas.map((m) => ({ numero: m.numero, status: m.status, valor: num(m.valorLiquido), data: dataBR(m.criadoEm), href: `/financeiro/faturas/${m.id}` })) : undefined,
     financeiro: verReceber ? {
       vencido: { quantidade: vencido!.quantidade, total: vencido!.total, href: vencido!.href },
       emAberto: { quantidade: emAberto!.quantidade, total: emAberto!.total, href: emAberto!.href },

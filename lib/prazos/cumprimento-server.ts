@@ -7,6 +7,7 @@
  * afirma. Nenhum outro recorte faria a mesma frase ser verdadeira.
  */
 import { prisma } from "@/lib/prisma";
+import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { comEscopo, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
 import { linhaDoCumprimento, linhaRelata, resumoCumprimento, type LinhaCumprimento, type ResumoCumprimento } from "./cumprimento";
@@ -28,10 +29,9 @@ export interface FiltroCumprimento {
   lt?: Date;
   clienteId?: string | null;
   contratoId?: string | null;
+  /** Só os chamados: fora as OS do cronograma do PMOC (o relatório mensal do contrato conta as preventivas à parte) */
+  semPmoc?: boolean;
 }
-
-/** Teto de leitura: um relatório é uma página, não um dump. Acima disso, o período é largo demais. */
-export const TETO_LINHAS = 2000;
 
 export function whereCumprimento(empresaId: string, f: FiltroCumprimento) {
   const abertura = f.gte || f.lt ? { ...(f.gte && { gte: f.gte }), ...(f.lt && { lt: f.lt }) } : undefined;
@@ -39,6 +39,7 @@ export function whereCumprimento(empresaId: string, f: FiltroCumprimento) {
     empresaId,
     ...(f.clienteId && { clienteId: f.clienteId }),
     ...(f.contratoId && { contratoId: f.contratoId }),
+    ...(f.semPmoc && { pmocExecucoes: { none: {} } }),
     // A abertura do chamado quando existe; sem chamado, a criação da OS
     ...(abertura && { OR: [{ chamadoAbertoEm: abertura }, { chamadoAbertoEm: null, criadoEm: abertura }] }),
   };
@@ -59,13 +60,14 @@ export interface RelatorioCumprimento {
 export async function relatorioCumprimento(
   empresaId: string, filtro: FiltroCumprimento, agora: Date = new Date(), quem?: QuemVe,
 ): Promise<RelatorioCumprimento> {
-  const ordens = await prisma.ordemServico.findMany({
+  // O percentual é do período inteiro: lê tudo, em lotes
+  const ordens = await lerListaInteira((janela) => prisma.ordemServico.findMany({
     // COM-1: "Ver só os próprios" — o relatório (tela e PDF) só com as OS do escopo de quem pede
     where: comEscopo(whereCumprimento(empresaId, filtro) as Prisma.OrdemServicoWhereInput, filtroOrdens(quem)),
     select: SELECT_CUMPRIMENTO,
-    orderBy: [{ chamadoAbertoEm: "asc" }, { criadoEm: "asc" }],
-    take: TETO_LINHAS,
-  });
+    orderBy: [{ chamadoAbertoEm: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
+    ...janela,
+  }));
   const todas = ordens.map((os) => linhaDoCumprimento({
     ...os,
     clienteNome: os.cliente?.nomeFantasia || os.cliente?.nome || "—",

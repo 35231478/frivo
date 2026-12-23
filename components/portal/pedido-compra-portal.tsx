@@ -113,7 +113,7 @@ export function PedidoCompraPortal({ itens, enviados }: { itens: ItemPortal[]; e
       <section className="bg-white rounded-card border border-surface-border shadow-card overflow-hidden" aria-labelledby="titulo-aguardando">
         <div className="px-5 py-3.5 border-b border-surface-linha">
           <h2 id="titulo-aguardando" className="text-sm font-semibold text-ink">Aguardando pedido de compra</h2>
-          <p className="text-xs text-ink-muted mt-0.5">Serviços prestados que aguardam o pedido de compra para faturamento. Um pedido pode cobrir mais de um.</p>
+          <p className="text-xs text-ink-muted mt-0.5">Serviços que aguardam o pedido de compra para faturar. Um pedido pode cobrir mais de um.</p>
         </div>
         {itens.length === 0 ? (
           <p className="px-4 py-8 text-sm text-ink-subtle text-center" data-nada-pendente>Nenhum serviço aguardando pedido de compra.</p>
@@ -142,7 +142,7 @@ export function PedidoCompraPortal({ itens, enviados }: { itens: ItemPortal[]; e
                     {i.emConferencia && <p className="text-xs font-semibold text-acento mt-1" data-em-conferencia>Pedido nº {i.emConferencia.numero} enviado — em conferência</p>}
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="text-sm font-semibold text-ink">{i.valor > 0 ? reais(i.valor) : "—"}</p>
+                    {i.valor > 0 && <p className="text-sm font-semibold text-ink">{reais(i.valor)}</p>}
                     {i.documento && (
                       <a href={comOrigemDoPortal(i.documento)} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-xs text-acento hover:underline min-h-[44px]" data-documento-item>
                         <ExternalLink className="w-3.5 h-3.5" aria-hidden /> {i.tipo === "os" ? "Relatório (PDF)" : "Orçamento"}
@@ -212,7 +212,7 @@ export function PedidoCompraPortal({ itens, enviados }: { itens: ItemPortal[]; e
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-ink">Pedido nº {p.numero} <span className="font-normal text-ink-muted">· {diaBR(p.data)}{p.valor != null ? ` · ${reais(p.valor)}` : ""}</span></p>
-                      <p className="text-xs text-ink-muted">{p.itens.join(", ") || "—"} · enviado em {dataBR(p.enviadoEm)}</p>
+                      <p className="text-xs text-ink-muted">{p.itens.length > 0 && `${p.itens.join(", ")} · `}{p.itens.length ? "enviado" : "Enviado"} em {dataBR(p.enviadoEm)}</p>
                     </div>
                     <span className="shrink-0 inline-flex items-center gap-1">
                       <span className={cn("text-xs font-semibold rounded-full px-2.5 py-1",

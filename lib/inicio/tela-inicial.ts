@@ -29,6 +29,8 @@ export interface OpcaoTelaInicial {
   rota: string;
   /** A permissão que a tela pede (sem ela, qualquer pessoa logada vê). É a mesma que o portão/página confere. */
   permissao?: [modulo: string, acao: Acao];
+  /** Pede TAMBÉM esta permissão (a Agenda mostra as OS: OS › Visualizar) */
+  juntoCom?: [modulo: string, acao: Acao];
   /** Basta UMA destas permissões: a tela serve vários assuntos (o Frivo IA responde de OS, clientes, financeiro…) */
   algumaPermissao?: [modulo: string, acao: Acao][];
   /** O módulo do catálogo (lib/modulos) dono da tela: desligado na empresa, a opção some e ninguém cai nela */
@@ -38,7 +40,7 @@ export interface OpcaoTelaInicial {
 /** O CATÁLOGO das telas que podem abrir primeiro — um lugar só (tela da empresa, Perfil, rota e testes leem daqui). */
 export const OPCOES_TELA_INICIAL: Record<ContextoInicio, readonly OpcaoTelaInicial[]> = {
   escritorio: [
-    { id: "calendario", rotulo: "Agenda", descricao: "As OS e visitas no tempo", rota: "/calendario", permissao: ["calendario", "visualizar"], modulo: "calendario" },
+    { id: "calendario", rotulo: "Agenda", descricao: "As OS e visitas no tempo", rota: "/calendario", permissao: ["calendario", "visualizar"], juntoCom: ["ordens", "visualizar"], modulo: "calendario" },
     { id: "dashboard", rotulo: "Painel", descricao: "Os números e os blocos do dia", rota: "/dashboard", modulo: "dashboard" },
     { id: "pendencias", rotulo: "Pendências", descricao: "O que precisa de ação hoje", rota: "/pendencias" },
     { id: "ordens", rotulo: "Ordens de serviço", descricao: "A lista de OS", rota: "/ordens", permissao: ["ordens", "visualizar"], modulo: "ordens" },
@@ -81,6 +83,7 @@ export const contextoDoUsuario = (u: QuemInicia | null | undefined): ContextoIni
 export function podeVerOpcao(o: OpcaoTelaInicial, quem: QuemInicia | null | undefined, desligados?: ModulosDesligados | null): boolean {
   if (o.modulo && !empresaTemModulo(desligados, o.modulo)) return false;
   if (o.algumaPermissao && !o.algumaPermissao.some(([m, a]) => pode(quem?.permissoes, m, a, quem?.role ?? undefined))) return false;
+  if (o.juntoCom && !pode(quem?.permissoes, o.juntoCom[0], o.juntoCom[1], quem?.role ?? undefined)) return false;
   if (!o.permissao) return true;
   return pode(quem?.permissoes, o.permissao[0], o.permissao[1], quem?.role ?? undefined);
 }
@@ -103,7 +106,7 @@ export const CHAVE_PREFERENCIA_INICIO = "inicio";
 /** O PUT da empresa: as duas telas, só do catálogo. */
 export const configTelaInicialSchema = z.object({
   escritorio: z.enum(ids("escritorio"), { errorMap: () => ({ message: "Escolha uma tela do escritório da lista." }) }),
-  campo: z.enum(ids("campo"), { errorMap: () => ({ message: "Escolha uma tela do app de campo da lista." }) }),
+  campo: z.enum(ids("campo"), { errorMap: () => ({ message: "Escolha uma tela do app do colaborador da lista." }) }),
 }).strict();
 
 /** O PUT da preferência pessoal: só o que muda; null = voltar ao padrão da empresa. */

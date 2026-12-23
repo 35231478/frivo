@@ -2,6 +2,7 @@
  * COBRANÇA C5 — despesas possivelmente duplicadas (o servidor). A regra está em lib/financeiro/despesas-duplicadas.
  * Sempre da empresa da sessão: o banco só devolve contas dela, e "Não são duplicadas" só marca contas dela.
  */
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import {
@@ -9,6 +10,16 @@ import {
   type ContaDuplicidade, type GrupoDuplicidade,
 } from "@/lib/financeiro/despesas-duplicadas";
 import { hrefContaPagar } from "@/lib/financeiro/movimentos";
+import { contasDeFolha } from "@/lib/financeiro/sigilo-folha-server";
+
+/**
+ * O nome do fornecedor comparável no SQL, como o nomeComparavel do JS: minúsculo, sem acento (translate, sem depender
+ * da extensão unaccent) e com os espaços juntados. O SQL só pré-seleciona; o agrupamento final é o do JS.
+ */
+const COM_ACENTO = "áàâãäåéèêëíìîïóòôõöúùûüçñýÿ";
+const SEM_ACENTO = "aaaaaaeeeeiiiiooooouuuucnyy";
+const nomeSql = (col: Prisma.Sql) =>
+  Prisma.sql`btrim(regexp_replace(translate(lower(${col}), ${COM_ACENTO}, ${SEM_ACENTO}), '[[:space:]]+', ' ', 'g'))`;
 
 interface LinhaBanco {
   id: string; numero: string; descricao: string; fornecedor_id: string | null; fornecedor: string;
@@ -40,7 +51,7 @@ async function candidatas(empresaId: string): Promise<ContaDuplicidade[]> {
             AND COALESCE(a.lancamento_id, a.id) <> COALESCE(c.lancamento_id, c.id)
             AND (a.fornecedor_id = c.fornecedor_id
                  OR (a.fornecedor_id IS NULL AND c.fornecedor_id IS NULL
-                     AND lower(btrim(a.fornecedor)) = lower(btrim(c.fornecedor)) AND btrim(c.fornecedor) <> ''))
+                     AND ${nomeSql(Prisma.sql`a.fornecedor`)} = ${nomeSql(Prisma.sql`c.fornecedor`)} AND btrim(c.fornecedor) <> ''))
        )
      ORDER BY c.data_vencimento ASC, c.numero ASC
      LIMIT 500`;
@@ -72,22 +83,32 @@ export async function contarDespesasDuplicadas(empresaId: string) {
 export async function marcarNaoDuplicadas(empresaId: string, ids: string[], usuarioId: string | null): Promise<{ encontradas: number; marcadas: number }> {
   const contas = await prisma.contaPagar.findMany({
     where: { empresaId, id: { in: ids }, status: { not: "CANCELADO" } },
-    select: { id: true, numero: true, eventos: { where: { tipo: TIPO_DUPLICIDADE_CONFERIDA }, select: { id: true }, take: 1 } },
+    select: { id: true, numero: true },
   });
   if (contas.length < 2) return { encontradas: contas.length, marcadas: 0 };
-  const novas = contas.filter((c) => c.eventos.length === 0);
-  await prisma.$transaction(async (tx) => {
+  // Duas abas (ou clique duplo) ao mesmo tempo: as contas ficam travadas e a marca é relida DENTRO da transação, para o
+  // evento entrar uma vez só em cada conta
+  const marcadas = await prisma.$transaction(async (tx) => {
+    const ids = contas.map((c) => c.id);
+    await tx.$queryRaw`SELECT id FROM contas_pagar WHERE empresa_id = ${empresaId} AND id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
+    const jaMarcadas = new Set((await tx.contaPagarEvento.findMany({
+      where: { contaPagarId: { in: ids }, tipo: TIPO_DUPLICIDADE_CONFERIDA }, select: { contaPagarId: true },
+    })).map((e) => e.contaPagarId));
+    const novas = contas.filter((c) => !jaMarcadas.has(c.id));
     for (const c of novas) {
       const outras = contas.filter((o) => o.id !== c.id).map((o) => o.numero);
       await registrarEventoCP({ empresaId, contaPagarId: c.id, tipo: TIPO_DUPLICIDADE_CONFERIDA, detalhe: detalheConferida(outras), usuarioId }, tx);
     }
+    return novas.length;
   });
-  return { encontradas: contas.length, marcadas: novas.length };
+  return { encontradas: contas.length, marcadas };
 }
 
-/** A tela: os grupos com o link de cada conta */
-export async function telaDuplicadas(empresaId: string) {
-  const grupos = await gruposDuplicados(empresaId);
+/** A tela: os grupos com o link de cada conta (`semFolha`: sem os grupos de folha, para quem não tem a permissão) */
+export async function telaDuplicadas(empresaId: string, semFolha = false) {
+  const todos = await gruposDuplicados(empresaId);
+  const folha = semFolha ? await contasDeFolha(empresaId, todos.flatMap((g) => g.contas.map((c) => c.id))) : new Set<string>();
+  const grupos = todos.filter((g) => !g.contas.some((c) => folha.has(c.id)));
   return grupos.map((g) => ({ ...g, contas: g.contas.map((c) => ({ ...c, href: hrefContaPagar(c.id) })) }));
 }
 export type GrupoNaTela = Awaited<ReturnType<typeof telaDuplicadas>>[number];

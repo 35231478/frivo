@@ -21,8 +21,8 @@ describe("Compartilhar OS: qual é o Link da OS", () => {
 
   it("a mensagem do WhatsApp, o canal e o recado", () => {
     expect(mensagemLinkDaOs({ contato: "Ana Souza", numeroOs: "1270", empresa: "Polar", url: "https://x/r", tipo: "relatorio" }))
-      .toBe("Olá, Ana! Segue o link para ver o relatório da OS 1270:\nhttps://x/r\n\nPolar");
-    expect(mensagemLinkDaOs({ numeroOs: "OS-9", empresa: "Polar", url: "u", tipo: "portal" })).toContain("Olá! Segue o link para ver o andamento da OS-9");
+      .toBe("Ana, segue o link para ver o relatório da OS 1270:\nhttps://x/r\n\nPolar");
+    expect(mensagemLinkDaOs({ numeroOs: "OS-9", empresa: "Polar", url: "u", tipo: "portal" })).toContain("Segue o link para ver o andamento da OS-9");
     expect([lerCanal("email"), lerCanal("whatsapp"), lerCanal("sms"), lerCanal(undefined)]).toEqual(["email", "whatsapp", null, null]);
     expect(recadoDoCompartilhar("email", { emailEnviado: true, emailPara: "a@b.c" })).toEqual({ texto: "Enviado por e-mail para a@b.c." });
     expect(recadoDoCompartilhar("email", { emailEnviado: false, erroEmail: "sem e-mail" })).toEqual({ texto: "O e-mail não saiu: sem e-mail", tipo: "erro" });

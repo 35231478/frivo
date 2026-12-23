@@ -23,13 +23,11 @@ export const CHAVES_RECEBER = ["VENCIDO", "VENCE_HOJE", "A_VENCER", "RECEBIDO", 
 export type ChaveReceber = (typeof CHAVES_RECEBER)[number];
 export interface ContaReceberSoma {
   status: string; dataVencimento: string | null; valor: number; valorRecebido?: number | null; valorPerda?: number | null;
-  /** A conta nova de uma renegociação (não soma de novo no total: vale a original) */
-  renegociacao?: boolean;
 }
 /**
  * Como os cards: abertas pelo SALDO (vencida, vence hoje, a vencer — a previsão entra em "a vencer", ou em "vence
  * hoje" no dia do vencimento: lib/financeiro-status › cardEmAbertoReceber);
- * recebidas pelo valor; perdas pelo valor perdido; total = tudo menos canceladas, renegociações e o
+ * recebidas pelo valor, e a recebida em parte pelo que entrou; perdas pelo valor perdido; total = tudo menos canceladas, renegociadas (delas, só o que já entrou) e o
  * lançamento parcelado (as parcelas é que são cobranças).
  */
 export function totaisReceber(contas: ContaReceberSoma[], agora = new Date()): Totais<ChaveReceber> {
@@ -41,8 +39,10 @@ export function totaisReceber(contas: ContaReceberSoma[], agora = new Date()): T
     const aberto = cardEmAbertoReceber(c.status, c.dataVencimento, agora);
     if (aberto) { chaves.push(aberto); valores[aberto] = saldo; }
     else if (c.status === "RECEBIDO") { chaves.push("RECEBIDO"); valores.RECEBIDO = c.valor; }
-    else if (c.status === "PERDA") { chaves.push("PERDA"); valores.PERDA = Number(c.valorPerda ?? 0); }
-    if (c.status !== "CANCELADO" && !c.renegociacao) { chaves.push("TOTAL"); valores.TOTAL = c.valor; }
+    if (c.status !== "RECEBIDO" && c.status !== "CANCELADO" && Number(c.valorRecebido ?? 0) > 0) { chaves.push("RECEBIDO"); valores.RECEBIDO = Number(c.valorRecebido); }
+    if (c.status === "PERDA") { chaves.push("PERDA"); valores.PERDA = Number(c.valorPerda ?? 0); }
+    if (c.status === "RENEGOCIADO") { if (Number(c.valorRecebido ?? 0) > 0) { chaves.push("TOTAL"); valores.TOTAL = Number(c.valorRecebido); } }
+    else if (c.status !== "CANCELADO") { chaves.push("TOTAL"); valores.TOTAL = c.valor; }
     return { chaves, valores };
   }));
 }
@@ -51,7 +51,7 @@ export function totaisReceber(contas: ContaReceberSoma[], agora = new Date()): T
 export const CHAVES_PAGAR = ["VENCIDO", "VENCE_HOJE", "A_VENCER", "PAGO", "TOTAL"] as const;
 export type ChavePagar = (typeof CHAVES_PAGAR)[number];
 export interface ContaPagarSoma { status: string; dataVencimento: string | null; valorTotal: number; valorPago: number; saldoRestante: number }
-/** Como os cards: abertas pelo saldo restante (a sem vencimento entra em "a vencer"); pagas pelo valor pago; total pelo valor da conta. */
+/** Como os cards: abertas pelo saldo restante (a sem vencimento entra em "a vencer"); pagas, no todo ou em parte, pelo valor pago; total pelo valor da conta. */
 export function totaisPagar(contas: ContaPagarSoma[], agora = new Date()): Totais<ChavePagar> {
   return somar(CHAVES_PAGAR, contas.map((c) => {
     const sv = statusVisualPagar(c.status, c.dataVencimento, agora);
@@ -61,7 +61,8 @@ export function totaisPagar(contas: ContaPagarSoma[], agora = new Date()): Totai
     if (aberta) {
       const k: ChavePagar = sv.chave === "VENCIDO" ? "VENCIDO" : sv.chave === "VENCE_HOJE" ? "VENCE_HOJE" : "A_VENCER";
       chaves.push(k); valores[k] = c.saldoRestante;
-    } else if (c.status === "PAGO_TOTAL") { chaves.push("PAGO"); valores.PAGO = c.valorPago; }
+    }
+    if (c.status === "PAGO_TOTAL" || c.status === "PAGO_PARCIAL") { chaves.push("PAGO"); valores.PAGO = c.valorPago; }
     if (c.status !== "CANCELADO") { chaves.push("TOTAL"); valores.TOTAL = c.valorTotal; }
     return { chaves, valores };
   }));

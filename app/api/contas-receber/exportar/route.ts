@@ -1,16 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { numeroNoConjunto, recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { serieDaConta } from "@/lib/financeiro/serie";
-import { auth } from "@/lib/auth";
-import { pode } from "@/lib/permissoes";
+import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { paramsDe } from "@/lib/listagem";
 import { statusVisualReceber } from "@/lib/financeiro-status";
 import { categoriaDaConta } from "@/lib/financeiro/categoria";
 import { formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
+import { conjuntoCsv, dinheiro, documentoCsv } from "@/lib/exportacao/arquivos";
 import { consultaNaOrdemReceber, filtroListaReceber, naOrdemDaConsulta } from "@/lib/financeiro/lista-receber-server";
 import { ROTULO_ORIGEM_FILTRO, origemFiltroDaConta } from "@/lib/financeiro/lista-receber";
+import { parteDaContaReceber } from "@/lib/financeiro/rateio-parte";
 import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 
 /** Teto do CSV: bem acima do dia a dia, sem deixar uma URL derrubar o servidor. */
@@ -21,7 +22,7 @@ const MAX_LINHAS = 20000;
  * ganhou nos PRs 1 a 6 entram no fim (PR 8).
  */
 const COLUNAS_CSV_RECEBER = [
-  "Número", "Cliente", "CNPJ", "Descrição", "Categoria", "Vencimento", "Valor", "Status", "Parcela", "Recebido", "Em aberto",
+  "Número", "Cliente", "CNPJ", "Descrição", "Categoria", "Vencimento", "Valor", "Situação", "Parcela", "Recebido", "Em aberto",
   "Previsão de recebimento", "Data do recebimento", "Forma de recebimento", "Conta de recebimento", "Competência",
   "Código de referência", "Centro de custo", "Rateio", "Origem", "Documento de origem", "Data do lançamento", "NSU",
 ] as const;
@@ -43,10 +44,10 @@ const DOCUMENTOS = {
  * GET /api/contas-receber/exportar?mes=|de=&ate=|periodo=todos&q=&status=&card=&…&ordem=&dir=
  */
 export async function GET(req: NextRequest) {
-  const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  if (!pode(session.user!.permissoes, "financeiro", "contasReceber", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  // Caçada do financeiro FI-2: a mesma guarda da tela, com o módulo (antes, com o Financeiro desligado o CSV saía)
+  const guard = await exigirPermissao("financeiro", "contasReceber");
+  if (guard.erro) return guard.resposta;
+  const session = guard.session;
   const empresaId = session.user!.empresaId;
 
   const sp = paramsDe(new URL(req.url).searchParams) as Record<string, string | undefined>;
@@ -65,7 +66,7 @@ export async function GET(req: NextRequest) {
         centroCusto: { select: { nome: true } },
         rateios: {
           orderBy: [{ ordem: "asc" }, { id: "asc" }],
-          select: { valor: true, percentual: true, categoria: { select: { nome: true } }, centros: { orderBy: { id: "asc" }, select: { centroCusto: { select: { nome: true } } } } },
+          select: { categoriaId: true, valor: true, percentual: true, categoria: { select: { nome: true } }, centros: { orderBy: { id: "asc" }, select: { centroCustoId: true, valor: true, percentual: true, centroCusto: { select: { nome: true } } } } },
         },
         ...RELACOES_ORIGEM,
         lancamento: { select: DOCUMENTOS },
@@ -76,7 +77,7 @@ export async function GET(req: NextRequest) {
   const contas = naOrdemDaConsulta(doBanco, consulta.ids);
 
   const linhas: string[][] = [[...COLUNAS_CSV_RECEBER]];
-  const reais = (v: number) => String(v).replace(".", ",");
+  const reais = dinheiro;
   const data = (d: Date | null) => (d ? formatarData(d) : "");
   const pct = (v: unknown) => `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
   for (const c of contas) {
@@ -84,6 +85,8 @@ export async function GET(req: NextRequest) {
     // Parcela: a origem é a do lançamento (a parcela não tem documento próprio)
     const o = c.lancamento ?? c;
     const temRateio = c.rateios.length >= 2;
+    // Com filtro de categoria ou centro, a parte filtrada da conta, como na tela (a coluna Rateio leva os valores cheios)
+    const v = { status: c.status, valor: Number(c.valor), valorRecebido: Number(c.valorRecebido), ...parteDaContaReceber(c, c.rateios, f.parte) };
     const centros = temRateio
       ? [...new Set(c.rateios.flatMap((r) => r.centros.map((x) => x.centroCusto.nome)))].join(", ")
       : c.centroCusto?.nome ?? "";
@@ -101,16 +104,16 @@ export async function GET(req: NextRequest) {
     linhas.push([
       c.numero,
       c.cliente.nomeFantasia ?? c.cliente.nome,
-      c.clienteCnpj ?? c.cliente.cpfCnpj ?? "",
+      documentoCsv(c.clienteCnpj ?? c.cliente.cpfCnpj),
       c.descricao,
       categoriaDaConta({ categoriaId: c.categoriaId, categoria: c.categoria }, categorias)?.nome ?? "",
       data(c.dataVencimento),
-      reais(Number(c.valor)),
+      reais(v.valor),
       sv.label,
       // A parcela ("2/3"), a ocorrência da repetição ("5/12") ou a cobrança do contrato ("7/12"; sem fim, "7")
-      numeroNoConjunto(serieDaConta(c)) ?? "",
-      reais(recebidoDaConta(c)),
-      reais(saldoDaConta(c)),
+      conjuntoCsv(numeroNoConjunto(serieDaConta(c))),
+      reais(recebidoDaConta(v)),
+      reais(saldoDaConta(v)),
       // PR 8: as colunas que a lista ganhou (PRs 1 a 6)
       data(c.previsaoRecebimento),
       data(c.dataRecebimento),

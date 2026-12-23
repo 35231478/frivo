@@ -10,6 +10,8 @@ import {
   contaDaLinhaCompetencia, ROTULO_ORIGEM_COMPETENCIA, ORIGENS_COMPETENCIA, somaCompetencia,
   type LinhaCompetencia, type OrdemCompetencia, type TotaisCompetencia,
 } from "@/lib/financeiro/competencia";
+import { dicaDaParte } from "@/lib/financeiro/rateio-parte";
+import { etiquetaDoRateio } from "@/lib/financeiro/rateio-filtro";
 import { type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { hrefImportarReceitas } from "@/lib/importacao/receitas";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
@@ -57,8 +59,9 @@ export interface CompetenciaViewProps {
   hoje: string;
 }
 
-const podeAbrir = (l: Pick<LinhaCompetenciaTela, "tipo">, p: Pick<CompetenciaViewProps, "podeReceber" | "podeVerPagar">) =>
-  l.tipo === "ENTRADA" ? p.podeReceber : p.podeVerPagar;
+/** Sem link (a linha "Folha de pagamento" de quem não tem a permissão), a linha não abre */
+const podeAbrir = (l: Pick<LinhaCompetenciaTela, "tipo" | "href">, p: Pick<CompetenciaViewProps, "podeReceber" | "podeVerPagar">) =>
+  !!l.href && (l.tipo === "ENTRADA" ? p.podeReceber : p.podeVerPagar);
 
 /** A seleção é da página, como nas listas */
 export function CompetenciaView(p: CompetenciaViewProps) {
@@ -85,7 +88,8 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const ordenar = (k: string) => navegar({ ordenar: k === "competencia" ? null : k, dir: k === p.ordem && p.dir === "asc" ? "desc" : null });
 
   const itemExclusao = (l: LinhaCompetenciaTela): ItemExclusao | null => {
-    const c = contaDaLinhaCompetencia(l.id);
+    // O encargo da baixa (juros, desconto, tarifa) não se exclui: sai com o estorno da baixa, no detalhe da conta
+    const c = l.encargo ? null : contaDaLinhaCompetencia(l.id);
     return c && podeAbrir(l, p) ? { ...c, numero: l.numero } : null;
   };
   // O painel comum "Detalhes da receita" (docs/financeiro/detalhe-do-lancamento.md) por cima da lista, no endereço
@@ -124,8 +128,8 @@ function CompetenciaTela(p: CompetenciaViewProps) {
     );
   };
   const Resumo = ({ l }: { l: LinhaCompetenciaTela }) => (
-    <ResumoLancamento descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome}
-      extra={l.origemFrivo && <Link href={l.origemFrivo.href} className="shrink-0 text-primary-600 hover:underline pointer-events-auto" data-origem-frivo>{l.origemFrivo.rotulo}</Link>} />
+    <ResumoLancamento descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome} etiqueta={etiquetaDoRateio(l) ?? (l.categoriaId?.startsWith("encargo:") ? l.categoria ?? undefined : undefined)}
+      extra={l.origemFrivo && <Link prefetch={false} href={l.origemFrivo.href} className="shrink-0 text-primary-600 hover:underline pointer-events-auto" data-origem-frivo>{l.origemFrivo.rotulo}</Link>} />
   );
   const Condicao = ({ l }: { l: LinhaCompetenciaTela }) => (
     <span className="inline-flex items-center gap-1 tabular-nums text-ink-muted" data-condicao>
@@ -256,7 +260,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
                       <Resumo l={l} />
                       <div className="flex items-center justify-between gap-2 text-sm">
                         <Condicao l={l} />
-                        <span className={cn("font-semibold tabular-nums", valorCls(l))} data-valor>{valorTexto(l)}</span>
+                        <span className={cn("font-semibold tabular-nums", valorCls(l))} data-valor title={dicaDaParte(l.valorCheio, l.valorCheio)}>{valorTexto(l)}</span>
                       </div>
                     </>
                   );
@@ -267,7 +271,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
                   const abre = podeAbrir(l, p);
                   return (
                     <li key={l.id} data-cartao-linha={l.id} className={cn("relative flex items-start", selecionados.has(l.id) && "bg-primary-50")}>
-                      {abre && <Link href={l.href} aria-label={`Abrir ${l.descricao}`} data-abrir-cartao
+                      {abre && <Link prefetch={false} href={l.href} aria-label={`Abrir ${l.descricao}`} data-abrir-cartao
                         className="absolute inset-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500"
                         onClick={contaNoPainel(l) ? (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrirLinha(l); } : undefined} />}
                       <div className="relative pl-4 pt-3.5 w-8 shrink-0"><CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} /></div>
@@ -290,7 +294,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
                 origem: <span className={PLANILHA.apagado} data-origem={l.origem}>{ROTULO_ORIGEM_COMPETENCIA[l.origem]}</span>,
                 resumo: <Resumo l={l} />,
                 condicao: <Condicao l={l} />,
-                valor: <span className={cn(PLANILHA.numero, "font-semibold", valorCls(l))} data-valor>{valorTexto(l)}</span>,
+                valor: <span className={cn(PLANILHA.numero, "font-semibold", valorCls(l))} data-valor title={dicaDaParte(l.valorCheio, l.valorCheio)}>{valorTexto(l)}</span>,
                 acoes: <AcoesComBotao><Acoes l={l} /></AcoesComBotao>,
               },
             }))}

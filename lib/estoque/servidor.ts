@@ -12,7 +12,7 @@ import { ErroRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { temModulo } from "@/lib/modulos/servidor";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, um, type MapaOrdem, type ParamsUrl } from "@/lib/listagem";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
-import { arred, avisoSaldo, calcularMovimento, situacaoEstoque, type Operacao, type OrigemMov, type Situacao, type TipoMov } from "@/lib/estoque/regras";
+import { arred, avisoSaldo, calcularMovimento, formatarQtd, origemNoExtrato, PREFIXO_VENDA, situacaoEstoque, type Operacao, type OrigemExtrato, type OrigemMov, type Situacao, type TipoMov } from "@/lib/estoque/regras";
 import { ehUso, USO_PADRAO, type Uso } from "@/lib/estoque/categoria";
 import { custosMedios } from "@/lib/estoque/custo";
 
@@ -34,6 +34,11 @@ export interface Movimentar {
   origem?: OrigemMov;
   /** De onde saiu/entrou (ex.: o veículo do técnico no uso em campo) — coluna local_id do razão */
   localId?: string | null;
+  /**
+   * Lacunas de Compras e Estoque: recusa a saída que deixaria o saldo negativo (Configurações › Preferências ›
+   * "Bloquear saída sem estoque", lida por quem chama em lib/estoque/bloqueio). Sem isto, o negativo passa com aviso.
+   */
+  bloquearNegativo?: boolean;
 }
 
 export interface Movimentado {
@@ -62,7 +67,9 @@ export interface Movimentado {
 export async function movimentar(m: Movimentar, tx?: Prisma.TransactionClient): Promise<Movimentado> {
   const defineSaldo = m.operacao === "AJUSTE" || m.operacao === "INVENTARIO";
   // Quantidade > 0 (o sinal vem da operação); saldo final ≥ 0; a diferença da contagem, com sinal, ≠ 0. Também barra NaN/Infinity.
-  if (m.operacao === "DIFERENCA_CONTAGEM") {
+  if (m.operacao === "CUSTO_MEDIO") {
+    if (m.custoUnitario == null || !Number.isFinite(m.custoUnitario) || m.custoUnitario < 0) throw new ErroEstoque("Informe o custo médio (zero ou mais).");
+  } else if (m.operacao === "DIFERENCA_CONTAGEM") {
     if (!Number.isFinite(m.valor) || arred(m.valor) === 0) throw new ErroEstoque("A diferença precisa ser diferente de zero.");
   } else if (!Number.isFinite(m.valor) || (defineSaldo ? m.valor < 0 : !(arred(m.valor) > 0)))
     throw new ErroEstoque(defineSaldo ? "O saldo informado não pode ser negativo." : "A quantidade precisa ser maior que zero.");
@@ -83,10 +90,14 @@ async function lancarNaTransacao(tx: Prisma.TransactionClient, m: Movimentar): P
     where: { id: m.produtoId, empresaId: m.empresaId },
     data: { saldo: { increment: 0 } },
     select: { saldo: true, unidade: true },
-  }).catch((e: { code?: string }) => { throw e?.code === "P2025" ? new ErroRefEmpresa("Produto inválido(a).") : e; });
+  }).catch((e: { code?: string }) => { throw e?.code === "P2025" ? new ErroRefEmpresa("Produto: opção inválida. Escolha de novo.") : e; });
   const saldoAtual = Number(atual.saldo);
   const { tipo, origem, delta } = calcularMovimento(m.operacao, saldoAtual, m.valor);
   if (m.operacao === "AJUSTE" && delta === 0) throw new ErroEstoque("O saldo já é esse — não há o que ajustar.");
+  // Sem saldo, não há o que valorizar: a próxima entrada com custo já recomeça o custo médio
+  if (m.operacao === "CUSTO_MEDIO" && !(saldoAtual > 0)) throw new ErroEstoque("Sem saldo, o custo médio recomeça na próxima entrada com custo.");
+  if (m.bloquearNegativo && delta < 0 && arred(saldoAtual + delta) < 0)
+    throw new ErroEstoque(`Saldo insuficiente: há ${formatarQtd(saldoAtual)} ${atual.unidade} e a saída é de ${formatarQtd(-delta)} ${atual.unidade}. A empresa bloqueia saída sem estoque.`);
 
   const novo = await tx.produto.update({
     where: { id: m.produtoId, empresaId: m.empresaId },
@@ -127,6 +138,46 @@ export const ORDEM_PADRAO_ESTOQUE = { nome: "asc" };
 export const FILTROS_SITUACAO = { zerado: "Sem estoque", abaixo: "Abaixo do mínimo", negativo: "Saldo negativo" } as const;
 export type FiltroSituacao = keyof typeof FILTROS_SITUACAO;
 
+/**
+ * Lacunas de Compras e Estoque: as ABAS da lista, como no Conta Azul. Disponível = com saldo; Reservado = com material
+ * separado para OS ainda não usado nem devolvido; Esgotado = saldo zero ou negativo; Todos (padrão).
+ */
+export const ABAS_ESTOQUE = [
+  { id: "disponivel", label: "Disponível" }, { id: "reservado", label: "Reservado" }, { id: "esgotado", label: "Esgotado" }, { id: "todos", label: "Todos" },
+] as const;
+export type AbaEstoque = (typeof ABAS_ESTOQUE)[number]["id"];
+export const ehAbaEstoque = (v: string): v is AbaEstoque => ABAS_ESTOQUE.some((a) => a.id === v);
+/** Em qual aba (além de Todos) o produto entra, pelo disponível (saldo) e pelo reservado */
+export function abaDoProduto(aba: AbaEstoque, saldo: number, reservado: number): boolean {
+  if (aba === "disponivel") return saldo > 0;
+  if (aba === "reservado") return reservado > 0;
+  if (aba === "esgotado") return !(saldo > 0);
+  return true;
+}
+
+/**
+ * RESERVADO de cada produto: o separado para OS que ainda não foi usado nem devolvido (o que está fora da prateleira,
+ * mas ainda é da empresa). Sai do material da OS: separado − consumido − devolvido, nos estados Separado e Consumido
+ * (a sobra do consumo também espera a devolução). Não entra no saldo: a separação já tirou do saldo (RESERVA no razão),
+ * então Disponível = saldo e Em estoque = saldo + reservado. `produtoIds` null = todos os produtos da empresa.
+ */
+export async function reservadosDe(empresaId: string, produtoIds: readonly string[] | null, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<Map<string, number>> {
+  const reservados = new Map<string, number>();
+  if (produtoIds && !produtoIds.length) return reservados;
+  const ms = await db.osMaterial.findMany({
+    where: {
+      ordemServico: { empresaId }, estadoSeparacao: { in: ["SEPARADO", "CONSUMIDO"] },
+      produtoId: produtoIds ? { in: [...produtoIds] } : { not: null },
+    },
+    select: { produtoId: true, quantidadeSeparada: true, quantidadeConsumida: true, quantidadeDevolvida: true },
+  });
+  for (const m of ms) {
+    const r = arred(Number(m.quantidadeSeparada) - Number(m.quantidadeConsumida) - Number(m.quantidadeDevolvida));
+    if (r > 0) reservados.set(m.produtoId!, arred((reservados.get(m.produtoId!) ?? 0) + r));
+  }
+  return reservados;
+}
+
 export interface LinhaEstoque {
   id: string; nome: string; descricao: string | null; unidade: string; ativo: boolean; controlaEstoque: boolean;
   saldo: number; estoqueMinimo: number | null; situacao: Situacao;
@@ -144,6 +195,10 @@ export interface LinhaEstoque {
    * SÓ existe na linha de quem pode ver custo (listarEstoque com `comCusto`): para os outros a chave nem vem.
    */
   custoMedio?: number | null;
+  /** Lacunas de Compras e Estoque: separado para OS, ainda não usado nem devolvido (reservadosDe) */
+  reservado: number;
+  /** Preço de venda do cadastro (valor padrão); null = sem preço */
+  preco: number | null;
 }
 
 /**
@@ -170,18 +225,19 @@ export function whereEstoque(empresaId: string, f: { busca?: string; inativos?: 
 
 const linha = (p: {
   id: string; nome: string; descricao: string | null; unidade: string; ativo: boolean; controlaEstoque: boolean; saldo: unknown; estoqueMinimo: number | null; uso: string;
-  codigo?: number | null; codigoOrigem?: string | null; localEstoque?: string | null; categoriaProduto?: { nome: string } | null;
+  codigo?: number | null; codigoOrigem?: string | null; localEstoque?: string | null; categoriaProduto?: { nome: string } | null; valorPadrao?: unknown;
 }): LinhaEstoque => {
   const saldo = arred(Number(p.saldo));
   return {
     id: p.id, nome: p.nome, descricao: p.descricao, unidade: p.unidade, ativo: p.ativo, controlaEstoque: p.controlaEstoque, saldo, estoqueMinimo: p.estoqueMinimo,
     situacao: situacaoEstoque(saldo, p.estoqueMinimo), uso: ehUso(p.uso) ? p.uso : USO_PADRAO,
     codigo: p.codigo ?? null, codigoOrigem: p.codigoOrigem ?? null, localEstoque: p.localEstoque ?? null, categoria: p.categoriaProduto?.nome ?? null,
+    reservado: 0, preco: p.valorPadrao == null ? null : Number(p.valorPadrao),
   };
 };
 const SELECT_LINHA = {
   id: true, nome: true, descricao: true, unidade: true, ativo: true, controlaEstoque: true, saldo: true, estoqueMinimo: true, uso: true,
-  codigo: true, codigoOrigem: true, localEstoque: true, categoriaProduto: { select: { nome: true } },
+  codigo: true, codigoOrigem: true, localEstoque: true, categoriaProduto: { select: { nome: true } }, valorPadrao: true,
 } as const;
 
 /**
@@ -189,32 +245,36 @@ const SELECT_LINHA = {
  * usuarioVeCustoDeCompra) acrescenta o custo médio de cada linha, calculado em lote para a página inteira.
  */
 export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { comCusto?: boolean } = {}) {
-  const busca = um(sp.busca), inativos = um(sp.inativos), sit = um(sp.situacao), uso = um(sp.uso);
+  const busca = um(sp.busca), inativos = um(sp.inativos), sit = um(sp.situacao), uso = um(sp.uso), abaPedida = um(sp.aba);
   const situacao = (Object.prototype.hasOwnProperty.call(FILTROS_SITUACAO, sit) ? sit : "") as FiltroSituacao | "";
+  const aba: AbaEstoque = ehAbaEstoque(abaPedida) ? abaPedida : "todos";
   const where = whereEstoque(empresaId, { busca, inativos, uso });
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_ESTOQUE), ORDEM_ESTOQUE, ORDEM_PADRAO_ESTOQUE) as Prisma.ProdutoOrderByWithRelationInput[];
 
-  let total: number, pagina: number, itens: LinhaEstoque[];
-  if (situacao) {
-    // O banco não compara saldo (decimal) com o mínimo (inteiro): filtra aqui e pagina os ids.
-    const candidatos = await prisma.produto.findMany({ where, select: { id: true, saldo: true, estoqueMinimo: true }, orderBy });
-    const ids = candidatos.filter((p) => situacaoEstoque(Number(p.saldo), p.estoqueMinimo) === situacao).map((p) => p.id);
-    total = ids.length;
-    pagina = paginaValida(pedida, porPagina, total);
-    const { skip, take } = janela(pagina, porPagina);
-    const daPagina = ids.slice(skip, skip + take);
-    itens = daPagina.length ? (await prisma.produto.findMany({ where: { id: { in: daPagina }, empresaId }, select: SELECT_LINHA, orderBy })).map(linha) : [];
-  } else {
-    total = await prisma.produto.count({ where });
-    pagina = paginaValida(pedida, porPagina, total);
-    itens = total ? (await prisma.produto.findMany({ where, select: SELECT_LINHA, orderBy, ...janela(pagina, porPagina) })).map(linha) : [];
-  }
+  // As abas e a situação dependem do saldo, do mínimo e do reservado (que o banco não compara de uma vez): filtra aqui
+  // e pagina os ids. A contagem de cada aba usa a busca, o uso, os inativos e a situação da tela.
+  const [candidatos, reservados] = await Promise.all([
+    prisma.produto.findMany({ where, select: { id: true, saldo: true, estoqueMinimo: true }, orderBy }),
+    reservadosDe(empresaId, null),
+  ]);
+  const naSituacao = situacao ? candidatos.filter((p) => situacaoEstoque(Number(p.saldo), p.estoqueMinimo) === situacao) : candidatos;
+  const contagemAbas = Object.fromEntries(ABAS_ESTOQUE.map((a) => [
+    a.id, naSituacao.filter((p) => abaDoProduto(a.id, arred(Number(p.saldo)), reservados.get(p.id) ?? 0)).length,
+  ])) as Record<AbaEstoque, number>;
+  const ids = naSituacao.filter((p) => abaDoProduto(aba, arred(Number(p.saldo)), reservados.get(p.id) ?? 0)).map((p) => p.id);
+  const total = ids.length;
+  const pagina = paginaValida(pedida, porPagina, total);
+  const { skip, take } = janela(pagina, porPagina);
+  const daPagina = ids.slice(skip, skip + take);
+  let itens = daPagina.length
+    ? (await prisma.produto.findMany({ where: { id: { in: daPagina }, empresaId }, select: SELECT_LINHA, orderBy })).map((p) => ({ ...linha(p), reservado: reservados.get(p.id) ?? 0 }))
+    : [];
   if (opcoes.comCusto && itens.length) {
     const medios = await custosMedios(empresaId, itens.map((i) => i.id));
     itens = itens.map((i) => ({ ...i, custoMedio: medios.get(i.id) ?? null }));
   }
-  return { itens, total, pagina, porPagina, busca, situacao, inativos: inativos === "1" };
+  return { itens, total, pagina, porPagina, busca, situacao, aba, contagemAbas, inativos: inativos === "1" };
 }
 
 /**
@@ -238,12 +298,16 @@ export async function contarAlertas(empresaId: string) {
 
 /* ───────── Extrato ───────── */
 export interface LinhaExtrato {
-  id: string; data: Date; tipo: TipoMov; origem: OrigemMov; quantidade: number; saldoApos: number;
+  id: string; data: Date; tipo: TipoMov; origem: OrigemExtrato; quantidade: number; saldoApos: number;
   custoUnitario: number | null; observacao: string | null; refId: string | null; usuario: string | null;
 }
 
 const TIPOS: readonly TipoMov[] = ["ENTRADA", "SAIDA", "AJUSTE", "DEVOLUCAO", "RESERVA"];
-const ORIGENS: readonly OrigemMov[] = ["COMPRA", "ENTRADA_MANUAL", "OS", "AJUSTE", "INVENTARIO"];
+const ORIGENS: readonly OrigemExtrato[] = ["COMPRA", "ENTRADA_MANUAL", "OS", "VENDA", "AJUSTE", "INVENTARIO"];
+/** QA-38: a venda sem OS é uma saída com o ref_id "venda:…"; no filtro "Ordem de serviço" ela não entra */
+const condOrigem = (o: OrigemExtrato): Prisma.MovimentacaoEstoqueWhereInput =>
+  o === "VENDA" ? { refId: { startsWith: PREFIXO_VENDA } }
+    : o === "OS" ? { origem: o, OR: [{ refId: null }, { NOT: { refId: { startsWith: PREFIXO_VENDA } } }] } : { origem: o };
 
 /** O período do extrato (padrão da casa) sobre a DATA da movimentação; padrão: todo o período. */
 export function periodoExtrato(sp: ParamsUrl, agora = new Date()): Periodo {
@@ -258,10 +322,10 @@ export async function extratoProduto(empresaId: string, produtoId: string, sp: P
   if (!produto) return null;
   const periodo = periodoExtrato(sp, agora);
   const tipo = TIPOS.includes(um(sp.tipo) as TipoMov) ? (um(sp.tipo) as TipoMov) : "";
-  const origem = ORIGENS.includes(um(sp.origem) as OrigemMov) ? (um(sp.origem) as OrigemMov) : "";
+  const origem = ORIGENS.includes(um(sp.origem) as OrigemExtrato) ? (um(sp.origem) as OrigemExtrato) : "";
   const busca = um(sp.busca).trim().slice(0, 100);
   const where: Prisma.MovimentacaoEstoqueWhereInput = {
-    empresaId, produtoId, ...condPeriodoData(periodo), ...(tipo && { tipo }), ...(origem && { origem }),
+    empresaId, produtoId, ...condPeriodoData(periodo), ...(tipo && { tipo }), ...(origem && condOrigem(origem)),
     ...(busca && { observacao: { contains: busca, mode: "insensitive" } }),
   };
   const total = await prisma.movimentacaoEstoque.count({ where });
@@ -277,7 +341,7 @@ export async function extratoProduto(empresaId: string, produtoId: string, sp: P
   return {
     produto: p, periodo, tipo, origem, busca,
     movimentacoes: movs.map((m): LinhaExtrato => ({
-      id: m.id, data: m.data, tipo: m.tipo, origem: m.origem, quantidade: arred(Number(m.quantidade)), saldoApos: arred(Number(m.saldoApos)),
+      id: m.id, data: m.data, tipo: m.tipo, origem: origemNoExtrato(m), quantidade: arred(Number(m.quantidade)), saldoApos: arred(Number(m.saldoApos)),
       custoUnitario: m.custoUnitario == null ? null : Number(m.custoUnitario), observacao: m.observacao, refId: m.refId, usuario: m.usuario?.nome ?? null,
     })),
     total, pagina, porPagina,

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { abrirFichaCriada, usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { Button } from "@/components/ui/button";
+import { RodapeTelaCheia, SairDaTela, useTelaCheia } from "@/components/ui/tela-cheia";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -29,6 +30,7 @@ import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { toast } from "@/components/ui/avisos";
 import { rotaInternaSegura } from "@/lib/permissoes";
 import { condensadorasParaLigar, ehUnidadeExterna } from "@/lib/equipamento-externa";
+import { versaoDe } from "@/lib/equipamento/versao";
 
 
 type EquipamentoLigavel = { id: string; nome?: string | null; marca?: string | null; modelo?: string | null; localizacao?: string | null; tipoChave?: string | null; tipo?: { nome?: string | null } | null };
@@ -57,7 +59,7 @@ function CamposUnidadeExterna({ form, set, daUnidade, proprioId, atual }: {
         <ChevronDown className="w-4 h-4 transition-transform group-open/externa:rotate-180" /> Unidade externa
       </summary>
       <div className="mt-4 space-y-4">
-        <FormField label="Ligada a" hint="Multi-split ou VRF: a condensadora cadastrada neste endereço">
+        <FormField label="Ligada a" hint="Multi-split ou VRF: a condensadora cadastrada neste local">
           <Select aria-label="Ligada a" value={form.ligadaAId} onChange={(e) => set("ligadaAId", e.target.value)} data-ligada-a>
             <option value="">Nenhuma (split 1 para 1)</option>
             {opcoes.map((o) => <option key={o.id} value={o.id}>{nomeLigavel(o)}</option>)}
@@ -126,6 +128,7 @@ const ABAS_VALIDAS: Aba[] = ["identificacao", "localizacao", "tecnicos"];
 export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, abaInicial, voltar }: EquipamentoFormProps) {
   const router = useRouter();
   const painel = usePainelSobreLista();
+  const telaCheia = useTelaCheia();
   const isEditing = !!initialData;
   // Salvar (e a seta de voltar) leva de volta à origem; sem origem, a ficha na edição. No cadastro, sem origem, a seta
   // volta para a lista e salvar abre a ficha do equipamento criado.
@@ -300,10 +303,10 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
       .catch(() => {});
   }, [form.unidadeId]);
 
-  // Cadastro novo (página única): ao dar erro, leva a pessoa até a mensagem
+  // Ao dar erro, leva a pessoa até a mensagem (VO-41: na edição também; quem salvava do fim da aba não via o aviso)
   useEffect(() => {
-    if (erroGlobal && !isEditing) document.querySelector("[data-erro]")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [erroGlobal, isEditing]);
+    if (erroGlobal) document.querySelector("[data-erro]")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [erroGlobal]);
 
   // A conclusão mais recente entre as OS do equipamento (a página calcula; a lista de OS fica na ficha, aba Atendimento)
   const ultimaManutencao: Date | string | null = initialData?.ultimaManutencao ?? null;
@@ -363,6 +366,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
         ligadaAId: form.ligadaAId,
         // Fotos antigas salvas no tamanho original são recomprimidas antes de enviar
         fotos: await aliviarFotos(fotos),
+        // VO-41: a versão que esta tela abriu (a rota recusa se outra pessoa salvou depois)
+        ...(isEditing && { versao: versaoDe(initialData?.atualizadoEm) }),
       };
       const url = isEditing ? `/api/equipamentos/${initialData.id}` : "/api/equipamentos";
       const res = await fetch(url, {
@@ -421,14 +426,15 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
     const linkFoto = "/equipamentos/novo/foto";
     return (
       <div className="space-y-6" data-cadastro-novo>
-        {/* Título */}
-        <div className="flex items-start gap-3">
-          <Link href={destino} title="Voltar" className="mt-1 p-1.5 -ml-1 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt"><ChevronLeft className="w-5 h-5" /></Link>
-          <div>
-            <h1 className="text-2xl font-bold text-ink tracking-tight">Novo equipamento</h1>
-            <p className="text-sm text-ink-muted mt-0.5">Cinco campos obrigatórios; os demais podem ser preenchidos depois.</p>
+        {/* Título (na tela cheia, o título fica na barra dela) */}
+        {!telaCheia && (
+          <div className="flex items-start gap-3">
+            <Link href={destino} title="Voltar" className="mt-1 p-1.5 -ml-1 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt"><ChevronLeft className="w-5 h-5" /></Link>
+            <div>
+              <h1 className="text-2xl font-bold text-ink tracking-tight">Novo equipamento</h1>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Caminho principal: IA */}
         <Link href={linkFoto} data-atalho-foto
@@ -441,7 +447,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-primary-700 bg-primary-100 px-2 py-0.5 rounded-full"><Sparkles className="w-3 h-3" /> Recomendado</span>
               </p>
               <p className="text-sm text-ink-muted mt-1">
-                Fotografe a <strong className="text-ink">etiqueta</strong> e o <strong className="text-ink">equipamento</strong>: a IA lê marca, modelo, capacidade, tensão e gás para conferência.
+                Fotografe a <strong className="text-ink">etiqueta</strong> e o <strong className="text-ink">equipamento</strong>: a IA lê marca, modelo, capacidade, tensão e fluido refrigerante para conferência.
               </p>
             </div>
             <span className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-primary-500 group-hover:bg-primary-600 text-white text-sm font-semibold shrink-0">
@@ -493,7 +499,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           </Opcionais>
         </Bloco>
 
-        <Bloco numero={2} titulo="Localização" descricao="Cliente, endereço e ambiente de instalação.">
+        <Bloco numero={2} titulo="Localização" descricao="Cliente, local e ambiente de instalação.">
           <FormGrid>
             <FormField label="Cliente" required>
               <SelectCadastroRapido
@@ -528,7 +534,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           </Opcionais>
         </Bloco>
 
-        <Bloco numero={3} titulo="Dados técnicos" descricao="Capacidade e tensão agilizam o atendimento." opcional>
+        <Bloco numero={3} titulo="Dados técnicos" descricao="Capacidade, tensão e fluido refrigerante." opcional>
           <FormGrid cols={3}>
             <FormField label="Capacidade">
               <div className="flex gap-2">
@@ -543,8 +549,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
                 {opcoesComValor(TENSOES, form.tensao).map((t) => (<option key={t} value={t}>{t}</option>))}
               </Select>
             </FormField>
-            <FormField label="Gás refrigerante">
-              <Select aria-label="Gás refrigerante" value={form.fluido} onChange={(e) => set("fluido", e.target.value)} placeholder="Selecione">
+            <FormField label="Fluido refrigerante">
+              <Select aria-label="Fluido refrigerante" value={form.fluido} onChange={(e) => set("fluido", e.target.value)} placeholder="Selecione">
                 {opcoesComValor(FLUIDOS, form.fluido).map((x) => (<option key={x} value={x}>{x}</option>))}
               </Select>
             </FormField>
@@ -587,9 +593,9 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           </details>
         </Bloco>
 
-        {/* Barra de ações fixa */}
-        <div className="sticky bottom-20 lg:bottom-4 z-20" data-barra-acoes>
-          <div>
+        {/* Barra de ações: na tela cheia, o rodapé fixo dela; fora (painel sobre a lista), a barra fixa de sempre */}
+        <RodapeTelaCheia fora={
+          <div className="sticky bottom-20 lg:bottom-4 z-20" data-barra-acoes>
             <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
               <span className="text-xs text-ink-muted hidden sm:inline">{feitos === obrigatorios.length ? "Campos obrigatórios preenchidos." : `${obrigatorios.length - feitos === 1 ? "Falta" : "Faltam"} ${plural(obrigatorios.length - feitos, "campo obrigatório", "campos obrigatórios")}.`}</span>
               <div className="flex items-center gap-2 ml-auto">
@@ -598,7 +604,15 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
               </div>
             </div>
           </div>
-        </div>
+        }>
+          <div className="flex items-center justify-between gap-3" data-barra-acoes="tela-cheia">
+            <span className="text-xs text-ink-muted hidden sm:inline">{feitos === obrigatorios.length ? "Campos obrigatórios preenchidos." : `${obrigatorios.length - feitos === 1 ? "Falta" : "Faltam"} ${plural(obrigatorios.length - feitos, "campo obrigatório", "campos obrigatórios")}.`}</span>
+            <div className="flex items-center gap-2 ml-auto">
+              <SairDaTela aoSairFora={() => router.back()} />
+              <Button type="button" onClick={salvar} loading={salvando}>Cadastrar equipamento</Button>
+            </div>
+          </div>
+        </RodapeTelaCheia>
       </div>
     );
   }
@@ -632,7 +646,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
         </div>
       </div>
 
-      {erroGlobal && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3">{erroGlobal}</div>}
+      {erroGlobal && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3 scroll-mt-40" role="alert" data-erro>{erroGlobal}</div>}
 
       {/* Abas */}
       <div className="bg-white border border-surface-border rounded-card overflow-hidden">

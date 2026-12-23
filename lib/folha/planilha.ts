@@ -123,7 +123,9 @@ function decodificar(s: string) {
 }
 function textoDe(xml: string) {
   // Junta todos os <t> (texto com formatação vem em vários "runs")
-  return [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>|<t(?:\s[^>]*)?\/>/g)].map((m) => decodificar(m[1] ?? "")).join("");
+  return [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>|<t(?:\s[^>]*)?\/>/g)].map((m) => decodificar(m[1] ?? "")).join("")
+    // O Excel guarda o caractere de controle como _xHHHH_: o "enter" colado de outro programa vira _x000D_ no arquivo
+    .replace(/_x([0-9A-Fa-f]{4})_/g, (_, h: string) => { const c = parseInt(h, 16); return c === 9 || c === 10 || c === 13 || c >= 32 ? String.fromCharCode(c) : ""; }).replace(/\r\n?/g, "\n");
 }
 function colunaIndice(ref: string) {
   const letras = /^[A-Z]+/.exec(ref)?.[0] ?? "A";
@@ -132,30 +134,66 @@ function colunaIndice(ref: string) {
   return n - 1;
 }
 
+/** As abas do workbook, na ordem: nome e caminho da folha no zip (sem workbook legível: a sheet1) */
+function abasDoWorkbook(texto: (nome: string) => string | undefined): { nome: string; caminho: string }[] {
+  const wb = texto("xl/workbook.xml"), rels = texto("xl/_rels/workbook.xml.rels");
+  const lista = wb ? [...wb.matchAll(/<sheet\b[^>]*>/g)].map((m) => m[0]) : [];
+  const abas = lista.map((s, i) => {
+    const rid = /\br:id="([^"]+)"/.exec(s)?.[1];
+    let caminho = `xl/worksheets/sheet${i + 1}.xml`;
+    if (rid && rels) {
+      const rel = [...rels.matchAll(/<Relationship\b[^>]*>/g)].map((m) => m[0]).find((r) => r.includes(`Id="${rid}"`));
+      const alvo = rel && /Target="([^"]+)"/.exec(rel)?.[1];
+      if (alvo) caminho = alvo.startsWith("/") ? alvo.slice(1) : `xl/${alvo.replace(/^\.\//, "")}`;
+    }
+    return { nome: decodificar(/\bname="([^"]*)"/.exec(s)?.[1] ?? `Aba ${i + 1}`), caminho };
+  });
+  return abas.length ? abas : [{ nome: "Aba 1", caminho: "xl/worksheets/sheet1.xml" }];
+}
+
 export function lerXlsx(buf: Buffer): Tabela {
   const z = lerZip(buf);
   const texto = (nome: string) => z.get(nome)?.toString("utf8");
-
   // Primeira aba (na ordem do workbook)
-  let caminho = "xl/worksheets/sheet1.xml";
-  const wb = texto("xl/workbook.xml"), rels = texto("xl/_rels/workbook.xml.rels");
-  const rid = wb && /<sheet\b[^>]*\br:id="([^"]+)"/.exec(wb)?.[1];
-  if (rid && rels) {
-    const rel = [...rels.matchAll(/<Relationship\b[^>]*>/g)].map((m) => m[0]).find((r) => r.includes(`Id="${rid}"`));
-    const alvo = rel && /Target="([^"]+)"/.exec(rel)?.[1];
-    if (alvo) caminho = alvo.startsWith("/") ? alvo.slice(1) : `xl/${alvo.replace(/^\.\//, "")}`;
-  }
-  const sheet = texto(caminho);
+  const sheet = texto(abasDoWorkbook(texto)[0].caminho);
   if (!sheet) throw new ErroPlanilha("Não encontrei a primeira aba da planilha.");
+  return lerFolha(sheet, compartilhadasDe(texto));
+}
 
-  const compartilhadas = [...(texto("xl/sharedStrings.xml") ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textoDe(m[1]));
+/**
+ * TODAS as abas do .xlsx, na ordem do workbook (a planilha do cliente costuma ter capa, resumo e quantitativos em abas
+ * diferentes). Aba que não abre fica de fora; nenhuma abre: erro.
+ */
+export function lerXlsxAbas(buf: Buffer): { nome: string; tabela: Tabela }[] {
+  const z = lerZip(buf);
+  const texto = (nome: string) => z.get(nome)?.toString("utf8");
+  const compartilhadas = compartilhadasDe(texto);
+  const abas = abasDoWorkbook(texto).flatMap((a) => {
+    const sheet = texto(a.caminho);
+    return sheet ? [{ nome: a.nome, tabela: lerFolha(sheet, compartilhadas) }] : [];
+  });
+  if (!abas.length) throw new ErroPlanilha("Não encontrei nenhuma aba na planilha.");
+  return abas;
+}
 
+/** Como lerPlanilha, mas com todas as abas do .xlsx (CSV = uma aba sem nome) */
+export function lerPlanilhaAbas(buf: Buffer, nome = "", maxBytes = MAX_BYTES_PLANILHA): { nome: string; tabela: Tabela }[] {
+  if (buf.length > 1 && buf[0] === 0x50 && buf[1] === 0x4b && buf.length <= maxBytes) return lerXlsxAbas(buf);
+  return [{ nome: "", tabela: lerPlanilha(buf, nome, maxBytes) }];
+}
+
+function compartilhadasDe(texto: (nome: string) => string | undefined) {
+  return [...(texto("xl/sharedStrings.xml") ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textoDe(m[1]));
+}
+
+function lerFolha(sheet: string, compartilhadas: string[]): Tabela {
   const tabela: Tabela = [];
-  for (const r of sheet.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
+  // A linha vazia que o Excel guarda por causa da formatação vem sem fechamento (<row r="5"/>)
+  for (const r of sheet.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     const numLinha = Number(/\br="(\d+)"/.exec(r[1])?.[1] ?? tabela.length + 1) - 1;
     const linha: Celula[] = [];
     let col = 0;
-    for (const c of r[2].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+    for (const c of (r[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const attrs = c[1], corpo = c[2] ?? "";
       const ref = /\br="([A-Z]+\d+)"/.exec(attrs)?.[1];
       if (ref) col = colunaIndice(ref);
@@ -186,8 +224,9 @@ export function lerPlanilha(buf: Buffer, nome = "", maxBytes = MAX_BYTES_PLANILH
   if (/\.(xlsx|xls|ods|pdf)$/i.test(nome)) throw new ErroPlanilha("Arquivo inválido: não parece um .xlsx. Baixe o modelo e preencha nele.");
   const texto = buf.toString("utf8");
   if (texto.includes("\u0000")) throw new ErroPlanilha("Arquivo inválido. Envie CSV ou Excel (.xlsx).");
-  // Excel brasileiro às vezes salva CSV em Latin-1: caracteres inválidos em UTF-8 → tenta latin1
-  return lerCsv(texto.includes("�") ? buf.toString("latin1") : texto);
+  // O "CSV (separado por ponto e vírgula)" do Excel brasileiro sai em Windows-1252: inválido em UTF-8 → lê assim (o
+  // latin1 do Node perderia o travessão, as aspas curvas e o €)
+  return lerCsv(texto.includes("�") ? new TextDecoder("windows-1252").decode(buf) : texto);
 }
 
 // ───────────────────────── Modelo ─────────────────────────

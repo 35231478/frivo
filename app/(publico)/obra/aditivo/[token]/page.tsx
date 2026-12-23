@@ -110,7 +110,7 @@ export default async function AditivoObraPublicoPage({ params }: { params: Promi
               {a.valores.contratoAntes !== null && <div><dt className="text-xs text-ink-muted">Contrato antes</dt><dd className="text-ink tabular-nums">{reais(a.valores.contratoAntes)}</dd></div>}
               <div><dt className="text-xs text-ink-muted">Este aditivo</dt><dd className="text-ink font-semibold tabular-nums" data-valor-aditivo>{sinal(a.valores.aditivo)}</dd></div>
               {a.valores.contratoDepois !== null && <div><dt className="text-xs text-ink-muted">Contrato com este aditivo</dt><dd className="text-ink tabular-nums">{reais(a.valores.contratoDepois)}</dd></div>}
-              {a.prazo && <div><dt className="text-xs text-ink-muted">Prazo final</dt><dd className="text-ink tabular-nums" data-prazo-aditivo>{dataBR(a.prazo.anterior)} → {dataBR(a.prazo.novo)}</dd></div>}
+              {a.prazo && <div><dt className="text-xs text-ink-muted">Prazo final</dt><dd className="text-ink tabular-nums" data-prazo-aditivo>{a.prazo.anterior ? `De ${dataBR(a.prazo.anterior)} para ${dataBR(a.prazo.novo)}` : dataBR(a.prazo.novo)}</dd></div>}
             </dl>
             {a.aditivo.observacao && <p className="text-sm text-ink-muted whitespace-pre-line break-words">{a.aditivo.observacao}</p>}
           </section>
@@ -123,7 +123,7 @@ export default async function AditivoObraPublicoPage({ params }: { params: Promi
       </main>
       <footer className="bg-white border-t border-surface-border py-5 text-center text-xs text-ink-subtle">
         <p>{a.empresa.nome}{a.empresa.email && ` · ${a.empresa.email}`}</p>
-        <p className="mt-1">Documento eletrônico — Frivo</p>
+        <p className="mt-1">Documento eletrônico</p>
       </footer>
     </div>
   );

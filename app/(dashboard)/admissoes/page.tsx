@@ -26,7 +26,7 @@ const POR_PAGINA = 25;
 
 /** PJ4.2 (decisões 6 e 9): o que pede atenção do RH, junto ao nome (na tabela, só os ícones) */
 const avisos = (a: AdmissaoDoRh, compacto = false) => (
-  <AvisosDaAdmissao semJornada={a.semJornadaNoContrato} semEmailAguardando={a.semEmail && !a.semEmailConfirmadoEm} compacto={compacto} />
+  <AvisosDaAdmissao semJornada={a.semJornadaNoContrato} semSalario={a.semSalarioNoContrato} semEmailAguardando={a.semEmail && !a.semEmailConfirmadoEm} compacto={compacto} />
 );
 
 /** O progresso em palavras: onde parou e quantos documentos obrigatórios chegaram. */
@@ -94,7 +94,7 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
       colaborador: (
         abreFicha ? (
           <span className="flex items-center gap-2 min-w-0">
-            <Link href={`/colaboradores/${a.colaborador.id}/editar`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")} data-linha-nome>
+            <Link prefetch={false} href={`/colaboradores/${a.colaborador.id}/editar`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")} data-linha-nome>
               {a.colaborador.nome}
             </Link>
             {avisos(a, true)}
@@ -131,7 +131,7 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
         <li key={a.id} className="py-3 flex items-start justify-between gap-3" data-cartao-admissao={a.id}>
           <div className="min-w-0 space-y-1">
             {abreFicha ? (
-              <Link href={`/colaboradores/${a.colaborador.id}/editar`} className="font-semibold text-ink hover:text-primary-600 block truncate">
+              <Link prefetch={false} href={`/colaboradores/${a.colaborador.id}/editar`} className="font-semibold text-ink hover:text-primary-600 block truncate">
                 {a.colaborador.nome}
               </Link>
             ) : (
@@ -173,7 +173,7 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
               <ListaVazia
                 mensagem={
                   busca || situacao || concluidas ? "Nenhuma admissão com esse filtro."
-                    : "Nenhuma admissão em andamento. Use “Nova admissão” para convidar um colaborador."
+                    : "Nenhuma admissão em andamento."
                 }
                 busca={busca}
               />
