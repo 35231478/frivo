@@ -5,6 +5,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { ErroMudouAgora } from "@/lib/ao-mesmo-tempo/edicao";
 import { faturamentoDaOrigem } from "@/lib/faturamento-os";
 import { cobrancasQueTravamMedicao, travarMedicaoComCobrancas } from "@/lib/financeiro/parcelas-server";
 import { desfazerContasDaMedicao } from "@/lib/financeiro-server";
@@ -87,7 +88,8 @@ export async function conferirEdicaoDaVenda(empresaId: string, id: string): Prom
 }
 
 class RecusaVenda extends Error {}
-export type ResultadoEdicao = { ok: false; status: number; erro: string } | { ok: true; aviso: string | null; fatura: { id: string; numero: string } | null };
+/** `mudou`: outra pessoa editou a venda depois que a tela abriu */
+export type ResultadoEdicao = { ok: false; status: number; erro: string; mudou?: true } | { ok: true; aviso: string | null; fatura: { id: string; numero: string } | null };
 
 /** O que a cobrança leva da venda: mudou, a cobrança é refeita */
 const chaveDaCobranca = (o: Prisma.OrcamentoGetPayload<object>) => JSON.stringify([
@@ -118,7 +120,9 @@ export async function editarVendaAprovada(p: {
       const lido = await lerFatos(tx, empresaId, id);
       if (!lido) throw new RecusaVenda("Venda não encontrada.");
       const { orc: antes, fatos, faturas, os } = lido;
-      if (p.versao && p.versao !== antes.atualizadoEm.toISOString()) throw new RecusaVenda("A venda mudou enquanto era editada. Atualize a tela.");
+      const naoEdita = motivoNaoEditarVenda(fatos);
+      if (naoEdita) throw new RecusaVenda(naoEdita);
+      if (p.versao && p.versao !== antes.atualizadoEm.toISOString()) throw new ErroMudouAgora();
 
       const novos = { servicos: p.valores.servicos, produtos: [...p.valores.produtos, ...p.valores.pecas] } as unknown as Parameters<typeof retratoDosItens>[0];
       const mudou = {
@@ -126,7 +130,7 @@ export async function editarVendaAprovada(p: {
         valor: Math.abs(Number(antes.totalGeral) - Number(p.dados.totalGeral)) >= 0.005,
         cliente: antes.clienteId !== p.clienteId || antes.unidadeId !== p.unidadeId,
       };
-      const recusa = motivoNaoEditarVenda(fatos) ?? motivoNaoMudar(fatos, mudou) ?? (mudou.itens || mudou.valor ? comissaoPaga : null);
+      const recusa = motivoNaoMudar(fatos, mudou) ?? (mudou.itens || mudou.valor ? comissaoPaga : null);
       if (recusa) throw new RecusaVenda(recusa);
 
       if (mudou.itens) await apagarItensOrcamento(tx, id);
@@ -158,6 +162,7 @@ export async function editarVendaAprovada(p: {
       return refazer && faturas.length > 0 || virouVenda;
     }, { timeout: 30_000 });
   } catch (e) {
+    if (e instanceof ErroMudouAgora) return { ok: false, status: 409, erro: "A venda mudou enquanto era editada. Atualize a tela.", mudou: true };
     if (e instanceof RecusaVenda || e instanceof ErroMesFechado) return { ok: false, status: 409, erro: e.message };
     throw e;
   }

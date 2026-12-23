@@ -171,9 +171,11 @@ export function BotaoPausar({ r, x, registrar, className, aoFechar }: { r: Retra
  * O modal do motivo da pausa. Também serve à pergunta das OS simultâneas ("Pausar e iniciar esta?"): aí pausa a OUTRA
  * OS (só o id dela e os motivos da empresa) e `aoPausar` segue com o toque que esperava.
  */
-export function ModalPausar({ r, x, registrar, onFechar, aoPausar }: {
+export function ModalPausar({ r, x, registrar, onFechar, aoPausar, textoSugerido }: {
   r: Pick<RetratoAtividade, "motivosPausa">; x: { atividade: Pick<ExecucaoTela["atividade"], "id"> }; registrar: Registrar; onFechar: () => void;
   aoPausar?: () => void;
+  /** OS simultâneas: o texto pronto do motivo que pede texto ("Atender a OS-0012"), para não digitar na pressa */
+  textoSugerido?: string;
 }) {
   const motivos = motivosDoRetrato(r);
   const [escolhido, setEscolhido] = useState<MotivoPausaTela | null>(null);
@@ -211,7 +213,7 @@ export function ModalPausar({ r, x, registrar, onFechar, aoPausar }: {
               const sel = escolhido?.id === m.id;
               const avisa = m.tipo !== "INTERVALO";
               return (
-                <button key={m.id} type="button" role="radio" aria-checked={sel} onClick={() => setEscolhido(m)} data-motivo-pausa={m.nome}
+                <button key={m.id} type="button" role="radio" aria-checked={sel} onClick={() => { setEscolhido(m); if (textoSugerido) setObservacao((t) => (m.pedeTexto ? t.trim() || textoSugerido : t === textoSugerido ? "" : t)); }} data-motivo-pausa={m.nome}
                   aria-label={avisa ? `${m.nome}, avisa o escritório` : m.nome}
                   className={cn("w-full text-left rounded-card border px-4 py-3 min-h-[48px] text-base font-medium inline-flex items-center justify-between gap-2",
                     sel ? "border-primary-500 bg-primary-50 text-ink ring-2 ring-primary-500/30" : "border-surface-border bg-white text-ink")}>

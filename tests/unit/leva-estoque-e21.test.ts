@@ -88,7 +88,7 @@ const trocar = (s: string, pos: number) => s.slice(0, pos) + ((Number(s[pos]) + 
 function semear() {
   db.escritas = [];
   db.t = {
-    empresa: [{ id: "e1", cnpj: "12.345.678/0001-90" }, { id: "e2", cnpj: "99888777000166" }],
+    empresa: [{ id: "e1", nome: "Empresa Um", cnpj: "12.345.678/0001-90" }, { id: "e2", nome: "Empresa Dois", cnpj: "99888777000166" }],
     usuario: [{ id: "u1", nome: "Ana" }],
     fornecedor: [{ id: "fB", empresaId: "e2", nome: "Frigelar (da outra)", documento: "11222333000181", ativo: true }],
     produto: [

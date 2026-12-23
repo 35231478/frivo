@@ -108,6 +108,11 @@ export default async function OrcamentoDetalhePage({
   const aprovadorPortal = orcamento.aprovadoPorContatoId
     ? await prisma.contatoCliente.findFirst({ where: { id: orcamento.aprovadoPorContatoId, empresaId }, select: { nome: true } })
     : null;
+  // Cliente aprovou (celular): os contatos do cliente, com o principal primeiro, só para quem aprova
+  const contatos = !pode(session.user.permissoes, "orcamentos", "aprovar", session.user.role) ? [] : await prisma.contatoCliente.findMany({
+    where: { empresaId, clienteId: orcamento.contratante?.id ?? orcamento.clienteId, ativo: true }, select: { nome: true, principal: true },
+    orderBy: [{ principal: "desc" }, { nome: "asc" }], take: 4,
+  });
   // QA-18: "Reenviar por e-mail" só depois de um envio por e-mail (copiar o link ou o WhatsApp não contam)
   const jaEnviadoPorEmail = (await prisma.orcamentoEvento.count({ where: { orcamentoId: id, empresaId, tipo: "ENVIADO_EMAIL" } })) > 0;
 
@@ -430,6 +435,7 @@ export default async function OrcamentoDetalhePage({
         abas={[{ id: "geral" }, { id: "itens", total: totalComDespesas }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) }]}
         topo={{
           id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar: podeEditar || podeEditarVenda, venda: !!orcamento.dataVenda,
+          contatos,
           atualizadoEm: formatarData(orcamento.atualizadoEm, "dd/MM/yyyy HH:mm"),
         }}
         compartilhar={

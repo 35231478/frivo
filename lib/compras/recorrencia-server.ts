@@ -14,9 +14,10 @@ import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import { compradorValido, proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { validarRefEmpresa, validarRefsEmpresa, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { JANELA_DINHEIRO_MS, msgRepetida } from "@/lib/ao-mesmo-tempo/repetida";
 import { diaBaseDaRegra, proximaDepoisDe, venceHoje, type DadosRecorrencia, type Frequencia } from "@/lib/compras/recorrencia";
 
-export class ErroRecorrencia extends Error { constructor(readonly status: number, msg: string) { super(msg); } }
+export class ErroRecorrencia extends Error { constructor(readonly status: number, msg: string, readonly repetida = false) { super(msg); } }
 
 const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
@@ -116,11 +117,18 @@ async function criarPedidoDaRegra(tx: Prisma.TransactionClient, empresaId: strin
   return pedido;
 }
 
-/** "Gerar agora": um pedido já, sem mudar a próxima data */
-export async function gerarAgora(empresaId: string, usuarioId: string, id: string) {
+/** "Gerar agora": um pedido já, sem mudar a próxima data. O segundo em menos de um dia só entra com a confirmação */
+export async function gerarAgora(empresaId: string, usuarioId: string, id: string, confirmarRepetida = false) {
   return prisma.$transaction(async (tx) => {
+    // Duas pessoas (ou dois cliques) em fila: a segunda vê o pedido que a primeira gerou
+    await tx.$executeRaw`SELECT id FROM pedidos_compra_recorrencia WHERE id = ${id} AND empresa_id = ${empresaId} FOR UPDATE`;
     const r = await tx.pedidoCompraRecorrencia.findFirst({ where: { id, empresaId }, select: SELECT_REGRA });
     if (!r) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
+    const recente = confirmarRepetida ? null : await tx.pedidoCompraInterno.findFirst({
+      where: { empresaId, recorrenciaId: id, status: { not: "CANCELADO" }, criadoEm: { gte: new Date(Date.now() - JANELA_DINHEIRO_MS) } },
+      orderBy: { criadoEm: "desc" }, select: { numero: true, criadoEm: true, solicitante: { select: { nome: true } } },
+    });
+    if (recente) throw new ErroRecorrencia(409, msgRepetida(`Pedido ${recente.numero}`, recente.solicitante?.nome, recente.criadoEm), true);
     const pedido = await criarPedidoDaRegra(tx, empresaId, r, usuarioId, "gerado agora pelo pedido recorrente");
     await tx.pedidoCompraRecorrencia.update({ where: { id }, data: { ultimaGeradaEm: new Date() } });
     return pedido;

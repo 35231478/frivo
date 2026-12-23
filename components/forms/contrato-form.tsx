@@ -26,6 +26,7 @@ import type { ContratoDaLicitacao } from "@/lib/licitacoes/contrato";
 import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, IndicadorErroAba, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { toast } from "@/components/ui/avisos";
 import { PilulaStatusContrato, type HistoricoStatusItem } from "@/components/contratos/status-contrato";
 import { DialogoAplicarValor } from "@/components/contratos/aplicar-valor-contrato";
@@ -554,11 +555,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     };
     try {
       const url = isEditing ? `/api/contratos/${initialData!.id}` : "/api/contratos";
-      const res = await fetch(url, {
-        method: isEditing ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const res = await gravarConferindoMudanca(url, payload, isEditing ? "PUT" : "POST");
       // O erro do servidor cai no campo certo ({ erro, campos }: número repetido, cliente, prazos…)
       if (!res.ok) {
         const e = erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar o contrato. Tente de novo.");

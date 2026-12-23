@@ -16,6 +16,8 @@ import { POST as lembreteRota } from "@/app/api/financeiro/inadimplentes/lembret
 import { POST as faturarMesRota } from "@/app/api/faturar-mes/route";
 import { executarCronograma } from "@/lib/pmoc-cronograma-server";
 import { executarContas } from "@/app/api/ia/acoes/executar-contas";
+import { executarOs } from "@/app/api/ia/acoes/executar-os";
+import { executarComercial } from "@/app/api/ia/acoes/executar-comercial";
 import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
@@ -37,13 +39,17 @@ import { abrirValido } from "@/lib/ia/proposta";
 
 export const maxDuration = 30;
 
-const corpoSchema = z.object({ token: z.string().min(10).max(8000) }).strict();
+/** O comprovante é a foto (data URL) que a pessoa anexou no cartão da despesa da OS; a rota da despesa confere os bytes */
+const corpoSchema = z.object({ token: z.string().min(10).max(8000), comprovante: z.string().startsWith("data:image/").max(6_000_000).optional() }).strict();
 
 const ROTULO: Record<TipoAcao, string> = {
   criar_os: "Nova OS", agendar_visita: "Agendar visita", criar_cobranca: "Nova cobrança",
   gerar_os_pmoc: "Gerar as OS do PMOC", renovar_contrato: "Renovar contrato", lembrete_cobranca: "Lembrete de cobrança", faturar_mes: "Gerar as faturas do mês",
+  despesa_os: "Despesa da OS", novo_orcamento: "Novo orçamento", aprovar_orcamento: "Cliente aprovou", os_do_orcamento: "OS do orçamento", faturar_os: "Faturar OS",
+  novo_cliente: "Novo cliente", novo_local: "Novo local", novo_equipamento: "Novo equipamento",
   criar_despesa: "Nova despesa", baixar_pagar: "Informar pagamento", baixar_receber: "Informar recebimento", estornar_pagar: "Estornar pagamento", estornar_receber: "Estornar recebimento",
   vencimento_pagar: "Editar vencimento (a pagar)", vencimento_receber: "Editar vencimento (a receber)",
+  trocar_tecnico: "Trocar técnico da visita", nova_visita: "Nova visita", cancelar_visita: "Cancelar visita", ajustar_os: "Editar prioridade ou prazo", comentar_os: "Novo comentário na OS",
 };
 const NOTA_HISTORICO = "Pelo chat do Frivo IA, com confirmação na tela.";
 const OBSERVACAO = `Lançada ${NOTA_HISTORICO.charAt(0).toLowerCase()}${NOTA_HISTORICO.slice(1)}`;
@@ -115,11 +121,15 @@ async function executarSemana(c: ConteudoProposta, ctx: ContextoIA, base: string
   return null;
 }
 
-async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string): Promise<Execucao> {
+async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, comprovante?: string): Promise<Execucao> {
   const semana = await executarSemana(c, ctx, base);
   if (semana) return semana;
   const contas = await executarContas(c, ctx, { pedido: (caminho, dados) => pedido(base, caminho, "POST", dados), erroDa, nota: OBSERVACAO });
   if (contas) return contas;
+  const os = await executarOs(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO });
+  if (os) return os;
+  const comercial = await executarComercial(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO, comprovante });
+  if (comercial) return comercial;
   const d = c.dados as Record<string, any>;
   if (c.tipo === "criar_os") {
     const r = await criarOs(pedido(base, "/api/ordens", "POST", d));
@@ -203,7 +213,7 @@ export async function POST(req: NextRequest) {
   const inicio = Date.now();
   let r: Execucao;
   try {
-    r = await executar(c, ctx, req.url);
+    r = await executar(c, ctx, req.url, corpo.data.comprovante);
   } catch (e) {
     console.error(`[frivo-ia] ação ${c.tipo} falhou:`, e);
     r = { ok: false, erro: "Não foi possível gravar agora. Tente de novo.", status: 500 };

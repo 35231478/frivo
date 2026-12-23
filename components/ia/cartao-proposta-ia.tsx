@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import Link from "next/link";
-import { AlertTriangle, Check, ClipboardCheck, Loader2 } from "lucide-react";
+import { AlertTriangle, Check, ClipboardCheck, Loader2, Paperclip, X } from "lucide-react";
+import { TIPOS_IMAGEM } from "@/lib/anexos";
+import { prepararDataUrl } from "@/lib/anexos-enviar";
 import { abrirValido, type FeitoIA, type PropostaIA } from "@/lib/ia/proposta";
 
 /**
@@ -52,17 +54,29 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
   const conectado = useConectado();
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // A foto do cupom fica só neste cartão aberto: não vai para o modelo nem para o histórico da conversa
+  const [foto, setFoto] = useState<{ nome: string; dataUrl: string } | null>(null);
+  const faltaFoto = proposta.comprovante === "obrigatorio" && !foto;
   const d = proposta.desfecho;
 
+  async function anexar(e: ChangeEvent<HTMLInputElement>) {
+    const arq = e.target.files?.[0];
+    e.target.value = "";
+    if (!arq) return;
+    const p = await prepararDataUrl(arq, { tipos: TIPOS_IMAGEM, mensagemTipo: "Anexe a foto do cupom (JPG, PNG, WEBP ou HEIC).", imagemPrecisaAbrir: true });
+    if (!p.ok) { setErro(p.erro); return; }
+    setFoto({ nome: p.nome, dataUrl: p.dataUrl }); setErro(null);
+  }
+
   async function confirmar() {
-    if (gravando || !conectado) return;
+    if (gravando || !conectado || faltaFoto) return;
     setGravando(true); setErro(null);
     const ctrl = new AbortController();
     const prazo = setTimeout(() => ctrl.abort(), ESPERA_MS);
     try {
       const res = await fetch("/api/ia/acoes", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: proposta.token }), signal: ctrl.signal,
+        body: JSON.stringify({ token: proposta.token, ...(foto && { comprovante: foto.dataUrl }) }), signal: ctrl.signal,
       });
       const j = await res.json().catch(() => ({}));
       if (res.ok && j?.feito && typeof j.feito.texto === "string") {
@@ -119,8 +133,19 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
         <>
           {erro && <p className="mt-2 text-atrasado-texto" role="alert" data-erro-proposta>{erro}</p>}
           {!conectado && !erro && <p className="mt-2 text-ink-muted" data-proposta-offline>{MSG_SEM_CONEXAO}</p>}
+          {proposta.comprovante && (foto ? (
+            <p className="mt-3 flex items-center gap-2 text-ink" data-comprovante-anexado>
+              <Paperclip className="w-4 h-4 shrink-0 text-ink-muted" aria-hidden /><span className="truncate">{foto.nome || "Foto do cupom"}</span>
+              <button type="button" onClick={() => setFoto(null)} disabled={gravando} aria-label="Tirar o comprovante" className="rounded p-1 hover:bg-surface-page"><X className="w-4 h-4" aria-hidden /></button>
+            </p>
+          ) : (
+            <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-card border border-surface-border bg-white px-3 py-2 text-ink hover:bg-surface-alt focus-within:ring-2 focus-within:ring-primary-500">
+              <Paperclip className="w-4 h-4" aria-hidden />{faltaFoto ? "Anexar foto do cupom (obrigatória)" : "Anexar foto do cupom"}
+              <input type="file" accept="image/*" className="sr-only" onChange={anexar} data-anexar-comprovante />
+            </label>
+          ))}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => void confirmar()} disabled={gravando || !conectado} data-confirmar-proposta
+            <button type="button" onClick={() => void confirmar()} disabled={gravando || !conectado || faltaFoto} data-confirmar-proposta
               className="inline-flex items-center gap-1.5 rounded-card bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50">
               {gravando && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />}Confirmar
             </button>

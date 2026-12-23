@@ -19,7 +19,7 @@ Regra do Edione: aparência profissional, sem cara de IA nem de modelo pronto, s
 
 O que a norma exige no PMOC e no laudo não muda.
 
-Os documentos que saem pela impressão do navegador usam `components/documento/estilo-documento.tsx` e `timbre-empresa.tsx`. Os que o servidor monta usam `lib/pdf/desenho.ts`.
+Os documentos que saem pela impressão do navegador usam `components/documento/estilo-documento.tsx` e `timbre-empresa.tsx`. Os que o servidor monta usam `lib/pdf/timbre.ts` e `lib/pdf/desenho.ts`.
 
 ## Como conferir
 
@@ -47,23 +47,23 @@ Gera um arquivo por quantidade de itens e acha a quebra ruim que só aparece num
 | Recibo de conta a receber | Navegador | 2 | Pronto |
 | Recibo de conta a pagar | Navegador | 2 | Pronto |
 | Proposta de licitação | Navegador | 2 | Pronto |
-| Extrato, fluxo de caixa e competência | Navegador | 3 | A fazer |
-| Contas a pagar e a receber (impressão da lista) | Navegador | 3 | A fazer |
-| Contrato, laudo e outros modelos de documento | Servidor | 4 | A fazer |
-| Carta de reajuste | Servidor | 4 | A fazer |
-| Relatório mensal do contrato | Servidor | 4 | A fazer |
-| Relação de contas e relatórios em tabela | Servidor | 4 | A fazer |
-| Cumprimento de prazos | Servidor | 4 | A fazer |
-| Obra: termo de entrega | Servidor | 5 | A fazer |
-| Obra: aditivo | Servidor | 5 | A fazer |
-| Obra: boletim de medição | Servidor | 5 | A fazer |
-| Obra: relatório | Servidor | 5 | A fazer |
-| Obra: diário | Servidor | 5 | A fazer |
-| PMOC | Servidor | 6 | A fazer |
-| Relatório mensal do PMOC | Servidor | 6 | A fazer |
-| Ficha de admissão | Servidor | 6 | A fazer |
-| Ficha do cliente | Navegador | 6 | A fazer |
-| Etiquetas de equipamento e de produto | Navegador | 6 | A fazer |
+| Extrato, fluxo de caixa e competência | Navegador | 3 | Pronto |
+| Contas a pagar e a receber (impressão da lista) | Navegador | 3 | Pronto |
+| Documentos por modelo (ficha de EPI, termo, advertência, aditivo e outros) | Servidor | 4 | Pronto |
+| Carta de reajuste | Servidor | 4 | Pronto |
+| Relatório mensal do contrato | Servidor | 4 | Pronto |
+| Relação de contas e relatórios em tabela | Servidor | 4 | Pronto |
+| Cumprimento de prazos | Servidor | 4 | Pronto |
+| Obra: termo de entrega | Servidor | 5 | Pronto |
+| Obra: aditivo | Servidor | 5 | Pronto |
+| Obra: boletim de medição | Servidor | 5 | Pronto |
+| Obra: relatório | Servidor | 5 | Pronto |
+| Obra: diário (parte do relatório e do boletim) | Servidor | 5 | Pronto |
+| PMOC, com o laudo | Servidor | 6 | Pronto |
+| Relatório mensal do PMOC | Servidor | 6 | Pronto |
+| Ficha de admissão, com o contrato de trabalho | Servidor | 6 | Pronto |
+| Ficha do cliente | Navegador | 8 | A fazer |
+| Etiquetas de equipamento e de produto | Navegador | 8 | A fazer |
 | Relatório da OS | Navegador e servidor | 7 | Depois do #1352 e do #1462 |
 | Relatório da atividade | Navegador e servidor | 7 | Depois do #1352 e do #1462 |
 | Relatórios anexos à medição | Navegador | 7 | Depois do #1352 e do #1462 |
@@ -97,6 +97,77 @@ Imagens das páginas em `docs/varredura/pdfs`, uma pasta por lote, com o nome do
 | Colunas da licitação | "Un.", "Qtd.", "Preço unitário", "Total" | Unidade, Quantidade, Valor unitário (R$), Valor total (R$) |
 | Documento de quem assina o recibo de pagamento | "CPF/CNPJ" | CPF ou CNPJ |
 | BDI | Dez linhas numa coluna estreita | Duas colunas |
+
+## Lote 3
+
+| Defeito | Antes | Depois |
+|---|---|---|
+| Listas de contas a pagar e a receber | Sem a empresa, sem data de emissão e sem página | Cabeçalho com a logo, emissão e página X de Y |
+| Cabeçalho da tabela nas listas, da 2ª folha em diante | Faixa em branco | Nome de cada coluna |
+| Linha partida entre duas folhas, nas listas | Acontecia | 0 (1 a 40 contas) |
+| Total nas listas | Só no quadro do alto | Também junto da última linha |
+| Extrato, fluxo de caixa e competência | Cabeçalho próprio, sem logo | O dos outros documentos |
+| Extrato, fluxo de caixa e competência em 390 | De 24 a 292 px para fora da tela | A tabela rola dentro dela |
+
+O nome da coluna saía em branco porque, na lista, ele é um botão de ordenar, e o Chrome não repete botão no cabeçalho das folhas seguintes. No papel ele vai como texto. O acerto está na tabela de todas as listas do sistema.
+
+O gerador não cobre as duas listas, que são telas. Elas foram impressas pelo sistema, em banco local com dados fictícios. Lista não tem texto livre: o caso do texto de 3 páginas não se aplica.
+
+## Lote 4
+
+| Defeito | Antes | Depois |
+|---|---|---|
+| Logo e dados da empresa | Sem logo em quatro dos seis geradores, sem endereço nem contato em cinco | Cabeçalho completo em todos |
+| Letra | Helvetica, em tamanhos diferentes | Inter, nos tamanhos do padrão |
+| Nome da empresa no rodapé | Cortado com reticências | Inteiro, com o CNPJ |
+| Data sozinha no pé da folha, na relação de contas | Acontecia | Vai com a primeira conta |
+| Resumo do cumprimento de prazos | Passava da margem | Dentro da folha |
+| Prova da assinatura e legenda dos relatórios | Partiam entre folhas | Inteiras |
+| Seção vazia nos relatórios em tabela | Podia abrir uma folha só para ela | Fica com a tabela de antes |
+| Cartas de vários contratos num arquivo | Uma numeração para todas | Cada carta com a sua |
+| Carta de reajuste | Sem total na tabela | Total com o último serviço |
+
+Relação de contas com 40 contas passou de 3 para 4 folhas, porque a letra cresceu de 7,5 para 8,25 pontos, a mesma dos outros documentos.
+
+De 1 a 60 itens, nos seis geradores: 0 avisos.
+
+## Lote 5
+
+| Defeito | Antes | Depois |
+|---|---|---|
+| Cabeçalho | Faixa colorida no topo, com outra letra e outros tamanhos | O cabeçalho dos outros documentos |
+| Coluna abreviada | "Un.", "Qtd.", "Preço unit.", "Nova qtd.", "Qtd. período", "Acum. %" | Por extenso |
+| Valor nas tabelas | R$ repetido em cada linha | R$ no nome da coluna |
+| Aditivo | Tabelas sem total | Total dos itens novos e das alterações, com o último item |
+| Assinatura do cliente | Sozinha na última folha do aditivo e do termo | Com o valor e o prazo, ou com a garantia |
+| Título "Assinatura do cliente" no termo | Sozinho no pé, com a assinatura na folha seguinte | Junto da assinatura |
+| Atividade do diário | As fotos iam para outra folha | Atividade e fotos na mesma folha |
+| Nome e endereço compridos da empresa | Endereço e rodapé cortados, e-mail partido no meio | Inteiros |
+
+A situação ("Aguardando aprovação", "Para assinatura") continua no topo, à direita.
+
+De 1 a 60 itens, nos quatro documentos: nenhuma folha vazia, título no pé ou total separado. O aviso que resta é no relatório: quando o último dia do diário não cabe na folha, ele vai inteiro, com as fotos, para a seguinte.
+
+## Lote 6
+
+| Defeito | Antes | Depois |
+|---|---|---|
+| Cabeçalho | PMOC, relatório mensal, ficha e contrato de trabalho com um desenho cada; a ficha e o contrato sem a logo | O cabeçalho dos outros documentos |
+| Folhas do PMOC | Em pé e deitadas, com folhas paradas no meio | Todas em pé, uma seção depois da outra. Com 6 equipamentos, 5 folhas no lugar de 6; com 40, 9 no lugar de 13 |
+| Primeira folha do relatório mensal | Parava na metade | As manutenções começam nela |
+| Nome e local do equipamento no cronograma | Cortados com reticências | Inteiros |
+| Coluna abreviada | "Cód.", "Equip.", "OS", "Sal. família", "IRRF" | Por extenso |
+| Assinaturas do PMOC e do relatório mensal | Podiam ficar sozinhas na última folha | Com as recomendações, ou com a última pendência |
+| Prova da assinatura no contrato de trabalho | Partia entre folhas | Inteira |
+
+O que a norma pede no PMOC e no laudo não mudou: as seções, a ordem delas, os textos, o responsável técnico, a ART e os limites da RE 9 são os mesmos. Por isso o PMOC e o relatório mensal continuam com as seções numeradas.
+
+De 1 a 60 itens, nos quatro documentos: 0 avisos. Antes eram 17, só nos seis casos.
+
+## Depois
+
+- Última folha com menos de um terço de conteúdo: apertar os espaços entre os blocos, nunca a letra, para caber numa folha a menos. Se não couber, o bloco que desce leva outro junto. Vale para todos os documentos, a começar pelo orçamento de 1 item.
+- Ficha do cliente e etiquetas.
 
 ## Espera decisão do Edione
 

@@ -1,3 +1,7 @@
+import type { Prisma } from "@prisma/client";
+import { LABELS_FORMA_PAGAMENTO, formatarMoeda } from "@/lib/utils";
+import { ErroMudouAgora, compararEdicao, corpoMudou, type CampoAtual } from "@/lib/ao-mesmo-tempo/edicao";
+import { quemEditouPagar } from "@/lib/ao-mesmo-tempo/quem-server";
 import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { PREFIXO_CADASTRO_CLIENTE } from "@/lib/clientes/escolha";
@@ -44,6 +48,26 @@ const schemaEdicao = contaPagarUpdateSchema.extend({
 
 type Params = { params: Promise<{ id: string }> };
 
+/** O que a edição grava, como está agora (lib/ao-mesmo-tempo/edicao) */
+const camposDaConta = (c: Prisma.ContaPagarGetPayload<{ include: { categoriaFinanceira: { select: { nome: true } }; centroCusto: { select: { nome: true } }; contaBancaria: { select: { nome: true } }; projeto: { select: { titulo: true } } } }>, rateio: LinhaRateio[]): Record<string, CampoAtual> => ({
+  fornecedorId: { rotulo: "Fornecedor", valor: c.fornecedorId, texto: c.fornecedor },
+  tecnicoId: { rotulo: "Colaborador", valor: c.tecnicoId, texto: c.fornecedor },
+  descricao: { rotulo: "Descrição", valor: c.descricao },
+  valorTotal: { rotulo: "Valor", valor: c.valorTotal, texto: formatarMoeda(Number(c.valorTotal)), tipo: "numero" },
+  dataVencimento: { rotulo: "Vencimento", valor: c.dataVencimento, tipo: "dia" },
+  formaPagamento: { rotulo: "Forma de pagamento", valor: c.formaPagamento, texto: c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] : null },
+  categoriaId: { rotulo: "Categoria", valor: c.categoriaId, texto: c.categoriaFinanceira?.nome ?? null },
+  centroCustoId: { rotulo: "Centro de custo", valor: c.centroCustoId, texto: c.centroCusto?.nome ?? null },
+  contaBancariaId: { rotulo: "Conta bancária", valor: c.contaBancariaId, texto: c.contaBancaria?.nome ?? null },
+  projetoId: { rotulo: "Obra", valor: c.projetoId, texto: c.projeto?.titulo ?? null },
+  observacao: { rotulo: "Observação", valor: c.observacao },
+  dataCompetencia: { rotulo: "Competência", valor: c.dataCompetencia, tipo: "dia" },
+  codigoReferencia: { rotulo: "Código de referência", valor: c.codigoReferencia },
+  previsaoPagamento: { rotulo: "Previsão de pagamento", valor: c.previsaoPagamento, tipo: "dia" },
+  boleto: { rotulo: "Boleto", valor: c.linhaDigitavel },
+  rateio: { rotulo: "Rateio", valor: temRateio(rateio) ? rateio : null, texto: temRateio(rateio) ? "alterado" : "sem rateio", tipo: "rateio" },
+});
+
 export async function GET(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "visualizar");
   if (guard.erro) return guard.resposta;
@@ -74,14 +98,26 @@ async function editar(req: NextRequest, { params }: Params) {
 
   const existente = await prisma.contaPagar.findFirst({
     where: { id, empresaId },
-    include: { despesaCampo: { select: { id: true, pagamento: true } }, _count: { select: { despesasReembolso: true, fechamentoLinhas: true } } },
+    include: {
+      despesaCampo: { select: { id: true, pagamento: true } }, _count: { select: { despesasReembolso: true, fechamentoLinhas: true } },
+      categoriaFinanceira: { select: { nome: true } }, centroCusto: { select: { nome: true } }, contaBancaria: { select: { nome: true } }, projeto: { select: { titulo: true } },
+    },
   });
   if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
-  const parsed = schemaEdicao.safeParse(await req.json());
+  const corpoLido = await req.json();
+  const parsed = schemaEdicao.safeParse(corpoLido);
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
   const d = parsed.data;
   const viraFolha = await recusaVirarFolha(guard.session.user!, d);
   if (viraFolha) return viraFolha;
+
+  // Duas pessoas na mesma conta: o que esta tela não mexeu fica como a outra pessoa deixou; o que as duas mudaram, pergunta
+  const conferir = !!corpoLido?.antes && corpoLido.gravarPorCima !== true;
+  const comparada = compararEdicao(corpoLido?.antes, d, camposDaConta(existente, await lerRateioPagar(prisma, id)));
+  if (conferir && comparada.conflitos.length) return NextResponse.json(corpoMudou(await quemEditouPagar(id), comparada.conflitos), { status: 409 });
+  for (const campo of comparada.intocados) delete (d as Record<string, unknown>)[campo];
+  // O fornecedor e o colaborador são um campo só na tela: a troca que a outra pessoa fez fica inteira
+  if (comparada.intocados.some((c) => c === "fornecedorId" || c === "tecnicoId")) { delete d.fornecedorId; delete d.tecnicoId; }
 
   // Conciliada com o extrato do banco: só a descrição (e os anexos, pela rota deles), como no Conta Azul
   // (lib/financeiro/lancamento-conciliado). A paga e conciliada ainda troca a descrição.
@@ -213,7 +249,13 @@ async function editar(req: NextRequest, { params }: Params) {
   const valorEVencimentoAqui = !alcance;
 
   // A conta e as linhas do rateio na MESMA transação
-  await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { pagar: { id } }, async () => {
+  const gravar = () => prisma.$transaction((tx) => comMesAberto(tx, empresaId, { pagar: { id } }, async () => {
+    if (conferir && !alcance) {
+      // Travada: se outra gravação entrou depois da leitura lá em cima, esta não passa por cima dela
+      await tx.$executeRaw`SELECT id FROM contas_pagar WHERE id = ${id} FOR UPDATE`;
+      const agora = await tx.contaPagar.findUniqueOrThrow({ where: { id }, select: { atualizadoEm: true } });
+      if (agora.atualizadoEm.getTime() !== existente.atualizadoEm.getTime()) throw new ErroMudouAgora();
+    }
     await tx.contaPagar.update({
       where: { id },
       data: {
@@ -250,6 +292,10 @@ async function editar(req: NextRequest, { params }: Params) {
       detalhe: oQueMudou(existente, d, { valorEVencimentoAqui, categoriaId: categoria.categoriaId, centroCustoId: centro.centroCustoId, contaBancariaId: contaPagamento.contaBancariaId }),
     }, tx);
   }));
+  try { await gravar(); } catch (e) {
+    if (e instanceof ErroMudouAgora) return NextResponse.json(corpoMudou(await quemEditouPagar(id, existente.atualizadoEm)), { status: 409 });
+    throw e;
+  }
   if (obra.projetoId !== undefined) await registrarContaNaObra(empresaId, { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" }, existente.projetoId, obra.projetoId, { numero: existente.numero, descricao: d.descricao ?? existente.descricao, valorTotal: d.valorTotal ?? existente.valorTotal });
   const conta = await recalcularContaPagar(id);
   return NextResponse.json(alcance ? { ...conta, ...alcance } : conta);

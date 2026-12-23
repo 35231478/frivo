@@ -9,7 +9,9 @@ import { categoriasDaLinha } from "@/lib/financeiro/rateio-filtro";
 import { ROTULO_ORIGEM_COMPETENCIA } from "@/lib/financeiro/competencia";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
-import { FolhaImpressao } from "@/components/financeiro/folha-impressao";
+import { linhaLonga, quebraDaLinha } from "@/components/documento/texto-corrido";
+import { FolhaImpressao, SELECT_EMPRESA_FOLHA } from "@/components/financeiro/folha-impressao";
+import { CorpoTabela, DOC, QuadroResumo, ValorTotal } from "@/components/documento/estilo-documento";
 
 export const metadata: Metadata = { title: { absolute: "Competência" } };
 
@@ -23,51 +25,41 @@ export default async function ImprimirCompetenciaPage({ searchParams }: { search
 
   const [c, empresa, categorias] = await Promise.all([
     competenciaDaEmpresa(empresaId, sp, undefined, undefined, { semFolha: semFolhaPara(u) }),
-    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, cnpj: true } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_FOLHA }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
   ]);
   const t = c.totais;
-  const totais = [["Receitas (R$)", t.receitas.v], ["Despesas (R$)", t.despesas.v], ["Total do período (R$)", t.total.v]] as const;
-  const th = "px-2 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wide text-ink-muted border-b border-surface-border";
-  const td = "px-2 py-1 align-top border-b border-surface-border";
+  const totais = [["Receitas", t.receitas.v], ["Despesas", t.despesas.v], ["Total do período", t.total.v]] as const;
+
+  const total = <div className="ml-auto w-full sm:w-80 mt-4 print:mt-3"><ValorTotal rotulo="Total do período" valor={formatarMoeda(t.total.v)} /></div>;
 
   return (
     <FolhaImpressao titulo="Competência" empresa={empresa} dados={[["Período", c.periodo.rotulo]]} data-imprimir-competencia>
-      <div className="grid grid-cols-3 gap-2 mb-4">
-        {totais.map(([r, v]) => (
-          <div key={r} className="border border-surface-border rounded px-2 py-1.5">
-            <p className="text-[10px] text-ink-muted">{r}</p>
-            <p className="font-bold tabular-nums">{formatarMoeda(v)}</p>
-          </div>
-        ))}
-      </div>
-      <table className="w-full border-collapse">
-        <thead>
-          <tr>
-            <th className={th}>Competência</th><th className={th}>Origem do lançamento</th><th className={th}>Resumo do lançamento</th>
-            <th className={th}>Condição de pagamento</th><th className={cn(th, "text-right")}>Valor (R$)</th>
+      <QuadroResumo itens={totais.map(([r, v]) => [r, formatarMoeda(v)] as const)} />
+      <div className="overflow-x-auto print:overflow-visible">
+      <table className={DOC.tabela}>
+        <thead className="[display:table-header-group]">
+          <tr className={DOC.cabecalho}>
+            <th scope="col" className={cn(DOC.th, "text-left w-px")}>Competência</th><th scope="col" className={cn(DOC.th, "text-left w-[7.5rem]")}>Origem do lançamento</th><th scope="col" className={cn(DOC.th, "text-left")}>Resumo do lançamento</th>
+            <th scope="col" className={cn(DOC.th, "text-left w-[7.5rem]")}>Condição de pagamento</th><th scope="col" className={cn(DOC.th, "text-right w-px whitespace-nowrap")}>Valor (R$)</th>
           </tr>
         </thead>
-        <tbody>
-          {c.visiveis.map((l) => (
-            <tr key={l.id} className="break-inside-avoid">
-              <td className={cn(td, "tabular-nums whitespace-nowrap")}>{formatarData(l.dia)}</td>
-              <td className={td}>{ROTULO_ORIGEM_COMPETENCIA[l.origem]}</td>
-              <td className={td}>
-                <p>{l.descricao}</p>
-                <p className="text-[10px] text-ink-muted">{[categoriasDaLinha(l, categorias), l.nome, l.origemFrivo?.rotulo].filter(Boolean).join(" · ")}</p>
-              </td>
-              <td className={td}>{l.condicao}{l.repeticao ? " (repetição)" : ""}</td>
-              <td className={cn(td, "text-right tabular-nums", l.tipo === "SAIDA" && "text-atrasado")}>{(l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(l.valor)}</td>
-            </tr>
-          ))}
-        </tbody>
+        <CorpoTabela colunas={5} fecho={c.visiveis.length > 0 && total} partir={linhaLonga(c.visiveis.at(-1)?.descricao)} linhas={c.visiveis.map((l, i) => (
+          <tr key={l.id} className={cn(DOC.linha, DOC.zebra(i), quebraDaLinha(l.descricao))}>
+            <td className={cn(DOC.td, "tabular-nums whitespace-nowrap")}>{formatarData(l.dia)}</td>
+            <td className={DOC.td}>{ROTULO_ORIGEM_COMPETENCIA[l.origem]}</td>
+            <td className={cn(DOC.td, "[overflow-wrap:anywhere]")}>
+              <p>{l.descricao}</p>
+              <p className="text-xs print:text-[10px] text-ink-muted">{[categoriasDaLinha(l, categorias), l.nome, l.origemFrivo?.rotulo].filter(Boolean).join(" · ")}</p>
+            </td>
+            <td className={DOC.td}>{l.condicao}{l.repeticao ? " (repetição)" : ""}</td>
+            <td className={cn(DOC.td, DOC.numero, l.tipo === "SAIDA" && "text-atrasado")}>{(l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(l.valor)}</td>
+          </tr>
+        ))} />
       </table>
-      {c.visiveis.length === 0 && <p className="py-6 text-center text-ink-muted">Nenhum lançamento no período</p>}
-      <div className="mt-3 flex items-end justify-between">
-        <p className="font-semibold">Totais do período</p>
-        <p className="text-right"><span className="block text-[10px] text-ink-muted">Valor total do período (R$)</span><strong>{formatarMoeda(t.total.v)}</strong></p>
       </div>
+      {c.visiveis.length === 0 && <p className="py-6 text-center text-ink-muted">Nenhum lançamento no período</p>}
+      {c.visiveis.length === 0 && total}
     </FolhaImpressao>
   );
 }

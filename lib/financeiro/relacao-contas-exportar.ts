@@ -5,10 +5,10 @@
  *  - Imprimir: o PDF do relatório com os três níveis abertos (a data, a descrição e o nome, recuados), o Total geral e
  *    o cabeçalho do CA (a logo, a razão social, o título, o período e os filtros; data, hora e página no rodapé).
  */
-import { PDFDocument, StandardFonts, type PDFFont, type RGB } from "pdf-lib";
-import { A4, C, Desenho, MARGEM, RODAPE, TOPO_CONTEUDO } from "@/lib/pdf/desenho";
-import { cortarTexto, paraWinAnsi } from "@/lib/financeiro/relacao-receber";
-import { embutirLogo } from "@/lib/pmoc-documento-pdf";
+import { PDFDocument } from "pdf-lib";
+import { C } from "@/lib/pdf/desenho";
+import { documentoPadrao, timbre, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
+import { filtrosDoRelatorio } from "@/lib/relatorios/tabela-exportar";
 import { formatarData } from "@/lib/utils";
 import {
   CHIPS, COLUNAS_VALOR, dataBr, LADOS, NIVEIS, ROTULO_FILTRO_PERIODO, ROTULO_LADO, rotuloMes, TITULO_CHIP, TITULO_NIVEL_DATA, TITULO_RELACAO_CONTAS, valorBr,
@@ -70,20 +70,13 @@ export const numeroCsv = (v: number) => v.toFixed(2).replace(".", ",");
 
 /* ───────── Imprimir (PDF) ───────── */
 
-const UTIL = A4[1] - 2 * MARGEM;
-const FIM = A4[0] - MARGEM - RODAPE;
 const LARG_VALOR = 84;
-const LARG_TEXTO = UTIL - LARG_VALOR * COLUNAS_VALOR.length;
-const RECUO = 5;
 const RECUO_NIVEL = 12;
-const TAM = 7.5;
-const ALT_LINHA = 13;
-const ALT_CAB = 16;
 
 /** "10/12/2026 às 14:30", no relógio de Brasília (o "Gerado em" do cabeçalho do PDF) */
 export const geradoEmBR = (agora: Date) => formatarData(agora, "dd/MM/yyyy 'às' HH:mm");
 
-export interface ModeloImpressao { relacao: Relacao; params: ParamsRelacao; empresa: string; logo?: string | null; geradoEm: string }
+export interface ModeloImpressao { relacao: Relacao; params: ParamsRelacao; empresa: EmpresaDoTimbre; geradoEm: string }
 
 /** As linhas do PDF: cada nível com a soma dele, recuado (0 a data, 1 a descrição, 2 o nome) */
 export function linhasImpressao(r: Relacao): { nivel: number; rotulo: string; no: NoRelacao }[] {
@@ -94,78 +87,39 @@ export function linhasImpressao(r: Relacao): { nivel: number; rotulo: string; no
 }
 
 export async function desenharRelacaoContas(m: ModeloImpressao): Promise<{ pdf: Uint8Array; folhas: number }> {
-  const doc = await PDFDocument.create();
-  doc.setTitle(paraWinAnsi(TITULO_RELACAO_CONTAS));
-  doc.setCreator("Frivo");
-  const normal = await doc.embedFont(StandardFonts.Helvetica);
-  const negrito = await doc.embedFont(StandardFonts.HelveticaBold);
-  const empresa = paraWinAnsi(m.empresa) || "Empresa";
-  const d = new Desenho(doc, normal, negrito, { empresa, titulo: paraWinAnsi(TITULO_RELACAO_CONTAS), geradoEm: paraWinAnsi(m.geradoEm) });
-
-  const texto = (t: string, x: number, y: number, op: { fonte?: PDFFont; tamanho?: number; cor?: RGB; largura: number; direita?: boolean }) => {
-    const fonte = op.fonte ?? normal, tamanho = op.tamanho ?? TAM;
-    const t2 = cortarTexto(paraWinAnsi(t), op.largura, (s) => fonte.widthOfTextAtSize(s, tamanho));
-    if (!t2) return;
-    const dx = op.direita ? op.largura - fonte.widthOfTextAtSize(t2, tamanho) : 0;
-    d.escrever(t2, x + dx, y, { fonte, tamanho, cor: op.cor });
-  };
-  const valores = (v: NoRelacao["valores"], y: number, fonte: PDFFont) => {
-    COLUNAS_VALOR.forEach((c, i) => {
-      const n = v[c.chave];
-      texto(valorBr(n), MARGEM + LARG_TEXTO + i * LARG_VALOR + RECUO, y, {
-        fonte, largura: LARG_VALOR - 2 * RECUO, direita: true, cor: c.chave === "vencido" && n !== 0 ? C.atrasado : undefined,
-      });
-    });
-  };
-  const cabecalhoTabela = () => {
-    d.caixa(MARGEM, d.y, UTIL, ALT_CAB, C.fundo, C.borda);
-    const nivel = `${TITULO_NIVEL_DATA[m.params.filtro]} › Descrição › Cliente ou fornecedor`;
-    texto(nivel, MARGEM + RECUO, d.y + 5, { fonte: negrito, tamanho: 6.8, cor: C.apoio, largura: LARG_TEXTO - 2 * RECUO });
-    COLUNAS_VALOR.forEach((c, i) => texto(c.titulo, MARGEM + LARG_TEXTO + i * LARG_VALOR + RECUO, d.y + 5,
-      { fonte: negrito, tamanho: 6.8, cor: C.apoio, largura: LARG_VALOR - 2 * RECUO, direita: true }));
-    d.y += ALT_CAB;
-  };
-  const pagina = () => { d.novaPagina(true); cabecalhoTabela(); };
-
-  // O cabeçalho do CA na 1ª folha: a logo à esquerda do título, a razão social, o período e os filtros
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(TITULO_RELACAO_CONTAS);
+  pdf.setCreator("Frivo");
+  const doc = await documentoPadrao(pdf, m.empresa, TITULO_RELACAO_CONTAS, m.geradoEm), { d } = doc;
   d.novaPagina(true);
-  const logo = await embutirLogo(doc, m.logo ?? null);
-  const LOGO_ALT = 30;
-  const logoLarg = logo ? Math.min(110, (logo.width / logo.height) * LOGO_ALT) : 0;
-  const xTitulo = MARGEM + (logo ? logoLarg + 10 : 0);
-  if (logo) {
-    const alt = (logoLarg / logo.width) * logo.height;
-    d.pagina.drawImage(logo, { x: MARGEM, y: d.altura - d.y - alt, width: logoLarg, height: alt });
-  }
-  d.escrever(paraWinAnsi(TITULO_RELACAO_CONTAS), xTitulo, d.y, { tamanho: 15, fonte: negrito });
-  d.y += 22;
-  texto(`${empresa} · Gerado em ${m.geradoEm}`, xTitulo, d.y, { tamanho: 8.5, cor: C.apoio, largura: UTIL - (xTitulo - MARGEM) });
-  d.y += 14;
-  for (const linha of d.linhas(paraWinAnsi(`Filtro: ${textoDoFiltro(m.params, m.relacao.opcoes).join(" · ")}`), UTIL, 8.5)) { d.escrever(linha, MARGEM, d.y, { tamanho: 8.5 }); d.y += 12; }
-  d.y += 8;
-  if (d.y < TOPO_CONTEUDO) d.y = TOPO_CONTEUDO;
+  timbre(doc, TITULO_RELACAO_CONTAS);
+  filtrosDoRelatorio(d, textoDoFiltro(m.params, m.relacao.opcoes));
 
   const linhas = linhasImpressao(m.relacao);
-  if (!linhas.length) {
-    texto("Nenhuma conta neste período.", MARGEM, d.y + 14, { tamanho: 10, cor: C.apoio, largura: UTIL });
-  } else {
-    cabecalhoTabela();
-    for (const l of linhas) {
-      if (d.y + ALT_LINHA > FIM) pagina();
-      if (l.nivel === 0) d.caixa(MARGEM, d.y, UTIL, ALT_LINHA, C.acentoClaro);
-      const fonte = l.nivel === 0 ? negrito : normal;
-      const x = MARGEM + RECUO + l.nivel * RECUO_NIVEL;
-      texto(l.rotulo, x, d.y + 3.5, { fonte, largura: LARG_TEXTO - (x - MARGEM) - RECUO });
-      valores(l.no.valores, d.y + 3.5, fonte);
-      d.reta(MARGEM, d.y + ALT_LINHA, MARGEM + UTIL, d.y + ALT_LINHA, C.linha);
-      d.y += ALT_LINHA;
-    }
-    if (d.y + ALT_LINHA + 4 > FIM) pagina();
-    d.caixa(MARGEM, d.y + 3, UTIL, ALT_LINHA + 2, C.fundo, C.borda);
-    texto("Total geral", MARGEM + RECUO, d.y + 7, { fonte: negrito, tamanho: 8.5, largura: LARG_TEXTO - 2 * RECUO });
-    valores(m.relacao.total, d.y + 7, negrito);
-    d.y += ALT_LINHA + 5;
+  if (!linhas.length) d.paragrafo("Nenhuma conta neste período.", { tamanho: 9, cor: C.apoio });
+  else {
+    const valores = (v: NoRelacao["valores"]) => COLUNAS_VALOR.map((c) => valorBr(v[c.chave]));
+    const total = linhas.length;
+    d.tabela(
+      [
+        { titulo: `${TITULO_NIVEL_DATA[m.params.filtro]}, descrição e cliente ou fornecedor`, largura: d.util - LARG_VALOR * COLUNAS_VALOR.length },
+        ...COLUNAS_VALOR.map((c) => ({ titulo: `${c.titulo} (R$)`, largura: LARG_VALOR, direita: true })),
+      ],
+      [...linhas.map((l) => [l.rotulo, ...valores(l.no.valores)]), ["Total geral", ...valores(m.relacao.total)]],
+      {
+        folga: 5,
+        estilo: (i) => {
+          const nivel = linhas[i]?.nivel ?? 0, v = linhas[i]?.no.valores ?? m.relacao.total;
+          return {
+            recuo: nivel * RECUO_NIVEL, negrito: nivel === 0, fundo: i === total || nivel === 0 ? C.acentoClaro : C.branco,
+            tinta: (c) => (COLUNAS_VALOR[c - 1]?.chave === "vencido" && v.vencido !== 0 ? C.atrasado : undefined),
+          };
+        },
+        // A data com a primeira descrição, a descrição com o primeiro nome, e o total com a última linha
+        junto: (i) => i === total - 1 || (linhas[i + 1]?.nivel ?? 0) > (linhas[i]?.nivel ?? 0),
+      },
+    );
   }
   d.rodapes(d.paginas.length);
-  return { pdf: await doc.save(), folhas: d.paginas.length };
+  return { pdf: await pdf.save(), folhas: d.paginas.length };
 }

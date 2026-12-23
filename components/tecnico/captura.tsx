@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/ui/avisos";
 import { useEffect, useRef, useState } from "react";
 import { Camera, Loader2, Mic, Square, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -57,7 +58,7 @@ export async function processarFoto(arquivo: Blob, config: ConfigApp, marca: Mar
 /** A foto veio da galeria (arquivo antigo): a data em que foi tirada (EXIF, senão a do arquivo) */
 export interface OrigemFoto { galeria: { tiradaEm: string | null } }
 
-export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, desabilitado, className, marca, icone: Icone = Camera, onde }: {
+export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, desabilitado, className, marca, icone: Icone = Camera, onde, rotuloAcessivel }: {
   /**
    * Sem `onFoto` (só `aoEscolher`), a foto só é lida (ex.: etiqueta): não passa pela redução nem pela marca d'água (g3-27).
    * `origem`: a foto veio da galeria (só quando a galeria é aceita aqui)
@@ -70,15 +71,19 @@ export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, d
   icone?: typeof Camera;
   /** P-06: onde é a foto; `podeGaleria` (lib/tecnico/camera) decide se a galeria vale aqui */
   onde: OndeFoto;
+  /** O nome lido pelo leitor de tela quando o rótulo visível é curto ("Antes" na câmera do rodapé) */
+  rotuloAcessivel?: string;
 }) {
   const { config } = useTecnico();
   const soCamera = !podeGaleria(config, onde);
   const ref = useRef<HTMLInputElement>(null);
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // No rodapé (rótulo curto) não há linha para o aviso: ele espremia os botões ao lado (23/12)
+  const avisar = (m: string) => { if (rotuloAcessivel) toast(m, "erro"); else setErro(m); };
   return (
     <>
-      <button type="button" disabled={desabilitado || lendo} onClick={() => ref.current?.click()}
+      <button type="button" disabled={desabilitado || lendo} onClick={() => ref.current?.click()} aria-label={rotuloAcessivel}
         className={cn("inline-flex items-center justify-center gap-2 rounded-card border border-primary-300 bg-white text-primary-700 font-semibold touch-target active:bg-primary-50 disabled:opacity-50",
           grande ? "px-4 py-4 text-base w-full" : "px-3 py-2 text-sm", className)}>
         {lendo ? <Loader2 className="w-5 h-5 animate-spin" /> : <Icone className="w-5 h-5" />} {rotulo}
@@ -91,7 +96,7 @@ export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, d
         e.target.value = "";
         if (!f) return;
         // Só pela câmera: arquivo antigo (galeria/pasta) é recusado — nada é gravado
-        if (soCamera && !fotoTiradaAgora(f)) { setErro(MSG_SO_CAMERA); return; }
+        if (soCamera && !fotoTiradaAgora(f)) { avisar(MSG_SO_CAMERA); return; }
         setErro(null);
         aoEscolher?.(f);
         if (!onFoto) return;
@@ -104,7 +109,7 @@ export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, d
             await onFoto(await processarFoto(f, config, marca, quando), { galeria: { tiradaEm: quando ? quando.toISOString() : null } });
           }
         } catch {
-          setErro("Não foi possível ler a foto. Tente de novo.");
+          avisar("Não foi possível ler a foto. Tente de novo.");
         } finally { setLendo(false); }
       }} />
     </>

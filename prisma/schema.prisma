@@ -4292,6 +4292,8 @@ model ChecklistResposta {
   pmocOcorrencia PmocOcorrencia?
 
   @@unique([atividadeId, equipamentoId, itemId])
+  /// Relatórios › Formulários: as respostas de um período
+  @@index([empresaId, respondidoEm])
   @@index([equipamentoId])
   @@index([itemId])
   @@index([empresaId, foraDaFaixa, respondidoEm])
@@ -4824,6 +4826,8 @@ model RespostaFormularioEquipamento {
   respondidoPor Tecnico?           @relation(fields: [respondidoPorId], references: [id])
 
   @@unique([atividadeId, equipamentoId, campoId])
+  /// Relatórios › Formulários: as respostas de um período
+  @@index([empresaId, respondidoEm])
   @@index([equipamentoId])
   @@map("respostas_formulario_equipamento")
 }

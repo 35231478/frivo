@@ -144,7 +144,7 @@ describe("Visita sem horário — a sugestão de horário (nunca gravada sozinha
     expect(escritas(), "só preencheu").toEqual([]);
 
     await clicar($("[data-salvar-os]"));
-    expect(escritas()).toEqual([{ url: "/api/ordens/a1", metodo: "PATCH", corpo: { data: "2026-11-17", hora: "08:30", atividadeId: "at-1" } }]);
+    expect(escritas()).toEqual([{ url: "/api/ordens/a1", metodo: "PATCH", corpo: { data: "2026-11-17", hora: "08:30", atividadeId: "at-1", antes: { agenda: "2026-11-17 " } } }]);
     expect(txt($('[data-dia="2026-11-17"] [data-hora-card]'))).toBe("08:30");
   });
 
@@ -153,7 +153,7 @@ describe("Visita sem horário — a sugestão de horário (nunca gravada sozinha
     await clicar(cartao("2026-11-17"));
     await digitar($('input[aria-label="Dia da visita"]'), "19/11/2026");
     await clicar($("[data-salvar-os]"));
-    expect(escritas()).toEqual([{ url: "/api/ordens/a1", metodo: "PATCH", corpo: { data: "2026-11-19", atividadeId: "at-1" } }]);
+    expect(escritas()).toEqual([{ url: "/api/ordens/a1", metodo: "PATCH", corpo: { data: "2026-11-19", atividadeId: "at-1", antes: { agenda: "2026-11-17 " } } }]);
     expect(txt($('[data-dia="2026-11-19"] [data-hora-card]'))).toBe("sem horário");
   });
 
@@ -183,7 +183,7 @@ describe("Prazo — a sugestão pela média do tipo e o calendário no mês da v
     expect($("[data-sugestao-prazo]"), "já é o sugerido").toBeNull();
     expect(escritas()).toEqual([]);
     await clicar($("[data-salvar-os]"));
-    expect(escritas()).toEqual([{ url: "/api/ordens/a1", metodo: "PUT", corpo: { prazoExecucao: "2026-11-19" } }]);
+    expect(escritas()).toEqual([{ url: "/api/ordens/a1", metodo: "PUT", corpo: { prazoExecucao: "2026-11-19", antes: expect.objectContaining({ prazoExecucao: "" }) } }]);
   });
 
   it("a sugestão acompanha o dia: mudou o dia da visita, o prazo sugerido anda junto", async () => {
@@ -276,7 +276,7 @@ describe("OS sem visita — o Dia agendado (a antiga data prevista) é o único 
     await digitar($('input[aria-label="Dia agendado"]'), "20/11/2026");
     await digitar($('input[aria-label="Hora agendada"]'), "10:00");
     await clicar($("[data-salvar-os]"));
-    expect(escritas()).toEqual([{ url: "/api/ordens/a1", metodo: "PATCH", corpo: { data: "2026-11-20", hora: "10:00" } }]);
+    expect(escritas()).toEqual([{ url: "/api/ordens/a1", metodo: "PATCH", corpo: { data: "2026-11-20", hora: "10:00", antes: { agenda: "2026-11-18 " } } }]);
   });
 
   it("apagar o dia tira a OS da agenda (PUT previsaoConclusao: null)", async () => {
@@ -285,7 +285,7 @@ describe("OS sem visita — o Dia agendado (a antiga data prevista) é o único 
     await clicar(cartao("2026-11-18"));
     await digitar($('input[aria-label="Dia agendado"]'), "");
     await clicar($("[data-salvar-os]"));
-    expect(escritas()).toEqual([{ url: "/api/ordens/a1", metodo: "PUT", corpo: { previsaoConclusao: null } }]);
+    expect(escritas()).toEqual([{ url: "/api/ordens/a1", metodo: "PUT", corpo: { previsaoConclusao: null, antes: expect.any(Object) } }]);
   });
 
   it("OS com visita agendada (fora do período): o dia segue a última visita e não se muda por aqui", async () => {

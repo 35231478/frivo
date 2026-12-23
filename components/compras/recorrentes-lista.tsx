@@ -1,5 +1,6 @@
 "use client";
 
+import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -35,7 +36,8 @@ export function RecorrentesLista({ inicial, podeGerenciar, hoje }: { inicial: Re
     }
     setOcupado(`${tipo}-${r.id}`);
     try {
-      const resp = await fetch(`/api/compras/recorrentes/${r.id}/${tipo}`, { method: "POST" });
+      const url = `/api/compras/recorrentes/${r.id}/${tipo}`;
+      const resp = tipo === "gerar" ? await enviarConferindoRepetida(url, {}) : await fetch(url, { method: "POST" });
       const d = await resp.json().catch(() => ({}));
       if (!resp.ok) { toast(d.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
       if (tipo === "gerar") {

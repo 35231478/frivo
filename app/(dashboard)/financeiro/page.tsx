@@ -121,7 +121,7 @@ export default async function FinanceiroDashboardPage() {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-6 gap-x-5 gap-y-7" data-dashboard-blocos>
             {visiveis.map((b) => (
-              <div key={b.id} className={`min-w-0 ${SPAN[largura.get(b.id) ?? 6]}`} data-secao={b.id}>{renderizar(b.id)}</div>
+              <div key={b.id} className={`min-w-0 ${SPAN[largura.get(b.id) ?? 6]}${b.id === "saldo" ? " max-lg:order-first" : ""}`} data-secao={b.id}>{renderizar(b.id)}</div>
             ))}
           </div>
         )}

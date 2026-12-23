@@ -120,14 +120,14 @@ export const PainelConferir = forwardRef<HTMLElement, {
   return (
     <section ref={ref} tabIndex={-1} aria-labelledby="titulo-painel-conferir" data-painel-conferir={carregando ? "carregando" : pendente ? "pendente" : dados?.conferencia?.situacao ?? "fora"}
       className="bg-white rounded-card border border-atencao/40 shadow-card scroll-mt-28 outline-none overflow-hidden">
-      <div className="flex items-start justify-between gap-3 px-4 sm:px-5 pt-4 pb-3">
-        <div className="min-w-0">
+      <div className="flex max-sm:flex-wrap-reverse items-start justify-between gap-3 max-sm:gap-y-1 px-4 sm:px-5 pt-4 pb-3" data-topo-conferir>
+        <div className="min-w-0 max-sm:w-full">
           <h2 id="titulo-painel-conferir" className="font-display text-base font-semibold text-ink">Conferir o que foi lançado em campo</h2>
           <p className="text-sm text-ink-muted mt-0.5">
             {quemLancou(item?.lancados ?? [], item?.tecnicos ?? [])}
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 max-sm:w-full max-sm:justify-between">
           {pendente && <StatusPill tom={resumo.paraOlhar ? "atencao" : "ok"} data-para-olhar={resumo.paraOlhar}>{rotuloParaOlhar(resumo.paraOlhar)}</StatusPill>}
           <button type="button" onClick={onFechar} aria-label="Fechar o painel Conferir" className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page" data-fechar-conferir>
             <X className="w-4 h-4" aria-hidden />
@@ -178,7 +178,7 @@ export const PainelConferir = forwardRef<HTMLElement, {
               )}
             </div>
             {dados?.podeAprovar ? (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 max-sm:[&>button]:w-full" data-botoes-conferir>
                 {faturarJunto && verValores ? (
                   <Button type="button" onClick={aprovarEFaturar} loading={enviando === "faturar"} disabled={!!falta || !!enviando} data-aprovar-e-faturar>
                     <FileText className="w-4 h-4" aria-hidden /> Aprovar e faturar {formatarMoeda(resumo.aCobrar)}
