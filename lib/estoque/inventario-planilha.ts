@@ -8,6 +8,7 @@
  * celular: só as diferenças, com valor, aprovar tudo ou item a item, cancelar. Nada muda no estoque antes da
  * aprovação.
  */
+import { numeroDigitado } from "@/lib/forms/erros";
 import type { Celula, Tabela } from "@/lib/folha/planilha";
 import { chaveNome, normalizar } from "@/lib/importacao/motor";
 import { arred, CASAS } from "@/lib/estoque/regras";
@@ -55,10 +56,8 @@ const texto = (c: Celula) => (c == null ? "" : String(c).trim());
 export function lerQuantidade(c: Celula): number | undefined {
   if (c == null) return undefined;
   if (typeof c === "number") return c;
-  const t = c.trim().replace(/\s/g, "");
-  if (!t) return undefined;
-  const n = /,/.test(t) ? Number(t.replace(/\./g, "").replace(",", ".")) : Number(t);
-  return Number.isFinite(n) ? n : NaN;
+  if (!c.trim()) return undefined;
+  return numeroDigitado(c) ?? NaN;
 }
 
 /** O código do produto escrito na planilha ("12", 12, "0012"); outro texto = null */

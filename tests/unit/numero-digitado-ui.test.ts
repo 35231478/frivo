@@ -13,6 +13,8 @@ import { InputNumero } from "@/components/ui/input-numero";
 import { tipoEValor } from "@/components/produtos/acoes-produtos";
 import { lerValor } from "@/lib/tecnico/despesas";
 import { lerQuantidade } from "@/lib/estoque/contagem-fila";
+import { lerQuantidade as lerDaPlanilha } from "@/lib/estoque/inventario-planilha";
+import { validarRegra } from "@/lib/financeiro/regra-retencao";
 import { lerNumeroCampo } from "@/lib/compras/pedido";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -30,9 +32,15 @@ describe("o número digitado (F9-2)", () => {
       expect(lerValor(t), `despesa ${t}`).toBe(n);
       expect(lerQuantidade(t), `contagem ${t}`).toBe(n);
       expect(lerNumeroCampo(t), `compra ${t}`).toBe(n);
+      expect(lerDaPlanilha(t), `planilha de contagem ${t}`).toBe(n);
       expect(tipoEValor("DEFINIR" as never, t)?.valor, `reajuste ${t}`).toBe(n);
     }
     for (const t of ["", "abc", "1,2,3"]) { expect(lerValor(t)).toBeNaN(); expect(lerQuantidade(t)).toBeNull(); expect(lerNumeroCampo(t)).toBeNull(); }
+  });
+
+  it("o limite da regra de retenção digitado com ponto de milhar é gravado inteiro", () => {
+    const v = validarRegra({ ativa: true, csrf: { limite: "5.000" }, irrf: { limite: "1.250,50" }, aliquotas: { pis: "0,65" } });
+    expect(v.ok && [v.regra.csrf.limite, v.regra.irrf.limite, v.regra.aliquotas.pis]).toEqual([5000, 1250.5, 0.65]);
   });
 
   it("a quantidade da NF-e aceita a vírgula tecla por tecla e mostra o valor certo ao sair", async () => {

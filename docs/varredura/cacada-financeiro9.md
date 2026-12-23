@@ -26,7 +26,8 @@ O ponto era lido de dois jeitos errados:
 | 150.50 | R$ 15.050,00 | Preço do serviço adicional da OS, reajuste de preços, preço da variação, salário da admissão, bônus do desempenho, BDI |
 | 2.5 | 25 | Separação da OS, material de campo, devolução da NF-e |
 | 1.500 | R$ 1,50 | Frete e preço ao receber a compra, resposta da cotação (também pelo link do fornecedor), despesa do técnico, custo por km e por visita |
-| 1.500 | 1,5 | Contagem do estoque, transferência para o veículo |
+| 1.500 | 1,5 | Contagem do estoque (na tela e pela planilha), transferência para o veículo |
+| 5.000 | R$ 5,00 | Limite da regra de retenção na fonte: quase toda nota passaria a reter |
 
 Como reproduzir: na OS com serviço adicional, clique em Cobrar e digite 150.50. O preço a cobrar ficava R$ 15.050,00.
 
