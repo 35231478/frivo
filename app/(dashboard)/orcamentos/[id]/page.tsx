@@ -97,7 +97,7 @@ export default async function OrcamentoDetalhePage({
   await marcarRespostaVista(orcamento, empresaId);
   const eventos = await prisma.orcamentoEvento.findMany({
     where: { orcamentoId: id, empresaId },
-    orderBy: { criadoEm: "desc" },
+    orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     take: 50,
     select: { id: true, tipo: true, detalhe: true, ip: true, criadoEm: true, usuario: { select: { nome: true } } },
   });

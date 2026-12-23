@@ -255,7 +255,7 @@ describe("PJ4.2 (decisão 13): o histórico em páginas, sem pular nada", () => 
   });
   it("o limite não parte um instante: os do mesmo instante vêm juntos (a próxima página começa antes dele)", () => {
     const p = paginaDoHistorico([ev("a", 20), ev("b", 10), ev("c", 10), ev("d", 10), ev("e", 5)], [], 2);
-    expect(p.eventos.map((e) => e.id)).toEqual(["a", "b", "c", "d"]);
+    expect(p.eventos.map((e) => e.id)).toEqual(["a", "d", "c", "b"]);
     expect(p.maisAntigos).toBe(true);
     expect(p.proximo?.toISOString()).toBe("2026-11-10T12:00:00.000Z");
   });

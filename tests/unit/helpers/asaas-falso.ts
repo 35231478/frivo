@@ -12,6 +12,7 @@ import type { AddressInfo } from "node:net";
 export interface CobrancaFalsa {
   id: string; subscription: string | null; customer: string; value: number; dueDate: string; status: string;
   billingType: string; invoiceUrl: string; paymentDate: string | null; confirmedDate: string | null; deleted: boolean;
+  creditCard?: { creditCardNumber: string; creditCardBrand: string; creditCardToken: string };
 }
 export interface AssinaturaFalsa {
   id: string; customer: string; value: number; billingType: string; nextDueDate: string; cycle: string;
@@ -26,7 +27,9 @@ const mesSeguinte = (d: string) => {
 };
 
 export class AsaasFalso {
-  clientes = new Map<string, { id: string; name: string; cpfCnpj: string; externalReference: string | null }>();
+  clientes = new Map<string, { id: string; name: string; cpfCnpj: string; externalReference: string | null; [campo: string]: unknown }>();
+  /** As notas fiscais emitidas: { payment, status, pdfUrl, number }. */
+  notas: { payment: string; customer: string; status: string; pdfUrl: string | null; number: string | null }[] = [];
   assinaturas = new Map<string, AssinaturaFalsa>();
   cobrancas = new Map<string, CobrancaFalsa>();
   pedidos: { metodo: string; caminho: string; corpo: any }[] = [];
@@ -73,6 +76,10 @@ export class AsaasFalso {
   pagar(id: string, dia: string, status: "RECEIVED" | "CONFIRMED" = "RECEIVED") {
     const c = this.cobrancas.get(id)!; c.status = status; c.paymentDate = dia; c.confirmedDate = dia; return c;
   }
+  /** Pago com cartão: o Asaas devolve a bandeira, os 4 últimos dígitos e um token (que o Frivo não pode gravar). */
+  pagarComCartao(id: string, dia: string, final = "8829", bandeira = "MASTERCARD") {
+    const c = this.pagar(id, dia, "CONFIRMED"); c.creditCard = { creditCardNumber: final, creditCardBrand: bandeira, creditCardToken: "token-ficticio-do-cartao" }; return c;
+  }
   mudar(id: string, status: string) { const c = this.cobrancas.get(id)!; c.status = status; if (status === "PENDING" || status === "OVERDUE") { c.paymentDate = null; } return c; }
 
   /** O corpo do aviso (webhook) como o Asaas manda: o evento e a cobrança como está agora (ou `forjada`). */
@@ -101,12 +108,19 @@ export class AsaasFalso {
     let r: [number, unknown];
 
     if (recurso === "customers" && metodo === "POST") {
-      const c = { id: this.novoId("cus"), name: corpo.name, cpfCnpj: corpo.cpfCnpj, externalReference: corpo.externalReference ?? null };
+      const c = { ...corpo, id: this.novoId("cus"), externalReference: corpo.externalReference ?? null };
       this.clientes.set(c.id, c);
       r = [200, c];
     } else if (recurso === "customers" && metodo === "GET" && !id) {
       const ref = u.searchParams.get("externalReference");
       r = [200, { data: [...this.clientes.values()].filter((c) => !ref || c.externalReference === ref) }];
+    } else if (recurso === "customers" && metodo === "PUT" && id) {
+      const c = this.clientes.get(id);
+      if (c) Object.assign(c, corpo);
+      r = c ? [200, c] : [404, { errors: [{ description: "Cliente não encontrado." }] }];
+    } else if (recurso === "invoices" && metodo === "GET" && !id) {
+      const cus = u.searchParams.get("customer"); const st = u.searchParams.get("status");
+      r = [200, { data: this.notas.filter((n) => (!cus || n.customer === cus) && (!st || n.status === st)) }];
     } else if (recurso === "subscriptions" && metodo === "POST" && !id) {
       const s: AssinaturaFalsa = {
         id: this.novoId("sub"), customer: corpo.customer, value: corpo.value, billingType: corpo.billingType, nextDueDate: corpo.nextDueDate,

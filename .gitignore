@@ -18,6 +18,9 @@
 /public/worker-*.js.map
 /public/fallback-*.js
 
+# Diário do agrupamento de rotas do build (scripts/agrupar-rotas.mjs)
+/.agrupar-rotas.json
+
 # Variáveis de ambiente
 .env
 .env.local

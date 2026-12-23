@@ -19,9 +19,9 @@ export const INCLUIR_CONTRATO = {
   unidades: { include: { unidade: true } },
   // Anotações 01/12 (D): a ART do contrato é o item de ART aberto que aponta para ele
   artItens: { where: { encerradoEm: null }, select: { artId: true }, take: 1 },
-  anexos: { select: { id: true, nome: true, tipo: true, tamanho: true, categoria: true, criadoEm: true }, orderBy: { criadoEm: "desc" } },
-  reajustes: { orderBy: { data: "desc" }, include: { usuario: { select: { nome: true } } } },
-  historicoStatus: { include: { usuario: { select: { id: true, nome: true } } }, orderBy: { createdAt: "desc" } },
+  anexos: { select: { id: true, nome: true, tipo: true, tamanho: true, categoria: true, criadoEm: true }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }] },
+  reajustes: { orderBy: [{ data: "desc" }, { id: "desc" }], include: { usuario: { select: { nome: true } } } },
+  historicoStatus: { include: { usuario: { select: { id: true, nome: true } } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] },
   recorrenciasLocais: true,
   prazosAtendimento: { select: CAMPOS_REGRA_ATENDIMENTO },
   vendedor: { select: { id: true, nome: true } },
@@ -30,7 +30,7 @@ export const INCLUIR_CONTRATO = {
   centroCusto: { select: { nome: true } },
   contaBancaria: { select: { nome: true } },
   // Contratos (itens, 15/12): os itens de serviço, na ordem da tela
-  itens: { orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], include: { servico: { select: { nome: true, codigo: true } } } },
+  itens: { orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }, { id: "asc" }], include: { servico: { select: { nome: true, codigo: true } } } },
 } satisfies Prisma.ContratoInclude;
 
 interface Quem { permissoes: Permissoes | null | undefined; role?: string; empresaId: string }
