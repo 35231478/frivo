@@ -19,6 +19,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { comContaDaBaixa } from "../util/conta-da-baixa";
+import { hojeDiaCivil } from "@/lib/fuso";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_com12_pg_${process.pid}`;
@@ -46,8 +47,10 @@ async function chamar(rota: string, metodo: string, params: Record<string, strin
   return { status: res.status, json: await res.json().catch(() => null) };
 }
 const agora = new Date();
-const COMP = (n = 0) => { const t = agora.getUTCFullYear() * 12 + agora.getUTCMonth() + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`; };
-const hoje = () => agora.toISOString().slice(0, 10);
+// Dia e mês civis de Brasília, como o sistema: entre 21h e meia-noite o UTC já está no dia seguinte (e a baixa seria "futura")
+const diaBR = hojeDiaCivil(agora);
+const COMP = (n = 0) => { const t = diaBR.getUTCFullYear() * 12 + diaBR.getUTCMonth() + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`; };
+const hoje = () => diaBR.toISOString().slice(0, 10);
 const diaDoMes = (n: number, dia = 1) => { const t = agora.getUTCFullYear() * 12 + agora.getUTCMonth() + n; return new Date(Date.UTC(Math.floor(t / 12), t % 12, dia)).toISOString().slice(0, 10); };
 
 describe.skipIf(!URL_PG)("COM-1.2 — comissão sobre contrato (PostgreSQL real)", () => {

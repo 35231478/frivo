@@ -23,6 +23,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, permissoesVazias, PRESETS, pode, moduloDaRota } from "@/lib/permissoes";
+import { hojeDiaCivil } from "@/lib/fuso";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_leva3_${process.pid}`;
@@ -124,7 +125,7 @@ describe.skipIf(!URL_PG)("Leva 3 — acessos internos (PostgreSQL real)", () => 
     await prisma.pedidoCompraInterno.create({ data: { id: "pc1", empresaId: "e1", numero: "PC-0001", status: "SOLICITADO", solicitanteId: "uA" } });
     await prisma.contaReceber.create({ data: {
       id: "cr1", empresaId: "e1", clienteId: "c1", numero: "CR-0001", descricao: "Boleto",
-      valor: 100, dataVencimento: new Date(), status: "RECEBIDO", boletoStatus: "PAGO", dataRecebimento: new Date(),
+      valor: 100, dataVencimento: new Date(), status: "RECEBIDO", boletoStatus: "PAGO", dataRecebimento: hojeDiaCivil(), // dia civil de Brasília, como o sino conta
     } });
   }, 240_000);
 
