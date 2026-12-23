@@ -40,9 +40,10 @@ describe("O catálogo", () => {
     expect(r).toMatchObject({ nome: "Cumprimento de prazos", href: "/ordens/cumprimento?voltar=relatorios", modo: "pagina" });
     expect(r.exige).toEqual({ modulo: "relatorios", permissao: ["relatorios", "visualizar"], entrar: "ordens" });
     const pagina = ler("app/(dashboard)/ordens/cumprimento/page.tsx");
-    expect(pagina).toMatch(/sp\.voltar === "relatorios" \? \{ href: URL_RELATORIOS, rotulo: "Relatórios" \}/);
-    // E a dos Relatórios do Operacional, que também abrem esta tela
-    expect(pagina).toMatch(/sp\.voltar === "operacional" \? \{ href: URL_RELATORIOS_OPERACIONAIS, rotulo: "Relatórios" \}/);
+    // Virou a aba Prazos dos Relatórios do Operacional: o endereço antigo leva para lá, com a volta
+    expect(pagina).toMatch(/hrefAba\("prazos", comMesPadrao\(sp, new Date\(\)\)\)/);
+    expect(pagina).toContain("&voltar=relatorios");
+    expect(ler("app/(dashboard)/relatorios/page.tsx")).toMatch(/sp\.voltar === "relatorios" && \(\s*<Link href=\{URL_RELATORIOS\}/);
     expect(modulosDoCatalogo()).toContain("relatorios");
   });
 

@@ -17,7 +17,8 @@ import {
   CONTAGEM_ZERO, ESTADOS, LEGENDA_ESTADO, NOTA_CAUSA_CLIENTE, NOTA_SEM_REGISTRO, PRAZOS, ROTULO_ESTADO, ROTULO_PRAZO,
   contar, estadoDaExecucao, estadoDoAtendimento, linhaDoCumprimento, linhaPausada, linhaRelata, medidos,
   percentualCumprimento, resumoCumprimento, textoDaContagem, textoPercentual, total,
-  type Contagem, type EstadoCumprimento, type LinhaCumprimento, type OsDoCumprimento,
+  comViolacao, contarSituacoes, ESTADO_DA_SITUACAO, linhaComPrazo, linhaNoRecorte, motivosDeViolacao, SEM_MOTIVO, SITUACOES_PRAZO,
+  type Contagem, type EstadoCumprimento, type LinhaCumprimento, type OsDoCumprimento, type PrazoRelatado, type SituacaoPrazoRelatado,
 } from "@/lib/prazos/cumprimento";
 import { SITUACOES_ATENDIMENTO, atendimentoDaOs } from "@/lib/atendimento/prazo";
 import { atrasosDaOs, execucaoNoPrazo, type OsParaAtraso } from "@/lib/os/prazo-execucao";
@@ -400,6 +401,51 @@ describe("Causa do cliente — a pausa só sai de marcação explícita, e só t
   });
 });
 
+/* ═════════ a situação: o mesmo estado, com o que ainda corre separado ═════════ */
+
+describe("A situação de cada prazo (aba Prazos dos Relatórios)", () => {
+  const h = (n: number) => new Date(AGORA.getTime() + n * 3_600_000);
+  const os = (extra: Partial<OsDoCumprimento> = {}) => OS({ status: "EM_ANDAMENTO", chamadoAbertoEm: h(-48), criadoEm: h(-48), ...extra });
+
+  it("cada caso cai em uma situação, e a situação diz o MESMO estado do relatório", () => {
+    const casos: [string, Partial<OsDoCumprimento>, PrazoRelatado, SituacaoPrazoRelatado | null][] = [
+      ["comparecer ainda longe", { atendimentoComparecerAte: h(40) }, "comparecer", "NO_PRAZO"],
+      ["comparecer estourado, sem ir", { atendimentoComparecerAte: h(-1) }, "comparecer", "VIOLADO"],
+      ["comparecido a tempo", { atendimentoComparecerAte: h(-1), atendimentoComparecidoEm: h(-3) }, "comparecer", "CONCLUIDO"],
+      ["comparecido depois", { atendimentoComparecerAte: h(-3), atendimentoComparecidoEm: h(-1) }, "comparecer", "CONCLUIDO_VIOLADO"],
+      ["concluída sem Cheguei", { status: "CONCLUIDA", dataConclusao: h(-1), atendimentoComparecerAte: h(-3) }, "comparecer", "SEM_REGISTRO"],
+      ["resolvida a tempo", { status: "CONCLUIDA", dataConclusao: h(-3), atendimentoResolverAte: h(-1) }, "resolver", "CONCLUIDO"],
+      ["execução vence amanhã", { prazoExecucao: dia("2026-11-19") }, "execucao", "NO_PRAZO"],
+      ["execução vence hoje", { prazoExecucao: dia("2026-11-18") }, "execucao", "EM_RISCO"],
+      ["execução venceu ontem", { prazoExecucao: dia("2026-11-17") }, "execucao", "VIOLADO"],
+      ["concluída depois do prazo", { status: "CONCLUIDA", dataConclusao: h(-1), prazoExecucao: dia("2026-11-17") }, "execucao", "CONCLUIDO_VIOLADO"],
+      ["concluída no dia do prazo", { status: "CONCLUIDA", dataConclusao: h(-1), prazoExecucao: dia("2026-11-18") }, "execucao", "CONCLUIDO"],
+      ["sem prazo", {}, "execucao", null],
+    ];
+    for (const [nome, extra, prazo, esperada] of casos) {
+      const l = linhaDoCumprimento(os(extra), AGORA);
+      expect(l.situacoes[prazo], nome).toBe(esperada);
+      for (const p of PRAZOS) { const s = l.situacoes[p]; expect(s ? ESTADO_DA_SITUACAO[s] : null, `${nome}: ${p}`).toBe(l[p]); }
+    }
+  });
+
+  it("a causa do cliente troca só o que violou, e a contagem fecha com a lista de cada recorte", () => {
+    const linhas = [
+      os({ id: "a", prazoExecucao: dia("2026-11-10") }),
+      os({ id: "b", prazoExecucao: dia("2026-11-10"), atrasoJustificadoMotivo: "ACESSO_NEGADO", atrasoResponsavel: "CLIENTE", atendimentoComparecerAte: h(-1), atendimentoComparecidoEm: h(-3) }),
+      os({ id: "c", prazoExecucao: dia("2026-11-10"), atrasoJustificadoMotivo: "FALTA_DE_PECA", atrasoResponsavel: "EMPRESA" }),
+      os({ id: "d", prazoExecucao: dia("2026-12-10") }), os({ id: "e" }),
+    ].map((o) => linhaDoCumprimento(o, AGORA));
+    expect(linhas[1].situacoes).toEqual({ comparecer: "CONCLUIDO", resolver: null, execucao: "CAUSA_CLIENTE" });
+    const c = contarSituacoes(linhas, "execucao");
+    for (const s of SITUACOES_PRAZO) expect(linhas.filter((l) => linhaNoRecorte(l, { prazo: "execucao", situacao: s, motivo: null })), s).toHaveLength(c[s]);
+    const motivos = motivosDeViolacao(linhas, "execucao");
+    expect(motivos.map((m) => [m.motivo, m.quantas]).sort()).toEqual([["ACESSO_NEGADO", 1], ["FALTA_DE_PECA", 1], [SEM_MOTIVO, 1]]);
+    expect(motivos.reduce((n, m) => n + m.quantas, 0)).toBe(comViolacao(c));
+    expect(linhas.filter(linhaComPrazo).map((l) => l.id)).toEqual(["a", "b", "c", "d"]);
+  });
+});
+
 /* ═════════ a trava: uma regra só, uma conta só ═════════ */
 
 describe("Uma conta só: ninguém refaz o cumprimento nem o percentual por fora", () => {
@@ -413,11 +459,17 @@ describe("Uma conta só: ninguém refaz o cumprimento nem o percentual por fora"
   const REGRAS = "lib/prazos/cumprimento.ts";
   const SERVIDOR = "lib/prazos/cumprimento-server.ts";
   const PDF = "lib/prazos/cumprimento-pdf.ts";
-  const TELA = "components/prazos/cumprimento-client.tsx";
-  const PAGINA = "app/(dashboard)/ordens/cumprimento/page.tsx";
+  // A tela é a aba Prazos dos Relatórios do Operacional; a tabela das OS serve também à lista de cada número
+  const TELA = "components/relatorios-operacional/aba-prazos.tsx";
+  const TABELA = "components/prazos/tabela-cumprimento.tsx";
+  const LISTA = "components/relatorios-operacional/lista-numero.tsx";
+  const DA_ABA = "lib/relatorios-operacional/prazos-server.ts";
+  const PLANILHA = "lib/relatorios-operacional/tabelas.ts";
+  const PAGINA = "app/(dashboard)/relatorios/page.tsx";
+  const ENDERECO_ANTIGO = "app/(dashboard)/ordens/cumprimento/page.tsx";
   const ROTA = "app/api/relatorios/cumprimento-prazos/route.ts";
   /** Quem pode falar dos três estados: as regras e os três consumidores (servidor, tela, papel) */
-  const DO_RELATORIO = [PAGINA, ROTA, TELA, REGRAS, SERVIDOR, PDF].sort();
+  const DO_RELATORIO = [PAGINA, ROTA, TELA, TABELA, LISTA, DA_ABA, PLANILHA, REGRAS, SERVIDOR, PDF].sort();
 
   it("a tradução para os três estados mora num arquivo só", () => {
     expect(quemTem("estadoDoAtendimento(")).toEqual([REGRAS]);
@@ -434,9 +486,9 @@ describe("Uma conta só: ninguém refaz o cumprimento nem o percentual por fora"
   });
 
   it("o percentual sai de uma função só — a tela e o PDF não dividem nada por conta própria", () => {
-    expect(quemTem("percentualCumprimento(")).toEqual([REGRAS]);
-    expect(quemTem("medidos(")).toEqual([PDF, REGRAS, TELA].sort()); // só para dizer "nada medido", nunca para contar
-    for (const arq of [TELA, PDF, SERVIDOR, PAGINA, ROTA]) {
+    expect(quemTem("percentualCumprimento(")).toEqual([REGRAS, PLANILHA].sort()); // a planilha chama a função, não divide
+    expect(quemTem("medidos(")).toEqual([LISTA, PDF, PLANILHA, REGRAS, TELA].sort()); // só para dizer "nada medido", nunca para contar
+    for (const arq of [TELA, TABELA, DA_ABA, PDF, SERVIDOR, PAGINA, ROTA]) {
       // nenhuma divisão, nenhum arredondamento de percentual e nenhuma soma de parcelas fora das regras
       expect(ler(arq), arq).not.toMatch(/Math\.round|\/\s*(total|base|medidos|linhas)\b|\*\s*100\b/);
       expect(ler(arq), arq).not.toMatch(/\.cumpridos\s*\+|\.descumpridos\s*\+/);
@@ -445,7 +497,7 @@ describe("Uma conta só: ninguém refaz o cumprimento nem o percentual por fora"
 
   it("o 'sem registro' não é somado ao descumprido em nenhum arquivo do relatório", () => {
     // em quem exibe, "semRegistro" é só um número a mostrar: nunca entra numa soma
-    for (const arq of [SERVIDOR, PDF, TELA, PAGINA, ROTA]) {
+    for (const arq of [SERVIDOR, PDF, TELA, TABELA, DA_ABA, PLANILHA, PAGINA, ROTA]) {
       expect(ler(arq), arq).not.toMatch(/semRegistro\s*\+|\+\s*semRegistro|descumpridos\s*\+/);
     }
     // o denominador é escrito uma vez, e é só cumpridos + descumpridos
@@ -455,7 +507,7 @@ describe("Uma conta só: ninguém refaz o cumprimento nem o percentual por fora"
     expect(ler(REGRAS).match(/\+\s*c\.semRegistro/g)).toEqual(["+ c.semRegistro"]);
     expect(ler(REGRAS).match(/\+\s*c\.causaCliente/g)).toEqual(["+ c.causaCliente"]);
     expect(ler(REGRAS)).toMatch(/const total = \(c: Contagem\) => medidos\(c\) \+ c\.semRegistro \+ c\.causaCliente;/);
-    for (const arq of [SERVIDOR, PDF, TELA, PAGINA, ROTA]) {
+    for (const arq of [SERVIDOR, PDF, TELA, TABELA, DA_ABA, PLANILHA, PAGINA, ROTA]) {
       expect(ler(arq), arq).not.toMatch(/causaCliente\s*\+|\+\s*causaCliente/);
     }
     // e o percentual divide pelos medidos, nunca pelo total
@@ -471,7 +523,7 @@ describe("Uma conta só: ninguém refaz o cumprimento nem o percentual por fora"
   });
 
   it("a tela e o PDF só exibem o que veio pronto (nenhum deles compara datas para decidir estado)", () => {
-    for (const arq of [TELA, PDF]) {
+    for (const arq of [TELA, TABELA, PDF]) {
       expect(ler(arq), arq).not.toMatch(/atendimentoDaOs|situacaoAtendimento|atrasosDaOs|prazoEfetivo|osAtrasada/);
       expect(ler(arq), arq).not.toMatch(/atendimentoComparecerAte|atendimentoComparecidoEm|prazoExecucao/);
     }
@@ -487,7 +539,7 @@ describe("Uma conta só: ninguém refaz o cumprimento nem o percentual por fora"
 
   it("a permissão do relatório é a do módulo Relatórios, no servidor e no menu", () => {
     expect(ler(ROTA)).toMatch(/exigirPermissao\("relatorios", "exportar"\)/);
-    expect(ler(PAGINA)).toMatch(/pode\(u\.permissoes, "relatorios", "visualizar", u\.role\)/);
+    for (const arq of [PAGINA, ENDERECO_ANTIGO]) expect(ler(arq), arq).toMatch(/pode\(u\.permissoes, "relatorios", "visualizar", u\.role\)/);
     expect(ler(PAGINA)).toMatch(/podeExportar=\{pode\(u\.permissoes, "relatorios", "exportar", u\.role\)\}/);
     expect(ler("components/layout/sidebar.tsx")).toMatch(/href: "\/ordens\/cumprimento".*modulo: "relatorios", acao: "visualizar", somenteAcao: true/);
   });
