@@ -35,7 +35,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { custosMedios } from "@/lib/estoque/custo";
 import { arred2, avisoCusto, converterItem, mesmaUnidade, precoPorMargem, type AvisoCusto } from "@/lib/estoque/preco";
 import { LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
-import { chaveDePara, ErroNfe, formaDaNota, lerNfe, mesmaRaizCnpj, type DuplicataNfe } from "@/lib/compras/nfe";
+import { chaveDePara, custosUnitariosDaNota, ErroNfe, formaDaNota, lerNfe, mesmaRaizCnpj, type DuplicataNfe } from "@/lib/compras/nfe";
 import { parcelasDaNf, type ParcelaRascunho } from "@/lib/compras/parcelas";
 import { mensagemZod, parcelaSchema, type FinanceiroRascunho, type PrecoLinha } from "@/lib/compras/validacao";
 import { lerBoleto } from "@/lib/financeiro/boleto";
@@ -380,10 +380,10 @@ const SEM_PRECO = "Definir o preço de venda precisa de Configurações › gere
 const SEM_FINANCEIRO = "Categoria, centro de custo, forma de pagamento e parcelas geram a conta a pagar: precisa de Financeiro › fluxo de caixa.";
 
 /** Preço da linha → o que fica no item (por margem, o preço sai do custo DESTA nota, já convertido). */
-function precoDoItem(preco: PrecoLinha | null, item: { quantidade: Prisma.Decimal | number; valorUnitario: Prisma.Decimal | number; descricaoFornecedor: string }, fator: number) {
+function precoDoItem(preco: PrecoLinha | null, item: { quantidade: Prisma.Decimal | number; descricaoFornecedor: string }, custoNaNota: number, fator: number) {
   if (!preco) return { precoVenda: null, margemVenda: null };
   if (preco.modo === "preco") return { precoVenda: arred2(preco.preco), margemVenda: null };
-  const custo = converterItem(Number(item.quantidade), Number(item.valorUnitario), fator).custoUnitario;
+  const custo = converterItem(Number(item.quantidade), custoNaNota, fator).custoUnitario;
   const valor = precoPorMargem(custo, preco.margem);
   if (valor == null) throw new ErroNota(`${item.descricaoFornecedor}: sem custo nesta nota, o cálculo pela margem não é possível. Defina um preço fixo.`);
   return { precoVenda: valor, margemVenda: arred2(preco.margem) };
@@ -401,9 +401,12 @@ async function aplicarEscolhas(tx: Prisma.TransactionClient, empresaId: string, 
     where: { notaId },
     select: {
       id: true, unidade: true, produtoId: true, ncm: true, cest: true, gtin: true, origem: true, unidadeTributavel: true,
-      quantidade: true, valorUnitario: true, descricaoFornecedor: true,
+      numeroItem: true, quantidade: true, valorUnitario: true, descricaoFornecedor: true,
     },
   });
+  // O preço pela margem parte do custo com frete, impostos e desconto (o mesmo que entra no estoque)
+  const custos = escolhas.some((e) => e.preco?.modo === "margem")
+    ? custosUnitariosDaNota((await tx.notaCompra.findFirstOrThrow({ where: { id: notaId, empresaId }, select: { xml: true } })).xml) : new Map<number, number>();
   const doItem = new Map(itens.map((i) => [i.id, i]));
   const vistos = new Set<string>();
   for (const e of escolhas) {
@@ -427,7 +430,7 @@ async function aplicarEscolhas(tx: Prisma.TransactionClient, empresaId: string, 
       }), tx)).id;
     const fator = e.fator ?? 1;
     // Preço da linha: o que veio; sem preço no corpo e o produto mudou, o rascunho antigo (de outro produto) sai
-    const preco = e.preco !== undefined ? precoDoItem(e.preco, item, fator)
+    const preco = e.preco !== undefined ? precoDoItem(e.preco, item, custos.get(item.numeroItem) ?? Number(item.valorUnitario), fator)
       : produtoId !== item.produtoId ? { precoVenda: null, margemVenda: null } : {};
     await tx.notaCompraItem.update({ where: { id: item.id }, data: { produtoId, fatorConversao: fator, ...preco } });
     item.produtoId = produtoId;
@@ -582,9 +585,11 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     if (!temEstoqueAqui && !temFinanceiroAqui) avisos.push("Módulos Estoque e Financeiro desligados: a nota ficou registrada como lançada, sem entrada no estoque e sem conta a pagar.");
     const avisosCusto: AvisoCusto[] = [];
     const custoDoItem = new Map<string, number>();
+    // O custo do item leva frete, seguro, outras despesas, IPI, ICMS-ST e desconto, como no Conta Azul
+    const custosNota = custosUnitariosDaNota(nota.xml);
     for (const it of nota.itens) {
       const fator = Number(it.fatorConversao);
-      const { quantidade, custoUnitario } = converterItem(Number(it.quantidade), Number(it.valorUnitario), fator);
+      const { quantidade, custoUnitario } = converterItem(Number(it.quantidade), custosNota.get(it.numeroItem) ?? Number(it.valorUnitario), fator);
       const r = await movimentar({
         empresaId, produtoId: it.produtoId!, operacao: "ENTRADA", valor: quantidade, usuarioId,
         custoUnitario, origem: "COMPRA", refId: nota.id,
