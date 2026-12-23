@@ -8,7 +8,8 @@
  *        custo por unidade = (quantidade × preço + parte do rateio) ÷ quantidade.
  *  - O total da compra (produtos + acréscimo) vira as contas a pagar, divididas em parcelas (a
  *    sobra dos centavos fica na última, como na NF; lib/compras/parcelas › dividir), mensal ou a cada N dias.
- *  - A devolução ao fornecedor sai pelo custo da compra e abate o valor dela nas parcelas em aberto.
+ *  - A devolução ao fornecedor sai do estoque pelo custo da compra e abate o valor dela nas parcelas em aberto. Compra que
+ *    não gerou conta a pagar é devolvida sem abater nada.
  */
 import { z } from "zod";
 import { parcelasSchema, FORMAS_PAGAMENTO } from "@/lib/compras/movimento";
@@ -44,6 +45,22 @@ export function ratearRecebimento(itens: readonly ItemRecebimento[], a: Acrescim
     return { valorItem: valores[k], parte, custoUnitario };
   });
   return { valorProdutos, acrescimo, valorTotal: centavos(valorProdutos + acrescimo), itens: saida };
+}
+
+export interface ItemADevolver extends ItemRecebimento { id: string; /** O que já tinha voltado */ devolvido: number; devolver: number }
+
+/**
+ * O valor da devolução: a parte de cada item no total da compra, pela quantidade que volta. Sai do valor do item, e não do
+ * custo por unidade (4 casas): devolver tudo, de uma vez ou aos poucos, soma o total da compra no centavo.
+ */
+export function valorDaDevolucao(itens: readonly ItemADevolver[], a: Acrescimos): number {
+  const emOrdem = [...itens].sort((x, y) => (x.id < y.id ? -1 : 1));
+  const rateio = ratearRecebimento(emOrdem, a);
+  return centavos(emOrdem.reduce((s, i, k) => {
+    const total = rateio.itens[k].valorItem + rateio.itens[k].parte;
+    const ate = (q: number) => (i.quantidade > 0 ? centavos((total * Math.min(q, i.quantidade)) / i.quantidade) : 0);
+    return s + ate(i.devolvido + i.devolver) - ate(i.devolvido);
+  }, 0));
 }
 
 /** O desconto em R$: o informado, ou o % sobre os produtos */

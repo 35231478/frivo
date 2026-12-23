@@ -227,6 +227,25 @@ describe.skipIf(!URL_PG)("folha no financeiro (PostgreSQL real)", () => {
     expect(eventos.filter((e: any) => /folha de/.test(e.detalhe)).map((e: any) => e.usuarioId)).toEqual(expect.arrayContaining(["ana"]));
   });
 
+  it("F7-1: regime corrigido e folha refeita: a conta da pessoa continua sendo a dela; quem saiu da folha continua à vista", async () => {
+    const contas = await vivas();
+    const deQuem = (p: any, id: string) => p.linhas.filter((l: any) => l.colaboradorId === id);
+    const conta = await prisma.contaPagar.findFirst({ where: { folhaItem: { is: { chave: "SALARIO:t13" } }, status: { not: "CANCELADO" } } });
+    await prisma.colaboradorFolha.update({ where: { colaboradorId: "t13" }, data: { regime: "AUTONOMO" } });
+    await prisma.tecnico.update({ where: { id: "t12" }, data: { ativo: false } });
+    await chamar("folha/fechar-mes", "POST", { competencia: FEV });
+    const { previa: p } = await previa();
+    expect(deQuem(p, "t13").map((l: any) => [l.item, l.lancada?.numero])).toEqual([["AUTONOMO", conta.numero]]);
+    expect(deQuem(p, "t12").map((l: any) => [l.item, !!l.lancada, l.valorFolha, l.valorAntes > 0])).toEqual([["SALARIO", true, 0, true]]);
+    expect(p.totais.diferenca).toBe(0);
+    expect((await lancar([{ ...pedir(deQuem(p, "t13")[0]), valor: 1500 }])).status).toBe(409);
+    expect(await vivas()).toBe(contas);
+    // Volta como estava
+    await prisma.colaboradorFolha.update({ where: { colaboradorId: "t13" }, data: { regime: "CLT" } });
+    await prisma.tecnico.update({ where: { id: "t12" }, data: { ativo: true } });
+    await chamar("folha/fechar-mes", "POST", { competencia: FEV });
+  });
+
   it("mês fechado no financeiro: a folha não lança e não cancela; reaberto, lança", async () => {
     const plano = await prisma.contaPagar.findFirst({ where: { folhaItem: { is: { chave: "PLANO" } } } });
     await chamar("contas-pagar/[id]", "DELETE", { motivo: "Refazer" }, plano.id);

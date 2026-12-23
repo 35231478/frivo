@@ -28,7 +28,7 @@ import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { BlocoPagamento, usePagamentoCompra } from "@/components/compras/pagamento-compra";
 import { chaveHojeBR, horaBR } from "@/lib/fuso";
-import { descontoEmReais, ratearRecebimento } from "@/lib/compras/recebimento";
+import { descontoEmReais, ratearRecebimento, valorDaDevolucao } from "@/lib/compras/recebimento";
 import { SEM_CUSTOS, type CustosCompra } from "@/lib/compras/movimento";
 import type { PedidoTela, RecebimentoDoPedidoTela } from "@/lib/compras/pedido";
 
@@ -321,7 +321,8 @@ function DevolverFornecedor({ pedidoId, recebimento, onFechar, onFeito }: { pedi
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const valor = recebimento.itens.reduce((s, i) => s + (num(qtds[i.id] ?? "") || 0) * i.custoUnitario, 0);
+  const valor = valorDaDevolucao(recebimento.itens.map((i) => ({ ...i, devolver: Math.max(0, num(qtds[i.id] ?? "") || 0) })), recebimento);
+  const temConta = recebimento.contas.length > 0;
 
   async function confirmar() {
     const itens = recebimento.itens.map((i) => ({ itemId: i.id, quantidade: num(qtds[i.id] ?? "") })).filter((i) => i.quantidade !== 0);
@@ -335,7 +336,7 @@ function DevolverFornecedor({ pedidoId, recebimento, onFechar, onFeito }: { pedi
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível devolver."); return; }
-      toast(`Devolvido ao fornecedor: ${formatarMoeda(d.valorDevolvido)}, abatido das parcelas em aberto.`, "sucesso");
+      toast(`Devolvido ao fornecedor: ${formatarMoeda(d.valorDevolvido)}${d.abatimentos?.length ? ", abatido das parcelas em aberto" : ""}.`, "sucesso");
       onFeito();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
   }
@@ -343,7 +344,7 @@ function DevolverFornecedor({ pedidoId, recebimento, onFechar, onFeito }: { pedi
   return (
     <Modal aberto onFechar={onFechar} titulo="Devolver ao fornecedor" tamanho="md">
       <div className="p-5 space-y-3" data-modal-devolver-fornecedor>
-        <p className="text-xs text-ink-muted">Sai do estoque pelo custo da compra; o valor abate as parcelas em aberto.</p>
+        <p className="text-xs text-ink-muted">Sai do estoque pelo custo da compra{temConta ? "; o valor abate as parcelas em aberto" : ". Esta compra não gerou conta a pagar"}.</p>
         <ul className="space-y-2">
           {recebimento.itens.map((i) => {
             const pode = Math.round((i.quantidade - i.devolvido) * 10_000) / 10_000;
@@ -359,7 +360,7 @@ function DevolverFornecedor({ pedidoId, recebimento, onFechar, onFeito }: { pedi
         <FormField label="Motivo" required>
           <Input value={motivo} onChange={(e) => { setMotivo(e.target.value); setErro(""); }} maxLength={500} placeholder="Ex.: peça com defeito" data-motivo-devolver />
         </FormField>
-        <p className="text-sm text-ink">Valor devolvido: <span className="font-semibold tabular-nums" data-valor-devolver>{formatarMoeda(Math.round(valor * 100) / 100)}</span></p>
+        <p className="text-sm text-ink">Valor devolvido: <span className="font-semibold tabular-nums" data-valor-devolver>{formatarMoeda(valor)}</span></p>
         {erro && <p role="alert" className="text-sm text-atrasado">{erro}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onFechar}>Voltar</Button>
