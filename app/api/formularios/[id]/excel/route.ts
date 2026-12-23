@@ -28,7 +28,6 @@ export async function GET(_: NextRequest, { params }: Params) {
   const respostas = await prisma.respostaFormularioEquipamento.findMany({
     where: { empresaId, formularioId: id },
     orderBy: { respondidoEm: "desc" },
-    take: 50_000,
     select: {
       atividadeId: true, equipamentoId: true, campoId: true, resposta: true, arquivoUrl: true, respondidoEm: true,
       equipamento: { select: { nome: true, marca: true, modelo: true, capacidade: true, tipo: true, tipoEquipamento: { select: { nome: true } } } },

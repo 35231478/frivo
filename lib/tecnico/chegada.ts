@@ -7,13 +7,14 @@
  *
  *   antes         — agendada, nenhum toque hoje: o card só se lê (expande); a OS não abre
  *   a-caminho     — tocou "A caminho" hoje: idem, falta o "Cheguei"
- *   chegou        — tocou "Cheguei" hoje: a OS abre (ainda "Agendada" até a 1ª gravação)
+ *   chegou        — tocou "Cheguei" hoje, ou ontem e a meia-noite passou (chegadaAberta): a OS abre (ainda "Agendada"
+ *                   até a 1ª gravação)
  *   em-andamento  — já tem gravação (de hoje ou de outro dia): a OS abre direto, sem "Cheguei" de novo
  *   concluida / cancelada — abre para leitura
  *
- * A trava vale para a atividade AGENDADA: é o "Cheguei" de HOJE que abre a porta.
+ * A trava vale para a atividade AGENDADA: é o "Cheguei" desta visita que abre a porta.
  */
-import { aplicarToque, avisoDoDia, juntarAvisos, type AvisoClienteRetrato, type AvisosTela } from "@/lib/tecnico/aviso-cliente";
+import { aplicarToque, avisoDoDia, chegadaAberta, juntarAvisos, type AvisoClienteRetrato, type AvisosTela } from "@/lib/tecnico/aviso-cliente";
 import { estadoDaAtividade, naoAtendido } from "@/lib/tecnico/offline/estado";
 import { linhaDoEquipamento, ordemNoApp, textoCurto } from "@/lib/tecnico/equipamento-na-lista";
 import type { CartaoTela, EquipamentoTela, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
@@ -60,16 +61,16 @@ export function equipamentosResolvidos(lista: readonly EquipamentoTela[]): { tot
 }
 const resolvido = (e: EquipamentoTela) => (e.feito && e.completo) || naoAtendido(e);
 
-/** A execução da OS abre? Agendada só depois do "Cheguei" de hoje; qualquer outra situação, sim. */
-export function podeEntrar(status: string, avisos: AvisosTela | null | undefined, agora: number = Date.now()): boolean {
-  return status !== "AGENDADA" || !!avisoDoDia(avisos, "CHEGOU", agora);
+/** A execução da OS abre? Agendada só depois do "Cheguei"; qualquer outra situação, sim. `dia` = o dia agendado */
+export function podeEntrar(status: string, avisos: AvisosTela | null | undefined, agora: number = Date.now(), dia: string | null = null): boolean {
+  return status !== "AGENDADA" || !!chegadaAberta(avisos, dia, agora);
 }
 
-export function estadoDoCartao(status: string, avisos: AvisosTela | null | undefined, agora: number = Date.now()): EstadoCartao {
+export function estadoDoCartao(status: string, avisos: AvisosTela | null | undefined, agora: number = Date.now(), dia: string | null = null): EstadoCartao {
   if (status === "CONCLUIDA") return "concluida";
   if (status === "CANCELADA") return "cancelada";
   if (status !== "AGENDADA") return "em-andamento";
-  if (avisoDoDia(avisos, "CHEGOU", agora)) return "chegou";
+  if (chegadaAberta(avisos, dia, agora)) return "chegou";
   return avisoDoDia(avisos, "A_CAMINHO", agora) ? "a-caminho" : "antes";
 }
 
@@ -91,12 +92,12 @@ export function situacaoDoCartao(
   const status = aEnviar.some((o) => o.tipo === "concluir") ? "CONCLUIDA" : aEnviar.some((o) => o.tipo === "iniciar") && base === "AGENDADA" ? "EM_ANDAMENTO" : base;
   let avisos = juntarAvisos(c.avisos, g?.avisos);
   for (const o of minhas) if (o.tipo === "avisoCliente") avisos = aplicarToque(avisos, o.dados.evento, o.em ?? o.criadoEm);
-  const estado = estadoDoCartao(status, avisos, agora);
+  const estado = estadoDoCartao(status, avisos, agora, c.dia ?? null);
   return {
     status, aEnviar: aEnviar.length, avisos, estado,
     /** A OS abre ao tocar no card? */
     entra: estado !== "antes" && estado !== "a-caminho",
     aCaminho: avisoDoDia(avisos, "A_CAMINHO", agora),
-    chegou: avisoDoDia(avisos, "CHEGOU", agora),
+    chegou: status === "AGENDADA" ? chegadaAberta(avisos, c.dia ?? null, agora) : avisoDoDia(avisos, "CHEGOU", agora),
   };
 }

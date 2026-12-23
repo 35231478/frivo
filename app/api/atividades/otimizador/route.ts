@@ -46,7 +46,6 @@ export async function GET(req: NextRequest) {
       },
     },
     orderBy: [{ dataAgendada: "asc" }, { id: "asc" }],
-    take: 500,
   });
 
   const rotas = rotasDoDia(atividades.map((a) => ({

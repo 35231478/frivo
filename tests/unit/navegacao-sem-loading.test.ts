@@ -1,4 +1,7 @@
 /**
+ * 23/12: OS, Contratos e Financeiro também (OS perdia 1 clique em 10, e o esqueleto atrasava a abertura no celular,
+ * docs/varredura/velocidade.md). Pelo menu, o esqueleto deles vem de components/layout/esqueleto-do-menu.tsx.
+ *
  * VO-07 (cobertura do operacional): no build de produção, parte dos cliques que só trocam parâmetros da URL não
  * fazia nada. Isso valia para o cabeçalho ordenável, os filtros, a página e o mês da Agenda. Medido na base de QA,
  * com 10 cliques no cabeçalho: Orçamentos perdia 9, Equipamentos 6, Clientes 4 e Estoque 7 de 8. Na navegação crua
@@ -18,7 +21,7 @@ import path from "node:path";
 
 const DASH = path.resolve(__dirname, "../../app/(dashboard)");
 // Obras (VO-31, varredura de 22/12): 10 de 10 cliques no cabeçalho perdidos no build da master, com o loading.tsx
-const ROTAS = ["orcamentos", "clientes", "equipamentos", "estoque", "calendario", "dashboard", "projetos"];
+const ROTAS = ["orcamentos", "clientes", "equipamentos", "estoque", "calendario", "dashboard", "projetos", "ordens", "contratos"];
 
 describe("rotas que navegam por parâmetro da URL não têm loading.tsx (VO-07)", () => {
   for (const r of ROTAS) {
@@ -27,4 +30,8 @@ describe("rotas que navegam por parâmetro da URL não têm loading.tsx (VO-07)"
       expect(fs.existsSync(path.join(DASH, r, "loading.tsx")), `app/(dashboard)/${r}/loading.tsx`).toBe(false);
     });
   }
+  it("/financeiro: nenhuma das telas dele tem loading.tsx (extrato, contas, conciliação, Faturar)", () => {
+    const achados = (fs.readdirSync(path.join(DASH, "financeiro"), { recursive: true }) as string[]).filter((f) => path.basename(f) === "loading.tsx");
+    expect(achados).toEqual([]);
+  });
 });

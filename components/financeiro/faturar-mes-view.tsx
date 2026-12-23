@@ -136,7 +136,7 @@ function BlocoCliente({ cliente, marcadas, setMarcadas }: {
 
 function textoNota(f: FaturaGerada) {
   if (f.caminho === "aprovacao") return "Enviada para o cliente aprovar";
-  if (f.nota === "autorizada") return "Nota autorizada";
+  if (f.nota === "autorizada") return "Nota emitida";
   if (f.nota === "enviada") return "Nota enviada à prefeitura";
   return "Nota não emitida";
 }

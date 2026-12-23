@@ -3,6 +3,8 @@
 import type { ReactNode } from "react";
 import { useSelectedLayoutSegments } from "next/navigation";
 import { larguraDoConteudo } from "@/lib/layout/largura-conteudo";
+import { cn } from "@/lib/utils";
+import { EsqueletoDoMenu, useEsqueletoDoMenu } from "@/components/layout/esqueleto-do-menu";
 import { MemoriaDaOrigem } from "@/components/ui/memoria-da-origem";
 
 /**
@@ -17,5 +19,13 @@ import { MemoriaDaOrigem } from "@/components/ui/memoria-da-origem";
 export function LarguraConteudo({ children }: { children: ReactNode }) {
   const largura = larguraDoConteudo(useSelectedLayoutSegments());
   // A memória da origem: o X da tela cheia (components/ui/tela-cheia.tsx) volta para a tela de onde a pessoa veio
-  return <div data-largura-conteudo={largura}><MemoriaDaOrigem />{children}</div>;
+  // A tela de baixo continua montada, só escondida: se a navegação não acontecer, ela volta como estava
+  const esqueleto = useEsqueletoDoMenu();
+  return (
+    <div data-largura-conteudo={largura} className={cn(esqueleto && "[&>*:not([data-esqueleto-menu])]:!hidden") || undefined}>
+      <MemoriaDaOrigem />
+      {esqueleto && <EsqueletoDoMenu {...esqueleto} />}
+      {children}
+    </div>
+  );
 }

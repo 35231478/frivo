@@ -314,7 +314,7 @@ export function CampoFormulario({ campo: c, valor, somenteLeitura, onSalvar }: {
       {c.tipo === "ASSINATURA" && <Input defaultValue={v} disabled={somenteLeitura} placeholder="Nome de quem assina" aria-label={c.label}
         onBlur={(e) => { if (e.target.value !== v) onSalvar({ resposta: e.target.value, arquivoUrl: e.target.value }); }} />}
       {c.tipo === "SIM_NAO" && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {respostasSimNao(c).map((op) => (
             <button key={op} type="button" disabled={somenteLeitura} aria-pressed={v === op} onClick={() => onSalvar({ resposta: op })} data-resposta-sim-nao={op}
               className={cn("px-4 py-2 rounded-lg text-sm font-medium border", v === op ? (op === ATENCAO ? "bg-atencao border-atencao text-white" : "bg-primary-600 border-primary-600 text-white") : "bg-white border-surface-border text-ink-muted")}>{op}</button>

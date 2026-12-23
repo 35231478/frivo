@@ -72,7 +72,6 @@ export async function GET(_: NextRequest, { params }: Params) {
   const daUnidade = await prisma.equipamento.findMany({
     where: { empresaId, ativo: true, ...(unidadeId ? { unidadeId } : { unidade: { clienteId } }) },
     orderBy: [{ localizacao: "asc" }, { nome: "asc" }],
-    take: 300,
     // app-07: criadoEm ordena as sugestões de Sala e Setor (os usados por último primeiro)
     select: { ...SELECT_EQUIP_EXECUCAO, criadoEm: true, qrcode: { select: { tokenPublico: true, codigo: true } } },
   });
@@ -254,6 +253,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     materialPadrao,
     continuidade,
     antes,
+    // Frivo IA: "Contar o que foi feito" (null = o botão some), lido junto com as fichas
     contar,
     fichas,
     // A9: "Quem está com você hoje?" (lido junto com o material padrão e as fichas): `eu` é quem está com o aparelho

@@ -34,10 +34,17 @@ import { faturarEsperaConferencia, situacaoConferir } from "@/lib/os/conferencia
 import { contarFormulariosDaOs } from "@/lib/os/formularios-server";
 import { faturaSemValor, orcamentosVisiveis, veCobrancaDaOs } from "@/lib/os/valores-visiveis";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
+import { osPronta } from "@/lib/os/os-antes-da-lista";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
-export default async function OsDetalhePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; conferir?: string }> }) {
+type PropsOs = { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; conferir?: string }> };
+
+export default async function OsDetalhePage(props: PropsOs) {
+  try { return await paginaDaOs(props); } finally { osPronta(); }
+}
+
+async function paginaDaOs({ params, searchParams }: PropsOs) {
   const { id } = await params;
   const { aba, conferir } = await searchParams;
   const session = await exigirSessao();
@@ -91,7 +98,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
           // D1: as pausas (a aberta vira "Pausada — motivo — há X h"; todas descontam do tempo de execução)
           pausas: { orderBy: { inicio: "asc" }, select: { id: true, motivo: true, impedimento: true, inicio: true, fim: true, observacao: true, naoConcluida: true } },
         },
-        orderBy: { criadoEm: "asc" },
+        orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
       },
       itensOrcamento: { orderBy: [{ ordem: "asc" }, { id: "asc" }], include: { materiais: { orderBy: { ordem: "asc" }, include: { separadoPor: { select: { nome: true } }, consumidoPor: { select: { nome: true } }, devolvidoPor: { select: { nome: true } } } }, material: { select: { osItemId: true } }, produto: { select: { controlaEstoque: true, unidade: true } } } },
       // Medições OFICIAIS em que a OS entrou (itens de medição → Medicao); a antiga
@@ -110,16 +117,16 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
       // Serviços adicionais pedidos na visita (app do técnico): destacados para o escritório decidir a cobrança
       servicosAdicionais: {
         where: { atividade: { status: { not: "CANCELADA" } } },
-        orderBy: { criadoEm: "asc" },
+        orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
         select: {
           id: true, descricao: true, statusCobranca: true, valor: true, criadoEm: true, atividade: { select: { titulo: true } },
           // Ficha da OS (parte 2): o adicional aparece no equipamento da visita
           atividadeId: true, equipamentoId: true,
           equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true } }, criadoPor: { select: { nome: true } },
-          fotos: { orderBy: { criadoEm: "asc" }, select: { id: true } },
+          fotos: { orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true } },
         },
       },
-      historico: { include: { usuario: { select: { nome: true } } }, orderBy: { criadoEm: "desc" } },
+      historico: { include: { usuario: { select: { nome: true } } }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }] },
       // Etapas com prazo (modelos de etapas): o Resumo conta as atrasadas e traz a gestão (cartão "Etapas com prazo")
       prazos: { select: { id: true, status: true } },
       orcamentos: {

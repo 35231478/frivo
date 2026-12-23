@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { calcularVencimento } from "@/lib/medicao-helpers";
 import { comPrecoAprovado, itensFaturaveisDaOs, type itensFaturaveisDasOs, orcamentoJaFaturado, osJaFaturada, travarParaFaturar } from "@/lib/faturamento-os";
 import { detalheSoEstaParcela } from "@/lib/contratos/valor-contrato";
-import { valoresPrevistos as previstosDosContratos, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
+import { valoresPrevistos as previstosDosContratos, valoresVigentes, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
 import { descricaoDaLinha, itensDaCobranca, mensalidadePrevista } from "@/lib/contratos/itens";
 import { camposDaCobranca, descricaoDaCobranca, passoCobranca, rotuloReferencia, valorMensalDe, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
 import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
@@ -221,6 +221,7 @@ export interface PreCargaFatura {
   /** Os itens gravados de cada contrato e a parcela prevista da competência (a que não tem fica fora do mapa) */
   itensContratos: Map<string, ContratoItem[]>;
   previstos: Map<string, number>;
+  vigente: Awaited<ReturnType<typeof valoresVigentes>>;
   /** Os orçamentos aprovados (tipo comum, da empresa) ainda não faturados */
   orcamentos: Map<string, Prisma.OrcamentoGetPayload<{ select: typeof SELECT_ORC }> & { clienteId: string }>;
 }
@@ -257,11 +258,14 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
   // proporção; a sobra de centavo vai para a maior linha, nunca para o desconto (mensalidadePrevista)
   const previstos = lidos ? pre!.previstos : await valoresPrevistos(o.contratos.map((c) => c.id), ano, mes);
   let descontoContratos = 0;
+  const vigente = lidos ? pre!.vigente : await valoresVigentes(prisma, o.contratos); // sem previsão: o valor do contrato naquele mês
   for (const ct of o.contratos) {
     if (valorMensalDe(ct) <= 0) continue;
+    const noMes = vigente(ct.id, ano, mes);
     const { linhas, desconto } = mensalidadePrevista(
       itensDaCobranca({ ...ct, itens: itensGravados.filter((i) => i.contratoId === ct.id) }),
-      { tipo: ct.descontoTipo, valor: ct.desconto != null ? Number(ct.desconto) : null }, previstos.get(ct.id),
+      { tipo: ct.descontoTipo, valor: ct.desconto != null ? Number(ct.desconto) : null },
+      previstos.get(ct.id) ?? (noMes !== valorMensalDe(ct) ? noMes : null),
     );
     descontoContratos += desconto;
     if (desconto) descontoPorGrupo.set(`contrato:${ct.id}`, desconto);
@@ -462,8 +466,9 @@ export async function gerarMedicaoDeContratos(o: EntradaFatura): Promise<Resulta
 
     // C6/D3: a medição É a cobrança da previsão — liga a conta PREVISTO de cada contrato (sem criar
     // conta nova). Competência sem previsão (contrato antigo): cria uma já ligada. Segue PREVISTO até a aprovação/NF.
+    const vigente = await valoresVigentes(tx, o.contratos);
     for (const ct of o.contratos) {
-      const valorCt = valorMensalDe(ct);
+      const valorCt = valorMensalDe(ct) > 0 ? vigente(ct.id, ano, mes) : 0;
       if (valorCt <= 0) continue;
       const previsao = await tx.contaReceber.findFirst({ where: { contratoId: ct.id, refAno: ano, refMes: mes, status: "PREVISTO", medicaoId: null } });
       if (previsao) {

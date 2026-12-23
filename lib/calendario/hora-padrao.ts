@@ -25,9 +25,9 @@ export const horaPadraoAgendaSchema = z.object({
   horaPadrao: z.string().regex(HORA, "Informe a hora no formato hh:mm (00:00 a 23:59)."),
 });
 
-/** Separa os cartões do dia: com hora marcada e "a definir horário" (a ordem de cada grupo fica como veio) */
-export function separarPorHorario<T extends { hora: string | null }>(cards: T[]): { comHora: T[]; aDefinir: T[] } {
-  return { comHora: cards.filter((c) => !!c.hora), aDefinir: cards.filter((c) => !c.hora) };
+/** Separa os cartões do dia: com hora marcada (ou em curso desde outro dia) e "a definir horário" (a ordem de cada grupo fica como veio) */
+export function separarPorHorario<T extends { hora: string | null; desde?: string | null }>(cards: T[]): { comHora: T[]; aDefinir: T[] } {
+  return { comHora: cards.filter((c) => !!c.hora || !!c.desde), aDefinir: cards.filter((c) => !c.hora && !c.desde) };
 }
 
 /**

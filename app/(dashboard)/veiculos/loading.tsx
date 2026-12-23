@@ -1,8 +1,6 @@
 import { SkeletonHeader, SkeletonCards, SkeletonTable } from "@/components/ui/skeleton";
-import { segurarEsqueleto } from "@/lib/ui/segurar-esqueleto";
 
-export default async function Loading() {
-  await segurarEsqueleto();
+export default function Loading() {
   return (
     <div className="space-y-6">
       <SkeletonHeader />

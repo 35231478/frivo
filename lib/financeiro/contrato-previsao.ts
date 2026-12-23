@@ -248,6 +248,8 @@ export type PrevisaoAberta = { id: string; refAno: number | null; refMes: number
 export type PlanoSincronizacao = {
   atualizar: { id: string; valor?: number; dataVencimento?: Date; detalhe: string }[];
   cancelar: { id: string; motivo: string }[];
+  /** Reajuste: as parcelas com valor combinado só para elas, que ficaram como estavam */
+  preservadas: number;
 };
 
 /**
@@ -256,6 +258,8 @@ export type PlanoSincronizacao = {
  * Da competência corrente em diante → acompanha o valor e/ou o vencimento novos, só no que
  * mudou no contrato (o ajuste feito à mão numa previsão não é desfeito por outra edição).
  * Competências passadas ainda abertas ficam como estão (o mês antigo não é reprecificado).
+ * `reajuste`: o valor novo só alcança as competências de `desde` em diante, e a parcela que não estava no valor anterior
+ * do contrato (combinado só para ela) fica como está.
  */
 export function planoSincronizacao(
   previsoes: PrevisaoAberta[],
@@ -263,8 +267,9 @@ export function planoSincronizacao(
   mudou: { valor: boolean; vencimento: boolean },
   hoje: { ano: number; mes: number },
   diaCliente?: number | null,
+  reajuste?: { desde: { ano: number; mes: number }; valorAnterior: number },
 ): PlanoSincronizacao {
-  const plano: PlanoSincronizacao = { atualizar: [], cancelar: [] };
+  const plano: PlanoSincronizacao = { atualizar: [], cancelar: [], preservadas: 0 };
   const valor = valorMensalDe(contrato);
   for (const p of previsoes) {
     if (p.refAno == null || p.refMes == null) continue; // conta antiga sem competência: não é nossa
@@ -281,7 +286,10 @@ export function planoSincronizacao(
     if (p.refAno * 12 + p.refMes < hoje.ano * 12 + hoje.mes) continue;
     const partes: string[] = [];
     const item: PlanoSincronizacao["atualizar"][number] = { id: p.id, detalhe: "" };
-    if (mudou.valor && centavos(p.valor) !== centavos(valor)) {
+    const alcanca = !reajuste || p.refAno * 12 + p.refMes >= reajuste.desde.ano * 12 + reajuste.desde.mes;
+    const combinado = !!reajuste && centavos(p.valor) !== centavos(reajuste.valorAnterior);
+    if (mudou.valor && alcanca && centavos(p.valor) !== centavos(valor)) {
+      if (combinado) { plano.preservadas++; continue; }
       item.valor = valor;
       partes.push(`valor ${formatarMoeda(Number(p.valor))} → ${formatarMoeda(valor)}`);
     }
