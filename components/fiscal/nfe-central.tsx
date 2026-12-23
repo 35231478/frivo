@@ -224,10 +224,13 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
             rotulo={emAberto ? (dados.total === 1 ? "orçamento" : "orçamentos") : dados.total === 1 ? "nota" : "notas"} />
         </div>
       </div>
+      {/* Fora do espaço entre os blocos: a margem dele descia o fundo da janela e deixava uma faixa clara no alto */}
+      <div className="contents">
       {devolver && <DevolverNfe notaId={devolver.id} rotulo={rotuloSerieNf(devolver.serie, devolver.numero)} onFechar={() => setDevolver(null)} onPronto={() => { setDevolver(null); router.refresh(); }} />}
       {email && <EnviarNfeEmail nota={email} aberto onFechar={() => setEmail(null)} />}
       {evento && <CancelarNfe nota={evento.nota} aberto={evento.tipo === "cancelar"} onFechar={() => setEvento(null)} onPronto={aoEvento} />}
       {evento && <CartaCorrecaoNfe nota={evento.nota} aberto={evento.tipo === "corrigir"} onFechar={() => setEvento(null)} onPronto={aoEvento} />}
+      </div>
     </div>
   );
 }

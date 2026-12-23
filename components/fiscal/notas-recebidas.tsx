@@ -91,12 +91,14 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
         ) : null}
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} />
+      <div className="contents">
       {podeXml && (
         <Drawer aberto={importando} onFechar={() => setImportando(false)} titulo="Importar NF de compra">
           <ImportarNota />
         </Drawer>
       )}
       {reprocessando && <ReprocessarChaves onFechar={() => setReprocessando(false)} />}
+      </div>
     </>
   );
 }

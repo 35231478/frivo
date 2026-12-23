@@ -147,7 +147,7 @@ describe.skipIf(!URL_PG)("NF-e: devolução, cancelar com a venda, prévia e con
     expect(env.itens).toHaveLength(1);
     expect(env.itens[0]).toMatchObject({ cfop: "1202" });
     const n = await prisma.notaFiscalProduto.findUnique({ where: { id: d.corpo.nota.id }, include: { itens: true } });
-    expect(n).toMatchObject({ entrada: true, finalidade: "4", notaReferenciadaId: v.id, orcamentoId: null, contaReceberId: null });
+    expect(n).toMatchObject({ entrada: true, finalidade: 4, notaReferenciadaId: v.id, orcamentoId: null, contaReceberId: null });
     expect([n.valorProdutos, n.valorFrete, n.valorTotal].map(Number)).toEqual([450, 4.5, 454.5]);
     expect(n.informacoesComplementares).toMatch(/^Devolução parcial da NF-e/);
     expect(await estado(v)).toEqual(antes);

@@ -19,7 +19,7 @@ import { Stamp,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
-  History, ShieldCheck, FolderArchive, Inbox,
+  History, ShieldCheck, FileInput, FolderArchive, Inbox,
   Target,
   BarChart3,
 } from "lucide-react";
@@ -127,7 +127,7 @@ const OPERACIONAL: Secao[] = [
           { href: "/estoque", icone: Package, label: "Saldos e extrato" },
           // "Estoque › Visualizar" escrito aqui: a rota não tem módulo no portão (o contador entra por "Financeiro › Fiscal")
           // Notas recebidas é aba de Notas de compra (como no Conta Azul), aqui e no Financeiro
-          { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "estoque", abas: [
+          { href: "/estoque/notas", icone: FileInput, label: "Notas de compra", modulo: "estoque", abas: [
             { href: "/financeiro/notas-recebidas", modulo: "financeiro" },
           ] },
           // Junção 16/12: A separar e A devolver são as duas filas de OS de quem separa material, abas da mesma tela
@@ -205,7 +205,7 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro/notas-fiscais", icone: FileText, label: "Notas fiscais", modulo: "financeiro", acao: "fiscal" },
       // Notas de compra: a mesma tela do Estoque, para quem cuida do fiscal (o contador também). Notas recebidas (a busca
       // automática das NFS-e e NF-e) é aba dela, como no Conta Azul (linha 436 das diferenças)
-      { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "financeiro", acao: "fiscal", abas: [
+      { href: "/estoque/notas", icone: FileInput, label: "Notas de compra", modulo: "financeiro", acao: "fiscal", abas: [
         { href: "/financeiro/notas-recebidas", modulo: "financeiro" },
       ] },
       // Importações (21/12, paridade com o Conta Azul): a fila única dos documentos de despesa (PDF, foto, XML)
