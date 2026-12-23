@@ -62,7 +62,7 @@ describe("app do gestor: toque de 44 px no topo do celular", () => {
   const CEL = "max-lg:min-w-11 max-lg:min-h-11";
   it("sino, Sair e conversas têm 44 px só abaixo do lg; a lupa (só no celular) usa o touch-target", () => {
     const h = ler("components/layout/header.tsx");
-    expect(h).toMatch(new RegExp(`transition-colors ${CEL}[^"]*"\\s*title="Alertas"`));
+    expect(h).toMatch(new RegExp(`transition-colors ${CEL}[^"]*"\\s*title="Notificações"`));
     expect(h).toMatch(new RegExp(`p-2 rounded-lg ${CEL}[^"]*"\\s*title="Sair" aria-label="Sair"`));
     expect(ler("components/chat/icone-conversas.tsx")).toContain(CEL);
     expect(ler("components/layout/busca-global.tsx")).toMatch(/className="md:hidden p-2 touch-target/);
