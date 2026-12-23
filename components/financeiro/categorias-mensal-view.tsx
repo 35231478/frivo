@@ -83,7 +83,7 @@ export function CategoriasMensalView(p: CategoriasMensalViewProps) {
       </div>
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-categorias-mes>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} dica="No realizado, pela data do recebimento ou do pagamento; no previsto, pelo vencimento das contas." />
+        <BarraPeriodo periodo={p.periodo} navegar={navegar} dica="No realizado, pela data do recebimento ou do pagamento; no previsto, pela data de previsão ou de vencimento." />
         <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />
         <Alternar itens={TIPOS_CATEGORIAS_MES} atual={p.tipo} rotulo={(v) => ROTULO_TIPO_CATEGORIAS[v]} aoEscolher={(v) => navegar({ tipo: v === "receitas" ? null : v })} dado="tipo-categorias" />
         <Alternar itens={LADOS_ANALISE} atual={p.lado} rotulo={(v) => ROTULO_LADO[v]} aoEscolher={(v) => navegar({ lado: v === "previsto" ? v : null })} dado="lado-categorias" />

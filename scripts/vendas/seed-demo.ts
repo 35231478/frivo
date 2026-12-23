@@ -434,7 +434,7 @@ async function main() {
     // Histórico: a compra, as saídas para OS e o saldo de hoje
     const entrada = p.saldo + entre(2, 8);
     await prisma.movimentacaoEstoque.create({ data: { empresaId, produtoId: prod.id, tipo: "ENTRADA", origem: "COMPRA", quantidade: dec(entrada), saldoApos: dec(entrada), custoUnitario: dec(p.custo), usuarioId, data: quando(inicioDoMes - 20, 10), observacao: "Entrada por NF de compra" } });
-    await prisma.movimentacaoEstoque.create({ data: { empresaId, produtoId: prod.id, tipo: "SAIDA", origem: "OS", quantidade: dec(entrada - p.saldo), saldoApos: dec(p.saldo), usuarioId, data: quando(-entre(1, 12), 16), observacao: "Consumo em OS" } });
+    await prisma.movimentacaoEstoque.create({ data: { empresaId, produtoId: prod.id, tipo: "SAIDA", origem: "OS", quantidade: dec(p.saldo - entrada), saldoApos: dec(p.saldo), usuarioId, data: quando(-entre(1, 12), 16), observacao: "Consumo em OS" } });
   }
 
   /**

@@ -380,7 +380,8 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   const cadastro = periodoInstanteBR(sp.cadDe, sp.cadAte);
   if (cadastro) and.push({ criadoEm: cadastro });
   const previsao = periodoDiaCivil(sp.prevDe, sp.prevAte);
-  if (previsao) and.push({ previsaoRecebimento: previsao });
+  // A conta sem previsão vale pelo vencimento, como no Conta Azul e no Previsto do Fluxo de caixa mensal
+  if (previsao) and.push({ OR: [{ previsaoRecebimento: previsao }, { previsaoRecebimento: null, dataVencimento: previsao }] });
   // Como o "Recebido este mês" do painel: o recebimento gravado com hora vale pelo dia de Brasília
   const recebimento = faixasDiaOuInstante(lerPeriodo({ de: sp.recDe, ate: sp.recAte }, agora, { padrao: "todos" }));
   if (recebimento) and.push(condRecebidaNoPeriodo(recebimento));
@@ -671,7 +672,8 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   const cadastro = periodoInstanteBR(sp.cadDe, sp.cadAte);
   if (cadastro) porRateio.push({ criadoEm: cadastro });
   const previsao = periodoDiaCivil(sp.prevDe, sp.prevAte);
-  if (previsao) porRateio.push({ previsaoPagamento: previsao });
+  // A conta sem previsão vale pelo vencimento, como no receber
+  if (previsao) porRateio.push({ OR: [{ previsaoPagamento: previsao }, { previsaoPagamento: null, dataVencimento: previsao }] });
   // Como no "Recebimento" do receber: a conta que teve pagamento no período, o parcial também; o estornado não
   const pagamento = periodoDiaCivil(sp.pagDe, sp.pagAte);
   if (pagamento) porRateio.push({ OR: [{ dataPagamento: pagamento }, { pagamentos: { some: { dataPagamento: pagamento, estornadoEm: null } } }] });

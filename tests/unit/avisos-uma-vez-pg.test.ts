@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS, permissoesTotais } from "@/lib/permissoes";
+import { chaveDiaBR } from "@/lib/fuso";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_avisos_uma_vez_${process.pid}`;

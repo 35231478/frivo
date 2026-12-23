@@ -166,7 +166,10 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     // A gaveta conta a história dos dois lados
     const det = await chamar("contas-receber/[id]", "GET", { id: ps[0].id });
     expect(det.json.renegociacao).toMatchObject({ id: nova.id, numero: nova.numero, total: 1160, saldo: 1100, juros: 50, multa: 20, desconto: 10, recebido: 0, motivoNaoDesfazer: null });
-    expect(det.json.renegociacao.originais).toEqual([{ id: a.id, numero: a.numero, saldo: 600, recebido: 400 }, { id: b.id, numero: b.numero, saldo: 500, recebido: 0 }]);
+    expect(det.json.renegociacao.originais).toMatchObject([{ id: a.id, numero: a.numero, saldo: 600, recebido: 400 }, { id: b.id, numero: b.numero, saldo: 500, recebido: 0 }]);
+    // A competência passa a ser a data da renegociação; a resposta não traz aviso, porque nenhum mês está fechado
+    expect(det.json.renegociacao.originais.map((o: any) => o.competencia)).toEqual([r.json.competencia.data, r.json.competencia.data]);
+    expect(r.json.competencia).toMatchObject({ mantidas: [], aviso: null });
     const detA = await chamar("contas-receber/[id]", "GET", { id: a.id });
     expect(detA.json.renegociadaEm).toMatchObject({ id: nova.id, numero: nova.numero });
 

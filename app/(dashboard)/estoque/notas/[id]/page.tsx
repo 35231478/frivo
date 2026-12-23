@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { LABELS_FORMA_PAGAMENTO, cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { carregarNota, ErroNota, parcelasDoRascunho } from "@/lib/compras/notas";
-import { chaveDePara, diaNoBrasil, lerNfe, type DuplicataNfe } from "@/lib/compras/nfe";
+import { chaveDePara, custosUnitariosDaNota, diaNoBrasil, lerNfe, type DuplicataNfe } from "@/lib/compras/nfe";
 import { parcelasDaNf } from "@/lib/compras/parcelas";
 import { custosMedios } from "@/lib/estoque/custo";
 import { avisoCusto, formatarFator, formatarPct, mesmaUnidade } from "@/lib/estoque/preco";
@@ -162,12 +162,14 @@ async function itensParaConciliar(empresaId: string, nota: Nota): Promise<ItemCo
   const aprendido = new Map(deParas.map((d) => [d.codigoFornecedor, d]));
   // custo médio de cada produto (fora desta nota): base do aviso "o custo mudou"
   const custos = await custosMedios(empresaId, nota.itens.flatMap((i) => (i.produtoId ? [i.produtoId] : [])), prisma, { excetoNotaId: nota.id });
+  const custosNota = custosUnitariosDaNota(nota.xml);
   return nota.itens.map((i) => {
     const dp = aprendido.get(chaveDePara(i.codigoFornecedor));
     const p = i.produto;
     return {
       id: i.id, numeroItem: i.numeroItem, codigoFornecedor: i.codigoFornecedor, descricaoFornecedor: i.descricaoFornecedor,
       unidade: i.unidade, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario), valorTotal: Number(i.valorTotal),
+      custoUnitario: custosNota.get(i.numeroItem) ?? Number(i.valorUnitario),
       fiscal: { ncm: i.ncm, cest: i.cest, gtin: i.gtin, origemMercadoria: i.origem, unidadeTributavel: i.unidadeTributavel },
       fator: Number(i.fatorConversao),
       fatorAprendido: dp && dp.produtoId === i.produtoId ? { unidade: dp.unidadeOrigem, fator: Number(dp.fatorConversao) } : null,
@@ -219,13 +221,18 @@ async function entradasDaNota(empresaId: string, notaId: string) {
 
 /** Custo da nota ≠ custo médio de antes dela: só aviso (o preço não muda sozinho). Preço definido nesta nota: sem aviso. */
 async function avisosDeCusto(empresaId: string, nota: Nota) {
+  // O custo que entrou no estoque com esta nota, como foi gravado em cada item
+  const entradas = await prisma.movimentacaoEstoque.findMany({
+    where: { empresaId, origem: "COMPRA", refId: nota.id }, select: { observacao: true, custoUnitario: true },
+  });
+  const gravado = new Map(entradas.map((e) => [Number(/· item (\d+)/.exec(e.observacao ?? "")?.[1]), Number(e.custoUnitario)]));
   const comProduto = nota.itens.filter((i) => i.produto && !precoRascunho(i));
   const antes = await custosMedios(empresaId, comProduto.map((i) => i.produtoId!), prisma, { excetoNotaId: nota.id, antesDe: nota.lancadaEm });
   return comProduto.flatMap((i) => {
     const p = i.produto!;
     const a = avisoCusto({
       produtoId: p.id, produto: p.nome, unidade: p.unidade, custoAnterior: antes.get(p.id),
-      custoNovo: Math.round((Number(i.valorUnitario) / Number(i.fatorConversao)) * 1e4) / 1e4,
+      custoNovo: gravado.get(i.numeroItem) ?? Math.round((Number(i.valorUnitario) / Number(i.fatorConversao)) * 1e4) / 1e4,
       preco: p.valorPadrao == null ? null : Number(p.valorPadrao), margemAlvo: p.margemVenda == null ? null : Number(p.margemVenda),
     });
     return a ? [a] : [];

@@ -21,6 +21,8 @@ import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 import type { LinhaRateio } from "@/lib/financeiro/rateio";
 import { faixaDaColuna, FORNECEDOR_DA_CONTA, ondeCompetenciaDaReceita, type Db } from "@/lib/financeiro/movimentos-server";
 import { cardCompetencia, lerOrdem, montarCompetencia, type Competencia, type EncargoCompetencia, type FiltrosCompetencia, type OrdemCompetencia } from "@/lib/financeiro/competencia";
+import { noPeriodo } from "@/lib/financeiro/movimentos";
+import { mudancasDaEmpresa } from "@/lib/financeiro/renegociacao-competencia-server";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 
 const somaCentavos = (valores: readonly unknown[]) => valores.reduce<number>((t, v) => t + Math.round(Number(v) * 100), 0) / 100;
@@ -94,12 +96,16 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
   const dias = periodo.dias;
   const anos = { ...(dias?.de && { gte: Number(dias.de.slice(0, 4)) }), ...(dias?.ate && { lte: Number(dias.ate.slice(0, 4)) }) };
 
+  // O saldo renegociado conta na data da renegociação: entram também as contas de outro mês renegociadas no período
+  const mudancas = await mudancasDaEmpresa(empresaId, db);
+  const renegociadasNoPeriodo = [...mudancas].filter(([, m]) => m.partes.some((x) => noPeriodo(x.dia, dias))).map(([id]) => id);
+
   const [receber, pagar, encargos] = await Promise.all([
     db.contaReceber.findMany({
       where: {
         // O OR da renegociação e o da data, cada um no seu AND
         empresaId, excluidaEm: null, status: { not: "CANCELADO" }, lancamentoId: null,
-        AND: [NAO_E_RENEGOCIACAO, ondeCompetenciaDaReceita(periodo)],
+        AND: [NAO_E_RENEGOCIACAO, renegociadasNoPeriodo.length ? { OR: [ondeCompetenciaDaReceita(periodo), { id: { in: renegociadasNoPeriodo } }] } : ondeCompetenciaDaReceita(periodo)],
       },
       select: {
         id: true, numero: true, descricao: true, valor: true, status: true, dataCompetencia: true, dataVencimento: true, criadoEm: true,
@@ -160,6 +166,7 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
       }),
       valorLancamento: r.status === "PARCELADO" ? somaCentavos(parcelas.map((p) => p.valor)) : null,
     })),
+    mudancas,
     // O pagamento com juros ou desconto muda o total da conta: a competência fica com o valor do lançamento
     despesas: pagar.map(({ parcelas, pagamentos, rateios, ...d }) => ({
       ...d, rateio: classificacaoDoRateio(rateios), nome: fornecedorDaConta(d).nome, valorTotal: valorDoLancamentoPagar({ valorTotal: d.valorTotal, pagamentos }),
