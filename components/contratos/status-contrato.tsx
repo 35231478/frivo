@@ -67,6 +67,13 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
     if (podeMudar && abrirConfirmacaoDe !== statusInicial) abrirConfirmacao(abrirConfirmacaoDe);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abrirConfirmacaoDe]);
+  // Esc fecha o menu, como nos outros menus
+  useEffect(() => {
+    if (!menuAberto) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); setMenuAberto(false); } };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [menuAberto]);
 
   if (!podeMudar) return <PilulaStatusContrato status={status} />;
 

@@ -29,6 +29,7 @@ import { Prisma, type StatusNotaCompra } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { formatarCpfCnpj, formatarData } from "@/lib/utils";
+import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
 import { arred } from "@/lib/estoque/regras";
 import { movimentar } from "@/lib/estoque/servidor";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -673,6 +674,8 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
           descricao: `Compra NF ${nota.numero}/${nota.serie}`,
           ...(parcelas.length > 1 && { parcelaNumero: i + 1, parcelaTotal: parcelas.length }),
           valorTotal: valor, valorPago: 0, saldoRestante: valor, status: "PENDENTE", dataVencimento: new Date(`${p.vencimento}T12:00:00.000Z`),
+          // Competência: a emissão da nota (como no Conta Azul), não o vencimento de cada parcela
+          dataCompetencia: diaCivilDeChave(chaveDiaBR(nota.dataEmissao)),
           notaCompraId: nota.id, pedidoCompraId: pedidoDaConta,
           categoriaId: nota.categoriaId, centroCustoId: nota.centroCustoId, formaPagamento: nota.formaPagamento, contaBancariaId,
           linhaDigitavel: boleto?.ok ? boleto.boleto.linhaDigitavel : null, codigoBarrasBoleto: boleto?.ok ? boleto.boleto.codigoBarras : null,
