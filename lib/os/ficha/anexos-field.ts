@@ -10,8 +10,8 @@ import type { FotoGaleria, DocumentoGaleria } from "@/lib/os/galeria";
 
 export const ANEXOS_MAX = 20;
 
-/** "Lista de anexos (7/20)" */
-export const tituloAnexos = (n: number) => `Lista de anexos (${n}/${ANEXOS_MAX})`;
+/** "Lista de anexos (7/20)". As fotos da execução entram na conta e podem passar de 20: aí, só o total */
+export const tituloAnexos = (n: number) => `Lista de anexos (${n > ANEXOS_MAX ? n : `${n}/${ANEXOS_MAX}`})`;
 
 export interface AceiteComAssinatura { assinatura?: string | null; nome?: string | null; confirmadoEm?: string | Date | null }
 

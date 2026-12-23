@@ -299,6 +299,22 @@ Quem corrige: linhas 20 a 75 e 117 a 121, esta sessão; 1 a 19 e 90 a 116, a ses
 - **Anexos da OS**: vídeo e imagem até 50 MB, documento até 10 MB, em partes, com barra de progresso e "Tentar de novo".
   Sem o armazenamento de arquivos ligado, só até 4 MB, com aviso.
 
+### Lote F2 (linhas 37, 40 a 45, 47 a 50, 52, 54, 55, 57, 59, 60 e 118 a 121)
+
+- **Topo da OS**: Imprimir no Mais opções; o ponto ao lado da aba diz o que está pendente; no celular, o selo de garantia fica
+  numa linha dele. Garantia numa linha só (as outras abrem num clique) e resumo curto: o cliente aparece logo.
+- **Geral**: o aviso de chegada e o "fora do plano" ficam depois das atividades; "Em andamento" em todo lugar; no cartão da
+  atividade, a foto e a estrela do responsável e os outros técnicos.
+- **Vínculos**: vazio com frase e botão no meio; Adicionar vínculo escolhe Ordem de serviço ou Orçamento. Contrato e obra
+  continuam sem ligação por ali: ligar muda a cobrança da OS.
+- **Despesas**: no escritório o comprovante é opcional, com a etiqueta "Sem comprovante"; observação até 5.000 letras, com
+  contador. No app do técnico nada muda.
+- **Anexos**: uma lista só, com Todos, Fotos, Documentos e Relatórios, e "Agrupar por equipamento".
+- **Comentários**: o campo largo do Field, com "Comentar para", Adicionar anexo e Responder. As mensagens continuam em balões.
+- **Histórico**: foto de quem fez, ícone da ação e o registro técnico num clique, para copiar.
+- **Sistema**: o tempo em andamento conta em dias depois de 24 h; empresa nova já nasce com os quadros do relatório ligados;
+  as listas mostram o esqueleto da tela enquanto carregam; o caminho no alto não mostra mais código de endereço.
+
 ## Falta print
 
 O que ainda não apareceu em nenhum print do Field. A comparação dessas telas usa só o padrão geral e fica para a volta
