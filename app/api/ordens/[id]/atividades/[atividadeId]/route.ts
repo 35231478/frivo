@@ -19,7 +19,7 @@ import { CONCLUSAO_MAX, conferirHorarios } from "@/lib/os/ficha/editar-atividade
 import { formatarDataHora } from "@/lib/utils";
 import { diaNoHistorico, mudancasEntre } from "@/lib/os/ficha/historico-field";
 import { ROTULO_ESTADO_ATIVIDADE } from "@/lib/os/estado-atividade";
-import { MSG_USE_REABRIR } from "@/lib/os/reabrir";
+import { concluidaTravada, MSG_CONCLUIDA_PEDE_REABRIR, MSG_USE_REABRIR } from "@/lib/os/reabrir";
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
 
@@ -45,6 +45,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // descarte do que a conclusão gerou e trava do que já saiu da empresa; POST /api/ordens/[id]/reabrir)
   if (existente.status === "CONCLUIDA" && status !== undefined && status !== "CONCLUIDA")
     return NextResponse.json({ erro: MSG_USE_REABRIR }, { status: 409 });
+  // Decisão de 22/12: retomar uma atividade cancelada tira a OS de Concluída, então também pede "Reabrir OS"
+  if (status !== undefined && status !== existente.status && !["CONCLUIDA", "CANCELADA"].includes(status)) {
+    const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { status: true, statusManual: true } });
+    if (os && !os.statusManual && concluidaTravada(os.status, session.user!.permissoes, session.user!.role))
+      return NextResponse.json({ erro: MSG_CONCLUIDA_PEDE_REABRIR }, { status: 403 });
+  }
   if (prazo !== undefined && prazo !== null && prazo !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(String(prazo)))
     return NextResponse.json({ erro: "Prazo inválido." }, { status: 400 });
 

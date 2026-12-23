@@ -108,6 +108,8 @@ describe.skipIf(!URL_PG)("O cliente com a resposta perdida (PostgreSQL real)", (
     await prisma.relatorioOs.create({ data: { id: "rel1", empresaId: "e1", ordemServicoId: "osRel", tokenPublico: "tokrel", numero: "REL-1", mesReferencia: 7, anoReferencia: 2026 } });
     expect((await chamar("publico/relatorios/[token]/aprovar", { token: "tokrel" }, assinatura)).status).toBe(200);
     expect(envios.map((e) => [e.tipo, e.mensagem.titulo])).toContainEqual(["ACEITE", "Relatório aprovado: OS-900"]);
+    // Quem só vê as próprias OS não recebe o aviso das outras: o envio confere pelo registro
+    expect(envios.find((e) => e.chave === "relatorio-aprovado:rel1")).toMatchObject({ registro: { tipo: "ordem", id: "osRel" } });
     expect(await prisma.osHistorico.findFirst({ where: { ordemServicoId: "osRel", acao: "Relatório aprovado pelo cliente" } })).toMatchObject({ detalhes: "Paula Souza" });
     expect(await chamar("publico/relatorios/[token]/aprovar", { token: "tokrel" }, assinatura)).toMatchObject({ status: 409, json: { jaRespondido: true } });
   });

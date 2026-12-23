@@ -18,7 +18,7 @@ import { BuscarLancamento } from "@/components/financeiro/conciliacao/buscar-lan
 import { AvisoBoletoConciliar } from "@/components/financeiro/conciliacao/aviso-boleto";
 import { plural } from "@/lib/texto/plural";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { SEM_PERMISSAO_CONCILIAR, SO_VER_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
+import { SEM_PERMISSAO_CONCILIAR, SEM_PERMISSAO_DESPESA_CONCILIACAO, SEM_PERMISSAO_RECEITA_CONCILIACAO, SO_VER_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
 import {
   avisoAoConciliar, filtrarPendentes, MSG_BOLETO_AO_CONCILIAR, ordenarPendentes, ROTULO_ORDEM, situacaoDoCandidato, temBoletoEmitido, tipoDaLinha,
   type CandidatoFrivo, type FiltroTipoPendente, type LinhaBanco, type OrdemPendentes, type SugestaoLancamento,
@@ -70,7 +70,10 @@ async function enviar(url: string, corpo: unknown): Promise<{ ok: boolean; erro?
 export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, contas, sugestoes = {} }: AbaPendentesProps) {
   const janelas = useJanelasConciliacao();
   // Conciliação PR5: sem "Conciliar extrato", a tela é só para ver (o servidor recusa do mesmo jeito)
-  const podeConc = usePermissoes().pode("financeiro", "conciliar");
+  const permissoes = usePermissoes();
+  const podeConc = permissoes.pode("financeiro", "conciliar");
+  // Caçada CO-1: conciliar sozinho não dá poder de lançar (a receita pede Contas a receber; a despesa, o Fluxo de caixa)
+  const podeLancar = { entrada: permissoes.pode("financeiro", "contasReceber"), saida: permissoes.pode("financeiro", "fluxoCaixa") };
   const onImportar = () => janelas?.abrir("importar");
   const onArquivados = () => janelas?.abrir("arquivados");
   const router = useRouter();
@@ -226,7 +229,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
             {visiveis.map((p) => (
               <ParConciliacao key={p.linha.id} conta={conta} par={{ linha: p.linha, par: parDe(p) }} hoje={hoje} outras={outras}
                 categorias={categorias.itens} fornecedores={fornecedores.itens} centros={centros.itens} aoMudar={atualizar}
-                sugestao={sugestoes[p.linha.id] ?? null} podeConc={podeConc} selecionado={sel.has(p.linha.id)} onSelecionar={() => alternar(p.linha.id)}
+                sugestao={sugestoes[p.linha.id] ?? null} podeConc={podeConc} podeLancar={podeLancar} selecionado={sel.has(p.linha.id)} onSelecionar={() => alternar(p.linha.id)}
                 onBuscar={() => setBuscando(p.linha)} onDesvincular={() => setDispensados((d) => new Set(d).add(p.linha.id))} />
             ))}
           </div>
@@ -237,7 +240,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   );
 }
 
-function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, centros, aoMudar, sugestao, podeConc, selecionado, onSelecionar, onBuscar, onDesvincular }: {
+function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, centros, aoMudar, sugestao, podeConc, podeLancar, selecionado, onSelecionar, onBuscar, onDesvincular }: {
   conta: { id: string; nome: string; ativo: boolean };
   par: ParTela;
   hoje: string;
@@ -249,6 +252,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
   sugestao: SugestaoLancamento | null;
   /** Conciliação PR5: Financeiro › Conciliar extrato (sem ela, Conciliar, Arquivar e Pesquisar ficam travados) */
   podeConc: boolean;
+  podeLancar: { entrada: boolean; saida: boolean };
   selecionado: boolean;
   onSelecionar: () => void;
   onBuscar: () => void;
@@ -265,7 +269,13 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
   const [erros, setErros] = useState<Record<string, string>>({});
   const [ocupado, setOcupado] = useState<"" | "conciliar" | "arquivar">("");
 
-  const pronto = achado ? true
+  // Caçada CO-1: criar (Novo lançamento) ou baixar (conta em aberto) pede o poder de lançar daquele lado; sem ele,
+  // só o lançamento que já foi baixado e a transferência
+  const lanca = entrada ? podeLancar.entrada : podeLancar.saida;
+  const semLancar = entrada ? SEM_PERMISSAO_RECEITA_CONCILIACAO : SEM_PERMISSAO_DESPESA_CONCILIACAO;
+  const bloqueado = !lanca && (achado ? achado.origem === "RECEBER_ABERTA" || achado.origem === "PAGAR_ABERTA" : aba === "novo");
+  const pronto = bloqueado ? false
+    : achado ? true
     : aba === "novo" ? !!descricao.trim() && !!categoriaId && (!entrada || !!contraparteId)
     : !!outraContaId;
 
@@ -331,7 +341,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
 
       {/* Conciliar, no meio (no celular, embaixo do par) */}
       <div className="order-last lg:order-none flex items-center justify-center">
-        <Button onClick={conciliar} loading={ocupado === "conciliar"} disabled={!!ocupado || !pronto || !conta.ativo || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} className="w-full lg:w-auto" data-conciliar>Conciliar</Button>
+        <Button onClick={conciliar} loading={ocupado === "conciliar"} disabled={!!ocupado || !pronto || !conta.ativo || !podeConc} title={!podeConc ? SEM_PERMISSAO_CONCILIAR : bloqueado ? semLancar : undefined} className="w-full lg:w-auto" data-conciliar>Conciliar</Button>
       </div>
 
       {/* Lançamento do Frivo */}
@@ -357,6 +367,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
               <p className="text-sm font-semibold tabular-nums">{valorTexto(achado.valor)}</p>
               {avisoBaixa && <p className="text-xs text-ink-muted" data-aviso-baixa>{avisoBaixa}</p>}
             </div>
+            {bloqueado && <p className="text-xs text-atencao-texto" data-sem-lancar>{semLancar}</p>}
             {temBoletoEmitido(achado) && <AvisoBoletoConciliar contaReceberId={achado.boletoEmitidoContaId!} aoMudar={aoMudar} />}
           </div>
         ) : (
@@ -370,7 +381,9 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
               </div>
               <button type="button" onClick={onBuscar} disabled={!podeConc} className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline disabled:opacity-50 disabled:no-underline" data-buscar-lancamento><Search className="w-3.5 h-3.5" aria-hidden />Pesquisar lançamento</button>
             </div>
-            {aba === "novo" ? (
+            {aba === "novo" && bloqueado ? (
+              <p className="rounded-lg bg-atencao-claro border border-atencao/20 px-3 py-2 text-sm text-atencao-texto" data-sem-lancar>{semLancar}</p>
+            ) : aba === "novo" ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block">
                   <span className="block text-sm font-medium text-ink mb-1">Descrição <span className="text-atrasado">*</span></span>

@@ -44,6 +44,7 @@ interface HeaderProps {
 
 const ROTULOS_ROTA: Record<string, string> = {
   dashboard: "Painel",
+  admin: "Administração",
   projetos: "Obras",
   clientes: "Clientes",
   equipamentos: "Equipamentos",
@@ -318,6 +319,8 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
       {doPainel("despesasDuplicadas")}
       {doPainel("receitasSemNfse")}
       {podeVer("financeiro", "medicoes") && (alertas?.faturasAprovadas ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.faturasAprovadas, alertas?.faturaAprovadaId, (id) => `/financeiro/faturas/${id}`, "/financeiro/contas-receber?fatura=1")} icone={FileCheck2} cor="text-ok" label="Faturas aprovadas pelo cliente" valor={alertas?.faturasAprovadas ?? 0} {...toque("faturasAprovadas")} />}
+      {/* Rotinas: rotina automática com falha, com o que fazer (o administrador) */}
+      {doPainel("rotinasComFalha")}
       {podeVer("financeiro", "medicoes") && (alertas?.faturamentoContratos ?? 0) > 0 && <AlertaItem href="/financeiro/faturamento-contratos?atencao=1" icone={CalendarX2} cor="text-atrasado" label="Faturamento de contrato parado" valor={alertas?.faturamentoContratos ?? 0} {...toque("faturamentoContratos")} />}
       {podeVer("contratos", "editar") && (alertas?.reajustesContrato ?? 0) > 0 && <AlertaItem href="/contratos/reajustes" icone={TrendingUp} cor="text-atencao" label="Reajustes a aplicar" valor={alertas?.reajustesContrato ?? 0} {...toque("reajustesContrato")} />}
       {podeVer("pmoc") && (alertas?.pmocsExpirados ?? 0) > 0 && <AlertaItem href="/pmoc?status=EXPIRADO" icone={ShieldX} cor="text-atrasado" label="PMOC expirados" valor={alertas?.pmocsExpirados ?? 0} {...toque("pmocsExpirados")} />}

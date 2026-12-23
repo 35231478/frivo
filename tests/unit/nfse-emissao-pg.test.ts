@@ -33,6 +33,17 @@ const logar = (permissoes: Permissoes, o: { empresaId?: string; role?: string } 
   sessao.atual = { user: { id: "u1", name: "Ana", email: "a@x.com", empresaId: o.empresaId ?? "e1", role: o.role ?? "OPERADOR", permissoes } };
 };
 
+/* ───────── E-mail (Frente F, item 3b): simulado só nos testes do "Enviar por e-mail" ───────── */
+const correio = vi.hoisted(() => ({ ativo: false, envios: [] as any[] }));
+vi.mock("@/lib/email", async (original) => {
+  const real: any = await original();
+  return { ...real, enviarEmail: vi.fn(async (empresaId: string, p: any) => {
+    if (!correio.ativo) return real.enviarEmail(empresaId, p);
+    correio.envios.push({ empresaId, ...p, anexos: p.anexos?.map((a: any) => [a.nome, Buffer.from(a.conteudo).toString()]) });
+    return { ok: true };
+  }) };
+});
+
 /* ───────── PlugNotas simulado ───────── */
 interface NotaPn { id: string; idIntegracao: string; situacao: string; numeroNfse?: string; codigoVerificacao?: string; mensagem?: string }
 const pn = vi.hoisted(() => ({
@@ -109,6 +120,8 @@ const emitir = (corpo: Record<string, unknown> = {}) => rota("", "POST", "/api/f
 const consultar = (id: string) => rota("/[id]/consultar", "POST", `/api/fiscal/notas/${id}/consultar`, undefined, { id });
 const arquivo = (id: string, tipo = "pdf") => rota("/[id]/arquivo", "GET", `/api/fiscal/notas/${id}/arquivo?tipo=${tipo}`, undefined, { id });
 const vincular = (corpo: Record<string, unknown>) => rota("/vincular-servico", "POST", "/api/fiscal/notas/vincular-servico", corpo);
+const emailsDaNota = (id: string) => rota("/[id]/enviar-email", "GET", `/api/fiscal/notas/${id}/enviar-email`, undefined, { id });
+const enviarPorEmail = (id: string, corpo: unknown = {}) => rota("/[id]/enviar-email", "POST", `/api/fiscal/notas/${id}/enviar-email`, corpo, { id });
 
 describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () => {
   let prisma: any;
@@ -203,10 +216,10 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       await prisma.medicaoItem.update({ where: { id: "i2" }, data: { servicoId: "sSem" } });
       const p = (await previa()).json.previa;
       expect(p.pendencias.map((x: any) => [x.area, x.texto, x.link ?? null])).toEqual([
-        ["emitente", "A empresa ainda não está ativa como emitente no PlugNotas.", "/configuracoes/dados-fiscais"],
+        ["emitente", "A empresa ainda não está ativa como emitente no PlugNotas.", "/configuracoes?aba=comercial&secao=dados-fiscais"],
         ["medicao", "A medição MED-2026-0012 precisa estar aprovada (e com o pedido de compra, se o cliente exige) antes da nota. Hoje está “Rascunho”.", "/financeiro/faturas/m1"],
         ["tomador", "Endereço do cliente: número, CEP.", "/clientes/c1/editar"],
-        ["servico", "Serviço “Sem LC”: falta Código do serviço (LC 116).", "/configuracoes/servicos"],
+        ["servico", "Serviço “Sem LC”: falta Código do serviço (LC 116).", "/configuracoes?aba=operacao&secao=servicos"],
         ["item", "Item “Manutenção corretiva”: escolha o serviço do catálogo (de onde vêm os dados fiscais).", null],
       ]);
       expect(p.itensSemServico).toEqual([{ id: "i3", descricao: "Manutenção corretiva", valorTotal: 100 }]);
@@ -472,6 +485,55 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       await prisma.notaFiscal.update({ where: { id: n1.id }, data: { ultimaConsultaEm: null } });
       await consultar(n1.id);
       expect(pn.chamadas.length).toBe(depois);
+    });
+
+    it("3b: os e-mails da tela ficam na nota e NÃO vão ao PlugNotas (o tomador leva só o de cobrança, como antes)", async () => {
+      expect((await previa()).json.previa.tomador.emails).toEqual(["nf@jardim.com"]);
+      const r = await emitir({ emails: ["dir@jardim.com", "nf@jardim.com", "NF@jardim.com", "não-é-email", "  sindico@jardim.com "] });
+      expect(r.status).toBe(201);
+      for (const [corpo] of pn.envios) {
+        expect(corpo.tomador.email).toBe("nf@jardim.com");
+        expect(Object.keys(corpo.tomador).sort()).toEqual(["cpfCnpj", "email", "endereco", "razaoSocial"]);
+        expect(JSON.stringify(corpo)).not.toContain("dir@jardim.com");
+        expect(JSON.stringify(corpo)).not.toContain("sindico@jardim.com");
+      }
+      expect((await notasDb()).map((n: any) => n.emailsEnvio)).toEqual([
+        ["dir@jardim.com", "nf@jardim.com", "sindico@jardim.com"], ["dir@jardim.com", "nf@jardim.com", "sindico@jardim.com"],
+      ]);
+    });
+
+    it("3b: Enviar por e-mail só da nota autorizada, com o PDF e o XML; os e-mails da tela ficam na nota; outra empresa 404", async () => {
+      await emitir();
+      const [n1] = await notasDb();
+      // nota de antes (sem lista): os e-mails de cobrança do cliente
+      expect((await emailsDaNota(n1.id)).json.emails).toEqual(["nf@jardim.com"]);
+      expect((await enviarPorEmail(n1.id)).status).toBe(409);
+      situar("pn0001", { situacao: "CONCLUIDO", numeroNfse: "1001" });
+      await consultar(n1.id);
+      // sem e-mail configurado na empresa: o motivo, e a nota não muda
+      const sem = await enviarPorEmail(n1.id, { emails: ["dir@jardim.com"] });
+      expect([sem.status, sem.json.erro]).toEqual([409, "E-mail não configurado ou inativo."]);
+      expect((await prisma.notaFiscal.findUnique({ where: { id: n1.id } })).emailsEnvio).toEqual([]);
+      correio.ativo = true; correio.envios = [];
+      try {
+        const ok = await enviarPorEmail(n1.id, { emails: ["dir@jardim.com", "nf@jardim.com"] });
+        expect([ok.status, ok.json]).toEqual([200, { emails: ["dir@jardim.com", "nf@jardim.com"] }]);
+        expect(correio.envios).toHaveLength(1);
+        expect(correio.envios[0]).toMatchObject({
+          empresaId: "e1", tipo: "NFSE_EMITIDA", para: "dir@jardim.com", cc: ["nf@jardim.com"], referenciaId: n1.id, referenciaTipo: "NotaFiscal",
+          variaveis: { cliente_nome: "Condomínio Jardim", numero_nota: "1001" },
+          anexos: [["nfse-1001.pdf", "%PDF-1.4 nota"], ["nfse-1001.xml", "<nfse/>"]],
+        });
+        expect((await emailsDaNota(n1.id)).json.emails).toEqual(["dir@jardim.com", "nf@jardim.com"]);
+        expect((await enviarPorEmail(n1.id, { emails: ["sem-arroba"] })).status).toBe(400);
+        expect((await enviarPorEmail(n1.id, { emails: [] })).status).toBe(400);
+        logar(SO_MEDICOES);
+        expect((await enviarPorEmail(n1.id)).status).toBe(403);
+        logar(FISCAL, { empresaId: "e2" });
+        expect((await enviarPorEmail(n1.id)).status).toBe(404);
+        expect((await emailsDaNota(n1.id)).status).toBe(404);
+        expect(correio.envios).toHaveLength(1);
+      } finally { correio.ativo = false; logar(FISCAL); }
     });
 
     it("PDF e XML: só da nota autorizada, buscados com o token pelo servidor e repassados", async () => {

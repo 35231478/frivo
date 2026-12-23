@@ -156,6 +156,15 @@ export function valoresDaMedicao(p: {
 /* ───────── o que a tela manda ───────── */
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
+/**
+ * D-24 (22/12): medição de período que ainda não começou avisa e segue (há contrato que fatura antecipado). Vale para criar,
+ * aprovar e faturar. null = o período já começou.
+ */
+export function avisoPeriodoFuturo(periodoInicio: string | null | undefined, hoje: string): string | null {
+  if (!periodoInicio || !/^\d{4}-\d{2}-\d{2}$/.test(periodoInicio) || periodoInicio <= hoje) return null;
+  return `O período começa em ${periodoInicio.split("-").reverse().join("/")}, depois de hoje. Confira se o contrato prevê faturar antes.`;
+}
+
 export const MSG_INICIO = "Informe o início do período.";
 export const MSG_FIM = "Informe o fim do período.";
 export const MSG_FIM_ANTES_INICIO = "O fim não pode ser antes do início.";

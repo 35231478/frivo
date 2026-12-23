@@ -352,3 +352,70 @@ describe("os outros modos", () => {
     expect(concluirDesligado()).toBe(false);
   });
 });
+
+/*
+ * Dia inteiro simulado (2ª rodada da varredura, 22/12): a OS urgente tinha 1 cilindro de R-410A no "O que levar", mas o
+ * Concluir abria o passo Materiais vazio (sem material padrão do serviço). Quem não lembrasse de procurar o gás concluía
+ * sem lançar: o veículo e a OS ficavam sem o material. Agora a lista já começa com o material planejado da OS (o mesmo
+ * do "O que levar"): um toque em "Confirmar o previsto". A trava não muda.
+ */
+describe("o material planejado da OS (o do \"O que levar\") já vem na lista", () => {
+  const comPlanejado = (o: { visita?: boolean; semCatalogo?: boolean; padrao?: boolean } = {}) => {
+    const r = retrato({ modo: null, semPrevisto: !o.padrao }) as any;
+    r.cartao.materiais = [{ chave: "p:pGas|kg", produtoId: o.semCatalogo ? null : "pGas", descricao: "Gás R410A", unidade: "kg", quantidade: 1 }];
+    if (o.visita) r.cartao.visita = { numero: 2, total: 5 };
+    return r as RetratoAtividade;
+  };
+  const linhas = () => $$("[data-linha-material-padrao]").map((l) => l.getAttribute("data-linha-material-padrao"));
+
+  it("sem material padrão, o planejado entra como geral da atividade e confirma com um toque", async () => {
+    await abrir(comPlanejado());
+    await abrirConcluir();
+    expect(passo()).toBe("a-confirmar");
+    expect(linhas()).toEqual(["geral|pGas"]);
+    expect(qtd("geral|pGas")).toBe("1");
+    // a trava é a de sempre: o tipo sem "materiais ao concluir" gravado não trava
+    expect($("[data-trava-materiais]")).toBeNull();
+    expect(concluirDesligado()).toBe(false);
+    await clicar($("[data-confirmar-previsto]"));
+    const f = await fila();
+    expect(f).toHaveLength(1);
+    expect(f[0]).toMatchObject({ tipo: "material", dados: { produtoId: "pGas", equipamentoId: null, quantidade: 1, unidade: "kg" } });
+  });
+
+  it("o que o material padrão já prevê não repete", async () => {
+    await abrir(comPlanejado({ padrao: true }));
+    await abrirConcluir();
+    expect(linhas()).toEqual(["eq9|pFita", "eq9|pGas"]);
+  });
+
+  it("linha livre (sem produto do catálogo) fica de fora", async () => {
+    await abrir(comPlanejado({ semCatalogo: true }));
+    await abrirConcluir();
+    expect(linhas()).toEqual([]);
+  });
+
+  it("OS dividida em visitas fica de fora (o planejado é da OS inteira, não da visita)", async () => {
+    await abrir(comPlanejado({ visita: true }));
+    await abrirConcluir();
+    expect(linhas()).toEqual([]);
+  });
+
+  /*
+   * Dia inteiro simulado: a 390 px, com o nome ao lado de −, quantidade, + e ×, "Gás refrigerante R-32 (cilindro 9 kg)"
+   * e "Gás refrigerante R-410A (cilindro 11,3 kg)" viravam os dois "Gás refrigerant…" — o técnico não sabia qual era qual.
+   */
+  it("o nome do material fica numa linha só dele, inteiro (sem corte), acima dos botões", async () => {
+    await abrir(comPlanejado());
+    await abrirConcluir();
+    const linha = $("[data-linha-material-padrao='geral|pGas']")!;
+    const nome = linha.querySelector("[data-nome-material-padrao]")!;
+    expect(nome.textContent).toBe("Gás R410A");
+    // sem corte de texto
+    expect(nome.className).not.toMatch(/truncate|line-clamp/);
+    // na linha dele não há botão: os controles ficam embaixo
+    expect(nome.parentElement).toBe(linha);
+    expect(nome.querySelector("button")).toBeNull();
+    expect(linha.firstElementChild).toBe(nome);
+  });
+});

@@ -23,7 +23,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
     usa: ["locaisDoPortal(user", "escopoDasOs({ ...user", "...escopoDoContrato(user)", "orcamentosQueOContatoAprova(user", "locais: locaisDoContato(user)", "equipamentosDoPortal(user)", "equipamentosQuePrecisamDeAtencao({ ...user"],
     por: "OS, confirmações, orçamentos, contratos, PMOC, equipamentos e o filtro de local; fatura e boleto pelas permissões (só Administrador)",
   },
-  "app/(portal)/portal/(protegido)/chamados/page.tsx": { usa: ["...escopoDasOs(user)", "locaisDoPortal(user)"], por: "a lista e o filtro de local" },
+  "app/(portal)/portal/(protegido)/chamados/page.tsx": { usa: ["osDaListaDeChamados(user, LIMITE)", "locaisDoPortal(user)"], por: "a lista (pelo leitor lib/portal/chamados-server) e o filtro de local" },
   "app/(portal)/portal/(protegido)/chamados/[id]/page.tsx": { usa: ["...escopoDasOs(user)"], por: "o chamado de outro local é 404" },
   "app/(portal)/portal/(protegido)/chamados/novo/page.tsx": { usa: ["locaisDoPortal(user", "locaisDoContato(user)", "escopoDasOs(user)", "user.localPadrao"], por: "os locais e equipamentos do formulário e o local padrão" },
   "app/(portal)/portal/(protegido)/agenda/page.tsx": { usa: ["locaisDoPortal(user", "...escopoDoLocal(user)"], por: "as visitas e o filtro de local" },
@@ -81,6 +81,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
 const LEITORES: Record<string, string[]> = {
   "lib/portal-server.ts": ["...escopoDoLocal(user)", "locaisDoContato(user)"],
   "lib/portal/equipamentos-server.ts": ["const locais = locaisDoContato(c);"],
+  "lib/portal/chamados-server.ts": ["...escopoDasOs(user)"],
   "lib/ocorrencias/portal-server.ts": ["const locais = locaisDoContato(c);"],
   "lib/pmoc-portal-server.ts": ["ondePlanoDoPortal(empresaId, clienteId, agora, op.locais)", "...(locais ? { id: { in: [...locais] } } : {})"],
   "lib/pmoc-laudos-server.ts": ["...(locais ? { id: { in: [...locais] } } : {})"],

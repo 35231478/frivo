@@ -93,6 +93,8 @@ describe("os avisos do número", () => {
       laudosVencidos: "laudosVencidos", laudosAusentes: null, laudosVencendo: "laudosVencendo", orcamentosVencendo: "orcamentosVencendo", osAFaturar: null, faturasAuto: null,
       // R5: o orçamento a fazer entra no número (o vencido com o seu próprio aviso)
       orcamentosAFazer: "orcamentosAFazer", orcamentosAFazerVencidos: "orcamentosAFazerVencidos",
+      // Rotinas: rotina automática com falha fica fora do número (é um estado, some quando volta a dar certo)
+      rotinasComFalha: null,
       despesasCampo: "despesasCampo",
       contasPagarHoje: null, contasReceberHoje: null, estoqueNegativoCampo: "estoqueNegativoCampo",
       // Lacunas do Conta Azul: as vencidas ficam fora do número, como as do dia

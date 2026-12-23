@@ -225,7 +225,12 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
     if (d.tipo === "aba") { irPara(d.aba); return; }
     if (d.tipo === "botao") return;
     if (aba !== "geral") trocarAba("geral");
-    if (d.tipo === "painel") { setTimeout(irAoPainel, 0); return; }
+    if (d.tipo === "painel") {
+      // "Agendar visita" com a atividade já criada e sem data: abre a atividade, onde a data se escolhe
+      const semData = d.agendar ? (os.atividades ?? []).find((a: any) => a.status === "AGENDADA" && !a.dataAgendada) : null;
+      if (semData) { setEditandoAtividade(semData); return; }
+      setTimeout(irAoPainel, 0); return;
+    }
     if (d.tipo === "conferir") { abrirConferir(); return; }
     // Os cartões vêm fechados (como no Field): o adicional a decidir de uma visita começada abre a visita antes
     const daVisita = d.bloco === "adicionais"

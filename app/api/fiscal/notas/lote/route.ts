@@ -1,3 +1,4 @@
+import { corpoDoArquivo } from "@/lib/pdf/fluxo";
 import { NextRequest, NextResponse } from "next/server";
 import { montarLote } from "@/lib/nfse/lote-server";
 import { guardaDoLote, respostaDoErro } from "@/lib/nfse/lote-rota";
@@ -13,7 +14,7 @@ export async function GET(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   try {
     const lote = await montarLote(guard.session.user!.empresaId, Object.fromEntries(req.nextUrl.searchParams));
-    return new NextResponse(Buffer.from(lote.zip), {
+    return new NextResponse(corpoDoArquivo(lote.zip), {
       headers: {
         "Content-Type": "application/zip",
         "Content-Disposition": `attachment; filename="${lote.nome}"`,

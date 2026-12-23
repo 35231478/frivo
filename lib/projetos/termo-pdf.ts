@@ -7,7 +7,7 @@
 import { PDFDocument, StandardFonts, type PDFImage } from "pdf-lib";
 import { C, Desenho, MARGEM } from "@/lib/pdf/desenho";
 import { embutirFoto } from "@/lib/pdf/imagem";
-import { linhasDaEmpresa } from "@/lib/projetos/cabecalho-documento";
+import { escreverEmpresa } from "@/lib/projetos/cabecalho-documento";
 import { embutirLogo } from "@/lib/pmoc-documento-pdf";
 import type { TermoEntrega } from "@/lib/projetos/entrega-server";
 
@@ -27,9 +27,7 @@ function topo(d: Desenho, t: TermoEntrega, logo: PDFImage | null) {
     x = MARGEM + w + 24;
   }
   const larguraEmpresa = d.largura * 0.55 - x;
-  d.escrever(d.caber(t.empresa.nome, larguraEmpresa, 11, d.negrito), x, 26, { tamanho: 11, fonte: d.negrito, cor: C.branco });
-  linhasDaEmpresa(d, t.empresa, larguraEmpresa, 7.5)
-    .forEach((l, i) => d.escrever(l, x, 42 + i * 10, { tamanho: 7.5, cor: C.branco }));
+  escreverEmpresa(d, t.empresa, { x, y: 26, largura: larguraEmpresa, tamanho: 11, apoio: 7.5, cor: C.branco, faixa: 104 });
   const titulo = "Termo de entrega";
   d.escrever(titulo, d.largura - MARGEM - d.negrito.widthOfTextAtSize(titulo, 16), 26, { tamanho: 16, fonte: d.negrito, cor: C.branco });
   const sub = t.situacao === "ASSINADO" ? "Assinado" : "Para assinatura";
