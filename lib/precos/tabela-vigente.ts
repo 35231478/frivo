@@ -9,7 +9,8 @@
  *  1. a linha do item na tabela (valor fixo ou desconto, como sempre);
  *  2. sem linha: a REGRA AUTOMÁTICA, se a tabela tiver uma e ela valer para o tipo do item: o preço do catálogo mais
  *     o percentual (−20 = 20% de desconto), arredondado em centavos;
- *  3. sem linha e sem regra: nada (vale o preço do catálogo, fora da tabela).
+ *  3. sem linha e sem regra: nada (vale o preço do catálogo, fora da tabela);
+ *  4. desconto ou regra num item sem preço no catálogo: nada (a pessoa digita o preço).
  */
 import { round2 as centavos } from "@/lib/arredondar";
 import { calcularValorFinalTabela } from "@/lib/tabela-preco-helpers";
@@ -138,6 +139,8 @@ export function precoNaTabela(
   linha: { valorFinal: unknown; tipoPreco: string; descontoPercent?: unknown } | null | undefined,
   regra: RegraTabela | null,
 ): PrecoNaTabela | null {
+  // Desconto e regra são contas sobre o preço do catálogo: sem ele, R$ 0,00 saía travado no orçamento e na OS
+  if (linha?.tipoPreco === "DESCONTO_PERCENTUAL" && !(item.valorCatalogo > 0)) return null;
   if (linha) {
     return {
       valorFinal: linha.tipoPreco === "DESCONTO_PERCENTUAL"
@@ -147,7 +150,7 @@ export function precoNaTabela(
       descontoPercent: linha.descontoPercent == null ? null : Number(linha.descontoPercent),
     };
   }
-  if (regra && regraValePara(regra.aplicaEm, item.tipo)) {
+  if (regra && item.valorCatalogo > 0 && regraValePara(regra.aplicaEm, item.tipo)) {
     return { valorFinal: precoPelaRegra(item.valorCatalogo, regra.percentual, regra.valor ?? null, regra.arredondar), tipoPreco: "REGRA", descontoPercent: regra.percentual < 0 ? -regra.percentual : null };
   }
   return null;

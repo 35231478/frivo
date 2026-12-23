@@ -5,9 +5,9 @@
  *   "Solicitado" passa a "Em cotação". Fornecedor que já tem cotação no pedido não ganha outra.
  * - responder (link do fornecedor ou digitada): grava os preços e as condições; a cotação fica "Respondida". Dá para
  *   mudar a resposta até alguém escolher.
- * - escolher: a cotação fica "Escolhida", as outras "Descartadas"; o pedido fica com o fornecedor dela e o valor
- *   estimado de cada item vira o preço cotado (o item sem preço nela fica como estava).
- * - descartar: tira um fornecedor da comparação (a cotação fica no histórico).
+ * - escolher: a cotação fica "Escolhida", as outras "Descartadas"; o pedido fica com o fornecedor, o frete e os preços
+ *   dela (o item sem preço nela fica como estava). O escolhido desistiu: dá para escolher outra que já respondeu.
+ * - descartar: tira um fornecedor da comparação (a cotação fica no histórico). Pedir de novo a ele a traz de volta.
  * Tudo grava no histórico do pedido.
  */
 import type { Prisma } from "@prisma/client";
@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { pedidoEncerrado } from "@/lib/compras/pedido";
 import { registrarEventoPedido } from "@/lib/compras/pedido-server";
 import {
-  MAX_FORNECEDORES_COTACAO, compararCotacoes, cotacaoAberta, erroDaResposta, totalDaCotacao,
+  MAX_FORNECEDORES_COTACAO, compararCotacoes, cotacaoAberta, erroDaResposta, podeEscolherCotacao, totalDaCotacao,
   type RespostaCotacao, type SituacaoCotacao,
 } from "@/lib/compras/cotacao";
 import { formatarMoeda } from "@/lib/utils";
@@ -67,25 +67,31 @@ export async function cotacoesDoPedido(empresaId: string, pedidoId: string) {
   return { itens, cotacoes: telas, menorPorItem: Object.fromEntries(cmp.menorPorItem), melhor: cmp.melhor };
 }
 
+/** O pedido trancado até o fim da transação: duas escolhas (ou uma resposta e uma escolha) ao mesmo tempo entram em fila */
+const travarPedido = (tx: Prisma.TransactionClient, pedidoId: string) => tx.$queryRaw`SELECT id FROM pedidos_compra_interno WHERE id = ${pedidoId} FOR UPDATE`;
+
 async function pedidoDaEmpresa(empresaId: string, pedidoId: string, db: Prisma.TransactionClient | typeof prisma = prisma) {
   const p = await db.pedidoCompraInterno.findFirst({ where: { id: pedidoId, empresaId }, select: { id: true, numero: true, status: true, empresaId: true } });
   if (!p) throw new ErroCotacao(404, "Pedido não encontrado.");
   return p;
 }
 
-/** Pede cotação aos fornecedores (ignora quem já tem cotação neste pedido) */
+/** Pede cotação aos fornecedores (ignora quem já tem cotação neste pedido; o descartado volta para a comparação) */
 export async function pedirCotacoes(empresaId: string, usuarioId: string, pedidoId: string, fornecedorIds: readonly string[]) {
   const ids = [...new Set(fornecedorIds)];
   if (!ids.length) throw new ErroCotacao(400, "Escolha pelo menos um fornecedor.");
   return prisma.$transaction(async (tx) => {
+    await travarPedido(tx, pedidoId);
     const pedido = await pedidoDaEmpresa(empresaId, pedidoId, tx);
     if (pedidoEncerrado(pedido.status)) throw new ErroCotacao(409, "Pedido encerrado: não aceita mais cotação.");
     const itens = await itensDoPedido(pedidoId, tx);
     if (!itens.length) throw new ErroCotacao(400, "O pedido não tem itens para cotar.");
     const fornecedores = await tx.fornecedor.findMany({ where: { id: { in: ids }, empresaId, ativo: true }, select: { id: true, nome: true } });
     if (fornecedores.length !== ids.length) throw new ErroCotacao(400, "Fornecedor inválido ou inativo.");
-    const ja = new Set((await tx.cotacaoCompra.findMany({ where: { pedidoId }, select: { fornecedorId: true } })).map((c) => c.fornecedorId));
+    const cotacoes = await tx.cotacaoCompra.findMany({ where: { pedidoId }, select: { id: true, fornecedorId: true, situacao: true, respondidaEm: true } });
+    const ja = new Set(cotacoes.map((c) => c.fornecedorId));
     const novos = fornecedores.filter((f) => !ja.has(f.id));
+    const voltam = cotacoes.filter((c) => c.situacao === "DESCARTADA" && ids.includes(c.fornecedorId));
     if (ja.size + novos.length > MAX_FORNECEDORES_COTACAO) throw new ErroCotacao(400, `No máximo ${MAX_FORNECEDORES_COTACAO} fornecedores por pedido.`);
     for (const f of novos) {
       await tx.cotacaoCompra.create({
@@ -95,14 +101,16 @@ export async function pedirCotacoes(empresaId: string, usuarioId: string, pedido
         },
       });
     }
-    if (novos.length) {
-      await registrarEventoPedido({ empresaId, pedidoId, tipo: "COTACAO_PEDIDA", usuarioId, detalhe: novos.map((f) => f.nome).join(", ") }, tx);
+    for (const c of voltam) await tx.cotacaoCompra.update({ where: { id: c.id }, data: { situacao: c.respondidaEm ? "RESPONDIDA" : "AGUARDANDO" } });
+    const pedidas = fornecedores.filter((f) => !ja.has(f.id) || voltam.some((c) => c.fornecedorId === f.id));
+    if (pedidas.length) {
+      await registrarEventoPedido({ empresaId, pedidoId, tipo: "COTACAO_PEDIDA", usuarioId, detalhe: pedidas.map((f) => f.nome).join(", ") }, tx);
       if (pedido.status === "SOLICITADO") {
         await tx.pedidoCompraInterno.update({ where: { id: pedidoId }, data: { status: "COTANDO", statusEm: new Date() } });
         await registrarEventoPedido({ empresaId, pedidoId, tipo: "STATUS", usuarioId, detalhe: "Solicitado → Em cotação" }, tx);
       }
     }
-    return { criadas: novos.length, jaTinham: fornecedores.length - novos.length };
+    return { criadas: pedidas.length, jaTinham: fornecedores.length - pedidas.length };
   });
 }
 
@@ -114,13 +122,14 @@ async function gravarResposta(tx: Prisma.TransactionClient, cotacao: { id: strin
   if (erro) throw new ErroCotacao(400, erro);
   const linhas = await tx.cotacaoCompraPreco.findMany({ where: { cotacaoId: cotacao.id }, select: { id: true, pedidoItemId: true } });
   const porItem = new Map(linhas.map((l) => [l.pedidoItemId, l.id]));
+  // O item incluído no pedido depois de pedir a cotação ainda não tem linha de preço nela
+  const doPedido = new Set((await itensDoPedido(cotacao.pedidoId, tx)).map((i) => i.id));
   for (const p of r.precos) {
+    if (!doPedido.has(p.pedidoItemId)) throw new ErroCotacao(400, "O pedido mudou e um item não está mais nele. Abra a cotação de novo.");
     const id = porItem.get(p.pedidoItemId);
-    if (!id) throw new ErroCotacao(400, "Item que não é deste pedido.");
-    await tx.cotacaoCompraPreco.update({
-      where: { id },
-      data: { valorUnitario: p.disponivel ? p.valorUnitario : null, disponivel: p.disponivel, observacao: p.observacao?.trim() || null },
-    });
+    const data = { valorUnitario: p.disponivel ? p.valorUnitario : null, disponivel: p.disponivel, observacao: p.observacao?.trim() || null };
+    if (id) await tx.cotacaoCompraPreco.update({ where: { id }, data });
+    else await tx.cotacaoCompraPreco.create({ data: { empresaId: cotacao.empresaId, cotacaoId: cotacao.id, pedidoItemId: p.pedidoItemId, ...data } });
   }
   const primeira = cotacao.situacao === "AGUARDANDO";
   await tx.cotacaoCompra.update({
@@ -148,8 +157,10 @@ const resumo = (c: Prisma.CotacaoCompraGetPayload<{ select: typeof SELECT_PARA_R
 /** A resposta pelo link público (sem login) */
 export async function responderPeloLink(token: string, r: RespostaCotacao) {
   return prisma.$transaction(async (tx) => {
-    const c = await tx.cotacaoCompra.findUnique({ where: { tokenPublico: token }, select: SELECT_PARA_RESPONDER });
-    if (!c) throw new ErroCotacao(404, "Cotação não encontrada.");
+    const alvo = await tx.cotacaoCompra.findUnique({ where: { tokenPublico: token }, select: { pedidoId: true } });
+    if (!alvo) throw new ErroCotacao(404, "Cotação não encontrada.");
+    await travarPedido(tx, alvo.pedidoId);
+    const c = await tx.cotacaoCompra.findUniqueOrThrow({ where: { tokenPublico: token }, select: SELECT_PARA_RESPONDER });
     await gravarResposta(tx, resumo(c), r, null);
     return { ok: true };
   });
@@ -158,6 +169,7 @@ export async function responderPeloLink(token: string, r: RespostaCotacao) {
 /** O comprador digita a resposta que recebeu por telefone ou e-mail */
 export async function digitarResposta(empresaId: string, usuarioId: string, pedidoId: string, cotacaoId: string, r: RespostaCotacao) {
   return prisma.$transaction(async (tx) => {
+    await travarPedido(tx, pedidoId);
     const c = await tx.cotacaoCompra.findFirst({ where: { id: cotacaoId, pedidoId, empresaId }, select: SELECT_PARA_RESPONDER });
     if (!c) throw new ErroCotacao(404, "Cotação não encontrada.");
     await gravarResposta(tx, resumo(c), r, usuarioId);
@@ -165,18 +177,20 @@ export async function digitarResposta(empresaId: string, usuarioId: string, pedi
   });
 }
 
-/** Escolhe a cotação: o pedido fica com o fornecedor e os preços dela; as outras ficam descartadas */
+/** Escolhe a cotação (respondida, mesmo que descartada antes): o pedido fica com o fornecedor, o frete e os preços dela */
 export async function escolherCotacao(empresaId: string, usuarioId: string, pedidoId: string, cotacaoId: string) {
   return prisma.$transaction(async (tx) => {
+    await travarPedido(tx, pedidoId);
     const c = await tx.cotacaoCompra.findFirst({
       where: { id: cotacaoId, pedidoId, empresaId },
-      select: { id: true, situacao: true, frete: true, fornecedorId: true, fornecedor: { select: { nome: true, ativo: true } }, pedido: { select: { status: true } }, precos: { select: { pedidoItemId: true, valorUnitario: true, disponivel: true } } },
+      select: { id: true, situacao: true, respondidaEm: true, frete: true, fornecedorId: true, fornecedor: { select: { nome: true, ativo: true } }, pedido: { select: { status: true, frete: true } }, precos: { select: { pedidoItemId: true, valorUnitario: true, disponivel: true } } },
     });
     if (!c) throw new ErroCotacao(404, "Cotação não encontrada.");
     if (pedidoEncerrado(c.pedido.status)) throw new ErroCotacao(409, "Pedido encerrado: a cotação não pode mais ser escolhida.");
-    if (c.situacao !== "RESPONDIDA") throw new ErroCotacao(409, c.situacao === "ESCOLHIDA" ? "Esta cotação já é a escolhida." : "Só uma cotação respondida pode ser escolhida.");
+    if (!podeEscolherCotacao(c)) throw new ErroCotacao(409, c.situacao === "ESCOLHIDA" ? "Esta cotação já é a escolhida." : "Só uma cotação respondida pode ser escolhida.");
     if (!c.fornecedor.ativo) throw new ErroCotacao(409, "Este fornecedor está inativo.");
     const agora = new Date();
+    const anterior = await tx.cotacaoCompra.findFirst({ where: { pedidoId, situacao: "ESCOLHIDA" }, select: { frete: true } });
     await tx.cotacaoCompra.updateMany({ where: { pedidoId, id: { not: c.id }, situacao: { in: ["AGUARDANDO", "RESPONDIDA", "ESCOLHIDA"] } }, data: { situacao: "DESCARTADA" } });
     await tx.cotacaoCompra.update({ where: { id: c.id }, data: { situacao: "ESCOLHIDA", escolhidaEm: agora, escolhidaPorId: usuarioId } });
     let semPreco = 0;
@@ -184,9 +198,14 @@ export async function escolherCotacao(empresaId: string, usuarioId: string, pedi
       if (p.disponivel && p.valorUnitario != null) await tx.pedidoCompraItem.update({ where: { id: p.pedidoItemId }, data: { valorEstimado: Number(p.valorUnitario) } });
       else semPreco++;
     }
-    await tx.pedidoCompraInterno.update({ where: { id: pedidoId }, data: { fornecedorId: c.fornecedorId } });
-    // Escolheu o fornecedor: a Cotação de compra vira Pedido de compra
-    await tx.pedidoCompraInterno.updateMany({ where: { id: pedidoId, movimento: "COTACAO" }, data: { movimento: "PEDIDO", status: "SOLICITADO", statusEm: agora } });
+    // O frete cotado vai junto (o total comparado tinha ele). Sem frete nesta: sai o que veio da escolhida antes; o que a
+    // pessoa pôs no pedido fica
+    const freteDaAnterior = anterior?.frete != null && Number(anterior.frete) === Number(c.pedido.frete);
+    const frete = c.frete ?? (freteDaAnterior ? 0 : null);
+    await tx.pedidoCompraInterno.update({ where: { id: pedidoId }, data: { fornecedorId: c.fornecedorId, ...(frete != null && { frete }) } });
+    // Escolheu o fornecedor: a Cotação de compra vira Pedido de compra e sai de "Em cotação" (com parte recebida, segue Parcial)
+    await tx.pedidoCompraInterno.updateMany({ where: { id: pedidoId, movimento: "COTACAO" }, data: { movimento: "PEDIDO" } });
+    await tx.pedidoCompraInterno.updateMany({ where: { id: pedidoId, status: "COTANDO" }, data: { status: "SOLICITADO", statusEm: agora } });
     const itens = await itensDoPedido(pedidoId, tx);
     const { total } = totalDaCotacao(itens, { frete: c.frete == null ? null : Number(c.frete), precos: c.precos.map((p) => ({ pedidoItemId: p.pedidoItemId, valorUnitario: p.valorUnitario == null ? null : Number(p.valorUnitario), disponivel: p.disponivel })) });
     await registrarEventoPedido({

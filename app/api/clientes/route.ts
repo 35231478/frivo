@@ -1,4 +1,5 @@
 import { marcadoresValidos } from "@/lib/clientes/marcadores-server";
+import { variantesDocumento } from "@/lib/listagem";
 import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { NextRequest, NextResponse } from "next/server";
 import { perfilDaAprovacao } from "@/lib/faturamento/faturar-mes";
@@ -93,7 +94,7 @@ export async function GET(req: NextRequest) {
           { nome: { contains: busca, mode: "insensitive" } },
           // o seletor mostra o fantasia: buscar por ele também precisa achar
           { nomeFantasia: { contains: busca, mode: "insensitive" } },
-          { cpfCnpj: { contains: busca } },
+          { cpfCnpj: { contains: busca } }, ...variantesDocumento(busca).map((d) => ({ cpfCnpj: { contains: d } })),
           ...(await BUSCA_SEM_ACENTO.clientes(empresaId, busca)),
         ],
       }),

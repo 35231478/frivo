@@ -24,6 +24,15 @@ import { ContratosDaTabela } from "@/components/cadastros/editores/contratos-da-
 import type { ContratoDaTabela } from "@/lib/precos/contratos-tabela";
 import { RegraVigenciaTabela, REGRA_VAZIA, assinaturaRegra, camposRegraVigencia, erroRegraVigencia, regraVigenciaDoItem, type RegraVigenciaEdit } from "@/components/cadastros/editores/regra-vigencia-tabela";
 
+/** O item como a rota recebe */
+const paraGravar = (i: ItemEdit) => ({
+  servicoId: i.kind === "SERVICO" ? i.catalogoId : null,
+  produtoId: i.kind === "PRODUTO" ? i.catalogoId : null,
+  tipoPreco: i.tipoPreco,
+  valorFixo: i.tipoPreco === "VALOR_FIXO" ? i.valorFixo : null,
+  descontoPercent: i.tipoPreco === "DESCONTO_PERCENTUAL" ? i.descontoPercent : null,
+  bloqueado: false,
+});
 /** Os preços dos itens, para saber se a lista mudou desde que carregou (o reajuste exige a tabela salva) */
 const assinatura = (itens: ItemEdit[]) => JSON.stringify(itens.map((i) => [i.catalogoId, i.tipoPreco, numeroDigitado(i.valorFixo) ?? i.valorFixo, numeroDigitado(i.descontoPercent) ?? i.descontoPercent]));
 
@@ -45,6 +54,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
   const [itens, setItens] = useState<ItemEdit[]>([]);
+  const [abertos, setAbertos] = useState<ItemEdit[]>([]);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
 
@@ -140,7 +150,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
     let cancelado = false;
     setCarregando(true);
     fetch(`/api/cadastros/tabelas-preco/${id}`, { cache: "no-store" })
-      .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) { const lista = itensParaEdicao(d.itens).map((i) => (item ? i : { ...i, dbId: undefined })); setItens(lista); setCarregados(assinatura(lista)); setItensOk(true); } else setErro(d?.erro ?? "Não foi possível carregar os itens da tabela."); })
+      .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) { const lista = itensParaEdicao(d.itens).map((i) => (item ? i : { ...i, dbId: undefined })); setItens(lista); setAbertos(lista); setCarregados(assinatura(lista)); setItensOk(true); } else setErro(d?.erro ?? "Não foi possível carregar os itens da tabela."); })
       .catch(() => { if (!cancelado) setErro("Erro de conexão ao carregar os itens."); })
       .finally(() => { if (!cancelado) setCarregando(false); });
     if (item && podeReajustar) {
@@ -175,14 +185,9 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = n
       // precosBloqueados/bloqueado vão sempre falsos: a trava agora é a regra do sistema + a permissão do perfil
       nome: nome.trim(), descricao: descricao.trim() || null, precosBloqueados: false,
       ...camposRegra, ...(rascunho !== undefined && { rascunho }),
-      itens: itens.map((i) => ({
-        servicoId: i.kind === "SERVICO" ? i.catalogoId : null,
-        produtoId: i.kind === "PRODUTO" ? i.catalogoId : null,
-        tipoPreco: i.tipoPreco,
-        valorFixo: i.tipoPreco === "VALOR_FIXO" ? i.valorFixo : null,
-        descontoPercent: i.tipoPreco === "DESCONTO_PERCENTUAL" ? i.descontoPercent : null,
-        bloqueado: false,
-      })),
+      itens: itens.map(paraGravar),
+      // Como a lista estava ao abrir: o preço que outra pessoa mudou enquanto isso continua (lib/precos/juntar-itens)
+      ...(item && { itensAntes: abertos.map(paraGravar) }),
     });
     if (!r.ok) { setSalvando(false); setErro(r.erro); return; }
     // Os clientes depois da tabela (a tabela nova só tem id agora). Falhou: a tabela ficou salva e o editor

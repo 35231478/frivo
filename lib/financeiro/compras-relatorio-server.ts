@@ -1,9 +1,12 @@
 /**
  * Compras por categoria e por mês no servidor (as regras em compras-relatorio.ts): as notas de compra LANÇADAS da
- * empresa, pela data de emissão (o dia de Brasília). Sem período na URL, o ano de hoje.
+ * empresa, pela data de emissão (o dia de Brasília), e as compras recebidas SEM NOTA, pela data da compra (a mesma
+ * competência da conta a pagar), menos o que já foi devolvido. Sem período na URL, o ano de hoje.
  */
 import { prisma } from "@/lib/prisma";
-import { chaveDiaBR } from "@/lib/fuso";
+import { totalDaConta } from "@/lib/arredondar";
+import { valorDaDevolucao } from "@/lib/compras/recebimento";
+import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave } from "@/lib/fuso";
 import { lerPeriodo, periodoTela, type Periodo } from "@/lib/periodo";
 import { faixaDaColuna, type Db } from "@/lib/financeiro/movimentos-server";
 import { mesesDoPeriodo } from "@/lib/financeiro/margem";
@@ -15,6 +18,62 @@ import { lerPaginacao, paginaValida } from "@/lib/listagem";
 
 type Sp = Record<string, string | undefined>;
 
+/**
+ * As compras recebidas sem nota no período, no formato da nota: uma por recebimento. O que voltou inteiro ao fornecedor
+ * e o desfeito (compra alterada ou cancelada, que marca tudo como devolvido) ficam fora; do devolvido em parte, conta o que ficou.
+ */
+async function comprasSemNota(empresaId: string, periodo: Periodo, db: Db): Promise<(NotaCompraDetalhe & { categoriaId: string | null })[]> {
+  const { de, ate } = periodo.dias ?? {};
+  const recebimentos = await db.pedidoCompraRecebimento.findMany({
+    where: {
+      empresaId,
+      ...((de || ate) && { OR: [
+        { pedido: { dataCompra: { ...(de && { gte: diaCivilDeChave(de)! }), ...(ate && { lte: diaCivilDeChave(ate)! }) } } },
+        { pedido: { dataCompra: null }, data: { ...(periodo.gte && { gte: periodo.gte }), ...(periodo.lt && { lt: periodo.lt }) } },
+      ] }),
+    },
+    orderBy: { criadoEm: "asc" },
+    select: {
+      id: true, data: true, valorTotal: true, frete: true, seguro: true, impostos: true, outrasDespesas: true, desconto: true,
+      pedido: { select: {
+        id: true, numero: true, dataCompra: true, categoriaId: true, fornecedor: { select: { id: true, nome: true } },
+      } },
+      // A categoria do lançamento; sem conta a pagar, a do pedido
+      contasPagar: { where: { status: { not: "CANCELADO" } }, orderBy: { numero: "asc" }, take: 1, select: { categoriaId: true } },
+      itens: {
+        orderBy: { id: "asc" },
+        select: {
+          id: true, produtoId: true, quantidade: true, quantidadeDevolvida: true, valorUnitario: true,
+          pedidoItem: { select: { descricao: true, unidade: true, produto: { select: { id: true, nome: true, unidade: true } } } },
+        },
+      },
+    },
+  });
+  const categoriaDe = (r: (typeof recebimentos)[number]) => r.contasPagar[0]?.categoriaId ?? r.pedido.categoriaId;
+  const ids = [...new Set(recebimentos.map(categoriaDe).filter((x): x is string => !!x))];
+  const nomes = new Map((ids.length ? await db.categoriaFinanceira.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true } }) : []).map((c) => [c.id, c.nome]));
+  return recebimentos.flatMap((r) => {
+    const itens = r.itens.map((i, k) => ({ i, numeroItem: k + 1, fica: Math.round((Number(i.quantidade) - Number(i.quantidadeDevolvida)) * 10_000) / 10_000 }));
+    const ficou = itens.filter((x) => x.fica > 0);
+    if (!ficou.length) return [];
+    const devolvido = valorDaDevolucao(
+      r.itens.map((i) => ({ id: i.id, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario), devolvido: 0, devolver: Number(i.quantidadeDevolvida) })),
+      { frete: Number(r.frete), seguro: Number(r.seguro), impostos: Number(r.impostos), outrasDespesas: Number(r.outrasDespesas), desconto: Number(r.desconto) },
+    );
+    const categoriaId = categoriaDe(r);
+    return [{
+      notaId: r.id, pedidoId: r.pedido.id, dia: r.pedido.dataCompra ? chaveDiaCivil(r.pedido.dataCompra) : chaveDiaBR(r.data), numero: r.pedido.numero,
+      fornecedorId: r.pedido.fornecedor?.id ?? "", fornecedor: r.pedido.fornecedor?.nome ?? "Sem fornecedor",
+      categoriaId, categoria: (categoriaId && nomes.get(categoriaId)) || null, valor: Math.round((Number(r.valorTotal) - devolvido) * 100) / 100,
+      itens: ficou.map(({ i, numeroItem, fica }) => ({
+        numeroItem, produtoId: i.produtoId, produto: i.pedidoItem.produto?.id === i.produtoId ? i.pedidoItem.produto?.nome ?? null : null,
+        unidadeProduto: i.pedidoItem.produto?.unidade ?? null, descricao: i.pedidoItem.descricao, unidade: i.pedidoItem.unidade,
+        quantidade: fica, fator: 1, valorTotal: totalDaConta(fica, Number(i.valorUnitario)),
+      })),
+    }];
+  });
+}
+
 export async function comprasDaEmpresa(empresaId: string, sp: Sp, agora: Date = new Date(), db: Db = prisma) {
   const semPeriodo = !sp.mes && !sp.de && !sp.ate && !sp.periodo;
   const periodo = lerPeriodo(semPeriodo ? { ...sp, periodo: "ano" } : sp, agora, { permitirTodos: true });
@@ -22,10 +81,13 @@ export async function comprasDaEmpresa(empresaId: string, sp: Sp, agora: Date = 
     where: { empresaId, status: "LANCADA", ...(periodo.dias ? faixaDaColuna(periodo)("dataEmissao") : {}) },
     select: { id: true, dataEmissao: true, valorTotal: true, categoriaId: true, fornecedorId: true, categoria: { select: { nome: true } } },
   });
-  const compras: Compra[] = notas.map((n) => ({
-    notaId: n.id, dia: chaveDiaBR(n.dataEmissao), valor: Number(n.valorTotal),
-    categoriaId: n.categoriaId, categoria: n.categoria?.nome ?? null, fornecedorId: n.fornecedorId,
-  }));
+  const compras: Compra[] = [
+    ...notas.map((n) => ({
+      notaId: n.id, dia: chaveDiaBR(n.dataEmissao), valor: Number(n.valorTotal),
+      categoriaId: n.categoriaId, categoria: n.categoria?.nome ?? null, fornecedorId: n.fornecedorId,
+    })),
+    ...await comprasSemNota(empresaId, periodo, db),
+  ];
   // Todo o período: da primeira à última compra
   const dias = compras.map((c) => c.dia).sort();
   const de = periodo.dias?.de ?? dias[0] ?? chaveDiaBR(agora);
@@ -33,7 +95,7 @@ export async function comprasDaEmpresa(empresaId: string, sp: Sp, agora: Date = 
   return { periodo: periodoTela(periodo), ...comprasPorCategoria(compras.filter((c) => c.dia >= de && c.dia <= ate), mesesDoPeriodo(de, ate)) };
 }
 
-/** As notas de compra lançadas do período, com os itens (Compras por produto, as duas relações e o montador) */
+/** As notas de compra lançadas e as compras sem nota do período, com os itens (Compras por produto, as duas relações e o montador) */
 export async function notasDeCompra(empresaId: string, periodo: Periodo, db: Db = prisma): Promise<NotaCompraDetalhe[]> {
   const registros = await db.notaCompra.findMany({
     where: { empresaId, status: "LANCADA", ...(periodo.dias ? faixaDaColuna(periodo)("dataEmissao") : {}) },
@@ -46,14 +108,15 @@ export async function notasDeCompra(empresaId: string, periodo: Periodo, db: Db 
       },
     },
   });
-  return registros.map((n) => ({
+  const semNota = await comprasSemNota(empresaId, periodo, db);
+  return [...registros.map((n) => ({
     notaId: n.id, dia: chaveDiaBR(n.dataEmissao), numero: n.numero, fornecedorId: n.fornecedorId, fornecedor: n.fornecedor?.nome ?? n.emitenteNome,
     categoria: n.categoria?.nome ?? null, valor: Number(n.valorTotal),
     itens: n.itens.map((i) => ({
       numeroItem: i.numeroItem, produtoId: i.produtoId, produto: i.produto?.nome ?? null, unidadeProduto: i.produto?.unidade ?? null,
       descricao: i.descricaoFornecedor, unidade: i.unidade, quantidade: Number(i.quantidade), fator: Number(i.fatorConversao), valorTotal: Number(i.valorTotal),
     })),
-  }));
+  })), ...semNota.map(({ categoriaId: _c, ...n }) => n)];
 }
 
 /**

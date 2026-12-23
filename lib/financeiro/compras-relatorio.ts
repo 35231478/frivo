@@ -2,7 +2,8 @@
  * COMPRAS POR CATEGORIA E POR MÊS (Relatórios › Compras; Frente E, item 11).
  *
  * Cada compra é uma nota de compra LANÇADA (a NF-e do fornecedor que já deu entrada no estoque e virou conta a pagar),
- * pela data de emissão, com o valor total da nota. A importada ou conferida que ainda não foi lançada não é compra.
+ * pela data de emissão, com o valor total da nota; ou uma compra recebida SEM nota, pela data da compra, menos o que
+ * voltou ao fornecedor. A nota importada ou conferida que ainda não foi lançada não é compra.
  * A categoria é a categoria financeira da nota (a do lançamento); sem ela, "Sem categoria".
  *  - A tabela categoria × mês com o total e a parte de cada categoria; o gráfico de barras empilhadas mês a mês (as seis
  *    maiores e "Outras categorias", a cor segue a categoria);
@@ -14,11 +15,13 @@ import { seriesDoGrafico, type SerieComCor } from "@/lib/relatorios/grafico-mens
 import type { FormatoTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 
 export const TITULO_COMPRAS = "Compras por categoria e por mês";
-export const SUB_COMPRAS = "O que a empresa comprou em cada categoria mês a mês, pelas notas de compra lançadas.";
+export const SUB_COMPRAS = "O que a empresa comprou em cada categoria mês a mês, com nota lançada ou recebida sem nota.";
+export const FILTRO_COMPRAS = "Notas lançadas e compras recebidas sem nota";
+export const DICA_DATA_COMPRA = "A emissão da nota; na compra recebida sem nota, a data da compra.";
 export const URL_COMPRAS = "/financeiro/relatorios/compras-categorias";
 export const API_COMPRAS = "/api/financeiro/relatorios/compras-categorias";
 export const AJUDA_COMPRAS =
-  "Cada compra é uma nota de compra lançada, pela data de emissão e pelo valor total da nota. A nota importada que ainda não foi lançada fica de fora.";
+  "Conta a nota de compra lançada, pela emissão, e a compra recebida sem nota, pela data da compra. A nota ainda não lançada fica de fora.";
 export const SEM_CATEGORIA_COMPRA = "Sem categoria";
 
 export interface Compra {
@@ -118,12 +121,12 @@ export function tabelaCompras(c: ComprasPorCategoria, o: { rotuloPeriodo: string
   if (c.linhas.length) linhas.push({ celulas: ["Total", ...c.meses.map((m) => m.total), c.total.valor, c.total.notas, 100], estilo: "total" });
   return {
     titulo: TITULO_COMPRAS,
-    filtros: [`Emissão: ${o.rotuloPeriodo}`, "Notas de compra lançadas"],
+    filtros: [`Data: ${o.rotuloPeriodo}`, FILTRO_COMPRAS],
     secoes: [{
       titulo: "Compras por categoria",
       colunas: [
         { titulo: "Categoria", largura: 28 }, ...c.meses.map((m) => ({ titulo: m.rotulo, tipo: "valor" as const })),
-        { titulo: "Total", tipo: "valor" }, { titulo: "Notas", tipo: "numero" }, { titulo: "%", tipo: "percentual" },
+        { titulo: "Total", tipo: "valor" }, { titulo: "Compras", tipo: "numero" }, { titulo: "%", tipo: "percentual" },
       ],
       linhas, vazio: "Nenhuma compra no período.",
     }],

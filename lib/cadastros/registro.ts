@@ -978,6 +978,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // D4: não exigido; a tabela nova grava o padrão da coluna (Personalizada) e a edição sem ele não mexe no gravado
       tipo: z.enum(["PADRAO", "CONTRATO", "PERSONALIZADA"]), precosBloqueados: z.boolean(),
       itens: z.array(itemTabelaSchema).max(2000),
+      // Os itens como o editor os abriu: quem salva por último não volta o preço que outra pessoa mudou (lib/precos/juntar-itens)
+      itensAntes: z.array(itemTabelaSchema).max(2000).optional(),
       // Frente F (item 1): regra automática (% sobre o catálogo, −100 a 1000), vigência e rascunho (lib/precos/tabela-vigente)
       regraPercentual: percentualRegra, regraValor: valorRegra, regraAplicaEm: opcaoDe(["TODOS", "SERVICOS", "PRODUTOS"], "Escolha onde a regra vale."),
       regraArredondamento: opcaoDe(["INTEIRO", "NOVENTA", "NOVENTA_E_NOVE"], "Escolha o arredondamento."),

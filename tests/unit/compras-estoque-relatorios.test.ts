@@ -120,7 +120,7 @@ describe("Compras por categoria", () => {
     expect(c.total).toEqual({ valor: 7300.5, notas: 4, fornecedores: 2, mediaMes: 3650.25 });
     expect(seriesCompras(c).map((s) => s.nome)).toEqual(["Materiais", "Ferramentas", "Sem categoria"]);
     const t = tabelaCompras(c, { rotuloPeriodo: "2026", arquivo: "x" });
-    expect(t.secoes[0].colunas.map((x) => x.titulo)).toEqual(["Categoria", "jan/2026", "fev/2026", "mar/2026", "Total", "Notas", "%"]);
+    expect(t.secoes[0].colunas.map((x) => x.titulo)).toEqual(["Categoria", "jan/2026", "fev/2026", "mar/2026", "Total", "Compras", "%"]);
     expect(t.secoes[0].linhas.at(-1)!.celulas).toEqual(["Total", 6500.5, 0, 800, 7300.5, 4, 100]);
     expect(hrefCompras({ periodo: "ano" }, "xlsx")).toBe("/api/financeiro/relatorios/compras-categorias?formato=xlsx&periodo=ano");
     expect(arquivoCompras({ de: "2026-01-01", ate: "2026-12-31" })).toBe("compras-por-categoria-2026");

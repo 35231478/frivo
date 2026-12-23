@@ -6,7 +6,7 @@
  */
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
 import { aguardandoResposta, whereMedicaoSemNota, type StatusNota } from "@/lib/nfse/nota";
-import { lerPaginacao, literalNaBusca, um, type ParamsUrl } from "@/lib/listagem";
+import { lerPaginacao, literalNaBusca, um, variantesDocumento, type ParamsUrl } from "@/lib/listagem";
 
 /* ───────── Situação (grupos dos cards e do filtro) ───────── */
 export const GRUPOS_SITUACAO = {
@@ -138,14 +138,13 @@ export function whereAbertas(empresaId: string, f: FiltrosDaLista) {
   if (f.situacao ? f.situacao !== "aberto" : !!f.ambiente) return null;
   if (f.numero || f.rps) return null;
   const criadoEm = { ...(f.periodo.gte ? { gte: f.periodo.gte } : {}), ...(f.periodo.lt ? { lt: f.periodo.lt } : {}) };
-  const digitos = f.q.replace(/\D/g, "");
   const e: object[] = [];
   if (Object.keys(criadoEm).length) e.push({ criadoEm });
   if (f.q) {
     e.push({ OR: [
       { numero: contem(f.q) }, { cliente: { nome: contem(f.q) } }, { cliente: { nomeFantasia: contem(f.q) } },
       { itens: { some: { ordemServico: { numero: contem(f.q) } } } },
-      ...(digitos.length >= 3 ? [{ cliente: { cpfCnpj: { contains: digitos } } }] : []),
+      ...[literalNaBusca(f.q), ...variantesDocumento(f.q)].map((d) => ({ cliente: { cpfCnpj: { contains: d } } })),
     ] });
   }
   if (f.clienteId) e.push({ clienteId: f.clienteId });
