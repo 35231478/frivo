@@ -102,7 +102,7 @@ describe("tela única: Mais ações do cadastro aberto, nome no menu e aviso da 
   const ler = (f: string) => readFileSync(f, "utf8");
   it("Excluir sai da linha e fica em Mais ações, só sem histórico e com Clientes › Excluir", () => {
     const mais = ler("components/clientes/mais-acoes-cliente.tsx");
-    expect(mais).toContain('const podeExcluir = excluivel && pode("clientes", "excluir");');
+    expect(mais).toContain('const podeExcluir = !!excluivel && pode("clientes", "excluir");');
     expect(mais).toContain("<InativarRegistro");
     expect(mais).toContain("window.print()");
     const ficha = ler("app/(dashboard)/clientes/[id]/page.tsx");

@@ -15,20 +15,21 @@ const ICONE_ATALHO = { orcar: Calculator, vender: Receipt } as const;
 /**
  * "Mais ações" do cadastro aberto (tela única, 22/12, decisão do Edione: na linha da lista fica só Editar).
  * Orçar e Vender (já com o cadastro escolhido), Imprimir, Inativar ou Reativar (a mesma confirmação de antes) e
- * Excluir (só no cadastro sem nenhum histórico: o servidor calcula e confere de novo ao apagar). Cada item só aparece
+ * Excluir (só no cadastro sem nenhum histórico: o servidor calcula e confere de novo ao apagar; se não deu para
+ * calcular, "conferir", o histórico é lido no clique). Cada item só aparece
  * para quem tem a permissão dele.
  */
 export function MaisAcoesCliente({ id, nome, ativo, excluivel, aoMudarAtivo }: {
-  id: string; nome: string; ativo: boolean; excluivel: boolean; aoMudarAtivo: (ativo: boolean) => void;
+  id: string; nome: string; ativo: boolean; excluivel: boolean | "conferir"; aoMudarAtivo: (ativo: boolean) => void;
 }) {
   const router = useRouter();
   const { pode } = usePermissoes();
   const { tem } = useModulos();
   const [inativando, setInativando] = useState(false);
-  const { excluir, ocupado } = useExcluirCliente(id, nome, () => router.push("/clientes"));
+  const { excluir, ocupado } = useExcluirCliente(id, nome, () => router.push("/clientes"), excluivel === "conferir");
   const atalhos = atalhosDaLinha(id, ativo, pode, tem);
   const podeInativar = ativo ? pode("clientes", "excluir") : pode("clientes", "editar");
-  const podeExcluir = excluivel && pode("clientes", "excluir");
+  const podeExcluir = !!excluivel && pode("clientes", "excluir");
 
   return (
     <>
