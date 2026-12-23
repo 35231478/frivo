@@ -121,3 +121,25 @@ describe("Compras por categoria", () => {
     expect(arquivoCompras(null, "2026-03")).toBe("compras-por-categoria-2026-03");
   });
 });
+
+describe("Compras por produto e relações (regras puras, compras-detalhe.ts)", () => {
+  it("o valor da nota repartido pelos itens em centavos exatos; a unidade do estoque; a nota sem itens à parte", async () => {
+    const { comprasPorProduto, itensDaNota, repartirCompra, relacaoItens, hrefComprasVisao, arquivoComprasVisao, visaoComprasDaUrl } = await import("@/lib/financeiro/compras-detalhe");
+    expect(repartirCompra(1000, [1, 1, 1])).toEqual([334, 333, 333]);
+    expect(repartirCompra(500, [0, 0])).toEqual([250, 250]);
+    const nota = (notaId: string, valor: number, itens: [string | null, string, number, number, number][]) => ({
+      notaId, dia: "2026-01-10", numero: notaId, fornecedorId: "f", fornecedor: "F", categoria: null, valor,
+      itens: itens.map(([produtoId, descricao, quantidade, valorTotal, fator], k) => ({ numeroItem: k + 1, produtoId, produto: produtoId ? `Prod ${produtoId}` : null, unidadeProduto: produtoId ? "un" : null, descricao, unidade: "CX", quantidade, fator, valorTotal })),
+    });
+    const a = nota("a", 100, [["p1", "X", 2, 60, 12], [null, "Frete avulso", 1, 30, 1]]);
+    expect(itensDaNota(a).map((i) => [i.nome, i.quantidade, i.unidade, i.valor])).toEqual([["Prod p1", 24, "un", 66.67], ["Frete avulso", 1, "CX", 33.33]]);
+    const r = comprasPorProduto([a, nota("b", 10, [])]);
+    expect([r.total.valor, r.semItens, r.comprado]).toEqual([100, { notas: 1, valor: 10 }, 110]);
+    expect(relacaoItens([a, nota("b", 10, [])])).toMatchObject({ total: { itens: 2, valor: 100, notas: 1 }, comprado: 110 });
+    expect(visaoComprasDaUrl("itens")).toBe("itens");
+    expect(visaoComprasDaUrl("x")).toBe("categorias");
+    expect(hrefComprasVisao({ visao: "notas", mes: "2026-03", pagina: "2" })).toBe("/financeiro/relatorios/compras-categorias?visao=notas&mes=2026-03&pagina=2");
+    expect(hrefComprasVisao({ visao: "categorias", mes: "2026-03" }, "csv")).toBe("/api/financeiro/relatorios/compras-categorias?formato=csv&mes=2026-03");
+    expect(arquivoComprasVisao("itens", { de: "2026-01-01", ate: "2026-12-31" })).toBe("produtos-comprados-2026");
+  });
+});

@@ -245,4 +245,35 @@ describe.skipIf(!URL_PG)("Margem por OS, obra e contrato (PostgreSQL real)", () 
     expect((await GET(url("formato=pdf"))).status).toBe(403);
     logar();
   });
+  it("a fatura dividida entre OS fecha em centavos com a conta: 100,00 em 3 itens iguais = 33,34 + 33,33 + 33,33", async () => {
+    // Varredura 22/12: cada parte era arredondada sozinha (33,33 × 3 = 99,99), e o Por OS não batia com a conta e a DRE
+    await prisma.medicao.create({ data: {
+      id: "med3", empresaId: "e1", clienteId: "c1", numero: "MED-0003", tipo: "ADICIONAL", status: "APROVADA", valorTotal: 3, valorLiquido: 3, tokenPublico: "t-3",
+      itens: { create: ["os1", "os2", "os3"].map((os) => ({ ordemServicoId: os, descricao: os, quantidade: 1, valorUnitario: 1, valorTotal: 1 })) },
+    } });
+    await receber({ valor: 100, dia: "2026-04-10", extra: { medicaoId: "med3" } });
+    const { margemDaEmpresa } = await import("@/lib/financeiro/margem-server");
+    const m = await margemDaEmpresa("e1", { mes: "2026-04" }, AGORA);
+    expect(m.linhas.map((l: any) => l.receita).sort()).toEqual([33.33, 33.33, 33.34]);
+    expect(m.total.receita).toBe(100);
+  });
+
+  it("a conta da despesa de campo paga pela empresa não leva obra: com a obra gravada, não conta de novo em Terceiros", async () => {
+    // Varredura 22/12: a despesa (85,40) já entra pela OS da obra; a conta dela com a obra somava mais 85,40
+    const d = await prisma.despesaCampo.findFirst({ where: { empresaId: "e1", ordemServicoId: "os1", categoria: "COMBUSTIVEL" } });
+    const conta = await prisma.contaPagar.create({ data: {
+      empresaId: "e1", numero: "CP-DESP", fornecedor: "Rita Campos (fictícia)", descricao: "Combustível OS-0001", valorTotal: 85.4, saldoRestante: 0, valorPago: 85.4,
+      status: "PAGO_TOTAL", projetoId: "obra1", dataCompetencia: dia("2026-03-06"), dataVencimento: dia("2026-03-06"),
+    } });
+    await prisma.despesaCampo.update({ where: { id: d.id }, data: { contaPagarId: conta.id } });
+    const { margemDaEmpresa } = await import("@/lib/financeiro/margem-server");
+    const m = await margemDaEmpresa("e1", { ...MARCO, visao: "obra" }, AGORA);
+    expect(valores(m.linhas[0])).toEqual([6000, 465, 160, 85.4, 4800, 5510.4, 489.6, 8.2]);
+    // e a tela da conta não deixa gravar a obra nela
+    const { obraParaGravar } = await import("@/lib/projetos/conta-obra-server");
+    const comDespesa = await prisma.contaPagar.findUnique({ where: { id: conta.id }, include: { despesaCampo: { select: { id: true } } } });
+    await expect(obraParaGravar("obra1", "e1", { ...comDespesa, projetoId: null })).rejects.toThrow(/despesa de campo/);
+    await prisma.despesaCampo.update({ where: { id: d.id }, data: { contaPagarId: null } });
+    await prisma.contaPagar.delete({ where: { id: conta.id } });
+  });
 });

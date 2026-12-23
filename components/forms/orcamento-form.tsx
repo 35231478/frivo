@@ -353,7 +353,8 @@ export function OrcamentoForm({
   const ehAvulsa = modoVenda === "AVULSA" && !embutido;
   const ehRecorrente = modoVenda === "RECORRENTE" && !embutido;
   // O título da aba do navegador acompanha o tipo (o da página nasce no servidor)
-  const [aguardarCliente, setAguardarCliente] = useState(mode !== "novo" && tipo === "PROPOSTA_CONTRATO");
+  // A cópia de uma proposta de contrato ("Clonar orçamento") também abre aguardando o cliente: clonar não cria contrato
+  const [aguardarCliente, setAguardarCliente] = useState((mode !== "novo" || !!copiaDe) && tipo === "PROPOSTA_CONTRATO");
   // A recorrente que não espera o cliente é o contrato: o formulário dele, criado direto em Contratos
   const noContrato = !!contrato && mode === "novo" && ehRecorrente && !aguardarCliente && podeCriarContrato;
   const titulo = noContrato ? "Novo contrato" : tituloDoFormulario(mode, modoVenda, inicial?.codigo);
