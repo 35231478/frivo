@@ -26,7 +26,13 @@ export interface OpcaoEscolha {
   tipo: string;
   /** O cadastro ainda não tem o tipo do campo: ao salvar, ganha */
   falta: boolean;
+  /** Papel cliente: celular e telefone, para achar pelo número. Só vem para o escritório (app/api/escolha-cadastro) */
+  telefones?: string[];
 }
+
+/** Celular e telefone do cadastro, sem vazio e sem repetir */
+export const telefonesDoCadastro = (c: { celular?: string | null; telefone?: string | null }): string[] =>
+  [...new Set([c.celular, c.telefone].map((f) => f?.trim()).filter((f): f is string => !!f))];
 
 export type EscolhaLida =
   | { tipo: "direto"; id: string }
