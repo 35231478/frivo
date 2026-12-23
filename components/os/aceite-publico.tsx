@@ -88,7 +88,7 @@ export function AceitePublico({ token, rotulo, nomeSugerido, pedirAvaliacao = fa
       )}
       {pedirAvaliacao && <AvaliacaoDoCliente nota={nota} comentario={comentario} aoMudarNota={setNota} aoMudarComentario={setComentario} desabilitado={enviando} />}
       <p className="text-xs text-ink-muted" data-aviso-registro>
-        Ao confirmar, registramos seu nome, a data e a hora e o endereço IP desta confirmação.
+        A confirmação registra nome, data, hora e endereço IP.
       </p>
       {comRessalva ? (
         <div className="grid gap-2 sm:grid-cols-[auto_1fr]">

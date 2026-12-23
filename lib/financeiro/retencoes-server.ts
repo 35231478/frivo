@@ -9,6 +9,7 @@
  * servicoNaIncidencia); cidade fora da tabela = o cadastro do serviço.
  */
 import { prisma } from "@/lib/prisma";
+import { lembrar, type MemoLeituras } from "@/lib/memo-leituras";
 import { pendenciasServicoNfse } from "@/lib/nfse/servico";
 import { localDePrestacao, localUnico, servicoNaIncidencia, SEM_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import { municipioDoPrestador, municipiosDasLinhas, municipiosDosLocais, regrasIssSeHouver, type OrigemLinha } from "@/lib/fiscal/iss-municipio-server";
@@ -19,13 +20,15 @@ export interface LinhaComServico extends OrigemLinha { tipo: string; valorTotal:
 
 export async function retencoesHerdadas(
   empresaId: string, m: { valorTotal: number; valorLiquido: number; linhas: LinhaComServico[] }, ctx: { clienteId: string; contratoId?: string | null },
+  // `memo`: o "A faturar" calcula centenas de retenções; configuração, cliente, serviços e regras de ISS lidos uma vez
+  memo?: MemoLeituras,
 ) {
-  const ids = [...new Set(m.linhas.map((l) => l.servicoId).filter((x): x is string => !!x))];
+  const ids = [...new Set(m.linhas.map((l) => l.servicoId).filter((x): x is string => !!x))].sort();
   const [servicos, config, regras, cliente] = await Promise.all([
-    ids.length ? prisma.servico.findMany({ where: { id: { in: ids }, empresaId }, select: SELECT_RETENCOES_SERVICO }) : [],
-    prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true, regraRetencao: true } }),
-    municipiosDasLinhas(empresaId, m.linhas, ctx),
-    clienteDoRegime(empresaId, ctx.clienteId),
+    ids.length ? lembrar(memo, `servicos:${empresaId}:${ids.join(",")}`, () => prisma.servico.findMany({ where: { id: { in: ids }, empresaId }, select: SELECT_RETENCOES_SERVICO })) : [],
+    lembrar(memo, `config:${empresaId}`, () => prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true, regraRetencao: true } })),
+    municipiosDasLinhas(empresaId, m.linhas, ctx, memo),
+    lembrar(memo, chaveDoRegime(empresaId, ctx.clienteId), () => clienteDoRegime(empresaId, ctx.clienteId)),
   ]);
   const porId = new Map(servicos.map((s) => [s.id, s]));
   const servicoDa = (l: LinhaComServico, k: number) => {
@@ -96,6 +99,14 @@ async function regraDoContratoNovo(empresaId: string, local: { clienteId?: strin
 }
 
 /** O regime do cliente (só da empresa de quem chama): Simples, Regime normal ou Órgão público */
+const chaveDoRegime = (empresaId: string, clienteId: string) => `regimeCliente:${empresaId}:${clienteId}`;
+
+/** Quem já tem o cliente lido (da empresa) deixa o regime dele na memória: o mesmo que clienteDoRegime leria */
+export function lembrarRegimeDoCliente(memo: MemoLeituras, empresaId: string, c: { id: string; empresaId: string; optanteSimples: boolean | null; orgaoPublico: boolean }) {
+  if (c.empresaId !== empresaId) return;
+  memo.set(chaveDoRegime(empresaId, c.id), Promise.resolve({ optanteSimples: c.optanteSimples, orgaoPublico: c.orgaoPublico }));
+}
+
 export async function clienteDoRegime(empresaId: string, clienteId: string) {
   return prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { optanteSimples: true, orgaoPublico: true } });
 }

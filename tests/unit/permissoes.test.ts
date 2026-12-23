@@ -51,6 +51,16 @@ describe("permissoesExcedentes (ninguém concede o que não tem)", () => {
     expect(permissoesExcedentes(permissoesVazias(), PRESETS.ADMINISTRADOR, "ADMIN")).toEqual([]);
     expect(permissoesExcedentes(permissoesVazias(), { dashboard: { visualizar: true } })).toEqual([]);
   });
+
+  it("caçada PC3-1: 'Ver só os próprios' é restrição, não acesso a mais (o perfil Vendas cabe no Administrador)", () => {
+    const vendas = montarPermissoes({ orcamentos: ["visualizar", "criar", "editar", "verSoProprios"], ordens: ["visualizar", "verSoProprios"] });
+    expect(permissoesExcedentes(PRESETS.ADMINISTRADOR, vendas)).toEqual([]);
+    // o contrário: quem só vê os próprios não concede ver todos
+    expect(permissoesExcedentes(vendas, montarPermissoes({ orcamentos: ["visualizar"] }))).toEqual(["orcamentos.sem-verSoProprios"]);
+    expect(permissoesExcedentes(vendas, montarPermissoes({ orcamentos: ["visualizar", "verSoProprios"] }))).toEqual([]);
+    // módulo que o alvo não usa: a restrição não importa
+    expect(permissoesExcedentes(vendas, montarPermissoes({ ordens: ["visualizar", "verSoProprios"] }))).toEqual([]);
+  });
 });
 
 describe("contatoSeguro (C2)", () => {

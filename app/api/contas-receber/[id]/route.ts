@@ -121,7 +121,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     escolhaCliente = p;
     if (!p.marca || p.paraConferir) {
       novoCliente = await prisma.cliente.findFirst({ where: { id: p.paraConferir ?? d.clienteId, empresaId }, select: { id: true, cpfCnpj: true } });
-      if (!novoCliente) return NextResponse.json({ erro: "Cliente inválido(a)." }, { status: 400 });
+      if (!novoCliente) return NextResponse.json({ erro: "Cliente: opção inválida. Escolha de novo." }, { status: 400 });
     }
   }
 

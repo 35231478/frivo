@@ -98,7 +98,7 @@ export function rateioDasParcelas(linhas: readonly LinhaRateio[], valores: reado
   const porParcela = rateioPorParcela(linhas, valores);
   for (const [i, v] of valores.entries()) {
     const motivo = motivoRateioInvalido(v, porParcela[i]);
-    if (motivo) return { erro: `Parcela ${i + 1}: o valor não dá para dividir no rateio (${motivo})` };
+    if (motivo) return { erro: `Parcela ${i + 1}: o valor não pode ser dividido no rateio (${motivo})` };
   }
   return { porParcela };
 }

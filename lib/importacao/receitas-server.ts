@@ -49,7 +49,7 @@ export async function carregarContextoReceitas(
   empresaId: string, existentes: Map<string, string>, refs: Record<string, OpcaoRef[]>, mapas: Record<string, Map<string, string>>,
   permitido?: (m: string, a: Acao) => boolean,
 ) {
-  const [clientes, categorias, centros, contas, crs] = await Promise.all([
+  const [clientes, categorias, centros, contas, crs, fornecedores] = await Promise.all([
     prisma.cliente.findMany({ where: { empresaId }, select: { id: true, nome: true, cpfCnpj: true } }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, tipo: true, grupo: true, ativo: true } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true } }),
@@ -59,7 +59,10 @@ export async function carregarContextoReceitas(
       where: { empresaId, excluidaEm: null, dataVencimento: { not: null } },
       select: { id: true, numero: true, clienteId: true, codigoReferencia: true, descricao: true, valor: true, dataVencimento: true },
     }),
+    // Para dizer "é fornecedor, não cliente" quando a planilha traz o documento de quem é só fornecedor
+    prisma.fornecedor.findMany({ where: { empresaId, documento: { not: null } }, select: { nome: true, documento: true } }),
   ]);
+  mapas.fornecedoresPorDoc = new Map(fornecedores.map((f) => [String(f.documento).replace(/\D/g, ""), f.nome]));
   mapas.clientes = new Map(clientes.filter((c) => c.cpfCnpj).map((c) => [c.cpfCnpj!.replace(/\D/g, ""), c.id]));
   mapas.nomesClientes = new Map(clientes.map((c) => [c.id, c.nome]));
   // Cadastro único, fase 2: o CPF/CNPJ de quem é só Fornecedor também casa; a linha avisa e, ao gravar, o cadastro

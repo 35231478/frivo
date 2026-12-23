@@ -10,6 +10,8 @@ import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server"
 import { faltaPermissaoAutomacao } from "@/lib/contratos/automacao";
 import { semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
 import { contratoSchema } from "@/lib/validations";
+import { espiarProximo } from "@/lib/numeracao-server";
+import { NUMERACOES } from "@/lib/numeracao";
 import { ErroOrcamentoDoContrato, orcamentoParaContrato, type ContratoDoOrcamento } from "@/lib/contratos/do-orcamento-server";
 import { contratoGeraFinanceiro, gerarPrevisaoContratoContasReceber } from "@/lib/financeiro-server";
 import { ErroItensContrato, gravarItensDoContrato, itensParaGravar } from "@/lib/contratos/itens-server";
@@ -47,6 +49,10 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
+  // Orçamento de ponta a ponta (22/12): o campo nasce com o prefixo ("CT-"); salvo só com ele, o contrato ficava com o
+  // número "CT-". Só o prefixo = o próximo número da empresa (o mesmo do "Gerar automático")
+  const prefixo = NUMERACOES.contrato.prefixo;
+  if (new RegExp(`^${prefixo}-?$`, "i").test(parsed.data.numero.trim())) parsed.data.numero = await espiarProximo(empresaId, "contrato");
 
   const dup = await prisma.contrato.findUnique({
     where: { numero_empresaId: { numero: parsed.data.numero, empresaId } },

@@ -116,6 +116,9 @@ describe("Produtos", () => {
   it("filtro por categoria: Todas / Sem categoria / as cadastradas (a inativa não entra como escolha nova); escolher vai para a URL e para a consulta", async () => {
     const { TelaProdutos } = await import("@/components/config/telas/produtos");
     await montar(createElement(TelaProdutos));
+    // O filtro fica no painel Filtros (o topo da lista é uma linha só, como nas listas do operacional)
+    expect($("[data-cadastro=produtos] [data-filtro-vinculo]")).toBeNull();
+    await clicar($("[data-abrir-filtros]"));
     const sel = $<HTMLSelectElement>("[data-filtro-vinculo=categoria]")!;
     expect(sel).not.toBeNull();
     expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([["", "Todas"], ["sem", "Sem categoria"], ["cPecas", "Peças de reposição"], ["cMat", "Materiais de instalação/consumo"]]);
@@ -128,6 +131,7 @@ describe("Produtos", () => {
     await montar(createElement(TelaProdutos));
     expect(ultimaLista()).toContain("categoria=sem");
     expect($$("[data-cadastro=produtos] tbody tr").map((l) => txt(l.querySelector("[data-codigo]")))).toEqual(["2"]);
+    await clicar($("[data-abrir-filtros]"));
     expect($<HTMLSelectElement>("[data-filtro-vinculo=categoria]")!.value).toBe("sem");
     await escolher($("[data-filtro-vinculo=categoria]"), "");
     expect(nav.replace).toHaveBeenLastCalledWith("/configuracoes", { scroll: false });

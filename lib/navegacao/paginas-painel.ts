@@ -8,11 +8,11 @@
  * (ou entrada sem página) quebra o teste.
  */
 export const PAGINAS_DO_PAINEL: readonly string[] = [
-  "/admin/empresas", "/admin/rotinas", "/admissoes", "/anotacoes", "/arts", "/atendimento", "/atividades", "/calendario",
+  "/admin/assinaturas", "/admin/empresas", "/admin/rotinas", "/admissoes", "/assinatura/simulacao/[id]", "/anotacoes", "/arts", "/atendimento", "/atividades", "/calendario",
   "/clientes", "/clientes/[id]", "/clientes/[id]/editar", "/clientes/fornecedor/[id]", "/clientes/novo",
   "/colaboradores", "/colaboradores/[id]/editar", "/colaboradores/novo",
   "/compras/pedidos", "/compras/pedidos/[id]", "/compras/pedidos/novo", "/compras/recorrentes",
-  "/configuracoes", "/configuracoes/admissao", "/configuracoes/cargos", "/configuracoes/categorias-produto",
+  "/configuracoes", "/configuracoes/admissao", "/configuracoes/assinatura", "/configuracoes/cargos", "/configuracoes/categorias-produto",
   "/configuracoes/checklists-veiculo", "/configuracoes/conta", "/configuracoes/contador", "/configuracoes/dados-fiscais", "/configuracoes/email",
   "/configuracoes/email/templates", "/configuracoes/financeiras", "/configuracoes/financeiro/categorias",
   "/configuracoes/financeiro/centros-custo", "/configuracoes/formularios", "/configuracoes/formularios-por-tipo",

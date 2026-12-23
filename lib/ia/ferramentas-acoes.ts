@@ -16,6 +16,8 @@ import { textoDoTipo } from "@/lib/clientes/perfis";
 import { pode } from "@/lib/permissoes";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { acharClientesIA, acharTecnicosIA } from "@/lib/ia/nomes-server";
+import { semAcento } from "@/lib/ia/entender";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { prepararExecucao } from "@/lib/os/abertura";
 import { chaveDiaBR, horaBR, instanteBR, inicioDiaBR } from "@/lib/fuso";
@@ -63,28 +65,30 @@ function selar(ctx: ContextoIA, tipo: TipoAcao, dados: Record<string, unknown>, 
 async function acharCliente(termo: string, ctx: ContextoIA) {
   const podeEditar = pode(ctx.permissoes, "clientes", "editar", ctx.role);
   const podeCriar = pode(ctx.permissoes, "clientes", "criar", ctx.role);
-  const [clientes, soFornecedor] = await Promise.all([
-    prisma.cliente.findMany({
-      where: {
-        empresaId: ctx.empresaId, ativo: true, ...(!podeEditar && { perfilCliente: true }),
-        OR: [{ nome: { contains: termo, mode: "insensitive" } }, { nomeFantasia: { contains: termo, mode: "insensitive" } }, { cpfCnpj: { contains: termo } }],
-      },
-      take: 6, orderBy: { nome: "asc" },
-      select: { id: true, nome: true, nomeFantasia: true, perfilCliente: true, fornecedor: { select: { perfilFornecedor: true } } },
-    }),
+  // Fase 7 da Frivo IA: a busca tolerante (sem acento, com erro de digitação); entre parecidos, a pessoa escolhe
+  const [achados, soFornecedor] = await Promise.all([
+    acharClientesIA(termo, ctx.empresaId, { take: 6, ativos: true, soClientes: !podeEditar }),
     podeCriar ? prisma.fornecedor.findMany({
-      where: { empresaId: ctx.empresaId, ativo: true, clienteId: null, OR: [{ nome: { contains: termo, mode: "insensitive" } }, { documento: { contains: termo } }] },
+      where: { empresaId: ctx.empresaId, ativo: true, clienteId: null, OR: [{ nome: { contains: termo.trim(), mode: "insensitive" } }, { documento: { contains: termo.trim() } }] },
       take: 6, orderBy: { nome: "asc" }, select: { id: true, nome: true },
     }) : Promise.resolve([]),
   ]);
+  const tipos = new Map((achados.length ? await prisma.cliente.findMany({
+    where: { empresaId: ctx.empresaId, id: { in: achados.map((c) => c.id) } },
+    select: { id: true, perfilCliente: true, fornecedor: { select: { perfilFornecedor: true } } },
+  }) : []).map((c) => [c.id, c]));
   const lista = [
-    ...clientes.map((c) => ({
-      id: c.perfilCliente ? c.id : `${PREFIXO_CADASTRO_CLIENTE}${c.id}`, nome: c.nome, nomeFantasia: c.nomeFantasia,
-      tipo: textoDoTipo({ cliente: c.perfilCliente, fornecedor: !!c.fornecedor?.perfilFornecedor }), falta: !c.perfilCliente,
-    })),
+    ...achados.map((c) => {
+      const cliente = tipos.get(c.id)?.perfilCliente ?? true;
+      return {
+        id: cliente ? c.id : `${PREFIXO_CADASTRO_CLIENTE}${c.id}`, nome: c.nome, nomeFantasia: c.nomeFantasia,
+        tipo: textoDoTipo({ cliente, fornecedor: !!tipos.get(c.id)?.fornecedor?.perfilFornecedor }), falta: !cliente,
+      };
+    }),
     ...soFornecedor.map((f) => ({ id: `${PREFIXO_SO_FORNECEDOR}${f.id}`, nome: f.nome, nomeFantasia: null, tipo: "Fornecedor", falta: true })),
   ].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).slice(0, 6);
-  const igual = lista.filter((c) => [c.nome, c.nomeFantasia].some((n) => n?.trim().toLowerCase() === termo.trim().toLowerCase()));
+  const mesmo = (n: string | null) => !!n && semAcento(n.trim().toLowerCase()) === semAcento(termo.trim().toLowerCase());
+  const igual = lista.filter((c) => mesmo(c.nome) || mesmo(c.nomeFantasia));
   if (lista.length === 1 || igual.length === 1) return { cliente: igual.length === 1 ? igual[0] : lista[0] };
   if (!lista.length) return { erro: `Nenhum cliente ativo encontrado com "${t(termo, 60)}".` };
   return { escolher: "cliente", opcoes: lista.slice(0, 5).map((c) => `${nomeCli(c) ?? c.nome} (${c.tipo})`) };
@@ -96,11 +100,8 @@ const avisoDoCliente = (c: { nome: string; nomeFantasia: string | null; falta: b
 
 /** Técnico ativo da empresa pelo nome */
 async function acharTecnico(termo: string, ctx: ContextoIA) {
-  const lista = await prisma.tecnico.findMany({
-    where: { empresaId: ctx.empresaId, ativo: true, nome: { contains: termo, mode: "insensitive" } },
-    take: 6, orderBy: { nome: "asc" }, select: { id: true, nome: true },
-  });
-  const igual = lista.filter((x) => x.nome.trim().toLowerCase() === termo.trim().toLowerCase());
+  const lista = await acharTecnicosIA(termo, ctx.empresaId, { take: 6, ativos: true });
+  const igual = lista.filter((x) => semAcento(x.nome.trim().toLowerCase()) === semAcento(termo.trim().toLowerCase()));
   if (lista.length === 1 || igual.length === 1) return { tecnico: igual.length === 1 ? igual[0] : lista[0] };
   if (!lista.length) return { erro: `Nenhum técnico ativo encontrado com "${t(termo, 60)}".` };
   return { escolher: "técnico", opcoes: lista.slice(0, 5).map((x) => x.nome) };

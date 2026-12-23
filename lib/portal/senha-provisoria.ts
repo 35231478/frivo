@@ -45,7 +45,7 @@ export const linkDoPortal = (base: string, rota: string) => `${base}/portal/logi
 /** A mensagem que vai junto da senha (e-mail e WhatsApp): o contato sabe que vai trocar no 1º acesso. */
 export function mensagemDoAcesso(d: { contatoNome: string; link: string; email: string; senha: string | null }): string {
   // PC-22: a saudação padrão das mensagens ao cliente ("Olá, Ana."), sem o tratamento antigo
-  return `${saudacao(d.contatoNome)} Seu acesso ao portal do cliente está pronto.\n` +
+  return `${saudacao(d.contatoNome)} O acesso ao portal do cliente foi criado.\n` +
     `Acesse: ${d.link}\nE-mail: ${d.email}` +
     (d.senha ? `\nSenha provisória: ${d.senha}\nNo primeiro acesso, o portal pede para criar uma senha própria.` : "");
 }
