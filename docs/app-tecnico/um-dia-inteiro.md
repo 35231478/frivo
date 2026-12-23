@@ -22,14 +22,14 @@ Pedido do Edione em 23/12/2026: 5 equipes, 9 técnicos e 30 OS, das 7h às 18h, 
 - **Base local de demonstração** (empresa Polar), sem produção e sem dado real. O relógio do servidor e dos celulares
   andou de 23/12, 6h50, até 24/12, 10h.
 - **9 celulares ao mesmo tempo:** 390 × 844 e 360 × 800, com toques de verdade na tela.
-- **Código:** o Pacote J, que era o mais novo, com o #1408, o #1423, o #1449 e o #1464.
+- **Código:** o Pacote L, o mais novo, que já tem o #1408, o #1423 e o #1449, mais o #1464 e as correções daqui.
 - **Conferência:** depois do dia, um segundo robô abre cada OS como escritório, abre o link do relatório sem entrar no
   sistema, fatura e confere a comissão.
 - **Para repetir:** `tests/robo/seed-dia.ts` cria o dia; `tests/robo/dia/roteiro.mjs` trabalha;
   `tests/robo/dia/conferir.mjs` compara.
 
-O dia foi repetido até ficar limpo. Passos que falharam em cada rodada completa: 19, 9, 1 e, por fim, 0 de 68. Os números
-abaixo são os da última.
+O dia foi repetido até ficar limpo. Passos que falharam em cada rodada completa: 19, 9, 1, 0 e 0. As duas
+últimas, de 68 passos, são a mesma versão antes e depois de juntar o Pacote L. Os números abaixo são os da última.
 
 ## OS por OS
 
@@ -37,7 +37,7 @@ abaixo são os da última.
 - **Telas:** quantas telas e janelas o técnico atravessou.
 - **Tempo no celular:** estimativa de 2,5 s por toque e 4 s por foto. Não inclui o serviço em si.
 - **Fotos:** no app, no escritório e no relatório do cliente.
-- **Ordem:** a da agenda. A OS-1332 é a emergência aberta às 11h.
+- **Ordem:** a da agenda. A OS-1333 é a emergência aberta às 11h.
 
 | OS | Serviço e equipamentos | Quem | Toques | Telas | Tempo no celular | Fotos | Atendidos | Cliente | Cobrança | Comissão |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -67,7 +67,7 @@ abaixo são os da última.
 | 1323 | Instalação, 1 | Helena | 23 (15) | 16 | 1 min 10 s | 4 / 4 / 4 | 1 de 1 | assinou | R$ 850,00 | R$ 15,00 |
 | 1324 | Preventiva, 1 | Ivo | 22 (13) | 13 | 1 min 09 s | 4 / 4 / 4 | 1 de 1 | assinou | R$ 180,00 | R$ 15,00 |
 | 1325 | Corretiva, 1 | Ivo | 28 (22) | 14 | 1 min 19 s | 4 / 4 / 4 | 1 de 1 | assinou | R$ 320,00 | R$ 15,00 |
-| 1332 | Corretiva, 1 | Ivo | 26 (22) | 13 | 1 min 11 s | 4 / 4 / 4 | 1 de 1 | assinou | sem serviço na OS | R$ 0,00 |
+| 1333 | Corretiva, 1 | Ivo | 26 (22) | 13 | 1 min 11 s | 4 / 4 / 4 | 1 de 1 | assinou | sem serviço na OS | R$ 0,00 |
 | 1326 | Preventiva, 1 | Ivo | 19 (15) | 7 | 54 s | 4 / 4 / 4 | 1 de 1 | assinou | R$ 180,00 | R$ 15,00 |
 | 1327 | Vistoria, 1 | Ivo | 12 (12) | 7 | 30 s | — | 1 de 1 | assinou | R$ 150,00 | R$ 15,00 |
 | 1328 | Instalação, 1 | Ivo | 19 (15) | 7 | 54 s | 4 / 4 / 4 | 1 de 1 | assinou | R$ 900,00 | R$ 15,00 |
@@ -95,7 +95,7 @@ abaixo são os da última.
 
 | Imprevisto | O que aconteceu | Resultado |
 |---|---|---|
-| Duas horas sem internet (OS-1300) | Ana com 221 gravações no celular e Bruno com 209, mais uma despesa com cupom | Tudo subiu em 7 s e 6 s quando a internet voltou |
+| Duas horas sem internet (OS-1300) | Ana com 221 gravações no celular e Bruno com 209, mais uma despesa com cupom | Tudo subiu em 6 s quando a internet voltou |
 | Celular reiniciado no meio de uma foto (OS-1306) | O app voltou na mesma OS, com tudo o que estava feito | A foto daquele instante não ficou; o app mostrou que faltava e ela foi tirada de novo |
 | Cliente ausente (OS-1320) | Encerrada como não concluída, com o motivo; o escritório remarcou | Concluída no dia seguinte, na mesma OS; o motivo da primeira ida continua registrado |
 | Peça que falta (OS-1313) | Pausada às 11h e retomada às 15h, com a peça | Pausa e material registrados |
@@ -103,7 +103,7 @@ abaixo são os da última.
 | Técnico trocado no meio, sem internet (OS-1316) | Elisa registrou 12 itens sem sinal; o escritório passou a OS ao Fábio | **Perdia tudo; corrigido.** O que ela registrou entrou e o Fábio só completou |
 | OS que virou a noite (OS-1305) | Começou às 17h e terminou às 8h do dia seguinte | Sem perda, com as duas datas certas |
 | Dois técnicos na mesma OS (OS-1300, OS-1306 e OS-1312) | Cada um com a sua parte dos equipamentos | Sem falta e sem repetição; a comissão seguiu quem atendeu cada um |
-| Emergência no meio do dia (OS-1332) | Ivo pausou a corretiva, atendeu e voltou | Sem perda; ficou sem cobrança (ver "Para decidir") |
+| Emergência no meio do dia (OS-1333) | Ivo pausou a corretiva, atendeu e voltou | Sem perda; ficou sem cobrança (ver "Para decidir") |
 | Despesa com cupom (OS-1300 e OS-1325) | Uma lançada sem internet e outra com | As duas no escritório, com a foto, à espera de aprovação |
 | Material a mais (OS-1308) | Instalação com material além do previsto | Lançado na OS |
 | Assinatura recusada (OS-1311) | O cliente quis falar com a empresa antes | **Não havia onde registrar; corrigido.** O motivo aparece na OS e no histórico |
